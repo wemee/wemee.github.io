@@ -1,0 +1,217 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test, vi } from 'vitest';
+import { count, keep, nextTarget, ORDER, pack, readBook, unpack, type Book, type Catch } from './book';
+import { fakeContext } from './fakeCanvas';
+import answers from './fixtures/tfjs-4.17.0.json';
+import { suggest } from './hint';
+import { BOARD, frame, ink, look, thickness, wipe, type Stroke } from './ink';
+import { createNet, PIXELS } from './net';
+import { polylines, resample } from './path';
+import { lift } from './photo';
+import * as words from './words';
+
+const manifest = JSON.parse(readFileSync('public/models/mnist/model.json', 'utf8'));
+const bin = readFileSync('public/models/mnist/group1-shard1of1.bin');
+const weights = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer;
+const net = createNet(manifest, weights);
+const bytes = (base64: string) => Buffer.from(base64, 'base64');
+
+/** 一般人的寫法，100×100 */
+const HAND = [
+  'M55 12C25 8 18 40 20 60C22 88 50 94 66 80C86 62 84 22 60 13',
+  'M52 10C51 35 50 60 48 90',
+  'M26 30C30 10 62 6 68 26C74 46 40 66 26 88C44 86 60 88 78 88',
+  'M28 20C40 6 68 8 66 26C64 40 50 46 42 48C62 46 76 56 72 72C68 92 38 94 26 80',
+  'M50 10C42 28 32 44 20 60C40 58 60 58 80 57M58 36C58 56 57 74 55 94',
+  'M34 14C32 28 30 38 29 48C48 38 72 44 72 64C72 88 42 94 26 82M34 14C48 15 60 14 72 12',
+  'M62 10C38 22 24 46 26 68C28 92 66 96 70 72C72 52 40 48 28 66',
+  'M24 16C42 15 60 15 76 14C66 38 54 62 46 92',
+  'M66 22C56 6 30 10 32 28C34 46 72 50 70 72C68 94 30 94 30 72C30 52 64 44 68 26',
+  'M68 24C52 6 26 18 30 38C34 56 62 50 68 28C68 50 64 72 58 92',
+];
+const write = (path: string, size: number): Stroke[] =>
+  polylines(path).map((s) => resample(s.map((v) => (BOARD - size) / 2 + (v * size) / 100), 6));
+const board = fakeContext(BOARD);
+const scratch = fakeContext(BOARD);
+const small = fakeContext(28);
+const guess = (strokes: Stroke[]) => {
+  wipe(board);
+  strokes.forEach((s) => ink(board, s));
+  return net.run(look(board, small)!.pixels);
+};
+
+// 「加雜訊」那三張才比梯度：池化遇到四格一樣大時挑哪一格，TF.js 和這裡不同，乾淨的圖會差一格
+describe('網路：和 TF.js 4.17.0 算的一樣', () => {
+  test.each(answers)('$name', ({ pixels, odds, top, second, pull }) => {
+    const mine = net.run(Array.from(bytes(pixels), (v) => v / 255));
+    odds.forEach((p, i) => expect(Math.abs(mine[i] - p)).toBeLessThan(1e-5));
+    if (!pull) return;
+    const raw = bytes(pull);
+    const theirs = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+    const gradient = net.pull(second, top);
+    const scale = Math.max(...theirs.map(Math.abs));
+    expect(Math.max(...gradient.map((g, i) => Math.abs(g - theirs[i]))) / scale).toBeLessThan(1e-3);
+  });
+  test('權重檔不完整就直接說', () => {
+    expect(() => createNet(manifest, weights.slice(0, -4))).toThrow();
+    expect(() => createNet(manifest, new ArrayBuffer(weights.byteLength + 4))).toThrow('大小不對');
+  });
+});
+
+describe('前處理：舊版的每一個數字', () => {
+  /** 舊版 _DigitRecognition.tsx 的算法，照抄 */
+  const legacy = (data: Uint8ClampedArray, width: number, height: number) => {
+    let [minX, minY, maxX, maxY] = [width, height, 0, 0];
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        if (data[(y * width + x) * 4] > 200) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+    minX = Math.max(0, minX - 20);
+    minY = Math.max(0, minY - 20);
+    maxX = Math.min(width, maxX + 20);
+    maxY = Math.min(height, maxY + 20);
+    const size = Math.max(maxX - minX, maxY - minY);
+    return { x: minX - (size - (maxX - minX)) / 2, y: minY - (size - (maxY - minY)) / 2, size };
+  };
+  test.each(HAND.map((path, n) => [n, [60, 150, 280][n % 3], path] as const))('%i，%i 大', (_, size, path) => {
+    wipe(board);
+    write(path, size).forEach((s) => ink(board, s));
+    const image = board.getImageData(0, 0, BOARD, BOARD);
+    expect(frame(image)).toMatchObject(legacy(image.data, BOARD, BOARD));
+  });
+  test('筆寬 15、縮進 (4,4) 的 20×20、黑底', () => {
+    wipe(board);
+    ink(board, [140, 60, 140, 220]);
+    expect(board.lineWidth).toBe(15);
+    expect([board.lineCap, board.lineJoin]).toEqual(['round', 'round']);
+    const paste = vi.spyOn(small, 'drawImage');
+    const { crop, pixels } = look(board, small)!;
+    expect(paste).toHaveBeenCalledWith(board.canvas, crop.x, crop.y, crop.size, crop.size, 4, 4, 20, 20);
+    for (let i = 0; i < PIXELS; i++) {
+      const [x, y] = [i % 28, Math.floor(i / 28)];
+      if (x < 4 || x > 23 || y < 4 || y > 23) expect(pixels[i]).toBe(0);
+    }
+  });
+  test('沒寫就沒有答案', () => {
+    wipe(board);
+    expect(look(board, small)).toBeNull();
+  });
+});
+
+test.each(HAND.map((path, n) => [n, path] as const))('寫 %i 認得', (n, path) => {
+  for (const size of [130, 200]) expect(words.rank(guess(write(path, size)))[0]).toBe(n);
+});
+
+test('提示說會變幾成，照著補就是幾成', () => {
+  for (const n of [0, 4]) {
+    const strokes = write(HAND[n], 180);
+    guess(strokes);
+    const job = suggest(net, board, scratch, small, null);
+    let step = job.next();
+    while (!step.done) step = job.next();
+    const hint = step.value!;
+    const after = guess([...strokes, hint.stroke]);
+    expect(after[hint.to]).toBeCloseTo(hint.sure, 5);
+    expect(words.rank(after)[0] === hint.to).toBe(hint.flips);
+    expect(hint.to).not.toBe(n);
+  }
+});
+
+describe('錯題本', () => {
+  const entry = (said: number, sure: number): Catch => ({ said, sure, ink: [[1, 2, 3, 4]], seen: '0'.repeat(784) });
+  test('只留它最肯定的那一次', () => {
+    const first = keep({}, 4, entry(9, 0.6));
+    expect(first).toMatchObject({ kept: true, before: undefined });
+    expect(keep(first.book, 4, entry(6, 0.4))).toMatchObject({ kept: false, book: first.book });
+    expect(keep(first.book, 4, entry(6, 0.9)).book[4]).toMatchObject({ said: 6, sure: 0.9 });
+  });
+  test('下一題是還沒騙到的，十題走完才重來', () => {
+    let book: Book = {};
+    let now = ORDER[0];
+    const seen = [];
+    for (let i = 0; i < 10; i++) {
+      seen.push(now);
+      book = keep(book, now, entry((now + 1) % 10, 0.5)).book;
+      now = nextTarget(book, now);
+    }
+    expect(seen).toEqual(ORDER);
+    expect(count(book)).toBe(10);
+    expect(now).toBe(ORDER[0]);
+  });
+  test('存了讀得回來，壞掉的那一格才丟', () => {
+    const book: Book = { 4: entry(9, 0.99), 0: entry(9, 0.5) };
+    expect(readBook(JSON.parse(JSON.stringify(book)))).toEqual(book);
+    expect(readBook({ ...book, 0: { ...book[0], seen: 'x' }, 7: { said: 7 } })).toEqual({ 4: book[4] });
+    expect(readBook(null)).toEqual({});
+    expect(readBook('亂')).toEqual({});
+  });
+  test('28×28 壓成一行字再打開，差不到一階', () => {
+    const pixels = Float32Array.from({ length: PIXELS }, (_, i) => (i % 256) / 255);
+    unpack(pack(pixels)).forEach((v, i) => expect(Math.abs(v - pixels[i])).toBeLessThan(1 / 60));
+  });
+});
+
+describe('說的話', () => {
+  const odds = (a: number, p: number, b = (a + 1) % 10) => Array.from({ length: 10 }, (_, i) => (i === a ? p : i === b ? 1 - p : 0));
+  test('越沒把握越心虛，但一定會喊一個數字', () => {
+    expect(words.shout(odds(4, 0.99))).toBe('4！一定是 4！');
+    expect(words.shout(odds(4, 0.9))).toBe('是 4。');
+    expect(words.shout(odds(4, 0.55, 9))).toBe('4……還是 9？');
+    expect(words.shout(Array(10).fill(0.1))).toMatch(/\d/);
+  });
+  test('不把 99.6% 說成 100%', () => {
+    expect(words.percent(0.996)).toBe('99%');
+    expect(words.percent(0.9999)).toBe('100%');
+  });
+  test('原因照實際的縮放講', () => {
+    const reason = (strokes: Stroke[]) => {
+      const p = guess(strokes);
+      const { crop } = look(board, small)!;
+      return [words.why(crop, strokes, p), thickness(crop)] as const;
+    };
+    expect(reason(write(HAND[4], 60))[0]).toContain('寫得小');
+    expect(reason(write(HAND[4], 280))[0]).toContain('寫得大');
+    expect(reason([[20, 140, 260, 150]])[0]).toContain('太寬');
+    expect(reason([...write(HAND[1], 110), [250, 250]])[0]).toContain('旁邊那一點');
+    expect(reason([[140, 140]])[0]).toContain('一個點');
+  });
+  test('粉筆字型下載的字夠用', () => {
+    const lines = [
+      ...Object.values(words.LINES), ...words.ask(1, true), ...words.ask(1, false), words.knew(3), words.fell(9, 4), words.bribe(9, 0.83, true),
+      words.bribe(9, 0.2, false), words.hopeless(2), words.caught(9, 0.9), words.better(0.5, 0.9), words.same(0.9),
+      ...[60, 180, 280].map((size) => words.why(look((guess(write(HAND[4], size)), board), small)!.crop, write(HAND[4], size), odds(4, 0.9))),
+      words.why(null, [], null), words.why({ x: 0, y: 0, size: 180, ink: { x: 20, y: 20, w: 140, h: 140 } }, [], Array(10).fill(0.1)),
+    ];
+    for (const c of lines.join('')) if (c !== ' ') expect(words.CHALK_TEXT).toContain(c);
+    for (const p of [1, 0.9, 0.7, 0.5, 0.2]) for (const c of words.shout(odds(4, p, 9))) if (c !== ' ') expect(words.SHOUT_TEXT).toContain(c);
+  });
+});
+
+describe('照片', () => {
+  /** 一張紙：底色隨位置變暗（檯燈在左邊），中間一條線 */
+  const paper = (inkValue: number, bg: (x: number) => number) => {
+    const [w, h] = [200, 160];
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const stroke = x >= 96 && x < 102 && y >= 30 && y < 130;
+        const speck = x === 20 && y === 20;
+        data.fill(stroke || speck ? inkValue : bg(x), (y * w + x) * 4, (y * w + x) * 4 + 3);
+        data[(y * w + x) * 4 + 3] = 255;
+      }
+    return { data, width: w, height: h };
+  };
+  test('光線不均勻也找得到字，灰塵不算', () => {
+    expect(lift(paper(50, (x) => 235 - x * 0.4))!.box).toEqual({ x: 96, y: 30, w: 6, h: 100 });
+  });
+  test('黑底白字也行', () => {
+    expect(lift(paper(240, () => 30))!.box).toEqual({ x: 96, y: 30, w: 6, h: 100 });
+  });
+  test('白紙一張就說沒有', () => {
+    expect(lift(paper(228, () => 230))).toBeNull();
+  });
+});
