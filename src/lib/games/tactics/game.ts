@@ -11,7 +11,7 @@ import { createDirector } from './director';
 import type { Episode } from './program';
 import { createShow, tween, wait, type Act } from './show';
 import { hint as ask, solve } from './solver';
-import { CAST, MOVES, REFUSE, remark } from './words';
+import { CAST, MOVES, REFUSE, numeral, remark } from './words';
 
 export type Phase = 'show' | 'plan' | 'perform' | 'won' | 'over';
 
@@ -44,6 +44,8 @@ export interface Hooks {
   /** 能不能看提詞；要扣東西由它扣。回傳不行的理由 */
   prompt(): string | null;
   layout(l: World['layout']): void;
+  /** 鑼被敲了一下（按按鈕、按鍵盤、示範都算） */
+  strike(): void;
 }
 
 const SWIPE = 20;
@@ -63,6 +65,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
   let dead = false;
   /** 看過提詞的局面，再問一次不用錢 */
   let prompted: State | null = null;
+  /** 提詞說該站哪 */
+  let advised: Pos | null = null;
   let idle = 0;
   let chatter = 0;
   let demo = false;
@@ -135,7 +139,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
     if (phase !== 'plan') return;
     if (world.focus !== null) {
       const { kind, mute, encore } = state.actors[world.focus];
-      hooks.caption(mute ? '忘詞了，這場不演。' : `${CAST[kind].does}${encore ? '，連演兩次' : ''}。`, CAST[kind].name);
+      const last = remarks[world.focus];
+      hooks.caption(last ? `剛才${last}。` : mute ? '忘詞了，這場不演。' : `${CAST[kind].does}${encore ? '，連演兩次' : ''}。`, CAST[kind].name);
       return;
     }
     const moved = past.length > 0;
@@ -302,6 +307,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
   function gong(): void {
     settleNow();
     if (phase !== 'plan') return;
+    hooks.strike();
     snd.bigGong();
     snd.drum(0.5);
     shake.hit(0.25);
@@ -319,6 +325,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
   function finale(r: Result): void {
     loop.timeScale = 1;
     if (demo) return;
+    // 沒輪到就倒的人也要有評語
+    remarks = state.actors.map((a, id) => (a.out ? null : remark(id, episode.scene, r.events, r)));
     if (r.win) {
       phase = 'won';
       sync();
@@ -330,7 +338,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
     culprits = r.end.actors.flatMap((a, i) => (a.out ? [] : [i]));
     sync();
     const names = culprits.map((i) => CAST[state.actors[i].kind].name);
-    hooks.caption(r.end.heroOut ? '挨打的又是你。再來。' : names.length > 2 ? `還有${names.length === 3 ? '三' : names.length === 4 ? '四' : '好幾'}個站著。再來。` : `${names.join('、')}還站著。再來。`, null);
+    const what = r.end.heroOut ? '挨打的又是你。' : names.length > 2 ? `還有${numeral(names.length)}個站著。` : `${names.join('、')}還站著。`;
+    hooks.caption(what, null);
     if (!again) {
       show.play(director.flop(r.end.heroOut), () => {
         phase = 'over';
@@ -347,6 +356,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
       // 評語留著，才看得出是哪一段演歪
       remarks = verdict;
       sync();
+      hooks.caption(`${what}再來。`, null);
     });
   }
 
@@ -373,6 +383,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
       prompted = state;
     }
     snd.pick();
+    advised = h.step ? null : h.stand;
     if (h.step) {
       const { kind } = state.actors[h.step.id];
       move = h.step.move;
@@ -400,7 +411,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
       if (b.id === HERO || !b.visible || b.fly || b.over) continue;
       const f = foot(l, b.pos);
       const s = l.unit * f.scale;
-      const half = Math.max(24, 44 * s);
+      // 頭會擋到後面那格，所以頭的範圍收窄，兩邊留給地板
+      const half = p.y < f.y - 78 * s ? Math.max(15, 30 * s) : Math.max(24, 44 * s);
       if (Math.abs(p.x - f.x) > half || p.y > f.y + 18 * s || p.y < f.y - 138 * s) continue;
       if (f.y > depth) {
         depth = f.y;
@@ -443,9 +455,11 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
           return false;
         }
       }
-      const id = pick(p);
+      const cell = floorAt(p);
+      // 提詞叫你去站的那一格，就算被誰的頭擋住也算點到地板
+      const id = prompted === state && advised && cell && same(cell, advised) ? null : pick(p);
       grabbed = { id, dir: null };
-      if (id === null) return floorAt(p) !== null || open4 !== null;
+      if (id === null) return cell !== null || open4 !== null;
       world.focus = id;
       world.bodies.find((b) => b.id === id)!.nodSpeed += 5;
       snd.pick();
@@ -490,7 +504,12 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
         }
         const same4 = world.guide?.choices && world.guide.id === g.id;
         world.guide = same4 ? null : { id: g.id, dir: null, ok: true, choices: ([0, 1, 2, 3] as Dir[]).map((dir) => ({ dir, ok: works(g.id!, dir) })) };
-        if (same4) world.focus = null;
+        if (same4) {
+          world.focus = null;
+          // 同一點再點一下：要的是被他擋住的那格地板
+          const c = floorAt(p);
+          if (c && !same(c, state.actors[g.id]) && pathTo(state, c)) walkTo(c);
+        }
         sync();
         return;
       }
@@ -635,6 +654,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
       sync();
       hooks.caption('然後敲鑼。', null);
       yield* wait(0.75);
+      hooks.strike();
       snd.bigGong();
       result = perform(plan.next);
       phase = 'perform';
@@ -653,11 +673,51 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
       hooks.caption('換你。撥那個綁鞭炮的，往左。', null);
     });
   }
+  /** 散場之後想看答案：從頭照解法演一遍，看的人只能加速 */
+  function reveal(done: () => void): void {
+    const start = open(episode.scene);
+    const { solution } = solve(start);
+    if (!solution) return done();
+    load(episode, { quick: true });
+    demo = true;
+    phase = 'perform';
+    sync();
+    hooks.caption('其實可以這樣演。', null);
+    const walkOn = (from: State, to: Pos) => director.walk(pathTo(from, to) ?? []);
+    show.play((function* () {
+      let s = start;
+      yield* wait(0.6);
+      for (const { move: m, id, dir } of solution.steps) {
+        const plan = tryMove(s, m, id, dir);
+        if (typeof plan === 'string') break;
+        world.marks = 0.3;
+        yield* director.act(plan, m, id, dir, pathTo(s, plan.stand) ?? []);
+        s = state = world.state = plan.next;
+        world.marks = 1;
+        sync();
+        yield* wait(0.45);
+      }
+      yield* walkOn(s, solution.stand);
+      s = state = world.state = walk(s, solution.stand) ?? s;
+      hooks.strike();
+      snd.bigGong();
+      result = perform(s);
+      yield* director.perform(s, result);
+      yield* wait(0.6);
+    })(), () => {
+      demo = false;
+      loop.timeScale = 1;
+      phase = 'over';
+      sync();
+      done();
+    });
+  }
   /** 有人碰了：示範立刻停，場面還原，把台子交給他 */
   function wake(): boolean {
     touched = true;
     idle = 0;
-    if (!demo) return false;
+    // 看答案的時候碰一下是加速，不是接手
+    if (!demo || episode.n !== 1 || episode.mode !== 'warm') return false;
     load(episode, { quick: true });
     touched = true;
     return true;
@@ -666,7 +726,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
   hooks.layout(world.layout);
 
   return {
-    load,
+    load, reveal,
     undo, restart, prompt, focus,
     choose,
     gong: () => {

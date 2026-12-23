@@ -164,7 +164,7 @@ export function draw(g: G, w: World, backing: Backing): void {
 
   g.drawImage(backing.front, 0, 0, l.width, l.height);
   for (const b of w.bodies) if (b.visible && (b.over || b.fly)) puppet(g, w, b, backing.dpr);
-  if (!l.tall) crowd(g, w);
+  if (!l.tall && !l.short) crowd(g, w);
   if (w.guide) arrows(g, w);
   effects(g, w, 'top');
   bubble(g, w);
@@ -399,7 +399,7 @@ function pointer(g: G, w: World): void {
 
 function sideLanterns(g: G, w: World): void {
   const { layout: l } = w;
-  if (l.tall) return;
+  if (l.short || l.tall) return;
   const u = l.unit;
   for (const s of [-1, 1]) {
     const x = l.cx + s * ((l.mouth.right - l.mouth.left) / 2 + 96 * u);

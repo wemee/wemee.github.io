@@ -72,14 +72,22 @@ export function mount(root: HTMLElement): void {
       }
       return null;
     },
+    strike() {
+      gong.classList.remove('hit');
+      void gong.offsetWidth;
+      gong.classList.add('hit');
+    },
     layout(l) {
-      const pillar = l.mouth.left - 40 * l.unit;
+      const pillar = l.mouth.left - (l.short ? 56 : 40) * l.unit;
       root.style.setProperty('--lintel', `${l.mouth.top}px`);
       root.style.setProperty('--under', `${l.mouth.top + 128 * l.unit}px`);
       root.style.setProperty('--side', `${Math.max(0, pillar)}px`);
-      root.style.setProperty('--apron', `${l.front + (l.tall ? 26 : 44 * l.unit)}px`);
-      root.style.setProperty('--unit', `${l.unit}`);
+      root.style.setProperty('--apron', `${l.front + (l.tall ? 26 : l.short ? 17 : 44 * l.unit)}px`);
+      // 大螢幕戲台會變大，旁邊的東西跟著放大
+      root.style.setProperty('--zoom', `${l.tall ? 1 : Math.min(1.6, Math.max(1, l.unit))}`);
       root.classList.toggle('tall', l.tall);
+      root.classList.toggle('short', l.short);
+      root.classList.toggle('compact', l.tall || l.short);
     },
   }, { hand: HAND, sign: SIGN });
 
@@ -270,9 +278,9 @@ export function mount(root: HTMLElement): void {
     };
     for (const c of offers(run)) gift(MOVES[c].name, full ? '戲箱滿了' : MOVES[c].does, 'card', !full, () => run.cards.push(c as Card));
     const top = run.lamps >= LAMPS_MAX;
-    gift('添燈', top ? '燈籠掛滿了' : '多一次 NG 的機會', 'lamp', !top, () => run.lamps++);
+    gift('添燈', top ? '燈籠掛滿了' : '可以多 NG 一次', 'lamp', !top, () => run.lamps++);
     const leave: [string, () => void][] = full && top ? [['不拿了', () => pick(() => {})]] : [];
-    sheet(`第${numeral(run.n)}幕演完`, '班主打賞', [make('p', '', '挑一樣。招用掉就沒了，燈籠熄光就散場。'), list], leave);
+    sheet(`第${numeral(run.n)}幕演完`, '班主打賞', [make('p', '', '挑一樣。招用掉就沒了。'), list], leave);
   }
 
   function bill(first: boolean): void {
@@ -306,7 +314,14 @@ export function mount(root: HTMLElement): void {
     sheet('燈籠熄了', '散場', [
       make('p', 'big', `演到第${numeral(n)}幕`),
       make('p', '', record ? '這是你演最遠的一次。' : `最遠演到第${numeral(save.best)}幕。`),
-    ], [['重開一台', () => openTour(newRun(Math.floor(Math.random() * 1e9))), true], ['看戲單', openMenu]]);
+    ], [
+      ['重開一台', () => openTour(newRun(Math.floor(Math.random() * 1e9))), true],
+      ['這幕該怎麼演', () => {
+        note.close();
+        game.reveal(() => curtain(n, record));
+      }],
+      ['看戲單', openMenu],
+    ]);
   }
 
   function openMenu(): void {
@@ -325,7 +340,7 @@ export function mount(root: HTMLElement): void {
     }));
     $('daily-state').textContent = log.won ? `演完了，NG ${log.ng} 次` : log.ng ? `NG ${log.ng} 次，還沒過` : '還沒演';
     $('daily-more').textContent = save.days ? `演過 ${save.days} 天${save.streak > 1 ? `，連續 ${save.streak} 天` : ''}` : '';
-    $('tour-state').textContent = save.run ? `演到第${numeral(save.run.n)}幕，剩 ${save.run.lamps} 盞燈` : '還沒開台';
+    $('tour-state').textContent = save.run ? `第${numeral(save.run.n)}幕，剩 ${save.run.lamps} 盞燈` : '還沒開台';
     const old = oldBest();
     $('tour-more').textContent = [save.best ? `最遠第${numeral(save.best)}幕` : '', old ? `舊版紀錄：第 ${old} 層` : ''].filter(Boolean).join('　');
     $('tour-again').hidden = !save.run || save.run.n < 2;
@@ -339,12 +354,7 @@ export function mount(root: HTMLElement): void {
   $('go-daily').addEventListener('click', openDaily);
   $('go-tour').addEventListener('click', () => openTour());
   $('tour-again').addEventListener('click', () => openTour(newRun(Math.floor(Math.random() * 1e9))));
-  gong.addEventListener('click', () => {
-    gong.classList.remove('hit');
-    void gong.offsetWidth;
-    gong.classList.add('hit');
-    game.gong();
-  });
+  gong.addEventListener('click', game.gong);
   undo.addEventListener('click', game.undo);
   restart.addEventListener('click', game.restart);
   hint.addEventListener('click', game.prompt);
@@ -357,7 +367,7 @@ export function mount(root: HTMLElement): void {
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      cast.querySelectorAll<HTMLElement>('[data-kind]').forEach((el) => el.prepend(figure(el.dataset.kind as Kind | 'hero', 168)));
+      cast.querySelectorAll<HTMLElement>('[data-kind]').forEach((el) => el.prepend(figure(el.dataset.kind as Kind | 'hero', 184)));
     }, { rootMargin: '200px' });
     io.observe(cast);
   }

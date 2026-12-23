@@ -75,7 +75,7 @@ function night(g: G, l: Layout): void {
   g.fillStyle = glow;
   g.fillRect(0, 0, w, h);
   const rng = createRng(20);
-  if (!l.tall) for (const side of [-1, 1]) street(g, l, side);
+  if (l.pillar) for (const side of [-1, 1]) street(g, l, side);
   // 一串一串的燈泡，失焦
   for (const [y0, sag, n] of [[0.13, 0.1, 26], [0.27, 0.09, 22]] as const) {
     for (let i = 0; i <= n; i++) {
@@ -148,7 +148,7 @@ function roof(g: G, l: Layout): void {
   const eave = l.mouth.top - (l.tall ? 34 : l.unit * 52);
   const H = eave - top;
   if (H < 20) return;
-  const W = half * (l.tall ? 1.02 : 1.16);
+  const W = half * (l.tall ? (l.pillar ? 1.1 : 1.02) : 1.16);
   const lift = H * 0.42;
   /** 屋脊半寬。桌機要讓開右上角的選單 */
   const span = l.tall ? 0.84 : 0.64;
@@ -221,8 +221,9 @@ function roof(g: G, l: Layout): void {
   // 剪黏：一對龍護著寶珠
   for (const s of [-1, 1]) {
     g.save();
-    g.translate(cx + s * W * 0.105, ry - H * 0.02);
-    g.scale((s * H) / 100, H / 100);
+    const size = Math.min(H / 100, (W * (l.tall ? 0.86 : 0.7)) / 118);
+    g.translate(cx + s * W * 0.03, ry - H * 0.02);
+    g.scale(s * size, size);
     dragon(g);
     g.restore();
   }
@@ -559,51 +560,60 @@ export function paintFront(g: G, l: Layout): void {
   const { left, right, top, bottom } = l.mouth;
   const u = l.unit;
   const W = right - left;
-  const side = l.tall ? Math.max(0, left) : 46 * u;
+  const side = l.pillar || Math.max(0, left);
+  /** 橫眉比柱子再寬一點，像真的架在上面 */
+  const over = l.pillar ? 10 * u : 0;
 
-  // 台裙
+  // 台裙。手機的台裙是操作台，要鋪滿整個寬度
+  const skirt = l.tall ? Math.max(0, left) : side;
   const y0 = l.front;
   const lipH = (bottom - y0) * (l.tall ? 1 : 0.42);
-  beam(g, left - side, y0, W + side * 2, 5 * u);
-  carve(g, left - side, y0 + 5 * u, W + side * 2, lipH - 5 * u, 31, (lipH - 5 * u) * 0.46);
-  beam(g, left - side, y0 + lipH - 2 * u, W + side * 2, 4 * u);
+  beam(g, left - skirt, y0, W + skirt * 2, 5 * u);
+  carve(g, left - skirt, y0 + 5 * u, W + skirt * 2, lipH - 5 * u, 31, (lipH - 5 * u) * 0.46);
+  beam(g, left - skirt, y0 + lipH - 2 * u, W + skirt * 2, 4 * u);
   {
     // 桌圍。手機上它就是操作台的底
     const y1 = y0 + lipH + 2 * u;
     const y2 = l.height + 4;
     g.fillStyle = linear(g, left, 0, right, 0, '#6b120a', '#b32614', '#8f1a0e', '#c22b18', '#8f1a0e', '#b32614', '#6b120a');
-    g.fillRect(left - side, y1, W + side * 2, y2 - y1);
+    g.fillRect(left - skirt, y1, W + skirt * 2, y2 - y1);
     g.strokeStyle = 'rgba(40,4,4,.5)';
     g.lineWidth = 3 * u;
     for (let i = 1; i < 18; i++) {
-      const x = left - side + ((W + side * 2) * i) / 18;
+      const x = left - skirt + ((W + skirt * 2) * i) / 18;
       g.beginPath();
       g.moveTo(x, y1);
       g.quadraticCurveTo(x + (i % 2 ? 5 : -5) * u, (y1 + y2) / 2, x, y2);
       g.stroke();
     }
     g.fillStyle = linear(g, 0, y1, 0, y1 + 16 * u, 'rgba(20,2,2,.7)', 'rgba(20,2,2,0)');
-    g.fillRect(left - side, y1, W + side * 2, 16 * u);
+    g.fillRect(left - skirt, y1, W + skirt * 2, 16 * u);
     if (l.tall) {
       g.fillStyle = linear(g, 0, y1, 0, y2, 'rgba(24,4,6,.35)', 'rgba(24,4,6,.72)');
-      g.fillRect(left - side, y1, W + side * 2, y2 - y1);
+      g.fillRect(left - skirt, y1, W + skirt * 2, y2 - y1);
     }
-    fringe(g, left - side, right + side, y1, (l.tall ? 14 : 9) * u, 0);
+    fringe(g, left - skirt, right + skirt, y1, (l.tall ? 14 : 9) * u, 0);
   }
 
   // 龍柱
-  if (!l.tall) {
+  if (l.pillar) {
     for (const s of [-1, 1]) pillar(g, s < 0 ? left - side : right, top - 8 * u, side, y0 - top + 10 * u, s, u);
   }
 
   // 橫眉：雕花、吊筒、繡幔
   const beamH = l.tall ? 26 : 46 * u;
   const by = top - beamH;
-  const bx = left - side - (l.tall ? 0 : 10 * u);
-  const bw = W + side * 2 + (l.tall ? 0 : 20 * u);
+  const bx = left - side - over;
+  const bw = W + side * 2 + over * 2;
   const n = l.tall ? 5 : 7;
-  for (let i = 0; i < n; i++) framed(g, bx + (bw * i) / n, by, bw / n + 0.5, beamH, 60 + Math.min(i, n - 1 - i), 3 * u, beamH * 0.3);
-  beam(g, bx - 4 * u, by - 4 * u, bw + 8 * u, 6 * u);
+  if (l.short) {
+    // 手機橫放時這裡是網站選單，留一塊暗的給字
+    g.fillStyle = linear(g, 0, 0, 0, top, '#0e0510', '#2a0a0c');
+    g.fillRect(bx, 0, bw, top);
+  } else {
+    for (let i = 0; i < n; i++) framed(g, bx + (bw * i) / n, by, bw / n + 0.5, beamH, 60 + Math.min(i, n - 1 - i), 3 * u, beamH * 0.3);
+    beam(g, bx - 4 * u, by - 4 * u, bw + 8 * u, 6 * u);
+  }
   beam(g, bx - 4 * u, top - 3 * u, bw + 8 * u, 6 * u);
 
   const drop = l.tall ? 20 : 34 * u;

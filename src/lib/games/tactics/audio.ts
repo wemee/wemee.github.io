@@ -48,8 +48,8 @@ export const plunge = () => {
   sound.noise({ release: 0.1, gain: 0.18, delay: 0.56, filter: { freq: 700 }, id: 'plungec' });
 };
 export const blast = () => {
-  sound.noise({ attack: 0.001, release: 0.85, gain: 0.95, filter: { freq: 5200, to: 110 }, id: 'blast' });
-  sound.tone({ freq: 96, to: 28, attack: 0.002, release: 0.6, gain: 0.85, id: 'blastb' });
+  sound.noise({ attack: 0.001, release: 0.85, gain: 0.72, filter: { freq: 5200, to: 110 }, id: 'blast' });
+  sound.tone({ freq: 96, to: 28, attack: 0.002, release: 0.6, gain: 0.62, id: 'blastb' });
   // 一整串沒炸完的
   for (let i = 0; i < 11; i++) sound.noise({ release: 0.035, gain: 0.34 * (1 - i / 14), delay: 0.16 + i * 0.062 + Math.random() * 0.03, filter: { type: 'highpass', freq: 1300 }, id: `crack${i}` });
 };
@@ -146,7 +146,7 @@ export function createBand() {
     play(step, at) {
       const n = LINE[step % LINE.length];
       if (step % 64 >= 32 || n < 0) return;
-      sound.pluck(NOTES[n], { at, gain: 0.085 });
+      sound.pluck(NOTES[n], { at, gain: 0.15 });
     },
   });
   return {

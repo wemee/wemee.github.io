@@ -19,9 +19,9 @@ export const CAST: Record<Kind, Part> = {
   blade: { name: '劈山王', verb: '劈', line: '看我劈了你！', does: '劈面前一格', miss: '……人呢？', oops: '啊，怎麼是你。' },
   spear: { name: '一條槍', verb: '刺', line: '一槍，串兩個。', does: '刺穿面前兩格', miss: '刺到空氣。', oops: '借過借過，歹勢。' },
   dart: { name: '飛刀阿嬌', verb: '射', line: '眼睛閉起來，不痛。', does: '一直飛，打到第一個人為止', miss: '欸，飛去哪了？', oops: '哎呀，手滑。' },
-  ram: { name: '鐵頭陀', verb: '撞', line: '讓開！我煞不住——', does: '一路撞到底，撞到摔下台', miss: '啊啊啊啊——', oops: '就說我煞不住嘛！' },
+  ram: { name: '鐵頭陀', verb: '撞', line: '讓開！我煞不住！', does: '一路撞到底，撞到摔下台', miss: '啊啊啊啊——', oops: '就說我煞不住嘛！' },
   palm: { name: '白眉仙', verb: '推', line: '老夫送你一程。', does: '不傷人，把人推開兩格', miss: '咦，老花了。', oops: '送錯人了。' },
-  spin: { name: '雙斧鬼', verb: '轉', line: '轉轉轉轉轉！', does: '砍四邊，然後頭暈往前走一步', miss: '頭好暈……', oops: '誰叫你站那麼近！' },
+  spin: { name: '雙斧鬼', verb: '轉', line: '轉！轉！再轉！', does: '砍四邊，然後頭暈往前走一步', miss: '頭好暈……', oops: '誰叫你站那麼近！' },
   bomb: { name: '炮仔', verb: '炸', line: '嘻嘻，要響了喔。', does: '炸周圍八格；被打到會提早炸', miss: '砰。', oops: '砰！' },
 };
 
@@ -71,12 +71,13 @@ export function remark(id: number, scene: Scene, events: Event[], result: Result
   const acted = events.some((e) => e.t === 'act' && e.id === id);
   if (events.some((e) => e.t === 'mute' && e.id === id)) return '忘詞';
   if (heroHit) return '照演，打到你';
+  if (!acted && !down) return '還沒輪到';
   if (!acted && down) return down.by === id ? '自己摔了' : '還沒輪到就倒了';
   if (scene.actors[id].kind === 'bomb') return hits.length ? `帶走${numeral(hits.length)}個` : '放煙火';
-  const tail = down?.t === 'fall' && down.by === id ? '，自己摔下台' : '';
-  if (hits.length) return `打到自己人${tail}`;
+  const tumbled = down?.t === 'fall' && down.by === id;
+  if (hits.length) return tumbled ? '拉人一起摔下台' : '打到自己人';
   if (mine.some((e) => e.t === 'fall')) return '把自己人送下台';
   if (mine.some((e) => e.t === 'slide')) return '推錯人';
-  if (tail) return '衝過頭，摔下台';
+  if (tumbled) return '衝過頭，摔下台';
   return result.end.actors[id].out ? '打空' : '打空，還站著';
 }

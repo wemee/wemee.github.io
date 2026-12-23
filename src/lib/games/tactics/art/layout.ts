@@ -4,8 +4,10 @@ import { COLS, ROWS, type Pos } from '../core';
 export interface Layout {
   width: number;
   height: number;
-  /** 手機直式 */
+  /** 直式：手機、直放的平板。台裙變成操作台 */
   tall: boolean;
+  /** 手機橫放：只有三百多 px 高，屋頂和觀眾讓位 */
+  short: boolean;
   cx: number;
   /** 台板後緣、前緣的 y，以及半寬 */
   back: number;
@@ -14,6 +16,8 @@ export interface Layout {
   halfFront: number;
   /** 台口：兩根柱子的內緣、簾子的下緣、台裙的下緣 */
   mouth: { left: number; right: number; top: number; bottom: number };
+  /** 龍柱多寬。0 是兩邊沒有空間，只留台框 */
+  pillar: number;
   /** 屋頂最高點 */
   roof: number;
   /** 前排戲偶一個單位幾 px */
@@ -21,12 +25,14 @@ export interface Layout {
 }
 
 export function layout(width: number, height: number): Layout {
-  const tall = width < 760 || width / height < 0.95;
+  const tall = width / height < 0.95 || (width < 760 && height >= 560);
+  const short = !tall && height < 560;
   const cx = width / 2;
   if (tall) {
     // 下面留給字幕、鑼和招式
     const desk = 218;
-    const tile = Math.min((width - 20) / COLS, 92);
+    const wide = width >= 600;
+    const tile = Math.min((width - (wide ? 170 : 20)) / COLS, 120);
     const lip = 26;
     const front = height - desk - lip;
     const top = 60;
@@ -35,26 +41,51 @@ export function layout(width: number, height: number): Layout {
     const back = front - depth;
     const halfFront = (tile * COLS) / 2;
     const lintel = Math.max(back - tile * 1.75, top + 62);
+    const unit = tile / 104;
+    const gap = wide ? 10 : 4;
     return {
-      width, height, tall, cx, back, front, halfFront,
+      width, height, tall, short, cx, back, front, halfFront,
       halfBack: halfFront * 0.9,
-      mouth: { left: cx - halfFront - 4, right: cx + halfFront + 4, top: lintel, bottom: front + lip },
+      mouth: { left: cx - halfFront - gap, right: cx + halfFront + gap, top: lintel, bottom: front + lip },
+      pillar: wide ? 40 * unit : 0,
       roof: ridge(lintel - 34, top - 6),
-      unit: tile / 104,
+      unit,
     };
   }
-  const tile = Math.min((width - 520) / (COLS + 0.9), (height - 40) / 6.95, 132);
+  if (short) {
+    const tile = Math.min((width - 340) / (COLS + 0.9), (height - 92) / 4.6);
+    const front = height - 50;
+    const top = 48;
+    const back = Math.max(front - tile * 3.62, top + tile * 1.1);
+    const halfFront = (tile * COLS) / 2;
+    const unit = tile / 122;
+    return {
+      width, height, tall, short, cx, back, front, halfFront,
+      halfBack: halfFront * 0.85,
+      mouth: { left: cx - halfFront - tile * 0.2, right: cx + halfFront + tile * 0.2, top, bottom: front + tile * 0.62 },
+      pillar: 46 * unit,
+      roof: top,
+      unit,
+    };
+  }
+  const tile = Math.min((width - 520) / (COLS + 0.9), (height - 40) / 6.95, 190);
   const front = height - Math.max(tile * 1.12, 92);
-  const depth = tile * 3.62;
+  // 視窗比較方的時候（平板橫放）左右先頂到，多出來的高度分給台深和台口，不要全變成屋頂
+  const spare = Math.max(0, height - 40 - tile * 6.95);
+  const depth = tile * 3.62 + Math.min(spare * 0.5, tile * 1.1);
   const halfFront = (tile * COLS) / 2;
+  const unit = tile / 122;
+  const top = front - depth - tile * 1.12 - Math.min(spare * 0.2, tile * 0.5);
   return {
-    width, height, tall, cx, front,
+    width, height, tall, short, cx, front,
     back: front - depth,
     halfFront,
     halfBack: halfFront * 0.85,
-    mouth: { left: cx - halfFront - tile * 0.2, right: cx + halfFront + tile * 0.2, top: front - depth - tile * 1.12, bottom: front + tile * 0.62 },
-    roof: ridge(front - depth - tile * 1.12 - (tile / 122) * 52, 8),
-    unit: tile / 122,
+    mouth: { left: cx - halfFront - tile * 0.2, right: cx + halfFront + tile * 0.2, top, bottom: front + tile * 0.62 },
+    pillar: 46 * unit,
+    // 右上角是網站選單，屋脊夠寬會碰到的時候就往下讓
+    roof: Math.max(ridge(top - unit * 52, cx + tile * 2.4 > width - 360 ? 52 : 8), top - tile * 2.4),
+    unit,
   };
 }
 

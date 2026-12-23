@@ -10,13 +10,12 @@ const poly = (g: G, pts: { x: number; y: number }[]) => {
   g.closePath();
 };
 
-/** 一格紅漆。strong 是真的會打到的那一格，其餘是經過 */
-function paint(g: G, l: Layout, p: Pos, strong: boolean, pulse: number): void {
+/** 會倒人的那一格：刷一層紅漆 */
+function paint(g: G, l: Layout, p: Pos, pulse: number): void {
   const q = quad(l, p, 0.055);
   poly(g, q);
-  g.fillStyle = strong ? `rgba(236,38,16,${0.76 + pulse * 0.14})` : 'rgba(232,60,24,.3)';
+  g.fillStyle = `rgba(236,38,16,${0.76 + pulse * 0.14})`;
   g.fill();
-  if (!strong) return;
   // 斜刷紋：色弱的人也看得出這格不一樣
   g.save();
   g.clip();
@@ -36,8 +35,17 @@ function paint(g: G, l: Layout, p: Pos, strong: boolean, pulse: number): void {
   g.stroke();
 }
 
-/** 沿著地板的箭頭串，會往前流動 */
-function chevrons(g: G, l: Layout, from: Pos, to: Pos, color: string, flow: number, size = 0.2): void {
+/** 飛刀飛過去的路線：一條窄窄的紅帶子，不會跟真的會倒人的格子搞混 */
+function ribbon(g: G, l: Layout, from: Pos, to: Pos, lane: number): void {
+  const [ux, uy] = [Math.sign(to.x - from.x), Math.sign(to.y - from.y)];
+  const at = (p: Pos, side: number) => project(l, p.x + 0.5 - uy * (side + lane), p.y + 0.5 + ux * (side + lane));
+  poly(g, [at(from, -0.15), at(to, -0.15), at(to, 0.15), at(from, 0.15)]);
+  g.fillStyle = 'rgba(214,40,20,.62)';
+  g.fill();
+}
+
+/** 沿著地板的箭頭串，會往前流動。lane 是靠右走幾成，兩個人對著打的時候才不會疊成一團叉叉 */
+function chevrons(g: G, l: Layout, from: Pos, to: Pos, color: string, flow: number, size = 0.2, lane = 0): void {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const length = Math.hypot(dx, dy);
@@ -48,7 +56,7 @@ function chevrons(g: G, l: Layout, from: Pos, to: Pos, color: string, flow: numb
   g.lineJoin = 'round';
   const gap = 0.34;
   for (let d = (flow % 1) * gap; d < length; d += gap) {
-    const c = { x: from.x + ux * d + 0.5, y: from.y + uy * d + 0.5 };
+    const c = { x: from.x + ux * d + 0.5 - uy * lane, y: from.y + uy * d + 0.5 + ux * lane };
     const edge = Math.min(1, d / 0.25, (length - d) / 0.25);
     const at = (a: number, b: number) => project(l, c.x + ux * a - uy * b, c.y + uy * a + ux * b);
     const [p, tip, q] = [at(-size * 0.5, size), at(size * 0.5, 0), at(-size * 0.5, -size)];
@@ -71,6 +79,8 @@ export function drawMark(g: G, l: Layout, s: State, id: number, time: number, al
   g.save();
   g.globalAlpha = alpha;
   const filled = (p: Pos) => actorAt(s, p) >= 0 || (!s.heroOut && same(p, s.hero));
+  const head = s.actors.some((o, i) => i !== id && !o.out && !o.mute && o.kind !== 'bomb' && (o.dir + 2) % 4 === a.dir && (a.dir % 2 ? o.y === a.y : o.x === a.x));
+  const lane = head ? 0.21 : 0;
 
   if (a.kind === 'bomb') {
     // 爆炸範圍畫一圈焦痕就好，八格都塗滿會搶走重點
@@ -94,12 +104,13 @@ export function drawMark(g: G, l: Layout, s: State, id: number, time: number, al
       g.strokeStyle = 'rgba(255,255,255,.85)';
       g.stroke();
     }
-    if (cells.length) chevrons(g, l, a, step(a, a.dir, 3), '#ffffff', flow, 0.22);
+    if (cells.length) chevrons(g, l, a, step(a, a.dir, 3), '#ffffff', flow, lane ? 0.17 : 0.22, lane);
   } else {
-    cells.forEach((p, i) => {
-      const through = a.kind === 'dart' && !(i === cells.length - 1 && filled(p));
-      paint(g, l, p, !through, pulse);
-    });
+    const last = cells[cells.length - 1];
+    if (a.kind === 'dart') {
+      if (last) ribbon(g, l, a, last, lane);
+      if (last && filled(last)) paint(g, l, last, pulse);
+    } else for (const p of cells) paint(g, l, p, pulse);
     if (a.kind === 'spin') {
       // 轉完會往前踉蹌的那一步
       chevrons(g, l, a, step(a, a.dir, 1.3), '#ffe08a', flow, 0.13);
@@ -114,10 +125,9 @@ export function drawMark(g: G, l: Layout, s: State, id: number, time: number, al
         g.stroke();
       }
     } else {
-      const last = cells[cells.length - 1];
       // 鐵頭陀會衝出台外，箭頭也要畫出去
       const end = a.kind === 'ram' && last ? step(last, a.dir, 0.95) : last;
-      if (end) chevrons(g, l, a, end, '#fff0c8', flow, a.kind === 'ram' ? 0.24 : 0.15);
+      if (end) chevrons(g, l, a, end, '#fff0c8', flow, a.kind === 'ram' ? (lane ? 0.18 : 0.24) : 0.13, lane);
     }
   }
   g.restore();

@@ -26,9 +26,10 @@ export function face(role: Role, size: number): HTMLCanvasElement {
 }
 
 export function figure(role: Role, height: number): HTMLCanvasElement {
-  const { canvas, g, dpr } = sheet(height * 0.86, height);
-  const s = height / 178;
-  g.translate(height * 0.43, height - 6 * s);
+  // 兵器伸得比身體遠，左右和頭頂都要多留
+  const { canvas, g, dpr } = sheet(height, height);
+  const s = height / 200;
+  g.translate(height / 2, height - 6 * s);
   g.scale(s, s);
   drawPuppet(g, role, 2, rest(role), s * dpr);
   return canvas;
