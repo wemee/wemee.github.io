@@ -121,7 +121,7 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 ## 慣例與決策
 
 - **圖內文字語言（方案 A）**：matplotlib 01–05 圖內標籤用英文，讓 notebook 在 Colab 一鍵就能跑、不卡中文字型；說明文字與程式碼註解全繁中。中文字型設定留到第 06 課專門教，06 的預覽圖才用中文展示成果。
-- **中文字型雷區**：`plt.style.context(...)` 會重設 rcParams（含字型），所以字型設定要放在 style context **裡面**，否則中文變豆腐。`axes.unicode_minus=False` 一定要設，否則負號也變方塊。`gen_previews.py` 的 `lesson_06` 是正確範例。
+- **中文字型雷區**：`classic`、`seaborn-v0_8` 和它的 `-white`、`-darkgrid`、`-dark`、`-ticks`、`-whitegrid` 自己帶字型清單，會蓋掉設好的字型，所以字型設定一律放在 style context **裡面**（其他樣式不碰字型）。有些中文字型沒有 U+2212 的負號，`axes.unicode_minus=False` 設了保險。Colab 裝 `fonts-noto-cjk` 之後，matplotlib 3.10 以前只認得 `Noto Sans CJK JP` 這個名字（.ttc 只讀第一套，3.11 起才讀得到 TC），而且 import 之後才裝的要自己 `fontManager.addfont()`。`gen_previews.py` 的 `lesson_06` 是正確範例。
 - **內文用純 `.md`**（不是 MDX）。互動的東西都在 LiveCell，課文只放散文。
 - **部署**：push 到 `main` 自動觸發 GitHub Pages 部署。notebook 放 repo 根 `notebooks/`，不會進 dist。
 - **動畫 notebook 不要嵌輸出**：`FuncAnimation` 的 `to_jshtml()` 會把每幀 base64 內嵌，一個 notebook 可膨脹到 ~16MB。動畫課改用 `nbconvert --clear-output --inplace` 清掉輸出再 commit（動畫本來就該在 Colab 跑才看得到）。靜態圖課才用 `--execute` 嵌入輸出。GIF/mp4 產物已 gitignore（`notebooks/**/*.gif`、`*.mp4`）。
