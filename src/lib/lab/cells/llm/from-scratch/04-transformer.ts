@@ -190,7 +190,7 @@ export default defineCell({
   invite: '點掉 `x +`，看五個字走到後面變成什麼。',
   code: `
     torch.manual_seed([[seed]])   # 換一批亂數
-    model = MiniGPT(vocab_size, n_layer=[[layers]])
+    gpt = MiniGPT(vocab_size, n_layer=[[layers]])
 
     def forward(self, x):  # 每一層都長這樣
         x = [[residual|x +]] self.attn([[norm|self.ln1]](x))  # 殘差連接
