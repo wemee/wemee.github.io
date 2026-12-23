@@ -64,8 +64,8 @@ describe('作品清單', () => {
   });
 
   it('程式實驗室八軌都在', () => {
-    expect(worksByArea('lab').map((w) => w.href)).toEqual(expect.arrayContaining(tracks.map((t) => `/lab/${t.id}/`)));
-    expect(worksByArea('lab')).toHaveLength(tracks.length);
+    expect(lessonsOf('lab').map((w) => w.href)).toEqual(tracks.map((t) => `/lab/${t.id}/`));
+    expect(worksByArea('lab')).toHaveLength(tracks.length + 1);
   });
 
   it('用網址找作品時不管尾斜線', () => {

@@ -176,8 +176,8 @@ const RF: MathSection = {
   parts: { 'Chapter 1': '把訊號送出去', 'Chapter 2': '真實世界的破壞', 'Chapter 3': '極限與網路' },
   pages: [
     { slug: 'link-budget', title: '路徑損耗與鏈路預算', emoji: '📉', href: '/physics/rf/link-budget/', chapter: 'Chapter 1' },
+    { slug: 'fresnel',     title: '菲涅耳區與刀鋒繞射', emoji: '⛰️', href: '/physics/rf/fresnel/',     chapter: 'Chapter 1' },
     { slug: 'antenna',     title: '天線陣列與波束成形', emoji: '📶', href: '/physics/rf/antenna/',     chapter: 'Chapter 1' },
-    { slug: 'fresnel',     title: '菲涅耳區與刀鋒繞射', emoji: '⛰️', href: '/physics/rf/fresnel/',     chapter: 'Chapter 2' },
     { slug: 'multipath',   title: '多路徑衰落與都卜勒', emoji: '🌫️', href: '/physics/rf/multipath/',   chapter: 'Chapter 2' },
     { slug: 'shannon',     title: '香農容量極限',       displayTitle: '香農容量極限 — 這條線誰都過不去', emoji: '🧮', href: '/physics/rf/shannon/', chapter: 'Chapter 3' },
     { slug: 'mesh',        title: '多跳網路與廣播抑制', displayTitle: '多跳網路：氾濫、抑制與空中時間', emoji: '🕸️', href: '/physics/rf/mesh/', chapter: 'Chapter 3' },
