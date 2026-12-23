@@ -145,7 +145,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.globalAlpha = Math.max(0, 1 - k * k);
     ctx.fillStyle = c.value > 0 ? INK.green : INK.red;
     ctx.font = `800 ${small ? 13 : 15}px ${MONO}`;
-    ctx.fillText(`${c.value > 0 ? '+' : '−'}${Math.abs(c.value).toFixed(1)}`, Math.max(20, px(c.x) - size * (1.2 + k * 0.4)), py(c.x) - size * (0.5 + k * 0.95));
+    ctx.fillText(`${c.value > 0 ? '+' : '−'}${Math.abs(c.value).toFixed(1)}`, Math.max(20, px(c.x) - size * (1.3 + k * 0.4)), py(c.x) - size * (0.5 + k * 0.95));
   }
   ctx.globalAlpha = 1;
 
