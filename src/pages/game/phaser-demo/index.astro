@@ -245,7 +245,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   }
   .split[hidden] { display: none; }
   .split span {
-    position: absolute; top: 56%; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% -50%;
+    position: absolute; top: 46%; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% -50%;
     background: #ffc61a; color: #241326; border: 4px solid #241326; font: 900 16px/1.2 var(--mono); text-align: center; writing-mode: vertical-rl;
   }
   .split b { font-weight: 900; }
@@ -398,6 +398,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     /* 箱子從正中間掉，字就直直排在它左邊 */
     .claim { width: 4.2em; font-size: min(38px, calc((42vw - 24px) / 4)); }
     .how { width: 8em; margin-top: 10px; font-size: 16px; }
+    .split span { top: 86%; }
     .paper { padding: 44px 18px 60px; }
     .menu li { grid-template-columns: 1fr auto; gap: 14px; padding: 22px 0 26px; }
     .menu h3 { font-size: 36px; }

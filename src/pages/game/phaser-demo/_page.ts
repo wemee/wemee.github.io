@@ -146,7 +146,7 @@ export function openShop() {
         offered = true;
         splitter.hidden = false;
         juice?.prepareSplit();
-        tell('全開', '兩邊一直是同一場。左邊那條線拉開來，底下就是灰的那個。');
+        tell('全開', '灰的還在。拉開左邊黃色那塊，底下就是。');
       } else tell('打開', '接回去了，繼續打。');
     }
   };

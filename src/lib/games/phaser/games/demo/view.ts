@@ -137,7 +137,7 @@ export function bakeFlavor(scene: Phaser.Scene, s: Stage, n: number, fresh = fal
   const [sw, sh] = signSize(s);
   bake(scene, `sign-${n}`, sw, sh, (g) => drawSign(g, sw, sh, u, f, DISPLAY));
 }
-const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.52)];
+const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.56)];
 const signSize = (s: Stage) => (s.wide ? [s.u * 3.9, s.u * 1.2] : [s.u * 1.16, s.u * 3.3]);
 
 /* ---------------------------- 動作（遊戲時間的函式） ---------------------------- */
@@ -298,7 +298,7 @@ export class View {
     const count = s.wide ? STRIPS.length : 3;
     for (let i = 0; i < count; i++) {
       const x = s.wide ? s.w - u * (0.82 + (count - 1 - i) * 0.76) : u * (0.62 + i * 0.75);
-      this.strips.push(image(`strip${i}-1`, x, u * (s.wide ? 0.76 : 0.68)).setOrigin(0.5, 0));
+      this.strips.push(image(`strip${i}-1`, x, u * 0.78).setOrigin(0.5, 0));
     }
     const splatLayer = scene.add.container(0, 0);
     for (let i = 0; i < 44; i++) this.splats.push(image('splat0').setVisible(false));
