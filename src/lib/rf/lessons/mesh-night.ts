@@ -1,0 +1,164 @@
+/**
+ * 整區的最後一段：天黑，六課走過的地方一盞一盞亮起來，停一下，山下的手機響了，回覆再一路爬回稜線，天亮。
+ * 隨時可以跳過；使用者關掉動態效果時直接到最後。
+ */
+import { clamp, damp, ease } from '@/lib/kit/juice';
+import { sound } from '@/lib/kit/sound';
+import { createAir } from '../map/air';
+import { trail } from '../map/basemap';
+import { ROUTE_SPOTS, type RfMap } from '../map/map';
+import { toX, toY, type View } from '../map/view';
+import { drawLamp, drawPath } from './mesh-view';
+
+const LEG = 1.25;
+/** 每一刻從第幾秒開始 */
+const AT = { lamps: 1.6, hush: 1.6 + LEG * 6, text: 1.6 + LEG * 6 + 1.5, reply: 1.6 + LEG * 6 + 6.6, dawn: 1.6 + LEG * 6 + 9.2, end: 1.6 + LEG * 6 + 10.8 };
+const NOTES = ['A5', 'F#5', 'E5', 'D5', 'B4', 'A4'];
+
+export interface NightOptions {
+  map: RfMap;
+  still: boolean;
+  /** 山下收到了、回覆到稜線了、整段結束 */
+  arrived(): void;
+  replied(): void;
+  done(): void;
+}
+
+export function createNight({ map, still, arrived, replied, done }: NightOptions) {
+  const air = createAir();
+  const stage = document.querySelector<HTMLElement>('.rf-stage')!;
+  const tale = document.querySelector<HTMLElement>('#tale')!;
+  const lines = [...tale.querySelectorAll<HTMLElement>('li')];
+  const final = tale.querySelector<HTMLElement>('.final')!;
+  const skip = tale.querySelector<HTMLButtonElement>('.skip')!;
+  /** 六站在整條山徑上走到幾成 */
+  const path = trail.flat().map(([x, y]) => ({ x, y }));
+  // 直排時字放在地圖下面，所以蓋住整個第一屏，不只是地圖
+  stage.append(tale);
+  let t = -1;
+  let dark = 0;
+  let last = -1;
+
+  const passed = (when: number) => last < when && t >= when;
+  function finishNow() {
+    if (t < 0) return;
+    t = -1;
+    dark = still ? 0 : dark;
+    stage.classList.remove('is-night');
+    tale.classList.remove('is-final');
+    tale.hidden = true;
+    done();
+    map.touch();
+  }
+  skip.addEventListener('click', () => {
+    if (t < AT.text) arrived();
+    if (t < AT.reply + 2) replied();
+    finishNow();
+  });
+
+  const self = {
+    get on() {
+      return t >= 0;
+    },
+    get dark() {
+      return dark;
+    },
+    start() {
+      if (still) {
+        t = 0;
+        arrived();
+        replied();
+        return finishNow();
+      }
+      t = 0;
+      last = -1;
+      stage.classList.add('is-night');
+      tale.hidden = false;
+      final.classList.remove('is-on');
+      lines.forEach((l) => l.classList.remove('is-on', 'is-now'));
+      final.querySelector('.when')!.textContent = `已送達　${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+      stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      skip.focus({ preventScroll: true });
+      sound.tone({ freq: 'D3', attack: 1.5, hold: AT.hush - 1.5, release: 1.6, gain: 0.1, type: 'triangle' });
+      sound.tone({ freq: 'A3', attack: 2.5, hold: AT.hush - 2.5, release: 1.4, gain: 0.06, type: 'sine' });
+    },
+    tick(dt: number) {
+      dark = damp(dark, t >= 0 && t < AT.dawn ? 1 : 0, t < 0 || t >= AT.dawn ? 1.9 : 2.6, dt);
+      if (dark < 0.004) dark = 0;
+      if (t < 0) return;
+      last = t;
+      t += dt;
+      for (let i = 0; i < 6; i++) {
+        if (!passed(AT.lamps + i * LEG)) continue;
+        lines.forEach((l, k) => l.classList.toggle('is-now', k === i));
+        lines[i].classList.add('is-on');
+        sound.pluck(NOTES[i], { gain: 0.34, release: 1.6 });
+      }
+      if (passed(AT.hush)) lines.forEach((l) => l.classList.remove('is-now'));
+      if (passed(AT.text)) {
+        // 前面那一拍什麼聲音都沒有，這一聲才聽得見
+        tale.classList.add('is-final');
+        final.classList.add('is-on');
+        air.arrived();
+        arrived();
+        window.setTimeout(() => air.speak('wo3 zai4 zhe4 li3 , wo3 mei2 shi4', { pitch: 118, gain: 0.45 }), 500);
+      }
+      for (let i = 0; i < 6; i++) if (passed(AT.reply + 0.3 + i * 0.26)) sound.pluck(NOTES[5 - i], { gain: 0.26, release: 1 });
+      if (passed(AT.reply + 1.9)) {
+        replied();
+        sound.chord(['D4', 'F#4', 'A4', 'D5'], { strum: 0.06, gain: 0.16, type: 'triangle', release: 2 });
+      }
+      if (passed(AT.dawn)) stage.classList.remove('is-night');
+      if (t >= AT.end) {
+        finishNow();
+      }
+    },
+    draw(ctx: CanvasRenderingContext2D, view: View) {
+      if (!dark) return;
+      // 邊上要黑到和頁面接得起來，中間留一點藍，看得到山
+      const sky = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      sky.addColorStop(0, `rgba(26, 34, 78, ${(0.82 * dark).toFixed(3)})`);
+      sky.addColorStop(0.6, `rgba(17, 23, 54, ${(0.9 * dark).toFixed(3)})`);
+      sky.addColorStop(1, `rgba(11, 15, 38, ${dark.toFixed(3)})`);
+      ctx.save();
+      ctx.translate(view.width / 2, view.height / 2);
+      ctx.scale(view.width * 0.56, view.height * 0.53);
+      ctx.fillStyle = sky;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+      if (t < 0) return;
+      const size = clamp(view.width / 60, 9, 18);
+      const spots = ROUTE_SPOTS.map((p) => ({ x: toX(view, p.x), y: toY(view, p.y) }));
+      const way = path.map((p) => ({ x: toX(view, p.x), y: toY(view, p.y) }));
+      const legs = clamp((t - AT.lamps) / LEG, 0, 5);
+      ctx.save();
+      ctx.globalAlpha = dark;
+      drawPath(ctx, way, share(way, spots, legs), clamp(view.width / 260, 2.4, 4.5));
+      // 回覆：一點亮光從登山口爬回稜線
+      const back = (t - AT.reply - 0.2) / 1.7;
+      spots.forEach((p, i) => {
+        const lit = clamp((t - AT.lamps - i * LEG) / 0.5, 0, 1);
+        const beat = back > 0 ? Math.exp(-(((1 - back) * 5 - i) ** 2) * 2.4) : 0;
+        const home = i === 5 && t > AT.text ? 0.45 + 0.2 * Math.sin((t - AT.text) * 5) * Math.exp(-(t - AT.text) * 0.6) : 0;
+        // 光暈不能被地圖的邊切掉
+        const room = Math.min(p.y, view.height - p.y, p.x, view.width - p.x) / 4;
+        drawLamp(ctx, p.x, p.y, Math.min(room, size * (1 + home + beat * 0.7)), ease.outCubic(lit) * (0.8 + 0.2 * Math.sin(t * 3 + i)));
+      });
+      ctx.restore();
+    },
+  };
+  return self;
+}
+
+/** 走到第 legs 段（可以有小數）時，佔整條山徑長度的幾成 */
+function share(way: { x: number; y: number }[], spots: { x: number; y: number }[], legs: number): number {
+  const total: number[] = [0];
+  for (let i = 1; i < way.length; i++) total.push(total[i - 1] + Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y));
+  const at = spots.map((s) => {
+    let best = 0;
+    for (let i = 1; i < way.length; i++) if (Math.hypot(way[i].x - s.x, way[i].y - s.y) < Math.hypot(way[best].x - s.x, way[best].y - s.y)) best = i;
+    return total[best];
+  });
+  const k = Math.min(at.length - 2, Math.floor(legs));
+  return (at[k] + (at[k + 1] - at[k]) * (legs - k)) / total[total.length - 1];
+}

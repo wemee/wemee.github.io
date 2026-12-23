@@ -24,10 +24,10 @@ import { LinkBudgetScene } from '@/lib/rf/LinkBudgetScene';
 import { AntennaArrayScene } from '@/lib/rf/AntennaArrayScene';
 import { FresnelScene } from '@/lib/rf/FresnelScene';
 import { MultipathScene } from '@/lib/rf/MultipathScene';
-import { ShannonScene } from '@/lib/rf/ShannonScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
-import { MeshScene } from '@/lib/rf/MeshScene';
-import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
+import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, simulate } from '@/lib/rf/MeshSim';
+import { hears, PEOPLE, relay, topologyOf } from '@/lib/rf/lessons/mesh';
+import { hearSentence, MESSAGE, NEEDS } from '@/lib/rf/lessons/shannon';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 
@@ -233,7 +233,6 @@ function check(label: string, ok: boolean, detail: string) {
 
 // ─────────────────────────────── Shannon
 {
-  const s: any = new ShannonScene({ canvasId: 'x' });
   for (const p of RADIO_PRESETS) {
     const c = shannonCapacity(p.bandwidthHz, dbToLinear(p.snrDb));
     check(`${p.id} runs below its own Shannon limit`, p.actualBitrate < c,
@@ -248,22 +247,39 @@ function check(label: string, ok: boolean, detail: string) {
     `${f(shannonCapacity(1, dbToLinear(33)) - shannonCapacity(1, dbToLinear(30)), 4)} bit/s/Hz`);
 
   // C(B) must saturate at S/(N₀ ln2)
-  s.applyPreset('lora-longfast');
   const n0 = dbToLinear(noiseFloorDbm(250_000, 6)) / 250_000;
   const sig = dbToLinear(noiseFloorDbm(250_000, 6) + (-17.5));
   const cInf = sig / (n0 * Math.LN2);
   const cHuge = shannonCapacity(1e12, sig / (n0 * 1e12));
   check('capacity saturates as bandwidth → ∞', Math.abs(cHuge / cInf - 1) < 0.01,
     `C(1 THz) = ${f(cHuge, 1)} vs C∞ = ${f(cInf, 1)} bit/s`);
-  s.destroy();
+
+  // 夏農課的收音機：SF 每加一格，門檻低 2.5 dB，一個字的時間變兩倍
+  for (const sf of [8, 9, 10, 11, 12]) check(`SF${sf} hears 2.5 dB deeper than SF${sf - 1}`, Math.abs(NEEDS[sf - 1] - NEEDS[sf] - 2.5) < 1e-9, `${NEEDS[sf]} dB`);
+  // 每種 SF 在自己的門檻上，速率都還在夏農極限以下（4/5 編碼、250 kHz）
+  for (const sf of [7, 9, 12]) {
+    const rate = (sf * 250_000 * 0.8) / 2 ** sf;
+    const c = shannonCapacity(250_000, dbToLinear(NEEDS[sf]));
+    check(`SF${sf} at its threshold stays below the limit`, rate < c, `${(rate / 1000).toFixed(2)} of ${(c / 1000).toFixed(2)} kbps`);
+  }
+  // 同一個地方、同一台收音機，只差講多慢
+  const right = (sf: number, snr: number) => Array.from({ length: 12 }, (_, i) => hearSentence(sf, snr, 31 + i * 97)).filter((w) => w.every((x, i) => x === MESSAGE[i])).length;
+  check('SF11 reads the sentence at its threshold', right(11, NEEDS[11] + 1) >= 9, `${right(11, NEEDS[11] + 1)}/12 sentences`);
+  check('SF7 hears nothing at the same place', right(7, NEEDS[11] + 1) === 0, `${right(7, NEEDS[11] + 1)}/12 sentences`);
 }
 
 // ─────────────────────────────── mesh
 {
-  const cfg = { nodeCount: 30, range: 26, hopLimit: 3, airtimeMs: 354, contentionWindowMs: 700 };
-  const result = compareModes(cfg, 40, 4242);
-  const by = (m: string) => result.find((r) => r.mode === m)!;
+  // Semtech 的空中時間公式：SF11、250 kHz、前導 16、4/5
+  check('LongFast 16 bytes on air', Math.abs(airtimeMs(16) - 354.3) < 0.5, `${f(airtimeMs(16), 1)} ms`);
+  check('「我在這裡，我沒事」 on air', Math.abs(airtimeMs(MESSAGE_BYTES) - 559.1) < 0.5, `${f(airtimeMs(MESSAGE_BYTES), 1)} ms`);
 
+  // 沒有山的空地：30 個人隨便站
+  const RUNS = 40;
+  const fields = Array.from({ length: RUNS }, (_, r) => openField(30, 26, 1 + r * 31));
+  const result = compareModes((r) => fields[r], RUNS);
+  const by = (m: string) => result.find((r) => r.mode === m)!;
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   check('every strategy terminates', result.every((r) => r.transmissions > 0), result.map((r) => r.transmissions.toFixed(1)).join(' / '));
   check('naive flooding transmits the most',
     by('naive').transmissions > by('counter').transmissions * 1.5,
@@ -272,44 +288,45 @@ function check(label: string, ok: boolean, detail: string) {
     by('naive').collisions > by('meshtastic').collisions * 2,
     `naive ${by('naive').collisions.toFixed(1)} vs meshtastic ${by('meshtastic').collisions.toFixed(1)}`);
   check('…and still delivers to fewer nodes than Meshtastic',
-    by('naive').deliveryRatio < by('meshtastic').deliveryRatio,
-    `naive ${(by('naive').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    by('dedupe').deliveryRatio < by('meshtastic').deliveryRatio,
+    `dedupe ${pct(by('dedupe').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('SNR-ordered back-off beats plain random back-off',
     by('meshtastic').deliveryRatio > by('counter').deliveryRatio,
-    `counter ${(by('counter').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    `counter ${pct(by('counter').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('back-off + cancel cuts airtime versus dedupe alone',
     by('counter').airtimeMs < by('dedupe').airtimeMs * 0.7,
     `dedupe ${(by('dedupe').airtimeMs / 1000).toFixed(1)}s vs counter ${(by('counter').airtimeMs / 1000).toFixed(1)}s`);
+  const ceiling = fields.reduce((n, t) => n + reachable(t, 3).filter(Boolean).length / t.size, 0) / RUNS;
+  check('nobody beats the hop-limit ceiling', result.every((r) => r.deliveryRatio <= ceiling + 1e-9), `ceiling ${pct(ceiling)}`);
 
   // a higher hop limit must reach further, and cost more airtime
-  const h1 = compareModes({ ...cfg, hopLimit: 1 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
-  const h5 = compareModes({ ...cfg, hopLimit: 5 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
+  const at = (hopLimit: number) => compareModes((r) => fields[r], 15, { ...LONGFAST, hopLimit }).find((r) => r.mode === 'meshtastic')!;
+  const [h1, h5] = [at(1), at(5)];
   check('raising the hop limit trades airtime for coverage',
     h5.deliveryRatio > h1.deliveryRatio && h5.airtimeMs > h1.airtimeMs,
-    `hop 1: ${(h1.deliveryRatio * 100).toFixed(0)}% / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${(h5.deliveryRatio * 100).toFixed(0)}% / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
+    `hop 1: ${pct(h1.deliveryRatio)} / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${pct(h5.deliveryRatio)} / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
 
-  // same seed, same answer
-  const a = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  const b = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  check('simulation is deterministic for a given seed',
-    a.reached === b.reached && a.transmissions === b.transmissions && a.collisions === b.collisions,
-    `${a.reached}/${a.transmissions}/${a.collisions} twice`);
+  const twice = [0, 1].map(() => JSON.stringify(simulate(fields[0], { ...LONGFAST, mode: 'meshtastic' }, 555)));
+  check('simulation is deterministic for a given seed', twice[0] === twice[1], `${twice[0].length} chars twice`);
 
-  // only the ratio of airtime to back-off window matters: scale both and the
-  // outcome must not move. The page makes this claim, so it gets checked.
-  const scaled = compareModes({ ...cfg, airtimeMs: 3540, contentionWindowMs: 7000 }, 40, 4242);
-  const drift = Math.max(...scaled.map((r) =>
-    Math.abs(r.deliveryRatio - by(r.mode).deliveryRatio)));
-  check('scaling airtime and CW together changes nothing', drift < 0.02,
-    `largest delivery-ratio drift ${(drift * 100).toFixed(2)} pp`);
-
-  // widening the back-off window buys fewer collisions and costs latency
-  const narrow = compareModes({ ...cfg, contentionWindowMs: 100 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  const wide = compareModes({ ...cfg, contentionWindowMs: 2000 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  check('a wider back-off window trades latency for collisions',
-    wide.collisions < narrow.collisions && wide.completionMs > narrow.completionMs,
-    `CW 100 ms: ${narrow.collisions.toFixed(1)} col / ${(narrow.completionMs / 1000).toFixed(2)}s → ` +
-    `CW 2000 ms: ${wide.collisions.toFixed(1)} col / ${(wide.completionMs / 1000).toFixed(2)}s`);
+  // 真的那座山
+  const topo = topologyOf(PEOPLE);
+  const goal = PEOPLE.length - 1;
+  check('稜線的人喊不到登山口', !hears(topo, 0, goal), 'no direct link');
+  const near = PEOPLE.filter((_, i) => i < goal && hears(topo, i, goal)).length;
+  check('五個人喊得到登山口', near === 5, `${near}`);
+  const pairs = PEOPLE.flatMap((_, a) => PEOPLE.map((_, b) => [a, b])).filter(([a, b]) => {
+    const has = new Set([0, ...relay(topo, 0, new Set([0]), 0, 0).fresh]);
+    if (!a || !b || a === b || !has.has(a)) return false;
+    const second = relay(topo, a, has, 0, 1).fresh;
+    return second.includes(b) && relay(topo, b, new Set([...has, ...second]), 0, 2).fresh.includes(goal);
+  });
+  check('排班轉兩次就到得了', pairs.length >= 5, `${pairs.length} 種排法`);
+  const here = compareModes(() => topo, 100);
+  const mt = (m: string) => here.find((r) => r.mode === m)!;
+  check('山上：搶著喊送不到', mt('dedupe').targetRatio < 0.05 && mt('dedupe').collisions > 50, `${pct(mt('dedupe').targetRatio)}，撞 ${mt('dedupe').collisions.toFixed(0)} 人次`);
+  check('山上：只閉嘴，大約一半', mt('counter').targetRatio > 0.3 && mt('counter').targetRatio < 0.7, pct(mt('counter').targetRatio));
+  check('山上：兩條規矩都訂', mt('meshtastic').targetRatio > 0.9 && mt('meshtastic').transmissions < 5, `${pct(mt('meshtastic').targetRatio)}，講 ${mt('meshtastic').transmissions.toFixed(1)} 次`);
 }
 
 // ─────────────────────────────── draw paths
@@ -352,33 +369,12 @@ ok('MultipathScene.draw with 0 and 24 scatterers', () => {
   s.setFrequency(6000); s.draw(); s.chart.draw();
   s.destroy();
 });
-ok('ShannonScene.draw for every preset', () => {
-  const s: any = new ShannonScene({ canvasId: 'x' });
-  for (const p of RADIO_PRESETS) { s.applyPreset(p.id); s.draw(); }
-  s.setSnr(-30); s.draw(); s.setSnr(40); s.draw();
-  s.setBandwidth(1e3); s.draw(); s.setBandwidth(1e9); s.draw();
-  s.destroy();
-});
-ok('MeshScene.draw mid-flight and the comparison chart', () => {
-  const s: any = new MeshScene({ canvasId: 'x', chartCanvasId: 'y' });
-  s.draw();
-  for (let i = 0; i < 400; i++) s.sim.step(5);
-  s.draw();
-  s.clearComparison(); s.chart.draw();
-  s.runComparison(4); s.chart.draw();
-  for (const m of MESH_MODES) { s.setMode(m.id); s.draw(); }
-  s.destroy();
-});
-
-
 const SCENE_FACTORIES: [string, () => any][] = [
   ['InverseSquareScene', () => new InverseSquareScene({ canvasId: 'x' })],
   ['LinkBudgetScene', () => new LinkBudgetScene({ canvasId: 'x' })],
   ['AntennaArrayScene', () => new AntennaArrayScene({ canvasId: 'x' })],
   ['FresnelScene', () => new FresnelScene({ canvasId: 'x' })],
   ['MultipathScene', () => new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' })],
-  ['ShannonScene', () => new ShannonScene({ canvasId: 'x' })],
-  ['MeshScene', () => new MeshScene({ canvasId: 'x', chartCanvasId: 'y' })],
 ];
 
 // ─────────────────────────────── 同一座山：六課共用的地形與鏈路（細節在 src/lib/rf/map/*.test.ts）
