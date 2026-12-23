@@ -94,7 +94,7 @@ const levels = [
       <div><dt>抹一筆</dt><dd>還沒畫出來的白紙上，會看清楚那一段七秒。</dd></div>
       <div><dt>圈起來</dt><dd>圈到的自己人聽到鼓聲，走得快、打得兇，五秒。</dd></div>
     </dl>
-    <p>對手也只看得到煙。三種難度的墨、朱砂、兵都跟你一樣多，差別在牠反應多快、會不會騙人。</p>
+    <p>對手也只看得到煙。三種難度的墨、朱砂、兵都跟你一樣多，差別只在反應多快、會不會騙人。</p>
     <p>這是第二版。第一版有五種兵，下面的開發筆記寫的是那一版；這次砍到剩三種，相剋、賭墨、迷霧、親手指揮這四件事都留著。毛筆字用的是<a href="https://github.com/Kinutafontfactory/Yuji">佑字</a>（OFL 授權）。</p>
   </section>
 </SiteShell>
@@ -399,6 +399,7 @@ const levels = [
   .after dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-bottom: 44px; }
   .after dt { font: 400 24px/1.6 var(--wf-brush); }
   .after p { max-width: 40em; margin-bottom: 1em; }
+  .after :is(p, dd) { text-wrap: pretty; }
   .after a { text-decoration: underline 2px var(--wf-red); text-underline-offset: 4px; }
   .after a:hover { background: #ffc61a; }
 

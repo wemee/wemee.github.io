@@ -662,7 +662,7 @@ export class Stage {
   /** 一把火：幾撮往上舔的朱筆，外紅內橘 */
   private flame(g: G, x: number, y: number, size: number, seed: number, strength = 1): void {
     const t = this.time * 5 + seed * 3.7;
-    for (const [color, k, n] of [[CINNABAR, 1, 5], [EMBER, 0.62, 3], ['#ffd489', 0.3, 2]] as const) {
+    for (const [color, k, n] of [[CINNABAR, 1, 5], [EMBER, 0.62, 3], ['#ffd489', 0.36, 1]] as const) {
       g.fillStyle = color;
       for (let i = 0; i < n; i++) {
         const off = n === 1 ? 0 : i / (n - 1) - 0.5;
@@ -675,7 +675,7 @@ export class Stage {
         g.quadraticCurveTo(bx - w * 1.25, y - h * 0.42, bx + sway, y - h);
         g.quadraticCurveTo(bx + w * 0.35 + sway * 0.2, y - h * 0.5, bx + w * 1.1, y - h * 0.3);
         g.quadraticCurveTo(bx + w * 1.2, y - h * 0.1, bx + w, y);
-        g.quadraticCurveTo(bx, y + w * 0.75, bx - w, y);
+        g.quadraticCurveTo(bx, y + w * 0.5, bx - w, y);
         g.fill();
       }
     }
