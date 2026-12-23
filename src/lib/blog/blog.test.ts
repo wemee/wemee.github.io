@@ -32,6 +32,7 @@ describe('標題', () => {
     for (const { title } of posts) expect(breakable(title).replaceAll('<wbr>', '').replaceAll('&amp;', '&')).toBe(title);
     expect(breakable('為什麼高速公路會無故塞車？')).toMatch(/塞車？$/);
     expect(breakable('怎麼讓「自動出兵」變得有得玩')).toContain('「自動出兵」');
+    expect(breakable('為什麼 bounce=1 不等於完全彈性碰撞')).toContain('不等於<wbr>');
     expect(wordBreaks('<h2 id="參考資料與延伸閱讀">參考資料</h2>')).toBe('<h2 id="參考資料與延伸閱讀">參考<wbr>資料</h2>');
   });
 

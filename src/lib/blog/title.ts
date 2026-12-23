@@ -26,12 +26,15 @@ export function splitTitle(title: string): TitleParts {
 /** 換行先挑標點後面。整句還是太長時，才在句子裡找詞與詞之間折（wordBreaks） */
 export const phrases = (text: string): string[] => text.match(/.+?(?:[，、,：:；！？]+\s*|——|$)/g) ?? [text];
 
+/** 「不／等於」「陷阱／的」：這幾個字單獨留在行尾或行首都難看，黏住隔壁的詞 */
+const STICKY = /(?<=^|>)[不沒很最把被讓跟與從的]<wbr>|<wbr>[的了嗎呢著](?=<|$)/g;
+
 const segmenter = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
 
 /** 大字的行不能斷在詞中間（「無故塞／車」）。在詞與詞之間放 <wbr>，配合 word-break: keep-all；文字不變 */
 export const wordBreaks = (html: string): string =>
   html.replace(/(<[^>]*>)|[\u4e00-\u9fff]{3,}/g, (all, tag?: string) =>
-    tag ?? [...segmenter.segment(all)].map((s) => s.segment).join('<wbr>'));
+    tag ?? [...segmenter.segment(all)].map((s) => s.segment).join('<wbr>').replace(STICKY, (m) => m.replace('<wbr>', '')));
 
 const escape = (text: string) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 

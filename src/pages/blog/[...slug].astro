@@ -141,13 +141,12 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
 
   @media (max-width: 1199px) {
     .page { padding-bottom: 40px; }
-    header { padding-top: 34px; }
+    header { grid-template-columns: minmax(0, 1fr); padding-top: 34px; }
+    .art { margin-top: 4px; }
   }
   @media (max-width: 860px) {
-    header { grid-template-columns: minmax(0, 1fr); }
     h1 :global(.lead) { font-size: 17px; }
     h1 :global(.sub) { font-size: 20px; margin-top: 10px; }
-    .art { margin-top: 4px; }
     .print img { max-width: 58vw; max-height: 190px; }
     .art:has(:global(.shelf)) .print img { max-height: 168px; max-width: 45vw; }
     .meta { font-size: 15px; gap: 0 1.2em; }
