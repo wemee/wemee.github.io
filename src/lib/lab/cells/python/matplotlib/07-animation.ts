@@ -200,7 +200,12 @@ export default defineCell({
     }
     const held = () => slots.some((el) => el.hasAttribute('data-held'));
 
-    show(out.reduced ? LAST : 1);
+    /** 從頭播。減少動態的話不播，直接停在最後一張 */
+    const start = () => {
+      clock = rest = 0;
+      show(out.reduced ? frames(out.values.step).at(-1)! : 1);
+    };
+    start();
     out.loop((dt) => {
       if (view.gone || out.reduced) return false;
       if (held() || paused) return;
@@ -249,11 +254,9 @@ export default defineCell({
         view.i = v.i;
         rest = 0.9;
       } else if (changed.length > 1) {
-        // 復原：從頭播
-        clock = rest = 0;
-        if (!out.reduced) show(1);
+        start(); // 復原
       }
-      if (one === 'keep') show(1);
+      if (one === 'keep') start();
       if (one === 'a' || one === 'step') show(Math.min(view.i, 1 + (count - 1) * v.step));
       stage.label = view.gone ? '一張空的圖，動畫沒有開始' : `紅線正在畫出一條曲線，共 ${count} 張，每張 ${v.ms} 毫秒`;
       if (view.gone) out.say('不動了。沒有變數抓著這支動畫，Python 就把它當垃圾收走。點回來它才活著。');

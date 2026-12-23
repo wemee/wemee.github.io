@@ -317,8 +317,9 @@ export default defineCell({
       if (touched >= 0) moved = touched;
       stage.label = `2 列 3 欄的紙：折線圖佔 gs[${v.top}]，散佈圖佔 gs[${v.bl}]，直方圖佔 gs[${v.br}]，空著 ${empty} 格`;
       if (changed.length > 1) return out.say(null);
-      if (!v.tidy) out.say(changed.includes('tidy') ? '標題壓到上一排的刻度了。matplotlib 預設只管比例，不管字放不放得下。' : '間距還是固定的，標題照樣會撞。點回 `True` 讓它自己量。');
+      if (!v.tidy && changed.includes('tidy')) out.say('標題壓到上一排的刻度了。matplotlib 預設只管比例，不管字放不放得下。');
       else if (clash) out.say('兩張疊在一起了。GridSpec 只管位置，不會攔你，後畫的蓋住先畫的。');
+      else if (!v.tidy) out.say('間距還是固定的，標題照樣會撞。點回 `True` 讓它自己量。');
       else if (changed.includes('tidy')) out.say('它量過每個標題和刻度有多大，才決定框要退多少。');
       else if (moved >= 0) {
         const s = spans[moved];

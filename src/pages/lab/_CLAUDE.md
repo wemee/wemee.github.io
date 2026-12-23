@@ -43,6 +43,7 @@ src/lib/lab/
                                     check-cells.mjs 在真的瀏覽器裡把每一格操作一遍（用法寫在檔頭）
   thumbs/                         ← 十個模組的現場。public/works/lab-*.webp 也是同一批函式畫的
   plot.ts colors.ts               ← 畫圖工具與顏色
+  mpl.ts                          ← matplotlib 那八堂共用的白紙：框、刻度、圖例、豆腐、縮圖要多高
   torch.ts corpus.ts cartpole.ts diffusion.ts   ← 跟 notebook 對得起來的小零件
   notebook.ts                     ← 建置時讀 .ipynb（課程頁底下那份完整程式碼）
 

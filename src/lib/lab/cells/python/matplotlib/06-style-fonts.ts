@@ -210,6 +210,7 @@ export default defineCell({
       else if (now) {
         if (bad) out.say('中文好了，表情符號還是方塊。這套字型裡一樣沒有它。');
         else if (changed.includes('style') && !changed.includes('font')) out.say(`${v.style} 沒有碰字型，中文還在。換成 \`seaborn-v0_8\` 試試。`);
+        else if (changed.includes('title')) out.say(cjk ? '這套字型都有這些字。想看它出錯，貼一個表情符號進去。' : '英文本來就沒事。看軸上的字，中文也都在。');
         else out.say('字回來了。資料沒變、程式沒錯，只是換了一套有這些字的字型。');
       } else if (changed.length > 1) out.say(null);
       else if (changed.includes('title')) out.say(cjk ? '方塊不是亂碼。是字型在說：這個字我沒有。' : '英文沒事。預設的 DejaVu Sans 有英文，只是沒有中文。');
