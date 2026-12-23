@@ -117,7 +117,7 @@ export function draw(ctx: Ctx, w: number, h: number, { source, tokens, merges, g
   const px = (at: number, r = rowOf(at)) => (at - r * per) * cw;
   // 樹有多深就把每一層壓到剛好放得下
   const deepest = Math.max(1, ...tokens.map((t) => t.depth));
-  const level = Math.min(narrow ? 22 : 34, (rowH - tile - idSize - 26) / deepest);
+  const level = Math.min(narrow ? 22 : 58, (rowH - tile - idSize - 26) / deepest);
   const vocab = vocabulary(source, merges);
 
   // 一塊一塊的字。同一種 token 同一個顏色
@@ -176,7 +176,7 @@ export default defineCell({
   invite: '把 `range` 裡的數字往右拖，看哪些字先黏在一起。',
   code: `
     tokens = list("[[text]]")
-    for step in range([[n]]):
+    for step in range([[n]]):                     # 黏幾次
         pairs = Counter(zip(tokens, tokens[1:]))  # 每一對鄰居各出現幾次
         best, freq = pairs.most_common(1)[0]      # 最常見的那一對
         merged = "".join(best)

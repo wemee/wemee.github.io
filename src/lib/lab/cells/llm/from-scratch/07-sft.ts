@@ -111,8 +111,8 @@ export default defineCell({
     pairs = [(a, b) for a in range(10) for b in range(10)]  # 教材：100 題加法
     instr = "".join(f"問：{a}加{b}等於 答：{a + b}。\\n" for a, b in pairs)
 
-    sft = copy.deepcopy(base)              # 第 05 課那種，只讀過唐詩
-    train_on(sft, instr_data, steps=[[steps]])  # 換成教材，繼續訓練
+    sft = copy.deepcopy(base)  # 第 05 課那種，只讀過唐詩
+    train_on(sft, instr_data, steps=[[steps]])  # 換成教材
     print("  ", answer(sft, "問：[[a]]加[[b]]等於 答："))
   `,
   params: {
@@ -168,7 +168,7 @@ export default defineCell({
       stage.label = `再訓練 ${steps} 步，問 ${a} 加 ${b}，它答「${reply}」${right ? '，答對了' : ''}`;
       if (!isDigit(reply)) out.say(steps === 0 ? '你問數學，它接著背詩。它只會這個。' : '還在背詩。再多教幾步。');
       else if (a > 9) out.say(right ? `${a} 加 ${b} 沒教過，這題剛好答對。換一題試試。` : '教材只到 9 加 9。沒教過的題，它照樣答得很乾脆，只是錯的。');
-      else if (!right) out.say(steps < 600 ? '格式先學會了：知道要回一個數字。可是答錯。' : steps < 2500 ? '還沒背熟，答錯了。再多訓練幾步。' : '這題背錯了，而且只差 1。它把長得像的題目記混了。');
+      else if (!right) out.say(steps < 600 ? '格式先學會了：知道要回一個數字。可是答錯。' : steps < 2500 ? '還沒背熟，答錯了。再多訓練幾步。' : `這題沒背起來，答成 ${reply.replace('。', '')}。它跟長得像的題目記混了。`);
       else out.say(steps < 1000 ? '答對了。換別題問問看，還沒全背起來。' : '會回答了。把第一個數字拖到 10 以上，問它沒教過的。');
     };
   },

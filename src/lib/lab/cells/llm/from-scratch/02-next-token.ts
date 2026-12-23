@@ -158,7 +158,7 @@ export default defineCell({
   invite: '按 `torch.multinomial`，轉到哪個字就接哪個字。',
   code: `
     start = torch.tensor([[stoi["[[start]]"]]])
-    for _ in range([[n]]):
+    for _ in range([[n]]):                           # 寫幾個字
         logits, _ = self(idx)
         probs = F.softmax(logits[:, -1, :], dim=-1)  # 只看最後一個字
         idx = torch.cat([idx, [[pull|torch.multinomial(probs, 1)]]], dim=1)

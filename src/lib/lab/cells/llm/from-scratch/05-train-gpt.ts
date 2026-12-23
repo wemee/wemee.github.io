@@ -152,7 +152,7 @@ export default defineCell({
         _, loss = model(xb, yb)
         opt.zero_grad(); loss.backward(); opt.step()
 
-    torch.manual_seed([[seed]])
+    torch.manual_seed([[seed]])  # 換一首
     out = model.generate(start, 80, temperature=[[temperature]])
     mark_copied(decode(out), text, show=[[check]])  # 拿去和 25 首原文比對
   `,

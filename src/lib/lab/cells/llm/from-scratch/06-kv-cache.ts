@@ -196,6 +196,7 @@ export default defineCell({
         brain.clear();
       }
       sync();
+      if (!cache && n > 40) out.say('越寫到後面，每個字要等越久。'); // 還在算，先說這句
       finish?.();
       return new Promise<void>((done) => (finish = done));
     };

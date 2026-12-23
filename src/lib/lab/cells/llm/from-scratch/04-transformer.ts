@@ -77,7 +77,7 @@ export function draw(ctx: Ctx, w: number, h: number, { alike, grad, residual, no
   const label = down ? 38 : 26; // 「輸入、1、2…」佔的地方
   const strip = down ? 56 : 54; // 梯度那一排，連標題
   const head = down ? 20 : 0; // 手機的標題要印在最上面
-  const pitch = Math.min(down ? 62 : 150, (long - head - 2) / (L + 1));
+  const pitch = Math.min(down ? 66 : 210, (long - head - 2) / (L + 1));
   const lane = (wide - label - strip) / T;
   const glyph = Math.min(pitch * (down ? 0.86 : 0.7), lane * 0.84, 54);
   const slab = Math.max(3, Math.min(14, pitch * 0.12));
@@ -189,7 +189,7 @@ export default defineCell({
   ask: '少打「x +」兩個字元，會怎樣？',
   invite: '點掉 `x +`，看五個字走到後面變成什麼。',
   code: `
-    torch.manual_seed([[seed]])
+    torch.manual_seed([[seed]])   # 換一批亂數
     model = MiniGPT(vocab_size, n_layer=[[layers]])
 
     def forward(self, x):  # 每一層都長這樣

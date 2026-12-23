@@ -38,6 +38,15 @@ def pack(model):
     return out
 
 
+def rounded(model):
+    """網頁上實際用的那一份：參數捨入成 int8，在 CPU 上算"""
+    m = copy.deepcopy(model).cpu()
+    for p in m.parameters():
+        scale = p.data.abs().max() / 127
+        p.data = torch.clamp(torch.round(p.data / scale), -127, 127) * scale
+    return m
+
+
 def batch(data, size, count):
     ix = torch.randint(len(data) - size - 1, (count,))
     return torch.stack([data[i : i + size] for i in ix]), torch.stack([data[i + 1 : i + size + 1] for i in ix])
@@ -72,10 +81,11 @@ def poet():
 @torch.no_grad()
 def ask(model, questions, encode, decode, count=5):
     """每一題：分數最高的寫法、第一個字的前六名、各佔千分之幾"""
+    model.eval()  # 關掉 dropout，不然每次問都不一樣
     found = {}
     for size in {len(q) for q in questions}:
         group = [q for q in questions if len(q) == size]
-        idx = torch.tensor([encode(q) for q in group], device=DEVICE)
+        idx = torch.tensor([encode(q) for q in group], device=next(model.parameters()).device)
         first = None
         for _ in range(count):
             p = torch.softmax(model(idx)[0][:, -1], -1)
@@ -83,6 +93,7 @@ def ask(model, questions, encode, decode, count=5):
             idx = torch.cat([idx, p.argmax(-1, keepdim=True)], 1)
         for k, q in enumerate(group):
             found[q] = [decode(idx[k, size:].tolist()), decode(first.indices[k].tolist()), [round(v * 1000) for v in first.values[k].tolist()]]
+    model.train()
     return [found[q] for q in questions]
 
 
@@ -92,20 +103,28 @@ def score(rows):
 
 def adder():
     chars, encode, decode = codec(CORPUS + INSTR)
-    data = torch.tensor(encode(INSTR), device=DEVICE)
+    data = torch.tensor(encode(INSTR * 2), device=DEVICE)
+    starts = torch.tensor([i for i, c in enumerate(INSTR) if c == "問"])  # 每段都從一題的開頭切，和考試時一樣
+    questions = [f"問：{a}加{b}等於 答：" for a, b in PAIRS]
     torch.manual_seed(0)
     model = MiniGPT(len(chars), n_embd=32, n_head=4, n_layer=2, block_size=48).to(DEVICE)
-    questions = [f"問：{a}加{b}等於 答：" for a, b in PAIRS]
     opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    perfect = 0
     for step in range(1, 12001):
-        if step == 4000:
+        if step == 2000:
             opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
-        _, loss = model(*batch(data, 48, 32))
+        ix = starts[torch.randint(len(starts), (32,))]
+        x = torch.stack([data[i : i + 48] for i in ix])
+        y = torch.stack([data[i + 1 : i + 49] for i in ix])
+        _, loss = model(x, y)
         opt.zero_grad(); loss.backward(); opt.step()
-        if step >= 4000 and step % 100 == 0 and score(ask(model, questions, encode, decode)) == 100:
-            break  # 全部背好就停
+        if step >= 2000 and step % 100 == 0:
+            right = score(ask(rounded(model), questions, encode, decode))
+            perfect = perfect + 1 if right == 100 else 0
+            if perfect == 3:  # 連續三次全對才停，不是剛好矇到
+                break
     (OUT / "adder.bin").write_bytes(pack(model))
-    print("adder：第", step, "步，100 題對", score(ask(model, questions, encode, decode)), "題", flush=True)
+    print("adder：第", step, "步，100 題對", right, "題", flush=True)
 
 
 def sft():
