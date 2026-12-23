@@ -211,8 +211,8 @@ describe('退件官', () => {
     for (const id of ['nhi', 'resume']) expect(passes(id), id).toEqual(['white', 'grey', 'blue', 'shelf']);
   });
   it('露牙齒只退有規定的，看不準的不講', () => {
-    const facing = (turned: number | null) => inspect(specById('passport'), { measure: good, spill: 0, dpi: 600, backdrop: null, turned }).find((v) => v.id === 'tilt')?.ok;
-    expect([facing(0.11), facing(0.27), facing(null)]).toEqual([true, false, true]);
+    const turned = (n?: number) => inspect(specById('passport'), { measure: good, spill: 0, dpi: 600, backdrop: null, turned: n }).some((v) => v.id === 'turned');
+    expect([turned(0.11), turned(0.27), turned()]).toEqual([false, true, false]);
     const mouth = (id: string, lips: number | null) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop: null, lips }).find((v) => v.id === 'mouth')?.ok;
     expect(mouth('passport', 0.08)).toBe(false);
     expect(mouth('passport', 0.005)).toBe(true);

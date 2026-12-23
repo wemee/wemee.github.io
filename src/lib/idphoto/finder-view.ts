@@ -99,10 +99,9 @@ export function drawFinder(g: CanvasRenderingContext2D, W: number, H: number, f:
 }
 
 const ZOOM = 2.6;
-/** 就地放大：線不動，照片繞著它放大，壓在哪裡看得一清二楚。鏡片不會跑出畫面 */
+/** 就地放大：線壓在哪裡看得一清二楚，線永遠在正中間。靠邊的時候鏡片往內讓，不會被切掉 */
 function drawLoupe(g: CanvasRenderingContext2D, x: number, y: number, r: number, H: number, picture: () => void): void {
   const mid = Math.min(Math.max(y, r + 5), H - r - 5);
-  const half = Math.sqrt(Math.max(0, r * r - (y - mid) ** 2));
   g.save();
   g.beginPath();
   g.arc(x, mid, r, 0, Math.PI * 2);
@@ -110,7 +109,7 @@ function drawLoupe(g: CanvasRenderingContext2D, x: number, y: number, r: number,
   g.clip();
   g.fillStyle = DARK;
   g.fillRect(x - r, mid - r, r * 2, r * 2);
-  g.translate(x, y);
+  g.translate(x, mid);
   g.scale(ZOOM, ZOOM);
   g.translate(-x, -y);
   picture();
@@ -125,8 +124,8 @@ function drawLoupe(g: CanvasRenderingContext2D, x: number, y: number, r: number,
     g.lineWidth = width;
     g.strokeStyle = color;
     g.beginPath();
-    g.moveTo(x - half, y);
-    g.lineTo(x + half, y);
+    g.moveTo(x - r, mid);
+    g.lineTo(x + r, mid);
     g.stroke();
   }
   g.restore();

@@ -149,7 +149,7 @@ export function mountBooth(root: HTMLElement): void {
       backdrop: judgeBackdrop(photo.small, scaleView(view, photo.down), spec, photo.mask),
       guessed: doubts[0] ?? null,
       lips: photo.lips,
-      turned: photo.turned,
+      turned: photo.turned ?? 0,
     });
     const bad = worst(verdicts);
     const framed = ['head', 'place', 'tilt', 'edge'].every((id) => verdicts.find((v) => v.id === id)?.ok ?? false);

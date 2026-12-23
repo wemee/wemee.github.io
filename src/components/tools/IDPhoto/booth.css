@@ -145,7 +145,7 @@
 .idp .checks li:not([data-ok='yes']) { padding: 0 6px 0 5px; background: var(--ink); color: #fff; }
 .idp .checks li:not([data-ok='yes'])::before { filter: invert(1); }
 .idp .checks li[data-ok='soft'] { background: #e7e5ee; color: var(--ink); }
-.idp .checks li[data-ok='soft']::before { filter: none; }
+.idp .checks li[data-ok='soft']::before { filter: none; transform: none; background: linear-gradient(var(--ink) 0 0) center 1px / 3px 8px no-repeat, linear-gradient(var(--ink) 0 0) center 11px / 3px 3px no-repeat; }
 
 /* ---------- 去哪印 ---------- */
 .idp .counter { margin-top: 18px; padding-top: 14px; border-top: 5px solid var(--ink); }
@@ -197,6 +197,12 @@
   .idp .dash .big, .idp[data-mode='camera'] .dash .big[data-do='flip'] { display: block; height: 52px; margin: 0; padding: 0 16px; font-size: 18px; }
   .idp .dash .big[hidden] { display: none; }
   .idp .dash .link { padding: 0 8px; border: 0; background: none; font-size: 15px; font-weight: 400; white-space: nowrap; text-decoration: underline; }
+  /* 欄位窄，一列放不下：旋鈕和「重新對齊」一起換到下一列 */
+  @media (max-width: 1279px) {
+    .idp[data-mode='photo'] .dash { flex-wrap: wrap; gap: 2px 8px; padding: 10px 8px 6px 0; }
+    .idp[data-mode='photo'] .dash::before { content: ''; order: 1; flex-basis: 100%; }
+    .idp[data-mode='photo'] .dash .knobs, .idp[data-mode='photo'] .dash .link { order: 2; }
+  }
   .idp .tip { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; }
   .idp:not([data-mode='demo']) .tip { display: none; }
   @media (max-width: 1150px) { .idp .tip { display: none; } }

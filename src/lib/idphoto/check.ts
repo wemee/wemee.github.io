@@ -4,7 +4,7 @@ import type { Backdrop, Line } from './head';
 import type { Spec } from './specs';
 
 export interface Verdict {
-  id: 'head' | 'place' | 'tilt' | 'mouth' | 'edge' | 'backdrop' | 'sharp';
+  id: 'head' | 'place' | 'tilt' | 'turned' | 'mouth' | 'edge' | 'backdrop' | 'sharp';
   ok: boolean;
   /** 不到退件的程度，但值得看一眼 */
   soft?: boolean;
@@ -25,8 +25,8 @@ export interface Facts {
   guessed?: Line | null;
   /** 上下唇中間的縫佔額頭到下巴多少；看不出來是 null */
   lips?: number | null;
-  /** 臉轉開多少；看不出來是 null */
-  turned?: number | null;
+  /** 臉轉開多少 */
+  turned?: number;
 }
 
 /** 上下唇的縫：這個以上一定看得到牙齒／可能看得到，提醒就好／這個以下是閉的。其他分不出來，就不講 */
@@ -63,11 +63,11 @@ export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed 
       say: nearTop ? '頭頂快撞到上緣了，往下一點。' : lowTop ? '下巴太低，往上一點。' : eyes || (aside ? `人偏${m.aside > 0 ? '右' : '左'}了，往${m.aside > 0 ? '左' : '右'}一點。` : '有在中間'),
     });
     const tilt = Math.round(Math.abs(m.tilt));
-    const away = (turned ?? 0) > TURNED;
-    out.push({ id: 'tilt', ok: tilt < 5 && !away, say: away ? '臉沒有正對鏡頭。' : tilt < 5 ? '頭是正的' : `頭歪了 ${tilt} 度。` });
+    out.push({ id: 'tilt', ok: tilt < 5, say: tilt < 5 ? '頭是正的' : `頭歪了 ${tilt} 度。` });
   }
+  if (turned > TURNED) out.push({ id: 'turned', ok: false, say: '臉沒有正對鏡頭。' });
   if (spec.shut && lips !== null && (lips > MAYBE || lips < CLOSED))
-    out.push({ id: 'mouth', ok: lips < CLOSED, soft: lips <= TEETH, say: lips < CLOSED ? '嘴巴有閉' : lips <= TEETH ? '嘴巴好像沒閉，露牙齒會被退。' : '嘴巴閉起來，露牙齒會被退。' });
+    out.push({ id: 'mouth', ok: lips < CLOSED, soft: lips <= TEETH, say: lips < CLOSED ? '嘴巴有閉' : lips <= TEETH ? '嘴巴好像沒閉，露牙齒會被退。' : '嘴巴沒閉，露牙齒會被退。' });
   out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : '框跑出照片外了，會印出白邊。' });
   // 沖印機用 300，但眼睛分得出來的是 250 以下；差一點點就叫人重拍是白忙
   const sharp = Math.round(dpi);
