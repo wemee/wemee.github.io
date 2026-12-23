@@ -53,7 +53,7 @@ export function mountStage(root: HTMLElement): void {
   };
 
   /** 橫的螢幕，高的軌道往右讓，左下角要放字；8 字夠扁，放正中間最好看 */
-  const centre = (target: Target, over = false): number => size.w * (camera.upright ? 0.5 : over ? 0.62 : target.view[1] < 0.5 ? 0.5 : 0.58);
+  const centre = (target: Target, over = false): number => size.w * (camera.upright ? 0.5 : over || size.h < 500 ? 0.62 : target.view[1] < 0.5 ? 0.5 : 0.58);
 
   const layout = () => {
     const { clientWidth: w, clientHeight: h } = root;
@@ -234,6 +234,7 @@ export function mountStage(root: HTMLElement): void {
       return speak('early', '甩掉一顆，就不亂了。', '剩兩顆互繞，很穩。再戳它們一下？');
     }
     if (mass > 0.02) {
+      if (mass > HAND_MASS * 1.5) return speak('press', '按住，就有半顆星重。', '太重會把它們直接甩掉。');
       if (tool === 'hand' && seconds(started) < 3) return speak('you', '你有四分之一顆星重。');
       return speak('stir', '好，開始歪了。', '手拿開看看。');
     }
@@ -370,7 +371,7 @@ export function mountStage(root: HTMLElement): void {
     const goal = turn ? 1 : over ? (night.copies > 2 ? 0.4 : 0.34) : clamp(room4(0.44), 0.34, 1) * close;
     zoom = damp(zoom, goal, turn ? 5 : over ? 0.9 : goal < zoom ? 1.6 : 0.45, dt);
     camera.scale = usual * zoom;
-    const rate = turn ? 6 : over ? 1.1 : night.loseTick >= 0 ? 3 : 1.4;
+    const rate = turn ? 6 : over ? 1.1 : night.loseTick >= 0 ? 3 : mass > 0.02 ? 1.4 : 2.2;
     camera.x = damp(camera.x, cx, rate, dt);
     camera.y = damp(camera.y, cy, rate, dt);
     // 兩個宇宙從伸手開始曝光，一百個從快裂開開始（再早都疊成一條白線）
@@ -433,7 +434,7 @@ export function mountStage(root: HTMLElement): void {
     // 手的樣子：自己的跟著游標走，重播的從 tape 讀
     const recorded = night.playing || turn ? night.tape.hands[Math.floor(head)] : undefined;
     const weight = recorded ? recorded.mass : mass;
-    const reachPx = size.w < 700 ? 116 : 92;
+    const reachPx = size.w < 700 ? 116 : size.h < 500 ? 70 : 92;
     if (recorded) [lens[0], lens[1]] = toScreen(camera, [recorded.x, recorded.y]);
     else if (mass > 0.004) [lens[0], lens[1]] = [pointer.x, pointer.y];
     lens[2] = reachPx * Math.sqrt(weight);
@@ -470,7 +471,7 @@ export function mountStage(root: HTMLElement): void {
 
     ink.clearRect(0, 0, size.w, size.h);
     if (night.copies > 2 && !turn) names(ink, camera, night, head, clamp(3.2 - seconds(night.target.preroll), 0, 1));
-    if (night.copies <= 2 && !turn) strays(ink, camera, night, head, { left: 0, top: size.top, right: size.w, bottom: size.bottom - 60 }, words);
+    if (night.copies <= 2 && !turn) strays(ink, camera, night, head, { left: 0, top: size.top, right: size.w, bottom: size.bottom - (size.h < 500 ? 30 : 60) }, words);
     if (aiming) paintAim(dt);
 
     const spread = night.spreads[clamp(Math.floor(head) - 1, 0, night.spreads.length - 1)] ?? 0;

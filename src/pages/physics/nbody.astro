@@ -154,7 +154,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
       </section>
       <section>
         <h3>不是算不出來</h3>
-        <p>兩顆星的軌道有公式，三顆就沒有通用的公式了，只能一步一步算。算得很準沒用，因為開頭永遠量不到那麼準。天氣預報看不了太遠，也是卡在這裡。</p>
+        <p>兩顆星的軌道有公式，三顆就沒有好用的公式了，只能一步一步算。算得很準沒用，因為開頭永遠量不到那麼準。天氣預報看不了太遠，也是卡在這裡。</p>
       </section>
       <section>
         <h3>怎麼知道不是程式在亂</h3>
@@ -251,7 +251,6 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   #strip :global(canvas) { width: 100%; height: 16px; }
   #strip :global(b) { font: 14px ui-monospace, 'SF Mono', Menlo, monospace; text-align: right; }
   .icon { width: 48px; justify-content: center; padding: 0; }
-  .desk button:hover, .desk button:hover b { color: var(--brand-yellow); }
   .desk button:active svg { transform: scale(0.86); }
   #throw[aria-pressed='true'], #target[aria-expanded='true'] { background: var(--lamp); color: #160603; }
   #target[aria-expanded='true'] b { color: inherit; }
@@ -268,8 +267,13 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   #targets strong { align-self: end; font-weight: 400; font-size: 19px; color: var(--paper); }
   #targets span { font-size: 15px; line-height: 1.45; color: var(--faint); }
   #targets [aria-current='true'] { background: #1b100c; }
-  #targets button:hover { background: var(--brand-yellow); color: var(--brand-ink); }
-  #targets button:hover :is(strong, span) { color: inherit; }
+  /* 觸控沒有 hover，點完會黏在黃色上 */
+  @media (hover: hover) {
+    .desk button:hover, .desk button:hover b { color: var(--brand-yellow); }
+    #throw[aria-pressed='true']:hover, #target[aria-expanded='true']:hover, #target[aria-expanded='true']:hover b { color: #160603; }
+    #targets button:hover { background: var(--brand-yellow); color: var(--brand-ink); }
+    #targets button:hover :is(strong, span) { color: inherit; }
+  }
 
   /* ── 紀錄簿 ── */
   .log { background: var(--ground); color: var(--paper); padding: 72px var(--shell-pad) 88px; }
@@ -322,6 +326,32 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
     #targets button { grid-template-columns: 44px 1fr; align-items: center; min-height: 60px; padding: 6px 10px; }
     #targets svg { grid-row: auto; width: 44px; height: 44px; }
     #targets strong { align-self: center; font-size: 18px; line-height: 1.3; }
+    #targets li span { display: none; }
+  }
+  /* 橫拿的手機：只有四百點高，全部收成一條 */
+  @media (max-height: 500px) and (min-aspect-ratio: 4 / 5) {
+    #stage { min-height: 300px; }
+    #say { bottom: 78px; }
+    h1 { font-size: 14px; }
+    .main { margin-top: 0; font-size: 22px; }
+    .sub { font-size: 16px; }
+    #gauge { top: 58px; }
+    #gauge span, #gauge small { font-size: 15px; }
+    #gauge p { font-size: 22px; }
+    .ridge { height: 40px; }
+    .dome { width: 84px; }
+    .desk { min-height: 56px; padding-block: 4px; }
+    .desk button { min-height: 44px; padding: 0 10px; font-size: 16px; }
+    .desk .icon { width: 44px; }
+    #strip :global(div) { height: 16px; font-size: 13px; }
+    #strip :global(canvas) { height: 12px; }
+    #strip :global(b) { font-size: 13px; }
+    #targets { width: min(680px, 100% - 2 * var(--shell-pad)); padding: 10px 8px 6px; }
+    #targets p { padding-bottom: 2px; font-size: 16px; }
+    #targets ul { grid-template-columns: repeat(3, 1fr); }
+    #targets button { grid-template-columns: 44px 1fr; align-items: center; min-height: 56px; padding: 4px 8px; }
+    #targets svg { grid-row: auto; width: 44px; height: 44px; }
+    #targets strong { align-self: center; font-size: 17px; line-height: 1.3; }
     #targets li span { display: none; }
   }
   @media (max-width: 600px) {

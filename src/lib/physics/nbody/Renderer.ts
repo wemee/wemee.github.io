@@ -414,7 +414,7 @@ export class Renderer {
     const { copies, count } = night;
     // 疊在一起時總亮度固定；散開之後每一份各自要看得見
     const each = copies <= 2 ? 1 : (1 / copies) * (1 - frame.open) + 0.07 * frame.open;
-    const segments = copies <= 2 ? Math.round(clampSegments(frame.trail)) : Math.round(Math.min(320, 96000 / (copies * count)));
+    const segments = copies <= 2 ? Math.round(clampSegments(frame.trail)) : Math.round(Math.min(520, (width < 900 ? 96000 : 160000) / (copies * count)));
     world(p.trail);
     gl.uniform1f(p.trail.at('uTrail'), frame.trail);
     gl.uniform1f(p.trail.at('uFade'), frame.fade);

@@ -29,7 +29,7 @@ export class PlainPainter {
     g.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     g.globalCompositeOperation = 'lighter';
     const colors = spectrum(night.copies);
-    const step = night.copies > 2 ? 10 : 4;
+    const step = night.copies > 2 ? Math.max(5, trail / 60) : Math.max(1.5, trail / 400);
     for (let u = 0; u < night.copies; u++) {
       g.strokeStyle = g.fillStyle = css(colors[u]);
       for (let i = 0; i < night.count; i++) {
