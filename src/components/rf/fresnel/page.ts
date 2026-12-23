@@ -285,6 +285,8 @@ for (const [name, grip] of Object.entries(grips) as [keyof typeof grips, (typeof
     if (!way) return;
     e.preventDefault();
     touch();
+    grip.el.querySelector('.tip')?.remove();
+    grip.el.classList.remove('is-calling');
     if (name === 'hill') pushHill(setup.peak!.u + way);
     else if (name === 'mast') pullMast(setup.fromM + way * 0.25);
     else {
