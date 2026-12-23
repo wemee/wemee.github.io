@@ -373,7 +373,7 @@ const SETTINGS = [
         const r = game?.outcome?.review;
         if (!r) return;
         const v = r.verdicts[index];
-        if (v) scrub.setAttribute('aria-valuetext', `第 ${v.decision.index} 塊，${v.why}`);
+        if (v) scrub.setAttribute('aria-valuetext', `第 ${index + 1} 塊，${v.why}`);
         $('to-first').setAttribute('aria-pressed', String(index === r.first));
         $('to-worst').setAttribute('aria-pressed', String(index === r.worst));
       },

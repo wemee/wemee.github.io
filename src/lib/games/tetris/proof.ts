@@ -117,6 +117,8 @@ export function drawProof(g: Ctx, l: ProofLayout, p: Proof) {
     return;
   }
   const { decision, its, why } = verdict;
+  // 從對帳的第一塊數起。decision.index 連你接手前機器放的也算，會和「幾塊裡有幾塊」對不上
+  const nth = p.focus + 1;
   const place = (box: BoardBox, from: BoardBox, theme: Theme, type: TetrominoType, cells: readonly Point[]) => {
     const k = lerp(from.w / box.w, 1, p.arrive);
     g.save();
@@ -140,7 +142,7 @@ export function drawProof(g: Ctx, l: ProofLayout, p: Proof) {
     const x = left + w / 2;
     // 數字照實際寬度縮，兩邊至少各留半格，不會黏到框
     const room = w - Math.max(14, l.you.cell * 1.4);
-    const n = String(decision.index);
+    const n = String(nth);
     const word = Math.max(18, u * 1.1);
     const size = fitSize(g, n, Math.max(30, u * 2.4), room, DISPLAY);
     let at = y + word * 0.6;
@@ -151,7 +153,7 @@ export function drawProof(g: Ctx, l: ProofLayout, p: Proof) {
   }
 
   // 剪下來貼上去的紙條。太長先縮，縮到看不清楚就從逗號折成兩行
-  const line = l.tall ? `第${decision.index}塊　${why}` : why;
+  const line = l.tall ? `第${nth}塊　${why}` : why;
   g.save();
   g.translate(l.strip.x, l.strip.y);
   g.rotate(-0.018);

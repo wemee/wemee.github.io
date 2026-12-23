@@ -510,7 +510,8 @@ describe('版面', () => {
         expect(four).toHaveLength(2);
         for (const p of four) expect(Math.max(p.left, p.clip)).toBeGreaterThanOrEqual(l.you.x + l.you.w);
         const { x, size } = fourFor(l, 'machine');
-        expect(x - size * 0.45).toBeGreaterThan(l.you.x + l.you.w);
+        expect(x - size * 0.5).toBeGreaterThanOrEqual(l.machine.x);
+        expect(x + size * 0.5).toBeLessThanOrEqual(l.machine.x + l.machine.w);
       }
     }
   });
@@ -528,9 +529,9 @@ describe('版面', () => {
           for (const why of ['它叫出暫放的長條，一次消四行', '現在看不出來，兩塊後就差了', '它想先把溝旁邊填滿']) {
             const l = proofLayoutFor(w, h, cols, rows);
             const { g, printed } = recorder();
-            const one = { ...verdict, why, decision: { ...verdict.decision, index } };
+            const one = { ...verdict, why };
             drawProof(g, l, {
-              review: { verdicts: [one], first: 0, worst: 0, same: 0 }, focus: 0, headline: { text: '你倒了', tone: 'black', age: 9 }, wedge: 0, arrive: 1,
+              review: { verdicts: new Array(index).fill(one), first: 0, worst: 0, same: 0 }, focus: index - 1, headline: { text: '你倒了', tone: 'black', age: 9 }, wedge: 0, arrive: 1,
               from: { you: l.you, machine: l.machine }, still: true, scale: 1,
             });
             readable(printed);

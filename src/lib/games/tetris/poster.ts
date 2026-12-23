@@ -810,7 +810,7 @@ export function drawHeadline(g: Ctx, l: Layout, s: Pick<Scene, 'headline' | 'sti
  */
 export function fourFor(l: Layout, side: 'you' | 'machine') {
   const b = side === 'you' ? l.you : l.machine;
-  if (side === 'machine') return { x: b.x + b.w / 2, y: b.y + b.h * 0.46, size: b.h * 0.64 };
+  if (side === 'machine') return { x: b.x + b.w / 2, y: b.y + b.h * 0.46, size: b.w };
   return l.tall
     ? { x: lerp(b.x + b.w / 2, l.width / 2, 0.6), y: b.y + b.h * 0.45, size: l.width * 0.92 }
     : { x: lerp(b.x + b.w / 2, l.width / 2, 0.42), y: l.height * 0.54, size: l.height * 0.84 };
@@ -818,7 +818,8 @@ export function fourFor(l: Layout, side: 'you' | 'machine') {
 
 function drawFour(g: Ctx, l: Layout, s: Scene, pass: 'over' | 'under') {
   const { side, age } = s.four!;
-  const over = age < 0.62;
+  // 你的字最後掉到盤面後面。機器的字和它的盤一樣寬，躲到後面就整個不見了，所以從前面掉下去
+  const over = side === 'machine' || age < 0.62;
   if (over !== (pass === 'over')) return;
   const { x, y, size } = fourFor(l, side);
   const sink = Math.max(0, age - 0.62);

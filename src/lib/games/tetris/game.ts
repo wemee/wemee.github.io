@@ -753,7 +753,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     // 手帕大小的圓形網點是照版面算的，畫完要讓主畫面重算
     forgetSprites();
     const v = o.review.verdicts[proof.focus];
-    const words = !v || v.same || o.auto ? '我和機器拿到一模一樣的方塊。' : `第 ${v.decision.index} 塊，我和機器走了不同的路。`;
+    const words = !v || v.same || o.auto ? '我和機器拿到一模一樣的方塊。' : `第 ${proof.focus + 1} 塊，我和機器走了不同的路。`;
     return shareCanvas(canvas, { name: 'tetris-poster.png', text: `${words}\nhttps://wemee.github.io/game/tetris/` });
   }
 
