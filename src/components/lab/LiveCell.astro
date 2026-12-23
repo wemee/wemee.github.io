@@ -1,0 +1,67 @@
+---
+/**
+ * 一格會動的程式碼。程式碼在伺服器先印好，瀏覽器再載入那堂課自己的檔案接手。
+ *   <LiveCell id="llm/from-scratch/03-self-attention" def={def} />
+ */
+import type { CellDef } from '@/lib/lab/live/cell';
+import { renderCode, sentence } from '@/lib/lab/live/render';
+
+interface Props {
+  id: string;
+  def: CellDef<any>;
+  /** 首頁那種大字 */
+  big?: boolean;
+  /** 沒人碰就一直重播示範 */
+  replay?: boolean;
+}
+const { id, def, big = false, replay = false } = Astro.props;
+---
+<section class:list={['cell', { big }]} data-cell={id} data-replay={replay || undefined} aria-label="可以改的程式碼">
+  <div class="cell-in">
+    <div class="side" data-pagefind-ignore>
+      <div class="prompt" aria-hidden="true">In [<b data-count>&nbsp;</b><b class="busy">*</b>]:</div>
+      <button type="button" data-mute aria-label="靜音"></button>
+      <button type="button" data-reset disabled>復原</button>
+    </div>
+    <div class="code" role="group" aria-label="程式碼，黃色的地方可以改"><Fragment set:html={renderCode(def.code, def.params)} /></div>
+  </div>
+  <div class="cell-out">
+    <div class="prompt" aria-hidden="true">Out[<b data-count>&nbsp;</b><b class="busy">*</b>]:</div>
+    <div>
+      <p class="say" data-say aria-live="polite" set:html={sentence(def.invite)} />
+      <div class="out-wrap">
+        <div class="out-body" data-out style={`min-height:${def.height ?? 340}px`}></div>
+        <pre class="trace" data-trace role="alert" hidden></pre>
+      </div>
+      {def.note && <p class="note">{def.note}</p>}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { debug } from '@/lib/kit';
+  import { loadCell } from '@/lib/lab/cells';
+  import { mountCell } from '@/lib/lab/live/mount';
+  import { run, runsOf } from '@/lib/lab/live/runs';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-cell]')) {
+    const id = root.dataset.cell!;
+    // 上次跑到幾號，回來還是幾號
+    const last = runsOf()[id];
+    if (last) root.querySelectorAll('[data-count]').forEach((el) => (el.textContent = String(last)));
+    loadCell(id).then((def) => {
+      if (!def) return;
+      const cell = mountCell(root, def, {
+        replay: 'replay' in root.dataset,
+        onRun() {
+          const n = run(id);
+          window.dispatchEvent(new CustomEvent('lab:run'));
+          return n;
+        },
+      });
+      // 高度交還給內容：手機的 Out 比預留的矮或高都對
+      root.querySelector<HTMLElement>('[data-out]')!.style.minHeight = '';
+      debug({ cell });
+    });
+  }
+</script>
