@@ -1,10 +1,12 @@
 /**
  * 鏡頭：現在該看哪裡、退多遠、什麼時候收工。不碰 DOM。
  *
- * 答應過的事：裂開之後，兩個宇宙各有一組星一直在畫面裡。它們會越飛越遠，鏡頭不可能永遠追下去，
- * 所以在追不動之前就收工（curtain），接著重播，天空才不會空掉。nbody.test.ts 用幾百種亂戳守著。
+ * 答應過的事：兩個宇宙各有一組星一直在畫面裡；一百個的話，隨時看得到一半以上。
+ * 它們會越飛越遠，鏡頭不可能永遠追下去，所以在追不動之前就收工（curtain），接著重播，天空才不會空掉。
+ * nbody.test.ts 用幾百種亂戳守著。
  */
 import { clamp, damp, lerp } from '@/lib/kit/juice';
+import { detour } from './ending';
 import { toScreen } from './ink';
 import type { Night } from './Night';
 import type { Target } from './targets';
@@ -30,19 +32,28 @@ export interface Sky {
   low: boolean;
 }
 
-/** 退到這麼遠，兩顆互繞的星就快黏成一顆了 */
-export const FARTHEST = 0.17;
 /** 裂開後幾格開始往後退，把整段路收進來 */
 const PULL_BACK = { pair: 240, crowd: 300 };
 /** 山和圓頂遮掉的高度 */
 const HILLS = 44;
+/** 星星佔到天空的幾成，邊上留一點 */
+const FILL = 0.86;
+/** 兩條路線隔這麼多 px，才看得出是兩條 */
+const APART = 30;
 
 export class Lookout {
   readonly camera: Camera = { x: 0, y: 0, cx: 0, cy: 0, scale: 100, upright: false };
   sky: Sky = { w: 1, top: 0, bottom: 1, upright: false, low: false };
   zoom = 1;
-  /** 要退到多遠才裝得下 */
-  need = 1;
+  /** 要退到多遠，才裝得下從裂開到現在的整段路 */
+  private whole = 1;
+  /** 只裝現在的星星的話 */
+  private tight = 1;
+
+  /** 最遠退到剛擺好的幾倍，再遠兩顆互繞的星就黏成一顆了。橫拿的手機天空矮，星星本來就擺得比較大，可以多退一點 */
+  private get farthest(): number {
+    return this.sky.low ? 0.13 : 0.17;
+  }
 
   /** 這組星剛擺好時的大小 */
   usual({ view }: Target): number {
@@ -90,47 +101,63 @@ export class Lookout {
     const pivot: [number, number][] = [];
     if (over) for (const u of [0, copies - 1]) for (const i of night.together(u, night.splitTick + 60)) pivot.push(night.at(u, i, night.splitTick + 60));
 
-    let points: [number, number][] = [];
-    for (let u = 0; u < copies; u += crowd ? 9 : 1) for (const i of night.together(u, head)) points.push(night.at(u, i, head));
-    const mean = (axis: 0 | 1) => points.reduce((sum, p) => sum + p[axis], 0) / points.length;
+    let stars: [number, number][] = [];
+    for (const u of sample(copies, 12)) for (const i of night.together(u, head)) stars.push(night.at(u, i, head));
+    const mean = (axis: 0 | 1) => stars.reduce((sum, p) => sum + p[axis], 0) / stars.length;
     let x = mean(0);
     let y = mean(1);
-    if (over) {
+    if (over && crowd) {
       // 一百個會炸得到處都是，照顧靠近中間的六成就好；兩個的話一定都要裝得下
-      if (crowd) {
-        const middle = (axis: 0 | 1) => points.map((p) => p[axis]).sort((a, b) => a - b)[points.length >> 1];
-        const [mx, my] = [middle(0), middle(1)];
-        points.sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my));
-        points = points.slice(0, Math.ceil(points.length * 0.6));
-      }
-      points.push(...pivot);
-      const middle = (axis: 0 | 1) => (Math.min(...points.map((p) => p[axis])) + Math.max(...points.map((p) => p[axis]))) / 2;
-      [x, y] = [middle(0), middle(1)];
+      const median = (axis: 0 | 1) => stars.map((p) => p[axis]).sort((a, b) => a - b)[stars.length >> 1];
+      const [mx, my] = [median(0), median(1)];
+      stars.sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my));
+      stars = stars.slice(0, Math.ceil(stars.length * 0.6));
     }
-    const across = Math.max(0.01, ...points.map((p) => Math.abs(sky.upright ? p[1] - y : p[0] - x)));
-    const up = Math.max(0.01, ...points.map((p) => Math.abs(sky.upright ? p[0] - x : p[1] - y)));
     const halfW = Math.min(camera.cx, sky.w - camera.cx);
     const halfH = Math.min(camera.cy - sky.top, sky.bottom - HILLS - camera.cy);
-    const fit = (part: number) => Math.min((halfW * part) / across, (halfH * part) / up) / usual;
-    this.need = fit(0.86);
+    if (over) {
+      const middle = (axis: 0 | 1) => {
+        const [low, high] = span([...stars, ...pivot], axis);
+        const [first, last] = span(stars, axis);
+        // 想把整段路放在正中間，可是現在這個遠近還裝不下的話，先顧星星，等退遠了再慢慢滑過去
+        const room = ((axis === 0) === sky.upright ? halfH : halfW) * (FILL / (usual * this.zoom));
+        return last - first < 2 * room ? clamp((low + high) / 2, last - room, first + room) : (first + last) / 2;
+      };
+      [x, y] = [middle(0), middle(1)];
+    }
+    const fit = (points: [number, number][], part: number) => {
+      const across = Math.max(0.01, ...points.map((p) => Math.abs(sky.upright ? p[1] - y : p[0] - x)));
+      const up = Math.max(0.01, ...points.map((p) => Math.abs(sky.upright ? p[0] - x : p[1] - y)));
+      return Math.min((halfW * part) / across, (halfH * part) / up) / usual;
+    };
+    this.whole = fit([...stars, ...pivot], FILL);
+    this.tight = fit(stars, FILL);
 
     // 剩下兩顆緊緊互繞的時候靠近一點看
-    const close = night.dull ? clamp(fit(0.34), 1, 1.9) : 1;
-    const goal = over ? clamp(this.need, FARTHEST, 0.44) : clamp(this.need, FARTHEST, 1) * close;
-    this.glide(dt, x, y, goal, over ? (crowd ? 1.1 : 2) : night.dull ? 3 : held ? 1.4 : 2.2, crowd ? 0.9 : goal < this.zoom ? 2 : 0.45);
+    const close = night.dull ? clamp(fit(stars, 0.34), 1, 1.9) : 1;
+    const goal = over ? clamp(this.whole, this.farthest, 0.44) : clamp(this.whole, this.farthest, 1) * close;
+    this.glide(dt, x, y, goal, over ? (crowd ? 1.1 : 2) : night.dull ? 3 : held ? 1.4 : 2.2, crowd && night.splitTick >= 0 ? 0.9 : goal < this.zoom ? 2 : 0.45);
     camera.scale = usual * this.zoom;
-    if (crowd) return;
-    // 平常慢慢跟才好看；眼看有一個宇宙整組要出去了，就不管好不好看，追過去，追不上就直接跳過去
-    const lost = (u: number) =>
-      !night.together(u, head).some((i) => {
+    // 平常慢慢跟才好看；眼看要整群出去了，就追快一點，剛好追上為止，真的來不及才直接跳過去
+    for (const rate of [4, 9, 24, 90, Infinity]) {
+      if (this.keeps(night, head)) return;
+      this.glide(dt, x, y, Math.min(goal, this.tight), rate, rate);
+      camera.scale = usual * this.zoom;
+    }
+  }
+
+  /** 答應要看得到的都還在畫面裡：兩個宇宙各至少一顆，或是一百個裡的六成 */
+  private keeps(night: Night, head: number): boolean {
+    const { camera, sky } = this;
+    const seen = (u: number) =>
+      night.births.some((born, i) => {
+        if (born > head) return false;
         const [px, py] = toScreen(camera, night.at(u, i, head));
         return px > 24 && px < sky.w - 24 && py > sky.top + 20 && py < sky.bottom - HILLS - 16;
       });
-    for (const rate of [24, 90, Infinity]) {
-      if (!lost(0) && !lost(copies - 1)) return;
-      this.glide(dt, x, y, Math.min(goal, this.need), rate, rate);
-      camera.scale = usual * this.zoom;
-    }
+    if (night.copies === 2) return seen(0) && seen(1);
+    const some = sample(night.copies, 25);
+    return some.filter(seen).length >= some.length * 0.6;
   }
 
   private glide(dt: number, x: number, y: number, zoom: number, pan: number, pull: number): void {
@@ -139,19 +166,36 @@ export class Lookout {
     this.camera.y = damp(this.camera.y, y, pan, dt);
   }
 
-  /** 演完了沒 */
+  /** 兩個宇宙在畫面上看得出是兩條路了嗎 */
+  parted(night: Night): boolean {
+    return detour(night) * this.camera.scale > APART;
+  }
+
+  /** 演完了沒。差距剛過門檻、畫面上還是同一條線的，會多等一下；等不到就照實說（ending.ts） */
   curtain(night: Night): boolean {
     if (night.splitTick < 0) return false;
     const since = (night.tick - night.splitTick) / 60;
+    if (since > 24) return true;
+    // 追不上了：整段路裝不下，或連現在的星星都裝不下
+    const far = this.whole < this.farthest;
     if (night.copies > 2) {
       if (since < 8) return false;
-      const lone = Array.from({ length: 25 }, (_, k) => night.lone(k * 4, night.tick));
-      const most = Math.max(...lone.map((who) => lone.filter((other) => other === who).length));
-      return most <= 16 || since > 15;
+      const lone = sample(night.copies, 25).map((u) => night.lone(u, night.tick));
+      const varied = Math.max(...lone.map((who) => lone.filter((other) => other === who).length)) <= 16;
+      return varied || ((since > 15 || far) && this.parted(night));
     }
-    if (since > 10) return true;
-    if (this.need < FARTHEST && since > 2.5) return true;
     const [a, b] = night.fates;
-    return a >= 0 && b >= 0 && since > 5.5 && night.tick - Math.max(night.gone[a], night.gone[night.slots + b]) > 170;
+    const settled = a >= 0 && b >= 0 && since > 5.5 && night.tick - Math.max(night.gone[a], night.gone[night.slots + b]) > 170;
+    if (settled && night.spent) return true;
+    const late = settled || since > 10 || (far && since > 5.5) || (this.tight < this.farthest && since > 2.5);
+    return late && this.parted(night);
   }
 }
+
+/** 從頭到尾平均挑幾個宇宙當代表，一定有第一個和最後一個 */
+const sample = (copies: number, some: number): number[] => {
+  const n = Math.min(copies, some);
+  return Array.from({ length: n }, (_, k) => Math.round((k * (copies - 1)) / (n - 1)));
+};
+
+const span = (points: readonly [number, number][], axis: 0 | 1): [low: number, high: number] => [Math.min(...points.map((p) => p[axis])), Math.max(...points.map((p) => p[axis]))];

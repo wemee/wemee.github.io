@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { demoTape } from './demo';
-import { DIFFERENT, crowdEnding, pairEnding, parting, tally } from './ending';
+import { DIFFERENT, crowdEnding, detour, pairEnding, parting, tally } from './ending';
 import { NAMES, Strays, toScreen, type Box } from './ink';
 import { Lookout, type Sky } from './Lookout';
 import { DT, HAIR, HAND_MASS, Night, SPLIT, STEPS, emptyTape, foresee, type Hand } from './Night';
@@ -279,6 +279,54 @@ describe('隨便亂戳', () => {
     expect(shows).toBeGreaterThan(75);
   });
 
+  it('一百個宇宙，隨時看得到一半以上，鏡頭也不會突然跳走', () => {
+    // 前四種是大家都甩掉同一顆、往同一邊飛的，以前會整批飛出畫面
+    const wild = pokes(24, 8);
+    const picked = [1, 5, 9, 71].map((n) => wild[n]).concat(pokes(1, 21));
+    let shows = 0;
+    for (const [n, hands] of picked.entries()) {
+      // 四十個代表就看得出比例，算起來快一倍多
+      const crowd = new Night(eight, 40, record(hands));
+      const eyes = Object.entries(SKIES).map(([name, sky]) => {
+        const lookout = new Lookout();
+        // 譜線把手機的地面墊高
+        lookout.sky = sky.upright ? { ...sky, bottom: sky.bottom - 70 } : sky;
+        lookout.home(eight);
+        return { name: `第 ${n} 種手勢，${name}`, lookout, done: false };
+      });
+      const check = (name: string, lookout: Lookout, head: number) => {
+        let seen = 0;
+        for (let u = 0; u < crowd.copies; u++) if (inSight(lookout, crowd, u, head)) seen++;
+        if (seen < crowd.copies / 2) expect.fail(`${name}：第 ${head.toFixed(0)} 格只看得到 ${seen} 個`);
+      };
+      while (crowd.tick < eight.preroll + 60 * 45 && !crowd.dull && eyes.some((e) => !e.done)) {
+        crowd.advance();
+        for (const eye of eyes) {
+          if (eye.done) continue;
+          const { camera, sky } = eye.lookout;
+          const spot = crowd.at(20, 0, crowd.tick);
+          const [x, y] = toScreen(camera, spot);
+          eye.lookout.follow(1 / 60, crowd, crowd.tick);
+          const [nx, ny] = toScreen(camera, spot);
+          const inside = x > 0 && x < sky.w && y > sky.top && y < sky.bottom;
+          if (inside && Math.hypot(nx - x, ny - y) > sky.w / 4) expect.fail(`${eye.name}：第 ${crowd.tick} 格鏡頭跳走了`);
+          check(eye.name, eye.lookout, crowd.tick);
+          if (!eye.lookout.curtain(crowd)) continue;
+          eye.done = true;
+          shows++;
+          const from = Math.max(crowd.splitTick - 150, crowd.oldest);
+          eye.lookout.follow(Infinity, crowd, from);
+          for (let head = from; head < crowd.tick; head += 1.2) {
+            eye.lookout.follow(1 / 60, crowd, head);
+            check(`${eye.name}（重播）`, eye.lookout, head);
+          }
+        }
+      }
+      if (!crowd.dull && crowd.splitTick >= 0) expect(eyes.every((e) => e.done), `第 ${n} 種`).toBe(true);
+    }
+    expect(shows).toBeGreaterThan(12);
+  });
+
   it('沒戲的不到兩成；判了沒戲，那顆真的好幾秒都沒回來', () => {
     const all = pokes(20, 7);
     let spent = 0;
@@ -310,9 +358,13 @@ describe('隨便亂戳', () => {
         lookout.follow(1 / 60, night, night.tick);
       }
       if (night.splitTick < 0) continue;
-      const { main, sub } = pairEnding(night);
+      const { main, sub } = pairEnding(night, lookout.parted(night));
       said.add(sub);
       const [a, b] = [0, 1].map((u) => night.thrown(u));
+      // 說得出「兩條路」「兩種結局」的，畫面上真的看得到兩條分開的線
+      const roads = detour(night) * lookout.camera.scale;
+      if (main.includes('沒分成')) expect(roads).toBeLessThan(31);
+      else if (!sub.includes('步調錯開')) expect(roads).toBeGreaterThan(29);
       const apart = (i: number) => Math.hypot(night.universes[0].px[i] - night.universes[1].px[i], night.universes[0].py[i] - night.universes[1].py[i]);
       if (sub.includes('不同的地方')) {
         expect(a).toBe(b);
@@ -369,7 +421,7 @@ describe('一百條譜線', () => {
       expect(counts).toHaveLength(5);
       expect(counts.reduce((a, b) => a + b)).toBe(100);
     }
-    expect(crowdEnding(crowd).main).toBe('沒有哪一個算錯。');
+    expect(crowdEnding(crowd, true).main).toBe('沒有哪一個算錯。');
   });
 
   it('示範的那一次：裂開前一百個同進同出，收工時三排都碎了', () => {

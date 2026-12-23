@@ -11,17 +11,16 @@ import { followRecord, runOf, trace, type Run } from './record';
 import { Renderer, type Frame } from './Renderer';
 import { digits, likeness } from './scale';
 import { css, spectrum } from './spectrum';
+import { story, type Act, type Loan } from './story';
 import { TARGETS, targetById, type Target } from './targets';
 
-/** 誰的手：使用者、自動示範、重播 */
-type Act = 'live' | 'demo' | 'replay';
 interface Scene {
   target: Target;
   copies: number;
   tape: Tape;
   act: Act;
   /** 使用者那次沒戲，一百個宇宙改放示範的手。這是為什麼沒戲 */
-  borrowed?: 'spent' | 'calm';
+  borrowed?: Loan;
 }
 
 const HUNDRED = 100;
@@ -57,7 +56,7 @@ export function mountStage(root: HTMLElement): void {
     if (!w || !h) return;
     const upright = w < h * 0.8;
     // 直的螢幕說明與讀數在上面（手會擋住下面），橫的在左下角
-    const top = upright ? gauge.offsetTop + gauge.offsetHeight : 52;
+    const top = upright ? gauge.getBoundingClientRect().bottom - root.getBoundingClientRect().top : 52;
     Object.assign(size, { w, h, top, bottom: h - ground.offsetHeight });
     lookout.sky = { w, top, bottom: size.bottom, upright, low: h < 500 };
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(pixels / (w * h)));
@@ -114,6 +113,8 @@ export function mountStage(root: HTMLElement): void {
   let slow = 1;
   let splitSeen = false;
   let revealed = false;
+  /** 這一次，兩個宇宙在畫面上已經看得出是兩條路 */
+  let parted = false;
   const lost = new Set<number>();
 
   const go = (next: Partial<Scene>, seconds = 1.3) => {
@@ -137,10 +138,12 @@ export function mountStage(root: HTMLElement): void {
   };
 
   /** 使用者最近一次真的裂開的那次：給下面那張圖，也給「一百個宇宙」重播 */
-  let mine: { target: Target; tape: Tape; run: Run; spent: boolean } | null = null;
+  let mine: { target: Target; tape: Tape; run: Run; fate: Loan | 'chaos' } | null = null;
+  /** 這次有沒有戲，值不值得叫一百個來 */
+  const fated = (): Loan | 'chaos' => (night.spent ? 'spent' : rerun && !parted ? 'stuck' : 'chaos');
   const keep = () => {
     if (scene.act !== 'live' || night.copies > 2 || night.splitTick < 0 || seconds(night.splitTick) < 1) return;
-    mine = { target: scene.target, tape: scene.tape, run: runOf(night, touched(), hurried), spent: night.spent };
+    mine = { target: scene.target, tape: scene.tape, run: runOf(night, touched(), hurried), fate: fated() };
     const label = down.querySelector('span')!;
     if (label.textContent !== '看你剛剛那一次') label.textContent = '看你剛剛那一次';
     down.querySelector('path')!.setAttribute('d', trace(mine.run));
@@ -152,8 +155,10 @@ export function mountStage(root: HTMLElement): void {
     night.warm(Infinity);
     painter.load(night);
     head = night.tick;
-    splitSeen = false;
+    splitSeen = parted = false;
     hurried = false;
+    // 新的一場剛擺好，重新給人幾秒伸手，再輪到示範
+    idle = Math.min(idle, 0);
     rush = 1;
     lost.clear();
     slow = 1;
@@ -177,11 +182,11 @@ export function mountStage(root: HTMLElement): void {
     const eight = target.id === 'eight';
     const show = (tape: Tape, borrowed?: Scene['borrowed']) => go({ copies: HUNDRED, tape, act: 'replay', borrowed });
     // 還沒伸手就按：放他上一次的，沒有上一次就放示範的
-    if (touched() === Infinity) return show(mine?.target === target && !mine.spent ? mine.tape : eight ? demoTape(target.preroll) : emptyTape());
+    if (touched() === Infinity) return show(mine?.target === target && mine.fate === 'chaos' ? mine.tape : eight ? demoTape(target.preroll) : emptyTape());
     const tape = { hands: [...scene.tape.hands], throws: [...scene.tape.throws] };
     if (!eight || act !== 'live') return show(tape, scene.borrowed);
     // 太乾脆或太輕的手勢，一百個會一模一樣，看了只會誤會。改放示範的那一次，並且講明白
-    const fate = night.spent ? 'spent' : night.splitTick >= 0 ? 'chaos' : foresee(target, tape);
+    const fate = night.spent || night.splitTick >= 0 ? fated() : foresee(target, tape);
     if (fate === 'chaos') show(tape);
     else show(demoTape(target.preroll), fate);
   };
@@ -222,62 +227,36 @@ export function mountStage(root: HTMLElement): void {
 
   /** 收工那一刻定案的話，重播時不會再變 */
   let last = { main: '', sub: '' };
-  const again = () => (pointer.touch || matchMedia('(hover: none)').matches ? '碰一下夜空，再戳一次。' : '點一下夜空，再戳一次。');
-
-  const story = () => {
+  const tell = () => {
     const { target, copies, act, borrowed } = scene;
-    const loan = borrowed ?? turn?.next.borrowed;
-    if (loan && (turn || seconds(target.preroll) < 4.5)) {
-      return speak('loan', loan === 'spent' ? '你那次甩得太乾脆。' : '你那一下太輕了。', '一百個會長得差不多。先用我的手，叫一百個來。');
-    }
-    if (turn) return speak('rewind', '倒帶。', turn.next.copies > 2 ? '同一隻手，換一百個宇宙來。' : night.dull ? '這次輕一點。' : '');
-    const eight = target.id === 'eight';
+    const ago = (tick: number) => (tick >= 0 && tick < Infinity ? seconds(tick) : undefined);
     const started = touched();
-    const reach = pointer.touch || matchMedia('(hover: none)').matches ? '把手指放上去，你就是下一顆。' : '把滑鼠移進去，你就是下一顆。';
-    const invite = eight ? reach.replace('下一顆', '第四顆') : reach;
-
-    if (copies > 2) {
-      const key = night.cast > 2 ? '下面那排，是每個宇宙現在誰落單。' : '等著看會不會散。';
-      if (rerun) return rerun.age < 7 ? speak('100end', last.main, last.sub) : speak('100next', last.main, again());
-      if (night.dull) return speak('100spent', '一百個都一樣。', '甩到剩兩顆，就不會亂了。');
-      if (night.splitTick < 0) {
-        const since = seconds(target.preroll);
-        if (since > 16) return speak('100same', '一百個都一樣。', started === Infinity ? '這一組本來就穩，差一根頭髮也沒關係。' : '這次推得太輕，還沒亂起來。');
-        const main = started === Infinity ? '同一個開場，一百個宇宙。' : '同一隻手，一百個宇宙。';
-        return since < 4 && !borrowed ? speak('100', main, '第一個和第一百個，開場只差一根頭髮。') : speak('100key', main, key);
-      }
-      if (seconds(night.splitTick) < 3.5) return speak('100open', '散開了。');
-      return speak('100wait', started === Infinity ? '公式一樣，開場也幾乎一樣。' : '公式一樣，手也一樣。', key);
-    }
-
-    if (night.dull) {
-      if (seconds(night.spentTick) < 0.8) return;
-      const left = night.count - 1;
-      return speak('early', `甩${night.loseTick >= 0 ? '掉' : '遠'}一顆，就不亂了。`, `剩${left > 1 ? '兩顆互繞，怎麼繞都穩。' : '一顆，沒人陪它亂。'}再來一次，輕一點。`);
-    }
-    if (rerun) {
-      if (act === 'demo') return speak('end', last.main, `${last.sub}等一下叫一百個來。`);
-      if (rerun.age < 6.5) return speak('end', last.main, `${last.sub}${night.spent ? '再戳一次？' : '叫一百個來看看？'}`);
-      const held = started < Infinity && !hurried ? `從你動手算起，撐了 ${((night.splitTick - started) / 60).toFixed(1)} 秒。` : '';
-      return speak('next', last.main, held + again());
-    }
-    if (night.splitTick >= 0) {
-      if (seconds(night.splitTick) < 2.4) return speak('split', revealed ? '裂開了。' : `等等，怎麼變${['', '', '四', '六', '八', '十', '十二', '十四', '十六'][night.count]}顆？`);
-      if (seconds(night.splitTick) > 6.4) return speak('hair', '就差那一根頭髮。', started === Infinity ? '公式一模一樣。' : '公式一樣，手也一樣。');
-      return speak('two', '這裡一直疊著兩個宇宙。', `開場只差一根頭髮，${started === Infinity ? '其他一模一樣。' : act === 'demo' ? '手一模一樣。' : '你的手一模一樣。'}`);
-    }
-    if (act === 'demo') return speak('demo', '沒人要戳？那我先示範。');
-    if (tool === 'throw' && !thrown) return speak('throw', '按住，往外拉，放手。', '按越久越重，拉越長越快。');
-    if (started === Infinity) return speak(`calm-${target.id}`, target.calm, target.more ?? invite);
-    if (mass > 0.02) {
-      if (mass > HAND_MASS * 1.5) return speak('press', '按住，就有半顆星重。', '太重會把它們直接甩掉。');
-      if (tool === 'hand' && seconds(started) < 3) return speak('you', '你有五分之一顆星重。');
-      return speak('stir', '好，開始歪了。', '手拿開看看。');
-    }
-    if (eight && seconds(started) > 24) return speak('strong', '居然撐住了。', '再戳一下？');
-    if (rush > 1.3) return speak('rush', '手拿開，也回不去了。', '快轉一下。');
-    if (tool === 'throw') return night.count < night.slots ? speak('thrown', '多一顆，更熱鬧。', '再丟？') : speak('full', '夠了，八顆很多了。');
-    return speak('gone', '手拿開，也回不去了。');
+    const line = story({
+      target,
+      act,
+      crowd: copies > 2,
+      touch: pointer.touch || matchMedia('(hover: none)').matches,
+      turning: turn ? (turn.next.copies > 2 ? 'crowd' : 'pair') : undefined,
+      loan: turn ? turn.next.borrowed : borrowed,
+      ended: rerun ? { age: rerun.age, last } : undefined,
+      open: seconds(target.preroll),
+      hand: ago(started),
+      split: ago(night.splitTick),
+      dull: night.dull ? seconds(night.spentTick) : undefined,
+      gone: night.loseTick >= 0,
+      spent: night.spent,
+      parted,
+      seen: revealed,
+      held: hurried || started > night.splitTick ? undefined : (night.splitTick - started) / 60,
+      mass,
+      throwing: tool === 'throw',
+      thrown,
+      count: night.count,
+      slots: night.slots,
+      cast: night.cast,
+      rushing: rush > 1.3,
+    });
+    if (line) speak(line.key, line.main, line.sub);
   };
 
   // ── 一百條譜線 ──
@@ -354,7 +333,9 @@ export function mountStage(root: HTMLElement): void {
   /** 算一格要幾毫秒：慢的機器就不快轉 */
   let cost = 4;
   const lull = (): boolean => {
-    if (night.splitTick >= 0 || night.spent || aiming || touched() === Infinity || (scene.act === 'demo' && night.copies === 2)) return false;
+    // 裂開了可是還黏在一起，也快轉到看得出兩條路為止
+    if (night.splitTick >= 0) return night.copies === 2 && seconds(night.splitTick) > 6.4 && !parted && !aiming;
+    if (night.spent || aiming || touched() === Infinity || (scene.act === 'demo' && night.copies === 2)) return false;
     const { hands, throws } = night.tape;
     return night.tick - Math.max(hands.length, throws[throws.length - 1]?.tick ?? 0) > 90 && night.spreads[night.spreads.length - 1] < SPLIT / 25;
   };
@@ -362,7 +343,7 @@ export function mountStage(root: HTMLElement): void {
   /** 收工：時間慢慢停下來（closing 從 1 到 0），停好了就開始重播 */
   let closing = 1;
   const wrapUp = () => {
-    last = night.copies > 2 ? crowdEnding(night) : pairEnding(night);
+    last = (night.copies > 2 ? crowdEnding : pairEnding)(night, parted);
     if (night.copies > 2) {
       const counts = tally(night, night.tick);
       strip.setAttribute('aria-label', `一百個宇宙最後落單的是：${counts.map((n, row) => `${NAMES[row]} ${n} 個`).join('、')}`);
@@ -478,7 +459,8 @@ export function mountStage(root: HTMLElement): void {
       // 分家那一下放慢，再慢慢回到正常速度；瞄準的時候也放慢
       slow = damp(slow, 1, 0.75, dt);
       rush = damp(rush, lull() ? clamp(10 / cost, 1, night.copies > 2 ? 3 : 2.2) : 1, 3, dt);
-      hurried ||= rush > 1.2;
+      if (night.splitTick < 0) hurried ||= rush > 1.2;
+      else parted ||= seconds(night.splitTick) > 2.4 && lookout.parted(night);
       closing = !paused && lookout.curtain(night) ? closing - dt / 1.1 : 1;
       loop.timeScale = aiming ? 0.18 : slow > 0.97 ? Math.max(rush * closing * closing, 0.02) : slow;
       head = paused ? night.tick : Math.max(night.tick - 1 + alpha, 0);
@@ -551,7 +533,7 @@ export function mountStage(root: HTMLElement): void {
 
     paintStrip();
     moveSlit(dt);
-    story();
+    tell();
     direct();
     watchSpeed(dt);
   };
@@ -559,7 +541,7 @@ export function mountStage(root: HTMLElement): void {
   const direct = () => {
     const { act, copies, target } = scene;
     root.classList.toggle('over', !!rerun);
-    root.classList.toggle('done', !!rerun && copies === 2 && act === 'live' && !night.spent);
+    root.classList.toggle('done', !!rerun && copies === 2 && act === 'live' && fated() === 'chaos');
     down.classList.toggle('lit', !!rerun && !!mine && act !== 'demo');
     if (turn || paused || aiming) return;
     // 沒戲就不要讓人對著兩顆星發呆
