@@ -111,6 +111,12 @@ export interface NailState {
   knock: number;
   /** 大的是小的幾倍重，畫小示意圖用 */
   ratio: number;
+  /** 寫出來的次數。撞不完的時候會比釘子多，一直往上跳 */
+  count: number;
+  /** 永遠撞不完，而且釘子已經釘到擠成一點了 */
+  endless: boolean;
+  /** 減少動態：數字不能跳，就不寫數字 */
+  still: boolean;
   digits: string;
   gothic: string;
 }
@@ -206,11 +212,13 @@ export function drawNails(ctx: Ctx, l: NailLayout, s: NailState) {
   }
 
   ctx.textBaseline = 'alphabetic';
-  drawPair(ctx, l, s, points[done], done);
+  // 被摩擦力停住的，最後兩塊都不動了
+  const stopped = s.trace.end === 'rest' && s.at >= hits;
+  drawPair(ctx, l, s, stopped ? { x: 0, y: 0 } : points[done]);
 }
 
 /** 圓下面：左邊是現在兩塊各往哪邊、多快，右邊是撞了幾下 */
-function drawPair(ctx: Ctx, l: NailLayout, s: NailState, p: { x: number; y: number }, count: number) {
+function drawPair(ctx: Ctx, l: NailLayout, s: NailState, p: { x: number; y: number }) {
   const { cx, cy, r } = l;
   const y = cy + r * 1.62;
   const unit = r * 0.13;
@@ -229,13 +237,32 @@ function drawPair(ctx: Ctx, l: NailLayout, s: NailState, p: { x: number; y: numb
   arrow(ctx, small + unit / 2, y - unit * 1.5, p.y * r * 0.26);
   arrow(ctx, big + bigSize / 2, y - bigSize - unit * 0.5, p.x * r * 0.3);
 
-  ctx.fillStyle = INK;
+  // 右邊留給次數：從示意圖的地面線右邊一點，到圓的右緣
+  const edge = cx + r;
+  const room = edge - right - r * 0.08;
+  const word = r * 0.17;
   ctx.textAlign = 'right';
-  const size = r * (count < 100 ? 0.48 : count < 1000 ? 0.4 : 0.32);
-  ctx.font = `${r * 0.17}px ${s.gothic}`;
-  ctx.fillText('下', cx + r, y + 3);
-  ctx.font = `${size}px ${s.digits}`;
-  ctx.fillText(String(count), cx + r - r * 0.21, y + 3);
+  ctx.fillStyle = INK;
+  if (s.endless && s.still) {
+    ctx.font = `${r * 0.24}px ${s.gothic}`;
+    ctx.fillText('撞不完', edge, y + 3);
+  } else {
+    if (s.endless) {
+      ctx.fillStyle = '#a51d10';
+      ctx.font = `${word}px ${s.gothic}`;
+      ctx.fillText('還在撞', edge, y - r * 0.36);
+      ctx.fillStyle = INK;
+    }
+    ctx.font = `${word}px ${s.gothic}`;
+    ctx.fillText('下', edge, y + 3);
+    // 先用最大的字量寬度，放不下就縮；用一樣多個 0 量，數字在跳的時候大小才不會跟著抖
+    const wide = room - word * 1.2;
+    const most = r * 0.46;
+    ctx.font = `${most}px ${s.digits}`;
+    const size = Math.min(most, (most * wide) / ctx.measureText('0'.repeat(String(s.count).length)).width);
+    ctx.font = `${size}px ${s.digits}`;
+    ctx.fillText(String(s.count), edge - word * 1.2, y + 3);
+  }
   ctx.textAlign = 'left';
 }
 

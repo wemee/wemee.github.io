@@ -32,6 +32,33 @@ function stepByStep(ratio: number) {
   }
 }
 
+/** 對照組：有摩擦時，用很小的時間步長硬算到兩塊都停住 */
+function bySmallSteps(ratio: number, friction: number, dt = 5e-6) {
+  const loss = friction * 9.8 * dt;
+  const slow = (u: number) => (Math.abs(u) <= loss ? 0 : u - Math.sign(u) * loss);
+  let small = 0.2;
+  let big = 1;
+  let v = 0;
+  let V = -1;
+  let hits = 0;
+  while (v || V) {
+    v = slow(v);
+    V = slow(V);
+    small += v * dt;
+    big += V * dt;
+    if (big <= small && V < v) {
+      const drift = (ratio * V + v) / (ratio + 1);
+      [v, V] = [2 * drift - v, 2 * drift - V];
+      hits++;
+    }
+    if (small <= 0 && v < 0) {
+      v = -v;
+      hits++;
+    }
+  }
+  return hits;
+}
+
 describe('撞幾下', () => {
   it.each([0, 1, 2, 3, 4, 5, 6])('質量比 100^%i：公式、逐次撞、圓周率前幾位三個都一樣', (level) => {
     const expected = Number(PI_DIGITS.slice(0, level + 1));
@@ -122,10 +149,16 @@ describe('把前提弄壞', () => {
   it('摩擦係數趨近 0 時，結果趨近沒有摩擦', () => {
     expect(trace({ ratio: 100, friction: 1e-7 }).hits).toBe(31);
     expect(trace({ ratio: 1e4, friction: 1e-9 }).hits).toBe(314);
-    for (const friction of [0.001, 0.005, 0.01, 0.02, 0.03, 0.05]) {
-      const a = trace({ ratio: 100, friction });
-      const b = trace({ ratio: 1e4, friction });
+  });
+
+  it('有摩擦：算到真的停住才算完，次數和小步長模擬一樣', () => {
+    for (const ratio of [1, 100, 200, 1e4]) {
+      // 頁面上用比較粗的門檻去收「撞不完」的那種，不能影響到有摩擦的
+      const { hits, end } = trace({ ratio, friction: 0.055 }, 6000, 0.012);
+      expect(end).toBe('rest');
+      expect(hits).toBe(bySmallSteps(ratio, 0.055));
     }
+    expect(trace({ ratio: 1e4, friction: 0.055 }, 6000, 0.012).hits).toBe(9);
   });
 
   it('有摩擦時能量只會變少', () => {

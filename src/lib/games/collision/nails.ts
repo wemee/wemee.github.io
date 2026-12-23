@@ -1,11 +1,12 @@
 /** 第二站：把每次碰撞釘成一根釘子。拖過去就一根一根釘，換條件就重釘 */
 import { fitCanvas } from '../../kit/canvas';
-import { onDrag } from '../../kit/input';
 import { clamp, reducedMotion } from '../../kit/juice';
 import { createLoop } from '../../kit/loop';
 import { sound } from '../../kit/sound';
 import { drawNails, paintPlywood, type NailLayout } from './nailArt';
 import { trace, type Trace, type World } from './PiCore';
+import { onSlide } from './slide';
+import { steady } from './steady';
 import { FONT } from './yardArt';
 
 export const WORLDS = {
@@ -22,7 +23,8 @@ export function verdict(ratio: number, world: WorldId, result: Trace): string {
     if (end === 'stuck') return '撞不完。每次都少一點，最後兩塊一起黏在牆上，越撞越密。';
     return `${hits} 下。速度每撞一次少一成，線就越纏越裡面，跟圓周率沒關係了。`;
   }
-  if (world === 'rough') return hits ? `${hits} 下就停在半路。釘子根本碰不到圓。` : '還沒碰到就停了。';
+  if (world === 'rough') return hits ? `${hits} 下就停在半路。速度一路被磨掉，釘子全掉進圓裡面。` : '還沒碰到就停了。';
+  if (ratio === 1) return `${hits} 下。π × 1 大約 3.1，所以撞到第 ${hits} 下就沒了。`;
   const root = Math.sqrt(ratio);
   const times = `${ratio} 開根號是 ${+root.toFixed(1)}，π × ${+root.toFixed(1)} 大約 ${(Math.PI * root).toFixed(1)}`;
   if (Number.isInteger(Math.log10(root))) return `${hits} 下。${times}，剛好只是把小數點往後推。`;
@@ -68,6 +70,9 @@ export function startNails(ui: NailUi) {
   let rest = 0;
   /** 放著自己重釘的時候不出聲 */
   let quiet = false;
+  /** 撞不完的那種：釘子已經擠成一點，數字還是要一直往上跳，不能停在一個像答案的數字 */
+  const endless = () => result.end === 'stuck' && at >= result.hits;
+  const count = () => Math.floor(at) + (endless() ? Math.floor((result.hits / 4.2) * (rest + rest * rest)) : 0);
 
   function change() {
     ratio = Number(ui.ratios.find((input) => input.checked)!.value);
@@ -94,6 +99,7 @@ export function startNails(ui: NailUi) {
       rest = 0;
       quiet = true;
     }
+    if (endless()) knock = 0.5 + Math.random() * 0.5;
     const now = Math.floor(at);
     if (now > before) {
       knock = 1;
@@ -109,10 +115,10 @@ export function startNails(ui: NailUi) {
     // 用圓那一格判斷，不用整個區塊：區塊上緣剛好貼著第一屏的底，瀏覽器會當成看得到
     element: ui.cell,
     update,
-    render() {
+    render: steady(view.ctx, () => {
       view.ctx.drawImage(wood, 0, 0, view.width, view.height);
-      drawNails(view.ctx, layout, { trace: result, at, knock, ratio, ...FONT });
-    },
+      drawNails(view.ctx, layout, { trace: result, at, knock, ratio, count: count(), endless: endless(), still: reducedMotion(), ...FONT });
+    }),
   });
 
   // 釘子由左往右釘，所以手指的左右就是進度
@@ -124,7 +130,7 @@ export function startNails(ui: NailUi) {
     });
     return best;
   };
-  onDrag(view.canvas, {
+  onSlide(view.canvas, {
     point: view.point,
     start(p) {
       if (Math.hypot(p.x - layout.cx, p.y - layout.cy) > layout.r * 1.08) return false;
@@ -152,5 +158,5 @@ export function startNails(ui: NailUi) {
     build();
     loop.step(0);
   });
-  return { loop, change, get state() { return { at, target, hits: result.hits, end: result.end }; } };
+  return { loop, change, get state() { return { at, target, hits: result.hits, end: result.end, count: count() }; } };
 }

@@ -144,7 +144,10 @@ const G = 9.8;
 /** 大的一開始離牆 1 公尺、小的 0.2 公尺，每秒 1 公尺滑過去 */
 const BENCH = { small: 0.2, big: 1, speed: 1 };
 
-/** 一次一次算到不撞為止；剩下的速度小於 still 就當作黏住了。沒有公式可以用（有摩擦、不夠彈）的時候靠這個，也拿來驗證上面的公式 */
+/**
+ * 一次一次算到不撞為止。沒有公式可以用（有摩擦、不夠彈）的時候靠這個，也拿來驗證上面的公式。
+ * 不夠彈的時候會越撞越小步、永遠撞不完，剩下的速度小於 still 就不再往下算；有摩擦的會真的停住，不看 still。
+ */
 export function trace({ ratio, bounce = 1, friction = 0 }: World, limit = 6000, still = 1e-6): Trace {
   const root = Math.sqrt(ratio);
   const brake = friction * G;
@@ -176,7 +179,7 @@ export function trace({ ratio, bounce = 1, friction = 0 }: World, limit = 6000, 
     }
     hits++;
     points.push({ x: V / BENCH.speed, y: v / root / BENCH.speed });
-    if (Math.hypot(V, v / root) < still) return { hits, end: 'stuck', points };
+    if (brake === 0 && Math.hypot(V, v / root) < still) return { hits, end: 'stuck', points };
   }
   return { hits, end: 'stuck', points };
 }
