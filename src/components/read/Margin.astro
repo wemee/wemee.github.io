@@ -37,7 +37,7 @@ const { slug, headings } = Astro.props;
   li a { word-break: keep-all; overflow-wrap: anywhere; }
   .folio { font-size: 14px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--soft); }
 
-  @media (min-width: 1120px) {
+  @media (min-width: 1200px) {
     .margin {
       position: sticky;
       top: 0;
@@ -45,7 +45,7 @@ const { slug, headings } = Astro.props;
       flex-direction: column;
       justify-content: space-between;
       gap: 24px;
-      width: 224px;
+      width: min(224px, (100vw - var(--measure)) / 2 - var(--edge) - 26px);
       height: calc(100svh - var(--shell-bar-h));
       padding: 64px 0 26px;
     }
@@ -78,7 +78,7 @@ const { slug, headings } = Astro.props;
     @media (max-height: 560px) { .flip { display: none; } }
   }
 
-  @media (max-width: 1119px) {
+  @media (max-width: 1199px) {
     .margin {
       position: fixed;
       inset: auto 0 0;

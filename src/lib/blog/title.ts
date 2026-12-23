@@ -33,9 +33,14 @@ export const wordBreaks = (html: string): string =>
   html.replace(/(<[^>]*>)|[\u4e00-\u9fff]{3,}/g, (all, tag?: string) =>
     tag ?? [...segmenter.segment(all)].map((s) => s.segment).join('<wbr>'));
 
-/** 純文字版：先跳脫再加換行點 */
+const escape = (text: string) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+
+/** 純文字版：先跳脫再加換行點。短的引號「自動出兵」是一個整體，裡面不折 */
 export const breakable = (text: string): string =>
-  wordBreaks(text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!));
+  wordBreaks(escape(text)).replace(/「[^」]{1,24}」/g, (q) => (q.replaceAll('<wbr>', '').length <= 9 ? q.replaceAll('<wbr>', '') : q));
+
+/** 標題的完整 HTML：一段一個 <span>（inline-block），先在標點換行，段落裡再折 */
+export const phraseHtml = (text: string): string => phrases(text).map((p) => `<span>${breakable(p)}</span>`).join('');
 
 /** 看起來有多寬（全形字算 1，半形字算 0.55），用來挑標題字級 */
 export const widthOf = (text: string): number =>

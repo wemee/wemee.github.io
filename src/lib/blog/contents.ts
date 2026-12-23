@@ -54,7 +54,7 @@ export function openContents(root: HTMLElement): void {
       row.el.classList.toggle('shut', !ok);
       row.el.inert = !ok;
       if (ok) n++;
-      const why = ok ? words.map((w) => reason(row, w)).find(Boolean) ?? '' : '';
+      const why = ok ? [...new Set(words.map((w) => reason(row, w)))].filter(Boolean).join('　') : '';
       row.why.textContent = why;
       row.why.hidden = !why;
     }

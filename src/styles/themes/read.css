@@ -360,7 +360,7 @@ body.read {
 .bookmark:hover { background: var(--mark); color: var(--mark-ink); }
 
 /* ---------------------------------------------------------------- 手機 */
-@media (max-width: 1119px) {
+@media (max-width: 1199px) {
   body.read { --bleed: 0px; }
 }
 @media (max-width: 700px) {

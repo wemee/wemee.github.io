@@ -10,7 +10,7 @@ import Shelf from '@/components/read/Shelf.astro';
 import ReadLayout from '@/layouts/ReadLayout.astro';
 import { contents, minutes, titleOf } from '@/lib/blog/book';
 import { typeset, type Size } from '@/lib/blog/html';
-import { breakable, phrases, widthOf } from '@/lib/blog/title';
+import { breakable, phraseHtml, widthOf } from '@/lib/blog/title';
 import { cn, volumeOf } from '@/lib/blog/volumes';
 import { formatDate } from '@/lib/utils';
 
@@ -35,6 +35,13 @@ for (const [, src] of source.matchAll(/<img [^>]*src="(\/[^"]*)"/g)) {
 const html = typeset(source, (src) => sizes.get(src));
 
 const { lead, main, colon, sub } = titleOf(post);
+/* 自己接成一串：模板裡的換行會在各段之間多出空白，複製標題時就跟原來不一樣了 */
+const title = [
+  lead && `<span class="lead">${breakable(lead)}</span>`,
+  `<span class="main">${phraseHtml(main)}</span>`,
+  colon && `<span class="sr">${colon}</span>`,
+  sub && `<span class="sub">${phraseHtml(sub)}</span>`,
+].join('');
 const size = widthOf(main) > 20 ? 's' : widthOf(main) > 12 ? 'm' : 'l';
 
 const volume = volumeOf(post.id);
@@ -63,15 +70,10 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
     <Margin slug={post.id} headings={toc} />
 
     <header>
-      <h1 class={`size-${size}`}>
-        {lead && <span class="lead">{lead}</span>}
-        <span class="main">{phrases(main).map((p) => <span set:html={breakable(p)} />)}</span>
-        {colon && <span class="sr">{colon}</span>}
-        {sub && <span class="sub" set:html={breakable(sub)} />}
-      </h1>
+      <h1 class={`size-${size}`} set:html={title} />
       {(volume || plate) && (
         <div class="art">
-          {plate && <a class="plate print" href={cover} data-zoom aria-label="封面圖，點開看原圖"><img src={plate.src} width={plate.width} height={plate.height} alt="" /></a>}
+          {plate && <a class="plate print" href={cover} data-zoom aria-label="封面圖，點開看原圖"><img data-pagefind-ignore src={plate.src} width={plate.width} height={plate.height} alt="" /></a>}
           {volume && <Shelf volume={volume} posts={ordered} current={post.id} />}
         </div>
       )}
@@ -107,13 +109,14 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
 
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 44px; align-items: end; }
   h1 { padding-bottom: 26px; font-weight: 900; line-height: 1.24; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
-  h1 .main > :global(span) { display: inline-block; max-width: 100%; white-space: pre-wrap; }
-  .lead { display: block; margin-bottom: 8px; font-size: 20px; font-weight: 500; line-height: 1.5; }
-  .main { display: block; letter-spacing: -0.005em; }
-  .size-l .main { font-size: clamp(38px, 11.4vw, 60px); }
-  .size-m .main { font-size: clamp(33px, 9.2vw, 48px); line-height: 1.3; }
-  .size-s .main { font-size: clamp(31px, 8.4vw, 44px); line-height: 1.32; }
-  .sub { display: block; margin-top: 14px; font-size: 24px; font-weight: 400; line-height: 1.5; }
+  h1 :global(:is(.main, .sub) > span) { display: inline-block; max-width: 100%; white-space: pre-wrap; }
+  h1 :global(.sub > span:first-child) { white-space: normal; }
+  h1 :global(.lead) { display: block; margin-bottom: 8px; font-size: 20px; font-weight: 500; line-height: 1.5; }
+  h1 :global(.main) { display: block; letter-spacing: -0.005em; }
+  .size-l :global(.main) { font-size: clamp(38px, 11.4vw, 60px); }
+  .size-m :global(.main) { font-size: clamp(33px, 9.2vw, 48px); line-height: 1.3; }
+  .size-s :global(.main) { font-size: clamp(27px, 7.5vw, 44px); line-height: 1.34; }
+  h1 :global(.sub) { display: block; margin-top: 14px; font-size: 24px; font-weight: 400; line-height: 1.5; }
 
   .art { display: flex; align-items: flex-end; gap: 14px; }
   .print { display: block; cursor: zoom-in; }
@@ -136,14 +139,14 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
 
   @media (prefers-color-scheme: dark) { .print img { mix-blend-mode: normal; opacity: 0.88; } }
 
-  @media (max-width: 1119px) {
+  @media (max-width: 1199px) {
     .page { padding-bottom: 40px; }
     header { padding-top: 34px; }
   }
   @media (max-width: 860px) {
     header { grid-template-columns: minmax(0, 1fr); }
-    .lead { font-size: 17px; }
-    .sub { font-size: 20px; margin-top: 10px; }
+    h1 :global(.lead) { font-size: 17px; }
+    h1 :global(.sub) { font-size: 20px; margin-top: 10px; }
     .art { margin-top: 4px; }
     .print img { max-width: 58vw; max-height: 190px; }
     .art:has(:global(.shelf)) .print img { max-height: 168px; max-width: 45vw; }

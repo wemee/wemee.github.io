@@ -88,7 +88,12 @@ export async function mountFlip(canvas: HTMLCanvasElement): Promise<Flip> {
       return stop();
     }
     const gap = target - shown;
-    if (Math.abs(gap) < 0.5) return stop();
+    if (Math.abs(gap) < 0.5) {
+      // 停在哪一張只看讀到哪裡，跟怎麼捲過來的無關
+      shown = target;
+      paint(doodle, wrap(target, total), variant);
+      return stop();
+    }
     // 跳章節時中間隔了幾百格，追得快一點，但還是看得到書頁刷過去
     shown += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(1, Math.abs(gap) * 0.2));
     paint(doodle, wrap(Math.round(shown), total), variant);

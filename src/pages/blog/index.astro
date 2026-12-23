@@ -1,7 +1,7 @@
 ---
 import ReadLayout from '@/layouts/ReadLayout.astro';
 import { contents, minutes, titleOf, type Post } from '@/lib/blog/book';
-import { breakable, phrases } from '@/lib/blog/title';
+import { breakable, phraseHtml, phrases } from '@/lib/blog/title';
 import { TOPICS, topicsOf } from '@/lib/blog/topics';
 import { cn } from '@/lib/blog/volumes';
 
@@ -55,7 +55,7 @@ const gapAfter = (year: number): number[] => {
       </form>
     </header>
 
-    <div class="rows">
+    <div class="rows" data-pagefind-ignore>
       {years.map((year) => (
         <Fragment>
           <section class="year" aria-label={`${year} 年`}>
@@ -74,7 +74,7 @@ const gapAfter = (year: number): number[] => {
                         <i class="dots" aria-hidden="true"></i>
                       </span>
                       <span class="min">{r.min}<span> 分</span></span>
-                      {r.sub && <span class="sub" set:html={breakable(r.sub)} />}
+                      {r.sub && <span class="sub" set:html={phraseHtml(r.sub)} />}
                       {!no && <time datetime={r.iso}>{r.date}</time>}
                       <span class="why" hidden></span>
                     </a>
@@ -171,7 +171,7 @@ const gapAfter = (year: number): number[] => {
   .name { position: relative; display: flex; align-items: baseline; grid-column: 1; }
   .main { font-size: 25px; font-weight: 700; line-height: 1.42; }
   .main, .sub, .title { word-break: keep-all; overflow-wrap: anywhere; }
-  .main > :global(span) { display: inline-block; white-space: pre-wrap; }
+  .main > :global(span), .sub > :global(span) { display: inline-block; white-space: pre-wrap; }
   /* 半形逗號後面補一點空，不然兩句黏在一起 */
   .main > :global(.half) { margin-right: 0.22em; }
   .lead { flex: none; margin-right: 0.4em; font-size: 16px; color: var(--soft); }
@@ -247,8 +247,8 @@ const gapAfter = (year: number): number[] => {
     .corner canvas { width: 208px; height: 128px; margin-right: -10px; }
     .find { grid-column: 1 / -1; grid-row: 2; margin-top: 6px; }
     input { height: 52px; font-size: 20px; }
-    .topics { margin: 4px -9px 0; justify-content: space-between; }
-    .topics button { padding: 0 9px; font-size: 16.5px; }
+    .topics { margin: 4px -7px 0; justify-content: space-between; }
+    .topics button { padding: 0 7px; font-size: min(16.5px, 4.2vw); }
     .tally { height: 52px; font-size: 16px; }
     .year:first-child h2 { margin-top: 0; border-top: 2px solid var(--ink); }
 

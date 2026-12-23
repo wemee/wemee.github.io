@@ -25,7 +25,7 @@ function track(page: HTMLElement, prose: HTMLElement, margin: HTMLElement, slug:
   const where = margin.querySelector<HTMLElement>('[data-where]');
   const folio = margin.querySelector<HTMLElement>('.folio')!;
   const resume = margin.querySelector<HTMLAnchorElement>('.resume')!;
-  const wide = matchMedia('(min-width: 1120px)');
+  const wide = matchMedia('(min-width: 1200px)');
 
   /** 每一節在文件裡的位置，和它在目錄線上的位置 */
   let stops: { y: number; mark: number }[] = [];
@@ -84,7 +84,7 @@ function track(page: HTMLElement, prose: HTMLElement, margin: HTMLElement, slug:
     // 頁角的塗鴉從第一次捲動就開始翻，跟「讀到哪裡」分開算
     const length = Math.max(1, top + span - innerHeight * 0.9);
     flip?.show(clamp(scrollY / length, 0, 1), length);
-    margin.classList.toggle('away', scrollY + innerHeight * 0.55 > page.getBoundingClientRect().bottom + scrollY);
+    margin.classList.toggle('away', page.getBoundingClientRect().bottom < innerHeight - 70);
   }
 
   /* 上次停的地方，先讀出來再開始記這一次的 */
