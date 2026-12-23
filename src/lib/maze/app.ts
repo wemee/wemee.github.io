@@ -370,7 +370,7 @@ export function mountMaze() {
   let record: ('' | 'ok' | 'wet')[] = [];
 
   const buttons = (host: string, list: [string, string][]) => {
-    $(host).innerHTML = list.map(([act, label], i) => `<button type="button" data-do="${act}"${i ? '' : ' class="main"'}>${label}</button>`).join('');
+    $(host).innerHTML = list.map(([act, label], i) => `<button type="button" data-do="${act}"${i || act === 'quit' ? '' : ' class="main"'}>${label}</button>`).join('');
   };
   const showBurrows = () => {
     $('#burrows').hidden = !campaign;
