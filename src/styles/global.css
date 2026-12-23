@@ -70,6 +70,16 @@ body {
    color: #93a1a1;
    /* base-400 */
    min-height: 100vh;
+   /* shell.css 也設了 body 的字體與行高，這裡要寫明才會維持舊頁面原本的樣子 */
+   font-family: var(--font-sans);
+   line-height: 1.5;
+}
+
+/* 同上，蓋掉 shell.css 的標題行高；放在 base 層，leading-* 之類的 class 照樣有效 */
+@layer base {
+   h1, h2, h3, h4, h5, h6 {
+      line-height: inherit;
+   }
 }
 
 /* 外殼（細條、留言、頁尾）放在舊頁面上時的顏色；細條維持全站的品牌黃 */
