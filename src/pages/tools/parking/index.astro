@@ -1,117 +1,175 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import ParkingApp from './_ParkingApp';
+/**
+ * 停車位置記錄器。整個畫面是一格停車格：轉字模、噴在地上，回來時第一眼就是那行字。
+ * 規則與繪圖在 src/lib/parking/；字模的操作在 _plate.ts，噴漆在 _spray.ts，順序在 _app.ts。
+ */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_parking.css';
+
+const faq = [
+  {
+    q: '停在地下室，GPS 收不到怎麼辦？',
+    a: '所以這裡最大的字是樓層和車格號碼，不是地圖。地下停車場幾乎收不到 GPS，誤差常常超過 50 公尺，那時候箭頭只能參考，「B2 C17」比座標可靠。沒有座標的紀錄一樣會留著。',
+  },
+  {
+    q: '我的停車紀錄存在哪裡？會不會被別人看到？',
+    a: '只存在你這台裝置、這個瀏覽器裡，沒有帳號，也沒有上傳。相對地，清掉瀏覽器的網站資料、用無痕視窗，或換一支手機，紀錄就不在了。最多留最近 100 筆。',
+  },
+  {
+    q: '定位要等多久？可以按完就把手機收起來嗎？',
+    a: '按下去那一刻，字和時間就存好了，位置是在背後補的：連續抓幾秒，留下最準的那一次。戶外通常五秒內就好。太快把手機收起來，頂多是沒有座標，字還在。',
+  },
+  {
+    q: '用電腦打開，位置怎麼差那麼多？',
+    a: '電腦多半沒有 GPS，靠 Wi-Fi 和 IP 推算，誤差可能到幾百公尺甚至幾公里。這個工具本來就是給手機用的。',
+  },
+  {
+    q: '箭頭為什麼指錯邊？',
+    a: '箭頭靠手機的指南針，旁邊有鋼筋、磁吸手機架或手機殼的磁鐵就會偏。沒有指南針的裝置，走個十幾公尺，箭頭會改用你走的方向來算；都沒有的話，畫面上方當作北邊。',
+  },
+  {
+    q: '停車費算得準嗎？',
+    a: '是大概。它用的是常見的收法：第一個小時收整個小時，之後每半小時或每小時跳一次。前幾分鐘免費、當日最高、會員折抵都沒有算進去，以繳費機為準。',
+  },
+];
 ---
-<BaseLayout currentPage="tools"
-  title="停車位置記錄器 - 一鍵記下車停哪"
-  description="停好車打開網頁按一下，就把 GPS 位置和時間記下來。找車時直接看地圖或用 Google Maps 步行導航回去。免註冊、免安裝 App，記錄只存在你自己的瀏覽器。"
+<ToolLayout
+  workId="parking"
+  title="停車位置記錄器：B2 C17，一鍵記下車停哪"
+  heading="停車位置記錄器"
+  description="停好車打開網頁按一下，樓層、車格號碼、時間和 GPS 位置一起記下來。回來找車時第一眼就看到大字，箭頭指著車，還能用 Google 地圖步行導航回去。免註冊、免安裝 App，紀錄只存在你自己的瀏覽器。"
+  faq={faq}
+  promise="停在哪只有你的瀏覽器知道，沒有上傳這一步。只有按下「地圖」時，會向 CARTO 要那附近的圖磚。"
+  themeColor="#ffffff"
 >
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/road-barlow.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/noto-black-parking.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
 
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 mb-16">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">🅿️ 停車位置記錄器</h1>
+  <div class="lot" id="lot" data-view="plate">
+    <section class="bay" aria-label="停車格">
+      <canvas class="floor" aria-hidden="true"></canvas>
+      <canvas class="wet" aria-hidden="true"></canvas>
+      <canvas class="beams" aria-hidden="true"></canvas>
+      <div class="car" aria-hidden="true"><canvas></canvas></div>
+      <button type="button" class="pillar" aria-label="把柱子的照片放大" hidden><img alt="" /></button>
 
-    <!-- 說明 -->
-    <div class="bg-accent-cyan/20 border border-accent-cyan rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-cyan mb-2">🚗 「欸…我車停哪？」</h5>
-      <p class="text-base-400 mb-2">
-        逛完百貨公司走出來，整層停車場長得一模一樣；出去玩隨手停路邊，回頭就忘了是哪條巷子。<br />
-        <strong class="text-base-50">為了這件事再裝一個 App？不用。</strong>
-      </p>
-      <ul class="text-base-400 list-disc list-inside mb-2 space-y-1">
-        <li>🅿️ <strong>停車時</strong> — 打開網頁，按一下大按鈕，位置和時間就記好了</li>
-        <li>🚶 <strong>找車時</strong> — 點最新那筆，地圖上同時看到車和你，或直接用 Google Maps 步行導航</li>
-        <li>📅 <strong>依日期分組</strong> — 每天停在哪、幾點停的，一路往回翻</li>
-        <li>📝 <strong>可加備註</strong> — 順手記下「B2 綠區 3-14」，GPS 進不了地下室的時候靠它</li>
-      </ul>
-      <p class="text-base-600 text-sm">
-        ⚠️ 記錄只存在你這台裝置的瀏覽器裡，不會上傳到任何伺服器；也因此清除瀏覽器資料就會不見。
-      </p>
-    </div>
+      <div class="plate">
+        <canvas aria-hidden="true"></canvas>
+        <div role="spinbutton" tabindex="0"></div>
+        <div role="spinbutton" tabindex="0"></div>
+        <div role="spinbutton" tabindex="0"></div>
+        <div role="spinbutton" tabindex="0"></div>
+        <div role="spinbutton" tabindex="0"></div>
+        <button type="button" class="typed"></button>
+      </div>
 
-    <!-- React Component -->
-    <ParkingApp client:load />
+      <div class="can" aria-hidden="true" hidden><i class="cone"></i><svg viewBox="0 0 64 150"><use href="#tin" /></svg></div>
 
-    <!-- 使用提醒 -->
-    <div class="mt-8 rounded-lg border border-base-600 p-4">
-      <h2 class="text-base-50 font-bold mb-2">關於定位精度</h2>
-      <ul class="text-base-400 text-sm list-disc list-inside space-y-1">
-        <li>按下按鈕後會連續取樣幾秒鐘，留下精度最好的那次，所以請稍等一下再收起手機。</li>
-        <li>地下停車場幾乎收不到 GPS，誤差超過 50 公尺時會標成黃色，這時候備註比座標可靠。</li>
-        <li>桌機沒有 GPS，靠 Wi-Fi 和 IP 推算，誤差可能到幾百公尺甚至幾公里，這個工具本來就是給手機用的。</li>
-        <li>首次使用瀏覽器會詢問定位權限，必須允許才能記錄。</li>
-      </ul>
-    </div>
+      <div class="curb">
+        <div class="panel" data-for="plate">
+          <p class="hint">轉到你的車位，按一下噴在地上。</p>
+          <button type="button" class="go" data-do="park"><span>停好了</span><span class="done">記好了</span><i class="tin" aria-hidden="true"><svg viewBox="0 0 64 150"><use href="#tin" /></svg></i></button>
+          <div class="minor">
+            <button type="button" data-do="type">打字</button>
+            <button type="button" data-do="dial" hidden>用轉的</button>
+            <button type="button" data-do="photo">拍柱子</button>
+          </div>
+        </div>
+
+        <div class="panel" data-for="parked past away">
+          <div class="time">
+            <p class="stay"></p>
+            <p class="since"></p>
+            <button type="button" class="money" data-do="fee"></button>
+          </div>
+          <button type="button" class="walk" data-do="walk" aria-pressed="false">
+            <i class="dial"><canvas class="arrow" aria-hidden="true"></canvas></i>
+            <span><b class="far">帶我走回去</b><small class="how"></small></span>
+          </button>
+          <button type="button" class="slab" data-do="leave">開走了</button>
+          <button type="button" class="slab" data-do="back">回去</button>
+          <button type="button" class="go" data-do="again"><span>再停一次</span></button>
+          <div class="minor">
+            <button type="button" data-do="map" aria-expanded="false">地圖</button>
+            <button type="button" data-do="share">傳給別人</button>
+            <button type="button" data-do="photo2">拍柱子</button>
+            <button type="button" data-do="edit">改字</button>
+            <button type="button" data-do="erase">塗掉</button>
+            <button type="button" data-do="stay">按錯了，還停著</button>
+          </div>
+        </div>
+
+        <form class="slip typing" hidden>
+          <label>地上要寫什麼<input type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="B2 C17、綠區 3-14、全聯對面" /></label>
+          <button type="submit">好</button>
+        </form>
+        <form class="slip feeing" hidden>
+          <label>每小時<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="40" />元</label>
+          <label><select aria-label="多久跳一次"><option value="30">半小時</option><option value="60">一小時</option></select>跳一次</label>
+          <button type="submit">算</button>
+        </form>
+
+        <button type="button" class="mute" aria-label="靜音">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" /><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+        </button>
+      </div>
+
+      <div class="toast" role="status" hidden><span></span><button type="button" data-do="undo">復原</button></div>
+    </section>
+
+    <section class="mapbox" aria-label="地圖" hidden>
+      <div class="map"></div>
+      <div class="legend">
+        <p class="tiles"></p>
+        <a class="gwalk" target="_blank" rel="noopener noreferrer">Google 地圖走路導航</a>
+        <a class="gsearch" target="_blank" rel="noopener noreferrer">在 Google 地圖打開</a>
+        <button type="button" data-do="coords"><span data-copy-label>複製座標</span></button>
+        <code class="coords"></code>
+      </div>
+    </section>
+
+    <section class="row" aria-labelledby="row-title" hidden>
+      <header>
+        <h2 id="row-title">停過的 <span class="count"></span></h2>
+        <button type="button" data-do="erase-all">全部塗掉</button>
+      </header>
+      <div class="slots"></div>
+    </section>
+
+    <dialog class="big" aria-label="柱子的照片"><img alt="柱子的照片" /><button type="button">關掉</button></dialog>
+
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <symbol id="tin" viewBox="0 0 64 150">
+        <path fill="#17151f" d="M12 47h40q8 4 8 14v78q0 9-10 9H14q-10 0-10-9V61q0-10 8-14Z" />
+        <path fill="#3b384f" d="M10 62q0-9 7-11h6v93h-7q-6 0-6-6Z" />
+        <path fill="#f6f3ea" d="M4 78h56v42H4z" />
+        <path fill="#dcd8cb" d="M10 78h13v42H10z" />
+        <path fill="#1c1a2b" d="M24 86h13q9 0 9 8.500t-9 8.500h-5v10h-8zm8 6.500v4.500h4q2.500 0 2.500-2.300t-2.500-2.200z" />
+        <path fill="#c9c7cd" d="M12 47q1-9 9-10h22q8 1 9 10z" />
+        <path fill="#fff" fill-opacity=".6" d="M17 46q1-6 6-7h4q-4 2-4 7z" />
+        <path fill="#f6f3ea" d="M22 37V20q0-3 3-3h14q3 0 3 3v17z" />
+        <path fill="#dcd8cb" d="M36 17h3q3 0 3 3v17h-6z" />
+        <path fill="#1c1a2b" d="M22 22h7v6h-7z" />
+      </symbol>
+    </svg>
   </div>
 
-  <style is:global>
-    /* Leaflet 預設是淺色底，這裡壓成站上的 Solarized 深色 */
-    .leaflet-container {
-      background: var(--color-base-900);
-      font: inherit;
-    }
+  <Fragment slot="about">
+    <h2>我車停哪？</h2>
+    <p>逛完百貨公司走出來，整層停車場長得一模一樣；出去玩隨手停路邊，回頭就忘了是哪條巷子。為了這件事再裝一個 App？不用，開網頁按一下就好。</p>
+    <ul>
+      <li><strong>停車時</strong>：把字模轉到樓層、區、號碼，按「停好了」。時間和 GPS 位置會一起記。懶得轉就直接按，或拍一下旁邊的柱子。</li>
+      <li><strong>找車時</strong>：再打開這一頁，第一眼就是那行大字。在戶外按「帶我走回去」，箭頭會指著車，手機像倒車雷達一樣越近叫越快。</li>
+      <li><strong>不是數字的車位</strong>：「綠區 3-14」「全聯對面」「第三根電線桿旁邊」都能打，它會自己排滿整格。</li>
+      <li><strong>地圖</strong>：地圖上同時看到車和你，也可以交給 Google 地圖步行導航，或把位置傳給要來接你的人。</li>
+    </ul>
+    <h2>找車定位準不準</h2>
+    <p>戶外、天空開闊的地方，手機 GPS 的誤差大約是 5 到 10 公尺，夠你走到看得見車的距離。騎樓底下、大樓之間會變差。地下停車場收不到，請認字。第一次用時瀏覽器會問要不要給位置，不給也能用，只是沒有箭頭。</p>
+  </Fragment>
+</ToolLayout>
 
-    .leaflet-control-attribution {
-      background: rgba(0, 43, 54, 0.8) !important;
-      color: var(--color-base-600);
-      font-size: 10px;
-    }
-
-    /* 小螢幕上這張圖片會把版權列擠成兩行，蓋住地圖 */
-    .leaflet-control-attribution svg {
-      display: none;
-    }
-
-    .leaflet-control-attribution a {
-      color: var(--color-base-400);
-    }
-
-    .leaflet-bar a {
-      background: var(--color-base-800);
-      color: var(--color-base-50);
-      border-bottom-color: var(--color-base-600);
-    }
-
-    .leaflet-bar a:hover {
-      background: var(--color-base-600);
-      color: var(--color-base-50);
-    }
-
-    /* 自訂標記：用 divIcon 畫，不依賴 Leaflet 的圖片資源 */
-    .parking-pin-car {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      font-size: 20px;
-      line-height: 1;
-      border-radius: 9999px;
-      background: rgba(7, 54, 66, 0.95);
-      border: 2px solid var(--color-accent-cyan);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    }
-
-    .parking-pin-me {
-      display: block;
-      width: 14px;
-      height: 14px;
-      margin: 2px;
-      border-radius: 9999px;
-      background: var(--color-accent-blue);
-      border: 2px solid var(--color-base-50);
-      box-shadow: 0 0 0 6px rgba(38, 139, 210, 0.25);
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .parking-pin-me {
-        animation: parking-pulse 2s ease-out infinite;
-      }
-    }
-
-    @keyframes parking-pulse {
-      0% { box-shadow: 0 0 0 0 rgba(38, 139, 210, 0.45); }
-      70% { box-shadow: 0 0 0 12px rgba(38, 139, 210, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(38, 139, 210, 0); }
-    }
-  </style>
-</BaseLayout>
+<script>
+  import './_app';
+</script>
