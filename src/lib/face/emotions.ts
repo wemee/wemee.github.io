@@ -48,10 +48,13 @@ export type Emotion =
   | 'suspicious'
   | 'speaking';
 
-/** 內部待機情緒(久置時由控制器觸發,不列入對外 API)。 */
-export type IdleEmotion = 'sleepy' | 'yawn';
+/** 待機時的樣子。 */
+export type IdleEmotion = 'sleepy' | 'yawn' | 'asleep' | 'peek';
 
-export type AnyEmotion = Emotion | IdleEmotion;
+/** 擲筊時才用得到的表情。 */
+export type OracleEmotion = 'sideeye' | 'stifle' | 'ignore' | 'grumpy' | 'sneeze' | 'attentive' | 'weep';
+
+export type AnyEmotion = Emotion | IdleEmotion | OracleEmotion;
 
 /** 中性基準:其餘預設以此為底覆寫,確保每個欄位都有值。 */
 const BASE: FaceParams = {
@@ -163,9 +166,106 @@ export const EMOTION_PRESETS: Record<AnyEmotion, FaceParams> = {
     mouthOpen: 1,
     glow: 0.25,
   }),
+
+  // 睡著:眼睛全閉
+  asleep: preset({
+    eyeOpenness: 0,
+    eyeCurve: -0.35,
+    browRaise: -0.1,
+    mouthCurve: -0.05,
+    mouthOpen: 0.06,
+    glow: 0.05,
+  }),
+
+  // 偷看:asymmetry 會讓左眼幾乎閉著,只留右眼一條縫
+  peek: preset({
+    eyeOpenness: 0.34,
+    eyeCurve: -0.1,
+    browInner: 0.1,
+    asymmetry: 0.9,
+    mouthCurve: 0.08,
+    glow: 0.35,
+  }),
+
+  // 斜眼:眼皮放下一半、眉壓平(視線往旁邊由控制器給)
+  sideeye: preset({
+    eyeOpenness: 0.36,
+    eyeCurve: -0.12,
+    browInner: 0.3,
+    browOuter: -0.1,
+    browRaise: 0.05,
+    asymmetry: 0.25,
+    mouthCurve: -0.35,
+    mouthOpen: 0,
+    glow: 0.5,
+  }),
+
+  // 忍笑:眼睛已經在笑,嘴巴還抿著
+  stifle: preset({
+    eyeOpenness: 0.4,
+    eyeCurve: 0.8,
+    browInner: -0.15,
+    browRaise: 0.35,
+    mouthCurve: 0.42,
+    mouthOpen: 0,
+    glow: 0.6,
+  }),
+
+  // 不理你:閉眼、眉毛抬得很高
+  ignore: preset({
+    eyeOpenness: 0,
+    eyeCurve: 0.15,
+    browRaise: 0.55,
+    mouthCurve: -0.25,
+    mouthOpen: 0,
+    glow: 0.15,
+  }),
+
+  // 被吵醒的平常臉:半夜的底色
+  grumpy: preset({
+    eyeOpenness: 0.44,
+    browInner: 0.55,
+    browOuter: -0.05,
+    browRaise: -0.2,
+    mouthCurve: -0.4,
+    glow: 0.55,
+  }),
+
+  // 要打噴嚏:眼睛擠起來、眉毛往上、嘴越張越開
+  sneeze: preset({
+    eyeOpenness: 0.12,
+    eyeCurve: 0.5,
+    browInner: -0.7,
+    browRaise: 0.75,
+    mouthCurve: -0.1,
+    mouthOpen: 0.55,
+    glow: 0.3,
+  }),
+
+  // 洗耳恭聽:你在打字的時候
+  attentive: preset({
+    eyeOpenness: 0.76,
+    browInner: -0.12,
+    browRaise: 0.38,
+    mouthCurve: 0.12,
+    mouthOpen: 0.02,
+    glow: 0.6,
+  }),
+
+  // 笑到流淚
+  weep: preset({
+    eyeOpenness: 0.34,
+    eyeCurve: 0.95,
+    browInner: -0.3,
+    browRaise: 0.4,
+    mouthCurve: 0.95,
+    mouthOpen: 0.5,
+    tear: 0.95,
+    glow: 0.75,
+  }),
 };
 
-/** 自動循環順序。 */
+/** 七種基本情緒。 */
 export const CYCLE_ORDER: Emotion[] = [
   'neutral',
   'happy',
@@ -176,19 +276,5 @@ export const CYCLE_ORDER: Emotion[] = [
   'speaking',
 ];
 
-/** 對外情緒清單(供 UI 產生按鈕)。 */
-export const EMOTIONS: Emotion[] = [...CYCLE_ORDER];
-
 /** 戳一下時的隨機反應情緒。 */
 export const POKE_REACTIONS: Emotion[] = ['surprised', 'angry'];
-
-/** 各情緒的中文標籤(zh-TW)。 */
-export const EMOTION_LABELS: Record<Emotion, string> = {
-  neutral: '沉思',
-  happy: '喜',
-  angry: '怒',
-  sad: '哀',
-  surprised: '驚',
-  suspicious: '疑',
-  speaking: '訴說',
-};
