@@ -605,7 +605,9 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
     if (demo || world.guide || world.focus !== null) return;
     if (!touched && idle > 1.1) {
       if (episode.mode === 'warm' && episode.n === 1) {
-        demonstrate();
+        // 不要動畫的人：標出該往哪撥就好，不自己演
+        if (calm) world.guide = { id: 1, dir: 3, ok: true, choices: null };
+        else demonstrate();
         return;
       }
     }

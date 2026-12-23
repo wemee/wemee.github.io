@@ -145,7 +145,7 @@ describe('暖場', () => {
     expect(a.min).toBe(scene.pushes + scene.cards.length);
     expect(a.ways).toBeLessThanOrEqual(2);
   });
-  it('前兩幕隨便亂推也有一半以上機會過（第一次玩一定要成功）', () => {
+  it('前兩幕的推法很少，亂推也有兩成以上會過', () => {
     for (const n of [1, 2]) {
       const a = solve(open(warmup(n).scene));
       expect(a.ways / a.leaves).toBeGreaterThan(0.2);
@@ -158,10 +158,12 @@ describe('庫存', () => {
     ...DAILY.map((list, i) => ['今日戲碼', i, list, WEEK[i], 56] as const),
     ...TOUR_POOL.map((list, i) => ['連本戲', i, list, TOUR[i], 28] as const),
   ];
+  // 週六、週日的題目一題要解零點幾秒，平常抽四分之一；重排庫存後用 FULL=1 全部重解
+  const every = (spec: { pushes: number; cards: number }) => (process.env.FULL || spec.pushes + spec.cards < 3 ? 1 : 4);
   it.each(rows)('%s第 %i 檔：每一齣都要剛好用完招才有解，硬打、短視都過不了', (_, __, list, spec, size) => {
     const codes = list.split(' ');
     expect(codes).toHaveLength(size);
-    for (const code of codes) {
+    for (const code of codes.filter((_, i) => i % every(spec) === 0)) {
       const scene = unpack(code);
       expect(pack(scene)).toBe(code);
       expect(scene.actors).toHaveLength(spec.foes);

@@ -1,6 +1,6 @@
 /**
  * 《推演》的排戲工：把今日戲碼與連本戲的庫存排好，寫進 src/lib/games/tactics/pool.ts。
- * 改了規則或 generator.ts 的條件就要重跑（十核心大約十分鐘），再跑 npm run test 驗一遍。
+ * 改了規則或 generator.ts 的條件就要重跑（十核心大約十分鐘），再跑 FULL=1 npx vitest run src/lib/games/tactics 全部重解一遍。
  *
  *   npx esbuild scripts/tactics-pool.ts --bundle --format=esm --platform=node \
  *     --alias:@=./src --outfile=node_modules/.cache/tactics-pool.mjs && node node_modules/.cache/tactics-pool.mjs
