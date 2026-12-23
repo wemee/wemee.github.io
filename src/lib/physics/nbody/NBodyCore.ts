@@ -209,9 +209,9 @@ export class NBodyCore {
   }
 
   /**
-   * 第 i 顆是不是已經被甩掉：離其他星的質心夠遠、正在往外飛，而且速度超過逃脫速度。
-   * 三個條件都成立就回不來了（剩下的星都縮在質心附近時才準，所以 far 不能太小）。
-   * 旁邊還有伴的不算：那是一對雙星，被甩掉的是另一顆。
+   * 第 i 顆是不是已經被甩掉、不會回來了。三件事都要成立：
+   * 沒有跟任何一顆互相繞著（不然被甩掉的其實是別人，它只是跟著伴一起走）、
+   * 離其他星夠遠而且正在往外飛、速度超過其他星一起拉它的逃脫速度。
    */
   escaped(i: number, far = 2.6): boolean {
     const { count: n, m, px, py, vx, vy } = this;
@@ -220,9 +220,16 @@ export class NBodyCore {
     let cy = 0;
     let ux = 0;
     let uy = 0;
+    let pull = 0;
     for (let j = 0; j < n; j++) {
       if (j === i) continue;
-      if (Math.abs(px[i] - px[j]) + Math.abs(py[i] - py[j]) < far * 0.5) return false;
+      const dx = px[j] - px[i];
+      const dy = py[j] - py[i];
+      const wx = vx[j] - vx[i];
+      const wy = vy[j] - vy[i];
+      const r = Math.sqrt(dx * dx + dy * dy);
+      if (0.5 * (wx * wx + wy * wy) * r < G * (m[i] + m[j])) return false;
+      pull += (G * m[j]) / r;
       rest += m[j];
       cx += m[j] * px[j];
       cy += m[j] * py[j];
@@ -234,8 +241,10 @@ export class NBodyCore {
     const dy = py[i] - cy / rest;
     const wx = vx[i] - ux / rest;
     const wy = vy[i] - uy / rest;
-    const r = Math.sqrt(dx * dx + dy * dy);
-    if (r < far || dx * wx + dy * wy <= 0) return false;
-    return 0.5 * (wx * wx + wy * wy) > (G * (rest + m[i])) / r;
+    // 手還在的話，它也會拉一把，而且還會動：兩個門檻都抓寬一點
+    const away = this.handMass > 0 ? far * 1.5 : far;
+    if (dx * dx + dy * dy < away * away || dx * wx + dy * wy <= 0) return false;
+    if (this.handMass > 0) pull += (4 * G * this.handMass) / Math.sqrt((px[i] - this.handX) ** 2 + (py[i] - this.handY) ** 2);
+    return 0.5 * (wx * wx + wy * wy) > pull * (1 + m[i] / rest);
   }
 }
