@@ -3,11 +3,17 @@
    .yr   一年的帳
    .pl   三台的銘板 */
 
-/* 招牌字 Dela Gothic One（OFL，見 public/fonts/pachinko-OFL.txt），只留這件用到的字。
-   加了新的大字要重做：pyftsubset DelaGothicOne-Regular.ttf --text=… --flavor=woff2 */
+/* 招牌字 Dela Gothic One；縮小會黏成一團，所以液晶上的小字、按鈕、印章用 RocknRoll One。
+   都是 OFL（見 public/fonts/pachinko-OFL.txt），只留這件用到的字。
+   加了新的字要重做：pyftsubset DelaGothicOne-Regular.ttf --text=… --flavor=woff2 */
 @font-face {
   font-family: 'Pachinko';
   src: url('/fonts/pachinko.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pachinko Small';
+  src: url('/fonts/pachinko-small.woff2') format('woff2');
   font-display: swap;
 }
 
@@ -22,6 +28,9 @@
 
 .pk, .yr, .pl {
   --pk-font: 'Pachinko', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  --pk-small: 'Pachinko Small', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  /* 感熱紙撕下來的邊 */
+  --torn: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --film: #04161b;
   --ice: #eafdff;
@@ -64,7 +73,7 @@
 }
 .pk-machines b { display: block; font-size: max(14px, calc(17px * var(--u))); font-weight: 800; }
 .pk-machines i { font-style: normal; font-size: 12px; opacity: 0.9; }
-.pk-machines button:hover { background: #14060a; }
+@media (hover: hover) { .pk-machines button:hover { background: #14060a; } }
 .pk-machines button[aria-pressed='true'] { background: var(--pk-trim); color: var(--pk-on); }
 
 .pk-meters {
@@ -94,6 +103,7 @@
   font-size: max(15px, calc(20px * var(--u))); line-height: 1.5; font-weight: 700;
   text-wrap: balance;
 }
+.pk-say span { display: inline-block; }
 
 .pk-deck {
   position: absolute;
@@ -112,21 +122,28 @@
   margin: 6px 0 calc(12px * var(--u)) 14px;
   padding: 0;
   border: 0; border-radius: 50%;
-  background: radial-gradient(circle at 36% 26%, #fff 0 3%, var(--pk-light) 12%, var(--pk-shell) 48%, var(--pk-dark) 100%);
-  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.22), 0 0 0 calc(5px * var(--u)) #1a0709, 0 0 0 calc(13px * var(--u)) var(--pk-trim), 0 0 0 calc(16px * var(--u)) #1a0709, 0 calc(14px * var(--u)) 0 calc(12px * var(--u)) rgba(0, 0, 0, 0.32);
+  background: none;
   color: #fff;
+  isolation: isolate;
   touch-action: manipulation;
+}
+/* 鈕面和字分開：叫你按的時候只有鈕面在跳，字不動才讀得清楚 */
+.pk-see::after {
+  content: '';
+  position: absolute; inset: 0; z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 15%, #fff 0 2.5%, var(--pk-light) 10%, var(--pk-shell) 46%, var(--pk-dark) 100%);
+  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.22), 0 0 0 calc(5px * var(--u)) #1a0709, 0 0 0 calc(13px * var(--u)) var(--pk-trim), 0 0 0 calc(16px * var(--u)) #1a0709, 0 calc(14px * var(--u)) 0 calc(12px * var(--u)) rgba(0, 0, 0, 0.32);
 }
 .pk-see span {
   display: block;
-  font: 400 calc(var(--size) * 0.33)/1 var(--pk-font);
-  text-shadow: 0 1px 0 #5a0a0a, 0 2px 0 #5a0a0a, 0 3px 0 #5a0a0a, 0 4px 0 #5a0a0a, 0 5px 0 #1a0709, 0 7px 12px rgba(0, 0, 0, 0.5);
-  transform: translateY(-3%);
+  font: 400 calc(var(--size) * 0.38)/1 var(--pk-small);
+  text-shadow: 0 calc(var(--size) * 0.016) 0 #5a0a0a;
 }
-.pk-see:hover { filter: brightness(1.1); }
+@media (hover: hover) { .pk-see:hover::after { filter: brightness(1.1); } }
 .pk-see:active { transform: translateY(4px) scale(0.98); }
 .pk-see:focus-visible { outline: 4px solid #fff; outline-offset: 20px; }
-.pk-see.call { animation: pk-call 0.5s infinite alternate; }
+.pk-see.call::after { animation: pk-call 0.5s infinite alternate; }
 .pk-see.call::before {
   content: '';
   position: absolute; inset: -16px;
@@ -173,9 +190,16 @@
   white-space: nowrap;
   touch-action: manipulation;
 }
-.pk-small > :hover, .pk-small [aria-pressed='true']:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+@media (hover: hover) { .pk-small > :hover, .pk-small [aria-pressed='true']:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
 .pk-small [aria-pressed='true'] { background: #c98a4b; color: #1f0f04; }
 .pk-small :disabled { background: rgba(26, 7, 9, 0.6); color: rgba(255, 255, 255, 0.72); cursor: default; }
+/* 往下捲的入口：從機台底下吐出來的一截收據 */
+.pk-small .pk-year-link { position: relative; isolation: isolate; padding-bottom: 12px; background: none; color: #1a2326; }
+.pk-year-link::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #fbfdfb; clip-path: var(--torn); }
+@media (hover: hover) { .pk-small .pk-year-link:hover { background: none; color: var(--shell-hover-ink); } }
+@media (hover: hover) { .pk-year-link:hover::before { background: var(--shell-hover); } }
+.pk[data-broke] .pk-year-link::before { background: #ffe58a; animation: pk-feed-out 0.7s infinite alternate steps(3); }
+@keyframes pk-feed-out { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
 .pk-small .call { background: var(--pk-trim); color: var(--pk-on); animation: pk-blink 0.7s infinite alternate; }
 @keyframes pk-blink { to { filter: brightness(1.25); } }
 .pk-small :focus-visible, .pk-machines :focus-visible, .pk-mute:focus-visible, .pk-handle:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -188,7 +212,7 @@
   background: #1a0709;
   color: #fff;
 }
-.pk-mute:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+@media (hover: hover) { .pk-mute:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
 :is(.pk-mute, .yr-mute) .off, :is(.pk-mute, .yr-mute)[aria-pressed='true'] .on { display: none; }
 :is(.pk-mute, .yr-mute)[aria-pressed='true'] .off { display: inline; }
 
@@ -220,7 +244,7 @@
   margin-left: auto;
   padding: 0 12px 2px;
   border: 4px solid currentColor;
-  font: 400 calc(32px * var(--u))/1.35 var(--pk-font);
+  font: 400 calc(32px * var(--u))/1.35 var(--pk-small);
   white-space: nowrap;
   transform: rotate(-5deg);
 }
@@ -254,30 +278,39 @@
 
 .pk[data-seen] .pk-front { visibility: hidden; transition: visibility 0s 0.5s; }
 .pk[data-seen] .pk-say { color: var(--ice); top: auto; bottom: calc(66px + 250px * var(--u)); }
-.pk[data-seen] .pk-see {
+.pk[data-seen] .pk-see::after {
   background: rgba(4, 22, 27, 0.75);
   box-shadow: inset 0 0 0 2px var(--ice), inset 0 0 0 12px transparent, inset 0 0 0 14px rgba(169, 228, 234, 0.45), 0 0 34px rgba(150, 235, 245, 0.35);
 }
-.pk[data-seen] .pk-see span { text-shadow: none; color: var(--ice); font: 700 calc(var(--size) * 0.17)/1 var(--shell-sans); transform: none; }
+.pk[data-seen] .pk-see span { text-shadow: none; color: var(--ice); font-size: calc(var(--size) * 0.2); }
 .pk[data-seen] .pk-handle :is(circle, path) { fill: none; stroke: #a9e4ea; stroke-width: 1.8; }
 .pk[data-seen] .pk-handle .power { stroke: var(--hot); stroke-width: 9; }
 .pk[data-seen] .pk-handle .ten { fill: #a9e4ea; }
 .pk[data-seen] .pk-small > *, .pk[data-seen] .pk-mute { background: rgba(4, 22, 27, 0.75); color: var(--ice); box-shadow: inset 0 0 0 1.5px rgba(169, 228, 234, 0.6); }
-.pk[data-seen] .pk-small > :hover, .pk[data-seen] .pk-mute:hover { background: var(--ice); color: var(--film); }
+@media (hover: hover) { .pk[data-seen] .pk-small > :hover, .pk[data-seen] .pk-mute:hover { background: var(--ice); color: var(--film); } }
+.pk[data-seen] .pk-small .pk-year-link { background: none; color: var(--film); box-shadow: none; }
+.pk[data-seen] .pk-year-link::before { background: var(--ice); }
+@media (hover: hover) { .pk[data-seen] .pk-year-link:hover::before { background: var(--shell-hover); } }
 
 /* 手機橫著拿 */
 @media (min-width: 700px) and (min-aspect-ratio: 21/20) {
   .pk { min-height: 360px; }
 }
 @media (min-width: 700px) and (max-height: 519px) {
+  .pk-say { font-size: 14px; line-height: 1.3; }
+  .pk-small { gap: 6px; }
+  .pk-small > * { min-width: 0; padding: 2px 4px; font-size: 14px; line-height: 1.15; white-space: normal; text-wrap: balance; }
+  .pk-small .pk-year-link { padding-bottom: 8px; }
   .pk-paper { top: 56px; max-height: calc(100% - 56px - 66px - 222px * var(--u)); padding-block: 8px; }
   .pk-paper .ruler, .pk-paper .after, .pk[data-seen] .pk-say { display: none; }
 }
 
 @media (max-width: 699px), (max-aspect-ratio: 21/20) {
   .pk {
-    /* 螢幕夠高就把儀表、把手和按鈕放大，拇指比較好按 */
-    --deck: clamp(112px, calc(var(--ph) - 126px), 36.5vw);
+    /* 螢幕夠高就把儀表、把手和按鈕放大，拇指比較好按。
+       旁邊那一欄矮的時候排兩排、高的時候排三排，中間沒有剛剛好的高度，所以是一口氣換過去 */
+    --low: clamp(92px, 28.9vw, 116px);
+    --deck: clamp(var(--low), min(var(--low) + (var(--ph) - 253px) * 10, var(--ph) - 114px), 36.5vw);
     --spare: clamp(0px, calc(var(--ph) - 250px), 90px);
   }
   .pk-front { position: static; }
@@ -285,23 +318,26 @@
   .pk-machines button { min-height: 44px; padding: 0 2px; }
   .pk-machines b { font-size: 13px; }
   .pk-machines i { display: none; }
-  .pk-mute { position: absolute; right: 0; bottom: calc(var(--py) + var(--ph) - var(--sy) - 43px - 12px); width: 44px; height: 44px; background: rgba(20, 4, 6, 0.62); }
+  .pk-mute { position: absolute; right: 0; bottom: calc(var(--py) + var(--ph) - var(--sy) - 43px - 11px); width: 44px; height: 44px; background: rgba(20, 4, 6, 0.62); }
   .pk-meters { position: absolute; left: var(--px); width: var(--pw); top: var(--py); margin: 0; }
   .pk-meters div { display: flex; flex-direction: column; padding: calc(5px + var(--spare) / 9) 8px calc(3px + var(--spare) / 9) 11px; }
   .pk-meters dt { font-size: 12px; }
   .pk-meters dd { font-size: calc(21px + var(--spare) / 14); }
   .pk-say { top: calc(var(--py) + 58px + var(--spare) / 2.6); min-height: 0; font-size: calc(15px + var(--spare) / 30); line-height: 1.4; }
   .pk-deck {
-    bottom: 12px;
-    grid-template: 'handle see small' / var(--deck) calc(var(--deck) - 2px) 1fr;
+    bottom: 11px;
+    grid-template: 'handle see small' / var(--deck) calc(var(--deck) - 2px) minmax(0, 1fr);
     align-items: center;
-    gap: 0 10px;
+    gap: 0 8px;
   }
-  .pk-see { --size: calc(var(--deck) - 26px); margin: 0 10px; justify-self: center; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.22), 0 0 0 3px #1a0709, 0 0 0 8px var(--pk-trim), 0 0 0 10px #1a0709, 0 7px 0 9px rgba(0, 0, 0, 0.32); }
+  .pk-see { --size: calc(var(--deck) - 26px); margin: 0 10px; justify-self: center; }
+  .pk:not([data-seen]) .pk-see::after { box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.22), 0 0 0 3px #1a0709, 0 0 0 8px var(--pk-trim), 0 0 0 10px #1a0709, 0 7px 0 9px rgba(0, 0, 0, 0.32); }
   .pk-handle { width: var(--deck); height: var(--deck); }
-  .pk-small { flex-direction: column; gap: 8px; }
-  .pk-small > * { min-height: 46px; padding: 4px; font-size: 14px; }
-  .pk-year-link { display: none; }
+  /* 這一欄窄的時候三顆疊起來，寬的時候上面兩顆、下面一顆 */
+  .pk-small { flex-wrap: wrap; align-content: center; gap: 5px 6px; }
+  .pk-small > * { flex: 1 1 clamp(44px, 13.5vw, 54px); min-width: 0; min-height: 44px; padding: 2px; font-size: 14px; line-height: 1.15; white-space: normal; text-wrap: balance; }
+  .pk-small .pk-go { font-size: 13.5px; }
+  .pk-small .pk-year-link { flex-basis: 100%; padding-bottom: 7px; }
 
   /* 連珠盤的位置一起蓋掉，才看得到後面幾句台詞 */
   .pk-paper { top: calc(var(--py) - 55px); max-height: calc(var(--ph) - var(--deck) + 29px); padding: 7px 12px 8px; font-size: 14px; transform: none; }
@@ -327,6 +363,9 @@
   .pk-paper .ruler { display: none; }
 }
 @media (max-width: 374px) {
+  .pk-small .pk-go { font-size: 12px; }
+  .pk-meters div { padding-inline: 8px 4px; }
+  .pk-meters dt { font-size: 11px; white-space: nowrap; }
   .pk-paper li { gap: 6px; font-size: 13px; }
   .pk-paper li b { margin-right: 4px; }
 }
@@ -339,27 +378,30 @@
 .yr { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; background: var(--film); color: var(--ice); }
 .yr > canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .yr h2, .pl h2 { font: 400 clamp(32px, 4.4vw, 60px)/1.15 var(--pk-font); }
-.yr-text { position: relative; width: 33%; padding: 44px 0 0 max(3vw, 34px); }
-.yr h2 { font-size: clamp(40px, 5vw, 68px); }
+.yr-text { position: relative; width: 33%; padding: clamp(24px, 4.5svh, 44px) 0 0 max(3vw, 34px); }
+.yr h2 { font-size: clamp(40px, min(5vw, 7.4svh), 68px); }
 .yr-text p { margin-top: 14px; font-size: 17px; }
 .yr-buttons { display: flex; gap: 8px; margin-top: 16px; }
 .yr-mute { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; background: rgba(169, 228, 234, 0.18); }
-.yr-mute:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+@media (hover: hover) { .yr-mute:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
 .yr-go {
   min-height: 46px; padding: 8px 18px;
   border: 0; background: var(--hot); color: var(--film);
   font-size: 16px; font-weight: 700;
 }
-.yr-go:hover { background: #fff; }
-.yr-receipt {
+@media (hover: hover) { .yr-go:hover { background: #fff; } }
+/* 收據一行一行印，先把整張的位子留好，下面的東西才不會一直往下掉 */
+.yr-slot {
   position: relative;
-  width: min(330px, 28%);
+  width: min(330px, 28%); min-height: 404px;
   margin: 22px 0 32px max(3vw, 34px);
+}
+.yr-receipt {
   padding: 16px 18px 26px;
   background: #fbfdfb;
   color: #1a2326;
   font-size: 14px; line-height: 1.5;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 95% 100%, 90% calc(100% - 8px), 85% 100%, 80% calc(100% - 8px), 75% 100%, 70% calc(100% - 8px), 65% 100%, 60% calc(100% - 8px), 55% 100%, 50% calc(100% - 8px), 45% 100%, 40% calc(100% - 8px), 35% 100%, 30% calc(100% - 8px), 25% 100%, 20% calc(100% - 8px), 15% 100%, 10% calc(100% - 8px), 5% 100%, 0 calc(100% - 8px));
+  clip-path: var(--torn);
 }
 .yr-receipt p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; animation: yr-print 0.25s steps(5); }
 .yr-receipt b { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -371,13 +413,13 @@
 @keyframes yr-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
 @media (max-width: 859px) {
-  .yr { min-height: 940px; }
   .yr-text { width: auto; padding: 34px 18px 0; }
   .yr-text p { margin-top: 8px; font-size: 15px; }
   .yr-buttons { position: absolute; right: 18px; top: 30px; margin: 0; }
   .yr-go { padding: 6px 12px; font-size: 15px; }
-  .yr h2 { font-size: 34px; }
-  .yr-receipt { position: absolute; left: 18px; right: 18px; top: 63%; width: auto; margin: 0; }
+  .yr h2 { font-size: 40px; }
+  /* 上面空出來的是圖，year-view 會量這段空白有多高 */
+  .yr-slot { width: auto; margin: clamp(330px, 46svh, 560px) 18px 32px; }
 }
 
 /* ───────── 銘板 ───────── */
@@ -429,7 +471,7 @@
   border: 0; background: #12181a; color: #fff;
   font-size: 16px; font-weight: 700;
 }
-.plate button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+@media (hover: hover) { .plate button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
 .pl-note { display: grid; grid-template-columns: 3fr 2fr; gap: 18px 48px; margin-top: 34px; }
 .pl-note a { color: var(--hot); text-underline-offset: 4px; }
 

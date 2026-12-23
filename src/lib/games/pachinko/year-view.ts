@@ -20,6 +20,8 @@ const signed = (n: number) => (n > 0 ? '+' : '') + num(n);
 export function mountYear(root: HTMLElement, current: () => MachineId) {
   const canvas = root.querySelector('canvas')!;
   const receipt = root.querySelector<HTMLElement>('.yr-receipt')!;
+  const intro = root.querySelector<HTMLElement>('.yr-text')!;
+  const slot = root.querySelector<HTMLElement>('.yr-slot')!;
   const again = root.querySelector<HTMLButtonElement>('.yr-go')!;
   const still = reducedMotion();
 
@@ -102,16 +104,20 @@ export function mountYear(root: HTMLElement, current: () => MachineId) {
     print(`<span>公式說的是</span><b>${(expected[machine].rtp * 100).toFixed(1)} 顆</b>`);
   };
 
-  const screen = fitCanvas(canvas, { onResize: () => loop.step(0) });
+  /** 直的版面：圖夾在說明和收據中間那段空白 */
+  let gap = [0, 0];
+  const measure = () => { gap = [intro.offsetTop + intro.offsetHeight, slot.offsetTop]; };
+  measure();
+  const screen = fitCanvas(canvas, { onResize: () => { measure(); loop.step(0); } });
 
   const paint = () => {
     const g = screen.ctx;
     const { width: w, height: h } = screen;
     const wide = w >= 860;
-    const top = wide ? h * 0.06 : h * 0.3;
-    const bottom = wide ? h * 0.93 : h * 0.62;
+    const top = wide ? h * 0.06 : gap[0] + 34;
+    const bottom = wide ? h * 0.93 : gap[1] - 24;
     const left = wide ? w * 0.36 : 0;
-    const right = w - (wide ? 150 : 84);
+    const right = w - (wide ? 150 : 98);
     const yOf = (balls: number) => top + ((high - balls) / (high - low)) * (bottom - top);
     const xOf = (x: number) => left + (x / span) * (right - left);
     const surface = yOf(0);
@@ -141,7 +147,7 @@ export function mountYear(root: HTMLElement, current: () => MachineId) {
         g.fillStyle = 'rgba(169,228,234,.14)';
         g.fillRect(left, y, w - left, 1);
       }
-      if (y < 60 || (wide && y > h - 20) || (!wide && v !== 0 && Math.abs(y - 10 - you) < 18)) continue;
+      if (y < (wide ? 60 : top - 20) || (wide && y > h - 20) || (!wide && v !== 0 && Math.abs(y - 10 - you) < 18)) continue;
       g.fillStyle = v === 0 ? '#eafdff' : 'rgba(200,238,243,.78)';
       g.fillText(v === 0 ? '沒輸沒贏' : signed(v), w - 12, y - 10);
     }
@@ -183,14 +189,14 @@ export function mountYear(root: HTMLElement, current: () => MachineId) {
       g.fillStyle = above ? '#eafdff' : 'rgba(150,214,224,.75)';
       g.fill();
     }
-    // 週次最後才寫，壓在大家的線上面
+    // 週次最後才寫，壓在大家的線上面。寫在水面上方，因為大部分的線都往下走
     g.textAlign = 'center';
     g.lineWidth = 5;
-    g.strokeStyle = '#0a3641';
+    g.strokeStyle = '#04161b';
     g.fillStyle = '#c8eef3';
     for (const [label, x] of weekMarks) {
-      g.strokeText(label, x, surface + 18);
-      g.fillText(label, x, surface + 18);
+      g.strokeText(label, x, surface - 15);
+      g.fillText(label, x, surface - 15);
     }
     if (lines.length) {
       const y = trace(lines[0]);

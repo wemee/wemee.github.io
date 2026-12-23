@@ -28,6 +28,7 @@ const n = (x: number, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigit
 >
   <Fragment slot="head">
     <link rel="preload" href="/fonts/pachinko.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/pachinko-small.woff2" as="font" type="font/woff2" crossorigin />
   </Fragment>
 
   <section class="pk" data-machine="digipachi">
@@ -94,7 +95,7 @@ const n = (x: number, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigit
       <div class="pk-small">
         <button type="button" class="pk-coin" aria-pressed="true">卡銅板</button>
         <button type="button" class="pk-go">快轉到中</button>
-        <a class="pk-year-link" href="#year">替我打一整年</a>
+        <a class="pk-year-link" href="#year">替我打一整年<span aria-hidden="true"> ↓</span></a>
       </div>
       <button type="button" class="pk-mute" aria-label="靜音">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -118,7 +119,9 @@ const n = (x: number, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigit
         </button>
       </div>
     </div>
-    <div class="yr-receipt" role="status" aria-live="polite"></div>
+    <div class="yr-slot">
+      <div class="yr-receipt" role="status" aria-live="polite"></div>
+    </div>
   </section>
 
   <section class="pl" aria-labelledby="pl-title">

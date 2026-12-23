@@ -6,13 +6,16 @@ import { SCREEN } from '../boards';
 import type { Session } from '../session';
 import { beatAt, type Play, type Pose } from '../show';
 import { drawCat } from './cat';
-import { FONT, INK } from './theme';
+import { FONT, INK, SMALL } from './theme';
 
 type G = CanvasRenderingContext2D;
 
 const { x: X, y: Y, w: W, h: H } = SCREEN;
 const CXS = X + W / 2;
 const DIGIT = ['#ff4a35', '#1d6fd1', '#ff4a35', '#1d6fd1', '#ff4a35', '#1d6fd1', '#ff4a35', '#ffb700', '#ff4a35', '#1d6fd1'];
+
+/** 盤面座標裡小於這個字級，就不用招牌字 */
+const BIG = 30;
 
 export function text(
   g: G, s: string, x: number, y: number, size: number,
@@ -22,7 +25,7 @@ export function text(
   g.translate(x, y);
   g.rotate(rotate);
   g.scale(scale, scale);
-  g.font = `${size}px ${FONT}`;
+  g.font = `${size}px ${size < BIG ? SMALL : FONT}`;
   g.textAlign = align;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
@@ -235,14 +238,17 @@ export function drawScreen(g: G, session: Session, t: number, still = false) {
   else restScene(g, session, cast, t);
 
   if (s.phase === 'ST' && !judge) {
-    // 倒數
-    const label = `還有 ${s.stRemaining} 轉`;
-    g.fillStyle = INK;
-    g.fillRect(X, Y, W, 21);
-    text(g, '連莊中', X + 8, Y + 11, 13, { fill: '#ffd23a', width: 0, align: 'left' });
-    text(g, label, X + W - 8, Y + 11, 13, { width: 0, align: 'right' });
+    marquee(g, '連莊中', `還有 ${s.stRemaining} 轉`);
   }
   g.restore();
+}
+
+/** 液晶上緣那一條：左邊說現在是什麼，右邊倒數。手機上整塊液晶不到四公分寬，字不能再小 */
+function marquee(g: G, left: string, right: string) {
+  g.fillStyle = INK;
+  g.fillRect(X, Y, W, 26);
+  text(g, left, X + 8, Y + 13.5, 17.5, { fill: '#ffd23a', width: 0, align: 'left' });
+  text(g, right, X + W - 8, Y + 13.5, 17.5, { width: 0, align: 'right' });
 }
 
 /** 還沒進洞：上一次的數字停在那裡，貓在等 */
@@ -288,7 +294,7 @@ function playScene(g: G, session: Session, play: Play, t: number, clock: number,
   const pose = poseAt(play, t);
   const reach = play.reach !== null && t >= play.beats.find((b) => b.hit === 'reach')!.t;
   const flash = !still && beat.hit === 'win' && t - beat.t < 0.12;
-  const top = phase === 'ST' ? 14 : 0;
+  const top = phase === 'ST' ? 18 : 0;
 
   if (reach && mood !== 'win') {
     // 聽牌：兩邊退到角落，中間那個放大
@@ -351,10 +357,7 @@ function jackpotScene(g: G, session: Session, cast: 'cai' | 'nezha', t: number) 
   const s = session.core.state;
   backdrop(g, cast, 'win', t);
   at(g, CXS, Y + 98, 0.86, () => drawCat(g, { cast, pose: 'win', t }));
-  g.fillStyle = INK;
-  g.fillRect(X, Y, W, 24);
-  text(g, s.consecutiveWins > 1 ? `連莊第 ${s.consecutiveWins} 次` : '大當', X + 8, Y + 12.5, 15, { fill: '#ffd23a', width: 0, align: 'left' });
-  text(g, `${s.round}／${s.totalRounds} 回合`, X + W - 8, Y + 12.5, 15, { width: 0, align: 'right' });
+  marquee(g, s.consecutiveWins > 1 ? `連莊 ${s.consecutiveWins} 次` : '大當', `${s.round}/${s.totalRounds} 回合`);
   // 這一回合收了幾顆
   for (let i = 0; i < 10; i++) {
     g.beginPath();
@@ -397,22 +400,22 @@ export function drawBackstage(g: G, session: Session, t: number) {
   }
   g.globalAlpha = 1;
   at(g, CXS, Y + 84, 0.82, () => drawCat(g, { cast, pose: 'idle', t, backstage: true }));
-  const line = judge ? '進不進連莊呢' : s.phase === 'JACKPOT' ? '恭喜恭喜' : show ? show.ticket.play.beats[beatAt(show.ticket.play, show.t)].say : '';
+  const line = judge ? '到底進不進連莊' : s.phase === 'JACKPOT' ? '恭喜恭喜' : show ? show.ticket.play.beats[beatAt(show.ticket.play, show.t)].say : '';
   if (line) {
     const flat = line.replace(/！/g, '').replace(/，/g, ' ');
-    g.font = `15px ${FONT}`;
+    g.font = `17px ${SMALL}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const w = g.measureText(flat).width + 20;
     g.fillStyle = '#eafdff';
     g.beginPath();
-    g.roundRect(CXS - w / 2, Y + 8, w, 24, 4);
-    g.moveTo(CXS - 5, Y + 31);
-    g.lineTo(CXS, Y + 39);
-    g.lineTo(CXS + 5, Y + 31);
+    g.roundRect(CXS - w / 2, Y + 5, w, 28, 4);
+    g.moveTo(CXS - 5, Y + 32);
+    g.lineTo(CXS, Y + 40);
+    g.lineTo(CXS + 5, Y + 32);
     g.fill();
     g.fillStyle = '#04161b';
-    g.fillText(flat, CXS, Y + 21);
+    g.fillText(flat, CXS, Y + 19.5);
   }
   g.restore();
 }

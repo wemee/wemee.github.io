@@ -68,17 +68,19 @@ export function layoutOf(w: number, h: number): Layout {
       unit: Math.min(pw / 512, (h - y - 92) / 420, 1.4),
     };
   }
-  // 盤面外還有一圈燈座（約盤面的 8%），兩邊都要留得下
-  const d = Math.min((w - 6) / 1.085, h - BAR - 50 - Math.max(276, h * 0.3));
+  // 盤面外還有一圈燈座（約盤面的 8%），兩邊都要留得下，上面也不要頂到換機台的按鈕
+  const ring = 0.0425;
+  const top = BAR + 46;
+  const d = Math.min((w - 6) / (1 + ring * 2), (h - top - Math.max(276, h * 0.3)) / (1 + ring));
   const k = d / (2 * R);
-  const cy = BAR + 50 + d / 2;
+  const cy = top + d * (ring + 0.5);
   const trayY = cy + d / 2 + 13;
   return {
     w, h, wide, k,
     bx: w / 2 - CX * k,
     by: cy - CY * k,
     tray: { x: 12, y: trayY, w: w - 24, h: 24 },
-    sign: { x: 12, y: BAR - 2, w: 138, h: 42 },
+    sign: { x: 12, y: BAR - 2, w: w < 350 ? 92 : 138, h: 42 },
     panel: { x: 12, y: trayY + 34, w: w - 24, h: h - trayY - 34 },
     unit: 1,
   };
@@ -497,7 +499,7 @@ function housing(g: G, session: Session) {
     g.strokeStyle = '#ffd9ea';
     poly(g, [[108, 106], [126, 85], [314, 85], [332, 106], [332, 247], [108, 247]]);
     g.stroke();
-    text(g, '電音', 220, 79, 11, { fill: '#e8ff3a', width: 4, stroke: '#0c0910' });
+    text(g, '電音', 220, 77, 17, { fill: '#e8ff3a', width: 5, stroke: '#0c0910' });
   }
   g.fillStyle = cai ? '#ffc83d' : '#0c0910';
   g.fillRect(104, 244, 232, 7);
@@ -632,7 +634,7 @@ function bird(g: G) {
   circle(g, 220, 250, 25);
   g.fill();
   g.restore();
-  text(g, '滾到 V 才算', 220, 160, 12.5, { fill: '#ffd23a', stroke: '#0d2b45', width: 4 });
+  text(g, '滾到 V 才算', 220, 160, 13, { fill: '#ffd23a', stroke: '#0d2b45', width: 4 });
 }
 
 function birdHead(g: G, look: number, open: boolean) {
@@ -921,7 +923,7 @@ function devices(g: G, session: Session, a: Anim, t: number, ghost = false) {
       g.fillStyle = session.id === 'mix' ? '#ff2d86' : '#ffc83d';
       g.fill();
       g.stroke();
-      if (k < 0.4) text(g, session.id === 'mix' ? 'V' : '大', x + w / 2, y + 12.5, 13, { fill: INK, width: 0 });
+      if (k < 0.4) text(g, session.id === 'mix' ? 'V' : '大', x + w / 2, y + 12.5, 17, { fill: INK, width: 0 });
       else if (Math.sin(t * 14) > 0) {
         g.strokeStyle = '#fff36b';
         g.lineWidth = 2.4;
@@ -1096,7 +1098,7 @@ function holds(g: G, session: Session, a: Anim) {
     g.strokeStyle = INK;
     g.stroke();
   }
-  if (n > 4) text(g, `+${n - 4}`, 220 + 2.5 * 15 + 2, 377, 11, { width: 4, align: 'left' });
+  if (n > 4) text(g, `+${n - 4}`, 220 + 2.5 * 15 + 2, 377, 15, { width: 4, align: 'left' });
   // 洞口：剛進了一顆會亮一下，沒事時用箭頭指著它
   if (a.pocket > 0) {
     g.globalAlpha = a.pocket;
@@ -1113,11 +1115,11 @@ function birdPlate(g: G, session: Session) {
   const s = session.core.state;
   if (s.phase !== 'JACKPOT') return;
   g.beginPath();
-  g.roundRect(152, 292, 136, 24, 5);
+  g.roundRect(138, 292, 164, 24, 5);
   g.fillStyle = '#14141c';
   g.fill();
-  text(g, `${s.round}／${s.totalRounds} 回合`, 160, 304.5, 11.5, { width: 0, align: 'left', fill: '#ffd23a' });
-  text(g, s.vThisRound ? 'V！' : `${s.ballsInRound}／10`, 280, 304.5, 11.5, { width: 0, align: 'right', fill: s.vThisRound ? '#ff7a5c' : '#fff' });
+  text(g, `${s.round}/${s.totalRounds} 回合`, 145, 304.5, 15.5, { width: 0, align: 'left', fill: '#ffd23a' });
+  text(g, s.vThisRound ? 'V!' : `${s.ballsInRound}/10`, 295, 304.5, 15.5, { width: 0, align: 'right', fill: s.vThisRound ? '#ff7a5c' : '#fff' });
 }
 
 /** 玻璃的反光 */
@@ -1442,6 +1444,6 @@ function wires(g: G, l: Layout, session: Session, a: Anim) {
     const y = 372 - Math.floor(i / 2) * 20;
     g.fillStyle = ticket.draw.hit ? FILM.hot : FILM.bright;
     g.fillRect(x, y, 21, 16);
-    text(g, ticket.draw.hit ? '中' : '沒', x + 10.5, y + 8.5, 11, { fill: FILM.bg, width: 0 });
+    text(g, ticket.draw.hit ? '中' : '沒', x + 10.5, y + 8.5, 14, { fill: FILM.bg, width: 0 });
   });
 }

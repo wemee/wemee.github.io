@@ -13,6 +13,8 @@ import { sfx } from './sounds';
 const YEN = 4;
 const SKIP_SECONDS = 1.3;
 const IRIS_SECONDS = 0.55;
+/** 把手轉過這裡就算打得到右邊。量過：0.65 以上，進大口和開花的機率就不再變了 */
+const RIGHT = 0.7;
 const num = (n: number) => Math.round(n).toLocaleString('zh-TW').replace('-', '−');
 
 export function mountStage(root: HTMLElement) {
@@ -58,17 +60,27 @@ export function mountStage(root: HTMLElement) {
     if (seconds) hold = clock + seconds;
     if (text === line) return;
     line = text;
-    say.textContent = text;
+    // 一小句一塊，換行就不會把一個詞切成兩半
+    say.replaceChildren(...(text.match(/[^，。？！]+[，。？！]*/g) ?? []).map((part) => Object.assign(document.createElement('span'), { textContent: part })));
   };
 
   const hint = () => {
-    if (clock < hold) return;
     const s = session.core.state;
-    const right = session.auto ? '' : '把手轉到底，往右打。';
-    if (owned && s.balls <= 0 && !session.board.balls.length && !session.show && !session.queue.length) return tell('珠子打完了。真的店這時候會再遞一張千圓。');
+    const broke = owned && session.broke;
+    // 門開著卻沒珠子可打，比什麼話都急
+    if (broke && s.phase !== 'NORMAL') {
+      return tell(s.phase === 'JACKPOT' ? '大當開著，你卻一顆都不剩。再投 1,000 圓，才接得到。'
+        : s.vOpen ? 'V 的門開著，你卻一顆都不剩。再投 1,000 圓，才有珠子去賭。'
+          : '連莊還沒完，珠子先沒了。再投 1,000 圓，才接得下去。');
+    }
+    if (clock < hold) return;
+    const right = session.auto || session.power >= RIGHT ? '' : '把手轉到底，往右打。';
+    if (broke && !session.show && !session.queue.length) return tell('珠子打完了。再投一張千圓？還是先看看一直投下去會怎樣。');
+    if (session.saving) return tell('已經中了，等牠演完。珠子先留著，等一下打大口。');
     if (session.judge) return tell('進不進連莊？機台早就知道了。');
     if (s.vOpen) return tell(`V 的門開著。這顆進不進，連機台都不知道。${right}`);
     if (s.phase === 'JACKPOT') {
+      if (session.id === 'hanemono' && !session.auto && session.power > 0.72) return tell('太大力，全飛過頭了。這台中了大當，力道也不用變。');
       if (session.id === 'hanemono') return tell('大當。翅膀一直開，每回合要再有一顆進 V 才有下一回合。');
       return tell(`大當。大口開了，進去一顆還你 ${digipachi.spec.attackerReward} 顆。${right}`);
     }
@@ -239,7 +251,9 @@ export function mountStage(root: HTMLElement) {
   };
   const turn = (power: number) => {
     if (session.auto) setAuto(false);
+    const before = session.power;
     session.power = clamp(power, 0, 1);
+    if (session.target > RIGHT && before < RIGHT && session.power >= RIGHT) tell('對，就是這樣。珠子全往右邊走。', 2.5);
     session.firing = session.power >= 0.02;
     showPower();
   };
@@ -298,7 +312,7 @@ export function mountStage(root: HTMLElement) {
     takeOver(' ');
     hold = 0;
     const s = session.core.state;
-    if (s.balls <= 0) {
+    if (session.broke) {
       session.core.insert();
       sfx.bill();
       tell('又一張千圓。', 2.5);
@@ -307,11 +321,15 @@ export function mountStage(root: HTMLElement) {
     const from = s.totalLaunched;
     const result = session.skipToHit();
     if (!result) return;
+    const bills = result.inserted / session.core.spec.insertAmount;
+    if (!result.shots) {
+      return tell(`不用快轉，早就中了，只是還沒演完。${bills ? '你快沒珠子了，先換一張千圓等著。' : '先停手，珠子留著打大口。'}`, 8);
+    }
     skip = { t: 0, from, ...result };
     sfx.music('none');
     sfx.whirr(SKIP_SECONDS);
-    const bills = result.inserted / session.core.spec.insertAmount;
-    tell(`打了 ${num(result.shots)} 發才中${bills ? `，中間又餵了 ${num(bills)} 張千圓` : '，運氣不錯'}。`, 8);
+    const cost = `打了 ${num(result.shots)} 發才中${bills ? `，中間又餵了 ${num(bills)} 張千圓` : '，運氣不錯'}。`;
+    tell(session.saving ? `${cost}先停手，等牠演完。` : cost, 8);
   });
 
   for (const pick of picks) {
@@ -414,12 +432,13 @@ export function mountStage(root: HTMLElement) {
     meter('yen').toggleAttribute('data-down', yen < 0);
     // 不到八十發量不出東西，先不要騙人
     put('rate', recent.length < 80 ? '--' : ((recent.reduce((a, b) => a + b, 0) / recent.length) * 250).toFixed(0));
-    const empty = owned && s.balls <= 0;
-    const label = empty ? '再投 1,000 圓' : '快轉到中';
+    const empty = owned && session.broke;
+    const label = empty ? '再投 1,000\u00a0圓' : '快轉到中';
     if (go.textContent !== label) go.textContent = label;
     go.classList.toggle('call', empty);
+    root.toggleAttribute('data-broke', empty);
     if (plate && plate.dataset.phase !== s.phase) plate.dataset.phase = s.phase;
-    go.disabled = !empty && (s.phase !== 'NORMAL' || !!session.judge || !!skip || !!session.show?.ticket.draw.hit);
+    go.disabled = !empty && (s.phase !== 'NORMAL' || !!session.judge || !!skip || session.saving);
   };
 
   const loop = createLoop({

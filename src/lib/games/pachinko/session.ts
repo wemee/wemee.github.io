@@ -24,6 +24,8 @@ const MACHINES: Record<MachineId, { machine: Machine; board: () => BoardSpec; ca
 export const FIRE_EVERY = 16;
 /** 平常翅膀張開多久；大當時張多久、合多久（秒） */
 export const WING = { peek: 0.3, open: 2, shut: 0.25 };
+/** 快轉停在中獎那一刻時，手上至少留幾顆。大口一顆還七顆，有這些就滾得起來 */
+const RESERVE = 50;
 /** 初次大當打完，進不進連莊區要賣多久關子 */
 const JUDGE = 3.4;
 
@@ -74,6 +76,8 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
   let show: { ticket: Ticket; t: number; beat: number } | null = null;
   /** 賣關子：最後一顆進了，還不說進不進連莊 */
   let judge: { t: number; rush: boolean } | null = null;
+  /** 快轉到中之後，等那齣戲演完：反正會中，先停手把珠子留給大口 */
+  let saving = false;
   let frame = 0;
   let tickets = 0;
   let cooldown = 0;
@@ -99,7 +103,7 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
 
   /** 現在該不該停手：再打也只是浪費 */
   const holding = (): boolean => {
-    if (judge) return true;
+    if (judge || saving) return true;
     const { port } = machine.aim(s);
     if (s.vOpen) return flying('tulip') > 0 || flying('v') > 0 || board.balls.some((b) => b.tube || b.riding);
     if (port === 'attacker') {
@@ -113,6 +117,7 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
 
   core.on((name) => {
     if (name === 'launch' || name === 'land' || name === 'miss') return;
+    if (name === 'jackpot') saving = false;
     // 第一次大當打完，先賣關子再說（結果早就在籤上）
     if ((name === 'rush-in' || name === 'rush-fail') && id === 'digipachi') {
       judge = { t: 0, rush: name === 'rush-in' };
@@ -233,6 +238,13 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
     get judge() {
       return judge;
     },
+    get saving() {
+      return saving;
+    },
+    /** 沒珠子可打，也沒有還在滾的。機台本來就叫你停手的時候不算 */
+    get broke() {
+      return s.balls <= 0 && !board.balls.length && !holding();
+    },
     get lastDraw() {
       return lastDraw;
     },
@@ -300,17 +312,25 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
 
     /**
      * 快轉到下一次中獎。用同一顆核心、同樣的機率一發一發打完，回報代價。
-     * 中獎的那張籤留給畫面演。
+     * 中獎的那張籤留給畫面演，演的時候先停手。
      */
     skipToHit(): { shots: number; inserted: number } | null {
       if (s.phase !== 'NORMAL' || judge) return null;
       const from = s.totalLaunched;
       const paid = s.invested;
-      if (show) core.play(show.ticket.draw);
-      show = null;
-      for (const t of queue.splice(0)) core.play(t.draw);
+      // 正在演的或排在後面的就有一張中，不必再打
+      saving = !!show?.ticket.draw.hit;
+      if (show && !saving) {
+        core.play(show.ticket.draw);
+        show = null;
+      }
+      while (!saving && queue.length) {
+        const { draw } = queue[0];
+        if (draw.hit && draw.phase === 'NORMAL') saving = true;
+        else core.play(queue.shift()!.draw);
+      }
       const { odds, port } = machine.aim(s);
-      while (s.phase === 'NORMAL') {
+      while (s.phase === 'NORMAL' && !saving) {
         if (!core.launch()) {
           core.insert();
           continue;
@@ -331,8 +351,10 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
         queue.push(ticket);
         lastDraw = ticket;
         emit({ type: 'ticket', ticket });
-        break;
+        saving = true;
       }
+      // 中了卻沒珠子打大口，等於沒中。真的坐在那裡也會先去換
+      if (s.balls < RESERVE) core.insert();
       return { shots: s.totalLaunched - from, inserted: s.invested - paid };
     },
   };
