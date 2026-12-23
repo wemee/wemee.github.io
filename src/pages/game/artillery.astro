@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 import SiteShell from '@/layouts/SiteShell.astro';
 
 // 只載入這一頁用得到的字，不然一套黑體明體要好幾 MB
-const written = ['src/pages/game/artillery.astro', 'lines.ts', 'foes.ts', 'scenes.ts', 'plan.ts', 'ArtilleryGame.ts', 'renderer.ts']
+const written = ['src/pages/game/artillery.astro', 'lines.ts', 'foes.ts', 'scenes.ts', 'plan.ts', 'coach.ts', 'ArtilleryGame.ts', 'renderer.ts']
     .map((file) => readFileSync(file.includes('/') ? file : `src/lib/games/artillery/${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''))
     .join('');
-const glyphs = [...new Set(written.match(/[\u2014\u2026\u3000-\u9fff\uff00-\uffef]/g))].sort().join('');
+const glyphs = [...new Set(written.match(/[\u2014\u2026\u2190-\u2193\u3000-\u9fff\uff00-\uffef]/g))].sort().join('');
 const ascii = '0123456789°.%+-';
 const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap&text=${encodeURIComponent(ascii + glyphs)}`;
 ---
@@ -33,8 +33,8 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         <div class="box" id="box"></div>
 
         <div class="sign" id="sign">
-            <h1>彈道對決</h1>
-            <p>沒有風，打不中只能怪自己</p>
+            <h1><span>彈道</span><span>對決</span></h1>
+            <p><span>沒有風，</span><span>打不中只能怪自己</span></p>
         </div>
 
         <div class="plate mine" aria-hidden="true">
@@ -194,7 +194,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         pointer-events: none;
     }
     .dock > * { pointer-events: auto; }
-    .rule { display: grid; gap: 2px; cursor: default; }
+    .rule { display: grid; gap: 8px; cursor: default; }
     .rule > span:first-child { font-size: 15px; line-height: 1.2; }
     .rule output { font-size: 21px; font-weight: 900; }
     .rule small { margin-left: 8px; font-size: 13px; opacity: 0.9; transition: opacity 0.2s; }
@@ -219,7 +219,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         font-style: normal; opacity: calc(1 - var(--rank) * 0.34);
     }
     .marks :global(i b) {
-        position: absolute; bottom: 34px; left: 50%; translate: -50% 0;
+        position: absolute; bottom: 33px; left: 50%; translate: -50% 0;
         font-size: 13px; line-height: 1; white-space: nowrap;
     }
     .rule input {
@@ -306,7 +306,6 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         [data-tune] .dock > * { pointer-events: auto; }
         [data-tune] .rule { grid-column: 1; }
         [data-tune] .rule output { font-size: 24px; }
-        .marks :global(i b) { display: none; }
         [data-tune] .rule small { display: inline; margin-left: 8px; }
         [data-tune] .track { display: block; }
         [data-tune] .fire { display: block; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 72px; height: 72px; }
@@ -315,9 +314,17 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         .stat { margin-top: 8px; font-size: 19px; }
         .next { font-size: 16px; }
     }
+    /* 手機瀏覽器的網址列一出來，天空就只剩兩個大字高：題字改成兩行直書，不要插進山裡 */
+    @media (max-height: 790px) and (max-aspect-ratio: 21 / 20) {
+        .sign { top: 84px; left: 14px; }
+        .sign h1 { font-size: clamp(46px, 9.6svh, 74px); line-height: 1.14; letter-spacing: -0.02em; }
+        .sign :is(h1, p) span { display: block; }
+        .sign p { font-size: clamp(14px, 2.4svh, 17px); letter-spacing: 0.08em; margin-right: 10px; margin-top: 3px; }
+        .inscribe { top: 119px; left: 14px; writing-mode: horizontal-tb; gap: 8px; font-size: 17px; }
+        .inscribe .seal { min-width: 26px; padding: 4px 0; font-size: 16px; }
+    }
     @media (max-height: 700px) and (max-aspect-ratio: 21 / 20) {
         .rule small { display: none; }
-        .sign p { font-size: 14px; }
     }
     /* 手機橫著拿：尺收起來，整個畫面都是拉弓的地方 */
     @media (max-height: 499px) and (min-aspect-ratio: 21 / 20) {
@@ -345,7 +352,9 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
 </style>
 
 <script>
-    import { ArtilleryGame } from '@/lib/games/artillery/ArtilleryGame';
+    import { ArtilleryGame, type Mark } from '@/lib/games/artillery/ArtilleryGame';
+    import { createCoach } from '@/lib/games/artillery/coach';
+    import { rulerNotes } from '@/lib/games/artillery/plan';
     import { LOST } from '@/lib/games/artillery/lines';
     import { FOES } from '@/lib/games/artillery/foes';
     import { SCENES } from '@/lib/games/artillery/scenes';
@@ -364,27 +373,26 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     const DIGITS = '零一二三四五六七八九';
     const chinese = (n: number): string => (n < 10 ? DIGITS[n] : n < 20 ? `十${n % 10 ? DIGITS[n % 10] : ''}` : n < 100 ? `${DIGITS[Math.floor(n / 10)]}十${n % 10 ? DIGITS[n % 10] : ''}` : String(n));
 
-    // ── 提示：每一句只在用得到的那一刻說一次 ──
-    const told = new Set<string>();
+    // ── 提示：要說什麼由 coach.ts 決定，這裡只管秀出來 ──
+    const touch = matchMedia('(hover: none)').matches;
+    const coach = createCoach(touch);
     let tipTimer = 0;
-    const say = (key: string, text: string, seconds = 0) => {
-        if (key && told.has(key)) return;
-        if (key) told.add(key);
+    const say = (text: string | null, seconds = 0) => {
+        if (!text) return;
         clearTimeout(tipTimer);
         tip.textContent = text;
         tip.classList.add('on');
         if (seconds) tipTimer = window.setTimeout(hush, seconds * 1000);
     };
     const hush = () => tip.classList.remove('on');
-    const touch = matchMedia('(hover: none)').matches;
-    const howTo = () => say('', touch ? '按住，往左下拉，放開' : '在畫面上按住，往左下拉，放開。方向鍵和空白鍵也行');
+    const howTo = () => say(touch ? '按住，往左下拉，放開' : '在畫面上按住，往左下拉，放開。方向鍵和空白鍵也行');
 
-    const marksOf = (value: (m: { angle: number; power: number }) => number, max: number, marks: { angle: number; power: number; short: string; rank: number }[], label: boolean) =>
+    const marksOf = (value: (m: Mark) => number, max: number, marks: Mark[], note: (m: Mark) => string) =>
         marks.map((m) => {
             const i = document.createElement('i');
             i.style.left = `${(value(m) / max) * 100}%`;
             i.style.setProperty('--rank', String(m.rank));
-            if (label && m.rank === 0) i.append(Object.assign(document.createElement('b'), { textContent: m.short }));
+            if (m.rank === 0) i.append(Object.assign(document.createElement('b'), { textContent: note(m) }));
             return i;
         });
 
@@ -413,6 +421,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
             $('foe-name').textContent = foe.name;
             $('foe-habit').textContent = foe.habit;
             if (!demo) $('live').textContent = `第 ${plan.stage} 關，${scene.moment}的${scene.place}，對手是${foe.name}：${foe.habit}。`;
+            coach.fresh();
             if (first) howTo();
             else hush();
         },
@@ -434,33 +443,27 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
             const key = JSON.stringify(marks);
             if (key === marksKey) return;
             marksKey = key;
-            $('marks-angle').replaceChildren(...marksOf((m) => m.angle, 90, marks, false));
-            $('marks-power').replaceChildren(...marksOf((m) => m.power, 100, marks, true));
+            $('marks-angle').replaceChildren(...marksOf((m) => m.angle, 90, marks, (m) => rulerNotes(m).angle));
+            $('marks-power').replaceChildren(...marksOf((m) => m.power, 100, marks, (m) => rulerNotes(m).power));
         },
         onPhase(phase, demo) {
+            // 對手那一發飛的時候字先收起來，輪到你動手時再拿出來
             if (phase === 'flying' && !demo) hush();
+            if (phase === 'aiming' && !demo) say(coach.turn());
             fire.disabled = !demo && phase !== 'aiming';
             war.dataset.phase = phase;
         },
-        onShot({ side, label, error, hit, drift, count }) {
+        onShot({ side, reading, hit, drift, count }) {
+            const { label } = reading;
             $('live').textContent = side === 'player' ? `你這一發${label}` : hit ? `你中彈了，${label}` : `對手${label}`;
-            if (side === 'enemy') {
-                // 兩座砲離得越遠就要越多力，誰被推都一樣
-                if (hit && Math.abs(drift) > 2) say(`me${Math.sign(drift)}`, drift < 0 ? `你被往後推了 ${-drift} 公尺，同一組數字會不夠遠。` : `你被往前推了 ${drift} 公尺，同一組數字會太遠。`, 7);
-                return;
-            }
             hush();
-            const known = told.size;
-            if (hit) {
-                if (Math.abs(drift) > 2) say(`foe${Math.sign(drift)}`, drift > 0 ? `牠往後滑了 ${drift} 公尺，同一組數字會不夠遠。` : `牠被炸過來 ${-drift} 公尺，同一組數字會太遠。`, 7);
-            } else if (count === 1) {
-                say('first', error !== null && error < 0 ? '天上那條線是你剛剛打的。這次比它多拉一點。' : '天上那條線是你剛剛打的。這次比它少拉一點。', 8);
-            } else {
-                say('ruler', '力道差 1，大約差 10 公尺。', 8);
-            }
-            // 這一發沒有別的好說的時候才講
-            if (count >= 3 && told.size === known) say('sound', '爆炸聲會慢一拍，因為聲音一秒只走 340 公尺。', 7);
+            say(side === 'player' ? coach.mine({ reading, hit, count, drift }) : hit ? coach.pushed(drift) : null, 8);
         },
+        plates: () =>
+            [...war.querySelectorAll<HTMLElement>(war.dataset.mode === 'demo' ? '.resume' : '.plate')].map((el) => {
+                const [r, o] = [el.getBoundingClientRect(), war.getBoundingClientRect()];
+                return { x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height };
+            }),
         onEnd({ cleared, stage, shots, hits, next }) {
             over = cleared ? 'won' : 'lost';
             hush();

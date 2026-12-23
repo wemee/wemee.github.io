@@ -80,10 +80,10 @@ export const SHAPES: Record<TerrainKind, Shape> = {
     },
     canyon: {
         profile(rng) {
-            const top = spread(rng, 0.43, 0.03);
+            const top = spread(rng, 0.51, 0.03);
             const gorge = spread(rng, 0.5, 0.08);
             return (t) => {
-                const mesa = ramp(t, 0.235, 0.05) * (1 - ramp(t, 0.765, 0.05));
+                const mesa = ramp(t, 0.27, 0.06) * (1 - ramp(t, 0.73, 0.06));
                 return 0.82 - mesa * (0.82 - top) + 0.4 * mesa * hump(t, gorge, 0.028) - 0.2 * (1 - ramp(t, 0.02, 0.05)) - 0.2 * ramp(t, 0.98, 0.05);
             };
         },

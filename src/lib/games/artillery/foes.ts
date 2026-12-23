@@ -55,7 +55,7 @@ export const FOES: Record<FoeId, Foe> = {
             const step = c.shot % 5;
             return {
                 angle: c.ideal.angle + c.gauss() * c.angleSigma * 0.4,
-                power: c.ideal.power + (-1.3 + step * 0.55 + c.gauss() * 0.2) * c.powerSigma,
+                power: c.ideal.power + (-1.18 + step * 0.55 + c.gauss() * 0.2) * c.powerSigma,
             };
         },
     },
@@ -66,8 +66,8 @@ export const FOES: Record<FoeId, Foe> = {
         habit: '越打越準，越痛越準',
         prefersAngle: 55,
         aim(c) {
-            const grudge = 0.86 ** c.shot * 0.8 ** c.hurt;
-            const k = Math.max(1.75 * grudge, 0.45);
+            const grudge = 0.86 ** c.shot * 0.86 ** c.hurt;
+            const k = Math.max(1.75 * grudge, 0.56);
             return {
                 angle: c.ideal.angle + c.gauss() * c.angleSigma * k,
                 power: c.ideal.power + c.gauss() * c.powerSigma * k,
@@ -106,8 +106,8 @@ export const FOES: Record<FoeId, Foe> = {
         habit: '沒有毛病，就是準',
         prefersAngle: 50,
         aim: (c) => ({
-            angle: c.ideal.angle + c.gauss() * c.angleSigma * 0.8,
-            power: c.ideal.power + c.gauss() * c.powerSigma * 0.72,
+            angle: c.ideal.angle + c.gauss() * c.angleSigma * 0.85,
+            power: c.ideal.power + c.gauss() * c.powerSigma * 0.84,
         }),
     },
 };

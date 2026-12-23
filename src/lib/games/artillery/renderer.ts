@@ -9,6 +9,7 @@ import { drawBackdrop, type Backdrop } from './backdrop';
 import type { Field } from './field';
 import { FOES, type FoeId } from './foes';
 import { alpha, mix, skyLantern, type Ctx } from './paper';
+import type { Fix } from './plan';
 import { clamp, lerp, mulberry32, smoothstep } from './random';
 import type { Side, Vec2 } from './types';
 
@@ -52,6 +53,9 @@ export interface Trace {
     /** 落點那裡的地面高度。直接打中砲台時落點在半空，字還是要剪在地上 */
     floor: number;
     label: string;
+    /** 被山擋住：不量離對手多遠，改畫一個箭頭指要往哪改 */
+    blocked: boolean;
+    fix: Fix | null;
     /** 第幾新，0 是最近一發（用來決定深淺與標籤位置），可以是小數，換手時平滑移動 */
     rank: number;
 }
@@ -80,6 +84,15 @@ export interface FanMark {
     power: number;
     label: string;
     rank: number;
+    fix: Fix | null;
+}
+
+/** 畫面座標的一塊方形 */
+export interface Box {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
 }
 
 export interface Fan {
@@ -120,6 +133,8 @@ export interface View {
     rings: { x: number; y: number; radius: number }[];
     bits: Bit[];
     bubble: { side: Side; text: string; age: number } | null;
+    /** 壓在畫面上的名牌，對話框要讓開 */
+    plates: Box[];
     fan: Fan | null;
     /** 還沒學會之前，示範手勢的幽靈（0~1 循環） */
     ghost: number | null;
@@ -172,11 +187,12 @@ export function draw(ctx: Ctx, view: View): void {
     for (const bit of view.bits) drawBit(ctx, bit);
     ctx.restore();
 
-    drawLabels(ctx, view, ink);
+    const labels = placeLabels(ctx, view);
+    drawLabels(ctx, view, ink, labels);
     drawWeather(ctx, view, false);
     drawApron(ctx, view, ink);
     drawValance(ctx, view, ink);
-    if (view.bubble) drawBubble(ctx, view, view.bubble);
+    if (view.bubble) drawBubble(ctx, view, view.bubble, labels);
     if (view.ghost !== null) drawGhost(ctx, view, view.ghost);
     if (view.fan && view.fan.show > 0.01) drawFan(ctx, view.fan, ink, scene.carve);
     ctx.restore();
@@ -323,39 +339,71 @@ function drawTraces(ctx: Ctx, view: View): void {
 /** 深字配淺底、淺字配深底 */
 const contrastOf = (hex: string) => (parseInt(hex.slice(1, 3), 16) > 140 ? '#000000' : '#ffffff');
 
-/** 差多少，直接剪在落點底下的黑紙上。新的那張一定在，舊的讓位；沒地方就不擠 */
-function drawLabels(ctx: Ctx, view: View, ink: Ink): void {
+interface Label extends Box {
+    trace: Trace;
+    /** 落點在畫面上的位置 */
+    from: Vec2;
+    fresh: boolean;
+    size: number;
+}
+
+/** 紙條裡箭頭佔的寬度 */
+const ARROW = 20;
+
+/** 差多少，直接剪在落點底下的黑紙上。新的那張一定在，舊的讓位；沒地方就不擠。x、y 是中心 */
+function placeLabels(ctx: Ctx, view: View): Label[] {
     const shown = view.traces.filter((t) => t.impact && t.label && t.rank < (t.side === 'player' ? 2.6 : 0.9)).sort((a, b) => a.rank - b.rank);
-    const placed: { trace: Trace; x: number; y: number; w: number; from: Vec2; fresh: boolean }[] = [];
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    const placed: Label[] = [];
     const ui = clamp(view.width / 1500, 1, 1.3);
-    const font = (fresh: boolean) => `900 ${(fresh ? 20 : 14) * ui}px ${SERIF}`;
+    const { zoom } = view.camera;
+    const grow = clamp(0.62 / zoom, 1, 1.42) * zoom;
+    const { player, enemy } = view.actors;
+    /** 這個高度會不會壓到那支旗子，0~1 */
+    const besideFlag = (a: ActorView, y: number) => {
+        const foot = toScreen(view, a.x, a.groundY).y;
+        return smoothstep((y + 27 - (foot - 104 * grow)) / 20) * smoothstep((foot + 26 - y) / 20);
+    };
     for (const trace of shown) {
         const from = toScreen(view, trace.impact!.x, trace.floor);
         const fresh = trace.rank < 0.5;
-        // 鏡頭推近後落點不在畫面裡的舊標籤，貼在邊上只會讓人看錯地方
-        if (!fresh && (from.x < 0 || from.x > view.width)) continue;
-        ctx.font = font(fresh);
-        const w = ctx.measureText(trace.label).width + 16;
-        const x = clamp(from.x, w / 2 + 8, view.width - w / 2 - 8);
+        // 鏡頭跟著剛落地的那一發走，別的標籤落點不在畫面裡的話，貼在邊上只會讓人看錯地方
+        if (trace !== view.traces.at(-1) && (from.x < 0 || from.x > view.width)) continue;
+        // 撞山的那句比較長，手機上小一號才放得下
+        const size = (!fresh ? 14 : trace.fix && view.width < 600 ? 17 : 20) * ui;
+        ctx.font = `900 ${size}px ${SERIF}`;
+        const w = ctx.measureText(trace.label).width + 16 + (trace.fix ? ARROW : 0);
         let y = from.y + 34;
+        // 兩邊的旗子之間放得下就不要蓋住旗子
+        const [mine, theirs] = [toScreen(view, player.x, 0).x + 14 * grow, toScreen(view, enemy.x, 0).x - 14 * grow];
+        let [left, right] = [8, view.width - 8];
+        if (mine > 0) left = lerp(left, Math.max(left, mine), besideFlag(player, y));
+        if (theirs < view.width) right = lerp(right, Math.min(right, theirs), besideFlag(enemy, y));
+        if (right - left < w) left = right = (left + right) / 2;
+        // 打在旗子旁邊的那種（近了 12 公尺）本來就該寫在它腳下
+        const outside = from.x < mine || from.x > theirs;
+        const x = outside ? clamp(from.x, w / 2 + 8, view.width - w / 2 - 8) : left === right ? left : clamp(from.x, left + w / 2, right - w / 2);
         const clash = () => placed.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 25);
         while (clash() && y < from.y + 62) y += 26;
         if (clash() || (y > view.apron - 14 && !fresh)) continue;
-        placed.push({ trace, x, y: Math.min(y, view.apron - 14), w, from, fresh });
+        placed.push({ trace, x, y: Math.min(y, view.apron - 14), w, h: 26, from, fresh, size });
     }
+    return placed;
+}
+
+function drawLabels(ctx: Ctx, view: View, ink: Ink, placed: Label[]): void {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     // 位子先給新的，畫的時候新的最後畫，才不會被舊的那根線劃過去
-    for (const { trace, x, y, w, from, fresh } of placed.reverse()) {
+    for (const { trace, x, y, w, h, from, fresh, size } of [...placed].reverse()) {
         const strength = clamp(1 - trace.rank * (trace.side === 'player' ? 0.32 : 1.1), 0, 1);
         const target = toScreen(view, trace.targetX, trace.floor);
         ctx.strokeStyle = alpha(ink.glow, 0.8 * strength);
         ctx.lineWidth = fresh ? 1.6 : 1;
         ctx.beginPath();
         ctx.moveTo(from.x, from.y + 5);
-        ctx.lineTo(from.x, y - (fresh ? 15 : 10));
+        ctx.lineTo(clamp(from.x, x - w / 2 + 4, x + w / 2 - 4), y - (fresh ? 15 : 10));
         ctx.stroke();
-        if (fresh && Math.abs(target.x - from.x) > 24) {
+        if (fresh && !trace.blocked && Math.abs(target.x - from.x) > 24) {
             // 量到目標的那一段
             const s = Math.sign(target.x - from.x);
             const yy = from.y + 12;
@@ -367,12 +415,36 @@ function drawLabels(ctx: Ctx, view: View, ink: Ink): void {
             ctx.lineTo(target.x - s * 8, yy + 4);
             ctx.stroke();
         }
-        ctx.font = font(fresh);
+        ctx.font = `900 ${size}px ${SERIF}`;
         ctx.fillStyle = alpha(ink.ink, 0.9 * strength);
-        ctx.fillRect(x - w / 2, y - 13, w, 26);
+        ctx.fillRect(x - w / 2, y - h / 2, w, h);
+        if (trace.fix) {
+            // 往上：丟高；斜上：又高又大力；往前：大力
+            const { up, more } = trace.fix;
+            const turn = up < 0 ? Math.PI / 2 : up === 0 ? 0 : more > 6 ? -Math.PI / 4 : -Math.PI / 2;
+            drawArrow(ctx, x - w / 2 + 8 + ARROW / 2 - 2, y, turn, 8, alpha(YELLOW, strength));
+        }
         ctx.fillStyle = alpha(ink.glow, strength);
-        ctx.fillText(trace.label, x, y + 0.5);
+        ctx.fillText(trace.label, x + (trace.fix ? ARROW / 2 : 0), y + 0.5);
     }
+}
+
+/** 以 (x, y) 為中心、半長 r 的箭頭；turn 是畫面上的方向，0 往右 */
+function drawArrow(ctx: Ctx, x: number, y: number, turn: number, r: number, color: string): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r, 0);
+    ctx.lineTo(r, 0);
+    ctx.moveTo(r - 5.5, -5);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(r - 5.5, 5);
+    ctx.stroke();
+    ctx.restore();
 }
 
 function drawPreview(ctx: Ctx, view: View): void {
@@ -616,7 +688,10 @@ function drawBolt(ctx: Ctx, view: View): void {
 
 // ── 說話、示範、量角扇（畫面座標） ──────────────────
 
-function drawBubble(ctx: Ctx, view: View, bubble: NonNullable<View['bubble']>): void {
+/** 兩段橫向範圍重疊的程度，0~1。用漸變的，鏡頭移動時對話框才不會一格一格跳 */
+const overlapX = (a: Box, b: Box) => smoothstep((Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + 10) / 24);
+
+function drawBubble(ctx: Ctx, view: View, bubble: NonNullable<View['bubble']>, labels: Label[]): void {
     const a = view.actors[bubble.side];
     const out = bubble.side === 'player' ? -1 : 1;
     const zoom = view.camera.zoom;
@@ -629,8 +704,18 @@ function drawBubble(ctx: Ctx, view: View, bubble: NonNullable<View['bubble']>): 
     ctx.font = `700 ${size}px ${SERIF}`;
     const w = ctx.measureText(bubble.text).width + 28;
     const h = size + 20;
-    const x = clamp(head.x - out * w * 0.32, w / 2 + 10, view.width - w / 2 - 10);
-    const y = Math.max(head.y - h / 2 - 48 * grow * zoom - 12, 150);
+    const tall = h + 13;
+    const box: Box = { x: clamp(head.x - out * w * 0.32, w / 2 + 10, view.width - w / 2 - 10) - w / 2, y: head.y - 48 * grow * zoom - 12 - h, w, h: tall };
+    // 平常浮在頭上。和「這一發差多少」撞到就往上讓，最上面是名牌就停在名牌下面
+    for (const l of [...labels].sort((p, q) => q.y - p.y)) {
+        const strip = { x: l.x - l.w / 2, y: l.y - l.h / 2, w: l.w, h: l.h };
+        if (l.y > box.y + h / 2 - 44) box.y = Math.min(box.y, lerp(box.y, strip.y - 8 - tall, overlapX(box, strip)));
+    }
+    box.y = Math.max(box.y, 72);
+    for (const plate of view.plates) box.y = Math.max(box.y, lerp(box.y, plate.y + plate.h + 8, overlapX(box, plate)));
+    // 站得太高、頭上沒有位子了，就改在旁邊說，不要蓋住臉
+    box.x -= out * (w / 2 + 44) * smoothstep((box.y + tall - head.y + 8) / 36);
+    const [x, y] = [box.x + w / 2, box.y + h / 2];
     const tail = clamp(head.x, x - w / 2 + 14, x + w / 2 - 14);
     ctx.translate(tail, y + h / 2 + 12);
     ctx.scale(k, k);
@@ -755,11 +840,22 @@ function drawFan(ctx: Ctx, fan: Fan, ink: Ink, carve: string): void {
         ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
         ctx.stroke();
         if (mark.rank < 0.5 && mark.label) {
-            ctx.fillStyle = ink.glow;
+            // 扇子小的時候會壓到刻度上的數字，墊一塊同色的紙
             ctx.font = `700 13px ${SERIF}`;
+            const w = ctx.measureText(mark.label).width;
+            ctx.fillStyle = ink.ink;
+            ctx.fillRect(p.x - 13 - w, p.y - 9, w + 4, 18);
+            ctx.fillStyle = ink.glow;
             ctx.textAlign = 'right';
             ctx.fillText(mark.label, p.x - 11, p.y);
             ctx.textAlign = 'center';
+        }
+        if (mark.rank < 0.5 && mark.fix) {
+            // 下一發的手指該往哪邊挪：近了往外、遠了往內、撞山往下
+            const { up, more } = mark.fix;
+            const to = at(mark.angle + Math.sign(up) * 8, mark.power + clamp(more, -12, 12));
+            const turn = Math.atan2(to.y - p.y, to.x - p.x);
+            drawArrow(ctx, p.x + Math.cos(turn) * 21, p.y + Math.sin(turn) * 21, turn, 8, YELLOW);
         }
     }
     ctx.globalAlpha = show;

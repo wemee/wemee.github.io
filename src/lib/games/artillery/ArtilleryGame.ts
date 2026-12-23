@@ -19,9 +19,9 @@ import { buildField, type Field } from './field';
 import { FOES, type Foe } from './foes';
 import { layoutOf, worldOf, type Layout } from './layout';
 import { LINES, type Cue } from './lines';
-import { apexOf, metres, readShot, shotToward } from './plan';
+import { apexOf, metres, readShot, shotToward, type Reading } from './plan';
 import { clamp, lerp, smoothstep } from './random';
-import { draw, RED, YELLOW, type Boom, type Camera, type Fan, type Trace, type View } from './renderer';
+import { draw, RED, YELLOW, type Boom, type Box, type Camera, type Fan, type Trace, type View } from './renderer';
 import { SCENES, type Scene } from './scenes';
 import { aiSigmaForStage, enemyHpForStage, planStage, type StagePlan } from './stage';
 import type { ShotOutcome, Side, Vec2 } from './types';
@@ -36,15 +36,24 @@ export interface StageEnd {
     next: StagePlan;
 }
 
+/** 打過的一發，留在尺和量角扇上 */
+export interface Mark extends Pick<Reading, 'short' | 'blocked' | 'fix'> {
+    angle: number;
+    power: number;
+    rank: number;
+}
+
 export interface GameHooks {
     /** 換了一座山（含示範）。畫面外的字要跟著換顏色 */
     onStage?(info: { plan: StagePlan; scene: Scene; foe: Foe; demo: boolean; first: boolean }): void;
     onHp?(hp: Record<Side, number>, max: Record<Side, number>): void;
-    onAim?(aim: { angle: number; power: number }, marks: { angle: number; power: number; short: string; rank: number }[]): void;
+    onAim?(aim: { angle: number; power: number }, marks: Mark[]): void;
     onPhase?(phase: Phase, demo: boolean): void;
     /** 打完一發的說明，給提示與報讀用。drift 是被打的那邊移了幾公尺，正的是往右 */
-    onShot?(info: { side: Side; label: string; error: number | null; hit: boolean; drift: number; count: number }): void;
+    onShot?(info: { side: Side; reading: Reading; hit: boolean; drift: number; count: number }): void;
     onEnd?(end: StageEnd): void;
+    /** 名牌這些壓在畫面上的紙在哪，對話框才知道要讓開 */
+    plates?(): Box[];
 }
 
 /** 記錄點一秒幾個 */
@@ -122,12 +131,13 @@ export class ArtilleryGame {
     private flight: Flight | null = null;
     private foePlan: ArtilleryPlan | null = null;
     private traces: Trace[] = [];
-    private marks: { angle: number; power: number; short: string; rank: number }[] = [];
+    private marks: Mark[] = [];
     private history: Trace[] = [];
     private booms: Boom[] = [];
     private rings: { x: number; y: number; radius: number }[] = [];
     private bubble: View['bubble'] = null;
     private bubbleFor = 0;
+    private plates: Box[] = [];
     private flash = 0;
     private nextFlash = 5;
     private later: { at: number; run: () => void }[] = [];
@@ -406,7 +416,7 @@ export class ArtilleryGame {
             spread: 0.7, speed: [60, 240], life: [0.25, 0.6], size: [2, 4.5], spin: [-9, 9], drag: 3, color: [YELLOW, RED, '#fff4d6'],
         });
         if (shooter === 'player') {
-            this.marks = [{ angle: outcome.angle, power: outcome.power, short: '', rank: 0 }, ...this.marks.map((m) => ({ ...m, rank: m.rank + 1 }))].slice(0, 4);
+            this.marks = [{ angle: outcome.angle, power: outcome.power, short: '', blocked: false, fix: null, rank: 0 }, ...this.marks.map((m) => ({ ...m, rank: m.rank + 1 }))].slice(0, 4);
             this.emitAim();
             this.audio.fire(true);
             this.shake.hit(0.34);
@@ -431,12 +441,14 @@ export class ArtilleryGame {
 
         const reading = readShot(this.core, outcome);
         const thin = outcome.points.filter((_, i) => i % 3 === 0 || i === outcome.points.length - 1);
-        const trace: Trace = { side: shooter, points: thin, apex: outcome.points[flight.apex], impact, targetX: target.x, floor: this.core.groundAt(impact?.x ?? target.x), label: reading.label, rank: 0 };
-        this.traces = this.traces.filter((t) => t.side !== shooter || t.rank < 2.5).map((t) => (t.side === shooter ? { ...t, rank: Math.round(t.rank) + 1 } : t));
+        const trace: Trace = { side: shooter, points: thin, apex: outcome.points[flight.apex], impact, targetX: target.x, floor: this.core.groundAt(impact?.x ?? target.x), label: reading.label, fix: reading.blocked ? reading.fix : null, blocked: reading.blocked, rank: 0 };
+        this.traces = this.traces.filter((t) => t.side !== shooter || t.rank < 2.5).map((t) => 
+            // 舊的那幾發，「要怎麼改」已經過時了，只留發生過什麼
+            (t.side === shooter ? { ...t, rank: Math.round(t.rank) + 1, label: t.blocked ? '撞山' : t.label, fix: null } : t));
         this.traces.push(trace);
         if (shooter === 'player') {
             this.history.push(trace);
-            this.marks = this.marks.map((m, i) => (i === 0 ? { ...m, short: reading.short } : m));
+            this.marks = this.marks.map((m, i) => (i === 0 ? { ...m, short: reading.short, blocked: reading.blocked, fix: reading.fix } : m));
             this.audio.pin();
         }
 
@@ -506,7 +518,7 @@ export class ArtilleryGame {
         this.emitHp();
         if (!this.demo) {
             this.hooks.onShot?.({
-                side: shooter, label: reading.label, error: reading.error, hit: hurt, count: this.lifetime,
+                side: shooter, reading, hit: hurt, count: this.lifetime,
                 drift: Math.sign(outcome.knockback[foe].to.x - outcome.knockback[foe].from.x) * metres(outcome.knockback[foe].to.x - outcome.knockback[foe].from.x),
             });
         }
@@ -758,7 +770,7 @@ export class ArtilleryGame {
 
         if (this.demo) {
             // 示範的時候畫面就是海報：山不能動到蓋住標題
-            if (this.flight) goal = { ...rest, x: rest.x + (this.shellAt(this.flight).x - rest.x) * 0.06, zoom: rest.zoom * 1.05 };
+            if (this.flight) goal = { ...rest, x: rest.x + (this.shellAt(this.flight).x - rest.x) * 0.06, zoom: rest.zoom * (portrait ? 1 : 1.05) };
         } else if (this.calm) {
             // 減少動態：鏡頭不跟，只有丟得比天還高時往上讓一點
         } else if (this.flight) {
@@ -794,8 +806,8 @@ export class ArtilleryGame {
         // 輸了的那張紙很高，畫面往上讓，不然狗會被蓋住
         if (this.phase === 'over' && goal === rest) goal = { ...rest, y: rest.y + (portrait ? Math.max(0, 800 - height) : Math.min(150, height * 0.27)) / rest.zoom };
 
-        // 手機把戰場擺在畫面上半部，鏡頭跟彈時也一樣
-        const lowered = portrait && goal !== rest && this.phase !== 'over' ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
+        // 手機把戰場擺在畫面上半部，鏡頭跟彈時也一樣。示範不行：山一升上來就蓋住標題
+        const lowered = portrait && goal !== rest && !this.demo && this.phase !== 'over' ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
         const halfW = width / 2 / lowered.zoom;
         const x = clamp(lowered.x, -440 + halfW, FIELD.width + 440 - halfW);
         const floor = rest.y + height / 2 / rest.zoom;
@@ -844,6 +856,7 @@ export class ArtilleryGame {
         const text = lines[Math.floor(Math.random() * lines.length)];
         const speak = () => {
             this.bubble = { side, text, age: 0 };
+            this.plates = this.hooks.plates?.() ?? [];
             this.bubbleFor = cue === 'bye' ? 5 : 1.3 + text.length * 0.09;
             this.audio.talk(this.plan.foe, text);
         };
@@ -902,7 +915,7 @@ export class ArtilleryGame {
             radius: fan.radius,
             angle: this.aim.angle,
             power: this.aim.power,
-            marks: this.marks.map((m) => ({ angle: m.angle, power: m.power, label: m.short, rank: m.rank })),
+            marks: this.marks.map((m) => ({ angle: m.angle, power: m.power, label: m.short, rank: m.rank, fix: m.fix })),
             show: this.fanShow,
         };
         const teach = !this.fanHidden && this.phase === 'aiming' && this.lifetime === 0 && !this.drag && this.demoPull < 0;
@@ -940,6 +953,7 @@ export class ArtilleryGame {
             rings: this.rings,
             bits,
             bubble: this.bubble,
+            plates: this.plates,
             fan: fanView,
             ghost: teach ? (this.phaseTime % 2.6) / 2.6 : null,
             flash: this.flash,

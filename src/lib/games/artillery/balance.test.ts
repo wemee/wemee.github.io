@@ -1,14 +1,15 @@
 /**
- * 好不好玩先不說，至少要公平：每座山都打得到、讀得到誤差、照著誤差修真的會中，
+ * 好不好玩先不說，至少要公平：每座山都打得到、照著畫面上的字修真的會中，
  * 而且難度是慢慢變難，不是某一關突然撞牆。
  */
 import { describe, expect, test, vi } from 'vitest';
 import { ArtilleryAgent } from '@/lib/ai/agents/ArtilleryAgent';
 import { ArtilleryCore } from './ArtilleryCore';
+import { createCoach } from './coach';
 import { FIELD, METRES_PER_UNIT } from './config';
 import { FOES, type AimContext, type FoeId } from './foes';
 import { SCENES } from './scenes';
-import { readShot, shotToward } from './plan';
+import { fixFor, metres, powerFor, readShot, rulerNotes, shotToward } from './plan';
 import { gaussian, mulberry32 } from './random';
 import { aiSigmaForStage, enemyHpForStage, planStage } from './stage';
 import type { TerrainKind } from './terrain';
@@ -90,10 +91,66 @@ describe('提示說的話是真的', () => {
         expect(seen.size).toBe(2);
     });
 
-    test('撞到山會說撞山，不會叫你少拉一點', () => {
-        const core = new ArtilleryCore({ seed: 42, terrain: 'peak' });
-        const { observation } = core.step({ angle: 20, power: 95 });
-        expect(readShot(core, observation.lastShot!).label).toMatch(/^撞山/);
+    /** 打一發，回傳標籤、提示和讀數 */
+    const fire = (core: ArtilleryCore, angle: number, power: number, count = 1) => {
+        const { lastShot } = core.step({ angle, power }).observation;
+        const reading = readShot(core, lastShot!);
+        return { ...reading, tip: createCoach(true).mine({ reading, hit: lastShot!.damage.enemy > 0, count, drift: 0 }) };
+    };
+
+    test.each(['badland', 'peak', 'canyon'] as TerrainKind[])('%s：第一發就撞山，標籤和提示都叫你丟高，不報公尺數', (terrain) => {
+        for (const seed of SEEDS) {
+            const core = new ArtilleryCore({ seed, terrain });
+            const steep = powerFor(core, 'player', 45) === null;
+            const { label, tip, blocked } = fire(core, 45, 50);
+            expect(blocked).toBe(true);
+            expect(label).not.toMatch(/公尺/);
+            expect(tip).toMatch(/^撞山了/);
+            if (steep) {
+                expect(label).toMatch(/要(高|更高)/);
+                expect(tip).toMatch(/往下多拉/);
+            }
+        }
+    });
+
+    test('連撞幾次就提醒幾次，輪到自己的時候還看得到', () => {
+        const coach = createCoach(true);
+        const core = new ArtilleryCore({ seed: 42, terrain: 'canyon' });
+        for (let count = 1; count <= 5; count++) {
+            const { lastShot } = core.step({ angle: 45, power: 50 }).observation;
+            expect(coach.mine({ reading: readShot(core, lastShot!), hit: false, count, drift: 0 })).toMatch(/^撞山了/);
+            core.step({ angle: 62, power: 100 });
+            coach.pushed(-9);
+            expect(coach.turn()).toMatch(/^撞山了/);
+        }
+    });
+
+    test('同一個角度就過得去的話，叫你大力，不叫你丟高', () => {
+        const core = new ArtilleryCore({ seed: 42, terrain: 'tea' });
+        const { label, tip } = fire(core, 50, 50);
+        expect(powerFor(core, 'player', 50)).not.toBeNull();
+        expect(label).toMatch(/要大力/);
+        expect(tip).toMatch(/再大力/);
+        expect(rulerNotes({ short: '撞山', blocked: true, fix: { up: 0, more: 12 } })).toEqual({ angle: '', power: '要大力' });
+    });
+
+    test('丟太高飛不到，會叫你放低', () => {
+        const core = new ArtilleryCore({ seed: 42, terrain: 'coast' });
+        expect(fire(core, 86, 100, 3).tip).toMatch(/放低一點/);
+    });
+
+    test('照提示的方向改，一定找得到打得中的力道', () => {
+        for (const terrain of PLACES) {
+            for (const seed of SEEDS) {
+                const core = new ArtilleryCore({ seed, terrain });
+                for (const [angle, power] of [[45, 50], [30, 90], [60, 60], [80, 100]]) {
+                    const fix = fixFor(core, 'player', angle, power);
+                    expect(fix, `${terrain} ${seed} ${angle}`).not.toBeNull();
+                    const shot = core.simulate('player', angle + fix!.up, power + fix!.more);
+                    expect(ArtilleryCore.damageAt(shot.impact!, core.centerOf('enemy'), shot.hitTurret === 'enemy')).toBeGreaterThan(0);
+                }
+            }
+        }
     });
 });
 
@@ -137,54 +194,93 @@ describe('六種脾氣', () => {
     });
 });
 
-/** 一個會看標籤修彈道的普通人：第一發亂猜，之後照差的公尺數修，手有點抖 */
-function human(core: ArtilleryCore, rng: () => number) {
-    let angle = 52;
-    let power = 62 + gaussian(rng) * 9;
-    return () => {
-        const { lastPlayer } = memory.get(core) ?? {};
-        if (lastPlayer) {
-            const { error, label } = lastPlayer;
-            if (label.startsWith('撞山')) {
-                angle = Math.min(75, angle + 7);
-                power += 3;
-            } else if (error !== null) power -= (error * METRES_PER_UNIT) / 10 + gaussian(rng) * 1.1;
-            else power -= 8;
-        }
-        power = Math.max(20, Math.min(100, power));
-        return { angle, power };
+/**
+ * 第一次玩的人。規則：只准讀畫面上寫出來的字（標籤和提示），字沒教的他就不會。
+ * 要是哪天提示不說「丟高」了，他就會一直加力道撞同一面牆，下面的勝率會掉到 0。
+ */
+function novice(rng: () => number) {
+    let angle = 45;
+    let power = 50;
+    let knowsRuler = false;
+    const shake = (size: number) => gaussian(rng) * size;
+    const degree = (word: string, [little, some, lots]: number[]) => (word === '一點點' ? little : word === '一點' ? some : lots);
+    return {
+        aim() {
+            angle = Math.max(0, Math.min(88, angle + shake(0.8)));
+            power = Math.max(8, Math.min(100, power + shake(0.6)));
+            return { angle, power };
+        },
+        read(label: string, tip: string) {
+            if (/力道差 1，大約差 10 公尺/.test(tip)) knowsRuler = true;
+            const high = /要高(一點點|一點|很多)/.exec(label);
+            const hard = /要大力(一點點|一點|很多)/.exec(label);
+            const off = /(近|遠)了 (\d+) 公尺/.exec(label);
+            if (/要更高、更大力/.test(label)) {
+                angle += 6;
+                power += 9;
+            } else if (/放低一點/.test(tip)) angle -= 6;
+            else if (high) angle += degree(high[1], [2.5, 5, 10]);
+            else if (hard) power += degree(hard[1], [3, 8, 15]);
+            else if (off) {
+                const d = Number(off[2]);
+                power += (off[1] === '近' ? 1 : -1) * (knowsRuler ? d / 10 : Math.min(12, d / 14));
+                if (/丟高一點/.test(tip)) angle += 5;
+            } else if (/飛出去/.test(label)) power -= 12;
+        },
     };
 }
-const memory = new WeakMap<ArtilleryCore, { lastPlayer?: ReturnType<typeof readShot> }>();
 
 async function duel(stage: number, seed: number) {
     const { foe, place } = planStage(stage);
     const core = new ArtilleryCore({ seed, terrain: place, enemyMaxHp: enemyHpForStage(stage) });
     const agent = new ArtilleryAgent({ core, foe: FOES[foe], rng: mulberry32(seed ^ 0x55), ...aiSigmaForStage(stage) });
-    const player = human(core, mulberry32(seed ^ 0x77));
+    const player = novice(mulberry32(seed ^ 0x77));
+    const coach = createCoach(true);
+    const drift = ({ from, to }: { from: { x: number }; to: { x: number } }) => Math.sign(to.x - from.x) * metres(to.x - from.x);
     let shots = 0;
+    let firstHit = 0;
     while (!core.getState().over && shots < 40) {
-        const { observation } = core.step(player());
+        const mine = core.step(player.aim()).observation.lastShot!;
         shots++;
-        memory.set(core, { lastPlayer: readShot(core, observation.lastShot!) });
-        if (!observation.over) core.step((await agent.predict(core.getState())).action);
+        const reading = readShot(core, mine);
+        const hit = mine.damage.enemy > 0;
+        if (hit) firstHit ||= shots;
+        coach.mine({ reading, hit, count: shots, drift: drift(mine.knockback.enemy) });
+        if (core.getState().over) break;
+        const theirs = core.step((await agent.predict(core.getState())).action).observation.lastShot!;
+        if (theirs.damage.player > 0) coach.pushed(drift(theirs.knockback.player));
+        player.read(reading.label, coach.turn() ?? '');
     }
-    return { won: core.getState().winner === 'player', shots };
+    return { won: core.getState().winner === 'player', shots, firstHit: firstHit || shots };
 }
 
-describe('難度曲線', () => {
-    const play = async (stages: number[], n: number) => {
+describe('難度曲線：只看畫面上的字', () => {
+    const play = async (stage: number, n: number) => {
         const games = [];
-        for (const stage of stages) for (let i = 0; i < n; i++) games.push(await duel(stage, 100 + stage * 31 + i * 7919));
-        return { rate: games.filter((g) => g.won).length / games.length, shots: mean(games.map((g) => g.shots)) };
+        for (let i = 0; i < n; i++) games.push(await duel(stage, 100 + stage * 31 + i * 7919));
+        const hits = games.map((g) => g.firstHit).sort((a, b) => a - b);
+        return { rate: games.filter((g) => g.won).length / n, shots: mean(games.map((g) => g.shots)), firstHit: hits[n >> 1] };
     };
 
-    test('照著標籤修，第一關幾乎都過得去，後面會輸但不會沒機會', async () => {
-        const first = await play([1], 16);
-        const late = await play([8, 9, 10, 11, 12], 4);
-        expect(first.rate).toBeGreaterThan(0.75);
-        expect(first.shots).toBeLessThan(9);
-        expect(late.rate).toBeLessThan(first.rate);
-        expect(late.rate).toBeGreaterThan(0.15);
+    // 下限都比實測（各 120 場）低一截，擋的是「整關打不過」，不是抽樣的運氣
+    test.each([
+        [1, 0.75],
+        [2, 0.6],
+        [3, 0.55],
+        [4, 0.5],
+        [5, 0.5],
+        [6, 0.35],
+    ])('第 %i 關，新手的勝率至少 %f，而且前四發就打得到牠', async (stage, floor) => {
+        const { rate, firstHit, shots } = await play(stage, 16);
+        expect(rate).toBeGreaterThanOrEqual(floor);
+        expect(firstHit).toBeLessThanOrEqual(4);
+        expect(shots).toBeLessThan(10);
+    });
+
+    test('後面會輸，但不會沒機會', async () => {
+        const late = [];
+        for (const stage of [9, 10, 11, 12]) late.push((await play(stage, 6)).rate);
+        expect(mean(late)).toBeGreaterThan(0.12);
+        expect(mean(late)).toBeLessThan(0.7);
     });
 });
