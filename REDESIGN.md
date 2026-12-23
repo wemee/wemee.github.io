@@ -92,14 +92,14 @@
 4. 交件前：`npm run test`、`npm run build` 通過（動到物理／電波再跑 `check:physics`／`check:rf`），小步 commit 在 `work/<slug>`，訊息用 `<type>: <中文描述>`，不加署名。關掉自己開的 dev server。
 5. 不要 push，不要合併，不要切到別的 lane。
 
-瀏覽器（同時只能一個 agent 用，一定要排隊）：
-- 使用前 `$W/bin/browser-lock acquire <你的名字>`，用完立刻 `release`。後面有很多人在排隊，**一次占用以 1 分鐘為目標**：先把整段操作與截圖寫成一支 `browser_run_code_unsafe` 腳本（開頁 → 操作 → 多個時間點與兩種尺寸截圖 → 收集 console 錯誤 → 回 about:blank），再去拿鎖、跑、放鎖。放鎖之後才慢慢看截圖、改程式。看圖和想事情的時候絕不占著鎖。
+瀏覽器（使用者已開放 headless 同時多開；有頭的 `playwright-chrome` 不要用）：
+- 一律用 `$W/bin/pw <腳本.mjs>`：每次開一個自己的 headless Chrome（有 GPU），跑完自動關。名額自動排隊，GA 與留言送出自動擋掉，console 錯誤自動收集並印出。腳本放 `$W/reports/<slug>/`，格式看 `$W/bin/pw` 開頭。不要用 `mcp__playwright__*`（那個全 session 共用一個分頁，會互踩）。
+- 寫一支腳本把「開頁 → 操作 → 多個時間點與兩種尺寸截圖」一次跑完，再用 Read 看圖。真的像人一樣操作（拖、點、按鍵、觸控），不要只呼叫函式。
+- 看動態：連拍幾張拼成一張（`montage`），或量 `requestAnimationFrame` 的幀率。
 - 不用瀏覽器就能驗的（規則、數值、平衡、公式）用 vitest 或 node 模擬，不要拿瀏覽器慢慢玩。
 - **2D canvas 的畫面不用瀏覽器就能看**：把繪圖寫成純函式 `draw(ctx, state)`，用 `$W/bin/render-canvas <lane 編號> <腳本.ts>` 直接輸出 PNG 再用 Read 看圖（用法在該檔開頭；調試腳本放 `$W/reports/<slug>/`）。美術反覆調整都用這個，瀏覽器留給互動、版面、手機尺寸與最後確認。
 - 用 `mcp__playwright__*`（headless，先用 ToolSearch 載入）。不要自己起 Chromium／Playwright／Puppeteer。需要一次跑很多步時用 `browser_run_code_unsafe`。
-- `browser_run_code_unsafe` 要讀腳本檔時，檔案只能放在主 repo 的 `.playwright-mcp/`（已忽略，用 `<slug>-` 當檔名開頭，用完刪掉自己的）。
-- 每次開頁先 `page.route` 擋掉 `googletagmanager|google-analytics`。
-- 用完把頁面導到 `about:blank`。不要送出留言。
+- 不要送出留言（即使被擋也不要按）。
 - 只能停掉自己開的行程（記下 PID），不要用 `pkill`／`killall`。
 
 驗收（由沒參與製作的 agent 做）：
