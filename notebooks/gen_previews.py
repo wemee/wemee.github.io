@@ -979,7 +979,7 @@ def llm_07_sft() -> None:
     ax.text(0.5, 0.9, "SFT：從胡謅到聽懂指令", ha="center", fontsize=20, fontweight="bold", transform=ax.transAxes)
     ax.text(0.5, 0.72, "提示　問：3加4等於 答：", ha="center", fontsize=16, transform=ax.transAxes)
     ax.text(0.06, 0.45, "Base 模型（只會接字）", fontsize=15, color="tab:red", fontweight="bold", transform=ax.transAxes)
-    ax.text(0.06, 0.33, "→  盡，唯見長江…（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
+    ax.text(0.06, 0.33, "→  天際流。（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
     ax.text(0.06, 0.16, "SFT 之後（照指令回答）", fontsize=15, color="tab:green", fontweight="bold", transform=ax.transAxes)
     ax.text(0.06, 0.04, "→  7。", fontsize=16, color="tab:green", transform=ax.transAxes)
     save(fig, "07-sft", OUT_DIR_LLM)
@@ -1008,6 +1008,7 @@ def llm_08_dpo() -> None:
         x = torch.stack([idata[i:i + bs] for i in ix]); y = torch.stack([idata[i + 1:i + bs + 1] for i in ix])
         _, loss = policy(x, y)
         opt.zero_grad(); loss.backward(); opt.step()
+    policy.eval()  # 關掉 dropout，和 notebook 一樣
     ref = copy.deepcopy(policy)
     for p in ref.parameters():
         p.requires_grad = False
@@ -1019,9 +1020,20 @@ def llm_08_dpo() -> None:
         logits, _ = model(idx[:, :-1])
         return torch.log_softmax(logits, -1).gather(-1, idx[:, 1:].unsqueeze(-1)).squeeze().sum()
 
+    def exam():
+        """100 題重考一次，對幾題"""
+        idx = torch.tensor([enc(f"問：{a}加{b}等於 答：") for a, b in pairs])
+        for _ in range(3):
+            with torch.no_grad():
+                idx = torch.cat([idx, policy(idx)[0][:, -1:].argmax(-1)], dim=1)
+        said = ["".join(chars[i] for i in row[-3:]).split("。")[0] for row in idx.tolist()]
+        return sum(s == str(a + b) for s, (a, b) in zip(said, pairs))
+
     opt = torch.optim.AdamW(policy.parameters(), lr=1e-4)
-    margins = []
-    for _ in range(60):
+    margins, scores = [], []
+    for step in range(61):
+        if step % 5 == 0:
+            scores.append(exam())
         total = 0.0; msum = 0.0
         for pr, ch, rj in prefs:
             pc, prj = lp(policy, pr + ch), lp(policy, pr + rj)
@@ -1031,11 +1043,17 @@ def llm_08_dpo() -> None:
             msum += (pc - prj).item()
         (total / len(prefs)).backward(); opt.step(); opt.zero_grad()
         margins.append(msum / len(prefs))
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(margins, lw=2.6, color="tab:green")
-    ax.set_xlabel("DPO step"); ax.set_ylabel("logP(chosen) − logP(rejected)")
-    ax.set_title("DPO aligns the model to preferences", fontsize=18, fontweight="bold")
-    ax.grid(True, alpha=0.3)
+    fig, (left, right) = plt.subplots(1, 2, figsize=FIGSIZE)
+    left.plot(margins, lw=2.6, color="tab:green")
+    left.set_title("the 8 judged pairs: margin", fontsize=15, fontweight="bold")
+    left.set_ylabel("logP(chosen) − logP(rejected)")
+    right.plot(range(0, 61, 5), scores, lw=2.6, color="tab:red")
+    right.set_title("all 100 questions: correct", fontsize=15, fontweight="bold")
+    right.set_ylim(0, 100)
+    for ax in (left, right):
+        ax.set_xlabel("DPO step")
+        ax.grid(True, alpha=0.3)
+    fig.tight_layout()
     save(fig, "08-dpo", OUT_DIR_LLM)
 
 

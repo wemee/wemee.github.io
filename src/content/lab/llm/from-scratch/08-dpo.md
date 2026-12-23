@@ -1,6 +1,6 @@
 ---
 title: "對齊 ②：RLHF 與 DPO"
-description: "不必寫標準答案，只要說兩個回答哪個比較好，模型就會往那邊靠。這是 DPO，RLHF 的精簡版。"
+description: "不必寫標準答案，只要說兩個回答哪個比較好。這是 DPO，RLHF 的精簡版。"
 track: llm
 module: from-scratch
 order: 8
