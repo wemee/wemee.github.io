@@ -984,13 +984,14 @@ export function openDesk(): void {
   addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => document.hidden && leave());
 
-  // 另一個分頁改了：左邊那疊跟著換；剛好是同一張而且這邊沒在寫，就換成新的
+  // 另一個分頁改了：左邊那疊跟著換；剛好是同一張而且這邊沒有還沒存的字，就換成新的，
+  // 不然在這邊接著打，會把那邊的字蓋掉
   if (channel) {
     channel.onmessage = async ({ data: id }) => {
       const note = await (await ready).get(id);
       if (note) slips.set(id, toSlip(note));
       else slips.delete(id);
-      if (id === auto.note?.id && note && !document.hasFocus() && note.updatedAt > auto.note!.updatedAt) lay(note);
+      if (id === auto.note?.id && note && note.updatedAt > auto.note!.updatedAt && (!document.hasFocus() || read() === auto.note!.content)) lay(note);
       layPile();
     };
   }
