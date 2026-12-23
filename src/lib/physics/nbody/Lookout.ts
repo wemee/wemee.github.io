@@ -67,7 +67,7 @@ export class Lookout {
 
   /** 該把整段路收進來了嗎 */
   static over(night: Night, head: number): boolean {
-    return night.splitTick >= 0 && !night.spent && head > night.splitTick + (night.copies > 2 ? PULL_BACK.crowd : PULL_BACK.pair);
+    return night.splitTick >= 0 && head > night.splitTick + (night.copies > 2 ? PULL_BACK.crowd : PULL_BACK.pair);
   }
 
   /** dt 給 Infinity 就直接跳過去。turning 是倒帶中，鏡頭回到正中間；held 是手還在裡面 */
@@ -115,9 +115,9 @@ export class Lookout {
     this.need = fit(0.86);
 
     // 剩下兩顆緊緊互繞的時候靠近一點看
-    const close = night.spent ? clamp(fit(0.34), 1, 1.9) : 1;
+    const close = night.dull ? clamp(fit(0.34), 1, 1.9) : 1;
     const goal = over ? clamp(this.need, FARTHEST, 0.44) : clamp(this.need, FARTHEST, 1) * close;
-    this.glide(dt, x, y, goal, over ? (crowd ? 1.1 : 2) : night.spent ? 3 : held ? 1.4 : 2.2, crowd ? 0.9 : goal < this.zoom ? 2 : 0.45);
+    this.glide(dt, x, y, goal, over ? (crowd ? 1.1 : 2) : night.dull ? 3 : held ? 1.4 : 2.2, crowd ? 0.9 : goal < this.zoom ? 2 : 0.45);
     camera.scale = usual * this.zoom;
     if (crowd) return;
     // 平常慢慢跟才好看；眼看有一個宇宙整組要出去了，就不管好不好看，追過去，追不上就直接跳過去
@@ -141,7 +141,7 @@ export class Lookout {
 
   /** 演完了沒 */
   curtain(night: Night): boolean {
-    if (night.splitTick < 0 || night.spent) return false;
+    if (night.splitTick < 0) return false;
     const since = (night.tick - night.splitTick) / 60;
     if (night.copies > 2) {
       if (since < 8) return false;

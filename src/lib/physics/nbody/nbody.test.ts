@@ -256,7 +256,7 @@ describe('隨便亂戳', () => {
       const check = (name: string, lookout: Lookout, head: number) => {
         for (const u of [0, 1]) if (!inSight(lookout, night, u, head)) expect.fail(`${name}：第 ${head.toFixed(0)} 格看不到宇宙 ${u}`);
       };
-      for (let k = 0; k < 60 * 45 && !night.spent && eyes.some((e) => !e.done); k++) {
+      for (let k = 0; k < 60 * 45 && !night.dull && eyes.some((e) => !e.done); k++) {
         night.advance(hands[k]);
         for (const eye of eyes) {
           if (eye.done) continue;
@@ -274,7 +274,7 @@ describe('隨便亂戳', () => {
         }
       }
       // 不是有戲看完收工，就是早早判定沒戲
-      if (!night.spent) expect(eyes.every((e) => e.done) || night.splitTick < 0, `第 ${n} 種`).toBe(true);
+      if (!night.dull) expect(eyes.every((e) => e.done) || night.splitTick < 0, `第 ${n} 種`).toBe(true);
     }
     expect(shows).toBeGreaterThan(75);
   });
@@ -305,11 +305,11 @@ describe('隨便亂戳', () => {
       const lookout = new Lookout();
       lookout.sky = SKIES.桌機;
       lookout.home(eight);
-      for (let k = 0; k < 60 * 45 && !night.spent && !lookout.curtain(night); k++) {
+      for (let k = 0; k < 60 * 45 && !lookout.curtain(night) && !(night.dull && night.tick - night.spentTick > 288); k++) {
         night.advance(hands[k]);
         lookout.follow(1 / 60, night, night.tick);
       }
-      if (night.spent || night.splitTick < 0) continue;
+      if (night.splitTick < 0) continue;
       const { main, sub } = pairEnding(night);
       said.add(sub);
       const [a, b] = [0, 1].map((u) => night.thrown(u));
@@ -326,7 +326,18 @@ describe('隨便亂戳', () => {
       if (sub.includes('兩種結局')) expect(a).not.toBe(b);
       for (const [u, name] of ['橘', '藍'].entries()) {
         const who = night.thrown(u);
-        if (who >= 0 && a !== b) expect(main).toContain(`${name}的甩掉${NAMES[who]}`);
+        if (who >= 0 && a !== b) expect(main).toContain(`${name}的${night.fates[u] >= 0 ? '甩掉' : '甩遠'}${NAMES[who]}`);
+      }
+      if (sub.includes('步調錯開')) {
+        // 再跑十秒，兩邊都還是同一對在互繞，甩走的那顆也沒回來攪局
+        const [i, j] = [0, 1, 2].filter((k) => k !== a);
+        for (let k = 0; k < 600; k++) {
+          night.advance();
+          for (const { px, py } of night.universes) {
+            const away = Math.min(...[i, j].map((n) => Math.hypot(px[n] - px[a], py[n] - py[a])));
+            expect(Math.hypot(px[i] - px[j], py[i] - py[j])).toBeLessThan(away);
+          }
+        }
       }
     }
     expect(said.size).toBeGreaterThan(1);

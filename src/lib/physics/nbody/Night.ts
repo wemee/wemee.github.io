@@ -78,11 +78,15 @@ export class Night {
   /** 什麼時候發現沒戲的 */
   spentTick = -1;
   /**
-   * 還沒分家就先把別人甩遠，只剩兩顆。兩顆互繞不會亂，這一次已經沒戲了。
-   * （再等下去兩個宇宙還是會慢慢錯開，但那只是步調差一點，不是混沌。）
+   * 還沒分家就先把別人甩遠，只剩兩顆。兩顆互繞不會亂。
+   * 之後兩個宇宙還是可能錯開（splitTick 會有值），但那只是步調差一點，不是混沌。
    */
   get spent(): boolean {
     return this.spentTick >= 0;
+  }
+  /** 太早甩掉、兩個宇宙也還疊在一起：這一次沒戲了 */
+  get dull(): boolean {
+    return this.spent && this.splitTick < 0;
   }
   /** 這一格發生的近距離交會 */
   passes: Pass[] = [];
