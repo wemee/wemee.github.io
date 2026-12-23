@@ -187,8 +187,9 @@ describe('05 策略梯度', () => {
 
   it('照邀請句按（只誇一種、其他都不要），十幾下就只會做那一種；全部都誇就到不了', () => {
     const runs = seeds.map((s) => play(s, onlySpin, (p) => p[1] > HOOKED));
-    expect(middle(runs.map((r) => r.said.length))).toBeGreaterThanOrEqual(12);
-    expect(middle(runs.map((r) => r.said.length))).toBeLessThanOrEqual(17);
+    const presses = runs.map((r) => r.said.length).sort((a, b) => a - b);
+    expect(presses[seeds.length * 0.1]).toBeGreaterThanOrEqual(10);
+    expect(presses[seeds.length * 0.9]).toBeLessThanOrEqual(19);
     for (const r of runs) expect(r.said.at(-1)).toContain(`${r.said.length} 下，它幾乎只會轉圈了`);
     const spoiled = seeds.map((s) => {
       let n = 0;
@@ -197,7 +198,7 @@ describe('05 策略梯度', () => {
     expect(middle(spoiled.map((r) => Math.max(...probs(r.theta))))).toBeLessThan(0.7);
     expect(spoiled.filter((r) => /只誇一種試試/.test(r.said.at(-1)!)).length).toBeGreaterThan(seeds.length * 0.8);
   });
-  it('課文說的後悔：前六下只掉兩三個百分點，二十下上下才掉回一半，救回來會說', () => {
+  it('課文說的後悔：前六下只掉三四個百分點，快二十下才掉回一半，救回來會說', () => {
     const drops: number[] = [];
     const cost = seeds.map((s) => {
       const taught = play(s, onlySpin, (p) => p[1] > HOOKED);
@@ -214,10 +215,18 @@ describe('05 策略梯度', () => {
       expect(last).toBe(`救回來了！教會它${TRICKS[1]}按了 ${taught.said.length} 下，改掉花了 ${n} 下。`);
       return n;
     });
-    expect(middle(drops)).toBeGreaterThan(0.015);
-    expect(middle(drops)).toBeLessThan(0.035);
-    expect(middle(cost)).toBeGreaterThanOrEqual(17);
-    expect(middle(cost)).toBeLessThanOrEqual(24);
+    expect(middle(drops)).toBeGreaterThan(0.03);
+    expect(middle(drops)).toBeLessThan(0.045);
+    expect(middle(cost)).toBeGreaterThanOrEqual(16);
+    expect(middle(cost)).toBeLessThanOrEqual(20);
+  });
+  it('養成之後誇別的一下，抵得過好幾下「不要」', () => {
+    const { theta, book } = play(3, onlySpin, (p) => p[1] > HOOKED);
+    const before = probs(theta);
+    const praised = probs(reinforce(theta, [0], 1, 0.6));
+    const refused = probs(reinforce(theta, [1], -1, 0.6));
+    expect(before[1] - praised[1]).toBeGreaterThan(5 * (before[1] - refused[1]));
+    expect(remark(book, [0], 1, before, praised)).toContain('一下抵好幾下「不要」');
   });
   it('按「不要」時，其他三個是變多，不是讓位', () => {
     const before = [0.25, 0.25, 0.25, 0.25];
