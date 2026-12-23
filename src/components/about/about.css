@@ -116,7 +116,7 @@
 .spots button { position: absolute; width: calc(var(--fig-w) * var(--r) * 2); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; transform: translate(-50%, -50%); }
 .spots button:focus-visible { outline: 5px solid var(--red); outline-offset: 0; box-shadow: 0 0 0 9px #fff; }
 
-.glove { position: absolute; left: 0; top: 0; z-index: 3; width: calc(var(--fig-h) * 0.29); overflow: visible; pointer-events: none; opacity: 0; }
+.glove { position: absolute; left: 0; top: 0; z-index: 3; width: calc(var(--fig-h) * 0.29); overflow: visible; pointer-events: none; opacity: 0; transition: opacity 0.16s; }
 .glove path { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; fill: #fff; }
 .glove .cuff { fill: var(--red); }
 
@@ -130,8 +130,10 @@
 .tier.wide li { flex: 1 1 auto; }
 .tier.wide:not(:has(.set)) li { max-width: 232px; }
 .tier.wide .set { flex: 1 0 100%; }
-.set .brick:first-child { flex: 0 0 148px; }
-.set .no { flex: 1 1 0; }
+/* 專區是一塊直的大磚，六課砌在旁邊，三塊一排 */
+.tier .set { display: grid; grid-template-columns: 148px repeat(3, minmax(0, 1fr)); }
+.set .brick { padding: 0 8px; }
+.set .brick:first-child { grid-row: span 2; height: auto; font-size: 20px; }
 .brick {
   flex: 1 1 auto;
   display: grid; place-items: center; min-width: 46px; height: 46px; padding: 0 17px;
@@ -142,9 +144,10 @@
 .brick.learn { background: var(--ink); color: #fff; }
 .brick.use { background: #fff; color: var(--ink); }
 .brick.read { background: #f1f1ee; color: var(--ink); font-family: 'Noto Serif TC', 'Songti TC', serif; }
-.brick.no { padding: 0; }
 .brick:hover, .brick:focus-visible { transform: translateY(-5px) rotate(-1.4deg); z-index: 1; }
-.brick:active { transform: translateY(2px); }
+/* 很寬的磚轉一樣的角度會翹太高 */
+.tier.wide li:not(.set) .brick:is(:hover, :focus-visible) { transform: translateY(-5px) rotate(-0.5deg); }
+.tier .brick:active { transform: translateY(2px); }
 
 .tier h3 { position: absolute; right: 100%; top: 0; margin-right: 16px; font-size: 18px; font-weight: 400; line-height: 46px; white-space: nowrap; }
 .tier h3 i { font-style: normal; }
@@ -156,6 +159,36 @@
 .void p { position: absolute; left: calc(50% + 40px); top: 50%; transform: translateY(-50%); font-size: clamp(22px, 2.35vw, 32px); line-height: 1.45; }
 .base { max-width: none; width: max-content; margin: 0 auto; }
 .base .aside { top: auto; bottom: 0; padding: 0 0 2px; }
+
+/* 最底下那塊磚很長，旁邊放不下旁註就改到下面 */
+@media (max-width: 1180px) {
+  .base { flex-wrap: wrap; }
+  .base .aside { position: static; flex: 1 0 100%; margin: 0; padding: 12px 0 18px; text-align: center; }
+}
+/* 兩側寫不下月份與旁註：塔砌窄，字全部收進塔裡。手機橫拿也走這裡 */
+@media (max-width: 1000px) {
+  .tower { padding: 0 16px; }
+  .tiers { display: block; }
+  .tier, .tier.base { flex-wrap: wrap; gap: 4px; width: auto; max-width: 520px; margin: 0 auto 4px; }
+  .tier ul { display: contents; }
+  .tier h3 { position: static; display: grid; place-items: center; margin: 0; padding: 0 10px 0 4px; font-size: 17px; }
+  .tier.wide:not(:has(.set)) li { max-width: none; }
+  .brick { padding: 0 13px; font-size: 17px; min-width: 44px; }
+  /* 直書，把寬度讓給課名 */
+  .tier .set { grid-template-columns: 46px repeat(2, minmax(0, 1fr)); }
+  .set .brick { min-width: 0; padding: 0 4px; font-size: clamp(15px, 4.4vw, 17px); }
+  .set .brick:first-child { grid-row: span 3; writing-mode: vertical-rl; padding: 0; font-size: 18px; letter-spacing: 0.12em; }
+  .tier .aside { position: static; flex: 1 0 100%; margin: 0; padding: 8px 0 10px; text-align: center; white-space: normal; }
+  .tier .aside br:nth-of-type(2) { display: none; }
+  .void { height: 260px; }
+  /* 一行九個字，右邊跟外框一樣留 16px */
+  .void p { left: calc(50% + min(20px, 5.5vw - 4px)); right: 0; font-size: min(calc((50vw - 37px) / 9), 18px); white-space: nowrap; }
+  .tier.base { margin-bottom: 0; padding-bottom: 8px; }
+  .base .brick { flex: 1 0 100%; height: auto; min-height: 46px; padding-block: 8px; font-size: 16px; line-height: 1.4; white-space: normal; text-align: center; }
+  .base .brick span span { display: inline-block; } /* 要折就折在破折號後面 */
+  .base h3 { order: 1; padding: 0; height: 36px; }
+  .base .aside { order: 2; padding-top: 0; }
+}
 
 /* ================= 地面以下：挖出來的兩塊 ================= */
 .under { overflow: hidden; background: var(--ink); color: #fff; padding: 72px var(--shell-pad) 84px; }
@@ -177,7 +210,7 @@
 .peek strong { display: block; font-size: 19px; font-weight: 400; }
 .peek span { font-family: var(--shell-sans); }
 
-/* ================= 手機：人放大到出血，塔重新砌窄 ================= */
+/* ================= 手機：人放大到出血 ================= */
 @media (max-width: 700px), (max-width: 960px) and (orientation: portrait) {
   .about-page { --fig-h: clamp(400px, min(121vw, 62svh), 700px); }
   .hero { display: flex; flex-direction: column; height: auto; }
@@ -195,23 +228,6 @@
   .now > p:first-child { padding: 14px 16px; background: #fff; font-size: 16px; line-height: 1.6; }
   .links { gap: 4px; margin-top: 4px; }
   .links a { flex: 1; height: 46px; font-size: 17px; }
-  .tower { padding: 0 16px; }
-  .tiers { display: block; }
-  .tier, .tier.base { flex-wrap: wrap; gap: 4px; width: auto; max-width: 520px; margin: 0 auto 4px; }
-  .tier ul { display: contents; }
-  .tier h3 { position: static; display: grid; place-items: center; margin: 0; padding: 0 10px 0 4px; font-size: 17px; }
-  .tier.wide:not(:has(.set)) li { max-width: none; }
-  .brick { padding: 0 13px; font-size: 17px; min-width: 44px; }
-  .set .brick:first-child { flex: 0 0 70px; padding: 0; font-size: 16px; }
-  .set .no { min-width: 0; }
-  .tier .aside { position: static; flex: 1 0 100%; margin: 0; padding: 8px 0 10px; text-align: center; white-space: normal; }
-  .tier .aside br:nth-of-type(2) { display: none; }
-  .void { height: 260px; }
-  .void p { left: calc(50% + 20px); font-size: 18px; white-space: nowrap; }
-  .tier.base { margin-bottom: 0; }
-  .base .brick { flex: 1 0 100%; font-size: 16px; }
-  .base h3 { order: 1; padding: 0; height: 36px; }
-  .base .aside { order: 2; padding-top: 0; }
   .under { padding: 52px 16px 64px; }
   .under ul { grid-template-columns: 1fr; gap: 28px; margin-block: 32px 48px; }
   .under li { padding: 20px 22px; }

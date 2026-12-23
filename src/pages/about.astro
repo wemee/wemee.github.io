@@ -9,7 +9,7 @@ import { getCollection } from 'astro:content';
 import SiteShell from '@/layouts/SiteShell.astro';
 import { works } from '@/data/works';
 import { FIGURE } from '@/components/about/anatomy';
-import { span, stack, zh } from '@/components/about/tower';
+import { short, span, stack, zh } from '@/components/about/tower';
 import '@/components/about/about.css';
 
 const tiers = stack(works);
@@ -28,10 +28,14 @@ const spots = [
   { zone: 'nose', label: '戳鼻子', x: 508, y: 470, r: 50 },
   { zone: 'lens', label: '敲鏡片', x: 432, y: 398, r: 58 },
   { zone: 'beard', label: '搔鬍子', x: 512, y: 590, r: 60 },
-  { zone: 'hair', label: '抓頭髮', x: 400, y: 170, r: 80 },
+  { zone: 'brow', label: '按額頭', x: 508, y: 300, r: 46 },
+  { zone: 'cheek', label: '捏臉頰', x: 600, y: 490, r: 46 },
+  { zone: 'neck', label: '戳脖子', x: 510, y: 668, r: 46 },
+  { zone: 'hair', label: '抓頭髮', x: 400, y: 130, r: 80 },
   { zone: 'gear', label: '轉齒輪', x: 118, y: 750, r: 60 },
   { zone: 'belly', label: '按肚子', x: 512, y: 815, r: 60 },
   { zone: 'plate', label: '敲銘牌', x: 512, y: 930, r: 70 },
+  { zone: 'peg', label: '轉琴頭', x: 960, y: 282, r: 46 },
 ];
 const strings = [
   { label: '撥 G 弦', x: 795, y: 535 },
@@ -110,8 +114,8 @@ const at = (x: number, y: number) => `left:${(((x + 48) / FIGURE.width) * 100).t
             {t.bricks.map(({ work, lessons }) => (
               <li class:list={{ set: lessons.length }}>
                 <a class={`brick ${work.door}`} href={work.href} data-blurb={work.blurb} data-pic={pic(work.id)}>{work.title}</a>
-                {lessons.map((l, n) => (
-                  <a class={`brick ${l.door} no`} href={l.href} aria-label={l.title} data-title={l.title} data-blurb={l.blurb} data-pic={pic(l.id)}>{n + 1}</a>
+                {lessons.map((l) => (
+                  <a class={`brick ${l.door}`} href={l.href} aria-label={l.title} data-title={l.title} data-blurb={l.blurb} data-pic={pic(l.id)}>{short(l.title)}</a>
                 ))}
               </li>
             ))}
@@ -125,7 +129,7 @@ const at = (x: number, y: number) => `left:${(((x + 48) / FIGURE.width) * 100).t
     </div>
     <div class="tier base">
       <h3><time datetime={firstMonth}>{label(firstMonth)}</time></h3>
-      <a class="brick read" href={`/blog/${first.id}/`}>{first.data.title}</a>
+      <a class="brick read" href={`/blog/${first.id}/`}><span>{first.data.title.split(/(?<=— )/).map((part) => <span>{part}</span>)}</span></a>
       <p class="aside">舊部落格只剩這一塊。<br />有人引用它，就讓它繼續活著。</p>
     </div>
   </section>

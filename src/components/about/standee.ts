@@ -3,9 +3,9 @@
  * 只在這一頁載入一次。沒有 WebGL2 的話，立牌還是能戳、能翻臉，只是臉不會動。
  */
 import {
-  clamp, createLoop, createParticles, createSpring, damp, debug, ease, lerp, mountMuteButton, onDrag, reducedMotion, sound,
+  clamp, createLoop, createParticles, createSpring, damp, debug, ease, hz, lerp, mountMuteButton, onDrag, reducedMotion, sound,
 } from '@/lib/kit';
-import { FIGURE, GEARS, PAD, STRINGS, VIOLIN, gearAt, stringAt, stringOffset, zoneAt, type Zone } from './anatomy';
+import { FIGURE, GEARS, PAD, STRINGS, VIOLIN, gearAt, stringAt, stringOffset, strum, violinCoords, zoneAt, type Zone } from './anatomy';
 import { Mood } from './mood';
 import { createPortrait, restPose, type Portrait } from './portrait';
 
@@ -46,8 +46,9 @@ let gearSpeed = 0;
 let held = false;
 let smile = 0;
 let tremble = 0;
-/** 還要鬥雞眼、瞪大眼、閉左眼、閉右眼幾秒 */
+/** 還要鬥雞眼、皺眉、瞪大眼、閉左眼、閉右眼幾秒 */
 let cross = 0;
+let furrow = 0;
 let wide = 0;
 const shut = [0, 0];
 let blink = 1.5;
@@ -68,15 +69,29 @@ const toArt = (event: { clientX: number; clientY: number }): Vec => {
   };
 };
 
-/** 縮小的透明度圖，用來判斷手指底下是不是他，不然戳到頭髮旁邊的空氣他也會叫 */
-let alpha: Uint8ClampedArray | null = null;
-const ALPHA_W = 280;
-const ALPHA_H = 274;
-const onHim = ({ x, y }: Vec) => {
-  if (!alpha) return true;
-  const px = Math.floor(((x + PAD) / FIGURE.width) * ALPHA_W);
-  const py = Math.floor(((y + PAD) / FIGURE.height) * ALPHA_H);
-  return px >= 0 && py >= 0 && px < ALPHA_W && py < ALPHA_H && alpha[(py * ALPHA_W + px) * 4 + 3] > 100;
+/** 縮小四倍的他，用來看手指底下是什麼，不然戳到頭髮旁邊的空氣他也會叫 */
+let pixels: Uint8ClampedArray | null = null;
+const PIXELS_W = 280;
+const PIXELS_H = 274;
+const pixel = ({ x, y }: Vec) => {
+  const px = Math.floor(((x + PAD) / FIGURE.width) * PIXELS_W);
+  const py = Math.floor(((y + PAD) / FIGURE.height) * PIXELS_H);
+  const i = (py * PIXELS_W + px) * 4;
+  return px >= 0 && py >= 0 && px < PIXELS_W && py < PIXELS_H ? pixels!.subarray(i, i + 4) : [0, 0, 0, 0];
+};
+const onHim = (p: Vec) => !pixels || pixel(p)[3] > 100;
+/** 立牌的白邊，還有髮絲之間露出來的白紙。周圍都是白的才算，不然只是戳歪了一點 */
+const onPaper = (p: Vec) =>
+  !!pixels && [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([dx, dy]) => Math.min(...pixel({ x: p.x + dx, y: p.y + dy })) > 248);
+const PAPERED: Zone[] = ['hair', 'coat', 'plate', 'gear', 'tune', 'ear'];
+const touched = (p: Vec): Zone => {
+  const zone = zoneAt(p.x, p.y);
+  return PAPERED.includes(zone) && onPaper(p) ? 'edge' : zone;
+};
+/** 琴旁邊的空氣。從這裡揮進來刷弦也算 */
+const besideViolin = (p: Vec) => {
+  const { t, d } = violinCoords(p.x, p.y);
+  return t > -120 && t < 488 && Math.abs(d) < 300;
 };
 
 /* ---------------- 說話 ---------------- */
@@ -94,7 +109,7 @@ function say(text: string, seconds = 2.2, demo = false) {
 
 /* ---------------- 聲音 ---------------- */
 const pan = (x: number) => clamp((x - 512) / 700, -0.7, 0.7);
-const noises: Record<Exclude<Zone, 'violin'>, (x: number) => void> = {
+const noises: Record<Exclude<Zone, 'string'>, (x: number) => void> = {
   nose(x) {
     const drop = 1 - Math.random() * 0.08;
     sound.tone({ freq: 340 * drop, to: 245 * drop, type: 'sawtooth', release: 0.17, gain: 0.26, pan: pan(x), filter: { freq: 1100, to: 600, q: 5 } });
@@ -132,6 +147,50 @@ const noises: Record<Exclude<Zone, 'violin'>, (x: number) => void> = {
   coat() {
     sound.thud({ freq: 110, gain: 0.35, release: 0.1 });
   },
+  brow(x) {
+    // 敲腦袋：硬的、有點空
+    sound.thud({ freq: 260, gain: 0.45, release: 0.09, pan: pan(x) });
+    sound.tone({ freq: 620, to: 540, type: 'triangle', release: 0.12, gain: 0.16 });
+  },
+  cheek(x) {
+    // 啵
+    sound.tone({ freq: 260, to: 760, glide: 0.07, type: 'sine', release: 0.12, gain: 0.34, pan: pan(x) });
+    sound.click({ freq: 700, delay: 0.07, gain: 0.16 });
+  },
+  mouth() {
+    // 閉著嘴巴的「唔」
+    sound.tone({ freq: 138, to: 112, type: 'sawtooth', attack: 0.03, release: 0.26, gain: 0.3, filter: { freq: 420, to: 260, q: 3 } });
+  },
+  ear(x) {
+    sound.tone({ freq: 1900, to: 2050, attack: 0.02, release: 0.6, gain: 0.07, pan: pan(x) });
+    sound.noise({ release: 0.05, gain: 0.12, pan: pan(x), filter: { type: 'bandpass', freq: 900, q: 1.5 } });
+  },
+  neck() {
+    // 吞口水，跟著咳一聲
+    sound.tone({ freq: 210, to: 95, glide: 0.09, release: 0.12, gain: 0.45 });
+    sound.tone({ freq: 90, to: 190, glide: 0.08, delay: 0.12, release: 0.1, gain: 0.35, id: 'gulp' });
+    for (const [i, delay] of [0.3, 0.46].entries()) sound.noise({ release: 0.09, gain: 0.22, delay, id: `cough${i}`, filter: { type: 'bandpass', freq: 780, to: 420, q: 1.2 } });
+  },
+  tune(x) {
+    const scale = ['G5', 'A5', 'B5', 'D6', 'E6'];
+    const from = Math.floor(Math.random() * 3);
+    for (let i = 0; i < 3; i++) sound.tone({ freq: scale[from + i], type: 'triangle', delay: i * 0.085, release: 0.4, gain: 0.16, pan: pan(x), id: `tune${i}` });
+  },
+  violin(x) {
+    // 空的木箱子，四根弦跟著微微地響
+    sound.thud({ freq: 210, gain: 0.5, release: 0.13, pan: pan(x) });
+    sound.noise({ release: 0.05, gain: 0.2, filter: { type: 'bandpass', freq: 1100, q: 2.5 } });
+    for (const [i, s] of STRINGS.entries()) sound.tone({ freq: s.note, release: 0.8, gain: 0.018, delay: 0.02, id: `hum${i}` });
+  },
+  peg(x) {
+    // 木頭軸硬轉的嘎吱聲，弦跟著往下掉
+    for (let i = 0; i < 5; i++) sound.click({ freq: 520 - i * 40, delay: i * 0.05, gain: 0.2, pan: pan(x), id: `peg${i}` });
+    sound.tone({ freq: 'A4', to: 392, type: 'triangle', delay: 0.05, release: 0.42, gain: 0.13, pan: pan(x) });
+  },
+  edge() {
+    sound.thud({ freq: 150, gain: 0.3, release: 0.07 });
+    sound.noise({ release: 0.05, gain: 0.14, filter: { freq: 1600 } });
+  },
 };
 
 /* ---------------- 音符、蒸氣、火花 ---------------- */
@@ -153,17 +212,22 @@ function vent(vents: typeof VENTS, count: number, speed: number) {
 }
 
 /* ---------------- 戳 ---------------- */
+/** 拉不太動、只會讓整塊立牌晃的地方 */
+const FLAT: Zone[] = ['plate', 'coat', 'belly', 'neck', 'edge', 'gear', 'violin', 'peg'];
 function poke(p: Vec, zone: Zone, demo = false) {
-  if (zone === 'violin') return;
+  if (zone === 'string') return;
   const side = clamp((p.x - 512) / 512, -1, 1);
   pose.dent = [p.x, p.y];
   depth.kick(demo ? 9 : 13);
-  tilt.kick(side * (zone === 'plate' || zone === 'coat' ? 26 : 15) + (Math.random() - 0.5) * 6);
+  tilt.kick(side * (FLAT.includes(zone) ? 26 : 15) + (Math.random() - 0.5) * 6);
   nod.kick(-26);
   hair.x.kick(side * 260 + (Math.random() - 0.5) * 120);
   hair.y.kick(-140);
   blink = Math.max(blink, 0.9);
-  if (!demo) noises[zone](p.x);
+  if (!demo) {
+    played = true;
+    noises[zone](p.x);
+  }
 
   if (zone === 'nose') { cross = 1.1; wide = 1.1; puff.kick(5); }
   if (zone === 'lens') { shut[p.x < 508 ? 0 : 1] = 0.7; wide = 0.5; }
@@ -171,10 +235,19 @@ function poke(p: Vec, zone: Zone, demo = false) {
   if (zone === 'hair') { hair.x.kick(side * 900); hair.y.kick(-520); wide = 0.5; }
   if (zone === 'gear') {
     gearSpeed += 15;
-    const g = GEARS[gearAt(p.x, p.y) ?? 0];
-    sparks.burst({ x: g.cx, y: g.cy, count: 10, speed: [240, 520], life: [0.16, 0.36], size: [10, 22], drag: 3 });
+    const i = gearAt(p.x, p.y);
+    const [x, y] = i === null ? [p.x, p.y] : [GEARS[i].cx, GEARS[i].cy];
+    sparks.burst({ x, y, count: 10, speed: [240, 520], life: [0.16, 0.36], size: [10, 22], drag: 3 });
   }
   if (zone === 'belly') { tremble = 0.8; wide = 0.9; puff.kick(8); }
+  if (zone === 'brow') { furrow = 0.9; nod.kick(-22); }
+  if (zone === 'cheek') { puff.kick(9); mouth.kick((side < 0 ? -1 : 1) * 10); shut[p.x < 508 ? 0 : 1] = 0.45; }
+  if (zone === 'mouth') { cross = 0.8; puff.kick(11); mouth.kick(12); }
+  if (zone === 'ear') { shut[0] = shut[1] = 0.4; tilt.kick(-side * 40); }
+  if (zone === 'neck') { tremble = 0.5; wide = 1; puff.kick(9); gearSpeed += 6; }
+  if (zone === 'tune') { smile = Math.max(smile, 0.6); for (let i = 0; i < 3; i++) toss(p, i - 1); }
+  if (zone === 'peg') for (let i = 0; i < 4; i++) ring[i] = Math.max(ring[i], 2.5);
+  if (zone === 'violin') for (let i = 0; i < 4; i++) ring[i] = Math.max(ring[i], 1.2);
 
   const wasTurned = mood.turned;
   const line = mood.poke(zone, demo);
@@ -182,22 +255,33 @@ function poke(p: Vec, zone: Zone, demo = false) {
   if (mood.turned && !wasTurned) flip();
 }
 
-function pluck(i: number, demo = false) {
+/** 飛出一顆音符 */
+const toss = (p: Vec, lean: number) =>
+  notes.burst({ x: p.x, y: p.y, count: 1, angle: -1.1 + lean * 0.22, spread: 0.3, speed: [420, 560], life: [1.5, 2.1], size: [44, 60], spin: [-0.7, 0.7], gravity: -40, drag: 1.5 });
+
+/** order：一次刷過好幾根時是第幾根，錯開一點才像刷的 */
+function pluck(i: number, demo = false, order = 0) {
   ring[i] = 6.5;
   const t = VIOLIN.bridge + 60;
   const d = stringOffset(i, t);
   const p = { x: VIOLIN.ax + VIOLIN.ux * t - VIOLIN.uy * d, y: VIOLIN.ay + VIOLIN.uy * t + VIOLIN.ux * d };
   if (!demo) {
-    sound.pluck(STRINGS[i].note, { gain: 0.55, release: 1.5, pan: 0.25, id: `string${i}`, gap: 60 });
-    sound.tone({ freq: STRINGS[i].note, type: 'triangle', attack: 0.01, release: 0.7, gain: 0.07, id: `body${i}` });
+    const freq = hz(STRINGS[i].note) * 2 ** (-mood.flat / 12);
+    const delay = order * 0.03;
+    sound.pluck(freq, { gain: 0.55, release: 1.5, pan: 0.25, delay, id: `string${i}`, gap: 60 });
+    sound.tone({ freq, type: 'triangle', attack: 0.01, release: 0.7, gain: 0.07, delay, id: `body${i}` });
   }
-  notes.burst({ x: p.x, y: p.y, count: 1, angle: -1.1 + (i - 1.5) * 0.22, spread: 0.3, speed: [420, 560], life: [1.5, 2.1], size: [44, 60], spin: [-0.7, 0.7], gravity: -40, drag: 1.5 });
+  toss(p, i - 1.5);
   smile = 1;
   tilt.kick(3);
-  if (!demo) say(mood.pluck(i));
+  if (demo) return '';
+  const line = mood.pluck(i);
+  say(line);
+  return line;
 }
 
 function flip() {
+  bow = null;
   release();
   turn.target = 180;
   if (still) turn.value = 180;
@@ -237,7 +321,20 @@ back.addEventListener('pointerdown', (event) => {
 
 /* ---------------- 抓與拉 ---------------- */
 let zone: Zone | null = null;
-let lastString: number | null = null;
+/** 正在刷弦：上一格手在哪；fresh 是按下去時已經響過的那根，手指滑過它不用再響一次；left 是再幾根他會稱讚 */
+let bow: { at: Vec; fresh: number | null; left?: number } | null = null;
+function bowTo(p: Vec) {
+  if (!bow) return;
+  strum(bow.at, p).forEach((i, n) => {
+    const line = i === bow!.fresh ? '' : pluck(i, false, n);
+    bow!.fresh = null;
+    // 剛被念「敲琴沒用」就改用刷的
+    if (bow!.left && --bow!.left === 0 && !line) say('對，就是這樣。');
+  });
+  bow.at = { x: p.x, y: p.y };
+}
+/** 抓多大一塊 */
+const GRIP: Partial<Record<Zone, number>> = { nose: 58, mouth: 50, ear: 46, cheek: 62, hair: 105, tune: 90, plate: 120 };
 let squeak: ReturnType<typeof sound.tone> | null = null;
 let tap: Vec | null = null;
 
@@ -261,44 +358,43 @@ onDrag(front, {
   point: toArt,
   start(p) {
     wake();
-    tap = null;
-    if (!onHim(p) || mood.turned) return false;
-    zone = zoneAt(p.x, p.y);
-    // 手指只有在臉和琴上才抓得住，其他地方讓頁面照常捲；點一下還是算戳
-    if (p.event.pointerType === 'touch' && !['nose', 'lens', 'beard', 'violin'].includes(zone)) {
+    tap = bow = null;
+    const touch = p.event.pointerType === 'touch';
+    if (mood.turned) return false;
+    if (!onHim(p)) {
+      if (touch || !besideViolin(p)) return false;
+      zone = 'violin';
+      bow = { at: { x: p.x, y: p.y }, fresh: null };
+      return;
+    }
+    zone = touched(p);
+    // 手指只有在臉和弦上才抓得住，其他地方讓頁面照常捲；點一下還是算戳，琴身上橫著刷另外處理
+    if (touch && !['nose', 'lens', 'cheek', 'mouth', 'beard', 'string'].includes(zone)) {
       tap = { x: p.x, y: p.y };
       return false;
     }
     hand = p;
-    if (zone === 'violin') {
-      lastString = stringAt(p.x, p.y);
-      if (lastString !== null) pluck(lastString);
+    if (zone === 'string' || zone === 'violin') {
+      const fresh = zone === 'string' ? stringAt(p.x, p.y) : null;
+      bow = { at: { x: p.x, y: p.y }, fresh, left: fresh === null ? 4 : 0 };
+      if (fresh === null) poke(p, zone);
+      else pluck(fresh);
       return;
     }
     held = true;
     front.classList.add('holding');
     pose.grab = [p.x, p.y];
-    pose.grip = zone === 'nose' ? 58 : zone === 'hair' ? 105 : zone === 'plate' ? 120 : 74;
+    pose.grip = GRIP[zone] ?? 74;
     pull.x.value = pull.y.value = 0;
     depth.target = 0.28;
     poke(p, zone);
   },
   move(p) {
     hand = p;
-    if (zone === 'violin') {
-      const s = stringAt(p.x, p.y);
-      if (s !== null && s !== lastString) {
-        // 刷太快會跳過中間的弦，補上
-        const from = lastString ?? s;
-        for (let i = from; i !== s; i += Math.sign(s - from)) if (i !== from) pluck(i);
-        pluck(s);
-      }
-      lastString = s;
-      return;
-    }
+    if (bow) return bowTo(p);
     if (!held || mood.turned) return;
     let [x, y] = [p.x - pose.grab[0], p.y - pose.grab[1]];
-    const reach = zone === 'plate' || zone === 'coat' || zone === 'belly' ? 34 : 105;
+    const reach = FLAT.includes(zone!) ? 34 : 105;
     const far = Math.hypot(x, y);
     // 越拉越緊，最多拉到 reach
     const limit = far ? (reach * (1 - Math.exp(-far / reach))) / far : 0;
@@ -312,8 +408,32 @@ onDrag(front, {
       squeak.glide(190 + Math.hypot(x, y) * 4.6, 0.04);
     }
   },
-  end: release,
+  end() {
+    bow = null;
+    release();
+  },
 });
+
+/* 琴身剛好在右手拇指捲頁的地方：直的滑讓它捲，橫的滑才是刷弦 */
+let brush: { x: number; y: number } | null = null;
+front.addEventListener('touchstart', (event) => {
+  const [t] = event.touches;
+  brush = tap && (zone === 'violin' || zone === 'peg') && event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+front.addEventListener('touchmove', (event) => {
+  const [t] = event.touches;
+  if (brush) {
+    if (Math.abs(t.clientX - brush.x) < Math.abs(t.clientY - brush.y) * 0.8) return void (brush = null);
+    bow = { at: toArt({ clientX: brush.x, clientY: brush.y }), fresh: null };
+    brush = tap = null;
+  }
+  if (!bow || !event.cancelable) return;
+  event.preventDefault();
+  hand = toArt(t);
+  bowTo(hand);
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel'] as const) front.addEventListener(type, () => (brush = bow = null));
+
 front.addEventListener('click', () => {
   if (tap && zone && !mood.turned) {
     pose.grab = [tap.x, tap.y];
@@ -327,7 +447,7 @@ spots.addEventListener('click', (event) => {
   if (!b) return;
   wake();
   const p = { x: Number(b.dataset.x), y: Number(b.dataset.y) };
-  if (b.dataset.string) return pluck(Number(b.dataset.string));
+  if (b.dataset.string) return void pluck(Number(b.dataset.string));
   glance = p;
   glanceFor = 1.5;
   poke(p, b.dataset.zone as Zone);
@@ -336,8 +456,15 @@ spots.addEventListener('click', (event) => {
 window.addEventListener('pointermove', (event) => {
   if (event.pointerType === 'touch') return;
   hand = toArt(event);
-  if (event.target instanceof Node && front.contains(event.target) && onHim(hand)) wake();
+  away = 0;
+  // 游標碰到他、磚塊、連結，都算有人在用了；只是在空地上晃，手套照演
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest('a, button') || (front.contains(event.target) && onHim(hand))) wake();
 }, { passive: true });
+// 在看塔的人不需要示範，手套要讓開，不然會蓋到連結
+const top = scrollY;
+window.addEventListener('scroll', () => Math.abs(scrollY - top) > 12 && wake(), { passive: true });
+for (const type of ['wheel', 'keydown'] as const) window.addEventListener(type, wake, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => (hand = null));
 window.addEventListener('pointerup', (event) => event.pointerType === 'touch' && setTimeout(() => (hand = null), 1200));
 
@@ -362,6 +489,7 @@ const ACTS = [
 ];
 const demo = { on: !still, wait: 2.1, act: 0, t: -1, beat: 0, tip: { x: 0, y: 0 } };
 let away = 0;
+let played = false;
 function wake() {
   away = 0;
   demo.on = false;
@@ -369,9 +497,9 @@ function wake() {
 }
 function runDemo(dt: number) {
   away += dt;
-  // 玩到一半走開很久，手套再出來一次
+  // 停手一陣子，手套再出來一次；還沒戳過他的人等短一點。正在看下面的塔就不要來
   if (!demo.on) {
-    if (still || mood.turned || held || away < 24) return;
+    if (still || mood.turned || held || away < (played ? 24 : 12) || scrollY > stage.clientHeight * 0.3) return;
     demo.on = true;
     demo.wait = 0;
   }
@@ -399,7 +527,8 @@ function runDemo(dt: number) {
   const box = stage.getBoundingClientRect();
   const outside = ((innerWidth - box.left) / box.width) * FIGURE.width - PAD + 30 - target.x;
   const far = off * 900 + (Math.max(0, off - 0.1) / 0.9) * (outside - 900);
-  demo.tip = { x: target.x + far, y: target.y + off * 240 };
+  // 戳下面的時候從上面斜著進來，不要掃過右下角的連結
+  demo.tip = { x: target.x + far, y: target.y + off * (target.y > 640 ? -300 : 200) };
 }
 
 /* ---------------- 每一格 ---------------- */
@@ -443,6 +572,7 @@ function update(dt: number) {
   const aim = target ?? (still ? { x: 508, y: 900 } : glance);
   cross = Math.max(0, cross - dt);
   wide = Math.max(0, wide - dt);
+  furrow = Math.max(0, furrow - dt);
   for (const side of ['L', 'R'] as const) {
     const [dx, dy] = [aim.x - EYES[side].x, aim.y - EYES[side].y];
     const far = Math.hypot(dx, dy) || 1;
@@ -468,7 +598,7 @@ function update(dt: number) {
 
   smile = damp(smile, 0, 0.7, dt);
   pose.smile = clamp(smile * 1.05 - rage * 0.35, -0.5, 1) + mouth.value * 0.12;
-  pose.frown = damp(pose.frown, clamp(rage * 1.35 - smile * 0.6, -0.4, 1.2), 8, dt);
+  pose.frown = damp(pose.frown, clamp(rage * 1.35 - smile * 0.6 + (furrow > 0 ? 0.9 : 0), -0.4, 1.3), furrow > 0 ? 24 : 8, dt);
   pose.red = damp(pose.red, clamp((rage - 0.3) / 0.6, 0, 1), 5, dt);
   pose.depth = depth.value;
   pose.puff = puff.value * 0.5 + clamp(rage - 0.7, 0, 1) * 0.35;
@@ -597,11 +727,11 @@ createPortrait($<HTMLCanvasElement>('portrait'), img.src, '/images/about/parts.w
   .catch((error) => console.warn('頭像動不起來，改用靜態圖', error));
 img.decode().then(() => {
   const c = document.createElement('canvas');
-  c.width = ALPHA_W;
-  c.height = ALPHA_H;
+  c.width = PIXELS_W;
+  c.height = PIXELS_H;
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0, ALPHA_W, ALPHA_H);
-  alpha = g.getImageData(0, 0, ALPHA_W, ALPHA_H).data;
+  g.drawImage(img, 0, 0, PIXELS_W, PIXELS_H);
+  pixels = g.getImageData(0, 0, PIXELS_W, PIXELS_H).data;
 }).catch(() => {});
 
 /* ---------------- 磚塊旁邊亮出那件作品 ---------------- */

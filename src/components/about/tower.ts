@@ -5,7 +5,7 @@ import type { Work } from '@/data/works';
 
 export interface Brick {
   work: Work;
-  /** 同一個月做的課，砌成編號的小磚跟在專區後面 */
+  /** 同一個月做的課，砌在專區那塊直的磚旁邊 */
   lessons: Work[];
 }
 export interface Tier {
@@ -38,6 +38,9 @@ export function stack(works: Work[]): Tier[] {
       };
     });
 }
+
+/** 磚上放得下的課名：「耦合振子與正常模態」只寫「耦合振子」 */
+export const short = (title: string) => title.split('與')[0].trim();
 
 const DIGITS = '零一二三四五六七八九';
 /** 1～99 的中文數字 */
