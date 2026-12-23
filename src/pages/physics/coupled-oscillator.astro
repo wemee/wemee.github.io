@@ -55,7 +55,7 @@ const brass = [
       </div>
       <div class="play" data-for="turn">
         <p class="how">紙上兩條線忽胖忽瘦。轉這顆，轉到兩條都不胖不瘦。</p>
-        <Knob id="co-angle" label="換個角度記" min={0} max={90} step={1} value={0} unit="度" marks={[0, 30, 60, 90]} color="blue" size={78} />
+        <Knob id="co-angle" label="換個角度記" min={0} max={90} step={1} value={0} unit="度" marks={[0, 30, 60, 90]} color="blue" size={70} />
         <PushButton id="co-mess">再亂拉一次</PushButton>
       </div>
 
@@ -327,7 +327,7 @@ const brass = [
     aimed() {
       sound.chord(['G4', 'B4', 'D5'], { strum: 0.08, release: 1.1, gain: 0.24 });
       bench.stamp('不胖不瘦', true);
-      say('45 度。綠的只記「一起走」，褐的只記「對著走」。再亂拉幾次，角度都不用改。');
+      say('綠的只記「一起走」，褐的只記「對著走」。再亂拉，45 度照樣有效。');
     },
   });
 

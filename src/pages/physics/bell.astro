@@ -254,7 +254,7 @@ const marks = [
   .card[data-bad] .got { color: #b81f0f; }
 
   /* ---- 敲鐘塔 ---- */
-  .tower { grid-area: tower; position: relative; display: grid; grid-template-rows: 92px 1fr auto; justify-items: center; margin-top: -8px; }
+  .tower { grid-area: tower; position: relative; display: grid; grid-template: 92px 1fr auto / minmax(0, 1fr); justify-items: center; margin-top: -8px; }
   .bell { position: relative; width: 150px; transform-origin: 50% 0; }
   .bell svg { position: relative; }
   /* 光芒和燈暈會照到上面去，字要浮在光的前面 */
@@ -303,7 +303,9 @@ const marks = [
   .fine { color: var(--ph-ink-soft); font-size: 15px; }
 
   @media (max-width: 1130px) {
-    .arena { grid-template-columns: 236px minmax(0, 1fr) 190px minmax(0, 1fr) 236px; gap: 12px; }
+    .arena { grid-template-columns: 228px minmax(0, 1fr) 208px minmax(0, 1fr) 228px; gap: 12px; }
+    .nixie { font-size: 36px; }
+    .mark span { padding: 1px 2px; white-space: nowrap; }
     .disc { width: 74px; height: 74px; }
     .hall :global(.console .panel) { grid-template-columns: minmax(0, 1fr) auto; }
     .told { grid-column: 1 / -1; min-height: 0; }
@@ -371,6 +373,14 @@ const marks = [
     .told { order: 2; min-height: 96px; }
     .how { order: 3; }
     .eq { font-size: 0.84em; }
+  }
+  @media (max-width: 375px) {
+    h2 { font-size: 16px; }
+    .says { gap: 2px; }
+    .bulb { width: 27px; height: 27px; }
+    .nixie { font-size: 22px; }
+    .cell { gap: 4px; }
+    .want { font-size: 12.5px; }
   }
 </style>
 
