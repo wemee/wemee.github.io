@@ -76,42 +76,6 @@ export async function canSave(format: Format): Promise<boolean> {
   return (await toBlob(c, format)).type === `image/${format}`; // Safari 不會存 WebP，會默默給 PNG
 }
 
-/* ---------------- 解碼 ---------------- */
-
-async function decode(file: Blob, kind: Kind, bytes: Uint8Array): Promise<{ image: ImageBitmap | Canvas; pages: number }> {
-  if (kind === 'tiff') return decodeTiff(bytes);
-  try {
-    // 照片的方向寫在 EXIF 裡，createImageBitmap 會自己轉正。HEIC 在 Safari 走這條就解得開
-    return { image: await createImageBitmap(file), pages: 1 };
-  } catch (error) {
-    if (kind !== 'heic') throw error;
-  }
-  const { heicTo } = await import('heic-to');
-  return { image: await heicTo({ blob: file, type: 'bitmap' }), pages: 1 };
-}
-
-async function decodeTiff(bytes: Uint8Array): Promise<{ image: Canvas; pages: number }> {
-  const UTIF = ((await import('utif')) as any).default;
-  const buffer = bytes.slice().buffer;
-  const pages = UTIF.decode(buffer).filter((p: any) => p.t256 && p.t257);
-  if (!pages.length) throw new Sorry('這個 TIFF 裡面沒有圖');
-  const page = pages[0];
-  UTIF.decodeImage(buffer, page);
-  const rgba = UTIF.toRGBA8(page);
-  const { width: w, height: h } = page;
-  const flat = makeCanvas(w, h);
-  ctxOf(flat).putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w * h * 4), w, h), 0, 0);
-  const o = page.t274?.[0] ?? 1; // 掃描器、相機會把方向另外寫著
-  if (o < 2 || o > 8) return { image: flat, pages: pages.length };
-  const out = o > 4 ? makeCanvas(h, w) : makeCanvas(w, h);
-  const g = ctxOf(out);
-  const m = { 2: [-1, 0, 0, 1, w, 0], 3: [-1, 0, 0, -1, w, h], 4: [1, 0, 0, -1, 0, h], 5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, h, 0], 7: [0, -1, -1, 0, h, w], 8: [0, -1, 1, 0, 0, w] }[o as 2]!;
-  g.setTransform(...(m as [number, number, number, number, number, number]));
-  g.drawImage(flat as OffscreenCanvas, 0, 0);
-  free(flat);
-  return { image: out, pages: pages.length };
-}
-
 /** 縮小超過一半時一次縮到位會有鋸齒，要一半一半縮 */
 function shrink(src: ImageBitmap | Canvas, w: number, h: number): Canvas {
   let from: ImageBitmap | Canvas = src;
@@ -173,23 +137,18 @@ export class Core {
   /** pixelLimit：手機的 canvas 超過 1600 萬畫素會整張變空白 */
   constructor(private pixelLimit = 1e8, private keep = 2) {}
 
-  async open(id: string, file: Blob, name: string, drawn?: ImageBitmap): Promise<Opened> {
+  /** drawn：瀏覽器自己不會開的格式，外面先解好了（engine.ts） */
+  async open(id: string, file: Blob, name: string, drawn?: ImageBitmap, pages = 1): Promise<Opened> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = sniff(bytes.subarray(0, 1024), name, file.type);
-    let image: ImageBitmap | Canvas;
-    let pages = 1;
-    try {
-      if (drawn) image = drawn;
-      else ({ image, pages } = await decode(file, kind, bytes));
-    } catch (error) {
-      if (error instanceof Sorry) throw error;
+    const image = drawn ?? (await createImageBitmap(file).catch(() => { // 照片的方向寫在 EXIF 裡，它會自己轉正
       throw new Sorry(kind === 'unknown' ? '這不是圖片，或是我不認識的格式' : '這張圖打不開，檔案可能壞了');
-    }
+    }));
     const full = { w: image.width, h: image.height };
     const k = Math.min(1, Math.sqrt(this.pixelLimit / (full.w * full.h)));
     const w = Math.floor(full.w * k), h = Math.floor(full.h * k);
-    const canvas = 'close' in image || k < 1 ? shrink(image, w, h) : image;
-    if ('close' in image) image.close();
+    const canvas = shrink(image, w, h);
+    image.close();
     const alpha = kind !== 'jpeg' && kind !== 'heic' && hasAlpha(canvas);
 
     this.drop(id);

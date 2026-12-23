@@ -108,7 +108,7 @@ export function startLab(root: HTMLElement) {
   /** 刻度：從大到小挑好記的數字，太擠的就只剩一條線 */
   function ruler() {
     const size = current?.file.size ?? 0;
-    const room = phone.matches ? 0.27 : 0.085;
+    const room = phone.matches ? Math.max(0.27, 57 / press.height) : 0.085; // 字不會跟著夾子變小
     let last = 9;
     ticks = [2e7, 1e7, 5e6, 2e6, 1e6, 5e5, 2e5, 1e5, 5e4, 2e4, 1e4, 5e3, 2e3]
       .filter((b) => b < size * 1.05)
@@ -244,7 +244,7 @@ export function startLab(root: HTMLElement) {
   function fine(item: Item, made: Result) {
     const how = made.format === 'png' ? (made.colors ? `減到 ${made.colors} 色` : '無損') : `品質 ${made.q}`;
     const rate = made.blob.size / item.file.size;
-    $('.fine').replaceChildren(...spans([`${made.w}×${made.h}`, `${FORMAT_NAME[made.format]} ${how}`, rate < 0.98 ? `剩 ${rate < 0.095 ? (rate * 100).toFixed(1) : Math.round(rate * 100)}%` : rate < 1.05 ? '跟原檔一樣大' : `原檔的 ${rate.toFixed(1)} 倍`]));
+    $('.fine').replaceChildren(...spans([`${made.w}×${made.h}`, `${FORMAT_NAME[made.format]} ${how}`, rate < 0.98 ? `剩 ${rate < 0.095 ? (rate * 100).toFixed(1) : Math.round(rate * 100)}%` : rate < 1.05 ? '跟原檔一樣大' : `原檔的 ${rate.toFixed(1)} 倍`].map((t) => `${t} `)));
   }
 
   function notes(item: Item) {

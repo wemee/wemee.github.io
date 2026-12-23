@@ -26,6 +26,7 @@
 - Safari 不會存 WebP，會默默給 PNG，所以存之前先試一張（`canSave`）。
 - 小樣要對齊 16 px 再切，不然 JPEG 色塊位置不同，試壓的結果和整張對不起來。
 - `damage` 要跳過前後都一片平的格子，不然白底上的幾行字糊了，分數會被白底拉低。
+- HEIC、TIFF 的解碼器不能寫在 `core.ts`：worker 預設打包成一整包，動態 `import()` 會被塞進去，人人都要下載 3 MB。HEIC 在頁面上動態載（它自己會開 worker），TIFF 是獨立的 `tiff.worker.ts`。
 - worker 的 `onmessage` 是 async 就會交錯執行，要自己排隊。
 
 網址加 `?debug`，console 有 `__work.add([file])`、`__work.setMax(100000)`、`__work.current`。

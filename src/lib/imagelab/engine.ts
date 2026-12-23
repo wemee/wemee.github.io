@@ -32,13 +32,42 @@ async function drawSvg(file: File): Promise<ImageBitmap> {
   }
 }
 
+/** 解碼器都是用到才載：HEIC 的有 3 MB */
+async function drawHeic(file: File): Promise<ImageBitmap> {
+  const native = await createImageBitmap(file).catch(() => null); // Safari 自己會開
+  if (native) return native;
+  const { heicTo } = await import('heic-to').catch(() => {
+    throw new Sorry('HEIC 的解碼器載不下來，檢查一下網路再試一次');
+  });
+  return heicTo({ blob: file, type: 'bitmap' }).catch(() => {
+    throw new Sorry('這張 HEIC 打不開，檔案可能壞了');
+  });
+}
+
+async function drawTiff(file: File): Promise<{ drawn: ImageBitmap; pages: number }> {
+  const worker = new Worker(new URL('./tiff.worker.ts', import.meta.url), { type: 'module' });
+  try {
+    const buffer = await file.arrayBuffer();
+    return await new Promise((ok, no) => {
+      worker.onmessage = ({ data }) => (data.error ? no(new Sorry(data.error)) : ok(data));
+      worker.onerror = () => no(new Sorry('TIFF 的解碼器載不下來，檢查一下網路再試一次'));
+      worker.postMessage(buffer, [buffer]);
+    });
+  } finally {
+    worker.terminate(); // 掃描檔解開有上百 MB，用完整個還回去
+  }
+}
+
 export function createEngine(limits: { pixels: number; keep: number }): Engine {
   const call = typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.convertToBlob ? direct(limits) : remote(limits);
   return {
     async open(id, file) {
       const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
-      const drawn = sniff(head, file.name, file.type) === 'svg' ? await drawSvg(file) : undefined;
-      return call('open', [id, file, file.name, drawn], drawn ? [drawn] : []);
+      const kind = sniff(head, file.name, file.type);
+      const { drawn, pages } =
+        kind === 'tiff' ? await drawTiff(file)
+        : { drawn: kind === 'svg' ? await drawSvg(file) : kind === 'heic' ? await drawHeic(file) : undefined, pages: 1 };
+      return call('open', [id, file, file.name, drawn, pages], drawn ? [drawn] : []);
     },
     view: (...args) => call('view', args),
     make: (...args) => call('make', args),

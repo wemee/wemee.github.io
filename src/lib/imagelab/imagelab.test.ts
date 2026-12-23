@@ -6,6 +6,7 @@ import { readSecrets } from './exif';
 import { ACCEPT, isAnimated, sniff } from './formats';
 import { FULL, croppedSize, dragCrop, fitAspect, flipped, noEdit, outputSize, turned, type Rect } from './geometry';
 import { damage } from './look';
+import { stand } from './tiff';
 import { census, colorsAt, encodePng8, exactPalette, palette, remap, type Pixels } from './png8';
 import { Curve, edgeFor, fitUnder, parseSize } from './squeeze';
 import { crc32, makeZip, uniqueNames } from './zip';
@@ -282,6 +283,28 @@ describe('減色 PNG', () => {
     const index = remap(p, pal);
     expect(pal[index[5] * 4 + 3]).toBe(0);
     expect(pal[index[index.length - 5] * 4 + 3]).toBe(255);
+  });
+});
+
+describe('TIFF 的方向', () => {
+  // 2×3 的圖，每個像素編號；答案照 TIFF 規格的定義列出來（第一列、第一欄在哪一邊）
+  const rgba = (list: number[]) => new Uint8ClampedArray(new Uint32Array(list).buffer);
+  const flat = { data: rgba([1, 2, 3, 4, 5, 6]), w: 2, h: 3 };
+  const answers: Record<number, [number, number[]]> = {
+    1: [2, [1, 2, 3, 4, 5, 6]],
+    2: [2, [2, 1, 4, 3, 6, 5]],
+    3: [2, [6, 5, 4, 3, 2, 1]],
+    4: [2, [5, 6, 3, 4, 1, 2]],
+    5: [3, [1, 3, 5, 2, 4, 6]],
+    6: [3, [5, 3, 1, 6, 4, 2]],
+    7: [3, [6, 4, 2, 5, 3, 1]],
+    8: [3, [2, 4, 6, 1, 3, 5]],
+  };
+  it('八種都轉得正', () => {
+    for (const [o, [w, list]] of Object.entries(answers)) {
+      const out = stand(flat, +o);
+      expect([out.w, [...new Uint32Array(out.data.buffer)]]).toEqual([w, list]);
+    }
   });
 });
 
