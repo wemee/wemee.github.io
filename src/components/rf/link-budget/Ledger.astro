@@ -1,0 +1,101 @@
+---
+/**
+ * 登山記帳本：收、支兩欄，走到哪記到哪。內容由 page.ts 改。
+ * 直排（手機）時變成一條：一句話、五個數字。
+ */
+import { WORDS } from './words';
+/** 「正」的五筆，依筆順 */
+const STROKES = ['M3 4H21', 'M12 4V21', 'M12 12H20', 'M6 11V21', 'M2 21H22'];
+---
+<section class="ledger" id="ledger" aria-label={WORDS.title}>
+  <span class="coil" aria-hidden="true"></span>
+  <header><h2>{WORDS.title}</h2><span>{WORDS.way}</span></header>
+  <div class="cols" aria-hidden="true"><i></i><b>收</b><b>支</b></div>
+  <dl>
+    <div data-row="voice"><dt>{WORDS.voice.replace('{n}', '100')}</dt><dd class="in">20</dd></div>
+    <div data-row="ear"><dt>{WORDS.ear.replace('{n}', '−82')}</dt><dd class="in">82</dd></div>
+    <div data-row="antennas"><dt>{WORDS.antennas}</dt><dd class="in">2</dd></div>
+    <div data-row="purse"><dt>{WORDS.purse}</dt><dd class="in">104</dd></div>
+    <div data-row="first"><dt>{WORDS.first}</dt><dd class="out">80</dd></div>
+    <div data-row="tolls">
+      <dt>{WORDS.tolls.replace(' 6', '')}<span class="each"> 6</span><span class="tally" aria-hidden="true">{[0, 1].map(() => <svg viewBox="0 0 24 25">{STROKES.map((d) => <path d={d} pathLength="1" />)}</svg>)}</span></dt>
+      <dd class="out">0</dd>
+    </div>
+    <div data-row="mountain"><dt>{WORDS.mountain}</dt><dd class="out"></dd></div>
+    <div data-row="left"><dt>{WORDS.left}</dt><span class="stamp" id="stamp" aria-hidden="true" hidden></span><dd class="sum">24</dd></div>
+  </dl>
+  <p class="note">{WORDS.start}</p>
+  <p class="sr" role="status"></p>
+  <button type="button" class="rf-key" id="mountain" hidden>把山放回去</button>
+  <svg class="pencil" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M6 58 11 42 48 5a5 5 0 0 1 7 0l4 4a5 5 0 0 1 0 7L22 53z" fill="#ffc61a" stroke="#1c1a2b" stroke-width="2.4" stroke-linejoin="round" />
+    <path d="M6 58 11 42l11 11z" fill="#f3dcb4" stroke="#1c1a2b" stroke-width="2.4" stroke-linejoin="round" /><path d="m6 58 2-6.5 4.5 4.5z" fill="#1c1a2b" /><path d="m41 12 11 11" stroke="#1c1a2b" stroke-width="2.4" /><path d="M41 12 48 5a5 5 0 0 1 7 0l4 4a5 5 0 0 1 0 7l-7 7z" fill="#d9584a" stroke="#1c1a2b" stroke-width="2.4" stroke-linejoin="round" />
+  </svg>
+</section>
+
+<style is:global>
+  .ledger {
+    --hand: Iansui, 'Chocolate Classical Sans', 'Noto Sans TC', 'PingFang TC', cursive; --blue: #1d4a86; --row: clamp(26px, 9svh - 40px, 33px);
+    position: relative; padding: 24px 16px 12px 18px; background: #fffdf4; color: #22292a; border-radius: 3px 3px 10px 10px; rotate: -0.7deg; transform-origin: 0 0;
+    box-shadow: 0 0 0 1.5px #1c1a2b, 4px 5px 0 0 #fffdf4, 4px 5px 0 1.5px #1c1a2b, 12px 16px 0 1px rgb(28 26 43 / 0.2);
+  }
+  .ledger p { margin: 0; }
+  /* 上緣的線圈 */
+  .ledger .coil { position: absolute; left: 14px; right: 14px; top: -9px; height: 22px; background: radial-gradient(circle at 50% 73%, #1c1a2b 0 3.4px, transparent 3.9px) 0 0 / 22px 22px, linear-gradient(90deg, transparent 8px, #4d5750 8px 11px, #cfd6d3 11px 12.5px, #4d5750 12.5px 14px, transparent 14px) 0 0 / 22px 16px repeat-x; }
+  .ledger header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .ledger h2 { font: 400 22px/1.3 var(--hand); }
+  .ledger header span { font: 400 14px/1.3 var(--hand); color: #4d5750; white-space: nowrap; }
+  .ledger .cols, .ledger dl > div { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px; }
+  .ledger .cols { margin-top: 4px; border-bottom: 1.5px solid #b3261e; font: 400 13px/22px var(--hand); text-align: center; }
+  .ledger .cols b { font-weight: 400; }
+  .ledger .cols b:nth-of-type(1) { color: var(--blue); } .ledger .cols b:nth-of-type(2) { color: #b3261e; }
+  .ledger dl { margin: 0; background: linear-gradient(#e58f86, #e58f86) calc(100% - 112px) 0 / 1px 100% no-repeat, linear-gradient(#e58f86, #e58f86) calc(100% - 56px) 0 / 1px 100% no-repeat; }
+  .ledger dl > div { align-items: center; min-height: var(--row); border-bottom: 1px solid #a9c8d8; font: 400 18px/1.2 var(--hand); transition: background-color 0.3s; }
+  .ledger dl > div.is-now { background: rgb(255 198 26 / 0.38); }
+  .ledger dt { display: flex; align-items: center; white-space: pre; }
+  .ledger dd { margin: 0; padding-right: 9px; text-align: right; font-size: 22px; }
+  .ledger dd.in { grid-column: 2; color: var(--blue); }
+  .ledger dd.out { grid-column: 3; color: #b3261e; }
+  .ledger [data-row='purse'] { display: none; }
+  .ledger [data-row='mountain'] dd:empty::after { content: '？'; opacity: 0.42; }
+  .ledger [data-row='left'] { position: relative; min-height: calc(var(--row) + 11px); border-bottom: 3px double #b3261e; }
+  .ledger .sum { grid-column: 2 / 4; font-size: 31px; line-height: 1; color: var(--blue); }
+  .ledger .sum.is-short { color: #b3261e; }
+  .ledger .tally { display: flex; gap: 3px; margin-left: 8px; }
+  .ledger .tally svg { width: 21px; height: 22px; overflow: visible; }
+  .ledger .tally path { fill: none; stroke: #b3261e; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1.4; stroke-dashoffset: 1.2; }
+  .ledger .note { display: grid; align-content: center; min-height: 52px; margin-top: 8px; font: 400 18px/1.44 var(--hand); text-wrap: pretty; }
+  .ledger .rf-key { width: 100%; margin-top: 8px; }
+  .ledger .rf-key[hidden] { display: none; }
+  .ledger .stamp { position: absolute; left: 58px; top: 50%; translate: 0 -50%; white-space: nowrap; padding: 2px 12px 4px; border: 3px solid #b3261e; border-radius: 7px; color: #b3261e; font: 400 27px/1.2 var(--rf-map-font); letter-spacing: 0.1em; background: rgb(255 253 244 / 0.7); rotate: -9deg; animation: ledger-stamp 0.22s cubic-bezier(0.3, 0, 0.6, 1); }
+  .ledger .stamp[hidden] { display: none; }
+  .ledger .stamp.is-fine { border-color: #1f6b46; color: #1f6b46; }
+  @keyframes ledger-stamp { from { scale: 2.4; opacity: 0; } }
+  .ledger .pencil { position: absolute; left: 0; top: 0; width: 46px; translate: 268px 150px; transition: translate 0.26s cubic-bezier(0.3, 0, 0.2, 1); pointer-events: none; filter: drop-shadow(3px 4px 0 rgb(28 26 43 / 0.16)); }
+  .ledger .pencil.is-writing { animation: ledger-write 0.16s infinite alternate; }
+  @keyframes ledger-write { from { transform: translate(-1px, 1px) rotate(-3deg); } to { transform: translate(2px, -2px) rotate(3deg); } }
+
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .ledger { padding: 8px 12px 9px; rotate: none; border-radius: 0; box-shadow: none; border-top: 1.5px solid var(--rf-ink); }
+    .ledger .coil, .ledger header, .ledger .cols, .ledger .pencil, .ledger [data-row='voice'], .ledger [data-row='ear'], .ledger [data-row='antennas'] { display: none; }
+    .ledger { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+    .ledger .note { order: -1; flex: 1; min-height: 46px; margin: 0 0 5px; font-size: 17px; line-height: 1.35; }
+    .ledger dl { display: grid; grid-template-columns: 1fr 1.36fr 1.42fr 0.78fr 1.02fr; width: 100%; background: none; border: 1.5px solid #22292a; }
+    .ledger .each { display: none; }
+    .ledger dl > div, .ledger [data-row='purse'], .ledger [data-row='left'] { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 58px; border: 0; }
+    .ledger dl > div:not([data-row='left']) { border-right: 1px solid #a9c8d8; }
+    .ledger dt { font-size: 13.5px; }
+    .ledger dd { padding: 0; font-size: 22px; line-height: 1.15; }
+    .ledger dd.out:not(:empty)::before { content: '−'; }
+    .ledger .sum { font-size: 27px; }
+    .ledger .tally svg { width: 14px; height: 15px; }
+    .ledger .tally { gap: 2px; margin-left: 4px; }
+    /* 手機的按鈕浮在地圖下緣；山放回去之後才坐進帳本 */
+    .ledger .rf-key { position: absolute; left: 88px; bottom: calc(100% + 14px); width: auto; margin: 0; z-index: 4; padding-inline: 26px; box-shadow: 0 0 0 4px #fffdf4; }
+    .ledger.is-done .rf-key { position: static; order: -1; margin-bottom: 5px; padding-inline: 14px; box-shadow: none; font-size: 15px; }
+    /* 章蓋在地圖左下角：格子太小，蓋下去就看不到數字了 */
+    .ledger [data-row='left'] { position: static; }
+    .ledger .stamp { left: 14px; top: auto; bottom: calc(100% + 14px); translate: none; font-size: 24px; background: rgb(255 253 244 / 0.94); }
+  }
+  @media (prefers-reduced-motion: reduce) { .ledger .pencil, .ledger .stamp, .ledger dl > div { transition: none; animation: none !important; } }
+</style>
