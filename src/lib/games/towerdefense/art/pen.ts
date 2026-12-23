@@ -28,8 +28,13 @@ export function oval(g: Ctx, x: number, y: number, rx: number, ry = rx, angle = 
 
 /** 穿過這些點的平滑封閉曲線 */
 export function loop(g: Ctx, points: { x: number; y: number }[]) {
-  const n = points.length;
   g.beginPath();
+  trace(g, points);
+}
+
+/** 同 loop，但接在現有的路徑後面，好幾塊可以一次填 */
+export function trace(g: Ctx, points: { x: number; y: number }[]) {
+  const n = points.length;
   for (let i = 0; i < n; i++) {
     const a = points[i];
     const b = points[(i + 1) % n];

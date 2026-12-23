@@ -93,6 +93,8 @@ export function mountTowerDefense(root: HTMLElement) {
       ox: box.left - stage.left + (box.width - w * scale) / 2,
       oy: box.top - stage.top + (box.height - h * scale) / 2,
     };
+    // 桌子沒佔滿寬螢幕時，紙條和零錢要貼著桌邊，不要飄到地板上
+    root.style.setProperty('--side', `${Math.round(place.ox)}px`);
     scene.resize(game, place);
     draw(1, 0);
   }
@@ -221,7 +223,7 @@ export function mountTowerDefense(root: HTMLElement) {
       }
       scene.event(e, game, ui);
       if (mode === 'play') audio.event(e);
-      if (e.type === 'live' && e.total >= 7 && !ui.calm) slow = 0.55;
+      if (e.type === 'live') spotlight(e.total);
       if (mode !== 'play') continue;
       if (e.type === 'place' || e.type === 'sell') coach();
       else if (e.type === 'drop') teach('crumb', '蛋糕屑掉在桌上了，點一下放回去');
@@ -240,8 +242,20 @@ export function mountTowerDefense(root: HTMLElement) {
       } else if (e.type === 'over') {
         select(0);
         cancel();
+        root.dataset.mode = 'over';
+        delete hintEl.dataset.on;
       }
     }
+  }
+
+  /** 大連鎖才暗燈放慢。太常慢會煩，所以要隔一陣子，除非這次真的很大 */
+  let litAt = -Infinity;
+  function spotlight(total: number) {
+    const gap = (performance.now() - litAt) / 1000;
+    if (total < 5 || gap < (total >= 12 ? 3 : 9)) return;
+    litAt = performance.now();
+    scene.dusk = 1;
+    if (!ui.calm) slow = 0.55;
   }
 
   // ── 迴圈 ──
@@ -252,7 +266,7 @@ export function mountTowerDefense(root: HTMLElement) {
       if (bot && ticks % 30 === 0 && (mode === 'play' || ticks > 60 * 4)) {
         bot.think(game);
         // 示範不用演到底，太長就從頭
-        if (game.phase === 'over' || game.wave > 7) return startDemo();
+        if (mode === 'demo' && (game.phase === 'over' || game.wave > 7)) return startDemo();
       }
       ticks++;
       game.step(STEP);
@@ -287,7 +301,7 @@ export function mountTowerDefense(root: HTMLElement) {
     const calling = game.phase === 'break';
     const big = mode === 'demo' ? '換你守' : calling ? `第 ${game.wave + 1} 波` : `第 ${game.wave} 波`;
     const small = mode === 'demo' ? '從第 1 波開始'
-      : calling ? (game.waiting ? '擺好就來' : `${Math.max(Math.ceil(game.countdown), 1)} 秒後・現在就來`)
+      : calling ? (game.waiting ? '擺好就來' : `${Math.max(Math.ceil(game.countdown), 1)} 秒後`)
       : `還有 ${game.antsLeft} 隻`;
     const coins = game.coins;
     const state = [big, small, coins, game.slippers, armed, speed, paused, mode, game.wave, game.phase].join('|');
@@ -296,6 +310,7 @@ export function mountTowerDefense(root: HTMLElement) {
       noteBig.textContent = big;
       noteSmall.textContent = small;
       noteBtn.disabled = mode === 'play' && !calling;
+      noteBtn.toggleAttribute('data-call', mode === 'play' && calling && !game.waiting);
       coinsEl.textContent = String(coins);
       if (lastCoins >= 0 && coins !== lastCoins) purse.kick(coins > lastCoins ? 3 : -2);
       lastCoins = coins;
@@ -596,19 +611,22 @@ export function mountTowerDefense(root: HTMLElement) {
   // ── 小圖 ──
 
   function paintIcons() {
-    for (const c of root.parentElement!.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]')) icon(c, c.dataset.icon as Grab);
+    for (const c of root.parentElement!.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]')) {
+      const card = c.closest('[data-recipe]');
+      icon(c, c.dataset.icon as Grab, !!card && !card.hasAttribute('data-found'));
+    }
   }
   function paintRecipes() {
     const box = document.querySelector('[data-td="recipes"]');
     box?.querySelectorAll<HTMLElement>('[data-recipe]').forEach((card) => card.toggleAttribute('data-found', found.has(card.dataset.recipe as RecipeId)));
     const n = document.querySelector('[data-td="recipe-count"]');
     if (n) n.textContent = `${found.size}／${RECIPE_IDS.length}`;
+    paintIcons();
   }
 
   // ── 開張 ──
 
   paintRecipes();
-  paintIcons();
   startDemo();
   fit();
   loop.start();
@@ -635,6 +653,8 @@ export function mountTowerDefense(root: HTMLElement) {
     },
     invite: (kind: 'hand' | 'roach' | 'gecko') => game.invite(kind),
     lose: () => {
+      for (const a of game.ants) a.carry = [];
+      game.crumbs = [];
       for (const p of game.cake) p.state = 'gone';
       (game as any).checkOver();
     },
@@ -652,7 +672,7 @@ const ICON: Record<Grab, { s: number; x: number; y: number }> = {
   sugar: { s: 1.3, x: 0, y: 6 }, fan: { s: 1.26, x: 0, y: 19 }, slipper: { s: 1, x: 0, y: 0 },
 };
 /** canvas 比看起來的寬，影子才不會在右邊被切掉 */
-function icon(canvas: HTMLCanvasElement, kind: Grab) {
+function icon(canvas: HTMLCanvasElement, kind: Grab, unknown = false) {
   const w = canvas.clientWidth || 126;
   const h = canvas.clientHeight || 84;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -664,4 +684,15 @@ function icon(canvas: HTMLCanvasElement, kind: Grab) {
   const { s, x, y } = ICON[kind];
   if (kind === 'slipper') drawSlipper(g, 0, 0, 72, 0.5, 5);
   else drawItem(g, { kind, x, y, level: 0, t: 1.4, scale: s, charge: 1, left: 1, angle: 2.5 });
+  if (!unknown) return;
+  // 還沒湊到的菜，只剪一個格子布的輪廓
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = '#f7d9c6';
+  g.fillRect(-90, -60, 180, 120);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(214,72,58,.5)';
+  for (let i = -8; i < 8; i++) {
+    g.fillRect(i * 12, -60, 6, 120);
+    g.fillRect(-90, i * 12, 180, 6);
+  }
 }

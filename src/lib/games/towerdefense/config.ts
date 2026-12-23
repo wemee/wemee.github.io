@@ -108,8 +108,8 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
     body: 19,
     tiers: [
       { cost: 22, range: 92, damage: 0.9, every: 0.95 },
-      { cost: 34, range: 100, damage: 1.5, every: 0.88 },
-      { cost: 75, range: 110, damage: 2.7, every: 0.8 },
+      { cost: 34, range: 98, damage: 1.4, every: 0.9 },
+      { cost: 75, range: 106, damage: 2.3, every: 0.85 },
     ],
   },
   chili: {

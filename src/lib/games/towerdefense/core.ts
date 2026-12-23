@@ -316,7 +316,8 @@ export class TowerDefense {
       x: g.x - g.n.y * side, y: g.y + g.n.x * side, px: 0, py: 0,
       a: Math.atan2(-g.n.y, -g.n.x), vx: 0, vy: 0, wetUntil: 0, puddle: 0, burnUntil: 0, burnDps: 0,
       timer: 0, target: -1, fedUntil: 0, carry: [], walked: this.rng.range(0, 40), flying: false,
-      helmet: !!fallen, loose: fallen ? 0.4 : 1,
+      // 每摔一次就更吹不動，不然一隻螞蟻配一台電風扇可以玩到天荒地老
+      helmet: !!fallen, loose: fallen ? fallen.loose * 0.5 : 1,
     };
     ant.px = ant.x;
     ant.py = ant.y;

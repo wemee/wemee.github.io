@@ -1,7 +1,7 @@
 /** 桌上那六樣東西和藍白拖。x, y 是底部中心；level 0～2 會越來越大、越來越花俏。 */
 import { ITEMS } from '../config';
 import type { ItemKind } from '../types';
-import { FONT, TAU, blob, cast, loop, noise, oval, rounded, type Ctx } from './pen';
+import { FONT, TAU, blob, cast, loop, noise, oval, rounded, trace, type Ctx } from './pen';
 
 export interface ItemPose {
   kind: ItemKind;
@@ -27,35 +27,43 @@ export interface ItemPose {
 const GROW = [1, 1.14, 1.3];
 
 /** 地上的那一層：醬油漬、辣椒碎、灑出來的糖。一定先畫，螞蟻走在上面 */
+/** 醬油滲進布裡，格子要透得出來。所有的一次填完，疊在一起的地方才不會變黑 */
+export function drawPuddles(g: Ctx, list: ItemPose[]) {
+  const soak = (color: string, grow: number, dx = 0, dy = 0) => {
+    g.beginPath();
+    for (const p of list) {
+      const r = ITEMS.soy.tiers[p.level].range * (p.scale ?? 1) + grow;
+      if (r > 1) trace(g, blob(p.x + dx, p.y + dy, r, p.id ?? 1, 0.07));
+    }
+    g.fillStyle = color;
+    g.fill();
+  };
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  soak('rgb(216,176,150)', 4, 0, 1);
+  soak('rgb(196,128,82)', 0);
+  soak('rgb(214,170,136)', -7, -1, -1);
+  g.globalCompositeOperation = 'source-over';
+  for (const p of list) {
+    const seed = p.id ?? 1;
+    const r = ITEMS.soy.tiers[p.level].range * (p.scale ?? 1);
+    for (let i = 0; i < 6; i++) {
+      const a = noise(seed + i * 1.7) * TAU;
+      const d = r * (1.1 + noise(seed + i * 2.3) * 0.16);
+      g.fillStyle = '#5a2410';
+      oval(g, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1.6 + noise(seed + i) * 3.4);
+      g.fill();
+    }
+  }
+  g.restore();
+}
+
 export function drawGround(g: Ctx, p: ItemPose) {
   const range = ITEMS[p.kind].tiers[p.level].range;
   const s = p.scale ?? 1;
   const seed = p.id ?? 1;
-  if (p.kind === 'soy') {
-    const r = range * s;
-    g.save();
-    loop(g, blob(p.x + 2, p.y + 3, r + 1.5, seed, 0.07));
-    g.fillStyle = 'rgba(60,14,10,.35)';
-    g.fill();
-    loop(g, blob(p.x, p.y, r, seed, 0.07));
-    const body = g.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r);
-    // 醬油是半透明的，太黑會看不到踩在裡面的螞蟻
-    body.addColorStop(0, 'rgba(112,46,16,.93)');
-    body.addColorStop(0.7, 'rgba(124,52,18,.92)');
-    body.addColorStop(0.92, 'rgba(150,68,24,.9)');
-    body.addColorStop(1, 'rgba(96,34,12,.92)');
-    g.fillStyle = body;
-    g.fill();
-    // 濺出去的
-    for (let i = 0; i < 6; i++) {
-      const a = noise(seed + i * 1.7) * TAU;
-      const d = r * (1.08 + noise(seed + i * 2.3) * 0.16);
-      g.fillStyle = '#4d1c0d';
-      oval(g, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1.6 + noise(seed + i) * 3.4);
-      g.fill();
-    }
-    g.restore();
-  } else if (p.kind === 'chili') {
+  if (p.kind === 'soy') drawPuddles(g, [p]);
+  else if (p.kind === 'chili') {
     const n = 26 + p.level * 12;
     for (let i = 0; i < n; i++) {
       const a = noise(seed * 3 + i) * TAU;

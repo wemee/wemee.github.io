@@ -25,7 +25,7 @@ const nth = '一二三四五六';
 
     <button type="button" class="note" data-td="wave">
       <b data-td="wave-big">換你守</b>
-      <span data-td="wave-small">從第 1 波開始</span>
+      <span class="small"><span data-td="wave-small">從第 1 波開始</span><i>現在就來</i></span>
     </button>
 
     <p class="purse">
@@ -193,7 +193,7 @@ const nth = '一二三四五六';
   .td .note {
     --tape: var(--red);
     position: absolute;
-    left: 54px;
+    left: calc(var(--side, 26px) + 28px);
     bottom: 30px;
     display: grid;
     gap: 6px;
@@ -206,7 +206,10 @@ const nth = '一二三四五六';
     transition: translate 0.15s, scale 0.15s;
   }
   .note b { font-size: 34px; font-weight: 400; -webkit-text-stroke: 0.7px; }
-  .note span { font-size: 17px; }
+  .note .small { font-size: 17px; }
+  .note i { display: none; font-style: normal; }
+  .note[data-call] i { display: inline; }
+  .note[data-call] i::before { content: '・'; }
   .note:hover:enabled { translate: 0 -4px; }
   .note:active:enabled { scale: 0.96; }
   .td .note:disabled { --tape: var(--cream); color: var(--ink); cursor: default; }
@@ -215,7 +218,7 @@ const nth = '一二三四五六';
 
   .purse {
     position: absolute;
-    right: 56px;
+    right: calc(var(--side, 26px) + 30px);
     bottom: 74px;
     display: flex;
     align-items: center;
@@ -225,7 +228,7 @@ const nth = '一二三四五六';
     text-shadow: 0 2px 0 rgb(50 16 12 / 0.7);
   }
   .purse b { display: inline-block; min-width: 1.6em; font-size: 42px; font-weight: 400; -webkit-text-stroke: 0.6px; text-align: right; transform-origin: 80% 60%; }
-  .knobs { position: absolute; right: 42px; bottom: 20px; display: flex; color: #fff3dc; }
+  .knobs { position: absolute; right: calc(var(--side, 26px) + 16px); bottom: 20px; display: flex; color: #fff3dc; }
   .td .knobs button { display: grid; place-items: center; min-width: 48px; height: 48px; font-size: 24px; border-radius: 50%; }
   .knobs button:hover { background: rgb(255 243 220 / 0.16); }
   .knobs path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -242,6 +245,8 @@ const nth = '一二三四五六';
     transition: opacity 0.3s, filter 0.3s;
   }
   .td .tray button[hidden] { display: none; }
+  .td .tray[data-count='7'] button { width: 102px; }
+  .tray[data-count='7'] .tag { gap: 4px; padding-inline: 8px; font-size: 16px; }
   .tray canvas { width: 126px; max-width: none; height: 84px; margin: 0 -21px; transition: transform 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
   .tray button:hover canvas { transform: translateY(-7px) rotate(-3deg); }
   .tray button[aria-pressed='true'] canvas { transform: translateY(-14px) scale(1.1); }
@@ -251,7 +256,7 @@ const nth = '一二三四五六';
   .tray button:nth-child(odd) .tag { rotate: -2deg; }
   .tray button:nth-child(3n) .tag { rotate: 2.5deg; }
   .tray button[aria-pressed='true'] .tag { --tape: #ffd24a; }
-  .tray .poor canvas { filter: saturate(0.45) brightness(0.82); }
+  .tray .poor canvas { filter: saturate(0.75) brightness(0.86); }
   .tray .poor .tag { --tape: #cdb79c; }
   .tray .poor .tag b { color: var(--ink); }
   /* 還沒上桌的只看得到影子 */
@@ -287,6 +292,10 @@ const nth = '一二三四五六';
   .td .pop .grow:disabled { --tape: #cdb79c; color: var(--ink); cursor: default; }
   .pop button:last-child { rotate: 1.5deg; }
 
+  [data-mode='over'] :is(.note, .purse, .tray, .hint, [data-td='speed'], [data-td='pause']) { visibility: hidden; opacity: 0; transition: opacity 0.4s, visibility 0.4s; }
+
+  [data-mode='over'] .knobs button { background: rgb(36 30 38 / 0.72); }
+
   /* 結局：旁邊那盤已經空了，這張是阿嬤的帳單 */
   .end {
     position: absolute;
@@ -318,7 +327,14 @@ const nth = '一二三四五六';
   .end-old { margin-top: 14px; font-size: 16px; line-height: 1.45; color: #6a4450; }
 
   /* 桌子底下：食譜本 */
-  .book { background: #fbf1de; color: #2b1520; padding: 84px max(var(--shell-pad), (100% - 1080px) / 2) 40px; }
+  .book {
+    --check: rgb(214 60 48 / 0.55);
+    background:
+      linear-gradient(90deg, var(--check) 50%, transparent 0) 0 0 / 36px 36px repeat-x,
+      linear-gradient(var(--check) 18px, transparent 0) no-repeat,
+      #fbf1de;
+    color: #2b1520;
+    padding: 118px max(var(--shell-pad), (100% - 1080px) / 2) 40px; }
   .book header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; }
   .book h2, .rules h2 { font-weight: 400; -webkit-text-stroke: 0.6px; }
   .book h2 { font-size: clamp(44px, 6vw, 68px); color: #c92f27; line-height: 1.1; }
@@ -333,7 +349,6 @@ const nth = '一二三四五六';
   .pair canvas + canvas { margin-left: -42px; }
   .book h3 { margin-top: 6px; font-size: 32px; font-weight: 400; -webkit-text-stroke: 0.5px; text-align: center; }
   .book li p { font-size: 18px; text-align: center; }
-  .book li:not([data-found]) canvas { filter: brightness(0) opacity(0.2); }
   .book li:not([data-found]) :is(h3, p) { opacity: 0.72; }
   .book li[data-found]::after {
     content: '湊到了';
@@ -358,11 +373,11 @@ const nth = '一二三四五六';
   .notes a { color: #b3241d; text-underline-offset: 4px; }
 
   @media (max-width: 1240px) {
-    .td .tray button { width: 84px; }
+    .td .tray button, .td .tray[data-count='7'] button { width: 84px; }
     .tag { display: grid; justify-items: center; gap: 1px; padding: 3px 9px 4px; font-size: 15px; line-height: 1.06; }
-    .td .note { left: 34px; min-width: 150px; padding-inline: 16px; }
-    .purse { right: 34px; }
-    .knobs { right: 20px; }
+    .td .note { left: calc(var(--side, 26px) + 8px); min-width: 150px; padding-inline: 16px; }
+    .purse { right: calc(var(--side, 26px) + 8px); }
+    .knobs { right: calc(var(--side, 26px) - 6px); }
   }
 
   /* 直的螢幕：狀態搬到桌子上緣，下面整排留給六樣東西 */
@@ -370,14 +385,17 @@ const nth = '一二三四五六';
     .field { inset: 112px 8px 128px; }
     .td .note { left: 12px; top: 54px; bottom: auto; min-width: 0; padding: 6px 14px 7px; gap: 3px; rotate: -1.5deg; }
     .note b { font-size: 22px; }
-    .note span { font-size: 14px; }
+    .note .small { font-size: 14px; }
+    /* 窄螢幕寫不下「現在就來」，畫一個箭頭 */
+    .note i { width: 9px; height: 11px; margin-left: 7px; overflow: hidden; color: transparent; background: #fff8ea; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .note[data-call] i { display: inline-block; }
     .purse { right: 140px; top: 58px; bottom: auto; gap: 4px; font-size: 16px; }
     .purse svg { width: 24px; height: 24px; }
     .purse b { font-size: 30px; }
     .knobs { right: 4px; top: 54px; bottom: auto; }
     .td .knobs button { min-width: 44px; height: 46px; font-size: 22px; }
     .tray { left: 6px; right: 6px; bottom: max(10px, env(safe-area-inset-bottom)); gap: 0; translate: none; justify-content: center; }
-    .td .tray button { flex: 1; width: auto; max-width: 92px; min-width: 0; }
+    .td .tray button, .td .tray[data-count='7'] button { flex: 1; width: auto; max-width: 92px; min-width: 0; }
     .tray canvas { width: 90px; height: 60px; margin: 0 -20px; }
     .tray[data-count='7'] canvas { width: 81px; height: 54px; }
     .tag { padding: 4px 8px 5px; }
@@ -398,14 +416,25 @@ const nth = '一二三四五六';
 
     .book { padding-top: 56px; }
     .book ol { grid-template-columns: 1fr 1fr; margin-top: 24px; }
-    .book li { padding: 22px 8px 22px; }
+    .book li { padding: 40px 8px 22px; }
     .book li:not(:nth-child(3n + 1)) { border-left: 0; }
     .book li:nth-child(even) { border-left: 2px solid rgb(201 47 39 / 0.3); }
     .pair canvas { width: 132px; height: 88px; }
     .book .no { left: 6px; }
-    .book li[data-found]::after { right: 6px; font-size: 15px; }
+    .book li[data-found]::after { right: 6px; top: 12px; font-size: 15px; }
     .book li p { font-size: 17px; }
     .rules { grid-template-columns: 1fr; padding-top: 28px; }
+  }
+  @media (min-width: 600px) and (max-width: 860px) {
+    .tray { gap: 10px; }
+    .tray canvas, .tray[data-count='7'] canvas { width: 117px; height: 78px; margin: 0 -16px; }
+    .field { bottom: 146px; }
+    .hint { bottom: 152px; }
+    .end { width: 460px; }
+  }
+  @media (max-width: 400px) {
+    .purse { right: 136px; }
+    .purse > span:last-child { display: none; }
   }
   @media (hover: none) and (max-width: 860px) { .keys { display: none; } }
 
@@ -415,19 +444,19 @@ const nth = '一二三四五六';
     .field { inset: 46px 196px 10px 10px; }
     .td .note { left: auto; right: 12px; top: 50px; bottom: auto; width: 172px; padding: 5px 14px 6px; gap: 2px; }
     .note b { font-size: 20px; }
-    .note span { font-size: 14px; }
-    .purse { right: 150px; top: 8px; bottom: auto; z-index: 41; }
-    .purse { left: 40%; right: auto; }
+    .note .small { font-size: 14px; }
+    .purse { left: 130px; right: auto; top: 10px; bottom: auto; z-index: 41; }
     .purse b { font-size: 26px; }
-    .knobs { left: 52%; right: auto; top: 2px; bottom: auto; z-index: 41; }
+    .knobs { left: 262px; right: auto; top: 3px; bottom: auto; z-index: 41; }
     .tray { left: auto; right: 6px; top: 106px; bottom: 6px; width: 184px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; translate: none; align-content: space-evenly; }
-    .td .tray button { width: auto; }
+    .td .tray button, .td .tray[data-count='7'] button { width: auto; }
     .tray canvas, .tray[data-count='7'] canvas { width: 69px; height: 46px; }
     .tag { font-size: 13px; padding: 2px 6px 3px; }
     .tray kbd { display: none; }
     .hint { left: calc((100% - 190px) / 2); bottom: 16px; font-size: 17px; padding: 7px 16px 8px; }
-    .end { width: 420px; top: 50%; bottom: auto; right: 16px; padding: 12px 22px 20px; translate: 0 -50%; }
+    .end { width: 392px; top: 50%; bottom: auto; right: 16px; padding: 12px 22px 20px; translate: 0 -50%; }
     .end-wave b { font-size: 64px; }
+    .end-best { position: absolute; right: 24px; top: 34px; }
     .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 4px; font-size: 15px; }
     .end dl div { display: grid; border: 0; padding: 4px 0; }
     .end-tip { padding-top: 6px; font-size: 15px; }

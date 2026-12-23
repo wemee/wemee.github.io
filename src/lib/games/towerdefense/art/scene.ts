@@ -6,7 +6,7 @@ import type { Ant, AntKind, GameEvent, Item, ItemKind, Point, RecipeId } from '.
 import { antShadow, createAntSprites, drawGecko, drawHand, drawHelmet, drawRoach, type AntSprites } from './ants';
 import { CAKE_H, drawCake, drawCrumb, drawPlate } from './cake';
 import { drawBolt, drawChain, drawGust, drawPop, drawReach, drawStamp, drawTag, drawThanks, drawTrail } from './fx';
-import { drawGloss, drawGround, drawItem, drawSlipper, flame, type ItemPose } from './items';
+import { drawGloss, drawGround, drawItem, drawPuddles, drawSlipper, flame, type ItemPose } from './items';
 import { CREAM, INK, RED, TAU, label, noise, oval, sheet, type Ctx } from './pen';
 import { drawCup, drawRemote, drawTable, type Rect } from './table';
 
@@ -52,6 +52,15 @@ interface Corpse {
   how: 'zap' | 'salt' | 'burn' | 'flat' | 'gone';
 }
 
+interface Standee {
+  y: number;
+  x: number;
+  top: number;
+  canvas: HTMLCanvasElement;
+  w: number;
+  h: number;
+}
+
 const TRAIL_POINTS = 56;
 
 export class Scene {
@@ -63,7 +72,8 @@ export class Scene {
   private place!: Placement;
   private sprites!: AntSprites;
   /** 珍奶和遙控器站在桌上，會擋住後面的東西，不能畫在底圖裡 */
-  private props: { y: number; x: number; top: number; canvas: HTMLCanvasElement; w: number; h: number }[] = [];
+  private props: Standee[] = [];
+  private plate: Standee | null = null;
   private cakeSheet: { key: string; canvas: HTMLCanvasElement; scale: number } | null = null;
 
   private bolts: { from: Point; to: Point; age: number; seed: number }[] = [];
@@ -95,10 +105,10 @@ export class Scene {
     const [canvas, g] = sheet(width * dpr, height * dpr);
     g.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
     drawTable(g, game.layout, this.view(), scale * dpr);
-    drawPlate(g, game.layout.cake, game.layout.plate);
     this.bg = canvas;
     this.sprites = createAntSprites(scale * dpr);
     const k = scale * dpr;
+    const { cake, plate } = game.layout;
     const { cup, remote } = game.layout.props;
     const stand = (at: Point, w: number, h: number, paint: (c: Ctx) => void) => {
       const [c, t] = sheet(w * k, h * k);
@@ -107,6 +117,8 @@ export class Scene {
       paint(t);
       return { y: at.y, x: at.x - w / 2, top: at.y - h / 2, canvas: c, w, h };
     };
+    // 醬油流到盤子底下，不是盤子上面
+    this.plate = stand(cake, plate * 2 + 60, plate * 2 + 60, (t) => drawPlate(t, cake, plate));
     this.props = [
       stand(cup, 230, 190, (t) => drawCup(t, cup.x, cup.y, cup.r)),
       stand(remote[1], 170, 170, (t) => drawRemote(t, game.layout)),
@@ -167,13 +179,12 @@ export class Scene {
         break;
       case 'live':
         for (const id of e.puddles) this.live.set(id, this.time);
-        if (e.total >= 7) this.dusk = 1;
         break;
       case 'zap':
         this.bolts.push({ from: { ...e.from }, to: e.to, age: 0, seed: this.time * 60 + e.n });
         this.pops.push({ x: e.to.x, y: e.to.y, age: 0, size: e.wet ? 1.05 : 0.8, color: e.wet ? '#eaf6ff' : '#fff6c8' });
         this.flash.set(e.ant, this.time + 0.13);
-        if (e.total >= 7) this.shake.hit(0.13);
+        if (e.total >= 5) this.shake.hit(0.13);
         break;
       case 'salt':
         this.shakes.set(e.item.id, this.time);
@@ -322,7 +333,7 @@ export class Scene {
     const zoomIn = this.overAge > 0 && !calm ? ease.inOutCubic(clamp(this.overAge / 2.4, 0, 1)) : 0;
     const zoom = 1 + zoomIn * (width > height ? 0.75 : 0.45);
     const [cx, cy] = [(ox + cake.x * scale) * dpr, (oy + (cake.y - 40) * scale) * dpr];
-    const [tx, ty] = [width * dpr * (width > height ? 0.36 : 0.5), height * dpr * (width > height ? 0.56 : 0.36)];
+    const [tx, ty] = [width * dpr * (width <= height ? 0.5 : height < 520 ? 0.3 : 0.36), height * dpr * (width > height ? 0.56 : 0.36)];
     const camX = lerp(0, tx - cx, zoomIn);
     const camY = lerp(0, ty - cy, zoomIn);
     const base = () => {
@@ -335,7 +346,10 @@ export class Scene {
 
     this.drawMarks(g);
     const poses = game.items.map((item) => this.pose(item, game, ui));
-    for (const p of poses) drawGround(g, p);
+    drawPuddles(g, poses.filter((p) => p.kind === 'soy'));
+    const plate = this.plate!;
+    g.drawImage(plate.canvas, plate.x, plate.top, plate.w, plate.h);
+    for (const p of poses) if (p.kind !== 'soy') drawGround(g, p);
     for (const p of poses) drawGloss(g, p);
     // 桌面暗下來、東西不暗，電光才會亮
     if (this.dusk > 0.02 && !calm) {
@@ -465,6 +479,20 @@ export class Scene {
     if (!game.waiting || !ui.coach) this.drawTags(g, game, ui);
     if (ui.coach) this.drawCoach(g, ui.coach, !!ui.ghost);
     if (ui.ghost) this.drawGhost(g, ui.ghost);
+
+    if (this.overAge > 0) {
+      // 鏡頭推近後，細條會壓在格子布上，上緣壓暗字才看得清楚
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const shade = g.createLinearGradient(0, 0, 0, 130 * dpr);
+      const a = clamp(this.overAge / 1.6, 0, 1);
+      shade.addColorStop(0, `rgba(36,30,38,${0.95 * a})`);
+      shade.addColorStop(0.42, `rgba(36,30,38,${0.86 * a})`);
+      shade.addColorStop(1, 'rgba(36,30,38,0)');
+      g.fillStyle = shade;
+      g.fillRect(0, 0, width * dpr, 130 * dpr);
+      g.restore();
+    }
 
     if (this.chain.age < 1.1 && this.chain.n >= 4) {
       const { w, h } = game.layout;
@@ -716,7 +744,7 @@ export class Scene {
           c.save();
           c.translate(at, 0);
           c.scale(kind === 'soldier' ? 0.72 : 1, kind === 'soldier' ? 0.72 : 1);
-          this.sprites.draw(c, kind, 0, 0, gate.n.x > 0 ? Math.PI : gate.n.y ? Math.PI / 2 : 0, this.time * 30);
+          this.sprites.draw(c, kind, 0, 0, Math.PI / 2, this.time * 30);
           c.restore();
           label(c, String(n), at + 19, 1.5, 21, { align: 'left', width: 0, bold: 0.9 });
           at += 62;

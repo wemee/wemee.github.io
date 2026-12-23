@@ -141,7 +141,7 @@ export function drawReach(g: Ctx, kind: ItemKind, x: number, y: number, level: n
     g.arc(x, y, range, angle - FAN_HALF_ANGLE, angle + FAN_HALF_ANGLE);
     g.closePath();
   } else g.arc(x, y, range, 0, TAU);
-  g.fillStyle = ok ? 'rgba(255,248,214,.34)' : 'rgba(214,40,40,.3)';
+  g.fillStyle = ok ? 'rgba(255,248,214,.2)' : 'rgba(214,40,40,.3)';
   g.fill();
   g.setLineDash([9, 7]);
   g.lineDashOffset = -t * 14;
