@@ -28,6 +28,8 @@ import { ShannonScene } from '@/lib/rf/ShannonScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
 import { MeshScene } from '@/lib/rf/MeshScene';
 import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
+import { PLACES, type PlaceId } from '@/lib/rf/map/places';
+import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -378,6 +380,24 @@ const SCENE_FACTORIES: [string, () => any][] = [
   ['ShannonScene', () => new ShannonScene({ canvasId: 'x' })],
   ['MeshScene', () => new MeshScene({ canvasId: 'x', chartCanvasId: 'y' })],
 ];
+
+// ─────────────────────────────── 同一座山：六課共用的地形與鏈路（細節在 src/lib/rf/map/*.test.ts）
+console.log('\n— the mountain —');
+{
+  const m = (a: PlaceId, b: PlaceId) => link(PLACES[a], PLACES[b]).marginDb;
+  const relay: PlaceId[] = ['you', 'hut', 'cliff', 'forest', 'trailhead'];
+  check('稜線直接到登山口：不通', m('you', 'trailhead') < 0, `${f(m('you', 'trailhead'), 1)} dB`);
+  for (let i = 1; i < relay.length; i++) {
+    check(`接力第 ${i} 棒 ${PLACES[relay[i - 1]].name} → ${PLACES[relay[i]].name}：通`, m(relay[i - 1], relay[i]) > 0, `${f(m(relay[i - 1], relay[i]), 1)} dB`);
+  }
+  for (let i = 2; i < relay.length; i++) {
+    check(`跳過 ${PLACES[relay[i - 1]].name}：不通`, m(relay[i - 2], relay[i]) < 0, `${f(m(relay[i - 2], relay[i]), 1)} dB`);
+  }
+  // P.526 Bullington：等效刀鋒 J(ν) 加上 (1 − e^(−J/6))·(10 + 0.02d)
+  const j = knifeEdgeLossDb(1);
+  check('Bullington = 刀鋒 + 地形補正', Math.abs(terrainLossDb(1, 10) - (j + (1 - Math.exp(-j / 6)) * 10.2)) < 1e-9, `${f(terrainLossDb(1, 10), 2)} dB`);
+  check('4/3 地球隆起，10 km 中點 1.47 m', Math.abs(earthBulgeM(5, 5) - 1.4715) < 1e-3, `${f(earthBulgeM(5, 5), 3)} m`);
+}
 
 // A collapsed canvas (display:none, a mid-flight viewport resize, a full-page
 // screenshot pass) used to make arc() throw IndexSizeError on a negative

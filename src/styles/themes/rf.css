@@ -1,0 +1,86 @@
+/* 電波區：一張攤開的登山地圖。
+   兩條規矩：
+   1. 橘色 --rf-signal 只給訊號（電波、正在發射、訊息走過的路）。
+   2. 印在地圖上的東西沒有影子（.rf-board），放在地圖上的東西才有（手機、無線電、布條）。
+   零件與用法：src/components/rf/README.md */
+:root {
+  --rf-paper: #f6efdd;
+  --rf-sheet: #fffaf0;
+  --rf-ink: #22292a;
+  --rf-soft: #4d5750;
+  --rf-line: #b9ab8a;
+  --rf-contour: #7a4a28;
+  --rf-water: #1f6088;
+  --rf-forest: #2a6e4d;
+  --rf-red: #b3261e;
+  --rf-signal: #e8590c;
+  /* 橘色的字要用這個，紙上對比才夠 */
+  --rf-signal-ink: #b0400a;
+  --rf-map-font: 'Chocolate Classical Sans', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --rf-text: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --rf-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --shell-bg: var(--rf-paper);
+  --shell-ink: var(--rf-ink);
+  --shell-accent: var(--rf-forest);
+  --shell-line: var(--rf-line);
+  --shell-foot-bg: #24332c;
+  --shell-foot-ink: #f6efdd;
+}
+
+.rf-page { font-family: var(--rf-text); color: var(--rf-ink); }
+
+/* ───────── 地圖 ───────── */
+.rf-map { position: relative; overflow: hidden; background: #cfd9b8; contain: strict; }
+.rf-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* 像印刷的第二個色版：等高線和字會從橘色底下透出來 */
+.rf-waves { mix-blend-mode: multiply; }
+.rf-marks { position: absolute; inset: 0; pointer-events: none; }
+
+.rf-mark {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; padding: 0; border: 0;
+  background: none; color: var(--rf-ink); font: 15px/1.2 var(--rf-map-font); pointer-events: auto;
+}
+/* 手指夠粗也按得到：不管圖示多小，可碰的範圍至少 52px */
+.rf-mark::before { content: ''; position: absolute; left: 50%; bottom: -14px; width: max(52px, var(--size)); height: calc(var(--size) + 24px); translate: -50% 0; border-radius: 40%; }
+.rf-mark .rf-icon { position: absolute; left: 0; bottom: -3px; width: auto; height: var(--size); max-width: none; aspect-ratio: 48 / 60; translate: -50% 0; transform-origin: 50% 96%; transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); overflow: visible; }
+.rf-mark.can-drag { cursor: grab; touch-action: none; }
+.rf-mark.can-drag:hover .rf-icon { transform: scale(1.1); }
+.rf-mark.is-held { cursor: grabbing; }
+.rf-mark.is-held .rf-icon { transform: translateY(-9px) scale(1.18) rotate(-4deg); }
+.rf-mark:focus-visible { outline: none; }
+.rf-mark:focus-visible::before { outline: 3px solid var(--rf-ink); outline-offset: 0; box-shadow: 0 0 0 6px #ffc61a; }
+.rf-dot { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--rf-ink); border-radius: 50%; background: var(--rf-sheet); }
+.rf-tag { position: absolute; left: calc(var(--size) * 0.36); bottom: calc(var(--size) * 0.52); padding: 3px 8px; background: var(--rf-ink); color: var(--rf-sheet); white-space: nowrap; font-size: 14px; }
+.rf-tag:empty { display: none; }
+.rf-mark .on { opacity: 0; }
+.rf-mark.is-on .on { animation: rf-buzz 1.1s steps(2) infinite; }
+.rf-mark .lamp { transition: fill 0.3s; }
+.rf-mark.is-lit .lamp { fill: #ffd34d; }
+.rf-mark.is-lit .led { fill: var(--rf-signal); }
+.rf-mark.is-glad .rf-icon { animation: rf-hop 0.42s 4 cubic-bezier(0.3, 0, 0.4, 1) alternate; }
+@keyframes rf-buzz { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+@keyframes rf-hop { to { transform: translateY(-16px); } }
+
+/* ───────── 印在地圖上的面板 ───────── */
+.rf-board { position: relative; padding: 16px 18px; background: var(--rf-sheet); border: 1.5px solid var(--rf-ink); outline: 1px solid var(--rf-ink); outline-offset: 3px; box-shadow: 0 0 0 4px var(--rf-sheet); }
+.rf-board h2, .rf-board .cap { font: 400 14px/1.3 var(--rf-map-font); letter-spacing: 0.08em; }
+
+.rf-key { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 0; background: var(--rf-ink); color: var(--rf-sheet); font: 700 16px/1.3 var(--rf-text); text-decoration: none; text-wrap: balance; cursor: pointer; }
+.rf-key:hover { background: #ffc61a; color: #1c1a2b; }
+.rf-key.line { background: none; color: inherit; box-shadow: inset 0 0 0 1.5px var(--rf-ink); }
+.rf-key.line:hover { background: #ffc61a; }
+.rf-key[disabled] { opacity: 0.45; pointer-events: none; }
+
+/* ───────── 地圖背面的內文 ───────── */
+.rf-back { background: var(--rf-sheet); }
+.rf-prose { font-size: 17px; line-height: 1.85; }
+.rf-prose > * + * { margin-top: 1em; }
+.rf-prose a { color: var(--rf-water); text-underline-offset: 4px; }
+.rf-prose a:hover { background: #ffc61a; color: #1c1a2b; }
+.rf-prose .katex-display { margin: 0.4em 0; overflow-x: auto; overflow-y: hidden; padding: 0.3em 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-mark .rf-icon { transition: none; }
+  .rf-mark.is-on .on, .rf-mark.is-glad .rf-icon { animation: none; opacity: 1; }
+}

@@ -1,0 +1,58 @@
+---
+/**
+ * 接圖表：地圖角落告訴你「往這個方向走，接的是哪一張」的九宮格。這裡接的是有關係的頁。
+ * 最多八張，沒有的格子就是沒測到的空白。
+ */
+export interface Sheet {
+  href: string;
+  title: string;
+  /** 一句話，為什麼接這張 */
+  note?: string;
+}
+interface Props {
+  here: string;
+  sheets: Sheet[];
+}
+const { here, sheets } = Astro.props;
+/** 先放正北、正東、正南、正西，再補四個角 */
+const SPOTS = [1, 5, 7, 3, 2, 8, 6, 0];
+const cells: (Sheet | 'here' | null)[] = Array(9).fill(null);
+cells[4] = 'here';
+sheets.slice(0, 8).forEach((s, i) => (cells[SPOTS[i]] = s));
+const used = cells.map((c, i) => ({ c, i }));
+---
+<section class="rf-adjoin" aria-labelledby="rf-adjoin-title">
+  <h2 id="rf-adjoin-title">接圖表</h2>
+  <div class="grid">
+    {used.map(({ c }) =>
+      c === 'here' ? <p class="here"><b>{here}</b><span>你在這張</span></p>
+      : c ? <a href={c.href}><b>{c.title}</b>{c.note && <span>{c.note}</span>}</a>
+      : <i aria-hidden="true"></i>
+    )}
+  </div>
+</section>
+
+<style>
+  .rf-adjoin { display: grid; grid-template-columns: 200px minmax(0, 860px); gap: 24px clamp(24px, 5vw, 72px); padding: 56px var(--shell-pad) 64px; background: var(--rf-paper); }
+  h2 { font: 400 26px/1.3 var(--rf-map-font); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(104px, auto); gap: 1.5px; padding: 1.5px; background: var(--rf-ink); }
+  .grid > * { display: grid; align-content: center; gap: 4px; margin: 0; padding: 14px 16px; background: var(--rf-sheet); line-height: 1.5; }
+  .grid b { font: 400 18px/1.35 var(--rf-map-font); text-wrap: balance; }
+  .grid span { font-size: 14px; color: var(--rf-soft); text-wrap: pretty; }
+  .grid a { text-decoration: none; }
+  .grid a b { text-decoration: underline 1.5px; text-underline-offset: 5px; }
+  .grid a:hover { background: #ffc61a; }
+  .grid a:hover span { color: #1c1a2b; }
+  .grid a:focus-visible { outline-offset: -5px; }
+  .grid .here { background: #cfdcb0; }
+  .grid i { background: repeating-linear-gradient(135deg, #e4dac0 0 1.5px, var(--rf-paper) 1.5px 9px); }
+  @media (max-width: 859px) {
+    .rf-adjoin { display: block; padding-block: 40px; }
+    h2 { margin-bottom: 14px; }
+    /* 九宮格在手機上字會擠爛，改成一疊圖幅 */
+    .grid { grid-template-columns: 1fr; grid-auto-rows: auto; }
+    .grid i { display: none; }
+    .grid > * { min-height: 60px; }
+    .grid .here { order: -1; }
+  }
+</style>
