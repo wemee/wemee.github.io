@@ -1,0 +1,157 @@
+/* 白牆、一面黑板。大小全部從 --s（寫字那格的邊長）長出來 */
+.dr {
+  --slate: #24362f;
+  --chalk: #f6f4ea;
+  --chalk-dim: #b9c4b9;
+  --red-chalk: #ff8f7d;
+  --hand: 'LXGW WenKai TC', 'BiauKai', 'DFKai-SB', var(--shell-sans);
+  --stage: calc(100svh - var(--shell-bar-h));
+  --s: clamp(260px, min(var(--stage) * .53, (100vw - 76px) / 3.04), 620px);
+  --frame: 18px;
+  --ledge: 50px;
+  --side: calc(var(--s) * 1.02);
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(190px, 1fr) auto;
+  justify-content: center;
+  min-height: var(--stage);
+  padding-bottom: 26px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dr canvas { max-width: none; }
+.dr button { color: var(--chalk); }
+
+.perch { display: grid; grid-template-columns: repeat(10, 1fr); padding: 0 var(--frame); }
+.perch button { border: 0; padding: 0; background: none; align-self: end; height: min(100%, 190px); }
+.perch button:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -4px; }
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template: 'ask slate sight' auto 'act slate sight' minmax(0, 1fr) 'book slate sight' auto / var(--side) var(--s) var(--side);
+  padding: var(--frame) var(--frame) var(--ledge);
+  width: calc(var(--s) + var(--side) * 2 + var(--frame) * 2);
+  height: calc(var(--s) + var(--frame) + var(--ledge));
+  color: var(--chalk);
+  font-family: var(--hand);
+}
+/* 影子和粉筆溝會超出木框，畫布四邊多留 14px */
+.wood { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); }
+.board > :not(.wood) { position: relative; }
+
+.ask { grid-area: ask; padding: calc(var(--s) * .036) 26px 0; font-size: calc(var(--s) * .112); line-height: 1.24; }
+.ask span { display: block; }
+.act { grid-area: act; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * .02); padding: calc(var(--s) * .017) 26px 0; }
+.note { font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; text-wrap: pretty; }
+.note.hot { color: var(--chalk); }
+.dr .claim {
+  min-height: max(44px, calc(var(--s) * .116)); padding: 2px 20px 5px; border: 0; background: var(--brand-yellow); color: var(--brand-ink);
+  font: 700 max(21px, calc(var(--s) * .058))/1.3 var(--hand); box-shadow: 4px 4px 0 rgb(0 0 0 / .4);
+}
+.dr .claim:not([hidden]) { animation: pop .38s cubic-bezier(.2, 1.8, .4, 1); }
+.dr .claim:hover { background: #fff; }
+.dr .claim:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgb(0 0 0 / .4); }
+@keyframes pop { from { transform: scale(.6) rotate(-4deg); } }
+
+.book { grid-area: book; padding: 0 24px calc(var(--s) * .042) 26px; }
+.board h2 { font-size: max(15px, calc(var(--s) * .0455)); font-weight: 700; line-height: 1.4; }
+.book h2 { display: flex; align-items: baseline; gap: 8px; }
+.book .tally { color: var(--brand-yellow); }
+.dr .poster { margin: -12px -8px -8px auto; min-height: 44px; padding: 0 8px; border: 0; background: none; font: 700 max(15px, calc(var(--s) * .043))/1 var(--hand); text-decoration: underline; text-underline-offset: 5px; }
+.dr .poster:hover { background: var(--brand-yellow); color: var(--brand-ink); }
+.book ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 6px; }
+.book li { display: contents; }
+.book li button { position: relative; padding: 0; border: 1.5px solid rgb(246 244 234 / .34); background: rgb(0 0 0 / .13); height: calc(var(--s) * .141); }
+.book li canvas { width: 100%; height: 100%; }
+.book li button:hover { border-color: var(--chalk); background: rgb(0 0 0 / .3); }
+.book li button[aria-pressed='true'] { border: 3px solid var(--brand-yellow); }
+
+.slate { grid-area: slate; touch-action: none; outline-offset: -6px; }
+.board .slate:focus-visible { outline: 3px solid var(--brand-yellow); }
+.chalk { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (hover: hover) and (pointer: fine) { .slate { cursor: none; } }
+.yours {
+  position: absolute; right: 9%; bottom: 7%; padding: 1px 14px 4px; background: var(--brand-yellow); color: var(--brand-ink);
+  font-size: 22px; line-height: 1.5; animation: nudge 1.3s steps(2, jump-none) infinite;
+}
+@keyframes nudge { to { transform: translate(-3px, -4px) rotate(-2deg); } }
+
+.sight { grid-area: sight; display: flex; flex-direction: column; align-items: center; padding: calc(var(--s) * .042) 24px 0; }
+.sight h2, .why { width: calc(var(--s) * .7); }
+.sight h2 small { margin-left: 4px; font-size: .88em; color: var(--chalk-dim); }
+.sight canvas { width: calc(var(--s) * .7); height: calc(var(--s) * .7); margin-top: 6px; }
+.why { margin-top: calc(var(--s) * .02); font-size: max(14px, calc(var(--s) * .043)); line-height: 1.4; color: var(--chalk-dim); text-wrap: pretty; }
+
+/* 粉筆溝上的東西 */
+.ledge { position: absolute !important; left: var(--frame); right: var(--frame); bottom: 0; height: var(--ledge); display: flex; align-items: center; justify-content: center; gap: 6px; font-family: var(--shell-sans); }
+.dr .ledge button { height: 44px; min-width: 44px; padding: 0 14px; border: 0; background: none; color: var(--brand-ink); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.dr .ledge button:hover:not(:disabled) { background: var(--brand-yellow); }
+.dr .ledge button:disabled { color: #6b4a22; cursor: default; }
+.board .ledge :focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -3px; }
+.dr .ledge .wipe {
+  position: relative; width: 128px; padding: 0; margin-top: -24px; background: none; color: #fff; font-size: 17px; letter-spacing: .1em; transition: transform .12s;
+}
+.dr .ledge .wipe:hover { background: none; transform: translateY(-4px) rotate(-1.5deg); }
+.dr .ledge .wipe:active { transform: translateY(1px); }
+.wipe i { position: absolute; inset: 0; background: linear-gradient(var(--brand-ink) 66%, var(--brand-yellow) 66% 76%, #d8d4c6 76%); border-radius: 5px 5px 1px 1px; box-shadow: 4px 4px 0 rgb(74 42 12 / .35); }
+.wipe span { position: relative; top: -7px; }
+.dr .ledge .photo { margin-left: auto; }
+.ledge .wipe { margin-left: calc(var(--side) - 10px); }
+.mute svg { width: 24px; }
+.mute .off, .mute[aria-pressed='true'] .on { display: none; }
+.mute[aria-pressed='true'] .off { display: inline; }
+
+.actors { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.say, .beg {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-family: 'Noto Sans TC', var(--shell-sans); font-weight: 900; line-height: 1.15; color: var(--brand-ink);
+  paint-order: stroke; -webkit-text-stroke: 9px #fff; will-change: transform;
+}
+.say { font-size: clamp(30px, calc(var(--s) * .105), 60px); }
+.say small { display: block; font-size: .5em; font-variant-numeric: tabular-nums; }
+.say.mad { color: var(--brand-red); }
+.beg { font-size: 19px; }
+
+@media (max-width: 899px) {
+  .dr {
+    --frame: 11px;
+    --ledge: 52px;
+    /* 寫字、按鈕、粉筆溝要一起在第一屏裡；高的手機再把下面那塊板露一截出來 */
+    --s: min(100vw - var(--frame) * 2, max(min(340px, var(--stage) - 272px), (var(--stage) - 281px) / 1.31));
+    --side: var(--s);
+    grid-template-rows: clamp(108px, calc(var(--stage) - var(--s) - 262px), 230px) auto;
+    min-height: 0;
+    padding-bottom: 24px;
+  }
+  .board {
+    grid-template: 'ask' 42px 'slate' var(--s) 'act' 58px 'ledge' var(--ledge) '.' 32px 'sight' auto 'book' auto / var(--s);
+    width: calc(var(--s) + var(--frame) * 2); height: auto; padding: var(--frame);
+  }
+  .ask { padding: 5px 12px 0; font-size: 24px; line-height: 1.4; }
+  .ask span { display: inline; }
+  .act { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 4px 12px; }
+  .note { font-size: 17px; line-height: 1.35; }
+  .board h2 { font-size: 18px; }
+  .dr .poster { font-size: 17px; }
+  .dr .claim { flex: none; padding: 3px 14px 5px; font-size: 20px; }
+  .ledge { grid-area: ledge; position: relative !important; left: 0; right: 0; }
+  .ledge .wipe { margin-left: 2px; }
+  .dr .ledge button { padding: 0 8px; }
+  .dr .ledge .wipe { padding: 0; }
+  .sight { display: grid; grid-template-columns: 140px 1fr; gap: 0 14px; padding: 10px 12px 0; }
+  .sight h2, .why { width: auto; }
+  .sight h2 { align-self: end; }
+  .sight h2 small { display: block; margin: 0; }
+  .sight canvas { grid-row: 1 / 3; grid-column: 1; width: 140px; height: 140px; margin: 0; }
+  .why { align-self: start; margin-top: 4px; font-size: 16px; }
+  .book { padding: 16px 12px 14px; }
+  .book li button { height: auto; aspect-ratio: 1; }
+  .say { font-size: 25px; }
+  .beg { font-size: 15px; }
+  .say, .beg { -webkit-text-stroke-width: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yours, .dr .claim:not([hidden]) { animation: none; }
+}
