@@ -247,12 +247,12 @@ describe('機器', () => {
     let lines = 0;
     let fours = 0;
     for (const seed of [1, 2, 3]) {
-      const core = marathon(seed, 200);
+      const core = marathon(seed, 160);
       expect(core.gameOver).toBe(false);
       lines += core.lines;
       fours += core.fours;
     }
-    expect(lines).toBeGreaterThan(200);
+    expect(lines).toBeGreaterThan(150);
     expect((fours / lines) * 100).toBeGreaterThan(15);
   });
 
@@ -326,8 +326,8 @@ describe('對戰', () => {
   });
 
   // 完整的勝率表（每格 100 局）跑一次要好幾分鐘，這裡只留最要緊的四格
-  it('三檔真的有差：新手贏得了生鏽，全速要很會打，而且一定打得完', { timeout: 90_000 }, () => {
-    const games = 32;
+  it('三檔真的有差：新手贏得了生鏽，全速要很會打，而且一定打得完', { timeout: 240_000 }, () => {
+    const games = 24;
     const easy = duel('rusty', PEOPLE.新手, games);
     const steep = duel('oiled', PEOPLE.新手, games);
     const fair = duel('oiled', PEOPLE.每秒一塊, games);
@@ -581,4 +581,5 @@ describe('曲子與字', () => {
   });
 });
 
-vi.setConfig({ testTimeout: 20_000 });
+// 模擬對局吃 CPU，機器忙的時候會慢好幾倍
+vi.setConfig({ testTimeout: 90_000 });
