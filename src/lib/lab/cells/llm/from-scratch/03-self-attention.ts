@@ -148,7 +148,7 @@ export default defineCell({
     let target = attention(out.values);
     const view: View = { att: target.map((r) => [...r]), focus: T - 1 };
     const stage = out.canvas(
-      { height: (w) => (w >= 720 ? 320 : Math.round(w * 0.92)), label: '注意力權重' },
+      { height: (w) => (w >= 720 ? 320 : Math.min(360, Math.round(w * 0.92))), label: '注意力權重' },
       (ctx, w, h) => draw(ctx, w, h, view),
     );
 

@@ -163,6 +163,12 @@ export default defineCell({
       for (let i = 0; i < n; i++) if (rng.next() < p) right++;
       return right > n / 2;
     };
+    const tally = (rounds: number) => {
+      for (let i = 0; i < rounds && view.rounds < 40000; i++) {
+        view.rounds++;
+        if (elect(view.voters, view.accuracy)) view.wins++;
+      }
+    };
     const vote = () => {
       let right = 0;
       for (const p of view.people) if ((p.right = rng.next() < view.accuracy)) right++;
@@ -175,7 +181,7 @@ export default defineCell({
       view.people.forEach((p, i) => {
         // 新來的直接出現在自己的位子，不要從同一個門擠進來
         if (!p.h) ({ x: p.x, y: p.y } = seat[i]);
-        const k = out.reduced ? 1e3 : 14;
+        const k = out.reduced ? 1e3 : 30;
         p.x = damp(p.x, seat[i].x, k, dt);
         p.y = damp(p.y, seat[i].y, k, dt);
         p.h = damp(p.h, seat[i].h, k, dt);
@@ -186,16 +192,14 @@ export default defineCell({
         if (!out.reduced) vote();
       }
       // 畫面上一次投一輪，背後同時多投幾百輪，比例才會自己穩下來
-      for (let i = 0; i < 120 && view.rounds < 40000; i++) {
-        view.rounds++;
-        if (elect(view.voters, view.accuracy)) view.wins++;
-      }
+      tally(120);
     });
 
     return ({ voters, accuracy }) => {
       view.voters = voters;
       view.accuracy = accuracy;
       view.rounds = view.wins = 0;
+      tally(600);
       while (view.people.length < voters) view.people.push({ x: 0, y: 0, h: 0, up: 0, right: rng.next() < accuracy });
       view.people.length = voters;
       const p = majority(voters, accuracy);

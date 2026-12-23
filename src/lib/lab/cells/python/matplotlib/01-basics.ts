@@ -202,7 +202,16 @@ export default defineCell({
     };
     const stage = out.canvas(
       { height: (w) => (w >= 720 ? 344 : Math.round((w / 9) * 5 + 34)), label: '一張紙和上面的格子' },
-      (ctx, w, h) => draw(ctx, w, h, view),
+      (ctx, w, h) => {
+        // 目錄裡的縮圖：紙放大置中，不然右邊空一塊
+        if (out.thumb) {
+          const at = paper(w, h, view.fig);
+          const k = Math.min(w / at.w, h / at.h) * 0.94;
+          ctx.translate((w - at.w * k) / 2 - at.x * k, (h - at.h * k) / 2 - at.y * k);
+          ctx.scale(k, k);
+        }
+        draw(ctx, w, h, view);
+      },
     );
 
     out.loop((dt) => {

@@ -48,14 +48,15 @@ export default defineCell({
 
 寫一般的 Python，縮排跟著模板字串走。黃色＝可以動，別的地方不准用黃色。
 
-| 種類 | 參數 | 程式碼裡 | 操作 |
-|---|---|---|---|
-| 數字 | `num(16, { min: 4, max: 256, step: 4, label })` 或 `{ values: [4, 8, 16] }` | `[[head]]` | 左右拖、方向鍵、滑軌的 − + |
-| 布林 | `flag(true, { label })` | `[[on]]` | 點一下 |
-| 選項 | `pick('relu', ['relu', 'tanh'], { label })` | `F.[[act]](x)` | 兩個對調，三個以上開選單 |
-| 字串 | `text('床前明月光', { label, max: 12 })` | `"[[prompt]]"` | 直接打字 |
-| 可拿掉的一段 | `snip(true, { label })` | `[[scale\|* head_size ** -0.5]]` | 點一下拿掉／放回，包住整行就是註解掉 |
-| 可按的一段 | `call({ label })` | `[[step\|loss.backward()]]` | 按一下，值加一 |
+```
+[[head]]                         num(16, { min: 4, max: 256, step: 4, label }) 或 { values: [4, 8, 16], label }
+                                 左右拖、方向鍵、滑軌的 − +
+[[on]]                           flag(true, { label })                     點一下 True / False
+F.[[act]](x)                     pick('relu', ['relu', 'tanh'], { label })  兩個就對調，三個以上開選單
+"[[prompt]]"                     text('床前明月光', { label, max: 12 })      直接打字
+[[scale|* head_size ** -0.5]]    snip(true, { label })                     點一下拿掉／放回；包住整行就是註解掉
+[[step|loss.backward()]]         call({ label })                           按一下，值加一
+```
 
 - `label` 是報讀器唸的名字，寫人話，不要寫變數名。
 - `num` 要印得不一樣就給 `show: (v, all) => string`；對數刻度用 `values` 一格一格列。
@@ -104,7 +105,7 @@ export default defineCell({
 - `thumbs/data.ts`：iris、鐵達尼號人數、120 張 MNIST。
 - 新的大資料放 `public/lab/data/`，一份 150KB 以內，在 `run` 裡才 fetch。
 
-調畫面不用開瀏覽器：把繪圖寫成 `export function draw(ctx, w, h, …)`，用 `bin/render-canvas` 直接出圖。canvas 的字體用 `MONO`（數字、程式）、`SANS`（中文大字）。
+調畫面不用開瀏覽器：把繪圖寫成 `export function draw(ctx, w, h, …)`，用 REDESIGN.md 第 4 節的 `render-canvas` 直接出圖。canvas 的字體用 `MONO`（數字、程式）、`SANS`（中文大字）。
 
 ## 規矩
 
@@ -112,7 +113,7 @@ export default defineCell({
 2. Out 一定要跟程式碼算的是同一件事。不能真跑的（要 GPU、要下載模型），先錄好真的輸出，`note` 寫清楚。
 3. 一格只講一件事。可以動的地方 2～5 個；多了就不知道要動哪裡。
 4. 第一屏（1280×800、390×844）要同時看得到程式碼和 Out 的主要變化。
-5. 手機的 Out 另外想：高度、字級（12px 以上）、手指擋住哪裡。
+5. 手機的 Out 另外想：高度、字級（12px 以上）、手指擋住哪裡。平板與小筆電的 Out 大約 560～700px 寬，也看一眼。
 6. `npx vitest run src/lib/lab`：`cells.test.ts` 會自動檢查你的新檔案；自己的公式另外寫測試。
 
 課文（`src/content/lab/<id>.md`）接在格子後面。frontmatter 的 `description` 會印成第一段，內文不要再講一次。

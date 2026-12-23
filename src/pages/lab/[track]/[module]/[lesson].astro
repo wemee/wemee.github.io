@@ -39,7 +39,7 @@ const { Content } = await render(lesson);
   <article data-lesson={lesson.id} data-live={cell ? '' : undefined}>
     <header class:list={{ asks: !!cell }}>
       <h1>{title}</h1>
-      {cell ? <p class="ask">{cell.ask.split(/(?<=[，。？！：])/).map((s) => <span>{s}</span>)}</p> : <p class="lead">{description}</p>}
+      {cell ? <p class="ask">{cell.ask}</p> : <p class="lead">{description}</p>}
     </header>
 
     {cell ? (
@@ -96,8 +96,6 @@ const { Content } = await render(lesson);
   .asks { padding: 0 0 20px var(--prompt); }
   .asks h1 { font-size: 17px; font-weight: 700; color: var(--dim); }
   .ask { margin-top: 2px; font-size: clamp(27px, 3.1vw, 40px); font-weight: 900; line-height: 1.3; color: var(--white); text-wrap: balance; }
-  /* 只在標點後面換行，不要把一個詞拆開 */
-  .ask span { display: inline-block; }
   .gh { padding: 0 12px; }
 
   .first { display: grid; grid-template-columns: var(--prompt) minmax(0, 860px); }
@@ -124,6 +122,8 @@ const { Content } = await render(lesson);
 
   @media (max-width: 1023px) {
     .gh { display: none; }
+    header { padding-top: 24px; }
+    .asks { padding-top: 18px; }
   }
   @media (max-width: 719px) {
     header { padding: 20px 0 22px; }
