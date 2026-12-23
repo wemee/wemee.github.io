@@ -459,6 +459,10 @@ const rows = [
     dl { margin: 8px 0 10px; }
     dl div { padding: 3px 0; }
   }
+  @media (max-width: 374px) {
+    dl div { grid-template-columns: 70px 1fr; }
+    dd { font-size: 17px; }
+  }
   /* 手機橫著拿：左右下角各一顆，拾獲單攤成兩欄 */
   @media (max-height: 520px) and (min-aspect-ratio: 11/8) {
     .stage { min-height: 320px; }

@@ -368,8 +368,8 @@ export class StairsGame {
     const near = you.x + (you.x > 200 ? -104 : 104);
     const { row } = you.last!;
     const around = [row - 1, row].filter((n) => n >= 0).flatMap((n) => this.building.row(n)).map((b) => boardRect(b, t));
-    const x = clearX(near, you.y - 62, 128, 60, around, you);
-    this.pop({ x, y: you.y - 38, text: '好險', note: `離玻璃 ${cm} 公分`, size: 44, color: '#e2321f', loud: true, life: 1.3 });
+    const x = clearX(near, you.y - 70, 128, 66, around, you);
+    this.pop({ x, y: you.y - 45, text: '好險', note: `離玻璃 ${cm} 公分`, size: 44, color: '#e2321f', loud: true, life: 1.3 });
     this.bits.burst({ x: you.x, y: you.y - 24, count: 14, speed: [90, 230], drag: 3, size: [2, 5], color: ['#ffc61a', '#fffbe9', '#e2321f'], life: [0.3, 0.6] });
   }
 

@@ -26,7 +26,7 @@ const BELT = 1.7;
 const BOX_STEPS = 24;
 const SAFE_STEPS = 55;
 /** 頭離玻璃尖這麼近還沒被刺到，落地時算「好險」 */
-export const CLOSE = 34;
+export const CLOSE = 40;
 
 export const DAMAGE = { glass: 4, cactus: 3, fall: 5 } as const;
 export type Cause = keyof typeof DAMAGE;

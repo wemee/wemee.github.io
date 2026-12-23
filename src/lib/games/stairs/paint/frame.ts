@@ -35,7 +35,7 @@ export interface Pop {
   age: number;
   /** y 是離畫面頂端多遠，不跟著樓梯捲走 */
   pinned?: boolean;
-  /** 招牌字，粗的，像蓋章；不給就是手寫，會往上飄 */
+  /** 招牌字，寫在牆上，像蓋章；不給就是誰說的話，手寫在泡泡裡 */
   loud?: boolean;
   size: number;
   color: string;
@@ -115,7 +115,8 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
     if (m.slipper) lostSlipper(p, x - 16, y + 27, -0.5, 1.05);
   }
 
-  for (const pop of f.pops) popup(p, pop, f.cam);
+  // 大字寫在牆上，人和踏板都在它前面
+  for (const pop of f.pops) if (pop.loud) shouted(p, pop);
 
   for (const row of rows) {
     f.building.row(row).forEach((b, i) => {
@@ -131,6 +132,7 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
     else p.at(who.x, who.y, () => draw(p, who.look), { alpha: who.alpha, scale: SIZE });
   }
   f.front?.(p);
+  for (const pop of f.pops) if (!pop.loud) spoken(p, pop, f.cam);
 
   // 天花板
   const sag = f.building.sag(f.t);
@@ -150,26 +152,51 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
   p.box(0, floor - 70, 400, 70 + Math.max(0, f.depth - FIELD), p.fade(floor - 70, floor + 10, 'rgba(29,24,41,0)', 'rgba(29,24,41,.55)'));
 }
 
-function popup({ g }: Pen, pop: Pop, cam: number) {
-  const rise = pop.loud ? 0 : 1 - (1 - Math.min(pop.age * 2.4, 1)) ** 3;
+/** 誰說的話：有底色的泡泡，飄到告示前面也讀得到。pinned 的是整棟樓在講，沒有尾巴 */
+function spoken(p: Pen, pop: Pop, cam: number) {
+  const { g } = p;
+  const grow = 1 - (1 - Math.min(pop.age * 8, 1)) ** 3;
+  g.save();
+  g.globalAlpha = Math.min(1, (1 - pop.age) * 5);
+  g.font = HAND.replace('{}', String(pop.size));
+  const w = g.measureText(pop.text).width + 20;
+  const h = pop.size + 13;
+  const x = Math.min(Math.max(pop.x, w / 2 + 6), 394 - w / 2);
+  g.translate(x, pop.y + (pop.pinned ? cam : 0));
+  g.scale(0.6 + grow * 0.4, 0.6 + grow * 0.4);
+  p.box(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, INK, 9);
+  if (!pop.pinned) {
+    const tip = Math.min(Math.max(pop.x - x, 16 - w / 2), w / 2 - 16);
+    p.poly(INK, tip - 8, h / 2 - 1, tip + 8, h / 2 - 1, tip, h / 2 + 11);
+    p.box(-w / 2, -h / 2, w, h, '#fffbe9', 7);
+    p.poly('#fffbe9', tip - 5, h / 2 - 1, tip + 5, h / 2 - 1, tip, h / 2 + 7);
+  } else {
+    p.box(-w / 2, -h / 2, w, h, '#fffbe9', 7);
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = pop.color;
+  g.fillText(pop.text, 0, 1);
+  g.restore();
+}
+
+function shouted({ g }: Pen, pop: Pop) {
   g.save();
   g.globalAlpha = Math.min(1, (1 - pop.age) * 3);
-  g.font = (pop.loud ? SIGN : HAND).replace('{}', String(pop.size));
+  g.font = SIGN.replace('{}', String(pop.size));
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  const w = g.measureText(pop.text).width / 2;
-  g.translate(Math.min(Math.max(pop.x, w + 12), 388 - w), pop.y - rise * 26 + (pop.pinned ? cam : 0));
-  if (pop.loud) {
-    // 蓋章一樣重重落下，歪一點
-    const press = 1 + Math.max(0, 1 - pop.age * 9) * 0.7;
-    g.rotate(-0.06);
-    g.scale(press, press);
-    g.lineWidth = pop.size * 0.34;
-    g.strokeStyle = INK;
-    g.strokeText(pop.text, 0, 0);
-  }
-  g.lineWidth = pop.size * (pop.loud ? 0.17 : 0.28);
+  // 蓋章一樣重重落下，歪一點。連描邊都不出樓梯間
+  const press = 1 + Math.max(0, 1 - pop.age * 9) * 0.35;
+  const w = (g.measureText(pop.text).width / 2 + pop.size * 0.17 + 4) * press;
+  g.translate(Math.min(Math.max(pop.x, w), 400 - w), pop.y);
+  g.rotate(-0.06);
+  g.scale(press, press);
+  g.lineWidth = pop.size * 0.34;
+  g.strokeStyle = INK;
+  g.strokeText(pop.text, 0, 0);
+  g.lineWidth = pop.size * 0.17;
   g.strokeStyle = '#fffbe9';
   g.strokeText(pop.text, 0, 0);
   g.fillStyle = pop.color;
