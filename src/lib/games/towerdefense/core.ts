@@ -5,8 +5,8 @@
  */
 import { createRng, type Rng } from '@/lib/kit/rng';
 import {
-  ANTS, ARC, BREAK_SECONDS, BURN, CHAIN_SECONDS, EDGE, FALL_SECONDS, FAN_HALF_ANGLE, FIRST_BREAK_SECONDS,
-  GECKO, HAND, HOP_SECONDS, ITEMS, NIBBLE_SECONDS, SALT_SPLASH, SELL_RATE, SETTLE_SECONDS, SLIPPER,
+  ANTS, ARC, BELLOWS, BREAK_SECONDS, BURN, CHAIN_SECONDS, EDGE, FALL_SECONDS, FAN_HALF_ANGLE, FEAST, FIRST_BREAK_SECONDS,
+  GECKO, HAND, HOP_SECONDS, ITEMS, NIBBLE_SECONDS, PATIENCE, RECIPES, SALT_SPLASH, SELL_RATE, SETTLE_SECONDS, SLIPPER,
   SOY_SLOW, START_COINS, WET_BONUS, WET_SECONDS, makeLayout, toughness, type Layout,
 } from './config';
 import { Nav, turn } from './nav';
@@ -314,7 +314,7 @@ export class TowerDefense {
     const ant: Ant = {
       id: this.ids++, kind, gate, state: 'in', hp: fallen?.hp ?? max, max,
       x: g.x - g.n.y * side, y: g.y + g.n.x * side, px: 0, py: 0,
-      a: Math.atan2(-g.n.y, -g.n.x), vx: 0, vy: 0, wetUntil: 0, puddle: 0, burnUntil: 0, burnDps: 0,
+      a: Math.atan2(-g.n.y, -g.n.x), vx: 0, vy: 0, wetUntil: 0, puddle: 0, burnUntil: 0, burnDps: 0, fanned: false,
       timer: 0, target: -1, fedUntil: 0, carry: [], walked: this.rng.range(0, 40), flying: false,
       // 每摔一次就更吹不動，不然一隻螞蟻配一台電風扇可以玩到天荒地老
       helmet: !!fallen, loose: fallen ? fallen.loose * 0.5 : 1,
@@ -584,20 +584,21 @@ export class TowerDefense {
   private burn(dt: number) {
     for (const ant of [...this.ants]) {
       if (this.time >= ant.burnUntil) continue;
-      this.hurt(ant, ant.burnDps * (ant.puddle ? WET_BONUS.burn : 1) * dt, 'burn', false);
+      this.hurt(ant, ant.burnDps * (ant.puddle ? WET_BONUS.burn : 1) * (ant.fanned ? BELLOWS.heat : 1) * (this.seat(ant) ? FEAST.burn : 1) * dt, 'burn', false);
       if (ant.hp <= 0) continue;
       // 一隻傳一隻
       for (const other of this.ants) {
         if (other.burnUntil > 0 && this.time < other.burnUntil + 1.5) continue;
-        if (dist(ant, other) < BURN.reach + ANTS[other.kind].r * 0.5) this.ignite(other, ant.burnDps, BURN.seconds * 0.8);
+        if (dist(ant, other) < (ant.fanned ? BELLOWS.reach : BURN.reach) + ANTS[other.kind].r * 0.5) this.ignite(other, ant.burnDps, BURN.seconds * 0.8, ant.fanned);
       }
     }
   }
 
-  private ignite(ant: Ant, dps: number, seconds: number) {
+  private ignite(ant: Ant, dps: number, seconds: number, fanned = false) {
     if (ant.kind === 'fire' || ant.flying) return;
     ant.burnUntil = this.time + seconds;
     ant.burnDps = dps;
+    ant.fanned = fanned;
     this.emit({ type: 'ignite', ant });
     if (ant.puddle && this.crowd((a) => a.puddle > 0 && this.time < a.burnUntil, 3)) this.cook('sizzle', ant);
     if (ant.state === 'nibble' && this.crowd((a) => a.state === 'nibble' && this.time < a.burnUntil, 3)) this.cook('hotpot', ant);
@@ -760,21 +761,23 @@ export class TowerDefense {
       item.eager = -1;
       return;
     }
-    if (item.eager < 0) item.eager = this.time;
-    const waited = this.time - item.eager;
-    // 等一等，人多再電；等太久就先電再說
-    if (waited < 1.1 && !(reach.length >= 5 && waited > 0.35)) return;
-    item.eager = -1;
+    if (!this.patient(item, reach.length, PATIENCE.zapper)) return;
     item.cool = every!;
 
     const group = (a: Ant) => (a.puddle ? this.puddles.get(a.puddle)! : 0);
     const wet = (a: Ant) => this.time < a.wetUntil;
+    // 誰圍著哪一份糖
+    const seat = new Map<Ant, number>();
+    for (const a of this.ants) {
+      const at = this.seat(a);
+      if (at) seat.set(a, at);
+    }
+    const tied = (a: Ant, b: Ant) => (!!a.puddle && group(a) === group(b)) || (seat.has(a) && seat.get(a) === seat.get(b));
     let first = reach[0];
     let bestScore = -1;
     for (const a of reach) {
-      const g = group(a);
       let score = 0;
-      for (const o of this.ants) if (g ? group(o) === g : dist(a, o) < ARC.reach) score++;
+      for (const o of this.ants) if (tied(a, o) || dist(a, o) < ARC.reach) score++;
       if (score > bestScore || (score === bestScore && dist(a, item) < dist(first, item))) {
         bestScore = score;
         first = a;
@@ -789,8 +792,7 @@ export class TowerDefense {
     const offer = (from: Ant) => {
       for (const a of left) {
         const d = dist(a, from);
-        const g = group(a);
-        const free = (g && g === group(from)) || (wet(a) && wet(from) && d < ARC.reach * 1.8);
+        const free = tied(a, from) || (wet(a) && wet(from) && d < ARC.reach * 1.8);
         if (!free && d > ARC.reach) continue;
         const cost = free ? d : d + 1000;
         const seen = near.get(a);
@@ -811,7 +813,7 @@ export class TowerDefense {
 
     const hop = Math.min(HOP_SECONDS, 1.1 / links.length);
     const soaked = links.filter((l) => l.ant.puddle).length;
-    const guests = links.filter((l) => l.ant.state === 'nibble' || l.ant.state === 'lured').length;
+    const guests = links.filter((l) => seat.has(l.ant)).length;
     links.forEach(({ ant, from }, n) => {
       const start = { x: from.x, y: from.y };
       this.hits.push({
@@ -820,21 +822,42 @@ export class TowerDefense {
           if (ant.hp <= 0 || !this.ants.includes(ant)) return;
           const isWet = wet(ant);
           this.emit({ type: 'zap', from: n ? start : item, to: { x: ant.x, y: ant.y }, n, total: links.length, wet: isWet, item, ant: ant.id });
-          this.hurt(ant, damage! * (isWet ? WET_BONUS.zap : 1), 'zap');
+          this.hurt(ant, damage! * Math.max(isWet ? WET_BONUS.zap : 1, seat.has(ant) ? FEAST.zap : 1), 'zap');
         },
       });
     });
-    if (soaked) this.emit({ type: 'live', puddles: [...new Set(links.filter((l) => l.ant.puddle).map((l) => l.ant.puddle))], total: links.length });
+    const lit = links.flatMap(({ ant }) => [ant.puddle, guests >= 3 ? (seat.get(ant) ?? 0) : 0]).filter(Boolean);
+    if (lit.length) this.emit({ type: 'live', items: [...new Set(lit)], total: links.length });
     if (soaked >= 4) this.cook('conduct', first);
     if (guests >= 3) this.cook('trap', first);
+  }
+
+  /** 圍著哪一份糖，0 是沒有 */
+  private seat(ant: Ant): number {
+    if (ant.state !== 'nibble' && ant.state !== 'lured') return 0;
+    const sugar = this.item(ant.target);
+    return sugar && dist(ant, sugar) < ITEMS.sugar.body + FEAST.near ? sugar.id : 0;
+  }
+
+  /** 範圍裡有 n 隻了，該出手了嗎 */
+  private patient(item: Item, n: number, limit: number): boolean {
+    if (item.eager < 0) item.eager = this.time;
+    const waited = this.time - item.eager;
+    if (waited < limit && !(n >= PATIENCE.crowd && waited > 0.35)) return false;
+    item.eager = -1;
+    return true;
   }
 
   private blow(item: Item) {
     const { range, damage, every } = this.tier(item);
     const inside = this.ants.filter((a) => !a.flying && inCone(item, a, range));
-    if (!inside.length) return;
+    if (!inside.length) {
+      item.eager = -1;
+      return;
+    }
+    if (!this.patient(item, inside.length, PATIENCE.fan)) return;
     item.cool = every!;
-    const source = this.items.find((o) => o.kind === 'chili' && this.time >= o.offUntil && inCone(item, o, range));
+    const source = this.items.find((o) => o.kind === 'chili' && this.time >= o.offUntil && (dist(item, o) < RECIPES.bellows.near || inCone(item, o, range)));
     const lit = source ?? inside.find((a) => this.time < a.burnUntil);
     const dps = source ? this.tier(source).damage! : lit ? (lit as Ant).burnDps : 0;
     for (const ant of inside) {
@@ -848,7 +871,7 @@ export class TowerDefense {
         ant.carry = [];
       }
       ant.state = 'in';
-      if (lit) this.ignite(ant, dps, BURN.seconds);
+      if (lit) this.ignite(ant, dps, BURN.seconds, true);
     }
     this.emit({ type: 'gust', item, fire: !!lit });
     if (lit && inside.length >= 3) this.cook('bellows', item);

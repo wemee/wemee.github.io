@@ -16,9 +16,9 @@ const CHECK = 23;
 /** 桌布離桌邊多遠 */
 export const HEM = 17;
 
-export function drawTable(g: Ctx, layout: Layout, view: Rect, scale: number) {
-  const { w, h } = layout;
-  const slab = { x: -12, y: -12, width: w + 24, height: view.y + view.height - -12 + 40 };
+/** rim：木頭比桌子座標 0 再往外多少，要寬到貼得下紙條 */
+export function drawTable(g: Ctx, layout: Layout, view: Rect, scale: number, rim = { x: 12, top: 12 }) {
+  const slab = { x: -rim.x, y: -rim.top, width: layout.w + rim.x * 2, height: view.y + view.height + rim.top + 40 };
   floor(g, view, slab);
   wood(g, slab);
   cloth(g, layout, scale);
@@ -210,7 +210,8 @@ function cloth(g: Ctx, { w, h }: Layout, scale: number) {
 function stitchName(g: Ctx, { w, h }: Layout, scale: number) {
   const wide = w >= h;
   const size = wide ? 104 : 92;
-  const at = wide ? { x: 58, y: h - 74 } : { x: w * 0.415, y: 84 };
+  // 直桌的上半張是第一條路，大字「連鎖」會跳在那裡，店名繡在下面
+  const at = wide ? { x: 58, y: h - 74 } : { x: w * 0.1, y: h * 0.76 };
   const k = scale * 1.2;
   const [c, t] = sheet((size * 2.3) * k, size * 1.4 * k);
   t.scale(k, k);

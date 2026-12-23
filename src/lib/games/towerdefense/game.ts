@@ -6,9 +6,10 @@ import {
   best, createKeys, createLoop, createSpring, debug, fitCanvas, mountMuteButton, onDrag, read, reducedMotion,
   share, sound, write, type DragPoint,
 } from '@/lib/kit';
-import { drawItem, drawSlipper } from './art/items';
-import { FONT } from './art/pen';
+import { paintIcon, type Look } from './art/icon';
+import { FONT, RED } from './art/pen';
 import { Scene, type Placement, type Ui } from './art/scene';
+import { HEM } from './art/table';
 import { createAudio } from './audio';
 import { comboBot, demoTable, type Bot } from './bots';
 import { ITEMS, ITEM_KINDS, RECIPES, RECIPE_IDS, makeLayout } from './config';
@@ -29,7 +30,7 @@ const WHY: Record<Refusal, string> = {
 /** 第一次玩，東西一樣一樣來：清掉第幾波之後才拿出來 */
 const ARRIVES: Partial<Record<ItemKind, number>> = { chili: 1, sugar: 2, fan: 3 };
 const ARRIVAL_NOTE: Partial<Record<ItemKind, string>> = {
-  chili: '辣椒上桌了，跟醬油很合', sugar: '方糖上桌了，請牠們先吃點別的', fan: '電風扇上桌了，火會跟著風跑',
+  chili: '辣椒上桌了，跟醬油很合', sugar: '方糖上桌了，旁邊放支電蚊拍試試', fan: '電風扇上桌了，辣椒擺旁邊，風會帶火',
 };
 const SPEEDS = [1, 2, 3];
 type Grab = ItemKind | 'slipper';
@@ -59,11 +60,11 @@ export function mountTowerDefense(root: HTMLElement) {
 
   const view = fitCanvas($('stage'), { onResize: () => fit() });
   const scene = new Scene();
-  const ui: Ui = { ghost: null, selected: 0, coach: null, fresh: new Set(), calm: reducedMotion() };
+  const ui: Ui = { ghost: null, selected: 0, coach: null, fresh: new Set(), calm: reducedMotion(), known: found, taken: [] };
   let mode: 'demo' | 'play' = 'demo';
   let bot: Bot | null = null;
   let game!: TowerDefense;
-  let place!: Placement;
+  let place: Placement;
   let speed = 1;
   let paused = false;
   let slow = 0;
@@ -88,15 +89,29 @@ export function mountTowerDefense(root: HTMLElement) {
     if (mode === 'demo' && Math.abs(makeLayout(fieldAspect()).w - game.layout.w) > 4) startDemo();
     const { w, h } = game.layout;
     const scale = Math.min(box.width / w, box.height / h);
-    place = {
-      width: view.width, height: view.height, dpr: view.canvas.width / view.width, scale,
-      ox: box.left - stage.left + (box.width - w * scale) / 2,
-      oy: box.top - stage.top + (box.height - h * scale) / 2,
+    const ox = box.left - stage.left + (box.width - w * scale) / 2;
+    const oy = box.top - stage.top + (box.height - h * scale) / 2;
+    // 桌布外面的木頭要寬到貼得下「下一波」的紙條；放不下就到螢幕邊為止
+    const rim = {
+      x: Math.max(Math.min(60, ox - 6) / scale, 12),
+      top: Math.max(Math.min(32, oy - 26) / scale - (HEM - 2), 12),
     };
-    // 桌子沒佔滿寬螢幕時，紙條和零錢要貼著桌邊，不要飄到地板上
-    root.style.setProperty('--side', `${Math.round(place.ox)}px`);
+    place = { width: view.width, height: view.height, dpr: view.canvas.width / view.width, scale, ox, oy, rim };
+    // 桌邊那一排跟桌子一樣寬，不管螢幕多寬
+    root.style.setProperty('--side', `${Math.max(Math.round(ox - rim.x * scale), 0)}px`);
     scene.resize(game, place);
+    paintIcons();
+    ui.taken = covered();
     draw(1, 0);
+  }
+  /** 頁面上的紙條和按鈕蓋住桌子的哪些地方 */
+  function covered() {
+    const stage = view.canvas.getBoundingClientRect();
+    return [noteBtn, pop].filter((el) => el.offsetWidth).map((el) => {
+      const r = el.getBoundingClientRect();
+      const at = toWorld({ x: r.left - stage.left, y: r.top - stage.top });
+      return { x: at.x, y: at.y, width: r.width / place.scale, height: r.height / place.scale };
+    });
   }
   const toWorld = (p: Point): Point => ({ x: (p.x - place.ox) / place.scale, y: (p.y - place.oy) / place.scale });
   const toCss = (p: Point): Point => ({ x: p.x * place.scale + place.ox, y: p.y * place.scale + place.oy });
@@ -295,6 +310,7 @@ export function mountTowerDefense(root: HTMLElement) {
   // ── 頁面上的字和按鈕 ──
 
   let shown = '';
+  let popShown = '';
   let lastCoins = -1;
   function paint(frame = 0) {
     const calling = game.phase === 'break';
@@ -323,7 +339,11 @@ export function mountTowerDefense(root: HTMLElement) {
           b.querySelector('b')!.textContent = game.slippers > 1 ? `×${game.slippers}` : '免費';
         } else {
           const cost = ITEMS[kind].tiers[0].cost;
-          b.classList.toggle('later', mode === 'play' && !available(kind));
+          const later = mode === 'play' && !available(kind);
+          if (b.classList.contains('later') !== later) {
+            b.classList.toggle('later', later);
+            icon(b.querySelector('canvas')!, kind, later ? 'shape' : 'full');
+          }
           b.classList.toggle('poor', mode === 'play' && coins < cost);
         }
         b.setAttribute('aria-pressed', String(armed === kind));
@@ -348,6 +368,11 @@ export function mountTowerDefense(root: HTMLElement) {
       const above = p.y - 74 * place.scale - pop.offsetHeight;
       const y = above > 100 ? above : p.y + 40 * place.scale;
       pop.style.transform = `translate(${Math.round(Math.min(Math.max(p.x, half), view.width - half) - half + 8)}px, ${Math.round(y)}px)`;
+    }
+    const now = `${shown}|${pop.hidden ? '' : pop.style.transform + growBtn.textContent}`;
+    if (place && now !== popShown) {
+      popShown = now;
+      ui.taken = covered();
     }
   }
 
@@ -390,7 +415,7 @@ export function mountTowerDefense(root: HTMLElement) {
       if (game.move(g.id, g.x, g.y)) return true;
     } else if (g.ok && game.place(g.kind, g.x, g.y)) return true;
     audio.nope();
-    scene.say(g.why || '這裡不行', g.x, g.y - 40, 22, '#d6322b');
+    scene.say(g.why || '這裡不行', g.x, g.y - 40, game, { size: 22, color: RED });
     return false;
   }
   function cancel() {
@@ -615,7 +640,7 @@ export function mountTowerDefense(root: HTMLElement) {
   function paintIcons() {
     for (const c of root.parentElement!.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]')) {
       const card = c.closest('[data-recipe]');
-      icon(c, c.dataset.icon as Grab, !!card && !card.hasAttribute('data-found'));
+      icon(c, c.dataset.icon as Grab, card && !card.hasAttribute('data-found') ? 'outline' : c.closest('.later') ? 'shape' : 'full');
     }
   }
   function paintRecipes() {
@@ -633,7 +658,7 @@ export function mountTowerDefense(root: HTMLElement) {
   fit();
   loop.start();
   // 桌布上的字和標籤要等字體到了才會對，到了再重畫一次底圖
-  const words = `防線連鎖珍奶鹽謝謝招待倒了牠飛了噢啪那是蛋糕沒打到少一口拖路上電蚊拍放在旁邊0123456789+！${Object.values(WHY).join('')}${RECIPE_IDS.map((id) => RECIPES[id].name).join('')}`;
+  const words = `防線連鎖珍奶鹽謝謝招待倒了牠飛了噢啪那是蛋糕沒打到少一口拖路上電蚊拍放在旁邊0123456789+！？${Object.values(WHY).join('')}${RECIPE_IDS.map((id) => RECIPES[id].name).join('')}`;
   document.fonts?.load(`40px ${FONT.split(',')[0]}`, words).then(() => {
     fit();
     paintIcons();
@@ -669,32 +694,12 @@ function localStorageNumber(key: string): number {
   return read<number>(key, 0, Number.isFinite);
 }
 
-const ICON: Record<Grab, { s: number; x: number; y: number }> = {
-  soy: { s: 1.45, x: 0, y: 4 }, zapper: { s: 0.92, x: -6, y: 4 }, salt: { s: 1.36, x: 0, y: 17 }, chili: { s: 1.42, x: 0, y: 6 },
-  sugar: { s: 1.3, x: 0, y: 6 }, fan: { s: 1.26, x: 0, y: 19 }, slipper: { s: 1, x: 0, y: 0 },
-};
-/** canvas 比看起來的寬，影子才不會在右邊被切掉 */
-function icon(canvas: HTMLCanvasElement, kind: Grab, unknown = false) {
+/** canvas 比看起來的大，影子才不會在旁邊被切掉 */
+function icon(canvas: HTMLCanvasElement, kind: Grab, look: Look) {
   const w = canvas.clientWidth || 126;
   const h = canvas.clientHeight || 84;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
-  const g = canvas.getContext('2d')!;
-  const k = (h / 84) * dpr;
-  g.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2);
-  const { s, x, y } = ICON[kind];
-  if (kind === 'slipper') drawSlipper(g, 0, 0, 72, 0.5, 5);
-  else drawItem(g, { kind, x, y, level: 0, t: 1.4, scale: s, charge: 1, left: 1, angle: 2.5 });
-  if (!unknown) return;
-  // 還沒湊到的菜，只剪一個格子布的輪廓
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = '#f7d9c6';
-  g.fillRect(-90, -60, 180, 120);
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(214,72,58,.5)';
-  for (let i = -8; i < 8; i++) {
-    g.fillRect(i * 12, -60, 6, 120);
-    g.fillRect(-90, i * 12, 180, 6);
-  }
+  paintIcon(canvas.getContext('2d')!, kind, look);
 }

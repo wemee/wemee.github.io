@@ -22,6 +22,8 @@ export interface ItemPose {
   /** 方糖剩幾成 */
   left?: number;
   id?: number;
+  /** 不畫影子（剪影只要東西本身的形狀） */
+  bare?: boolean;
 }
 
 const GROW = [1, 1.14, 1.3];
@@ -129,7 +131,7 @@ function soy(g: Ctx, p: ItemPose) {
   g.rotate(-0.55);
   g.fillStyle = 'rgba(20,4,8,.4)';
   oval(g, 3, 6, 21, 9);
-  g.fill();
+  if (!p.bare) g.fill();
   const fish = () => {
     g.beginPath();
     g.moveTo(19, -2.5);
@@ -196,7 +198,7 @@ function zapper(g: Ctx, p: ItemPose) {
   g.rotate(0.5);
   g.translate(10, 9);
   g.rotate(-0.5);
-  g.fillStyle = 'rgba(46,18,52,.32)';
+  g.fillStyle = `rgba(46,18,52,${p.bare ? 0 : 0.32})`;
   oval(g, 0, -4, 21, 26);
   g.fill();
   g.fillRect(-4.5, 18, 9, 28);
@@ -288,7 +290,7 @@ function zapper(g: Ctx, p: ItemPose) {
 
 function salt(g: Ctx, p: ItemPose) {
   const act = p.act ?? 0;
-  cast(g, 0, 0, 13.5, 32, 0.3);
+  if (!p.bare) cast(g, 0, 0, 13.5, 32, 0.3);
   g.save();
   const lean = Math.cos(p.aim ?? 0) * act * 0.5;
   g.translate(0, -Math.abs(act) * 5);
@@ -387,7 +389,7 @@ function chili(g: Ctx, p: ItemPose) {
     g.rotate(angle);
     shape();
     g.fillStyle = 'rgba(46,10,30,.32)';
-    g.fill();
+    if (!p.bare) g.fill();
     g.restore();
     shape();
     const skin = g.createLinearGradient(0, -8, 0, 7);
@@ -449,7 +451,7 @@ function sugar(g: Ctx, p: ItemPose) {
   const left = p.left ?? 1;
   g.fillStyle = 'rgba(46,18,52,.28)';
   oval(g, 6, 6, 23, 15);
-  g.fill();
+  if (!p.bare) g.fill();
   // 藍色包裝紙
   g.save();
   g.rotate(-0.2);
@@ -529,7 +531,7 @@ function fan(g: Ctx, p: ItemPose) {
   const a = p.angle ?? 0;
   const act = p.act ?? 0;
   const [dx, dy] = [Math.cos(a), Math.sin(a)];
-  cast(g, 0, 2, 15, 26, 0.28);
+  if (!p.bare) cast(g, 0, 2, 15, 26, 0.28);
   // 底座
   oval(g, 0, 3, 15, 11);
   g.fillStyle = '#3f7f73';

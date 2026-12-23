@@ -3,8 +3,9 @@
  * 2026-12 調好時的中位數（各 7 局）：亂放 7～8 波、只會一招最多 12 波、會組合 21～24 波。
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { casualBot, comboBot, newbieBot, onlyBot, playOut, type Bot, type Result } from './bots';
-import { ITEM_KINDS } from './config';
+import { casualBot, comboBot, newbieBot, onlyBot, playOut, tryKitchen, type Bot, type Result } from './bots';
+import { ITEMS, ITEM_KINDS, RECIPES, RECIPE_IDS } from './config';
+import type { ItemKind } from './types';
 
 const GAMES = 3;
 const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -48,6 +49,17 @@ for (const [name, aspect] of [['桌機的橫桌', 1.95], ['手機的直桌', 0.6
 
     it('再會玩也有輸的一天', () => {
       for (const r of combo) expect(r.wave).toBeLessThan(40);
+    });
+
+    it('六道菜每一道擺對位置，都比花差不多錢只買一種守得住', () => {
+      const good = (kinds: ItemKind[]) => {
+        const leaks = tryKitchen(kinds, { aspect });
+        return leaks[Math.floor(leaks.length / 4)];
+      };
+      const cost = (kinds: ItemKind[]) => kinds.reduce((sum, k) => sum + ITEMS[k].tiers[0].cost, 0);
+      // 同一種買兩份大約就是一道菜的錢；便宜的醬油和方糖買三份
+      const single = Math.min(...ITEM_KINDS.map((k) => good(cost([k, k]) < 40 ? [k, k, k] : [k, k])));
+      for (const id of RECIPE_IDS) expect(good(RECIPES[id].of), RECIPES[id].name).toBeLessThanOrEqual(single * 0.6);
     });
   });
 }

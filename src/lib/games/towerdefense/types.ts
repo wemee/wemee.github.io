@@ -28,7 +28,7 @@ export interface Item extends Point {
   angle: number;
   /** 方糖還剩幾口 */
   bites: number;
-  /** 電蚊拍充飽之後，第一隻走進範圍的時間 */
+  /** 電蚊拍、電風扇可以出手之後，第一隻走進範圍的時間 */
   eager: number;
 }
 
@@ -56,6 +56,8 @@ export interface Ant extends Point {
   puddle: number;
   burnUntil: number;
   burnDps: number;
+  /** 火是被風吹旺的 */
+  fanned: boolean;
   /** 正在咬、正在吃的倒數 */
   timer: number;
   /** 目標：蛋糕第幾塊、方糖 id、蛋糕屑 id，看 state */
@@ -136,7 +138,7 @@ export type GameEvent =
   | { type: 'clear'; n: number; bonus: number }
   | { type: 'place' | 'move' | 'upgrade' | 'sell' | 'ready'; item: Item }
   | { type: 'zap'; from: Point; to: Point; /** 第幾隻、這一串總共幾隻 */ n: number; total: number; wet: boolean; item: Item; ant: number }
-  | { type: 'live'; puddles: number[]; total: number }
+  | { type: 'live'; /** 通電的醬油和方糖 */ items: number[]; total: number }
   | { type: 'charge'; item: Item }
   | { type: 'salt'; item: Item; to: Point }
   | { type: 'saltHit'; at: Point; r: number }

@@ -216,3 +216,36 @@ export function playOut(bot: Bot, options: { seed: string; aspect?: number; maxW
   return { wave: game.wave, minutes: game.time / 60, bestChain: game.stats.bestChain, recipes: game.stats.recipes.size, cake, log };
 }
 
+
+/**
+ * 一個小廚房守不守得住：把 kinds 擺在第一條路旁邊，放 20 隻工蟻過去，數漏掉幾隻。
+ * 隨機試 tries 種擺法，由好到壞排，前四分之一就是「擺對位置」的成績。
+ */
+export function tryKitchen(kinds: ItemKind[], { aspect = 1.95, hardness = 6, tries = 24 } = {}): number[] {
+  const rng = createRng(kinds.join());
+  const leaks: number[] = [];
+  for (let n = 0; n < tries; n++) {
+    const game = new TowerDefense({ aspect, seed: 'kitchen' });
+    game.plan = () => ({ n: hardness, groups: [{ kind: 'worker', count: 20, gate: 0, at: 0, gap: 0.42 }], guest: null });
+    game.coins = 9999;
+    const trail = trailOf(game, 0);
+    const at = trail[Math.floor(trail.length * rng.range(0.35, 0.75))];
+    for (const kind of kinds) {
+      for (let t = 0; t < 60; t++) {
+        const [a, r] = [rng.range(0, Math.PI * 2), rng.range(0, 75)];
+        if (game.place(kind, at.x + Math.cos(a) * r, at.y + Math.sin(a) * r)) break;
+      }
+    }
+    game.wave = hardness - 1;
+    game.callWave();
+    let leaked = 0;
+    while (game.phase === 'wave' && game.time < 90) {
+      game.step(STEP);
+      const lost = game.ants.filter((a) => a.state === 'bite');
+      leaked += lost.length;
+      if (lost.length) game.ants = game.ants.filter((a) => a.state !== 'bite');
+    }
+    leaks.push(leaked);
+  }
+  return leaks.sort((a, b) => a - b);
+}
