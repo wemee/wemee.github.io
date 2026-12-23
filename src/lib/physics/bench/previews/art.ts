@@ -66,6 +66,7 @@ const vents = (x: number, y: number, w: number, rows: number, gap = 8) =>
 /** 面板上真的能轉的旋鈕。位置、大小和 SVG 同一組單位；轉了之後怎樣寫在 screens.ts 的 tune */
 export interface Dial {
   name: string;
+  /** 刻在旋鈕下面的字。由 Knob 自己刻，不要畫進 svg：外殼整片是連結，點到字就離開這一頁了 */
   label: string;
   x: number;
   y: number;
@@ -76,7 +77,7 @@ export interface Dial {
   color?: 'black' | 'red';
 }
 
-type Art = { w: number; h: number; svg: string; /** 撥桿中心與高度 */ switch: { x: number; y: number; size: number }; dials?: Dial[] };
+type Art = { w: number; h: number; svg: string; /** 撥桿中心與高度 */ switch: { x: number; y: number; size: number }; dials?: Dial[]; /** 操作台：旋鈕與撥桿排在一起的那一塊 */ deck?: Box };
 
 export const ART: Record<MachineId, Art> = {
   /* 雙筆條帶記錄器：上面吊著兩個真的擺，下面一捲紙 */
@@ -118,7 +119,7 @@ export const ART: Record<MachineId, Art> = {
         plate(box(11, 14, 378, 234), 5) +
         /* 磁頭座：磁帶從這裡經過 */
         rect(box(164, 116, 72, 32), 4, '#2b2a23') + rect(box(172, 122, 16, 20), 2, '#b9b3a2') + rect(box(192, 122, 16, 20), 2, '#efe9da') + rect(box(212, 122, 16, 20), 2, '#b9b3a2') +
-        well(crt, 9, '#04130e') + engraved(200, 97, '帶速') +
+        well(crt, 9, '#04130e') +
         engraved(crt.x + crt.w * 0.25, 162, '聲音') + engraved(crt.x + crt.w * 0.75, 162, '音高') +
         screw(22, 25, 30, 3.8) + screw(378, 25, 100, 3.8) + screw(378, 237, 10, 3.8);
     })(),
@@ -177,7 +178,7 @@ export const ART: Record<MachineId, Art> = {
 
   /* 大型圓幕：落地的，下面一張斜面操作台 */
   nbody: {
-    w: 430, h: 556, switch: { x: 214, y: 408, size: 60 },
+    w: 430, h: 556, switch: { x: 214, y: 408, size: 60 }, deck: box(30, 366, 370, 88),
     dials: [
       { name: 'pace', label: '快慢', x: 104, y: 400, size: 44, min: 0, max: 10, value: 5 },
       { name: 'tail', label: '尾巴', x: 324, y: 400, size: 44, min: 0, max: 10, value: 7, color: 'red' },
@@ -191,14 +192,13 @@ export const ART: Record<MachineId, Art> = {
         Array.from({ length: 72 }, (_, i) => `<path d="M0 ${-r - 15}V${-r - (i % 6 ? 11 : 6)}" transform="translate(${x} ${y}) rotate(${i * 5})" stroke="${INK}" stroke-width="${i % 6 ? 1.2 : 2.2}"/>`).join('') +
         `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#1b1a15"/><circle cx="${x}" cy="${y}" r="${r}" fill="#03050c"/>` +
         `<path d="M34 366H396L416 452H14Z" fill="${PUTTY}"/><path d="M35 367.4H395" stroke="${HI}" stroke-width="2.6"/><path d="M14 451H416" stroke="${LO}" stroke-width="3"/><path d="M14 453h402v12h-402z" fill="#1f2f3d"/>` +
-        engraved(104, 445, '快慢') + engraved(324, 445, '尾巴') +
         screw(44, 378, 30, 4) + screw(386, 378, 80, 4);
     })(),
   },
 
   /* 空拍交通監看台：左邊俯視，右邊把環剪開攤平，最新的一刻在最下面，舊的往上捲 */
   traffic: {
-    w: 500, h: 478, switch: { x: 250, y: 396, size: 56 },
+    w: 500, h: 478, switch: { x: 250, y: 396, size: 56 }, deck: box(18, 360, 280, 90),
     dials: [
       { name: 'cars', label: '幾台車', x: 74, y: 394, size: 40, min: 10, max: 22, value: 22, color: 'red' },
       { name: 'pace', label: '快轉', x: 166, y: 394, size: 40, min: 1, max: 12, value: 4 },
@@ -209,7 +209,7 @@ export const ART: Record<MachineId, Art> = {
         cabinet(box(0, 0, 500, 462), 14, '#b08a3e') + plate(box(11, 11, 478, 440), 6) +
         well(ring, 14, '#07080a') + well(map, 14, '#07080a') +
         engraved(ring.x + ring.w / 2, 353, '空拍') + engraved(map.x + map.w / 2, 353, '攤平，往下是時間') +
-        engraved(74, 440, '幾台車') + engraved(166, 440, '快轉') + vents(330, 380, 130, 6, 9) +
+        vents(330, 380, 130, 6, 9) +
         screw(22, 440, 150, 4) + screw(478, 440, 45, 4);
     })(),
   },

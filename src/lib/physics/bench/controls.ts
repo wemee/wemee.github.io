@@ -7,6 +7,7 @@
  */
 import { sound } from '@/lib/kit/sound';
 import { onDrag } from '@/lib/kit/input';
+import { reducedMotion } from '@/lib/kit/juice';
 import { angleOf, clamp, ratioOf, snap, SWEEP, valueOf, type KnobRange } from './dial';
 import { find } from './dom';
 
@@ -47,6 +48,7 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
 
   // 抓邊緣是「轉」，抓正中間沒有角度可言，就當成往右往上推
   let ratio = 0;
+  let before = 0;
   let rim = false;
   let angle = 0;
   const where = (p: { x: number; y: number }) => {
@@ -60,8 +62,10 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
       el.dataset.held = '';
       el.focus({ preventScroll: true });
       ratio = ratioOf(range, value);
+      before = value;
       const w = where(p);
-      rim = w.far > 0.42;
+      // 按在下面刻的字上也算抓著，但離軸太遠，用推的比較順
+      rim = w.far > 0.42 && p.y < el.offsetHeight * 1.3;
       angle = w.angle;
     },
     move(p) {
@@ -76,6 +80,12 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
       // 轉過頭最多欠半圈，往回轉才不會覺得卡住
       ratio = clamp(ratio, -0.12, 1.12);
       turn(valueOf(range, ratio));
+    },
+    end(p) {
+      // 只點一下沒有轉：抖一下，看得出這顆是用轉的
+      if (value !== before || Math.hypot(p.x - p.startX, p.y - p.startY) > 6 || reducedMotion()) return;
+      el.querySelector('.spin')?.animate({ rotate: ['0deg', '11deg', '-8deg', '4deg', '0deg'] }, { duration: 340, easing: 'ease-out' });
+      sound.click({ id: 'ph-knob', gap: 18, freq: 2300, gain: 0.06 });
     },
   });
 

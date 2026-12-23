@@ -25,12 +25,14 @@ const at = (n: number) => `calc(${n} * var(--u))`;
       <svg viewBox={`0 0 ${art.w} ${art.h}`} set:html={art.svg} />
       <span class="screen"></span>
     </a>
+    {/* 一排旋鈕和撥桿的操作台不是連結，手指點歪了不會被帶走 */}
+    {art.deck && <div class="deck" style={`left:${at(art.deck.x)};top:${at(art.deck.y)};width:${at(art.deck.w)};height:${at(art.deck.h)}`}></div>}
     <div class="power" style={`left:${at(art.switch.x)};top:${at(art.switch.y)}`}>
       <Toggle id={`power-${id}`} label={`${work.title}的電源`} bare on="" off="" size={at(art.switch.size)} />
     </div>
     {art.dials?.map((d) => (
       <div class="power" style={`left:${at(d.x)};top:${at(d.y)}`}>
-        <Knob id={`${id}-${d.name}`} label={`${work.title}的${d.label}`} bare min={d.min} max={d.max} step={1} value={d.value} color={d.color} size={at(d.size)} />
+        <Knob id={`${id}-${d.name}`} label={`${work.title}的${d.label}`} bare under={d.label} min={d.min} max={d.max} step={1} value={d.value} color={d.color} size={at(d.size)} />
       </div>
     ))}
   </div>
@@ -61,6 +63,7 @@ const at = (n: number) => `calc(${n} * var(--u))`;
   .face svg { width: 100%; height: 100%; max-width: none; overflow: visible; font-family: var(--shell-sans); }
   /* 光暈會超出機殼，畫布四邊多留 30 個單位 */
   .screen { position: absolute; inset: calc(-30 * var(--u)); pointer-events: none; }
+  .deck { position: absolute; }
   .power { position: absolute; transform: translate(-50%, -50%); }
 
   /* 層板前緣的標籤：白卡片插在金屬夾裡 */

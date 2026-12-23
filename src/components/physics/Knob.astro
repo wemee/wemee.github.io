@@ -20,12 +20,14 @@ interface Props extends KnobRange {
   readout?: boolean;
   /** 只剩旋鈕與刻度線，名字和數值不刻出來（旁邊已經有字時），報讀仍然有 */
   bare?: boolean;
+  /** 刻在 bare 旋鈕下面的短字。算旋鈕的一部分：手指按在字上也是抓著它，不會點到底下的東西 */
+  under?: string;
   /** 數值窗顯示幾位小數；不給就照 step */
   digits?: number;
   class?: string;
 }
 
-const { id, label, min, max, step, scale, value, unit = '', marks, size = 76, color = 'black', bare = false, readout = !bare, digits, class: className } = Astro.props;
+const { id, label, min, max, step, scale, value, unit = '', marks, size = 76, color = 'black', bare = false, under, readout = !bare, digits, class: className } = Astro.props;
 const range = { min, max, step, scale };
 const decimals = digits ?? (String(step).split('.')[1]?.length ?? 0);
 const { minor, major } = ticksOf(range, bare ? [] : marks);
@@ -38,7 +40,7 @@ const at = (deg: number, r: number) => {
 // 防滑紋：24 個淺溝
 const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2 ? 49.5 : 46.5).join(' ')).join(' L');
 ---
-<div class:list={['ph-knob', color, { bare }, className]} style={`--d:${typeof size === 'number' ? `${size}px` : size}`} data-ph-knob={id}>
+<div class:list={['ph-knob', color, { bare, named: under }, className]} style={`--d:${typeof size === 'number' ? `${size}px` : size}`} data-ph-knob={id}>
   <span class:list={['ph-engraved name', { sr: bare }]} id={`${id}-label`}>{label}</span>
   <div class="dial">
     <svg class="scale" viewBox="-92 -92 184 184" aria-hidden="true">
@@ -74,6 +76,7 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
         <circle class="edge" r="36" />
         <path class="shine" d="M-29 -18A34 34 0 0 1 8 -33A40 40 0 0 0 -29 -18Z" />
       </svg>
+      {under && <span class="under" aria-hidden="true">{under}</span>}
     </div>
   </div>
   {readout && <output class="ph-num" for={id} data-out>{value.toFixed(decimals)}<i>{unit}</i></output>}
@@ -104,6 +107,22 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
   }
   /* 小旋鈕也要有 44px 的手指範圍 */
   .cap::after { content: ''; position: absolute; inset: min(0px, calc((var(--d) - 48px) / 2)); border-radius: 50%; }
+  /* 下面刻了字的，範圍一直延伸到字的外面 */
+  .named .cap::after { inset: min(0px, calc((var(--d) - 48px) / 2)) min(0px, calc((var(--d) - 58px) / 2)) calc(var(--d) * -0.42 - 18px); border-radius: 14px; }
+  .under {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--d) * 1.42);
+    left: 50%;
+    padding: 8px 5px;
+    transform: translate(-50%, -50%);
+    color: var(--ph-ink);
+    font-size: max(13px, calc(var(--d) * 0.35));
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
   .cap:active { cursor: grabbing; }
   .cap:focus-visible { outline: 3px solid var(--ph-ink); outline-offset: 4px; }
   .cap[data-held]:focus-visible { outline: none; }

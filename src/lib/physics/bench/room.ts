@@ -75,6 +75,12 @@ export function openRoom(root: HTMLElement) {
       },
       setLive: (live) => (screen.live = live),
     };
+    const start = () => {
+      clack(true);
+      machine.flip(true);
+      hum(machine);
+      check();
+    };
     const power = toggle(`power-${id}`, (on) => {
       machine.flip(on);
       if (on) hum(machine);
@@ -90,21 +96,17 @@ export function openRoom(root: HTMLElement) {
         if (machine.wants) {
           spotlight(machine);
           machine.refresh();
-        } else {
-          clack(true);
-          machine.flip(true);
-          hum(machine);
-          check();
-        }
+        } else start();
       });
     }
+    // 關著的機器點哪裡都會開，點在旋鈕或操作台的空隙也一樣。旋鈕的觸控會擋掉 click，所以聽 pointerup
+    const wake = () => powered && !machine.wants && start();
+    for (const dial of el.querySelectorAll('[role="slider"]')) dial.addEventListener('pointerup', wake);
+    el.querySelector('.deck')?.addEventListener('click', wake);
     el.querySelector('.face')!.addEventListener('click', (event) => {
       if (lit() || !powered) return;
       event.preventDefault();
-      clack(true);
-      machine.flip(true);
-      hum(machine);
-      check();
+      start();
     });
     loop.step(0);
     return machine;
