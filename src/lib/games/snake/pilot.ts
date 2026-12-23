@@ -25,6 +25,10 @@ export interface Plan {
   kind: PlanKind;
   /** 接下來要走的格子，不含頭 */
   path: number[];
+  /** 走完 path 之後接著踩的：身體現在還占著，走到的時候尾巴已經讓開了 */
+  beyond: number[];
+  /** 照著走一定不會死。死巷裡會經過水果的不算：吃下去多一節，下一顆又可能掉在路上 */
+  sure: boolean;
 }
 
 const NEIGHBORS: number[][] = Array.from({ length: CELLS }, (_, c) =>
@@ -39,7 +43,8 @@ export class Pilot {
   /** loop[0] 是頭，接著是 free 格空地，再來是尾巴一路接回脖子 */
   private loop: number[] = [];
   private free = 0;
-  private squeezePath: number[] = [];
+  /** 正在走的那條死巷，不含頭；沒有就是空的 */
+  private alley: number[] = [];
   private readonly rng: Rng;
 
   constructor(rng: Rng) {
@@ -51,20 +56,25 @@ export class Pilot {
     const body = board.body();
     if (!this.follow(body) && !this.adopt(body)) {
       const path = this.squeeze(board, body);
-      return path && { kind: 'squeeze', path };
+      if (!path) return null;
+      const beyond = body.slice(1, body.indexOf(path[path.length - 1])).reverse();
+      return { kind: 'squeeze', path, beyond, sure: !path.includes(board.food) };
     }
-    this.squeezePath = [];
+    this.alley = [];
     if (this.loop.length < CELLS) {
       const last = this.finish(board, body);
-      if (last) return { kind: 'cycle', path: last };
+      if (last) return { kind: 'cycle', path: last, beyond: [], sure: true };
       this.complete(body);
       this.flip(board.food, body.length);
     }
     this.shorten(board.food);
+    // 填滿前最後一格走完之後沒有空地，下一步是尾巴
+    const steps = Math.max(this.free, 1);
     return {
       kind: this.loop.length === CELLS ? 'cycle' : 'loop',
-      // 填滿前最後一格走完之後沒有空地，下一步是尾巴
-      path: this.loop.slice(1, Math.max(this.free, 1) + 1),
+      path: this.loop.slice(1, steps + 1),
+      beyond: this.loop.slice(steps + 1),
+      sure: true,
     };
   }
 
@@ -80,13 +90,13 @@ export class Pilot {
   start(loop: readonly number[], length: number) {
     this.loop = [...loop.slice(length - 1), ...loop.slice(0, length - 1)];
     this.free = CELLS - length;
-    this.squeezePath = [];
+    this.alley = [];
   }
 
   /** 蛇被倒帶過，舊的迴路不能再用 */
   forget() {
     this.loop = [];
-    this.squeezePath = [];
+    this.alley = [];
   }
 
   /** 蛇如果照上次的迴路走了一步（或停在原地），把迴路轉過來接著用 */
@@ -276,14 +286,21 @@ export class Pilot {
    * 第 j 節身體在 length − j 步之後離開；踩進剛讓出來的磚，前面就是尾巴，之後就是追尾巴。
    */
   private squeeze(board: Board, body: number[]): number[] | null {
-    if (this.squeezePath.length > 1 && this.squeezePath[0] === body[0]) {
-      this.squeezePath.shift();
-      // 路上吃到水果會多一節，缺口晚一步開，舊的路就作廢
-      if (board.lens[board.at] === board.lens[board.at - 1]) return [...this.squeezePath];
+    const { food } = board;
+    if (this.alley[0] === body[0]) this.alley.shift();
+    // 走到一半的路每次都要重驗：人會走開，路上也可能掉了新的水果。舊路沒清掉，就會把死局說成有救
+    if (!opens(this.alley, body, food)) {
+      // 不吃東西的路說到做到，先找；真的沒有才賭一條會經過水果的
+      this.alley = this.dig(body, food, true) ?? this.dig(body, food, false) ?? [];
     }
+    return this.alley.length ? [...this.alley] : null;
+  }
+
+  private dig(body: number[], food: number, fasting: boolean): number[] | null {
     const index = new Int16Array(CELLS).fill(-1);
     body.forEach((c, i) => (index[c] = i));
     const seen = new Uint8Array(CELLS);
+    if (fasting) seen[food] = 1;
     const path: number[] = [];
     let budget = 6000;
 
@@ -308,16 +325,28 @@ export class Pilot {
       for (const { n } of options) {
         seen[n] = 1;
         path.push(n);
-        if (walk(n, steps + 1, ate + (n === board.food ? 1 : 0))) return true;
+        if (walk(n, steps + 1, ate + (n === food ? 1 : 0))) return true;
         path.pop();
         seen[n] = 0;
       }
       return false;
     };
-    if (!walk(body[0], 0, 0)) return null;
-    this.squeezePath = path;
-    return [...path];
+    return walk(body[0], 0, 0) ? path : null;
   }
+}
+
+/** 這條死巷從頭的位置走過去通不通：中間都是空磚，最後一格踩上去時剛好讓開 */
+function opens(path: readonly number[], body: readonly number[], food: number): boolean {
+  let at = body[0];
+  let ate = 0;
+  for (const [i, c] of path.entries()) {
+    if (!adjacent(at, c)) return false;
+    const j = body.indexOf(c);
+    if (j >= 0) return j > 0 && i + 1 >= body.length - j + ate;
+    if (c === food) ate++;
+    at = c;
+  }
+  return false;
 }
 
 /** 隨機的全盤迴路，用來直接擺出一條養到一半的蛇，不必真的從三節養起 */

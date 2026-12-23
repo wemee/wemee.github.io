@@ -15,6 +15,7 @@ import { Net, drawEyes } from './eyes';
 import { brass, drawSlippers, layer, makeDust, makeFloor, makeLight, put, type Ctx, type Layer, type Layout } from './floor';
 import { drawFruit, type Fruit } from './fruit';
 import { SPAN, decodePath, drawInlay, drawPaving, encodePath, makeKeepsake, pavingSeconds, type Paving } from './keepsake';
+import { Lifeline } from './lifeline';
 import { Pilot, randomLoop } from './pilot';
 import { cicadas, tunes } from './tunes';
 
@@ -67,6 +68,7 @@ export function mountSnake(root: HTMLElement) {
   let onScreen = true;
   let board = new Board(rng);
   const pilot = new Pilot(rng);
+  const lifeline = new Lifeline(rng);
   const net = new Net();
 
   /** 頭走到第幾格；base 是頭現在所在的那格 */
@@ -82,10 +84,12 @@ export function mountSnake(root: HTMLElement) {
   let since = 0;
 
   let route: number[] = [];
+  /** 粉筆畫出來的那一段。給人看的會多畫幾格到尾巴身上，不然只剩一格空地時看不出要往哪鑽 */
+  let marks: number[] = [];
   let chalk = 1;
   let hopeful = true;
-  /** 最後一個還救得回來的步數，死了就倒帶到這裡 */
-  let safeAt = 0;
+  /** 倒帶停在死巷裡：粉筆要留到人走出來，不然只能硬背 */
+  let guiding = false;
   /** 嘴巴已經碰到第幾步的那一格 */
   let bitten = 0;
   let foodAge = 9;
@@ -101,7 +105,11 @@ export function mountSnake(root: HTMLElement) {
 
   /** 從玩家第一次接手開始算 */
   let tally = { own: 0, bot: 0, rewinds: 0, helped: false };
-  let rewind = { from: 0, to: 0, seconds: 1 };
+  /** 第幾節是誰吃出來的。倒帶重吃會蓋掉舊的，戰績才不會多算 */
+  let eaters: Driver[] = [];
+  /** 分享時附的那句話 */
+  let brag = '';
+  let rewind = { from: 0, to: 0, farther: false, seconds: 1 };
   let paving: Paving | null = null;
   let laid = 0;
 
@@ -302,23 +310,26 @@ export function mountSnake(root: HTMLElement) {
       driver = next === 'classic' ? 'human' : 'net';
       net.reset();
     }
-    d = before = base = bitten = safeAt = board.at;
+    d = before = base = bitten = board.at;
+    lifeline.reset();
     intent = board.dir;
     bend = 1;
     committed = false;
     queue = [];
     lumps = [];
-    route = [];
+    route = marks = [];
     chalk = 1;
     foodAge = 0;
     slow = grace = hungry = 0;
     called = -1;
     hopeful = true;
+    guiding = false;
     paving = null;
     laid = 0;
     lamp = -1;
     lightsOff = next === 'eyes';
     tally = { own: 0, bot: 0, rewinds: 0, helped: false };
+    eaters = [];
     sparkle.length = 0;
     juice.clear();
     el.ending.hidden = true;
@@ -362,8 +373,15 @@ export function mountSnake(root: HTMLElement) {
       showInputs();
     } else {
       const plan = pilot.plan(board);
+      lifeline.note(board.at, plan);
       judge(!!plan);
+      if (guiding && plan?.kind !== 'squeeze') {
+        guiding = false;
+        if (plan && driver === 'human') say('你走出來了。', '尾巴又追得到了，跟著它就好。');
+      }
       route = plan?.path ?? [];
+      const fruitAt = route.indexOf(board.food);
+      marks = fruitAt >= 0 ? route.slice(0, fruitAt + 1) : driver === 'human' && plan ? [...route, ...plan.beyond.slice(0, 6)] : route;
       if (driver === 'pilot') {
         intent = plan ? dirBetween(board.head, plan.path[0]) : pilot.next(board);
         return;
@@ -384,7 +402,6 @@ export function mountSnake(root: HTMLElement) {
   }
 
   function judge(ok: boolean) {
-    if (ok) safeAt = board.at;
     if (ok === hopeful) return;
     hopeful = ok;
     if (driver === 'human' && phase === 'run') {
@@ -412,9 +429,8 @@ export function mountSnake(root: HTMLElement) {
         const goal = board.length - 6;
         let to = board.at;
         while (to > board.start && board.lens[to] > goal) to--;
-        safeAt = to;
         say('繞不進去，我自己倒帶。');
-        startRewind();
+        startRewind(to);
       }
     }
   }
@@ -464,7 +480,7 @@ export function mountSnake(root: HTMLElement) {
     const food = visibleFood();
     const near = food >= 0 ? hypotTo(food) : 9;
     gape = damp(gape, near < 1.55 && phase === 'run' ? 1 : 0, near < 1.55 ? 16 : 24, dt);
-    const chalkOn = mode !== 'eyes' && (driver === 'pilot' ? called < 0 : phase === 'hold' && tally.rewinds > 0);
+    const chalkOn = mode !== 'eyes' && (driver === 'pilot' ? called < 0 : guiding || (phase === 'hold' && tally.rewinds > 0));
     chalk = damp(chalk, chalkOn ? 1 : 0, chalkOn ? 9 : 7, dt);
     focus = damp(focus, slow > 0 || (called >= 0 && since0(called) < 9 && driver === 'pilot') ? 1 : 0, 5, dt);
   }
@@ -528,7 +544,7 @@ export function mountSnake(root: HTMLElement) {
     juice.burst({ x: x + 0.5, y: yOf(cell) + 0.5, count: 14, speed: [1.2, 4.6], life: [0.25, 0.6], size: [0.05, 0.13], gravity: 5, drag: 3, color: JUICE[kind] });
     tunes.bite(left, x);
     if (driver === 'human') tally.own++;
-    else if (tally.helped) tally.bot++;
+    if (driver === 'human' || tally.helped) eaters[board.lens[step]] = driver;
     if (!reducedMotion()) loop.freeze(driver === 'human' ? 36 : 0);
 
     if (board.lens[step] === CELLS) {
@@ -578,24 +594,21 @@ export function mountSnake(root: HTMLElement) {
     startRewind();
   }
 
-  function startRewind() {
-    const back = board.at - safeAt;
+  function startRewind(from = board.at) {
+    const { to, farther } = lifeline.back(board, from);
+    const back = board.at - to;
     const wall = board.dead;
-    rewind = { from: d, to: safeAt, seconds: clamp((d - safeAt) / 26, 0.35, 1.5) };
+    rewind = { from: d, to, farther, seconds: clamp((d - to) / 26, 0.35, 1.5) };
     if (tally.helped || driver === 'human') tally.rewinds++;
     tally.helped = true;
     enter('rewind');
-    route = [];
+    guiding = false;
+    route = marks = [];
     lumps = [];
     tunes.rewind(rewind.seconds);
     if (!wall) return;
-    if (driver === 'human') {
-      const first = tally.rewinds === 1 && mode === 'classic';
-      say(
-        back > 0 ? `${back} 步前還有救。` : '這一步本來不用死的。',
-        first ? '倒帶繼續可以，只是不算紀錄。粉筆是我會走的路。' : '粉筆是我會走的路，照不照走隨你。',
-      );
-    } else say('真的沒救，我倒帶。');
+    if (driver === 'human') say(back > 0 ? `${back} 步前還有救。` : '這一步本來不用死的。');
+    else say('真的沒救，我倒帶。');
   }
 
   function rewindUpdate() {
@@ -616,8 +629,19 @@ export function mountSnake(root: HTMLElement) {
       decide();
     } else {
       hold();
+      guiding = pilot.plan(board)?.kind === 'squeeze';
+      say(el.say.textContent!, advice());
     }
     refresh();
+  }
+
+  /** 倒帶停好、粉筆畫出來之後，下面那行小字 */
+  function advice() {
+    if (tally.rewinds === 1 && mode === 'classic') return '倒帶繼續可以，只是不算紀錄。粉筆是我會走的路。';
+    if (rewind.farther) return '那條巷子太窄，這次倒遠一點。粉筆是我會走的路。';
+    // 很多人不知道尾巴正要離開的那格可以踩
+    if (route.length < 3 && marks.length > route.length) return '直接往尾巴身上走，走到的時候它已經讓開了。';
+    return '粉筆是我會走的路，照不照走隨你。';
   }
 
   /** 停住等人按方向 */
@@ -689,7 +713,6 @@ export function mountSnake(root: HTMLElement) {
     queue = [];
     hungry = 0;
     if (phase === 'hold') enter('run');
-    pilot.forget();
     if (!committed) decide();
     say(
       mode === 'eyes' ? '好，我繼續摸黑。' : hopeful ? '好，我來。' : '我盡量。',
@@ -737,8 +760,10 @@ export function mountSnake(root: HTMLElement) {
 
   function finish() {
     enter('done');
-    route = [];
+    route = marks = [];
     tunes.full();
+    tally.own = eaters.filter((who) => who === 'human').length;
+    tally.bot = eaters.filter((who) => who !== 'human').length;
     const mine = tally.own > 0;
     if (mine) {
       const path = encodePath(board.body());
@@ -748,7 +773,10 @@ export function mountSnake(root: HTMLElement) {
       root.dispatchEvent(new CustomEvent('snake:tiles', { detail: save.tiles }));
     }
     el.endTitle.textContent = '滿了。';
-    el.endText.textContent = endingText();
+    el.endText.textContent = mine
+      ? `${record('你', '我')}。你走的這條路燒成了花磚，地板換成你的了。`
+      : '這條是我自己養的。一百塊磚，牠一塊都沒漏。走過的路燒成花磚，拿來鋪地剛好。';
+    brag = `${record('我', '電腦')}。我走的這條路燒成了花磚。`;
     el.again.textContent = mine ? '再養一條' : '換我養一條';
     el.share.hidden = el.below.hidden = !mine;
     el.shareNote.textContent = '';
@@ -757,14 +785,14 @@ export function mountSnake(root: HTMLElement) {
     refresh();
   }
 
-  function endingText() {
-    const { own, bot, rewinds } = tally;
-    if (!own) return '這條是我自己養的。一百塊磚，牠一塊都沒漏。走過的路燒成花磚，拿來鋪地剛好。';
-    const parts = [mode === 'classic' ? `從三節到一百節，${own} 顆是你自己吃的` : `最後 ${own + bot} 顆，你吃了 ${own} 顆`];
-    if (bot) parts.push(`我幫你吃了 ${bot} 顆`);
+  /** 這一局的戰績。畫面上是電腦在說話，分享出去是玩家自己在說 */
+  function record(me: string, bot: string) {
+    const { own, bot: given, rewinds } = tally;
+    const parts = [mode === 'classic' ? `從三節到一百節，${own} 顆是${me}自己吃的` : `最後 ${own + given} 顆，${me}吃了 ${own} 顆`];
+    if (given) parts.push(`${bot}幫${me}吃了 ${given} 顆`);
     if (rewinds) parts.push(`倒帶 ${rewinds} 次`);
-    if (!bot && !rewinds) parts.push('沒有倒帶，也沒有找我');
-    return `${parts.join('，')}。你走的這條路燒成了花磚，地板換成你的了。`;
+    if (!given && !rewinds) parts.push(`沒有倒帶，也沒有找${bot}`);
+    return parts.join('，');
   }
 
   function preparePaving(body = board.body()) {
@@ -816,6 +844,8 @@ export function mountSnake(root: HTMLElement) {
     preparePaving(body);
     el.endTitle.textContent = '你鋪的。';
     el.endText.textContent = '這條路是你走出來的。';
+    // 收藏裡只有路線，沒有當時的戰績
+    brag = '這條路是我走出來的。';
     el.again.textContent = '再養一條';
     el.share.hidden = el.below.hidden = false;
     el.shareNote.textContent = '';
@@ -913,10 +943,8 @@ export function mountSnake(root: HTMLElement) {
   function drawWorld(ctx: Ctx, at: number) {
     const pose = poseOf(at);
     const food = visibleFood();
-    if (chalk > 0.02 && route.length) {
-      const end = route.indexOf(board.food);
-      drawChalk(ctx, pose, route.slice(0, clamp(end < 0 ? route.length : end + 1, 1, 34)), chalk);
-    }
+    const drawRoute = () => chalk > 0.02 && drawChalk(ctx, pose, marks.slice(0, 34), chalk);
+    if (driver === 'pilot') drawRoute();
     for (const s of sparkle) star(ctx, s.x, s.y, s.age / 0.7);
     if (food >= 0) {
       const drop = clamp(foodAge / 0.36, 0, 1);
@@ -929,6 +957,8 @@ export function mountSnake(root: HTMLElement) {
       ctx.restore();
     }
     drawSnake(ctx, pose, lumps, lookNow(), skin);
+    // 給人看的要畫在蛇身上面，才看得出要從哪裡鑽過去
+    if (driver === 'human') drawRoute();
     if (phase === 'done') {
       // 填滿的那一刻，一道光從頭跑到尾
       const run = since / 1.3;
@@ -1081,7 +1111,7 @@ export function mountSnake(root: HTMLElement) {
   el.share.addEventListener('click', async () => {
     const name = 'snake-floor.png';
     const result = touch
-      ? await shareCanvas(postcard(), { name, text: `${endingText()} https://wemee.github.io/game/snake/` })
+      ? await shareCanvas(postcard(), { name, text: `${brag} https://wemee.github.io/game/snake/` })
       : await download(postcard(), name);
     el.shareNote.textContent = result === 'downloaded' ? '存好了。' : result === 'failed' ? '存不下來，截圖吧。' : '';
   });

@@ -5,8 +5,9 @@ import { createRng } from '@/lib/kit/rng';
 import { Board, neighbor, xOf, yOf, type Dir } from './board';
 import { Net } from './eyes';
 import { Pilot, randomLoop } from './pilot';
+import { rescues } from './testkit';
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 180_000 });
 
 const DIRS: Dir[] = [0, 1, 2, 3];
 
@@ -60,6 +61,15 @@ describe('電腦', () => {
     }
     expect(hopeful).toBeGreaterThan(50);
     expect(full / hopeful).toBeGreaterThan(0.96);
+  });
+
+  test('死了幾百次，倒回去的地方每次都有路，還給電腦就不會再死', () => {
+    for (const mode of ['floor', 'classic'] as const) {
+      const { deaths, hopeless, computerDeaths } = rescues(mode, mode === 'floor' ? 120 : 50);
+      expect(deaths).toBeGreaterThan(200);
+      expect(hopeless).toBe(0);
+      expect(computerDeaths).toBe(0);
+    }
   });
 
   test('它說沒救的，窮舉也找不到活路', () => {

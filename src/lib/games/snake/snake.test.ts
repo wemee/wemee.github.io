@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { SnakeGameCore, type SnakeAction } from '@/lib/games/SnakeGameCore';
 import { createRng, type Rng } from '@/lib/kit/rng';
-import { Board, CELLS, SIZE, neighbor, xOf, yOf, type Dir } from './board';
+import { Board, CELLS, SIZE, dirBetween, neighbor, opposite, xOf, yOf, type Dir } from './board';
 import { drawChalk, headEdge, pointAt, spineOf, tailAt, type Pose } from './body';
 import { decodePath, encodePath } from './keepsake';
 import { Pilot, randomLoop } from './pilot';
+import { rescues } from './testkit';
 
 const DIRS: Dir[] = [0, 1, 2, 3];
 
@@ -63,6 +64,59 @@ describe('電腦', () => {
       expect(new Set(loop).size).toBe(CELLS);
       expect(loop.every((c, i) => DIRS.some((d) => neighbor(c, d) === loop[(i + 1) % CELLS]))).toBe(true);
     }
+  });
+});
+
+describe('倒帶', () => {
+  test.each(['floor', 'classic'] as const)('%s：倒回去的地方一定有路，還給電腦就不會再死', (mode) => {
+    const { deaths, hopeless, computerDeaths } = rescues(mode, mode === 'floor' ? 12 : 5);
+    expect(deaths).toBeGreaterThan(20);
+    expect(hopeless).toBe(0);
+    expect(computerDeaths).toBe(0);
+  });
+
+  test('說有救，照著走就真的走得出來。離開死巷繞三步又踩回舊路，也不能拿舊的路來說', () => {
+    let [alleys, detours] = [0, 0];
+    /** 照著電腦給的路走完，活著嗎 */
+    const survives = (board: Board, path: number[]) => {
+      const twin = board.past(board.at);
+      for (const c of path) if (!twin.full) twin.step(dirBetween(twin.head, c));
+      return !twin.dead;
+    };
+    for (let seed = 0; seed < 90 && detours < 40; seed++) {
+      const rng = createRng(`alley${seed}`);
+      const board = new Board(rng, randomLoop(rng).slice(0, 45).reverse());
+      const pilot = new Pilot(rng);
+      for (let i = 0; i < 60; i++) {
+        const plan = pilot.plan(board);
+        if (plan?.sure) expect(survives(board, plan.path)).toBe(true);
+        if (!plan) expect(new Pilot(rng).plan(board)).toBeNull();
+        if (plan?.kind === 'squeeze') {
+          alleys++;
+          // 站在原地再問一次，答案要一樣
+          expect(pilot.plan(board)).toEqual(plan);
+          for (const d of DIRS) for (const side of DIRS) {
+            // 往旁邊、往前、再回來，剛好踩在電腦原本要走的第一格
+            const twin = board.past(board.at);
+            const walker = new Pilot(rng);
+            walker.plan(twin);
+            let now = null;
+            for (const s of [side, d, opposite(side)]) {
+              twin.step(s);
+              if (!twin.dead) now = walker.plan(twin);
+            }
+            if (twin.dead || twin.head !== plan.path[0]) continue;
+            detours++;
+            if (now?.sure) expect(survives(twin, now.path)).toBe(true);
+          }
+        }
+        const ok = DIRS.filter((d) => board.resolve(d) === d && !board.deadly(d));
+        if (!ok.length) break;
+        board.step(rng.pick(ok));
+      }
+    }
+    expect(alleys).toBeGreaterThan(20);
+    expect(detours).toBeGreaterThanOrEqual(40);
   });
 });
 

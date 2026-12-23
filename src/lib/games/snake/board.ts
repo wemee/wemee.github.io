@@ -114,6 +114,13 @@ export class Board {
     return this.full ? 'full' : 'eat';
   }
 
+  /** 第 at 步時的那條蛇，另外一份，拿去試走不會動到現在這條 */
+  past(at: number): Board {
+    const twin = new Board(this.rng, this.body(at));
+    twin.foods[twin.at] = this.foods[at];
+    return twin;
+  }
+
   /** 倒帶到第 at 步 */
   rewind(at: number) {
     this.trail.length = this.lens.length = this.foods.length = at + 1;

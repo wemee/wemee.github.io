@@ -6,6 +6,7 @@
 |---|---|
 | `board.ts` | 規則。和訓練模型用的 `../SnakeGameCore.ts` 逐步相同（測試守著），另外會記下每一步，才能倒帶 |
 | `pilot.ts` | 養蛇的電腦：蛇身永遠壓在一條走遍全盤的迴路上，一邊走一邊改迴路抄近路 |
+| `lifeline.ts` | 死了要倒帶到哪一步：真的站回去問過、照著走一定不會死才算數；同一個洞掉兩次就倒遠一點 |
 | `eyes.ts` | 練出來的模型，以及把它收到的 28 個數字畫出來 |
 | `play.ts` | 誰在開、時間怎麼走、說什麼話、換手與倒帶 |
 | `floor.ts` `body.ts` `fruit.ts` `keepsake.ts` `figures.ts` | 畫地板、蛇、水果、填滿後的花磚、下面的說明圖。都是純函式 |
@@ -30,5 +31,6 @@ uvx --with brotli --from fonttools pyftsubset WDXLLubrifontTC-Regular.ttf \
 
 ## 測試
 
-- `snake.test.ts`（`npm run test`）：規則一致、幾局填滿、蛇身連續、頭和脖子接得起來、存檔。
-- `snake.sim.test.ts`（`npm run test:sim`）：200 局全部填滿、接手殘局的成功率、「沒救了」不會說錯、模型程度沒變。
+- `snake.test.ts`（`npm run test`）：規則一致、幾局填滿、倒帶點有路、蛇身連續、頭和脖子接得起來、存檔。
+- `snake.sim.test.ts`（`npm run test:sim`）：200 局全部填滿、接手殘局的成功率、倒帶幾百次都有路、「沒救了」不會說錯、模型程度沒變。
+- `testkit.ts`：兩支測試共用的「一般人」，會追水果追到死。
