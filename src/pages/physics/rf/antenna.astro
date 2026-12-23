@@ -1,209 +1,185 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
+import RfLayout from '@/layouts/RfLayout.astro';
+import Adjoining from '@/components/rf/Adjoining.astro';
+import Fold from '@/components/rf/Fold.astro';
+import Margin from '@/components/rf/Margin.astro';
+import Radio from '@/components/rf/Radio.astro';
+import { BARE_DB, COUNTS, delayNs, LAMBDA, measure, pattern, ROOF_DB, sinOf, START, toAim, HUT_BEARING, TRICKS, type Row } from '@/lib/rf/lessons/antenna';
 import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/physics.css';
 
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnError: false, output: 'html' });
+const aim = toAim(HUT_BEARING);
+const cm = (START.gap * LAMBDA * 100).toFixed(1);
+const row = (rest: Partial<Row>): Row => ({ ...START, ...rest });
+const f = (x: number | null, n = 1) => (x === null ? '—' : x.toFixed(n).replace('-', '−'));
+
+/** 花瓣圖：圓心是 −20 dB，虛線圈是一根天線往四面八方喊的 0 dB */
+const [FLOOR, ROOM] = [-20, 100];
+const radius = (db: number) => (Math.max(0, db - FLOOR) / 31) * ROOM;
+const petals = (r: Row) => {
+  const at = pattern(r);
+  return Array.from({ length: 721 }, (_, i) => {
+    const a = (i / 360) * Math.PI;
+    const d = radius(20 * Math.log10(at(Math.sin(a)) + 1e-6));
+    return `${i ? 'L' : 'M'}${(Math.sin(a) * d).toFixed(1)} ${(Math.cos(a) * d).toFixed(1)}`;
+  }).join('') + 'Z';
+};
+const [plain, soft, wide] = [row({}), row({ soft: true }), row({ gap: 1 })];
+const FLOWERS = [
+  { row: plain, name: '八根，間距半個波長', say: `亮路寬 ${f(measure(plain).widthDeg)}°，旁邊的小花瓣最亮 ${f(measure(plain).sideDb)} dB。` },
+  { row: soft, name: '兩邊小聲一點', say: `小花瓣壓到 ${f(measure(soft).sideDb)} dB，亮路胖成 ${f(measure(soft).widthDeg)}°。` },
+  { row: wide, name: '間距拉到一個波長', say: '左右兩邊各多出一瓣，和中間一樣大。' },
+];
+const COUNT_ROWS = [1, 2, 4, 8, 16].map((n) => ({ n, ...measure(row({ n })) }));
+const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }));
 ---
-<MathLessonLayout
-  section="rf"
-  slug="antenna"
-  currentPage="physics"
-  seoTitle="天線陣列與波束成形 · 方向圖就是一個傅立葉變換"
-  seoDescription="調整元件數、間距、相位與錐削，即時看極座標輻射場型。孔徑越大波束越窄、邊緣錐削壓低旁瓣、間距超過 λ/2 長出柵瓣 — 全都是同一個傅立葉定理。"
+<RfLayout
+  lesson="antenna"
+  title="天線陣列與波束成形"
+  description="八根天線一根都不用轉，每根晚四分之一奈秒喊，整道電波就換了方向。拖著那條亮路去對準山屋，再把暗縫轉到帳篷上，看波束、旁瓣和柵瓣怎麼來的。"
+  heading={'不要喊大聲，\n喊準一點'}
+  lede="電只剩百分之一，山屋又是鐵皮屋頂。"
+  math
+  glyphs="東西南最晚奈秒柵瓣拖我"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">
-    天線不會放大功率，它只是把能量從你不需要的方向搬到你需要的方向。而「怎麼搬」這件事，數學上就是一次傅立葉變換。
-  </p>
-
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2">
-      <canvas id="ant-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 66vh; min-height: 460px;"></canvas>
-      <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <span class="phy-chip"><span class="dot" style="background: #2aa198"></span>陣列因子（dB）</span>
-        <span class="phy-chip"><span class="dot" style="background: #b58900"></span>指定的波束方向</span>
-        <span class="phy-chip"><span class="dot" style="background: #268bd2"></span>各元件的激發振幅</span>
+  <Fragment slot="left">
+    <div class="close rf-board">
+      <h2>那一排放大看</h2>
+      <canvas id="closeup" aria-hidden="true"></canvas>
+      <p>天線都沒動，只是一根比一根晚喊。前緣連起來是斜的，電波就往斜的那邊走。</p>
+      <div id="score" hidden>
+        <p>不吵醒帳篷的做法</p>
+        <ul>{Object.entries(TRICKS).map(([id, text]) => <li data-trick={id}>{text}</li>)}</ul>
       </div>
     </div>
+  </Fragment>
 
-    <div class="space-y-4">
-      <div class="phy-panel">
-        <div class="head">🎛️ 陣列</div>
-        <div class="body space-y-3">
-          <div>
-            <div class="phy-label"><span>元件數 N</span><span class="val" id="ant-n">8</span></div>
-            <input id="ant-n-slider" type="range" min="1" max="24" step="1" value="8" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>間距 d / λ</span><span class="val" id="ant-d">0.50</span></div>
-            <input id="ant-d-slider" type="range" min="0.1" max="1.5" step="0.01" value="0.5" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>波束指向</span><span class="val" id="ant-steer">0°</span></div>
-            <input id="ant-steer-slider" type="range" min="-80" max="80" step="1" value="0" class="phy-slider" />
-          </div>
-        </div>
-      </div>
+  <Fragment slot="right">
+    <Margin>
+      <li><i class="wave"></i>越粗，那裡越大聲</li>
+      <li><i class="big"></i>天線和波紋放大 400 倍</li>
+    </Margin>
+    <Radio id="radio" knob="一根比一根晚" channels={COUNTS.map(String)} channelNames={COUNTS.map((n) => `${n} 根天線`)}>
+      <button type="button" id="soft" aria-pressed="false">兩邊小聲一點</button>
+    </Radio>
+  </Fragment>
 
-      <div class="phy-panel">
-        <div class="head">🪟 邊緣錐削（視窗函式）</div>
-        <div class="body grid grid-cols-1 gap-2">
-          <button data-taper="uniform" class="phy-btn text-left active">均勻 — 硬邊，旁瓣 −13 dB</button>
-          <button data-taper="hamming" class="phy-btn text-left">漢明窗 — 旁瓣壓到 −33 dB</button>
-          <button data-taper="gaussian" class="phy-btn text-left">高斯 — 旁瓣最低，主瓣最寬</button>
-        </div>
-      </div>
+  <Fold title="總量沒變，只是搬家">
+    <p>八根天線，每根只分到八分之一的電。對準的那個方向，八道波剛好同時到，疊起來是一根天線直接喊的 <strong>8 倍功率</strong>，也就是多 9 dB。別的方向有的先到、有的晚到，互相抵消，就變小聲。</p>
+    <p>繞一整圈加起來，總量和一根天線一模一樣。天線不會變出電，它只是把往旁邊浪費掉的，搬到你要的那一邊。</p>
+    <table class="tab">
+      <thead><tr><th>幾根</th><th>對準的地方多</th><th>亮路多寬</th></tr></thead>
+      <tbody>{COUNT_ROWS.map((r) => <tr><td>{r.n}</td><td>{f(r.peakDb)} dB</td><td>{r.widthDeg === null ? '整圈' : `${f(r.widthDeg)}°`}</td></tr>)}</tbody>
+    </table>
+    <p>根數加倍，多 3 dB，亮路窄一半。要喊得更準，就得排得更長。</p>
+  </Fold>
 
-      <div class="phy-panel">
-        <div class="head">📊 量到的特性</div>
-        <div class="body grid grid-cols-2 gap-2">
-          <div class="phy-tile"><span class="label">主瓣寬度 HPBW</span><span class="value accent-cyan" id="ant-hpbw">—</span></div>
-          <div class="phy-tile"><span class="label">最高旁瓣</span><span class="value accent-yellow" id="ant-sll">—</span></div>
-          <div class="phy-tile"><span class="label">方向性</span><span class="value accent-green" id="ant-dir">—</span></div>
-          <div class="phy-tile"><span class="label">孔徑</span><span class="value" id="ant-ap">—</span></div>
-        </div>
-      </div>
+  <Fold title="0.25 奈秒從哪來">
+    <p>兩根天線隔 {cm} 公分，山屋在正南偏東 {f(aim, 0)} 度。往那個方向走，東邊那根本來就近了 {f(START.gap * LAMBDA * 100 * sinOf(aim))} 公分。讓它等電波走完這段路再喊，也就是晚 {f(delayNs(row({ aim })), 2)} 奈秒，兩道波就會並肩走過去。</p>
+    <div set:html={tex('\\tau = \\frac{d\\,\\sin\\theta}{c}')} />
+    <p>從頭到尾沒有東西在轉。改時間差，電波就換方向；改得夠快，同一排天線可以一下看這裡、一下看那裡。</p>
+  </Fold>
 
-      <div id="ant-warn" class="text-xs font-mono text-accent-red hidden">
-        ⚠ 間距超過 λ/2 的取樣極限，能量被複製到另一個方向 — 這就是柵瓣。
-      </div>
+  <Fold title="花瓣圖" wide>
+    <p>把每個方向有多大聲畫成離圓心多遠，就是一朵花。虛線圈是一根天線的樣子：花瓣伸出去多少，別的地方就縮進來多少。排成一條線的天線前後分不出來，所以背面也有一朵一樣的。</p>
+    <div class="flowers">
+      {FLOWERS.map(({ row: r, name, say }) => (
+        <figure>
+          <svg viewBox="-106 -106 212 212" role="img" aria-label={`${name}：${say}`}>
+            {[-10, 10].map((db) => <circle r={radius(db)} class="ring" />)}
+            <circle r={radius(0)} class="one" />
+            <path d={petals(r)} />
+            {Array.from({ length: 8 }, (_, i) => <circle cx={(i - 3.5) * r.gap * 6} r="1.7" class="mast" />)}
+          </svg>
+          <figcaption><b>{name}</b>{say}</figcaption>
+        </figure>
+      ))}
     </div>
-  </div>
+    <p>最右邊多出來的那兩瓣叫<strong>柵瓣</strong>。隔壁兩根剛好差一整個波長時，差一圈和沒差看起來一樣，天線分不出你要的是哪一邊。間距只要不超過半個波長，轉到哪個角度都不會長出來；正對前方的話，拉到快一個波長才會出事。</p>
+  </Fold>
 
-  <!-- ─────────── Teaching ─────────── -->
-  <section class="mt-12 max-w-3xl mx-auto prose-content">
-    <h2 class="text-2xl font-bold text-base-50 mb-4">📖 一個式子，三個結論</h2>
+  <Fold title="轉過去會變胖">
+    <p>斜著看一排天線，它看起來比較短，亮路就比較寬。八根、半個波長的這一排：</p>
+    <table class="tab">
+      <thead><tr><th>偏離正前方</th><th>亮路多寬</th></tr></thead>
+      <tbody>{TURN_ROWS.map((r) => <tr><td>{r.a}°</td><td>{f(r.widthDeg)}°</td></tr>)}</tbody>
+    </table>
+    <p>45 度以內，除以 cos θ 就很準；轉到 60 度會比那個公式再胖一點。所以真的設備常常擺好幾面，一面顧一個方向。</p>
+  </Fold>
 
-    <div class="space-y-4 text-base-300 leading-relaxed">
-      <p>把 N 個相同的天線排成一直線，間距 d，第 n 個餵進振幅 <span set:html={tex('a_n')} /> 與遞增相位 <span set:html={tex('n\\beta')} />。遠場的合成振幅是：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`AF(\\theta) = \\sum_{n=0}^{N-1} a_n \\, e^{\\,j n (k d \\sin\\theta + \\beta)}, \\qquad k = \\frac{2\\pi}{\\lambda}`, true)} />
-      <p>
-        現在做一個代換：令 <span set:html={tex('u = \\sin\\theta')} />。式子變成
-        <span set:html={tex("\\sum a_n e^{jnkdu}")} /> ——
-        <strong class="text-accent-cyan">這就是把 <span set:html={tex('a_n')} /> 做離散傅立葉變換</strong>，
-        只是「頻率軸」變成了角度。天線的激發分布與它的方向圖，是一對傅立葉變換。
-      </p>
-      <p>認清這件事之後，三個看起來無關的現象就變成同一件事的三種說法：</p>
+  <Fold title="骨子裡是傅立葉">
+    <p>把每根天線的振幅 <span set:html={katex.renderToString('a_n', { output: 'html' })} /> 和晚的量代進去，往 θ 方向的合成是：</p>
+    <div set:html={tex('AF(\\theta)=\\sum_{n=0}^{N-1} a_n\\, e^{\\,j\\,2\\pi n\\frac{d}{\\lambda}(\\sin\\theta-\\sin\\theta_0)}')} />
+    <p>把 sin θ 當成頻率，它就是 <span set:html={katex.renderToString('a_n', { output: 'html' })} /> 的<a href="/math/fourier/">傅立葉變換</a>。排得越長、花瓣越細，和<a href="/physics/uncertainty/">錄音帶剪越短、音高越不準</a>是同一句話；兩邊小聲一點就是訊號處理的加窗；柵瓣就是取樣太疏。</p>
+  </Fold>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">① 孔徑越大，波束越窄</h3>
-      <p>
-        這是 <a href="/physics/uncertainty" class="text-accent-cyan hover:underline">不確定性原理那一頁</a>
-        的 <span set:html={tex('\\Delta x \\cdot \\Delta k \\ge \\tfrac12')} /> 換了個名字。
-        天線是「x 空間」的寬度，波束是「k 空間」的寬度，兩者相乘有下限。實用近似：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\text{HPBW} \\approx 0.886\\,\\frac{\\lambda}{N d} \\ \\text{(rad)}`, true)} />
-      <p>
-        把 N 從 8 拉到 16，孔徑加倍，波束寬度就<strong class="text-base-50">剛好減半</strong>。
-        這也是為什麼衛星地面站的碟型天線那麼大 — 波束要夠窄才對得準。
-      </p>
+  <Fold title="這裡假裝的">
+    <p>稜線到山屋的 LoRa 本來還剩 46 dB。這一課先扣 20 dB（省電，功率剩百分之一），再扣 {ROOF_DB} dB 當鐵皮屋頂。屋頂那個數字是<strong>假設值</strong>，真的要看板子多厚、有沒有開窗。扣完剩 {f(BARE_DB, 0)} dB，一根天線就聽不到了。</p>
+    <p>帳篷裡的人要小聲到十分之一才睡得著，也是我們訂的。波紋和天線放大了四百倍，方向和強弱照真的算，速度放慢很多。天線靠太近會互相影響，這裡沒有算。</p>
+  </Fold>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">② 硬邊會產生旁瓣，錐削可以壓掉</h3>
-      <p>
-        均勻激發等於在孔徑上開一個<strong class="text-base-200">矩形窗</strong>，它的變換是 sinc，
-        第一旁瓣固定在 −13.2 dB，跟 N 無關。把邊緣的元件餵小一點（錐削），
-        旁瓣掉到 −33 dB 甚至更低 — 代價是主瓣變寬、方向性下降。
-      </p>
-      <p>
-        <strong class="text-accent-yellow">這跟不確定性那一頁的「方形波包 vs 高斯波包」是同一個實驗。</strong>
-        那裡稜角讓動量空間長出旁瓣；這裡稜角讓角度空間長出旁瓣。訊號處理管它叫加窗，天線工程管它叫錐削。
-      </p>
+  <Fold title="真的有人這樣做">
+    <p>5G 基地台、看衛星的平板天線、船上和戰機上的雷達，都是一整片小天線在算時間差。產檢的超音波探頭也是，只是喊的是聲音。反過來收訊號也成立：每根收到的先等一下再加起來，就等於把耳朵轉過去。</p>
+  </Fold>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">③ 間距太大會長出柵瓣</h3>
-      <p>
-        陣列是在空間上<strong class="text-base-200">取樣</strong>一個連續孔徑。取樣就有 Nyquist 條件：
-        當 <span set:html={tex('d > \\lambda/2')} />，角度空間就會發生混疊，一個一模一樣的主瓣出現在別的方向。
-        天線工程叫它<strong class="text-base-50">柵瓣（grating lobe）</strong>，訊號處理叫它<strong class="text-base-50">混疊</strong>。
-      </p>
-      <p>精確條件（含波束掃描）：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\frac{d}{\\lambda}\\big(1 + |\\sin\\theta_0|\\big) \\ge 1`, true)} />
+  <Adjoining slot="sheets" here="喊準一點" sheets={[
+    { href: '/math/fourier/', title: '傅立葉畫畫', note: '花瓣圖就是這排天線的傅立葉變換' },
+    { href: '/physics/uncertainty/', title: '不確定性原理', note: '排得越長、束得越細，是同一條規則' },
+  ]} />
+</RfLayout>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">🎯 波束成形：改相位，不動天線</h3>
-      <p>
-        把遞增相位設成 <span set:html={tex('\\beta = -kd\\sin\\theta_0')} />，主瓣就轉到
-        <span set:html={tex('\\theta_0')} />。<strong class="text-base-50">沒有任何機械轉動</strong>，
-        只是每個元件的訊號延遲不同 — 這就是相位陣列（phased array）。
-      </p>
-      <p>
-        但掃描不是免費的：離開正前方之後，陣列在那個方向的<strong class="text-base-200">投影孔徑</strong>變成
-        <span set:html={tex('Nd\\cos\\theta_0')} />，所以波束按 <span set:html={tex('1/\\cos\\theta_0')} /> 變寬。
-        掃到 60° 時波束寬度是正前方的兩倍。
-      </p>
+<style is:global>
+  .rf-mark > svg { max-width: none; }
+  .rf-mark.is-grip::before { bottom: -32px; width: 64px; height: 64px; border-radius: 50%; }
+  .rf-mark .ball { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; fill: #fffaf0; stroke: #2b2f2a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: scale 0.16s; }
+  .rf-mark .ball path { fill: none; stroke: var(--rf-signal); stroke-width: 3.6; }
+  .rf-mark.is-grip:hover .ball, .rf-mark.is-grip.is-held .ball { scale: 1.16; }
+  .rf-mark.is-grip .rf-tag { left: 32px; bottom: -13px; }
+  .rf-mark.is-grip.is-flip .rf-tag { left: auto; right: 32px; }
+  .rf-mark .tent { position: absolute; left: calc(var(--size) * -0.62); bottom: -4px; width: calc(var(--size) * 1.24); }
+  .rf-mark.is-tent .lamp { transition: fill 0.25s; }
+  .rf-mark.is-stretch::before { bottom: -10px; width: 48px; height: 56px; }
+  .rf-mark .pull { position: absolute; left: 10px; top: -30px; width: 36px; fill: none; stroke: #2b2f2a; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 0 #fffaf0); background: #fffaf0; border: 2px solid #2b2f2a; padding: 2px 4px; }
+  .rf-mark.is-stretch:hover .pull { background: #ffc61a; }
+  .rf-margin i.big { background: radial-gradient(circle at 50% 50%, transparent 0 4px, var(--rf-ink) 4px 5.4px, transparent 5.4px) 0 0 / 13px 13px; }
+  .rf-radio #soft { min-height: 44px; border: 0; border-radius: 0.6em; background: #2c2b38; color: #fff6dc; font: 700 15px/1.2 var(--rf-text); box-shadow: 0 3px 0 #0d0c14; }
+  .rf-radio #soft:hover { background: #45435a; }
+  .rf-radio #soft[aria-pressed='true'] { background: #e8590c; color: #1c0a00; }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .rf-right > .rf-radio { grid-row: 4; }
+    .rf-left > .close { grid-row: 5; }
+  }
+</style>
+<style>
+  .close { display: grid; gap: 8px; padding: 12px 14px 14px; }
+  .close canvas { width: 100%; height: 172px; }
+  .close p { font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+  #score { padding-top: 8px; border-top: 1.5px solid var(--rf-line); }
+  #score ul { display: grid; grid-template-columns: 1fr; margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.75; }
+  #score li::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 1.5px solid var(--rf-ink); }
+  #score li.is-done::before { background: var(--rf-ink); }
+  #score li:not(.is-done) { color: var(--rf-soft); }
 
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-      <ol class="list-decimal list-inside space-y-2 ml-2">
-        <li><strong class="text-accent-blue">N = 1</strong>：一個元件沒有方向性，方向圖是一個半圓，方向性 0 dBi。這是所有比較的基準。</li>
-        <li><strong class="text-accent-blue">把 N 從 2 一路推到 24</strong>。波束越來越尖，方向性讀數就是 10log₁₀(N) — N = 8 給 9.03 dBi，N = 16 給 12.04 dBi。<strong class="text-base-50">元件數加倍 = 增益 +3 dB</strong>。</li>
-        <li><strong class="text-accent-blue">N = 8、間距 0.5λ、均勻</strong>：HPBW 約 13°、旁瓣 −13 dB。換成漢明窗：旁瓣掉到 −33 dB，但 HPBW 變成 20°。<strong class="text-base-50">你買不到兩全其美。</strong></li>
-        <li><strong class="text-accent-blue">把間距推到 1.0λ</strong>：正前方以外突然長出第二個一樣高的主瓣。你的訊號有一半送給了錯誤的方向 — 或者更糟，你會從那個方向收到干擾。</li>
-        <li><strong class="text-accent-blue">間距設 0.5λ，把指向從 0° 掃到 60°</strong>。波束轉過去了，但同時變胖 — 13° 變成約 26°，正好是 1/cos60° = 2 倍。</li>
-        <li><strong class="text-accent-blue">間距 0.7λ + 指向 60°</strong>：柵瓣警告亮起。掃描讓混疊條件更容易被觸發。</li>
-      </ol>
+  .tab { width: 100%; max-width: 440px; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .tab th { font: 400 15px/1.4 var(--rf-map-font); text-align: left; }
+  .tab th, .tab td { padding: 7px 0; border-bottom: 1px solid var(--rf-line); }
+  .tab th:not(:first-child), .tab td:not(:first-child) { text-align: right; }
+  .flowers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .flowers figure { margin: 0; }
+  .flowers svg { display: block; width: 100%; }
+  .flowers path { fill: rgb(232 89 12 / 0.24); stroke: var(--rf-signal); stroke-width: 2; stroke-linejoin: round; }
+  .flowers .ring { fill: none; stroke: var(--rf-line); stroke-width: 0.8; }
+  .flowers .one { fill: none; stroke: var(--rf-ink); stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .flowers .mast { fill: var(--rf-ink); }
+  .flowers figcaption { margin-top: 10px; font-size: 15px; line-height: 1.65; text-wrap: pretty; }
+  .flowers b { display: block; font: 400 18px/1.4 var(--rf-map-font); }
+  @media (max-width: 859px) {
+    .flowers { grid-template-columns: 1fr; }
+    .flowers figure { display: grid; grid-template-columns: 46% 1fr; gap: 16px; align-items: center; }
+    .flowers figcaption { margin: 0; }
+  }
+</style>
 
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🧭 誠實的但書</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">這裡畫的是「陣列因子」</strong>，假設每個元件本身是全向的。真實天線的方向圖是陣列因子乘上單一元件的方向圖（pattern multiplication），所以實際場型會被元件本身再修一次。</li>
-        <li><strong class="text-base-50">沒有互耦</strong>。靠得很近的天線會互相影響輸入阻抗與場型，這在 0.5λ 以下相當顯著，是實務上最麻煩的部分之一。</li>
-        <li><strong class="text-base-50">方向性不等於增益</strong>。增益 = 方向性 × 效率，實際天線還要扣掉歐姆損耗與阻抗不匹配。</li>
-        <li><strong class="text-base-50">旁瓣讀數在大角度掃描時不可靠</strong>：主瓣變得太寬，程式用來判定「第一個零點」的方法會提早收手。看正前方附近的數字最準。</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 這東西現在到處都是</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">5G massive MIMO</strong> — 基地台用 64～256 個元件，同時對不同使用者打不同的波束</li>
-        <li><strong class="text-base-50">Starlink 使用者終端</strong> — 那片平板就是相位陣列，靠改相位追衛星，沒有馬達</li>
-        <li><strong class="text-base-50">相位陣列雷達</strong> — 波束可以在微秒內指到別的方向，機械雷達做不到</li>
-        <li><strong class="text-base-50">超音波與醫學影像</strong> — 完全相同的數學，只是換成聲波</li>
-        <li><strong class="text-base-50">電波干涉儀（VLBI）</strong> — 把散佈全球的電波望遠鏡當成一個孔徑，孔徑等於地球直徑</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-      <p>
-        Chapter 1 假設訊號在自由空間裡飛。下一章開始把現實加回來，第一件就是：
-        <strong class="text-base-50">看得到，不代表通得過。</strong>
-      </p>
-    </div>
-  </section>
-
-  <script>
-    import { AntennaArrayScene, type AntennaStats, type Taper } from '@/lib/rf/AntennaArrayScene';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const g = (id: string) => document.getElementById(id)!;
-      const nEl = g('ant-n');
-      const dEl = g('ant-d');
-      const steerEl = g('ant-steer');
-      const hpbwEl = g('ant-hpbw');
-      const sllEl = g('ant-sll');
-      const dirEl = g('ant-dir');
-      const apEl = g('ant-ap');
-      const warnEl = g('ant-warn');
-      const nSlider = g('ant-n-slider') as HTMLInputElement;
-      const dSlider = g('ant-d-slider') as HTMLInputElement;
-      const steerSlider = g('ant-steer-slider') as HTMLInputElement;
-      const taperBtns = document.querySelectorAll<HTMLButtonElement>('[data-taper]');
-
-      function renderStats(s: AntennaStats) {
-        nEl.textContent = String(s.elements);
-        dEl.textContent = s.spacingLambda.toFixed(2);
-        steerEl.textContent = `${s.steerDeg.toFixed(0)}°`;
-        hpbwEl.textContent = s.hpbwDeg === null ? '無主瓣' : `${s.hpbwDeg.toFixed(1)}°`;
-        sllEl.textContent = s.sidelobeDb === null ? '—' : `${s.sidelobeDb.toFixed(1)} dB`;
-        dirEl.textContent = `${s.directivityDbi.toFixed(2)} dBi`;
-        apEl.textContent = `${s.apertureLambda.toFixed(2)} λ`;
-        warnEl.classList.toggle('hidden', !s.gratingLobe);
-        taperBtns.forEach((b) => b.classList.toggle('active', b.dataset.taper === s.taper));
-      }
-
-      const scene = new AntennaArrayScene({ canvasId: 'ant-canvas', onStats: renderStats });
-
-      nSlider.addEventListener('input', () => scene.setElements(Number(nSlider.value)));
-      dSlider.addEventListener('input', () => scene.setSpacing(Number(dSlider.value)));
-      steerSlider.addEventListener('input', () => scene.setSteer(Number(steerSlider.value)));
-      taperBtns.forEach((btn) => btn.addEventListener('click', () => scene.setTaper(btn.dataset.taper as Taper)));
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+<script>
+  import '@/lib/rf/lessons/antenna-page';
+</script>
