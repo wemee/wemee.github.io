@@ -53,8 +53,8 @@ const { id, to = '留守人', class: extra, style } = Astro.props;
   .rf-phone[data-state='failed'] .spin::before { content: '!'; position: absolute; inset: 0; color: #fbfaf6; font: 800 0.8em/1.2em var(--rf-text); text-align: center; font-style: normal; }
   .rf-phone[data-state='sent'] .spin { border: 0; width: 0.5em; height: 0.9em; border-radius: 0; border-right: 0.2em solid currentColor; border-bottom: 0.2em solid currentColor; transform: rotate(42deg) translate(-0.1em, -0.1em); margin-right: 0.25em; }
   @keyframes rf-spin { to { transform: rotate(1turn); } }
-  /* 窄畫面：手機躺平成一條，只留訊號格、訊息、送到沒 */
-  @media (max-width: 859px) {
+  /* 直排：手機躺平成一條，只留訊號格、訊息、送到沒 */
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-phone { width: auto; padding: 0; border-radius: 0; background: #fbfaf6; box-shadow: none; border-top: 1.5px solid var(--rf-ink); }
     .rf-phone .screen { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 0; }
     .rf-phone .service, .rf-phone .to, .rf-phone .reply { display: none; }

@@ -65,7 +65,8 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
       waves: (ctx, v, time) => drawWaves(ctx, v, flat, { time, thick: 6 }),
       draw(ctx, v) {
         const [x, y] = at(v, PLACES.you);
-        const turn = Math.atan2(PLACES.trailhead.y - PLACES.you.y, PLACES.trailhead.x - PLACES.you.x) + 0.12;
+        // 往東南東寫，那個方向沒有地名可以撞
+        const turn = 0.45;
         for (const km of [0.5, 1, 2, 4]) {
           const r = km * v.scale;
           ctx.beginPath();

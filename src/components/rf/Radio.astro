@@ -3,7 +3,8 @@
  * 黃色無線電。旋鈕、螢幕、頻道鍵、發話鍵都由 radio.ts 的 mountRadio() 控制。
  *   <Radio id="radio" knob="頻率" channels={['1', '2', '3']} />
  *   <Radio id="radio" knob="講多慢" push="按住發送" />
- * 尺寸跟著 font-size 走；寬度不夠時自己變成橫的（螢幕在左、旋鈕在右）。
+ * 尺寸跟著 font-size 走，視窗矮就自己縮小；直排時變成橫的（螢幕在左、旋鈕在右）。
+ * 天線的高度算在裡面，上面直接疊圖例也不會壓到。
  * slot 放在旋鈕下面，給額外的鍵或連結用。
  */
 interface Props {
@@ -19,10 +20,11 @@ interface Props {
   class?: string;
 }
 const { id, knob, channels = [], channelNames = [], push, class: extra } = Astro.props;
+const more = Astro.slots.has('default');
 ---
-<div class:list={['rf-radio', extra]} id={id} data-over>
-  <span class="aerial" aria-hidden="true"></span>
-  <div class="body">
+<div class:list={['rf-radio', extra]} id={id}>
+  <span class="aerial" aria-hidden="true" data-over></span>
+  <div class:list={['body', { 'has-keys': push || more }]}>
     <div class="lcd">
       <p class="top"><b class="big"></b><span class="unit"></span><span class="meter" aria-hidden="true">{Array.from({ length: 9 }, () => <i />)}</span></p>
       <p class="said" aria-hidden="true"></p>
@@ -40,12 +42,12 @@ const { id, knob, channels = [], channelNames = [], push, class: extra } = Astro
       <button type="button" class="mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg></button>
     </div>
     {push && <button type="button" class="push">{push}</button>}
-    <slot />
+    {more && <div class="more"><slot /></div>}
   </div>
 </div>
 
 <style is:global>
-  .rf-radio { --body: #ffc61a; --edge: #1c1a2b; position: relative; width: 17em; font-size: 16px; font-family: var(--rf-text); color: var(--edge); user-select: none; -webkit-user-select: none; }
+  .rf-radio { --body: #ffc61a; --edge: #1c1a2b; position: relative; width: 17em; margin-top: 4.4em; font-size: clamp(13px, min(3.1svh - 9.3px, 1.4vw), 16px); font-family: var(--rf-text); color: var(--edge); user-select: none; -webkit-user-select: none; }
   .rf-radio p { margin: 0; }
   .rf-radio .aerial { position: absolute; left: 1.7em; bottom: calc(100% - 1.2em); width: 1.35em; height: 5.6em; border-radius: 0.68em 0.68em 0 0; background: linear-gradient(90deg, #3a3a44, #1a1a20 55%, #0c0c10); }
   .rf-radio .aerial::after { content: ''; position: absolute; inset: auto -0.3em 0; height: 1.9em; background: repeating-linear-gradient(#2a2a32 0 2px, #101014 2px 5px); border-radius: 0.2em; }
@@ -74,7 +76,7 @@ const { id, knob, channels = [], channelNames = [], push, class: extra } = Astro
   .rf-radio .dial { display: grid; grid-template: auto auto / 1fr auto 1fr; justify-items: center; align-items: end; gap: 0.4em; }
   .rf-radio .name { grid-area: 2 / 1 / auto / -1; }
   .rf-radio .grill { align-self: stretch; width: 2.8em; background: radial-gradient(circle, #1c1a2b 0 2.3px, transparent 2.8px) 50% 0 / 9px 9px; }
-  .rf-radio .name { font: 700 0.88em/1 var(--rf-text); letter-spacing: 0.1em; }
+  .rf-radio .name { font: 700 max(12px, 0.88em)/1 var(--rf-text); letter-spacing: 0.1em; }
   .rf-radio .knob {
     --turn: 0deg; position: relative; width: 7.6em; height: 7.6em; border-radius: 50%; cursor: grab; touch-action: none;
     background: repeating-conic-gradient(from var(--turn), #0e0e14 0 5deg, #45444f 5deg 9deg, #26252e 9deg 12deg);
@@ -88,21 +90,26 @@ const { id, knob, channels = [], channelNames = [], push, class: extra } = Astro
   .rf-radio .mute:hover { background: #45435a; }
   .rf-radio .mute .off, .rf-radio .mute[aria-pressed='true'] .loud { display: none; }
   .rf-radio .mute[aria-pressed='true'] .off { display: inline; }
+  .rf-radio .more { display: grid; gap: 0.5em; }
   .rf-radio .push { min-height: 52px; border: 0; border-radius: 0.7em; background: #1c1a2b; color: #fff6dc; font: 700 1.1em var(--rf-text); touch-action: none; box-shadow: 0 4px 0 #000; }
   .rf-radio .push:active, .rf-radio .push.is-down { transform: translateY(3px); box-shadow: 0 1px 0 #000; background: #e8590c; color: #1c0a00; }
   .rf-radio :focus-visible { outline: 3px solid #1c1a2b; outline-offset: 3px; box-shadow: 0 0 0 3px #fffaf0; }
 
-  @media (max-width: 859px) {
-    .rf-radio { width: 100%; }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .rf-radio { width: 100%; margin-top: 0; font-size: 16px; }
     .rf-radio .aerial { display: none; }
-    .rf-radio .body { grid-template-columns: minmax(0, 1fr) auto; gap: 0.7em 1em; border-radius: 0; box-shadow: inset 0 0.18em 0 rgb(255 255 255 / 0.55), 0 -0.25em 0 var(--edge); }
-    .rf-radio .lcd { height: 6.4em; }
+    /* 右欄整欄給旋鈕；左欄螢幕底下是靜音鈕和唯一的那顆鍵；頻道鍵橫跨整排，一顆才夠大 */
+    .rf-radio .body { grid-template: 'lcd lcd knob' auto 'mute more knob' minmax(44px, auto) / 44px minmax(0, 1fr) auto; gap: 11px; border-radius: 0; box-shadow: inset 0 0.18em 0 rgb(255 255 255 / 0.55), 0 -0.25em 0 var(--edge); }
+    .rf-radio .dial { display: contents; }
+    .rf-radio .lcd { grid-area: lcd; height: 6.4em; }
     .rf-radio .said { min-height: 0; -webkit-line-clamp: 2; }
-    .rf-radio .body > * { grid-column: 1; }
-    /* 右邊整欄給旋鈕，靜音鈕收在它下面 */
-    .rf-radio .body > .dial { grid-area: 1 / 2 / span 4 / auto; grid-template: auto auto 1fr / auto; align-content: start; }
-    .rf-radio .name { grid-area: 2 / 1; }
-    .rf-radio .grill { display: none; }
+    .rf-radio .knob { grid-area: knob; align-self: start; }
+    .rf-radio .name { grid-area: knob; place-self: end center; margin-bottom: 2px; }
+    .rf-radio .mute { grid-area: mute; align-self: center; }
+    .rf-radio .grill { grid-area: more; width: auto; }
+    .rf-radio .has-keys .grill { display: none; }
+    .rf-radio .push, .rf-radio .more { grid-area: more; }
+    .rf-radio .channels, .rf-radio .push ~ .more { grid-area: auto; grid-column: 1 / -1; }
   }
   @media (prefers-reduced-motion: reduce) { .rf-radio .lcd { transition: none; } }
 </style>

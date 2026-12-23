@@ -18,9 +18,24 @@ export function finish(slug: LessonSlug, line = ''): void {
   if (!box) return;
   const lesson = lessonOf(slug);
   box.querySelector('.line')!.textContent = [line, lesson.solved].filter(Boolean).join('');
+  if (box.hidden) holdMap(box.closest<HTMLElement>('.rf-stage'));
   box.hidden = false;
   tie(box.querySelector('canvas')!, slug);
   box.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+/** 直排時布條插在地圖和儀器中間。地圖停在原來的高度，不要為了讓位縮水；轉了方向才重算 */
+function holdMap(stage: HTMLElement | null) {
+  const map = stage?.querySelector('.rf-map');
+  if (!stage || !map) return;
+  stage.style.setProperty('--rf-map', `${map.clientHeight}px`);
+  const wide = innerWidth;
+  const free = () => {
+    if (innerWidth === wide) return;
+    stage.style.removeProperty('--rf-map');
+    removeEventListener('resize', free);
+  };
+  addEventListener('resize', free);
 }
 
 /** 在一張 canvas 上綁布條並一直飄；離開畫面就停 */

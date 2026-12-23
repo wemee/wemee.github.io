@@ -54,32 +54,41 @@ import { LESSONS } from '@/lib/rf/map/story';
 
 <style>
   .slice { padding: 8px 10px 14px; }
-  #verdict { min-height: 1.6em; padding: 6px 6px 0; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
-  #record { padding: 4px 6px 0; font-size: 14px; line-height: 1.6; color: var(--rf-soft); }
-  .go { display: grid; place-items: center; min-height: 44px; padding: 4px 10px; background: #1c1a2b; color: #fff6dc; border-radius: 0.5em; font-weight: 700; line-height: 1.35; text-align: center; }
+  /* 兩行的位置先留好，拖人的時候面板才不會一下高一下矮 */
+  #verdict { min-height: calc(3.2em + 6px); padding: 6px 6px 0; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+  #record { padding: 4px 6px 0; font-size: 14px; line-height: 1.6; color: var(--rf-soft); text-wrap: balance; }
+  .go { display: grid; place-items: center; min-height: 44px; padding: 4px 10px; background: #1c1a2b; color: #fff6dc; border-radius: 0.5em; font-weight: 700; font-size: 15px; line-height: 1.3; text-align: center; text-decoration: none; }
   .go:hover { background: #45435a; }
-  .go:not([href]) { background: none; color: inherit; font-weight: 400; font-size: 15px; box-shadow: inset 0 0 0 1.5px rgb(28 26 43 / 0.5); }
+  .go:not([href]) { background: none; color: inherit; font-weight: 400; box-shadow: inset 0 0 0 1.5px rgb(28 26 43 / 0.5); }
+  /* 手機接在剖面圖下面，伸到桌子外面 */
+  :global(.home-phone) { align-self: flex-start; margin: 14px 0 0 34px; font-size: 12px; rotate: -6deg; }
 
-  @media (min-width: 860px) {
-    :global(.is-home .rf-margin) { margin-bottom: auto; }
-    /* 手機放在地圖邊上，下半截伸到桌子外面 */
-    :global(.home-phone) { position: absolute; left: 62px; bottom: -64px; font-size: 12px; rotate: -6deg; }
-  }
-  @media (max-width: 859px) {
-    :global(.is-home) { --rf-dock: 393px; }
-    /* 圖名、地圖、［剖面｜送到沒］、無線電 */
-    :global(.is-home .rf-stage) { display: grid; grid-template: auto auto 30px 64px auto / 37% 1fr; }
-    :global(.is-home .rf-stage > *), :global(.is-home .rf-title), :global(.home-radio) { grid-column: 1 / -1; }
+  /* 矮的視窗（筆電）：先收掉可有可無的字，判決、紀錄、送到沒都要看得到 */
+  @media (max-height: 779px) {
     :global(.is-home .rf-title .lede) { display: none; }
-    /* 圖名已經把那句話說了，手機只留訊號和送到沒 */
-    :global(.home-phone) { grid-area: 3 / 2; }
-    :global(.home-phone .screen) { height: 30px; padding: 4px 14px 0; }
-    :global(.home-phone .bubble) { display: none; }
-    :global(.home-radio) { grid-row: 5; }
+    :global(.home-phone .to) { display: none; }
+    :global(.home-phone .talk) { margin-top: 0.8em; }
+  }
+  @media (max-height: 699px) {
+    :global(.is-home .rf-margin .legend) { display: none; }
+  }
+
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    :global(.is-home .rf-stage) { grid-template: 'title title' auto 'map map' minmax(320px, 1fr) 'cut phone' 30px 'cut verdict' 64px 'radio radio' auto / 37% minmax(0, 1fr); }
+    :global(.is-home .rf-stage > .rf-map) { grid-area: map; }
+    :global(.is-home .rf-left > .rf-title) { grid-area: title; }
+    :global(.is-home .rf-title .lede) { display: none; }
+    :global(.home-radio) { grid-area: radio; }
     .slice { display: contents; }
-    .slice > :global(#profile) { grid-area: 3 / 1 / span 2 / auto; height: 94px; background: #fbfaf6; border-top: 1.5px solid var(--rf-ink); }
-    #verdict { grid-area: 4 / 2; padding: 3px 12px 0 14px; background: #fbfaf6; font-size: 14.5px; line-height: 1.4; }
-    #record { grid-area: 2 / 1 / auto / -1; align-self: end; justify-self: start; z-index: 2; margin: 8px; padding: 4px 10px; background: var(--rf-ink); color: var(--rf-sheet); }
+    .slice > :global(#profile) { grid-area: cut; height: 94px; background: #fbfaf6; border-top: 1.5px solid var(--rf-ink); }
+    #verdict { grid-area: verdict; min-height: 0; padding: 3px 12px 0 14px; background: #fbfaf6; font-size: 14.5px; line-height: 1.4; }
+    /* 疊在地圖下緣，手指點得穿 */
+    #record { grid-area: map; place-self: end start; z-index: 2; margin: 6px; padding: 3px 9px; font-size: 13px; background: var(--rf-ink); color: var(--rf-sheet); pointer-events: none; }
+    /* 圖名已經把那句話說了，手機只留訊號和送到沒 */
+    :global(.home-phone) { grid-area: phone; align-self: stretch; margin: 0; font-size: 16px; rotate: none; }
+    :global(.home-phone .screen) { height: 30px; padding: 4px 14px 0; }
+    :global(.home-phone .talk) { margin-top: 0; }
+    :global(.home-phone .bubble) { display: none; }
   }
 </style>
 

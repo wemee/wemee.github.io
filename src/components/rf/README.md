@@ -26,7 +26,7 @@ import Radio from '@/components/rf/Radio.astro';
   heading={'看得到你，\n怎麼聽不到？'}
 >
   <Fragment slot="left">
-    <div class="rf-board"><Profile id="slice" /><p id="said" role="status"></p></div>
+    <div class="rf-board"><Profile id="slice" height="96px" /><p id="said" role="status"></p></div>
   </Fragment>
   <Fragment slot="right"><Radio id="radio" knob="天線高度" /></Fragment>
 
@@ -74,6 +74,7 @@ import Radio from '@/components/rf/Radio.astro';
 ```
 
 圖名、第幾站、路線條、上一課／下一課、布條面板、分享圖、留言、接著玩，RfLayout 會依 `lesson` 自己放好。
+手機第一屏不用另外寫 CSS：地圖會吃掉剩下的高度。只要顧好放了幾樣東西，每樣多高見下面「第一屏放得下多少」。
 
 ## 故事線（六課的順序）
 
@@ -132,9 +133,40 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
 - `lede`：圖名底下一兩句。`math`：有 KaTeX 才開。
 - `glyphs`：畫在 canvas 上、用地圖字體寫的中文。地圖字體只下載用到的字，標題（h1–h4、`<b>`）和地名自動收，其他要自己補，漏了會變成黑體。
 - slot：`left`（圖名下面）、`right`（靠右下）、`map`（蓋在地圖中間）、預設（地圖背面，放 `Fold`）、`sheets`（`Adjoining`）、`head`。
-- 桌機第一屏＝細條 52＋地圖＋路線條 75。側欄左 336、右邊跟著內容寬，中間留給地圖。
-- 手機（860 以下）由上到下：圖名 → 地圖 → 你放在 left、right 的東西 → 路線條。`--rf-dock` 是「圖名加上地圖以下、要一起留在第一屏」的高度，預設 330px；在頁面裡 `:global(.is-lesson) { --rf-dock: 300px; }` 改成你的，地圖會吃掉剩下的。順序不對就用 `order` 調，圖名是 0、地圖是 1、其他是 3。
-- 蓋在地圖上的面板加 `data-over`，鏡頭會自動避開（圖名、無線電、圖例已經加了）。
+- 兩種排法，自己會換：
+  - **攤開**：面板浮在地圖兩側。左欄 288–336 寬、右邊跟著內容，中間留給地圖。左欄放不下的往下掉出桌子（手機就是這樣放的）。
+  - **直排**：圖名 → 地圖 → 你放在 left、right 的東西 → 路線條。手機是這種，1200 以下的直式畫面（平板）也是。要寫直排的樣式，條件整串照抄，不要只寫 `max-width: 859px`：
+    `@media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) { … }`
+- 後來才冒出來的東西（紀錄、提示）要疊在地圖上就給 `grid-row: 2; align-self: end`，不要讓它自己排，不然會多占一列。
+
+### 第一屏放得下多少
+
+地圖自己吃剩下的高度，不用報數字；剩不到 320px 時它停在 320，後面的東西就被擠出第一屏。
+
+| | 直排，390 寬 | 攤開，1280×800 |
+|---|---|---|
+| 全部能用的 | 844 − 細條 52 = **792**，地圖至少 320，所以**剩 472** | 左欄、右欄各 **621** |
+| 圖名（一行；有站名） | 74，加 `lede` 多 24 | 兩行 149，三行 190，加 `lede` 多 33 |
+| `rf-board` 裡一張 `<Profile height="96px" />` | 117，底下每行字多 27 | 130，每行字多 27 |
+| 同上，`Profile` 用預設的 148px | 169 | 182 |
+| `Phone` | 57 | `font-size` × 25.5（預設 16px 是 408；13px 是 332） |
+| `Radio` 只有旋鈕 | 191 | 374（含天線） |
+| `Radio` 加 `push` | 199 | 437（含天線） |
+| `Radio` 加 `channels` | 再多 55 | 再多 56 |
+| `Margin` | 不顯示 | 86，圖例每項多 25 |
+
+左右欄每兩樣之間再加 18 的空隙。
+
+例：上面那一課在手機上是 74 ＋ 144 ＋ 191 = 409，地圖拿到 383。圖名、`lede`、剖面圖、手機、有發話鍵的無線電全放是 98 ＋ 117 ＋ 57 ＋ 199 = 471，剛好塞滿。再多就要拿掉一樣，或把兩樣排在同一列（首頁把剖面圖和手機並排，看 `index.astro`）。
+視窗更矮時無線電會自己縮小。
+
+### 面板和地圖怎麼相處
+
+放在 `left`、`right` 的每一塊都算面板，不用標記；放在別處但會蓋住地圖的加 `data-over`。地圖會自己：
+
+- 挑一塊空地，讓 `see` 裡的點都看得到。面板後來才出現（布條）或變大，蓋到人的話鏡頭會讓開。
+- 擋住拖曳的人：面板像牆，走不進底下，也走不出圖外。`limit` 在這之後才算，優先於牆。
+- 把會被切到的地名換一邊印，兩邊都放不下就不印；人身上的標籤也會換邊。
 
 ## 地圖
 
@@ -183,9 +215,9 @@ walk.hoursTo(p); walk.pathTo(p);
 
 ## 零件
 
-- **Radio**：`mountRadio(el, { min, max, value, step, turns, show, onTune, onChannel, onPush })` → `.value`、`.turnTo()`、`.say(字, 念的)`、`.meter(0~1)`、`.hearing(true)`（螢幕變橘）、`.channel(i)`。`<Radio push="按住發送">` 會多一顆發話鍵。`style="--body: #d9d4c3"` 換機身顏色。靜音鈕內建。
-- **Phone**：`mountPhone(el)` → `.signal(marginDb)`、`.message('sending' | 'failed' | 'sent')`、`.reply('…')`、`.text('…')`。大小用 `font-size` 調。格數是我們自己訂的（`signalBars`），真的手機每家不一樣，頁面上不要講成標準。手機寬度會自動躺平成一條。
-- **Profile**：`mountProfile(el, { from, to, fresnel, level })` → `.show(sight, 選項)`。山高一千公尺、橄欖球只有二十公尺胖，要看清楚就開 `level`，它把視線拉平，只看上下幾十公尺。手機第一屏放不下就給 `height="96px"`。
+- **Radio**：`mountRadio(el, { min, max, value, step, turns, show, onTune, onChannel, onPush })` → `.value`、`.turnTo()`、`.say(字, 念的)`、`.meter(0~1)`、`.hearing(true)`（螢幕變橘）、`.channel(i)`。`<Radio push="按住發送">` 會多一顆發話鍵。天線的高度算在它自己裡面，上面直接放 Margin 就好，不用留空隙。`style="--body: #d9d4c3"` 換機身顏色。靜音鈕內建。
+- **Phone**：`mountPhone(el)` → `.signal(marginDb)`、`.message('sending' | 'failed' | 'sent')`、`.reply('…')`、`.text('…')`。大小用 `font-size` 調。格數是我們自己訂的（`signalBars`），真的手機每家不一樣，頁面上不要講成標準。直排時會自動躺平成一條。
+- **Profile**：`mountProfile(el, { from, to, fresnel, level })` → `.show(sight, 選項)`。山高一千公尺、橄欖球只有二十公尺胖，要看清楚就開 `level`，它把視線拉平，只看上下幾十公尺。和手機、無線電一起放時給 `height="96px"`。
 - **Margin**：指北針、比例尺、圖例。`onView: (view) => setScale(el, view.scale)`（`margin.ts`）。
 - **Fold**：地圖背面的一摺。`<Fold title="…">`，`wide` 給表格。
 - **Adjoining**：接圖表，放相關連結。舊頁面的延伸連結都要留著（清單在 `src/lib/math/mathSections.ts`）。

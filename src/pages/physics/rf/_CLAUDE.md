@@ -41,6 +41,10 @@ src/lib/rf/*Scene.ts、MeshSim.ts # 舊課程頁的場景；一課翻新完就�
 scripts/rf-check/                # npm run check:rf
 ```
 
+版面有兩種排法（攤開、直排），條件寫在 `RfLayout.astro` 開頭；直排時地圖用 grid 自動吃剩下的高度，
+列的位置都寫死，後來冒出來的東西不會把地圖擠走。地圖知道面板在哪（`view.ts` 的 `frameClear`、`stepOut`，`basemap.ts` 的 `labelPlan`），
+鏡頭、拖曳、地名、標籤都靠它閃開，所以不要在單一頁面裡用寫死的座標避面板。
+
 山是虛構的，地名是訊號的笑話；頁面上要講明。地形損耗用 ITU-R P.526 的 Bullington 法，
 沒算樹林、身體、雨和多路徑，課裡要用就當假設值另外扣並寫出來。
 

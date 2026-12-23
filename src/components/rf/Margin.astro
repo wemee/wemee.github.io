@@ -9,7 +9,7 @@ interface Props {
   class?: string;
 }
 ---
-<div class:list={['rf-margin rf-board', Astro.props.class]} data-over>
+<div class:list={['rf-margin rf-board', Astro.props.class]}>
   <svg class="north" viewBox="0 0 60 60" aria-label="上方是北" role="img">
     <circle cx="30" cy="34" r="19" fill="none" stroke="currentColor" stroke-width="1" />
     {Array.from({ length: 24 }, (_, i) => <path d={`M30 ${i % 6 ? 17 : 19}v${i % 6 ? 2 : 5}`} stroke="currentColor" stroke-width="1" transform={`rotate(${i * 15} 30 34)`} />)}
@@ -21,7 +21,7 @@ interface Props {
 </div>
 
 <style is:global>
-  .rf-margin { display: grid; grid-template-columns: 58px 1fr; gap: 4px 14px; align-items: center; width: 268px; padding: 10px 14px 12px; }
+  .rf-margin { display: grid; grid-template-columns: 58px 1fr; gap: 4px 14px; align-items: center; width: 268px; margin-bottom: auto; padding: 10px 14px 12px; }
   .rf-margin .north { width: 58px; }
   .rf-margin .ruler { display: flex; width: var(--ruler, 100px); height: 7px; border: 1.3px solid var(--rf-ink); }
   .rf-margin .ruler i { flex: 1; } .rf-margin .ruler i:first-child { background: var(--rf-ink); }
@@ -37,5 +37,5 @@ interface Props {
   .rf-margin i.contour { background: linear-gradient(var(--rf-contour), var(--rf-contour)) 0 2px / 100% 1px no-repeat, linear-gradient(var(--rf-contour), var(--rf-contour)) 0 10px / 100% 2px no-repeat; }
   .rf-margin i.water { height: 2.5px; background: #3e7ea6; }
   .rf-margin i.shade { background: #8f93ad; }
-  @media (max-width: 859px) { .rf-margin { display: none; } }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) { .rf-margin { display: none; } }
 </style>
