@@ -80,7 +80,7 @@ const box = '-120 -40 240 280';
 
       <ul>
         {tools.map(({ work, thing, x, y, label }) => (
-          <li style={`--x:${x};--y:${y};--label:${label - y}`}><Hung work={work} thing={thing} /></li>
+          <li style={`--x:${x};--y:${y};--label:${label - y};--long:${thing.h / 40}`}><Hung work={work} thing={thing} /></li>
         ))}
         {/* 手機兩欄會剩一格：牆上本來就會有空鉤子 */}
         <li class="spare" aria-hidden="true">

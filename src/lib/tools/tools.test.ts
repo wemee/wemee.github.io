@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { worksByArea } from '@/data/works';
-import { SPOTS } from '@/components/tools/wall/layout';
+import { CLAUSES, SPOTS } from '@/components/tools/wall/layout';
 import { OUTLINES } from '@/components/tools/wall/outlines';
 import { SHEET, THINGS, shadeOf, silKey } from '@/components/tools/wall/things';
 import { looksLikeScribble } from '@/components/tools/wall/peek';
 import { isStale, pack, unpack } from './handoff';
-import { kindOf, kindOfText, whoTakes, type Kind } from './kinds';
+import { kindOf, kindOfText, maybeTakes, whoTakes, type Kind } from './kinds';
 import { ago, recent, touch } from './recent';
 import { createSwing, isStill, pushSwing, stepSwing } from './swing';
 
@@ -21,6 +21,21 @@ describe('洞洞板', () => {
     for (const { id, x, y, label } of SPOTS) {
       expect([id, Number.isInteger(x), Number.isInteger(y), label % 1]).toEqual([id, true, true, 0.5]);
       expect(y + THINGS[id].h / 40, id).toBeLessThan(label);
+    }
+  });
+
+  it('說明在桌機上排得進兩行，亮起來的那句排得進一行', () => {
+    // 牆上一行放得下 13 個全形字；英數大約是 0.6 個
+    const width = (text: string) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.6 : 1), 0);
+    for (const { id, blurb } of worksByArea('tool')) {
+      const clauses = blurb.split(CLAUSES);
+      const best = Math.min(...clauses.map((_, i) => Math.max(width(clauses.slice(0, i).join('')), width(clauses.slice(i).join('')))));
+      expect(best, `${id} 的 blurb 太長：從標點斷成兩行後，每行不能超過 13 個字`).toBeLessThanOrEqual(13);
+    }
+    for (const kind of ['image', 'heic', 'tiff', 'svg', 'text', 'url', 'number'] as Kind[]) {
+      for (const { id, does } of [...whoTakes(kind, { qr: true, scribble: true, length: 9 }), ...whoTakes(kind)]) {
+        expect(width(does), `${id}：${does}`).toBeLessThanOrEqual(12);
+      }
     }
   });
 
@@ -97,6 +112,15 @@ describe('kinds：這個東西誰會處理', () => {
     expect(takers('image', { qr: false })).toEqual(['image-lab', 'id-photo']);
     expect(takers('image', { qr: false, scribble: true })).toContain('digit-recognition');
     expect(takers('other')).toEqual([]);
+  });
+
+  it('還拖在手上：瀏覽器說多少就猜多少', () => {
+    const maybe = (...types: string[]) => maybeTakes(types).map((t) => t.id);
+    expect(maybe('image/png')).toEqual(['image-lab', 'id-photo', 'qrcode']);
+    expect(maybe('application/pdf', 'text/plain')).toEqual(['notepad']);
+    expect(maybe('application/pdf', '')).toContain('image-lab'); // 空的多半是 HEIC
+    expect(maybe('application/pdf')).toEqual([]);
+    expect(maybe()).toEqual(['image-lab', 'id-photo', 'qrcode', 'notepad']); // Safari 什麼都不說
   });
 
   it('文字太長就不推薦做成 QR 碼', () => {

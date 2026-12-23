@@ -4,6 +4,7 @@
  * 晃動由 wall.ts 每格寫 transform；沒有 JavaScript 時它就是一個掛得好好的連結。
  */
 import type { Work } from '@/data/works';
+import { CLAUSES } from './layout';
 import { OUTLINES } from './outlines';
 import { shadeOf, type Thing } from './things';
 
@@ -14,8 +15,7 @@ interface Props {
 const { work, thing } = Astro.props;
 const { id } = work;
 const outline = OUTLINES[id];
-/** 只在標點後面換行，不要把「直接貼」拆開 */
-const clauses = work.blurb.split(/(?<=[，、。？！])/);
+const clauses = work.blurb.split(CLAUSES);
 const box = '-120 -40 240 280';
 const tilt = thing.crooked ? `transform:rotate(${thing.crooked}deg)` : undefined;
 ---

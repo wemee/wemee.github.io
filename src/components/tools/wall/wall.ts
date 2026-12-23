@@ -3,7 +3,7 @@
  * 沒有 JavaScript 時整面牆就是九個連結，照樣能用。
  */
 import { createLoop, debug, mountMuteButton, reducedMotion, sound } from '@/lib/kit';
-import { kindOf, kindOfText, whoTakes, type Hint, type Kind, type Taker } from '@/lib/tools/kinds';
+import { kindOf, kindOfText, maybeTakes, whoTakes, type Hint, type Kind, type Taker } from '@/lib/tools/kinds';
 import { putHandoff, sweepHandoff, takeHandoff, type Handed } from '@/lib/tools/handoff';
 import { ago, recent, touch } from '@/lib/tools/recent';
 import { createSwing, isStill, pushSwing, stepSwing, type Swing } from '@/lib/tools/swing';
@@ -33,6 +33,10 @@ interface Item extends Handed {
   name: string;
   detail: string;
   hint: Hint;
+  /** 掛給人看的那一個。一次丟好幾個時是第一個認得的，不一定是第一個 */
+  main?: File;
+  /** 掃出來的 QR 碼內容 */
+  qr?: string;
   sample?: boolean;
 }
 
@@ -44,8 +48,12 @@ const list = $('ul', board);
 const yours = $('#yours');
 const sheet = $('.sheet', yours);
 const lead = $('.lead', board);
-const idleLead = lead.innerHTML;
 const calm = reducedMotion();
+
+const idleLead = [...lead.childNodes];
+let resting: (Node | string)[] = idleLead;
+/** 標題下面那句話。瞄準工具時會暫時換掉，移開要換得回來 */
+const tell = (...words: (Node | string)[]) => lead.replaceChildren(...(resting = words));
 
 /* ================= 晃 ================= */
 
@@ -239,16 +247,20 @@ async function take(t: Tool, carry: Item | null): Promise<void> {
   t.el.style.setProperty('--ty', `${((innerHeight / 2 - hook.y - t.length * hook.u * 0.5) * 0.45).toFixed(0)}px`);
   t.el.classList.add('taken');
   wall.classList.add('leaving');
-  if (carry) yours.classList.add('gone');
+  if (carry) {
+    yours.classList.add('gone');
+    tell(`「${t.title}」接住了。`);
+  }
 
   const [handed] = await Promise.all([
     carry ? carry.files.reduce((n, f) => n + f.size, 0) < TOO_BIG && putHandoff(t.id, carry) : true,
     new Promise((done) => setTimeout(done, calm ? 0 : 300)),
   ]);
   if (!handed) {
+    const sorry = '這個檔案帶不過去（太大，或瀏覽器不讓我暫存）。進去之後再選一次就好。';
     putBack();
-    lead.textContent = '這個檔案帶不過去（太大，或瀏覽器不讓我暫存）。進去之後再選一次就好。';
-    say(lead.textContent);
+    tell(sorry);
+    say(sorry);
     return;
   }
   location.assign(t.el.href);
@@ -284,25 +296,36 @@ function light(takers: Taker[] | null): void {
 
 const names = (takers: Taker[]) => takers.map((x) => tools.find((t) => t.id === x.id)!.title).join('、');
 
+/** 副檔名，沒有就是空字串 */
+const extOf = (it: Item) => /\.([a-z0-9]{1,8})$/i.exec(it.main?.name ?? it.name)?.[1].toUpperCase() ?? '';
+
 function describe(it: Item): string {
   const takers = takersOf(it);
-  if (it.kind === 'other') return `這面牆還沒有會處理 ${extOf(it.name)} 的工具。`;
+  const ext = extOf(it);
+  if (it.kind === 'other') return `這面牆還沒有會處理${ext ? ` ${ext} ` : '這種檔案'}的工具。`;
   if (takers.length === 1) return `只有「${names(takers)}」會處理它。`;
   return '亮起來的都會處理它，挑一支。';
 }
-const extOf = (name: string) => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toUpperCase() ?? '這種檔案';
+
+/** 說明掛上來的是什麼：誰會處理，圖裡有 QR 碼就直接念出來 */
+function explain(it: Item): void {
+  tell(it.qr ? '這張圖裡有 QR 碼，寫的是：' : describe(it));
+  const found = $('.found', board);
+  found.hidden = !it.qr;
+  if (!it.qr) return;
+  $('.found-text', found).textContent = it.qr;
+  const link = $<HTMLAnchorElement>('a', found);
+  link.hidden = !/^https?:\/\//i.test(it.qr);
+  if (!link.hidden) link.href = it.qr;
+}
 
 function hang(next: Item): void {
   stopDemo();
   item = next;
   show(next);
-  lead.textContent = describe(next);
-  // 沒人會的時候整面牆搖搖頭，不用把大家都調暗：工具還是能用
-  if (next.kind === 'other') {
-    light(null);
-    for (const t of tools) push(t, 95);
-  }
-  say(`${next.name}。${next.kind === 'other' ? lead.textContent : `會處理的工具：${names(takersOf(next))}。`}`);
+  explain(next);
+  if (next.kind === 'other') for (const t of tools) push(t, 95); // 沒人會：整面牆搖搖頭
+  say(`${next.name}，${next.detail}。${next.kind === 'other' ? describe(next) : `會處理的工具：${names(takersOf(next))}。`}`);
   // 夾子喀一聲，亮的那幾支依序響
   sound.click({ freq: 2600, gain: 0.25 });
   takersOf(next).forEach((_, i) => sound.pluck(['E5', 'G5', 'B5', 'D6'][i] ?? 'E6', { delay: 0.12 + i * 0.09, gain: 0.16 }));
@@ -312,46 +335,47 @@ function hang(next: Item): void {
 async function scan(it: Item): Promise<void> {
   let seen: Awaited<ReturnType<typeof peek>>;
   try {
-    seen = await peek(it.files[0]);
+    seen = await peek(it.main!);
   } catch (error) {
     console.warn('[wall] 圖打不開，略過掃描', error);
     return;
   }
-  if (item !== it || leaving) return; // 掃到一半已經換別的檔案了
   it.hint = { qr: !!seen.qr, scribble: seen.scribble };
+  it.qr = seen.qr ?? undefined;
+  // 掃到一半已經換別的檔案了，或手上正拿著別的
+  if (item !== it || leaving || dragKey) return;
   arrange(() => light(takersOf(it)));
-  if (!seen.qr) return;
-  lead.textContent = '這張圖裡有 QR 碼，寫的是：';
-  const found = $('.found', board);
-  found.hidden = false;
-  $('.found-text', found).textContent = seen.qr;
-  const link = $<HTMLAnchorElement>('a', found);
-  link.hidden = !/^https?:\/\//i.test(seen.qr);
-  if (!link.hidden) link.href = seen.qr;
-  say(`圖裡有 QR 碼：${seen.qr}`);
+  if (!it.qr) return;
+  explain(it);
+  say(`圖裡有 QR 碼：${it.qr}`);
 }
 
 function show(it: Item): void {
-  const takers = takersOf(it);
+  // 沒人會的時候不用把大家都調暗：工具還是能用
+  const takers = it.kind === 'other' ? null : takersOf(it);
   const face = $('.face', sheet);
-  face.replaceChildren();
   URL.revokeObjectURL(picture);
-  if (it.kind === 'image' && it.files[0]) {
-    const img = new Image();
-    img.alt = '';
-    img.src = picture = URL.createObjectURL(it.files[0]);
-    img.onerror = () => img.isConnected && face.replaceChildren(bigExt(it));
-    face.append(img);
-  } else if (it.text && !it.files.length) {
+  if (it.text && !it.files.length) {
     const words = document.createElement('q');
     words.textContent = it.text.trim().slice(0, 160);
-    face.append(words);
+    face.replaceChildren(words);
   } else {
-    face.append(bigExt(it));
+    // 先寫副檔名，瀏覽器打得開的再換成圖：Safari 連 HEIC、TIFF 都打得開，其他瀏覽器就留著字
+    const ext = document.createElement('b');
+    ext.textContent = extOf(it) || '？';
+    ext.style.setProperty('--n', String(ext.textContent.length));
+    face.replaceChildren(ext);
+    if (it.main && /^(image|heic|tiff|svg)$/.test(it.kind)) {
+      const img = new Image();
+      img.alt = '';
+      img.onload = () => ext.isConnected && face.replaceChildren(img);
+      img.src = picture = URL.createObjectURL(it.main);
+    }
   }
   $('.name', sheet).textContent = it.name;
   $('.detail', sheet).textContent = it.detail;
   sheet.classList.toggle('sample', !!it.sample);
+  sheet.classList.toggle('many', it.files.length > 1);
   sheet.hidden = false;
   $('.found', board).hidden = true;
   yours.classList.add('has');
@@ -362,12 +386,6 @@ function show(it: Item): void {
   else arrange(() => light(takers));
 }
 
-function bigExt(it: Item): HTMLElement {
-  const b = document.createElement('b');
-  b.textContent = extOf(it.name).slice(0, 5);
-  return b;
-}
-
 function takeDown(): void {
   item = null;
   sheet.hidden = true;
@@ -375,7 +393,7 @@ function takeDown(): void {
   yours.classList.remove('has', 'sample');
   URL.revokeObjectURL(picture);
   picture = '';
-  lead.innerHTML = idleLead;
+  tell(...idleLead);
   arrange(() => light(null));
 }
 
@@ -398,15 +416,12 @@ function arrange(change: () => void): void {
 }
 
 function fromFiles(files: File[]): Item {
-  const [first] = files;
-  const size = formatBytes(files.reduce((n, f) => n + f.size, 0));
-  const kinds = files.map(kindOf);
   // 混著丟的時候照第一個認得的走
-  const kind = kinds.find((k) => k !== 'other') ?? 'other';
+  const main = files.find((f) => kindOf(f) !== 'other') ?? files[0];
   return {
-    files, text: '', kind, hint: {},
-    name: files.length > 1 ? `${first.name} 等 ${files.length} 個` : first.name,
-    detail: size,
+    files, main, text: '', kind: kindOf(main), hint: {},
+    name: main.name,
+    detail: (files.length > 1 ? `共 ${files.length} 個，` : '') + formatBytes(files.reduce((n, f) => n + f.size, 0)),
   };
 }
 
@@ -442,6 +457,7 @@ function aim(next: Tool | null): void {
     prefetch(next);
   }
   aimed = next;
+  lead.replaceChildren(...(next ? [`放手，「${next.title}」接住。`] : resting));
 }
 
 let dragKey = '';
@@ -451,8 +467,9 @@ function hover(h: Hover | null): void {
     aim(null);
     dragKey = '';
     wall.classList.remove('dragging');
-    if (item) show(item);
-    else takeDown();
+    if (!item) return takeDown();
+    show(item);
+    explain(item);
     return;
   }
   wake();
@@ -461,12 +478,10 @@ function hover(h: Hover | null): void {
   if (key !== dragKey) {
     dragKey = key;
     wall.classList.add('dragging');
-    const kinds = h.types.map((type) => kindOf({ type }));
-    const kind = h.text ? 'text' : kinds.find((k) => k !== 'other');
-    // 瀏覽器認不得的檔案，放手之前不知道是什麼：先請所有收檔案的準備
-    const takers = kind ? whoTakes(kind) : h.types.every((t) => !t) ? whoTakes('image') : [];
+    $('.found', board).hidden = true;
+    const takers = h.text ? whoTakes('text') : maybeTakes(h.types);
     light(takers);
-    lead.textContent = takers.length ? '放到亮著的工具上，或先掛在牆上。' : '這個目前沒有工具會處理。';
+    tell(takers.length ? '放到亮著的工具上，或先掛在牆上。' : '這個目前沒有工具會處理。');
   }
   aim(aimAt(h.x, h.y));
 }

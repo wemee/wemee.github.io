@@ -17,3 +17,6 @@ export const SPOTS: { id: string; x: number; y: number; label: number }[] = [
   { id: 'test-data', x: 24, y: 11, label: 15.5 },
   { id: 'pikmin-t3', x: 29, y: 10, label: 15.5 },
 ];
+
+/** 說明只在標點後面換行，不要把「直接貼」拆開 */
+export const CLAUSES = /(?<=[，、。？！])/;

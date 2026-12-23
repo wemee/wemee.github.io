@@ -35,6 +35,7 @@
 3. `wall/things.ts` 畫它：`sil` 剪影、`art` 實物、`h` 最低點、`period` 擺一下幾秒、`sound` 碰到的聲音。
 4. `node src/components/tools/wall/outline.mjs` 描出麥克筆輪廓（寫進 `outlines.ts`，要一起 commit）。改了 `sil` 也要重跑。
 5. 會處理檔案或文字的，在 `kinds.ts` 的 `whoTakes` 加它。
+6. `works.ts` 的 `blurb` 從標點斷成兩行後，每行最多 13 個全形字，不然小螢幕會碰到頁尾。測試會擋。
 
 QR 牌是真的，掃了會到 `/tools/`；右下角貼膠帶靠的是容錯 Q，不要再擋更多。
 在網址加 `?debug`，console 有 `__work.hang([file])`、`__work.paste('文字')`、`__work.stopDemo()`。
@@ -43,5 +44,8 @@ QR 牌是真的，掃了會到 `/tools/`；右下角貼膠帶靠的是容錯 Q�
 
 - 輪廓原本用 SVG 亂流濾鏡即時算，開場卡 0.9 秒、每次亮燈卡 0.35 秒。會動的頁面不要放大面積的 SVG 濾鏡。
 - 拖曳途中拿不到檔名，HEIC 的 MIME 又是空字串，所以認不得的先當圖片亮，放手看到檔名才定案。
+- 檔案放到正在晃的工具上，有時整個沒反應：游標底下的 SVG 零件一直換，瀏覽器拿最後一次 `dragenter` 決定要不要送 `drop`。所以 `dragenter` 也要 `preventDefault`（在 `intake.ts`）。
+- Safari 放手前不給 `items`，拖檔案看起來會像拖文字，要看 `types` 有沒有 `Files`。
+- 標籤的白底只是用來蓋洞的，墊在東西後面；放在前面會把晃過來、變大的東西切平。
 - 按上一頁回來是 bfcache，畫面停在「拿走」那一刻，`pageshow` 要自己還原。
 - 手機的牆比一個螢幕長，會處理檔案的工具要移到最前面，不然亮了也沒人看到。
