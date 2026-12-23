@@ -200,6 +200,8 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
       }
       queue.shift();
     }
+    finish?.();
+    finish = null;
     if (!(await travel(home(), 0.8))) return;
     // 躺下的時候滾一下
     const rest = home();
@@ -208,10 +210,7 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
       pose = { x: rest.x, y: rest.y + roll, angle: rest.angle + roll * 0.006 };
       lift = 0;
     });
-    if (id !== running) return;
-    running++;
-    finish?.();
-    finish = null;
+    if (id === running) running++;
   };
 
   build();
@@ -221,7 +220,7 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
     get busy() {
       return queue.length > 0;
     },
-    /** 演完整串才 resolve；中途被 skip 也會 resolve */
+    /** 演完整串（不等筆躺回去）才 resolve；中途被 skip 也會 resolve */
     perform(acts: Act[]): Promise<void> {
       this.skip();
       finish?.();

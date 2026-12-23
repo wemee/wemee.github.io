@@ -32,6 +32,8 @@ export function mount(root: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const all = <T extends HTMLElement = HTMLElement>(selector: string) => [...root.querySelectorAll<T>(selector)];
   const paper = root.querySelector<HTMLElement>('.sdk-paper')!;
+  /** 整張報紙：有題目的上半版，和下半版（外帶沒有） */
+  const sheets = all('.sdk-paper, .sdk-back');
   const [board, note, ask, askLabel, home, keys, slip] = [$('board'), $('note'), $<HTMLButtonElement>('ask'), $('ask-label'), $('home'), $('keys'), $('slip')];
   const canvas = $<HTMLCanvasElement>('ink');
   const cells = all('[data-cell]');
@@ -49,9 +51,23 @@ export function mount(root: HTMLElement) {
   /** 沒選格子時，按數字只是把同樣的數字都標出來 */
   let looking = 0;
   let small = false;
-  let hint: { is: Hint; stage: number; demo: boolean } | null = null;
+  /** solved：你填對了，鉛筆還在打勾。這時再問就是問下一個 */
+  let hint: { is: Hint; stage: number; demo: boolean; solved?: boolean } | null = null;
+  /** 正在講的那一段理由。誇你、回嘴不算，那些隨時可以打斷 */
+  let telling: Act[] | null = null;
   let started = false;
   let lastTouch = performance.now();
+
+  /** 等一下要演的事（開場示範、號外），同時只有一件；換題就作廢，才不會演到別題上 */
+  let next: { timer: number; run: () => void } | null = null;
+  const cancel = () => {
+    clearTimeout(next?.timer);
+    next = null;
+  };
+  const later = (run: () => void, ms: number) => {
+    cancel();
+    next = { run, timer: window.setTimeout(() => { next = null; run(); }, ms) };
+  };
 
   /* ================= 墨跡 ================= */
 
@@ -158,6 +174,8 @@ export function mount(root: HTMLElement) {
   function layout(): boolean {
     const box = paper.getBoundingClientRect();
     const at = board.getBoundingClientRect();
+    // 視窗縮到看不見時格子是零，這時重算墨跡會算出不存在的點
+    if (!at.width) return false;
     const end = keys.getBoundingClientRect().bottom - box.top + 6;
     const before = [ox, oy, s].join();
     [width, height] = [box.width, end];
@@ -261,6 +279,19 @@ export function mount(root: HTMLElement) {
       p.append(group);
     }
     const chars = [...p.querySelectorAll<HTMLElement>('.ch')];
+    // 點名那一列先佔好位置再量高度，不然寫完才發現紙邊放不下
+    const row = document.createElement('span');
+    if (roll) {
+      row.className = 'roll';
+      for (let d = 1; d <= 9; d++) {
+        const b = document.createElement('b');
+        b.textContent = String(d);
+        b.style.setProperty('--at', `${d * 70}ms`);
+        b.className = roll.gone & (1 << (d - 1)) ? 'gone' : 'here';
+        row.append(b);
+      }
+      p.append(row);
+    }
     let shown = 0;
     const seconds = chars.length * 0.032;
     const enter = () => {
@@ -285,17 +316,7 @@ export function mount(root: HTMLElement) {
         const n = Math.ceil(t * chars.length);
         if (n > shown && n % 2) noise.scratch(0.05, tip === 'red');
         for (; shown < n; shown++) chars[shown].classList.add('on');
-        if (t < 1 || !roll || p.querySelector('.roll')) return;
-        const row = document.createElement('span');
-        row.className = 'roll';
-        for (let d = 1; d <= 9; d++) {
-          const b = document.createElement('b');
-          b.textContent = String(d);
-          b.style.setProperty('--at', `${d * 70}ms`);
-          b.className = roll.gone & (1 << (d - 1)) ? 'gone' : 'here';
-          row.append(b);
-        }
-        p.append(row);
+        if (t >= 1) row.classList.add('on');
       },
     }];
   }
@@ -314,6 +335,7 @@ export function mount(root: HTMLElement) {
   function wipe() {
     if (traces.length && !fading) fading = performance.now();
     hint = null;
+    root.classList.remove('talk', 'calm');
     label(SAY.idle);
     schedule();
   }
@@ -334,16 +356,20 @@ export function mount(root: HTMLElement) {
   async function askPencil() {
     lastTouch = performance.now();
     ask.classList.remove('nudge');
-    if (pencil.busy) return pencil.skip();
-    if (game.done) return serve(order(game.level));
+    if (printing()) return;
+    if (game.done) return void serve(order(game.level));
+    if (telling) return void pencil.skip();
+    cancel();
+    pencil.skip();
     noise.tap();
+    if (hint?.solved) hint = null;
     // 別的地方寫錯了，剛才那個理由先放一邊
     if (hint && hint.is.wrong === undefined && game.values.some((v, c) => v && v !== game.solution[c])) hint = null;
 
     if (hint && hint.stage < hint.is.stages.length - 1) hint.stage++;
     else if (hint && (hint.is.target || hint.is.wrong !== undefined)) {
       const cell = hint.is.target?.cell ?? hint.is.wrong!;
-      return perform([...drawActs([{ type: 'ring', cell, pen: 'red' }]), ...say(SAY.still)], true);
+      return void tell([...drawActs([{ type: 'ring', cell, pen: 'red' }]), ...say(SAY.still)], true);
     } else {
       const is = hintFor(game.givens, game.values, game.crossed, game.solution);
       if (!is) return;
@@ -357,8 +383,7 @@ export function mount(root: HTMLElement) {
     const { is, stage } = hint!;
     announce(is, stage);
     label(SAY.skip);
-    await perform(stageActs(is, stage));
-    if (hint?.is !== is) return;
+    if (!(await tell(stageActs(is, stage))) || hint?.is !== is || hint.solved) return;
     if (stage === is.stages.length - 1 && is.cross.length) {
       // 劃掉的候選從此留在紙上；圈圈收掉，下一次點就接著推
       game.cross(is.cross);
@@ -366,36 +391,47 @@ export function mount(root: HTMLElement) {
       hint = null;
       label(SAY.next);
       redraw();
-    } else label(stage === is.stages.length - 1 ? SAY.idle : stage === is.stages.length - 2 ? SAY.tell : SAY.more);
+    } else label(stage === is.stages.length - 1 ? SAY.idle : stage === is.stages.length - 2 ? (is.cross.length ? SAY.so : SAY.tell) : SAY.more);
   }
 
-  /** fresh：先把之前寫的話擦掉 */
+  /** clean：先把之前寫的話擦掉。沒寫完的要先收尾，不然會寫到新的話前面 */
   function perform(acts: Act[], clean = false) {
+    pencil.skip();
     if (clean) clearNote();
     return pencil.perform(acts);
+  }
+
+  /** 講理由。盤面上的螢光筆和網點先收掉，紅藍筆跡才是主角。回傳有沒有講完（被下一段蓋過去就沒有） */
+  async function tell(acts: Act[], clean = false) {
+    root.classList.add('talk', 'calm');
+    telling = acts;
+    await perform(acts, clean);
+    if (telling !== acts) return false;
+    telling = null;
+    return true;
   }
 
   /** 沒人動過的新題目，鉛筆自己先講一個道理，最後一格留給你 */
   async function demo() {
     const is = showpiece(game.givens);
-    if (!is || game.touched || game.done) return;
+    if (!is || hint || game.touched || game.done) return;
     hint = { is, stage: 1, demo: true };
     announce(is, 1);
     live.textContent += ` ${SAY.yours}`;
     label(SAY.skip);
-    await perform([
+    await tell([
       ...stageActs(is, 0),
       { do: 'wait', seconds: 0.12 },
       ...stageActs(is, 1),
       { do: 'wait', seconds: 0.1 },
       ...writeActs(SAY.yours, 'red'),
     ], true);
-    if (hint?.is === is) label(SAY.tell);
+    if (hint?.is === is && !hint.solved) label(SAY.tell);
   }
 
   /** 鉛筆對你剛剛那一下的反應 */
   function react(cell: number, wrote: number) {
-    if (!hint) return;
+    if (!hint || hint.solved) return;
     const { is } = hint;
     if (is.wrong !== undefined) {
       if (game.values[is.wrong] === game.solution[is.wrong] || !game.values[is.wrong]) {
@@ -408,16 +444,16 @@ export function mount(root: HTMLElement) {
         const [x, y] = centre(cell);
         const mark = tick(x + s * 0.3, y - s * 0.3, s * 0.34, 'red', Math.max(2, s * 0.05));
         const trace: Trace = { stroke: mark, progress: 0 };
-        pencil.skip();
+        hint.solved = true;
         perform([
           { do: 'draw', tip: 'red', pts: mark.pts, seconds: 0.2, begin: () => noise.scratch(0.2), on: (p) => { if (!traces.includes(trace)) traces.push(trace); trace.progress = p; schedule(); } },
           ...say(words),
           { do: 'wait', seconds: 0.25 },
-        ], true).then(() => {
+        ], true).then(() => setTimeout(() => {
           if (hint?.is !== is) return;
           wipe();
           note.classList.add('fade');
-        });
+        }, 700));
         label(SAY.idle);
       } else if (wrote) {
         noise.nope();
@@ -495,6 +531,7 @@ export function mount(root: HTMLElement) {
     picked = cell;
     looking = 0;
     started = true;
+    root.classList.remove('calm');
     lastTouch = performance.now();
     render();
     if (focus) cells[cell].focus({ preventScroll: true });
@@ -502,6 +539,7 @@ export function mount(root: HTMLElement) {
 
   function press(d: number, tinyOnce = false) {
     lastTouch = performance.now();
+    root.classList.remove('calm');
     if (picked < 0 || game.locked(picked)) {
       picked = -1;
       looking = looking === d ? 0 : d;
@@ -534,7 +572,7 @@ export function mount(root: HTMLElement) {
       for (const unit of game.finishedUnits(cell)) hop(unit, cell);
     }
     if (game.full) {
-      hint = null;
+      wipe();
       perform(say(SAY.fullWrong), true);
       return;
     }
@@ -610,6 +648,7 @@ export function mount(root: HTMLElement) {
     persist();
     pencil.skip();
     traces = [];
+    root.classList.remove('talk', 'calm');
     clearNote();
     picked = -1;
     render();
@@ -617,13 +656,25 @@ export function mount(root: HTMLElement) {
     hop(cells.map((_, c) => c), cell);
     noise.row();
     label(SAY.done);
-    setTimeout(extra, reducedMotion() ? 0 : 900);
+    later(extra, reducedMotion() ? 0 : 900);
   }
 
-  const extra = () =>
+  let printed = -Infinity;
+  /** 寫完到號外落定之前，點什麼都先給你看號外，連點也不會把它跳過去 */
+  function printing(): boolean {
+    if (!game.done) return false;
+    if (next) {
+      cancel();
+      extra();
+    }
+    return performance.now() - printed < 1000;
+  }
+
+  const extra = () => {
+    printed = performance.now();
     showExtra($('extra'), board, {
       game, date: game.date ?? today, dish: DISHES[game.level],
-      again: () => serve(order(game.level)),
+      again: () => printing() || serve(order(game.level)),
       circle(strip, time) {
         const over = document.createElement('canvas');
         const [w, h] = [strip.offsetWidth, strip.offsetHeight];
@@ -647,6 +698,7 @@ export function mount(root: HTMLElement) {
         }]);
       },
     });
+  };
 
   /* ================= 上餐 ================= */
 
@@ -661,6 +713,7 @@ export function mount(root: HTMLElement) {
     ghosts = [];
     crumbs = [];
     fresh.clear();
+    root.classList.remove('talk', 'calm');
     clearNote();
     $('extra').hidden = true;
     label(game.done ? SAY.done : SAY.idle);
@@ -678,23 +731,27 @@ export function mount(root: HTMLElement) {
 
   /** 舊的報紙抽走，新的攤下來，數字一個個印上去 */
   async function serve(puzzle: Puzzle) {
+    if (paper.classList.contains('away')) return;
+    cancel();
     pencil.skip();
     noise.paper();
     const still = reducedMotion();
     if (!still) {
-      paper.classList.add('away');
+      for (const el of sheets) el.classList.add('away');
       await new Promise((done) => setTimeout(done, 290));
     }
     load(resume(puzzle));
     if (!still) {
-      paper.classList.replace('away', 'landing');
+      for (const el of sheets) el.classList.replace('away', 'landing');
       paper.getBoundingClientRect();
-      paper.classList.remove('landing');
+      for (const el of sheets) el.classList.remove('landing');
       stamp();
     }
     if (board.getBoundingClientRect().top < 0) board.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
-    setTimeout(demo, still ? 0 : 900);
+    warmUp(still ? 0 : 900);
   }
+
+  const warmUp = (ms: number) => game.done || later(demo, ms);
 
   function stamp() {
     cells.forEach((el, c) => {
@@ -707,6 +764,7 @@ export function mount(root: HTMLElement) {
 
   let sure = -1;
   function takeOrder(b: HTMLButtonElement) {
+    if (printing()) return;
     noise.scratch(0.12);
     const level = Number(b.dataset.order);
     const current = b.hasAttribute('aria-current');
@@ -715,8 +773,8 @@ export function mount(root: HTMLElement) {
       else if (game.done) extra();
       return;
     }
-    const open = store.games.filter((g) => g.level === level && !g.done && !g.date).at(-1);
-    if (!current && open) return void serve({ id: open.id, level, givens: Array.from(open.givens, Number) });
+    const half = store.games.filter((g) => g.level === level && !g.done && !g.date).at(-1);
+    if (!current && half) return void serve({ id: half.id, level, givens: Array.from(half.givens, Number) });
     if (current && game.touched && !game.done && sure !== level) {
       sure = level;
       const text = b.querySelector('small')!;
@@ -837,7 +895,7 @@ export function mount(root: HTMLElement) {
     document.fonts.load(getComputedStyle(note).font, SAY.idle),
     new Promise((done) => setTimeout(done, 1500)),
   ]);
-  ready.then(() => setTimeout(demo, 300));
+  ready.then(() => warmUp(300));
 
   debug({
     get game() { return game; },
@@ -845,8 +903,8 @@ export function mount(root: HTMLElement) {
     ask: askPencil, pick, press, serve, order, daily, extra, render,
     /** 填到只剩 n 格 */
     fill(n = 1) {
-      const open = game.values.flatMap((v, c) => (v === game.solution[c] ? [] : [c]));
-      for (const c of open.slice(n)) {
+      const empty = game.values.flatMap((v, c) => (v === game.solution[c] ? [] : [c]));
+      for (const c of empty.slice(n)) {
         game.values[c] = game.solution[c];
         game.notes[c] = 0;
       }
@@ -854,7 +912,7 @@ export function mount(root: HTMLElement) {
       clearNote();
       persist();
       render();
-      return open.slice(0, n).map((c) => ({ cell: c, digit: game.solution[c] }));
+      return empty.slice(0, n).map((c) => ({ cell: c, digit: game.solution[c] }));
     },
   });
 }

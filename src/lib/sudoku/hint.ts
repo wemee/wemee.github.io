@@ -112,7 +112,7 @@ export function describe(step: Step, values: readonly number[], cand: readonly n
       return hint([
         { text: '這一宮有一格，只剩一個數字能填。', marks: loop(18 + boxOf(cell)) },
         {
-          text: `跟它同列、同行、同宮的，一個一個點名。${erased ? `（${list(digitsIn(erased))} 剛剛劃掉了）` : ''}`,
+          text: `跟它同列同行同宮的，點名。${erased ? `（${list(digitsIn(erased))} 剛剛劃掉了）` : ''}`,
           marks: [...rings([cell]), ...seen.map((p): Mark => ({ type: 'ring', cell: p, pen: 'blue' }))],
           roll: { gone: 511 & ~bit(d) },
         },

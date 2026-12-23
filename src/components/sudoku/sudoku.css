@@ -17,11 +17,13 @@
   --s: clamp(38px, (100svh - 230px) / 9, 70px);
   --s: round(down, clamp(38px, (100svh - 230px) / 9, 70px), 1px);
   --pencil: 268px;
+  /* 報頭跟著盤面縮，矮的筆電才放得下四個字 */
+  --mast: clamp(92px, var(--s) * 1.3 + 36px, 118px);
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template: 'paper side' auto 'back side' 1fr / auto 186px;
   justify-content: center;
-  align-items: flex-start;
-  gap: 0;
+  align-items: start;
   padding: 14px 20px 72px;
   overflow: hidden;
   overflow: clip; /* hidden 還是會被 scrollIntoView 橫向捲走 */
@@ -36,22 +38,45 @@
 .sdk h1, .sdk h2, .sdk p, .sdk dl, .sdk dd { margin: 0; }
 .sdk :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
-/* ---------- 紙 ---------- */
+/* ---------- 紙 ----------
+   上半版是題目，下半版是昨日解答那些。桌機看起來是同一張，對摺線接在中間；窄的時候分開，中間放點餐單 */
 .sdk-paper {
+  grid-area: paper;
   position: relative;
   z-index: 1;
   display: grid;
   grid-template:
     'folio folio folio' auto
     'margin board mast' auto
-    'tools keys mast' auto
-    'ads ads ads' auto / 232px auto 118px;
+    'tools keys mast' auto / 232px auto var(--mast);
   column-gap: 20px;
-  padding: 16px 24px 30px;
-  transition: transform 0.28s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.2s 0.1s;
+  padding: 16px 24px 24px;
 }
+/* 寬度跟著上半版，自己的字再長也不撐開 */
+.sdk-back { grid-area: back; position: relative; z-index: 0; width: 0; min-width: 100%; box-sizing: border-box; padding: 22px 24px 30px; }
+.sdk-paper, .sdk-back { transition: transform 0.28s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.2s 0.1s; }
 .sdk-paper.away { transform: translate(-46px, 90px) rotate(-5deg); opacity: 0; }
 .sdk-paper.landing { transition: none; transform: translate(20px, -60px) rotate(2.4deg); opacity: 0; }
+@media (min-width: 1220px) {
+  .paper .sdk-paper { transform-origin: 50% 100%; }
+  .sdk-back { margin-top: -1px; transform-origin: 50% 0; }
+  .sdk-back.away { transform: translate(-46px, 90px) rotate(-5deg); opacity: 0; }
+  .sdk-back.landing { transition: none; transform: translate(20px, -60px) rotate(2.4deg); opacity: 0; }
+  /* 接起來的那一邊不要有影子和鋸齒 */
+  .paper .sdk-paper > .sdk-stock { clip-path: inset(-20px -60px 0); }
+  .sdk-back > .sdk-stock { clip-path: inset(0 -60px -60px); }
+  .paper .sdk-paper > .sdk-stock i {
+    -webkit-mask: conic-gradient(from 135deg at top, #000 0 90deg, #0000 0) top / 10px 5px repeat-x, linear-gradient(#000 0 0) bottom / 100% calc(100% - 4.75px) no-repeat;
+    mask: conic-gradient(from 135deg at top, #000 0 90deg, #0000 0) top / 10px 5px repeat-x, linear-gradient(#000 0 0) bottom / 100% calc(100% - 4.75px) no-repeat;
+  }
+  .sdk-back > .sdk-stock i {
+    -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 4.75px) no-repeat, conic-gradient(from -45deg at bottom, #000 0 90deg, #0000 0) bottom / 10px 5px repeat-x;
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - 4.75px) no-repeat, conic-gradient(from -45deg at bottom, #000 0 90deg, #0000 0) bottom / 10px 5px repeat-x;
+  }
+  /* 杯印壓在接縫上，兩邊各一半 */
+  .paper .sdk-paper > .sdk-stock i::after { top: auto; bottom: -26px; }
+  .sdk-back > .sdk-stock i::after { top: -165px; }
+}
 
 .sdk-stock { position: absolute; inset: 0; z-index: -1; filter: drop-shadow(0 1px 1px rgb(27 40 34 / 0.45)) drop-shadow(3px 10px 14px rgb(27 40 34 / 0.34)); }
 .sdk-stock i {
@@ -93,7 +118,7 @@
   content: '';
   position: absolute;
   right: -46px;
-  top: 548px;
+  top: 150px;
   width: 190px;
   height: 190px;
   border-radius: 50%;
@@ -134,7 +159,7 @@
 .sdk-mute[aria-pressed='true'] .off { display: inline; }
 .sdk-mute:hover { color: var(--red); }
 
-.sdk-mast { grid-area: mast; display: grid; grid-template: auto 1fr / 1fr auto; gap: 12px 10px; align-self: start; height: calc(var(--s) * 9 + 70px); }
+.sdk-mast { grid-area: mast; display: grid; grid-template: auto 1fr / 1fr auto; gap: 12px 10px; justify-content: end; align-self: start; height: calc(var(--s) * 9 + 70px); }
 .sdk-mast .name {
   grid-column: 1 / -1;
   writing-mode: vertical-rl;
@@ -144,19 +169,21 @@
   border: 5px solid var(--ink);
   outline: 1.5px solid var(--ink);
   outline-offset: -10px;
-  font: 900 min(calc(var(--s) * 1.3), 82px)/104px var(--serif);
+  /* 150px 是框線、留白和底下那行日期，剩下的四個字分 */
+  font: 900 min(var(--s) * 1.3, (var(--s) * 9 - 150px) / 4.12, 82px)/calc(var(--mast) - 14px) var(--serif);
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
-.sdk-mast .date { writing-mode: vertical-rl; justify-self: end; font-size: 15px; font-weight: 500; line-height: 24px; letter-spacing: 0.06em; white-space: nowrap; }
+.sdk-mast .date { writing-mode: vertical-rl; justify-self: end; font-size: clamp(12px, var(--s) * 0.24, 15px); font-weight: 500; line-height: 1.6; letter-spacing: 0.06em; white-space: nowrap; }
 .sdk-mast .date span { display: block; }
 .sdk-mast h1 {
   grid-area: 2 / 2;
   writing-mode: vertical-rl;
   align-self: start;
-  padding: 14px 7px;
+  padding: 0.56em 0.28em;
   background: var(--ink);
   color: var(--stock);
-  font: 900 25px/30px var(--serif);
+  font: 900 clamp(19px, var(--s) * 0.4, 25px)/1.2 var(--serif);
   letter-spacing: 0.16em;
   white-space: nowrap;
 }
@@ -202,8 +229,12 @@
 .sdk-cell.peer { background: radial-gradient(circle, rgb(27 26 28 / 0.62) 0.7px, transparent 1.1px) 0 0 / 5px 5px; }
 .sdk-cell.same { background: linear-gradient(94deg, transparent 7%, rgb(255 223 61 / 0.62) 9% 90%, transparent 93%) 50% 54% / 100% 76% no-repeat; }
 .sdk-cell.picked { background: linear-gradient(93deg, transparent 3%, var(--marker) 5% 95%, transparent 97%) 50% / 100% 90% no-repeat; }
+/* 鉛筆在講的時候：網點收掉；你還沒動手之前，選到的那格也只留一圈細線 */
+.sdk.talk .sdk-cell.peer, .sdk.calm .sdk-cell.same { background: none; }
+.sdk.calm .sdk-cell.picked { background: none; box-shadow: inset 0 0 0 1.5px rgb(27 26 28 / 0.45); }
 @media (hover: hover) { .sdk-cell:hover:not(.picked) { background: linear-gradient(93deg, transparent 3%, rgb(255 198 26 / 0.5) 5% 95%, transparent 97%) 50% / 100% 90% no-repeat; } }
 .sdk-board:focus-within .sdk-cell.picked:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+.sdk.calm .sdk-board:focus-within .sdk-cell.picked:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
 .sdk-cell.stamp { animation: sdk-stamp 0.3s backwards; animation-delay: var(--at); }
 @keyframes sdk-stamp { from { opacity: 0; transform: scale(1.5); } 60% { opacity: 1; transform: scale(0.94); } }
 
@@ -221,6 +252,8 @@
 .sdk-note .ch.on { opacity: 1; }
 .sdk-note.fade { opacity: 0; transition: opacity 0.5s; }
 .sdk-note .roll { display: flex; justify-content: space-between; max-width: 220px; font-size: 25px; margin-top: 6px; }
+.sdk-note .roll:not(.on) { visibility: hidden; }
+.sdk-note .roll:not(.on) b::after { display: none; }
 .sdk-note .roll b { position: relative; font-weight: 400; }
 .sdk-note .roll b.gone::after { content: ''; position: absolute; left: -3px; right: -3px; top: 52%; height: 2.4px; border-radius: 2px; background: currentColor; transform: rotate(-24deg); animation: sdk-strike 0.12s backwards; animation-delay: var(--at); }
 .sdk-note .roll b.here { color: var(--red); font-size: 34px; line-height: 1.1; }
@@ -257,7 +290,7 @@
 .sdk-pencil canvas { position: absolute; left: 0; top: 0; max-width: none; will-change: transform; }
 
 /* ---------- 下半版 ---------- */
-.sdk-ads { grid-area: ads; display: grid; grid-template-columns: 232px 1fr 230px; gap: 0; margin-top: 26px; border-top: 3px solid var(--ink); box-shadow: 0 -5px 0 -3.5px var(--ink); font-size: 16px; line-height: 1.75; font-weight: 500; }
+.sdk-ads { display: grid; grid-template-columns: 232px 1fr 230px; gap: 0; border-top: 3px solid var(--ink); box-shadow: 0 -5px 0 -3.5px var(--ink); font-size: 16px; line-height: 1.75; font-weight: 500; }
 .sdk-ads section { padding: 18px 24px 4px; border-left: 1px solid var(--ink); }
 .sdk-ads section:first-child { padding-left: 0; border: 0; }
 .sdk-ads section:last-child { padding-right: 0; }
@@ -269,6 +302,7 @@
 .yesterday span b.mine { opacity: 0.62; }
 .yesterday span b:nth-child(3n):not(:nth-child(9n)) { border-right: 1px solid var(--ink); }
 .yesterday span b:nth-child(n + 19):nth-child(-n + 27), .yesterday span b:nth-child(n + 46):nth-child(-n + 54) { border-bottom: 1px solid var(--ink); }
+.sdk-ads p { text-wrap: pretty; }
 .sdk-ads dl { margin: 10px 0; border-top: 1px solid rgb(27 26 28 / 0.4); }
 .sdk-ads dl div { display: flex; gap: 16px; padding: 4px 0; border-bottom: 1px solid rgb(27 26 28 / 0.4); }
 .sdk-ads dt { width: 5em; font-weight: 900; }
@@ -279,7 +313,7 @@
 .wanted .touch { display: none; }
 
 /* ---------- 桌上的東西 ---------- */
-.sdk-side { position: relative; flex: 0 0 208px; margin: 44px -6px 0 -16px; z-index: 2; }
+.sdk-side { grid-area: side; position: relative; width: 208px; margin: 44px 0 0 -16px; z-index: 2; }
 .sdk-slip {
   position: relative;
   padding: 14px 14px 16px;
@@ -295,7 +329,8 @@
 .sdk-slip ul { margin: 0; padding: 0; list-style: none; border-top: 1.5px solid; }
 .sdk-slip li { border-bottom: 1px solid rgb(58 43 94 / 0.45); }
 .sdk .sdk-slip button { display: grid; grid-template: auto auto / 18px 1fr auto; column-gap: 9px; align-items: center; width: 100%; min-height: 54px; padding: 6px 0; text-align: left; cursor: pointer; }
-.sdk-slip button:hover { background: rgb(255 223 61 / 0.75); }
+@media (hover: hover) { .sdk-slip button:hover { background: rgb(255 223 61 / 0.75); } }
+.sdk-slip button:active { background: rgb(255 223 61 / 0.75); }
 .sdk-slip button > i { position: relative; grid-row: 1 / 3; width: 17px; height: 17px; border: 1.5px solid; }
 .sdk-slip button[aria-current] > i::after { content: ''; position: absolute; left: 0; top: -9px; width: 26px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M3 14c2 1 4 4 5.5 7C12 13 17 6 24 2' fill='none' stroke='%232c2b32' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / contain no-repeat; }
 .sdk-slip button b { grid-area: 1 / 2; font-size: 18px; font-weight: 900; line-height: 1.3; letter-spacing: 0.04em; }
@@ -332,10 +367,11 @@
 
 /* ---------- 外帶：剪下來的那一塊 ---------- */
 .sdk.clip {
-  --s: clamp(38px, (100svh - 200px) / 9, 74px);
-  --s: round(down, clamp(38px, (100svh - 200px) / 9, 74px), 1px);
+  --s: clamp(38px, (100svh - 216px) / 9, 74px);
+  --s: round(down, clamp(38px, (100svh - 216px) / 9, 74px), 1px);
   min-height: 100svh;
-  align-items: center;
+  grid-template: 'paper side' auto / auto 186px;
+  align-content: center;
   gap: 44px;
   padding: 24px 28px;
 }
@@ -352,34 +388,43 @@
 .clip .sdk-folio h1 { padding: 0 9px 0 11px; background: var(--ink); color: var(--stock); font-size: 17px; font-weight: 900; line-height: 25px; letter-spacing: 0.2em; }
 /* 剪歪了，隔壁的報頭只剩一條邊 */
 .sdk-stock b { position: absolute; right: -64px; top: 84px; width: 118px; height: calc(var(--s) * 7.6); border: 5px solid var(--ink); outline: 1.5px solid var(--ink); outline-offset: -10px; writing-mode: vertical-rl; font: 900 calc(var(--s) * 1.62)/106px var(--serif); text-align: center; overflow: hidden; }
+/* 矮的筆電：剪刀被桌邊切掉沒關係，不要把題目往下推 */
+@media (min-width: 1220px) { .clip .sdk-side { height: 0; } }
 .sdk-cup.scissors { width: 170px; margin: 40px 0 0 22px; transform: rotate(-28deg); }
 
 /* ---------- 放不下點餐單：移到報紙下面 ---------- */
 @media (max-width: 1219px) {
-  .sdk { flex-direction: column; align-items: center; }
-  .sdk-side { flex: none; display: flex; align-items: flex-start; gap: 40px; margin: 34px 0 0; }
+  .sdk { grid-template: 'paper' auto 'side' auto 'back' auto / auto; }
+  .sdk.clip { grid-template: 'paper' auto 'side' auto / auto; justify-items: center; }
+  .sdk-side { justify-self: center; display: flex; align-items: flex-start; gap: 40px; width: auto; margin: 34px 0; }
   .sdk-slip { width: 330px; }
   .sdk-cup { margin: 40px 0 0; }
+  .sdk-paper > .sdk-stock i::after { display: none; }
 }
 
 /* ---------- 手機：對摺拿在手上 ---------- */
 @media (max-width: 1019px) {
   .sdk, .sdk.clip {
-    --s: clamp(30px, min((100vw - 14px) / 9, (100svh - 330px) / 9), 66px);
-    --s: round(down, clamp(30px, min((100vw - 14px) / 9, (100svh - 330px) / 9), 66px), 1px);
+    /* 393 是盤面以外的高度。放不下也不要小於 35，手指點不到比要捲一下更糟 */
+    --rest: 393px;
+    --fit: min((100vw - 14px) / 9, 66px);
+    --s: clamp(min(35px, var(--fit)), (100svh - var(--rest)) / 9, var(--fit));
+    --s: round(down, clamp(min(35px, var(--fit)), (100svh - var(--rest)) / 9, var(--fit)), 1px);
     --pencil: 172px;
+    grid-template-columns: min(100%, var(--s) * 9 + 60px);
   }
+  .sdk.clip { --rest: 330px; }
   .sdk { padding: 0 0 48px; }
   .sdk-paper {
-    grid-template: 'mast' auto 'folio' auto 'board' auto 'margin' auto 'keys' auto 'tools' auto 'ads' auto / minmax(0, 1fr);
+    grid-template: 'mast' auto 'folio' auto 'board' auto 'margin' auto 'keys' auto 'tools' auto / minmax(0, 1fr);
     justify-items: center;
     width: 100%;
-    max-width: calc(var(--s) * 9 + 60px);
-    padding: 10px 0 28px;
+    padding: 10px 0 24px;
   }
+  .sdk-back { padding: 26px 0 28px; }
   .sdk-mast { display: flex; align-items: center; gap: 10px; width: calc(var(--s) * 9); height: auto; }
-  .sdk-mast .name { writing-mode: horizontal-tb; padding: 0; border: 0; outline: 0; font-size: 36px; line-height: 1.15; letter-spacing: 0; }
-  .sdk-mast .date { writing-mode: horizontal-tb; margin-left: auto; font-size: 13px; line-height: 1.45; letter-spacing: 0.02em; text-align: right; }
+  .sdk-mast .name { writing-mode: horizontal-tb; padding: 0; border: 0; outline: 0; font-size: min(36px, var(--s) * 0.87); line-height: 1.15; letter-spacing: 0; }
+  .sdk-mast .date { writing-mode: horizontal-tb; margin-left: auto; font-size: min(13px, var(--s) * 0.32); line-height: 1.45; letter-spacing: 0.02em; text-align: right; }
   .sdk-mast h1 { writing-mode: horizontal-tb; align-self: center; padding: 1px 3px 1px 6px; font-size: 14px; line-height: 21px; order: -1; writing-mode: vertical-rl; font-size: 11px; line-height: 13px; letter-spacing: 0; padding: 3px 2px; order: 0; }
   .sdk-folio { width: calc(var(--s) * 9); height: 28px; gap: 10px; margin: 3px 0 10px !important; border-top: 1px solid var(--ink); font-size: 13px; }
   .sdk-folio .timer { display: inline; font: 700 14px/1 Besley, serif; }
@@ -398,7 +443,7 @@
   .sdk-keys { margin: 0; height: 58px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
   .sdk .sdk-keys button { font-size: 29px; }
   .sdk-tools { width: calc(var(--s) * 9); height: 58px; }
-  .sdk.clip { justify-content: flex-start; padding: 14px 0 40px; }
+  .sdk.clip { align-content: start; padding: 14px 0 40px; }
   .clip .sdk-paper { grid-template: 'folio' auto 'board' auto 'margin' auto 'keys' auto 'tools' auto / minmax(0, 1fr); padding: 16px 0 16px; }
   .clip .sdk-stock::after { inset: 8px 3px; border-right: 2px dashed rgb(27 26 28 / 0.72); }
   .clip .sdk-stock i { clip-path: polygon(0 0.5%, 30% 0, 62% 0.7%, 100% 0.1%, 99.5% 40%, 100% 70%, 99.6% 99.6%, 66% 100%, 31% 99.3%, 0 100%, 0.5% 63%, 0 30%); }
@@ -406,18 +451,33 @@
   .clip .sdk-folio { margin: 0 0 10px !important; border-top: 0; height: 32px; }
   .clip .sdk-folio [data-date], .clip .sdk-folio [data-issue] { display: none; }
   .sdk-cup.scissors { width: 120px; right: -30px; bottom: -70px; }
-  .sdk-ads { display: block; width: calc(var(--s) * 9); margin-top: 22px; }
+  .sdk-ads { display: block; width: calc(var(--s) * 9); margin: 0 auto; }
   .sdk-ads section, .sdk-ads section:first-child { padding: 16px 0; border: 0; border-top: 1px solid var(--ink); }
   .sdk-ads section:first-child { border: 0; }
   .wanted .keys { display: none; }
   .wanted .touch { display: block; }
-  .sdk-side { display: block; width: min(340px, 100% - 40px); }
+  .sdk-side { display: block; width: min(340px, 100% - 40px); margin: -4px 0 26px; }
   .sdk-slip { width: auto; }
   .sdk-slip .where a, .sdk-slip .where span { display: flex; align-items: center; min-height: 44px; margin: -10px 0 -6px; }
-  .sdk-stock i::after { top: 800px; right: -60px; }
   .sdk-cup { position: absolute; right: -52px; bottom: -120px; width: 150px; margin: 0; z-index: -1; }
 }
+/* 矮的手機：省紙邊，留給格子 */
+@media (max-width: 1019px) and (max-height: 760px) {
+  .sdk { --rest: 351px; }
+  .sdk.clip { --rest: 285px; }
+  .sdk-paper { padding-top: 6px; }
+  .sdk-folio { height: 26px; margin-bottom: 8px !important; }
+  .sdk-margin { height: 108px; }
+  .sdk-note { top: 2px; height: 83px; font-size: 21px; }
+  .sdk .sdk-ask { font-size: 18px; }
+  .sdk-ask span { bottom: 3px; }
+  .sdk-ask i { bottom: 14px; }
+  .sdk-keys { height: 50px; }
+  .sdk .sdk-keys button { padding-bottom: 9px; }
+  .sdk-tools { height: 48px; }
+}
 @media (max-width: 560px) {
+  .sdk, .sdk.clip { grid-template-columns: 100%; }
   .sdk-extra .strip { height: calc(var(--s) * 8.6); gap: 10px; padding: 18px 16px; border-width: 5px; }
   .sdk-extra .tag { font-size: 56px; line-height: 64px; }
   .sdk-extra .main { font-size: 39px; line-height: 53px; }
@@ -430,7 +490,7 @@
 /* 印出來用真的鉛筆寫 */
 @media print {
   body { background: #fff; }
-  body > :not(main), .sdk-side, .sdk-margin, .sdk-tools, .sdk-keys, .sdk-pencil, .sdk-ads, .sdk-mute, .sdk-stock, .sdk-extra { display: none !important; }
+  body > :not(main), .sdk-side, .sdk-margin, .sdk-tools, .sdk-keys, .sdk-pencil, .sdk-back, .sdk-mute, .sdk-stock, .sdk-extra { display: none !important; }
   .sdk, .sdk.clip { --s: 52px; display: block; min-height: 0; padding: 0; background: none; }
   .sdk .sdk-paper { display: block; width: 510px; max-width: none; margin: 0 auto; padding: 0; }
   .sdk-cell { background: none !important; }
