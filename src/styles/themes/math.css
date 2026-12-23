@@ -31,7 +31,8 @@ body.math .sh-bar { border-bottom: 1px solid var(--rule); }
 
 /* 封面：單色印刷，四本各一個顏色，紙色都一樣 */
 body.cover { --vol-math: #17694a; --vol-linalg: #20488f; --vol-calculus: #9d2f24; --vol-probstat: #6a3d86; --cover: var(--vol-math); --stock: #f4f0e2; }
-body.linalg-home { --cover: var(--vol-linalg); }
+/* 線代的靜音鈕在紙邊上，不在封面色上 */
+body.linalg-home { --cover: var(--vol-linalg); --mute-bg: var(--paper); --mute-ink: var(--cover); }
 body.calculus-home { --cover: var(--vol-calculus); }
 body.probstat-home { --cover: var(--vol-probstat); }
 body.cover .sh-bar { --shell-bg: var(--cover); --shell-ink: var(--stock); --shell-accent: var(--mark); border-bottom: 0; }
@@ -92,10 +93,11 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 .mute .off, .mute[aria-pressed='true'] .on { display: none; }
 .mute[aria-pressed='true'] .off { display: block; }
 .sheet.right .mute { right: auto; left: 12px; }
-/* 底色要跟封面一樣：骰子會從它後面掉過去，不能把圖示蓋花 */
-.cover .mute { background: var(--cover); color: var(--stock); }
+/* 底色和它底下那一塊一樣，圖動到後面也不會把圖示蓋花。
+   底色和圖示要一起換，所以兩個變數都在這個檔設定，頁面裡只寫位置 */
+.cover .mute { background: var(--mute-bg, var(--cover)); color: var(--mute-ink, var(--stock)); }
 @media (hover: hover) { .cover .mute:hover { background: var(--mark); color: var(--ink); } }
-.cover .mute:focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
+.cover .mute:focus-visible { outline: 3px solid var(--mute-ink, var(--mark)); outline-offset: -3px; }
 
 /* ---------------------------------------------------------------- 可以抓的點（paper.ts 的 grip） */
 

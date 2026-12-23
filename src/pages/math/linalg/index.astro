@@ -71,7 +71,7 @@ const lessons = lessonsOf('linalg');
   .desk { --col: clamp(266px, 31.5vw, 450px); --edge: calc(var(--shell-pad) + var(--col) + 18px); position: relative; height: max(calc(100svh - var(--shell-bar-h)), 600px); overflow: hidden; }
   /* 左邊是作業簿的紙邊，字寫在裡面；簿子拉到紅線就停（warp.ts 的 keepIn） */
   .desk::before { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--edge); background: var(--paper); border-right: 1px solid color-mix(in srgb, var(--red) 55%, transparent); box-shadow: inset -4px 0 var(--paper), inset -5px 0 color-mix(in srgb, var(--red) 55%, transparent); pointer-events: none; }
-  .desk > :global(.mute) { top: 10px; left: calc(var(--edge) - 58px); color: var(--ink); }
+  .desk > :global(.mute) { top: 10px; left: calc(var(--edge) - 58px); }
   .book { position: absolute; inset: 0; }
   .book :global(.paper-blob) { display: none; }
   .ask { position: absolute; z-index: 2; left: var(--shell-pad); top: 50%; translate: 0 -50%; width: var(--col); pointer-events: none; }
