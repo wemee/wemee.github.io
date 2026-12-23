@@ -30,7 +30,8 @@ import { distanceKm, earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight
 import { frame } from '@/lib/rf/map/view';
 import { book, SURPRISES, TOLLS_KM, tooHeavy, type GearId } from '@/lib/rf/lessons/link-budget';
 import { BANDS, cutTo, HANDS, hump, mastFor, measure, POLES, shareOf, shareText, TAIPEI_101_M } from '@/lib/rf/lessons/fresnel';
-import { drawGridPaper, drawPointer, drawTape, drawTolls } from '@/components/rf/link-budget/paper';
+import { arrange } from '@/components/rf/link-budget/labels';
+import { drawGridPaper, drawTape, drawTolls, edgeText, measurer } from '@/components/rf/link-budget/paper';
 import { close, drawScene, paperBox, tall, wide } from '@/components/rf/fresnel/scene';
 
 const f = (x: number, n = 4) => x.toFixed(n);
@@ -322,8 +323,11 @@ ok('登山記帳本的方格紙和收費站', () => {
     const ctx = paint();
     drawGridPaper(ctx, v);
     drawTape(ctx, v, PLACES.you, PLACES.trailhead, 1);
-    drawPointer(ctx, v, PLACES.you, PLACES.trailhead, '登山口');
-    drawTolls(ctx, v, { from: PLACES.you, reach: 1.55, toward: 1, rings: TOLLS_KM.map((km, k) => ({ km, paid: k % 2 ? k * 0.1 : null, angle: 1 })) });
+    const rings = TOLLS_KM.map((km, k) => ({ km, paid: k % 2 ? k * 0.1 : null, angle: 1 }));
+    for (const reach of [1.55, 900]) {
+      const labels = arrange({ view: v, from: PLACES.you, to: PLACES.trailhead, toward: 1, rings, reach, edgeText: edgeText(reach), pointer: ['登山口', '6.4 公里'], taken: [], people: [], width: measurer(ctx) });
+      drawTolls(ctx, v, { from: PLACES.you, rings, reach, labels, people: [] });
+    }
   }
 });
 ok('AntennaArrayScene.draw across the parameter space', () => {
@@ -338,7 +342,7 @@ ok('山的剖面：推到底、拔到頂、三座 101', () => {
   const gate = cutTo(PLACES.trailhead);
   const peak = { d: hump(hut).d, u: 27 };
   for (const [width, height] of SIZES) {
-    const base = { width, height, time: 1, share: 0.25, paper: paperBox(width, height), traces: [{ mhz: 923, points: [[-20, 1], [10, 0.05]] as [number, number][] }], names: ['a', 'b'] as [string, string] };
+    const base = { width, height, time: 1, share: 0.25, paper: paperBox(width, height), traces: ['LoRa', '433 MHz'].map((name) => ({ name, short: name, points: [[-20, 1], [10, 0.05]] as [number, number][] })), names: ['a', 'b'] as [string, string] };
     for (const { mhz } of BANDS) {
       const setup = { ...POLES, mhz, peak };
       drawScene(paint(), { ...base, cam: wide(hut, width, height), cut: hut, setup, reading: measure(hut, setup), pen: 27, mark: 10 });
