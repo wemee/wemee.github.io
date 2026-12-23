@@ -1,37 +1,134 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import OracleDemo from '@/components/face/OracleDemo';
+import SiteShell from '@/layouts/SiteShell.astro';
+import Under from '@/components/face/OracleUnder.astro';
 ---
-<BaseLayout
-  currentPage="oracle"
-  title="神諭 | 會表情的神祕石像臉"
-  description="一尊有生命感的低多邊形石雕神像。它循環喜怒哀樂、會呼吸、眼神跟著你的游標,戳一下還會有反應。純 SVG 參數化臉部骨架,平滑變形、無框架依賴。"
+<SiteShell
+  workId="oracle"
+  title="神諭：線上擲筊，看石像的臉色"
+  description="把想問的事刻上石柱，丟下兩片筊，看石像的臉色。聖筊為什麼剛好一半、筊歪了會怎樣、連三個要擲幾次，往下捲就算給你看。"
+  bar="overlay"
+  themeColor="#0a0d0c"
+  bodyClass="oracle"
 >
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 mb-20">
-    <header class="text-center mb-10">
-      <h1 class="text-3xl sm:text-4xl font-bold text-base-50 mb-3">🗿 神諭</h1>
-      <p class="text-base-400 max-w-xl mx-auto mb-0">
-        一尊沉睡千年的石像,如今有了喜怒哀樂。
-        它以同一套臉部骨架參數,在情緒之間平滑變形——
-        不是切換貼圖,而是真的「長」出表情。
-      </p>
-    </header>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/oracle-kai.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap" media="print" onload="this.media='all'" />
+  </Fragment>
 
-    <section aria-label="神諭石像" class="mb-8">
-      <OracleDemo client:load />
-    </section>
+  <section class="stage" id="stage" aria-label="石室：右邊石柱寫問題，中間擲筊">
+    <img class="still" id="still" alt="" hidden />
+    <canvas id="room" aria-hidden="true"></canvas>
+    <input id="question" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="18" aria-label="想問的事，十八個字以內。問可以用是或不是回答的" />
+    <p class="caption" id="caption"></p>
+    <div class="hand">
+      <button id="mute" class="mute" type="button" aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" /><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+      <button id="fresh" class="fresh" type="button">換一題</button>
+      <button id="toss" class="toss" type="button" aria-label="擲筊"><span>擲</span></button>
+    </div>
+    <p class="sr" id="live" aria-live="polite"></p>
+  </section>
 
-    <section class="rounded-lg border border-base-600 bg-base-800 p-5 text-base-400 text-sm leading-relaxed">
-      <h2 class="text-base-50 font-semibold mb-2">它是怎麼動的?</h2>
-      <p class="mb-2">
-        五官(眼、眉、嘴、瞳孔)的形狀由一組數值參數決定;每種情緒就是這組參數的一份預設。
-        切換情緒時,程式在兩份參數之間做<strong class="text-base-100">補間(lerp + easing)</strong>,
-        約 400ms 平滑過渡,所以你看到的是連續變形而非硬切。
-      </p>
-      <p class="mb-0">
-        資料(情緒預設)、邏輯(補間與待機行為)、畫面(SVG 渲染)三層分開;
-        動畫只用 compositor-friendly 的 transform / opacity,並尊重系統的「減少動態效果」設定。
-      </p>
-    </section>
-  </div>
-</BaseLayout>
+  <Under />
+</SiteShell>
+
+<style is:global>
+  /* 橫批、按鈕、標題用得到的字切成一小包，先到；使用者打的字再跟 Google Fonts 要 */
+  @font-face {
+    font-family: 'Oracle Kai';
+    src: url('/fonts/oracle-kai.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+  }
+  .oracle {
+    --kai: 'Oracle Kai', 'LXGW WenKai TC', 'Kaiti TC', 'BiauKaiTC', 'DFKai-SB', serif;
+    --gold: #e0a63f;
+    --shell-bg: #0a0d0c;
+    --shell-ink: #d9d3c4;
+    --shell-accent: #d9992f;
+    --shell-foot-bg: #050707;
+    --shell-foot-ink: #d9d3c4;
+    --shell-content: 1080px;
+  }
+</style>
+<style>
+  .stage {
+    position: relative;
+    height: 100svh;
+    min-height: 360px;
+    overflow: hidden;
+    background: #0a0d0c;
+    /* 燈就是游標 */
+    cursor: none;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage:global(.still) { cursor: auto; }
+  #room, .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* 真的輸入框，透明地蓋在石柱上：字和游標都是石頭上的 */
+  #question {
+    position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0;
+    background: none; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0;
+    cursor: none; user-select: text; -webkit-user-select: text;
+  }
+  .caption {
+    position: absolute; left: clamp(20px, 3.4vw, 48px); bottom: 24px; max-width: min(46vw, 300px);
+    display: grid; gap: 2px; font-size: 16px; line-height: 1.6; color: #d9d3c4;
+    text-shadow: 0 1px 2px #000, 0 0 14px #000; pointer-events: none; text-wrap: balance;
+  }
+  .caption :global(strong) { font: 700 38px/1.15 var(--kai); color: var(--gold); letter-spacing: 0.06em; }
+  .hand { position: absolute; right: clamp(16px, 3vw, 40px); bottom: 22px; display: flex; align-items: center; gap: 6px; }
+  .hand button { cursor: pointer; border: 0; background: none; color: #d9d3c4; min-width: 48px; height: 48px; padding: 0 12px; }
+  .mute { display: grid; place-items: center; }
+  .mute .off, .mute[aria-pressed='true'] .on { display: none; }
+  .mute[aria-pressed='true'] .off { display: inline; }
+  .fresh { font: 700 20px/1 var(--kai); letter-spacing: 0.08em; text-shadow: 0 1px 2px #000, 0 0 10px #000; }
+  .fresh:hover, .mute:hover { color: var(--brand-yellow); }
+  /* 一顆石印：白文、內框、蓋下去會陷進去 */
+  .hand .toss {
+    display: grid; place-items: center; width: 74px; height: 74px; margin-left: 8px; padding: 0;
+    background: #a3201a; color: #f6e9d6; border-radius: 5px 7px 4px 6px;
+    box-shadow: inset 0 0 0 3px #a3201a, inset 0 0 0 5px #f6e9d6cc, 0 5px 0 #571009, 0 10px 22px #000b;
+    transform: rotate(-2deg); transition: transform 0.09s, box-shadow 0.09s, background 0.15s;
+  }
+  .toss span { font: 700 40px/1 var(--kai); margin-top: -2px; }
+  .hand .toss:hover { background: var(--brand-yellow); color: #1c1a2b; box-shadow: inset 0 0 0 3px var(--brand-yellow), inset 0 0 0 5px #1c1a2bcc, 0 5px 0 #8a6200, 0 10px 22px #000b; }
+  .hand .toss:active { transform: rotate(-2deg) translateY(4px); box-shadow: inset 0 0 0 3px #7d1712, inset 0 0 0 5px #f6e9d6cc, 0 1px 0 #571009; }
+
+  @media (max-width: 700px) {
+    .caption { left: 18px; bottom: 26px; max-width: calc(100vw - 230px); font-size: 14px; line-height: 1.5; }
+    .caption :global(strong) { font-size: 30px; }
+    .hand { right: 14px; bottom: 20px; gap: 0; }
+    .hand button { padding: 0 8px; }
+    .fresh { font-size: 18px; letter-spacing: 0.04em; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hand .toss { transition: none; } }
+</style>
+
+<script>
+  import { mountMuteButton } from '@/lib/kit/sound';
+  import { debug } from '@/lib/kit/debug';
+  import { createStage } from '@/lib/oracle/stage';
+  import { mountUnder } from '@/lib/oracle/under';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const under = mountUnder(() => work?.rig.mood ?? 'neutral');
+  mountMuteButton($('mute'));
+  const work: ReturnType<typeof createStage> = createStage(
+    { stage: $('stage'), canvas: $('room'), input: $('question'), toss: $('toss'), fresh: $('fresh'), caption: $('caption'), live: $('live') },
+    { onResult: (result, byYou) => byYou && under.count(result) },
+  );
+  if (work) debug(work);
+  else {
+    // 沒有 WebGL2：至少看得到它，下半頁照常能玩
+    $('stage').classList.add('still');
+    Object.assign($<HTMLImageElement>('still'), { src: '/works/oracle.webp', hidden: false });
+    $('stage').querySelector<HTMLElement>('.hand')!.hidden = true;
+    $('question').hidden = true;
+    $('caption').textContent = '這台瀏覽器畫不出石室（需要 WebGL2），先看照片。下面照樣可以算。';
+  }
+</script>
