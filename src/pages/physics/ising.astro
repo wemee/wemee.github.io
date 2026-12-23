@@ -228,13 +228,24 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   let since = 0;
   let last = -1;
 
+  /** 按著不動，熱會往外散：越久燙得越大塊，僵住的時候才燙得穿 */
+  const fingertip = () => (slide.clientWidth > 420 ? 14 : 18);
+  const spread = { x: 0, y: 0, held: 0, most: 38 };
   const press = (cell: { x: number; y: number }) => {
-    heat.r = slide.clientWidth > 420 ? 14 : 18;
+    // 正在量的時候手指不能進去攪，曲線才是真的
+    if (heating) return;
+    heat.r = fingertip();
     Object.assign(heat, cell);
+    Object.assign(spread, cell, { held: 0 });
     if (near) return void flip(cell);
     pressing = true;
     if (attract) return;
     sizzle ??= sound.noise({ hold: Infinity, attack: 0.06, gain: 0.11, filter: { type: 'bandpass', freq: 3600, q: 0.8 } });
+  };
+  const grow = (dt: number) => {
+    if (Math.hypot(heat.x - spread.x, heat.y - spread.y) > 7) Object.assign(spread, { x: heat.x, y: heat.y, held: 0 });
+    spread.held += dt;
+    heat.r = lerp(heat.r, Math.min(spread.most, fingertip() + Math.max(0, spread.held - 0.6) * 14), 1 - Math.exp(-dt * 7));
   };
   const lift = () => {
     pressing = false;
@@ -444,6 +455,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   };
   for (const p of picks) p.addEventListener('click', () => {
     sound.click({ freq: +p.dataset.side! > 0 ? 1500 : 1000, gain: 0.16 });
+    // 只有僵住的時候按得到，換邊押就是不等了
+    endRace();
     choose(+p.dataset.side!);
   });
   const pip = (kind: string) => {
@@ -506,8 +519,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     }
     if (!race.warned && race.sweeps > 3000) {
       race.warned = true;
-      temp.disabled = false;
-      said.textContent = '僵住了。兩派中間那條線是直的，誰也拉不動誰。用熱手指去搗亂，或把溫度轉高一點。';
+      freeze(false);
+      said.textContent = '僵住了。兩派中間那條線是直的，誰也拉不動誰。手指按在窄的那條上不要動，把它燙穿。';
     }
   }
 
@@ -522,6 +535,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       ghost(dt);
       const goal = near ? CELLS.near() : CELLS.far;
       cells = still ? goal : Math.exp(lerp(Math.log(cells), Math.log(goal), 1 - Math.exp(-dt * 6)));
+      if (pressing && !attract) grow(dt);
       model.heat(pressing && !near ? heat : null);
       heat.glow = lerp(heat.glow, near ? 0 : pressing ? 1 : hover ? 0.24 : 0, 1 - Math.exp(-dt * (pressing ? 26 : 9)));
 

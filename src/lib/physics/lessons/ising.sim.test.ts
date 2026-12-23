@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactMagnetization, Heating, HEATING, Ising } from './ising';
+import { exactMagnetization, Heating, HEATING, Ising, SIDE } from './ising';
 
 describe('慢慢加熱', () => {
   // 舊版從高溫往下掃，來不及長成單一磁區，T=2.0 量到的磁化不到 0.67（該有 0.91）
@@ -35,5 +35,32 @@ describe('急冷到 1.5', () => {
     expect(down).toBeGreaterThan(0);
     expect(stuck).toBeGreaterThan(0);
     expect(stuck).toBeLessThan(11);
+  });
+
+  // 頁面上叫人「按在窄的那條上不要動，把它燙穿」，這句要是真的
+  it('僵成直條之後，按住不放可以燙穿', () => {
+    for (const seed of [2, 13]) {
+      const m = new Ising(seed, 'random');
+      m.t = 1.5;
+      m.sweep(3000);
+      expect(m.majority).toBeLessThan(0.965);
+      const minority = -Math.sign(m.magnetization);
+      // 少數派最厚的地方
+      let spot = { x: 0, y: 0, r: 36 };
+      let most = -Infinity;
+      for (let y = 0; y < SIDE; y += 4) for (let x = 0; x < SIDE; x += 4) {
+        let sum = 0;
+        for (let v = -12; v <= 12; v += 3) for (let u = -12; u <= 12; u += 3) sum += m.spins[((y + v) & (SIDE - 1)) * SIDE + ((x + u) & (SIDE - 1))] * minority;
+        if (sum > most) [most, spot] = [sum, { x, y, r: 36 }];
+      }
+      let presses = 0;
+      for (; presses < 6 && m.majority < 0.965; presses++) {
+        m.heat(spot);
+        m.sweep(300);
+        m.heat(null);
+        for (let i = 0; i < 60 && m.majority < 0.965; i++) m.sweep(20);
+      }
+      expect(m.majority, `按了 ${presses} 次`).toBeGreaterThan(0.965);
+    }
   });
 });
