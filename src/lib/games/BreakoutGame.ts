@@ -11,7 +11,7 @@ import { GLYPHS } from './breakout/glyphs';
 import { LOOKS, Scene, type LookId } from './breakout/scene';
 import { createSounds } from './breakout/sounds';
 import { buildWall, cleanText, drawGlyph, packMask, toGlyphs, type Mask } from './breakout/wall';
-import { DAYS, clock, dayOf, monthName, paceOf, replyTo, weekendHours, weekendVerdict } from './breakout/week';
+import { DAYS, clock, dayOf, monthName, paceOf, replyTo, stopwatch, weekendHours, weekendVerdict } from './breakout/week';
 
 /** demo：沒人碰，電腦在示範。you：你在打。auto：你叫電腦打。done：在看結果 */
 type Mode = 'demo' | 'you' | 'auto' | 'done';
@@ -25,6 +25,13 @@ const saves = createStore({
   version: 1,
   fallback: { weeks: 0, hours: 0, words: {} as Record<string, number> },
 });
+
+async function loadFont(text: string) {
+  const missing = [...text].filter((c) => c !== ' ' && !GLYPHS[c]).join('');
+  if (!missing) return;
+  // 字型慢或被擋就用系統字，磚牆照砌
+  await Promise.race([document.fonts.load('700 40px "Noto Sans TC"', missing), new Promise((ok) => setTimeout(ok, 1500))]).catch(() => {});
+}
 
 export class BreakoutGame {
   private stage = document.querySelector<HTMLElement>('#stage')!;
@@ -53,6 +60,8 @@ export class BreakoutGame {
   /** 這一週的帳 */
   private tally = { broken: 0, seconds: 0, helped: false };
   private helped = false;
+  /** 還沒有人碰過，牆上都是電腦打的 */
+  private pristine = true;
   /** 板子想去的地方 */
   private want: number | undefined;
   private fire = false;
@@ -84,7 +93,13 @@ export class BreakoutGame {
     },
   });
 
-  constructor() {
+  /** 網址帶了字，要先等字型到，不然牆會用系統字砌出來 */
+  static async start(): Promise<BreakoutGame> {
+    await loadFont(cleanText(new URLSearchParams(location.search).get('t')));
+    return new BreakoutGame();
+  }
+
+  private constructor() {
     this.view.canvas.style.pointerEvents = 'none';
     const params = new URLSearchParams(location.search);
     const text = cleanText(params.get('t'));
@@ -96,13 +111,9 @@ export class BreakoutGame {
       document.head.append(robots);
     }
     this.bind();
-    if (text) {
-      const rival = Number(params.get('s'));
-      this.run = { kind: 'own', text, rival: rival >= 1 && rival < 3600 ? Math.round(rival) : undefined };
-      void this.openOwn(text);
-    } else {
-      this.open({ first: true });
-    }
+    const rival = Number(params.get('s'));
+    // 畫不出東西的字（例如全是空白字元）就照常從星期一開始
+    if (!text || !this.layOwn(text, { rival: rival >= 1 && rival < 3600 ? Math.floor(rival) : undefined })) this.open({ first: true });
     this.loop.start();
     if (!this.touch && !location.hash) this.input.focus({ preventScroll: true });
     debug({
@@ -112,7 +123,7 @@ export class BreakoutGame {
       win: () => this.wreck(),
       lose: () => { this.core.lives = 1; this.core.held = false; for (const b of this.core.balls) b.y = this.core.field.h + 200; },
       day: (day: number, week = 0) => { this.run = { kind: 'week', week, day }; this.lives = LIVES; this.setMode('you'); this.open(); },
-      bake: async (chars: string) => { await this.loadFont(chars); return [...chars].map((c) => `  ${c}: '${packMask(this.drawChar(c))}',`).join('\n'); },
+      bake: async (chars: string) => { await loadFont(chars); return [...chars].map((c) => `  ${c}: '${packMask(this.drawChar(c))}',`).join('\n'); },
     });
   }
 
@@ -138,7 +149,7 @@ export class BreakoutGame {
     else this.scene = new Scene(this.core, LOOKS[lookId]);
 
     this.pilot = createAutopilot();
-    this.helped = this.mode === 'auto';
+    this.helped = this.mode === 'auto' || this.mode === 'demo';
     this.wait = 0;
     this.months = 0;
     this.after = null;
@@ -175,11 +186,13 @@ export class BreakoutGame {
   /** 自己打的字：先等字型，再砌 */
   private async openOwn(text: string, quick = false) {
     const token = ++this.typing;
-    await this.loadFont(text);
-    if (token !== this.typing) return;
+    await loadFont(text);
+    if (token === this.typing) this.layOwn(text, { quick, rival: this.run.kind === 'own' && this.run.text === text ? this.run.rival : undefined });
+  }
+
+  private layOwn(text: string, { quick = false, rival }: { quick?: boolean; rival?: number } = {}): boolean {
     const glyphs = toGlyphs(text, GLYPHS, this.drawChar);
-    if (!glyphs.some((g) => g.rows.some((r) => r.includes('#')))) return;
-    const rival = this.run.kind === 'own' && this.run.text === text ? this.run.rival : undefined;
+    if (!glyphs.some((g) => g.rows.some((r) => r.includes('#')))) return false;
     this.run = { kind: 'own', text, rival };
     this.lives = LIVES;
     if (this.mode === 'done') this.mode = 'you';
@@ -191,13 +204,7 @@ export class BreakoutGame {
       const typing = document.activeElement === this.input;
       this.say('', `${replyTo(text).open}${!typing ? this.serveHint() : this.touch ? '' : '按 Enter 開打。'}`);
     }
-  }
-
-  private async loadFont(text: string) {
-    const missing = [...text].filter((c) => c !== ' ' && !GLYPHS[c]).join('');
-    if (!missing) return;
-    // 字型慢或被擋就用系統字，磚牆照砌
-    await Promise.race([document.fonts.load('700 40px "Noto Sans TC"', missing), new Promise((ok) => setTimeout(ok, 1500))]).catch(() => {});
+    return true;
   }
 
   // ── 每一步 ──
@@ -309,7 +316,7 @@ export class BreakoutGame {
         this.shake.hit(0.4);
         this.wait = 0;
         this.serveIn = this.mode === 'you' ? Infinity : 0.8;
-        const left = core.lives === 1 ? '最後一天特休了。' : `漏接，請了一天特休，還剩 ${core.lives} 天。`;
+        const left = core.lives === 1 ? '最後一天特休了。' : `漏接，特休剩 ${core.lives} 天。`;
         this.say('', `${left}${this.mode === 'you' ? this.serveHint() : ''}`);
       } else if (e.type === 'clear') {
         this.onClear();
@@ -323,7 +330,7 @@ export class BreakoutGame {
   }
 
   private weekendLine() {
-    this.say(`週末還剩 ${weekendHours(this.core.left, this.core.wall.bricks.length)} 小時。`);
+    this.say(`週末還剩 ${weekendHours(this.core.left, this.core.wall.bricks.length)} 小時。`, this.core.time > 6 ? this.day!.during : undefined);
   }
 
   // ── 打完了 ──
@@ -369,6 +376,8 @@ export class BreakoutGame {
       return;
     }
     this.sounds.over();
+    this.lives = core.lives;
+    this.dashboard();
     const word = run.kind === 'own' ? run.text : day!.word;
     this.finish('特休用完了。', `「${word}」還有 ${core.left} 塊，明天它還在。`, [
       ['再打一次', () => this.retry()],
@@ -389,11 +398,13 @@ export class BreakoutGame {
     const { text, rival } = run;
     const seconds = core.time;
     const save = saves.load();
-    const old = save.words[text];
+    // 有人會打 constructor
+    const old = Object.hasOwn(save.words, text) ? save.words[text] : undefined;
     let line = `花了 ${clock(seconds)}，最大的一次垮了 ${core.bestCollapse} 塊。`;
     if (this.helped) line = '有請電腦幫忙，秒數不算。';
     else {
-      if (rival) line = seconds < rival ? `${clock(seconds)}，比他快 ${Math.max(1, Math.round(rival - seconds))} 秒。` : `${clock(seconds)}。他只花了 ${clock(rival)}。`;
+      const gap = rival === undefined ? 0 : rival - Math.floor(seconds);
+      if (rival) line = gap > 0 ? `${clock(seconds)}，比他快 ${gap} 秒。` : gap < 0 ? `${clock(seconds)}。他只花了 ${clock(rival)}。` : `${clock(seconds)}，跟他一樣快。再一次分個高下。`;
       else if (old && seconds < old) line = `${clock(seconds)}，比上次快 ${Math.max(1, Math.round(old - seconds))} 秒。`;
       if (!old || seconds < old) {
         // 只留最近打過的四十個字，免得越積越多
@@ -402,7 +413,7 @@ export class BreakoutGame {
       }
     }
     this.finish(replyTo(text).done, line, [
-      ['傳給也想打它的人', (button) => this.send(button, `我${this.helped ? '' : `花 ${clock(seconds)}`}把「${text}」打掉了。換你。`, { t: text, ...(this.helped ? {} : { s: String(Math.max(1, Math.round(seconds))) }) })],
+      ['傳給也想打它的人', (button) => this.send(button, `我${this.helped ? '' : `花 ${clock(seconds)}`}把「${text}」打掉了。換你。`, { t: text, ...(this.helped ? {} : { s: String(Math.max(1, Math.floor(seconds))) }) })],
       ['再打一次', () => this.retry()],
       ['改打這一週', () => this.startWeek(0)],
     ]);
@@ -413,13 +424,11 @@ export class BreakoutGame {
     if (run.kind !== 'week') return;
     const hours = weekendHours(core.left, core.wall.bricks.length);
     const { broken, seconds, helped } = this.tally;
-    if (!helped) {
-      const save = saves.load();
-      saves.save({ ...save, weeks: save.weeks + 1, hours: Math.max(save.hours, hours) });
-    }
+    const save = saves.load();
+    if (!helped) saves.save({ ...save, weeks: save.weeks + 1, hours: Math.max(save.hours, hours) });
     if (!hours) this.sounds.over();
     const byComputer = this.mode === 'auto';
-    const line = `${weekendVerdict(hours, byComputer)}這一週打掉 ${broken.toLocaleString('zh-TW')} 塊，花了 ${clock(seconds)}，特休剩 ${core.lives} 天。`;
+    const line = `${weekendVerdict(hours, byComputer)}這一週打掉 ${broken.toLocaleString('zh-TW')} 塊，花了 ${clock(seconds)}，特休剩 ${core.lives} 天。${save.hours > hours && !byComputer ? `最好的一次留了 ${save.hours} 小時。` : ''}`;
     this.finish(hours ? `週末還剩 ${hours} 小時。` : '週末沒了。', line, [
       ['再過一週', () => this.startWeek(run.week + 1)],
       ['傳給別人', (button) => this.send(button, `我打完一週，週末還剩 ${hours} 小時。`)],
@@ -430,6 +439,9 @@ export class BreakoutGame {
 
   private finish(big: string, small: string, acts: [string, (button: HTMLButtonElement) => void][]) {
     this.setMode('done');
+    // 結果出來了，還在掉的東西不要蓋在字上
+    this.core.gifts = [];
+    this.scene.notes = [];
     this.say(big, small);
     this.acts.replaceChildren(
       ...acts.map(([label, run]) => {
@@ -488,7 +500,7 @@ export class BreakoutGame {
     this.mode = mode;
     this.stage.dataset.mode = mode;
     if (mode !== 'done') this.acts.hidden = true;
-    if (mode === 'auto') this.helped = true;
+    if (mode === 'auto' || mode === 'demo') this.helped = true;
     this.autoButton.setAttribute('aria-pressed', String(mode === 'auto'));
     this.autoButton.querySelector('span')!.textContent = mode === 'auto' ? '換我打' : '讓電腦打';
     if (mode === 'demo') this.sounds.music.stop();
@@ -500,7 +512,9 @@ export class BreakoutGame {
   private take() {
     this.idle = 0;
     if (this.mode === 'you' || this.mode === 'done') return;
-    const fresh = this.mode === 'demo' && this.run.kind === 'own';
+    const fresh = this.pristine && this.run.kind === 'own';
+    if (this.pristine) this.helped = false;
+    this.pristine = false;
     this.setMode('you');
     if (document.activeElement === this.input) this.input.blur();
     this.want = this.core.paddle.x;
@@ -673,7 +687,7 @@ export class BreakoutGame {
   private showClock() {
     if (this.run.kind !== 'own') return;
     const { rival } = this.run;
-    const text = `${clock(this.core.time)}${rival ? `，他花 ${clock(rival)}` : ''}`;
+    const text = `${stopwatch(this.core.time)}${rival ? `　他 ${stopwatch(rival)}` : ''}`;
     const el = this.$('own');
     if (el.textContent !== text) el.textContent = text;
   }

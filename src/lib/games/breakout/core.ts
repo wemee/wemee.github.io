@@ -566,7 +566,7 @@ export class BreakoutCore {
     const { field, paddle } = this;
     this.gifts = this.gifts.filter((g) => {
       g.y += field.h * 0.235 * dt;
-      if (g.y > field.paddleY - 14 && g.y < field.paddleY + 26 && Math.abs(g.x - paddle.x) < paddle.w / 2 + 16) {
+      if (this.state === 'play' && g.y > field.paddleY - 14 && g.y < field.paddleY + 26 && Math.abs(g.x - paddle.x) < paddle.w / 2 + 16) {
         this.events.push({ type: 'caught', kind: g.kind, x: g.x, y: g.y });
         this.give(g.kind);
         return false;

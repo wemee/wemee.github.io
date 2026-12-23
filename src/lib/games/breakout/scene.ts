@@ -26,7 +26,7 @@ export interface Look {
 /** 平日是黃底墨字；加班天黑，墨和黃對調；週末是日曆上的紅字那一頁 */
 export const LOOKS: Record<LookId, Look> = {
   day: { bg: '#ffc61a', mark: '#ffda66', shade: '#eaa800', brick: '#1c1a2b', nail: '#e2321f', nailHead: '#ffc61a', gift: '#ffffff', ball: '#e2321f', lamp: '#ffd34d' },
-  night: { bg: '#1c1a2b', mark: '#35314d', shade: '#100e1b', brick: '#ffc61a', nail: '#f2452f', nailHead: '#1c1a2b', gift: '#ffffff', ball: '#f2452f', lamp: '#262338' },
+  night: { bg: '#1c1a2b', mark: '#35314d', shade: '#100e1b', brick: '#ffc61a', nail: '#f2452f', nailHead: '#1c1a2b', gift: '#ffffff', ball: '#f2452f', lamp: 'rgba(214, 200, 255, .055)' },
   holiday: { bg: '#fffaf0', mark: '#fbe0d8', shade: '#ecdccb', brick: '#e2321f', nail: '#1c1a2b', nailHead: '#fffaf0', gift: '#ffc61a', ball: '#1c1a2b', lamp: '#fff3d6' },
 };
 
@@ -108,6 +108,7 @@ export class Scene {
     if (!quick) for (const s of this.rubble) spots.push({ x: s.x, y: s.y, turn: s.turn });
     if (!quick) {
       this.rubble = [];
+      this.shards = [];
       this.heap.fill(0);
     }
     this.core = core;
@@ -207,7 +208,7 @@ export class Scene {
         this.rings.push({ x: e.x, y: e.y, r: 16, age: 0 });
       } else if (e.type === 'heavy') this.rings.push({ x: e.x, y: e.y, r: cell * 4.5, age: 0 });
       else if (e.type === 'collapse' && e.count >= 8) this.say(`垮了 ${e.count} 塊`, e.x, e.y, Math.min(24 + e.count * 1.1, Math.max(26, e.w * 0.27), 68));
-      else if (e.type === 'caught') this.say({ pearl: '珍珠', bento: '便當', hammer: '鐵鎚' }[e.kind], e.x, e.y - 60, 30);
+      else if (e.type === 'caught') this.say({ pearl: '珍珠四顆', bento: '吃飽了', hammer: '鐵鎚，打穿' }[e.kind], e.x, e.y - 60, 30);
       else if (e.type === 'regrow' || e.type === 'extend') {
         for (const i of e.bricks) {
           this.arrive[i] = 0.01;
@@ -220,8 +221,11 @@ export class Scene {
   say(text: string, x: number, y: number, size: number) {
     const half = (text.length * size) / 2;
     const { w } = this.core.field;
-    this.notes.push({ text, x: Math.max(half + 8, Math.min(w - half - 8, x)), y: Math.max(size + 60, y), size, turn: -0.07, age: 0, life: 1.4 });
-    if (this.notes.length > 3) this.notes.shift();
+    const note: Note = { text, x: Math.max(half + 8, Math.min(w - half - 8, x)), y: Math.max(size + 60, y), size, turn: -0.07, age: 0, life: 1.4 };
+    // 兩張貼紙疊在一起誰都讀不到：留大的那張，不然就換成新的
+    const under = this.notes.filter((n) => Math.abs(n.x - note.x) < half + (n.text.length * n.size) / 2 && Math.abs(n.y - note.y) < (size + n.size) * 0.7);
+    if (under.some((n) => n.size > size && n.age < 0.6)) return;
+    this.notes = [...this.notes.filter((n) => !under.includes(n)), note].slice(-3);
   }
 
   private colorOf(i: number): string {

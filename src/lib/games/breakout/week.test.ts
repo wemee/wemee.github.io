@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEEKS, clock, dayOf, monthName, paceOf, replyTo, weekendHours, weekendVerdict } from './week';
+import { WEEKS, clock, dayOf, monthName, paceOf, replyTo, stopwatch, weekendHours, weekendVerdict } from './week';
 
 describe('一週', () => {
   it('每週六關，最後一關是週末', () => {
@@ -25,7 +25,10 @@ describe('一週', () => {
     expect(replyTo('期末報告').done).toContain('還是要交');
     expect(clock(38.4)).toBe('38 秒');
     expect(clock(75)).toBe('1 分 15 秒');
-    expect(clock(59.7)).toBe('1 分 0 秒');
+    // 跑馬錶寫 0:38，結果就不能說 39 秒
+    expect(clock(38.95)).toBe('38 秒');
+    expect(clock(59.7)).toBe('59 秒');
+    expect(stopwatch(75.9)).toBe('1:15');
     expect(monthName(12)).toBe('十二');
   });
 });

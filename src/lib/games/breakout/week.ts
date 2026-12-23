@@ -16,7 +16,8 @@ const WEEKEND: Day = {
   word: '週末',
   twist: 'weekend',
   look: 'holiday',
-  open: '週末。這個不用打，球掉了也沒關係。',
+  open: '週末。這個也要打嗎？',
+  during: '球掉了也沒關係喔。',
   done: '你把週末也打掉了。',
 };
 
@@ -78,7 +79,10 @@ export function weekendVerdict(hours: number, byComputer: boolean): string {
   return '你把週末也打掉了。星期一見。';
 }
 
+/** 跑馬錶用的短寫法 */
+export const stopwatch = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
 export const clock = (seconds: number): string => {
-  const s = Math.round(seconds);
+  const s = Math.floor(seconds);
   return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
 };

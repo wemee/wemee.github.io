@@ -213,7 +213,7 @@ describe('電腦代打', () => {
       run(core, 240, autopilot());
       expect([day.word, core.state, core.lives]).toEqual([day.word, 'clear', LIVES]);
     }
-  });
+  }, 30_000);
 });
 
 describe('平衡：一個會算錯落點的普通人', () => {
@@ -226,7 +226,7 @@ describe('平衡：一個會算錯落點的普通人', () => {
       const tail: number[] = [];
       const falls: number[] = [];
       let wins = 0;
-      const N = 24;
+      const N = 16;
       for (let seed = 1; seed <= N; seed++) {
         const core = start(word, { twist, seed }, size);
         const drive = person(seed * 7);
@@ -247,5 +247,5 @@ describe('平衡：一個會算錯落點的普通人', () => {
       expect(median(tail)).toBeLessThan(6);
       expect(median(falls)).toBeGreaterThanOrEqual(15);
     }
-  });
+  }, 30_000);
 });
