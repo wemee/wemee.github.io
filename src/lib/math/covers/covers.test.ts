@@ -228,4 +228,11 @@ describe('骰子山', () => {
       expect(m.y(n - 1) - m.size / 2).toBeGreaterThan(90);
     }
   });
+  it('桌機的山再高也不會碰到上面那行「7 有 6 種丟法」', () => {
+    for (const [w, h] of [[676, 702], [845, 734], [676, 522]])
+      for (const n of [40, 220, 640]) {
+        const m = layout(w, h, n);
+        expect(m.y(n - 1) - m.size / 2).toBeGreaterThan(66);
+      }
+  });
 });
