@@ -11,7 +11,7 @@ interface Props extends HeadProps {
   comments?: boolean;
 }
 ---
-<SiteShell themeColor="#f1f1ee" bodyClass="read" {...Astro.props}>
+<SiteShell themeColor="#f1f1ee" themeColorDark="#19191c" bodyClass="read" {...Astro.props}>
   <Fragment slot="head">
     {/* 翻頁的開關要在任何樣式表載入之前就生效：瀏覽器在新頁第一次畫出來時檢查它，那一刻才從外部檔案讀到就來不及了 */}
     <style is:inline>

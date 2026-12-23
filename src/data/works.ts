@@ -60,15 +60,15 @@ export const works: Work[] = [
   game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應', '時間'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
   game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '拉弓瞄準，把砲彈丟過山頭。沒有風，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
   game({ id: 'warfront', title: '狼煙', href: '/game/warfront/', topics: ['策略', '賽局', '時間'], blurb: '一條戰線、兩座主堡。先攢錢還是先壓制？', since: '2026-06', color: '#8c2f1b' }),
-  game({ id: 'tactics', title: '推演', href: '/game/tactics/', topics: ['策略', '賽局', '演算法'], blurb: '敵人會先告訴你下一步。你來讓它打空。', since: '2026-05', color: '#2f6f6a' }),
+  game({ id: 'tactics', title: '推演', href: '/game/tactics/', topics: ['策略', '賽局', '演算法'], blurb: '對手的劇本你都看過了。推一把，讓他們自己打自己。', since: '2026-05', color: '#a81a0b' }),
   game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense/', topics: ['策略', '最佳化', '網路'], blurb: '沿路蓋塔，擋住一波又一波。沒有破關，只有撐多遠。', since: '2026-05', color: '#3d6b35' }),
   game({ id: 'pachinko', title: '柏青哥模擬器', href: '/game/pachinko/', topics: ['機率', '隨機', '統計'], blurb: '射珠子、等大當，順便看機台長期會收走你多少。', since: '2026-06', color: '#c2185b' }),
   { id: 'oracle', title: '神諭', href: '/oracle/', door: 'play', area: 'site', topics: ['人臉', '影像', '幾何'], blurb: '它在看你。戳它一下，它會有反應。', since: '2026-05', color: '#4fa99c' },
-  game({ id: 'breakout', title: '打磚塊', href: '/game/breakout/', topics: ['反應', '破壞', 'AI'], blurb: '接球、打磚。手痠了就叫 AI 替你接。', since: '2026-01', color: '#d9542b' }),
+  game({ id: 'breakout', title: '打磚塊', href: '/game/breakout/', topics: ['反應', '破壞', 'AI'], blurb: '打上「加班」，它就變成一面磚牆，讓你親手打爛。', since: '2026-01', color: '#ffc61a' }),
   game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '反應'], blurb: '吃到咬到自己為止，或看練過的 AI 能吃多長。', since: '2026-01', color: '#5a9e2f' }),
-  game({ id: 'stairs', title: '下樓梯', href: '/game/stairs/', topics: ['AI', '強化學習', '反應'], blurb: '一直往下跳，別被頂到天花板。也可以跟 AI 比誰跳得深。', since: '2025-11', color: '#7a4fbf' }),
-  game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris/', topics: ['幾何', '反應', '最佳化', '隨機'], blurb: '疊好、消掉，等那根長條等到心慌。', since: '2026-04', color: '#1f8fc4' }),
-  game({ id: 'sudoku', title: '數獨', href: '/game/sudoku/', topics: ['演算法', '數論', '最佳化'], blurb: '把九宮格填滿。想不出來就先用鉛筆記候選數字。', since: '2026-01', color: '#37474f' }),
+  game({ id: 'stairs', title: '下樓梯', href: '/game/stairs/', topics: ['AI', '強化學習', '反應'], blurb: '垃圾車來了，拎著垃圾從頂樓往下衝。到了一樓，車剛開走，只好一路追到地下十八樓。', since: '2025-11', color: '#d6452f' }),
+  game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris/', topics: ['幾何', '反應', '最佳化', '隨機', 'AI'], blurb: '你和機器拿一模一樣的方塊。留一條溝，忍到長條來，四行全部送過去。', since: '2026-04', color: '#d9301a' }),
+  game({ id: 'sudoku', title: '數獨', href: '/game/sudoku/', topics: ['演算法', '數論', '最佳化'], blurb: '每天一題，印在早餐店的報紙上。卡住就點那枝紅藍鉛筆，它只圈理由，不給答案。', since: '2026-01', color: '#8fbfa9' }),
   game({ id: 'collision', title: '基礎碰撞', href: '/game/collision/', topics: ['力學', '混沌', '幾何'], blurb: '看大球小球互撞，誰也停不下來。', since: '2026-01', color: '#0d8f8a' }),
   game({ id: 'phaser-demo', title: 'Phaser Demo', href: '/game/phaser-demo/', topics: ['反應', '影像'], blurb: '操縱一個像素小人走來走去、揮兩拳。', since: '2026-01', color: '#5d6d1e' }),
 
@@ -100,37 +100,38 @@ export const works: Work[] = [
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
 
   /* ---------------- 學・物理 ---------------- */
-  physics({ id: 'physics', title: '物理六課', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆彈簧球一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
+  physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆彈簧球一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
   physics({ id: 'physics-coupled-oscillator', title: '耦合振子與正常模態', href: '/physics/coupled-oscillator/', series: 'physics', order: 1, topics: ['力學', '線性代數', '波'], blurb: '推一下左邊那顆，看力氣自己跑到右邊去。', since: '2026-08', color: '#2f8f6b' }),
   physics({ id: 'physics-ising', title: '二維 Ising 與相變', href: '/physics/ising/', series: 'physics', order: 2, topics: ['隨機', '機率', '演算法'], blurb: '慢慢降溫，等一整片雜訊突然站好隊。', since: '2026-08', color: '#3c6e8f' }),
   physics({ id: 'physics-uncertainty', title: '不確定性原理', href: '/physics/uncertainty/', series: 'physics', order: 3, topics: ['量子', '傅立葉', '波'], blurb: '把波捏窄，看另一邊怎麼樣都會胖起來。', since: '2026-08', color: '#1a9b8c' }),
   physics({ id: 'physics-double-slit', title: '雙狹縫與單光子', href: '/physics/double-slit/', series: 'physics', order: 4, topics: ['量子', '波', '隨機'], blurb: '一顆一顆打光子，打到條紋自己長出來。', since: '2026-08', color: '#7fae2e' }),
   physics({ id: 'physics-tunneling', title: '量子穿隧', href: '/physics/tunneling/', series: 'physics', order: 5, topics: ['量子', '波', '傅立葉'], blurb: '拿波去撞一道過不去的牆，量量看漏了多少過去。', since: '2026-08', color: '#2c7d55' }),
   physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell/', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '自己轉偵測器的角度，把「答案早就決定好了」這個想法打破。', since: '2026-08', color: '#4b6cb7' }),
-  physics({ id: 'nbody', title: 'N 體運動模擬器', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '兩顆星可以繞一輩子。放進第三顆，看它們翻臉。', since: '2026-08', color: '#0b3b2e' }),
+  physics({ id: 'nbody', title: 'N 體運動模擬器', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '三顆星乖乖繞著 8 字跑。你伸手撥一下，它們就翻臉。', since: '2026-08', color: '#0b3b2e' }),
   physics({ id: 'traffic', title: '交通流體力學', href: '/physics/traffic/', topics: ['力學', '波', '時間', '網路'], blurb: '踩一腳煞車，看後面一公里莫名其妙塞起來。', since: '2026-01', color: '#a8781c' }),
 
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
   rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '把發射功率一路花掉，看剩下的夠不夠對方聽見。', since: '2026-08', color: '#c9571f' }),
-  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 2, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '排幾根天線、調一調時間差，把電波擠成一束。', since: '2026-08', color: '#d98324' }),
-  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 3, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山頭往上推一點，明明還看得到對面，訊號卻少了一截。', since: '2026-08', color: '#7c6a2c' }),
+  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 2, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山頭往上推一點，明明還看得到對面，訊號卻少了一截。', since: '2026-08', color: '#7c6a2c' }),
+  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 3, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '排幾根天線、調一調時間差，把電波擠成一束。', since: '2026-08', color: '#d98324' }),
   rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath/', series: 'rf', order: 4, topics: ['無線電', '機率', '隨機'], blurb: '往旁邊挪半個波長，看訊號整個不見。', since: '2026-08', color: '#a85c32' }),
   rf({ id: 'rf-shannon', title: '香農容量極限', href: '/physics/rf/shannon/', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '拿四種真的無線電去撞同一條天花板，誰都過不去。', since: '2026-08', color: '#b0472a' }),
   rf({ id: 'rf-mesh', title: '多跳網路與廣播抑制', href: '/physics/rf/mesh/', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '叫一群節點互相傳話，比比看哪種規矩最不吵。', since: '2026-08', color: '#4f7a3a' }),
 
   /* ---------------- 學・程式實驗室（課程本身由 content collection 產生） ---------------- */
-  lab({ id: 'lab-python', title: 'Python', href: '/lab/python/', order: 1, topics: ['資料', '影像'], blurb: '八堂課，從第一條線畫到會動的圖。', since: '2026-05', color: '#268bd2' }),
-  lab({ id: 'lab-ds', title: '資料科學', href: '/lab/ds/', order: 2, topics: ['資料', '統計'], blurb: '八堂課，把一份髒資料洗乾淨，問出它藏了什麼。', since: '2026-05', color: '#b58900' }),
-  lab({ id: 'lab-ml', title: '機器學習', href: '/lab/ml/', order: 3, topics: ['AI', '統計', '最佳化', '微積分', '資料'], blurb: '24 堂課，從第一個分類器做到自己搭神經網路。', since: '2026-05', color: '#859900' }),
-  lab({ id: 'lab-rl', title: '強化學習', href: '/lab/rl/', order: 4, topics: ['AI', '強化學習', '賽局'], blurb: '八堂課，教一個程式從一直輸玩到會贏。', since: '2026-05', color: '#2aa198' }),
-  lab({ id: 'lab-cv', title: '電腦視覺', href: '/lab/cv/', order: 5, topics: ['AI', '影像', '線性代數'], blurb: '八堂課，讓模型看圖、框東西，再問它到底在看哪裡。', since: '2026-05', color: '#4b7fa8' }),
-  lab({ id: 'lab-llm', title: '大型語言模型', href: '/lab/llm/', order: 6, topics: ['AI', '文字', '機率', '線性代數'], blurb: '八堂課，從斷詞開始，親手做一個迷你 GPT。', since: '2026-05', color: '#cb4b16' }),
-  lab({ id: 'lab-agent', title: 'AI Agent', href: '/lab/agent/', order: 7, topics: ['AI', '文字', '演算法'], blurb: '八堂課，不用框架，手刻一個會自己查資料、用工具的 agent。', since: '2026-05', color: '#dc322f' }),
-  lab({ id: 'lab-diffusion', title: '生成式影像', href: '/lab/diffusion/', order: 8, topics: ['AI', '影像', '隨機'], blurb: '八堂課，把圖片弄成雜訊，再教模型一步步倒回來。', since: '2026-05', color: '#6c71c4' }),
+  lab({ id: 'lab', title: '程式實驗室', href: '/lab/', topics: ['資料', 'AI', '演算法'], blurb: '黃色的程式碼都能改，改了馬上重算。從畫第一條線，一路學到自己刻 GPT。', since: '2026-05', color: '#073642' }),
+  lab({ id: 'lab-python', title: 'Python', href: '/lab/python/', series: 'lab', order: 1, topics: ['資料', '影像'], blurb: '八堂課，從第一條線畫到會動的圖。', since: '2026-05', color: '#268bd2' }),
+  lab({ id: 'lab-ds', title: '資料科學', href: '/lab/ds/', series: 'lab', order: 2, topics: ['資料', '統計'], blurb: '八堂課，拿同一份鐵達尼號名單問到底：誰活下來了，憑什麼這樣說。', since: '2026-05', color: '#b58900' }),
+  lab({ id: 'lab-ml', title: '機器學習', href: '/lab/ml/', series: 'lab', order: 3, topics: ['AI', '統計', '最佳化', '微積分', '資料'], blurb: '24 堂課，從第一個分類器做到自己搭神經網路。', since: '2026-05', color: '#859900' }),
+  lab({ id: 'lab-rl', title: '強化學習', href: '/lab/rl/', series: 'lab', order: 4, topics: ['AI', '強化學習', '賽局'], blurb: '八堂課，教一個程式從一直輸玩到會贏。', since: '2026-05', color: '#2aa198' }),
+  lab({ id: 'lab-cv', title: '電腦視覺', href: '/lab/cv/', series: 'lab', order: 5, topics: ['AI', '影像', '線性代數'], blurb: '八堂課，讓模型看圖、框東西，再問它到底在看哪裡。', since: '2026-05', color: '#4b7fa8' }),
+  lab({ id: 'lab-llm', title: '大型語言模型', href: '/lab/llm/', series: 'lab', order: 6, topics: ['AI', '文字', '機率', '線性代數'], blurb: '八堂課，從斷詞開始，親手做一個迷你 GPT。', since: '2026-05', color: '#cb4b16' }),
+  lab({ id: 'lab-agent', title: 'AI Agent', href: '/lab/agent/', series: 'lab', order: 7, topics: ['AI', '文字', '演算法'], blurb: '八堂課，不用框架，手刻一個會自己查資料、用工具的 agent。', since: '2026-05', color: '#dc322f' }),
+  lab({ id: 'lab-diffusion', title: '生成式影像', href: '/lab/diffusion/', series: 'lab', order: 8, topics: ['AI', '影像', '隨機'], blurb: '八堂課，把圖片弄成雜訊，再教模型一步步倒回來。', since: '2026-05', color: '#6c71c4' }),
 
   /* ---------------- 學・迷宮 ---------------- */
-  { id: 'maze', title: '迷宮演算法分析器', href: '/maze/', door: 'learn', area: 'maze', topics: ['演算法', '隨機', '地圖'], blurb: '十種長法，看同一塊地長出十種不同脾氣的迷宮。', since: '2026-02', color: '#7c6aff' },
+  { id: 'maze', title: '往迷宮倒水', href: '/maze/', door: 'learn', area: 'maze', topics: ['演算法', '隨機', '地圖'], blurb: '同一塊地，十種挖法。倒水下去，十種脾氣就看出來了。', since: '2026-02', color: '#db7350' },
 
   /* ---------------- 用 ---------------- */
   tool({ id: 'notepad', title: '快速記事本', href: '/tools/notepad/', topics: ['文字', '資料', '影像'], blurb: '打開就寫，截圖直接貼。關掉再開，字還在。', since: '2026-01', color: '#d8a200' }),
@@ -138,10 +139,10 @@ export const works: Work[] = [
   tool({ id: 'parking', title: '停車位置記錄器', href: '/tools/parking/', topics: ['地圖', '無線電'], blurb: '停好車按一下，回來找車時看地圖走過去。', since: '2026-07', color: '#1e6fd9' }),
   tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '丟截圖進來就解，打字進去就產生一張。', since: '2025-05', color: '#22252b' }),
   tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？裁一裁、縮一縮再存。HEIC 也吃。', since: '2026-01', color: '#c2553f' }),
-  tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '自己排好一張 4×6，拿去超商印，6 塊錢搞定。', since: '2026-01', color: '#4a90b8' }),
+  tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '排好一張 4×6 去超商印，比照相館便宜很多。', since: '2026-01', color: '#4a90b8' }),
   tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
   tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '產一批通過檢查碼的假卡號、假身分證字號，拿去測表單。', since: '2026-06', color: '#5b7083' }),
-  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入 T1，它替你算 T3。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
+  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入剩多久，算幾點冒菇。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
 ];
 
 const byId = new Map(works.map((w) => [w.id, w]));
