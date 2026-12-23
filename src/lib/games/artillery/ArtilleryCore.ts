@@ -8,7 +8,7 @@
 
 import { GameCore, type GameCoreConfig, type StepResult } from '@/lib/games/core/GameCore';
 import { AIM, COMBAT, FIELD, PHYSICS, TERRAIN, TURRET } from './config';
-import { flattenPad, generateTerrain, groundYAt } from './terrain';
+import { flattenPad, generateShape, generateTerrain, groundYAt, outerGroundY, SEA_RATIO, type TerrainKind } from './terrain';
 import { clamp, mulberry32, type Rng } from './random';
 import type { ArtilleryState, Knockback, ShotAction, ShotOutcome, ShotResult, Side, Turret, Vec2 } from './types';
 
@@ -21,12 +21,15 @@ export interface ArtilleryCoreConfig extends GameCoreConfig {
     /** 雙方血量上限。關卡制會逐關調高敵方血量 */
     playerMaxHp?: number;
     enemyMaxHp?: number;
+    /** 山形；不給就是沒有特定形狀的隨機山稜 */
+    terrain?: TerrainKind;
 }
 
 export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
     private readonly width: number;
     private readonly height: number;
     private readonly maxHp: Record<Side, number>;
+    private readonly terrain?: TerrainKind;
     private seed: number;
     private rng: Rng;
 
@@ -46,6 +49,7 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
             player: config.playerMaxHp ?? COMBAT.maxHp,
             enemy: config.enemyMaxHp ?? COMBAT.maxHp,
         };
+        this.terrain = config.terrain;
         this.seed = config.seed ?? Math.floor(Math.random() * 0xffffffff);
         this.rng = mulberry32(this.seed);
         this.reset();
@@ -69,7 +73,9 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
         this.winner = null;
         this.lastShot = null;
 
-        this.groundYs = generateTerrain(this.rng, { height: this.height });
+        this.groundYs = this.terrain
+            ? generateShape(this.rng, this.height, this.terrain)
+            : generateTerrain(this.rng, { height: this.height });
 
         const jitter = (base: number) =>
             (base + (this.rng() - 0.5) * 2 * TERRAIN.xJitterRatio) * this.width;
@@ -147,6 +153,7 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
             height: this.height,
             seed: this.seed,
             groundYs: this.groundYs,
+            seaY: this.terrain === 'coast' ? this.height * SEA_RATIO : null,
             turrets: {
                 player: { ...this.turrets.player },
                 enemy: { ...this.turrets.enemy },
@@ -188,6 +195,8 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
     }
 
     groundAt(x: number): number {
+        if (x < 0) return outerGroundY(this.groundYs[0], -x, this.height);
+        if (x > this.width) return outerGroundY(this.groundYs[this.groundYs.length - 1], x - this.width, this.height);
         return groundYAt(this.groundYs, this.width, x);
     }
 
@@ -215,7 +224,8 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
 
         const points: Vec2[] = record ? [{ x, y }] : [];
         const opponent: Side = side === 'player' ? 'enemy' : 'player';
-        const targets: Side[] = [opponent, side];
+        // AI 一次思考要跑幾百條彈道，迴圈裡不配置物件
+        const targets = [opponent, side].map((target) => ({ side: target, center: this.centerOf(target) }));
 
         const { dt, gravity, recordEvery, maxFlightTime } = PHYSICS;
         const maxSteps = Math.ceil(maxFlightTime / dt);
@@ -232,10 +242,11 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
 
             // 砲台命中（先判定，砲彈打在車體上不該算地形）
             for (const target of targets) {
-                const center = this.centerOf(target);
-                if (Math.hypot(x - center.x, y - center.y) <= TURRET.radius) {
+                const dx = x - target.center.x;
+                const dy = y - target.center.y;
+                if (dx * dx + dy * dy <= TURRET.radius * TURRET.radius) {
                     if (record) points.push({ x, y });
-                    return { points, impact: { x, y }, hitTurret: target, outOfBounds: false, flightTime: time };
+                    return { points, impact: { x, y }, hitTurret: target.side, outOfBounds: false, flightTime: time };
                 }
             }
 
@@ -246,8 +257,8 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
                 return { points, impact, hitTurret: null, outOfBounds: false, flightTime: time };
             }
 
-            // 飛出左右邊界就算脫靶（往上飛出去不算，讓它掉回來）
-            if (x < -TURRET.radius || x > this.width + TURRET.radius) {
+            // 連場外的山坡都飛過去才算脫靶（往上飛出去不算，讓它掉回來）
+            if (x < -FIELD.margin || x > this.width + FIELD.margin) {
                 if (record) points.push({ x, y });
                 return { points, impact: null, hitTurret: null, outOfBounds: true, flightTime: time };
             }
@@ -312,7 +323,7 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
 
             const push = Math.min(damage[side] * COMBAT.knockbackPerDamage, COMBAT.knockbackMax);
             const direction = turret.x >= shot.impact.x ? 1 : -1;
-            const targetX = this.clampTurretX(side, turret.x + direction * push);
+            const targetX = this.keepDry(turret.x, this.clampTurretX(side, turret.x + direction * push));
 
             turret.x = targetX;
             turret.y = this.groundAt(targetX);
@@ -332,6 +343,16 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
             return clamp(x, min, Math.min(max, other.x - TERRAIN.minSeparation));
         }
         return clamp(x, Math.max(min, other.x + TERRAIN.minSeparation), max);
+    }
+
+    /** 海邊的砲台被推到懸崖邊就停住，不會站到水面上 */
+    private keepDry(from: number, to: number): number {
+        if (this.terrain !== 'coast') return to;
+        const shore = this.height * SEA_RATIO - 8;
+        const step = to > from ? 1 : -1;
+        let x = from;
+        while (Math.abs(to - x) > 1 && this.groundAt(x + step) < shore) x += step;
+        return Math.abs(to - x) > 1 ? x : to;
     }
 
     /** 傷害公式：直接命中固定值，其餘依爆炸距離線性衰減 */

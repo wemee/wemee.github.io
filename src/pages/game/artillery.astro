@@ -1,403 +1,514 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 彈道對決：整個第一屏就是一盒點了燈的剪紙，畫面在 lib/games/artillery/。
+ * 這一頁只管紙上那幾塊字（名牌、題字、尺、結局）與它們跟遊戲的接線。
+ */
+import { readFileSync } from 'node:fs';
+import SiteShell from '@/layouts/SiteShell.astro';
+
+// 只載入這一頁用得到的字，不然一套黑體明體要好幾 MB
+const written = ['src/pages/game/artillery.astro', 'lines.ts', 'foes.ts', 'scenes.ts', 'plan.ts', 'ArtilleryGame.ts', 'renderer.ts']
+    .map((file) => readFileSync(file.includes('/') ? file : `src/lib/games/artillery/${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''))
+    .join('');
+const glyphs = [...new Set(written.match(/[\u2014\u2026\u3000-\u9fff\uff00-\uffef]/g))].sort().join('');
+const ascii = '0123456789°.%+-';
+const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap&text=${encodeURIComponent(ascii + glyphs)}`;
 ---
 
-<BaseLayout
-    currentPage="game"
-    title="彈道對決 - 回合制砲兵對戰"
-    description="經典 Scorched Earth 風格的回合制砲兵遊戲《彈道對決》：拖曳拉弓瞄準，或用方向鍵調角度力道、空白鍵發射，算準拋物線越過隨機山脈轟掉 AI 砲台。爆炸傷害隨距離衰減，純 Canvas 打造。"
+<SiteShell
+    title="彈道對決"
+    description="隔著一座山的回合制砲戰。按住、往左下拉、放開。沒有風，地不會動，同一組數字永遠打到同一個地方，所以打不中只能怪自己。"
+    workId="artillery"
+    bar="overlay"
+    bodyClass="artillery"
+    themeColor="#26101f"
 >
-    <main class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 mt-8 mb-14">
-        <header class="mb-5">
-            <a href="/game" class="inline-block mb-3 text-sm text-accent-green hover:text-accent-green/80 transition">
-                ← 返回遊戲列表
-            </a>
-            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <h1 class="text-3xl font-bold text-base-50">💥 彈道對決</h1>
-                <p class="text-base-400 text-sm">回合制砲兵 — 算準角度與力道，越過山頭轟掉對面</p>
-            </div>
-        </header>
+    <Fragment slot="head">
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href={font} />
+    </Fragment>
 
-        <!-- 戰報：雙方血量 -->
-        <div class="flex items-center gap-3 mb-3">
-            <div class="flex-1">
-                <div class="flex items-baseline justify-between mb-1">
-                    <span class="text-xs font-bold tracking-wider text-accent-blue">你</span>
-                    <span id="art-player-hp" class="text-xs font-mono text-base-300">100</span>
-                </div>
-                <div class="h-2.5 rounded-full bg-base-900 border border-base-600 overflow-hidden">
-                    <div id="art-player-bar" class="h-full bg-accent-blue transition-[width] duration-150" style="width:100%"></div>
-                </div>
-            </div>
+    <section class="war" id="war" data-mode="demo" aria-label="彈道對決">
+        <div class="box" id="box"></div>
 
-            <div class="px-3 py-1.5 rounded-md bg-base-800 border border-base-600 text-center whitespace-nowrap leading-tight">
-                <div id="art-stage" class="text-sm font-bold text-accent-yellow">第 1 關</div>
-                <div id="art-round" class="text-[10px] font-mono text-base-400">第 1 回合</div>
-            </div>
-
-            <div class="flex-1">
-                <div class="flex items-baseline justify-between mb-1">
-                    <span id="art-enemy-hp" class="text-xs font-mono text-base-300">100</span>
-                    <span class="text-xs font-bold tracking-wider text-accent-orange">AI</span>
-                </div>
-                <div class="h-2.5 rounded-full bg-base-900 border border-base-600 overflow-hidden flex justify-end">
-                    <div id="art-enemy-bar" class="h-full bg-accent-orange transition-[width] duration-150" style="width:100%"></div>
-                </div>
-            </div>
+        <div class="sign" id="sign">
+            <h1>彈道對決</h1>
+            <p>沒有風，打不中只能怪自己</p>
         </div>
 
-        <!-- 戰場 -->
-        <div class="relative rounded-2xl border border-base-600 bg-base-900 p-2 shadow-lg shadow-accent-orange/5">
-            <canvas id="artilleryCanvas" class="art-canvas"></canvas>
-
-            <div id="art-start" class="art-overlay">
-                <h2 class="text-2xl font-bold text-base-50 mb-2">💥 彈道對決</h2>
-                <p class="text-base-300 text-sm max-w-md mb-1">
-                    輪流開砲。地形每關隨機、沒有風，所以只要算準<strong class="text-base-50">角度</strong>與<strong class="text-base-50">力道</strong>就能命中——但被炸到會被震退，解會慢慢失準。
-                </p>
-                <p class="text-base-400 text-xs max-w-md mb-4">
-                    打倒對面就過關，下一關敵人血更厚、打得更準。輸掉就從第 1 關重來，看你能走多遠。
-                </p>
-                <p id="art-best" class="text-accent-yellow text-xs mb-4 h-4"></p>
-                <button id="art-start-btn" class="px-6 py-3 rounded-lg bg-accent-orange hover:bg-accent-orange/80 text-base-50 font-medium transition">
-                    開始對戰
-                </button>
-            </div>
-
-            <div id="art-over" class="art-overlay hidden">
-                <h2 id="art-over-title" class="text-3xl font-bold text-base-50 mb-2">過關</h2>
-                <p id="art-over-desc" class="text-base-300 text-sm mb-1"></p>
-                <p id="art-over-next" class="text-base-400 text-xs mb-5 h-4"></p>
-                <button id="art-again-btn" class="px-6 py-3 rounded-lg bg-accent-green hover:bg-accent-green/80 text-base-900 font-medium transition">
-                    下一關
-                </button>
-            </div>
+        <div class="plate mine" aria-hidden="true">
+            <b>你</b><output id="hp-player">100</output>
+            <i class="tape"><i id="tape-player"></i></i>
+        </div>
+        <div class="plate theirs" aria-hidden="true">
+            <b id="foe-name">老花羊</b><output id="hp-enemy">100</output>
+            <i class="tape"><i id="tape-enemy"></i></i>
+            <small id="foe-habit"></small>
         </div>
 
-        <!-- 射擊控制台 -->
-        <section class="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-end rounded-xl border border-base-600 bg-base-800 p-4">
-            <div class="art-dial">
-                <div class="flex items-baseline justify-between">
-                    <label for="art-angle" class="art-label">仰角</label>
-                    <output id="art-angle-out" class="art-readout text-accent-cyan">45°</output>
-                </div>
-                <div class="art-stepper">
-                    <button type="button" class="art-step" data-target="angle" data-delta="-1" aria-label="仰角減 1 度">−</button>
-                    <input id="art-angle" class="art-range" type="range" min="0" max="90" step="1" value="45" />
-                    <button type="button" class="art-step" data-target="angle" data-delta="1" aria-label="仰角加 1 度">+</button>
-                </div>
-            </div>
+        <p class="inscribe" id="inscribe"><span id="place">日出　茶山</span><b class="seal" id="stage-seal">一</b></p>
 
-            <div class="art-dial">
-                <div class="flex items-baseline justify-between">
-                    <label for="art-power" class="art-label">力道</label>
-                    <output id="art-power-out" class="art-readout text-accent-yellow">60%</output>
-                </div>
-                <div class="art-stepper">
-                    <button type="button" class="art-step" data-target="power" data-delta="-1" aria-label="力道減 1">−</button>
-                    <input id="art-power" class="art-range art-range-power" type="range" min="0" max="100" step="1" value="60" />
-                    <button type="button" class="art-step" data-target="power" data-delta="1" aria-label="力道加 1">+</button>
-                </div>
-            </div>
+        <p class="tip" id="tip"></p>
 
-            <button id="art-fire" class="h-11 px-7 rounded-lg bg-accent-red hover:bg-accent-red/80 disabled:opacity-35 disabled:cursor-not-allowed text-base-50 font-bold tracking-wide transition">
-                發射
+        <form class="dock" id="dock">
+            <label class="rule angle">
+                <span>仰角 <output id="out-angle">45</output>°<small id="diff-angle"></small></span>
+                <span class="track"><i class="ticks"></i><span class="marks" id="marks-angle"></span>
+                <input id="in-angle" type="range" min="0" max="90" step="1" value="45" /></span>
+            </label>
+            <label class="rule power">
+                <span>力道 <output id="out-power">50</output><small id="diff-power"></small></span>
+                <span class="track"><i class="ticks"></i><span class="marks" id="marks-power"></span>
+                <input id="in-power" type="range" min="0" max="100" step="0.5" value="50" /></span>
+            </label>
+            <button class="fire" id="fire" type="submit" aria-label="放砲">放</button>
+        </form>
+
+        <div class="corner">
+            <button id="tune" type="button" aria-pressed="false" aria-controls="dock">微調</button>
+            <button id="mute" type="button" aria-label="靜音">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 9.4h4.2L12.6 5v14l-5.4-4.4H3z" fill="currentColor" /><path class="on" d="M15.6 8.6c1.8 1.9 1.8 4.9 0 6.8M18.2 6c3.3 3.3 3.3 8.7 0 12" fill="none" stroke="currentColor" stroke-width="2" /><path class="off" d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" /></svg>
             </button>
-        </section>
+        </div>
 
-        <p class="mt-3 text-xs text-base-500 leading-relaxed">
-            <strong class="text-base-300">三種瞄準方式：</strong>
-            在畫面上<strong class="text-base-300">往後拉再放開</strong>（像拉弓，拉越遠力道越大）·
-            用<strong class="text-base-300">滑桿或 ± 鈕</strong>精調數值後按發射 ·
-            全鍵盤操作：<strong class="text-base-300">↑↓</strong> 調角度、<strong class="text-base-300">←→</strong> 調力道、
-            <strong class="text-base-300">空白鍵</strong>發射（按住 Shift 調整幅度加大為 5）·
-            開始與過關畫面按 <strong class="text-base-300">Enter</strong> 繼續
-        </p>
-    </main>
-</BaseLayout>
+        <button class="resume" id="resume" type="button" hidden></button>
+
+        <div class="end" id="end" hidden>
+            <div class="sheet">
+                <h2 id="end-title">過了</h2>
+                <p class="stat" id="end-stat"></p>
+                <p class="next" id="end-next"></p>
+                <p class="act">
+                    <button class="go" id="go" type="button">下一座山</button>
+                    <button id="alt" type="button" hidden>從第一關來</button>
+                    <button id="save" type="button">存成圖</button>
+                </p>
+            </div>
+        </div>
+
+        <p class="sr" id="live" aria-live="polite"></p>
+    </section>
+</SiteShell>
+
+<style is:global>
+    /* 這一頁的外殼跟著燈箱走：上面是一條黑紙花邊，底下是同一張黑紙 */
+    body.artillery {
+        --paper: #26101f;
+        --glow: #ffedc4;
+        --carve: #c04a3c;
+        --sky-ink: #4a1626;
+        --shell-bg: var(--paper);
+        --shell-ink: var(--glow);
+        --shell-accent: #ffc61a;
+        --shell-foot-bg: #120a12;
+        transition: background-color 0.6s;
+    }
+</style>
 
 <style>
-    .art-canvas {
-        display: block;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        border-radius: 12px;
-        /* 拖曳瞄準時不要觸發頁面捲動 */
-        touch-action: none;
-        cursor: crosshair;
+    .war {
+        --serif: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
+        position: relative;
+        height: 100svh;
+        min-height: 560px;
+        overflow: hidden;
+        background: var(--paper);
+        color: var(--glow);
+        font-family: var(--serif);
+        font-weight: 700;
+        user-select: none;
+        -webkit-user-select: none;
     }
+    .box { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y; }
+    .war[data-mode='play'] .box { touch-action: none; }
+    button { font: inherit; border: 0; background: none; color: inherit; }
+    output { font-variant-numeric: tabular-nums; }
 
-    .art-overlay {
+    /* ── 題字：開場是大字，開打之後縮成落款 ── */
+    .sign, .inscribe {
         position: absolute;
-        inset: 8px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 24px;
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--color-base-900) 88%, transparent);
-        backdrop-filter: blur(3px);
+        left: clamp(18px, 4.4vw, 64px);
+        writing-mode: vertical-rl;
+        color: var(--sky-ink);
+        pointer-events: none;
+        transition: opacity 0.5s, translate 0.5s;
     }
-
-    .art-overlay.hidden {
-        display: none;
+    .sign { top: 92px; }
+    .sign h1 { font-size: clamp(50px, 10.4svh, 92px); font-weight: 900; line-height: 1; letter-spacing: 0.02em; }
+    .sign p { margin-right: 14px; margin-top: 6px; font-size: clamp(16px, 2.2svh, 19px); letter-spacing: 0.16em; line-height: 1.4; }
+    .inscribe { top: 148px; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 900; letter-spacing: 0.14em; line-height: 1; }
+    .seal {
+        display: grid; place-items: center;
+        min-width: 32px; padding: 6px 0;
+        background: #c9281a; color: #fff4d6;
+        font-size: 18px; line-height: 1.05; letter-spacing: 0;
+        border-radius: 3px 2px 4px 2px;
+        rotate: -2deg;
     }
+    [data-mode='demo'] .inscribe, [data-mode='demo'] .plate { opacity: 0; translate: 0 -14px; }
+    [data-mode='play'] .sign { opacity: 0; translate: -24px 0; }
 
-    .art-label {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--color-base-400);
+    /* ── 名牌：黑紙條，底下一截會被撕短的布 ── */
+    .plate {
+        position: absolute; top: 74px;
+        display: grid; grid-template-columns: auto auto; align-items: baseline;
+        column-gap: 14px;
+        padding: 7px 14px 9px;
+        background: var(--paper);
+        filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.35));
+        pointer-events: none;
+        transition: opacity 0.4s, translate 0.4s;
     }
-
-    .art-readout {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 20px;
-        font-weight: 700;
-        line-height: 1;
+    .plate b { font-size: 19px; font-weight: 900; line-height: 1.2; }
+    .plate output { justify-self: end; font-size: 21px; font-weight: 900; line-height: 1.2; }
+    .plate small { grid-column: 1 / -1; font-size: 14px; line-height: 1.3; margin-top: 5px; opacity: 0.88; }
+    .tape { grid-column: 1 / -1; display: block; height: 9px; margin-top: 4px; background: color-mix(in srgb, var(--glow) 16%, transparent); }
+    .tape i {
+        display: block; height: 100%; width: 100%;
+        transition: width 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+        clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 22%, calc(100% - 1px) 42%, calc(100% - 6px) 62%, calc(100% - 2px) 80%, calc(100% - 5px) 100%, 0 100%);
     }
+    .mine { left: clamp(12px, 3vw, 40px); width: clamp(132px, 17vw, 210px); rotate: -0.7deg; }
+    .theirs { right: clamp(12px, 3vw, 40px); width: clamp(176px, 19vw, 240px); rotate: 0.6deg; }
+    .mine .tape i { background: #ffc61a; }
+    .theirs .tape i { background: #e2321f; }
 
-    .art-stepper {
+    /* ── 底下黑紙上的尺 ── */
+    .tip {
+        position: absolute; left: 0; right: 0; bottom: 98px;
+        margin: 0 auto; width: fit-content; max-width: calc(100% - 32px);
+        font-size: 17px; line-height: 1.4; text-align: center;
+        pointer-events: none;
+        opacity: 0; transition: opacity 0.35s;
+    }
+    .tip.on { opacity: 1; }
+    .dock {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 92px;
+        display: flex; align-items: center; justify-content: center; gap: clamp(20px, 3.4vw, 48px);
+        padding: 0 clamp(16px, 4vw, 56px);
+        pointer-events: none;
+    }
+    .dock > * { pointer-events: auto; }
+    .rule { display: grid; gap: 2px; cursor: default; }
+    .rule > span:first-child { font-size: 15px; line-height: 1.2; }
+    .rule output { font-size: 21px; font-weight: 900; }
+    .rule small { margin-left: 8px; font-size: 13px; opacity: 0.9; }
+    .angle { width: clamp(150px, 19vw, 250px); }
+    .power { width: clamp(260px, 38vw, 500px); }
+    .track { position: relative; display: block; height: 44px; }
+    .ticks {
+        position: absolute; left: 11px; right: 11px; bottom: 6px; height: 20px;
+        --t: color-mix(in srgb, var(--glow) 62%, var(--carve));
+        background:
+            linear-gradient(var(--t), var(--t)) 0 100% / 100% 1.5px no-repeat,
+            repeating-linear-gradient(90deg, var(--t) 0 2px, transparent 2px calc((100% - 2px) / var(--big))) 0 100% / 100% 16px no-repeat,
+            repeating-linear-gradient(90deg, var(--t) 0 1px, transparent 1px calc((100% - 1px) / var(--small))) 0 100% / 100% 8px no-repeat;
+    }
+    .angle .ticks { --big: 6; --small: 18; }
+    .power .ticks { --big: 10; --small: 50; }
+    .marks { position: absolute; inset: 0 11px; pointer-events: none; }
+    .marks :global(i) {
+        position: absolute; bottom: 1px; width: 10px; height: 10px; margin-left: -5px;
+        border: 2px solid var(--glow); border-radius: 50%; background: var(--paper);
+        font-style: normal; opacity: calc(1 - var(--rank) * 0.34);
+    }
+    .marks :global(i b) {
+        position: absolute; bottom: 24px; left: 50%; translate: -50% 0;
+        font-size: 13px; line-height: 1; white-space: nowrap;
+    }
+    .rule input {
+        position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+        appearance: none; background: none; cursor: ew-resize;
+    }
+    .rule input::-webkit-slider-thumb { appearance: none; width: 22px; height: 34px; border: 0; background: linear-gradient(#ffc61a, #ffc61a) 50% 100% / 4px 30px no-repeat; }
+    .rule input::-moz-range-thumb { width: 22px; height: 34px; border: 0; border-radius: 0; background: linear-gradient(#ffc61a, #ffc61a) 50% 100% / 4px 30px no-repeat; }
+    .rule input:hover::-webkit-slider-thumb { background-size: 7px 32px; }
+    .rule input:focus-visible { outline: 3px solid #ffc61a; outline-offset: 2px; }
+    .fire {
+        flex: none; width: 66px; height: 66px;
+        background: #d62c1b; color: #fff4d6;
+        font-size: 36px; font-weight: 900; line-height: 1;
+        border-radius: 5px 3px 6px 3px; rotate: -3deg;
+        box-shadow: inset 0 0 0 3px #d62c1b, inset 0 0 0 4.5px #fff4d6;
+        transition: rotate 0.15s, scale 0.15s, opacity 0.25s;
+    }
+    .fire:hover { rotate: 0deg; scale: 1.06; background: #ffc61a; color: #1c1a2b; box-shadow: inset 0 0 0 3px #ffc61a, inset 0 0 0 4.5px #1c1a2b; }
+    .fire:active { scale: 0.94; }
+    .fire:disabled { opacity: 0.4; pointer-events: none; }
+
+    .corner { position: absolute; right: clamp(8px, 1.6vw, 20px); bottom: 24px; display: flex; }
+    .corner button { min-width: 44px; height: 44px; display: grid; place-items: center; font-size: 16px; }
+    .corner button:hover, .act button:hover { background: #ffc61a; color: #1c1a2b; }
+    #tune { display: none; }
+    #mute[aria-pressed='true'] .on, #mute[aria-pressed='false'] .off { display: none; }
+
+    .resume {
+        position: absolute; left: clamp(18px, 4.4vw, 64px); top: calc(112px + clamp(200px, 42svh, 372px));
+        min-height: 44px; padding: 0 16px;
+        background: var(--paper); color: var(--glow); font-size: 17px;
+    }
+    .resume:hover { background: #ffc61a; color: #1c1a2b; }
+    [data-mode='play'] .resume { display: none; }
+
+    /* ── 結局：再插進來一張黑紙 ── */
+    .end { position: absolute; inset: auto 0 0; pointer-events: none; }
+    .sheet {
+        pointer-events: auto;
         display: grid;
-        grid-template-columns: auto 1fr auto;
-        align-items: center;
-        gap: 10px;
-        margin-top: 10px;
-    }
-
-    .art-step {
-        display: flex;
-        align-items: center;
+        grid-template: 'title stat' auto 'title next' auto 'title act' 1fr / auto minmax(0, 620px);
+        column-gap: clamp(24px, 5vw, 72px);
         justify-content: center;
-        width: 38px;
-        height: 38px;
-        border-radius: 9px;
-        border: 1px solid var(--color-base-600);
-        background: var(--color-base-900);
-        color: var(--color-base-100);
-        font-size: 19px;
-        font-weight: 700;
-        line-height: 1;
-        touch-action: manipulation;
-        transition:
-            background 150ms ease,
-            border-color 150ms ease,
-            transform 100ms ease;
+        padding: 74px clamp(20px, 5vw, 64px) 34px;
+        background: var(--paper);
+        clip-path: polygon(0 38px, 7% 26px, 13% 33px, 21% 9px, 27% 22px, 34% 16px, 43% 36px, 52% 30px, 60% 40px, 69% 20px, 76% 27px, 84% 4px, 91% 24px, 100% 14px, 100% 100%, 0 100%);
+        animation: slip 0.55s cubic-bezier(0.2, 1.1, 0.4, 1);
     }
+    @keyframes slip { from { translate: 0 100%; } }
+    .sheet h2 { grid-area: title; font-size: clamp(76px, 10vw, 128px); font-weight: 900; line-height: 1; letter-spacing: -0.02em; align-self: center; }
+    .stat { grid-area: stat; font-size: 22px; font-weight: 900; line-height: 1.4; }
+    .next { grid-area: next; font-size: 17px; line-height: 1.6; margin-top: 4px; }
+    .act { grid-area: act; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .act button { min-height: 48px; padding: 0 18px; font-size: 17px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--glow) 55%, var(--paper)); }
+    .act .go { background: #ffc61a; color: #1c1a2b; font-size: 20px; font-weight: 900; padding: 0 26px; box-shadow: none; }
+    .act .go:hover { background: #fff4d6; }
+    .war[data-over] :is(.dock, .tip, .corner) { opacity: 0; pointer-events: none; }
+    .war[data-over] .dock > * { pointer-events: none; }
 
-    .art-step:hover:not(:disabled) {
-        background: var(--color-base-700);
-        border-color: var(--color-accent-cyan);
-        color: var(--color-base-50);
+    button:focus-visible { outline: 3px solid #ffc61a; outline-offset: 3px; }
+
+    /* ── 直式：下半整塊是拉弓的地方，尺收在「微調」裡 ── */
+    @media (max-aspect-ratio: 21 / 20) {
+        .sign h1 { font-size: clamp(50px, 7.6svh, 74px); }
+        .plate { top: 62px; padding: 5px 11px 8px; }
+        .plate b { font-size: 17px; }
+        .plate output { font-size: 19px; }
+        .plate small { font-size: 13px; }
+        .inscribe { top: 134px; font-size: 19px; }
+        .resume { top: calc(104px + clamp(210px, 32svh, 320px)); }
+        #tune { display: grid; padding: 0 10px; }
+        .corner { flex-direction: column-reverse; align-items: flex-end; right: 6px; bottom: max(10px, env(safe-area-inset-bottom)); }
+        .tip { bottom: auto; top: calc(54.5% + 60px); width: auto; margin: 0; padding: 2px 16px; max-width: none; text-align: left; font-size: 16px; background: var(--paper); }
+        .dock { top: calc(54.5% + 88px); bottom: auto; height: auto; padding: 0 16px; justify-content: flex-start; align-items: flex-start; gap: 26px; pointer-events: none; }
+        .dock > * { pointer-events: none; }
+        .rule { width: auto; min-width: 118px; }
+        .rule > span:first-child { font-size: 16px; line-height: 1; }
+        .rule output { font-size: 38px; line-height: 1; letter-spacing: -0.02em; }
+        .rule small { display: block; margin: 4px 0 0; font-size: 13px; line-height: 1.2; }
+        .track, .fire { display: none; }
+        [data-tune] .dock { top: auto; bottom: 0; display: grid; grid-template-columns: 1fr auto; gap: 14px 16px; padding: 16px 64px calc(18px + env(safe-area-inset-bottom)) 16px; background: var(--paper); }
+        [data-tune] .dock > * { pointer-events: auto; }
+        [data-tune] .rule { grid-column: 1; }
+        [data-tune] .rule output { font-size: 24px; }
+        [data-tune] .rule small { display: inline; margin-left: 8px; }
+        [data-tune] .track { display: block; }
+        [data-tune] .fire { display: block; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 72px; height: 72px; }
+        .sheet { grid-template: 'title' auto 'stat' auto 'next' auto 'act' auto / 1fr; padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+        .sheet h2 { font-size: 72px; }
+        .stat { margin-top: 8px; font-size: 19px; }
+        .next { font-size: 16px; }
     }
-
-    .art-step:active:not(:disabled) {
-        transform: translateY(1px);
-        background: var(--color-accent-cyan);
-        color: var(--color-base-900);
+    @media (max-height: 620px) and (min-aspect-ratio: 21 / 20) {
+        .sheet { padding-top: 54px; padding-bottom: 18px; }
+        .inscribe { top: 134px; font-size: 18px; }
     }
-
-    .art-step:disabled {
-        opacity: 0.3;
-        cursor: not-allowed;
-    }
-
-    .art-range {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 100%;
-        height: 6px;
-        border-radius: 3px;
-        background: var(--color-base-900);
-        border: 1px solid var(--color-base-600);
-        outline: none;
-    }
-
-    .art-range::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: var(--color-accent-cyan);
-        border: 2px solid var(--color-base-50);
-        cursor: pointer;
-    }
-
-    .art-range::-moz-range-thumb {
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: var(--color-accent-cyan);
-        border: 2px solid var(--color-base-50);
-        cursor: pointer;
-    }
-
-    .art-range-power::-webkit-slider-thumb {
-        background: var(--color-accent-yellow);
-    }
-
-    .art-range-power::-moz-range-thumb {
-        background: var(--color-accent-yellow);
-    }
-
-    .art-range:focus-visible {
-        border-color: var(--color-accent-cyan);
+    @media (prefers-reduced-motion: reduce) {
+        .sheet { animation: none; }
+        .sign, .inscribe, .plate { transition: none; }
     }
 </style>
 
 <script>
     import { ArtilleryGame } from '@/lib/games/artillery/ArtilleryGame';
-    import { enemyHpForStage } from '@/lib/games/artillery/stage';
-    import type { ArtilleryState, Side } from '@/lib/games/artillery/types';
+    import { LOST } from '@/lib/games/artillery/lines';
+    import { FOES } from '@/lib/games/artillery/foes';
+    import { SCENES } from '@/lib/games/artillery/scenes';
+    import { mix } from '@/lib/games/artillery/paper';
+    import { best, debug, mountMuteButton, read, shareCanvas } from '@/lib/kit';
 
-    const canvas = document.getElementById('artilleryCanvas') as HTMLCanvasElement;
-    const angleInput = document.getElementById('art-angle') as HTMLInputElement;
-    const powerInput = document.getElementById('art-power') as HTMLInputElement;
-    const angleOut = document.getElementById('art-angle-out') as HTMLOutputElement;
-    const powerOut = document.getElementById('art-power-out') as HTMLOutputElement;
-    const fireBtn = document.getElementById('art-fire') as HTMLButtonElement;
-    const roundLabel = document.getElementById('art-round') as HTMLElement;
-    const startOverlay = document.getElementById('art-start') as HTMLElement;
-    const overOverlay = document.getElementById('art-over') as HTMLElement;
-    const overTitle = document.getElementById('art-over-title') as HTMLElement;
-    const overDesc = document.getElementById('art-over-desc') as HTMLElement;
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const war = $('war');
+    const [inAngle, inPower] = [$<HTMLInputElement>('in-angle'), $<HTMLInputElement>('in-power')];
+    const [go, alt, save, end, tip, fire, resume] = [$<HTMLButtonElement>('go'), $<HTMLButtonElement>('alt'), $<HTMLButtonElement>('save'), $('end'), $('tip'), $<HTMLButtonElement>('fire'), $<HTMLButtonElement>('resume')];
 
-    const stepButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.art-step'));
-    const stageLabel = document.getElementById('art-stage') as HTMLElement;
-    const bestLabel = document.getElementById('art-best') as HTMLElement;
-    const overNext = document.getElementById('art-over-next') as HTMLElement;
-    const againBtn = document.getElementById('art-again-btn') as HTMLButtonElement;
-    const startBtn = document.getElementById('art-start-btn') as HTMLButtonElement;
+    // 舊版就在用的紀錄：最遠過到第幾關，過關才寫
+    const BEST = 'artilleryBestStage';
+    const bestStage = () => Math.max(0, Math.floor(Number(read(BEST, 0)) || 0));
 
-    const BEST_STAGE_KEY = 'artilleryBestStage';
-    const readBestStage = () => Number(localStorage.getItem(BEST_STAGE_KEY) || '0');
-    const renderBest = () => {
-        const best = readBestStage();
-        bestLabel.textContent = best > 0 ? `最遠紀錄：第 ${best} 關` : '';
+    const DIGITS = '零一二三四五六七八九';
+    const chinese = (n: number): string => (n < 10 ? DIGITS[n] : n < 20 ? `十${n % 10 ? DIGITS[n % 10] : ''}` : n < 100 ? `${DIGITS[Math.floor(n / 10)]}十${n % 10 ? DIGITS[n % 10] : ''}` : String(n));
+
+    // ── 提示：每一句只在用得到的那一刻說一次 ──
+    const told = new Set<string>();
+    let tipTimer = 0;
+    const say = (key: string, text: string, seconds = 0) => {
+        if (key && told.has(key)) return;
+        if (key) told.add(key);
+        clearTimeout(tipTimer);
+        tip.textContent = text;
+        tip.classList.add('on');
+        if (seconds) tipTimer = window.setTimeout(hush, seconds * 1000);
     };
-    renderBest();
+    const hush = () => tip.classList.remove('on');
+    const touch = matchMedia('(hover: none)').matches;
+    const howTo = () => say('', touch ? '按住，往左下拉，放開' : '在畫面上按住，往左下拉，放開。方向鍵和空白鍵也行');
 
-    const bars: Record<Side, HTMLElement> = {
-        player: document.getElementById('art-player-bar') as HTMLElement,
-        enemy: document.getElementById('art-enemy-bar') as HTMLElement,
-    };
-    const hpLabels: Record<Side, HTMLElement> = {
-        player: document.getElementById('art-player-hp') as HTMLElement,
-        enemy: document.getElementById('art-enemy-hp') as HTMLElement,
-    };
-
-    const game = new ArtilleryGame(canvas, {
-        onStateChange: (state: ArtilleryState, display: { hp: Record<Side, number>; stage: number }) => {
-            stageLabel.textContent = `第 ${display.stage} 關`;
-            roundLabel.textContent = `第 ${state.round} 回合`;
-            (['player', 'enemy'] as Side[]).forEach((side) => {
-                const hp = Math.max(0, display.hp[side]);
-                const maxHp = state.turrets[side].maxHp;
-                bars[side].style.width = `${(hp / maxHp) * 100}%`;
-                hpLabels[side].textContent = String(Math.round(hp));
-            });
-        },
-        onAimChange: (aim) => {
-            angleInput.value = String(Math.round(aim.angle));
-            powerInput.value = String(Math.round(aim.power));
-            angleOut.textContent = `${Math.round(aim.angle)}°`;
-            powerOut.textContent = `${Math.round(aim.power)}%`;
-        },
-        onPhaseChange: (phase) => {
-            // 瞄準值整場都能調（可以趁 AI 出手時先算好下一發），只有開火受回合限制
-            const matchLive = phase !== 'over';
-            fireBtn.disabled = phase !== 'aiming';
-            angleInput.disabled = !matchLive;
-            powerInput.disabled = !matchLive;
-            stepButtons.forEach((button) => (button.disabled = !matchLive));
-        },
-        onStageEnd: ({ winner, cleared, stage }) => {
-            if (cleared) {
-                overTitle.textContent = `🏆 第 ${stage} 關過關`;
-                overDesc.textContent = '對面的砲台被你轟成廢鐵了。';
-                overNext.textContent = `下一關敵人血量 ${enemyHpForStage(stage + 1)}，而且會打得更準。`;
-                againBtn.textContent = `前往第 ${stage + 1} 關`;
-
-                if (stage > readBestStage()) localStorage.setItem(BEST_STAGE_KEY, String(stage));
-                againBtn.dataset.cleared = 'true';
-            } else {
-                overTitle.textContent = winner === 'draw' ? '⚖️ 同歸於盡' : '💀 落敗';
-                overDesc.textContent =
-                    winner === 'draw'
-                        ? `最後一發把兩邊一起送走了。止步於第 ${stage} 關。`
-                        : `被 AI 算得更準。止步於第 ${stage} 關。`;
-                overNext.textContent = readBestStage() > 0 ? `最遠紀錄：第 ${readBestStage()} 關` : '';
-                againBtn.textContent = '從第 1 關重來';
-                againBtn.dataset.cleared = 'false';
-            }
-            renderBest();
-            overOverlay.classList.remove('hidden');
-        },
-    });
-
-    angleInput.addEventListener('input', () => game.setAngle(Number(angleInput.value)));
-    powerInput.addEventListener('input', () => game.setPower(Number(powerInput.value)));
-
-    // ±1 微調。以顯示值（整數）為基準，拖曳出來的小數會順勢對齊到整數
-    stepButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-            const delta = Number(button.dataset.delta);
-            if (button.dataset.target === 'angle') {
-                game.setAngle(Math.round(Number(angleInput.value)) + delta);
-            } else {
-                game.setPower(Math.round(Number(powerInput.value)) + delta);
-            }
-            // 交還焦點，否則方向鍵與空白鍵會被按鈕吃掉
-            button.blur();
+    const marksOf = (value: (m: { angle: number; power: number }) => number, max: number, marks: { angle: number; power: number; short: string; rank: number }[], label: boolean) =>
+        marks.map((m) => {
+            const i = document.createElement('i');
+            i.style.left = `${(value(m) / max) * 100}%`;
+            i.style.setProperty('--rank', String(m.rank));
+            if (label && m.rank === 0) i.append(Object.assign(document.createElement('b'), { textContent: m.short }));
+            return i;
         });
+
+    /** 跟上一發比。修彈道就是在讀這個數字 */
+    const diff = (d: number) => (d === 0 ? '跟上一發一樣' : `比上一發${d > 0 ? '多' : '少'} ${Math.abs(d)}`);
+
+    let marksKey = '';
+    let over: 'won' | 'lost' | null = null;
+
+    const game = new ArtilleryGame($('box'), {
+        onStage({ plan, scene, foe, demo }) {
+            const style = document.body.style;
+            style.setProperty('--paper', scene.ink);
+            style.setProperty('--glow', mix(scene.sky[0], '#ffffff', 0.35));
+            style.setProperty('--carve', scene.carve);
+            style.setProperty('--sky-ink', scene.text);
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scene.ink);
+            war.dataset.mode = demo ? 'demo' : 'play';
+            delete war.dataset.over;
+            end.hidden = true;
+            over = null;
+            $('place').textContent = `${scene.moment}　${scene.place}`;
+            $('stage-seal').textContent = chinese(plan.stage);
+            $('foe-name').textContent = foe.name;
+            $('foe-habit').textContent = foe.habit;
+            if (!demo) $('live').textContent = `第 ${plan.stage} 關，${scene.moment}的${scene.place}，對手是${foe.name}：${foe.habit}。`;
+            howTo();
+        },
+        onHp(hp, max) {
+            for (const side of ['player', 'enemy'] as const) {
+                $(`hp-${side}`).textContent = String(hp[side]);
+                $(`tape-${side}`).style.width = `${(hp[side] / max[side]) * 100}%`;
+            }
+        },
+        onAim(aim, marks) {
+            const power = Math.round(aim.power * 2) / 2;
+            if (document.activeElement !== inAngle || Number(inAngle.value) !== Math.round(aim.angle)) inAngle.value = String(Math.round(aim.angle));
+            inPower.value = String(power);
+            $('out-angle').textContent = String(Math.round(aim.angle));
+            $('out-power').textContent = String(power);
+            const last = marks[0];
+            $('diff-angle').textContent = last ? diff(Math.round(aim.angle) - Math.round(last.angle)) : '';
+            $('diff-power').textContent = last ? diff(power - Math.round(last.power * 2) / 2) : '';
+            const key = JSON.stringify(marks);
+            if (key === marksKey) return;
+            marksKey = key;
+            $('marks-angle').replaceChildren(...marksOf((m) => m.angle, 90, marks, false));
+            $('marks-power').replaceChildren(...marksOf((m) => m.power, 100, marks, true));
+        },
+        onPhase(phase, demo) {
+            if (phase === 'flying' && !demo) hush();
+            fire.disabled = !demo && phase !== 'aiming';
+        },
+        onShot({ side, label, error, hit, drift, count }) {
+            $('live').textContent = side === 'player' ? `你這一發${label}` : hit ? `你中彈了，${label}` : `對手${label}`;
+            if (side === 'enemy') {
+                // 兩座砲離得越遠就要越多力，誰被推都一樣
+                if (hit && drift) say(`me${Math.sign(drift)}`, drift < 0 ? `你被往後推了 ${-drift} 公尺，同一組數字會不夠遠。` : `你被往前推了 ${drift} 公尺，同一組數字會太遠。`, 7);
+                return;
+            }
+            hush();
+            if (hit) {
+                if (drift) say(`foe${Math.sign(drift)}`, drift > 0 ? `牠往後滑了 ${drift} 公尺，同一組數字會不夠遠。` : `牠被炸過來 ${-drift} 公尺，同一組數字會太遠。`, 7);
+            } else if (count === 1) {
+                say('first', error !== null && error < 0 ? '天上那條線是你剛剛打的。這次比它多拉一點。' : '天上那條線是你剛剛打的。這次比它少拉一點。', 8);
+            } else {
+                say('ruler', '力道差 1，大約差 10 公尺。', 8);
+            }
+        },
+        onEnd({ cleared, stage, shots, hits, next }) {
+            over = cleared ? 'won' : 'lost';
+            hush();
+            if (cleared) best(BEST, stage);
+            const place = SCENES[next.place];
+            const foe = FOES[next.foe];
+            $('end-title').textContent = cleared ? '過了' : '輸了';
+            $('end-stat').textContent = cleared
+                ? shots === hits ? `${shots} 發，發發都中。` : `用了 ${shots} 發，中 ${hits} 發。`
+                : LOST[Math.floor(Math.random() * LOST.length)];
+            $('end-next').textContent = cleared
+                ? `下一關是${place.moment}的${place.place}。${foe.name}：${foe.habit}。`
+                : `你打了 ${shots} 發，都在天上了。山和答案都沒變，再來一次就知道怎麼打。`;
+            go.textContent = cleared ? '下一座山' : '同一座山，再來';
+            alt.hidden = cleared || stage === 1;
+            war.dataset.over = over;
+            end.hidden = false;
+            $('live').textContent = `第 ${stage} 關${$('end-title').textContent}。${$('end-stat').textContent}`;
+        },
     });
-    fireBtn.addEventListener('click', () => {
-        game.fire();
-        // 交還焦點，否則之後的方向鍵與空白鍵會被按鈕吃掉
-        fireBtn.blur();
-    });
 
-    startBtn.addEventListener('click', () => {
-        startOverlay.classList.add('hidden');
-        game.setInputLocked(false);
-        // 交還焦點，否則空白鍵會被剛按過的按鈕吃掉
-        startBtn.blur();
-    });
-
-    /**
-     * 遮罩上的按鈕用 Enter 觸發，讓整局都能純鍵盤操作。
-     * 這裡刻意不自動把焦點放到按鈕上 —— 按鈕一旦有焦點，空白鍵也會觸發它，
-     * 關卡結束瞬間習慣性按空白鍵發射就會誤跳過過關畫面。
-     */
-    window.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter') return;
-
-        const target = event.target as HTMLElement | null;
-        if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
-
-        const overlayButton = !startOverlay.classList.contains('hidden')
-            ? startBtn
-            : !overOverlay.classList.contains('hidden')
-              ? againBtn
-              : null;
-
-        if (!overlayButton) return;
+    // ── 尺、按鈕、鍵盤 ──
+    inAngle.addEventListener('input', () => game.setAim({ angle: Number(inAngle.value) }));
+    inPower.addEventListener('input', () => game.setAim({ power: Number(inPower.value) }));
+    $<HTMLFormElement>('dock').addEventListener('submit', (event) => {
         event.preventDefault();
-        overlayButton.click();
+        game.fire();
+    });
+    $('tune').addEventListener('click', () => {
+        const on = war.toggleAttribute('data-tune');
+        $('tune').setAttribute('aria-pressed', String(on));
+        $('tune').textContent = on ? '收起' : '微調';
+    });
+    mountMuteButton($<HTMLButtonElement>('mute'));
+
+    const proceed = () => {
+        if (over === 'won') game.load(game.stage + 1);
+        else if (over === 'lost') game.retry();
+    };
+    go.addEventListener('click', proceed);
+    alt.addEventListener('click', () => game.load(1));
+    save.addEventListener('click', () => shareCanvas(game.canvas, { text: `彈道對決，第 ${game.stage} 關${over === 'won' ? '過了' : '輸了'}`, name: `彈道對決-第${game.stage}關.png` }));
+
+    if (bestStage() > 0) {
+        resume.hidden = false;
+        resume.textContent = `從第 ${bestStage() + 1} 關接著打`;
+        resume.addEventListener('click', () => game.load(bestStage() + 1));
+    }
+
+    window.addEventListener('keydown', (event) => {
+        const el = event.target as HTMLElement;
+        if (event.ctrlKey || event.metaKey || event.altKey || el.closest('textarea, select, [contenteditable], dialog, input:not([type=range])')) return;
+        // 捲到下面看留言的時候，方向鍵和空白鍵還給網頁
+        if (window.scrollY > war.clientHeight * 0.6) return;
+        const slider = el instanceof HTMLInputElement;
+        const button = el.closest('button, a');
+        const big = event.shiftKey;
+        const nudge = (patch: { angle?: number; power?: number }) => {
+            if (slider) return;
+            event.preventDefault();
+            game.setAim({ angle: Number(inAngle.value) + (patch.angle ?? 0), power: Number(inPower.value) + (patch.power ?? 0) });
+        };
+        switch (event.code) {
+            case 'ArrowUp': return nudge({ angle: big ? 5 : 1 });
+            case 'ArrowDown': return nudge({ angle: big ? -5 : -1 });
+            case 'ArrowRight': return nudge({ power: big ? 5 : event.repeat ? 1 : 0.5 });
+            case 'ArrowLeft': return nudge({ power: big ? -5 : event.repeat ? -1 : -0.5 });
+            case 'Space':
+            case 'Enter':
+                if (button || event.repeat) return;
+                event.preventDefault();
+                // 結局時空白鍵不能直接跳過，不然剛放完砲的手會誤按；Enter 才算
+                if (over) return event.code === 'Enter' ? proceed() : undefined;
+                game.fire();
+        }
     });
 
-    againBtn.addEventListener('click', () => {
-        overOverlay.classList.add('hidden');
-        if (againBtn.dataset.cleared === 'true') {
-            game.nextStage();
-        } else {
-            game.startRun();
-        }
-        game.setInputLocked(false);
-        againBtn.blur();
+    debug({
+        game,
+        win: () => game.settle('player'),
+        lose: () => game.settle('enemy'),
+        stage: (n: number) => game.load(n),
     });
 </script>

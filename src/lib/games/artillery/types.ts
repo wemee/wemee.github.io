@@ -78,6 +78,8 @@ export interface ArtilleryState extends GameObservation {
     seed: number;
     /** 地表高度陣列，整局不變 */
     groundYs: number[];
+    /** 海平面高度；沒有海就是 null */
+    seaY: number | null;
     turrets: Record<Side, Turret>;
     /** 輪到誰開火 */
     turn: Side;
