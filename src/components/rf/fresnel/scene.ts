@@ -531,7 +531,7 @@ export function tall(cut: Cut, width: number, height: number): Cam {
 
 /** 直排（條件和 RfLayout 同一串）：數字印在地圖底下那條，紙上不用留位置 */
 const DOCK = '(max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5)';
-const docked = () => typeof matchMedia === 'function' && matchMedia(DOCK).matches;
+export const docked = () => typeof matchMedia === 'function' && matchMedia(DOCK).matches;
 export function paperBox(width: number, height: number): Paper {
   if (isSmall(width)) return { left: width - 78, right: width - 8, top: 8, bottom: height - 8, graph: 30 };
   if (docked()) return { left: width - 176, right: width - 16, top: 12, bottom: height - 14, graph: 42 };

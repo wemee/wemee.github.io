@@ -1,6 +1,6 @@
 /** 第 2 站：把山從側面切開。推山 → 捏電波 → 回到自己腳邊拔桿子 → 送到山屋 */
 import { finish } from '../finish';
-import { camX, camY, close, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
+import { camX, camY, close, docked, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
@@ -57,7 +57,12 @@ let towers: { up: number; speed: number }[] | null = null;
 let lit = 0;
 
 const fit = fitCanvas(box, { onResize: () => resize() });
-const camFor = (m: Mode): Cam => (m === 'pull' ? close(fit.width, fit.height) : m === 'gate' ? tall(GATE_CUT, fit.width, fit.height) : wide(HUT_CUT, fit.width, fit.height));
+const door = $('#rf-finish');
+/** 直排時，「下一課」的門疊在畫面左下角。解開過之後整個場景往上挪，人和山腳的把手才不會被門蓋住 */
+const camFor = (m: Mode): Cam => {
+  const height = fit.height - (docked() && !door.hidden ? 74 : 0);
+  return m === 'pull' ? close(fit.width, height) : m === 'gate' ? tall(GATE_CUT, fit.width, height) : wide(HUT_CUT, fit.width, height);
+};
 const shot = { from: camFor('push'), to: camFor('push'), t: 1 };
 let cam = shot.to;
 function aim(m: Mode) {
@@ -475,7 +480,7 @@ function layout() {
   hill.hidden = pinch.hidden = !push;
   mast.hidden = mode !== 'pull' || moving;
   if (push) {
-    place(hill, camX(cam, HILL.d), Math.min(height - 28, grips.hill.y() + HANG));
+    place(hill, camX(cam, HILL.d), Math.min(height - (docked() && !door.hidden ? 84 : 28), grips.hill.y() + HANG));
     const y = grips.pinch.y();
     place(pinch, camX(cam, PINCH_KM), y);
     // 上面放不下字（字幕、小地圖）就掛到下面

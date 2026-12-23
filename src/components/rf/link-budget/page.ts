@@ -358,8 +358,10 @@ function pack(next: GearId[], latest?: GearId) {
   pullBack(true);
   if (front === 0) {
     const { reachKm } = page;
+    /** 人已經在登山口、錢也夠：look() 剛寫好的那句才對 */
+    const home = page.left >= 0 && distanceKm(spot, GATE) < 0.25;
     if (heavy) note(gear.includes('lora') ? WORDS.heavy : fill(WORDS.both, `${Math.round(((HOME - reachKm) * 1000) / 10) * 10} 公尺`));
-    else if (added && latest) note(latest === 'lora' ? WORDS.lora : gear.includes('lora') ? WORDS.far : fill(WORDS[latest], distanceText(reachKm)));
+    else if (added && latest && !home) note(latest === 'lora' ? WORDS.lora : gear.includes('lora') ? WORDS.far : fill(WORDS[latest], distanceText(reachKm)));
   }
   trek.keep('gear', heavy ? [] : gear);
   map.touch();

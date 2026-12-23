@@ -97,5 +97,9 @@ const STROKES = ['M3 4H21', 'M12 4V21', 'M12 12H20', 'M6 11V21', 'M2 21H22'];
     .ledger [data-row='left'] { position: static; }
     .ledger .stamp { left: 14px; top: auto; bottom: calc(100% + 14px); translate: none; font-size: 24px; background: rgb(255 253 244 / 0.94); }
   }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    /* 解開之後左下角是下一課的門 */
+    .ledger.is-done .stamp { bottom: calc(100% + 66px); }
+  }
   @media (prefers-reduced-motion: reduce) { .ledger .pencil, .ledger .stamp, .ledger dl > div { transition: none; animation: none !important; } }
 </style>
