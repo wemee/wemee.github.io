@@ -26,7 +26,7 @@ import { ShannonScene } from '@/lib/rf/ShannonScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
 import { MeshScene } from '@/lib/rf/MeshScene';
 import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
-import { ghost, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
+import { advise, COUNTS, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
 import * as echo from '@/lib/rf/lessons/multipath';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
@@ -136,6 +136,12 @@ function check(label: string, ok: boolean, detail: string) {
   let sum = 0;
   for (let i = 0; i < 4000; i++) sum += amp(((i + 0.5) / 4000) * 2 - 1) ** 2;
   check('an array moves energy, it does not make any', Math.abs(sum / 4000 - 1) < 1e-3, `mean over the sphere ${f(sum / 4000, 4)}`);
+  // 螢幕上的提示：說「根數不夠」時真的怎麼轉都不夠，說左右時照著轉真的會到
+  const lies = COUNTS.flatMap((n) => [false, true].map((soft) => ({ ...START, n, soft }))).filter((r) => {
+    const reachable = Array.from({ length: 301 }, (_, i) => i / 2 - 75).some((aim) => judge({ ...r, aim }).heard);
+    return reachable === (advise({ ...r, aim: 0 }) === 'more');
+  });
+  check('the radio never sends you the wrong way', lies.length === 0, lies.map((r) => `n=${r.n} soft=${r.soft}`).join(', ') || `${COUNTS.length * 2} layouts`);
   check('hut: each element 0.25 ns later than the next', Math.abs(delayNs({ ...START, aim: toAim(HUT_BEARING) }) - 0.25) < 0.005, `${f(delayNs({ ...START, aim: toAim(HUT_BEARING) }), 3)} ns`);
 }
 
@@ -190,6 +196,17 @@ function check(label: string, ok: boolean, detail: string) {
   let power = 0;
   for (let r = 0.005; r < 6; r += 0.01) { rice += echo.density(r, 6) * 0.01; power += r * r * echo.density(r, 6) * 0.01; }
   check('Rician (K = 6) density is normalised too', Math.abs(rice - 1) < 1e-3 && Math.abs(power - 1) < 1e-3, `${f(rice)}, E[r²] = ${f(power)}`);
+
+  // 箭頭圖和無線電要講同一件事：兩支天線時，黑箭頭 = 大聲那支聽到的
+  const amp = echo.createField();
+  let drift = 0;
+  for (let t = 0; t <= 1; t += 0.01) {
+    const p = { x: echo.FLAGS.from.x + (echo.FLAGS.to.x - echo.FLAGS.from.x) * t, y: echo.FLAGS.from.y + (echo.FLAGS.to.y - echo.FLAGS.from.y) * t };
+    const { at, amps, best } = echo.listen(amp, p, echo.READY, true);
+    const { end } = echo.chain(at[best].x, at[best].y);
+    drift = Math.max(drift, Math.abs(Math.hypot(end.x, end.y) - Math.max(...amps)));
+  }
+  check('the phasor diagram agrees with the radio, flag to flag', drift < 1e-9, `largest gap ${drift.toExponential(1)}`);
 
   // 正面對撞才是 λ/2；夾角小就疏很多，不能一律寫半波長
   const head = echo.stripeGap(PATHS[0], PATHS[5]);

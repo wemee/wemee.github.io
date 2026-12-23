@@ -22,7 +22,8 @@ export function shoutAt(row: Row, i: number): number {
   return ((s[i] * u - first) * unitOf(s)) / SPEED;
 }
 
-export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height: number, row: Row, time: number, delay: string): void {
+/** time 是 null 時畫一張靜止的：挑每根都喊完、斜線走到畫面中間的那一刻 */
+export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height: number, row: Row, time: number | null, delay: string): void {
   const s = seats(row);
   const w = weights(row);
   const unit = width * unitOf(s);
@@ -32,6 +33,9 @@ export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height
   const x = (i: number) => cx + s[i] * unit;
   const u = sinOf(row.aim);
   const down = Math.sqrt(1 - u * u);
+  const last = Math.max(shoutAt(row, 0), shoutAt(row, row.n - 1));
+  const frozen = time === null;
+  const now = time === null ? Math.max(last + 0.1, last / 2 + (0.55 * (height - top)) / v) : time % BEAT;
 
   ctx.save();
   ctx.beginPath();
@@ -39,9 +43,9 @@ export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height
   ctx.clip();
   ctx.lineCap = 'round';
   for (let k = 0; k < 3; k++) {
-    const t = (time % BEAT) + k * BEAT;
+    const t = now + k * BEAT;
     const radius = (i: number) => (t - shoutAt(row, i)) * v;
-    const fade = Math.max(0, 1 - (t * v) / (height * 1.25));
+    const fade = frozen ? +!k : Math.max(0, 1 - (t * v) / (height * 1.25));
     if (!fade) continue;
     for (let i = 0; i < row.n; i++) {
       const r = radius(i);
@@ -94,8 +98,8 @@ export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height
   ctx.lineTo(width - 6, top);
   ctx.stroke();
   for (let i = 0; i < row.n; i++) {
-    const since = (time % BEAT) - shoutAt(row, i);
-    const hot = since >= 0 ? Math.exp(-since * 7) : 0;
+    const since = now - shoutAt(row, i);
+    const hot = since >= 0 && !frozen ? Math.exp(-since * 7) : 0;
     const tall = 14 + 10 * w[i];
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;

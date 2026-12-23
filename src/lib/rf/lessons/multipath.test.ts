@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chanceBelow, createField, DIRECT_DB, dopplerHz, drops, FLAGS, HOLE, lean, marginDb, meanAmp, PATHS, PIT, READY, ride, sheet, SLIP, stripeGap, stroll, tips, WAVE } from './multipath';
+import { chain, chanceBelow, createField, DIRECT_DB, dopplerHz, drops, FLAGS, HOLE, lean, listen, marginDb, meanAmp, PATHS, PIT, READY, ride, sheet, SLIP, stripeGap, stroll, tips, WAVE } from './multipath';
 import type { Spot } from '../map/terrain';
 
 const field = createField();
@@ -84,6 +84,50 @@ describe('第二關：從黃旗走到綠旗', () => {
       at = next;
     }
     expect(Math.hypot(broke!.x - whole.x, broke!.y - whole.y)).toBeLessThan(SLIP);
+  });
+});
+
+describe('左邊的箭頭圖', () => {
+  /** 從黃旗直直走到綠旗，每一公分停一下 */
+  const way = Array.from({ length: 118 }, (_, i) => ({ x: FLAGS.from.x + ((FLAGS.to.x - FLAGS.from.x) * i) / 117, y: FLAGS.from.y + ((FLAGS.to.y - FLAGS.from.y) * i) / 117 }));
+  const long = (p: Spot, mhz?: number) => Math.hypot(...Object.values(chain(p.x, p.y, mhz).end));
+
+  it('黑箭頭多長就是多大聲，換頻率、關掉幾條路也一樣', () => {
+    for (const p of [PIT, ...way]) expect(long(p)).toBeCloseTo(one(p), 9);
+    expect(long(PIT, 2437)).toBeCloseTo(createField(2437)(PIT.x, PIT.y), 9);
+    const mix = [0, 1, 0.4, 1, 0, 1];
+    const { end } = chain(0.2, 0.1, 923, mix);
+    expect(Math.hypot(end.x, end.y)).toBeCloseTo(createField(923, mix)(0.2, 0.1), 9);
+  });
+  it('一支接一支，和黑箭頭圍成一個凸的圈，不會打結；1 號永遠朝右', () => {
+    let gap = 0;
+    let dent = 0;
+    for (const p of [PIT, ...way]) {
+      const { links, order, end } = chain(p.x, p.y);
+      const ring = [...order.map((i) => links[i]), { x: end.x, y: end.y, dx: -end.x, dy: -end.y }];
+      ring.forEach((l, i) => {
+        const next = ring[(i + 1) % ring.length];
+        gap = Math.max(gap, Math.hypot(l.x + l.dx - next.x, l.y + l.dy - next.y));
+        dent = Math.min(dent, l.dx * next.dy - l.dy * next.dx);
+      });
+      gap = Math.max(gap, Math.hypot(links[0].dx - PATHS[0].amp, links[0].dy));
+    }
+    expect(gap).toBeLessThan(1e-9);
+    expect(dent).toBeGreaterThan(-1e-9);
+  });
+  it('兩支天線時畫的是正在聽的那支，和無線電不會講相反的話', () => {
+    // 身體中間在洞裡、手上那支收得很清楚的地方
+    const mid = { x: -0.4, y: -0.469 };
+    expect(marginDb(one(mid))).toBeLessThan(0);
+    expect(marginDb(Math.max(...listen(field, mid, READY, true).amps))).toBeGreaterThan(3);
+    for (const p of way) {
+      const { at, amps, best } = listen(field, p, READY, true);
+      expect(long(at[best])).toBeCloseTo(Math.max(...amps), 9);
+    }
+  });
+  it('直直走的路上，左手和右手各有一次掉進洞裡、另一支還在', () => {
+    const saved = new Set(way.map((p) => listen(field, p, READY, true)).filter(({ amps, best }) => amps[best] >= HOLE && amps[1 - best] < HOLE).map(({ best }) => best));
+    expect([...saved].sort()).toEqual([0, 1]);
   });
 });
 

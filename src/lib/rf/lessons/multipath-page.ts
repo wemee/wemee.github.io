@@ -14,7 +14,7 @@ import type { Spot } from '@/lib/rf/map/terrain';
 import { toX, toY } from '@/lib/rf/map/view';
 import { SIGNAL } from '@/lib/rf/map/waves';
 import { createMessage, firstWords, WORD_COUNT } from './message';
-import { ALL, arrows, BAND, createField, FLAGS, HOLE, lean, marginDb, meanAmp, PATHS, PIT, READY, stroll, tips } from './multipath';
+import { ALL, BAND, chain, createField, FLAGS, HOLE, lean, listen, marginDb, meanAmp, PAIR, PATHS, PIT, READY, stroll, type Link } from './multipath';
 import { drawBreak, drawChain, drawFist, drawFlag, drawGround, drawPerson, drawSignal, type Ground } from './multipath-view';
 
 const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
@@ -57,9 +57,11 @@ const won = { one: 0, two: 0 };
 
 const air = createAir();
 const message = createMessage();
-/** 天線尖端在 p 的時候聽到多大聲；兩支的話聽大聲的那支 */
-const ears = (p: Spot) => Math.max(...tips(p, turn, pair).map((t) => field(t.x, t.y)));
-const heard = () => ears(tip);
+const hear = (p: Spot = tip) => listen(field, p, turn, pair);
+/** 天線在 p 的時候聽到多大聲；兩支的話聽大聲的那支 */
+const loud = (p: Spot = tip) => Math.max(...hear(p).amps);
+/** 頭頂看下去、面向北邊，左手那支在前 */
+const HANDS = ['左手', '右手'];
 
 // ───────── 從山上飛下來 ─────────
 const patch = $<HTMLElement>('#patch');
@@ -215,8 +217,9 @@ function render() {
   }
   // 桌機畫在圖例裡
   if (!isFloating()) drawFist(ctx, g, 14, g.height - 18);
-  const good = marginDb(heard()) >= 0;
-  drawPerson(ctx, g, { ...tip, turn, walked, pair, heard: good, jolt, hop: Math.abs(Math.sin(joy * 8)) * Math.min(1, joy) }, clock);
+  const { at, amps, best } = hear();
+  const good = amps.map((a) => a >= HOLE);
+  drawPerson(ctx, g, { ...tip, turn, walked, pair, heard: good, best, jolt, hop: Math.abs(Math.sin(joy * 8)) * Math.min(1, joy) }, clock);
 
   const [x, y] = [g.cx + tip.x * g.scale, g.cy + tip.y * g.scale];
   grip.style.transform = `translate(${x}px, ${y}px) rotate(${turn}rad) translate(-50%, ${0.02 * g.scale}px)`;
@@ -224,9 +227,25 @@ function render() {
   grip.style.height = `${0.72 * g.scale}px`;
   if (!mine) pull.style.transform = `translate(${x + 0.1 * g.scale}px, ${y + 0.1 * g.scale}px)`;
   bubble.hidden = !bubble.textContent;
-  const half = bubble.offsetWidth / 2;
-  const [lo, hi] = [g.cx + bounds.left * g.scale - 8 + half, g.cx + bounds.right * g.scale + 8 - half];
-  bubble.style.transform = `translate(${Math.max(lo, Math.min(hi, x))}px, ${y - 20}px) translate(-50%, -100%)`;
+  if (!bubble.hidden) placeBubble(at.map((t) => ({ x: g.cx + t.x * g.scale, y: g.cy + t.y * g.scale })), best);
+}
+
+/** 字框擺在每支天線頭的上面，尖角指著現在聽的那支；上面沒位子就擺到旁邊，哪一支都不能蓋到 */
+function placeBubble(heads: Spot[], best: number) {
+  const [w, h] = [bubble.offsetWidth, bubble.offsetHeight];
+  const [left, right] = [g.cx + bounds.left * g.scale - 8, g.cx + bounds.right * g.scale + 8];
+  const [xs, ys] = [heads.map((p) => p.x), heads.map((p) => p.y)];
+  let x = Math.max(left, Math.min(right - w, (Math.min(...xs) + Math.max(...xs) - w) / 2));
+  let y = Math.min(...ys) - 20 - h;
+  const above = y >= 4;
+  if (!above) {
+    x = Math.max(...xs) + 18;
+    if (x + w > right) x = Math.min(...xs) - 18 - w;
+    y = Math.max(4, Math.min(...ys) - h / 2);
+  }
+  bubble.classList.toggle('is-beside', !above);
+  bubble.style.setProperty('--tail', `${Math.max(10, Math.min(w - 10, heads[best].x - x))}px`);
+  bubble.style.transform = `translate(${x}px, ${y}px)`;
 }
 
 // ───────── 抓著他走 ─────────
@@ -234,7 +253,9 @@ const toMetres = (e: { clientX: number; clientY: number }): Spot => {
   const p = view.point(e);
   return { x: (p.x - g.cx) / g.scale, y: (p.y - g.cy) / g.scale };
 };
-const keep = (p: Spot): Spot => ({ x: Math.max(bounds.left, Math.min(bounds.right, p.x)), y: Math.max(bounds.top, Math.min(bounds.bottom, p.y)) });
+/** 兩支天線往兩邊伸出去，靠邊時多留一點，才不會有一支躲到面板後面 */
+const wide = () => (pair ? PAIR / 2 : 0);
+const keep = (p: Spot): Spot => ({ x: Math.max(bounds.left + wide(), Math.min(bounds.right - wide(), p.x)), y: Math.max(bounds.top, Math.min(bounds.bottom, p.y)) });
 
 let held = false;
 let off: Spot = { x: 0, y: 0 };
@@ -312,11 +333,12 @@ function judge(next: Spot) {
   const kind = pair ? 'two' : 'one';
   if (!run.on && !run.dead && dist(tip, FLAGS.from) <= CIRCLE && dist(next, FLAGS.from) > CIRCLE) {
     Object.assign(run, { on: true, carry: 0, words: 0 });
+    hold = 0;
     tries[kind]++;
     score();
   }
   if (!run.on) return;
-  const { broke, carry } = stroll(ears, tip, next, run.carry);
+  const { broke, carry } = stroll(loud, tip, next, run.carry);
   run.carry = carry;
   if (broke) {
     run.on = false;
@@ -342,7 +364,7 @@ function judge(next: Spot) {
   target = null;
   sound.chord(['D4', 'A4', 'D5', 'F#5'], { strum: 0.07, gain: 0.2, type: 'triangle' });
   score();
-  say(pair ? '一支掉進洞裡，另一支還在。' : `第 ${tries.one} 次，走到了。換兩支天線試試。`, true);
+  say(pair ? '走到了。一支掉進洞裡的時候，另一支還在。' : `第 ${tries.one} 次，走到了。換兩支天線試試。`, true);
   hold = 4;
 }
 function goHome() {
@@ -450,7 +472,7 @@ function say(text: string, aloud = false) {
 }
 const speak = () => radio.say(said, said);
 
-function chat(margin: number): string {
+function chat(margin: number, ears: ReturnType<typeof hear>): string {
   if (stage === 'find') {
     if (margin >= 0) return mine ? '聽到了！不要動，讓他講完。' : '有了……又沒了。';
     return idle > 9 && mine ? '人不動，把頻率轉一格也可以。' : '你站在洞裡。手挪一下就好。';
@@ -459,6 +481,8 @@ function chat(margin: number): string {
   if (homing) return '走回黃旗。';
   if (run.dead) return '斷了。放手，回黃旗再來。';
   if (!run.on) return dist(tip, FLAGS.from) <= CIRCLE ? '從黃旗走到綠旗，一路不能斷。' : '先探路也可以。要從黃旗出發才算。';
+  const lost = ears.amps.findIndex((a) => a < HOLE);
+  if (pair && margin >= 0 && lost >= 0) return `${HANDS[lost]}那支掉進洞裡，${HANDS[ears.best]}那支還在。`;
   return margin > 6 ? '很清楚，往前走。' : margin > 2.5 ? '有點沙。' : '快斷了，往旁邊閃！';
 }
 
@@ -490,7 +514,8 @@ const loop = createLoop({
       retune();
     }
 
-    const amp = heard();
+    const ears = hear();
+    const amp = ears.amps[ears.best];
     const margin = marginDb(amp);
     const good = margin >= 0;
     if (stage === 'find') {
@@ -503,7 +528,7 @@ const loop = createLoop({
       }
       if (now.done && mine) solve();
     } else if (run.on || run.words === WORD_COUNT) bubble.textContent = firstWords(run.words);
-    if (hold <= 0) say(chat(margin));
+    if (hold <= 0) say(chat(margin, ears));
 
     // 螢幕和聲音十分之一秒更新一次就夠
     beat += dt;
@@ -543,15 +568,38 @@ function solve() {
 }
 
 // ───────── 箭頭接龍 ─────────
-const chain = fitCanvas($<HTMLCanvasElement>('#chain'), { onResize: () => paintChain() });
-function paintChain() {
-  chain.clear();
-  drawChain(chain.ctx, chain.width, chain.height, arrows(tip.x, tip.y, mhz, mix), mix);
+const chart = fitCanvas($<HTMLCanvasElement>('#chain'), { onResize: () => paintChain() });
+const hands = $<HTMLElement>('#hands');
+let shown = { order: '', best: 0, links: [] as Link[], at: 0 };
+/** 接的順序換了，箭頭從原來的位置滑過去，不用跳的。長短和方向一直都是真的 */
+let slide: Spot[] = PATHS.map(() => ({ x: 0, y: 0 }));
+function paintChain(now = performance.now()) {
+  const { at, amps, best } = hear();
+  const { links, order, end } = chain(at[best].x, at[best].y, mhz, mix);
+  const key = order.join('');
+  // 換一支天線聽就是換一個地方，整張直接換掉
+  if (still || best !== shown.best || !shown.links.length) slide = links.map(() => ({ x: 0, y: 0 }));
+  else {
+    const left = Math.exp((shown.at - now) / 70);
+    slide = slide.map((s, i) => {
+      const jump = key === shown.order ? { x: 0, y: 0 } : { x: shown.links[i].x - links[i].x, y: shown.links[i].y - links[i].y };
+      return { x: (s.x + jump.x) * left, y: (s.y + jump.y) * left };
+    });
+  }
+  shown = { order: key, best, links, at: now };
+  chart.clear();
+  drawChain(chart.ctx, chart.width, chart.height, links.map((l, i) => ({ ...l, x: l.x + slide[i].x, y: l.y + slide[i].y })), end);
+
+  hands.hidden = !pair;
+  [...hands.children].forEach((el, i) => {
+    el.classList.toggle('is-best', pair && i === best);
+    el.classList.toggle('is-heard', pair && amps[i] >= HOLE);
+  });
 }
 let chainSeen = true;
-new IntersectionObserver(([e]) => (chainSeen = e.isIntersecting)).observe(chain.canvas);
-(function frame() {
-  if (chainSeen && !document.hidden) paintChain();
+new IntersectionObserver(([e]) => (chainSeen = e.isIntersecting)).observe(chart.canvas);
+(function frame(now?: number) {
+  if (chainSeen && !document.hidden) paintChain(now);
   requestAnimationFrame(frame);
 })();
 
@@ -563,14 +611,15 @@ loop.start();
 document.fonts?.load("16px 'Chocolate Classical Sans'", '一顆石頭').then(() => (layout(), render()));
 
 debug({
+  hole: HOLE,
   get state() {
-    return { stage, tip, run: { ...run }, tries, won, mhz, pair, margin: marginDb(heard()), mix };
+    return { stage, tip, run: { ...run }, tries, won, mhz, pair, margin: marginDb(loud()), mix, ears: hear() };
   },
   get ground() {
     return g;
   },
   tune: (v: number) => (tune(v), (radio.value = v)),
   lift: (v: number) => ((open = openTo = v), (dirty = true)),
-  go: (x: number, y: number) => (take(), (target = keep({ x, y }))),
+  go: (x: number, y: number) => (take(), (homing = false), (target = keep({ x, y }))),
   solve: () => (take(), (target = { x: PIT.x + 0.13, y: PIT.y + 0.03 })),
 });

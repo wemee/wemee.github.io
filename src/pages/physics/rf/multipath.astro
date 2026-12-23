@@ -53,7 +53,10 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
 
   <Fragment slot="left">
     <div class="rf-board links">
-      <h2>六條路，一條一支箭頭</h2>
+      <header>
+        <h2>六條路，六支箭頭</h2>
+        <p id="hands" hidden><span>左手</span><span>右手</span></p>
+      </header>
       <canvas id="chain" aria-hidden="true"></canvas>
       <p>頭尾接起來，黑箭頭就是你聽到的。縮進虛線圈裡，就沒有聲音。</p>
       <div id="score" hidden>
@@ -86,9 +89,9 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
 
   <Fold title="加起來是零">
     <p>山屋喊一聲，直接過來的是一份，打到回音壁彈過來的又是一份。每一份走的路不一樣長，到的時候有的在波峰、有的在波谷。</p>
-    <p>所以要先看方向再加。每條路是一支箭頭，長度是大小聲，方向是走了幾個波長：</p>
+    <p>所以要先看方向再加。每條路是一支箭頭，長度是大小聲，方向是走了幾個波長（圖上讓 1 號朝右，看別支差它多少）：</p>
     <div set:html={tex('h=\\sum_i a_i\\, e^{-j\\,2\\pi L_i/\\lambda}')} />
-    <p>六支箭頭繞一圈回到原點，就是洞。沒有誰變小聲，只是剛好抵消。往旁邊挪一點，每支轉的角度不一樣，圈就散了。</p>
+    <p>頭尾接起來，先接哪一支都一樣。六支箭頭繞一圈回到原點，就是洞。沒有誰變小聲，只是剛好抵消。往旁邊挪一點，每支轉的角度不一樣，圈就散了。</p>
   </Fold>
 
   <Fold title="洞有多大">
@@ -165,7 +168,8 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   #bubble { position: absolute; left: 0; top: 0; margin: 0; padding: 3px 9px; background: var(--rf-ink); color: var(--rf-sheet); font: 15px/1.35 var(--rf-map-font); white-space: nowrap; pointer-events: none; }
   #pull { position: absolute; left: 0; top: 0; padding: 3px 9px; background: #ffc61a; box-shadow: 0 0 0 1.5px var(--rf-ink); font: 15px/1.3 var(--rf-map-font); white-space: nowrap; pointer-events: none; }
   .is-touched #pull { display: none; }
-  #bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--rf-ink); }
+  #bubble.is-beside::after { display: none; }
+  #bubble::after { content: ''; position: absolute; left: var(--tail, 50%); top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--rf-ink); }
 
   .way { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; padding: 0; border: 0; background: none; color: var(--rf-ink); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 0.3s 0.25s, visibility 0s 0.25s; }
   .is-open .way { opacity: 1; visibility: visible; }
@@ -197,6 +201,19 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
 <style>
   .links { display: grid; gap: 6px; padding: 12px 14px 14px; }
   .links canvas { width: 100%; height: 196px; }
+  /* 多了計分板，矮的螢幕上圖要讓一點，不然第二列會掉到路線條後面 */
+  @media (min-width: 1200px), (min-width: 860px) and (min-aspect-ratio: 6/5) {
+    .links:has(#score:not([hidden])) canvas { height: clamp(116px, 100svh - 610px, 196px); }
+  }
+  .links header { display: flex; align-items: center; justify-content: space-between; min-height: 25px; }
+  /* 兩支天線時：黑底的是現在聽的那支，圓點和地上的天線頭同一個意思 */
+  #hands { display: flex; gap: 2px; font: 14px/1.4 var(--rf-map-font); white-space: nowrap; }
+  #hands[hidden] { display: none; }
+  #hands span { display: flex; align-items: center; gap: 5px; padding: 2px 7px 2px 6px; }
+  #hands span::before { content: ''; width: 10px; height: 10px; border: 1.8px solid var(--rf-ink); border-radius: 50%; background: #fffaf0; }
+  #hands .is-best { background: var(--rf-ink); color: var(--rf-sheet); }
+  #hands .is-best::before { border-color: var(--rf-sheet); }
+  #hands .is-heard::before { background: var(--rf-signal); }
   .links p { font-size: 15px; line-height: 1.6; text-wrap: pretty; }
   #score { margin-top: 6px; padding-top: 10px; border-top: 1.5px solid var(--rf-line); }
   #score ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.9; }

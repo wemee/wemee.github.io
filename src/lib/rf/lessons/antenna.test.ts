@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_MAX, BARE_DB, COUNTS, delayNs, GAP, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, trickOf, TRICKS, type Row, type Trick } from './antenna';
+import { advise, AIM_MAX, BARE_DB, COUNTS, delayNs, GAP, ghost, HUT_AIM, judge, measure, pattern, START, toAim, HUT_BEARING, trickOf, TRICKS, type Row, type Trick } from './antenna';
 
 const row = (rest: Partial<Row> = {}): Row => ({ ...START, ...rest });
 const hut = toAim(HUT_BEARING);
@@ -50,5 +50,28 @@ describe('題目', () => {
     for (let gap = GAP.min; gap <= GAP.max; gap += 0.02) both(row({ aim: hut, gap }));
     for (const n of COUNTS) for (let aim = hut - 4; aim <= hut + 4; aim += 0.5) both(row({ aim, n, soft: true }));
     expect([...found].sort()).toEqual(Object.keys(TRICKS).sort());
+  });
+  it('螢幕上的提示不會騙人：照著轉一定聽得到；說根數不夠，就是真的怎麼轉都不夠', () => {
+    const wrong: string[] = [];
+    let short = 0;
+    for (const n of COUNTS) for (const soft of [false, true]) for (const gap of [GAP.min, 0.5, 0.8, GAP.max]) {
+      const r = row({ n, soft, gap });
+      const never = Array.from({ length: 51 }, (_, i) => i * 3 - AIM_MAX).every((aim) => !judge({ ...r, aim }).heard);
+      for (const from of [-AIM_MAX, 20, 28, AIM_MAX]) {
+        let aim = from;
+        let say = advise({ ...r, aim });
+        if (never !== (say === 'more')) wrong.push(`${n} 根 間距 ${gap} 從 ${from}：${say}`);
+        if (never) continue;
+        const first = say;
+        for (let i = 0; i < 110 && say === first && say !== 'heard'; i++) say = advise({ ...r, aim: (aim += say === 'right' ? 1 : -1) });
+        if (say !== 'heard') wrong.push(`${n} 根 間距 ${gap} 從 ${from}：一直說 ${first}，走到 ${aim} 變成 ${say}`);
+      }
+      if (never) short = Math.max(short, n);
+    }
+    expect(wrong).toEqual([]);
+    // 說「多插幾根」的時候，一定還有更多根可以插
+    expect(short).toBeLessThan(START.n);
+    expect(advise(row({ n: 2, aim: HUT_AIM }))).toBe('more');
+    expect(advise(row({ n: 4, soft: true, aim: HUT_AIM }))).toBe('more');
   });
 });

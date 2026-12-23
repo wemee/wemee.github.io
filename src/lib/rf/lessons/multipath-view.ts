@@ -3,8 +3,9 @@
  * 全部是純繪圖函式；座標公尺，畫面 px。
  */
 import { halo, INK, MAP_FONT } from '../map/basemap';
+import type { Spot } from '../map/terrain';
 import { SIGNAL } from '../map/waves';
-import { HOLE, meanAmp, PAIR, PATHS, REACH, sheet, tips, type Arrow, type Mix } from './multipath';
+import { HOLE, meanAmp, PAIR, REACH, sheet, tips, type Link, type Mix } from './multipath';
 
 export interface Ground {
   width: number;
@@ -255,7 +256,10 @@ export interface Pose {
   walked: number;
   /** 兩手各拿一支 */
   pair: boolean;
-  heard: boolean;
+  /** 每支天線收不收得到 */
+  heard: boolean[];
+  /** 現在聽的是哪一支 */
+  best: number;
   /** 0～1，斷線時抖一下 */
   jolt?: number;
   /** 0～1，高興得跳起來 */
@@ -313,8 +317,8 @@ export function drawPerson(ctx: Ctx, g: Ground, p: Pose, time: number): void {
   shape('#efe6d0', () => ctx.arc(bx, by - 1.5, 10.8, 0, Math.PI * 2));
   shape('#24435e', () => ctx.arc(bx, by - 1.5, 2, 0, Math.PI * 2));
 
-  // 手上的無線電：天線朝前，尖端就是在聽的地方
-  for (const hx of hands) {
+  // 手上的無線電：天線朝前，尖端就是在聽的地方。螢幕亮橘的那台就是現在聽的，和旁邊那台大的一樣
+  hands.forEach((hx, i) => {
     ctx.beginPath();
     ctx.moveTo(hx, 1);
     ctx.lineTo(hx, 13);
@@ -322,24 +326,25 @@ export function drawPerson(ctx: Ctx, g: Ground, p: Pose, time: number): void {
     ctx.lineWidth = 2.6;
     ctx.stroke();
     shape('#ffc61a', () => ctx.roundRect(hx - 4.2, 11, 8.4, 13, 2));
-    shape('#aebb9d', () => ctx.roundRect(hx - 2.8, 13, 5.6, 4, 0.8));
+    shape(p.heard[i] && i === p.best ? '#ff9350' : '#aebb9d', () => ctx.roundRect(hx - 2.8, 13, 5.6, 4, 0.8));
     shape(SKIN, () => ctx.ellipse(hx + 0.6, 21, 6, 4.2, 0, 0, Math.PI * 2));
-  }
+  });
   ctx.restore();
 
-  for (const t of tips(p, p.turn, p.pair)) {
+  // 天線頭：收得到是橘的，掉進洞裡是白的
+  tips(p, p.turn, p.pair).forEach((t, i) => {
     const [x, y] = [X(g, t.x), Y(g, t.y)];
     ctx.beginPath();
-    ctx.arc(x, y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = p.heard ? SIGNAL : CREAM;
-    ctx.fill();
+    ctx.arc(x, y, 7.5, 0, Math.PI * 2);
     ctx.strokeStyle = CREAM;
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 6.5;
     ctx.stroke();
+    ctx.fillStyle = p.heard[i] ? SIGNAL : CREAM;
+    ctx.fill();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
-  }
+  });
 }
 
 export function drawFlag(ctx: Ctx, g: Ground, at: { x: number; y: number }, color: string, label: string, time: number): void {
@@ -433,16 +438,17 @@ export function drawFist(ctx: Ctx, g: Ground, x: number, y: number): void {
 // ───────── 箭頭接龍 ─────────
 
 /** 每條路一支箭頭，頭接尾排下去。最後離起點多遠，就是有多大聲；繞回圈圈裡就是洞 */
-export function drawChain(ctx: Ctx, width: number, height: number, list: Arrow[], mix: Mix): void {
+export function drawChain(ctx: Ctx, width: number, height: number, links: Link[], end: Spot): void {
   // 圈圈和整串一起擺在正中間，能放多大就放多大
-  const ends = [[-HOLE, -HOLE], [HOLE, HOLE]];
-  list.reduce(([re, im], a) => (ends.push([re + a.re, im + a.im]), [re + a.re, im + a.im]), [0, 0]);
-  const [w, h] = [0, 1].map((k) => {
-    const all = ends.map((e) => e[k]);
-    return { size: Math.max(...all) - Math.min(...all), middle: (Math.max(...all) + Math.min(...all)) / 2 };
-  });
-  const unit = Math.min(72, (width - 34) / w.size, (height - 34) / h.size);
-  const [ox, oy] = [width / 2 - w.middle * unit, height / 2 + h.middle * unit];
+  const reach = (k: 'x' | 'y', d: 'dx' | 'dy') => {
+    const all = [-HOLE, HOLE, end[k], ...links.flatMap((l) => [l[k], l[k] + l[d]])];
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    return { size: high - low, middle: (high + low) / 2 };
+  };
+  const [w, h] = [reach('x', 'dx'), reach('y', 'dy')];
+  const unit = Math.min((width - 40) / w.size, (height - 34) / h.size);
+  const px = (x: number, y: number): [number, number] => [width / 2 + (x - w.middle) * unit, height / 2 - (y - h.middle) * unit];
+  const [ox, oy] = px(0, 0);
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.arc(ox, oy, HOLE * unit, 0, Math.PI * 2);
@@ -453,15 +459,15 @@ export function drawChain(ctx: Ctx, width: number, height: number, list: Arrow[]
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.setLineDash([]);
-  let x = ox;
-  let y = oy;
-  const arrow = (ax: number, ay: number, bx: number, by: number, w: number, color: string) => {
+
+  type Line = [ax: number, ay: number, bx: number, by: number];
+  const arrow = ([ax, ay, bx, by]: Line, thick: number, color: string) => {
     const len = Math.hypot(bx - ax, by - ay);
     if (len < 2) return;
     const [ux, uy] = [(bx - ax) / len, (by - ay) / len];
-    const head = Math.min(len, w * 2.6);
+    const head = Math.min(len, thick * 2.6);
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineWidth = w;
+    ctx.lineWidth = thick;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(bx - ux * head, by - uy * head);
@@ -472,20 +478,45 @@ export function drawChain(ctx: Ctx, width: number, height: number, list: Arrow[]
     ctx.lineTo(bx - ux * head + uy * head * 0.62, by - uy * head - ux * head * 0.62);
     ctx.fill();
   };
-  list.forEach((a, i) => {
-    if (mix[i] < 0.02) return;
-    const [nx, ny] = [x + a.re * unit, y - a.im * unit];
-    arrow(x, y, nx, ny, 3.2, SIGNAL);
-    ctx.font = '700 11px ui-monospace, Menlo, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const len = Math.hypot(nx - x, ny - y) || 1;
-    halo(ctx, String(i + 1), (x + nx) / 2 - ((ny - y) / len) * 10, (y + ny) / 2 + ((nx - x) / len) * 10, '#a63a08', CREAM, 3);
-    [x, y] = [nx, ny];
-  });
-  arrow(ox, oy, x, y, 5.5, INK);
+  const lines = links.map((l): Line => [...px(l.x, l.y), ...px(l.x + l.dx, l.y + l.dy)]);
+  const total: Line = [ox, oy, ...px(end.x, end.y)];
+  // 黑的墊在下面：它比較粗，疊在一起時兩支都看得到
+  arrow(total, 6, INK);
+  lines.forEach((l) => arrow(l, 3.2, SIGNAL));
   ctx.beginPath();
-  ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+  ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
   ctx.fillStyle = INK;
   ctx.fill();
+
+  // 編號印在線旁邊，外側優先；碰到別的線或別的編號就換位置，真的沒地方就不印
+  ctx.font = '700 13px ui-monospace, Menlo, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const placed: [number, number][] = [];
+  lines.forEach((l, i) => {
+    const [ax, ay, bx, by] = l;
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 12) return;
+    const clear = ([x, y]: [number, number]) =>
+      x > 8 && x < width - 8 && y > 8 && y < height - 8 &&
+      placed.every(([u, v]) => Math.hypot(x - u, y - v) > 15) &&
+      lines.every((o) => apart(x, y, o) > 9) &&
+      apart(x, y, total) > 11;
+    for (const off of [12, -12, 16, -16]) {
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const at: [number, number] = [ax + (bx - ax) * t - ((by - ay) / len) * off, ay + (by - ay) * t + ((bx - ax) / len) * off];
+        if (!clear(at)) continue;
+        halo(ctx, String(i + 1), ...at, '#a63a08', CREAM, 3);
+        placed.push(at);
+        return;
+      }
+    }
+  });
+}
+
+/** 點到線段多遠，px */
+function apart(x: number, y: number, [ax, ay, bx, by]: [number, number, number, number]): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
 }

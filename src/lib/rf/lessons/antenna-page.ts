@@ -16,7 +16,7 @@ import type { Spot } from '@/lib/rf/map/terrain';
 import { trek } from '@/lib/rf/map/trek';
 import { toX, toY, type View } from '@/lib/rf/map/view';
 import { drawWaves, SIGNAL } from '@/lib/rf/map/waves';
-import { AIM_MAX, COUNTS, delayNs, gainDb, GAP, ghost, judge, SAVE_DB, seats, sinOf, START, TENT, toAim, toBearing, TRICKS, trickOf, weights, type Row, type Trick } from './antenna';
+import { advise, AIM_MAX, COUNTS, delayNs, gainDb, GAP, ghost, HUT_AIM, judge, SAVE_DB, seats, sinOf, START, TENT, toAim, toBearing, TRICKS, trickOf, weights, type Row, type Trick, type Verdict } from './antenna';
 import { BEAT, drawCloseup, shoutAt } from './antenna-closeup';
 import { createField } from './antenna-field';
 import { createMessage } from './message';
@@ -166,12 +166,14 @@ map.el.addEventListener('click', (e) => {
 });
 
 // ───────── 狀態 ─────────
+/** 開場的天線都插好了 */
+const planted = () => row.n === START.n;
 /** 有人動了什麼 */
 function set(patch: Partial<Row>, done = false) {
   if (!mine) {
     mine = true;
     grip.tag('');
-    if (row.n === 1 && patch.n === undefined) patch.n = START.n;
+    if (!planted()) patch = { n: START.n, ...patch };
   }
   if (grip.held || stretch.held) cancelAnimationFrame(swing);
   apply(patch);
@@ -194,6 +196,8 @@ function apply(patch: Partial<Row>) {
   if (stage === 'tent') tent.tag(awake ? '好吵，睡不著' : '呼……');
   coach();
   map.touch();
+  // 關掉動態時沒有動畫迴圈，改了什麼就重畫一張
+  if (still) paintClose();
 }
 
 let idle = 0;
@@ -208,19 +212,22 @@ function coach() {
 const speak = () => radio.say(said, said);
 
 function line(): string {
-  const right = row.aim < 27;
   if (flying >= 0) return '整句都聽到了。';
-  if (row.n === 1) return '一根天線：四面八方都有，每一邊都小聲。';
-  if (stage === 'hut') {
-    if (verdict.heard) return '山屋聽到了。別動，讓他聽完。';
-    return `山屋還差 ${Math.ceil(-verdict.hutDb)} dB。亮路再往${right ? '右' : '左'}一點。`;
+  if (row.n === 1 && !mine) return '一根天線：四面八方都有，每一邊都小聲。';
+  if (stage === 'hut' && verdict.heard) return '山屋聽到了。別動，讓他聽完。';
+  const way = advise(row);
+  if (way === 'more') {
+    if (row.n === 1) return '一根天線四面八方都喊，每一邊都小聲。多插幾根。';
+    return `根數不夠，對準了也差 ${short(judge({ ...row, aim: HUT_AIM }))} dB。多插幾根。`;
   }
-  if (verdict.heard && verdict.hushed) return `亮的給山屋，暗的給帳篷。${found.size ? `第 ${found.size}／4 種。` : ''}`;
+  if (way !== 'heard') return `山屋${stage === 'hut' ? '還' : '又聽不到了，'}差 ${short(verdict)} dB。亮路再往${way === 'right' ? '右' : '左'}一點。`;
+  if (verdict.hushed) return `亮的給山屋，暗的給帳篷。${found.size ? `第 ${found.size}／4 種。` : ''}`;
   if (ghost(row) !== null && idle < 7) return '拉太開了，多出另一條一樣亮的路。';
-  if (!verdict.heard) return `山屋又聽不到了，差 ${Math.ceil(-verdict.hutDb)} dB。`;
   if (idle > 9) return HINTS[Math.floor(idle / 9 - 1) % HINTS.length];
   return found.size ? '還有別的做法。' : '山屋要聽到，帳篷不要。暗縫在亮路旁邊。';
 }
+/** 山屋還差幾 dB */
+const short = (v: Verdict) => Math.max(1, Math.round(-v.hutDb));
 const HINTS = ['亮路歪一點點，暗縫就跟著移。', '拉最右邊那根天線看看。', '天線多幾根、少幾根，暗縫會搬家。', '十二根，再讓兩邊小聲一點。'];
 
 // ───────── 每一步 ─────────
@@ -231,6 +238,8 @@ function tick(dt: number) {
     clock += dt / 1.15;
   }
   idle += dt;
+  // 一碰頁面開場就停了，沒插完的一次插好，不然會停在兩根，怎麼轉都不夠大聲
+  if (!mine && !still && !map.untouched && !planted()) apply({ n: START.n });
   if (stage === 'tent' && idle > 9) coach();
 
   if (flying >= 0) {
@@ -401,7 +410,7 @@ const close = fitCanvas($<HTMLCanvasElement>('#closeup'), { onResize: () => pain
 function paintClose() {
   close.clear();
   const total = Math.abs(delayNs(row)) * (row.n - 1);
-  drawCloseup(close.ctx, close.width, close.height, row, still ? 1.5 : time, total.toFixed(1));
+  drawCloseup(close.ctx, close.width, close.height, row, still ? null : time, total.toFixed(1));
 }
 let closeSeen = true;
 new IntersectionObserver(([e]) => (closeSeen = e.isIntersecting)).observe(close.canvas);

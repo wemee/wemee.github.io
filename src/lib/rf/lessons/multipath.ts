@@ -64,6 +64,37 @@ export function arrows(x: number, y: number, mhz = BAND.start, mix: Mix = ALL): 
   });
 }
 
+/** 箭頭接龍的一節：尾巴在哪、往哪裡伸多長。x 往右、y 往上，單位是振幅 */
+export interface Link {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+/**
+ * 六支箭頭頭尾接起來。加法誰先誰後都一樣，所以照方向逆時針接，從背對終點的那邊開始：
+ * 這樣和黑箭頭一定圍成一個凸的圈，不會來回打結，抵消的時候看得出是繞一圈回到原點。
+ * 整張圖轉到 1 號永遠朝右。links 照路的編號排，order 是接的順序。
+ */
+export function chain(x: number, y: number, mhz = BAND.start, mix: Mix = ALL): { links: Link[]; order: number[]; end: Spot } {
+  const list = arrows(x, y, mhz);
+  const first = Math.atan2(list[0].im, list[0].re);
+  const [c, s] = [Math.cos(first), Math.sin(first)];
+  const way = list.map(({ re, im }, i) => ({ dx: (re * c + im * s) * mix[i], dy: (im * c - re * s) * mix[i] }));
+  const end = way.reduce((sum, a) => ({ x: sum.x + a.dx, y: sum.y + a.dy }), { x: 0, y: 0 });
+  const back = Math.atan2(-end.y, -end.x);
+  const turn = way.map((a) => (Math.atan2(a.dy, a.dx) - back + 4 * Math.PI) % (2 * Math.PI));
+  const order = way.map((_, i) => i).sort((a, b) => turn[a] - turn[b]);
+  const links: Link[] = [];
+  let [tx, ty] = [0, 0];
+  for (const i of order) {
+    links[i] = { x: tx, y: ty, ...way[i] };
+    tx += way[i].dx;
+    ty += way[i].dy;
+  }
+  return { links, order, end };
+}
+
 /** 合起來的振幅。整張地要算幾萬點，所以不經過 arrows() 配陣列 */
 export function createField(mhz = BAND.start, mix: Mix = ALL): (x: number, y: number) => number {
   const k = (2 * Math.PI * mhz * 1e6) / SPEED_OF_LIGHT;
@@ -144,6 +175,13 @@ export function tips(p: Spot, turn: number, pair: boolean): Spot[] {
   if (!pair) return [p];
   const [dx, dy] = [(Math.cos(turn) * PAIR) / 2, (Math.sin(turn) * PAIR) / 2];
   return [{ x: p.x - dx, y: p.y - dy }, { x: p.x + dx, y: p.y + dy }];
+}
+
+/** 每支天線各聽到多大聲，best 是現在聽的那支（大聲的）。無線電、箭頭圖、手上的天線都看這一份，才不會各說各的 */
+export function listen(amp: (x: number, y: number) => number, p: Spot, turn: number, pair: boolean): { at: Spot[]; amps: number[]; best: number } {
+  const at = tips(p, turn, pair);
+  const amps = at.map((t) => amp(t.x, t.y));
+  return { at, amps, best: amps.indexOf(Math.max(...amps)) };
 }
 
 /** 走一段路，每 4 毫米聽一次。回傳第一個斷掉的地方；都沒斷回傳 null。carry 是上一段最後已經在洞裡走了多長 */

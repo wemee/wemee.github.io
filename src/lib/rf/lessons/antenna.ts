@@ -150,6 +150,15 @@ export function judge(row: Row): Verdict {
   return { hutDb, tentDb, heard: hutDb >= 0, hushed: tentDb <= HUSH_DB };
 }
 
+/** 對準山屋時是離正南幾度 */
+export const HUT_AIM = toAim(HUT_BEARING);
+/** 要怎麼做山屋才聽得到。對準了還是不夠大聲，就不是方向的問題，要多插幾根 */
+export function advise(row: Row): 'heard' | 'right' | 'left' | 'more' {
+  if (judge(row).heard) return 'heard';
+  if (!judge({ ...row, aim: HUT_AIM }).heard) return 'more';
+  return row.aim < HUT_AIM ? 'right' : 'left';
+}
+
 export type Trick = 'turn' | 'count' | 'gap' | 'soft';
 export const TRICKS: Record<Trick, string> = { turn: '把亮路轉歪一點點', count: '換幾根天線', gap: '改天線的間距', soft: '讓兩邊小聲一點' };
 
