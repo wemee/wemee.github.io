@@ -1,690 +1,395 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 俄羅斯方塊：一張會動的構成主義海報。畫面幾乎都在 canvas 上（src/lib/games/tetris/），
+ * 這裡只有按得到的東西：停、靜音、選單、打完之後的按鈕、看第幾塊的拉桿。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import { LIMITS } from '@/lib/games/TetrisCore';
+
+const RIVALS = [
+  { id: 'rusty', name: '生鏽', note: '四秒放一塊，常常手滑' },
+  { id: 'oiled', name: '上油', note: '一秒半一塊，偶爾出錯' },
+  { id: 'full', name: '全速', note: '不到一秒一塊，幾乎不失手' },
+] as const;
+const SETTINGS = [
+  { id: 'cols', name: '盤寬', ...LIMITS.cols },
+  { id: 'rows', name: '盤高', ...LIMITS.rows },
+  { id: 'level', name: '起始速度', ...LIMITS.level },
+] as const;
 ---
-<BaseLayout
+<SiteShell
   title="俄羅斯方塊"
-  description="絢麗光影、強烈打擊感的俄羅斯方塊（Tetris）。可自訂板面大小、起始等級與主題色，支援 Hold、Ghost、Hard Drop 等現代規則。"
-  currentPage="game"
+  description="你和機器拿到一模一樣的方塊。留一條四格深的溝，忍到長條來，把四行全部送過去。打完看看你們在第幾塊走了不同的路。"
+  workId="tetris"
+  bar="overlay"
+  themeColor="#ebdfc3"
 >
-  <div class="tetris-page">
-    <!-- 開始前設定面板 -->
-    <div id="setupScreen" class="tetris-setup">
-      <div class="setup-card">
-        <h1 class="setup-title">🟦 俄羅斯方塊</h1>
-        <p class="setup-sub">絢麗光影 × 強烈打擊感</p>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/tetris-poster.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/tetris-label.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
 
-        <div class="setup-row">
-          <label class="setup-label">
-            <span>板寬</span>
-            <span class="setup-value" id="colsValue">10</span>
-          </label>
-          <input type="range" id="settingCols" min="6" max="14" value="10" />
-          <div class="setup-hint">6 ~ 14（預設 10）</div>
-        </div>
+  <section id="stage" data-mode="demo" aria-label="俄羅斯方塊，你對機器">
+    <h1 class="sr">俄羅斯方塊</h1>
+    <div id="paper"></div>
+    <p id="say" class="sr" aria-live="polite"></p>
 
-        <div class="setup-row">
-          <label class="setup-label">
-            <span>板高</span>
-            <span class="setup-value" id="rowsValue">20</span>
-          </label>
-          <input type="range" id="settingRows" min="15" max="30" value="20" />
-          <div class="setup-hint">15 ~ 30（預設 20）</div>
-        </div>
+    <button id="go" type="button" hidden>
+      <span class="key"><span class="for-keys">空白鍵</span><span class="for-touch">點一下</span></span>
+      <span>放下去</span>
+    </button>
 
-        <div class="setup-row">
-          <label class="setup-label">
-            <span>起始等級</span>
-            <span class="setup-value" id="levelValue">1</span>
-          </label>
-          <input type="range" id="settingLevel" min="1" max="10" value="1" />
-          <div class="setup-hint">1 ~ 10（預設 1，越高掉落越快）</div>
-        </div>
-
-        <div class="setup-row">
-          <label class="setup-label"><span>主題</span></label>
-          <div class="theme-picker">
-            <button type="button" class="theme-btn active" data-theme="cyberpunk">
-              <span class="theme-swatch theme-swatch-cyberpunk"></span>
-              賽博龐克
-            </button>
-            <button type="button" class="theme-btn" data-theme="aurora">
-              <span class="theme-swatch theme-swatch-aurora"></span>
-              極光
-            </button>
-            <button type="button" class="theme-btn" data-theme="fire">
-              <span class="theme-swatch theme-swatch-fire"></span>
-              火焰
-            </button>
-          </div>
-        </div>
-
-        <button id="startBtn" class="start-btn">開始遊戲</button>
-
-        <div class="controls-hint">
-          <div><kbd>←</kbd><kbd>→</kbd> 左右　<kbd>↓</kbd> 軟降　<kbd>↑</kbd> 旋轉</div>
-          <div><kbd>Space</kbd> 硬降　<kbd>C</kbd>/<kbd>Shift</kbd> Hold　<kbd>P</kbd> 暫停</div>
-        </div>
-      </div>
+    <div id="corner">
+      <button id="menu" type="button" aria-label="暫停與選單" aria-expanded="false" aria-controls="sheet">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="stop" d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor" /><path class="close" d="m4 4 16 16M20 4 4 20" stroke="currentColor" stroke-width="4" /></svg>
+      </button>
+      <button id="mute" type="button" aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M3 9h5l6-5v16l-6-5H3z" fill="currentColor" />
+          <path class="on" d="M17 8.5c1.6 2 1.6 5 0 7M19.6 6c3 3.4 3 8.600 0 12" fill="none" stroke="currentColor" stroke-width="2.2" />
+          <path class="off" d="m16.500 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.600" />
+        </svg>
+      </button>
     </div>
 
-    <!-- 遊戲畫面 -->
-    <div id="gameScreen" class="tetris-game hidden">
-      <div class="game-layout">
-        <!-- 左側：Hold + AI + 控制提示 -->
-        <aside class="side-panel side-left">
-          <div class="panel-card">
-            <div class="panel-title">HOLD</div>
-            <canvas id="holdCanvas" class="preview-canvas"></canvas>
-          </div>
-          <div class="panel-card ai-card">
-            <div class="panel-title">AI</div>
-            <button id="aiToggleBtn" class="ai-btn">🤖 啟用 AI</button>
-            <div class="ai-speed">
-              <span>速度</span>
-              <span id="aiSpeedValue" class="ai-speed-value">60ms</span>
+    <ul id="tricks" hidden aria-label="操作方式">
+      <li data-trick="move"><b class="for-keys">←→</b><b class="for-touch">左右滑</b><span>移動</span></li>
+      <li data-trick="turn"><b class="for-keys">↑</b><b class="for-touch">點一下</b><span>轉</span></li>
+      <li data-trick="drop"><b class="for-keys">空白</b><b class="for-touch">往下甩</b><span>放</span></li>
+      <li data-trick="hold"><b class="for-keys">C</b><b class="for-touch">往上推</b><span>暫放</span></li>
+      <li data-trick="soft" class="for-keys"><b>↓</b><span>快一點</span></li>
+    </ul>
+
+    <input id="scrub" type="range" min="0" value="0" hidden aria-label="看第幾塊" />
+    <div id="after" hidden>
+      <p id="facts"></p>
+      <div class="jump">
+        <button id="to-first" type="button">第一次走岔</button>
+        <button id="to-worst" type="button">差最多的</button>
+      </div>
+      <button id="again" type="button" class="big">再來一局</button>
+      <div class="more">
+        <button id="other" type="button"></button>
+        <button id="keep" type="button">帶走海報</button>
+        <button id="change" type="button">換玩法</button>
+      </div>
+      <p id="kept" aria-live="polite"></p>
+    </div>
+
+    <div id="sheet" hidden>
+      <div class="slip">
+        <button id="resume" type="button" class="big">繼續</button>
+        <h2>跟機器打</h2>
+        <div class="rivals">
+          {RIVALS.map((r) => (
+            <button type="button" data-rival={r.id}>
+              <b>{r.name}</b><span>{r.note}</span><i data-tally={r.id}></i>
+            </button>
+          ))}
+        </div>
+        <h2>自己打</h2>
+        <div class="steps">
+          {SETTINGS.map((s) => (
+            <div data-setting={s.id} data-min={s.min} data-max={s.max} role="group" aria-label={s.name}>
+              <span>{s.name}</span>
+              <button type="button" data-by="-1" aria-label={`${s.name}減一`}>−</button>
+              <output aria-live="polite">{s.initial}</output>
+              <button type="button" data-by="1" aria-label={`${s.name}加一`}>＋</button>
             </div>
-            <input type="range" id="aiSpeed" min="20" max="300" value="60" step="10" />
-            <div class="ai-hint">2-ply + Hold 搜尋</div>
-          </div>
-          <div class="panel-card controls-card">
-            <div class="panel-title">控制</div>
-            <ul>
-              <li><kbd>←</kbd><kbd>→</kbd> 左右</li>
-              <li><kbd>↓</kbd> 軟降</li>
-              <li><kbd>↑</kbd> 旋轉</li>
-              <li><kbd>Space</kbd> 硬降</li>
-              <li><kbd>C</kbd>/<kbd>Shift</kbd> Hold</li>
-              <li><kbd>P</kbd> 暫停</li>
-            </ul>
-          </div>
-        </aside>
-
-        <!-- 中央：主遊戲畫布 -->
-        <div class="board-wrap">
-          <canvas id="tetrisCanvas"></canvas>
+          ))}
         </div>
-
-        <!-- 右側：Next + 分數 -->
-        <aside class="side-panel side-right">
-          <div class="panel-card">
-            <div class="panel-title">NEXT</div>
-            <canvas class="preview-canvas next-canvas" id="nextCanvas0"></canvas>
-            <canvas class="preview-canvas next-canvas" id="nextCanvas1"></canvas>
-            <canvas class="preview-canvas next-canvas" id="nextCanvas2"></canvas>
-          </div>
-          <div class="panel-card stats-card">
-            <div class="stat-row"><span>分數</span><span id="scoreValue" class="stat-num">0</span></div>
-            <div class="stat-row"><span>等級</span><span id="levelStat" class="stat-num">1</span></div>
-            <div class="stat-row"><span>消行</span><span id="linesValue" class="stat-num">0</span></div>
-            <div class="stat-row"><span>連消</span><span id="comboValue" class="stat-num">0</span></div>
-          </div>
-          <div class="panel-card">
-            <button id="restartBtn" class="ghost-btn">🔁 重新開始</button>
-            <button id="backBtn" class="ghost-btn">⚙ 重新設定</button>
-            <button id="soundBtn" class="ghost-btn">🔊 音效開</button>
-          </div>
-        </aside>
-      </div>
-
-      <!-- Game Over 操作面板 -->
-      <div id="gameOverPanel" class="game-over-panel hidden">
-        <h2>💀 GAME OVER</h2>
-        <p>最終分數 <strong id="finalScore">0</strong></p>
-        <p>最高分 <strong id="highScore">0</strong></p>
-        <div class="game-over-buttons">
-          <button id="gameOverRestartBtn" class="start-btn">🔁 再玩一次</button>
-          <button id="gameOverBackBtn" class="ghost-btn">⚙ 重新設定</button>
+        <div class="solo">
+          <button id="solo" type="button">空盤開始</button>
+          <button id="watch" type="button">讓機器打</button>
         </div>
+        <p id="bests"></p>
+        <p class="controls for-keys">← → 移動　↓ 快一點　空白鍵 放　↑ X 轉　Z 反轉　C 暫放　P 停　R 再一局</p>
+        <p class="controls for-touch">左右滑移動，點右邊轉、點左邊反轉，慢慢拖快一點，往下甩直接放，往上推暫放。整個畫面都算，不用按在方塊上。</p>
       </div>
     </div>
-  </div>
-</BaseLayout>
+  </section>
+</SiteShell>
 
 <style>
-  .tetris-page {
-    min-height: calc(100vh - 80px);
-    padding: 24px 16px 60px;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    background:
-      radial-gradient(ellipse at top, rgba(60, 30, 120, 0.25), transparent 60%),
-      radial-gradient(ellipse at bottom, rgba(0, 80, 120, 0.2), transparent 60%);
+  @font-face { font-family: 'Tetris Poster'; src: url('/fonts/tetris-poster.woff2') format('woff2'); font-display: swap; }
+  @font-face { font-family: 'Tetris Label'; src: url('/fonts/tetris-label.woff2') format('woff2'); font-display: swap; }
+
+  :global(body) {
+    --paper: #ebdfc3; --sheet: #f6eed9; --black: #1a1613; --red: #d9301a;
+    --label: 'Tetris Label', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --shell-bg: var(--paper); --shell-ink: var(--black); --shell-accent: var(--red); --shell-foot-bg: var(--black); --shell-foot-ink: var(--sheet);
+  }
+  #stage {
+    position: relative; height: 100svh; min-height: 420px; overflow: hidden;
+    background: var(--paper); color: var(--black); font-family: var(--label);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 玩的時候整個畫面都是手把，頁面不能跟著捲 */
+  #stage[data-mode='versus'], #stage[data-mode='solo'], #stage[data-mode='falling'] { touch-action: none; }
+  #stage[data-paused] { touch-action: pan-y; }
+  #paper { position: absolute; inset: 0; }
+  #stage [hidden] { display: none; }
+  .for-touch { display: none; }
+  @media (pointer: coarse) {
+    .for-keys { display: none !important; }
+    .for-touch { display: revert; }
   }
 
-  /* ---- 設定面板 ---- */
-  .tetris-setup {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px 0;
-    width: 100%;
-  }
-  .tetris-setup.hidden { display: none; }
+  button { border: 0; margin: 0; padding: 0; background: none; border-radius: 0; font: inherit; color: inherit; }
+  button:focus-visible, #scrub:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 
-  .setup-card {
-    width: min(440px, 100%);
-    padding: 32px 28px;
-    background: linear-gradient(160deg, rgba(20, 25, 50, 0.92), rgba(10, 15, 35, 0.92));
-    border: 1px solid rgba(120, 220, 255, 0.18);
-    border-radius: 16px;
-    box-shadow:
-      0 0 60px rgba(0, 240, 255, 0.12),
-      0 12px 32px rgba(0, 0, 0, 0.45);
-    color: #e6e6f0;
-  }
-  .setup-title {
-    margin: 0 0 4px;
-    font-size: 28px;
-    font-weight: 800;
-    background: linear-gradient(90deg, #00f0ff, #ff3df0);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .setup-sub {
-    margin: 0 0 22px;
-    color: #a8b0c8;
-    font-size: 14px;
-  }
-  .setup-row { margin-bottom: 18px; }
-  .setup-label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 600;
-    margin-bottom: 6px;
-    color: #d8d8e8;
-  }
-  .setup-value {
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    color: #00f0ff;
-    text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
-  }
-  .setup-hint {
-    color: #7a83a0;
-    font-size: 12px;
-    margin-top: 2px;
-  }
-  input[type="range"] {
-    width: 100%;
-    accent-color: #00f0ff;
+  /* 滿版時導覽列壓在黑底上，直式時壓在紙上 */
+  @media (min-width: 720px), (orientation: landscape) {
+    :global(.sh-bar.overlay nav), :global(.sh-bar.overlay button) { color: var(--sheet); }
   }
 
-  .theme-picker {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+  #go {
+    position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%) rotate(-4deg);
+    display: flex; align-items: stretch; background: var(--sheet); color: var(--black);
+    font-size: clamp(20px, 2.4vw, 32px); line-height: 1; white-space: nowrap; box-shadow: 6px 7px 0 var(--red);
+    animation: nudge 1.1s steps(2, jump-none) infinite;
   }
-  .theme-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding: 10px 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    color: #cfd2e0;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .theme-btn:hover { background: rgba(255, 255, 255, 0.08); }
-  .theme-btn.active {
-    border-color: rgba(0, 240, 255, 0.6);
-    box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
-    background: rgba(0, 240, 255, 0.08);
-    color: #fff;
-  }
-  .theme-swatch {
-    width: 28px;
-    height: 14px;
-    border-radius: 4px;
-    box-shadow: 0 0 12px currentColor;
-  }
-  .theme-swatch-cyberpunk { background: linear-gradient(90deg, #00f0ff, #ff3df0); color: #00f0ff; }
-  .theme-swatch-aurora    { background: linear-gradient(90deg, #7afff0, #bb95ff); color: #7afff0; }
-  .theme-swatch-fire      { background: linear-gradient(90deg, #fff066, #ff2a4d); color: #ff8a00; }
+  #go span { padding: 0.55em 0.7em; }
+  #go .key { background: var(--black); color: var(--sheet); }
+  #go .key span { padding: 0; }
+  #go:hover { background: #ffc61a; }
+  @keyframes nudge { to { translate: 0 7px; } }
 
-  .start-btn {
-    width: 100%;
-    margin-top: 10px;
-    padding: 14px;
-    border: none;
-    border-radius: 10px;
-    font-size: 16px;
-    font-weight: 800;
-    color: #04111c;
-    background: linear-gradient(90deg, #00f0ff, #ff3df0);
-    box-shadow:
-      0 0 24px rgba(0, 240, 255, 0.45),
-      0 8px 16px rgba(255, 61, 240, 0.25);
-    cursor: pointer;
-    transition: transform 0.1s;
-  }
-  .start-btn:hover { transform: translateY(-1px); }
-  .start-btn:active { transform: translateY(0); }
+  #corner { position: absolute; right: max(var(--shell-pad) - 11px, 6px); top: 58px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
+  #corner button { width: 46px; height: 46px; display: grid; place-items: center; color: var(--sheet); }
+  #corner button:hover { background: #ffc61a; color: var(--black); }
+  #menu[aria-expanded='true'] .stop, #menu:not([aria-expanded='true']) .close,
+  #mute[aria-pressed='true'] .on, #mute:not([aria-pressed='true']) .off { display: none; }
 
-  .controls-hint {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    color: #8d96b3;
-    font-size: 13px;
-    line-height: 1.8;
-    text-align: center;
+  #tricks {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); display: flex; flex-wrap: wrap; gap: 8px 14px;
+    font-size: 19px; line-height: 1; color: var(--sheet); pointer-events: none; transition: opacity 0.5s;
   }
-  kbd {
-    display: inline-block;
-    padding: 1px 6px;
-    margin: 0 2px;
-    font-family: ui-monospace, SFMono-Regular, monospace;
-    font-size: 12px;
-    color: #e6e6f0;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 4px;
-  }
+  #tricks li { display: flex; align-items: center; gap: 7px; }
+  #tricks b { padding: 6px 9px 7px; background: var(--sheet); color: var(--black); font-weight: 400; }
+  #tricks li.done { text-decoration: line-through 2px; opacity: 0.45; }
+  #tricks.gone { opacity: 0; }
 
-  /* ---- 遊戲畫面 ---- */
-  .tetris-game.hidden { display: none; }
-  .game-layout {
-    display: flex;
-    gap: 20px;
-    align-items: flex-start;
-    justify-content: center;
+  #scrub {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); margin: 0; opacity: 0; cursor: ew-resize; touch-action: none;
   }
-  .side-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: 150px;
-  }
-  .panel-card {
-    background: linear-gradient(160deg, rgba(20, 25, 50, 0.85), rgba(10, 15, 35, 0.85));
-    border: 1px solid rgba(120, 220, 255, 0.15);
-    border-radius: 12px;
-    padding: 12px;
-    color: #e6e6f0;
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.06);
-  }
-  .panel-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: #7afff0;
-    text-shadow: 0 0 8px rgba(122, 255, 240, 0.5);
-    margin-bottom: 8px;
-  }
-  .preview-canvas {
-    display: block;
-    width: 100%;
-    height: 90px;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.35);
-  }
-  .next-canvas { height: 70px; margin-bottom: 6px; }
-  .next-canvas:last-child { margin-bottom: 0; }
-  .controls-card ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.9;
-    color: #b8bdd0;
-  }
-  .stats-card .stat-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 6px 0;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
-    font-size: 13px;
-    color: #a8b0c8;
-  }
-  .stats-card .stat-row:last-child { border-bottom: none; }
-  .stat-num {
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    font-size: 18px;
-    color: #ffffff;
-    text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
-  }
-  .ghost-btn {
-    width: 100%;
-    padding: 8px;
-    margin-bottom: 6px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    color: #d8d8e8;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-  .ghost-btn:last-child { margin-bottom: 0; }
-  .ghost-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(0, 240, 255, 0.4);
-  }
+  #scrub:focus-visible { opacity: 1; appearance: none; background: none; }
+  #scrub:focus-visible::-webkit-slider-thumb { appearance: none; width: 1px; }
 
-  /* ---- AI 控制卡 ---- */
-  .ai-btn {
-    width: 100%;
-    padding: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    color: #d8d8e8;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s;
+  #after {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); min-height: var(--h); color: var(--sheet);
+    display: flex; flex-direction: column; gap: 12px; padding-top: 52px; font-size: 20px; line-height: 1.35;
+    animation: arrive 0.5s 0.35s both;
   }
-  .ai-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(0, 240, 255, 0.4);
-  }
-  .ai-btn.active {
-    background: linear-gradient(90deg, rgba(0, 240, 255, 0.18), rgba(255, 61, 240, 0.18));
-    border-color: rgba(0, 240, 255, 0.6);
-    color: #fff;
-    box-shadow: 0 0 16px rgba(0, 240, 255, 0.3);
-  }
-  .ai-speed {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-    font-size: 11px;
-    color: #8d96b3;
-  }
-  .ai-speed-value {
-    color: #00f0ff;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 0 6px rgba(0, 240, 255, 0.5);
-  }
-  .ai-card input[type="range"] { margin-top: 4px; }
-  .ai-hint {
-    margin-top: 8px;
-    font-size: 10px;
-    color: #6a7390;
-    text-align: center;
-    letter-spacing: 0.5px;
-  }
+  @keyframes arrive { from { opacity: 0; translate: 26px 0; } }
+  #after button { min-height: 48px; padding: 4px 14px; font-size: 20px; background: var(--black); color: var(--sheet); border: 2px solid var(--sheet); }
+  #after .jump { display: flex; }
+  #after .jump button { flex: 1; padding: 4px 6px; }
+  #after .jump button + button { margin-left: -2px; }
+  #after .jump button[aria-pressed='true'] { background: var(--sheet); color: var(--black); }
+  #after .more { display: flex; flex-wrap: wrap; gap: 8px; }
+  #after .more button { flex: 1 1 auto; }
+  #after button:hover, #after .jump button:hover { background: #ffc61a; color: var(--black); border-color: #ffc61a; }
+  #kept:empty { display: none; }
 
-  .board-wrap {
-    position: relative;
-  }
-  #tetrisCanvas {
-    display: block;
-    border-radius: 12px;
-    box-shadow:
-      0 0 40px rgba(0, 240, 255, 0.18),
-      0 12px 30px rgba(0, 0, 0, 0.4);
-  }
+  .big, #after .big { min-height: 66px; background: var(--red); border: 0; color: #fff; font-size: 32px; }
+  .big:hover { background: #ffc61a; color: var(--black); }
 
-  .game-over-panel {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.65);
-    backdrop-filter: blur(6px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    z-index: 50;
-    text-align: center;
-    padding: 24px;
+  #sheet { position: absolute; inset: 0; z-index: 2; display: flex; justify-content: flex-end; background: rgb(26 22 19 / 0.35); }
+  .slip {
+    width: min(520px, 100%); height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 74px 84px 40px 58px; background: var(--sheet); color: var(--black);
+    clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); font-size: 18px; line-height: 1.4;
   }
-  .game-over-panel.hidden { display: none; }
-  .game-over-panel h2 {
-    font-size: 36px;
-    font-weight: 900;
-    margin: 0 0 14px;
-    background: linear-gradient(90deg, #ff3df0, #ff3a6d);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .game-over-panel p { margin: 4px 0; font-size: 16px; color: #d6d6e8; }
-  .game-over-panel strong {
-    color: #00f0ff;
-    text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
-    font-size: 22px;
-    margin-left: 6px;
-  }
-  .game-over-buttons {
-    margin-top: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 240px;
-  }
+  .slip > .big { width: 100%; }
+  .slip h2 { margin: 22px 0 8px; font-size: 26px; font-weight: 400; }
+  .rivals { display: grid; gap: 6px; }
+  .rivals button { display: grid; grid-template-columns: 62px 1fr auto; gap: 10px; align-items: center; min-height: 52px; padding: 6px 14px; text-align: left; border: 2px solid var(--black); }
+  .rivals b { font-size: 25px; font-weight: 400; }
+  .rivals i { font-style: normal; white-space: nowrap; }
+  .rivals button[aria-pressed='true'] { background: var(--black); color: var(--sheet); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .steps div { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; border: 2px solid var(--black); }
+  .steps div > span { grid-column: 1 / -1; padding: 5px 0 1px; }
+  .steps output { font-size: 24px; }
+  .steps button { height: 44px; font-size: 24px; }
+  .steps button:disabled { opacity: 0.3; }
+  .solo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .solo button { min-height: 50px; font-size: 22px; background: var(--black); color: var(--sheet); }
+  .rivals button:hover, .steps button:hover:not(:disabled), .solo button:hover { background: #ffc61a; color: var(--black); }
+  #bests { margin-top: 10px; }
+  .controls { margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--black); }
+  #stage[data-paused] #corner button { color: var(--black); }
 
-  @media (max-width: 760px) {
-    .game-layout { flex-direction: column; align-items: center; }
-    .side-panel { width: min(360px, 100%); flex-direction: row; }
-    .side-left .controls-card { display: none; }
-    .panel-card { flex: 1; }
+  @media (max-width: 719px) and (orientation: portrait) {
+    #corner { flex-direction: row; right: 6px; top: 60px; gap: 0; }
+    #corner button { color: var(--black); }
+    #tricks { justify-content: flex-start; gap: 6px; font-size: 17px; color: var(--black); }
+    #tricks li { flex-direction: column; gap: 0; background: var(--sheet); }
+    #tricks b { padding: 6px 8px; background: var(--black); color: var(--sheet); }
+    #tricks li span { padding: 5px 0 6px; }
+    #after { padding-top: 0; gap: 8px; font-size: 17px; }
+    #after #facts { display: none; }
+    #after button { min-height: 44px; font-size: 18px; padding: 2px 8px; }
+    #after .big { min-height: 56px; font-size: 28px; }
+    #after .more { flex-wrap: nowrap; }
+    .slip { width: 100%; padding: 124px 18px 40px; clip-path: polygon(0 62px, 100% 50px, 100% 100%, 0 100%); }
+    #sheet { background: none; }
+    .rivals button { grid-template-columns: 54px 1fr auto; padding: 6px 10px; font-size: 16px; }
   }
+  @media (max-height: 560px) and (orientation: landscape) {
+    #after { padding-top: 40px; gap: 6px; font-size: 15px; }
+    #after button { min-height: 40px; font-size: 16px; }
+    #after .big { min-height: 44px; font-size: 22px; }
+    #tricks { font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #go, #after { animation: none; } }
 </style>
 
 <script>
-  import { TetrisGame, type ThemeName } from '@/lib/games/TetrisGame';
-  import type { TetrisObservation } from '@/lib/games/TetrisCore';
-  import { TetrisAgent } from '@/lib/ai/agents/TetrisAgent';
+  import { mountMuteButton, sound } from '@/lib/kit';
+  import { createGame, NAMES, type Trick } from '@/lib/games/tetris/game';
+  import type { Difficulty } from '@/lib/games/tetris/match';
+  import { legacyBest, legacyMuted, records, soloBest } from '@/lib/games/tetris/records';
 
-  let currentGame: TetrisGame | null = null;
-  let selectedTheme: ThemeName = 'cyberpunk';
-  let aiAgent: TetrisAgent | null = null;
-  let gameOverAutoRestartTimer: number | null = null;
-  const GAME_OVER_RESTART_LABEL = '🔁 再玩一次';
+  const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id) as T;
+  const stage = $<HTMLElement>('stage');
+  const go = $('go');
+  const tricks = $<HTMLElement>('tricks');
+  const scrub = $<HTMLInputElement>('scrub');
+  const after = $<HTMLElement>('after');
+  const sheet = $<HTMLElement>('sheet');
+  const place = (el: HTMLElement, box: { x: number; y: number; w?: number; h?: number }) => {
+    for (const [name, value] of Object.entries(box)) el.style.setProperty(`--${name}`, `${Math.round(value)}px`);
+  };
 
-  const setupScreen = document.getElementById('setupScreen')!;
-  const gameScreen = document.getElementById('gameScreen')!;
-  const gameOverPanel = document.getElementById('gameOverPanel')!;
+  if (legacyMuted()) sound.muted = true;
+  mountMuteButton($('mute'));
 
-  const settingCols = document.getElementById('settingCols') as HTMLInputElement;
-  const settingRows = document.getElementById('settingRows') as HTMLInputElement;
-  const settingLevel = document.getElementById('settingLevel') as HTMLInputElement;
-  const colsValue = document.getElementById('colsValue')!;
-  const rowsValue = document.getElementById('rowsValue')!;
-  const levelValue = document.getElementById('levelValue')!;
+  const done = new Set<Trick>();
+  let learned = records.load().learned;
 
-  settingCols.addEventListener('input', () => colsValue.textContent = settingCols.value);
-  settingRows.addEventListener('input', () => rowsValue.textContent = settingRows.value);
-  settingLevel.addEventListener('input', () => levelValue.textContent = settingLevel.value);
+  // canvas 上的字也要等字體到，不然第一眼是系統黑體
+  Promise.allSettled(["80px 'Tetris Poster'", "20px 'Tetris Label'"].map((f) => document.fonts.load(f, '長條來了機器'))).then(boot);
 
-  document.querySelectorAll<HTMLButtonElement>('.theme-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.theme-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedTheme = btn.dataset.theme as ThemeName;
-    });
-  });
-
-  function getHighScore(): number {
-    return parseInt(localStorage.getItem('tetrisHighScore') || '0', 10);
-  }
-  function setHighScore(score: number) {
-    localStorage.setItem('tetrisHighScore', String(score));
-  }
-
-  function getMutedPref(): boolean {
-    return localStorage.getItem('tetrisMuted') === '1';
-  }
-  function setMutedPref(muted: boolean) {
-    localStorage.setItem('tetrisMuted', muted ? '1' : '0');
-  }
-  function updateSoundBtnLabel(muted: boolean) {
-    soundBtn.textContent = muted ? '🔇 音效關' : '🔊 音效開';
-  }
-
-  function updateHud(state: TetrisObservation) {
-    document.getElementById('scoreValue')!.textContent = state.score.toLocaleString();
-    document.getElementById('levelStat')!.textContent = String(state.level);
-    document.getElementById('linesValue')!.textContent = String(state.lines);
-    document.getElementById('comboValue')!.textContent = String(state.combo);
-  }
-
-  function showGameOver(state: TetrisObservation) {
-    const finalScore = state.score;
-    const high = Math.max(getHighScore(), finalScore);
-    setHighScore(high);
-    document.getElementById('finalScore')!.textContent = finalScore.toLocaleString();
-    document.getElementById('highScore')!.textContent = high.toLocaleString();
-    gameOverPanel.classList.remove('hidden');
-    if (currentGame?.hasAI()) {
-      startGameOverAutoRestart();
-    }
-  }
-
-  function cancelGameOverAutoRestart() {
-    if (gameOverAutoRestartTimer !== null) {
-      clearInterval(gameOverAutoRestartTimer);
-      gameOverAutoRestartTimer = null;
-    }
-    const btn = document.getElementById('gameOverRestartBtn');
-    if (btn) btn.textContent = GAME_OVER_RESTART_LABEL;
-  }
-
-  function startGameOverAutoRestart() {
-    cancelGameOverAutoRestart();
-    let countdown = 3;
-    const btn = document.getElementById('gameOverRestartBtn')!;
-    btn.textContent = `🤖 自動再玩 (${countdown})`;
-    gameOverAutoRestartTimer = window.setInterval(() => {
-      countdown -= 1;
-      if (countdown <= 0) {
-        cancelGameOverAutoRestart();
-        gameOverPanel.classList.add('hidden');
-        currentGame?.restart();
-      } else {
-        btn.textContent = `🤖 自動再玩 (${countdown})`;
-      }
-    }, 1000);
-  }
-
-  function isLikelyNoKeyboard(): boolean {
-    // pointer: coarse 表示主要指向裝置為觸控（手機/平板），通常沒有實體鍵盤
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(pointer: coarse)').matches;
-  }
-
-  function startGame() {
-    const cols = parseInt(settingCols.value, 10);
-    const rows = parseInt(settingRows.value, 10);
-    const startLevel = parseInt(settingLevel.value, 10);
-
-    setupScreen.classList.add('hidden');
-    gameScreen.classList.remove('hidden');
-    gameOverPanel.classList.add('hidden');
-
-    if (currentGame) {
-      currentGame.destroy();
-      currentGame = null;
-    }
-
-    const canvas = document.getElementById('tetrisCanvas') as HTMLCanvasElement;
-    const holdCanvas = document.getElementById('holdCanvas') as HTMLCanvasElement;
-    const nextCanvases = [
-      document.getElementById('nextCanvas0') as HTMLCanvasElement,
-      document.getElementById('nextCanvas1') as HTMLCanvasElement,
-      document.getElementById('nextCanvas2') as HTMLCanvasElement,
-    ];
-
-    currentGame = new TetrisGame(
-      canvas,
-      holdCanvas,
-      nextCanvases,
-      { cols, rows, startLevel, theme: selectedTheme },
-      {
-        onUpdate: updateHud,
-        onGameOver: showGameOver,
+  function boot() {
+    const game = createGame(stage, $<HTMLElement>('paper'), {
+      mode(mode, l) {
+        stage.dataset.mode = mode;
+        after.hidden = scrub.hidden = mode !== 'proof';
+        if ('panel' in l) {
+          place(after, l.panel);
+          place(scrub, l.timeline);
+        }
+        tricks.hidden = learned || (mode !== 'versus' && mode !== 'solo');
+        if (l.tall) place(tricks, { x: 12, y: l.you.y + l.you.h + 22, w: l.width - 24 });
+        else place(tricks, { x: l.machine.x, y: l.machine.y + l.machine.h + l.u * 0.7, w: l.u * 12 });
       },
-    );
-    // 套用靜音偏好（在使用者手勢回呼鏈內，AudioContext 已可正常初始化）
-    const initialMuted = getMutedPref();
-    currentGame.setAudioMuted(initialMuted);
-    updateSoundBtnLabel(initialMuted);
-    // 新遊戲開始時 AI 預設關閉，按鈕回到非啟用狀態
-    aiToggleBtn.textContent = '🤖 啟用 AI';
-    aiToggleBtn.classList.remove('active');
-    // 若偵測為觸控為主、無實體鍵盤的裝置，自動啟用 AI 讓使用者也能觀看
-    if (isLikelyNoKeyboard()) {
-      setAIActive(true);
+      hover(on, l) {
+        go.hidden = !on;
+        place(go, { x: l.you.x + l.you.w / 2, y: l.you.y + l.you.h * 0.42 });
+      },
+      trick(trick) {
+        if (learned) return;
+        done.add(trick);
+        tricks.querySelector(`[data-trick=${trick}]`)?.classList.add('done');
+        // 「快一點」不是非學不可，前四招都用過就收起來
+        if ((['move', 'turn', 'drop', 'hold'] as const).every((t) => done.has(t))) {
+          learned = true;
+          records.save({ ...records.load(), learned });
+          tricks.classList.add('gone');
+        }
+      },
+      paused(on) {
+        stage.toggleAttribute('data-paused', on);
+        sheet.hidden = !on;
+        $('menu').setAttribute('aria-expanded', String(on));
+        if (on) fillSheet();
+      },
+      outcome(o) {
+        const { review: r } = o;
+        scrub.max = String(Math.max(0, r.verdicts.length - 1));
+        const facts = o.solo
+          ? [`${o.score.toLocaleString('zh-TW')} 分${o.newBest ? '，最高紀錄' : ''}`, o.auto ? '機器代打，不算分' : '']
+          : [`對手：${NAMES[o.difficulty]}`, `${Math.round(o.seconds)} 秒，你送出 ${o.sent} 行`];
+        const n = r.verdicts.length;
+        facts.push(r.first < 0 ? '每一塊都跟它想的一樣，你該不會是機器吧' : `${n} 塊裡有 ${r.same} 塊跟它想的一樣`);
+        $<HTMLElement>('facts').innerText = facts.filter(Boolean).join('\n');
+        $('to-first').disabled = $('to-worst').disabled = r.first < 0;
+        const order: Difficulty[] = ['rusty', 'oiled', 'full'];
+        const next = order[order.indexOf(o.difficulty) + (o.won ? 1 : -1)];
+        const other = $('other');
+        other.hidden = o.solo || !next;
+        if (next) {
+          other.textContent = o.won ? `換${NAMES[next]}的` : `換${NAMES[next]}的打`;
+          other.onclick = () => game.startMatch(next);
+        }
+        $<HTMLElement>('kept').textContent = '';
+      },
+      focus(index) {
+        scrub.value = String(index);
+        const r = game?.outcome?.review;
+        if (!r) return;
+        const v = r.verdicts[index];
+        if (v) scrub.setAttribute('aria-valuetext', `第 ${v.decision.index} 塊，${v.why}`);
+        $('to-first').setAttribute('aria-pressed', String(index === r.first));
+        $('to-worst').setAttribute('aria-pressed', String(index === r.worst));
+      },
+      say: (text) => ($<HTMLElement>('say').textContent = text),
+    });
+
+    function fillSheet() {
+      const saved = game.saved;
+      $('resume').hidden = game.mode !== 'versus' && game.mode !== 'solo';
+      for (const b of sheet.querySelectorAll<HTMLElement>('[data-rival]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.rival === saved.difficulty));
+      }
+      for (const i of sheet.querySelectorAll<HTMLElement>('[data-tally]')) {
+        const d = i.dataset.tally as Difficulty;
+        i.textContent = saved.wins[d] + saved.losses[d] ? `${saved.wins[d]} 勝 ${saved.losses[d]} 敗` : '';
+      }
+      const now = soloBest().value;
+      const old = legacyBest();
+      $<HTMLElement>('bests').innerText = [
+        now ? `最高 ${now.toLocaleString('zh-TW')} 分` : '',
+        old ? `舊版最高 ${old.toLocaleString('zh-TW')} 分（那時機器代打的也算進去，別當真）` : '',
+      ].filter(Boolean).join('\n');
     }
-  }
 
-  function backToSetup() {
-    cancelGameOverAutoRestart();
-    if (currentGame) {
-      currentGame.destroy();
-      currentGame = null;
+    // 盤面設定
+    const solo = { ...game.saved.solo };
+    for (const box of sheet.querySelectorAll<HTMLElement>('[data-setting]')) {
+      const id = box.dataset.setting as keyof typeof solo;
+      const show = () => {
+        box.querySelector('output')!.value = String(solo[id]);
+        for (const b of box.querySelectorAll('button')) b.disabled = solo[id] === Number(b.dataset.by === '1' ? box.dataset.max : box.dataset.min);
+      };
+      for (const b of box.querySelectorAll('button')) {
+        b.addEventListener('click', () => {
+          solo[id] = Math.max(Number(box.dataset.min), Math.min(Number(box.dataset.max), solo[id] + Number(b.dataset.by)));
+          show();
+        });
+      }
+      show();
     }
-    gameScreen.classList.add('hidden');
-    gameOverPanel.classList.add('hidden');
-    setupScreen.classList.remove('hidden');
-  }
 
-  // ---- AI 控制 ----
-  const aiToggleBtn = document.getElementById('aiToggleBtn') as HTMLButtonElement;
-  const aiSpeed = document.getElementById('aiSpeed') as HTMLInputElement;
-  const aiSpeedValue = document.getElementById('aiSpeedValue')!;
-  const soundBtn = document.getElementById('soundBtn') as HTMLButtonElement;
-  // 設定畫面就先反映偏好，避免進入遊戲前按鈕標籤跟記憶不一致
-  updateSoundBtnLabel(getMutedPref());
-
-  soundBtn.addEventListener('click', () => {
-    const next = !getMutedPref();
-    setMutedPref(next);
-    updateSoundBtnLabel(next);
-    if (currentGame) currentGame.setAudioMuted(next);
-  });
-
-  aiSpeed.addEventListener('input', () => {
-    aiSpeedValue.textContent = `${aiSpeed.value}ms`;
-    if (currentGame) currentGame.setAIInterval(parseInt(aiSpeed.value, 10));
-  });
-
-  function setAIActive(active: boolean) {
-    if (!currentGame) return;
-    if (active) {
-      if (!aiAgent) aiAgent = new TetrisAgent();
-      currentGame.setAIController(aiAgent);
-      currentGame.setAIInterval(parseInt(aiSpeed.value, 10));
-      aiToggleBtn.textContent = '🛑 停止 AI';
-      aiToggleBtn.classList.add('active');
-    } else {
-      currentGame.setAIController(null);
-      aiToggleBtn.textContent = '🤖 啟用 AI';
-      aiToggleBtn.classList.remove('active');
-      cancelGameOverAutoRestart();
+    const close = () => game.pause(false);
+    go.addEventListener('click', () => game.press('drop'));
+    $('menu').addEventListener('click', () => game.pause(!game.paused));
+    $('resume').addEventListener('click', close);
+    $('solo').addEventListener('click', () => (close(), game.startSolo({ ...solo })));
+    $('watch').addEventListener('click', () => (close(), game.startSolo({ ...solo }, true)));
+    for (const b of sheet.querySelectorAll<HTMLElement>('[data-rival]')) {
+      b.addEventListener('click', () => (close(), game.startMatch(b.dataset.rival as Difficulty)));
     }
+    sheet.addEventListener('click', (e) => e.target === sheet && close());
+    $('again').addEventListener('click', () => game.again());
+    $('change').addEventListener('click', () => game.pause(true));
+    scrub.addEventListener('input', () => game.focus(Number(scrub.value)));
+    $('to-first').addEventListener('click', () => game.focus(game.outcome!.review.first));
+    $('to-worst').addEventListener('click', () => game.focus(game.outcome!.review.worst));
+    $('keep').addEventListener('click', async () => {
+      const result = await game.keepsake();
+      $<HTMLElement>('kept').textContent = result === 'downloaded' ? '存成圖檔了' : result === 'failed' ? '存不起來，截圖吧' : '';
+    });
   }
-
-  aiToggleBtn.addEventListener('click', () => {
-    if (!currentGame) return;
-    setAIActive(!currentGame.hasAI());
-  });
-
-  document.getElementById('startBtn')!.addEventListener('click', startGame);
-  document.getElementById('restartBtn')!.addEventListener('click', () => {
-    cancelGameOverAutoRestart();
-    gameOverPanel.classList.add('hidden');
-    currentGame?.restart();
-  });
-  document.getElementById('backBtn')!.addEventListener('click', backToSetup);
-  document.getElementById('gameOverRestartBtn')!.addEventListener('click', () => {
-    cancelGameOverAutoRestart();
-    gameOverPanel.classList.add('hidden');
-    currentGame?.restart();
-  });
-  document.getElementById('gameOverBackBtn')!.addEventListener('click', backToSetup);
 </script>
