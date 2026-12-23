@@ -47,8 +47,7 @@ function along({ board, d, intent, bend }: Pose, i: number, f: number): Point {
     ty: DY[into] * c + DY[out] * s,
   };
   if (bend >= 1 || i < Math.floor(d)) return turn;
-  const mix = (p: number, q: number) => p + (q - p) * bend;
-  return { x: mix(straight.x, turn.x), y: mix(straight.y, turn.y), tx: mix(straight.tx, turn.tx), ty: mix(straight.ty, turn.ty) };
+  return { x: mix(straight.x, turn.x, bend), y: mix(straight.y, turn.y, bend), tx: mix(straight.tx, turn.tx, bend), ty: mix(straight.ty, turn.ty, bend) };
 }
 
 export function pointAt(pose: Pose, d: number): Point {
@@ -69,6 +68,7 @@ export function tailAt({ board, d, intent }: Pose): number {
 
 const PER_CELL = 8;
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 interface Spine {
   n: number;
@@ -84,10 +84,29 @@ interface Spine {
 }
 
 const NECK = 1.7;
+const NECK_R = 0.27;
 const BODY_R = 0.355;
 const taperOf = (length: number) => Math.min(5, length * 0.55);
+/** 頭的後緣比脖子寬多少，往後多遠收回脖子 */
+const JAW = 0.125;
+const CHEEK = 0.68;
 
-/** lumps：吞下去的水果現在離頭幾格。plain：不要脖子和尾巴的粗細變化，做貼圖用 */
+/**
+ * 離頭 s 格的地方身體有多粗。頭的後半段也在這裡：它就是身體鼓出來的一段，才會跟著一起彎，不會像貼上去的。
+ * 最寬的地方要留在頭前面硬的那一段：放在這裡的話，急彎時內側會折出一個角。
+ */
+function radiusAt(s: number, length: number, lumps: readonly number[]): number {
+  let r = NECK_R + (BODY_R - NECK_R) * smooth(s / NECK);
+  r *= 0.13 + 0.87 * Math.pow(Math.min(1, (length - s) / taperOf(length)), 0.72);
+  // 尾尖要是尖的
+  r *= 1 - 0.85 * Math.max(0, 1 - (length - s) / 0.9) ** 2;
+  if (s < CHEEK) r += JAW * (1 - s / CHEEK) ** 2;
+  // 剛吞下去的還在喉嚨裡，過了兩頰才鼓起來
+  for (const lump of lumps) r += 0.13 * Math.exp(-(((s - lump) / 0.52) ** 2)) * Math.min(1, (length - s) / 2) * smooth(s / CHEEK);
+  return r;
+}
+
+/** lumps：吞下去的水果現在離頭幾格。plain：粗細一致、沒有頭尾，做貼圖用 */
 export function spineOf(pose: Pose, lumps: readonly number[], plain = false): Spine {
   const tail = tailAt(pose);
   const length = pose.d - tail;
@@ -98,32 +117,25 @@ export function spineOf(pose: Pose, lumps: readonly number[], plain = false): Sp
     x: new Float32Array(n), y: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n),
     r: new Float32Array(n), s: new Float32Array(n),
   };
-  const taper = taperOf(length);
   for (let k = 0; k < n; k++) {
     const s = Math.min(k / PER_CELL, length);
     const p = pointAt(pose, pose.d - s);
     const inv = 1 / (Math.hypot(p.tx, p.ty) || 1);
-    let r = BODY_R;
-    if (!plain) {
-      r = 0.27 + (BODY_R - 0.27) * smooth(s / NECK);
-      r *= 0.13 + 0.87 * Math.pow(Math.min(1, (length - s) / taper), 0.72);
-    }
-    for (const lump of lumps) r += 0.13 * Math.exp(-(((s - lump) / 0.52) ** 2)) * Math.min(1, (length - s) / 2);
     spine.x[k] = p.x;
     spine.y[k] = p.y;
     spine.nx[k] = p.ty * inv;
     spine.ny[k] = -p.tx * inv;
-    spine.r[k] = r;
+    spine.r[k] = plain ? BODY_R : radiusAt(s, length, lumps);
     spine.s[k] = s;
   }
   return spine;
 }
 
-/** 身體的一條帶子：從 from 到 to 個取樣點，粗細是半徑的 k 倍，往左右偏 shift 倍半徑 */
-function band(ctx: Ctx, sp: Spine, k: number, from = 0, to = sp.n - 1, dx = 0, dy = 0) {
+/** 身體的一條帶子：從 from 到 to 個取樣點，粗細是半徑的 k 倍 */
+function band(ctx: Ctx, sp: Spine, k: number, from = 0, to = sp.n - 1) {
   ctx.beginPath();
-  for (let i = from; i <= to; i++) ctx.lineTo(sp.x[i] + sp.nx[i] * sp.r[i] * k + dx, sp.y[i] + sp.ny[i] * sp.r[i] * k + dy);
-  for (let i = to; i >= from; i--) ctx.lineTo(sp.x[i] - sp.nx[i] * sp.r[i] * k + dx, sp.y[i] - sp.ny[i] * sp.r[i] * k + dy);
+  for (let i = from; i <= to; i++) ctx.lineTo(sp.x[i] + sp.nx[i] * sp.r[i] * k, sp.y[i] + sp.ny[i] * sp.r[i] * k);
+  for (let i = to; i >= from; i--) ctx.lineTo(sp.x[i] - sp.nx[i] * sp.r[i] * k, sp.y[i] - sp.ny[i] * sp.r[i] * k);
   ctx.closePath();
 }
 
@@ -180,23 +192,20 @@ function skinTile(skin: Skin, into: Dir, out: Dir, phase: number): Layer {
 /** ctx 的座標要先換成「一格＝1」，原點在盤面左上角 */
 export function drawSnake(ctx: Ctx, pose: Pose, lumps: readonly number[], look: Look, skin?: Skin) {
   const sp = spineOf(pose, lumps);
+  const edge = headEdge(pose, lumps, look.gape);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const head = pointAt(pose, pose.d);
-  const angle = Math.atan2(head.ty, head.tx);
 
-  // 影子：先一層淡的大的，再一層深的
-  for (const [grow, alpha, dx, dy] of [[1.18, 0.13, -0.09, 0.16], [1.02, 0.3, -0.05, 0.09]] as const) {
+  // 影子：先一層淡的大的，再一層深的。頭和身體是同一條輪廓，影子才不會在脖子疊出一塊
+  for (const [grow, alpha, dx, dy] of [[0.06, 0.13, -0.09, 0.16], [0.008, 0.3, -0.05, 0.09]] as const) {
     ctx.fillStyle = `rgba(28,14,10,${alpha})`;
-    band(ctx, sp, grow, 0, sp.n - 1, dx, dy);
+    ctx.beginPath();
+    // 尾巴細的地方影子也要跟著收尖
+    const reach = (i: number) => sp.r[i] + grow * Math.min(1, sp.r[i] / 0.2);
+    for (let i = 0; i < sp.n; i++) ctx.lineTo(sp.x[i] + sp.nx[i] * reach(i) + dx, sp.y[i] + sp.ny[i] * reach(i) + dy);
+    for (let i = sp.n - 1; i >= 0; i--) ctx.lineTo(sp.x[i] - sp.nx[i] * reach(i) + dx, sp.y[i] - sp.ny[i] * reach(i) + dy);
+    for (const e of edge) if (e.u > 0) ctx.lineTo(e.x + e.nx * grow + dx, e.y + e.ny * grow + dy);
     ctx.fill();
-    ctx.save();
-    ctx.translate(head.x + dx, head.y + dy);
-    ctx.rotate(angle);
-    ctx.scale(grow, grow);
-    headShape(ctx, look.gape);
-    ctx.fill();
-    ctx.restore();
   }
 
   // 中段用貼圖；頭、尾、正在鼓起來的地方才一筆一筆畫
@@ -224,7 +233,31 @@ export function drawSnake(ctx: Ctx, pose: Pose, lumps: readonly number[], look: 
     }
   }
   paintBody(ctx, sp, from, Infinity);
-  drawHead(ctx, head, angle, look);
+  drawHead(ctx, pose, edge, look);
+}
+
+let alone: Layer | null = null;
+/** 關燈時只看得到頭：身體往後淡進黑裡，不是一刀切平 */
+export function drawLoneHead(ctx: Ctx, pose: Pose, look: Look) {
+  const px = ctx.getTransform().a;
+  const size = Math.ceil(px * 1.6);
+  if (alone?.canvas.width !== size) alone = layer(size, size, 1);
+  const l = alone;
+  const { x, y, tx, ty } = pointAt(pose, pose.d);
+  const inv = 0.08 / (Math.hypot(tx, ty) || 1);
+  const [cx, cy] = [x + tx * inv, y + ty * inv];
+  l.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  l.ctx.clearRect(0, 0, size, size);
+  l.ctx.setTransform(px, 0, 0, px, size / 2 - cx * px, size / 2 - cy * px);
+  drawSnake(l.ctx, pose, [], look);
+  const g = l.ctx.createRadialGradient(cx, cy, 0.46, cx, cy, 0.68);
+  g.addColorStop(0, '#000');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  l.ctx.globalCompositeOperation = 'destination-in';
+  l.ctx.fillStyle = g;
+  l.ctx.fillRect(cx - 1, cy - 1, 2, 2);
+  l.ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(l.canvas, cx - size / 2 / px, cy - size / 2 / px, size / px, size / px);
 }
 
 /** 離頭 near 到 far 格的那一段身體 */
@@ -240,20 +273,25 @@ function paintBody(ctx: Ctx, sp: Spine, near: number, far: number) {
   }
   tint(ctx, sp, from, to);
   // 背光側壓暗，身體才會是圓的
-  shine(ctx, sp, from, to, -0.52, 0.2, 'rgba(14,50,10,.3)');
+  shine(ctx, sp, from, to, -0.52, 0.56, 'rgba(14,50,10,.3)');
   scales(ctx, sp, from, to);
 
-  // 兩側的淡黃線，到紅尾巴就收掉
-  const sideEnd = Math.min(to, sp.n - 1 - Math.round(PER_CELL * 1.6));
+  // 兩側的淡黃線，到紅尾巴慢慢收細到沒有
+  const end = sp.length - Math.min(1.4, sp.length * 0.35);
+  const fade = Math.min(1.6, sp.length * 0.3);
+  const whole = Math.min(to, Math.max(from, Math.floor((end - fade) * PER_CELL)));
   ctx.strokeStyle = '#eef0a8';
-  ctx.lineWidth = 0.04;
-  if (sideEnd > from) {
-    for (const k of [0.78, -0.78]) {
-      rail(ctx, sp, k, from, sideEnd);
+  for (const k of [0.78, -0.78]) {
+    ctx.lineWidth = 0.04;
+    rail(ctx, sp, k, from, whole);
+    ctx.stroke();
+    for (let i = whole; i < to && sp.s[i] < end; i++) {
+      ctx.lineWidth = 0.04 * Math.min(1, (end - sp.s[i]) / fade);
+      rail(ctx, sp, k, i, i + 1);
       ctx.stroke();
     }
   }
-  shine(ctx, sp, from, to, 0.38, 0.2, 'rgba(206,246,110,.34)');
+  shine(ctx, sp, from, to, 0.38, 0.56, 'rgba(206,246,110,.34)');
   glints(ctx, sp, from, to);
 }
 
@@ -263,11 +301,13 @@ function tint(ctx: Ctx, sp: Spine, from: number, to: number) {
   // 貼圖用的假身體沒有尾巴
   if (sp.r[sp.n - 1] > BODY_R * 0.9) return;
   const first = Math.max(from, Math.floor((sp.length - reach) * PER_CELL));
+  // 短蛇的漸層只有一兩格長，要切細一點才看不出一段一段
+  const step = sp.length < 12 ? 1 : 2;
   for (const [k, color] of [[0.9, '168,52,28'], [0.66, '222,92,48']] as const) {
-    for (let i = first; i < to; i += 2) {
-      const t = smooth((sp.s[i] - (sp.length - reach)) / (reach * 0.6));
+    for (let i = first; i < to; i += step) {
+      const t = smooth((sp.s[i] - (sp.length - reach)) / (reach * 0.7));
       ctx.fillStyle = `rgba(${color},${t.toFixed(3)})`;
-      band(ctx, sp, k, i, Math.min(i + 2, to));
+      band(ctx, sp, k, i, Math.min(i + step, to));
       ctx.fill();
     }
   }
@@ -298,13 +338,17 @@ function scales(ctx: Ctx, sp: Spine, from: number, to: number) {
 /** 向光側離中線多遠：固定往光的方向偏，所以轉彎時亮帶會滑到另一側 */
 const lit = (sp: Spine, i: number, k: number) => (sp.nx[i] * LX + sp.ny[i] * LY) * sp.r[i] * k;
 
+/** 順著身體的一條亮帶或暗帶，寬度跟著身體粗細，到尾巴自然收掉 */
 function shine(ctx: Ctx, sp: Spine, from: number, to: number, k: number, width: number, color: string) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.fillStyle = color;
   ctx.beginPath();
-  const last = Math.min(to, sp.n - 1 - PER_CELL);
-  for (let i = from; i <= last; i++) ctx.lineTo(sp.x[i] + sp.nx[i] * lit(sp, i, k), sp.y[i] + sp.ny[i] * lit(sp, i, k));
-  ctx.stroke();
+  const at = (i: number, side: number) => {
+    const o = lit(sp, i, k) + (side * width * sp.r[i]) / 2;
+    ctx.lineTo(sp.x[i] + sp.nx[i] * o, sp.y[i] + sp.ny[i] * o);
+  };
+  for (let i = from; i <= to; i++) at(i, 1);
+  for (let i = to; i >= from; i--) at(i, -1);
+  ctx.fill();
 }
 
 /** 油亮的反光點：一片鱗一小段，越正對著光越長。連成一條線會像水管 */
@@ -327,83 +371,159 @@ function glints(ctx: Ctx, sp: Spine, from: number, to: number) {
   ctx.stroke();
 }
 
-/** 三角形的頭，朝 +x；後面沒有封口，描邊時脖子才不會多一條線。gape 是嘴巴往兩邊張開 */
-function headShape(ctx: Ctx, gape: number) {
-  const g = gape * 0.15;
-  ctx.beginPath();
-  ctx.moveTo(-0.52, 0.262);
-  ctx.bezierCurveTo(-0.36, 0.29, -0.26, 0.45, 0, 0.42);
-  ctx.bezierCurveTo(0.2, 0.37 + g, 0.38, 0.27 + g, 0.47, 0.13 + g);
-  if (gape > 0.02) {
-    ctx.quadraticCurveTo(0.5, 0.04 + g, 0.4, 0.03 + g * 0.9);
-    ctx.quadraticCurveTo(0.14, 0.03, 0.06, 0);
-    ctx.quadraticCurveTo(0.14, -0.03, 0.4, -0.03 - g * 0.9);
-    ctx.quadraticCurveTo(0.5, -0.04 - g, 0.47, -0.13 - g);
-  } else {
-    ctx.quadraticCurveTo(0.525, 0, 0.47, -0.13);
-  }
-  ctx.bezierCurveTo(0.38, -0.27 - g, 0.2, -0.37 - g, 0, -0.42);
-  ctx.bezierCurveTo(-0.26, -0.45, -0.36, -0.29, -0.52, -0.262);
+/** 頭的輪廓上的一點。u 是離頭多遠（往前為正），nx、ny 朝外 */
+interface EdgePoint { x: number; y: number; nx: number; ny: number; u: number; r: number }
+
+/** 頭的座標（u 往前、v 往右）換成盤面座標。u<0 沿著身體彎，u>0 是硬的，往前直直伸出去 */
+function place(pose: Pose, u: number, v: number): [number, number] {
+  const p = pointAt(pose, pose.d + Math.min(u, 0));
+  const inv = 1 / (Math.hypot(p.tx, p.ty) || 1);
+  const ahead = Math.max(u, 0);
+  return [p.x + (p.tx * ahead - p.ty * v) * inv, p.y + (p.ty * ahead + p.tx * v) * inv];
 }
 
-function drawHead(ctx: Ctx, p: Point, angle: number, look: Look) {
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(angle);
+const quad = (a: number, b: number, c: number, t: number) => a * (1 - t) ** 2 + 2 * b * t * (1 - t) + c * t * t;
+const cubic = (a: number, b: number, c: number, d: number, t: number) => a * (1 - t) ** 3 + 3 * b * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + d * t ** 3;
 
-  if (look.tongue > 0.02) {
-    const t = look.tongue * 0.42;
-    ctx.strokeStyle = '#d01f3c';
-    ctx.lineWidth = 0.045;
+/** 從右後方的脖子繞過嘴巴到左後方。脖子那一端沒有封口，剛好落在身體的邊上 */
+export function headEdge(pose: Pose, lumps: readonly number[], gape: number): EdgePoint[] {
+  const length = pose.d - tailAt(pose);
+  const g = gape * 0.15;
+  const half: (readonly [u: number, v: number, r: number])[] = [];
+  for (let k = 0; k < 16; k++) {
+    const s = CHEEK * (1 - k / 16);
+    const r = radiusAt(s, length, lumps);
+    half.push([-s, r, r]);
+  }
+  // 接著後半段的斜度繼續往外，到眼睛旁邊最寬，再收到鼻子
+  const root = radiusAt(0, length, lumps);
+  const wide = 0.418 + g * 0.35;
+  for (let t = 0; t < 8; t++) half.push([cubic(0, 0.03, 0.055, 0.1, t / 8), cubic(root, root + (0.03 * 2 * JAW) / CHEEK, wide, wide, t / 8), root]);
+  for (let t = 0; t <= 12; t++) half.push([cubic(0.1, 0.21, 0.4, 0.49, t / 12), cubic(wide, wide, 0.27 + g, 0.12 + g, t / 12), root]);
+  if (gape > 0.02) {
+    for (let t = 1; t <= 4; t++) half.push([quad(0.49, 0.52, 0.41, t / 4), quad(0.12 + g, 0.04 + g, 0.03 + g * 0.9, t / 4), root]);
+    for (let t = 1; t <= 4; t++) half.push([quad(0.41, 0.14, 0.06, t / 4), quad(0.03 + g * 0.9, 0.03, 0, t / 4), root]);
+  } else {
+    for (let t = 1; t <= 4; t++) half.push([quad(0.49, 0.545, 0.49, t / 8), quad(0.12, 0, -0.12, t / 8), root]);
+  }
+  const all = [...half, ...half.slice(0, -1).reverse().map(([u, v, r]) => [u, -v, r] as const)];
+  const at = all.map(([u, v]) => place(pose, u, v));
+  return all.map(([u, , r], i) => {
+    const [ax, ay] = at[Math.max(0, i - 1)];
+    const [bx, by] = at[Math.min(at.length - 1, i + 1)];
+    const inv = 1 / (Math.hypot(bx - ax, by - ay) || 1);
+    return { x: at[i][0], y: at[i][1], nx: (ay - by) * inv, ny: (bx - ax) * inv, u, r };
+  });
+}
+
+/** 沿著頭的輪廓描一條線。脖子那一端的粗細和離邊多遠要對上身體的線，往前才慢慢變成臉的樣子 */
+function trim(ctx: Ctx, edge: EdgePoint[], color: string, neck: (r: number) => [inset: number, width: number], inset: number, width: number) {
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  const spot = (e: EdgePoint) => {
+    const face = smooth((e.u + CHEEK) / (CHEEK * 0.8));
+    const [in0, w0] = neck(e.r);
+    const off = mix(in0, inset, face);
+    return { x: e.x - e.nx * off, y: e.y - e.ny * off, w: mix(w0, width, face) };
+  };
+  let last = spot(edge[0]);
+  for (let i = 1; i < edge.length; i++) {
+    const next = spot(edge[i]);
+    ctx.lineWidth = (last.w + next.w) / 2;
     ctx.beginPath();
-    ctx.moveTo(0.4, 0);
-    ctx.lineTo(0.46 + t * 0.62, 0);
-    ctx.moveTo(0.46 + t * 0.6, 0);
-    ctx.quadraticCurveTo(0.46 + t * 0.8, -0.01, 0.46 + t, -0.085);
-    ctx.moveTo(0.46 + t * 0.6, 0);
-    ctx.quadraticCurveTo(0.46 + t * 0.8, 0.01, 0.46 + t, 0.085);
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(next.x, next.y);
     ctx.stroke();
+    last = next;
   }
-  if (look.gape > 0.02) {
-    ctx.fillStyle = '#8c2233';
-    ctx.beginPath();
-    ctx.moveTo(-0.02, 0);
-    ctx.lineTo(0.42, -0.05 - look.gape * 0.17);
-    ctx.quadraticCurveTo(0.46, 0, 0.42, 0.05 + look.gape * 0.17);
-    ctx.fill();
-  }
+}
 
-  headShape(ctx, look.gape);
-  ctx.fillStyle = '#56a626';
+function drawHead(ctx: Ctx, pose: Pose, edge: EdgePoint[], look: Look) {
+  const p = pointAt(pose, pose.d);
+  const angle = Math.atan2(p.ty, p.tx);
+  const local = (paint: () => void) => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+    paint();
+    ctx.restore();
+  };
+  const curve = (points: Iterable<[number, number]>) => {
+    let first = true;
+    for (const [u, v] of points) {
+      const [x, y] = place(pose, u, v);
+      if (first) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      first = false;
+    }
+  };
+  const outline = () => {
+    ctx.beginPath();
+    for (const e of edge) ctx.lineTo(e.x, e.y);
+    ctx.closePath();
+  };
+  /** 脖子上的鱗片慢慢被頭頂的顏色蓋過去，中間沒有一條界線 */
+  const fade = (rgb: string, from: number, to: number) => {
+    const g = ctx.createLinearGradient(...place(pose, from, 0), ...place(pose, to, 0));
+    for (let k = 0; k <= 4; k++) g.addColorStop(k / 4, `rgba(${rgb},${smooth(k / 4)})`);
+    return g;
+  };
+
+  local(() => {
+    if (look.tongue > 0.02) {
+      const t = look.tongue * 0.42;
+      ctx.strokeStyle = '#d01f3c';
+      ctx.lineWidth = 0.045;
+      ctx.beginPath();
+      ctx.moveTo(0.4, 0);
+      ctx.lineTo(0.46 + t * 0.62, 0);
+      ctx.moveTo(0.46 + t * 0.6, 0);
+      ctx.quadraticCurveTo(0.46 + t * 0.8, -0.01, 0.46 + t, -0.085);
+      ctx.moveTo(0.46 + t * 0.6, 0);
+      ctx.quadraticCurveTo(0.46 + t * 0.8, 0.01, 0.46 + t, 0.085);
+      ctx.stroke();
+    }
+    if (look.gape > 0.02) {
+      ctx.fillStyle = '#8c2233';
+      ctx.beginPath();
+      ctx.moveTo(-0.02, 0);
+      ctx.lineTo(0.42, -0.05 - look.gape * 0.17);
+      ctx.quadraticCurveTo(0.46, 0, 0.42, 0.05 + look.gape * 0.17);
+      ctx.fill();
+    }
+  });
+
+  outline();
+  ctx.fillStyle = fade('86,166,38', -CHEEK, -0.2);
   ctx.fill();
   ctx.save();
   ctx.clip();
-  // 頭頂比較亮，往脖子接回背的顏色
-  ctx.fillStyle = '#7cc737';
+  // 頭頂比較亮，往後收尖，壓在脖子的鱗片上
+  ctx.fillStyle = fade('124,199,55', -CHEEK, -0.12);
   ctx.beginPath();
-  ctx.ellipse(-0.14, 0, 0.46, 0.225, 0, 0, Math.PI * 2);
+  curve(Array.from({ length: 33 }, (_, k) => {
+    const a = (k / 32) * Math.PI * 2;
+    return [-0.14 + Math.cos(a) * 0.46, Math.sin(a) * 0.235] as [number, number];
+  }));
   ctx.fill();
-  headShape(ctx, look.gape);
-  ctx.strokeStyle = '#eef0a8';
-  ctx.lineWidth = 0.19;
-  ctx.stroke();
+  trim(ctx, edge, '#eef0a8', (r) => [r * 0.22, 0.04], 0.056, 0.08);
   ctx.restore();
-  headShape(ctx, look.gape);
-  ctx.strokeStyle = '#1b3a10';
-  ctx.lineWidth = 0.05;
-  ctx.stroke();
+  trim(ctx, edge, '#1b3a10', (r) => [r * 0.05, r * 0.1], 0, 0.05);
 
   // 頭頂的鱗片紋
   ctx.strokeStyle = 'rgba(20,56,12,.42)';
   ctx.lineWidth = 0.026;
   ctx.beginPath();
   for (const s of [1, -1]) {
-    ctx.moveTo(-0.32, 0.05 * s);
-    ctx.quadraticCurveTo(-0.12, 0.16 * s, 0.08, 0.1 * s);
-    ctx.moveTo(-0.2, 0.2 * s);
-    ctx.quadraticCurveTo(-0.06, 0.25 * s, 0.04, 0.2 * s);
+    for (const [u, v] of [[[-0.32, -0.12, 0.08], [0.05, 0.16, 0.1]], [[-0.2, -0.06, 0.04], [0.2, 0.25, 0.2]]]) {
+      curve(Array.from({ length: 9 }, (_, k) => [quad(u[0], u[1], u[2], k / 8), quad(v[0], v[1], v[2], k / 8) * s] as [number, number]));
+    }
   }
   ctx.stroke();
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(angle);
 
   // 反光：光的方向轉到頭的座標裡
   const lx = LX * Math.cos(-angle) - LY * Math.sin(-angle);

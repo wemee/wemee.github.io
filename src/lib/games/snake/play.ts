@@ -5,12 +5,12 @@
  * 再過一小段才真的寫進規則，中間按下的轉彎都還算數。
  */
 import {
-  clamp, createKeys, createLoop, createParticles, createShake, createSpring, createStore, damp, debug, ease, fitCanvas,
+  canvasToFile, clamp, createKeys, createLoop, createParticles, createShake, createSpring, createStore, damp, debug, ease, fitCanvas,
   lerp, mountMuteButton, onGesture, reducedMotion, shareCanvas, sound,
 } from '@/lib/kit';
 import { createRng } from '@/lib/kit/rng';
 import { Board, CELLS, SIZE, dirBetween, opposite, xOf, yOf, type Dir } from './board';
-import { drawChalk, drawSnake, makeSkin, pointAt, tailAt, type Pose, type Skin } from './body';
+import { drawChalk, drawLoneHead, drawSnake, makeSkin, pointAt, tailAt, type Pose, type Skin } from './body';
 import { Net, drawEyes } from './eyes';
 import { brass, drawSlippers, layer, makeDust, makeFloor, makeLight, put, type Ctx, type Layer, type Layout } from './floor';
 import { drawFruit, type Fruit } from './fruit';
@@ -50,7 +50,7 @@ export function mountSnake(root: HTMLElement) {
     say: $('say'), hint: $('hint'), inputs: $('inputs'), ending: $('ending'), endTitle: $('end-title'), endText: $('end-text'),
     swap: $<HTMLButtonElement>('swap'), swapNote: $('swap-note'), classic: $<HTMLButtonElement>('classic'),
     eyes: $<HTMLButtonElement>('eyes'), mute: $<HTMLButtonElement>('mute'), again: $<HTMLButtonElement>('again'),
-    share: $<HTMLButtonElement>('share'), shareNote: $('share-note'),
+    share: $<HTMLButtonElement>('share'), shareNote: $('share-note'), below: $<HTMLButtonElement>('below'),
   };
   const touch = matchMedia('(hover: none)').matches;
   const save = store.load();
@@ -64,6 +64,7 @@ export function mountSnake(root: HTMLElement) {
   let mode: Mode = 'floor';
   let driver: Driver = 'pilot';
   let phase: Phase = 'run';
+  let onScreen = true;
   let board = new Board(rng);
   const pilot = new Pilot(rng);
   const net = new Net();
@@ -177,6 +178,8 @@ export function mountSnake(root: HTMLElement) {
       );
     }
     countBox = rect(el.count);
+    // 上次接在數字後面的位移要先拿掉，量到的才是原本的位置
+    el.label.style.translate = '';
     const words = rect(el.label);
     const stacked = getComputedStyle(el.label).writingMode === 'horizontal-tb';
     callBox = stacked ? { ...countBox, w: words.x + words.w - countBox.x } : countBox;
@@ -235,9 +238,19 @@ export function mountSnake(root: HTMLElement) {
     if (el.hint.textContent !== line) el.hint.textContent = line;
   }
 
-  /** 招牌上直書的那一行，兩位數要並排站著 */
-  function label(text: string) {
-    if (el.label.textContent === text) return;
+  /** 數字旁邊那一行。跟著現在的局面算，不在事件裡設，才不會和數字對不上 */
+  function caption(): string {
+    if (mode === 'eyes') return '節，平均 27';
+    if (mode === 'classic') return save.best ? `節，最好 ${save.best}` : '節';
+    return calling() ? `剩${CELLS - lengthNow()}塊磚` : '塊磚還空著';
+  }
+
+  /** 招牌上是直書，兩位數要並排站著 */
+  let captioned = '';
+  function drawCaption() {
+    const text = caption();
+    if (captioned === text) return;
+    captioned = text;
     el.label.replaceChildren(
       ...text.split(/(\d+)/).map((part) => {
         if (!/^\d/.test(part)) return part;
@@ -267,12 +280,12 @@ export function mountSnake(root: HTMLElement) {
     el.inputs.hidden = mode !== 'eyes';
   }
 
+  /** 喊了換你，還沒人接手 */
+  const calling = () => called >= 0 && driver === 'pilot' && phase === 'run';
+  /** 畫面上看得到的長度（嘴巴碰到水果才算） */
+  const lengthNow = () => board.lens[clamp(bitten, board.start, board.at)];
   /** 地上的大字：還剩幾塊磚／幾節／換你 */
-  function headline(): string {
-    if (called >= 0 && driver === 'pilot' && phase === 'run') return '換你';
-    const now = board.lens[clamp(bitten, board.start, board.at)];
-    return String(mode === 'floor' ? CELLS - now : now);
-  }
+  const headline = () => (calling() ? '換你' : String(mode === 'floor' ? CELLS - lengthNow() : lengthNow()));
 
   /* ───────── 開局 ───────── */
 
@@ -309,18 +322,17 @@ export function mountSnake(root: HTMLElement) {
     sparkle.length = 0;
     juice.clear();
     el.ending.hidden = true;
+    keys.enabled = onScreen;
     enter('run');
     refresh();
     if (el.board.offsetHeight !== builtFor) rebuild();
     else sweepAll();
-    if (next === 'floor') label('塊磚還空著');
+    if (next === 'floor') say(`我在養蛇，已經 ${START_AT} 節。`, ['按方向鍵，隨時換你。', '滑一下，隨時換你。']);
     if (next === 'classic') {
       enter('hold');
-      label(save.best ? `節，最好 ${save.best}` : '節');
       say('老玩法，從三節開始。', ['按方向鍵出發。', '往哪滑，就往哪走。']);
     }
     if (next === 'eyes') {
-      label('節，平均 27');
       say('我是練出來的那個。', '每一步只拿到 28 個數字，其他都是黑的。');
       tunes.dark();
     }
@@ -492,7 +504,6 @@ export function mountSnake(root: HTMLElement) {
     }
     if (mode === 'floor' && driver === 'pilot' && !tally.helped && called < 0 && board.lens[bitten] >= CALL_AT && board.lens[bitten] < CELLS - 4) {
       called = clock;
-      label(`剩${CELLS - CALL_AT}塊磚`);
       say('路線圖我收走了。', ['按方向鍵，蛇就是你的。', '滑一下，蛇就是你的。']);
       tunes.call();
       pop.value = 0.6;
@@ -547,7 +558,6 @@ export function mountSnake(root: HTMLElement) {
     if (mode === 'classic' && !tally.helped && !tally.rewinds && board.length > save.best) {
       save.best = board.length;
       store.save(save);
-      label(`節，最好 ${save.best}`);
     }
     if (mode === 'eyes') {
       const mine = driver === 'human';
@@ -654,7 +664,6 @@ export function mountSnake(root: HTMLElement) {
     driver = 'human';
     if (mode === 'floor' && !tally.helped) {
       tally = { own: 0, bot: 0, rewinds: 0, helped: true };
-      label('塊磚還空著');
       say('蛇是你的了。', ['跟著紅尾巴走就不會死。撐不住按空白鍵還我。', '跟著紅尾巴走就不會死。撐不住就還給我。']);
     } else if (mode === 'eyes') {
       say('換你當我。', '你看到的，就是我看到的全部。');
@@ -741,7 +750,7 @@ export function mountSnake(root: HTMLElement) {
     el.endTitle.textContent = '滿了。';
     el.endText.textContent = endingText();
     el.again.textContent = mine ? '再養一條' : '換我養一條';
-    el.share.hidden = !mine;
+    el.share.hidden = el.below.hidden = !mine;
     el.shareNote.textContent = '';
     say('', '');
     preparePaving();
@@ -781,7 +790,10 @@ export function mountSnake(root: HTMLElement) {
     root.toggleAttribute('data-paved', t > SHRINK_START);
     if (t > all - 0.4 && el.ending.hidden) {
       el.ending.hidden = false;
-      if (tally.own) el.again.focus({ preventScroll: true });
+      // 遊戲結束了，方向鍵和空白鍵還給網頁
+      keys.enabled = false;
+      // 手機沒有鍵盤要接，只會多一個框
+      if (tally.own && !touch) el.again.focus({ preventScroll: true });
     }
     // 沒人在玩：展示完自己再養一條
     if (!tally.own && t > all + 9) begin('floor');
@@ -805,7 +817,8 @@ export function mountSnake(root: HTMLElement) {
     el.endTitle.textContent = '你鋪的。';
     el.endText.textContent = '這條路是你走出來的。';
     el.again.textContent = '再養一條';
-    el.share.hidden = false;
+    el.share.hidden = el.below.hidden = false;
+    el.shareNote.textContent = '';
     el.ending.hidden = true;
     say('', '');
     refresh();
@@ -880,10 +893,7 @@ export function mountSnake(root: HTMLElement) {
       ctx.clip();
       drawEyes(ctx, net.seen, board.trail[Math.min(base, board.at)], head.x, head.y, clock);
       // 自己的身體也看不到，只有頭
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, 0.66, 0, Math.PI * 2);
-      ctx.clip();
-      drawSnake(ctx, pose, [], lookNow());
+      drawLoneHead(ctx, pose, lookNow());
       ctx.restore();
       ctx.restore();
     }
@@ -957,10 +967,10 @@ export function mountSnake(root: HTMLElement) {
   }
 
   function drawHeadline(ctx: Ctx) {
+    drawCaption();
     const text = headline();
-    const calling = text === '換你';
-    const { x, y, w, h } = calling ? callBox : countBox;
-    root.toggleAttribute('data-calling', calling);
+    const { x, y, w, h } = calling() ? callBox : countBox;
+    root.toggleAttribute('data-calling', calling());
     if (inlay?.key !== text) {
       const l = layer(w, h, dpr);
       l.ctx.font = `100px ${FONT}`;
@@ -1018,8 +1028,9 @@ export function mountSnake(root: HTMLElement) {
 
   // 捲下去看文章時，方向鍵和空白鍵要還給網頁
   new IntersectionObserver(([entry]) => {
-    keys.enabled = entry.isIntersecting;
-    if (!entry.isIntersecting) wait();
+    onScreen = entry.isIntersecting;
+    keys.enabled = onScreen && el.ending.hidden;
+    if (!onScreen) wait();
   }, { threshold: 0.5 }).observe(el.stage);
 
   onGesture(el.stage, {
@@ -1028,6 +1039,8 @@ export function mountSnake(root: HTMLElement) {
     start: (p) => {
       const target = p.event.target as Element;
       if (target.closest('button, a')) return false;
+      // 填滿之後整個畫面都拿來捲頁；剛填滿的那一下多半還在滑蛇，不要讓頁面跟著跑掉
+      if (phase === 'done' && since > 0.6) return false;
       dashTouch = false;
       firstSwipe = true;
       // 手機：數字那一條留給手指捲頁，盤面和下面的地板才是拿來滑的
@@ -1066,9 +1079,27 @@ export function mountSnake(root: HTMLElement) {
   });
   el.again.addEventListener('click', () => begin('floor'));
   el.share.addEventListener('click', async () => {
-    const result = await shareCanvas(postcard(), { name: 'snake-floor.png', text: `${endingText()} https://wemee.github.io/game/snake/` });
+    const name = 'snake-floor.png';
+    const result = touch
+      ? await shareCanvas(postcard(), { name, text: `${endingText()} https://wemee.github.io/game/snake/` })
+      : await download(postcard(), name);
     el.shareNote.textContent = result === 'downloaded' ? '存好了。' : result === 'failed' ? '存不下來，截圖吧。' : '';
   });
+
+  /** 桌機的 Chrome 也有分享面板，但按「存成圖」的人要的是一個檔案 */
+  async function download(canvas: HTMLCanvasElement, name: string) {
+    try {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await canvasToFile(canvas, name));
+      link.download = name;
+      link.click();
+      // 馬上回收的話 Safari 會下載到空檔
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+      return 'downloaded';
+    } catch {
+      return 'failed';
+    }
+  }
   mountMuteButton(el.mute);
 
   /** 存圖用：鋪滿的地板加一行字，不含按鈕 */
@@ -1104,7 +1135,6 @@ export function mountSnake(root: HTMLElement) {
   layout = { width: view.width, height: view.height, x: 0, y: 0, cell: 1, ring: 0, bars: [], panels: [] };
   rebuild();
   begin('floor');
-  say(`我在養蛇，已經 ${START_AT} 節。`, ['按方向鍵，隨時換你。', '滑一下，隨時換你。']);
   loop.start();
 
   debug({

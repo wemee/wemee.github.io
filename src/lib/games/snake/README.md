@@ -11,6 +11,8 @@
 | `floor.ts` `body.ts` `fruit.ts` `keepsake.ts` `figures.ts` | 畫地板、蛇、水果、填滿後的花磚、下面的說明圖。都是純函式 |
 | `tunes.ts` | 聲音，全部現場合成 |
 
+頭不是另外貼上去的一塊：後半段就是身體鼓出來的一段（`radiusAt`），跟著身體彎；只有眼睛前面是硬的。要改臉的形狀改 `headEdge`，最寬的地方要留在硬的那一段，不然急彎時內側會折出角。
+
 不能動的：`../SnakeGameCore.ts`、`../SnakeAI.ts` 的輸入格式、`public/models/snake/` 是一組的。盤面固定 10×10，每走一步只能問模型一次。
 
 網址加 `?debug`，`window.__work` 可以快轉：`grow(96)` 直接養到 96 節、`handBack()` 換手、`loop.step(60)` 走一秒。
@@ -28,4 +30,5 @@ uvx --with brotli --from fonttools pyftsubset WDXLLubrifontTC-Regular.ttf \
 
 ## 測試
 
-`npx vitest run src/lib/games/snake`：規則一致、200 局全部填滿、接手殘局的成功率、「沒救了」不會說錯、模型程度沒變、蛇身連續、存檔。
+- `snake.test.ts`（`npm run test`）：規則一致、幾局填滿、蛇身連續、頭和脖子接得起來、存檔。
+- `snake.sim.test.ts`（`npm run test:sim`）：200 局全部填滿、接手殘局的成功率、「沒救了」不會說錯、模型程度沒變。

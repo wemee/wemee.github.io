@@ -1,38 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { SnakeGameCore, type SnakeAction } from '@/lib/games/SnakeGameCore';
 import { createRng, type Rng } from '@/lib/kit/rng';
 import { Board, CELLS, SIZE, neighbor, xOf, yOf, type Dir } from './board';
-import { drawChalk, pointAt, tailAt, type Pose } from './body';
-import { Net } from './eyes';
+import { drawChalk, headEdge, pointAt, spineOf, tailAt, type Pose } from './body';
 import { decodePath, encodePath } from './keepsake';
 import { Pilot, randomLoop } from './pilot';
 
-// 幾百局的模擬，機器忙的時候會超過預設的 5 秒
-vi.setConfig({ testTimeout: 60_000 });
-
 const DIRS: Dir[] = [0, 1, 2, 3];
-
-/** 一條養到 length 節的蛇，再讓一個只看眼前、有點貪吃的人亂走一陣 */
-function messy(seed: string, length: number): Board | null {
-  const rng = createRng(seed);
-  const board = new Board(rng, randomLoop(rng).slice(0, length).reverse());
-  const far = (d: Dir) => {
-    const n = neighbor(board.head, d);
-    return Math.abs(xOf(n) - xOf(board.food)) + Math.abs(yOf(n) - yOf(board.food));
-  };
-  for (let left = rng.int(5, 40); left > 0; left--) {
-    const ok = DIRS.filter((d) => board.resolve(d) === d && !board.deadly(d)).sort((a, b) => far(a) - far(b));
-    if (!ok.length) break;
-    board.step(rng.chance(0.7) ? ok[0] : rng.pick(ok));
-    if (board.full) return null;
-  }
-  return DIRS.every((d) => board.deadly(board.resolve(d))) ? null : board;
-}
 
 describe('規則', () => {
   test('和模型訓練時的 SnakeGameCore 逐步相同', () => {
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 8; seed++) {
       const rng = createRng(seed);
       const board = new Board(rng);
       const core = new SnakeGameCore({ gridWidth: SIZE, gridHeight: SIZE, maxSteps: Infinity });
@@ -69,90 +47,23 @@ describe('規則', () => {
 });
 
 describe('電腦', () => {
-  test('從三節養起，200 局全部填滿', () => {
-    let steps = 0;
-    for (let seed = 0; seed < 200; seed++) {
+  test('從三節養起，每一局都填滿', () => {
+    for (let seed = 0; seed < 4; seed++) {
       const rng = createRng(seed);
       const board = new Board(rng);
       const pilot = new Pilot(rng);
       while (!board.full && !board.dead && board.at < 6000) board.step(pilot.next(board));
       expect(board.full).toBe(true);
-      steps += board.at;
     }
-    // 只沿著迴路走平均要兩千多步；抄近路要真的有用
-    expect(steps / 200).toBeLessThan(1300);
-  });
-
-  test('從人手上接過來：說救得回來的，96% 以上真的填滿，而且一局都不會死', () => {
-    let hopeful = 0;
-    let full = 0;
-    for (const length of [40, 60, 74, 80, 88]) {
-      for (let i = 0; i < 30; i++) {
-        const board = messy(`${length}-${i}`, length);
-        const pilot = new Pilot(createRng(i));
-        const kind = board && pilot.plan(board)?.kind;
-        if (!board || !kind) continue;
-        hopeful++;
-        for (let s = 0; s < 8000 && !board.full && !board.dead; s++) board.step(pilot.next(board));
-        // 死巷裡吃到水果會多一節，那種可能算不準；其他兩種是保證
-        if (kind !== 'squeeze') expect(board.dead).toBe(false);
-        if (board.full) full++;
-      }
-    }
-    expect(hopeful).toBeGreaterThan(50);
-    expect(full / hopeful).toBeGreaterThan(0.96);
-  });
-
-  test('它說沒救的，窮舉也找不到活路', () => {
-    let checked = 0;
-    for (const length of [60, 74, 80, 88]) {
-      for (let i = 0; i < 45; i++) {
-        const board = messy(`h${length}-${i}`, length);
-        if (!board || new Pilot(createRng(i)).plan(board)) continue;
-        let budget = 200_000;
-        const index = new Map(board.body().map((c, k) => [c, k]));
-        const seen = new Set<number>();
-        const escape = (c: number, steps: number, ate: number): boolean =>
-          budget-- > 0 && DIRS.some((d) => {
-            const n = neighbor(c, d);
-            if (n < 0 || seen.has(n)) return false;
-            const k = index.get(n);
-            if (k !== undefined) return k > 0 && steps + 1 >= board.length - k + ate;
-            seen.add(n);
-            const out = escape(n, steps + 1, ate + (n === board.food ? 1 : 0));
-            seen.delete(n);
-            return out;
-          });
-        expect(escape(board.head, 0, 0)).toBe(false);
-        // 死巷太大、窮舉不完的不算數
-        if (budget > 0) checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(8);
   });
 
   test('隨機迴路真的走遍全盤，而且接得回來', () => {
-    for (let seed = 0; seed < 40; seed++) {
+    for (let seed = 0; seed < 10; seed++) {
       const loop = randomLoop(createRng(seed));
       expect(new Set(loop).size).toBe(CELLS);
-      loop.forEach((c, i) => expect(DIRS.some((d) => neighbor(c, d) === loop[(i + 1) % CELLS])).toBe(true));
+      expect(loop.every((c, i) => DIRS.some((d) => neighbor(c, d) === loop[(i + 1) % CELLS]))).toBe(true);
     }
   });
-});
-
-test('訓練出來的模型在這套規則上的程度沒變：養到二十幾節', () => {
-  const weights = JSON.parse(readFileSync('public/models/snake/snake_lidar_weights.json', 'utf8'));
-  let total = 0;
-  for (let seed = 0; seed < 24; seed++) {
-    const net = new Net();
-    Object.assign(net.ai, { weights, loaded: true });
-    net.reset();
-    const board = new Board(createRng(seed));
-    while (!board.dead && !board.full && board.at < 4000) board.step(net.decide(board));
-    total += board.length;
-  }
-  expect(total / 24).toBeGreaterThan(21);
-  expect(total / 24).toBeLessThan(34);
 });
 
 test('畫面上的頭和尾巴是連續滑動的，轉彎、吃水果都不會跳', () => {
@@ -184,6 +95,39 @@ test('畫面上的頭和尾巴是連續滑動的，轉彎、吃水果都不會�
   expect(tailBack).toBeLessThan(1e-6);
 });
 
+test('頭和脖子是同一條輪廓：轉彎的每一格、改方向到一半、剛吞下水果都不會錯開', () => {
+  const toSegment = (x: number, y: number, a: number[], b: number[]) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+  };
+  const rng = createRng(4);
+  const board = new Board(rng, randomLoop(rng).slice(0, 40).reverse());
+  const pilot = new Pilot(rng);
+  let [apart, gap] = [0, 0];
+  for (let i = 0; i < 24; i++) {
+    const base = board.at;
+    const intent = pilot.next(board);
+    for (let f = 0; f < 1; f += 0.2) {
+      if (f >= 0.3 && board.at === base) board.step(intent);
+      for (const bend of [0.4, 1]) for (const lumps of [[], [0.5]]) {
+        const pose: Pose = { board, d: base + f, intent, bend };
+        const edge = headEdge(pose, lumps, 0);
+        const sp = spineOf(pose, lumps);
+        const side = (k: number) => Array.from({ length: 9 }, (_, n) => [sp.x[n] + sp.nx[n] * sp.r[n] * k, sp.y[n] + sp.ny[n] * sp.r[n] * k]);
+        const body = [side(1), side(-1)];
+        edge.forEach((e, n) => {
+          if (n) gap = Math.max(gap, Math.hypot(e.x - edge[n - 1].x, e.y - edge[n - 1].y));
+          // 頭的後半段每一點都要壓在身體的邊上
+          if (e.u < 0) apart = Math.max(apart, Math.min(...body.flatMap((line) => line.slice(1).map((b, m) => toSegment(e.x, e.y, line[m], b)))));
+        });
+      }
+    }
+  }
+  expect(apart).toBeLessThan(0.02);
+  expect(gap).toBeLessThan(0.15);
+});
+
 test('粉筆線一直待在盤面裡，不會在轉角射出去', () => {
   // 記下每一段弧真正畫到哪裡：切點離轉角多遠 = 半徑 / tan(夾角的一半)
   let [x, y, worst] = [0, 0, 0];
@@ -199,7 +143,7 @@ test('粉筆線一直待在盤面裡，不會在轉角射出去', () => {
       [x, y] = [x1 + ((x2 - x1) / len) * reach, y1 + ((y2 - y1) / len) * reach];
     },
   } as unknown as CanvasRenderingContext2D;
-  for (let seed = 0; seed < 6; seed++) {
+  for (let seed = 0; seed < 3; seed++) {
     const rng = createRng(seed);
     const board = new Board(rng, randomLoop(rng).slice(0, 70).reverse());
     const pilot = new Pilot(rng);

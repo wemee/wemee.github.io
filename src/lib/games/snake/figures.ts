@@ -1,7 +1,7 @@
 /** 摺線下面那兩張圖：會走迴路的電腦在想什麼、練出來的模型看到什麼 */
 import { createRng } from '@/lib/kit/rng';
 import { Board, SIZE, dirBetween } from './board';
-import { drawChalk, drawSnake, makeSkin, pointAt, type Look, type Pose } from './body';
+import { drawChalk, drawLoneHead, drawSnake, makeSkin, pointAt, type Look, type Pose } from './body';
 import { Net, drawEyes } from './eyes';
 import { layer, makeFloor, put, type Layout } from './floor';
 import { drawFruit } from './fruit';
@@ -64,9 +64,6 @@ export function eyesFigure(size: number, dpr: number): HTMLCanvasElement {
   ctx.rect(-0.2, -0.2, SIZE + 0.4, SIZE + 0.4);
   ctx.clip();
   drawEyes(ctx, net.seen, board.head, head.x, head.y, 0.3);
-  ctx.beginPath();
-  ctx.arc(head.x, head.y, 0.66, 0, Math.PI * 2);
-  ctx.clip();
-  drawSnake(ctx, pose, [], CALM);
+  drawLoneHead(ctx, pose, CALM);
   return out.canvas;
 }
