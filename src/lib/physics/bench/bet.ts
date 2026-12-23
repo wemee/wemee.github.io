@@ -72,8 +72,11 @@ export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T
   return api;
 }
 
-/** 猜的和真的兩條線差多少，拿來決定那句話怎麼講。兩條要一樣長 */
-export function compare(guess: ArrayLike<number>, truth: ArrayLike<number>): {
+/**
+ * 猜的和真的兩條線差多少，拿來決定那句話怎麼講。兩條要一樣長。
+ * 猜的是 crt.sketch() 畫出來的線，就只比他畫到的那一段：沒畫到的地方他沒說，不能算他錯。
+ */
+export function compare(guess: ArrayLike<number> & { from?: number; to?: number }, truth: ArrayLike<number>): {
   /** 平均差多少，除以真的那條的高低落差：0.05 是很準，0.3 以上是另一條線 */
   off: number;
   /** 兩條起伏像不像：1 同步、0 無關、-1 正好相反 */
@@ -81,24 +84,29 @@ export function compare(guess: ArrayLike<number>, truth: ArrayLike<number>): {
   /** 差最多的地方，0～1 是從左到右 */
   worst: number;
 } {
-  const n = Math.min(guess.length, truth.length);
-  let sg = 0, st = 0, lo = Infinity, hi = -Infinity, sq = 0, worst = 0, most = -1;
-  for (let i = 0; i < n; i++) {
-    sg += guess[i];
-    st += truth[i];
+  const last = Math.min(guess.length, truth.length) - 1;
+  const { from = 0, to = last } = guess;
+  const n = to - from + 1;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= last; i++) {
     lo = Math.min(lo, truth[i]);
     hi = Math.max(hi, truth[i]);
+  }
+  let sg = 0, st = 0, sq = 0, worst = from, most = -1;
+  for (let i = from; i <= to; i++) {
+    sg += guess[i];
+    st += truth[i];
     const d = Math.abs(guess[i] - truth[i]);
     sq += d * d;
     if (d > most) [most, worst] = [d, i];
   }
   let gg = 0, tt = 0, gt = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = from; i <= to; i++) {
     const g = guess[i] - sg / n;
     const t = truth[i] - st / n;
     gg += g * g;
     tt += t * t;
     gt += g * t;
   }
-  return { off: Math.sqrt(sq / n) / (hi - lo || 1), alike: gg && tt ? gt / Math.sqrt(gg * tt) : 0, worst: worst / (n - 1) };
+  return { off: Math.sqrt(sq / n) / (hi - lo || 1), alike: gg && tt ? gt / Math.sqrt(gg * tt) : 0, worst: worst / last };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curveLabelSpot, fits, flagSpot, INSET, keepInside, type Glass } from './glass';
+import { curveLabelSpot, fits, flagSpot, hits, INSET, keepInside, type Box, type Glass } from './glass';
 
 const GLASSES: [string, Glass][] = [
   ['桌機圓螢幕', { w: 225, h: 225, round: true }],
@@ -16,6 +16,17 @@ describe.each(GLASSES)('%s 上的字不會被切掉', (_, glass) => {
       expect(fits(glass, flag)).toBe(true);
       const away = Math.max(flag.x - f * glass.w, f * glass.w - flag.x - flag.w, 0);
       expect(away).toBeLessThan(INSET + 8);
+    }
+  });
+
+  it('旗子會滑開，不蓋住螢幕上已經有的字', () => {
+    for (const cx of [0.2, 0.5, 0.8]) {
+      const word = keepInside(glass, { x: cx * glass.w - 24, y: 0, w: 48, h: 17 });
+      for (let f = 0; f <= 1.0001; f += 0.02) {
+        const flag = flagSpot(glass, f * glass.w, 60, 24, [word]);
+        expect(fits(glass, flag)).toBe(true);
+        expect(hits(flag, [word], 0)).toBe(false);
+      }
     }
   });
 
@@ -51,5 +62,24 @@ describe('曲線的名字', () => {
     const box = curveLabelSpot(glass, ys, 28, 16);
     expect(fits(glass, box)).toBe(true);
     expect(crosses(glass, ys, box)).toBe(false);
+  });
+
+  it.each(GLASSES.flatMap(([where, glass]) => shapes.map(([shape, f]) => [`${where}、${shape}`, glass, f] as const)))(
+    '%s：四角都有字也不會蓋到',
+    (_, glass, f) => {
+      const ys = Array.from({ length: 96 }, (_, i) => f(i / 95) * glass.h);
+      const words: Box[] = [[0, 0], [glass.w, 0], [0, glass.h], [glass.w, glass.h]].map(([x, y]) => keepInside(glass, { x, y, w: 15, h: 17 }));
+      const box = curveLabelSpot(glass, ys, 28, 18, { avoid: words });
+      expect(fits(glass, box)).toBe(true);
+      expect(hits(box, words, 0)).toBe(false);
+    },
+  );
+
+  it('只畫了一段時，名字跟著那一段，不會跑到沒畫的地方去', () => {
+    const glass = { w: 294, h: 180, round: false };
+    const ys = Array.from({ length: 96 }, () => 90);
+    const box = curveLabelSpot(glass, ys, 28, 16, { from: 60, to: 90 });
+    expect(box.x + box.w / 2).toBeGreaterThan(glass.w * 0.6);
+    expect(box.x + box.w / 2).toBeLessThan(glass.w * 0.96);
   });
 });

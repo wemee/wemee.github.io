@@ -16,6 +16,10 @@ export interface Box {
 
 export const INSET = 14;
 
+/** 疊到別的字，或貼得太近 */
+export const hits = (a: Box, others: Box[], room = 4) =>
+  others.some((b) => a.x < b.x + b.w + room && b.x < a.x + a.w + room && a.y < b.y + b.h + room && b.y < a.y + a.h + room);
+
 const clamp = (n: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(n, lo), hi));
 
 /** 這塊字的左右位置定了，上下還能待在哪（回傳上緣的範圍）。塞不下時兩個數字一樣，是正中間 */
@@ -66,38 +70,60 @@ export function keepInside(glass: Glass, box: Box): Box {
   return at(inside);
 }
 
-/** 旗子：旗面貼著旗桿，沿著桿子往下滑到看得完整的高度；桿子太靠邊時旗面自己往裡讓 */
-export function flagSpot(glass: Glass, pole: number, w: number, h: number): Box {
+/**
+ * 旗子：旗面貼著旗桿，沿著桿子往下滑到看得完整的高度；桿子太靠邊時旗面自己往裡讓。
+ * avoid 是螢幕上已經有的字，會再往下滑到不蓋住它們的地方。
+ */
+export function flagSpot(glass: Glass, pole: number, w: number, h: number, avoid: Box[] = []): Box {
   const middle = { x: 0, y: (glass.h - h) / 2, w, h };
   const [lo, hi] = columnsFor(glass, middle);
   const x = clamp(pole > hi ? pole - w : pole, lo, hi);
   const [top, bottom] = rowsFor(glass, { ...middle, x });
-  return { x, y: clamp(INSET, top, bottom), w, h };
+  const flag = { x, y: clamp(INSET, top, bottom), w, h };
+  for (let y = flag.y; y <= bottom; y += 4) if (!hits({ ...flag, y }, avoid)) return { ...flag, y };
+  return flag;
 }
 
-/** 曲線的名字：放在最高點附近，但不壓在線上。ys 平均分布在整個寬度 */
-export function curveLabelSpot(glass: Glass, ys: ArrayLike<number>, w: number, h: number, gap = 9): Box {
+/**
+ * 曲線的名字：放在最高點附近，但不壓在線上，也不蓋住螢幕上已經有的字（avoid）。
+ * ys 平均分布在整個寬度，真的畫出來的只有 from～to。
+ */
+export function curveLabelSpot(
+  glass: Glass, ys: ArrayLike<number>, w: number, h: number,
+  { from = 0, to = ys.length - 1, avoid = [] as Box[], gap = 9 } = {},
+): Box {
   const last = ys.length - 1;
-  let peak = 0;
-  for (let i = 1; i <= last; i++) if (ys[i] < ys[peak]) peak = i;
+  let peak = from;
+  for (let i = from + 1; i <= to; i++) if (ys[i] < ys[peak]) peak = i;
   const peakX = (peak / last) * glass.w;
   let best: Box | null = null;
   let cost = Infinity;
-  for (let k = 0; k <= 40; k++) {
-    const x = (k / 40) * (glass.w - w);
+  const offer = (x: number, y: number, far: number) => {
+    if (far >= cost) return;
+    const box = { x, y, w, h };
+    if (fits(glass, box) && !hits(box, avoid)) [best, cost] = [box, far];
+  };
+  const columns = Array.from({ length: 41 }, (_, k) => (k / 40) * (glass.w - w));
+  for (const x of columns) {
     let top = Infinity;
     let bottom = -Infinity;
-    const from = Math.max(0, Math.floor(((x - 6) / glass.w) * last));
-    const to = Math.min(last, Math.ceil(((x + w + 6) / glass.w) * last));
-    for (let i = from; i <= to; i++) {
+    const start = clamp(Math.floor(((x - 6) / glass.w) * last), from, to);
+    const end = clamp(Math.ceil(((x + w + 6) / glass.w) * last), from, to);
+    for (let i = start; i <= end; i++) {
       top = Math.min(top, ys[i]);
       bottom = Math.max(bottom, ys[i]);
     }
-    for (const [y, extra] of [[top - gap - h, 0], [bottom + gap, 60]]) {
-      const box = { x, y, w, h };
-      const far = Math.abs(x + w / 2 - peakX) + extra;
-      if (far < cost && fits(glass, box)) [best, cost] = [box, far];
+    // 盡量待在畫到的那一段旁邊：外面沒有他的線，卻常常有量出來的那條
+    const outside = Math.max(0, (from / last) * glass.w - x) + Math.max(0, x + w - (to / last) * glass.w);
+    const aside = Math.abs(x + w / 2 - peakX) + outside * 2;
+    // 緊貼著線最好；那裡有字就再離遠一點
+    for (let away = 0; away < glass.h; away += h / 2) {
+      offer(x, top - gap - h - away, aside + away);
+      offer(x, bottom + gap + away, aside + away + 60);
     }
   }
+  if (best) return best;
+  // 線把螢幕填滿了：寧可壓在線上，也不要蓋掉字
+  for (const x of columns) for (let y = 0; y < glass.h; y += h / 2) offer(x, y, Math.hypot(x + w / 2 - peakX, y - ys[peak]));
   return best ?? keepInside(glass, { x: peakX - w / 2, y: ys[peak] + gap, w, h });
 }
