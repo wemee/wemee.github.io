@@ -18,6 +18,9 @@ export function frameFor(spec: Spec, W: number, H: number, left: number, right: 
   return { x: left + (W - left - right - w) / 2, y: (H - h) / 2, w, h, k };
 }
 
+/** 參考線比規定的頭小一點：照著坐，四周才留得下裁切的空間 */
+const GUIDE = 0.86;
+
 export interface Scene {
   image: CanvasImageSource | null;
   view: View;
@@ -61,11 +64,11 @@ export function drawFinder(g: CanvasRenderingContext2D, W: number, H: number, f:
 
   /* 參考用的頭型 */
   if (s.guide > 0.01) {
-    const len = spec.aim.head * f.k;
+    const len = spec.aim.head * GUIDE * f.k;
     g.save();
     g.globalAlpha = s.guide;
     g.beginPath();
-    g.ellipse(f.x + f.w / 2, f.y + spec.aim.top * f.k + len / 2, len * 0.375, len / 2, 0, 0, Math.PI * 2);
+    g.ellipse(f.x + f.w / 2, f.y + (spec.aim.top + spec.aim.head / 2) * f.k, len * 0.375, len / 2, 0, 0, Math.PI * 2);
     g.lineWidth = 5;
     g.strokeStyle = 'rgba(28,26,43,.55)';
     g.stroke();

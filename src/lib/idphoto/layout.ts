@@ -36,9 +36,9 @@ export const calibrate = (measured: number): number => {
   return RULER / mm;
 };
 
-/** 一排放得下幾張、中間留多少。塞得下就不減張數，縫可以縮到零：緊貼的兩張共用一刀 */
-function line(room: number, size: number, gap: number) {
-  const n = Math.max(0, Math.floor(room / size + 1e-6));
+/** 一排放得下幾張、中間留多少。4×6 塞得下就不減張數，縫可以縮到零：緊貼的兩張共用一刀 */
+function line(room: number, size: number, gap: number, least: number) {
+  const n = Math.max(0, Math.floor((room + least) / (size + least) + 1e-6));
   return { n, gap: n > 1 ? Math.min(gap, Math.max(0, (room - n * size) / (n - 1))) : 0 };
 }
 
@@ -49,7 +49,9 @@ export function layoutSheet(spec: Spec, paper: Paper, measured = RULER): Sheet {
   // 會縮小的機器是把整張圖塞進可列印範圍，邊不會被裁掉，留白可以少一點
   const edge = scale > 1.01 ? Math.min(paper.edge, 0.5) : paper.edge;
   const room = { w: paper.w - edge * 2, h: paper.h - edge - RULER_BAND };
-  const pack = (cw: number, ch: number) => ({ x: line(room.w, cw, GAP * scale), y: line(room.h, ch, GAP * scale), cw, ch });
+  const gap = GAP * scale;
+  const least = paper.roomy ? gap : 0;
+  const pack = (cw: number, ch: number) => ({ x: line(room.w, cw, gap, least), y: line(room.h, ch, gap, least), cw, ch });
   const upright = pack(w, h);
   const lying = pack(h, w);
   // 一樣多就放正的：比較好剪，也比較好看

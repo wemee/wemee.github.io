@@ -57,7 +57,7 @@
 .idp .flash.go { animation: idp-flash 0.5s ease-out; }
 @keyframes idp-flash { 0% { opacity: 1; } 18% { opacity: 1; } 100% { opacity: 0; } }
 
-.idp .count { position: absolute; inset: 0; right: calc(var(--right) * 1px); left: calc(var(--left) * 1px); display: grid; place-items: center; color: var(--yellow); font: var(--heavy); font-size: min(46vw, 230px); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; pointer-events: none; }
+.idp .count { position: absolute; inset: 0; right: calc(var(--right) * 1px); left: calc(var(--left) * 1px); display: grid; place-items: end; padding: 0 10px 4px 0; color: var(--yellow); font: var(--heavy); font-size: 130px; -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; pointer-events: none; }
 
 /* 頭頂、下巴：掛在皮尺旁邊的紙標籤，整張都可以抓 */
 .idp .tab { position: absolute; top: -24px; left: 0; display: flex; align-items: center; width: 60px; height: 48px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none; }
@@ -92,6 +92,7 @@
 
 /* ---------- 用途與規格 ---------- */
 .idp .out { display: flex; flex-direction: column; padding: 0 16px 24px; }
+.idp .who-small .link { flex: none; padding: 0 0 0 12px; font-weight: 700; }
 .idp .rule { order: 1; margin-top: 16px; }
 .idp .checks { order: 1; }
 .idp .counter, .idp .fix { order: 2; }
@@ -146,7 +147,9 @@
 
 .idp .fix { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 14px; font-size: 15px; }
 .idp .stepper { display: inline-flex; align-items: center; margin: 0 4px; vertical-align: middle; border: 3px solid var(--ink); }
-.idp .stepper button { width: 44px; height: 40px; padding: 0; border: 0; background: #fff; font-size: 20px; font-weight: 900; }
+.idp .keep { white-space: nowrap; }
+.idp .fixed-by { display: block; }
+.idp .stepper button { width: 44px; height: 44px; padding: 0; border: 0; background: #fff; font-size: 20px; font-weight: 900; }
 @media (hover: hover) { .idp .stepper button:hover { background: var(--yellow); } }
 .idp .stepper output { min-width: 48px; text-align: center; font-weight: 900; font-variant-numeric: tabular-nums; }
 .idp .link[hidden] { display: none; }
@@ -176,8 +179,10 @@
   .idp .dash .link { white-space: nowrap; }
   .idp .tip { color: var(--soft); font-size: 15px; line-height: 1.4; }
   .idp:not([data-mode='demo']) .tip { display: none; }
-  .idp .under { display: block; flex: none; height: clamp(104px, 17vh, 150px); overflow: hidden; background: #dedacf; box-shadow: inset 0 12px 14px -10px rgba(28, 26, 43, 0.45); }
-  .idp .under svg { width: 100%; height: 100%; }
+  @media (max-width: 1150px) { .idp .tip { display: none; } }
+  .idp .under { display: block; position: relative; flex: none; height: clamp(104px, 17vh, 150px); overflow: hidden; background: #dedacf; box-shadow: inset 0 12px 14px -10px rgba(28, 26, 43, 0.45); }
+  /* 照高度縮放：腳永遠從座椅垂到地板，欄位窄也不會斷開 */
+  .idp .under svg { position: absolute; left: 50%; height: 100%; width: auto; max-width: none; aspect-ratio: 512 / 150; transform: translateX(-50%); }
   .idp .leg { animation: idp-swing 1.5s ease-in-out infinite alternate; }
   .idp .leg:last-child { animation-delay: -1.1s; }
   .idp[data-mood='shuffle'] .leg { animation-duration: 0.13s; }
@@ -214,6 +219,7 @@
   .idp .note { min-height: 42px; font-size: 14px; line-height: 1.5; }
   .idp .counter .save { display: block; height: 68px; padding: 0 24px; font-size: 23px; }
   .idp .fix { justify-content: space-between; margin-top: 4px; font-size: 14px; }
+  .idp .fixed-by { display: inline; }
   .idp .stepper button { width: 36px; height: 34px; }
   .idp .bar { display: none; }
 }

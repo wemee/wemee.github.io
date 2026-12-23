@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { inspect, worst } from './check';
-import { chin, cover, cropDpi, crown, fitHead, headRange, measure, spill, toImage, toPhoto, type Head } from './fit';
+import { chin, cover, cropDpi, crown, fitHead, headRange, measure, spill, toImage, toPhoto, whereTo, type Head } from './fit';
 import { frameFor } from './finder-view';
 import { backdrop, findHead, judgeBackdrop, toGray, type Pixels } from './head';
 import { readJpegInfo, setJpegDpi } from './jpeg';
@@ -88,6 +88,34 @@ describe('對齊', () => {
   });
 });
 
+describe('鏡頭前怎麼坐', () => {
+  const s = specById('passport');
+  const at = (d: Partial<Head>, image = { w: 1280, h: 960 }) => whereTo({ x: image.w / 2, y: image.h * 0.47, length: 620, tilt: 0, ...d }, s, image);
+  it('一句話講出該往哪動', () => {
+    expect(at({})).toBeNull();
+    expect(at({ length: 850 })).toBe('back');
+    expect(at({ length: 300 })).toBe('near');
+    expect(at({ y: 320 })).toBe('down');
+    expect(at({ y: 700 })).toBe('up');
+    expect(at({ x: 200 })).toBe('right');
+    expect(at({ x: 1100 })).toBe('left');
+  });
+  it('放行的一定裁得滿：每種用途、橫的直的鏡頭都一樣', () => {
+    let passed = 0;
+    for (const spec of SPECS)
+      for (const image of [{ w: 1280, h: 960 }, { w: 1280, h: 720 }, { w: 720, h: 1280 }])
+        for (let x = 0.2; x < 0.85; x += 0.1)
+          for (let y = 0.2; y < 0.85; y += 0.1)
+            for (let k = 0.2; k < 1; k += 0.1) {
+              const head = { x: image.w * x, y: image.h * y, length: image.h * k, tilt: 0 };
+              if (whereTo(head, spec, image)) continue;
+              passed++;
+              expect(spill(fitHead(head, spec, image), spec, image)).toBeLessThan(0.3);
+            }
+    expect(passed).toBeGreaterThan(200);
+  });
+});
+
 describe('排版', () => {
   it('張數', () => {
     const n = (id: string, paper = lab) => layoutSheet(specById(id), paper).cells.length;
@@ -98,6 +126,8 @@ describe('排版', () => {
     expect(n('jp-stay')).toBe(9);
     expect(n('passport', ibon)).toBe(6);
     expect(n('passport', a4)).toBeGreaterThanOrEqual(28);
+    const [p, q] = layoutSheet(specById('driver'), a4).cells;
+    expect(q.x - p.x - (p.turned ? 35 : 28)).toBeCloseTo(2); // A4 夠大，縫一定留著
   });
 
   const kinds = [...SPECS, customSpec(15, 15), customSpec(50, 70), customSpec(90, 90), customSpec(89, 60)];
@@ -108,17 +138,11 @@ describe('排版', () => {
           const s = layoutSheet(spec, paper, measured);
           const label = `${spec.name} ${paper.id} ${measured}`;
           const boxes = s.cells.map((c) => ({ l: c.x, t: c.y, r: c.x + (c.turned ? s.h : s.w), b: c.y + (c.turned ? s.w : s.h) }));
-          for (const b of boxes) {
-            expect(b.l, label).toBeGreaterThan(-1e-6);
-            expect(b.t, label).toBeGreaterThan(-1e-6);
-            expect(b.r, label).toBeLessThan(paper.w + 1e-6);
-            expect(b.b, label).toBeLessThan(paper.h - RULER_BAND + 1e-6);
-          }
-          for (let i = 0; i < boxes.length; i++)
-            for (let j = i + 1; j < boxes.length; j++) {
-              const [p, q] = [boxes[i], boxes[j]];
-              expect(p.r <= q.l + 1e-6 || q.r <= p.l + 1e-6 || p.b <= q.t + 1e-6 || q.b <= p.t + 1e-6, label).toBe(true);
-            }
+          const e = 1e-6;
+          const outside = boxes.filter((b) => b.l < -e || b.t < -e || b.r > paper.w + e || b.b > paper.h - RULER_BAND + e);
+          // 上百張兩兩都比，所以先算完再一次 expect
+          const clash = boxes.filter((p, i) => boxes.slice(i + 1).some((q) => p.r > q.l + e && q.r > p.l + e && p.b > q.t + e && q.b > p.t + e));
+          expect({ outside, clash }, label).toEqual({ outside: [], clash: [] });
           expect(s.ruler.x, label).toBeGreaterThan(0);
           expect(s.ruler.x + s.ruler.length, label).toBeLessThan(paper.w);
         }

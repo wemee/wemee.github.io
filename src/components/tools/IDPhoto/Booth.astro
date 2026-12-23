@@ -46,7 +46,7 @@ const knobs = [
       </div>
 
       <div class="under" aria-hidden="true">
-        <svg viewBox="0 0 512 150" preserveAspectRatio="xMidYMax meet">
+        <svg viewBox="0 0 512 150">
           <path fill="#c9c5ba" d="M-900 128H1412V150H-900z" />
           <ellipse cx="256" cy="136" rx="78" ry="7" fill="#1c1a2b" fill-opacity=".18" />
           <path fill="#8b8f9d" d="M249 10h14v118h-14z" /><path stroke="#5f6373" stroke-width="2" d="m249 20 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6" />
@@ -92,6 +92,7 @@ const knobs = [
       <div class="knobs" hidden>
         {knobs.map((k) => <button type="button" data-do={k.does} aria-label={k.label}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={k.d} /></svg></button>)}
       </div>
+      <button type="button" class="link" data-do="flip" hidden>換鏡頭</button>
     </div>
 
     <div class="rule">
@@ -120,9 +121,7 @@ const knobs = [
       <button type="button" class="big save" data-do="save"><span>存下相紙</span></button>
     </div>
     <div class="fix">
-      <p>印好拿尺量那條線，量到
-        <span class="stepper"><button type="button" data-do="less" aria-label="少 0.1 公分">−</button><output>10.0</output><button type="button" data-do="more" aria-label="多 0.1 公分">＋</button></span>
-        公分。<span class="fixed-by">剛好 10 就是準的。</span></p>
+      <p>印好拿尺量那條線，<span class="keep">量到 <span class="stepper"><button type="button" data-do="less" aria-label="少 0.1 公分">−</button><output>10.0</output><button type="button" data-do="more" aria-label="多 0.1 公分">＋</button></span> 公分。</span><span class="fixed-by">剛好 10 就是準的。</span></p>
       <button type="button" class="link" data-do="single">只存單張電子檔</button>
     </div>
   </section>

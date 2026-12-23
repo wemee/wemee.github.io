@@ -89,6 +89,20 @@ export function fitHead(head: Head, spec: Spec, image: { w: number; h: number })
   return best;
 }
 
+export type Move = 'back' | 'near' | 'left' | 'right' | 'down' | 'up';
+/** 坐在鏡頭前該怎麼動，才裁得出合格的一張。null：可以拍了。左右是畫面上的左右 */
+export function whereTo(head: Head, spec: Spec, image: { w: number; h: number }): Move | null {
+  const size = head.length / cover(spec, image).perMm / spec.aim.head;
+  if (size > 1.12) return 'back';
+  if (size < 0.55) return 'near';
+  const out = overflow(fitHead(head, spec, image), spec, image);
+  if (Math.max(...Object.values(out)) < 0.3) return null;
+  if (out.top > 0.3 && out.bottom > 0.3) return 'back';
+  if (out.top > 0.3) return 'down';
+  if (out.bottom > 0.3) return 'up';
+  return out.left > out.right ? 'right' : 'left';
+}
+
 /** 還不知道頭在哪：照片盡量放滿 */
 export function cover(spec: Spec, image: { w: number; h: number }): View {
   return { x: image.w / 2, y: image.h / 2, perMm: Math.min(image.w / spec.w, image.h / spec.h), turn: 0 };

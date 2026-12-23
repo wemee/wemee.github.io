@@ -419,6 +419,7 @@ export function mountBooth(root: HTMLElement): void {
     stopCamera();
     run(null);
     curtain(false);
+    retract();
     root.dataset.mood = 'shuffle';
     sign('等一下，在開鏡頭。');
     try {
@@ -433,7 +434,8 @@ export function mountBooth(root: HTMLElement): void {
       view = cameraView();
       root.dataset.mood = 'still';
       curtain(true);
-      sign(watch ? '手機放遠一點，臉才不會變形。' : '對準框，自己按「拍」。', 'plain', true);
+      lookIn = 1.6; // 這句先讓人看完，再開始指揮
+      sign(watch ? '架遠一點拍，臉才不會變形。' : '對準框，自己按「拍」。', 'plain', true);
     } catch (error) {
       if (mine === ticket) refuse(cameraTrouble(error));
     }

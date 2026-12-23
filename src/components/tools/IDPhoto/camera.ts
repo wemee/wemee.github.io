@@ -1,6 +1,6 @@
 /** 鏡頭：開關、一邊看一邊找臉、告訴你該往哪裡坐。 */
 import type { Finder } from '@/lib/idphoto/face';
-import { cover, measure, type Head } from '@/lib/idphoto/fit';
+import { whereTo, type Head, type Move } from '@/lib/idphoto/fit';
 import { backdrop, findHead, toGray } from '@/lib/idphoto/head';
 import type { Spec } from '@/lib/idphoto/specs';
 import { pixels, scaleHead, shrink } from './photo';
@@ -51,14 +51,19 @@ export function createWatcher(find: Finder) {
   };
 }
 
-/** 拍完還會自動對齊，所以這裡只要夠大、整顆頭在框裡就放行。mirror 時左右要反過來講 */
+const SAY: Record<Move, string> = {
+  back: '太近了，退後一點。',
+  near: '太遠了，靠近一點。',
+  down: '頭頂快出去了，坐低一點。',
+  up: '坐高一點。',
+  left: '往左一點。',
+  right: '往右一點。',
+};
+/** 前鏡頭的預覽像照鏡子，左右要反過來講 */
 export function coach(head: Head | null, video: HTMLVideoElement, spec: Spec, mirror: boolean): { ok: boolean; say: string } {
   if (!head) return { ok: false, say: '看不到你的臉。坐到燈前面。' };
-  const m = measure(head, cover(spec, { w: video.videoWidth, h: video.videoHeight }), spec);
-  if (m.head > spec.aim.head * 1.16) return { ok: false, say: '太近了，退後一點。' };
-  if (m.head < spec.aim.head * 0.6) return { ok: false, say: '太遠了，靠近一點。' };
-  if (Math.abs(m.aside) > spec.w * 0.14) return { ok: false, say: m.aside > 0 !== mirror ? '往左一點。' : '往右一點。' };
-  if (m.top < 0.5) return { ok: false, say: '頭頂出去了，坐低一點。' };
-  if (m.bottom < 2) return { ok: false, say: '下巴出去了，坐高一點。' };
-  return { ok: true, say: '好，別動。' };
+  const move = whereTo(head, spec, { w: video.videoWidth, h: video.videoHeight });
+  if (!move) return { ok: true, say: '好，別動。' };
+  const flipped = mirror && (move === 'left' || move === 'right');
+  return { ok: false, say: SAY[flipped ? (move === 'left' ? 'right' : 'left') : move] };
 }

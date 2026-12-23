@@ -40,7 +40,7 @@ const THB = { name: '交通部公路局', short: '公路局', url: 'https://www.
 const FACE = '嘴巴閉起來、眼睛張開、眼鏡不反光';
 
 export const SPECS: readonly Spec[] = [
-  { id: 'passport', name: '護照', group: '台灣', w: 35, h: 45, head: [32, 36], aim: { head: 34, top: 4 }, months: 6, glossy: true, mind: `${FACE}，不能修圖`, source: BOCA },
+  { id: 'passport', name: '護照', group: '台灣', w: 35, h: 45, head: [32, 36], aim: { head: 34, top: 4 }, months: 6, glossy: true, mind: `鏡頭離臉 1.2 公尺以上、不要自拍、${FACE}、不能修圖`, source: BOCA },
   { id: 'id-card', name: '身分證', group: '台灣', w: 35, h: 45, head: [32, 36], aim: { head: 34, top: 4 }, months: 24, glossy: true, mind: `耳朵輪廓要看得到，${FACE}`, source: RIS },
   { id: 'nhi', name: '健保卡', group: '台灣', w: 35, h: 45, aim: { head: 32, top: 4.5 }, months: 24, mind: '脫帽、不戴有色眼鏡、不能修圖', loose: '官方只寫「2 吋半身」，沒寫公分。這裡用最通用的 3.5×4.5。', source: { name: '衛福部中央健康保險署', short: '健保署', url: 'https://www.nhi.gov.tw/ch/np-2677-1.html' } },
   { id: 'driver', name: '駕照', group: '台灣', w: 28, h: 35, aim: { head: 24, top: 3.5 }, months: 24, glossy: true, mind: '要露耳朵、脫帽、素色背景', loose: '官方只寫「1 吋光面」，沒寫公分。這裡用坊間通用的 2.8×3.5。', source: THB },
@@ -77,6 +77,8 @@ export interface Paper {
   price?: number;
   /** 印得出光面相紙 */
   glossy: boolean;
+  /** 紙很大，不必為了多擠一張把剪刀的縫縮掉 */
+  roomy?: boolean;
   source?: { name: string; url: string };
 }
 
@@ -88,7 +90,7 @@ export interface Paper {
 export const PAPERS: readonly Paper[] = [
   { id: 'lab', name: '相片機、沖印店', w: 152.4, h: 101.6, edge: 2.6, glossy: true },
   { id: 'ibon', name: '7-11 ibon', w: 140, h: 92, edge: 0, price: 6, glossy: false, source: { name: 'ibon 便利生活站', url: 'https://www.ibon.com.tw/mobile/printscan.aspx' } },
-  { id: 'a4', name: '自己印', w: 297, h: 210, edge: 6, glossy: false },
+  { id: 'a4', name: '自己印', w: 297, h: 210, edge: 6, glossy: false, roomy: true },
 ];
 
 export const specById = (id: string): Spec => SPECS.find((s) => s.id === id) ?? SPECS[0];
