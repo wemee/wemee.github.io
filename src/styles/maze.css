@@ -253,12 +253,12 @@ input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
     padding: 60px var(--pad) 74px;
   }
   .head { grid-column: span 2; display: block; margin: 0; }
-  .head h1 { font-size: min(15.4vw, 132px); line-height: 1.08; }
+  .head h1 { font-size: min(15.4vw, 132px); line-height: 1.05; }
   .head h1 span { display: block; width: fit-content; }
   .head p { padding: 6px 0 0; font-size: clamp(14px, 4vw, 20px); line-height: 1.4; white-space: nowrap; }
   .head p span { display: none; }
   .scale { position: absolute; inset: auto var(--pad) 4px; width: auto; padding: 0; }
-  .name { min-height: 50px; padding-top: 4px; }
+  .name { min-height: 44px; padding-top: 4px; }
   .name b { font-size: clamp(14px, 3.75vw, 18px); }
   .name span { font-size: 13px; }
 
