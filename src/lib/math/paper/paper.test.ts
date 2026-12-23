@@ -155,4 +155,31 @@ describe('筆記與挑戰', () => {
     expect(q.passed).toBe(false);
     expect(hasStamp('calculus-ftc')).toBe(true);
   });
+  it('紅筆的話：做到了就擦掉，蓋了甲上就不再寫，重來才恢復', () => {
+    document.body.innerHTML = `<section data-quiz="calculus-ftc">${'<p data-goal><span class="sr"></span></p>'.repeat(2)}<p class="quiz-say"></p></section>`;
+    const note = document.querySelector('.quiz-say')!;
+    const q = quiz();
+    q.say('還沒，再推');
+    expect(note.textContent).toBe('還沒，再推');
+    q.check(0);
+    expect(note.textContent).toBe('');
+    // 已經打勾的題目：沒做到又寫一句，再做到就擦掉，勾還在
+    q.say('太多了');
+    q.check(0);
+    expect(note.textContent).toBe('');
+    expect(document.querySelectorAll('.done')).toHaveLength(1);
+    // 先 check 再 say，講另一題的話留著
+    q.check(0);
+    q.say('第二題還差一點');
+    expect(note.textContent).toBe('第二題還差一點');
+    q.check(1);
+    expect(q.passed).toBe(true);
+    q.say('還沒，再推');
+    expect(note.textContent).toBe('');
+    q.reset();
+    q.say('還沒，再推');
+    expect(note.textContent).toBe('還沒，再推');
+    q.reset();
+    expect(note.textContent).toBe('');
+  });
 });

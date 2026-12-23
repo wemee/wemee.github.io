@@ -96,9 +96,17 @@ import Challenge from '@/components/math/Challenge.astro';
 | 自己先演 | `paper.attract((t) => …)`，一碰就停；滑鼠靠近抓點、或鍵盤停在抓點上會先定住，點不會躲開手。自己做的按鈕、手繪也算碰，要叫 `paper.touch()` |
 | 改了狀態 | `paper.redraw()`；改看的範圍 `paper.look(view)` |
 | 筆記 | `<Note id hint>` ＋ `reveal('id')`。`hint` 寫的是**要做什麼它才會出現**。`onReveal('id', fn)` 可以接下一段 |
-| 挑戰 | `<Challenge goals={[…]}>` ＋ `quiz()` 的 `check(i)`、`say('紅筆寫的話')`、`pass()`、`reset()`。全部打勾會自己蓋章、出聲、存檔 |
+| 挑戰 | `<Challenge goals={[…]}>` ＋ `quiz()` 的 `check(i)`、`say('紅筆寫的話')`、`pass()`、`reset()`。全部打勾會自己蓋章、出聲、存檔。紅筆的話什麼時候消失見下面「紅筆」 |
 | 聲音 | `sfx.tap snap scratch tick flip`；抓點、打勾、蓋章已經有聲音。要別的用 `@/lib/kit` 的 `sound` |
 | 句子裡的數學 | ``<Tex t={String.raw`\p{m}{f'(x)}`} />`` |
+
+### 紅筆
+
+照範例寫「做到就 `check`，沒做到就 `say`」就對了，不用自己判斷過關了沒：
+
+- `check(i)` 會擦掉紅筆的話，已經打勾的題目再做到一次也會擦。同一次動作要打勾又要講另一題，**先 `check` 再 `say`**。
+- 蓋了甲上之後 `say` 不會再寫字，過關的人可以繼續亂玩；`reset()` 之後才恢復。過關後想說的話用 `<Note>` ＋ `reveal('id')`。
+- `check` 放在 `end`、`move` 或按鈕裡。不要在 `play` 裡每一幀都叫，不然 `say` 剛寫上去就被擦掉。
 
 ### 畫
 
