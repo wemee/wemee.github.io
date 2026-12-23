@@ -1,50 +1,155 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
----
+/**
+ * 關於我。頭像做成一塊人形立牌，站在自己做過的東西疊成的塔上。
+ * 塔由 works.ts 的 since 產生；人的部分在 components/about/（anatomy 座標、mood 脾氣、portrait 畫面、standee 互動）。
+ * 這頁的事實都來自站上的文章，要加句子先確定寫過。
+ */
+import { existsSync } from 'node:fs';
+import { getCollection } from 'astro:content';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { works } from '@/data/works';
+import { FIGURE } from '@/components/about/anatomy';
+import { span, stack, zh } from '@/components/about/tower';
+import '@/components/about/about.css';
 
-<BaseLayout currentPage="about" 
-  title="關於我 | 挫屎勇" 
+const tiers = stack(works);
+const busiest = tiers.reduce((a, b) => (b.count > a.count ? b : a));
+const [first] = (await getCollection('blog')).sort((a, b) => +a.data.pubDate - +b.data.pubDate);
+const firstMonth = first.data.pubDate.toISOString().slice(0, 7);
+const gap = span(firstMonth, tiers.at(-1)!.since);
+
+const pic = (id: string) => (existsSync(`public/works/${id}.webp`) ? `/works/${id}.webp` : undefined);
+const year = (s: string) => s.slice(0, 4);
+/** 年份只在換年的那一層寫一次 */
+const label = (since: string, above?: string) => (above && year(above) === year(since) ? '' : `${year(since)} 年 `) + `${Number(since.slice(5))} 月`;
+
+/** 用鍵盤也要戳得到。x、y 是原圖座標 */
+const spots = [
+  { zone: 'nose', label: '戳鼻子', x: 508, y: 470, r: 50 },
+  { zone: 'lens', label: '敲鏡片', x: 432, y: 398, r: 58 },
+  { zone: 'beard', label: '搔鬍子', x: 512, y: 590, r: 60 },
+  { zone: 'hair', label: '抓頭髮', x: 400, y: 170, r: 80 },
+  { zone: 'gear', label: '轉齒輪', x: 118, y: 750, r: 60 },
+  { zone: 'belly', label: '按肚子', x: 512, y: 815, r: 60 },
+  { zone: 'plate', label: '敲銘牌', x: 512, y: 930, r: 70 },
+];
+const strings = [
+  { label: '撥 G 弦', x: 795, y: 535 },
+  { label: '撥 D 弦', x: 806, y: 542 },
+  { label: '撥 A 弦', x: 818, y: 550 },
+  { label: '撥 E 弦', x: 829, y: 557 },
+];
+const at = (x: number, y: number) => `left:${(((x + 48) / FIGURE.width) * 100).toFixed(2)}%;top:${(((y + 48) / FIGURE.height) * 100).toFixed(2)}%`;
+---
+<SiteShell
+  title="關於我 | 挫屎勇"
   description="嗨，我是挫屎勇(wemee)！這裡是我紀錄全端開發心得、分享有趣 AI 專案與數學工具的小天地。熱愛探索 AI Agent 與軟體介面演進。"
+  image={existsSync('public/works/about-og.jpg') ? '/works/about-og.jpg' : undefined}
+  bodyClass="about-page"
 >
-  
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-    <div class="flex justify-center">
-      <div class="w-full max-w-2xl">
-        <div class="rounded-lg border border-base-600 bg-base-800 shadow-sm">
-          <div class="text-center p-10">
-            <img 
-              src="/images/avatar.webp" 
-              alt="挫屎勇" 
-              class="rounded-full mb-6 mx-auto w-36 h-36 object-cover border-4 border-accent-cyan"
-            />
-            
-            <h1 class="text-3xl font-bold text-base-50 mb-3">👋 嗨，我是挫屎勇</h1>
-            <p class="text-lg text-base-400 mb-6">(wemee)</p>
-            
-            <div class="mb-6 text-left text-base-400 space-y-3">
-              <p>歡迎來到我的個人網站！這裡是我紀錄開發心得、分享有趣專案的小天地。</p>
-              <p>我熱衷於探索各種新技術，最近特別著迷於 AI Agent 與軟體介面演進的議題。</p>
-            </div>
-            
-            <hr class="border-base-600 my-6" />
-            
-            <h5 class="text-lg font-semibold text-base-50 mb-4">社群連結</h5>
-            <div class="flex justify-center gap-3">
-              <a 
-                href="https://www.threads.net/@wemee7012" 
-                target="_blank" 
-                class="inline-flex items-center gap-2 px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-threads" viewBox="0 0 16 16">
-                  <path d="M6.321 6.016c-.27-.18-1.552-1.11-1.552-3.285 0-1.332.903-2.518 2.518-2.518 1.568 0 2.512 1.432 2.512 3.018 0 2.378-1.554 3.75-3.328 3.75-2.028 0-3.374-1.637-3.374-3.568 0-2.148 1.638-3.922 4.095-3.922 2.802 0 4.398 2.016 4.398 4.492 0 .54-.055 1.077-.168 1.597-.184.846-.628 2.308-2.73 2.308-2.176 0-3.375-1.528-3.375-3.5 0-1.644.97-2.607 2.05-2.607.72 0 1.25.46 1.25 1.085 0 .584-.508 1.031-1.125 1.031-.692 0-1.229-.49-1.229-1.216 0-.616.48-1.595 1.767-1.595 1.206 0 2.138.877 2.138 2.408 0 1.631-1.074 2.898-2.83 2.898-1.59 0-2.5-1.078-2.5-2.636 0-1.592 1.066-2.924 2.92-2.924 1.848 0 3.125 1.346 3.125 3.324 0 2.14-1.336 3.65-3.876 3.65C2.55 13.91 0 11.586 0 8.016 0 4.276 2.766.425 7.246.425c4.7 0 7.425 4.363 7.425 8.944 0 .978-.069 1.956-.208 2.934H13.1c.112-.876.168-1.742.168-2.618 0-3.518-2.666-6.666-6.024-6.666-4.072 0-5.836 3.314-5.836 6.014 0 2.724 1.764 6.64 6.78 6.64 2.33 0 3.79-1.076 4.24-2.89h1.364c-.586 2.73-2.66 4.34-5.604 4.34-5.264 0-8.23-4.148-8.23-8.032Z"/>
-                </svg>
-                Threads (@wemee7012)
-              </a>
-            </div>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;700&display=swap" />
+    <link rel="preload" as="image" href="/images/about/figure.webp" type="image/webp" />
+  </Fragment>
+
+  <section class="hero">
+    <h1><span class="sr">關於我：</span><b>挫</b><b>屎</b><b>勇</b></h1>
+    <p class="lead">想不通的東西，<br />我做成可以玩的。</p>
+
+    <div class="stage" id="stage">
+      <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+      <div class="standee" id="standee">
+        <div class="front" id="front">
+          <img src="/images/about/figure.webp" width={FIGURE.width} height={FIGURE.height} alt="蒸汽龐克風的怪老頭：滿頭齒輪、黃銅護目鏡、背著一把小提琴，胸前的銘牌寫著 BRAVE SHITTER (WILD GEEK)" fetchpriority="high" />
+          <canvas id="portrait" aria-hidden="true"></canvas>
+        </div>
+        <div class="back" id="back" inert>
+          <div class="card"></div>
+          <i class="prop"></i>
+          <p class="stamp" aria-hidden="true">易碎<br />小心輕放</p>
+          <div class="note">
+            <strong>翻臉了</strong>
+            <p>你戳了 <output id="pokes">0</output> 下。</p>
+            <button type="button" id="sorry">跟他說對不起</button>
           </div>
         </div>
       </div>
+      <p class="bubble" id="bubble" role="status" hidden></p>
+      <div class="spots" id="spots" role="group" aria-label="可以戳的地方">
+        {spots.map((s) => <button type="button" data-zone={s.zone} data-x={s.x} data-y={s.y} aria-label={s.label} style={`${at(s.x, s.y)};--r:${s.r / FIGURE.width}`}></button>)}
+        {strings.map((s, i) => <button type="button" data-string={i} data-x={s.x} data-y={s.y} aria-label={s.label} style={`${at(s.x, s.y)};--r:${30 / FIGURE.width}`}></button>)}
+      </div>
+      <svg class="glove" id="glove" viewBox="0 0 230 140" aria-hidden="true">
+        <path class="cuff" d="M186 30h34v84h-34z" />
+        <path class="hand" d="M20 40h84c6-16 24-25 46-22 24 3 38 16 38 38v40c0 18-14 28-36 28h-30c-16 0-24-8-23-19-10-4-12-14-6-21-8-5-8-16-1-21H20C2 63 2 40 20 40Z" />
+        <path class="line" d="M92 63h32M93 84h31M99 105h25" />
+      </svg>
     </div>
-  </div>
-</BaseLayout>
 
+    <aside class="now">
+      <p>最近迷 AI Agent，還有軟體介面接下來會變成什麼樣子。</p>
+      <p class="links">
+        <a href="https://www.threads.net/@wemee7012">Threads</a>
+        <a href="https://github.com/wemee">GitHub</a>
+        <button type="button" id="mute" aria-label="靜音">
+          <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 10h5l7-6v20l-7-6H3z" /><path class="on" d="M19 10c2 2 2 6 0 8M22.5 6.5c4 4 4 11 0 15" /><path class="off" d="m19 10 7 8m0-8-7 8" /></svg>
+        </button>
+      </p>
+    </aside>
+  </section>
+
+  <section class="tower" id="tower" aria-labelledby="tower-title">
+    <h2 class="sr" id="tower-title">什麼時候做了什麼</h2>
+    <ol class="tiers">
+      {tiers.map((t, i) => (
+        <li class:list={['tier', { wide: t.count > 6 }]} style={`--i:${i}`}>
+          <h3><time datetime={t.since}>{label(t.since, tiers[i - 1]?.since)}</time></h3>
+          <ul>
+            {t.bricks.map(({ work, lessons }) => (
+              <li class:list={{ set: lessons.length }}>
+                <a class={`brick ${work.door}`} href={work.href} data-blurb={work.blurb} data-pic={pic(work.id)}>{work.title}</a>
+                {lessons.map((l, n) => (
+                  <a class={`brick ${l.door} no`} href={l.href} aria-label={l.title} data-title={l.title} data-blurb={l.blurb} data-pic={pic(l.id)}>{n + 1}</a>
+                ))}
+              </li>
+            ))}
+          </ul>
+          {t === busiest && <p class="aside">一個月{zh(t.count)}件。<br />AI 做到 99%，<br />最後 1% 是我。</p>}
+        </li>
+      ))}
+    </ol>
+    <div class="void">
+      <p>中間這{gap}，<br />站上什麼都沒留下。</p>
+    </div>
+    <div class="tier base">
+      <h3><time datetime={firstMonth}>{label(firstMonth)}</time></h3>
+      <a class="brick read" href={`/blog/${first.id}/`}>{first.data.title}</a>
+      <p class="aside">舊部落格只剩這一塊。<br />有人引用它，就讓它繼續活著。</p>
+    </div>
+  </section>
+
+  <section class="under" aria-labelledby="under-title">
+    <h2 id="under-title">地面以下，是有網站之前的事</h2>
+    <ul>
+      <li>
+        <h3>2008 年</h3>
+        <p>碩士論文，研究車子怎麼在路上互相傳話。跑一組參數要一個晚上，隔天早上才看得到結果。</p>
+        <a href="/blog/meshtastic-broadcast-storm/">當年我們拼命避免廣播風暴</a>
+      </li>
+      <li>
+        <h3>二十年前</h3>
+        <p>實驗室，CRT 螢幕，一個找不到的野指標。<code>Segmentation fault (core dumped)</code></p>
+        <a href="/blog/coding-evolution-from-pointers-to-prompts/">從指標到提示詞</a>
+      </li>
+    </ul>
+    <p class="end">寫了二十年，從寫程式的人，變成審程式的人。<br />現在負責在旁邊碎碎念：「想當年啊……」</p>
+  </section>
+
+  <div class="peek" id="peek" hidden><img alt="" width="1200" height="750" /><strong></strong><span></span></div>
+</SiteShell>
+
+<script>
+  import '@/components/about/standee';
+</script>
