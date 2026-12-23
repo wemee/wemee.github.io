@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { workByPath, type Work } from '@/data/works';
 import { minutes, opening, titleOf, type Post } from '@/lib/blog/book';
+import { inkOn } from '@/lib/blog/ink';
 import { breakable, phraseHtml } from '@/lib/blog/title';
 import { cn, volumeOf } from '@/lib/blog/volumes';
 
@@ -16,11 +17,6 @@ const { post, prev, next } = Astro.props;
 
 const works = post.data.related.map(workByPath).filter((w): w is Work => !!w);
 const imageOf = (w: Work) => (existsSync(path.join(process.cwd(), `public/works/${w.id}.webp`)) ? `/works/${w.id}.webp` : undefined);
-/** 色塊上的線要用墨還是紙色 */
-const onColor = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return r! * 0.3 + g! * 0.59 + b! * 0.11 > 140 ? '#1c1a2b' : '#f4f3ee';
-};
 /** 三篇 Phaser 文章都連到同樣兩件作品，兩塊要演不同的塗鴉 */
 const STAGE: Record<string, string> = { collision: 'phaser-physics-gotcha', 'phaser-demo': 'phaser-tech-selection' };
 const VERB = { play: '去玩', learn: '去動手', use: '打開來用', read: '去看' };
@@ -49,7 +45,7 @@ const nextTitle = next && titleOf(next);
           const image = imageOf(w);
           return (
             <li>
-              <a href={w.href} style={`--c:${w.color};--on:${onColor(w.color)}`}>
+              <a href={w.href} style={`--c:${w.color};--on:${inkOn(w.color)}`}>
                 {/* 還沒有實際畫面的作品，先由那張塗鴉上場：放大、印在作品的顏色上，自己一直演 */}
                 <span class="screen" aria-hidden="true">
                   {image ? <img src={image} alt="" width="1200" height="750" loading="lazy" decoding="async" /> : <canvas data-doodle={STAGE[w.id] ?? post.id} data-stage></canvas>}
@@ -69,8 +65,8 @@ const nextTitle = next && titleOf(next);
     {next && nextTitle ? (
       <a class="next" href={`/blog/${next.id}/`} rel="next" data-turn="next">
         <small>{label}</small>
-        <strong set:html={breakable((sameVolume ? '' : nextTitle.lead) + nextTitle.main)} />
-        {nextTitle.sub && <span class="sub" set:html={phraseHtml(nextTitle.sub)} />}
+        <strong class="phrased" set:html={(sameVolume || !nextTitle.lead ? '' : `<span>${breakable(nextTitle.lead)}</span>`) + phraseHtml(nextTitle.main)} />
+        {nextTitle.sub && <span class="sub phrased" set:html={phraseHtml(nextTitle.sub)} />}
         <span class="peek">{opening(next)}</span>
         <span class="sr">，約 {minutes(next)} 分鐘</span>
       </a>
@@ -125,7 +121,6 @@ const nextTitle = next && titleOf(next);
   strong { display: block; margin-top: 8px; font-size: clamp(30px, 8.4vw, 40px); font-weight: 900; line-height: 1.3; text-wrap: balance; word-break: keep-all; }
   .next:hover strong { text-decoration: underline 4px var(--mark); text-underline-offset: 0.18em; }
   .sub { display: block; margin-top: 6px; font-size: 20px; line-height: 1.6; word-break: keep-all; text-wrap: balance; }
-  .sub :global(span) { display: inline-block; white-space: pre-wrap; }
   .peek {
     display: -webkit-box;
     -webkit-box-orient: vertical;

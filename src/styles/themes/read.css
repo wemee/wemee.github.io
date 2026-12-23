@@ -2,6 +2,17 @@
    印刷只用一色（墨），紅色只留給筆畫上去的東西（讀到哪裡、塗鴉、劃線），黃色是螢光筆。
    內文 41 篇共用這一份，文章的字不能改，所以每一種元素都要在這裡照顧到。 */
 
+/* 英數字與標點自己帶一份（28 KB，preload）：漢字在任何字體裡都是一格寬，會讓一行變長變短的只有這些。
+   它們從第一眼就是對的，Google 那邊的漢字晚一點換上來時，就只換字形、不會重新折行把內文推來推去。
+   要重做：Google Fonts 的 css2 網址加上 &text=，字列照下面的 unicode-range */
+@font-face {
+  font-family: 'Read Marks';
+  src: url('/fonts/noto-serif-tc-marks.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+  unicode-range: U+20-7e, U+b0-b1, U+b7, U+d7, U+f7, U+2013-2014, U+2018-2019, U+201c-201d, U+2026, U+2190-2192, U+2194, U+2260, U+2264-2265, U+3000-3002, U+3008-3011, U+3014-3015, U+ff01, U+ff05, U+ff08-ff09, U+ff0b-ff0d, U+ff0f, U+ff1a-ff1b, U+ff1d, U+ff1f, U+ff5e;
+}
+
 body.read {
   --paper: #f1f1ee;
   --ink: #23222a;
@@ -21,7 +32,7 @@ body.read {
   --code-param: #8a4d08;
   --code-note: #696761;
 
-  --serif: 'Noto Serif TC', 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
+  --serif: 'Read Marks', 'Noto Serif TC', 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
   /* 引用與強調用楷體。各系統都有自己的，沒有的（Android）就用襯線體，不為它再載一套字 */
   --kai: 'Kaiti TC', 'BiauKaiTC', 'BiauKai', 'DFKai-SB', 'Noto Serif TC', serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK TC', monospace;
@@ -103,6 +114,9 @@ body.read {
 .prose h2 + *, .prose h3 + * { margin-top: 0.7em; }
 .prose > :first-child, .prose > hr:first-child + * { margin-top: 0; }
 .prose :is(h2, h3) { scroll-margin-top: 48px; word-break: keep-all; }
+/* 標題先在標點後面換行：一段是一個 inline-block（title.ts 分好的），放不下才從段裡面折 */
+.phrased > span, .prose :is(h2, h3) > span, .prose :is(h2, h3) > strong > span { display: inline-block; max-width: 100%; white-space: pre-wrap; }
+.keep { white-space: nowrap; }
 
 .prose ul, .prose ol { padding-left: 1.7em; }
 .prose ul { list-style: none; }
@@ -229,7 +243,7 @@ body.read {
 
 /* ---- 圖版：點開放大 */
 .prose .plate { display: block; margin-block: 0.4em; cursor: zoom-in; }
-.prose .plate img { width: auto; max-height: 86svh; background: var(--tint); }
+.prose .plate img { width: min(100%, var(--w, 100%), 86svh * var(--r, 1.5)); height: auto; background: var(--tint); }
 .prose .plate:focus-visible { outline-offset: 6px; }
 
 /* ---- 公式 */
@@ -344,20 +358,28 @@ body.read {
   & button:hover { background: var(--mark); color: var(--mark-ink); }
 }
 
-/* ---- 書籤：上次沒讀完的地方 */
+/* ---- 書籤：上次沒讀完的地方。夾在日期那行下面的空白裡，後來才出現也不推動內文 */
 .bookmark {
-  position: relative;
-  margin: 0 0 0 auto;
-  padding: 1px 22px 1px 10px;
+  position: absolute;
+  right: 0;
+  top: calc(100% - 4px);
   max-width: 100%;
+  padding: 8px 0;
   border: 0;
-  background: #c42a18;
+  background: none;
   color: #fff;
   font: 600 15px/1.75 var(--serif);
-  text-align: left;
+}
+.bookmark span {
+  display: block;
+  padding: 1px 22px 1px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: #c42a18;
   clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%);
 }
-.bookmark:hover { background: var(--mark); color: var(--mark-ink); }
+.bookmark:hover span { background: var(--mark); color: var(--mark-ink); }
 
 /* ---------------------------------------------------------------- 手機 */
 @media (max-width: 1199px) {
@@ -383,10 +405,7 @@ body.read {
 }
 
 /* ---------------------------------------------------------------- 翻頁 */
-@view-transition { navigation: auto; }
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
+/* @view-transition 本身寫在 ReadLayout 的 <head> 裡，放在這個檔案會來不及 */
 html:active-view-transition-type(next) {
   &::view-transition-old(root) { animation: page-out 0.5s cubic-bezier(0.5, 0, 0.3, 1) both; transform-origin: 0 50%; }
   &::view-transition-new(root) { animation: page-under 0.5s ease-out both; z-index: -1; }
@@ -421,5 +440,5 @@ html:active-view-transition-type(prev) {
   .code-head { break-after: avoid; }
   .prose ul > li::before { print-color-adjust: exact; }
   .read .code pre.astro-code { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9pt; padding-left: 0; border-bottom: 1px solid; }
-  .prose .plate img { max-height: 120mm; }
+  .prose .plate img { width: min(100%, var(--w, 100%), 120mm * var(--r, 1.5)); }
 }

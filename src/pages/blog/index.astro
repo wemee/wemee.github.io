@@ -170,7 +170,7 @@ const gapAfter = (year: number): number[] => {
   }
   .name { position: relative; display: flex; align-items: baseline; grid-column: 1; }
   .main { font-size: 25px; font-weight: 700; line-height: 1.42; }
-  .main, .sub, .title { word-break: keep-all; overflow-wrap: anywhere; }
+  .main, .sub, .title { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
   .main > :global(span), .sub > :global(span) { display: inline-block; white-space: pre-wrap; }
   /* 半形逗號後面補一點空，不然兩句黏在一起 */
   .main > :global(.half) { margin-right: 0.22em; }
@@ -188,7 +188,6 @@ const gapAfter = (year: number): number[] => {
 
   .volume { margin: 26px 0 30px; }
   h3 { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 10px; font-size: 28px; font-weight: 900; line-height: 1.3; border-bottom: 1px solid var(--ink); }
-  .title { text-wrap: balance; }
   h3 small { flex: none; font-size: 17px; font-weight: 400; line-height: 1.9; }
   h3 time { flex: none; margin-left: auto; font-size: 15px; font-weight: 400; line-height: 2.1; color: var(--soft); }
   .spines { display: flex; align-items: flex-end; margin-bottom: -10px; }

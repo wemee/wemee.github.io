@@ -8,14 +8,14 @@ import Afterword from '@/components/read/Afterword.astro';
 import Margin from '@/components/read/Margin.astro';
 import Shelf from '@/components/read/Shelf.astro';
 import ReadLayout from '@/layouts/ReadLayout.astro';
-import { contents, minutes, titleOf } from '@/lib/blog/book';
-import { typeset, type Size } from '@/lib/blog/html';
+import { minutes, pages, titleOf } from '@/lib/blog/book';
+import { holdPlace, typeset, type Size } from '@/lib/blog/html';
 import { breakable, phraseHtml, widthOf } from '@/lib/blog/title';
 import { cn, volumeOf } from '@/lib/blog/volumes';
 import { formatDate } from '@/lib/utils';
 
 export async function getStaticPaths() {
-  const posts = (await contents()).flatMap((entry) => entry.posts);
+  const posts = await pages();
   return posts.map((post, i) => ({
     params: { slug: post.id },
     props: { post, prev: posts[i - 1], next: posts[i + 1], volumePosts: posts.filter((p) => volumeOf(p.id) && volumeOf(p.id) === volumeOf(post.id)) },
@@ -73,7 +73,7 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
       <h1 class={`size-${size}`} set:html={title} />
       {(volume || plate) && (
         <div class="art">
-          {plate && <a class="plate print" href={cover} data-zoom aria-label="封面圖，點開看原圖"><img data-pagefind-ignore src={plate.src} width={plate.width} height={plate.height} alt="" /></a>}
+          {plate && <a class="plate print" href={cover} data-zoom aria-label="封面圖，點開看原圖"><img data-pagefind-ignore src={plate.src} width={plate.width} height={plate.height} style={holdPlace(plate)} alt="" /></a>}
           {volume && <Shelf volume={volume} posts={ordered} current={post.id} />}
         </div>
       )}
@@ -110,7 +110,6 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 44px; align-items: end; }
   h1 { padding-bottom: 26px; font-weight: 900; line-height: 1.24; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
   h1 :global(:is(.main, .sub) > span) { display: inline-block; max-width: 100%; white-space: pre-wrap; }
-  h1 :global(.sub > span:first-child) { white-space: normal; }
   h1 :global(.lead) { display: block; margin-bottom: 8px; font-size: 20px; font-weight: 500; line-height: 1.5; }
   h1 :global(.main) { display: block; letter-spacing: -0.005em; }
   .size-l :global(.main) { font-size: clamp(38px, 11.4vw, 60px); }
@@ -120,12 +119,15 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
 
   .art { display: flex; align-items: flex-end; gap: 14px; }
   .print { display: block; cursor: zoom-in; }
-  .print img { width: auto; max-width: 270px; max-height: 232px; mix-blend-mode: multiply; }
-  .art:has(:global(.shelf)) .print img { max-height: 176px; }
+  /* 版畫的寬由最大寬、最大高和比例算出來，不等圖片載入 */
+  .print { --most-w: 270px; --most-h: 232px; }
+  .art:has(:global(.shelf)) .print { --most-h: 176px; }
+  .print img { width: min(var(--w), var(--most-w), var(--most-h) * var(--r)); height: auto; aspect-ratio: var(--r); mix-blend-mode: multiply; }
   .print:hover img { outline: 6px solid var(--mark); outline-offset: -6px; mix-blend-mode: normal; }
 
   /* 書與版畫站在這條線上 */
   .meta {
+    position: relative;
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
@@ -147,13 +149,13 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
   @media (max-width: 860px) {
     h1 :global(.lead) { font-size: 17px; }
     h1 :global(.sub) { font-size: 20px; margin-top: 10px; }
-    .print img { max-width: 58vw; max-height: 190px; }
-    .art:has(:global(.shelf)) .print img { max-height: 168px; max-width: 45vw; }
+    .print { --most-w: 58vw; --most-h: 190px; }
+    .art:has(:global(.shelf)) .print { --most-w: 45vw; --most-h: 168px; }
     .meta { font-size: 15px; gap: 0 1.2em; }
-    .text { margin-top: 34px; }
+    .text { margin-top: 40px; }
   }
   @media print {
     .page { display: block; padding: 0; }
-    .print img { max-height: 60mm; }
+    .print { --most-h: 60mm; }
   }
 </style>

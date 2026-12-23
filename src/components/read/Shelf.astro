@@ -1,9 +1,12 @@
 ---
 /**
  * 書名頁右邊的架子：同一卷的書背站成一排，你手上這本抽出來一點。
- * 厚薄照字數。47px 寬，手機上七本剛好一排，也剛好是手指點得到的大小。
+ * 高矮照字數。47px 寬，手機上七本剛好一排，也剛好是手指點得到的大小。
+ *
+ * 架子的高度一開始就固定，書怎麼動都只用 transform：開頁時內文一格都不能跳。
  */
 import { minutes, titleOf, type Post } from '@/lib/blog/book';
+import { inkOn } from '@/lib/blog/ink';
 import { cn, type Volume } from '@/lib/blog/volumes';
 
 interface Props {
@@ -18,18 +21,21 @@ const spines = posts.map((post, i) => {
   const short = main.replace(/[《》]/g, '').split(/[，,]/)[0]!;
   return { post, n: cn(i + 1), short, full: main + (sub ? `：${sub.replace(/^[—\s]+/, '')}` : ''), min: minutes(post) };
 });
-const thick = Math.max(...spines.map((s) => s.min));
+const longest = Math.max(...spines.map((s) => s.min));
+const heights = spines.map(({ min }, i) => Math.round(148 + (min / longest) * 26 + ((i * 37) % 11)));
+/** 手上這本比別人高出來多少 */
+const PULL = 24;
 const here = posts.findIndex((p) => p.id === current);
 ---
-<nav class="shelf" aria-label={volume.numbered ? `《${volume.title}》全${cn(posts.length)}篇` : `放在一起讀：${volume.title}`} style={`--c:${volume.color}`}>
-  {spines.map(({ post, n, short, full, min }, i) => (
+<nav class="shelf" aria-label={volume.numbered ? `《${volume.title}》全${cn(posts.length)}篇` : `放在一起讀：${volume.title}`} style={`--c:${volume.color};--on:${inkOn(volume.color)};--tall:${Math.max(...heights) + PULL}px;--pull:${PULL}px`}>
+  {spines.map(({ post, n, short, full }, i) => (
     <a
       href={`/blog/${post.id}/`}
       aria-current={i === here ? 'page' : undefined}
       data-turn={i > here ? 'next' : i < here ? 'prev' : undefined}
       aria-label={volume.numbered ? `第${n}篇　${full}` : full}
       title={full}
-      style={`--h:${Math.round(148 + (min / thick) * 26 + ((i * 37) % 11))}px;--i:${i}`}
+      style={`--h:${heights[i]}px;--i:${i}`}
     >
       {volume.numbered && <b>{n}</b>}
       <span class:list={{ latin: /^[\x20-\x7e]+$/.test(short) }}>{short}</span>
@@ -38,8 +44,9 @@ const here = posts.findIndex((p) => p.id === current);
 </nav>
 
 <style>
-  .shelf { display: flex; align-items: flex-end; }
+  .shelf { display: flex; align-items: flex-end; height: var(--tall); }
   a {
+    --b: var(--c);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -49,34 +56,42 @@ const here = posts.findIndex((p) => p.id === current);
     height: var(--h);
     padding: 11px 0 0;
     overflow: hidden;
-    background: linear-gradient(90deg, rgb(0 0 0 / 0.16), transparent 5px calc(100% - 3px), rgb(0 0 0 / 0.1)), var(--c);
-    color: #1c1a2b;
-    font-size: 13.5px;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.16), transparent 5px calc(100% - 3px), rgb(0 0 0 / 0.1)), var(--b);
+    color: var(--on);
+    font-size: 14.5px;
     line-height: 1.2;
     text-decoration: none;
     transition: height 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.15s;
   }
   a + a { border-left: 1px solid rgb(0 0 0 / 0.35); }
-  b { flex: none; font-size: 14px; font-weight: 800; }
+  b { flex: none; font-size: 14.5px; font-weight: 800; }
   b::after { content: ''; display: block; width: 16px; margin: 7px auto 0; border-top: 1px solid; }
-  span { min-height: 0; writing-mode: vertical-rl; letter-spacing: 0.05em; white-space: nowrap; mask: linear-gradient(#000 calc(100% - 18px), transparent); flex: 1; }
+  span { min-height: 0; writing-mode: vertical-rl; letter-spacing: 0.03em; white-space: nowrap; mask: linear-gradient(#000 calc(100% - 18px), transparent); flex: 1; }
 
-  /* 手上這本：抽高、墨底，露出一條紅色的書籤帶 */
-  a[aria-current] { height: calc(var(--h) + 24px); background-color: #1c1a2b; background-image: none; color: #f1f1ee; border-color: transparent; }
-  a:not([aria-current]):hover { height: calc(var(--h) + 11px); background-color: #ffc61a; background-image: none; }
+  /* 手上這本：抽高、墨底 */
+  a[aria-current] { --b: #1c1a2b; height: calc(var(--h) + var(--pull)); background-image: none; color: #f1f1ee; border-color: transparent; }
+  a:not([aria-current]):hover { height: calc(var(--h) + 11px); background: #ffc61a; color: #1c1a2b; }
   a:focus-visible { z-index: 1; outline-offset: -4px; outline-color: #fff; box-shadow: 0 0 0 3px var(--pen-red); }
 
   @media (prefers-color-scheme: dark) {
     a { filter: brightness(0.86); }
-    a[aria-current] { background-color: #f1f1ee; color: #1c1a2b; filter: none; }
+    a[aria-current] { --b: #f1f1ee; color: #1c1a2b; filter: none; }
   }
   @media (max-width: 1119px) {
     .shelf { width: 100%; }
     a { flex: 0 1 50px; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    a { animation: shelve 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 45ms) backwards; }
-    @keyframes shelve { from { height: 0; } }
+    /* 一本一本從線下面頂上來。線以下的部分只在這段時間裁掉，之後焦點框才畫得完整 */
+    .shelf { animation: ledge 0.9s; }
+    a { animation: rise 0.5s cubic-bezier(0.3, 1.35, 0.5, 1) calc(var(--i) * 45ms) backwards; }
+    /* 從同一卷翻過來的，別的書本來就站在那裡，只有手上這本被抽出來 */
+    :global(.turned) a { animation: none; }
+    :global(.turned) a[aria-current] { animation: pull 0.45s cubic-bezier(0.3, 1.35, 0.5, 1) 0.25s backwards; }
+    @keyframes ledge { from, to { clip-path: inset(-40px -8px 0); } }
+    /* 彈過頭的那幾 px 用影子補滿，書腳才不會離開線 */
+    @keyframes rise { from { transform: translateY(100%); } from, to { box-shadow: 0 14px 0 var(--b); } }
+    @keyframes pull { from { transform: translateY(var(--pull)); } from, to { box-shadow: 0 14px 0 var(--b); } }
   }
   @media print { .shelf { display: none; } }
 </style>

@@ -1,6 +1,7 @@
 /**
  * 哪幾篇是同一卷。要新增一卷，只加這裡的一筆；順序就是閱讀順序。
- * numbered: false 是我整理時歸在一起的（作者沒說過是系列），畫面上不寫「第幾篇」。
+ * numbered: false 是我整理時歸在一起的（作者沒說過是系列），畫面上不寫「第幾篇」，目錄裡也不收成一筆，
+ * 但讀完一篇一樣接到同卷的下一篇。
  */
 export interface Volume {
   id: string;
@@ -29,7 +30,7 @@ export const volumes: Volume[] = [
     slugs: ['lora-meshtastic-intro', 'meshtastic-broadcast-storm'],
   },
   {
-    id: 'warfront', title: '做一款即時戰略《狼煙》', color: '#c5563f', numbered: true,
+    id: 'warfront', title: '做一款即時戰略《狼煙》', color: '#a83a26', numbered: true,
     slugs: ['warfront-dev-notes-1-design', 'warfront-dev-notes-2-feel'],
   },
   {
@@ -55,6 +56,21 @@ export const volumes: Volume[] = [
 ];
 
 export const volumeOf = (slug: string): Volume | undefined => volumes.find((v) => v.slugs.includes(slug));
+
+/**
+ * 讀的順序：由新到舊，同一卷的收在一起、照卷裡的順序，站在卷裡最新那篇的位置。
+ * 所以每一篇都剛好出現一次，「上一篇」「下一篇」也永遠互相對得上。
+ */
+export function inReadingOrder<T extends { id: string }>(newestFirst: T[]): T[] {
+  const placed = new Set<T>();
+  return newestFirst.flatMap((post) => {
+    const volume = volumeOf(post.id);
+    const group = volume ? volume.slugs.flatMap((slug) => newestFirst.find((p) => p.id === slug) ?? []) : [post];
+    const fresh = group.filter((p) => !placed.has(p));
+    fresh.forEach((p) => placed.add(p));
+    return fresh;
+  });
+}
 
 const DIGITS = '零一二三四五六七八九十';
 /** 1–10 的中文數字，書背與「第幾篇」用 */

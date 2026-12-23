@@ -1,5 +1,5 @@
 ---
-import { breakable } from '@/lib/blog/title';
+import { phraseHtml } from '@/lib/blog/title';
 
 /**
  * 頁邊：章節目錄、你讀到哪裡的那條線、角落的翻頁動畫。
@@ -20,7 +20,7 @@ const { slug, headings } = Astro.props;
   <nav id="toc" class="toc" aria-label="這一篇的章節">
     <i class="thread" aria-hidden="true"></i>
     <ol>
-      {headings.map((h) => <li><a href={`#${h.slug}`} set:html={breakable(h.text)} /></li>)}
+      {headings.map((h) => <li><a class="phrased" href={`#${h.slug}`} set:html={phraseHtml(h.text)} /></li>)}
     </ol>
     <a class="resume" href="#" hidden>上次讀到這裡</a>
   </nav>
@@ -51,7 +51,7 @@ const { slug, headings } = Astro.props;
     }
     .toc { position: relative; min-height: 0; padding-left: 20px; overflow-y: auto; scrollbar-width: none; }
     ol { display: grid; gap: 11px; padding: 2px 0; }
-    li a { display: block; font-size: 14px; line-height: 1.5; color: var(--soft); text-decoration: none; text-wrap: pretty; }
+    li a { display: block; font-size: 14px; line-height: 1.5; color: var(--soft); text-decoration: none; text-wrap: balance; }
     li a:hover { background: var(--mark); color: var(--mark-ink); box-shadow: -6px 0 var(--mark), 6px 0 var(--mark); }
     li a[aria-current] { color: var(--ink); font-weight: 800; }
     li a[aria-current]:hover { color: var(--mark-ink); }
@@ -73,7 +73,7 @@ const { slug, headings } = Astro.props;
     .resume::after { content: ''; position: absolute; inset: -14px; }
     .flip { align-self: start; margin-left: -16px; }
     .flip canvas { width: 238px; height: 146px; }
-    .folio { display: block; margin: 4px 0 0 16px; }
+    .folio { display: block; min-height: 14px; margin: 4px 0 0 16px; }
     .flip:hover .folio { color: var(--ink); }
     @media (max-height: 560px) { .flip { display: none; } }
   }
@@ -133,7 +133,7 @@ const { slug, headings } = Astro.props;
     .resume { display: none; }
     .flip { position: relative; display: flex; align-items: center; gap: 4px; }
     .flip canvas { width: 100px; height: 62px; margin-right: -6px; }
-    .folio { order: -1; white-space: nowrap; font-size: 13px; }
+    .folio { order: -1; min-width: 3.4em; white-space: nowrap; font-size: 13px; text-align: right; }
   }
   @media (prefers-reduced-motion: reduce) { .margin, .toc { transition: none !important; } }
 </style>

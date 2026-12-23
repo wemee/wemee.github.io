@@ -3,9 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { typeset } from './html';
 import { countWords, minutesOf } from './minutes';
-import { breakable, phrases, splitTitle, wordBreaks } from './title';
+import { breakable, chunks, headingHtml, phraseHtml, phrases, splitTitle } from './title';
 import { TOPICS, topicsOf } from './topics';
-import { cn, volumeOf, volumes } from './volumes';
+import { cn, inReadingOrder, volumeOf, volumes } from './volumes';
 
 const DIR = path.resolve(__dirname, '../../content/blog');
 const posts = readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => {
@@ -28,14 +28,6 @@ describe('標題', () => {
     }
   });
 
-  it('換行點只加在詞與詞之間，拿掉就是原文，屬性不碰', () => {
-    for (const { title } of posts) expect(breakable(title).replaceAll('<wbr>', '').replaceAll('&amp;', '&')).toBe(title);
-    expect(breakable('為什麼高速公路會無故塞車？')).toMatch(/塞車？$/);
-    expect(breakable('怎麼讓「自動出兵」變得有得玩')).toContain('「自動出兵」');
-    expect(breakable('為什麼 bounce=1 不等於完全彈性碰撞')).toContain('不等於<wbr>');
-    expect(wordBreaks('<h2 id="參考資料與延伸閱讀">參考資料</h2>')).toBe('<h2 id="參考資料與延伸閱讀">參考<wbr>資料</h2>');
-  });
-
   it('卷名、主標、副標各就各位', () => {
     expect(splitTitle('跟 AI Agent 一起寫程式(四):怎麼收尾——驗證、review、何時自己接手')).toEqual({
       lead: '跟 AI Agent 一起寫程式(四):', main: '怎麼收尾', colon: '', sub: '——驗證、review、何時自己接手',
@@ -45,6 +37,47 @@ describe('標題', () => {
     });
     expect(splitTitle('為什麼高速公路會無故塞車？用 JavaScript 模擬交通流體力學').main).toBe('為什麼高速公路會無故塞車？');
     expect(splitTitle('當年我們拼命避免廣播風暴，Meshtastic 卻選擇擁抱它').sub).toBe('');
+  });
+});
+
+describe('大字的換行', () => {
+  const plain = (html: string) => html.replace(/<\/?span[^>]*>|<wbr>/g, '');
+  const headings = posts.flatMap(({ slug, body }) =>
+    [...body.replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#{2,3} (.+)$/gm)].map(([, text]) => ({
+      slug,
+      html: text!.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*\*(.+)\*\*/, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>'),
+    })));
+
+  it('拿掉標籤就是原文，屬性不碰', () => {
+    expect(headings.length).toBeGreaterThan(250);
+    for (const { html, slug } of headings) expect(plain(headingHtml(html)), slug).toBe(html);
+    for (const { title } of posts) for (const f of [breakable, phraseHtml]) expect(plain(f(title)).replaceAll('&amp;', '&')).toBe(title);
+    expect(typeset('<h2 id="參考資料與延伸閱讀">參考資料</h2>', () => undefined)).toBe('<h2 id="參考資料與延伸閱讀"><span>參考<wbr>資料</span></h2>');
+  });
+
+  it('先在標點換行，編號、引號、括號跟著自己的那一段', () => {
+    expect(phrases('四、它憑什麼敢丟掉路由層？因為瓶頸換了')).toEqual(['四、它憑什麼敢丟掉路由層？', '因為瓶頸換了']);
+    expect(phrases('坑 3：GitHub Actions 觸發分支錯誤（最大的坑！）')).toEqual(['坑 3：', 'GitHub Actions 觸發分支錯誤', '（最大的坑！）']);
+    expect(phrases('放手那端:什麼時候可以「給它全部權限,幹到底」')).toEqual(['放手那端:', '什麼時候可以「給它全部權限,幹到底」']);
+    expect(phrases('1. 離散化動作空間 (Action Space Discretization)')).toEqual(['1. 離散化動作空間 ', '(Action Space Discretization)']);
+    expect(phrases('比例 1:1 與 10,000 筆')).toHaveLength(1);
+    expect(headingHtml('<strong>（內容農場，請正視）</strong>')).toBe('<strong><span>（內容農場，</span><span>請正視）</span></strong>');
+    expect(headingHtml('1. 核心層 (<code>core/</code>)')).toBe('<span>1. 核心層 </span><span>(<code>core/</code>)</span>');
+  });
+
+  it('段裡面只在詞與詞之間折，技術詞、數字與虛詞不落單', () => {
+    expect(chunks('它憑什麼敢丟掉路由層')).toEqual(['它憑什麼', '敢丟掉', '路由層']);
+    expect(chunks('子代理與平行化')).toEqual(['子代理', '與平行化']);
+    expect(breakable('不等於完全彈性碰撞')).toBe('不等於<wbr>完全<wbr>彈性碰撞');
+    expect(breakable('怎麼讓「自動出兵」變得有得玩')).toContain('「自動出兵」');
+    expect(breakable('所謂的「免費」與「在地端」')).toContain('<span class="keep">與「在地端」</span>');
+    expect(breakable('用 2008 年的成績單')).toBe('<span class="keep">用 2008 年的</span><wbr>成績單');
+    expect(breakable('選擇 Phaser 3')).toContain('<span class="keep">Phaser 3</span>');
+
+    // 所有標題裡，沒有任何一處會折出單獨一個字的行，也不會用虛詞開頭
+    const all = [...posts.map((p) => p.title), ...headings.map((h) => h.html.replace(/<[^>]+>/g, ''))];
+    const pieces = all.flatMap((t) => t.match(/[\u4e00-\u9fff]{3,}/g) ?? []).map((run) => chunks(run).join('｜'));
+    expect(pieces.filter((p) => /｜[的了嗎呢著]|(^|｜).(｜|$)/.test(p))).toEqual([]);
   });
 });
 
@@ -64,6 +97,21 @@ describe('卷', () => {
         if (lead) expect(marks.some((m) => lead.includes(m)), slug).toBe(true);
       });
     }
+  });
+});
+
+describe('翻到下一篇', () => {
+  // 只看順序：檔名排序就當作日期排序，卷裡的篇章刻意打散
+  const order = inReadingOrder(posts.map((p) => ({ id: p.slug })).reverse()).map((p) => p.id);
+
+  it('41 篇各出現一次', () => {
+    expect(order).toHaveLength(posts.length);
+    expect(new Set(order).size).toBe(posts.length);
+  });
+
+  it('同一卷後面還有的，下一篇就是它；整理時歸在一起的卷也一樣', () => {
+    for (const { slugs } of volumes) slugs.forEach((slug, i) => i && expect(order[order.indexOf(slugs[i - 1]!) + 1]).toBe(slug));
+    expect(order[order.indexOf('stairs-ai-failure') + 1]).toBe('stairs-rl-success');
   });
 });
 

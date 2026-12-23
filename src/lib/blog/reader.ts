@@ -160,7 +160,9 @@ function bookmark(page: HTMLElement, jump: () => void, chapter: string) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'bookmark no-print';
-  b.textContent = chapter ? `上次讀到「${chapter}」` : '接著上次的地方讀';
+  const label = document.createElement('span');
+  label.textContent = chapter ? `上次讀到「${chapter}」` : '接著上次的地方讀';
+  b.append(label);
   b.addEventListener('click', jump);
   page.querySelector('.meta')!.append(b);
 }
