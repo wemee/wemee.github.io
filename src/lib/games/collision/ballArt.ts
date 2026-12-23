@@ -178,3 +178,36 @@ export function drawBall(ctx: Ctx, ball: Pick<Ball, 'x' | 'y' | 'r' | 'material'
   ctx.fillRect(x - away - r * 1.2, y + away - r * 1.2, r * 2.4, r * 2.4);
   ctx.drawImage(sprite(material, r, dpr), x - r - 1, y - r - 1 - lift * 0.4, r * 2 + 2, r * 2 + 2);
 }
+
+/* ---------------- 火花 ---------------- */
+
+export interface Spark {
+  x: number;
+  y: number;
+  size: number;
+  /** 還會亮幾秒 */
+  left: number;
+}
+
+const SPARK_LIFE = 0.12;
+const MAX_SPARKS = 12;
+/** 火花最大半徑 18，隔這麼遠就不會連成一條 */
+const SPARK_GAP = 28;
+
+/** 火花是加亮疊上去的。球擠在一起時一步能撞上百下，同一個地方只亮一個，不然會疊成一條白光把球蓋掉 */
+export function spark(sparks: Spark[], x: number, y: number, size: number) {
+  if (sparks.length >= MAX_SPARKS || sparks.some((s) => Math.hypot(s.x - x, s.y - y) < SPARK_GAP)) return;
+  sparks.push({ x, y, size, left: SPARK_LIFE });
+}
+
+export function drawSparks(ctx: Ctx, sparks: Spark[]) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const { x, y, size, left } of sparks) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+    glow.addColorStop(0, `rgba(255,232,170,${(0.9 * left) / SPARK_LIFE})`);
+    glow.addColorStop(1, 'rgba(255,180,60,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - size, y - size, size * 2, size * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}

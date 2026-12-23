@@ -75,6 +75,26 @@ describe('鋼珠桌', () => {
     expect(hand.vx).toBe(600);
     expect(heavy.vx).toBeGreaterThan(600);
   });
+
+  it.each([1, 0.85, 0.5])('抓大鉛球把一堆球往牆角磨（彈性 %s）：不重疊、不出界，手也不會沒完沒了地加速', { timeout: 30_000 }, (bounce) => {
+    const [w, h] = [338, 470];
+    const table = new Table(w, h);
+    table.bounce = bounce;
+    const rng = createRng(2);
+    const big = table.add(169, 110, 80, 'lead')!;
+    for (let i = 0; i < 3000 && table.balls.length < 26; i++) table.add(rng.range(0, w), rng.range(200, h), rng.range(9, 26), 'steel');
+    table.held = big;
+    for (let i = 0; i < 90; i++) {
+      big.vx = (169 + 85 * Math.sin(i / 9) - big.x) * 30;
+      big.vy = (Math.min(110 + i * 14, h - big.r) - big.y) * 30;
+      const { x, y } = big;
+      const hits = table.step(1 / 60);
+      expect(hits.length).toBeLessThanOrEqual(400);
+      expect(Math.hypot(big.x - x, big.y - y)).toBeLessThan(100);
+      expect(overlap(table)).toBeLessThan(1e-6);
+      for (const b of table.balls) expect(Math.hypot(b.vx, b.vy)).toBeLessThan(2600.001);
+    }
+  });
 });
 
 it('半徑 3 公分的鋼珠大約 0.89 公斤', () => {

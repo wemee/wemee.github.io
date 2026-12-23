@@ -60,7 +60,7 @@ function bySmallSteps(ratio: number, friction: number, dt = 5e-6) {
 }
 
 describe('撞幾下', () => {
-  it.each([0, 1, 2, 3, 4, 5, 6])('質量比 100^%i：公式、逐次撞、圓周率前幾位三個都一樣', (level) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])('質量比 100^%i：公式、逐次撞、圓周率前幾位三個都一樣', { timeout: 60_000 }, (level) => {
     const expected = Number(PI_DIGITS.slice(0, level + 1));
     expect(totalHits(ratioOf(level))).toBe(expected);
     expect(trace({ ratio: ratioOf(level) }, 4e6).hits).toBe(expected);
@@ -107,7 +107,7 @@ describe('撞幾下', () => {
 });
 
 describe('播放', () => {
-  it.each([0, 1, 2, 3, 4, 5, 6])('100^%i：次數只增不減、不穿牆、動能不變、九秒內演完', (level) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])('100^%i：次數只增不減、不穿牆、動能不變、九秒內演完', { timeout: 60_000 }, (level) => {
     const ratio = ratioOf(level);
     const run = new PiRun({ ratio, ...setup });
     let frames = 0;

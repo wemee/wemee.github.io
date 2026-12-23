@@ -35,7 +35,9 @@ export const massOf = (r: number, material: Material) => ((4 / 3) * Math.PI * r 
 export const MAX_BALLS = 60;
 /** 一步裡撞超過這麼多次，表示一堆球黏在一起互相磨，後面的改成完全彈性，才不會算不完 */
 const CROWDED = 200;
-const GIVE_UP = 600;
+const GIVE_UP = 400;
+/** 手最快就這麼快；手在桌上推的時候，其他球也不會被擠得比這更快 */
+export const FASTEST = 2600;
 
 export class Table {
   balls: Ball[] = [];
@@ -43,6 +45,8 @@ export class Table {
   bounce = 1;
   /** 手上抓著的球：照手的速度走，撞到別人自己不會被推動 */
   held: Ball | null = null;
+  /** 正夾著球推不動：撞在手上的力氣被手吃掉，夾住的球才會安靜下來 */
+  private squeezed = false;
   private nextId = 1;
 
   constructor(
@@ -91,17 +95,40 @@ export class Table {
   }
 
   step(dt: number): Hit[] {
+    const { held } = this;
+    if (!held) return this.run(dt, GIVE_UP).hits;
+    const before = this.balls.map(({ x, y, vx, vy }) => ({ x, y, vx, vy }));
+    let { hits, done } = this.run(dt, CROWDED);
+    if (!done) {
+      // 球夾在手和牆中間，擠不下去了。硬推的話縫越小撞越快，沒有上限，所以這一步手不動
+      this.balls.forEach((b, i) => Object.assign(b, before[i]));
+      held.vx = held.vy = 0;
+      this.squeezed = true;
+      hits = this.run(dt, GIVE_UP).hits;
+      this.squeezed = false;
+    }
+    for (const b of this.balls) {
+      const slow = FASTEST / Math.hypot(b.vx, b.vy);
+      if (slow < 1) {
+        b.vx *= slow;
+        b.vy *= slow;
+      }
+    }
+    return hits;
+  }
+
+  /** 撞滿 limit 次還沒走完就停在那裡：少走一點點時間看不出來，硬走完球會疊在一起、跑到桌子外面 */
+  private run(dt: number, limit: number): { hits: Hit[]; done: boolean } {
     const hits: Hit[] = [];
     let left = dt;
-    for (let n = 0; n < GIVE_UP; n++) {
+    while (hits.length < limit) {
       const next = this.soonest(left);
       this.move(next ? next.t : left);
-      if (!next) return hits;
+      if (!next) return { hits, done: true };
       left -= next.t;
-      hits.push(this.bump(next.a, next.b, next.nx, next.ny, n > CROWDED ? 1 : this.bounce));
+      hits.push(this.bump(next.a, next.b, next.nx, next.ny, hits.length > CROWDED ? 1 : this.bounce));
     }
-    this.move(left);
-    return hits;
+    return { hits, done: false };
   }
 
   private move(t: number) {
@@ -145,6 +172,7 @@ export class Table {
     const speed = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
     const ia = a === this.held ? 0 : 1 / a.mass;
     const ib = b === this.held ? 0 : 1 / b.mass;
+    if (this.squeezed && (!ia || !ib)) bounce = Math.min(bounce, 0.3);
     const push = ((1 + bounce) * speed) / (ia + ib);
     a.vx -= push * ia * nx;
     a.vy -= push * ia * ny;
