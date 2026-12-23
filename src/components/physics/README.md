@@ -92,7 +92,7 @@ import Scope from '@/components/physics/Scope.astro';
 |---|---|
 | `workId` | `works.ts` 的 id。編號、大標題、上一台／下一台都從這裡來 |
 | `title` `description` | 搜尋結果上的字。舊頁有的照抄，不要改 |
-| `odd` | 開場的怪事，一句話，會壓成紅色標籤帶。桌機一行約 22 字。說哪裡怪就好，答案留給儀器 |
+| `odd` | 開場的怪事，一句話，會壓成紅色標籤帶。桌機一行約 22 字，手機一行約 14 字；會先斷在標點後面，每一句 14 字以內最好看。說哪裡怪就好，答案留給儀器 |
 | `name` | 頁面上的大標題，不給就用 `works.ts` 的 |
 | `same` | 同一件事在數學區叫什麼：`[{ id, why }]`。舊頁連去哪裡就要留著，見最下面的表 |
 | `math` | 有 KaTeX 就開 |
@@ -115,7 +115,7 @@ slot：預設是桌面；`formula` 是鎖在桌子下面的銘牌（式子和一
 const temp = knob('temp', (v) => …);   // temp.value、temp.disabled
 ```
 抓邊緣是轉、抓中間往上推；滾輪要先點過才吃；方向鍵一格、PageUp／PageDown 一大格、Home／End 到底。
-`marks` 不給會自己挑。`color`：black、red、grey、blue。一顆連刻度約佔 `size + 50` 寬，手機上 `size` 至少 76，所以一排放兩顆。
+`marks` 不給會自己挑。`bare` 是只剩旋鈕與刻度線的小顆版，名字自己刻在旁邊（首頁那幾台就是）。`color`：black、red、grey、blue。一顆連刻度約佔 `size + 50` 寬，手機上 `size` 至少 76，所以一排放兩顆。
 
 ### Toggle 撥桿、PushButton 按鍵、Lamp 指示燈
 
@@ -150,6 +150,8 @@ crt.range([0, 5], [-1, 1]);  crt.wipe(); // 換座標、擦掉餘輝
 - 座標是你自己的單位。要直接畫 canvas 就用 `beam.g`、`beam.px(x)`、`beam.py(y)`。
 - `persist` 是餘輝剩一成要幾秒，0 就是每一幀清乾淨。
 - 物理要自己照 `dt` 往前推。螢幕離開畫面會自動停，`dt` 不會暴衝。
+- `beam.text` 靠邊時會自己往裡讓 14px，圓螢幕也不會切到字；字底下有一圈玻璃色，壓到線也讀得出來。
+  直接用 `beam.g` 寫字就要自己顧，算位置可以用 `glass.ts` 的 `keepInside`。
 - 滑鼠樣式的互動（拖一顆球）用 kit 的 `onDrag(crt.el, …)`。
 
 ### 讓訪客用手指下注
@@ -158,18 +160,20 @@ crt.range([0, 5], [-1, 1]);  crt.wipe(); // 換座標、擦掉餘輝
 const line = crt.sketch({ onChange: () => game.arm() });              // 畫一條線：line.values、line.locked、line.clear()
 const flag = crt.marker({ step: 0.1, onChange: () => game.arm() });   // 插一支旗：flag.at
 ```
+從螢幕的框上開始拖也接得到；「我猜」和旗子的字會自己躲開線、圓框與邊緣，不用管位置。
 猜的一律是橘黃色（`GUESS`），量到的是綠色，全區一致。量的時候記得 `line.locked = true`，手機才能從螢幕上往下捲。
 
 ### Bet 先下注再量
 
 流程是固定的：問 → 猜好了按鍵亮起來 → 量 → 一句話 → 再賭一次。
+`<Bet>` 裡面放的旋鈕會和按鍵並排，手機上螢幕、旋鈕、按鍵才擠得進同一個畫面；在螢幕上畫的就什麼都不用放。
 
 ```ts
 const game = bet('bet', {
   guess: () => line.values,          // 還沒猜回 null
   measure: async (guess) => truth,   // 真的去跑，讓人看著它長出來，3～6 秒最好
   verdict: (guess, truth) => '…',    // 按「不猜，直接量」時 guess 是 null
-  reset: () => line.clear(),         // 不給就只能賭一次
+  reset: () => line.clear(),         // 不給就只能賭一次。清完 guess() 還有值（旋鈕停在那裡）就直接能再量
 });
 ```
 `compare(guess, truth)` 回 `{ off, alike, worst }`：差多少、像不像、差最多在哪裡。
@@ -192,7 +196,8 @@ paper.chart(values, { label: '落點' });       // 一小段曲線
 
 ## 字和顏色
 
-- 刻在面板上的字用 `class="ph-engraved"`，標籤帶用 `ph-tape`（加 `black` 或 `blue` 換色；字要包在 `<span>` 裡），數字用 `ph-num`，凹槽用 `ph-recess`，內文裡的連結用 `ph-link`。
+- 刻在面板上的字用 `class="ph-engraved"`，標籤帶用 `ph-tape`（加 `black` 或 `blue` 換色；字要包在 `<span>` 裡，會折行的句子再包一層
+  `<Phrases text="…" />`：先斷在標點後面，一句太長才斷在詞和詞之間），數字用 `ph-num`，凹槽用 `ph-recess`，內文裡的連結用 `ph-link`。
 - 顏色一律用 `--ph-*` 變數。紅色只給「按下去會發生大事」和標籤帶。
 - 陰影是硬邊的，光從左上來。不要加模糊的大陰影、霓虹光、漸層按鈕。
 

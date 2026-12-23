@@ -7,6 +7,7 @@
  *   </Bet>
  * 裡面的 slot 放用來下注的東西（旋鈕、按鍵）；在螢幕上畫的就不用放。
  */
+import Phrases from './Phrases.astro';
 import PushButton from './PushButton.astro';
 
 interface Props {
@@ -25,12 +26,15 @@ interface Props {
 const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Astro.props;
 ---
 <section class:list={['ph-bet', className]} id={id} data-state="ask" aria-labelledby={`${id}-ask`} {...rest}>
-  <p class="ask"><span class="ph-tape black" id={`${id}-ask`}>{ask}</span></p>
+  <p class="ask"><span class="ph-tape black" id={`${id}-ask`}><Phrases text={ask} /></span></p>
   <p class="how">{how}</p>
-  <slot />
-  <div class="acts">
-    <PushButton id={`${id}-go`} kind="go" disabled>{go}</PushButton>
-    {skip && <button type="button" class="skip" data-skip>不猜，直接量</button>}
+  {/* 下注的東西和按鍵並排：手機上螢幕、旋鈕、按鍵才擠得進同一個畫面 */}
+  <div class="stake">
+    <slot />
+    <div class="acts">
+      <PushButton id={`${id}-go`} kind="go" disabled>{go}</PushButton>
+      {skip && <button type="button" class="skip" data-skip>不猜，直接量</button>}
+    </div>
   </div>
   <p class="told" aria-live="polite" data-told></p>
 </section>
@@ -40,7 +44,11 @@ const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Ast
   .ask { font-size: clamp(18px, 1.7vw, 22px); text-wrap: balance; }
   .ask span { letter-spacing: 0.06em; }
   .how { font-size: 15px; line-height: 1.6; }
-  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+  .stake { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(12px, 2vw, 26px); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+  /* 旁邊有旋鈕時按鍵自己站成一直排 */
+  .acts:not(:first-child) { flex-direction: column; align-items: flex-start; }
+  .acts:not(:first-child) :global(.go) { padding-inline: 20px; }
   .skip { min-height: 44px; padding: 0 6px; border: 0; background: none; font-size: 15px; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
   .skip:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
   /* 結果印在一張從縫裡吐出來的紙條上 */
@@ -61,6 +69,5 @@ const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Ast
   }
   [data-state='told'] .told { max-height: 260px; padding-block: 15px 13px; visibility: visible; }
   [data-state='running'] .skip, [data-state='told'] .skip { display: none; }
-  [data-state='told'] .how { display: none; }
   @media (prefers-reduced-motion: reduce) { .told { transition: none; } }
 </style>

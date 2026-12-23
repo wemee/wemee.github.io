@@ -56,6 +56,8 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
   onDrag(el, {
     start(p) {
       if (knobApi.disabled) return false;
+      // 焦點要拿過來滾輪才會動，但用手抓的不必畫焦點框，會蓋掉刻度
+      el.dataset.held = '';
       el.focus({ preventScroll: true });
       ratio = ratioOf(range, value);
       const w = where(p);
@@ -101,8 +103,10 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
     };
     if (!act[event.key]) return;
     event.preventDefault();
+    delete el.dataset.held;
     act[event.key]();
   });
+  el.addEventListener('blur', () => delete el.dataset.held);
 
   const knobApi: Knob = {
     el,

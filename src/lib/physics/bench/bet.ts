@@ -17,7 +17,7 @@ export interface BetOptions<G, T> {
   guess(): G | null;
   measure(guess: G | null): T | Promise<T>;
   verdict(guess: G | null, truth: T): string;
-  /** 按「再賭一次」時清掉畫面。不給就沒有第二次，按鍵停在「量完了」 */
+  /** 按「再賭一次」時清掉畫面。清完 guess() 還有值（旋鈕停在那裡）就直接可以再量；不給就沒有第二次，按鍵停在「量完了」 */
   reset?(): void;
   onState?(state: BetState): void;
 }
@@ -48,7 +48,8 @@ export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T
   };
   const again = () => {
     options.reset?.();
-    set('ask');
+    // 線會被擦掉，旋鈕還停在上次的位置；手上已經有猜測就直接能按，不必叫人再轉一下
+    set(options.guess() === null ? 'ask' : 'armed');
   };
   skip?.addEventListener('click', () => run(null));
 

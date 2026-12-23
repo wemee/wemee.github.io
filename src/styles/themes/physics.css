@@ -72,9 +72,13 @@ body { background: var(--ph-putty); }
   font-weight: 700;
   line-height: 2;
   letter-spacing: 0.1em;
+  /* 標籤只在標點後面折行；太長時由 Phrases.astro 放的 <wbr> 決定，最後才准硬折 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   text-shadow: 0 0 1px rgb(255 255 255 / 0.9), 0 0.06em 0 rgb(0 0 0 / 0.38);
   box-shadow: 0 1px 0 rgb(0 0 0 / 0.35), 1px 3px 0 rgb(0 0 0 / 0.13);
 }
+.ph-phrases { word-break: keep-all; overflow-wrap: anywhere; }
 .ph-tape.black { --tape: #211f1c; }
 .ph-tape.blue { --tape: #234f74; }
 

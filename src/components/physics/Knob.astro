@@ -13,20 +13,22 @@ interface Props extends KnobRange {
   unit?: string;
   /** 刻度上要標數字的位置；不給就自己挑頭、尾與中間。給物件可以標字 */
   marks?: (number | { at: number; text: string })[];
-  /** cap 的直徑，CSS px */
-  size?: number;
+  /** cap 的直徑：CSS px，或任何 CSS 長度 */
+  size?: number | string;
   color?: 'black' | 'red' | 'grey' | 'blue';
   /** 下面要不要顯示數值窗 */
   readout?: boolean;
+  /** 只剩旋鈕與刻度線，名字和數值不刻出來（旁邊已經有字時），報讀仍然有 */
+  bare?: boolean;
   /** 數值窗顯示幾位小數；不給就照 step */
   digits?: number;
   class?: string;
 }
 
-const { id, label, min, max, step, scale, value, unit = '', marks, size = 76, color = 'black', readout = true, digits, class: className } = Astro.props;
+const { id, label, min, max, step, scale, value, unit = '', marks, size = 76, color = 'black', bare = false, readout = !bare, digits, class: className } = Astro.props;
 const range = { min, max, step, scale };
 const decimals = digits ?? (String(step).split('.')[1]?.length ?? 0);
-const { minor, major } = ticksOf(range, marks);
+const { minor, major } = ticksOf(range, bare ? [] : marks);
 
 // 外框以 cap 半徑 50 為單位，外圈留給刻度與刻字
 const at = (deg: number, r: number) => {
@@ -36,11 +38,11 @@ const at = (deg: number, r: number) => {
 // 防滑紋：24 個淺溝
 const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2 ? 49.5 : 46.5).join(' ')).join(' L');
 ---
-<div class:list={['ph-knob', color, className]} style={`--d:${size}px`} data-ph-knob={id}>
-  <span class="ph-engraved name" id={`${id}-label`}>{label}</span>
+<div class:list={['ph-knob', color, { bare }, className]} style={`--d:${typeof size === 'number' ? `${size}px` : size}`} data-ph-knob={id}>
+  <span class:list={['ph-engraved name', { sr: bare }]} id={`${id}-label`}>{label}</span>
   <div class="dial">
     <svg class="scale" viewBox="-92 -92 184 184" aria-hidden="true">
-      {minor.map((v) => { const [x1, y1] = at(angleOf(range, v), 58); const [x2, y2] = at(angleOf(range, v), 64); return <line x1={x1} y1={y1} x2={x2} y2={y2} />; })}
+      {minor.map((v) => { const [x1, y1] = at(angleOf(range, v), 58); const [x2, y2] = at(angleOf(range, v), bare ? 72 : 64); return <line x1={x1} y1={y1} x2={x2} y2={y2} />; })}
       {major.map(({ at: v, text }) => {
         const [x1, y1] = at(angleOf(range, v), 57);
         const [x2, y2] = at(angleOf(range, v), 67);
@@ -88,6 +90,9 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
   .scale line { stroke: var(--ph-ink); stroke-width: 1.6; }
   .scale .major { stroke-width: 3; }
   .scale text { fill: var(--ph-ink); font: 700 13px/1 var(--ph-num); text-anchor: middle; dominant-baseline: central; }
+  /* 小顆的線要粗一點才看得見 */
+  .bare .scale line { stroke-width: 5; }
+  .bare .line { stroke-width: 9; }
   .cap {
     position: relative;
     width: var(--d);
@@ -101,6 +106,7 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
   .cap::after { content: ''; position: absolute; inset: min(0px, calc((var(--d) - 48px) / 2)); border-radius: 50%; }
   .cap:active { cursor: grabbing; }
   .cap:focus-visible { outline: 3px solid var(--ph-ink); outline-offset: 4px; }
+  .cap[data-held]:focus-visible { outline: none; }
   .cap svg { width: 112%; max-width: none; margin: -6%; overflow: visible; }
   .foot { fill: rgb(0 0 0 / 0.3); }
   .skirt { fill: var(--body); }

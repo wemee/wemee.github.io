@@ -10,9 +10,11 @@ import { onDrag } from '@/lib/kit/input';
 import { createLoop, type Loop } from '@/lib/kit/loop';
 import { damp, reducedMotion } from '@/lib/kit/juice';
 import { find } from './dom';
+import { curveLabelSpot, flagSpot, keepInside, type Glass } from './glass';
 import { BEAM, GLASS, GUESS, glowDot, glowStroke, graticule, tube } from './phosphor';
 
 type Range = [number, number];
+const MONO = "'B612 Mono', ui-monospace, Menlo, 'PingFang TC', 'Microsoft JhengHei', monospace";
 type Curve = ArrayLike<number>;
 
 export interface TraceStyle {
@@ -39,8 +41,8 @@ export interface Beam {
   segment(x1: number, y1: number, x2: number, y2: number, style?: TraceStyle): void;
   /** r 是 CSS px */
   dot(x: number, y: number, r?: number, style?: TraceStyle): void;
-  /** 螢幕上的字。anchor 是字的哪一邊對準 x */
-  text(text: string, x: number, y: number, style?: { color?: string; size?: number; anchor?: CanvasTextAlign }): void;
+  /** 螢幕上的字。anchor 是字的哪一邊對準 x。靠邊時會自己往裡讓，不會被圓框切到；x、y 在螢幕外就不管它 */
+  text(text: string, x: number, y: number, style?: { color?: string; /** CSS px，不給就照螢幕寬度 */ size?: number; anchor?: CanvasTextAlign }): void;
 }
 
 export interface ScopeOptions {
@@ -121,6 +123,19 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
   };
   resize();
 
+  const glass = (): Glass => ({ w: view.width, h: view.height, round: el.dataset.shape === 'round' });
+  /** 螢幕上的字多大：手機 14px，寬螢幕跟著放大一點 */
+  const fontSize = () => Math.min(20, Math.max(14, view.width / 45));
+  /** 字底下先描一圈玻璃的顏色，壓到線也讀得出來 */
+  const write = (g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) => {
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = GLASS;
+    g.strokeText(text, x, y);
+    g.fillStyle = color;
+    g.fillText(text, x, y);
+  };
+
   const px = (x: number) => ((x - x0) / (x1 - x0)) * view.width;
   const py = (y: number) => (1 - (y - y0) / (y1 - y0)) * view.height;
   const beamOn = (g: CanvasRenderingContext2D): Beam => {
@@ -165,12 +180,16 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
         g.restore();
       },
       text(text, x, y, s = {}) {
+        const size = s.size ?? fontSize();
+        const anchor = s.anchor ?? 'left';
         g.save();
-        g.fillStyle = s.color ?? BEAM;
-        g.font = `${s.size ?? 14}px 'B612 Mono', ui-monospace, Menlo, 'PingFang TC', 'Microsoft JhengHei', monospace`;
-        g.textAlign = s.anchor ?? 'left';
+        g.font = `${size}px ${MONO}`;
         g.textBaseline = 'middle';
-        g.fillText(text, px(x), py(y));
+        const w = g.measureText(text).width;
+        let at = { x: px(x) - (anchor === 'center' ? w / 2 : anchor === 'right' || anchor === 'end' ? w : 0), y: py(y) - size * 0.6, w, h: size * 1.2 };
+        const seen = px(x) >= 0 && px(x) <= view.width && py(y) >= 0 && py(y) <= view.height;
+        if (seen) at = keepInside(glass(), at);
+        write(g, text, at.x, at.y + size * 0.6, s.color ?? BEAM);
         g.restore();
       },
     };
@@ -186,12 +205,19 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
     g.restore();
   };
   const trace = (dt: number) => {
-    // 8 位元的顏色淡太少會卡在同一個數字，留下擦不掉的鬼影，所以攢到一成才淡一次
+    // 8 位元的顏色淡太少會卡在同一個數字，所以攢到一成才淡一次；最後幾階還是會因為四捨五入卡住，
+    // 再整片扣掉 1 階（先墊到 1 再減 1，不會變成負的），才不會留下擦不掉的鬼影
     owedFade += dt;
     const amount = persist > 0 ? 1 - 0.1 ** (owedFade / persist) : 1;
     if (amount >= 0.1) {
       owedFade = 0;
       black(tg, amount);
+      for (const op of ['lighten', 'difference'] as const) {
+        tg.globalCompositeOperation = op;
+        tg.fillStyle = '#010101';
+        tg.fillRect(0, 0, trail.width, trail.height);
+      }
+      tg.globalCompositeOperation = 'source-over';
     }
     black(ng, 1);
     for (const paint of paints) paint(beam, dt);
@@ -226,6 +252,11 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
   });
   loop.start();
 
+  /** 手指要從螢幕最左邊畫起，常常落在框上，所以框也接得到；座標會收進螢幕裡 */
+  const grip = el.closest<HTMLElement>('.bezel') ?? el;
+  /** 正在用鍵盤操作才畫游標 */
+  let keyed = false;
+  grip.addEventListener('pointerdown', () => (keyed = false));
   /** 拖曳與方向鍵共用：焦點在螢幕上時才吃按鍵 */
   const arrows = (hint: string, move: (dx: number, dy: number, big: boolean) => void, active: () => boolean) => {
     el.tabIndex = 0;
@@ -235,6 +266,7 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
       const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
       if (!by || !active()) return;
       event.preventDefault();
+      keyed = true;
       move(by[0], by[1], event.shiftKey);
     });
   };
@@ -284,7 +316,7 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
         last = { i, y: v };
         cursor = i;
       };
-      onDrag(el, {
+      onDrag(grip, {
         point: view.point,
         start(p) {
           if (locked || !on) return false;
@@ -311,18 +343,21 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
           onChange?.(values);
         }
       }, () => !locked && on);
-      let seen = 0;
+      // 名字跟著線走，但不壓在線上；線一變它就滑到新的位置
+      let spot: { x: number; y: number } | null = null;
       overlays.push((beam, dt) => {
-        seen += dt;
-        if (!values) return;
+        if (!values) return void (spot = null);
         beam.line(values, { color: GUESS, width: 2.6 });
-        const peak = values.reduce((best, v, i) => (v > values![best] ? i : best), 0);
-        const at = x0 + ((x1 - x0) * peak) / (points - 1);
-        beam.g.save();
-        beam.g.translate(0, py(values[peak]) < 30 ? 20 : -16);
-        beam.text(name, at, values[peak], { color: GUESS, anchor: px(at) > view.width - 60 ? 'right' : px(at) < 60 ? 'left' : 'center' });
-        beam.g.restore();
-        if (document.activeElement === el && !locked) beam.dot(x0 + ((x1 - x0) * cursor) / (points - 1), values[cursor], 5, { color: '#fff' });
+        const { g } = beam;
+        g.save();
+        const size = fontSize();
+        g.font = `700 ${size}px ${MONO}`;
+        g.textBaseline = 'middle';
+        const to = curveLabelSpot(glass(), values.map(py), g.measureText(name).width, size * 1.3);
+        spot = spot && dt > 0 ? { x: damp(spot.x, to.x, 14, dt), y: damp(spot.y, to.y, 14, dt) } : to;
+        write(g, name, spot.x, spot.y + size * 0.65, GUESS);
+        g.restore();
+        if (keyed && document.activeElement === el && !locked) beam.dot(x0 + ((x1 - x0) * cursor) / (points - 1), values[cursor], 5, { color: '#fff' });
       });
       return {
         get values() { return values; },
@@ -341,7 +376,7 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
         if (at === null) shown = v;
         at = v;
       };
-      onDrag(el, {
+      onDrag(grip, {
         point: view.point,
         start(p) {
           if (locked || !on) return false;
@@ -357,18 +392,27 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
       overlays.push((beam, dt) => {
         if (at === null) return;
         shown = damp(shown, at, 22, dt);
-        const right = px(shown) > view.width - 110;
         beam.segment(shown, y0, shown, y1, { color: GUESS, width: 2 });
         const { g } = beam;
         g.save();
-        g.fillStyle = GUESS;
-        g.font = "700 14px 'B612 Mono', ui-monospace, 'PingFang TC', 'Microsoft JhengHei', monospace";
-        const w = g.measureText(name).width + 18;
-        const x = px(shown);
-        g.fillRect(right ? x - w : x, 10, w, 26);
-        g.fillStyle = '#1d1400';
+        const size = fontSize();
+        g.font = `700 ${size}px ${MONO}`;
         g.textBaseline = 'middle';
-        g.fillText(name, (right ? x - w : x) + 9, 24);
+        const pole = px(shown);
+        const flag = flagSpot(glass(), pole, g.measureText(name).width + 18, size + 12);
+        g.fillStyle = GUESS;
+        g.beginPath();
+        g.rect(flag.x, flag.y, flag.w, flag.h);
+        // 桿子太靠邊時旗面往裡讓，中間用一個尖角連著，看得出指哪裡
+        const near = pole < flag.x ? flag.x : pole > flag.x + flag.w ? flag.x + flag.w : null;
+        if (near !== null) {
+          g.moveTo(near, flag.y + 4);
+          g.lineTo(pole, flag.y + flag.h / 2);
+          g.lineTo(near, flag.y + flag.h - 4);
+        }
+        g.fill();
+        g.fillStyle = '#1d1400';
+        g.fillText(name, flag.x + 9, flag.y + flag.h / 2 + 1);
         g.restore();
       });
       return {

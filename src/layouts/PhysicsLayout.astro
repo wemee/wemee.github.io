@@ -11,6 +11,7 @@
  * 零件與範例在 src/components/physics/README.md。
  */
 import SiteShell from '@/layouts/SiteShell.astro';
+import Phrases from '@/components/physics/Phrases.astro';
 import PatchBay from '@/components/physics/PatchBay.astro';
 import { workById } from '@/data/works';
 import '@/styles/themes/physics.css';
@@ -54,7 +55,7 @@ const links = same.map(({ id, why }) => {
         <a href={workById(work.series)!.href} class="no ph-num" aria-label={`回${workById(work.series)!.title}`}>{work.order}</a>
         <h1>{name ?? work.title}</h1>
       </div>
-      <p class="odd"><span class="ph-tape">{odd}</span></p>
+      <p class="odd"><span class="ph-tape"><Phrases text={odd} /></span></p>
       <button type="button" class="mute" id="ph-mute"><span class="ph-lamp-dot" aria-hidden="true"></span>聲音</button>
     </header>
     <div class="table"><slot /></div>

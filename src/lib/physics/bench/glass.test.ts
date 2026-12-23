@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { curveLabelSpot, fits, flagSpot, INSET, keepInside, type Glass } from './glass';
+
+const GLASSES: [string, Glass][] = [
+  ['桌機圓螢幕', { w: 225, h: 225, round: true }],
+  ['小圓螢幕', { w: 170, h: 170, round: true }],
+  ['橢圓螢幕', { w: 340, h: 220, round: true }],
+  ['手機扁螢幕', { w: 294, h: 126, round: false }],
+  ['桌機方螢幕', { w: 640, h: 400, round: false }],
+];
+
+describe.each(GLASSES)('%s 上的字不會被切掉', (_, glass) => {
+  it('旗子插在哪都讀得完整，而且看得出是哪一支桿子的', () => {
+    for (let f = 0; f <= 1.0001; f += 0.01) {
+      const flag = flagSpot(glass, f * glass.w, 78, 26);
+      expect(fits(glass, flag)).toBe(true);
+      const away = Math.max(flag.x - f * glass.w, f * glass.w - flag.x - flag.w, 0);
+      expect(away).toBeLessThan(INSET + 8);
+    }
+  });
+
+  it('任何角落的字都會被推回玻璃裡', () => {
+    for (const x of [-20, 0, 40, glass.w - 30, glass.w]) {
+      for (const y of [-20, 0, 60, glass.h - 10, glass.h]) expect(fits(glass, keepInside(glass, { x, y, w: 48, h: 16 }))).toBe(true);
+    }
+  });
+
+  it('本來就放得下的不要動它', () => {
+    const box = { x: glass.w / 2 - 20, y: glass.h / 2, w: 40, h: 16 };
+    expect(keepInside(glass, box)).toEqual(box);
+  });
+});
+
+describe('曲線的名字', () => {
+  const crosses = (glass: Glass, ys: number[], box: { x: number; y: number; w: number; h: number }) =>
+    ys.some((y, i) => {
+      const x = (i / (ys.length - 1)) * glass.w;
+      return x > box.x && x < box.x + box.w && y > box.y - 3 && y < box.y + box.h + 3;
+    });
+  const shapes: [string, (t: number) => number][] = [
+    ['從左上往下掉', (t) => 0.08 + 0.84 * (1 - Math.exp(-3 * t))],
+    ['從左下往上爬', (t) => 0.95 - 0.9 * t],
+    ['中間一座山', (t) => 0.95 - 0.9 * Math.exp(-(((t - 0.5) / 0.14) ** 2))],
+    ['貼著頂', () => 0.02],
+    ['貼著底', () => 0.98],
+    ['來回晃', (t) => 0.5 + 0.4 * Math.sin(t * 12)],
+  ];
+  it.each(shapes)('%s：整塊在玻璃裡，沒有壓在線上', (_, f) => {
+    const glass = { w: 294, h: 180, round: false };
+    const ys = Array.from({ length: 96 }, (_, i) => f(i / 95) * glass.h);
+    const box = curveLabelSpot(glass, ys, 28, 16);
+    expect(fits(glass, box)).toBe(true);
+    expect(crosses(glass, ys, box)).toBe(false);
+  });
+});

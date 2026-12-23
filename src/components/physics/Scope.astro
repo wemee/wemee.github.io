@@ -18,7 +18,7 @@ interface Props {
 const { id, label, shape = 'rect', ratio = shape === 'round' ? '1' : '5 / 4', caption, class: className, ...rest } = Astro.props;
 ---
 <figure class:list={['ph-scope', shape, className]} {...rest}>
-  <div class="bezel"><div class="tube" id={id} role="img" aria-label={label} style={`aspect-ratio:${ratio}`}></div></div>
+  <div class="bezel"><div class="tube" id={id} data-shape={shape} role="img" aria-label={label} style={`aspect-ratio:${ratio}`}></div></div>
   {caption && <figcaption class="ph-engraved">{caption}</figcaption>}
 </figure>
 
