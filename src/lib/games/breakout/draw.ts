@@ -157,7 +157,7 @@ export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false, shake = { 
     const t = n.age / n.life;
     const grow = t < 0.1 ? lerp(0.6, NOTE_GROW, t * 10) : Math.max(1, NOTE_GROW - (t - 0.1) * 0.6);
     ctx.save();
-    ctx.translate(n.x, n.y);
+    ctx.translate(n.x, n.y + core.drop);
     ctx.rotate(n.turn);
     ctx.scale(grow, grow);
     ctx.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1;
@@ -169,7 +169,7 @@ export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false, shake = { 
     ctx.lineWidth = noteBorder(n.size);
     ctx.strokeStyle = look.gift;
     ctx.strokeText(n.text, 0, 0);
-    ctx.fillStyle = look.ball;
+    ctx.fillStyle = look.note;
     ctx.fillText(n.text, 0, 0);
     ctx.restore();
   }

@@ -8,6 +8,7 @@
  * 規則只有三條：球打到磚，那一小塊碎掉；跟紅色釘子斷了關係的磚整片垮下來；
  * 垮下來的磚用板子頂，會飛回去砸別的磚。
  */
+import { damp } from '@/lib/kit/juice';
 import { createRng, type Rng } from '@/lib/kit/rng';
 import type { Wall } from './wall';
 
@@ -21,6 +22,8 @@ export interface Field {
   ox: number;
   oy: number;
   cell: number;
+  /** 牆腳最低能壓到哪，再下去牆下面那行字就沒地方放了 */
+  lowest: number;
   paddleY: number;
   paddleW: number;
   ballR: number;
@@ -238,6 +241,11 @@ export class BreakoutCore {
   brickY(i: number): number {
     return this.field.oy + this.drop + this.wall.bricks[i].y * this.field.cell;
   }
+  /** 牆最多能往下壓多少 */
+  get maxDrop(): number {
+    const { lowest, oy, cell } = this.field;
+    return Math.max(0, lowest - oy - this.wall.rows * cell);
+  }
   private midX(i: number): number {
     return this.brickX(i) + (this.wall.bricks[i].w * this.field.cell) / 2;
   }
@@ -249,7 +257,7 @@ export class BreakoutCore {
     const sy = field.h / old.h;
     const size = field.cell / old.cell;
     this.field = field;
-    this.drop *= sy;
+    this.drop = Math.min(this.drop * sy, this.maxDrop);
     this.paddle.x *= sx;
     this.paddle.before = this.paddle.x;
     for (const o of [...this.balls, ...this.loose, ...this.gifts]) {
@@ -265,6 +273,8 @@ export class BreakoutCore {
 
   step(dt: number, input: Input = {}) {
     this.events = [];
+    // 分出勝負，主管就回他的位子，結果那行字也跟著退回原位
+    if (this.state !== 'play') this.drop = damp(this.drop, 0, 6, dt);
     if (this.state !== 'over') this.movePaddle(input.x, dt);
     if (this.state === 'clear') {
       // 過關的慢動作裡球還在飛，不要突然定住
@@ -626,8 +636,7 @@ export class BreakoutCore {
     const { bricks, links } = this.wall;
     const total = bricks.length;
     if (this.twist === 'lower') {
-      const limit = this.field.paddleY - (this.field.oy + this.wall.rows * this.field.cell) - this.field.h * 0.13;
-      this.drop = Math.min(Math.max(0, limit), this.drop + this.field.h * 0.0052 * dt);
+      this.drop = Math.min(this.maxDrop, this.drop + this.field.h * 0.0052 * dt);
     }
     if (this.twist === 'extend' && !this.extended && this.left < total * 0.42) {
       this.extended = true;

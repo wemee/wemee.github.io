@@ -15,6 +15,7 @@ export function fieldFor(w: number, h: number, glyphs: Mask[], keep?: Mask): { f
   const { mask, cell } = keep ? { mask: keep, cell: Math.min(room[0] / keep.w, room[1] / keep.h) } : fitText(glyphs, ...room);
   // 手機上三個字的牆很扁，往下放一點：上面空出來的地方，球鑽上去可以彈很久
   const spare = tall ? Math.max(0, h * 0.36 - mask.h * cell) * 0.4 : 0;
+  const paddleY = h - floor - (tall ? 74 : flat ? 38 : 56);
   const field: Field = {
     w,
     h: h - floor,
@@ -22,7 +23,9 @@ export function fieldFor(w: number, h: number, glyphs: Mask[], keep?: Mask): { f
     ox: (w - mask.w * cell) / 2,
     oy: BAR + (flat ? 18 : 34) + spare,
     cell,
-    paddleY: h - floor - (tall ? 74 : flat ? 38 : 56),
+    // 開打後那兩行字的高度：breakout.astro 的 .ask，手機的輸入框撐到 46 px，橫拿時字和框並排
+    lowest: paddleY - (tall ? 128 : flat ? 56 : 106),
+    paddleY,
     paddleW: tall ? Math.max(84, w * 0.25) : Math.max(120, Math.min(w * 0.125, h * 0.24)),
     ballR: Math.min(tall ? 9 : 13, Math.max(6, cell * 0.62)),
     speed: h * (tall ? 0.6 : 0.74),

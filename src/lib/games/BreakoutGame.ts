@@ -2,7 +2,7 @@
  * 打磚塊的瀏覽器那一層：版面、滑鼠／觸控／鍵盤、流程、聲音。
  * 規則在 breakout/core.ts，畫面在 breakout/scene.ts 與 draw.ts。
  */
-import { createKeys, createLoop, createShake, createStore, debug, fitCanvas, lerp, mountMuteButton, reducedMotion, share } from '@/lib/kit';
+import { createKeys, createLoop, createShake, createStore, damp, debug, fitCanvas, lerp, mountMuteButton, reducedMotion, share } from '@/lib/kit';
 import { createAutopilot } from './breakout/ai';
 import { BreakoutCore, LIVES, type GameEvent, type Twist } from './breakout/core';
 import { draw, noteFont } from './breakout/draw';
@@ -78,6 +78,8 @@ export class BreakoutGame {
   private ready = true;
   private nudge = 0;
   private byKey = false;
+  /** 牆下面那幾行字被壓低了多少，跟著 core.drop */
+  private sunk = 0;
   private wait = 0;
   private serveIn = Infinity;
   /** 等發球時那一行去掉「怎麼發」剩下的部分，球一出去就換成它 */
@@ -171,6 +173,7 @@ export class BreakoutGame {
         ctx.font = noteFont(size);
         return ctx.measureText(text).width;
       };
+      this.sunk = this.core.drop;
     }
 
     this.pilot = createAutopilot();
@@ -284,6 +287,9 @@ export class BreakoutGame {
     if (launch) this.serveIn = Infinity;
     core.step(dt, { x, launch: launch && aim !== null ? aim : launch });
     scene.plan = !byHand && this.mode !== 'done' ? this.pilot.plan : null;
+    if (this.calm && core.state !== 'play') core.drop = 0;
+    // 換一面牆時磚是飛過去的，字也不要用跳的
+    this.sunk = this.calm ? core.drop : damp(this.sunk, core.drop, 16, dt);
     scene.react(core.events);
     scene.update(dt);
     if (this.mode !== 'demo') this.sounds.react(core.events, core.field.w);
@@ -307,6 +313,7 @@ export class BreakoutGame {
     if (paused) this.warm = 0;
     this.loop.timeScale = paused ? 0 : (this.slow > 0 ? 0.22 : 1) * lerp(0.12, 1, this.warm ** 2);
 
+    this.placeAsk();
     this.shake.update(frame);
     view.clear();
     draw(view.ctx, scene, alpha, this.calm, this.shake);
@@ -426,7 +433,8 @@ export class BreakoutGame {
     this.say(day!.done, core.bestCollapse >= 12 ? `最大的一次垮了 ${core.bestCollapse} 塊。` : '');
     this.trip.day++;
     this.remember();
-    this.after = { in: 1.9, run: () => this.open() };
+    // 主管退回去的那一段字還在動，多留一點時間讀
+    this.after = { in: day!.twist === 'lower' ? 2.8 : 1.9, run: () => this.open() };
   }
 
   /** 示範打完了，同一面牆重來 */
@@ -812,6 +820,7 @@ export class BreakoutGame {
     } else {
       this.core.resize(fieldFor(width, height, this.glyphs, this.mask).field);
       this.scene.resized();
+      this.sunk = this.core.drop;
       this.want = undefined;
       this.layout();
     }
@@ -826,6 +835,15 @@ export class BreakoutGame {
     const over = this.mode === 'done' ? Math.max(0, bottom + this.ask.offsetHeight + 8 - field.h) : 0;
     this.ask.style.top = `${bottom - over}px`;
     this.ask.dataset.over = String(over > 0);
+  }
+
+  /** 牆會往下壓（主管），印在牆下面的字每一格都要跟著它，只在開場排一次會被磚蓋過去 */
+  private placeAsk() {
+    const { ask } = this;
+    const y = Math.round(this.sunk * devicePixelRatio) / devicePixelRatio;
+    const at = y ? `translateY(${y}px)` : '';
+    if (ask.style.transform !== at) ask.style.transform = at;
+    ask.dataset.front = String(this.core.state !== 'play');
   }
 
   private dashboard() {

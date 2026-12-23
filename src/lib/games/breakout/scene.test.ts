@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import page from '@/pages/game/breakout.astro?raw';
 import { createAutopilot } from './ai';
 import { BreakoutCore, type Twist } from './core';
 import { fieldFor } from './field';
@@ -61,5 +62,41 @@ describe('貼紙', () => {
           expect(note.x + half).toBeLessThanOrEqual(w);
           expect(note.size).toBeGreaterThan(20);
         }
+  });
+
+  it.each(SCREENS)('%i×%i 垮在牆腳也不會蓋到牆下面那行字，牆往下壓就跟著走', (...size) => {
+    const { core, scene } = start('主管', size, 'lower');
+    const { field, wall } = core;
+    core.drop = 40;
+    const foot = field.oy + core.drop + wall.rows * field.cell;
+    for (const count of [8, 53, 140]) {
+      scene.notes = [];
+      scene.react([{ type: 'collapse', count, x: field.w * 0.7, y: foot - 5, w: field.w }]);
+      const [note] = scene.notes;
+      const tilt = Math.abs(Math.sin(note.turn)) * note.half;
+      expect(note.y + core.drop + note.size / 2 + tilt).toBeLessThanOrEqual(foot);
+    }
+  });
+});
+
+describe('顏色', () => {
+  const light = (hex: string) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).reduce((sum, v, i) => sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), 0);
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  it('三張臉的字和輸入框裡的淡字，對底色都有 4.5:1', () => {
+    const looks = [...page.matchAll(/--bg: (#\w{6}); --ink: (#\w{6});.*?--hint: (#\w{6});/g)];
+    expect(looks).toHaveLength(3);
+    for (const [, bg, ink, hint] of looks) {
+      expect(contrast(ink, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hint, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('貼紙上的字也是', () => {
+    for (const look of Object.values(LOOKS)) expect(contrast(look.note, look.gift)).toBeGreaterThanOrEqual(4.5);
   });
 });

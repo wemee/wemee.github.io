@@ -19,15 +19,17 @@ export interface Look {
   nailHead: string;
   gift: string;
   ball: string;
+  /** 貼紙上的字，底下是 gift 那個顏色。球的紅放在白底上不夠深 */
+  note: string;
   /** 加班時球旁邊那圈光 */
   lamp: string;
 }
 
 /** 平日是黃底墨字；加班天黑，墨和黃對調；週末是日曆上的紅字那一頁 */
 export const LOOKS: Record<LookId, Look> = {
-  day: { bg: '#ffc61a', mark: '#ffda66', shade: '#eaa800', brick: '#1c1a2b', nail: '#e2321f', nailHead: '#ffc61a', gift: '#ffffff', ball: '#e2321f', lamp: '#ffd34d' },
-  night: { bg: '#1c1a2b', mark: '#35314d', shade: '#100e1b', brick: '#ffc61a', nail: '#f2452f', nailHead: '#1c1a2b', gift: '#ffffff', ball: '#f2452f', lamp: 'rgba(214, 200, 255, .055)' },
-  holiday: { bg: '#fffaf0', mark: '#fbe0d8', shade: '#ecdccb', brick: '#e2321f', nail: '#1c1a2b', nailHead: '#fffaf0', gift: '#ffc61a', ball: '#1c1a2b', lamp: '#fff3d6' },
+  day: { bg: '#ffc61a', mark: '#ffda66', shade: '#eaa800', brick: '#1c1a2b', nail: '#e2321f', nailHead: '#ffc61a', gift: '#ffffff', ball: '#e2321f', note: '#d42a18', lamp: '#ffd34d' },
+  night: { bg: '#1c1a2b', mark: '#35314d', shade: '#100e1b', brick: '#ffc61a', nail: '#f2452f', nailHead: '#1c1a2b', gift: '#ffffff', ball: '#f2452f', note: '#d42a18', lamp: 'rgba(214, 200, 255, .055)' },
+  holiday: { bg: '#fffaf0', mark: '#fbe0d8', shade: '#ecdccb', brick: '#e2321f', nail: '#1c1a2b', nailHead: '#fffaf0', gift: '#ffc61a', ball: '#1c1a2b', note: '#1c1a2b', lamp: '#fff3d6' },
 };
 
 export interface Shard {
@@ -48,6 +50,7 @@ export interface Shard {
 export interface Note {
   text: string;
   x: number;
+  /** 貼在牆上，牆往下壓時跟著走，所以不含 core.drop */
   y: number;
   size: number;
   /** 半張貼紙有多寬 */
@@ -234,7 +237,7 @@ export class Scene {
         this.dip = Math.min(1.4, this.dip + 0.4);
         this.rings.push({ x: e.x, y: e.y, r: 16, age: 0 });
       } else if (e.type === 'heavy') this.rings.push({ x: e.x, y: e.y, r: cell * 4.5, age: 0 });
-      else if (e.type === 'collapse' && e.count >= 8) this.say(`垮了 ${e.count} 塊`, e.x, e.y, Math.min(24 + e.count * 1.1, Math.max(26, e.w * 0.27), 68));
+      else if (e.type === 'collapse' && e.count >= 8) this.say(`垮了 ${e.count} 塊`, e.x, e.y, Math.min(24 + e.count * 1.1, Math.max(26, e.w * 0.27), 68), true);
       else if (e.type === 'caught') this.say({ pearl: '珍珠四顆', bento: '吃飽了', hammer: '鐵鎚，打穿' }[e.kind], e.x, e.y - 60, 30);
       else if (e.type === 'regrow' || e.type === 'extend') {
         for (const i of e.bricks) {
@@ -245,14 +248,19 @@ export class Scene {
     }
   }
 
-  say(text: string, x: number, y: number, size: number) {
-    const { w } = this.core.field;
+  /** onWall：整張都留在牆上，不要蓋到牆下面那行字 */
+  say(text: string, x: number, y: number, size: number, onWall = false) {
+    const { core } = this;
+    const { w, oy, cell } = core.field;
     // 歪著、又放大到最大的那一瞬間，整張貼紙連白邊都要在畫面裡
     const wide = (at: number) => (this.measure(text, at) + noteBorder(at) + at * -NOTE_TURN) * NOTE_GROW;
     const room = w - NOTE_EDGE * 2;
     while (size > 14 && wide(size) > room) size *= Math.max(0.8, Math.min(0.98, room / wide(size)));
     const half = wide(size) / 2;
-    const note: Note = { text, x: clamp(x, NOTE_EDGE + half, w - NOTE_EDGE - half), y: Math.max(size + 60, y), size, half, turn: NOTE_TURN, age: 0, life: 1.4 };
+    // 歪著貼，一邊會比中間低
+    const foot = oy + core.wall.rows * cell - size * 0.75 + half * NOTE_TURN;
+    const at = y - core.drop;
+    const note: Note = { text, x: clamp(x, NOTE_EDGE + half, w - NOTE_EDGE - half), y: Math.max(size + 60, onWall ? Math.min(at, foot) : at), size, half, turn: NOTE_TURN, age: 0, life: 1.4 };
     // 兩張貼紙疊在一起誰都讀不到：留大的那張，不然就換成新的
     const under = this.notes.filter((n) => Math.abs(n.x - note.x) < half + n.half && Math.abs(n.y - note.y) < (size + n.size) * 0.7);
     if (under.some((n) => n.size > size && n.age < 0.6)) return;

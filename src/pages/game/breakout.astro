@@ -54,11 +54,14 @@ import { DAYS } from '@/lib/games/breakout/week';
 </script>
 
 <style is:global>
-  /* 三張臉：平日黃底墨字、加班天黑反過來、週末是日曆的紅字 */
-  body.bk { --bg: #ffc61a; --ink: #1c1a2b; --shade: #eaa800; --hot: #e2321f; --on: #ffc61a; }
-  body.bk[data-look='night'] { --bg: #1c1a2b; --ink: #ffc61a; --shade: #0d0b16; --hot: #ff6a55; --on: #1c1a2b; }
-  body.bk[data-look='holiday'] { --bg: #fffaf0; --ink: #cf2414; --shade: #ecdccb; --hot: #1c1a2b; --on: #fffaf0; }
+  /* 三張臉：平日黃底墨字、加班天黑反過來、週末是日曆的紅字。
+     hint 是輸入框裡的淡字：週末的紅本來就只有 5:1，再調淡就看不清楚，所以換成褐色 */
+  body.bk { --bg: #ffc61a; --ink: #1c1a2b; --shade: #eaa800; --hot: #e2321f; --on: #ffc61a; --hint: #5b4a26; }
+  body.bk[data-look='night'] { --bg: #1c1a2b; --ink: #ffc61a; --shade: #0d0b16; --hot: #ff6a55; --on: #1c1a2b; --hint: #bb9320; }
+  body.bk[data-look='holiday'] { --bg: #fffaf0; --ink: #cf2414; --shade: #ecdccb; --hot: #1c1a2b; --on: #fffaf0; --hint: #86594f; }
   body.bk .sh-bar { --shell-ink: var(--ink); --shell-accent: var(--hot); --shell-bg: var(--bg); transition: color 0.6s; }
+  /* 週末的紅再打七五折就不到 4.5:1 了 */
+  body.bk[data-look='holiday'] .sh-bar kbd { opacity: 1; }
 </style>
 
 <style>
@@ -103,7 +106,7 @@ import { DAYS } from '@/lib/games/breakout/week';
     user-select: text;
     -webkit-user-select: text;
   }
-  input::placeholder { color: color-mix(in srgb, var(--ink) 62%, var(--bg)); opacity: 1; }
+  input::placeholder { color: var(--hint); opacity: 1; }
   input:focus { --line: var(--hot); outline: none; }
 
   /* 開打之後問句縮小，把牆面讓給球；點進去打字又變大 */
@@ -113,8 +116,13 @@ import { DAYS } from '@/lib/games/breakout/week';
   .stage :is(input, .floor) { cursor: auto; }
   .stage [hidden] { display: none; }
   .stage[data-mode='done'] form { display: none; }
-  /* 結果出來後，還在掉的磚從字和按鈕後面過去 */
-  .stage[data-mode='done'] .ask { z-index: 2; }
+  /* 分出勝負後，還在掉的磚從字和按鈕後面過去；停下來打字時，板子也讓到字後面。
+     磚和字同一個顏色，光是疊在前面還是會糊在一起，描一圈底色隔開 */
+  .ask[data-front='true'],
+  .stage[data-mode='you'] .ask:focus-within { z-index: 2; --halo: var(--bg); }
+  .ask :is(p, label) { text-shadow: 4px 0 var(--halo, transparent), -4px 0 var(--halo, transparent), 0 4px var(--halo, transparent), 0 -4px var(--halo, transparent), 3px 3px var(--halo, transparent), -3px 3px var(--halo, transparent), 3px -3px var(--halo, transparent), -3px -3px var(--halo, transparent); }
+  /* 往下描會把底線咬掉 */
+  .ask input { text-shadow: 4px 0 var(--halo, transparent), -4px 0 var(--halo, transparent), 0 -4px var(--halo, transparent), 3px -3px var(--halo, transparent), -3px -3px var(--halo, transparent); }
   .ask[data-over='true'] { background: var(--bg); }
 
   .acts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 20px; }
@@ -205,9 +213,14 @@ import { DAYS } from '@/lib/games/breakout/week';
     .big { font-size: 24px; }
     form { margin: 0; font-size: 18px; }
     input { --thick: 3px; }
-    /* 牆下面只剩七十幾 px，字和按鈕並排才放得下 */
-    .stage[data-mode='done'] .ask { left: 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; }
-    .acts { grid-area: 1 / 2 / 3; flex-wrap: nowrap; gap: 10px; margin: 0 8px 0 0; }
+    /* 牆下面只剩七十幾 px，字在左邊，輸入框或按鈕在右邊，並排才放得下 */
+    .ask { left: 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; }
+    .ask p { grid-column: 1; }
+    form, .acts { grid-area: 1 / 2 / 3; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { margin: 0; font-size: 18px; }
+    /* 過關那句是整關的笑點，整排都給它 */
+    .ask[data-front='true'] form { display: none; }
+    .acts { flex-wrap: nowrap; gap: 10px; margin: 0 8px 0 0; }
     .acts :global(button) { min-height: 44px; padding: 0 14px; font-size: 16px; white-space: nowrap; box-shadow: 4px 4px 0 var(--shade); }
   }
   /* 手指點的：字可以縮小，能點的範圍不行 */

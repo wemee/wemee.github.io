@@ -202,6 +202,35 @@ describe('每一關的脾氣', () => {
     expect(events.some((e) => e.type === 'paddle' || e.type === 'header')).toBe(false);
   });
 
+  it.each([DESK, PHONE, [360, 640], [844, 390], [820, 1180]] as const)('%i×%i 主管一路壓下來，板子上面仍留得下兩行字，打完就退回去', (w, h) => {
+    const glyphs = toGlyphs('主管', GLYPHS, () => {
+      throw new Error();
+    });
+    const { field, mask } = fieldFor(w, h, glyphs);
+    const core = new BreakoutCore(field, buildWall(mask), { twist: 'lower' });
+    const foot = () => core.field.oy + core.drop + core.wall.rows * core.field.cell;
+    /** 說明 18 px 一行加 46 px 的輸入框；橫拿時兩個並排 */
+    const room = () => (core.field.h < 430 ? 51 : 95);
+    const home = foot();
+    core.launch(0);
+    for (let t = 0; t < 60 * 150; t++) {
+      Object.assign(core.balls[0], { x: 20, y: field.paddleY - 40, vx: 0, vy: 1 });
+      core.step(DT);
+    }
+    expect(core.state).toBe('play');
+    expect(foot()).toBeGreaterThan(home + 15);
+    expect(field.paddleY - foot()).toBeGreaterThanOrEqual(room());
+
+    // 手機轉過來，比例不一樣也不能壓過頭
+    core.resize(fieldFor(h, w, glyphs, mask).field);
+    expect(core.field.paddleY - foot()).toBeGreaterThanOrEqual(room());
+
+    for (let k = 0; k < LIVES; k++) drop(core);
+    expect(core.state).toBe('over');
+    for (let t = 0; t < 120; t++) core.step(DT);
+    expect(core.drop).toBeLessThan(0.5);
+  });
+
   it('開會只延長一次', () => {
     for (let seed = 1; seed <= 5; seed++) {
       const events = run(start('開會', { twist: 'extend', seed }), 120, autopilot());
