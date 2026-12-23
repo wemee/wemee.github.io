@@ -74,6 +74,20 @@ describe('一腳煞車', () => {
     expect(many.snapshot().min * KMH).toBeLessThan(1);
   });
 
+  it('17 台踩一腳會散，連踩五腳就留得住；15 台怎麼連踩都散', () => {
+    const kick = (n: number) => {
+      const core = new RingCore(n);
+      for (let k = 0; k < 5; k++) {
+        core.tap(3);
+        run(core, 2);
+      }
+      run(core, 900);
+      return core.snapshot().slow;
+    };
+    expect(kick(17)).toBeGreaterThanOrEqual(3);
+    expect(kick(15)).toBe(0);
+  });
+
   it('平均車速從 13.8 掉到 7.9 km/h', () => {
     expect(averageSpeed(jammed(CARS, 240), 300)).toBeCloseTo(7.9, 0);
   });
@@ -81,10 +95,10 @@ describe('一腳煞車', () => {
   it('車往前開，塞車往後退', () => {
     const core = jammed(CARS, 200);
     let moved = 0;
-    let last = core.jamCenter()!;
+    let last = core.jams()[0].center;
     const odo = core.cars[0].odo;
     run(core, 60, () => {
-      const at = core.jamCenter()!;
+      const at = core.jams()[0].center;
       let d = at - last;
       if (d > RING / 2) d -= RING;
       if (d < -RING / 2) d += RING;

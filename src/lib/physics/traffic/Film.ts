@@ -37,7 +37,7 @@ export class Film {
         this.expose(1, car.x - 2, 2, dt);
       }
       if (core.steady?.car === i) this.expose(2, back, length, dt);
-      if (core.culprit === i) this.expose(3, back + 0.6, length - 1.2, dt);
+      if (core.culprits.has(i)) this.expose(3, back + 0.6, length - 1.2, dt);
     });
     this.exposed += dt;
     if (this.exposed >= this.secondsPerRow - 1e-9) {
@@ -66,6 +66,16 @@ export class Film {
       const cover = Math.min(b, i + 1) - Math.max(a, i);
       acc[(i % width) * 4 + channel] += cover * amount;
     }
+  }
+
+  /** 最近這段時間的底片上，有沒有某個色版的東西 */
+  has(channel: 0 | 1 | 2 | 3, seconds: number): boolean {
+    const rows = Math.min(Math.round(seconds / this.secondsPerRow), this.height, this.row);
+    for (let r = this.row - rows; r < this.row; r++) {
+      const from = (r % this.height) * this.width * 4;
+      for (let i = channel; i < this.width * 4; i += 4) if (this.data[from + i] > 60) return true;
+    }
+    return false;
   }
 
   /** 沖成一般圖片。第一列是最舊的，往下是時間 */

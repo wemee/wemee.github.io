@@ -84,15 +84,23 @@ export interface Snapshot {
 
 export const SLOW = 5 / KMH;
 
+/** 一段車陣：連著幾台慢到幾乎停住的車 */
+export interface Jam {
+  /** 車陣中間在路上的哪裡 */
+  center: number;
+  /** 佔了多長的路，公尺 */
+  length: number;
+  cars: number;
+}
+
 export class RingCore {
   readonly ring = RING;
   cars: Car[] = [];
   time = 0;
   /** 第一次有人踩煞車之前是完美的勻速；浮點誤差會自己長成塞車，所以這段用解析解 */
   touched = false;
-  /** 第一個被點的車、什麼時候 */
-  culprit = -1;
-  culpritAt = 0;
+  /** 這一場塞車算在誰頭上：被點過的車。底片上的黃線、車上的黃點都看這個 */
+  culprits = new Set<number>();
   /** 定速車：哪一台、開多快（m/s） */
   steady: { car: number; speed: number } | null = null;
   /** 某台車的煞車燈剛亮 */
@@ -117,8 +125,7 @@ export class RingCore {
     }));
     this.time = 0;
     this.touched = false;
-    this.culprit = -1;
-    this.culpritAt = 0;
+    this.culprits.clear();
     this.steady = null;
   }
 
@@ -133,14 +140,11 @@ export class RingCore {
     return (d <= 0 ? d + this.ring : d) - DRIVER.length;
   }
 
-  /** 點一台車：踩兩秒煞車 */
-  tap(i: number): void {
+  /** 點一台車：踩兩秒煞車。blame 給 false 就不記名（塞車本來就在，不是它弄出來的） */
+  tap(i: number, blame = true): void {
     this.cars[i].brakeUntil = this.time + TAP.seconds;
     this.touched = true;
-    if (this.culprit < 0) {
-      this.culprit = i;
-      this.culpritAt = this.time;
-    }
+    if (blame) this.culprits.add(i);
   }
 
   /** 讓一台車定速。speed 給 null 就還給一般駕駛 */
@@ -190,22 +194,23 @@ export class RingCore {
     }
   }
 
-  /** 塞住的那一段有多長，公尺 */
-  queue(): number {
-    return this.cars.reduce((sum, c, i) => (c.v < SLOW ? sum + this.gap(i) + DRIVER.length : sum), 0);
-  }
-
-  /** 車陣的中心在哪（在環上取平均）；沒有塞就是 null */
-  jamCenter(): number | null {
-    let cos = 0;
-    let sin = 0;
-    for (const { x, v } of this.cars) {
-      const weight = Math.max(0, SLOW * 1.6 - v);
-      cos += weight * Math.cos((x / this.ring) * 2 * Math.PI);
-      sin += weight * Math.sin((x / this.ring) * 2 * Math.PI);
-    }
-    if (Math.hypot(cos, sin) < 1) return null;
-    return ((Math.atan2(sin, cos) / (2 * Math.PI) + 1) % 1) * this.ring;
+  /** 現在塞成幾段，各在哪裡。點不只一台的話，可能會有兩段各走各的 */
+  jams(): Jam[] {
+    const { cars, ring } = this;
+    const n = cars.length;
+    const slow = (i: number) => cars[(i + n) % n].v < SLOW;
+    const tails = cars.map((_, i) => i).filter((i) => slow(i) && !slow(i - 1));
+    // 整圈都停住就沒有頭尾，當成一段
+    if (!tails.length && slow(0)) tails.push(0);
+    return tails.map((tail) => {
+      let count = 0;
+      let length = 0;
+      while (count < n && slow(tail + count)) {
+        length += this.gap((tail + count) % n) + DRIVER.length;
+        count++;
+      }
+      return { cars: count, length, center: (cars[tail].x - DRIVER.length + length / 2 + ring) % ring };
+    });
   }
 
   snapshot(): Snapshot {

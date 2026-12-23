@@ -288,6 +288,7 @@ const bySpeed = [5, 6, 7, 8, 9, 10, 11, 13];
     line-height: 1.2;
     color: #b9b3a5;
     font-size: clamp(12px, 1.15vw, 15px);
+    white-space: nowrap;
     transition: opacity 0.3s;
   }
   .hole b {
@@ -297,6 +298,9 @@ const bySpeed = [5, 6, 7, 8, 9, 10, 11, 13];
     color: #f4efe2;
   }
   .hole small { margin-top: 5px; font-size: 12px; color: #8f897c; }
+  /* 圓很小的時候：倍率下面那排按鈕就看得到，讓出來 */
+  .tight:not(.flat) > .hole { font-size: 11px; line-height: 1.25; }
+  .tight:not(.flat) > .hole small { display: none; }
   .hero.flat > .hole {
     left: var(--film-left, 0);
     top: calc(var(--film-top, 60px) + 4px);
@@ -392,8 +396,9 @@ const bySpeed = [5, 6, 7, 8, 9, 10, 11, 13];
     color: #7ff5e2;
   }
   .throttle output b { font-size: 34px; letter-spacing: -0.02em; }
-  .throttle label { font-size: 15px; font-weight: 700; }
-  .desk #recall { font-size: 14px; color: #b9b3a5; }
+  .throttle label { grid-area: 1 / 1; font-size: 15px; font-weight: 700; }
+  .throttle output { grid-area: 1 / 2; }
+  .desk #recall { grid-area: 1 / 3; font-size: 14px; color: #b9b3a5; }
   #lever {
     grid-column: 1 / -1;
     width: 100%;
@@ -472,9 +477,16 @@ const bySpeed = [5, 6, 7, 8, 9, 10, 11, 13];
     .drive { min-height: 112px; }
     .steady .throttle { column-gap: 10px; }
     .throttle output b { font-size: 28px; }
+    /* 放在同一行，第一次破紀錄的時候圓環才不會被擠小 */
+    .best { grid-area: 1 / 2; justify-self: end; }
     .tools { justify-content: space-between; margin: 0 -6px; padding-top: 2px; }
     .tools button { padding: 0 8px; }
     .cars { margin-left: -8px; }
+  }
+  /* 網址列還在的時候只有這麼高：字讓一點，位置留給圓環 */
+  @media (max-width: 820px) and (max-height: 740px) {
+    h1 { margin: 2px 0 7px; font-size: 27px; }
+    .gantry { padding: 5px; width: min(100%, 304px); }
   }
 
   /* ── 下面 ── */

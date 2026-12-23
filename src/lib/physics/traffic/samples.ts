@@ -32,7 +32,7 @@ export function runSample(cars: number, speed?: number): Sample {
     core.cars.forEach((c, i) => {
       if (c.a > core.cars[pick].a) pick = i;
     });
-    core.culprit = -1;
+    core.culprits.clear();
     core.hold(pick, speed / KMH);
     run(core, SAMPLE_SECONDS - 20, film);
   } else {
@@ -75,7 +75,7 @@ export function developSamples(root: HTMLElement): void {
     cell.dataset.verdict = verdict;
     const word = speed === undefined ? words[verdict] : verdict === 'smooth' ? '平了' : '沒用';
     cell.querySelector('.word')!.textContent = word;
-    cell.querySelector('.mean')!.textContent = `平均 ${mean.toFixed(1)}`;
+    cell.querySelector('.mean')!.textContent = `平均時速 ${mean.toFixed(1)}`;
     setTimeout(next, 30);
   };
   const seen = new IntersectionObserver(
