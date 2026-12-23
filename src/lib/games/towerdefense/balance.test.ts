@@ -1,6 +1,7 @@
 /**
  * 平衡用機器人跑整局來證明。改了 config.ts 的數字就看這裡。
- * 2026-12 調好時的中位數（各 7 局）：亂放 7～8 波、只會一招最多 12 波、會組合 21～24 波。
+ * 2026-12 調好時的中位數（各 5 局）：亂放 6～8 波、只會一招最多 13 波、會組合 19～22 波。
+ * 同樣約 45 元守 20 隻，第 6 波硬度漏掉幾隻：鴻門宴 4～5、煽風點火 3～5，只買一種最好也漏 16。
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { casualBot, comboBot, newbieBot, onlyBot, playOut, tryKitchen, type Bot, type Result } from './bots';
@@ -51,15 +52,26 @@ for (const [name, aspect] of [['桌機的橫桌', 1.95], ['手機的直桌', 0.6
       for (const r of combo) expect(r.wave).toBeLessThan(40);
     });
 
-    it('六道菜每一道擺對位置，都比花差不多錢只買一種守得住', () => {
-      const good = (kinds: ItemKind[]) => {
-        const leaks = tryKitchen(kinds, { aspect });
+    describe('食譜擺對位置，漏掉的明顯比花差不多錢只買一種少', () => {
+      // 二十四種隨機擺法由好到壞排，前四分之一當作「擺對位置」
+      const good = (kinds: ItemKind[], hardness: number) => {
+        const leaks = tryKitchen(kinds, { aspect, hardness });
         return leaks[Math.floor(leaks.length / 4)];
       };
       const cost = (kinds: ItemKind[]) => kinds.reduce((sum, k) => sum + ITEMS[k].tiers[0].cost, 0);
       // 同一種買兩份大約就是一道菜的錢；便宜的醬油和方糖買三份
-      const single = Math.min(...ITEM_KINDS.map((k) => good(cost([k, k]) < 40 ? [k, k, k] : [k, k])));
-      for (const id of RECIPE_IDS) expect(good(RECIPES[id].of), RECIPES[id].name).toBeLessThanOrEqual(single * 0.6);
+      const single = (hardness: number) =>
+        Math.min(...ITEM_KINDS.map((k) => good(cost([k, k]) < 40 ? [k, k, k] : [k, k], hardness)));
+
+      it('第 6 波的硬度，六道都是', () => {
+        const alone = single(6);
+        for (const id of RECIPE_IDS) expect(good(RECIPES[id].of, 6), RECIPES[id].name).toBeLessThanOrEqual(alone * 0.6);
+      });
+
+      it('第 9 波的硬度，導電、鴻門宴、煽風點火還撐得住', () => {
+        const alone = single(9);
+        for (const id of ['conduct', 'trap', 'bellows'] as const) expect(good(RECIPES[id].of, 9), RECIPES[id].name).toBeLessThanOrEqual(alone * 0.6);
+      });
     });
   });
 }

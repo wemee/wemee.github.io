@@ -41,7 +41,8 @@ describe('下一波的紙條', () => {
         const boxes = tags.map(tagBox);
         boxes.forEach((b, i) => {
           expect(overlap(b, room) / (b.width * b.height), `種子 ${seed} 出畫面`).toBeGreaterThan(0.99);
-          for (const item of game.items) expect(overlap(b, itemBox(item)), `種子 ${seed} 蓋到${item.kind}`).toBeLessThan(40);
+          // 螢幕上不到 4×5 px 的邊角不算：框是方的，東西是圓的
+          for (const item of game.items) expect(overlap(b, itemBox(item)) * s.scale ** 2, `種子 ${seed} 蓋到${item.kind}`).toBeLessThan(20);
           for (const o of boxes.slice(i + 1)) expect(overlap(b, o), `種子 ${seed} 疊到別張`).toBe(0);
         });
       }

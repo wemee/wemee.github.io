@@ -145,6 +145,38 @@ describe('組合', () => {
     expect(first.map((z) => z.n)).toEqual(first.map((_, i) => i));
   });
 
+  it('鴻門宴：圍著方糖吃的整圈一起通電，比單獨電蚊拍電到更多', () => {
+    const feast = boom(['sugar', 'zapper']);
+    expect(feast.best).toBeGreaterThan(boom(['zapper']).best);
+    expect(feast.events.some((e) => e.type === 'recipe' && e.id === 'trap')).toBe(true);
+    const sugar = feast.game.items.find((i) => i.kind === 'sugar')!;
+    expect(feast.events.some((e) => e.type === 'live' && e.items.includes(sugar.id))).toBe(true);
+  });
+
+  it('煽風點火：電風扇擺在辣椒旁邊，吹到的都著火，而且燒得比較痛', () => {
+    // 同一排螞蟻、同樣的火，差別只在有沒有被風吹旺
+    const scorch = (fanned: boolean) => {
+      const game = table();
+      game.callWave();
+      while (game.ants.length < 3) run(game, STEP);
+      const hurt = game.ants.slice(0, 3);
+      const before = hurt.reduce((sum, a) => sum + a.hp, 0);
+      for (const a of hurt) Object.assign(a, { burnUntil: game.time + 1, burnDps: 1, fanned });
+      run(game, 0.3);
+      return before - hurt.reduce((sum, a) => sum + a.hp, 0);
+    };
+    expect(scorch(true)).toBeGreaterThan(scorch(false) * 2);
+    const game = table();
+    const t = trail(game);
+    const mid = t[Math.floor(t.length * 0.5)];
+    put(game, 'fan', { x: mid.x + 60, y: mid.y });
+    put(game, 'chili', { x: mid.x + 20, y: mid.y + 34 });
+    game.callWave();
+    const events = run(game, 14);
+    expect(events.some((e) => e.type === 'gust' && e.fire)).toBe(true);
+    expect(events.some((e) => e.type === 'recipe' && e.id === 'bellows')).toBe(true);
+  });
+
   it('兩樣東西擺好，就算是新手，第一波也守得住', () => {
     const { game } = boom(['soy', 'zapper']);
     run(game, 25);
@@ -185,9 +217,13 @@ describe('蛋糕', () => {
     const gate = game.layout.gates[0];
     put(game, 'fan', { x: gate.x + 80, y: gate.y });
     game.callWave();
-    const events = run(game, 30);
-    expect(events.some((e) => e.type === 'fall')).toBe(true);
-    expect(game.ants.some((a) => a.helmet) || events.some((e) => e.type === 'die')).toBe(true);
+    let fell = false;
+    let back = false;
+    for (let t = 0; t < 30; t += 0.5) {
+      if (run(game, 0.5).some((e) => e.type === 'fall')) fell = true;
+      back ||= game.ants.some((a) => a.helmet);
+    }
+    expect([fell, back]).toEqual([true, true]);
   });
 });
 

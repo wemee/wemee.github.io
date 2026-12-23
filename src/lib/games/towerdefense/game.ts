@@ -176,7 +176,8 @@ export function mountTowerDefense(root: HTMLElement) {
 
   function coach() {
     ui.coach = null;
-    if (mode !== 'play' || learned.has('basics')) return;
+    // 只教第一波；不照著擺的人有自己的想法，別整局掛在桌上
+    if (mode !== 'play' || learned.has('basics') || game.wave > (game.phase === 'wave' ? 1 : 0)) return;
     const kinds = game.items.map((i) => i.kind);
     const trail = game.nav.trail(0, game.layout.gates[0], 10, game.layout.plate);
     const mid = trail[Math.floor(trail.length * 0.56)];
@@ -239,8 +240,8 @@ export function mountTowerDefense(root: HTMLElement) {
       if (mode === 'play') audio.event(e);
       if (e.type === 'live') spotlight(e.total);
       if (mode !== 'play') continue;
-      if (e.type === 'place' || e.type === 'sell') coach();
-      else if (e.type === 'drop') teach('crumb', '蛋糕屑掉在桌上了，點一下放回去');
+      if (['place', 'sell', 'wave', 'clear', 'over'].includes(e.type)) coach();
+      if (e.type === 'drop') teach('crumb', '蛋糕屑掉在桌上了，點一下放回去');
       else if (e.type === 'fall') teach('fall', '螞蟻摔不死，等一下會戴安全帽爬上來', 6);
       else if (e.type === 'guest' && e.kind === 'hand') teach('hand', '有人想偷吃，點他的手背打回去', 6);
       else if (e.type === 'guest' && e.kind === 'roach') {

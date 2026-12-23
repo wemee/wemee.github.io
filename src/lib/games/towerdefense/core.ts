@@ -852,12 +852,14 @@ export class TowerDefense {
     const { range, damage, every } = this.tier(item);
     const inside = this.ants.filter((a) => !a.flying && inCone(item, a, range));
     if (!inside.length) {
-      item.eager = -1;
+      // 風口空一下不重算，不然螞蟻零零星星走過去，永遠等不到出手
+      if (this.time - item.eager > PATIENCE.fan * 2) item.eager = -1;
       return;
     }
-    if (!this.patient(item, inside.length, PATIENCE.fan)) return;
-    item.cool = every!;
     const source = this.items.find((o) => o.kind === 'chili' && this.time >= o.offUntil && (dist(item, o) < RECIPES.bellows.near || inCone(item, o, range)));
+    // 有火可以搧才等人多；沒有火就是把牠們吹走，越早越好
+    if (source && !this.patient(item, inside.length, PATIENCE.fan)) return;
+    item.cool = every!;
     const lit = source ?? inside.find((a) => this.time < a.burnUntil);
     const dps = source ? this.tier(source).damage! : lit ? (lit as Ant).burnDps : 0;
     for (const ant of inside) {

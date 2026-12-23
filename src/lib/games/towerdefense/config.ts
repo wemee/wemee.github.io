@@ -152,16 +152,16 @@ export const SOY_SLOW = [0.5, 0.42, 0.35];
 /** 沾了醬油的螞蟻被電、被鹽灑、被火燒，傷害乘這個 */
 export const WET_BONUS = { zap: 1.7, salt: 2.8, burn: 1.8 };
 /** 圍著同一份糖的螞蟻擠成一圈，嘴裡有東西躲不掉。鴻門宴：一隻通電整圈都通；圍爐：一起辣得更兇 */
-export const FEAST = { near: 26, zap: 2, burn: 2 };
+export const FEAST = { near: 26, zap: 2.5, burn: 2 };
 /** 煽風點火：辣椒在風裡、或就在電風扇旁邊（RECIPES.bellows.near），火會被吹旺。heat 傷害乘多少，reach 火傳多遠 */
-export const BELLOWS = { heat: 2.6, reach: 20 };
+export const BELLOWS = { heat: 2.6, reach: 22 };
 /** 乾的螞蟻之間，電弧跳多遠、跳幾次 */
 export const ARC = { reach: 27, jumps: [2, 3, 4] };
 export const HOP_SECONDS = 0.035;
 export const SALT_SPLASH = 27;
 export const BURN = { seconds: 3.2, reach: 14, panic: 1.35 };
 export const FAN_HALF_ANGLE = 0.5;
-/** 電蚊拍和電風扇會等一等，人多再出手；等太久（秒）就先出手再說 */
+/** 電蚊拍、旁邊有辣椒的電風扇會等一等，人多再出手；等太久（秒）就先出手再說 */
 export const PATIENCE = { crowd: 5, zapper: 1.1, fan: 1.3 };
 export const NIBBLE_SECONDS = 1.8;
 
@@ -206,6 +206,6 @@ export const RECIPES: Record<RecipeId, { name: string; of: [ItemKind, ItemKind];
   pickle: { name: '醃漬', of: ['soy', 'salt'], near: 110, say: '鹽巴黏在身上' },
   trap: { name: '鴻門宴', of: ['sugar', 'zapper'], near: 85, say: '圍一圈，一起通電' },
   hotpot: { name: '圍爐', of: ['sugar', 'chili'], near: 65, say: '圍著吃，一起辣' },
-  bellows: { name: '煽風點火', of: ['fan', 'chili'], near: 70, say: '風一吹，火燒更旺' },
+  bellows: { name: '煽風點火', of: ['fan', 'chili'], near: 85, say: '風一吹，火燒更旺' },
 };
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];

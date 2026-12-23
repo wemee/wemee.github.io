@@ -373,7 +373,8 @@ export class Scene {
 
     g.setTransform(1, 0, 0, 1, 0, 0);
     // 結局鏡頭推向空盤子
-    const zoomIn = this.overAge > 0 && !calm ? ease.inOutCubic(clamp(this.overAge / 2.4, 0, 1)) : 0;
+    // 減少動態時不推鏡頭，直接切到推近後的畫面，不然結局那張紙會蓋住盤子
+    const zoomIn = this.overAge <= 0 ? 0 : calm ? 1 : ease.inOutCubic(clamp(this.overAge / 2.4, 0, 1));
     const zoom = 1 + zoomIn * (width > height ? 0.75 : 0.45);
     const [cx, cy] = [(ox + cake.x * scale) * dpr, (oy + (cake.y - 40) * scale) * dpr];
     const [tx, ty] = [width * dpr * (width <= height ? 0.5 : height < 520 ? 0.3 : 0.36), height * dpr * (width > height ? 0.56 : 0.36)];
@@ -521,7 +522,8 @@ export class Scene {
 
     this.drawTags(g, game, ui, frame);
     if (this.loss.age < 1.7) this.drawLoss(g, game);
-    if (ui.coach) this.drawCoach(g, ui.coach, !!ui.ghost, game.items);
+    // 選了東西時，價錢那張紙會蓋在同一塊地方
+    if (ui.coach && !ui.selected) this.drawCoach(g, ui.coach, !!ui.ghost, game.items);
     if (ui.ghost) this.drawGhost(g, ui.ghost, game, ui);
 
     if (this.overAge > 0) {

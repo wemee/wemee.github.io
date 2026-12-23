@@ -79,11 +79,16 @@ export function placeTags({ layout, groups, items, trails, room, hem, taken, cel
       const b = tagBox(t);
       const area = b.width * b.height;
       if (overlap(b, room) < area * 0.999) return;
-      for (const s of solid) cost += (overlap(b, s) / area) * 2000;
-      for (const o of out) cost += (overlap(b, tagBox(o)) / area) * 4000;
+      // 只壓到一角也先罰一大筆，寧可貼遠一點
+      const hit = (other: Box, rate: number) => {
+        const part = overlap(b, other) / area;
+        return part > 0 ? 100 + part * rate : 0;
+      };
+      for (const s of solid) cost += hit(s, 2000);
+      for (const o of out) cost += hit(tagBox(o), 4000);
       const near = { x: b.x - 3, y: b.y - 3, width: b.width + 6, height: b.height + 6 };
       for (const trail of trails) {
-        for (const p of trail) if (p.x > near.x && p.x < near.x + near.width && p.y > near.y && p.y < near.y + near.height) cost += 30;
+        for (const p of trail) if (p.x > near.x && p.x < near.x + near.width && p.y > near.y && p.y < near.y + near.height) cost += 8;
       }
       if (cost < bestCost) [best, bestCost] = [t, cost];
     };
@@ -93,7 +98,7 @@ export function placeTags({ layout, groups, items, trails, room, hem, taken, cel
       for (let k = 0; k < 26; k++) {
         for (const dir of [-1, 1]) {
           // 往桌布裡面挪是最後手段
-          for (let deep = 0; deep < 3; deep++) {
+          for (let deep = 0; deep < 5; deep++) {
             const cost = k * 3 + deep * 40 + (column === !!n.x ? 0 : 25);
             const at = { gate, counts, w, h, column };
             if (n.x) {
