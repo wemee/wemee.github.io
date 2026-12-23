@@ -283,7 +283,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     height: 84px; padding: 0; border: var(--edge); background: var(--key); color: var(--ink); touch-action: manipulation;
   }
   .key b { font: 900 22px/1 var(--label); }
-  .key small { font: 12px/1 var(--mono); color: var(--soft); }
+  .key small { font: 12px/1 var(--mono); white-space: nowrap; color: var(--soft); }
   .key[aria-pressed='true'] { background: var(--c); }
   .key[aria-pressed='true'] small { color: var(--ink); }
   .key.next { outline: 3px dashed var(--c); outline-offset: -8px; }
@@ -376,7 +376,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   }
 
   /* 手機：開關排兩排，總開關獨佔一條，拇指正好在那裡 */
-  @media (max-width: 720px) {
+  @media (max-width: 860px) {
     .shop { grid-template-rows: minmax(260px, 1fr) auto; }
     .panel { grid-template-columns: 1fr; gap: 9px; padding: 10px 12px 14px; }
     .strip { height: 92px; grid-template-columns: 1fr auto; gap: 2px 10px; align-content: center; }

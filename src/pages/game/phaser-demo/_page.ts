@@ -145,6 +145,7 @@ export function openShop() {
       if (finished) {
         offered = true;
         splitter.hidden = false;
+        juice?.prepareSplit();
         tell('全開', '兩邊一直是同一場。左邊那條線拉開來，底下就是灰的那個。');
       } else tell('打開', '接回去了，繼續打。');
     }
@@ -171,6 +172,9 @@ export function openShop() {
   let finished = false;
   let offered = false;
   let offHits = 0;
+  /** 只算人打的，電腦代打的不列入收據 */
+  let streak = 0;
+  let best = 0;
   const cups: string[] = [];
 
   const opened = (id: SwitchId) => {
@@ -203,7 +207,7 @@ export function openShop() {
       }),
     );
     $('[data-bill="hits"]').textContent = `${total} 下`;
-    $('[data-bill="best"]').textContent = String(juice?.core.best ?? 0);
+    $('[data-bill="best"]').textContent = String(best);
     $('[data-bill="cups"]').textContent = cupText();
     $<HTMLButtonElement>('.take').disabled = total === 0;
   };
@@ -213,13 +217,14 @@ export function openShop() {
   $('.take').addEventListener('click', async () => {
     const { drawBill } = await import('./_bill');
     await document.fonts.load('40px "Dela Gothic One"', '現打果汁').catch(() => {});
-    const canvas = drawBill({ time: stamp(), rows: lines(), total, best: juice?.core.best ?? 0, cups, juice: FLAVORS[board.value('color') - 1].juice });
+    const canvas = drawBill({ time: stamp(), rows: lines(), total, best, cups, juice: FLAVORS[board.value('color') - 1].juice });
     const result = await shareCanvas(canvas, { name: 'juice.png', text: `我打了 ${total} 下灰方塊`, url: location.href });
     $('.take-note').textContent = { shared: '', copied: '已複製', downloaded: '存成圖片了', cancelled: '', failed: '這個瀏覽器存不了圖' }[result];
   });
 
   /* ---------------- 遊戲裡發生的事 ---------------- */
   const onEvent = (event: GameEvent, human: boolean) => {
+    if (!human || event.type === 'miss') streak = 0;
     if (!human) return;
     if (event.type === 'cup') {
       cups.push(fullness(event.fill));
@@ -227,6 +232,7 @@ export function openShop() {
     }
     if (event.type !== 'hit') return;
     total++;
+    best = Math.max(best, ++streak);
     billStale = true;
     const row = !board.power ? dark : !finished ? journey : board.count === ALL.length ? free : some;
     row.hits++;

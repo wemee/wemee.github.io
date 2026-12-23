@@ -102,7 +102,7 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     const bar = core.bars.findLast((b) => b.start <= now);
     const shared = { core, clock, dt, bar, value: board.value, nextGift: board.next()?.id, quiet: mode === 'demo' };
     if (split < 1) main.update({ ...shared, is: board.is });
-    if (plain) {
+    if (plain && split > 0) {
       plain.update({ ...shared, is: nothing });
       plain.camera.setViewport(0, 0, Math.max(1, Math.round(stage.w * split)), stage.h);
     }
@@ -151,6 +151,9 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     if (before.w === stage.w && before.h === stage.h) return;
     game.scale.setZoom(1 / stage.dpr);
     game.scale.resize(stage.w, stage.h);
+    // zoom 剛好是 1 的時候 Phaser 不會更新 CSS 尺寸，畫面會被拉歪
+    game.canvas.style.width = `${stage.w / stage.dpr}px`;
+    game.canvas.style.height = `${stage.h / stage.dpr}px`;
     bakeCommon(scene, stage);
     main.relayout(stage);
     plain?.relayout(stage);
@@ -201,6 +204,15 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
   parent.addEventListener('pointerdown', down);
   const keys = createKeys({ punch: ['Space', 'KeyJ', 'ArrowRight', 'ArrowDown'] }, { press: punch });
 
+  /** 建第二份畫面要一點時間，先建好，拉分隔線的時候才不會頓 */
+  const prepareSplit = () => {
+    if (plain) return;
+    const camera = scene.cameras.add(0, 0, 1, stage.h).setBackgroundColor('#c4c4c4').setVisible(false);
+    plain = new View(scene, camera, stage, 'plain');
+    camera.ignore(main.root);
+    main.camera.ignore(plain.root);
+  };
+
   return {
     game,
     clock,
@@ -233,15 +245,11 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     get split() {
       return split;
     },
+    prepareSplit,
     /** 分隔線左邊幾成是灰色原型，0～1 */
     setSplit(next: number) {
       split = Math.min(1, Math.max(0, next));
-      if (split > 0 && !plain) {
-        const camera = scene.cameras.add(0, 0, 1, stage.h).setBackgroundColor('#c4c4c4');
-        plain = new View(scene, camera, stage, 'plain');
-        camera.ignore(main.root);
-        main.camera.ignore(plain.root);
-      }
+      if (split > 0) prepareSplit();
       plain?.camera.setVisible(split > 0);
     },
     /** 驗收用：立刻往前跑幾秒，電腦代打 */

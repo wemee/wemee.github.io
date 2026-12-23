@@ -137,7 +137,7 @@ export function bakeFlavor(scene: Phaser.Scene, s: Stage, n: number, fresh = fal
   const [sw, sh] = signSize(s);
   bake(scene, `sign-${n}`, sw, sh, (g) => drawSign(g, sw, sh, u, f, DISPLAY));
 }
-const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.62)];
+const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.52)];
 const signSize = (s: Stage) => (s.wide ? [s.u * 3.9, s.u * 1.2] : [s.u * 1.16, s.u * 3.3]);
 
 /* ---------------------------- 動作（遊戲時間的函式） ---------------------------- */
@@ -167,6 +167,7 @@ export class View {
   private bulbs: Phaser.GameObjects.Image[] = [];
   private strips: Phaser.GameObjects.Image[] = [];
   private figure!: Phaser.GameObjects.Text;
+  private beside = true;
   private caption!: Phaser.GameObjects.Text;
   private splats: Phaser.GameObjects.Image[] = [];
   private crumbs: Phaser.GameObjects.Image[] = [];
@@ -286,16 +287,18 @@ export class View {
     this.sign = s.wide
       ? image('sign-1', u * 0.78 + sw / 2, u * 1.3 + sh / 2)
       : image('sign-1', s.w - u * 0.3 - sw / 2, u * 1.36 + sh / 2);
+    // 連打數字：人旁邊放得下就放旁邊，放不下就放頭上
+    this.beside = s.wide && s.hero.x - u * 2.1 > u * 1.5;
     this.figure = scene.add
-      .text(u * (s.wide ? 0.74 : 0.26), s.counter - u * (s.wide ? 0.05 : 3.12), '', { fontFamily: DISPLAY, fontSize: `${u * (s.wide ? 2.5 : 1.4)}px`, color: '#fff' })
+      .text(u * (s.wide ? 0.74 : 0.26), s.counter - u * (this.beside ? 0.05 : 3.12), '', { fontFamily: DISPLAY, fontSize: `${u * (this.beside ? 2.1 : 1.4)}px`, color: '#fff' })
       .setOrigin(0, 1);
     this.caption = scene.add
-      .text(this.figure.x + u * 0.06, this.figure.y, '連打', { fontFamily: '"Juice Black"', fontStyle: '900', fontSize: `${u * (s.wide ? 0.36 : 0.3)}px`, color: INK })
+      .text(this.figure.x + u * 0.06, this.figure.y, '連打', { fontFamily: '"Juice Black"', fontStyle: '900', fontSize: `${u * (this.beside ? 0.36 : 0.3)}px`, color: INK })
       .setOrigin(0, 1);
     const count = s.wide ? STRIPS.length : 3;
     for (let i = 0; i < count; i++) {
       const x = s.wide ? s.w - u * (0.82 + (count - 1 - i) * 0.76) : u * (0.62 + i * 0.75);
-      this.strips.push(image(`strip${i}-1`, x, u * 0.76).setOrigin(0.5, 0));
+      this.strips.push(image(`strip${i}-1`, x, u * (s.wide ? 0.76 : 0.68)).setOrigin(0.5, 0));
     }
     const splatLayer = scene.add.container(0, 0);
     for (let i = 0; i < 44; i++) this.splats.push(image('splat0').setVisible(false));
@@ -332,7 +335,7 @@ export class View {
     this.front = scene.add.container(0, 0, [...this.crumbs, ...this.ghosts, this.star, ...this.boxes, ...this.twos, this.arm, this.fist, this.drops]);
     this.rings = scene.add.graphics();
     this.flood = scene.add.graphics();
-    this.floodText = scene.add.text(s.w / 2, s.h * 0.48, '', { fontFamily: DISPLAY, fontSize: `${u * 1.5}px`, color: '#fff6e3' }).setOrigin(0.5).setVisible(false);
+    this.floodText = scene.add.text(s.w / 2, s.h * 0.48, '', { fontFamily: DISPLAY, fontSize: `${u * 1.5}px`, color: '#fff6e3', stroke: INK, strokeThickness: u * 0.22 }).setOrigin(0.5).setVisible(false);
     this.root.add([this.gray, this.shop, this.front, this.rings]);
     for (let i = 0; i < 8; i++) {
       const key = `word-${this.name}-${i}`;
@@ -396,8 +399,8 @@ export class View {
       if (!color) this.say(strong ? '剛好' : event.at < event.box.arrive ? '早了點' : '晚了點', hit.x, hit.y + u * 0.8, { size: 0.24, life: 0.4, plain: true });
     } else if (event.type === 'miss') {
       this.missAt = event.at;
-      this.say(event.combo > 7 ? `漏了，斷在 ${event.combo}` : '漏了', hit.x, hit.y - u * 0.95, color
-        ? { size: 0.42, life: 0.8 }
+      this.say(event.combo > 7 ? `${event.combo} 沒了` : '漏了', hit.x + (color ? u * 1.15 : 0), hit.y - u * 0.95, color
+        ? { size: 0.52, life: 0.9, tilt: 0.06 }
         : { size: 0.24, life: 0.6, plain: true });
     } else if (event.type === 'floor') {
       if (this.is('splash')) {
@@ -432,6 +435,8 @@ export class View {
     g.font = color ? `${size}px ${font}` : `${weight} ${size}px ${font}`;
     const w = Math.ceil(g.measureText(text).width + size * 0.6), h = Math.ceil(size * 1.6);
     texture.setSize(w, h);
+    // 尺寸剛好一樣時 Phaser 不會清掉上一個字
+    g.clearRect(0, 0, w, h);
     if (color) drawWord(g, text, w, h, size, font);
     else {
       g.font = `${weight} ${size}px ${font}`;
@@ -809,7 +814,7 @@ export class View {
     });
     const label = core.combo > 1 ? String(core.combo) : '';
     if (this.figure.text !== label) this.figure.setText(label);
-    const fit = s.wide ? clamp((s.hero.x - s.u * 1.35 - this.figure.x) / Math.max(1, this.figure.width), 0.4, 1) : clamp((s.w * 0.62) / Math.max(1, this.figure.width), 0.4, 1);
+    const fit = this.beside ? clamp((s.hero.x - s.u * 1.35 - this.figure.x) / Math.max(1, this.figure.width), 0.4, 1) : clamp((s.w * 0.62) / Math.max(1, this.figure.width), 0.4, 1);
     this.figure.setScale(fit * (1 + (squash ? kick * 0.14 : 0) + pulse * 0.03));
     this.caption.setVisible(label !== '').setY(this.figure.y - this.figure.height * this.figure.scaleY * 0.86);
     this.bulbs.forEach((bulb, i) => {
