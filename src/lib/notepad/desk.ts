@@ -7,7 +7,8 @@ import { createRng, debug, ease, lerp, mountMuteButton, reducedMotion, sound } f
 import { createAutosave, createJournal, recover, type SaveState } from './autosave';
 import { KEEP_STYLES_KEY, findSoleImage, pasteAs, safeFragment, sanitizeFragmentToHtml, sanitizePastedHtml, writeImageToClipboard } from './clipboard';
 import { drawCreases, drawCrumple, drawShadow, makeCrumple, type Crumple } from './crumple';
-import { decode, find, flatten, fromFile, fromText, inOrder, isBlank, safeName, snippet, split, textOf, toFile, toSlip, type Note, type Slip } from './note';
+import { createHeap } from './heap';
+import { decode, find, flatten, fromFile, fromText, headline, inOrder, isBlank, safeName, snippet, split, textOf, titleSize, toFile, toSlip, type Note, type Slip } from './note';
 import { openShelf, type Shelf } from './shelf';
 import { skinOf } from './skin';
 
@@ -15,11 +16,13 @@ import { skinOf } from './skin';
 const LAST = 'wemee:notepad:last';
 const FILES = '.txt,.md,.markdown,.csv,.tsv,.json,.log,.srt,.yml,.yaml,.xml,.html,.htm,text/*,application/json,application/xml,image/*';
 const MAX_TEXT = 3_000_000;
-const MAX_BALLS = 5;
+/** 揉掉的紙。跟著分頁走：重新整理、手機把分頁收掉再打開都還在，關掉分頁才真的倒掉 */
+const BIN = 'wemee:notepad:bin';
 
 interface Ball {
   note: Note;
-  skin: HTMLCanvasElement;
+  /** 揉的那一刻紙的樣子。壓到底下的先丟掉省記憶體，要用時再照著紙畫一次 */
+  skin: HTMLCanvasElement | null;
   /** 飛的時候和躺在桌角的是同一團 */
   mesh: Crumple;
   seed: number;
@@ -30,11 +33,13 @@ const $ = <T extends Element = HTMLElement>(id: string) => document.getElementBy
 
 export function openDesk(): void {
   const desk = $('desk');
-  const [pile, slipsEl, seek, tally] = [$('pile'), $('slips'), $<HTMLInputElement>('seek'), $('tally')];
+  const [pile, slipsEl, seek, wipe, tally, nohit] = [$('pile'), $('slips'), $<HTMLInputElement>('seek'), $('wipe'), $('tally'), $('nohit')];
   const [pad, paper, folds, when, state, pencil, word] = [$('pad'), $('paper'), $<HTMLCanvasElement>('folds'), $('when'), $('state'), $('pencil'), $('word')];
-  const [floor, hint, fx, take, takeOpen, peek] = [$('floor'), $('hint'), $<HTMLCanvasElement>('fx'), $('take'), $('take-open'), $('peek')];
+  const [floor, hint, dig, fx, take, takeOpen, peek] = [$('floor'), $('hint'), $('dig'), $<HTMLCanvasElement>('fx'), $('take'), $('take-open'), $('peek')];
   /** 每換一張紙就換一個新的（見 lay），所以事件都掛在 paper 上 */
   let ink = $('ink');
+  const glue = pad.querySelector<HTMLElement>('.glue')!;
+  const tray = desk.querySelector<HTMLElement>('.tray')!;
   const pinButton = desk.querySelector<HTMLButtonElement>('.glue [data-do=pin]')!;
   const phone = matchMedia('(max-width: 760px)');
   /** 有滑鼠才自動把游標放上紙；手機硬要的話會跳鍵盤 */
@@ -43,7 +48,7 @@ export function openDesk(): void {
   const slips = new Map<string, Slip>();
   let query = '';
   let first = false;
-  const balls: Ball[] = [];
+  const heap = createHeap<Ball>();
   const flights = new Set<() => void>();
 
   /* ------------------------------- 存 ------------------------------- */
@@ -117,28 +122,70 @@ export function openDesk(): void {
 
   /* ------------------------------ 紙上的字 ------------------------------ */
 
-  /** 量字真正的基線在哪，橫線才會剛好在字腳下。字體每台裝置不同，不能寫死 */
-  function measure() {
+  let type = { rule: 36, body: 20, big: 40, off: 55, drop: 7, family: '' };
+  /** 標題會變大變小，每個字級只量一次 */
+  const titleDrops = new Map<number, number>();
+  const pen = document.createElement('canvas').getContext('2d')!;
+
+  /** 量字真正的基線在行中線下面多少，橫線才會剛好在字腳下。字體每台裝置不同，不能寫死 */
+  function dropOf(size: number, weight: string) {
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;line-height:100px;white-space:nowrap';
+    probe.style.font = getComputedStyle(ink).font;
+    probe.style.cssText += `;position:absolute;visibility:hidden;white-space:nowrap;line-height:100px;font-size:${size}px;font-weight:${weight}`;
     probe.innerHTML = '<i style="display:inline-block"></i>字';
     ink.after(probe);
-    const base = (size: string, weight: string) => {
-      probe.style.font = getComputedStyle(ink).font;
-      probe.style.lineHeight = '100px';
-      probe.style.fontSize = size;
-      probe.style.fontWeight = weight;
-      return probe.firstElementChild!.getBoundingClientRect().bottom - probe.getBoundingClientRect().top - 50;
-    };
-    const style = getComputedStyle(desk);
-    const rule = parseFloat(style.getPropertyValue('--rule'));
-    const title = base(style.getPropertyValue('--title'), '800');
-    const body = base(style.getPropertyValue('--size'), '500');
+    const drop = probe.firstElementChild!.getBoundingClientRect().bottom - probe.getBoundingClientRect().top - 50;
     probe.remove();
-    // 標題的基線在線上 7px、內文 5px，兩條線差一行；標題那行的高度就照這個反推
-    const lead = 2 * (rule + 2 - rule / 2 - body + title);
-    desk.style.setProperty('--lead', `${lead.toFixed(2)}px`);
-    desk.style.setProperty('--off', `${(lead / 2 + title + 7).toFixed(2)}px`);
+    return drop;
+  }
+
+  /**
+   * 第一行有多高、離紙頂多遠，它和下一行才會都踩在線上。
+   * 最大的標題基線在線上 7px，內文 5px；線不動，標題變小就整行往下挪，補上矮掉的份。
+   */
+  function lead(size: number, drop: number) {
+    const lift = 5 + (2 * (size - type.body)) / (type.big - type.body);
+    const height = 2 * (type.rule / 2 + drop - type.drop + lift - 5);
+    return { height, foot: height / 2 + drop + lift };
+  }
+
+  function measure() {
+    const style = getComputedStyle(desk);
+    const px = (name: string) => parseFloat(style.getPropertyValue(name));
+    titleDrops.clear();
+    type = { rule: px('--rule'), body: px('--size'), big: px('--big'), off: 0, drop: 0, family: getComputedStyle(ink).fontFamily };
+    type.drop = dropOf(type.body, '500');
+    const { height, foot } = lead(type.big, dropOf(type.big, '800'));
+    type.off = foot;
+    desk.style.setProperty('--lead', `${height.toFixed(2)}px`);
+    desk.style.setProperty('--off', `${foot.toFixed(2)}px`);
+    fitTitle();
+  }
+
+  /**
+   * 第一行要多大。::first-line 只認畫面上折出來的第一行，寫太長會從詞中間斷成一大一小，
+   * 所以量過再決定：越寫越小、擠在同一行，擠不下就整段用內文的字。
+   */
+  function fitTitle() {
+    const first = headline(ink);
+    let size: number | null = first && type.big;
+    if (first?.start) {
+      const from = document.createRange();
+      from.selectNodeContents(first.start);
+      const area = ink.getBoundingClientRect();
+      const right = area.right - parseFloat(getComputedStyle(ink).paddingRight);
+      pen.font = `800 100px ${type.family}`;
+      size = titleSize(pen.measureText(first.text).width / 100, right - from.getBoundingClientRect().left, type.big, type.body);
+    }
+    if (size && !titleDrops.has(size)) titleDrops.set(size, dropOf(size, '800'));
+    const { height, foot } = size ? lead(size, titleDrops.get(size)!) : lead(type.body, type.drop);
+    ink.classList.toggle('plain', !size);
+    ink.style.setProperty('--title', `${size ?? type.body}px`);
+    ink.style.setProperty('--lead', `${height.toFixed(2)}px`);
+    ink.style.setProperty('--rise', `${(type.off - foot).toFixed(2)}px`);
+    // Chrome 不知道 <div> 裡的第一行要跟著變（::first-line 的字級改了卻不重排），
+    // 動一下會往下繼承、看不出來的字距，逼它重排
+    ink.style.wordSpacing = `${(size ?? 0) / 1e4}px`;
   }
 
   function snap() {
@@ -157,6 +204,7 @@ export function openDesk(): void {
     const empty = bare();
     ink.classList.toggle('bare', empty);
     if (!empty && !pencil.hidden) pencil.hidden = true;
+    fitTitle();
     paintHits();
   }
 
@@ -199,6 +247,41 @@ export function openDesk(): void {
     }
     return endOf(ink);
   }
+  /** 游標在畫面上的位置。空的一行沒有字可以量，改量那一行 */
+  function caretBox(): DOMRect | null {
+    const selection = getSelection();
+    const node = selection?.focusNode;
+    if (!node || node === ink || !ink.contains(node)) return null;
+    const range = document.createRange();
+    range.setStart(node, selection.focusOffset);
+    const line = node.nodeType === 1 ? ((node.childNodes[selection.focusOffset] ?? node) as Element) : node.parentElement!;
+    return [...range.getClientRects()].at(-1) ?? (line.nodeType === 1 ? line.getBoundingClientRect() : null);
+  }
+  /**
+   * 捲到看得見：膠頭下面，托盤和蓋在紙上的紙團上面。
+   * 不用 CSS 的 scroll-padding：膠頭和紙團自己就黏在那個範圍裡，用 Tab 跳過去整頁會亂捲。
+   * 手機的鍵盤蓋住頁面時不會改視窗大小，所以還要看 visualViewport。
+   */
+  function reveal(box: DOMRect, room = 0) {
+    const page = document.documentElement;
+    const view = visualViewport;
+    const top = glue.getBoundingClientRect().bottom + 8;
+    const right = ink.getBoundingClientRect().right;
+    const low = [page.clientHeight - 24, view ? view.offsetTop + view.height - 8 : Infinity];
+    if (phone.matches) low.push(tray.getBoundingClientRect().top - 2);
+    for (const { el } of heap.spots) {
+      const r = el.getBoundingClientRect();
+      if (r.left < right) low.push(r.top - 12);
+    }
+    const bottom = Math.min(...low);
+    if (box.bottom > bottom) scrollBy(0, box.bottom - bottom + room);
+    else if (box.top < top) scrollBy(0, box.top - top - room);
+  }
+  function followCaret() {
+    const box = document.activeElement === ink && caretBox();
+    if (box) reveal(box);
+  }
+
   function remember() {
     const note = auto.note;
     if (!note) return;
@@ -293,6 +376,9 @@ export function openDesk(): void {
       return mark;
     });
 
+  /** 手上這張現在的樣子。疊裡記的可能還沒跟上剛打的字 */
+  const slipHere = (): Slip => toSlip({ ...auto.note!, content: read(), updatedAt: auto.note!.updatedAt || Date.now() });
+
   function fill(li: HTMLLIElement, slip: Slip) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -309,7 +395,7 @@ export function openDesk(): void {
     }
     const time = document.createElement('time');
     time.dateTime = new Date(slip.updatedAt).toISOString();
-    time.textContent = shortDate(slip.updatedAt);
+    time.textContent = slip.id === auto.note?.id ? '正在寫' : shortDate(slip.updatedAt);
     head.append(title, time);
     const more = document.createElement('span');
     more.className = 'more';
@@ -341,11 +427,15 @@ export function openDesk(): void {
   /** 重排左邊那疊。留下的滑到新位置，沒中的往左滑走，新來的從本子底下滑出來 */
   function layPile() {
     const all = others();
-    const show = query.trim() ? all.filter((s) => find(s.text, query)) : all;
+    const seeking = !!query.trim();
+    const here = seeking ? (find(flatten(ink).text, query)?.length ?? 0) : 0;
+    const show = seeking ? all.filter((s) => find(s.text, query)) : all;
+    // 手機找字時整疊蓋住紙，正在寫的這張也要列出來，不然像是沒找到
+    const listed = here && phone.matches ? [slipHere(), ...show] : show;
     const still = reducedMotion() || (phone.matches && !pile.classList.contains('open'));
     const top = slipsEl.getBoundingClientRect().top - slipsEl.scrollTop;
     const before = new Map([...cards].map(([id, li]) => [id, li.getBoundingClientRect().top - top]));
-    const keep = new Set(show.map((s) => s.id));
+    const keep = new Set(listed.map((s) => s.id));
 
     for (const [id, li] of cards) {
       if (keep.has(id)) continue;
@@ -358,7 +448,7 @@ export function openDesk(): void {
       li.inert = true;
       li.animate([{}, { transform: 'translateX(-105%) rotate(-5deg)' }], { duration: 240, easing: 'ease-in' }).onfinish = () => li.remove();
     }
-    show.forEach((slip, i) => {
+    listed.forEach((slip, i) => {
       let li = cards.get(slip.id);
       const fresh = !li;
       if (!li) cards.set(slip.id, (li = document.createElement('li')));
@@ -378,34 +468,64 @@ export function openDesk(): void {
       }
     }
 
-    pile.classList.toggle('nothing', !all.length);
-    const here = query.trim() ? (find(flatten(ink).text, query)?.length ?? 0) : 0;
-    tally.textContent = !query.trim() ? (all.length ? `${all.length} 張` : '') : [here && `這張 ${here} 處`, show.length ? `${here ? '另外 ' : ''}${show.length} 張` : !here && '都沒有'].filter(Boolean).join('，');
+    pile.classList.toggle('nothing', !all.length && !seeking);
+    wipe.hidden = !query;
+    nohit.hidden = !seeking || !!listed.length;
+    nohit.textContent = here ? '其他的紙都沒寫到。' : `沒有一張寫到「${query.trim()}」。`;
+    tally.replaceChildren();
+    if (here && !phone.matches) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = `這張 ${here} 處`;
+      jump.onclick = () => toHit(hitAt + 1);
+      tally.append(jump, show.length ? `另外 ${show.length} 張` : '');
+    } else if (listed.length) tally.textContent = `${listed.length} 張`;
     $('peek-title').textContent = all[0]?.title || (all.length ? '一張圖' : '撕下來的紙，會疊在這裡');
     $('peek-count').textContent = all.length > 1 ? `和其他 ${all.length - 1} 張` : all.length ? '其他的紙' : '';
     peek.classList.toggle('none', !all.length);
     $('all-count').textContent = `${all.length + (bare() ? 0 : 1)} 張`;
   }
 
+  let hits: Range[] = [];
+  let hitAt = -1;
   /** 紙上符合的字用螢光筆標起來。用 Highlight API，不會動到內容，也就不會存進去 */
   function paintHits() {
-    if (!('highlights' in CSS)) return;
-    CSS.highlights.delete('seek');
+    if ('highlights' in CSS) CSS.highlights.delete('seek');
+    hits = [];
     if (!query.trim()) return;
     const { text, runs } = flatten(ink);
-    const ranges: Range[] = [];
     for (const [from, to] of find(text, query) ?? []) {
+      const range = document.createRange();
       for (const run of runs) {
         const [a, b] = [Math.max(from, run.at), Math.min(to, run.at + run.len)];
         if (a >= b) continue;
-        const range = document.createRange();
-        range.setStart(run.node, run.from + a - run.at);
+        if (a === from) range.setStart(run.node, run.from + a - run.at);
         range.setEnd(run.node, run.from + b - run.at);
-        ranges.push(range);
       }
+      hits.push(range);
     }
-    if (ranges.length) CSS.highlights.set('seek', new Highlight(...ranges));
-    return ranges[0];
+    if (hits.length && 'highlights' in CSS) CSS.highlights.set('seek', new Highlight(...hits));
+  }
+
+  /** 捲到第幾個標起來的字，游標也放過去。超過最後一個就回到第一個 */
+  function toHit(at: number) {
+    if (!hits.length) return;
+    hitAt = at % hits.length;
+    reveal(hits[hitAt].getBoundingClientRect(), innerHeight / 4);
+    if (!mouse.matches) return;
+    const caret = hits[hitAt].cloneRange();
+    caret.collapse(false);
+    ink.focus({ preventScroll: true });
+    putCaret(caret);
+  }
+
+  function setQuery(text: string) {
+    query = text;
+    hitAt = -1;
+    if (seek.value !== text) seek.value = text;
+    paintHits();
+    layPile();
+    slipsEl.scrollTop = 0;
   }
 
   function openPile(open: boolean) {
@@ -415,7 +535,8 @@ export function openDesk(): void {
     pad.inert = open;
     document.documentElement.style.overflow = open ? 'hidden' : '';
     if (open) {
-      layPile();
+      // 手機每次拉上來都是整疊。上次找的字還留著的話，會只剩那一兩張，像是其他的不見了
+      setQuery('');
       rustle();
     }
   }
@@ -475,6 +596,10 @@ export function openDesk(): void {
 
   /** 從疊裡抽一張上來 */
   async function pull(id: string) {
+    if (id === auto.note?.id) {
+      openPile(false);
+      return toHit(0);
+    }
     const note = await (await ready).get(id);
     if (!note) {
       slips.delete(id);
@@ -488,18 +613,13 @@ export function openDesk(): void {
     layPile();
     slideSound();
     slideAway(was, false);
+    // 先捲到定位再演，演到一半量到的位置是歪的
+    scrollTo({ top: Math.min(scrollY, pad.offsetTop) });
+    toHit(0);
     if (!reducedMotion()) {
       const from = paper.getBoundingClientRect();
       const start = phone.matches || !card ? 'translateY(70vh) rotate(3deg)' : `translate(${card.left - from.left}px, ${card.top - from.top}px) rotate(${tiltOf(id).toFixed(2)}deg)`;
       paper.animate([{ transform: start }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.75,.2,1)' });
-    }
-    scrollTo({ top: Math.min(scrollY, pad.offsetTop) });
-    const hit = paintHits();
-    if (hit) {
-      hit.startContainer.parentElement?.scrollIntoView({ block: 'nearest' });
-      const caret = hit.cloneRange();
-      caret.collapse(false);
-      if (mouse.matches) putCaret(caret);
     }
     say(`${slips.get(id)?.title || '一張圖'}，在紙上了`);
   }
@@ -524,16 +644,91 @@ export function openDesk(): void {
 
   const BALL_R = 40;
   const restAt = (ball: Ball) => {
-    const r = ball.el.getBoundingClientRect();
+    const r = ball.el.firstElementChild!.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: (BALL_R * r.width) / 96 };
   };
-  function drawBall(ball: Ball) {
-    const canvas = ball.el.querySelector('canvas')!;
+
+  /** 做一團紙，還沒放到桌上 */
+  function rollUp(note: Note, seed: number, skin: HTMLCanvasElement | null, box = paperBox()): Ball {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'ball';
+    const title = toSlip(note).title;
+    const name = title ? `「${title.length > 14 ? `${title.slice(0, 13)}…` : title}」` : '那張圖';
+    el.setAttribute('aria-label', `攤平${name}`);
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
     const k = Math.min(devicePixelRatio, 2);
     canvas.width = canvas.height = 96 * k;
     const ctx = canvas.getContext('2d')!;
     ctx.scale(k, k);
-    drawCrumple(ctx, ball.mesh, ball.skin, { t: 1, x: 48, y: 48, r: BALL_R, spin: ball.seed % 6 });
+    const ball: Ball = { note, skin, mesh: makeCrumple(box.width, box.height, seed), seed, el };
+    drawCrumple(ctx, ball.mesh, skin, { t: 1, x: 48, y: 48, r: BALL_R, spin: seed % 6 });
+    el.append(canvas);
+    el.onclick = () => smoothOut(ball);
+    // 揉成團就看不出是哪張了，滑過去說一聲
+    el.onpointerenter = (event) => event.pointerType === 'mouse' && showHint(`攤平\n${name}`);
+    el.onfocus = () => el.matches(':focus-visible') && showHint(`攤平\n${name}`);
+    el.onpointerleave = el.onblur = () => hint.classList.remove('on');
+    return ball;
+  }
+
+  let hintTimer = 0;
+  function showHint(text: string, stay = 0) {
+    clearTimeout(hintTimer);
+    hint.textContent = text;
+    hint.classList.add('on');
+    if (stay) hintTimer = window.setTimeout(() => hint.classList.remove('on'), stay);
+  }
+
+  /** 桌上看得到的各就各位，壓在底下的收起來 */
+  function arrange() {
+    heap.spots.forEach((ball, i) => {
+      const rising = ball.el.hidden;
+      ball.el.hidden = false;
+      ball.el.dataset.spot = String(i);
+      if (rising && !reducedMotion()) ball.el.animate([{ transform: 'translateY(16px) scale(.4)' }, { transform: 'scale(1.12)', offset: 0.7 }, {}], { duration: 260, easing: 'ease-out' });
+    });
+    for (const ball of heap.under) {
+      ball.el.hidden = true;
+      ball.skin = null;
+    }
+    dig.hidden = !heap.under.length;
+    dig.textContent = `翻出底下 ${heap.under.length} 團`;
+    floor.dataset.rows = heap.spots.length > 2 ? '2' : '1';
+  }
+
+  function keepBin() {
+    const rows = heap.all().map(({ note, seed }) => ({ note, seed }));
+    for (;;) {
+      try {
+        return sessionStorage.setItem(BIN, JSON.stringify(rows));
+      } catch {
+        // 放不下就先放棄最大的（有圖的）那張：它還在桌上，只是重新整理之後會不見
+        if (!rows.length) return;
+        rows.splice(rows.reduce((big, row, i) => (row.note.content.length > rows[big].note.content.length ? i : big), 0), 1);
+      }
+    }
+  }
+  function openBin() {
+    try {
+      for (const { note, seed } of JSON.parse(sessionStorage.getItem(BIN) ?? '[]') as Pick<Ball, 'note' | 'seed'>[]) {
+        const ball = rollUp(note, seed, null);
+        heap.add(ball);
+        floor.append(ball.el);
+      }
+    } catch {
+      // 讀不懂就當作沒有
+    }
+    if (heap.spots.length) arrange();
+  }
+
+  function digUp() {
+    flights.forEach((stop) => stop());
+    heap.dig();
+    arrange();
+    rustle();
+    showHint('按哪團就攤平哪張', 4000);
   }
 
   /** 在整個畫面上演一段。frame 拿到經過的毫秒，回 true 就結束 */
@@ -570,7 +765,7 @@ export function openDesk(): void {
   /** 紙在畫面上看得到的那一塊 */
   function paperBox() {
     const r = paper.getBoundingClientRect();
-    const top = Math.max(r.top, pad.querySelector('.glue')!.getBoundingClientRect().bottom);
+    const top = Math.max(r.top, glue.getBoundingClientRect().bottom);
     const bottom = Math.min(r.bottom, innerHeight);
     return { left: r.left, top, width: r.width, height: Math.max(200, bottom - top) };
   }
@@ -587,35 +782,20 @@ export function openDesk(): void {
     slips.delete(note.id);
     channel?.postMessage(note.id);
 
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'ball';
-    el.innerHTML = '<canvas aria-hidden="true"></canvas>';
-    const title = toSlip(note).title || '那張圖';
-    el.setAttribute('aria-label', `攤平「${title.slice(0, 30)}」`);
-    el.title = `攤平「${title.slice(0, 30)}」`;
-    const spot = balls.length % MAX_BALLS;
-    el.style.setProperty('--x', `${[0, -30, 26, -6, 14][spot]}px`);
-    el.style.setProperty('--y', `${[0, 12, 6, 58, 104][spot]}px`);
-    const mesh = makeCrumple(box.width, box.height, seed);
-    const ball: Ball = { note, skin, mesh, seed, el };
-    el.onclick = () => smoothOut(ball);
-    balls.push(ball);
-    if (balls.length > MAX_BALLS) balls.shift()!.el.remove();
+    const ball = rollUp(note, seed, skin, box);
+    const { el, mesh } = ball;
+    heap.add(ball);
+    el.dataset.spot = String(heap.spots.indexOf(ball));
     floor.append(el);
-    drawBall(ball);
+    keepBin();
 
     lay(blankNote());
     layPile();
     say(`揉掉了。按「攤平」可以救回來`);
     const landed = () => {
       el.style.opacity = '';
-      hint.textContent = phone.matches ? '手滑了？按紙團攤平' : '手滑了？\n按它就攤平。';
-      const top = Math.max(...balls.map((b) => parseFloat(b.el.style.getPropertyValue('--y'))));
-      hint.style.setProperty('--top', `${top}px`);
-      hint.classList.add('on');
-      clearTimeout(hintTimer);
-      hintTimer = window.setTimeout(() => hint.classList.remove('on'), 7000);
+      arrange(); // 被它壓住的那團，等它落地才收起來
+      showHint(phone.matches ? '手滑了？按紙團攤平' : '手滑了？\n按它就攤平。', 7000);
     };
     if (reducedMotion()) return landed();
 
@@ -641,20 +821,20 @@ export function openDesk(): void {
       return hop === 1;
     }, landed);
   }
-  let hintTimer = 0;
 
   /** 攤平：飛回本子上打開，字一個都沒少，只多了摺痕 */
   function smoothOut(ball: Ball) {
-    if (!balls.includes(ball)) return;
+    flights.forEach((stop) => stop());
     const from = restAt(ball);
-    balls.splice(balls.indexOf(ball), 1);
+    if (!heap.take(ball)) return;
     ball.el.remove();
+    arrange();
     hint.classList.remove('on');
     const was = bare() ? null : leaveBehind();
     putAway();
     const note: Note = { ...ball.note, updatedAt: ball.note.updatedAt || auto.now(), creases: ball.seed };
     slips.set(note.id, toSlip(note));
-    void auto.put(note);
+    void auto.put(note).then(keepBin); // 確定放回櫃子了，才從紙團裡拿掉
     lay(note);
     layPile();
     slideAway(was, false);
@@ -663,6 +843,8 @@ export function openDesk(): void {
 
     const box = paperBox();
     const big = Math.min(box.width, box.height) * 0.17;
+    const { width, height } = box;
+    const [skin, mesh] = ball.skin && ball.mesh.w === width ? [ball.skin, ball.mesh] : [skinOf({ ink, folds, box }), makeCrumple(width, height, ball.seed)];
     paper.style.opacity = '0';
     unfoldSound();
     play((ctx, ms) => {
@@ -670,8 +852,8 @@ export function openDesk(): void {
       const open = Math.min(Math.max((ms - 260) / 560, 0), 1);
       const y = lerp(from.y, cy(box), fly) - Math.sin(fly * Math.PI) * 50;
       const pose = { t: 1 - ease.inOutQuad(open), x: lerp(from.x, cx(box), fly), y, r: lerp(from.r, big, fly), spin: (ball.seed % 6) + fly * 4 };
-      drawShadow(ctx, ball.mesh, pose, (6 + fly * 16) * (1 - open));
-      drawCrumple(ctx, ball.mesh, ball.skin, pose);
+      drawShadow(ctx, mesh, pose, (6 + fly * 16) * (1 - open));
+      drawCrumple(ctx, mesh, skin, pose);
       return open === 1;
     }, () => (paper.style.opacity = ''));
   }
@@ -892,9 +1074,17 @@ export function openDesk(): void {
   function touched() {
     first = false;
     auto.changed();
+    // 手機看不到找字那一格，開始寫就把螢光筆收掉
+    if (query && phone.matches) setQuery('');
     refresh();
+    followCaret();
+    hint.classList.remove('on');
   }
   paper.addEventListener('input', touched);
+  // 方向鍵走到邊邊，瀏覽器只捲到視窗的邊，那裡被膠頭和托盤蓋著
+  paper.addEventListener('keydown', (event) => {
+    if (event.key.startsWith('Arrow')) requestAnimationFrame(followCaret);
+  });
   paper.addEventListener('focusout', remember);
   paper.addEventListener('load', snap, true); // 圖的 load 不會往上傳，要在下來的路上接
   paper.addEventListener('click', (event) => {
@@ -906,6 +1096,7 @@ export function openDesk(): void {
     tear: () => tear(),
     pin,
     crumple,
+    dig: digUp,
     copy: copyAll,
     styles: () => {
       keepStyles = !keepStyles;
@@ -933,16 +1124,15 @@ export function openDesk(): void {
   addEventListener('scroll', () => take.matches(':popover-open') && take.hidePopover(), { passive: true });
   mountMuteButton($<HTMLButtonElement>('mute'));
 
-  seek.addEventListener('input', () => {
-    query = seek.value;
-    paintHits();
-    layPile();
-    slipsEl.scrollTop = 0;
+  seek.addEventListener('input', () => setQuery(seek.value));
+  wipe.addEventListener('click', () => {
+    setQuery('');
+    seek.focus();
   });
   seek.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     const list = [...slipsEl.querySelectorAll<HTMLElement>('li:not([inert]) .slip')];
-    if (event.key === 'Enter' && query.trim() && list[0]) void pull(list[0].dataset.id!);
+    if (event.key === 'Enter' && query.trim() && (list[0] || hits.length)) list[0] ? void pull(list[0].dataset.id!) : toHit(hitAt + 1);
     else if (event.key === 'ArrowDown') list[0]?.focus();
     else if (event.key === 'Escape' && !seek.value) {
       openPile(false);
@@ -983,6 +1173,13 @@ export function openDesk(): void {
   };
   addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => document.hidden && leave());
+  // 手機鍵盤彈出來，別蓋住要寫的那一行。網址列收合也會叫這個，那時不能跟使用者搶捲動
+  let tall = visualViewport?.height ?? 0;
+  visualViewport?.addEventListener('resize', () => {
+    const now = visualViewport!.height;
+    if (tall - now > 120 && !mouse.matches) followCaret();
+    tall = now;
+  });
 
   // 另一個分頁改了：左邊那疊跟著換；剛好是同一張而且這邊沒有還沒存的字，就換成新的，
   // 不然在這邊接著打，會把那邊的字蓋掉
@@ -1065,11 +1262,12 @@ export function openDesk(): void {
     if (saved) tell('上次沒存完的字，補回來了。');
     if (memory) showState('saved');
     await shelf.each((note) => void slips.set(note.id, toSlip(note)));
+    openBin();
     if (first && bare()) demo();
     layPile();
     desk.dataset.ready = '';
   })();
 
   void document.fonts?.ready.then(measure);
-  debug({ auto, slips, journal, balls, ready, tear, pull, pin, crumple, takeAway, bringBack, onFiles, layPile, uncrumple: () => balls.at(-1)?.el.click() });
+  debug({ auto, slips, journal, heap, ready, tear, pull, pin, crumple, digUp, takeAway, bringBack, onFiles, layPile, uncrumple: () => heap.all().at(-1)?.el.click() });
 }

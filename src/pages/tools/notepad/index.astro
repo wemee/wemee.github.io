@@ -26,7 +26,7 @@ const faq = [
   },
   {
     q: '揉掉的紙救得回來嗎？',
-    a: '關掉這一頁之前都可以，按桌角的紙團就會攤平。頁面關掉，就真的倒掉了。',
+    a: '關掉這個分頁之前都可以，揉了幾張都算。按桌角的紙團就會攤平，字一個都不會少。桌角只擺得下五團，更早揉的壓在底下：按「翻出底下幾團」把它們翻上來，或攤平一團，底下的就會補上。分頁關掉，才真的倒掉。',
   },
 ];
 ---
@@ -41,8 +41,10 @@ const faq = [
     <section class="pile" id="pile" aria-label="其他的紙">
       <div class="seek">
         <input id="seek" type="search" placeholder="找字" aria-label="在所有的紙裡找字" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
-        <p class="tally" id="tally"></p>
+        <button type="button" class="wipe" id="wipe" aria-label="清掉要找的字" hidden></button>
+        <p class="tally" id="tally" role="status"></p>
       </div>
+      <p class="nohit" id="nohit" role="status" hidden></p>
       <ol class="slips" id="slips"></ol>
       <p class="empty">撕下來的紙，<br />會疊在這裡。</p>
       <button type="button" class="back" id="back">回到紙上</button>
@@ -92,6 +94,7 @@ const faq = [
     <div class="floor" id="floor" role="group" aria-label="揉掉的紙">
       <p class="bin">揉掉的<br />丟這裡</p>
       <p class="hint" id="hint"></p>
+      <button type="button" class="dig" id="dig" data-do="dig" hidden></button>
     </div>
 
     <div class="tray">

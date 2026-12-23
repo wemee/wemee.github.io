@@ -50,7 +50,9 @@ export function skinOf({ ink, folds, box }: SkinParts): HTMLCanvasElement {
   ctx.textBaseline = 'alphabetic';
   const range = document.createRange();
   const walker = document.createTreeWalker(ink, NodeFilter.SHOW_TEXT);
-  const big = parseFloat(style.getPropertyValue('--title'));
+  // 標題是 ::first-line 放大的，字級問元素問不到，只能看它在不在第一行
+  const big = num('--title');
+  const firstLine = ink.classList.contains('plain') ? -Infinity : area.top + parseFloat(style.paddingTop) + num('--lead');
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     range.selectNodeContents(node);
     if (!seen(range.getBoundingClientRect())) continue;
@@ -64,9 +66,7 @@ export function skinOf({ ink, folds, box }: SkinParts): HTMLCanvasElement {
       const r = range.getBoundingClientRect();
       if (r.top > box.top + box.height) break;
       if (!seen(r)) continue;
-      // 第一行是 ::first-line 放大的，字級問元素問不到，只能看它有多高
-      const title = r.height > parseFloat(own.fontSize) * 1.75;
-      ctx.font = title ? font(`${big}px`, '800') : font(own.fontSize, own.fontWeight);
+      ctx.font = r.top + r.height / 2 < firstLine ? font(`${big}px`, '800') : font(own.fontSize, own.fontWeight);
       const m = ctx.measureText(ch);
       const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
       ctx.fillText(ch, r.left, r.top + (r.height - tall) / 2 + m.fontBoundingBoxAscent);

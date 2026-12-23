@@ -104,6 +104,55 @@ export function toSlip({ id, content, updatedAt, pinned, creases }: Note): Slip 
 /** 釘住的在上面，其他照最後寫的時間 */
 export const inOrder = (a: Slip, b: Slip): number => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt;
 
+/* --------------------------------- 標題 --------------------------------- */
+
+const PICTURE = new Set('IMG TABLE VIDEO SVG HR'.split(' '));
+
+export interface Headline {
+  text: string;
+  /** 從哪個節點開始，量這一行左邊縮了多少用 */
+  start: Text | null;
+}
+
+/**
+ * 第一行：到使用者按 Enter 為止，不是畫面上折出來的那一行。
+ * 裡面有圖或表格的當不了標題，回 null。每打一個字都會問一次，所以讀到行尾就停。
+ */
+export function headline(root: Node): Headline | null {
+  let text = '';
+  let start: Text | null = null;
+  const visit = (node: Node, pre: boolean): 'end' | 'picture' | undefined => {
+    if (node.nodeType === 3) {
+      const { data } = node as Text;
+      if (!start && !data.trim()) return;
+      const end = pre ? data.indexOf('\n', start ? 0 : data.search(/\S/)) : -1;
+      start ??= node as Text;
+      text += end < 0 ? data : data.slice(0, end);
+      return end < 0 ? undefined : 'end';
+    }
+    const name = node.nodeName.toUpperCase();
+    if (SKIP.has(name)) return;
+    const block = BLOCK.has(name);
+    if (name === 'BR' || (block && start)) return 'end';
+    if (PICTURE.has(name)) return 'picture';
+    for (const child of node.childNodes) {
+      const stop = visit(child, pre || name === 'PRE');
+      if (stop) return stop;
+    }
+    return block && start ? 'end' : undefined;
+  };
+  return visit(root, false) === 'picture' ? null : { text: text.replace(/\s+/g, ' ').trim(), start };
+}
+
+/**
+ * 標題寫不下就越寫越小，擠在同一行；小到跟內文一樣還擠不下，就不是標題了，回 null。
+ * wide 是 1px 的字排起來多寬。
+ */
+export function titleSize(wide: number, room: number, big: number, body: number): number | null {
+  const size = Math.min(big, Math.floor((room - 2) / wide));
+  return size >= body ? size : null;
+}
+
 /* --------------------------------- 找字 --------------------------------- */
 
 /** 一個字換一個字，長度不變，位置才對得回原文。大小寫、全形半形、臺台都當成一樣 */
@@ -192,7 +241,10 @@ export function toFile(notes: Note[], now: Date): string {
   const title = notes.length === 1 ? toSlip(notes[0]).title || '一張筆記' : `記事本，${notes.length} 張`;
   const sheets = notes.map((n) => {
     const extra = (n.pinned ? ' data-pinned' : '') + (n.creases ? ` data-creases="${n.creases}"` : '');
-    return `<article data-id="${escape(n.id).replace(/"/g, '&quot;')}" data-updated="${n.updatedAt}"${extra}>${n.content}</article>`;
+    // 檔案裡沒有程式可以量寬度，所以夠短的才放大，免得標題折行時一大一小
+    const first = headline(parse(lighten(n.content)));
+    const titled = first && first.text.length <= 14 ? ' class="titled"' : '';
+    return `<article${titled} data-id="${escape(n.id).replace(/"/g, '&quot;')}" data-updated="${n.updatedAt}"${extra}>${n.content}</article>`;
   });
   return `<!doctype html>
 <html lang="zh-Hant">
@@ -204,7 +256,8 @@ export function toFile(notes: Note[], now: Date): string {
 <style>
 body { max-width: 42em; margin: 2em auto; padding: 0 1em; font: 18px/1.8 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; color: #1c2a66; }
 article { margin: 0 0 2em; padding: 1.5em 2em; background: #ffe98f; }
-article::first-line { font-size: 1.6em; font-weight: 800; }
+article.titled::first-line { font-size: 1.4em; font-weight: 800; }
+article :is([style], font):not(img) { color: inherit !important; background: none !important; font-size: inherit !important; }
 img { max-width: 100%; }
 pre { white-space: pre-wrap; font: inherit; }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decode, find, flatten, fromFile, fromText, inOrder, isBlank, parse, safeName, snippet, split, textOf, toFile, toSlip, type Note } from './note';
+import { decode, find, flatten, fromFile, fromText, headline, inOrder, isBlank, parse, safeName, snippet, split, textOf, titleSize, toFile, toSlip, type Note } from './note';
 
 const note = (content: string, more: Partial<Note> = {}): Note => ({ id: 'note_1766505600000', content, updatedAt: 1766505600000, ...more });
 
@@ -26,6 +26,33 @@ describe('讀出文字', () => {
       expect(got.replace(/[ \t\n]/g, ' ')).toBe(text.slice(r.at, r.at + r.len));
     }
     expect(text).toBe('買 牛奶\n兩瓶\n');
+  });
+});
+
+describe('第一行', () => {
+  it.each([
+    ['第一行沒有包 div', '買牛奶<div>低脂</div>', '買牛奶'],
+    ['每行一個 div', '<div>一</div><div>二</div>', '一'],
+    ['br 換行', '<div>一<br>二</div>', '一'],
+    ['行內標籤算同一行', '<div>這<b>很</b>重<i>要</i></div><div>二</div>', '這很重要'],
+    ['貼一整段', '<p>一段很長的話，中間有<a href="#">連結</a>，還沒完</p><p>第二段</p>', '一段很長的話，中間有連結，還沒完'],
+    ['清單的第一項', '<ul>\n <li>a</li><li>b</li></ul>', 'a'],
+    ['pre 只到換行', '<pre>\nif x:\n  y</pre>', 'if x:'],
+    ['pre 裡有標籤', '<pre><b>if</b> x<i>:</i>\n  y</pre>', 'if x:'],
+    ['第一行空著', '<div><br></div><div>二</div>', ''],
+    ['什麼都沒有', '', ''],
+  ])('%s', (_, html, text) => expect(headline(parse(html))?.text).toBe(text));
+
+  it.each(['<img src="data:,"><div>二</div>', '<div>看這張<img src="data:,"></div>', '<table><tbody><tr><td>一</td></tr></tbody></table>'])('%s 裡有圖或表格，當不了標題', (html) =>
+    expect(headline(parse(html))).toBeNull(),
+  );
+  it('圖在第二行就沒關係', () => expect(headline(parse('<div>收據</div><div><img src="data:,"></div>'))?.text).toBe('收據'));
+
+  it('寫不下就變小，小到跟內文一樣還擠不下就不當標題', () => {
+    // 手機：一行 328px，標題 32px，內文 19px。中文字寬等於字級
+    const at = (chars: number) => titleSize(chars, 328, 32, 19);
+    expect([5, 10, 11, 14, 17, 18, 200].map(at)).toEqual([32, 32, 29, 23, 19, null, null]);
+    for (let n = 1; n < 18; n++) expect(at(n)! * n).toBeLessThanOrEqual(328);
   });
 });
 
