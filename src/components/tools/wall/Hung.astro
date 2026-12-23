@@ -1,0 +1,49 @@
+---
+/**
+ * 牆上掛著的一件東西，由下往上：麥克筆輪廓（不動）、掛鉤底座、影子、東西（一起晃）、掛鉤尖端。
+ * 晃動由 wall.ts 每格寫 transform；沒有 JavaScript 時它就是一個掛得好好的連結。
+ */
+import type { Work } from '@/data/works';
+import { OUTLINES } from './outlines';
+import { shadeOf, type Thing } from './things';
+
+interface Props {
+  work: Work;
+  thing: Thing;
+}
+const { work, thing } = Astro.props;
+const { id } = work;
+const outline = OUTLINES[id];
+/** 只在標點後面換行，不要把「直接貼」拆開 */
+const clauses = work.blurb.split(/(?<=[，、。？！])/);
+const box = '-120 -40 240 280';
+const tilt = thing.crooked ? `transform:rotate(${thing.crooked}deg)` : undefined;
+---
+<a
+  class="tool"
+  href={work.href}
+  draggable="false"
+  data-tool={id}
+  data-length={thing.h / 40}
+  data-period={thing.period}
+  data-crooked={thing.crooked ?? 0}
+  data-sound={thing.sound}
+>
+  <span class="rig" aria-hidden="true">
+    <!-- 黃底和線分兩層，亮起來只動透明度 -->
+    <svg class="paint" viewBox={box}><path stroke-width="3" d={outline.fill} /></svg>
+    <svg class="trace" viewBox={box}><path d={outline.line} /></svg>
+    <svg viewBox={box}><use href="#plate" /></svg>
+    <span class="lift">
+      <span class="cast"><svg class="shade" viewBox={box} style={tilt} set:html={shadeOf(thing.art)} /></span>
+      <svg class="art" viewBox={box} style={tilt} set:html={thing.art.replace(/<!--.*?-->/g, '')} />
+    </span>
+    <svg class="tip" viewBox={box}><use href="#tip" /></svg>
+  </span>
+  <span class="tag">
+    <span class="tape" hidden></span>
+    <strong>{work.title}</strong>
+    <span class="blurb">{clauses.map((c) => <span>{c}</span>)}</span>
+    <span class="does" hidden></span>
+  </span>
+</a>
