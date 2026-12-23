@@ -41,7 +41,7 @@ interface Props extends HeadProps {
           // 只有書裡面才翻頁。別區的頁面沒有這個開關，把轉場帶過去會在那一頁丟出錯誤
           const to = e.activation?.entry?.url;
           if (to && !new URL(to).pathname.startsWith('/blog/')) t.skipTransition();
-          else if (turn) t.types.add(turn);
+          else if (turn) t.types?.add(turn);
         });
         addEventListener('pagereveal', (e) => {
           let from = '';
@@ -49,7 +49,7 @@ interface Props extends HeadProps {
           document.documentElement.classList.toggle('turned', !!from);
           if (!e.viewTransition) return;
           quiet(e.viewTransition);
-          if (from) e.viewTransition.types.add(from);
+          if (from) e.viewTransition.types?.add(from);
         });
         // 逼瀏覽器現在就讀進上面那條規則，不要等到第一次排版
         void getComputedStyle(document.documentElement).color;
