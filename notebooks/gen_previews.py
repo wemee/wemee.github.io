@@ -1230,219 +1230,177 @@ def agent_08_project() -> None:
     save(fig, "08-project", OUT_DIR_AGENT)
 
 
-# ── rl 軌道：強化學習概念圖（繁中；✓/✗ 在 Heiti TC 缺字，改用 √/×）──
+# ── rl 軌道：都是真的跑出來的結果，不是示意圖 ──
+# 03、05、08 會實際訓練，要幾分鐘；04 讀 gen_rl_nets.py 訓練時存下來的紀錄。
+
+def _rl_run(slug: str, until: str | None = None) -> dict:
+    """把 notebook 的程式從頭跑一遍，回傳所有變數。until：跑完含有這段字的那一格就停。"""
+    import json
+    import random
+
+    import torch
+
+    random.seed(1), np.random.seed(1), torch.manual_seed(1)
+    cells = json.loads((ROOT / f"notebooks/rl/from-scratch/{slug}.ipynb").read_text())["cells"]
+    ns: dict = {}
+    for cell in cells:
+        src = "".join(cell["source"])
+        if cell["cell_type"] == "code" and not src.lstrip().startswith("%"):
+            exec(src.replace("plt.show()", "plt.close()"), ns)
+        if until and until in src:
+            break
+    return ns
+
+
+def _rl_axes(title: str, xlabel: str, ylabel: str):
+    _set_cjk()
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    ax.set_title(title, fontsize=22, fontweight="bold", color="#073642", loc="left", pad=18)
+    ax.set_xlabel(xlabel, fontsize=16, color="#475b62")
+    ax.set_ylabel(ylabel, fontsize=16, color="#475b62")
+    ax.tick_params(labelsize=14, colors="#475b62")
+    ax.spines[["top", "right"]].set_visible(False)
+    return fig, ax
+
 
 def rl_01_worldview() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.8, "Agent 與 Environment 的試錯迴圈", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 2.6, 3.1, 2.9, 1.4, "Agent\n(學策略)", _AC["violet"], fs=15)
-    _abox(ax, 7.4, 3.1, 2.9, 1.4, "Environment\n(遊戲／世界)", _AC["green"], fs=15)
-    _aarrow(ax, (4.1, 3.7), (5.9, 3.7), _AC["blue"])
-    ax.text(5, 4.15, "動作 action", ha="center", fontsize=13.5, color=_AC["blue"])
-    _aarrow(ax, (5.9, 2.5), (4.1, 2.5), _AC["yellow"])
-    ax.text(5, 1.75, "新狀態 state ＋ 獎勵 reward", ha="center",
-            fontsize=13.5, color=_AC["yellow"])
-    ax.text(5, 0.7, "目標：最大化長期累積獎勵", ha="center",
-            fontsize=15, fontweight="bold", color=_AC["red"])
+    import gymnasium as gym
+
+    env = gym.make("CartPole-v1")
+    env.reset(seed=0), env.action_space.seed(0)
+    steps = []
+    for _ in range(500):
+        env.reset()
+        for n in range(1, 501):
+            _, _, terminated, truncated, _ = env.step(env.action_space.sample())
+            if terminated or truncated:
+                break
+        steps.append(n)
+    fig, ax = _rl_axes("亂按 500 回合，桿子撐了幾步", "一回合的步數", "回合數")
+    ax.hist(steps, bins=range(0, 121, 4), color="#2aa198", edgecolor="white")
+    ax.axvline(np.mean(steps), color="#dc322f", lw=2.5)
+    ax.text(np.mean(steps) + 2, ax.get_ylim()[1] * 0.93, f"平均 {np.mean(steps):.0f} 步", color="#dc322f", fontsize=18, fontweight="bold")
     save(fig, "01-worldview", OUT_DIR_RL)
 
 
 def rl_02_q_learning() -> None:
-    _set_cjk()
     from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "Q-learning：一張表，學會走迷宮", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # FrozenLake 4×4：S 起點、G 終點、H 冰洞，其餘畫學到的策略箭頭
-    grid = ["SFFF", "FHFH", "FFFH", "HFFG"]
-    policy = ["→↓↓↓", "↓  ↓ ", "→→↓ ", " →→★"]
-    cell = 0.92
-    gx, gy = 5 - 2 * cell, 4.6
-    for r in range(4):
-        for c in range(4):
-            kind = grid[r][c]
-            x, y = gx + c * cell, gy - r * cell
-            fc = {"S": "#859900", "G": "#b58900", "H": "#dc322f"}.get(kind, "#073642")
-            ax.add_patch(Rectangle((x, y - cell), cell * 0.92, cell * 0.92,
-                                   fc=fc, ec="#586e75", lw=1.2, zorder=2))
-            label = {"S": "S", "G": "G", "H": "×"}.get(kind, policy[r][c])
-            tc = "white" if kind in ("S", "G", "H") else "#93a1a1"
-            ax.text(x + cell * 0.46, y - cell * 0.5, label, ha="center", va="center",
-                    color=tc, fontsize=16, fontweight="bold", zorder=3)
-    ax.text(8.0, 2.6, "Q[狀態,動作]\n挑最大的走", ha="center", fontsize=13,
-            color=_AC["violet"], fontweight="bold")
-    ax.text(5, 0.55, "× = 冰洞　S = 起點　G = 終點", ha="center",
-            fontsize=12.5, color=_AC["gray"])
+
+    ns = _rl_run("02-q-learning", until="Q[s, a] +=")
+    Q, desc = ns["Q"], [[c.decode() for c in row] for row in ns["env"].unwrapped.desc]
+    _set_cjk()
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    ax.set(xlim=(-0.05, 6.6), ylim=(4.05, -0.45), aspect="equal")
+    ax.axis("off")
+    ax.text(0, -0.18, "練 2000 回合之後的 Q 表：每格挑最大的方向", fontsize=21, fontweight="bold", color="#073642")
+    for s in range(16):
+        r, c = divmod(s, 4)
+        kind, best = desc[r][c], Q[s].max()
+        color = "#073642" if kind == "H" else "#cb4b16" if kind == "G" else plt.cm.GnBu(0.15 + 0.6 * best)
+        ax.add_patch(Rectangle((c, r), 0.96, 0.96, fc=color))
+        if kind == "G":
+            ax.text(c + 0.48, r + 0.5, "終點", ha="center", va="center", fontsize=19, color="white", fontweight="bold")
+        elif kind == "H":
+            ax.text(c + 0.48, r + 0.5, "洞", ha="center", va="center", fontsize=19, color="#93a1a1")
+        else:
+            dx, dy = [(-1, 0), (0, 1), (1, 0), (0, -1)][int(Q[s].argmax())]
+            ax.annotate("", (c + 0.48 + dx * 0.24, r + 0.38 + dy * 0.2), (c + 0.48 - dx * 0.24, r + 0.38 - dy * 0.2),
+                        arrowprops=dict(arrowstyle="-|>", lw=3.5, color="#073642", mutation_scale=24))
+            ax.text(c + 0.48, r + 0.82, f"{best:.2f}", ha="center", va="center", fontsize=14, color="#073642")
+    ax.text(4.3, 0.55, "起點 0.77\n＝ 0.95 的 5 次方", fontsize=17, color="#475b62", va="center", linespacing=1.6)
+    ax.text(4.3, 2.6, "照箭頭走\n成功率 100%", fontsize=17, color="#475b62", va="center", linespacing=1.6)
     save(fig, "02-q-learning", OUT_DIR_RL)
 
 
+def _rl_curve(ax, rewards, window=20) -> None:
+    ax.plot(rewards, color="#93a1a1", lw=1, alpha=0.8, label="每一回合")
+    mean = np.convolve(rewards, np.ones(window) / window, mode="valid")
+    ax.plot(range(window - 1, len(rewards)), mean, color="#268bd2", lw=3.5, label=f"{window} 回合平均")
+    ax.legend(fontsize=15, frameon=False, loc="upper left")
+
+
 def rl_03_dqn() -> None:
-    _set_cjk()
-    from matplotlib.patches import Circle, Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "從 Q 表到 DQN：用神經網路逼近 Q", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 左：爆炸的 Q 表
-    for i in range(5):
-        for j in range(4):
-            ax.add_patch(Rectangle((0.7 + j * 0.42, 3.4 - i * 0.34), 0.38, 0.30,
-                                   fc="#073642", ec="#586e75", lw=0.8, zorder=2))
-    ax.text(1.55, 4.15, "Q 表", ha="center", fontsize=14,
-            color=_AC["gray"], fontweight="bold")
-    ax.text(1.55, 1.55, "狀態太多 → 列不完 ×", ha="center", fontsize=12.5,
-            color=_AC["red"], fontweight="bold")
-    _aarrow(ax, (3.3, 3.0), (4.5, 3.0), _AC["blue"])
-    # 右：小神經網路
-    layers = [(6.2, 3), (7.6, 4), (9.0, 2)]
-    pts = []
-    for lx, n in layers:
-        ys = np.linspace(3.9, 2.1, n)
-        pts.append([(lx, y) for y in ys])
-        for (x, y) in pts[-1]:
-            ax.add_patch(Circle((x, y), 0.16, fc=_AC["cyan"], ec="none", zorder=3))
-    for a, b in zip(pts, pts[1:]):
-        for (x1, y1) in a:
-            for (x2, y2) in b:
-                ax.plot([x1, x2], [y1, y2], color="#586e75", lw=0.6, alpha=0.5, zorder=1)
-    ax.text(7.6, 4.5, "Q 網路", ha="center", fontsize=14,
-            color=_AC["cyan"], fontweight="bold")
-    ax.text(7.6, 1.4, "輸入狀態 → 輸出每個動作的 Q 值 √", ha="center",
-            fontsize=12.5, color=_AC["green"], fontweight="bold")
+    rewards = _rl_run("03-dqn", until="for ep in range(300)")["rewards_hist"]
+    fig, ax = _rl_axes("手刻 DQN 玩 CartPole：學會了，又掉下來", "回合", "撐了幾步")
+    _rl_curve(ax, rewards)
     save(fig, "03-dqn", OUT_DIR_RL)
 
 
 def rl_04_stable_baselines3() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "站在巨人肩上：一行取代整個迴圈", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 左：手刻一堆零件
-    ax.text(2.4, 4.6, "手刻", ha="center", fontsize=14,
-            color=_AC["gray"], fontweight="bold")
-    for i, t in enumerate(["replay buffer", "target network",
-                           "epsilon 衰減", "梯度更新迴圈", "..."]):
-        ax.add_patch(Rectangle((0.7, 3.9 - i * 0.6), 3.4, 0.46,
-                               fc="#073642", ec="#586e75", lw=1.0, zorder=2))
-        ax.text(2.4, 4.13 - i * 0.6, t, ha="center", va="center",
-                color="#93a1a1", fontsize=12, zorder=3)
-    _aarrow(ax, (4.4, 3.0), (5.7, 3.0), _AC["blue"])
-    # 右：一行
-    _abox(ax, 7.8, 3.4, 4.0, 1.0, "model.learn()", _AC["green"], fs=16)
-    ax.text(7.8, 2.4, "PPO / DQN 換一個名字\n就換演算法", ha="center",
-            fontsize=12.5, color=_AC["violet"])
-    ax.text(5, 0.6, "懂原理(手刻) ＋ 做得快(SB3)，兩個都要會", ha="center",
-            fontsize=14, fontweight="bold", color=_AC["red"])
+    from gen_rl_nets import CACHE, STOPS
+
+    fig, ax = _rl_axes("SB3 預設值玩 CartPole：只換演算法的名字", "total_timesteps", "20 回合平均撐幾步")
+    for algo, color in [("PPO", "#cb4b16"), ("DQN", "#268bd2")]:
+        runs = [np.load(f)["marks"] for f in sorted(CACHE.glob(f"{algo}-*.npz"))]
+        for run in runs:
+            ax.plot(STOPS, run, color=color, lw=1.2, alpha=0.4)
+        mean = np.mean(runs, axis=0)
+        ax.plot(STOPS, mean, color=color, lw=4)
+        ax.text(STOPS[-1] * 1.015, mean[-1], algo, color=color, fontsize=19, fontweight="bold", va="center")
+    ax.text(0, 530, f"細線是 {len(runs)} 個不同的種子，粗線是平均", fontsize=14, color="#475b62")
+    ax.set_xticks([0, 20000, 40000, 60000])
     save(fig, "04-stable-baselines3", OUT_DIR_RL)
 
 
 def rl_05_policy_gradient() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "策略梯度：直接學一個策略 π(a|s)", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 1.9, 3.2, 2.0, 1.0, "狀態 s", _AC["blue"], fs=14)
-    _aarrow(ax, (2.95, 3.2), (3.9, 3.2))
-    _abox(ax, 5.0, 3.2, 2.0, 1.1, "策略網路\nπ(a|s)", _AC["violet"], fs=14)
-    _aarrow(ax, (6.1, 3.2), (7.0, 3.2))
-    # 右：動作機率長條
-    probs = [0.15, 0.7, 0.15]
-    labels = ["左", "右", "停"]
-    bx = 7.5
-    for i, (p, lb) in enumerate(zip(probs, labels)):
-        h = p * 2.4
-        col = _AC["green"] if p == max(probs) else "#586e75"
-        ax.add_patch(Rectangle((bx + i * 0.62, 2.1), 0.5, h, fc=col, ec="none", zorder=2))
-        ax.text(bx + i * 0.62 + 0.25, 2.0, lb, ha="center", va="top",
-                fontsize=12, color="#93a1a1")
-    ax.text(8.45, 4.85, "動作機率", ha="center", fontsize=12.5,
-            color=_AC["green"], fontweight="bold")
-    ax.text(5, 0.7, "高報酬的動作 → 機率推高；低報酬 → 壓低", ha="center",
-            fontsize=14, fontweight="bold", color=_AC["red"])
+    rewards = _rl_run("05-policy-gradient", until="for ep in range(400)")["rewards_hist"]
+    fig, ax = _rl_axes("手刻 REINFORCE 玩 CartPole", "回合", "撐了幾步")
+    _rl_curve(ax, rewards)
     save(fig, "05-policy-gradient", OUT_DIR_RL)
 
 
 def rl_06_reward_shaping() -> None:
+    ns = _rl_run("06-reward-shaping", until="class ProgressBonus")
+    score = lambda policy, scale, potential: float(ns["run"](ns["ProgressBonus"](ns["base"], scale, potential), policy).split()[0])
+    scales = np.linspace(0, 5, 21)
     _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "獎勵塑形：把稀疏訊號變稠密", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 上排：原始稀疏
-    ax.text(1.5, 4.35, "原始", ha="center", fontsize=13,
-            color=_AC["gray"], fontweight="bold")
-    cells = [("0", "#586e75"), ("0", "#586e75"), ("0", "#586e75"),
-             ("0", "#586e75"), ("+1", "#859900")]
-    for i, (t, c) in enumerate(cells):
-        ax.add_patch(Rectangle((2.6 + i * 1.1, 4.0), 0.95, 0.7, fc=c, ec="none", zorder=2))
-        ax.text(2.6 + i * 1.1 + 0.47, 4.35, t, ha="center", va="center",
-                color="white", fontsize=14, fontweight="bold", zorder=3)
-    ax.text(8.4, 3.55, "幾乎收不到訊號 → 學不動 ×", ha="right",
-            fontsize=12, color=_AC["red"], fontweight="bold")
-    # 下排：塑形後稠密
-    ax.text(1.5, 2.35, "塑形後", ha="center", fontsize=13,
-            color=_AC["gray"], fontweight="bold")
-    grad = [("+.1", "#3a5f3a"), ("+.3", "#557a2e"), ("+.5", "#6e8c1f"),
-            ("+.7", "#7d9510"), ("+1", "#859900")]
-    for i, (t, c) in enumerate(grad):
-        ax.add_patch(Rectangle((2.6 + i * 1.1, 2.0), 0.95, 0.7, fc=c, ec="none", zorder=2))
-        ax.text(2.6 + i * 1.1 + 0.47, 2.35, t, ha="center", va="center",
-                color="white", fontsize=13, fontweight="bold", zorder=3)
-    ax.text(8.4, 1.55, "中途就有訊號 → 學得動 √", ha="right",
-            fontsize=12, color=_AC["green"], fontweight="bold")
-    ax.text(5, 0.6, "wrapper：像洋蔥一層層套在環境外改行為", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["violet"])
+    fig, axes = plt.subplots(1, 2, figsize=FIGSIZE, sharey=True)
+    fig.suptitle("中途獎勵乘上幾倍，兩種開法各拿幾分", fontsize=22, fontweight="bold", color="#073642", x=0.07, ha="left")
+    for ax, name, potential in zip(axes, ["離旗子多近就給多少", "比上一步近多少才給"], [False, True]):
+        ax.plot(scales, [score(ns["climb"], k, potential) for k in scales], color="#268bd2", lw=4, label="爬到旗子")
+        ax.plot(scales, [score(ns["loiter"], k, potential) for k in scales], color="#dc322f", lw=4, label="停在旗子前面")
+        ax.set_title(name, fontsize=17, color="#475b62", loc="left")
+        ax.set_xlabel("倍數", fontsize=15, color="#475b62")
+        ax.tick_params(labelsize=13, colors="#475b62")
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.axhline(0, color="#ccd5d5", lw=1, zorder=0)
+    axes[0].set_ylabel("一回合的總分", fontsize=15, color="#475b62")
+    axes[1].legend(fontsize=15, frameon=False)
+    fig.tight_layout(rect=(0, 0, 1, 0.98))
     save(fig, "06-reward-shaping", OUT_DIR_RL)
 
 
 def rl_07_custom_env() -> None:
+    from matplotlib.patches import Circle, Rectangle
+
+    env = _rl_run("07-custom-env", until="class CatchEnv")["CatchEnv"]()
+    env.reset(seed=3)
     _set_cjk()
-    from matplotlib.patches import Circle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "自訂環境：gym.Env 的五件套", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    cx, cy = 5, 3.0
-    ax.add_patch(Circle((cx, cy), 1.95, fc="none", ec=_AC["cyan"], lw=2.0, ls="--", zorder=1))
-    _abox(ax, cx, cy, 2.1, 1.0, "CatchEnv\n接水果", _AC["violet"], fs=14)
-    parts = [
-        (90, "observation\n_space", _AC["blue"]),
-        (162, "action\n_space", _AC["blue"]),
-        (234, "reset()", _AC["green"]),
-        (306, "step()", _AC["green"]),
-        (18, "render()", _AC["yellow"]),
-    ]
-    for ang, name, c in parts:
-        a = np.deg2rad(ang)
-        x, y = cx + 3.0 * np.cos(a), cy + 2.0 * np.sin(a)
-        _abox(ax, x, y, 1.85, 0.8, name, c, fs=11.5)
-        _aarrow(ax, (cx + 1.05 * np.cos(a), cy + 0.55 * np.sin(a)),
-                (x - 0.6 * np.cos(a), y - 0.42 * np.sin(a)), style="<|-|>", lw=1.7)
+    fig, axes = plt.subplots(1, 4, figsize=FIGSIZE)
+    fig.suptitle("CatchEnv 走四步：每一步只回傳三個數字", fontsize=22, fontweight="bold", color="#073642", y=0.9)
+    for ax in axes:
+        ax.set(xlim=(0, 5), ylim=(-0.05, 5), aspect="equal", xticks=[], yticks=[])
+        ax.add_patch(Rectangle((0, 0), 5, 5, fc="#eef3f3"))
+        ax.add_patch(Rectangle((env.paddle + 0.04, 0.05), 0.92, 0.32, fc="#268bd2"))
+        ax.add_patch(Circle((env.fruit_x + 0.5, env.fruit_y + 0.5), 0.36, fc="#dc322f"))
+        ax.spines[:].set_visible(False)
+        ax.set_xlabel("[" + ", ".join(f"{v:.2f}" for v in env._obs()) + "]", fontsize=14.5, color="#073642", labelpad=10)
+        env.step(1 + int(np.sign(env.fruit_x - env.paddle)))
+    fig.text(0.5, 0.17, "[ 木板位置, 水果在哪一行, 水果多高 ]", ha="center", fontsize=16, color="#475b62")
     save(fig, "07-custom-env", OUT_DIR_RL)
 
 
 def rl_08_project() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "端到端：從 Colab 訓練到瀏覽器", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    steps = [
-        ("自訂環境\nCatchEnv", _AC["violet"]),
-        ("PPO 訓練\n(Colab)", _AC["green"]),
-        ("匯出權重\nJSON / TF.js", _AC["yellow"]),
-        ("瀏覽器\n即時推論", _AC["blue"]),
-    ]
-    xs = [1.7, 4.0, 6.3, 8.6]
-    for (x, (t, c)) in zip(xs, steps):
-        _abox(ax, x, 3.3, 2.0, 1.3, t, c, fs=12.5)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 1.05, 3.3), (x1 - 1.05, 3.3))
-    ax.text(5, 1.4, "遊戲邏輯只寫一份(TypeScript)，訓練與線上 100% 一致", ha="center",
-            fontsize=13, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.6, "你手刻的每一塊，都是這條上線流程的縮影", ha="center",
-            fontsize=14, fontweight="bold", color=_AC["red"])
+    ns = _rl_run("08-project", until="訓練後   :")
+    fig, ax = _rl_axes("接水果 200 步的淨得分（滿分 50）", "", "接到 +1，漏掉 −1")
+    bars = ax.bar(["亂按", "PPO 練 10 萬步"], [ns["baseline"], ns["trained"]], color=["#93a1a1", "#cb4b16"], width=0.5)
+    for bar in bars:
+        v = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width() / 2, v + (2 if v > 0 else -2), f"{v:.1f}".replace("-", "−"), ha="center",
+                va="bottom" if v > 0 else "top", fontsize=24, fontweight="bold", color="#073642")
+    ax.axhline(0, color="#073642", lw=1)
+    ax.set_ylim(-42, 60)
+    ax.tick_params(axis="x", labelsize=18)
     save(fig, "08-project", OUT_DIR_RL)
 
 
