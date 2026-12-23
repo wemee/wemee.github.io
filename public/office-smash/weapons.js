@@ -8,25 +8,25 @@
 function createWeapons({ THREE, RAPIER, world, scene, breaking, on = () => {}, feel = () => {}, swish = () => {}, cue = () => {} }) {
 
 // ---- 手感：全部在這張表。時間是秒、距離是公尺 ----
-// tip 裡的 {attack} 這類字，會由 game.html 換成玩家設定的鍵
+// tip 裡的 {attack} 這類字，會由 game.html 換成玩家設定的鍵｜auto 是自動攻擊時的說明，不提按鍵
 // hitAt 揮出後多久打中｜reach 身前那顆球的半徑｜power 打飛的速度（9 大約扣 1 滴血）｜damage 額外多扣的血
 // lift 往上飛的比例｜hitStop 停頓：打到輕的、打到重的｜shake 鏡頭晃動倍率｜push 鏡頭往前推｜arc 往後拉的角度｜swish 揮動聲｜cue 專用音效｜wall 打到牆時是什麼材質的聲音
 // dive：跳躍攻擊。power、damage、reach 是身前那一下，quake 是落地的震波（close 以內的人飛出去，再外面只是站不穩）
 //       fall 往下砸的加速度｜stop 停頓｜sink 鏡頭往下沉｜rest 落地後幾秒不能動｜rush 往準星飛踢的速度｜caps 噴幾顆鍵帽｜foam 炸幾團泡沫
 const LIST = [
-  { name: '球棒', tip: '{attack} 揮棒　按住 {charge} 蓄力，跳起來再放開最重', kind: 'sweep', swingTime: 0.28, hitAt: 0.09, reach: 1, power: 9, damage: 0, lift: 0.4,
+  { name: '球棒', tip: '{attack} 揮棒　按住 {charge} 蓄力，跳起來再放開最重', auto: '球棒：什麼都能打，最順手', kind: 'sweep', swingTime: 0.28, hitAt: 0.09, reach: 1, power: 9, damage: 0, lift: 0.4,
     hitStop: [0.03, 0.11], shake: 1, push: 0.35, arc: 1.95, swish: 1, wall: 'wood',
     dive: { power: 18, damage: 2, reach: 1.1, lift: 0.35, quake: { reach: 2, close: 1.3, power: 6, damage: 0.4, lift: 1.1 }, fall: 80, stop: 0.13, shake: 0.85, push: 0.4, sink: 0.28, rest: 0.2 } },
-  { name: '大鐵鎚', tip: '{attack} 重槌地板　按住 {charge} 蓄力，跳起來再放開最重', kind: 'slam', swingTime: 0.95, hitAt: 0.42, reach: 0.8, power: 10, damage: 1.7, lift: 0.4,
+  { name: '大鐵鎚', tip: '{attack} 重槌地板　按住 {charge} 蓄力，跳起來再放開最重', auto: '大鐵鎚：很慢，但一下震飛一圈', kind: 'slam', swingTime: 0.95, hitAt: 0.42, reach: 0.8, power: 10, damage: 1.7, lift: 0.4,
     hitStop: [0.07, 0.17], shake: 1.9, push: 0.45, swish: 0.6, cue: 'hammer', shock: { reach: 2.2, power: 7, lift: 1.1 },   // shock：震波，往四周推、往上拋
     dive: { power: 20, damage: 3.4, reach: 1, lift: 0.4, quake: { reach: 3.5, close: 2.4, power: 9, damage: 1.2, lift: 1.3 }, fall: 95, stop: 0.2, shake: 1, push: 0.45, sink: 0.45, rest: 0.26 } },
-  { name: '鍵盤', tip: '{attack} 連打　按住 {charge} 蓄力，跳起來再放開最重', kind: 'sweep', swingTime: 0.15, hitAt: 0.045, reach: 0.85, power: 4.5, damage: 0, lift: 0.4,
+  { name: '鍵盤', tip: '{attack} 連打　按住 {charge} 蓄力，跳起來再放開最重', auto: '鍵盤：打得最快', kind: 'sweep', swingTime: 0.15, hitAt: 0.045, reach: 0.85, power: 4.5, damage: 0, lift: 0.4,
     hitStop: [0.01, 0.035], shake: 0.35, push: 0.1, arc: 1.35, swish: 0, cue: 'keyboard', wall: 'plastic', caps: 5,                         // caps：每一下噴幾顆鍵帽
     dive: { power: 9, damage: 0.5, reach: 1, lift: 0.4, quake: { reach: 1.8, close: 1, power: 4, damage: 0, lift: 1.1 }, fall: 80, stop: 0.09, shake: 0.65, push: 0.2, sink: 0.18, rest: 0.13, caps: 40 } },
-  { name: '滅火器', tip: '按住 {attack} 噴，噴久了放手會飛走　{charge} 射出去', kind: 'spray', range: 3.5, angle: 0.42, force: 26, longSpray: 1.5,   // force：每秒把輕的東西加速多少
+  { name: '滅火器', tip: '按住 {attack} 噴，噴久了放手會飛走　{charge} 射出去', auto: '滅火器：噴一陣子就整支飛出去', kind: 'spray', range: 3.5, angle: 0.42, force: 26, longSpray: 1.5,   // force：每秒把輕的東西加速多少
     rocket: { time: [2.2, 3], speed: 11, reach: 0.5, power: 8, lift: 0.5 },
     dive: { power: 11, damage: 0.8, reach: 1, lift: 0.4, quake: { reach: 2.6, close: 1.7, power: 6, damage: 0.3, lift: 1.1 }, fall: 85, stop: 0.13, shake: 0.85, push: 0.3, sink: 0.3, rest: 0.24, foam: 70 } },
-  { name: '徒手', tip: '{attack} 拳打腳踢　{charge} 或 {grab} 抓起來，再按一次丟出去', kind: 'fists', swingTime: 0.2, hitAt: 0.07, reach: 0.75, power: 5.5, damage: 0, lift: 0.35,
+  { name: '徒手', tip: '{attack} 拿亮起來的東西，再按一次丟出去（沒亮就揮拳）　按住 {charge} 蓄力揮拳', auto: '徒手：撿到什麼就丟向同事', kind: 'fists', swingTime: 0.2, hitAt: 0.07, reach: 0.75, power: 5.5, damage: 0, lift: 0.35,
     hitStop: [0.02, 0.06], shake: 0.6, push: 0.18, swish: 0.3, wall: 'soft', maxMass: 60, throwSpeed: 13,
     kick: { kind: 'fists', swingTime: 0.32, hitAt: 0.12, reach: 0.9, power: 8.5, damage: 0, lift: 0.6, hitStop: [0.03, 0.09], shake: 0.9, push: 0.28, swish: 0.6, wall: 'soft' },
     dive: { power: 15, damage: 0, reach: 0.9, lift: 0.5, quake: { reach: 1.5, close: 0.8, power: 4, damage: 0, lift: 0.9 }, fall: 22, stop: 0.1, shake: 0.75, push: 0.4, sink: 0.15, rest: 0.16, rush: 9 } },
@@ -194,6 +194,17 @@ function stepFoam(dt) {
   }
 }
 
+function litter(visit) {                                       // 收拾用：停在地上的鍵帽和泡沫，每個問一次 visit(x, y, z, 顏色, 大小)，回傳 true 就清掉
+  for (const f of [caps, foam]) for (let i = 0; i < f.mesh.count; i++) {
+    const b = f.items[i];
+    if (!b.w || f === caps && b.on) continue;
+    if (f === caps) f.mesh.getColorAt(i, tint);
+    if (!visit(b.x, b.y, b.z, f === caps ? tint.getHex() : 0xe6edf2, Math.max(0.06, b.w))) continue;
+    b.on = false; b.w = b.h = b.d = 0;
+    draw(f, i);
+  }
+}
+
 const MIST = 340, mistData = Array.from({ length: MIST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0, s1: 0, age: 0, life: 0, alpha: 0 })), mistShape = new THREE.InstancedBufferGeometry();
 const sheet = new THREE.PlaneGeometry(1, 1), mistAt = new THREE.InstancedBufferAttribute(new Float32Array(MIST * 4), 4), mistFade = new THREE.InstancedBufferAttribute(new Float32Array(MIST), 1);
 mistShape.setIndex(sheet.index); mistShape.setAttribute('position', sheet.attributes.position); mistShape.setAttribute('uv', sheet.attributes.uv);
@@ -252,11 +263,13 @@ function stepMist(dt) {
 // ---- 查牆 ----
 const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }), WALLS = RAPIER.QueryFilterFlags.ONLY_FIXED;
 const isWall = c => !c.parent().userData;                     // 沒被打過的門和玻璃也是固定的，但它們有 userData
-let player = null, facing = null, targets = [], aim = null, rage = { power: 1, reach: 1, speed: 1, blow() {} };
+let player = null, facing = null, targets = [], aim = null, sight = null, auto = false, rage = { power: 1, reach: 1, speed: 1, blow() {} };
+// 自動攻擊挑目標時，門後面的不算（開著的也一樣），不然隔著玻璃就揮下去，先打爛的是門。人剛好站在門框裡時，那一扇不算
+const isDoor = o => targets.some(t => t.isDoor?.(o)), isBarrier = c => { const o = c.parent().userData; return !o || isDoor(o) && gapTo(o, player.translation()) > 0.02; };
 const isThing = c => { const b = c.parent(), o = b.userData; return b.handle !== player.handle && !(o && (o.debris || o === held)); };   // 泡沫和火箭會撞到的
 function look(x, y, z, dx, dy, dz) { const { origin: o, dir: d } = ray; o.x = x; o.y = y; o.z = z; d.x = dx; d.y = dy; d.z = dz; return ray; }
 function room(x, y, z, dx, dy, dz, most, test = isWall) {     // 往這個方向最多能走多遠
-  const hit = world.castRay(look(x, y, z, dx, dy, dz), most, true, test === isWall ? WALLS : undefined, undefined, undefined, undefined, test);
+  const hit = world.castRay(look(x, y, z, dx, dy, dz), most, true, test === isThing ? undefined : WALLS, undefined, undefined, undefined, test);
   return hit ? hit.timeOfImpact : most;
 }
 
@@ -266,6 +279,7 @@ const args = { origin: { x: 0, y: 0, z: 0 }, facing: { x: 0, y: 0, z: 0 }, side:
 let extra = 0;                                                // 這一下額外扣的血
 function blocked(o, at) {                                     // 隔著牆的、手上拿的、同一下已經打過的，都不算
   if (o && (o === held || seen.has(o))) return true;
+  if (pilot && !dive && o && isDoor(o) && o.home.distanceTo(o.mesh.position) > 0.02) return true;   // 自動攻擊：正要穿過去的門已經推開了，揮不到。跳起來砸才算
   const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z, dist = Math.hypot(dx, dy, dz) || 1;
   if (room(eye.x, eye.y, eye.z, dx / dist, dy / dist, dz / dist, dist) < dist - 0.15) return true;
   if (o) { seen.add(o); if (extra && o.parts && !o.broken) o.hp -= extra; }
@@ -312,6 +326,7 @@ function land() {                                             // 打中的那一
 // phase：up 還在往上、舉高 → hang 最高點頓一下 → down 往下砸 → rest 落地後站不起來。rush 是飛踢的水平速度
 let dive = null;
 function startDive(w, k) {
+  face(diveRange(w));
   dive = { w, phase: 'up', left: 0, fall: w.dive.fall, rush: null, hit: false };
   swing = charging = -1; load = k; clicked = tapped = false; side = -side;
   swish(0.7);
@@ -324,6 +339,7 @@ function stepDive(dt, air, rising) {
   if (dive.phase === 'up' && !rising) { dive.phase = 'hang'; dive.left = DIVE.hang; }
   else if (dive.phase === 'hang' && dive.left <= 0) {
     dive.phase = 'down';
+    face(diveRange(dive.w));
     if (d.rush) dive.rush = { x: facing.x * d.rush, z: facing.z * d.rush };
     play('dive');
   }
@@ -427,6 +443,7 @@ rocket.add(rocketBody);
 rocket.visible = false;
 scene.add(rocket);
 function launch() {
+  face(8);
   const p = player.translation(), f = facing, d = Math.max(0, Math.min(0.6, room(p.x, 1, p.z, f.x, 0, f.z, 0.9) - 0.25));
   fly.left = rand(...LIST[3].rocket.time); fly.x = p.x + f.x * d; fly.y = p.y + 1.05; fly.z = p.z + f.z * d; fly.vy = rand(-1, 1.5);
   fly.dir = Math.atan2(f.x, f.z); fly.turn = 0; fly.cool = fly.clang = fly.smoke = 0;
@@ -471,7 +488,7 @@ function stepRocket(dt) {
   rocket.position.set(fly.x, fly.y, fly.z);
   rocket.rotation.set(clamp(-fly.vy * 0.12, -0.6, 0.6), fly.dir, fly.roll, 'YXZ');
   if (fly.left > 0) return;
-  event('break', 'metal', fly.x, fly.y, fly.z, { strength: 0.6, color: 0xd42a22 });
+  event('break', 'metal', fly.x, fly.y, fly.z, { strength: 0.6, color: 0xd42a22, spent: true });   // spent：是自己沒氣，不是東西被砸壞，衝分不算分
   for (let i = 0; i < 26; i++) { const a = rand(0, 6.28), v = Math.min(rand(1, 5), Math.max(0, room(fly.x, fly.y, fly.z, Math.cos(a), 0, Math.sin(a), 2) - 0.2) * 3); puff(fly.x, fly.y, fly.z, Math.cos(a) * v, rand(0, 2), Math.sin(a) * v, 0.3, rand(0.8, 1.5), rand(0.6, 1.1), 0.6); }
 }
 
@@ -479,23 +496,103 @@ function stepRocket(dt) {
 // held 是抓著的家具（breaking 的物件），buddy 是抓著的同事。拿著的家具改成 kinematic、關掉碰撞，放手時還原
 let held = null, buddy = null, lifted = 0, groups = 0, clock = 0;
 const from = new THREE.Vector3(), turnFrom = new THREE.Quaternion(), turnTo = new THREE.Quaternion(), extraTurn = new THREE.Quaternion(), center = new THREE.Vector3(), SIDE = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
-function grab() {
-  const p = player.translation(), f = facing, y = chest(p);
-  eye.x = p.x; eye.y = y; eye.z = p.z; args.facing.x = f.x; args.facing.z = f.z;
-  for (const t of targets) if (buddy = t.grab?.({ origin: eye, facing: args.facing, reach: 1.3 }) || null) { lifted = 0; return true; }
+// 挑東西：左鍵、E 和亮起來都問 choose()，所以亮的一定就是會拿到的。回傳 { o } 是東西、{ who } 是同事，都沒有就是 null
+// 準星指著搆得到的就選那一個；沒指到（或沒有準星，sight 是 null）才從面前挑：hand 是徒手的左鍵，正前方有人就當作要揍他
+const REACH = 1.15, SMALL = 0.25, SLACK = 0.035, STICKY = 0.06;  // 手多長｜多小的東西算小｜指小東西時可以偏多少｜準星動不到這麼多就不換（公尺）
+const last = { o: null, x: 0, z: 0, px: 0, pz: 0 };           // 上次挑的東西，和那時的準星、人的位置
+const back = new THREE.Quaternion(), org = new THREE.Vector3(), way = new THREE.Vector3();
+function gapTo({ box: { mid, half } }, p) { return Math.hypot(Math.max(0, Math.abs(mid.x - p.x) - half.x), Math.max(0, Math.abs(mid.z - p.z) - half.z)); }
+const within = (o, p, reach = REACH, most = LIST[4].maxMass) => gapTo(o, p) <= reach && o.mass <= most && !o.doom && !o.broken && o.box.mid.y - o.box.half.y <= p.y + 1.9;
+function clear({ box: { mid } }, p) {                         // 中間有沒有隔牆
+  const y = chest(p), dx = mid.x - p.x, dy = mid.y - y, dz = mid.z - p.z, l = Math.hypot(dx, dy, dz) || 1;
+  return room(p.x, y, p.z, dx / l, dy / l, dz / l, l, pilot ? isBarrier : isWall) >= l - 0.15;
+}
+function sees(who) {                                          // 自動攻擊：中間有沒有隔著牆或門
+  const p = player.translation(), dx = who.x - p.x, dz = who.z - p.z, l = Math.hypot(dx, dz) || 1;
+  return room(p.x, 1, p.z, dx / l, 0, dz / l, l, isBarrier) >= l - 0.05;
+}
+function through(c, x, y, z) {                                // org、way 這條線穿過盒子的距離，沒穿過是 Infinity
+  const x1 = (c[0] - x - org.x) / way.x, x2 = (c[0] + x - org.x) / way.x, y1 = (c[1] - y - org.y) / way.y, y2 = (c[1] + y - org.y) / way.y, z1 = (c[2] - z - org.z) / way.z, z2 = (c[2] + z - org.z) / way.z;
+  const a = Math.max(0, Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2)), b = Math.min(Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2));
+  return a <= b ? a : Infinity;
+}
+function pointed(p) {                                         // 牆只畫 1.3 公尺高，所以這裡不管鏡頭和東西中間的牆，只看手搆不搆得到
+  let o = null, near = Infinity, tiny = null, tinyAt = 0, off = Infinity, loose = null, looseOff = Infinity;
+  for (const q of breaking.props) {
+    if (!within(q, p)) continue;
+    const m = q.mesh.position, { mid, ext } = q;
+    back.copy(q.mesh.quaternion).invert();
+    org.set(sight.origin.x - m.x, sight.origin.y - m.y, sight.origin.z - m.z).applyQuaternion(back);
+    way.copy(sight.direction).applyQuaternion(back);
+    const c = [mid.x, mid.y, mid.z], k = q.radius < SMALL ? SLACK : 0, whole = through(c, ext.x + k, ext.y + k, ext.z + k);
+    if (whole === Infinity) continue;
+    let t = Infinity;
+    for (const { c, s } of q.parts) t = Math.min(t, through(c, s[0] / 2, s[1] / 2, s[2] / 2));
+    if (t < near) { if (clear(q, p)) { near = t; o = q; } continue; }
+    if (t < Infinity) continue;
+    const d = pos.copy(mid).sub(org).cross(way).length();     // 沒正中，離中心多遠
+    if (k) { if (d < off && clear(q, p)) { off = d; tiny = q; tinyAt = whole; } } else if (d < looseOff && clear(q, p)) { looseOff = d; loose = q; }
+  }
+  let who = null;
+  for (const t of targets) { const hit = t.aimed?.({ sight, origin: p, reach: 1.3 }); if (hit && hit.t < near) { near = hit.t; who = hit.who; } }
+  if (who) return { who };
+  if (tiny && tinyAt < near + 0.02 && !(o && o.radius < SMALL)) o = tiny;   // 小東西稍微指偏也算，後面是桌子也一樣
+  return (o ||= loose) && { o };
+}
+function choose(hand) {
+  const p = player.translation(), f = facing;
+  let pick = sight ? pointed(p) : null;
+  if (!pick && !(hand && auto)) for (const t of targets) { const who = t.seek?.(hand ? { origin: p, facing: f, reach: 1.25, cone: 0.75 } : { origin: p, facing: f, reach: 1.3, ...pilot && { cone: around(), low: 9, sees } }); if (who) pick = { who }; }
+  if (!pick || pilot && pick.who?.rag) { const o = nearest(p); if (o) pick = { o }; }
+  if (pick?.o) {                                              // 準星在兩個東西中間抖的時候不要跳來跳去
+    const { x, z } = aim ?? { x: p.x + f.x, z: p.z + f.z };
+    if (pick.o !== last.o) {
+      if (last.o && Math.hypot(x - last.x, z - last.z) < STICKY && Math.hypot(p.x - last.px, p.z - last.pz) < STICKY && within(last.o, p) && clear(last.o, p)) pick.o = last.o;
+      else Object.assign(last, { o: pick.o, x, z, px: p.x, pz: p.z });
+    }
+  } else last.o = null;
+  return pick;
+}
+function nearest(p, reach, most) {                            // 面前搆得到的東西裡挑一個
+  const f = facing, cone = pilot ? around() : 0.3;
   let best = null, score = Infinity;
   for (const o of breaking.props) {
+    if (!within(o, p, reach, most) || pilot && isDoor(o)) continue;   // 自動攻擊不挑門：走近自己會開，不要先打爛
     const { mid, half } = o.box, dx = mid.x - clamp(mid.x - p.x, -half.x, half.x) - p.x, dz = mid.z - clamp(mid.z - p.z, -half.z, half.z) - p.z, gap = Math.hypot(dx, dz);
-    if (gap > 1.15 || o.mass > LIST[4].maxMass || o.doom || mid.y - half.y > p.y + 1.9) continue;
     const mx = mid.x - p.x, mz = mid.z - p.z, ahead = gap > 0.05 ? (dx * f.x + dz * f.z) / gap : (mx * f.x + mz * f.z) / (Math.hypot(mx, mz) || 1);
-    const s = gap + (1 - ahead) * 0.8 + (o.mass < 2 ? 1 : 0) + (o.anchored ? 0.5 : 0) - Math.sqrt(o.mass) * 0.05 + (aim ? Math.min(1, Math.hypot(mid.x - aim.x, mid.z - aim.z)) * 0.7 : 0);   // 準星指著的優先，桌上的小東西和固定的門排後面
-    if (ahead < 0.3 || s >= score) continue;
-    const l = Math.hypot(mx, y - mid.y, mz) || 1;
-    if (room(p.x, y, p.z, mx / l, (mid.y - y) / l, mz / l, l) < l - 0.15) continue;
-    best = o; score = s;
+    const s = gap + (1 - ahead) * 0.8 + (o.mass < 2 ? 1 : 0) + (o.anchored ? 0.5 : 0) - Math.sqrt(o.mass) * 0.05 + (aim ? Math.min(1, Math.hypot(mid.x - aim.x, mid.z - aim.z)) * 0.7 : 0) - (o === last.o ? 0.12 : 0);   // 準星旁邊的優先，桌上的小東西和固定的門排後面，上次挑的加一點分
+    if (ahead >= cone && s < score && clear(o, p)) { score = s; best = o; }
   }
-  if (!best) return false;
-  held = best; held.anchored = false; lifted = 0;
+  return best;
+}
+
+// 鍵盤瞄準：沒有準星，出手的時候自己挑面前的目標、轉過去。先挑同事再挑東西，都沒有就照原本的方向
+// foe 是現在會被瞄準的同事（拿武器、或手上有東西的時候），腳下畫一個圈
+const AUTO = { cone: 0.5, toss: 0.75, ahead: 5 };             // 面前多大的角度（cos）｜丟東西的角度｜沒人可丟的時候丟多遠
+let foe = null;
+const rangeOf = w => w.kind === 'spray' ? w.range : 0.85 + w.reach * rage.reach;
+const diveRange = w => w.dive.rush ? 3.5 : 2.2;               // 在空中還會往前移動，所以遠一點
+function person(reach, cone, side) { for (const t of targets) { const who = t.seek?.({ origin: player.translation(), facing, reach, cone: pilot ? around() : cone, side, keep: foe, ...pilot && { low: 1e3, sees } }); if (who) return who; } return null; }
+function tossTo(air) { const who = person(air ? AIR.far : 13, AUTO.toss, 2); return pilot && who?.rag ? null : who; }   // 丟向躺著的人打不中，自動攻擊時不挑
+function turnTowards(x, z) { const p = player.translation(), dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz); if (l > 0.05) facing.set(dx / l, 0, dz / l); }
+function prey(reach) {                                        // 現在打得到誰：{ who } 或 { o }。自動攻擊時，躺著的同事排在東西後面
+  const who = person(reach, AUTO.cone, 0.5);
+  if (who && !(pilot && who.rag)) return { who };
+  const o = nearest(player.translation(), reach - 0.2, Infinity);
+  return o ? { o } : who && { who };
+}
+function face(reach) {
+  if (!auto) return;
+  const { who, o } = prey(reach) ?? {}, p = player.translation();
+  if (who) return turnTowards(who.x, who.z);
+  if (!o) return;
+  const { mid, half } = o.box, x = clamp(p.x, mid.x - half.x, mid.x + half.x), z = clamp(p.z, mid.z - half.z, mid.z + half.z);
+  if (Math.hypot(x - p.x, z - p.z) > 0.05) turnTowards(x, z); else turnTowards(mid.x, mid.z);   // 長桌子轉向最近的那一點，不是中心
+}
+function grab(pick) {
+  if (pick?.who) for (const t of targets) if (buddy = t.grab?.({ origin: player.translation(), facing, reach: 1.3, who: pick.who }) || null) { lifted = 0; return true; }
+  if (!pick?.o) return false;
+  held = pick.o; held.anchored = false; lifted = 0;
   const b = held.body;
   groups = b.collider(0).collisionGroups();
   for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(0);
@@ -520,6 +617,26 @@ function carry(dt) {
   body.setNextKinematicTranslation(center); body.setNextKinematicRotation(quat);
   body.wakeUp();
 }
+// 會拿到的那一個亮起來：蓋一層青色（和木頭桌子差最多），外面再描一圈邊。小東西會被準星蓋住，所以邊粗一點
+const litFill = new THREE.MeshBasicMaterial({ color: 0x7df3ff, toneMapped: false, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+const litEdge = new THREE.MeshBasicMaterial({ color: 0x00d8ff, toneMapped: false, side: THREE.BackSide }), thick = { value: 0 };
+litEdge.onBeforeCompile = s => {                               // 往外撐一圈、再往鏡頭拉一點，貼著桌面的那幾邊才看得到
+  s.uniforms.thick = thick;
+  s.vertexShader = 'uniform float thick;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * thick;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.z += thick * 1.3; gl_Position = projectionMatrix * mvPosition;');
+};
+const lit = [litFill, litEdge].map(m => { const mesh = new THREE.Mesh(ring.geometry, m); mesh.visible = false; scene.add(mesh); return mesh; });
+function drawLit() {
+  const o = pick?.o, on = !!o && !o.broken && !held && !buddy;
+  if (on) thick.value = o.radius < SMALL ? 0.06 : 0.03;
+  for (const m of lit) if (m.visible = on) { m.geometry = o.mesh.geometry; m.position.copy(o.mesh.position); m.quaternion.copy(o.mesh.quaternion); }
+}
+const foeMarks = [[THREE.LessEqualDepth, 0.95], [THREE.GreaterDepth, 0.45]].map(([depthFunc, opacity]) => {   // 被桌子擋住的部分畫淡一點
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.48, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x00d8ff, toneMapped: false, transparent: true, opacity, depthWrite: false, depthFunc }));
+  m.visible = false; scene.add(m);
+  return m;
+});
+function drawFoe() { for (const m of foeMarks) if (m.visible = !!foe) m.position.set(foe.x, 0.06, foe.z); }
 const probe = new RAPIER.Cuboid(1, 1, 1);
 function inWall(o, c, q) {
   let hit = false;
@@ -529,6 +646,11 @@ function inWall(o, c, q) {
 }
 function letGo(speed, air) {                                       // speed 是 0 就只是放下（換武器、視窗失去焦點）
   const p = player.translation(), f = facing;
+  if (auto && speed) {                                        // 鍵盤瞄準：丟向面前的同事，沒人就往前丟
+    const who = tossTo(air);
+    if (who) turnTowards(who.x, who.z);
+    aim = who ? { x: who.x, z: who.z } : { x: p.x + f.x * AUTO.ahead, z: p.z + f.z * AUTO.ahead };
+  }
   let dx = f.x, dz = f.z, far = 5;
   if (speed && aim) { const l = Math.hypot(aim.x - p.x, aim.z - p.z); if (l > 0.3) { dx = (aim.x - p.x) / l; dz = (aim.z - p.z) / l; far = clamp(l, 2, air ? AIR.far : 13); } }
   const mass = buddy ? buddy.mass || 40 : held.mass, v = speed ? speed * (air ? AIR.speed : 1) * clamp((12 / mass) ** 0.25, 0.65, 1) : 2, t = far / v;
@@ -551,48 +673,80 @@ function letGo(speed, air) {                                       // speed 是 
   for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(groups);
   b.setTranslation(c, true); b.setRotation(quat, true);
   b.setLinvel(vel, true); b.setAngvel(speed ? { x: dz * 4, y: rand(-2, 2), z: -dx * 4 } : { x: 0, y: 0, z: 0 }, true);
-  o.v.copy(vel);
+  o.v.copy(vel); o.tossed = speed > 0;                        // tossed：主角丟的，衝分時輕的東西丟中人也要算
   if (speed) o.hp = Math.min(o.hp, 0.25);                     // 用力丟的，撞到就碎
 }
 
 // ---- 輸入和時機 ----
 let current = 0, act = LIST[0], swing = -1, side = 1, done = false, combo = 0, load = 0, charging = -1;
+let pick = null;                                              // 徒手的左鍵現在會拿到什麼，亮起來的就是它
 let left = false, right = false, clicked = false, tapped = false, snatch = false, idle = 0;
 const empty = () => !!(held || buddy) || current === 3 && fly.left > 0;       // 手上抓著東西、或滅火器飛出去的時候，先用拳頭
 const using = () => LIST[empty() ? 4 : current];
 function select(i) {
   if (i === current || !LIST[i]) return;
   if ((held || buddy) && player) letGo(0);
-  current = i; act = LIST[i]; swing = charging = -1; dive = null; load = sprayTime = 0; clicked = tapped = snatch = false;
+  current = i; act = LIST[i]; swing = charging = -1; dive = pick = null; load = sprayTime = 0; clicked = tapped = snatch = false; wait = 0;
   turn = tail = -side * 1.25; pitch = -0.5; pop = 0;
 }
 function begin(w) {
   if (w.kind === 'fists' && ++combo % 3 === 0) w = w.kick;     // 左拳、右拳、踢
+  face(rangeOf(w));
   act = w; swing = 0; done = false; clicked = false; load = 0;
   if (charging < 0) side = -side;
   if (w.swish) swish(w.swish);
   if (w.cue) play(w.cue);
 }
+// ---- 自動攻擊：玩家只管走路和跳，其他按鍵由 robot() 代替玩家按，後面的流程跟手動完全一樣 ----
+// ctx.moving：玩家正在走｜ctx.ready：玩家動過了，還沒動過就不要自己先打起來｜ctx.slam：玩家按了「跳起來砸」，丟出去之後這裡會改回 false
+// gap 兩下中間停多久｜still 站多久開始蓄力｜sense 蓄力時，比搆得到再遠幾公尺內有目標就算「附近有」｜carry 有人可丟時拿多久｜hold 沒人可丟時拿多久｜again 丟完隔多久再撿｜spray 射程的幾成內有目標才噴
+const PILOT = { gap: 0.1, still: 0.2, sense: 1.5, carry: 0.34, hold: 0.7, again: 0.2, spray: 0.7 };
+let pilot = false, still = 0, wait = 0, carried = 0;
+const around = () => still > PILOT.still ? -2 : 0;            // 走動時只看前半圈，站著不動就看四面八方（cos）
+function robot(dt, w, air, ctx) {
+  left = clicked = tapped = snatch = false;
+  still = ctx.moving ? 0 : still + dt; wait -= dt;
+  if (!ctx.ready) return;
+  if (air || dive) { right = charging >= 0; clicked = ctx.slam && !dive; return; }   // 在空中只聽玩家的，蓄到一半的力先留著
+  if (held || buddy) {
+    carried += dt; right = false;
+    if (clicked = carried > (tossTo(false) ? PILOT.carry : PILOT.hold)) wait = PILOT.again;
+    return;
+  }
+  carried = 0;
+  if (swing >= 0) return;
+  if (w.kind === 'spray') { right = false; left = sprayTime > 0 ? sprayTime <= w.longSpray : !!prey(w.range * PILOT.spray); return; }   // 噴夠久就放手，整支飛出去
+  if (current === 4) {                                        // 亮起來的那個就是要撿的；搆得到的都太重拿不動才揮拳
+    right = false; snatch = wait <= 0 && !!pick;
+    clicked = wait <= 0 && !pick && !!nearest(player.translation(), REACH, Infinity);
+  } else {
+    const target = !!prey(rangeOf(w));
+    if (charging >= 0) right = !(target && (charging >= CHARGE.time || ctx.moving));   // 蓄滿，或是蓄到一半走開、碰到第一個目標，就放
+    else { right = still > PILOT.still && !!prey(rangeOf(w) + PILOT.sense); clicked = !right && wait <= 0 && target; }
+  }
+  if (clicked || charging >= 0 && !right) wait = w.swingTime / rage.speed + PILOT.gap;
+}
 function flail() { act = LIST[4]; swing = 0; done = true; side = -side; swish(0.6); }     // 只有動作，不會打到東西：抓空、丟東西
 function step(dt, ctx) {
-  ({ player, facing, aim = null, targets = [], boost: rage = rage } = ctx);
+  ({ player, facing, aim = null, sight = null, auto = false, pilot = false, targets = [], boost: rage = rage } = ctx);
   const w = using(), fast = dt * rage.speed, air = !!ctx.air;
+  if (pilot) robot(dt, w, air, ctx);
   if (air && !dive && !held && !buddy && (swing < 0 || done) && (charging >= 0 ? clicked || !right : clicked || left && w.kind !== 'spray')) startDive(w, clamp(charging / CHARGE.time));   // 在空中出手
   if (dive) stepDive(dt, air, ctx.rising);
   else if (held || buddy) {
     carry(dt);
-    if ((held || buddy) && lifted === 1 && (clicked || tapped || snatch)) { letGo(LIST[4].throwSpeed, air); clicked = tapped = snatch = false; pop = 0; flail(); play('throw'); feel(0, 0.2, 0.3); }
+    if ((held || buddy) && lifted === 1 && (clicked || tapped || snatch)) { letGo(LIST[4].throwSpeed, air); if (current === 4) left = false; clicked = tapped = snatch = ctx.slam = false; pop = 0; flail(); play('throw'); feel(0, 0.2, 0.3); }
   } else if (snatch && swing < 0 && charging < 0) {           // 抓：拿著哪一把都能抓，丟出去之後換回來
     snatch = clicked = tapped = false; sprayTime = 0;
-    if (grab()) play('pickup'); else flail();
+    if (grab(choose(false))) play('pickup'); else flail();
   } else if (w.kind === 'spray') {
     charging = -1;                                            // 滅火器飛出去時用拳頭蓄的力，新的一罐回來就不算
     if (tapped || !left && sprayTime > w.longSpray) launch();
-    else if (left || clicked) spray(w, dt);
+    else if (left || clicked) { if (!sprayTime) face(rangeOf(w)); spray(w, dt); }
     else sprayTime = 0;
     clicked = tapped = false;
   } else if (swing < 0) {                                     // 揮到一半的點擊會留到下一下
-    if (w.kind === 'fists' && tapped) { tapped = false; snatch = true; }
+    if (clicked && pick?.o && !pick.o.broken && grab(pick)) { clicked = tapped = false; play('pickup'); }   // 徒手的左鍵：先拿東西，眼前是人或沒東西可拿才揮拳
     else if (charging >= 0) {
       charging += fast;
       play('charge');
@@ -605,12 +759,14 @@ function step(dt, ctx) {
     if (!done && swing >= act.hitAt) { done = true; swing = act.hitAt; land(); }      // 停頓的那一刻，剛好在打中的位置
     if (swing >= act.swingTime) { swing = -1; load = 0; }
   }
+  pick = current === 4 && !air && !dive && !held && !buddy && charging < 0 ? choose(!pilot) : null;   // 排在出手後面：按下去拿到的就是畫面上正亮著的那個
+  foe = !auto ? null : held || buddy ? tossTo(air) : current === 4 ? pilot && pick?.who || null : pilot ? prey(rangeOf(LIST[current]))?.who ?? null : person(rangeOf(LIST[current]), AUTO.cone, 0.5);
   idle = swing >= 0 ? 0 : idle + dt;
   if (idle > 1.2 && keysLeft.count < KEYS) { keysLeft.count++; idle = 1.15; }
   const flying = fly.left > 0;
   stepRocket(dt); stepFlock(caps, dt); stepFlock(blobs, dt); stepFoam(dt); stepMist(dt);
   if (flying && fly.left <= 0) pop = 0;                       // 新的一罐出現在手上
-  if (fly.left > 0) play('extinguisher', fly); else if (sprayTime > 0) play('extinguisher');       // 持續的聲音：每格叫一次，停了就自己收掉
+  if (fly.left > 0) play('extinguisher', fly); else if (sprayTime > 0 && !dive) play('extinguisher');       // 持續的聲音：每格叫一次，停了就自己收掉
   if (ringAge < 1) { ringAge = Math.min(1, ringAge + dt / 0.32); const r = ringSize * (1 - (1 - ringAge) ** 2.2); ring.scale.set(r, 1, r); ring.material.opacity = 0.85 * (1 - ringAge); }
   ring.visible = ringAge < 1;
 }
@@ -709,6 +865,7 @@ function pose(dt) {                                           // dt：停頓時�
   if (glow.visible) { glow.position.z = w.kind === 'slam' ? 1.55 : 1.2; glow.scale.setScalar(0.5 + 1.3 * flash); glow.material.opacity = 0.75 * flash; }
   if (glowing[current].lit || c) { for (const m of glowing[current]) m.emissive.setRGB(0.85 * flash, 0.32 * flash, 0.02 * flash); glowing[current].lit = c > 0; }
 
+  drawLit(); drawFoe();
   if (dive && !bare) drawTrail(true, pitch, tail, true, current === 1 ? 1.1 : 0.7, current === 1 ? 1.75 : 1.5);
   else if (w.kind === 'slam') drawTrail(swinging, pitch, tail, true, 1.1, 1.75);
   else if (w.kind === 'sweep') drawTrail(swinging, turn, tail, false, current ? 0.6 : 0.75, current ? 1.45 : 1.62);
@@ -718,16 +875,21 @@ function pose(dt) {                                           // dt：停頓時�
 }
 
 return {
-  list: LIST, rig, select, step, pose,
+  list: LIST, rig, select, step, pose, litter,
   next(n) { select((current + Math.sign(n) + LIST.length) % LIST.length); },
   press(button) { if (button === 0) left = clicked = true; else if (button === 2) right = tapped = true; },
   release(button) { if (button === 0) left = false; else if (button === 2) right = false; },
   snatch() { snatch = true; },                                // 抓起來；手上已經有東西就丟出去
-  cancel() { left = right = clicked = tapped = snatch = false; charging = -1; sprayTime = 0; dive = null; },        // 暫停、視窗失去焦點時叫
+  cancel() { left = right = clicked = tapped = snatch = false; charging = -1; sprayTime = 0; dive = pick = foe = null; },        // 暫停、視窗失去焦點時叫
   get dive() { return dive; },                                // 跳躍攻擊進行到哪裡，沒有就是 null
   get current() { return current; },
   get charge() { return charging >= 0 ? clamp(charging / CHARGE.time) : 0; },
   get holding() { return held || buddy; },
+  get busy() { return swing >= 0 || charging >= 0 || !!dive || sprayTime > 0; },   // 正在出手：鍵盤瞄準時先不要轉身
+  get striking() { return swing >= 0 || !!dive; },            // 只算揮出去的那一下：自動攻擊時，蓄力和噴的時候照樣跟著走路轉身
+  get fighting() { return !!dive || !pilot && (swing >= 0 || charging >= 0 || (left || right) && using().kind !== 'spray'); },   // 正在揮或蓄力：走近的門先不要開。自動攻擊一直在揮，所以只算玩家自己按的跳起來砸
+  get foe() { return foe; },                                  // 鍵盤瞄準時會打到、會丟中的同事
+  get pick() { return pick; },                                // 徒手的左鍵會拿到的（o）或會揍的（who）
   stats: () => ({ caps: caps.mesh.count, blobs: blobs.items.filter(b => b.on).length, foam: foam.items.filter(b => b.on).length, mist: mistCount, rocket: Math.max(0, fly.left), rocketAt: { x: fly.x, y: fly.y, z: fly.z }, swing, pitch, turn, load }),
 };
 }

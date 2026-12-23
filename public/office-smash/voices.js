@@ -43,7 +43,8 @@ const makeVoice = (i, p = (i * 7 % 16) / 15, q = (i * 11 % 16) / 15) => ({
   breath: [0.03, 0.02, 0.22, 0.06][(i + (i >> 2)) % 4],
   vib: 4.6 + 3.2 * q,
 });
-const VOICES = Array.from({ length: 16 }, (_, i) => makeVoice(i)), ME = makeVoice(5, 0.3, 0.4);
+const VOICES = Array.from({ length: 16 }, (_, i) => makeVoice(i)), HERO = { man: makeVoice(5, 0.3, 0.4), woman: makeVoice(5, 0.78, 0.6) };
+let ME = HERO.man;
 VOICES[14] = makeVoice(14, 0.05); VOICES[15] = makeVoice(15, 0.92);   // 形影不離的兩位（people.js 的 DUO）：低沉的師父、高高細細的徒弟
 
 // 各種情緒：words 抽音節；count 幾個音節；time 總長（秒）；curve(u) 整句的音高走勢（半音）；zig 每個音節亂跳多少；slide 每個音節往下滑多少
@@ -249,8 +250,8 @@ const SYNTH = {                     // 名稱: [幾種變化, 秒數, 峰值, �
     lowpass(d, 0.45);
   }],
   phone: [1, 0.85, 0.55, (d, sr) => {                                  // 辦公室話機：嘟嚕嚕、嘟嚕嚕
-    for (const at of [0, 0.42]) tone(d, sr, at, 0.36, t => Math.floor(t * 26) % 2 ? 830 : 660, t => Math.min(1, t * 60) * Math.min(1, (0.36 - t) * 14), [1, 0, 0.28, 0, 0.1]);
-    lowpass(d, 0.35);
+    for (const at of [0, 0.42]) tone(d, sr, at, 0.36, t => Math.floor(t * 20) % 2 ? 494 : 415, t => Math.min(1, t * 25) * Math.min(1, (0.36 - t) * 9), [1, 0.12]);
+    lowpass(d, 0.12);
   }],
   soda: [2, 1.6, 0.65, (d, sr) => {                                    // 開罐：喀、嘶——，氣從小洞漏出來的口哨
     const p = rand(0, 6), f = t => 780 + 420 * Math.sin(t * 5 + p) + 260 * Math.sin(t * 13);
@@ -403,8 +404,11 @@ const GADGETS = {
   alarm() { if (every('alarm', 4.5)) sfx('alarm', 0.4, 1); },
   rage() { if (every('rage', 1.5)) { sfx('rage', 0.75, 1); duckMusic(0.15, 1.1); } },
   finale() { if (every('finale', 3)) { sfx('finale', 0.95, 1); duckMusic(0.08, 2.5); } },
-  phone() { if (every('phone', 0.8)) sfx('phone', 0.3, 1); },
+  phone() { if (every('phone', 0.8)) sfx('phone', 0.13, 1); },
   soda() { if (every('soda', 0.8)) sfx('soda', 0.6, 1); },
+  plop() { if (every('plop', 0.05)) sfx('pop', 0.3, rand(1.15, 1.7)); },        // 收拾：新的東西啵一聲冒出來、掃地、放下紙箱
+  broom() { if (every('broom', 0.17)) sfx('swish', 0.2, 0.65); },
+  parcel() { if (every('parcel', 0.2)) { sfx('thud', 0.4, 1.3); sfx('cloth', 0.5, 0.9); } },
   shock() { if (every('shock', 0.15)) sfx('slam', 0.7, 1.25); duckMusic(0.5, 0.2); },
 };
 function hush(name) { if (loops[name]) { cut(loops[name]); loops[name] = null; } }
@@ -557,6 +561,7 @@ return {
     load().catch(e => { clearInterval(timer); console.warn('人聲與音樂載入失敗', e); });
   },
   play,
+  setHero(who) { ME = HERO[who] ?? HERO.man; },               // 主角是男生還是女生
   setRage(r) { rage = clamp(num(r, 0), 0, 1); },
   setListener(x, z) { lx = num(x, lx); lz = num(z, lz); },
   // 慢動作：聲音跟著變低變慢（和 sound.js 同一個比例）；音樂不改拍子，只變悶

@@ -14,6 +14,9 @@
 function buildOffice(THREE, scene, { onSolid = () => {}, onProp = () => {}, onSeat = () => {}, onLabel = () => {} } = {}) {
 const H = 1.3;          // 牆的顯示高度（切矮）
 const T = 0.12;         // 牆厚
+const FADED = 0.3;      // 人走到牆後面時，牆面最淡留幾成（0 = 全空，1 = 不淡出）
+const FADED_RIM = 0.7;  // 同上，牆頂那條邊線留幾成。要比牆面濃，靠它看出牆在哪、多高
+const RIM = 0.05;       // 邊線除了頂面，側面再往下幾公尺
 const C = { wall: 0xf7f5f0, cap: 0x5d6670, wood: 0xc98a55, black: 0x2a2d31, white: 0xffffff, glass: 0x9fc9d8,
             oak: 0xdcbf98, grey: 0x9aa0a3, sky: 0x7fb7dd, yellow: 0xf0d43a, red: 0xb3202a };
 
@@ -46,13 +49,15 @@ const propMat = opacity => {
   return propMats.get(opacity);
 };
 
-// 靠鏡頭那一側的牆會擋住人和櫃子：人走近時，那一段只畫到 20 公分高，邊緣用網點淡出。只影響畫面，碰撞不變
+// 靠鏡頭那一側的牆會擋住人和櫃子：人走近時，那一段用網點淡出，但不會全空，不然會以為那裡沒有牆、走得過去。
+// 底部 20 公分照常畫，牆面留 FADED，牆頂邊線留 FADED_RIM。前後兩面牆用同一組網點，疊在一起也不會變濃。只影響畫面，碰撞不變
 // 柱子不淡出：它擋不了多少，而且被打的時候要看得到裂痕
 const pillars = [], cutaway = { hero: { value: new THREE.Vector3(0, 0, 999) }, get glsl() { return `
 uniform vec3 uHero;
 bool cutWall(vec3 p) {
   ${pillars.map(([x1, z1, x2, z2]) => `if (p.x > ${(x1 - 0.03).toFixed(2)} && p.x < ${(x2 + 0.03).toFixed(2)} && p.z > ${(z1 - 0.03).toFixed(2)} && p.z < ${(z2 + 0.03).toFixed(2)}) return false;`).join('\n  ')}
   float k = smoothstep(0.1, 0.3, p.z - uHero.z) * (1.0 - smoothstep(1.9, 2.7, distance(p.xz, uHero.xz))) * step(0.2, p.y);
+  k *= 1.0 - (p.y > ${(H - RIM).toFixed(3)} ? ${FADED_RIM.toFixed(3)} : ${FADED.toFixed(3)});
   return k > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 }`; } };
 function seeThrough(material) {
@@ -181,22 +186,22 @@ const rect = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
 
 // ---- 可以打飛的東西 ----
 // parts：[x, y底部, z, 寬, 高, 深, 顏色]，相對於物件原點。hull：碰撞用的簡化外形，省略就用 parts。
-function prop(x, y, z, parts, { rot = 0, mass = 10, anchored = false, opacity = 1, hull = parts, kind = 'plastic', fx = [] } = {}) {
+function prop(x, y, z, parts, { rot = 0, mass = 10, anchored = false, opacity = 1, hull = parts, kind = 'plastic', fx = [], locked = false } = {}) {
   const m = new THREE.Mesh(boxes(parts), propMat(opacity));
   m.position.set(x, y, z);
   m.rotation.y = rot;
   m.castShadow = opacity === 1 && hull.some(p => Math.max(p[3], p[4], p[5]) > 0.12);   // 太小的東西不投影，省效能
   m.receiveShadow = true;
   scene.add(m);
-  onProp({ mesh: m, parts, hull, mass, anchored, opacity, kind, fx });
+  onProp({ mesh: m, parts, hull, mass, anchored, opacity, kind, fx, locked });
 }
 const thing = (x, y, z, w, h, d, color, opts) => prop(x, y, z, [[0, 0, 0, w, h, d, color]], opts);
 const cuboid = (w, h, d) => [[0, 0, 0, w, h, d]];
-function pane(x1, z1, x2, z2, color, { y = 0, h = H, t = 0.05, opacity = 1, mass = 12, max = 1.3, kind = 'glass', fx = [] } = {}) {   // 立著的薄片，太長就切成幾片
+function pane(x1, z1, x2, z2, color, { y = 0, h = H, t = 0.05, opacity = 1, mass = 12, max = 1.3, kind = 'glass', fx = [], locked = false } = {}) {   // 立著的薄片，太長就切成幾片。locked：鎖住的門，走近不會開，打爛才能走
   const l = line(x1, z1, x2, z2), n = Math.ceil(l.len / max);
   for (let i = 0; i < n; i++) {
     const k = (i + 0.5) / n;
-    thing(x1 + (x2 - x1) * k, y, z1 + (z2 - z1) * k, l.len / n - 0.01, h, t, color, { rot: l.rot, mass, opacity, anchored: true, kind, fx });
+    thing(x1 + (x2 - x1) * k, y, z1 + (z2 - z1) * k, l.len / n - 0.01, h, t, color, { rot: l.rot, mass, opacity, anchored: true, kind, fx, locked });
   }
 }
 const board = { kind: 'wood', fx: ['dust'] };                 // 白板、隔屏、木門
@@ -343,7 +348,7 @@ function dress(x, z, rot, w) {
   if (rnd() < 0.55) at(pick([tower, tower, bin])(), -s * (w / 2 - 0.22), 0, 0.36);
 }
 // 一組辦公桌。n = 每側幾個位子；vertical = 沿 z 方向排；both = 面對面
-function desks(cx, cz, n, { seat = 1.2, vertical = false, both = true, pair = false } = {}) {   // pair：靠自己這側最右邊兩張椅子併在一起
+function desks(cx, cz, n, { seat = 1.2, vertical = false, both = true, pair = false, who: owner } = {}) {   // pair：靠自己這側最右邊兩張椅子併在一起。who：固定給誰坐
   const depth = both ? 1.35 : 0.72, rows = both ? 2 : 1;
   if (vertical) table(cx, cz, depth, n * seat, { nx: rows, nz: n }); else table(cx, cz, n * seat, depth, { nx: n, nz: rows });
   for (let i = 0; i < n; i++) {
@@ -352,12 +357,12 @@ function desks(cx, cz, n, { seat = 1.2, vertical = false, both = true, pair = fa
       const mon = both ? s * 0.18 : -0.2, seatOff = s * (depth / 2 + 0.3);
       if (vertical) {
         monitor(cx + mon, cz + along, s * Math.PI / 2);
-        chair(cx + seatOff, cz + along, s > 0 ? -Math.PI / 2 : Math.PI / 2, C.black, true);
+        chair(cx + seatOff, cz + along, s > 0 ? -Math.PI / 2 : Math.PI / 2, C.black, true, owner);
         dress(cx, cz + along, s * Math.PI / 2, seat);
       } else {
         monitor(cx + along, cz + mon, s > 0 ? 0 : Math.PI);
-        const who = pair && s > 0 ? ['big', 'slim'][i - n + 2] : undefined;
-        chair(cx + along + (who === 'big' ? 0.3 : who ? -0.22 : 0), cz + seatOff, s > 0 ? 0 : Math.PI, C.black, true, who);
+        const who = pair && s > 0 ? ['big', 'slim'][i - n + 2] : owner;
+        chair(cx + along + (who === 'big' ? 0.3 : who === 'slim' ? -0.22 : 0), cz + seatOff, s > 0 ? 0 : Math.PI, C.black, true, who);
         dress(cx + along, both ? cz : cz - depth / 2, s > 0 ? 0 : Math.PI, seat);
       }
     }
@@ -432,7 +437,7 @@ block(-2.95, -0.75, -2.35, -0.15);                                // 書架柱
 thing(-2.2, 1.0, -0.45, 0.26, 0.04, 0.6, C.oak, { mass: 4, anchored: true, ...board });
 for (let i = 0; i < 6; i++) thing(-2.2, 1.045, -0.65 + i * 0.08, 0.18, between(0.2, 0.25), 0.075, pick([0x3b5a7a, 0xe9e4d8, 0x7a3b3b, 0x34383c]), { mass: 0.8, kind: 'paper', fx: ['paper'] });
 partition(0.42, 2.1, -0.95, 2.1);                                  // 總監
-desks(-0.3, 2.52, 1, { both: false });
+desks(-0.3, 2.52, 1, { both: false, who: 'dennis' });               // 丹尼斯坐這裡
 partition(-5.4, 2.1, -3.43, 2.1);                                  // 董事長
 partition(-3.4, 2.1, -3.4, 3.05);
 desks(-4.45, 2.52, 1, { both: false, seat: 1.5 });
@@ -444,8 +449,8 @@ put(backpack(), -2.1, 0, 3.48); put(bigPlant(), -1.4, 0, 3.42); put(extinguisher
 pane(-2.8, 3.62, -2.4, 3.62, 0x34506e, { y: 0.72, h: 0.5, t: 0.015, mass: 0.6, kind: 'paper', fx: ['paper'] });   // 海報
 
 // ---- 大門、玄關、草皮牆 ----
-pane(1.97, -5, 2.6, -5, C.glass, { t: 0.07, opacity: 0.6, mass: 16 });   // 兩扇玻璃門，總寬約 1.27 公尺
-pane(2.6, -5, 3.23, -5, C.glass, { t: 0.07, opacity: 0.6, mass: 16 });
+pane(1.97, -5, 2.6, -5, C.glass, { t: 0.07, opacity: 0.6, mass: 16 });   // 兩扇玻璃門，總寬約 1.27 公尺。只開左邊這扇
+pane(2.6, -5, 3.23, -5, C.glass, { t: 0.07, opacity: 0.6, mass: 16, locked: true });   // 右邊這扇平常鎖著
 wall(3.33, -5, 7, -5);
 wall(2.02, -0.4, 3.7, -0.4);
 wall(2.02, -0.4, 2.02, 0.05);
@@ -882,5 +887,5 @@ label('小空間', 7.45, 7.3);
 label('廁所', 9.7, 7.2);
 label('單人會議室', 7.2, 8.9);
 label('茶水間', 4, 11.6);
-return { cutaway };                                           // 遊戲每格把人的位置寫進 cutaway.hero.value；不寫就是完整的牆
+return { cutaway, boxes, propMat };                                           // 遊戲每格把人的位置寫進 cutaway.hero.value；不寫就是完整的牆
 }
