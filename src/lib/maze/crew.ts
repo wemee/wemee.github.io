@@ -77,3 +77,12 @@ export const AVERAGE: Record<DiggerId, Traits & { steps: number }> = {
   aldous: { deadEnds: 0.291, straight: 0.177, corner: 79, longest: 123, vertical: 0.5, wall: 0.3, steps: 14160 },
   growing: { deadEnds: 0.224, straight: 0.224, corner: 73, longest: 112, vertical: 0.5, wall: 0.32, steps: 1249 },
 };
+
+/** Growing Tree 的滑桿從 0%（隨便挑）到 100%（挑最新的），每 10% 各挖 2000 張：[死路, 最長的路] */
+const MOODS = [[0.278, 72], [0.285, 76], [0.281, 83], [0.267, 91], [0.247, 101], [0.224, 113], [0.201, 128], [0.178, 144], [0.154, 167], [0.13, 208], [0.104, 338]];
+
+export function moodAverage(newest: number) {
+  const i = Math.min(Math.floor(newest * 10), 9);
+  const [deadEnds, longest] = [0, 1].map((k) => MOODS[i][k] + (MOODS[i + 1][k] - MOODS[i][k]) * (newest * 10 - i));
+  return { deadEnds, longest: Math.round(longest), steps: AVERAGE.growing.steps };
+}

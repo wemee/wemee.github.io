@@ -2,7 +2,7 @@
 import { clamp, createKeys, createLoop, createParticles, createRng, damp, debug, ease, lerp, mountMuteButton, onGesture, reducedMotion, share, type Direction } from '@/lib/kit';
 import { carve, type Carved } from './carve';
 import { BURROWS, Chase, tempoFor } from './chase';
-import { AVERAGE, CREW, digger, type Digger } from './crew';
+import { AVERAGE, CREW, digger, moodAverage, type Digger } from './crew';
 import type { DiggerId } from './diggers';
 import { createFlatGround } from './flat';
 import { createGround, type Camera } from './ground';
@@ -210,7 +210,8 @@ export function mountMaze() {
       if (scrolled) scrollTo(0, 0);
       camera = { ...camera, y: camera.y - scrolled };
       landScroll = scrolled;
-      big.focus({ preventScroll: true });
+      // 從網址直接進來的時候不搶焦點
+      if (loop) big.focus({ preventScroll: true });
     }
     measureBoxes();
     fly();
@@ -227,6 +228,7 @@ export function mountMaze() {
     approach(lot);
     showFacts();
     drawMinis();
+    thenPour = !lot.plot.flow;
   };
 
   const leave = () => {
@@ -269,19 +271,30 @@ export function mountMaze() {
 
   // ── 卡片：介紹、大小、重挖 ──
   const RULERS = [
-    { key: 'deadEnds', label: '死路', text: (v: number) => `${Math.round(v * 100)}%` },
-    { key: 'longest', label: '最長的路', text: (v: number) => `${v} 步` },
-    { key: 'steps', label: '挖完要走', text: (v: number) => `${v} 步`, log: true },
+    { key: 'deadEnds', label: '死路', scale: (v: number) => v, text: (v: number) => `${Math.round(v * 100)}%` },
+    { key: 'longest', label: '最長的路', scale: (v: number) => v, text: (v: number) => `${v} 步` },
+    { key: 'steps', label: '挖完要走', scale: Math.log, text: (v: number) => `${v.toLocaleString('en-US')} 步` },
   ] as const;
+  const rulerAt = ({ key, scale }: (typeof RULERS)[number], v: number) => {
+    const all = CREW.map((d) => scale(AVERAGE[d.id][key]));
+    const lo = Math.min(...all), hi = Math.max(...all);
+    return `${(clamp((scale(v) - lo) / (hi - lo), 0, 1) * 100).toFixed(1)}%`;
+  };
   const showRulers = (id: DiggerId) => {
-    $('#rulers').innerHTML = RULERS.map(({ key, label, text, ...r }) => {
-      const f = 'log' in r ? Math.log : (v: number) => v;
-      const all = CREW.map((d) => f(AVERAGE[d.id][key]));
-      const lo = Math.min(...all), hi = Math.max(...all);
-      const at = (d: DiggerId) => ((f(AVERAGE[d][key]) - lo) / (hi - lo)) * 100;
-      const notches = CREW.map((d) => `<i style="left:${at(d.id).toFixed(1)}%"></i>`).join('');
-      return `<div><dt>${label}</dt><dd><span class="track">${notches}<b style="left:${at(id).toFixed(1)}%"></b></span><span>${text(AVERAGE[id][key])}</span></dd></div>`;
+    $('#rulers').innerHTML = RULERS.map((r) => {
+      const notches = CREW.filter((d) => d.id !== id).map((d) => `<i style="left:${rulerAt(r, AVERAGE[d.id][r.key])}"></i>`).join('');
+      return `<div><dt>${r.label}</dt><dd><span class="track">${notches}<b></b></span><span></span></dd></div>`;
     }).join('');
+    moveRulers(id);
+  };
+  /** 看心情的平均跟著滑桿變 */
+  const moveRulers = (id: DiggerId) => {
+    const stats = id === 'growing' ? moodAverage(newest) : AVERAGE[id];
+    $$('#rulers dd').forEach((dd, i) => {
+      const r = RULERS[i];
+      $('b', dd).style.left = rulerAt(r, stats[r.key]);
+      dd.lastElementChild!.textContent = r.text(stats[r.key]);
+    });
   };
   const showFacts = () => {
     const lot = currentLot();
@@ -309,7 +322,6 @@ export function mountMaze() {
     showFacts();
   };
   let newest = 0.5;
-  let moodSeed = 1;
 
   $('#size').addEventListener('input', (e) => redig(Number((e.target as HTMLInputElement).value), { fast: true }));
   for (const b of $$('[data-size]')) b.addEventListener('click', () => redig(Number(b.dataset.size)));
@@ -317,8 +329,9 @@ export function mountMaze() {
   $('#newest').addEventListener('input', (e) => {
     newest = Number((e.target as HTMLInputElement).value) / 100;
     showMood();
+    moveRulers('growing');
     // 同一個種子，看得出是滑桿在改變它，不是運氣
-    redig(current!.plot.size, { fast: true, seed: moodSeed });
+    redig(current!.plot.size, { fast: true, seed: 1 });
   });
   showMood();
 
@@ -335,9 +348,10 @@ export function mountMaze() {
       const c = $<HTMLCanvasElement>('canvas', b);
       const m = c.getContext('2d')!;
       const cell = c.width / plot.size;
+      const flow = plot.flow ?? (plot.digging ? null : pour(plot.maze, 0));
       m.clearRect(0, 0, c.width, c.height);
       for (let i = 0; i < plot.size ** 2; i++) {
-        m.fillStyle = plot.flow ? wetColor(soil.soil, plot.flow.dist[i], deepest(plot.size)) : soil.dug;
+        m.fillStyle = flow ? wetColor(soil.soil, flow.dist[i], deepest(plot.size)) : soil.dug;
         m.fillRect((i % plot.size) * cell, ((i / plot.size) | 0) * cell, cell + 0.5, cell + 0.5);
       }
     }
@@ -689,6 +703,7 @@ export function mountMaze() {
       const { plot } = field;
       const finished = plot.tick(dt, now);
       field.bury = still ? Number(!!current && field !== current) : damp(field.bury, Number(!!current && field !== current), 9, dt);
+      if (finished && current && mode === 'card') drawMinis();
       if (current && field !== current) continue;
       if (plot.digging) busy++;
       if (plot.flowing) (width += plot.flow!.width[plot.reached]), (filled += plot.reached / plot.flow!.reach);
@@ -705,7 +720,7 @@ export function mountMaze() {
     else if (thenPour && !current.plot.digging && zoom >= 1 && clock > 0.3) {
       thenPour = false;
       pourAt(current, 0);
-      if (mode === 'card') showFacts();
+      if (mode === 'card') (showFacts(), drawMinis());
     }
 
     const landWet = phase !== 'dig' && phase !== 'wait';

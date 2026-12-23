@@ -209,7 +209,7 @@ void main() {
   // 水頭到了沒
   vec2 f = fract(p) - .5;
   vec4 fl = word ? vec4(0) : texelFetch(uFlow, c, 0);
-  vec3 a1 = word ? vec3(p.x + (noise(p * 1.7) - .5) * 2.5, p.y, 1) : along(f, fl.x, int(fl.y));
+  vec3 a1 = word ? vec3(p.x + (noise(p * .8) - .5) * 2.4, p.y, 1) : along(f, fl.x, int(fl.y));
   vec3 a2 = word ? a1 : along(f, fl.z, int(fl.w));
   float lead = uFront - a1.x - (word ? 0. : a1.y * a1.y * 1.6);
   float fresh = fl.x < 0. ? 0. : smoothstep(0., .3, lead);
@@ -220,7 +220,8 @@ void main() {
   // 溝底與土壁
   float dF = bank(p - vec2(0, WALL)), dW = bank(p - vec2(0, WALL * (1. - LEVEL * rise)));
   float shade = max(smoothstep(-px, px, bank(p - vec2(.18, WALL + .06))), smoothstep(-px, px, bank(p - vec2(.09, WALL))));
-  float grit = noise(p * 13.) - .5;
+  vec2 grit2 = mat2(.8, .6, -.6, .8) * p;
+  float grit = noise(grit2 * 11.) * .45 + noise(grit2 * 37.) * .55 - .5;
   vec3 ground = mix(word ? uInk : uFloor, uFresh, me.w > .5 && me.w < 1.5 ? .75 : 0.) * (1. + grit * .16 * uGrain * fine);
   ground *= mix(1., .64, shade);
   float k = clamp(1. - dF / WALL, 0., 1.);
@@ -239,7 +240,7 @@ void main() {
     float rim = smoothstep(.024, .008, abs(edge + .05)) * (1. - dark);
     water = mix(water, uFoam, clamp(web * .5 + rim * .5, 0., 1.) * fine);
     water *= mix(1., .7, dark);
-    float foam = fresh * smoothstep(1.6, 0., lead);
+    float foam = fresh * smoothstep(word ? .8 : 1.6, 0., lead);
     water = mix(water, uFoam, foam * .9);
     col = mix(col, water, under);
   }

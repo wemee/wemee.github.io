@@ -1,7 +1,7 @@
 /** 畫面上講的個性，每一句都要和實測對得上。 */
 import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
-import { AVERAGE, CREW, SAMPLE } from './crew';
+import { AVERAGE, CREW, SAMPLE, moodAverage } from './crew';
 import { DIGGER_IDS, digAll, type DiggerId } from './diggers';
 import { S, measure, pour, type Traits } from './maze';
 
@@ -109,6 +109,12 @@ it('Growing Tree 的滑桿方向：永遠挑最新的像 DFS，隨便挑像 Prim
     const t = Array.from({ length: 60 }, () => measure(digAll('growing', 25, 25, { rng, newest }).maze));
     return { deadEnds: t.reduce((a, x) => a + x.deadEnds, 0) / 60, longest: t.reduce((a, x) => a + x.longest, 0) / 60 };
   };
+  // 尺上的水滴跟著滑桿走，位置要和實測對得上
+  for (const newest of [0, 0.35, 0.8, 1]) {
+    const real = average(newest), shown = moodAverage(newest);
+    expect(Math.abs(real.deadEnds - shown.deadEnds), `${newest}`).toBeLessThan(0.012);
+    expect(Math.abs(real.longest / shown.longest - 1), `${newest}`).toBeLessThan(0.12);
+  }
   expect(average(1).deadEnds).toBeCloseTo(AVERAGE.dfs.deadEnds, 1);
   expect(average(1).longest).toBeGreaterThan(280);
   expect(average(0).deadEnds).toBeGreaterThan(0.25);
