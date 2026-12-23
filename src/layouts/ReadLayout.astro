@@ -1,0 +1,64 @@
+---
+/**
+ * 「讀」這一區的版型：書頁、襯線體、深色跟系統、列印。
+ * 文章與目錄用它；內容放進 slot，邊界上的東西由各頁自己排。
+ */
+import '@/styles/themes/read.css';
+import type { HeadProps } from '@/components/shell/Head.astro';
+import SiteShell from './SiteShell.astro';
+
+interface Props extends HeadProps {
+  comments?: boolean;
+}
+---
+<SiteShell themeColor="#f1f1ee" bodyClass="read" {...Astro.props}>
+  <Fragment slot="head">
+    {/* 翻頁的開關要在任何樣式表載入之前就生效：瀏覽器在新頁第一次畫出來時檢查它，那一刻才從外部檔案讀到就來不及了 */}
+    <style is:inline>
+      @view-transition { navigation: auto; }
+      @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+    </style>
+    {/* 在畫面出來之前決定：長程式碼要不要收（沒有 JavaScript 就不收），以及從哪裡翻過來的 */}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      try { if (localStorage.getItem('wemee:read:code') === '"open"') document.documentElement.classList.add('code-open'); } catch {}
+
+      // 翻頁：往後一篇從書脊掀過去，往前一篇掀回來。方向在按下去時決定，新的一頁要在第一次畫出來之前拿到
+      (() => {
+        const KEY = 'wemee:read:turn';
+        let turn = '';
+        addEventListener('click', (e) => {
+          const a = e.target instanceof Element && e.target.closest('a[data-turn]');
+          turn = a ? a.dataset.turn : '';
+        });
+        // 切到別的分頁、連點兩下都會讓轉場中斷，那是正常的，不必算成錯誤
+        const quiet = (t) => [t.ready, t.finished, t.updateCallbackDone].forEach((p) => p?.catch(() => {}));
+        addEventListener('pageswap', (e) => {
+          try { turn ? sessionStorage.setItem(KEY, turn) : sessionStorage.removeItem(KEY); } catch {}
+          const t = e.viewTransition;
+          if (!t) return;
+          quiet(t);
+          // 只有書裡面才翻頁。別區的頁面沒有這個開關，把轉場帶過去會在那一頁丟出錯誤
+          const to = e.activation?.entry?.url;
+          if (to && !new URL(to).pathname.startsWith('/blog/')) t.skipTransition();
+          else if (turn) t.types?.add(turn);
+        });
+        addEventListener('pagereveal', (e) => {
+          let from = '';
+          try { from = sessionStorage.getItem(KEY) || ''; sessionStorage.removeItem(KEY); } catch {}
+          document.documentElement.classList.toggle('turned', !!from);
+          if (!e.viewTransition) return;
+          quiet(e.viewTransition);
+          if (from) e.viewTransition.types?.add(from);
+        });
+        // 逼瀏覽器現在就讀進上面那條規則，不要等到第一次排版
+        void getComputedStyle(document.documentElement).color;
+      })();
+    </script>
+    <link rel="preload" href="/fonts/noto-serif-tc-marks.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@200..900&display=swap" />
+  </Fragment>
+  <slot />
+</SiteShell>
