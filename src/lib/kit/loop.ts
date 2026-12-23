@@ -57,17 +57,20 @@ export function createLoop(options: LoopOptions): Loop {
     // 60Hz 螢幕的間隔會在 16～17ms 之間抖，不吸附的話會有一幀跑 0 步、下一幀跑 2 步，看得出來
     if (Math.abs(frame - step) < 0.001) frame = step;
 
-    owed += hitStop.eat(frame) * loop.timeScale;
-    while (active && owed >= step - 1e-9) {
-      update(step);
-      owed -= step;
+    try {
+      owed += hitStop.eat(frame) * loop.timeScale;
+      while (active && owed >= step - 1e-9) {
+        owed -= step;
+        update(step);
+      }
+      alpha = Math.min(Math.max(owed / step, 0), 1);
+      render?.(alpha, frame);
+    } finally {
+      // 這一幀拋錯也要排下一幀：錯誤照樣會出現在 console，但畫面不會從此停住。
+      // update 裡可能已經 pause 又 start 過，先取消才不會變成兩條迴圈
+      cancelAnimationFrame(raf);
+      if (active) raf = requestAnimationFrame(tick);
     }
-    alpha = Math.min(Math.max(owed / step, 0), 1);
-    render?.(alpha, frame);
-
-    // update 裡可能已經 pause 又 start 過，先取消才不會變成兩條迴圈
-    cancelAnimationFrame(raf);
-    if (active) raf = requestAnimationFrame(tick);
   };
 
   const sync = () => {
