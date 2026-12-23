@@ -1,7 +1,7 @@
 /** 不開畫面把一局打完，給平衡測試用。policy 可以是電腦的腦袋，也可以是照劇本打的假人。 */
 import { createRng } from '@/lib/kit/rng';
 import { Brain, type Mind } from './ai';
-import { ANSWER, COST, DT, KINDS, WarCore, type Kind, type Look, type Order, type Side } from './core';
+import { ANSWER, BEATS, COST, DT, GENERAL_READY, INK, KINDS, WarCore, type Kind, type Look, type Order, type Side } from './core';
 
 export type Policy = (look: Look, dt: number) => Order[];
 export type MakePolicy = (seed: number) => Policy;
@@ -114,4 +114,49 @@ export const opening = (mind: Mind, greed: number): MakePolicy => (seed) => {
     if (near > guards) return b.think(look, dt);
     return look.ink >= look.grindCost && !look.busy ? [{ do: 'grind' }] : [];
   };
+};
+
+/**
+ * 手速、攢墨、磨墨的習慣都一樣，只差蓋哪一方印：看對煙、亂蓋、專挑被剋的。
+ * 量的就是「看煙」這件事本身值多少。
+ */
+export const reader = (pick: 'right' | 'random' | 'wrong', o: { lag: number; clicks: number; reserve: number; grind: number }): MakePolicy => (seed) => {
+  const rng = createRng(seed * 13 + 1);
+  const seen = new Map<number, { due: number; kind: Kind; done: boolean }>();
+  const choose = (k: Kind): Kind => (pick === 'right' ? ANSWER[k] : pick === 'wrong' ? BEATS[k] : rng.pick(KINDS));
+  let wait = 0;
+  let turn = 0;
+  return (look, dt) => {
+    wait -= dt;
+    for (const s of look.smokes) if (!seen.has(s.by) && s.kind !== 'general') seen.set(s.by, { due: look.t + o.lag, kind: s.kind, done: false });
+    if (wait > 0 || look.busy || look.ink < 1) return [];
+    const act = (order: Order): Order[] => {
+      wait = o.clicks;
+      return [order];
+    };
+    for (const c of seen.values()) {
+      if (c.done || look.t < c.due) continue;
+      c.done = true;
+      if (look.t - c.due <= 6) return act({ do: 'stamp', kind: choose(c.kind) });
+    }
+    if (look.grind < o.grind && look.grindCost !== null) {
+      if (look.ink >= look.grindCost) return act({ do: 'grind' });
+      if (!look.foes.length) return [];
+    }
+    if (look.ink < o.reserve) return [];
+    const near = look.foes.filter((f) => f.kind !== 'general').sort((a, b) => a.p - b.p)[0];
+    return act({ do: 'stamp', kind: near ? choose(near.kind as Kind) : KINDS[turn++ % 3] });
+  };
+};
+
+/** 同一個人，多一個習慣：when 成立就派主將出城 */
+export const riding = (who: MakePolicy, when: (look: Look) => boolean): MakePolicy => (seed) => {
+  const base = who(seed);
+  return (look, dt) => (look.general === 'home' && look.t > GENERAL_READY && when(look) ? [{ do: 'general' }, ...base(look, dt)] : base(look, dt));
+};
+
+/** 同一個人，多一個習慣：前面沒敵人又攢到第一次磨墨的份量，就照提示去磨 */
+export const grinding = (who: MakePolicy): MakePolicy => (seed) => {
+  const base = who(seed);
+  return (look, dt) => (look.t > 14 && look.grind === 0 && !look.busy && look.ink >= INK.costs[0] && !look.foes.length ? [{ do: 'grind' }] : base(look, dt));
 };

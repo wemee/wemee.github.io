@@ -89,6 +89,11 @@ export function createAudio() {
       sound.thud({ freq: { shield: 82, bow: 118, horse: 98 }[kind], gain: 0.62, release: 0.16 });
       sound.click({ freq: { shield: 700, bow: 1300, horse: 950 }[kind], gain: 0.16 });
     },
+    /** 省下來的墨滴回墨池 */
+    drop() {
+      sound.tone({ freq: 620, to: 1180, glide: 0.07, release: 0.12, gain: 0.16, type: 'sine', id: 'drop' });
+      sound.pluck(440, { gain: 0.12, delay: 0.05, release: 0.6 });
+    },
     refuse() {
       sound.noise({ release: 0.09, gain: 0.08, filter: { freq: 500 } });
     },
@@ -131,6 +136,14 @@ export function createAudio() {
         case 'ram':
           sound.thud({ freq: 52, gain: e.side === 0 ? 0.9 : 0.45, release: 0.5, pan: e.side === 0 ? -0.4 : 0.6 });
           sound.noise({ release: 0.3, gain: e.side === 0 ? 0.24 : 0.12, filter: { freq: 1100, to: 160 }, id: 'gate' });
+          break;
+        case 'read':
+          // 看對：筆在煙上劃一道；看錯：木頭悶一聲
+          if (e.side !== 0) break;
+          if (e.ok) {
+            sound.noise({ attack: 0.03, release: 0.16, gain: 0.16, delay: 0.1, filter: { type: 'bandpass', freq: 900, to: 3200, q: 0.9 }, id: 'slash' });
+            sound.pluck(329.6, { gain: 0.2, delay: 0.16, release: 0.9 });
+          } else sound.thud({ freq: 62, gain: 0.34, release: 0.2, delay: 0.12 });
           break;
         case 'grind':
           if (e.side === 0 && e.done) sound.chord([220, 329.6], { strum: 0.09, gain: 0.16, type: 'triangle', release: 0.7 });

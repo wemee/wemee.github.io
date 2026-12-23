@@ -48,8 +48,11 @@ export const SIEGE = { drain: 9, full: 80 };
 /** 主將披甲要時間，開局就衝出去不算數 */
 export const GENERAL_READY = 45;
 
-/** 衝到城門口的隊伍會撞門：滿編一隊扣 ram，人越少撞得越輕，撞完那一隊就散了。十隊滿編的就破城 */
-export const KEEP = { hp: 800, ram: 80, range: 165, dps: 20, period: 0.9 };
+/**
+ * 衝到城門口的隊伍會撞門：滿編一隊扣 ram，人越少撞得越輕，撞完那一隊就散了。十隊滿編的就破城。
+ * 主將不在城裡的時候沒人守門，城掉血要乘上 open
+ */
+export const KEEP = { hp: 800, ram: 80, range: 165, dps: 20, period: 0.9, open: 2.4 };
 
 export interface Def {
   hp: number;
@@ -65,20 +68,27 @@ export const DEFS: Record<Body, Def> = {
   shield: { hp: 300, dps: 14, range: 24, speed: 43, period: 1, men: 6 },
   bow: { hp: 125, dps: 19, range: 150, speed: 52, period: 1.3, men: 6 },
   horse: { hp: 190, dps: 26, range: 24, speed: 108, period: 0.7, men: 5 },
-  general: { hp: 620, dps: 40, range: 28, speed: 56, period: 0.8, men: 1 },
+  general: { hp: 620, dps: 34, range: 28, speed: 56, period: 0.8, men: 1 },
 };
 
-export const STRONG = 1.6;
-export const WEAK = 0.7;
+/** 剋與被剋的倍率 */
+export const EDGE = { strong: 1.6, weak: 0.7 };
+/** 識破：煙一亮，window 秒內蓋下剋它的那方印，墨就還你。看錯照付 */
+export const READ = { window: 8, ink: 1 };
 /** 騎兵跑滿一段距離後的第一下；撞在盾上不算數，還會撞傷自己 */
 export const CHARGE = { run: 110, multiplier: 2.2, onShield: 24, push: 16 };
 /** 主將身邊的人打得更兇 */
-export const AURA = { radius: 130, attack: 0.25 };
+export const AURA = { radius: 130, attack: 0.3 };
+/**
+ * 主將不會一個人往前衝：前方 danger 內有敵人、又沒有自己人擋在前面，就退回自己人後面，最多退到 post。
+ * 血剩 hurt 成就脫身回城，但傷了的主將不能再出城、也不能指揮放箭。天黑以後是單挑，都不算數
+ */
+export const CAUTION = { danger: 260, post: 120, hurt: 0.15 };
 
 export function counter(attacker: Body, defender: Body): number {
   if (attacker === 'general' || defender === 'general') return 1;
-  if (BEATS[attacker] === defender) return STRONG;
-  if (BEATS[defender] === attacker) return WEAK;
+  if (BEATS[attacker] === defender) return EDGE.strong;
+  if (BEATS[defender] === attacker) return EDGE.weak;
   return 1;
 }
 
@@ -90,6 +100,10 @@ export interface Squad {
   p: number;
   /** 上一步的位置，給畫面插值 */
   was: number;
+  /** 這一步要走到哪、會少多少血、被撞退多少：全部算完再一起生效 */
+  to: number;
+  hurt: number;
+  shove: number;
   hp: number;
   cd: number;
   /** 連續跑了多遠 */
@@ -111,6 +125,21 @@ export interface Smoke {
   by: number;
 }
 
+/** 一股煙說了一次話 */
+export interface Call {
+  t: number;
+  kind: Kind;
+  by: number;
+  /** 回它的第一方印；null 是沒回 */
+  answer: Kind | null;
+  /** 隔了幾秒才蓋 */
+  took: number;
+  /** 後來看出是幾隊一起來的 */
+  size: number;
+  /** 煙亮後的 window 秒內一共蓋了幾隊 */
+  sent: number;
+}
+
 export interface Fire { side: Side; at: number; from: number; until: number }
 export interface Arrow { side: Side; from: number; to: number; target: number; leave: number; land: number; damage: number }
 
@@ -121,15 +150,22 @@ export interface Army {
   busyUntil: number;
   red: number;
   keep: number;
-  general: 'home' | 'out' | 'dead';
+  /** hurt 是帶傷退回城裡 */
+  general: 'home' | 'out' | 'hurt' | 'dead';
+  /** 主將在城裡的時候有多少血 */
+  health: number;
   scoutAt: number;
   scoutUntil: number;
   /** 索引對應 BEACONS（從自己這端數起）；看到的是對方的動靜 */
   smokes: (Smoke | null)[];
   keepCd: number;
   stamped: Record<Kind, number>;
-  /** 每一股新的煙和之後 8 秒內蓋的第一個印，結算時檢討用 */
-  calls: { t: number; kind: Body; by: number; answer: Kind | null }[];
+  /** 每一股新的煙，和回它的那一印 */
+  calls: Call[];
+  /** 結算檢討用的帳：墨滿了白白流掉幾滴、自己的火燒掉自己人多少血、主將自己走出城的時間 */
+  spilt: number;
+  burnt: number;
+  rode: number | null;
 }
 
 export type Order =
@@ -141,8 +177,11 @@ export type Order =
 
 export type Event =
   | { type: 'stamp'; side: Side; kind: Kind; id: number }
+  | { type: 'read'; side: Side; by: number; kind: Kind; ok: boolean }
   | { type: 'grind'; side: Side; done: boolean }
   | { type: 'general'; side: Side; id: number; forced: boolean }
+  /** 主將帶傷退回城裡 */
+  | { type: 'back'; side: Side; id: number }
   | { type: 'smoke'; viewer: Side; beacon: number; smoke: Smoke; fresh: boolean }
   | { type: 'hit'; id: number; by: number; kind: Body; at: number; strong: boolean }
   | { type: 'charge'; id: number; by: number; at: number; blocked: boolean }
@@ -181,9 +220,9 @@ const other = (side: Side): Side => (side === 0 ? 1 : 0);
 const flip = (side: Side, p: number) => (side === 0 ? p : ROAD - p);
 
 const newArmy = (): Army => ({
-  ink: INK.start, grind: 0, busyUntil: 0, red: RED.start, keep: KEEP.hp, general: 'home',
+  ink: INK.start, grind: 0, busyUntil: 0, red: RED.start, keep: KEEP.hp, general: 'home', health: DEFS.general.hp,
   scoutAt: 0, scoutUntil: -1, smokes: BEACONS.map(() => null), keepCd: 0,
-  stamped: { shield: 0, bow: 0, horse: 0 }, calls: [],
+  stamped: { shield: 0, bow: 0, horse: 0 }, calls: [], spilt: 0, burnt: 0, rode: null,
 });
 
 export class WarCore {
@@ -220,10 +259,20 @@ export class WarCore {
         if (a.ink < 1 || this.t < a.busyUntil) return false;
         a.ink -= 1;
         a.stamped[o.kind]++;
-        const call = a.calls[a.calls.length - 1];
-        if (call && !call.answer && this.t - call.t < 8) call.answer = o.kind;
         const s = this.spawn(side, o.kind);
         this.emit({ type: 'stamp', side, kind: o.kind, id: s.id });
+        // 還沒回的煙裡有剋得到的就算那一股；沒有就是看錯了最新的那股
+        const live = a.calls.filter((c) => this.t - c.t <= READ.window);
+        for (const c of live) c.sent++;
+        const open = live.filter((c) => !c.answer);
+        const call = open.find((c) => ANSWER[c.kind] === o.kind) ?? open.at(-1);
+        if (call) {
+          const ok = ANSWER[call.kind] === o.kind;
+          call.answer = o.kind;
+          call.took = this.t - call.t;
+          if (ok) a.ink = Math.min(INK.cap, a.ink + READ.ink);
+          this.emit({ type: 'read', side, by: call.by, kind: call.kind, ok });
+        }
         return true;
       }
       case 'grind': {
@@ -237,6 +286,7 @@ export class WarCore {
       case 'general':
         if (a.general !== 'home' || this.t < GENERAL_READY) return false;
         this.ride(side, false);
+        a.rode = this.t;
         return true;
       case 'fire': {
         if (a.red < COST.fire || !this.canSee(side, o.at)) return false;
@@ -315,7 +365,7 @@ export class WarCore {
     if (before < DUSK && this.t >= DUSK) this.emit({ type: 'dusk' });
     if (before < NIGHT && this.t >= NIGHT) {
       this.emit({ type: 'night' });
-      for (const side of [0, 1] as Side[]) if (this.armies[side].general === 'home') this.ride(side, true);
+      for (const side of [0, 1] as Side[]) if (this.armies[side].general === 'home' || this.armies[side].general === 'hurt') this.ride(side, true);
     }
 
     for (const side of [0, 1] as Side[]) {
@@ -324,24 +374,25 @@ export class WarCore {
         a.grind++;
         this.emit({ type: 'grind', side, done: true });
       }
-      a.ink = Math.min(INK.cap, a.ink + WarCore.inkRate(a.grind) * dt);
+      a.ink += WarCore.inkRate(a.grind) * dt;
+      if (a.ink > INK.cap) {
+        a.spilt += a.ink - INK.cap;
+        a.ink = INK.cap;
+      }
       a.red = Math.min(RED.cap, a.red + RED.rate * dt);
     }
 
     this.burn(dt);
     this.land();
     // 傷害先記帳再一起扣，先後順序才不會讓 side 0 占便宜
-    const hurt = new Map<Squad, number>();
-    const push = new Map<Squad, number>();
-    const moves: [Squad, number][] = [];
-    for (const s of this.squads) this.act(s, dt, hurt, push, moves);
-    for (const [s, p] of moves) {
+    for (const s of this.squads) this.act(s, dt);
+    for (const s of this.squads) {
       s.was = s.p;
-      s.run = p > s.p ? s.run + p - s.p : 0;
-      s.p = p;
+      s.run = s.to > s.p ? s.run + s.to - s.p : 0;
+      s.p = s.shove ? Math.max(SPAWN_AT, s.to - s.shove) : s.to;
+      s.hp -= s.hurt;
+      s.hurt = s.shove = 0;
     }
-    for (const [s, d] of push) s.p = Math.max(SPAWN_AT, s.p - d);
-    for (const [s, d] of hurt) s.hp -= d;
     this.shootFromKeeps(dt);
     this.light();
     this.bury();
@@ -359,7 +410,7 @@ export class WarCore {
 
   private spawn(side: Side, kind: Body): Squad {
     const s: Squad = {
-      id: ++this.ids, side, kind, p: SPAWN_AT, was: SPAWN_AT, hp: DEFS[kind].hp,
+      id: ++this.ids, side, kind, p: SPAWN_AT, was: SPAWN_AT, to: SPAWN_AT, hurt: 0, shove: 0, hp: DEFS[kind].hp,
       cd: 0, run: 0, drum: 0, fighting: false, burning: false, born: this.t,
     };
     this.squads.push(s);
@@ -369,38 +420,43 @@ export class WarCore {
   private ride(side: Side, forced: boolean): void {
     this.armies[side].general = 'out';
     const s = this.spawn(side, 'general');
+    s.hp = this.armies[side].health;
     this.emit({ type: 'general', side, id: s.id, forced });
   }
 
-  private act(s: Squad, dt: number, hurt: Map<Squad, number>, push: Map<Squad, number>, moves: [Squad, number][]): void {
+  private act(s: Squad, dt: number): void {
     const def = DEFS[s.kind];
+    s.to = s.p;
     s.cd -= dt;
     s.drum = Math.max(0, s.drum - dt);
+    const speed = def.speed * (s.drum > 0 ? 1 + DRUM.speed : 1);
+    if (s.kind === 'general' && this.t < NIGHT && s.hp < def.hp * CAUTION.hurt) {
+      // 帶傷脫身，不戀戰
+      s.fighting = false;
+      s.to = Math.max(SPAWN_AT, s.p - speed * dt);
+      return;
+    }
     const foe = this.ahead(s, def.range);
     const gate = ROAD - KEEP_AT - 16 - s.p;
     if (!foe && gate <= 0 && s.kind !== 'general') {
-      const damage = KEEP.ram * Math.max(0.15, s.hp / def.hp);
-      this.armies[other(s.side)].keep -= damage;
-      hurt.set(s, Infinity);
-      moves.push([s, s.p]);
+      const damage = this.breach(other(s.side), KEEP.ram * Math.max(0.15, s.hp / def.hp));
+      s.hurt = Infinity;
       this.emit({ type: 'ram', side: other(s.side), damage, kind: s.kind, id: s.id });
       return;
     }
     s.fighting = !!foe || gate <= 0;
 
     if (!s.fighting) {
-      const speed = def.speed * (s.drum > 0 ? 1 + DRUM.speed : 1);
-      moves.push([s, Math.min(s.p + speed * dt, ROAD - KEEP_AT - 16)]);
+      if (s.kind === 'general' && this.exposed(s)) s.to = Math.max(Math.min(s.p, CAUTION.post), s.p - speed * dt);
+      else s.to = Math.min(s.p + speed * dt, ROAD - KEEP_AT - 16);
       return;
     }
-    const run = s.run;
-    moves.push([s, s.p]);
     if (s.cd > 0) return;
     s.cd = def.period;
 
     let damage = def.dps * def.period * this.might(s);
     if (!foe) {
-      this.armies[other(s.side)].keep -= damage;
+      damage = this.breach(other(s.side), damage);
       this.emit({ type: 'ram', side: other(s.side), damage, kind: s.kind, id: s.id });
       return;
     }
@@ -412,17 +468,41 @@ export class WarCore {
       this.emit({ type: 'shoot', side: s.side, at: from });
       return;
     }
-    if (s.kind === 'horse' && run >= CHARGE.run) {
+    if (s.kind === 'horse' && s.run >= CHARGE.run) {
       const blocked = foe.kind === 'shield';
-      if (blocked) hurt.set(s, (hurt.get(s) ?? 0) + CHARGE.onShield);
+      if (blocked) s.hurt += CHARGE.onShield;
       else {
         damage *= CHARGE.multiplier;
-        if (foe.kind !== 'general') push.set(foe, CHARGE.push);
+        if (foe.kind !== 'general') foe.shove = CHARGE.push;
       }
       this.emit({ type: 'charge', id: foe.id, by: s.id, at: WarCore.at(foe), blocked });
     }
-    hurt.set(foe, (hurt.get(foe) ?? 0) + damage);
+    foe.hurt += damage;
     this.emit({ type: 'hit', id: foe.id, by: s.id, kind: s.kind, at: WarCore.at(foe), strong: counter(s.kind, foe.kind) > 1 });
+  }
+
+  /** 城掉血，回傳實際掉多少 */
+  private breach(side: Side, damage: number): number {
+    const a = this.armies[side];
+    const real = damage * (a.general === 'home' ? 1 : KEEP.open);
+    a.keep -= real;
+    return real;
+  }
+
+  /** 主將前面有敵人、卻沒有自己人擋著。天黑以後是單挑，不退 */
+  private exposed(s: Squad): boolean {
+    if (this.t >= NIGHT) return false;
+    let danger = false;
+    for (const o of this.squads) {
+      if (o === s) continue;
+      if (o.side === s.side) {
+        if (o.p > s.p + 6 && o.p < s.p + CAUTION.danger) return false;
+      } else {
+        const gap = ROAD - o.p - s.p;
+        if (gap > 0 && gap < CAUTION.danger) danger = true;
+      }
+    }
+    return danger;
   }
 
   /** 只往前看，找最近的敵人。略過身後太遠的，那是別人的事 */
@@ -456,14 +536,17 @@ export class WarCore {
   }
 
   private burn(dt: number): void {
-    this.fires = this.fires.filter((f) => this.t < f.until);
+    if (this.fires.length) this.fires = this.fires.filter((f) => this.t < f.until);
     for (const s of this.squads) {
       s.burning = false;
+      if (!this.fires.length) continue;
       const at = WarCore.at(s);
       for (const f of this.fires) {
         if (this.t < f.from || Math.abs(at - f.at) > FIRE.half) continue;
         s.burning = true;
-        s.hp -= FIRE.dps * dt * (s.kind === 'general' ? 0.6 : 1);
+        const damage = FIRE.dps * dt * (s.kind === 'general' ? 0.6 : 1);
+        s.hp -= damage;
+        if (f.side === s.side) this.armies[s.side].burnt += damage;
       }
     }
   }
@@ -509,6 +592,7 @@ export class WarCore {
   /** 誰走過烽火台，對面就看到煙 */
   private light(): void {
     for (const s of this.squads) {
+      if (s.p === s.was) continue;
       const viewer = other(s.side);
       const now = ROAD - s.p;
       const was = ROAD - s.was;
@@ -521,15 +605,24 @@ export class WarCore {
           ? { ...old, count: old.count + 1, until: this.t + SMOKE.lasts * 0.75 }
           : { kind: s.kind, count: 1, since: this.t, until: this.t + SMOKE.lasts, by: s.id };
         a.smokes[i] = smoke;
-        if (!burning && !a.calls.some((c) => c.by === s.id)) a.calls.push({ t: this.t, kind: s.kind, by: s.id, answer: null });
+        const call = a.calls.find((c) => c.by === smoke.by);
+        if (call) call.size = Math.max(call.size, smoke.count);
+        else if (!burning && s.kind !== 'general') a.calls.push({ t: this.t, kind: s.kind, by: s.id, answer: null, took: 0, size: 1, sent: 0 });
         this.emit({ type: 'smoke', viewer, beacon: i, smoke, fresh: !burning });
       }
     }
   }
 
   private bury(): void {
+    if (this.squads.every((s) => s.hp > 0 && s.kind !== 'general')) return;
     this.squads = this.squads.filter((s) => {
-      if (s.hp > 0) return true;
+      if (s.hp > 0) {
+        if (s.kind !== 'general' || s.p >= KEEP_AT || s.p >= s.was) return true;
+        this.armies[s.side].general = 'hurt';
+        this.armies[s.side].health = s.hp;
+        this.emit({ type: 'back', side: s.side, id: s.id });
+        return false;
+      }
       this.emit({ type: 'fall', id: s.id, side: s.side, kind: s.kind, at: WarCore.at(s) });
       if (s.kind === 'general') this.armies[s.side].general = 'dead';
       return false;
@@ -539,7 +632,7 @@ export class WarCore {
   private starve(dt: number): void {
     for (const side of [0, 1] as Side[]) {
       const deep = this.front(side) - BRIDGE;
-      if (deep > 0) this.armies[other(side)].keep -= SIEGE.drain * dt * Math.min(1, deep / SIEGE.full);
+      if (deep > 0) this.breach(other(side), SIEGE.drain * dt * Math.min(1, deep / SIEGE.full));
     }
   }
 

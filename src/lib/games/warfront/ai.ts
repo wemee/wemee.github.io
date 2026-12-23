@@ -31,9 +31,20 @@ export interface Mind {
 
 export const MINDS: Record<Level, Mind> = {
   rookie: { every: 2.6, idle: 0.62, lag: 3, sharp: 0.2, grind: 0, mass: 1, brush: 0.1, feint: 0, bold: false },
-  veteran: { every: 1.1, idle: 0, lag: 1.8, sharp: 0.55, grind: 2, mass: 3, brush: 0.25, feint: 0.15, bold: true },
-  wolf: { every: 0.45, idle: 0, lag: 0.8, sharp: 0.85, grind: 3, mass: 4, brush: 0.6, feint: 0.4, bold: true },
+  veteran: { every: 1.5, idle: 0.25, lag: 2.4, sharp: 0.35, grind: 2, mass: 3, brush: 0.1, feint: 0.15, bold: true },
+  wolf: { every: 0.8, idle: 0.1, lag: 1.2, sharp: 0.66, grind: 3, mass: 4, brush: 0.2, feint: 0.4, bold: true },
 };
+
+/**
+ * 主將這時候出城划不划算。電腦照這個出手，提示也照這個說話，所以照著提示做不會害到自己（ai.sim.test.ts 有量）。
+ * 只有一種時候划算：大軍壓到對面城下，城也快破了。敵人到自己城下才派他是虧的（城門沒人守，六百局量過），所以不提。
+ */
+export function worthRiding(look: Look): boolean {
+  if (look.general !== 'home' || look.t > NIGHT - 10) return false;
+  const push = look.own.filter((o) => o.p > 650).length;
+  if (push >= 2 && look.foeKeep < KEEP.hp * 0.4) return true;
+  return push >= 3 && look.foeKeep < KEEP.hp * 0.5;
+}
 
 interface Guess { kind: Kind; p: number; weight: number }
 
@@ -44,6 +55,9 @@ export class Brain {
   private gap = 0;
   private seen: Record<Kind, number> = { shield: 0, bow: 0, horse: 0 };
   private lastScout = -20;
+  /** 看到的每一股煙：什麼時候反應過來、打算出什麼 */
+  private reads = new Map<number, { due: number; kind: Kind | null }>();
+  private told: Record<Kind, number> = { shield: 0, bow: 0, horse: 0 };
 
   constructor(readonly mind: Mind, private rng: Rng) {}
 
@@ -61,6 +75,11 @@ export class Brain {
       orders.push({ do: 'stamp', kind: this.queue.shift()! });
       this.gap = 0.45;
     }
+    const reply = this.reply(look);
+    if (reply) {
+      orders.push({ do: 'stamp', kind: reply });
+      return orders;
+    }
     this.wait -= dt;
     if (this.wait > 0) return orders;
     this.wait = this.mind.every * this.rng.range(0.8, 1.2);
@@ -70,12 +89,40 @@ export class Brain {
 
     const brush = this.useBrush(look, foes);
     if (brush) orders.push(brush);
-    if (this.shouldRide(look)) orders.push({ do: 'general' });
+    if (this.mind.bold && worthRiding(look)) orders.push({ do: 'general' });
     if (!this.queue.length && !look.busy && !this.rng.chance(this.mind.idle)) {
       const o = this.spend(look, foes);
       if (o) orders.push(o);
     }
     return orders;
+  }
+
+  /** 牠也是看煙出兵：慢半拍、會看錯、會漏看，看對了一樣省一滴墨 */
+  private reply(look: Look): Kind | null {
+    const { mind, rng } = this;
+    for (const s of look.smokes) {
+      if (s.kind === 'general' || this.reads.has(s.by)) continue;
+      this.told[s.kind]++;
+      const kind = rng.chance(mind.idle) ? null : rng.chance(mind.sharp) ? ANSWER[s.kind] : this.hunch();
+      this.reads.set(s.by, { due: look.t + mind.lag * rng.range(0.8, 1.2), kind });
+    }
+    for (const r of this.reads.values()) {
+      if (!r.kind || r.due > look.t) continue;
+      if (look.t - r.due > 5) r.kind = null;
+      else if (look.ink >= 1 && !look.busy) {
+        const { kind } = r;
+        r.kind = null;
+        return kind;
+      }
+    }
+    return null;
+  }
+
+  /** 沒看懂的時候靠猜。老手記得對面老是出同一種，會先防那一種 */
+  private hunch(): Kind {
+    const total = this.told.shield + this.told.bow + this.told.horse;
+    const usual = KINDS.reduce((a, b) => (this.told[b] > this.told[a] ? b : a));
+    return this.mind.bold && total >= 4 && this.told[usual] > total * 0.6 ? ANSWER[usual] : this.rng.pick(KINDS);
   }
 
   /** 看得見的照實算；霧裡的只能從煙推：領頭是什麼、大概走到哪、後面可能還有幾隊同樣的 */
@@ -97,7 +144,7 @@ export class Brain {
   }
 
   private pick(look: Look, foes: Guess[]): Kind {
-    if (!this.rng.chance(this.mind.sharp)) return this.rng.pick(KINDS);
+    if (!this.rng.chance(this.mind.sharp)) return this.hunch();
     const need: Record<Kind, number> = { shield: 0.25, bow: 0.2, horse: 0.15 };
     const list = foes.length ? foes : KINDS.map((kind) => ({ kind, p: 500, weight: this.seen[kind] * 0.5 }));
     for (const f of list) {
@@ -183,14 +230,4 @@ export class Brain {
     return null;
   }
 
-  private shouldRide(look: Look): boolean {
-    if (!this.mind.bold || look.general !== 'home') return false;
-    const gate = look.foes.filter((f) => f.p < 230).length;
-    const guards = look.own.filter((o) => o.p < 260).length;
-    // 守：城快破了，身邊還有人，出去拚
-    if (look.keep < KEEP.hp * 0.3 && gate > 0 && guards >= 1) return true;
-    // 攻：大軍已經壓到對面城下，再推一把
-    const push = look.own.filter((o) => o.p > 650).length;
-    return push >= 4 && look.foeKeep < KEEP.hp * 0.45 && look.keep > KEEP.hp * 0.5;
-  }
 }

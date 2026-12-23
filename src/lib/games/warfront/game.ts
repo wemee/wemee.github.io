@@ -5,33 +5,20 @@
  * 任何一個動作都會換手：剛開局就直接接著打，示範到一半則重開一局。
  */
 import { clamp, createKeys, createLoop, createRng, createStore, debug, fitCanvas, keepAwake, mountMuteButton, reducedMotion, shareCanvas, sound } from '@/lib/kit';
-import { Brain, LEVELS, MINDS, type Level } from './ai';
+import { Brain, LEVELS, MINDS, worthRiding, type Level } from './ai';
 import { createAudio } from './audio';
-import { ANSWER, COST, DRUM, FIRE, GENERAL_READY, INK, KEEP, KINDS, NIGHT, RED, SIGHT, WarCore, type Event, type Kind, type Order } from './core';
+import { ANSWER, COST, DEFS, DRUM, FIRE, GENERAL_READY, INK, KEEP, KINDS, NIGHT, RED, SIGHT, WarCore, type Event, type Kind, type Order } from './core';
 import { readStroke } from './gesture';
+import { LEVEL_NAME, LINE, NAME, brushClock, clock, han, misread, review } from './talk';
 import { CINNABAR, INK as INK_COLOR, PAPER, pen, sheet, type Pt } from './view/ink';
 import { inkstone, sealFace } from './view/desk';
 import { makeLayout } from './view/layout';
-import { FONT, NAME, Stage } from './view/stage';
+import { DRIP, FONT, Stage } from './view/stage';
 
 type Mode = 'wait' | 'demo' | 'play' | 'over';
 interface Saved { level: Level; best: Partial<Record<Level, number>> }
 
-const LEVEL_NAME: Record<Level, string> = { rookie: '新兵', veteran: '老將', wolf: '狼主' };
 const store = createStore<Saved>({ key: 'wemee.warfront', version: 1, fallback: { level: 'rookie', best: {} } });
-
-const TELL: Record<Kind, string> = {
-  horse: '煙上寫著騎。騎兵怕盾。',
-  bow: '煙上寫著弓。弓兵怕騎兵衝。',
-  shield: '煙上寫著盾。走得慢，用弓慢慢磨。',
-};
-
-/** 桌面上的數字用國字，和毛筆字才是一家人 */
-const DIGITS = '零一二三四五六七八九';
-const han = (n: number): string => (n < 10 ? DIGITS[n] : `${n < 20 ? '' : DIGITS[Math.floor(n / 10)]}十${n % 10 ? DIGITS[n % 10] : ''}`);
-
-const brushClock = (t: number) => `${t >= 60 ? `${han(Math.floor(t / 60))}分` : ''}${han(Math.floor(t % 60))}秒`;
-const clock = (t: number) => `${Math.floor(t / 60)} 分 ${String(Math.floor(t % 60)).padStart(2, '0')} 秒`;
 
 export async function mountWarfront(root: HTMLElement): Promise<void> {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
@@ -62,6 +49,10 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
   let overFor = 0;
   let sayFor = 0;
   let held = false;
+  /** 還在半空中、沒滴回墨池的墨。規則裡已經入帳，畫面等它落下才補上 */
+  let owed: number[] = [];
+  /** 主將出城只能後悔這一次：第一次按只提醒，幾秒內再按才算 */
+  let sureUntil = -1;
   const told = new Set<string>();
   let hints = 0;
   const audio = createAudio();
@@ -110,6 +101,8 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     opened = false;
     overFor = 0;
     hints = 0;
+    owed = [];
+    sureUntil = -1;
     mode = next;
     stage.reset();
     root.dataset.mode = mode;
@@ -149,8 +142,9 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     return done;
   };
 
+  const levels = $('.levels');
   const hold = () => {
-    if (mode !== 'play' || held) return;
+    if (mode === 'over' || held) return;
     held = true;
     root.classList.add('held');
     audio.stop();
@@ -160,7 +154,8 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     if (!held) return;
     held = false;
     root.classList.remove('held');
-    audio.start();
+    levels.classList.remove('open');
+    if (mode === 'play') audio.start();
     loop.start();
   };
 
@@ -171,7 +166,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     awake?.();
     awake = null;
     if (pilot) {
-      say(core.winner === 0 ? '示範到這裡。換人試試？' : '電腦也會輸。換人試試？', undefined, 7);
+      say(core.winner === 0 ? LINE.demoWon : LINE.demoLost, undefined, 7);
       return;
     }
     audio.stop();
@@ -181,21 +176,10 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       saved = { level, best: { ...saved.best, [level]: old ? Math.min(old, core.t) : core.t } };
       store.save(saved);
     }
-    const { calls, stamped, grind } = core.armies[0];
-    const told = calls.filter((c) => c.kind !== 'general' && c.t < core.t - 4);
-    const right = told.filter((c) => c.answer === ANSWER[c.kind as Kind]);
-    const missed = KINDS.map((k) => ({ k, n: told.filter((c) => c.kind === k && c.answer !== ANSWER[k]).length })).sort((a, b) => b.n - a.n)[0];
-    const total = stamped.shield + stamped.bow + stamped.horse;
-    $('.verdict').textContent = core.why === 'general' ? (won ? '斬將' : '將亡') : won ? '破城' : '城破';
-    $('.tally').textContent = `${LEVEL_NAME[level]}，${clock(core.t)}。出兵 ${total} 隊，磨墨 ${grind} 次。`;
-    let advice = `煙說了 ${told.length} 次，你對上 ${right.length} 次。`;
-    if (!won) {
-      if (missed.n >= 2) advice += `煙寫「${NAME[missed.k]}」的時候，有 ${missed.n} 次沒先出${NAME[ANSWER[missed.k]]}。`;
-      else if (right.length * 2 < told.length) advice += '先看煙上的字，再蓋剋它的那方印。';
-      else if (grind >= 3) advice += '墨磨得夠多，兵出得太少。';
-      else advice += '煙看得懂，差在出手慢了一點。';
-    } else if (level === 'wolf') advice += '沒有更強的對手了。';
-    $('.advice').textContent = advice;
+    const told = review(core, level);
+    $('.verdict').textContent = told.verdict;
+    $('.tally').textContent = told.tally;
+    $('.advice').textContent = [told.read, told.why || (level === 'wolf' && core.winner === 0 ? '沒有更強的對手了。' : '')].join('\n');
     const up = LEVELS[LEVELS.indexOf(level) + 1];
     const harder = $<HTMLButtonElement>('.harder');
     harder.hidden = !won || !up;
@@ -210,6 +194,8 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     setTimeout(() => {
       if (mode !== 'over' || core !== round) return;
       $('.end').hidden = false;
+      // 用鍵盤打完的人，下一個 Enter 就是再戰，框要看得到；用滑鼠和手指的不必
+      if (byKeys) root.dataset.keys = '';
       $<HTMLButtonElement>('.again').focus({ preventScroll: true });
     }, won ? 2600 : 1700);
     marks();
@@ -230,34 +216,49 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
           // 前幾次把該蓋的印晃給你看，之後自己看煙
           if (known?.by === e.smoke.by && !known.answer && hints < 5) {
             hints++;
-            say(TELL[kind], `tell-${kind}`);
+            say(LINE[kind], `tell-${kind}`);
             for (const k of KINDS) seals[k].classList.toggle('hint', k === ANSWER[kind]);
           }
         }
-        if (mine && e.smoke.count >= 3) say('煙很濃，後面不只一隊。抹一筆看看。', 'dense');
-        if (mine && e.smoke.kind === 'general') say('對面主將親自來了。打倒他就贏。', 'foe-general');
+        if (mine && e.smoke.count >= 3) say(LINE.dense, 'dense');
+        if (mine && e.smoke.kind === 'general') say(LINE.foeGeneral, 'foe-general');
+        break;
+      case 'read':
+        if (e.side !== 0) break;
+        if (e.ok) {
+          const pool = $('.drops').getBoundingClientRect();
+          const box = root.getBoundingClientRect();
+          const drop = clamp(Math.floor(core.armies[0].ink), 0, INK.cap - 1);
+          const spot = drops[drop]?.getBoundingClientRect() ?? pool;
+          stage.drip(e.by, spot.left + spot.width / 2 - box.left, spot.top + spot.height / 2 - box.top);
+          owed.push(DRIP);
+          if (mine) say(LINE.read, 'read');
+        } else if (mine) say(misread(e.kind), level === 'rookie' ? `misread-${e.kind}` : 'misread');
+        break;
+      case 'back':
+        if (mine && e.side === 0) say(LINE.hurt, 'hurt');
         break;
       case 'charge':
         if (!reducedMotion()) loop.freeze(e.blocked ? 30 : 55);
         break;
       case 'ram':
         if (!reducedMotion()) loop.freeze(70);
-        if (mine && e.side === 0) say('有一隊衝進城門了。城上的筆畫會變少。', 'rammed');
+        if (mine && e.side === 0) say(LINE.rammed, 'rammed');
         break;
       case 'stamp':
         if (e.side === 0) for (const b of Object.values(seals)) b.classList.remove('hint');
         break;
       case 'grind':
-        if (mine && e.side === 0 && !e.done) say('磨墨要八秒，這段時間蓋不了印。', 'grind');
+        if (mine && e.side === 0 && !e.done) say(LINE.grind, 'grind');
         break;
       case 'fire':
-        if (mine && e.side === 0) say('火不認人，自己人走進去也會燒。', 'fire');
+        if (mine && e.side === 0) say(LINE.fire, 'fire');
         break;
       case 'dusk':
-        if (mine) say('太陽斜了。守城的好處會一直變少。', 'dusk');
+        if (mine) say(LINE.dusk, 'dusk');
         break;
       case 'night':
-        say('天黑了，兩邊主將都得出城。誰先倒誰輸。', undefined, 6);
+        say(LINE.night, undefined, 6);
         break;
       case 'over':
         loop.freeze(reducedMotion() ? 0 : 260);
@@ -268,17 +269,21 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     }
   };
 
-  /** 規則不必背，用得到的時候才提一句 */
+  /** 規則不必背，用得到的時候才提一句。挑第一個用得上、而且還沒說過的；主將那句最看時機，排最前面 */
   const coach = () => {
     if (mode !== 'play' || sayFor > 0) return;
     const a = core.armies[0];
     const look = core.look(0);
-    if (core.front(0) > 540 && a.keep > 0) say('過橋了。壓著不退，對面就斷糧。', 'bridge');
-    else if (core.front(1) > 540) say('他們過橋了，城裡斷糧。把人推回去。', 'starve');
-    else if (a.red >= COST.fire && look.foes.filter((f) => f.p < 700).length >= 2) say('有朱砂。直接在他們身上劃一筆。', 'use-fire');
-    else if (a.red >= COST.drum && look.own.filter((o) => o.fighting).length >= 3) say('把自己人圈起來，鼓就響了。', 'use-drum');
-    else if (core.t > 14 && a.grind === 0 && a.ink >= INK.costs[0] && !look.foes.length) say('墨有剩。拿四滴去磨，以後來得快。', 'use-grind');
-    else if (core.t > GENERAL_READY + 1 && a.general === 'home') say('主將披好甲了。他很能打，但他倒了就輸。', 'use-general');
+    const tips: [key: string, text: string, fits: boolean][] = [
+      ['use-general', LINE.useGeneral, look.t > GENERAL_READY && worthRiding(look)],
+      ['bridge', LINE.bridge, core.front(0) > 540 && a.keep > 0],
+      ['starve', LINE.starve, core.front(1) > 540],
+      ['use-fire', LINE.useFire, a.red >= COST.fire && look.foes.filter((f) => f.p < 700).length >= 2],
+      ['use-drum', LINE.useDrum, a.red >= COST.drum && look.own.filter((o) => o.fighting).length >= 3],
+      ['use-grind', LINE.useGrind, core.t > 14 && a.grind === 0 && a.ink >= INK.costs[0] && !look.foes.length],
+    ];
+    const tip = tips.find(([key, , fits]) => fits && !told.has(key));
+    if (tip) say(tip[1], tip[0], tip[0] === 'use-general' ? 6 : undefined);
   };
 
   // ── 迴圈 ──
@@ -304,7 +309,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
         pilot = new Brain({ ...MINDS.veteran, every: 0.8, brush: 0.8 }, createRng());
         pilot.skipOpening();
         core.order(0, { do: 'stamp', kind: 'shield' });
-        say('電腦先打給大家看。蓋任何一個印就換手。', undefined, 9);
+        say(LINE.demo, undefined, 9);
       }
       if (opened) for (const o of foe.think(core.look(1), dt)) core.order(1, o);
       if (pilot) for (const o of pilot.think(core.look(0), dt)) core.order(0, o);
@@ -312,6 +317,17 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       audio.tick(core, dt);
       const events = core.events.splice(0);
       for (const e of events) hear(e);
+      if (owed.length) {
+        owed = owed.map((left) => left - dt);
+        if (owed.some((left) => left <= 0)) {
+          owed = owed.filter((left) => left > 0);
+          audio.drop();
+          const pool = $('.drops');
+          pool.classList.remove('gain');
+          void pool.offsetWidth;
+          pool.classList.add('gain');
+        }
+      }
       sayFor -= dt;
       if (sayFor <= 0) sayEl.classList.remove('on');
       coach();
@@ -323,7 +339,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       stage.draw(view.ctx, core, mode === 'over' ? 1 : alpha);
       root.classList.toggle('night', mode !== 'over' && stage.nightAt(core.t) > 0.5);
     },
-    onVisible: (visible) => visible || hold(),
+    onVisible: (visible) => visible || (mode === 'play' && hold()),
   });
 
   // ── 桌面上的數字：只有變了才碰 DOM ──
@@ -339,7 +355,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
   function hud() {
     const a = core.armies[0];
     const busy = Math.max(0, a.busyUntil - core.t);
-    drops.forEach((el, i) => { const f = clamp(a.ink - i, 0, 1).toFixed(2); put(el, 'f', f, () => el.style.setProperty('--f', f)); });
+    drops.forEach((el, i) => { const f = clamp(a.ink - owed.length - i, 0, 1).toFixed(2); put(el, 'f', f, () => el.style.setProperty('--f', f)); });
     pips.forEach((el, i) => { const f = clamp(a.red - i, 0, 1).toFixed(2); put(el, 'f', f, () => el.style.setProperty('--f', f)); });
     for (const k of KINDS) off(seals[k], a.ink < 1 || busy > 0);
     const cost = INK.costs[a.grind];
@@ -350,11 +366,14 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     put(grindButton, 'busy', String(busy > 0), () => grindButton.classList.toggle('busy', busy > 0));
     for (const b of brushes) off(b, a.red < COST[b.dataset.brush as keyof typeof COST]);
     const wait = Math.ceil(GENERAL_READY - core.t);
+    const full = DEFS.general.hp;
     off(generalButton, a.general !== 'home' || wait > 0);
     const g = $('.general .cost');
-    const gt = a.general === 'out' ? '出城了' : a.general === 'dead' ? '倒了' : wait > 0 ? '還在披甲' : '出城';
+    const gt = a.general === 'out' ? '出城了' : a.general === 'dead' ? '倒了' : a.general === 'hurt' ? '受傷了' : wait > 0 ? '還在披甲' : '出城';
     const worn = $('.general .worn');
-    const ready = clamp(core.t / GENERAL_READY, 0, 1).toFixed(2);
+    // 披甲時是進度，之後是他剩多少血
+    const out = core.squads.find((s) => s.side === 0 && s.kind === 'general');
+    const ready = (wait > 0 ? core.t / GENERAL_READY : a.general === 'dead' ? 0 : clamp((out?.hp ?? a.health) / full, 0, 1)).toFixed(2);
     put(worn, 'f', ready, () => worn.style.setProperty('--f', ready));
     put(g, 't', gt, () => (g.textContent = gt));
   }
@@ -369,8 +388,8 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     const ok = command({ do: 'stamp', kind });
     face.classList.add(ok ? 'pressed' : 'refused');
     if (ok) audio.stamp(kind);
-    else if (core.armies[0].busyUntil > core.t) say('還在磨墨，手沒空。');
-    else say('墨乾了，等一滴。', undefined, 2);
+    else if (core.armies[0].busyUntil > core.t) say(LINE.busy);
+    else say(LINE.dry, undefined, 2);
   };
   const grind = () => {
     if (!command({ do: 'grind' }) && mode === 'play') {
@@ -379,7 +398,17 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     }
   };
   const ride = () => {
-    if (!command({ do: 'general' }) && mode === 'play' && core.t < GENERAL_READY) say('主將還在披甲。', undefined, 2);
+    const a = core.armies[0];
+    // 收不回來的決定，第一次先講清楚代價
+    if (mode === 'play' && !held && a.general === 'home' && core.t >= GENERAL_READY && !told.has('rode') && core.t > sureUntil) {
+      sureUntil = core.t + 5;
+      say(LINE.sureGeneral, undefined, 5);
+      audio.refuse();
+      return;
+    }
+    if (mode === 'play') told.add('rode');
+    sayFor = 0;
+    if (!command({ do: 'general' }) && mode === 'play' && core.armies[0].general !== 'out') say(core.armies[0].general === 'hurt' ? LINE.spent : LINE.notYet, undefined, 2);
   };
 
   /** 按鈕與鍵盤：替你挑一個還不錯的位置，但不會比自己畫準 */
@@ -396,7 +425,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       const spots = look.foes.map((f) => ({ p: f.p, score: look.foes.filter((o) => Math.abs(o.p - f.p) <= FIRE.half).length - look.own.filter((o) => Math.abs(o.p - f.p) <= FIRE.half).length * 0.9 }));
       if (!spots.length) {
         audio.refuse();
-        say('看不到人，沒得燒。', undefined, 2.5);
+        say(LINE.noFoe, undefined, 2.5);
         return;
       }
       at = spots.reduce((a, b) => (b.score > a.score ? b : a)).p;
@@ -404,21 +433,32 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       const front = look.own.reduce((m, o) => Math.max(m, o.p), 0);
       if (!front) {
         audio.refuse();
-        say('路上沒有自己人。', undefined, 2.5);
+        say(LINE.noOwn, undefined, 2.5);
         return;
       }
       at = front - DRUM.radius * 0.4;
     } else at = Math.min(930, look.sight + SIGHT.scout * 0.8);
-    if (!command({ do: kind, at }) && core.armies[0].red < COST[kind]) say('朱砂不足。', undefined, 2);
+    if (!command({ do: kind, at }) && core.armies[0].red < COST[kind]) say(LINE.noRed, undefined, 2);
   };
 
   const brushes = $$<HTMLButtonElement>('[data-brush]');
-  for (const k of KINDS) seals[k].addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); seals[k].focus({ preventScroll: true }); stamp(k); } });
+  for (const k of KINDS) seals[k].addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); stamp(k); } });
   // 鍵盤（Enter／空白鍵）觸發的 click 沒有座標，滑鼠與手指已經在 pointerdown 處理過
   for (const k of KINDS) seals[k].addEventListener('click', (e) => { if (e.detail === 0) stamp(k); });
   grindButton.addEventListener('click', grind);
   generalButton.addEventListener('click', ride);
   for (const b of brushes) b.addEventListener('click', () => cast(b.dataset.brush as 'fire' | 'drum' | 'scout'));
+
+  // 焦點的紅框只給用 Tab 走的人看。瀏覽器的 :focus-visible 在滑鼠點過、又按數字鍵之後也會亮
+  let byKeys = false;
+  addEventListener('keydown', (e) => {
+    byKeys = true;
+    if (e.key === 'Tab') root.dataset.keys = '';
+  }, true);
+  addEventListener('pointerdown', () => {
+    byKeys = false;
+    delete root.dataset.keys;
+  }, true);
 
   createKeys(
     { shield: ['Digit1', 'Numpad1'], bow: ['Digit2', 'Numpad2'], horse: ['Digit3', 'Numpad3'], grind: ['KeyQ'], fire: ['KeyA'], drum: ['KeyS'], scout: ['KeyD'], general: ['KeyF'], pause: ['KeyP', 'Escape'] },
@@ -426,7 +466,7 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
       press(action) {
         // 捲到下面看留言的時候，按鍵不該動到遊戲
         if (root.getBoundingClientRect().bottom < window.innerHeight * 0.4) return;
-        if (action === 'pause') held ? release() : hold();
+        if (action === 'pause') held ? release() : mode === 'play' && hold();
         else if (action === 'grind') grind();
         else if (action === 'general') ride();
         else if (action === 'fire' || action === 'drum' || action === 'scout') cast(action);
@@ -510,16 +550,17 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
     store.save(saved);
     marks();
     begin('play');
-    say(next === 'wolf' ? '狼主看煙很快，也會騙人。' : next === 'veteran' ? '老將會放火，也會趁人磨墨的時候來。' : '新兵反應慢。慢慢看煙。');
+    say(LINE[next]);
   };
-  const levels = $('.levels');
   for (const b of $$<HTMLButtonElement>('.levels button')) {
     b.addEventListener('click', () => {
-      // 正在打的時候，點現在這一級是打開來選，不是重來
-      const open = levels.classList.contains('open');
-      levels.classList.toggle('open', !open);
-      if (mode === 'play' && b.dataset.level === level) return;
-      pickLevel(b.dataset.level as Level);
+      // 小螢幕開打以後只留現在這一級。點它先停下來再攤開，選完或繼續打就收起來，煙才不會被擋到
+      const folded = [...levels.children].some((el) => getComputedStyle(el).display === 'none');
+      if (folded) {
+        hold();
+        levels.classList.add('open');
+      } else if (levels.classList.contains('open') && b.dataset.level === level) release();
+      else if (mode !== 'play' || b.dataset.level !== level) pickLevel(b.dataset.level as Level);
     });
   }
   $('.again').addEventListener('click', () => begin('play'));

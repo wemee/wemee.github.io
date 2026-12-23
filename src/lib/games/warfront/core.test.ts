@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANSWER, BEACONS, BRIDGE, CHARGE, DAWN, DEFS, DT, FIRE, GENERAL_READY, INK, KEEP, KEEP_AT, KINDS, NIGHT, ROAD, SIEGE, WarCore, counter, type Body, type Event, type Side, type Squad } from './core';
+import { ANSWER, BEACONS, BEATS, BRIDGE, CAUTION, CHARGE, DAWN, DEFS, DT, FIRE, GENERAL_READY, INK, KEEP, KEEP_AT, KINDS, NIGHT, READ, ROAD, SIEGE, WarCore, counter, type Body, type Event, type Kind, type Side, type Squad } from './core';
 
 /** 直接在路上擺一隊，p 是從自己那端走了多遠 */
 function put(core: WarCore, side: Side, kind: Body, p: number): Squad {
@@ -110,6 +110,90 @@ describe('煙', () => {
     core.order(1, { do: 'stamp', kind: 'horse' });
     const lit = run(core, 9).flatMap((e) => (e.type === 'smoke' && e.viewer === 0 ? [e.beacon] : []));
     expect(lit).toEqual([4, 3, 2, 1, 0]);
+  });
+});
+
+describe('識破', () => {
+  /** 對面一隊剛走過最遠的烽火台 */
+  function alarm(kind: Kind): WarCore {
+    const core = new WarCore();
+    put(core, 1, kind, ROAD - BEACONS[4] - 1);
+    run(core, 0.5);
+    expect(core.armies[0].calls).toHaveLength(1);
+    core.armies[0].ink = 3;
+    return core;
+  }
+
+  it('看著煙蓋對印，墨還你；看錯照扣，而且那股煙只算第一印', () => {
+    for (const kind of KINDS) {
+      const good = alarm(kind);
+      good.order(0, { do: 'stamp', kind: ANSWER[kind] });
+      expect(good.armies[0].ink).toBe(3);
+      expect(good.events.at(-1)).toMatchObject({ type: 'read', side: 0, kind, ok: true });
+
+      const bad = alarm(kind);
+      bad.order(0, { do: 'stamp', kind: BEATS[kind] });
+      expect(bad.armies[0].ink).toBe(2);
+      bad.order(0, { do: 'stamp', kind: ANSWER[kind] });
+      expect(bad.armies[0].ink).toBe(1);
+    }
+  });
+
+  it('過了時限就不算', () => {
+    const core = alarm('shield');
+    run(core, READ.window + 0.1);
+    core.armies[0].ink = 3;
+    core.order(0, { do: 'stamp', kind: 'bow' });
+    expect(core.armies[0].ink).toBe(2);
+    expect(core.armies[0].calls[0].answer).toBeNull();
+  });
+
+  it('同時有兩股煙，蓋哪一印就算回哪一股', () => {
+    const core = alarm('horse');
+    put(core, 1, 'shield', ROAD - BEACONS[3] - 1);
+    run(core, 0.3);
+    core.armies[0].ink = 3;
+    core.order(0, { do: 'stamp', kind: 'shield' });
+    core.order(0, { do: 'stamp', kind: 'bow' });
+    expect(core.armies[0].ink).toBe(3);
+    expect(core.armies[0].calls.map((c) => c.answer)).toEqual(['shield', 'bow']);
+  });
+});
+
+describe('主將', () => {
+  it('前面有敵人又沒有自己人擋著，就往回退；有人擋就跟上去', () => {
+    const go = (cover: boolean): number => {
+      const core = new WarCore();
+      const general = put(core, 0, 'general', 400);
+      put(core, 1, 'shield', ROAD - 620);
+      if (cover) put(core, 0, 'shield', 440);
+      run(core, 1);
+      return general.p;
+    };
+    expect(go(false)).toBeLessThan(400);
+    expect(go(true)).toBeGreaterThan(400);
+  });
+
+  it('帶傷會自己退回城裡，不算輸，但不能再出城，也沒人放箭', () => {
+    const core = new WarCore();
+    put(core, 0, 'general', KEEP_AT + 40).hp = DEFS.general.hp * CAUTION.hurt * 0.9;
+    const events = run(core, 2);
+    expect(events.some((e) => e.type === 'back')).toBe(true);
+    expect(core.winner).toBeNull();
+    expect(core.armies[0].general).toBe('hurt');
+    expect(core.order(0, { do: 'general' })).toBe(false);
+    put(core, 1, 'bow', ROAD - KEEP_AT - KEEP.range + 5);
+    expect(run(core, 0.5).some((e) => e.type === 'shoot' && e.side === 0)).toBe(false);
+  });
+
+  it('他不在城裡，城門被撞得更重', () => {
+    const hit = (away: boolean): number => {
+      const core = new WarCore();
+      if (away) core.armies[1].general = 'out';
+      put(core, 0, 'shield', ROAD - KEEP_AT - 20);
+      return run(core, 0.2).reduce((n, e) => n + (e.type === 'ram' ? e.damage : 0), 0);
+    };
+    expect(hit(true)).toBeGreaterThan(hit(false) * 1.4);
   });
 });
 

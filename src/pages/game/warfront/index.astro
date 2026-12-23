@@ -63,7 +63,7 @@ const levels = [
           ))}
         </div>
       </div>
-      <button type="button" class="general" aria-label="主將出城。他很能打，但他倒了就輸">
+      <button type="button" class="general" aria-label="主將出城。他一走，城上沒人放箭、城門沒人守；他倒了就輸">
         <span class="face" aria-hidden="true"><i class="blank"></i><i class="worn"></i></span>
         <span class="cost">還在披甲</span>
       </button>
@@ -88,13 +88,15 @@ const levels = [
       <div><dt>多少</dt><dd>煙越濃、旁邊的墨點越多，後面跟的隊伍越多。跟的是什麼兵，煙不會說，所以領頭那隊可能是騙你的。</dd></div>
       <div><dt>多遠</dt><dd>一共五座烽火台，亮到哪一座，人就到哪裡。騎兵一座只要一秒，盾兵要三秒。</dd></div>
     </dl>
+    <p>煙亮起來的八秒內，蓋下剋它的那方印，就算識破：煙被劃掉，那一印不用墨。看錯了，墨照扣。所以手邊最好留一滴，等下一股煙。</p>
     <h2>朱筆直接畫在紙上</h2>
     <dl>
       <div><dt>劃一筆</dt><dd>看得見的地方會起火。火不認人，自己人走進去一樣燒。</dd></div>
       <div><dt>抹一筆</dt><dd>還沒畫出來的白紙上，會看清楚那一段七秒。</dd></div>
       <div><dt>圈起來</dt><dd>圈到的自己人聽到鼓聲，走得快、打得兇，五秒。</dd></div>
     </dl>
-    <p>對手也只看得到煙。三種難度的墨、朱砂、兵都跟你一樣多，差別只在反應多快、會不會騙人。</p>
+    <p>對手也只看得到煙，識破了一樣省墨。三種難度的墨、朱砂、兵都跟你一樣多，差別只在反應多快、看不看得懂煙、會不會騙人。</p>
+    <p>主將出城以後會跟在自己人後面打，身邊的人也打得更兇。代價是城上沒人放箭、城門沒人守，被撞一次抵兩次多，而且他一倒你就輸。傷重了他會自己退回城裡，但這一局就不能再派，天一黑還得帶傷出城單挑。等大軍壓到對面城下再派他，比較划算。</p>
     <p>這是第二版。第一版有五種兵，下面的開發筆記寫的是那一版；這次砍到剩三種，相剋、賭墨、迷霧、親手指揮這四件事都留著。毛筆字用的是<a href="https://github.com/Kinutafontfactory/Yuji">佑字</a>（OFL 授權）。</p>
   </section>
 </SiteShell>
@@ -155,7 +157,9 @@ const levels = [
     font: inherit;
     touch-action: manipulation;
   }
-  button:focus-visible { outline: 3px solid var(--wf-red); outline-offset: 3px; }
+  /* 滑鼠和手指按過的印不留框；用 Tab 走過來（data-keys）才看得到焦點 */
+  button:focus-visible { outline: none; }
+  .war[data-keys] button:focus-visible { outline: 3px solid var(--wf-red); outline-offset: 3px; }
   kbd {
     margin-left: 6px;
     font: 12px/1 ui-monospace, 'SF Mono', Menlo, monospace;
@@ -196,8 +200,9 @@ const levels = [
     opacity: 0.72;
   }
   .levels small { font: 12px/1 ui-monospace, Menlo, monospace; letter-spacing: 0; writing-mode: horizontal-tb; }
-  .levels button:hover { opacity: 1; background: #ffc61a; color: #191a1e; }
   .levels button[aria-pressed='true'] { opacity: 1; box-shadow: inset 3px 0 currentColor; }
+  /* 攤開來選的時候遊戲是停的，畫淡掉，字才好讀 */
+  .war:has(.levels.open) > :global(canvas) { opacity: 0.3; transition-duration: 0.2s; }
   .mute {
     position: absolute;
     right: 28px;
@@ -219,10 +224,8 @@ const levels = [
     background: currentColor;
     transform: rotate(-32deg);
   }
-  .mute:hover { background: #ffc61a; color: #191a1e; }
   .war.night h1, .war.night .levels, .war.night .mute { color: #efe8da; }
   .war[data-mode$='lost'] .mute { color: #efe8da; transition-delay: 0.8s; }
-  .war.night :is(.levels button, .mute):hover { color: #191a1e; }
 
   .resume {
     position: absolute;
@@ -301,14 +304,25 @@ const levels = [
     clip-path: path('M8 0C9 5 15 9 15 14.5A7 7 0 0 1 1 14.5C1 9 7 5 8 0Z');
   }
 
+  .drops.gain { animation: gain 0.42s cubic-bezier(0.2, 1.8, 0.4, 1); }
+  @keyframes gain {
+    0% { transform: none; }
+    30% { transform: translateY(5px) scaleY(0.86); }
+    100% { transform: none; }
+  }
+
   .seals { grid-area: seals; display: flex; gap: 20px; align-items: end; }
   .seals button { display: grid; justify-items: center; gap: 4px; font-size: 18px; }
   .seals .face { width: 96px; height: 96px; }
   .does { white-space: nowrap; }
   .face { display: block; transition: transform 0.14s, opacity 0.2s; }
-  .seals button:not([aria-disabled='true']):hover .face,
-  .general:not([aria-disabled='true']):hover .face,
-  .grind:not([aria-disabled='true']):hover .face { transform: translateY(-4px) rotate(-1.5deg); }
+  /* 手機點過會留著 hover，只給真的有滑鼠的 */
+  @media (hover: hover) {
+    .seals button:not([aria-disabled='true']):hover .face,
+    .general:not([aria-disabled='true']):hover .face,
+    .grind:not([aria-disabled='true']):hover .face { transform: translateY(-4px) rotate(-1.5deg); }
+    .war :is(.levels button, .mute, .brushes button, .next button):hover { opacity: 1; background: #ffc61a; color: #191a1e; }
+  }
   [aria-disabled='true'] .face { opacity: 0.34; }
   .pressed .face { animation: stamp 0.26s cubic-bezier(0.2, 1.6, 0.4, 1); }
   @keyframes stamp {
@@ -349,7 +363,6 @@ const levels = [
     transition: opacity 0.2s;
   }
   .brushes kbd { margin: 0; color: #191a1e; }
-  .brushes button:hover { background: #ffc61a; color: #191a1e; }
   .brushes button[aria-disabled='true'] { opacity: 0.4; }
   .general { grid-area: general; justify-self: start; align-self: end; display: grid; justify-items: center; gap: 4px; font-size: 18px; }
   .general .face { position: relative; width: 78px; height: 78px; }
@@ -381,11 +394,11 @@ const levels = [
     text-align: center;
     animation: rise 0.7s both;
   }
-  .tally, .advice { font: 500 18px/1.8 var(--wf-serif); }
+  .tally, .advice { font: 500 18px/1.8 var(--wf-serif); text-wrap: balance; }
+  .advice { white-space: pre-line; }
   .next { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
   .next button { min-height: 52px; padding: 0 24px; background: #191a1e; color: #efe8da; font-size: 25px; }
   .next .keep { background: none; color: #191a1e; box-shadow: inset 0 -3px var(--wf-red); padding: 0 8px; }
-  .next button:hover { background: #ffc61a; color: #191a1e; }
 
   .after {
     max-width: 860px;
@@ -411,12 +424,8 @@ const levels = [
   /* 手機直拿：立軸。拇指按得到的地方放印 */
   @media (max-width: 860px) and (orientation: portrait) {
     h1 { left: 14px; top: 60px; font-size: 44px; }
-    .levels { left: 60px; top: 54px; gap: 0; }
-    .levels button { min-height: 84px; font-size: 17px; padding: 6px 8px; }
-    .levels button[aria-pressed='true'] { box-shadow: inset 2px 0 currentColor; }
-    /* 開打以後天空留給煙，只剩現在這一級，點它再打開 */
-    .war[data-mode='play'] .levels:not(.open) button[aria-pressed='false'] { display: none; }
-    .levels.open { background: #efe8da; color: #191a1e; }
+    /* 橫排一行，剛好在最遠那座烽火的煙上面（layout.ts 的 sky） */
+    .levels { left: 60px; top: 50px; gap: 0; }
     .mute { right: 8px; top: 54px; }
     .desk {
       height: 238px;
@@ -426,7 +435,7 @@ const levels = [
       max-width: 450px;
       margin: 0 auto;
     }
-    .say { font-size: 18px; letter-spacing: 0; }
+    .say { font-size: min(18px, 5vw); letter-spacing: 0; white-space: nowrap; }
     .drops { display: grid; grid-template-columns: repeat(3, 16px); justify-content: center; align-content: center; gap: 6px 9px; }
     .cinnabar { justify-self: end; align-self: center; gap: 7px; }
     .pips { gap: 9px; }
@@ -440,8 +449,8 @@ const levels = [
     .grind .face :global(canvas) { height: 46px; }
     .grind .cost { text-align: center; font-size: 16px; }
     .stick { top: 0; width: 14px; height: 38px; }
-    .seals { gap: 8px; justify-content: space-between; }
-    .seals .face { width: min(86px, 22.4vw); height: min(86px, 22.4vw); }
+    .seals { display: grid; grid-template-columns: repeat(3, minmax(0, 86px)); gap: 8px; justify-content: space-between; }
+    .seals .face { width: 100%; height: auto; aspect-ratio: 1; }
     .does { font-size: 17px; }
     kbd { display: none; }
     .verdict { left: 14px; top: 60px; font-size: 68px; }
@@ -450,17 +459,29 @@ const levels = [
     .next { gap: 10px; }
     .next button { font-size: 21px; padding: 0 18px; min-height: 50px; }
   }
-  @media (max-width: 860px) and (orientation: portrait) and (max-height: 720px) {
-    .war:not([data-mode^='over']) .levels:not(.open) button[aria-pressed='false'] { display: none; }
+  /* 手機：難度橫排；開打以後只留現在這一級，點它才攤開（攤開時停下來）。橫拿天空太矮，一開始就只留一級 */
+  @media (max-width: 860px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+    .levels button {
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 56px;
+      min-height: 44px;
+      padding: 0 8px;
+      writing-mode: horizontal-tb;
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+    .levels button[aria-pressed='true'] { box-shadow: inset 0 -2px currentColor; }
+    .war[data-mode='play'] .levels:not(.open) button[aria-pressed='false'] { display: none; }
   }
   /* 手機橫拿：手卷。桌面壓成一排，拇指在兩邊 */
   @media (max-height: 500px) and (orientation: landscape) {
     .war { min-height: 330px; }
-    h1 { left: 16px; top: 52px; font-size: 34px; }
-    .levels { left: 54px; top: 48px; }
-    .levels button { min-height: 66px; font-size: 16px; padding: 4px 6px; }
-    .war[data-mode='play'] .levels:not(.open) button[aria-pressed='false'] { display: none; }
-    .levels.open { background: #efe8da; color: #191a1e; }
+    h1 { left: 16px; top: 50px; font-size: 27px; }
+    .levels { left: 50px; top: 48px; }
+    .levels:not(.open) button[aria-pressed='false'] { display: none; }
     .mute { right: 8px; top: 48px; }
     .desk {
       height: 122px;
@@ -469,7 +490,7 @@ const levels = [
       column-gap: 10px;
       padding: 0 16px 6px;
     }
-    .say { font-size: 17px; }
+    .say { font-size: 17px; white-space: nowrap; }
     .drops { gap: 4px; justify-content: start; }
     .drops i { transform: scale(0.8); }
     .grind { width: 100px; font-size: 14px; }
@@ -484,14 +505,15 @@ const levels = [
     .brushes button { width: 50px; height: 52px; font-size: 34px; }
     .general { font-size: 13px; gap: 1px; }
     .general .face { width: 60px; height: 60px; }
-    .verdict { left: 16px; top: 52px; font-size: 58px; }
+    /* 橫拿天空矮，兩個字橫著寫才不會壓到自己的城 */
+    .verdict { left: 16px; top: 50px; font-size: 52px; writing-mode: horizontal-tb; }
     .tally, .advice { display: inline; font-size: 15px; line-height: 1.5; }
     .next { margin-top: 6px; }
     .next button { min-height: 44px; font-size: 19px; }
   }
   @media (hover: none) { kbd { display: none; } }
   @media (prefers-reduced-motion: reduce) {
-    .hint .face, .pressed .face, .refused .face, .end { animation: none; }
+    .hint .face, .pressed .face, .refused .face, .drops.gain, .end { animation: none; }
     .hint .face { transform: translateY(-8px); }
   }
 </style>

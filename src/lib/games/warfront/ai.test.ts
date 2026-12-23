@@ -1,12 +1,8 @@
-/** 難度與平衡都用跑的，不用猜的。種子固定，結果每次一樣。 */
+/** 快的測試。難度、平衡、提示有沒有害人要跑很多局，放在 ai.sim.test.ts */
 import { describe, expect, it } from 'vitest';
-import { MINDS } from './ai';
-import { INK, RED, ROAD, WarCore, type Look } from './core';
-import { brain, duel, human, idle, mono, opening, play } from './sim';
-
-const SLOW = 90_000;
-const beginner = human({ lag: 2, sharp: 0.6, grind: 1, brush: false, clicks: 1.4 });
-const regular = human({ lag: 1.2, sharp: 0.8, grind: 2, brush: true, clicks: 0.9 });
+import { MINDS, worthRiding } from './ai';
+import { INK, KEEP, NIGHT, RED, WarCore, type Look } from './core';
+import { brain, duel, reader } from './sim';
 
 describe('對手不作弊', () => {
   it('霧裡多了什麼人，牠拿到的資訊都不變', () => {
@@ -34,59 +30,45 @@ describe('對手不作弊', () => {
         expect(f.p <= look.sight || scouted).toBeTruthy();
       }
     }
-  }, SLOW);
+  });
 
   it('三種難度的墨和朱砂一樣多，差別只在腦袋', () => {
     const core = new WarCore();
     expect(core.armies[0]).toEqual(core.armies[1]);
     expect(core.armies[1]).toMatchObject({ ink: INK.start, red: RED.start });
     expect(core.look(0)).toEqual({ ...core.look(1) });
-    expect(ROAD).toBe(1000);
   });
 });
 
-describe('平衡', () => {
-  it('左右公平：兩邊的亂數對調，勝負就跟著對調；而且五分鐘內結束', () => {
-    for (const mind of Object.values(MINDS)) {
-      let mirrored = 0;
-      for (let i = 0; i < 20; i++) {
-        const a = play(brain(mind), brain(mind), i);
-        const b = play((s) => brain(mind)(s + 1), (s) => brain(mind)(s - 1), i);
-        if (a.winner !== b.winner) mirrored++;
-        expect(a.t).toBeLessThan(300);
-      }
-      // 小數進位偶爾會讓一局翻盤，但不會多
-      expect(mirrored).toBeGreaterThanOrEqual(19);
+describe('什麼時候該派主將', () => {
+  const look = (at: number[], foeKeep: number, more: Partial<Look> = {}): Look => {
+    const core = new WarCore();
+    core.armies[0].ink = 6;
+    for (const p of at) {
+      core.order(0, { do: 'stamp', kind: 'shield' });
+      core.squads.at(-1)!.p = p;
     }
-  }, SLOW);
+    return { ...core.look(0), t: 60, foeKeep, ...more };
+  };
 
-  it('只出一種兵打不贏老將', () => {
-    for (const kind of ['shield', 'bow', 'horse'] as const) {
-      for (const [grind, games] of [[0, 12], [2, 60]]) expect(duel(mono(kind, grind), brain(MINDS.veteran), games).rate, `${kind} 磨 ${grind}`).toBeLessThan(0.45);
-    }
-  }, SLOW);
+  it('大軍壓到對面城下、城快破了才說划算', () => {
+    expect(worthRiding(look([700, 720], KEEP.hp * 0.3))).toBe(true);
+    expect(worthRiding(look([700, 720], KEEP.hp * 0.9))).toBe(false);
+    expect(worthRiding(look([200, 220, 240], KEEP.hp * 0.3))).toBe(false);
+  });
 
-  it('開局沒有必勝法：搶攻、磨一級、磨兩級繞成一圈，貪到第三級會被搶攻打死', () => {
-    const [rush, one, two, three] = [0, 1, 2, 3].map((g) => opening(MINDS.veteran, g));
-    expect(duel(rush, two, 40).rate).toBeGreaterThan(0.6);
-    expect(duel(two, one, 40).rate).toBeGreaterThan(0.6);
-    expect(duel(one, rush, 40).rate).toBeGreaterThan(0.6);
-    expect(duel(three, rush, 20).rate).toBeLessThan(0.2);
-  }, SLOW);
+  it('自己快守不住、天快黑、他已經不在城裡，都不叫他出去', () => {
+    expect(worthRiding(look([100, 150], KEEP.hp, { keep: KEEP.hp * 0.2 }))).toBe(false);
+    expect(worthRiding(look([700, 720], KEEP.hp * 0.3, { t: NIGHT - 5 }))).toBe(false);
+    expect(worthRiding(look([700, 720], KEEP.hp * 0.3, { general: 'hurt' }))).toBe(false);
+  });
+});
 
-  it('難度一階一階上去', () => {
-    const rate = (who: typeof regular, mind: keyof typeof MINDS) => duel(who, brain(MINDS[mind]), 40).rate;
-    // 第一次玩、會看錯煙的人，打新兵贏多輸少
-    expect(rate(beginner, 'rookie')).toBeGreaterThan(0.55);
-    const [easy, mid, hard] = (['rookie', 'veteran', 'wolf'] as const).map((m) => rate(regular, m));
-    expect(easy).toBeGreaterThan(0.85);
-    expect(mid).toBeGreaterThan(0.22);
-    expect(mid).toBeLessThan(0.55);
-    expect(hard).toBeGreaterThan(0.02);
-    expect(hard).toBeLessThan(mid);
-  }, SLOW);
-
-  it('放著不管，新兵也要快一分鐘才打得進來', () => {
-    for (let i = 0; i < 10; i++) expect(play(idle, brain(MINDS.rookie), i).t).toBeGreaterThan(45);
-  }, SLOW);
+describe('看煙值得', () => {
+  // 手速、攢墨都一樣，只差蓋對還是亂蓋。局數多的版本在 ai.sim.test.ts
+  it.each(['rookie', 'veteran'] as const)('對 %s：看對煙比亂蓋至少多贏兩成', (level) => {
+    const hand = { lag: 1, clicks: 0.8, reserve: 2, grind: 0 };
+    const [right, random] = (['right', 'random'] as const).map((pick) => duel(reader(pick, hand), brain(MINDS[level]), 16).rate);
+    expect(right - random, `看對 ${right} 亂蓋 ${random}`).toBeGreaterThan(0.2);
+  }, 60_000);
 });

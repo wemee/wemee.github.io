@@ -4,13 +4,13 @@
  */
 import { createParticles, clamp, ease, lerp } from '@/lib/kit/juice';
 import { createRng } from '@/lib/kit/rng';
-import { BEACONS, BRIDGE, DEFS, DUSK, FIRE, KEEP, NIGHT, ROAD, SIGHT, WarCore, type Body, type Event, type Side, type Smoke, type Squad } from '../core';
+import { BEACONS, BEATS, BRIDGE, DEFS, DUSK, FIRE, KEEP, NIGHT, ROAD, SIGHT, WarCore, type Body, type Event, type Side, type Smoke, type Squad } from '../core';
+import { NAME } from '../talk';
 import { HIT, WALK, makeFigures, type Figures } from './figures';
 import { CINNABAR, EMBER, INK, PAPER, blot, brush, curve, paper, pen, sheet, smooth, tex, texAt, type G, type Pt } from './ink';
-import type { Layout } from './layout';
+import { smokeHead, type Layout } from './layout';
 import { archLift, paintScenery, type Scenery } from './scenery';
 
-export const NAME: Record<Body, string> = { shield: '盾', bow: '弓', horse: '騎', general: '將' };
 export const FONT = "'Warfront Brush', 'Yuji Boku', 'Kaiti TC', 'BiauKai', 'DFKai-SB', serif";
 
 /** 一隊人的站位：沿路前後（人高為單位）、上下 */
@@ -27,8 +27,11 @@ const BACK: Record<Body, number> = { shield: 0.42, bow: 0.4, horse: 0.72, genera
 interface Actor { alive: number; shown: number; phase: number; hit: number; seen: number; bump: number; x: number; level: number; lift: number }
 interface Ghost { kind: Body; side: Side; x: number; y: number; size: number; dir: number; age: number; spin: number }
 interface Wet { x: number; y: number; r: number; age: number; life: number; tone: number; k: number }
+interface Drip { x0: number; y0: number; x1: number; y1: number; age: number }
 interface Ring { x: number; y: number; r: number; age: number; life: number; red: boolean }
 
+/** 墨滴飛回墨池要幾秒 */
+export const DRIP = 0.62;
 const CELL = 6;
 /** 潑墨的邊要看得出毛邊，格子細一點 */
 const FLOOD_CELL = 2.5;
@@ -88,7 +91,11 @@ export class Stage {
   private rng = createRng(9);
   private starving = [0, 0];
   private keepShake = [0, 0];
-  private lit: ({ smoke: Smoke; age: number; out: number } | null)[] = BEACONS.map(() => null);
+  /** read 是識破了多久，null 是還沒回 */
+  private lit: ({ smoke: Smoke; age: number; out: number; read: number | null } | null)[] = BEACONS.map(() => null);
+  /** 已經識破的隊伍，牠再往前點亮的烽火一樣劃掉 */
+  private known = new Set<number>();
+  private drips: Drip[] = [];
 
   constructor(readonly l: Layout, private dpr: number) {
     this.art = paintScenery(l, dpr);
@@ -127,6 +134,8 @@ export class Stage {
     this.sparks.clear();
     this.ending = null;
     this.lit = BEACONS.map(() => null);
+    this.known.clear();
+    this.drips = [];
     const g = pen(this.marks);
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -139,8 +148,9 @@ export class Stage {
   /** 視窗改大小會換一座新的舞台，把還燒著的煙接過來 */
   adopt(core: WarCore): void {
     core.armies[0].smokes.forEach((m, i) => {
-      if (m && core.t < m.until) this.lit[i] = { smoke: m, age: 1, out: 0 };
+      if (m && core.t < m.until) this.lit[i] = { smoke: m, age: 1, out: 0, read: null };
     });
+    for (const c of core.armies[0].calls) if (c.answer && BEATS[c.answer] === c.kind) this.cross(c.by, 9);
   }
 
   // ── 事件：規則說發生了什麼，這裡決定看起來怎樣 ──
@@ -154,8 +164,11 @@ export class Stage {
         break;
       case 'smoke':
         if (e.viewer !== 0) break;
-        if (e.fresh || !this.lit[e.beacon]) this.lit[e.beacon] = { smoke: e.smoke, age: 0, out: 0 };
+        if (e.fresh || !this.lit[e.beacon]) this.lit[e.beacon] = { smoke: e.smoke, age: 0, out: 0, read: this.known.has(e.smoke.by) ? 0 : null };
         else this.lit[e.beacon]!.smoke = e.smoke;
+        break;
+      case 'read':
+        if (e.side === 0 && e.ok) this.cross(e.by, 0);
         break;
       case 'hit': {
         const a = this.actors.get(e.id);
@@ -176,6 +189,9 @@ export class Stage {
         break;
       case 'fall':
         if (see(e.at)) this.stain(e.at, e.kind === 'general' ? 1.8 : 0.9);
+        this.actors.delete(e.id);
+        break;
+      case 'back':
         this.actors.delete(e.id);
         break;
       case 'ram': {
@@ -207,6 +223,20 @@ export class Stage {
       default:
         break;
     }
+  }
+
+  /** 識破：那一隊點的每一股煙都劃掉。沒劃掉的就是還沒回的 */
+  private cross(by: number, read: number): void {
+    this.known.add(by);
+    for (const b of this.lit) if (b && b.smoke.by === by && b.read === null) b.read = read;
+  }
+
+  /** 省下來的那滴墨從煙裡飛回墨池，(x, y) 是墨池在畫布上的位置 */
+  drip(by: number, x: number, y: number): void {
+    const i = this.lit.findLastIndex((b) => b?.smoke.by === by);
+    if (i < 0) return;
+    const from = smokeHead(this.l, i, this.lit[i]!.smoke.kind);
+    this.drips.push({ x0: from.x, y0: from.y, x1: x, y1: y, age: 0 });
   }
 
   private spatter(at: number, count: number, power: number): void {
@@ -309,6 +339,7 @@ export class Stage {
     this.lit.forEach((b, i) => {
       if (!b) return;
       b.age += dt;
+      if (b.read !== null && b.age > 0.6) b.read += dt;
       if (core.t >= b.smoke.until || this.ending) b.out += dt * (this.ending ? 2.5 : 1.1);
       if (b.out >= 1) this.lit[i] = null;
       else if (this.rng.chance(dt * 5 * (1 - b.out))) this.ember(this.l.beacons[i].x, this.l.beacons[i].top - u * 0.2);
@@ -316,6 +347,7 @@ export class Stage {
     const live = <T extends { age: number; life?: number }>(list: T[], life: number) => list.filter((x) => (x.age += dt) < (x.life ?? life));
     this.wet = live(this.wet, 1);
     this.rings = live(this.rings, 1);
+    this.drips = live(this.drips, DRIP);
     this.ghosts = live(this.ghosts, 0.7);
     this.fog(core, dt);
   }
@@ -470,6 +502,7 @@ export class Stage {
     });
     g.globalAlpha = 1;
     if (this.ending?.winner === 1) this.drawFlood(g);
+    this.drawDrips(g);
     this.drawStroke(g, u);
     g.restore();
   }
@@ -504,9 +537,9 @@ export class Stage {
     }
     if (night > 0.02) {
       // 烘雲托月：月亮是沒染到的紙
-      const x = W * (this.l.tall ? 0.59 : 0.47);
-      const y = this.l.tall ? 116 : F * 0.24;
-      const r = u * (this.l.tall ? 0.66 : 0.85);
+      const r = u * (this.l.tall ? 0.62 : 0.85);
+      const x = W * (this.l.tall ? 0.5 : 0.47);
+      const y = this.l.tall ? this.l.sky + r * 1.2 : F * 0.24;
       const halo = g.createRadialGradient(x, y, r, x, y, r * 5);
       halo.addColorStop(0, `rgba(239,232,218,${0.4 * night})`);
       halo.addColorStop(1, 'rgba(239,232,218,0)');
@@ -538,7 +571,8 @@ export class Stage {
     for (let i = 0; i < a.alive; i++) {
       const [ox, oy] = form[i % form.length];
       const p = this.spot(s, at - fled * (s.side === 0 ? 1 : -1), ox - a.bump * 0.12, oy);
-      if (routed) p.dir = -p.dir as 1 | -1;
+      // 主將退回來的時候是撥馬回頭，不是倒著走
+      if (routed || (s.kind === 'general' && s.p < s.was)) p.dir = -p.dir as 1 | -1;
       if (cheer) p.y -= Math.abs(Math.sin(this.time * 7 + i * 1.3 + s.id)) * l.man * p.size * 0.17;
       const walk = Math.floor((((a.phase + i * 0.37) % 1) + 1) * WALK) % WALK;
       const frame = strike >= 0 && (i % 2 === 0 || s.kind === 'bow') ? strike : s.fighting || cheer ? WALK : walk;
@@ -686,14 +720,14 @@ export class Stage {
    *   騎：煙被扯斜、斷成一團一團；盾：又粗又慢的一大柱；弓：一條又細又直的線。
    *   煙越濃，後面跟著的越多。字從煙頭浮出來。
    */
-  private drawBeacon(g: G, i: number, b: { smoke: Smoke; age: number; out: number }, night: number): void {
+  private drawBeacon(g: G, i: number, b: { smoke: Smoke; age: number; out: number; read: number | null }, night: number): void {
     const p = this.l.beacons[i];
     const u = this.l.man * p.size;
     const on = ease.outCubic(clamp(b.age / 0.5, 0, 1)) * (1 - b.out);
     const { kind, count } = b.smoke;
     this.glow(g, p.x, p.top, u * (3 + Math.sin(this.time * 9 + i) * 0.2), on * (0.35 + night * 0.9));
-    // 煙頭不飄進導覽列
-    const rise = Math.max(u * 1.15, Math.min(u * (this.l.tall ? 2.0 : 2.9) * (kind === 'bow' ? 1.12 : 1), p.top - u * 1.05 - 52));
+    const head = smokeHead(this.l, i, kind, count);
+    const root = p.top - u * 0.25;
     const dense = clamp(0.32 + 0.2 * count, 0, 1);
     const dir = p.lean;
     const grow = ease.outCubic(clamp(b.age / 0.9, 0, 1));
@@ -701,8 +735,7 @@ export class Stage {
     const n = kind === 'bow' ? 22 : kind === 'shield' ? 13 : 9;
     const path = (t: number): Pt => {
       const drift = (texAt(this.time * 22 + i * 90, t * 130) - 0.5) * u * (kind === 'bow' ? 0.12 : 0.7) * t;
-      const lean = kind === 'horse' ? dir * u * 1.5 * t ** 1.25 : 0;
-      return [p.x + lean + drift + (this.l.tall ? p.lean * u * 0.35 * t : 0), p.top - u * 0.25 - rise * t * grow];
+      return [p.x + (head.x - p.x) * t ** (kind === 'horse' ? 1.25 : 1) + drift, root + (head.y - root) * t * grow];
     };
     g.save();
     for (let k = 0; k < n; k++) {
@@ -722,7 +755,8 @@ export class Stage {
     const tip = path(1);
     const pop = ease.outBack(clamp((b.age - 0.35) / 0.45, 0, 1));
     if (pop > 0) {
-      const r = u * (this.l.tall ? 0.72 : 0.78) * pop * (1 + 0.07 * (count - 1));
+      const r = head.r * pop;
+      const done = b.read === null ? 0 : ease.outCubic(clamp(b.read / 0.28, 0, 1));
       const wob = Math.sin(this.time * 1.7 + i) * u * 0.05;
       // 煙頭：幾團化開的濃墨互相疊，拖著一條往來處飄的尾巴
       for (let k = 0; k < 8; k++) {
@@ -730,7 +764,7 @@ export class Stage {
         const off = k === 0 ? 0 : 0.55 + 0.25 * tex(k * 41, i * 67);
         const q = r * (k === 0 ? 1.75 : 0.85 + 0.5 * tex(k * 77, i * 31));
         g.save();
-        g.globalAlpha = on * (k === 0 ? 1 : 0.72);
+        g.globalAlpha = on * (k === 0 ? 1 : 0.72) * (1 - 0.6 * done);
         g.translate(tip[0] + Math.cos(a) * r * off * 1.25, tip[1] + wob + Math.sin(a) * r * off * 0.75);
         g.rotate(a * 2 + Math.sin(this.time * 0.6 + k) * 0.2);
         g.drawImage(this.cloud[(k + i) % 4], -q, -q, q * 2, q * 2);
@@ -748,11 +782,16 @@ export class Stage {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(NAME[kind], tip[0], tip[1] + wob + r * 0.06);
-      // 後面還跟著幾隊：煙頭旁邊的小點
+      if (done) {
+        const [x, y] = [tip[0], tip[1] + wob];
+        brush(g, curve([[x + r * 1.3, y - r * 0.95], [x + r * 0.15, y - r * 0.05], [x - r * 1.25, y + r * 0.85]], 3), { width: r * 0.26, color: night > 0.5 ? PAPER : INK, alpha: on, dry: 0.2, taper: 0.14, until: done, rng: createRng(b.smoke.by) });
+      }
+      // 後面還跟著幾隊：煙頭旁邊的小點，靠紙邊時改往裡面排
+      const side = tip[0] - dir * r * 3.4 < 0 || tip[0] - dir * r * 3.4 > this.l.width ? dir : -dir;
       for (let k = 1; k < Math.min(count, 5); k++) {
         g.globalAlpha = on * 0.9;
         const q = r * (0.42 - k * 0.03);
-        g.drawImage(this.cloud[k % 4], tip[0] + r * (0.75 + k * 0.62) * -dir - q, tip[1] + wob + r * (0.95 + 0.12 * Math.sin(k * 2.4)) - q, q * 2, q * 2);
+        g.drawImage(this.cloud[k % 4], tip[0] + r * (0.75 + k * 0.62) * side - q, tip[1] + wob + r * (0.95 + 0.12 * Math.sin(k * 2.4)) - q, q * 2, q * 2);
       }
     }
     g.restore();
@@ -938,6 +977,31 @@ export class Stage {
       this.flame(g, p.x, p.y + u * (i % 2 ? 0.3 : 0.02) * p.size, size, i + Math.round(at), 1);
     }
     g.restore();
+  }
+
+  private drawDrips(g: G): void {
+    const u = this.l.man;
+    for (const d of this.drips) {
+      const t = ease.inOutQuad(clamp(d.age / DRIP, 0, 1));
+      const at = (k: number): Pt => [lerp(d.x0, d.x1, k), lerp(d.y0, d.y1, k) - Math.sin(k * Math.PI) * u * 1.6];
+      const [x, y] = at(t);
+      const [px, py] = at(Math.max(0, t - 0.05));
+      const r = clamp(u * 0.2, 6, 11);
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.atan2(y - py, x - px) - Math.PI / 2);
+      g.beginPath();
+      g.moveTo(0, -r * 2.5);
+      g.bezierCurveTo(r * 0.3, -r * 1.3, r, -r * 0.6, r, 0);
+      g.arc(0, 0, r, 0, Math.PI);
+      g.bezierCurveTo(-r, -r * 0.6, -r * 0.3, -r * 1.3, 0, -r * 2.5);
+      g.lineWidth = 2.5;
+      g.strokeStyle = PAPER;
+      g.stroke();
+      g.fillStyle = INK;
+      g.fill();
+      g.restore();
+    }
   }
 
   private drawRings(g: G): void {
