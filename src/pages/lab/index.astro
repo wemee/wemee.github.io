@@ -110,12 +110,12 @@ const stages = await Promise.all(
   .pic:hover { outline: 4px solid var(--touch); outline-offset: 0; }
   .cap { padding-top: 14px; }
   h3 { font-size: 21px; font-weight: 700; color: var(--white); }
-  h3 a { display: block; text-decoration: none; }
+  h3 a { display: block; margin: -8px 0; padding: 8px 0; text-decoration: none; }
   h3 a:hover { color: var(--touch); }
   [data-line] { min-height: 3.4em; margin: 6px 0 8px; font-size: 15px; line-height: 1.7; color: #c3c8bd; text-wrap: pretty; }
   .cap :global(.runs) { margin: 0 -4px; border-block: 1px solid var(--line); }
-  .pre { margin-top: 6px; font-size: 13px; color: var(--dim); }
-  .pre a { display: inline-block; padding: 8px 0; text-underline-offset: 3px; }
+  .pre { margin-top: 2px; font-size: 13px; color: var(--dim); }
+  .pre a { display: inline-block; padding: 12px 0; text-underline-offset: 3px; }
   .pre a:hover { color: var(--touch); }
   .solo .cap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 0 40px; align-items: start; }
   .solo .cap > * { grid-column: 1; }
