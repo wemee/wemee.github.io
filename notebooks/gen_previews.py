@@ -892,24 +892,38 @@ def llm_03_attention() -> None:
 
 
 def llm_04_transformer() -> None:
-    from matplotlib.patches import FancyArrowPatch, Rectangle
+    from matplotlib.patches import Circle, FancyArrowPatch, Rectangle
 
-    rows = [("Input embeddings", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Multi-Head Self-Attention", "tab:red"),
-            ("⊕  residual", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Feed-Forward (MLP)", "tab:green"),
-            ("⊕  residual", "tab:gray"),
-            ("→ next-token logits", "tab:blue")]
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    for i, (label, color) in enumerate(rows):
-        y = len(rows) - 1 - i
-        ax.add_patch(Rectangle((0, y), 6, 0.62, color=color, alpha=0.75))
-        ax.text(3, y + 0.31, label, ha="center", va="center", fontsize=13, color="white", fontweight="bold")
-        if i < len(rows) - 1:
-            ax.add_patch(FancyArrowPatch((3, y), (3, y - 0.38), arrowstyle="-|>", mutation_scale=14, color="black"))
-    ax.set_xlim(-0.5, 6.5); ax.set_ylim(-0.5, len(rows)); ax.axis("off")
+    mid = 3.0
+
+    def arrow(points, **style):
+        for (x0, y0), (x1, y1) in zip(points[:-2], points[1:-1]):
+            ax.plot([x0, x1], [y0, y1], color="black", lw=1.8, solid_capstyle="round")
+        ax.add_patch(FancyArrowPatch(points[-2], points[-1], arrowstyle="-|>", mutation_scale=16, color="black", lw=1.8, shrinkA=0, shrinkB=0, **style))
+
+    def box(y, label, color, h=0.62):
+        ax.add_patch(Rectangle((mid - 1.9, y - h / 2), 3.8, h, color=color))
+        ax.text(mid, y, label, ha="center", va="center", fontsize=14, color="white", fontweight="bold")
+
+    def plus(y):
+        ax.add_patch(Circle((mid, y), 0.2, fc="white", ec="black", lw=1.8, zorder=3))
+        ax.text(mid, y - 0.015, "+", ha="center", va="center", fontsize=17, fontweight="bold", zorder=4)
+
+    # 由下往上：x → LN → 注意力 → + → LN → 前饋 → +；兩條繞過去的線就是殘差連接
+    ax.text(mid, 0.15, "x", ha="center", va="center", fontsize=20, fontweight="bold")
+    for base, name, color in [(0.45, "Multi-Head Self-Attention", "tab:red"), (3.45, "Feed-Forward (MLP)", "tab:green")]:
+        arrow([(mid, base), (mid, base + 0.55)])
+        box(base + 0.86, "LayerNorm", "tab:cyan")
+        arrow([(mid, base + 1.17), (mid, base + 1.5)])
+        box(base + 1.81, name, color)
+        arrow([(mid, base + 2.12), (mid, base + 2.45)])
+        plus(base + 2.65)
+        arrow([(mid, base + 0.2), (mid + 2.6, base + 0.2), (mid + 2.6, base + 2.65), (mid + 0.2, base + 2.65)])
+        ax.plot([mid, mid], [base + 2.85, base + 3.0], color="black", lw=1.8)
+        ax.text(mid + 2.75, base + 1.45, "residual:\nx + …", ha="left", va="center", fontsize=14)
+    arrow([(mid, 6.4), (mid, 6.8)])
+    ax.set_xlim(-0.6, 8.0); ax.set_ylim(-0.1, 6.9); ax.axis("off")
     ax.set_title("A Transformer block", fontsize=19, fontweight="bold")
     save(fig, "04-transformer", OUT_DIR_LLM)
 
@@ -943,15 +957,18 @@ def llm_05_train() -> None:
 
 def llm_06_kvcache() -> None:
     n = np.arange(1, 201)
-    naive = np.cumsum(n) / np.cumsum(n)[-1]          # 累積成本 ~ O(n²)
-    cached = np.cumsum(np.ones_like(n)) / n[-1]      # ~ O(n)
+    naive = np.cumsum(n)          # 每寫一個字都從頭重讀：1 + 2 + … + n
+    cached = n                    # 每次只讀新的那一個
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(n, naive, lw=2.4, label="naive  ~ O(n²)", color="tab:red")
-    ax.plot(n, cached, lw=2.4, label="with KV cache  ~ O(n)", color="tab:green")
     ax.fill_between(n, cached, naive, alpha=0.12, color="tab:red")
-    ax.set_xlabel("tokens generated"); ax.set_ylabel("cumulative compute (relative)")
-    ax.legend(fontsize=13)
-    ax.set_title("KV cache turns O(n²) generation into O(n)", fontsize=17, fontweight="bold")
+    ax.plot(n, naive, lw=2.6, color="tab:red")
+    ax.plot(n, cached, lw=2.6, color="tab:green")
+    ax.annotate("no cache: 20,100", (200, naive[-1]), xytext=(-34, -2), textcoords="offset points", ha="right", va="top", fontsize=15, color="tab:red", fontweight="bold")
+    ax.annotate("KV cache: 200", (200, 200), xytext=(-12, 10), textcoords="offset points", ha="right", va="bottom", fontsize=15, color="tab:green", fontweight="bold")
+    ax.set_xlabel("tokens generated"); ax.set_ylabel("tokens the model had to read")
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+    ax.set_xlim(0, 204); ax.set_ylim(0, 21000)
+    ax.set_title("Writing 200 tokens, one at a time", fontsize=17, fontweight="bold")
     save(fig, "06-kv-cache", OUT_DIR_LLM)
 
 
