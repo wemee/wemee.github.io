@@ -4,6 +4,7 @@ import { shortestWalk } from '@/components/rf/home/shortest';
 import { signalBars } from '@/components/rf/phone';
 import { lessonsOf } from '@/data/works';
 import { timing } from './air';
+import { trailSpots } from './basemap';
 import { PLACES, ROUTE, type PlaceId } from './places';
 import { link } from './sight';
 import { LESSONS, neighbours } from './story';
@@ -32,10 +33,10 @@ describe('故事走得通', () => {
     expect(link(PLACES.forest, PLACES.trailhead, { extraDb: 10 }).ok).toBe(false);
   });
 
-  it('首頁那一題有解：走一小時左右就送得到，而且真的通', () => {
-    const best = shortestWalk(walkField(PLACES.you, { every: 4 }), PLACES.trailhead);
-    expect(best.hours).toBeGreaterThan(0.7);
-    expect(best.hours).toBeLessThan(1.5);
+  it('首頁那一題有解：走不到一小時就送得到，而且真的通', () => {
+    const best = shortestWalk(walkField(PLACES.you, { every: 4, trail: trailSpots }), PLACES.trailhead);
+    expect(best.hours).toBeGreaterThan(0.5);
+    expect(best.hours).toBeLessThan(1);
     expect(link(best.at, PLACES.trailhead).ok).toBe(true);
   });
 });

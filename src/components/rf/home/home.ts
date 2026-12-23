@@ -10,7 +10,7 @@ import { reducedMotion } from '@/lib/kit/juice';
 import { createRng } from '@/lib/kit/rng';
 import { sound } from '@/lib/kit/sound';
 import { createAir } from '@/lib/rf/map/air';
-import { INK, traceTrail } from '@/lib/rf/map/basemap';
+import { INK, traceTrail, trailSpots } from '@/lib/rf/map/basemap';
 import { coverage, type Coverage } from '@/lib/rf/map/coverage';
 import { elevation, formatHours } from '@/lib/rf/map/elevation';
 import { createMap } from '@/lib/rf/map/map';
@@ -33,6 +33,7 @@ const FRONT = 3.4;
 const phone = mountPhone($('#phone'));
 const verdict = $('#verdict');
 const record = $('#record');
+const spoken = $('#spoken');
 const air = createAir();
 
 let you: Spot = RIDGE;
@@ -140,7 +141,7 @@ const hiker = map.marker({
   icon: 'hiker',
   label: '你',
   tag: '拖我',
-  size: 66,
+  size: map.view.width < 600 ? 56 : 66,
   drag: true,
   onMove(spot, done) {
     you = spot;
@@ -150,7 +151,7 @@ const hiker = map.marker({
   },
 });
 hiker.el.classList.add('is-on');
-const keeper = map.marker({ at: GATE, icon: 'keeper', label: '山下的留守人', size: 58 });
+const keeper = map.marker({ at: GATE, icon: 'keeper', label: '山下的留守人', size: map.view.width < 600 ? 50 : 58 });
 
 // ───────── 判決 ─────────
 const slice = mountProfile($<HTMLCanvasElement>('#profile'), { from: '你', to: '登山口' });
@@ -167,10 +168,11 @@ function sentence(): string {
   if (!walls.length) return '貼著地面走，被地面吃光了。站高一點。';
   const next = trek.recall('shortest', 0) ? '' : '換個地方站站看。';
   if (names[0] && names[1] && names[0] !== names[1]) return `${names[0]}擋一次，${names[1]}又擋一次。${next}`;
-  return `${names[0] ? `被${names[0]}` : '被一道沒名字的稜線'}擋住，比視線高 ${Math.round(walls[0].over)} 公尺。${next}`;
+  return `${names[0] ?? '一道沒名字的稜線'}擋著，比視線高 ${Math.round(walls[0].over)} 公尺。${next}`;
 }
 
 let settle = 0;
+let aloud = 0;
 /** 人換了位置：拖著的時候算粗一點，放手再算細 */
 function look(done: boolean) {
   field = coverage(you, done && !map.untouched ? {} : { rays: 240, step: 0.1 });
@@ -186,6 +188,9 @@ function look(done: boolean) {
 function report() {
   slice.show(path.sight);
   verdict.textContent = sentence();
+  // 拖著的時候一秒變好幾次，念出來會變成鬼打牆，停下來才念
+  clearTimeout(aloud);
+  if (!map.untouched) aloud = window.setTimeout(() => (spoken.textContent = `${path.ok ? '已送達' : '未送達'}。${verdict.textContent}`), 700);
   phone.signal(path.marginDb);
   phone.message(path.ok ? 'sent' : 'failed');
   phone.reply(path.ok ? (path.sight.distanceKm < 0.3 ? '抬頭。' : '收到。晚餐幫你留著。') : null);
@@ -198,7 +203,7 @@ function report() {
 
 let least = { at: GATE, hours: 0 };
 function survey() {
-  walk = walkField(RIDGE, { every: 4 });
+  walk = walkField(RIDGE, { every: 4, trail: trailSpots });
   least = shortestWalk(walk, GATE);
   if (!map.untouched && !lens) look(true);
 }
@@ -213,7 +218,7 @@ function showRecord() {
   const mine = trek.recall('shortest', 0);
   if (!mine) return;
   record.hidden = false;
-  record.textContent = least.hours && mine < least.hours + 0.1 ? `走 ${formatHours(mine)}，沒有更近的了。想不用走，看下面六站。` : `你的紀錄：走 ${formatHours(mine)}。還有更近的。`;
+  record.textContent = least.hours && mine < least.hours + 0.1 ? `走 ${formatHours(mine)}，沒有更近的了。不想走？往下看。` : `你的紀錄：走 ${formatHours(mine)}。還有更近的。`;
 }
 
 // ───────── 還沒有人碰的時候，自己沿著稜線踱步 ─────────
@@ -295,6 +300,7 @@ function show(slug: LessonSlug, done: string) {
   lens = openLens(slug, {
     map,
     ridge,
+    still,
     onArrive() {
       phone.message('sent');
       phone.reply('收到。晚餐幫你留著。');
@@ -313,6 +319,7 @@ function hangUp() {
   talk?.stop();
   offAir();
   closeLens();
+  look(true);
 }
 function offAir() {
   radio.channel(null);

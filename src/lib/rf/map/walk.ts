@@ -28,8 +28,17 @@ export interface WalkField {
   pathTo(p: Spot): Spot[];
 }
 
-/** 最短時間場（Dijkstra）。every 是粗化倍率，2 就是 40 公尺一格 */
-export function walkField(from: Spot, { every = 2, onTrail = false, cliff = 0.9 } = {}): WalkField {
+export interface WalkOptions {
+  /** 粗化倍率，2 就是 40 公尺一格 */
+  every?: number;
+  /** 山徑上的點；走在上面不用撥箭竹 */
+  trail?: Spot[];
+  /** 坡度超過多少就不是走路了 */
+  cliff?: number;
+}
+
+/** 最短時間場（Dijkstra） */
+export function walkField(from: Spot, { every = 2, trail = [], cliff = 0.9 }: WalkOptions = {}): WalkField {
   const nx = Math.floor((GRID.nx - 1) / every) + 1;
   const ny = Math.floor((GRID.ny - 1) / every) + 1;
   const step = GRID.step * every;
@@ -38,6 +47,14 @@ export function walkField(from: Spot, { every = 2, onTrail = false, cliff = 0.9 
   const prev = new Int32Array(nx * ny).fill(-1);
   const cellOf = (p: Spot) =>
     Math.min(ny - 1, Math.max(0, Math.round(p.y / step))) * nx + Math.min(nx - 1, Math.max(0, Math.round(p.x / step)));
+
+  const paved = new Uint8Array(nx * ny);
+  trail.forEach((p, i) => {
+    const q = trail[i + 1] ?? p;
+    const n = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (step / 2)) || 1;
+    // 兩點之間補滿；隔太遠的是另一段路，不要連起來
+    for (let k = 0; k <= n && n < 12; k++) paved[cellOf({ x: p.x + ((q.x - p.x) * k) / n, y: p.y + ((q.y - p.y) * k) / n })] = 1;
+  });
 
   // 走馬步的鄰居也算進來，路線才不會只有 45 度的折線
   const moves: [number, number][] = [[1, 0], [0, 1], [1, 1], [1, -1], [2, 1], [1, 2], [2, -1], [1, -2]];
@@ -87,7 +104,8 @@ export function walkField(from: Spot, { every = 2, onTrail = false, cliff = 0.9 
       const slope = (h(to) - h(k)) / (km * 1000);
       // 太陡就不是走路了，是攀岩
       const steep = Math.max(0, Math.abs(slope) - cliff) * 12;
-      const next = t + (km / walkSpeedKmh(slope, onTrail)) * (1 + steep);
+      // 存進 Float32 會捨入，要先捨入再比，不然有些格子會被誤認成過期的
+      const next = Math.fround(t + (km / walkSpeedKmh(slope, !!(paved[k] && paved[to]))) * (1 + steep));
       if (next < hours[to]) {
         hours[to] = next;
         prev[to] = k;

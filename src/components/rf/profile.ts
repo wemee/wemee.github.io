@@ -21,7 +21,7 @@ export function mountProfile(canvas: HTMLCanvasElement, base: Look = {}) {
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // 矮的時候邊也要窄一點，山才有地方長
-    const pad = height < 100 ? { top: 18, bottom: 17, left: 12, right: 12 } : { top: 24, bottom: 20, left: 12, right: 12 };
+    const pad = height < 100 ? { top: 17, bottom: 22, left: 12, right: 12 } : { top: 24, bottom: 20, left: 12, right: 12 };
     scale = drawProfile(ctx, last.path, { width, height, pad, ...last.look });
   };
   const watch = new ResizeObserver(paint);

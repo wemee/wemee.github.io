@@ -198,7 +198,7 @@ export function drawProfile(ctx: CanvasRenderingContext2D, path: Sight, o: Profi
     if (!name) continue;
     ctx.textAlign = align;
     ctx.font = `12.5px ${MAP_FONT}`;
-    halo(ctx, name, k.x(p.d) + (align === 'left' ? -4 : 4), o.height - 5, INK, 'rgba(251, 246, 232, 0)', 0.01);
+    halo(ctx, name, k.x(p.d) + (align === 'left' ? -4 : 4), floor + 15, INK, 'rgba(251, 246, 232, 0)', 0.01);
   }
   ctx.restore();
   return k;

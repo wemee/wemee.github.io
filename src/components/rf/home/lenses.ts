@@ -23,6 +23,8 @@ interface Stage {
   map: RfMap;
   /** 從稜線發射的覆蓋，反正首頁本來就算好了 */
   ridge: Coverage;
+  /** 使用者關掉動態效果：直接看結局那一格 */
+  still: boolean;
   /** 接力走到最後一棒 */
   onArrive(): void;
 }
@@ -138,7 +140,7 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
   },
 
   /* 波束在山谷裡找山屋 */
-  antenna: ({ ridge }) => {
+  antenna: ({ ridge, still }) => {
     const beam: Coverage = { ...ridge, margin: new Float32Array(ridge.margin) };
     const home = bearingDeg(PLACES.you, PLACES.hut);
     let start = -1;
@@ -147,7 +149,7 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
       waves(ctx, v, time) {
         if (start < 0) start = time;
         // 掃過頭、掃回來、鎖住；每八秒重來一次
-        const t = (time - start) % 8;
+        const t = still ? 7 : (time - start) % 8;
         aim = home + 62 * Math.exp(-t * 0.8) * Math.cos(t * 2.6);
         for (let a = 0; a < beam.rays; a++) {
           const gain = arrayGainDb((a / beam.rays) * 360 - aim);
@@ -254,7 +256,7 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
   },
 
   /* 沙沙聲蓋過去；講慢十倍，多撈回 10 dB */
-  shannon: () => {
+  shannon: ({ still }) => {
     const slow = coverage(PLACES.forest);
     // LongFast 是 SF11，換成 SF7 快十倍，解調門檻高 10 dB
     const fast: Coverage = { ...slow, margin: slow.margin.map((m) => m - 10) };
@@ -262,7 +264,7 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
     let now = slow;
     return {
       waves(ctx, v, time) {
-        const turn = (time % 7) / 7;
+        const turn = still ? 0.9 : (time % 7) / 7;
         now = turn < 0.45 ? fast : slow;
         const t = turn < 0.45 ? turn / 0.45 : (turn - 0.45) / 0.55;
         drawWaves(ctx, v, now, { time: now === fast ? time * 2.4 : time * 0.7, reach: t * 5.5, gap: now === fast ? 7 : 15, thick: now === fast ? 3.4 : 9 });
@@ -282,7 +284,7 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
   },
 
   /* 一站傳一站 */
-  mesh: ({ map, onArrive }) => {
+  mesh: ({ map, still, onArrive }) => {
     const nodes = RELAY.slice(1, 4).map((id) => map.marker({ at: PLACES[id], icon: 'node', label: `${PLACES[id].name}的節點`, size: 46 }));
     const hop = 1.25;
     const fields: Coverage[] = [];
@@ -292,8 +294,8 @@ const lenses: Record<LessonSlug, (stage: Stage) => Lens> = {
     return {
       waves(ctx, v, time) {
         if (start < 0) start = time;
-        const t = time - start;
         const round = hop * 4 + 2.4;
+        const t = still ? hop * 4 : time - start;
         const run = Math.floor(t / round);
         const lap = t - run * round;
         leg = Math.min(4, Math.floor(lap / hop));

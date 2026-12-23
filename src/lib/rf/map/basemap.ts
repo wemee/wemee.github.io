@@ -94,6 +94,7 @@ export const unpack = (text: string): [number, number][] => text.split(' ').map(
 
 /** 六個航點之間的五段山徑，公里 */
 export const trail: [number, number][][] = TRAIL.map(unpack);
+export const trailSpots = trail.flat().map(([x, y]) => ({ x, y }));
 
 function trace(ctx: CanvasRenderingContext2D, v: View, pts: ArrayLike<ArrayLike<number>>) {
   ctx.beginPath();

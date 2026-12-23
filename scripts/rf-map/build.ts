@@ -58,7 +58,7 @@ function smooth(pts: Pt[], passes: number, keep = 2): Pt[] {
 /* ---- 山徑：航點之間用走起來最快的路線接起來 ---- */
 const legs = ROUTE.slice(1).map((to, i) => {
   const from = ROUTE[i];
-  const path = walkField(PLACES[from], { every: 1, onTrail: true, cliff: 0.42 }).pathTo(PLACES[to]);
+  const path = walkField(PLACES[from], { every: 1, cliff: 0.42 }).pathTo(PLACES[to]);
   const pts = path.map(({ x, y }): Pt => [x, y]);
   pts[0] = [PLACES[from].x, PLACES[from].y];
   pts[pts.length - 1] = [PLACES[to].x, PLACES[to].y];
@@ -67,7 +67,7 @@ const legs = ROUTE.slice(1).map((to, i) => {
 
 /** 登山口往南出山的產業道路：沿著溪邊走緩坡 */
 const road = smooth(
-  walkField(PLACES.trailhead, { every: 1, onTrail: true, cliff: 0.12 }).pathTo({ x: 8.86, y: HEIGHT_KM }).map(({ x, y }): Pt => [x, y]),
+  walkField(PLACES.trailhead, { every: 1, cliff: 0.12 }).pathTo({ x: 8.86, y: HEIGHT_KM }).map(({ x, y }): Pt => [x, y]),
   4,
 );
 road.push([8.86, HEIGHT_KM + 0.2]);

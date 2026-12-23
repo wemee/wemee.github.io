@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fresnelRadiusM, fsplDb, getRadioPreset, knifeEdgeLossDb } from '../radio';
+import { trailSpots } from './basemap';
 import { coverage } from './coverage';
+import { elevation } from './elevation';
 import { PLACES } from './places';
 import { bearingDeg, distanceKm, earthBulgeM, link, LORA_MHZ, sight, terrainLossDb } from './sight';
 import { heightAt } from './terrain';
@@ -108,5 +110,12 @@ describe('走路', () => {
     expect(distanceKm(path.at(-1)!, hut)).toBeLessThan(0.1);
     const straight = Array.from({ length: 28 }, (_, i) => ({ x: you.x + ((hut.x - you.x) * i) / 27, y: you.y + ((hut.y - you.y) * i) / 27 }));
     expect(w.hoursTo(hut)).toBeLessThan(walkHours(straight, false) * 1.1);
+  });
+
+  it('有山徑就走山徑：一路走到登山口，和步程表差不到兩成', () => {
+    const w = walkField(you, { every: 4, trail: trailSpots });
+    const table = elevation().stations.reduce((sum, s) => sum + s.hours, 0);
+    expect(Math.abs(w.hoursTo(trailhead) / table - 1)).toBeLessThan(0.2);
+    expect(w.hoursTo(trailhead)).toBeLessThan(walkField(you, { every: 4 }).hoursTo(trailhead));
   });
 });

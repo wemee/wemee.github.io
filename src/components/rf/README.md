@@ -173,7 +173,7 @@ const c = coverage(from, { fromM, toM, extraDb, gainDb: (bearing) => … });
 c.at(PLACES.hut);                          // 那裡剩幾 dB
 drawWaves(ctx, view, c, { time, reach, gap, thick, within });
 
-const walk = walkField(PLACES.you, { every: 4 });   // 走路要多久，約 100 毫秒，等閒的時候算
+const walk = walkField(PLACES.you, { every: 4, trail: trailSpots });   // 走路要多久，約 100 毫秒，等閒的時候算
 walk.hoursTo(p); walk.pathTo(p);
 ```
 

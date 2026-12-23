@@ -83,8 +83,8 @@ describe('地名', () => {
   it('步程表的里程和時數', () => {
     const e = elevation();
     expect(e.stations.map((s) => s.place)).toEqual([...ROUTE]);
-    expect(e.km).toBeCloseTo(9.5, 1);
-    expect(e.stations.reduce((sum, s) => sum + s.hours, 0)).toBeGreaterThan(3);
-    expect(e.stations.reduce((sum, s) => sum + s.hours, 0)).toBeLessThan(4.5);
+    expect(e.km).toBeCloseTo(8.9, 1);
+    expect(e.stations.reduce((sum, s) => sum + s.hours, 0)).toBeGreaterThan(2.5);
+    expect(e.stations.reduce((sum, s) => sum + s.hours, 0)).toBeLessThan(3.5);
   });
 });
