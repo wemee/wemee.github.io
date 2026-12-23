@@ -1,15 +1,411 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SnakeGame } from '@/components/games/snake';
----
+import SiteShell from '@/layouts/SiteShell.astro';
+import '@/components/games/snake/sign.css';
+import signFont from '@/components/games/snake/sign.woff2?url';
 
-<BaseLayout
-    title="貪吃蛇 | Snake Game"
-    description="經典貪吃蛇遊戲，支援鍵盤與觸控操作"
-    currentPage="game"
+const RAYS = ['上', '下', '左', '右', '左上', '右上', '左下', '右下'];
+const ROWS = ['撞到要幾步', '那是牆嗎', '有水果嗎'];
+---
+<SiteShell
+  title="貪吃蛇"
+  description="電腦已經把蛇養到 80 節，地板快滿了，然後說：換你。跟著紅尾巴走，把一百塊花磚全部壓過一遍；撐不住就還給電腦。也可以關燈，看看強化學習練出來的那條蛇眼中的世界。"
+  workId="snake"
+  bar="overlay"
+  bodyClass="snake-page"
+  themeColor="#c9bfab"
 >
-    <div class="min-h-[60vh] flex flex-col items-center justify-center py-8">
-        <h1 class="text-3xl font-bold text-base-50 mb-6">🐍 貪吃蛇</h1>
-        <SnakeGame client:load />
+  <Fragment slot="head">
+    <link rel="preload" href={signFont} as="font" type="font/woff2" crossorigin />
+  </Fragment>
+
+  <section class="house" data-snake data-mode="floor" data-driver="pilot" data-phase="run" aria-label="貪吃蛇遊戲">
+    <div class="stage" data-stage>
+      <div class="slab" data-slab="green">
+        <div class="count" data-count><span class="sr" data-count-text></span></div>
+        <p class="label" data-label>塊磚還空著</p>
+        <h1>貪吃蛇</h1>
+      </div>
+      <div class="board" data-board></div>
+      <div class="talk">
+        <p class="say" data-say aria-live="polite"></p>
+        <p class="hint" data-hint></p>
+        <div class="inputs" data-inputs hidden>
+          <table>
+            <thead><tr><th></th>{RAYS.map((r) => <th scope="col">{r}</th>)}</tr></thead>
+            <tbody>
+              {ROWS.map((row) => <tr><th scope="row">{row}</th>{RAYS.map(() => <td><i></i></td>)}</tr>)}
+            </tbody>
+          </table>
+          <p class="rest"><span>多長<i></i></span><span>多餓<i></i></span><span>水果左右<i></i></span><span>水果上下<i></i></span></p>
+          <p class="out"><span>所以往</span><u>上</u><u>下</u><u>左</u><u>右</u></p>
+        </div>
+      </div>
+      <div class="mat" data-mat aria-hidden="true"></div>
+      <div class="keys">
+        <button type="button" data-swap data-slab="red"><b>換我</b><small data-swap-note></small><kbd>空白鍵</kbd></button>
+        <button type="button" data-classic data-slab="plain"><b>從三節開始</b></button>
+        <button type="button" data-eyes data-slab="plain"><b>看牠眼中的世界</b></button>
+        <button type="button" data-mute data-slab="plain" class="mute" aria-label="靜音">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.6L12 18.5v-13L7.600 9.500z" fill="currentColor" />
+            <path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18.200 6.500a7.800 7.800 0 0 1 0 11" />
+            <path class="off" d="m16 9.500 5 5m0-5-5 5" />
+          </svg>
+        </button>
+      </div>
+      <div class="ending" data-ending hidden role="status">
+        <p class="end-title" data-end-title></p>
+        <p class="end-text" data-end-text></p>
+        <p class="end-keys">
+          <button type="button" data-again></button>
+          <button type="button" data-share>把地板存成圖</button>
+          <span data-share-note></span>
+        </p>
+      </div>
     </div>
-</BaseLayout>
+
+    <div class="after">
+      <div class="kept" data-kept hidden>
+        <h2>你鋪過的地板</h2>
+        <ul data-tiles></ul>
+      </div>
+      <h2>開蛇的有兩個</h2>
+      <figure>
+        <div data-figure="loop"></div>
+        <figcaption>
+          <b>養蛇的這個，不會想事情。</b>
+          它手上有一條走遍一百塊磚的圈圈，蛇身永遠壓在圈圈上。頭往前一格，尾巴就讓一格，所以撞不到自己。它只做一件事：趁蛇還沒走到，把前面的圈圈換個彎，讓水果近一點。跑了兩百局，每局都填滿。
+        </figcaption>
+      </figure>
+      <figure>
+        <div data-figure="eyes"></div>
+        <figcaption>
+          <b>關燈的那個，是我練出來的。</b>
+          用強化學習從零練起，每一步只收到 28 個數字：八個方向多遠會撞到、撞到什麼、水果在哪邊。它不是不會走，是不知道自己看不到。跑了三千局，平均 27 節就把自己圍死，最長 47 節。
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+</SiteShell>
+
+<style is:global>
+  .snake-page {
+    --shell-bg: #dfd6c1;
+    --shell-ink: #241b17;
+    --shell-accent: #8e3026;
+    --shell-foot-bg: #2c4038;
+    --shell-foot-ink: #f3ead4;
+  }
+  /* 磨石子上的細條：字要壓得住石子 */
+  .snake-page .sh-bar { --shell-accent: #8e3026; }
+</style>
+
+<style>
+  .house { --sign: 'Snake Sign', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+
+  .stage {
+    position: relative;
+    display: grid;
+    height: 100svh;
+    min-height: 640px;
+    max-height: 1200px;
+    grid-template: 52px minmax(200px, 40%) minmax(0, 1fr) 132px / minmax(0, 1fr) min(100svh - 72px, 1128px, 60vw);
+    grid-template-areas: '. .' 'slab board' 'talk board' 'keys board';
+    overflow: hidden;
+    background: #b7ad99;
+    color: #241b17;
+    cursor: default;
+  }
+  .stage > :global(canvas) { z-index: 0; }
+  .stage > :not(:global(canvas)) { position: relative; z-index: 1; }
+  .slab, .board, .talk { pointer-events: none; }
+
+  .board { grid-area: board; margin: 0 20px 14px 28px; }
+
+  /* 招牌：數字橫著，字直著寫 */
+  .slab {
+    grid-area: slab;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 14px;
+    margin-left: -4px;
+    padding: 20px 26px 20px calc(var(--shell-pad) + 4px);
+    color: #fbf3df;
+  }
+  .count { align-self: stretch; margin-left: -10px; min-height: 0; }
+  .label { font: 400 clamp(22px, 1.95vw, 34px)/1.2 var(--sign); letter-spacing: 0.1em; writing-mode: vertical-rl; align-self: end; }
+  .label :global(span) { text-combine-upright: all; }
+  h1 { font: 400 clamp(52px, min(11.5svh, 13svh - 16px), 104px)/1 var(--sign); white-space: nowrap; writing-mode: vertical-rl; }
+
+  .talk { grid-area: talk; align-self: center; padding: 14px 24px 14px var(--shell-pad); }
+  .mat { grid-area: talk; align-self: end; justify-self: end; width: clamp(156px, 12vw, 220px); aspect-ratio: 156 / 160; margin: 0 18px 24px 0; pointer-events: none; }
+  /* 花磚鋪出來時，招牌與按鈕都被蓋在底下 */
+  .house[data-paved] :is(.slab, .talk, .keys) { opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .house[data-mode='eyes'] .talk { padding: 8px 16px 8px var(--shell-pad); }
+  .house[data-mode='eyes'] .say { font-size: 34px; }
+  .house[data-mode='eyes'] .hint { max-width: none; margin-top: 4px; }
+  .say { font: 400 clamp(30px, 3.1vw, 62px)/1.2 var(--sign); letter-spacing: 0.02em; text-wrap: balance; }
+  .hint { max-width: 20em; margin-top: 8px; font-size: clamp(17px, 1.4vw, 24px); font-weight: 500; line-height: 1.6; text-wrap: balance; }
+
+  .keys { grid-area: keys; display: grid; grid-template-columns: 1.15fr 1fr 1.05fr 72px; margin-left: -4px; }
+  .keys button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px clamp(10px, 1.25vw, 24px);
+    border: 0;
+    background: none;
+    text-align: left;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  .keys button:first-child { padding-left: calc(var(--shell-pad) + 4px); color: #f7eeda; }
+  .keys b { font: 400 clamp(19px, 1.8vw, 32px)/1.2 var(--sign); letter-spacing: 0.02em; text-wrap: balance; }
+  .keys small { font-size: 15px; line-height: 1.3; }
+  .keys small:empty { display: none; }
+  .keys kbd { font: 13px/1.4 var(--shell-sans); opacity: 0.9; }
+  .keys small:not(:empty) + kbd { display: none; }
+  .keys button:hover { background: rgb(255 198 26 / 0.94); color: #241b17; }
+  .keys button:focus-visible { outline: 4px solid #ffc61a; outline-offset: -7px; box-shadow: inset 0 0 0 9px #241b17; }
+  .keys button:disabled { opacity: 0.6; }
+  .keys .mute { align-items: center; padding: 0; }
+  .mute .off { display: none; }
+  .mute[aria-pressed='true'] .on { display: none; }
+  .mute[aria-pressed='true'] .off { display: inline; }
+  .house[data-hopeful='false'][data-driver='human'] .keys button:first-child { color: #ffd34d; }
+
+  /* 那 28 個數字：格子越亮數字越大 */
+  .inputs { margin-top: 14px; font-size: 14px; line-height: 1.2; }
+  .inputs table { border-collapse: separate; border-spacing: 3px; margin-left: -3px; }
+  .inputs th { padding: 0 6px 0 0; font-weight: 500; text-align: left; white-space: nowrap; }
+  .inputs thead th { padding: 0; font-size: 13px; text-align: center; }
+  .inputs td { padding: 0; }
+  .inputs i { display: block; width: 34px; height: 22px; background: color-mix(in srgb, #ffc61a calc(var(--v, 0) * 100%), #1f1b20); }
+  .rest { display: flex; gap: 14px; margin-top: 7px; }
+  .rest span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .rest i { width: 24px; }
+  .out { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 17px; }
+  .out u { padding: 3px 11px; text-decoration: none; background: rgb(36 27 23 / 0.16); }
+  .out u:first-of-type { margin-left: 8px; }
+  .out u.pick { background: #241b17; color: #ffc61a; }
+
+  .ending {
+    position: absolute !important;
+    left: 0;
+    bottom: 0;
+    z-index: 3 !important;
+    width: min(620px, 100%);
+    padding: 30px 40px 30px var(--shell-pad);
+    background: #241b17;
+    color: #f3ead4;
+    border-top: 4px solid #d9ad55;
+    border-right: 4px solid #d9ad55;
+    animation: rise 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  @keyframes rise { from { transform: translateY(100%); } }
+  .end-title { font: 400 76px/1 var(--sign); color: #ffc61a; }
+  .end-text { margin-top: 12px; font-size: 18px; line-height: 1.7; text-wrap: pretty; }
+  .end-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+  .end-keys button {
+    min-height: 52px;
+    margin: 0;
+    padding: 0 24px;
+    border: 3px solid #d9ad55;
+    border-radius: 0;
+    background: none;
+    font: 400 22px/1 var(--sign);
+  }
+  .end-keys button:first-child { background: #ffc61a; border-color: #ffc61a; color: #241b17; }
+  .end-keys button:hover { background: #f3ead4; border-color: #f3ead4; color: #241b17; }
+  .end-keys button:focus-visible { outline: 3px solid #fff; }
+
+  .after {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px clamp(28px, 5vw, 80px);
+    max-width: 1240px;
+    padding: 64px var(--shell-pad) 56px;
+  }
+  .after > * { min-width: 0; }
+  .after h2 { grid-column: 1 / -1; font: 400 52px/1.2 var(--sign); }
+  figure { margin: 0; }
+  figure > div { aspect-ratio: 1; background: #241b17; }
+  figure :global(canvas) { display: block; width: 100%; height: 100%; }
+  figcaption { max-width: 32em; margin-top: 18px; font-size: 17px; line-height: 1.85; text-wrap: pretty; }
+  figcaption b { display: block; margin-bottom: 4px; font: 400 28px/1.35 var(--sign); }
+  .kept { grid-column: 1 / -1; margin-bottom: 40px; }
+  /* 還沒鋪的位置畫著格線，等著被填滿 */
+  .kept ul {
+    --row: 8;
+    display: grid;
+    grid-template-columns: repeat(var(--row), minmax(0, 1fr));
+    margin-top: 18px;
+    background: linear-gradient(90deg, rgb(36 27 23 / 0.3) 1px, transparent 1px) 0 0 / calc(100% / var(--row)) 100% #cfc4ab;
+    box-shadow: 0 0 0 1px rgb(36 27 23 / 0.45);
+  }
+  .kept :global(button) { display: block; width: 100%; padding: 0; border: 0; background: none; }
+  .kept :global(canvas) { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+  .kept :global(button:hover), .kept :global(button:focus-visible) { position: relative; z-index: 1; outline: 5px solid #ffc61a; }
+
+  @media (max-width: 1100px) {
+    .mat { display: none; }
+  }
+  @media (max-width: 700px) {
+    .after { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 44px; }
+    .after h2 { font-size: 38px; }
+    figure + figure { margin-top: 20px; }
+    figcaption { font-size: 16px; }
+    figcaption b { font-size: 25px; }
+    .kept { margin-bottom: 24px; }
+    .kept ul { --row: 4; }
+  }
+  /* 直的螢幕：盤面滿版，字在下面，手指滑下面那塊地就好 */
+  @media (max-aspect-ratio: 1) {
+    .stage {
+      --slab: clamp(62px, 11svh, 92px);
+      --talk: 84px;
+      min-height: 530px;
+      grid-template: 50px var(--slab) min(100vw, 100svh - 120px - var(--slab) - var(--talk)) minmax(var(--talk), 1fr) 70px / minmax(0, 1fr);
+      grid-template-areas: '.' 'slab' 'board' 'talk' 'keys';
+    }
+    .board { margin: 5px 2px; }
+    /* 念成一句：「24 塊磚還空著」 */
+    .slab {
+      grid-template-columns: clamp(76px, 25vw, 104px) auto 1fr;
+      gap: 0 6px;
+      margin: 0 -4px;
+      padding: 8px 18px;
+    }
+    .count { margin: 0; }
+    .label { align-self: center; font-size: clamp(18px, 5.2vw, 22px); letter-spacing: 0.04em; writing-mode: horizontal-tb; }
+    .house[data-calling] .label { opacity: 0; }
+    h1 { justify-self: end; font-size: clamp(32px, 9.8vw, 48px); writing-mode: horizontal-tb; }
+    .mat { display: block; width: 112px; margin: 0 10px 10px 0; }
+    .talk, .house[data-mode='eyes'] .talk { align-self: start; padding: 12px 16px 8px; }
+    .say { font-size: 30px; }
+    .house[data-mode='eyes'] .say { font-size: 25px; }
+    .hint { margin-top: 3px; font-size: 16px; line-height: 1.5; }
+    .keys { grid-template-columns: 1.05fr 1fr 1.25fr 56px; margin: 0 -4px; }
+    .keys button { gap: 2px; padding: 6px 10px; }
+    .keys button:first-child { padding-left: 16px; }
+    .keys b { font-size: 18px; }
+    .keys small { font-size: 13px; }
+    .keys kbd { display: none; }
+    .inputs { margin-top: 6px; font-size: 12px; }
+    .inputs th { font-size: 12px; }
+    .inputs thead th { font-size: 11px; }
+    .inputs i { width: 100%; min-width: 27px; height: 13px; }
+    .inputs table { border-spacing: 2px; }
+    .rest { gap: 10px; margin-top: 3px; }
+    .rest i { width: 18px; min-width: 0; }
+    .out { margin-top: 7px; font-size: 15px; }
+    /* 那 28 個數字要地方放，矮螢幕把盤面讓一點出來 */
+    .house[data-mode='eyes'] .stage { --talk: 186px; }
+    .ending { width: 100%; padding: 22px 20px 20px; border-right: 0; }
+    .end-title { font-size: 54px; }
+    .end-text { margin-top: 8px; font-size: 16px; }
+    .end-keys { margin-top: 14px; }
+    .end-keys button { padding: 0 16px; font-size: 19px; }
+  }
+  @media (max-aspect-ratio: 1) and (max-height: 760px) {
+    .house[data-mode='eyes'] .stage { --talk: 134px; }
+    .house[data-mode='eyes'] .hint, .out > span { display: none; }
+    .house[data-mode='eyes'] .say { font-size: 22px; }
+    .out { position: absolute; top: 9px; right: 14px; margin: 0; }
+    .out u { padding: 2px 8px; }
+    .mat { display: none; }
+  }
+  /* 手機橫放：盤面占右邊，其他擠左邊 */
+  @media (min-aspect-ratio: 1) and (max-height: 560px) {
+    .stage {
+      min-height: 330px;
+      grid-template: 50px 70px minmax(0, 1fr) 58px / minmax(0, 1fr) calc(max(100svh, 330px) - 54px);
+      grid-template-areas: '. .' 'slab board' 'talk board' 'keys board';
+    }
+    .board { margin: 0 4px 6px; }
+    .slab { grid-template-columns: 78px auto 1fr; gap: 0 6px; padding: 7px 16px 7px calc(var(--shell-pad) + 4px); }
+    .count { margin: 0; }
+    .label { align-self: center; font-size: 19px; letter-spacing: 0.04em; writing-mode: horizontal-tb; }
+    .house[data-calling] .label { opacity: 0; }
+    h1 { justify-self: end; font-size: 36px; writing-mode: horizontal-tb; }
+    .say, .house[data-mode='eyes'] .say { font-size: 25px; }
+    .hint { margin-top: 2px; font-size: 15px; }
+    .house[data-mode='eyes'] .hint, .keys kbd { display: none; }
+    .keys { grid-template-columns: 1.05fr 1fr 1.25fr 52px; }
+    .keys button { gap: 1px; padding: 4px 9px; }
+    .keys b { font-size: 17px; }
+    .keys small { font-size: 13px; }
+    .inputs { margin-top: 5px; font-size: 12px; }
+    .inputs thead th { font-size: 11px; }
+    .inputs i { height: 13px; }
+    .inputs table { border-spacing: 2px; }
+    .rest { margin-top: 4px; }
+    .out { margin-top: 5px; font-size: 14px; }
+    .ending { width: 400px; padding: 14px 20px 16px var(--shell-pad); }
+    .end-title { font-size: 40px; }
+    .end-text { margin-top: 4px; font-size: 15px; line-height: 1.5; }
+    .end-keys { margin-top: 10px; }
+    .end-keys button { min-height: 46px; font-size: 18px; }
+  }
+  @media (hover: none) {
+    .keys kbd { display: none; }
+    .keys button:hover { background: none; color: inherit; }
+    .keys button:first-child:hover { color: #f7eeda; }
+    .keys button:active { background: #ffc61a; color: #241b17; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ending { animation: none; }
+  }
+</style>
+
+
+<script>
+  import { decodePath, makeKeepsake } from '@/lib/games/snake/keepsake';
+  import { mountSnake } from '@/lib/games/snake/play';
+  import { eyesFigure, loopFigure } from '@/lib/games/snake/figures';
+
+  const root = document.querySelector<HTMLElement>('[data-snake]')!;
+  const game = mountSnake(root);
+
+  // 兩張說明圖快捲到了才畫，開頁時先讓蛇跑順
+  const draw = { loop: loopFigure, eyes: eyesFigure };
+  const near = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      const box = target as HTMLElement;
+      box.append(draw[box.dataset.figure as keyof typeof draw](box.clientWidth, Math.min(devicePixelRatio || 1, 2)));
+    }
+  }, { rootMargin: '300px' });
+  root.querySelectorAll('[data-figure]').forEach((box) => near.observe(box));
+
+  // 填滿過的地板，按一下就重新鋪開
+  const kept = root.querySelector<HTMLElement>('[data-kept]')!;
+  const list = root.querySelector<HTMLElement>('[data-tiles]')!;
+  const show = (tiles: string[]) => {
+    list.replaceChildren(
+      ...tiles.flatMap((path, i) => {
+        const body = decodePath(path);
+        if (!body) return [];
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', `第 ${tiles.length - i} 塊，再鋪一次`);
+        button.append(makeKeepsake(body, 148, 2).canvas);
+        button.addEventListener('click', () => {
+          game.showTile(path);
+          root.scrollIntoView({ behavior: 'smooth' });
+        });
+        const item = document.createElement('li');
+        item.append(button);
+        return [item];
+      }),
+    );
+    kept.hidden = !list.children.length;
+  };
+  show(game.tiles);
+  root.addEventListener('snake:tiles', (event) => show((event as CustomEvent<string[]>).detail));
+</script>
