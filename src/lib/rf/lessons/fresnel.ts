@@ -1,6 +1,6 @@
 /**
  * 第 2 站「電波很胖」的規則：把山沿著一條線切開、推高其中一座、拔桿子、換頻率，看地面收多少。
- *   const cut = cutTo('hut');
+ *   const cut = cutTo(PLACES.hut);
  *   measure(cut, { ...HANDS, fromM: 4 }).lossDb        // 桿子 4 公尺，剩幾 dB 的損耗
  * 高度一律用「比兩端地面連線高幾公尺」（u）。山屋比鞍部低三百公尺，不把它拉平，十幾公尺胖的橄欖球根本看不見。
  * 損耗和 sight.ts 的 link() 同一套（ITU-R P.526 Bullington），差別只是這裡的地面可以動，測試守著兩邊一致。
@@ -10,10 +10,7 @@ import { PLACES } from '../map/places';
 import { distanceKm, earthBulgeM, HAND_M, LORA_MHZ, terrainLossDb } from '../map/sight';
 import { GRID, heightAt, type Spot } from '../map/terrain';
 
-export type Target = 'hut' | 'trailhead';
-
 export interface Cut {
-  target: Target;
   from: Spot;
   to: Spot;
   /** 兩端距離，公里 */
@@ -53,12 +50,12 @@ export function groundAt(cut: Pick<Cut, 'from' | 'to' | 'km'>, d: number): numbe
   return heightAt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t) - base + earthBulgeM(d, km - d);
 }
 
-export function cutTo(target: Target, from: Spot = PLACES.saddle): Cut {
-  const to = PLACES[target];
+/** 沿著 from → to 切一刀。from 不給就是第 2 站站的地方，喘氣鞍部 */
+export function cutTo(to: Spot, from: Spot = PLACES.saddle): Cut {
   const km = distanceKm(from, to);
   const n = Math.max(2, Math.ceil(km / GRID.step));
   const d = Float64Array.from({ length: n + 1 }, (_, i) => (km * i) / n);
-  return { target, from, to, km, d, ground: d.map((x) => groundAt({ from, to, km }, x)) };
+  return { from, to, km, d, ground: d.map((x) => groundAt({ from, to, km }, x)) };
 }
 
 /** 推出來的山有多寬，公里（高度降到 1/e 的地方） */
@@ -110,7 +107,8 @@ export function measure(cut: Cut, s: Setup): Reading {
     const ratio = gap / radiusAt(cut, s.mhz, d);
     if (ratio < tight.ratio) tight = { d, gap, ratio };
   }
-  if (fromSlope >= (b - a) / km) {
+  // 視線被擋住才換成等效刀鋒；剛好擦到（兩邊斜率加起來是 0）時，上面找到的那一點就是答案
+  if (fromSlope > (b - a) / km && fromSlope + toSlope > 1e-9) {
     const d = (b - a + toSlope * km) / (fromSlope + toSlope);
     nu = fresnelParameter(a + fromSlope * d - (a + ((b - a) * d) / km), d * 1000, (km - d) * 1000, s.mhz);
     at = d;
@@ -138,13 +136,18 @@ export function hump(cut: Cut): { d: number; u: number } {
   return best;
 }
 
-/** 剩四分之一、剩 72% */
+/** 損耗 dB → 還剩幾成（0～1） */
+export const shareOf = (lossDb: number): number => 10 ** (-lossDb / 10);
+/** 人看得懂的寫法：全部、72%、1/4、1/2,600 */
 export function shareText(lossDb: number): string {
-  const share = 10 ** (-lossDb / 10);
-  if (share > 0.985) return '一點都沒少';
-  if (share > 0.52) return `剩 ${Math.round(share * 100)}%`;
-  const n = 1 / share;
-  return `剩 1/${(n < 9.5 ? Math.round(n) : n < 995 ? Math.round(n) : Math.round(n / 100) * 100).toLocaleString('en')}`;
+  const share = shareOf(lossDb);
+  if (share > 0.985) return '全部';
+  if (share > 0.55) return `${Math.round(share * 100)}%`;
+  const n = Math.round(1 / share);
+  if (n < 1000) return `1/${n}`;
+  const step = 10 ** (Math.floor(Math.log10(n)) - 1);
+  const round = Math.round(n / step) * step;
+  return round < 10_000 ? `1/${round.toLocaleString('en')}` : `1/${Math.round(round / 10_000).toLocaleString('en')} 萬`;
 }
 
 /** 台北 101，公尺 */
