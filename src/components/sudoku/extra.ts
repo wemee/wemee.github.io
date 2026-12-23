@@ -57,6 +57,7 @@ export function showExtra(el: HTMLElement, board: HTMLElement, { game, date, dis
     const url = `${location.origin}/game/sudoku/`;
     const result = await shareCanvas(canvas, { text: `【號外】${main}，${sub.replace('　', '，')}。`, url, name: 'sudoku-extra.png' });
     if (result === 'downloaded') share.textContent = '存好了';
+    if (result === 'failed') share.textContent = '沒存成，再按一次';
   });
   const acts = document.createElement('div');
   acts.className = 'acts';

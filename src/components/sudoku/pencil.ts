@@ -92,6 +92,7 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
   const [shadow, body] = [document.createElement('canvas'), document.createElement('canvas')];
   el.append(shadow, body);
   let length = 0;
+  let edge = Infinity; // 畫面右緣，換算成紙上的座標
   let pose: Pose = home();
   let lift = 0;
   let queue: Act[] = [];
@@ -135,7 +136,9 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
 
   /** 筆尖在 p 的時候，筆身中心在哪、轉幾度 */
   const holding = (p: Point, tip: Tip, sway = 0): Pose => {
-    const a = HOLD + sway;
+    // 手機寫到最右邊時手腕立起來，不然整枝筆都在螢幕外面，只看得到筆尖
+    const room = Math.max(-0.1, Math.min(1, (edge - p[0] - 14) / length));
+    const a = Math.max(HOLD, Math.acos(room)) + sway;
     return { x: p[0] + (Math.cos(a) * length) / 2, y: p[1] + (Math.sin(a) * length) / 2, angle: tip === 'red' ? a : a + Math.PI };
   };
 
@@ -172,6 +175,7 @@ export function createPencil(el: HTMLElement, home: () => Pose) {
 
   const run = async () => {
     const id = ++running;
+    edge = document.documentElement.clientWidth - el.parentElement!.getBoundingClientRect().left;
     while (queue.length) {
       const act = queue[0];
       if (act.do === 'wait') {

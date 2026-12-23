@@ -21,7 +21,7 @@ const MENU = [
 ];
 
 /* 中文字體只抓用得到的字：直接讀這幾個原始檔，改了文案字體就跟著對，不必另外維護一份字表 */
-const source = ['src/components/sudoku/Sheet.astro', 'src/components/sudoku/app.ts', 'src/components/sudoku/copy.ts', 'src/lib/sudoku/hint.ts']
+const source = ['src/components/sudoku/Sheet.astro', 'src/components/sudoku/app.ts', 'src/components/sudoku/copy.ts', 'src/components/sudoku/extra.ts', 'src/lib/sudoku/hint.ts']
   .map((f) => readFileSync(path.join(process.cwd(), f), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''))
   .join('');
 const glyphs = [...new Set(source.match(/[\u3000-\u9fff\uff00-\uffef]/g))].sort().join('') + '0123456789:？！、。，';
