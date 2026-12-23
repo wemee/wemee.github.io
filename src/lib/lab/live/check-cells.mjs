@@ -3,7 +3,8 @@
  *   - 每個可以動的地方，觸控範圍至少 44×44（含折行的每一段），滑鼠點得到整段字
  *   - 片段點一下拿掉、再點同一個地方就放回來
  *   - 拖完放手，沒有東西蓋住隔壁；接著拖隔壁，改到的真的是隔壁
- *   - 不捲動就同時看得到程式碼、那句話和整張圖
+ *   - 滑鼠拖的時候，刻度沒有蓋到任何黃字
+ *   - 不捲動就同時看得到程式碼、那句話和整張圖（1280、1024、390 三種寬）
  * 用法（dev 或 preview 要先開著）：
  *   $W/bin/pw src/lib/lab/live/check-cells.mjs <port> home llm/from-scratch/03-self-attention …
  */
@@ -32,10 +33,10 @@ export default async ({ open, wait, args }) => {
   const sizes = {};
   for (const id of ids) {
     const url = `http://127.0.0.1:${port}/lab/${id === 'home' ? '' : `${id}/`}?debug`;
-    for (const mobile of [false, true]) {
-      const where = `${id} ${mobile ? '手機' : '桌機'}`;
-      const bad = (text) => wrong.push(`${where}：${text}`);
-      const page = await open(url, { mobile });
+    for (const [screen, size] of [['桌機', {}], ['小筆電', { w: 1024, h: 768 }], ['手機', { mobile: true }]]) {
+      const mobile = !!size.mobile;
+      const bad = (text) => wrong.push(`${id} ${screen}：${text}`);
+      const page = await open(url, size);
       const act = mobile ? finger : mouse;
       await page.waitForFunction(() => window.__work?.cell);
       await page.evaluate(() => document.fonts.ready);
@@ -66,6 +67,10 @@ export default async ({ open, wait, args }) => {
       if (fold.say > fold.high) bad(`那句話在第一屏外（底 ${Math.round(fold.say)}）`);
       if (fold.out > fold.high) bad(`圖的底部在第一屏外（底 ${Math.round(fold.out)}，螢幕 ${fold.high}）`);
       if (fold.wide > 0) bad(`水平溢出 ${fold.wide}px`);
+      if (screen === '小筆電') {
+        await page.context().close();
+        continue;
+      }
 
       // 2. 每一段字的正中間、左端、右端都點得到自己；手機再量觸控範圍
       const reach = await page.evaluate(
@@ -130,6 +135,25 @@ export default async ({ open, wait, args }) => {
         const after = await values();
         const moved = Object.keys(after).filter((k) => after[k] !== before[k]);
         if (moved.join() !== name) bad(`點一下 ${name}，改到的是 ${moved.join('、') || '沒有東西'}`);
+      }
+
+      if (!mobile) {
+        for (const { n, name } of slots.filter((s) => s.kind === 'num')) {
+          await fresh();
+          const [r] = await rects(n);
+          await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2);
+          await page.mouse.down();
+          await page.mouse.move(r.x + r.w / 2 + 12, r.y + r.h / 2, { steps: 4 });
+          const under = await page.evaluate(() => {
+            const rail = document.querySelector('.cell .rail').getBoundingClientRect();
+            if (!rail.width) return ['（刻度沒出現）'];
+            return [...document.querySelectorAll('.cell .code [data-slot]')]
+              .filter((el) => [...el.getClientRects()].some((s) => s.left < rail.right && s.right > rail.left && s.top < rail.bottom && s.bottom > rail.top))
+              .map((el) => el.dataset.slot);
+          });
+          await page.mouse.up();
+          if (under.length) bad(`拖 ${name} 時刻度蓋到 ${under.join('、')}`);
+        }
       }
 
       // 4. 拖一個數字，放手，接著拖別的數字：只能改到那一個

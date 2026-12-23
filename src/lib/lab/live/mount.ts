@@ -196,17 +196,41 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     rail.querySelector('i')!.style.left = `${(stopOf(p, v) / Math.max(1, p.stops.length - 1)) * 100}%`;
     track.style.setProperty('--n', String(p.stops.length <= 32 ? p.stops.length - 1 : 0));
   };
+  /** el 那一行的字寫到哪裡（折行的話只看同一列） */
+  const lineEnd = (el: HTMLElement, slot: DOMRect) => {
+    const words = document.createRange();
+    words.selectNodeContents(el.closest('.ln')!);
+    return Math.max(slot.right, ...[...words.getClientRects()].filter((r) => r.top < slot.bottom && r.bottom > slot.top).map((r) => r.right));
+  };
+
   const openRail = (el: HTMLElement, touch: boolean) => {
     rail.hidden = false;
     syncRail(el);
     const host = code!.getBoundingClientRect();
     const slot = el.getBoundingClientRect();
     const width = rail.offsetWidth;
-    const left = Math.max(8, Math.min(slot.left + slot.width / 2 - width / 2, document.documentElement.clientWidth - width - 8));
-    // 手指會擋住數字和它下面，所以觸控時放上面，值也印在上面
-    const above = touch && slot.top > rail.offsetHeight + 24;
+    const edge = document.documentElement.clientWidth - 8;
+    let left = Math.max(8, Math.min(slot.left + slot.width / 2 - width / 2, edge - width));
+    let top = slot.bottom + 8;
+    let beside = false;
+    if (touch) {
+      // 手指會擋住數字和它下面，所以放上面，值也印在上面
+      if (slot.top > rail.offsetHeight + 24) top = slot.top - rail.offsetHeight - 18;
+    } else {
+      // 滑鼠不擋東西：放在這一行的字尾，什麼都不會蓋到。先留好數字變到最長的位置
+      const p = numOf(el);
+      const now = el.textContent!.length || 1;
+      const most = Math.max(now, ...[p.stops[0], p.stops[p.stops.length - 1]].map((v) => p.show(v, values).length));
+      const end = lineEnd(el, slot) + (slot.width / now) * (most - now) + 22;
+      if (end + width <= Math.min(edge, host.right)) {
+        left = end;
+        top = slot.top + (slot.height - rail.offsetHeight) / 2;
+        beside = true;
+      }
+    }
+    rail.toggleAttribute('data-beside', beside); // 數字就在旁邊，不必再印一次
     rail.style.left = `${left - host.left}px`;
-    rail.style.top = `${(above ? slot.top - rail.offsetHeight - 18 : slot.bottom + 8) - host.top}px`;
+    rail.style.top = `${top - host.top}px`;
   };
 
   /* ---------- 誰被點到 ---------- */

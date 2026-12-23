@@ -264,7 +264,14 @@ export default defineCell({
       hot: null,
     };
     const stage = out.canvas(
-      { height: (w) => (w >= 720 ? [300, 360] : Math.round((w / 9) * 5 + 34)), label: '一張紙和上面的格子' },
+      {
+        // 窄的地方剛好放得下 9×5 的紙，再高只是留白
+        height: (w) => {
+          const most = Math.min(360, Math.round((w / 9) * 5 + 34));
+          return [Math.min(300, most), most];
+        },
+        label: '一張紙和上面的格子',
+      },
       (ctx, w, h) => {
         // 目錄裡的縮圖：紙放大置中，不然右邊空一塊
         if (out.thumb) {

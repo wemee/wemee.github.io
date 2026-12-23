@@ -31,6 +31,7 @@ export function fakeDom() {
   }
   Object.assign(globalThis, { ResizeObserver: Observer, IntersectionObserver: Observer });
   window.matchMedia ??= ((media: string) => ({ media, matches: false, addEventListener: noop, removeEventListener: noop })) as never;
+  Range.prototype.getClientRects = () => [] as never;
   Object.assign(Element.prototype, { setPointerCapture: noop, releasePointerCapture: noop, hasPointerCapture: () => true, animate: () => ({}) });
 }
 

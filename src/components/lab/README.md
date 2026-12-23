@@ -122,6 +122,6 @@ F.[[act]](x)                     pick('relu', ['relu', 'tanh'], { label })  兩�
 ## 交件前跑這兩個
 
 - `npx vitest run src/lib/lab`：`cells.test.ts` 會自動檢查你的新檔案（行數、句子長度、每個參數推到底、兩兩一起推）；自己的公式另外寫測試。
-- 開著 dev server 跑 `$W/bin/pw src/lib/lab/live/check-cells.mjs <port> <課程 id>…`（首頁那格的 id 是 `home`）。它在真的瀏覽器裡用滑鼠和觸控把每個黃字都操作一遍：觸控範圍、片段點掉再點回來、拖完這個拖那個、第一屏放不放得下。
+- 開著 dev server 跑 `$W/bin/pw src/lib/lab/live/check-cells.mjs <port> <課程 id>…`（首頁那格的 id 是 `home`）。它在真的瀏覽器裡用滑鼠和觸控把每個黃字都操作一遍：觸控範圍、片段點掉再點回來、拖完這個拖那個、刻度有沒有蓋到黃字、第一屏放不放得下（1280、1024、390 三種寬）。
 
 課文（`src/content/lab/<id>.md`）接在格子後面。frontmatter 的 `description` 會印成第一段，內文不要再講一次。

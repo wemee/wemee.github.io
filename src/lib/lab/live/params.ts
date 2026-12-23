@@ -19,7 +19,7 @@ interface Base<V> {
 
 export interface NumParam extends Base<number> {
   kind: 'num';
-  /** 由小到大的刻度。拖曳、鍵盤、滑軌都只認「第幾格」，所以對數或跳著走的值不用特別處理 */
+  /** 由小到大的刻度。拖曳、鍵盤、點一下都只認「第幾格」，所以對數或跳著走的值不用特別處理 */
   stops: number[];
   show: Show<number>;
 }

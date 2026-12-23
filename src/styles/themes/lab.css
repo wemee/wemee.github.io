@@ -116,13 +116,11 @@ body.lab {
 .slot.num { cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .slot.flag, .slot.pick, .slot.call { cursor: pointer; }
 /* 兩頭尖的：可以往左、可以往右 */
-.slot.num::before, .slot.num::after { content: ''; position: absolute; top: 0; bottom: 0; width: 7px; background: var(--touch); opacity: 0; }
-.slot.num::before { right: 100%; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
-.slot.num::after { left: 100%; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+.slot.num { isolation: isolate; }
+.slot.num::after { content: ''; position: absolute; z-index: -1; inset: 0 -7px; background: var(--touch); clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); opacity: 0; }
 /* data-near 是 mount.ts 給的：滑鼠現在按下去會算它的。觸控範圍在 live/hit.ts，不在這裡 */
 .slot:is([data-near], [data-lit], [data-held]):not(.sw), .slot.text:has(:is([data-near], [data-lit])), .code:not([data-hand]) .slot.num:focus-visible { background: var(--touch); color: var(--well); }
-:is(.slot.num:is([data-near], [data-lit], [data-held]), .code:not([data-hand]) .slot.num:focus-visible)::before,
-:is(.slot.num:is([data-near], [data-lit], [data-held]), .code:not([data-hand]) .slot.num:focus-visible)::after { opacity: 1; }
+.slot.num:is([data-near], [data-lit], [data-held])::after, .code:not([data-hand]) .slot.num:focus-visible::after { opacity: 1; }
 .slot:focus-visible, .slot:has(input:focus-visible) { outline: 2px solid var(--touch); outline-offset: 3px; }
 .slot.num:focus-visible, .code[data-hand] .slot:focus-visible { outline-color: transparent; }
 .cell[data-grabbing] { cursor: ew-resize; user-select: none; }
@@ -153,6 +151,8 @@ body.lab {
 
 /* 刻度與選單。刻度只給看，手指和滑鼠都穿過去 */
 .rail { position: absolute; z-index: 6; display: flex; align-items: center; gap: 16px; width: min(260px, calc(100vw - 24px)); height: 34px; padding: 0 18px 0 12px; background: var(--touch); color: var(--well); font: 800 18px/1 var(--mono); white-space: nowrap; pointer-events: none; }
+.rail[data-beside] { padding-left: 18px; }
+.rail[data-beside] b { display: none; }
 .track { position: relative; flex: 1; align-self: stretch; }
 .track::before { content: ''; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: currentColor; }
 .track i { position: absolute; top: 50%; width: 10px; height: 18px; translate: -50% -50%; background: currentColor; }
@@ -171,6 +171,8 @@ body.lab {
   .code { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* 1, 2 這種只有一個字寬的數字：撐開，兩個中心才離得夠遠 */
   .slot.num { min-width: 28px; text-align: center; }
+  /* 點到誰是 hit.ts 算的；這層只是讓元素本身也有一個手指大，輔助工具才量得到 */
+  .slot:is(.num, .flag, .pick, .call)::before { content: ''; position: absolute; inset: -9px -8px; }
   /* 上下兩行都有數字，行距拉到一個手指寬 */
   .ln:has(> .num) + .ln:has(> .num) { padding-top: calc(44px - 1lh); }
   .rail { height: 44px; font-size: 22px; }
@@ -226,7 +228,11 @@ body.lab {
 .say[data-on] code { font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) { .say[data-on] { animation: lab-found 0.3s; } }
 @keyframes lab-found { from { opacity: 0; translate: 0 5px; } }
-@media (max-width: 1180px) { .cell:not(.big) .say { min-height: 56px; } }
+/* 旁邊有檔案總管的小筆電：太長的註解會折行，把圖推出第一屏，收起來 */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .cell:not(.big) :is(.gap, .tail).far { display: none; }
+  .cell:not(.big) .gap { width: 2ch; }
+}
 .note { max-width: 58em; margin-top: 14px; font-size: 13px; line-height: 1.75; color: var(--dim); }
 
 /* ---------------- 課文 ---------------- */
@@ -305,7 +311,7 @@ body.lab {
   .cell-out { margin-top: 8px; }
   /* Out[3]: 後面直接接那句話，不要自己佔一行 */
   .cell-out > .prompt { float: left; margin-right: 10px; line-height: 26px; }
-  .say, .cell:not(.big) .say { min-height: 52px; margin-bottom: 8px; font-size: 16px; line-height: 26px; }
+  .say { min-height: 52px; margin-bottom: 8px; font-size: 16px; line-height: 26px; }
   .out-wrap { clear: both; }
   .gap { width: 1ch; }
   .gap.far, .tail.far { display: none; }
