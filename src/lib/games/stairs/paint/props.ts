@@ -158,17 +158,21 @@ export function fan(p: Pen, x: number, y: number, c = '#7fb7b0') {
 }
 
 /** 貼在牆上的手寫告示 */
+export const paperSize = (lines: string[], size: number) => ({
+  w: Math.max(...lines.map((l) => [...l].length)) * size * 1.02 + 18,
+  h: lines.length * size * 1.32 + 14,
+});
+
+/** 貼在牆上的一張紙。x 是中間，y 是上緣 */
 export function notice(p: Pen, x: number, y: number, lines: string[], o: { paper?: string; ink?: string; angle?: number; size?: number } = {}) {
   const { paper = '#fffbe9', ink = '#b3271a', angle = -0.03, size = 13 } = o;
-  const w = Math.max(...lines.map((l) => [...l].length)) * size * 1.02 + 18;
-  const h = lines.length * size * 1.32 + 14;
+  const { w, h } = paperSize(lines, size);
   p.at(x, y, () => {
     p.box(-w / 2 + 2, 3, w, h, 'rgba(40,25,50,.22)').box(-w / 2, 0, w, h, paper);
     p.poly('rgba(120,90,60,.10)', w / 2, h, w / 2 - 13, h, w / 2, h - 13);
     p.box(-15, -4, 30, 9, 'rgba(230,205,130,.75)');
     lines.forEach((l, i) => p.text(l, 0, 13 + size * 0.3 + i * size * 1.32, size, ink, { font: HAND }));
   }, { angle });
-  return h;
 }
 
 /** 房間的燈光：先壓暗四周，再從燈的位置亮起來 */

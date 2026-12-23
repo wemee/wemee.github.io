@@ -1,7 +1,7 @@
 /** 頁面這一層：按鍵、手指、對講機面板、拾獲單。遊戲本身在 ../StairsGame */
 import { best, createKeys, debug, mountMuteButton, read, share } from '@/lib/kit';
 import { StairsGame, type Result, type State } from '../StairsGame';
-import { address, parseNo, randomNo, storeyName, storeyOf } from './building';
+import { HELL, address, parseNo, randomNo, storeyName, storeyOf } from './building';
 import { mountMonitors } from './monitors';
 import type { Dir } from './StairwellCore';
 
@@ -56,7 +56,9 @@ export function mountStairs(root: HTMLElement): void {
     put('place', result.storey >= PLACES.length ? `${where}，半夜的` : where);
     put('why', CAUSES[result.cause]);
     put('when', `第 ${Math.floor(result.seconds)} 秒`);
-    put('trash', result.delivered ? '倒掉了，十八樓收的' : '還在手上');
+    put('trash', !result.delivered ? '還在手上' : result.storey === HELL ? '沒有，就停在十八樓' : `${storeyName(result.storey)}，${$('place').textContent}`);
+    put('serial', `No. ${result.no}`);
+    card.classList.toggle('delivered', result.delivered);
     put('owner', address(result.no));
     put('close', result.close ? `${result.close} 次，最近離玻璃 ${result.nearest} 公分` : '沒有，都很保守');
     const d = result.storey - result.chang.storey;

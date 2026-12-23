@@ -4,7 +4,7 @@
  * 不是因為規則對她比較兇。
  */
 import { createRng, type Rng } from '@/lib/kit/rng';
-import { boardX, type Board } from './building';
+import { SHAFT, boardX, type Board } from './building';
 import { BODY, FIELD, GLASS, StairwellCore, advance, cloneRunner, scrollSpeed, type Dir, type Runner } from './StairwellCore';
 
 export interface Habits {
@@ -28,6 +28,8 @@ interface Plan {
 }
 
 const HORIZON = 110;
+/** 踏板離牆比這近，那一邊就擠不過去 */
+const EDGE = 22;
 
 export class Neighbor {
   private plan: Plan = { wait: 0, side: 1, target: null };
@@ -68,12 +70,16 @@ export class Neighbor {
     const targets: Board[] = [];
     for (let n = from; n < from + habits.foresight; n++) targets.push(...building.row(Math.max(n, 0)));
 
-    if (you.on && rng.chance(habits.careless)) {
+    let sides: Dir[] = [0];
+    if (you.on) {
       const left = boardX(you.on, core.t);
-      return { wait: 0, side: you.x - left < you.on.width / 2 ? -1 : 1, target: targets[0] };
+      const right = left + you.on.width;
+      const near: Dir = you.x - left < right - you.x ? -1 : 1;
+      // 貼著牆的那一邊下不去，再粗心也看得出來
+      const open = ([near, -near] as Dir[]).filter((side) => (side < 0 ? left > EDGE : right < SHAFT - EDGE));
+      if (rng.chance(habits.careless)) return { wait: 0, side: open[0], target: targets[0] };
+      sides = open;
     }
-
-    const sides: Dir[] = you.on ? [-1, 1] : [0];
     const waits = you.on && you.on.kind !== 'box' ? [0, 24, 60] : [0];
     let best: Plan = { wait: 0, side: 1, target: targets[0] };
     let bestScore = -Infinity;

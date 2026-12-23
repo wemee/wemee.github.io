@@ -120,6 +120,11 @@ export const sfx = {
     sound.thud({ freq: 90, gain: 0.7, delay: 0.62 });
     sound.chord(['A4', 'C#5', 'E5', 'A5', 'C#6'], { strum: 0.07, delay: 0.72, release: 0.8, gain: 0.5, type: 'triangle' });
   },
+  /** 收據蓋章，跟著畫面慢半拍 */
+  stamp() {
+    sound.thud({ freq: 105, gain: 0.8, delay: 0.62 });
+    sound.noise({ release: 0.07, gain: 0.3, delay: 0.62, filter: { freq: 1300, to: 300 } });
+  },
   rewind: () => sound.noise({ attack: 0.05, release: 0.5, gain: 0.16, filter: { type: 'bandpass', freq: 400, to: 3000, q: 2 } }),
 };
 

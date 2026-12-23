@@ -1,5 +1,18 @@
 import type { Pen } from './pen';
 
+/** 貼在樓梯間牆上的告示。每一幀畫，才能蓋在車位的鐵鍊上面、又在踏板和人的後面 */
+export interface WallNote {
+  x: number;
+  y: number;
+  lines: string[];
+  /** 倒過來貼 */
+  flip?: boolean;
+  /** 管委會的綠底招牌，不是手寫的紙 */
+  sign?: boolean;
+  /** 手機看不到兩邊房間，換個地方貼 */
+  narrow?: { x: number; y: number };
+}
+
 export type Outside = 'dusk' | 'late' | 'street' | 'earth' | 'sea' | 'deep' | 'space' | 'none';
 
 /**
@@ -14,5 +27,6 @@ export interface StoreyArt {
   left?(p: Pen): void;
   right?(p: Pen): void;
   wide?(p: Pen): void;
+  note?: WallNote;
   live?(p: Pen, t: number, near: number, look: { x: number; y: number }): void;
 }

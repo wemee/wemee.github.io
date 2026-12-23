@@ -100,11 +100,15 @@ function treadmill(p: Pen, x: number, y: number, w: number, dir: number, t: numb
   p.box(x + 8, y + 12.5, w - 16, 2, '#8f9a95', 1).disc(x + 8, y + 9, 4, '#8f9a95').disc(x + w - 8, y + 9, 4, '#8f9a95');
 }
 
-/** 機械車位的鋼板，鏈條從上面吊著 */
-function lift(p: Pen, x: number, y: number, w: number) {
+/** 吊著車位的鏈條，要比牆上的告示先畫 */
+export function chains(p: Pen, x: number, y: number, w: number): void {
   for (const cx of [x + 9, x + w - 9]) {
     for (let i = 0; i < 9; i++) p.ring(cx, y - 8 - i * 9, 2.4, alpha('#3a3448', 0.75 - i * 0.08), 1.8, 4.2);
   }
+}
+
+/** 機械車位的鋼板 */
+function lift(p: Pen, x: number, y: number, w: number) {
   shadow(p, x, y, w, 14);
   p.box(x - 2, y - 2, w + 4, 17, INK, 3).box(x, y, w, 13, '#5f7f8f', 1.5).box(x, y, w, 4, '#dfe9ea', 1);
   p.clip(x, y + 5, w, 8, () => {
@@ -166,10 +170,17 @@ export function ceiling(p: Pen, bottom: number, top: number, t: number, rumble: 
   const shiver = rumble ? Math.sin(t * 2.4) * rumble * 1.8 : 0;
   p.clip(0, top, 400, bottom - top + GLASS + 20, () => {
     p.g.translate(shiver, 0);
-    p.box(-8, top, 416, bottom - top, '#b9aca3');
+    p.box(-8, top, 416, bottom - top, p.fade(bottom - 260, bottom, '#cfc4b8', '#ad9f98'));
+    // 模板灌出來的水泥，一截一截的接縫
+    for (let y = bottom - 108; y > top; y -= 92) p.line('rgba(80,66,84,.35)', 2, 0, y, 400, y);
     for (let i = 0; i < 40; i++) {
       const y = bottom - 9 - noise(i + 40) * 130;
       if (y > top) p.disc(noise(i) * 400, y, 1 + noise(i + 7) * 2.4, i % 2 ? '#75687a' : '#d8cdbd');
+    }
+    // 噴在水泥上的字，砸得夠深才看得到
+    if (bottom - top > 110) {
+      p.text('頭別碰到玻璃', 200, bottom - 62, 27, '#8a2318').text('樓上又在跳了', 200, bottom - 152, 50, '#8a2318');
+      for (const s of [-1, 1]) p.poly('#8a2318', 200 + s * 118, bottom - 76, 200 + s * 142, bottom - 76, 200 + s * 130, bottom - 50);
     }
     // 砸太多次裂掉的地方
     for (const [x, y] of [[70, 34], [230, 60], [330, 26]]) if (bottom - y > top) p.line('#5f5365', 1.6, x, bottom - y, x + 9, bottom - y + 10, x + 4, bottom - y + 17, x + 16, bottom - 6);
@@ -186,6 +197,7 @@ export function ceiling(p: Pen, bottom: number, top: number, t: number, rumble: 
       const glint = Math.max(0, Math.sin(t * 0.05 + i * 1.7) - 0.8) * 5;
       if (glint > 0) p.g.save(), (p.g.globalAlpha *= Math.min(glint, 1)), p.poly('#ffffff', x, bottom + h * 0.3 - 7, x + 1.6, bottom + h * 0.3 - 1.6, x + 7, bottom + h * 0.3, x + 1.6, bottom + h * 0.3 + 1.6, x, bottom + h * 0.3 + 7, x - 1.6, bottom + h * 0.3 + 1.6, x - 7, bottom + h * 0.3, x - 1.6, bottom + h * 0.3 - 1.6), p.g.restore();
     }
+    p.line(INK, 5, 1, top, 1, bottom).line(INK, 5, 399, top, 399, bottom);
     // 糊玻璃的水泥，一坨一坨
     let lumps = `M0 ${bottom - 3}`;
     for (let i = 0; i < 25; i++) {

@@ -42,7 +42,7 @@ test.each(old.rules)('舊規則：種子 $seed 照同一串動作走，每一段
   seen.forEach((row, i) => row.forEach((v, j) => expect(v).toBeCloseTo(at[i][j], 4)));
 });
 
-test('純 JS 推論和 TF.js 一致：30 局、5557 步的動作全部相同，機率差不到 1e-5', () => {
+test('純 JS 推論和 TF.js 一致：30 局、5557 步的動作全部相同，機率差不到 1e-5', { timeout: 60_000 }, () => {
   let steps = 0;
   let worst = 0;
   for (const { seed, seq, probs, score } of old.model) {

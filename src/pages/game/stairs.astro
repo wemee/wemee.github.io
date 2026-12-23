@@ -57,8 +57,32 @@ const rows = [
       </div>
 
       <div class="card" data-card hidden role="dialog" aria-label="結果">
-        <p class="notice">拾獲公告</p>
-        <div class="what">
+        <p class="notice"><span class="lost">拾獲公告</span><span class="done">垃圾清運收據</span><small class="done" data-serial></small></p>
+        {/* 有倒掉的那一張：垃圾車、金額欄寫「倒掉了」、蓋章 */}
+        <div class="paid done">
+          <svg viewBox="0 0 340 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <rect width="340" height="112" fill="#7d1a1c" />
+            <path d="M0 112V74Q12 66 18 40Q30 58 34 78Q44 62 46 30Q62 52 66 80Q76 66 82 48Q92 62 98 84L112 112ZM236 112L250 82Q258 70 262 46Q276 62 280 84Q290 60 292 28Q308 52 312 80Q322 66 326 50Q336 62 340 74V112Z" fill="#f0761f" />
+            <path d="M0 112V94Q10 88 16 70Q26 84 30 98Q42 84 44 64Q56 82 60 100Q72 90 78 78L92 112ZM250 112L262 96Q270 84 274 72Q284 88 288 100Q298 84 302 62Q314 84 318 98Q330 88 340 90V112Z" fill="#ffb63d" />
+            <path d="M0 105H340V112H0Z" fill="#2a0f1c" />
+            <path d="M30 62C48 14 82 8 104 34" fill="none" stroke="#fffbe9" stroke-width="2.6" stroke-dasharray="2 7" stroke-linecap="round" />
+            <g stroke="#1d1829" stroke-width="3" stroke-linejoin="round">
+              <path d="M122 32H226V94H122Z" fill="#f2b81d" />
+              <path d="M122 34L100 44V88H122Z" fill="#c98f12" />
+              <path d="M226 42H252Q262 42 266 54L274 72V94H226Z" fill="#fffbe9" />
+              <path d="M234 50H252Q257 50 260 58L265 70H234Z" fill="#35506e" />
+              <path d="M200 32V22L214 16V32Z" fill="#d9d3c4" />
+              <path d="M100 62C93 44 97 40 102 36L99 30L105 32L111 29L109 36C116 40 118 46 112 60Z" transform="rotate(-24 105 46)" fill="#ff9db5" />
+            </g>
+            <path d="M124 76H225V83H124ZM227 84H273V90H227Z" fill="#23754b" />
+            <g fill="#1d1829"><circle cx="146" cy="96" r="12" /><circle cx="174" cy="96" r="12" /><circle cx="250" cy="96" r="12" /></g>
+            <g fill="#aab1b8"><circle cx="146" cy="96" r="4.6" /><circle cx="174" cy="96" r="4.6" /><circle cx="250" cy="96" r="4.6" /></g>
+            <text x="174" y="62" text-anchor="middle" font-size="18" font-weight="900" fill="#1d1829">垃圾不落地</text>
+          </svg>
+          <p><b>倒掉了</b><span>粉紅色一包，十八樓代收</span></p>
+          <span class="stamp" aria-hidden="true"><small>十八樓管委會</small>收訖</span>
+        </div>
+        <div class="what lost">
           <svg viewBox="0 0 120 76" aria-hidden="true">
             <path d="M14 58C4 46 12 34 30 36L82 40C104 40 116 50 110 60C104 70 88 68 70 67L30 66C22 66 18 63 14 58Z" fill="#fff" stroke="#1d1829" stroke-width="5" />
             <path d="M34 63L94 65" stroke="#c9d3df" stroke-width="4" stroke-linecap="round" />
@@ -68,9 +92,9 @@ const rows = [
           <p><b data-where>B7</b><span>撿到藍白拖一隻<br /><i data-place></i></span></p>
         </div>
         <dl>
-          <div><dt>失主</dt><dd><span data-owner></span> 頂樓</dd></div>
-          <div><dt>怎麼掉的</dt><dd><span data-why></span>，<span class="nb" data-when></span></dd></div>
-          <div><dt>垃圾</dt><dd data-trash></dd></div>
+          <div><dt><span class="lost">失主</span><span class="done">倒的人</span></dt><dd><span data-owner></span> 頂樓</dd></div>
+          <div><dt><span class="lost">怎麼掉的</span><span class="done">後來</span></dt><dd><span data-why></span>，<span class="nb" data-when></span></dd></div>
+          <div><dt><span class="lost">垃圾</span><span class="done">還跑到</span></dt><dd data-trash></dd></div>
           <div><dt>好險</dt><dd data-close></dd></div>
           <div><dt>張太太</dt><dd data-chang></dd></div>
           <div class="top"><dt>你最深</dt><dd data-best></dd></div>
@@ -184,9 +208,10 @@ const rows = [
 
   /* 換你倒垃圾：用兩條鐵鍊吊在樓梯間裡的牌子 */
   .call {
+    z-index: 2;
     position: absolute;
     left: 50%;
-    bottom: calc(var(--panel) + clamp(12px, 4svh, 34px));
+    bottom: calc(var(--panel) + clamp(10px, 2svh, 24px));
     display: grid;
     justify-items: center;
     gap: 12px;
@@ -289,6 +314,7 @@ const rows = [
   .mute[aria-pressed='true'] { background: #a92618; }
   .pause { grid-area: pause; }
   .pad { display: none; }
+  .stage[data-state='demo'] .pad { visibility: hidden; }
   /* 電梯那種圓鈕。整個半邊都按得到，不用瞄準 */
   .pad span { display: grid; place-items: center; }
   .pad svg {
@@ -340,6 +366,40 @@ const rows = [
   dd { font-family: var(--hand); font-size: 18px; line-height: 1.35; }
   .record .top { background: var(--yellow); border-top-color: transparent; box-shadow: 0 0 0 5px var(--yellow); }
   .nb { white-space: nowrap; }
+
+  /* 倒掉了的那一張：綠色收據，不是紅色公告 */
+  .card:not(.delivered) .done, .delivered .lost { display: none; }
+  .delivered { background: #f3f8e4; }
+  .delivered::before { content: ''; position: absolute; inset: 5px; border: 2px solid #23754b; pointer-events: none; }
+  .delivered .notice { display: flex; align-items: baseline; justify-content: space-between; background: #1f6b44; letter-spacing: 0.2em; }
+  .notice small { font: 700 15px/1.3 var(--sign); letter-spacing: 0.06em; }
+  .paid { position: relative; margin: -12px -22px 0; }
+  .paid svg { display: block; width: 100%; border-bottom: 4px solid var(--ink); }
+  .paid text { font-family: var(--sign); }
+  .paid p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 6px 22px 0; font: 400 18px/1.35 var(--hand); }
+  .paid b { flex-basis: 100%; font: 900 50px/1.12 var(--sign); color: #b81f10; }
+  .delivered dl { margin-top: 8px; }
+  .delivered dl div { border-top: 1.5px solid #9cc4a4; }
+  .stamp {
+    position: absolute;
+    right: 20px;
+    bottom: -10px;
+    display: grid;
+    place-content: center;
+    width: 106px;
+    height: 106px;
+    border: 5px solid #cf2413;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 3px #f3f8e4, inset 0 0 0 5px #cf2413;
+    color: #cf2413;
+    font: 900 34px/1.05 var(--sign);
+    text-align: center;
+    rotate: -15deg;
+    mix-blend-mode: multiply;
+    animation: stamp 0.24s 0.42s cubic-bezier(0.5, 0, 0.9, 0.5) backwards;
+  }
+  .stamp small { display: block; margin-bottom: 3px; font-size: 13px; }
+  @keyframes stamp { from { opacity: 0; scale: 2.4; } }
   .again { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; min-height: 58px; border: 4px solid var(--ink); background: var(--yellow); font: 900 24px/1 var(--sign); }
   .again:hover { background: #ffd54d; }
   .again kbd { padding: 5px 8px; border: 2px solid var(--ink); background: var(--paper); font: 700 13px/1 var(--shell-sans); }
@@ -370,18 +430,32 @@ const rows = [
     .pad span { container-type: size; }
     .pad svg { width: min(136px, 96cqh); height: min(136px, 96cqh); padding: min(26px, 18cqh); }
     .go strong { font-size: 37px; }
+    /* 第一塊踏板和「好險」在畫面中間偏下，牌子不能擋住：連結收進還用不到的按鈕區 */
+    .call { display: block; bottom: calc(var(--panel) + 8px); }
+    .call a { position: absolute; left: 50%; bottom: calc(-1 * var(--panel) + 8px); transform: translateX(-50%); white-space: nowrap; }
     .card { padding: 14px 18px 16px; max-height: calc(100% - var(--shell-bar-h) - 16px); top: calc(var(--shell-bar-h) + (100% - var(--shell-bar-h)) / 2); }
     .notice { margin: -14px -18px 10px; }
+    .paid { margin: -10px -18px 0; }
+    .paid p { padding-inline: 18px; }
   }
   @media (max-aspect-ratio: 11/8) and (min-width: 600px) { .stage { --panel: 196px; } }
+  /* 長的手機：操作台夠高，牌子整塊放到大拇指那裡，按完底下就是左右鍵 */
+  @media (max-aspect-ratio: 47/100) and (max-width: 599px) {
+    .call { bottom: 16px; }
+    .call .go { padding: 8px 14px 9px; }
+    .go::before, .go::after { display: none; }
+    .call a { bottom: calc(var(--panel) - 6px); }
+  }
   @media (max-width: 760px) and (max-height: 720px) and (max-aspect-ratio: 11/8) {
-    .call { gap: 7px; bottom: calc(var(--panel) + 8px); }
     .go { padding: 7px 12px 10px; box-shadow: 0 5px 0 var(--ink); }
     .go small { display: none; }
     .go strong { margin: 0 0 3px; font-size: 32px; }
-    .call a { padding: 9px 14px; }
     .card { padding-bottom: 12px; }
     .what b { font-size: 44px; }
+    .paid svg { height: 84px; }
+    .paid b { font-size: 40px; }
+    .stamp { width: 88px; height: 88px; font-size: 28px; }
+    .stamp small { font-size: 11px; }
     dl { margin: 8px 0 10px; }
     dl div { padding: 3px 0; }
   }
@@ -395,14 +469,22 @@ const rows = [
     .bells { gap: 4px; }
     .bells i { width: 15px; height: 15px; }
     .phone button { width: 44px; height: 44px; }
-    .call { gap: 4px; bottom: 8px; width: 300px; }
+    /* 樓梯間太窄，牌子放到右邊房間，才看得到張太太 */
+    .call { gap: 4px; bottom: 8px; left: auto; right: 10px; width: min(300px, 50vw - 28vh - 24px); transform: none; }
+    .go .keys, .go .touch { font-size: 13px; }
     .go { padding: 5px 12px 8px; box-shadow: 0 4px 0 var(--ink); }
     .go small { display: none; }
     .go strong { font-size: 27px; margin: 0; }
     .call a { padding: 11px 14px; }
     .card { display: grid; grid-template: 'notice notice' auto 'what list' auto 'again list' auto 'more list' 1fr / 1fr 1.12fr; column-gap: 24px; width: min(700px, 100% - 28px); max-height: calc(100% - var(--shell-bar-h) - 10px); padding-bottom: 14px; }
     .notice { grid-area: notice; padding-block: 3px; font-size: 18px; }
-    .what { grid-area: what; }
+    .what, .paid { grid-area: what; }
+    .paid { margin: -4px 0 0; }
+    .paid svg { height: 84px; border: 3px solid var(--ink); }
+    .paid p { padding: 2px 0 0; }
+    .paid b { font-size: 38px; }
+    .stamp { right: 0; bottom: -4px; width: 88px; height: 88px; font-size: 28px; }
+    .stamp small { font-size: 11px; }
     .what b { font-size: 42px; }
     .what svg { width: 84px; }
     dl { grid-area: list; margin: 0; }
@@ -473,6 +555,6 @@ const rows = [
     .read a { display: block; margin-left: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .go svg, .bells, .bells .on, .card { animation: none !important; }
+    .go svg, .bells, .bells .on, .card, .stamp { animation: none !important; }
   }
 </style>

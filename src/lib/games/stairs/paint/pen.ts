@@ -189,4 +189,9 @@ export const mix = (a: string, b: string, t: number): string => {
   const [x, y] = [rgb(a), rgb(b)];
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 };
+/** 兩個顏色相乘，和畫布的 multiply 一樣 */
+export const multiply = (a: string, b: string): string => {
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round((v * y[i]) / 255).toString(16).padStart(2, '0')).join('')}`;
+};
 export const alpha = (c: string, a: number): string => `rgba(${rgb(c).join(',')},${a})`;

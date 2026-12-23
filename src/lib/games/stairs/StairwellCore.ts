@@ -5,14 +5,13 @@
  * 鏡頭只看時間往下捲，和人做了什麼無關：兩個 core 用同一棟樓、同步走，畫面永遠對得上。
  */
 import { GameCore, type StepResult } from '../core/GameCore';
-import { GAP, SHAFT, boardX, boardY, createBuilding, storeyOf, type Board, type Building } from './building';
+import { BODY, CAM_START, GAP, GLASS, HELL, OPENING, SHAFT, boardX, boardY, createBuilding, storeyOf, type Board, type Building } from './building';
+
+export { BODY, CAM_START, GLASS };
 
 /** 看得到的高度：上面是玻璃，下面是掉出去 */
 export const FIELD = 600;
-/** 玻璃尖從天花板往下伸多少 */
-export const GLASS = 28;
 export const MAX_HP = 10;
-export const BODY = 42;
 /** 身體半寬（撞牆用）與腳的半寬（踩不踩得到用） */
 const HALF = 13;
 const FOOT = 9;
@@ -32,7 +31,7 @@ export const CLOSE = 34;
 export const DAMAGE = { glass: 4, cactus: 3, fall: 5 } as const;
 export type Cause = keyof typeof DAMAGE;
 
-const SCROLL_START = 1.2;
+const SCROLL_START = 1.22;
 const SCROLL_GROWTH = 1.105;
 const SCROLL_MAX = 4.2;
 /** 遮雨棚把人彈多高 */
@@ -80,13 +79,10 @@ export interface StairwellState extends Runner {
   storey: number;
 }
 
-/** 開場鏡頭的位置：頂樓地板在畫面中間偏下 */
-export const CAM_START = boardY(0) - 330;
-
-/** 鏡頭每步往下多少。開頭先慢慢起步，讓人看清楚 */
+/** 鏡頭每步往下多少。開場那一砸收回去才開始動，再慢慢起步 */
 export function scrollSpeed(cam: number, t: number): number {
   const rows = Math.max(0, (cam - CAM_START) / GAP);
-  return Math.min(SCROLL_START * SCROLL_GROWTH ** (rows / 10), SCROLL_MAX) * Math.min(1, 0.2 + t / 100);
+  return Math.min(SCROLL_START * SCROLL_GROWTH ** (rows / 10), SCROLL_MAX) * Math.min(Math.max((t - OPENING.at - OPENING.hold) / 90, 0), 1);
 }
 
 export const createRunner = (): Runner => ({
@@ -219,6 +215,8 @@ function land(r: Runner, board: Board, hurt: (cause: Cause) => void, emit?: (eve
   if (fresh && board.kind !== 'cactus') heal = 1;
   if (close) heal++;
   r.hp = Math.min(MAX_HP, r.hp + heal);
+  // 垃圾倒掉了，一身輕：不要讓人在慶祝的時候死掉
+  if (before < HELL && storeyOf(r.deepest) >= HELL) r.hp = MAX_HP;
   emit?.({ type: 'land', board, speed, fresh, heal });
   if (close) emit?.({ type: 'close', distance: r.nearest });
   if (storeyOf(r.deepest) > before) emit?.({ type: 'storey', storey: storeyOf(r.deepest) });
@@ -276,10 +274,10 @@ export class StairwellCore extends GameCore<StairwellState, Dir> {
     };
   }
 
-  /** 人死了鏡頭還要繼續走時用（看張太太跑完） */
-  scroll(): void {
+  /** 人出局之後鏡頭自己往下走。pace 是 1 的時候，和還活著的人走的 step() 完全同步 */
+  scroll(pace = 1): void {
     this.t++;
-    this.cam += scrollSpeed(this.cam, this.t);
+    this.cam += scrollSpeed(this.cam, this.t) * pace;
   }
 
   get storey(): number {

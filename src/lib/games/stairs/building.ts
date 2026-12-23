@@ -60,14 +60,29 @@ export function boardX(board: Board, t: number): number {
   return board.x + board.dir * (eased - 0.5) * LIFT_TRAVEL;
 }
 
-/** 樓上鄰居跺腳：天花板往下砸一截再慢慢收回去。at 是開始砸的那一步 */
+/** 身高（判定用） */
+export const BODY = 42;
+/** 玻璃尖從天花板往下伸多少 */
+export const GLASS = 28;
+/** 開場鏡頭的位置：頂樓地板在畫面中間偏下 */
+export const CAM_START = ROOF_Y - 330;
+
+/** 樓上鄰居跺腳：天花板往下砸一截，停一下，再慢慢收回去。at 是開始砸的那一步 */
 export interface Stomp {
   at: number;
   depth: number;
+  hold: number;
 }
+/**
+ * 一開場就砸一次：這時候跑再快的人也還在頂樓，玻璃停在頭頂上一點點，誰都不會受傷。
+ * 「上面會壓下來，往下才活得了」不用寫說明，第一次好險也不用等。
+ */
+export const OPENING = { at: 26, hold: 66 };
+/** 第二次砸到底的時候，玻璃停在第 6 塊踏板的人頭上，那是新手第十秒最常站的地方（掃過各種時間與深度，這組最常擦到頭） */
+const SECOND = { at: 600, depth: 118 };
 /** 砸之前先震這麼多步，讓人來得及跑 */
 export const STOMP_WARN = 66;
-const STOMP_DROP = 7;
+export const STOMP_DROP = 7;
 const STOMP_HOLD = 26;
 const STOMP_RISE = 100;
 
@@ -125,6 +140,8 @@ export function createBuilding(seed: number): Building {
     // 上一塊的左右緣往外各 MAX_REACH，新的一塊至少要有一邊伸進這個範圍
     const from = Math.max(above.x - MAX_REACH - width, 6);
     const to = Math.min(above.x + above.width + MAX_REACH, SHAFT - 6 - width);
+    // 第一塊就在樓梯口正下方：手指一直壓著往右衝的人也接得到，不會一開場就摔到遮雨棚
+    if (row === 1) return [make(row, 'step', rng.range(234, 246), 118)];
     let x = rng.range(from, to);
     // 正下方完全蓋住的話，踩空也是走路，沒有驚險；抽到就換一次
     const covered = Math.min(x + width, above.x + above.width) - Math.max(x, above.x);
@@ -152,10 +169,16 @@ export function createBuilding(seed: number): Building {
   const stomp = (n: number): Stomp => {
     while (stomps.length <= n) {
       const k = stomps.length;
-      const rest = beat.range(8.5, 13) * Math.max(0.55, 1 - k * 0.05) * 60;
+      if (k === 0) {
+        const gap = Math.round(beat.range(17, 29));
+        stomps.push({ ...OPENING, depth: ROOF_Y - BODY - GLASS - CAM_START - gap });
+        continue;
+      }
+      const rest = beat.range(8.5, 13) * Math.max(0.55, 1.05 - k * 0.05) * 60;
       stomps.push({
-        at: k === 0 ? 60 * 7 : Math.round(stomps[k - 1].at + rest),
-        depth: Math.min(84 + k * 8, 150),
+        at: k === 1 ? SECOND.at : Math.round(stomps[k - 1].at + rest),
+        depth: Math.min(SECOND.depth + (k - 1) * 8, 150),
+        hold: STOMP_HOLD,
       });
     }
     return stomps[n];
@@ -163,7 +186,7 @@ export function createBuilding(seed: number): Building {
   /** 第 t 步輪到哪一次（包含還沒砸、正在搖的那一次） */
   const current = (t: number): Stomp => {
     let n = 0;
-    while (t >= stomp(n).at + STOMP_DROP + STOMP_HOLD + STOMP_RISE) n++;
+    while (t >= stomp(n).at + STOMP_DROP + stomp(n).hold + STOMP_RISE) n++;
     return stomp(n);
   };
 
@@ -175,17 +198,18 @@ export function createBuilding(seed: number): Building {
     },
     stomp,
     sag(t) {
-      const { at, depth } = current(t);
+      const { at, depth, hold } = current(t);
       const p = t - at;
       if (p <= 0) return 0;
       if (p < STOMP_DROP) return depth * (p / STOMP_DROP) ** 2;
-      if (p < STOMP_DROP + STOMP_HOLD) return depth;
-      const back = (p - STOMP_DROP - STOMP_HOLD) / STOMP_RISE;
+      if (p < STOMP_DROP + hold) return depth;
+      const back = (p - STOMP_DROP - hold) / STOMP_RISE;
       return depth * (1 - back * back * (3 - 2 * back));
     },
     rumble(t) {
-      const left = current(t).at - t;
-      return left > 0 && left <= STOMP_WARN ? 1 - left / STOMP_WARN : 0;
+      const { at } = current(t);
+      const warn = Math.min(STOMP_WARN, at);
+      return t < at && t > at - warn ? 1 - (at - t) / warn : 0;
     },
   };
 }

@@ -3,11 +3,12 @@
  * DOM（對講機、拾獲單、按鈕）由頁面負責，這裡只透過 StairsUi 告訴它發生了什麼。
  */
 import { clamp, createLoop, createParticles, createShake, createSpring, damp, ease, fitCanvas, lerp, reducedMotion, type FittedCanvas, type Loop } from '@/lib/kit';
-import { HELL, SHAFT, STOREY, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
+import { BODY, GAP, GLASS, HELL, OPENING, SHAFT, STOREY, STOMP_DROP, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
 import { CAM_START, CLOSE, FIELD, StairwellCore, type Cause, type Dir, type StairwellEvent } from './stairs/StairwellCore';
 import { Neighbor } from './stairs/neighbor';
-import { HAND, INK, Pen, SIGN } from './stairs/paint/pen';
 import { drawFrame, type Figure, type Mark, type Pop } from './stairs/paint/frame';
+import { between, boardRect, clearX, shoutX } from './stairs/paint/notes';
+import { HAND, INK, Pen, SIGN } from './stairs/paint/pen';
 import { Backdrop, type View } from './stairs/paint/scene';
 import * as is from './stairs/paint/props';
 import { enterRoom, sfx, truck } from './stairs/sounds';
@@ -44,6 +45,8 @@ interface FlyingPop extends Omit<Pop, 'age'> {
   born: number;
   life: number;
 }
+
+const centimetres = (distance: number) => Math.max(1, Math.round(distance));
 
 /** 一個人在畫面上的樣子：把 core 的位置補成會喘氣、會晃垃圾袋的人 */
 class Body {
@@ -132,6 +135,10 @@ export class StairsGame {
   private wait = 0;
   private rewindFrom = CAM_START;
   private hold = 0;
+  /** 出局在第幾步，0 是還沒 */
+  private endedAt = 0;
+  /** 出局之後鏡頭的速度 */
+  private pace = 1;
 
   private slow = 0;
   private flash = 0;
@@ -233,8 +240,9 @@ export class StairsGame {
     this.me = new Body(this.core);
     this.her = new Body(this.chang);
     this.cam = this.camBefore = CAM_START;
-    this.wait = this.slow = this.flash = this.spot = this.closeCount = this.net.hit = 0;
-    this.hold = 1.8;
+    this.wait = this.slow = this.flash = this.spot = this.closeCount = this.net.hit = this.endedAt = 0;
+    this.pace = 1;
+    this.hold = 1.3;
     this.nearest = Infinity;
     this.passed = this.delivered = false;
     this.toss = null;
@@ -246,6 +254,16 @@ export class StairsGame {
     this.hudKey = '';
     this.set(state);
     this.hud();
+  }
+
+  /** 自己先演的時候 */
+  private get demo() {
+    return this.state === 'demo' || (this.state === 'rewind' && this.after === 'demo');
+  }
+
+  /** 鏡頭跟著誰。換手之後一直是你，出局了也是，不管張太太在哪裡 */
+  private get star(): Body {
+    return this.demo ? this.her : this.me;
   }
 
   // ── 每一步 ──
@@ -274,7 +292,12 @@ export class StairsGame {
       for (const event of this.core.events) this.happened(event);
       this.me.update(dt, this.dir);
       this.beat();
-    } else if (this.state !== 'demo') this.me.update(dt, 0);
+    } else if (this.state !== 'demo') {
+      this.me.update(dt, 0);
+      // 樓不會因為你出局就停。張太太也出局之後放慢，讓人好好看單子
+      this.pace = damp(this.pace, this.chang.you.dead ? (reducedMotion() ? 0 : 0.3) : 1, 1.2, dt);
+      this.core.scroll(this.pace);
+    }
 
     // 剛打開網頁的時候先站一下，讓人看清楚招牌
     if (this.state === 'demo' && this.hold > 0) {
@@ -288,12 +311,14 @@ export class StairsGame {
     if (alive) this.chang.step(dir);
     this.her.update(dt, dir);
     for (const event of alive ? this.chang.events : []) this.gossip(event);
+    if (this.state === 'demo' && alive) this.beat();
 
-    this.cam = this.state === 'play' ? this.core.cam : this.chang.cam;
+    this.cam = this.star.core.cam;
 
     if (this.state === 'falling' && (this.wait += dt) > 0.75) {
       this.set('over');
       this.ui.over(this.result());
+      if (this.delivered) sfx.stamp();
     }
     if (this.state === 'demo' && !alive && (this.wait += dt) > 1.6) {
       this.after = 'demo';
@@ -307,21 +332,45 @@ export class StairsGame {
     return board.kind === 'box' ? 1 - this.core.you.box / 24 : board.kind === 'bed' ? 0.4 : 0;
   }
 
-  /** 樓上跺腳，和誰在跑無關 */
+  /** 樓上跺腳。自己先演的時候只有畫面，不出聲 */
   private beat() {
-    const { building, core } = this;
-    const power = building.rumble(core.t);
+    const { building, demo } = this;
+    const { t, cam, you } = this.star.core;
+    const power = building.rumble(t);
+    const sag = building.sag(t);
     if (power > 0) {
-      sfx.rattle(power);
-      if (!this.said.has('dance')) {
+      if (!demo) sfx.rattle(power);
+      // 開場那次來不及看字，字直接噴在砸下來的水泥上
+      if (t > OPENING.at + 60 && !this.said.has('dance')) {
         this.said.add('dance');
         this.pop({ x: 200, y: 86, text: '樓上又在跳了', size: 21, color: INK, pinned: true, life: 1.5 });
       }
-    } else if (building.sag(core.t) > 0 && building.sag(core.t - 1) === 0) {
-      sfx.stomp();
+    } else if (sag > building.sag(t - 1) && sag === building.sag(t + 1)) {
+      // 砸到底的那一步
+      if (!demo) sfx.stomp();
       this.shake.hit(0.75);
-      for (let i = 0; i < 6; i++) this.bits.burst({ x: 30 + i * 68, y: core.cam + 40, count: 4, angle: Math.PI / 2, spread: 1.6, speed: [40, 170], gravity: 520, size: [2, 6], color: ['#d8cdbd', '#b9aca3', '#8f8287'], life: [0.4, 0.9] });
+      const tip = cam + sag + GLASS;
+      for (let i = 0; i < 6; i++) this.bits.burst({ x: 30 + i * 68, y: tip - 8, count: 4, angle: Math.PI / 2, spread: 1.6, speed: [40, 170], gravity: 520, size: [2, 6], color: ['#d8cdbd', '#b9aca3', '#8f8287'], life: [0.4, 0.9] });
+      const gap = you.y - BODY - tip;
+      // 就停在頭頂上：讓人看清楚那一點點
+      if (gap > 0 && gap < CLOSE) {
+        this.loop.freeze(90);
+        this.dramatic(0.4);
+      }
     }
+  }
+
+  /** 剛好躲過。你和自己先演的張太太都會演這一段 */
+  private closeCall(cm: number) {
+    const { you, t } = this.star.core;
+    this.dramatic(0.12);
+    this.loop.freeze(70);
+    const near = you.x + (you.x > 200 ? -104 : 104);
+    const { row } = you.last!;
+    const around = [row - 1, row].filter((n) => n >= 0).flatMap((n) => this.building.row(n)).map((b) => boardRect(b, t));
+    const x = clearX(near, you.y - 62, 128, 60, around, you);
+    this.pop({ x, y: you.y - 38, text: '好險', note: `離玻璃 ${cm} 公分`, size: 44, color: '#e2321f', loud: true, life: 1.3 });
+    this.bits.burst({ x: you.x, y: you.y - 24, count: 14, speed: [90, 230], drag: 3, size: [2, 5], color: ['#ffc61a', '#fffbe9', '#e2321f'], life: [0.3, 0.6] });
   }
 
   private happened(event: StairwellEvent) {
@@ -339,28 +388,21 @@ export class StairsGame {
         if (board.kind === 'lift') sfx.chain(you.x);
         if (this.best && !this.passed && you.deepest > this.best) {
           this.passed = true;
-          this.shout({ text: '沒來過這麼下面', size: 30, color: '#1f6f9f', life: 1.6 });
+          this.shout('沒來過這麼下面', 30, '#1f6f9f', 1.9);
           sfx.close(5);
         }
         break;
       }
       case 'leave':
-        // 頭快碰到玻璃才踩空的那一下，時間慢下來
-        if (you.nearest < CLOSE * 0.72) this.dramatic(0.42);
+        this.stepOff(this.core);
         break;
       case 'close': {
         this.closeCount++;
-        const cm = Math.max(1, Math.round(event.distance));
+        const cm = centimetres(event.distance);
         this.nearest = Math.min(this.nearest, cm);
-        this.dramatic(0.12);
-        this.loop.freeze(70);
         sfx.whoosh();
         sfx.close(this.closeCount);
-        // 寫在人旁邊空的那一側，不要蓋到人和下一塊踏板
-        const x = you.x + (you.x > 200 ? -108 : 108);
-        this.pop({ x, y: you.y - 26, text: '好險', size: 46, color: '#e2321f', loud: true, life: 1.1 });
-        this.pop({ x, y: you.y + 12, text: `離玻璃 ${cm} 公分`, size: 16, color: INK, life: 1.4 });
-        this.bits.burst({ x: you.x, y: you.y - 24, count: 14, speed: [90, 230], drag: 3, size: [2, 5], color: ['#ffc61a', '#fffbe9', '#e2321f'], life: [0.3, 0.6] });
+        this.closeCall(cm);
         break;
       }
       case 'hurt':
@@ -388,11 +430,12 @@ export class StairsGame {
       case 'storey':
         truck.to(event.storey);
         enterRoom(event.storey);
-        if (event.storey === 5) this.shout({ text: '車剛開走', size: 44, color: '#e2321f', life: 1.8 });
+        if (event.storey === 5) this.shout('車剛開走', 44, '#e2321f', 2.2);
         if (event.storey === HELL) this.deliver();
-        if (event.storey === HELL + 1) this.shout({ text: '回家也是往下', size: 32, color: '#4f5fd0', life: 2.2 });
+        if (event.storey === HELL + 1) this.shout('回家也是往下', 32, '#4f5fd0', 2.2);
         break;
       case 'die':
+        this.endedAt = this.core.t;
         sfx.die();
         truck.stop();
         this.me.hurt(event.cause === 'fall' ? 6 : -5);
@@ -427,6 +470,10 @@ export class StairsGame {
       this.said.add(key);
       this.pop({ x: this.chang.you.x, y: this.chang.you.y - 74, text, size: 17, color: '#7a3fb0', life: 1.5 });
     };
+    if (this.state === 'demo') {
+      if (event.type === 'leave') this.stepOff(this.chang);
+      if (event.type === 'close') this.closeCall(centimetres(event.distance));
+    }
     const ahead = this.chang.you.deepest - this.core.you.deepest;
     if (event.type === 'land') {
       this.her.squash.kick(-Math.min(event.speed, 10) * 0.7);
@@ -436,14 +483,23 @@ export class StairsGame {
     if (event.type === 'die') say('die', '哎唷我的腰');
   }
 
+  /** 頭快碰到玻璃才踩空的那一下，時間慢下來 */
+  private stepOff({ you, cam, t }: StairwellCore) {
+    const gap = you.y - BODY - cam - GLASS - this.building.sag(t);
+    if (gap < CLOSE) this.dramatic(0.42);
+  }
+
   private dramatic(seconds: number) {
     this.slow = Math.max(this.slow, seconds);
   }
 
-  /** 樓層的大事寫在畫面中間；剛喊過「好險」就寫低一點，不要疊在一起 */
-  private shout(p: Pick<FlyingPop, 'text' | 'size' | 'color' | 'life'>) {
-    const busy = this.pops.some((other) => other.loud && this.real - other.born < 0.9);
-    this.pop({ x: 200, y: busy ? 440 : 250, pinned: true, loud: true, ...p });
+  /** 樓層的大事，寫在你正要經過的那段牆上。y 不給就是腳下那條空隙 */
+  private shout(text: string, size: number, color: string, life: number, y = between(this.core.you.last!.row)) {
+    const { you, t } = this.core;
+    // 同一次落地可能喊兩句
+    while (this.pops.some((other) => other.loud && Math.abs(other.y - y) < 40)) y += GAP;
+    const x = shoutX(this.building, t, you, y, text.length * size + 24, size * 1.2);
+    this.pop({ x, y, text, size, color, life, loud: true });
   }
 
   private pop(p: Omit<FlyingPop, 'born'>) {
@@ -451,8 +507,8 @@ export class StairsGame {
   }
 
   private hud() {
-    const lead = this.state === 'demo' ? this.chang : this.core;
-    const hud = { hp: lead.you.hp, storey: storeyOf(lead.you.deepest), seconds: Math.floor(lead.t / 60) };
+    const { you, t } = this.star.core;
+    const hud = { hp: you.hp, storey: storeyOf(you.deepest), seconds: Math.floor((this.endedAt || t) / 60) };
     const key = `${hud.hp}/${hud.storey}/${hud.seconds}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
@@ -465,12 +521,12 @@ export class StairsGame {
     chang.you.x = 40;
     const neighbor = new Neighbor(chang);
     while (!chang.you.dead && chang.t < 60 * 180) chang.step(neighbor.next());
-    const { you, t } = this.core;
+    const { you } = this.core;
     return {
       no: this.no,
       row: you.deepest,
       storey: storeyOf(you.deepest),
-      seconds: t / 60,
+      seconds: this.endedAt / 60,
       cause: you.dead ?? 'fall',
       close: this.closeCount,
       nearest: this.nearest,
@@ -486,7 +542,7 @@ export class StairsGame {
     this.shake.update(frame);
     this.slow = Math.max(0, this.slow - frame);
     this.loop.timeScale = damp(this.loop.timeScale, this.slow > 0 ? 0.28 : 1, this.slow > 0 ? 22 : 9, frame);
-    this.spot = damp(this.spot, this.slow > 0 && this.state === 'play' ? 1 : 0, 9, frame);
+    this.spot = damp(this.spot, this.slow > 0 && (this.state === 'play' || this.state === 'demo') ? 1 : 0, 9, frame);
     this.flash = Math.max(0, this.flash - frame * 2.6);
     this.pops = this.pops.filter((p) => this.real - p.born < p.life);
 
@@ -506,16 +562,15 @@ export class StairsGame {
     g.fillRect(0, 0, canvas.width, canvas.height);
     g.setTransform(s, 0, 0, s, ox + this.shake.x * dpr, (BAR + this.shake.y) * dpr - cam * s);
 
-    const demo = this.state === 'demo' || (this.state === 'rewind' && this.after === 'demo');
+    const { demo } = this;
     const moving = this.state === 'rewind' ? 0 : alpha;
-    const lead = this.state === 'play' || this.state === 'paused' ? this.core : this.chang;
     const you = this.me.figure(moving, this.clock);
     const chang = this.her.figure(moving, this.clock);
     drawFrame(g, view, this.backdrop, {
       building: this.building,
       cam,
       depth,
-      t: this.state === 'rewind' ? 0 : lead.t - 1 + alpha,
+      t: this.state === 'rewind' ? 0 : this.star.core.t - 1 + alpha,
       clock: this.clock,
       // 自己先演的時候只有張太太，畫實的
       you: demo ? null : you,
@@ -526,7 +581,7 @@ export class StairsGame {
       pops: this.pops.map((p) => ({ ...p, age: (this.real - p.born) / p.life })),
       awning: this.net.hit > 0 ? this.net : null,
       slab: BAR / scale,
-      front: (p) => this.front(p, you, cam, depth, view, frame),
+      front: (p) => this.front(p, demo ? chang : you, cam, depth, view, frame),
     });
     if (this.flash > 0) new Pen(g).box(view.left, cam - BAR, view.right - view.left, depth + BAR * 2, `rgba(226,50,31,${this.flash * 0.3})`);
 
@@ -534,16 +589,15 @@ export class StairsGame {
     this.backdrop.prepare(Math.floor((cam + depth) / STOREY) + 1, view);
   }
 
-  private front(p: Pen, you: Figure, cam: number, depth: number, view: View, frame: number) {
+  private front(p: Pen, star: Figure, cam: number, depth: number, view: View, frame: number) {
     const { g } = p;
     if (this.spot > 0.02) {
       // 慢動作：四周暗下來，只剩你和那排玻璃
-      const light = g.createRadialGradient(you.x, you.y - 24, 40, you.x, you.y - 24, 330);
+      const light = g.createRadialGradient(star.x, star.y - 24, 40, star.x, star.y - 24, 330);
       light.addColorStop(0, 'rgba(24,14,44,0)');
       light.addColorStop(1, `rgba(24,14,44,${0.62 * this.spot})`);
       p.box(view.left, cam - BAR, view.right - view.left, depth + BAR * 2, light);
-      const at = p;
-      at.at(you.x, you.y, (q) => {
+      p.at(star.x, star.y, (q) => {
         for (let i = 0; i < 9; i++) q.line(`rgba(255,251,233,${0.5 * this.spot})`, 1.6, -26 + i * 6.5, -66 - (i % 3) * 9, -26 + i * 6.5, -92 - (i % 3) * 16);
       });
     }
@@ -571,14 +625,15 @@ export class StairsGame {
       else {
         this.toss = null;
         this.shake.hit(0.55);
-        this.pop({ x: 212, y: HELL * STOREY + 130, text: '倒掉了', size: 58, color: '#e2321f', loud: true, life: 2.4 });
+        // 寫在車子上面、第一塊和第二塊踏板中間那段牆
+        this.shout('倒掉了', 54, '#e2321f', 2.6, between(HELL * 3 - 2));
         this.bits.burst({ x: 212, y: HELL * STOREY + 190, count: 60, angle: -Math.PI / 2, spread: 2, speed: [120, 420], gravity: 520, spin: [-12, 12], size: [4, 9], color: ['#ffc61a', '#ff9db5', '#fffbe9', '#7cc4e8', '#e2321f'], life: [0.7, 1.5] });
       }
     }
   }
 
   private marks(): Mark[] {
-    return this.best > 2 ? [{ row: this.best, text: '你上次到這', slipper: true }] : [];
+    return this.best > 2 ? [{ row: this.best, text: '你最深到這', slipper: true }] : [];
   }
 
   // ── 驗收用（?debug）──
@@ -592,8 +647,9 @@ export class StairsGame {
       while (storeyOf(row) < storey) row++;
       const board = this.building.row(row)[0];
       Object.assign(core.you, { x: board.x + board.width / 2, y: board.y, vy: 0, on: board, last: board, deepest: row, box: 24, hp: 10 });
-      core.cam = boardY(row) - 330;
-      core.t = Math.max(core.t, 100);
+      // 時間也跟著快轉，跺腳和對講機的秒數才對得上
+      Object.assign(core, { cam: CAM_START, t: 0 });
+      while (core.cam < boardY(row) - 330) core.scroll();
     }
     this.me.sync();
     this.her.sync();

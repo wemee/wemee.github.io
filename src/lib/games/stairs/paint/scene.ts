@@ -28,6 +28,9 @@ export const artOf = (storey: number): StoreyArt => ARTS[storey % ARTS.length];
 /** 十九樓以下又是頂樓，只是半夜三點 */
 export const isNight = (storey: number) => storey >= ARTS.length;
 
+/** 半夜的樓層整層乘上這個顏色 */
+export const NIGHT = '#5a62a8';
+
 /** 頂樓上面還有天空，所以第 0 層的圖多往上留 */
 const SKY = 330;
 
@@ -55,7 +58,7 @@ export function paintStorey(p: Pen, storey: number, view: View): void {
   if (isNight(storey)) {
     p.g.save();
     p.g.globalCompositeOperation = 'multiply';
-    p.box(view.left, 0, view.right - view.left, STOREY, '#5a62a8');
+    p.box(view.left, 0, view.right - view.left, STOREY, NIGHT);
     p.g.restore();
     if (roof) p.text(storeyName(storey), 316, 176, 50, '#fff3c0');
     else p.text(storeyName(storey), 14, 22, 40, '#fff3c0', { align: 'left' });

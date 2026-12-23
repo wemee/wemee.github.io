@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARDS_PER_STOREY, DEBUT, GAP, HELL, SHAFT, address, boardX, boardY, createBuilding, parseNo, storeyName, storeyOf } from './building';
+import { BOARDS_PER_STOREY, DEBUT, GAP, HELL, OPENING, SHAFT, STOMP_DROP, address, boardX, boardY, createBuilding, parseNo, storeyName, storeyOf } from './building';
 import { BODY, CLOSE, DAMAGE, FIELD, GLASS, MAX_HP, StairwellCore, type Dir, type StairwellEvent } from './StairwellCore';
 import { FIRST_TIMER, REGULAR, createHuman } from './humanBot';
 import { Neighbor } from './neighbor';
@@ -66,12 +66,46 @@ describe('一棟樓', () => {
 
   it('跺腳之前一定先搖，砸完會收回去', () => {
     const building = createBuilding(5);
-    const { at, depth } = building.stomp(0);
+    const { at, depth } = building.stomp(1);
     expect(building.sag(at)).toBe(0);
     expect(building.rumble(at - 1)).toBeGreaterThan(0.9);
     expect(building.rumble(at - 80)).toBe(0);
     expect(building.sag(at + 10)).toBe(depth);
     expect(building.sag(at + 140)).toBe(0);
+  });
+
+  it('一開場那一砸停在頂樓的人頭上一點點，誰都不會受傷', () => {
+    const gaps: number[] = [];
+    for (let seed = 1; seed <= 200; seed++) {
+      const core = new StairwellCore(seed);
+      for (let i = 0; i < OPENING.at + STOMP_DROP; i++) core.step(0);
+      gaps.push(core.you.y - BODY - core.cam - GLASS - core.building.sag(core.t));
+      while (core.t < 220) core.step(0);
+      expect(core.you.hp).toBe(MAX_HP);
+    }
+    expect(Math.min(...gaps)).toBeGreaterThan(14);
+    expect(Math.max(...gaps)).toBeLessThan(CLOSE);
+  });
+
+  it('一按就往右衝也躲不過開場那一砸：砸到底的時候人還在頂樓', () => {
+    const core = new StairwellCore(7);
+    for (let i = 0; i < OPENING.at + STOMP_DROP; i++) core.step(1);
+    expect(core.you.on?.row).toBe(0);
+  });
+
+  it('第一次按住不放一直往右衝，也會踩到第一塊、遇到好險', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      for (const holdUntil of [Infinity, 36, 45]) {
+        const core = new StairwellCore(seed);
+        const events: StairwellEvent[] = [];
+        while (core.you.deepest === 0 && core.t < 90) {
+          core.step(core.t < holdUntil ? 1 : 0);
+          events.push(...core.events);
+        }
+        expect(events.map((e) => e.type)).toContain('close');
+        expect(core.you.hp).toBe(MAX_HP);
+      }
+    }
   });
 
   it('樓層與門牌的說法', () => {
@@ -104,6 +138,31 @@ describe('往下跑的規則', () => {
       chang.step(next.next());
       expect(you.cam).toBe(chang.cam);
     }
+  });
+
+  it('你出局之後鏡頭照走：和還活著的張太太對得上，也永遠不會往回跳', () => {
+    const you = new StairwellCore(99);
+    const chang = new StairwellCore(you.building);
+    const next = new Neighbor(chang, { reaction: 4, aim: 4, foresight: 3, careless: 0 });
+    let before = you.cam;
+    for (let i = 0; i < 2400 && !chang.you.dead; i++) {
+      if (you.you.dead) you.scroll();
+      else you.step(0);
+      chang.step(next.next());
+      expect(you.cam).toBe(chang.cam);
+      expect(you.t).toBe(chang.t);
+      expect(you.cam).toBeGreaterThanOrEqual(before);
+      before = you.cam;
+    }
+    expect(you.you.dead).not.toBeNull();
+  });
+
+  it('垃圾倒掉的那一刻體力補滿', () => {
+    const core = stand(HELL * BOARDS_PER_STOREY - 3, 200);
+    core.you.hp = 2;
+    const next = new Neighbor(core, { reaction: 4, aim: 4, foresight: 3, careless: 0 });
+    while (!core.you.dead && storeyOf(core.you.deepest) < HELL) core.step(next.next());
+    expect(core.you.hp).toBe(MAX_HP);
   });
 
   it('同樣的門牌、同樣的走法，結果一模一樣', () => {
@@ -183,13 +242,32 @@ describe('往下跑的規則', () => {
   });
 });
 
-describe('難度（模擬的人玩很多局）', () => {
+// 模擬很多局，機器忙的時候要久一點
+describe('難度（模擬的人玩很多局）', { timeout: 60_000 }, () => {
   const runs = (who: (core: StairwellCore, seed: number) => () => Dir, n = 120) =>
     Array.from({ length: n }, (_, i) => {
       const core = new StairwellCore(10000 + i * 7);
       const events = play(core, who(core, i));
       return { rows: core.you.deepest, seconds: core.t / 60, close: events.filter((e) => e.type === 'close').length };
     });
+  /** 前兩次好險、第一次被玻璃刺到各在第幾秒（沒有就是 Infinity） */
+  const firsts = (who: (core: StairwellCore, seed: number) => () => Dir, n = 300) =>
+    Array.from({ length: n }, (_, i) => {
+      const core = new StairwellCore(10000 + i * 89);
+      const next = who(core, i);
+      const closes: number[] = [];
+      let glass = Infinity;
+      while (!core.you.dead && core.t < 60 * 20) {
+        core.step(next());
+        for (const e of core.events) {
+          if (e.type === 'close') closes.push(core.t / 60);
+          if (e.type === 'hurt' && e.cause === 'glass') glass = Math.min(glass, core.t / 60);
+        }
+      }
+      const [close = Infinity, second = Infinity] = closes;
+      return { close, second, glass };
+    });
+  const share = <T>(list: T[], yes: (item: T) => boolean) => list.filter(yes).length / list.length;
 
   const first = runs((core, seed) => createHuman(core, FIRST_TIMER, seed));
   const regular = runs((core, seed) => createHuman(core, REGULAR, seed));
@@ -218,9 +296,27 @@ describe('難度（模擬的人玩很多局）', () => {
     expect(hers).toBeLessThan(middle(regular.map((r) => r.rows)) * 1.4);
   });
 
-  it('「好險」一局平均至少兩次', () => {
+  it('第一次玩的人，十秒內幾乎都會遇到第一次「好險」，而且在被刺到之前', () => {
+    const runs = firsts((core, seed) => createHuman(core, FIRST_TIMER, seed));
+    expect(share(runs, (r) => r.close <= 10)).toBeGreaterThan(0.85);
+    expect(share(runs, (r) => r.close <= 5)).toBeGreaterThan(0.75);
+    expect(share(runs, (r) => r.glass < r.close)).toBeLessThan(0.1);
+    // 開場那次是送的，自己掙來的那一次也不能太久
+    expect(share(runs, (r) => r.second <= 15)).toBeGreaterThan(0.35);
+  });
+
+  it('打開網頁先看到的張太太，也會在五秒內差點被刺到', () => {
+    const runs = firsts((core) => {
+      core.you.x = 40;
+      const neighbor = new Neighbor(core);
+      return () => neighbor.next();
+    });
+    expect(share(runs, (r) => r.close <= 5)).toBeGreaterThan(0.75);
+  });
+
+  it('開場那次不算，後面的「好險」一局平均還有一次半', () => {
     const average = first.reduce((sum, r) => sum + r.close, 0) / first.length;
-    expect(average).toBeGreaterThan(1.5);
+    expect(average).toBeGreaterThan(2.5);
   });
 
   it('兩塊踏板的距離沒被改到（樓層畫面靠它對齊）', () => expect(GAP * BOARDS_PER_STOREY).toBe(252));
