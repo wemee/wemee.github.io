@@ -10,6 +10,9 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 專區首頁（`index.astro`）已經換成作業簿封面：按住一直丟兩顆骰子，山自己長出來（`src/lib/math/covers/dice.ts`、`diceMount.ts`）；目錄是拆開的骰子，點數是第幾課。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'probstat'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
+- **第 1、2 課已經換好**，檔案都在 `src/lib/math/probstat/lessons/`，每課分成三塊：`<slug>.ts` 純邏輯（有測試）、`<slug>Art.ts` 畫法、`<slug>Mount.ts` 接到頁面。
+  - `distributions`：五台會掉東西的機器。每一粒出生時就抽好亂數（`makeDrop`），所以拉旋鈕時整堆是滑過去，不是重抽；軸固定 0～20，不自動縮放。猜機器的題目範圍在 `makePuzzle`，`distributions.sim.test.ts` 證明只看 40 個也分得出來，改範圍要重跑 `npm run test:sim`。加一台機器：`MACHINES`、`drawMachine`／`flight`／`gripsOf`／`dialsAt`、頁面的 `[data-machine]` 筆記。第二幕是公車站牌（`busStopMount.ts`）。
+  - `lln-clt`：上面亂畫一座山，下面每一排是 n 個平均的分布，用 FFT 直接算，不是模擬。挑戰的門檻寫在 `lln-cltMount.ts`，測試證明做得到。第二幕是連出十個正面（`coinMount.ts`）。
 
 ## What's here
 
@@ -20,8 +23,6 @@ copy).
 
 | Slug             | Chapter | Scene class           | Notable                          |
 |------------------|---------|-----------------------|----------------------------------|
-| `distributions`  | 1       | `DistributionScene`   | 5 distributions, PMF/PDF + CDF   |
-| `lln-clt`        | 1       | `LLNCLTScene`         | Mode toggle (LLN / CLT), 4 sources |
 | `bayes`          | 2       | `BayesScene`          | Beta-Binomial conjugate          |
 | `mle`            | 2       | `MLEScatterScene` + `MLEContourScene` (share `MLEModel`) | Drag-on-canvas points |
 | `markov`         | 3       | `MarkovScene`         | M-H animation, 4 target densities |
@@ -52,9 +53,7 @@ src/
 │   │                               # samplers (Box-Muller, Knuth Poisson,
 │   │                               # inverse-transform exp); logGamma (Lanczos),
 │   │                               # erf (A&S 7.1.26); fmt() display helper.
-│   ├── DistributionScene.ts        # PMF/PDF top + CDF bottom, 5 distributions
-│   ├── LLNCLTScene.ts              # Top: source dist; Bottom: running mean (LLN)
-│   │                               # or sample-mean histogram + normal overlay (CLT)
+│   ├── lessons/                    # 換好的課（見最上面那段）
 │   ├── BayesScene.ts               # Beta(α, β) prior + posterior curves
 │   ├── MLEScene.ts                 # Exports MLEModel (shared data) +
 │   │                               # MLEScatterScene + MLEContourScene.
@@ -90,21 +89,13 @@ Entries auto-render in the "📚 補充閱讀" box rendered by `MathPageNav`.
 Inside the page's `.astro`, in the `<section class="mt-12 max-w-3xl mx-auto prose-content">`
 block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
 
-### Add a new distribution to the `distributions` page
-1. Add PDF/PMF/CDF/sampler to `mathHelpers.ts`.
-2. Add `DistributionKind` literal in `DistributionScene.ts`.
-3. Add a `case` to `pdfOrPMF`, `cdf`, `xRange`, `stats`.
-4. Add to the `DISCRETE` set if applicable.
-5. Add a button + a `[data-params]` block in `distributions.astro`.
-6. Wire its sliders in the page's `<script>`.
-
 ### Add a target density to `markov`
 1. Add a `TargetKind` literal in `MarkovScene.ts`.
 2. Add an entry to the `TARGETS` map with energy fn, xRange/yRange, init point.
 3. Add a button to `markov.astro`'s `target-list`.
 
 ### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
-1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
+1. Create `src/pages/math/probstat/<slug>.astro` (copy `markov.astro` as the
    template most-isolated-from-shared-data; copy `mle.astro` if you need a shared
    model across multiple canvases). The page wraps its body in
    `<MathLessonLayout section="probstat" slug="<slug>" seoTitle="..."

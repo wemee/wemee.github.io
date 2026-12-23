@@ -1,0 +1,235 @@
+/**
+ * 一整片往下疊的山：最上面是你畫的，每往下一排就多抓幾個來平均。座標都是 px。
+ * 前面（下面）的山會擋住後面的，所以由上往下畫，每一座先用紙色蓋掉後面。
+ */
+import { PAPER, PENS, brush, shade, type Pt } from '@/lib/math/paper/pen';
+import type { Plot } from '@/lib/math/paper/plot';
+import { WIDE, cauchy, densityAt, gaussian, type Facts, type Row } from './lln-clt';
+
+export interface Lay {
+  small: boolean;
+  /** 橫軸 0 和 10 在哪 */
+  x0: number;
+  x1: number;
+  /** 你畫的那一格的上緣 */
+  top: number;
+  /** 每一排的地面，第一個是你畫的 */
+  base: number[];
+  /** 你畫的可以多高、下面每一座多高 */
+  tall: number;
+  rise: number;
+}
+
+export function layRows(w: number, h: number, covered: number, rows: number): Lay {
+  const small = w < 600;
+  const top = small ? 34 : 46;
+  const tall = h * (small ? 0.24 : 0.25);
+  const first = top + tall;
+  const foot = small ? 62 : 74;
+  const rise0 = small ? 34 : 74;
+  const start = first + rise0;
+  const gap = (h - foot - start) / Math.max(rows - 2, 1);
+  return {
+    small,
+    x0: small ? 44 : 116,
+    x1: w - covered - (small ? 50 : 108),
+    top,
+    base: Array.from({ length: rows }, (_, i) => (i ? start + (i - 1) * gap : first)),
+    tall,
+    rise: Math.min(gap * 1.9, small ? 74 : 104),
+  };
+}
+
+export interface Thread {
+  /** 每一排的平均（橫軸單位），和 rows 一樣長 */
+  at: number[];
+  /** 走到第幾排，可以是小數 */
+  step: number;
+  /** 1 是新的，越小越淡 */
+  ink: number;
+}
+
+export interface Scene {
+  lay: Lay;
+  rows: Row[];
+  hill: Float64Array;
+  facts: Facts;
+  /** 0 是原本的橫軸，1 是每一排都以平均為中心放大 √n 倍 */
+  straight: number;
+  /** 柯西上場：每一排都是同一條 */
+  villain: boolean;
+  /** 亮著的項 */
+  lit: string | null;
+}
+
+/** 橫軸的 x 在第 n 排畫在哪 */
+export function place(s: Scene, n: number, x: number): number {
+  const { x0, x1 } = s.lay;
+  const u = (x1 - x0) / WIDE;
+  if (!s.straight) return x0 + x * u;
+  const { mean, sd } = s.facts;
+  // 拉直之後大家一樣寬；山太寬的話整體縮一點才放得下
+  const zoom = Math.sqrt(n) * Math.min(1, 1.55 / (sd || 1));
+  const y = WIDE / 2 + (x - mean) * zoom;
+  return x0 + (x + (y - x) * s.straight) * u;
+}
+
+/** 反過來：第 n 排的 px 是橫軸的多少 */
+function unplace(s: Scene, n: number, px: number): number {
+  const { x0, x1 } = s.lay;
+  const v = ((px - x0) / (x1 - x0)) * WIDE;
+  if (!s.straight) return v;
+  const { mean, sd } = s.facts;
+  const zoom = Math.sqrt(n) * Math.min(1, 1.55 / (sd || 1));
+  // v = x(1-k) + k(5 + (x-mean)·zoom)
+  const k = s.straight;
+  return (v - k * (WIDE / 2 - mean * zoom)) / (1 - k + k * zoom);
+}
+
+/** 第 i 排的輪廓，高度 0～1 */
+function outline(s: Scene, i: number): (px: number) => number {
+  const row = s.rows[i];
+  if (s.villain) {
+    const top = cauchy(5);
+    return (px) => cauchy(unplace(s, 1, px)) / top;
+  }
+  if (!row) return () => 0;
+  if (i === 0)
+    return (px) => {
+      const x = unplace(s, 1, px);
+      const at = (x / WIDE) * s.hill.length - 0.5;
+      const k = Math.floor(at);
+      const v = (j: number) => s.hill[j] ?? 0;
+      return v(k) + (v(k + 1) - v(k)) * (at - k);
+    };
+  return (px) => densityAt(row, unplace(s, row.n, px)) / row.peak;
+}
+
+/** 紅線以外都在這裡。很貴，只在山變的時候畫一次、存起來 */
+export function drawHills(p: Plot, s: Scene): void {
+  const { g } = p;
+  const { lay } = s;
+  const { x0, x1, small } = lay;
+  const size = small ? 15 : 20;
+  const step = small ? 2 : 2.5;
+  const n = s.rows.length;
+  const lit = (part: string) => s.lit === part;
+
+  for (let i = 0; i < lay.base.length; i++) {
+    const y = lay.base[i];
+    const high = i ? lay.rise : lay.tall;
+    const f = outline(s, i);
+    const pts: Pt[] = [];
+    for (let px = x0; px <= x1; px += step) pts.push([px, y - f(px) * high]);
+    if (n || s.villain) {
+      const body: Pt[] = [[x0, y + 1], ...pts, [x1, y + 1]];
+      g.fillStyle = PAPER;
+      g.beginPath();
+      body.forEach((v) => g.lineTo(...v));
+      g.fill();
+      shade(g, body, i === lay.base.length - 1 && !s.villain ? PENS.red.color : PENS.ink.color, { angle: -0.95, gap: small ? 4 : 5.5, width: small ? 2.4 : 3.4, alpha: i ? 0.3 : 0.5, base: 0.05 });
+    }
+    p.hits.push({ part: 'xbar', points: pts, area: false });
+    if (lit('xbar') && i) glow(g, pts);
+    brush(g, pts.length > 1 ? pts : [[x0, y], [x1, y]], 'ink', { width: i ? (small ? 1.8 : 2.2) : small ? 2.4 : 3, wobble: 0.4, seed: 20 + i, taper: 0.1 });
+  }
+
+  funnel(p, s);
+
+  // 最後一排疊上真正的鐘
+  const last = s.rows[n - 1];
+  if (last && !s.villain) {
+    const y = lay.base[n - 1];
+    const bell: Pt[] = [];
+    const { mean } = s.facts;
+    const k = gaussian(mean, mean, last.sd) / last.peak;
+    for (let px = x0; px <= x1; px += step) {
+      const v = (gaussian(unplace(s, last.n, px), mean, last.sd) / last.peak) * lay.rise;
+      if (v > 0.7) bell.push([px, y - Math.min(v, k * lay.rise)]);
+    }
+    p.hits.push({ part: 'bell', points: bell, area: false });
+    if (lit('bell')) glow(g, bell);
+    brush(g, bell, 'red', { width: small ? 2.4 : 3.2, seed: 60, dash: [9, 7], taper: 0 });
+  }
+
+  if (small && n) {
+    p.text('幾個', p.inv([x0 - 7, lay.base[0] - 26]), { pen: 'pencil', size: 15, align: 'right' });
+    if (!s.villain) p.text('像鐘', p.inv([x1 + 6, lay.base[0] - 26]), { pen: 'pencil', size: 15 });
+  }
+  for (let i = 0; i < lay.base.length; i++) {
+    const count = s.rows[i]?.n;
+    if (!count) continue;
+    const y = lay.base[i];
+    const strong = i === n - 1;
+    p.text(small ? String(count) : i ? `${count} 個平均` : '抓 1 個', p.inv([x0 - (small ? 7 : 12), y - size * 0.35]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size: small ? 15 : 18, align: 'right' });
+    if (s.villain) continue;
+    const pct = Math.round(s.rows[i].bell * 100);
+    p.text(`${small ? '' : '像鐘 '}${pct}%`, p.inv([x1 + (small ? 6 : 12), y - size * 0.35]), { pen: pct >= 95 ? 'red' : 'pencil', size: small ? 15 : 17 });
+  }
+}
+
+function glow(g: CanvasRenderingContext2D, pts: readonly Pt[]): void {
+  g.save();
+  g.globalCompositeOperation = 'multiply';
+  g.strokeStyle = '#ffc61a';
+  g.lineWidth = 9;
+  g.lineJoin = 'round';
+  g.beginPath();
+  pts.forEach((v) => g.lineTo(...v));
+  g.stroke();
+  g.restore();
+}
+
+/** 平均 ± σ/√n：越往下越窄，拉直之後變成兩條平行線 */
+function funnel(p: Plot, s: Scene): void {
+  const { facts, rows, lay } = s;
+  if (!facts.mass || s.villain || rows.length < 2) return;
+  for (const side of [-1, 0, 1]) {
+    const pts = rows.map((r, i): Pt => [place(s, r.n, facts.mean + (side * facts.sd) / Math.sqrt(r.n)), lay.base[i]]);
+    const part = side ? 'se' : 'mu';
+    p.hits.push({ part, points: pts, area: false });
+    if (s.lit === part) glow(p.g, curve(pts));
+    brush(p.g, curve(pts), 'pencil', { width: side ? 2 : 1.6, dash: side ? [7, 6] : [3, 6], seed: 70 + side, taper: 0, alpha: 0.9 });
+  }
+}
+
+/** 漏斗的邊要是彎的，不是一節一節 */
+function curve(pts: readonly Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b, c, d] = [pts[Math.max(i - 1, 0)], pts[i], pts[i + 1], pts[Math.min(i + 2, pts.length - 1)]];
+    for (let k = 0; k < 6; k++) {
+      const t = k / 6;
+      const f = (j: 0 | 1) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3);
+      out.push([f(0), b[1] + (c[1] - b[1]) * t]);
+    }
+  }
+  return [...out, pts[pts.length - 1]];
+}
+
+/** 一串真的抓出來的平均，從山上一排一排往下走 */
+export function drawThread(p: Plot, s: Scene, t: Thread): void {
+  const { lay, rows } = s;
+  const whole = Math.min(Math.floor(t.step), rows.length - 1);
+  const pts: Pt[] = [];
+  for (let i = 0; i <= whole; i++) pts.push([place(s, rows[i].n, t.at[i]), lay.base[i]]);
+  const f = t.step - whole;
+  if (f > 0 && whole < rows.length - 1) {
+    const [a, b]: Pt[] = [pts[whole], [place(s, rows[whole + 1].n, t.at[whole + 1]), lay.base[whole + 1]]];
+    pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  const fresh = t.ink > 0.99;
+  const o = { pen: 'red' as const, width: fresh ? 2.6 : 1.5, alpha: fresh ? 1 : t.ink };
+  if (pts.length > 1) brush(p.g, pts, 'red', { ...o, seed: 5, wobble: 0.3, taper: 0 });
+  const r = (lay.small ? 3 : 4) * (fresh ? 1 : 0.6);
+  p.g.save();
+  p.g.globalAlpha *= o.alpha;
+  p.g.fillStyle = PENS.red.color;
+  pts.forEach(([x, y], i) => {
+    if (x < lay.x0 - 40 || x > lay.x1 + 40) return;
+    p.g.beginPath();
+    p.g.arc(x, y, i === pts.length - 1 && fresh ? r * 1.7 : r, 0, 7);
+    p.g.fill();
+  });
+  p.g.restore();
+}

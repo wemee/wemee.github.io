@@ -1,6 +1,7 @@
 import { PENS, type Pt } from '../paper/pen';
 import type { Plot } from '../paper/plot';
-import { convolve, gaussian, lcg } from './maths';
+import { UGLY, WIDE, average, densityAt } from '../probstat/lessons/lln-clt';
+import { lcg } from './maths';
 import type { Figure } from './types';
 
 const ROWS = 7;
@@ -46,34 +47,42 @@ const distributions: Figure = {
   },
 };
 
-const UGLY = [0.3, 0.02, 0.16, 0.0, 0.02, 0.06, 0.44];
-const SUMS = [1, 2, 3, 4, 6, 10, 18];
-const tables = SUMS.map((n) => {
-  let d = UGLY;
-  for (let i = 1; i < n; i++) d = convolve(d, UGLY);
-  const mean = d.reduce((s, v, i) => s + v * i, 0);
-  const sd = Math.sqrt(d.reduce((s, v, i) => s + v * (i - mean) ** 2, 0));
-  return { n, mean, sd, d };
-});
-/** 再醜的分布，拿很多個來平均都會變成鐘 */
+const DEPTHS = [1, 2, 4, 8, 24];
+let rows: number[][] | undefined;
+/** 一排 81 個高度，最高的地方都是 1 */
+const ridges = () =>
+  (rows ??= average(UGLY[0], DEPTHS).map((row) => Array.from({ length: 81 }, (_, i) => densityAt(row, (i / 80) * WIDE) / row.peak)));
+/** 最上面隨便一座醜山，往下掉一排就多平均幾個，掉到底是鐘 */
 const clt: Figure = {
-  view: { x: [-3.2, 3.2], y: [-0.07, 0.78], free: true },
-  seconds: 8,
+  view: { x: [-0.3, 10.3], y: [-0.25, 6.4], free: true },
+  seconds: 7,
   draw(p, k) {
-    const { n, mean, sd, d } = tables[Math.min(Math.floor(k * SUMS.length), SUMS.length - 1)];
-    const w = 1 / sd;
-    // 一開始的山太高，整張縮小一點才裝得下
-    const fit = Math.min(1, 0.6 / Math.max(...d.map((v) => v * sd)));
-    d.forEach((v, i) => {
-      const x = (i - mean) / sd;
-      const h = v * sd * fit;
-      if (h < 0.003 || Math.abs(x) > 3.3) return;
-      p.poly([[x - w / 2, 0], [x + w / 2, 0], [x + w / 2, h], [x - w / 2, h]], { fill: PENS.ink.color, width: 1.7, wobble: 0.5, seed: 20 + i });
-    });
-    p.curve((x) => gaussian(x) * fit, { pen: 'red', width: 2.6, alpha: 0.35 + 0.65 * k, dash: [9, 6], seed: 3 });
-    p.line([-3.4, 0], [3.4, 0], { pen: 'pencil', width: 2 });
-    const size = p.w < 220 ? 15 : 22;
-    p.text(`${n} 個平均`, [-3.05, 0.68], { pen: 'pencil', size });
+    const { g } = p;
+    const all = ridges();
+    const down = k * 1.12 * (all.length - 1);
+    const base = (i: number) => 4.1 - i;
+    for (let i = 0; i < all.length && i <= down + 1; i++) {
+      const f = Math.min(Math.max(down - i + 1, 0), 1);
+      if (i && !f) break;
+      const from = all[Math.max(i - 1, 0)];
+      const y = i ? base(i - 1) + (base(i) - base(i - 1)) * f : base(0);
+      const tall = i ? 1.35 : 2;
+      const line = all[i].map((v, j): Pt => [(j / 80) * WIDE, y + (from[j] + (v - from[j]) * f) * tall]);
+      const end = i === all.length - 1 && f === 1;
+      const pts = line.map((q) => p.px(q));
+      g.beginPath();
+      g.moveTo(...p.px([0, y]));
+      for (const q of pts) g.lineTo(...q);
+      g.lineTo(...p.px([WIDE, y]));
+      g.fillStyle = '#fbfcfe';
+      g.fill();
+      g.save();
+      g.globalAlpha = end ? 0.2 : 0.22;
+      g.fillStyle = end ? PENS.red.color : PENS.ink.color;
+      g.fill();
+      g.restore();
+      p.ink(pts, { pen: end ? 'red' : 'ink', width: 2.3, wobble: 0, seed: 20 + i, taper: 0 });
+    }
   },
 };
 

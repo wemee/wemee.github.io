@@ -1,207 +1,108 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="lln-clt"
-  seoTitle="大數法則 與 中央極限定理 · 兩個機率最重要的定理"
-  seoDescription="LLN：抽越多次、平均越接近真值。CLT：那個收斂的形狀本身是常態。兩個都動手看一次。"
+<MathLayout
+  title="大數法則與中央極限定理：畫一座最醜的山"
+  description="隨手畫一個再醜的分布，抓幾個出來取平均，越平均越像鐘形。大數法則是那個越收越窄的漏斗，中央極限定理是每一刀切開都是鐘。"
+  heading="大數法則與中央極限"
+  ask="畫一座你畫過最醜的山。從裡面抓幾個出來平均，會變成什麼形狀？"
+  margin="right"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">兩個定理回答兩個問題：「抽夠多次平均會收斂嗎？」「收斂得多快、長什麼樣？」</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- Canvas -->
-      <div class="lg:col-span-2">
-        <canvas id="llnclt-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 70vh; min-height: 520px;"></canvas>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="ps-chip"><span class="dot" style="background: rgba(38,139,210,0.95)"></span>來源分布</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(244,162,97,0.85)"></span>真實均值 μ</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(133,153,0,0.95)"></span>樣本累積 / 直方圖</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(220,50,47,0.95)"></span>理論常態 (CLT)</span>
-        </div>
-      </div>
-
-      <!-- Controls -->
-      <div class="space-y-4">
-        <!-- Mode -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🔁 模式
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="mode-list">
-            <button data-mode="lln" class="ps-btn text-left active">大數法則 (LLN) · 追蹤累計均值</button>
-            <button data-mode="clt" class="ps-btn text-left">中央極限 (CLT) · 樣本均值的分布</button>
-          </div>
-        </div>
-
-        <!-- Source -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm">
-            🦒 來源分布
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="source-list">
-            <button data-source="uniform" class="ps-btn text-left active">U(0, 1) · 均勻</button>
-            <button data-source="exponential" class="ps-btn text-left">Exp(1) · 右偏</button>
-            <button data-source="dice2" class="ps-btn text-left">兩骰加總 · 離散</button>
-            <button data-source="bimodal" class="ps-btn text-left">雙峰混合常態</button>
-          </div>
-        </div>
-
-        <!-- n (only for CLT) -->
-        <div id="n-block" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-yellow text-sm flex justify-between">
-            <span set:html={tex('n')} /> · 每組樣本大小
-            <span id="n-ro" class="text-base-50 font-mono">30</span>
-          </div>
-          <div class="p-3"><input id="n-slider" type="range" class="ps-slider" min="2" max="200" step="1" value="30"></div>
-        </div>
-
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 即時統計
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400" id="stat-l1-label">已抽次數</span><span id="stat-l1" class="ps-readout accent-cyan w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" id="stat-l2-label">累計均值</span><span id="stat-l2" class="ps-readout accent-yellow w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">真實均值 μ</span><span id="stat-mu" class="ps-readout accent-magenta w-28">—</span></div>
-          </div>
-        </div>
-
-        <!-- Run / reset -->
-        <div class="grid grid-cols-2 gap-2">
-          <button id="run-btn" class="ps-btn primary">▶ 開始</button>
-          <button id="reset-btn" class="ps-btn">↻ 重設</button>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <div id="pad" aria-hidden="true"><span>在這裡亂畫</span></div>
+    <button type="button" id="dig" class="math-btn" hidden>再往下挖</button>
+    <div class="stage-tools">
+      <button type="button" id="wipe" class="math-btn">擦掉</button>
+      <button type="button" id="scrawl" class="math-btn">幫我亂畫</button>
+      <button type="button" id="straighten" class="math-btn">拉直</button>
+      <button type="button" id="villain" class="math-btn" aria-pressed="false">叫柯西來</button>
     </div>
+  </Fragment>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 兩個定理，一個故事</h2>
+  <Note>在最上面那格亂塗。塗得越高的地方，越容易被抓到。下面每一排，都是從你的山裡抓幾個出來取平均，平均會落在哪。</Note>
+  <Note id="draw" hint="在最上面那格隨便畫">怎麼塗，最下面都是同一座鐘，只是左右挪一挪、胖一點瘦一點。</Note>
+  <Note id="thread" hint="點一下下面的山，抓一串出來聽">
+    紅線是真的在抓：先抓 1 個，再加到 2 個、3 個。前幾步亂甩，後來就黏在中間不動了。這叫<b data-part="mu">大數法則</b>：抓得越多，平均越靠近真正的平均。
+    <Formula
+      size="m"
+      tex={String.raw`\p{xbar}{\bar X_n}\;\longrightarrow\;\p{mu}{\mu}`}
+      parts={{ xbar: '抓 n 個出來的平均，每一排都是', mu: '整座山的平均，中間那條虛線' }}
+      say="n 個樣本的平均，會趨近真正的平均 mu"
+    />
+  </Note>
+  <Note id="straight" hint="按「拉直」">
+    漏斗的寬度是 <Tex t={String.raw`\p{se}{\sigma/\sqrt{n}}`} />，抓的個數變成 4 倍，才窄一半。所以每一排放大 √n 倍，漏斗就直了，寬窄不見，只剩形狀。那個形狀就是鐘，這叫<b data-part="bell">中央極限定理</b>。
+    <Formula
+      size="m"
+      tex={String.raw`\p{se}{\sqrt{n}}\,(\p{xbar}{\bar X_n}-\p{mu}{\mu})\;\longrightarrow\;\p{bell}{\mathcal N(0,\sigma^2)}`}
+      parts={{ se: '放大 √n 倍，剛好抵銷漏斗變窄', xbar: '抓 n 個出來的平均', mu: '扣掉中間，大家都從 0 開始比', bell: '紅色虛線那座鐘，和你畫什麼無關' }}
+      say="根號 n 乘上樣本平均減 mu，會趨近平均 0、變異數 sigma 平方的常態分布"
+    />
+  </Note>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p><strong class="text-base-50">大數法則（LLN, Law of Large Numbers）</strong>說：當你不斷從同一個分布抽樣，累計樣本平均會收斂到母體均值。</p>
+  <Challenge goals={['畫一座夠醜的：第 1 排不到 40% 像鐘，第 32 排卻超過 98%', '畫一座 32 也壓不住的：最後一排還不到 90%']}>
+    「像鐘 98%」是說，和同樣胖瘦的紅鐘疊在一起，有 98% 是重疊的。
+  </Challenge>
+  <Note id="hold" hint="贏過第 32 排" pen="red">你贏了。那根很遠、很少出現的小刺，一出現就把平均整個拖走，32 個還不夠把它攤平。按「再往下挖」看看它撐到哪。</Note>
+  <Note id="deep" hint="再往下挖">要 <span data-deep>1024</span> 個，它才認輸。只要山畫得完、尾巴有盡頭，一定有那麼一天，只是有的山要等很久。「30 個就夠了」不是定律。</Note>
+  <Note id="cauchy" hint="按「叫柯西來」">這是柯西分布。他長得比誰都像鐘，可是平均 32 個，跟只抓 1 個一樣散。他的尾巴太長，隔一陣子就冒出一個遠到把平均拖走的，所以他根本沒有平均數可以靠近。兩個定理都管不了他。</Note>
 
-        <div class="my-4 flex justify-center" set:html={tex(`\\bar{X}_n = \\dfrac{1}{n}\\sum_{i=1}^{n} X_i \\;\\longrightarrow\\; \\mu \\quad \\text{as } n \\to \\infty`, true)} />
+  <Sheet slot="more" id="coin" margin="below" title="銅板連出十個正面，接下來反面會補回來嗎？">
+    <Fragment slot="stage">
+      <button type="button" id="toss" aria-label="按住一直丟銅板"><canvas aria-hidden="true"></canvas><span>按住一直丟</span></button>
+      <div class="stage-tools"><button type="button" id="worlds" class="math-btn">一千個平行時空</button></div>
+    </Fragment>
+    <Note>紅色那一小段是剛剛連出的十個正面。按住銅板，繼續丟一千次。上面的長條是正面佔幾 %，下面的線是正面比反面多幾個。</Note>
+    <Note id="ratio" hint="丟超過 300 次">長條一路靠向一半，可是沒有人在補。多出來的那十個還在，只是被後面幾百個沖淡了。大數法則管的是比例，不管差距。</Note>
+    <Note id="fan" hint="按「一千個平行時空」">有的越贏越多，有的倒輸回來。一千條平均起來，從頭到尾都停在多十個左右。整群倒是越散越開，寬度跟著次數的平方根長。銅板不記得剛剛發生什麼。</Note>
+  </Sheet>
 
-        <p>LLN 解釋的是「為什麼民調抽到夠多人就會準」、「為什麼擲一萬次骰子的平均一定接近 3.5」。<strong class="text-base-50">但 LLN 不告訴你收斂得多快，也不告訴你「離 μ 多遠的機率有多大」</strong>。</p>
+  <section slot="more" class="prose">
+    <h2>這兩件事撐起了整個統計</h2>
+    <ul>
+      <li>民調問一千人就敢說「誤差正負 3 個百分點」：平均會落在 μ 附近 <Tex t={String.raw`1.96\,\sigma/\sqrt{n}`} /> 以內，這件事大約 95% 會發生。比例的 σ 最大是 0.5，算出來就是 3.1%。</li>
+      <li>想把誤差砍一半，要問 4 倍的人。A/B 測試要跑多久，也是這樣倒推出來的。</li>
+      <li>用亂數算面積、用一小批資料估計該往哪邊調參數（SGD），誤差都跟著 <Tex t={String.raw`1/\sqrt{n}`} /> 走。算得再久，也只能這麼慢地變準。</li>
+    </ul>
+    <p>上一課的<a href="/math/probstat/distributions/">釘板</a>就是中央極限定理本人：每一排釘子是一次小小的左右，加起來就是那座山。再往後，<a href="/math/probstat/mle/">第四課</a>會用到「誤差是鐘形」這件事，推出最小平方。</p>
+    <p>想看平均怎麼變成物理，去<a href="/physics/bell/">貝爾不等式</a>，那裡的每一個數字都是抓很多次平均出來的；電波區的<a href="/physics/rf/multipath/">多重路徑</a>則是很多小波亂加在一起。</p>
+  </section>
+</MathLayout>
 
-        <p>那個答案來自 <strong class="text-base-50">中央極限定理（CLT, Central Limit Theorem）</strong>：</p>
+<style>
+  #pad { position: absolute; z-index: 2; touch-action: none; cursor: crosshair; }
+  /* 還沒有人畫過：框起來告訴你這裡可以畫 */
+  #pad span { position: absolute; right: 10px; top: 8px; padding: 2px 10px; background: var(--mark); font: 19px/1.5 var(--hand); color: var(--ink); pointer-events: none; }
+  :global(#stage[data-touched]) #pad span { display: none; }
+  #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline: 3px dashed var(--mark); outline-offset: 2px; animation: pad-breathe 1.8s ease-in-out infinite; }
+  @keyframes pad-breathe { 50% { outline-color: color-mix(in srgb, var(--mark) 35%, transparent); } }
+  #dig { position: absolute; z-index: 3; left: 50%; translate: calc(-50% - var(--margin-w) / 2) 0; bottom: 74px; background: var(--mark); }
 
-        <div class="my-4 flex justify-center" set:html={tex(`\\sqrt{n}\\,(\\bar{X}_n - \\mu) \\;\\xrightarrow{d}\\; \\mathcal{N}(0, \\sigma^2)`, true)} />
+  #coin { --coin: 104px; }
+  :global(#coin) { --stage-h: clamp(460px, 72svh, 760px); }
+  #toss { position: absolute; z-index: 3; left: 20px; bottom: 14px; display: grid; justify-items: center; gap: 2px; padding: 4px 8px; border: 0; background: none; font: 18px/1.4 var(--hand); color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #toss canvas { width: 96px; height: 96px; }
+  #toss:active canvas { translate: 0 3px; }
 
-        <p>白話：<strong class="text-base-50">把樣本均值的「偏差」放大 √n 倍，會收斂到一個常態分布</strong>。換成日常的講法：</p>
+  @media (max-width: 860px) {
+    #dig { translate: -50% 0; bottom: 66px; }
+    .stage-tools { left: 6px !important; right: 6px !important; flex-wrap: nowrap; justify-content: center; gap: 6px; }
+    .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
+    #toss { left: 8px; bottom: 6px; font-size: 16px; }
+    #toss canvas { width: 78px; height: 78px; }
+  }
+  @media (prefers-reduced-motion: reduce) { :global(#stage:not([data-touched])) #pad { animation: none; } }
+</style>
 
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li>樣本均值 <span set:html={tex('\\bar{X}_n')} /> 的標準差是 <span set:html={tex('\\sigma / \\sqrt{n}')} />，跟 n 的平方根成反比</li>
-          <li>不管來源分布長什麼樣（偏的、跳的、雙峰的），樣本均值的形狀都會變成鐘形</li>
-          <li>樣本數加 4 倍，誤差只縮一半 — 這是「為什麼資料科學要的不是樣本多、是樣本大」</li>
-        </ul>
+<script>
+  import { mountHills } from '@/lib/math/probstat/lessons/lln-cltMount';
+  import { mountCoin } from '@/lib/math/probstat/lessons/coinMount';
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>切到 <strong class="text-accent-blue">LLN 模式</strong>、選 <strong>Exp(1)</strong>，按開始。注意累計均值線一開始上下亂跳，但很快貼到 μ=1 的橘色橫線。</li>
-          <li>切到 <strong class="text-accent-blue">CLT 模式</strong>、選 <strong>雙峰混合常態</strong>，<span set:html={tex('n')} />=2 — 結果直方圖會明顯雙峰。把 <span set:html={tex('n')} /> 拉到 30 — 雙峰會消失、變鐘形。<strong class="text-base-50">這就是「中央極限」三個字最神奇的地方</strong>。</li>
-          <li>同樣 CLT 模式、把 <span set:html={tex('n')} /> 從 10 拉到 40 — 看紅色理論曲線變窄到原來的一半（σ/√n 從 σ/√10 變成 σ/√40 ≈ σ/√10 ÷ 2）。</li>
-          <li>切到 <strong>兩骰加總</strong>，<span set:html={tex('n')} />=1 — 樣本均值的分布就是「2 顆骰子加總」的三角形。<span set:html={tex('n')} />=10 — 變鐘形。CLT 不挑分布，只要有限變異數就行。</li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 為什麼這兩個定理這麼重要</h3>
-        <p>它們幾乎是<strong class="text-base-50">所有統計推論的基礎</strong>：</p>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">信賴區間</strong> — 「樣本均值 ± 1.96 σ/√n 內包含真值的機率約 95%」就是 CLT 的直接應用</li>
-          <li><strong class="text-base-50">A/B 測試的樣本量計算</strong> — 用 σ/√n 估算「要多大樣本才能偵測 X% 差異」</li>
-          <li><strong class="text-base-50">蒙地卡羅模擬</strong> — 數值積分的誤差 = O(1/√n)，這個 √n 就是 CLT 給的</li>
-          <li><strong class="text-base-50">機器學習的損失收斂</strong> — SGD 每步用一個 mini-batch 估計梯度，「梯度估計誤差 ~ 1/√batch_size」也是 CLT</li>
-        </ul>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 之後會用到</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">貝氏定理</strong>（下一頁）— 也是另一種「資料越多越逼近真相」的數學描述</li>
-          <li><strong class="text-base-50">最大似然估計</strong> — MLE 估計值在大樣本下會服從常態（asymptotic normality）</li>
-          <li><strong class="text-base-50">熵與 KL</strong> — Cross-entropy loss 的收斂率也仰賴 CLT</li>
-        </ul>
-      </div>
-    </section>
-
-
-  <script>
-    import { LLNCLTScene, type LLNCLTMode, type SourceKind, type LLNCLTState } from '@/lib/math/probstat/LLNCLTScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
-
-    const SOURCE_MU: Record<SourceKind, number> = {
-      uniform: 0.5,
-      exponential: 1,
-      dice2: 7,
-      bimodal: 0,
-    };
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const modeList = document.getElementById('mode-list')!;
-      const sourceList = document.getElementById('source-list')!;
-      const nBlock = document.getElementById('n-block')!;
-      const nSlider = document.getElementById('n-slider') as HTMLInputElement;
-      const nRo = document.getElementById('n-ro')!;
-      const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
-      const resetBtn = document.getElementById('reset-btn') as HTMLButtonElement;
-      const l1Label = document.getElementById('stat-l1-label')!;
-      const l1 = document.getElementById('stat-l1')!;
-      const l2Label = document.getElementById('stat-l2-label')!;
-      const l2 = document.getElementById('stat-l2')!;
-      const muEl = document.getElementById('stat-mu')!;
-
-      function renderState(s: LLNCLTState) {
-        modeList.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.mode === s.mode);
-        });
-        sourceList.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.source === s.source);
-        });
-        nBlock.classList.toggle('hidden', s.mode === 'lln');
-        nRo.textContent = String(s.n);
-        muEl.textContent = fmt(SOURCE_MU[s.source], 3);
-        runBtn.textContent = s.isRunning ? '⏸ 暫停' : '▶ 開始';
-        runBtn.classList.toggle('active-yellow', s.isRunning);
-        if (s.mode === 'lln') {
-          l1Label.textContent = '已抽次數';
-          l2Label.textContent = '累計均值';
-          l1.textContent = s.currentN.toLocaleString('en-US');
-          l2.textContent = Number.isFinite(s.currentMean) ? s.currentMean.toFixed(4) : '—';
-        } else {
-          l1Label.textContent = '已完成組數';
-          l2Label.textContent = 'σ / √n';
-          l1.textContent = s.numTrials.toLocaleString('en-US');
-          // σ/√n requires source variance — compute on the spot
-          const sigmaMap: Record<SourceKind, number> = {
-            uniform: Math.sqrt(1 / 12),
-            exponential: 1,
-            dice2: Math.sqrt(35 / 6),
-            bimodal: Math.sqrt(1.09),
-          };
-          l2.textContent = (sigmaMap[s.source] / Math.sqrt(s.n)).toFixed(4);
-        }
-      }
-
-      const scene = new LLNCLTScene({ canvasId: 'llnclt-canvas', onUpdate: renderState });
-
-      modeList.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-        btn.addEventListener('click', () => scene.setMode(btn.dataset.mode as LLNCLTMode));
-      });
-      sourceList.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((btn) => {
-        btn.addEventListener('click', () => scene.setSource(btn.dataset.source as SourceKind));
-      });
-      nSlider.addEventListener('input', () => scene.setN(parseInt(nSlider.value, 10)));
-      runBtn.addEventListener('click', () => scene.toggleRun());
-      resetBtn.addEventListener('click', () => scene.reset());
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  mountHills();
+  mountCoin();
+</script>

@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { createRng } from '@/lib/kit/rng';
+import { BINS, CAUCHY, UGLY, WIDE, average, blank, cauchy, densityAt, facts, needs, pick, pickCauchy, strike, toss, xOf, type Hill } from './lln-clt';
+
+const NS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+const from = (f: (x: number) => number): Hill => Float64Array.from({ length: BINS }, (_, i) => Math.max(f(xOf(i)), 0));
+const stroke = (...ps: [number, number][]) => {
+  const hill = blank();
+  ps.forEach((p, i) => strike(hill, ps[Math.max(i - 1, 0)], p));
+  return hill;
+};
+/** 很窄的大山，加上遠遠一根小刺 */
+const RARE = (() => {
+  const hill = stroke([1, 1], [1.5, 1]);
+  strike(hill, [9.4, 0.05], [9.4, 0.05]);
+  return hill;
+})();
+
+describe('平均的分布', () => {
+  it('面積都是 1，平均不變，寬度是 σ/√n', () => {
+    for (const hill of [UGLY[1], from(() => 1), from((x) => Math.exp(-x))]) {
+      const f = facts(hill);
+      for (const row of average(hill, [1, 2, 4, 32, 64, 4096])) {
+        const xs = Array.from(row.density, (_, i) => row.lo + i * row.step);
+        const mass = row.density.reduce((a, b) => a + b, 0) * row.step;
+        const mean = row.density.reduce((a, b, i) => a + b * xs[i], 0) * row.step;
+        const sd = Math.sqrt(row.density.reduce((a, b, i) => a + b * (xs[i] - mean) ** 2, 0) * row.step);
+        expect(Math.abs(mass - 1), `n=${row.n}`).toBeLessThan(0.004);
+        expect(Math.abs(mean - f.mean)).toBeLessThan(0.02);
+        expect(Math.abs(sd / row.sd - 1)).toBeLessThan(0.02);
+        // 暈開只會胖一點點，漏斗還是 1/√n
+        expect(row.sd / (f.sd / Math.sqrt(row.n))).toBeLessThan(1.065);
+      }
+    }
+  });
+
+  it('和真的去抓的結果一樣', () => {
+    const rng = createRng(7);
+    const hill = UGLY[0];
+    const mass = facts(hill).mass;
+    const N = 2500;
+    for (const n of [2, 4, 16]) {
+      const [row] = average(hill, [n]);
+      const means = Array.from({ length: N }, () => {
+        let s = 0;
+        for (let i = 0; i < n; i++) s += pick(hill, rng, mass);
+        return s / n;
+      }).sort((a, b) => a - b);
+      let cum = 0;
+      let j = 0;
+      let worst = 0;
+      row.density.forEach((v, i) => {
+        cum += v * row.step;
+        const x = row.lo + (i + 0.5) * row.step;
+        while (j < N && means[j] <= x) j++;
+        worst = Math.max(worst, Math.abs(j / N - cum));
+      });
+      expect(worst, `n=${n}`).toBeLessThan(0.04);
+    }
+  });
+
+  it('兩種算法在交界的地方接得起來', () => {
+    const [a, b] = average(UGLY[1], [38, 39]);
+    expect(Math.abs(a.bell - b.bell)).toBeLessThan(0.01);
+    for (const x of [2, 3, 4]) expect(Math.abs(densityAt(a, x) - densityAt(b, x))).toBeLessThan(0.05);
+  });
+
+  it('兩座一樣高的山，2 個平均是三座，不是兩座：1/4、1/2、1/4', () => {
+    const [, two] = average(UGLY[3], [1, 2]);
+    const share = (lo: number, hi: number) => two.density.reduce((s, v, i) => s + (two.lo + i * two.step >= lo && two.lo + i * two.step < hi ? v * two.step : 0), 0);
+    expect(share(0, 3.2)).toBeCloseTo(0.25, 1);
+    expect(share(3.2, 6.8)).toBeCloseTo(0.5, 1);
+    expect(share(6.8, 10)).toBeCloseTo(0.25, 1);
+  });
+});
+
+describe('像不像鐘', () => {
+  it('幫你亂畫的都夠醜，32 個平均後都像鐘；最後一排只會越來越像', () => {
+    for (const hill of UGLY) {
+      const bells = average(hill, NS).map((r) => r.bell);
+      expect(bells[0]).toBeLessThan(0.45);
+      expect(bells[9]).toBeGreaterThan(0.965);
+      for (let i = 1; i < bells.length; i++) expect(bells[i]).toBeGreaterThan(bells[i - 1] - 0.005);
+    }
+  });
+  it('兩題挑戰都做得到，而且隨便畫不會不小心過第二題', () => {
+    // 門檻寫在 lln-cltMount.ts：第 1 排 < 0.4、第 32 排 >= 0.98；第 32 排 < 0.9
+    const ugly = average(UGLY[0], [1, 32]);
+    expect(ugly[0].bell).toBeLessThan(0.4);
+    expect(ugly[1].bell).toBeGreaterThanOrEqual(0.98);
+    expect(average(RARE, [32])[0].bell).toBeLessThan(0.88);
+    for (const hill of [from(() => 1), from((x) => x), from((x) => Math.exp(-x)), from((x) => (x < 2 ? 1 : 0.1)), stroke([0.5, 1], [0.5, 1])]) expect(average(hill, [32])[0].bell).toBeGreaterThan(0.93);
+  });
+  it('贏過 32 的山，再往下挖還是會變成鐘', () => {
+    const n = needs(RARE, 0.97);
+    expect(n).toBeGreaterThan(32);
+    expect(n).toBeLessThanOrEqual(8192);
+    expect(average(RARE, [n])[0].bell).toBeGreaterThanOrEqual(0.97);
+  });
+});
+
+it('手畫：經過的地方才改，壓到底就是擦掉', () => {
+  const hill = stroke([2, 0.8], [4, 0.4]);
+  expect(hill[Math.round((3 / WIDE) * BINS - 0.5)]).toBeCloseTo(0.6, 1);
+  expect(hill[Math.round((7 / WIDE) * BINS)]).toBe(0);
+  strike(hill, [1, 0], [5, 0]);
+  expect(facts(hill).mass).toBe(0);
+  expect(average(hill, NS)).toEqual([]);
+});
+
+it('柯西：平均多少個都一樣胖', () => {
+  const rng = createRng(3);
+  for (const n of [1, 10, 100]) {
+    const xs = Array.from({ length: 2500 }, () => {
+      let s = 0;
+      for (let i = 0; i < n; i++) s += pickCauchy(rng);
+      return s / n;
+    }).sort((a, b) => a - b);
+    expect(Math.abs((xs[1875] - xs[625]) / (2 * CAUCHY.half) - 1), `n=${n}`).toBeLessThan(0.13);
+  }
+  let s = 0;
+  for (let x = -5000; x < 5000; x += 0.05) s += cauchy(x) * 0.05;
+  expect(s).toBeCloseTo(1, 2);
+});
+
+it('銅板不會補回來：差距平均停在原地、越晃越大，比例卻會靠近一半', () => {
+  const rng = createRng(12);
+  const ends = Array.from({ length: 1200 }, () => {
+    let d = 10;
+    for (let i = 0; i < 1000; i++) d = toss(rng, d);
+    return d;
+  });
+  const mean = ends.reduce((a, b) => a + b, 0) / ends.length;
+  const sd = Math.sqrt(ends.reduce((a, b) => a + (b - mean) ** 2, 0) / ends.length);
+  expect(Math.abs(mean - 10)).toBeLessThan(2.5);
+  expect(Math.abs(sd / Math.sqrt(1000) - 1)).toBeLessThan(0.07);
+  // 1010 個裡正面的比例，九成五落在 0.5 上下 4 個百分點內
+  expect(ends.filter((d) => Math.abs(d / 1010 / 2) < 0.04).length / ends.length).toBeGreaterThan(0.95);
+});
