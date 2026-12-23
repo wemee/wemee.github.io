@@ -152,7 +152,8 @@ import Challenge from '@/components/math/Challenge.astro';
 - **公式一律寫 ``tex={String.raw`…`}``**，不要用雙引號：Astro 會把 `\frac`、`\times`、`\begin`、`\nabla` 的反斜線當成跳脫字元吃掉（寫錯建置會停下來告訴你是哪一個）。
 - **一筆會跳動、閃爍**：這一筆的 `seed` 每一幀不一樣。沒給 `part` 的筆畫照「第幾筆」編號，所以中間有時畫、有時不畫的東西，後面的都會跟著變。給它固定的 `seed`（或 `part`）。
 - **`draw` 裡不要改狀態**，只畫。`move`、`tween`、`play` 裡改。
-- 第一次 `draw` 是下一幀才叫，所以裡面可以用 `createPaper` 後面才宣告的 `tip`；中間不要放 `await`。
+- 第一次 `draw` 是下一幀才叫，所以裡面可以用 `createPaper` 後面才宣告的 `tip`；中間不要放 `await`。抓點的 `say` 也是。
+- **`lock` 不一樣，建立抓點的當下就會跑一次**：那時候這個抓點還不存在。`lock`、`say` 裡要用傳進來的 `at`，不要用這個抓點自己的變數；`lock` 要看別的抓點，那個抓點得先宣告。
 - 函數有斷點（1/x、tan）不用自己處理，`curve` 會斷開。
 - **會自己動的點（回彈、跟著別人走）要讓開手**：動之前先看 `if (tip.held) return;`。不然使用者按方向鍵，第一下就被拉回去。
 - 方向鍵一次走 `step`（預設 0.1），按住 Shift 十倍。`say: (at) => '斜率 2'` 決定報讀軟體唸什麼。
@@ -162,6 +163,6 @@ import Challenge from '@/components/math/Challenge.astro';
 ## 其他檔案
 
 - `lib/math/figures/`：目錄和翻頁列的 22 格小圖，一件一格，key 是 works.ts 的 id。課做完覺得小圖不像這一課，就改那一格。
-- `lib/math/covers/`：四張封面的玩具。封面不走 MathLayout，靜音鈕要自己放 `<Mute />`。
+- `lib/math/covers/`：四張封面的玩具。封面不走 MathLayout，靜音鈕要自己放 `<Mute />`。頁面裡只寫它的位置；底色和圖示的顏色是一對，在 `math.css` 用 `--mute-bg`、`--mute-ink` 一起設，只改一個就會看不見。
 - `NameLabel.astro`：封面姓名條（localStorage `wemee:math:cover`）。`StampCount.astro`：「蓋了 3 個甲上」。
 - 印章存在 localStorage `wemee:math:stamps`，格式 `{ 作品 id: 'YYYY-MM-DD' }`。

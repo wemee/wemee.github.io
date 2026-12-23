@@ -121,6 +121,15 @@ describe('示範不躲開手', () => {
   });
 });
 
+describe('建立抓點', () => {
+  it('say 裡用到這個抓點自己也沒關係，下一幀才唸', () => {
+    const b: Grip = paper.grip({ at: [1, 2], label: '另一個點', say: () => `高 ${b.at[1]}` });
+    frames(2);
+    expect(b.el.getAttribute('aria-valuetext')).toBe('高 2');
+    expect(b.el.style.translate).toBe('500px 100px');
+  });
+});
+
 describe('方向鍵', () => {
   it('第一下就算數，回彈看到 held 就讓開，焦點離開才放手', () => {
     // 和線代封面一樣：一有人碰就把沒被抓著的點拉回原位

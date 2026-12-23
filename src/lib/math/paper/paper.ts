@@ -32,7 +32,7 @@ export interface GripOptions {
   move?(at: Pt, grip: Grip): void;
   start?(grip: Grip): void;
   end?(at: Pt, grip: Grip): void;
-  /** 限制能去哪裡：吸到格子、卡在曲線上、夾在範圍內 */
+  /** 限制能去哪裡：吸到格子、卡在曲線上、夾在範圍內。建立當下就會叫一次，只能用傳進來的 at */
   lock?(at: Pt): Pt;
   /** 方向鍵一次走多少（數學單位），按住 Shift 是十倍 */
   step?: number;
@@ -376,7 +376,8 @@ export class Paper extends Plot {
       el.setAttribute('aria-valuetext', now);
     };
     this.grips.push({ grip, trail, place });
-    place();
+    // 和 draw 一樣等到下一幀：say 常常會用到這個抓點自己、或後面才宣告的東西
+    this.redraw();
     return grip;
   }
 
