@@ -99,6 +99,8 @@
 - 不用瀏覽器就能驗的（規則、數值、平衡、公式）用 vitest 或 node 模擬，不要拿瀏覽器慢慢玩。
 - **2D canvas 的畫面不用瀏覽器就能看**：把繪圖寫成純函式 `draw(ctx, state)`，用 `$W/bin/render-canvas <lane 編號> <腳本.ts>` 直接輸出 PNG 再用 Read 看圖（用法在該檔開頭；調試腳本放 `$W/reports/<slug>/`）。美術反覆調整都用這個，瀏覽器留給互動、版面、手機尺寸與最後確認。
 - 不要送出留言（即使被擋也不要按）。
+- 電腦是大家共用的：`npm run build`、`npm run test`、任何跑超過幾秒的模擬，一律 `$W/bin/heavy <指令>` 排隊跑。dev server 只在需要時開、用完就關。
+- 測試分兩種：`*.test.ts` 整檔要在 2 秒內跑完（`npm run test`）；平衡、統計、對局模擬寫在 `*.sim.test.ts`（`npm run test:sim`），單檔 60 秒內。
 - 只能停掉自己開的行程（記下 PID），不要用 `pkill`／`killall`。
 
 驗收（由沒參與製作的 agent 做）：
