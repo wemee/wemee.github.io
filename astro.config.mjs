@@ -13,7 +13,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // Dev-only: GitHub Pages serves `index.html` for directory requests, but the
 // Astro/Vite dev server does not do directory-index resolution for `public/`
-// passthrough assets (e.g. /fishbanks/, /maze/). This middleware rewrites a
+// passthrough assets (e.g. /maze/). This middleware rewrites a
 // trailing-slash URL to its `index.html` ONLY when that file actually exists
 // under `public/`, so it never shadows Astro's own src/pages routes and has no
 // effect on the production build.
