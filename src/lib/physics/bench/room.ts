@@ -4,7 +4,7 @@ import { debug } from '@/lib/kit/debug';
 import { createSpring, reducedMotion } from '@/lib/kit/juice';
 import { createLoop } from '@/lib/kit/loop';
 import { sound } from '@/lib/kit/sound';
-import { button, clack, toggle } from './controls';
+import { button, clack, knob, toggle } from './controls';
 import { ART, type MachineId } from './previews/art';
 import { createScreen } from './previews/screens';
 
@@ -80,6 +80,24 @@ export function openRoom(root: HTMLElement) {
       if (on) hum(machine);
       check();
     });
+    for (const { name } of ART[id].dials ?? []) {
+      knob(`${id}-${name}`, (value) => {
+        screen.tune?.(name, value);
+        // 減少動態時畫面是停的，轉一格就往前走一秒，看得到轉了有差
+        if (still) for (let i = 0; i < 60; i++) screen.update(1 / 60);
+        if (!powered) return;
+        // 跟收音機一樣，關著的時候轉旋鈕就是開機
+        if (machine.wants) {
+          spotlight(machine);
+          machine.refresh();
+        } else {
+          clack(true);
+          machine.flip(true);
+          hum(machine);
+          check();
+        }
+      });
+    }
     el.querySelector('.face')!.addEventListener('click', (event) => {
       if (lit() || !powered) return;
       event.preventDefault();
@@ -92,9 +110,11 @@ export function openRoom(root: HTMLElement) {
     return machine;
   });
 
-  /** 變壓器嗡一下，然後換它當主角出聲 */
+  /** 只有主角出聲 */
+  const spotlight = (star: Machine) => machines.forEach((m) => m.setLive(m === star));
+  /** 變壓器嗡一下，然後換它當主角 */
   const hum = (star: Machine) => {
-    for (const m of machines) m.setLive(m === star);
+    spotlight(star);
     sound.tone({ id: 'hum', freq: 120, type: 'sawtooth', attack: 0.04, hold: 0.12, release: 0.55, gain: 0.07, filter: { freq: 420, to: 160 } });
     sound.sweep(1900, 5200, 0.4, { id: 'warm', gain: 0.012 });
   };

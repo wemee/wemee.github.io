@@ -18,10 +18,11 @@ src/
 ├── styles/themes/physics.css          # --ph-* 顏色與 .ph-* 質感（.ph-tape、.ph-engraved…）
 ├── components/physics/
 │   ├── README.md                      # 零件用法與最短完整範例，做新的一課先讀這份
-│   ├── Knob／Toggle／PushButton／Lamp／Scope／Bet／Recorder／Instrument／PatchBay.astro
+│   ├── Knob／Toggle／PushButton／Lamp／Scope／Bet／Recorder／Instrument／PatchBay／Phrases.astro
 │   └── bench/                         # 只有首頁用：Machine（一台機器）、Switchboard（配電盤）、Door（往電波區的門）
 ├── lib/physics/
-│   ├── bench/                         # 零件的接線：controls、scope、bet、recorder；dial 是旋鈕的刻度換算（有測試）
+│   ├── bench/                         # 零件的接線：controls、scope、bet、recorder。純函式都有測試：dial 旋鈕刻度、
+│   │   │                              #   glass 螢幕上的字放哪、phrases 標籤帶斷在哪
 │   │   ├── room.ts                    # 首頁的規矩：電源、電流、跳電、沒人時自己開
 │   │   └── previews/                  # 首頁八台機器：art 外殼、screens 會動的、models 算式（有測試）
 │   ├── fft.ts                         # 手寫 radix-2 複數 FFT，uncertainty 與 tunneling 共用
@@ -35,7 +36,11 @@ scripts/physics-check/                 # npm run check:physics
 
 ## 首頁的規矩
 
-- 第一屏剛好是二樓：比例尺 `--s` 照視窗的寬與高取小的，機殼、間距都乘它；標題與標籤的字不縮放。
+- 第一屏是整個二樓，最下面露出約 44px 的樓板（「樓下是搬不上來的」），不然沒人知道還有一層。
+  比例尺 `--s` 照視窗的寬與高取小的，機殼、間距、配電盤都乘它；標籤的字幾乎不縮放，所以算式裡有一段固定的高度，
+  改了標題或標籤的高度要一起改。視窗太矮（1366×650 這種）就停在 0.78，不硬塞兩排。
+- 面板上的旋鈕（`art.ts` 的 `dials`）都是真的，轉了叫 `screens.ts` 的 `tune`；關著的時候轉它就是開機。
+  不要再畫只是裝飾的旋鈕：點到會掉進底下的連結，直接離開這一頁。
 - 進門時第一台已經開著（上一個人忘了關）；沒人碰，過幾秒旁邊幾台會自己開，一碰就停。
 - 每台寫著吃幾安培（`amps`），全部打開是 15.8 A，超過 15 A 就跳電，**只跳一次**，扳回去之後不再為難人。
 - 停電時一樓只剩門外照進來的陽光，所以一樓是一台一台變暗，不是整層套濾鏡。

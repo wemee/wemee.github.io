@@ -14,10 +14,10 @@ interface Box { x: number; y: number; w: number; h: number }
 export const SPOT = {
   'physics-coupled-oscillator': { paper: { x: 20, y: 146, w: 226, h: 116 }, pivots: [112, 212], bar: 14, rod: 92 },
   'physics-ising': { eye: { x: 118, y: 104, r: 82 }, glass: { x: 34, y: 233, w: 126, h: 9 } },
-  'physics-uncertainty': { reels: [[88, 80], [312, 80]], r: 60, crt: { x: 24, y: 166, w: 288, h: 74 } },
+  'physics-uncertainty': { reels: [[88, 80], [312, 80]], r: 60, crt: { x: 24, y: 173, w: 288, h: 67 } },
   'physics-double-slit': { film: { x: 22, y: 38, w: 288, h: 128 }, count: { x: 326, y: 40, w: 66, h: 24 }, lamp: { x: 352, y: 18 } },
   'physics-tunneling': { left: { x: 26, y: 92, w: 126, h: 62 }, right: { x: 248, y: 92, w: 126, h: 62 }, track: 62, wall: { x: 176, w: 48 }, lamp: { x: 386, y: 78 } },
-  'physics-bell': { a: 62, b: 358, dome: 24, board: { x: 160, y: 58, w: 100, h: 52 } },
+  'physics-bell': { a: 62, b: 358, dome: 24, board: { x: 160, y: 54, w: 100, h: 46 } },
   nbody: { x: 215, y: 184, r: 148 },
   traffic: { ring: { x: 24, y: 26, w: 300, h: 300 }, map: { x: 344, y: 26, w: 132, h: 300 } },
 } satisfies Record<MachineId, unknown>;
@@ -58,19 +58,25 @@ const feet = (w: number, y: number, inset = 26) =>
   rect(box(inset, y - 9, 40, 9), 2, '#1a1914') + rect(box(w - inset - 40, y - 9, 40, 9), 2, '#1a1914');
 
 const engraved = (x: number, y: number, text: string, more = '') =>
-  `<text x="${x}" y="${y}" text-anchor="middle" fill="${INK}" font-size="12.5" font-weight="500" letter-spacing="1" ${more}>${text}</text>`;
+  `<text x="${x}" y="${y}" text-anchor="middle" fill="${INK}" font-size="14" font-weight="500" letter-spacing="1" ${more}>${text}</text>`;
 
 const vents = (x: number, y: number, w: number, rows: number, gap = 8) =>
   Array.from({ length: rows }, (_, i) => `<path d="M${x} ${y + i * gap}h${w}" stroke="#000" stroke-opacity=".5" stroke-width="3.2" stroke-linecap="round"/><path d="M${x} ${y + i * gap + 2.6}h${w}" stroke="#fff" stroke-opacity=".22" stroke-width="1"/>`).join('');
 
-/** 小旋鈕，只是裝飾（真的能轉的在每一課裡） */
-const dial = (x: number, y: number, r: number, turn: number, fill = '#2a2923') =>
-  `<g transform="translate(${x} ${y})">${Array.from({ length: 11 }, (_, i) => {
-    const a = ((i * 27 - 225) * Math.PI) / 180;
-    return `<path d="M${(Math.cos(a) * (r + 4)).toFixed(1)} ${(Math.sin(a) * (r + 4)).toFixed(1)}L${(Math.cos(a) * (r + 8)).toFixed(1)} ${(Math.sin(a) * (r + 8)).toFixed(1)}" stroke="${INK}" stroke-width="1.4"/>`;
-  }).join('')}<circle cx="1.5" cy="3" r="${r + 1}" fill="#0004"/><circle r="${r}" fill="${fill}"/><circle r="${r * 0.7}" fill="#fff" fill-opacity=".09"/><path d="M0 ${-r + 2}V${-r * 0.3}" stroke="#fffaf0" stroke-width="2.6" stroke-linecap="round" transform="rotate(${turn})"/></g>`;
+/** 面板上真的能轉的旋鈕。位置、大小和 SVG 同一組單位；轉了之後怎樣寫在 screens.ts 的 tune */
+export interface Dial {
+  name: string;
+  label: string;
+  x: number;
+  y: number;
+  size: number;
+  min: number;
+  max: number;
+  value: number;
+  color?: 'black' | 'red';
+}
 
-type Art = { w: number; h: number; svg: string; /** 撥桿中心與高度 */ switch: { x: number; y: number; size: number } };
+type Art = { w: number; h: number; svg: string; /** 撥桿中心與高度 */ switch: { x: number; y: number; size: number }; dials?: Dial[] };
 
 export const ART: Record<MachineId, Art> = {
   /* 雙筆條帶記錄器：上面吊著兩個真的擺，下面一捲紙 */
@@ -105,13 +111,15 @@ export const ART: Record<MachineId, Art> = {
   /* 盤式錄音機：兩個會轉的帶盤，下面一條示波器 */
   'physics-uncertainty': {
     w: 400, h: 264, switch: { x: 356, y: 204, size: 46 },
+    dials: [{ name: 'speed', label: '帶速', x: 200, y: 55, size: 36, min: 0, max: 10, value: 5 }],
     svg: (() => {
       const { crt } = SPOT['physics-uncertainty'];
       return cabinet(box(0, 4, 400, 252), 13, '#41606c') + feet(400, 264) +
         plate(box(11, 14, 378, 234), 5) +
         /* 磁頭座：磁帶從這裡經過 */
         rect(box(164, 116, 72, 32), 4, '#2b2a23') + rect(box(172, 122, 16, 20), 2, '#b9b3a2') + rect(box(192, 122, 16, 20), 2, '#efe9da') + rect(box(212, 122, 16, 20), 2, '#b9b3a2') +
-        well(crt, 9, '#04130e') + dial(200, 54, 15, -50) + engraved(200, 92, '帶速') +
+        well(crt, 9, '#04130e') + engraved(200, 97, '帶速') +
+        engraved(crt.x + crt.w * 0.25, 162, '聲音') + engraved(crt.x + crt.w * 0.75, 162, '音高') +
         screw(22, 25, 30, 3.8) + screw(378, 25, 100, 3.8) + screw(378, 237, 10, 3.8);
     })(),
   },
@@ -151,7 +159,7 @@ export const ART: Record<MachineId, Art> = {
 
   /* 兩個隔開的作答盒，中間一塊輝光管計分板 */
   'physics-bell': {
-    w: 420, h: 190, switch: { x: 210, y: 146, size: 42 },
+    w: 420, h: 190, switch: { x: 210, y: 148, size: 38 },
     svg: (() => {
       const { a, b, dome, board } = SPOT['physics-bell'];
       const booth = (cx: number, name: string) =>
@@ -162,7 +170,7 @@ export const ART: Record<MachineId, Art> = {
         engraved(cx - 25, 160, '圈') + engraved(cx + 25, 160, '叉') + rect(box(cx - 46, 182, 20, 8), 2, '#1a1914') + rect(box(cx + 26, 182, 20, 8), 2, '#1a1914');
       const cord = (x1: number, x2: number) => `<path d="M${x1} 158C${x1} 196 ${x2} 196 ${x2} 160" fill="none" stroke="#1d1c17" stroke-width="5"/><path d="M${x1} 156C${x1} 194 ${x2} 194 ${x2} 158" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.4"/>`;
       return cord(122, 150) + cord(298, 270) + booth(a, '甲') + booth(b, '乙') +
-        cabinet(box(142, 32, 136, 150), 8, '#2d2c25') + plate(box(150, 40, 120, 134), 4) + well(board, 5, '#120b07') +
+        cabinet(box(142, 32, 136, 150), 8, '#2d2c25') + plate(box(150, 40, 120, 134), 4) + well(board, 5, '#120b07') + engraved(210, 122, '答對幾成') +
         rect(box(158, 182, 22, 8), 2, '#1a1914') + rect(box(240, 182, 22, 8), 2, '#1a1914');
     })(),
   },
@@ -170,6 +178,10 @@ export const ART: Record<MachineId, Art> = {
   /* 大型圓幕：落地的，下面一張斜面操作台 */
   nbody: {
     w: 430, h: 556, switch: { x: 214, y: 408, size: 60 },
+    dials: [
+      { name: 'pace', label: '快慢', x: 104, y: 400, size: 44, min: 0, max: 10, value: 5 },
+      { name: 'tail', label: '尾巴', x: 324, y: 400, size: 44, min: 0, max: 10, value: 7, color: 'red' },
+    ],
     svg: (() => {
       const { x, y, r } = SPOT.nbody;
       return cabinet(box(46, 200, 338, 350), 10, '#31475a') + vents(96, 478, 238, 6, 11) +
@@ -179,22 +191,26 @@ export const ART: Record<MachineId, Art> = {
         Array.from({ length: 72 }, (_, i) => `<path d="M0 ${-r - 15}V${-r - (i % 6 ? 11 : 6)}" transform="translate(${x} ${y}) rotate(${i * 5})" stroke="${INK}" stroke-width="${i % 6 ? 1.2 : 2.2}"/>`).join('') +
         `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#1b1a15"/><circle cx="${x}" cy="${y}" r="${r}" fill="#03050c"/>` +
         `<path d="M34 366H396L416 452H14Z" fill="${PUTTY}"/><path d="M35 367.4H395" stroke="${HI}" stroke-width="2.6"/><path d="M14 451H416" stroke="${LO}" stroke-width="3"/><path d="M14 453h402v12h-402z" fill="#1f2f3d"/>` +
-        dial(92, 412, 19, -70) + dial(146, 412, 14, 20, '#a82113') + dial(284, 412, 14, 110, '#a82113') + dial(338, 412, 19, 40) +
+        engraved(104, 445, '快慢') + engraved(324, 445, '尾巴') +
         screw(44, 378, 30, 4) + screw(386, 378, 80, 4);
     })(),
   },
 
-  /* 空拍交通監看台：左邊俯視，右邊把環剪開攤平往下捲 */
+  /* 空拍交通監看台：左邊俯視，右邊把環剪開攤平，最新的一刻在最下面，舊的往上捲 */
   traffic: {
-    w: 500, h: 452, switch: { x: 250, y: 384, size: 56 },
+    w: 500, h: 478, switch: { x: 250, y: 396, size: 56 },
+    dials: [
+      { name: 'cars', label: '幾台車', x: 74, y: 394, size: 40, min: 10, max: 22, value: 22, color: 'red' },
+      { name: 'pace', label: '快轉', x: 166, y: 394, size: 40, min: 1, max: 12, value: 4 },
+    ],
     svg: (() => {
       const { ring, map } = SPOT.traffic;
-      return `<path d="M60 430h34l-8 22h-30zM406 430h34l4 22h-30z" fill="#1a1914"/>` +
-        cabinet(box(0, 0, 500, 436), 14, '#b08a3e') + plate(box(11, 11, 478, 414), 6) +
+      return `<path d="M60 456h34l-8 22h-30zM406 456h34l4 22h-30z" fill="#1a1914"/>` +
+        cabinet(box(0, 0, 500, 462), 14, '#b08a3e') + plate(box(11, 11, 478, 440), 6) +
         well(ring, 14, '#07080a') + well(map, 14, '#07080a') +
-        engraved(ring.x + ring.w / 2 - 70, 352, '空拍') + engraved(map.x + map.w / 2, 352, '攤平，往下是時間') +
-        dial(66, 390, 16, -100) + dial(118, 390, 16, 15) + vents(330, 372, 130, 5, 9) +
-        screw(22, 414, 150, 4) + screw(478, 414, 45, 4);
+        engraved(ring.x + ring.w / 2, 353, '空拍') + engraved(map.x + map.w / 2, 353, '攤平，往下是時間') +
+        engraved(74, 440, '幾台車') + engraved(166, 440, '快轉') + vents(330, 380, 130, 6, 9) +
+        screw(22, 440, 150, 4) + screw(478, 440, 45, 4);
     })(),
   },
 };

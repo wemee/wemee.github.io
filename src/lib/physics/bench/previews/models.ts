@@ -175,13 +175,13 @@ export class FigureEight {
 export const ROAD = { length: 230, cars: 22, car: 4.5, wish: 30 / 3.6, headway: 1, accel: 0.7, brake: 1.5, gap: 2 };
 
 export class RingRoad {
-  readonly x: Float64Array;
-  readonly v: Float64Array;
-  readonly a: Float64Array;
+  x: Float64Array;
+  v: Float64Array;
+  a: Float64Array;
   time = 0;
   private braking = 0;
 
-  constructor(readonly cars = ROAD.cars) {
+  constructor(cars = ROAD.cars) {
     this.x = Float64Array.from({ length: cars }, (_, i) => (i * ROAD.length) / cars);
     this.a = new Float64Array(cars);
     // 先解出「大家保持等距」時的車速，才不會一開始就在加速
@@ -189,6 +189,34 @@ export class RingRoad {
     let v = 0;
     for (let i = 0; i < 200; i++) v += 0.2 * this.pull(v, v, gap);
     this.v = new Float64Array(cars).fill(v);
+  }
+
+  get cars() {
+    return this.x.length;
+  }
+  /** 從最擠的地方開走幾台，或讓幾台從最大的空檔切進來（切進來那下會逼後面踩煞車，跟真的一樣） */
+  set cars(goal: number) {
+    const room = (i: number) => (this.x[(i + 1) % this.cars] - this.x[i] + ROAD.length) % ROAD.length;
+    /** 哪一台的 score 最高 */
+    const best = (score: (i: number) => number) => {
+      let at = 0;
+      for (let i = 1; i < this.cars; i++) if (score(i) > score(at)) at = i;
+      return at;
+    };
+    while (this.cars > goal) {
+      const at = best((i) => -room(i) - room((i + this.cars - 1) % this.cars));
+      for (const key of ['x', 'v', 'a'] as const) this[key] = this[key].filter((_, i) => i !== at);
+    }
+    while (this.cars < goal) {
+      const at = best(room);
+      const next = (at + 1) % this.cars;
+      // 陣列的順序就是路上的順序，所以插在它後面那一格
+      const put = (list: Float64Array, value: number) => Float64Array.from([...list.slice(0, at + 1), value, ...list.slice(at + 1)]);
+      const x = put(this.x, (this.x[at] + room(at) / 2) % ROAD.length);
+      this.v = put(this.v, Math.min(this.v[at], this.v[next]));
+      this.a = put(this.a, 0);
+      this.x = x;
+    }
   }
 
   private pull(v: number, front: number, gap: number) {
@@ -219,6 +247,10 @@ export class RingRoad {
     this.time += dt;
   }
 
+  /** 大家平均開多快，公里／小時 */
+  get speed() {
+    return (this.v.reduce((sum, v) => sum + v, 0) / this.cars) * 3.6;
+  }
   get spread() {
     return Math.max(...this.v) - Math.min(...this.v);
   }

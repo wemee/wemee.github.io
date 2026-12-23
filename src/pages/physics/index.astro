@@ -8,6 +8,7 @@ import SiteShell from '@/layouts/SiteShell.astro';
 import Machine from '@/components/physics/bench/Machine.astro';
 import Switchboard from '@/components/physics/bench/Switchboard.astro';
 import Door from '@/components/physics/bench/Door.astro';
+import Phrases from '@/components/physics/Phrases.astro';
 import '@/styles/themes/physics.css';
 ---
 <SiteShell
@@ -34,7 +35,7 @@ import '@/styles/themes/physics.css';
     <section class="floor two" aria-label="二樓，六台儀器">
       <header>
         <h1>物理實驗室</h1>
-        <p class="line"><span class="ph-tape">撥開電源。<wbr />每台裡面都有一件怪事。</span></p>
+        <p class="line"><span class="ph-tape"><Phrases text="撥開電源。每台裡面都有一件怪事。" /></span></p>
         <button type="button" class="mute" id="ph-mute"><i aria-hidden="true"></i>聲音</button>
       </header>
       <ol class="shelf">
@@ -69,8 +70,10 @@ import '@/styles/themes/physics.css';
 
 <style>
   .lab {
-    /* 1s 是整間的比例尺：照視窗的寬與高取小的，二樓剛好一整個畫面（扣掉的是標題、標籤這些不縮放的） */
-    --s: clamp(0.68px, min(100vw / 1290, (100svh - 330px) / 512), 1.6px);
+    /* 1s 是整間的比例尺，照視窗的寬與高取小的。312px 是標題、標籤這些不縮放的高度，44px 留給樓板：
+       第一屏最下面要露出「樓下是搬不上來的」，不然沒人知道還有一層。
+       視窗太矮（筆電扣掉瀏覽器列）就不硬塞兩排，機器縮太小反而難看難按 */
+    --s: min(100vw / 1290, max(0.78px, (100svh - 356px) / 504), 1.6px);
     /* 1u 是機殼圖的一個單位，每一排可以自己再縮放 */
     --u: var(--s);
     position: relative;
@@ -85,9 +88,10 @@ import '@/styles/themes/physics.css';
   .one::before { content: ''; position: absolute; inset: 0; background: rgb(12 16 14 / 0.62); opacity: 0; transition: opacity 0.12s; }
   .lab[data-dark] .one::before { opacity: 1; }
 
-  header { display: flex; align-items: center; gap: 12px 24px; padding: 16px 0 0; }
+  header { display: flex; align-items: center; gap: 12px 24px; padding: 14px 0 0; container-type: inline-size; }
   h1 { padding: 9px 18px 10px; background: var(--ph-black); color: #f1ecdd; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; box-shadow: inset 0 0 0 1.5px #f1ecdd55, 0 2px 0 rgb(0 0 0 / 0.3); }
-  .line { font-size: clamp(20px, 2.35vw, 32px); transform: rotate(-0.5deg); }
+  /* 字照這一層樓的寬度縮，不是照視窗：視窗矮的時候樓會變窄 */
+  .line { font-size: clamp(20px, 2.9cqw, 34px); white-space: nowrap; transform: rotate(-0.5deg); }
   .mute { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-left: auto; padding: 0 6px; border: 0; background: none; font-size: 15px; white-space: nowrap; }
   .mute i { width: 13px; height: 13px; border-radius: 50%; background: #3dd67c; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55), 0 0 11px 1px #3dd67c; }
   .mute[aria-pressed='true'] i { background: #2b3a31; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55); }
@@ -96,13 +100,12 @@ import '@/styles/themes/physics.css';
 
   .two { background: linear-gradient(#b3c0b1, var(--ph-wall) 60%); }
   .shelf, .ground { position: relative; z-index: 0; display: grid; grid-template-rows: 1fr auto; justify-content: space-between; }
-  .shelf { --u: calc(var(--s) * 0.95); grid-template-columns: repeat(4, auto); padding-bottom: 12px; }
+  .shelf { --u: calc(var(--s) * 0.95); grid-template-columns: repeat(4, auto); padding-bottom: 9px; }
   /* 上層板要蓋住下層機器往上照的光；一樓的光也不會穿過樓板 */
-  .shelf:not(.bench) { z-index: 1; margin-top: calc(10 * var(--s)); }
-  .bench { --u: calc(var(--s) * 0.93); grid-template-columns: repeat(3, auto); padding-top: calc(24 * var(--s)); }
+  .shelf:not(.bench) { z-index: 1; margin-top: calc(6 * var(--s)); }
+  .bench { --u: calc(var(--s) * 0.93); grid-template-columns: repeat(3, auto); padding-top: calc(12 * var(--s)); }
   /* 層板的前緣，標籤就貼在上面。左右一直伸到牆外 */
-  .shelf::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 74px; background: linear-gradient(var(--ph-wood-hi) 0 10px, var(--ph-wood) 10px 67px, var(--ph-wood-lo) 67px); }
-  .bench::after { height: 80px; }
+  .shelf::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 74px; background: linear-gradient(var(--ph-wood-hi) 0 10px, var(--ph-wood) 10px calc(100% - 7px), var(--ph-wood-lo) calc(100% - 7px)); }
   .wall-board { grid-row: 1; align-self: start; width: calc(200 * var(--s)); padding-top: calc(6 * var(--s)); }
 
   .slab { position: relative; padding: 12px max(var(--shell-pad), (100% - 1210 * var(--s)) / 2); background: repeating-linear-gradient(135deg, #0000 0 11px, #00000024 11px 13px), #8b8576; box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35), inset 0 -4px 0 rgb(0 0 0 / 0.35); font-size: 17px; }
@@ -120,8 +123,7 @@ import '@/styles/themes/physics.css';
   /* 手機：一台一層，往下爬樓 */
   @media (max-width: 960px) {
     header { flex-wrap: wrap; padding-top: 12px; }
-    .line { order: 3; width: 100%; font-size: clamp(20px, 5.9vw, 30px); }
-    .line .ph-tape { word-break: keep-all; }
+    .line { order: 3; width: 100%; font-size: clamp(20px, 5.9vw, 30px); white-space: normal; }
     .shelf, .ground { display: block; padding-bottom: 0; }
     .shelf::after { content: none; }
     .shelf:not(.bench) { margin-top: 14px; }

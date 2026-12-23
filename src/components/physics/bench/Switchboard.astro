@@ -42,23 +42,25 @@ const point = (amps: number, r: number) => {
 </section>
 
 <style>
-  .board { display: grid; gap: 14px; justify-items: center; align-content: center; padding: 14px; background: var(--ph-grain), #8b9a8d; border-radius: 6px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -3px 0 rgb(0 0 0 / 0.3), 3px 5px 0 rgb(0 0 0 / 0.2); }
+  /* 桌機上整塊跟著 --s 縮放，字以外不寫死尺寸，視窗矮的時候才不會凸出去 */
+  .board { display: grid; gap: calc(14 * var(--s)); justify-items: center; align-content: center; padding: calc(14 * var(--s)); background: var(--ph-grain), #8b9a8d; border-radius: 6px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -3px 0 rgb(0 0 0 / 0.3), 3px 5px 0 rgb(0 0 0 / 0.2); }
   .meter { width: 100%; }
   .meter svg { width: 100%; }
   text { fill: #26251f; font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
   .unit { font-size: 11px; font-weight: 500; font-family: var(--shell-sans); }
   .needle { transform: rotate(calc(-60deg + var(--amps, 0) * 6deg)); }
-  .row { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+  .row { display: flex; align-items: center; justify-content: space-evenly; gap: calc(10 * var(--s)); width: 100%; }
   .lever { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
-  .lever svg { width: 62px; height: 106px; overflow: visible; }
+  .lever svg { width: calc(62 * var(--s)); height: calc(106 * var(--s)); overflow: visible; }
   .blade { transition: transform 0.16s cubic-bezier(0.5, 0, 0.3, 1.4); }
   [aria-checked='false'] .blade { transform: scaleY(-1); }
   .lever:hover .blade rect:nth-child(3) { fill: var(--shell-hover); }
-  .row :global(.ph-key) { min-width: 4.4em; padding-inline: 10px; line-height: 1.35; white-space: pre-line; }
+  .row :global(.ph-key) { flex: 0 1 auto; min-width: 48px; padding-inline: calc(13 * var(--s)); font-size: clamp(14px, 16.5 * var(--s), 18px); line-height: 1.35; white-space: pre-line; }
   .lever span { white-space: nowrap; }
   @media (max-width: 960px) {
     .board { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding: 12px 14px; }
-    .row { width: auto; }
+    .row { gap: 14px; width: auto; }
+    .row :global(.ph-key) { padding-inline: 12px; font-size: 16px; }
     .lever svg { width: 44px; height: 75px; }
   }
   @media (prefers-reduced-motion: reduce) { .blade { transition: none; } }

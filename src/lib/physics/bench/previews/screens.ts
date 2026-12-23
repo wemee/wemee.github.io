@@ -1,6 +1,6 @@
 /**
  * 首頁八台機器會動的部分。模型在 models.ts，這裡只負責時間與畫圖；
- * 座標和 art.ts 的外殼同一組。每台只有一組循環，不收使用者參數。
+ * 座標和 art.ts 的外殼同一組。面板上有旋鈕的（art.ts 的 dials），轉了會叫 tune。
  */
 import { createRng } from '@/lib/kit/rng';
 import { clamp, damp, lerp } from '@/lib/kit/juice';
@@ -18,6 +18,8 @@ export interface Screen {
   update(dt: number): void;
   /** warm 0 關、1 開好了。關著也要畫（擺垂著、帶盤停著） */
   draw(g: G, warm: number): void;
+  /** 訪客轉了哪一顆旋鈕（art.ts 裡的 name） */
+  tune?(name: string, value: number): void;
 }
 
 const mono = (size: number, weight = 700) => `${weight} ${size}px 'B612 Mono', ui-monospace, Menlo, monospace`;
@@ -219,17 +221,25 @@ class Tape implements Screen {
   live = false;
   private clock = 0;
   private turn = 0;
+  /** 帶子跑多快。放快一倍，聲音短一半、音高高一倍，頻寬也寬一倍 */
+  private speed = 1;
+  private goal = 1;
+
+  tune(_: string, value: number) {
+    this.goal = 2 ** ((value - 5) / 10);
+  }
 
   /** 剪得多短：寬 → 窄 → 寬，一輪 9 秒 */
   private sigma() {
     const c = 0.5 - 0.5 * Math.cos((this.clock / 9) * TAU);
-    return 1.7 * (0.16 / 1.7) ** c;
+    return (1.7 * (0.16 / 1.7) ** c) / this.speed;
   }
 
   update(dt: number) {
     this.clock += dt;
-    this.turn += dt * 2.2;
-    if (this.live) sound.tone({ id: 'tape', gap: 620, freq: 440, attack: 0.012, hold: 0.32 * this.sigma(), release: 0.05 + 0.1 * this.sigma(), gain: 0.07 });
+    this.speed = damp(this.speed, this.goal, 6, dt);
+    this.turn += dt * 2.2 * this.speed ** 2;
+    if (this.live) sound.tone({ id: 'tape', gap: 620, freq: 440 * this.speed, attack: 0.012, hold: 0.32 * this.sigma(), release: 0.05 + 0.1 * this.sigma(), gain: 0.07 });
   }
 
   draw(g: G, warm: number) {
@@ -303,21 +313,22 @@ class Tape implements Screen {
     tube(g, crt, warm, () => {
       graticule(g, crt.x, crt.y, crt.w, crt.h, 12, 3);
       const s = this.sigma();
+      const { speed } = this;
       const half = crt.w / 2;
       const base = crt.y + crt.h / 2;
       // 左半：留下的聲音
       glowStroke(g, () => {
         for (let i = 0; i <= 140; i++) {
           const u = (i / 140 - 0.5) * 9;
-          g.lineTo(crt.x + 6 + (i / 140) * (half - 14), base - Math.exp(-(u * u) / (4 * s * s)) * Math.cos(u * 9) * 27);
+          g.lineTo(crt.x + 6 + (i / 140) * (half - 14), base - Math.exp(-(u * u) / (4 * s * s)) * Math.cos(u * 9 * speed) * 25);
         }
       }, BEAM, 1.6);
-      // 右半：它是哪個音。兩邊寬度相乘固定
+      // 右半：它是哪個音，越右邊越高。兩邊寬度相乘固定
       const k = spreadK(s);
       glowStroke(g, () => {
         for (let i = 0; i <= 140; i++) {
-          const q = (i / 140 - 0.5) * 11;
-          g.lineTo(crt.x + half + 8 + (i / 140) * (half - 14), crt.y + crt.h - 9 - Math.exp(-(q * q) / (4 * k * k)) ** 2 * 50);
+          const q = (i / 140 - 0.5) * 12 - 9 * (speed - 1);
+          g.lineTo(crt.x + half + 8 + (i / 140) * (half - 14), crt.y + crt.h - 9 - Math.exp(-(q * q) / (4 * k * k)) ** 2 * 45);
         }
       }, '#ffcf6e', 1.8);
     });
@@ -601,7 +612,7 @@ class Booths implements Screen {
     g.save();
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = mono(38, 400);
+    g.font = mono(34, 400);
     g.strokeStyle = 'rgb(255 190 130 / .12)';
     [0, 1].forEach((i) => {
       const x = board.x + 25 + i * 33;
@@ -641,22 +652,34 @@ class Stars implements Screen {
   private sky = new FigureEight();
   private trail: number[][] = [[], [], []];
   private owed = 0;
-  private drone = false;
+  private steps = 0;
+  private pace = 1.1;
+  /** 尾巴畫幾個點。永遠記著一整圈（351 點），所以停住不動時也拉得長 */
+  private length = 246;
+
+  tune(name: string, value: number) {
+    // 轉到底是停住不動
+    if (name === 'pace') this.pace = 1.1 * (value / 5) ** 2;
+    else this.length = Math.round(4 + value * 34.7);
+  }
 
   update(dt: number) {
-    this.owed += dt * 1.1;
+    const s = this.sky.s;
+    this.owed += dt * this.pace;
     while (this.owed > 0.001) {
       this.owed -= 0.001;
       this.sky.step(0.001);
+      // 照星星走的時間取點，不照畫面的幀，轉快時尾巴才不會變成折線
+      if (++this.steps % 18) continue;
+      this.trail.forEach((t, i) => {
+        t.unshift(s[i * 4], s[i * 4 + 1]);
+        if (t.length > 702) t.length = 702;
+      });
     }
-    const s = this.sky.s;
-    this.trail.forEach((t, i) => {
-      t.unshift(s[i * 4], s[i * 4 + 1]);
-      if (t.length > 260) t.length = 260;
-    });
-    if (this.live && !this.drone) {
-      sound.tone({ id: 'star', gap: 900, freq: 98, attack: 0.5, hold: 0.4, release: 0.9, gain: 0.09 });
-      sound.tone({ id: 'star2', gap: 900, freq: 98 * 1.5 + Math.abs(s[8]) * 14, attack: 0.5, hold: 0.4, release: 0.9, gain: 0.05 });
+    if (this.live && this.pace) {
+      const freq = 98 * (this.pace / 1.1) ** 0.4;
+      sound.tone({ id: 'star', gap: 900, freq, attack: 0.5, hold: 0.4, release: 0.9, gain: 0.09 });
+      sound.tone({ id: 'star2', gap: 900, freq: freq * 1.5 + Math.abs(s[8]) * 14, attack: 0.5, hold: 0.4, release: 0.9, gain: 0.05 });
     }
   }
 
@@ -686,11 +709,13 @@ class Stars implements Screen {
       g.lineTo(x, y + r);
       g.stroke();
       const scale = r * 0.76;
-      g.lineCap = 'round';
+      // 圓頭會在每一節交界疊亮一點，淡掉的尾巴就變成一串珠子
+      g.lineCap = 'butt';
       g.globalCompositeOperation = 'lighter';
       this.trail.forEach((t, i) => {
-        for (let k = 0; k + 3 < t.length; k += 2) {
-          const fade = (1 - k / t.length) ** 1.6;
+        const end = Math.min(t.length, this.length * 2);
+        for (let k = 0; k + 3 < end; k += 2) {
+          const fade = (1 - k / end) ** 1.6;
           g.strokeStyle = STAR[i];
           for (const [w, a] of [[9, 0.12], [2.6, 0.8]]) {
             g.globalAlpha = fade * a;
@@ -709,14 +734,15 @@ class Stars implements Screen {
   }
 
   settle() {
-    for (let i = 0; i < 180; i++) this.update(1 / 60);
+    for (let i = 0; i < 300; i++) this.update(1 / 60);
   }
 }
 
 /* ---------------- 交通 ---------------- */
 
-/** 攤平圖一格代表幾秒 */
+/** 攤平圖一格代表幾秒，圖上同時看得到幾格 */
 const ROW = 0.55;
+const ROWS = 168;
 
 class Traffic implements Screen {
   live = false;
@@ -724,6 +750,13 @@ class Traffic implements Screen {
   private rows: { x: Float64Array; a: Float64Array; v: Float64Array }[] = [];
   private owed = 0;
   private sinceRow = 0;
+  private pace = 4;
+  private speed = 0;
+
+  tune(name: string, value: number) {
+    if (name === 'cars') this.road.cars = value;
+    else this.pace = value;
+  }
 
   constructor() {
     // 波要一兩分鐘才長成，開機前先讓它塞好
@@ -737,11 +770,12 @@ class Traffic implements Screen {
     if (this.sinceRow < ROW) return;
     this.sinceRow -= ROW;
     this.rows.unshift({ x: this.road.x.slice(), a: this.road.a.slice(), v: this.road.v.slice() });
-    if (this.rows.length > 170) this.rows.pop();
+    if (this.rows.length > ROWS + 2) this.rows.pop();
+    this.speed = lerp(this.speed, this.road.speed, 0.12);
   }
 
   update(dt: number) {
-    this.owed += dt * 4;
+    this.owed += dt * this.pace;
     while (this.owed > 0.05) {
       this.owed -= 0.05;
       this.advance(0.05);
@@ -798,10 +832,20 @@ class Traffic implements Screen {
         }
         g.restore();
       }
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#e6dcb8';
+      g.font = mono(40);
+      g.fillText(`${x.length}台`, cx, cy - 14);
+      g.font = mono(16, 400);
+      g.fillText(`平均時速 ${Math.round(this.speed)} 公里`, cx, cy + 24);
     });
     tube(g, map, warm, () => {
+      // 最下面是現在，舊的往上推，所以由上往下讀就是時間在走：車往右開，紅的那段往左退
+      const step = map.h / ROWS;
+      const slide = this.sinceRow / ROW;
       this.rows.forEach((row, k) => {
-        const y = map.y + k * (map.h / 168);
+        const y = map.y + map.h - (k + slide) * step - 1;
         for (let i = 0; i < row.x.length; i++) {
           const slow = clamp(1 - row.v[i] / 4.6, 0, 1);
           g.fillStyle = slow > 0.45 ? `rgb(255 ${Math.round(110 - slow * 80)} 22 / ${0.35 + slow * 0.65})` : 'rgb(214 206 176 / .34)';

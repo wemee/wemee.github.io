@@ -1,5 +1,6 @@
 ---
 /** 通往戶外的門：外面是電波區的那座山 */
+import Phrases from '@/components/physics/Phrases.astro';
 import { workById } from '@/data/works';
 const rf = workById('rf')!;
 ---
@@ -29,7 +30,7 @@ const rf = workById('rf')!;
     </span>
     <span class="light"></span>
     </span>
-    <span class="tag"><strong>{rf.title}</strong><small>{rf.blurb}</small></span>
+    <span class="tag"><strong>{rf.title}</strong><small><Phrases text={rf.blurb} long={11} /></small></span>
   </a>
 </li>
 
@@ -50,8 +51,8 @@ const rf = workById('rf')!;
   /* 外面的光灑在地板上 */
   .light { position: absolute; z-index: -1; top: 100%; left: -46%; right: -12%; height: 92px; background: linear-gradient(#fff3c9, #fff3c900); clip-path: polygon(34% 0, 88% 0, 100% 100%, 0 100%); opacity: 0.75; }
   .tag { position: relative; z-index: 1; display: block; width: 100%; max-width: calc(262 * var(--u)); margin-top: 9px; padding: 6px 12px 7px; background: #e8641b; color: #1c1206; box-shadow: 0 -2.5px 0 #8d897d, 0 2.5px 0 #6f6b60, 0 5px 0 rgb(0 0 0 / 0.2); }
-  strong { display: block; font-size: 16px; line-height: 1.4; }
-  small { display: block; font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+  strong { display: block; font-size: clamp(16px, 14 * var(--s), 20px); line-height: 1.4; }
+  small { display: block; font-size: clamp(13px, 11.4 * var(--s), 16px); line-height: 1.5; text-wrap: balance; }
   a:hover .tag { background: var(--shell-hover); }
   @media (prefers-reduced-motion: reduce) { .leaf { transition: none; } .waves path { animation: none; opacity: 1; } }
 </style>

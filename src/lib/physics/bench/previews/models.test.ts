@@ -131,4 +131,52 @@ describe('首頁預覽跑的是真的物理', () => {
     expect(jam.closest).toBeGreaterThan(1);
     expect(run(15).spread).toBeLessThan(0.5);
   });
+
+  it('交通：已經塞住了，把車開走就散；放回去又塞；亂轉旋鈕也不會撞車', () => {
+    const road = new RingRoad(22);
+    road.tap();
+    let closest = Infinity;
+    const drive = (seconds: number) => {
+      for (let i = 0; i < seconds * 20; i++) {
+        road.step(0.05);
+        for (let c = 0; c < road.cars; c++) closest = Math.min(closest, ((road.x[(c + 1) % road.cars] - road.x[c] + 230) % 230) - 4.5);
+      }
+    };
+    drive(180);
+    expect(road.spread).toBeGreaterThan(4);
+    const jammed = road.speed;
+    road.cars = 14;
+    // 開走的是卡在裡面的，所以很快就感覺得到變順
+    drive(20);
+    expect(road.speed).toBeGreaterThan(jammed * 1.2);
+    drive(130);
+    expect(road.spread).toBeLessThan(0.5);
+    expect(road.speed).toBeGreaterThan(jammed * 1.8);
+    road.cars = 22;
+    drive(240);
+    expect(road.spread).toBeGreaterThan(4);
+    const rng = createRng(9);
+    for (let i = 0; i < 120; i++) {
+      road.cars = 10 + Math.floor(rng.next() * 13);
+      drive(3);
+    }
+    expect(closest).toBeGreaterThan(0.2);
+  });
+
+  it('交通：塞車的那一段是往車開的反方向走', () => {
+    const road = new RingRoad(22);
+    road.tap();
+    for (let i = 0; i < 3600; i++) road.step(0.05);
+    // 最慢那台的位置就是塞車的地方；用角度累加，繞過接縫也算得對
+    const where = () => road.x[road.v.indexOf(Math.min(...road.v))];
+    let last = where();
+    let moved = 0;
+    for (let i = 0; i < 1200; i++) {
+      road.step(0.05);
+      const now = where();
+      moved += ((now - last + 345) % 230) - 115;
+      last = now;
+    }
+    expect(moved).toBeLessThan(-100);
+  });
 });
