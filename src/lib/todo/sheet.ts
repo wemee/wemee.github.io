@@ -235,7 +235,7 @@ export function openTodo(root: HTMLElement): void {
     fold.setAttribute('aria-label', left ? `撕掉這張，沒劃的 ${left} 件抄到下一張` : '全劃掉了，撕掉這張');
     fold.hidden = !done;
     $('#copy').hidden = !order.length || !!demo;
-    field.placeholder = demo ? '換你寫一件' : order.length ? (left ? '還有什麼事' : '還有嗎') : '要做什麼';
+    field.placeholder = demo ? '換你寫一件' : left ? '還有什麼事' : done ? '還有嗎' : slips.length ? '接下來呢' : '要做什麼';
     if (!flying) drawSpike(slips);
 
     fit();
@@ -257,6 +257,7 @@ export function openTodo(root: HTMLElement): void {
 
   /** 字越少越大：放得下、每件不超過兩行的最大字級。再小一點就全部都是一行的話，選一行的，不要留一個字掛在下面 */
   function fit(): void {
+    root.toggleAttribute('data-long', rows.size > 6);
     if (openId) return grow(field); // 點開來改的時候紙自己變長，別的字不要跟著縮
     const width = sheet.clientWidth;
     const [most, least] = width > 620 ? [112, 36] : width > 480 ? [84, 32] : [64, 29];
@@ -496,7 +497,7 @@ export function openTodo(root: HTMLElement): void {
   /** 視窗座標 → 那行字的 em 座標。離字太遠就夾住，線才不會畫到別行去 */
   const place = (bit: Bit, line: number, x: number, y: number, base: DOMRect): [number, number] => {
     const l = bit.lines[line];
-    return [clamp((x - base.left - l.x) / bit.em, -0.55, l.w / bit.em + 0.55), clamp((y - base.top - l.y) / bit.em, -0.6, 0.6)];
+    return [clamp((x - base.left - l.x) / bit.em, -0.32, l.w / bit.em + 0.5), clamp((y - base.top - l.y) / bit.em, -0.6, 0.6)];
   };
   const enough = (bit: Bit) => {
     const live = bit.live!;
@@ -794,7 +795,7 @@ export function openTodo(root: HTMLElement): void {
   let flying = false;
   function drawSpike(slips: Board['slips']): void {
     const shown = slips.slice(flying ? 1 : 0);
-    const art = spikeArt(shown.map((s) => ({ at: s.at, lines: s.items.length })), sheet.clientWidth > 700 ? 430 : 190);
+    const art = spikeArt(shown.map((s) => ({ at: s.at, lines: s.items.length })), innerWidth > 899 ? 400 : 190);
     spike.querySelector('.art')!.innerHTML = art.svg;
     spike.dataset.tip = String(art.tip / art.height);
     spike.dataset.top = String(art.top / art.height);
@@ -811,6 +812,7 @@ export function openTodo(root: HTMLElement): void {
     from.forEach((c, i) => c.width && to[i].getContext('2d')!.drawImage(c, 0, 0));
     for (const el of [copy, ...copy.querySelectorAll('[id]')]) el.removeAttribute('id');
     copy.classList.add('gone');
+    copy.querySelector<HTMLElement>('.fold')!.style.setProperty('--s', getComputedStyle(fold).getPropertyValue('--s')); // 待會狀態變了，紙角不要跟著縮
     copy.inert = true;
     Object.assign(copy.style, { top: `${lift.offsetTop}px`, left: `${lift.offsetLeft}px`, width: `${lift.offsetWidth}px`, height: `${lift.offsetHeight}px`, transform });
     lift.parentElement!.append(copy);
@@ -836,7 +838,7 @@ export function openTodo(root: HTMLElement): void {
     if (!calm) spike.querySelector('.art')!.animate([{ rotate: '0deg' }, { rotate: '2.6deg' }, { rotate: '-2deg' }, { rotate: '1.1deg' }, { rotate: '-.5deg' }, { rotate: '0deg' }], { duration: 520, easing: 'ease-out' });
     const n = slips[0]?.items.length ?? 0;
     await sleep(700); // 先看它插好，再說話
-    if (!demo) word(wasDemo ? '就是這樣。換你寫真的。' : `${n} 件，插好了。`, { back: !wasDemo });
+    if (!wasDemo) word(`${n} 件，插好了。`, { back: true });
   }
 
   function fly(paper: HTMLElement): Promise<unknown> {

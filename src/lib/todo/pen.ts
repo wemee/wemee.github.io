@@ -35,24 +35,24 @@ export const pen = {
   },
   /** 螢光筆，比簽字筆軟 */
   highlight(seconds: number) {
-    sound.noise({ id: 'hl', delay: 0.02, attack: 0.05, hold: seconds * 0.5, release: seconds * 0.5, gain: 0.1, filter: { type: 'bandpass', freq: 900, to: 1500, q: 1.2 } });
+    sound.noise({ id: 'hl', delay: 0.02, attack: 0.05, hold: seconds * 0.5, release: seconds * 0.5, gain: 0.16, filter: { type: 'bandpass', freq: 900, to: 1500, q: 1.2 } });
   },
   /** 立可帶的滾輪：一格一格 */
   tape(seconds: number) {
     const clicks = Math.max(3, Math.round(seconds / 0.035));
-    for (let i = 0; i < clicks; i++) sound.click({ id: `tape${i}`, delay: i * 0.035, freq: 2600 + (i % 2) * 500, gain: 0.05 });
-    sound.noise({ id: 'tape', attack: 0.02, hold: seconds * 0.7, release: 0.06, gain: 0.07, filter: { type: 'bandpass', freq: 3200, q: 1.5 } });
+    for (let i = 0; i < clicks; i++) sound.click({ id: `tape${i}`, delay: i * 0.035, freq: 2600 + (i % 2) * 500, gain: 0.16 });
+    sound.noise({ id: 'tape', attack: 0.02, hold: seconds * 0.7, release: 0.06, gain: 0.16, filter: { type: 'bandpass', freq: 3200, q: 1.5 } });
   },
   /** 打孔線裂開一格 */
   hole(i: number) {
-    sound.noise({ id: 'hole', gap: 14, attack: 0.001, release: 0.028, gain: 0.2 + (i % 3) * 0.05, filter: { type: 'bandpass', freq: 2100 + ((i * 7919) % 1900), q: 1.1 } });
+    sound.noise({ id: 'hole', gap: 14, attack: 0.001, release: 0.028, gain: 0.5 + (i % 3) * 0.12, filter: { type: 'bandpass', freq: 2100 + ((i * 7919) % 1900), q: 1.1 } });
   },
   /** 整張離開夾子 */
   rip() {
     sound.noise({ id: 'rip', attack: 0.004, hold: 0.03, release: 0.16, gain: 0.42, filter: { type: 'bandpass', freq: 3800, to: 1400, q: 0.8 } });
   },
   fly() {
-    sound.noise({ id: 'fly', attack: 0.12, hold: 0.08, release: 0.3, gain: 0.12, filter: { type: 'bandpass', freq: 500, to: 1500, q: 0.9 } });
+    sound.noise({ id: 'fly', attack: 0.12, hold: 0.08, release: 0.3, gain: 0.22, filter: { type: 'bandpass', freq: 500, to: 1500, q: 0.9 } });
   },
   /** 插進去：紙「噗」、底座「咚」、針還在抖 */
   stab() {

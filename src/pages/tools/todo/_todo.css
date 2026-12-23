@@ -179,6 +179,7 @@
   font-size: var(--fs);
   line-height: 1.24;
 }
+.todo[data-long] .write { border-top: 2px solid var(--brand-ink); }
 .todo textarea {
   display: block;
   width: 100%;
@@ -196,7 +197,7 @@
   outline: none;
 }
 .todo .write textarea { -webkit-text-stroke: .028em currentColor; }
-.todo textarea::placeholder { color: #9a98a8; -webkit-text-stroke: 0; opacity: 1; }
+.todo textarea::placeholder { color: #757387; -webkit-text-stroke: 0; opacity: 1; }
 .todo .plain {
   min-width: 44px;
   min-height: 44px;
@@ -274,6 +275,8 @@
 .todo.tearing .fold svg { animation: none; }
 .todo .gone { position: absolute; z-index: 2; will-change: transform; pointer-events: none; }
 .todo .gone .sheet { min-height: 100%; }
+.todo .gone .cut, .todo .gone .fold .say { visibility: hidden; }
+.todo .gone .fold svg { animation: none; transition: none; }
 
 /* ── 鐵針 ───────────────────────────────── */
 .todo .desk { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-end; height: calc(100svh - var(--shell-bar-h)); padding-bottom: 30px; }
@@ -289,7 +292,7 @@
 .todo .word {
   position: absolute;
   z-index: 30;
-  top: 66px;
+  top: 38px;
   left: 0;
   right: 0;
   padding: 14px 18px 6px;
@@ -300,7 +303,7 @@
 .todo .word[hidden] { display: none; }
 .todo .word:not([hidden]) { animation: todo-word .22s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes todo-word { from { translate: 0 -10px; opacity: 0; } }
-.todo .word span { display: block; padding-bottom: 8px; }
+.todo .word span { display: block; padding-bottom: 8px; text-wrap: balance; }
 .todo .word button { min-height: 44px; margin-left: -8px; padding: 0 8px; border: 0; background: none; color: var(--brand-yellow); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .todo .word button:hover { background: var(--brand-yellow); color: var(--brand-ink); }
 .todo .word button[hidden] { display: none; }
@@ -408,6 +411,7 @@
   .todo .slip .plain { padding: 0 8px; font-size: 18px; }
 }
 @media (max-width: 480px) { .todo .days .sum { font-size: 18px; } }
+@media (max-width: 359px) { .todo .clip { top: -12px; width: 122px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .todo .fold svg, .todo[data-state='all'] .fold svg { animation: none; transition: none; }
