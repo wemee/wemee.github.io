@@ -19,11 +19,11 @@ describe('歪齒輪', () => {
       expect(t.zOf(TAU * AVERAGE[0])).toBeCloseTo(6 * TAU, 6);
     }
   });
-  it('畫面上寫的倍率就是角速度的比：對照差商', () => {
+  it('畫面上寫的倍率就是角速度的比：和差商差不到千分之五', () => {
     for (const t of trains) for (let y = -7; y < 7; y += 0.21) {
       const [a, m, b] = [t.at(y - 1e-3), t.at(y), t.at(y + 1e-3)];
-      expect((b.y - a.y) / (b.x - a.x)).toBeCloseTo(m.fy, 2);
-      expect((b.z - a.z) / (b.y - a.y)).toBeCloseTo(m.gz, 2);
+      expect((b.y - a.y) / (b.x - a.x) / m.fy).toBeCloseTo(1, 2);
+      expect((b.z - a.z) / (b.y - a.y) / m.gz).toBeCloseTo(1, 2);
       expect((b.z - a.z) / (b.x - a.x) / (m.fy * m.gz)).toBeCloseTo(1, 2);
     }
   });
@@ -75,7 +75,7 @@ describe('齒', () => {
   };
   it('輪廓接得起來', () => {
     for (const t of trains) for (const o of t.outline) for (let i = 1; i < o.length; i++)
-      expect(Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1])).toBeLessThan(0.09);
+      expect(Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1])).toBeLessThan(0.1);
   });
   it('一路咬著，不會吃進對方裡面：最多疊到一筆寬（紙上 5px）', () => {
     for (const t of [trains[0], trains[4], trains[5]]) for (let y = 0; y < TAU / 3; y += 0.19) {

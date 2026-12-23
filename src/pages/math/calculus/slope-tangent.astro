@@ -100,6 +100,8 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
   :global(.glass) { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; cursor: grab; touch-action: none; }
   :global(.glass[data-held]) { cursor: grabbing; }
   @media (prefers-reduced-motion: reduce) { .cell:not(:empty) { animation: none; } }
+  /* 紙邊變窄的時候，整條公式還是要看得完 */
+  @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15.5px; } }
   @media (max-width: 860px) {
     .paper-top { left: var(--shell-pad); top: 10px; }
     .mag { display: none; }
@@ -113,6 +115,7 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
     /* 章蓋小一點、放左下角，右邊要留給放大鏡和按鈕 */
     :global(#stage .stage-stamp) { width: 100px !important; height: 100px !important; right: auto; left: 4px; bottom: 0; }
   }
+  @media (max-width: 340px) { .cell { width: 26px; } }
 </style>
 
 <script>

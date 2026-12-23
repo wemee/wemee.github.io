@@ -78,6 +78,8 @@ import Tex from '@/components/math/Tex.astro';
   .two { top: 71%; }
   .keep { white-space: nowrap; }
   .wide { overflow-x: auto; }
+  /* 紙邊變窄的時候，整條公式還是要看得完 */
+  @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15.5px; } }
   @media (max-width: 860px) {
     /* 上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
     .read { left: 0; right: 0; top: auto; bottom: 4px; justify-content: center; gap: 12px; font-size: 34px; text-align: center; }
