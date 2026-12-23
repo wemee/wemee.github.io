@@ -38,6 +38,7 @@ const { id, to = '留守人', class: extra, style } = Astro.props;
   .rf-phone .bars i:nth-child(3) { height: 78%; } .rf-phone .bars i:nth-child(4) { height: 100%; }
   .rf-phone .bars[data-bars='1'] i:nth-child(-n + 1), .rf-phone .bars[data-bars='2'] i:nth-child(-n + 2),
   .rf-phone .bars[data-bars='3'] i:nth-child(-n + 3), .rf-phone .bars[data-bars='4'] i { opacity: 1; }
+  .rf-phone[data-relayed] .bars { display: none; }
   .rf-phone .to { margin: 0.7em -0.9em 0.9em; padding: 0 0.9em 0.55em; border-bottom: 1px solid #dcd8cc; text-align: center; font-weight: 700; }
   .rf-phone .talk { display: grid; justify-items: end; gap: 0.35em; }
   .rf-phone .bubble { max-width: 12em; padding: 0.55em 0.9em; border-radius: 1.2em 1.2em 0.3em 1.2em; background: #24332c; color: #fffaf0; font-size: 1.12em; }
@@ -58,6 +59,7 @@ const { id, to = '留守人', class: extra, style } = Astro.props;
     .rf-phone { width: auto; padding: 0; border-radius: 0; background: #fbfaf6; box-shadow: none; border-top: 1.5px solid var(--rf-ink); }
     .rf-phone .screen { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 0; }
     .rf-phone .service, .rf-phone .to, .rf-phone .reply { display: none; }
+    .rf-phone[data-relayed] .service { display: block; font-size: 14px; white-space: nowrap; }
     .rf-phone .bars { height: 20px; }
     .rf-phone .bars i { width: 5px; }
     .rf-phone .talk { display: flex; flex: 1; align-items: center; justify-content: space-between; }

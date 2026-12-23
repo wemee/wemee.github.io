@@ -84,6 +84,7 @@ import { LESSONS } from '@/lib/rf/map/story';
     #verdict { grid-area: verdict; min-height: 0; padding: 3px 12px 0 14px; background: #fbfaf6; font-size: 14.5px; line-height: 1.4; }
     /* 疊在地圖下緣，手指點得穿 */
     #record { grid-area: map; place-self: end start; z-index: 2; margin: 6px; padding: 3px 9px; font-size: 13px; background: var(--rf-ink); color: var(--rf-sheet); pointer-events: none; }
+    #record.is-up { align-self: start; }
     /* 圖名已經把那句話說了，手機只留訊號和送到沒 */
     :global(.home-phone) { grid-area: phone; align-self: stretch; margin: 0; font-size: 16px; rotate: none; }
     :global(.home-phone .screen) { height: 30px; padding: 4px 14px 0; }

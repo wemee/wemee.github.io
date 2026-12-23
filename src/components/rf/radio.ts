@@ -16,7 +16,7 @@ export interface RadioOptions {
   max: number;
   value: number;
   step?: number;
-  /** 從頭轉到尾幾圈，預設 2 */
+  /** 從頭轉到尾幾圈，預設 2。整數圈的頭尾指針在同一個角度，格數少的給 0.75，指針在哪就是哪一格 */
   turns?: number;
   /** 螢幕上的大數字和單位 */
   show(value: number): [big: string, unit?: string];

@@ -16,6 +16,8 @@ export interface HeadProps {
   jsonLd?: object | object[];
   /** 手機瀏覽器網址列的顏色，配合該區的細條 */
   themeColor?: string;
+  /** 畫面會跟著系統變深色的區才傳，深色模式時用這個 */
+  themeColorDark?: string;
 }
 
 const {
@@ -28,6 +30,7 @@ const {
   math = false,
   jsonLd,
   themeColor = '#ffc61a',
+  themeColorDark,
 } = Astro.props as HeadProps;
 
 /**
@@ -113,6 +116,7 @@ const toJson = (schema: object) => JSON.stringify(schema).replace(/</g, '\\u003c
 <title>{fullTitle}</title>
 <meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
+{themeColorDark && <meta name="theme-color" content={themeColorDark} media="(prefers-color-scheme: dark)" />}
 <meta name="theme-color" content={themeColor} />
 
 <!-- Open Graph / Facebook -->

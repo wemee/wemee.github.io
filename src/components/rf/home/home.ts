@@ -19,7 +19,7 @@ import { distanceKm, link, type Link } from '@/lib/rf/map/sight';
 import { LESSONS, type LessonSlug } from '@/lib/rf/map/story';
 import type { Spot } from '@/lib/rf/map/terrain';
 import { trek } from '@/lib/rf/map/trek';
-import { toX, toY } from '@/lib/rf/map/view';
+import { bodyBox, touches, toX, toY } from '@/lib/rf/map/view';
 import { walkField, type WalkField } from '@/lib/rf/map/walk';
 import { drawWaves, SIGNAL } from '@/lib/rf/map/waves';
 
@@ -171,6 +171,19 @@ function sentence(): string {
   return `${names[0] ?? '一道沒名字的稜線'}擋著，比視線高 ${Math.round(walls[0].over)} 公尺。${next}`;
 }
 
+/** 數字和單位綁在一起，不要「2 小」換行「時 5 分」 */
+function write(el: HTMLElement, text: string) {
+  el.replaceChildren(
+    ...text.split(/(\d+ 小時(?: \d+ 分)?|[\d.]+ (?:分|秒|dB|公尺))/).map((part, i) => {
+      if (i % 2 === 0) return part;
+      const whole = document.createElement('span');
+      whole.style.whiteSpace = 'nowrap';
+      whole.textContent = part;
+      return whole;
+    }),
+  );
+}
+
 let settle = 0;
 let aloud = 0;
 /** 人換了位置：拖著的時候算粗一點，放手再算細 */
@@ -181,13 +194,14 @@ function look(done: boolean) {
   route = hours ? walk!.pathTo(you) : [];
   hiker.tag(map.untouched ? '拖我' : hours ? `走 ${formatHours(hours)}` : '稜線');
   report();
+  stepAside();
   clearTimeout(settle);
   if (done && !map.untouched) settle = window.setTimeout(keepRecord, 250);
 }
 
 function report() {
   slice.show(path.sight);
-  verdict.textContent = sentence();
+  write(verdict, sentence());
   // 拖著的時候一秒變好幾次，念出來會變成鬼打牆，停下來才念
   clearTimeout(aloud);
   if (!map.untouched) aloud = window.setTimeout(() => (spoken.textContent = `${path.ok ? '已送達' : '未送達'}。${verdict.textContent}`), 700);
@@ -218,7 +232,14 @@ function showRecord() {
   const mine = trek.recall('shortest', 0);
   if (!mine) return;
   record.hidden = false;
-  record.textContent = least.hours && mine < least.hours + 0.1 ? `走 ${formatHours(mine)}，沒有更近的了。不想走？往下看。` : `你的紀錄：走 ${formatHours(mine)}。還有更近的。`;
+  write(record, least.hours && mine < least.hours + 0.1 ? `走 ${formatHours(mine)}，沒有更近的了。不想走？往下看。` : `你的紀錄：走 ${formatHours(mine)}。還有更近的。`);
+  stepAside();
+}
+/** 直排時紀錄貼在地圖左下角，人走到那裡就換到上緣，不要蓋住他 */
+function stepAside() {
+  const { view } = map;
+  const corner = { left: 0, right: record.offsetWidth + 12, top: view.height - record.offsetHeight - 12, bottom: view.height };
+  record.classList.toggle('is-up', touches(corner, bodyBox(toX(view, you.x), toY(view, you.y))));
 }
 
 // ───────── 還沒有人碰的時候，自己沿著稜線踱步 ─────────
@@ -292,7 +313,7 @@ function pickUp(i: number) {
   hiker.tag('你');
   verdict.textContent = `${lesson.reason}。`;
   sentAt = 0;
-  show(lesson.slug, '四個人接力，傳了三次。');
+  show(lesson.slug, '四個人接力，轉送三次。');
   talk = air.speak(lesson.sound, { pitch: lesson.pitch, onEnd: () => air.over() });
 }
 
@@ -304,7 +325,7 @@ function show(slug: LessonSlug, done: string) {
     onArrive() {
       phone.message('sent');
       phone.reply('收到。晚餐幫你留著。');
-      verdict.textContent = done;
+      write(verdict, done);
       if (!map.untouched) air.arrived();
       keeper.el.classList.add('is-glad');
       setTimeout(() => lens && keeper.el.classList.remove('is-glad'), 1700);

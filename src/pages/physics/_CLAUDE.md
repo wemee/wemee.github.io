@@ -4,58 +4,58 @@
 
 ## 這個專區的定位
 
-物理專區是**數學專區的應用層**，不是另一個 PhET。選題的唯一標準是「能不能兌現站上既有的數學頁」，
-所以每一課都在 `mathSections.ts` 的 `supplements` 裡掛了明確的回連，index 卡片也標了「用到：」。
-新增課程前先問：它接得回 linalg / calculus / probstat / fourier 的哪一頁？接不回去就先別做。
+一間 1960 年代的理化實驗室。每一課是一台儀器，裡面有一件怪事；玩法全區一致：**先下注再量**，
+訪客先畫出或轉出自己猜的，按下去做實驗，螢幕疊上真的結果，再講一句中肯的話。
+方向與各課的「那一刻」在 `docs/redesign/physics.md`。
 
-| 章 | 課 | 兌現的數學頁 |
-|---|---|---|
-| Ch1 從古典到統計 | `coupled-oscillator` | `linalg/eigen` |
-| | `ising` | `probstat/markov` + `probstat/entropy` |
-| Ch2 波動作為橋樑 | `uncertainty` | `fourier` + `waveform` |
-| | `double-slit` | （承 uncertainty） |
-| Ch3 量子的硬骨頭 | `tunneling` | （承 uncertainty） |
-| | `bell` | `probstat/distributions` + `lln-clt` |
+它同時是數學專區的應用層：每一課都接回一頁數學（`PhysicsLayout` 的 `same`，對照表在零件 README 最下面）。
 
 ## 檔案分布
 
 ```
 src/
-├── pages/physics/
-│   ├── index.astro              # 專區首頁 + 共振熱身（對應 probstat 的擲骰子）
-│   └── {slug}.astro             # 6 課，全部用 MathLessonLayout
+├── layouts/PhysicsLayout.astro        # 一課的外框：怪事、桌面、銘牌、同一件事、插線的上一台／下一台
+├── styles/themes/physics.css          # --ph-* 顏色與 .ph-* 質感（.ph-tape、.ph-engraved…）
+├── components/physics/
+│   ├── README.md                      # 零件用法與最短完整範例，做新的一課先讀這份
+│   ├── Knob／Toggle／PushButton／Lamp／Scope／Bet／Recorder／Instrument／PatchBay／Phrases.astro
+│   └── bench/                         # 只有首頁用：Machine（一台機器）、Switchboard（配電盤）、Door（往電波區的門）
 ├── lib/physics/
-│   ├── fft.ts                   # 手寫 radix-2 複數 FFT，uncertainty 與 tunneling 共用
-│   ├── ResonanceScene.ts        # index 熱身
-│   ├── CoupledOscillatorScene.ts
-│   ├── IsingScene.ts            # 內含 MagnetizationChart（第二個 canvas）
-│   ├── UncertaintyScene.ts
-│   ├── DoubleSlitScene.ts
-│   ├── TunnelingScene.ts
-│   └── BellScene.ts
-├── styles/physics.css           # .phy-* 前綴，鏡射 probstat.css
-└── lib/math/mathSections.ts     # PHYSICS section 住在這裡（見下）
-scripts/physics-check/           # npm run check:physics
+│   ├── bench/                         # 零件的接線：controls、scope、bet、recorder。純函式都有測試：dial 旋鈕刻度、
+│   │   │                              #   glass 螢幕上的字放哪、sketch 手畫的線、phrases 標籤帶斷在哪
+│   │   ├── room.ts                    # 首頁的規矩：電源、電流、跳電、沒人時自己開
+│   │   └── previews/                  # 首頁八台機器：art 外殼、screens 會動的、models 算式（有測試）
+│   ├── fft.ts                         # 手寫 radix-2 複數 FFT，uncertainty 與 tunneling 共用
+│   └── {Name}Scene.ts                 # 還沒重做的舊課程用的 scene
+└── pages/physics/                     # index、六課、nbody、traffic、rf/
+scripts/physics-check/                 # npm run check:physics
 ```
 
-## 共用基礎設施（沿用，沒有另開一套）
+`src/styles/physics.css`、`MathLessonLayout` 與 `mathSections.ts` 的 PHYSICS 是舊課程頁在用的，六課都換成
+`PhysicsLayout` 之後就可以拆。`ResonanceScene.ts` 已經沒有頁面在用，只剩 `check:physics` 還會跑它。
 
-- **`MathLessonLayout.astro`** — 麵包屑、章節 eyebrow、標題、`MathPageNav`。物理頁多傳一個
-  `currentPage="physics"`（預設值是 `'math'`，所以 18 頁數學課完全不用改）。
-- **`mathSections.ts`** — 課程順序、prev/next、補充閱讀的唯一真相來源。檔案路徑仍在
-  `src/lib/math/` 底下純粹是歷史原因；裡面沒有任何 `/math/` 專屬邏輯，URL 前綴由 `indexHref` 帶。
-  物理頁不直接 import 它，是 layout 幫忙查的。
-- **`Canvas2DBase`** — DPR 縮放、ResizeObserver、rAF 去重的 `scheduleRender()`。
+## 首頁的規矩
+
+- 第一屏是整個二樓，最下面露出約 44px 的樓板（「樓下是搬不上來的」），不然沒人知道還有一層。
+  比例尺 `--s` 照視窗的寬與高取小的，機殼、間距、配電盤都乘它；標籤的字幾乎不縮放，所以算式裡有一段固定的高度，
+  改了標題或標籤的高度要一起改。視窗太矮（1366×650 這種）就停在 0.78，不硬塞兩排。
+- 面板上的旋鈕（`art.ts` 的 `dials`）都是真的，轉了叫 `screens.ts` 的 `tune`；關著的時候轉它就是開機。
+  不要再畫只是裝飾的旋鈕：點到會掉進底下的連結，直接離開這一頁。同一個理由，旋鈕的名字由 `Knob` 的 `under` 刻，
+  不要寫進外殼的 SVG；旋鈕和撥桿排成一排的操作台（`art.ts` 的 `deck`）整塊都不是連結。
+- 進門時第一台已經開著（上一個人忘了關）；沒人碰，過幾秒旁邊幾台會自己開，一碰就停。
+- 每台寫著吃幾安培（`amps`），全部打開是 15.8 A，超過 15 A 就跳電，**只跳一次**，扳回去之後不再為難人。
+- 停電時一樓只剩門外照進來的陽光，所以一樓是一台一台變暗，不是整層套濾鏡。
+- 小畫面都是真的在算（耦合振子的解析解、Metropolis、雙狹縫抽樣、穿隧機率、貝爾的 cos²、八字三體、環形道路跟車），
+  不是動畫。改 `models.ts` 要跑測試。
+- 外殼（SVG）與畫面（canvas）共用 `SPOT` 座標，改一邊要改另一邊。
+- 關著的機器點一下是開機，開著的點一下是進那一課；標籤隨時都是連結。
 
 ## 新增一課的步驟
 
-1. 在 `mathSections.ts` 的 `PHYSICS.pages` 加一筆（順序就是 prev/next 的順序），
-   並在 `PHYSICS.supplements` 加對應的 key，就算是空陣列。
-2. 寫 `src/lib/physics/{Name}Scene.ts`，`extends Canvas2DBase`。
-3. 寫 `src/pages/physics/{slug}.astro`，用 `<MathLessonLayout section="physics" currentPage="physics" …>`。
-4. `src/data/works.ts` 加一筆（`series: 'physics'`、`order`）。
-5. `src/pages/physics/index.astro` 的 `lessons` 陣列加卡片（含 `uses` 回連）。
-6. 在 `scripts/physics-check/run.ts` 加數值檢查（見下面「為什麼有這個 harness」）。
+1. `src/data/works.ts` 加一筆（`series: 'physics'`、`order`），上一台／下一台與搜尋都從這裡來。
+2. 寫 `src/pages/physics/{slug}.astro`，照 `src/components/physics/README.md` 的範例。
+3. 算式放純函式檔，加 vitest 或在 `scripts/physics-check/run.ts` 加數值檢查。
+4. 首頁加一台 `<Machine id amps glow>`，在 `previews/` 補外殼與小畫面。全開的電流要重算。
 
 ## 為什麼有 `npm run check:physics`
 
@@ -77,6 +77,8 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
    因此加了下方的「障礙區放大」面板。
 
 ## 各頁實作上的關鍵決定
+
+（還沒重做的舊頁。重做一課就把那一段改成新的。）
 
 ### coupled-oscillator
 線性系統，用**解析解**逐點求值，沒有積分器也就沒有累積誤差。

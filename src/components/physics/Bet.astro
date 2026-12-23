@@ -1,0 +1,73 @@
+---
+/**
+ * 先下注再量。問一句，讓訪客猜，按「量」之後把真的疊上去，再講一句中肯的話。
+ * 接線：bet('id', { guess, measure, verdict })。
+ *   <Bet id="bet" ask="繩子加長成四倍，擺一下要多久？" how="把旋鈕轉到你猜的倍數">
+ *     <Knob id="guess" … />
+ *   </Bet>
+ * 裡面的 slot 放用來下注的東西（旋鈕、按鍵）；在螢幕上畫的就不用放。
+ */
+import Phrases from './Phrases.astro';
+import PushButton from './PushButton.astro';
+
+interface Props {
+  id: string;
+  /** 問題，一句話，要讓人有把握（然後猜錯） */
+  ask: string;
+  /** 怎麼下注，一句話 */
+  how: string;
+  /** 按鍵上的字 */
+  go?: string;
+  /** 可不可以不猜，直接看結果 */
+  skip?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Astro.props;
+---
+<section class:list={['ph-bet', className]} id={id} data-state="ask" aria-labelledby={`${id}-ask`} {...rest}>
+  <p class="ask"><span class="ph-tape black" id={`${id}-ask`}><Phrases text={ask} /></span></p>
+  <p class="how">{how}</p>
+  {/* 下注的東西和按鍵並排：手機上螢幕、旋鈕、按鍵才擠得進同一個畫面 */}
+  <div class="stake">
+    <slot />
+    <div class="acts">
+      <PushButton id={`${id}-go`} kind="go" disabled>{go}</PushButton>
+      {skip && <button type="button" class="skip" data-skip>不猜，直接量</button>}
+    </div>
+  </div>
+  <p class="told" aria-live="polite" data-told></p>
+</section>
+
+<style>
+  .ph-bet { display: grid; justify-items: start; gap: 12px; align-content: start; }
+  .ask { font-size: clamp(18px, 1.7vw, 22px); text-wrap: balance; }
+  .ask span { letter-spacing: 0.06em; }
+  .how { font-size: 15px; line-height: 1.6; }
+  .stake { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(12px, 2vw, 26px); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+  /* 旁邊有旋鈕時按鍵自己站成一直排 */
+  .acts:not(:first-child) { flex-direction: column; align-items: flex-start; }
+  .acts:not(:first-child) :global(.go) { padding-inline: 20px; }
+  .skip { min-height: 44px; padding: 0 6px; border: 0; background: none; font-size: 15px; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
+  .skip:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  /* 結果印在一張從縫裡吐出來的紙條上 */
+  .told {
+    justify-self: stretch;
+    max-height: 0;
+    margin: 0;
+    padding: 0 16px;
+    overflow: hidden;
+    background: linear-gradient(rgb(0 0 0 / 0.26), transparent 7px), var(--ph-paper);
+    color: var(--ph-ink);
+    font-size: 17px;
+    line-height: 1.65;
+    text-wrap: pretty;
+    box-shadow: 0 -3px 0 #1b1a15, 0 2px 0 rgb(0 0 0 / 0.2);
+    visibility: hidden;
+    transition: max-height 0.45s steps(9), padding 0.45s steps(9);
+  }
+  [data-state='told'] .told { max-height: 260px; padding-block: 15px 13px; visibility: visible; }
+  [data-state='running'] .skip, [data-state='told'] .skip { display: none; }
+  @media (prefers-reduced-motion: reduce) { .told { transition: none; } }
+</style>

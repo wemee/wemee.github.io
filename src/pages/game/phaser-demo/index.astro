@@ -1,61 +1,528 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { SWITCHES } from '@/lib/games/phaser/games/demo/switches';
+import { coreLines, snippet } from '@/lib/games/phaser/games/demo/snippets';
+
+/** 程式碼裡的 n 換成會跟著數字跑的標籤 */
+const code = (id: (typeof SWITCHES)[number]['id']) =>
+  snippet(id)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .split('\n')
+    .map((line) => {
+      const [body, ...note] = line.split(/(?=\/\/)/);
+      return body.replace(/\bn\b/g, '<var data-n></var>') + (note.length ? `<i>${note.join('')}</i>` : '');
+    })
+    .join('\n');
 ---
 
-<BaseLayout currentPage="game" title="Phaser 3 Demo - 熱血風格遊戲引擎測試" description="使用 Phaser 3 製作的像素風格遊戲 Demo">
-    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 mb-12">
-        <header class="text-center mb-6">
-            <a href="/game" class="inline-block mb-3 text-sm text-accent-green hover:text-accent-green/80 transition">
-                ← 返回遊戲列表
-            </a>
-            <h1 class="text-3xl font-bold text-base-50 mb-1">🎮 Phaser 3 Demo</h1>
-            <p class="text-base-400 text-sm">熱血風格遊戲引擎測試</p>
-        </header>
+<SiteShell
+  title="現打果汁：把好玩一個一個打開"
+  description="一個很無聊的灰色方塊遊戲，和十個開關：頓格、音效、震動、壓扁、噴汁、殘影、重力、上色、鏡頭、配樂。規則一行都沒改，打到最後你會發現自己一直在玩。用 Phaser 做的手感示範。"
+  workId="phaser-demo"
+  themeColor="#c4c4c4"
+  bodyClass="juice"
+>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/dela-juice.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/noto-black-juice.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
 
-        <div class="rounded-2xl bg-base-900 border border-base-600 p-2 mb-6 shadow-lg shadow-accent-green/5">
-            <div id="game-canvas" class="rounded-xl overflow-hidden"></div>
+  <section class="shop" aria-label="遊戲">
+    <div class="stage">
+      <div id="game" aria-hidden="true"></div>
+      <div class="hello">
+        <h1>現打果汁</h1>
+        <p class="claim">這是一個<br /><span id="claim"><span>很無聊的</span><span>遊戲。</span></span></p>
+        <p class="how">
+          <span class="by-key">箱子掉下來，按 <kbd>空白鍵</kbd> 打。</span>
+          <span class="by-touch"><span class="cue">箱子掉下來，</span><b>點畫面打。</b></span>
+        </p>
+      </div>
+      <p class="auto" hidden>電腦在打。<span class="by-key">按空白鍵換你</span><span class="by-touch">點一下換你</span></p>
+      <button class="mute" type="button" aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" fill="currentColor" />
+          <g class="waves"><path d="M15.500 9a4.200 4.200 0 0 1 0 6" /><path d="M18 6.500a8 8 0 0 1 0 11" /></g>
+          <path class="slash" d="M15.500 9.500l5 5m0-5l-5 5" />
+        </svg>
+      </button>
+      <button class="undock" type="button" aria-label="收起遊戲" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="split" role="slider" tabindex="0" aria-label="拉開，看底下的灰色原型" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <span>
+          <b>拉開</b>
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M9 5v14L1.500 12zM15 5v14l7.500-7z" /></svg>
+        </span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="strip">
+        <b class="strip-name">開關</b>
+        <p class="strip-line" aria-live="off">下面十個，現在全關著。打中有顏色的箱子，就會打開一個。</p>
+        <div class="strip-go">
+          <button type="button" class="back" hidden>回去開箱</button>
+          <button type="button" class="undo" aria-label="數字還原" hidden><span>數字</span>還原</button>
+          <button type="button" class="to-bill" hidden>
+            看收據
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12.500l7 7 7-7" /></svg>
+          </button>
         </div>
+        <div class="strip-knob"></div>
+        <pre class="strip-code" aria-hidden="true"></pre>
+      </div>
+      <div class="keys" role="group" aria-label="十個手感開關">
+        {SWITCHES.map((s, i) => (
+          <button type="button" class="key" data-id={s.id} aria-pressed="false" style={`--c:${s.color}`} aria-keyshortcuts={String((i + 1) % 10)}>
+            <b>{s.name}</b>
+            <small data-value={s.id}></small>
+          </button>
+        ))}
+      </div>
+      <button type="button" class="master" aria-label="全部關掉" disabled>
+        <b>全關</b>
+        <small>什麼都沒開</small>
+      </button>
+    </div>
+  </section>
 
-        <section class="grid gap-4 md:grid-cols-2">
-            <div class="rounded-lg border border-base-600 bg-base-800 p-5">
-                <h2 class="text-lg font-bold text-accent-green mb-3">操作說明</h2>
-                <div class="flex justify-center gap-8 text-sm text-base-400">
-                    <div class="flex flex-col items-center gap-2">
-                        <div class="flex gap-1">
-                            <kbd class="px-2 py-1 bg-base-700 border border-base-600 rounded text-xs font-mono text-base-50">↑</kbd>
-                            <kbd class="px-2 py-1 bg-base-700 border border-base-600 rounded text-xs font-mono text-base-50">↓</kbd>
-                            <kbd class="px-2 py-1 bg-base-700 border border-base-600 rounded text-xs font-mono text-base-50">←</kbd>
-                            <kbd class="px-2 py-1 bg-base-700 border border-base-600 rounded text-xs font-mono text-base-50">→</kbd>
-                        </div>
-                        <span>移動</span>
-                    </div>
-                    <div class="flex flex-col items-center gap-2">
-                        <kbd class="px-2 py-1 bg-base-700 border border-base-600 rounded text-xs font-mono text-base-50">Space</kbd>
-                        <span>攻擊</span>
-                    </div>
-                </div>
+  <div class="paper">
+    <aside class="bill" aria-label="你的收據">
+      <div class="bill-paper">
+        <h2>現打果汁</h2>
+        <p class="bill-time"></p>
+        <ol class="bill-rows"><li><span>還沒打</span><b>0 下</b></li></ol>
+        <dl class="bill-total">
+          <div><dt>合計</dt><dd data-bill="hits">0 下</dd></div>
+          <div><dt>最長連打</dt><dd data-bill="best">0</dd></div>
+          <div><dt>打了幾杯</dt><dd data-bill="cups">0 杯</dd></div>
+          <div><dt>規則改了</dt><dd>0 行</dd></div>
+        </dl>
+      </div>
+      <button type="button" class="take" disabled>帶走這張收據</button>
+      <p class="take-note" aria-live="polite"></p>
+    </aside>
+
+    <div class="menu">
+      <h2>價目表</h2>
+      <p class="menu-lead">每一樣都是真的在跑的程式，數字可以拖。拖到底，看它壞掉，再放回去。</p>
+      <ol>
+        {SWITCHES.map((s) => (
+          <li data-item={s.id} style={`--c:${s.color}`}>
+            <h3>{s.name}</h3>
+            <div class="dial">
+              <div
+                class:list={['knob', { rolls: s.rolls }]} role="slider" tabindex="0" data-knob={s.id} aria-label={`${s.name}的數字`}
+                style={`--home:${((s.value - s.min) / (s.max - s.min)) * 100}%`}
+                aria-valuemin={s.min} aria-valuemax={s.max} aria-valuenow={s.value} aria-valuetext={`${s.value} ${s.unit}`}
+              ><b>{s.value}</b><span>{s.unit}</span></div>
+              {s.rolls ? <p class="home">每杯自己換</p> : <button type="button" class="home" data-home={s.id} disabled>原本 {s.value}</button>}
             </div>
-            <div class="rounded-lg border border-base-600 bg-base-800 p-5">
-                <h2 class="text-lg font-bold text-accent-green mb-3">技術資訊</h2>
-                <ul class="space-y-2 text-base-400 text-sm">
-                    <li><strong class="text-accent-green">遊戲引擎</strong>：Phaser 3</li>
-                    <li><strong class="text-accent-green">渲染模式</strong>：WebGL（自動回退 Canvas）</li>
-                    <li><strong class="text-accent-green">物理引擎</strong>：Arcade Physics</li>
-                    <li><strong class="text-accent-green">角色系統</strong>：Sprite Sheet 動畫</li>
-                </ul>
-            </div>
-        </section>
-    </main>
+            <p>{s.why}</p>
+            <pre set:html={code(s.id)} data-code={s.id} />
+            <button type="button" class="solo" data-solo={s.id}>只開{s.name}</button>
+          </li>
+        ))}
+      </ol>
 
-    <script>
-        import { initDemoGame } from '@/lib/games/phaser/games/demo';
+      <section class="doubt">
+        <h2>不服氣的話</h2>
+        <div>
+          <p>「不就是畫面變漂亮而已嗎？」</p>
+          <button type="button" data-try="color">只留上色，打打看</button>
+        </div>
+        <div>
+          <p>「沒上色誰要玩灰方塊？」</p>
+          <button type="button" data-try="gray">除了上色，全部打開</button>
+        </div>
+        <div>
+          <p>「你一定偷改了難度。」</p>
+          <p class="proof">
+            規則是另外一個檔案，{coreLines} 行，裡面沒有任何一個開關的名字。測試讓同一組按鍵各跑一遍，頓格開或不開、螢幕 60 或 144 格，走到同一步時整場的狀態一字不差。頓格停掉的時間，後面也會補跑回來。
+          </p>
+        </div>
+      </section>
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const game = initDemoGame('game-canvas');
+      <p class="credit">
+        遊戲圈管這些東西叫 juice。最有名的一次是 2012 年，Martin Jonasson 和 Petri Purho 在台上把一個無聊的打磚塊一樣一樣打開，演講就叫
+        <a href="https://www.gdcvault.com/play/1016487/juice-it-or-lose">Juice It or Lose It</a>。隔年 Vlambeer 的 Jan Willem Nijman 又講了一場
+        <a href="https://www.youtube.com/watch?v=AJdEqssNZ-U">The Art of Screenshake</a>。既然叫果汁，那當然要現打。
+      </p>
+    </div>
+  </div>
+</SiteShell>
 
-            window.addEventListener('beforeunload', () => {
-                game.destroy();
-            });
-        });
-    </script>
-</BaseLayout>
+<script>
+  import { openShop } from './_page';
+  openShop();
+</script>
+
+<style is:global>
+  @font-face {
+    font-family: 'Dela Gothic One';
+    src: url('/fonts/dela-juice.woff2') format('woff2');
+    font-display: swap;
+  }
+  /* 招牌字筆畫太密，小於 40px 會糊成一團，按鍵上的字用這套 */
+  @font-face {
+    font-family: 'Juice Black';
+    src: url('/fonts/noto-black-juice.woff2') format('woff2');
+    font-weight: 900;
+    font-display: swap;
+  }
+
+  /* 灰色原型的顏色。上色打開後由 _page.ts 換掉整組，頁面和遊戲同一刻變 */
+  body.juice {
+    --ink: #2e2e2e;
+    --soft: #4a4a4a;
+    --paper: #d3d3d3;
+    --sheet: #dedede;
+    --steel: #b9b9b9;
+    --key: #d2d2d2;
+    --line: #8b8b8b;
+    --hot: #5c5c5c;
+    --hot-ink: #fff;
+    --display: ui-monospace, 'SF Mono', Menlo, 'PingFang TC', 'Microsoft JhengHei', monospace;
+    --label: var(--display);
+    --mono: ui-monospace, 'SF Mono', Menlo, 'PingFang TC', 'Microsoft JhengHei', monospace;
+    --edge: 1.5px solid var(--line);
+    --shell-bg: var(--paper);
+    --shell-ink: var(--ink);
+    --shell-accent: var(--hot);
+    --shell-hover: #bdbdbd;
+    --shell-hover-ink: #2e2e2e;
+    --shell-foot-bg: #8b8b8b;
+    --shell-foot-ink: #1f1f1f;
+  }
+  body.juice .sh-bar { --shell-bg: #c4c4c4; }
+
+  body.juice.colored {
+    --ink: #241326;
+    --soft: #4c3a50;
+    --paper: #fff6e3;
+    --sheet: #fffdf6;
+    --steel: #d5dfe3;
+    --key: #fffaf0;
+    --line: #241326;
+    --hot: var(--awning, #e5006e);
+    --display: 'Dela Gothic One', 'Noto Sans TC', 'PingFang TC', sans-serif;
+    --label: 'Juice Black', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --edge: 3px solid var(--ink);
+    --shell-hover: var(--brand-yellow);
+    --shell-hover-ink: #241326;
+    --shell-foot-bg: #241326;
+    --shell-foot-ink: #fff6e3;
+  }
+  body.juice.colored .sh-bar { --shell-bg: #241326; --shell-ink: #fff6e3; --shell-accent: var(--juice, #ec0a7c); }
+</style>
+
+<style>
+  .shop {
+    display: grid;
+    grid-template-rows: minmax(230px, 1fr) auto;
+    height: calc(100svh - var(--shell-bar-h));
+    min-height: 520px;
+    color: var(--ink);
+    background: var(--steel);
+  }
+  .stage { position: relative; min-height: 0; overflow: hidden; background: #c4c4c4; container-type: size; }
+  #game { position: absolute; inset: 0; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #game :global(canvas) { display: block; max-width: none; }
+
+  /* ---- 開場白 ---- */
+  .hello { position: absolute; left: clamp(20px, 3.4vw, 48px); top: clamp(16px, 3.4vh, 32px); pointer-events: none; color: #2e2e2e; }
+  .hello[hidden] { display: none; }
+  .hello h1 { font: 700 15px/1.4 var(--mono); }
+  .claim :global(span span), .by-touch b { display: inline-block; font-weight: inherit; }
+  .claim { margin-top: 6px; font-size: clamp(36px, 4.5vw, 60px); font-weight: 900; line-height: 1.16; letter-spacing: -0.01em; }
+  .how { margin-top: 14px; font-size: 17px; }
+  kbd { display: inline-block; padding: 3px 14px 4px; border: 1.5px solid currentColor; border-bottom-width: 4px; border-radius: 4px; font: 700 15px/1.4 var(--mono); }
+  .by-touch { display: none; }
+  /* 上色之後店面自己會說話，招牌上就是店名 */
+  :global(.colored) .hello { opacity: 0; }
+
+  .auto {
+    position: absolute; left: 50%; bottom: 14px; translate: -50% 0; padding: 8px 18px; white-space: nowrap;
+    background: #241326; color: #fff6e3; font-size: 15px; pointer-events: none;
+  }
+  /* 分隔線拉開之後把手會走過底邊，這句話就讓到上面去 */
+  .stage.parted:not(.docked) .auto { z-index: 1; bottom: auto; top: 14px; }
+  .mute {
+    position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0;
+    border: 0; border-radius: 50%; background: #2e2e2e; color: #fff;
+  }
+  :global(.colored) .mute { background: #241326; color: #fff6e3; }
+  .undock { display: none; }
+  .mute .slash, .mute[aria-pressed='true'] .waves { display: none; }
+  .mute[aria-pressed='true'] .slash { display: block; }
+
+  /* 價目表上在拖數字：遊戲搬到視窗一角，尺寸和位置由 _dock.ts 算 */
+  .stage.docked { position: fixed; z-index: 30; border: 3px solid var(--ink); animation: dock 0.16s ease-out; }
+  .docked #game { transform-origin: 0 0; }
+  .docked .mute, .docked .undock { top: 4px; width: 44px; height: 44px; }
+  .docked .mute { left: 4px; right: auto; }
+  .docked .undock { position: absolute; right: 4px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
+  .docked .auto { bottom: 6px; padding: 3px 10px; font-size: 13px; }
+  .docked .split { visibility: hidden; }
+  @keyframes dock { from { opacity: 0; translate: 0 12px; } }
+
+  /* ---- 分隔線 ---- */
+  .split {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none;
+    background: linear-gradient(#241326, #241326) 50% 0 / 5px 100% no-repeat;
+  }
+  .split[hidden] { display: none; }
+  /* 把手靠著檯面：箱子掉的那一路、打的那一點都在它上面，拉到哪裡都蓋不到 */
+  /* 焦點框只畫在把手上，整條線都畫會多出兩條直線 */
+  .split:focus-visible { outline: none; }
+  .split:focus-visible span { outline: 4px solid #fff; box-shadow: 0 0 0 8px #241326; }
+  .split span {
+    position: absolute; bottom: 8px; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% 0;
+    background: #ffc61a; color: #241326; border: 4px solid #241326; font: 900 16px/1.2 var(--mono); text-align: center; writing-mode: vertical-rl;
+  }
+  .split b { font-weight: 900; }
+  .split:not(.closed) b, .split.closed svg { display: none; }
+  /* 還沒拉開時只有把手接得到，左邊那一條照樣可以點來打 */
+  .split.closed { margin-left: 0; width: 60px; background: none; pointer-events: none; }
+  .split.closed span { left: 0; pointer-events: auto; translate: 0 0; border-left: 0; animation: peek 2.4s ease-in-out infinite; }
+  /* 停一下、探頭兩次 */
+  @keyframes peek { 0%, 62%, 81%, 100% { translate: 0 0; } 71%, 90% { translate: 9px 0; } }
+
+  /* ---- 面板 ---- */
+  .panel {
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 1fr 168px;
+    gap: 12px 16px;
+    padding: 12px clamp(14px, 2vw, 28px) 18px;
+    background: var(--steel);
+  }
+  .strip { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto minmax(0, 400px); align-items: center; gap: 0 22px; height: 82px; }
+  .strip-name { font: 900 38px/1 var(--label); min-width: 2.1em; }
+  .strip-line { font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+  .strip-knob { grid-column: 4; }
+  .strip.plain .strip-knob, .strip.plain .strip-code { display: none; }
+  .strip.plain { grid-template-columns: auto 1fr auto; }
+  .strip-go { display: flex; gap: 10px; }
+  .strip-go button { min-height: 48px; padding: 4px 16px; border: var(--edge); background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 700; white-space: nowrap; touch-action: manipulation; }
+  .strip-go button[hidden] { display: none; }
+  .strip-go .undo { background: none; color: var(--ink); }
+  .strip-go button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  /* 一截剛從機器裡吐出來的紙 */
+  .strip-go .to-bill {
+    --z: 6px;
+    display: flex; align-items: center; gap: 8px; padding: 6px 18px 12px; border: 0; background: var(--sheet); color: var(--ink); font-family: var(--mono);
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--z)) var(--z) repeat-x,
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat;
+    animation: print 0.5s steps(6) both;
+  }
+  .strip-go .to-bill:focus-visible { outline: 3px solid var(--ink); outline-offset: -8px; }
+  .bill-paper.printing { animation: print 1.4s steps(18) both; }
+  @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+  .strip-code { grid-column: 5; max-height: 82px; overflow: hidden; font: 12.5px/1.45 var(--mono); color: var(--soft); white-space: pre; }
+  .strip-code :global(i) { font-style: normal; opacity: 0.85; }
+  :global(var) { font-style: normal; font-weight: 700; padding: 0 3px; background: var(--ink); color: var(--paper); }
+
+  .knob {
+    position: relative; display: inline-flex; align-items: baseline; gap: 6px; min-height: 48px; padding: 4px 14px 6px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+    background: linear-gradient(90deg, var(--c, #8b8b8b) var(--at, 50%), transparent 0) 0 100% / 100% 7px no-repeat, var(--sheet);
+    border: var(--edge); white-space: nowrap;
+  }
+  .knob b { min-width: 1.6em; font: 700 28px/1.2 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+  .knob span { font-size: 14px; }
+  /* 原本的位置 */
+  .knob:not(.rolls)::after { content: ''; position: absolute; bottom: 0; left: clamp(2px, var(--home, 50%), 100% - 2px); width: 4px; height: 13px; translate: -50% 0; background: var(--ink); }
+  .dial { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .home { display: flex; align-items: center; min-height: 44px; padding: 4px 12px; border: var(--edge); background: var(--ink); color: var(--paper); font: 700 14px/1 var(--mono); white-space: nowrap; }
+  button.home:not(:disabled):hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .home:is(p, :disabled) { padding: 0; border-color: transparent; background: none; color: var(--soft); font-weight: 400; cursor: default; }
+
+  .keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+  .key {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    height: 84px; padding: 0; border: var(--edge); background: var(--key); color: var(--ink); touch-action: manipulation;
+  }
+  .key b { font: 900 22px/1 var(--label); }
+  .key small { font: 12px/1 var(--mono); white-space: nowrap; color: var(--soft); }
+  .key[aria-pressed='true'] { background: var(--c); }
+  .key[aria-pressed='true'] small { color: var(--ink); }
+  .key.tuned small { padding: 2px 4px; background: var(--ink); color: var(--paper); }
+  .key.next { outline: 3px dashed var(--c); outline-offset: -8px; }
+  .key:hover { background: color-mix(in srgb, var(--c) 45%, var(--key)); }
+  .key[aria-pressed='true']:hover { background: color-mix(in srgb, var(--c) 82%, #fff); }
+  .key:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  /* 上色之後變成老果汁機的鋼琴鍵：開的那顆按下去就卡住 */
+  :global(.colored) .key { border-radius: 4px 4px 12px 12px; box-shadow: inset 0 -12px 0 rgb(36 19 38 / 0.14), 0 6px 0 var(--ink); }
+  :global(.colored) .key b { font-size: 24px; }
+  :global(.colored) .key[aria-pressed='true'] { translate: 0 6px; box-shadow: inset 0 5px 0 rgb(36 19 38 / 0.2); }
+  :global(.dark) .key[aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--key)); }
+
+  .master {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0;
+    border: 3px solid var(--ink); background: var(--ink); color: #fff; touch-action: manipulation;
+  }
+  .master b { font: 900 30px/1 var(--label); }
+  .master small { font-size: 13px; line-height: 1; }
+  .master:disabled { background: none; border: var(--edge); color: var(--soft); cursor: default; }
+  :global(.colored) .master { border-radius: 4px 4px 12px 12px; background: #d4142a; box-shadow: inset 0 -12px 0 rgb(36 19 38 / 0.25), 0 6px 0 var(--ink); }
+  .master.call { animation: call 0.9s steps(2, jump-none) infinite; }
+  @keyframes call { to { background: #ffc61a; color: #241326; } }
+
+  /* ---- 價目表與收據 ---- */
+  .paper {
+    display: grid; grid-template-columns: 320px minmax(0, 860px); justify-content: center; gap: clamp(32px, 5vw, 84px);
+    padding: 72px clamp(18px, 4vw, 56px) 88px; background: var(--paper); color: var(--ink);
+  }
+  .bill { position: sticky; top: 24px; align-self: start; }
+  .bill-paper {
+    --z: 9px;
+    padding: 30px 24px 34px; background: var(--sheet); font: 15px/1.9 var(--mono);
+    -webkit-mask: conic-gradient(from -45deg at 50% calc(100% - 0px), #0000 90deg, #000 0) 50% 0 / calc(2 * var(--z)) 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--z)) var(--z) repeat-x,
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat;
+  }
+  .bill h2 { font: 900 28px/1.2 var(--label); text-align: center; }
+  .bill-time { padding-bottom: 12px; border-bottom: 1.5px dashed var(--soft); text-align: center; font-size: 13px; color: var(--soft); }
+  .bill-rows { padding: 10px 0; }
+  .bill-rows li, .bill-total div { display: flex; justify-content: space-between; gap: 12px; }
+  .bill-rows li { position: relative; }
+  .bill-rows :global(li) { display: flex; justify-content: space-between; gap: 12px; }
+  .bill-rows :global(b) { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bill-rows :global(li.free) { margin: 6px -10px; padding: 4px 10px; background: var(--ink); color: var(--sheet); }
+  .bill-rows :global(li.off) { color: var(--soft); }
+  .bill-total { margin: 0; padding-top: 10px; border-top: 1.5px dashed var(--soft); }
+  .bill-total dd { margin: 0; font-weight: 700; text-align: right; }
+  .take, .solo, .doubt button {
+    min-height: 48px; padding: 8px 20px; border: var(--edge); background: var(--sheet); color: var(--ink); font-size: 16px; font-weight: 700;
+  }
+  .take { width: 100%; margin-top: 16px; }
+  .take:disabled { color: var(--soft); cursor: default; }
+  .take:not(:disabled):hover, .solo:hover, .doubt button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .take-note { min-height: 1.7em; margin-top: 6px; font-size: 14px; }
+
+  .menu > h2, .doubt h2 { font: 700 clamp(44px, 6vw, 72px)/1.1 var(--display); }
+  :global(.colored) .menu h2 { font-weight: 400; }
+  .menu-lead { margin-top: 10px; font-size: 18px; }
+  .menu ol { margin-top: 30px; border-top: var(--edge); }
+  .menu li {
+    display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: start; gap: 12px 28px;
+    padding: 26px 0 28px; border-bottom: var(--edge);
+  }
+  .menu h3 { font: 900 46px/1.15 var(--label); }
+  .menu li .dial { grid-column: 3; justify-self: end; }
+  .menu li > p { grid-column: 2; grid-row: 1; font-size: 17px; line-height: 1.75; text-wrap: pretty; }
+  .menu pre { grid-column: 2 / -1; overflow-x: auto; padding: 14px 18px; background: var(--ink); color: #f4efe6; font: 14px/1.65 var(--mono); }
+  .menu pre :global(i) { font-style: normal; color: #b9b0bd; }
+  .menu pre :global(var) { background: var(--c); color: #241326; }
+  .solo { grid-column: 1; grid-row: 2; justify-self: start; align-self: end; padding: 8px 14px; font-size: 15px; }
+
+  .doubt { margin-top: 72px; }
+  .doubt > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 22px 0; border-bottom: var(--edge); }
+  .doubt > h2 + div { margin-top: 18px; border-top: var(--edge); }
+  .doubt p { font-size: 20px; font-weight: 700; }
+  .doubt .proof { grid-column: 1 / -1; font-size: 16px; font-weight: 400; line-height: 1.8; }
+  .credit { margin-top: 48px; font-size: 16px; line-height: 1.9; }
+  .credit a { text-underline-offset: 4px; }
+  .credit a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+
+  @media (max-width: 1080px) {
+    .strip { grid-template-columns: auto 1fr auto auto; }
+    .strip-code { display: none; }
+    .paper { grid-template-columns: minmax(0, 720px); }
+    .bill { position: static; width: min(100%, 360px); justify-self: center; }
+  }
+  @media (hover: none) and (pointer: coarse) {
+    .by-key { display: none; }
+    .by-touch { display: inline; }
+  }
+
+  /* 手機：開關排兩排，總開關獨佔一條，拇指正好在那裡 */
+  @media (max-width: 860px) {
+    .shop { grid-template-rows: minmax(260px, 1fr) auto; }
+    .panel { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 10px 12px 14px; }
+    .strip { height: 92px; grid-template-columns: 1fr auto auto; grid-template-rows: 44px auto; gap: 2px 8px; align-content: center; }
+    .strip-name { font-size: 26px; }
+    .strip-line { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.45; min-height: 2.9em; }
+    .strip-go { grid-column: 2; grid-row: 1; gap: 8px; }
+    .strip-go button { min-height: 44px; padding: 2px 12px; font-size: 15px; }
+    .strip-go .to-bill { padding: 2px 16px 8px; }
+    .strip-knob { grid-column: 3; grid-row: 1; }
+    .strip .knob { min-height: 44px; padding: 2px 12px 5px; }
+    .strip .knob b { font-size: 22px; }
+    .strip.plain { grid-template-columns: 1fr auto; }
+    .keys { grid-template-columns: repeat(5, 1fr); gap: 7px 5px; }
+    .key { height: 50px; gap: 4px; }
+    .key b, :global(.colored) .key b { font-size: 19px; }
+    .key small { font-size: 11px; }
+    :global(.colored) .key { box-shadow: inset 0 -6px 0 rgb(36 19 38 / 0.14), 0 4px 0 var(--ink); }
+    :global(.colored) .key[aria-pressed='true'] { translate: 0 4px; }
+    .master { flex-direction: row; gap: 14px; height: 50px; }
+    .master b { font-size: 23px; }
+    .hello { left: 18px; top: 14px; }
+    /* 箱子從正中間掉，字就直直排在它左邊 */
+    .claim { width: 4.2em; font-size: min(38px, calc((42vw - 24px) / 4)); }
+    .how { width: 8em; margin-top: 10px; font-size: 16px; }
+    .paper { padding: 44px 18px 60px; }
+    .menu li { grid-template-columns: 1fr auto; gap: 14px; padding: 22px 0 26px; }
+    .menu h3 { font-size: 36px; }
+    .menu li .dial { grid-column: 2; grid-row: 1; flex-direction: row-reverse; align-items: center; gap: 12px; }
+    .menu li > p { grid-column: 1 / -1; grid-row: 2; }
+    .menu pre { grid-column: 1 / -1; margin: 0 -18px; font-size: 13px; white-space: pre-wrap; }
+    .solo { grid-row: 4; }
+    .doubt > div { grid-template-columns: 1fr; }
+    .doubt button { justify-self: start; }
+  }
+  /* 窄手機：名字、全開、還原、數字要擠進同一行 */
+  @media (max-width: 380px) {
+    .strip { column-gap: 6px; }
+    .strip-name { min-width: 0; font-size: 22px; }
+    .strip-go { gap: 5px; }
+    .strip-go button { min-width: 44px; padding: 2px 7px; font-size: 14px; }
+    .undo span { display: none; }
+    .strip .knob { padding: 2px 8px 5px; gap: 4px; }
+    .stage.parted:not(.docked) .auto { left: 54%; padding: 8px 12px; font-size: 14px; }
+    .menu h3, .solo { white-space: nowrap; }
+    .menu li .dial { flex-direction: column; align-items: flex-end; gap: 2px; }
+    .menu li .solo { grid-column: 1 / -1; }
+  }
+  /* 手機瀏覽器有網址列的時候，遊戲只剩一半高：面板收緊一點還給它 */
+  @media (max-width: 860px) and (max-height: 700px) {
+    .panel { gap: 7px; padding: 8px 12px 12px; }
+    .strip { height: 86px; }
+    .strip-line { line-height: 1.38; }
+    .key, .master { height: 46px; }
+  }
+  @container (max-width: 520px) and (max-height: 380px) {
+    .claim { font-size: 28px; }
+    .how { width: auto; margin-top: 4px; }
+    .cue { display: none; }
+  }
+  @container (max-width: 520px) and (max-height: 312px) {
+    .hello h1 { font-size: 13px; }
+    .claim { margin-top: 0; font-size: 22px; }
+    .how { margin-top: 0; font-size: 15px; }
+  }
+  /* 橫拿的手機 */
+  @media (max-height: 500px) {
+    .shop { min-height: 330px; }
+    .panel { grid-template-columns: 1fr auto 96px; gap: 6px 10px; padding: 6px 12px 10px; }
+    .strip { display: contents; }
+    .strip > :not(.strip-go) { display: none; }
+    .strip-go { order: 1; grid-area: auto; }
+    /* 只放得下一顆。全開本來就會順便把數字還原 */
+    .strip-go button:not([hidden]) ~ button { display: none; }
+    .master { order: 2; grid-column: 3; }
+    .keys { grid-template-columns: repeat(10, 1fr); }
+    .key { height: 46px; }
+    .key small, .master small { display: none; }
+    .master { height: auto; }
+    .key b, :global(.colored) .key b { font-size: 16px; }
+    .claim { width: auto; font-size: 26px; }
+    .how { width: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .split.closed span, .master.call, .stage.docked, .strip-go .to-bill, .bill-paper.printing { animation: none; }
+    .master.call { background: #ffc61a; color: #241326; }
+  }
+</style>

@@ -116,6 +116,8 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
   /** 底圖是用哪個鏡頭畫的；飛的時候先把舊圖拉伸頂著，到了再重畫 */
   let painted: View;
   let view: View;
+  /** 讓位給面板之前的鏡頭；面板收掉就回去 */
+  let before: View | null = null;
   /** 底圖上印了哪些地名、印在哪邊 */
   let names = '';
   let reprint = 0;
@@ -177,7 +179,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
   }
   function resized() {
     if (!base.width) return;
-    flight = null;
+    flight = before = null;
     measure();
     view = painted = aim(wanted());
     paintBase();
@@ -206,10 +208,19 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
       if ([...markers].some((m) => m.held)) return rearranged();
       if (flight) return;
       const spots = wanted();
-      if (spots.some((s) => isHidden(view, s, panels))) {
+      const blocked = (v: View) => spots.some((s) => isHidden(v, s, panels));
+      if (before && !blocked(before)) {
+        const back = before;
+        before = null;
+        return fly(back, 700);
+      }
+      if (blocked(view)) {
         const to = aim(spots);
         // 真的沒地方讓就算了，不要一直飛
-        if (Math.hypot(toX(view, to.cx) - view.width / 2, toY(view, to.cy) - view.height / 2) > 4 || Math.abs(to.scale / view.scale - 1) > 0.01) return fly(to, 700);
+        if (Math.hypot(toX(view, to.cx) - view.width / 2, toY(view, to.cy) - view.height / 2) > 4 || Math.abs(to.scale / view.scale - 1) > 0.01) {
+          before ??= view;
+          return fly(to, 700);
+        }
       }
       if (names !== JSON.stringify(labelPlan(view, print()))) paintBase();
     }, 200);
@@ -420,6 +431,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     look(spots, { ms = 900, maxScale: limit = Infinity } = {}) {
       see = spots;
       maxScale = limit;
+      before = null;
       measure();
       fly(aim(see), ms);
     },

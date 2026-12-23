@@ -1,552 +1,671 @@
-import { type Particle, type KeyState } from './types';
-import { showOverlay, hideOverlay, updateParticles, drawParticles, drawRoundedRect } from './GameUtils';
-import { StairsGameCore, type Stair, type Action, type GameState } from './StairsGameCore';
-import type { StairsWeightsAgent } from '@/lib/ai/agents/StairsWeightsAgent';
+/**
+ * 下樓梯的畫面這一層：把規則（stairs/StairwellCore）、美術（stairs/paint）、聲音接起來，管「現在輪到誰」。
+ * DOM（對講機、拾獲單、按鈕）由頁面負責，這裡只透過 StairsUi 告訴它發生了什麼。
+ */
+import { clamp, createLoop, createParticles, createShake, createSpring, damp, ease, fitCanvas, lerp, reducedMotion, type FittedCanvas, type Loop } from '@/lib/kit';
+import { BODY, GAP, GLASS, HELL, OPENING, SHAFT, STOREY, STOMP_DROP, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
+import { CAM_START, CLOSE, FIELD, StairwellCore, type Cause, type Dir, type StairwellEvent } from './stairs/StairwellCore';
+import { Neighbor } from './stairs/neighbor';
+import { drawFrame, type Figure, type Mark, type Pop } from './stairs/paint/frame';
+import { between, boardRect, clearX, shoutX } from './stairs/paint/notes';
+import { HAND, INK, Pen, SIGN } from './stairs/paint/pen';
+import { Backdrop, type View } from './stairs/paint/scene';
+import * as is from './stairs/paint/props';
+import { enterRoom, sfx, truck } from './stairs/sounds';
 
-// === 渲染用的擴展型別 ===
-interface RenderStair extends Stair {
-    color: string;
+/** demo：張太太自己跑。rewind：倒帶回頂樓。falling：你剛出局，還沒跳出拾獲單 */
+export type State = 'demo' | 'rewind' | 'play' | 'paused' | 'falling' | 'over';
+
+export interface Result {
+  no: number;
+  /** 最深踩到第幾塊 */
+  row: number;
+  storey: number;
+  seconds: number;
+  cause: Cause;
+  /** 好險幾次、最近的一次差多少 */
+  close: number;
+  nearest: number;
+  /** 垃圾有沒有倒掉 */
+  delivered: boolean;
+  chang: { storey: number; row: number };
 }
 
-interface Star {
-    x: number;
-    y: number;
-    size: number;
-    speed: number;
-    opacity: number;
+export interface StairsUi {
+  state(state: State): void;
+  hud(hud: { hp: number; storey: number; seconds: number }): void;
+  over(result: Result): void;
 }
 
-// 樓梯顏色對照表
-const STAIR_COLORS: Record<Stair['type'], string> = {
-    normal: '#78c2ad',
-    bounce: '#5cb85c',
-    fragile: '#d9534f',
-    moving: '#9b59b6'
-};
+/** 頁首那條細條的高度，天花板水泥就是它 */
+const BAR = 52;
+const REWIND = 0.55;
 
-// === 遊戲類別 ===
+interface FlyingPop extends Omit<Pop, 'age'> {
+  born: number;
+  life: number;
+}
+
+const centimetres = (distance: number) => Math.max(1, Math.round(distance));
+
+/** 一個人在畫面上的樣子：把 core 的位置補成會喘氣、會晃垃圾袋的人 */
+class Body {
+  x = 0;
+  y = 0;
+  private from = { x: 0, y: 0 };
+  private vy = 0;
+  private stride = 0;
+  private face = 1;
+  private ouch = 0;
+  private swing = createSpring({ hz: 2.1, damping: 0.2 });
+  squash = createSpring({ value: 1, hz: 5.5, damping: 0.32 });
+  bag = true;
+
+  constructor(readonly core: StairwellCore) {
+    this.sync();
+  }
+
+  sync() {
+    this.x = this.from.x = this.core.you.x;
+    this.y = this.from.y = this.core.you.y;
+  }
+
+  update(dt: number, dir: Dir) {
+    const { you } = this.core;
+    this.from = { x: this.x, y: this.y };
+    if (you.dead) {
+      // 出局了：人繼續往下掉到看不見
+      this.vy = Math.min(this.vy + 0.42, 13);
+      this.y += this.vy;
+      this.ouch = 1;
+    } else {
+      this.x = you.x;
+      this.y = you.y;
+      this.vy = you.vy;
+    }
+    if (dir) this.face = dir;
+    this.stride += Math.abs(you.vx) * 0.085;
+    this.ouch = Math.max(0, this.ouch - dt * 2.6);
+    this.swing.target = you.on ? Math.abs(you.vx) * 0.13 : clamp(this.vy, -8, 11) * 0.24;
+    this.swing.update(dt);
+    this.squash.update(dt);
+  }
+
+  hurt(vy = this.vy) {
+    this.ouch = 1;
+    this.vy = vy;
+  }
+
+  figure(alpha: number, clock: number): Figure {
+    const { you, t } = this.core;
+    const blink = !you.dead && you.safe > 0 && Math.floor(you.safe / 5) % 2 === 1;
+    const mood = this.ouch > 0 ? 'hurt' : you.on ? (Math.abs(you.vx) > 0.7 ? 'run' : 'stand') : you.vy < 0 ? 'rise' : 'fall';
+    return {
+      x: lerp(this.from.x, this.x, alpha),
+      y: lerp(this.from.y, this.y, alpha),
+      alpha: blink ? 0.4 : 1,
+      look: { mood, face: this.face, stride: this.stride, swing: this.swing.value, squash: clamp(this.squash.value, 0.7, 1.3), bag: this.bag, t: clock + t * 0.001 },
+    };
+  }
+}
+
 export class StairsGame {
-    private canvas: HTMLCanvasElement;
-    private ctx: CanvasRenderingContext2D;
+  readonly loop: Loop;
+  state: State = 'demo';
+  no: number;
+  /** 你要走的方向，頁面的按鍵與手指寫進來 */
+  dir: Dir = 0;
+  core!: StairwellCore;
+  chang!: StairwellCore;
+  /** 最遠踩到第幾塊（牆上的拖鞋記號） */
+  best = 0;
 
-    // 遊戲核心 (純邏輯)
-    private core: StairsGameCore;
+  private canvas: FittedCanvas;
+  private backdrop = new Backdrop();
+  private building!: Building;
+  private neighbor!: Neighbor;
+  private me!: Body;
+  private her!: Body;
+  private after: 'demo' | 'play' = 'demo';
 
-    // 渲染用狀態
-    private particles: Particle[] = [];
-    private stars: Star[] = [];
-    private expression: string = '😊';
-    private highScore = 0;
-    private uiGameState: 'start' | 'playing' | 'paused' | 'gameover' = 'start';
-    private keys: KeyState = { left: false, right: false };
+  private cam = CAM_START;
+  private camBefore = CAM_START;
+  private clock = 0;
+  private real = 0;
+  private wait = 0;
+  private rewindFrom = CAM_START;
+  private hold = 0;
+  /** 出局在第幾步，0 是還沒 */
+  private endedAt = 0;
+  /** 出局之後鏡頭的速度 */
+  private pace = 1;
 
-    // AI 模式
-    private aiMode: 'rule' | 'rl' | false = false;
-    private rlAgent: StairsWeightsAgent | null = null;
-    private lastAIAction: 'left' | 'right' | 'stop' = 'stop';
-    private lockedAction: 'left' | 'right' | null = null;
-    private lockedStairIndex: number | null = null;
+  private slow = 0;
+  private flash = 0;
+  private spot = 0;
+  private closeCount = 0;
+  private nearest = Infinity;
+  private passed = false;
+  private toss: { t: number; x: number; y: number } | null = null;
+  private delivered = false;
+  private net = { x: 200, hit: 0 };
+  private shake = createShake({ max: 9, seconds: 0.5 });
+  private bits = createParticles(260);
+  private pops: FlyingPop[] = [];
+  private springs = new Map<Board, ReturnType<typeof createSpring>>();
+  private crushed = new Set<Board>();
+  private said = new Set<string>();
+  private hudKey = '';
+  private pilot: Neighbor | null = null;
 
-    // 常數 (從 Core 同步，用於 AI 模擬)
-    private readonly GRAVITY = 0.3;
-    private readonly MOVE_SPEED = 5;
-    private readonly STAIR_HEIGHT = 12;
+  constructor(
+    box: HTMLElement,
+    private ui: StairsUi,
+    no: number,
+  ) {
+    this.no = no;
+    this.canvas = fitCanvas(box, { onResize: () => this.loop.step(0) });
+    this.canvas.canvas.setAttribute('aria-hidden', 'true');
+    this.loop = createLoop({
+      element: box,
+      update: (dt) => this.update(dt),
+      render: (alpha, frame) => this.render(alpha, frame),
+      onVisible: (visible) => {
+        if (!visible) {
+          this.pause();
+          truck.stop();
+        }
+      },
+    });
+    this.enter(no, 'demo');
+    this.loop.start();
+    void this.loadFonts();
+  }
 
-    // 事件處理器 refs (destroy() 用)
-    private onKeyDown!: (e: KeyboardEvent) => void;
-    private onKeyUp!: (e: KeyboardEvent) => void;
-    private onTouchStart!: (e: TouchEvent) => void;
-    private onTouchMove!: (e: TouchEvent) => void;
-    private onTouchEnd!: () => void;
-    private onStartClick!: () => void;
-    private onAIStartClick!: () => void;
-    private onRestartClick!: () => void;
+  /** 招牌與手寫字載好之後，已經畫起來存著的樓層要重畫一次 */
+  private async loadFonts() {
+    const [sign, hand] = [SIGN, HAND].map((f) => f.replace('{}', '20'));
+    await Promise.allSettled([document.fonts.load(sign, '下樓梯'), document.fonts.load(hand, '好險')]);
+    this.backdrop.clear();
+    this.loop.step(0);
+  }
 
-    constructor(rlAgent?: StairsWeightsAgent) {
-        this.rlAgent = rlAgent || null;
-        this.canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
-        this.ctx = this.canvas.getContext('2d')!;
+  // ── 換手 ──
 
-        // 初始化遊戲核心
-        this.core = new StairsGameCore({
-            canvasWidth: this.canvas.width,
-            canvasHeight: this.canvas.height
-        });
+  /** 換你。no 不給就是同一棟 */
+  play(no = this.no): void {
+    this.no = no;
+    this.after = 'play';
+    this.dir = 0;
+    truck.to(0);
+    truck.start();
+    // 還在頂樓就不用倒帶
+    if (this.cam - CAM_START < 30 || reducedMotion()) return this.enter(no, 'play');
+    this.startRewind();
+    sfx.rewind();
+  }
 
-        this.highScore = parseInt(localStorage.getItem('stairsHighScore') || '0');
+  pause(): void {
+    if (this.state !== 'play') return;
+    this.set('paused');
+    truck.stop();
+  }
 
-        this.initStars();
-        this.bindEvents();
-        this.gameLoop();
+  resume(): void {
+    if (this.state !== 'paused') return;
+    this.set('play');
+    truck.start();
+  }
+
+  private set(state: State) {
+    this.state = state;
+    this.ui.state(state);
+  }
+
+  private startRewind() {
+    // 不管跑到多深，都只倒最後三層，不讓人等
+    this.rewindFrom = Math.min(this.cam, CAM_START + STOREY * 3);
+    this.building = createBuilding(this.no);
+    this.wait = 0;
+    this.set('rewind');
+  }
+
+  private enter(no: number, state: 'demo' | 'play') {
+    this.building = createBuilding(no);
+    this.core = new StairwellCore(this.building);
+    this.chang = new StairwellCore(this.building);
+    this.chang.you.x = 40;
+    this.neighbor = new Neighbor(this.chang);
+    this.pilot = null;
+    this.me = new Body(this.core);
+    this.her = new Body(this.chang);
+    this.cam = this.camBefore = CAM_START;
+    this.wait = this.slow = this.flash = this.spot = this.closeCount = this.net.hit = this.endedAt = 0;
+    this.pace = 1;
+    this.hold = 1.3;
+    this.nearest = Infinity;
+    this.passed = this.delivered = false;
+    this.toss = null;
+    this.pops = [];
+    this.springs.clear();
+    this.crushed.clear();
+    this.said.clear();
+    this.bits.clear();
+    this.hudKey = '';
+    this.set(state);
+    this.hud();
+  }
+
+  /** 自己先演的時候 */
+  private get demo() {
+    return this.state === 'demo' || (this.state === 'rewind' && this.after === 'demo');
+  }
+
+  /** 鏡頭跟著誰。換手之後一直是你，出局了也是，不管張太太在哪裡 */
+  private get star(): Body {
+    return this.demo ? this.her : this.me;
+  }
+
+  // ── 每一步 ──
+
+  private update(dt: number) {
+    if (this.state === 'paused') return;
+    this.clock += dt;
+    this.camBefore = this.cam;
+    this.bits.update(dt);
+    for (const [board, spring] of this.springs) {
+      spring.target = this.core.you.on === board && this.state === 'play' ? this.load(board) : 0;
+      spring.update(dt);
+    }
+    this.net.hit = Math.max(0, this.net.hit - dt * 1.5);
+
+    if (this.state === 'rewind') {
+      this.wait += dt / REWIND;
+      this.cam = lerp(this.rewindFrom, CAM_START, ease.inOutCubic(Math.min(this.wait, 1)));
+      if (this.wait >= 1) this.enter(this.no, this.after);
+      return;
     }
 
-    private initStars() {
-        for (let i = 0; i < 50; i++) {
-            this.stars.push({
-                x: Math.random() * this.canvas.width,
-                y: Math.random() * this.canvas.height,
-                size: Math.random() * 2 + 0.5,
-                speed: Math.random() * 0.5 + 0.2,
-                opacity: Math.random() * 0.5 + 0.3
-            });
-        }
+    if (this.state === 'play') {
+      if (this.pilot) this.dir = this.pilot.next();
+      this.core.step(this.dir);
+      for (const event of this.core.events) this.happened(event);
+      this.me.update(dt, this.dir);
+      this.beat();
+    } else if (this.state !== 'demo') {
+      this.me.update(dt, 0);
+      // 樓不會因為你出局就停。張太太也出局之後放慢，讓人好好看單子
+      this.pace = damp(this.pace, this.chang.you.dead ? (reducedMotion() ? 0 : 0.3) : 1, 1.2, dt);
+      this.core.scroll(this.pace);
     }
 
-    private bindEvents() {
-        // 建立可移除的事件處理器 — 用實體屬性而非 inline arrow，
-        // 讓 destroy() 能精準拆掉。本來只 cancelAnimationFrame、
-        // 沒拆 listener，切到 RL 模式建第二個實例後同一個按鍵會被
-        // 兩個 game 重複處理。
-        this.onStartClick = () => this.startGame(false);
-        this.onAIStartClick = () => this.startGame('rule');
-        this.onRestartClick = () => this.startGame(this.aiMode);
-        document.getElementById('startBtn')?.addEventListener('click', this.onStartClick);
-        document.getElementById('aiStartBtn')?.addEventListener('click', this.onAIStartClick);
-        document.getElementById('restartBtn')?.addEventListener('click', this.onRestartClick);
-
-        this.onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = true;
-            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = true;
-            if (e.key === ' ') {
-                e.preventDefault();
-                if (this.uiGameState === 'playing') {
-                    this.uiGameState = 'paused';
-                    showOverlay('pauseScreen');
-                } else if (this.uiGameState === 'paused') {
-                    this.uiGameState = 'playing';
-                    hideOverlay('pauseScreen');
-                }
-            }
-        };
-        this.onKeyUp = (e: KeyboardEvent) => {
-            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keys.left = false;
-            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keys.right = false;
-        };
-        document.addEventListener('keydown', this.onKeyDown);
-        document.addEventListener('keyup', this.onKeyUp);
-
-        // 觸控支援
-        let touchStartX = 0;
-        this.onTouchStart = (e: TouchEvent) => {
-            touchStartX = e.touches[0].clientX;
-        };
-        this.onTouchMove = (e: TouchEvent) => {
-            e.preventDefault();
-            const touchX = e.touches[0].clientX;
-            const diff = touchX - touchStartX;
-            this.keys.left = diff < -10;
-            this.keys.right = diff > 10;
-        };
-        this.onTouchEnd = () => {
-            this.keys.left = false;
-            this.keys.right = false;
-        };
-        this.canvas.addEventListener('touchstart', this.onTouchStart);
-        this.canvas.addEventListener('touchmove', this.onTouchMove, { passive: false });
-        this.canvas.addEventListener('touchend', this.onTouchEnd);
+    // 剛打開網頁的時候先站一下，讓人看清楚招牌
+    if (this.state === 'demo' && this.hold > 0) {
+      this.hold -= dt;
+      this.her.update(dt, 0);
+      return;
     }
 
-    public startGame(aiMode: 'rule' | 'rl' | false = false) {
-        this.aiMode = aiMode;
-        this.core.reset();
-        this.particles = [];
-        this.expression = '😊';
-        this.lockedAction = null;
-        this.lockedStairIndex = null;
-        this.uiGameState = 'playing';
-        hideOverlay('startScreen');
-        hideOverlay('gameOverScreen');
+    const alive = !this.chang.you.dead;
+    const dir = alive ? this.neighbor.next() : 0;
+    if (alive) this.chang.step(dir);
+    this.her.update(dt, dir);
+    for (const event of alive ? this.chang.events : []) this.gossip(event);
+    if (this.state === 'demo' && alive) this.beat();
 
-        // 顯示/隱藏 AI 指示器
-        const aiIndicator = document.getElementById('aiIndicator');
-        if (aiIndicator) {
-            aiIndicator.classList.toggle('hidden', !this.aiMode);
-            // 更新 AI 指示器文字
-            if (this.aiMode === 'rl') {
-                aiIndicator.textContent = '🧠 ';
-            } else if (this.aiMode === 'rule') {
-                aiIndicator.textContent = '🤖 ';
-            }
-        }
+    this.cam = this.star.core.cam;
+
+    if (this.state === 'falling' && (this.wait += dt) > 0.75) {
+      this.set('over');
+      this.ui.over(this.result());
+      if (this.delivered) sfx.stamp();
     }
-
-    private spawnParticles(x: number, y: number, color: string, count: number) {
-        for (let i = 0; i < count; i++) {
-            this.particles.push({
-                x: x,
-                y: y,
-                vx: (Math.random() - 0.5) * 8,
-                vy: (Math.random() - 0.5) * 8,
-                life: 1,
-                color: color,
-                size: Math.random() * 4 + 2
-            });
-        }
+    if (this.state === 'demo' && !alive && (this.wait += dt) > 1.6) {
+      this.after = 'demo';
+      this.startRewind();
     }
+    this.hud();
+  }
 
-    // === AI 邏輯 ===
-    private updateAI() {
-        const state = this.core.getState();
-        const currentStairIndex = this.findCurrentStairIndex(state);
+  /** 紙箱被你踩著的時候會慢慢扁 */
+  private load(board: Board): number {
+    return board.kind === 'box' ? 1 - this.core.you.box / 24 : board.kind === 'bed' ? 0.4 : 0;
+  }
 
-        // 檢查是否需要解除鎖定
-        if (this.lockedAction !== null) {
-            if (!state.player.onStair || currentStairIndex !== this.lockedStairIndex) {
-                this.lockedAction = null;
-                this.lockedStairIndex = null;
-            } else {
-                this.keys.left = this.lockedAction === 'left';
-                this.keys.right = this.lockedAction === 'right';
-                return;
-            }
-        }
-
-        const bestMove = this.findBestMove(state, currentStairIndex);
-
-        if (bestMove) {
-            this.keys.left = bestMove.action === 'left';
-            this.keys.right = bestMove.action === 'right';
-            this.lastAIAction = bestMove.action;
-
-            if (bestMove.action !== 'stop' && currentStairIndex !== null && bestMove.score > -5000) {
-                this.lockedAction = bestMove.action;
-                this.lockedStairIndex = currentStairIndex;
-            }
-        } else {
-            const centerDiff = this.canvas.width / 2 - state.player.x;
-            this.keys.left = centerDiff < -10;
-            this.keys.right = centerDiff > 10;
-        }
+  /** 樓上跺腳。自己先演的時候只有畫面，不出聲 */
+  private beat() {
+    const { building, demo } = this;
+    const { t, cam, you } = this.star.core;
+    const power = building.rumble(t);
+    const sag = building.sag(t);
+    if (power > 0) {
+      if (!demo) sfx.rattle(power);
+      // 開場那次來不及看字，字直接噴在砸下來的水泥上
+      if (t > OPENING.at + 60 && !this.said.has('dance')) {
+        this.said.add('dance');
+        this.pop({ x: 200, y: 86, text: '樓上又在跳了', size: 21, color: INK, pinned: true, life: 1.5 });
+      }
+    } else if (sag > building.sag(t - 1) && sag === building.sag(t + 1)) {
+      // 砸到底的那一步
+      if (!demo) sfx.stomp();
+      this.shake.hit(0.75);
+      const tip = cam + sag + GLASS;
+      for (let i = 0; i < 6; i++) this.bits.burst({ x: 30 + i * 68, y: tip - 8, count: 4, angle: Math.PI / 2, spread: 1.6, speed: [40, 170], gravity: 520, size: [2, 6], color: ['#d8cdbd', '#b9aca3', '#8f8287'], life: [0.4, 0.9] });
+      const gap = you.y - BODY - tip;
+      // 就停在頭頂上：讓人看清楚那一點點
+      if (gap > 0 && gap < CLOSE) {
+        this.loop.freeze(90);
+        this.dramatic(0.4);
+      }
     }
+  }
 
-    private findBestMove(state: GameState, currentStairIndex: number | null): { action: 'left' | 'right' | 'stop', score: number } | null {
-        const candidates: { action: 'left' | 'right' | 'stop', score: number }[] = [];
-        const actions: ('left' | 'right' | 'stop')[] = ['left', 'right', 'stop'];
-        const SIM_FRAMES = 90;
+  /** 剛好躲過。你和自己先演的張太太都會演這一段 */
+  private closeCall(cm: number) {
+    const { you, t } = this.star.core;
+    this.dramatic(0.12);
+    this.loop.freeze(70);
+    const near = you.x + (you.x > 200 ? -104 : 104);
+    const { row } = you.last!;
+    const around = [row - 1, row].filter((n) => n >= 0).flatMap((n) => this.building.row(n)).map((b) => boardRect(b, t));
+    const x = clearX(near, you.y - 70, 128, 66, around, you);
+    this.pop({ x, y: you.y - 45, text: '好險', note: `離玻璃 ${cm} 公分`, size: 44, color: '#e2321f', loud: true, life: 1.3 });
+    this.bits.burst({ x: you.x, y: you.y - 24, count: 14, speed: [90, 230], drag: 3, size: [2, 5], color: ['#ffc61a', '#fffbe9', '#e2321f'], life: [0.3, 0.6] });
+  }
 
-        for (const action of actions) {
-            let score = 0;
-
-            let sim = {
-                x: state.player.x,
-                y: state.player.y,
-                vx: state.player.vx,
-                vy: state.player.vy,
-                onStair: state.player.onStair,
-                radius: state.player.radius
-            };
-
-            let lowestY = sim.y;
-            let landedStairIndex: number | null = null;
-            let survived = false;
-
-            for (let frame = 0; frame < SIM_FRAMES; frame++) {
-                if (action === 'left') sim.vx = -this.MOVE_SPEED;
-                else if (action === 'right') sim.vx = this.MOVE_SPEED;
-                else sim.vx *= 0.8;
-
-                sim.x += sim.vx;
-                sim.x = Math.max(sim.radius, Math.min(sim.x, this.canvas.width - sim.radius));
-
-                if (!sim.onStair) {
-                    sim.vy += this.GRAVITY;
-                }
-                sim.y += sim.vy;
-                sim.y -= state.scrollSpeed;
-
-                if (sim.y > lowestY) lowestY = sim.y;
-
-                sim.onStair = false;
-                for (let i = 0; i < state.stairs.length; i++) {
-                    const stair = state.stairs[i];
-                    if (stair.broken) continue;
-
-                    let stairX = stair.x;
-                    let stairY = stair.y - state.scrollSpeed * frame;
-
-                    if (stair.type === 'moving' && stair.moveDir) {
-                        stairX += stair.moveDir * 2 * frame;
-                        if (stairX < 10) stairX = 10;
-                        if (stairX + stair.width > this.canvas.width - 10) stairX = this.canvas.width - 10 - stair.width;
-                    }
-
-                    const pBottom = sim.y + sim.radius;
-                    if (sim.x > stairX - sim.radius &&
-                        sim.x < stairX + stair.width + sim.radius &&
-                        pBottom >= stairY &&
-                        pBottom <= stairY + this.STAIR_HEIGHT + Math.max(sim.vy, 1)) {
-
-                        if (sim.vy >= 0) {
-                            sim.y = stairY - sim.radius;
-                            sim.vy = 0;
-                            sim.onStair = true;
-                            landedStairIndex = i;
-                            if (stair.type !== 'fragile') survived = true;
-
-                            if (stair.type === 'moving' && stair.moveDir) {
-                                sim.x += stair.moveDir * 2;
-                            }
-                        }
-                    }
-                }
-
-                if (sim.y < -20) {
-                    score = -20000;
-                    break;
-                }
-                if (sim.y > this.canvas.height + 50) {
-                    score = -5000 + (frame * 10);
-                    break;
-                }
-
-                if (sim.onStair && landedStairIndex !== null && landedStairIndex !== currentStairIndex && survived) {
-                    break;
-                }
-            }
-
-            if (score > -5000) {
-                score += (lowestY / this.canvas.height) * 500;
-
-                if (landedStairIndex !== null) {
-                    const landedStair = state.stairs[landedStairIndex];
-                    if (landedStair.type === 'normal') score += 300;
-                    else if (landedStair.type === 'moving') score += 200;
-                    else if (landedStair.type === 'bounce') score += 50;
-                    else if (landedStair.type === 'fragile') score -= 300;
-                }
-
-                if (landedStairIndex !== null && landedStairIndex !== currentStairIndex) {
-                    score += 500;
-                }
-
-                if (action === 'stop' && currentStairIndex !== null) {
-                    const currentStair = state.stairs[currentStairIndex];
-                    if (currentStair && currentStair.type !== 'fragile' && state.player.y > 300) {
-                        score += 100;
-                    }
-                }
-
-                if (action === this.lastAIAction && action !== 'stop') {
-                    score += 150;
-                }
-            }
-
-            candidates.push({ action, score });
+  private happened(event: StairwellEvent) {
+    const { you, cam } = this.core;
+    switch (event.type) {
+      case 'land': {
+        const { board, speed } = event;
+        sfx.land(you.x, speed);
+        if (event.heal) sfx.heal();
+        this.me.squash.kick(-Math.min(speed, 10) * 0.85);
+        this.press(board, speed);
+        this.bits.burst({ x: you.x, y: board.y, count: 5, angle: -Math.PI / 2, spread: 2.7, speed: [30, 90], gravity: 240, size: [1.5, 4], color: 'rgba(255,250,235,.8)', life: [0.2, 0.45] });
+        if (board.kind === 'bed') sfx.bed(you.x);
+        if (board.kind === 'treadmill') sfx.belt(you.x);
+        if (board.kind === 'lift') sfx.chain(you.x);
+        if (this.best && !this.passed && you.deepest > this.best) {
+          this.passed = true;
+          this.shout('沒來過這麼下面', 30, '#1f6f9f', 1.9);
+          sfx.close(5);
         }
-
-        candidates.sort((a, b) => b.score - a.score);
-        return candidates.length > 0 ? candidates[0] : null;
+        break;
+      }
+      case 'leave':
+        this.stepOff(this.core);
+        break;
+      case 'close': {
+        this.closeCount++;
+        const cm = centimetres(event.distance);
+        this.nearest = Math.min(this.nearest, cm);
+        sfx.whoosh();
+        sfx.close(this.closeCount);
+        this.closeCall(cm);
+        break;
+      }
+      case 'hurt':
+        this.me.hurt();
+        this.flash = 1;
+        this.loop.freeze(event.cause === 'fall' ? 40 : 80);
+        this.shake.hit(event.cause === 'cactus' ? 0.4 : 0.7);
+        if (event.cause === 'cactus') sfx.cactus(you.x);
+        if (event.cause === 'glass') {
+          sfx.glass(you.x);
+          this.bits.burst({ x: you.x, y: you.y - 44, count: 22, angle: Math.PI / 2, spread: 2.8, speed: [80, 320], gravity: 700, spin: [-14, 14], size: [3, 8], color: ['#2f8f56', '#57b98a', '#c7e6e4', '#b5742a'], life: [0.4, 0.9] });
+        }
+        break;
+      case 'crush':
+        this.crushed.add(event.board);
+        sfx.box(you.x);
+        this.bits.burst({ x: event.board.x + event.board.width / 2, y: event.board.y + 8, count: 18, angle: Math.PI / 2, spread: 3, speed: [40, 220], gravity: 700, spin: [-10, 10], size: [5, 13], color: ['#cf9f64', '#b07f48', '#e9d1a0'], life: [0.4, 0.8] });
+        break;
+      case 'awning':
+        this.net = { x: clamp(you.x, 70, 330), hit: 1 };
+        sfx.awning();
+        this.me.squash.kick(5);
+        this.pop({ x: you.x, y: cam + FIELD - 96, text: '樓下的遮雨棚：不客氣', size: 18, color: INK, life: 1.5 });
+        break;
+      case 'storey':
+        truck.to(event.storey);
+        enterRoom(event.storey);
+        if (event.storey === 5) this.shout('車剛開走', 44, '#e2321f', 2.2);
+        if (event.storey === HELL) this.deliver();
+        if (event.storey === HELL + 1) this.shout('回家也是往下', 32, '#4f5fd0', 2.2);
+        break;
+      case 'die':
+        this.endedAt = this.core.t;
+        sfx.die();
+        truck.stop();
+        this.me.hurt(event.cause === 'fall' ? 6 : -5);
+        this.shake.hit(0.8);
+        this.dramatic(0.5);
+        this.wait = 0;
+        this.set('falling');
+        break;
     }
+  }
 
-    private findCurrentStairIndex(state: GameState): number | null {
-        for (let i = 0; i < state.stairs.length; i++) {
-            const stair = state.stairs[i];
-            if (stair.broken) continue;
-            const pBottom = state.player.y + state.player.radius;
-            if (state.player.x > stair.x - state.player.radius &&
-                state.player.x < stair.x + stair.width + state.player.radius &&
-                Math.abs(pBottom - stair.y) < 10) {
-                return i;
-            }
-        }
-        return null;
+  /** 踩下去那一塊往下沉一點 */
+  private press(board: Board, speed: number) {
+    let spring = this.springs.get(board);
+    if (!spring) this.springs.set(board, (spring = createSpring({ hz: 4, damping: 0.25 })));
+    spring.kick(speed * (board.kind === 'bed' ? 2.6 : 1.2));
+    if (this.springs.size > 8) this.springs.delete(this.springs.keys().next().value!);
+  }
+
+  /** 到十八樓了：袋子自己飛進車斗 */
+  private deliver() {
+    this.toss = { t: 0, x: this.core.you.x, y: this.core.you.y - 26 };
+    this.me.bag = false;
+    this.delivered = true;
+    this.dramatic(0.8);
+    sfx.toss();
+  }
+
+  private gossip(event: StairwellEvent) {
+    const say = (key: string, text: string) => {
+      if (this.said.has(key)) return;
+      this.said.add(key);
+      this.pop({ x: this.chang.you.x, y: this.chang.you.y - 74, text, size: 17, color: '#7a3fb0', life: 1.5 });
+    };
+    if (this.state === 'demo') {
+      if (event.type === 'leave') this.stepOff(this.chang);
+      if (event.type === 'close') this.closeCall(centimetres(event.distance));
     }
-
-    // === RL AI 邏輯 ===
-    private updateRLAI() {
-        if (!this.rlAgent) {
-            console.warn('RL agent not available, falling back to manual control');
-            return;
-        }
-
-        const state = this.core.getState();
-
-        // 異步預測（使用 Promise，但不阻塞遊戲循環）
-        this.rlAgent.predict(state).then(result => {
-            // 根據預測結果設置按鍵
-            this.keys.left = result.action === 'left';
-            this.keys.right = result.action === 'right';
-
-            // 記錄動作用於調試
-            this.lastAIAction = result.action === 'none' ? 'stop' : result.action;
-        }).catch(error => {
-            console.error('RL AI prediction error:', error);
-            // 發生錯誤時停止移動
-            this.keys.left = false;
-            this.keys.right = false;
-        });
+    const ahead = this.chang.you.deepest - this.core.you.deepest;
+    if (event.type === 'land') {
+      this.her.squash.kick(-Math.min(event.speed, 10) * 0.7);
+      if (this.state === 'play' && ahead === 2) say('hurry', '少年仔，車要走了');
+      if (this.state === 'play' && ahead === -3) say('slow', '等我一下啦');
     }
+    if (event.type === 'die') say('die', '哎唷我的腰');
+  }
 
-    private update() {
-        if (this.uiGameState !== 'playing') return;
+  /** 頭快碰到玻璃才踩空的那一下，時間慢下來 */
+  private stepOff({ you, cam, t }: StairwellCore) {
+    const gap = you.y - BODY - cam - GLASS - this.building.sag(t);
+    if (gap < CLOSE) this.dramatic(0.42);
+  }
 
-        // AI 控制
-        if (this.aiMode === 'rule') {
-            this.updateAI();
-        } else if (this.aiMode === 'rl') {
-            this.updateRLAI();
-        }
+  private dramatic(seconds: number) {
+    this.slow = Math.max(this.slow, seconds);
+  }
 
-        // 記錄更新前的狀態，用於粒子效果
-        const prevState = this.core.getState();
-        const prevBrokenStairs = new Set(
-            prevState.stairs.filter(s => s.broken).map((_, i) => i)
-        );
+  /** 樓層的大事，寫在你正要經過的那段牆上。y 不給就是腳下那條空隙 */
+  private shout(text: string, size: number, color: string, life: number, y = between(this.core.you.last!.row)) {
+    const { you, t } = this.core;
+    // 同一次落地可能喊兩句
+    while (this.pops.some((other) => other.loud && Math.abs(other.y - y) < 40)) y += GAP;
+    const x = shoutX(this.building, t, you, y, text.length * size + 24, size * 1.2);
+    this.pop({ x, y, text, size, color, life, loud: true });
+  }
 
-        // 決定動作
-        let action: Action = 'none';
-        if (this.keys.left) action = 'left';
-        else if (this.keys.right) action = 'right';
+  private pop(p: Omit<FlyingPop, 'born'>) {
+    this.pops.push({ ...p, born: this.real });
+  }
 
-        // 執行遊戲邏輯
-        const result = this.core.step(action);
-        const state = result.observation;
+  private hud() {
+    const { you, t } = this.star.core;
+    const hud = { hp: you.hp, storey: storeyOf(you.deepest), seconds: Math.floor((this.endedAt || t) / 60) };
+    const key = `${hud.hp}/${hud.storey}/${hud.seconds}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
+    this.ui.hud(hud);
+  }
 
-        // 檢測樓梯破碎事件，產生粒子效果
-        for (let i = 0; i < state.stairs.length; i++) {
-            const stair = state.stairs[i];
-            if (stair.broken && !prevBrokenStairs.has(i)) {
-                // 新破碎的樓梯
-                this.spawnParticles(stair.x + stair.width / 2, stair.y, STAIR_COLORS.fragile, 15);
-                this.expression = '😱';
-            }
-        }
+  private result(): Result {
+    // 張太太還在跑的話，先把她剩下的路算完
+    const chang = new StairwellCore(this.building);
+    chang.you.x = 40;
+    const neighbor = new Neighbor(chang);
+    while (!chang.you.dead && chang.t < 60 * 180) chang.step(neighbor.next());
+    const { you } = this.core;
+    return {
+      no: this.no,
+      row: you.deepest,
+      storey: storeyOf(you.deepest),
+      seconds: this.endedAt / 60,
+      cause: you.dead ?? 'fall',
+      close: this.closeCount,
+      nearest: this.nearest,
+      delivered: this.delivered,
+      chang: { storey: storeyOf(chang.you.deepest), row: chang.you.deepest },
+    };
+  }
 
-        // 檢測彈跳樓梯事件
-        if (state.player.vy < -10 && prevState.player.vy >= 0) {
-            this.spawnParticles(state.player.x, state.player.y + state.player.radius, STAIR_COLORS.bounce, 8);
-            this.expression = '😮';
-        }
+  // ── 畫面 ──
 
-        // 正常站立時的表情
-        if (state.player.onStair && state.player.vy === 0 && this.expression !== '😊') {
-            this.expression = '😊';
-        }
+  private render(alpha: number, frame: number) {
+    this.real += frame;
+    this.shake.update(frame);
+    this.slow = Math.max(0, this.slow - frame);
+    this.loop.timeScale = damp(this.loop.timeScale, this.slow > 0 ? 0.28 : 1, this.slow > 0 ? 22 : 9, frame);
+    this.spot = damp(this.spot, this.slow > 0 && (this.state === 'play' || this.state === 'demo') ? 1 : 0, 9, frame);
+    this.flash = Math.max(0, this.flash - frame * 2.6);
+    this.pops = this.pops.filter((p) => this.real - p.born < p.life);
 
-        // 更新粒子
-        this.particles = updateParticles(this.particles);
+    const { ctx: g, canvas, width, height } = this.canvas;
+    const dpr = canvas.width / width;
+    const scale = Math.min((height - BAR) / FIELD, width / (SHAFT + 12));
+    const s = scale * dpr;
+    // 對齊實際像素，樓層底圖搬過去才不會糊
+    const ox = Math.round((width / 2 - (SHAFT / 2) * scale) * dpr);
+    const margin = 12 * dpr;
+    const view: View = { left: -(ox + margin) / s, right: (canvas.width - ox + margin) / s, scale: s };
+    const cam = Math.round(lerp(this.camBefore, this.cam, alpha) * s) / s;
+    const depth = (height - BAR) / scale;
 
-        // 更新星星
-        for (const star of this.stars) {
-            star.y -= star.speed;
-            if (star.y < 0) {
-                star.y = this.canvas.height;
-                star.x = Math.random() * this.canvas.width;
-            }
-        }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = INK;
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(s, 0, 0, s, ox + this.shake.x * dpr, (BAR + this.shake.y) * dpr - cam * s);
 
-        // 更新分數顯示
-        document.getElementById('scoreDisplay')!.textContent = state.score.toString();
+    const { demo } = this;
+    const moving = this.state === 'rewind' ? 0 : alpha;
+    const you = this.me.figure(moving, this.clock);
+    const chang = this.her.figure(moving, this.clock);
+    drawFrame(g, view, this.backdrop, {
+      building: this.building,
+      cam,
+      depth,
+      t: this.state === 'rewind' ? 0 : this.star.core.t - 1 + alpha,
+      clock: this.clock,
+      // 自己先演的時候只有張太太，畫實的
+      you: demo ? null : you,
+      chang: { ...chang, alpha: chang.alpha * (demo ? 1 : 0.62) },
+      squash: (row, i) => this.springs.get(this.building.row(row)[i])?.value ?? 0,
+      hidden: (row, i) => this.crushed.has(this.building.row(row)[i]),
+      marks: this.marks(),
+      pops: this.pops.map((p) => ({ ...p, age: (this.real - p.born) / p.life })),
+      awning: this.net.hit > 0 ? this.net : null,
+      slab: BAR / scale,
+      front: (p) => this.front(p, demo ? chang : you, cam, depth, view, frame),
+    });
+    if (this.flash > 0) new Pen(g).box(view.left, cam - BAR, view.right - view.left, depth + BAR * 2, `rgba(226,50,31,${this.flash * 0.3})`);
 
-        // 檢查遊戲結束
-        if (state.gameOver) {
-            this.handleGameOver(state);
-        }
+    // 下一層先畫好，捲到的時候才不會頓一下
+    this.backdrop.prepare(Math.floor((cam + depth) / STOREY) + 1, view);
+  }
+
+  private front(p: Pen, star: Figure, cam: number, depth: number, view: View, frame: number) {
+    const { g } = p;
+    if (this.spot > 0.02) {
+      // 慢動作：四周暗下來，只剩你和那排玻璃
+      const light = g.createRadialGradient(star.x, star.y - 24, 40, star.x, star.y - 24, 330);
+      light.addColorStop(0, 'rgba(24,14,44,0)');
+      light.addColorStop(1, `rgba(24,14,44,${0.62 * this.spot})`);
+      p.box(view.left, cam - BAR, view.right - view.left, depth + BAR * 2, light);
+      p.at(star.x, star.y, (q) => {
+        for (let i = 0; i < 9; i++) q.line(`rgba(255,251,233,${0.5 * this.spot})`, 1.6, -26 + i * 6.5, -66 - (i % 3) * 9, -26 + i * 6.5, -92 - (i % 3) * 16);
+      });
     }
-
-    private handleGameOver(state: GameState) {
-        this.uiGameState = 'gameover';
-        this.spawnParticles(state.player.x, state.player.y, '#fff', 30);
-
-        if (state.score > this.highScore) {
-            this.highScore = state.score;
-            localStorage.setItem('stairsHighScore', this.highScore.toString());
-        }
-
-        document.getElementById('finalScore')!.textContent = state.score.toString();
-        document.getElementById('highScore')!.textContent = this.highScore.toString();
-        showOverlay('gameOverScreen');
+    this.bits.each((b, t) => {
+      g.save();
+      g.globalAlpha = Math.min(1, (1 - t) * 2);
+      g.translate(b.x, b.y);
+      g.rotate(b.rotation);
+      g.fillStyle = b.color;
+      if (b.spin) g.fillRect(-b.size / 2, -b.size / 3, b.size, b.size * 0.66);
+      else {
+        g.beginPath();
+        g.arc(0, 0, b.size / 2, 0, 7);
+        g.fill();
+      }
+      g.restore();
+    });
+    if (this.toss) {
+      const { toss } = this;
+      toss.t += frame / 0.75;
+      const u = Math.min(toss.t, 1);
+      const x = lerp(toss.x, 212, u);
+      const y = lerp(toss.y, HELL * STOREY + 196, u) - Math.sin(u * Math.PI) * 120;
+      if (u < 1) p.at(x, y, (q) => is.bag(q, 0, 12, '#ff9db5', 1.15), { angle: u * 7 });
+      else {
+        this.toss = null;
+        this.shake.hit(0.55);
+        // 寫在車子上面、第一塊和第二塊踏板中間那段牆
+        this.shout('倒掉了', 54, '#e2321f', 2.6, between(HELL * 3 - 2));
+        this.bits.burst({ x: 212, y: HELL * STOREY + 190, count: 60, angle: -Math.PI / 2, spread: 2, speed: [120, 420], gravity: 520, spin: [-12, 12], size: [4, 9], color: ['#ffc61a', '#ff9db5', '#fffbe9', '#7cc4e8', '#e2321f'], life: [0.7, 1.5] });
+      }
     }
+  }
 
-    private draw() {
-        const ctx = this.ctx;
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-        const state = this.core.getState();
+  private marks(): Mark[] {
+    return this.best > 2 ? [{ row: this.best, text: '你最深到這', slipper: true }] : [];
+  }
 
-        // 背景漸層
-        const gradient = ctx.createLinearGradient(0, 0, 0, h);
-        gradient.addColorStop(0, '#1a1a2e');
-        gradient.addColorStop(1, '#16213e');
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, w, h);
+  // ── 驗收用（?debug）──
 
-        // 星星
-        for (const star of this.stars) {
-            ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
-            ctx.beginPath();
-            ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        // 樓梯
-        const stairHeight = this.core.getStairHeight();
-        for (const stair of state.stairs) {
-            if (stair.broken) continue;
-
-            const color = STAIR_COLORS[stair.type];
-            ctx.fillStyle = color;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 10;
-
-            drawRoundedRect(ctx, stair.x, stair.y, stair.width, stairHeight, 6);
-
-            ctx.shadowBlur = 0;
-        }
-
-        // 粒子
-        drawParticles(ctx, this.particles);
-
-        // 玩家
-        if (this.uiGameState === 'playing' || this.uiGameState === 'paused') {
-            // 身體
-            ctx.fillStyle = '#ffcc5c';
-            ctx.shadowColor = '#ffcc5c';
-            ctx.shadowBlur = 15;
-            ctx.beginPath();
-            ctx.arc(state.player.x, state.player.y, state.player.radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-
-            // 表情
-            ctx.font = '18px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(this.expression, state.player.x, state.player.y);
-        }
-
-        // 危險區域提示
-        if (this.uiGameState === 'playing') {
-            ctx.fillStyle = 'rgba(255, 0, 0, 0.1)';
-            ctx.fillRect(0, 0, w, 30);
-            ctx.fillRect(0, h - 30, w, 30);
-        }
+  /** 直接站到第幾層（0 是頂樓，23 是十八樓） */
+  goto(storey: number): void {
+    if (this.state !== 'play') this.enter(this.no, 'play');
+    truck.start();
+    for (const core of [this.core, this.chang]) {
+      let row = 0;
+      while (storeyOf(row) < storey) row++;
+      const board = this.building.row(row)[0];
+      Object.assign(core.you, { x: board.x + board.width / 2, y: board.y, vy: 0, on: board, last: board, deepest: row, box: 24, hp: 10 });
+      // 時間也跟著快轉，跺腳和對講機的秒數才對得上
+      Object.assign(core, { cam: CAM_START, t: 0 });
+      while (core.cam < boardY(row) - 330) core.scroll();
     }
+    this.me.sync();
+    this.her.sync();
+    this.cam = this.camBefore = this.core.cam;
+    truck.to(storey);
+    if (storey === HELL) this.deliver();
+  }
 
-    private animationFrameId: number | null = null;
+  /** 讓電腦替你按：手比張太太快、看得比她遠 */
+  autopilot(): void {
+    this.pilot = new Neighbor(this.core, { reaction: 14, aim: 10, foresight: 2, careless: 0 }, this.no + 1);
+  }
 
-    private gameLoop = () => {
-        this.update();
-        this.draw();
-        this.animationFrameId = requestAnimationFrame(this.gameLoop);
-    }
-
-    /**
-     * 停止遊戲循環並清理資源
-     */
-    public destroy() {
-        if (this.animationFrameId !== null) {
-            cancelAnimationFrame(this.animationFrameId);
-            this.animationFrameId = null;
-        }
-        document.removeEventListener('keydown', this.onKeyDown);
-        document.removeEventListener('keyup', this.onKeyUp);
-        this.canvas.removeEventListener('touchstart', this.onTouchStart);
-        this.canvas.removeEventListener('touchmove', this.onTouchMove);
-        this.canvas.removeEventListener('touchend', this.onTouchEnd);
-        document.getElementById('startBtn')?.removeEventListener('click', this.onStartClick);
-        document.getElementById('aiStartBtn')?.removeEventListener('click', this.onAIStartClick);
-        document.getElementById('restartBtn')?.removeEventListener('click', this.onRestartClick);
-        console.log('🧹 StairsGame instance destroyed');
-    }
+  destroy(): void {
+    truck.stop();
+    this.loop.destroy();
+    this.canvas.destroy();
+  }
 }
