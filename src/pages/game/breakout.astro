@@ -1,52 +1,190 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import '@/styles/game-common.css';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { DAYS } from '@/lib/games/breakout/week';
 ---
-<BaseLayout currentPage="game" 
-  title="打磚塊" 
-  description="經典復古的打磚塊遊戲，挑戰反應神經！內含超強 AI 自動遊玩模式 (AI 模式)，來看看演算法是怎麼過關的。"
+<SiteShell
+  title="打磚塊：打掉你不想看到的字"
+  description="把「加班」「開會」打成一面磚牆，然後親手打爛它。會垮、會連鎖的網頁打磚塊，可以打自己的字、傳給朋友挑戰，也可以看電腦怎麼算球路。"
+  workId="breakout"
+  bar="overlay"
+  bodyClass="bk"
 >
-  <div class="w-full px-4 mt-6">
-    <div class="flex justify-center">
-      <div class="inline-block">
-        <div class="game-container">
-          <canvas id="gameCanvas" width="480" height="600"></canvas>
-          <div class="game-overlay" id="startScreen">
-            <h2>🧱 打磚塊</h2>
-            <p>打破所有磚塊！</p>
-            <button class="px-6 py-3 text-lg rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition" id="startBtn">開始遊戲</button>
-            <button class="px-6 py-3 text-lg rounded bg-accent-yellow hover:bg-accent-yellow/80 text-base-900 font-medium transition mt-2" id="aiStartBtn">🤖 AI 模式</button>
-            <div class="controls-info mt-3">
-              <small>← → 或 滑鼠移動板子<br>空白鍵或點擊發球</small>
-            </div>
-          </div>
-          <div class="game-overlay hidden" id="winScreen">
-            <h2>🎉 恭喜過關！</h2>
-            <p>分數: <span id="winScore">0</span></p>
-            <button class="px-6 py-3 text-lg rounded bg-accent-green hover:bg-accent-green/80 text-base-50 font-medium transition" id="nextLevelBtn">下一關</button>
-          </div>
-          <div class="game-overlay hidden" id="gameOverScreen">
-            <h2>💀 遊戲結束</h2>
-            <p>最終分數: <span id="finalScore">0</span></p>
-            <button class="px-6 py-3 text-lg rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition" id="restartBtn">再玩一次</button>
-          </div>
-          <div class="game-hud">
-            <span class="hud-item">分數: <span id="scoreDisplay">0</span></span>
-            <span class="hud-item"><span id="aiIndicator" class="hidden">🤖 AI</span> 生命: <span id="livesDisplay">❤️❤️❤️</span></span>
-            <span class="hud-item">關卡: <span id="levelDisplay">1</span></span>
-          </div>
-        </div>
-        <div class="text-center mt-4">
-          <a href="/game/" class="inline-block px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition">← 返回遊戲列表</a>
-        </div>
-      </div>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@700&display=swap" />
+  </Fragment>
+
+  <section class="stage" id="stage" data-mode="demo" aria-label="打磚塊">
+    <h1 class="sr">打磚塊：打掉你不想看到的字</h1>
+    <div class="wall" data-wall aria-hidden="true"></div>
+
+    <div class="ask" data-ask>
+      <p class="big" data-big hidden></p>
+      <p class="small" data-small role="status">現在是電腦在打。</p>
+      <div class="acts" data-acts hidden></div>
+      <form data-form autocomplete="off">
+        <label for="word">你想打掉什麼？</label>
+        <input id="word" name="t" type="text" maxlength="24" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例如：加班" aria-describedby="word-hint" />
+        <span class="sr" id="word-hint">最多八個字，打完按 Enter 開始</span>
+      </form>
     </div>
-  </div>
-</BaseLayout>
+
+    <div class="floor" data-floor>
+      <ol class="week" data-week>
+        {DAYS.map((d, i) => <li data-is={i ? 'later' : 'now'}>{d}</li>)}
+      </ol>
+      <p class="own" data-own hidden></p>
+      <p class="leave" data-leave role="img"><span>特休</span><i></i><i></i><i></i></p>
+      <button type="button" class="auto" data-auto aria-pressed="false"><span>讓電腦打</span></button>
+      <button type="button" class="mute" data-mute aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" stroke-linejoin="miter" />
+          <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+          <path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </div>
+  </section>
+</SiteShell>
 
 <script>
   import { BreakoutGame } from '@/lib/games/BreakoutGame';
-  
-  // 啟動遊戲
   new BreakoutGame();
 </script>
+
+<style is:global>
+  /* 三張臉：平日黃底墨字、加班天黑反過來、週末是日曆的紅字 */
+  body.bk { --bg: #ffc61a; --ink: #1c1a2b; --shade: #eaa800; --hot: #e2321f; --on: #ffc61a; }
+  body.bk[data-look='night'] { --bg: #1c1a2b; --ink: #ffc61a; --shade: #0d0b16; --hot: #ff6a55; --on: #1c1a2b; }
+  body.bk[data-look='holiday'] { --bg: #fffaf0; --ink: #cf2414; --shade: #ecdccb; --hot: #1c1a2b; --on: #fffaf0; }
+  body.bk .sh-bar { --shell-ink: var(--ink); --shell-accent: var(--hot); --shell-bg: var(--bg); transition: color 0.6s; }
+</style>
+
+<style>
+  .stage {
+    position: relative;
+    height: 100svh;
+    min-height: 520px;
+    max-height: 1300px;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    transition: background-color 0.6s, color 0.6s;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage[data-mode='you'] { touch-action: none; }
+  /* canvas 疊在字上面但不收滑鼠：球和碎磚從字前面飛過去，輸入框照樣點得到 */
+  .wall { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+  .ask { position: absolute; left: var(--left, 100px); right: 20px; padding-top: 26px; font-family: 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+  .small { font-size: 20px; line-height: 1.5; }
+  .big { font-size: clamp(40px, 6.4vh, 60px); line-height: 1.2; }
+  .big + .small { margin-top: 4px; }
+
+  form { display: flex; align-items: baseline; gap: 0.35em; width: fit-content; max-width: 100%; margin-top: 2px; font-size: clamp(38px, 6.4vh, 58px); line-height: 1.3; }
+  label { white-space: nowrap; }
+  input {
+    min-width: 0;
+    width: 7.2em;
+    padding: 0 0.1em;
+    border: 0;
+    border-bottom: 5px solid currentColor;
+    border-radius: 0;
+    background: none;
+    font: inherit;
+    line-height: 1.25;
+    caret-color: var(--hot);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input::placeholder { color: color-mix(in srgb, var(--ink) 62%, var(--bg)); opacity: 1; }
+  input:focus { outline: none; border-color: var(--hot); }
+
+  /* 開打之後問句縮小，把牆面讓給球；點進去打字又變大 */
+  .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { margin-top: 8px; font-size: 20px; }
+  .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { border-bottom-width: 3px; }
+  .stage[data-mode='you'] { cursor: none; }
+  .stage :is(input, .floor) { cursor: auto; }
+  .stage [hidden] { display: none; }
+  .stage[data-mode='done'] form { display: none; }
+
+  .acts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 20px; }
+  .acts :global(button) {
+    min-height: 52px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 0;
+    background: var(--ink);
+    color: var(--on);
+    font: inherit;
+    font-size: 20px;
+    box-shadow: 6px 6px 0 var(--shade);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .acts :global(button:hover) { transform: translate(-2px, -2px); box-shadow: 9px 9px 0 var(--shade); }
+  .acts :global(button:active) { transform: translate(6px, 6px); box-shadow: 0 0 0 var(--shade); }
+  .acts :global(button:focus-visible) { outline: 3px solid var(--hot); outline-offset: 4px; }
+
+  .floor {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 3vw, 44px);
+    height: 56px;
+    padding: 0 max(var(--shell-pad) - 12px, 4px) 0 var(--shell-pad);
+    background: var(--ink);
+    color: var(--on);
+    font-family: 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    font-size: 19px;
+    line-height: 1;
+    transition: background-color 0.6s, color 0.6s;
+  }
+  .week { display: flex; align-self: stretch; }
+  .week li { position: relative; display: grid; place-items: center; min-width: 40px; padding: 0 9px; }
+  .week li[data-is='now'] { background: var(--bg); color: var(--ink); transition: background-color 0.6s; }
+  /* 過完的日子用紅筆劃掉 */
+  .week li[data-is='past']::after { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; height: 4px; margin-top: -2px; background: #e2321f; transform: rotate(-24deg); }
+  body[data-look='holiday'] .week li[data-is='past']::after { background: #1c1a2b; }
+  .leave { display: flex; align-items: center; gap: 6px; }
+  .leave span { margin-right: 4px; }
+  .leave i { width: 14px; height: 22px; background: currentColor; }
+  .leave i[data-used='true'] { background: none; box-shadow: inset 0 0 0 2px currentColor; opacity: 0.45; }
+
+  .floor button { min-height: 44px; border: 0; background: none; font: inherit; color: inherit; }
+  .auto { margin-left: auto; padding: 0 12px; }
+  .auto span { padding-bottom: 5px; border-bottom: 3px solid transparent; }
+  .auto:hover span, .auto[aria-pressed='true'] span { border-color: currentColor; }
+  .mute { display: grid; place-items: center; width: 48px; }
+  .mute:hover svg { transform: scale(1.15); }
+  .mute .off, .mute[aria-pressed='true'] .on { display: none; }
+  .mute[aria-pressed='true'] .off { display: inline; }
+  .floor button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+
+  @media (max-width: 720px), (orientation: portrait) {
+    .ask { left: 20px; padding-top: 22px; }
+    .small { font-size: 18px; }
+    form { display: block; width: auto; font-size: clamp(36px, 11.6vw, 64px); }
+    label { display: block; }
+    input { display: block; width: 100%; border-bottom-width: 4px; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { display: flex; font-size: 18px; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { width: 8em; }
+    .big { font-size: clamp(38px, 10.8vw, 64px); }
+    .acts { gap: 12px; }
+    .floor { height: 60px; gap: 10px; padding: 0 4px 0 8px; font-size: 17px; }
+    .week li { min-width: 27px; padding: 0 5px; }
+    .leave span { display: none; }
+    .leave { gap: 4px; }
+    .leave i { width: 11px; height: 20px; }
+    .auto { padding: 0 6px; }
+    .mute { width: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage, .floor, .week li, .acts :global(button) { transition: none; }
+  }
+</style>

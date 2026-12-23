@@ -1,0 +1,27 @@
+/** 依螢幕大小決定場地：牆多大、板子放哪、球多快。桌機是寬牆，手機把下面留給拇指 */
+import type { Field } from './core';
+import { fitText, type Mask } from './wall';
+
+/** 頂端細條的高度，球在它下面彈 */
+export const BAR = 52;
+
+export function fieldFor(w: number, h: number, glyphs: Mask[]): { field: Field; mask: Mask } {
+  const tall = h > w;
+  const floor = tall ? 60 : 56;
+  const { mask, cell } = fitText(glyphs, w * (tall ? 0.9 : 0.84), h * (tall ? 0.36 : 0.45));
+  // 手機上三個字的牆很扁，往下放一點：上面空出來的地方，球鑽上去可以彈很久
+  const spare = tall ? Math.max(0, h * 0.36 - mask.h * cell) * 0.4 : 0;
+  const field: Field = {
+    w,
+    h: h - floor,
+    top: BAR,
+    ox: (w - mask.w * cell) / 2,
+    oy: BAR + 34 + spare,
+    cell,
+    paddleY: h - floor - (tall ? 74 : 56),
+    paddleW: tall ? Math.max(84, w * 0.25) : Math.max(120, Math.min(w * 0.125, h * 0.24)),
+    ballR: Math.min(tall ? 9 : 13, Math.max(6, cell * 0.62)),
+    speed: h * (tall ? 0.6 : 0.74),
+  };
+  return { field, mask };
+}
