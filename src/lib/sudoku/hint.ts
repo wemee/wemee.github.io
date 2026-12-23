@@ -84,6 +84,8 @@ export function describe(step: Step, values: readonly number[], cand: readonly n
   const strike: Mark[] = step.cross.map(({ cell, mask }) => ({ type: 'strike', cell, mask }));
   const small = (cells: number[], only = 511): Mark[] => cells.map((cell) => ({ type: 'small', cell, mask: cand[cell] & only }));
   const rings = (cells: number[]): Mark[] => cells.map((cell) => ({ type: 'ring', cell, pen: 'red' }));
+  /** 圈一整格：格子裡有小字時用，圓圈會壓到四個角的字 */
+  const frames = (cells: number[]): Mark[] => cells.map((cell) => ({ type: 'loop', cells: [cell] }));
   const loop = (...units: number[]): Mark[] => units.map((unit) => ({ type: 'loop', cells: UNITS[unit] }));
   const hint = (stages: Stage[]): Hint => ({ kind: step.kind, stages, target: step.place, cross: step.cross });
 
@@ -135,14 +137,14 @@ export function describe(step: Step, values: readonly number[], cand: readonly n
     case 'nakedPair':
       return hint([
         { text: `看${here}，有兩格長得一樣。`, marks: loop(u) },
-        { text: `這兩格都只能是 ${list(step.digits, ' 或 ')}。`, marks: [...small(step.cells), ...rings(step.cells)] },
+        { text: `這兩格都只能是 ${list(step.digits, ' 或 ')}。`, marks: [...small(step.cells), ...frames(step.cells)] },
         { text: `${list(step.digits, ' 跟 ')} 被它們包走了，${here}的其他格就別想了。劃掉。`, marks: strike },
       ]);
 
     case 'nakedTriple':
       return hint([
         { text: `看${here}，有三格在搶同樣的數字。`, marks: loop(u) },
-        { text: `這三格裡，翻來覆去只有 ${list(step.digits)}。`, marks: [...small(step.cells), ...rings(step.cells)] },
+        { text: `這三格裡，翻來覆去只有 ${list(step.digits)}。`, marks: [...small(step.cells), ...frames(step.cells)] },
         { text: `三個數字剛好分給三格，${here}的其他格沒份。劃掉。`, marks: strike },
       ]);
 
@@ -155,7 +157,7 @@ export function describe(step: Step, values: readonly number[], cand: readonly n
         { text: `看${here}的 ${list(step.digits)}。`, marks: loop(u) },
         {
           text: `這${n}個數字，都只剩這${n}格能放。`,
-          marks: [...rest.map((cell): Mark => ({ type: 'x', cell })), ...rings(step.cells), ...small(step.cells, mask)],
+          marks: [...rest.map((cell): Mark => ({ type: 'x', cell })), ...frames(step.cells), ...small(step.cells, mask)],
         },
         { text: `${n}格裝${n}個數字，剛好滿了，別的數字擠不進來。劃掉。`, marks: strike },
       ]);
@@ -178,7 +180,7 @@ export function describe(step: Step, values: readonly number[], cand: readonly n
       const [x, y, z] = step.digits;
       const [pivot, left, right] = step.cells;
       return hint([
-        { text: '看這三格，每格都只剩兩個數字。', marks: [...rings(step.cells), ...small(step.cells)] },
+        { text: '看這三格，每格都只剩兩個數字。', marks: [...frames(step.cells), ...small(step.cells)] },
         { text: `中間是 ${x}，一邊就得是 ${z}；中間是 ${y}，另一邊就得是 ${z}。`, marks: [{ type: 'link', cells: [left, pivot, right] }] },
         { text: `反正總有一邊是 ${z}。兩邊都管得到的格子，就不會是 ${z}。劃掉。`, marks: strike },
       ]);
@@ -231,7 +233,8 @@ export function showpiece(givens: readonly number[]): Hint | null {
       if (spots.length !== 1) continue;
       const open = UNITS[u].filter((c) => !givens[c] && c !== spots[0]);
       const { found } = blockers(givens, d, open);
-      const score = found.length * 3 + open.length - (found.length > 4 ? 6 : 0);
+      // 三條線、四個叉最剛好；再多就等太久
+      const score = 20 - Math.abs(found.length - 3) * 3 - Math.abs(open.length - 4) * 2;
       if (open.length < 2 || score <= (best?.score ?? 0)) continue;
       const step: Step = { kind: 'boxHidden', units: [u], cells: [spots[0]], digits: [d], place: { cell: spots[0], digit: d }, cross: [] };
       best = { score, hint: describe(step, givens, cand) };

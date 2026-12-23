@@ -1,0 +1,153 @@
+---
+/**
+ * 早餐店桌上的《九宮日報》。paper 是整張報紙（/game/sudoku/），
+ * clip 是只剪下題目的那一塊（/sudoku/，外帶）。兩個用同一份存檔。
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import './sudoku.css';
+
+interface Props {
+  variant: 'paper' | 'clip';
+}
+const { variant } = Astro.props;
+const clip = variant === 'clip';
+
+const MENU = [
+  { level: 1, name: '荷包蛋', needs: '數得清 1 到 9 就好', how: '一宮一宮數，看誰還沒來。' },
+  { level: 2, name: '蛋餅', needs: '要橫著看、直著看', how: '加上一列一行地數，和一格一格點名。' },
+  { level: 3, name: '鐵板麵', needs: '區塊排除、數對', how: '填不下去了，要先證明哪裡不能放。' },
+  { level: 4, name: '坐到打烊', needs: '三數組、X 翼、XY 翼', how: '兩條路都走一遍，看哪裡都走不通。' },
+];
+
+/* 中文字體只抓用得到的字：直接讀這幾個原始檔，改了文案字體就跟著對，不必另外維護一份字表 */
+const source = ['src/components/sudoku/Sheet.astro', 'src/components/sudoku/app.ts', 'src/components/sudoku/copy.ts', 'src/lib/sudoku/hint.ts']
+  .map((f) => readFileSync(path.join(process.cwd(), f), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''))
+  .join('');
+const glyphs = [...new Set(source.match(/[\u3000-\u9fff\uff00-\uffef]/g))].sort().join('') + '0123456789:？！、。，';
+const font = (family: string) => `https://fonts.googleapis.com/css2?family=${family}&display=swap&text=${encodeURIComponent(glyphs)}`;
+---
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href={font('Iansui')} />
+<link rel="stylesheet" href={font('Noto+Serif+TC:wght@500;900')} />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@700&display=swap&text=0123456789" />
+
+<div class:list={['sdk', variant]} id="sudoku">
+  <div class="sdk-paper">
+    <div class="sdk-stock" aria-hidden="true"><i>{clip && <b>九宮日報</b>}</i></div>
+
+    {!clip && (
+      <header class="sdk-mast">
+        <p class="name"><span>九宮</span><span>日報</span></p>
+        <p class="date"><span data-date></span><span data-week></span></p>
+        <h1>今日數獨</h1>
+      </header>
+    )}
+    <div class="sdk-folio">
+      {clip ? <h1>數獨</h1> : <><span>第三版</span><b>副刊</b></>}<span data-issue></span>{clip && <span data-date></span>}<i></i><span data-serving></span><span class="timer" data-timer></span>
+      <button type="button" class="sdk-mute" data-mute aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" /><path class="on" d="M16 8.5q3 3.5 0 7M18.5 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><path class="off" d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+
+    <div class="sdk-margin" data-margin>
+      <div class="sdk-note" data-note aria-live="polite"></div>
+      <button type="button" class="sdk-ask" data-ask><span data-ask-label>卡住？點我一下</span><i data-home></i></button>
+    </div>
+
+    <div class="sdk-board" role="grid" aria-label="數獨盤面" data-board>
+      {Array.from({ length: 9 }, (_, r) => (
+        <div role="row">
+          {Array.from({ length: 9 }, (_, c) => <div role="gridcell" class="sdk-cell" data-cell={r * 9 + c} tabindex={r + c ? -1 : 0}></div>)}
+        </div>
+      ))}
+    </div>
+
+    <div class="sdk-keys" role="group" aria-label="寫數字" data-keys>
+      {Array.from({ length: 9 }, (_, i) => <button type="button" data-digit={i + 1}><b>{i + 1}</b><i></i></button>)}
+    </div>
+
+    <div class="sdk-tools">
+      <button type="button" data-tool="small" aria-pressed="false" title="小字（N，或按住 Shift 寫）"><span class="ic small" aria-hidden="true"><i>1</i><i>2</i><i>3</i></span>記小字</button>
+      <button type="button" data-tool="erase" title="橡皮擦（Backspace）">
+        <svg class="ic" viewBox="0 0 44 28" aria-hidden="true"><path d="M3 9 30 3l10 8v8l-27 6L3 17z" fill="#f4f1ea" stroke="#1b1a1c" stroke-width="1.4" stroke-linejoin="round" /><path d="m13 6.8 17-3.8 10 8v8l-17 3.900V15z" fill="#2856a4" stroke="#1b1a1c" stroke-width="1.4" stroke-linejoin="round" /><path d="m3 9 10 8v8M13 17 40 11" fill="none" stroke="#1b1a1c" stroke-width="1.4" /></svg>擦掉</button>
+      <button type="button" data-tool="undo" title="反悔（Z）"><svg class="ic" viewBox="0 0 44 28" aria-hidden="true"><path d="M14 4 6 11l8 7M7 11h20q10 0 10 7t-9 7h-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>反悔</button>
+    </div>
+
+    {!clip && (
+      <div class="sdk-ads">
+        <section class="yesterday">
+          <h2>昨日解答</h2>
+          <button type="button" data-yesterday aria-label="把昨日解答轉正"><span data-yesterday-grid></span></button>
+        </section>
+        <section class="rule">
+          <h2>本報出題辦法</h2>
+          <p>難不難，不看空格多少，看最少要動用到哪一招才解得完。</p>
+          <dl>
+            {MENU.map((m) => <div><dt>{m.name}</dt><dd>{m.how}</dd></div>)}
+          </dl>
+          <p>週一荷包蛋，越靠近週末越難消化。每題只有一個答案，不必猜。</p>
+        </section>
+        <section class="wanted">
+          <h2>鉛筆啟事</h2>
+          <p>代圈理由，<br />不代寫答案。</p>
+          <p class="keys"><kbd>方向鍵</kbd>走　<kbd>1</kbd>–<kbd>9</kbd>寫<br /><kbd>Shift</kbd>＋數字　記小字<br /><kbd>Z</kbd>反悔　<kbd>H</kbd>叫鉛筆</p>
+          <p class="touch">意者請點上面那枝。</p>
+        </section>
+      </div>
+    )}
+
+    <canvas class="sdk-ink" data-ink aria-hidden="true"></canvas>
+    <div class="sdk-extra" data-extra hidden></div>
+    <div class="sdk-pencil" data-pencil aria-hidden="true"></div>
+  </div>
+
+  <aside class="sdk-side">
+    <div class="sdk-slip" data-slip>
+      <p class="where">
+        {clip ? <a href="/game/sudoku/">□ 內用</a> : <span aria-current="page">☑ 內用</span>}
+        {clip ? <span aria-current="page">☑ 外帶</span> : <a href="/sudoku/">□ 外帶</a>}
+      </p>
+      <h2>點餐單</h2>
+      <ul>
+        <li><button type="button" data-order="0"><i></i><b>今日特餐</b><small data-special>每天換一題</small><em></em></button></li>
+        {MENU.map((m) => <li><button type="button" data-order={m.level}><i></i><b>{m.name}</b><small>{m.needs}</small><em></em></button></li>)}
+      </ul>
+      <p class="sat">已坐 <b data-timer>0:00</b></p>
+    </div>
+    {clip ? (
+      <svg class="sdk-cup scissors" viewBox="0 0 200 250" aria-hidden="true">
+        <g transform="translate(8 9)" fill="#1b1a1c" opacity=".2"><path d="M96 8 88 118l14 6 12-14zM150 24 92 122l12 12 14-8z" /><ellipse cx="66" cy="184" rx="30" ry="42" transform="rotate(24 66 184)" /><ellipse cx="136" cy="190" rx="30" ry="42" transform="rotate(-16 136 190)" /></g>
+        <path d="M96 6q14 50 18 106l-8 34-14-6-4-24z" fill="#cfd3d2" stroke="#1b1a1c" stroke-width="2" stroke-linejoin="round" />
+        <path d="M152 22q-16 50-38 98l-16 26-10-10 10-24z" fill="#eceeea" stroke="#1b1a1c" stroke-width="2" stroke-linejoin="round" />
+        <path d="M150 26q-20 50-44 96" fill="none" stroke="#9aa3a1" stroke-width="2" />
+        <g fill="none" stroke="#1b1a1c" stroke-width="21"><ellipse cx="64" cy="184" rx="25" ry="37" transform="rotate(24 64 184)" /><ellipse cx="134" cy="190" rx="25" ry="37" transform="rotate(-16 134 190)" /><path d="m92 138-10 14M112 136l8 16" stroke-linecap="round" /></g>
+        <g fill="none" stroke="#cf2f1f" stroke-width="16.5"><path d="m92 138-10 14M112 136l8 16" stroke-linecap="round" /><ellipse cx="64" cy="184" rx="25" ry="37" transform="rotate(24 64 184)" /><ellipse cx="134" cy="190" rx="25" ry="37" transform="rotate(-16 134 190)" /></g>
+        <g fill="none" stroke="#ff9c8b" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M45 160q-16 18-8 40M118 168q-10 16-2 38" /></g>
+        <circle cx="103" cy="122" r="8" fill="#b9bfbd" stroke="#1b1a1c" stroke-width="2" /><path d="m99 125 8-6" stroke="#1b1a1c" stroke-width="2" />
+      </svg>
+    ) : (
+      <svg class="sdk-cup" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="sdk-tea" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#d9a873" /><stop offset=".7" stop-color="#b97f49" /><stop offset="1" stop-color="#8b5a30" /></radialGradient>
+        </defs>
+        <ellipse cx="112" cy="116" rx="82" ry="80" fill="#1b1a1c" opacity=".22" />
+        <circle cx="100" cy="100" r="82" fill="#f7f4ec" />
+        <circle cx="100" cy="100" r="76" fill="url(#sdk-tea)" />
+        <g fill="#f3dcc0" opacity=".55"><rect x="58" y="62" width="34" height="32" rx="7" transform="rotate(-14 75 78)" /><rect x="104" y="100" width="36" height="34" rx="8" transform="rotate(22 122 117)" /><rect x="62" y="112" width="30" height="30" rx="7" transform="rotate(38 77 127)" /></g>
+        <circle cx="100" cy="100" r="76" fill="#fff" opacity=".2" />
+        <g fill="none" stroke="#d6442c" stroke-width="3"><circle cx="100" cy="100" r="68" /><circle cx="100" cy="100" r="62" stroke-width="1.2" /></g>
+        <text x="100" y="92" text-anchor="middle" font-family="Noto Serif TC, serif" font-weight="900" font-size="30" fill="#d6442c">大冰奶</text>
+        <text x="100" y="118" text-anchor="middle" font-family="Noto Serif TC, serif" font-weight="900" font-size="15" fill="#d6442c">九宮早餐</text>
+        <path d="M44 66a66 66 0 0 1 44-31" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7" />
+        <g transform="rotate(-34 128 132)"><rect x="122" y="132" width="15" height="104" rx="7" fill="#1b1a1c" opacity=".2" transform="translate(9 10)" /><ellipse cx="129.5" cy="132" rx="11" ry="8" fill="#6d4524" opacity=".6" /><rect x="122" y="128" width="15" height="110" rx="6" fill="#e9e6dd" /><path d="M126 130v106M132.5 130v106" stroke="#d6442c" stroke-width="2.5" /></g>
+      </svg>
+    )}
+  </aside>
+</div>
+
+<script>
+  import { mount } from './app';
+  mount(document.getElementById('sudoku')!);
+</script>
