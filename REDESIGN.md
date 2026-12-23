@@ -80,7 +80,7 @@
 
 ## 4. 製作流程（給製作與驗收的 agent）
 
-工作區在 `~/Documents/workspace/.wemee-redesign/`（以下稱 `$W`）：`lane1`～`lane28` 是 git worktree，各自有 node_modules，port 固定為 4400＋編號（lane7 → 4407）；`baseline/` 是舊版，跑在 http://127.0.0.1:4400 ，只能看不能改；`briefs/` 是舊作品的分析；`shots/`、`reports/`、`logs/` 放截圖、報告、log，**不要放進 repo**。
+工作區在 `~/Documents/workspace/.wemee-redesign/`（以下稱 `$W`）：`lane1`～`lane40` 是 git worktree，各自有 node_modules，port 固定為 4400＋編號（lane7 → 4407）；`baseline/` 是舊版，跑在 http://127.0.0.1:4400 ，只能看不能改；`briefs/` 是舊作品的分析；`shots/`、`reports/`、`logs/` 放截圖、報告、log，**不要放進 repo**。
 
 外殼怎麼用：`<SiteShell title description workId="…">`（`<main>` 由外殼提供，不要再包一層；`bar="overlay"` 滿版作品用；`math` 才載 KaTeX；字體放 `slot="head"`；配色覆寫 `--shell-*`，說明在 `src/styles/shell.css` 開頭）。共用機能在 `src/lib/kit/README.md`（迴圈、畫布、輸入、聲音、儲存、手感、亂數、分享），能用就用，但它不管外觀。
 外殼頁尾已經有接著玩、留言、全部作品，作品頁自己不要再放「返回列表」。
