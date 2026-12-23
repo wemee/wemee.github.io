@@ -1,90 +1,97 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/** 洞洞板。清單來自 works.ts；掛在哪、長什麼樣子在 components/tools/wall。 */
+import { workById, worksByArea } from '@/data/works';
+import SiteShell from '@/layouts/SiteShell.astro';
+import Hung from '@/components/tools/wall/Hung.astro';
+import { SPOTS } from '@/components/tools/wall/layout';
+import { OUTLINES } from '@/components/tools/wall/outlines';
+import { SHEET, THINGS } from '@/components/tools/wall/things';
+import '@/styles/themes/tools.css';
+import '@/components/tools/wall/wall.css';
 
-const tools = [
-  {
-    icon: '📝',
-    title: '快速記事本',
-    description: '極速開啟的大版面記事本。自動儲存、可貼截圖，像便條紙一樣隨手記錄靈感。',
-    href: '/tools/notepad/'
-  },
-  {
-    icon: '☑️',
-    title: '免登入待辦清單',
-    description: '受夠了每個 App 都要註冊？這個待辦清單免帳號、資料存本地，秒開即用。',
-    href: '/tools/todo/'
-  },
-  {
-    icon: '🅿️',
-    title: '停車位置記錄器',
-    description: '「欸…我車停哪？」停好車按一下就記下 GPS 和時間，找車時看地圖或直接 Google Maps 導航回去。',
-    href: '/tools/parking/'
-  },
-  {
-    icon: '📱',
-    title: 'QR Code 工具',
-    description: '解碼：截圖上傳解析 QR Code。產生：輸入文字或網址，產生 QR Code 下載使用。',
-    href: '/tools/qrcode/'
-  },
-  {
-    icon: '🖼️',
-    title: '圖片處理工廠',
-    description: '上傳證件照被說檔案太大？裁切、縮放、壓縮一站搞定，還能選輸出格式。',
-    href: '/tools/image-lab/'
-  },
-  {
-    icon: '📷',
-    title: '省錢證件照',
-    description: '自己排版大頭照，去超商印一張 4x6 只要 6 塊錢，省下照相館的錢！',
-    href: '/tools/id-photo/'
-  },
-  {
-    icon: '✏️',
-    title: '手寫數字辨識',
-    description: '在畫布上手寫數字，AI 即時辨識！深度學習模型在瀏覽器端運行，不需網路。',
-    href: '/tools/digit-recognition/'
-  },
-  {
-    icon: '🧪',
-    title: '測試假資料產生器',
-    description: '工程師專用：產生符合 Luhn 演算法的信用卡號、通過檢查碼的身分證字號，拿來測試表單驗證。純假資料，僅供測試。',
-    href: '/tools/test-data/'
-  },
-  {
-    icon: '🍄',
-    title: '皮克敏搶菇計時器',
-    description: '多人搶菇必備！輸入 T1 自動推算 T3（T1 + T2 + 5 分鐘），支援 12 組同時計時與排序。',
-    href: '/tools/pikmin-t3/'
-  }
-];
+const homeless = worksByArea('tool').filter((w) => !THINGS[w.id] || !OUTLINES[w.id] || !SPOTS.some((s) => s.id === w.id));
+if (homeless.length) {
+  throw new Error(`牆上沒有 ${homeless.map((w) => w.id).join('、')} 的位置：在 components/tools/wall 的 layout.ts 給它一個洞、things.ts 畫它的樣子，再跑 outline.mjs 描邊`);
+}
+const tools = SPOTS.map((spot) => ({ ...spot, work: workById(spot.id)!, thing: THINGS[spot.id] }));
+const box = '-120 -40 240 280';
 ---
-<BaseLayout currentPage="tools" 
-  title="實用工具集" 
+<SiteShell
+  title="實用工具集"
   description="一系列解決生活小痛點的線上工具：圖片壓縮、QR Code 解析、證件照製作，全部純瀏覽器處理，不上傳資料。"
+  themeColor="#ffffff"
+  bodyClass="tools"
+  comments={false}
 >
-  
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">🛠️ 挫屎勇的實用工具</h1>
-    <p class="text-lg text-base-400 mb-10">
-      一系列解決生活小麻煩的線上工具，<strong class="text-base-50">全部純瀏覽器處理</strong>，你的資料不會被上傳到任何伺服器。
-    </p>
-    
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {tools.map((tool) => (
-        <div class="flex flex-col rounded-lg border border-base-600 bg-base-800 shadow-sm h-full">
-          <div class="p-5 flex-1">
-            <div class="text-4xl mb-3">{tool.icon}</div>
-            <h5 class="text-lg font-semibold text-base-50 mb-2">{tool.title}</h5>
-            <p class="text-base-400">{tool.description}</p>
-          </div>
-          <div class="px-5 pb-5">
-            <a href={tool.href} class="block text-center px-4 py-2 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition">
-              開始使用 →
-            </a>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/noto-black-tools.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <g id="plate"><path fill="#1c1a2b" fill-opacity=".16" d="M-6-31H13V-4H-6z"/><rect x="-9" y="-36" width="18" height="30" rx="4" fill="#8b90a0"/><rect x="-9" y="-36" width="16" height="28" rx="4" fill="#d3d6de"/><circle cx="-1" cy="-29" r="2.5" fill="#6c7182"/><path stroke="#8b90a0" stroke-width="7" stroke-linecap="round" d="M0-14V2"/></g>
+    <g id="tip"><path stroke="#6c7182" stroke-width="8" stroke-linecap="round" d="M.6-9V3.6"/><path stroke="#d3d6de" stroke-width="6.5" stroke-linecap="round" d="M0-10V3"/><path stroke="#fff" stroke-width="2" stroke-linecap="round" d="M-1.2-10V1"/></g>
+  </svg>
+
+  <div class="wall" id="wall">
+    <div class="board">
+      <header>
+        <h1>拿了就用<span class="sr">：{tools.length} 支線上工具</span></h1>
+        <div class="words">
+          <p class="lead"><span class="wide">手上有檔案？拖到牆上，看誰接。</span><span class="narrow">手上有檔案？拿出來，看誰接。</span></p>
+          <p class="promise">檔案不會離開你的瀏覽器。</p>
+          <button type="button" class="mute" aria-label="靜音">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3.2v1.6M5 17.5c1.8-1.7 1.8-3.6 2-6C7.3 7.6 9 4.8 12 4.8s4.7 2.8 5 6.7c.2 2.4.2 4.3 2 6z" /><path d="M10 20.6c1 .9 3 .9 4 0" /><path class="off-line" d="m3.5 3.5 17 17" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="found" hidden>
+        <p class="found-text"></p>
+        <button type="button">複製</button>
+        <a target="_blank" rel="noopener noreferrer" hidden>打開</a>
+      </div>
+
+      <div class="yours" id="yours">
+        <span class="rig" aria-hidden="true">
+          <svg class="trace" viewBox={box}>
+            <g class="slot" set:html={SHEET} />
+            <path d={OUTLINES.yours.line} />
+          </svg>
+          <svg viewBox={box}><use href="#plate" /></svg>
+          <svg viewBox={box}><use href="#tip" /></svg>
+        </span>
+        <button type="button" class="pick">
+          <strong>你的檔案</strong>
+          <span class="wide">拖上來、貼上，<br />或按這裡選。</span>
+          <span class="narrow">按這裡選。會處理的工具自己跳出來。</span>
+        </button>
+        <div class="sheet" hidden>
+          <div class="art paper">
+            <svg class="clip" viewBox="-30 -30 60 60" aria-hidden="true"><path fill="none" stroke="#7d8291" stroke-width="4" d="M-11 6-8-16Q-7-23 0-23T8-16L11 6" /><path fill="#1c1a2b" d="M-19 2h38l5 17q1 4-3 4h-42q-4 0-3-4z" /><path fill="#55516e" d="M-19 2h38l1.5 4h-41z" /></svg>
+            <div class="face"></div>
+            <p class="name"></p>
+            <p class="detail"></p>
+            <button type="button" class="off" aria-label="把檔案拿下來"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg></button>
           </div>
         </div>
-      ))}
+      </div>
+
+      <ul>
+        {tools.map(({ work, thing, x, y, label }) => (
+          <li style={`--x:${x};--y:${y};--label:${label - y};--long:${thing.h / 40}`}><Hung work={work} thing={thing} /></li>
+        ))}
+        {/* 手機兩欄會剩一格：牆上本來就會有空鉤子 */}
+        <li class="spare" aria-hidden="true">
+          <span class="rig"><svg viewBox={box}><use href="#plate" /></svg><svg viewBox={box}><use href="#tip" /></svg></span>
+          <span class="tag"><span class="blurb">這個鉤子還空著。</span></span>
+        </li>
+      </ul>
     </div>
   </div>
-</BaseLayout>
+</SiteShell>
 
+<script>
+  import '@/components/tools/wall/wall';
+</script>
