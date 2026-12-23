@@ -110,7 +110,7 @@ import '@/styles/themes/physics.css';
   .ground { grid-template-columns: repeat(3, auto); padding-bottom: 26px; }
   .ground::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 104px; background: linear-gradient(#5b5648 0 5px, #7d7664 5px); }
 
-  .trip { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; background: var(--ph-black); box-shadow: 0 0 0 2px #f1ecdd, 0 10px 0 2px rgb(0 0 0 / 0.35); font-size: 20px; text-align: center; text-wrap: balance; animation: ph-drop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .trip { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; background: var(--ph-black); box-shadow: 0 0 0 2px #f1ecdd, 0 10px 0 2px rgb(0 0 0 / 0.35); font-size: 20px; text-align: center; word-break: keep-all; animation: ph-drop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
   .trip[hidden] { display: none; }
   .trip button { min-height: 46px; padding: 0 18px; border: 0; background: var(--shell-hover); color: var(--shell-hover-ink); font-size: 17px; font-weight: 700; }
   .trip button:hover { background: #fff; }
