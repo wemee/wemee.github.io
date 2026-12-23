@@ -1,0 +1,242 @@
+/**
+ * 全站作品清單，唯一來源。首頁房間牆、四個入口、各區列表、接著玩、搜尋的
+ * 預設建議都由這裡產生；要新增一件作品，只加這裡的一行。
+ *
+ * - `id` 同時是圖檔名：public/works/<id>.webp、<id>-og.jpg。改 id 要連圖一起改。
+ * - `href` 必須和既有網址一字不差（含有沒有尾斜線），文章與留言都認網址。
+ * - 陣列順序就是各列表的顯示順序。
+ * - 部落格文章不列；別人借放在同網域的作品也絕對不列（works.test.ts 守著）。
+ */
+
+export type DoorId = 'play' | 'learn' | 'use' | 'read';
+export type Area = 'game' | 'math' | 'physics' | 'rf' | 'lab' | 'maze' | 'tool' | 'blog' | 'site';
+
+/** 主題詞表。寫成 union 是為了讓打錯字在編譯時就被抓到，不然接著玩會悄悄配不到。 */
+export type Topic =
+  | '傅立葉' | '波' | '線性代數' | '微積分' | '機率' | '隨機' | '統計' | '數論'
+  | '力學' | '量子' | '混沌' | '無線電' | '編碼' | '網路'
+  | 'AI' | '強化學習' | '演算法' | '影像' | '資料' | '文字' | '最佳化'
+  | '策略' | '反應' | '賽局' | '破壞' | '地圖' | '時間' | '人臉';
+
+export interface Work {
+  id: string;
+  title: string;
+  href: string;
+  door: DoorId;
+  area: Area;
+  topics: Topic[];
+  /** 一句話，說「你會做什麼」，不是形容詞 */
+  blurb: string;
+  /** YYYY-MM，git 首次 commit */
+  since: string;
+  /** 代表色，接著玩的門板用 */
+  color: string;
+  /** 所屬專區的作品 id（課程才有） */
+  series?: string;
+  /** 在專區裡的順序，從 1 開始 */
+  order?: number;
+  /** 由另一個 repo 發布到同網域的路徑，本站沒有這一頁的檔案 */
+  external?: boolean;
+}
+
+export const DOORS: { id: DoorId; label: string; href: string; hint: string }[] = [
+  { id: 'play', label: '玩', href: '/game/', hint: '遊戲' },
+  { id: 'learn', label: '學', href: '/learn/', hint: '數學、物理、電波、程式' },
+  { id: 'use', label: '用', href: '/tools/', hint: '工具' },
+  { id: 'read', label: '讀', href: '/blog/', hint: '文章' },
+];
+
+const game = (w: Omit<Work, 'door' | 'area'>): Work => ({ door: 'play', area: 'game', ...w });
+const learn = (area: Area) => (w: Omit<Work, 'door' | 'area'>): Work => ({ door: 'learn', area, ...w });
+const tool = (w: Omit<Work, 'door' | 'area'>): Work => ({ door: 'use', area: 'tool', ...w });
+const math = learn('math');
+const physics = learn('physics');
+const rf = learn('rf');
+const lab = learn('lab');
+
+export const works: Work[] = [
+  /* ---------------- 玩 ---------------- */
+  game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
+  game({ id: 'artillery', title: '彈道對決', href: '/game/artillery', topics: ['力學', '破壞', '地圖'], blurb: '拉弓瞄準，把砲彈丟過山頭。沒有風，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
+  game({ id: 'warfront', title: '狼煙', href: '/game/warfront', topics: ['策略', '賽局', '時間'], blurb: '一條戰線、兩座主堡。先攢錢還是先壓制？', since: '2026-06', color: '#8c2f1b' }),
+  game({ id: 'tactics', title: '推演', href: '/game/tactics', topics: ['策略', '賽局', '演算法'], blurb: '敵人會先告訴你下一步。你來讓它打空。', since: '2026-05', color: '#2f6f6a' }),
+  game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense', topics: ['策略', '最佳化', '網路'], blurb: '沿路蓋塔，擋住一波又一波。沒有破關，只有撐多遠。', since: '2026-05', color: '#3d6b35' }),
+  game({ id: 'pachinko', title: '柏青哥模擬器', href: '/game/pachinko', topics: ['機率', '隨機', '統計'], blurb: '射珠子、等大當，順便看機台長期會收走你多少。', since: '2026-06', color: '#c2185b' }),
+  { id: 'oracle', title: '神諭', href: '/oracle', door: 'play', area: 'site', topics: ['人臉', '影像', 'AI'], blurb: '它在看你。戳它一下，它會有反應。', since: '2026-05', color: '#4fa99c' },
+  game({ id: 'breakout', title: '打磚塊', href: '/game/breakout', topics: ['反應', '破壞', 'AI'], blurb: '接球、打磚。手痠了就叫 AI 替你接。', since: '2026-01', color: '#d9542b' }),
+  game({ id: 'snake', title: '貪吃蛇', href: '/game/snake', topics: ['AI', '強化學習', '反應'], blurb: '吃到咬到自己為止，或看練過的 AI 能吃多長。', since: '2026-01', color: '#5a9e2f' }),
+  game({ id: 'stairs', title: '下樓梯', href: '/game/stairs', topics: ['AI', '強化學習', '反應'], blurb: '一直往下跳，別被頂到天花板。也可以跟 AI 比誰跳得深。', since: '2025-11', color: '#7a4fbf' }),
+  game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris', topics: ['反應', '最佳化', '隨機'], blurb: '疊好、消掉，等那根長條等到心慌。', since: '2026-04', color: '#1f8fc4' }),
+  game({ id: 'sudoku', title: '數獨', href: '/game/sudoku', topics: ['演算法', '數論', '最佳化'], blurb: '把九宮格填滿。想不出來就先用鉛筆記候選數字。', since: '2026-01', color: '#37474f' }),
+  game({ id: 'collision', title: '基礎碰撞', href: '/game/collision', topics: ['力學', '混沌'], blurb: '看大球小球互撞，誰也停不下來。', since: '2026-01', color: '#0d8f8a' }),
+  game({ id: 'phaser-demo', title: 'Phaser Demo', href: '/game/phaser-demo', topics: ['反應', '影像'], blurb: '操縱一個像素小人走來走去、揮兩拳。', since: '2026-01', color: '#5d6d1e' }),
+
+  /* ---------------- 學・數學 ---------------- */
+  math({ id: 'linalg', title: '線性代數', href: '/math/linalg/', topics: ['線性代數', '影像', 'AI'], blurb: '六課。抓著矩陣拉，看空間被扭成什麼樣子。', since: '2026-05', color: '#1f3a6e' }),
+  math({ id: 'linalg-transform', title: '4×4 矩陣變換', href: '/math/linalg/transform', series: 'linalg', order: 1, topics: ['線性代數', '影像'], blurb: '改矩陣裡的一格數字，看立方體歪掉、轉走、飛出去。', since: '2026-05', color: '#2d5bb9' }),
+  math({ id: 'linalg-composition', title: '矩陣組合', href: '/math/linalg/composition', series: 'linalg', order: 2, topics: ['線性代數'], blurb: '兩個動作先後對調，看結果差多少。', since: '2026-05', color: '#4a6fa5' }),
+  math({ id: 'linalg-projection', title: '投影', href: '/math/linalg/projection', series: 'linalg', order: 3, topics: ['線性代數', '最佳化', '統計'], blurb: '把向量壓到一條線上，找出離它最近的那一點。', since: '2026-05', color: '#6b7fb8' }),
+  math({ id: 'linalg-change-of-basis', title: '換基底', href: '/math/linalg/change-of-basis', series: 'linalg', order: 4, topics: ['線性代數', '傅立葉'], blurb: '箭頭不動，換一把尺量，看數字怎麼全變了。', since: '2026-05', color: '#3b7ea1' }),
+  math({ id: 'linalg-eigen', title: '特徵向量與對角化', href: '/math/linalg/eigen', series: 'linalg', order: 5, topics: ['線性代數', '網路', '波'], blurb: '找出怎麼扭都不會轉向的那幾個方向。', since: '2026-05', color: '#c79a1b' }),
+  math({ id: 'linalg-svd', title: 'SVD', href: '/math/linalg/svd', series: 'linalg', order: 6, topics: ['線性代數', '影像', '編碼'], blurb: '把任何矩陣拆成三步：轉、拉、再轉。', since: '2026-05', color: '#24487a' }),
+  math({ id: 'calculus', title: '微積分', href: '/math/calculus/', topics: ['微積分', '最佳化', '力學'], blurb: '六課。把曲線放大、切條、推著走，看斜率和面積怎麼接起來。', since: '2026-05', color: '#b33a3a' }),
+  math({ id: 'calculus-slope-tangent', title: '導數即斜率', href: '/math/calculus/slope-tangent', series: 'calculus', order: 1, topics: ['微積分', '力學'], blurb: '把兩個點捏到快要重合，看割線變成切線。', since: '2026-05', color: '#cf4a3c' }),
+  math({ id: 'calculus-chain-rule', title: '鏈式法則', href: '/math/calculus/chain-rule', series: 'calculus', order: 2, topics: ['微積分', 'AI'], blurb: '推一個函式，看另一個函式跟著被推多遠。', since: '2026-05', color: '#a34d6e' }),
+  math({ id: 'calculus-riemann', title: '黎曼和', href: '/math/calculus/riemann', series: 'calculus', order: 3, topics: ['微積分', '演算法'], blurb: '把曲線下的面積切成長條，切到誤差看不見。', since: '2026-05', color: '#d07a2d' }),
+  math({ id: 'calculus-ftc', title: '微積分基本定理', href: '/math/calculus/ftc', series: 'calculus', order: 4, topics: ['微積分', '力學', '時間'], blurb: '推著邊界走，看面積長多快就等於曲線有多高。', since: '2026-05', color: '#b8562f' }),
+  math({ id: 'calculus-taylor', title: '泰勒展開', href: '/math/calculus/taylor', series: 'calculus', order: 5, topics: ['微積分', '演算法', '波'], blurb: '一項一項加上去，看多項式慢慢貼住那條曲線。', since: '2026-05', color: '#8e5aa8' }),
+  math({ id: 'calculus-gradient', title: '梯度與方向導數', href: '/math/calculus/gradient', series: 'calculus', order: 6, topics: ['微積分', '最佳化', '地圖', 'AI'], blurb: '站在山坡上轉一圈，找出最陡的那個方向。', since: '2026-05', color: '#4d8a4a' }),
+  math({ id: 'probstat', title: '機率統計', href: '/math/probstat/', topics: ['機率', '統計', '隨機'], blurb: '六課。不要背公式，丟到你相信為止。', since: '2026-05', color: '#7b4b94' }),
+  math({ id: 'probstat-distributions', title: '機率分布動物園', href: '/math/probstat/distributions', series: 'probstat', order: 1, topics: ['機率', '隨機'], blurb: '五種常見分布關在一起，一隻一隻改參數逗牠。', since: '2026-05', color: '#956bb0' }),
+  math({ id: 'probstat-lln-clt', title: '大數法則與中央極限', href: '/math/probstat/lln-clt', series: 'probstat', order: 2, topics: ['機率', '隨機', '統計'], blurb: '一直丟一直丟，看亂七八糟的東西自己排成鐘形。', since: '2026-05', color: '#6a5acd' }),
+  math({ id: 'probstat-bayes', title: '貝氏定理', href: '/math/probstat/bayes', series: 'probstat', order: 3, topics: ['機率', '統計', 'AI'], blurb: '先說你信多少，再看證據一筆一筆把你說服。', since: '2026-05', color: '#a1467e' }),
+  math({ id: 'probstat-mle', title: '最大似然估計', href: '/math/probstat/mle', series: 'probstat', order: 4, topics: ['統計', '最佳化', '資料'], blurb: '抓著一個資料點往外拖，看整條線被它拐走。', since: '2026-05', color: '#486aa0' }),
+  math({ id: 'probstat-markov', title: '馬可夫鏈與 MCMC', href: '/math/probstat/markov', series: 'probstat', order: 5, topics: ['機率', '隨機', '演算法'], blurb: '放一個點出去亂走，看它走出一張地形圖。', since: '2026-05', color: '#50808e' }),
+  math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '把一條分布猜錯，算算要多付幾個 bit。', since: '2026-05', color: '#b5562a' }),
+  math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier', topics: ['傅立葉', '波'], blurb: '在格子紙上畫一筆，圓圈會照著描一次。', since: '2026-01', color: '#2456a6' }),
+  math({ id: 'waveform', title: '波形合成器', href: '/math/waveform', topics: ['傅立葉', '波'], blurb: '把幾個圓滑的波疊起來，疊出一個方的。', since: '2026-01', color: '#3f7fbf' }),
+  math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product', topics: ['線性代數', '文字', 'AI'], blurb: '拖兩支箭頭，看它們有多像。', since: '2026-01', color: '#c4473a' }),
+  math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
+
+  /* ---------------- 學・物理 ---------------- */
+  physics({ id: 'physics', title: '物理六課', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆彈簧球一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
+  physics({ id: 'physics-coupled-oscillator', title: '耦合振子與正常模態', href: '/physics/coupled-oscillator', series: 'physics', order: 1, topics: ['力學', '線性代數', '波'], blurb: '推一下左邊那顆，看力氣自己跑到右邊去。', since: '2026-08', color: '#2f8f6b' }),
+  physics({ id: 'physics-ising', title: '二維 Ising 與相變', href: '/physics/ising', series: 'physics', order: 2, topics: ['隨機', '機率', '演算法'], blurb: '慢慢降溫，等一整片雜訊突然站好隊。', since: '2026-08', color: '#3c6e8f' }),
+  physics({ id: 'physics-uncertainty', title: '不確定性原理', href: '/physics/uncertainty', series: 'physics', order: 3, topics: ['量子', '傅立葉', '波'], blurb: '把波捏窄，看另一邊怎麼樣都會胖起來。', since: '2026-08', color: '#1a9b8c' }),
+  physics({ id: 'physics-double-slit', title: '雙狹縫與單光子', href: '/physics/double-slit', series: 'physics', order: 4, topics: ['量子', '波', '隨機'], blurb: '一顆一顆打光子，打到條紋自己長出來。', since: '2026-08', color: '#7fae2e' }),
+  physics({ id: 'physics-tunneling', title: '量子穿隧', href: '/physics/tunneling', series: 'physics', order: 5, topics: ['量子', '波', '傅立葉'], blurb: '拿波去撞一道過不去的牆，量量看漏了多少過去。', since: '2026-08', color: '#2c7d55' }),
+  physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '自己轉偵測器的角度，把「答案早就決定好了」這個想法打破。', since: '2026-08', color: '#4b6cb7' }),
+  physics({ id: 'nbody', title: 'N 體運動模擬器', href: '/physics/nbody', topics: ['力學', '混沌'], blurb: '兩顆星可以繞一輩子。放進第三顆，看它們翻臉。', since: '2026-08', color: '#0b3b2e' }),
+  physics({ id: 'traffic', title: '交通流體力學', href: '/physics/traffic', topics: ['力學', '波', '時間', '網路'], blurb: '踩一腳煞車，看後面一公里莫名其妙塞起來。', since: '2026-01', color: '#a8781c' }),
+
+  /* ---------------- 學・電波 ---------------- */
+  rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
+  rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '把發射功率一路花掉，看剩下的夠不夠對方聽見。', since: '2026-08', color: '#c9571f' }),
+  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna', series: 'rf', order: 2, topics: ['無線電', '傅立葉', '波'], blurb: '排幾根天線、調一調時間差，把電波擠成一束。', since: '2026-08', color: '#d98324' }),
+  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel', series: 'rf', order: 3, topics: ['無線電', '波', '地圖'], blurb: '把山頭往上推一點，明明還看得到對面，訊號卻少了一截。', since: '2026-08', color: '#7c6a2c' }),
+  rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath', series: 'rf', order: 4, topics: ['無線電', '機率', '隨機'], blurb: '往旁邊挪半個波長，看訊號整個不見。', since: '2026-08', color: '#a85c32' }),
+  rf({ id: 'rf-shannon', title: '香農容量極限', href: '/physics/rf/shannon', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '拿四種真的無線電去撞同一條天花板，誰都過不去。', since: '2026-08', color: '#b0472a' }),
+  rf({ id: 'rf-mesh', title: '多跳網路與廣播抑制', href: '/physics/rf/mesh', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '叫一群節點互相傳話，比比看哪種規矩最不吵。', since: '2026-08', color: '#4f7a3a' }),
+
+  /* ---------------- 學・程式實驗室（課程本身由 content collection 產生） ---------------- */
+  lab({ id: 'lab-python', title: 'Python', href: '/lab/python/', order: 1, topics: ['資料', '影像'], blurb: '八堂課，從第一條線畫到會動的圖。', since: '2026-05', color: '#268bd2' }),
+  lab({ id: 'lab-ds', title: '資料科學', href: '/lab/ds/', order: 2, topics: ['資料', '統計'], blurb: '八堂課，把一份髒資料洗乾淨，問出它藏了什麼。', since: '2026-05', color: '#b58900' }),
+  lab({ id: 'lab-ml', title: '機器學習', href: '/lab/ml/', order: 3, topics: ['AI', '統計', '最佳化', '資料'], blurb: '24 堂課，從第一個分類器做到自己搭神經網路。', since: '2026-05', color: '#859900' }),
+  lab({ id: 'lab-rl', title: '強化學習', href: '/lab/rl/', order: 4, topics: ['AI', '強化學習', '賽局'], blurb: '八堂課，教一個程式從一直輸玩到會贏。', since: '2026-05', color: '#2aa198' }),
+  lab({ id: 'lab-cv', title: '電腦視覺', href: '/lab/cv/', order: 5, topics: ['AI', '影像', '線性代數'], blurb: '八堂課，讓模型看圖、框東西，再問它到底在看哪裡。', since: '2026-05', color: '#4b7fa8' }),
+  lab({ id: 'lab-llm', title: '大型語言模型', href: '/lab/llm/', order: 6, topics: ['AI', '文字', '機率'], blurb: '八堂課，從斷詞開始，親手做一個迷你 GPT。', since: '2026-05', color: '#cb4b16' }),
+  lab({ id: 'lab-agent', title: 'AI Agent', href: '/lab/agent/', order: 7, topics: ['AI', '文字', '演算法'], blurb: '八堂課，不用框架，手刻一個會自己查資料、用工具的 agent。', since: '2026-05', color: '#dc322f' }),
+  lab({ id: 'lab-diffusion', title: '生成式影像', href: '/lab/diffusion/', order: 8, topics: ['AI', '影像', '隨機'], blurb: '八堂課，把圖片弄成雜訊，再教模型一步步倒回來。', since: '2026-05', color: '#6c71c4' }),
+
+  /* ---------------- 學・迷宮 ---------------- */
+  { id: 'maze', title: '迷宮演算法分析器', href: '/maze/', door: 'learn', area: 'maze', topics: ['演算法', '隨機', '地圖'], blurb: '十種長法，看同一塊地長出十種不同脾氣的迷宮。', since: '2026-02', color: '#7c6aff' },
+
+  /* ---------------- 用 ---------------- */
+  tool({ id: 'notepad', title: '快速記事本', href: '/tools/notepad/', topics: ['文字', '資料'], blurb: '打開就寫，截圖直接貼。關掉再開，字還在。', since: '2026-01', color: '#d8a200' }),
+  tool({ id: 'todo', title: '免登入待辦清單', href: '/tools/todo/', topics: ['時間', '文字'], blurb: '想到什麼打進去，做完勾掉。不用註冊。', since: '2026-01', color: '#2e8b57' }),
+  tool({ id: 'parking', title: '停車位置記錄器', href: '/tools/parking/', topics: ['地圖', '無線電'], blurb: '停好車按一下，回來找車時看地圖走過去。', since: '2026-07', color: '#1e6fd9' }),
+  tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '丟截圖進來就解，打字進去就產生一張。', since: '2025-05', color: '#22252b' }),
+  tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼'], blurb: '圖太大傳不上去？裁一裁、縮一縮再存。HEIC 也吃。', since: '2026-01', color: '#c2553f' }),
+  tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '自己排好一張 4×6，拿去超商印，6 塊錢搞定。', since: '2026-01', color: '#4a90b8' }),
+  tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
+  tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '產一批通過檢查碼的假卡號、假身分證字號，拿去測表單。', since: '2026-06', color: '#5b7083' }),
+  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入 T1，它替你算 T3。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
+];
+
+const byId = new Map(works.map((w) => [w.id, w]));
+
+export const workById = (id: string): Work | undefined => byId.get(id);
+export const worksByDoor = (door: DoorId): Work[] => works.filter((w) => w.door === door);
+export const worksByArea = (area: Area): Work[] => works.filter((w) => w.area === area);
+
+/** 某個專區的課，照順序 */
+export const lessonsOf = (series: string): Work[] =>
+  works.filter((w) => w.series === series).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+const trim = (path: string) => path.replace(/index\.html$/, '').replace(/\/+$/, '') || '/';
+
+const byPath = new Map(works.map((w) => [trim(w.href), w]));
+// /sudoku/ 是同一個數獨的全螢幕版，不另外算一件作品
+byPath.set('/sudoku', byId.get('sudoku')!);
+
+/** 用網址找作品，有沒有尾斜線都認得 */
+export const workByPath = (path: string): Work | undefined => byPath.get(trim(path));
+
+const DOOR_OF_SEGMENT: Record<string, DoorId> = {
+  game: 'play', oracle: 'play', sudoku: 'play', 'office-smash': 'play',
+  learn: 'learn', math: 'learn', physics: 'learn', lab: 'learn', maze: 'learn',
+  tools: 'use',
+  blog: 'read',
+};
+
+/** 這個網址屬於哪個入口；首頁、關於我不屬於任何一個 */
+export const doorOfPath = (path: string): DoorId | undefined =>
+  DOOR_OF_SEGMENT[path.split('/')[1] ?? ''];
+
+/* ================= 接著玩 =================
+ * 全站一次算完，不是每頁各挑各的：各挑各的話，主題最多的那幾件會出現在每一頁，
+ * 冷門的永遠沒人走進去。所以每被推薦一次就扣分，最後再幫完全沒人推薦的補一扇門。
+ * 沒有任何亂數，同一份清單永遠算出同一張表。
+ */
+
+/** 越少作品用的主題，共享時越有意義（兩件都談「量子」比兩件都談「AI」更相關） */
+const topicWeight = new Map<string, number>();
+for (const w of works) for (const t of w.topics) topicWeight.set(t, (topicWeight.get(t) ?? 0) + 1);
+for (const [t, n] of topicWeight) topicWeight.set(t, 6 / Math.sqrt(n));
+
+function affinity(from: Work, to: Work): number {
+  const shared = from.topics.reduce((s, t) => s + (to.topics.includes(t) ? topicWeight.get(t)! : 0), 0);
+  // 連入口都不同（學 → 玩、用 → 學）比只是換一區更像「換換口味」
+  return shared + (from.door !== to.door ? 0.8 : 0);
+}
+
+function buildDoors(n: number): Map<string, Work[]> {
+  const load = new Map<string, number>(works.map((w) => [w.id, 0]));
+  const add = (id: string, d: number) => load.set(id, load.get(id)! + d);
+  const table = new Map<string, Work[]>();
+
+  for (const from of works) {
+    const picks: Work[] = [];
+    const candidates = works.filter((w) => w.area !== from.area && w.id !== from.id);
+    while (picks.length < n) {
+      let best: Work | undefined;
+      let bestScore = -Infinity;
+      for (const to of candidates) {
+        if (picks.includes(to)) continue;
+        // 三扇門盡量通往三個不同的地方
+        const sameArea = picks.some((p) => p.area === to.area) ? 2.5 : 0;
+        const score = affinity(from, to) - load.get(to.id)! * 0.9 - sameArea;
+        if (score > bestScore) [best, bestScore] = [to, score];
+      }
+      if (!best) break;
+      picks.push(best);
+      add(best.id, 1);
+    }
+    table.set(from.id, picks);
+  }
+
+  for (const lonely of works.filter((w) => load.get(w.id) === 0)) {
+    let host: Work | undefined;
+    let bestScore = -Infinity;
+    for (const from of works) {
+      const last = table.get(from.id)!.at(-1);
+      if (!last || from.area === lonely.area || load.get(last.id)! < 2) continue;
+      const score = affinity(from, lonely) - affinity(from, last);
+      if (score > bestScore) [host, bestScore] = [from, score];
+    }
+    if (!host) continue;
+    const picks = table.get(host.id)!;
+    add(picks.at(-1)!.id, -1);
+    picks[picks.length - 1] = lonely;
+    add(lonely.id, 1);
+  }
+  return table;
+}
+
+const doorTables = new Map<number, Map<string, Work[]>>();
+
+/** 玩完這件，接著推開哪幾扇門。結果固定。 */
+export function nextDoors(id: string, n = 3): Work[] {
+  if (!doorTables.has(n)) doorTables.set(n, buildDoors(n));
+  return doorTables.get(n)!.get(id) ?? [];
+}
