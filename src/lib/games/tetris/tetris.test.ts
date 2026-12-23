@@ -8,7 +8,10 @@ import { BAR, HARMONY, MELODY } from './band';
 import { ARR, DAS, Handling, Thumb, type TouchHost } from './handling';
 import { DIFFICULTY, OPENING_ROWS, Pilot, TetrisMatch, type Difficulty, type Skill } from './match';
 import { legacyBest, legacyMuted, records, soloBest } from './records';
-import { review } from './review';
+import { check, review, THINK } from './review';
+import { boardFx, drawPoster, fourFor, layoutFor, type Scene } from './poster';
+import { drawProof, proofLayoutFor } from './proof';
+import { INK, POSTER_FROM, SMALLEST } from './ink';
 import { createRng } from '@/lib/kit/rng';
 
 /** 用圖擺盤面：最後一行是盤底，. 是空的 */
@@ -366,13 +369,18 @@ describe('對帳', () => {
     for (const v of r.verdicts) expect(v.why.length).toBeGreaterThan(4);
   });
 
-  it('讓它自己打、再拿它當尺，每一塊都一樣', () => {
-    const same: Skill = { pace: 20, slip: 0, stall: 0, hold: true, think: { depth: 3, beam: 8 } };
-    const m = new TetrisMatch({ seed: 5, difficulty: 'rusty', demo: same });
-    while (!m.winner && m.you.history.length < 30) m.step();
-    const r = review(m.you.history);
-    // 垃圾列還在路上的時候它會保守一點，對帳時不知道這件事，所以容許少數不同
-    expect(r.same / r.verdicts.length).toBeGreaterThan(0.85);
+  it('單人的機器代打和對帳是同一顆腦袋：六十塊全部放在它想放的地方', () => {
+    for (const [cols, rows] of [[10, 20], [14, 15], [6, 30]]) {
+      const core = fresh({ cols, rows });
+      const pilot = new Pilot(core, { pace: 12, slip: 0, stall: 0, think: THINK, hold: true }, createRng(3));
+      while (core.history.length < 60 && !core.gameOver) {
+        pilot.update();
+        core.act('tick');
+      }
+      const verdicts = core.history.map((d) => check(d, true));
+      expect(verdicts).toHaveLength(60);
+      expect(verdicts.filter((v) => !v.same)).toEqual([]);
+    }
   });
 
   it('把溝蓋住會被講出來', () => {
@@ -381,6 +389,162 @@ describe('對帳', () => {
     const history = [{ index: 1, board: core.board, current: 'O' as const, hold: null, next: ['T', 'L', 'J', 'I'] as TetrominoType[], placed: 'O' as const, cells: [[4, 18], [5, 18], [4, 19], [5, 19]] as const }];
     const r = review(history.map((d) => ({ ...d, cells: [...d.cells] })));
     expect(r.verdicts[0].why).toBe('你把溝蓋住了，它會繞開');
+  });
+});
+
+describe('版面', () => {
+  interface Printed {
+    text: string;
+    /** 印出來有多大 */
+    size: number;
+    font: string;
+    color: string;
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    /** 裁切框的左緣 */
+    clip: number;
+  }
+  /** 假的畫布：只記得印了什麼字、多大、在哪裡。寬度用估的，海報字的數字很寬 */
+  function recorder() {
+    const printed: Printed[] = [];
+    let now = { m: [1, 0, 0, 1, 0, 0], clip: -Infinity };
+    const stack: (typeof now)[] = [];
+    let rect = 0;
+    const state: Record<string, unknown> = { font: '', textAlign: 'left', fillStyle: '' };
+    const mul = (n: number[]) => {
+      const [a, b, c, d, e, f] = now.m;
+      now = { ...now, m: [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f] };
+    };
+    const px = () => Number(/([\d.]+)px/.exec(String(state.font))![1]);
+    const digit = () => (String(state.font).includes('Noto Sans') ? 0.65 : 0.82);
+    const widthOf = (s: string) => [...s].reduce((n, c) => n + (/\d/.test(c) ? digit() : /[\u0000-\u00ff]/.test(c) ? 0.45 : 1), 0) * px();
+    const methods: Record<string, unknown> = {
+      save: () => stack.push(now),
+      restore: () => (now = stack.pop()!),
+      translate: (x: number, y: number) => mul([1, 0, 0, 1, x, y]),
+      scale: (x: number, y: number) => mul([x, 0, 0, y, 0, 0]),
+      rotate: (a: number) => mul([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]),
+      rect: (x: number) => (rect = now.m[0] * x + now.m[4]),
+      clip: () => (now = { ...now, clip: rect }),
+      measureText: (s: string) => ({ width: widthOf(s) }),
+      createPattern: () => null,
+      fillText(s: string, x: number, y: number) {
+        const [a, b, c, d, e, f] = now.m;
+        const k = Math.hypot(a, b);
+        const w = widthOf(s) * k;
+        const cx = a * x + c * y + e;
+        const cy = b * x + d * y + f;
+        const left = state.textAlign === 'center' ? cx - w / 2 : state.textAlign === 'right' ? cx - w : cx;
+        printed.push({ text: s, size: px() * k, font: String(state.font), color: String(state.fillStyle), left, right: left + w, top: cy - (px() * k) / 2, bottom: cy + (px() * k) / 2, clip: now.clip });
+      },
+    };
+    const g = new Proxy(state, { get: (t, k: string) => methods[k] ?? t[k] ?? (() => {}), set: (t, k: string, v) => ((t[k] = v), true) });
+    return { g: g as unknown as CanvasRenderingContext2D, printed };
+  }
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => recorder().g) as never);
+  });
+
+  const SCREENS = [[1280, 800], [1024, 768], [1920, 1080], [900, 900], [844, 390], [740, 360], [667, 340], [390, 844], [320, 568], [820, 1180]] as const;
+  const SIZES = [[6, 15], [6, 30], [10, 15], [10, 20], [13, 18], [14, 15], [14, 30]] as const;
+
+  function poster(width: number, height: number, over: Partial<Scene>, cols = 10, rows = 20) {
+    const you = fresh({ cols, rows });
+    const l = layoutFor(width, height, { cols, rows, solo: !!over.solo });
+    const { g, printed } = recorder();
+    drawPoster(g, l, {
+      time: 0, you, machine: over.solo ? null : fresh(), fx: { you: boardFx(), machine: boardFx() }, headline: { text: '留一條溝', tone: 'black', age: 9 },
+      machineName: '生鏽', machineNote: '它快倒了', well: null, sent: 12, level: 3, solo: null, tapeSlide: 0, wedge: 0, tilt: 0, shake: [0, 0], four: null, flights: [], chips: [],
+      still: true, scale: 1, ...over,
+    });
+    return { l, printed };
+  }
+  const SCORES = { score: 1284060, best: 5320990, fours: 12, auto: false };
+  const readable = (printed: Printed[]) => {
+    for (const p of printed) {
+      expect(p.size, p.text).toBeGreaterThanOrEqual(SMALLEST - 0.01);
+      if (/[\u4e00-\u9fff]/.test(p.text) && p.size < POSTER_FROM) expect(p.font, p.text).toContain('Noto Sans TC');
+    }
+  };
+
+  it('每一種螢幕上最小的字都有 16px，小字不用海報字體', () => {
+    for (const [w, h] of SCREENS) {
+      const behind = poster(w, h, {});
+      behind.printed.forEach((p) => expect(p.right, p.text).toBeGreaterThan(0));
+      readable(behind.printed);
+      readable(poster(w, h, { solo: SCORES }).printed);
+    }
+  });
+
+  it('單人的分數不管盤面多大都印在黑底上，不碰網點圓、不出界、彼此不疊', () => {
+    for (const [w, h] of SCREENS) {
+      for (const [cols, rows] of SIZES) {
+        const { l, printed } = poster(w, h, { solo: SCORES, wedge: 0.8 }, cols, rows);
+        const at = (s: string) => printed.find((p) => p.text.includes(s))!;
+        const lines = l.tall ? [at('分數'), at('1,284,060'), at('5,320,990')] : [at('分數'), at('1,284,060'), at('最高'), at('5,320,990'), at('四行幾次'), at('12')];
+        lines.forEach((p, i) => {
+          expect(p.color).toBe(INK.paper);
+          const edge = l.split[0] + ((l.split[1] - l.split[0]) * p.top) / h + 0.8 * l.u * 0.7;
+          expect(p.left, `${w}×${h} ${cols}×${rows} ${p.text}`).toBeGreaterThan(edge - 1);
+          expect(p.right).toBeLessThanOrEqual(w - 12);
+          if (!l.tall) {
+            const near = Math.hypot(Math.max(p.left - l.circle.x, l.circle.x - p.right, 0), Math.max(p.top - l.circle.y, l.circle.y - p.bottom, 0));
+            expect(near, `${w}×${h} ${p.text} 壓到圓`).toBeGreaterThan(l.circle.r);
+          }
+          if (i) expect(p.top).toBeGreaterThan(lines[i - 1].bottom - 4);
+        });
+      }
+    }
+  });
+
+  it('機器的「四」不會蓋到你的盤面，連剛拍下來放很大的時候也不會', () => {
+    for (const [w, h] of SCREENS) {
+      for (const age of [0.02, 0.3, 0.8]) {
+        const { l, printed } = poster(w, h, { four: { side: 'machine', age }, still: false });
+        const four = printed.filter((p) => p.text === '四');
+        expect(four).toHaveLength(2);
+        for (const p of four) expect(Math.max(p.left, p.clip)).toBeGreaterThanOrEqual(l.you.x + l.you.w);
+        const { x, size } = fourFor(l, 'machine');
+        expect(x - size * 0.45).toBeGreaterThan(l.you.x + l.you.w);
+      }
+    }
+  });
+
+  it('對帳時「第幾塊」塞在兩個盤面中間，兩邊至少留半格；紙條不出界', () => {
+    const { history } = (() => {
+      const core = fresh();
+      core.act('hardDrop');
+      return core;
+    })();
+    const [verdict] = review(history).verdicts;
+    for (const [w, h] of SCREENS) {
+      for (const [cols, rows] of SIZES) {
+        for (const index of [7, 33, 128]) {
+          for (const why of ['它叫出暫放的長條，一次消四行', '它想先把溝旁邊填滿']) {
+            const l = proofLayoutFor(w, h, cols, rows);
+            const { g, printed } = recorder();
+            const one = { ...verdict, why, decision: { ...verdict.decision, index } };
+            drawProof(g, l, {
+              review: { verdicts: [one], first: 0, worst: 0, same: 0 }, focus: 0, headline: { text: '你倒了', tone: 'black', age: 9 }, wedge: 0, arrive: 1,
+              from: { you: l.you, machine: l.machine }, still: true, scale: 1,
+            });
+            readable(printed);
+            const said = printed.filter((p) => why.split(/(?<=，)/).some((part) => p.text.includes(part)));
+            expect(said.length).toBeGreaterThan(0);
+            for (const p of said) {
+              expect(p.left).toBeGreaterThan(4);
+              expect(p.right).toBeLessThan(w - 4);
+            }
+            if (l.tall) continue;
+            const n = printed.find((p) => p.text === String(index))!;
+            expect(n.left - (l.you.x + l.you.w)).toBeGreaterThanOrEqual(l.you.cell / 2);
+            expect(l.machine.x - n.right).toBeGreaterThanOrEqual(l.you.cell / 2);
+          }
+        }
+      }
+    }
   });
 });
 

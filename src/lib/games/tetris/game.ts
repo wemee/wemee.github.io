@@ -17,7 +17,7 @@ import { DIFFICULTY, Pilot, TetrisMatch, type Difficulty, type MatchEvent, type 
 import { boardFx, drawPoster, layoutFor, type BoardFx, type Flight, type Headline, type Layout, type Scene } from './poster';
 import { drawKeepsake, drawProof, proofLayoutFor, type ProofLayout } from './proof';
 import { records, soloBest, type Saved } from './records';
-import { check, summarize, type Review, type Verdict } from './review';
+import { check, summarize, THINK, type Review, type Verdict } from './review';
 import { createRng } from '@/lib/kit/rng';
 
 export type Mode = 'demo' | 'versus' | 'solo' | 'falling' | 'proof';
@@ -27,7 +27,10 @@ export type Trick = 'move' | 'turn' | 'soft' | 'drop' | 'hold';
 export interface Outcome {
   won: boolean;
   solo: boolean;
+  /** 整局都是機器代打 */
   auto: boolean;
+  /** 前面一段是機器打的，後來才換人 */
+  helped: boolean;
   difficulty: Difficulty;
   seconds: number;
   sent: number;
@@ -41,7 +44,8 @@ export interface GameHooks {
   /** 長條正懸在溝上面，等人按 */
   hover(on: boolean, layout: Layout): void;
   trick(trick: Trick): void;
-  paused(on: boolean): void;
+  /** left：不是他按的，是人離開了（捲走、去打字、切視窗），不要把焦點搶回來 */
+  paused(on: boolean, left: boolean): void;
   outcome(outcome: Outcome): void;
   focus(index: number): void;
   /** 給看不到畫面的人 */
@@ -200,7 +204,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     match = null;
     you = new TetrisCore({ cols: options.cols, rows: options.rows, startLevel: options.level, seed: Math.floor(Math.random() * 1e9) });
     you.reset();
-    auto = machine ? new Pilot(you, { ...DIFFICULTY.full, slip: 0, pace: 30 }, createRng()) : null;
+    auto = machine ? new Pilot(you, { pace: 30, slip: 0, stall: 0, think: THINK, hold: true }, createRng()) : null;
     assisted = machine;
     best = soloBest().value ?? 0;
     since = 0;
@@ -245,6 +249,9 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     }
     if (mode === 'solo' && auto) {
       auto = null;
+      // 只跟機器對人自己放的那幾塊
+      since = you.history.length;
+      checked = [];
       say('換你');
     }
     if (mode !== 'versus' && mode !== 'solo') return;
@@ -262,6 +269,13 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     },
     {
       press(action) {
+        if (paused && (action === 'drop' || action === 'again')) {
+          // 選單開著：空白鍵與 Enter 按的是選單裡的按鈕；人剛回來、焦點不在選單上，就是要繼續
+          const at = document.activeElement;
+          if (at instanceof HTMLButtonElement && stage.contains(at)) at.click();
+          else if (mode === 'versus' || mode === 'solo') pause(false);
+          return;
+        }
         if (action === 'pause') return void (mode === 'versus' || mode === 'solo' ? pause(!paused) : paused && pause(false));
         if (action === 'restart') {
           if (mode === 'falling' || mode === 'demo') return;
@@ -302,11 +316,13 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     hold: () => press('hold'),
   });
   let finger = -1;
+  let touched = { x: 0, y: 0, scroll: 0 };
   const playing = () => !paused && (mode === 'versus' || mode === 'solo');
   view.canvas.addEventListener('pointerdown', (e) => {
     if (finger >= 0 || e.button !== 0) return;
     if (playing() && e.pointerType === 'mouse') return;
     finger = e.pointerId;
+    touched = { x: e.clientX, y: e.clientY, scroll: window.scrollY };
     try {
       view.canvas.setPointerCapture(finger);
     } catch {
@@ -322,8 +338,12 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     if (e.pointerId !== finger) return;
     finger = -1;
     if (cancelled) return thumb.cancel();
-    if (mode === 'demo') press(hover?.ready ? 'drop' : 'cw');
-    else if (playing()) thumb.up(e.clientX, e.clientY, e.timeStamp, view.width);
+    if (mode === 'demo') {
+      // 往上滑是想看下面。瀏覽器接手捲動時照理會送 pointercancel，忙的時候會漏掉，所以自己再看一次位移
+      if (Math.abs(e.clientY - touched.y) > 10 || Math.abs(window.scrollY - touched.scroll) > 2) return;
+      if (Math.abs(e.clientX - touched.x) > 10) takeOver();
+      else press(hover?.ready ? 'drop' : 'cw');
+    } else if (playing()) thumb.up(e.clientX, e.clientY, e.timeStamp, view.width);
   };
   view.canvas.addEventListener('pointerup', (e) => lift(e, false));
   view.canvas.addEventListener('pointercancel', (e) => lift(e, true));
@@ -447,7 +467,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
       records.save(saved);
     } else if (!assisted) newBest = soloBest(you.score).isNew;
     outcome = {
-      won, solo, auto: assisted, difficulty: saved.difficulty, seconds: match ? match.seconds : you.getCurrentStep() / TICKS,
+      won, solo, auto: !!auto, helped: assisted && !auto, difficulty: saved.difficulty, seconds: match ? match.seconds : you.getCurrentStep() / TICKS,
       sent: match?.sent.you ?? 0, score: you.score, newBest, review: summarize(checked),
     };
     enter('falling');
@@ -457,7 +477,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
   /** 對帳：一格最多算一塊，盤面有動靜的那幾格不算 */
   const checkOne = () => {
     const d = you.history[since + checked.length];
-    if (d) checked.push(check(d));
+    if (d) checked.push(check(d, !!auto));
     return !!d;
   };
 
@@ -485,13 +505,13 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     else startSolo(saved.solo, outcome ? outcome.auto : !!auto);
   }
 
-  function pause(on: boolean) {
+  function pause(on: boolean, left = false) {
     if (on === paused) return;
     paused = on;
     handling.release();
     if (on) band.stop();
     else if (mode === 'versus' || mode === 'solo') music();
-    hooks.paused(on);
+    hooks.paused(on, left);
   }
 
   // ── 標題：海報的大字就是現在該注意的事 ──
@@ -654,6 +674,9 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     wedge.update(dt);
   }
 
+  /** 對帳時兩個盤面上面的字：代打的局兩邊都是它 */
+  const labels = () => (outcome!.auto ? (['它放這裡', '它想放這裡'] as const) : undefined);
+
   function render(_: number, frame: number) {
     shake.update(frame);
     const g = view.ctx;
@@ -661,7 +684,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     if (mode === 'proof' && outcome) {
       drawProof(g, proofLayout, {
         review: outcome.review, focus: proof.focus, headline, wedge: wedge.value, arrive: 1 - (1 - proof.arrive) ** 3,
-        from: { you: layout.you, machine: layout.machine }, still, scale,
+        from: { you: layout.you, machine: layout.machine }, still, scale, labels: labels(),
       });
       return;
     }
@@ -683,11 +706,42 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     update,
     render,
     onVisible(visible) {
-      if (!visible && playing()) pause(true);
+      if (!visible) leave();
     },
   });
-  // 捲下去看留言時，方向鍵與空白鍵要還給網頁
-  new IntersectionObserver(([entry]) => (keys.enabled = entry.intersectionRatio > 0.45), { threshold: [0, 0.45, 0.6, 1] }).observe(stage);
+
+  // ── 人還在不在 ──
+  // 捲下去看留言、打開搜尋、去別的地方打字：方向鍵與空白鍵要還給網頁，而且一還回去就要停，
+  // 不然方塊自己往下掉，回來已經輸了。兩件事用同一個判斷，不能各看各的。
+
+  const away = { scrolled: false, typing: false };
+  function leave() {
+    if (playing()) pause(true, true);
+  }
+  function attend() {
+    keys.enabled = !away.scrolled && !away.typing;
+    if (!keys.enabled) leave();
+  }
+  // 盤面上緣捲掉三成就看不到新的方塊了。頁面不長，大螢幕捲到底也還露出六七成，門檻不能更低
+  const IN_VIEW = 0.7;
+  new IntersectionObserver(
+    (entries) => {
+      away.scrolled = entries[entries.length - 1].intersectionRatio < IN_VIEW;
+      attend();
+    },
+    { threshold: [0, IN_VIEW] },
+  ).observe(stage);
+  const typesIn = (el: EventTarget | null) => el instanceof Element && !stage.contains(el) && !!el.closest('input, textarea, select, dialog, [contenteditable]');
+  document.addEventListener('focusin', (e) => {
+    away.typing = typesIn(e.target);
+    attend();
+  });
+  document.addEventListener('focusout', (e) => {
+    away.typing = typesIn(e.relatedTarget);
+    attend();
+  });
+  // 切到別的視窗，這一頁可能還看得到，但按鍵已經不進來了。機器代打時沒差，讓它繼續演
+  window.addEventListener('blur', () => auto || leave());
 
   async function keepsake() {
     if (!outcome) return 'failed' as const;
@@ -695,11 +749,12 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     g.scale(2, 2);
     const o = outcome;
     const line = o.solo ? `${o.auto ? '機器代打' : '單人'} ${o.score.toLocaleString('zh-TW')} 分` : `對手 ${NAMES[o.difficulty]}・${Math.round(o.seconds)} 秒`;
-    drawKeepsake(g, { review: o.review, focus: proof.focus, headline: { ...headline, age: 9 }, wedge: 1, arrive: 1, from: { you: layout.you, machine: layout.machine }, still: true, scale: 2 }, line);
+    drawKeepsake(g, { review: o.review, focus: proof.focus, headline: { ...headline, age: 9 }, wedge: 1, arrive: 1, from: { you: layout.you, machine: layout.machine }, still: true, scale: 2, labels: labels() }, line);
     // 手帕大小的圓形網點是照版面算的，畫完要讓主畫面重算
     forgetSprites();
-    const n = o.review.verdicts[proof.focus]?.decision.index;
-    return shareCanvas(canvas, { name: 'tetris-poster.png', text: `第 ${n} 塊，我和機器走了不同的路。\nhttps://wemee.github.io/game/tetris` });
+    const v = o.review.verdicts[proof.focus];
+    const words = !v || v.same || o.auto ? '我和機器拿到一模一樣的方塊。' : `第 ${v.decision.index} 塊，我和機器走了不同的路。`;
+    return shareCanvas(canvas, { name: 'tetris-poster.png', text: `${words}\nhttps://wemee.github.io/game/tetris/` });
   }
 
   startDemo();

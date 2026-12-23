@@ -6,7 +6,7 @@
  */
 import { ease, lerp } from '@/lib/kit/juice';
 import { CELLS, HIDDEN, type TetrisCore, type TetrominoType } from '../TetrisCore';
-import { DISPLAY, drawCell, grain, halftone, INK, LABEL, pieceCells, setBleed, type Ctx, type Theme } from './ink';
+import { DISPLAY, drawCell, grain, halftone, INK, LABEL, pieceCells, setBleed, typeFace, typeSize, type Ctx, type Theme } from './ink';
 
 export interface Box {
   x: number;
@@ -30,8 +30,14 @@ export interface Layout {
   machine: BoardBox;
   tape: Box & { slot: number; cell: number; count: number };
   hold: Box;
+  /** 紙帶旁邊「它慢幾塊」的小旗子 */
+  flag: { x: number; w: number };
   machineHold: Box | null;
   headline: Box;
+  /** 單人的分數，一定在黑底上：不跟著盤面高度走，也不碰到網點圓 */
+  score: Box;
+  /** 操作提示 */
+  tricks: Box;
   /** 黑底從哪裡開始：上緣與下緣的 x */
   split: [top: number, bottom: number];
   /** 黑底不是一條斜線切到底的時候，直接給形狀 */
@@ -56,33 +62,68 @@ export function layoutFor(width: number, height: number, { cols = 10, rows = 20,
 /** 直式還是橫式。tetris.astro 的 CSS 用同一條線（aspect-ratio 9/10） */
 export const isTall = (width: number, height: number) => width / height < 0.9;
 
+/**
+ * 橫式的基本單位，和裝字的兩個窄欄。盤面可以跟著螢幕縮，字不行：
+ * 手機橫著拿時 u 只有 14，欄寬照比例縮的話「暫放」會剩 8px。
+ */
+export function unitFor(width: number, height: number, columns: (u: number) => number) {
+  let u = Math.floor(Math.min((height - BAR - 36) / 20.5, width / 37));
+  while (u > 8 && columns(u) > width) u--;
+  return u;
+}
+const holdWidth = (u: number) => Math.max(Math.round(2.3 * u), 48);
+const flagWidth = (u: number) => Math.max(Math.round(1.55 * u), 48);
+const nameWidth = (u: number) => Math.max(Math.round(1.9 * u), 28);
+
 function wide(width: number, height: number, cols: number, rows: number, solo: boolean): Layout {
-  const u = Math.floor(Math.min((height - BAR - 36) / 20.5, width / 37));
-  const ox = Math.round((width - 37 * u) / 2);
+  const total = (u: number) => 31.25 * u + holdWidth(u) + flagWidth(u) + nameWidth(u);
+  const u = unitFor(width, height, total);
+  const ox = Math.round((width - total(u)) / 2);
   const oy = Math.round(BAR + (height - BAR - 20 * u) / 2);
-  const area = { x: ox + 9 * u, y: oy, w: 10 * u, h: 20 * u };
+  const hold = { x: ox + Math.round(6.3 * u), y: oy, w: holdWidth(u), h: holdWidth(u) };
+  const area = { x: hold.x + hold.w + Math.round(0.4 * u), y: oy, w: 10 * u, h: 20 * u };
   const you = fit(area, cols, rows);
+  const tape = { x: area.x + 11 * u, y: oy - 40, w: 3 * u, h: 20 * u + 80, slot: (20 * u) / 7, cell: Math.round(u * 0.6), count: 6 };
+  const flag = { x: tape.x + tape.w - Math.round(0.2 * u), w: flagWidth(u) };
   const m = Math.round(u * 0.79);
-  const machine = { x: ox + Math.round(24.7 * u), y: oy + Math.round(1.5 * u), w: 10 * m, h: 20 * m, cell: m };
-  const slot = (20 * u) / 7;
+  const machine = { x: flag.x + flag.w + Math.round(0.35 * u), y: oy + Math.round(1.5 * u), w: 10 * m, h: 20 * m, cell: m };
+  const machineHold = { x: machine.x + machine.w + Math.round(0.5 * u), y: machine.y, w: nameWidth(u), h: nameWidth(u) };
+  const scoreX = Math.max(tape.x + tape.w + Math.round(2.2 * u), machine.x);
+  const score = { x: scoreX, y: oy, w: width - 64 - scoreX, h: Math.max(10 * u, 186) };
+  const circle = solo ? { x: tape.x + 11.5 * u, y: oy + 18.6 * u, r: 7.8 * u } : { x: machine.x + machine.w * 0.52, y: machine.y + machine.h * 0.5, r: 8.7 * u };
+  // 字放大之後三個分數會往下長到圓的旁邊，圓就往右讓
+  if (solo && score.y + score.h > circle.y - circle.r) circle.x = Math.max(circle.x, score.x + 76 + circle.r);
+  // 紅楔子的上緣要從左欄的數字下面過，黑字才不會壓在紅底上。你占上風時它會往前刺、上緣跟著抬高，用刺到底的位置算
+  const tip: [number, number] = [machine.x - 0.6 * u, oy + 8.2 * u];
+  const left = Math.min(ox - 6 * u, -u);
+  const reach = 7 * u;
+  const push = Math.atan2(height - 3.25 * u - tip[1], tip[0] - (left + ox + 2 * u) / 2);
+  const far = [tip[0] + Math.cos(push) * reach, tip[1] - Math.sin(push) * reach];
+  const clear = hold.y + hold.h + statRows(u).bottom + u * 0.3;
+  const top = far[1] + ((clear - far[1]) * (far[0] - left)) / (far[0] - area.x);
+  // 盤面下面放不下兩排提示就移到最右邊，在暫停鈕下面
+  const below = machine.y + machine.h + Math.round(0.7 * u);
+  const aside = machineHold.x + machineHold.w + u * 0.5;
+  const tricks = height - below < 84 && width - aside > 104 ? { x: aside, y: 164, w: width - aside - 4, h: height - 164 } : { x: machine.x, y: below, w: Math.min(12 * u, width - machine.x - 12), h: height - below };
   return {
-    width, height, tall: false, u, you, machine,
-    tape: { x: ox + 20 * u, y: oy - 40, w: 3 * u, h: 20 * u + 80, slot, cell: Math.round(u * 0.6), count: 6 },
-    hold: { x: ox + Math.round(6.3 * u), y: oy, w: Math.round(2.3 * u), h: Math.round(2.3 * u) },
-    machineHold: solo ? null : { x: machine.x + machine.w + Math.round(0.5 * u), y: machine.y, w: Math.round(1.9 * u), h: Math.round(1.9 * u) },
-    headline: { x: ox + 0.7 * u, y: oy, w: 4.9 * u, h: 20 * u },
-    // 上緣要讓出導覽列的位置，那幾個字是反白的
-    split: [Math.min(ox + 24.6 * u, width - 410), ox + 18.4 * u],
-    wedge: {
-      // 再寬的螢幕，紅色都要從紙外面進來
-      base: [[Math.min(ox - 6 * u, -u), height - 11.5 * u], [ox + 2 * u, height + 5 * u]],
-      tip: [ox + 24.1 * u, oy + 8.2 * u],
-      reach: 7 * u,
-    },
-    circle: solo
-      ? { x: ox + 31.5 * u, y: oy + 18.6 * u, r: 7.8 * u }
-      : { x: machine.x + machine.w * 0.52, y: machine.y + machine.h * 0.5, r: 8.7 * u },
+    width, height, tall: false, u, you, machine, tape, hold, flag, score, tricks, circle,
+    machineHold: solo ? null : machineHold,
+    headline: { x: ox + 1.05 * u, y: oy, w: 4.9 * u, h: 20 * u },
+    // 導覽列的字是反白的，上緣要讓它整排落在黑底上（窄螢幕的導覽列比較短，讓太多會蓋到你的方塊進場的地方）
+    split: [Math.min(machine.x - 0.1 * u, width - (width < 900 ? 310 : 400)), tape.x - 1.6 * u],
+    // 再寬的螢幕，紅色都要從紙外面進來
+    wedge: { base: [[left, Math.max(height - 11.5 * u, top)], [ox + 2 * u, height + 5 * u]], tip, reach },
   };
+}
+
+/** 盤面左邊那欄的兩個數字：字多大、排在哪（從 Hold 框的下緣算） */
+function statRows(u: number) {
+  const number = Math.max(24, u * 1.5);
+  const label = typeSize(u * 0.56);
+  const first = u * 0.85 + number / 2;
+  const under = number / 2 + label * 0.75;
+  const next = under + label / 2 + u * 0.75 + number / 2;
+  return { number, label, first, under, next, bottom: first + next + under + label / 2 };
 }
 
 function tall(width: number, height: number, cols: number, rows: number, solo: boolean): Layout {
@@ -104,13 +145,21 @@ function tall(width: number, height: number, cols: number, rows: number, solo: b
   const count = 4;
   const tapeH = (solo ? area.y + area.h : machine.y - 26) - tapeTop;
   const tapeW = Math.min(side, 3.1 * u);
+  const under = area.y + area.h;
   return {
     width, height, tall: true, u, you, machine,
+    flag: { x: 0, w: 0 },
+    score: { x: width * 0.7, y: under + Math.round(0.9 * u), w: width * 0.3 - 12, h: 90 },
+    // 右邊是單人的分數，或是機器那句話：提示往左收，或往下讓
+    tricks: solo
+      ? { x: you.x, y: under + 22, w: Math.round(width * 0.66) - 8 - you.x, h: height - under - 22 }
+      : { x: you.x, y: Math.round(under + 1.1 * u + 16), w: width - 12 - you.x, h: height - under - 1.1 * u - 16 },
     tape: { x: Math.round(sideX + (side - tapeW) / 2), y: tapeTop, w: tapeW, h: tapeH, slot: tapeH / (solo ? 6 : count), cell: Math.round(u * 0.56), count: solo ? 6 : count },
     hold: { x: Math.round(sideX + (side - tapeW) / 2), y: area.y, w: tapeW, h: holdH },
     machineHold: null,
-    headline: { x: left, y: BAR, w: width - left - 104, h: head },
-    split: [width * 1.04, width * 0.56],
+    headline: { x: left, y: BAR, w: width - left - 116, h: head },
+    // 右上角的搜尋與靜音是黑字：黑底要從它們下面才開始，海報歪掉時也不能蓋到
+    split: [width * 1.14, width * (solo ? 0.48 : 0.54)],
     wedge: {
       base: [[-40, height - 190], [40, height + 60]],
       tip: [machine.x + 4, machine.y + machine.h * 0.45],
@@ -217,16 +266,24 @@ export function poly(g: Ctx, points: readonly (readonly [number, number])[], col
 }
 
 export function text(g: Ctx, s: string, x: number, y: number, size: number, color: string, font = LABEL, align: CanvasTextAlign = 'left') {
-  g.font = `${size}px ${font}`;
+  g.font = typeFace(s, size, font);
   g.textAlign = align;
   g.textBaseline = 'middle';
   g.fillStyle = color;
   g.fillText(s, x, y);
 }
 
-/** 直排，x 是中線、y 是頂端 */
-export function column(g: Ctx, s: string, x: number, y: number, size: number, color: string, font = LABEL, leading = 1.06) {
-  [...s].forEach((c, i) => text(g, c, x, y + size * (0.5 + i * leading), size, color, font, 'center'));
+/** 照實際寬度縮到放得進 max；原本就放得下就不動 */
+export function fitSize(g: Ctx, s: string, size: number, max: number, font = LABEL): number {
+  g.font = typeFace(s, size, font);
+  return Math.min(size, (typeSize(size) * max) / g.measureText(s).width);
+}
+
+/** 直排，x 是中線、y 是頂端。回傳排到哪裡 */
+export function column(g: Ctx, s: string, x: number, y: number, size: number, color: string, font = LABEL): number {
+  const step = typeSize(size) * 1.06;
+  [...s].forEach((c, i) => text(g, c, x, y + step * (i + 0.5), size, color, font, 'center'));
+  return y + step * s.length;
 }
 
 export function drawPoster(g: Ctx, l: Layout, s: Scene) {
@@ -565,16 +622,17 @@ function drawTape(g: Ctx, l: Layout, s: Scene) {
   // 機器拿到哪一塊了：慢的話停在最上面，快的話跑到下面去
   const ahead = s.machine.drawn - s.you.drawn;
   const row = Math.max(0, Math.min(tape.count - 0.3, ahead - 0.5 + (ahead > 0 ? s.tapeSlide : 0)));
-  const x = tape.x + tape.w - u * 0.2;
+  const { x, w } = l.flag;
   const y = tape.y + pad + tape.slot * row;
-  const w = u * 1.55;
-  const h = ahead === 0 ? u * 1.1 : u * 1.7;
+  const big = typeSize(u * 0.76);
+  const small = typeSize(u * 0.54);
+  const h = ahead === 0 ? big * 1.5 : (big + small) * 1.3;
   poly(g, [[x - u * 0.45, y], [x, y - h / 2], [x + w, y - h / 2], [x + w, y + h / 2], [x, y + h / 2]], INK.black);
   g.strokeStyle = INK.paper;
   g.lineWidth = 1.5;
   g.stroke();
-  text(g, '它', x + w * 0.46, y - (ahead === 0 ? 0 : u * 0.36), u * 0.8, INK.paper, LABEL, 'center');
-  if (ahead !== 0) text(g, `${ahead > 0 ? '快' : '慢'}${Math.abs(ahead)}`, x + w * 0.46, y + u * 0.44, u * 0.62, INK.paper, LABEL, 'center');
+  text(g, '它', x + w * 0.46, ahead === 0 ? y : y - small * 0.62, big, INK.paper, LABEL, 'center');
+  if (ahead !== 0) text(g, `${ahead > 0 ? '快' : '慢'}${Math.abs(ahead)}`, x + w * 0.46, y + big * 0.56, small, INK.paper, LABEL, 'center');
 }
 
 function drawHold(g: Ctx, l: Layout, s: Scene) {
@@ -586,23 +644,19 @@ function drawHold(g: Ctx, l: Layout, s: Scene) {
     drawPiece(g, s.you.hold, hold.x + hold.w / 2, hold.y + hold.h / 2, Math.round(u * (l.tall ? 0.56 : 0.48)), 'negative', s.scale);
     g.globalAlpha = 1;
   } else {
-    text(g, '暫放', hold.x + hold.w / 2, hold.y + hold.h / 2, l.tall ? 18 : u * 0.62, INK.paper, LABEL, 'center');
+    text(g, '暫放', hold.x + hold.w / 2, hold.y + hold.h / 2, l.tall ? 18 : u * 0.72, INK.paper, LABEL, 'center');
   }
   if (l.tall) return;
   // 數字疊在下面，沿著盤面左緣
   const x = hold.x + hold.w;
+  const at = statRows(u);
   const line = (label: string, value: string, y: number) => {
-    text(g, value, x, y, u * 1.5, INK.black, DISPLAY, 'right');
-    text(g, label, x, y + u * 1.15, u * 0.6, INK.black, LABEL, 'right');
+    text(g, value, x, y, fitSize(g, value, at.number, hold.w * 1.1, DISPLAY), INK.black, DISPLAY, 'right');
+    text(g, label, x, y + at.under, at.label, INK.black, LABEL, 'right');
   };
-  const y = hold.y + hold.h + u * 1.6;
-  if (s.machine) {
-    line('送出幾行', String(s.sent), y);
-    line('速度', String(s.level), y + u * 3.1);
-  } else {
-    line('行', String(s.you.lines), y);
-    line('速度', String(s.level), y + u * 3.1);
-  }
+  const y = hold.y + hold.h + at.first;
+  line(!s.machine ? '行' : hold.w < at.label * 4 ? '送出' : '送出幾行', String(s.machine ? s.sent : s.you.lines), y);
+  line('速度', String(s.level), y + at.next);
 }
 
 function drawMachineSide(g: Ctx, l: Layout, s: Scene) {
@@ -619,28 +673,41 @@ function drawMachineSide(g: Ctx, l: Layout, s: Scene) {
   }
   if (s.machine!.hold) drawPiece(g, s.machine!.hold, h.x + h.w / 2, h.y + h.h / 2, Math.round(u * 0.4), 'paper', s.scale);
   const x = h.x + h.w / 2;
-  column(g, '機器', x, h.y + h.h + u * 0.7, u * 1.9, INK.paper, DISPLAY);
-  column(g, s.machineName, x, h.y + h.h + u * 5.1, u * 1.05, INK.paper, LABEL);
-  if (s.machineNote) column(g, s.machineNote, x, h.y + h.h + u * 7.9, u * 0.86, INK.paper, LABEL);
+  let y = column(g, '機器', x, h.y + h.h + u * 0.7, u * 1.9, INK.paper, DISPLAY);
+  y = column(g, s.machineName, x, y + u * 0.4, u * 1.05, INK.paper, LABEL);
+  if (s.machineNote) column(g, s.machineNote, x, y + u * 0.6, u * 0.86, INK.paper, LABEL);
 }
 
 function drawSoloSide(g: Ctx, l: Layout, solo: NonNullable<Scene['solo']>) {
-  const { u } = l;
+  const { u, score: box } = l;
   const top = Math.max(solo.best, solo.auto ? 0 : solo.score);
-  const rows = ([['分數', solo.score], ['最高', top], ['四行幾次', solo.fours]] as const).filter(([, n], i) => i !== 1 || n > 0);
+  const put = (n: number, x: number, y: number, size: number, align: CanvasTextAlign) => {
+    const s = n.toLocaleString('zh-TW');
+    text(g, s, x, y, fitSize(g, s, size, box.w, DISPLAY), INK.paper, DISPLAY, align);
+  };
   if (l.tall) {
-    const y = l.you.y + l.you.h + u * 1.5;
-    text(g, '分數', l.width - 14, y, 16, INK.paper, LABEL, 'right');
-    text(g, solo.score.toLocaleString('zh-TW'), l.width - 14, y + 28, 25, INK.paper, DISPLAY, 'right');
-    if (top) text(g, `最高 ${top.toLocaleString('zh-TW')}`, l.width - 14, y + 58, 16, INK.paper, LABEL, 'right');
+    const x = box.x + box.w;
+    text(g, '分數', x, box.y + 10, 16, INK.paper, LABEL, 'right');
+    put(solo.score, x, box.y + 38, 25, 'right');
+    if (top) text(g, `最高 ${top.toLocaleString('zh-TW')}`, x, box.y + 68, 16, INK.paper, LABEL, 'right');
     return;
   }
-  const x = l.tape.x + l.tape.w + u * 2.2;
+  const rows = ([['分數', solo.score], ['最高', top], ['四行幾次', solo.fours]] as const).filter(([, n], i) => i !== 1 || n > 0);
+  const step = box.h / 3;
   rows.forEach(([label, value], i) => {
-    const y = l.you.y + l.u * (0.6 + i * 3.1);
-    text(g, label, x, y, u * 0.8, INK.paper);
-    text(g, value.toLocaleString('zh-TW'), x, y + u * 1.3, u * (i === 0 ? 1.7 : 1.35), INK.paper, DISPLAY);
+    const y = box.y + step * i;
+    const size = Math.max(24, u * (i === 0 ? 1.6 : 1.3));
+    const name = typeSize(u * 0.72);
+    text(g, label, box.x, y + name * 0.6, name, INK.paper);
+    put(value, box.x, y + name * 1.35 + size / 2, size, 'left');
   });
+}
+
+/** 從這裡開始畫的東西都不准蓋到你的盤面 */
+function keepOff(g: Ctx, l: Layout) {
+  g.beginPath();
+  g.rect(l.you.x + l.you.w + Math.max(2, l.you.cell * 0.17), -l.height, l.width * 2, l.height * 3);
+  g.clip();
 }
 
 // ── 飛過去的垃圾 ──
@@ -650,16 +717,20 @@ function drawFlights(g: Ctx, l: Layout, s: Scene) {
     const a = f.from === 'you' ? l.you : l.machine;
     const b = f.from === 'you' ? l.machine : l.you;
     const t = ease.inQuad(f.t);
+    // 飛過來的疊到你盤面右邊那一條刻度上，不從盤面上飛過去：你的方塊還在掉
+    const gauge = f.from === 'machine';
+    g.save();
+    if (gauge) keepOff(g, l);
     const x0 = a.x + a.w / 2;
     const y0 = a.y + a.h * 0.72;
-    const x1 = b.x + b.w / 2;
-    const y1 = b.y + b.h * 0.9;
+    const x1 = gauge ? b.x + b.w + b.cell * 0.5 : b.x + b.w / 2;
     for (let i = 0; i < f.rows; i++) {
       const lag = Math.max(0, Math.min(1, t * 1.25 - i * 0.05));
       if (lag <= 0 || lag >= 1) continue;
       const x = lerp(x0, x1, lag);
-      const y = lerp(y0, y1, lag) - Math.sin(lag * Math.PI) * l.u * (l.tall ? 3 : 4.5) + i * a.cell * 0.7;
-      const w = lerp(a.w, b.w, lag) * lerp(0.9, 0.7, Math.sin(lag * Math.PI));
+      const y1 = gauge ? b.y + b.h - (i + 0.5) * b.cell : b.y + b.h * 0.9;
+      const y = lerp(y0, y1, lag) - Math.sin(lag * Math.PI) * l.u * (l.tall ? 3 : 4.5) + i * a.cell * 0.7 * (gauge ? 1 - lag : 1);
+      const w = lerp(a.w, gauge ? b.cell * 0.34 : b.w, lag) * lerp(0.9, 0.7, Math.sin(lag * Math.PI));
       g.save();
       g.translate(x, y);
       g.rotate(lerp(0, f.from === 'you' ? 0.5 : -0.5, Math.sin(lag * Math.PI)));
@@ -673,6 +744,7 @@ function drawFlights(g: Ctx, l: Layout, s: Scene) {
       }
       g.restore();
     }
+    g.restore();
   }
 }
 
@@ -730,19 +802,30 @@ export function drawHeadline(g: Ctx, l: Layout, s: Pick<Scene, 'headline' | 'sti
   g.restore();
 }
 
-/** 消四行：一個字蓋過整張海報，拍上去、停一下、再從盤面後面掉下去 */
+/**
+ * 消四行：一個字拍上去、停一下、再從盤面後面掉下去。你的蓋過整張海報（那時你的盤面正停著消行）；
+ * 機器的只壓在它自己那邊，因為你的方塊還在掉，溝被遮住半秒就會放錯。
+ */
+export function fourFor(l: Layout, side: 'you' | 'machine') {
+  const b = side === 'you' ? l.you : l.machine;
+  if (side === 'machine') return { x: b.x + b.w / 2, y: b.y + b.h * 0.46, size: b.h * 0.64 };
+  return l.tall
+    ? { x: lerp(b.x + b.w / 2, l.width / 2, 0.6), y: b.y + b.h * 0.45, size: l.width * 0.92 }
+    : { x: lerp(b.x + b.w / 2, l.width / 2, 0.42), y: l.height * 0.54, size: l.height * 0.84 };
+}
+
 function drawFour(g: Ctx, l: Layout, s: Scene, pass: 'over' | 'under') {
   const { side, age } = s.four!;
   const over = age < 0.62;
   if (over !== (pass === 'over')) return;
-  const b = side === 'you' ? l.you : l.machine;
-  const x = lerp(b.x + b.w / 2, l.width / 2, l.tall ? 0.6 : 0.42);
+  const { x, y, size } = fourFor(l, side);
   const sink = Math.max(0, age - 0.62);
-  const y = (l.tall ? b.y + b.h * 0.45 : l.height * 0.54) + (s.still ? 0 : (sink * sink - sink * 0.12) * l.height * 2.6);
-  const size = (l.tall ? l.width * 0.92 : l.height * 0.84) * (side === 'you' ? 1 : l.tall ? 0.5 : 0.62);
+  const fall = s.still ? 0 : (sink * sink - sink * 0.12) * l.height * 2.6;
   const slam = s.still ? 1 : ease.outExpo(Math.min(1, age / 0.13));
   g.save();
-  g.translate(x, y);
+  // 剛拍下來時放得很大，也不能過界
+  if (side === 'machine') keepOff(g, l);
+  g.translate(x, y + fall);
   g.rotate((side === 'you' ? -9 - sink * 26 : 8 + sink * 26) * RAD);
   g.scale(lerp(1.9, 1, slam), lerp(1.9, 1, slam));
   g.globalAlpha = s.still ? Math.max(0, 1 - sink * 2) : Math.min(1, slam * 1.2);
@@ -754,4 +837,3 @@ function drawFour(g: Ctx, l: Layout, s: Scene, pass: 'over' | 'under') {
   text(g, '四', 0, 0, size, side === 'you' ? INK.red : INK.paper, DISPLAY, 'center');
   g.restore();
 }
-

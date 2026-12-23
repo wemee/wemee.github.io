@@ -3,12 +3,14 @@
  */
 import { lerp } from '@/lib/kit/juice';
 import { HIDDEN, type Cell, type Point, type TetrominoType } from '../TetrisCore';
-import { drawCell, DISPLAY, INK, LABEL, pieceCells, type Ctx, type Theme } from './ink';
-import { BAR, drawBackdrop, drawGrain, drawHeadline, drawPiece, inkOf, isTall, poly, text, type BoardBox, type Box, type Headline, type Layout } from './poster';
+import { drawCell, DISPLAY, INK, LABEL, pieceCells, SMALLEST, typeFace, typeSize, type Ctx, type Theme } from './ink';
+import { BAR, drawBackdrop, drawGrain, drawHeadline, drawPiece, fitSize, inkOf, isTall, poly, text, unitFor, type BoardBox, type Box, type Headline, type Layout } from './poster';
 import type { Review } from './review';
 
 export interface ProofLayout extends Layout {
   labels: number;
+  /** 兩個盤面中間的「第幾塊」。直式沒有這一欄，寫在紙條上 */
+  number: Box | null;
   /** 一句話的紙條，中心點 */
   strip: { x: number; y: number; size: number; max: number };
   timeline: Box;
@@ -27,6 +29,8 @@ export interface Proof {
   from: { you: BoardBox; machine: BoardBox };
   still: boolean;
   scale: number;
+  /** 兩個盤面上面的字。預設是你和它；機器代打時兩邊都是它 */
+  labels?: readonly [string, string];
 }
 
 export function proofLayoutFor(width: number, height: number, cols = 10, rows = 20): ProofLayout {
@@ -40,27 +44,41 @@ function boards(cols: number, rows: number, w: number, h: number, left: number, 
 }
 
 function wide(width: number, height: number, cols: number, rows: number): ProofLayout {
-  const u = Math.floor(Math.min((height - BAR - 36) / 20.5, width / 37));
-  const ox = Math.round((width - 37 * u) / 2);
+  // 兩個盤面中間要塞得下「第幾塊」
+  const middle = (u: number) => Math.max(Math.round(4.1 * u), 68);
+  const total = (u: number) => 32.9 * u + middle(u);
+  const u = unitFor(width, height, total);
+  const ox = Math.round((width - total(u)) / 2);
   const oy = Math.round(BAR + (height - BAR - 20 * u) / 2);
-  const pair = boards(cols, rows, 7.4 * u, 14.4 * u, ox + 8.6 * u, ox + 19.4 * u, oy + 1.4 * u);
+  const left = ox + 8 * u;
+  const right = left + 7.4 * u + middle(u);
+  const pair = boards(cols, rows, 7.4 * u, 14.4 * u, left, right, oy + 1.4 * u);
+  // 單人的矮盤面靠下，貼著底下的紙條；標籤與「第幾塊」跟著盤面走
+  for (const b of [pair.you, pair.machine]) b.y = Math.round(oy + 15.8 * u - b.h);
   const none = { x: 0, y: 0, w: 0, h: 0 };
+  const strip = { x: left, w: right + 7.4 * u - left };
+  const panel = right + 9 * u;
+  // 手機橫拿時右邊窄，按鈕改從暫停與靜音的下面開始，才能用到整個寬度（和 CSS 的 max-height: 520px 同一條線）
+  const short = height <= 520;
+  // 黑底的左緣，標籤和它之間要留得出邊
+  const black = pair.machine.x - Math.max(6, 0.35 * u);
   return {
     width, height, tall: false, u, ...pair,
-    tape: { ...none, slot: 1, cell: 1, count: 0 }, hold: none, machineHold: null,
-    headline: { x: ox + 0.7 * u, y: oy, w: 4.9 * u, h: 20 * u },
+    tape: { ...none, slot: 1, cell: 1, count: 0 }, hold: none, flag: none, machineHold: null, score: none, tricks: none,
+    headline: { x: ox + 1.05 * u, y: oy, w: 4.9 * u, h: 20 * u },
     split: [0, 0],
     // 折一下：上面的標籤和下面的盤面都要落在黑底上，中間「第幾塊」要落在紙上
     black: [
-      [ox + 21 * u, -200], [width + 200, -200], [width + 200, height + 200], [ox + 15.4 * u, height + 200],
-      [pair.machine.x - 4, oy + 14 * u], [pair.machine.x - 4, oy - 0.5 * u],
+      [right + 1.6 * u, -200], [width + 200, -200], [width + 200, height + 200], [right - 4 * u, height + 200],
+      [black, oy + 14 * u], [black, oy - 0.5 * u],
     ],
-    wedge: { base: [[Math.min(ox - 6 * u, -u), height - 11.5 * u], [ox + 2 * u, height + 5 * u]], tip: [ox + 18.4 * u, oy + 11.2 * u], reach: 5 * u },
-    circle: { x: ox + 35.5 * u, y: height + 0.5 * u, r: 7 * u },
-    labels: oy + 0.4 * u,
-    strip: { x: ox + 17.7 * u, y: oy + 16.9 * u, size: u * 0.92, max: 17.6 * u },
-    timeline: { x: ox + 8.6 * u, y: oy + 18.1 * u, w: 18.2 * u, h: 2.1 * u },
-    panel: { x: ox + 28.4 * u, y: oy, w: Math.max(8 * u, Math.min(270, width - ox - 28.4 * u - 64)), h: 20 * u },
+    number: { x: pair.you.x + pair.you.w, y: pair.you.y, w: black - pair.you.x - pair.you.w, h: pair.you.h },
+    wedge: { base: [[Math.min(ox - 6 * u, -u), height - 11.5 * u], [ox + 2 * u, height + 5 * u]], tip: [right - u, oy + 11.2 * u], reach: 5 * u },
+    circle: { x: panel + 7 * u, y: height + 0.5 * u, r: 7 * u },
+    labels: pair.you.y - u,
+    strip: { x: strip.x + strip.w / 2, y: oy + 16.9 * u, size: u * 0.92, max: Math.max(strip.w, 2 * (panel - 10 - strip.x) - strip.w) },
+    timeline: { x: strip.x, y: oy + 18.1 * u, w: strip.w, h: 2.1 * u },
+    panel: short ? { x: panel, y: 162, w: width - panel - 10, h: height - 162 } : { x: panel, y: oy, w: Math.max(8 * u, Math.min(270, width - panel - 64)), h: 20 * u },
   };
 }
 
@@ -76,10 +94,10 @@ function tall(width: number, height: number, cols: number, rows: number): ProofL
   const mid = width / 2;
   return {
     width, height, tall: true, u, ...pair,
-    tape: { ...none, slot: 1, cell: 1, count: 0 }, hold: none, machineHold: null,
+    tape: { ...none, slot: 1, cell: 1, count: 0 }, hold: none, flag: none, machineHold: null, score: none, tricks: none, number: null,
     headline: { x: 12, y: BAR, w: width - 24 - 92, h: 64 },
     split: [mid, mid],
-    black: [[mid + 10, top - 34], [width + 60, top - 62], [width + 60, height + 60], [mid - 34, height + 60]],
+    black: [[mid + 10, top - 34], [width + 60, top - 42], [width + 60, height + 60], [mid - 34, height + 60]],
     wedge: { base: [[-40, bottom - 40], [30, height + 40]], tip: [mid + 6, top + pair.you.h * 0.62], reach: 60 },
     circle: { x: pair.machine.x + pair.machine.w / 2, y: top + pair.you.h * 0.64, r: pair.you.h * 0.55 },
     labels: top - 15,
@@ -111,35 +129,52 @@ export function drawProof(g: Ctx, l: ProofLayout, p: Proof) {
 
   const { u } = l;
   g.globalAlpha = p.arrive;
+  const [yours, theirs] = p.labels ?? ['你放這裡', '它會放這裡'];
   const label = l.tall ? 17 : u * 0.95;
-  text(g, '你放這裡', l.you.x, l.labels, label, INK.black);
-  text(g, '它會放這裡', l.machine.x, l.labels, label, INK.paper);
+  text(g, yours, l.you.x, l.labels, label, INK.black);
+  text(g, theirs, l.machine.x, l.labels, label, INK.paper);
 
-  if (!l.tall) {
-    const x = (l.you.x + l.you.w + l.machine.x) / 2;
-    const y = l.you.y;
-    text(g, '第', x, y + u * 0.7, u * 1.1, INK.black, DISPLAY, 'center');
+  if (l.number) {
+    const { x: left, y, w } = l.number;
+    const x = left + w / 2;
+    // 數字照實際寬度縮，兩邊至少各留半格，不會黏到框
+    const room = w - Math.max(14, l.you.cell * 1.4);
     const n = String(decision.index);
-    text(g, n, x, y + u * 2.6, u * (n.length > 2 ? 1.5 : 2.2), INK.black, DISPLAY, 'center');
-    text(g, '塊', x, y + u * 4.4, u * 1.1, INK.black, DISPLAY, 'center');
-    drawPiece(g, decision.current, x, y + u * 6.6, Math.round(u * 0.5), 'paper', p.scale);
+    const word = Math.max(18, u * 1.1);
+    const size = fitSize(g, n, Math.max(30, u * 2.4), room, DISPLAY);
+    let at = y + word * 0.6;
+    text(g, '第', x, at, word, INK.black, DISPLAY, 'center');
+    text(g, n, x, (at += word * 0.65 + size * 0.55), size, INK.black, DISPLAY, 'center');
+    text(g, '塊', x, (at += word * 0.65 + size * 0.55), word, INK.black, DISPLAY, 'center');
+    drawPiece(g, decision.current, x, at + word * 0.6 + u * 1.4, Math.round(Math.min(u * 0.5, room / 4)), 'paper', p.scale);
   }
 
-  // 剪下來貼上去的紙條
+  // 剪下來貼上去的紙條。太長先縮，縮到看不清楚就從逗號折成兩行
   const line = l.tall ? `第${decision.index}塊　${why}` : why;
   g.save();
   g.translate(l.strip.x, l.strip.y);
   g.rotate(-0.018);
-  let size = l.strip.size;
-  g.font = `${size}px ${LABEL}`;
-  const natural = g.measureText(line).width;
-  if (natural + size * 1.6 > l.strip.max) size *= l.strip.max / (natural + size * 1.6);
-  g.font = `${size}px ${LABEL}`;
-  const w = g.measureText(line).width + size * 1.6;
-  const h = size * 1.75;
+  const widest = (lines: string[], size: number) => {
+    g.font = typeFace(line, size, LABEL);
+    return Math.max(...lines.map((s) => g.measureText(s).width)) + typeSize(size) * 1.4;
+  };
+  // 一格一格縮而不是照比例算：縮過 24px 會換成比較寬的小字
+  const fit = (lines: string[]) => {
+    for (let size = Math.max(SMALLEST, l.strip.size); size >= SMALLEST; size--) if (widest(lines, size) <= l.strip.max) return size;
+    return 0;
+  };
+  let lines = [line];
+  let size = fit(lines);
+  if (!size && line.includes('，')) {
+    lines = line.split(/(?<=，)/);
+    size = fit(lines);
+  }
+  size ||= SMALLEST;
+  const w = widest(lines, size);
+  const h = typeSize(size) * (0.55 + 1.2 * lines.length);
   poly(g, [[-w / 2 + 5, -h / 2 + 6], [w / 2 + 6, -h / 2 + 5], [w / 2 + 4, h / 2 + 6], [-w / 2 + 6, h / 2 + 5]], INK.red);
   poly(g, [[-w / 2, -h / 2 + 2], [w / 2 + 2, -h / 2], [w / 2 - 2, h / 2], [-w / 2 + 3, h / 2 + 1]], INK.sheet);
-  text(g, line, 0, size * 0.03, size, INK.black, LABEL, 'center');
+  lines.forEach((s, i) => text(g, s, 0, size * (0.03 + 1.2 * (i - (lines.length - 1) / 2)), size, INK.black, LABEL, 'center'));
   g.restore();
 
   drawTimeline(g, l, p);

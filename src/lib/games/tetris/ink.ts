@@ -14,6 +14,15 @@ export const INK = { paper: '#ebdfc3', sheet: '#f6eed9', black: '#1a1613', red: 
 // 標籤用 WDXLLubrifontTC-Regular.ttf。缺字會退回系統字體，tetris.test.ts 會擋下來。
 export const DISPLAY = "'Tetris Poster', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
 export const LABEL = "'Tetris Label', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+const PLAIN = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+
+/** 畫面上最小的字 */
+export const SMALLEST = 16;
+/** 上面兩套海報字的筆畫都很粗，比這個小就糊成一塊（慢、鏽、暫），改用系統黑體 */
+export const POSTER_FROM = 28;
+export const typeSize = (size: number) => Math.max(SMALLEST, size);
+export const typeFace = (s: string, size: number, font: string) =>
+  size >= POSTER_FROM || /^[\d,]+$/.test(s) ? `${typeSize(size)}px ${font}` : `700 ${typeSize(size)}px ${PLAIN}`;
 
 export function layer(width: number, height: number): [HTMLCanvasElement, Ctx] {
   const canvas = document.createElement('canvas');
