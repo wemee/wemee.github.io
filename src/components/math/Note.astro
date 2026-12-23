@@ -1,0 +1,19 @@
+---
+/**
+ * 紙邊筆記。還沒輪到時只看得到鉛筆寫的 hint（告訴你要做什麼它才會出現），
+ * 程式叫 reveal('id') 才用藍墨水寫出來。不給 id 就是一開始就在。
+ *
+ *   <Note id="moved" hint="拉一下紅箭頭">矩陣的第一欄，就是紅箭頭的落點。</Note>
+ */
+interface Props {
+  id?: string;
+  hint?: string;
+  pen?: 'ink' | 'red' | 'pencil';
+}
+const { id, hint, pen = 'ink' } = Astro.props;
+if (id && !hint) throw new Error(`<Note id="${id}"> 要有 hint，不然還沒出現的時候沒人知道要做什麼`);
+---
+<div class:list={['note', pen, { shown: !id }]} data-note={id}>
+  {id && <button type="button" class="note-hint"><span>{hint}</span></button>}
+  <div class="note-ink"><slot /></div>
+</div>

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { createRng } from '@/lib/kit';
+import type { Pt } from '../paper/pen';
+import { FULL, Rolls, SUMS, combos, layout, remark, ways } from './dice';
+import { START, browAt, gripOf, hairAt, mouthAt, pull, type Part } from './faceCurves';
+import { WHO, ZOOM_MAX, f, rel, slopeAt, zoomRate } from './flat';
+import { times } from './flatMount';
+import { pairs, sentence } from './timesTable';
+import { det, springStep, stateOf, type Tip } from './warp';
+
+describe('用函數畫的臉', () => {
+  it('抓點真的在那條函數上，拉完也還在', () => {
+    const on: Record<Part, (l: typeof START, p: Pt) => number> = {
+      mouth: (l, [x, y]) => mouthAt(l, x) - y,
+      brow: (l, [x, y]) => browAt(l, x) - y,
+      hair: (l, [x, y]) => hairAt(l, x) - y,
+      eye: (l, [x, y]) => Math.hypot(x + 1.7, y - 0.7) - l.r,
+    };
+    const r = createRng(5);
+    for (const part of Object.keys(gripOf) as Part[]) {
+      for (let i = 0; i < 60; i++) {
+        const look = pull[part](START, [r.range(-6, 6), r.range(-6, 8)]);
+        expect(on[part](look, gripOf[part](look))).toBeCloseTo(0, 9);
+      }
+    }
+  });
+  it('在拉得動的範圍裡，手拉到哪點就到哪', () => {
+    const look = pull.mouth(START, [1.95, -1.4]);
+    expect(gripOf.mouth(look)[1]).toBeCloseTo(-1.4, 9);
+    const hair = pull.hair(START, [0.7, 5.6]);
+    expect(gripOf.hair(hair)[0]).toBeCloseTo(0.7, 9);
+    expect(gripOf.hair(hair)[1]).toBeCloseTo(5.6, 9);
+  });
+});
+
+describe('九九乘法表', () => {
+  it('24 有四種寫法，都在表裡', () => {
+    expect(pairs(24)).toEqual([[3, 8], [4, 6], [6, 4], [8, 3]]);
+    expect(pairs(49)).toEqual([[7, 7]]);
+  });
+  it('講的數字是對的', () => {
+    expect(sentence(6, 4)).toBe('長 6、寬 4，要鋪 24 格，換個方向鋪也一樣。24 還躲在 3×8、8×3。');
+    expect(sentence(7, 7)).toBe('長 7、寬 7，要鋪 49 格。');
+    expect(sentence(1, 4)).toContain('2×2');
+  });
+});
+
+describe('被拉歪的簿子', () => {
+  it('面積、翻面、壓扁', () => {
+    expect(det([1, 0], [0.6, 1])).toBe(1);
+    expect(stateOf([1, 0], [0, 1])).toBe('rest');
+    expect(stateOf([1, 0], [0.6, 1])).toBe('same');
+    expect(stateOf([-0.6, 0.1], [0, 1])).toBe('flipped');
+    expect(stateOf([1, 0.3], [0.9, 0.28])).toBe('flat');
+    expect(stateOf([1.4, 0], [0, 1])).toBe('bigger');
+  });
+  it('放手會彈過頭再停回原位', () => {
+    const tip: Tip = { at: [0.2, 0.3], v: [0, 0] };
+    let over = 0;
+    for (let i = 0; i < 60 * 4; i++) {
+      springStep(tip, [0, 1], 1 / 60);
+      over = Math.max(over, tip.at[1]);
+    }
+    expect(over).toBeGreaterThan(1.2);
+    expect(tip.at[0]).toBeCloseTo(0, 2);
+    expect(tip.at[1]).toBeCloseTo(1, 2);
+  });
+});
+
+describe('一直放大', () => {
+  it('斜率和真的曲線對得起來', () => {
+    for (let x = -6; x <= 6; x += 0.37) expect(slopeAt(x)).toBeCloseTo((f(x + 1e-5) - f(x - 1e-5)) / 2e-5, 6);
+  });
+  it('換成展開式的那一刻，畫面不會跳', () => {
+    for (const x of [-3.1, 0.4, 1.9]) for (const u of [-6, 2, 6]) expect(Math.abs(rel(x, u, 300) - rel(x, u, 300.001))).toBeLessThan(0.01);
+  });
+  it('小人說平的時候，畫面上真的看不出彎：偏離切線不到 1%', () => {
+    for (const x of [-2.2, 1.9, 3.6]) for (const { zoom } of WHO) for (const u of [-6, 6]) expect(Math.abs(rel(x, u, zoom) - slopeAt(x) * u)).toBeLessThan(0.13);
+  });
+  it('按住不放，十秒內會依序遇到人、螞蟻、細菌', () => {
+    let [z, t] = [1, 0];
+    const met: number[] = [];
+    while (z < ZOOM_MAX && t < 20) {
+      z *= Math.exp(zoomRate(z) / 60);
+      t += 1 / 60;
+      WHO.forEach((c, i) => z >= c.zoom && !met.includes(i) && met.push(i));
+    }
+    expect(met).toEqual([0, 1, 2]);
+    expect(t).toBeLessThan(10);
+  });
+  it('倍數的寫法', () => expect([times(1.2), times(1240), times(15000), times(260000)]).toEqual(['1', '1,240', '1.5 萬', '26 萬']));
+});
+
+describe('骰子山', () => {
+  const rolls = (seed: number, n: number) => {
+    const rng = createRng(seed);
+    const r = new Rolls(() => rng.int(1, 6));
+    for (let i = 0; i < n; i++) r.roll();
+    return r;
+  };
+  it('36 種丟法一個不漏', () => {
+    expect(SUMS.reduce((a, s) => a + ways(s), 0)).toBe(36);
+    for (const s of SUMS) {
+      expect(combos(s)).toHaveLength(ways(s));
+      expect(combos(s).every(([a, b]) => a + b === s)).toBe(true);
+    }
+  });
+  it('疊起來的就是丟過的，一對不多一對不少', () => {
+    const r = rolls(1, 500);
+    expect([...r.piles.values()].reduce((a, p) => a + p.length, 0)).toBe(500);
+    r.piles.forEach((pile, sum) => expect(pile.every(([a, b]) => a + b === sum)).toBe(true));
+  });
+  it('丟滿一桌，山和算的差不多（卡方檢定，十次最多一次超過 5% 門檻）', () => {
+    let odd = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = rolls(seed, FULL);
+      const chi = SUMS.reduce((a, s) => a + (r.piles.get(s)!.length - (FULL * ways(s)) / 36) ** 2 / ((FULL * ways(s)) / 36), 0);
+      if (chi > 18.31) odd++;
+    }
+    expect(odd).toBeLessThanOrEqual(1);
+  });
+  it('骰子沒有記憶：連續三次同點之後，下一次同點的機率沒有變', () => {
+    const rng = createRng(9);
+    const r = new Rolls(() => rng.int(1, 6));
+    let [after, again] = [0, 0];
+    for (let i = 0; i < 400000; i++) {
+      const armed = r.streak >= 3 && r.last[0] + r.last[1] === 7;
+      r.roll();
+      if (!armed) continue;
+      after++;
+      if (r.last[0] + r.last[1] === 7) again++;
+    }
+    expect(after).toBeGreaterThan(1500);
+    expect(Math.abs(again / after - 1 / 6)).toBeLessThan(0.03);
+  });
+  it('旁白說的和桌上看到的一樣', () => {
+    const r = new Rolls(() => 3);
+    expect(remark(r)).toContain('你猜');
+    r.roll(); r.roll(); r.roll();
+    expect(remark(r)).toBe('連續 3 次 6。下一次還是 6 的機率，一樣是 5/36。');
+    r.clear();
+    expect(r.count).toBe(0);
+  });
+  it('疊再高也不會超出畫面', () => {
+    for (const n of [1, 40, 900]) {
+      const m = layout(390, 480, n);
+      expect(m.y(n - 1) - m.size / 2).toBeGreaterThan(90);
+    }
+  });
+});

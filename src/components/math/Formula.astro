@@ -1,0 +1,50 @@
+---
+/**
+ * 公式。每一項用 \p{名字}{…} 包起來，滑過、focus、點到都會和圖上同名的筆畫一起亮，
+ * 底下的紅筆字就寫 parts 裡的說明。建置時就排好版，前端沒有 KaTeX。
+ *
+ *   <Formula
+ *     tex="\p{m}{m} = \frac{\p{dy}{f(x+h)-f(x)}}{\p{h}{h}}"
+ *     parts={{ m: '割線的斜率', dy: '往上爬了多少', h: '往右走了多少' }}
+ *     say="m 等於 f(x+h) 減 f(x)，再除以 h"
+ *   />
+ */
+import katex from 'katex';
+
+interface Props {
+  tex: string;
+  /** 每一項的白話。沒寫到的項照樣會亮，只是沒有說明 */
+  parts?: Record<string, string>;
+  /** 整條公式用嘴巴唸出來，給報讀軟體 */
+  say: string;
+  /** 沒有任何一項亮著時，底下寫什麼 */
+  idle?: string;
+  size?: 'm' | 'l';
+}
+const { tex, parts = {}, say, idle = '點公式裡的任何一項，看圖上是哪裡', size = 'l' } = Astro.props;
+
+const used = [...tex.matchAll(/\\p\{([^}]*)\}/g)].map((m) => m[1]);
+const extra = Object.keys(parts).filter((p) => !used.includes(p));
+if (extra.length) throw new Error(`<Formula> 的 parts 有公式裡沒用到的名字：${extra.join('、')}（${Astro.url.pathname}）`);
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const html = katex
+  .renderToString(tex, {
+    displayMode: true,
+    output: 'html',
+    throwOnError: true,
+    strict: false,
+    trust: ({ command }) => command === '\\htmlData',
+    macros: { '\\p': '\\htmlData{part=#1}{#2}' },
+  })
+  // KaTeX 把整段標成 aria-hidden，可是裡面的項目要能 focus
+  .replace('aria-hidden="true"', '')
+  .replace(/data-part="([^"]*)"/g, (_, p) => `data-part="${p}" role="button" tabindex="0" aria-label="${esc(parts[p] ?? p)}"`);
+---
+<figure class:list={['formula', size]} role="group" aria-label={say}>
+  <div class="formula-tex" set:html={html} />
+  <figcaption>
+    <span class="idle">{idle}</span>
+    {used.filter((p, i) => parts[p] && used.indexOf(p) === i).map((p) => <span data-part={p} class="gloss">{parts[p]}</span>)}
+  </figcaption>
+</figure>

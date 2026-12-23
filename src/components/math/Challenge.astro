@@ -1,0 +1,31 @@
+---
+/**
+ * 一題挑戰。goals 是要打勾的小題，全部打勾就蓋「甲上」；只有一件事要做就不用給 goals，
+ * 做到時叫 quiz().pass()。印章記在哪件作品上由網址決定，不必自己寫。
+ */
+import { workByPath } from '@/data/works';
+
+interface Props {
+  goals?: string[];
+  title?: string;
+  /** 只有 works.ts 裡查不到這個網址時才需要 */
+  workId?: string;
+}
+const { goals = [], title = '換你', workId = workByPath(Astro.url.pathname)?.id } = Astro.props;
+if (!workId) throw new Error(`works.ts 裡沒有 ${Astro.url.pathname}，<Challenge> 不知道印章要記給誰`);
+---
+<section class="quiz" data-quiz={workId}>
+  <h2>{title}</h2>
+  <div class="quiz-q"><slot /></div>
+  {goals.length > 0 && (
+    <ol>
+      {goals.map((g) => (
+        <li data-goal>
+          <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M5 18 C9 21 12 26 14 30 C19 18 27 8 37 3" pathLength="1" /></svg>
+          <span>{g}</span><span class="sr"></span>
+        </li>
+      ))}
+    </ol>
+  )}
+  <p class="quiz-say" role="status"></p>
+</section>

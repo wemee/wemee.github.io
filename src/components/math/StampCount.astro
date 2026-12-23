@@ -1,0 +1,22 @@
+---
+/** 「蓋了 3 個甲上，還有 19 個」。ids 是要算進去的作品；數字由瀏覽器裡的紀錄決定 */
+interface Props {
+  ids: string[];
+}
+const { ids } = Astro.props;
+---
+<p class="stamp-count" data-ids={ids.join(' ')} data-total={ids.length}></p>
+
+<style>
+  p { min-height: 1.6em; font: 20px/1.6 var(--hand); color: var(--red-text); }
+</style>
+
+<script>
+  import { stamps } from '@/lib/math/paper';
+  for (const el of document.querySelectorAll<HTMLElement>('.stamp-count')) {
+    const have = stamps();
+    const total = Number(el.dataset.total);
+    const n = el.dataset.ids!.split(' ').filter((id) => id in have).length;
+    el.textContent = n === 0 ? '每一課有一題，做出來就蓋「甲上」。' : n < total ? `蓋了 ${n} 個甲上，還有 ${total - n} 個。` : `${total} 個甲上，全部寫完了。你可以去玩了。`;
+  }
+</script>

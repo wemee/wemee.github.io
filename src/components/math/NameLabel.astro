@@ -1,0 +1,42 @@
+---
+/** 作業簿封面的姓名條。full 是四欄都有（/math/），不然只有姓名 */
+interface Props {
+  full?: boolean;
+}
+const { full = false } = Astro.props;
+---
+<div class:list={['label', { full }]}>
+  {full && (
+    <Fragment>
+      <label class="school"><input data-field="school" maxlength="12" autocomplete="off" aria-label="校名" /><span>國民小學</span></label>
+      <label><input data-field="class" maxlength="5" autocomplete="off" aria-label="班級" /><span>班</span></label>
+      <label><span>座號</span><input data-field="no" maxlength="3" inputmode="numeric" autocomplete="off" aria-label="座號" /></label>
+    </Fragment>
+  )}
+  <label class="wide name"><span>姓名</span><input data-field="name" maxlength="12" autocomplete="off" placeholder="寫在這裡" aria-label="姓名" /></label>
+</div>
+
+<style>
+  .label { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.8fr); gap: 0 20px; padding: 4px 18px 14px; background: var(--stock, #f4f0e2); color: var(--cover, #17694a); font: 19px/1.3 var(--printed); }
+  .label:not(.full) { display: block; }
+  label { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  span { flex: none; padding-bottom: 6px; }
+  input { flex: 1; min-width: 0; width: 100%; height: 46px; padding: 6px 6px 0; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; background: none; font: 25px/1.2 var(--hand); color: #1f3a6e; caret-color: var(--red); }
+  .name input { font-size: 30px; }
+  input::placeholder { color: #6f7580; opacity: 1; font-size: 20px; }
+  input:hover { background: color-mix(in srgb, var(--mark) 45%, transparent); }
+  input:focus { outline: none; background: var(--mark); }
+  @media (max-width: 860px) {
+    .label { padding: 2px 14px 10px; gap: 0 14px; font-size: 16px; }
+    .label.full { grid-template-columns: 1fr 1fr; }
+    .school { grid-column: 1 / -1; }
+    input { height: 44px; font-size: 22px; }
+    .name input { font-size: 26px; }
+  }
+</style>
+
+<script>
+  import { mountLabel } from '@/lib/math/covers/label';
+  mountLabel();
+</script>
