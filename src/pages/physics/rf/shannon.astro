@@ -28,7 +28,7 @@ const lora = systems[0];
   description="訊號只有雜訊的幾十分之一，照樣聽得到一句話。把雜訊拉直，叫他講慢一點，再看看誰都過不去的那條線。"
   heading={'他正在說話，\n你聽得到嗎？'}
   math
-  glyphs={`${WORDS.join('')}頻道寬慢放倍雜訊越快大聲公尺這個速度到裡沒有人去過夏農極限業餘無線電↑→`}
+  glyphs={`${WORDS.join('')}頻道寬慢放倍雜訊越快大聲公尺這個速度到裡沒有人聽得懂夏農極限業餘無線電↑→`}
 >
   <Fragment slot="map">
     <div id="ear" class="ear" role="slider" tabindex="0" aria-label="把雜訊拉直，用左右鍵" aria-valuemin="-60" aria-valuemax="220" data-spot></div>
@@ -76,7 +76,7 @@ const lora = systems[0];
   <Fold title="誰都過不去的那條線" wide>
     <p>1948 年，夏農（Claude Shannon）證明了一件掃興的事：頻寬、訊號、雜訊，這三樣決定了，最快能多快就決定了，跟你用什麼技術無關。</p>
     <div set:html={tex('C = B\\,\\log_2\\!\\left(1 + \\frac{S}{N}\\right)', true)} />
-    <p><Fragment set:html={tex('C')} /> 是每秒最多幾個位元，<Fragment set:html={tex('B')} /> 是頻寬，<Fragment set:html={tex('S/N')} /> 是訊號比雜訊（要用倍數算，不是 dB）。拿這支旗子試試看，能不能插到線的另一邊。</p>
+    <p><Fragment set:html={tex('C')} /> 是每秒最多幾個位元，<Fragment set:html={tex('B')} /> 是頻寬，<Fragment set:html={tex('S/N')} /> 是訊號比雜訊（要用倍數算，不是 dB）。講得比線還快當然可以，只是沒有人聽得懂。旗子只插得到聽得懂的地方，試試看能不能過線。</p>
     <figure class="coast">
       <div id="coast" class="canvas"><button type="button" id="flag" class="flag" aria-label="旗子，可以拖，也可以用方向鍵"><svg viewBox="0 0 40 52" aria-hidden="true"><path d="M9 49V5" stroke="#22292a" stroke-width="3.4" stroke-linecap="round" /><path d="M10 6h25l-7 8 7 8H10z" fill="#f4c20d" stroke="#22292a" stroke-width="2" stroke-linejoin="round" /></svg></button></div>
       <figcaption id="coast-said" role="status">橫的往右，訊號越大聲。直的往上，講得越快。</figcaption>

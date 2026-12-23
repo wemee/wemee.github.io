@@ -1,4 +1,4 @@
-/** 地圖背面那張大圖：一支旗子，插到哪都行，就是插不過那條線。 */
+/** 地圖背面那張大圖：一支旗子，只插得到聽得懂的地方，就是插不過那條線。 */
 import { fitCanvas } from '@/lib/kit/canvas';
 import { onDrag } from '@/lib/kit/input';
 import { clamp, damp, reducedMotion } from '@/lib/kit/juice';
@@ -44,7 +44,7 @@ function draw() {
     ctx.fillText(String(eff), c.pad.left - 10, y);
   }
   ctx.textAlign = 'left';
-  halo(ctx, '沒有人去過', c.pad.left + 14, 24, INK, PAPER, 5);
+  halo(ctx, '沒有人聽得懂', c.pad.left + 14, 24, INK, PAPER, 5);
   ctx.save();
   // 沿著線寫字
   const [x0, x1] = [chartX(c, -14), chartX(c, -2)];
