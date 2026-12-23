@@ -103,7 +103,7 @@ export const TERRAIN = {
  * 關卡成長曲線。
  *
  * 難度主要靠對手變準，血量只放緩緩的 5%：第 1 關牠要 10 發左右才打得倒你，
- * 第 10 關剩 5～6 發。血量走太快的話很快就會「算術上打不完」。
+ * 第 10 關剩 7 發。血量走太快的話很快就會「算術上打不完」。
  * 數字由 balance.test.ts 的模擬守著。
  */
 export const STAGE = {
@@ -112,10 +112,10 @@ export const STAGE = {
     /** 每過一關敵方血量的倍率 */
     enemyHpGrowth: 1.05,
     /** 每過一關 AI 誤差的衰減率（越小越快變準） */
-    sigmaDecay: 0.918,
+    sigmaDecay: 0.955,
     /** 誤差下限，避免後期 AI 變成百發百中 */
-    minAngleSigma: 1.5,
-    minPowerSigma: 3.3,
+    minAngleSigma: 2.6,
+    minPowerSigma: 5.6,
 } as const;
 
 /** AI 瞄準誤差（第一關的起始值，之後每關遞減） */

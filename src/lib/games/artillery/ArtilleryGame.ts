@@ -38,7 +38,7 @@ export interface StageEnd {
 
 export interface GameHooks {
     /** 換了一座山（含示範）。畫面外的字要跟著換顏色 */
-    onStage?(info: { plan: StagePlan; scene: Scene; foe: Foe; demo: boolean }): void;
+    onStage?(info: { plan: StagePlan; scene: Scene; foe: Foe; demo: boolean; first: boolean }): void;
     onHp?(hp: Record<Side, number>, max: Record<Side, number>): void;
     onAim?(aim: { angle: number; power: number }, marks: { angle: number; power: number; short: string; rank: number }[]): void;
     onPhase?(phase: Phase, demo: boolean): void;
@@ -53,6 +53,8 @@ const POINTS_PER_SECOND = 1 / (PHYSICS.dt * PHYSICS.recordEvery);
 const FIRST_SEED = 42;
 /** 沒人碰的話，多久之後自己示範 */
 const DEMO_WAIT = 4.2;
+/** 示範輪流上場的山。海邊和山谷的砲台站得高，會跟標題打架 */
+const DEMO_STAGES = [1, 2, 3, 5, 6];
 const FOE_AIM_TIME = 1.15;
 /** 拉不到這麼遠（CSS px）放手就當作取消 */
 const CANCEL_PX = 12;
@@ -126,13 +128,14 @@ export class ArtilleryGame {
     private rings: { x: number; y: number; radius: number }[] = [];
     private bubble: View['bubble'] = null;
     private bubbleFor = 0;
-    private note: { text: string; x: number } | null = null;
     private flash = 0;
     private nextFlash = 5;
     private later: { at: number; run: () => void }[] = [];
 
     private drag: { x: number; y: number; pointer: Vec2; before: { angle: number; power: number } } | null = null;
     private fanShow = 0;
+    /** 手機打開「微調」時，尺會蓋在量角扇的位子上，扇子就收起來 */
+    fanHidden = false;
     private lastRatchet = 0;
     private preview: Vec2[] = [];
     private previewKey = '';
@@ -158,7 +161,7 @@ export class ArtilleryGame {
             onDrag(this.view.canvas, {
                 point: this.view.point,
                 start: (p) => this.dragStart(p.x, p.y, p.event),
-                move: (p) => this.dragMove(p.x, p.y),
+                move: (p) => this.dragMove(p.x, p.y, p.event),
                 end: (_p, cancelled) => this.dragEnd(cancelled),
             })
         );
@@ -196,7 +199,7 @@ export class ArtilleryGame {
         this.audio.ambience(this.scene.ambience);
         for (let i = 0; i < 5; i++) this.audio.shuffle(i * 0.13);
         this.audio.opening();
-        this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo });
+        this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo, first: this.lifetime === 0 });
         this.emitHp();
         this.emitAim();
     }
@@ -224,7 +227,6 @@ export class ArtilleryGame {
         this.rings = [];
         this.later = [];
         this.bubble = null;
-        this.note = null;
         this.drag = null;
         this.history = [];
         this.fired = this.hits = this.demoShots = 0;
@@ -286,7 +288,7 @@ export class ArtilleryGame {
             this.enterTime = 9;
             this.setPhase('aiming');
             this.audio.ambience(this.scene.ambience);
-            this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo: false });
+            this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo: false, first: true });
             this.emitHp();
             this.emitAim();
             this.say('enemy', 'hello', 1);
@@ -321,10 +323,7 @@ export class ArtilleryGame {
     }
 
     fire(): void {
-        if (this.demo) {
-            this.takeOver();
-            return;
-        }
+        if (this.demo) this.takeOver();
         if (!this.canFire || this.aim.power < 3) return;
         this.fired++;
         this.lifetime++;
@@ -332,6 +331,8 @@ export class ArtilleryGame {
     }
 
     private dragStart(x: number, y: number, event: PointerEvent): boolean {
+        // 已經往下捲了就是在看頁面，不是在拉弓
+        if (event.pointerType === 'touch' && window.scrollY > 8) return false;
         if (this.demo) this.takeOver();
         if (!this.canAim) return false;
         event.preventDefault();
@@ -339,12 +340,19 @@ export class ArtilleryGame {
         return true;
     }
 
-    private dragMove(x: number, y: number): void {
+    private dragMove(x: number, y: number, event: PointerEvent): void {
         if (!this.drag) return;
         this.drag.pointer = { x, y };
         const [dx, dy] = [this.drag.x - x, y - this.drag.y];
         const pull = Math.hypot(dx, dy);
         if (pull < CANCEL_PX) return;
+        if (event.pointerType === 'touch' && -dy > 48 && -dy > Math.abs(dx) * 1.6) {
+            // 整個畫面都是拉弓的地方，往上滑只可能是想看下面的內容
+            this.applyAim(this.drag.before);
+            this.drag = null;
+            window.scrollTo({ top: this.view.height, behavior: this.calm ? 'auto' : 'smooth' });
+            return;
+        }
         // 往左、往下以外的方向沒有意義，貼到最近的那一邊
         const angle = clamp((Math.atan2(Math.max(dy, 0), Math.max(dx, 0.001)) * 180) / Math.PI, 0, 90);
         this.applyAim({ angle, power: (pull / this.layout.fan.radius) * 100 });
@@ -408,7 +416,6 @@ export class ArtilleryGame {
             this.rings.push({ x: muzzle.x, y: muzzle.y, radius: 0 });
             this.after(distance / SPEED_OF_SOUND, () => this.audio.fire(false));
         }
-        this.note = null;
         this.bubble = null;
         this.setPhase('flying');
     }
@@ -469,10 +476,11 @@ export class ArtilleryGame {
             const cloth = side === 'player' ? YELLOW : RED;
             this.bits.burst({ x: actor.x, y: this.core.groundAt(actor.x) - 62, count: 9, speed: [30, 130], life: [0.9, 2], size: [3, 6], spin: [-6, 6], gravity: 130, drag: 1.6, color: cloth });
         }
-        if (damage.player > 0) {
+        if (shooter === 'enemy' && hurt) {
+            // 你比較想知道的是自己被推去哪，不是牠差了幾公尺
             const { from, to } = outcome.knockback.player;
-            const pushed = metres(to.x - from.x);
-            this.note = { text: `傷 ${damage.player}${pushed ? `，被推${to.x < from.x ? '後' : '前'} ${pushed} 公尺` : ''}`, x: to.x };
+            const slid = metres(to.x - from.x);
+            trace.label = `傷 ${damage.player}${slid ? `，你往${to.x < from.x ? '後' : '前'}滑 ${slid} 公尺` : ''}`;
         }
 
         if (shooter === 'player') {
@@ -583,7 +591,7 @@ export class ArtilleryGame {
             this.setPhase('over');
             this.mood('enemy', 'down', Infinity);
             this.say('enemy', 'bye');
-            this.after(2.6, () => this.load((this.plan.stage % 7) + 1, { demo: true }));
+            this.after(2.6, () => this.load(DEMO_STAGES[(DEMO_STAGES.indexOf(this.plan.stage) + 1) % DEMO_STAGES.length], { demo: true }));
             return;
         }
         // 示範不讓對手回擊：讓 Core 換回玩家
@@ -670,7 +678,7 @@ export class ArtilleryGame {
         this.updateWeather(dt);
 
         // 手機的下半部本來就是量角扇的位子，一直攤著；桌機要拉的時候才展開
-        const wantFan = this.drag || this.demoPull >= 0 ? 1 : this.layout.portrait && this.phase !== 'over' ? (this.phase === 'aiming' || this.phase === 'opening' ? 1 : 0.55) : 0;
+        const wantFan = this.fanHidden ? 0 : this.drag || this.demoPull >= 0 ? 1 : this.layout.portrait && this.phase !== 'over' ? (this.phase === 'aiming' || this.phase === 'opening' ? 1 : 0.55) : 0;
         this.fanShow = damp(this.fanShow, wantFan, this.drag ? 22 : 9, dt);
         this.updatePreview();
     }
@@ -782,12 +790,15 @@ export class ArtilleryGame {
             rate = 2.4;
         }
 
+        // 輸了的那張紙很高，畫面往上讓，不然狗會被蓋住
+        if (this.phase === 'over' && goal === rest) goal = { ...rest, y: rest.y + (portrait ? Math.max(0, 800 - height) : Math.min(150, height * 0.27)) / rest.zoom };
+
         // 手機把戰場擺在畫面上半部，鏡頭跟彈時也一樣
-        const lowered = portrait && goal !== rest ? { ...goal, y: goal.y + (height * 0.09) / goal.zoom } : goal;
+        const lowered = portrait && goal !== rest && this.phase !== 'over' ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
         const halfW = width / 2 / lowered.zoom;
         const x = clamp(lowered.x, -440 + halfW, FIELD.width + 440 - halfW);
         const floor = rest.y + height / 2 / rest.zoom;
-        const y = Math.min(lowered.y, floor + 60 - height / 2 / lowered.zoom);
+        const y = Math.min(lowered.y, floor + 150 - height / 2 / lowered.zoom);
         this.camera.x = damp(this.camera.x, halfW > 900 ? rest.x : x, rate, dt);
         this.camera.y = damp(this.camera.y, y, rate, dt);
         this.camera.zoom = damp(this.camera.zoom, lowered.zoom, rate * 0.8, dt);
@@ -893,9 +904,8 @@ export class ArtilleryGame {
             marks: this.marks.map((m) => ({ angle: m.angle, power: m.power, label: m.short, rank: m.rank })),
             show: this.fanShow,
         };
-        const teach = this.phase === 'aiming' && this.lifetime === 0 && !this.drag && this.demoPull < 0;
+        const teach = !this.fanHidden && this.phase === 'aiming' && this.lifetime === 0 && !this.drag && this.demoPull < 0;
 
-        const traces = this.note && this.phase !== 'flying' && !this.demo ? [...this.traces, this.noteTrace(this.note)] : this.traces;
         const ribbon: Vec2[] = [];
         if (flight && shell) {
             for (let i = Math.max(0, Math.floor(flight.cursor) - 30); i <= flight.cursor; i++) ribbon.push(flight.outcome.points[i]);
@@ -907,6 +917,7 @@ export class ArtilleryGame {
         draw(this.view.ctx, {
             width,
             height,
+            apron: this.layout.apron,
             camera: this.camera,
             rest,
             shake: this.shake,
@@ -916,7 +927,7 @@ export class ArtilleryGame {
             enter: (i) => (i > n ? 1 : enter(i)),
             foe: this.plan.foe,
             actors: { player: pose('player'), enemy: pose('enemy') },
-            traces,
+            traces: this.traces,
             shell: shell && flight ? {
                 ...shell,
                 side: flight.outcome.shooter,
@@ -932,12 +943,6 @@ export class ArtilleryGame {
             ghost: teach ? (this.phaseTime % 2.6) / 2.6 : null,
             flash: this.flash,
         });
-    }
-
-    /** 你被震退多遠，刻在你腳底下 */
-    private noteTrace(note: { text: string; x: number }): Trace {
-        const at = { x: note.x, y: this.core.groundAt(note.x) };
-        return { side: 'player', points: [], apex: at, impact: at, targetX: at.x, floor: at.y, label: note.text, rank: 0 };
     }
 
     // ── 驗收用 ───────────────────────────────────

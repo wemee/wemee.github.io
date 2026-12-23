@@ -63,7 +63,7 @@ export const FOES: Record<FoeId, Foe> = {
         id: 'magpie',
         name: '記仇藍鵲',
         mark: '鵲',
-        habit: '越打越準，被你打中會更準',
+        habit: '越打越準，越痛越準',
         prefersAngle: 55,
         aim(c) {
             const grudge = 0.86 ** c.shot * 0.8 ** c.hurt;

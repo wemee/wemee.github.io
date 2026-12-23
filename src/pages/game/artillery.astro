@@ -98,6 +98,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         --glow: #ffedc4;
         --carve: #c04a3c;
         --sky-ink: #4a1626;
+        --sky-shade: transparent;
         --shell-bg: var(--paper);
         --shell-ink: var(--glow);
         --shell-accent: #ffc61a;
@@ -121,7 +122,6 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         -webkit-user-select: none;
     }
     .box { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y; }
-    .war[data-mode='play'] .box { touch-action: none; }
     button { font: inherit; border: 0; background: none; color: inherit; }
     output { font-variant-numeric: tabular-nums; }
 
@@ -131,6 +131,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         left: clamp(18px, 4.4vw, 64px);
         writing-mode: vertical-rl;
         color: var(--sky-ink);
+        text-shadow: 0 0 5px var(--sky-shade), 0 0 12px var(--sky-shade);
         pointer-events: none;
         transition: opacity 0.5s, translate 0.5s;
     }
@@ -144,9 +145,11 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         background: #c9281a; color: #fff4d6;
         font-size: 18px; line-height: 1.05; letter-spacing: 0;
         border-radius: 3px 2px 4px 2px;
-        rotate: -2deg;
+        rotate: -2deg; text-shadow: none;
     }
     [data-mode='demo'] .inscribe, [data-mode='demo'] .plate { opacity: 0; translate: 0 -14px; }
+    /* 鏡頭推近的時候山會跑到字後面，先讓開 */
+    .war:is([data-phase='flying'], [data-phase='impact'], [data-phase='over']) .inscribe { opacity: 0; }
     [data-mode='play'] .sign { opacity: 0; translate: -24px 0; }
 
     /* ── 名牌：黑紙條，底下一截會被撕短的布 ── */
@@ -176,8 +179,9 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
 
     /* ── 底下黑紙上的尺 ── */
     .tip {
-        position: absolute; left: 0; right: 0; bottom: 98px;
+        position: absolute; left: 0; right: 0; bottom: 104px;
         margin: 0 auto; width: fit-content; max-width: calc(100% - 32px);
+        padding: 3px 12px; background: var(--paper);
         font-size: 17px; line-height: 1.4; text-align: center;
         pointer-events: none;
         opacity: 0; transition: opacity 0.35s;
@@ -193,7 +197,8 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     .rule { display: grid; gap: 2px; cursor: default; }
     .rule > span:first-child { font-size: 15px; line-height: 1.2; }
     .rule output { font-size: 21px; font-weight: 900; }
-    .rule small { margin-left: 8px; font-size: 13px; opacity: 0.9; }
+    .rule small { margin-left: 8px; font-size: 13px; opacity: 0.9; transition: opacity 0.2s; }
+    .war:is([data-phase='flying'], [data-phase='impact']) .rule small { opacity: 0; }
     .angle { width: clamp(150px, 19vw, 250px); }
     .power { width: clamp(260px, 38vw, 500px); }
     .track { position: relative; display: block; height: 44px; }
@@ -214,7 +219,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         font-style: normal; opacity: calc(1 - var(--rank) * 0.34);
     }
     .marks :global(i b) {
-        position: absolute; bottom: 24px; left: 50%; translate: -50% 0;
+        position: absolute; bottom: 34px; left: 50%; translate: -50% 0;
         font-size: 13px; line-height: 1; white-space: nowrap;
     }
     .rule input {
@@ -233,13 +238,16 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         box-shadow: inset 0 0 0 3px #d62c1b, inset 0 0 0 4.5px #fff4d6;
         transition: rotate 0.15s, scale 0.15s, opacity 0.25s;
     }
+    @media (hover: hover) {
     .fire:hover { rotate: 0deg; scale: 1.06; background: #ffc61a; color: #1c1a2b; box-shadow: inset 0 0 0 3px #ffc61a, inset 0 0 0 4.5px #1c1a2b; }
+    .corner button:hover, .act button:hover, .resume:hover { background: #ffc61a; color: #1c1a2b; }
+    .act .go:hover { background: #fff4d6; }
+    }
     .fire:active { scale: 0.94; }
     .fire:disabled { opacity: 0.4; pointer-events: none; }
 
     .corner { position: absolute; right: clamp(8px, 1.6vw, 20px); bottom: 24px; display: flex; }
     .corner button { min-width: 44px; height: 44px; display: grid; place-items: center; font-size: 16px; }
-    .corner button:hover, .act button:hover { background: #ffc61a; color: #1c1a2b; }
     #tune { display: none; }
     #mute[aria-pressed='true'] .on, #mute[aria-pressed='false'] .off { display: none; }
 
@@ -248,7 +256,6 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         min-height: 44px; padding: 0 16px;
         background: var(--paper); color: var(--glow); font-size: 17px;
     }
-    .resume:hover { background: #ffc61a; color: #1c1a2b; }
     [data-mode='play'] .resume { display: none; }
 
     /* ── 結局：再插進來一張黑紙 ── */
@@ -256,7 +263,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     .sheet {
         pointer-events: auto;
         display: grid;
-        grid-template: 'title stat' auto 'title next' auto 'title act' 1fr / auto minmax(0, 620px);
+        grid-template: 'title stat' auto 'title next' auto 'title act' 1fr / auto minmax(0, 720px);
         column-gap: clamp(24px, 5vw, 72px);
         justify-content: center;
         padding: 74px clamp(20px, 5vw, 64px) 34px;
@@ -271,7 +278,6 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     .act { grid-area: act; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .act button { min-height: 48px; padding: 0 18px; font-size: 17px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--glow) 55%, var(--paper)); }
     .act .go { background: #ffc61a; color: #1c1a2b; font-size: 20px; font-weight: 900; padding: 0 26px; box-shadow: none; }
-    .act .go:hover { background: #fff4d6; }
     .war[data-over] :is(.dock, .tip, .corner) { opacity: 0; pointer-events: none; }
     .war[data-over] .dock > * { pointer-events: none; }
 
@@ -285,10 +291,10 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         .plate output { font-size: 19px; }
         .plate small { font-size: 13px; }
         .inscribe { top: 134px; font-size: 19px; }
-        .resume { top: calc(104px + clamp(210px, 32svh, 320px)); }
+        .resume { left: auto; right: 16px; top: 84px; }
         #tune { display: grid; padding: 0 10px; }
         .corner { flex-direction: column-reverse; align-items: flex-end; right: 6px; bottom: max(10px, env(safe-area-inset-bottom)); }
-        .tip { bottom: auto; top: calc(54.5% + 60px); width: auto; margin: 0; padding: 2px 16px; max-width: none; text-align: left; font-size: 16px; background: var(--paper); }
+        .tip { bottom: auto; top: calc(54.5% + 60px); width: auto; margin: 0; padding: 2px 16px; max-width: none; text-align: left; font-size: 16px; background: none; }
         .dock { top: calc(54.5% + 88px); bottom: auto; height: auto; padding: 0 16px; justify-content: flex-start; align-items: flex-start; gap: 26px; pointer-events: none; }
         .dock > * { pointer-events: none; }
         .rule { width: auto; min-width: 118px; }
@@ -300,6 +306,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         [data-tune] .dock > * { pointer-events: auto; }
         [data-tune] .rule { grid-column: 1; }
         [data-tune] .rule output { font-size: 24px; }
+        .marks :global(i b) { display: none; }
         [data-tune] .rule small { display: inline; margin-left: 8px; }
         [data-tune] .track { display: block; }
         [data-tune] .fire { display: block; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 72px; height: 72px; }
@@ -307,6 +314,25 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         .sheet h2 { font-size: 72px; }
         .stat { margin-top: 8px; font-size: 19px; }
         .next { font-size: 16px; }
+    }
+    @media (max-height: 700px) and (max-aspect-ratio: 21 / 20) {
+        .rule small { display: none; }
+        .sign p { font-size: 14px; }
+    }
+    /* 手機橫著拿：尺收起來，整個畫面都是拉弓的地方 */
+    @media (max-height: 499px) and (min-aspect-ratio: 21 / 20) {
+        .war { min-height: 300px; }
+        .dock { display: none; }
+        .corner { bottom: 0; }
+        .tip { bottom: 34px; font-size: 15px; }
+        .sign { top: 70px; left: 12px; }
+        .sign h1 { font-size: 42px; }
+        .sign p { display: none; }
+        .inscribe { top: 126px; font-size: 16px; }
+        .sheet h2 { font-size: 72px; }
+    }
+    @media (min-width: 1600px) and (min-height: 900px) {
+        .plate, .inscribe, .tip, .dock > *, .sheet > * { zoom: 1.2; }
     }
     @media (max-height: 620px) and (min-aspect-ratio: 21 / 20) {
         .sheet { padding-top: 54px; padding-bottom: 18px; }
@@ -369,12 +395,14 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     let over: 'won' | 'lost' | null = null;
 
     const game = new ArtilleryGame($('box'), {
-        onStage({ plan, scene, foe, demo }) {
+        onStage({ plan, scene, foe, demo, first }) {
             const style = document.body.style;
             style.setProperty('--paper', scene.ink);
             style.setProperty('--glow', mix(scene.sky[0], '#ffffff', 0.35));
             style.setProperty('--carve', scene.carve);
             style.setProperty('--sky-ink', scene.text);
+            // 夜裡的兩座山是淺字，月亮和天燈靠過來的時候要有深色墊著
+            style.setProperty('--sky-shade', scene.text > '#8' ? scene.ink : 'transparent');
             document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scene.ink);
             war.dataset.mode = demo ? 'demo' : 'play';
             delete war.dataset.over;
@@ -385,7 +413,8 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
             $('foe-name').textContent = foe.name;
             $('foe-habit').textContent = foe.habit;
             if (!demo) $('live').textContent = `第 ${plan.stage} 關，${scene.moment}的${scene.place}，對手是${foe.name}：${foe.habit}。`;
-            howTo();
+            if (first) howTo();
+            else hush();
         },
         onHp(hp, max) {
             for (const side of ['player', 'enemy'] as const) {
@@ -411,22 +440,26 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         onPhase(phase, demo) {
             if (phase === 'flying' && !demo) hush();
             fire.disabled = !demo && phase !== 'aiming';
+            war.dataset.phase = phase;
         },
         onShot({ side, label, error, hit, drift, count }) {
             $('live').textContent = side === 'player' ? `你這一發${label}` : hit ? `你中彈了，${label}` : `對手${label}`;
             if (side === 'enemy') {
                 // 兩座砲離得越遠就要越多力，誰被推都一樣
-                if (hit && drift) say(`me${Math.sign(drift)}`, drift < 0 ? `你被往後推了 ${-drift} 公尺，同一組數字會不夠遠。` : `你被往前推了 ${drift} 公尺，同一組數字會太遠。`, 7);
+                if (hit && Math.abs(drift) > 2) say(`me${Math.sign(drift)}`, drift < 0 ? `你被往後推了 ${-drift} 公尺，同一組數字會不夠遠。` : `你被往前推了 ${drift} 公尺，同一組數字會太遠。`, 7);
                 return;
             }
             hush();
+            const known = told.size;
             if (hit) {
-                if (drift) say(`foe${Math.sign(drift)}`, drift > 0 ? `牠往後滑了 ${drift} 公尺，同一組數字會不夠遠。` : `牠被炸過來 ${-drift} 公尺，同一組數字會太遠。`, 7);
+                if (Math.abs(drift) > 2) say(`foe${Math.sign(drift)}`, drift > 0 ? `牠往後滑了 ${drift} 公尺，同一組數字會不夠遠。` : `牠被炸過來 ${-drift} 公尺，同一組數字會太遠。`, 7);
             } else if (count === 1) {
                 say('first', error !== null && error < 0 ? '天上那條線是你剛剛打的。這次比它多拉一點。' : '天上那條線是你剛剛打的。這次比它少拉一點。', 8);
             } else {
                 say('ruler', '力道差 1，大約差 10 公尺。', 8);
             }
+            // 這一發沒有別的好說的時候才講
+            if (count >= 3 && told.size === known) say('sound', '爆炸聲會慢一拍，因為聲音一秒只走 340 公尺。', 7);
         },
         onEnd({ cleared, stage, shots, hits, next }) {
             over = cleared ? 'won' : 'lost';
@@ -460,6 +493,7 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         const on = war.toggleAttribute('data-tune');
         $('tune').setAttribute('aria-pressed', String(on));
         $('tune').textContent = on ? '收起' : '微調';
+        game.fanHidden = on;
     });
     mountMuteButton($<HTMLButtonElement>('mute'));
 
@@ -469,7 +503,21 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     };
     go.addEventListener('click', proceed);
     alt.addEventListener('click', () => game.load(1));
-    save.addEventListener('click', () => shareCanvas(game.canvas, { text: `彈道對決，第 ${game.stage} 關${over === 'won' ? '過了' : '輸了'}`, name: `彈道對決-第${game.stage}關.png` }));
+    save.addEventListener('click', () => {
+        // 畫面底下那塊黑紙本來是放尺的，存圖的時候拿來落款
+        const { canvas } = game;
+        const card = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+        const ctx = card.getContext('2d')!;
+        const px = canvas.width / canvas.clientWidth;
+        const line = `第 ${game.stage} 關${$('end-title').textContent}，${$('end-stat').textContent}`;
+        ctx.drawImage(canvas, 0, 0);
+        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--glow');
+        ctx.font = `900 ${40 * px}px 'Noto Serif TC', serif`;
+        ctx.fillText('彈道對決', 24 * px, card.height - 52 * px);
+        ctx.font = `700 ${18 * px}px 'Noto Serif TC', serif`;
+        ctx.fillText(line, 26 * px, card.height - 20 * px);
+        void shareCanvas(card, { text: `彈道對決，${line}`, name: `彈道對決-第${game.stage}關.png` });
+    });
 
     if (bestStage() > 0) {
         resume.hidden = false;

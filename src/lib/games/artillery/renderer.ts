@@ -100,6 +100,8 @@ export interface Fan {
 export interface View {
     width: number;
     height: number;
+    /** 前景黑紙從哪個高度開始（CSS px） */
+    apron: number;
     camera: Camera;
     rest: Camera;
     shake: Vec2;
@@ -172,10 +174,35 @@ export function draw(ctx: Ctx, view: View): void {
 
     drawLabels(ctx, view, ink);
     drawWeather(ctx, view, false);
+    drawApron(ctx, view, ink);
     drawValance(ctx, view, ink);
     if (view.bubble) drawBubble(ctx, view, view.bubble);
     if (view.ghost !== null) drawGhost(ctx, view, view.ghost);
     if (view.fan && view.fan.show > 0.01) drawFan(ctx, view.fan, ink, scene.carve);
+    ctx.restore();
+}
+
+/** 最前面那張黑紙：尺和量角扇都剪在這上面，鏡頭怎麼動它都不動 */
+function drawApron(ctx: Ctx, view: View, ink: Ink): void {
+    const { width, height, apron } = view;
+    const top = apron + (1 - view.enter(1)) * (height - apron + 30);
+    // 撕出來的邊：三個不成比例的波疊起來，就不會看出週期
+    const edge = (x: number) => top + Math.sin(x / 97 + 1) * 4 + Math.sin(x / 41) * 2.2 + Math.sin(x / 11.3) * 0.9;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-20, height + 40);
+    for (let x = -20; x <= width + 20; x += 6) ctx.lineTo(x, edge(x));
+    ctx.lineTo(width + 20, height + 40);
+    ctx.closePath();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = -2;
+    ctx.fillStyle = ink.ink;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = alpha(ink.rim, 0.42);
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -299,23 +326,27 @@ const contrastOf = (hex: string) => (parseInt(hex.slice(1, 3), 16) > 140 ? '#000
 /** 差多少，直接剪在落點底下的黑紙上。新的那張一定在，舊的讓位；沒地方就不擠 */
 function drawLabels(ctx: Ctx, view: View, ink: Ink): void {
     const shown = view.traces.filter((t) => t.impact && t.label && t.rank < (t.side === 'player' ? 2.6 : 0.9)).sort((a, b) => a.rank - b.rank);
-    const taken: { x: number; y: number; w: number }[] = [];
+    const placed: { trace: Trace; x: number; y: number; w: number; from: Vec2; fresh: boolean }[] = [];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const ui = clamp(view.width / 1500, 1, 1.3);
+    const font = (fresh: boolean) => `900 ${(fresh ? 20 : 14) * ui}px ${SERIF}`;
     for (const trace of shown) {
-        const strength = clamp(1 - trace.rank * (trace.side === 'player' ? 0.32 : 1.1), 0, 1);
         const from = toScreen(view, trace.impact!.x, trace.floor);
-        const target = toScreen(view, trace.targetX, trace.floor);
         const fresh = trace.rank < 0.5;
-        ctx.font = `900 ${fresh ? 20 : 14}px ${SERIF}`;
+        ctx.font = font(fresh);
         const w = ctx.measureText(trace.label).width + 16;
         const x = clamp(from.x, w / 2 + 8, view.width - w / 2 - 8);
         let y = from.y + 34;
-        const clash = () => taken.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 25);
+        const clash = () => placed.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 25);
         while (clash() && y < from.y + 62) y += 26;
-        if (clash()) continue;
-        taken.push({ x, y, w });
-
+        if (clash() || (y > view.apron - 14 && !fresh)) continue;
+        placed.push({ trace, x, y: Math.min(y, view.apron - 14), w, from, fresh });
+    }
+    // 位子先給新的，畫的時候新的最後畫，才不會被舊的那根線劃過去
+    for (const { trace, x, y, w, from, fresh } of placed.reverse()) {
+        const strength = clamp(1 - trace.rank * (trace.side === 'player' ? 0.32 : 1.1), 0, 1);
+        const target = toScreen(view, trace.targetX, trace.floor);
         ctx.strokeStyle = alpha(ink.glow, 0.8 * strength);
         ctx.lineWidth = fresh ? 1.6 : 1;
         ctx.beginPath();
@@ -334,6 +365,7 @@ function drawLabels(ctx: Ctx, view: View, ink: Ink): void {
             ctx.lineTo(target.x - s * 8, yy + 4);
             ctx.stroke();
         }
+        ctx.font = font(fresh);
         ctx.fillStyle = alpha(ink.ink, 0.9 * strength);
         ctx.fillRect(x - w / 2, y - 13, w, 26);
         ctx.fillStyle = alpha(ink.glow, strength);
