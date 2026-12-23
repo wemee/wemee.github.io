@@ -34,7 +34,8 @@ const SKY = 330;
 export function paintStorey(p: Pen, storey: number, view: View): void {
   const art = artOf(storey);
   const roof = art === ARTS[0];
-  p.label = storeyName(storey);
+  // 晚上的樓層字等整層染暗之後再寫，不然看不見
+  p.label = isNight(storey) ? '' : storeyName(storey);
   p.narrow = view.right - view.left < 560;
   // 最上面的頂樓不裁切，招牌和鴿舍才能伸進天空裡
   const cut = (x: number, w: number, h: number, draw: () => void) => (storey ? p.clip(x, 0, w, h, draw) : draw());
@@ -56,7 +57,8 @@ export function paintStorey(p: Pen, storey: number, view: View): void {
     p.g.globalCompositeOperation = 'multiply';
     p.box(view.left, 0, view.right - view.left, STOREY, '#5a62a8');
     p.g.restore();
-    if (roof) p.text(p.label, 316, 176, 50, '#fff3c0');
+    if (roof) p.text(storeyName(storey), 316, 176, 50, '#fff3c0');
+    else p.text(storeyName(storey), 14, 22, 40, '#fff3c0', { align: 'left' });
   }
 }
 

@@ -91,10 +91,10 @@ const rows = [
         <button type="button" class="pause" data-pause aria-label="暫停" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5.5v13M16 5.5v13" /><path class="tri" d="M8 5l11 7-11 7Z" /></svg>
         </button>
-        <div class="pad" aria-hidden="true">
-          <span class="l"><svg viewBox="0 0 40 40"><path d="M26 7L11 20l15 13Z" /></svg></span>
-          <span class="r"><svg viewBox="0 0 40 40"><path d="M14 7l15 13-15 13Z" /></svg></span>
-        </div>
+      </div>
+      <div class="pad" aria-hidden="true">
+        <span class="l"><svg viewBox="0 0 40 40"><path d="M26 7L11 20l15 13Z" /></svg></span>
+        <span class="r"><svg viewBox="0 0 40 40"><path d="M14 7l15 13-15 13Z" /></svg></span>
       </div>
     </section>
 
@@ -120,7 +120,7 @@ const rows = [
             <output data-value>－</output>
           </div>
         ))}
-        <p class="axis"><span>0 秒</span><span>5 秒</span><span>10 秒</span></p>
+        <p class="axis"><span>0 秒</span><span>5 秒</span><span>10 秒以上</span></p>
         <div class="so">
           <p>花了 7 分 26 秒練的，走起來跟亂按差不多。它看得到的東西和拿到的獎勵都是我給的，所以這筆帳算我的。</p>
           <p>規則 AI 每一步都先往前想 90 格，不用練，活得最久。</p>
@@ -289,6 +289,27 @@ const rows = [
   .mute[aria-pressed='true'] { background: #a92618; }
   .pause { grid-area: pause; }
   .pad { display: none; }
+  /* 電梯那種圓鈕。整個半邊都按得到，不用瞄準 */
+  .pad span { display: grid; place-items: center; }
+  .pad svg {
+    border: 5px solid var(--ink);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #fffdf2, #e6dfcb);
+    box-shadow: 0 5px 0 var(--ink), 0 0 0 5px #8f9a9b;
+    fill: var(--ink);
+    stroke: var(--ink);
+    stroke-width: 3;
+    transition: translate 0.05s;
+  }
+  .stage[data-dir='-1'] .l svg, .stage[data-dir='1'] .r svg {
+    translate: 0 4px;
+    background: radial-gradient(circle at 50% 42%, #fff4c4, var(--amber) 70%);
+    box-shadow: 0 1px 0 var(--ink), 0 0 0 5px #8f9a9b, 0 0 26px 8px rgb(255 181 46 / 0.75);
+  }
+  @media (pointer: coarse) {
+    .go .keys, .again kbd { display: none; }
+    .go .touch { display: block; }
+  }
 
   /* 拾獲公告：貼在牆上的紙 */
   .card {
@@ -326,53 +347,34 @@ const rows = [
   .more button { min-height: 46px; border: 3px solid var(--ink); font-weight: 700; }
   .more button:hover { background: var(--ink); color: var(--paper); }
 
-  /* 手機：對講機變成下面整塊操作台，大拇指就在上面 */
-  @media (max-width: 760px) and (orientation: portrait) {
+  /* 直的螢幕放不下旁邊的對講機，就變成下面整塊操作台。手機上大拇指剛好在這裡 */
+  @media (max-aspect-ratio: 11/8) {
     .stage { --panel: clamp(140px, 100svh - 52px - 145.7vw, 300px); }
     .phone {
       inset: auto 0 0;
       width: auto;
       height: var(--panel);
-      grid-template: 'led bells mute pause' 50px 'pad pad pad pad' 1fr / auto 1fr 46px 46px;
+      grid-template: 'led bells mute pause' 50px / auto 1fr 46px 46px;
+      align-content: start;
       gap: 10px 9px;
-      padding: 11px 13px max(12px, env(safe-area-inset-bottom));
+      padding: 11px 13px;
       border-width: 4px 0 0;
     }
     .led { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-width: 82px; padding: 0 10px; }
     .led b { font-size: 26px; }
     .led span { font-size: 13px; }
-    .bells { gap: 4px; }
+    .bells { gap: 4px; max-width: 220px; }
     .bells i { width: 20px; height: 20px; }
     .phone button { width: 46px; height: 50px; }
-    .pad { grid-area: pad; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; }
-    /* 電梯那種圓鈕。整個半邊都按得到，不用瞄準 */
-    .pad span { display: grid; place-items: center; container-type: size; }
-    .pad svg {
-      width: min(136px, 96cqh);
-      height: min(136px, 96cqh);
-      padding: min(26px, 18cqh);
-      border: 5px solid var(--ink);
-      border-radius: 50%;
-      background: radial-gradient(circle at 50% 42%, #fffdf2, #e6dfcb);
-      box-shadow: 0 5px 0 var(--ink), 0 0 0 5px #8f9a9b;
-      fill: var(--ink);
-      stroke: var(--ink);
-      stroke-width: 3;
-      transition: translate 0.05s;
-    }
-    .stage[data-dir='-1'] .l svg, .stage[data-dir='1'] .r svg {
-      translate: 0 4px;
-      background: radial-gradient(circle at 50% 42%, #fff4c4, var(--amber) 70%);
-      box-shadow: 0 1px 0 var(--ink), 0 0 0 5px #8f9a9b, 0 0 26px 8px rgb(255 181 46 / 0.75);
-    }
-    .go .keys { display: none; }
-    .go .touch { display: block; }
+    .pad { position: absolute; inset: auto 12px max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; height: calc(var(--panel) - 89px); pointer-events: none; }
+    .pad span { container-type: size; }
+    .pad svg { width: min(136px, 96cqh); height: min(136px, 96cqh); padding: min(26px, 18cqh); }
     .go strong { font-size: 37px; }
-    .again kbd { display: none; }
     .card { padding: 14px 18px 16px; max-height: calc(100% - var(--shell-bar-h) - 16px); top: calc(var(--shell-bar-h) + (100% - var(--shell-bar-h)) / 2); }
     .notice { margin: -14px -18px 10px; }
   }
-  @media (max-width: 760px) and (max-height: 720px) and (orientation: portrait) {
+  @media (max-aspect-ratio: 11/8) and (min-width: 600px) { .stage { --panel: 196px; } }
+  @media (max-width: 760px) and (max-height: 720px) and (max-aspect-ratio: 11/8) {
     .call { gap: 7px; bottom: calc(var(--panel) + 8px); }
     .go { padding: 7px 12px 10px; box-shadow: 0 5px 0 var(--ink); }
     .go small { display: none; }
@@ -383,25 +385,38 @@ const rows = [
     dl { margin: 8px 0 10px; }
     dl div { padding: 3px 0; }
   }
-  /* 手機橫著拿：左右下角各一顆，面板縮成一條 */
-  @media (max-height: 520px) and (orientation: landscape) {
-    .phone { left: 12px; bottom: auto; top: 60px; width: 208px; padding: 9px; gap: 7px; grid-template-columns: 1fr 44px 44px; }
+  /* 手機橫著拿：左右下角各一顆，拾獲單攤成兩欄 */
+  @media (max-height: 520px) and (min-aspect-ratio: 11/8) {
+    .stage { min-height: 320px; }
+    .phone { left: 12px; bottom: auto; top: 62px; width: 236px; padding: 10px; gap: 7px; grid-template-columns: 1fr 44px 44px; }
+    .led { padding: 5px 10px 6px; }
     .led b { font-size: 26px; }
     .led span { font-size: 15px; }
-    .bells i { width: 14px; height: 14px; }
+    .bells { gap: 4px; }
+    .bells i { width: 15px; height: 15px; }
     .phone button { width: 44px; height: 44px; }
-    .call { gap: 6px; bottom: 10px; width: 330px; }
-    .go { padding: 6px 12px 8px; }
+    .call { gap: 4px; bottom: 8px; width: 300px; }
+    .go { padding: 5px 12px 8px; box-shadow: 0 4px 0 var(--ink); }
+    .go small { display: none; }
     .go strong { font-size: 27px; margin: 0; }
-    .card { width: min(560px, 100% - 28px); }
+    .call a { padding: 11px 14px; }
+    .card { display: grid; grid-template: 'notice notice' auto 'what list' auto 'again list' auto 'more list' 1fr / 1fr 1.12fr; column-gap: 24px; width: min(700px, 100% - 28px); max-height: calc(100% - var(--shell-bar-h) - 10px); padding-bottom: 14px; }
+    .notice { grid-area: notice; padding-block: 3px; font-size: 18px; }
+    .what { grid-area: what; }
+    .what b { font-size: 42px; }
+    .what svg { width: 84px; }
+    dl { grid-area: list; margin: 0; }
+    dl div { padding: 3px 0; }
+    .again { grid-area: again; margin-top: 10px; min-height: 52px; }
+    .more { grid-area: more; }
   }
-  @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
-    .pad span { position: fixed; bottom: 14px; width: 92px; height: 92px; display: grid; place-items: center; border: 4px solid var(--ink); background: #3a3442; color: #fff; }
-    .pad { display: contents; }
-    .pad .l { left: 14px; }
-    .pad .r { right: 14px; }
-    .pad svg { width: 44px; padding: 0; fill: currentColor; }
-    .stage { min-height: 100svh; }
+  @media (max-height: 520px) and (min-aspect-ratio: 11/8) and (pointer: coarse) {
+    .pad { display: block; pointer-events: none; }
+    .pad span { position: absolute; bottom: 18px; }
+    .pad .l { left: 26px; }
+    .pad .r { right: 26px; }
+    .pad svg { width: 96px; height: 96px; padding: 16px; }
+    .stage:not([data-state='play']):not([data-state='demo']):not([data-state='rewind']) .pad { display: none; }
   }
 
   /* ── 管理室 ── */
@@ -422,7 +437,7 @@ const rows = [
   .glass::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / 0.5)); }
   .tape { position: absolute; left: 12px; bottom: 8px; padding: 3px 10px; background: #f6edc9; color: var(--ink); font: 400 18px/1.4 var(--hand); rotate: -1.4deg; }
   .picked .tape { box-shadow: 0 0 0 3px #ff5a3c; }
-  .verdict { min-height: 1.5em; margin-top: 22px; font: 900 clamp(20px, 2.6vw, 28px)/1.4 var(--sign); color: var(--yellow); }
+  .verdict { min-height: 1.5em; margin-top: 22px; font: 900 clamp(20px, 2.6vw, 28px)/1.4 var(--sign); color: var(--yellow); text-wrap: balance; }
 
   .table { margin-top: 16px; }
   .count { font-size: 16px; color: #cbd2c4; }
@@ -438,7 +453,7 @@ const rows = [
   output { font: 900 25px/1 var(--sign); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .row[data-row='model'] output { color: var(--yellow); }
   .axis { display: flex; justify-content: space-between; margin: 6px 110px 0 208px; font-size: 13px; color: #b9c2b4; }
-  .so { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 900px; margin-top: 26px; font-size: 18px; opacity: 0; transition: opacity 0.5s; }
+  .so { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 940px; margin-top: 26px; font-size: 18px; text-wrap: pretty; opacity: 0; transition: opacity 0.5s; }
   .table:global(.done) .so { opacity: 1; }
   .read { margin-top: 34px; font-size: 16px; }
   .read a { display: inline-block; margin-left: 14px; padding: 9px 0; font-weight: 700; text-decoration: underline 2px var(--yellow); text-underline-offset: 6px; }

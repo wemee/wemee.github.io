@@ -339,7 +339,7 @@ export class StairsGame {
         if (board.kind === 'lift') sfx.chain(you.x);
         if (this.best && !this.passed && you.deepest > this.best) {
           this.passed = true;
-          this.pop({ x: 200, y: 250, text: '沒來過這麼下面', size: 30, color: '#1f6f9f', pinned: true, loud: true, life: 1.6 });
+          this.shout({ text: '沒來過這麼下面', size: 30, color: '#1f6f9f', life: 1.6 });
           sfx.close(5);
         }
         break;
@@ -357,9 +357,9 @@ export class StairsGame {
         sfx.whoosh();
         sfx.close(this.closeCount);
         // 寫在人旁邊空的那一側，不要蓋到人和下一塊踏板
-        const x = you.x + (you.x > 200 ? -92 : 92);
+        const x = you.x + (you.x > 200 ? -108 : 108);
         this.pop({ x, y: you.y - 26, text: '好險', size: 46, color: '#e2321f', loud: true, life: 1.1 });
-        this.pop({ x, y: you.y + 12, text: `離玻璃 ${cm} 公分`, size: 18, color: INK, life: 1.4 });
+        this.pop({ x, y: you.y + 12, text: `離玻璃 ${cm} 公分`, size: 16, color: INK, life: 1.4 });
         this.bits.burst({ x: you.x, y: you.y - 24, count: 14, speed: [90, 230], drag: 3, size: [2, 5], color: ['#ffc61a', '#fffbe9', '#e2321f'], life: [0.3, 0.6] });
         break;
       }
@@ -388,9 +388,9 @@ export class StairsGame {
       case 'storey':
         truck.to(event.storey);
         enterRoom(event.storey);
-        if (event.storey === 5) this.pop({ x: 200, y: 250, text: '車剛開走', size: 44, color: '#e2321f', pinned: true, loud: true, life: 1.8 });
+        if (event.storey === 5) this.shout({ text: '車剛開走', size: 44, color: '#e2321f', life: 1.8 });
         if (event.storey === HELL) this.deliver();
-        if (event.storey === HELL + 1) this.pop({ x: 200, y: 250, text: '回家也是往下', size: 32, color: '#4f5fd0', pinned: true, loud: true, life: 2.2 });
+        if (event.storey === HELL + 1) this.shout({ text: '回家也是往下', size: 32, color: '#4f5fd0', life: 2.2 });
         break;
       case 'die':
         sfx.die();
@@ -438,6 +438,12 @@ export class StairsGame {
 
   private dramatic(seconds: number) {
     this.slow = Math.max(this.slow, seconds);
+  }
+
+  /** 樓層的大事寫在畫面中間；剛喊過「好險」就寫低一點，不要疊在一起 */
+  private shout(p: Pick<FlyingPop, 'text' | 'size' | 'color' | 'life'>) {
+    const busy = this.pops.some((other) => other.loud && this.real - other.born < 0.9);
+    this.pop({ x: 200, y: busy ? 440 : 250, pinned: true, loud: true, ...p });
   }
 
   private pop(p: Omit<FlyingPop, 'born'>) {
