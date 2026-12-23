@@ -65,6 +65,25 @@ export function drawCloseup(ctx: CanvasRenderingContext2D, width: number, height
       ctx.stroke();
     }
   }
+  // 整排往哪邊走：和斜線垂直的那支箭頭，一直都在
+  if (row.n > 1) {
+    const reach = height - top - 12;
+    const [tx, ty] = [cx + u * reach, top + down * reach];
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = ctx.fillStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath();
+    ctx.moveTo(cx, top + 4);
+    ctx.lineTo(tx - u * 10, ty - down * 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - u * 12 - down * 6, ty - down * 12 + u * 6);
+    ctx.lineTo(tx - u * 12 + down * 6, ty - down * 12 - u * 6);
+    ctx.fill();
+  }
   ctx.restore();
 
   // 天線與稜線

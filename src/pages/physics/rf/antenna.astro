@@ -95,7 +95,7 @@ const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }
         </figure>
       ))}
     </div>
-    <p>最右邊多出來的那兩瓣叫<strong>柵瓣</strong>。隔壁兩根剛好差一整個波長時，差一圈和沒差看起來一樣，天線分不出你要的是哪一邊。間距只要不超過半個波長，轉到哪個角度都不會長出來；正對前方的話，拉到快一個波長才會出事。</p>
+    <p>間距拉開時多出來的那兩瓣叫<strong>柵瓣</strong>。隔壁兩根剛好差一整個波長時，差一圈和沒差看起來一樣，天線分不出你要的是哪一邊。間距只要不超過半個波長，轉到哪個角度都不會長出來；正對前方的話，拉到快一個波長才會出事。</p>
   </Fold>
 
   <Fold title="轉過去會變胖">
@@ -137,17 +137,22 @@ const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }
   .rf-mark.is-grip .rf-tag { left: 32px; bottom: -13px; }
   .rf-mark.is-grip.is-flip .rf-tag { left: auto; right: 32px; }
   .rf-mark .tent { position: absolute; left: calc(var(--size) * -0.62); bottom: -4px; width: calc(var(--size) * 1.24); }
+  /* 標籤放頭上，才不會蓋到隔壁的把手 */
+  .rf-mark.is-tent .rf-tag, .rf-mark.is-tent.is-flip .rf-tag { left: auto; right: calc(var(--size) * -0.62); bottom: calc(var(--size) * 1.02); }
   .rf-mark.is-tent .lamp { transition: fill 0.25s; }
   .rf-mark.is-stretch::before { bottom: -10px; width: 48px; height: 56px; }
   .rf-mark .pull { position: absolute; left: 10px; top: -30px; width: 36px; fill: none; stroke: #2b2f2a; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 0 #fffaf0); background: #fffaf0; border: 2px solid #2b2f2a; padding: 2px 4px; }
   .rf-mark.is-stretch:hover .pull { background: #ffc61a; }
   .rf-margin i.big { background: radial-gradient(circle at 50% 50%, transparent 0 4px, var(--rf-ink) 4px 5.4px, transparent 5.4px) 0 0 / 13px 13px; }
+  /* 多一排頻道鍵又多一顆鍵，整支縮一點才不會把圖例頂出去 */
+  #radio { font-size: clamp(13px, min(3.1svh - 10.6px, 1.4vw), 16px); }
   .rf-radio #soft { min-height: 44px; border: 0; border-radius: 0.6em; background: #2c2b38; color: #fff6dc; font: 700 15px/1.2 var(--rf-text); box-shadow: 0 3px 0 #0d0c14; }
   .rf-radio #soft:hover { background: #45435a; }
   .rf-radio #soft[aria-pressed='true'] { background: #e8590c; color: #1c0a00; }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     /* 放大看的那塊排在第一屏外面，地圖吃掉剩下的高度 */
     .rf-page .rf-stage { grid-template-rows: auto max(320px, calc(100svh - var(--shell-bar-h) - 346px)); }
+    #radio { font-size: 16px; }
     .rf-right > .rf-radio { grid-row: 4; }
     .rf-left > .close { grid-row: 5; }
   }

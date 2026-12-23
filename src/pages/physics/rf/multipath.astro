@@ -4,7 +4,7 @@ import Adjoining from '@/components/rf/Adjoining.astro';
 import Fold from '@/components/rf/Fold.astro';
 import Radio from '@/components/rf/Radio.astro';
 import { ALL, BAND, census, chanceBelow, createField, density, HOLE, marginDb, PATHS, PIT, stripeGap, WAVE } from '@/lib/rf/lessons/multipath';
-import { wavelengthM } from '@/lib/rf/radio';
+import { RADIO_PRESETS, wavelengthM } from '@/lib/rf/radio';
 import katex from 'katex';
 
 const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnError: false, output: 'html' });
@@ -26,7 +26,7 @@ const [BINS, MAX, W, H] = [30, 2.7, 640, 230];
 const bars = census(BINS, MAX, ALL);
 const top = 1;
 const curve = Array.from({ length: 121 }, (_, i) => `${i ? 'L' : 'M'}${((i / 120) * W).toFixed(1)} ${(H - (density((i / 120) * MAX) / top) * H).toFixed(1)}`).join('');
-const KS = [['一條特別大聲的都沒有', 0], ['最大聲那條是其他的 2 倍', 2], ['10 倍，差不多是空曠的草原', 10]] as const;
+const KS = [['一條特別大聲的都沒有', 0], ['最大聲那條是其他的 2 倍', 2], ['最大聲那條是其他的 10 倍', 10]] as const;
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 ---
 <RfLayout
@@ -84,7 +84,7 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
     <Radio id="radio" knob="頻率" channels={['掀開地面', '兩支天線', '2.4 GHz']} />
   </Fragment>
 
-  <Fold title="六條路，加起來是零">
+  <Fold title="加起來是零">
     <p>山屋喊一聲，直接過來的是一份，打到回音壁彈過來的又是一份。每一份走的路不一樣長，到的時候有的在波峰、有的在波谷。</p>
     <p>所以要先看方向再加。每條路是一支箭頭，長度是大小聲，方向是走了幾個波長：</p>
     <div set:html={tex('h=\\sum_i a_i\\, e^{-j\\,2\\pi L_i/\\lambda}')} />
@@ -92,7 +92,7 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   </Fold>
 
   <Fold title="洞有多大">
-    <p>兩道波正面對撞，每 <strong>半個波長</strong> 一個洞。所以頻率越高，洞越小、越密：</p>
+    <p>兩道波正面對撞，每<strong>半個波長</strong>一個洞。所以頻率越高，洞越小、越密：</p>
     <table class="tab">
       <thead><tr><th>用什麼喊</th><th>洞隔多遠</th></tr></thead>
       <tbody>{SIZES.map(([name, mhz]) => <tr><td>{name}</td><td>{cm(wavelengthM(mhz) / 2)} 公分</td></tr>)}</tbody>
@@ -102,8 +102,8 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
     <p>θ 是每條路和你走的方向的夾角。掀開地面，只留 5 和 6，它們差不多從同一邊來，條紋隔了 {cm(near)} 公分；換成 1 和 6，前後對撞，就只剩 {cm(stripeGap(PATHS[0], PATHS[5]))} 公分。</p>
   </Fold>
 
-  <Fold title="隨便站，會站到洞裡嗎" wide>
-    <p>我們在這六條路裡隨便站了 57,600 個地方，量每個地方多大聲。長條是量到的。細線不是照長條描的，是 Rayleigh 分布：很多條差不多大聲的路加在一起，就會長這樣，這是<a href="/math/probstat/lln-clt/">中央極限定理</a>。</p>
+  <Fold title="會站到洞裡嗎" wide>
+    <p>我們在這六條路裡量了 57,600 個地方，長條是每種大聲各佔多少，灰的是洞。細線不是照長條描的，是 Rayleigh 分布：很多條差不多大聲的路加在一起，就會長這樣，這是<a href="/math/probstat/lln-clt/">中央極限定理</a>。</p>
     <figure class="census">
       <svg viewBox={`0 0 ${W} ${H + 30}`} role="img" aria-label="長條圖：多數地方在平均附近，小聲的地方也不少，和 Rayleigh 曲線大致重合">
         {bars.map((b, i) => <rect x={(i / BINS) * W + 1.5} y={H - (b / top) * H} width={W / BINS - 3} height={(b / top) * H} class={(i + 0.5) / BINS * MAX < HOLE / 1.6 ? 'hole' : ''} />)}
@@ -140,7 +140,7 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
     <p><strong>多帶一支天線。</strong>隔開半個波長，兩支很少一起掉進洞裡。分享器上那幾根就是在做這件事。</p>
     <p><strong>換頻率。</strong>你站的那個洞，在 {other.toFixed(1)} 到 {edge.toFixed(1)} MHz 之間都是洞，轉出去就好了。藍牙一秒跳很多次頻道，跳到爛的就再跳。</p>
     <p><strong>再講一次。</strong>人在動，下一句多半就不在洞裡了。</p>
-    <p>LoRa 會把聲音攤開來講，但也只攤到 0.125 MHz，比剛剛那個洞窄。攤開救得了沙沙聲，救不了這種洞。沙沙聲是下一課的事。</p>
+    <p>LoRa 會把聲音攤開來講，但也只攤到 {RADIO_PRESETS[0].bandwidthHz / 1e6} MHz，比剛剛那個洞窄。攤開救得了沙沙聲，救不了這種洞。沙沙聲是下一課的事。</p>
   </Fold>
 
   <Fold title="這裡假裝的">
@@ -182,7 +182,7 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   .way:focus-visible { outline: 3px solid var(--rf-ink); outline-offset: 2px; box-shadow: 0 0 0 5px #ffc61a; }
 
   #radio .channels { grid-template-columns: 1.15fr 1.15fr 1fr; }
-  #radio .channels button { font: 700 14.5px/1.2 var(--rf-text); }
+  #radio .channels button { font: 700 min(14.5px, 0.94em)/1.2 var(--rf-text); }
   #radio .channels button:disabled { background: none; box-shadow: inset 0 0 0 1.5px rgb(28 26 43 / 0.4); color: rgb(28 26 43 / 0.62); }
 
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {

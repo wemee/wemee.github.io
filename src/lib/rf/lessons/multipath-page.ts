@@ -14,8 +14,8 @@ import type { Spot } from '@/lib/rf/map/terrain';
 import { toX, toY } from '@/lib/rf/map/view';
 import { SIGNAL } from '@/lib/rf/map/waves';
 import { createMessage, firstWords, WORD_COUNT } from './message';
-import { ALL, arrows, BAND, createField, FLAGS, HOLE, marginDb, meanAmp, PATHS, PIT, stroll } from './multipath';
-import { drawBreak, drawChain, drawFist, drawFlag, drawGround, drawPerson, drawSignal, REACH, tips, type Ground } from './multipath-view';
+import { ALL, arrows, BAND, createField, FLAGS, HOLE, lean, marginDb, meanAmp, PATHS, PIT, READY, stroll, tips } from './multipath';
+import { drawBreak, drawChain, drawFist, drawFlag, drawGround, drawPerson, drawSignal, type Ground } from './multipath-view';
 
 const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
 const still = reducedMotion();
@@ -57,8 +57,9 @@ const won = { one: 0, two: 0 };
 
 const air = createAir();
 const message = createMessage();
-const heard = () => Math.max(...tips({ ...tip, turn, pair }).map((t) => field(t.x, t.y)));
-const ears = (p: Spot) => Math.max(...tips({ ...p, turn, pair }).map((t) => field(t.x, t.y)));
+/** 天線尖端在 p 的時候聽到多大聲；兩支的話聽大聲的那支 */
+const ears = (p: Spot) => Math.max(...tips(p, turn, pair).map((t) => field(t.x, t.y)));
+const heard = () => ears(tip);
 
 // ───────── 從山上飛下來 ─────────
 const patch = $<HTMLElement>('#patch');
@@ -226,8 +227,9 @@ const keep = (p: Spot): Spot => ({ x: Math.max(bounds.left, Math.min(bounds.righ
 let held = false;
 let off: Spot = { x: 0, y: 0 };
 function take() {
+  // 表演到一半伸出去的手先收回洞裡，不然一碰就過關了
+  if (!mine && !held) target = { ...PIT };
   mine = true;
-  homing = false;
   idle = 0;
   patch.classList.add('is-touched');
 }
@@ -236,6 +238,7 @@ onDrag(grip, {
     const at = toMetres(p.event);
     off = { x: tip.x - at.x, y: tip.y - at.y };
     held = true;
+    homing = false;
     take();
     grip.classList.add('is-held');
   },
@@ -256,16 +259,18 @@ grip.addEventListener('keydown', (e) => {
   if (!d) return;
   e.preventDefault();
   take();
+  homing = false;
   const from = target ?? tip;
   target = keep({ x: from.x + d[0], y: from.y + d[1] });
 });
 patch.addEventListener('click', (e) => {
   if ((e.target as Element).closest('button')) return;
   take();
+  homing = false;
   target = keep(toMetres(e));
 });
 
-/** 走一小段。回傳這一步走了多遠 */
+/** 走一小段 */
 function walk(dt: number) {
   if (!target) return;
   const far = dist(tip, target);
@@ -278,10 +283,7 @@ function walk(dt: number) {
   }
   const next = { x: tip.x + ((target.x - tip.x) / far) * step, y: tip.y + ((target.y - tip.y) / far) * step };
   if (stage === 'walk' && !homing) judge(next);
-  // 身體像被拖著走，再慢慢轉回面向北邊，才不會一直擋住前面
-  const body = { x: tip.x - Math.sin(turn) * REACH, y: tip.y + Math.cos(turn) * REACH };
-  const pulled = Math.atan2(-(body.x - next.x), body.y - next.y);
-  turn = Math.max(-1.25, Math.min(1.25, pulled)) * (1 - step * 0.9);
+  turn = lean(turn, tip, next);
   walked += step;
   if (!homing) {
     scratch(tip, next);
@@ -338,7 +340,7 @@ function goHome() {
 }
 function arriveHome() {
   homing = false;
-  turn = Math.max(-0.2, turn);
+  turn = Math.max(READY, turn);
   bubble.textContent = '';
 }
 
@@ -454,7 +456,6 @@ let idle = 0;
 let glow = 0;
 let carrier: Voice | null = null;
 let beat = 0;
-let start = { ...PIT };
 let spoke = false;
 const loop = createLoop({
   element: patch,
@@ -498,7 +499,7 @@ const loop = createLoop({
     beat = 0;
     radio.meter((margin + 12) / 26);
     radio.hearing(good);
-    glow = mine && idle < 5 && fall > 1 ? 1 : 0;
+    glow = mine && idle < 5 ? 1 : 0;
     if (glow && !carrier && sound.ctx) carrier = sound.tone({ freq: 392, hold: Infinity, attack: 0.05, gain: 0.0001, type: 'triangle', id: 'carrier' });
     carrier?.volume(glow * 0.09 * Math.min(1.6, amp / meanAmp()) + 0.0001, 0.05);
     air.hiss(glow * Math.max(0, 1 - amp / (HOLE * 2.2)), 0);
@@ -508,19 +509,21 @@ const loop = createLoop({
 
 /** 還沒人碰：他自己把手伸出去又縮回來，聽到幾個字又斷掉 */
 function perform() {
-  const reach = Math.max(0, Math.sin((clock - 1.4) * 0.8)) * 0.13;
+  const reach = Math.max(0, Math.sin((clock - 1.4) * 0.8)) * 0.085;
   target = clock < 1.4 ? null : { x: PIT.x + reach, y: PIT.y + reach * 0.25 };
 }
 
 function solve() {
-  const moved = dist(tip, start) * 100;
+  const moved = dist(tip, PIT) * 100;
   stage = 'walk';
   joy = 1.6;
   hold = 3;
   air.arrived();
   bubble.textContent = message.text;
   say('整句都聽到了！', true);
-  finish('multipath', moved < 2 ? '一步都沒走，只轉了頻率。' : `只挪了 ${Math.round(moved)} 公分。`);
+  finish('multipath', `才 ${Math.round(moved)} 公分。`);
+  // 布條上那句「挪一個拳頭」對沒挪的人不成立
+  if (moved < 2) $('#rf-finish .line').textContent = '一步都沒走，頻率轉一格就通了。訊息到回音壁。';
   keys.forEach((k, i) => setTimeout(() => ((k.disabled = false), sound.click({ freq: 1200 + i * 300 })), 1500 + i * 160));
   score();
   scoreboard.hidden = true;
@@ -554,6 +557,7 @@ debug({
   get ground() {
     return g;
   },
+  tune: (v: number) => ((radio.value = v), tune(v)),
   go: (x: number, y: number) => (take(), (target = keep({ x, y }))),
   solve: () => (take(), (target = { x: PIT.x + 0.13, y: PIT.y + 0.03 })),
 });

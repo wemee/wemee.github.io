@@ -123,11 +123,28 @@ export function stripeGap(a: Path, b: Path, mhz = BAND.start): number {
 /** 一開始站的地方：一個很深的洞的正中間 */
 export const PIT: Spot = { x: -0.15, y: -0.31 };
 /** 兩面旗子 */
-export const FLAGS: { from: Spot; to: Spot } = { from: { x: -0.56, y: -0.5 }, to: { x: 0.56, y: 0.2 } };
+export const FLAGS: { from: Spot; to: Spot } = { from: { x: -0.48, y: -0.52 }, to: { x: 0.5, y: 0.1 } };
+/** 回到黃旗時身體往哪邊側，兩支天線才會跨在路的兩邊 */
+export const READY = -0.2;
 /** 洞裡走超過這麼長就斷了，公尺 */
 export const SLIP = 0.012;
 /** 兩支天線隔半個波長 */
 export const PAIR = WAVE / 2;
+
+/** 天線尖端到身體中心，公尺 */
+export const REACH = 0.47;
+/** 身體像被手拖著走，再慢慢轉回面向北邊，才不會一直擋住前面。turn 是身體在尖端的哪個方向，0 是正南 */
+export function lean(turn: number, from: Spot, to: Spot): number {
+  const body = { x: from.x - Math.sin(turn) * REACH, y: from.y + Math.cos(turn) * REACH };
+  const pulled = Math.atan2(to.x - body.x, body.y - to.y);
+  return Math.max(-1.25, Math.min(1.25, pulled)) * (1 - Math.hypot(to.x - from.x, to.y - from.y) * 0.9);
+}
+/** 天線的尖端在哪。兩支的話左右手各一支，跟著身體轉 */
+export function tips(p: Spot, turn: number, pair: boolean): Spot[] {
+  if (!pair) return [p];
+  const [dx, dy] = [(Math.cos(turn) * PAIR) / 2, (Math.sin(turn) * PAIR) / 2];
+  return [{ x: p.x - dx, y: p.y - dy }, { x: p.x + dx, y: p.y + dy }];
+}
 
 /** 走一段路，每 4 毫米聽一次。回傳第一個斷掉的地方；都沒斷回傳 null。carry 是上一段最後已經在洞裡走了多長 */
 export function stroll(amp: (p: Spot) => number, from: Spot, to: Spot, carry = 0): { broke: Spot | null; carry: number } {

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { chanceBelow, createField, DIRECT_DB, dopplerHz, drops, FLAGS, HOLE, marginDb, meanAmp, PAIR, PATHS, PIT, ride, sheet, SLIP, stripeGap, stroll, WAVE } from './multipath';
+import { chanceBelow, createField, DIRECT_DB, dopplerHz, drops, FLAGS, HOLE, lean, marginDb, meanAmp, PATHS, PIT, READY, ride, sheet, SLIP, stripeGap, stroll, tips, WAVE } from './multipath';
 import type { Spot } from '../map/terrain';
 
 const field = createField();
 const one = (p: Spot) => field(p.x, p.y);
-const far = Math.hypot(FLAGS.to.x - FLAGS.from.x, FLAGS.to.y - FLAGS.from.y);
-/** 直直走時，兩支天線排在行進方向的兩側 */
-const two = (p: Spot) => {
-  const [nx, ny] = [(-(FLAGS.to.y - FLAGS.from.y) / far) * (PAIR / 2), ((FLAGS.to.x - FLAGS.from.x) / far) * (PAIR / 2)];
-  return Math.max(field(p.x + nx, p.y + ny), field(p.x - nx, p.y - ny));
-};
+/** 照頁面上的走法走一趟：一步 1.3 公分，身體跟著轉，兩支天線跟著身體。回傳斷了沒 */
+function trip(from: Spot, to: Spot, pair: boolean, turn = READY): boolean {
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.0133);
+  let at = from;
+  let carry = 0;
+  for (let i = 1; i <= n; i++) {
+    const next = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
+    const step = stroll((p) => Math.max(...tips(p, turn, pair).map(one)), at, next, carry);
+    if (step.broke) return true;
+    carry = step.carry;
+    turn = lean(turn, at, next);
+    at = next;
+  }
+  return false;
+}
 
 describe('第一關：站在洞裡', () => {
   it('山屋的聲音到得了，但你站的地方加起來剛好抵消', () => {
@@ -37,17 +46,18 @@ describe('第二關：從黃旗走到綠旗', () => {
     expect(marginDb(one(FLAGS.from))).toBeGreaterThan(2);
     expect(marginDb(one(FLAGS.to))).toBeGreaterThan(2);
   });
-  it('一支天線直直走會斷，兩支就不會', () => {
-    expect(stroll(one, FLAGS.from, FLAGS.to).broke).not.toBeNull();
-    expect(stroll(two, FLAGS.from, FLAGS.to).broke).toBeNull();
+  it('一支天線直直走會斷；兩支就不會，手歪個兩公分也不會', () => {
+    const { from, to } = FLAGS;
+    expect(trip(from, to, false)).toBe(true);
+    for (const a of [-0.02, 0, 0.02]) for (const b of [-0.02, 0, 0.02]) expect(trip({ x: from.x, y: from.y + a }, { x: to.x, y: to.y + b }, true)).toBe(false);
   });
-  it('一支天線繞得過去，而且路有七公分寬以上', () => {
-    const [step, side] = [0.01, 1.5];
+  it('一支天線繞得過去，路有六公分寬以上，而且整條都在手機畫面裡', () => {
+    const [step, side] = [0.01, 1.14];
     const n = Math.round(side / step) + 1;
     const amp = sheet(-side / 2, -side / 2, step, n, n);
-    // 離洞 3.5 公分以上才算走得過
+    // 離洞 3.2 公分以上才算走得過
     const near: [number, number][] = [];
-    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (Math.hypot(i, j) <= 3.5) near.push([i, j]);
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (Math.hypot(i, j) <= 3.2) near.push([i, j]);
     const free = (i: number, j: number) => near.every(([a, b]) => i + a < 0 || j + b < 0 || i + a >= n || j + b >= n || amp[(j + b) * n + i + a] >= HOLE);
     const cell = (p: Spot) => Math.round((p.y + side / 2) / step) * n + Math.round((p.x + side / 2) / step);
     const queue = [cell(FLAGS.from)];

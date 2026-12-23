@@ -4,7 +4,7 @@
  */
 import { halo, INK, MAP_FONT } from '../map/basemap';
 import { SIGNAL } from '../map/waves';
-import { HOLE, meanAmp, PAIR, PATHS, sheet, type Arrow, type Mix } from './multipath';
+import { HOLE, meanAmp, PAIR, PATHS, REACH, sheet, tips, type Arrow, type Mix } from './multipath';
 
 export interface Ground {
   width: number;
@@ -246,16 +246,6 @@ export interface Pose {
   hop?: number;
 }
 
-/** 尖端到身體中心，公尺 */
-export const REACH = 0.47;
-
-/** 兩支天線的尖端在哪；一支的話就是 pose 本身 */
-export function tips({ x, y, turn, pair }: Pick<Pose, 'x' | 'y' | 'turn' | 'pair'>): { x: number; y: number }[] {
-  if (!pair) return [{ x, y }];
-  const [dx, dy] = [(Math.cos(turn) * PAIR) / 2, (Math.sin(turn) * PAIR) / 2];
-  return [{ x: x - dx, y: y - dy }, { x: x + dx, y: y + dy }];
-}
-
 export function drawPerson(ctx: Ctx, g: Ground, p: Pose, time: number): void {
   const cm = g.scale / 100;
   ctx.save();
@@ -321,7 +311,7 @@ export function drawPerson(ctx: Ctx, g: Ground, p: Pose, time: number): void {
   }
   ctx.restore();
 
-  for (const t of tips(p)) {
+  for (const t of tips(p, p.turn, p.pair)) {
     const [x, y] = [X(g, t.x), Y(g, t.y)];
     ctx.beginPath();
     ctx.arc(x, y, 6, 0, Math.PI * 2);
