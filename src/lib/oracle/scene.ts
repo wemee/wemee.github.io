@@ -387,10 +387,8 @@ export function createScene(canvas: HTMLCanvasElement): Scene | null {
     if (s.caret) gl.uniform3f(p.at('uCaret'), s.caret.x + s.caret.size / 2, s.caret.y - s.caret.size * 0.12, s.caret.size);
     else gl.uniform3f(p.at('uCaret'), 0, 0, 0);
     // 蓋在下聯的落款處
-    const q = L.answers;
-    const stamp = Math.min((q.x1 - q.x0) * 0.72, 0.8);
     gl.uniform1f(p.at('uSeal'), s.seal);
-    gl.uniform3f(p.at('uSealAt'), (q.x0 + q.x1) / 2, q.y0 + stamp * 0.78, stamp * (1 + (1 - Math.min(s.seal, 1)) * 0.7));
+    gl.uniform3f(p.at('uSealAt'), L.seal.x, L.seal.y, L.seal.size * (1 + (1 - Math.min(s.seal, 1)) * 0.7));
     gl.uniform4fv(p.at('uPatch'), patch);
     gl.uniform4f(p.at('uSkip'), 0, 0, 0, 0);
     show(fine);

@@ -28,6 +28,10 @@ export interface Layout {
   niche: { half: number; top: number };
   question: Box;
   answers: Box;
+  /** 左柱上刻結果的部分。底下永遠留給那顆「允」，蓋下去才不會壓到字 */
+  marks: Box;
+  /** 印章的中心與邊長 */
+  seal: { x: number; y: number; size: number };
   lintel: Box;
   area: Area;
   held: Vec3;
@@ -59,6 +63,9 @@ export function layoutFor(width: number, height: number): Layout {
   const wide = portrait ? Math.min(view.x1 - 0.06 - inner, 0.72) : 1.22;
   const pillar = { y0: portrait ? 0.5 : 0.3, y1: portrait ? lintel.y0 - 0.1 : top - 0.12 };
 
+  const stamp = Math.min(wide * 0.72, 0.8);
+  const seal = { x: -inner - wide / 2, y: pillar.y0 + stamp * 0.78, size: stamp };
+
   const eye: Vec3 = [0, Math.min(3.7, view.y1 * 0.72), 8];
   // 畫面最下緣往地上打過去是多遠
   const nearest = (-view.y0 * eye[2]) / (eye[1] - view.y0);
@@ -78,6 +85,8 @@ export function layoutFor(width: number, height: number): Layout {
     niche: { half: portrait ? 1.24 : 1.04 * headScale + 0.3, top: lintel.y0 - 0.02 },
     question: { x0: inner, x1: inner + wide, ...pillar },
     answers: { x0: -inner - wide, x1: -inner, ...pillar },
+    marks: { x0: -inner - wide, x1: -inner, y0: pillar.y0 + stamp * 1.3, y1: pillar.y1 },
+    seal,
     lintel,
     area: { x0: -reach, x1: reach, z0: 0.62, z1: portrait ? Math.max(Math.min(nearest * 0.74, clear), 1.6) : Math.max(nearest * 0.86, 1.7) },
     held: portrait ? [0, 0.42, 1.95] : [0, 0.3, 1.86],
@@ -111,6 +120,21 @@ export const wallToFace = (l: Layout, x: number, y: number) => ({
   x: FACE.centerX + (x / l.headScale) * 100,
   y: ((l.headTop - y) / l.headScale) * 100,
 });
+
+/**
+ * 沒人拿的時候燈待在哪：臉的座標與離牆多遠。都量過亮度，整張臉照得亮，又不擋眼睛、嘴巴和柱子上的字。
+ * high 平常；low 從下巴往上照，生氣才兇；write 靠近上聯，寫字的時候用。
+ */
+export const beside = (portrait: boolean) =>
+  portrait
+    ? ({ high: [128, 126, 2], low: [120, 335, 1.75], write: [262, 118, 2] } as const)
+    : ({ high: [110, 200, 1.9], low: [110, 330, 1.75], write: [292, 205, 1.9] } as const);
+
+/** 看起來在臉的座標 (fx, fy)、離牆 z 的那一點 */
+export function besideFace(l: Layout, fx: number, fy: number, z: number): Vec3 {
+  const w = faceToWall(l, fx, fy);
+  return [w.x, w.y, z];
+}
 
 export interface Cell {
   /** 左上角與邊長，世界座標 */

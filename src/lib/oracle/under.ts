@@ -36,6 +36,23 @@ const LAST = 50;
 const teethPath = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
   `M${x},${y}h${w}v${h}h${-w}Z` + [1, 2, 3, 4, 5].map((i) => `M${x + (w * i) / 6},${y}v${h}`).join('');
 
+/** 每根拉桿管臉上哪裡，拉的時候那裡會亮 */
+const REACHES: Record<keyof FaceParams, string[]> = {
+  eyeOpenness: ['leftEye', 'rightEye'],
+  eyeCurve: ['leftEye', 'rightEye'],
+  browInner: ['leftBrow', 'rightBrow'],
+  browOuter: ['leftBrow', 'rightBrow'],
+  browRaise: ['leftBrow', 'rightBrow'],
+  mouthCurve: ['mouth'],
+  mouthOpen: ['mouth'],
+  gazeX: ['leftPupil', 'rightPupil'],
+  gazeY: ['leftPupil', 'rightPupil'],
+  asymmetry: ['leftEye', 'rightBrow'],
+  grit: ['mouth', 'teeth'],
+  tear: ['tear'],
+  glow: ['leftEye', 'rightEye'],
+};
+
 /** mood：石像現在的表情，小圖跟著它 */
 export function mountUnder(mood: () => AnyEmotion) {
   const $ = <T extends Element>(id: string) => document.getElementById(id) as unknown as T;
@@ -216,9 +233,14 @@ export function mountUnder(mood: () => AnyEmotion) {
     parts.teeth.setAttribute('opacity', String(g.teethOpacity));
     parts.tear.setAttribute('d', g.tear.d);
     parts.tear.setAttribute('opacity', String(g.tear.opacity));
-    for (const name of ['leftPupil', 'rightPupil'] as const) {
-      const { cx, cy, r } = g[name];
-      for (const [k, v] of Object.entries({ cx, cy, r, opacity: g.pupilOpacity })) parts[name].setAttribute(k, String(v));
+    // 眼神和石像同一套：越亮光暈越大，咬牙就燒紅
+    const hot = clamp((f.grit - 0.1) * 1.6, 0, 1);
+    bones.style.color = `color-mix(in srgb, #ff5a2e ${Math.round(hot * 100)}%, #5be0c8)`;
+    for (const side of ['left', 'right'] as const) {
+      const { cx, cy, r } = g[`${side}Pupil`];
+      const put = (name: string, values: Record<string, number>) => Object.entries({ cx, cy, ...values }).forEach(([k, v]) => parts[name].setAttribute(k, String(v)));
+      put(`${side}Pupil`, { r, opacity: g.pupilOpacity * (0.4 + g.glow * 0.6) });
+      put(`${side}Halo`, { r: 14 + g.glow * 34, opacity: g.pupilOpacity * g.glow });
     }
     frame = requestAnimationFrame(draw);
   };
@@ -227,18 +249,23 @@ export function mountUnder(mood: () => AnyEmotion) {
     if (entries[entries.length - 1].isIntersecting) frame = requestAnimationFrame(draw);
   }).observe($('bones-title').closest('section')!);
   for (const d of dials) {
+    const mark = (on: boolean) => REACHES[d.key].forEach((name) => parts[name].classList.toggle('now', on));
     const release = () => {
       if (d.held) d.letGo = performance.now();
       d.held = false;
+      mark(false);
     };
     d.input.addEventListener('input', () => {
       d.held = true;
+      mark(true);
       d.pull = Number(d.input.value);
     });
     for (const name of ['change', 'blur', 'pointercancel'] as const) d.input.addEventListener(name, release);
     // 用鍵盤撥的，離開那一格才彈回去
     d.input.addEventListener('change', () => {
-      if (d.input.matches(':focus-visible')) d.held = true;
+      if (!d.input.matches(':focus-visible')) return;
+      d.held = true;
+      mark(true);
     });
   }
   addEventListener('pointermove', (event) => {

@@ -9,7 +9,7 @@ import { createLoop } from '@/lib/kit/loop';
 import { createRng, type Rng } from '@/lib/kit/rng';
 import { FRAME, heldPose, poseAt, searchThrow, slerp, type Pose, type Result, type Throw, type Vec3 } from './blocks';
 import { FONT, Inscription, type Target } from './glyphs';
-import { across, atDepth, columns, faceToWall, layoutFor, project, wallToFace, onWall, type Cell, type Layout } from './layout';
+import { across, atDepth, beside, besideFace, columns, faceToWall, layoutFor, project, wallToFace, onWall, type Cell, type Layout } from './layout';
 import { Mind, RESULTS, type Beat, type Look } from './mind';
 import { createScene, MAX_DUST } from './scene';
 import { voices } from './sounds';
@@ -61,6 +61,8 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   let asked = '';
   let banner = '';
   let caret: Cell | null = null;
+  /** 這一題擲過了：整題選著，再打一個字就是換一題。用方向鍵移過游標的，才是真的要改原本那題 */
+  let spent = false;
 
   const writeQuestion = (instant = false) => {
     const chars = [...asked];
@@ -68,12 +70,21 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     const shown = hint ? [...PLACEHOLDER] : chars;
     const cells = columns(L.question, Math.max(shown.length, 1), hint ? 0.5 : 0.86);
     question.write(shown.map((char) => ({ char, paint: hint ? 'pale' : 'gold', depth: hint ? 0.34 : 1 })), cells, instant, demo ? 0.13 : 0.05);
-    const last = cells[chars.length - 1];
-    caret = document.activeElement !== input ? null : last ? { ...last, y: last.y - last.size } : { ...cells[0], y: cells[0].y + 0.04 };
+    const [top, last] = [cells[0], cells[chars.length - 1]];
+    if (document.activeElement !== input) caret = null;
+    else if (!last) caret = { ...top, y: top.y + 0.04 };
+    // 下一個字會從頭刻起，游標就停在第一個字上面
+    else if (spent) caret = { ...top, y: top.y + top.size * 0.12 + 0.01 };
+    else caret = { ...last, y: last.y - last.size };
+  };
+  const offerNew = () => {
+    if (!spent || document.activeElement !== input) return;
+    input.select();
+    writeQuestion();
   };
   const writeAnswers = (instant = false) => {
     const marks = mind.tosses.slice(-14);
-    answers.write(marks.map((r) => ({ char: RESULTS[r].mark, paint: MARK_PAINT[r] })), columns(L.answers, Math.max(marks.length, 1), 0.72), instant);
+    answers.write(marks.map((r) => ({ char: RESULTS[r].mark, paint: MARK_PAINT[r] })), columns(L.marks, Math.max(marks.length, 1), 0.72), instant);
   };
   const writeLintel = (text: string, instant = false) => {
     banner = text;
@@ -132,9 +143,16 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
 
   // ── 燈 ──
 
-  const lamp = { at: [1.7, 2.6, 1.7] as Vec3, to: [1.7, 2.6, 1.7] as Vec3, flame: 0, goal: 0, lean: 0 };
-  /** 指標停在哪；null 表示沒人拿，燈自己慢慢晃 */
+  const lamp = { at: [1.7, 2.6, 1.7] as Vec3, to: [1.7, 2.6, 1.7] as Vec3, flame: 0, goal: 0, lean: 0, pull: 2.6 };
+  /** 滑鼠或手指在哪；null 表示沒有人在石室裡 */
   let hand: { x: number; y: number } | null = null;
+  /** 手在按鈕上。燈不跟過去：會蓋住字，臉也暗了 */
+  let parked = false;
+  /** 手停了幾秒 */
+  let still = 0;
+  /** 表情演到幾點（用 clock 算） */
+  let curtain = 0;
+  let light: 'high' | 'low' = 'high';
   let sway: [number, number] = [0, 0];
   let flash = 0;
   let seal = 0;
@@ -197,7 +215,10 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     windup.search.next(); // 放手這一刻就抽好了
     phase = 'air';
     look = 'blocks';
+    light = 'high';
     writeAnswers();
+    spent = !demo && asked !== '';
+    offerNew();
   };
 
   const updateWindup = (dt: number) => {
@@ -230,14 +251,18 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     const { throw: t, byYou } = flight!;
     flight = null;
     phase = 'down';
-    play(mind.land(t.result));
+    // 筊還在空中就開始寫下一題：結果算上一題的，它轉頭聽新的
+    const { movedOn } = mind;
+    const beats = mind.land(t.result);
+    play(movedOn ? mind.listen() : beats);
+    curtain = movedOn ? 0 : clock + Math.max(...beats.map((b) => b.at + (b.hold ?? 2)));
     writeAnswers();
     const r = RESULTS[t.result];
     const strong = document.createElement('strong');
-    const granted = t.result === 'sheng' && mind.blessed >= 3;
+    const granted = t.result === 'sheng' && mind.blessed >= 3 && !movedOn;
     strong.textContent = granted ? '三聖筊' : r.name;
     const span = document.createElement('span');
-    span.textContent = granted ? '連三個聖筊，准了。' : `${r.how}，${r.means}`;
+    span.textContent = granted ? '連三個聖筊，准了。' : `${movedOn ? '剛才那題' : r.how}，${r.means}`;
     parts.caption.replaceChildren(strong, span);
     if (byYou) {
       const said = cueQueue.map((c) => c.beat.lintel).filter(Boolean).join('、');
@@ -266,6 +291,8 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
 
   const perform = (b: Beat) => {
     feel(b.mood, b.hold);
+    // 生氣從下巴往上照才兇；張嘴倒沙也要看得到嘴
+    if (b.mood) light = b.mood === 'angry' || b.mood === 'yawn' ? 'low' : 'high';
     if (b.look) look = b.look;
     if (b.lintel) {
       writeLintel(b.lintel);
@@ -462,19 +489,26 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     pourSand(dt);
 
     // 燈
-    if (hand) {
-      lamp.to = lampSpot(hand.x, hand.y);
+    still += dt;
+    const acting = phase === 'air' || clock < curtain;
+    const writing = document.activeElement === input;
+    // 手在動，燈就在手上。手停下來看戲、打字的時候，燈自己讓到臉旁邊；手一動又接回來
+    const carried = hand && (grabbing || !(parked || ((acting || writing) && still > 0.4)));
+    const drift = calm ? 0.9 : clock * 0.42;
+    if (carried) {
+      lamp.to = lampSpot(hand!.x, hand!.y);
       if (grabbing) lamp.to = [clamp(lamp.to[0] - 0.75, L.view.x0 + 0.3, L.view.x1), Math.max(lamp.to[1], 0.4) + 0.75, lamp.to[2] + 0.1];
+    } else if (acting || writing) {
+      const [x, y, z] = beside(L.portrait)[acting ? light : 'write'];
+      lamp.to = besideFace(L, x + (calm ? 0 : Math.sin(clock * 0.9) * 6), y + (calm ? 0 : Math.sin(clock * 1.3) * 5), z);
     } else {
-      const t = calm ? 0.9 : clock * 0.42;
-      const wide = Math.min(L.view.x1 * 0.62, 2);
-      const x = Math.sin(t) * wide;
-      const f = wallToFace(L, x, 2.4);
-      lamp.to = [x, L.headTop * 0.52 + Math.sin(t * 1.7) * 0.75, 1.35 + 0.8 * Math.exp(-(((f.x - 200) / 120) ** 4))];
+      // 沒事就繞過額頭，在左右兩柱之間慢慢來回
+      const x = Math.sin(drift);
+      lamp.to = besideFace(L, 200 + x * (demo ? 150 : 105), 125 + x * x * (demo ? 150 : 85) + Math.sin(drift * 1.7) * 12, 1.95);
     }
     const before = lamp.at[0];
-    const rate = hand ? 13 : 2.2;
-    lamp.at = lamp.at.map((v, i) => damp(v, lamp.to[i], rate, dt)) as Vec3;
+    lamp.pull = damp(lamp.pull, carried ? 13 : 2.8, 7, dt);
+    lamp.at = lamp.at.map((v, i) => damp(v, lamp.to[i], lamp.pull, dt)) as Vec3;
     lamp.lean = damp(lamp.lean, clamp((before - lamp.at[0]) / dt / 7, -1, 1), 7, dt);
     lamp.flame = damp(lamp.flame, lamp.goal, lamp.goal ? 3.2 : 9, dt);
     flash = damp(flash, 0, 1.1, dt);
@@ -604,20 +638,30 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   };
   const onControl = (event: Event) => (event.target as Element).closest('button, a, input') !== null;
 
+  let anchor = { x: 0, y: 0 };
+  const reach = (event: PointerEvent) => {
+    hand = local(event);
+    parked = (event.target as Element).closest('.hand') !== null;
+    // 手放在桌上本來就會抖
+    if (Math.hypot(hand.x - anchor.x, hand.y - anchor.y) < 5) return;
+    anchor = hand;
+    still = 0;
+  };
+
   stage.addEventListener(
     'pointermove',
     (event) => {
       if (event.pointerType === 'touch' && !event.buttons) return;
       const p = local(event);
-      hand = p;
+      reach(event);
       notice();
       hover = !grabbing && !onControl(event) && onBlocks(p, false);
       stage.classList.toggle('grabbable', hover);
     },
     { signal },
   );
-  stage.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'touch') return;
+  // 手指離開螢幕也會有 pointerleave
+  stage.addEventListener('pointerleave', () => {
     hand = null;
     hover = false;
   }, { signal });
@@ -627,7 +671,7 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   onDrag(stage, {
     point: local,
     start(p) {
-      hand = { x: p.x, y: p.y };
+      reach(p.event);
       if (onControl(p.event)) return false;
       if (!onBlocks(p, p.event.pointerType === 'touch')) return false;
       takeOver();
@@ -690,22 +734,28 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   const typed = () => {
     if (!composing && [...input.value].length > LIMIT) input.value = [...input.value].slice(0, LIMIT).join('');
     const text = [...input.value].slice(0, LIMIT).join('').trimStart();
-    const first = !asked && text;
-    if (text === asked && !demo) return;
+    if (text !== asked || demo) ask(text);
+  };
+  const ask = (text: string) => {
     takeOver();
+    const fresh = spent || !asked;
+    const had = mind.tosses.length;
+    if (spent) mind.anew();
+    spent = false;
     asked = text;
     needFont(text);
     writeQuestion();
-    if (!composing) {
-      const had = mind.tosses.length;
-      mind.turnTo(asked);
-      if (had || mind.tosses.length) {
-        writeAnswers();
-        parts.caption.replaceChildren();
-        sealed = mind.blessed >= 3;
-      }
+    // 注音還沒組完的字不算，不然每拼一個音都是一題
+    if (!composing) mind.turnTo(asked);
+    if (had || mind.tosses.length) {
+      writeAnswers();
+      parts.caption.replaceChildren();
+      sealed = mind.blessed >= 3;
     }
-    if (first && phase !== 'air') play(mind.listen());
+    if (!fresh || !text || phase === 'air') return;
+    cueQueue = [];
+    curtain = 0;
+    play(mind.listen());
   };
   input.addEventListener('compositionstart', () => (composing = true), { signal });
   input.addEventListener('compositionend', () => {
@@ -715,13 +765,19 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   input.addEventListener('input', typed, { signal });
   input.addEventListener('focus', () => {
     takeOver();
-    // 已經擲過的題目，再打字就是換一題
-    if (mind.tosses.length) input.select();
+    spent = mind.tosses.length > 0 && asked !== '';
     writeQuestion();
+    offerNew();
   }, { signal });
+  // 點下去瀏覽器會改成放游標，而且有時候排在 click 之後才做
+  input.addEventListener('click', () => setTimeout(offerNew), { signal });
   input.addEventListener('blur', () => writeQuestion(), { signal });
   input.addEventListener('keydown', (event) => {
     notice();
+    if (spent && /^(Arrow|Home|End)/.test(event.key)) {
+      spent = false;
+      writeQuestion();
+    }
     if (event.key !== 'Enter' || event.isComposing || composing) return;
     event.preventDefault();
     if (matchMedia('(pointer: coarse)').matches) input.blur();
@@ -736,7 +792,8 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   parts.fresh.addEventListener('click', () => {
     takeOver();
     input.value = '';
-    typed();
+    spent = true;
+    ask('');
     input.focus({ preventScroll: true });
   }, { signal });
 
@@ -806,9 +863,6 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
       play(mind.greet());
     },
     lamp,
-    hold(p: { x: number; y: number } | null) {
-      hand = p;
-    },
     destroy() {
       abort.abort();
       keys.destroy();

@@ -56,6 +56,29 @@ describe('反應', () => {
     expect(lintel(landed)).toEqual(['被你凹到']);
   });
 
+  it('筊還在空中就換題目：結果算上一題的，新的那題從頭來', () => {
+    const m = mind();
+    m.release('明天會下雨嗎');
+    m.anew();
+    m.turnTo('後天呢');
+    expect(m.movedOn).toBe(true);
+    m.land('sheng');
+    expect(m.movedOn).toBe(false);
+    expect(m.tosses).toEqual([]);
+    m.turnTo('明天會下雨嗎');
+    expect(m.tosses).toEqual(['sheng']);
+  });
+
+  it('心中默念的也能換一題：連兩個聖筊不會帶過去', () => {
+    const m = mind();
+    ask(m, '', 'sheng');
+    ask(m, '', 'sheng');
+    expect(m.blessed).toBe(2);
+    m.anew();
+    m.turnTo('');
+    expect(m.blessed).toBe(0);
+  });
+
   it('換湯不換藥會被看出來，而且沿用舊帳', () => {
     const m = mind();
     ask(m, '我該不該離職', 'yin');

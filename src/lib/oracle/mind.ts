@@ -78,6 +78,8 @@ export class Mind {
   private rng: Rng;
   private matters = new Map<string, Matter>();
   private matter: Matter = { tosses: [], nags: 0 };
+  /** 還在空中的筊問的是哪一題 */
+  private thrown: Matter | null = null;
   private key: string | null = null;
   private night: boolean;
   private early: boolean;
@@ -123,6 +125,17 @@ export class Mind {
     this.matter = this.matters.get(key) ?? { tosses: [], nags: 0 };
   }
 
+  /** 翻到空白的一頁。問過的題目還是記得 */
+  anew(): void {
+    this.key = null;
+    this.matter = { tosses: [], nags: 0 };
+  }
+
+  /** 筊還沒落地，問題已經換掉了 */
+  get movedOn(): boolean {
+    return this.thrown !== null && this.thrown !== this.matter;
+  }
+
   /** 放手，筊還在空中 */
   release(text: string): Beat[] {
     const key = normalize(text);
@@ -141,6 +154,7 @@ export class Mind {
     if (key) this.matters.set(key, this.matter);
     else if (streak(this.matter.tosses, 'sheng') === 0) this.matter = { tosses: [], nags: 0 };
 
+    this.thrown = this.matter;
     const { tosses } = this.matter;
     const blessed = streak(tosses, 'sheng');
     if (tosses[tosses.length - 1] === 'yin') this.matter.nags++;
@@ -159,7 +173,8 @@ export class Mind {
 
   /** 兩片都停了 */
   land(result: Result): Beat[] {
-    const { tosses, nags } = this.matter;
+    const { tosses, nags } = this.thrown ?? this.matter;
+    this.thrown = null;
     tosses.push(result);
     const run = streak(tosses, result);
     const pick = (...lines: string[]) => this.rng.pick(lines);

@@ -81,33 +81,47 @@ import Under from '@/components/face/OracleUnder.astro';
     text-shadow: 0 1px 2px #000, 0 0 14px #000; pointer-events: none; text-wrap: balance;
   }
   .caption :global(strong) { font: 700 38px/1.15 var(--kai); color: var(--gold); letter-spacing: 0.06em; }
-  .hand { position: absolute; right: clamp(16px, 3vw, 40px); bottom: 22px; display: flex; align-items: center; gap: 6px; }
+  /* 往外多留一圈：燈走到這裡就不再跟著滑鼠，火焰不會蓋在字後面，游標也還給你 */
+  .hand {
+    --halo: 0 1px 2px #000, 0 0 10px #000;
+    position: absolute; right: calc(clamp(16px, 3vw, 40px) - 36px); bottom: -14px; padding: 36px;
+    display: flex; align-items: center; gap: 6px; cursor: default;
+  }
   .hand[hidden] { display: none; }
-  .hand button { cursor: pointer; border: 0; background: none; color: #d9d3c4; min-width: 48px; height: 48px; padding: 0 12px; }
+  /* 顏色都走變數，變黃只改變數，三顆才會一起變 */
+  .hand button {
+    border: 0; border-radius: 5px 7px 4px 6px; min-width: 48px; height: 48px; padding: 0 12px;
+    background: var(--plate, none); color: var(--ink, #d9d3c4); text-shadow: var(--halo); cursor: pointer;
+  }
+  .hand button:active { --plate: var(--brand-yellow); --ink: var(--brand-ink); --side: #8a6200; --halo: none; }
+  @media (hover: hover) {
+    .hand button:hover { --plate: var(--brand-yellow); --ink: var(--brand-ink); --side: #8a6200; --halo: none; }
+  }
   .mute { display: grid; place-items: center; }
   .mute .off, .mute[aria-pressed='true'] .on { display: none; }
   .mute[aria-pressed='true'] .off { display: inline; }
-  .fresh { font: 700 20px/1 var(--kai); letter-spacing: 0.08em; text-shadow: 0 1px 2px #000, 0 0 10px #000; }
-  .fresh:hover, .mute:hover { color: var(--brand-yellow); }
+  .fresh { font: 700 20px/1 var(--kai); letter-spacing: 0.08em; }
   /* 一顆石印：白文、內框、蓋下去會陷進去 */
-  .hand .toss {
-    display: grid; place-items: center; width: 74px; height: 74px; margin-left: 8px; padding: 0;
-    background: #a3201a; color: #f6e9d6; border-radius: 5px 7px 4px 6px;
-    box-shadow: inset 0 0 0 3px #a3201a, inset 0 0 0 5px #f6e9d6cc, 0 5px 0 #571009, 0 10px 22px #000b;
+  .toss {
+    --plate: #a3201a; --ink: #f6e9d6; --side: #571009; --halo: none;
+    display: grid; place-items: center;
     transform: rotate(-2deg); transition: transform 0.09s, box-shadow 0.09s, background 0.15s;
   }
+  .hand .toss {
+    width: 74px; height: 74px; margin-left: 8px; padding: 0;
+    box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px color-mix(in srgb, var(--ink) 80%, transparent), 0 5px 0 var(--side), 0 10px 22px #000b;
+  }
   .toss span { font: 700 40px/1 var(--kai); margin-top: -2px; }
-  .hand .toss:hover { background: var(--brand-yellow); color: #1c1a2b; box-shadow: inset 0 0 0 3px var(--brand-yellow), inset 0 0 0 5px #1c1a2bcc, 0 5px 0 #8a6200, 0 10px 22px #000b; }
-  .hand .toss:active { transform: rotate(-2deg) translateY(4px); box-shadow: inset 0 0 0 3px #7d1712, inset 0 0 0 5px #f6e9d6cc, 0 1px 0 #571009; }
+  .hand .toss:active { transform: rotate(-2deg) translateY(4px); box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px color-mix(in srgb, var(--ink) 80%, transparent), 0 1px 0 var(--side); }
 
   @media (max-width: 700px) {
     .caption { left: 18px; bottom: 26px; max-width: calc(100vw - 230px); font-size: 14px; line-height: 1.5; }
     .caption :global(strong) { font-size: 30px; }
-    .hand { right: 14px; bottom: 20px; gap: 0; }
+    .hand { right: -22px; bottom: -16px; gap: 0; }
     .hand button { padding: 0 8px; }
     .fresh { font-size: 18px; letter-spacing: 0.04em; }
   }
-  @media (prefers-reduced-motion: reduce) { .hand .toss { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .toss { transition: none; } }
 </style>
 
 <script>

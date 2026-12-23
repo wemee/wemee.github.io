@@ -42,8 +42,8 @@ const DIALS = [
 
   <section class="odds" aria-labelledby="odds-title">
     <div class="board" id="board" style="--p:50">
-      <p class="axis top" aria-hidden="true"><span>這片平</span><span>這片凸</span></p>
-      <p class="axis left" aria-hidden="true"><span>那片平</span><span>那片凸</span></p>
+      <p class="axis top" aria-hidden="true"><span><em>這片平</em></span><span><em>這片凸</em></span></p>
+      <p class="axis left" aria-hidden="true"><span><em>那片平</em></span><span><em>那片凸</em></span></p>
       <div class="cells">
         {KINDS.map((k, i) => (
           <div class={`cell ${k.id}`}>
@@ -77,25 +77,29 @@ const DIALS = [
   </section>
 
   <section class="bones" aria-labelledby="bones-title">
-    <svg id="bones" viewBox="82 52 236 410" aria-hidden="true">
-      <path class="head" d="M 108,96 Q 200,34 292,96 L 304,250 Q 308,362 268,420 Q 200,472 132,420 Q 92,362 96,250 Z" />
-      <path class="nose" d="M 186,206 L 178,298 Q 178,316 200,318 Q 222,316 222,298 L 214,206" />
-      <path data-bone="leftBrow" class="brow" /><path data-bone="rightBrow" class="brow" />
-      <clipPath id="sockets"><path data-socket="leftEye" /><path data-socket="rightEye" /></clipPath>
-      <g clip-path="url(#sockets)"><circle data-bone="leftPupil" /><circle data-bone="rightPupil" /></g>
-      <path data-bone="leftEye" /><path data-bone="rightEye" />
-      <path data-bone="mouth" />
-      <path data-bone="teeth" class="thin" /><path data-bone="tear" class="thin" />
-    </svg>
+    <div class="mask">
+      <svg id="bones" viewBox="82 52 236 410" aria-hidden="true">
+        <path class="head" d="M 108,96 Q 200,34 292,96 L 304,250 Q 308,362 268,420 Q 200,472 132,420 Q 92,362 96,250 Z" />
+        <path class="nose" d="M 186,206 L 178,298 Q 178,316 200,318 Q 222,316 222,298 L 214,206" />
+        <radialGradient id="halo"><stop offset="0" stop-color="currentColor" stop-opacity=".7" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></radialGradient>
+        <circle data-bone="leftHalo" fill="url(#halo)" /><circle data-bone="rightHalo" fill="url(#halo)" />
+        <path data-bone="leftBrow" class="brow" /><path data-bone="rightBrow" class="brow" />
+        <clipPath id="sockets"><path data-socket="leftEye" /><path data-socket="rightEye" /></clipPath>
+        <g clip-path="url(#sockets)"><circle data-bone="leftPupil" /><circle data-bone="rightPupil" /></g>
+        <path data-bone="leftEye" /><path data-bone="rightEye" />
+        <path data-bone="mouth" />
+        <path data-bone="teeth" class="thin" /><path data-bone="tear" class="thin" />
+      </svg>
+    </div>
     <div class="talk">
       <h2 id="bones-title">它的臉只有十三個數字</h2>
-      <p>這張和石室裡那尊是同一張臉。拉一根試試，放手它就彈回去。</p>
+      <p class="lead">這張和石室裡那尊是同一張臉。拉一根試試，放手它就彈回去。</p>
       <div class="dials" id="dials">
         {DIALS.map(([key, name, min, max]) => (
           <label class:list={['dial', { two: min < 0 }]}><span>{name}</span><input type="range" data-dial={key} min={min} max={max} step="0.01" value="0" /></label>
         ))}
       </div>
-      <p><a class="more" href="/blog/oracle-face-rig">這張臉怎麼長出來的</a></p>
+      <p class="after"><a class="more" href="/blog/oracle-face-rig/">這張臉怎麼長出來的</a></p>
     </div>
   </section>
 
@@ -138,14 +142,14 @@ const DIALS = [
   header { display: grid; grid-template-columns: auto minmax(0, 32em); gap: 24px clamp(28px, 6vw, 80px); align-items: end; justify-content: space-between; }
   header b { color: var(--gold); font-weight: 700; }
   a { color: inherit; text-decoration-color: var(--gold); text-underline-offset: 4px; }
-  a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .under p { text-wrap: pretty; }
   .fine { font-size: 15px; line-height: 1.8; color: #bdb9a8; }
   .talk { display: grid; gap: 12px; align-content: center; justify-items: start; }
 
   .odds { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 40px clamp(32px, 6vw, 88px); margin-top: clamp(72px, 9vw, 128px); }
   .board { --a: calc(var(--p) * 1%); position: relative; aspect-ratio: 1; margin: 30px 0 0 32px; touch-action: none; }
   .cells { position: absolute; inset: 0; display: grid; grid-template: var(--a) 1fr / var(--a) 1fr; gap: 4px; box-shadow: 0 0 0 4px #0a0d0c, 0 24px 60px #000c; background: #0a0d0c; }
-  .cell { position: relative; display: grid; place-items: center; align-content: center; gap: min(5cqh, 12px); min-width: 0; min-height: 0; overflow: hidden; container-type: size; box-shadow: inset 0 0 40px #0007; }
+  .cell { position: relative; display: grid; place-items: center; align-content: center; gap: min(5cqh, 12px); min-width: 0; min-height: 0; container-type: size; box-shadow: inset 0 0 40px #0007; }
   .xiao { background: #6d4b1b; }
   .sheng { background: #8f1d15; }
   .yin { background: #26302e; }
@@ -153,12 +157,32 @@ const DIALS = [
   .pair svg { width: min(17cqw, 24cqh, 46px); height: auto; aspect-ratio: 38 / 76; }
   .pair svg:last-child { transform: scaleX(-1) translateY(9%); }
   .say { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-family: var(--kai); font-weight: 700; color: #fbf0da; }
-  .say b { font-size: min(24cqw, 40px); line-height: 1.1; }
-  .say i { font-size: min(13cqw, 22px); font-style: normal; }
-  @container (max-width: 74px) { .say i, .pair { display: none; } }
-  @container (max-height: 110px) { .pair { display: none; } }
+  .say b { font-size: min(40px, 72cqh); line-height: 1; }
+  .say i { font-size: min(22px, 54cqh); line-height: 1; font-style: normal; }
+  @container (max-height: 120px) { .pair { display: none; } }
+  /* 越擠越換擺法：並排 → 上下疊 → 直的寫 → 放到格子外面，字不會小到看不見 */
+  @container (max-width: 130px) {
+    .say { flex-direction: column; align-items: center; gap: min(6cqh, 8px); }
+    .say b { font-size: min(40px, 50cqw, 42cqh); }
+    .say i { font-size: min(22px, 29cqw, 26cqh); }
+  }
+  @container (max-width: 96px) { .pair { display: none; } }
+  @container (max-width: 56px) {
+    .say { flex-direction: row; writing-mode: vertical-rl; gap: 10px; }
+    .say b { font-size: min(34px, 68cqw); }
+    .say i { font-size: min(21px, 56cqw); }
+  }
+  @container (max-width: 56px) and (max-height: 56px) {
+    .say { position: absolute; writing-mode: horizontal-tb; align-items: baseline; gap: 6px; }
+    .say b { font-size: 22px; }
+    .say i { font-size: 18px; }
+    .xiao .say { left: 0; bottom: calc(100% + 9px); }
+    .yin .say { right: 0; top: calc(100% + 11px); }
+  }
   .axis { position: absolute; display: flex; font-size: 15px; line-height: 1; color: #bdb9a8; }
-  .axis span { flex: none; overflow: hidden; text-align: center; white-space: nowrap; }
+  .axis span { flex: none; text-align: center; white-space: nowrap; container-type: inline-size; }
+  .axis em { font-style: normal; }
+  @container (max-inline-size: 50px) { .axis em { visibility: hidden; } }
   .axis span:first-child { flex-basis: var(--a); }
   .axis span:last-child { flex: 1; min-width: 0; min-height: 0; }
   .axis.top { left: 0; right: 0; top: -28px; }
@@ -168,22 +192,27 @@ const DIALS = [
     border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none;
   }
   .grip::before { content: ''; position: absolute; inset: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe3a1, #d9992f 45%, #7d5210); box-shadow: 0 0 0 4px #0a0d0c, 0 0 30px #e0a63f99; transition: scale 0.15s; }
-  .grip:hover::before { scale: 1.2; background: var(--brand-yellow); }
   .grip:active { cursor: grabbing; }
   .big { display: flex; align-items: baseline; gap: 12px; margin: 4px 0; font-family: var(--kai); font-weight: 700; color: #f0654c; }
   .big span { font-size: 30px; }
   .big output { font-size: clamp(96px, 11vw, 148px); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-shadow: 0 -2px 1px #000c; }
   .big small { font-size: 34px; }
   .lean { min-height: 3.7em; max-width: 26em; }
-  .under button:not(.grip) { border: 0; background: none; padding: 10px 0; min-height: 44px; color: inherit; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 5px; }
-  .under button:not(.grip):hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  /* 顏色都走變數，變黃只改變數，各種按鈕才不會有誰漏掉字的顏色 */
+  .under button:not(.grip) {
+    border: 0; padding: 10px 0; min-height: 44px; background: var(--plate, none); color: var(--ink, inherit); box-shadow: inset 0 0 0 2px var(--edge, transparent);
+    text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 5px;
+  }
+  .under button:not(.grip):active { --plate: var(--shell-hover); --ink: var(--shell-hover-ink); --edge: var(--shell-hover); }
 
   .nag { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 40px; align-items: end; margin-top: clamp(88px, 11vw, 152px); }
   .nag > :not(.ask, .act) { grid-column: 1 / -1; }
   .act { display: flex; flex-wrap: wrap; gap: 12px 14px; }
-  .under .act button { padding: 14px 22px; background: #a3201a; color: #fbf0da; font: 700 22px/1.2 var(--kai); letter-spacing: 0.06em; text-decoration: none; }
-  .under .act button + button { background: #0a0d0c; box-shadow: inset 0 0 0 2px #a3201a; }
-  .under .act button + button:hover { background: var(--shell-hover); }
+  /* 夾在句子裡的那顆：手指按得到 44px，變黃只黃字的那一行 */
+  .under .fine button:not(.grip) { box-shadow: none; background-clip: content-box; }
+  .act button { --plate: #a3201a; --ink: #fbf0da; }
+  .under .act button { padding: 14px 22px; font: 700 22px/1.2 var(--kai); letter-spacing: 0.06em; text-decoration: none; }
+  .act button + button { --plate: #0a0d0c; --edge: #a3201a; }
   /* 香爐：每一根是「第幾次才連三個」，淡的是算出來的，亮的是真的凹出來的 */
   .burner { position: relative; margin-top: 12px; }
   .sticks { display: flex; align-items: end; height: clamp(190px, 24vw, 280px); border-bottom: 14px solid; border-image: linear-gradient(#8a6a3c, #3a2816 22%, #1b120a) 1; }
@@ -210,7 +239,11 @@ const DIALS = [
   #bones .nose { stroke: #55776f; }
   #bones .brow { stroke-width: 7; }
   #bones .thin { stroke-width: 1.5; }
-  #bones circle { fill: #5be0c8; stroke: none; }
+  #bones circle { stroke: none; }
+  #bones g circle { fill: currentColor; }
+  /* 正在拉的那根管的是哪裡 */
+  #bones :global(.now) { stroke: var(--brand-yellow); }
+  #bones g circle:global(.now) { fill: var(--brand-yellow); stroke: none; }
   .dials { display: grid; grid: repeat(7, auto) / auto-flow minmax(0, 1fr); gap: 0 36px; width: 100%; margin: 4px 0; }
   .dial { display: grid; grid-template-columns: 3.6em 1fr; align-items: center; min-height: 44px; font-size: 16px; }
   .dial input { appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(#5be0c866, #5be0c866) center / 100% 2px no-repeat; cursor: ew-resize; touch-action: pan-y; }
@@ -218,22 +251,50 @@ const DIALS = [
   .two input { background: linear-gradient(#5be0c866, #5be0c866) center / 100% 2px no-repeat, linear-gradient(#5be0c8, #5be0c8) center / 2px 10px no-repeat; }
   .dial input::-webkit-slider-thumb { appearance: none; width: 8px; height: 24px; background: #5be0c8; border: 0; border-radius: 2px; box-shadow: 0 0 0 3px #0a0d0c; }
   .dial input::-moz-range-thumb { width: 8px; height: 24px; background: #5be0c8; border: 0; border-radius: 2px; box-shadow: 0 0 0 3px #0a0d0c; }
-  .dial:hover input::-webkit-slider-thumb { background: var(--brand-yellow); }
-  .dial:hover input::-moz-range-thumb { background: var(--brand-yellow); }
+  .dial input:active::-webkit-slider-thumb { background: var(--brand-yellow); }
+  .dial input:active::-moz-range-thumb { background: var(--brand-yellow); }
   .more { font: 700 24px/1.6 var(--kai); }
+
+  @media (hover: hover) {
+    a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+    .under button:not(.grip):hover { --plate: var(--shell-hover); --ink: var(--shell-hover-ink); --edge: var(--shell-hover); }
+    .grip:hover::before { scale: 1.2; background: var(--brand-yellow); }
+    .dial:hover input::-webkit-slider-thumb { background: var(--brand-yellow); }
+    .dial:hover input::-moz-range-thumb { background: var(--brand-yellow); }
+  }
 
   footer { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 16px 48px; margin-top: clamp(72px, 9vw, 120px); font-size: 15px; line-height: 1.8; color: #bdb9a8; text-wrap: pretty; }
 
   @media (max-width: 760px) {
-    header, .odds, .bones, .nag, footer { grid-template-columns: minmax(0, 1fr); }
+    header, .odds, .nag, footer { grid-template-columns: minmax(0, 1fr); }
     header { gap: 18px; }
     h1 { font-size: 34vw; }
+    .odds { row-gap: 52px; }
     .board { margin-right: 4px; }
     .lean { min-height: 0; }
-    .bones svg { max-width: 220px; justify-self: center; }
-    .dials { grid: none; }
-    .under .act button { flex: 1 1 100%; }
+    .act button { flex: 1 1 100%; }
+    /* 臉黏在上緣、拉桿排兩欄：一個畫面放得下，拉哪一根都看得到臉在變 */
+    .bones { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+    .bones .talk { display: contents; }
+    .bones h2, .bones .lead { order: -2; }
+    .mask {
+      order: -1; position: sticky; top: -40px; z-index: 1; isolation: isolate; margin: 0 calc(50% - 50vw); padding: 44px 0 34px;
+    }
+    /* 拉桿從後面捲過去要遮得住，又看不出是一塊板子：同一張石頭，上下淡掉 */
+    .mask::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(#0c1110e0, #0c1110e0), var(--stone) 0 0 / 820px;
+      mask-image: linear-gradient(#0000, #000 40px calc(100% - 34px), #0000);
+    }
+    #bones { height: clamp(190px, 36svh, 310px); }
+    .dials { gap: 0 18px; }
+    .dial { grid-template-columns: 3.1em 1fr; column-gap: 8px; font-size: 15px; }
     .lit { width: 760px; height: 760px; }
+  }
+  /* 橫著拿的手機：臉和拉桿並排，臉縮到放得進畫面，跟著捲 */
+  @media (min-width: 761px) and (max-height: 640px) {
+    .mask { position: sticky; top: 6svh; align-self: start; }
+    #bones { max-height: 88svh; }
   }
   @media (prefers-reduced-motion: reduce) { .sticks :global(i::after) { transition: none; } }
 </style>
