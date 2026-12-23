@@ -3,6 +3,12 @@
 This file documents the `/math/linalg/` subsection so any future Claude
 session can immediately pick up modifications without re-deriving context.
 
+## 2026-12 改版：先看這段
+
+- 專區首頁（`index.astro`）已經換成作業簿封面：整本簿子掛在 î、ĵ 兩枝箭頭上，拉了就歪（`src/lib/math/covers/warp.ts`、`warpMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'linalg'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
+- 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`linalg.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
+- 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
+
 ## What's here
 
 6-page teaching subsection covering CS-flavored linear algebra. Each page
@@ -45,7 +51,7 @@ src/
 │   ├── eigenPresets.ts           # EIGEN_PRESETS — symmetric 3×3
 │   └── svdPresets.ts             # SVD_PRESETS — arbitrary 3×3
 └── pages/math/linalg/
-    ├── index.astro               # Subsection entry (cards)
+    ├── index.astro               # 封面＋目錄（資料從 works.ts 來）
     ├── transform.astro
     ├── composition.astro
     ├── projection.astro
@@ -98,7 +104,7 @@ re-render automatically.
    eyebrow (`parts` map). Set `displayTitle` only if the `<h1>` should differ
    from the short nav `title` (e.g. SVD keeps `奇異值分解 SVD`).
 3. Add `SUPPLEMENTS[slug] = []` to the section in same file
-4. Add a card to `src/pages/math/linalg/index.astro`
+4. 在 `src/lib/math/figures/` 加一格同名的小圖（首頁目錄會自己長出來）
 5. Add the lesson to `src/data/works.ts` (`series: 'linalg'`, `order`)
 
 ### Add a new scene class
@@ -203,9 +209,7 @@ Append to `SUPPLEMENTS['<z-slug>']` in `mathSections.ts`.
 
 ### "Change the curriculum order"
 Reorder `MATH_SECTIONS.linalg.pages` in `mathSections.ts`. `MathPageNav` recomputes
-prev/next automatically. Card order on `/math/linalg/` index is
-independent — edit `tools` array in `index.astro` separately if you
-want both in sync.
+prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
 
 ### "The det/trace formula on eigen page is wrong"
 Check the `onUpdate` callback in `eigen.astro`'s `<script>`. Both

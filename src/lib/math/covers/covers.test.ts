@@ -6,7 +6,7 @@ import { START, browAt, gripOf, hairAt, mouthAt, pull, type Part } from './faceC
 import { WHO, ZOOM_MAX, f, rel, slopeAt, zoomRate } from './flat';
 import { times } from './flatMount';
 import { pairs, sentence } from './timesTable';
-import { det, springStep, stateOf, type Tip } from './warp';
+import { det, snapArea, springStep, stateOf, type Tip } from './warp';
 
 describe('用函數畫的臉', () => {
   it('抓點真的在那條函數上，拉完也還在', () => {
@@ -51,8 +51,16 @@ describe('被拉歪的簿子', () => {
     expect(stateOf([1, 0], [0, 1])).toBe('rest');
     expect(stateOf([1, 0], [0.6, 1])).toBe('same');
     expect(stateOf([-0.6, 0.1], [0, 1])).toBe('flipped');
-    expect(stateOf([1, 0.3], [0.9, 0.28])).toBe('flat');
+    expect(stateOf([1, 0.3], [0.9, 0.27])).toBe('flat');
+    expect(stateOf([1, 0], [0.31, 0.98])).toBe('smaller');
     expect(stateOf([1.4, 0], [0, 1])).toBe('bigger');
+  });
+  it('快到面積 1 或 0 的時候吸過去，差得遠就不動', () => {
+    expect(det([1, 0], snapArea(1, [0.31, 0.98], [1, 0]))).toBeCloseTo(1, 12);
+    expect(det(snapArea(0, [0.8, 0.41], [0.94, 0.5]), [0.94, 0.5])).toBeCloseTo(0, 12);
+    expect(snapArea(1, [0.4, 0.8], [1, 0])).toEqual([0.4, 0.8]);
+    // 另一枝縮到原點，面積怎麼拉都是 0，沒有方向可以吸
+    expect(snapArea(1, [0.4, 0.8], [0, 0])).toEqual([0.4, 0.8]);
   });
   it('放手會彈過頭再停回原位', () => {
     const tip: Tip = { at: [0.2, 0.3], v: [0, 0] };

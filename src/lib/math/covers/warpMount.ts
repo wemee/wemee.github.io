@@ -1,7 +1,7 @@
 import { read } from '@/lib/kit';
 import { createPaper, num, sfx, type Grip, type Paper } from '../paper';
 import type { Pt } from '../paper/pen';
-import { TALL, det, drawBook, springStep, stateOf, type State, type Tip } from './warp';
+import { TALL, det, drawBook, snapArea, springStep, stateOf, type State, type Tip } from './warp';
 
 const HOME: [Pt, Pt] = [[1, 0], [0, 1]];
 /** 沒人碰的時候自己拉：哪一枝、拉到哪 */
@@ -22,15 +22,17 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
   const [area, say] = [out('det'), out('say')];
   const name = () => read<{ name?: string }>('wemee:math:cover', {}).name ?? '';
   const styles = getComputedStyle(stage);
-  const look = { ink: styles.getPropertyValue('--cover').trim(), stock: styles.getPropertyValue('--stock').trim(), name: name() };
+  const look = { ink: styles.getPropertyValue('--cover').trim(), stock: styles.getPropertyValue('--stock').trim(), mark: styles.getPropertyValue('--mark').trim(), name: name() };
 
   const paper = createPaper(stage, {
     view: ({ w }) => (w < 860 ? { x: [-0.2, 1.2], y: [-0.08, TALL + 0.1] } : { x: [-0.3, 1.3], y: [-0.13, TALL + 0.12] }),
-    pad: { top: 8, right: 8, bottom: 8, left: 8 },
+    pad: { top: 8, right: 20, bottom: 14, left: 20 },
     label: '一本線性代數作業簿，寬邊掛在綠箭頭上、高邊掛在紅箭頭上。拉動任何一枝箭頭，整本簿子跟著變形',
     draw(p) {
       const [i, j] = [tips[0].at, tips[1].at];
       drawBook(p, i, j, look);
+      // 簿子不透明，墊在畫布底下的黃點會被它蓋掉，所以在這裡畫
+      [i, j].forEach((at, n) => p.dot(at, { color: look.mark, r: grips[n].held ? 24 : 17, seed: 2 + n }));
       p.arrow([0, 0], i, { pen: 'green', width: 7, head: 24, wobble: 0.6, part: 'i' });
       p.arrow([0, 0], j, { pen: 'red', width: 7, head: 24, wobble: 0.6, part: 'j' });
       p.dot([0, 0], { r: 7 });
@@ -50,7 +52,7 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
   };
 
   let stop: (() => void) | null = null;
-  const release = (n: 0 | 1) => {
+  const spring = () => {
     stop?.();
     stop = paper.play((dt) => {
       let moving = false;
@@ -64,7 +66,6 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
       write();
       return moving;
     });
-    if (grips[n]) sfx.tap();
   };
 
   const grips = ([0, 1] as const).map((n): Grip => {
@@ -74,7 +75,7 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
       label: n ? '紅箭頭的尖端，拉高邊' : '綠箭頭的尖端，拉寬邊',
       part: n ? 'j' : 'i',
       step: 0.05,
-      lock: ([x, y]) => [Math.min(Math.max(x, -1.5), 1.7), Math.min(Math.max(y, -1.2), 1.7)],
+      lock: ([x, y]) => snapArea(n, [Math.min(Math.max(x, -1.5), 1.7), Math.min(Math.max(y, -1.2), 1.7)], tips[1 - n].at),
       start: () => (byHand = true),
       move: (at) => {
         tips[n].at = at;
@@ -83,11 +84,14 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
       },
       end: () => {
         // 方向鍵移的先留著，讓人慢慢調；離開那個點才彈回去
-        if (byHand) release(n);
+        if (byHand) {
+          sfx.tap();
+          spring();
+        }
         byHand = false;
       },
     });
-    grip.el.addEventListener('blur', () => !grip.held && release(n));
+    grip.el.addEventListener('blur', () => !grip.held && spring());
     return grip;
   });
 
@@ -108,6 +112,8 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
     tips.forEach((tip, k) => (grips[k].at = tip.at));
     write();
   }, 0);
+  // 示範演到一半被打斷：沒被抓住的那枝自己彈回去
+  paper.onTouch(spring);
 
   document.addEventListener('input', (e) => {
     if (!(e.target as HTMLElement).matches('[data-field="name"]')) return;

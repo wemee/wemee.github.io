@@ -81,7 +81,7 @@ import Challenge from '@/components/math/Challenge.astro';
 - 紙有三種：線代 `grid: 'square'`、機率 `'dots'`、微積分 `'plain'`（不印格子）。
 - 有第二幕（「那平移呢？」）：`<Sheet slot="more" id="act2" margin="right" title="…">`，再 `createPaper('#act2', …)`。
 - 大段文字：`<section slot="more" class="prose">`。能不寫就不寫。
-- 疊在圖上的按鈕：`<div slot="stage" class="stage-tools"><button class="math-btn">…</button></div>`。要在畫布上用別的東西（Three.js、影片），直接放進 `slot="stage"`。
+- 疊在圖上的按鈕：`<div slot="stage" class="stage-tools"><button class="math-btn">…</button></div>`。它在圖的右下角；`margin="right"` 的課會自己換到左下，免得被紙邊蓋住，抓點和字不要放在那一角。要在畫布上用別的東西（Three.js、影片），直接放進 `slot="stage"`。
 
 ## 零件
 

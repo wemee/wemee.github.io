@@ -144,7 +144,7 @@ export function drawMountain(g: CanvasRenderingContext2D, w: number, h: number, 
       }
     }
     g.fillStyle = on ? look.mark : look.face;
-    g.font = `${on ? 27 : 23}px 'Huninn', 'PingFang TC', sans-serif`;
+    g.font = `${Math.min(on ? 27 : 23, m.col * 0.74)}px 'Huninn', 'PingFang TC', sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillText(String(sum), x, h - 10);

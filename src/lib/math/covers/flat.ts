@@ -165,7 +165,8 @@ export function drawFlat(g: CanvasRenderingContext2D, w: number, h: number, s: F
     // 站得太靠邊的時候，話往裡面縮
     const room = words.length * font + 10;
     const sx = side > 0 ? Math.min(head[0] + size * 0.42, w - room) : Math.max(head[0] - size * 0.42, room);
-    write(g, words, sx, head[1] - size * 0.28, { color: look.mark, size: font, halo: false, align: side > 0 ? 'left' : 'right' });
+    const squeezed = Math.abs(sx - head[0]) < size * 0.4;
+    write(g, words, sx, head[1] - size * 0.28 - (squeezed ? font * 0.6 : 0), { color: look.mark, size: font, halo: false, align: side > 0 ? 'left' : 'right' });
     g.restore();
   }
 }

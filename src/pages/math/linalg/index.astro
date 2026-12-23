@@ -67,7 +67,8 @@ const lessons = lessonsOf('linalg');
 
 <style>
   .desk { position: relative; height: max(calc(100svh - var(--shell-bar-h)), 600px); overflow: hidden; }
-  .book { position: absolute; inset: 0; --blob-z: 1; }
+  .book { position: absolute; inset: 0; }
+  .book :global(.paper-blob) { display: none; }
   .ask { position: absolute; left: var(--shell-pad); top: 50%; translate: 0 -52%; width: min(37%, 480px); pointer-events: none; }
   .ask > * { pointer-events: auto; }
   h1 { font: 400 23px/1.3 var(--printed); color: var(--cover); }
@@ -99,12 +100,16 @@ const lessons = lessonsOf('linalg');
   li a:hover { background: color-mix(in srgb, var(--mark) 55%, var(--paper)); }
   li a > * { transform: skewX(var(--lean)); }
   canvas { display: block; width: calc(100% + 90px); margin-left: -45px; aspect-ratio: 1.75; mix-blend-mode: multiply; }
+  /* 最左和最右一欄有一截在畫面外，圖往看得到的地方挪 */
+  li:nth-child(3n + 1) canvas { margin-left: -10px; }
+  li:nth-child(3n) canvas { margin-left: -72px; }
   .t { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 12px; padding: 14px 40px 26px 62px; border-top: 1px solid var(--rule); min-height: 116px; }
   li:nth-child(3n + 1) .t { padding-left: 116px; }
   .t b { font: 400 26px/1.2 var(--printed); color: var(--cover); }
   .t strong { font: 400 29px/1.25 var(--hand); }
   .t > span { grid-column: 2; font: 15px/1.7 var(--shell-sans); }
-  [data-stamp-for] { position: absolute; right: 22px; bottom: 62px; pointer-events: none; }
+  [data-stamp-for] { position: absolute; right: 34px; bottom: 128px; transform: skewX(var(--lean)); pointer-events: none; }
+  li:nth-child(3n) [data-stamp-for] { right: 104px; }
 
   .tail { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 40em); gap: 24px 64px; align-items: start; padding: 54px var(--shell-pad) 0; }
   .name { background: var(--cover); padding: 18px; }
@@ -129,8 +134,8 @@ const lessons = lessonsOf('linalg');
     ol { grid-template-columns: 1fr; --lean: 5deg; width: calc(100% + 60px); margin-left: -30px; }
     li { border-left: 0; }
     li:nth-child(n) .t { padding: 10px 54px 20px; min-height: 0; }
-    canvas { aspect-ratio: 1.95; }
-    [data-stamp-for] { right: 50px; bottom: 60px; }
+    li:nth-child(n) canvas { margin-left: -45px; aspect-ratio: 1.95; }
+    li:nth-child(n) [data-stamp-for] { right: 50px; bottom: auto; top: 12px; }
     .tail { grid-template-columns: 1fr; padding-top: 34px; }
   }
 </style>

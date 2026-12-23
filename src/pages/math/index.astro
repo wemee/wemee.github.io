@@ -109,7 +109,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   h1 { grid-area: 1 / 1 / 2 / 3; display: flex; align-items: flex-end; gap: 14px; font: 400 clamp(92px, 12.4vw, 190px)/0.98 var(--printed); letter-spacing: -0.04em; margin-left: -0.05em; }
   /* 圓體只有一種粗細，描邊把它加粗成封面字 */
-  h1 span { -webkit-text-stroke: 0.022em var(--stock); }
+  h1 span { -webkit-text-stroke: 0.022em var(--stock); stroke-linejoin: round; }
   h1 small { writing-mode: vertical-rl; margin-bottom: 0.32em; font-size: 0.205em; line-height: 1; letter-spacing: 0.18em; }
 
   .face { grid-area: 1 / 2 / 3 / 3; margin: 76px -18px 0 0; min-height: 0; }
@@ -150,7 +150,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .vol li span { font: 22px/1.35 var(--hand); text-wrap: balance; }
   .vol canvas { width: 160px; height: 96px; mix-blend-mode: multiply; }
   [data-stamp-for] { position: absolute; pointer-events: none; }
-  .vol [data-stamp-for] { right: 136px; bottom: -4px; }
+  .vol [data-stamp-for] { right: 2px; bottom: 2px; }
 
   h3 { margin: 60px 0 16px; font: 400 34px/1.3 var(--hand); }
   /* 夾在裡面的紙：大小不一，傅立葉和波形是主角 */
@@ -170,6 +170,22 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .onward { margin-top: 48px; font: 22px/1.6 var(--hand); }
   .onward a:hover { background: var(--mark); }
 
+  /* 平板：封面窄了，臉自己佔一整列，式子只留正在拉的那一條 */
+  @media (max-width: 1180px) {
+    .front { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-right: 24px; }
+    h1 { grid-area: 1 / 1; }
+    .face { grid-area: 2 / 1; margin: 0 -14px 0; }
+    .face-text { grid-area: 3 / 1; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 14px; padding: 4px 0 12px; }
+    .mood { font-size: 27px; }
+    .why { margin: 0; font-size: 17px; }
+    dl { grid-column: 1 / -1; }
+    dl > div { display: none; gap: 10px; align-items: baseline; font-size: 17px; }
+    dl > div:last-child, dl > div.lit { display: flex; }
+    dl:has(.lit) > div:not(.lit) { display: none; }
+    .label-box { grid-area: 4 / 1; padding-right: 92px; }
+    .open { width: 104px; height: 104px; }
+  }
+
   @media (max-width: 860px) {
     :global(.math-home) :global(#main) { display: flex; flex-direction: column; }
     .front, .back { height: auto; }
@@ -177,17 +193,9 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
     .toc { order: 2; padding: 34px 16px 48px; }
     .spine { display: none; }
     .back { order: 3; padding: 34px 16px 40px; }
-    h1 { grid-area: 1 / 1; font-size: 84px; }
-    .face { grid-area: 2 / 1; margin: -18px -8px 0; }
-    .face-text { grid-area: 3 / 1; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 14px; padding: 4px 0 12px; }
-    .mood { font-size: 27px; }
-    .why { margin: 0; font-size: 17px; }
-    dl { grid-column: 1 / -1; }
-    /* 手機只留嘴巴和正在拉的那一條 */
-    dl > div { display: none; gap: 10px; align-items: baseline; font-size: 17px; }
-    dl > div:last-child, dl > div.lit { display: flex; }
-    dl:has(.lit) > div:not(.lit) { display: none; }
-    .label-box { grid-area: 4 / 1; padding-right: 0; margin-right: 74px; }
+    h1 { font-size: 84px; }
+    .face { margin: -18px -8px 0; }
+    .label-box { padding-right: 0; margin-right: 74px; }
     .open { width: 84px; height: 84px; }
     .open span { right: 9px; bottom: 13px; font-size: 18px; }
     .tt { width: 100%; font-size: 17px; }

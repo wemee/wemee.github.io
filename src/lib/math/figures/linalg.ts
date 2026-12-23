@@ -81,7 +81,7 @@ const projection: Figure = {
 
 /** 同一個點，兩個人唸出兩組數字 */
 const basis: Figure = {
-  view: { x: [-0.8, 5.5], y: [-0.5, 3.2] },
+  view: { x: [-0.8, 6.2], y: [-0.5, 3.2] },
   seconds: 6,
   rest: (k) => [1.15 - 0.55 * k, 0.15 + 0.75 * k],
   draw(p, _k, at) {
@@ -94,9 +94,12 @@ const basis: Figure = {
     p.arrow([0, 0], at, { pen: 'red', width: 3 });
     p.arrow([0, 0], b2, { pen: 'red', width: 3 });
     p.dot(v, { r: 6.5 });
-    const size = p.w < 220 ? 15 : 21;
-    p.text('(3, 2)', v, { dx: 10, dy: -size * 0.75, size });
-    p.text(`(${num(hers[0], 1)}, ${num(hers[1], 1)})`, v, { dx: 10, dy: size * 0.75, size, pen: 'red' });
+    // 小格放不下寫在右邊的，改成一組在點的上面、一組在下面
+    const small = p.w < 220;
+    const size = small ? 15 : 21;
+    const where = small ? ({ align: 'center', dy: 17, size } as const) : ({ dx: 10, dy: size * 0.75, size } as const);
+    p.text('(3, 2)', v, { ...where, dy: -where.dy });
+    p.text(`(${num(hers[0], 1)}, ${num(hers[1], 1)})`, v, { ...where, pen: 'red' });
   },
 };
 
@@ -129,7 +132,7 @@ const eigen: Figure = {
 const N = 26;
 let stack: ReturnType<typeof layers> | undefined;
 const svd: Figure = {
-  view: { x: [-1.3, 2.2], y: [-1.05, 1.05] },
+  view: { x: [-1.7, 2.1], y: [-1.05, 1.05] },
   seconds: 7,
   loop: 'again',
   draw(p, k) {
@@ -151,7 +154,7 @@ const svd: Figure = {
       g.fill();
     }
     const size = p.w < 220 ? 17 : 26;
-    p.text(`${count} 層`, [1.18, -0.72], { pen: 'red', size });
+    p.text(`${count} 層`, [1.04, 0], { pen: 'red', size });
   },
 };
 

@@ -10,13 +10,26 @@ export const TALL = 4 / 3;
 export const det = (i: Pt, j: Pt) => i[0] * j[1] - i[1] * j[0];
 
 export type State = 'rest' | 'flat' | 'flipped' | 'bigger' | 'smaller' | 'same';
-/** 面積怎麼了。flat 給一點寬容，手才停得到 */
+/** 手很難剛好停在面積 1 或 0，差一點點就吸過去。n 是正在拉哪一枝 */
+export function snapArea(n: 0 | 1, at: Pt, other: Pt): Pt {
+  const [i, j] = n ? [other, at] : [at, other];
+  // 面積對這一枝箭頭是一次式，g 是它增加最快的方向
+  const g: Pt = n ? [-i[1], i[0]] : [j[1], -j[0]];
+  const len = Math.hypot(...g);
+  for (const target of [1, 0]) {
+    const gap = (target - det(i, j)) / len;
+    if (Math.abs(gap) < 0.024) return [at[0] + (g[0] / len) * gap, at[1] + (g[1] / len) * gap];
+  }
+  return at;
+}
+
+/** 面積怎麼了。說「一樣」和「0」的時候，旁邊顯示的數字也要真的是 1 和 0 */
 export function stateOf(i: Pt, j: Pt): State {
   const d = det(i, j);
   if (Math.hypot(i[0] - 1, i[1], j[0], j[1] - 1) < 0.06) return 'rest';
-  if (Math.abs(d) < 0.035) return 'flat';
+  if (Math.abs(d) < 0.005) return 'flat';
   if (d < 0) return 'flipped';
-  return d > 1.03 ? 'bigger' : d < 0.97 ? 'smaller' : 'same';
+  return Math.abs(d - 1) < 0.005 ? 'same' : d > 1 ? 'bigger' : 'smaller';
 }
 
 /** 一個會回彈的點（欠阻尼彈簧），橡皮的感覺全在這裡 */

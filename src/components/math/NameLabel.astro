@@ -27,10 +27,12 @@ const { full = false } = Astro.props;
   input::placeholder { color: #6f7580; opacity: 1; font-size: 20px; }
   input:hover { background: color-mix(in srgb, var(--mark) 45%, transparent); }
   input:focus { outline: none; background: var(--mark); }
-  @media (max-width: 860px) {
-    .label { padding: 2px 14px 10px; gap: 0 14px; font-size: 16px; }
+  @media (max-width: 1180px) {
     .label.full { grid-template-columns: 1fr 1fr; }
     .school { grid-column: 1 / -1; }
+  }
+  @media (max-width: 860px) {
+    .label { padding: 2px 14px 10px; gap: 0 14px; font-size: 16px; }
     input { height: 44px; font-size: 22px; }
     .name input { font-size: 26px; }
   }
