@@ -14,6 +14,8 @@ export const HUE: RGB[] = [
 ];
 /** dim 越大越暗，1 是同色的影子（不是灰掉）；負的是更亮 */
 export const css = (rgb: readonly number[], dim = 0): string => `rgb(${rgb.map((v) => Math.round(v * (1 - dim * 0.78))).join()})`;
+/** 放得下左右兩欄（圖＋大數字）就用桌機的排法 */
+export const wide = (w: number): boolean => w >= 620;
 export const TINT = ['#c3c6ff', '#a5f0e5', '#ffc7a3'];
 /** 寫字用，在底色上都過 4.5:1 */
 export const WORD = [INK.violet, INK.cyan, INK.orange];
@@ -151,17 +153,5 @@ export function grip(ctx: Ctx, x: number, y: number, r = 11, hot = false) {
   ctx.lineWidth = hot ? 4.5 : 3;
   ctx.strokeStyle = INK.touch;
   ctx.stroke();
-  ctx.restore();
-}
-
-/** 白字外面描一圈底色，壓在網點上才讀得到 */
-export function halo(ctx: Ctx, text: string, x: number, y: number, fill: string = INK.white, width = 6) {
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = width;
-  ctx.strokeStyle = INK.well;
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = fill;
-  ctx.fillText(text, x, y);
   ctx.restore();
 }

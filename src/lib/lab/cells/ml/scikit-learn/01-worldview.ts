@@ -5,7 +5,7 @@ import { num, pick } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { IRIS } from '@/lib/lab/sklearn/data';
 import { knn, logistic, replay, score, svc, tree, type Model } from '@/lib/lab/sklearn/models';
-import { createScreen, css, grip, HUE, mark, TINT, WORD, type Screen } from '@/lib/lab/sklearn/plane';
+import { createScreen, css, grip, HUE, mark, TINT, wide, WORD, type Screen } from '@/lib/lab/sklearn/plane';
 
 const { petal, y, train, test } = IRIS;
 const X_train = train.map((i) => petal[i]);
@@ -87,8 +87,6 @@ function flower(ctx: Ctx, cx: number, cy: number, cm: number, { x, y: wide }: { 
   ctx.fill();
   ctx.restore();
 }
-
-export const wide = (w: number) => w >= 620;
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const side = wide(w) ? Math.min(270, w * 0.33) : 0;

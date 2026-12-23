@@ -5,6 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { axes, dot, SANS, type Ctx } from '@/lib/lab/plot';
 import { CURVE } from '@/lib/lab/sklearn/data';
 import { polyfit, r2 } from '@/lib/lab/sklearn/models';
+import { wide } from '@/lib/lab/sklearn/plane';
 
 const at = (ids: number[]) => ({ x: ids.map((i) => CURVE.x[i]), y: ids.map((i) => CURVE.y[i]) });
 export const SEEN = at(CURVE.train);
@@ -52,7 +53,6 @@ export const calm = (degree: number, peek = false): View => ({
   been: new Set([degree]),
 });
 
-export const wide = (w: number) => w >= 620;
 const C_SEEN = INK.cyan;
 const C_NEW = INK.orange;
 const minus = (v: number, d = 2) => v.toFixed(d).replace('-', '−');

@@ -5,7 +5,7 @@ import { call, num } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { STUDY, toss, TRIES, type Coins } from '@/lib/lab/sklearn/coin';
 import { knn, type Model, type Pt } from '@/lib/lab/sklearn/models';
-import { createScreen, mark, type Screen } from '@/lib/lab/sklearn/plane';
+import { createScreen, mark, wide, type Screen } from '@/lib/lab/sklearn/plane';
 
 const cache = new Map<number, Coins>();
 const coins = (seed: number): Coins => cache.get(seed) ?? (cache.set(seed, toss(seed)), cache.get(seed)!);
@@ -25,10 +25,8 @@ export interface View {
   /** 封條撕開幾成 */
   tear: number;
   shown: number;
-  hover: number | null;
 }
 const modelOf = (c: Coins, at: number) => knn(c.tries[at].X.slice(0, STUDY), c.y.slice(0, STUDY), c.tries[at].k);
-export const wide = (w: number) => w >= 620;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export const ask = (v: View, [bx, by, bw, bh]: readonly number[]) => (x: number, y: number) => {
@@ -41,7 +39,7 @@ export const ask = (v: View, [bx, by, bw, bh]: readonly number[]) => (x: number,
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const big = wide(w);
   const size = big ? Math.min(h, w * 0.38) : 128;
-  const box = [0, big ? 0 : 0, size, size] as [number, number, number, number];
+  const box = [0, 0, size, size] as [number, number, number, number];
   const t = v.coins.tries[v.at];
   if (v.screen.fit(box, big ? 9.5 : 7)) v.screen.print(ask(v, box));
   v.screen.draw(ctx, 0.12);
@@ -186,7 +184,7 @@ export default defineCell({
 
   run(out) {
     const c = coins(out.values.seed);
-    const view: View = { screen: createScreen(), coins: c, n: 1, at: 0, model: modelOf(c, 0), open: false, tear: 0, shown: c.tries[0].cv, hover: null };
+    const view: View = { screen: createScreen(), coins: c, n: 1, at: 0, model: modelOf(c, 0), open: false, tear: 0, shown: c.tries[0].cv };
     let ax: ReturnType<typeof draw> | undefined;
     const stage = out.canvas({ height: (w) => (wide(w) ? [290, 350] : [320, 400]), label: '一百組設定的驗證分數' }, (ctx, w, h) => (ax = draw(ctx, w, h, view)));
     out.loop((dt) => {

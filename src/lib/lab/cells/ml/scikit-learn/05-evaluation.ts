@@ -4,7 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { axes, SANS, type Ctx } from '@/lib/lab/plot';
 import { EXAM } from '@/lib/lab/sklearn/data';
-import { createScreen, css, HUE, mark, type Screen } from '@/lib/lab/sklearn/plane';
+import { createScreen, mark, wide, type Screen } from '@/lib/lab/sklearn/plane';
 
 const P = EXAM.p;
 const SICK = EXAM.sick;
@@ -57,7 +57,6 @@ export interface View {
   been: Set<number>;
   hot: boolean;
 }
-export const wide = (w: number) => w >= 620;
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const big = wide(w);

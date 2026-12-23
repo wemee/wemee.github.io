@@ -5,7 +5,7 @@ import { num, pick } from '@/lib/lab/live/params';
 import { axes, SANS, type Ctx } from '@/lib/lab/plot';
 import { IRIS } from '@/lib/lab/sklearn/data';
 import { kmeans, type Pt, type Walk } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, mark, plane, TINT } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, mark, plane, TINT, wide } from '@/lib/lab/sklearn/plane';
 
 const P = IRIS.pca;
 export const BEST = 115.02;
@@ -39,7 +39,6 @@ export interface View {
   past: number[][];
   hot: number | null;
 }
-export const wide = (w: number) => w >= 620;
 
 /** 每個中心管到哪：整個框被中垂線切三次 */
 function cells(centers: readonly Pt[], [bx, by, bw, bh]: readonly number[]): Pt[][] {

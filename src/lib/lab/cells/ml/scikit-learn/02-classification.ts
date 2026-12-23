@@ -6,7 +6,7 @@ import { axes, SANS, type Ctx } from '@/lib/lab/plot';
 import { coast, trace } from '@/lib/lab/sklearn/coast';
 import { IRIS } from '@/lib/lab/sklearn/data';
 import { knn, score } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, mark, TINT } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, mark, TINT, wide } from '@/lib/lab/sklearn/plane';
 
 const X_train = IRIS.train.map((i) => IRIS.sepal[i]);
 const y_train = IRIS.train.map((i) => IRIS.y[i]);
@@ -81,8 +81,6 @@ interface Chart {
   loot: [number, number][][];
   share: number;
 }
-
-export const wide = (w: number) => w >= 620;
 
 export function createChart() {
   let sea: Sea | null = null;

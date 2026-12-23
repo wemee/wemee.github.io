@@ -5,7 +5,7 @@ import { call, num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { WINE } from '@/lib/lab/sklearn/data';
 import { gini, impurity, leafAt, leaves, replay, score, tree, type Cut, type Node, type Pt } from '@/lib/lab/sklearn/models';
-import { css, HUE, mark, plane, WORD, type Plane } from '@/lib/lab/sklearn/plane';
+import { css, HUE, mark, plane, wide, WORD, type Plane } from '@/lib/lab/sklearn/plane';
 
 const take = (ids: number[]) => ({ X: ids.map((i) => [WINE.alcohol[i], WINE.phenols[i]] as Pt), y: ids.map((i) => WINE.y[i]) });
 export const TRAIN = take(WINE.train);
@@ -53,7 +53,6 @@ export interface View {
   spot: { x: number; y: number } | null;
   hot: boolean;
 }
-export const wide = (w: number) => w >= 620;
 const STRIP = 40;
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {

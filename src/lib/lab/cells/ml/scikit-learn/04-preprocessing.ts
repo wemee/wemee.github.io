@@ -5,7 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { WINE } from '@/lib/lab/sklearn/data';
 import { argmax, knn, nearest, score, type Pt } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, mark, TINT, WORD } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, mark, TINT, wide, WORD } from '@/lib/lab/sklearn/plane';
 
 const pick = <T>(ids: number[], v: T[]) => ids.map((i) => v[i]);
 /** [脯胺酸, 酒精]：一個幾百、一個十幾 */
@@ -41,7 +41,6 @@ export interface View {
   u: number;
   v: number;
 }
-export const wide = (w: number) => w >= 620;
 
 /** 兩種尺度各自把點放在哪。橫的直的永遠用同一把尺，因為 KNN 就是這樣量距離的 */
 export function layout(w: number, h: number) {
