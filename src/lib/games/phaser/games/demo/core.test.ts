@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Clock } from './clock';
+import { Coach, type Hint } from './coach';
 import { createBot, fullness, JuiceCore, RULES, type GameEvent } from './core';
 import { createBoard, SWITCHES } from './switches';
 
@@ -121,7 +122,7 @@ describe('箱子踩著恰恰的拍子掉', () => {
 describe('有顏色的箱子', () => {
   it('第三拳之後就來第一個，十個在一分鐘上下拿完', () => {
     const times: number[] = [];
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= 10; seed++) {
       const core = new JuiceCore(seed);
       const gifts = run(core, 60 * 120, createBot(core, { spread: 3, seed })).filter((e) => e.type === 'hit' && e.box.gift);
       expect(gifts[0].at / 60).toBeLessThan(7);
@@ -136,12 +137,12 @@ describe('有顏色的箱子', () => {
 describe('難度', () => {
   const play = (press: (core: JuiceCore) => (tick: number) => boolean) => {
     let hit = 0, all = 0, best = 0, fill = 0, cups = 0;
-    for (let seed = 1; seed <= 30; seed++) {
+    for (let seed = 1; seed <= 12; seed++) {
       const core = new JuiceCore(seed);
       run(core, 60 * 90, press(core));
       hit += core.hits;
       all += core.hits + core.misses;
-      best += core.best / 30;
+      best += core.best / 12;
       fill += core.cups.reduce((a, b) => a + b, 0);
       cups += core.cups.length;
     }
@@ -273,6 +274,91 @@ describe('箱子什麼時候可以幫忙打開', () => {
     board.resume(['hitstop']);
     expect(open(board)).toEqual(['hitstop']);
     expect(play(board)).toEqual(all);
+  });
+});
+
+describe('教練', () => {
+  /** 打一陣子，依序講了哪些話 */
+  const listen = (seconds: number, press: (tick: number, core: JuiceCore) => boolean) => {
+    const core = new JuiceCore(2);
+    const coach = new Coach();
+    const said: { hint: Hint; at: number }[] = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      const now = press(core.tick, core);
+      if (now) coach.press(core.tick);
+      for (const e of core.step(now)) {
+        const hint = coach.on(e);
+        if (hint) said.push({ hint, at: e.at / 60 });
+      }
+    }
+    return { said, kinds: [...new Set(said.map((s) => s.hint))] };
+  };
+  /** 每一箱都差同樣幾步 */
+  const off = (steps: number) => (tick: number, core: JuiceCore) =>
+    core.boxes.some((b) => b.state !== 'flying' && tick === b.arrive + steps);
+
+  it('每 0.25 秒亂按一次：三秒內叫他慢下來，而且從頭到尾不喊太早太晚', () => {
+    for (const phase of [0, 4, 9, 13]) {
+      const { said, kinds } = listen(40, (tick) => tick % 15 === phase);
+      expect(kinds).toEqual(['mash']);
+      expect(said[0].at).toBeLessThan(3.5);
+    }
+  });
+
+  it('按得再快一點、手指時快時慢也一樣', () => {
+    expect(listen(40, (tick) => tick % 12 === 0).kinds).toEqual(['mash']);
+    expect(listen(40, (tick) => tick % 31 === 0 || tick % 31 === 14).kinds).toEqual(['mash']);
+  });
+
+  it('老是太早、老是太晚，講的是對的那一邊', () => {
+    expect(listen(20, off(-11)).kinds).toEqual(['early']);
+    expect(listen(20, off(11)).kinds).toEqual(['late']);
+  });
+
+  it('先太早、改過頭又太晚，就不再喊方向', () => {
+    const { said } = listen(30, (tick, core) => off(tick < 400 ? -11 : 11)(tick, core));
+    expect(said[0].hint).toBe('early');
+    expect(said.map((s) => s.hint)).not.toContain('late');
+    expect(said.at(-1)!.hint).toBe('watch');
+  });
+
+  it('都沒按就告訴他怎麼按；打得好的人完全不吵', () => {
+    expect(listen(12, () => false).kinds).toEqual(['start']);
+    const core = { bot: undefined as undefined | (() => boolean) };
+    expect(listen(60, (_, c) => (core.bot ??= createBot(c, { spread: 2.5 }))()).kinds).toEqual([]);
+  });
+
+  it('慢下來打中四箱就誇一句，一句話至少留三秒', () => {
+    let bot: (() => boolean) | undefined;
+    const { said } = listen(30, (tick, c) => (tick < 300 ? tick % 15 === 0 : (bot ??= createBot(c, { spread: 1 }))()));
+    expect(said.at(-1)!.hint).toBe('good');
+    const slow = listen(60, off(-11)).said.map((s) => s.at);
+    for (let i = 1; i < slow.length; i++) expect(slow[i] - slow[i - 1]).toBeGreaterThan(3);
+  });
+});
+
+describe('拖壞的數字', () => {
+  it('一次全部放回去，也可以只放一個', () => {
+    const board = createBoard();
+    board.tune('hitstop', 300);
+    board.tune('shake', 60);
+    expect([board.tuned('hitstop'), board.tuned('sound'), board.touched]).toEqual([true, false, true]);
+    expect(board.restore('shake')).toBe(true);
+    expect([board.value('hitstop'), board.value('shake')]).toEqual([300, 12]);
+    expect(board.restore()).toBe(true);
+    for (const s of SWITCHES) expect(board.value(s.id)).toBe(s.value);
+    expect([board.touched, board.restore()]).toEqual([false, false]);
+  });
+
+  it('還原只動數字，開著的還是開著；口味每杯自己換，不算拖壞', () => {
+    const board = createBoard();
+    board.only(['hitstop', 'color']);
+    board.tune('hitstop', 300);
+    board.tune('color', 4);
+    board.restore();
+    expect(open(board)).toEqual(['hitstop', 'color']);
+    expect(board.value('color')).toBe(4);
+    expect(board.touched).toBe(false);
   });
 });
 

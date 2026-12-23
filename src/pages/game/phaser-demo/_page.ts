@@ -6,6 +6,7 @@ import { onDrag } from '@/lib/kit/input';
 import { shareCanvas } from '@/lib/kit/share';
 import { mountMuteButton, sound } from '@/lib/kit/sound';
 import type { Juice } from '@/lib/games/phaser/games/demo';
+import type { Hint } from '@/lib/games/phaser/games/demo/coach';
 import { FLAVORS } from '@/lib/games/phaser/games/demo/art';
 import { fullness, type GameEvent } from '@/lib/games/phaser/games/demo/core';
 import { createBoard, SWITCHES, switchById, type SwitchId } from '@/lib/games/phaser/games/demo/switches';
@@ -14,6 +15,8 @@ import { createDock } from './_dock';
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const $$ = <T extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
 const ALL = SWITCHES.map((s) => s.id);
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scroller = () => ({ behavior: still() ? 'auto' : 'smooth' }) as const;
 /** 滑鼠點過的按鈕不要留著焦點，不然一按空白鍵出拳，瀏覽器就在它外面畫一圈框 */
 const onPress = (button: HTMLElement, run: () => void) =>
   button.addEventListener('click', (event) => {
@@ -44,8 +47,15 @@ export function openShop() {
   const stripCode = $('.strip-code');
   /** 「打十下看看」：真的打了十下之後要接的話 */
   let trial: { hits: number; line: string } | null = null;
+  let topic = '';
+  /** 上一句話之後又打中幾箱 */
+  let since = 0;
+  const toBill = $<HTMLButtonElement>('.to-bill');
   const tell = (name: string, line: string, id?: SwitchId) => {
     trial = null;
+    topic = name;
+    since = 0;
+    toBill.hidden = true;
     master.classList.remove('call');
     $('.strip-name').textContent = name;
     $('.strip-line').textContent = line;
@@ -68,13 +78,20 @@ export function openShop() {
   const showValue = (id: SwitchId) => {
     const s = switchById(id);
     const value = board.value(id);
+    const tuned = board.tuned(id);
     for (const knob of $$(`[data-knob="${id}"]`)) {
       knob.querySelector('b')!.textContent = String(value);
       knob.style.setProperty('--at', `${((value - s.min) / (s.max - s.min)) * 100}%`);
       knob.setAttribute('aria-valuenow', String(value));
-      knob.setAttribute('aria-valuetext', `${value} ${s.unit}`);
+      knob.setAttribute('aria-valuetext', `${value} ${s.unit}${tuned ? `，原本 ${s.value}` : ''}`);
     }
     $(`[data-value="${id}"]`).textContent = `${value} ${s.unit}`;
+    $(`.key[data-id="${id}"]`).classList.toggle('tuned', tuned);
+    const home = document.querySelector<HTMLButtonElement>(`[data-home="${id}"]`);
+    if (home) {
+      home.disabled = !tuned;
+      home.textContent = `${tuned ? '還原成' : '原本'} ${s.value}`;
+    }
     const inCode = String(s.per ? value / s.per : value);
     for (const v of $$(`[data-code="${id}"] var`)) v.textContent = inCode;
     const knob = slot.querySelector<HTMLElement>('.knob');
@@ -87,8 +104,11 @@ export function openShop() {
     const start = () => {
       leaveDemo();
       juice?.lend();
+      if (slot.contains(knob)) return;
+      // 小視窗只看得到打箱子那一塊，分隔線留著就只剩半邊會動
+      slideSplit(0);
       dock.dock(knob);
-      if (!slot.contains(knob)) explain(id);
+      explain(id);
     };
     const tune = (value: number) => {
       if (!board.is(id)) board.pick(id, true);
@@ -120,10 +140,12 @@ export function openShop() {
     });
   }
   for (const knob of $$('.menu .knob')) bindKnob(knob, knob.dataset.knob as SwitchId);
+  for (const home of $$('[data-home]')) onPress(home, () => board.restore(home.dataset.home as SwitchId));
 
   /* ---------------- 按鍵與總開關 ---------------- */
   const keys = $$<HTMLButtonElement>('.key');
   const back = $<HTMLButtonElement>('.back');
+  const undo = $<HTMLButtonElement>('.undo');
   const full = () => board.count === ALL.length;
   const refresh = () => {
     const playing = juice?.mode === 'play';
@@ -149,6 +171,9 @@ export function openShop() {
     // 自己挑過之後箱子就不插手了，給一條回去的路
     back.hidden = !playing || !board.power || board.giving || full();
     back.textContent = finished ? '十個全開' : '回去開箱';
+    undo.hidden = !playing || !board.power || !board.touched;
+    // 全關的時候兩邊都是灰的，沒有東西可以對照
+    splitter.hidden = !unlocked || !board.power;
     paint();
   };
   board.onChange((id) => {
@@ -173,18 +198,22 @@ export function openShop() {
   for (const key of keys) onPress(key, () => press(key.dataset.id as SwitchId));
 
   /** 十個一起回來，順便把分隔線交出去 */
+  let unlocked = false;
   const fullOn = () => {
+    unlocked = true;
+    slideSplit(0);
+    const moved = board.restore();
     board.only(ALL);
     juice?.audio.lever(true);
-    splitter.hidden = false;
     juice?.prepareSplit();
-    tell('全開', '灰的還在。拉開左邊黃色那塊，底下就是。');
+    tell('全開', `${moved ? '數字放回原本的了。' : ''}灰的還在，拉開左邊黃色那塊，底下就是。`);
   };
   const pull = () => {
     if (master.disabled) return;
     leaveDemo();
     if (board.power && board.count > 0) {
       juice?.audio.lever(false);
+      slideSplit(0);
       board.setPower(false);
       offHits = 0;
       tell('全關', '同一場遊戲，規則一個數字都沒改。下面點哪一顆，就只接回哪一顆。');
@@ -198,9 +227,15 @@ export function openShop() {
   onPress(master, pull);
   onPress(back, () => {
     if (finished) return fullOn();
+    board.restore();
     board.resume(earned);
     juice?.audio.lever(true);
     tell('開箱', '有顏色的箱子又會掉下來了，打中它。');
+  });
+
+  onPress(undo, () => {
+    board.restore();
+    if (board.is('sound')) juice?.audio.key(false);
   });
 
   /* 數字鍵 1～0 切開關，X 拉總開關 */
@@ -280,9 +315,12 @@ export function openShop() {
 
   /* ---------------- 遊戲裡發生的事 ---------------- */
   const onEvent = (event: GameEvent, human: boolean) => {
-    if (!human || event.type === 'miss') streak = 0;
-    if (!human) return;
-    coach(event);
+    if (human) record(event);
+    else streak = 0;
+    if (event.type === 'hit') curtain(++since);
+  };
+  const record = (event: GameEvent) => {
+    if (event.type === 'miss') streak = 0;
     if (event.type === 'cup') {
       cups.push(fullness(event.fill));
       billStale = true;
@@ -304,43 +342,49 @@ export function openShop() {
     }
   };
 
+  /** 該玩的都玩到了，下面還有東西。說一次就好 */
+  let invited = false;
+  const curtain = (hits: number) => {
+    if (invited || !finished || !full() || !board.power) return;
+    if (hits < (topic === '對照' ? 10 : unlocked ? 24 : 60)) return;
+    invited = true;
+    // 還沒按過全關的人，那一句請他按的話先留著
+    if (unlocked) tell('收據', `往下，收據印好了，價目表也在那裡。${total ? `你打了 ${total} 下，其中 ${free.hits} 下沒有人叫你打。` : ''}`);
+    toBill.hidden = false;
+  };
+  onPress(toBill, () => {
+    toBill.blur();
+    const paper = $('.bill-paper');
+    paper.classList.remove('printing');
+    void paper.offsetWidth;
+    paper.classList.add('printing');
+    $('.paper').scrollIntoView(scroller());
+  });
+
   /* ---------------- 抓不到節奏的人 ---------------- */
-  /** 最近五箱有沒有打到 */
-  let recent: boolean[] = [];
-  let early = 0;
-  let late = 0;
-  let punches = 0;
-  let coaching = false;
-  const coach = (event: GameEvent) => {
-    if (event.type === 'swing') {
-      punches++;
-      if (event.off === 'early') early++;
-      else if (event.off === 'late') late++;
-    }
-    if (event.type !== 'hit' && event.type !== 'miss') return;
-    recent = [...recent, event.type === 'hit'].slice(-5);
-    const forget = () => {
-      recent = [];
-      early = late = punches = 0;
-    };
-    if (coaching && recent.slice(-3).filter(Boolean).length === 3) {
-      coaching = false;
-      forget();
-      if (board.gift()) tell('對', '就是這樣。再打中幾個，會掉下來一個有顏色的。');
+  let helped = false;
+  const onHint = (hint: Hint) => {
+    // 自己挑開關、或全關的時候，那一行字在講別的事
+    if (!board.gift()) {
+      helped = false;
       return;
     }
-    if (recent.filter((hit) => !hit).length < 3) return;
-    // 自己挑開關、或全關的時候，那一行字在講別的事
-    if (board.gift()) {
-      const spot = board.is('color') ? '拳頭前面' : '虛線框';
-      const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-      if (punches === 0) tell('換你打', `箱子掉進${spot}的那一刻，${touch ? '點一下畫面' : '按一下空白鍵'}。`);
-      else if (punches > recent.length * 1.8) tell('慢慢來', `一直按反而打不到，揮空的手要收回來才能再打。等它掉進${spot}，打一下就好。`);
-      else if (late > early) tell('太晚了', `早一點點，碰到${spot}就可以按了。`);
-      else tell('太早了', `等它掉進${spot}再按。`);
-      coaching = true;
+    if (hint === 'good') {
+      if (helped) tell('對', `就是這樣。再打中幾個，${board.count ? '下一個' : '會掉下來一個'}有顏色的${board.count ? '就來了' : ''}。`);
+      helped = false;
+      return;
     }
-    forget();
+    helped = true;
+    const spot = board.is('color') ? '拳頭前面' : '虛線框';
+    const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    const words: Record<typeof hint, [string, string]> = {
+      start: ['換你打', `箱子掉進${spot}的那一刻，${touch ? '點一下畫面' : '按一下空白鍵'}。`],
+      mash: ['慢慢來', `等它掉進${spot}，打一下就好。一直按，揮空的手收不回來。`],
+      early: ['太早了', `等它掉進${spot}再按。`],
+      late: ['太晚了', `早一點點，碰到${spot}就可以按了。`],
+      watch: ['看準', `先不要按。盯著${spot}，箱子整個掉進去的那一刻，一下就好。`],
+    };
+    tell(...words[hint]);
   };
 
   /* ---------------- 還沒有人碰的時候，它自己演一遍 ---------------- */
@@ -391,44 +435,96 @@ export function openShop() {
     juice?.setSplit(clean);
     splitter.style.left = `${clean * 100}%`;
     splitter.classList.toggle('closed', clean === 0);
+    $('.stage').classList.toggle('parted', clean > 0);
     splitter.setAttribute('aria-valuenow', String(Math.round(clean * 100)));
-    if (clean > 0.15 && !compared) {
-      compared = true;
-      tell('對照', '左邊右邊是同一拳、同一個箱子、同一刻。你按一下，兩邊一起動。');
-    }
   };
+  /** 使用者自己拉的 */
+  const pullSplit = (ratio: number) => {
+    cancelAnimationFrame(sliding);
+    setSplit(ratio);
+    if (ratio > 0.15) compare();
+  };
+  const compare = () => {
+    if (compared) return;
+    compared = true;
+    tell('對照', '左邊右邊是同一拳、同一個箱子、同一刻。你按一下，兩邊一起動。');
+  };
+  let sliding = 0;
   let compared = false;
+  /** 自己滑過去。收回最左邊就等於下一次對照重新開始 */
+  function slideSplit(to: number) {
+    cancelAnimationFrame(sliding);
+    const from = juice?.split ?? 0;
+    if (to === 0) compared = false;
+    if (from === to) return;
+    const born = performance.now();
+    const step = (now: number) => {
+      const p = still() ? 1 : Math.min(1, Math.max(0, now - born) / 280);
+      setSplit(to + (from - to) * (1 - p) ** 3);
+      if (p < 1) sliding = requestAnimationFrame(step);
+    };
+    step(born);
+  }
   splitter.classList.add('closed');
+  let grabbed = 0;
+  let pulled = false;
   onDrag(splitter, {
-    move: (p) => {
-      const rect = $('.stage').getBoundingClientRect();
-      setSplit((p.event.clientX - rect.left) / rect.width);
+    start: (p) => {
+      grabbed = p.event.clientX;
+      pulled = false;
     },
-    end: () => splitter.blur(),
+    move: (p) => {
+      if (!pulled && Math.abs(p.event.clientX - grabbed) < 5) return;
+      // 手在拉線就沒空出拳，讓電腦打，兩邊才有東西可以比
+      if (!pulled) juice?.lend();
+      pulled = true;
+      since = 0;
+      const rect = $('.stage').getBoundingClientRect();
+      pullSplit((p.event.clientX - rect.left) / rect.width);
+    },
+    end: () => {
+      splitter.blur();
+      if (pulled) return;
+      // 只點一下：還沒拉開就幫他拉開；已經拉開的話，那條線正好擋在打箱子的地方，算一拳
+      if (juice?.split) return juice.punch();
+      juice?.lend();
+      slideSplit(0.5);
+      compare();
+    },
   });
   splitter.addEventListener('keydown', (event) => {
     const step = { ArrowRight: 0.05, ArrowLeft: -0.05 }[event.key];
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();
-    setSplit((juice?.split ?? 0) + step + (juice?.split === 0 && step > 0 ? 0.1 : 0));
+    pullSplit((juice?.split ?? 0) + step + (juice?.split === 0 && step > 0 ? 0.1 : 0));
   });
 
   /* ---------------- 只開幾個 ---------------- */
+  /** 每個實驗都從乾淨的桌面開始：分隔線收好、小視窗收好、輪到人打 */
   const only = (ids: SwitchId[], name: string, line: string, id?: SwitchId, after?: string) => {
-    leaveDemo();
+    juice?.takeOver();
+    slideSplit(0);
     dock.undock();
     board.only(ids);
     tell(name, line, id);
     if (after) trial = { hits: 0, line: after };
-    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.scrollTo({ top: 0, ...scroller() });
   };
   for (const button of $$('[data-solo]')) {
     const id = button.dataset.solo as SwitchId;
-    onPress(button, () => only([id], switchById(id).name, `只開了${switchById(id).name}，其他九個都關著。`, id));
+    const { name } = switchById(id);
+    // 數字不還原：按鈕就在數字旁邊，剛拖過的人要看的正是拖過的樣子。上面那條會寫現在多少、給他還原
+    onPress(button, () => only([id], name, `只開了${name}，其他九個都關著。`, id));
   }
-  onPress($('[data-try="color"]'), () => only(['color'], '上色', '很漂亮吧。打十下看看。', 'color', '十下了。還想打嗎？'));
-  onPress($('[data-try="gray"]'), () => only(ALL.filter((id) => id !== 'color'), '沒上色', '灰的。打十下看看。', undefined, '十下了，而且你還在打。'));
+  /** 比的是「有沒有這個效果」，拖壞的數字不能跟進來 */
+  const doubt = (ids: SwitchId[], name: string, line: string, id: SwitchId | undefined, after: string) => {
+    const moved = board.restore();
+    only(ids, name, `${line}${moved ? '數字放回原本的了，' : ''}打十下看看。`, id, after);
+  };
+  onPress($('[data-try="color"]'), () => doubt(['color'], '上色', '很漂亮吧。', 'color', '十下了。還想打嗎？'));
+  onPress($('[data-try="gray"]'), () => doubt(ALL.filter((id) => id !== 'color'), '沒上色', '灰的。', undefined, '十下了，而且你還在打。'));
 
   /* ---------------- 開店 ---------------- */
   mountMuteButton($<HTMLButtonElement>('.mute'));
@@ -449,6 +545,7 @@ export function openShop() {
         explain(id);
         opened(id);
       },
+      onHint,
       onFrame: () => {
         demo();
         printBill();

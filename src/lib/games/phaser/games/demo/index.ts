@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { createKeys } from '@/lib/kit/input';
 import { createAudio } from './audio';
 import { Clock } from './clock';
+import { Coach, type Hint } from './coach';
 import { createBot, JuiceCore, type GameEvent } from './core';
 import { feel } from './feel';
 import { type Board, type SwitchId } from './switches';
@@ -15,6 +16,8 @@ export interface JuiceHooks {
   onEvent?(event: GameEvent, human: boolean): void;
   /** 打中有顏色的箱子，開了哪一個 */
   onOpen?(id: SwitchId): void;
+  /** 人一直打不到，或是教過之後打到了 */
+  onHint?(hint: Hint): void;
   /** 人接手了 */
   onStart?(): void;
   /** 每格一次，給分隔線與示範用 */
@@ -27,6 +30,7 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
   const clock = new Clock();
   let core = new JuiceCore('demo', { gifts: false });
   let bot = createBot(core, { spread: 1.5 });
+  let coach = new Coach();
   /** demo：電腦示範。play：人在打 */
   let mode: 'demo' | 'play' = 'demo';
   let pressed = false;
@@ -79,13 +83,17 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
       const strength = (event.grade === 'perfect' ? 1 : 0.5) * (event.box.big ? 1.3 : 1);
       feel.hitstop(clock, board.value('hitstop') * strength);
     }
-    main.on(event);
-    plain?.on(event);
+    const human = mode === 'play' && !auto;
+    if (opened) coach.hush(event.at);
+    const hint = human ? coach.on(event) : undefined;
+    main.on(event, coach.hurried);
+    plain?.on(event, coach.hurried);
     if (board.is('sound') && mode === 'play') {
       audio.play(event, core, board.value('sound'));
       if (opened) audio.open();
     }
-    hooks.onEvent?.(event, mode === 'play' && !auto);
+    hooks.onEvent?.(event, human);
+    if (hint) hooks.onHint?.(hint);
   };
 
   const tick = (seconds: number) => {
@@ -184,6 +192,7 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
 
   /* ---- 操作 ---- */
   const takeOver = () => {
+    if (auto) coach = new Coach();
     if (mode === 'demo') {
       mode = 'play';
       core = new JuiceCore(Date.now() >>> 0);
@@ -204,6 +213,7 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     if (auto) takeOver();
     idle = 0;
     pressed = true;
+    coach.press(core.tick);
   };
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return;

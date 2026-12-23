@@ -18,6 +18,8 @@ export interface Switch {
   unit: string;
   /** 畫面上寫 45％，程式裡是 0.45 */
   per?: number;
+  /** 這個數字打完一杯自己會換，沒有「原本」可言 */
+  rolls?: boolean;
   /** 開關剛打開時講的一句 */
   line: string;
   /** 價目表上的完整說明 */
@@ -62,7 +64,7 @@ export const SWITCHES: Switch[] = [
     why: '1 次方是等速，像電梯。2 次方就是東西真的在掉的樣子。箱子到拳頭前面的那一刻一步都沒差，只是最後那段變快，你會覺得它有重量。',
   },
   {
-    id: 'color', name: '上色', color: '#ff4f5e', value: 1, min: 1, max: 6, step: 1, unit: '號口味',
+    id: 'color', name: '上色', color: '#ff4f5e', value: 1, min: 1, max: 6, step: 1, unit: '號口味', rolls: true,
     line: '原來那些灰箱子是水果。',
     why: '很多人以為好玩是畫面漂亮換來的。所以它排第八個，前面七個都是灰方塊給你的。不信就只開它一個，漂亮，然後很無聊。',
   },
@@ -97,6 +99,10 @@ export function createBoard() {
     tell();
   };
   const next = () => SWITCHES.find((s) => !on.has(s.id));
+  const tuned = (id: SwitchId) => {
+    const s = switchById(id);
+    return !s.rolls && value[id] !== s.value;
+  };
 
   return {
     /** 這個效果現在有沒有作用 */
@@ -151,6 +157,18 @@ export function createBoard() {
       if (clean === value[id]) return;
       value[id] = clean;
       tell(id);
+    },
+    /** 這個數字是不是被拖離原本的位置了 */
+    tuned,
+    get touched() {
+      return SWITCHES.some((s) => tuned(s.id));
+    },
+    /** 數字放回原本的位置，不給 id 就是全部。回傳有沒有真的動到 */
+    restore(...ids: SwitchId[]) {
+      const moved = (ids.length ? ids : SWITCHES.map((s) => s.id)).filter(tuned);
+      for (const id of moved) value[id] = switchById(id).value;
+      moved.forEach(tell);
+      return moved.length > 0;
     },
     onChange(listener: (id?: SwitchId) => void) {
       listeners.add(listener);

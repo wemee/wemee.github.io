@@ -401,7 +401,8 @@ export class View {
 
   /* ---------------------------- 事件 ---------------------------- */
 
-  on(event: GameEvent) {
+  /** hurried：他在亂按。這時候每一下是太早還是太晚都是碰運氣，不要輪流喊 */
+  on(event: GameEvent, hurried = false) {
     const { s } = this;
     const { u, hit } = s;
     const color = this.is('color');
@@ -416,10 +417,10 @@ export class View {
       if (!color) this.judge(strong ? '剛好' : event.at < event.box.arrive ? '早了點' : '晚了點', 0.5);
     } else if (event.type === 'swing') {
       if (event.off === 'early') this.tooEarly = event.at;
-      if (event.off) this.judge(event.off === 'early' ? '太早' : '太晚', 0.6);
+      if (event.off) this.judge(hurried ? '太急' : event.off === 'early' ? '太早' : '太晚', 0.6);
     } else if (event.type === 'miss') {
       this.missAt = event.at;
-      this.judge(event.combo > 7 ? `${event.combo} 沒了` : event.at - this.tooEarly < RULES.meant ? '太早，漏了' : '漏了', 0.9);
+      this.judge(event.combo > 7 ? `${event.combo} 沒了` : !hurried && event.at - this.tooEarly < RULES.meant ? '太早，漏了' : '漏了', 0.9);
     } else if (event.type === 'floor') {
       if (this.is('splash')) {
         this.stain(hit.x, s.counter - u * 0.12, 0.85, color ? F.juice : '#7a7a7a', -Math.PI / 2);

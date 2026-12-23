@@ -61,7 +61,14 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
       <div class="strip">
         <b class="strip-name">開關</b>
         <p class="strip-line" aria-live="off">下面十個，現在全關著。打中有顏色的箱子，就會打開一個。</p>
-        <button type="button" class="back" hidden>回去開箱</button>
+        <div class="strip-go">
+          <button type="button" class="back" hidden>回去開箱</button>
+          <button type="button" class="undo" aria-label="數字還原" hidden><span>數字</span>還原</button>
+          <button type="button" class="to-bill" hidden>
+            看收據
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5 12.500l7 7 7-7" /></svg>
+          </button>
+        </div>
         <div class="strip-knob"></div>
         <pre class="strip-code" aria-hidden="true"></pre>
       </div>
@@ -99,15 +106,19 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
 
     <div class="menu">
       <h2>價目表</h2>
-      <p class="menu-lead">每一樣都是真的在跑的程式，數字可以拖。拖到底，看它壞掉。</p>
+      <p class="menu-lead">每一樣都是真的在跑的程式，數字可以拖。拖到底，看它壞掉，再放回去。</p>
       <ol>
         {SWITCHES.map((s) => (
           <li data-item={s.id} style={`--c:${s.color}`}>
             <h3>{s.name}</h3>
-            <div
-              class="knob" role="slider" tabindex="0" data-knob={s.id} aria-label={`${s.name}的數字`}
-              aria-valuemin={s.min} aria-valuemax={s.max} aria-valuenow={s.value} aria-valuetext={`${s.value} ${s.unit}`}
-            ><b>{s.value}</b><span>{s.unit}</span></div>
+            <div class="dial">
+              <div
+                class:list={['knob', { rolls: s.rolls }]} role="slider" tabindex="0" data-knob={s.id} aria-label={`${s.name}的數字`}
+                style={`--home:${((s.value - s.min) / (s.max - s.min)) * 100}%`}
+                aria-valuemin={s.min} aria-valuemax={s.max} aria-valuenow={s.value} aria-valuetext={`${s.value} ${s.unit}`}
+              ><b>{s.value}</b><span>{s.unit}</span></div>
+              {s.rolls ? <p class="home">每杯自己換</p> : <button type="button" class="home" data-home={s.id} disabled>原本 {s.value}</button>}
+            </div>
             <p>{s.why}</p>
             <pre set:html={code(s.id)} data-code={s.id} />
             <button type="button" class="solo" data-solo={s.id}>只開{s.name}</button>
@@ -235,6 +246,8 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     position: absolute; left: 50%; bottom: 14px; translate: -50% 0; padding: 8px 18px; white-space: nowrap;
     background: #241326; color: #fff6e3; font-size: 15px; pointer-events: none;
   }
+  /* 分隔線拉開之後把手會走過底邊，這句話就讓到上面去 */
+  .stage.parted:not(.docked) .auto { z-index: 1; bottom: auto; top: 14px; }
   .mute {
     position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0;
     border: 0; border-radius: 50%; background: #2e2e2e; color: #fff;
@@ -260,19 +273,21 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     background: linear-gradient(#241326, #241326) 50% 0 / 5px 100% no-repeat;
   }
   .split[hidden] { display: none; }
+  /* 把手靠著檯面：箱子掉的那一路、打的那一點都在它上面，拉到哪裡都蓋不到 */
   /* 焦點框只畫在把手上，整條線都畫會多出兩條直線 */
   .split:focus-visible { outline: none; }
   .split:focus-visible span { outline: 4px solid #fff; box-shadow: 0 0 0 8px #241326; }
   .split span {
-    position: absolute; top: 46%; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% -50%;
+    position: absolute; bottom: 8px; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% 0;
     background: #ffc61a; color: #241326; border: 4px solid #241326; font: 900 16px/1.2 var(--mono); text-align: center; writing-mode: vertical-rl;
   }
   .split b { font-weight: 900; }
   .split:not(.closed) b, .split.closed svg { display: none; }
   /* 還沒拉開時只有把手接得到，左邊那一條照樣可以點來打 */
   .split.closed { margin-left: 0; width: 60px; background: none; pointer-events: none; }
-  .split.closed span { left: 0; pointer-events: auto; translate: 0 -50%; border-left: 0; animation: peek 1.6s ease-in-out infinite; }
-  @keyframes peek { 50% { translate: 8px -50%; } }
+  .split.closed span { left: 0; pointer-events: auto; translate: 0 0; border-left: 0; animation: peek 2.4s ease-in-out infinite; }
+  /* 停一下、探頭兩次 */
+  @keyframes peek { 0%, 62%, 81%, 100% { translate: 0 0; } 71%, 90% { translate: 9px 0; } }
 
   /* ---- 面板 ---- */
   .panel {
@@ -289,20 +304,39 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   .strip-knob { grid-column: 4; }
   .strip.plain .strip-knob, .strip.plain .strip-code { display: none; }
   .strip.plain { grid-template-columns: auto 1fr auto; }
-  .back { min-height: 48px; padding: 4px 16px; border: var(--edge); background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 700; white-space: nowrap; touch-action: manipulation; }
-  .back[hidden] { display: none; }
-  .back:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .strip-go { display: flex; gap: 10px; }
+  .strip-go button { min-height: 48px; padding: 4px 16px; border: var(--edge); background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 700; white-space: nowrap; touch-action: manipulation; }
+  .strip-go button[hidden] { display: none; }
+  .strip-go .undo { background: none; color: var(--ink); }
+  .strip-go button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  /* 一截剛從機器裡吐出來的紙 */
+  .strip-go .to-bill {
+    --z: 6px;
+    display: flex; align-items: center; gap: 8px; padding: 6px 18px 12px; border: 0; background: var(--sheet); color: var(--ink); font-family: var(--mono);
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--z)) var(--z) repeat-x,
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat;
+    animation: print 0.5s steps(6) both;
+  }
+  .strip-go .to-bill:focus-visible { outline: 3px solid var(--ink); outline-offset: -8px; }
+  .bill-paper.printing { animation: print 1.4s steps(18) both; }
+  @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
   .strip-code { grid-column: 5; max-height: 82px; overflow: hidden; font: 12.5px/1.45 var(--mono); color: var(--soft); white-space: pre; }
   .strip-code :global(i) { font-style: normal; opacity: 0.85; }
   :global(var) { font-style: normal; font-weight: 700; padding: 0 3px; background: var(--ink); color: var(--paper); }
 
   .knob {
-    display: inline-flex; align-items: baseline; gap: 6px; min-height: 48px; padding: 4px 14px 6px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+    position: relative; display: inline-flex; align-items: baseline; gap: 6px; min-height: 48px; padding: 4px 14px 6px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     background: linear-gradient(90deg, var(--c, #8b8b8b) var(--at, 50%), transparent 0) 0 100% / 100% 7px no-repeat, var(--sheet);
     border: var(--edge); white-space: nowrap;
   }
   .knob b { min-width: 1.6em; font: 700 28px/1.2 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
   .knob span { font-size: 14px; }
+  /* 原本的位置 */
+  .knob:not(.rolls)::after { content: ''; position: absolute; bottom: 0; left: clamp(2px, var(--home, 50%), 100% - 2px); width: 4px; height: 13px; translate: -50% 0; background: var(--ink); }
+  .dial { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .home { display: flex; align-items: center; min-height: 44px; padding: 4px 12px; border: var(--edge); background: var(--ink); color: var(--paper); font: 700 14px/1 var(--mono); white-space: nowrap; }
+  button.home:not(:disabled):hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .home:is(p, :disabled) { padding: 0; border-color: transparent; background: none; color: var(--soft); font-weight: 400; cursor: default; }
 
   .keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
   .key {
@@ -313,6 +347,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   .key small { font: 12px/1 var(--mono); white-space: nowrap; color: var(--soft); }
   .key[aria-pressed='true'] { background: var(--c); }
   .key[aria-pressed='true'] small { color: var(--ink); }
+  .key.tuned small { padding: 2px 4px; background: var(--ink); color: var(--paper); }
   .key.next { outline: 3px dashed var(--c); outline-offset: -8px; }
   .key:hover { background: color-mix(in srgb, var(--c) 45%, var(--key)); }
   .key[aria-pressed='true']:hover { background: color-mix(in srgb, var(--c) 82%, #fff); }
@@ -375,7 +410,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     padding: 26px 0 28px; border-bottom: var(--edge);
   }
   .menu h3 { font: 900 46px/1.15 var(--label); }
-  .menu li .knob { grid-column: 3; justify-self: end; }
+  .menu li .dial { grid-column: 3; justify-self: end; }
   .menu li > p { grid-column: 2; grid-row: 1; font-size: 17px; line-height: 1.75; text-wrap: pretty; }
   .menu pre { grid-column: 2 / -1; overflow-x: auto; padding: 14px 18px; background: var(--ink); color: #f4efe6; font: 14px/1.65 var(--mono); }
   .menu pre :global(i) { font-style: normal; color: #b9b0bd; }
@@ -405,11 +440,13 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   /* 手機：開關排兩排，總開關獨佔一條，拇指正好在那裡 */
   @media (max-width: 860px) {
     .shop { grid-template-rows: minmax(260px, 1fr) auto; }
-    .panel { grid-template-columns: 1fr; gap: 9px; padding: 10px 12px 14px; }
+    .panel { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 10px 12px 14px; }
     .strip { height: 92px; grid-template-columns: 1fr auto auto; grid-template-rows: 44px auto; gap: 2px 8px; align-content: center; }
     .strip-name { font-size: 26px; }
     .strip-line { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.45; min-height: 2.9em; }
-    .back { grid-column: 2; grid-row: 1; min-height: 44px; padding: 2px 12px; font-size: 15px; }
+    .strip-go { grid-column: 2; grid-row: 1; gap: 8px; }
+    .strip-go button { min-height: 44px; padding: 2px 12px; font-size: 15px; }
+    .strip-go .to-bill { padding: 2px 16px 8px; }
     .strip-knob { grid-column: 3; grid-row: 1; }
     .strip .knob { min-height: 44px; padding: 2px 12px 5px; }
     .strip .knob b { font-size: 22px; }
@@ -426,16 +463,28 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     /* 箱子從正中間掉，字就直直排在它左邊 */
     .claim { width: 4.2em; font-size: min(38px, calc((42vw - 24px) / 4)); }
     .how { width: 8em; margin-top: 10px; font-size: 16px; }
-    .split span { top: 86%; }
     .paper { padding: 44px 18px 60px; }
     .menu li { grid-template-columns: 1fr auto; gap: 14px; padding: 22px 0 26px; }
     .menu h3 { font-size: 36px; }
-    .menu li .knob { grid-column: 2; grid-row: 1; }
+    .menu li .dial { grid-column: 2; grid-row: 1; flex-direction: row-reverse; align-items: center; gap: 12px; }
     .menu li > p { grid-column: 1 / -1; grid-row: 2; }
     .menu pre { grid-column: 1 / -1; margin: 0 -18px; font-size: 13px; white-space: pre-wrap; }
     .solo { grid-row: 4; }
     .doubt > div { grid-template-columns: 1fr; }
     .doubt button { justify-self: start; }
+  }
+  /* 窄手機：名字、全開、還原、數字要擠進同一行 */
+  @media (max-width: 380px) {
+    .strip { column-gap: 6px; }
+    .strip-name { min-width: 0; font-size: 22px; }
+    .strip-go { gap: 5px; }
+    .strip-go button { min-width: 44px; padding: 2px 7px; font-size: 14px; }
+    .undo span { display: none; }
+    .strip .knob { padding: 2px 8px 5px; gap: 4px; }
+    .stage.parted:not(.docked) .auto { left: 54%; padding: 8px 12px; font-size: 14px; }
+    .menu h3, .solo { white-space: nowrap; }
+    .menu li .dial { flex-direction: column; align-items: flex-end; gap: 2px; }
+    .menu li .solo { grid-column: 1 / -1; }
   }
   /* 手機瀏覽器有網址列的時候，遊戲只剩一半高：面板收緊一點還給它 */
   @media (max-width: 860px) and (max-height: 700px) {
@@ -459,8 +508,10 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     .shop { min-height: 330px; }
     .panel { grid-template-columns: 1fr auto 96px; gap: 6px 10px; padding: 6px 12px 10px; }
     .strip { display: contents; }
-    .strip > :not(.back) { display: none; }
-    .back { order: 1; grid-area: auto; }
+    .strip > :not(.strip-go) { display: none; }
+    .strip-go { order: 1; grid-area: auto; }
+    /* 只放得下一顆。全開本來就會順便把數字還原 */
+    .strip-go button:not([hidden]) ~ button { display: none; }
     .master { order: 2; grid-column: 3; }
     .keys { grid-template-columns: repeat(10, 1fr); }
     .key { height: 46px; }
@@ -471,7 +522,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     .how { width: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .split.closed span, .master.call, .stage.docked { animation: none; }
+    .split.closed span, .master.call, .stage.docked, .strip-go .to-bill, .bill-paper.printing { animation: none; }
     .master.call { background: #ffc61a; color: #241326; }
   }
 </style>
