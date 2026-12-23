@@ -220,6 +220,7 @@ async function scan() {
   } catch {
     // 解碼程式載不到（離線）：碼還是能下載，只是沒辦法當場驗
     root.classList.add('no-scan');
+    refresh();
   }
   scanning = false;
 }
@@ -347,7 +348,7 @@ function refresh() {
     const state = alive === false ? 'lost' : 'locked';
     chip.dataset.state = tooLong ? 'lost' : state;
     chip.firstElementChild!.textContent = tooLong ? '裝不下' : alive === false ? '掃不到了' : contentOf(source).kind === 'wifi' ? `Wi-Fi：${ssid.value.trim()}` : source.replace(/^https?:\/\//, '').slice(0, 80);
-    why.textContent = tooLong ? '刪短一點，或把內容放上網頁，改放網址。' : root.classList.contains('no-scan') ? '' : reason();
+    why.textContent = tooLong ? '刪短一點，或把內容放上網頁，改放網址。' : root.classList.contains('no-scan') ? '解碼程式沒載到，現在沒辦法替你驗。碼一樣能下載。' : reason();
   }
 }
 

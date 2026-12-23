@@ -3,28 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
 import type { Point } from '@/pages/tools/qrcode/_scene';
 import { damage } from './damage';
-import { encode, LEVELS, type Level } from './encode';
+import { encode, LEVELS } from './encode';
 import { read, sameAsVendor, swept } from './vendor';
 
 describe('產生', () => {
-  it('40 種型號 × 4 種容錯，資料的每一格都和另一個產生器相同，也解得回來', () => {
+  it.each(LEVELS)('容錯 %s 的 40 種型號：資料的每一格都和另一個產生器相同，也解得回來', (level) => {
     const rng = createRng(7);
-    const letters = [...'abcxyz/?=你'];
-    for (const level of LEVELS) {
-      const seen = new Set<number>();
-      let text = '';
-      while (seen.size < 40) {
-        const { version } = encode(text + 'a', level);
-        if (!seen.has(version)) {
-          seen.add(version);
-          sameAsVendor(encode(text + 'a', level), text + 'a');
-          expect(read(encode(text + 'a', level))).toBe(text + 'a');
-        }
-        if (version === 40) break;
-        text += Array.from({ length: 1 + version }, () => rng.pick(letters)).join('');
+    const seen = new Set<number>();
+    let text = 'a';
+    while (!seen.has(40)) {
+      const qr = encode(text, level);
+      if (!seen.has(qr.version)) {
+        seen.add(qr.version);
+        sameAsVendor(qr, text);
+        expect(read(qr)).toBe(text);
       }
-      expect(seen.size).toBeGreaterThan(36);
+      text += Array.from({ length: 1 + (qr.version >> 1) }, () => rng.pick([...'abcxyz/?=你'])).join('');
     }
+    expect(seen.size).toBe(40);
   });
 });
 
@@ -50,7 +46,7 @@ describe('量尺說的和實際掃的對得起來', () => {
     const seen = { inside: 0, insideRead: 0, over: 0, overRead: 0 };
     for (let i = 0; i < 600; i++) {
       const text = TEXTS[i % 3];
-      const qr = encode(text, LEVELS[(i >> 2) % 4] as Level);
+      const qr = encode(text, LEVELS[(i >> 2) % 4]);
       const cover = swept(scribble(rng));
       const { hurt, limit, eyes } = damage(qr, cover);
       if (Math.max(...eyes) > 0) continue;
@@ -63,7 +59,7 @@ describe('量尺說的和實際掃的對得起來', () => {
         seen.overRead += Number(ok);
       }
     }
-    console.log(seen);
+    console.log(seen); // 2026-12-24：沒破 445 張讀到 442，破了 132 張讀到 4
     expect(seen.inside).toBeGreaterThan(120);
     expect(seen.over).toBeGreaterThan(120);
     expect(seen.insideRead / seen.inside).toBeGreaterThan(0.94);

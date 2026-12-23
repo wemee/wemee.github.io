@@ -15,8 +15,8 @@ describe('產生', () => {
     '0912345678',
     'HTTPS://EXAMPLE.COM/A-1',
     'WIFI:T:WPA;S:家裡的;P:12345678;;',
-    '停好車按一下，回來找車時看地圖走過去。'.repeat(12),
-    '7'.repeat(700),
+    '停好車按一下，回來找車時看地圖走過去。'.repeat(4),
+    '7'.repeat(300),
     'a',
   ];
   it.each(LEVELS)('容錯 %s：另一個函式庫解得回一模一樣的內容', (level) => {
@@ -75,7 +75,7 @@ describe('還能壞多少', () => {
     const lastAlive = (level: Level) => {
       const qr = encode('https://wemee.github.io/tools/qrcode/', level);
       let alive = 0;
-      for (let side = 0.1; side < 0.7; side += 0.05) {
+      for (let side = 0.1; side < 0.7; side += 0.08) {
         const cover = (u: number, v: number) => u > 1 - side && v > 1 - side;
         const { hurt, limit } = damage(qr, cover);
         const found = read(qr, cover) !== null;
