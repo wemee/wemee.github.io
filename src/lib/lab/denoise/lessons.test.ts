@@ -36,7 +36,7 @@ describe('01 世界觀', () => {
   it('順序跟 torchvision 的 MNIST 一樣，值在 [-1, 1]', () => {
     expect(digits.slice(0, 10).map((d) => d.label)).toEqual([5, 0, 4, 1, 9, 2, 1, 3, 1, 4]);
     expect(digits).toHaveLength(100);
-    for (const { x } of digits) for (const v of x) expect(Math.abs(v)).toBeLessThanOrEqual(1);
+    expect(digits.every(({ x }) => x.every((v) => Math.abs(v) <= 1))).toBe(true);
   });
 });
 

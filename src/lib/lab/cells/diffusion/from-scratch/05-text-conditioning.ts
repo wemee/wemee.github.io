@@ -97,7 +97,7 @@ export default defineCell({
     soft: snip(true, { label: 'softmax：換成加起來是 100% 的機率' }),
   },
   height: 340,
-  demo: [{ set: 'stick', to: true, hold: 2000 }],
+  demo: [{ set: 'third', to: 'pizza', hold: 1300 }],
   note: '貓是第 06 堂的 sd-turbo 畫的。每一種紙條配每一句話，都先在 Mac 上用 notebook 那個 CLIP（clip-vit-base-patch32）真的算過，這裡查表，softmax 是當場算的。',
   leaves: '圖和字對得起來了。把它接到去噪器上，打一句話會長出什麼？',
 
@@ -129,8 +129,8 @@ export default defineCell({
     });
 
     return async ({ stick, word, third, soft }, changed) => {
-      // 紙條還沒貼就先改字：當然是想貼上去看看
-      if (!stick && changed.includes('word')) return out.set('stick', true);
+      // 紙條還沒貼就先改字：當然是想貼上去看看。word 是 dog 表示剛載入或按了復原，不要動
+      if (!stick && changed.includes('word') && word !== 'dog') return out.set('stick', true);
       const note = stick ? word : '';
       view.words = ['cat', 'dog', third];
       const raw = logits(note, view.words);
