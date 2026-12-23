@@ -299,10 +299,12 @@ function bridge(g: G, rng: Rng, l: Layout): void {
 function water(g: G, rng: Rng, l: Layout): void {
   const m = l.at(500);
   const u = l.man * m.size;
-  const n = l.tall ? 16 : 22;
+  // 水只畫到畫的下緣，再下面是寫字的桌面
+  const deep = Math.min(l.tall ? 1.8 : 2.3, (l.floor - 14 - m.y) / u - 0.42);
+  const n = Math.round(l.tall ? 16 : deep * 11);
   for (let i = 0; i < n; i++) {
     const t = (i + rng.range(0, 0.8)) / n;
-    const y = m.y + u * (0.42 + t * (l.tall ? 1.8 : 2.3));
+    const y = m.y + u * (0.42 + t * deep);
     const half = u * (0.35 + t * (l.tall ? 0.9 : 2.8)) * rng.range(0.35, 1);
     const x = m.x + t * u * (l.tall ? 0.9 : 1.6) + rng.range(-1, 1) * half * 0.5;
     brush(g, curve([[x - half, y], [x - half * 0.3, y + rng.range(-2, 2)], [x + half * 0.4, y + rng.range(-2, 2)], [x + half, y]], 4), { width: rng.range(1, 3.4), dry: 0.7, taper: 0.4, rng, alpha: 0.55 * (1 - t * 0.7) });
