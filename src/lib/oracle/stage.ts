@@ -502,9 +502,10 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
       const [x, y, z] = beside(L.portrait)[acting ? light : 'write'];
       lamp.to = besideFace(L, x + (calm ? 0 : Math.sin(clock * 0.9) * 6), y + (calm ? 0 : Math.sin(clock * 1.3) * 5), z);
     } else {
-      // 沒事就繞過額頭，在左右兩柱之間慢慢來回
+      // 沒事就繞過額頭，在左右兩柱之間慢慢來回；直幅兩邊沒那麼寬，走遠就出畫面了
       const x = Math.sin(drift);
-      lamp.to = besideFace(L, 200 + x * (demo ? 150 : 105), 125 + x * x * (demo ? 150 : 85) + Math.sin(drift * 1.7) * 12, 1.95);
+      const [wide, deep] = demo && !L.portrait ? [150, 150] : [105, 85];
+      lamp.to = besideFace(L, 200 + x * wide, 125 + x * x * deep + Math.sin(drift * 1.7) * 12, 1.95);
     }
     const before = lamp.at[0];
     lamp.pull = damp(lamp.pull, carried ? 13 : 2.8, 7, dt);
