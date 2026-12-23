@@ -279,7 +279,7 @@ export class Stage {
   }
 
   private bellAt(s: Spots, lane: number, r: number) {
-    return { x: s.w - 34 * (r / 11), y: lane + r + 2 };
+    return { x: s.w - 46 * (r / 11), y: lane + r + 2 };
   }
 
   private drawBell(g: G, s: Spots, lane: number, r: number) {
@@ -294,12 +294,12 @@ export class Stage {
       g.lineWidth = 3;
       g.lineCap = 'round';
       for (const i of [0, 1]) {
-        const R = 36 + (1 - this.ring) * 34 + i * 11;
+        const R = 34 + (1 - this.ring) * 20 + i * 10;
         g.beginPath();
-        g.arc(0, -16, R, -Math.PI * 0.78, -Math.PI * 0.55);
+        g.arc(0, -16, R, -Math.PI * 0.74, -Math.PI * 0.56);
         g.stroke();
         g.beginPath();
-        g.arc(0, -16, R, -Math.PI * 0.45, -Math.PI * 0.22);
+        g.arc(0, -16, R, -Math.PI * 0.44, -Math.PI * 0.26);
         g.stroke();
       }
     }

@@ -82,7 +82,10 @@ const right = PAPER.w - 8;
   </div>
 
   <Fragment slot="formula">
-    <div set:html={tex('T \\approx e^{-2\\kappa w}, \\qquad \\kappa = \\frac{\\sqrt{2m\\,(V-E)}}{\\hbar}', true)} />
+    <div class="pair">
+      <div set:html={tex('T \\approx e^{-2\\kappa w}', true)} />
+      <div set:html={tex('\\kappa = \\frac{\\sqrt{2m\\,(V-E)}}{\\hbar}', true)} />
+    </div>
     <p>T 是過得去的機會，w 是牆厚。力氣 E 不夠推開門（V）的時候，波在牆裡不再上下起伏，只會一路變矮，可是矮不到零。牆厚放在指數上，所以多 0.1 奈米不是少一點，是只剩六分之一。</p>
     <p>掃描穿隧顯微鏡就靠這個摸出一顆一顆原子：針尖離表面遠了 0.1 奈米，電流就掉好幾倍。</p>
     <p class="fine-print">一片鉛板代表 0.1 奈米。玻璃裡的線是同一顆電子的薛丁格方程，當場算的；線的高度平方才是機會。過去的那顆力氣沒有變少，也沒有切成兩半，不是整顆在左邊，就是整顆在右邊。</p>
@@ -109,8 +112,8 @@ const right = PAPER.w - 8;
   .far :global(.panel) { padding: 20px 30px 18px 0; }
   .count { display: flex; align-items: flex-end; gap: 18px; }
   .far .count { justify-content: flex-end; }
-  .digits { width: min(310px, 70%); height: 86px; }
-  .count p { display: grid; gap: 6px; padding-bottom: 6px; font-size: 15px; line-height: 1.4; }
+  .digits { flex: 0 1 310px; height: 86px; }
+  .count p { flex: none; display: grid; gap: 6px; padding-bottom: 6px; font-size: 15px; line-height: 1.4; white-space: nowrap; }
   .count output { font-size: 13px; color: var(--ph-ink-soft); }
 
   .bench { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 26px; align-items: start; margin-top: -8px; }
@@ -193,10 +196,17 @@ const right = PAPER.w - 8;
   .sheet :global(.bar) { stroke: #1f4f8c; stroke-width: 1.6; opacity: 1; }
   .sheet :global(.none) { fill: var(--ph-paper); stroke: #1f4f8c; stroke-width: 1.6; }
   .sheet :global(.rule) { stroke: var(--ph-red); stroke-width: 1.8; opacity: 1; }
+  .pair { display: flex; flex-wrap: wrap; gap: 10px 48px; align-items: center; justify-content: center; }
   .fine-print { color: var(--ph-ink-soft); font-size: 15px; }
 
   @media (max-width: 1120px) {
     .bench { grid-template-columns: minmax(0, 1fr); }
+    .stage { grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); }
+    .count { gap: 12px; padding: 0 8px; }
+    .count p { font-size: 14px; }
+    .layout { column-gap: 16px; }
+    .layout :global(.ph-bet) { column-gap: 14px; }
+    .layout :global(.ph-bet .ask) { font-size: 17px; }
     .sheet { justify-self: center; width: min(100%, 420px); }
   }
   @media (max-width: 860px) {
@@ -205,9 +215,9 @@ const right = PAPER.w - 8;
     .cab :global(.panel) { gap: 10px; padding: 12px 0 14px 8px; }
     .far :global(.panel) { padding: 12px 8px 14px 0; }
     .cab :global(.ph-screw) { display: none; }
-    .count, .far .count { flex-direction: column; align-items: stretch; gap: 6px; }
+    .count, .far .count { padding: 0; flex-direction: column; align-items: stretch; gap: 6px; }
     .far .count { flex-direction: column-reverse; }
-    .digits { width: calc(100% - 8px); height: 50px; }
+    .digits { flex: none; width: calc(100% - 8px); height: 50px; }
     .far .digits { margin-left: 8px; }
     .count p { grid-auto-flow: column; justify-content: space-between; padding: 0 8px 0 0; font-size: 13px; letter-spacing: 0.02em; }
     .far .count p { padding: 0 0 0 8px; }
@@ -220,12 +230,13 @@ const right = PAPER.w - 8;
     .fire { grid-template-columns: 84px auto minmax(0, 1fr); gap: 10px 14px; align-items: center; }
     .fire > :global(#tn-more) { grid-area: 2 / 1; }
     .fire > :global(.kind) { grid-area: 1 / 2 / 3; }
-    .throw { grid-area: 1 / 3 / 3; width: auto; min-height: 118px; align-self: stretch; }
+    .throw { grid-area: 1 / 3 / 3; width: 100%; max-width: 260px; min-height: 118px; align-self: stretch; }
     .layout :global(.ph-bet) { grid-template-rows: none; }
     .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-area: auto; grid-column: 1 / -1; }
     .layout :global(.ph-bet .acts) { grid-area: auto; flex-direction: column; align-items: flex-start; align-self: center; }
     /* 量的時候按鍵上只剩「…」，寬度寫死，蛋盤才不會跟著變大 */
-    .layout :global(.ph-bet) { column-gap: 14px; grid-template-columns: minmax(0, 1fr) 110px; }
+    .layout :global(.ph-bet) { grid-template-columns: minmax(0, 250px) 110px; }
+    .layout :global(.ph-bet .ask) { font-size: 18px; }
     .layout :global(.ph-bet .go) { width: 110px; padding-inline: 8px; font-size: 19px; letter-spacing: 0.04em; }
     .tray { grid-area: auto; width: 100%; }
   }
