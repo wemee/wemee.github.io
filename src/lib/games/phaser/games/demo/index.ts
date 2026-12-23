@@ -53,17 +53,25 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
 
   const nothing = () => false;
 
+  // 配樂剛打開的那一杯先給滿編，才聽得出來原來是一首歌；去拖那個數字就照數字算
+  let singing = false;
+  board.onChange((id) => {
+    const on = board.is('music');
+    if (on && !singing) generous = core.cup + 1;
+    else if (id === 'music') generous = 0;
+    singing = on;
+  });
+
   const handle = (event: GameEvent) => {
     if (event.type === 'cup') lastCup = event.at;
     let opened: SwitchId | undefined;
     if (event.type === 'hit' && event.box.gift && mode === 'play' && !auto) {
-      opened = board.next()?.id;
+      opened = board.gift();
       if (opened) {
         main.opened.set(event.box.id, opened);
         plain?.opened.set(event.box.id, opened);
         // 先打開再演，這一拳就會是第一個有感覺的
         board.set(opened, true);
-        if (opened === 'music') generous = core.cup + 1;
         hooks.onOpen?.(opened);
       }
     }
@@ -71,8 +79,8 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
       const strength = (event.grade === 'perfect' ? 1 : 0.5) * (event.box.big ? 1.3 : 1);
       feel.hitstop(clock, board.value('hitstop') * strength);
     }
-    main.on(event, core);
-    plain?.on(event, core);
+    main.on(event);
+    plain?.on(event);
     if (board.is('sound') && mode === 'play') {
       audio.play(event, core, board.value('sound'));
       if (opened) audio.open();
@@ -95,12 +103,11 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     }
     if (board.is('music') && mode === 'play') {
       const layers = feel.music(core.combo, board.value('music'));
-      // 剛打開的那一杯先給滿編，才聽得出來原來是一首歌
       audio.schedule(core, clock, core.cup < generous ? Math.max(4, layers) : layers);
     }
     const now = core.tick - 1;
     const bar = core.bars.findLast((b) => b.start <= now);
-    const shared = { core, clock, dt, bar, value: board.value, nextGift: board.next()?.id, quiet: mode === 'demo' };
+    const shared = { core, clock, dt, bar, value: board.value, nextGift: auto ? undefined : board.gift(), quiet: mode === 'demo' };
     if (split < 1) main.update({ ...shared, is: board.is });
     if (plain && split > 0) {
       plain.update({ ...shared, is: nothing });
@@ -166,6 +173,8 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
 
   /* ---- 捲走就停 ---- */
   const seen = new IntersectionObserver(([entry]) => {
+    // 看不到遊戲的時候，空白鍵和方向鍵還給網頁捲動
+    keys.enabled = entry.isIntersecting;
     if (entry.isIntersecting) {
       last = performance.now();
       game.loop.wake();
@@ -217,6 +226,10 @@ export function createJuice(parent: HTMLElement, board: Board, hooks: JuiceHooks
     game,
     clock,
     takeOver,
+    /** 先讓電腦代打。使用者的手在拖數字，沒有空出拳 */
+    lend() {
+      if (mode === 'play') auto = true;
+    },
     /** 示範演完，從頭再演一次 */
     replay() {
       core = new JuiceCore('demo', { gifts: false });

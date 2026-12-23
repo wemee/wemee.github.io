@@ -26,12 +26,12 @@ export interface Flavor {
 }
 
 export const FLAVORS: Flavor[] = [
-  { name: '火龍果', wall: '#bfe9d3', tile: '#a6dcc3', awning: '#e5006e', juice: '#ec0a7c', deep: '#a90058', light: '#ff6fb1', blouse: '#ffc61a', figure: '#8fd1b3' },
-  { name: '芒果', wall: '#35b9c4', tile: '#2ba6b1', awning: '#e8431f', juice: '#ffb400', deep: '#e07f00', light: '#ffdc63', blouse: '#ff6f91', figure: '#1f97a2' },
-  { name: '西瓜', wall: '#ffe3a1', tile: '#f8d485', awning: '#0c8a57', juice: '#f8324a', deep: '#b8142e', light: '#ff8590', blouse: '#4fb6e8', figure: '#f2c665' },
-  { name: '芭樂', wall: '#ffb8cb', tile: '#f9a2ba', awning: '#2f7d32', juice: '#9ed62b', deep: '#5f9c0e', light: '#d9f587', blouse: '#3b6fe0', figure: '#f48aa8' },
-  { name: '葡萄', wall: '#ffd33d', tile: '#f7c31f', awning: '#5b2a9d', juice: '#7a2bc0', deep: '#4a1484', light: '#b67cf0', blouse: '#19a58c', figure: '#f0b400' },
-  { name: '柳丁', wall: '#9fd2f5', tile: '#87c3ec', awning: '#1d56c9', juice: '#ff7f0e', deep: '#cf5200', light: '#ffb566', blouse: '#e5325c', figure: '#6fb2e2' },
+  { name: '火龍果', wall: '#bfe9d3', tile: '#a6dcc3', awning: '#e5006e', juice: '#ec0a7c', deep: '#a90058', light: '#ff6fb1', blouse: '#ffc61a', figure: '#17694a' },
+  { name: '芒果', wall: '#35b9c4', tile: '#2ba6b1', awning: '#e8431f', juice: '#ffb400', deep: '#e07f00', light: '#ffdc63', blouse: '#ff6f91', figure: '#07424c' },
+  { name: '西瓜', wall: '#ffe3a1', tile: '#f8d485', awning: '#0c8a57', juice: '#f8324a', deep: '#b8142e', light: '#ff8590', blouse: '#4fb6e8', figure: '#8f5200' },
+  { name: '芭樂', wall: '#ffb8cb', tile: '#f9a2ba', awning: '#2f7d32', juice: '#9ed62b', deep: '#5f9c0e', light: '#d9f587', blouse: '#3b6fe0', figure: '#98204c' },
+  { name: '葡萄', wall: '#ffd33d', tile: '#f7c31f', awning: '#5b2a9d', juice: '#7a2bc0', deep: '#4a1484', light: '#b67cf0', blouse: '#19a58c', figure: '#7a4300' },
+  { name: '柳丁', wall: '#9fd2f5', tile: '#87c3ec', awning: '#1d56c9', juice: '#ff7f0e', deep: '#cf5200', light: '#ffb566', blouse: '#e5325c', figure: '#174f92' },
 ];
 
 const TAU = Math.PI * 2;

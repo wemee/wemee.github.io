@@ -35,7 +35,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
         <p class="claim">這是一個<br /><span id="claim"><span>很無聊的</span><span>遊戲。</span></span></p>
         <p class="how">
           <span class="by-key">箱子掉下來，按 <kbd>空白鍵</kbd> 打。</span>
-          <span class="by-touch">箱子掉下來，<b>點畫面打。</b></span>
+          <span class="by-touch"><span class="cue">箱子掉下來，</span><b>點畫面打。</b></span>
         </p>
       </div>
       <p class="auto" hidden>電腦在打。<span class="by-key">按空白鍵換你</span><span class="by-touch">點一下換你</span></p>
@@ -45,6 +45,9 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
           <g class="waves"><path d="M15.500 9a4.200 4.200 0 0 1 0 6" /><path d="M18 6.500a8 8 0 0 1 0 11" /></g>
           <path class="slash" d="M15.500 9.500l5 5m0-5l-5 5" />
         </svg>
+      </button>
+      <button class="undock" type="button" aria-label="收起遊戲" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <div class="split" role="slider" tabindex="0" aria-label="拉開，看底下的灰色原型" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
         <span>
@@ -58,6 +61,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
       <div class="strip">
         <b class="strip-name">開關</b>
         <p class="strip-line" aria-live="off">下面十個，現在全關著。打中有顏色的箱子，就會打開一個。</p>
+        <button type="button" class="back" hidden>回去開箱</button>
         <div class="strip-knob"></div>
         <pre class="strip-code" aria-hidden="true"></pre>
       </div>
@@ -209,8 +213,9 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     height: calc(100svh - var(--shell-bar-h));
     min-height: 520px;
     color: var(--ink);
+    background: var(--steel);
   }
-  .stage { position: relative; min-height: 0; overflow: hidden; background: #c4c4c4; }
+  .stage { position: relative; min-height: 0; overflow: hidden; background: #c4c4c4; container-type: size; }
   #game { position: absolute; inset: 0; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #game :global(canvas) { display: block; max-width: none; }
 
@@ -235,8 +240,19 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     border: 0; border-radius: 50%; background: #2e2e2e; color: #fff;
   }
   :global(.colored) .mute { background: #241326; color: #fff6e3; }
+  .undock { display: none; }
   .mute .slash, .mute[aria-pressed='true'] .waves { display: none; }
   .mute[aria-pressed='true'] .slash { display: block; }
+
+  /* 價目表上在拖數字：遊戲搬到視窗一角，尺寸和位置由 _dock.ts 算 */
+  .stage.docked { position: fixed; z-index: 30; border: 3px solid var(--ink); animation: dock 0.16s ease-out; }
+  .docked #game { transform-origin: 0 0; }
+  .docked .mute, .docked .undock { top: 4px; width: 44px; height: 44px; }
+  .docked .mute { left: 4px; right: auto; }
+  .docked .undock { position: absolute; right: 4px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
+  .docked .auto { bottom: 6px; padding: 3px 10px; font-size: 13px; }
+  .docked .split { visibility: hidden; }
+  @keyframes dock { from { opacity: 0; translate: 0 12px; } }
 
   /* ---- 分隔線 ---- */
   .split {
@@ -244,28 +260,39 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     background: linear-gradient(#241326, #241326) 50% 0 / 5px 100% no-repeat;
   }
   .split[hidden] { display: none; }
+  /* 焦點框只畫在把手上，整條線都畫會多出兩條直線 */
+  .split:focus-visible { outline: none; }
+  .split:focus-visible span { outline: 4px solid #fff; box-shadow: 0 0 0 8px #241326; }
   .split span {
     position: absolute; top: 46%; left: 50%; display: grid; place-items: center; width: 52px; height: 68px; translate: -50% -50%;
     background: #ffc61a; color: #241326; border: 4px solid #241326; font: 900 16px/1.2 var(--mono); text-align: center; writing-mode: vertical-rl;
   }
   .split b { font-weight: 900; }
   .split:not(.closed) b, .split.closed svg { display: none; }
-  .split.closed { margin-left: 0; width: 60px; background: none; }
-  .split.closed span { left: 0; translate: 0 -50%; border-left: 0; animation: peek 1.6s ease-in-out infinite; }
+  /* 還沒拉開時只有把手接得到，左邊那一條照樣可以點來打 */
+  .split.closed { margin-left: 0; width: 60px; background: none; pointer-events: none; }
+  .split.closed span { left: 0; pointer-events: auto; translate: 0 -50%; border-left: 0; animation: peek 1.6s ease-in-out infinite; }
   @keyframes peek { 50% { translate: 8px -50%; } }
 
   /* ---- 面板 ---- */
   .panel {
+    grid-row: 2;
     display: grid;
     grid-template-columns: 1fr 168px;
     gap: 12px 16px;
     padding: 12px clamp(14px, 2vw, 28px) 18px;
     background: var(--steel);
   }
-  .strip { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto minmax(0, 400px); align-items: center; gap: 0 22px; height: 82px; }
+  .strip { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto minmax(0, 400px); align-items: center; gap: 0 22px; height: 82px; }
   .strip-name { font: 900 38px/1 var(--label); min-width: 2.1em; }
   .strip-line { font-size: 18px; line-height: 1.5; text-wrap: pretty; }
-  .strip-code { max-height: 82px; overflow: hidden; font: 12.5px/1.45 var(--mono); color: var(--soft); white-space: pre; }
+  .strip-knob { grid-column: 4; }
+  .strip.plain .strip-knob, .strip.plain .strip-code { display: none; }
+  .strip.plain { grid-template-columns: auto 1fr auto; }
+  .back { min-height: 48px; padding: 4px 16px; border: var(--edge); background: var(--ink); color: var(--paper); font-size: 16px; font-weight: 700; white-space: nowrap; touch-action: manipulation; }
+  .back[hidden] { display: none; }
+  .back:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  .strip-code { grid-column: 5; max-height: 82px; overflow: hidden; font: 12.5px/1.45 var(--mono); color: var(--soft); white-space: pre; }
   .strip-code :global(i) { font-style: normal; opacity: 0.85; }
   :global(var) { font-style: normal; font-weight: 700; padding: 0 3px; background: var(--ink); color: var(--paper); }
 
@@ -365,7 +392,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   .credit a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
 
   @media (max-width: 1080px) {
-    .strip { grid-template-columns: auto 1fr auto; }
+    .strip { grid-template-columns: auto 1fr auto auto; }
     .strip-code { display: none; }
     .paper { grid-template-columns: minmax(0, 720px); }
     .bill { position: static; width: min(100%, 360px); justify-self: center; }
@@ -379,13 +406,14 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
   @media (max-width: 860px) {
     .shop { grid-template-rows: minmax(260px, 1fr) auto; }
     .panel { grid-template-columns: 1fr; gap: 9px; padding: 10px 12px 14px; }
-    .strip { height: 92px; grid-template-columns: 1fr auto; gap: 2px 10px; align-content: center; }
+    .strip { height: 92px; grid-template-columns: 1fr auto auto; grid-template-rows: 44px auto; gap: 2px 8px; align-content: center; }
     .strip-name { font-size: 26px; }
     .strip-line { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.45; min-height: 2.9em; }
-    .strip-knob { grid-column: 2; grid-row: 1; }
+    .back { grid-column: 2; grid-row: 1; min-height: 44px; padding: 2px 12px; font-size: 15px; }
+    .strip-knob { grid-column: 3; grid-row: 1; }
     .strip .knob { min-height: 44px; padding: 2px 12px 5px; }
     .strip .knob b { font-size: 22px; }
-    .strip.plain { align-content: center; }
+    .strip.plain { grid-template-columns: 1fr auto; }
     .keys { grid-template-columns: repeat(5, 1fr); gap: 7px 5px; }
     .key { height: 50px; gap: 4px; }
     .key b, :global(.colored) .key b { font-size: 19px; }
@@ -409,11 +437,31 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     .doubt > div { grid-template-columns: 1fr; }
     .doubt button { justify-self: start; }
   }
+  /* 手機瀏覽器有網址列的時候，遊戲只剩一半高：面板收緊一點還給它 */
+  @media (max-width: 860px) and (max-height: 700px) {
+    .panel { gap: 7px; padding: 8px 12px 12px; }
+    .strip { height: 86px; }
+    .strip-line { line-height: 1.38; }
+    .key, .master { height: 46px; }
+  }
+  @container (max-width: 520px) and (max-height: 380px) {
+    .claim { font-size: 28px; }
+    .how { width: auto; margin-top: 4px; }
+    .cue { display: none; }
+  }
+  @container (max-width: 520px) and (max-height: 312px) {
+    .hello h1 { font-size: 13px; }
+    .claim { margin-top: 0; font-size: 22px; }
+    .how { margin-top: 0; font-size: 15px; }
+  }
   /* 橫拿的手機 */
   @media (max-height: 500px) {
     .shop { min-height: 330px; }
-    .panel { grid-template-columns: 1fr 96px; gap: 6px 10px; padding: 6px 12px 10px; }
-    .strip { display: none; }
+    .panel { grid-template-columns: 1fr auto 96px; gap: 6px 10px; padding: 6px 12px 10px; }
+    .strip { display: contents; }
+    .strip > :not(.back) { display: none; }
+    .back { order: 1; grid-area: auto; }
+    .master { order: 2; grid-column: 3; }
     .keys { grid-template-columns: repeat(10, 1fr); }
     .key { height: 46px; }
     .key small, .master small { display: none; }
@@ -423,7 +471,7 @@ const code = (id: (typeof SWITCHES)[number]['id']) =>
     .how { width: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .split.closed span, .master.call { animation: none; }
+    .split.closed span, .master.call, .stage.docked { animation: none; }
     .master.call { background: #ffc61a; color: #241326; }
   }
 </style>

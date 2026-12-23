@@ -11,6 +11,8 @@ export const RULES = {
   /** 差幾步以內算「剛好」、算「有到」 */
   perfect: 3,
   good: 7,
+  /** 揮空時差幾步以內，看得出是衝著哪一箱去的 */
+  meant: 40,
   /** 打中後飛幾步進杯子 */
   flight: 26,
   /** 沒打到的箱子過了拳頭幾步落地 */
@@ -80,7 +82,8 @@ export interface Box {
 }
 
 export type GameEvent =
-  | { type: 'swing'; at: number }
+  /** off：揮空了，而且看得出是太早還是太晚 */
+  | { type: 'swing'; at: number; off?: 'early' | 'late' }
   | { type: 'hit'; at: number; box: Box; grade: Grade; combo: number; done: boolean }
   | { type: 'miss'; at: number; box: Box; combo: number }
   | { type: 'floor'; at: number; box: Box }
@@ -147,8 +150,14 @@ export class JuiceCore {
     this.swingAt = tick;
     this.swingHit = !!box;
     this.readyAt = tick + (box ? RULES.recoverHit : RULES.recoverWhiff);
+    if (!box) {
+      // 看離剛漏掉的那一箱近，還是離下一箱近
+      const near = (state: Box['state']) => Math.min(...this.boxes.filter((b) => b.state === state).map((b) => Math.abs(tick - b.arrive)));
+      const past = near('missed'), next = near('falling');
+      events.push({ type: 'swing', at: tick, off: Math.min(past, next) > RULES.meant ? undefined : past < next ? 'late' : 'early' });
+      return;
+    }
     events.push({ type: 'swing', at: tick });
-    if (!box) return;
 
     const grade: Grade = Math.abs(tick - box.arrive) <= RULES.perfect ? 'perfect' : 'good';
     this.combo++;

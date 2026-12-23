@@ -86,7 +86,17 @@ export function createBoard() {
   const value = Object.fromEntries(SWITCHES.map((s) => [s.id, s.value])) as Record<SwitchId, number>;
   const listeners = new Set<(id?: SwitchId) => void>();
   let power = true;
+  /** 有顏色的箱子可不可以幫忙開。自己挑過之後就不行，不然「只開這一個」打沒幾拳就不是只開這一個了 */
+  let giving = true;
   const tell = (id?: SwitchId) => listeners.forEach((f) => f(id));
+  const replace = (ids: Iterable<SwitchId>) => {
+    const next = [...ids];
+    on.clear();
+    next.forEach((id) => on.add(id));
+    power = true;
+    tell();
+  };
+  const next = () => SWITCHES.find((s) => !on.has(s.id));
 
   return {
     /** 這個效果現在有沒有作用 */
@@ -100,8 +110,11 @@ export function createBoard() {
     get count() {
       return on.size;
     },
-    /** 下一個還沒開的 */
-    next: () => SWITCHES.find((s) => !on.has(s.id)),
+    get giving() {
+      return giving;
+    },
+    /** 現在打中有顏色的箱子會打開哪一個。沒有的話，那就只是普通箱子 */
+    gift: () => (power && giving ? next()?.id : undefined),
     set(id: SwitchId, turn: boolean) {
       if (on.has(id) === turn) return;
       if (turn) on.add(id);
@@ -113,12 +126,23 @@ export function createBoard() {
       power = turn;
       tell();
     },
-    /** 一次換成這幾個 */
-    only(ids: SwitchId[]) {
-      on.clear();
-      ids.forEach((id) => on.add(id));
-      power = true;
-      tell();
+    /** 使用者自己按一顆。灰色的時候按哪一顆就只接回哪一顆，這樣才比得出來 */
+    pick(id: SwitchId, turn = !(power && on.has(id))) {
+      giving = false;
+      if (!power) return replace([id]);
+      if (turn) on.add(id);
+      else on.delete(id);
+      tell(id);
+    },
+    /** 使用者要求只開這幾個 */
+    only(ids: Iterable<SwitchId>) {
+      giving = false;
+      replace(ids);
+    },
+    /** 回到一箱一箱打開的那一場，已經開過的接回來 */
+    resume(ids: Iterable<SwitchId> = []) {
+      giving = true;
+      replace(ids);
     },
     tune(id: SwitchId, next: number) {
       const { min, max, step } = switchById(id);

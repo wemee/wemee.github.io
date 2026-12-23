@@ -26,6 +26,8 @@ export interface Stage {
   /** 一個箱子幾個像素 */
   u: number;
   wide: boolean;
+  /** 直著站但上面不夠高（手機瀏覽器有網址列的時候）：招牌要橫著掛 */
+  low: boolean;
   counter: number;
   hit: { x: number; y: number };
   hero: { x: number; y: number };
@@ -33,15 +35,15 @@ export interface Stage {
   jar: { x: number; y: number; k: number };
 }
 
-/** 桌機橫著排，手機直著排：同一場遊戲，兩種站位 */
+/** 桌機橫著排，手機直著排：同一場遊戲，兩種站位，哪一種畫得比較大就用哪一種 */
 export function layout(w: number, h: number, dpr: number): Stage {
-  const wide = w / h > 1.1;
+  const wide = w / h > 1.45;
   const u = wide ? Math.min(h / 6.2, w / 11) : Math.min(w / 6.3, h / 7.4);
   const counter = h - u * 0.42;
   const x = wide ? w * 0.47 : w * 0.5;
   const k = u * 0.92;
   return {
-    w, h, dpr, u, wide, counter,
+    w, h, dpr, u, wide, low: !wide && h < u * 8, counter,
     hit: { x, y: counter - u * 1.62 },
     hero: { x: x - u * 1.85, y: counter - u * 1.52 },
     jar: { x: wide ? Math.min(w * 0.82, x + u * 4.3) : w - u * 1.08, y: counter - JAR.base * k, k },
@@ -138,7 +140,9 @@ export function bakeFlavor(scene: Phaser.Scene, s: Stage, n: number, fresh = fal
   bake(scene, `sign-${n}`, sw, sh, (g) => drawSign(g, sw, sh, u, f, DISPLAY));
 }
 const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.56)];
-const signSize = (s: Stage) => (s.wide ? [s.u * 3.9, s.u * 1.2] : [s.u * 1.16, s.u * 3.3]);
+const signSize = (s: Stage) => (s.wide ? [s.u * 3.9, s.u * 1.2] : s.low ? [s.u * 3.2, s.u * 0.98] : [s.u * 1.16, s.u * 3.3]);
+/** 右上角那顆靜音鈕佔掉的寬度（CSS px），店裡的東西不要掛到它後面 */
+const MUTE = 66;
 
 /* ---------------------------- 動作（遊戲時間的函式） ---------------------------- */
 
@@ -188,7 +192,9 @@ export class View {
   private ghosts: Phaser.GameObjects.Image[] = [];
   private star!: Phaser.GameObjects.Image;
   private drops!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private words: { image: Phaser.GameObjects.Image; key: string; born: number; life: number; plain: boolean }[] = [];
+  private words: { image: Phaser.GameObjects.Image; key: string; born: number; life: number; plain: boolean; verdict: boolean }[] = [];
+  /** 這一箱之前是不是已經出手太早了 */
+  private tooEarly = -999;
   /** 聲音看得見的樣子：疊幾層就幾圈 */
   private rings!: Phaser.GameObjects.Graphics;
   private flood!: Phaser.GameObjects.Graphics;
@@ -211,6 +217,7 @@ export class View {
   private nextSplat = 0;
   private nextCrumb = 0;
   private closeness = 0;
+  private quiet = true;
 
   constructor(
     private scene: Phaser.Scene,
@@ -242,7 +249,7 @@ export class View {
 
   /** 換人打，從頭開始 */
   restart() {
-    this.hitAt = this.missAt = this.greatAt = this.cupAt = -999;
+    this.hitAt = this.missAt = this.greatAt = this.cupAt = this.tooEarly = -999;
     this.hitReal = -999;
     this.level = 0;
     this.closeness = 0;
@@ -286,18 +293,23 @@ export class View {
     const [sw, sh] = signSize(s);
     this.sign = s.wide
       ? image('sign-1', u * 0.78 + sw / 2, u * 1.3 + sh / 2)
-      : image('sign-1', s.w - u * 0.3 - sw / 2, u * 1.36 + sh / 2);
+      : s.low
+        ? image('sign-1', u * 0.32 + sw / 2, u * 1.14 + sh / 2)
+        : image('sign-1', s.w - u * 0.3 - sw / 2, u * 1.36 + sh / 2);
     // 連打數字：人旁邊放得下就放旁邊，放不下就放頭上
     this.beside = s.wide && s.hero.x - u * 2.1 > u * 1.5;
     this.figure = scene.add
-      .text(u * (s.wide ? 0.74 : 0.26), s.counter - u * (this.beside ? 0.05 : 3.12), '', { fontFamily: DISPLAY, fontSize: `${u * (this.beside ? 2.1 : 1.4)}px`, color: '#fff' })
+      .text(u * (s.wide ? 0.74 : 0.26), s.counter - u * (this.beside ? 0.05 : 3.12), '', { fontFamily: DISPLAY, fontSize: `${u * (this.beside ? 2.1 : s.low ? 1.25 : 1.4)}px`, color: '#fff' })
       .setOrigin(0, 1);
     this.caption = scene.add
       .text(this.figure.x + u * 0.06, this.figure.y, '連打', { fontFamily: '"Juice Black"', fontStyle: '900', fontSize: `${u * (this.beside ? 0.36 : 0.3)}px`, color: INK })
       .setOrigin(0, 1);
-    const count = s.wide ? STRIPS.length : 3;
+    // 價目條掛在靜音鈕左邊，也不掛到箱子掉下來的那一路上
+    const right = s.w - MUTE * s.dpr;
+    const across = s.wide || s.low;
+    const count = across ? clamp(Math.floor((right - s.hit.x - u * 1.04) / (u * 0.76)), 0, STRIPS.length) : 3;
     for (let i = 0; i < count; i++) {
-      const x = s.wide ? s.w - u * (0.82 + (count - 1 - i) * 0.76) : u * (0.62 + i * 0.75);
+      const x = across ? right - u * (0.5 + (count - 1 - i) * 0.76) : u * (0.62 + i * 0.75);
       this.strips.push(image(`strip${i}-1`, x, u * 0.78).setOrigin(0.5, 0));
     }
     const splatLayer = scene.add.container(0, 0);
@@ -309,7 +321,7 @@ export class View {
     this.juice = scene.add.graphics();
     this.jar.add([image('jarBack'), this.juice, image('jarFront')]);
 
-    const per = s.wide ? 9 : 3, side = s.wide ? 2 : 8;
+    const per = across ? 9 : 3, side = across ? 2 : 8;
     const edge = (i: number, m: number, size: number) => ((i + 0.5) / m - 0.5) * size;
     for (let i = 0; i < per; i++) for (const y of [-1, 1]) this.bulbs.push(image('drop', this.sign.x + edge(i, per, sw), this.sign.y + (y * sh) / 2));
     for (let i = 0; i < side; i++) for (const x of [-1, 1]) this.bulbs.push(image('drop', this.sign.x + (x * sw) / 2, this.sign.y + edge(i, side, sh)));
@@ -341,7 +353,7 @@ export class View {
       const key = `word-${this.name}-${i}`;
       if (!scene.textures.exists(key)) scene.textures.createCanvas(key, 4, 4);
       const word = image(key).setVisible(false);
-      this.words.push({ image: word, key, born: -9, life: 1, plain: false });
+      this.words.push({ image: word, key, born: -9, life: 1, plain: false, verdict: false });
       this.root.add(word);
     }
     this.root.add([this.flood, this.floodText]);
@@ -384,7 +396,7 @@ export class View {
 
   /* ---------------------------- 事件 ---------------------------- */
 
-  on(event: GameEvent, core: JuiceCore) {
+  on(event: GameEvent) {
     const { s } = this;
     const { u, hit } = s;
     const color = this.is('color');
@@ -396,12 +408,13 @@ export class View {
       this.hitPower = (strong ? 1 : 0.6) * (event.box.big || event.box.gift ? 1.3 : 1);
       if (strong && (event.combo % 8 === 0 || event.box.gift)) this.greatAt = event.at;
       if (this.is('splash')) this.burst(event.box, event.done);
-      if (!color) this.say(strong ? '剛好' : event.at < event.box.arrive ? '早了點' : '晚了點', hit.x, hit.y + u * 0.8, { size: 0.24, life: 0.4, plain: true });
+      if (!color) this.judge(strong ? '剛好' : event.at < event.box.arrive ? '早了點' : '晚了點', 0.5);
+    } else if (event.type === 'swing') {
+      if (event.off === 'early') this.tooEarly = event.at;
+      if (event.off) this.judge(event.off === 'early' ? '太早' : '太晚', 0.6);
     } else if (event.type === 'miss') {
       this.missAt = event.at;
-      this.say(event.combo > 7 ? `${event.combo} 沒了` : '漏了', hit.x + (color ? u * 1.15 : 0), hit.y - u * 0.95, color
-        ? { size: 0.52, life: 0.9, tilt: 0.06 }
-        : { size: 0.24, life: 0.6, plain: true });
+      this.judge(event.combo > 7 ? `${event.combo} 沒了` : event.at - this.tooEarly < RULES.meant ? '太早，漏了' : '漏了', 0.9);
     } else if (event.type === 'floor') {
       if (this.is('splash')) {
         this.stain(hit.x, s.counter - u * 0.12, 0.85, color ? F.juice : '#7a7a7a', -Math.PI / 2);
@@ -420,10 +433,21 @@ export class View {
       const x = s.jar.x - (s.wide ? 0 : u * 0.45), y = s.jar.y - JAR.height * s.jar.k * (color ? 0.6 : 1) - (color ? 0 : u * 0.45);
       this.say(text, x, y, color ? { size: 0.86, life: 1, tilt: -0.08 } : { size: 0.28, life: 1.2, plain: true });
     }
-    void core;
   }
 
-  private say(text: string, x: number, y: number, o: { size: number; life: number; tilt?: number; plain?: boolean }) {
+  /**
+   * 這一拳打得怎樣。同時只留一個，新的出來舊的就收掉。
+   * 灰色的寫在人頭上：箱子從旁邊掉、往另一邊飛，永遠蓋不到那裡。
+   */
+  private judge(text: string, life: number) {
+    const { u, hit, hero, counter } = this.s;
+    for (const word of this.words) if (word.verdict) word.image.setVisible(false);
+    if (this.is('color')) this.say(text, hit.x + u * 1.15, hit.y - u * 0.95, { size: 0.52, life, tilt: 0.06, verdict: true });
+    // 示範的時候，那附近是開場白
+    else if (!this.quiet) this.say(text, hero.x, counter - u * 3.22, { size: 0.3, life, plain: true, verdict: true });
+  }
+
+  private say(text: string, x: number, y: number, o: { size: number; life: number; tilt?: number; plain?: boolean; verdict?: boolean }) {
     const word = this.words.reduce((a, b) => (a.born < b.born ? a : b));
     const { u } = this.s;
     const color = this.is('color');
@@ -431,7 +455,7 @@ export class View {
     const texture = this.scene.textures.get(word.key) as Phaser.Textures.CanvasTexture;
     const g = texture.getContext();
     const font = color ? DISPLAY : MONO;
-    const weight = o.plain ? 500 : 800;
+    const weight = o.plain ? 600 : 800;
     g.font = color ? `${size}px ${font}` : `${weight} ${size}px ${font}`;
     const w = Math.ceil(g.measureText(text).width + size * 0.6), h = Math.ceil(size * 1.6);
     texture.setSize(w, h);
@@ -442,13 +466,14 @@ export class View {
       g.font = `${weight} ${size}px ${font}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillStyle = '#4d4d4d';
+      g.fillStyle = '#333';
       g.fillText(text, w / 2, h / 2);
     }
     texture.refresh();
     word.born = this.now;
     word.life = o.life;
     word.plain = !!o.plain;
+    word.verdict = !!o.verdict;
     word.image.setTexture(word.key).setOrigin(0.5).setPosition(x, y).setRotation(o.tilt ?? 0).setAlpha(1).setVisible(true);
   }
 
@@ -533,6 +558,7 @@ export class View {
     this.now += dt;
     const t = core.tick - 1 + clock.alpha;
     const color = o.is('color');
+    this.quiet = !!o.quiet;
     this.debugText.setVisible(!o.quiet);
     this.dress(color, o.value('color'));
 
@@ -814,9 +840,14 @@ export class View {
     });
     const label = core.combo > 1 ? String(core.combo) : '';
     if (this.figure.text !== label) this.figure.setText(label);
-    const fit = this.beside ? clamp((s.hero.x - s.u * 1.35 - this.figure.x) / Math.max(1, this.figure.width), 0.4, 1) : clamp((s.w * 0.62) / Math.max(1, this.figure.width), 0.4, 1);
+    // 最多寫到人旁邊；寫在頭上的時候，寫到箱子掉下來的那一路為止
+    const edge = this.beside ? s.hero.x - s.u * 1.35 : s.hit.x - s.u * (s.low ? 1.7 : 0.56);
+    const fit = clamp((edge - this.figure.x) / Math.max(1, this.figure.width), 0.4, 1);
     this.figure.setScale(fit * (1 + (squash ? kick * 0.14 : 0) + pulse * 0.03));
-    this.caption.setVisible(label !== '').setY(this.figure.y - this.figure.height * this.figure.scaleY * 0.86);
+    this.caption.setVisible(label !== '');
+    // 上面掛了招牌就寫在數字後面，不然寫在數字上面
+    if (s.low) this.caption.setPosition(this.figure.x + this.figure.width * this.figure.scaleX, this.figure.y - s.u * 0.2);
+    else this.caption.setY(this.figure.y - this.figure.height * this.figure.scaleY * 0.86);
     this.bulbs.forEach((bulb, i) => {
       const lit = pulse > 0 && (i + beatNo) % 2 === 0;
       bulb.setTint(lit ? 0xffe14d : 0xfff6e3).setScale(lit ? 0.85 + pulse * 0.5 : 0.7);

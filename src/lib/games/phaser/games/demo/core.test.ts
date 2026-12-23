@@ -26,6 +26,17 @@ describe('規則', () => {
     expect(at(8)).toBeUndefined();
   });
 
+  it('揮空時說得出是太早還是太晚', () => {
+    const at = (offset: number) =>
+      run(new JuiceCore(1), 130, (tick) => tick === RULES.fall + offset).filter((e) => e.type === 'swing').map((e) => e.type === 'swing' && e.off);
+    expect(at(0)).toEqual([undefined]);
+    expect(at(-12)).toEqual(['early']);
+    expect(at(-60)).toEqual([undefined]);
+    // 下一箱已經在路上了，但這一拳衝著剛漏掉的那一箱
+    expect(at(9)).toEqual(['late']);
+    expect(at(32 - 14)).toEqual(['early']);
+  });
+
   it('漏掉就斷連打', () => {
     const core = new JuiceCore(1);
     run(core, 100, (tick) => tick === 64);
@@ -207,6 +218,64 @@ it('幾分滿', () => {
   expect([0.02, 0.3, 0.55, 0.8, 0.97, 1, 1.2].map(fullness)).toEqual(['杯底', '三分滿', '五分滿', '八分滿', '九分滿', '滿杯', '滿出來']);
 });
 
+const open = (board: ReturnType<typeof createBoard>) => SWITCHES.filter((s) => board.is(s.id)).map((s) => s.id);
+
+describe('箱子什麼時候可以幫忙打開', () => {
+  /** 打兩分鐘，每打中一個有顏色的箱子就照規矩開，和 index.ts 做的事一樣 */
+  const play = (board: ReturnType<typeof createBoard>) => {
+    const core = new JuiceCore(4);
+    let gifts = 0;
+    for (const e of run(core, 60 * 120, createBot(core))) {
+      if (e.type !== 'hit' || !e.box.gift) continue;
+      gifts++;
+      const id = board.gift();
+      if (id) board.set(id, true);
+    }
+    expect(gifts).toBeGreaterThan(10);
+    return open(board);
+  };
+  const all = SWITCHES.map((s) => s.id);
+
+  it('一路打下去，十個照順序打開', () => {
+    expect(play(createBoard())).toEqual(all);
+  });
+
+  it('只留上色、除了上色、只開一個，打再久都還是那幾個', () => {
+    for (const ids of [['color'], all.filter((id) => id !== 'color'), ...all.map((id) => [id])] as (typeof all)[]) {
+      const board = createBoard();
+      board.only(ids);
+      expect(play(board)).toEqual(ids);
+    }
+  });
+
+  it('自己按過任何一顆也一樣，開或關都算', () => {
+    const board = createBoard();
+    board.pick('squash');
+    expect(play(board)).toEqual(['squash']);
+    board.pick('squash');
+    expect(play(board)).toEqual([]);
+  });
+
+  it('全關的時候箱子不插手，重新打開才繼續', () => {
+    const board = createBoard();
+    board.set('hitstop', true);
+    board.setPower(false);
+    expect(play(board)).toEqual([]);
+    board.setPower(true);
+    expect(open(board)).toEqual(['hitstop']);
+    expect(board.gift()).toBe('sound');
+  });
+
+  it('做完實驗可以接回原來那一場', () => {
+    const board = createBoard();
+    board.set('hitstop', true);
+    board.only(['color']);
+    board.resume(['hitstop']);
+    expect(open(board)).toEqual(['hitstop']);
+    expect(play(board)).toEqual(all);
+  });
+});
+
 describe('開關板', () => {
   it('總開關只是暫時不算，按過哪些還記得', () => {
     const board = createBoard();
@@ -217,7 +286,19 @@ describe('開關板', () => {
     expect(board.pressed('hitstop')).toBe(true);
     board.setPower(true);
     expect(board.is('color')).toBe(true);
-    expect(board.next()?.id).toBe('sound');
+    expect(board.gift()).toBe('sound');
+  });
+
+  it('全關的時候按哪一顆，就只接回哪一顆', () => {
+    const board = createBoard();
+    board.resume(SWITCHES.map((s) => s.id));
+    board.setPower(false);
+    board.pick('hitstop');
+    expect(open(board)).toEqual(['hitstop']);
+    board.pick('shake');
+    expect(open(board)).toEqual(['hitstop', 'shake']);
+    board.pick('hitstop');
+    expect(open(board)).toEqual(['shake']);
   });
 
   it('數字會夾在範圍裡，照刻度走', () => {
