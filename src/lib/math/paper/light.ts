@@ -10,12 +10,14 @@ const listeners = new Set<Listener>();
 let hovered: string | null = null;
 /** 點過就釘住，手機沒有 hover、也讓人可以把手移開慢慢看 */
 let pinned: string | null = null;
+/** 正被抓著的。拖出圖外、滑過別的字，都不會換 */
+let held: string | null = null;
 let shown: string | null = null;
 
 export const litPart = (): string | null => shown;
 
 function update() {
-  const next = hovered ?? pinned;
+  const next = held ?? hovered ?? pinned;
   if (next === shown) return;
   shown = next;
   for (const el of document.querySelectorAll<HTMLElement>('[data-part]')) el.classList.toggle('lit', el.dataset.part === shown);
@@ -25,6 +27,12 @@ function update() {
 /** 暫時亮著；null 就回到釘住的那個（或全暗） */
 export function light(part: string | null): void {
   hovered = part;
+  update();
+}
+
+/** 拖著的時候亮著，放手給 null。抓點給了 part 就會自己叫 */
+export function hold(part: string | null): void {
+  held = part;
   update();
 }
 

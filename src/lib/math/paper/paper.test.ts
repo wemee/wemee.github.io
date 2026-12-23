@@ -57,6 +57,16 @@ describe('Plot：座標', () => {
     const p = new Plot(ctx()).fit(1000, 600, { x: [-1, 1], y: [-1, 1] }, { left: 400 });
     expect(p.px([0, 0])[0]).toBe(700);
   });
+  it('fill 可以寫筆名，也可以寫色碼', () => {
+    const used: string[] = [];
+    const g = new Proxy({}, { get: () => () => {}, set: (_, k, v) => (k === 'fillStyle' && used.push(v), true) }) as CanvasRenderingContext2D;
+    const p = new Plot(g).fit(100, 100, { x: [0, 1], y: [0, 1] });
+    p.poly([[0, 0], [1, 0], [1, 1]], { fill: 'red', stroke: false });
+    p.poly([[0, 0], [1, 0], [1, 1]], { fill: '#ffc61a', stroke: false });
+    expect(used).toContain('#e2321f');
+    expect(used).toContain('#ffc61a');
+    expect(used).not.toContain('red');
+  });
   it('碰得到線，線優先於面', () => {
     const p = plot();
     p.begin();

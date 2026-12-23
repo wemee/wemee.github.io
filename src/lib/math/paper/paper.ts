@@ -8,7 +8,7 @@
  * 只在需要時重畫；離開畫面、切走分頁會停。用法與範例見 src/components/math/README.md。
  */
 import { clamp, createLoop, ease, fitCanvas, onDrag, reducedMotion } from '@/lib/kit';
-import { light, onLight, pin } from './light';
+import { hold, light, onLight, pin } from './light';
 import type { Pt } from './pen';
 import { Plot, num, type Grid, type Pad, type View } from './plot';
 import { scratch, tap } from './sounds';
@@ -46,6 +46,7 @@ export interface GripOptions {
 
 export interface Grip {
   at: Pt;
+  /** 手還在上面：正被拖著，或方向鍵移過、焦點還沒離開。自動的動作（回彈、跟隨）看到 true 就要讓開 */
   readonly held: boolean;
   readonly el: HTMLButtonElement;
   /** 移到某處（會經過 lock，不會叫 move） */
@@ -56,6 +57,36 @@ export interface Grip {
 
 export interface TweenOptions {
   ease?(k: number): number;
+}
+
+/** 按在抓點旁邊這麼多 px 以內，也算抓到它 */
+const REACH = 40;
+/** 滑鼠靠近到這麼多 px，示範就停下來等 */
+const NEAR = 80;
+/** 從看到點在哪，到手指真的按下去，最慢大約這麼多毫秒。所以會動的點，剛剛待過的地方也算 */
+const LAG = 600;
+
+/** 一個抓點最近待過的地方（px），最後一個是現在 */
+export class Trail {
+  private spots: { t: number; at: Pt }[] = [];
+
+  add(at: Pt, t: number): void {
+    const last = this.spots[this.spots.length - 1];
+    if (last && last.at[0] === at[0] && last.at[1] === at[1]) return;
+    this.spots.push({ t, at });
+    this.trim(t);
+  }
+
+  /** 離 p 最近的一次有多遠 */
+  distance([x, y]: Pt, t: number): number {
+    this.trim(t);
+    return Math.min(...this.spots.map(({ at }) => Math.hypot(at[0] - x, at[1] - y)));
+  }
+
+  /** 下一個位置都已經是很久以前到的，這個就更久了 */
+  private trim(t: number): void {
+    while (this.spots.length > 1 && this.spots[1].t < t - LAG) this.spots.shift();
+  }
 }
 
 export class Paper extends Plot {
@@ -69,7 +100,14 @@ export class Paper extends Plot {
   private readonly sheet: ReturnType<typeof fitCanvas>;
   private readonly loop: ReturnType<typeof createLoop>;
   private readonly players = new Set<(dt: number) => void>();
-  private readonly grips: { grip: Grip; place(): void }[] = [];
+  private readonly grips: { grip: Grip; trail: Trail; place(): void }[] = [];
+  /** 示範還在演 */
+  private showing = false;
+  /** 滑鼠就停在某個抓點旁邊 */
+  private mouseNear = false;
+  /** 抓點軌跡的時鐘（毫秒）。示範定住等手的時候它也停，等再久都還記得點剛剛在哪 */
+  private clock = 0;
+  private ticked = performance.now();
   private readonly offs: (() => void)[] = [];
   private readonly wakers: (() => void)[] = [];
   private raf = 0;
@@ -122,6 +160,7 @@ export class Paper extends Plot {
     const view = typeof this.opt.view === 'function' ? this.opt.view({ w, h }) : this.opt.view;
     const side = marginOf(this.el);
     const { top = 24, right = 24, bottom = 24, left = 24 } = this.pad;
+    this.covered = side.right;
     this.fit(w, h, view, { top, bottom, left: left + side.left, right: right + side.right });
   }
 
@@ -188,13 +227,33 @@ export class Paper extends Plot {
 
   /**
    * 沒人碰的時候自己先演，一碰就停、換手。step 收到秒數。
+   * 滑鼠靠近抓點、或鍵盤停在抓點上時先定住，手離開再接著演，點才不會躲開手。
    * 減少動態效果時只叫一次 step(still)，讓畫面停在好看的一格。
    */
   attract(step: (t: number) => void, still = 1): void {
     if (this.touched) return;
     if (reducedMotion()) return step(still);
-    const stop = this.play((_, t) => step(t));
-    this.onTouch(stop);
+    this.showing = true;
+    let t = 0;
+    const stop = this.play((dt) => {
+      if (!this.waiting) step((t += dt));
+    });
+    this.onTouch(() => {
+      this.showing = false;
+      stop();
+    });
+  }
+
+  /** 示範定住了，在等手碰上來 */
+  private get waiting(): boolean {
+    return this.showing && (this.mouseNear || this.grips.some(({ grip }) => grip.el === document.activeElement));
+  }
+
+  private tick(): number {
+    const now = performance.now();
+    if (!this.waiting) this.clock += now - this.ticked;
+    this.ticked = now;
+    return this.clock;
   }
 
   /** 第一次有人碰（拖、按方向鍵、點紙）時叫一次；已經碰過就立刻叫 */
@@ -214,7 +273,7 @@ export class Paper extends Plot {
   /* ---------------------------------------------- 可以抓的點 */
 
   /**
-   * 一個可以抓的點：黃色圓底，觸控範圍 48px，方向鍵也能移。
+   * 一個可以抓的點：黃色圓底，按在旁邊 40px 內也抓得到，方向鍵也能移。
    * 它只負責被抓；點本身長什麼樣（箭頭、墨點）自己在 draw 裡畫。
    */
   grip(o: GripOptions): Grip {
@@ -264,14 +323,17 @@ export class Paper extends Plot {
     let raw: Pt = grip.at;
     const off = onDrag(el, {
       point: (e) => this.sheet.point(e),
-      start: () => {
+      start: (p) => {
         this.touch();
         held = true;
         el.dataset.held = '';
         raw = grip.at;
         if (o.sound !== false) tap();
-        if (o.part) light(o.part);
+        if (o.part) hold(o.part);
         o.start?.(grip);
+        // 按下去的時候點已經跑掉了（或在紙外）：讓它回到手底下，不要隔空拖
+        const [x, y] = this.px(grip.at);
+        if (Math.hypot(p.x - x, p.y - y) > REACH) moved((raw = this.inv([p.x, p.y])));
       },
       move: (p) => {
         raw = [raw[0] + p.dx / this.ux, raw[1] - p.dy / this.uy];
@@ -281,7 +343,7 @@ export class Paper extends Plot {
       end: () => {
         held = false;
         delete el.dataset.held;
-        if (o.part) light(null);
+        if (o.part) hold(null);
         o.end?.(grip.at, grip);
       },
     });
@@ -290,28 +352,47 @@ export class Paper extends Plot {
       if (!dir) return;
       e.preventDefault();
       this.touch();
+      held = true;
       const d = step * (e.shiftKey ? 10 : 1);
       moved([round(grip.at[0] + dir[0] * d), round(grip.at[1] + dir[1] * d)]);
       o.end?.(grip.at, grip);
     });
+    el.addEventListener('blur', () => {
+      if (!('held' in el.dataset)) held = false;
+    });
 
     let said = '';
+    const trail = new Trail();
     const place = () => {
-      const [x, y] = this.px(grip.at);
+      const [px, py] = this.px(grip.at);
       // 拖到紙外也要抓得回來
-      el.style.translate = blob.style.translate = `${clamp(x, 0, this.w)}px ${clamp(y, 0, this.h)}px`;
+      const [x, y] = [clamp(px, 0, this.w), clamp(py, 0, this.h)];
+      el.style.translate = blob.style.translate = `${x}px ${y}px`;
+      trail.add([x, y], this.tick());
       const now = say(grip.at);
       if (now === said) return;
       said = now;
       el.setAttribute('aria-valuenow', num(grip.at[0]).replace('−', '-'));
       el.setAttribute('aria-valuetext', now);
     };
-    this.grips.push({ grip, place });
+    this.grips.push({ grip, trail, place });
     place();
     return grip;
   }
 
-  /* ---------------------------------------------- 滑過圖，公式亮 */
+  /** reach px 以內最近的抓點 */
+  private near(p: Pt, reach: number): Grip | null {
+    const now = this.tick();
+    let best: Grip | null = null;
+    for (const { grip, trail } of this.grips) {
+      if (grip.el.hidden) continue;
+      const d = trail.distance(p, now);
+      if (d <= reach) [best, reach] = [grip, d];
+    }
+    return best;
+  }
+
+  /* ---------------------------------------------- 手靠近抓點；滑過圖，公式亮 */
 
   private listen(): void {
     const abort = new AbortController();
@@ -321,10 +402,34 @@ export class Paper extends Plot {
       const p = this.sheet.point(e);
       return [p.x, p.y];
     };
+    this.el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || e.buttons) return;
+      this.mouseNear = !!this.near(at(e), NEAR);
+      const grip = this.near(at(e), REACH);
+      for (const g of this.grips) g.grip.el.toggleAttribute('data-near', g.grip === grip);
+    }, { signal });
+    this.el.addEventListener('pointerleave', () => {
+      this.mouseNear = false;
+      for (const { grip } of this.grips) grip.el.removeAttribute('data-near');
+    }, { signal });
+
+    // 沒按準、或點剛好跑掉：轉交給最近的抓點，之後的移動就由它接手
+    let handed = false;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      const grip = e.button ? null : this.near(at(e), REACH);
+      handed = !!grip;
+      if (!grip) return;
+      grip.el.dispatchEvent(new PointerEvent('pointerdown', e));
+      grip.el.focus({ preventScroll: true });
+    }, { signal });
+    // 手機不要捲頁；滑鼠不要把焦點搶回來
+    for (const type of ['touchstart', 'mousedown'] as const)
+      this.canvas.addEventListener(type, (e) => handed && e.cancelable && e.preventDefault(), { signal, passive: false });
+
     this.canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || e.buttons) return;
       const part = this.hit(at(e));
-      this.canvas.style.cursor = part ? 'help' : '';
+      this.canvas.style.cursor = this.near(at(e), REACH) ? 'grab' : part ? 'help' : '';
       light(part);
     }, { signal });
     this.canvas.addEventListener('pointerleave', () => light(null), { signal });

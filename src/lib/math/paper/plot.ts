@@ -32,6 +32,9 @@ export interface DrawOptions extends StrokeOptions {
   part?: string;
 }
 
+/** 塗色：筆名（'red' 就是紅筆的紅）或色碼（'#ffc61a'） */
+export type Fill = PenName | (string & {});
+
 export interface TextOptions extends WriteOptions {
   part?: string;
   /** 從座標再挪幾 px */
@@ -67,6 +70,8 @@ export class Plot {
   oy = 0;
   w = 0;
   h = 0;
+  /** 右邊被紙邊蓋住多寬（px），橫軸的名稱要讓開 */
+  covered = 0;
   /** 目前亮著的部分 */
   lit: string | null = null;
   hits: Hit[] = [];
@@ -162,7 +167,7 @@ export class Plot {
       for (let i = Math.ceil(box.y[0] / numbers); i * numbers <= box.y[1]; i++)
         if (i) this.text(num(i * numbers), [0, i * numbers], { pen: 'pencil', size, dx: -8, align: 'right' });
     }
-    if (x) this.text(x, [box.x[1], 0], { pen: 'pencil', size: 18, dx: -14, dy: -16, align: 'right' });
+    if (x) this.text(x, [box.x[1], 0], { pen: 'pencil', size: 18, dx: -14 - this.covered, dy: -16, align: 'right' });
     if (y) this.text(y, [0, box.y[1]], { pen: 'pencil', size: 18, dx: 12, dy: 18 });
   }
 
@@ -211,7 +216,7 @@ export class Plot {
   }
 
   /** 圓或橢圓（半徑是數學單位） */
-  circle(c: Pt, r: number | Pt, o: DrawOptions & { fill?: string; from?: number; to?: number } = {}): void {
+  circle(c: Pt, r: number | Pt, o: DrawOptions & { fill?: Fill; from?: number; to?: number } = {}): void {
     const [rx, ry] = typeof r === 'number' ? [r, r] : r;
     const { from = -1.9, to = from + 2 * Math.PI } = o;
     const n = Math.max(Math.ceil((Math.max(rx * this.ux, ry * this.uy) * Math.abs(to - from)) / 6), 12);
@@ -224,7 +229,7 @@ export class Plot {
   }
 
   /** 多邊形：一邊一筆，角才會是角 */
-  poly(points: readonly Pt[], o: DrawOptions & { fill?: string; close?: boolean; stroke?: boolean } = {}): void {
+  poly(points: readonly Pt[], o: DrawOptions & { fill?: Fill; close?: boolean; stroke?: boolean } = {}): void {
     const pts = points.map((p) => this.px(p));
     const seed = this.seed(o);
     if (o.fill) this.fillPx(pts, o.fill, { ...o, seed });
@@ -235,14 +240,14 @@ export class Plot {
   }
 
   /** 曲線和 x 軸之間塗色鉛筆（負的也塗，自己決定顏色） */
-  area(f: (x: number) => number, from: number, to: number, o: DrawOptions & { fill?: string } = {}): void {
+  area(f: (x: number) => number, from: number, to: number, o: DrawOptions & { fill?: Fill } = {}): void {
     if (from === to) return;
     const n = Math.max(Math.ceil((Math.abs(to - from) * this.ux) / 5), 2);
     const top = Array.from({ length: n + 1 }, (_, i) => {
       const x = from + ((to - from) * i) / n;
       return this.px([x, f(x)]);
     });
-    this.fillPx([this.px([from, 0]), ...top, this.px([to, 0])], o.fill ?? PENS[o.pen ?? 'ink'].color, o);
+    this.fillPx([this.px([from, 0]), ...top, this.px([to, 0])], o.fill ?? o.pen ?? 'ink', o);
   }
 
   dot(at: Pt, o: DrawOptions & { r?: number } = {}): void {
@@ -306,7 +311,8 @@ export class Plot {
     brush(this.g, points, o.pen ?? 'ink', { ...o, seed: this.seed(o) });
   }
 
-  fillPx(points: readonly Pt[], color: string, o: DrawOptions = {}): void {
+  fillPx(points: readonly Pt[], fill: Fill, o: DrawOptions = {}): void {
+    const color = fill in PENS ? PENS[fill as PenName].color : fill;
     if (o.part) {
       this.hits.push({ part: o.part, points: [...points], area: true });
       if (this.lit === o.part) {
