@@ -92,9 +92,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = v.reached ? INK.green : INK.red;
   const wave = Math.sin(v.t * 5) * 2.5;
   ctx.beginPath();
-  ctx.moveTo(fx + 1.5, fy - tall);
-  ctx.quadraticCurveTo(fx + size * 0.3, fy - tall + wave, fx + size * 0.62, fy - tall + size * 0.2);
-  ctx.quadraticCurveTo(fx + size * 0.3, fy - tall + size * 0.3 - wave, fx + 1.5, fy - tall + size * 0.42);
+  ctx.moveTo(fx - 1.5, fy - tall);
+  ctx.quadraticCurveTo(fx - size * 0.3, fy - tall + wave, fx - size * 0.62, fy - tall + size * 0.2);
+  ctx.quadraticCurveTo(fx - size * 0.3, fy - tall + size * 0.3 - wave, fx - 1.5, fy - tall + size * 0.42);
   ctx.fill();
 
   /* 車 */

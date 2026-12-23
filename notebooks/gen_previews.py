@@ -1316,7 +1316,7 @@ def _rl_curve(ax, rewards, window=20) -> None:
     ax.plot(rewards, color="#93a1a1", lw=1, alpha=0.8, label="每一回合")
     mean = np.convolve(rewards, np.ones(window) / window, mode="valid")
     ax.plot(range(window - 1, len(rewards)), mean, color="#268bd2", lw=3.5, label=f"{window} 回合平均")
-    ax.legend(fontsize=15, frameon=False, loc="upper left")
+    ax.legend(fontsize=15, frameon=False, loc="best")
 
 
 def rl_03_dqn() -> None:
@@ -1337,7 +1337,7 @@ def rl_04_stable_baselines3() -> None:
         mean = np.mean(runs, axis=0)
         ax.plot(STOPS, mean, color=color, lw=4)
         ax.text(STOPS[-1] * 1.015, mean[-1], algo, color=color, fontsize=19, fontweight="bold", va="center")
-    ax.text(0, 530, f"細線是 {len(runs)} 個不同的種子，粗線是平均", fontsize=14, color="#475b62")
+    ax.set_xlabel(f"total_timesteps（細線是 {len(runs)} 個種子，粗線是平均）")
     ax.set_xticks([0, 20000, 40000, 60000])
     save(fig, "04-stable-baselines3", OUT_DIR_RL)
 

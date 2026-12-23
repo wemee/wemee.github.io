@@ -83,7 +83,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillStyle = INK.orange;
     ctx.font = `700 14px ${SANS}`;
     ctx.textAlign = 'center';
-    ctx.fillText('整個網路就這麼大', mx, ny + nh + 26);
+    const text = '整個網路就這麼大';
+    const wide = ctx.measureText(text).width;
+    ctx.fillStyle = INK.well;
+    ctx.fillRect(mx - wide / 2 - 8, ny - 34, wide + 16, 24);
+    ctx.fillStyle = INK.orange;
+    ctx.fillText(text, mx, ny - 17);
   }
   const shown = (Math.min(tw, fw) * Math.min(th, fh)) / (tw * th);
   if (table && shown < 0.999) {

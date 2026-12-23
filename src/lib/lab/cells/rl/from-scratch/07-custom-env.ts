@@ -176,7 +176,7 @@ export default defineCell({
     let habit = policyFor(view.eyes);
     let rest = 0.4;
     const queue: number[] = [];
-    const stage = out.canvas({ height: (w) => (w < 480 ? [280, 330] : [290, 400]), label: '接水果' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 480 ? [280, 330] : [270, 400]), label: '接水果' }, (ctx, w, h) => draw(ctx, w, h, view));
     steer(
       out,
       stage,

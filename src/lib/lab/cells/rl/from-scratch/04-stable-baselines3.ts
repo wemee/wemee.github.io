@@ -64,7 +64,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       const down = m.fell >= 0 && !done;
       const angle = down ? toppled(m.state[2], m.fell) : m.state[2];
       drawPole(ctx, [m.state[0], m.state[1], angle, m.state[3]], {
-        cx: x - m.state[0] * u * 0.75,
+        cx: x - m.state[0] * u * 0.82,
         floor: y,
         u,
         bare: true,
@@ -142,7 +142,7 @@ export default defineCell({
   },
   height: 340,
   demo: [{ set: 'algo', to: 'DQN', hold: 3200 }],
-  note: '兩份網路是用 stable-baselines3 的預設值實際練出來的，在 11 個時間點各存一份，這裡直接拿來玩。平均步數是每份玩 200 回合算的。每個演算法只練了一次，換個種子曲線會不一樣。PPO 一次收 2,048 步，所以 30_000 其實練到 30,720。',
+  note: '兩份網路是用 stable-baselines3 的預設值實際練出來的，在 11 個時間點各存一份，這裡直接拿來玩。平均步數是每份玩 200 回合算的。兩個演算法各練過三個種子：PPO 三次都在三萬步滿分，DQN 放上來的是三次裡最好的那次。PPO 一次收 2,048 步，所以 30_000 其實練到 30,720。',
   leaves: 'PPO 是「策略梯度」這一家的。它到底改了什麼，才學得這麼快？',
 
   run(out) {
@@ -205,7 +205,7 @@ export default defineCell({
       if (!total) out.say('還沒練，網路的權重是亂數。');
       else if (algo === 'DQN' && score < 30) out.say(`同樣 ${steps} 步，DQN 平均只撐 ${score} 步，PPO 是 ${other}。名字一換差這麼多。`);
       else if (algo === 'DQN') out.say(`DQN 平均 ${score} 步，PPO 早就 ${other} 了。它在這題學得慢。`);
-      else out.say(score > 480 ? `PPO 練 ${steps} 步，平均 ${score} 步，幾乎每隻都滿分。` : `PPO 練 ${steps} 步，平均 ${score} 步，還有幾隻會倒。`);
+      else out.say(score === FULL ? `PPO 練 ${steps} 步，平均 ${score} 步，每一隻都滿分。` : `PPO 練 ${steps} 步，平均 ${score} 步，還有幾隻會倒。`);
       if (!nets[algo]) {
         const got = await (algo === 'PPO' ? loadNets('/lab/data/rl-ppo.bin', 'tanh', out.signal) : loadNets('/lab/data/rl-sb3-dqn.bin', 'relu', out.signal));
         if (got) nets[algo] = got;
