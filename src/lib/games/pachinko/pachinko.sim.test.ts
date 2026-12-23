@@ -114,11 +114,34 @@ it('快轉的代價和公式一致', () => {
 });
 
 describe('快轉到中之後', () => {
+  it.each(['digipachi', 'hanemono', 'mix'] as const)('%s：快轉到中，之後大當、連莊、回到平常都走得完', (id) => {
+    const session = createSession({ machine: id, seed: 4 });
+    const phases = new Set<string>();
+    const cost = session.skipToHit()!;
+    expect(cost.shots).toBeGreaterThan(0);
+    expect(cost.shots).toBe(session.core.state.totalLaunched);
+    let jackpots = 0;
+    for (let i = 0; i < 60 * 60 * 40; i++) {
+      const s = session.core.state;
+      if (s.balls < 60) session.core.insert();
+      const before = s.phase;
+      session.step();
+      phases.add(s.phase);
+      if (before === 'NORMAL' && (s.phase as string) === 'JACKPOT') jackpots++;
+      if (jackpots && s.phase === 'NORMAL') {
+        if (phases.has('ST') || id === 'hanemono') break;
+        session.skipToHit();
+      }
+    }
+    expect(phases).toContain('JACKPOT');
+    if (id !== 'hanemono') expect(phases).toContain('ST');
+    expect(session.core.state.phase).toBe('NORMAL');
+  });
+
   it.each(['digipachi', 'hanemono', 'mix'] as const)('%s：大口開的時候手上一定有珠子，不會中了卻沒得打', (id) => {
     let stuck = 0;
     for (let k = 0; k < 60; k++) {
       const session = createSession({ machine: id, seed: 1000 + k });
-      session.takeOver();
       session.skipToHit();
       const s = session.core.state;
       for (let i = 0; i < 60 * 30 && s.phase === 'NORMAL'; i++) session.step();

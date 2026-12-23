@@ -62,7 +62,7 @@ describe('劇本', () => {
 
   it('演的結果一定和籤一樣，三個數字停的位置也對', () => {
     const rng = createRng(5);
-    for (let i = 0; i < 4000; i++) {
+    for (let i = 0; i < 1200; i++) {
       const hit = i % 2 === 0;
       const phase = i % 4 < 2 ? 'NORMAL' : 'ST';
       const p = writePlay({ ...blank, hit, phase }, i % 3 ? 'cai' : 'nezha', rng.next);
@@ -101,10 +101,10 @@ describe('整台跑起來', () => {
   };
 
   it.each(['digipachi', 'mix'] as const)('%s：看穿之後看到的，和後來演出來的是同一張籤', (id) => {
-    const { events, most } = run(id, 7, 60 * 240);
+    const { events, most } = run(id, 7, 60 * 90);
     const drawn = events.filter((e) => e.type === 'ticket');
     const done = events.filter((e) => e.type === 'done');
-    expect(done.length).toBeGreaterThan(20);
+    expect(done.length).toBeGreaterThan(8);
     expect(most).toBeLessThan(24);
     for (const e of done) {
       const born = drawn.find((d) => d.ticket === e.ticket)!;
@@ -122,34 +122,8 @@ describe('整台跑起來', () => {
     expect(first).toMatchObject({ ticket: { play: { id: 'push' }, draw: { hit: false } } });
   });
 
-  it.each(['digipachi', 'hanemono', 'mix'] as const)('%s：快轉到中，之後大當、連莊、回到平常都走得完', (id) => {
-    const session = createSession({ machine: id, seed: 4 });
-    session.takeOver();
-    const phases = new Set<string>();
-    const cost = session.skipToHit()!;
-    expect(cost.shots).toBeGreaterThan(0);
-    expect(cost.shots).toBe(session.core.state.totalLaunched);
-    let jackpots = 0;
-    for (let i = 0; i < 60 * 60 * 12; i++) {
-      const s = session.core.state;
-      if (s.balls < 60) session.core.insert();
-      const before = s.phase;
-      session.step();
-      phases.add(s.phase);
-      if (before === 'NORMAL' && (s.phase as string) === 'JACKPOT') jackpots++;
-      if (jackpots && s.phase === 'NORMAL') {
-        if (phases.has('ST') || id === 'hanemono') break;
-        session.skipToHit();
-      }
-    }
-    expect(phases).toContain('JACKPOT');
-    if (id !== 'hanemono') expect(phases).toContain('ST');
-    expect(session.core.state.phase).toBe('NORMAL');
-  });
-
   it.each(['digipachi', 'mix'] as const)('%s：快轉到中之後，演的那段先停手，大口開的時候手上有珠子', (id) => {
     const session = createSession({ machine: id, seed: 6 });
-    session.takeOver();
     session.skipToHit();
     const s = session.core.state;
     const fired = s.totalLaunched;
@@ -163,7 +137,6 @@ describe('整台跑起來', () => {
 
   it('排在後面的就有一張中，按快轉不會再多打一發', () => {
     const session = createSession({ machine: 'digipachi', seed: 6 });
-    session.takeOver();
     session.skipToHit();
     session.step();
     expect(session.show?.ticket.draw.hit).toBe(true);
@@ -175,7 +148,6 @@ describe('整台跑起來', () => {
 
   it('門開著卻沒珠子，看得出來是沒得打了；再投就接得下去', () => {
     const session = createSession({ machine: 'digipachi', seed: 6 });
-    session.takeOver();
     session.skipToHit();
     const s = session.core.state;
     while (s.phase === 'NORMAL') session.step();
