@@ -1035,6 +1035,7 @@ export class ArtilleryGame {
             }
         }
         for (const side of ['player', 'enemy'] as Side[]) this.actors[side].x = this.core.getState().turrets[side].x;
+        this.layout.rest = layoutOf(this.view.width, this.view.height, this.core.getState()).rest;
         this.flight = null;
         this.emitHp();
         this.finish(this.core.getState().winner === 'player');
