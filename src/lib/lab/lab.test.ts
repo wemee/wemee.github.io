@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { linearPolicy, resetPole, stepPole } from './cartpole';
-import { cellBox } from './cells/python/matplotlib/01-basics';
-import { INK } from './colors';
+import { arrange, cellBox, margins, paper, rectOf } from './cells/python/matplotlib/01-basics';
+import { INK, inkOn, luminance, onRamp, rampRGB, type Ramp } from './colors';
 import { CORPUS, VOCAB } from './corpus';
 import { ddimStep, denoise, schedule } from './diffusion';
 import { majority } from './home';
@@ -43,6 +43,47 @@ describe('matplotlib 的格子', () => {
     [3, 5, 7, [0.4457, 0.3918, 0.1336, 0.2265]],
   ])('%i×%i 的第 %i 格和 matplotlib 量到的一樣', (rows, cols, k, box) => {
     cellBox(rows, cols, k).forEach((v, i) => expect(v).toBeCloseTo(box[i], 3));
+  });
+});
+
+describe('matplotlib 的字', () => {
+  // DejaVu Sans 的數字寬 0.636em，用同一個寬度估所有的字
+  const measure = (text: string, size: number) => [...text].length * size * 0.636;
+  const overlap = ([ax, ay, aw, ah]: number[], [bx, by, bw, bh]: number[]) => Math.min(ax + aw, bx + bw) - Math.max(ax, bx) > 0.5 && Math.min(ay + ah, by + bh) - Math.max(ay, by) > 0.5;
+
+  it('怎麼切、多大張、手機或桌機，印出來的字都不會疊在一起', () => {
+    let shown = 0;
+    const wrong: string[] = [];
+    for (const [w, h] of [[358, 233], [848, 360], [600, 367]]) {
+      for (const fig of [{ w: 9, h: 3.5 }, { w: 5, h: 2.5 }, { w: 12, h: 5 }]) {
+        for (let rows = 1; rows <= 3; rows++) {
+          for (let cols = 1; cols <= 5; cols++) {
+            const sub = margins(paper(w, h, fig), rows);
+            const boxes = Array.from({ length: rows * cols }, (_, k) => cellBox(rows, cols, k, sub));
+            for (const at of [0, boxes.length >> 1, boxes.length - 1]) {
+              const p = arrange(w, h, { fig, boxes, plotAt: at, titleAt: at, title: 'sin(x)', hot: null }, measure);
+              const ticks = p.ticks.map((t) => t.word);
+              const words = [p.suptitle, ...(p.title ? [p.title] : []), ...ticks];
+              const where = `${rows}×${cols} 第 ${at} 格 ${fig.w}×${fig.h} 寬 ${w}`;
+              const boxed = words.map((word) => [word.text, rectOf(word)] as const);
+              boxed.forEach(([a, x], i) => {
+                for (const [b, y] of boxed.slice(i + 1)) if (overlap(x, y)) wrong.push(`${where}：${a} 疊到 ${b}`);
+                if (i >= words.length - ticks.length && p.frames.some((f) => overlap(x, f))) wrong.push(`${where}：刻度 ${a} 壓到框`);
+              });
+              shown += ticks.length;
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(shown).toBeGreaterThan(500); // 不是靠全部不印來過關
+  });
+  it('預設的一列兩欄，刻度全部都在', () => {
+    const fig = { w: 9, h: 3.5 };
+    const boxes = [0, 1].map((k) => cellBox(1, 2, k, margins(paper(848, 360, fig), 1)));
+    const { ticks } = arrange(848, 360, { fig, boxes, plotAt: 0, titleAt: 0, title: 'sin(x)', hot: null }, measure);
+    expect(ticks.map((t) => t.word.text)).toEqual(['−1', '0', '1', '0', '2', '4', '6', '0.0', '0.5', '1.0', '0.0', '0.5', '1.0']);
   });
 });
 
@@ -113,14 +154,22 @@ describe('畫圖工具', () => {
     expect(ticks(0, 10, 5)).toEqual([0, 2, 4, 6, 8, 10]);
     expect([0, 0.5, 1].map(formatTicks([0, 0.5, 1]))).toEqual(['0.0', '0.5', '1.0']);
   });
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const hex = (c: string) => [1, 3, 5].map((i) => parseInt((c.length === 4 ? c.replace(/\w/g, '$&$&') : c).slice(i, i + 2), 16));
   it('字的顏色在底色上都讀得到（4.5:1）', () => {
-    const lum = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
     for (const k of ['dim', 'text', 'white', 'touch', 'red', 'orange', 'green', 'cyan', 'blue', 'violet', 'magenta'] as const) {
-      expect(ratio(INK[k], INK.bg), k).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(luminance(hex(INK[k])), luminance(hex(INK.bg))), k).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('熱圖格子裡的字，每一種色階的每一個值都有 4.5:1', () => {
+    for (const name of ['viridis', 'magma', 'coolwarm', 'RdBu_r', 'gray', 'ember', 'dusk', 'tide'] as Ramp[]) {
+      for (let t = 0; t <= 1; t += 1 / 255) {
+        const bg = rampRGB(name, t);
+        expect(ratio(luminance(hex(onRamp(name, t))), luminance(bg)), `${name} ${t.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+        // heatmap 的 focusRow 會把底色往暗的方向混一半，字色要跟著混過的底色挑
+        const dim = bg.map((v, i) => (v + [0, 33, 43][i]) / 2);
+        expect(ratio(luminance(hex(inkOn(dim))), luminance(dim)), `${name} ${t.toFixed(2)} 壓暗`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 });

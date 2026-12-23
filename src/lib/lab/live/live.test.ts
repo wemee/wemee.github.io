@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineCell, PyError } from './cell';
-import { cellRoot, fakeDom } from './fakeDom';
+import { cellRoot, fakeDom, layOut } from './fakeDom';
+import { nearest, REACH } from './hit';
 import { mountCell } from './mount';
 import { call, defaults, flag, num, pick, settle, snip, stopOf, text } from './params';
 import { parseCode, plain } from './parse';
-import { renderCode } from './render';
+import { renderCode, sentence } from './render';
 
 fakeDom();
 
@@ -83,6 +84,31 @@ describe('render', () => {
   });
 });
 
+describe('點到哪裡算誰的', () => {
+  const box = (left: number, top: number, w: number, h: number) => ({ left, top, right: left + w, bottom: top + h });
+  it('沒抓準就給最近的那個，太遠就誰都不是', () => {
+    const zones = [
+      { id: 'rows', rects: [box(100, 0, 28, 27)] },
+      { id: 'cols', rects: [box(146, 0, 28, 27)] },
+    ];
+    expect(nearest(110, 10, zones, REACH.touch)).toBe('rows');
+    expect(nearest(134, 10, zones, REACH.touch)).toBe('rows');
+    expect(nearest(140, 10, zones, REACH.touch)).toBe('cols');
+    expect(nearest(110, -20, zones, REACH.touch)).toBe('rows');
+    expect(nearest(110, 60, zones, REACH.touch)).toBeNull();
+    expect(nearest(134, 10, zones, 3)).toBeNull();
+  });
+  it('折成兩行的片段，兩行都算；包在裡面的數字先', () => {
+    const zones = [
+      { id: 'scale', rects: [box(280, 100, 40, 27), box(34, 127, 170, 27)] },
+      { id: 'n', rects: [box(60, 127, 20, 27)], inner: true },
+    ];
+    expect(nearest(300, 110, zones, REACH.touch)).toBe('scale');
+    expect(nearest(180, 140, zones, REACH.touch)).toBe('scale');
+    expect(nearest(70, 140, zones, REACH.touch)).toBe('n');
+  });
+});
+
 describe('mount', () => {
   const frames: FrameRequestCallback[] = [];
   const flush = () => frames.splice(0).forEach((f) => f(performance.now()));
@@ -98,6 +124,7 @@ describe('mount', () => {
     let ran = 0;
     const def = defineCell({
       ask: '?',
+      invite: '拖 `n` 看看',
       code,
       params,
       run: (out) => (v, changed) => {
@@ -106,7 +133,7 @@ describe('mount', () => {
         out.say(`n 是 ${v.n}`);
       },
     });
-    const root = cellRoot(renderCode(code, params));
+    const root = cellRoot(renderCode(code, params), sentence(def.invite));
     const cell = mountCell(root, def, { onRun: () => ++ran });
     const slot = (name: string) => root.querySelector<HTMLElement>(`[data-slot=${name}]`)!;
     const key = (name: string, k: string) => slot(name).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -136,7 +163,7 @@ describe('mount', () => {
     const { cell, key, root } = setup();
     const say = root.querySelector('[data-say]')!;
     const reset = root.querySelector<HTMLButtonElement>('[data-reset]')!;
-    expect(say.textContent).toBe('');
+    expect(say.hasAttribute('data-on')).toBe(false);
     key('n', 'ArrowLeft');
     flush();
     expect(say.textContent).toBe('n 是 8');
@@ -159,6 +186,69 @@ describe('mount', () => {
     expect(input.parentElement!.dataset.value).toBe('cos(x)');
   });
 
+  describe('用指標操作', () => {
+    /** 三樣東西排好位置：scale 折成兩行，n（第一個）和 lr 在上面並排 */
+    const placed = () => {
+      const it = setup();
+      it.root.querySelectorAll('[data-slot]').forEach((el) => layOut(el, [0, 900, 10, 10]));
+      layOut(it.slot('n'), [100, 0, 28, 27]);
+      layOut(it.slot('lr'), [146, 0, 28, 27]);
+      layOut(it.root.querySelector('.snip')!, [280, 100, 40, 27], [34, 127, 170, 27]);
+      const target = it.root.querySelector('.snip-code')!;
+      const fire = (type: string, x: number, y = 13) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerType: 'touch', pointerId: 1, detail: 1 }));
+      const tap = (x: number, y: number) => (fire('pointerdown', x, y), fire('pointerup', x, y), fire('click', x, y));
+      return { ...it, fire, tap };
+    };
+
+    it('片段點文字會拿掉，再點同一段文字就放回來，折行的兩行都一樣', () => {
+      const { cell, tap } = placed();
+      for (const [x, y] of [[300, 110], [180, 140]]) {
+        tap(x, y);
+        expect(cell.values.scale).toBe(false);
+        tap(x, y);
+        expect(cell.values.scale).toBe(true);
+      }
+    });
+
+    it('拖完放手，刻度就收起來；接著拖隔壁，改到的是隔壁', () => {
+      const { cell, fire, root } = placed();
+      const rail = root.querySelector<HTMLElement>('.rail')!;
+      const drag = (x: number, dx: number) => {
+        fire('pointerdown', x);
+        fire('pointermove', x + dx / 2);
+        fire('pointermove', x + dx);
+        expect(rail.hidden).toBe(false);
+        fire('pointerup', x + dx);
+        expect(rail.hidden).toBe(true);
+      };
+      drag(110, 60);
+      expect(cell.values.n).toBe(32);
+      expect(cell.values.lr).toBe(0.1);
+      drag(160, 60);
+      expect(cell.values.n).toBe(32);
+      expect(cell.values.lr).toBeGreaterThan(0.1);
+    });
+
+    it('只點不拖：右半邊加一格，左半邊減一格，到底就往回', () => {
+      const { cell, tap } = placed();
+      tap(125, 13);
+      expect(cell.values.n).toBe(32);
+      tap(125, 13);
+      expect(cell.values.n).toBe(16);
+      tap(101, 13);
+      expect(cell.values.n).toBe(8);
+    });
+
+    it('其實是要捲頁（瀏覽器收回手勢），值要還回去', () => {
+      const { cell, fire } = placed();
+      fire('pointerdown', 110);
+      fire('pointermove', 150);
+      expect(cell.values.n).toBe(32);
+      fire('pointercancel', 150);
+      expect(cell.values.n).toBe(16);
+    });
+  });
+
   it('三個以上的選項開選單，選了就關', () => {
     const { cell, slot, root } = setup();
     slot('kind').click();
@@ -177,6 +267,8 @@ describe('mount', () => {
     expect(trace.hidden).toBe(false);
     expect(trace.textContent).toContain('----> x = f(32, lr=0.1');
     expect(trace.textContent).toContain('ValueError: n 太大');
+    // 上一個結論不能留在錯誤旁邊
+    expect(root.querySelector('[data-say]')!.textContent).toBe('拖 n 看看');
     cell.set('n', 16);
     flush();
     expect(trace.hidden).toBe(true);

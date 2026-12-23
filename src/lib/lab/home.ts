@@ -134,6 +134,7 @@ export function drawCrowd(ctx: Ctx, w: number, h: number, v: CrowdView) {
 
 export default defineCell({
   ask: '每個人都只有六成準。一群人投票，會準到幾成？',
+  invite: '把 `voters` 往右拖，多找幾個人來投。',
   code: `
     voters   = [[voters]]
     accuracy = [[accuracy]]
@@ -153,7 +154,7 @@ export default defineCell({
     const view: CrowdView = { people: [], voters: 0, accuracy: 0.6, rounds: 0, wins: 0, won: true };
     let beat = 0;
     const stage = out.canvas(
-      { height: (w) => (w >= 720 ? 300 : 400), label: '一群人投票' },
+      { height: [300, 400], label: '一群人投票' },
       (ctx, w, h) => drawCrowd(ctx, w, h, view),
     );
     const area = () => (stage.width >= 720 ? [stage.width * 0.6, stage.height] : [stage.width, stage.height - 180]);
@@ -206,7 +207,7 @@ export default defineCell({
       stage.label = `${voters} 個人投票，每人 ${Math.round(accuracy * 100)}% 準，多數決 ${(p * 100).toFixed(1)}% 準`;
       if (accuracy < 0.5 && voters > 20) out.say(`個個不到五成，人越多，錯得越穩。${voters} 個人只剩 ${(p * 100).toFixed(1)}%。`);
       else if (accuracy === 0.5) out.say('剛好五成，再多人也是丟硬幣。');
-      else if (voters >= 51) out.say(`每個人還是只有 ${Math.round(accuracy * 100)}% 準，合起來就是 ${(p * 100).toFixed(1)}%。隨機森林就是這樣做的，只是投票的是樹。`);
+      else if (voters >= 51) out.say(`每個人還是 ${Math.round(accuracy * 100)}% 準，合起來就有 ${(p * 100).toFixed(1)}%。換成樹來投，就是隨機森林。`);
       else out.say(null);
     };
   },

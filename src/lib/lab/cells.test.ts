@@ -12,6 +12,8 @@ import { codeCells } from './notebook';
 fakeDom();
 
 const files = import.meta.glob<{ default: CellDef<any> }>(['./cells/*/*/*.ts', '!./cells/**/*.test.ts']);
+/** 手機上那句話有兩行，扣掉 Out[3]: 大約放得下 38 個中文字寬 */
+const width = (s: string) => [...s.replace(/`/g, '')].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
 const bare = (line: string) => line.replace(/\s+#.*$/, '').replace(/\s+/g, '');
 
 describe.each(Object.keys(files))('%s', (file) => {
@@ -23,6 +25,13 @@ describe.each(Object.keys(files))('%s', (file) => {
 
   it('對得到一堂真的課', () => {
     expect(existsSync(`src/content/lab/${id}.md`), id).toBe(true);
+  });
+
+  it('問題、邀請都短到手機放得下', () => {
+    expect(width(def.ask), def.ask).toBeLessThanOrEqual(24);
+    expect(width(def.invite), def.invite).toBeLessThanOrEqual(38);
+    // 邀請裡提到的程式碼要真的在上面找得到
+    for (const [, quoted] of def.invite.matchAll(/`([^`]+)`/g)) expect(plain(def.code, def.params)).toContain(quoted);
   });
 
   it('程式碼夠短，而且至少一半的行在那本 notebook 裡', () => {
@@ -42,18 +51,28 @@ describe.each(Object.keys(files))('%s', (file) => {
     // 直接叫 update，不必等動畫
     const root = cellRoot(renderCode(def.code, def.params));
     let update: (v: any, changed: any[]) => unknown = () => {};
-    const live = mountCell(root, { ...def, run: (out: any) => (update = def.run(out)) }, {});
+    const said = new Set<string>();
+    const run = (out: any) => {
+      const say = out.say;
+      out.say = (m: string | null) => (m && said.add(m), say(m));
+      return (update = def.run(out));
+    };
+    const live = mountCell(root, { ...def, run }, {});
     const base = { ...live.values };
-    for (const [name, p] of Object.entries(def.params) as [string, any][]) {
-      const tries = p.kind === 'num' ? [p.stops[0], p.stops.at(-1)] : p.kind === 'pick' ? p.options : p.kind === 'text' ? ['', '中文測試'] : p.kind === 'call' ? [1, 2] : [true, false];
-      for (const v of tries) {
+    const tries = Object.entries(def.params).flatMap(([name, p]: [string, any]) =>
+      (p.kind === 'num' ? [p.stops[0], p.stops.at(-1)] : p.kind === 'pick' ? p.options : p.kind === 'text' ? ['', '中文測試'] : p.kind === 'call' ? [1, 2] : [true, false]).map((v: any) => [name, v] as const),
+    );
+    // 兩個兩個一起推：很多結論要動兩個地方才會出現
+    for (const [a, x] of tries) {
+      for (const [b, y] of tries) {
         try {
-          update({ ...base, [name]: v }, [name]);
+          update({ ...base, [a]: x, [b]: y }, [b]);
         } catch (e) {
           if (!(e instanceof PyError)) throw e;
         }
       }
     }
     live.destroy();
+    for (const m of said) expect(width(m), `這句在手機上超過兩行：${m}`).toBeLessThanOrEqual(38);
   });
 });

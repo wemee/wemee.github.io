@@ -34,11 +34,17 @@ export function fakeDom() {
   Object.assign(Element.prototype, { setPointerCapture: noop, releasePointerCapture: noop, hasPointerCapture: () => true, animate: () => ({}) });
 }
 
+/** jsdom 沒有版面：直接說這個元素畫在哪幾個框（折行就給好幾個） */
+export function layOut(el: Element, ...boxes: [x: number, y: number, w: number, h: number][]) {
+  const rects = boxes.map(([left, top, width, height]) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }));
+  Object.assign(el, { getClientRects: () => rects, getBoundingClientRect: () => rects[0] });
+}
+
 /** 掛一格需要的 DOM，跟 LiveCell.astro 印的同一種 */
-export function cellRoot(code: string): HTMLElement {
+export function cellRoot(code: string, invite = ''): HTMLElement {
   const root = document.createElement('section');
   root.innerHTML = `<b data-count></b><button data-reset disabled></button><button data-mute></button>
-    <div class="code">${code}</div><div data-out></div><pre data-trace hidden></pre><p data-say></p>`;
+    <div class="code">${code}</div><div data-out></div><pre data-trace hidden></pre><p data-say>${invite}</p>`;
   document.body.replaceChildren(root);
   return root;
 }

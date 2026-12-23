@@ -39,7 +39,8 @@ src/lib/lab/
   cells.ts                        ← 課程 id → 互動格（import.meta.glob，只載自己那個）
   cells/<track>/<module>/<lesson>.ts   ← 一堂課一格
   home.ts                         ← 首頁那一格
-  live/                           ← 引擎：params → parse → render（伺服器）→ mount（瀏覽器），out 是畫布，runs 是執行編號
+  live/                           ← 引擎：params → parse → render（伺服器）→ mount（瀏覽器），hit 決定點到誰，out 是畫布，runs 是執行編號
+                                    check-cells.mjs 在真的瀏覽器裡把每一格操作一遍（用法寫在檔頭）
   thumbs/                         ← 十個模組的現場。public/works/lab-*.webp 也是同一批函式畫的
   plot.ts colors.ts               ← 畫圖工具與顏色
   torch.ts corpus.ts cartpole.ts diffusion.ts   ← 跟 notebook 對得起來的小零件
@@ -55,7 +56,10 @@ public/lab/<track>/<module>/*.webp                ← 預覽圖（gen_previews.p
 
 - **黃色只給可以動的地方。** 連結是藍的，選取、標題都不准用黃。使用者只要學一次。
 - **執行編號**存在 localStorage `wemee:lab:runs`＝`{ v: 1, data: { n, at: { 課程 id: 編號 } } }`，全區共用一個計數器，跟真的 notebook 一樣。停手 0.3 秒才算一次。沒有互動格的課，按 Colab 或讀到底就算走過。
-- **結論等使用者碰過才說**（`out.say`）。自動示範時不能先爆雷。
+- **結論等使用者碰過才說**（`out.say`）。自動示範時不能先爆雷，那個位置先放邀請（`invite`）。它在程式碼和圖中間，不在圖下面：拖的時候眼睛就在那裡，放下面會掉出第一屏。
+- **點到誰由 `live/hit.ts` 算，不靠 CSS**：給離落點最近的那個黃字。以前用透明的偽元素撐觸控範圍，折行、`opacity`、浮在上面的滑軌都會讓它默默失效。
+- **拖曳時的刻度只給看**（`pointer-events: none`），放手就收，不會蓋住隔壁的字。只點一下數字就走一格，不想拖或不能拖的人也改得動。
+- `[最矮, 最高]` 的圖會自己長到第一屏的底；手機網址列收合時不重算，免得圖跳動。
 - **預覽圖用 CSS 翻成深色**（`.shot`）；熱圖與照片翻了會壞，列在 `onPaper`。python 那一軌本來就是白紙，不翻。
 - 課文的程式碼靠 Shiki 的 github-dark，再用 `lab.css` 依 token 顏色換成這一區的色。換 Shiki 主題的話那幾行要跟著改。
 

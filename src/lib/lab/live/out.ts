@@ -3,12 +3,17 @@
  * 值一變，畫面會自動重畫，不用自己叫 draw。
  */
 import { createLoop, fitCanvas, onDrag, reducedMotion, type DragOptions, type Loop, type Point } from '@/lib/kit';
-import { esc } from './render';
+import { esc, sentence } from './render';
 import type { Params, Values } from './params';
 
+type Tall = number | [min: number, max: number];
+
 export interface StageOptions {
-  /** px，或依寬度算（手機通常要矮一點、或反過來疊高） */
-  height: number | ((width: number) => number);
+  /**
+   * [最矮, 最高]：自己長到第一屏的底，拖程式碼的時候整張圖都看得到。一般用這個。
+   * 長寬比要固定的圖才給 px；手機要另外想就給函式。
+   */
+  height: Tall | ((width: number) => Tall);
   /** 報讀器唸的：這是什麼圖。之後可以用 stage.label = '…' 換掉 */
   label: string;
 }
@@ -35,7 +40,7 @@ export interface Out<P extends Params = Params> {
   set<K extends keyof P & string>(name: K, value: Values<P>[K]): void;
   /** 讓程式碼裡那個地方亮著（滑到圖的某部分時），null 取消 */
   light(name: (keyof P & string) | null): void;
-  /** 發現之後才出現的那一句。給 null 就收起來。`反引號` 會變成程式碼的字 */
+  /** 發現之後才出現的那一句，38 個字以內（手機兩行）。給 null 就換回邀請。`反引號` 會變成程式碼的字 */
   say(message: string | null): void;
   canvas(options: StageOptions, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): Stage;
   /** 空的 <svg>，內容用 svg.innerHTML 寫 */
@@ -57,6 +62,7 @@ export interface Out<P extends Params = Params> {
 export interface OutHost {
   body: HTMLElement;
   sayEl: HTMLElement | null;
+  invite: string;
   values: () => any;
   set: (name: string, value: any) => void;
   light: (name: string | null) => void;
@@ -67,9 +73,10 @@ export interface OutHost {
 }
 
 export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
-  const { body, sayEl, thumb, signal } = host;
+  const { body, sayEl, invite, thumb, signal } = host;
   const stages: { draw(): void }[] = [];
   const loops: Loop[] = [];
+  let saying = sentence(invite); // 伺服器已經印好了
   const paint = () => stages.forEach((s) => s.draw());
   const wake = () => {
     loops.forEach((l) => l.start());
@@ -97,19 +104,30 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
 
     say(message) {
       if (!sayEl) return;
-      const html = message && host.touched() ? esc(message).replace(/`([^`]+)`/g, '<code>$1</code>') : '';
-      if (sayEl.dataset.now === html) return;
-      sayEl.dataset.now = html;
+      const found = !!message && host.touched();
+      const html = sentence(found ? message : invite);
+      if (html === saying) return;
+      saying = html;
       sayEl.innerHTML = html;
-      sayEl.toggleAttribute('data-on', !!html);
+      sayEl.toggleAttribute('data-on', found);
     },
 
     canvas({ height, label }, draw) {
       const box = add(document.createElement('div'));
       box.className = 'out-canvas';
+      let sized = 0;
       const size = () => {
-        const h = typeof height === 'number' ? height : Math.round(height(box.clientWidth));
-        box.style.height = `${h}px`;
+        // 手機捲動時網址列會收起來、視窗變高，圖不要跟著跳：寬度變了才重算
+        if (box.clientWidth === sized) return;
+        sized = box.clientWidth;
+        box.style.height = `${Math.round(tall())}px`;
+      };
+      const tall = () => {
+        const want = typeof height === 'function' ? height(box.clientWidth) : height;
+        if (typeof want === 'number') return want;
+        const [min, max] = want;
+        const room = innerHeight - box.getBoundingClientRect().top - scrollY - 10;
+        return thumb ? max : Math.max(min, Math.min(max, room));
       };
       size();
       const view = fitCanvas(box, { onResize: () => stage.draw() });

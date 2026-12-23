@@ -6,13 +6,21 @@ import { tokenize } from './python';
 export const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** 說明句：反引號裡的是程式碼 */
+export const sentence = (text: string) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+
 export function renderCode(source: string, params: Params): string {
   const values = defaults(params);
   const lines = parseCode(source, params).map(splitTail);
   const ends = lines.filter((l) => l.tail && l.width <= SHORT).map((l) => l.width);
   const column = Math.max(0, ...ends) + 3;
-  return lines.map(({ line, tail, width }) => renderLine(line, params, values, tail, width <= SHORT ? column - width : 2)).join('');
+  return lines.map(({ line, tail, width }) => renderLine(line, params, values, tail, width <= SHORT ? column - width : 2, width)).join('');
 }
+
+/** 390px 寬的手機一行放得下幾個字元 */
+const PHONE = 38;
+/** 中文字比等寬字母寬 */
+export const columns = (s: string) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1.67 : 1), 0);
 
 /** 行尾註解要對齊的上限（字元）。比這長的行照 PEP 8 空兩格，不然短的都被它拖到最右邊 */
 const SHORT = 44;
@@ -28,10 +36,14 @@ function splitTail(line: Line): { line: Line; tail?: string; width: number } {
   return { line: { ...line, pieces }, tail: comment.text, width };
 }
 
-function renderLine(line: Line, params: Params, values: Record<string, any>, tail = '', gap = 0): string {
+function renderLine(line: Line, params: Params, values: Record<string, any>, tail = '', gap = 0, width = 0): string {
   let body = line.pieces.map((p) => renderPiece(p, params, values)).join('');
-  if (tail) body += `<span class="gap" style="--g:${gap}">  </span><span class="t-com tail">${esc(tail)}</span>`;
-  return `<span class="ln${line.whole ? ' has-snip' : ''}" style="--i:${line.indent}">${body || '&#8203;'}\n</span>`;
+  if (tail) {
+    // 手機上放不進同一行的註解就收起來：換行印會把 Out 擠出第一屏
+    const far = width + 2 + columns(tail) > PHONE ? ' far' : '';
+    body += `<span class="gap${far}" style="--g:${gap}">  </span><span class="t-com tail${far}">${esc(tail)}</span>`;
+  }
+  return `<span class="ln${body ? '' : ' blank'}" style="--i:${line.indent}">${body || '&#8203;'}\n</span>`;
 }
 
 function renderPiece({ wrap, runs }: Piece, params: Params, values: Record<string, any>): string {
@@ -42,8 +54,10 @@ function renderPiece({ wrap, runs }: Piece, params: Params, values: Record<strin
     return `<button type="button" class="slot call" data-slot="${wrap}" aria-label="${esc(p.label)}"><i aria-hidden="true"></i>${inner}</button>`;
   }
   const on = values[wrap];
+  // 手機一行放得下的片段就不要拆成兩行：整段換到下一行，才看得出是同一塊
+  const whole = columns(runs.map((r) => (r.slot ? shown(params[r.slot], values[r.slot], values) : r.text)).join('')) + 4 < PHONE;
   return (
-    `<span class="snip" data-snip="${wrap}"${on ? '' : ' data-off'}>` +
+    `<span class="snip${whole ? ' whole' : ''}" data-snip="${wrap}"${on ? '' : ' data-off'}>` +
     `<button type="button" class="slot sw" role="switch" data-slot="${wrap}" aria-checked="${on}" aria-label="${esc(p.label)}"></button>` +
     `<span class="snip-code">${inner}</span></span>`
   );

@@ -15,8 +15,10 @@ export interface DemoStep<P extends Params> {
 }
 
 export interface CellDef<P extends Params = Params> {
-  /** 這堂課的問題，一句人話。第一屏最大的字 */
+  /** 這堂課的問題，一句人話。第一屏最大的字，14 個字以內手機上就只佔一行 */
   ask: string;
+  /** 還沒發現什麼之前，程式碼下面那一行放這個：請人做第一個動作。`反引號` 會變成程式碼的字 */
+  invite: string;
   /** 十二行以內，要是 notebook 裡真有的行。可以動的地方寫成 [[名字]] */
   code: string;
   params: P;
@@ -37,12 +39,13 @@ export interface CellDef<P extends Params = Params> {
 
 export const defineCell = <P extends Params>(def: CellDef<P>): CellDef<P> => def;
 
-/** Python 的錯誤。在 run 回傳的函式裡丟，Out 會印出 traceback，at 是出錯那行裡的一段字 */
+/** Python 的錯誤。在 run 回傳的函式裡丟，Out 會印出 traceback。at 是出錯那行裡的一段字，say 是那句人話 */
 export class PyError extends Error {
   constructor(
     readonly type: string,
     message: string,
     readonly at: string,
+    readonly say: string | null = null,
   ) {
     super(message);
   }

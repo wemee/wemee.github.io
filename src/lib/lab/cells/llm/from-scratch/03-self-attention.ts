@@ -48,77 +48,65 @@ export interface View {
   focus: number;
 }
 
+/** 回傳熱圖，hover 要問它指到第幾列 */
 export function draw(ctx: Ctx, w: number, h: number, { att, focus }: View) {
   const wide = w >= 720;
-  const label = wide ? 22 : 18;
-  const small = wide ? 0 : 52;
-  const boxW = wide ? Math.min(560, w * 0.6) : w - small;
-  const top = label * 1.7;
-  const cellW = (boxW - label * 1.9) / T;
-  const cellH = (h - top - (wide ? 0 : 30)) / T;
-  const x0 = label * 1.9;
-
-  // 格子不必是正方形：寬一點，數字才讀得到
-  ctx.save();
-  ctx.translate(x0, top);
-  ctx.scale(1, cellH / cellW);
-  ctx.translate(-x0, -top);
-  heatmap(ctx, att, { box: [x0, top, cellW * T, cellW * T], vmin: 0, vmax: 1, focusRow: null, gap: 3 });
-  ctx.restore();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i < T; i++) {
-    ctx.font = `700 ${label}px ${GLYPH}`;
-    ctx.fillStyle = i === focus ? INK.white : INK.dim;
-    ctx.fillText(WORDS[i], label * 0.75, top + (i + 0.5) * cellH);
-    ctx.fillStyle = INK.dim;
-    ctx.fillText(WORDS[i], x0 + (i + 0.5) * cellW, label * 0.75);
-    for (let j = 0; j < T; j++) {
-      const v = att[i][j];
-      if (v < 0.005) continue;
-      ctx.font = `${i === focus ? '700 ' : ''}${wide ? 15 : 12}px ${MONO}`;
-      ctx.fillStyle = v > 0.55 ? INK.well : INK.white;
-      ctx.globalAlpha = i === focus ? 1 : 0.7;
-      ctx.fillText(v.toFixed(2), x0 + (j + 0.5) * cellW, top + (i + 0.5) * cellH);
-      ctx.globalAlpha = 1;
-    }
-    if (!wide) blend(ctx, att[i], w - small / 2 + 4, top + (i + 0.5) * cellH, 34);
-  }
+  // 手機沒有右邊那個大字，每一列的結果直接排在列尾
+  const side = wide ? 0 : 52;
+  const boxW = wide ? Math.min(560, w * 0.6) : w - side;
+  const map = heatmap(ctx, att, {
+    box: [0, 0, boxW, h],
+    stretch: true, // 格子寬一點，數字才讀得到
+    vmin: 0,
+    vmax: 1,
+    gap: 3,
+    text: (v) => (v < 0.005 ? null : v.toFixed(2)),
+    textSize: wide ? 15 : 13,
+    rowLabels: WORDS,
+    colLabels: WORDS,
+    labelSize: wide ? 22 : 18,
+    labelFont: GLYPH,
+  });
+  const [x0, y0, mapW] = map.box;
+  const [, cellH] = map.cell;
 
   // 正在看的那一列
   ctx.strokeStyle = INK.white;
   ctx.lineWidth = 2;
-  ctx.strokeRect(x0 - 3, top + focus * cellH - 3, cellW * T + 3, cellH + 2);
+  ctx.strokeRect(x0 - 3, y0 + focus * cellH - 3, mapW + 6, cellH + 2);
 
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   if (!wide) {
-    ctx.font = `12px ${MONO}`;
+    att.forEach((row, i) => blend(ctx, row, w - side / 2 + 4, map.mid(i, 0)[1], 34));
+    ctx.font = `13px ${MONO}`;
     ctx.fillStyle = INK.dim;
-    ctx.textAlign = 'right';
-    ctx.fillText('out →', w, h - 10);
-    return;
+    ctx.fillText('out', w - side / 2 + 4, y0 - 15);
+    return map;
   }
 
   // 右邊：這一列混出來的字
   const gx = boxW + (w - boxW) / 2 + 14;
-  const gs = Math.min(230, w - boxW - 60);
-  const cy = top + (focus + 0.5) * cellH;
-  const gy = top + (h - top) / 2 - 12;
+  const gs = Math.min(230, w - boxW - 60, h - y0 - 40);
+  const cy = map.mid(focus, 0)[1];
+  const gy = y0 + (h - y0) / 2 - 14;
   ctx.strokeStyle = INK.faint;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(x0 + cellW * T + 4, cy);
-  ctx.bezierCurveTo(x0 + cellW * T + 40, cy, gx - gs / 2 - 46, gy, gx - gs / 2 - 8, gy);
+  ctx.moveTo(x0 + mapW + 5, cy);
+  ctx.bezierCurveTo(x0 + mapW + 40, cy, gx - gs / 2 - 46, gy, gx - gs / 2 - 8, gy);
   ctx.stroke();
   blend(ctx, att[focus], gx, gy, gs);
   const best = att[focus].indexOf(Math.max(...att[focus]));
   ctx.font = `15px ${MONO}`;
   ctx.fillStyle = INK.dim;
   ctx.fillText(`「${WORDS[focus]}」眼裡的這句：${Math.round(att[focus][best] * 100)}% 是「${WORDS[best]}」`, gx, h - 10);
+  return map;
 }
 
 export default defineCell({
   ask: '六個字互相看，誰看誰比較多？',
+  invite: '點掉 `* head_size ** -0.5`，再把 `head_size` 往右拖。',
   code: `
     torch.manual_seed([[seed]])
     B, T, C = 1, 6, 16  # 1 句、6 個 token、每個 16 維
@@ -136,7 +124,7 @@ export default defineCell({
     scale: snip(true, { label: '縮放：除以根號 head_size' }),
     mask: snip(true, { label: '因果遮罩：不准看後面的字' }),
   },
-  height: 320,
+  height: 300,
   demo: [
     { set: 'scale', to: false, hold: 500 },
     { set: 'head', to: 256, ms: 1300, hold: 1500 },
@@ -147,10 +135,8 @@ export default defineCell({
   run(out) {
     let target = attention(out.values);
     const view: View = { att: target.map((r) => [...r]), focus: T - 1 };
-    const stage = out.canvas(
-      { height: (w) => (w >= 720 ? 320 : Math.min(360, Math.round(w * 0.92))), label: '注意力權重' },
-      (ctx, w, h) => draw(ctx, w, h, view),
-    );
+    let map: ReturnType<typeof draw>;
+    const stage = out.canvas({ height: [280, 340], label: '注意力權重' }, (ctx, w, h) => (map = draw(ctx, w, h, view)));
 
     // 權重滑過去，不要用跳的：看得出是哪一格把別人的份吃掉
     out.loop((dt) => {
@@ -164,10 +150,7 @@ export default defineCell({
       if (gap < 0.001) return false;
     });
     stage.hover((p) => {
-      if (!p) return;
-      const top = (stage.width >= 720 ? 22 : 18) * 1.7;
-      const row = Math.floor(((p.y - top) / (stage.height - top)) * T);
-      if (row >= 0 && row < T) view.focus = row;
+      view.focus = (p && map.at(p)?.row) ?? view.focus;
     });
 
     return (v, changed) => {
@@ -177,11 +160,11 @@ export default defineCell({
       if (!v.mask) {
         out.say('右上角亮了。第一個字「月」已經在偷看後面的字，等於考試前先看過答案。');
       } else if (!v.scale && v.head >= 64) {
-        out.say(`每一列最亮的那格平均佔了 ${sharp.toFixed(2)}：分數一放大，softmax 就只肯挑一個字，其他的看不見了。把 \`* head_size ** -0.5\` 點回來試試。`);
+        out.say(`每一列最亮的那格平均佔 ${sharp.toFixed(2)}，softmax 只肯挑一個字了。把那段點回來試試。`);
       } else if (v.scale && v.head >= 64) {
-        out.say(`head_size 拉到 ${v.head}，最亮的那格平均還是 ${sharp.toFixed(2)}。乘上那個負二分之一次方，六個字就都還看得見。`);
+        out.say(`拉到 ${v.head}，最亮的那格平均還是 ${sharp.toFixed(2)}。有縮放，六個字就都還看得見。`);
       } else if (changed.includes('seed') && changed.length === 1) {
-        out.say('換一批亂數，圖案整個不同，但左下亮、右上暗不會變。');
+        out.say('換一批亂數，圖案整個不同，可是右上角永遠是暗的。');
       } else out.say(null);
     };
   },

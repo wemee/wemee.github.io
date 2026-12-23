@@ -10,7 +10,7 @@
  *
  * paper: true 就畫成 matplotlib 預設的白紙黑框（python 那一軌用）。
  */
-import { INK, onRamp, ramp, rampRGB, type Ramp } from './colors';
+import { INK, inkOn, rampRGB, type Ramp } from './colors';
 
 export type Ctx = CanvasRenderingContext2D;
 export type Box = [x: number, y: number, width: number, height: number];
@@ -356,20 +356,26 @@ export function dot(ctx: Ctx, x: number, y: number, r: number, shape: DotStyle['
   }
 }
 
+const WELL = [0, 33, 43]; // INK.well
+
 export interface HeatOptions {
   box: Box;
   cmap?: Ramp;
   vmin?: number;
   vmax?: number;
-  /** 格子裡印數字；給函式就自己決定寫什麼，回傳 null 不寫 */
+  /** 格子裡印數字；給函式就自己決定寫什麼，回傳 null 不寫。字色會自己跟底色保持 4.5:1 */
   text?: boolean | ((v: number, row: number, col: number) => string | null);
+  /** 格子裡的字級，預設跟著格子大小走 */
+  textSize?: number;
+  /** 格子不必是正方形：填滿整個 box */
+  stretch?: boolean;
   rowLabels?: string[];
   colLabels?: string[];
   /** 軸標籤的字級與字型 */
   labelSize?: number;
   labelFont?: string;
   gap?: number;
-  /** 其他列壓暗，只留這一列 */
+  /** 其他列的底色壓暗、字變細，只留這一列 */
   focusRow?: number | null;
 }
 
@@ -383,43 +389,47 @@ export function heatmap(ctx: Ctx, rows: ArrayLike<number>[], o: HeatOptions) {
   const [bx, by, bw, bh] = o.box;
   const left = rowLabels ? labelSize * 1.9 : 0;
   const top = colLabels ? labelSize * 1.7 : 0;
-  const size = Math.min((bw - left) / C, (bh - top) / R);
+  const [cw, ch] = o.stretch ? [(bw - left) / C, (bh - top) / R] : Array<number>(2).fill(Math.min((bw - left) / C, (bh - top) / R));
+  const textSize = o.textSize ?? Math.max(9, Math.min(15, Math.min(cw, ch) * 0.3));
   const x0 = bx + left;
   const y0 = by + top;
+  const mid = (r: number, c: number) => [x0 + (c + 0.5) * cw - gap / 2, y0 + (r + 0.5) * ch - gap / 2] as const;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let r = 0; r < R; r++) {
+    // 壓暗的是底色，不是字：字跟著壓暗就讀不到了
+    const dim = focusRow === null || focusRow === r ? 0 : 0.5;
+    ctx.font = `${focusRow === r ? '700 ' : ''}${textSize}px ${MONO}`;
     for (let c = 0; c < C; c++) {
       const v = rows[r][c];
-      const t = (v - vmin) / (vmax - vmin || 1);
-      ctx.globalAlpha = focusRow === null || focusRow === r ? 1 : 0.38;
-      ctx.fillStyle = Number.isFinite(v) ? ramp(cmap, t) : INK.well;
-      ctx.fillRect(x0 + c * size, y0 + r * size, size - gap, size - gap);
+      const rgb = Number.isFinite(v) ? rampRGB(cmap, (v - vmin) / (vmax - vmin || 1)) : WELL;
+      const fill = rgb.map((k, i) => k + (WELL[i] - k) * dim);
+      ctx.fillStyle = `rgb(${fill.map(Math.round).join()})`;
+      ctx.fillRect(x0 + c * cw, y0 + r * ch, cw - gap, ch - gap);
       const s = typeof text === 'function' ? text(v, r, c) : text ? v.toFixed(2) : null;
       if (s) {
-        ctx.fillStyle = onRamp(cmap, t);
-        ctx.font = `${Math.max(9, Math.min(15, size * 0.3))}px ${MONO}`;
-        ctx.fillText(s, x0 + (c + 0.5) * size - gap / 2, y0 + (r + 0.5) * size);
+        ctx.fillStyle = inkOn(fill);
+        ctx.fillText(s, ...mid(r, c));
       }
     }
   }
   ctx.font = `${labelSize}px ${labelFont}`;
   rowLabels?.forEach((s, r) => {
-    ctx.globalAlpha = focusRow === null || focusRow === r ? 1 : 0.5;
-    ctx.fillStyle = INK.text;
-    ctx.fillText(s, x0 - labelSize, y0 + (r + 0.5) * size);
+    ctx.fillStyle = focusRow === null || focusRow === r ? INK.text : INK.dim;
+    ctx.fillText(s, x0 - labelSize, mid(r, 0)[1]);
   });
-  ctx.globalAlpha = 1;
   ctx.fillStyle = INK.text;
-  colLabels?.forEach((s, c) => ctx.fillText(s, x0 + (c + 0.5) * size, y0 - labelSize * 0.85));
+  colLabels?.forEach((s, c) => ctx.fillText(s, mid(0, c)[0], y0 - labelSize * 0.85));
   ctx.restore();
   return {
-    size,
-    box: [x0, y0, size * C - gap, size * R - gap] as Box,
+    /** 格子的寬與高 */
+    cell: [cw, ch] as const,
+    box: [x0, y0, cw * C - gap, ch * R - gap] as Box,
+    mid,
     at(p: { x: number; y: number }) {
-      const col = Math.floor((p.x - x0) / size);
-      const row = Math.floor((p.y - y0) / size);
+      const col = Math.floor((p.x - x0) / cw);
+      const row = Math.floor((p.y - y0) / ch);
       return row >= 0 && row < R && col >= 0 && col < C ? { row, col } : null;
     },
   };

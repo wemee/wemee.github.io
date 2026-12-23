@@ -65,11 +65,19 @@ function table(name: Ramp): RGB[] {
 export const rampRGB = (name: Ramp, t: number): RGB => table(name)[Math.round(Math.max(0, Math.min(1, t || 0)) * 255)];
 export const ramp = (name: Ramp, t: number): string => `rgb(${rampRGB(name, t).join()})`;
 
-/** 這個底色上的字該用深的還是淺的 */
-export const onRamp = (name: Ramp, t: number): string => {
-  const [r, g, b] = rampRGB(name, t);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? INK.well : INK.white;
+/** WCAG 的相對亮度 */
+export const luminance = (rgb: ArrayLike<number>): number => {
+  const [r, g, b] = Array.from(rgb, (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+/**
+ * 壓在這個底色上的字用黑的還是白的，挑對比高的那個。
+ * 一定要純黑純白：這樣最差也有 4.58:1；換成站上的深藍和米白，中段的紅色只剩 3.9。
+ */
+export const inkOn = (rgb: ArrayLike<number>): string => (luminance(rgb) > 0.179 ? '#000' : '#fff');
+/** 色階上某個值的字色 */
+export const onRamp = (name: Ramp, t: number): string => inkOn(rampRGB(name, t));
 
 export const mix = (a: string, b: string, t: number): string => {
   const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));

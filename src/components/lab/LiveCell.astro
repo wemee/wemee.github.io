@@ -4,7 +4,7 @@
  *   <LiveCell id="llm/from-scratch/03-self-attention" def={def} />
  */
 import type { CellDef } from '@/lib/lab/live/cell';
-import { renderCode } from '@/lib/lab/live/render';
+import { renderCode, sentence } from '@/lib/lab/live/render';
 
 interface Props {
   id: string;
@@ -28,11 +28,11 @@ const { id, def, big = false, replay = false } = Astro.props;
   <div class="cell-out">
     <div class="prompt" aria-hidden="true">Out[<b data-count>&nbsp;</b><b class="busy">*</b>]:</div>
     <div>
-      <div class="out-wrap" style="position:relative">
+      <p class="say" data-say aria-live="polite" set:html={sentence(def.invite)} />
+      <div class="out-wrap">
         <div class="out-body" data-out style={`min-height:${def.height ?? 340}px`}></div>
         <pre class="trace" data-trace role="alert" hidden></pre>
       </div>
-      <p class="say" data-say aria-live="polite"></p>
       {def.note && <p class="note">{def.note}</p>}
     </div>
   </div>
