@@ -124,11 +124,6 @@ export class Stage {
     this.on.bell();
   }
 
-  reset() {
-    this.hits = this.passes = this.doorOpened = 0;
-    this.balls = [];
-  }
-
   /** 換了牆或力氣：舊的波不算數了 */
   retune() {
     this.packet = null;
