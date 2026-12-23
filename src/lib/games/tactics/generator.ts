@@ -65,9 +65,9 @@ function sketch(rng: Rng, spec: Spec): Scene | null {
       const clear = Array.from({ length: far }, (_, n) => step(hero, dir, -n)).every((q) => !blocked(q));
       if (onStage(spot) && clear && !blocked(spot)) p = take((q) => same(q, spot));
     }
-    p ??= take((q) => kind === 'spin' || kind === 'bomb' || onStage(step(q, dir)));
+    p ??= take((q) => kind === 'bomb' || onStage(step(q, dir)));
     if (!p) return null;
-    actors.push({ kind, ...p, dir: kind === 'spin' || kind === 'bomb' ? 2 : dir });
+    actors.push({ kind, ...p, dir: kind === 'bomb' ? 2 : dir });
   }
   const cards = CARDS.filter((c) => c !== 'encore' || actors.some((a) => a.kind !== 'bomb'));
   return { hero, rocks, holes, actors: rng.shuffle(actors), pushes: spec.pushes, cards: rng.shuffle(cards).slice(0, spec.cards) };
@@ -102,6 +102,17 @@ function idle(scene: Scene, a: Analysis): boolean {
   return busy.size < scene.actors.length;
 }
 
+/** 有幾種不同的倒法（劈、刺、撞、炸、自己摔、被你推下去…），越多種越像一齣戲 */
+export function variety(a: Analysis): number {
+  const { result, ready } = a.solution!;
+  const ways = new Set<string>(ready.actors.some((x) => x.out) ? ['hero'] : []);
+  for (const e of result.events) {
+    if (e.t === 'down') ways.add(e.kind);
+    if (e.t === 'fall') ways.add(e.by === e.id ? 'trip' : 'palm');
+  }
+  return ways.size;
+}
+
 /** 這齣能不能演。scene 可以是手排的，也可以是亂擺的 */
 export function judge(scene: Scene): Made | null {
   const total = scene.pushes + scene.cards.length;
@@ -112,6 +123,8 @@ export function judge(scene: Scene): Made | null {
   // 你親手推下去的不能超過三分之一，主菜要是他們自己打自己
   if (ready.actors.filter((a) => a.out).length > Math.floor(scene.actors.length / 3)) return null;
   if (spice(result) < scene.actors.length * 2 || idle(scene, analysis)) return null;
+  // 三尊以上不准一招收工
+  if (total > 1 && variety(analysis) < Math.min(3, scene.actors.length - 1)) return null;
   if (brute(s) || (total > 1 && greedy(s))) return null;
   return { scene, analysis, difficulty: rate(scene, analysis) };
 }

@@ -29,33 +29,37 @@ export function layout(width: number, height: number): Layout {
     const tile = Math.min((width - 20) / COLS, 92);
     const lip = 26;
     const front = height - desk - lip;
-    const top = 52;
+    const top = 60;
     // 高螢幕把台板拉深，矮螢幕（網址列佔掉一截）壓扁一點
     const depth = Math.min(Math.max((front - top) * 0.62, tile * 3.3), tile * 4.5);
     const back = front - depth;
     const halfFront = (tile * COLS) / 2;
+    const lintel = Math.max(back - tile * 1.75, top + 62);
     return {
       width, height, tall, cx, back, front, halfFront,
       halfBack: halfFront * 0.9,
-      mouth: { left: cx - halfFront - 4, right: cx + halfFront + 4, top: Math.max(back - tile * 1.75, top + 58), bottom: front + lip },
-      roof: 40,
-      unit: tile / 96,
+      mouth: { left: cx - halfFront - 4, right: cx + halfFront + 4, top: lintel, bottom: front + lip },
+      roof: ridge(lintel - 34, top - 6),
+      unit: tile / 104,
     };
   }
-  const tile = Math.min((width - 520) / (COLS + 0.9), (height - 60) / 6.75, 132);
-  const front = height - Math.max(tile * 1.18, 92);
-  const depth = tile * 3.32;
+  const tile = Math.min((width - 520) / (COLS + 0.9), (height - 40) / 6.95, 132);
+  const front = height - Math.max(tile * 1.12, 92);
+  const depth = tile * 3.62;
   const halfFront = (tile * COLS) / 2;
   return {
     width, height, tall, cx, front,
     back: front - depth,
     halfFront,
     halfBack: halfFront * 0.85,
-    mouth: { left: cx - halfFront - tile * 0.2, right: cx + halfFront + tile * 0.2, top: front - depth - tile * 1.18, bottom: front + tile * 0.62 },
-    roof: Math.max(12, front - depth - tile * 3.1),
-    unit: tile / 108,
+    mouth: { left: cx - halfFront - tile * 0.2, right: cx + halfFront + tile * 0.2, top: front - depth - tile * 1.12, bottom: front + tile * 0.62 },
+    roof: ridge(front - depth - tile * 1.12 - (tile / 122) * 52, 8),
+    unit: tile / 122,
   };
 }
+
+/** 屋頂要從哪裡開始畫，脊上的龍才不會被切頭 */
+const ridge = (eave: number, clear: number) => (clear + 0.2 * eave) / 1.2;
 
 /** 台板座標 → 畫面。u 0～COLS、v 0～ROWS（格線），格子中心是 +0.5。scale：這個深度的大小比例 */
 export function project(l: Layout, u: number, v: number): { x: number; y: number; scale: number } {

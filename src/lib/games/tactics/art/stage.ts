@@ -17,7 +17,6 @@ export function carve(g: G, x: number, y: number, w: number, h: number, seed: nu
   g.clip();
   g.fillStyle = base;
   g.fillRect(x, y, w, h);
-  const rng = createRng(seed);
   const n = Math.max(2, Math.round(w / (size * 1.5)));
   const rows = Math.max(1, Math.round(h / (size * 2)));
   const strokes: [number, number, number, number, number][] = [];
@@ -49,8 +48,7 @@ export function carve(g: G, x: number, y: number, w: number, h: number, seed: nu
   pass(u * 0.9, u * 1.3, u * 3, '#1c0403');
   pass(0, 0, u * 2.5, linear(g, 0, y, 0, y + h, GOLD[2], GOLD[1], '#8d5518'));
   pass(-u * 0.5, -u * 0.6, u * 0.7, GOLD[3]);
-  void rng;
-  g.restore();
+    g.restore();
 }
 
 /** 金色凸邊的長條 */
@@ -77,20 +75,7 @@ function night(g: G, l: Layout): void {
   g.fillStyle = glow;
   g.fillRect(0, 0, w, h);
   const rng = createRng(20);
-  // 遠處的廟：兩邊各露一截燕尾
-  g.fillStyle = '#150b1c';
-  for (const s of [-1, 1]) {
-    const x = l.cx + s * w * 0.5;
-    const y = h * (l.tall ? 0.16 : 0.36);
-    const r = Math.min(w * 0.3, 330);
-    g.beginPath();
-    g.moveTo(x + s * r * 0.3, h);
-    g.lineTo(x - s * r * 0.72, h);
-    g.lineTo(x - s * r * 0.72, y + r * 0.32);
-    g.quadraticCurveTo(x - s * r * 0.95, y + r * 0.24, x - s * r * 1.1, y);
-    g.quadraticCurveTo(x - s * r * 0.5, y + r * 0.2, x + s * r * 0.3, y + r * 0.14);
-    g.fill();
-  }
+  if (!l.tall) for (const side of [-1, 1]) street(g, l, side);
   // 一串一串的燈泡，失焦
   for (const [y0, sag, n] of [[0.13, 0.1, 26], [0.27, 0.09, 22]] as const) {
     for (let i = 0; i <= n; i++) {
@@ -101,6 +86,55 @@ function night(g: G, l: Layout): void {
       const c = rng.pick(['255,196,90', '255,120,60', '255,226,150', '120,220,200']);
       dot(g, x, y, r * 2.4, radial(g, x, y, r * 2.4, `rgba(${c},.5)`, `rgba(${c},.14)`, `rgba(${c},0)`));
       dot(g, x, y, r * 0.8, `rgba(${c},.5)`);
+    }
+  }
+}
+
+/** 戲台兩邊的透天厝：頂樓加蓋、水塔、還沒睡的窗戶 */
+function street(g: G, l: Layout, side: number): void {
+  const { width: w, height: h } = l;
+  const u = l.unit;
+  const rng = createRng(side < 0 ? 31 : 48);
+  const edge = side < 0 ? l.mouth.left : w - l.mouth.right;
+  for (const [far, base, color] of [[1, 0.5, '#241229'], [0, 0.6, '#170a18']] as const) {
+    for (let x = -30 * u; x < edge; ) {
+      const bw = rng.range(58, 96) * u;
+      const top = h * (base + rng.range(-0.055, 0.05));
+      const at = (a: number) => (side < 0 ? a : w - a);
+      const box = (a: number, y: number, ww: number, hh: number) => g.fillRect(side < 0 ? at(a) : at(a) - ww, y, ww, hh);
+      g.fillStyle = color;
+      box(x, top, bw + 1, h - top);
+      box(x - 2 * u, top, bw + 4 * u, 5 * u);
+      const roof = rng.int(0, 2);
+      if (roof === 0) {
+        // 不鏽鋼水塔
+        box(x + bw * 0.24, top - 27 * u, 24 * u, 22 * u);
+        box(x + bw * 0.24 + 2 * u, top - 31 * u, 20 * u, 5 * u);
+        for (const k of [2, 20]) box(x + bw * 0.24 + k * u, top - 6 * u, 2 * u, 7 * u);
+      } else if (roof === 1) {
+        // 鐵皮加蓋
+        box(x + bw * 0.12, top - 20 * u, bw * 0.7, 21 * u);
+        box(x + bw * 0.06, top - 23 * u, bw * 0.82, 4 * u);
+      } else {
+        box(x + bw * 0.6, top - 40 * u, 2 * u, 41 * u);
+        box(x + bw * 0.6 - 9 * u, top - 38 * u, 20 * u, 2 * u);
+        box(x + bw * 0.6 - 6 * u, top - 31 * u, 14 * u, 2 * u);
+      }
+      const cols = Math.max(2, Math.round(bw / (24 * u)));
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!rng.chance(far ? 0.3 : 0.24)) continue;
+          const wx = x + ((c + 0.5) / cols) * bw - 6 * u;
+          const wy = top + (18 + r * 26) * u;
+          g.fillStyle = rng.pick(['rgba(255,190,96,.6)', 'rgba(255,150,70,.5)', 'rgba(170,214,206,.38)']);
+          box(wx, wy, 12 * u, 13 * u);
+          // 鐵窗
+          g.fillStyle = color;
+          box(wx + 5.4 * u, wy, 1.2 * u, 13 * u);
+          box(wx, wy + 6 * u, 12 * u, 1.2 * u);
+        }
+      }
+      x += bw + 2 * u;
     }
   }
 }
@@ -116,14 +150,17 @@ function roof(g: G, l: Layout): void {
   if (H < 20) return;
   const W = half * (l.tall ? 1.02 : 1.16);
   const lift = H * 0.42;
+  /** 屋脊半寬。桌機要讓開右上角的選單 */
+  const span = l.tall ? 0.84 : 0.64;
+  const top0 = span - 0.2;
   const slope = () => {
     g.beginPath();
-    g.moveTo(cx - W * 0.62, top + H * 0.36);
-    g.quadraticCurveTo(cx, top + H * 0.56, cx + W * 0.62, top + H * 0.36);
-    g.quadraticCurveTo(cx + W * 0.78, top + H * 0.74, cx + W * 1.08, eave - lift * 0.72);
+    g.moveTo(cx - W * top0, top + H * 0.36);
+    g.quadraticCurveTo(cx, top + H * 0.56, cx + W * top0, top + H * 0.36);
+    g.quadraticCurveTo(cx + W * (top0 + 0.18), top + H * 0.74, cx + W * 1.08, eave - lift * 0.72);
     g.quadraticCurveTo(cx + W * 0.9, eave + 2, cx, eave);
     g.quadraticCurveTo(cx - W * 0.9, eave + 2, cx - W * 1.08, eave - lift * 0.72);
-    g.quadraticCurveTo(cx - W * 0.78, top + H * 0.74, cx - W * 0.62, top + H * 0.36);
+    g.quadraticCurveTo(cx - W * (top0 + 0.18), top + H * 0.74, cx - W * top0, top + H * 0.36);
     g.closePath();
   };
   // 琉璃瓦
@@ -136,19 +173,19 @@ function roof(g: G, l: Layout): void {
   const n = l.tall ? 30 : 44;
   for (let i = 0; i <= n; i++) {
     const k = (i / n) * 2 - 1;
-    const x0 = cx + k * W * 0.62;
+    const x0 = cx + k * W * top0;
     const x1 = cx + k * W * 1.08;
     g.strokeStyle = 'rgba(70,14,6,.75)';
     g.lineWidth = W / n * 0.5;
     g.beginPath();
     g.moveTo(x0, top + H * 0.3);
-    g.quadraticCurveTo(cx + k * W * 0.76, top + H * 0.72, x1, eave + 6);
+    g.quadraticCurveTo(cx + k * W * (top0 + 0.16), top + H * 0.72, x1, eave + 6);
     g.stroke();
     g.strokeStyle = 'rgba(255,214,130,.55)';
     g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(x0 + (W / n) * 0.55, top + H * 0.3);
-    g.quadraticCurveTo(cx + k * W * 0.76 + (W / n) * 0.55, top + H * 0.72, x1 + (W / n) * 0.55, eave + 6);
+    g.quadraticCurveTo(cx + k * W * (top0 + 0.16) + (W / n) * 0.55, top + H * 0.72, x1 + (W / n) * 0.55, eave + 6);
     g.stroke();
   }
   g.restore();
@@ -164,12 +201,12 @@ function roof(g: G, l: Layout): void {
   const ridge = (y: number, t: number, spread: number, fill: string | CanvasGradient) => {
     g.beginPath();
     g.moveTo(cx - W * spread, y - lift * 0.86);
-    g.quadraticCurveTo(cx - W * 0.6, y + t * 0.5, cx, y + t * 0.9);
-    g.quadraticCurveTo(cx + W * 0.6, y + t * 0.5, cx + W * spread, y - lift * 0.86);
+    g.quadraticCurveTo(cx - W * span * 0.71, y + t * 0.5, cx, y + t * 0.9);
+    g.quadraticCurveTo(cx + W * span * 0.71, y + t * 0.5, cx + W * spread, y - lift * 0.86);
     g.lineTo(cx + W * (spread - 0.055), y - lift * 0.42);
     g.lineTo(cx + W * (spread + 0.012), y - lift * 0.3);
-    g.quadraticCurveTo(cx + W * 0.6, y + t * 1.7, cx, y + t * 2.1);
-    g.quadraticCurveTo(cx - W * 0.6, y + t * 1.7, cx - W * (spread + 0.012), y - lift * 0.3);
+    g.quadraticCurveTo(cx + W * span * 0.71, y + t * 1.7, cx, y + t * 2.1);
+    g.quadraticCurveTo(cx - W * span * 0.71, y + t * 1.7, cx - W * (spread + 0.012), y - lift * 0.3);
     g.lineTo(cx - W * (spread - 0.055), y - lift * 0.42);
     g.closePath();
     g.fillStyle = fill;
@@ -179,42 +216,85 @@ function roof(g: G, l: Layout): void {
     g.stroke();
   };
   const ry = top + H * 0.32;
-  ridge(ry, H * 0.13, 0.84, linear(g, 0, ry - lift, 0, ry + H * 0.26, '#2aa092', '#17605a', '#0b3532'));
-  ridge(ry, H * 0.06, 0.84, gilt(g, ry - lift * 0.4, ry + H * 0.14));
-  // 剪黏：一對捲雲龍護著寶珠
+  ridge(ry, H * 0.13, span, linear(g, 0, ry - lift, 0, ry + H * 0.26, '#2aa092', '#17605a', '#0b3532'));
+  ridge(ry, H * 0.06, span, gilt(g, ry - lift * 0.4, ry + H * 0.14));
+  // 剪黏：一對龍護著寶珠
   for (const s of [-1, 1]) {
-    const u = H * 0.12;
     g.save();
-    g.translate(cx + s * W * 0.2, ry - H * 0.03);
-    g.scale(s, 1);
-    for (const [width, color] of [[u * 0.95, INK], [u * 0.66, '#1d8f80'], [u * 0.2, '#b9ffe6']] as const) {
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(u * 5.6, -u * 0.9);
-      g.bezierCurveTo(u * 4.6, u * 1.6, u * 3.6, -u * 2.6, u * 2.2, -u * 0.6);
-      g.bezierCurveTo(u * 1.4, u * 0.8, u * 0.6, -u * 0.6, -u * 0.3, -u * 1.5);
-      g.stroke();
-    }
-    for (let i = 0; i < 7; i++) {
-      g.save();
-      g.translate(u * (4.9 - i * 0.78), -u * (0.35 + Math.sin(i * 1.4) * 0.55));
-      g.rotate(-0.5);
-      g.beginPath();
-      g.moveTo(-u * 0.24, 0);
-      g.lineTo(u * 0.06, -u * 0.72);
-      g.lineTo(u * 0.3, 0);
-      g.fillStyle = i % 2 ? '#e2321f' : GOLD[2];
-      g.fill();
-      g.restore();
-    }
-    dot(g, -u * 0.45, -u * 1.7, u * 0.62, '#1d8f80', 1.6);
-    dot(g, -u * 0.6, -u * 1.85, u * 0.17, '#fff');
+    g.translate(cx + s * W * 0.105, ry - H * 0.02);
+    g.scale((s * H) / 100, H / 100);
+    dragon(g);
     g.restore();
   }
   dot(g, cx, ry - H * 0.12, H * 0.16, radial(g, cx, ry - H * 0.12, H * 0.16, 'rgba(255,160,60,.9)', 'rgba(255,80,30,0)'));
   dot(g, cx, ry - H * 0.1, H * 0.075, radial(g, cx - 2, ry - H * 0.13, H * 0.1, '#fff2c0', '#ff7a2a', '#b81c0c'), 1.6);
+}
+
+/** 一條龍，頭朝左下的寶珠，身體往右邊屋脊爬，越後面越細。大約 110×45 */
+function dragon(g: G): void {
+  const spine: { x: number; y: number; r: number }[] = [];
+  for (let i = 0; i <= 34; i++) {
+    const t = i / 34;
+    spine.push({ x: 16 + t * 104, y: -20 + Math.sin(t * 10.5 + 0.5) * 11 * (1 - t * 0.45) - t * 9, r: 7.4 * (1 - t) ** 0.7 + 0.8 });
+  }
+  const tube = (extra: number, fill: string) => {
+    g.fillStyle = fill;
+    for (const p of spine) {
+      g.beginPath();
+      g.arc(p.x, p.y, p.r + extra, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+  // 背鰭像火焰
+  spine.forEach((p, i) => {
+    if (i % 2 || i > 32) return;
+    g.beginPath();
+    g.moveTo(p.x - 3.6, p.y - p.r * 0.5);
+    g.quadraticCurveTo(p.x + 2, p.y - p.r - 4, p.x + 6, p.y - p.r - 9 + i * 0.12);
+    g.quadraticCurveTo(p.x + 5, p.y - p.r, p.x + 4, p.y - p.r * 0.4);
+    g.fillStyle = i % 4 ? '#ffcf5a' : '#f0482a';
+    g.fill();
+    g.lineWidth = 1.2;
+    g.strokeStyle = INK;
+    g.stroke();
+  });
+  tube(1.6, INK);
+  tube(0, '#178a7a');
+  for (const p of spine) dot(g, p.x + 0.5, p.y + p.r * 0.42, p.r * 0.46, '#f6d98a');
+  g.strokeStyle = 'rgba(4,50,48,.7)';
+  g.lineWidth = 1;
+  spine.forEach((p, i) => {
+    if (i % 2) return;
+    g.beginPath();
+    g.arc(p.x, p.y - p.r * 0.3, p.r * 0.6, Math.PI * 1.1, Math.PI * 1.9);
+    g.stroke();
+  });
+  const part = (d: string, fill: string, width = 1.7) => {
+    const q = new Path2D(d);
+    g.fillStyle = fill;
+    g.fill(q);
+    g.lineWidth = width;
+    g.strokeStyle = INK;
+    g.lineJoin = 'round';
+    g.stroke(q);
+  };
+  g.save();
+  g.translate(13, -20);
+  part('M4,-6 C14,-16 18,-22 28,-22 C22,-17 22,-13 24,-8 C28,-9 31,-7 33,-4 C26,-3 22,0 19,6 C16,10 8,10 4,6 Z', '#f0482a');
+  part('M0,-9 C2,-19 9,-25 15,-26 C11,-20 10,-15 9,-8 Z', '#ffe08a');
+  part('M10,-8 C2,-14 -8,-10 -10,-6 C-16,-9 -23,-8 -24,-3 C-23,1 -16,1 -12,1 L-19,7 C-14,12 -3,12 4,9 C12,7 15,-2 10,-8 Z', '#1fa08d');
+  part('M-13,1.4 L-17,6.4 C-12,8 -8,5 -5,1.6 Z', '#7d1410', 1.2);
+  for (const x of [-20, -16]) part(`M${x},0 l1.4,4 l2,-3.6 Z`, '#fff', 0.8);
+  dot(g, -3, -5.4, 3.5, '#fff', 1.3);
+  dot(g, -4, -5, 1.6, INK);
+  dot(g, -21, -5, 1.5, INK);
+  g.strokeStyle = '#ffe08a';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(-20, 1);
+  g.bezierCurveTo(-30, 2, -30, 10, -36, 5);
+  g.stroke();
+  g.restore();
 }
 
 // ── 後台的牆 ──
@@ -269,7 +349,7 @@ function backWall(g: G, l: Layout): void {
   for (const s of [-1, 1]) {
     const dw = W * (l.tall ? 0.2 : 0.19);
     const dx = l.cx + s * W * (l.tall ? 0.335 : 0.345) - dw / 2;
-    const dy = top + H * 0.3;
+    const dy = top + H * 0.46;
     g.fillStyle = gilt(g, dy - 6 * u, base);
     g.fillRect(dx - 5 * u, dy - 5 * u, dw + 10 * u, base - dy + 5 * u);
     g.fillStyle = linear(g, dx, 0, dx + dw, 0, '#8f1a0e', '#d8371f', '#a81f10', '#d8371f', '#8f1a0e');
@@ -301,14 +381,14 @@ export function doorNames(g: G, l: Layout, font: string): void {
   const { top, left, right } = l.mouth;
   const H = l.back - top;
   const W = right - left;
-  const size = Math.max(10, H * 0.115);
+  const size = Math.max(10, H * 0.105);
   g.font = `700 ${size}px ${font}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const [s, text] of [[-1, '出將'], [1, '入相']] as const) {
     const x = l.cx + s * W * (l.tall ? 0.335 : 0.345);
     g.fillStyle = 'rgba(255,214,120,.92)';
-    g.fillText(text, x, top + H * 0.215);
+    g.fillText(text, x, top + H * 0.375);
   }
 }
 
@@ -362,7 +442,7 @@ function floor(g: G, l: Layout): void {
       const q = quad(l, { x, y });
       poly(g, q);
       const odd = (x + y) % 2;
-      g.fillStyle = linear(g, 0, q[0].y, 0, q[2].y, odd ? '#2f7f77' : '#27716a', odd ? '#378c83' : '#2f7f77');
+      g.fillStyle = linear(g, 0, q[0].y, 0, q[2].y, odd ? '#1f6963' : '#195a56', odd ? '#267770' : '#206a64');
       g.fill();
       // 描金的如意紋，淡淡的，不能搶標記
       const m = project(l, x + 0.5, y + 0.5);
@@ -479,7 +559,7 @@ export function paintFront(g: G, l: Layout): void {
   const { left, right, top, bottom } = l.mouth;
   const u = l.unit;
   const W = right - left;
-  const side = l.tall ? 0 : 46 * u;
+  const side = l.tall ? Math.max(0, left) : 46 * u;
 
   // 台裙
   const y0 = l.front;
@@ -487,8 +567,8 @@ export function paintFront(g: G, l: Layout): void {
   beam(g, left - side, y0, W + side * 2, 5 * u);
   carve(g, left - side, y0 + 5 * u, W + side * 2, lipH - 5 * u, 31, (lipH - 5 * u) * 0.46);
   beam(g, left - side, y0 + lipH - 2 * u, W + side * 2, 4 * u);
-  if (!l.tall) {
-    // 桌圍：繡著戲班名字的地方，字在 sign() 補
+  {
+    // 桌圍。手機上它就是操作台的底
     const y1 = y0 + lipH + 2 * u;
     const y2 = l.height + 4;
     g.fillStyle = linear(g, left, 0, right, 0, '#6b120a', '#b32614', '#8f1a0e', '#c22b18', '#8f1a0e', '#b32614', '#6b120a');
@@ -504,7 +584,11 @@ export function paintFront(g: G, l: Layout): void {
     }
     g.fillStyle = linear(g, 0, y1, 0, y1 + 16 * u, 'rgba(20,2,2,.7)', 'rgba(20,2,2,0)');
     g.fillRect(left - side, y1, W + side * 2, 16 * u);
-    fringe(g, left - side, right + side, y1, 9 * u, 0);
+    if (l.tall) {
+      g.fillStyle = linear(g, 0, y1, 0, y2, 'rgba(24,4,6,.35)', 'rgba(24,4,6,.72)');
+      g.fillRect(left - side, y1, W + side * 2, y2 - y1);
+    }
+    fringe(g, left - side, right + side, y1, (l.tall ? 14 : 9) * u, 0);
   }
 
   // 龍柱
@@ -630,8 +714,7 @@ function pillar(g: G, x: number, y: number, w: number, h: number, s: number, u: 
   beam(g, x - 8 * u, y + h - 10 * u, w + 16 * u, 10 * u);
 }
 
-export function paintBack(g: G, l: Layout, rocks: Pos[], holes: Pos[]): void {
-  void rocks;
+export function paintBack(g: G, l: Layout, holes: Pos[]): void {
   night(g, l);
   roof(g, l);
   backWall(g, l);

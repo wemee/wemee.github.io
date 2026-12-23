@@ -1,248 +1,432 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { CAST } from '@/lib/games/tactics/words';
+import wordsSource from '@/lib/games/tactics/words.ts?raw';
+import uiSource from '@/lib/games/tactics/ui.ts?raw';
+import gameSource from '@/lib/games/tactics/game.ts?raw';
+import directorSource from '@/lib/games/tactics/director.ts?raw';
+import programSource from '@/lib/games/tactics/program.ts?raw';
+
+const kinds = Object.keys(CAST) as (keyof typeof CAST)[];
+
+/* 中文字體一套好幾 MB，只跟 Google 要這頁真的會寫出來的字 */
+const page = '推演劇本戲單暖場六幕一教件事今日碼台同題半夜換連開燈籠熄光就散從頭班底悔棋重來提詞聲音靜演完關上丑角挨打只會你操手最遠舊版紀錄層年月號盞・《》「」、，。：！？—…0123456789／×NG';
+const glyphs = [...new Set(page + wordsSource + uiSource + gameSource + directorSource + programSource)]
+  .filter((c) => c > '⺀' || /[0-9A-Z]/.test(c)).sort().join('');
+const font = (family: string) => `https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(glyphs)}&display=swap`;
 ---
 
-<BaseLayout
-    currentPage="game"
-    title="推演 - 戰術地城"
-    description="用 Phaser 3 打造的預告式戰術解謎地城《推演》：敵人預告下一步，你靠走位、推拉與精準攻擊讓攻擊落空、誤傷或踩進陷阱。完全資訊、純單局永久死亡，越闖越深。"
+<SiteShell
+  title="推演：讓對手自己打自己"
+  description="對手的劇本你都看過了。推一把、敲鑼，看他們自己打自己。布袋戲台上的回合解謎遊戲，每天一齣新戲碼，手機也能玩。"
+  workId="tactics"
+  bar="overlay"
+  themeColor="#150a16"
 >
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 mb-12">
-        <header class="text-center mb-6">
-            <a href="/game" class="inline-block mb-3 text-sm text-accent-green hover:text-accent-green/80 transition">
-                ← 返回遊戲列表
-            </a>
-            <h1 class="text-3xl font-bold text-base-50 mb-1">🗺️ 推演</h1>
-            <p class="text-base-400 text-sm">敵人已預告下一步，想清楚再走每一格</p>
-        </header>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font('LXGW+WenKai+TC:wght@700')} />
+    <link rel="stylesheet" href={font('WDXL+Lubrifont+TC')} />
+  </Fragment>
 
-        <div class="grid gap-6 lg:grid-cols-[1fr_300px]">
-            <!-- 棋局 -->
-            <div class="flex flex-col gap-3">
-                <div class="rounded-2xl bg-base-900 border border-base-600 p-2 shadow-lg shadow-accent-cyan/5">
-                    <div
-                        id="tac-canvas"
-                        class="rounded-xl overflow-hidden mx-auto"
-                        style="aspect-ratio: 4 / 3; max-width: 640px;"
-                    >
-                    </div>
-                </div>
-                <!-- 提示列 -->
-                <div
-                    id="tac-hint"
-                    class="text-center text-sm text-base-300 min-h-[1.5rem] transition"
-                >
-                    你的回合：點藍色格移動、或選一個行動
-                </div>
-            </div>
+  <section class="play" id="play" data-phase="show">
+    <h1 class="sr">推演</h1>
+    <div id="stage" role="img" aria-label="布袋戲台。方向鍵走路，走去撞人就是推，Enter 敲鑼，Z 悔棋，H 提詞。"></div>
 
-            <!-- HUD 側欄 -->
-            <aside class="flex flex-col gap-4">
-                <!-- 狀態列 -->
-                <div class="grid grid-cols-3 gap-2">
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">生命</div>
-                        <div id="tac-hp" class="text-lg font-bold text-accent-red">0</div>
-                    </div>
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">層數</div>
-                        <div id="tac-depth" class="text-lg font-bold text-accent-cyan">0</div>
-                    </div>
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">敵人</div>
-                        <div id="tac-enemies" class="text-lg font-bold text-accent-yellow">0</div>
-                    </div>
-                </div>
+    <button type="button" class="plaque" id="plaque">
+      <span id="label"></span>
+      <b id="title"></b>
+      <span class="lamps" id="lamps" role="img" hidden></span>
+    </button>
 
-                <!-- 行動 -->
-                <div class="rounded-lg border border-base-600 bg-base-800 p-4">
-                    <h2 class="text-sm font-bold text-base-300 mb-3">行動（每回合 1 次）</h2>
-                    <div id="tac-actions" class="flex flex-col gap-2"></div>
-                    <button
-                        id="tac-end"
-                        class="mt-3 w-full px-4 py-2.5 rounded bg-accent-cyan hover:bg-accent-cyan/80 text-base-900 font-bold transition disabled:opacity-40"
-                    >結束回合</button>
-                </div>
+    <div class="scroll">
+      <h2>劇本</h2>
+      <ol id="script"></ol>
+    </div>
 
-                <!-- 圖例 -->
-                <div class="rounded-lg border border-base-600 bg-base-800 p-4 text-xs text-base-400 space-y-1.5 mt-auto">
-                    <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm bg-accent-red"></span> 敵人攻擊預告（會打到的格）</div>
-                    <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm border-2 border-accent-yellow"></span> 敵人移動目標</div>
-                    <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm bg-accent-blue/40"></span> 你可移動的格</div>
-                    <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm bg-accent-green/50"></span> 行動可選目標</div>
-                    <div class="pt-1 border-t border-base-700 text-base-500">把敵人推進深坑或推上尖刺；讓它的紅格落空或誤傷同伴。</div>
-                </div>
-            </aside>
-        </div>
+    <p class="caption" id="caption" aria-live="polite"><b id="speaker"></b><span id="line"></span></p>
 
-        <!-- 層間獎勵 overlay -->
-        <div
-            id="tac-reward"
-            class="fixed inset-0 z-50 hidden items-center justify-center bg-base-900/80 backdrop-blur-sm"
-        >
-            <div class="rounded-2xl border border-base-600 bg-base-800 p-8 text-center max-w-md mx-4">
-                <h2 class="text-2xl font-bold text-accent-green mb-1">層已清空 ✦ 選擇增益</h2>
-                <p class="text-base-400 text-sm mb-6">挑一個帶進更深的樓層</p>
-                <div id="tac-reward-opts" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-            </div>
-        </div>
+    <div class="desk">
+      <div class="moves" id="moves" role="group" aria-label="招式"></div>
+      <button type="button" class="gong" id="gong"><i></i><b id="gong-label">開演</b></button>
+      <div class="tools">
+        <button type="button" id="undo">悔棋</button>
+        <button type="button" id="restart">重來</button>
+        <button type="button" id="hint">提詞</button>
+        <button type="button" id="mute" aria-label="靜音"><span class="on">有聲</span><span class="off">靜音</span></button>
+      </div>
+    </div>
 
-        <!-- 死亡 overlay -->
-        <div
-            id="tac-overlay"
-            class="fixed inset-0 z-50 hidden items-center justify-center bg-base-900/80 backdrop-blur-sm"
-        >
-            <div class="rounded-2xl border border-base-600 bg-base-800 p-8 text-center max-w-sm mx-4">
-                <h2 class="text-2xl font-bold text-accent-red mb-2">💀 倒下了</h2>
-                <p id="tac-overlay-msg" class="text-base-400 mb-6"></p>
-                <button
-                    id="tac-restart"
-                    class="px-6 py-2.5 rounded bg-accent-cyan hover:bg-accent-cyan/80 text-base-900 font-bold transition"
-                >再闖一次</button>
-            </div>
-        </div>
-    </main>
+    <dialog class="paper" id="menu" aria-labelledby="menu-title">
+      <form method="dialog"><button aria-label="關上戲單">關</button></form>
+      <h2 id="menu-title">戲單</h2>
+      <ul>
+        <li>
+          <button type="button" class="bill" id="go-warm"><b>暖場</b><span>六幕，一幕教一件事<em id="warm-state"></em></span></button>
+          <div class="chapters" id="chapters"></div>
+        </li>
+        <li>
+          <button type="button" class="bill" id="go-daily"><b>今日戲碼</b><span>大家同一題，半夜換<em id="daily-state"></em></span></button>
+          <p id="daily-more"></p>
+        </li>
+        <li>
+          <button type="button" class="bill" id="go-tour"><b>連本戲</b><span>一直演，燈籠熄光就散場<em id="tour-state"></em></span></button>
+          <p id="tour-more"></p>
+          <button type="button" class="again" id="tour-again">從第一幕重開</button>
+        </li>
+      </ul>
+    </dialog>
+    <dialog class="paper note" id="note" aria-labelledby="note-title"></dialog>
+  </section>
 
-    <script>
-        import { initTacticsGame } from '@/lib/games/phaser/games/tactics';
-        import type {
-            TacticsSnapshot,
-            RewardChoice,
-            ActionId,
-            ActionDef,
-        } from '@/lib/games/phaser/games/tactics';
+  <section class="cast" id="cast">
+    <h2>班底</h2>
+    <ul>
+      <li data-kind="hero"><b>你</b><span>專門挨打的丑角。不會打人，只會推。</span></li>
+      {kinds.map((k) => <li data-kind={k}><b>{CAST[k].name}</b><span>{CAST[k].does}。</span></li>)}
+    </ul>
+    <p>這齣以前是另一種演法。<a href="/blog/tactics-roguelike-dev-notes/">舊版的開發筆記</a></p>
+  </section>
+</SiteShell>
 
-        const $ = (id: string) => document.getElementById(id)!;
-        const DEFAULT_HINT = '你的回合：點藍色格移動、或選一個行動';
+<style is:global>
+  :root {
+    --shell-bg: #1c0b10;
+    --shell-ink: #fbf3dc;
+    --shell-accent: #f0c04c;
+    --shell-foot-bg: #12070b;
+    --shell-foot-ink: #fbf3dc;
+  }
+</style>
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const hpEl = $('tac-hp');
-            const depthEl = $('tac-depth');
-            const enemiesEl = $('tac-enemies');
-            const actionsEl = $('tac-actions');
-            const endBtn = $('tac-end') as HTMLButtonElement;
-            const hintEl = $('tac-hint');
-            const rewardEl = $('tac-reward');
-            const rewardOptsEl = $('tac-reward-opts');
-            const overlay = $('tac-overlay');
-            const overlayMsg = $('tac-overlay-msg');
-            const restartBtn = $('tac-restart') as HTMLButtonElement;
+<style>
+  .play, .cast {
+    --ink: #20100c;
+    --paper: #f7e9c6;
+    --red: #a81a0b;
+    --cloth: #7c140c;
+    --gold: #f0c04c;
+    --yellow: #ffc61a;
+    --hand: 'LXGW WenKai TC', 'Kaiti TC', BiauKai, 'DFKai-SB', serif;
+    --sign: 'WDXL Lubrifont TC', 'Kaiti TC', 'PingFang TC', sans-serif;
+  }
+  .play {
+    position: relative;
+    height: 100svh;
+    min-height: 600px;
+    overflow: hidden;
+    background: #150a16;
+    color: #fff6e0;
+    font: 700 17px/1.4 var(--hand);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage { position: absolute; inset: 0; }
+  .play button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  .play button:disabled { cursor: default; }
+  .play :focus-visible, .cast :focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); }
+  h2 { font: 400 26px/1.2 var(--sign); }
 
-            let selectedAction: ActionId | null = null;
-            const actionBtns = new Map<ActionId, HTMLButtonElement>();
+  /* ── 匾額 ── */
+  .plaque {
+    position: absolute;
+    left: 50%;
+    top: var(--lintel, 160px);
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    min-width: 232px;
+    padding: 5px 26px 8px;
+    border: 0;
+    transform: translate(-50%, -92%);
+    background: linear-gradient(#2b0f0c, #120505);
+    box-shadow: 0 0 0 2px #7a4312, 0 0 0 6px var(--gold), 0 0 0 8px var(--ink), 0 12px 18px 4px rgb(0 0 0 / 0.45), inset 0 0 0 2px #7a4312;
+    line-height: 1.25;
+  }
+  .plaque #label { font-size: 14px; color: #f3dca4; letter-spacing: 0.06em; }
+  .plaque #title { font: 400 32px/1.1 var(--sign); color: var(--yellow); letter-spacing: 0.06em; white-space: nowrap; }
+  .plaque:hover { background: linear-gradient(#5a1a12, #2b0a08); }
+  .plaque:hover #title { color: #fff; }
+  .lamps { position: absolute; top: calc(100% + 8px); left: 0; right: 0; display: flex; justify-content: center; gap: 12px; }
+  .lamps[hidden] { display: none; }
+  .lamps :global(i) {
+    position: relative; width: 20px; height: 24px; border: 2px solid var(--ink); border-radius: 48%;
+    background: #3a2320; transform-origin: 50% -8px; animation: sway 2.6s ease-in-out infinite alternate;
+  }
+  .lamps :global(i:nth-child(even)) { animation-delay: -1.3s; }
+  .lamps :global(i::before) { content: ''; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 8px; margin-left: -1px; background: #7a4312; }
+  .lamps :global(i::after) { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 7px; margin-left: -2px; background: linear-gradient(#ffc61a 50%, #e2321f 50%); }
+  .lamps :global(i.lit) { background: radial-gradient(circle at 50% 60%, #fff3b0 10%, #ff9a2e 45%, #d4260f 90%); box-shadow: 0 0 14px 3px rgb(255 150 50 / 0.75); }
+  .lamps :global(i.blown) { animation: blown 0.9s ease-out; }
+  @keyframes sway { from { rotate: -5deg; } to { rotate: 5deg; } }
+  @keyframes blown { 0% { background: #fff; scale: 1.6; } 30% { rotate: 24deg; } 60% { rotate: -16deg; background: #6b3a2a; } }
 
-            const setHint = (msg: string) => {
-                hintEl.textContent = msg;
-            };
+  /* ── 劇本卷軸 ── */
+  .scroll {
+    --w: min(230px, var(--side, 240px) - 34px);
+    position: absolute;
+    left: calc(var(--side) - var(--w) - 17px);
+    top: calc(var(--under) + 8px);
+    width: var(--w);
+    padding: 14px 0 18px;
+    background:
+      linear-gradient(90deg, rgb(122 67 18 / 0.28), transparent 10%, transparent 90%, rgb(122 67 18 / 0.28)),
+      var(--paper);
+    color: var(--ink);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+  }
+  .scroll::before, .scroll::after {
+    content: ''; position: absolute; left: -9px; right: -9px; height: 14px; border: 2px solid var(--ink); border-radius: 3px;
+    background: linear-gradient(90deg, var(--gold) 9px, transparent 9px calc(100% - 9px), var(--gold) calc(100% - 9px)), linear-gradient(#c5562f, #7c2212 60%, #4c1008);
+  }
+  .scroll::before { top: -9px; }
+  .scroll::after { bottom: -9px; }
+  .scroll h2 { padding: 0 14px 3px; color: var(--red); font-size: 22px; }
+  .scroll ol :global(li) { position: relative; border-top: 1px solid rgb(122 67 18 / 0.35); }
+  .scroll :global(.part) {
+    display: grid; grid-template-columns: 24px 44px minmax(0, 1fr); align-items: center; gap: 6px;
+    width: 100%; min-height: 54px; padding: 3px 8px 3px 9px; border: 0; background: none; text-align: left;
+  }
+  .scroll :global(.order) { font-size: 24px; line-height: 1; text-align: center; }
+  .scroll :global(.words) { position: relative; display: grid; line-height: 1.25; }
+  .scroll :global(strong) { font-size: 17px; }
+  .scroll :global(.say) { font-size: 13px; color: #5a3a22; white-space: nowrap; }
+  .scroll :global(.remark) { display: none; }
+  .scroll :global(.remark:not(:empty)) {
+    display: block; margin: -1px 0 0 -2px; font-size: 15px; font-style: normal; color: #c01505; rotate: -3deg; transform-origin: 0 50%;
+    animation: write 0.35s steps(8) both;
+  }
+  .scroll :global(.words:has(.remark:not(:empty)) .say) { display: none; }
+  @keyframes write { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0 -4px 0); } }
+  .scroll :global(li.focus) { background: rgb(255 198 26 / 0.5); }
+  .scroll :global(li.cue) { background: var(--yellow); }
+  .scroll :global(li.out canvas) { filter: grayscale(1); opacity: 0.45; }
+  .scroll :global(li.out strong), .scroll :global(li.out .order) { opacity: 0.6; text-decoration: line-through; }
+  .scroll :global(li.left canvas) { border-radius: 50%; box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px #d3200c; }
 
-            const updateActionStyles = () => {
-                for (const [id, btn] of actionBtns) {
-                    const on = id === selectedAction;
-                    btn.classList.toggle('ring-2', on);
-                    btn.classList.toggle('ring-accent-green', on);
-                }
-            };
+  /* ── 字幕：繡在台裙上 ── */
+  .caption {
+    position: absolute;
+    left: var(--side); right: var(--side);
+    top: calc(var(--apron) + 2px);
+    display: flex; align-items: baseline; justify-content: center; gap: 14px;
+    height: 40px;
+    font-size: 25px;
+    text-align: center;
+    text-shadow: 0 2px 0 #3a0705, 0 0 8px #3a0705;
+    pointer-events: none;
+  }
+  .caption b { flex: none; font-size: 18px; color: var(--yellow); }
+  .caption b:empty { display: none; }
 
-            const render = (s: TacticsSnapshot) => {
-                // 點目標前若無事發生（needs-target）不會走到 render；走到這裡代表回合已推進
-                selectedAction = null;
+  /* ── 右手邊：招式、鑼、工具 ── */
+  .desk {
+    --w: min(230px, var(--side, 240px) - 34px);
+    position: absolute;
+    right: calc(var(--side) - var(--w) - 17px);
+    top: calc(var(--under) + 2px);
+    width: var(--w);
+    display: grid; justify-items: center; gap: 18px;
+  }
+  .moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .moves :global(.move) {
+    position: relative;
+    display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
+    min-height: 48px; padding: 5px 10px 6px; border: 2px solid var(--ink); text-align: left;
+    background: linear-gradient(#8d2415, #5a0f08); box-shadow: 0 0 0 2px var(--gold), 0 5px 0 2px #3a0a06;
+    grid-column: span 2;
+  }
+  .moves:has(:global(.move:nth-child(4))) :global(.move:not(.push)) { grid-column: span 1; }
+  .moves:has(:global(.move:nth-child(4))) :global(.move:not(.push) small) { display: none; }
+  .moves :global(.move b) { font-size: 23px; line-height: 1.1; white-space: nowrap; }
+  .moves :global(.move.push b) { font-size: 32px; }
+  .moves :global(.move small) { grid-column: 1 / -1; font-size: 14px; color: #ffe2b8; line-height: 1.2; }
+  .moves :global(.beads) { display: flex; gap: 5px; justify-self: end; }
+  .moves :global(u) { width: 15px; height: 15px; border: 2px solid #ffe2b8; border-radius: 50%; }
+  .moves :global(u.on) { background: var(--yellow); border-color: var(--ink); box-shadow: 0 0 0 1px #ffe2b8; }
+  .moves :global(.move[aria-pressed='true']) { background: linear-gradient(#ffdc63, #f3ad14); color: var(--ink); box-shadow: 0 0 0 2px #fff6e0, 0 5px 0 2px #7a4312; }
+  .moves :global(.move[aria-pressed='true'] small) { color: #4a2410; }
+  .moves :global(.move[aria-pressed='true'] u) { border-color: #7a4312; }
+  .moves :global(.move[aria-pressed='true'] u.on) { background: var(--red); border-color: var(--ink); }
+  .moves :global(.move:disabled) { filter: saturate(0.4) brightness(0.7); }
+  .moves :global(.move:not(:disabled):active) { translate: 0 3px; }
 
-                hpEl.textContent = '❤'.repeat(Math.max(0, s.hp)) || '—';
-                hpEl.classList.toggle('text-base-500', s.hp <= 0);
-                depthEl.textContent = `${s.depth}`;
-                enemiesEl.textContent = `${s.enemiesLeft}`;
+  .gong {
+    position: relative;
+    display: grid; place-items: center;
+    width: 148px; height: 148px; margin-top: 10px; padding: 0; border: 0; border-radius: 50%; background: none;
+    transform-origin: 50% -30px;
+  }
+  .gong::before, .gong::after { content: ''; position: absolute; top: -22px; width: 4px; height: 44px; background: linear-gradient(#c22413, #7c140c); }
+  .gong::before { left: 30%; rotate: -14deg; }
+  .gong::after { right: 30%; rotate: 14deg; }
+  .gong i {
+    position: absolute; inset: 0; z-index: 1; border-radius: 50%; border: 3px solid var(--ink);
+    background:
+      radial-gradient(circle at 50% 50%, #ffe796 0 27%, #a8641a 28.5% 30%, transparent 30.5%),
+      repeating-radial-gradient(circle at 50% 50%, transparent 0 5px, rgb(90 40 6 / 0.16) 5px 6px),
+      conic-gradient(from 20deg, #ffe08a, #c07a1e 12%, #f7c851 25%, #a8641a 40%, #ffe08a 52%, #b9701c 66%, #f7c851 80%, #a8641a 92%, #ffe08a);
+    box-shadow: inset 0 0 0 7px #8a4d14, inset 0 0 0 9px #ffe08a, 0 8px 18px rgb(0 0 0 / 0.55);
+  }
+  .gong b { position: relative; z-index: 2; font: 400 34px/1 var(--sign); color: var(--ink); -webkit-text-stroke: 5px #ffe796; paint-order: stroke fill; }
+  .gong:hover:not(:disabled) i { filter: brightness(1.12); }
+  .gong:active:not(:disabled) { scale: 0.96; }
+  .gong:disabled i { filter: saturate(0.55) brightness(0.62); }
+  .gong:disabled b { opacity: 0.65; }
+  .gong.ready:not(:disabled) i { animation: ready 1.5s ease-in-out infinite; }
+  .gong.ready:not(:disabled) i { box-shadow: inset 0 0 0 7px #8a4d14, inset 0 0 0 9px #ffe08a, 0 0 0 4px rgb(255 224 120 / 0.8), 0 0 34px 10px rgb(255 190 60 / 0.6); }
+  .gong.hit:not(.ready) i { animation: hit 0.6s ease-out; }
+  @keyframes ready { 0%, 100% { rotate: -9deg; } 50% { rotate: 9deg; scale: 1.03; } }
+  @keyframes hit { 0% { transform: scale(0.9); filter: brightness(1.8); } 12% { transform: translateX(5px); } 24% { transform: translateX(-5px); } 36% { transform: translateX(3px); } 48% { transform: translateX(-2px); } }
 
-                rebuildActions(s.actions, s.status === 'playing');
-                endBtn.disabled = s.status !== 'playing';
-                if (s.status === 'playing') setHint(DEFAULT_HINT);
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .tools button { min-height: 44px; padding: 0 6px; border: 2px solid #c98a25; background: #2a0b0b; font-size: 18px; }
+  .tools button:hover:not(:disabled) { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+  .tools button:disabled { color: #a58a72; border-color: #5a3a22; }
+  .tools .call:not(:disabled) { background: var(--yellow); color: var(--ink); animation: call 0.9s ease-in-out infinite alternate; }
+  @keyframes call { to { background: #fff6e0; } }
+  #mute .off, #mute[aria-pressed='true'] .on { display: none; }
+  #mute[aria-pressed='true'] .off { display: inline; color: #ffb49c; }
+  #mute[aria-pressed='true']:hover .off { color: inherit; }
 
-                if (s.status === 'dead') {
-                    overlayMsg.textContent = `闖到第 ${s.depth} 層。最深紀錄：第 ${s.bestDepth} 層`;
-                    overlay.classList.remove('hidden');
-                    overlay.classList.add('flex');
-                } else {
-                    overlay.classList.add('hidden');
-                    overlay.classList.remove('flex');
-                }
-            };
+  /* ── 手機：台裙就是操作台 ── */
+  .play.tall .plaque { min-width: 176px; padding: 3px 16px 6px; box-shadow: 0 0 0 1px #7a4312, 0 0 0 4px var(--gold), 0 0 0 6px var(--ink), 0 8px 12px 2px rgb(0 0 0 / 0.45); }
+  .play.tall .plaque #label { font-size: 13px; }
+  .play.tall .plaque #title { font-size: 26px; }
+  .play.tall .lamps { gap: 9px; top: calc(100% + 6px); }
+  .play.tall .lamps :global(i) { width: 17px; height: 20px; }
+  .play.tall .caption { left: 8px; right: 8px; top: calc(var(--apron) + 14px); height: 34px; align-items: center; gap: 8px; font-size: 18px; line-height: 1.2; }
+  .play.tall .caption b { font-size: 15px; }
+  .play.tall .scroll { left: 0; right: 0; top: calc(var(--apron) + 50px); width: auto; padding: 0; background: none; box-shadow: none; color: inherit; }
+  .play.tall .scroll::before, .play.tall .scroll::after, .play.tall .scroll h2 { display: none; }
+  .play.tall .scroll ol { display: flex; justify-content: center; gap: 7px; }
+  .play.tall .scroll :global(li) { border: 0; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
+  .play.tall .scroll :global(li.cue) { background: var(--yellow); box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--yellow); }
+  .play.tall .scroll :global(li.focus) { background: #ffe08a; }
+  .play.tall .scroll :global(li.left) { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ff5a3a; }
+  .play.tall .scroll :global(li.left canvas) { box-shadow: none; border-radius: 0; }
+  .play.tall .scroll :global(.part) { display: block; position: relative; width: 48px; min-height: 48px; padding: 2px; }
+  .play.tall .scroll :global(.part canvas) { margin: 0 0 0 auto; }
+  .play.tall .scroll :global(.words) { display: none; }
+  .play.tall .scroll :global(.order) { position: absolute; left: -5px; top: -7px; z-index: 1; width: 21px; height: 22px; border: 2px solid var(--ink); background: #fff6e0; color: var(--ink); font-size: 15px; line-height: 18px; text-decoration: none; opacity: 1; }
+  .play.tall .desk {
+    left: 8px; right: 8px; bottom: 0; top: auto; width: auto; height: 116px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) 100px; align-items: center; gap: 8px;
+  }
+  .play.tall .tools { order: -1; gap: 6px; }
+  .play.tall .tools button { min-height: 46px; font-size: 17px; }
+  .play.tall .gong { width: 100px; height: 100px; margin: 0 -2px; }
+  .play.tall .gong::before, .play.tall .gong::after { display: none; }
+  .play.tall .gong b { font-size: 25px; }
+  .play.tall .moves { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .play.tall .moves :global(.move) { grid-column: span 6; grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 3px; min-height: 46px; padding: 3px 2px; text-align: center; box-shadow: 0 0 0 1px var(--gold); }
+  .play.tall .moves :global(.move[aria-pressed='true']) { box-shadow: 0 0 0 2px #fff6e0; }
+  .play.tall .moves :global(.move small) { display: none; }
+  .play.tall .moves :global(.move b), .play.tall .moves :global(.move.push b) { font-size: 18px; }
+  .play.tall .moves :global(.beads) { justify-self: center; gap: 3px; }
+  .play.tall .moves :global(u) { width: 11px; height: 11px; }
+  .play.tall .moves :global(.move:only-child) { min-height: 98px; }
+  .play.tall .moves :global(.move:only-child b) { font-size: 40px; }
+  .play.tall .moves :global(.move:only-child u) { width: 16px; height: 16px; }
+  .play.tall .moves:has(:global(.move:nth-child(3))) :global(.move) { grid-column: span 3; }
+  .play.tall .moves:has(:global(.move:nth-child(3):last-child)) :global(.move:first-child) { grid-column: span 6; }
+  .play.tall .moves:has(:global(.move:nth-child(5))) :global(.move) { grid-column: span 2; }
+  .play.tall .moves:has(:global(.move:nth-child(5):last-child)) :global(.move:first-child) { grid-column: span 4; }
 
-            const rebuildActions = (actions: ActionDef[], enabled: boolean) => {
-                actionsEl.innerHTML = '';
-                actionBtns.clear();
-                for (const a of actions) {
-                    const btn = document.createElement('button');
-                    btn.className =
-                        'text-left rounded-md bg-base-700/60 hover:bg-base-700 p-2.5 transition ' +
-                        'disabled:opacity-40 disabled:cursor-not-allowed';
-                    btn.disabled = !enabled;
-                    btn.innerHTML =
-                        `<div class="text-sm font-bold text-base-100">${a.name}</div>` +
-                        `<div class="text-[11px] text-base-400 mt-0.5 leading-snug">${a.desc}</div>`;
-                    btn.addEventListener('click', () => onActionClick(a.id));
-                    actionsEl.appendChild(btn);
-                    actionBtns.set(a.id, btn);
-                }
-                updateActionStyles();
-            };
+  /* ── 紅紙黑字 ── */
+  .paper {
+    width: min(560px, 100vw - 28px); max-height: min(720px, 100dvh - 28px); margin: auto; padding: 26px 30px 28px; overflow-y: auto;
+    border: 0; background: var(--paper); color: var(--ink);
+    box-shadow: inset 0 0 0 6px var(--paper), inset 0 0 0 9px var(--red), inset 0 0 0 12px var(--paper), inset 0 0 0 13px var(--red), 0 24px 60px rgb(0 0 0 / 0.7);
+    font: 700 17px/1.5 var(--hand);
+  }
+  .paper[open] { animation: unroll 0.24s ease-out; }
+  .paper::backdrop { background: rgb(14 4 8 / 0.66); }
+  @keyframes unroll { from { clip-path: inset(48% 0 48% 0); } to { clip-path: inset(0); } }
+  .paper h2, .paper :global(h2) { font: 400 52px/1.1 var(--sign); color: var(--red); letter-spacing: 0.06em; }
+  .paper form { position: absolute; right: 20px; top: 20px; }
+  .paper form button { width: 46px; height: 46px; border: 0; background: var(--red); color: #fff6e0; font-size: 20px; }
+  .paper form button:hover { background: var(--yellow); color: var(--ink); }
+  .paper li { padding: 14px 0; border-top: 2px solid var(--red); }
+  .paper h2 + ul { margin-top: 12px; }
+  .bill { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 64px; padding: 6px 12px; border: 0; background: none; text-align: left; }
+  .bill b { flex: none; width: 4.3em; font: 400 34px/1.1 var(--sign); }
+  .bill span { display: grid; font-size: 16px; line-height: 1.4; }
+  .bill em { font-style: normal; color: var(--red); }
+  .bill:hover { background: var(--yellow); }
+  .paper li p { padding: 0 12px; font-size: 15px; color: #5a3a22; }
+  .paper li p:empty { display: none; }
+  .again { margin: 6px 12px 0; min-height: 44px; padding: 0 14px; border: 2px solid var(--ink); background: none; }
+  .again[hidden] { display: none; }
+  .again:hover { background: var(--yellow); }
+  .chapters { display: flex; gap: 6px; padding: 4px 12px 0; }
+  .chapters :global(button) { width: 44px; height: 44px; padding: 0; border: 2px solid var(--ink); background: none; font-size: 20px; }
+  .chapters :global(button.done) { background: var(--red); color: #fff6e0; }
+  .chapters :global(button:disabled) { border-color: #bda57a; color: #8a7350; }
+  .chapters :global(button:not(:disabled):hover) { background: var(--yellow); color: var(--ink); }
 
-            const onActionClick = (id: ActionId) => {
-                if (selectedAction === id) {
-                    game.cancelAction();
-                    selectedAction = null;
-                    setHint(DEFAULT_HINT);
-                    updateActionStyles();
-                    return;
-                }
-                const needsTarget = game.selectAction(id);
-                if (needsTarget) {
-                    selectedAction = id;
-                    setHint('點選棋盤上的綠色目標（再按一次行動可取消）');
-                    updateActionStyles();
-                } else {
-                    selectedAction = null;
-                    updateActionStyles();
-                }
-            };
+  .note { width: min(480px, 100vw - 28px); text-align: center; }
+  .note :global(.kicker) { color: #5a3a22; }
+  .note :global(h2) { margin-bottom: 8px; }
+  .note :global(.big) { font-size: 26px; }
+  .note :global(.gifts) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0 6px; }
+  .note :global(.gift) { display: grid; align-content: center; gap: 8px; min-height: 168px; padding: 14px 8px; border: 3px solid var(--ink); background: linear-gradient(#a82a18, #6b1209); color: #fff6e0; box-shadow: inset 0 0 0 3px var(--gold); }
+  .note :global(.gift b) { font: 400 32px/1.1 var(--sign); }
+  .note :global(.gift small) { font-size: 15px; line-height: 1.35; }
+  .note :global(.gift.lamp) { background: radial-gradient(circle at 50% 40%, #ffb84a, #d4400f 62%, #a81a0b); }
+  .note :global(.gift.lamp:not(:disabled) b) { text-shadow: 0 2px 0 #6b1209; }
+  .note :global(.gift:not(:disabled):hover) { background: var(--yellow); color: var(--ink); translate: 0 -4px; }
+  .note :global(.gift.lamp:not(:disabled):hover b) { text-shadow: none; }
+  .note :global(.gift:disabled) { background: #cbb58a; color: #5a4a30; box-shadow: none; border-color: #a08a60; }
+  .note :global(.facts) { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0; border-block: 2px solid var(--red); }
+  .note :global(.facts div) { padding: 10px 4px; }
+  .note :global(.facts div + div) { border-left: 1px solid rgb(168 26 11 / 0.4); }
+  .note :global(dt) { font-size: 15px; color: #5a3a22; }
+  .note :global(dd) { font-size: 25px; line-height: 1.3; }
+  .note :global(button.main) { min-height: 52px; margin-top: 14px; padding: 0 30px; border: 0; background: var(--red); color: #fff6e0; font-size: 21px; }
+  .note :global(.row) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .note :global(.row:not(:empty)) { margin-top: 14px; }
+  .note :global(.row button) { min-height: 48px; margin: 0; padding: 0 20px; border: 2px solid var(--ink); background: none; font-size: 18px; }
+  .note :global(.row button.main) { border-color: var(--red); background: var(--red); }
+  .note :global(.row button:hover), .note :global(button.main:hover) { background: var(--yellow); color: var(--ink); }
 
-            const showReward = (choice: RewardChoice) => {
-                rewardOptsEl.innerHTML = '';
-                for (const a of choice.options) {
-                    const btn = document.createElement('button');
-                    btn.className =
-                        'text-left rounded-lg border border-base-600 bg-base-700/60 hover:bg-base-700 ' +
-                        'hover:border-accent-green p-3 transition';
-                    btn.innerHTML =
-                        `<div class="text-sm font-bold text-accent-green">${a.name}</div>` +
-                        `<div class="text-xs text-base-400 mt-1 leading-snug">${a.desc}</div>`;
-                    btn.addEventListener('click', () => {
-                        game.chooseReward(a.id);
-                        rewardEl.classList.add('hidden');
-                        rewardEl.classList.remove('flex');
-                    });
-                    rewardOptsEl.appendChild(btn);
-                }
-                rewardEl.classList.remove('hidden');
-                rewardEl.classList.add('flex');
-            };
+  /* ── 班底 ── */
+  .cast {
+    padding: 46px var(--shell-pad) 54px; color: #fff6e0; font: 700 17px/1.5 var(--hand);
+    background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 3px, transparent 3px 88px), linear-gradient(#6d110a, #4a0b08);
+    border-top: 10px solid; border-image: linear-gradient(#fff0b0, #c98a25 60%, #7a4312) 1;
+  }
+  .cast h2 { max-width: 1160px; margin: 0 auto 10px; font-size: 44px; color: var(--yellow); }
+  .cast ul { display: grid; grid-template-columns: repeat(8, 1fr); gap: 26px 10px; max-width: 1160px; margin: auto; }
+  .cast li { display: grid; justify-items: center; align-content: start; text-align: center; }
+  .cast li :global(canvas) { margin-bottom: 8px; }
+  .cast li b { font-size: 20px; color: var(--yellow); }
+  .cast li span { font-size: 15px; }
+  .cast p { max-width: 1160px; margin: 34px auto 0; }
+  .cast a { display: inline-block; padding: 8px 2px; color: var(--yellow); }
+  .cast a:hover { background: var(--yellow); color: var(--ink); }
+  @media (max-width: 1000px) { .cast ul { grid-template-columns: repeat(4, 1fr); } }
+  @media (max-width: 620px) { .cast ul { grid-template-columns: repeat(2, 1fr); } }
 
-            const log = (msg: string) => setHint(msg);
+  @media (max-width: 560px) {
+    .paper { padding: 24px 22px; }
+    .paper h2, .paper :global(h2) { font-size: 42px; }
+    .bill { gap: 10px; padding: 6px 4px; }
+    .bill b { font-size: 27px; }
+    .paper li p, .chapters { padding-inline: 4px; }
+    .chapters { gap: 5px; }
+    .again { margin-inline: 4px; }
+    .note :global(.gifts) { gap: 8px; }
+    .note :global(.gift b) { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .play *, .paper { animation: none !important; }
+  }
+</style>
 
-            const game = initTacticsGame('tac-canvas', {
-                onStateChange: render,
-                onRewardOffer: showReward,
-                onLog: log,
-            });
-
-            endBtn.addEventListener('click', () => game.endTurn());
-            restartBtn.addEventListener('click', () => {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('flex');
-                game.restart();
-            });
-
-            window.addEventListener('beforeunload', () => game.destroy());
-
-            if (import.meta.env.DEV) (window as any).__tac = game;
-        });
-    </script>
-</BaseLayout>
+<script>
+  import { mount } from '@/lib/games/tactics/ui';
+  mount(document.querySelector<HTMLElement>('#play')!);
+</script>

@@ -260,7 +260,7 @@ export function tryMove(s: State, move: Move, id: number, dir: Dir, zone = regio
   }
 
   // 轉身、忘詞、搶戲、安可：站到牠旁邊講一聲就好
-  if (move === 'turn' && (a.dir === dir || a.kind === 'spin' || a.kind === 'bomb')) return 'pointless';
+  if (move === 'turn' && (a.dir === dir || a.kind === 'bomb')) return 'pointless';
   if (move === 'mute' && a.mute) return 'pointless';
   if (move === 'encore' && (a.encore || a.kind === 'bomb')) return 'pointless';
   if (move === 'rush' && s.script.find((i) => !s.actors[i].out) === id) return 'pointless';
@@ -425,6 +425,8 @@ export function perform(start: State, record = true): Result {
       return;
     }
     for (const w of targets) strike(w, id, a.kind);
+    // 雙斧鬼轉完頭暈，會往前踉蹌一步；站在台邊的話就自己走下去了
+    if (a.kind === 'spin' && !a.out) shift(s, id, a.dir, 1, id, events, touch);
   };
 
   const done = (): Result => {

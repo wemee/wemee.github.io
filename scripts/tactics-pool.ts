@@ -1,6 +1,6 @@
 /**
  * 《推演》的排戲工：把今日戲碼與連本戲的庫存排好，寫進 src/lib/games/tactics/pool.ts。
- * 改了規則或 generator.ts 的條件就要重跑（十核心大約兩分鐘），再跑 npm run test 驗一遍。
+ * 改了規則或 generator.ts 的條件就要重跑（十核心大約十分鐘），再跑 npm run test 驗一遍。
  *
  *   npx esbuild scripts/tactics-pool.ts --bundle --format=esm --platform=node \
  *     --alias:@=./src --outfile=node_modules/.cache/tactics-pool.mjs && node node_modules/.cache/tactics-pool.mjs
@@ -8,22 +8,31 @@
 import { fork } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { TOUR, WEEK, make, pack, type Made, type Spec } from '../src/lib/games/tactics/generator';
+import { TOUR, WEEK, make, pack, variety, type Made, type Spec } from '../src/lib/games/tactics/generator';
 import { spice } from '../src/lib/games/tactics/solver';
 
 const DAILY_EACH = 56;
 const TOUR_EACH = 28;
-/** 排出需要的兩倍再挑，挑解法少、場面熱鬧的 */
-const EXTRA = 2;
+/** 排出需要的四倍再挑，挑解法少、動手的人多、死法不重複的 */
+const EXTRA = 4;
 
 type Job = { group: 'week' | 'tour'; index: number; seed: string; want: number };
-type Row = { code: string; difficulty: number; score: number };
+type Row = { code: string; difficulty: number; score: number; look: string };
 
-const row = (m: Made): Row => ({
-  code: pack(m.scene),
-  difficulty: m.difficulty,
-  score: spice(m.analysis.solution!.result) / m.scene.actors.length - Math.min(m.analysis.ways, 6) * 0.35,
-});
+const row = (m: Made): Row => {
+  const { result, steps } = m.analysis.solution!;
+  const doers = new Set(result.events.map((e) => (e.t === 'down' ? e.by : null)).filter((x) => x !== null));
+  return {
+    code: pack(m.scene),
+    difficulty: m.difficulty,
+    score: doers.size * 1.6 + variety(m.analysis) + spice(result) / m.scene.actors.length - Math.min(m.analysis.ways, 6) * 0.35,
+    // 長得像不像：誰動手、怎麼倒、推了誰
+    look: [
+      result.events.map((e) => (e.t === 'down' ? e.kind : e.t === 'fall' ? 'fall' : '')).join(''),
+      steps.map((s) => m.scene.actors[s.id].kind).join(),
+    ].join('|'),
+  };
+};
 
 if (process.send) {
   process.on('message', ({ group, index, seed, want }: Job) => {
@@ -59,9 +68,19 @@ if (process.send) {
   const used = new Set<string>();
   const pick = (group: Job['group'], index: number, each: number): string[] => {
     const rows = order.filter((j) => j.group === group && j.index === index).flatMap((j) => found.get(j.seed)!);
-    const best = rows.filter((r) => !used.has(r.code) && used.add(r.code)).sort((a, b) => b.score - a.score).slice(0, each);
+    const left = rows.filter((r) => !used.has(r.code) && used.add(r.code));
+    const best: Row[] = [];
+    const looks = new Map<string, number>();
+    while (best.length < each && left.length) {
+      // 同一種橋段每多一齣就扣分，庫存才不會整排都是鐵頭陀撞保齡球
+      const worth = (r: Row) => r.score - (looks.get(r.look) ?? 0) * 0.8;
+      const next = left.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+      left.splice(left.indexOf(next), 1);
+      looks.set(next.look, (looks.get(next.look) ?? 0) + 1);
+      best.push(next);
+    }
     const d = best.map((r) => r.difficulty).sort((a, b) => a - b);
-    console.log(group, index, `${best.length}/${rows.length} 齣，難度 ${d[0]?.toFixed(1)}～${d[d.length - 1]?.toFixed(1)}，中位 ${d[d.length >> 1]?.toFixed(1)}`);
+    console.log(group, index, `${best.length}/${rows.length} 齣，難度 ${d[0]?.toFixed(1)}～${d[d.length - 1]?.toFixed(1)}，中位 ${d[d.length >> 1]?.toFixed(1)}，橋段 ${looks.size} 種`);
     if (best.length < each) throw new Error('不夠，把 limit 或 EXTRA 調大');
     // 連本戲由淺入深；今日戲碼保持亂序，不然每年年底都特別難
     return (group === 'tour' ? best.sort((a, b) => a.difficulty - b.difficulty) : best.sort((a, b) => (a.code < b.code ? -1 : 1))).map((r) => r.code);
