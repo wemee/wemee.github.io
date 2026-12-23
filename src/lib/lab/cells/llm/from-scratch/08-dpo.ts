@@ -40,6 +40,9 @@ export function grade(said: string[], prefs: Pref[], loss: number): Exam {
   };
 }
 
+/** 還沒訓練的那張：100 題全對，llm.test.ts 有真的考過 */
+export const fresh = (prefs: Pref[]) => grade(PAIRS.map(([a, b]) => String(a + b)), prefs, Math.LN2);
+
 /** 一種設定跑到哪了。exams[k] 是第 k × 5 步的考卷 */
 export interface Job {
   prefs: Pref[];
@@ -50,7 +53,7 @@ export interface Job {
 }
 export const newJob = (gpt: GPT, order: string, beta: number): Job => {
   const prefs = prefsOf(order);
-  return { prefs, run: dpo(gpt, prefs, beta), exams: [], sheet: [] };
+  return { prefs, run: dpo(gpt, prefs, beta), exams: [fresh(prefs)], sheet: [] };
 };
 /** 往前算一小口：考一題，或訓練一題 */
 export function chew(job: Job) {
@@ -204,23 +207,25 @@ export default defineCell({
     let job: Job | undefined;
     let want: number = out.values.steps;
     let finish: (() => void) | null = null;
-    const empty: Exam = { said: PAIRS.map(([a, b]) => String(a + b)), others: 92, obeyed: 8, loss: Math.LN2 };
-    const view: View = { exam: empty, step: 0, curve: [], flash: Array(100).fill(0), order: 'right, wrong' };
+    const view: View = { exam: fresh(prefsOf('right, wrong')), step: 0, curve: [], flash: Array(100).fill(0), order: 'right, wrong' };
     const stage = out.canvas({ height: (w) => (w < 600 ? [300, 340] : [300, 340]), label: '10×10 的加法考卷' }, (ctx, w, h) => draw(ctx, w, h, view));
 
-    const show = (k: number) => {
+    /** 換上第 k 張考卷。真的換了才回傳 true */
+    const show = (k: number): boolean => {
       const exam = job!.exams[k];
-      if (exam === view.exam) return;
+      if (exam === view.exam) return false;
       exam.said.forEach((s, i) => s !== view.exam.said[i] && !out.reduced && (view.flash[i] = 1));
       view.exam = exam;
       view.step = k * EVERY;
       view.curve = job!.exams.slice(0, k + 1).map((e) => e.loss);
+      return true;
     };
+    /** 那句話講的永遠是現在這張圖：還沒練到要的步數，就不下結論 */
     const report = () => {
       const { order, beta } = out.values;
       const { others, obeyed } = view.exam;
       stage.label = `訓練 ${view.step} 步。評過的 8 題有 ${obeyed} 題照你說的答，沒評過的 92 題答對 ${others} 題`;
-      out.say(verdict(order, beta, view.step, view.exam));
+      out.say(view.step < want ? '正在訓練。盯著框起來的 8 題，看它聽不聽你的。' : verdict(order, beta, view.step, view.exam));
     };
 
     out.loop((dt) => {
@@ -231,11 +236,10 @@ export default defineCell({
       const begin = performance.now();
       while (job.exams.length <= goal && performance.now() - begin < (out.thumb ? 4 : 11)) chew(job);
       const got = Math.min(goal, job.exams.length - 1);
-      if (got >= 0) show(got);
-      if (got === goal) {
-        if (finish) (report(), finish(), (finish = null));
-        if (!busy) return false;
-      }
+      if (show(got)) report();
+      if (got < goal) return;
+      if (finish) (report(), finish(), (finish = null));
+      if (!busy) return false;
     });
 
     return async ({ order, beta, steps }) => {
@@ -249,6 +253,10 @@ export default defineCell({
       job = jobs.get(key)!;
       want = steps;
       view.order = order;
+      // 只差一格（5 步）很快就好，舊的圖和舊的話先留著；差更多，或換了一批答案，馬上換掉
+      const goal = steps / EVERY;
+      const got = Math.min(goal, job.exams.length - 1);
+      if (show(got) || goal - got > 1) report();
       finish?.();
       return new Promise<void>((done) => (finish = done));
     };

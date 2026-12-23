@@ -46,26 +46,40 @@ export interface Copy {
   share: number;
 }
 
-/** 連續 least 個字以上和原文一模一樣才算抄。短的可能只是剛好 */
+const STOPS = '，。？\n';
+
+/**
+ * 連續 least 個字以上和原文一模一樣才算抄。短的可能只是剛好。
+ * 接縫的一兩個字常常兩邊都對得上：「黃河入海流。欲飲琵琶…」的「欲」，前一首的下一句也是它開頭。
+ * 所以一段的頭尾只搆到隔壁句一兩個字時，那一兩個字不算。
+ */
 export function findCopies(text: string[], least = 6): Copy {
-  const source = Array<number>(text.length).fill(-1);
-  for (let i = 0; i < text.length; ) {
-    if ('，。？\n'.includes(text[i])) {
-      i++; // 不從標點開始比，免得只抄到一個句號
-      continue;
-    }
+  const stop = (i: number) => STOPS.includes(text[i]);
+  const runs: { from: number; to: number; at: number }[] = [];
+  let reach = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (stop(i)) continue; // 不從標點開始比，免得只抄到一個句號
     let at = -1;
-    let long = 0;
+    let to = i;
     // 從這裡開始，最長能在原文裡找到多長
-    while (i + long < text.length) {
-      const found = CORPUS.indexOf(text.slice(i, i + long + 1).join(''));
+    while (to < text.length) {
+      const found = CORPUS.indexOf(text.slice(i, to + 1).join(''));
       if (found < 0) break;
       at = found;
-      long++;
+      to++;
     }
-    if (long >= least) for (let k = 0; k < long; k++) source[i + k] = LINE_OF[at + k];
-    i += long >= least ? long : 1;
+    if (to - i < least || to <= reach) continue; // 太短，或只是上一段的尾巴
+    reach = to;
+    let from = i;
+    for (const k of [1, 2]) if (i > 0 && stop(i + k)) from = i + k + 1;
+    if (to < text.length) for (const k of [2, 3]) if (!stop(to - 1) && stop(to - k)) to -= k - 1;
+    runs.push({ from, to, at: at + from - i });
   }
-  const real = text.map((c, i) => [c, source[i]] as const).filter(([c]) => c !== '\n');
-  return { source, share: real.length ? real.filter(([, s]) => s >= 0).length / real.length : 0 };
+
+  const source = Array<number>(text.length).fill(-1);
+  // 短的先寫，重疊的地方最後留給長的
+  runs.sort((p, q) => p.to - p.from - (q.to - q.from));
+  for (const r of runs) for (let i = r.from; i < r.to; i++) source[i] = LINE_OF[r.at + i - r.from];
+  const real = source.filter((_, i) => text[i] !== '\n');
+  return { source, share: real.length ? real.filter((s) => s >= 0).length / real.length : 0 };
 }

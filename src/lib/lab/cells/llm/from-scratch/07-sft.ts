@@ -34,6 +34,8 @@ export interface View {
   runners: Runner[];
 }
 
+/** 換行和空格也是候選字，印出來才看得到 */
+const glyphOf = (c: string) => ({ '\n': '↵', ' ': '空格' })[c] ?? c;
 const isDigit = (c: string) => /\d/.test(c);
 
 export function draw(ctx: Ctx, w: number, h: number, { a, b, said, runners }: View) {
@@ -88,14 +90,13 @@ export function draw(ctx: Ctx, w: number, h: number, { a, b, said, runners }: Vi
     const cy = by + (r.place + 0.5) * lane;
     if (cy > h + lane) continue;
     const digit = isDigit(r.char);
-    ctx.fillStyle = INK.bg;
-    ctx.fillRect(bx, cy - lane / 2, bw, lane);
+    ctx.clearRect(bx, cy - lane / 2, bw, lane); // 擦掉，不要塗底色：縮圖的底色不一樣
     ctx.fillStyle = digit ? INK.cyan : '#5a5f9e';
     ctx.fillRect(from, cy - lane * 0.38, Math.max(2, long * r.share), lane * 0.76);
-    ctx.font = `700 ${cs}px ${SANS}`;
+    ctx.font = `700 ${r.char === ' ' ? Math.max(12, cs * 0.5) : cs}px ${SANS}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = INK.white;
-    ctx.fillText(r.char === '\n' ? '↵' : r.char, bx + cs * 0.6, cy + 1);
+    ctx.fillText(glyphOf(r.char), bx + cs * 0.6, cy + 1);
     ctx.font = `${narrow ? 14 : 16}px ${MONO}`;
     ctx.textAlign = 'left';
     ctx.fillStyle = INK.text;

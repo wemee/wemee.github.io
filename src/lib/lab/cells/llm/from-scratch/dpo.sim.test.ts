@@ -10,7 +10,6 @@ const gpt = unpack(ADDER, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLeng
 const after = (order: string, beta: number): Exam => {
   const job = newJob(gpt, order, beta);
   while (job.exams.length < 13) chew(job);
-  expect(job.exams[0].others).toBe(92);
   return job.exams[12];
 };
 

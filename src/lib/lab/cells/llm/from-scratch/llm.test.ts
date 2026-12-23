@@ -1,18 +1,20 @@
 /** 八格的計算，和 notebook 或手算的答案對；載資料的那幾格，也用真的檔案把每句話都跑一遍 */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { ADDER, answer, dpo, loadAdder } from '@/lib/lab/adder';
+import { ADDER, answer, dpo, loadAdder, PAIRS } from '@/lib/lab/adder';
 import { findCopies, POEMS } from '@/lib/lab/copied';
 import { CORPUS, VOCAB } from '@/lib/lab/corpus';
+import { createRng } from '@/lib/kit/rng';
+import type { CellDef } from '@/lib/lab/live/cell';
 import { session, type GPT } from '@/lib/lab/minigpt';
 import { loadPoet, POET, POET_STEPS } from '@/lib/lab/poet';
 import { bpe, vocabulary } from './01-tokenization';
-import { followers, land } from './02-next-token';
+import nextToken, { followers, land, layPoem } from './02-next-token';
 import { tiny, walk } from './04-transformer';
 import { write } from './05-train-gpt';
 import { advance, newJob } from './06-kv-cache';
 import { correct, spoken, type Record07 } from './07-sft';
-import { prefsOf } from './08-dpo';
+import dpoCell, { fresh, prefsOf } from './08-dpo';
 
 const read = (path: string) => {
   const b = readFileSync(`public${path}`);
@@ -21,6 +23,21 @@ const read = (path: string) => {
 beforeAll(() => {
   vi.stubGlobal('fetch', async (path: string) => new Response(read(path)));
 });
+
+/** 只接那句話和動畫的假 Out：set 改值、tick 走一格 */
+function play(def: CellDef<any>) {
+  const values: Record<string, any> = Object.fromEntries(Object.entries(def.params).map(([k, p]: any) => [k, p.kind === 'call' ? 0 : p.value]));
+  const seen = { say: null as string | null, label: '' };
+  let step: (dt: number) => unknown = () => {};
+  let update: (v: any, changed: string[]) => unknown = () => {};
+  const set = (name: string, value: any) => {
+    values[name] = value;
+    return update({ ...values }, [name]);
+  };
+  const stage = { width: 800, canvas: { style: {} }, tap() {}, set label(s: string) { seen.label = s; } };
+  update = def.run({ values, reduced: true, thumb: false, signal: {}, set, say: (m: string | null) => (seen.say = m), canvas: () => stage, loop: (f: any) => (step = f) } as any) as any;
+  return { seen, set, tick: () => step(1 / 60) };
+}
 
 describe('01 斷詞', () => {
   const twister = '吃葡萄不吐葡萄皮，不吃葡萄倒吐葡萄皮';
@@ -53,6 +70,30 @@ describe('02 bigram', () => {
     let grass = 0;
     for (let i = 0; i < 10000; i++) if (land(row, (i + 0.5) / 10000).char === '草') grass++;
     expect(grass / 10000).toBeCloseTo(1 / 3, 3);
+  });
+  it('寫滿 60 個字，整首都排得進畫面', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const rng = createRng(`poem-${seed}`);
+      const poem = ['春'];
+      while (poem.length <= 60) poem.push(land(table.get(poem.at(-1)!)!, rng.next()).char);
+      // 桌機、小筆電、手機留給詩的地方
+      for (const [w, space, narrow] of [[847, 224, false], [836, 154, false], [600, 154, false], [358, 200, true], [358, 150, true]] as const) {
+        const { lines, lineH, stride } = layPoem(poem, w, space, narrow);
+        expect(lines.flat()).toEqual(poem);
+        expect(lines.length * lineH).toBeLessThanOrEqual(space);
+        expect(Math.max(...lines.map((l) => l.length)) * stride).toBeLessThanOrEqual(w);
+      }
+    }
+  });
+  it('寫滿了再按抽籤，會說寫滿了；拖回去就不說了', () => {
+    const { seen, set, tick } = play(nextToken);
+    set('n', 60);
+    while (tick() !== false);
+    expect(seen.say).toMatch(/^遠遠看像詩/);
+    set('pull', 1);
+    expect(seen.say).toMatch(/^寫滿 60 個字了/);
+    set('n', 59);
+    expect(seen.say).toMatch(/^遠遠看像詩/);
   });
 });
 
@@ -94,6 +135,16 @@ describe('05 背詩', () => {
     expect(source.slice(11)).toEqual([-1, -1, -1]);
     expect(share).toBeCloseTo(10 / 13, 6);
     expect(findCopies([...'明月光花']).share).toBe(0);
+  });
+  it('接縫那個字算在它自己那一首：「欲飲琵琶」整句是王翰，不是王之渙的「欲窮千里目」', () => {
+    const who = (s: string) => [...s].map((_, i) => findCopies([...s]).source[i]).map((k) => (k < 0 ? '' : POEMS[k].join('')));
+    const [a, b] = ['黃河入海流。', '欲飲琵琶馬上催。'];
+    expect(who(a + b)).toEqual([...[...a].map(() => '王之渙登鸛雀樓'), ...[...b].map(() => '王翰涼州詞')]);
+    // 前一首的下一行剛好也是「人」開頭；「還。兩岸」剛好也有。只多對上一個字，不算抄
+    expect(who('雲深不知處。\n人蹤滅。').slice(7)).toEqual(['', '', '', '']);
+    expect(who('人未還。兩岸猿聲啼不住').slice(0, 4)).toEqual(['', '', '', '']);
+    // 寫到一半就停的最後一句還是抄的
+    expect(who('更上一層樓。\n紅').at(-1)).toBe('王維相思');
   });
   it('訓練越久抄越多，溫度拉高就不抄了', async () => {
     const mean = (gpt: GPT, t: number) => [0, 1, 2].reduce((s, seed) => s + findCopies(write(gpt, seed, t)).share / 3, 0);
@@ -172,8 +223,15 @@ describe('08 DPO', () => {
     }
     seen.flat().forEach((v, i) => expect(v).toBeCloseTo(TORCH[i], 3));
   });
-  it('起點：10×10 全對', () => {
-    for (const [a, b] of [[0, 0], [3, 4], [9, 9], [7, 8]]) expect(answer(gpt, a, b)).toBe(String(a + b));
+  it('起點那張考卷是真的：100 題全對', () => {
+    expect(PAIRS.map(([a, b]) => answer(gpt, a, b))).toEqual(fresh(prefsOf('right, wrong')).said);
     expect(ADDER.vocab).toBe(344);
+  });
+  it('還在訓練就不下結論；換一批答案，圖和話一起從頭來', async () => {
+    const { seen, set } = play(dpoCell);
+    set('steps', 60);
+    await vi.waitFor(() => expect(seen.say).toMatch(/^正在訓練/));
+    set('order', 'wrong, right');
+    await vi.waitFor(() => expect(seen).toEqual({ say: expect.stringMatching(/^正在訓練/), label: expect.stringMatching(/^訓練 0 步。評過的 8 題有 0 題/) }));
   });
 });

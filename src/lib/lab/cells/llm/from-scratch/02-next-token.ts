@@ -57,40 +57,52 @@ const glyphOf = (c: string) => (c === '\n' ? '↵' : c);
 /** 轉輪多長：最窄的那段也要放得下一個字 */
 export const wheelLength = (row: Next[], w: number) => Math.max(w, 44 / Math.min(...row.map((r) => r.p)));
 
-export function draw(ctx: Ctx, w: number, h: number, { poem, row, at, lit, spinning }: View) {
-  const narrow = w < 600;
-  const reelH = narrow ? 104 : 132;
-  const reelY = h - reelH - (narrow ? 24 : 28);
-  const mid = w / 2;
+/** 字少就印大一點，寫多了才縮 */
+const SIZES = { wide: [70, 52, 40, 34, 30, 27, 25, 22], narrow: [46, 36, 28, 23, 20, 18] };
 
-  /* ---------- 上面：寫到現在的詩。模型看得到的只有最後一個字 ---------- */
-  const space = reelY - 26;
-  const lay = (size: number) => {
+export interface Sheet {
+  size: number;
+  stride: number;
+  lineH: number;
+  lines: string[][];
+}
+/** 把詩排進 w × space，整首都要看得到：照 ↵ 換行，縮到最小還是放不下，↵ 就接著印、不另起一行 */
+export function layPoem(poem: string[], w: number, space: number, narrow: boolean): Sheet {
+  const lay = (size: number, breaks: boolean): Sheet => {
     const stride = size * 1.1;
-    const lineH = size * 1.42;
-    const per = Math.floor((w - 4) / stride) - 1; // 留一格給不能放行首的標點
+    const per = Math.floor((w - 4) / stride) - 2; // 留兩格給不能放行首的「。↵」
     const lines: string[][] = [[]];
     for (const c of poem) {
       if (lines.at(-1)!.length >= per && !'，。？\n'.includes(c)) lines.push([]);
       lines.at(-1)!.push(c);
-      if (c === '\n') lines.push([]);
+      if (c === '\n' && breaks) lines.push([]);
     }
     if (!lines.at(-1)!.length) lines.pop();
-    return { size, stride, lineH, lines, room: Math.max(1, Math.floor(space / lineH)) };
+    return { size, stride, lineH: size * 1.38, lines };
   };
-  // 字少就印大一點，寫多了才縮；再多就往上捲
-  const sizes = narrow ? [46, 36, 28] : [70, 52, 38];
-  const fits = sizes.map(lay);
-  const { size, stride, lineH, lines, room } = fits.find((f) => f.lines.length <= f.room) ?? fits.at(-1)!;
-  const seen = lines.slice(-room);
+  const sizes = SIZES[narrow ? 'narrow' : 'wide'];
+  const tries = [true, false].flatMap((breaks) => sizes.map((size) => lay(size, breaks)));
+  return tries.find((t) => t.lines.length * t.lineH <= space) ?? tries.at(-1)!;
+}
+
+export function draw(ctx: Ctx, w: number, h: number, { poem, row, at, lit, spinning }: View) {
+  const narrow = w < 600;
+  // 一開始看轉輪，寫長了改看詩：轉輪慢慢讓位
+  const long = clamp((poem.length - 12) / 24, 0, 1);
+  const reelH = narrow ? 104 - 30 * long : 132 - 66 * long;
+  const reelY = h - reelH - (narrow ? 24 : 28);
+  const mid = w / 2;
+
+  /* ---------- 上面：寫到現在的詩。模型看得到的只有最後一個字 ---------- */
+  const { size, stride, lineH, lines } = layPoem(poem, w, reelY - 22, narrow);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   let tail = { x: 0, y: 0 };
-  seen.forEach((line, r) =>
+  lines.forEach((line, r) =>
     line.forEach((c, i) => {
       const x = (i + 0.5) * stride;
       const y = (r + 0.5) * lineH;
-      const last = r === seen.length - 1 && i === line.length - 1;
+      const last = r === lines.length - 1 && i === line.length - 1;
       if (last) {
         tail = { x, y };
         ctx.fillStyle = INK.white;
@@ -157,11 +169,11 @@ export default defineCell({
   ask: '只記得前一個字，寫得出詩嗎？',
   invite: '按 `torch.multinomial`，轉到哪個字就接哪個字。',
   code: `
-    start = torch.tensor([[stoi["[[start]]"]]])
+    idx = torch.tensor([[stoi["[[start]]"]]])
     for _ in range([[n]]):                           # 寫幾個字
         logits, _ = self(idx)
         probs = F.softmax(logits[:, -1, :], dim=-1)  # 只看最後一個字
-        idx = torch.cat([idx, [[pull|torch.multinomial(probs, 1)]]], dim=1)
+        idx = torch.cat([idx, [[pull|torch.multinomial(probs, 1)]] ], dim=1)
     print(decode(idx[0].tolist()))
   `,
   params: {
@@ -183,11 +195,14 @@ export default defineCell({
     let spin: { from: number; to: number; t: number; dur: number; rest: number } | null = null;
     let last: Next | null = null;
     let want = 0;
+    /** 寫滿了還在按 */
+    let over = false;
     const stage = out.canvas({ height: (w) => (w < 600 ? [270, 330] : [270, 340]), label: '接到現在的字，和下一個字的轉輪' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const report = () => {
       const poem = view.poem;
       stage.label = `寫到現在：${poem.join('').replace(/\n/g, '，換行，')}。下一個字可能是 ${view.row.map((r) => `${glyphOf(r.char)} ${Math.round(r.p * 100)}%`).join('、')}`;
+      if (over && poem.length > FULL) return out.say(`寫滿 ${FULL} 個字了。把 \`range\` 拖回 0 再來一首。`);
       if (poem.length < 2 || !last) return out.say(null);
       const before = glyphOf(poem.at(-2)!);
       if (poem.length > 16) out.say('遠遠看像詩，唸起來狗屁不通。它每一步都忘了前面寫過什麼。');
@@ -242,17 +257,20 @@ export default defineCell({
       spin = null;
       take(under());
     });
-    stage.tap(() => out.set('n', want + 1));
+    stage.tap(() => {
+      if (want < FULL) return out.set('n', want + 1);
+      over = true;
+      report();
+    });
     stage.canvas.style.cursor = 'pointer';
 
     return ({ start, n, pull }, changed) => {
       const row = TABLE.get(start);
       if (!row) throw new PyError('KeyError', `'${start}'`, 'stoi', `它只讀過 25 首唐詩，裡面沒有「${start}」，連編號都查不到。`);
-      if (changed.includes('pull') && pull > 0) {
-        // 程式碼上的數字跟著抽過的次數走，印出來的永遠是這幾行算的
-        if (want >= FULL) out.say(`寫滿 ${FULL} 個字了。把 range 拖回 0 再來一首。`);
-        else if (changed.length === 1) return out.set('n', want + 1);
-      }
+      const pulled = changed.includes('pull') && pull > 0;
+      // 程式碼上的數字跟著抽過的次數走，印出來的永遠是這幾行算的
+      if (pulled && want < FULL && changed.length === 1) return out.set('n', want + 1);
+      over = pulled && n >= FULL;
       if (start !== view.poem[0] || n + 1 < view.poem.length) {
         spin = null;
         view.spinning = false;
