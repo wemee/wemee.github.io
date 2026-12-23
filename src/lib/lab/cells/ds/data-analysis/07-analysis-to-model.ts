@@ -2,7 +2,7 @@ import { clamp, damp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
 import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
-import { num } from '@/lib/lab/live/params';
+import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { describe, familySize, MEDIAN_AGE, PEOPLE, type Passenger } from '@/lib/lab/titanic';
 
@@ -179,7 +179,7 @@ const NAMES = ['pclass', 'sex', 'age', 'fare', 'family'] as const;
 
 export default defineCell({
   ask: '換成你上船，模型給你幾成？',
-  invite: '把 `sex=0` 拖成 1，其他一個字都不改。',
+  invite: '點一下 `sex=0`，讓它變成 1，其他一個字都不改。',
   code: `
     df["sex"] = df["sex"].map({"male": 0, "female": 1})
     model.fit(X_train, y_train)  # 邏輯迴歸，看過 712 個人
@@ -188,19 +188,19 @@ export default defineCell({
   `,
   params: {
     pclass: num(3, { min: 1, max: 3, label: '艙等' }),
-    sex: num(0, { min: 0, max: 1, label: '性別，0 是男、1 是女' }),
+    sex: pick('0', ['0', '1'], { label: '性別，0 是男、1 是女' }),
     age: num(28, { min: 0, max: 80, label: '年齡' }),
     fare: num(8, { values: FARES, label: '票價，英鎊' }),
     family: num(1, { min: 1, max: 11, label: '同行的家人，含自己' }),
   },
   height: 420,
-  demo: [{ set: 'sex', to: 1, ms: 500, hold: 2400 }],
+  demo: [{ set: 'sex', to: '1', ms: 500, hold: 2400 }],
   note: '係數就是 notebook 那個模型學到的。全船照模型給的機率由低排到高，亮著的是真的活下來的人。箭頭從平均的乘客出發，換欄位的先後會影響每一段的長短。點一個人，就變成他。',
   leaves: '五個欄位，八成準。可是這五個，真的都有用嗎？',
 
   run(out) {
     const crowd = PEOPLE.map(actor);
-    const x0 = NAMES.map((n) => out.values[n]);
+    const x0 = NAMES.map((n) => Number(out.values[n]));
     const view: View = { crowd, x: x0, at: predict(x0), steps: steps(x0), pick: null, hot: -1 };
     let size = '';
     let became: Passenger | null = null;
@@ -238,7 +238,7 @@ export default defineCell({
       if (!hit) return;
       became = hit.p;
       const next = row(hit.p);
-      NAMES.forEach((n, i) => out.set(n, next[i]));
+      NAMES.forEach((n, i) => out.set(n, n === 'sex' ? (next[i] ? '1' : '0') : next[i]));
       tell([]);
     });
 
@@ -253,7 +253,7 @@ export default defineCell({
     };
 
     return (v, changed) => {
-      const next = NAMES.map((n) => v[n]);
+      const next = NAMES.map((n) => Number(v[n]));
       if (became && row(became).some((r, i) => Math.abs(r - next[i]) > 5.1)) became = null;
       before = predict(view.x);
       view.x = next;

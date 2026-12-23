@@ -91,7 +91,7 @@ const split = (w: number, h: number) => {
   const wide = w >= 640;
   return wide
     ? { wide, crowd: [0, 46, w * 0.43, h - 46], plot: [w * 0.47, 0, w * 0.53, h] }
-    : { wide, crowd: [0, 24, w, h * 0.4 - 24], plot: [0, h * 0.4 + 8, w, h * 0.6 - 8] };
+    : { wide, crowd: [0, 24, w, h * 0.4 - 24], plot: [16, h * 0.4 + 8, w - 16, h * 0.6 - 8] };
 };
 
 export function arrange(v: View, w: number, h: number) {
@@ -191,8 +191,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = INK.blue;
   const as = v.pile.filter((g) => Math.abs(g) >= Math.abs(v.real) - 1e-9).length;
   const luck = v.pile.length ? [`純靠運氣，發了 ${v.pile.length} 輪`, `差得一樣多的有 ${as} 輪`] : ['純靠運氣，還沒發過'];
-  luck.forEach((s, k) => ctx.fillText(s, px, py + (wide ? 18 : 13) + k * (wide ? 20 : 17)));
-  const taken = px + Math.max(...luck.map((s) => ctx.measureText(s).width)) + 14;
+  const lx = wide ? px : 0;
+  luck.forEach((s, k) => ctx.fillText(s, lx, py + (wide ? 18 : 13) + k * (wide ? 20 : 17)));
+  const taken = lx + Math.max(...luck.map((s) => ctx.measureText(s).width)) + 14;
   if (Number.isFinite(v.real)) {
     const x = ax.px(v.real);
     ctx.strokeStyle = INK.white;

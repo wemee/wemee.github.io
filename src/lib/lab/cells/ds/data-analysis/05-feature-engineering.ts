@@ -317,7 +317,7 @@ export default defineCell({
       stage.label = `家庭人數 ${lo} 到 ${hi}：圈起來 ${yes.n} 人，其他 ${no.n} 人，相關係數 ${signed(c)}`;
       if (!yes.n) out.say(`${lo} 到 ${hi} 之間一個人都沒有，整欄都是 \`False\`。`);
       else if (!no.n) out.say('全圈進來了，整欄都是 `True`，等於什麼都沒說。');
-      else if (parch && only.join() === '2,3,4') out.say('0.58 比 0.29，相關係數從 0.02 變成 0.28。這一欄沒有錯，只是它不是一條直線。');
+      else if (parch && only.join() === '2,3,4') out.say('相關係數從 0.02 變成 0.28。這一欄沒有錯，只是它不是一條直線。');
       else if (parch && only.join() === '1') out.say('獨自上船的 0.30，有伴的 0.51。這就是 notebook 裡的 `is_alone`。');
       else if (!parch) out.say(`只算手足和配偶，圈起來是 ${signed(c)}。最多也只圈得到 0.18，要兩欄加起來才行。`);
       else out.say(`圈起來的 ${yes.rate.toFixed(2)}，其他人 ${no.rate.toFixed(2)}。能不能圈得差更多？`);

@@ -115,8 +115,8 @@ export default defineCell({
   ask: '重要度第一名的欄位，拿掉會怎樣？',
   invite: '森林說票價最重要。點一下 `"fare"`，把它拿掉。',
   code: `
-    feats = [[[pclass|"pclass",]] [[sex|"sex",]] [[age|"age",]] [[fare|"fare",]] [[family|"family_size"]] ]
     model = RandomForestClassifier(n_estimators=200, random_state=42)
+    feats = [[[pclass|"pclass",]] [[sex|"sex",]] [[age|"age",]] [[fare|"fare",]] [[family|"family_size"]] ]
     pred = cross_val_predict(model, d[feats], d["survived"], cv=5)
     print("猜對", (pred == d["survived"]).sum(), "人")
   `,

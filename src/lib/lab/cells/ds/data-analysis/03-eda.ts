@@ -139,7 +139,7 @@ export default defineCell({
   invite: '點一下灰掉的那段 columns，把每一群人再照艙等分開。',
   code: `
     pivot = df.pivot_table(values="survived", index="[[index]]", [[cols|columns="class",]]
-                           observed=True, aggfunc="mean")
+        observed=True, aggfunc="mean")
     print(pivot.round(2))
   `,
   params: {

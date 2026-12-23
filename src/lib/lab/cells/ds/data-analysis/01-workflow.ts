@@ -94,20 +94,26 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     const text = `你猜 ${Math.round(guess * 100)}%`;
     const tw = ctx.measureText(text).width;
     ctx.textBaseline = 'middle';
-    const right = gx + 20 + tw < w && (gx > tx || gx + 20 + tw < tx - 4);
-    ctx.fillText(text, right ? gx + 18 : gx - 18 - tw, y);
+    const left = gx - 18 - tw;
+    const right = left < 0 || (gx + 20 + tw < w && (gx > tx || gx + 20 + tw < tx - 4));
+    if (left < 0) {
+      ctx.fillStyle = INK.bg;
+      ctx.fillRect(gx + 14, y - 9, tw + 8, 18);
+      ctx.fillStyle = INK.cyan;
+    }
+    ctx.fillText(text, right ? gx + 18 : left, y);
   }
   if (v.pick) nameTag(ctx, w, h, v.pick, describe(v.pick.p).slice(0, told > 0.5 ? 3 : 2));
 }
 
 export default defineCell({
-  ask: '鐵達尼號上 891 個人，幾成活了下來？',
-  invite: '先拖 `guess` 猜一個數字，再按那行 `print` 對答案。',
+  ask: '鐵達尼號上 891 人，幾成活了下來？',
+  invite: '先拖 `guess` 猜一個數字，再按 `mean()` 對答案。',
   code: `
-    df = sns.load_dataset("titanic")  # 一列就是一位乘客
     guess = [[guess]]  # 先猜：活下來的人佔幾成？
 
-    [[check|print(f"整體生還率:{df['survived'].mean():.1%}")]]
+    df = sns.load_dataset("titanic")
+    print(f"整體生還率:{[[check|df['survived'].mean()]]:.1%}")
     print(f"總人數:{len(df)},生還:{df['survived'].sum()} 人")
   `,
   params: {
