@@ -1,0 +1,65 @@
+---
+/** 牆上的配電盤：電流表、總開關、「全部打開」。超過 15 安培就跳。接線在 room.ts */
+import PushButton from '@/components/physics/PushButton.astro';
+
+const FULL = 20;
+const LIMIT = 15;
+const point = (amps: number, r: number) => {
+  const a = ((-60 + (amps / FULL) * 120 - 90) * Math.PI) / 180;
+  return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
+};
+---
+<section class="board" aria-label="配電盤">
+  <div class="meter">
+    <svg viewBox="-92 -106 184 104" role="img" aria-label="電流表" id="ph-amps">
+      <rect x="-92" y="-106" width="184" height="104" rx="6" fill="#26251f" />
+      <rect x="-85" y="-99" width="170" height="90" rx="3" fill="#fbf6e6" />
+      <path d={`M${point(LIMIT, 70)}A70 70 0 0 1 ${point(FULL, 70)}`} fill="none" stroke="#d32c1a" stroke-width="9" />
+      <path d={`M${point(0, 75)}A75 75 0 0 1 ${point(FULL, 75)}`} fill="none" stroke="#26251f" stroke-width="1.6" />
+      {Array.from({ length: 21 }, (_, i) => <path d={`M${point(i, 75)}L${point(i, i % 5 ? 70 : 65)}`} stroke="#26251f" stroke-width={i % 5 ? 1.1 : 2.2} />)}
+      {[0, 5, 10, 15, 20].map((n) => { const [x, y] = point(n, 85).split(' '); return <text x={x} y={y} class="ph-num">{n}</text>; })}
+      <text x="0" y="-46" class="unit">安培</text>
+      <g class="needle"><path d="M0 -4V-76" stroke="#26251f" stroke-width="2" /></g>
+      <path d="M-17 -9A17 17 0 0 1 17 -9Z" fill="#26251f" />
+    </svg>
+  </div>
+  <div class="row">
+    <button type="button" class="lever" role="switch" id="ph-main" aria-checked="true" aria-label="總開關">
+      <svg viewBox="-34 -58 68 116" aria-hidden="true">
+        <rect x="-30" y="-54" width="60" height="108" rx="5" fill="#3a382f" /><path d="M-26 -52.6H26" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" />
+        <rect x="-22" y="-45" width="12" height="16" fill="#b98a54" /><rect x="10" y="-45" width="12" height="16" fill="#b98a54" />
+        <rect x="-22" y="29" width="12" height="16" fill="#6d5234" /><rect x="10" y="29" width="12" height="16" fill="#6d5234" />
+        <circle r="7" cx="-16" fill="#8a6237" /><circle r="7" cx="16" fill="#8a6237" />
+        <g class="blade">
+          <rect x="-19.5" y="-40" width="7" height="40" fill="#e0b27a" /><rect x="12.5" y="-40" width="7" height="40" fill="#e0b27a" />
+          <rect x="-27" y="-51" width="54" height="15" rx="6" fill="#d32c1a" /><path d="M-21 -47.4H21" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round" />
+        </g>
+      </svg>
+      <span class="ph-engraved">總開關</span>
+    </button>
+    <PushButton id="ph-all">{'全部\n打開'}</PushButton>
+  </div>
+</section>
+
+<style>
+  .board { display: grid; gap: 14px; justify-items: center; align-content: center; padding: 14px; background: var(--ph-grain), #8b9a8d; border-radius: 6px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), inset 0 -3px 0 rgb(0 0 0 / 0.3), 3px 5px 0 rgb(0 0 0 / 0.2); }
+  .meter { width: 100%; }
+  .meter svg { width: 100%; }
+  text { fill: #26251f; font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .unit { font-size: 11px; font-weight: 500; font-family: var(--shell-sans); }
+  .needle { transform: rotate(calc(-60deg + var(--amps, 0) * 6deg)); }
+  .row { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+  .lever { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+  .lever svg { width: 62px; height: 106px; overflow: visible; }
+  .blade { transition: transform 0.16s cubic-bezier(0.5, 0, 0.3, 1.4); }
+  [aria-checked='false'] .blade { transform: scaleY(-1); }
+  .lever:hover .blade rect:nth-child(3) { fill: var(--shell-hover); }
+  .row :global(.ph-key) { min-width: 4.4em; padding-inline: 10px; line-height: 1.35; white-space: pre-line; }
+  .lever span { white-space: nowrap; }
+  @media (max-width: 960px) {
+    .board { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding: 12px 14px; }
+    .row { width: auto; }
+    .lever svg { width: 44px; height: 75px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .blade { transition: none; } }
+</style>

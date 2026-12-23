@@ -1,0 +1,57 @@
+---
+/** 通往戶外的門：外面是電波區的那座山 */
+import { workById } from '@/data/works';
+const rf = workById('rf')!;
+---
+<li class="door">
+  <a href={rf.href}>
+    <span class="way" aria-hidden="true">
+    <span class="sign">往山上</span>
+    <span class="frame">
+      <svg viewBox="0 0 230 470" preserveAspectRatio="xMidYMax slice">
+        <rect width="230" height="470" fill="#f6e3b8" /><rect width="230" height="200" fill="#a9d3dc" /><rect y="120" width="230" height="90" fill="#d3e2cf" />
+        <circle cx="172" cy="112" r="27" fill="#fff6d6" />
+        <path d="M0 214L38 168L66 190L112 118L148 164L176 142L230 206V470H0Z" fill="#7fa0a3" />
+        <path d="M112 118L94 146L106 142L114 156L124 138L136 149Z" fill="#eef3ea" />
+        <path d="M0 262L46 218L92 248L140 206L194 250L230 226V470H0Z" fill="#5d8a5f" />
+        <g fill="none" stroke="#f6f0d8" stroke-opacity=".5" stroke-width="1.4">
+          <path d="M0 282Q46 236 92 266T194 268T230 246" /><path d="M0 302Q46 258 92 286T194 288T230 268" /><path d="M0 324Q46 282 92 308T194 312T230 292" /><path d="M0 348Q46 310 92 332T194 338T230 318" />
+        </g>
+        <path d="M0 372Q70 330 140 356T230 344V470H0Z" fill="#3f6b47" />
+        <path d="M96 470Q128 420 104 390T132 352Q142 338 136 316" fill="none" stroke="#e8d5a4" stroke-width="9" stroke-linecap="round" />
+        <g transform="translate(140 206)">
+          <path d="M-9 4L0 -40L9 4M-6 -10H6M-4 -22H4" fill="none" stroke="#26251f" stroke-width="2.6" stroke-linejoin="round" /><circle cy="-42" r="4" fill="#e8641b" />
+          <g class="waves" fill="none" stroke="#e8641b" stroke-width="3.4" stroke-linecap="round"><path d="M12 -51A14 14 0 0 1 12 -33" /><path d="M20 -58A25 25 0 0 1 20 -26" /><path d="M-12 -51A14 14 0 0 0 -12 -33" /><path d="M-20 -58A25 25 0 0 0 -20 -26" /></g>
+        </g>
+        <path d="M150 390l22 -34 22 34z" fill="#e8641b" /><path d="M172 356l8 34h-16z" fill="#8f3a0c" />
+      </svg>
+      <span class="leaf"><i class="glass"></i><i class="bar"></i></span>
+    </span>
+    <span class="light"></span>
+    </span>
+    <span class="tag"><strong>{rf.title}</strong><small>{rf.blurb}</small></span>
+  </a>
+</li>
+
+<style>
+  .door, a { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  a { position: relative; justify-items: center; color: var(--ph-ink); text-decoration: none; }
+  .way { position: relative; display: grid; justify-items: center; align-self: end; }
+  .sign { margin-bottom: 12px; padding: 5px 16px 6px; border: 2.5px solid #12492c; background: #1d8a4f; color: #fff; font: 700 17px/1.3 var(--ph-tape); letter-spacing: 0.16em; text-indent: 0.16em; box-shadow: 0 0 22px 2px #35d07f88; }
+  .frame { position: relative; width: calc(230 * var(--u)); height: calc(470 * var(--u)); border: calc(10 * var(--u)) solid #e9e2cf; border-bottom: 0; background: #26251f; box-shadow: 0 0 0 2px #26251f, 0 0 60px 8px #fff3cf66; perspective: 900px; overflow: hidden; }
+  svg { width: 100%; height: 100%; }
+  .leaf { position: absolute; inset: 0; background: linear-gradient(90deg, #c9582c, #b24a22); transform-origin: 0 50%; transform: rotateY(-58deg); transition: transform 0.5s cubic-bezier(0.3, 1.2, 0.5, 1); box-shadow: inset -4px 0 0 #7c2f12; }
+  .glass { position: absolute; inset: 9% 24% 52%; background: #a9d3dc; border: 4px solid #7c2f12; }
+  .bar { position: absolute; left: 10%; right: 8%; top: 58%; height: 13px; border-radius: 7px; background: linear-gradient(#f4efe2, #98937f); box-shadow: 0 4px 0 rgb(0 0 0 / 0.3); }
+  a:hover .leaf, a:focus-visible .leaf { transform: rotateY(-84deg); }
+  .waves path { animation: ph-wave 2.4s infinite; opacity: 0; }
+  .waves path:nth-child(even) { animation-delay: 0.35s; }
+  @keyframes ph-wave { 20%, 55% { opacity: 1; } 80%, 100% { opacity: 0; } }
+  /* 外面的光灑在地板上 */
+  .light { position: absolute; z-index: -1; top: 100%; left: -46%; right: -12%; height: 92px; background: linear-gradient(#fff3c9, #fff3c900); clip-path: polygon(34% 0, 88% 0, 100% 100%, 0 100%); opacity: 0.75; }
+  .tag { position: relative; z-index: 1; display: block; width: 100%; max-width: calc(262 * var(--u)); margin-top: 9px; padding: 6px 12px 7px; background: #e8641b; color: #1c1206; box-shadow: 0 -2.5px 0 #8d897d, 0 2.5px 0 #6f6b60, 0 5px 0 rgb(0 0 0 / 0.2); }
+  strong { display: block; font-size: 16px; line-height: 1.4; }
+  small { display: block; font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+  a:hover .tag { background: var(--shell-hover); }
+  @media (prefers-reduced-motion: reduce) { .leaf { transition: none; } .waves path { animation: none; opacity: 1; } }
+</style>
