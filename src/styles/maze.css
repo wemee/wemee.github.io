@@ -1,0 +1,252 @@
+/* 迷宮：整頁是一塊曬著太陽的土。字刻在土上，按鈕是挖出來的槽，水是唯一的冷色。
+   顏色由 lib/maze/soils.ts 決定，換土時 app.ts 會改這幾個變數。 */
+:root {
+  --soil: #db7350;
+  --ink: #3a120b;
+  --paper: #fff3e4;
+  --wet: #2bb3c0;
+  --dug: #a8452f;
+  --on-dug: #fff3e4;
+  --shell-bg: var(--soil);
+  --shell-ink: var(--ink);
+  --shell-accent: var(--ink);
+  --round: 'Chiron GoRound TC', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --pad: clamp(16px, 2.6vw, 40px);
+  --slot: inset 0 4px 0 rgb(0 0 0 / 0.28), inset 3px 0 0 rgb(0 0 0 / 0.12), 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+.yard { position: relative; isolation: isolate; overflow: hidden; background: var(--soil); color: var(--ink); min-height: 100svh; }
+.yard > canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+#ground { z-index: -1; }
+.yard button { -webkit-tap-highlight-color: transparent; }
+
+/* 外殼的 [hidden] 在最低的 @layer，蓋不過下面的 display */
+.yard [hidden] { display: none; }
+
+/* 字已經由 canvas 刻進土裡，這裡只留給選取、搜尋與報讀 */
+.carved { color: transparent; }
+
+/* ── 十塊地 ── */
+.land {
+  --gap: clamp(14px, 1.9vw, 30px);
+  --p: min((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5, (100svh - 376px) / 2);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, max(var(--p), min(150px, 14vw)));
+  justify-content: space-between;
+  align-content: center;
+  gap: 14px var(--gap);
+  min-height: 100svh;
+  padding: 58px var(--pad) 86px;
+  transition: opacity 0.3s 0.35s;
+}
+.yard[data-view='near'] .land { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.12s, visibility 0s 0.12s; }
+.head { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 48px); margin-bottom: 8px; }
+.head h1 span { display: inline-block; }
+.head h1 { font: 900 clamp(52px, 6.6vw, 104px)/1 var(--round); letter-spacing: 0.02em; white-space: nowrap; }
+.head p { padding-bottom: 6px; font-size: 17px; line-height: 1.6; }
+.plot, .big { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='34'%3E%3Cpath d='M13 2C17 9 23 14 23 21a10 10 0 0 1-20 0C3 14 9 9 13 2z' fill='%23fff' stroke='%23221' stroke-width='2.4'/%3E%3Cpath d='M8 21a5 5 0 0 0 5 5' fill='none' stroke='%23221' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 13 32, crosshair; }
+.plot { aspect-ratio: 1; touch-action: manipulation; }
+
+.name { display: block; width: 100%; min-height: 52px; padding: 7px 0 0; border: 0; background: none; text-align: left; line-height: 1.35; }
+.name b {
+  display: block;
+  width: fit-content;
+  margin-left: -3px;
+  padding: 0 3px;
+  background: linear-gradient(var(--brand-yellow), var(--brand-yellow)) 0 50% / 0 100% no-repeat;
+  border-radius: 5px;
+  font: 900 18px/1.4 var(--round);
+  white-space: nowrap;
+  transition: background-size 0.18s;
+}
+.name:hover b, .name:focus-visible b { background-size: 100% 100%; color: var(--brand-ink); }
+.name span { display: flex; justify-content: space-between; gap: 6px; font-size: 13.5px; white-space: nowrap; }
+.name i { min-width: 0; overflow: hidden; font-style: normal; text-overflow: ellipsis; }
+.name output { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.scale { width: min(300px, 24vw); margin-left: auto; padding-bottom: 8px; font-size: 13.5px; }
+#scale { position: relative; height: 12px; margin: 5px 0 20px; border-radius: 6px; background: linear-gradient(90deg, var(--ramp)); box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25), 0 1px 0 rgb(255 255 255 / 0.3); }
+#scale i { position: absolute; top: 14px; font-style: normal; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+#scale i:first-child { transform: none; }
+#scale i:last-child { transform: translateX(-75%); }
+
+/* ── 走近一塊地 ── */
+.near {
+  --big: min(100svh - 52px - 40px, 100vw - 2 * var(--pad) - 410px);
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--big) minmax(0, 480px);
+  gap: clamp(28px, 4.4vw, 80px);
+  align-items: start;
+  min-height: 100svh;
+  padding: 58px var(--pad) 34px;
+}
+.big { aspect-ratio: 1; touch-action: manipulation; -webkit-touch-callout: none; }
+.yard[data-mode='run'] .big { touch-action: none; cursor: default; }
+.side { align-self: center; padding-bottom: 60px; animation: arrive 0.35s 0.45s both; }
+@keyframes arrive { from { opacity: 0; } }
+.side h2 { width: fit-content; font: 900 clamp(34px, 3.5vw, 54px)/1.2 var(--round); white-space: nowrap; }
+.side p { max-width: 27em; font-size: 17px; line-height: 1.65; text-wrap: pretty; }
+.side .algorithm { margin: 2px 0 14px; font-weight: 700; }
+.side p + p { margin-top: 6px; }
+.back { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 8px -10px; padding: 0 12px 0 10px; border: 0; border-radius: 10px; background: none; font-weight: 700; }
+.back:hover { background: var(--brand-yellow); color: var(--brand-ink); }
+
+/* 按鈕：土裡挖出來的槽 */
+.acts button, .games button, .presets button {
+  min-height: 50px;
+  padding: 3px 20px 0;
+  border: 0;
+  border-radius: 13px;
+  background: var(--dug);
+  color: var(--on-dug);
+  font-weight: 700;
+  box-shadow: var(--slot);
+}
+.acts .main, .games button:first-child { background: var(--ink); color: var(--soil); }
+.acts button:hover, .games button:hover, .presets button:hover, .options button:not(:disabled):hover { background: var(--brand-yellow); color: var(--brand-ink); }
+.acts button:active, .games button:active, .presets button:active { transform: translateY(1px); }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+
+/* 十種排在一把尺上，水滴是現在這一種 */
+.rulers { margin: 14px 0 0; font-size: 15px; }
+.rulers div { display: grid; grid-template-columns: 5.4em 1fr; align-items: center; min-height: 34px; }
+.rulers dd { display: grid; grid-template-columns: 1fr 5.6em; align-items: center; gap: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 8px; margin: 0 8px; border-radius: 4px; background: var(--dug); box-shadow: var(--slot); }
+.track i { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: var(--ink); }
+.track b { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px; border: 3px solid var(--ink); border-radius: 50%; background: var(--wet); transition: left 0.4s; }
+
+input[type='range'] { appearance: none; height: 44px; margin: 0; background: none; cursor: grab; }
+input[type='range']:active { cursor: grabbing; }
+input[type='range']::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: var(--dug); box-shadow: var(--slot); }
+input[type='range']::-moz-range-track { height: 14px; border-radius: 7px; background: var(--dug); box-shadow: var(--slot); }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -7px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+input[type='range']::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 28px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+input[type='range']:hover::-webkit-slider-thumb { background: var(--brand-yellow); }
+input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
+
+.mood { margin-top: 12px; }
+.mood input { width: 100%; }
+.mood p { display: flex; justify-content: space-between; max-width: none; margin-top: -6px; font-size: 15px; }
+.mood output { font-weight: 700; }
+.sizes { display: grid; grid-template-columns: auto minmax(90px, 1fr) auto; align-items: center; gap: 4px 14px; font-size: 15px; }
+.sizes output { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.presets { display: flex; gap: 6px; }
+.presets button { min-width: 46px; min-height: 44px; padding: 2px 0 0; border-radius: 11px; }
+.presets [aria-pressed='true'] { background: var(--ink); color: var(--soil); }
+.side .facts { margin-top: 8px; font-size: 14px; line-height: 1.6; }
+
+.mini { display: grid; grid-template-columns: repeat(10, minmax(0, 44px)); margin: 10px 0 0 -4px; }
+.mini button { aspect-ratio: 1; padding: 4px; border: 0; border-radius: 9px; background: none; }
+.mini canvas { width: 100%; height: 100%; border-radius: 3px; image-rendering: auto; }
+.mini button:hover { background: var(--brand-yellow); }
+.mini [aria-current='true'] { background: var(--ink); }
+.yard:not([data-mode='card']) .mini { display: none; }
+
+/* 跑給水追、猜是誰挖的 */
+.race { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; margin-top: 18px; font-weight: 700; line-height: 1.4; }
+.race i { position: relative; height: 14px; border-radius: 7px; background: var(--dug); box-shadow: var(--slot); }
+.race .w { background: linear-gradient(var(--wet), var(--wet)) 0 0 / calc(var(--water, 0) * 100%) 100% no-repeat, var(--dug); }
+/* 水的顏色和槽太接近的土也有，靠一道深色的邊分得出來 */
+.race .w::after { content: ''; position: absolute; inset: 0 auto 0 calc(var(--water, 0) * 100% - 4px); width: 4px; border-radius: 2px; background: var(--ink); }
+.race .y::after { content: ''; position: absolute; top: -4px; left: calc(var(--you, 0) * (100% - 22px)); width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.yard:not([data-mode='card']) .side { align-self: start; padding-top: max(0px, 13vh - 58px); }
+.say { min-height: 3.4em; margin-top: 16px; }
+.say b { font-weight: 900; }
+.pips { display: flex; gap: 6px; }
+.pips li { flex: 1; max-width: 34px; height: 12px; border-radius: 6px; background: var(--dug); box-shadow: var(--slot); }
+.pips .here { background: var(--paper); }
+.pips .ok { background: var(--wet); box-shadow: inset 0 0 0 2.5px var(--ink); }
+.pips .wet { background: var(--ink); }
+.options { display: grid; gap: 10px; margin-top: 20px; }
+.options button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 58px; padding: 6px 20px 2px; border: 0; border-radius: 13px; background: var(--dug); color: var(--on-dug); box-shadow: var(--slot); text-align: left; line-height: 1.3; align-items: center; }
+.options b { font: 900 20px/1.3 var(--round); }
+.options button:disabled { cursor: default; }
+.options .yes { background: var(--ink); color: var(--soil); }
+.options .no { text-decoration: line-through; }
+.options.done button:not(.yes) { opacity: 0.6; }
+
+.strip { position: absolute; inset: auto var(--pad) 18px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
+.strip > * { pointer-events: auto; }
+.games { display: flex; gap: 10px; margin-right: auto; }
+.yard[data-view='near'] .games { visibility: hidden; }
+.soils { display: flex; margin: 0; padding: 0; border: 0; }
+.soils label { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.soils label::before { content: ''; width: 26px; height: 26px; border: 2.5px solid var(--ink); border-radius: 50%; background: linear-gradient(135deg, var(--top) 50%, var(--drop) 50%); transition: transform 0.15s; }
+.soils label:hover::before { transform: scale(1.15); }
+.soils label:has(:checked)::before { outline: 3px solid var(--paper); outline-offset: 2px; }
+.soils label:has(:focus-visible)::before { outline: 3px solid var(--ink); outline-offset: 2px; }
+.soils input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.mute { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.mute:hover { background: var(--brand-yellow); color: var(--brand-ink); }
+.mute .off, .mute[aria-pressed='true'] .on { display: none; }
+.mute[aria-pressed='true'] .off { display: inline; }
+
+/* ── 帳本 ── */
+.ledger { padding: 72px var(--pad) 80px; background: var(--soil); color: var(--ink); }
+.ledger h2 { font: 900 clamp(32px, 3.6vw, 52px)/1.2 var(--round); }
+.ledger p { max-width: 40em; margin-top: 14px; font-size: 17px; text-wrap: pretty; }
+.ledger .scroll { margin: 30px 0 26px; overflow-x: auto; }
+.ledger table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ledger th { font-weight: 400; text-align: left; vertical-align: bottom; }
+.ledger thead th { padding: 0 18px 6px 0; font-size: 15px; font-weight: 700; }
+.ledger thead button { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-align: left; line-height: 1.35; text-decoration: underline 2px dotted; text-underline-offset: 5px; }
+.ledger thead button:hover { background: var(--brand-yellow); color: var(--brand-ink); }
+.ledger [aria-sort='descending'] button::after { content: ' ↓'; }
+.ledger [aria-sort='ascending'] button::after { content: ' ↑'; }
+.ledger tbody th { width: 24%; padding: 9px 18px 9px 0; white-space: nowrap; line-height: 1.4; }
+.ledger tbody b { display: block; font: 900 18px/1.4 var(--round); }
+.ledger tbody th span { font-size: 14px; }
+.ledger td { width: 15.2%; white-space: nowrap; padding: 9px 18px 9px 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.ledger small { margin-left: 3px; font-size: 13px; font-weight: 400; }
+.ledger td::after { content: ''; display: block; height: 8px; margin-top: 5px; border-radius: 4px; background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--v) * 100%) 100% no-repeat, var(--dug); }
+
+/* ── 手機：重新排，不是縮小 ── */
+@media (max-width: 860px) {
+  .land {
+    --gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: 6px var(--gap);
+    padding: 62px var(--pad) 142px;
+  }
+  .head { display: contents; }
+  .head h1 { grid-column: span 2; align-self: center; font-size: min(17.6vw, 150px); line-height: 1.12; }
+  .head h1 span { display: block; width: fit-content; }
+  .head p { grid-column: 1 / -1; order: 1; padding: 8px 0 0; font-size: 16px; }
+  .scale { grid-column: 1 / -1; order: 2; width: 100%; margin: 0; padding: 0; }
+  .name { min-height: 50px; padding-top: 4px; }
+  .name b { font-size: clamp(14px, 3.75vw, 18px); }
+  .name i { display: none; }
+  .name span { font-size: 13px; }
+
+  .near { --big: 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 56px 0 86px; }
+  .big { margin: 0 10px; }
+  .side { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; padding: 0 var(--pad); }
+  .side > * { grid-column: 1 / -1; }
+  .side .back { grid-column: 1; width: 44px; margin: 4px 0 0 -10px; padding: 0 12px; }
+  .side .back span { display: none; }
+  .side h2 { grid-column: 2; align-self: center; }
+  /* 答完就收起沒選的，對錯和「下一題」才留在同一屏 */
+  .options.done button:not(.yes, .no) { display: none; }
+  .options button { min-height: 52px; }
+  .strip { flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  .games { width: 100%; margin: 0; }
+  .games button { flex: 1; padding-inline: 8px; }
+  .yard[data-view='near'] .games { display: none; }
+  .side h2 { font-size: clamp(32px, 9.6vw, 54px); }
+  .yard:not([data-mode='card']) .side { padding-top: 0; }
+  /* 按鈕排在介紹前面，拇指不用捲就按得到 */
+  [data-panel='card'] { display: flex; flex-direction: column; }
+  [data-panel='card'] .acts { order: -1; margin-top: 2px; }
+  .acts button { flex: 1; }
+  /* 欄寬固定，第三欄露一截，才看得出右邊還有 */
+  .ledger .scroll { margin-right: calc(-1 * var(--pad)); }
+  .ledger table { width: 654px; table-layout: fixed; }
+  .ledger tbody th, .ledger thead th:first-child { width: 154px; padding-right: 8px; }
+  .ledger td, .ledger thead th:not(:first-child) { width: 100px; padding-right: 8px; }
+  .sizes { margin-top: 8px; }
+  .mini { grid-template-columns: repeat(5, 1fr); }
+  .mini button { max-width: 72px; }
+}
