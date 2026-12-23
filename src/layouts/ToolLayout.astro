@@ -1,0 +1,73 @@
+---
+/**
+ * 工具頁的骨架，刻意很薄：第一屏整個給工具，h1、承諾、說明、問答都在下面。
+ * 這裡不決定工具長什麼樣子——顏色、字、按鈕各工具自己寫。
+ *
+ *   <ToolLayout workId="qrcode" title="QR Code 工具" description="…" faq={[{ q: '…', a: '…' }]}>
+ *     <QrTool client:load />
+ *     <Fragment slot="about"><h2>…</h2><p>…</p></Fragment>
+ *   </ToolLayout>
+ *
+ * 共用機能（拿檔案、交接、複製、下載、最近用過）在 components/tools/shared/README.md。
+ */
+import '@/styles/themes/tools.css';
+import type { HeadProps } from '@/components/shell/Head.astro';
+import SiteShell from './SiteShell.astro';
+import { workById } from '@/data/works';
+
+interface Props extends Omit<HeadProps, 'articleDate' | 'articleAuthor' | 'articleTags'> {
+  /** works.ts 的 id */
+  workId: string;
+  /** 說明區的 h1，預設是作品名稱。工具畫面裡自己有 <h1> 就傳 false（一頁只能有一個） */
+  heading?: string | false;
+  /** 會連到別人的伺服器（例如地圖圖磚）就一定要改寫這句，把實情講清楚 */
+  promise?: string;
+  /** 純文字。會同時輸出成搜尋引擎看得懂的 FAQPage */
+  faq?: { q: string; a: string }[];
+  comments?: boolean;
+  bodyClass?: string;
+}
+
+const {
+  workId,
+  heading = workById(workId)?.title,
+  promise = '檔案不會離開你的瀏覽器。整個工具都在這一頁裡跑，沒有上傳這一步。',
+  faq = [],
+  bodyClass,
+  themeColor = '#ffffff',
+  jsonLd,
+  ...head
+} = Astro.props;
+
+const faqLd = faq.length > 0 && {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+};
+const schemas = [jsonLd, faqLd].flat().filter((s): s is object => !!s);
+---
+<SiteShell {...head} workId={workId} themeColor={themeColor} bodyClass={['tools', bodyClass].filter(Boolean).join(' ')} jsonLd={schemas.length ? schemas : undefined}>
+  <Fragment slot="head"><slot name="head" /></Fragment>
+
+  <div class="tool-stage" data-tool-stage={workId}><slot /></div>
+
+  <section class="tool-notes">
+    {heading !== false && <h1>{heading}</h1>}
+    <p class="tool-promise">{promise}</p>
+    <slot name="about" />
+    {faq.length > 0 && (
+      <dl>
+        {faq.map(({ q, a }) => <div><dt>{q}</dt><dd>{a}</dd></div>)}
+      </dl>
+    )}
+  </section>
+</SiteShell>
+
+<script>
+  import { sweepHandoff } from '@/lib/tools/handoff';
+  import { touch } from '@/lib/tools/recent';
+
+  touch(document.querySelector<HTMLElement>('[data-tool-stage]')!.dataset.toolStage!);
+  // 別急著清：工具要先領走交給它的檔案
+  setTimeout(sweepHandoff, 5000);
+</script>
