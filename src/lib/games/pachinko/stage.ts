@@ -2,8 +2,8 @@
 import {
   clamp, createLoop, createParticles, createShake, damp, debug, ease, fitCanvas, mountMuteButton, onDrag, reducedMotion,
 } from '@/lib/kit';
-import { INK, THEMES } from './draw/theme';
-import { createPainter, layoutOf, type Anim, type Layout } from './draw/scene';
+import { INK, SMALL, THEMES } from './draw/theme';
+import { createPainter, layoutOf, rapid, type Anim, type Layout } from './draw/scene';
 import { createPaper } from './paper';
 import { digipachi, hanemono, mix } from './index';
 import { createSession, OPENING, type MachineId, type Session, type SessionEvent } from './session';
@@ -43,8 +43,6 @@ export function mountStage(root: HTMLElement) {
   let layout: Layout;
   const anim: Anim = { tulip: 0, attacker: 0, wings: 0, pocket: 0, pulse: 0, shown: 250, still };
   let pops: { x: number; y: number; text: string; t: number }[] = [];
-  /** 最近 250 發，每一發後面進了幾次洞 */
-  let recent: number[] = [];
   let skip: { t: number; shots: number; inserted: number; from: number } | null = null;
   let seen = false;
   let iris = 0;
@@ -85,6 +83,7 @@ export function mountStage(root: HTMLElement) {
       return tell(`大當。大口開了，進去一顆還你 ${digipachi.spec.attackerReward} 顆。${right}`);
     }
     if (s.phase === 'ST') {
+      if (seen && rapid(session) && !right) return tell('劃掉的演完了。後面的還沒演，也早就抽好了。');
       return tell(session.id === 'mix'
         ? `連莊區，只有 ${mix.spec.stSpins} 次機會。${right}`
         : `連莊區，${digipachi.spec.stSpins} 轉裡再中一次就繼續。${right}`);
@@ -105,15 +104,11 @@ export function mountStage(root: HTMLElement) {
     const quiet = clock === 0;
     switch (event.type) {
       case 'fire':
-        // 往右打的那些不算準頭
-        if (session?.core.state.phase === 'NORMAL') recent.push(0);
-        if (recent.length > 250) recent.shift();
         if (!quiet) sfx.fire();
         break;
       case 'pay': {
         const { port, x, y } = event;
         if (port === 'start' || port === 'chucker') {
-          if (recent.length) recent[recent.length - 1]++;
           anim.pocket = 1;
           if (!quiet) sfx.pocket();
         }
@@ -134,7 +129,7 @@ export function mountStage(root: HTMLElement) {
         if (beat.stop !== undefined) sfx.stop(beat.stop);
         if (beat.hit === 'reach') {
           sfx.reach();
-          see.classList.add('call');
+          if (!seen) see.classList.add('call');
         }
         if (beat.hit === 'drum') {
           sfx.drum();
@@ -198,7 +193,6 @@ export function mountStage(root: HTMLElement) {
 
   const sit = (id: MachineId) => {
     clock = 0;
-    recent = [];
     pops = [];
     skip = null;
     line = '';
@@ -222,7 +216,6 @@ export function mountStage(root: HTMLElement) {
   const takeOver = (text = '銅板掉出來了。換你打：250 顆，1,000 圓。') => {
     if (owned) return;
     owned = true;
-    recent = [];
     session.takeOver();
     anim.shown = session.core.state.balls;
     tell(text, 4.5);
@@ -370,7 +363,7 @@ export function mountStage(root: HTMLElement) {
     g.restore();
   };
   const word = (g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, fill: string) => {
-    g.font = `${size}px 'Pachinko', 'PingFang TC', sans-serif`;
+    g.font = `${size}px ${SMALL}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -431,7 +424,8 @@ export function mountStage(root: HTMLElement) {
     put('yen', num(yen));
     meter('yen').toggleAttribute('data-down', yen < 0);
     // 不到八十發量不出東西，先不要騙人
-    put('rate', recent.length < 80 ? '--' : ((recent.reduce((a, b) => a + b, 0) / recent.length) * 250).toFixed(0));
+    const { aims } = session;
+    put('rate', aims.length < 80 ? '--' : ((aims.reduce((a, b) => a + b, 0) / aims.length) * 250).toFixed(0));
     const empty = owned && session.broke;
     const label = empty ? '再投 1,000\u00a0圓' : '快轉到中';
     if (go.textContent !== label) go.textContent = label;
@@ -460,7 +454,8 @@ export function mountStage(root: HTMLElement) {
       anim.attacker = damp(anim.attacker, Number(open.attacker ?? false), 14, dt);
       anim.wings = damp(anim.wings, Number(open.wings ?? false), 24, dt);
       anim.pocket = Math.max(0, anim.pocket - dt * 2.2);
-      anim.pulse = Math.max(0, anim.pulse - dt * 0.9);
+      // 連莊區一秒抽三張多，訊號要跑快一點，才趕得上下一張
+      anim.pulse = Math.max(0, anim.pulse - dt * (rapid(session) ? 3.6 : 0.9));
       const { balls } = session.core.state;
       anim.shown = Math.abs(balls - anim.shown) < 0.6 ? balls : damp(anim.shown, balls, 9, dt);
       for (const p of pops) p.t += dt;
@@ -496,7 +491,7 @@ export function mountStage(root: HTMLElement) {
     },
   });
 
-  document.fonts.load("20px 'Pachinko'", '柏財神到').finally(() => {
+  Promise.all([document.fonts.load("20px 'Pachinko'", '財神到'), document.fonts.load("20px 'Pachinko Small'", '進')]).finally(() => {
     fonts.ready = true;
     loop.step(0);
   });

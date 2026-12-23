@@ -14,18 +14,16 @@ const { x: X, y: Y, w: W, h: H } = SCREEN;
 const CXS = X + W / 2;
 const DIGIT = ['#ff4a35', '#1d6fd1', '#ff4a35', '#1d6fd1', '#ff4a35', '#1d6fd1', '#ff4a35', '#ffb700', '#ff4a35', '#1d6fd1'];
 
-/** 盤面座標裡小於這個字級，就不用招牌字 */
-const BIG = 30;
-
+/** 特粗的招牌字只給機台名和大數字，國字用它會糊成一塊 */
 export function text(
   g: G, s: string, x: number, y: number, size: number,
-  { fill = '#fff', stroke = INK, width = size * 0.22, align = 'center' as CanvasTextAlign, rotate = 0, scale = 1 } = {},
+  { font = SMALL, fill = '#fff', stroke = INK, width = size * 0.22, align = 'center' as CanvasTextAlign, rotate = 0, scale = 1 } = {},
 ) {
   g.save();
   g.translate(x, y);
   g.rotate(rotate);
   g.scale(scale, scale);
-  g.font = `${size}px ${size < BIG ? SMALL : FONT}`;
+  g.font = `${size}px ${font}`;
   g.textAlign = align;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
@@ -67,8 +65,8 @@ export function reelAt(play: Play, i: 0 | 1 | 2, t: number): { value: number; st
 
 function digit(g: G, n: number, x: number, y: number, size: number) {
   const d = ((Math.round(n) % 10) + 10) % 10;
-  text(g, String(d), x, y + size * 0.05, size, { fill: INK, stroke: INK, width: size * 0.3 });
-  text(g, String(d), x, y, size, { fill: DIGIT[d], stroke: '#fff', width: size * 0.17 });
+  text(g, String(d), x, y + size * 0.05, size, { font: FONT, fill: INK, stroke: INK, width: size * 0.3 });
+  text(g, String(d), x, y, size, { font: FONT, fill: DIGIT[d], stroke: '#fff', width: size * 0.17 });
 }
 
 /** 一輪數字，捲動方向往下。數字印在滾筒上，轉到上下兩端就壓扁、收掉 */
@@ -251,14 +249,14 @@ function marquee(g: G, left: string, right: string) {
   text(g, right, X + W - 8, Y + 13.5, 17.5, { width: 0, align: 'right' });
 }
 
-/** 還沒進洞：上一次的數字停在那裡，貓在等 */
+/** 還沒進洞：上一次的數字停在那裡，貓在等。擺的位置要和演完那一格一樣，連莊區一秒空好幾次，差一點就會跳 */
 function restScene(g: G, session: Session, cast: 'cai' | 'nezha', t: number) {
   const rush = session.core.state.phase === 'ST';
   backdrop(g, cast, rush ? 'rush' : 'calm', t);
-  const last = session.lastDraw?.play.digits ?? [2, 5, 8];
-  const digits = session.lastDraw?.play.id.startsWith('gate') ? null : last;
-  digits?.forEach((d, i) => digit(g, d, CXS + (i - 1) * 66, Y + 56, 58));
-  at(g, CXS, Y + 132, 0.62, () => drawCat(g, { cast, pose: 'watch', t }));
+  const last = session.onStage?.play.digits ?? [2, 5, 8];
+  const digits = session.onStage?.play.id.startsWith('gate') ? null : last;
+  at(g, CXS, Y + 134, 0.62, () => drawCat(g, { cast, pose: rush ? 'idle' : 'watch', t }));
+  digits?.forEach((d, i) => digit(g, d, CXS + (i - 1) * 66, Y + 58 + (rush ? 18 : 0), 58));
 }
 
 function moodOf(play: Play, t: number, phase: string): Mood {
@@ -328,7 +326,7 @@ function playScene(g: G, session: Session, play: Play, t: number, clock: number,
 function gateScene(g: G, cast: 'cai' | 'nezha', play: Play, t: number, clock: number) {
   const beat = beatAt(play, t);
   const open = play.id === 'gate' && t >= 1.5;
-  text(g, 'V', CXS, Y + 74, 92, { fill: open ? '#ff2d86' : '#1b8f80', stroke: open ? '#fff' : '#0f6f63', width: 14, scale: open ? 1 + Math.sin(clock * 20) * 0.05 : 1 });
+  text(g, 'V', CXS, Y + 74, 92, { font: FONT, fill: open ? '#ff2d86' : '#1b8f80', stroke: open ? '#fff' : '#0f6f63', width: 14, scale: open ? 1 + Math.sin(clock * 20) * 0.05 : 1 });
   for (let i = 0; i < 3; i++) {
     const lit = i <= beat && !(play.id === 'gateMiss' && t >= 1.5);
     g.beginPath();
@@ -348,7 +346,7 @@ function gateScene(g: G, cast: 'cai' | 'nezha', play: Play, t: number, clock: nu
 /** 門開了，等那顆珠子 */
 function vScene(g: G, cast: 'cai' | 'nezha', t: number) {
   backdrop(g, cast, 'hot', t);
-  text(g, 'V', CXS, Y + 66, 96, { fill: '#ff2d86', stroke: '#fff', width: 14, scale: 1 + Math.sin(t * 8) * 0.06 });
+  text(g, 'V', CXS, Y + 66, 96, { font: FONT, fill: '#ff2d86', stroke: '#fff', width: 14, scale: 1 + Math.sin(t * 8) * 0.06 });
   at(g, CXS, Y + 150, 0.7, () => drawCat(g, { cast, pose: 'watch', t }));
   text(g, '看珠子', CXS, Y + H - 18, 26, { width: 9, rotate: -0.04 });
 }

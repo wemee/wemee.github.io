@@ -26,6 +26,8 @@ export const FIRE_EVERY = 16;
 export const WING = { peek: 0.3, open: 2, shut: 0.25 };
 /** 快轉停在中獎那一刻時，手上至少留幾顆。大口一顆還七顆，有這些就滾得起來 */
 const RESERVE = 50;
+/** 準頭看最近幾顆 */
+const AIM_WINDOW = 250;
 /** 初次大當打完，進不進連莊區要賣多久關子 */
 const JUDGE = 3.4;
 
@@ -90,6 +92,15 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
   let overflow = 0;
   let nextV = false;
   let lastDraw: Ticket | null = null;
+  /** 最後一張上過台的籤。兩齣戲中間沒有戲，畫面和紙就停在這張，不能跳去還沒演的 */
+  let played: Ticket | null = null;
+  /** 這一趟連莊演過的籤，最後一張可能正在演 */
+  let run: Ticket[] = [];
+  let runs = 0;
+  /** 平常打出去、還沒有下文的珠子 */
+  const plain = new Set<number>();
+  /** 準頭：平常打的最近幾顆，每顆進洞是 1、沒進是 0 */
+  let aims: number[] = [];
   const arrivals: { angle: number; v: boolean; at: number }[] = [];
 
   const emit = (event: SessionEvent) => onEvent?.(event);
@@ -118,6 +129,10 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
   core.on((name) => {
     if (name === 'launch' || name === 'land' || name === 'miss') return;
     if (name === 'jackpot') saving = false;
+    if (name === 'rush-in' || name === 'jackpot-end') {
+      run = [];
+      runs++;
+    }
     // 第一次大當打完，先賣關子再說（結果早就在籤上）
     if ((name === 'rush-in' || name === 'rush-fail') && id === 'digipachi') {
       judge = { t: 0, rush: name === 'rush-in' };
@@ -139,8 +154,17 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
     emit({ type: 'ticket', ticket });
   };
 
+  /** 平常打的珠子有了下文就記一筆。大當和連莊那段本來就不瞄這個洞，一顆都不算 */
+  const score = (event: BoardEvent) => {
+    if (event.type !== 'port' && event.type !== 'out' && event.type !== 'drain') return;
+    if (!plain.delete(event.ball.id) || s.phase !== 'NORMAL') return;
+    aims.push(Number(event.type === 'port' && event.port === machine.aim(s).port));
+    if (aims.length > AIM_WINDOW) aims.shift();
+  };
+
   const onBoard = (event: BoardEvent) => {
     emit({ type: 'board', event });
+    score(event);
     if (event.type === 'return') core.returnBall();
     if (event.type === 'port') {
       const { port, x, y } = event;
@@ -191,6 +215,25 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
     open.attacker = !judge && (s.phase === 'JACKPOT' || open.v);
   };
 
+  /** 換下一齣上台。上一齣演完的同一格就接著換，中間不留空檔 */
+  const raise = () => {
+    if (show || judge || s.phase === 'JACKPOT' || s.vOpen) return;
+    // 連莊區裡先不兌現平常抽到的籤，回到平常再繼續
+    const i = queue.findIndex((t) => t.draw.phase === s.phase);
+    if (i < 0) return;
+    const ticket = queue.splice(i, 1)[0];
+    show = { ticket, t: 0, beat: -1 };
+    played = ticket;
+    if (s.phase === 'ST') run.push(ticket);
+    emit({ type: 'show', ticket });
+  };
+
+  /** 後面排太多張，沒什麼好看的就快轉帶過 */
+  const pace = (play: Play) => {
+    const crowd = queue.length >= 6 ? 2 : queue.length >= 3 ? 1 : 0;
+    return play.id === 'plain' ? [1, 2.2, 3.4][crowd] : play.id === 'near' && crowd === 2 ? 1.6 : 1;
+  };
+
   const stepShow = () => {
     if (judge) {
       judge.t += 1 / 60;
@@ -201,18 +244,10 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
       }
       return;
     }
-    if (!show) {
-      if (s.phase === 'JACKPOT' || s.vOpen) return;
-      // 連莊區裡先不兌現平常抽到的籤，回到平常再繼續
-      const i = queue.findIndex((t) => t.draw.phase === s.phase);
-      if (i < 0) return;
-      show = { ticket: queue.splice(i, 1)[0], t: 0, beat: -1 };
-      emit({ type: 'show', ticket: show.ticket });
-    }
+    raise();
+    if (!show) return;
     const { play } = show.ticket;
-    // 後面排太多張，沒什麼好看的就快轉帶過
-    const crowd = queue.length >= 6 ? 2 : queue.length >= 3 ? 1 : 0;
-    show.t += (play.id === 'plain' ? [1, 2.2, 3.4][crowd] : play.id === 'near' && crowd === 2 ? 1.6 : 1) / 60;
+    show.t += pace(play) / 60;
     const beat = beatAt(play, show.t);
     while (show.beat < beat) {
       show.beat++;
@@ -223,6 +258,7 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
     show = null;
     core.play(ticket.draw);
     emit({ type: 'done', ticket });
+    raise();
   };
 
   const session = {
@@ -245,8 +281,27 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
     get broke() {
       return s.balls <= 0 && !board.balls.length && !holding();
     },
+    /** 晶片最後抽的那張，可能還沒輪到它演 */
     get lastDraw() {
       return lastDraw;
+    },
+    /** 台上那張：正在演的，或剛演完的 */
+    get onStage() {
+      return played;
+    },
+    /** 台上那張會待幾秒 */
+    get stay() {
+      return played ? played.play.seconds / pace(played.play) : 0;
+    },
+    /** 這一趟連莊：演過的（最後一張可能正在演），和抽好了排隊等的，看到中的為止 */
+    get run() {
+      const next = queue.filter((t) => t.draw.phase === 'ST');
+      const hit = next.findIndex((t) => t.draw.hit);
+      return { no: runs, played: run, next: run.at(-1)?.draw.hit ? [] : hit < 0 ? next : next.slice(0, hit + 1) };
+    },
+    /** 平常打的最近幾顆，進洞的是 1 */
+    get aims() {
+      return aims;
     },
     get time() {
       return time();
@@ -277,6 +332,7 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
         if (core.launch()) {
           const ball: Ball = board.launch(session.power);
           goals.set(ball.id, s.vOpen ? 'v' : machine.aim(s).port);
+          if (s.phase === 'NORMAL') plain.add(ball.id);
           emit({ type: 'fire' });
         }
       }
@@ -285,6 +341,7 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
       if (goals.size > 60) {
         const alive = new Set(board.balls.map((b) => b.id));
         for (const key of goals.keys()) if (!alive.has(key)) goals.delete(key);
+        for (const key of plain) if (!alive.has(key)) plain.delete(key);
       }
       if (id === 'hanemono' && s.phase === 'JACKPOT' && s.ballsInRound >= 10 && (s.vThisRound || !inBelly())) {
         endRound(core);
@@ -308,6 +365,8 @@ export function createSession({ machine: id, seed, onEvent }: SessionOptions) {
       core.reset();
       const { balls, invested, totalLaunched } = s;
       Object.assign(s, keep, { balls, invested, totalLaunched });
+      plain.clear();
+      aims = [];
     },
 
     /**

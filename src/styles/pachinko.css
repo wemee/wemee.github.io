@@ -3,9 +3,10 @@
    .yr   一年的帳
    .pl   三台的銘板 */
 
-/* 招牌字 Dela Gothic One；縮小會黏成一團，所以液晶上的小字、按鈕、印章用 RocknRoll One。
+/* 特粗的 Dela Gothic One 只給三台的名字、數字和 V；國字用它會糊成一塊。
+   標題、液晶台詞、按鈕、印章都用 RocknRoll One（這套沒有「每」字，寫標題時避開）。
    都是 OFL（見 public/fonts/pachinko-OFL.txt），只留這件用到的字。
-   加了新的字要重做：pyftsubset DelaGothicOne-Regular.ttf --text=… --flavor=woff2 */
+   加了新的字要重做：pyftsubset RocknRollOne-Regular.ttf --text=… --flavor=woff2 */
 @font-face {
   font-family: 'Pachinko';
   src: url('/fonts/pachinko.woff2') format('woff2');
@@ -190,7 +191,7 @@
   white-space: nowrap;
   touch-action: manipulation;
 }
-@media (hover: hover) { .pk-small > :hover, .pk-small [aria-pressed='true']:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
+@media (hover: hover) { .pk-small > :hover:not(:disabled), .pk-small [aria-pressed='true']:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
 .pk-small [aria-pressed='true'] { background: #c98a4b; color: #1f0f04; }
 .pk-small :disabled { background: rgba(26, 7, 9, 0.6); color: rgba(255, 255, 255, 0.72); cursor: default; }
 /* 往下捲的入口：從機台底下吐出來的一截收據 */
@@ -246,7 +247,7 @@
   border: 4px solid currentColor;
   font: 400 calc(32px * var(--u))/1.35 var(--pk-small);
   white-space: nowrap;
-  transform: rotate(-5deg);
+  transform: translateY(5px) rotate(-5deg);
 }
 .pk-paper .no { color: #c4210f; }
 .pk-paper .yes { color: #04161b; background: var(--hot); }
@@ -266,6 +267,19 @@
 .pk-paper li i { font-style: normal; }
 .pk-paper li[data-state='done'] { color: #55707a; text-decoration: line-through 1px; }
 .pk-paper li[data-state='now'] { background: #ffdf70; border-color: #c4210f; }
+/* 連莊區的號碼單。一格就是一張籤，紙不動，只有格子裡的字在變 */
+.pk-paper[data-sheet] { --rh: max(24px, calc(27px * var(--u))); }
+.pk-paper .ago[data-ahead] { margin: 0 -6px; padding: 0 6px; background: var(--hot); }
+.pk-paper .draw small { font-size: 0.5em; letter-spacing: 0; }
+.pk-paper .draw em:not([class]), .pk-paper .draw em[class=''] { color: #55707a; }
+.pk-paper[data-sheet] .ruler b { width: 2px; height: 9px; bottom: 0; margin-left: -1px; opacity: 0.55; }
+.pk-paper[data-sheet] .ruler b[data-hit] { width: 4px; height: 18px; bottom: -3px; background: #04161b; opacity: 1; }
+.pk-paper .cells { flex: none; height: calc(var(--rows, 4) * var(--rh)); margin-top: 6px; overflow: hidden; }
+.pk-paper .cells ol { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; overflow: visible; transform: translateY(calc(var(--top, 0) * var(--rh) * -1)); transition: transform 0.16s; }
+.pk-paper .cells li { display: block; width: auto; height: var(--rh); padding: 0; border: 0; font: 700 max(15px, calc(17px * var(--u)))/var(--rh) var(--mono); text-align: center; }
+.pk-paper .cells li:empty { background: radial-gradient(circle, #9fb9bf 0 1.5px, transparent 2px); }
+.pk-paper .cells li[data-state='done'] { font-weight: 500; }
+.pk-paper .cells li[data-hit] { background: #04161b; color: var(--hot); text-decoration: none; }
 .pk-paper .wheel { display: flex; align-items: center; gap: 20px; }
 .pk-paper .wheel svg { flex: none; width: calc(236px * var(--u)); }
 .pk-paper .wheel p { margin-top: 8px; }
@@ -287,7 +301,8 @@
 .pk[data-seen] .pk-handle .power { stroke: var(--hot); stroke-width: 9; }
 .pk[data-seen] .pk-handle .ten { fill: #a9e4ea; }
 .pk[data-seen] .pk-small > *, .pk[data-seen] .pk-mute { background: rgba(4, 22, 27, 0.75); color: var(--ice); box-shadow: inset 0 0 0 1.5px rgba(169, 228, 234, 0.6); }
-@media (hover: hover) { .pk[data-seen] .pk-small > :hover, .pk[data-seen] .pk-mute:hover { background: var(--ice); color: var(--film); } }
+@media (hover: hover) { .pk[data-seen] .pk-small > :hover:not(:disabled), .pk[data-seen] .pk-mute:hover { background: var(--ice); color: var(--film); } }
+.pk[data-seen] .pk-small :disabled { color: rgba(234, 253, 255, 0.62); box-shadow: inset 0 0 0 1.5px rgba(169, 228, 234, 0.25); }
 .pk[data-seen] .pk-small .pk-year-link { background: none; color: var(--film); box-shadow: none; }
 .pk[data-seen] .pk-year-link::before { background: var(--ice); }
 @media (hover: hover) { .pk[data-seen] .pk-year-link:hover::before { background: var(--shell-hover); } }
@@ -301,8 +316,11 @@
   .pk-small { gap: 6px; }
   .pk-small > * { min-width: 0; padding: 2px 4px; font-size: 14px; line-height: 1.15; white-space: normal; text-wrap: balance; }
   .pk-small .pk-year-link { padding-bottom: 8px; }
-  .pk-paper { top: 56px; max-height: calc(100% - 56px - 66px - 222px * var(--u)); padding-block: 8px; }
-  .pk-paper .ruler, .pk-paper .after, .pk[data-seen] .pk-say { display: none; }
+  .pk-paper { top: 56px; max-height: calc(100% - 56px - 66px - 222px * var(--u)); padding: 7px 14px; line-height: 1.32; }
+  .pk-paper .ruler, .pk-paper .after, .pk-paper[data-sheet] h2, .pk[data-seen] .pk-say { display: none; }
+  .pk-paper[data-sheet] { --rh: 21px; }
+  .pk-paper li { gap: 6px; }
+  .pk-paper li b { margin-right: 3px; }
 }
 
 @media (max-width: 699px), (max-aspect-ratio: 21/20) {
@@ -361,6 +379,9 @@
 
 @media (min-width: 700px) and (max-aspect-ratio: 21/20) {
   .pk-paper .ruler { display: none; }
+  .pk-paper[data-sheet] { --rh: 23px; }
+  .pk-paper .cells { margin-top: 2px; }
+  .pk-paper .cells ol { grid-template-columns: repeat(10, 1fr); }
 }
 @media (max-width: 374px) {
   .pk-small .pk-go { font-size: 12px; }
@@ -377,7 +398,7 @@
 
 .yr { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; background: var(--film); color: var(--ice); }
 .yr > canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.yr h2, .pl h2 { font: 400 clamp(32px, 4.4vw, 60px)/1.15 var(--pk-font); }
+.yr h2, .pl h2 { font: 400 clamp(34px, 4.4vw, 60px)/1.15 var(--pk-small); }
 .yr-text { position: relative; width: 33%; padding: clamp(24px, 4.5svh, 44px) 0 0 max(3vw, 34px); }
 .yr h2 { font-size: clamp(40px, min(5vw, 7.4svh), 68px); }
 .yr-text p { margin-top: 14px; font-size: 17px; }
@@ -417,7 +438,7 @@
   .yr-text p { margin-top: 8px; font-size: 15px; }
   .yr-buttons { position: absolute; right: 18px; top: 30px; margin: 0; }
   .yr-go { padding: 6px 12px; font-size: 15px; }
-  .yr h2 { font-size: 40px; }
+  .yr h2 { font-size: min(40px, 10.6vw); }
   /* 上面空出來的是圖，year-view 會量這段空白有多高 */
   .yr-slot { width: auto; margin: clamp(330px, 46svh, 560px) 18px 32px; }
 }
@@ -447,7 +468,7 @@
     radial-gradient(circle, #5b666a 0 2px, #98a3a7 2.5px 4px, transparent 4.5px) 100% 100% / 10px 10px no-repeat;
   pointer-events: none;
 }
-.plate h3 { font: 400 38px/1.2 var(--pk-font); }
+.plate h3 { font: 400 46px/1.15 var(--pk-font); }
 .plate h3 span { margin-left: 10px; font: 700 15px var(--shell-sans); }
 .plate .back { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 8px; font-weight: 700; }
 .plate .back span { font-size: 15px; }
@@ -455,7 +476,7 @@
 .plate dl { border-top: 1.5px solid #12181a; }
 .plate dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid rgba(18, 24, 26, 0.35); font-size: 15px; }
 .plate dd { font: 700 15px/1.7 var(--mono); white-space: nowrap; }
-.plate > p:not(.back) { margin: 12px 0 4px; font-size: 15px; }
+.plate > p:not(.back) { margin: 12px 0 4px; font-size: 15px; text-wrap: balance; }
 .wire { margin-top: auto; }
 .wire svg { width: 100%; }
 .wire rect { fill: none; stroke: currentColor; stroke-width: 2; }

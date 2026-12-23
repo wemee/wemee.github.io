@@ -2,7 +2,7 @@
 import type { MachineId } from '../session';
 import type { Box } from './scene';
 import { text } from './screen';
-import { FILM, INK, THEMES } from './theme';
+import { FILM, FONT, INK, THEMES } from './theme';
 
 type G = CanvasRenderingContext2D;
 
@@ -11,8 +11,8 @@ function extrude(g: G, s: string, x: number, y: number, size: number, depth: num
   g.save();
   g.translate(x, y);
   g.scale(scaleX, 1);
-  for (let i = depth; i > 0; i--) text(g, s, i * 0.55, i, size, { fill: side, stroke: side, width: size * 0.14 });
-  text(g, s, 0, 0, size, { fill: fill as string, stroke: edge, width: size * 0.12 });
+  for (let i = depth; i > 0; i--) text(g, s, i * 0.55, i, size, { font: FONT, fill: side, stroke: side, width: size * 0.14 });
+  text(g, s, 0, 0, size, { font: FONT, fill: fill as string, stroke: edge, width: size * 0.12 });
   g.restore();
 }
 
@@ -119,7 +119,7 @@ function jet(g: G, title: string, { w, h }: Box) {
     g.lineWidth = 4;
     g.strokeStyle = '#07333d';
     g.stroke();
-    text(g, c, x, h / 2 + 2, r * 1.24, { fill: inks[i], width: 0 });
+    text(g, c, x, h / 2 + 2, r * 1.24, { font: FONT, fill: inks[i], width: 0 });
   });
 }
 
@@ -128,9 +128,9 @@ function neon(g: G, title: string, { w, h }: Box) {
   g.translate(w / 2, h / 2);
   g.transform(1, 0, -0.14, 1, 0, 0);
   // 錯版的兩色影子
-  text(g, title, -5, 5, size, { fill: '#2ae6c8', stroke: '#2ae6c8', width: size * 0.09 });
-  text(g, title, 6, -3, size, { fill: '#ff2d86', stroke: '#ff2d86', width: size * 0.09 });
-  text(g, title, 0, 0, size, { fill: '#e8ff3a', stroke: '#0a070d', width: size * 0.13 });
+  text(g, title, -5, 5, size, { font: FONT, fill: '#2ae6c8', stroke: '#2ae6c8', width: size * 0.09 });
+  text(g, title, 6, -3, size, { font: FONT, fill: '#ff2d86', stroke: '#ff2d86', width: size * 0.09 });
+  text(g, title, 0, 0, size, { font: FONT, fill: '#e8ff3a', stroke: '#0a070d', width: size * 0.13 });
 }
 
 /** 會動的：燈籠搖、霓虹閃 */
@@ -196,6 +196,6 @@ export function drawSignFilm(g: G, id: MachineId, b: Box) {
   const size = Math.min(b.h * 0.74, b.w * 0.27);
   g.save();
   g.globalAlpha = 0.28;
-  text(g, title, b.x + b.w / 2, b.y + b.h / 2, size, { fill: 'rgba(0,0,0,0)', stroke: FILM.line, width: 1.6 });
+  text(g, title, b.x + b.w / 2, b.y + b.h / 2, size, { font: FONT, fill: 'rgba(0,0,0,0)', stroke: FILM.line, width: 1.6 });
   g.restore();
 }

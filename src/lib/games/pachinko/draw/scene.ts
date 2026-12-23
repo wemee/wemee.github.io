@@ -1365,10 +1365,14 @@ function xray(g: G, l: Layout, session: Session, onBoard: (g: G, l: Layout, pain
 /** 抽籤晶片。就在中央洞的正下方 */
 const CHIP: Box = { x: 180, y: 394, w: 80, h: 27 };
 
+/** 數字機的連莊區：一秒抽三張多。這時候晶片不閃，直接亮剛抽到的號碼 */
+export const rapid = (session: Session) => session.id === 'digipachi' && session.core.state.phase === 'ST' && !session.judge;
+
 /** 感應線：洞口 → 晶片 → 劇本（往右，手機是往下）；晶片 → 液晶 */
 function wires(g: G, l: Layout, session: Session, a: Anim) {
   if (!session.cast) return;
   const hot = a.pulse;
+  const fast = rapid(session);
   const run = (points: Vec[], k: number) => {
     g.lineJoin = 'round';
     g.lineWidth = 2.2;
@@ -1413,7 +1417,7 @@ function wires(g: G, l: Layout, session: Session, a: Anim) {
   for (let i = 0; i < 3; i++) {
     g.beginPath();
     g.ellipse(220, 340 + i * 4.5, 13, 3.4, 0, 0, Math.PI * 2);
-    g.strokeStyle = hot > 0.7 ? '#fff' : FILM.hot;
+    g.strokeStyle = !fast && hot > 0.7 ? '#fff' : FILM.hot;
     g.stroke();
   }
   // 晶片
@@ -1428,14 +1432,14 @@ function wires(g: G, l: Layout, session: Session, a: Anim) {
     g.lineTo(x, CHIP.y + CHIP.h + 4);
   }
   g.stroke();
-  g.fillStyle = hot > 0.55 && hot < 0.8 ? '#fff' : FILM.hot;
+  g.fillStyle = !fast && hot > 0.55 && hot < 0.8 ? '#fff' : FILM.hot;
   g.fillRect(CHIP.x, CHIP.y, CHIP.w, CHIP.h);
   g.fillStyle = FILM.bg;
   g.font = '700 16px ui-monospace, Menlo, monospace';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   // 剛抽的先亮一下，之後換回正在演的那張，和紙上的號碼才對得起來
-  const n = hot > 0.6 ? Math.floor(hot * 7919 * 13) % 65536 : ((hot > 0 ? null : session.show?.ticket) ?? session.lastDraw)?.draw.n;
+  const n = hot > 0.6 && !fast ? Math.floor(hot * 7919 * 13) % 65536 : (hot > 0 || fast ? session.lastDraw : session.onStage)?.draw.n;
   g.fillText(n === undefined ? '-----' : String(n).padStart(5, '0'), CHIP.x + CHIP.w / 2, CHIP.y + CHIP.h / 2 + 1);
 
   // 排隊的籤：還沒演，也早就定了

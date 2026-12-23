@@ -39,9 +39,9 @@ export const THEMES: Record<MachineId, Theme> = {
 };
 
 export const INK = '#2a0d10';
-/** 機台招牌、數字、台詞共用的字體（public/fonts/pachinko.woff2） */
+/** 特粗的招牌字：只有三台的名字、數字和 V（public/fonts/pachinko.woff2 裡也只留了這些） */
 export const FONT = "'Pachinko', 'Noto Sans TC', 'PingFang TC', sans-serif";
-/** 招牌字縮小會黏成一團，小字換這套筆畫鬆一點的（public/fonts/pachinko-small.woff2） */
+/** 其他的字都用這套：筆畫鬆一點，縮小也不會黏成一團（public/fonts/pachinko-small.woff2） */
 export const SMALL = "'Pachinko Small', 'Noto Sans TC', 'PingFang TC', sans-serif";
 /** X 光片 */
 export const FILM = { bg: '#04161b', mid: '#0a2c34', line: '#a9e4ea', bright: '#eafdff', dim: '#3f7d86', hot: '#ffc61a', no: '#ff5a43' };

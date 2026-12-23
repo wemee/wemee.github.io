@@ -161,6 +161,90 @@ describe('整台跑起來', () => {
     expect(s.phase).not.toBe('JACKPOT');
   });
 
+  /** 快轉到中，走到大當，再走到指定的狀態 */
+  const reach = (seed: number, phase: 'JACKPOT' | 'ST') => {
+    const session = createSession({ machine: 'digipachi', seed });
+    const s = session.core.state;
+    for (let i = 0; i < 60 * 1200 && (s.phase !== phase || session.judge); i++) {
+      if (s.phase === 'NORMAL' && !session.saving) session.skipToHit();
+      if (s.balls < 60) session.core.insert();
+      session.step();
+    }
+    expect(s.phase).toBe(phase);
+    return session;
+  };
+
+  it('大當和連莊期間一直往左打，進洞也不算準頭；回到平常才接著量', () => {
+    const session = reach(6, 'JACKPOT');
+    const s = session.core.state;
+    session.auto = false;
+    session.power = 0.25;
+    const before = [...session.aims];
+    let holes = 0;
+    session.core.on((name) => { if (name === 'land') holes++; });
+    for (let i = 0; i < 60 * 60; i++) {
+      if (s.balls < 60) session.core.insert();
+      session.step();
+    }
+    expect(s.phase).toBe('JACKPOT');
+    expect(holes).toBeGreaterThan(5);
+    expect(session.aims).toEqual(before);
+  });
+
+  it('量出來的準頭就是規格寫的進洞率', () => {
+    const session = createSession({ machine: 'digipachi', seed: 11 });
+    const s = session.core.state;
+    let balls = 0;
+    let holes = 0;
+    for (let i = 0; balls < 6000; i++) {
+      if (s.balls < 60) session.core.insert();
+      session.step();
+      if (i % (60 * 60) === 0 && session.aims.length === 250) {
+        balls += 250;
+        holes += session.aims.reduce((a, b) => a + b, 0);
+      }
+    }
+    expect(Math.abs(holes / balls - digipachi.spec.startProb)).toBeLessThan(0.015);
+  });
+
+  it('連莊區一齣接一齣，台上永遠是正在演的那張，不會跳去還沒演的', () => {
+    const session = reach(6, 'ST');
+    const s = session.core.state;
+    let gaps = 0;
+    let turns = 0;
+    let no = 0;
+    for (let i = 0; i < 60 * 40 && s.phase === 'ST'; i++) {
+      if (s.balls < 60) session.core.insert();
+      session.step();
+      const ticket = session.onStage!;
+      if (session.show) expect(ticket).toBe(session.show.ticket);
+      else if (session.queue.length) gaps++;
+      if (ticket.draw.phase !== 'ST') continue;
+      const { played, next } = session.run;
+      expect(played.at(-1)).toBe(ticket);
+      expect(played.length + next.length).toBeLessThanOrEqual(digipachi.spec.stSpins);
+      expect(next.slice(0, -1).every((t) => !t.draw.hit)).toBe(true);
+      expect(ticket.no).toBeGreaterThanOrEqual(no);
+      if (ticket.no > no) turns++;
+      no = ticket.no;
+    }
+    expect(gaps).toBe(0);
+    expect(turns).toBeGreaterThan(20);
+  });
+
+  it('連莊再中之後，號碼單換新的一張', () => {
+    const session = reach(6, 'ST');
+    const s = session.core.state;
+    const { no } = session.run;
+    for (let i = 0; i < 60 * 600 && session.run.no === no; i++) {
+      if (s.balls < 60) session.core.insert();
+      if (s.phase === 'NORMAL' && !session.saving) session.skipToHit();
+      session.step();
+    }
+    expect(session.run.no).toBe(no + 1);
+    expect(session.run.played.length).toBeLessThan(2);
+  });
+
   it('羽根機沒有籤', () => {
     const { events, session } = run('hanemono', 3, 60 * 60);
     expect(events.some((e) => e.type === 'ticket')).toBe(false);

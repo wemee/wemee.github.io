@@ -129,9 +129,9 @@ export type BoardEvent =
   | { type: 'pin' | 'wall' | 'mill'; x: number; y: number; speed: number }
   | { type: 'port'; port: Port; x: number; y: number; ball: Ball }
   | { type: 'wheel'; v: boolean; x: number; y: number; ball: Ball }
-  /** 掉進肚子兩邊的漏洞，沒碰到輪子 */
-  | { type: 'drain'; x: number; y: number }
-  | { type: 'out' | 'warp'; x: number; y: number }
+  /** drain：掉進肚子兩邊的漏洞，沒碰到輪子。out：掉到最底下 */
+  | { type: 'drain' | 'out'; x: number; y: number; ball: Ball }
+  | { type: 'warp'; x: number; y: number }
   | { type: 'return' };
 
 /** 力道 0～1 → 發射速度。最左邊那一小段刻意不夠力，珠子上到一半會滾回來 */
@@ -325,7 +325,7 @@ export function createBoard(spec: BoardSpec, rng: () => number) {
     }
     if (b.y > OUT_Y - BALL - 1 && Math.abs(b.x - CX) < 16) {
       b.dead = true;
-      events.push({ type: 'out', x: b.x, y: b.y });
+      events.push({ type: 'out', x: b.x, y: b.y, ball: b });
     }
   };
 
@@ -361,7 +361,7 @@ export function createBoard(spec: BoardSpec, rng: () => number) {
     b.dead = true;
     events.push(
       p.port === 'drain'
-        ? { type: 'drain', x: b.x, y: b.y }
+        ? { type: 'drain', x: b.x, y: b.y, ball: b }
         : { type: 'port', port: p.port, x: p.x, y: p.y, ball: b },
     );
   };
