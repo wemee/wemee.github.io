@@ -202,7 +202,7 @@ sklearn 的 `GradientBoosting` 概念清楚，但慢。工業界與 Kaggle 競�
 ## 學習目標
 
 - 用 `XGBClassifier`（sklearn 風格 API）訓練模型
-- 知道 XGBoost 相較 sklearn GBDT 的三個賣點
+- 知道 XGBoost 相較 sklearn GBDT 的幾個賣點
 - 認識最常調的三個參數：`n_estimators` / `learning_rate` / `max_depth`
 """
         ),
@@ -236,8 +236,9 @@ print(f"XGBoost 測試準確率：{model.score(X_test, y_test):.3f}")
             """
 ## 2. XGBoost 比 sklearn GBDT 強在哪？
 
-- **速度**：用了二階梯度資訊與工程最佳化，大資料快非常多。
-- **正則化**：內建 L1/L2（`reg_alpha` / `reg_lambda`）抑制過擬合——sklearn GBDT 沒有。
+- **速度**：先把數值分箱再找切點，還能多核心一起算，大資料快很多。
+- **二階資訊**：找切點時除了梯度，也看二階的 H；sklearn 的 `GradientBoosting` 只在算葉子的值時用到。
+- **正則化**：內建 L1/L2（`reg_alpha` / `reg_lambda`）抑制過擬合——sklearn 的 `GradientBoosting` 沒有（較新的 `HistGradientBoosting` 有 L2，也能吃缺值）。
 - **缺值處理**：自動學習缺值該往左還是往右走，不用你補值。
 
 ## 3. 三個最常調的參數
@@ -271,7 +272,7 @@ plt.tight_layout(); plt.show()
 ## 小結
 
 - `XGBClassifier` / `XGBRegressor` 用的是你熟悉的 sklearn 介面。
-- XGBoost 三大賣點：**快、內建正則化、自動處理缺值**。
+- XGBoost 的賣點：**快、用二階資訊找切點、內建正則化、自動處理缺值**。
 - 最常調：`n_estimators`、`learning_rate`、`max_depth`。
 
 ## 練習
@@ -366,7 +367,7 @@ plt.show()
 | `subsample` | 每棵樹只用部分資料（如 0.8）→ 增加隨機性、抗過擬合 |
 | `colsample_bytree` | 每棵樹只用部分特徵 |
 | `reg_lambda` / `reg_alpha` | L2 / L1 正則化，懲罰過大的葉子權重 |
-| `min_child_weight` | 葉子最少要有多少樣本，越大越保守 |
+| `min_child_weight` | 葉子裡 H（二分類是 p(1-p)）的總和至少要這麼多，越大越保守。是份量，不是人數 |
 
 ## 小結
 

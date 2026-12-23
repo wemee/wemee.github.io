@@ -102,14 +102,14 @@ def lesson_06() -> None:
             """
 # 06 · LightGBM 與 CatBoost
 
-XGBoost 不是唯一的 boosting 庫。**LightGBM**（微軟）以速度著稱，**CatBoost**（Yandex）擅長類別特徵。這堂課比較它們，讓你知道何時該用哪個。
+XGBoost 不是唯一的 boosting 庫。**LightGBM**（微軟）專挑最賺的葉子往下長，**CatBoost**（Yandex）擅長類別特徵。這堂課比較它們，讓你知道何時該用哪個。
 """
         ),
         md(
             """
 ## 學習目標
 
-- 用 `LGBMClassifier` 訓練，體會它的速度
+- 用 `LGBMClassifier` 訓練，跟 XGBoost 比時間和準確率
 - 理解 LightGBM 的 leaf-wise 生長與 XGBoost 的差異
 - 知道 CatBoost 的定位（雖然本課不安裝）
 """
@@ -144,12 +144,12 @@ bench(LGBMClassifier(n_estimators=300, max_depth=6, verbose=-1, random_state=42)
         ),
         md(
             """
-LightGBM 通常明顯更快，準確率相近——資料越大差距越明顯。
+兩者的時間與準確率都差不多。LightGBM 剛推出時快很多，靠的是先把數值分箱再找切點；XGBoost 後來也加了同樣的做法，2.0 版起是預設。現在誰快要看資料和電腦，兩個都跑一次最準。
 
 ## 2. 差在哪？level-wise vs leaf-wise
 
 - **XGBoost（level-wise）**：一層一層長，整棵樹平衡。
-- **LightGBM（leaf-wise）**：每次挑「最能降低 loss 的那片葉子」往下長，樹會比較不平衡但成長更有效率 → 更快、常更準，但小資料較容易過擬合（用 `num_leaves`、`min_child_samples` 控制）。
+- **LightGBM（leaf-wise）**：每次挑「最能降低 loss 的那片葉子」往下長，樹會比較不平衡，但同樣多的葉子通常能讓 loss 降得更多；小資料較容易過擬合（用 `num_leaves`、`min_child_samples` 控制）。
 
 ## 3. CatBoost 的定位
 
@@ -160,13 +160,13 @@ CatBoost（本課不裝，Colab 可 `pip install catboost`）的招牌是**原�
 | 情境 | 建議 |
 | --- | --- |
 | 通用、生態最成熟 | XGBoost |
-| 資料大、要快 | LightGBM |
+| 資料大、在意時間 | XGBoost 和 LightGBM 都跑一次再選 |
 | 很多類別特徵 | CatBoost |
 
 ## 小結
 
 - 三大 boosting 庫 API 都跟 sklearn 一致，可互換試。
-- LightGBM 用 **leaf-wise** 生長，通常更快。
+- LightGBM 用 **leaf-wise** 生長，XGBoost 預設 **level-wise**；速度現在差不多。
 - CatBoost 原生吃類別特徵，省去 One-Hot。
 
 ## 練習
@@ -187,7 +187,7 @@ def lesson_07() -> None:
             """
 # 07 · SHAP：解釋每一個預測
 
-`feature_importances_` 只告訴你「整體哪些特徵重要」，但說不出**方向**，也無法解釋**單一一筆預測**為什麼是這個結果。**SHAP** 補上這塊——它是目前模型解釋的黃金標準。
+`feature_importances_` 只告訴你「整體哪些特徵重要」，但說不出**方向**，也無法解釋**單一一筆預測**為什麼是這個結果。**SHAP** 補上這塊——它是目前最常用的模型解釋方法之一。
 """
         ),
         md(
