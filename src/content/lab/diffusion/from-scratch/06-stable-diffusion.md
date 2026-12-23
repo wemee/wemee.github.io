@@ -1,6 +1,6 @@
 ---
 title: "用 diffusers 跑 Stable Diffusion"
-description: "手刻迷你版讓你懂了原理，現在站上巨人肩膀：用 Hugging Face diffusers 跑真正的 Stable Diffusion，打一句話生一張圖。用 sd-turbo——一步生圖、免費 T4 跑得順、免授權手續。"
+description: "前五堂的零件，diffusers 都幫你組好了：載入一次，打一句話，就有一張圖。這堂課用的 sd-turbo 只要一步，免費的 Colab GPU 跑得動，也不用申請權限。"
 track: diffusion
 module: from-scratch
 order: 6
@@ -10,23 +10,31 @@ difficulty: 進階
 tags: [diffusion, diffusers, stable-diffusion, text2img]
 ---
 
-手刻迷你版讓你懂了原理。現在站上巨人肩膀:用 Hugging Face 的 **diffusers** 套件,跑一個真正的 **Stable Diffusion**,打一句話生一張圖。
+柯基換成太空人，牠們站在同一個地方。你換掉的是字，沒換掉的是一開始那團雜訊，而構圖大半是雜訊決定的。
 
-我們用 **sd-turbo**——一個蒸餾過的高速版本,**一步就能生圖**,免費 T4 也跑得順,而且不需要任何授權手續。
+所以調 prompt 的時候先把 `seed` 固定住，一次只換一個詞，才看得出來是哪個詞起了作用。喜歡某個構圖，就把 seed 記下來。
 
-## 這堂課你會學到
+## 管線裡有什麼
 
-- 用 `AutoPipelineForText2Image` 一行組好整條管線(CLIP 文字編碼器 + U-Net + VAE 解碼器)
-- 打一句 prompt,生出一張圖(sd-turbo:`num_inference_steps=1`、`guidance_scale=0.0`)
-- 一次生多張、換不同 prompt,感受 **prompt engineering** 的威力
-- 認出管線內部 = 你前五課學的所有零件組起來
+`pipe(prompt)` 一行，裡面有三個模型接力。這是 sd-turbo 實際的大小：
 
-## 你已經認得裡面每個零件
+| 零件 | 做什麼 | 參數 |
+| --- | --- | --- |
+| 文字編碼器 | 把 prompt 變成一串向量（第 05 堂） | 3.4 億 |
+| U-Net | 看著那串向量去噪（第 03、04 堂） | 8.7 億 |
+| VAE | 在「小底稿」和「大圖」之間轉換 | 8,400 萬 |
 
-當 `pipe(prompt)` 跑起來時,內部發生的事你全學過:**CLIP**(05 課)把 prompt 編碼成向量 → **U-Net**(03 課)在向量引導下,從噪聲反覆**去噪**(02–04 課)→ **VAE 解碼器**把結果還原成清晰影像。Stable Diffusion 不是黑魔法,是你手刻過的機制,放大到幾十億參數、在數十億張圖上訓練的結果。
+第三個是新的。512×512 的彩色圖有 78 萬個數字，直接在上面去噪太慢，所以 Stable Diffusion 只畫一份 64×64、四個頻道的底稿，總共 16,384 個數字，少了 48 倍。畫完再交給 VAE 解壓縮成大圖。這就是「潛在擴散」（latent diffusion）的意思。
 
-## prompt engineering 是一門手藝
+把 `output_type="latent"` 點亮，看到的就是那份底稿。
 
-同一個模型,prompt 寫得好不好,結果天差地遠。加上風格詞(oil painting、photorealistic)、光線(golden hour)、鏡頭(wide shot)、品質詞,都會顯著改變輸出。這是用好生成模型的核心技能——值得多試、多累積你自己的「咒語庫」。
+## 為什麼只要一步
 
-> 💡 sd-turbo 為速度犧牲了一點品質與可控性(例如不太吃 negative prompt)。要更高品質可換 SDXL 等更大模型,但會更慢、更吃記憶體。教學與快速迭代,turbo 是最佳選擇。下一課,學會**控制**生成。
+一般的 Stable Diffusion 要跑幾十步。sd-turbo 是用蒸餾訓練出來的，1 到 4 步就能交件。代價有兩個：
+
+- `guidance_scale` 要設成 `0.0`，所以 negative prompt 不起作用。
+- 人臉容易畫壞，也寫不出看得懂的字。這兩點是它的模型頁面自己寫的。
+
+## 怎麼寫 prompt
+
+先照「主角、地點、畫法」寫完整，再加光線（golden hour）或鏡頭（wide shot）。用英文寫，它的文字編碼器主要是拿英文訓練的。加了一個詞卻看不出差別，就拿掉。

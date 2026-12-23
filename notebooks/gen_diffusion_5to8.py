@@ -23,8 +23,8 @@ def lesson_05() -> None:
 
 ## 兩個關鍵零件
 
-> 1. **文字編碼器(CLIP)**:把一句 prompt 變成一個向量。CLIP 的神奇之處是它讓**文字向量和影像向量活在同一個空間**——「貓」的文字向量,會靠近貓的圖片向量。
-> 2. **交叉注意力(cross-attention)**:在 U-Net 去噪的每一步,把這個文字向量「注入」進去,引導生成往 prompt 描述的方向走。
+> 1. **文字編碼器(CLIP)**:CLIP 把圖和句子都變成向量,而且**放在同一個空間裡比較**:「貓」的文字向量,會靠近貓的圖片向量。Stable Diffusion 只用它讀字的那一半,而且拿的是**每個 token 各自的向量**,不是整句一個。
+> 2. **交叉注意力(cross-attention)**:在 U-Net 去噪的每一步,圖上每個位置都去查這些 token 向量,決定該聽哪個字。
 
 這課聚焦第一個零件,親手見證 **CLIP 把文字與影像對齊**——這是文字生圖的地基。
 """
@@ -203,8 +203,8 @@ out = pipe("a fantasy landscape, vibrant oil painting", image=init,
            num_inference_steps=2, strength=0.6, guidance_scale=0.0).images[0]
 
 fig, ax = plt.subplots(1, 2, figsize=(9, 4.5))
-ax[0].imshow(init); ax[0].set_title("起始圖"); ax[0].axis("off")
-ax[1].imshow(out); ax[1].set_title("img2img 後"); ax[1].axis("off")
+ax[0].imshow(init); ax[0].set_title("input"); ax[0].axis("off")
+ax[1].imshow(out); ax[1].set_title("img2img"); ax[1].axis("off")
 plt.tight_layout(); plt.show()
 '''
         ),
@@ -217,7 +217,7 @@ plt.tight_layout(); plt.show()
 # inpainting 流程示意(需 inpaint 專用權重,Colab 上可換成 sd 系列 inpaint 模型):
 # from diffusers import AutoPipelineForInpainting
 # pipe = AutoPipelineForInpainting.from_pretrained(
-#     "stabilityai/stable-diffusion-2-inpainting", torch_dtype=torch.float16).to("cuda")
+#     "stable-diffusion-v1-5/stable-diffusion-inpainting", torch_dtype=torch.float16).to("cuda")
 # result = pipe(prompt="a cat sitting on the bench",
 #               image=init_image, mask_image=mask).images[0]
 print("inpainting:用遮罩指定『只重畫這塊』,其餘像素原封不動——修圖、去路人、換背景的利器。")
@@ -225,7 +225,7 @@ print("inpainting:用遮罩指定『只重畫這塊』,其餘像素原封不動�
         ),
         md(
             "## 4. LoRA:幫模型加一個風格外掛(概念)\n\n"
-            "LoRA 用少量圖訓練出一個**很小的權重補丁**(幾 MB),掛上基礎模型就能穩定生成特定角色/畫風,"
+            "LoRA 用少量圖訓練出一個**很小的權重補丁**(幾 MB 到一兩百 MB),掛上基礎模型就能穩定生成特定角色/畫風,"
             "不用重訓整個幾 GB 的模型。這是社群分享風格的主流格式。"
         ),
         code(
@@ -233,7 +233,7 @@ print("inpainting:用遮罩指定『只重畫這塊』,其餘像素原封不動�
 # 掛載一個 LoRA 外掛(示意):
 # pipe.load_lora_weights("some-author/some-style-lora")
 # image = pipe("a portrait in <that-style>", num_inference_steps=1, guidance_scale=0.0).images[0]
-print("LoRA = 風格/角色的小外掛(幾 MB),掛上基礎模型即可,不必重訓大模型。")
+print("LoRA = 風格/角色的小外掛(幾 MB 到一兩百 MB),掛上基礎模型即可,不必重訓大模型。")
 print("Civitai / Hugging Face 上有海量社群 LoRA 可下載。")
 '''
         ),
@@ -259,7 +259,7 @@ def lesson_08() -> None:
             """
 # 08 · 端到端實戰：做一個圖像生成小工具
 
-整條軌道的收尾,也是整個 AI/ML 教學弧線的最後一哩。把學到的東西包成一個**好用的小工具**:輸入一句 prompt,輸出一張圖,還能批次生成、挑最好的。最後聊怎麼把它**分享上線**。
+整條軌道的收尾。把學到的東西包成一個**好用的小工具**:輸入一句 prompt,輸出一張圖,還能批次生成、挑最好的。最後聊怎麼把它**分享上線**。
 """
         ),
         md("## 1. 安裝與載入"),
@@ -329,11 +329,11 @@ for p in ["a robot reading a book in a library, cinematic",
 - **生成世界觀**(01)→ **手刻 forward diffusion**(02)→ **手刻去噪 U-Net**(03)→ **DDPM/DDIM 取樣**(04)
 - **文字條件 CLIP**(05)→ **diffusers 跑 SD**(06)→ **img2img/inpainting/LoRA 控制**(07)→ **生成工具 + 上線**(08)
 
-**原理你手刻過、工具你也會用、還能做成產品**——這就是生成式 AI 從理解到落地的完整路徑。🎨
+**原理你手刻過、工具你也會用、還能做成產品**——這就是這八堂課走完的路。
 
-## 整個程式實驗室 AI/ML 弧線到此完成
+## 程式實驗室到這裡全部走完了
 
-經典 ML → 深度學習 → 從零 LLM → AI Agent → 強化學習 → 電腦視覺 → 資料科學 → 生成式影像。恭喜你走完整條路。🎉
+經典 ML → 深度學習 → 從零 LLM → AI Agent → 強化學習 → 電腦視覺 → 資料科學 → 生成式影像。
 """
         ),
     ]
