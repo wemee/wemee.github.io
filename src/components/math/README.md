@@ -21,7 +21,7 @@ import Challenge from '@/components/math/Challenge.astro';
 >
   <Note id="moved" hint="拖拖看紅點">拖到哪裡都是直角。兩隻腳踩在直徑的兩端，角就跑不掉。</Note>
   <Formula
-    tex="\p{a}{a}^2 + \p{b}{b}^2 = \p{c}{c}^2"
+    tex={String.raw`\p{a}{a}^2 + \p{b}{b}^2 = \p{c}{c}^2`}
     parts={{ a: '左邊這條', b: '右邊這條', c: '直徑，長度一直沒變' }}
     say="a 平方加 b 平方等於 c 平方"
   />
@@ -73,6 +73,8 @@ import Challenge from '@/components/math/Challenge.astro';
 
 標題、第幾課、上一課／下一課、得分欄、靜音鈕、分享圖、留言、相關文章，MathLayout 會依網址從 `works.ts` 產生，不用自己放。
 
+**先在別的網址試做**：`works.ts` 裡查不到那個網址，建置會停下來說不知道印章要記給誰。在 `<MathLayout workId="linalg-svd" …>` 和 `<Challenge workId="linalg-svd" …>` **兩邊都**寫上同一件作品的 id 就好；搬到正式網址後拿掉。
+
 ## 版面
 
 - 桌機：圖鋪滿整個第一屏而且黏住，紙邊的筆記往上捲。手機：標題 → 圖（56svh，黏在頂端）→ 筆記。
@@ -87,16 +89,47 @@ import Challenge from '@/components/math/Challenge.astro';
 
 | 要做的事 | 用什麼 |
 | --- | --- |
-| 畫（全部用數學座標，y 向上） | `line arrow curve circle poly area dot text angle grid axes`，`draw(p)` 裡的 `p` 都有 |
+| 畫（全部用數學座標，y 向上） | `draw(p)` 裡的 `p`，每一個怎麼寫見下面「畫」那張表 |
 | 直接用 px 畫 | `p.ink(points)`、`p.fillPx(points, 色)`；換算 `p.px([x, y])`、`p.inv([sx, sy])` |
-| 可以拖的點 | `paper.grip({ at, label, lock, move, end, part })`。`tip.at` 讀位置，`tip.put()` 移過去，`tip.held` 是不是正被抓著 |
+| 可以拖的點 | `paper.grip({ at, label, lock, move, end, part })`。`tip.at` 讀位置，`tip.put()` 移過去，`tip.show(false)` 藏起來，`tip.held` 手是不是還在上面（拖著，或方向鍵移過還沒離開）。按在旁邊 40px 內也抓得到 |
 | 動畫 | `paper.tween(600, (k) => …)` 走一次；`paper.play((dt, t) => …)` 一直跑，回傳 `false` 停 |
-| 自己先演 | `paper.attract((t) => …)`，一碰就停。自己做的按鈕、手繪也算碰，要叫 `paper.touch()` |
+| 自己先演 | `paper.attract((t) => …)`，一碰就停；滑鼠靠近抓點、或鍵盤停在抓點上會先定住，點不會躲開手。自己做的按鈕、手繪也算碰，要叫 `paper.touch()` |
 | 改了狀態 | `paper.redraw()`；改看的範圍 `paper.look(view)` |
 | 筆記 | `<Note id hint>` ＋ `reveal('id')`。`hint` 寫的是**要做什麼它才會出現**。`onReveal('id', fn)` 可以接下一段 |
 | 挑戰 | `<Challenge goals={[…]}>` ＋ `quiz()` 的 `check(i)`、`say('紅筆寫的話')`、`pass()`、`reset()`。全部打勾會自己蓋章、出聲、存檔 |
 | 聲音 | `sfx.tap snap scratch tick flip`；抓點、打勾、蓋章已經有聲音。要別的用 `@/lib/kit` 的 `sound` |
-| 句子裡的數學 | `<Tex t="\p{m}{f'(x)}" />` |
+| 句子裡的數學 | ``<Tex t={String.raw`\p{m}{f'(x)}`} />`` |
+
+### 畫
+
+`o` 是選項物件，全部可以不給。
+
+| 畫法 | 這個畫法自己的選項 |
+| --- | --- |
+| `p.line(a, b, o)` | |
+| `p.arrow(a, b, o)`，尖端剛好在 `b` | `head` 箭頭多長，px |
+| `p.curve(x => …, o)`，或給一串點 | `from`、`to` 從哪個 x 畫到哪個 x；不給就畫滿整張紙 |
+| `p.circle(圓心, 半徑, o)`，半徑給 `[rx, ry]` 是橢圓 | `from`、`to` 弧度，只畫一段弧；`fill` |
+| `p.poly([點, 點, …], o)` | `fill`；`close: false` 不接回起點；`stroke: false` 不描邊 |
+| `p.area(x => …, 從, 到, o)`，曲線到 x 軸之間塗色 | `fill`，不給就用 `pen` 的顏色 |
+| `p.dot(點, o)` | `r` 半徑，px |
+| `p.text('字', 點, o)` | `size` px（預設 22）、`dx` `dy` 再挪幾 px（往下是正的）、`align` `'left'`（預設）`'center'` `'right'`、`rotate` 弧度、`halo: false` 不要紙色的外圈 |
+| `p.angle(頂點, a, b, o)`，兩邊指向 a 和 b；剛好 90 度會畫直角記號 | `r` 弧的半徑，px |
+| `p.axes({ numbers, x, y })` | `numbers` 刻度間距（數學單位），不給就不寫數字；`x`、`y` 軸的名字 |
+
+`line arrow curve circle poly angle` 還能給下面這些；`dot`、`area` 不吃 `width` 和 `dash`，`text` 只吃 `pen part color alpha`：
+
+| 選項 | 寫什麼 | 例 |
+| --- | --- | --- |
+| `pen` | 用哪枝筆，見下面「筆」 | `pen: 'red'` |
+| `part` | 和公式裡同名的項一起亮 | `part: 'a'` |
+| `width` | 粗細 px，不給用那枝筆的 | `width: 4` |
+| `color` | 色碼，蓋過 `pen` 的顏色；平常用 `pen` 就好 | `color: '#7f9cc4'` |
+| `dash` | 虛線，`[畫幾 px, 空幾 px]`，不是 `true` | `dash: [8, 6]` |
+| `alpha` | 0～1 | `alpha: 0.4` |
+| `seed` | 手抖的樣子，一個整數；見「容易踩到的」 | `seed: 3` |
+
+`fill` 寫**筆名或色碼字串**：`fill: 'red'` 是紅筆的紅，`fill: '#ffc61a'` 也可以。它是色鉛筆塗的，底下的格線看得見；`fill: true` 不行。
 
 **part 連動**：圖上 `{ part: 'a' }`、公式 `\p{a}{…}`、句子 `<b data-part="a">這條</b>`，三邊同名就會一起亮，不用接線。
 抓點給 `part`，拖著的時候也會亮。要由程式指給人看：`light('a')`、`pin('a')`。
@@ -116,10 +149,12 @@ import Challenge from '@/components/math/Challenge.astro';
 
 ## 容易踩到的
 
+- **公式一律寫 ``tex={String.raw`…`}``**，不要用雙引號：Astro 會把 `\frac`、`\times`、`\begin`、`\nabla` 的反斜線當成跳脫字元吃掉（寫錯建置會停下來告訴你是哪一個）。
 - **一筆會跳動、閃爍**：這一筆的 `seed` 每一幀不一樣。沒給 `part` 的筆畫照「第幾筆」編號，所以中間有時畫、有時不畫的東西，後面的都會跟著變。給它固定的 `seed`（或 `part`）。
 - **`draw` 裡不要改狀態**，只畫。`move`、`tween`、`play` 裡改。
 - 第一次 `draw` 是下一幀才叫，所以裡面可以用 `createPaper` 後面才宣告的 `tip`；中間不要放 `await`。
 - 函數有斷點（1/x、tan）不用自己處理，`curve` 會斷開。
+- **會自己動的點（回彈、跟著別人走）要讓開手**：動之前先看 `if (tip.held) return;`。不然使用者按方向鍵，第一下就被拉回去。
 - 方向鍵一次走 `step`（預設 0.1），按住 Shift 十倍。`say: (at) => '斜率 2'` 決定報讀軟體唸什麼。
 - 手機的紙只有 56svh 高，小於 15px 的字不要寫在圖上。
 - 規則與公式寫成純函式放在 `src/lib/math/<課>/`，旁邊放測試；頁面裡只留接線。
@@ -127,6 +162,6 @@ import Challenge from '@/components/math/Challenge.astro';
 ## 其他檔案
 
 - `lib/math/figures/`：目錄和翻頁列的 22 格小圖，一件一格，key 是 works.ts 的 id。課做完覺得小圖不像這一課，就改那一格。
-- `lib/math/covers/`：四張封面的玩具。
+- `lib/math/covers/`：四張封面的玩具。封面不走 MathLayout，靜音鈕要自己放 `<Mute />`。
 - `NameLabel.astro`：封面姓名條（localStorage `wemee:math:cover`）。`StampCount.astro`：「蓋了 3 個甲上」。
 - 印章存在 localStorage `wemee:math:stamps`，格式 `{ 作品 id: 'YYYY-MM-DD' }`。
