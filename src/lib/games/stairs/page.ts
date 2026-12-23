@@ -55,7 +55,7 @@ export function mountStairs(root: HTMLElement): void {
     put('where', result.storey ? storeyName(result.storey) : '頂樓');
     put('place', result.storey >= PLACES.length ? `${where}，半夜的` : where);
     put('why', CAUSES[result.cause]);
-    put('when', `第 ${result.seconds.toFixed(0)} 秒`);
+    put('when', `第 ${Math.floor(result.seconds)} 秒`);
     put('trash', result.delivered ? '倒掉了，十八樓收的' : '還在手上');
     put('owner', address(result.no));
     put('close', result.close ? `${result.close} 次，最近離玻璃 ${result.nearest} 公分` : '沒有，都很保守');
