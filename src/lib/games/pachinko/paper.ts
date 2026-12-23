@@ -116,10 +116,10 @@ export function createPaper(box: HTMLElement) {
           const i = Number(li.dataset.beat);
           li.dataset.state = i < now ? 'done' : i === now ? 'now' : 'next';
         });
+        // 紙不夠長就把念過的收掉，留位子給還沒演的
         const list = box.querySelector<HTMLElement>('ol')!;
-        const current = list.querySelector<HTMLElement>('[data-state="now"]');
-        // 手機上紙比較短，把正在念的那句捲到最上面，下面留給還沒演的
-        if (current) list.scrollTop = current.offsetTop - list.offsetTop;
+        if (now === ticket.play.beats.length) list.classList.remove('tight');
+        else if (list.scrollWidth > list.clientWidth + 2 || list.scrollHeight > list.clientHeight + 2) list.classList.add('tight');
       }
       const ago = `${(session.time - ticket.at).toFixed(1)} 秒前就抽好了`;
       if (ago !== shown) {

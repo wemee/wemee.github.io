@@ -134,7 +134,7 @@ function neon(g: G, title: string, { w, h }: Box) {
 }
 
 /** 會動的：燈籠搖、霓虹閃 */
-export function drawSignLive(g: G, id: MachineId, b: Box, t: number, mood: number, still: boolean) {
+export function drawSignLive(g: G, id: MachineId, b: Box, t: number, mood: number, still: boolean, halo: HTMLCanvasElement) {
   if (b.h < 60) return;
   const th = THEMES[id];
   if (id === 'digipachi') {
@@ -144,7 +144,7 @@ export function drawSignLive(g: G, id: MachineId, b: Box, t: number, mood: numbe
         const on = still ? 0.7 : mood > 1 ? (Math.floor(t * 6) + i + row) % 2 : 0.5 + 0.5 * Math.sin(t * (mood ? 8 : 2.4) - i * 0.8 + row * 2);
         const x = b.x + b.h * 0.2 + ((b.w - b.h * 0.4) * i) / (n - 1);
         const y = b.y + (row ? b.h * 0.92 : b.h * 0.08);
-        bulb(g, x, y, 3.6, on, th.bulb);
+        bulb(g, x, y, 3.6, on, th.bulb, halo);
       }
     }
   } else if (id === 'mix') {
@@ -161,7 +161,19 @@ export function drawSignLive(g: G, id: MachineId, b: Box, t: number, mood: numbe
   }
 }
 
-export function bulb(g: G, x: number, y: number, r: number, on: number, color: string) {
+/** 燈暈先畫成貼圖，七十顆燈每一格各做一個漸層太花時間 */
+export function haloSprite(make: (w: number, h: number) => HTMLCanvasElement, color: string): HTMLCanvasElement {
+  const c = make(48, 48);
+  const g = c.getContext('2d')!;
+  const glow = g.createRadialGradient(24, 24, 3, 24, 24, 24);
+  glow.addColorStop(0, color);
+  glow.addColorStop(1, 'rgba(255,200,80,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 48, 48);
+  return c;
+}
+
+export function bulb(g: G, x: number, y: number, r: number, on: number, color: string, halo: HTMLCanvasElement) {
   g.beginPath();
   g.arc(x, y, r + 1.4, 0, Math.PI * 2);
   g.fillStyle = INK;
@@ -172,14 +184,8 @@ export function bulb(g: G, x: number, y: number, r: number, on: number, color: s
   g.fillStyle = color;
   g.fill();
   if (on > 0.5) {
-    const halo = g.createRadialGradient(x, y, r * 0.4, x, y, r * 3.6);
-    halo.addColorStop(0, color);
-    halo.addColorStop(1, 'rgba(255,200,80,0)');
     g.globalAlpha = (on - 0.5) * 0.9;
-    g.fillStyle = halo;
-    g.beginPath();
-    g.arc(x, y, r * 3.6, 0, Math.PI * 2);
-    g.fill();
+    g.drawImage(halo, x - r * 3.6, y - r * 3.6, r * 7.2, r * 7.2);
   }
   g.globalAlpha = 1;
 }

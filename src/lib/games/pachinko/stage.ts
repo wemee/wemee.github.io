@@ -75,16 +75,16 @@ export function mountStage(root: HTMLElement) {
     if (s.phase === 'ST') {
       return tell(session.id === 'mix'
         ? `連莊區，只有 ${mix.spec.stSpins} 次機會。${right}`
-        : `連莊區，還有 ${s.stRemaining} 轉。${right}`);
+        : `連莊區，${digipachi.spec.stSpins} 轉裡再中一次就繼續。${right}`);
     }
     if (!session.firing) return tell('停手了。把手往右轉就會打。');
     if (owned && !session.auto && session.power > (session.id === 'hanemono' ? 0.72 : 0.5)) return tell('太大力，全跑到右邊去了。平常要打左邊。');
-    if (session.id === 'hanemono') return tell(seen ? '' : '進小洞，翅膀開一下。剛好有珠子掉進肚子才算數。');
+    if (session.id === 'hanemono') return tell(seen ? '' : '進小洞，翅膀開一下。剛好有珠子掉進肚子、再滾到 V 才算數。');
     if (session.show && session.show.ticket.play.reach !== null) {
       return tell(seen ? '下一句台詞都寫好了。你現在還緊張嗎？' : '聽牌了。要信牠，還是看穿？');
     }
     if (seen) return tell(session.queue.length ? '還沒演的也早就抽好了，排在晶片旁邊。' : '晶片只在珠子進洞的時候動一下，其他都是演的。');
-    tell(owned ? '找得到準頭嗎？打進中間那個洞，才抽得到一張籤。' : '前一位客人把銅板卡在把手上，人不見了。');
+    tell(owned ? '找得到準頭嗎？打進中間那個洞，才抽得到一張籤。' : '前一位客人把銅板卡在把手上，人不見了。你要轉轉看嗎？');
   };
 
   // ── 機台 ──
@@ -335,6 +335,7 @@ export function mountStage(root: HTMLElement) {
     root.toggleAttribute('data-wide', layout.wide);
     const { panel, sign } = layout;
     const px = { px: panel.x, py: panel.y, pw: panel.w, ph: panel.h, sx: sign.x, sy: sign.y, sw: sign.w, sh: sign.h };
+    root.style.setProperty('--u', layout.unit.toFixed(3));
     for (const [key, value] of Object.entries(px)) root.style.setProperty(`--${key}`, `${value.toFixed(1)}px`);
   };
   relayout();
@@ -408,11 +409,11 @@ export function mountStage(root: HTMLElement) {
       if (el.textContent !== text) el.textContent = text;
     };
     put('balls', num(anim.shown));
-    const yen = (anim.shown - s.invested) * YEN;
+    const yen = (Math.round(anim.shown) - s.invested) * YEN;
     put('yen', num(yen));
     meter('yen').toggleAttribute('data-down', yen < 0);
-    // 不到四十發量不出東西，先不要騙人
-    put('rate', recent.length < 40 ? '--' : ((recent.reduce((a, b) => a + b, 0) / recent.length) * 250).toFixed(0));
+    // 不到八十發量不出東西，先不要騙人
+    put('rate', recent.length < 80 ? '--' : ((recent.reduce((a, b) => a + b, 0) / recent.length) * 250).toFixed(0));
     const empty = owned && s.balls <= 0;
     const label = empty ? '再投 1,000 圓' : '快轉到中';
     if (go.textContent !== label) go.textContent = label;

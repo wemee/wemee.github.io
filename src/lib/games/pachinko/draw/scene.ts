@@ -7,7 +7,7 @@ import { SCREEN } from '../boards';
 import { BALL, CX, CY, LANE, PIN, R, type Ball, type Segment, type Vec } from '../physics';
 import type { Session } from '../session';
 import { drawBackstage, drawScreen, text } from './screen';
-import { bulb, drawSign, drawSignFilm, drawSignLive } from './sign';
+import { bulb, drawSign, drawSignFilm, drawSignLive, haloSprite } from './sign';
 import { FILM, INK, THEMES } from './theme';
 
 type G = CanvasRenderingContext2D;
@@ -34,35 +34,42 @@ export interface Layout {
   sign: Box;
   /** 招牌以下、給按鈕和劇本用的地方。頁面的 CSS 也照這個排 */
   panel: Box;
+  /** 桌機版按鈕與字要放大幾倍（1280×800 是 1） */
+  unit: number;
 }
 
 /** 頂端細條的高度，和 shell.css 的 --shell-bar-h 一致 */
 const BAR = 52;
 
 export function layoutOf(w: number, h: number): Layout {
-  const wide = w >= 860 && w > h * 1.05;
+  const wide = w >= 700 && w > h * 1.05;
   if (wide) {
-    const trayH = 66;
-    const d = Math.min(h - BAR - trayH - 34, w * 0.53, 980);
+    // 手機橫著拿：高度只夠放盤面，招牌省掉、珠盤壓扁
+    const low = h < 520;
+    const trayH = low ? 34 : 66;
+    const d = Math.min(h - BAR - trayH - (low ? 24 : 34), w * 0.53, 980);
     const k = d / (2 * R);
     // 太寬的螢幕就把整台機器放中間
-    const side = Math.min(w * 0.4, d * 0.86);
+    const side = Math.min(w * 0.4, d * (low ? 1.25 : 0.86));
     const gap = Math.max(34, w * 0.03);
     const cx = Math.max(d / 2 + 34, (w - d - gap - side) / 2 + d / 2);
     const cy = BAR + d / 2 + 2;
     const x = cx + d / 2 + gap;
-    const signH = Math.min(h * 0.19, side * 0.33);
+    const pw = Math.min(side, w - x - 24);
+    const signH = low ? 0 : Math.min(h * 0.19, pw * 0.33);
+    const y = low ? BAR + 4 : BAR + 12 + signH + 18;
     return {
       w, h, wide, k,
       bx: cx - CX * k,
       by: cy - CY * k,
       tray: { x: cx - d / 2 - 6, y: h - trayH - 6, w: d + 12, h: trayH - 10 },
-      sign: { x, y: BAR + 12, w: Math.min(side, w - x - 24), h: signH },
-      panel: { x, y: BAR + 12 + signH + 18, w: Math.min(side, w - x - 24), h: h - BAR - signH - 48 },
+      sign: { x, y: BAR + 12, w: pw, h: signH },
+      panel: { x, y, w: pw, h: h - y },
+      unit: Math.min(pw / 512, (h - y - 92) / 420, 1.4),
     };
   }
   // 盤面外還有一圈燈座（約盤面的 8%），兩邊都要留得下
-  const d = Math.min((w - 6) / 1.085, h - BAR - 50 - 276);
+  const d = Math.min((w - 6) / 1.085, h - BAR - 50 - Math.max(276, h * 0.3));
   const k = d / (2 * R);
   const cy = BAR + 50 + d / 2;
   const trayY = cy + d / 2 + 13;
@@ -73,6 +80,7 @@ export function layoutOf(w: number, h: number): Layout {
     tray: { x: 12, y: trayY, w: w - 24, h: 24 },
     sign: { x: 12, y: BAR - 2, w: 138, h: 42 },
     panel: { x: 12, y: trayY + 34, w: w - 24, h: h - trayY - 34 },
+    unit: 1,
   };
 }
 
@@ -141,7 +149,7 @@ function cabinet(g: G, l: Layout, session: Session) {
   circle(g, cx, cy, ring + 7.5 * Math.min(l.k, 1.3));
   g.stroke();
   tray(g, l, session);
-  drawSign(g, session.id, l.sign);
+  if (l.sign.h) drawSign(g, session.id, l.sign);
 }
 
 /** 銅錢紋（財神到） */
@@ -1030,6 +1038,9 @@ function ballsOn(g: G, session: Session, sprite: HTMLCanvasElement, alpha: numbe
   }
 }
 
+/** 珠盤裡的鋼珠多大 */
+const pearl = (l: Layout) => (l.tray.h > 40 ? 7.4 : 5);
+
 /** 珠盤裡的鋼珠：一層一層疊，數量跟著帳本 */
 function trayBalls(g: G, l: Layout, sprite: HTMLCanvasElement, count: number, r: number, flat = false) {
   const { x, y, w, h } = l.tray;
@@ -1059,7 +1070,7 @@ function trayBalls(g: G, l: Layout, sprite: HTMLCanvasElement, count: number, r:
 }
 
 /** 燈泡一圈 */
-function bulbs(g: G, l: Layout, session: Session, t: number, mood: number, still: boolean) {
+function bulbs(g: G, l: Layout, session: Session, t: number, mood: number, still: boolean, halos: HTMLCanvasElement[]) {
   const th = THEMES[session.id];
   const cx = l.bx + CX * l.k;
   const cy = l.by + CY * l.k;
@@ -1068,7 +1079,7 @@ function bulbs(g: G, l: Layout, session: Session, t: number, mood: number, still
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
     const on = still ? 0.7 : mood > 1 ? (Math.floor(t * 5) + i) % 2 : 0.5 + 0.5 * Math.sin(t * (mood ? 7 : 2.2) - i * (mood ? Math.PI / 3 : Math.PI / 5));
-    bulb(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r, l.wide ? 5 : 3.2, on, i % 2 ? th.bulb : th.bulb2);
+    bulb(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r, l.wide ? 5 : 3.2, on, i % 2 ? th.bulb : th.bulb2, halos[i % 2]);
   }
 }
 
@@ -1136,6 +1147,7 @@ export function createPainter(make: Make) {
   let film: HTMLCanvasElement | null = null;
   let sprite: HTMLCanvasElement;
   let small: HTMLCanvasElement;
+  let halos: HTMLCanvasElement[];
 
   const layer = (l: Layout, dpr: number, paint: (g: G) => void) => {
     const c = make(Math.ceil(l.w * dpr), Math.ceil(l.h * dpr));
@@ -1159,7 +1171,8 @@ export function createPainter(make: Make) {
     film = null;
     const th = THEMES[session.id];
     sprite = ballSprite(make, BALL * l.k * dpr, th.field);
-    small = ballSprite(make, (l.wide ? 7.4 : 5) * dpr, th.shell);
+    small = ballSprite(make, pearl(l) * dpr, th.shell);
+    halos = [haloSprite(make, th.bulb2), haloSprite(make, th.bulb)];
     back = layer(l, dpr, (g) => {
       cabinet(g, l, session);
       onBoard(g, l, () => {
@@ -1202,9 +1215,9 @@ export function createPainter(make: Make) {
         glass(g);
       });
       const hot = s.phase !== 'NORMAL' ? 2 : session.show?.ticket.play.reach != null ? 1 : 0;
-      bulbs(g, l, session, t, hot, a.still);
-      drawSignLive(g, session.id, l.sign, t, hot, a.still);
-      trayBalls(g, l, small, a.shown, l.wide ? 7.4 : 5);
+      bulbs(g, l, session, t, hot, a.still, halos);
+      drawSignLive(g, session.id, l.sign, t, hot, a.still, halos[1]);
+      trayBalls(g, l, small, a.shown, pearl(l));
     },
 
     film(g: G, l: Layout, dpr: number, session: Session, a: Anim, t: number, alpha: number, ready = true) {
@@ -1232,7 +1245,7 @@ export function createPainter(make: Make) {
           g.fill();
         }
       });
-      trayBalls(g, l, small, a.shown, l.wide ? 7.4 : 5, true);
+      trayBalls(g, l, small, a.shown, pearl(l), true);
     },
   };
 }
@@ -1263,7 +1276,7 @@ function xray(g: G, l: Layout, session: Session, onBoard: (g: G, l: Layout, pain
   g.beginPath();
   g.roundRect(x, y, w, h, h / 2);
   g.stroke();
-  if (l.wide) drawSignFilm(g, session.id, l.sign);
+  if (l.wide && l.sign.h) drawSignFilm(g, session.id, l.sign);
   // 燈泡只剩座子和一圈線
   const n = l.wide ? 36 : 28;
   for (let i = 0; i < n; i++) {
@@ -1419,12 +1432,13 @@ function wires(g: G, l: Layout, session: Session, a: Anim) {
   g.font = '700 16px ui-monospace, Menlo, monospace';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const n = hot > 0.6 ? Math.floor(hot * 7919 * 13) % 65536 : session.lastDraw?.draw.n;
+  // 剛抽的先亮一下，之後換回正在演的那張，和紙上的號碼才對得起來
+  const n = hot > 0.6 ? Math.floor(hot * 7919 * 13) % 65536 : ((hot > 0 ? null : session.show?.ticket) ?? session.lastDraw)?.draw.n;
   g.fillText(n === undefined ? '-----' : String(n).padStart(5, '0'), CHIP.x + CHIP.w / 2, CHIP.y + CHIP.h / 2 + 1);
 
   // 排隊的籤：還沒演，也早就定了
   session.queue.slice(0, 4).forEach((ticket, i) => {
-    const x = 128 - i * 0 + (i % 2) * 24;
+    const x = 128 + (i % 2) * 24;
     const y = 372 - Math.floor(i / 2) * 20;
     g.fillStyle = ticket.draw.hit ? FILM.hot : FILM.bright;
     g.fillRect(x, y, 21, 16);

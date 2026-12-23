@@ -15,6 +15,7 @@ const FIRST = 4.5;
 const REST = 9;
 const STOPS = [1, 4, 12, 26, 52];
 const num = (n: number) => Math.round(n).toLocaleString('zh-TW').replace('-', '−');
+const signed = (n: number) => (n > 0 ? '+' : '') + num(n);
 
 export function mountYear(root: HTMLElement, current: () => MachineId) {
   const canvas = root.querySelector('canvas')!;
@@ -93,11 +94,12 @@ export function mountYear(root: HTMLElement, current: () => MachineId) {
     const mean = last.reduce((a, b) => a + b, 0) / PEOPLE;
     print(`<span>你打了</span><b>${num(shots)} 發</b>`, 'rule');
     print(`<span>坐了</span><b>${4 * WEEKS} 小時</b>`);
-    print(`<span>你的輸贏</span><b>${num(last[0] * YEN)} 圓</b>`, 'you');
-    print(`<span>最好的那位</span><b>${num(Math.max(...last) * YEN)} 圓</b>`);
-    print(`<span>最慘的那位</span><b>${num(Math.min(...last) * YEN)} 圓</b>`);
-    print(`<span>全部人平均，每 100 顆拿回</span><b>${(100 * (1 + mean / shots)).toFixed(1)} 顆</b>`, 'rule');
-    print(`<span>公式算的</span><b>${(expected[machine].rtp * 100).toFixed(1)} 顆</b>`);
+    print(`<span>你的輸贏</span><b>${signed(last[0] * YEN)} 圓</b>`, 'you');
+    print(`<span>最好的那位</span><b>${signed(Math.max(...last) * YEN)} 圓</b>`);
+    print(`<span>最慘的那位</span><b>${signed(Math.min(...last) * YEN)} 圓</b>`);
+    print(`<span>101 個人平均</span><b>${signed(mean * YEN)} 圓</b>`, 'rule mean');
+    print(`<span>等於每 100 顆拿回</span><b>${(100 * (1 + mean / shots)).toFixed(1)} 顆</b>`);
+    print(`<span>公式說的是</span><b>${(expected[machine].rtp * 100).toFixed(1)} 顆</b>`);
   };
 
   const screen = fitCanvas(canvas, { onResize: () => loop.step(0) });
@@ -141,12 +143,12 @@ export function mountYear(root: HTMLElement, current: () => MachineId) {
       }
       if (y < 60 || (wide && y > h - 20) || (!wide && v !== 0 && Math.abs(y - 10 - you) < 18)) continue;
       g.fillStyle = v === 0 ? '#eafdff' : 'rgba(200,238,243,.78)';
-      g.fillText(v === 0 ? '沒輸沒贏' : `${v > 0 ? '+' : ''}${num(v)}`, w - 12, y - 10);
+      g.fillText(v === 0 ? '沒輸沒贏' : signed(v), w - 12, y - 10);
     }
 
     // 週六的刻度
     const weekMarks: [string, number][] = [];
-    for (const week of span < 1.5 ? [] : span < 9 ? [1, 2, 4, 8] : wide ? [4, 13, 26, 39, 52] : [13, 26, 39]) {
+    for (const week of span < 1.5 ? [] : span < 9 ? [1, 2, 4, 8] : wide ? [13, 26, 39, 52] : [13, 26, 39]) {
       if (week > span) continue;
       const x = xOf(week);
       g.fillStyle = 'rgba(169,228,234,.5)';

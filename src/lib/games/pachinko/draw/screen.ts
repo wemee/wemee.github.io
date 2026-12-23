@@ -68,9 +68,8 @@ function digit(g: G, n: number, x: number, y: number, size: number) {
   text(g, String(d), x, y, size, { fill: DIGIT[d], stroke: '#fff', width: size * 0.17 });
 }
 
-/** 一輪數字，捲動方向往下 */
-function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: number, y: number, size: number, open = 0.74) {
-  const row = size * 1.08;
+/** 一輪數字，捲動方向往下。上下兩格越遠越淡，不會有一刀切斷的邊 */
+function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: number, y: number, size: number, reach = 0.95) {
   const base = Math.floor(r.value);
   const f = r.value - base;
   g.save();
@@ -80,10 +79,13 @@ function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: nu
     g.scale(pop, 2 - pop);
     digit(g, r.value, 0, 0, size);
   } else {
-    g.beginPath();
-    g.rect(x - size * 0.6, y - row * open, size * 1.2, row * open * 2);
-    g.clip();
-    for (const k of [-1, 0, 1, 2]) digit(g, base + k, x, y + (f - k) * row, size);
+    const alpha = g.globalAlpha;
+    for (const k of [-1, 0, 1, 2]) {
+      const away = Math.abs(f - k) / reach;
+      if (away >= 1) continue;
+      g.globalAlpha = alpha * Math.min(1, (1 - away) * 2);
+      digit(g, base + k, x, y + (f - k) * size * 1.08, size);
+    }
   }
   g.restore();
 }
@@ -197,7 +199,10 @@ const tight = (s: string) => s.replace(/！/g, '!').replace(/，/g, ' ');
 function say(g: G, s: string, since: number, big: boolean) {
   if (!s) return;
   s = tight(s);
-  const pop = since < 0.18 ? 0.4 + (since / 0.18) * 0.72 : 1 + 0.12 * Math.max(0, 1 - (since - 0.18) / 0.1);
+  // 喊完就收，不要一直擋著牠的臉
+  const gone = Math.min(Math.max((since - 1.25) / 0.16, 0), 1);
+  if (gone === 1) return;
+  const pop = (1 - gone) * (since < 0.18 ? 0.4 + (since / 0.18) * 0.72 : 1 + 0.12 * Math.max(0, 1 - (since - 0.18) / 0.1));
   const size = Math.min(big ? 36 : 29, (W - 22) / s.length / 0.98);
   text(g, s, CXS, Y + H - 21, size, { fill: '#fff', stroke: INK, width: size * 0.34, rotate: -0.045, scale: pop });
 }
@@ -294,7 +299,7 @@ function playScene(g: G, session: Session, play: Play, t: number, clock: number,
     reel(g, reelAt(play, 2, t), CXS + spread, y, small);
     g.save();
     const shake = pose === 'strain' ? Math.sin(clock * 50) * 1.6 : 0;
-    reel(g, reelAt(play, 1, t), CXS + shake, Y + 40 + top * 0.8, 58 + k * 10, 0.62);
+    reel(g, reelAt(play, 1, t), CXS + shake, Y + 40 + top * 0.8, 58 + k * 10, 0.8);
     g.restore();
   } else if (mood === 'win' && play.digits[0] === play.digits[1] && reelAt(play, 1, t).stopped) {
     at(g, CXS, Y + 116, 0.7, () => drawCat(g, { cast, pose, t: clock }));

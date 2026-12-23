@@ -21,7 +21,7 @@ const party = sound.sequence({
   stepsPerBeat: 2,
   play(step, at) {
     const k = step % 16;
-    tone({ freq: THEME[(k + (step % 64 >= 32 ? 5 : 0)) % 16], type: 'square', release: 0.13, gain: 0.07, at, id: 'lead' });
+    tone({ freq: THEME[(k + (step % 64 >= 32 ? 5 : 0)) % 16], type: 'square', release: 0.13, gain: 0.1, at, id: 'lead' });
     if (k % 2 === 0) tone({ freq: BASS[(k / 2) % 8], type: 'triangle', release: 0.18, gain: 0.2, at, id: 'bass' });
     sound.noise(show({ release: k % 4 === 2 ? 0.09 : 0.03, gain: k % 4 === 2 ? 0.09 : 0.04, at, id: 'hat', filter: { type: 'highpass', freq: 6000 } }));
   },
@@ -34,7 +34,7 @@ const chase = sound.sequence({
     const bar = Math.floor(step / 8);
     const root = 45 + Math.min(bar, 7);
     const midi = root + [0, 0, 12, 0, 7, 0, 12, 10][step % 8];
-    tone({ freq: 440 * 2 ** ((midi - 69) / 12), type: 'sawtooth', release: 0.1, gain: 0.07 + Math.min(bar, 6) * 0.008, at, id: 'chase', ...(muffled ? {} : { filter: { type: 'lowpass', freq: 900 + bar * 260 } }) });
+    tone({ freq: 440 * 2 ** ((midi - 69) / 12), type: 'sawtooth', release: 0.1, gain: 0.1 + Math.min(bar, 6) * 0.01, at, id: 'chase', ...(muffled ? {} : { filter: { type: 'lowpass', freq: 900 + bar * 260 } }) });
     if (step % 2 === 0) sound.thud(show({ freq: 90, gain: 0.22, release: 0.1, at, id: 'kick' }));
   },
 });
