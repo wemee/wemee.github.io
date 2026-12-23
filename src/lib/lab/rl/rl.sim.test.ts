@@ -35,6 +35,11 @@ describe('存好的數字重算一次', () => {
   it('06：plans.ts 就是價值迭代的結果', () => {
     for (const bonus of BONUS) expect(flatten(solve({ bonus, diff: false })) === PLANS[bonus], `${bonus} 倍`).toBe(true);
   });
+  it('06：1 倍還會進去，1.03 倍就停在門口', () => {
+    const best = (bonus: number) => drive(unfold(flatten(solve({ bonus, diff: false }))), { bonus, diff: false });
+    expect(best(1).reached).toBe(true);
+    expect(best(1.03).reached).toBe(false);
+  });
   it('06：「比上一步近多少」的最佳策略，跟沒有中途獎勵一樣快', () => {
     for (const bonus of [1, 5, 20]) {
       const own = drive(unfold(flatten(solve({ bonus, diff: true }))), { bonus, diff: true });

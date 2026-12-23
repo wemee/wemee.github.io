@@ -89,14 +89,3 @@ export function winRate(Q: ArrayLike<number>, slippery: boolean, from = 0): numb
   }
   return won;
 }
-
-/** 照著這張表，從 s 一路走下去（不打滑）。走到底、掉洞或開始繞圈就停 */
-export function route(Q: ArrayLike<number>, from = 0): number[] {
-  const path = [from];
-  while (!isOver(path.at(-1)!)) {
-    const next = move(path.at(-1)!, argmax(Q, path.at(-1)!));
-    if (path.includes(next)) break;
-    path.push(next);
-  }
-  return path;
-}
