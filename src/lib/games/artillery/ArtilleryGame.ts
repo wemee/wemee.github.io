@@ -549,6 +549,7 @@ export class ArtilleryGame {
         this.mood(cleared ? 'enemy' : 'player', 'down', Infinity);
         this.mood(cleared ? 'player' : 'enemy', 'happy', Infinity);
         if (cleared) {
+            for (const trace of this.traces) if (trace.rank > 0.5) trace.label = '';
             this.say('enemy', 'bye');
             this.audio.won();
             this.after(0.5, () => this.audio.bark(3));

@@ -334,6 +334,8 @@ function drawLabels(ctx: Ctx, view: View, ink: Ink): void {
     for (const trace of shown) {
         const from = toScreen(view, trace.impact!.x, trace.floor);
         const fresh = trace.rank < 0.5;
+        // 鏡頭推近後落點不在畫面裡的舊標籤，貼在邊上只會讓人看錯地方
+        if (!fresh && (from.x < 0 || from.x > view.width)) continue;
         ctx.font = font(fresh);
         const w = ctx.measureText(trace.label).width + 16;
         const x = clamp(from.x, w / 2 + 8, view.width - w / 2 - 8);
