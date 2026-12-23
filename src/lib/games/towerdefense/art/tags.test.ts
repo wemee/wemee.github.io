@@ -3,7 +3,7 @@ import { createRng } from '@/lib/kit/rng';
 import { ITEM_KINDS } from '../config';
 import { TowerDefense } from '../core';
 import type { AntKind } from '../types';
-import { itemBox, overlap, placeTags, tagBox } from './tags';
+import { itemBox, overlap, placeTags, tagBox, tagUnit } from './tags';
 
 /** 螢幕：桌子長寬比、縮放、看得到的範圍比桌子多出多少 css px */
 const SCREENS = {
@@ -35,7 +35,7 @@ describe('下一波的紙條', () => {
         room.width = w - room.x * 2;
         const tags = placeTags({
           layout: game.layout, groups, items: game.items, taken: [], room, hem: { x: 17, top: 15 },
-          trails: gates.map((g) => game.nav.trail(0, g, 8, cake.r)), cell: { w: 45 * css, h: 27 * css, gap: 9 * css },
+          trails: gates.map((g) => game.nav.trail(0, g, 8, cake.r)), css: tagUnit(s.scale),
         });
         expect(tags).toHaveLength(4);
         const boxes = tags.map(tagBox);

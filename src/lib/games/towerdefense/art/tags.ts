@@ -12,10 +12,20 @@ export interface Box {
   height: number;
 }
 
+/** 紙條上的一格：一隻螞蟻加一個數字。x, y 是格子中心，從紙條中心量起 */
+export interface TagCell {
+  kind: AntKind;
+  n: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** x, y 是中心；column 是直的一條（貼在左右兩邊的木頭上） */
 export interface Tag {
   gate: number;
-  counts: [AntKind, number][];
+  cells: TagCell[];
   x: number;
   y: number;
   w: number;
@@ -35,9 +45,15 @@ export interface TagInput {
   hem: { x: number; top: number };
   /** 被頁面上的按鈕佔走的地方 */
   taken: Box[];
-  /** 一格（一隻螞蟻加一個數字）多大；橫著排時每格中間空 gap */
-  cell: { w: number; h: number; gap: number };
+  /** 紙條上的 1 px 等於桌子上多少，見 tagUnit */
+  css: number;
 }
+
+/** 一格多大（css px）。兵蟻畫得比別人大一號，皮厚的一眼就看得出來 */
+const CELL: Record<AntKind, { w: number; h: number }> = {
+  worker: { w: 45, h: 27 }, fire: { w: 45, h: 27 }, soldier: { w: 59, h: 49 }, roach: { w: 59, h: 49 },
+};
+const CELL_GAP = 9;
 
 /** 東西畫出來的樣子比佔的桌面高，紙條要避開的是看得到的部分 */
 const LOOKS: Record<ItemKind, { side: number; up: number; down: number }> = {
@@ -57,12 +73,32 @@ export function overlap(a: Box, b: Box): number {
 }
 export const tagBox = (t: Tag): Box => ({ x: t.x - t.w / 2, y: t.y - t.h / 2, width: t.w, height: t.h });
 
+/** 紙條在每種螢幕都差不多大；很小的手機縮一點，不然整張桌子都是紙條 */
+export const tagUnit = (scale: number) => Math.min(1 / scale, 1.6);
+
 const PAD = 8;
 /** 離路線多遠 */
 const GAP = 13;
 const STEP = 12;
 
-export function placeTags({ layout, groups, items, trails, room, hem, taken, cell }: TagInput): Tag[] {
+/** 一格一格排好，直的往下疊、橫的往右接 */
+function arrange(counts: [AntKind, number][], column: boolean, css: number) {
+  const sizes = counts.map(([kind, n]) => ({ kind, n, w: CELL[kind].w * css, h: CELL[kind].h * css }));
+  const sum = (key: 'w' | 'h') => sizes.reduce((total, c) => total + c[key], 0);
+  const max = (key: 'w' | 'h') => Math.max(...sizes.map((c) => c[key]));
+  const gap = CELL_GAP * css;
+  const w = column ? max('w') : sum('w') + gap * (sizes.length - 1);
+  const h = column ? sum('h') : max('h');
+  let at = column ? -h / 2 : -w / 2;
+  const cells = sizes.map((c): TagCell => {
+    const cell = column ? { ...c, x: 0, y: at + c.h / 2 } : { ...c, x: at + c.w / 2, y: 0 };
+    at += column ? c.h : c.w + gap;
+    return cell;
+  });
+  return { cells, w: w + PAD, h: h + PAD };
+}
+
+export function placeTags({ layout, groups, items, trails, room, hem, taken, css }: TagInput): Tag[] {
   const { gates, props, w: tableW } = layout;
   const { cup, remote } = props;
   const solid = [
@@ -92,15 +128,14 @@ export function placeTags({ layout, groups, items, trails, room, hem, taken, cel
       }
       if (cost < bestCost) [best, bestCost] = [t, cost];
     };
-    for (const column of n.x ? [true] : [false, true]) {
-      const w = (column ? cell.w : counts.length * (cell.w + cell.gap) - cell.gap) + PAD;
-      const h = (column ? counts.length : 1) * cell.h + PAD;
+    for (const column of [true, false]) {
+      const { cells, w, h } = arrange(counts, column, css);
       for (let k = 0; k < 26; k++) {
         for (const dir of [-1, 1]) {
           // 往桌布裡面挪是最後手段
           for (let deep = 0; deep < 5; deep++) {
             const cost = k * 3 + deep * 40 + (column === !!n.x ? 0 : 25);
-            const at = { gate, counts, w, h, column };
+            const at = { gate, cells, w, h, column };
             if (n.x) {
               const edge = n.x < 0 ? Math.max(hem.x - w / 2 - 2, room.x + w / 2) : Math.min(tableW - hem.x + w / 2 + 2, room.x + room.width - w / 2);
               offer({ ...at, x: edge - n.x * deep * w * 0.6, y: y + dir * (GAP + h / 2 + k * STEP) }, cost);

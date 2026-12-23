@@ -1,5 +1,7 @@
 /** 會動的：螞蟻、蟑螂、壁虎、小孩的手。螞蟻一次上百隻，先畫成小圖再貼。 */
+import { HAND } from '../config';
 import type { Ant, AntKind, Gecko, Hand } from '../types';
+import { drawCrumb } from './cake';
 import { TAU, noise, oval, sheet, type Ctx } from './pen';
 
 const FRAMES = 8;
@@ -10,18 +12,20 @@ interface Look {
   body: string;
   dark: string;
   shine: string;
-  jaw: number;
+  /** 兵蟻：頭大得不成比例，兩把大鉗子 */
+  major?: boolean;
 }
 const LOOKS: Record<Exclude<AntKind, 'roach'>, Look> = {
-  worker: { size: 1, body: '#2c1a22', dark: '#160b12', shine: 'rgba(255,226,214,.55)', jaw: 1 },
-  fire: { size: 0.86, body: '#a92c12', dark: '#4d0f0a', shine: 'rgba(255,214,150,.8)', jaw: 1 },
-  soldier: { size: 1.55, body: '#3a2416', dark: '#1b0e0a', shine: 'rgba(255,214,150,.55)', jaw: 1.9 },
+  worker: { size: 1, body: '#2c1a22', dark: '#160b12', shine: 'rgba(255,226,214,.55)' },
+  fire: { size: 0.86, body: '#a92c12', dark: '#4d0f0a', shine: 'rgba(255,214,150,.8)' },
+  soldier: { size: 1.55, body: '#7a3f14', dark: '#2a1208', shine: 'rgba(255,226,170,.7)', major: true },
 };
 
 type Mood = 'walk' | 'zap' | 'dead';
 
 function paintAnt(g: Ctx, look: Look, phase: number, mood: Mood) {
-  const { size, jaw } = look;
+  const { size, major } = look;
+  const head = major ? { x: 10, rx: 6.6, ry: 7.2 } : { x: 8.4, rx: 3.7, ry: 3.5 };
   g.save();
   g.scale(size, size);
   const zap = mood === 'zap';
@@ -54,9 +58,10 @@ function paintAnt(g: Ctx, look: Look, phase: number, mood: Mood) {
     g.beginPath();
     for (const side of [-1, 1]) {
       const wave = Math.sin(phase * 0.5 + side) * 1.3;
-      g.moveTo(9.6, side * 1.6);
-      g.lineTo(12.6, side * 4.2);
-      g.lineTo(17.4, side * (4.6 + wave));
+      const y = major ? 5.4 : 1.6;
+      g.moveTo(9.6, side * y);
+      g.lineTo(12.6, side * (y + 2.6));
+      g.lineTo(17.4, side * (y + 3 + wave));
     }
     g.stroke();
   };
@@ -65,7 +70,7 @@ function paintAnt(g: Ctx, look: Look, phase: number, mood: Mood) {
     g.ellipse(-8, 0, 6.4, 4.7, 0, 0, TAU);
     g.ellipse(-1.9, 0, 1.6, 1.4, 0, 0, TAU);
     g.ellipse(2, 0, 4.4, 2.7, 0, 0, TAU);
-    g.ellipse(8.4, 0, 3.7 * (jaw > 1 ? 1.25 : 1), 3.5 * (jaw > 1 ? 1.35 : 1), 0, 0, TAU);
+    g.ellipse(head.x, 0, head.rx, head.ry, 0, 0, TAU);
   };
 
   // 淡淡一圈亮邊，不管站在深格子還是醬油裡都看得到
@@ -84,14 +89,31 @@ function paintAnt(g: Ctx, look: Look, phase: number, mood: Mood) {
   legs(1.25, dark);
 
   // 大顎
-  g.strokeStyle = dark;
-  g.lineWidth = 1.3 * jaw;
-  g.beginPath();
-  for (const side of [-1, 1]) {
-    g.moveTo(11.2, side * 1.9 * jaw);
-    g.quadraticCurveTo(14 + jaw, side * 2.1 * jaw, 13.6 + jaw * 1.2, side * 0.4);
+  if (major) {
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(14.6, side * 5.6);
+      g.bezierCurveTo(21, side * 7.4, 24.4, side * 3.6, 22.6, side * 0.5);
+      g.bezierCurveTo(21.6, side * 2.6, 19, side * 3, 15.8, side * 1.2);
+      g.closePath();
+      if (!zap) {
+        g.strokeStyle = 'rgba(255,240,218,.6)';
+        g.lineWidth = 2.2;
+        g.stroke();
+      }
+      g.fillStyle = dark;
+      g.fill();
+    }
+  } else {
+    g.strokeStyle = dark;
+    g.lineWidth = 1.3;
+    g.beginPath();
+    for (const side of [-1, 1]) {
+      g.moveTo(11.2, side * 1.9);
+      g.quadraticCurveTo(15, side * 2.1, 14.8, side * 0.4);
+    }
+    g.stroke();
   }
-  g.stroke();
   g.beginPath();
   g.ellipse(-8, 0, 6.4, 4.7, 0, 0, TAU);
   g.fillStyle = dark;
@@ -110,7 +132,7 @@ function paintAnt(g: Ctx, look: Look, phase: number, mood: Mood) {
       g.stroke();
     }
     g.fillStyle = look.shine;
-    for (const [x, y, rx, ry] of [[-9.5, -1.9, 2.6, 1], [1.4, -1, 1.8, 0.6], [7.9, -1.3, 1.5, 0.8]]) {
+    for (const [x, y, rx, ry] of [[-9.5, -1.9, 2.6, 1], [1.4, -1, 1.8, 0.6], major ? [9, -3.4, 3, 1.3] : [7.9, -1.3, 1.5, 0.8]]) {
       g.beginPath();
       g.ellipse(x, y, rx, ry, -0.1, 0, TAU);
       g.fill();
@@ -182,9 +204,10 @@ export function antShadow(g: Ctx, kind: AntKind, x: number, y: number) {
 
 /** 二次爬上來的會戴工地安全帽 */
 export function drawHelmet(g: Ctx, ant: Ant, x: number, y: number) {
-  const k = ant.kind === 'soldier' ? 1.5 : 1;
+  const k = ant.kind === 'soldier' ? 2.1 : 1;
+  const at = ant.kind === 'soldier' ? 14 : 8.4;
   g.save();
-  g.translate(x + Math.cos(ant.a) * 8.4 * k, y + Math.sin(ant.a) * 8.4 * k);
+  g.translate(x + Math.cos(ant.a) * at, y + Math.sin(ant.a) * at);
   g.rotate(ant.a);
   g.scale(k, k);
   oval(g, 0.4, 0, 5.4, 4.9);
@@ -406,20 +429,32 @@ export function drawGecko(g: Ctx, k: Gecko, t: number) {
   pose(0, 0, false);
 }
 
-/** 小孩的手，從桌邊伸進來。hurt 0～1 剛被打 */
-export function drawHand(g: Ctx, h: Hand, hurt: number) {
+type Limb = [x0: number, y0: number, x1: number, y1: number, w0: number, w1: number];
+
+/**
+ * 小孩的手，從桌邊伸進來。hurt 0～1 剛被打；shade 0～1 還沒伸進來，只看得到影子。
+ * 座標以指尖為原點、x 朝指尖：食指伸長去捏，拇指張開在旁邊，另外三根收著（收著的看不到指甲）。
+ */
+export function drawHand(g: Ctx, h: Hand, hurt: number, shade = 0) {
   const a = Math.atan2(h.y - h.from.y, h.x - h.from.x);
-  const pinch = h.state === 'back' && h.carry.length ? 1 : h.state === 'grab' ? 1 - Math.max(h.timer, 0) / 0.7 : 0;
+  const holding = h.state === 'back' && h.carry.length > 0;
+  const pinch = holding ? 1 : h.state === 'grab' ? 1 - Math.max(h.timer, 0) / HAND.grab : 0;
   const line = 'rgba(158,74,56,.9)';
-  type Limb = [x0: number, y0: number, x1: number, y1: number, w0: number, w1: number];
-  // 手臂，三根收著的手指，食指和拇指捏東西
+  // 整隻手往上挪，從桌邊到指尖的那條線才會穿過手背正中間（打不打得到看的是那條線）
+  const UP = -12;
+  const mix = (open: number, closed: number) => open + (closed - open) * pinch;
+  const knuckle = { x: mix(-14, -12), y: mix(1, -3) };
+  const tip = { x: mix(21, 13), y: mix(6, 0) };
+  const thumbJoint = { x: mix(-29, -24), y: mix(-37, -30) };
+  const thumb = { x: mix(-3, 7), y: mix(-34, -14) };
   const fingers: Limb[] = [
-    [-40, 19, -14, 28, 9.5, 8],
-    [-38, 11, -2, 18, 10, 8.8],
-    [-36, 1, 9, 8, 10.5, 9],
-    [-36, -9, 16, -10 + pinch * 7, 10.5, 8.6],
-    [-52, -14, -14, -31 + pinch * 9, 12, 9.2],
-    [-14, -31 + pinch * 9, 11, -26 + pinch * 15, 9.2, 8],
+    [-50, 36, -31, 43, 9, 8],
+    [-46, 27, -20, 34, 10, 9],
+    [-44, 17, -14, 22, 10.5, 9.6],
+    [-46, 6, knuckle.x, knuckle.y, 11, 9],
+    [knuckle.x, knuckle.y, tip.x, tip.y, 9, 7],
+    [-66, -2, thumbJoint.x, thumbJoint.y, 15, 9.6],
+    [thumbJoint.x, thumbJoint.y, thumb.x, thumb.y, 9.6, 7.8],
   ];
   const limb = ([x0, y0, x1, y1, w0, w1]: Limb) => {
     const n = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
@@ -431,83 +466,110 @@ export function drawHand(g: Ctx, h: Hand, hurt: number) {
     g.closePath();
   };
   /** 整隻手一條路徑，描邊與影子才不會在關節處疊出線 */
-  const outline = () => {
+  const skin = () => {
     g.beginPath();
-    limb([-460, 6, -56, 2, 36, 23]);
     for (const f of fingers) limb(f);
-    g.moveTo(-15, 1);
-    g.ellipse(-42, 1, 27, 26, 0, 0, TAU);
+    limb([-120, 10, -78, 13, 21, 21]);
+    g.moveTo(-34, 17);
+    g.ellipse(-61, 15, 27, 27, 0, 0, TAU);
   };
-  const arm = (dx: number, dy: number, shadow: boolean) => {
-    g.save();
-    g.translate(h.x + dx, h.y + dy);
-    g.rotate(a);
-    if (hurt > 0 && !shadow) g.rotate(Math.sin(hurt * 40) * 0.06 * hurt);
-    g.lineJoin = 'round';
-    outline();
-    if (shadow) {
-      g.fillStyle = 'rgba(46,18,52,.3)';
-      g.fill();
-      g.restore();
-      return;
-    }
-    g.strokeStyle = line;
-    g.lineWidth = 5;
-    g.stroke();
-    g.fillStyle = '#f6c3a0';
-    g.fill();
-    // 手指之間的線
-    g.strokeStyle = 'rgba(178,92,70,.7)';
-    g.lineWidth = 2;
-    g.lineCap = 'round';
+  const sleeve = () => {
     g.beginPath();
-    for (const [x0, y0, x1, y1] of [[-23, -1, 6, -1 + pinch * 3], [-23, 9.5, 0, 13], [-25, 19, -8, 22.5]]) {
-      g.moveTo(x0, y0);
-      g.lineTo(x1, y1);
-    }
-    g.stroke();
-    // 袖子
-    g.save();
-    g.beginPath();
-    g.moveTo(-460, -44);
-    g.lineTo(-172, -38);
-    g.quadraticCurveTo(-162, 4, -172, 46);
-    g.lineTo(-460, 56);
+    g.moveTo(-470, -40);
+    g.quadraticCurveTo(-240, -30, -104, -19);
+    g.quadraticCurveTo(-98, 12, -104, 42);
+    g.quadraticCurveTo(-240, 56, -470, 66);
     g.closePath();
-    g.fillStyle = '#2d6db5';
-    g.fill();
-    g.save();
-    g.clip();
-    g.fillStyle = '#fff3dc';
-    for (let x = -460; x < -170; x += 32) g.fillRect(x, -50, 14, 110);
-    g.restore();
-    g.strokeStyle = 'rgba(24,34,80,.8)';
-    g.lineWidth = 2.6;
-    g.stroke();
-    g.restore();
-    g.fillStyle = 'rgba(255,240,226,.5)';
-    g.beginPath();
-    g.ellipse(-54, -12, 13, 5, -0.3, 0, TAU);
-    g.fill();
-    // 手背的小窩窩
-    g.fillStyle = 'rgba(214,120,98,.5)';
-    for (const [x, y] of [[-29, -8], [-27, 3], [-29, 12], [-34, 20]]) {
-      oval(g, x, y, 2.4, 1.7);
-      g.fill();
-    }
-    g.fillStyle = 'rgba(255,250,244,.92)';
-    for (const [x, y, r] of [[19, -10 + pinch * 7, 0], [12, 8, 0.1], [1, 18.6, 0.2], [-11, 28, 0.3], [14, -25 + pinch * 15, 0.3]]) {
-      g.beginPath();
-      g.ellipse(x, y, 4, 3.3, r, 0, TAU);
-      g.fill();
-    }
-    if (hurt > 0) {
-      g.fillStyle = `rgba(226,50,40,${0.55 * hurt})`;
-      oval(g, -42, 1, 23, 21);
-      g.fill();
-    }
-    g.restore();
   };
-  arm(16, 18, true);
-  arm(0, 0, false);
+  g.save();
+  g.translate(h.x, h.y);
+  g.lineJoin = g.lineCap = 'round';
+
+  g.save();
+  g.translate(16, 18);
+  g.rotate(a);
+  g.translate(0, UP);
+  g.fillStyle = `rgba(46,18,52,${shade ? 0.42 * shade : 0.3})`;
+  skin();
+  g.fill();
+  sleeve();
+  g.fill();
+  g.restore();
+  if (shade) return g.restore();
+
+  g.rotate(a);
+  g.translate(0, UP);
+  if (hurt > 0) g.rotate(Math.sin(hurt * 40) * 0.06 * hurt);
+  // 捏走的蛋糕夾在兩根指頭中間
+  h.carry.forEach((id, i) => drawCrumb(g, id, 19 - i * 3, -8 + (i - 1) * 10, 1.35, i));
+  skin();
+  g.strokeStyle = line;
+  g.lineWidth = 5;
+  g.stroke();
+  g.fillStyle = '#f6c3a0';
+  g.fill();
+
+  // 收著的三根手指中間的縫、食指關節的皺褶
+  g.strokeStyle = 'rgba(178,92,70,.75)';
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const [x0, y0, x1, y1] of [[-33, 13, -7, 13.5], [-35, 23, -13, 29], [-40, 33, -25, 39]]) {
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+  }
+  g.moveTo(knuckle.x + 1, knuckle.y - 5);
+  g.quadraticCurveTo(knuckle.x + 4, knuckle.y, knuckle.x + 2, knuckle.y + 5);
+  // 虎口
+  g.moveTo(-47, -9);
+  g.quadraticCurveTo(-38, -10, -33, -6);
+  g.stroke();
+  // 手背的小窩窩，小孩才有
+  g.fillStyle = 'rgba(214,120,98,.5)';
+  for (const [x, y] of [[-45, 5], [-43, 17], [-45, 28], [-50, 37]]) {
+    oval(g, x, y, 2.6, 1.9);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,240,226,.55)';
+  oval(g, -66, 2, 12, 5, -0.35);
+  g.fill();
+  // 指甲只有伸出去的兩根看得到，貼著指尖
+  for (const [end, from, r] of [[tip, knuckle, 1], [thumb, thumbJoint, 1.1]] as const) {
+    const n = Math.atan2(end.y - from.y, end.x - from.x);
+    oval(g, end.x + Math.cos(n) * 1.6, end.y + Math.sin(n) * 1.6, 4.6 * r, 3.5 * r, n);
+    g.fillStyle = '#ffe9dc';
+    g.fill();
+    g.strokeStyle = 'rgba(206,120,98,.8)';
+    g.lineWidth = 1.1;
+    g.stroke();
+  }
+  if (hurt > 0) {
+    g.fillStyle = `rgba(226,50,40,${0.55 * hurt})`;
+    oval(g, -60, 15, 23, 22);
+    g.fill();
+  }
+
+  // 條紋睡衣，袖口就在手腕上：手一伸進來就看得出是人
+  sleeve();
+  g.fillStyle = '#2d6db5';
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = '#fff3dc';
+  for (let x = -462; x < -136; x += 32) g.fillRect(x, -60, 14, 140);
+  g.fillStyle = '#1f4f8c';
+  g.fillRect(-119, -60, 24, 140);
+  g.strokeStyle = 'rgba(255,243,220,.35)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  for (let y = -16; y < 44; y += 7) {
+    g.moveTo(-117, y);
+    g.lineTo(-100, y);
+  }
+  g.stroke();
+  g.restore();
+  g.strokeStyle = 'rgba(24,34,80,.85)';
+  g.lineWidth = 2.6;
+  sleeve();
+  g.stroke();
+  g.restore();
 }

@@ -188,6 +188,12 @@ export function drawChain(g: Ctx, n: number, x: number, y: number, pop: number, 
   g.restore();
 }
 
+/** 章歪歪地蓋上去之後佔多大 */
+export function stampSize(name: string, fresh: boolean): [w: number, h: number] {
+  const size = fresh ? 34 : 24;
+  const w = name.length * size * 1.04 + size * 0.75;
+  return [w, size * 1.5 + w * 0.12];
+}
 /** 湊到一道菜：蓋一個章 */
 export function drawStamp(g: Ctx, name: string, x: number, y: number, age: number, fresh: boolean) {
   const drop = Math.min(age / 0.16, 1);
@@ -199,7 +205,7 @@ export function drawStamp(g: Ctx, name: string, x: number, y: number, age: numbe
   g.rotate(-0.12);
   g.scale(k, k);
   const size = fresh ? 34 : 24;
-  const w = name.length * size * 1.04 + size * 0.75;
+  const [w] = stampSize(name, fresh);
   g.fillStyle = 'rgba(46,14,44,.3)';
   rounded(g, -w / 2 + 3, -size * 0.75 + 4, w, size * 1.5, 7);
   g.fill();
