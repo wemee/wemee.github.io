@@ -508,8 +508,8 @@ const isSmall = (width: number) => width < 600;
 /** 看得到整條路的鏡頭。兩端桿子十公尺高的時候，視線剛好在正中間 */
 export function wide(cut: Cut, width: number, height: number): Cam {
   const small = isSmall(width);
-  const [a, b] = small ? [38, width - 106] : [width * 0.13, paperBox(width, height).left - 66];
-  const sy = small ? Math.min(6, height / 84) : Math.min(8.4, height / 84);
+  const [a, b] = small ? [38, width - 106] : [Math.max(docked() ? 90 : 182, width * 0.13), paperBox(width, height).left - 66];
+  const sy = small ? Math.min(6, height / 84) : Math.min(11, height / 84);
   return { x: a, sx: (b - a) / cut.km, sy, y: height * (small ? 0.52 : 0.515) + 10 * sy };
 }
 

@@ -125,8 +125,8 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   .rf-mark.is-deaf .rf-tag { background: #b3261e; }
   /* 背不動 */
   .rf-mark.is-flat .rf-icon, .rf-mark.is-flat.is-held .rf-icon { transform: rotate(-84deg) translate(4px, -8px); }
-  /* 布條掛到右上角圖例的位置：路的兩頭和中間那個叉都要看得到。矮的視窗放不下就照骨架的位置 */
-  @media (min-width: 1200px) and (min-height: 780px), (min-width: 860px) and (min-height: 780px) and (min-aspect-ratio: 6/5) {
+  /* 布條掛到右上角圖例的位置：路的兩頭和中間那個叉都要看得到 */
+  @media (min-width: 1200px), (min-width: 860px) and (min-aspect-ratio: 6/5) {
     .rf-stage:has(#rf-finish:not([hidden])) .rf-margin { visibility: hidden; }
     .rf-stage > .rf-finish { left: auto; right: 30px; bottom: 392px; width: 284px; margin: 0; grid-template-columns: 78px 1fr; padding: 14px 14px 16px 4px; }
     .rf-finish canvas { width: 88px; height: 200px; margin: -34px 0 -6px; }

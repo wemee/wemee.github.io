@@ -5,7 +5,7 @@ import Fold from '@/components/rf/Fold.astro';
 import Cutaway from '@/components/rf/fresnel/Cutaway.astro';
 import Readout from '@/components/rf/fresnel/Readout.astro';
 import { BANDS, cutTo, hump, measure, POLES, shareText } from '@/lib/rf/lessons/fresnel';
-import { PLACES } from '@/lib/rf/map/places';
+import { heightOf, PLACES } from '@/lib/rf/map/places';
 import { earthBulgeM, LORA_MHZ, terrainLossDb } from '@/lib/rf/map/sight';
 import { fresnelParameter, fresnelRadiusM, knifeEdgeLossDb, wavelengthM } from '@/lib/rf/radio';
 import katex from 'katex';
@@ -48,9 +48,9 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
   </Fold>
 
   <Fold title="留六成就好">
-    <p>圖上橄欖球裡面還有一圈虛線，是半徑的六成。山碰到外面那層皮沒事，碰到這一圈才開始收。架天線的人記的口訣就是它：<b>留六成</b>。它從這個數字來，h 是山尖比視線高多少，低的話是負的：</p>
+    <p>圖上橄欖球裡面還有一圈虛線，是半徑的六成。山碰到外面那層皮沒事，咬進這一圈才開始收。架天線的人記的口訣就是它：<b>留六成</b>。它從這個數字來，h 是山尖比視線高多少，低的話是負的：</p>
     <Fragment set:html={tex('\\nu = h\\sqrt{\\frac{2(d_1+d_2)}{\\lambda\\, d_1 d_2}} = \\sqrt2\\,\\frac{h}{r}', true)} />
-    <p>ν 小於 −0.78 時不收錢，換算過來是半徑的 55%，大家取整數記成六成。山尖剛好碰到視線，ν 是 0：如果山薄得像一片刀，收 {knifeEdgeLossDb(0).toFixed(0)} dB，剩<b>四分之一</b>。</p>
+    <p>ν 到了 −0.7 左右才開始收，換算過來是縫只剩半徑的一半，架天線的人再多留一點。山尖剛好碰到視線，ν 是 0：如果山薄得像一片刀，收 {knifeEdgeLossDb(0).toFixed(0)} dB，剩<b>四分之一</b>。</p>
     <p>真的山有厚度，會收更多。這一頁用國際電信聯盟 ITU-R P.526 的 Bullington 法，碰到線的時候是 {terrainLossDb(0, cut.km).toFixed(0)} dB，剩 {shareText(terrainLossDb(0, cut.km))}。</p>
   </Fold>
 
@@ -83,7 +83,7 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
 
   <Fold title="這張圖動過的手腳">
     <ul>
-      <li><b>拉平。</b>山屋其實比鞍部低 {Math.round(306)} 公尺。圖上把兩端轉成一樣高，才看得到只有十幾公尺的縫。</li>
+      <li><b>拉平。</b>山屋其實比鞍部低 {heightOf('saddle') - heightOf('hut')} 公尺。圖上把兩端轉成一樣高，才看得到只有十幾公尺的縫。</li>
       <li><b>拉高。</b>高度放大了十幾倍，所以山看起來像柱子。照真的比例畫，電波細得像一根頭髮，你看「登山口」那張就知道。</li>
       <li><b>借你的山。</b>被你推上去的那座是假的，它本來離視線還很遠。拿掉之後用的是<a href="/physics/rf/">整張地圖</a>上真的地形。</li>
       <li><b>沒算進去的：</b>樹、你的身體、下雨、從別的山彈過來的電波。</li>

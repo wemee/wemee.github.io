@@ -411,6 +411,7 @@ mountMuteButton($<HTMLButtonElement>('#mute'));
 
 // ───────── 角落的小地圖：這一刀切在哪 ─────────
 const inset = $<HTMLCanvasElement>('#inset');
+const insetBox = inset.parentElement!;
 const small = document.createElement('canvas');
 const mapView = frame([PLACES.saddle, PLACES.hut, PLACES.trailhead], 148, 124, { top: 14, bottom: 14, left: 14, right: 14 });
 function drawInset() {
@@ -473,7 +474,8 @@ function layout() {
     place(hill, camX(cam, HILL.d), Math.min(height - 28, grips.hill.y() + HANG));
     const y = grips.pinch.y();
     place(pinch, camX(cam, PINCH_KM), y);
-    pinch.classList.toggle('is-high', y < 190);
+    // 上面放不下字（字幕、小地圖）就掛到下面
+    pinch.classList.toggle('is-high', y < (slim && !insetBox.offsetHeight ? 104 : 190));
   }
   if (!mast.hidden) place(mast, camX(cam, 0) - (slim ? 50 : 64), grips.mast.y());
   if (!bubble.hidden) {

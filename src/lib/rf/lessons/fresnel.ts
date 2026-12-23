@@ -3,7 +3,7 @@
  *   const cut = cutTo(PLACES.hut);
  *   measure(cut, { ...HANDS, fromM: 4 }).lossDb        // 桿子 4 公尺，剩幾 dB 的損耗
  * 高度一律用「比兩端地面連線高幾公尺」（u）。山屋比鞍部低三百公尺，不把它拉平，十幾公尺胖的橄欖球根本看不見。
- * 損耗和 sight.ts 的 link() 同一套（ITU-R P.526 Bullington），差別只是這裡的地面可以動，測試守著兩邊一致。
+ * 損耗和 sight.ts 的 sight() 同一套（ITU-R P.526 Bullington），差別只是這裡的地面可以動，測試守著兩邊一致。
  */
 import { fresnelParameter, fresnelRadiusM, SPEED_OF_LIGHT } from '../radio';
 import { PLACES } from '../map/places';

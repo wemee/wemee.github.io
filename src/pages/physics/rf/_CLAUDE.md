@@ -37,7 +37,9 @@ src/lib/rf/radio.ts              # 純函式：FSPL、菲涅耳、刀鋒繞射�
 src/lib/rf/map/                  # 地形、地名、視線、覆蓋、走路、底圖、電波、進度
   terrain.data.ts                # 產生的檔案，不要手改
 scripts/rf-map/                  # 山怎麼長出來的（固定亂數種子＋雨水侵蝕）。改了會動到所有課的數字
-src/lib/rf/*Scene.ts、MeshSim.ts # 舊課程頁的場景；一課翻新完就收掉自己的那支
+src/lib/rf/lessons/               # 翻新過的課：規則和數字（純函式＋測試），用課名當檔名
+src/components/rf/<課名>/          # 翻新過的課：畫面（canvas 純函式）、零件、page.ts
+src/lib/rf/*Scene.ts、MeshSim.ts # 還沒翻新的課的場景；一課翻新完就收掉自己的那支
 scripts/rf-check/                # npm run check:rf
 ```
 
@@ -49,6 +51,16 @@ scripts/rf-check/                # npm run check:rf
 沒算樹林、身體、雨和多路徑，課裡要用就當假設值另外扣並寫出來。
 
 還沒翻新的課仍用 `MathLessonLayout` 和 `src/styles/physics.css`（`.phy-*`）。
+
+## 翻新過的課
+
+- **link-budget（走一路，花一路）**：平方反比併在這裡當第一段。真的山太多坡，稜線旁邊的地形損耗就有三四十 dB，
+  「每遠一倍 6 dB」在地圖上量不出來，所以帳本的世界是一張**沒有山的方格紙**，最後一步「把山放回去」才用真的地形。
+  背包的重量上限（1 公斤）和重量是刻意配的：兩樣大聲的裝備一起帶會超重 70 克，而且還差 230 公尺才到。
+- **fresnel（看得到不夠，電波很胖）**：高度一律用 u（比兩端地面連線高幾公尺），把兩端拉平才看得到十幾公尺的縫。
+  損耗和 `sight()` 同一套 Bullington，測試守著兩邊一致；碰到線是 12.3 dB，不是純刀鋒的 6 dB，頁面上兩個數字都有講。
+  中間那座山推起來是假的（頁面有講），收掉桿子之後才是真的地形，擋路的變成腳邊 40 公尺的地。
+  桿子高度存在 `trek.keep('mast')`，天線那課可以拿去用。
 
 ## 真實系統的數字都是可查證的
 

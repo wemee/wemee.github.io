@@ -466,6 +466,7 @@ debug({
   walk: (km: number) => walker.moveTo(along(km)),
   /** 直接走到最後：帶 LoRa、到登山口、把山放回去 */
   win() {
+    map.touch();
     pack(['lora'], 'lora');
     walker.moveTo(GATE);
     raise();

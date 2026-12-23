@@ -39,6 +39,7 @@
   .readout .mute .off, .readout .mute[aria-pressed='true'] .loud { display: none; }
   .readout .mute[aria-pressed='true'] .off { display: inline; }
 
+  @media (max-width: 1199px) { .readout .keys { flex-direction: column; } }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-stage .rf-title { width: auto; }
     .readout { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; align-items: start; gap: 0 14px; padding: 12px 16px 14px; background: var(--rf-sheet); border-top: 1.5px solid var(--rf-ink); }
@@ -49,7 +50,7 @@
     .readout .got i { font-size: 15px; }
     .readout .tell { position: static; display: contents; color: var(--rf-ink); }
     .readout #say { grid-column: 2 / -1; min-height: 80px; font-size: 17px; line-height: 1.55; text-shadow: none; }
-    .readout .keys { grid-column: 1 / 3; min-height: 44px; margin-top: 8px; }
+    .readout .keys { grid-column: 1 / 3; flex-direction: row; min-height: 44px; margin-top: 8px; }
     .readout .keys .rf-key { flex: 1; padding-inline: 10px; background: var(--rf-ink); color: var(--rf-sheet); }
     .readout .keys .rf-key.line { background: none; color: var(--rf-ink); box-shadow: inset 0 0 0 1.5px var(--rf-ink); }
     .readout .mute { position: static; margin-top: 8px; border-color: var(--rf-ink); background: none; color: var(--rf-ink); }
