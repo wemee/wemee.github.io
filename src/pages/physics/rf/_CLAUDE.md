@@ -38,7 +38,7 @@ src/lib/rf/map/                  # 地形、地名、視線、覆蓋、走路、
   terrain.data.ts                # 產生的檔案，不要手改
 scripts/rf-map/                  # 山怎麼長出來的（固定亂數種子＋雨水侵蝕）。改了會動到所有課的數字
 src/lib/rf/MeshSim.ts            # 一群節點怎麼傳話：純邏輯，算完回傳流水帳
-src/lib/rf/lessons/              # 翻新後的課：<課>.ts 是純邏輯，-view 畫圖，-page 控制頁面（mesh 另有 -night：結局）
+src/lib/rf/lessons/              # 翻新後的課：<課>.ts 是純邏輯，-view 畫圖，-page 控制頁面（mesh 另有 -night：結局；shannon 另有 -pull：拉直的手感）
 src/lib/rf/*Scene.ts             # 舊課程頁的場景；一課翻新完就收掉自己的那支
 scripts/rf-check/                # npm run check:rf
 ```
@@ -96,6 +96,14 @@ scripts/rf-check/                # npm run check:rf
 拉直＝乘上反向的 chirp，一根針＝那個字的能量全部疊到同一格；字是取最高的那一格查表來的，所以會聽錯，而且錯得有道理。
 理想接收機比規格書好，所以扣了 `RADIO_LOSS_DB = 2.5`，讓它在規格書的門檻上「大多聽得對」（`shannon.sim.test.ts`）。
 頭三句的雜訊是挑過的（火裡、井裡、沒貓），頁面上有寫；改了 `WORDS`、`START`、地形，`shannon.test.ts` 會先壞，要重挑。
+「往左拖就會直」要在任何時間點都成立：沒人碰的示範只在同一邊來回，不越過對準的位置，第一次拖到了也不會衝過頭（`shannon-pull.test.ts` 逐點測）。
+速率比夏農極限還快是玩得到的（225 公尺轉到最快），圖上那個叉要落在線的另一邊、畫成紅的，不要改回「點都在線下」。
+
+### 4. Mesh：手機上點人分兩下
+
+390 寬的手機上，最近的兩個人只隔 21 px，比手指細，所以觸控第一下是選人（名字、喊得到多遠），第二下才請他轉；滑鼠維持 hover 再點。
+按在誰腳下的圈就是誰，規則在 `mesh.ts` 的 `whoAt()`。
+直排時布條掛在右上角的空地（路線是左上往右下），再喊一次收到只剩「回整張地圖」那扇門。
 
 ## MeshSim 的模型範圍
 

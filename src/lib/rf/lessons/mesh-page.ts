@@ -18,7 +18,7 @@ import { trek } from '@/lib/rf/map/trek';
 import { toX, toY, type View } from '@/lib/rf/map/view';
 import { drawWaves } from '@/lib/rf/map/waves';
 import { LONGFAST, simulate, type MeshMode, type Shout, type Story } from '../MeshSim';
-import { HOPS, PEOPLE, relay, topologyOf, type Person } from './mesh';
+import { HOPS, PEOPLE, relay, REPLY, topologyOf, whoAt, type Person } from './mesh';
 import { createNight } from './mesh-night';
 import { drawCrash, drawInvite, drawPath, drawPuff, drawStand, drawTape } from './mesh-view';
 
@@ -68,6 +68,8 @@ let clock = 0;
 const shake = createShake({ max: 7, maxAngle: 0 });
 
 function play(next: Run) {
+  // 走完之後接著玩：直排時布條收到只剩那扇門，地圖和規矩留在同一屏
+  if (told) $('#rf-finish').classList.add('is-tucked');
   run = next;
   kept[next.row] = next;
   crashes.clear();
@@ -151,7 +153,7 @@ const small = () => map.view.width < 700;
 
 const map = createMap($('#map'), {
   see: PEOPLE,
-  // 布條出來的時候不要把整張圖縮小：直排時它等一下就收掉，寬螢幕時它放在路線右邊，都擋不到人
+  // 布條出來的時候不要把整張圖縮小：直排和寬螢幕它都掛在路線右邊的空地上，擋不到人
   over: [...document.querySelectorAll(innerWidth < 700 || innerWidth >= 1200 ? '.rf-left > *, .rf-right > *' : '.rf-left > *, .rf-right > *, #rf-finish')],
   pad: innerWidth >= 1200 ? { right: 120 } : {},
   // 人站在上面，地名印了也看不到
@@ -235,6 +237,7 @@ function populate() {
     return m;
   });
 }
+/** 指著誰：名字冒出來，點得動的話先看他喊得到哪裡 */
 function point(i: number) {
   if (i === hover) return;
   if (hover > 0 && hover < goal()) markers[hover]?.tag('');
@@ -245,22 +248,35 @@ function point(i: number) {
 }
 const nearest = (e: MouseEvent) => {
   const box = $('#map').getBoundingClientRect();
-  let best = -1;
-  let least = 46;
-  people.forEach((p, i) => {
-    // 人是站著的，量到身體中間
-    const d = Math.hypot(toX(map.view, p.x) - (e.clientX - box.left), toY(map.view, p.y) - 14 - (e.clientY - box.top));
-    if (d < least) [best, least] = [i, d];
-  });
-  return best;
+  const feet = people.map((p) => ({ x: toX(map.view, p.x), y: toY(map.view, p.y) }));
+  return whoAt(feet, { x: e.clientX - box.left, y: e.clientY - box.top }, small() ? 7 : 9, (i) => (canAsk(i) ? (i === hover ? 16 : 10) : 0));
 };
-$('#map').addEventListener('pointermove', (e) => e.pointerType === 'mouse' && point(nearest(e)));
-$('#map').addEventListener('pointerleave', () => point(-1));
+const mouse = (e: PointerEvent) => e.pointerType === 'mouse';
+/** 手指不能先指再按，所以分兩下：第一下看他是誰、喊得到哪，第二下才請他轉 */
+let finger = false;
+$('#map').addEventListener('pointerdown', (e) => (finger = !mouse(e)));
+$('#map').addEventListener('pointermove', (e) => mouse(e) && point(nearest(e)));
+$('#map').addEventListener('pointerleave', (e) => mouse(e) && point(-1));
 $('#map').addEventListener('click', (e) => {
   if ((e.target as Element).closest('.mesh-one')) return;
   const i = nearest(e);
+  if (finger && i !== hover) {
+    if (canAsk(i)) return pick(i);
+    if (hover >= 0) {
+      point(-1);
+      say(invitation());
+      buttons(planKeys());
+    }
+  }
   if (i >= 0) ask(i);
 });
+function pick(i: number) {
+  point(i);
+  sound.click();
+  const { name } = people[i];
+  say(`${name}喊得到這麼遠。再點他一次，就請他轉。`);
+  buttons([[`請${name}轉`, () => ask(i)], ['重來', plan, true]]);
+}
 
 // ───────── 說話、按鈕 ─────────
 
@@ -315,15 +331,21 @@ const turns = () => (run ? run.shouts.length - 1 : 0);
 
 function plan() {
   act = 'plan';
+  point(-1);
   planned = new Set([0]);
   $('#rules').hidden = true;
   const heardAt = new Float64Array(people.length).fill(Infinity);
   heardAt[0] = 0;
   play({ row: 1, shouts: [], hushed: [], heardAt, parent: new Int32Array(people.length).fill(-1), t: 0, end: 0 });
   say('換你排班，一次只讓一個人開口。');
-  buttons([['重來', plan, true], ['不排了，訂規矩', rules, true]]);
-  speak(0, () => say(`黃圈是聽到的人。點一個，請他轉一次，最多轉${count(HOPS)}次。`));
+  buttons(planKeys());
+  speak(0, () => say(invitation()));
 }
+const planKeys = (): Parameters<typeof buttons>[0] => [['重來', plan, true], ['不排了，訂規矩', rules, true]];
+const invitation = () => {
+  const left = turns() ? `還可以轉${count(HOPS - turns())}次。` : `最多轉${count(HOPS)}次。`;
+  return matchMedia('(pointer: coarse)').matches ? `黃圈是聽到的人。點一個，看他喊得到哪裡，再點一次請他轉，${left}` : `黃圈是聽到的人。點一個，請他轉一次，${left}`;
+};
 function speak(from: number, then: () => void) {
   if (!run) return;
   const start = run.shouts.length ? run.end + 120 : 0;
@@ -346,6 +368,8 @@ function ask(i: number) {
   const { name } = people[i];
   if (canAsk(i)) {
     point(-1);
+    // 手機上剛剛那兩顆鍵換成「請他轉」，現在換回來
+    buttons(planKeys());
     speak(i, () => {
       const fresh = run!.shouts.at(-1)!.fresh.length;
       if (planned.has(goal())) return won();
@@ -505,7 +529,7 @@ const night = createNight({
     markers[goal()].el.classList.add('is-glad');
   },
   replied: () => {
-    phone.reply('收到。湯還熱著。');
+    phone.reply(REPLY);
     markers[0].el.classList.add('is-glad');
     window.setTimeout(() => [0, goal()].forEach((i) => markers[i].el.classList.remove('is-glad')), 1900);
   },

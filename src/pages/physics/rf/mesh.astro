@@ -4,7 +4,7 @@ import Adjoining from '@/components/rf/Adjoining.astro';
 import Fold from '@/components/rf/Fold.astro';
 import Phone from '@/components/rf/Phone.astro';
 import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, slotMs, windowSlots } from '@/lib/rf/MeshSim';
-import { PEOPLE, topologyOf } from '@/lib/rf/lessons/mesh';
+import { PEOPLE, REPLY, topologyOf } from '@/lib/rf/lessons/mesh';
 import { PLACES } from '@/lib/rf/map/places';
 import { LESSONS } from '@/lib/rf/map/story';
 
@@ -27,12 +27,12 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
   title="多跳網路與廣播抑制（LoRa Mesh）"
   description="全山的人都搶著幫你轉，結果誰都沒聽到。自己排一次，再訂兩條規矩，把「我在這裡，我沒事」送到登山口。"
   heading={'一個人喊不到，\n大家一起喊呢？'}
-  glyphs={`噓已送達我在這裡，我沒事跳過${recap.join('')}${PEOPLE.map((p) => p.name).join('')}剛睡醒的人迷路狗主第一次爬山百穿拖鞋`}
+  glyphs={`${REPLY}噓已送達留守人我在這裡，我沒事跳過${recap.join('')}${PEOPLE.map((p) => p.name).join('')}剛睡醒的人迷路狗主第一次爬山百穿拖鞋`}
 >
   <Fragment slot="map">
     <div id="tale" class="tale" hidden>
       <ol>{LESSONS.map((l, i) => <li><span>{PLACES[l.place].name}</span><b>{recap[i]}</b></li>)}</ol>
-      <p class="final" role="status"><b>我在這裡，<br />我沒事</b><span class="when"></span></p>
+      <p class="final" role="status"><b>我在這裡，<br />我沒事</b><span class="when"></span><span class="answer"><small>留守人</small>{REPLY}</span></p>
       <button type="button" class="skip">跳過</button>
     </div>
   </Fragment>
@@ -169,6 +169,13 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
   .final:global(.is-on) { opacity: 1; }
   .final b { display: block; font: 400 clamp(56px, 5.6vw, 84px)/1.32 var(--rf-map-font); letter-spacing: 0.02em; }
   .final .when { display: block; margin-top: 14px; font: 20px/1.4 var(--rf-map-font); color: #ffd98a; }
+  /* 山下的回覆：像手機裡的對話框，在黑裡亮著 */
+  .final .answer { display: inline-block; margin-top: 30px; padding: 11px 24px 13px 22px; border-radius: 26px 26px 26px 7px; background: #fff4d6; color: #101630; font: clamp(23px, 2.35vw, 32px)/1.35 var(--rf-map-font); opacity: 0; translate: 0 16px; transition: opacity 0.35s, translate 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
+  .final .answer:global(.is-on) { opacity: 1; translate: 0 0; }
+  .answer small { margin-right: 14px; font-size: 16px; color: #5a4a2a; }
+  /* 天要亮了，字先退場，面板才回來 */
+  .tale { transition: opacity 0.5s; }
+  .tale:global(.is-over) { opacity: 0; pointer-events: none; }
   .skip { position: absolute; right: 24px; bottom: 24px; min-width: 72px; min-height: 44px; padding: 8px 18px; border: 0; background: none; box-shadow: inset 0 0 0 1.5px currentColor; color: inherit; font: 16px/1.3 var(--rf-map-font); cursor: pointer; }
   .skip:hover { background: #fff4d6; color: #101630; }
   .skip:focus-visible { outline: 3px solid #ffc61a; outline-offset: 3px; }
@@ -187,21 +194,37 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
     #rules { grid-template-columns: 1fr 1fr; margin-top: 7px; }
     #rules label { gap: 8px; padding: 5px 10px; font-size: 14px; }
     .row { margin-top: 8px; }
+    .keys :global(.rf-key) { padding-inline: 12px; }
     :global(#phone) { order: 3; }
-    /* 字放在地圖下面，一次一句 */
-    .tale ol, .final { left: 0; right: 0; top: auto; bottom: 150px; translate: 0 0; text-align: center; }
+    /* 欄名和規矩可以斷行，五欄才都在畫面裡 */
+    table { font-size: 14px; }
+    th, td { padding-right: 8px; }
+    thead th { vertical-align: bottom; }
+    th { white-space: normal; }
+    :is(th, td):last-child { padding-right: 0; }
+    /* 字放在地圖下面，一次一句。釘在螢幕上：第一屏比手機高的時候，字和跳過鍵才不會掉到外面 */
+    .tale { position: fixed; }
+    .tale ol, .final { left: 0; right: 0; top: auto; bottom: max(150px, 22svh); translate: 0 0; text-align: center; }
     .tale ol { display: block; }
     .tale li { position: absolute; left: 0; right: 0; bottom: 0; transition-duration: 0.18s; }
     .tale li:global(.is-now) { transition: opacity 0.5s 0.16s, translate 0.5s 0.16s; }
     .tale li:global(.is-on) { opacity: 0; }
     .tale li:global(.is-now) { opacity: 1; }
     .tale li b { font-size: 32px; }
-    .final { bottom: 86px; }
-    .final b { font-size: 58px; }
-    .final .when { margin-top: 8px; font-size: 18px; }
+    .final { bottom: 76px; }
+    .final b { font-size: clamp(38px, 6.6svh, 58px); line-height: 1.26; }
+    .final .when { margin-top: 4px; font-size: 17px; }
+    .final .answer { margin-top: 12px; padding: 8px 20px 10px 18px; font-size: 24px; }
+    .answer small { margin-right: 10px; font-size: 14px; }
     .skip { right: 50%; bottom: 16px; translate: 50% 0; }
+    /* 對話收成一行：山下的回覆在左，自己講的在右 */
+    :global(#phone:has(.reply:not([hidden])) :is(.bars, .service, .state b)) { display: none; }
+    :global(#phone .reply:not([hidden])) { display: block; order: -1; margin: 0; }
+    :global(#phone:has(.reply:not([hidden])) .bubble) { padding-inline: 12px; font-size: 14px; white-space: nowrap; }
+    :global(#phone:has(.reply:not([hidden])) .state) { margin-left: 6px; }
+    :global(#phone:has(.reply:not([hidden])) .bubble:not(.reply)) { margin-left: auto; }
   }
-  @media (prefers-reduced-motion: reduce) { .tale li, .final, .tale ol { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .tale, .tale li, .final, .final .answer, .tale ol { transition: none; } }
 </style>
 
 <style is:global>
@@ -212,7 +235,26 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
     .rf-stage > #rf-finish { left: auto; right: 262px; bottom: 158px; width: 374px; max-width: none; margin: 0; padding-block: 14px; grid-template-columns: 100px 1fr; }
   }
   #rf-finish .line { word-break: keep-all; }
-  #rf-finish .rf-key { padding-inline: 13px; }
+  /* 要斷行就斷在標點後面 */
+  #rf-finish .rf-key { padding-inline: 13px; word-break: keep-all; }
+  @media (max-width: 1199px) {
+    /* 再喊一次就收到只剩那扇門（mesh-page.ts 的 play），地圖讓出來 */
+    .rf-stage > #rf-finish.is-tucked { display: block; width: max-content; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
+    #rf-finish.is-tucked :is(.line, .tuck) { display: none; }
+    /* 不能用 display: none：布條還在飄，量到零寬會出錯。推到畫面外它自己會停 */
+    #rf-finish.is-tucked canvas { position: absolute; left: -999px; }
+  }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    /* 直排：路線從左上走到右下，布條掛在右上角的空地，不壓到人，也不把喊的按鈕擠出畫面 */
+    .rf-stage > .rf-map, .rf-stage > #rf-finish { grid-column: 1; }
+    .rf-stage > #rf-finish { grid-row: 2; place-self: start end; position: relative; width: clamp(166px, 47vw, 190px); max-width: none; margin: 10px; padding: 10px 9px 12px 3px; grid-template-columns: 46px minmax(0, 1fr); gap: 9px 3px; border-width: 1.5px; }
+    #rf-finish canvas { grid-area: 1 / 1 / span 2; align-self: start; width: 54px; height: 168px; margin: -20px 0 -30px -4px; }
+    #rf-finish .line { grid-area: 1 / 2; font-size: 14px; }
+    #rf-finish .rf-key { grid-area: 2 / 2; justify-self: stretch; padding: 7px 4px; font-size: 14px; }
+    #rf-finish .tuck { display: none; }
+    .rf-stage > #rf-finish.is-tucked { width: 124px; }
+    #rf-finish.is-tucked .rf-key { width: 100%; }
+  }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* 人站得近，誰被點到由離手指多近決定（mesh-page.ts），鍵盤照樣一個一個選 */
   .rf-mark.mesh-one { pointer-events: none; }

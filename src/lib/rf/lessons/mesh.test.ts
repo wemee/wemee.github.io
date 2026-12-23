@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trailSpots } from '../map/basemap';
 import { distanceKm } from '../map/sight';
 import { LONGFAST, reachable, simulate, type MeshMode } from '../MeshSim';
-import { hears, HOPS, PEOPLE, relay, topologyOf } from './mesh';
+import { hears, HOPS, PEOPLE, relay, topologyOf, whoAt } from './mesh';
 import { lanes } from './mesh-view';
 
 const topo = topologyOf(PEOPLE);
@@ -68,4 +68,24 @@ describe('第一次喊', () => {
 it('時間帶：沒人搶就佔滿一條，搶的時候疊在一起', () => {
   const s = (start: number, end: number) => ({ start, end });
   expect(lanes([s(0, 5), s(6, 10), s(7, 11), s(12, 14)])).toEqual([{ at: 0, of: 1 }, { at: 0, of: 2 }, { at: 1, of: 2 }, { at: 0, of: 1 }]);
+});
+
+describe('手指點的是誰', () => {
+  // 矮一點的手機上，一公里差不多 45px，最近的兩個人只隔 18px
+  const spots = PEOPLE.map((p) => ({ x: p.x * 45, y: p.y * 45 }));
+  const r = 7;
+  it('點誰腳下的圈，就是誰', () => {
+    spots.forEach((s, i) => {
+      for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 3], [0, -3]]) expect(whoAt(spots, { x: s.x + dx, y: s.y + dy }, r), PEOPLE[i].name).toBe(i);
+    });
+  });
+  it('手指偏一點的時候，先算點得動的人', () => {
+    const [a, b] = [who('膝蓋痛的大哥'), who('跟樹講話的人')];
+    const between = { x: (spots[a].x + spots[b].x) / 2, y: (spots[a].y + spots[b].y) / 2 };
+    expect(whoAt(spots, between, r, (i) => (i === a ? 10 : 0))).toBe(a);
+    expect(whoAt(spots, between, r, (i) => (i === b ? 10 : 0))).toBe(b);
+  });
+  it('點在空地上，誰都不是', () => {
+    expect(whoAt(spots, { x: 30, y: 30 }, r)).toBe(-1);
+  });
 });

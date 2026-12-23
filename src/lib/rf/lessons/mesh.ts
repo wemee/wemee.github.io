@@ -33,6 +33,8 @@ export const PEOPLE: Person[] = [
   { x: PLACES.trailhead.x, y: PLACES.trailhead.y, name: '留守人' },
 ];
 export const HOPS = LONGFAST.hopLimit;
+/** 山下回的那一句 */
+export const REPLY = '收到。湯還熱著。';
 
 const FLOOR = noiseFloorDbm(250_000, 6);
 /** 誰聽得到誰。一對一對用 link() 算，不用覆蓋圖的格子 */
@@ -53,4 +55,23 @@ export const hears = (topo: Topology, from: number, to: number): boolean => topo
 export function relay(topo: Topology, from: number, has: ReadonlySet<number>, start: number, hop: number): Shout {
   const heard = [...topo.snr[from].keys()].filter((to) => hears(topo, from, to));
   return { from, start, end: start + LONGFAST.airtimeMs, hop, heard, fresh: heard.filter((to) => !has.has(to)), lost: [] };
+}
+
+/**
+ * 手指按在畫面上的 tap，指的是誰。people 是每個人腳下的位置（px），r 是腳下圓牌的半徑。
+ * 圓牌優先：提示叫人點圈，手機上下面那個人的頭會疊在上面那個人的圈上，按到圈就是圈的人。
+ * 沒按在圈上才比誰站得近，腳下和身體中間都算；bonus 是讓誰幾 px（現在點得動的、剛剛點過的）。
+ */
+export function whoAt(people: { x: number; y: number }[], tap: { x: number; y: number }, r: number, bonus: (i: number) => number = () => 0): number {
+  const from = (i: number, up: number, squash = 1) => Math.hypot(people[i].x - tap.x, (people[i].y - up - tap.y) / squash);
+  const all = people.map((_, i) => i);
+  const nearest = (list: number[], far: (i: number) => number, within: number) =>
+    list.reduce<[number, number]>((best, i) => (far(i) < best[1] ? [i, far(i)] : best), [-1, within])[0];
+  // 圓牌是壓扁的
+  const plate = (list: number[]) => nearest(list, (i) => from(i, 0, 0.62), r * 1.6);
+  const on = plate(all.filter((i) => bonus(i) > 0));
+  if (on >= 0) return on;
+  const other = plate(all);
+  if (other >= 0) return other;
+  return nearest(all, (i) => Math.min(from(i, 0), from(i, r * 2)) - bonus(i), 40);
 }

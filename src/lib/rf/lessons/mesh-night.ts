@@ -11,14 +11,23 @@ import { toX, toY, type View } from '../map/view';
 import { drawLamp, drawPath } from './mesh-view';
 
 const LEG = 1.25;
-/** 每一刻從第幾秒開始 */
-const AT = { lamps: 1.6, hush: 1.6 + LEG * 6, text: 1.6 + LEG * 6 + 1.5, reply: 1.6 + LEG * 6 + 6.6, dawn: 1.6 + LEG * 6 + 9.2, end: 1.6 + LEG * 6 + 10.8 };
+/** 每一刻從第幾秒開始。字全部退場（bow）了才天亮，不然會和浮回來的面板疊在一起 */
+const AT = (() => {
+  const lamps = 1.6;
+  const hush = lamps + LEG * 6;
+  const text = hush + 1.5;
+  const reply = text + 4.6;
+  const answer = reply + 1.9;
+  const bow = answer + 3.4;
+  const dawn = bow + 0.65;
+  return { lamps, hush, text, reply, answer, bow, dawn, end: dawn + 1.6 };
+})();
 const NOTES = ['A5', 'F#5', 'E5', 'D5', 'B4', 'A4'];
 
 export interface NightOptions {
   map: RfMap;
   still: boolean;
-  /** 山下收到了、回覆到稜線了、整段結束 */
+  /** 山下收到了、回覆爬回稜線了、整段結束 */
   arrived(): void;
   replied(): void;
   done(): void;
@@ -30,6 +39,7 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
   const tale = document.querySelector<HTMLElement>('#tale')!;
   const lines = [...tale.querySelectorAll<HTMLElement>('li')];
   const final = tale.querySelector<HTMLElement>('.final')!;
+  const answer = tale.querySelector<HTMLElement>('.answer')!;
   const skip = tale.querySelector<HTMLButtonElement>('.skip')!;
   /** 六站在整條山徑上走到幾成 */
   const path = trail.flat().map(([x, y]) => ({ x, y }));
@@ -45,14 +55,13 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
     t = -1;
     dark = still ? 0 : dark;
     stage.classList.remove('is-night');
-    tale.classList.remove('is-final');
     tale.hidden = true;
     done();
     map.touch();
   }
   skip.addEventListener('click', () => {
     if (t < AT.text) arrived();
-    if (t < AT.reply + 2) replied();
+    if (t < AT.answer) replied();
     finishNow();
   });
 
@@ -74,10 +83,14 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
       last = -1;
       stage.classList.add('is-night');
       tale.hidden = false;
+      tale.classList.remove('is-final', 'is-over');
       final.classList.remove('is-on');
+      answer.classList.remove('is-on');
       lines.forEach((l) => l.classList.remove('is-on', 'is-now'));
       final.querySelector('.when')!.textContent = `已送達　${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
-      stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // 矮的手機放不下整個第一屏：地圖捲到最上面，字才有地方站
+      if (stage.offsetHeight > innerHeight) map.el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      else stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       skip.focus({ preventScroll: true });
       sound.tone({ freq: 'D3', attack: 1.5, hold: AT.hush - 1.5, release: 1.6, gain: 0.1, type: 'triangle' });
       sound.tone({ freq: 'A3', attack: 2.5, hold: AT.hush - 2.5, release: 1.4, gain: 0.06, type: 'sine' });
@@ -104,10 +117,12 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
         window.setTimeout(() => air.speak('wo3 zai4 zhe4 li3 , wo3 mei2 shi4', { pitch: 118, gain: 0.45 }), 500);
       }
       for (let i = 0; i < 6; i++) if (passed(AT.reply + 0.3 + i * 0.26)) sound.pluck(NOTES[5 - i], { gain: 0.26, release: 1 });
-      if (passed(AT.reply + 1.9)) {
+      if (passed(AT.answer)) {
+        answer.classList.add('is-on');
         replied();
         sound.chord(['D4', 'F#4', 'A4', 'D5'], { strum: 0.06, gain: 0.16, type: 'triangle', release: 2 });
       }
+      if (passed(AT.bow)) tale.classList.add('is-over');
       if (passed(AT.dawn)) stage.classList.remove('is-night');
       if (t >= AT.end) {
         finishNow();
@@ -135,7 +150,7 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
       ctx.globalAlpha = dark;
       drawPath(ctx, way, share(way, spots, legs), clamp(view.width / 260, 2.4, 4.5));
       // 回覆：一點亮光從登山口爬回稜線
-      const back = (t - AT.reply - 0.2) / 1.7;
+      const back = (t - AT.reply - 0.2) / (AT.answer - AT.reply - 0.2);
       spots.forEach((p, i) => {
         const lit = clamp((t - AT.lamps - i * LEG) / 0.5, 0, 1);
         const beat = back > 0 ? Math.exp(-(((1 - back) * 5 - i) ** 2) * 2.4) : 0;
