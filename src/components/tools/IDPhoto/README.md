@@ -11,7 +11,7 @@
 | `src/lib/idphoto/head.ts`、`check.ts` | 頭頂在哪、背景白不白、該退件的理由 |
 | `src/lib/idphoto/sheet.ts`、`jpeg.ts` | 畫相紙（預覽與下載同一支）、把 300 DPI 寫進檔頭 |
 | `src/lib/idphoto/sitter.ts` | 示範的那個人 |
-| `booth.ts` | 流程與畫面；`photo.ts` 解碼、`camera.ts` 鏡頭、`noises.ts` 聲音 |
+| `booth.ts` | 流程與畫面；`photo.ts` 解碼與找頭、`camera.ts` 鏡頭、`demo.ts` 沒人用時的戲、`export.ts` 輸出檔、`noises.ts` 聲音 |
 
 - 瀏覽器只記 `wemee:id-photo`：用途、相紙、自訂尺寸、每種印表機量到的長度。照片不存。
 - ibon 的可列印範圍官網沒寫，`PAPERS` 裡的 140×92 是照雷射印表機一般留白估的。誤差靠相紙上那把 10 公分的尺補回來。

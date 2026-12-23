@@ -89,3 +89,10 @@ export async function study(full: CanvasImageSource, w: number, h: number, name:
 
 export const scaleHead = (h: Head, k: number): Head => ({ x: h.x * k, y: h.y * k, length: h.length * k, tilt: h.tilt });
 export const scaleView = (v: View, k: number): View => ({ x: v.x * k, y: v.y * k, perMm: v.perMm * k, turn: v.turn });
+
+export function canvasOf(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w);
+  c.height = Math.round(h);
+  return c;
+}

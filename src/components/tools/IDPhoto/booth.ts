@@ -6,19 +6,20 @@
  * 畫面只有兩張 canvas（取景窗、相紙），其他是一般 DOM。
  */
 import { createIntake, download, say as announce, type Intake } from '@/components/tools/shared';
-import { createLoop, createSpring, createStore, damp, debug, ease, lerp, mountMuteButton, reducedMotion } from '@/lib/kit';
+import { createLoop, createStore, damp, debug, ease, lerp, mountMuteButton, reducedMotion } from '@/lib/kit';
 import { inspect, worst, type Verdict } from '@/lib/idphoto/check';
 import { chin, cover, crown, fitHead, measure, spill, toImage, toPhoto, type Head, type Point, type View } from '@/lib/idphoto/fit';
 import { drawFinder, frameFor, type Frame } from '@/lib/idphoto/finder-view';
 import { judgeBackdrop } from '@/lib/idphoto/head';
-import { setJpegDpi } from '@/lib/idphoto/jpeg';
-import { DPI, layoutSheet, MEASURED, px, RULER, sheetPixels, type Sheet } from '@/lib/idphoto/layout';
+import { layoutSheet, MEASURED, RULER, sheetPixels, type Sheet } from '@/lib/idphoto/layout';
 import { drawSheet, renderPhoto } from '@/lib/idphoto/sheet';
-import { drawSitter, SITTER, sitterHead, STILL, type Pose } from '@/lib/idphoto/sitter';
+import { SITTER, sitterHead, STILL } from '@/lib/idphoto/sitter';
 import { cmText, customSpec, paperById, specById, type Paper, type Spec } from '@/lib/idphoto/specs';
 import { cameraTrouble, closeCamera, coach, createWatcher, openCamera, type Facing } from './camera';
+import { ANTICS, createActor, PASSED } from './demo';
+import { exportFile } from './export';
 import * as noise from './noises';
-import { ACCEPT, loadFinder, MAX_BYTES, openFile, scaleView, study, type Photo } from './photo';
+import { ACCEPT, canvasOf, loadFinder, MAX_BYTES, openFile, scaleHead, scaleView, study, type Photo } from './photo';
 
 type Tone = 'plain' | 'bad' | 'ok';
 type Flow = Generator<number, void, void>;
@@ -30,18 +31,6 @@ interface Saved {
   /** 每種印表機各記各的：那把 10 公分的尺，上次量到幾公釐 */
   measured: Partial<Record<Paper['id'], number>>;
 }
-
-/** 示範的人會怎麼亂來。每一輪挑幾個，最後一定回到證件照臉 */
-const ANTICS: { say: string; pose: Partial<Pose>; seconds: number }[] = [
-  { say: '手放下。', pose: { peace: 1, grin: 1, tilt: -0.13, lid: 0.1, brow: 0.7 }, seconds: 1.45 },
-  { say: '太近了，退後。', pose: { near: 1.45, dy: 0.1, lid: 0.05, brow: 0.8 }, seconds: 1.35 },
-  { say: '墨鏡拿掉。', pose: { shades: 1, grin: 0.7, tilt: 0.06 }, seconds: 1.45 },
-  { say: '舌頭收起來。', pose: { tongue: 1, lid: 0, brow: 1, lookX: 0.6, lookY: -0.6 }, seconds: 1.3 },
-  { say: '頭歪了 16 度。', pose: { tilt: 0.28, lookX: 1, lid: 0.25, brow: 0.3 }, seconds: 1.35 },
-  { say: '眼睛張開。', pose: { lid: 1 }, seconds: 1.2 },
-  { say: '人咧？', pose: { dy: 0.86, lid: 0.05, brow: 1, lookY: -1 }, seconds: 1.5 },
-];
-const PASSED = ['對，就是這個臉。', '很好，像你又不像你。', '可以，印了。'];
 
 export function mountBooth(root: HTMLElement): void {
   const $ = <T extends HTMLElement>(q: string) => root.querySelector<T>(q)!;
@@ -84,36 +73,7 @@ export function mountBooth(root: HTMLElement): void {
   let sheetDirty = true;
   let printed = false;
 
-  /* ---------- 示範的人 ---------- */
-  const actor: { pose: Pose; speed: Pose; goal: Pose } = { pose: { ...STILL, dy: 0.9 }, speed: zero(), goal: { ...STILL } };
-  const live = canvasOf(SITTER.w * 0.75, SITTER.h * 0.75);
-  /** 拍下去那一刻的樣子，相紙上印的是這張 */
-  const still = canvasOf(SITTER.w, SITTER.h);
-  drawSitter(still.getContext('2d')!, STILL);
-  const tuft = createSpring({ hz: 3.4, damping: 0.16 });
-  let blink = 2;
-
-  function act(pose: Partial<Pose>): void {
-    actor.goal = { ...STILL, ...pose };
-  }
-  function moveActor(dt: number): void {
-    const { pose, speed, goal } = actor;
-    const before = pose.tilt * 2 + pose.dy + pose.near;
-    for (const key of Object.keys(pose) as (keyof Pose)[]) {
-      if (key === 'tuft') continue;
-      const pull = key === 'lid' || key === 'lookX' || key === 'lookY' ? 420 : 150;
-      speed[key] += ((goal[key] - pose[key]) * pull - speed[key] * Math.sqrt(pull) * 1.35) * dt;
-      pose[key] += speed[key] * dt;
-    }
-    tuft.kick((before - (pose.tilt * 2 + pose.dy + pose.near)) * 34);
-    tuft.update(dt);
-    pose.tuft = Math.max(-1.1, Math.min(1.1, tuft.value));
-    blink -= dt;
-    if (blink < 0 && goal.lid < 0.9) {
-      pose.lid = 1;
-      blink = 2.2 + Math.random() * 2.6;
-    }
-  }
+  const actor = createActor();
 
   /* ---------- 說話 ---------- */
   function sign(text: string, tone: Tone = 'plain', aloud = false): void {
@@ -232,7 +192,7 @@ export function mountBooth(root: HTMLElement): void {
   function* demo(): Flow {
     if (calm) {
       curtain(true);
-      Object.assign(actor.pose, STILL);
+      actor.freeze();
       passed = true;
       sign('對，就是這個臉。', 'ok');
       print();
@@ -247,12 +207,12 @@ export function mountBooth(root: HTMLElement): void {
     for (let round = 0; round < 4; round++) {
       passed = false;
       for (const bit of bits) {
-        act(bit.pose);
+        actor.act(bit.pose);
         sign(bit.say, 'bad');
         noise.rejected();
         yield bit.seconds;
       }
-      act({});
+      actor.act({});
       sign('坐好。');
       yield 0.55;
       passed = true;
@@ -369,7 +329,7 @@ export function mountBooth(root: HTMLElement): void {
       setMode(photo ? 'photo' : 'demo');
       view = goalView();
     }
-    if (mode === 'demo') act({});
+    if (mode === 'demo') actor.act({});
     dirty = true;
     if (!printed && (mode === 'demo' || known() || placed)) print();
     sign(text, 'bad', true);
@@ -495,26 +455,7 @@ export function mountBooth(root: HTMLElement): void {
       b.classList.add('nudge');
     }
   }
-  async function makeFile(what: 'sheet' | 'single'): Promise<File> {
-    const p = photo!;
-    const shot = { image: p.full, view: scaleView(view, p.up) };
-    let canvas: HTMLCanvasElement;
-    let dpi = DPI;
-    if (what === 'sheet') {
-      const out = sheetPixels(paper);
-      canvas = canvasOf(out.w, out.h);
-      const cell = renderPhoto(shot, spec, Math.round(px(sheet.w)), Math.round(px(sheet.h)));
-      drawSheet(canvas.getContext('2d')!, sheet, cell, out.w / paper.w);
-    } else {
-      // 不放大：原圖有多少像素就給多少，最多 600 DPI
-      dpi = Math.round(Math.min(600, shot.view.perMm * 25.4));
-      canvas = renderPhoto(shot, spec, px(spec.w, dpi), px(spec.h, dpi));
-    }
-    const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('存不出圖檔'))), 'image/jpeg', 0.95));
-    const bytes = setJpegDpi(new Uint8Array(await blob.arrayBuffer()), dpi);
-    const name = what === 'sheet' ? `證件照_${spec.name}_${paper.id === 'a4' ? 'A4' : '4x6'}_${sheet.cells.length}張.jpg` : `證件照_${spec.name}_單張.jpg`;
-    return new File([bytes as BlobPart], name, { type: 'image/jpeg' });
-  }
+  const makeFile = (what: 'sheet' | 'single') => exportFile(what, photo!, view, sheet);
   async function save(what: 'sheet' | 'single'): Promise<void> {
     if (mode !== 'photo' || !photo) return nudge();
     let file: File;
@@ -567,7 +508,7 @@ export function mountBooth(root: HTMLElement): void {
   function drawPaper(): void {
     sheetDirty = false;
     const k = paperCanvas.width / paper.w;
-    const shot = mode === 'photo' && photo ? { image: photo.proxy, view } : { image: still, view: fitHead(sitterHead(STILL), spec, SITTER) };
+    const shot = mode === 'photo' && photo ? { image: photo.proxy, view } : { image: actor.still, view: fitHead(sitterHead(STILL), spec, SITTER) };
     drawSheet(paperCanvas.getContext('2d')!, sheet, renderPhoto(shot, spec, sheet.w * k, sheet.h * k), k);
   }
   function placeTabs(head: Head | null, view: View): void {
@@ -588,7 +529,7 @@ export function mountBooth(root: HTMLElement): void {
     update(dt) {
       advance(dt);
       if (mode === 'demo') {
-        moveActor(dt);
+        actor.move(dt);
         dirty = true;
       }
       if (mode === 'camera') {
@@ -620,13 +561,9 @@ export function mountBooth(root: HTMLElement): void {
         let at = view;
         let shown = head;
         if (mode === 'demo') {
-          const pen = live.getContext('2d')!;
-          pen.setTransform(0.75, 0, 0, 0.75, 0, 0);
-          drawSitter(pen, actor.pose);
-          image = live;
-          at = scaleView(gliding ? view : goalView(), 0.75);
-          const h = sitterHead(actor.pose);
-          shown = { ...h, x: h.x * 0.75, y: h.y * 0.75, length: h.length * 0.75 };
+          image = actor.draw();
+          at = scaleView(gliding ? view : goalView(), actor.scale);
+          shown = scaleHead(actor.head(), actor.scale);
         } else if (mode === 'camera') {
           image = video;
           shown = seen;
@@ -780,11 +717,9 @@ export function mountBooth(root: HTMLElement): void {
 
   function poke(): void {
     if (busyFlow && !printed) return;
-    act({ lid: 0, brow: 1, near: 0.94, lookX: 0, lookY: -0.3 });
-    actor.speed.dy -= 2.4;
-    tuft.kick(9);
+    actor.startle();
     noise.knob();
-    setTimeout(() => mode === 'demo' && act({}), 700);
+    setTimeout(() => mode === 'demo' && actor.act({}), 700);
   }
 
   /* ---------- 按鈕 ---------- */
@@ -965,11 +900,3 @@ export function mountBooth(root: HTMLElement): void {
     state: () => ({ mode, spec, paper, sheet, head, view, verdicts, photo, sign: signText.textContent }),
   });
 }
-
-function canvasOf(w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = Math.round(w);
-  c.height = Math.round(h);
-  return c;
-}
-const zero = (): Pose => Object.fromEntries(Object.keys(STILL).map((k) => [k, 0])) as unknown as Pose;
