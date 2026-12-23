@@ -102,7 +102,7 @@ export function arrange(v: View, w: number, h: number) {
   const share = clamp(sides[0].length / v.actors.length, least / cw, 1 - least / cw);
   const widths = [(cw - gap) * share, (cw - gap) * (1 - share)];
   // 兩邊的人要一樣大
-  const size = Math.min(...sides.map((s, k) => pack(s.length, widths[k], ch, wide ? 64 : 40).size));
+  const size = Math.min(...sides.map((s, k) => pack(s.length, widths[k], ch, wide ? 104 : 40).size));
   sides.forEach((s, k) => {
     const cols = Math.max(1, Math.floor(widths[k] / (size * 0.62) + 1e-6));
     const rows = Math.ceil(s.length / cols);
@@ -131,7 +131,9 @@ export function histogram(pile: number[], { from, width }: { from: number; width
   }
   return bins;
 }
-export const science = (p: number) => (p >= 0.01 ? p.toFixed(2) : p.toExponential(1).replace('e-', ' × 10^−'));
+/** 1.2e-58 → 1.2 × 10⁻⁵⁸ */
+export const science = (p: number) =>
+  p >= 0.01 ? p.toFixed(2) : p.toExponential(1).replace(/e-(\d+)/, (_, n: string) => ` × 10⁻${[...n].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join('')}`);
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const { wide, crowd: [cx], plot } = split(w, h);
@@ -173,7 +175,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
   // 運氣堆出來的山，和真的那條線
   const [px, py, pw, ph] = plot;
-  const head = wide ? 58 : 40;
+  const head = wide ? 72 : 52;
   const ax = axes(ctx, { box: [px, py + head, pw, ph - head], x: v.range, y: [0, 1], yticks: false, size: wide ? 13 : 12, xlabel: '女性生還率 − 男性生還率', xformat: (t) => t.toFixed(1).replace('-', '−') });
   const [ix, iy, iw, ih] = ax.inner;
   const unit = (ih - 6) / Math.max(v.tallest, 1);
@@ -206,7 +208,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `900 ${wide ? 28 : 19}px ${SANS}`;
     ctx.fillStyle = INK.white;
     const tw = ctx.measureText(text).width;
-    ctx.fillText(text, clamp(x - tw / 2, taken, px + pw - tw), py + head - (wide ? 14 : 12));
+    const at = clamp(x - tw / 2, taken, px + pw - tw);
+    ctx.fillText(text, at, py + (wide ? 28 : 18));
+    ctx.font = `${wide ? 15 : 13}px ${MONO}`;
+    ctx.fillStyle = INK.dim;
+    const p = `p = ${science(v.test.p)}`;
+    ctx.fillText(p, Math.min(at, w - ctx.measureText(p).width), py + (wide ? 51 : 37));
   }
 }
 
@@ -325,6 +332,7 @@ export default defineCell({
         const last = pile.at(-1)!;
         out.say(`重發一輪，男女只差 ${Math.abs(last).toFixed(2)}。${Math.abs(last) < Math.abs(real) ? `真的那一次差 ${real.toFixed(2)}。` : '這麼少人，運氣就辦得到。'}多發幾輪看看。`);
       } else if (pile.length < goal) return;
+      else if (Math.abs(real) < 1e-9) out.say(`這 ${n} 個人裡，男女剛好一樣。換個 \`random_state\`，換一批人看看。`);
       else if (n >= 160) out.say(`發了 ${pile.length} 輪，運氣最多差到 ${most.toFixed(2)}，碰不到真的 ${real.toFixed(2)}。這不是剛好。`);
       else if (test.p > 0.05) out.say(`只看 ${n} 個人，光靠運氣就有 ${Math.round(lucky * 100)}% 差這麼多。不能說沒差，只能說人太少。`);
       else out.say(`只看 ${n} 個人，這批剛好看得出來。換個 \`random_state\`，換一批人試試。`);

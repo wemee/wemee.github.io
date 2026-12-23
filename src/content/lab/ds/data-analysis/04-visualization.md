@@ -31,7 +31,7 @@ sns.barplot(data=df, x="class", y="survived", ax=axes[1])
 sns.histplot(data=df, x="age", hue="survived", bins=30, kde=True, alpha=0.5)
 ```
 
-跑 notebook 時注意 28 歲附近那根特別高的長條。那不是船上有很多 28 歲的人，是第 2 堂補上去的 177 個中位數。左邊 0 到 5 歲那幾條才是真的發現：小孩是少數活下來的比沒活下來的多的年齡。
+跑 notebook 時注意 28 歲附近那根特別高的長條。那不是船上有很多 28 歲的人，是第 2 堂補上去的 177 個中位數。左邊 0 到 5 歲那幾條才是真的發現：那個年紀，活下來的比沒活下來的多。
 
 **哪些欄位一起變？** 用 `heatmap` 畫相關係數，`center=0` 讓 0 剛好落在中間的顏色，正負才分得出來。
 
@@ -43,7 +43,7 @@ sns.histplot(data=df, x="age", hue="survived", bins=30, kde=True, alpha=0.5)
 2. 軸要有名字和單位。
 3. 檢查 y 軸從哪裡開始。
 
-notebook 裡的圖用英文標籤，是因為 Colab 沒有中文字型。要放中文，做法在 [matplotlib 第 6 堂](/lab/python/matplotlib/06-style-fonts/)。
+notebook 裡的圖用英文標籤，是因為 Colab 預設沒有中文字型。要放中文，做法在 [matplotlib 第 6 堂](/lab/python/matplotlib/06-style-fonts/)。
 
 ## 看別人的圖也一樣
 

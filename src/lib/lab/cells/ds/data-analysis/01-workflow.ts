@@ -107,7 +107,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 }
 
 export default defineCell({
-  ask: '鐵達尼號上 891 人，幾成活了下來？',
+  ask: '鐵達尼號的乘客，幾成活了下來？',
   invite: '先拖 `guess` 猜一個數字，再按 `mean()` 對答案。',
   code: `
     guess = [[guess]]  # 先猜：活下來的人佔幾成？
@@ -137,6 +137,7 @@ export default defineCell({
     let size = '';
     /** 點過的人：手指放開、滑鼠離開，名牌都還留著 */
     let kept: Actor | null = null;
+    let held = false;
 
     const arrange = () => {
       const sorted = revealed && since > 1.1;
@@ -165,11 +166,12 @@ export default defineCell({
     });
 
     stage.drag({
-      start: (p) => Math.abs(p.x - view.guess * stage.width) < 26,
+      start: (p) => (held = Math.abs(p.x - view.guess * stage.width) < 26),
       move: (p) => out.set('guess', p.x / stage.width),
+      end: () => (held = false),
     });
     stage.hover((p) => {
-      const near = p && Math.abs(p.x - view.guess * stage.width) < 20;
+      const near = held || (p && Math.abs(p.x - view.guess * stage.width) < 20);
       view.pick = p ? (near ? null : nearest(crowd, p)) : kept;
       stage.canvas.style.cursor = near ? 'ew-resize' : '';
       out.light(near ? 'guess' : null);

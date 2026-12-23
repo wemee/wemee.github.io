@@ -106,6 +106,10 @@ describe('06 檢定', () => {
     }
     expect(erfc(1.9999) / erfc(2.0001)).toBeCloseTo(1, 2);
   });
+  it('只看 10 個人，換 31 批都看不出差別；20 個人也還有 13 批看不出來', () => {
+    const missed = (n: number) => Array.from({ length: 31 }, (_, seed) => chi2(sample(n, seed)).p).filter((p) => p > 0.05).length;
+    expect([missed(10), missed(20), missed(80)]).toEqual([31, 13, 0]);
+  });
   it('重發牌子，差距以 0 為中心，碰不到真的那次', () => {
     const rng = createRng(7);
     const pile = Array.from({ length: 1000 }, () => gap(PEOPLE, rng.shuffle(SURVIVED)));
