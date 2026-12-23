@@ -56,15 +56,15 @@ function explain(d: Decision, its: Placement): string {
   return '它多看了兩塊，其實差不多';
 }
 
-export function review(history: readonly Decision[]): Review {
-  const verdicts: Verdict[] = [];
-  for (const d of history) {
-    const its = think(d, THINK)[0];
-    if (!its) continue;
-    const same = its.type === d.placed && key(its.cells) === key(d.cells);
-    const gap = same ? 0 : Math.max(0, its.value - judge(d, [...d.cells], d.placed, THINK));
-    verdicts.push({ decision: d, its, same, gap, why: same ? '這塊你們想的一樣' : explain(d, its) });
-  }
+/** 一塊的帳。想一次要幾毫秒，所以打的時候趁空檔一塊一塊算，不要等到最後 */
+export function check(d: Decision): Verdict {
+  const its = think(d, THINK)[0];
+  const same = its.type === d.placed && key(its.cells) === key(d.cells);
+  const gap = same ? 0 : Math.max(0, its.value - judge(d, [...d.cells], d.placed, THINK));
+  return { decision: d, its, same, gap, why: same ? '這塊你們想的一樣' : explain(d, its) };
+}
+
+export function summarize(verdicts: Verdict[]): Review {
   const first = verdicts.findIndex((v) => !v.same);
   let worst = first;
   verdicts.forEach((v, i) => {
@@ -72,3 +72,5 @@ export function review(history: readonly Decision[]): Review {
   });
   return { verdicts, first, worst, same: verdicts.filter((v) => v.same).length };
 }
+
+export const review = (history: readonly Decision[]) => summarize(history.map(check));

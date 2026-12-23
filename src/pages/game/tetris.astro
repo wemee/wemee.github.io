@@ -41,7 +41,7 @@ const SETTINGS = [
 
     <div id="corner">
       <button id="menu" type="button" aria-label="暫停與選單" aria-expanded="false" aria-controls="sheet">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="stop" d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor" /><path class="close" d="m4 4 16 16M20 4 4 20" stroke="currentColor" stroke-width="4" /></svg>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="stop" d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor" /><path class="list" d="M3 4h18v4H3zM3 10h18v4H3zM3 16h18v4H3z" fill="currentColor" /><path class="close" d="m4 4 16 16M20 4 4 20" stroke="currentColor" stroke-width="4" /></svg>
       </button>
       <button id="mute" type="button" aria-label="靜音">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -120,7 +120,7 @@ const SETTINGS = [
     --shell-bg: var(--paper); --shell-ink: var(--black); --shell-accent: var(--red); --shell-foot-bg: var(--black); --shell-foot-ink: var(--sheet);
   }
   #stage {
-    position: relative; height: 100svh; min-height: 420px; overflow: hidden;
+    position: relative; height: 100svh; min-height: 340px; overflow: hidden;
     background: var(--paper); color: var(--black); font-family: var(--label);
     touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   }
@@ -139,7 +139,7 @@ const SETTINGS = [
   button:focus-visible, #scrub:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 
   /* 滿版時導覽列壓在黑底上，直式時壓在紙上 */
-  @media (min-width: 720px), (orientation: landscape) {
+  @media (min-aspect-ratio: 9/10) {
     :global(.sh-bar.overlay nav), :global(.sh-bar.overlay button) { color: var(--sheet); }
   }
 
@@ -152,13 +152,17 @@ const SETTINGS = [
   #go span { padding: 0.55em 0.7em; }
   #go .key { background: var(--black); color: var(--sheet); }
   #go .key span { padding: 0; }
-  #go:hover { background: #ffc61a; }
   @keyframes nudge { to { translate: 0 7px; } }
 
   #corner { position: absolute; right: max(var(--shell-pad) - 11px, 6px); top: 58px; display: flex; flex-direction: column; gap: 4px; z-index: 3; }
   #corner button { width: 46px; height: 46px; display: grid; place-items: center; color: var(--sheet); }
-  #corner button:hover { background: #ffc61a; color: var(--black); }
-  #menu[aria-expanded='true'] .stop, #menu:not([aria-expanded='true']) .close,
+  /* 在玩是暫停，沒在玩是選單，開著是關掉 */
+  #menu .close, #menu .list { display: none; }
+  #stage[data-mode='demo'] #menu .stop, #stage[data-mode='proof'] #menu .stop, #menu[aria-expanded='true'] .stop { display: none; }
+  #stage[data-mode='demo'] #menu .list, #stage[data-mode='proof'] #menu .list { display: inline; }
+  #stage #menu[aria-expanded='true'] .list { display: none; }
+  #menu[aria-expanded='true'] .close { display: inline; }
+
   #mute[aria-pressed='true'] .on, #mute:not([aria-pressed='true']) .off { display: none; }
 
   #tricks {
@@ -169,6 +173,8 @@ const SETTINGS = [
   #tricks b { padding: 6px 9px 7px; background: var(--sheet); color: var(--black); font-weight: 400; }
   #tricks li.done { text-decoration: line-through 2px; opacity: 0.45; }
   #tricks.gone { opacity: 0; }
+  /* 單人時底下是網點圓，字要自己帶底 */
+  #stage[data-mode='solo'] #tricks li { background: var(--black); padding-right: 7px; }
 
   #scrub {
     position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); margin: 0; opacity: 0; cursor: ew-resize; touch-action: none;
@@ -189,11 +195,10 @@ const SETTINGS = [
   #after .jump button[aria-pressed='true'] { background: var(--sheet); color: var(--black); }
   #after .more { display: flex; flex-wrap: wrap; gap: 8px; }
   #after .more button { flex: 1 1 auto; }
-  #after button:hover, #after .jump button:hover { background: #ffc61a; color: var(--black); border-color: #ffc61a; }
+  #after button:disabled { color: #8d8577; border-color: currentColor; }
   #kept:empty { display: none; }
 
   .big, #after .big { min-height: 66px; background: var(--red); border: 0; color: #fff; font-size: 32px; }
-  .big:hover { background: #ffc61a; color: var(--black); }
 
   #sheet { position: absolute; inset: 0; z-index: 2; display: flex; justify-content: flex-end; background: rgb(26 22 19 / 0.35); }
   .slip {
@@ -207,24 +212,31 @@ const SETTINGS = [
   .rivals b { font-size: 25px; font-weight: 400; }
   .rivals i { font-style: normal; white-space: nowrap; }
   .rivals button[aria-pressed='true'] { background: var(--black); color: var(--sheet); }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .steps div { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; border: 2px solid var(--black); }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .steps div { display: grid; grid-template-columns: 1fr 1.6rem 1fr; align-items: center; text-align: center; border: 2px solid var(--black); }
   .steps div > span { grid-column: 1 / -1; padding: 5px 0 1px; }
   .steps output { font-size: 24px; }
   .steps button { height: 44px; font-size: 24px; }
   .steps button:disabled { opacity: 0.3; }
   .solo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .solo button { min-height: 50px; font-size: 22px; background: var(--black); color: var(--sheet); }
-  .rivals button:hover, .steps button:hover:not(:disabled), .solo button:hover { background: #ffc61a; color: var(--black); }
   #bests { margin-top: 10px; }
-  .controls { margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--black); }
+  .controls { font: 15px/1.75 var(--shell-sans); margin-top: 18px; padding-top: 12px; border-top: 2px solid var(--black); }
   #stage[data-paused] #corner button { color: var(--black); }
 
-  @media (max-width: 719px) and (orientation: portrait) {
+  @media (hover: hover) {
+    #go:hover { background: #ffc61a; }
+    #corner button:hover { background: #ffc61a; color: var(--black); }
+    #after button:hover, #after .jump button:hover { background: #ffc61a; color: var(--black); border-color: #ffc61a; }
+    .big:hover { background: #ffc61a; color: var(--black); }
+    .rivals button:hover, .steps button:hover:not(:disabled), .solo button:hover { background: #ffc61a; color: var(--black); }
+  }
+
+  @media (max-aspect-ratio: 9/10) {
     #corner { flex-direction: row; right: 6px; top: 60px; gap: 0; }
     #corner button { color: var(--black); }
     #tricks { justify-content: flex-start; gap: 6px; font-size: 17px; color: var(--black); }
-    #tricks li { flex-direction: column; gap: 0; background: var(--sheet); }
+    #tricks li, #stage[data-mode='solo'] #tricks li { flex-direction: column; gap: 0; padding: 0; background: var(--sheet); }
     #tricks b { padding: 6px 8px; background: var(--black); color: var(--sheet); }
     #tricks li span { padding: 5px 0 6px; }
     #after { padding-top: 0; gap: 8px; font-size: 17px; }
@@ -232,15 +244,21 @@ const SETTINGS = [
     #after button { min-height: 44px; font-size: 18px; padding: 2px 8px; }
     #after .big { min-height: 56px; font-size: 28px; }
     #after .more { flex-wrap: nowrap; }
-    .slip { width: 100%; padding: 124px 18px 40px; clip-path: polygon(0 62px, 100% 50px, 100% 100%, 0 100%); }
+    .slip { width: 100%; padding: 124px max(18px, (100% - 560px) / 2) 40px; clip-path: polygon(0 56px, 100% 42px, 100% 100%, 0 100%); }
     #sheet { background: none; }
     .rivals button { grid-template-columns: 54px 1fr auto; padding: 6px 10px; font-size: 16px; }
   }
-  @media (max-height: 560px) and (orientation: landscape) {
-    #after { padding-top: 40px; gap: 6px; font-size: 15px; }
-    #after button { min-height: 40px; font-size: 16px; }
-    #after .big { min-height: 44px; font-size: 22px; }
-    #tricks { font-size: 14px; }
+  /* 手機橫著拿：高度只夠放按鈕 */
+  @media (max-height: 520px) and (min-aspect-ratio: 9/10) {
+    #after { padding-top: 48px; gap: 8px; }
+    #after #facts { display: none; }
+    #after button { min-height: 44px; font-size: 17px; padding: 2px 6px; }
+    #after .big { min-height: 52px; font-size: 25px; }
+    #after .more { flex-wrap: nowrap; }
+    #go { font-size: 16px; }
+    #tricks { width: auto; flex-wrap: nowrap; gap: 6px; font-size: 13px; }
+    #tricks li { gap: 4px; white-space: nowrap; }
+    #tricks b { padding: 4px 5px 5px; }
   }
   @media (prefers-reduced-motion: reduce) { #go, #after { animation: none; } }
 </style>
@@ -281,7 +299,7 @@ const SETTINGS = [
           place(scrub, l.timeline);
         }
         tricks.hidden = learned || (mode !== 'versus' && mode !== 'solo');
-        if (l.tall) place(tricks, { x: 12, y: l.you.y + l.you.h + 22, w: l.width - 24 });
+        if (l.tall) place(tricks, { x: l.you.x, y: l.you.y + l.you.h + 22, w: l.width - l.you.x - 12 });
         else place(tricks, { x: l.machine.x, y: l.machine.y + l.machine.h + l.u * 0.7, w: l.u * 12 });
       },
       hover(on, l) {
@@ -303,7 +321,10 @@ const SETTINGS = [
         stage.toggleAttribute('data-paused', on);
         sheet.hidden = !on;
         $('menu').setAttribute('aria-expanded', String(on));
-        if (on) fillSheet();
+        if (!on) return;
+        fillSheet();
+        const first = $('resume').hidden ? sheet.querySelector<HTMLElement>('[data-rival]')! : $('resume');
+        first.focus({ preventScroll: true });
       },
       outcome(o) {
         const { review: r } = o;
@@ -312,7 +333,8 @@ const SETTINGS = [
           ? [`${o.score.toLocaleString('zh-TW')} 分${o.newBest ? '，最高紀錄' : ''}`, o.auto ? '機器代打，不算分' : '']
           : [`對手：${NAMES[o.difficulty]}`, `${Math.round(o.seconds)} 秒，你送出 ${o.sent} 行`];
         const n = r.verdicts.length;
-        facts.push(r.first < 0 ? '每一塊都跟它想的一樣，你該不會是機器吧' : `${n} 塊裡有 ${r.same} 塊跟它想的一樣`);
+        if (o.auto) facts.push('每一塊都跟它想的一樣，當然');
+        else facts.push(r.first < 0 ? '每一塊都跟它想的一樣，你該不會是機器吧' : `${n} 塊裡有 ${r.same} 塊跟它想的一樣`);
         $<HTMLElement>('facts').innerText = facts.filter(Boolean).join('\n');
         $('to-first').disabled = $('to-worst').disabled = r.first < 0;
         const order: Difficulty[] = ['rusty', 'oiled', 'full'];

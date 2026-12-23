@@ -17,7 +17,7 @@ import { DIFFICULTY, Pilot, TetrisMatch, type Difficulty, type MatchEvent, type 
 import { boardFx, drawPoster, layoutFor, type BoardFx, type Flight, type Headline, type Layout, type Scene } from './poster';
 import { drawKeepsake, drawProof, proofLayoutFor, type ProofLayout } from './proof';
 import { records, soloBest, type Saved } from './records';
-import { review, type Review } from './review';
+import { check, summarize, type Review, type Verdict } from './review';
 import { createRng } from '@/lib/kit/rng';
 
 export type Mode = 'demo' | 'versus' | 'solo' | 'falling' | 'proof';
@@ -93,6 +93,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
   let auto: Pilot | null = null;
   /** 分數算數嗎：機器代打過就不算 */
   let assisted = false;
+  let best = 0;
   let paused = false;
   let layout: Layout;
   let proofLayout: ProofLayout;
@@ -100,7 +101,9 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
   let hover: { left: number; ready: boolean } | null = null;
   let fallTime = 0;
   let loser: Side = 'you';
+  /** 使用者從第幾塊開始打的 */
   let since = 0;
+  let checked: Verdict[] = [];
   let outcome: Outcome | null = null;
   let proof = { focus: 0, arrive: 0, idle: 0, touched: false };
 
@@ -158,6 +161,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     machineNote = { text: '', left: 0 };
     hover = null;
     outcome = null;
+    checked = [];
     pump.length = 0;
     handling.release();
     chips.clear();
@@ -198,6 +202,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     you.reset();
     auto = machine ? new Pilot(you, { ...DIFFICULTY.full, slip: 0, pace: 30 }, createRng()) : null;
     assisted = machine;
+    best = soloBest().value ?? 0;
     since = 0;
     clean();
     enter('solo');
@@ -253,11 +258,16 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     {
       left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], soft: ['ArrowDown', 'KeyS'], drop: ['Space'],
       cw: ['ArrowUp', 'KeyX', 'KeyW'], ccw: ['KeyZ'], hold: ['KeyC', 'ShiftLeft', 'ShiftRight'],
-      pause: ['KeyP', 'Escape'], again: ['KeyR', 'Enter'],
+      pause: ['KeyP', 'Escape'], again: ['Enter'], restart: ['KeyR'],
     },
     {
       press(action) {
         if (action === 'pause') return void (mode === 'versus' || mode === 'solo' ? pause(!paused) : paused && pause(false));
+        if (action === 'restart') {
+          if (mode === 'falling' || mode === 'demo') return;
+          pause(false);
+          return again();
+        }
         if (mode === 'proof') {
           if (action === 'left' || action === 'right') focus(proof.focus + (action === 'left' ? -1 : 1));
           // 剛輸的時候手還在按，晚一點再收
@@ -438,14 +448,22 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     } else if (!assisted) newBest = soloBest(you.score).isNew;
     outcome = {
       won, solo, auto: assisted, difficulty: saved.difficulty, seconds: match ? match.seconds : you.getCurrentStep() / TICKS,
-      sent: match?.sent.you ?? 0, score: you.score, newBest, review: review(you.history.slice(since)),
+      sent: match?.sent.you ?? 0, score: you.score, newBest, review: summarize(checked),
     };
     enter('falling');
     hooks.say(solo ? `疊到頂了，${you.score} 分` : won ? '機器倒了，你贏了' : '你倒了');
   }
 
+  /** 對帳：一格最多算一塊，盤面有動靜的那幾格不算 */
+  const checkOne = () => {
+    const d = you.history[since + checked.length];
+    if (d) checked.push(check(d));
+    return !!d;
+  };
+
   function showProof() {
-    const { review: r } = outcome!;
+    while (checkOne());
+    const r = (outcome!.review = summarize(checked));
     proof = { focus: Math.max(0, r.first), arrive: 0, idle: 0, touched: false };
     enter('proof');
     hooks.outcome(outcome!);
@@ -463,8 +481,8 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
   }
 
   function again() {
-    if (outcome?.solo) startSolo(saved.solo, outcome.auto);
-    else startMatch();
+    if (match) startMatch();
+    else startSolo(saved.solo, outcome ? outcome.auto : !!auto);
   }
 
   function pause(on: boolean) {
@@ -602,6 +620,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     }
     const events = match ? match.drain() : pump.splice(0);
     for (const event of events) consume(event);
+    if (!events.length && (mode === 'versus' || mode === 'solo' || mode === 'falling')) checkOne();
     fullFor -= dt;
     if (shout && (shout.left -= dt) <= 0) shout = null;
     decideHeadline();
@@ -652,7 +671,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
       machineName: NAMES[mode === 'demo' ? 'rusty' : saved.difficulty], machineNote: machineNote.text,
       well: well.open && mode !== 'falling' ? well : null,
       sent: match?.sent.you ?? 0, level: match ? match.level : you.level,
-      solo: match ? null : { score: you.score, best: soloBest().value ?? 0, fours: you.fours, auto: assisted },
+      solo: match ? null : { score: you.score, best, fours: you.fours, auto: assisted },
       tapeSlide: tape.slide, wedge: wedge.value, tilt: tilt.value, shake: [shake.x, shake.y], four, flights, chips: [], still, scale,
     };
     chips.each((p) => scene.chips.push(p));
@@ -675,7 +694,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     const [canvas, g] = layer(1080, 1350);
     g.scale(2, 2);
     const o = outcome;
-    const line = o.solo ? `單人 ${o.score.toLocaleString('zh-TW')} 分` : `對手 ${NAMES[o.difficulty]}・${Math.round(o.seconds)} 秒`;
+    const line = o.solo ? `${o.auto ? '機器代打' : '單人'} ${o.score.toLocaleString('zh-TW')} 分` : `對手 ${NAMES[o.difficulty]}・${Math.round(o.seconds)} 秒`;
     drawKeepsake(g, { review: o.review, focus: proof.focus, headline: { ...headline, age: 9 }, wedge: 1, arrive: 1, from: { you: layout.you, machine: layout.machine }, still: true, scale: 2 }, line);
     // 手帕大小的圓形網點是照版面算的，畫完要讓主畫面重算
     forgetSprites();
@@ -707,7 +726,8 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
       fall(side);
     },
   };
-  debug({ ...api, loop, sound, state: () => ({ mode, paused, match, you, hover, headline, outcome, layout, proof }) });
+  // 不能用 ...api：展開會把 getter 變成當下的值
+  debug(Object.defineProperties({ loop, sound, state: () => ({ mode, paused, match, you, hover, headline, outcome, layout, proof }) }, Object.getOwnPropertyDescriptors(api)));
   return api;
 }
 export type Game = ReturnType<typeof createGame>;

@@ -50,8 +50,11 @@ function fit(box: Box, cols: number, rows: number): BoardBox {
 }
 
 export function layoutFor(width: number, height: number, { cols = 10, rows = 20, solo = false } = {}): Layout {
-  return width < 720 && height > width ? tall(width, height, cols, rows, solo) : wide(width, height, cols, rows, solo);
+  return isTall(width, height) ? tall(width, height, cols, rows, solo) : wide(width, height, cols, rows, solo);
 }
+
+/** 直式還是橫式。tetris.astro 的 CSS 用同一條線（aspect-ratio 9/10） */
+export const isTall = (width: number, height: number) => width / height < 0.9;
 
 function wide(width: number, height: number, cols: number, rows: number, solo: boolean): Layout {
   const u = Math.floor(Math.min((height - BAR - 36) / 20.5, width / 37));
@@ -71,25 +74,29 @@ function wide(width: number, height: number, cols: number, rows: number, solo: b
     // 上緣要讓出導覽列的位置，那幾個字是反白的
     split: [Math.min(ox + 24.6 * u, width - 410), ox + 18.4 * u],
     wedge: {
-      base: [[ox - 6 * u, height - 11.5 * u], [ox + 2 * u, height + 5 * u]],
+      // 再寬的螢幕，紅色都要從紙外面進來
+      base: [[Math.min(ox - 6 * u, -u), height - 11.5 * u], [ox + 2 * u, height + 5 * u]],
       tip: [ox + 24.1 * u, oy + 8.2 * u],
       reach: 7 * u,
     },
     circle: solo
-      ? { x: ox + 30.5 * u, y: oy + 15 * u, r: 7.4 * u }
+      ? { x: ox + 31.5 * u, y: oy + 18.6 * u, r: 7.8 * u }
       : { x: machine.x + machine.w * 0.52, y: machine.y + machine.h * 0.5, r: 8.7 * u },
   };
 }
 
 function tall(width: number, height: number, cols: number, rows: number, solo: boolean): Layout {
-  const u = Math.floor(Math.min((height - BAR - 66 - 96) / 20, (width - 12) / 14.4));
+  const head = Math.max(64, Math.min(120, Math.round(width * 0.15)));
+  const u = Math.floor(Math.min((height - BAR - head - 98) / 20, (width - 12) / 14.4));
   // 螢幕夠長就在標題和盤面之間多留一列，方塊進場時才不會躲在字後面
-  const spare = height - BAR - 66 - 20 * u - 150;
-  const top = BAR + 66 + Math.max(0, Math.min(u + 4, spare));
-  const area = { x: 12, y: top, w: 10 * u, h: 20 * u };
+  const spare = height - BAR - head - 20 * u - 152;
+  const top = BAR + head + 2 + Math.max(0, Math.min(u + 4, spare));
+  // 平板比盤面寬：整組置中
+  const left = Math.max(12, Math.round((width - 14.4 * u) / 2));
+  const area = { x: left, y: top, w: 10 * u, h: 20 * u };
   const you = fit(area, cols, rows);
   const sideX = area.x + area.w + 14;
-  const side = width - sideX - 8;
+  const side = Math.min(width - sideX - 8, 4.4 * u);
   const m = Math.floor(Math.min(side / 10, (7.4 * u) / 20));
   const machine = { x: Math.round(sideX + (side - 10 * m) / 2), y: area.y + area.h - 20 * m, w: 10 * m, h: 20 * m, cell: m };
   const holdH = Math.round(2.1 * u);
@@ -102,7 +109,7 @@ function tall(width: number, height: number, cols: number, rows: number, solo: b
     tape: { x: Math.round(sideX + (side - tapeW) / 2), y: tapeTop, w: tapeW, h: tapeH, slot: tapeH / (solo ? 6 : count), cell: Math.round(u * 0.56), count: solo ? 6 : count },
     hold: { x: Math.round(sideX + (side - tapeW) / 2), y: area.y, w: tapeW, h: holdH },
     machineHold: null,
-    headline: { x: 12, y: BAR, w: width - 12 - 104, h: 64 },
+    headline: { x: left, y: BAR, w: width - left - 104, h: head },
     split: [width * 1.04, width * 0.56],
     wedge: {
       base: [[-40, height - 190], [40, height + 60]],
@@ -619,12 +626,13 @@ function drawMachineSide(g: Ctx, l: Layout, s: Scene) {
 
 function drawSoloSide(g: Ctx, l: Layout, solo: NonNullable<Scene['solo']>) {
   const { u } = l;
-  const rows = [['分數', solo.score], ['最高', Math.max(solo.best, solo.auto ? 0 : solo.score)], ['四行幾次', solo.fours]] as const;
+  const top = Math.max(solo.best, solo.auto ? 0 : solo.score);
+  const rows = ([['分數', solo.score], ['最高', top], ['四行幾次', solo.fours]] as const).filter(([, n], i) => i !== 1 || n > 0);
   if (l.tall) {
     const y = l.you.y + l.you.h + u * 1.5;
     text(g, '分數', l.width - 14, y, 16, INK.paper, LABEL, 'right');
     text(g, solo.score.toLocaleString('zh-TW'), l.width - 14, y + 28, 25, INK.paper, DISPLAY, 'right');
-    text(g, `最高 ${rows[1][1].toLocaleString('zh-TW')}`, l.width - 14, y + 58, 16, INK.paper, LABEL, 'right');
+    if (top) text(g, `最高 ${top.toLocaleString('zh-TW')}`, l.width - 14, y + 58, 16, INK.paper, LABEL, 'right');
     return;
   }
   const x = l.tape.x + l.tape.w + u * 2.2;
@@ -707,9 +715,16 @@ export function drawHeadline(g: Ctx, l: Layout, s: Pick<Scene, 'headline' | 'sti
       printed(g, String(head.count), 0, -u * 0.6, big, 'black');
       printed(g, '塊', 0, u * 5.4, small * 1.1, head.tone);
     } else {
-      const n = [...head.text].length;
-      const size = Math.min(u * 4.5, (box.h * 0.92) / (n * 1.04));
-      [...head.text].forEach((c, i) => printed(g, c, 0, (i - (n - 1) / 2) * size * 1.04, size, head.tone));
+      // 直排的「一」只有一橫，照一個字的高度排會開天窗
+      const chars = [...head.text];
+      const tall = chars.map((c) => (c === '一' ? 0.62 : 1.04));
+      const total = tall.reduce((a, b) => a + b, 0);
+      const size = Math.min(u * 4.7, (box.h * 0.94) / total);
+      let y = (-total / 2) * size;
+      chars.forEach((c, i) => {
+        printed(g, c, 0, y + (tall[i] * size) / 2, size, head.tone);
+        y += tall[i] * size;
+      });
     }
   }
   g.restore();

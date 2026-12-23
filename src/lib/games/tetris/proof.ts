@@ -4,7 +4,7 @@
 import { lerp } from '@/lib/kit/juice';
 import { HIDDEN, type Cell, type Point, type TetrominoType } from '../TetrisCore';
 import { drawCell, DISPLAY, INK, LABEL, pieceCells, type Ctx, type Theme } from './ink';
-import { BAR, drawBackdrop, drawGrain, drawHeadline, drawPiece, inkOf, poly, text, type BoardBox, type Box, type Headline, type Layout } from './poster';
+import { BAR, drawBackdrop, drawGrain, drawHeadline, drawPiece, inkOf, isTall, poly, text, type BoardBox, type Box, type Headline, type Layout } from './poster';
 import type { Review } from './review';
 
 export interface ProofLayout extends Layout {
@@ -30,7 +30,7 @@ export interface Proof {
 }
 
 export function proofLayoutFor(width: number, height: number, cols = 10, rows = 20): ProofLayout {
-  return width < 720 && height > width ? tall(width, height, cols, rows) : wide(width, height, cols, rows);
+  return isTall(width, height) ? tall(width, height, cols, rows) : wide(width, height, cols, rows);
 }
 
 function boards(cols: number, rows: number, w: number, h: number, left: number, right: number, y: number) {
@@ -55,12 +55,12 @@ function wide(width: number, height: number, cols: number, rows: number): ProofL
       [ox + 21 * u, -200], [width + 200, -200], [width + 200, height + 200], [ox + 15.4 * u, height + 200],
       [pair.machine.x - 4, oy + 14 * u], [pair.machine.x - 4, oy - 0.5 * u],
     ],
-    wedge: { base: [[ox - 6 * u, height - 11.5 * u], [ox + 2 * u, height + 5 * u]], tip: [ox + 18.4 * u, oy + 11.2 * u], reach: 5 * u },
+    wedge: { base: [[Math.min(ox - 6 * u, -u), height - 11.5 * u], [ox + 2 * u, height + 5 * u]], tip: [ox + 18.4 * u, oy + 11.2 * u], reach: 5 * u },
     circle: { x: ox + 35.5 * u, y: height + 0.5 * u, r: 7 * u },
     labels: oy + 0.4 * u,
     strip: { x: ox + 17.7 * u, y: oy + 16.9 * u, size: u * 0.92, max: 17.6 * u },
     timeline: { x: ox + 8.6 * u, y: oy + 18.1 * u, w: 18.2 * u, h: 2.1 * u },
-    panel: { x: ox + 28.4 * u, y: oy, w: 8 * u, h: 20 * u },
+    panel: { x: ox + 28.4 * u, y: oy, w: Math.max(8 * u, Math.min(270, width - ox - 28.4 * u - 64)), h: 20 * u },
   };
 }
 
