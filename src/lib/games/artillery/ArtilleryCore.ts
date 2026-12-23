@@ -345,13 +345,14 @@ export class ArtilleryCore extends GameCore<ArtilleryState, ShotAction> {
         return clamp(x, Math.max(min, other.x + TERRAIN.minSeparation), max);
     }
 
-    /** 海邊的砲台被推到懸崖邊就停住，不會站到水面上 */
+    /** 海邊的砲台被推到懸崖邊就停住，不會掛在崖壁上，也不會站到水面上 */
     private keepDry(from: number, to: number): number {
         if (this.terrain !== 'coast') return to;
         const shore = this.height * SEA_RATIO - 8;
         const step = to > from ? 1 : -1;
+        const edge = (x: number) => this.groundAt(x + step * 12) - this.groundAt(x) > 13;
         let x = from;
-        while (Math.abs(to - x) > 1 && this.groundAt(x + step) < shore) x += step;
+        while (Math.abs(to - x) > 1 && this.groundAt(x + step) < shore && !edge(x)) x += step;
         return Math.abs(to - x) > 1 ? x : to;
     }
 

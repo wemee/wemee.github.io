@@ -42,16 +42,20 @@ describe('七座山', () => {
         expect(readShot(core, observation.lastShot!).label).toMatch(/^遠了 \d+ 公尺$/);
     });
 
-    test('海邊的砲台不會被推下水', () => {
-        for (const seed of SEEDS.slice(0, 3)) {
+    test('海邊的砲台不會被推下水，也不會掛在崖壁上', () => {
+        for (const seed of SEEDS) {
             const core = new ArtilleryCore({ seed, terrain: 'coast', enemyMaxHp: 400 });
             const { seaY } = core.getState();
             expect(seaY).not.toBeNull();
             while (!core.getState().over) {
                 const side = core.getState().turn;
-                const target = core.centerOf(side === 'player' ? 'enemy' : 'player').x;
+                // 打在牠背後，把牠往海的那邊推
+                const target = core.centerOf(side === 'player' ? 'enemy' : 'player').x + 24 * core.facingOf(side);
                 core.step(shotToward(core, side, target, [58]));
-                for (const t of Object.values(core.getState().turrets)) expect(t.y).toBeLessThan(seaY!);
+                for (const t of Object.values(core.getState().turrets)) {
+                    expect(t.y).toBeLessThan(seaY!);
+                    expect(Math.abs(core.groundAt(t.x + 13) - core.groundAt(t.x - 13)) / 26, `種子 ${seed}`).toBeLessThan(1.1);
+                }
             }
         }
     });

@@ -556,9 +556,13 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         const line = `第 ${game.stage} 關${$('end-title').textContent}，${$('end-stat').textContent}`;
         ctx.drawImage(canvas, 0, 0);
         ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--glow');
-        ctx.font = `900 ${40 * px}px 'Noto Serif TC', serif`;
-        ctx.fillText('彈道對決', 24 * px, card.height - 52 * px);
+        // 題字不要頂到紙邊；那句話太長就縮小，不要被圖的右邊切掉
+        const big = Math.min(40 * px, (card.height - game.apronTop * px) * 0.36);
+        ctx.font = `900 ${big}px 'Noto Serif TC', serif`;
+        ctx.fillText('彈道對決', 24 * px, card.height - 50 * px);
         ctx.font = `700 ${18 * px}px 'Noto Serif TC', serif`;
+        const small = 18 * px * Math.min(1, (card.width - 50 * px) / ctx.measureText(line).width);
+        ctx.font = `700 ${small}px 'Noto Serif TC', serif`;
         ctx.fillText(line, 26 * px, card.height - 20 * px);
         void shareCanvas(card, { text: `彈道對決，${line}`, name: `彈道對決-第${game.stage}關.png` });
     });
