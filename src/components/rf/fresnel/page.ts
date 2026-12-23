@@ -191,7 +191,10 @@ let hum: Voice | null = null;
 const pitch = () => 150 + 190 * Math.log2(setup.mhz / 72);
 function hold(what: NonNullable<typeof held>) {
   held = what;
-  $(`#${what}`).classList.add('is-held');
+  const grip = $(`#${what}`);
+  grip.classList.remove('is-calling');
+  grip.classList.add('is-held');
+  grip.querySelector('.tip')?.remove();
   if (!hum) hum = sound.tone({ freq: pitch(), type: 'triangle', hold: Infinity, attack: 0.08, gain: 0.0001 });
   sounds(reading);
 }
@@ -221,7 +224,6 @@ function touch() {
   touched = true;
   range = [setup.peak!.u, setup.peak!.u];
   hill.classList.remove('is-calling');
-  hill.querySelector('.tip')?.remove();
 }
 
 function pushHill(u: number) {
@@ -481,7 +483,7 @@ function layout() {
   if (!bubble.hidden) {
     // 浮在電波上面；手機上還要讓過頻率那兩行字
     const top = camY(cam, sightLine(cut, setup, cut.km / 2) + radiusAt(cut, setup.mhz, cut.km / 2));
-    place(bubble, end + (slim ? 20 : 34), Math.max(slim ? 150 : 170, top - (slim ? 74 : 8)));
+    place(bubble, end + (slim ? 20 : 34), Math.max(insetBox.offsetHeight ? (slim ? 150 : 170) : 64, top - (slim ? 74 : 8)));
   }
   const k = stretch(cam);
   stretchEl.textContent = moving || mode === 'sent' ? '' : `高度放大 ${k < 10 ? k.toFixed(0) : Math.round(k)} 倍，不然看不到`;

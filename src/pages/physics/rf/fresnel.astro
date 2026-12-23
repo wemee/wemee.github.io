@@ -14,8 +14,8 @@ const tex = (s: string, displayMode = false) => katex.renderToString(s, { displa
 const cut = cutTo(PLACES.hut);
 const hill = hump(cut);
 const line = POLES.fromM;
-/** 山頂比視線低 9 公尺、剛好碰到、高過 10 公尺 */
-const HEIGHTS = [-9, 0, 10];
+/** 山頂比視線低 6 公尺、剛好碰到、高過 10 公尺 */
+const HEIGHTS = [-6, 0, 10];
 const rows = [...BANDS].reverse().map(({ mhz, name }) => ({
   name,
   mhz,
@@ -40,7 +40,7 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
   <Cutaway slot="map" />
   <Readout slot="left" />
 
-  <Fold title="電波為什麼是胖的">
+  <Fold title="為什麼是胖的">
     <p>走直線最短，可是繞遠一點點的路，電波也走。只要比直線多走<b>不到半個波長</b>，到的時候大家還在一起用力，算是幫忙。把這些路全部圈起來，就是你剛剛捏的那顆橄欖球，正式名字叫第一菲涅耳區。</p>
     <p>鞍部到山屋 1.9 公里，LoRa 的半個波長是 {half.toFixed(0)} 公分。繞遠 {half.toFixed(0)} 公分以內的路，圈起來中間有 {(2 * middle).toFixed(0)} 公尺胖。</p>
     <Fragment set:html={tex('r = \\sqrt{\\frac{\\lambda\\, d_1 d_2}{d_1 + d_2}}', true)} />
@@ -57,7 +57,7 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
   <Fold title="瘦的會鑽，胖的會繞" wide>
     <div class="scroll">
       <table>
-        <thead><tr><th scope="col">兩根十公尺的桿子，山屋收到</th><th scope="col">最胖的地方</th><th scope="col">山尖比視線低 9 公尺</th><th scope="col">剛好碰到</th><th scope="col">高出 10 公尺</th></tr></thead>
+        <thead><tr><th scope="col">兩根十公尺的桿子，山屋收到</th><th scope="col">最胖的地方</th><th scope="col">山尖比視線低 6 公尺</th><th scope="col">剛好碰到</th><th scope="col">高出 10 公尺</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr><th scope="row">{r.name}，{r.mhz.toLocaleString('en')} MHz</th><td>{r.fat.toFixed(0)} 公尺</td>{r.shares.map((s) => <td>{s}</td>)}</tr>
@@ -81,7 +81,7 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
     <p>R 是地球半徑。空氣越高越薄，會把電波往下彎一點，等於地球沒那麼彎，所以算的時候把地球放大成 4/3 倍。這個 k 會跟著天氣變：遇到逆溫，電波貼著地面跑，遠得離譜的電台突然收得到；k 掉到 1 以下，電波往上翹，平常通的線路就無緣無故斷了。</p>
   </Fold>
 
-  <Fold title="這張圖動過的手腳">
+  <Fold title="圖上動的手腳">
     <ul>
       <li><b>拉平。</b>山屋其實比鞍部低 {heightOf('saddle') - heightOf('hut')} 公尺。圖上把兩端轉成一樣高，才看得到只有十幾公尺的縫。</li>
       <li><b>拉高。</b>高度放大了十幾倍，所以山看起來像柱子。照真的比例畫，電波細得像一根頭髮，你看「登山口」那張就知道。</li>

@@ -466,7 +466,8 @@ debug({
   walk: (km: number) => walker.moveTo(along(km)),
   /** 直接走到最後：帶 LoRa、到登山口、把山放回去 */
   win() {
-    map.touch();
+    // 假裝碰過，示範才會停
+    key.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
     pack(['lora'], 'lora');
     walker.moveTo(GATE);
     raise();
