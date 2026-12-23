@@ -14,11 +14,13 @@ export type Algo = 'PPO' | 'DQN';
 export const ALGOS: Algo[] = ['PPO', 'DQN'];
 /** 每個存檔玩 200 回合，平均撐幾步。rl.sim.test.ts 重算過 */
 export const SCORES: Record<Algo, number[]> = {
-  PPO: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  DQN: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  PPO: [9, 148, 372, 373, 437, 472, 500, 500, 500, 500, 500],
+  DQN: [9, 9, 10, 9, 10, 9, 10, 97, 224, 216, 234],
 };
 const FULL = 500;
 const CREW = 20;
+/** 排成兩排，或三排交錯；哪一種能把企鵝畫得比較大就用哪一種 */
+const ROWS = [[10, 10], [7, 6, 7]];
 const HUE: Record<Algo, string> = { PPO: INK.orange, DQN: INK.blue };
 
 export interface Mate {
@@ -44,26 +46,25 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const side = wide ? 262 : 0;
   const top = wide ? 0 : 56;
   const [fw, fh] = [w - side, h - top];
-  const [cols, rows] = [5, 4];
-  const cw = fw / cols;
-  // 後面的站高一點、小一點，像站在階梯上
-  const u = Math.min(cw / (small ? 2.05 : 2.4), fh / 4.6);
-  const back = top + u * 1.72;
+  const [u, rows] = ROWS.map((r) => [Math.min(fw / r[0] / 0.9, fh / (r.length * 1.66)), r] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
+  const cw = fw / rows[0];
+  const back = top + u * 1.68;
   const front = h - 5;
   const up = v.crew.filter((m) => m.fell < 0 || m.steps >= FULL).length;
 
-  for (let r = 0; r < rows; r++) {
-    const y = back + ((front - back) * r) / (rows - 1);
+  let next = 0;
+  rows.forEach((n, r) => {
+    const y = back + ((front - back) * r) / (rows.length - 1);
     ctx.fillStyle = INK.line;
     ctx.fillRect(0, y, fw - (wide ? 6 : 0), 2);
-    for (let c = 0; c < cols; c++) {
-      const m = v.crew[r * cols + c];
-      const x = (c + 0.5) * cw;
+    for (let c = 0; c < n; c++) {
+      const m = v.crew[next++];
+      const x = (fw - n * cw) / 2 + (c + 0.5) * cw;
       const done = m.steps >= FULL;
       const down = m.fell >= 0 && !done;
       const angle = down ? toppled(m.state[2], m.fell) : m.state[2];
       drawPole(ctx, [m.state[0], m.state[1], angle, m.state[3]], {
-        cx: x - m.state[0] * u * 0.62,
+        cx: x - m.state[0] * u * 0.75,
         floor: y,
         u,
         bare: true,
@@ -72,7 +73,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
         pose: { turn: down ? 0 : m.turn, wings: down ? 0.15 : done ? 1.5 : [0.9 - angle * 3, 0.9 + angle * 3], eyes: down ? 'dizzy' : done ? 'happy' : 'open', look: 0.6 },
       });
     }
-  }
+  });
 
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
@@ -141,7 +142,7 @@ export default defineCell({
   },
   height: 340,
   demo: [{ set: 'algo', to: 'DQN', hold: 3200 }],
-  note: '',
+  note: '兩份網路是用 stable-baselines3 的預設值實際練出來的，在 11 個時間點各存一份，這裡直接拿來玩。平均步數是每份玩 200 回合算的。每個演算法只練了一次，換個種子曲線會不一樣。PPO 一次收 2,048 步，所以 30_000 其實練到 30,720。',
   leaves: 'PPO 是「策略梯度」這一家的。它到底改了什麼，才學得這麼快？',
 
   run(out) {
@@ -154,7 +155,7 @@ export default defineCell({
     const nets: Partial<Record<Algo, PoleNet[]>> = {};
     let owed = 0;
     let rest = 0;
-    const stage = out.canvas({ height: (w) => (w < 480 ? [280, 340] : [310, 420]), label: '二十隻企鵝' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 480 ? [260, 340] : [280, 400]), label: '二十隻企鵝' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const reset = () => {
       view.crew = view.crew.map(mate);

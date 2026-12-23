@@ -157,8 +157,7 @@ export default defineCell({
   ask: '獎勵由你發，它會變成什麼樣？',
   invite: '它做一個，你就按一次「好」或「不要」，按個十幾下。',
   code: `
-    opt = torch.optim.SGD(policy.parameters(), lr=[[lr]])
-    dist = Categorical(probs)
+    opt = torch.optim.SGD([theta], lr=[[lr]])
     for t in range([[steps]]):  # 做幾個動作才問你
         a = dist.sample()    # 取樣動作
         log_probs.append(dist.log_prob(a))

@@ -229,11 +229,11 @@ export default defineCell({
       view.total = total;
       if (changed.includes('go') || changed.includes('grid')) {
         restart(grid);
-        if (changed.includes('grid')) out.say(grid === 7 ? '七格寬，水果要六步才落地。獎勵來得更少，它會學得比較慢。' : null);
+        if (changed.includes('grid')) out.say(grid === 7 ? '七格寬，水果要六步才落地，獎勵更久才來一次，它要練更久。' : null);
         else out.say(out.values.go ? '忘光了，從亂跑重新開始。每次學的路都不太一樣。' : null);
       } else if (changed.includes('total')) {
         if (total < view.steps) restart(grid);
-        out.say(total <= 4000 ? '四千步才更新兩次，它差不多還在亂跑。' : null);
+        out.say(total <= 4000 ? '四千步只更新兩次，它才剛抓到一點方向。' : null);
       }
     };
   },

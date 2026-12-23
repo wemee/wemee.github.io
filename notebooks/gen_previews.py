@@ -1233,8 +1233,8 @@ def agent_08_project() -> None:
 # ── rl 軌道：都是真的跑出來的結果，不是示意圖 ──
 # 03、05、08 會實際訓練，要幾分鐘；04 讀 gen_rl_nets.py 訓練時存下來的紀錄。
 
-def _rl_run(slug: str, until: str | None = None) -> dict:
-    """把 notebook 的程式從頭跑一遍，回傳所有變數。until：跑完含有這段字的那一格就停。"""
+def _rl_run(slug: str, until: str, swap: tuple[str, str] = ("", "")) -> dict:
+    """把 notebook 的程式從頭跑一遍，回傳所有變數。until：跑完含有這段字的那一格就停；swap：換掉一段字再跑。"""
     import json
     import random
 
@@ -1246,8 +1246,8 @@ def _rl_run(slug: str, until: str | None = None) -> dict:
     for cell in cells:
         src = "".join(cell["source"])
         if cell["cell_type"] == "code" and not src.lstrip().startswith("%"):
-            exec(src.replace("plt.show()", "plt.close()"), ns)
-        if until and until in src:
+            exec(src.replace("plt.show()", "plt.close()").replace(*swap), ns)
+        if until in src:
             break
     return ns
 
@@ -1371,29 +1371,32 @@ def rl_06_reward_shaping() -> None:
 
 
 def rl_07_custom_env() -> None:
-    from matplotlib.patches import Circle, Rectangle
+    from matplotlib.patches import Rectangle
 
     env = _rl_run("07-custom-env", until="class CatchEnv")["CatchEnv"]()
     env.reset(seed=3)
     _set_cjk()
     fig, axes = plt.subplots(1, 4, figsize=FIGSIZE)
-    fig.suptitle("CatchEnv 走四步：每一步只回傳三個數字", fontsize=22, fontweight="bold", color="#073642", y=0.9)
+    fig.suptitle("CatchEnv 走四步：agent 每一步只拿到三個數字", fontsize=22, fontweight="bold", color="#073642", x=0.03, ha="left")
     for ax in axes:
-        ax.set(xlim=(0, 5), ylim=(-0.05, 5), aspect="equal", xticks=[], yticks=[])
-        ax.add_patch(Rectangle((0, 0), 5, 5, fc="#eef3f3"))
-        ax.add_patch(Rectangle((env.paddle + 0.04, 0.05), 0.92, 0.32, fc="#268bd2"))
-        ax.add_patch(Circle((env.fruit_x + 0.5, env.fruit_y + 0.5), 0.36, fc="#dc322f"))
+        ax.set(xlim=(0, 5), ylim=(0, 5), xticks=[], yticks=[])
+        for col in range(5):
+            ax.add_patch(Rectangle((col, 0), 1, 5, fc="#e3ebeb" if col % 2 else "#eef3f3"))
+        ax.add_patch(Rectangle((env.paddle + 0.06, 0.05), 0.88, 0.2, fc="#268bd2"))
+        ax.scatter(env.fruit_x + 0.5, env.fruit_y + 0.5, s=620, color="#dc322f", zorder=3)
         ax.spines[:].set_visible(False)
-        ax.set_xlabel("[" + ", ".join(f"{v:.2f}" for v in env._obs()) + "]", fontsize=14.5, color="#073642", labelpad=10)
+        ax.set_xlabel("[" + ", ".join(f"{v:.2f}" for v in env._obs()) + "]", fontsize=16, fontweight="bold", color="#073642", labelpad=12)
         env.step(1 + int(np.sign(env.fruit_x - env.paddle)))
-    fig.text(0.5, 0.17, "[ 木板位置, 水果在哪一行, 水果多高 ]", ha="center", fontsize=16, color="#475b62")
+    fig.text(0.03, 0.02, "依序是：木板位置、水果在哪一行、水果多高，都縮到 0～1", fontsize=16, color="#475b62")
+    fig.tight_layout(rect=(0.01, 0.06, 1, 0.99), w_pad=2)
     save(fig, "07-custom-env", OUT_DIR_RL)
 
 
 def rl_08_project() -> None:
-    ns = _rl_run("08-project", until="訓練後   :")
+    """notebook 練 10 萬步；這裡停在 4 萬步，跟網頁上那一格一樣，也快一點。"""
+    ns = _rl_run("08-project", until="訓練後   :", swap=("100_000", "40_000"))
     fig, ax = _rl_axes("接水果 200 步的淨得分（滿分 50）", "", "接到 +1，漏掉 −1")
-    bars = ax.bar(["亂按", "PPO 練 10 萬步"], [ns["baseline"], ns["trained"]], color=["#93a1a1", "#cb4b16"], width=0.5)
+    bars = ax.bar(["亂按", "PPO 練 4 萬步"], [ns["baseline"], ns["trained"]], color=["#93a1a1", "#cb4b16"], width=0.5)
     for bar in bars:
         v = bar.get_height()
         ax.text(bar.get_x() + bar.get_width() / 2, v + (2 if v > 0 else -2), f"{v:.1f}".replace("-", "−"), ha="center",

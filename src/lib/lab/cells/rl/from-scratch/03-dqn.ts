@@ -13,7 +13,7 @@ import { between, drawPole, toppled } from '@/lib/lab/rl/pole';
 const SEED = 1;
 const FULL = 500;
 /** notebook 那個網路 300 回合裡最好的那一刻，平均撐幾步（1,000 回合） */
-export const NET_SCORE = 500;
+export const NET_SCORE = 247;
 /** 每個數字用 1 px 畫。網路排成 96 欄 */
 const NET_COLS = 96;
 

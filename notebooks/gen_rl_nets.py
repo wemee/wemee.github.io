@@ -30,8 +30,8 @@ CACHE = Path(tempfile.gettempdir()) / "rl-nets"
 OUT = HERE.parent / "public/lab/data"
 # PPO 一次收 2,048 步，存檔點對齊它；04 課拉桿的 30_000 對到的是 30,720
 STOPS = [0, 2048, 4096, 8192, 12288, 16384, 20480, 30720, 40960, 51200, 61440]
-# 選哪個種子：跟其他幾個種子比起來最中間的那個
-PICK = {"03": 1, "PPO": 1, "DQN": 1}
+# 用哪個種子。PPO 0 一開始就碰巧站得住（333 步），不適合拿來講「還沒練」；DQN 挑成績比較好的那個
+PICK = {"03": 1, "PPO": 1, "DQN": 0}
 
 
 def score(act, rounds, seed0):

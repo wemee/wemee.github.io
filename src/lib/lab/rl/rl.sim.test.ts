@@ -89,4 +89,22 @@ describe('08：瀏覽器裡的 PPO 真的學得會', () => {
       expect(pupil.rate(), `種子 ${seed}`).toBeGreaterThan(0.95);
     }
   });
+
+  it('場地越大練越久：課文那張表', () => {
+    // 從哪一次更新開始，之後連續三次都全接到
+    const solved = (grid: number, seed: number) => {
+      const pupil = new Trainee(grid, seed);
+      for (let streak = 0; streak < 3; ) {
+        while (!pupil.work());
+        streak = pupil.rate() > 0.999 ? streak + 1 : 0;
+      }
+      return pupil.steps - 2 * 2048;
+    };
+    const table = [3, 5, 7].map((grid) => [11, 12, 13, 14].map((seed) => solved(grid, seed)));
+    expect(table.map((r) => [Math.min(...r), Math.max(...r)])).toEqual([
+      [12288, 16384],
+      [24576, 30720],
+      [30720, 38912],
+    ]);
+  });
 });
