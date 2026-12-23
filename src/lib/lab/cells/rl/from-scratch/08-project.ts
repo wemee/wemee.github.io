@@ -131,6 +131,8 @@ export default defineCell({
     let quiet = 0;
     let tapped: number | null = null;
     let budget = 0;
+    let joining = false;
+    let first = true;
 
     const restart = (grid = out.values.grid) => {
       seed++;
@@ -146,15 +148,17 @@ export default defineCell({
       () => {
         quiet = 0;
         if (view.mine) return;
-        view.mine = true;
-        restart();
-        out.say('換你。它也從零開始練，現在只會亂跑。');
+        view.mine = joining = true;
+        out.set('go', out.values.go + 1); // 你一上場，它也從零開始練
       },
       { press: (dir) => (tapped = dir + 1) },
     );
     if (out.thumb) {
       view.curve = [0.2, 0.2, 0.31, 0.42, 0.6, 0.72, 0.9, 1];
       view.yours = view.curve.map(() => 0.2);
+      view.steps = 14336;
+      view.you.got = [false, true, false, false, false];
+      view.it.got = [true, true, true, true, true];
     } else restart(5);
 
     const report = () => {
@@ -201,7 +205,13 @@ export default defineCell({
       view.turns = view.turns.map((t, i) => damp(t, clamp([you, it][i].lean, -1, 1) * 0.8, 12, dt)) as [number, number];
       if (mine) {
         quiet = hand.dir ? 0 : quiet + dt;
-        if (quiet > 14) view.mine = false; // 你走開了
+        if (quiet > 14) {
+          // 你走開了，換回亂按的那隻，成績重新算
+          view.mine = false;
+          you.got = [];
+          it.got = [];
+          view.yours = view.yours.map(() => null);
+        }
       }
       clock += dt;
       if (you.landed || it.landed) {
@@ -227,10 +237,15 @@ export default defineCell({
 
     return ({ grid, total }, changed) => {
       view.total = total;
-      if (changed.includes('go') || changed.includes('grid')) {
+      if (first) {
+        first = false; // 剛打開：上面已經開始練了
+      } else if (changed.includes('go') || changed.includes('grid')) {
+        if (!out.values.go) view.mine = false;
         restart(grid);
         if (changed.includes('grid')) out.say(grid === 7 ? '七格寬，水果要六步才落地，獎勵更久才來一次，它要練更久。' : null);
+        else if (joining) out.say('換你。它也從零開始練，現在只會亂跑。');
         else out.say(out.values.go ? '忘光了，從亂跑重新開始。每次學的路都不太一樣。' : null);
+        joining = false;
       } else if (changed.includes('total')) {
         if (total < view.steps) restart(grid);
         out.say(total <= 4000 ? '四千步只更新兩次，它才剛抓到一點方向。' : null);

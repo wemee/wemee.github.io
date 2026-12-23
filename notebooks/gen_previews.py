@@ -1321,7 +1321,7 @@ def _rl_curve(ax, rewards, window=20) -> None:
 
 def rl_03_dqn() -> None:
     rewards = _rl_run("03-dqn", until="for ep in range(300)")["rewards_hist"]
-    fig, ax = _rl_axes("手刻 DQN 玩 CartPole：學會了，又掉下來", "回合", "撐了幾步")
+    fig, ax = _rl_axes("手刻 DQN 玩 CartPole：練 300 回合", "回合", "撐了幾步")
     _rl_curve(ax, rewards)
     save(fig, "03-dqn", OUT_DIR_RL)
 
@@ -1344,7 +1344,7 @@ def rl_04_stable_baselines3() -> None:
 
 def rl_05_policy_gradient() -> None:
     rewards = _rl_run("05-policy-gradient", until="for ep in range(400)")["rewards_hist"]
-    fig, ax = _rl_axes("手刻 REINFORCE 玩 CartPole", "回合", "撐了幾步")
+    fig, ax = _rl_axes("手刻 REINFORCE 玩 CartPole：練 400 回合", "回合", "撐了幾步")
     _rl_curve(ax, rewards)
     save(fig, "05-policy-gradient", OUT_DIR_RL)
 
