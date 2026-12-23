@@ -52,6 +52,7 @@
 .rf-mark:focus-visible::before { outline: 3px solid var(--rf-ink); outline-offset: 0; box-shadow: 0 0 0 6px #ffc61a; }
 .rf-dot { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid var(--rf-ink); border-radius: 50%; background: var(--rf-sheet); }
 .rf-tag { position: absolute; left: calc(var(--size) * 0.36); bottom: calc(var(--size) * 0.52); padding: 3px 8px; background: var(--rf-ink); color: var(--rf-sheet); white-space: nowrap; font-size: 14px; }
+.rf-mark.is-flip .rf-tag { left: auto; right: calc(var(--size) * 0.36); }
 .rf-tag:empty { display: none; }
 .rf-mark .on { opacity: 0; }
 .rf-mark.is-on .on { animation: rf-buzz 1.1s steps(2) infinite; }

@@ -7,17 +7,18 @@
  *   });
  *   const you = map.marker({ at: PLACES.you, icon: 'hiker', label: '你', drag: true, onMove: (spot) => (field = coverage(spot)) });
  *
- * 容器要有大小（RfLayout 的 .rf-map 已經有）。蓋在上面的面板加 data-over，鏡頭會自己避開。
+ * 容器要有大小（RfLayout 的 .rf-map 已經有）。放在 RfLayout 的 left、right slot 裡的東西都算面板：
+ * 鏡頭會避開、人走不進去、地名和標籤被切到會換邊。別的東西要算面板就加 data-over。
  */
 import { fitCanvas, type FittedCanvas } from '@/lib/kit/canvas';
 import { onDrag } from '@/lib/kit/input';
 import { ease, reducedMotion } from '@/lib/kit/juice';
 import { createLoop, type Loop } from '@/lib/kit/loop';
-import { drawBasemap, type BasemapOptions } from './basemap';
+import { drawBasemap, labelPlan, type BasemapOptions } from './basemap';
 import { iconSvg, ICONS, type IconName } from './icons';
 import { PLACES, ROUTE } from './places';
 import { gridRef, heightAt, WORLD, type Spot } from './terrain';
-import { frame, mixView, toSpot, toX, toY, type Pad, type View } from './view';
+import { bodyBox, frameClear, isHidden, mixView, stepOut, toSpot, touches, toX, toY, type Box, type Pad, type View } from './view';
 
 type Paint = (ctx: CanvasRenderingContext2D, view: View, time: number) => void;
 
@@ -26,7 +27,7 @@ export interface MapOptions {
   see?: Spot[];
   /** 最多放大到一公里幾 px，預設不限 */
   maxScale?: number;
-  /** 蓋在地圖上的面板，鏡頭會避開它們。預設是頁面上所有帶 data-over 的元素 */
+  /** 蓋在地圖上的面板。預設是 RfLayout 兩側的每一塊，加上所有帶 data-over 的元素 */
   over?: Element[];
   /** 另外要留的邊，px */
   pad?: Pad;
@@ -48,7 +49,7 @@ export interface MarkerOptions {
   /** 圖示高度 px，預設 58 */
   size?: number;
   drag?: boolean;
-  /** 拖到哪裡都先經過這裡，用來限制只能走在稜線上之類的 */
+  /** 拖到哪裡都先經過這裡，用來限制只能走在稜線上之類的。面板的邊會先擋，再交給它 */
   limit?(spot: Spot): Spot;
   /** done 是放手的那一次 */
   onMove?(spot: Spot, done: boolean): void;
@@ -64,6 +65,18 @@ export interface Marker {
   moveTo(spot: Spot, ms?: number): void;
   tag(text: string): void;
   remove(): void;
+}
+
+/** 地圖自己記的那一份 */
+interface Figure {
+  readonly at: Spot;
+  readonly held: boolean;
+  readonly drag: boolean;
+  readonly size: number;
+  /** 鏡頭動了，跟過去 */
+  place(): void;
+  /** 面板搬家或字體到了，標籤重新量過 */
+  fit(): void;
 }
 
 export interface RfMap {
@@ -92,17 +105,20 @@ const HEAD = 78;
 export const ROUTE_SPOTS: Spot[] = ROUTE.map((id) => PLACES[id]);
 
 export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
-  const { pad = {}, over = [...document.querySelectorAll('[data-over]')] } = options;
+  const { pad = {}, over = [...document.querySelectorAll('.rf-left > *, .rf-right > *, [data-over]')] } = options;
   let { see = ROUTE_SPOTS, maxScale = Infinity, basemap = {} } = options;
   el.classList.add('rf-map');
   const still = reducedMotion();
-  const markers = new Set<{ place(): void }>();
+  const markers = new Set<Figure>();
   let time = 0;
   let dirty = true;
   let flight: { from: View; to: View; t: number; ms: number } | null = null;
   /** 底圖是用哪個鏡頭畫的；飛的時候先把舊圖拉伸頂著，到了再重畫 */
   let painted: View;
   let view: View;
+  /** 底圖上印了哪些地名、印在哪邊 */
+  let names = '';
+  let reprint = 0;
 
   const layer = (name: string, maxDpr: number): FittedCanvas => {
     const canvas = document.createElement('canvas');
@@ -118,32 +134,34 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
   marks.className = 'rf-marks';
   el.append(marks);
 
-  function covered(): Pad {
+  let panels: Box[] = [];
+  function measure() {
     const box = el.getBoundingClientRect();
-    const out = { top: pad.top ?? 0, right: pad.right ?? 0, bottom: pad.bottom ?? 0, left: pad.left ?? 0 };
-    for (const item of over) {
-      const r = item.getBoundingClientRect();
-      const hit = r.width && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
-      if (!hit) continue;
-      // 寬的當成橫幅，讓上面或下面；窄的當成側欄，讓左邊或右邊
-      if (r.width > box.width * 0.45) {
-        if ((r.top + r.bottom) / 2 < (box.top + box.bottom) / 2) out.top = Math.max(out.top, r.bottom - box.top);
-        else out.bottom = Math.max(out.bottom, box.bottom - r.top);
-      } else if ((r.left + r.right) / 2 < (box.left + box.right) / 2) out.left = Math.max(out.left, r.right - box.left);
-      else out.right = Math.max(out.right, box.right - r.left);
-    }
-    return out;
+    const page = { left: 0, top: 0, right: box.width, bottom: box.height };
+    panels = over
+      .map((item) => item.getBoundingClientRect())
+      .filter((r) => r.width && r.height)
+      // 面板的外框畫在它的尺寸外面，多算 6px
+      .map((r) => ({ left: r.left - box.left - 6, top: r.top - box.top - 6, right: r.right - box.left + 6, bottom: r.bottom - box.top + 6 }))
+      .filter((r) => touches(r, page));
   }
-  const aim = () => {
-    const c = covered();
-    return frame(see, base.width, base.height, { top: c.top! + HEAD, right: c.right! + 44, bottom: c.bottom! + 34, left: c.left! + 44 }, maxScale);
+  /** 拖得動的人也要留在畫面上，除非鏡頭本來就沒在看他 */
+  const wanted = () => [...see, ...[...markers].filter((m) => m.drag && painted && !isHidden(view, m.at, [])).map((m) => m.at)];
+  const aim = (spots: Spot[]) => {
+    // 地圖矮的時候邊也留少一點，省下來給山
+    const k = base.height < 420 ? 0.75 : 1;
+    const room = { top: (pad.top ?? 0) + HEAD * k, right: (pad.right ?? 0) + 44 * k, bottom: (pad.bottom ?? 0) + 34 * k, left: (pad.left ?? 0) + 44 * k };
+    return frameClear(spots, base.width, base.height, panels, room, maxScale);
   };
+  const print = (): BasemapOptions => ({ panels, crowd: [...markers].map((m) => bodyBox(toX(view, m.at.x), toY(view, m.at.y), m.size)), ...basemap });
 
   function paintBase() {
     painted = view;
     base.canvas.style.transform = '';
     base.clear();
-    drawBasemap(base.ctx, view, { ratio: base.canvas.width / Math.max(1, base.width), ...basemap });
+    const options = print();
+    names = JSON.stringify(labelPlan(view, options));
+    drawBasemap(base.ctx, view, { ratio: base.canvas.width / Math.max(1, base.width), ...options });
   }
   function setView(next: View) {
     view = next;
@@ -160,15 +178,49 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
   function resized() {
     if (!base.width) return;
     flight = null;
-    view = painted = aim();
+    measure();
+    view = painted = aim(wanted());
     paintBase();
     setView(view);
     loop.step(0);
   }
+  function fly(to: View, ms: number) {
+    if (ms && !still) {
+      flight = { from: view, to, t: 0, ms };
+      return;
+    }
+    flight = null;
+    view = to;
+    paintBase();
+    setView(to);
+  }
+  /** 面板長出來、變大、搬家：蓋到人就讓開，切到地名就重印 */
+  function rearranged() {
+    if (!base.width) return;
+    measure();
+    for (const m of markers) m.fit();
+    clearTimeout(reprint);
+    if (flight) return;
+    // 手上還抓著人就先不動鏡頭；重印一次要一百毫秒，也等手停下來
+    reprint = window.setTimeout(() => {
+      if ([...markers].some((m) => m.held)) return rearranged();
+      if (flight) return;
+      const spots = wanted();
+      if (spots.some((s) => isHidden(view, s, panels))) {
+        const to = aim(spots);
+        // 真的沒地方讓就算了，不要一直飛
+        if (Math.hypot(toX(view, to.cx) - view.width / 2, toY(view, to.cy) - view.height / 2) > 4 || Math.abs(to.scale / view.scale - 1) > 0.01) return fly(to, 700);
+      }
+      if (names !== JSON.stringify(labelPlan(view, print()))) paintBase();
+    }, 200);
+  }
 
   base.canvas.style.transformOrigin = '0 0';
-  view = painted = aim();
+  measure();
+  view = aim(see);
   paintBase();
+  const watch = new ResizeObserver(rearranged);
+  over.forEach((item) => watch.observe(item));
 
   // 捲頁時滑過地圖不算碰，要真的動到東西才算
   let untouched = true;
@@ -192,6 +244,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
       if (done) {
         flight = null;
         paintBase();
+        rearranged();
       }
     },
     render() {
@@ -199,7 +252,13 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
       dirty = false;
       if (options.waves) {
         waves.clear();
+        // 電波只印在圖裡，不印到圖廓的白邊上
+        waves.ctx.save();
+        waves.ctx.beginPath();
+        waves.ctx.rect(toX(view, 0), toY(view, 0), WORLD.width * view.scale, WORLD.height * view.scale);
+        waves.ctx.clip();
         options.waves(waves.ctx, view, time);
+        waves.ctx.restore();
       }
       if (options.draw) {
         top.clear();
@@ -208,7 +267,11 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     },
   });
   // 地名用的字型晚一點才到，到了再重印一次
-  document.fonts?.load("16px 'Chocolate Classical Sans'", '歸零山').then((got) => got.length && !flight && paintBase());
+  document.fonts?.load("16px 'Chocolate Classical Sans'", '歸零山').then((got) => {
+    if (!got.length) return;
+    if (!flight) paintBase();
+    rearranged();
+  });
   loop.start();
   setView(view);
 
@@ -222,7 +285,8 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
       const node = document.createElement(o.drag || o.onPress ? 'button' : 'div');
       if (node instanceof HTMLButtonElement) node.type = 'button';
       node.className = `rf-mark is-${o.icon}${o.drag ? ' can-drag' : ''}`;
-      node.style.setProperty('--size', `${o.size ?? 58}px`);
+      const size = o.size ?? 58;
+      node.style.setProperty('--size', `${size}px`);
       node.innerHTML = `${o.icon in ICONS ? iconSvg(o.icon as IconName) : '<i class="rf-dot"></i>'}<span class="rf-tag"></span>`;
       const tag = node.querySelector<HTMLElement>('.rf-tag')!;
       const limit = (p: Spot) => {
@@ -236,10 +300,29 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
         const where = `在 ${gridRef(at)} 方格，海拔 ${Math.round(heightAt(at.x, at.y))} 公尺`;
         node.setAttribute('aria-label', o.drag ? `${o.label}，${where}。可以拖，也可以用方向鍵移動` : `${o.label}，${where}`);
       };
+      const tall = o.icon === 'dot' ? 14 : size;
+      let wide = 0;
       const place = () => {
-        node.style.translate = `${toX(view, at.x).toFixed(1)}px ${toY(view, at.y).toFixed(1)}px`;
+        const [x, y] = [toX(view, at.x), toY(view, at.y)];
+        node.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
         // 靠下面的東西擋在前面
         node.style.zIndex = String(Math.round(at.y * 100));
+        if (!wide) return;
+        // 標籤平常在右手邊，會被面板或圖邊切到就換左邊；兩邊都不行就維持右邊
+        const [near, low] = [size * 0.36, y - size * 0.52];
+        const fits = (left: number) => left > 2 && left + wide < view.width - 2 && !panels.some((p) => touches(p, { left, right: left + wide, top: low - 24, bottom: low }));
+        node.classList.toggle('is-flip', !fits(x + near) && fits(x - near - wide));
+      };
+      const label = (text: string) => {
+        if (text === tag.textContent && wide) return;
+        tag.textContent = text;
+        wide = tag.offsetWidth;
+        place();
+      };
+      /** 手拖或按鍵：走不進面板底下，也走不出圖外 */
+      const step = (p: Spot) => {
+        const free = stepOut(toX(view, p.x), toY(view, p.y), view, panels, tall);
+        go(toSpot(view, free.x, free.y), !held);
       };
       const go = (p: Spot, done: boolean) => {
         at = limit(p);
@@ -249,11 +332,24 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
         o.onMove?.(at, done);
       };
       marks.append(node);
-      tag.textContent = o.tag ?? '';
+      label(o.tag ?? '');
       if (node instanceof HTMLDivElement) node.setAttribute('role', 'img');
       say();
-      place();
-      const self = { place };
+      const self: Figure = {
+        get at() {
+          return at;
+        },
+        get held() {
+          return held;
+        },
+        drag: !!o.drag,
+        size: tall,
+        place,
+        fit() {
+          wide = tag.offsetWidth;
+          place();
+        },
+      };
       markers.add(self);
 
       const stops: (() => void)[] = [];
@@ -268,21 +364,21 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
               grab = { x: at.x - p.x, y: at.y - p.y };
               node.classList.add('is-held');
             },
-            move: (p) => go({ x: p.x + grab.x, y: p.y + grab.y }, false),
+            move: (p) => step({ x: p.x + grab.x, y: p.y + grab.y }),
             end: (p) => {
               held = false;
               node.classList.remove('is-held');
-              go({ x: p.x + grab.x, y: p.y + grab.y }, true);
+              step({ x: p.x + grab.x, y: p.y + grab.y });
             },
           }),
         );
         const keys = (e: KeyboardEvent) => {
-          const step = e.shiftKey ? 0.25 : 0.05;
-          const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+          const far = e.shiftKey ? 0.25 : 0.05;
+          const d = { ArrowLeft: [-far, 0], ArrowRight: [far, 0], ArrowUp: [0, -far], ArrowDown: [0, far] }[e.key];
           if (!d) return;
           e.preventDefault();
           cancelAnimationFrame(walk);
-          go({ x: at.x + d[0], y: at.y + d[1] }, true);
+          step({ x: at.x + d[0], y: at.y + d[1] });
         };
         node.addEventListener('keydown', keys);
       }
@@ -304,17 +400,15 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
           if (!ms || still) return go(p, true);
           const from = at;
           const t0 = performance.now();
-          const step = (now: number) => {
+          const walking = (now: number) => {
             const t = Math.min(1, (now - t0) / ms);
             const e = ease.inOutQuad(t);
             go({ x: from.x + (p.x - from.x) * e, y: from.y + (p.y - from.y) * e }, t === 1);
-            if (t < 1) walk = requestAnimationFrame(step);
+            if (t < 1) walk = requestAnimationFrame(walking);
           };
-          walk = requestAnimationFrame(step);
+          walk = requestAnimationFrame(walking);
         },
-        tag(text) {
-          tag.textContent = text;
-        },
+        tag: label,
         remove() {
           cancelAnimationFrame(walk);
           stops.forEach((f) => f());
@@ -326,14 +420,8 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     look(spots, { ms = 900, maxScale: limit = Infinity } = {}) {
       see = spots;
       maxScale = limit;
-      const to = aim();
-      if (!ms || still) {
-        view = to;
-        paintBase();
-        setView(to);
-        return;
-      }
-      flight = { from: view, to, t: 0, ms };
+      measure();
+      fly(aim(see), ms);
     },
     spot: (e) => {
       const box = el.getBoundingClientRect();
@@ -354,6 +442,8 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     },
     destroy() {
       abort.abort();
+      watch.disconnect();
+      clearTimeout(reprint);
       loop.destroy();
       for (const c of [base, waves, top]) {
         c.destroy();
