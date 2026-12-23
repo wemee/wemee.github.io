@@ -56,8 +56,10 @@ export interface Ant extends Point {
   puddle: number;
   burnUntil: number;
   burnDps: number;
-  /** 火是被風吹旺的 */
-  fanned: boolean;
+  /** 誰弄的：被哪一灘醬油沾濕、被哪一堆辣椒點著、火被哪一台電風扇吹旺（0 是沒有） */
+  wetBy: number;
+  litBy: number;
+  fannedBy: number;
   /** 正在咬、正在吃的倒數 */
   timer: number;
   /** 目標：蛋糕第幾塊、方糖 id、蛋糕屑 id，看 state */

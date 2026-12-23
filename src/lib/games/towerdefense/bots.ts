@@ -1,5 +1,5 @@
 /**
- * 機器人玩家。兩個用途：balance.test.ts 用它們量平衡；開場沒人玩的時候由 comboBot 上場示範。
+ * 機器人玩家。兩個用途：balance.sim.test.ts 用它們量平衡；開場沒人玩的時候由 comboBot 上場示範。
  * 都只用玩家也做得到的事：擺、升級、撿蛋糕屑、打手、丟拖鞋。
  */
 import { createRng } from '@/lib/kit/rng';

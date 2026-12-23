@@ -1,4 +1,4 @@
-/** 所有數字都在這裡。改了就跑 balance.test.ts，平衡是模擬出來的，不是憑感覺。 */
+/** 所有數字都在這裡。改了就跑 balance.sim.test.ts，平衡是模擬出來的，不是憑感覺。 */
 import type { AntKind, Disc, GuestKind, ItemKind, Point, RecipeId } from './types';
 
 /** 桌面面積固定，長寬比跟著螢幕走：手機是直桌、桌機是橫桌，難度才一樣 */
@@ -153,8 +153,8 @@ export const SOY_SLOW = [0.5, 0.42, 0.35];
 export const WET_BONUS = { zap: 1.7, salt: 2.8, burn: 1.8 };
 /** 圍著同一份糖的螞蟻擠成一圈，嘴裡有東西躲不掉。鴻門宴：一隻通電整圈都通；圍爐：一起辣得更兇 */
 export const FEAST = { near: 26, zap: 2.5, burn: 2 };
-/** 煽風點火：辣椒在風裡、或就在電風扇旁邊（RECIPES.bellows.near），火會被吹旺。heat 傷害乘多少，reach 火傳多遠 */
-export const BELLOWS = { heat: 2.6, reach: 22 };
+/** 煽風點火：辣椒在風裡、或就在電風扇旁邊（near），火會被吹旺。heat 傷害乘多少，reach 火傳多遠 */
+export const BELLOWS = { near: 85, heat: 2.6, reach: 22 };
 /** 乾的螞蟻之間，電弧跳多遠、跳幾次 */
 export const ARC = { reach: 27, jumps: [2, 3, 4] };
 export const HOP_SECONDS = 0.035;
@@ -199,13 +199,14 @@ export const GUESTS: { first: number; every: number; order: GuestKind[] } = {
   order: ['hand', 'roach', 'gecko'],
 };
 
-/** near：兩樣東西擺多近才湊得起來，拖的時候會連一條線提示 */
-export const RECIPES: Record<RecipeId, { name: string; of: [ItemKind, ItemKind]; near: number; say: string }> = {
-  conduct: { name: '導電', of: ['soy', 'zapper'], near: 110, say: '整灘醬油一起通電' },
-  sizzle: { name: '醬爆', of: ['soy', 'chili'], near: 90, say: '黏住的一起燒' },
-  pickle: { name: '醃漬', of: ['soy', 'salt'], near: 110, say: '鹽巴黏在身上' },
-  trap: { name: '鴻門宴', of: ['sugar', 'zapper'], near: 85, say: '圍一圈，一起通電' },
-  hotpot: { name: '圍爐', of: ['sugar', 'chili'], near: 65, say: '圍著吃，一起辣' },
-  bellows: { name: '煽風點火', of: ['fan', 'chili'], near: 85, say: '風一吹，火燒更旺' },
+/** 同一波有幾隻螞蟻真的吃到，這道菜才算湊到 */
+export const SERVING = 3;
+export const RECIPES: Record<RecipeId, { name: string; of: [ItemKind, ItemKind]; say: string }> = {
+  conduct: { name: '導電', of: ['soy', 'zapper'], say: '整灘醬油一起通電' },
+  sizzle: { name: '醬爆', of: ['soy', 'chili'], say: '黏住的一起燒' },
+  pickle: { name: '醃漬', of: ['soy', 'salt'], say: '鹽巴黏在身上' },
+  trap: { name: '鴻門宴', of: ['sugar', 'zapper'], say: '圍一圈，一起通電' },
+  hotpot: { name: '圍爐', of: ['sugar', 'chili'], say: '圍著吃，一起辣' },
+  bellows: { name: '煽風點火', of: ['fan', 'chili'], say: '風一吹，火燒更旺' },
 };
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];

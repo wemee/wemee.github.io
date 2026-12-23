@@ -1,15 +1,17 @@
 /** 把一局遊戲畫出來。只讀 core 的狀態和事件，不改它；沒有 DOM，node 裡也能畫。 */
 import { clamp, createParticles, createShake, createSpring, damp, ease, lerp } from '@/lib/kit/juice';
-import { ITEMS, RECIPES, RECIPE_IDS, type Layout } from '../config';
+import { HAND, ITEMS, RECIPES, type Layout } from '../config';
 import type { TowerDefense } from '../core';
+import type { Nav } from '../nav';
+import type { Match } from '../recipes';
 import type { Ant, AntKind, GameEvent, Item, ItemKind, Point, RecipeId } from '../types';
 import { antShadow, createAntSprites, drawGecko, drawHand, drawHelmet, drawRoach, type AntSprites } from './ants';
 import { CAKE_H, drawCake, drawCrumb, drawPlate } from './cake';
-import { drawBolt, drawChain, drawGust, drawPop, drawReach, drawStamp, drawTag, drawThanks, drawTrail } from './fx';
+import { drawBolt, drawChain, drawGust, drawPop, drawReach, drawStamp, drawTag, drawThanks, drawTrail, stampSize } from './fx';
 import { drawGloss, drawGround, drawItem, drawPuddles, drawSlipper, flame, type ItemPose } from './items';
 import { CREAM, INK, RED, TAU, label, noise, oval, sheet, type Ctx } from './pen';
 import { HEM, drawCup, drawRemote, drawTable, type Rect } from './table';
-import { overlap, placeTags, tagBox, type Box, type Tag } from './tags';
+import { overlap, placeTags, tagBox, tagUnit, type Box, type Tag } from './tags';
 
 export interface Ghost {
   kind: ItemKind | 'slipper';
@@ -22,6 +24,8 @@ export interface Ghost {
   angle: number;
   /** 搬動中的那一個 */
   id?: number;
+  /** 放下去之後螞蟻會怎麼走 */
+  nav?: Nav;
 }
 
 export interface Ui {
@@ -29,6 +33,8 @@ export interface Ui {
   selected: number;
   /** 教學：把 kind 從 from 拖到 to */
   coach: { kind: ItemKind; from: Point; to: Point; text: string } | null;
+  /** 手上的東西放在這裡會跟哪一樣湊成一道菜 */
+  match: Match | null;
   /** 第一次湊到的食譜，章蓋大一點 */
   fresh: Set<RecipeId>;
   calm: boolean;
@@ -99,7 +105,7 @@ export class Scene {
   private loss = { n: 0, age: 9, pop: createSpring({ hz: 5, damping: 0.4 }) };
   private tags: { tag: Tag; x: number; y: number; age: number; alpha: number }[] = [];
   private tagKey: unknown[] = [];
-  private stamps: { id: RecipeId; x: number; y: number; age: number; fresh: boolean }[] = [];
+  private stamps: { id: RecipeId; box: Box; age: number; fresh: boolean }[] = [];
   private live = new Map<number, number>();
   private flash = new Map<number, number>();
   private born = new Map<number, number>();
@@ -189,21 +195,40 @@ export class Scene {
     return { x, y, width: Math.min(v.x + v.width - 5 / scale, w + rim.x) - x, height: h - y };
   }
 
-  /** 浮出來的字：不出畫面，也不疊在紙條和別的字上 */
-  say(text: string, x: number, y: number, game: TowerDefense, { size = 20, color = INK, life = 1.3 } = {}) {
+  /** 桌上現在有字的地方：浮字、章、連鎖、少一口、紙條 */
+  private words({ layout }: TowerDefense): Box[] {
+    const out = [...this.texts.map((t) => t.box), ...this.stamps.map((s) => s.box), ...this.tags.map((t) => tagBox(t.tag))];
+    if (this.chain.age < 1.1 && this.chain.n >= 4) {
+      const { x, y } = this.chainAt(layout);
+      const size = 40 + Math.min(this.chain.n, 30) * 1.7;
+      out.push({ x: x - size * 1.15, y: y - size * 0.65, width: size * 2.4, height: size * 1.3 });
+    }
+    if (this.loss.age < 1.7) out.push({ x: layout.cake.x - 60, y: layout.cake.y + layout.plate + 4, width: 120, height: 40 });
+    return out;
+  }
+  /** 想寫在 (x, y)，但不出畫面、也不疊到別的字：上下挪一挪，挑最空的 */
+  private clearSpot(x: number, y: number, w: number, h: number, game: TowerDefense): Box {
     const room = this.room(game.layout);
-    const [w, h] = [size * (text.length + 0.5), size * 1.4 + RISE];
+    const taken = this.words(game);
     const cx = clamp(x, room.x + w / 2, room.x + room.width - w / 2);
-    const taken = [...this.texts.map((t) => t.box), ...this.tags.map((t) => tagBox(t.tag))];
-    let best: Box | null = null;
+    let best!: Box;
     let bestCost = Infinity;
-    for (let k = 0; k < 9; k++) {
-      const cy = clamp(y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * size * 0.8, room.y + h - size * 0.7, room.y + room.height - size * 0.7);
-      const box = { x: cx - w / 2, y: cy + size * 0.7 - h, width: w, height: h };
+    for (let k = 0; k < 13; k++) {
+      const cy = clamp(y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 18, room.y + h / 2, room.y + room.height - h / 2);
+      const box = { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
       const cost = taken.reduce((sum, t) => sum + overlap(box, t), 0) + k;
       if (cost < bestCost) [best, bestCost] = [box, cost];
     }
-    this.texts.push({ text, x: cx, y: best!.y + h - size * 0.7, age: 0, size, color, life, box: best! });
+    return best;
+  }
+  /** 浮出來的字 */
+  say(text: string, x: number, y: number, game: TowerDefense, { size = 20, color = INK, life = 1.3 } = {}) {
+    const h = size * 1.4 + RISE;
+    const box = this.clearSpot(x, y - RISE / 2, size * (text.length + 0.5), h, game);
+    this.texts.push({ text, x: box.x + box.width / 2, y: box.y + h - size * 0.7, age: 0, size, color, life, box });
+  }
+  private chainAt({ w, h }: Layout): Point {
+    return { x: clamp(this.chain.x, 120, w - 130), y: clamp(this.chain.y - 74 - this.chain.age * 12, 54, h - 30) };
   }
 
   event(e: GameEvent, game: TowerDefense, ui: Ui) {
@@ -284,7 +309,11 @@ export class Scene {
         if (e.n === 10 || e.n === 20 || e.n === 30) this.shake.hit(0.4);
         break;
       case 'recipe':
-        this.stamps.push({ id: e.id, x: e.at.x, y: e.at.y + (ui.fresh.has(e.id) ? 92 : 58), age: 0, fresh: ui.fresh.has(e.id) });
+        {
+          const fresh = ui.fresh.has(e.id);
+          const [w, h] = stampSize(RECIPES[e.id].name, fresh);
+          this.stamps.push({ id: e.id, age: 0, fresh, box: this.clearSpot(e.at.x, e.at.y + (fresh ? 92 : 58), w, h, game) });
+        }
         break;
       case 'slap':
         this.shake.hit(0.22);
@@ -310,8 +339,10 @@ export class Scene {
         this.slams.push({ x: e.at.x, y: e.at.y, age: 0, hits: e.hits });
         this.shake.hit(0.95);
         this.sparks.burst({ x: e.at.x, y: e.at.y, count: 26, speed: [120, 360], size: [2, 6], life: [0.25, 0.6], drag: 5, color: ['#fff3dc', '#f2978a', '#d6322b'] });
+        // 一次只說一句：打空就不「啪」了
         if (e.cake) this.say('那是蛋糕！', cake.x, cake.y - 80, game, { size: 32, color: RED, life: 1.8 });
-        else if (!e.hits) this.say('沒打到', e.at.x, e.at.y - 60, game, { size: 24 });
+        else if (!e.hits) this.say('沒打到', e.at.x, e.at.y - 60, game, { size: 27 });
+        else this.say('啪！', e.at.x + 56, e.at.y - 46, game, { size: 46, color: RED, life: 0.55 });
         break;
       case 'over':
         this.overAge = 0;
@@ -377,7 +408,7 @@ export class Scene {
     const zoomIn = this.overAge <= 0 ? 0 : calm ? 1 : ease.inOutCubic(clamp(this.overAge / 2.4, 0, 1));
     const zoom = 1 + zoomIn * (width > height ? 0.75 : 0.45);
     const [cx, cy] = [(ox + cake.x * scale) * dpr, (oy + (cake.y - 40) * scale) * dpr];
-    const [tx, ty] = [width * dpr * (width <= height ? 0.5 : height < 520 ? 0.3 : 0.36), height * dpr * (width > height ? 0.56 : 0.36)];
+    const [tx, ty] = [width * dpr * (width <= height ? 0.5 : height < 520 || width < 1100 ? 0.3 : 0.36), height * dpr * (width > height ? 0.56 : 0.36)];
     const camX = lerp(0, tx - cx, zoomIn);
     const camY = lerp(0, ty - cy, zoomIn);
     const base = () => {
@@ -507,18 +538,13 @@ export class Scene {
     if (game.hand) {
       const h = game.hand;
       if (h.state === 'warn') {
-        // 先看到影子
-        const u = 1 - h.timer / 1.6;
+        // 影子先探進來看一眼，又縮回去
+        const peek = Math.sin(clamp(1 - h.timer / HAND.warn, 0, 1) * Math.PI) * 95;
         const n = Math.atan2(cake.y - h.from.y, cake.x - h.from.x);
-        g.save();
-        g.fillStyle = `rgba(46,18,52,${0.42 * u})`;
-        g.beginPath();
-        g.ellipse(h.from.x + Math.cos(n) * 60 * u, h.from.y + Math.sin(n) * 60 * u, 90 * u, 44, n, 0, TAU);
-        g.fill();
-        g.restore();
+        drawHand(g, { ...h, x: h.from.x + Math.cos(n) * peek, y: h.from.y + Math.sin(n) * peek }, 0, Math.min(peek / 40, 1));
       } else drawHand(g, h, clamp(1 - (this.time - this.slapAt) / 0.35, 0, 1));
     }
-    for (const s of this.slams) this.drawSlam(g, s, game.layout);
+    for (const s of this.slams) this.drawSlam(g, s);
 
     this.drawTags(g, game, ui, frame);
     if (this.loss.age < 1.7) this.drawLoss(g, game);
@@ -541,13 +567,11 @@ export class Scene {
     }
 
     if (this.chain.age < 1.1 && this.chain.n >= 4) {
-      const { w, h } = game.layout;
-      const a = clamp((1.1 - this.chain.age) / 0.3, 0, 1);
-      drawChain(g, this.chain.n, clamp(this.chain.x, 120, w - 130), clamp(this.chain.y - 74 - this.chain.age * 12, 54, h - 30), this.chain.pop.value, a, this.time);
+      const at = this.chainAt(game.layout);
+      drawChain(g, this.chain.n, at.x, at.y, this.chain.pop.value, clamp((1.1 - this.chain.age) / 0.3, 0, 1), this.time);
     }
     for (const s of this.stamps) {
-      const { w } = game.layout;
-      drawStamp(g, RECIPES[s.id].name, clamp(s.x, 90, w - 90), clamp(s.y, 40, game.layout.h - 30), s.age / (s.fresh ? 2 : 1.1), s.fresh);
+      drawStamp(g, RECIPES[s.id].name, s.box.x + s.box.width / 2, s.box.y + s.box.height / 2, s.age / (s.fresh ? 2 : 1.1), s.fresh);
     }
     for (const t of this.texts) {
       const u = t.age / t.life;
@@ -754,7 +778,7 @@ export class Scene {
   private drawTrails(g: Ctx, game: TowerDefense, ui: Ui, frame: number) {
     const { gates, cake } = game.layout;
     const ghost = ui.ghost;
-    const nav = ghost && ghost.kind !== 'slipper' && ghost.ok ? game.preview(ghost.kind, ghost.x, ghost.y, ghost.id ?? 0) : game.nav;
+    const nav = ghost?.nav ?? game.nav;
     const active = game.phase === 'over' ? [] : game.activeGates();
     for (let i = 0; i < gates.length; i++) {
       let t = this.trails.get(i);
@@ -781,7 +805,7 @@ export class Scene {
       return;
     }
     const { scale, rim } = this.place;
-    const css = 1 / scale;
+    const css = tagUnit(scale);
     const key = [game.nav, game.wave, this.place, ...ui.taken.flatMap((b) => [b.x, b.y, b.width])];
     if (key.length !== this.tagKey.length || key.some((k, i) => k !== this.tagKey[i])) {
       this.tagKey = key;
@@ -795,7 +819,7 @@ export class Scene {
       const spots = placeTags({
         layout: game.layout, groups, items: game.items, taken: ui.taken,
         trails: gates.map((i) => game.nav.trail(0, game.layout.gates[i], 8, game.layout.cake.r)),
-        room: this.room(game.layout), hem: { x: HEM, top: HEM - 2 }, cell: { w: 45 * css, h: 27 * css, gap: 9 * css },
+        room: this.room(game.layout), hem: { x: HEM, top: HEM - 2 }, css,
       });
       this.tags = spots.map((tag) => {
         const old = this.tags.find((t) => t.tag.gate === tag.gate);
@@ -819,16 +843,16 @@ export class Scene {
       g.scale(k * css, k * css);
       const [w, h] = [tag.w / css, tag.h / css];
       drawTag(g, 0, 0, w, h, tag.gate % 2 ? 0.035 : -0.035, (c) => {
-        tag.counts.forEach(([kind, n], i) => {
-          const at = tag.column ? { x: -21, y: (i - (tag.counts.length - 1) / 2) * 27 } : { x: -w / 2 + 4 + i * 54, y: 0 };
+        for (const cell of tag.cells) {
+          const [x, y, wide] = [cell.x / css, cell.y / css, cell.w / css];
+          const big = cell.kind === 'soldier';
           c.save();
-          c.translate(at.x + 11, at.y);
-          const size = kind === 'soldier' ? 0.56 : 0.76;
-          c.scale(size, size);
-          this.sprites.draw(c, kind, 0, 0, Math.PI / 2, this.time * 30);
+          c.translate(x - wide / 2 + (big ? 17 : 11), y - (big ? 6 : 0));
+          c.scale(0.76, 0.76);
+          this.sprites.draw(c, cell.kind, 0, 0, Math.PI / 2, this.time * 30);
           c.restore();
-          label(c, String(n), at.x + 23, at.y + 1, 19, { align: 'left', width: 0, bold: 0.9 });
-        });
+          label(c, String(cell.n), x - wide / 2 + (big ? 37 : 23), y + 1, big ? 23 : 19, { align: 'left', width: 0, bold: 0.9 });
+        }
       });
       g.restore();
     }
@@ -890,20 +914,8 @@ export class Scene {
     g.restore();
   }
 
-  /** 手上的東西跟桌上哪一樣湊得起來：挑最近的，連一條線 */
-  private drawMatch(g: Ctx, ghost: Ghost, game: TowerDefense, known: Set<RecipeId>) {
-    let best: { id: RecipeId; item: Item; d: number } | null = null;
-    for (const id of RECIPE_IDS) {
-      const { of, near } = RECIPES[id];
-      if (!of.some((k) => k === ghost.kind)) continue;
-      const mate = of[0] === ghost.kind ? of[1] : of[0];
-      for (const item of game.items) {
-        const d = Math.hypot(item.x - ghost.x, item.y - ghost.y);
-        if (item.kind === mate && item.id !== ghost.id && d < near && d < (best?.d ?? Infinity)) best = { id, item, d };
-      }
-    }
-    if (!best) return;
-    const { id, item } = best;
+  /** 手上的東西跟桌上那一樣湊得起來：連一條線 */
+  private drawMatch(g: Ctx, ghost: Ghost, { id, item }: Match, game: TowerDefense, known: Set<RecipeId>) {
     g.save();
     g.lineCap = 'round';
     g.setLineDash([2, 9]);
@@ -933,7 +945,7 @@ export class Scene {
     }
     const pose: ItemPose = { kind: ghost.kind, x: ghost.x, y: ghost.y, level: ghost.level, t: this.time, angle: ghost.angle, charge: 1, left: 1, id: 7 };
     drawReach(g, ghost.kind, ghost.x, ghost.y, ghost.level, ghost.angle, ghost.ok, this.time);
-    if (ghost.ok && !ui.coach) this.drawMatch(g, ghost, game, ui.known);
+    if (ghost.ok && ui.match) this.drawMatch(g, ghost, ui.match, game, ui.known);
     g.save();
     g.globalAlpha = ghost.ok ? 0.92 : 0.55;
     if (ghost.kind !== 'soy' || ghost.ok) drawGround(g, { ...pose });
@@ -946,8 +958,7 @@ export class Scene {
     }
   }
 
-  private drawSlam(g: Ctx, s: { x: number; y: number; age: number }, layout: Layout) {
-    const room = this.room(layout);
+  private drawSlam(g: Ctx, s: { x: number; y: number; age: number }) {
     const u = s.age / 0.8;
     g.save();
     if (s.age < 0.35) {
@@ -959,7 +970,6 @@ export class Scene {
     }
     g.globalAlpha = clamp((1 - u) * 3, 0, 1);
     drawSlipper(g, s.x, s.y - Math.max(0, u - 0.6) * 90, 128, 0.5, 5 + Math.max(0, u - 0.6) * 60);
-    if (s.age < 0.3) label(g, '啪！', Math.min(s.x + 56, room.x + room.width - 60), Math.max(s.y - 62, room.y + 30), 46, { fill: RED });
     g.restore();
   }
 }

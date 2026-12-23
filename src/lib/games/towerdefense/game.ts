@@ -14,6 +14,7 @@ import { createAudio } from './audio';
 import { comboBot, demoTable, type Bot } from './bots';
 import { ITEMS, ITEM_KINDS, RECIPES, RECIPE_IDS, makeLayout } from './config';
 import { STEP, TowerDefense, type Refusal } from './core';
+import { createScout, describePair } from './recipes';
 import type { GameEvent, Item, ItemKind, Point, RecipeId } from './types';
 
 const KEY = {
@@ -30,7 +31,7 @@ const WHY: Record<Refusal, string> = {
 /** 第一次玩，東西一樣一樣來：清掉第幾波之後才拿出來 */
 const ARRIVES: Partial<Record<ItemKind, number>> = { chili: 1, sugar: 2, fan: 3 };
 const ARRIVAL_NOTE: Partial<Record<ItemKind, string>> = {
-  chili: '辣椒上桌了，跟醬油很合', sugar: '方糖上桌了，旁邊放支電蚊拍試試', fan: '電風扇上桌了，辣椒擺旁邊，風會帶火',
+  chili: '辣椒上桌了，擺在醬油旁邊、牠們的路上', sugar: '方糖上桌了，旁邊放支電蚊拍試試', fan: '電風扇上桌了，辣椒擺旁邊，風會帶火',
 };
 const SPEEDS = [1, 2, 3];
 type Grab = ItemKind | 'slipper';
@@ -60,7 +61,7 @@ export function mountTowerDefense(root: HTMLElement) {
 
   const view = fitCanvas($('stage'), { onResize: () => fit() });
   const scene = new Scene();
-  const ui: Ui = { ghost: null, selected: 0, coach: null, fresh: new Set(), calm: reducedMotion(), known: found, taken: [] };
+  const ui: Ui = { ghost: null, selected: 0, coach: null, fresh: new Set(), match: null, calm: reducedMotion(), known: found, taken: [] };
   let mode: 'demo' | 'play' = 'demo';
   let bot: Bot | null = null;
   let game!: TowerDefense;
@@ -75,6 +76,7 @@ export function mountTowerDefense(root: HTMLElement) {
   let endShown = false;
   const purse = createSpring({ value: 1, hz: 4, damping: 0.4 });
   const audio = createAudio(() => game);
+  const scout = createScout(found);
 
   // ── 尺寸 ──
 
@@ -164,7 +166,7 @@ export function mountTowerDefense(root: HTMLElement) {
     oldEl.textContent = `舊版防線的紀錄是第 ${old} 波。規則全換了，不能比，留著當紀念。`;
     const missing = RECIPE_IDS.find((id) => !found.has(id));
     $('end-tip').textContent = missing
-      ? `還沒試過：${RECIPES[missing].of.map((k) => ITEMS[k].name).join('＋')}`
+      ? `還沒湊到：${describePair(missing)}`
       : '六道菜都湊過了，剩下的是手氣。';
     end.hidden = false;
     endShown = true;
@@ -297,6 +299,10 @@ export function mountTowerDefense(root: HTMLElement) {
       loop.timeScale = paused ? 0 : speed * (slow > 0 ? 0.42 : 1);
       if (game.phase === 'over') loop.timeScale = 1;
       steer(frame);
+      const g = ui.ghost;
+      const match = scout(game, g?.ok && g.kind !== 'slipper' && !ui.coach ? { ...g, kind: g.kind } : null);
+      if (match && match.id !== ui.match?.id) audio.match();
+      ui.match = match;
       if (scene.overAge < 0 || !endShown || !ui.calm) draw(paused ? 1 : alpha, frame);
       paint(frame);
     },
@@ -400,6 +406,7 @@ export function mountTowerDefense(root: HTMLElement) {
     ui.ghost = {
       kind, x: p.x, y: p.y, ok: !why, why: why && inside(p) ? WHY[why] : '',
       level: item?.level ?? 0, angle: Math.atan2(p.y - cake.y, p.x - cake.x), id: item?.id,
+      nav: why ? undefined : game.preview(kind, p.x, p.y, item?.id),
     };
   }
   const inside = (p: Point) => p.x > -30 && p.y > -30 && p.x < game.layout.w + 30 && p.y < game.layout.h + 14;

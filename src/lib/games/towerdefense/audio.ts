@@ -151,6 +151,8 @@ export function createAudio(world: () => TowerDefense) {
           break;
       }
     },
+    /** 拖到湊得起來的地方 */
+    match: () => sound.pluck('E6', { gain: 0.12, release: 0.2, id: 'match', gap: 400 }),
     pick: () => sound.click({ freq: 1200, gain: 0.16 }),
     nope: () => sound.tone({ type: 'triangle', freq: 'E3', to: 'D#3', release: 0.13, gain: 0.2 }),
   };

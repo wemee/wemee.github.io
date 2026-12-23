@@ -161,7 +161,7 @@ describe('組合', () => {
       while (game.ants.length < 3) run(game, STEP);
       const hurt = game.ants.slice(0, 3);
       const before = hurt.reduce((sum, a) => sum + a.hp, 0);
-      for (const a of hurt) Object.assign(a, { burnUntil: game.time + 1, burnDps: 1, fanned });
+      for (const a of hurt) Object.assign(a, { burnUntil: game.time + 1, burnDps: 1, fannedBy: Number(fanned) });
       run(game, 0.3);
       return before - hurt.reduce((sum, a) => sum + a.hp, 0);
     };
