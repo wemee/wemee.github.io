@@ -1,5 +1,5 @@
 /** 一週的煩惱，和對自訂字的回嘴。文案都在這裡，規則在 core.ts */
-import type { Twist } from './core';
+import { LIVES, type Twist } from './core';
 import type { LookId } from './scene';
 
 export interface Day {
@@ -45,6 +45,34 @@ export const dayOf = (week: number, day: number): Day => WEEKS[week % WEEKS.leng
 export const paceOf = (week: number): number => 1 + Math.min(0.3, week * 0.06);
 
 export const DAYS = ['一', '二', '三', '四', '五', '六日'];
+export const dayName = (day: number): string => (day === 5 ? '週末' : `星期${DAYS[day]}`);
+
+/** 這一週打到哪了。去打自己的字、關掉分頁，回來都接得上 */
+export interface Trip {
+  week: number;
+  day: number;
+  /** 剩幾天特休 */
+  lives: number;
+  /** 這一週的帳，週末結算 */
+  broken: number;
+  seconds: number;
+  helped: boolean;
+}
+export const newTrip = (week = 0): Trip => ({ week, day: 0, lives: LIVES, broken: 0, seconds: 0, helped: false });
+export const underway = (trip: Trip): boolean => trip.week > 0 || trip.day > 0;
+
+/** 存檔是舊的、壞的，就從星期一開始 */
+export function readTrip(raw: unknown): Trip {
+  const trip = { ...(raw as Partial<Trip> | null) };
+  const whole = (n: unknown, min: number, max: number) => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+  const good =
+    whole(trip.week, 0, 9999) && whole(trip.day, 0, 5) && whole(trip.lives, 1, LIVES) && whole(trip.broken, 0, 1e9) &&
+    Number.isFinite(trip.seconds) && trip.seconds! >= 0;
+  if (!good) return newTrip();
+  const { week, day, lives, broken, seconds, helped } = trip as Trip;
+  return { week, day, lives, broken, seconds, helped: helped === true };
+}
+
 const NUMBERS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 export const monthName = (month: number): string => NUMBERS[month - 1] ?? '';
 

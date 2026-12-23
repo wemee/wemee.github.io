@@ -171,6 +171,8 @@ export class BreakoutCore {
   private readonly reach: number;
   /** 牆往下移了多少（主管） */
   drop = 0;
+  /** 收工：板子拿走了，掉下來的東西沒人接 */
+  closed = false;
 
   private rng: Rng;
   private pace: number;
@@ -388,7 +390,7 @@ export class BreakoutCore {
   }
 
   private catches(x: number, r: number): boolean {
-    return Math.abs(x - this.paddle.x) <= this.paddle.w / 2 + r;
+    return !this.closed && Math.abs(x - this.paddle.x) <= this.paddle.w / 2 + r;
   }
 
   private hitPaddle(ball: Ball) {
@@ -540,14 +542,15 @@ export class BreakoutCore {
       }
 
       const k = this.brickAt(b.x, b.y, field.cell * 0.4);
-      // 往下掉的磚只是掉下去；頂回去的才有力氣砸牆
-      if (k >= 0 && b.up) {
+      // 往下掉的磚只是掉下去；頂回去的才有力氣砸牆。
+      // 結束之後就不算了，不然畫面寫週末剩 29 小時，牆卻還在垮
+      if (k >= 0 && b.up && this.state === 'play') {
         this.blast(k, b.x, this.brickY(k) + field.cell / 2, HEADER_BLAST * this.reach, 'brick');
         this.letGo(b.x, b.y);
         return false;
       }
       const line = field.paddleY - field.cell * 0.4;
-      if (b.vy > 0 && before <= line && b.y > line && Math.abs(b.x - paddle.x) < paddle.w / 2 + field.cell) {
+      if (!this.closed && b.vy > 0 && before <= line && b.y > line && Math.abs(b.x - paddle.x) < paddle.w / 2 + field.cell) {
         const offset = (b.x - paddle.x) / (paddle.w / 2);
         b.y = line;
         b.vy = -field.h * this.rng.range(1.02, 1.16);

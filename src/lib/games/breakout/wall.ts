@@ -44,8 +44,17 @@ export interface Wall {
 }
 
 /** 使用者打的字會拿去畫圖、放進網址分享：只留看得見的字，最多 8 個 */
-export function cleanText(raw: unknown): string {
-  const text = String(raw ?? '')
+export const cleanText = (raw: unknown): string => [...visible(raw)].slice(0, MAX_CHARS).join('').trim();
+
+/** 打超過 8 個字時，輸入框該停在哪。和 cleanText 數的是同一種「字」，牆上和框裡才會一樣 */
+export function capText(raw: string): string {
+  const chars = [...raw];
+  while ([...visible(chars.join(''))].length > MAX_CHARS) chars.pop();
+  return chars.join('');
+}
+
+function visible(raw: unknown): string {
+  return String(raw ?? '')
     .slice(0, 200)
     .normalize('NFC')
     // 控制字元、零寬、雙向控制、私人造字：看不見或會弄亂排版
@@ -54,7 +63,6 @@ export function cleanText(raw: unknown): string {
     .replace(/\p{M}/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return [...text].slice(0, MAX_CHARS).join('').trim();
 }
 
 /** 把一個字描成點陣。font 換成自己的字體；字體要先載入好，否則會描到替代字型 */

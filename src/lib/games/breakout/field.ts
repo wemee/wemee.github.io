@@ -5,12 +5,14 @@ import { fitText, type Mask } from './wall';
 /** 頂端細條的高度，球在它下面彈 */
 export const BAR = 52;
 
-export function fieldFor(w: number, h: number, glyphs: Mask[]): { field: Field; mask: Mask } {
+/** keep：牆已經打到一半了，換螢幕時行數不能變，只縮放 */
+export function fieldFor(w: number, h: number, glyphs: Mask[], keep?: Mask): { field: Field; mask: Mask } {
   const tall = h > w;
   /** 手機橫著拿：高度只剩一點點 */
   const flat = h < 480;
   const floor = tall ? 60 : 56;
-  const { mask, cell } = fitText(glyphs, w * (tall ? 0.9 : 0.84), h * (tall ? 0.36 : flat ? 0.38 : 0.45));
+  const room = [w * (tall ? 0.9 : 0.84), h * (tall ? 0.36 : flat ? 0.38 : 0.45)] as const;
+  const { mask, cell } = keep ? { mask: keep, cell: Math.min(room[0] / keep.w, room[1] / keep.h) } : fitText(glyphs, ...room);
   // 手機上三個字的牆很扁，往下放一點：上面空出來的地方，球鑽上去可以彈很久
   const spare = tall ? Math.max(0, h * 0.36 - mask.h * cell) * 0.4 : 0;
   const field: Field = {

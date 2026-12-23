@@ -81,7 +81,8 @@ import { DAYS } from '@/lib/games/breakout/week';
   .wall { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 
   .ask { position: absolute; left: var(--left, 100px); right: 20px; padding-top: 26px; font-family: 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
-  .small { max-width: 44em; font-size: clamp(18px, 2.5vh, 26px); line-height: 1.5; text-wrap: balance; }
+  .small { max-width: 44em; min-height: 1.5em; font-size: clamp(18px, 2.5vh, 26px); line-height: 1.5; }
+  .small :global(span) { display: inline-block; }
   .big { font-size: clamp(40px, 6.4vh, 66px); line-height: 1.2; text-wrap: balance; }
   .big + .small { margin-top: 4px; }
 
@@ -89,12 +90,13 @@ import { DAYS } from '@/lib/games/breakout/week';
   label { white-space: nowrap; }
   input {
     min-width: 0;
-    width: 7.2em;
+    /* 八個字剛好全看得到 */
+    width: 8.4em;
     padding: 0 0.1em;
     border: 0;
-    border-bottom: 5px solid currentColor;
     border-radius: 0;
-    background: none;
+    /* 底線畫在背景裡：框可以撐高讓手指好點，線還是貼著字 */
+    background: linear-gradient(var(--line, currentColor) 0 0) no-repeat 0 calc(100% - var(--lift, 0px)) / 100% var(--thick, 5px);
     font: inherit;
     line-height: 1.25;
     caret-color: var(--hot);
@@ -102,15 +104,18 @@ import { DAYS } from '@/lib/games/breakout/week';
     -webkit-user-select: text;
   }
   input::placeholder { color: color-mix(in srgb, var(--ink) 62%, var(--bg)); opacity: 1; }
-  input:focus { outline: none; border-color: var(--hot); }
+  input:focus { --line: var(--hot); outline: none; }
 
   /* 開打之後問句縮小，把牆面讓給球；點進去打字又變大 */
   .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { margin-top: 8px; font-size: 20px; }
-  .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { border-bottom-width: 3px; }
+  .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { --thick: 3px; }
   .stage[data-mode='you'] { cursor: none; }
   .stage :is(input, .floor) { cursor: auto; }
   .stage [hidden] { display: none; }
   .stage[data-mode='done'] form { display: none; }
+  /* 結果出來後，還在掉的磚從字和按鈕後面過去 */
+  .stage[data-mode='done'] .ask { z-index: 2; }
+  .ask[data-over='true'] { background: var(--bg); }
 
   .acts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 20px; }
   .acts :global(button) {
@@ -172,9 +177,9 @@ import { DAYS } from '@/lib/games/breakout/week';
     .small { font-size: 18px; }
     form { display: block; width: auto; font-size: clamp(36px, 11.6vw, 64px); }
     label { display: block; }
-    input { display: block; width: 100%; border-bottom-width: 4px; }
+    input { --thick: 4px; display: block; width: 100%; font-size: 0.9em; }
     .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { display: flex; font-size: 18px; }
-    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { width: 8em; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { width: 8.4em; font-size: 1em; }
     .big { font-size: clamp(30px, 9.3vw, 64px); }
     .acts { gap: 12px; }
     .floor { height: 60px; gap: 10px; padding: 0 4px 0 8px; font-size: 17px; }
@@ -199,9 +204,17 @@ import { DAYS } from '@/lib/games/breakout/week';
     .small { font-size: 14px; }
     .big { font-size: 24px; }
     form { margin: 0; font-size: 18px; }
-    input { border-bottom-width: 3px; }
-    .acts { margin-top: 8px; }
-    .acts :global(button) { min-height: 44px; font-size: 17px; }
+    input { --thick: 3px; }
+    /* 牆下面只剩七十幾 px，字和按鈕並排才放得下 */
+    .stage[data-mode='done'] .ask { left: 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; }
+    .acts { grid-area: 1 / 2 / 3; flex-wrap: nowrap; gap: 10px; margin: 0 8px 0 0; }
+    .acts :global(button) { min-height: 44px; padding: 0 14px; font-size: 16px; white-space: nowrap; box-shadow: 4px 4px 0 var(--shade); }
+  }
+  /* 手指點的：字可以縮小，能點的範圍不行 */
+  @media (max-width: 720px), (orientation: portrait), (pointer: coarse) {
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) { align-items: center; margin-top: 0; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) :is(label, input) { height: 46px; line-height: 46px; }
+    .stage:is([data-mode='you'], [data-mode='auto']) form:not(:focus-within) input { --lift: 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .stage, .floor, .week li, .acts :global(button) { transition: none; }

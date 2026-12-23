@@ -1,8 +1,10 @@
 /** 把 Scene 畫到 2D canvas。底色留給 CSS，canvas 是透明的，印在牆上的那行字才能在球後面 */
+import { lerp } from '@/lib/kit/juice';
 import type { Ball, FallingGift, Gift } from './core';
-import type { Scene, Shard } from './scene';
+import { NOTE_GROW, noteBorder, type Scene, type Shard } from './scene';
 
 const DT = 1 / 60;
+export const noteFont = (size: number): string => `${size}px "Huninn", "PingFang TC", sans-serif`;
 type Ctx = CanvasRenderingContext2D;
 
 const speckles = new Map<string, CanvasPattern | null>();
@@ -26,7 +28,11 @@ function speckle(ctx: Ctx, color: string): CanvasPattern | null {
   return pattern;
 }
 
-export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false) {
+export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false, shake = { x: 0, y: 0 }) {
+  // 瓦礫躺在下面那條黑條上，黑條不會震，所以它也不震，不然中間會露出一條縫
+  drawRubble(ctx, scene.rubble);
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
   const { core, look } = scene;
   const { cell, h } = core.field;
   const { bricks } = core.wall;
@@ -100,8 +106,7 @@ export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false) {
   }
   ctx.fill();
 
-  // 瓦礫與正在砌的磚
-  for (const s of scene.rubble) shard(ctx, s, 0, 1);
+  // 正在砌的磚
   for (const i of flying) {
     const spot = scene.brickSpot(i);
     const kind = core.kind[i];
@@ -150,24 +155,25 @@ export function draw(ctx: Ctx, scene: Scene, alpha = 1, calm = false) {
   }
   for (const n of scene.notes) {
     const t = n.age / n.life;
-    const grow = t < 0.1 ? 0.6 + t * 4.6 : 1.06 - Math.min(0.06, (t - 0.1) * 0.6);
+    const grow = t < 0.1 ? lerp(0.6, NOTE_GROW, t * 10) : Math.max(1, NOTE_GROW - (t - 0.1) * 0.6);
     ctx.save();
     ctx.translate(n.x, n.y);
     ctx.rotate(n.turn);
     ctx.scale(grow, grow);
     ctx.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1;
-    ctx.font = `${n.size}px "Huninn", "PingFang TC", sans-serif`;
+    ctx.font = noteFont(n.size);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // 描一圈白，像貼紙：疊在磚上、印子上都讀得到
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(6, n.size * 0.26);
+    ctx.lineWidth = noteBorder(n.size);
     ctx.strokeStyle = look.gift;
     ctx.strokeText(n.text, 0, 0);
     ctx.fillStyle = look.ball;
     ctx.fillText(n.text, 0, 0);
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function shard(ctx: Ctx, s: Shard, back: number, scale: number) {
@@ -179,6 +185,26 @@ function shard(ctx: Ctx, s: Shard, back: number, scale: number) {
   ctx.fillStyle = s.color;
   ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
   ctx.restore();
+}
+
+/** 瓦礫可以有好幾百塊，同色的併成一筆畫完 */
+function drawRubble(ctx: Ctx, rubble: Shard[]) {
+  for (let i = 0; i < rubble.length; ) {
+    const { color } = rubble[i];
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (; i < rubble.length && rubble[i].color === color; i++) {
+      const { x, y, w, h, turn } = rubble[i];
+      const [ax, ay] = [(Math.cos(turn) * w) / 2, (Math.sin(turn) * w) / 2];
+      const [bx, by] = [(-Math.sin(turn) * h) / 2, (Math.cos(turn) * h) / 2];
+      ctx.moveTo(x - ax - bx, y - ay - by);
+      ctx.lineTo(x + ax - bx, y + ay - by);
+      ctx.lineTo(x + ax + bx, y + ay + by);
+      ctx.lineTo(x - ax + bx, y - ay + by);
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
 }
 
 function drawBall(ctx: Ctx, scene: Scene, ball: Ball, back: number) {
@@ -218,7 +244,8 @@ function drawPaddle(ctx: Ctx, scene: Scene, alpha: number) {
   const { core, look } = scene;
   const { paddle } = core;
   const x = paddle.before + (paddle.x - paddle.before) * alpha;
-  const y = core.field.paddleY + scene.dip * 5;
+  if (scene.tuck > 0.99) return;
+  const y = core.field.paddleY + scene.dip * 5 + scene.tuck * (core.field.h - core.field.paddleY + 10);
   const tall = 18;
   const half = paddle.w / 2;
   const bar = (dx: number, dy: number) => {

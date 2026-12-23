@@ -2,7 +2,7 @@
  * 規則之外、只為了好看的東西：碎片、瓦礫、飛進來砌牆的磚、水平儀裡的氣泡、印在牆上的字。
  * 沒有 DOM，所以 node 也能把任何一瞬間畫成圖（反覆調美術用）。
  */
-import { ease, lerp } from '@/lib/kit/juice';
+import { clamp, damp, ease, lerp } from '@/lib/kit/juice';
 import type { Plan } from './ai';
 import type { BreakoutCore, GameEvent } from './core';
 
@@ -50,6 +50,8 @@ export interface Note {
   x: number;
   y: number;
   size: number;
+  /** 半張貼紙有多寬 */
+  half: number;
   turn: number;
   age: number;
   life: number;
@@ -62,8 +64,14 @@ interface Ring {
   age: number;
 }
 
-const RUBBLE_MAX = 220;
+/** 地上每 9 px 記一個堆高，堆到這麼高就不再長 */
 const BIN = 9;
+const PILE = 24;
+/** 貼紙歪的角度、彈出來時最大幾倍、離螢幕邊多遠 */
+export const NOTE_TURN = -0.07;
+export const NOTE_GROW = 1.06;
+const NOTE_EDGE = 8;
+export const noteBorder = (size: number): number => Math.max(6, size * 0.26);
 
 export class Scene {
   core: BreakoutCore;
@@ -88,6 +96,10 @@ export class Scene {
   time = 0;
   /** 球後面的影子，最新的在最後 */
   trails = new Map<object, { x: number; y: number }[]>();
+  /** 板子收走了多少，1 是整個沉到地板下面 */
+  tuck = 0;
+  /** 一行字有多寬。瀏覽器裡換成真的去量，這裡只是估 */
+  measure = (text: string, size: number): number => [...text].reduce((n, c) => n + (c === ' ' ? 0.35 : c < '\u2e80' ? 0.62 : 1), 0) * size;
   private heap: Float32Array;
 
   constructor(core: BreakoutCore, look: Look) {
@@ -163,6 +175,7 @@ export class Scene {
     this.bubbleV += ((want - this.bubble) * 90 - this.bubbleV * 9) * dt;
     this.bubble = Math.max(-1, Math.min(1, this.bubble + this.bubbleV * dt));
     this.dip *= Math.exp(-dt * 16);
+    this.tuck = damp(this.tuck, core.closed ? 1 : 0, 11, dt);
 
     const floor = core.field.h;
     this.shards = this.shards.filter((s) => {
@@ -172,15 +185,17 @@ export class Scene {
       s.y += s.vy * dt;
       s.turn += s.spin * dt;
       if (s.x < 0 || s.x > core.field.w) s.vx *= -0.6;
-      const bin = Math.max(0, Math.min(this.heap.length - 1, Math.floor(s.x / BIN)));
-      const ground = floor - Math.min(26, this.heap[bin]) - s.h / 2;
+      const bin = this.settle(s.x);
+      const ground = floor - this.heap[bin] - s.h / 2;
       if (!s.keep) return s.age < 0.7 && s.y < floor;
       if (s.y < ground) return true;
       s.y = ground;
       s.turn = Math.round(s.turn / Math.PI) * Math.PI + ((s.x * 7) % 1 - 0.5) * 0.5;
-      this.heap[bin] += s.h * 0.34;
+      // 堆滿的地方就不再收。不能拿掉最舊的來換位子：最舊的墊在最底下，抽掉整堆就浮在半空中
+      if (this.heap[bin] >= PILE) return false;
+      s.x = clamp(s.x, bin * BIN, (bin + 1) * BIN);
+      this.heap[bin] = Math.min(PILE, this.heap[bin] + s.h * 0.42);
       this.rubble.push(s);
-      if (this.rubble.length > RUBBLE_MAX) this.rubble.shift();
       return false;
     });
     this.notes = this.notes.filter((n) => (n.age += dt) < n.life);
@@ -193,6 +208,18 @@ export class Scene {
       if (trail.length > 9) trail.shift();
       this.trails.set(ball, trail);
     }
+  }
+
+  /** 會停在哪一格：太尖的地方站不住，往低的那邊滾一點 */
+  private settle(x: number): number {
+    const { heap } = this;
+    let bin = clamp(Math.floor(x / BIN), 0, heap.length - 1);
+    for (let k = 0; k < 2; k++) {
+      const low = (heap[bin - 1] ?? Infinity) < (heap[bin + 1] ?? Infinity) ? bin - 1 : bin + 1;
+      if (!(heap[bin] - heap[low] > 4)) break;
+      bin = low;
+    }
+    return bin;
   }
 
   /** 照著規則發生的事，撒出該有的碎片與字 */
@@ -219,11 +246,15 @@ export class Scene {
   }
 
   say(text: string, x: number, y: number, size: number) {
-    const half = (text.length * size) / 2;
     const { w } = this.core.field;
-    const note: Note = { text, x: Math.max(half + 8, Math.min(w - half - 8, x)), y: Math.max(size + 60, y), size, turn: -0.07, age: 0, life: 1.4 };
+    // 歪著、又放大到最大的那一瞬間，整張貼紙連白邊都要在畫面裡
+    const wide = (at: number) => (this.measure(text, at) + noteBorder(at) + at * -NOTE_TURN) * NOTE_GROW;
+    const room = w - NOTE_EDGE * 2;
+    while (size > 14 && wide(size) > room) size *= Math.max(0.8, Math.min(0.98, room / wide(size)));
+    const half = wide(size) / 2;
+    const note: Note = { text, x: clamp(x, NOTE_EDGE + half, w - NOTE_EDGE - half), y: Math.max(size + 60, y), size, half, turn: NOTE_TURN, age: 0, life: 1.4 };
     // 兩張貼紙疊在一起誰都讀不到：留大的那張，不然就換成新的
-    const under = this.notes.filter((n) => Math.abs(n.x - note.x) < half + (n.text.length * n.size) / 2 && Math.abs(n.y - note.y) < (size + n.size) * 0.7);
+    const under = this.notes.filter((n) => Math.abs(n.x - note.x) < half + n.half && Math.abs(n.y - note.y) < (size + n.size) * 0.7);
     if (under.some((n) => n.size > size && n.age < 0.6)) return;
     this.notes = [...this.notes.filter((n) => !under.includes(n)), note].slice(-3);
   }

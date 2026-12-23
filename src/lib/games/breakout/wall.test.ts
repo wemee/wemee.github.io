@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GLYPHS } from './glyphs';
-import { buildWall, cleanText, composeText, fitText, packMask, toGlyphs, unpackMask, type Mask } from './wall';
+import { buildWall, capText, cleanText, composeText, fitText, packMask, toGlyphs, unpackMask, type Mask } from './wall';
 import { WEEKS } from './week';
 
 const never = () => {
@@ -22,6 +22,18 @@ describe('cleanText：別人從網址塞進來的字', () => {
   });
   it('標籤就只是字', () => expect(cleanText('<b>加班</b>')).toBe('<b>加班</b'));
   it('不會把一個表情符號切成半個', () => expect(cleanText('😀'.repeat(9))).toBe('😀'.repeat(8)));
+});
+
+describe('capText：輸入框停在第八個字', () => {
+  it('框裡留下的，就是牆上砌的', () => {
+    for (const raw of ['monday meeting', '一二三四五六七八九十', '  我 不 想 上 班 了', '😀'.repeat(12), 'a\u0301'.repeat(12)]) {
+      expect(cleanText(capText(raw))).toBe(cleanText(raw));
+    }
+    expect(capText('monday meeting')).toBe('monday m');
+  });
+  it('沒超過就一個字都不動，打到一半的空白也留著', () => {
+    for (const raw of ['', '加班', 'monday ', ' 加班', '12345678']) expect(capText(raw)).toBe(raw);
+  });
 });
 
 describe('buildWall：點陣 → 磚牆', () => {

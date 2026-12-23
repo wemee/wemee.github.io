@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { createAutopilot, foresee } from './ai';
 import { BreakoutCore, LIVES, type GameEvent, type Options } from './core';
@@ -6,6 +6,9 @@ import { fieldFor } from './field';
 import { GLYPHS } from './glyphs';
 import { buildWall, toGlyphs } from './wall';
 import { WEEKS } from './week';
+
+// 這裡每個案例都真的打好幾局，機器忙的時候會超過預設的 5 秒
+vi.setConfig({ testTimeout: 60_000 });
 
 const DT = 1 / 60;
 const DESK = [1280, 800] as const;
@@ -153,6 +156,52 @@ describe('每一關的脾氣', () => {
     expect([core.state, core.lives, core.left]).toEqual(['over', 2, core.wall.bricks.length]);
   });
 
+  it('結束之後，還在空中的磚不會繼續拆牆', () => {
+    let flying = 0;
+    for (let seed = 1; seed <= 40 && flying < 5; seed++) {
+      const core = start('週末', { twist: 'weekend', seed });
+      run(core, 60, autopilot(), () => core.loose.filter((b) => b.up).length >= 3 && core.left > 60);
+      if (core.state !== 'play') continue;
+      flying++;
+      core.balls.forEach((b) => (b.y = core.field.h + 100));
+      core.step(DT);
+      core.closed = true;
+      const { left } = core;
+      expect(core.state).toBe('over');
+      for (let t = 0; t < 300; t++) core.step(DT, { x: 640 });
+      expect(core.left).toBe(left);
+      expect(core.loose).toHaveLength(0);
+    }
+    expect(flying).toBeGreaterThan(0);
+  });
+
+  it('手機轉向，打到一半的牆照樣是那一面', () => {
+    const glyphs = toGlyphs('星期一加班開會', GLYPHS, () => {
+      throw new Error();
+    });
+    const { field, mask } = fieldFor(...PHONE, glyphs);
+    const core = new BreakoutCore(field, buildWall(mask));
+    run(core, 6, autopilot());
+    const { left } = core;
+    const flat = fieldFor(844, 390, glyphs, mask);
+    core.resize(flat.field);
+    expect(flat.mask).toBe(mask);
+    expect(core.left).toBe(left);
+    expect(core.brickX(0)).toBeGreaterThanOrEqual(0);
+    expect(flat.field.oy + mask.h * flat.field.cell).toBeLessThan(flat.field.paddleY);
+    expect(flat.field.ox + mask.w * flat.field.cell).toBeLessThanOrEqual(844);
+  });
+
+  it('板子收走之後，球和磚都直接掉過去', () => {
+    const core = start('一' as string);
+    core.launch(0);
+    core.closed = true;
+    Object.assign(core.balls[0], { x: core.paddle.x, y: core.field.paddleY - 40, vx: 0, vy: 500 });
+    core.kill(0);
+    const events = run(core, 1, () => undefined);
+    expect(events.some((e) => e.type === 'paddle' || e.type === 'header')).toBe(false);
+  });
+
   it('開會只延長一次', () => {
     for (let seed = 1; seed <= 5; seed++) {
       const events = run(start('開會', { twist: 'extend', seed }), 120, autopilot());
@@ -213,7 +262,7 @@ describe('電腦代打', () => {
       run(core, 240, autopilot());
       expect([day.word, core.state, core.lives]).toEqual([day.word, 'clear', LIVES]);
     }
-  }, 30_000);
+  });
 });
 
 describe('平衡：一個會算錯落點的普通人', () => {
@@ -247,5 +296,5 @@ describe('平衡：一個會算錯落點的普通人', () => {
       expect(median(tail)).toBeLessThan(6);
       expect(median(falls)).toBeGreaterThanOrEqual(15);
     }
-  }, 30_000);
+  });
 });
