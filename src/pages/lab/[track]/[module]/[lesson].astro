@@ -46,7 +46,7 @@ const { Content } = await render(lesson);
       <LiveCell id={lesson.id} def={cell} />
     ) : preview && (
       <figure class="first">
-        <div class="prompt" aria-hidden="true">Out[{order}]:</div>
+        <div class="prompt" aria-hidden="true" data-pagefind-ignore>Out[{order}]:</div>
         <div class:list={['shot', { paper: onPaper(lesson.id) }]}><img src={preview} alt={`「${title}」這本 notebook 的圖`} width="894" height="564" /></div>
       </figure>
     )}

@@ -173,6 +173,58 @@ describe('mount', () => {
     expect(reset.disabled).toBe(true);
   });
 
+  it('復原後回到邀請句，changed 只有真的變回去的那幾個；再動一下才有結論', () => {
+    const { key, root, seen } = setup();
+    const say = root.querySelector('[data-say]')!;
+    key('n', 'ArrowLeft');
+    flush();
+    root.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    flush();
+    expect(seen.at(-1)).toEqual([defaults(params), ['n']]);
+    expect(say.textContent).toBe('拖 n 看看');
+    expect(say.hasAttribute('data-on')).toBe(false);
+    key('n', 'ArrowLeft');
+    flush();
+    expect(say.textContent).toBe('n 是 8');
+  });
+
+  it('手指點完圖，過 1 秒 hover 收到 null；滑鼠離開、改成捲頁就馬上收到', () => {
+    const seen: (string | null)[] = [];
+    const def = defineCell({
+      ask: '?',
+      invite: '?',
+      code: 'x = 1',
+      params: {},
+      run: (out) => {
+        out.canvas({ height: 100, label: '圖' }, () => {}).hover((p) => seen.push(p && 'p'));
+        return () => {};
+      },
+    });
+    const root = cellRoot(renderCode(def.code, def.params));
+    const cell = mountCell(root, def);
+    const canvas = root.querySelector('canvas')!;
+    const fire = (type: string, pointerType: string) => canvas.dispatchEvent(new PointerEvent(type, { pointerType, pointerId: 1 }));
+    fire('pointerdown', 'touch');
+    fire('pointerleave', 'touch');
+    vi.advanceTimersByTime(900);
+    expect(seen).toEqual(['p']);
+    vi.advanceTimersByTime(200);
+    expect(seen).toEqual(['p', null]);
+    // 一秒內又點一下，要從新的那次重新算
+    fire('pointerdown', 'touch');
+    fire('pointerleave', 'touch');
+    vi.advanceTimersByTime(600);
+    fire('pointerdown', 'touch');
+    vi.advanceTimersByTime(900);
+    expect(seen.slice(2)).toEqual(['p', 'p']);
+    fire('pointercancel', 'touch');
+    expect(seen.at(-1)).toBeNull();
+    fire('pointermove', 'mouse');
+    fire('pointerleave', 'mouse');
+    expect(seen.slice(-2)).toEqual(['p', null]);
+    cell.destroy();
+  });
+
   it('點 True 變 False、點片段拿掉、打字照算、按一下加一', () => {
     const { cell, slot, root } = setup();
     slot('on').click();

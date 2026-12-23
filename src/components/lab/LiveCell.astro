@@ -26,7 +26,7 @@ const { id, def, big = false, replay = false } = Astro.props;
     <div class="code" role="group" aria-label="程式碼，黃色的地方可以改"><Fragment set:html={renderCode(def.code, def.params)} /></div>
   </div>
   <div class="cell-out">
-    <div class="prompt" aria-hidden="true">Out[<b data-count>&nbsp;</b><b class="busy">*</b>]:</div>
+    <div class="prompt" aria-hidden="true" data-pagefind-ignore>Out[<b data-count>&nbsp;</b><b class="busy">*</b>]:</div>
     <div>
       <p class="say" data-say aria-live="polite" set:html={sentence(def.invite)} />
       <div class="out-wrap">

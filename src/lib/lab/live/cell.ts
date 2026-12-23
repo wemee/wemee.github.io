@@ -24,6 +24,7 @@ export interface CellDef<P extends Params = Params> {
   params: P;
   /**
    * Out。掛上去時叫一次，在裡面把畫面搭好；回傳的函式會在每次值改變時被叫。
+   * changed 是跟上一次比，值變了的名字；剛掛上那次是全部。
    * 要算很久就回傳 Promise，超過 100ms 提示字元會變成 In [*]。
    */
   run(out: Out<P>): (values: Values<P>, changed: (keyof P & string)[]) => unknown;

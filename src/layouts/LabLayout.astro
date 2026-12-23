@@ -43,8 +43,8 @@ const crumbs = [
     <div class="desk">
       <Files {track} {module} {lesson} here={crumbs.map((c) => c.label).join('/')} />
       <div class="sheet">
-        <div class="path">
-          <nav aria-label="麵包屑" data-pagefind-ignore>
+        <div class="path" data-pagefind-ignore>
+          <nav aria-label="麵包屑">
             <ol>
               {crumbs.map((c, i) => (
                 <li aria-current={i === crumbs.length - 1 ? 'page' : undefined} class:list={{ solo: single }}>
