@@ -146,14 +146,16 @@ function tall(width: number, height: number, cols: number, rows: number, solo: b
   const tapeH = (solo ? area.y + area.h : machine.y - 26) - tapeTop;
   const tapeW = Math.min(side, 3.1 * u);
   const under = area.y + area.h;
+  // 機器那句話印在右邊它的小盤下面。窄螢幕上提示會伸到那裡，往下讓；平板底下沒那麼高，提示也碰不到，貼著底邊就好
+  const below = Math.round(Math.min(under + 1.1 * u + 16, height - 78));
   return {
     width, height, tall: true, u, you, machine,
     flag: { x: 0, w: 0 },
     score: { x: width * 0.7, y: under + Math.round(0.9 * u), w: width * 0.3 - 12, h: 90 },
-    // 右邊是單人的分數，或是機器那句話：提示往左收，或往下讓
+    // 單人時右邊是分數，提示往左收
     tricks: solo
       ? { x: you.x, y: under + 22, w: Math.round(width * 0.66) - 8 - you.x, h: height - under - 22 }
-      : { x: you.x, y: Math.round(under + 1.1 * u + 16), w: width - 12 - you.x, h: height - under - 1.1 * u - 16 },
+      : { x: you.x, y: below, w: width - 12 - you.x, h: height - below },
     tape: { x: Math.round(sideX + (side - tapeW) / 2), y: tapeTop, w: tapeW, h: tapeH, slot: tapeH / (solo ? 6 : count), cell: Math.round(u * 0.56), count: solo ? 6 : count },
     hold: { x: Math.round(sideX + (side - tapeW) / 2), y: area.y, w: tapeW, h: holdH },
     machineHold: null,

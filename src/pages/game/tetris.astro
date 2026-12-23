@@ -199,6 +199,8 @@ const SETTINGS = [
   #after .jump button { flex: 1; padding: 4px 2px; }
   #after .jump button + button { margin-left: -2px; }
   #after .jump button[aria-pressed='true'] { background: var(--sheet); color: var(--black); }
+  /* 走岔的只有一塊時兩顆都亮，中間要看得出是兩顆 */
+  #after .jump [aria-pressed='true'] + [aria-pressed='true'] { border-left-color: var(--black); }
   #after .more { display: flex; flex-wrap: wrap; gap: 8px; }
   #after .more button { flex: 1 1 auto; }
   #after button:disabled { color: #8d8577; border-color: currentColor; }
@@ -246,7 +248,8 @@ const SETTINGS = [
     #tricks b { padding: 6px 8px; background: var(--black); color: var(--sheet); }
     #tricks li span { padding: 5px 0 6px; }
     #after { padding-top: 0; gap: 8px; }
-    #after #facts { display: none; }
+    #after #facts { box-sizing: border-box; max-height: calc(var(--rows) * 20px); padding: 0 10px; overflow: hidden; background: var(--black); box-shadow: 0 0 0 3px var(--black); font-size: 16px; line-height: 20px; white-space: nowrap; }
+    #after[data-tight] #facts { display: none; }
     #after button { min-height: 44px; font-size: 17px; padding: 2px 6px; }
     #after .big { min-height: 56px; font-size: 30px; }
     #after .more { flex-wrap: nowrap; }
@@ -304,6 +307,10 @@ const SETTINGS = [
         after.hidden = scrub.hidden = mode !== 'proof';
         if ('panel' in l) {
           place(after, l.panel);
+          // 直拿時按鈕佔 174px，剩下的高度放得下幾行就印幾行
+          const rows = Math.floor((l.panel.h - 174) / 20);
+          after.style.setProperty('--rows', String(rows));
+          after.toggleAttribute('data-tight', rows < 1);
           place(scrub, l.timeline);
         }
         tricks.hidden = learned || (mode !== 'versus' && mode !== 'solo');
@@ -340,13 +347,16 @@ const SETTINGS = [
       outcome(o) {
         const { review: r } = o;
         scrub.max = String(Math.max(0, r.verdicts.length - 1));
-        const facts = o.solo
-          ? [`${o.score.toLocaleString('zh-TW')} 分${o.newBest ? '，最高紀錄' : ''}`, o.auto ? '機器代打，不算分' : o.helped ? '前面是機器打的，不算分' : '']
-          : [`對手：${NAMES[o.difficulty]}`, `${Math.round(o.seconds)} 秒，你送出 ${o.sent} 行`];
         const n = r.verdicts.length;
-        if (o.auto) facts.push(r.first < 0 ? `${n} 塊都放在它想放的地方，當然` : `${n} 塊裡有 ${n - r.same} 塊掉太快，來不及放好`);
-        else if (n) facts.push(r.first < 0 ? '每一塊都跟它想的一樣，你該不會是機器吧' : `${n} 塊裡有 ${r.same} 塊跟它想的一樣`);
-        $<HTMLElement>('facts').innerText = facts.filter(Boolean).join('\n');
+        const same = o.auto
+          ? r.first < 0 ? `${n} 塊都放在它想放的地方，當然` : `${n} 塊裡有 ${n - r.same} 塊掉太快，來不及放好`
+          : r.first < 0 ? '每一塊都跟它想的一樣，你該不會是機器吧' : `${n} 塊裡有 ${r.same} 塊跟它想的一樣`;
+        const told = o.solo
+          ? `${o.score.toLocaleString('zh-TW')} 分${o.auto ? '，機器打的不算' : o.helped ? '，前面是機器打的，不算' : o.newBest ? '，最高紀錄' : ''}`
+          : `對手：${NAMES[o.difficulty]}，${Math.round(o.seconds)} 秒，你送出 ${o.sent} 行`;
+        // 手機上可能只放得下第一行：單人先看分數，對打先看有幾塊一樣
+        const lines = o.solo ? [told, n ? same : ''] : [n ? same : '', told];
+        $<HTMLElement>('facts').innerText = lines.filter(Boolean).join('\n');
         $('to-first').disabled = $('to-worst').disabled = r.first < 0;
         const order: Difficulty[] = ['rusty', 'oiled', 'full'];
         const next = order[order.indexOf(o.difficulty) + (o.won ? 1 : -1)];

@@ -87,7 +87,8 @@ function tall(width: number, height: number, cols: number, rows: number): ProofL
   const top = BAR + 66 + 26;
   const gap = 22;
   const w = (width - 24 - gap) / 2;
-  const h = Math.min(w * 2, height - top - 296);
+  // 按鈕上面至少留一行，印這一局有幾塊一樣、或單人的分數；螢幕太矮就先顧盤面
+  const h = Math.min(w * 2, height - top - (height < 640 ? 296 : 322));
   const pair = boards(cols, rows, w, h, 12, 12 + w + gap, top);
   const none = { x: 0, y: 0, w: 0, h: 0 };
   const bottom = top + pair.you.h;
@@ -158,7 +159,7 @@ export function drawProof(g: Ctx, l: ProofLayout, p: Proof) {
     g.font = typeFace(line, size, LABEL);
     return Math.max(...lines.map((s) => g.measureText(s).width)) + typeSize(size) * 1.4;
   };
-  // 一格一格縮而不是照比例算：縮過 24px 會換成比較寬的小字
+  // 一格一格縮而不是照比例算：縮過 28px 會換成比較寬的小字
   const fit = (lines: string[]) => {
     for (let size = Math.max(SMALLEST, l.strip.size); size >= SMALLEST; size--) if (widest(lines, size) <= l.strip.max) return size;
     return 0;
@@ -260,6 +261,9 @@ export function drawKeepsake(g: Ctx, p: Proof, note: string) {
   const height = 675;
   const l = tall(width, height + 150, 10, 20);
   drawProof(g, { ...l, width, height }, { ...p, arrive: 1 });
+  // 底下的紅黑白是斜的，字直接印上去會壓到界線：像海報的版權欄一樣留一條黑邊
+  g.fillStyle = INK.black;
+  g.fillRect(0, height - 44, width, 44);
   text(g, note, 16, height - 22, 17, INK.paper);
   text(g, 'wemee.github.io/game/tetris', width - 16, height - 22, 14, INK.paper, LABEL, 'right');
 }
