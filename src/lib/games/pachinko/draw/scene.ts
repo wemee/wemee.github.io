@@ -5,7 +5,7 @@
  */
 import { SCREEN } from '../boards';
 import { BALL, CX, CY, LANE, PIN, R, type Ball, type Segment, type Vec } from '../physics';
-import type { Session } from '../session';
+import type { Session, Ticket } from '../session';
 import { drawBackstage, drawScreen, text } from './screen';
 import { bulb, drawSign, drawSignFilm, drawSignLive, haloSprite } from './sign';
 import { FILM, INK, THEMES } from './theme';
@@ -1442,8 +1442,10 @@ function wires(g: G, l: Layout, session: Session, a: Anim) {
   const n = hot > 0.6 && !fast ? Math.floor(hot * 7919 * 13) % 65536 : (hot > 0 || fast ? session.lastDraw : session.onStage)?.draw.n;
   g.fillText(n === undefined ? '-----' : String(n).padStart(5, '0'), CHIP.x + CHIP.w / 2, CHIP.y + CHIP.h / 2 + 1);
 
-  // 排隊的籤：還沒演，也早就定了
-  session.queue.slice(0, 4).forEach((ticket, i) => {
+  // 排隊的籤：還沒演，也早就定了。照上台的順序排，連莊時平常抽到的要等到最後
+  const { phase } = session.core.state;
+  const later = (ticket: Ticket) => Number(ticket.draw.phase !== phase);
+  [...session.queue].sort((p, q) => later(p) - later(q)).slice(0, 4).forEach((ticket, i) => {
     const x = 128 + (i % 2) * 24;
     const y = 372 - Math.floor(i / 2) * 20;
     g.fillStyle = ticket.draw.hit ? FILM.hot : FILM.bright;

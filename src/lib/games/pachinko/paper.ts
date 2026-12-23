@@ -207,14 +207,14 @@ export function createPaper(box: HTMLElement) {
       const now = session.show?.ticket === ticket ? beatAt(ticket.play, session.show.t) : ticket.play.beats.length;
       if (now !== beat) {
         beat = now;
-        box.querySelectorAll<HTMLElement>('[data-beat]').forEach((li) => {
-          const i = Number(li.dataset.beat);
+        const lines = [...box.querySelectorAll<HTMLElement>('[data-beat]')];
+        lines.forEach((li, i) => {
           li.dataset.state = i < now ? 'done' : i === now ? 'now' : 'next';
+          li.hidden = false;
         });
-        // 紙不夠長就把念過的收掉，留位子給還沒演的
+        // 紙不夠長就從念過的開始收，收到放得下為止
         const list = box.querySelector<HTMLElement>('ol')!;
-        if (now === ticket.play.beats.length) list.classList.remove('tight');
-        else if (list.scrollWidth > list.clientWidth + 2 || list.scrollHeight > list.clientHeight + 2) list.classList.add('tight');
+        for (let i = 0; i < now && (list.scrollWidth > list.clientWidth + 2 || list.scrollHeight > list.clientHeight + 2); i++) lines[i].hidden = true;
       }
       const ago = `${(session.time - ticket.at).toFixed(1)} 秒前就抽好了`;
       if (ago !== shown) {

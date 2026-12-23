@@ -247,6 +247,9 @@
   border: 4px solid currentColor;
   font: 400 calc(32px * var(--u))/1.35 var(--pk-small);
   white-space: nowrap;
+  /* 蓋在刻度上面，不要讓刻度線穿過字 */
+  position: relative; z-index: 1;
+  background: var(--ice);
   transform: translateY(5px) rotate(-5deg);
 }
 .pk-paper .no { color: #c4210f; }
@@ -259,7 +262,7 @@
 .pk-paper h2 span { margin-left: 6px; font: 700 0.7em var(--shell-sans); white-space: nowrap; }
 /* 直排、放不下就換到右邊那一欄（看不到），紙邊才不會切到半行字 */
 .pk-paper ol { flex: 1; display: flex; flex-flow: column wrap; align-content: flex-start; min-height: 0; margin-top: 5px; overflow: hidden; }
-.pk-paper ol.tight li[data-state='done'] { display: none; }
+.pk-paper li[hidden] { display: none; }
 .pk-paper li { display: flex; flex: none; width: 100%; gap: 10px; padding: 1px 0 1px 6px; border-left: 4px solid transparent; }
 .pk-paper li time { flex: none; width: 3.1em; font: 500 0.93em/1.6 var(--mono); }
 .pk-paper li.blank time { width: auto; }
