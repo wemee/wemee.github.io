@@ -3,7 +3,7 @@
 // page. Wired into `npm run prebuild` so a typo (e.g. /tools/notpead/) blocks
 // the build rather than shipping a broken backlink.
 //
-// Pages auto-render <RelatedNotes /> via BaseLayout, so we don't need to check
+// Pages auto-render shell/Notes via SiteShell, so we don't need to check
 // that the destination page calls the component — only that the destination
 // page exists at all.
 

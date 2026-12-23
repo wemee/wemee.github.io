@@ -1,0 +1,319 @@
+---
+/**
+ * ⌘K 站內搜尋。
+ * - 作品清單（works.ts）一打字就先比對；全文索引由 Pagefind 提供（build 後才有
+ *   /pagefind/），打開時才載入，首屏不下載任何搜尋資源。
+ * - 還沒輸入時就是全站目錄：依入口分組列出所有作品。
+ * - 用原生 <dialog>：背景自動不可操作、Esc 關閉、關掉後焦點回到原本的地方。
+ * - 開啟：⌘K／Ctrl+K、/、或任何帶 data-search-trigger 的元素。
+ */
+---
+{/* data-nosnippet：面板雖然沒打開，Google 仍讀得到裡面的字並拿去湊搜尋摘要。 */}
+<dialog class="sh sh-search" id="sh-search" aria-label="站內搜尋" data-nosnippet>
+  <form method="dialog">
+    <input
+      type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+      placeholder="找什麼？" aria-label="搜尋關鍵字"
+      aria-expanded="true" aria-controls="sh-search-list" aria-autocomplete="list"
+    />
+    <button type="submit" aria-label="關閉搜尋">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
+    </button>
+  </form>
+  <div class="list" id="sh-search-list" role="listbox" aria-label="搜尋結果" tabindex="-1"></div>
+  <p class="status" role="status"></p>
+</dialog>
+
+<style is:global>
+  /* 結果由 script 產生，吃不到 scoped 樣式，所以用 #id 圈住。 */
+  #sh-search {
+    width: min(860px, 100vw - 32px);
+    max-width: none;
+    height: min(720px, 100dvh - 96px);
+    max-height: none;
+    margin: 48px auto auto;
+    padding: 0;
+    border: 5px solid var(--s-ink);
+    overflow: hidden;
+  }
+  #sh-search[open] { display: flex; flex-direction: column; }
+  #sh-search::backdrop { background: rgb(12 10 22 / 0.72); }
+  html:has(#sh-search[open]) { overflow: hidden; }
+
+  #sh-search form { flex: none; display: flex; align-items: stretch; border-bottom: 5px solid var(--s-ink); }
+  #sh-search input {
+    flex: 1; min-width: 0; height: 68px; padding: 0 22px; border: 0; border-radius: 0; outline: 0; appearance: none;
+    background: none; color: inherit; font: 26px/1 var(--shell-sans);
+  }
+  #sh-search input::placeholder { color: var(--s-soft); opacity: 1; }
+  #sh-search input::-webkit-search-cancel-button { display: none; }
+  #sh-search form button { flex: none; display: grid; place-items: center; width: 68px; border: 0; background: none; color: inherit; cursor: pointer; }
+  #sh-search form button:hover { background: var(--s-ink); color: var(--s-bg); }
+  #sh-search form button:focus-visible { outline-offset: -6px; }
+
+  #sh-search .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 14px; outline-offset: -4px; }
+  #sh-search .group { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; padding: 12px 14px 12px 0; }
+  #sh-search .group + .group { border-top: 1px solid var(--s-line); }
+  #sh-search .group > b { padding-top: 4px; text-align: center; font: 400 36px/1.1 var(--shell-round); }
+  #sh-search .items { display: flex; flex-wrap: wrap; }
+  #sh-search .items.rows { display: block; }
+  #sh-search a { display: block; padding: 7px 10px; color: inherit; text-decoration: none; line-height: 1.55; scroll-margin: 60px; }
+  #sh-search .rows a { padding: 9px 10px; }
+  #sh-search .rows strong { display: block; font-size: 17px; }
+  #sh-search .rows span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; color: var(--s-soft); }
+  #sh-search mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 2px var(--s-accent); text-underline-offset: 3px; }
+  #sh-search a[aria-selected='true'] { background: var(--s-ink); color: var(--s-bg); }
+  #sh-search a[aria-selected='true'] span { color: inherit; }
+  #sh-search .status { flex: none; min-height: 34px; margin: 0; padding: 6px 22px; border-top: 1px solid var(--s-line); font-size: 13px; line-height: 1.6; }
+
+  @media (max-width: 640px) {
+    #sh-search { width: 100vw; height: 100dvh; margin: 0; border: 0; }
+    #sh-search input { height: 60px; padding: 0 16px; font-size: 21px; }
+    #sh-search form button { width: 60px; }
+    #sh-search .group { grid-template-columns: 54px minmax(0, 1fr); padding-right: 8px; }
+    #sh-search .group > b { font-size: 30px; }
+    #sh-search .items:not(.rows) a { padding: 10px; }
+  }
+</style>
+
+<script>
+  import type { DoorId, Work } from '@/data/works';
+
+  type Entry = { url: string; title: string; note?: string; noteHtml?: string };
+  type GroupId = DoorId | 'me';
+  type PagefindData = { url: string; meta?: { title?: string }; excerpt?: string };
+  type Pagefind = {
+    init?: () => Promise<void>;
+    debouncedSearch: (q: string, opts?: object, ms?: number) => Promise<{ results: { data: () => Promise<PagefindData> }[] } | null>;
+  };
+
+  const MAX_WORKS = 12;
+  const MAX_PAGES = 10;
+
+  const dialog = document.getElementById('sh-search') as HTMLDialogElement;
+  const input = dialog.querySelector('input')!;
+  const list = dialog.querySelector<HTMLElement>('.list')!;
+  const status = dialog.querySelector<HTMLElement>('.status')!;
+
+  let lib: typeof import('@/data/works') | undefined;
+  let pagefind: Pagefind | null | undefined;
+  let active = -1;
+
+  const clean = (url: string) => url.replace(/index\.html$/, '').replace(/\.html$/, '');
+  const options = () => [...list.querySelectorAll<HTMLAnchorElement>('a')];
+
+  async function loadPagefind(): Promise<Pagefind | null> {
+    if (pagefind !== undefined) return pagefind;
+    try {
+      // 路徑要在瀏覽器裡才解析：寫成變數，Vite 在 dev 才不會去找這個 build 後才有的檔案
+      const url = '/pagefind/pagefind.js';
+      const mod = (await import(/* @vite-ignore */ url)) as Pagefind;
+      await mod.init?.();
+      pagefind = mod;
+    } catch {
+      pagefind = null;
+    }
+    return pagefind;
+  }
+
+  function setActive(next: number, scroll = true) {
+    const els = options();
+    active = els.length ? (next + els.length) % els.length : -1;
+    els.forEach((el, i) => el.setAttribute('aria-selected', String(i === active)));
+    const el = els[active];
+    if (el) input.setAttribute('aria-activedescendant', el.id);
+    else input.removeAttribute('aria-activedescendant');
+    if (scroll) el?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** 組的順序就是 Map 的順序：目錄照入口排，搜尋結果照誰先命中排（第一筆永遠是最像的） */
+  function render(groups: Map<GroupId, Entry[]>, rows: boolean) {
+    list.replaceChildren();
+    let n = 0;
+    for (const [id, entries] of groups) {
+      const label = lib!.DOORS.find((d) => d.id === id)?.label ?? '我';
+      const group = document.createElement('div');
+      group.className = 'group';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', label);
+      const head = document.createElement('b');
+      head.textContent = label;
+      head.ariaHidden = 'true';
+      const items = document.createElement('div');
+      items.className = rows ? 'items rows' : 'items';
+      for (const e of entries) {
+        const a = document.createElement('a');
+        a.href = e.url;
+        a.id = `sh-search-${n++}`;
+        a.tabIndex = -1;
+        a.setAttribute('role', 'option');
+        a.setAttribute('aria-selected', 'false');
+        const title = document.createElement(rows ? 'strong' : 'span');
+        title.textContent = e.title;
+        a.append(title);
+        if (rows && (e.note || e.noteHtml)) {
+          const note = document.createElement('span');
+          // noteHtml 只會是 Pagefind 產生的摘要，它已經逸出內容、只留 <mark>
+          if (e.noteHtml) note.innerHTML = e.noteHtml;
+          else note.textContent = e.note!;
+          a.append(note);
+        }
+        items.append(a);
+      }
+      group.append(head, items);
+      list.append(group);
+    }
+  }
+
+  function group<T>(items: T[], door: (t: T) => GroupId, entry: (t: T) => Entry, into = new Map<GroupId, Entry[]>()) {
+    for (const it of items) {
+      const key = door(it);
+      if (!into.has(key)) into.set(key, []);
+      into.get(key)!.push(entry(it));
+    }
+    return into;
+  }
+
+  /** 還沒輸入：全站目錄。單課不列，專區頁自己會列。 */
+  function showIndex() {
+    const groups = group(lib!.works.filter((w) => !w.series), (w) => w.door, (w) => ({ url: w.href, title: w.title }));
+    groups.set('read', [{ url: '/blog/', title: '所有文章' }]);
+    groups.set('me', [{ url: '/', title: '首頁' }, { url: '/about', title: '關於我' }]);
+    render(groups, false);
+    active = -1;
+    input.removeAttribute('aria-activedescendant');
+    list.scrollTop = 0;
+    status.textContent = matchMedia('(hover: none)').matches ? '' : '↑↓ 選，Enter 進去，Esc 關掉。';
+  }
+
+  function matchWorks(q: string): Work[] {
+    const words = q.toLowerCase().split(/\s+/);
+    const score = (w: Work) => {
+      const title = w.title.toLowerCase();
+      const rest = `${w.blurb} ${w.topics.join(' ')} ${w.id}`.toLowerCase();
+      let sum = 0;
+      for (const word of words) {
+        if (title.startsWith(word)) sum += 4;
+        else if (title.includes(word)) sum += 3;
+        else if (rest.includes(word)) sum += 1;
+        else return 0;
+      }
+      return sum;
+    };
+    return lib!.works
+      .map((w) => ({ w, s: score(w) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, MAX_WORKS)
+      .map((x) => x.w);
+  }
+
+  async function search() {
+    const q = input.value.trim();
+    if (!q) return showIndex();
+
+    const found = matchWorks(q);
+    const show = (pages: PagefindData[], done: boolean) => {
+      const groups = group(found, (w) => w.door as GroupId, (w) => ({ url: w.href, title: w.title, note: w.blurb }));
+      group(
+        pages,
+        (p) => lib!.doorOfPath(p.url) ?? 'me',
+        (p) => ({ url: p.url, title: p.meta?.title || p.url, noteHtml: p.excerpt }),
+        groups,
+      );
+      const keep = options()[active]?.href;
+      const moved = active > 0;
+      render(groups, true);
+      const at = moved ? options().findIndex((a) => a.href === keep) : 0;
+      setActive(Math.max(at, 0), moved);
+      const n = options().length;
+      if (!n) {
+        const p = document.createElement('p');
+        p.textContent = done ? `沒有「${q}」。換個說法試試。` : '找找看…';
+        p.style.padding = '28px 22px';
+        list.append(p);
+      }
+      status.textContent = !done ? '找找看…' : pagefind ? `${n} 筆` : `${n} 筆。這裡沒有全文索引（build 後才有），只比對作品清單。`;
+    };
+
+    show([], false);
+    const pf = await loadPagefind();
+    if (!pf) return input.value.trim() === q ? show([], true) : undefined;
+    const res = await pf.debouncedSearch(q, {}, 120);
+    // null 代表這次查詢已經被更新的輸入取代
+    if (!res || input.value.trim() !== q) return;
+    const data = await Promise.all(res.results.slice(0, MAX_PAGES + found.length).map((r) => r.data()));
+    if (input.value.trim() !== q) return;
+    const seen = new Set(found.map((w) => w.href.replace(/\/$/, '')));
+    show(
+      data
+        .map((d) => ({ ...d, url: clean(d.url) }))
+        .filter((d) => !seen.has(d.url.replace(/\/$/, '')))
+        .slice(0, MAX_PAGES),
+      true,
+    );
+  }
+
+  async function open() {
+    if (dialog.open) return;
+    dialog.showModal();
+    input.value = '';
+    input.focus();
+    lib ??= await import('@/data/works');
+    void search();
+    void loadPagefind();
+  }
+
+  document.addEventListener('click', (e) => {
+    if ((e.target as Element).closest?.('[data-search-trigger]')) {
+      e.preventDefault();
+      void open();
+    }
+  });
+
+  const isTyping = (el: Element | null) =>
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ||
+    (el instanceof HTMLElement && el.isContentEditable);
+
+  // 用 capture：遊戲會攔 window 上的按鍵，⌘K 要排在它們前面
+  window.addEventListener('keydown', (e) => {
+    const cmdK = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k';
+    const slash = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !dialog.open && !isTyping(document.activeElement);
+    if (!cmdK && !slash) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (dialog.open) dialog.close();
+    else void open();
+  }, true);
+
+  input.addEventListener('input', () => { if (lib) void search(); });
+
+  dialog.addEventListener('keydown', (e) => {
+    // 注音選字時的方向鍵和 Enter 屬於輸入法
+    if (!e.isComposing && e.keyCode !== 229) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive(e.key === 'ArrowDown' ? active + 1 : active < 0 ? -1 : active - 1);
+      } else if (e.key === 'Enter' && e.target === input) {
+        e.preventDefault();
+        const target = options()[active];
+        if (target) (e.metaKey || e.ctrlKey ? window.open(target.href, '_blank', 'noopener') : target.click());
+      } else if (e.key === 'Escape') {
+        // Chrome 的 search 欄位會先吃掉一次 Esc 拿來清空，變成要按兩下才關
+        e.preventDefault();
+        dialog.close();
+      }
+    }
+  });
+  // 在搜尋框裡打的字不能傳到背後的遊戲
+  for (const type of ['keydown', 'keyup', 'keypress'] as const) dialog.addEventListener(type, (e) => e.stopPropagation());
+
+  list.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const i = options().indexOf((e.target as Element).closest('a') as HTMLAnchorElement);
+    if (i >= 0 && i !== active) setActive(i, false);
+  });
+  dialog.addEventListener('pointerdown', (e) => { if (e.target === dialog) dialog.close(); });
+  // 選了同一頁的錨點不會換頁，面板要自己關
+  list.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) dialog.close(); });
+</script>

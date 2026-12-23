@@ -1,0 +1,103 @@
+---
+/**
+ * 頂端細條：左邊回首頁，右邊四個入口加搜尋。刻意沒有下拉選單和漢堡——
+ * 單一作品靠 ⌘K 和各區列表找，選單一長就變成要捲動的 sitemap。
+ */
+import { DOORS, type DoorId } from '@/data/works';
+
+interface Props {
+  door?: DoorId;
+  /** solid：佔一條；overlay：疊在畫面上、透明底，給滿版作品用 */
+  mode?: 'solid' | 'overlay';
+}
+
+const { door, mode = 'solid' } = Astro.props;
+const here = Astro.url.pathname.replace(/\/$/, '');
+const current = (d: (typeof DOORS)[number]) =>
+  d.id !== door ? undefined : here === d.href.replace(/\/$/, '') ? 'page' : 'true';
+---
+{/* data-nosnippet：導覽列是全站樣板文字，不該出現在搜尋摘要裡。
+    只擋摘要，連結照樣被爬取，不影響 sitelinks。 */}
+<header class:list={['sh', 'sh-bar', mode]} data-nosnippet>
+  <a class="home" href="/" aria-current={here === '' ? 'page' : undefined}>挫屎勇</a>
+  <nav aria-label="主要入口">
+    {DOORS.map((d) => (
+      <a href={d.href} aria-current={current(d)} aria-label={`${d.label}：${d.hint}`} title={d.hint}><span>{d.label}</span></a>
+    ))}
+  </nav>
+  <button type="button" data-search-trigger aria-label="搜尋" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K /">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" /><path d="m20.5 20.5-5-5" />
+    </svg>
+    <span>搜尋</span><kbd>⌘K</kbd>
+  </button>
+</header>
+
+<style>
+  .sh-bar {
+    position: var(--shell-bar-position, static);
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    height: var(--shell-bar-h);
+    padding: 0 max(var(--shell-pad) - 12px, 4px);
+    font-family: var(--shell-round);
+    line-height: 1;
+    user-select: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    background: none;
+  }
+  a, button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 12px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .home { margin-right: auto; font-size: 20px; }
+  nav { display: flex; }
+  nav a { min-width: clamp(44px, 6vw, 64px); font-size: 21px; }
+
+  /* 每個入口下面都有一條線等著：滑過去長出來，人在裡面就整格反白 */
+  nav span, .home {
+    background: linear-gradient(var(--s-accent), var(--s-accent)) 50% calc(50% + 17px) / 0 3px no-repeat;
+    transition: background-size 0.18s;
+  }
+  nav span { padding: 14px 1px; }
+  nav a:hover span, .home:hover { background-size: 100% 3px; }
+  .home { background-size: 0 3px; }
+  .home:hover { background-size: calc(100% - 24px) 3px; }
+  nav a[aria-current] { background: var(--s-ink); color: var(--s-bg); }
+  nav a[aria-current] span { background-image: none; }
+  .overlay nav a[aria-current] { background: none; color: inherit; }
+  .overlay nav a[aria-current] span {
+    background: linear-gradient(currentColor, currentColor) 50% calc(50% + 17px) / 100% 3px no-repeat;
+  }
+
+  button { gap: 7px; margin: 0; border: 0; background: none; color: inherit; font-size: 16px; }
+  button:hover svg { transform: scale(1.18) rotate(-8deg); }
+  svg { flex: none; transition: transform 0.18s; }
+  kbd { font: 12px/1 ui-monospace, 'SF Mono', Menlo, monospace; opacity: 0.75; }
+  a:focus-visible, button:focus-visible { outline-offset: -5px; }
+
+  @media (max-width: 720px) {
+    button span, kbd { display: none; }
+  }
+  @media (hover: none) { kbd { display: none; } }
+  @media (max-width: 359px) {
+    a, button { padding: 0 6px; min-width: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { nav span, .home, svg { transition: none; } }
+</style>
+
+<script>
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+    document.querySelectorAll('.sh-bar kbd').forEach((k) => (k.textContent = 'Ctrl K'));
+  }
+</script>

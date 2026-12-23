@@ -9,6 +9,7 @@ npm run dev          # Start dev server at localhost:4321
 npm run dev -- --host  # Dev server accessible on LAN (for mobile testing)
 npm run build        # Build static site to dist/
 npm run preview      # Preview production build locally
+npm run check:site   # Whole-site checks against dist/ (run after build)
 ```
 
 ## Project Architecture
@@ -17,8 +18,9 @@ This is an Astro 6 static site (wemee.github.io) using **Tailwind CSS 4** (with 
 
 ### Directory Structure
 - `src/pages/` - File-based routing (game/, math/, tools/, blog/)
-- `src/layouts/BaseLayout.astro` - Main layout with SEO meta tags, OG tags, and JSON-LD structured data. `SudokuAppLayout.astro` is a specialized layout for the Sudoku game.
-- `src/components/Navbar.astro` - Navigation with dropdowns for each section
+- `src/data/works.ts` - **Single source of truth for every work on the site** (id, href, door 玩/學/用/讀, topics, blurb, color). The top bar, section lists, 接著玩 doors, search suggestions and default OG images all derive from it. Blog posts are not listed; works by other people (yaya, fishbanks) must never be.
+- `src/layouts/SiteShell.astro` - Site-wide thin shell (head, bar, search, notes, comments, 接著玩, footer). It only gives structure; each section recolours it through `--shell-*` CSS variables, documented at the top of `src/styles/shell.css`. `src/components/shell/Head.astro` is the only copy of the SEO/GA4 head.
+- `src/layouts/BaseLayout.astro` - `SiteShell` + the old Tailwind/Solarized look (`global.css`), for pages not redesigned yet. `SudokuAppLayout.astro` is a specialized layout for the Sudoku game.
 - `src/content/blog/` - Markdown blog posts with frontmatter schema defined in `src/content.config.ts` (Astro 6 uses a top-level config and the `glob` loader)
 - `src/lib/` - TypeScript logic separated from UI
 - `src/hooks/` - React hooks (`useGameLoop.ts`, `useKeyboardInput.ts`)
@@ -44,7 +46,7 @@ This is an Astro 6 static site (wemee.github.io) using **Tailwind CSS 4** (with 
 - `image.ts` - Image processing utilities for tools
 
 ### Key Patterns
-- **BaseLayout Props**: All pages use `<BaseLayout title="..." description="..." currentPage="...">` wrapper. Pass `currentPage` (e.g. `"game"`, `"math"`, `"tools"`) for nav highlighting. For blog posts, also pass `articleDate`, `articleAuthor`, and `articleTags` for proper SEO metadata.
+- **SiteShell Props**: New pages use `<SiteShell title description workId="...">` (or a section layout built on it). `workId` is the `works.ts` id and brings the 接著玩 doors plus `/works/<id>-og.jpg` as the share image. The shell already provides `<main id="main">`. `math` loads the KaTeX CSS; `bar="overlay"` floats the bar over full-bleed works. For blog posts, also pass `articleDate`, `articleAuthor`, and `articleTags` for proper SEO metadata.
 - **Path aliases**: Use `@/*` to reference `src/*` (configured in tsconfig.json)
 - **Blog schema**: Posts require `title`, `pubDate`, `description` in frontmatter; `author`, `tags`, `image` optional
 - **Canvas Apps**: Use class-based pattern with constructor taking canvasId and callbacks, handle devicePixelRatio for Retina displays, use requestAnimationFrame for game loops
@@ -131,9 +133,9 @@ export class StairsWeightsAgent extends TFJSAgent<StairsGameState, Action> {
 ## Adding New Pages
 
 1. Create `.astro` file in appropriate `src/pages/` subdirectory
-2. Wrap content with `<BaseLayout title="Page Title" description="SEO description">`
-3. **Manually update** `src/components/Navbar.astro` to add navigation link
-4. Update relevant index page (`math/index.astro`, `game/index.astro`, `tools/index.astro`)
+2. Add one entry to `src/data/works.ts` (lists, search and 接著玩 pick it up; `works.test.ts` checks it)
+3. Wrap content with `SiteShell` or the section's layout, passing `workId`
+4. `npm run test && npm run build && npm run check:site` — `check:site` verifies old URLs, SEO tags, internal links and Simplified-Chinese characters in `dist/`
 
 ## Adding New Games/Visualizations
 

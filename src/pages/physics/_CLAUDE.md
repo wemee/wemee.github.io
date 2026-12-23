@@ -53,7 +53,7 @@ scripts/physics-check/           # npm run check:physics
    並在 `PHYSICS.supplements` 加對應的 key，就算是空陣列。
 2. 寫 `src/lib/physics/{Name}Scene.ts`，`extends Canvas2DBase`。
 3. 寫 `src/pages/physics/{slug}.astro`，用 `<MathLessonLayout section="physics" currentPage="physics" …>`。
-4. `src/components/Navbar.astro` 的物理 dropdown 手動加一行。
+4. `src/data/works.ts` 加一筆（`series: 'physics'`、`order`）。
 5. `src/pages/physics/index.astro` 的 `lessons` 陣列加卡片（含 `uses` 回連）。
 6. 在 `scripts/physics-check/run.ts` 加數值檢查（見下面「為什麼有這個 harness」）。
 
@@ -120,10 +120,8 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
   `astro.config.mjs` 的 `MOVED_TO_PHYSICS` 留了轉址，**那兩條要長期保留** —— 舊網址已被索引，
   也散在部落格文章與站外連結裡。Astro 產生的轉址頁同時帶了 `noindex` 與 `canonical`，
   對純靜態主機來說已經是最好的做法；sitemap 用同一份 map 過濾掉它們。
-- **navbar 深度規則**：物理 dropdown 只列到**專區層級**（兩個專區 + 兩個獨立模擬器），
-  比照 `/lab/` 的做法。曾經列出全部 12 課，選單直接變成 sitemap。新增專區或獨立模擬器才加進去，
-  單一課程一律不加 —— ⌘K 搜尋找單一課程比捲選單快。
-  **數學那邊 26 項的瘦身尚未執行**，是另一件待辦。
+- **沒有下拉選單**：頂端細條只有玩、學、用、讀四個入口。單一課程靠專區頁與 ⌘K 找，
+  清單的唯一來源是 `src/data/works.ts`。
 
 - **rAF 與瀏覽器 QA**：所有 scene 都靠 `requestAnimationFrame`。Chrome 視窗被遮住時
   `visibilityState` 會變 `hidden`，rAF **完全不跑**，畫面與數字都會凍在初始值。

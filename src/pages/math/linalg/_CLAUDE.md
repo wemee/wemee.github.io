@@ -99,7 +99,7 @@ re-render automatically.
    from the short nav `title` (e.g. SVD keeps `奇異值分解 SVD`).
 3. Add `SUPPLEMENTS[slug] = []` to the section in same file
 4. Add a card to `src/pages/math/linalg/index.astro`
-5. Add a dropdown entry to `src/components/Navbar.astro`
+5. Add the lesson to `src/data/works.ts` (`series: 'linalg'`, `order`)
 
 ### Add a new scene class
 If the new visualization is unlike existing ones, create

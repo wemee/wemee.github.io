@@ -118,8 +118,7 @@ Each preset entry shape:
    from the short nav `title`.
 3. Add `SUPPLEMENTS[slug] = []` to the section in same file
 4. Add a card to `src/pages/math/calculus/index.astro` (`tools` array)
-5. Add a dropdown entry to `src/components/Navbar.astro` under the
-   `📐 微積分專區` block
+5. Add the lesson to `src/data/works.ts` (`series: 'calculus'`, `order`)
 
 ### Add a new Scene class
 If the new visualisation is unlike existing ones, create
@@ -256,7 +255,7 @@ Discussed with the owner — to be added later. Three planned pages:
   side-by-side. (Canvas 2D, simpler)
 
 When shipping Ch4: append entries to `MATH_SECTIONS.calculus.pages`, add cards on the
-index, add to Navbar. The infrastructure (MathPageNav, presets, base
+index, add to `works.ts`. The infrastructure (MathPageNav, presets, base
 classes) already supports adding pages without changes.
 
 ## Pages linked TO from this subsection

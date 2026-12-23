@@ -1,0 +1,84 @@
+/* 全站薄外殼的底。只有 reset、焦點、.sr 和外殼元件共用的變數；
+   每一區長什麼樣子寫在 themes/，不要加到這裡。
+
+   整份都放在最低的 @layer：各區和各作品的 CSS 不管先後載入都蓋得過它，
+   舊頁面的 Tailwind 也不會被這份 reset 打亂（global.css 第一行有同樣的順序宣告）。
+
+   換顏色：在 <body> 或 :root 覆寫下面這幾個變數就好。
+     --shell-bg      外殼的底（細條、留言、接著玩）
+     --shell-ink     外殼的字，和 --shell-bg 的對比至少 4.5:1
+     --shell-accent  底線、焦點框；不拿來當字的顏色
+     --shell-line    分隔線、輸入框框線；不設就由 ink 調淡
+     --shell-hover / --shell-hover-ink      hover 的底與字（預設品牌黃底墨字）
+     --shell-foot-bg / --shell-foot-ink     頁尾（預設墨底白字）
+     --shell-content   本文欄寬，例如 720px；設了，留言與筆記就跟本文對齊，不設則靠左
+     --shell-bar-position                   細條要不要黏在頂端，預設 static，要黏設 sticky
+   只想改細條時，覆寫寫在 .sh-bar 上。 */
+@layer shell, theme, base, components, utilities;
+
+/* 只有外殼用到的那幾個字（6 KB）。圓體 Huninn，OFL 授權，見 public/fonts/OFL.txt。
+   要加字：pyftsubset Huninn-Regular.ttf --text=... --flavor=woff2 重做一份，並更新 unicode-range。 */
+@font-face {
+  font-family: 'Shell Round';
+  src: url('/fonts/huninn-shell.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+30-39, U+4F5C, U+5168, U+52C7, U+54C1, U+5B78, U+5C0B, U+5C4E, U+6211, U+632B, U+63A5, U+641C, U+65BC, U+73A9, U+7528, U+7559, U+8457, U+8A00, U+8B80, U+90E8, U+95DC, U+FF08-FF09;
+}
+
+@layer shell {
+  :root {
+    --brand-yellow: #ffc61a;
+    --brand-ink: #1c1a2b;
+    --brand-red: #e2321f;
+
+    --shell-bg: var(--brand-yellow);
+    --shell-ink: var(--brand-ink);
+    --shell-accent: var(--brand-red);
+    --shell-hover: var(--brand-yellow);
+    --shell-hover-ink: var(--brand-ink);
+    --shell-foot-bg: var(--brand-ink);
+    --shell-foot-ink: #fff;
+    --shell-bar-h: 52px;
+    --shell-pad: clamp(16px, 3vw, 40px);
+    --shell-round: 'Shell Round', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --shell-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--shell-bg);
+    color: var(--shell-ink);
+    font: 16px/1.7 var(--shell-sans);
+  }
+  h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure, blockquote, pre { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  h1, h2, h3, h4, h5, h6 { font-size: inherit; line-height: 1.35; }
+  a { color: inherit; }
+  img, svg, canvas, video { display: block; max-width: 100%; }
+  img, video { height: auto; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none; }
+  :focus-visible { outline: 3px solid var(--shell-accent); outline-offset: 3px; }
+
+  .sr {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  /* 外殼元件都掛 .sh。衍生色在這裡算而不是在 :root，才會跟著各區覆寫的值走。 */
+  .sh {
+    --s-bg: var(--shell-bg);
+    --s-ink: var(--shell-ink);
+    --s-accent: var(--shell-accent);
+    --s-line: var(--shell-line, color-mix(in srgb, var(--shell-ink) 32%, var(--shell-bg)));
+    --s-soft: color-mix(in srgb, var(--shell-ink) 74%, var(--shell-bg));
+    --shell-gutter: max(var(--shell-pad), (100% - var(--shell-content, 100%)) / 2);
+    background: var(--s-bg);
+    color: var(--s-ink);
+    font-family: var(--shell-sans);
+  }
+}
