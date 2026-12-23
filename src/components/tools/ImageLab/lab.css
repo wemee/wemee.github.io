@@ -1,0 +1,270 @@
+/* 圖片處理工廠。白桌、一張照片、一條黃線、一把紅夾子，最大的字是檔案大小 */
+@font-face {
+  font-family: 'Size';
+  src: url('/fonts/barlow-condensed-size.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 800;
+}
+
+.lab {
+  --ink: var(--brand-ink);
+  --soft: #6b697a;
+  --hair: #d9d8e0;
+  position: relative;
+  display: grid;
+  grid-template: 'view press' minmax(0, 1fr) 'tally press' auto 'order press' auto 'belt belt' auto 'secrets secrets' auto / minmax(0, 1fr) clamp(290px, 29vw, 440px);
+  gap: 0 28px;
+  max-width: 1720px;
+  height: max(640px, calc(100svh - var(--shell-bar-h)));
+  margin: 0 auto;
+  padding: 24px var(--shell-pad) 26px;
+  color: var(--ink);
+}
+.lab [hidden] { display: none !important; }
+.lab button { min-height: 44px; border: 0; background: none; padding: 0; font-weight: 700; }
+.lab svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- 照片 ---- */
+.lab .view { grid-area: view; position: relative; min-height: 0; }
+.lab .compare { width: calc(100% - 74px); height: 100%; }
+.lab .frame { position: relative; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; -webkit-touch-callout: none; }
+.lab .frame.zoomed { touch-action: none; cursor: grab; }
+.lab .frame.zoomed:active { cursor: grabbing; }
+.lab .frame::before { content: ''; position: absolute; inset: 0; background: var(--hair); }
+.lab.see-through .frame::before { background: repeating-conic-gradient(#e4e3ea 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+.lab .window { position: absolute; inset: 0; overflow: hidden; }
+.lab .sheets { position: absolute; inset: 0; transform-origin: 0 0; }
+.lab .sheets :is(canvas, img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lab .poster { object-fit: cover; }
+
+.lab .line { position: absolute; top: -10px; bottom: -10px; left: 50%; width: 44px; margin-left: -22px; cursor: ew-resize; }
+.lab .line::before { content: ''; position: absolute; inset: 0 auto; left: 50%; width: 6px; margin-left: -3px; background: var(--brand-yellow); box-shadow: 0 0 0 1px rgb(28 26 43 / 0.35); }
+.lab .line i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: var(--brand-yellow) no-repeat center / 26px; box-shadow: 0 0 0 1px rgb(28 26 43 / 0.35), 0 3px 0 rgb(28 26 43 / 0.25);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1a2b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6l-6 6 6 6M16 6l6 6-6 6'/%3E%3C/svg%3E"); }
+.lab .line:focus-visible { outline: none; }
+.lab .line:focus-visible i { outline: 3px solid var(--ink); outline-offset: 3px; }
+.lab .tag { position: absolute; top: 12px; padding: 2px 9px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; transition: opacity 0.15s; pointer-events: none; }
+.lab .tag-l { left: 12px; }
+.lab .tag-r { right: 12px; }
+.lab.demo .tag-l::after { content: '（電腦算出來的範例）'; font-weight: 400; }
+
+.lab .busy { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / 0.86); font-size: 18px; font-weight: 700; }
+.lab .busy span { padding: 6px 14px; background: linear-gradient(90deg, var(--brand-yellow) 50%, transparent 0) 100% 0 / 200% 100%; animation: lab-busy 1.6s linear infinite; }
+@keyframes lab-busy { to { background-position: 0 0; } }
+
+.lab .tabs { position: absolute; top: 0; left: calc(var(--fw, 100%) + 10px); display: grid; gap: 6px; width: 62px; }
+.lab .tabs button { display: grid; justify-items: center; gap: 3px; padding: 8px 0 7px; font-size: 13px; line-height: 1.2; }
+.lab .tabs svg { width: 24px; height: 24px; }
+.lab .tabs [aria-pressed='true'] { background: var(--brand-yellow); }
+
+/* ---- 裁切 ---- */
+.lab .crop { position: absolute; inset: 0; overflow: visible; touch-action: none; cursor: default; }
+.lab .crop-box { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: calc(var(--w) * 100%); height: calc(var(--h) * 100%); outline: 2px solid #fff; }
+.lab .crop::before { content: ''; position: absolute; inset: 0; background: rgb(28 26 43 / 0.62);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, calc(var(--x) * 100%) calc(var(--y) * 100%), calc((var(--x) + var(--w)) * 100%) calc(var(--y) * 100%), calc((var(--x) + var(--w)) * 100%) calc((var(--y) + var(--h)) * 100%), calc(var(--x) * 100%) calc((var(--y) + var(--h)) * 100%), calc(var(--x) * 100%) calc(var(--y) * 100%)); }
+.lab .crop-box:focus-visible { outline: 3px solid var(--brand-yellow); }
+.lab .crop i { position: absolute; }
+.lab .crop i[data-grip='0,0'] { inset: 0; cursor: move;
+  background: linear-gradient(90deg, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.55) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgb(255 255 255 / 0.55) 0 calc(66.66% + 0.5px), transparent 0), linear-gradient(transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.55) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgb(255 255 255 / 0.55) 0 calc(66.66% + 0.5px), transparent 0); }
+.lab .crop i[data-grip='0,-1'] { inset: -14px 22px auto; height: 32px; cursor: ns-resize; }
+.lab .crop i[data-grip='0,1'] { inset: auto 22px -14px; height: 32px; cursor: ns-resize; }
+.lab .crop i[data-grip='-1,0'] { inset: 22px auto 22px -14px; width: 32px; cursor: ew-resize; }
+.lab .crop i[data-grip='1,0'] { inset: 22px -14px 22px auto; width: 32px; cursor: ew-resize; }
+.lab .crop i:nth-child(n + 6) { width: 48px; height: 48px; }
+.lab .crop i:nth-child(n + 6)::before { content: ''; position: absolute; width: 26px; height: 26px; border: solid var(--brand-yellow); }
+.lab .crop i[data-grip='-1,-1'] { left: -14px; top: -14px; cursor: nwse-resize; }
+.lab .crop i[data-grip='-1,-1']::before { left: 10px; top: 10px; border-width: 6px 0 0 6px; }
+.lab .crop i[data-grip='1,-1'] { right: -14px; top: -14px; cursor: nesw-resize; }
+.lab .crop i[data-grip='1,-1']::before { right: 10px; top: 10px; border-width: 6px 6px 0 0; }
+.lab .crop i[data-grip='-1,1'] { left: -14px; bottom: -14px; cursor: nesw-resize; }
+.lab .crop i[data-grip='-1,1']::before { left: 10px; bottom: 10px; border-width: 0 0 6px 6px; }
+.lab .crop i[data-grip='1,1'] { right: -14px; bottom: -14px; cursor: nwse-resize; }
+.lab .crop i[data-grip='1,1']::before { right: 10px; bottom: 10px; border-width: 0 6px 6px 0; }
+.lab.cropping :is(.line, .tag, .tally, .order) { visibility: hidden; }
+.lab.cropping .press { opacity: 0.25; pointer-events: none; }
+.lab .crop-size { grid-area: tally; align-self: end; z-index: 2; font: 800 clamp(70px, 8vw, 124px)/0.8 'Size', sans-serif; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab .crop-size b { font-weight: 800; }
+.lab .crop-size small { margin-left: 6px; font: 700 18px/1 system-ui, sans-serif; letter-spacing: 0; color: var(--soft); }
+.lab .crop-bar { grid-area: order; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 18px; padding-top: 16px; border-top: 3px solid var(--ink); }
+.lab .ratios { display: flex; flex-wrap: wrap; }
+.lab .ratios button { min-width: 44px; padding: 0 10px; font-size: 16px; }
+.lab .ratios [aria-pressed='true'] { background: var(--ink); color: #fff; }
+
+/* ---- 數字 ---- */
+.lab .tally { grid-area: tally; display: flex; align-items: flex-end; gap: 34px; padding-top: 14px; }
+.lab .sizes { display: flex; align-items: flex-end; font-family: 'Size', 'Arial Narrow', sans-serif; font-weight: 800; line-height: 0.8; white-space: nowrap; }
+.lab .was { font-size: clamp(34px, 3.6vw, 52px); color: var(--soft); }
+.lab .sizes svg { width: 52px; margin: 0 16px 4px; stroke-width: 4; color: var(--soft); }
+.lab .now { display: inline-block; font-size: clamp(110px, 12.4vw, 190px); letter-spacing: -0.01em; font-weight: 800; }
+.lab .now b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.lab .now small { font-size: 0.5em; letter-spacing: 0; margin-left: 0.16em; }
+.lab.broken .now { color: var(--brand-red); }
+.lab .verdict { flex: 1; min-width: 0; padding-bottom: 2px; }
+.lab .say { font-size: 19px; font-weight: 800; line-height: 1.45; text-wrap: balance; }
+.lab .say span { display: inline-block; }
+.lab.oops .say { width: fit-content; padding: 4px 10px; background: var(--ink); color: #fff; }
+.lab .fix { padding: 0 14px !important; margin-top: 8px; background: var(--brand-yellow) !important; line-height: 1.3; text-align: left; }
+.lab .fine { margin-top: 6px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; min-height: 1.7em; }
+.lab .fine span { display: inline-block; margin-right: 1em; }
+
+/* ---- 那一句話 ---- */
+.lab .order { grid-area: order; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 18px; padding-top: 16px; border-top: 3px solid var(--ink); }
+.lab .sentence { display: flex; flex-wrap: wrap; font-size: 19px; line-height: 44px; }
+.lab .sentence > span { position: relative; white-space: nowrap; }
+.lab .sentence i { font-style: normal; }
+.lab .word { position: relative; display: inline-flex; align-items: center; height: 44px; margin: 0 5px; font-weight: 900; cursor: pointer; }
+.lab .word :is(b, input) { height: 34px; padding: 0 6px; border: 0; border-bottom: 4px solid var(--ink); border-radius: 0; background: none; font-size: 21px; font-weight: 900; line-height: 32px; text-align: center; }
+.lab .word input { width: calc(attr(size type(<number>), 4) * 1ch + 22px); min-width: 62px; font-variant-numeric: tabular-nums; }
+.lab .word input::placeholder { color: #a5a3b2; }
+.lab .word b { padding-right: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%231c1a2b' d='M1 3h10L6 10z'/%3E%3C/svg%3E") no-repeat right 6px center / 11px; }
+.lab .word select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.lab .word:focus-within :is(b, input) { background-color: var(--brand-yellow); }
+.lab .word:has(select:focus-visible) b { outline: 3px solid var(--ink); outline-offset: 3px; }
+.lab .word input:focus-visible { outline: none; }
+.lab .chips { position: absolute; z-index: 5; left: 50%; bottom: 100%; display: none; min-width: 132px; translate: -50% 0; background: #fff; box-shadow: 0 0 0 3px var(--ink), 9px 11px 0 3px rgb(28 26 43 / 0.16); }
+.lab .chips.open { display: grid; }
+.lab .chips button:focus-visible { background: var(--brand-yellow); outline: none; }
+.lab .chips button { padding: 0 16px; font-size: 16px; line-height: 44px; text-align: left; }
+
+.lab .acts { display: flex; align-items: center; gap: 10px; }
+.lab .go { min-width: 148px; min-height: 56px; padding: 0 26px; background: var(--ink); color: #fff; font-size: 20px; font-weight: 900; }
+.lab .go:active:not(:disabled) { translate: 0 2px; }
+.lab .go:disabled { background: var(--hair); color: var(--soft); cursor: default; }
+.lab .soft { padding: 0 14px; font-size: 16px; }
+.lab .acts :is(.more, .share) { min-height: 56px; padding: 0 16px; box-shadow: inset 0 0 0 3px var(--ink); font-size: 17px; }
+.lab .hint { order: -1; font-size: 15px; color: var(--soft); }
+@media (max-width: 1150px) { .lab .hint { display: none; } }
+
+/* 直的照片：照片往下多佔一列，數字搬到它右邊的空位 */
+@media (min-width: 821px) {
+  .lab.tall { grid-template: 'view tally press' minmax(0, 1fr) 'order order press' auto 'belt belt belt' auto 'secrets secrets secrets' auto / minmax(0, 1fr) auto clamp(290px, 29vw, 440px); }
+  .lab.tall .tally { display: grid; align-content: end; justify-items: start; gap: 18px; width: clamp(250px, 23vw, 340px); padding-bottom: 6px; }
+  .lab.tall .sizes { display: grid; }
+  .lab.tall .sizes svg { width: 44px; margin: 22px 0 22px 14px; rotate: 90deg; }
+  .lab.tall .now { font-size: clamp(100px, 10.4vw, 160px); }
+  .lab.tall .crop-size { width: clamp(250px, 23vw, 340px); font-size: clamp(50px, 4.5vw, 70px); padding-bottom: 6px; }
+}
+
+/* ---- 夾子 ---- */
+.lab .press { grid-area: press; position: relative; min-height: 0; }
+.lab .press canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; transition: opacity 0.2s; }
+.lab .press.pulled canvas:active { cursor: grabbing; }
+.lab .press canvas:focus-visible { outline-offset: -3px; }
+.lab .mute { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; }
+.lab .mute svg { width: 24px; }
+.lab .mute[aria-pressed='true'] .on, .lab .mute:not([aria-pressed='true']) .off { display: none; }
+
+/* ---- 輸送帶 ---- */
+.lab .belt { grid-area: belt; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 26px; margin-top: 18px; }
+.lab.batch { height: max(700px, calc(100svh - var(--shell-bar-h))); padding-bottom: 12px; }
+.lab.batch .now { font-size: clamp(88px, 9.4vw, 160px); }
+.lab .run { position: relative; display: flex; align-items: flex-end; gap: 22px; height: 150px; padding: 0 40px 46px 200px; overflow: auto hidden; scrollbar-width: none; background: repeating-linear-gradient(90deg, #6d6a80 0 3px, var(--ink) 0 22px) 0 calc(100% - 36px) / 22px 16px repeat-x local; }
+.lab .run::-webkit-scrollbar { display: none; }
+.lab .run::after { content: ''; flex: 0 0 60%; }
+.lab .run li { position: relative; flex: none; }
+.lab .piece { display: grid; justify-items: center; }
+.lab .piece canvas { max-width: 112px; height: 72px; object-fit: contain; object-position: bottom; background: var(--hair); transform-origin: 50% 100%; outline: 3px solid #fff; box-shadow: 0 0 0 4px rgb(28 26 43 / 0.25); }
+.lab .run li[data-current] .piece canvas { box-shadow: 0 0 0 6px var(--brand-yellow); }
+.lab .piece b { position: absolute; bottom: -41px; font-size: 13px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab .run li:not([data-done]) .piece { opacity: 0.55; }
+.lab .run li[data-done='bad'] b { color: var(--brand-red); }
+.lab .away { position: absolute; right: -18px; bottom: -57px; width: 44px; height: 44px; opacity: 0; }
+.lab .away svg { width: 14px; padding: 0; margin: auto; stroke-width: 3.4; }
+.lab .run li:hover .away, .lab .away:focus-visible { opacity: 1; }
+.lab .head { position: absolute; z-index: 2; left: 204px; top: -14px; width: 88px; pointer-events: none; }
+.lab .head i { display: block; height: 34px; background: linear-gradient(#c3c7d0, #c3c7d0) 50% 0 / 20px 26px no-repeat, linear-gradient(#5d6170, #5d6170) 0 100% / 100% 10px no-repeat; }
+.lab .head { transition: translate 0.4s; }
+.lab .belt.done .head { translate: 0 -200%; opacity: 0; }
+.lab .head::before { content: ''; position: absolute; left: 22px; top: -8px; width: 44px; height: 20px; background: var(--brand-red); box-shadow: 4px 4px 0 #8f1d10; z-index: 1; }
+.lab .crate { display: grid; grid-template-columns: auto auto auto; align-items: center; align-content: end; gap: 6px 14px; padding-bottom: 8px; }
+.lab .crate svg { width: 84px; stroke: none; grid-row: span 2; transform-origin: 50% 100%; }
+.lab .load { grid-column: 2 / -1; font-size: 16px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.lab .crate .go { min-height: 48px; min-width: 0; font-size: 18px; }
+
+.lab .secrets { grid-area: secrets; margin-top: 14px; font-size: 15px; line-height: 1.6; color: var(--soft); text-wrap: pretty; }
+
+/* ---- 拖進來 ---- */
+.lab .drop-here { position: absolute; inset: 10px; z-index: 20; display: grid; place-items: center; border: 5px dashed var(--ink); background: rgb(255 255 255 / 0.82); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.lab .drop-here b { padding: 6px 22px; background: var(--brand-yellow); font-size: clamp(26px, 4vw, 52px); font-weight: 900; }
+.lab.dragging .drop-here { opacity: 1; }
+.lab.dragging .press { z-index: 21; }
+.lab .noscript { position: absolute; inset: auto 0 0; padding: 10px; background: var(--brand-yellow); text-align: center; }
+
+/* 觸控螢幕按過之後 :hover 會黏著不放，所以只給滑鼠 */
+@media (hover: hover) {
+  .lab .tabs button:hover { background: var(--brand-yellow); }
+  .lab .ratios button:not([aria-pressed='true']):hover { background: var(--brand-yellow); }
+  .lab .fix:hover { background: var(--ink) !important; color: #fff; }
+  .lab .word:hover :is(b, input) { background-color: var(--brand-yellow); }
+  .lab .chips button:hover { background: var(--brand-yellow); }
+  .lab .go:hover:not(:disabled) { background: var(--brand-yellow); color: var(--ink); }
+  .lab .soft:hover { background: var(--brand-yellow); }
+  .lab .mute:hover { background: var(--brand-yellow); }
+}
+
+/* ---- 手機：照片在上，夾子躺到拇指的位置 ---- */
+@media (max-width: 820px) {
+  .lab { grid-template: 'view' minmax(250px, 1fr) 'tally' auto 'press' clamp(170px, 25svh, 226px) 'order' auto 'belt' auto 'secrets' auto / minmax(0, 1fr); gap: 0; height: auto; min-height: calc(100svh - var(--shell-bar-h)); padding: 10px 0 18px; }
+  .lab.batch { height: auto; }
+  .lab .view { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .lab .compare { contain: size; width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; overflow: clip; overflow-clip-margin: 12px; }
+  .lab .frame { clip-path: none; overflow: clip; }
+  .lab .line { top: 0; bottom: 0; }
+  .lab .tabs { position: static; grid-template-columns: repeat(4, 1fr); gap: 0; width: 100%; }
+  .lab .tabs button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 6px; padding: 0; font-size: 14px; }
+  .lab .tabs svg { width: 19px; height: 19px; }
+  /* 直的照片：四個按鈕搬到旁邊的空位，照片才拿得到高度 */
+  .lab.tall .view { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 76px; padding: 0 8px 8px 16px; }
+  .lab.tall .tabs { grid-template-columns: 1fr; align-content: start; gap: 6px; }
+  .lab.tall .tabs button { grid-auto-flow: row; gap: 3px; min-height: 52px; font-size: 13px; }
+  .lab.tall .tabs svg { width: 22px; height: 22px; }
+  .lab .tally { display: block; padding: 8px 16px 0; }
+  .lab .sizes { justify-content: space-between; }
+  .lab .was { font-size: 34px; }
+  .lab .sizes svg { width: 44px; margin: 0 auto 2px 12px; }
+  .lab .now, .lab.batch .now { font-size: clamp(76px, 23.5vw, 92px); }
+  .lab.demo .tag-l::after { content: '（範例）'; }
+  .lab .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 70px; margin-top: 10px; }
+  .lab .say { font-size: 17px; }
+  .lab .fix { margin: 0; }
+  .lab .fine { order: -1; width: 100%; margin: 0; font-size: 13px; min-height: 0; }
+  .lab .press { margin: 4px 0; }
+  .lab .mute { right: 6px; top: auto; bottom: 0; }
+  .lab .order { margin: 0 16px; padding-top: 8px; gap: 8px; }
+  .lab .sentence { font-size: 15px; }
+  .lab .px { display: none; }
+  .lab .word { margin: 0 2px; }
+  .lab .word:is(.pick, :has([data-edge])) { margin-right: -2px; }
+  .lab .word :is(b, input) { padding: 0 3px; font-size: 17px; } /* 小於 16px 的話 iPhone 一點就會放大整頁 */
+  .lab .word b { padding-right: 18px; background-position-x: right 3px; }
+  .lab .word input { width: calc(attr(size type(<number>), 4) * 1ch + 10px); min-width: 46px; }
+  .lab .acts { width: 100%; }
+  .lab .acts .go { flex: 1; }
+  /* 裁的時候把夾子收起來，照片才夠大、手指才對得準 */
+  .lab.cropping { grid-template-rows: minmax(250px, 1fr) auto 0 auto auto auto; }
+  .lab.cropping :is(.press, .tally) { display: none; }
+  .lab .crop-size { padding: 18px 16px 0; font-size: 56px; }
+  .lab .crop-bar { margin: 14px 16px 0; padding-top: 8px; gap: 8px; }
+  .lab .ratios { width: 100%; justify-content: space-between; }
+  .lab .ratios button { padding: 0 5px; font-size: 15px; }
+  .lab .belt { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 30px 0 0; }
+  .lab .run { padding-left: 110px; padding-right: 20px; }
+  .lab .head { left: 114px; }
+  .lab .crate { padding: 0 16px; justify-content: start; }
+  .lab .secrets { margin: 14px 16px 0; font-size: 14px; }
+  .lab .away { opacity: 1; }
+}
+/* iPhone SE 這種矮的：什麼都小一號，第一個畫面就按得到「選你的圖」 */
+@media (max-width: 820px) and (max-height: 700px) {
+  .lab { grid-template-rows: minmax(190px, 1fr) auto 138px auto auto auto; padding-bottom: 10px; }
+  .lab.tall { grid-template-rows: minmax(224px, 1fr) auto 138px auto auto auto; }
+  .lab.tall .tabs { gap: 0; }
+  .lab .now, .lab.batch .now { font-size: 70px; }
+  .lab .was { font-size: 28px; }
+  .lab .tally { padding-top: 2px; }
+  .lab .verdict { min-height: 58px; margin-top: 6px; }
+  .lab .order { padding-top: 2px; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab .busy span { animation: none; background-position: 0 0; }
+}
