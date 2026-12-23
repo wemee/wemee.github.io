@@ -1,119 +1,564 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import '@/styles/game-common.css';
+import { readFileSync } from 'node:fs';
+import SiteShell from '@/layouts/SiteShell.astro';
+
+/** 只載畫面上真的會出現的字：從這件作品的程式碼裡把字串撿出來，改了文案也不會漏字 */
+const sources = {
+  ...import.meta.glob('/src/lib/games/stairs/**/*.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('/src/lib/games/StairsGame.ts', { query: '?raw', import: 'default', eager: true }),
+  // import.meta.glob 不會收自己這一頁
+  page: readFileSync('src/pages/game/stairs.astro', 'utf8'),
+} as Record<string, string>;
+const words = Object.entries(sources)
+  .filter(([path]) => !path.endsWith('.test.ts'))
+  .map(([, code]) => code.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''))
+  .join('');
+const glyphs = [...new Set([...words].filter((c) => /[\u3000-\u9fff\uff00-\uffef←-↓・]/.test(c)))].sort().join('') + '0123456789ABCFIM.% -?';
+const fonts = `https://fonts.googleapis.com/css2?family=Iansui&family=Noto+Sans+TC:wght@900&display=swap&text=${encodeURIComponent(glyphs)}`;
+
+const rows = [
+  ['model', '強化學習 AI', '練了 507,904 步'],
+  ['rules', '寫死規則的 AI', '每一步往前想 90 格'],
+  ['random', '亂按', '左、右、不動，隨便抽'],
+  ['still', '沒有人在按', '站在原地'],
+];
 ---
-<BaseLayout
-  title="下樓梯遊戲"
-  description="經典反應遊戲「下樓梯」，挑戰你的反應極限！是男人就下 100 層。支援觸控、鍵盤、規則 AI 與強化學習 AI 自動遊玩模式。"
-  currentPage="game"
+<SiteShell
+  title="下樓梯"
+  description="垃圾車來了，拎著垃圾從頂樓往下衝。踩空就是下樓，別讓天花板的碎玻璃碰到頭。一樓車剛開走，再下去是地下夜市、海底、外太空，垃圾車在十八樓等你。"
+  workId="stairs"
+  bar="overlay"
+  bodyClass="p-stairs"
 >
-  <!-- 載入 TensorFlow.js for RL AI -->
-  <script is:inline src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-  <div class="w-full px-4 mt-6">
-    <div class="flex justify-center">
-      <div class="inline-block">
-        <div class="game-container">
-          <canvas id="gameCanvas" width="400" height="600"></canvas>
-          <div class="game-overlay" id="startScreen">
-            <h2>🏃 下樓梯</h2>
-            <p>不要掉出去，也別被頂到頂部！</p>
-            <button class="px-6 py-3 text-lg rounded bg-accent-green hover:bg-accent-green/80 text-base-50 font-medium transition" id="startBtn">開始遊戲</button>
-            <button class="px-6 py-3 text-lg rounded bg-accent-yellow hover:bg-accent-yellow/80 text-base-900 font-medium transition mt-2" id="aiStartBtn">🤖 規則 AI</button>
-            <button class="px-6 py-3 text-lg rounded bg-accent-cyan hover:bg-accent-cyan/80 text-base-50 font-medium transition mt-2" id="rlAiStartBtn">🧠 強化學習 AI</button>
-            <div class="controls-info mt-3">
-              <small>← → 或 A D 移動 | 空白鍵暫停</small>
-            </div>
-            <div id="rlAiLoadingInfo" class="mt-2 hidden">
-              <small class="text-accent-cyan">🧠 正在載入 RL 模型...</small>
-            </div>
-          </div>
-          <div class="game-overlay hidden" id="gameOverScreen">
-            <h2>💀 遊戲結束</h2>
-            <p>分數: <span id="finalScore">0</span></p>
-            <p>最高分: <span id="highScore">0</span></p>
-            <button class="px-6 py-3 text-lg rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition" id="restartBtn">再玩一次</button>
-          </div>
-          <div class="game-overlay hidden" id="pauseScreen">
-            <h2>⏸️ 暫停</h2>
-            <p>按空白鍵繼續</p>
-          </div>
-          <div class="score-display">
-            <span id="aiIndicator" class="hidden">🤖 </span>
-            <span id="scoreDisplay">0</span>
-          </div>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={fonts} />
+  </Fragment>
+
+  <div data-stairs>
+    <section class="stage" data-stage data-state="demo" aria-label="遊戲">
+      <h1 class="sr">下樓梯</h1>
+      <div class="view" data-view></div>
+
+      <div class="call" data-call>
+        <button type="button" class="go" data-start>
+          <small>垃圾車來了，張太太先走了</small>
+          <strong>換你倒垃圾<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 2v20M3 14l9 10 9-10" /></svg></strong>
+          <span class="keys"><kbd>←</kbd><kbd>→</kbd>左右走，踩空就是下樓</span>
+          <span class="touch">按住左邊或右邊走，踩空就是下樓</span>
+        </button>
+        <a href="#ai">看 AI 自己練出來的下樓梯</a>
+      </div>
+
+      <div class="held" data-held hidden>
+        <strong>垃圾先放門口</strong>
+        <button type="button" data-resume>繼續跑</button>
+      </div>
+
+      <div class="card" data-card hidden role="dialog" aria-label="結果">
+        <p class="notice"><span class="lost">拾獲公告</span><span class="done">垃圾清運收據</span><small class="done" data-serial></small></p>
+        {/* 有倒掉的那一張：垃圾車、金額欄寫「倒掉了」、蓋章 */}
+        <div class="paid done">
+          <svg viewBox="0 0 340 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <rect width="340" height="112" fill="#7d1a1c" />
+            <path d="M0 112V74Q12 66 18 40Q30 58 34 78Q44 62 46 30Q62 52 66 80Q76 66 82 48Q92 62 98 84L112 112ZM236 112L250 82Q258 70 262 46Q276 62 280 84Q290 60 292 28Q308 52 312 80Q322 66 326 50Q336 62 340 74V112Z" fill="#f0761f" />
+            <path d="M0 112V94Q10 88 16 70Q26 84 30 98Q42 84 44 64Q56 82 60 100Q72 90 78 78L92 112ZM250 112L262 96Q270 84 274 72Q284 88 288 100Q298 84 302 62Q314 84 318 98Q330 88 340 90V112Z" fill="#ffb63d" />
+            <path d="M0 105H340V112H0Z" fill="#2a0f1c" />
+            <path d="M30 62C48 14 82 8 104 34" fill="none" stroke="#fffbe9" stroke-width="2.6" stroke-dasharray="2 7" stroke-linecap="round" />
+            <g stroke="#1d1829" stroke-width="3" stroke-linejoin="round">
+              <path d="M122 32H226V94H122Z" fill="#f2b81d" />
+              <path d="M122 34L100 44V88H122Z" fill="#c98f12" />
+              <path d="M226 42H252Q262 42 266 54L274 72V94H226Z" fill="#fffbe9" />
+              <path d="M234 50H252Q257 50 260 58L265 70H234Z" fill="#35506e" />
+              <path d="M200 32V22L214 16V32Z" fill="#d9d3c4" />
+              <path d="M100 62C93 44 97 40 102 36L99 30L105 32L111 29L109 36C116 40 118 46 112 60Z" transform="rotate(-24 105 46)" fill="#ff9db5" />
+            </g>
+            <path d="M124 76H225V83H124ZM227 84H273V90H227Z" fill="#23754b" />
+            <g fill="#1d1829"><circle cx="146" cy="96" r="12" /><circle cx="174" cy="96" r="12" /><circle cx="250" cy="96" r="12" /></g>
+            <g fill="#aab1b8"><circle cx="146" cy="96" r="4.6" /><circle cx="174" cy="96" r="4.6" /><circle cx="250" cy="96" r="4.6" /></g>
+            <text x="174" y="62" text-anchor="middle" font-size="18" font-weight="900" fill="#1d1829">垃圾不落地</text>
+          </svg>
+          <p><b>倒掉了</b><span>粉紅色一包，十八樓代收</span></p>
+          <span class="stamp" aria-hidden="true"><small>十八樓管委會</small>收訖</span>
+        </div>
+        <div class="what lost">
+          <svg viewBox="0 0 120 76" aria-hidden="true">
+            <path d="M14 58C4 46 12 34 30 36L82 40C104 40 116 50 110 60C104 70 88 68 70 67L30 66C22 66 18 63 14 58Z" fill="#fff" stroke="#1d1829" stroke-width="5" />
+            <path d="M34 63L94 65" stroke="#c9d3df" stroke-width="4" stroke-linecap="round" />
+            <path d="M56 42C62 14 84 6 104 48" fill="none" stroke="#1d1829" stroke-width="19" stroke-linecap="round" />
+            <path d="M56 42C62 14 84 6 104 48" fill="none" stroke="#2f6fd0" stroke-width="10" stroke-linecap="round" />
+          </svg>
+          <p><b data-where>B7</b><span>撿到藍白拖一隻<br /><i data-place></i></span></p>
+        </div>
+        <dl>
+          <div><dt><span class="lost">失主</span><span class="done">倒的人</span></dt><dd><span data-owner></span> 頂樓</dd></div>
+          <div><dt><span class="lost">怎麼掉的</span><span class="done">後來</span></dt><dd><span data-why></span>，<span class="nb" data-when></span></dd></div>
+          <div><dt><span class="lost">垃圾</span><span class="done">還跑到</span></dt><dd data-trash></dd></div>
+          <div><dt>好險</dt><dd data-close></dd></div>
+          <div><dt>張太太</dt><dd data-chang></dd></div>
+          <div class="top"><dt>你最深</dt><dd data-best></dd></div>
+        </dl>
+        <button type="button" class="again" data-again>換一棟再跑<kbd>空白鍵</kbd></button>
+        <div class="more">
+          <button type="button" data-same>同一棟再跑</button>
+          <button type="button" data-share>分享門牌</button>
         </div>
       </div>
-    </div>
+
+      <div class="phone">
+        <p class="led"><b data-led>頂樓</b><span data-clock>0 秒</span></p>
+        <div class="bells" data-bells role="img" aria-label="體力 10，滿的是 10">{Array.from({ length: 10 }, () => <i class="on"></i>)}</div>
+        <button type="button" class="mute" data-mute aria-label="靜音">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="horn" d="M4 9.5v5h3.6L13 19V5L7.6 9.5Z" /><path class="wave" d="M16 9q2.4 3 0 6M18.6 6.6q4.4 5.4 0 10.8" /><path class="off" d="M16.4 9.4l5.2 5.2M21.6 9.4l-5.2 5.2" /></svg>
+        </button>
+        <button type="button" class="pause" data-pause aria-label="暫停" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M8 5.5v13M16 5.5v13" /><path class="tri" d="M8 5l11 7-11 7Z" /></svg>
+        </button>
+      </div>
+      <div class="pad" aria-hidden="true">
+        <span class="l"><svg viewBox="0 0 40 40"><path d="M26 7L11 20l15 13Z" /></svg></span>
+        <span class="r"><svg viewBox="0 0 40 40"><path d="M14 7l15 13-15 13Z" /></svg></span>
+      </div>
+    </section>
+
+    <section class="office" id="ai" data-monitors>
+      <h2>哪一台是練了<span class="nb">五十萬步</span>的 AI？</h2>
+      <p class="lead">管理室的監視器。四台跑的都是舊版規則：一台是強化學習練出來的，一台照寫死的規則走，一台亂按，一台根本沒人在按。點你覺得是 AI 的那台。</p>
+      <div class="wall">
+        {[0, 1, 2, 3].map((i) => (
+          <button type="button" data-monitor aria-label={`${i + 1} 號監視器`}>
+            <span class="glass" data-screen></span>
+            <span class="tape" data-label>{i + 1} 號</span>
+          </button>
+        ))}
+      </div>
+      <p class="verdict" data-verdict aria-live="polite"></p>
+
+      <div class="table" data-table hidden>
+        <p class="count">現在當場各跑 100 局，已經跑了 <b data-count>0</b> 局。一條線是一局，粗的是中位數。</p>
+        {rows.map(([kind, name, note]) => (
+          <div class="row" data-row={kind}>
+            <p><b>{name}</b><span>{note}</span></p>
+            <div class="lines"><span data-lines></span><i class="middle" data-middle></i></div>
+            <output data-value>－</output>
+          </div>
+        ))}
+        <p class="axis"><span>0 秒</span><span>5 秒</span><span>10 秒以上</span></p>
+        <div class="so">
+          <p>花了 7 分 26 秒練的，走起來跟亂按差不多。它看得到的東西和拿到的獎勵都是我給的，所以這筆帳算我的。</p>
+          <p>規則 AI 每一步都先往前想 90 格，不用練，活得最久。</p>
+        </div>
+      </div>
+      <p class="read">
+        怎麼練的、怎麼失敗的：<a href="/blog/stairs-ai-failure/">規則 AI 的失敗實驗</a><a href="/blog/stairs-rl-success/">強化學習的架構與訓練</a>
+      </p>
+      <p class="old" data-old hidden>你在舊版的最高分 <b data-old-score></b> 分還在。算法不一樣，換算不成樓層，先幫你收著。</p>
+    </section>
   </div>
-</BaseLayout>
+</SiteShell>
 
 <script>
-  import { StairsGame } from '@/lib/games/StairsGame';
-  import { StairsWeightsAgent } from '@/lib/ai/agents/StairsWeightsAgent';
-
-  // RL AI 支援
-  let rlAgent: StairsWeightsAgent | null = null;
-  let game: StairsGame | null = null;
-
-  // 載入 RL AI
-  const loadRLAgent = async () => {
-    const loadingInfo = document.getElementById('rlAiLoadingInfo');
-    const rlAiBtn = document.getElementById('rlAiStartBtn') as HTMLButtonElement;
-
-    if (rlAgent) return; // 已載入
-
-    try {
-      loadingInfo?.classList.remove('hidden');
-      rlAiBtn.disabled = true;
-      rlAiBtn.textContent = '🧠 載入中...';
-
-      rlAgent = new StairsWeightsAgent({
-        weightsPath: '/models/stairs/model_weights.json',
-        deterministic: true
-      });
-
-      await rlAgent.load();
-
-      rlAiBtn.textContent = '🧠 強化學習 AI';
-      rlAiBtn.disabled = false;
-      loadingInfo?.classList.add('hidden');
-
-      console.log('✅ RL AI loaded successfully');
-
-      // 銷毀舊的遊戲實例（停止遊戲循環）
-      if (game) {
-        game.destroy();
-        console.log('🧹 Old game instance destroyed');
-      }
-
-      // 重新創建遊戲實例，這次傳入 RL agent
-      game = new StairsGame(rlAgent);
-
-      return true;
-    } catch (error) {
-      console.error('❌ Failed to load RL AI:', error);
-      rlAiBtn.textContent = '🧠 載入失敗';
-      loadingInfo!.innerHTML = '<small class="text-accent-red">載入失敗，請檢查控制台</small>';
-      return false;
-    }
-  };
-
-  // RL AI 按鈕事件
-  document.getElementById('rlAiStartBtn')?.addEventListener('click', async () => {
-    if (!rlAgent) {
-      const loaded = await loadRLAgent();
-      if (!loaded) return;
-    }
-
-    if (rlAgent && game) {
-      // 開始 RL AI 模式
-      game.startGame('rl');
-    }
-  });
-
-  // 初始化遊戲（沒有 RL agent）
-  game = new StairsGame();
-
-  // 預載 RL AI (可選 - 取消註解以提前載入模型)
-  // setTimeout(() => loadRLAgent().catch(console.error), 1000);
+  import { mountStairs } from '@/lib/games/stairs/page';
+  mountStairs(document.querySelector<HTMLElement>('[data-stairs]')!);
 </script>
+
+<style is:global>
+  body.p-stairs {
+    /* 這一頁載的 Noto Sans TC 只有最粗的那一種，內文留給系統字體 */
+    --shell-sans: 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', system-ui, sans-serif;
+    --shell-bg: #efe3ca;
+    --shell-ink: #1d1829;
+    --shell-foot-bg: #1d1829;
+  }
+</style>
+
+<style>
+  [data-stairs] {
+    --ink: #1d1829;
+    --paper: #fffbe9;
+    --red: #d42a18;
+    --yellow: #ffc61a;
+    --amber: #ffb52e;
+    --hand: 'Iansui', 'BiauKai', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --sign: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    color: var(--ink);
+  }
+  [hidden] { display: none !important; }
+  button { margin: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
+
+  /* ── 遊戲 ── */
+  .stage {
+    --panel: 0px;
+    position: relative;
+    height: 100svh;
+    min-height: 460px;
+    overflow: hidden;
+    background: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: pan-y;
+  }
+  .stage[data-state='play'], .stage[data-state='rewind'], .stage[data-state='falling'] { touch-action: none; }
+  .stage[data-state='demo'] { cursor: pointer; }
+  .view { position: absolute; inset: 0 0 var(--panel); }
+  .stage :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 9px #fff; }
+
+  /* 換你倒垃圾：用兩條鐵鍊吊在樓梯間裡的牌子 */
+  .call {
+    z-index: 2;
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--panel) + clamp(10px, 2svh, 24px));
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    width: min(348px, 100% - 40px);
+    transform: translateX(-50%);
+  }
+  .go {
+    position: relative;
+    width: 100%;
+    padding: 13px 18px 15px;
+    border: 4px solid var(--ink);
+    background: var(--yellow);
+    box-shadow: 0 7px 0 var(--ink);
+    line-height: 1.3;
+    transition: translate 0.08s, box-shadow 0.08s;
+  }
+  .go::before, .go::after {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    width: 8px;
+    height: 46px;
+    background: radial-gradient(ellipse 2.2px 5px at 50% 50%, transparent 45%, var(--ink) 50% 95%, transparent) 0 0 / 8px 11.5px;
+  }
+  .go::before { left: 26px; }
+  .go::after { right: 26px; }
+  .go:hover { background: #ffd54d; }
+  .go:active { translate: 0 5px; box-shadow: 0 2px 0 var(--ink); }
+  .go small { display: block; font: 900 15px/1.3 var(--sign); }
+  .go strong { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 1px 0 7px; font: 900 40px/1.25 var(--sign); color: #b81f10; }
+  .go svg { width: 27px; height: 32px; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: square; animation: down 1s steps(2, jump-none) infinite; }
+  .go .keys, .go .touch { font: 900 15px/1.3 var(--sign); }
+  .go .touch { display: none; }
+  .go kbd { display: inline-grid; place-items: center; width: 26px; height: 24px; margin-right: 5px; border: 2px solid var(--ink); background: var(--paper); font: 700 15px/1 var(--shell-sans); }
+  .call a { padding: 11px 14px; background: var(--ink); color: var(--paper); font-size: 15px; line-height: 22px; text-decoration: none; }
+  .call a:hover { background: var(--paper); color: var(--ink); }
+  @keyframes down { from { translate: 0 -3px; } to { translate: 0 4px; } }
+
+  .held {
+    position: absolute;
+    left: 50%;
+    top: 38%;
+    display: grid;
+    gap: 14px;
+    justify-items: center;
+    padding: 20px 26px 22px;
+    border: 4px solid var(--ink);
+    background: var(--paper);
+    transform: translateX(-50%) rotate(-1.5deg);
+  }
+  .held strong { font: 400 27px/1.2 var(--hand); white-space: nowrap; }
+  .held button { min-height: 48px; padding: 0 26px; border: 3px solid var(--ink); background: var(--yellow); font-weight: 900; font-size: 18px; }
+
+  /* 門口的對講機 */
+  .phone {
+    position: absolute;
+    left: 22px;
+    bottom: 22px;
+    display: grid;
+    grid-template: 'led led led' auto 'bells mute pause' auto / 1fr 46px 46px;
+    gap: 10px 8px;
+    width: 274px;
+    padding: 14px;
+    border: 4px solid var(--ink);
+    background:
+      radial-gradient(circle at 9px 9px, #5f6a6c 2.6px, transparent 3.2px),
+      radial-gradient(circle at calc(100% - 9px) 9px, #5f6a6c 2.6px, transparent 3.2px),
+      radial-gradient(circle at 9px calc(100% - 9px), #5f6a6c 2.6px, transparent 3.2px),
+      radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #5f6a6c 2.6px, transparent 3.2px),
+      repeating-linear-gradient(90deg, transparent 0 2px, rgb(255 255 255 / 0.12) 2px 3px),
+      linear-gradient(160deg, #dfe4e3, #a9b2b3 55%, #c9d0cf);
+  }
+  .led {
+    grid-area: led;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 7px 13px 8px;
+    background: #17120f;
+    color: var(--amber);
+    line-height: 1;
+  }
+  .led b { font: 900 44px/1 var(--sign); letter-spacing: 0.02em; }
+  .led span { font: 700 20px/1 var(--sign); font-variant-numeric: tabular-nums; }
+  .bells { grid-area: bells; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; align-content: center; justify-items: center; }
+  .bells i { width: 19px; height: 19px; border: 3px solid var(--ink); border-radius: 50%; background: #69605c; }
+  .bells .on { background: radial-gradient(circle at 40% 34%, #fff7d0 8%, var(--amber) 48%, #ef7d14); }
+  .bells.hit { animation: hit 0.34s; }
+  .bells.up .on { animation: up 0.3s; }
+  @keyframes hit { 20% { translate: -5px 1px; } 45% { translate: 5px -1px; } 70% { translate: -3px 0; } }
+  @keyframes up { 40% { scale: 1.32; } }
+  .phone button { display: grid; place-items: center; width: 46px; height: 46px; border: 3px solid var(--ink); background: #2c2732; color: #f4f1e6; }
+  .phone button:hover:not(:disabled) { background: var(--yellow); color: var(--ink); }
+  .phone button:disabled { color: #8f8896; cursor: default; }
+  .phone svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .phone .horn, .phone .tri { fill: currentColor; }
+  .mute { grid-area: mute; }
+  .mute .off, .mute[aria-pressed='true'] .wave, .pause .tri, .pause[aria-pressed='true'] .bars { display: none; }
+  .mute[aria-pressed='true'] .off, .pause[aria-pressed='true'] .tri { display: block; }
+  .mute[aria-pressed='true'] { background: #a92618; }
+  .pause { grid-area: pause; }
+  .pad { display: none; }
+  .stage[data-state='demo'] .pad { visibility: hidden; }
+  /* 電梯那種圓鈕。整個半邊都按得到，不用瞄準 */
+  .pad span { display: grid; place-items: center; }
+  .pad svg {
+    border: 5px solid var(--ink);
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #fffdf2, #e6dfcb);
+    box-shadow: 0 5px 0 var(--ink), 0 0 0 5px #8f9a9b;
+    fill: var(--ink);
+    stroke: var(--ink);
+    stroke-width: 3;
+    transition: translate 0.05s;
+  }
+  .stage[data-dir='-1'] .l svg, .stage[data-dir='1'] .r svg {
+    translate: 0 4px;
+    background: radial-gradient(circle at 50% 42%, #fff4c4, var(--amber) 70%);
+    box-shadow: 0 1px 0 var(--ink), 0 0 0 5px #8f9a9b, 0 0 26px 8px rgb(255 181 46 / 0.75);
+  }
+  @media (pointer: coarse) {
+    .go .keys, .again kbd { display: none; }
+    .go .touch { display: block; }
+  }
+
+  /* 拾獲公告：貼在牆上的紙 */
+  .card {
+    z-index: 3;
+    position: absolute;
+    left: 50%;
+    top: calc(var(--shell-bar-h) + (100% - var(--shell-bar-h) - var(--panel)) / 2);
+    width: min(390px, 100% - 28px);
+    max-height: calc(100% - var(--shell-bar-h) - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px 22px 20px;
+    border: 4px solid var(--ink);
+    background: var(--paper);
+    transform: translate(-50%, -50%) rotate(-0.8deg);
+    animation: paste 0.32s cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  @keyframes paste { from { opacity: 0; transform: translate(-50%, -44%) rotate(5deg) scale(1.12); } }
+  .notice { margin: -16px -22px 12px; padding: 7px 22px; background: var(--red); color: #fff; font: 900 21px/1.3 var(--sign); letter-spacing: 0.42em; }
+  .what { display: flex; align-items: center; gap: 14px; }
+  .what svg { flex: none; width: 104px; rotate: -9deg; }
+  .what p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; font: 400 19px/1.35 var(--hand); }
+  .what b { flex-basis: 100%; font: 900 54px/1.05 var(--sign); color: var(--red); }
+  .what i { font-style: normal; }
+  dl { margin: 12px 0 16px; font-size: 16px; line-height: 1.45; }
+  dl div { display: grid; grid-template-columns: 5.2em 1fr; padding: 5px 0; border-top: 1.5px dashed #b9ad93; }
+  dt { font-weight: 700; }
+  dd { font-family: var(--hand); font-size: 18px; line-height: 1.35; }
+  .record .top { background: var(--yellow); border-top-color: transparent; box-shadow: 0 0 0 5px var(--yellow); }
+  .nb { white-space: nowrap; }
+
+  /* 倒掉了的那一張：綠色收據，不是紅色公告 */
+  .card:not(.delivered) .done, .delivered .lost { display: none; }
+  .delivered { background: #f3f8e4; }
+  .delivered::before { content: ''; position: absolute; inset: 5px; border: 2px solid #23754b; pointer-events: none; }
+  .delivered .notice { display: flex; align-items: baseline; justify-content: space-between; background: #1f6b44; letter-spacing: 0.2em; }
+  .notice small { font: 700 15px/1.3 var(--sign); letter-spacing: 0.06em; }
+  .paid { position: relative; margin: -12px -22px 0; }
+  .paid svg { display: block; width: 100%; border-bottom: 4px solid var(--ink); }
+  .paid text { font-family: var(--sign); }
+  .paid p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 6px 22px 0; font: 400 18px/1.35 var(--hand); }
+  .paid b { flex-basis: 100%; font: 900 50px/1.12 var(--sign); color: #b81f10; }
+  .delivered dl { margin-top: 8px; }
+  .delivered dl div { border-top: 1.5px solid #9cc4a4; }
+  .stamp {
+    position: absolute;
+    right: 20px;
+    bottom: -10px;
+    display: grid;
+    place-content: center;
+    width: 106px;
+    height: 106px;
+    border: 5px solid #cf2413;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 3px #f3f8e4, inset 0 0 0 5px #cf2413;
+    color: #cf2413;
+    font: 900 34px/1.05 var(--sign);
+    text-align: center;
+    rotate: -15deg;
+    mix-blend-mode: multiply;
+    animation: stamp 0.24s 0.42s cubic-bezier(0.5, 0, 0.9, 0.5) backwards;
+  }
+  .stamp small { display: block; margin-bottom: 3px; font-size: 13px; }
+  @keyframes stamp { from { opacity: 0; scale: 2.4; } }
+  .again { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; min-height: 58px; border: 4px solid var(--ink); background: var(--yellow); font: 900 24px/1 var(--sign); }
+  .again:hover { background: #ffd54d; }
+  .again kbd { padding: 5px 8px; border: 2px solid var(--ink); background: var(--paper); font: 700 13px/1 var(--shell-sans); }
+  .more { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .more button { min-height: 46px; border: 3px solid var(--ink); font-weight: 700; }
+  .more button:hover { background: var(--ink); color: var(--paper); }
+
+  /* 直的螢幕放不下旁邊的對講機，就變成下面整塊操作台。手機上大拇指剛好在這裡 */
+  @media (max-aspect-ratio: 11/8) {
+    .stage { --panel: clamp(140px, 100svh - 52px - 145.7vw, 300px); }
+    .phone {
+      inset: auto 0 0;
+      width: auto;
+      height: var(--panel);
+      grid-template: 'led bells mute pause' 50px / auto 1fr 46px 46px;
+      align-content: start;
+      gap: 10px 9px;
+      padding: 11px 13px;
+      border-width: 4px 0 0;
+    }
+    .led { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-width: 82px; padding: 0 10px; }
+    .led b { font-size: 26px; }
+    .led span { font-size: 13px; }
+    .bells { gap: 4px; max-width: 220px; }
+    .bells i { width: 20px; height: 20px; }
+    .phone button { width: 46px; height: 50px; }
+    .pad { position: absolute; inset: auto 12px max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; height: calc(var(--panel) - 89px); pointer-events: none; }
+    .pad span { container-type: size; }
+    .pad svg { width: min(136px, 96cqh); height: min(136px, 96cqh); padding: min(26px, 18cqh); }
+    .go strong { font-size: 37px; }
+    /* 第一塊踏板和「好險」在畫面中間偏下，牌子不能擋住：連結收進還用不到的按鈕區 */
+    .call { display: block; bottom: calc(var(--panel) + 8px); }
+    .call a { position: absolute; left: 50%; bottom: calc(-1 * var(--panel) + 8px); transform: translateX(-50%); white-space: nowrap; }
+    .card { padding: 14px 18px 16px; max-height: calc(100% - var(--shell-bar-h) - 16px); top: calc(var(--shell-bar-h) + (100% - var(--shell-bar-h)) / 2); }
+    .notice { margin: -14px -18px 10px; }
+    .paid { margin: -10px -18px 0; }
+    .paid p { padding-inline: 18px; }
+  }
+  @media (max-aspect-ratio: 11/8) and (min-width: 600px) { .stage { --panel: 196px; } }
+  /* 長的手機：操作台夠高，牌子整塊放到大拇指那裡，按完底下就是左右鍵 */
+  @media (max-aspect-ratio: 47/100) and (max-width: 599px) {
+    .call { bottom: 16px; }
+    .call .go { padding: 8px 14px 9px; }
+    .go::before, .go::after { display: none; }
+    .call a { bottom: calc(var(--panel) - 6px); }
+  }
+  @media (max-width: 760px) and (max-height: 720px) and (max-aspect-ratio: 11/8) {
+    .go { padding: 7px 12px 10px; box-shadow: 0 5px 0 var(--ink); }
+    .go small { display: none; }
+    .go strong { margin: 0 0 3px; font-size: 32px; }
+    .card { padding-bottom: 12px; }
+    .what b { font-size: 44px; }
+    .paid svg { height: 84px; }
+    .paid b { font-size: 40px; }
+    .stamp { width: 88px; height: 88px; font-size: 28px; }
+    .stamp small { font-size: 11px; }
+    dl { margin: 8px 0 10px; }
+    dl div { padding: 3px 0; }
+  }
+  @media (max-width: 374px) {
+    dl div { grid-template-columns: 70px 1fr; }
+    dd { font-size: 17px; }
+  }
+  /* 手機橫著拿：左右下角各一顆，拾獲單攤成兩欄 */
+  @media (max-height: 520px) and (min-aspect-ratio: 11/8) {
+    .stage { min-height: 320px; }
+    .phone { left: 12px; bottom: auto; top: 62px; width: 236px; padding: 10px; gap: 7px; grid-template-columns: 1fr 44px 44px; }
+    .led { padding: 5px 10px 6px; }
+    .led b { font-size: 26px; }
+    .led span { font-size: 15px; }
+    .bells { gap: 4px; }
+    .bells i { width: 15px; height: 15px; }
+    .phone button { width: 44px; height: 44px; }
+    /* 樓梯間太窄，牌子放到右邊房間，才看得到張太太 */
+    .call { gap: 4px; bottom: 8px; left: auto; right: 10px; width: min(300px, 50vw - 28vh - 24px); transform: none; }
+    .go .keys, .go .touch { font-size: 13px; }
+    .go { padding: 5px 12px 8px; box-shadow: 0 4px 0 var(--ink); }
+    .go small { display: none; }
+    .go strong { font-size: 27px; margin: 0; }
+    .call a { padding: 11px 14px; }
+    .card { display: grid; grid-template: 'notice notice' auto 'what list' auto 'again list' auto 'more list' 1fr / 1fr 1.12fr; column-gap: 24px; width: min(700px, 100% - 28px); max-height: calc(100% - var(--shell-bar-h) - 10px); padding-bottom: 14px; }
+    .notice { grid-area: notice; padding-block: 3px; font-size: 18px; }
+    .what, .paid { grid-area: what; }
+    .paid { margin: -4px 0 0; }
+    .paid svg { height: 84px; border: 3px solid var(--ink); }
+    .paid p { padding: 2px 0 0; }
+    .paid b { font-size: 38px; }
+    .stamp { right: 0; bottom: -4px; width: 88px; height: 88px; font-size: 28px; }
+    .stamp small { font-size: 11px; }
+    .what b { font-size: 42px; }
+    .what svg { width: 84px; }
+    dl { grid-area: list; margin: 0; }
+    dl div { padding: 3px 0; }
+    .again { grid-area: again; margin-top: 10px; min-height: 52px; }
+    .more { grid-area: more; }
+  }
+  @media (max-height: 520px) and (min-aspect-ratio: 11/8) and (pointer: coarse) {
+    .pad { display: block; pointer-events: none; }
+    .pad span { position: absolute; bottom: 18px; }
+    .pad .l { left: 26px; }
+    .pad .r { right: 26px; }
+    .pad svg { width: 96px; height: 96px; padding: 16px; }
+    .stage:not([data-state='play']):not([data-state='demo']):not([data-state='rewind']) .pad { display: none; }
+  }
+
+  /* ── 管理室 ── */
+  .office { padding: clamp(44px, 7vw, 88px) var(--shell-pad) clamp(48px, 7vw, 84px); background: #23302d; color: #eef0e2; }
+  .office > * { max-width: 1120px; margin-inline: auto; }
+  h2 { font: 900 clamp(29px, 4.6vw, 54px)/1.22 var(--sign); text-wrap: balance; }
+  .lead { margin-top: 14px; font-size: 18px; }
+  .office > .lead { padding-right: min(320px, 24%); }
+  .wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 2vw, 26px); margin-top: 34px; }
+  .wall button { position: relative; padding: 14px 14px 46px; border: 4px solid #0d1311; background: #59655f; text-align: left; transition: background 0.15s; }
+  .wall button::after { content: ''; position: absolute; right: 18px; bottom: 17px; width: 12px; height: 12px; border: 3px solid #0d1311; border-radius: 50%; background: #ff5a3c; }
+  .wall button:hover, .wall button:focus-visible { background: var(--yellow); color: var(--ink); }
+  .answered .wall button { cursor: default; background: #59655f; }
+  .answered .wall button.model { background: var(--yellow); }
+  .wall button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  .glass { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border: 4px solid #0d1311; background: #101512; }
+  .glass :global(canvas) { filter: grayscale(1) contrast(1.15) sepia(0.25) hue-rotate(80deg); }
+  .glass::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / 0.5)); }
+  .tape { position: absolute; left: 12px; bottom: 8px; padding: 3px 10px; background: #f6edc9; color: var(--ink); font: 400 18px/1.4 var(--hand); rotate: -1.4deg; }
+  .picked .tape { box-shadow: 0 0 0 3px #ff5a3c; }
+  .verdict { min-height: 1.5em; margin-top: 22px; font: 900 clamp(20px, 2.6vw, 28px)/1.4 var(--sign); color: var(--yellow); text-wrap: balance; }
+
+  .table { margin-top: 16px; }
+  .count { font-size: 16px; color: #cbd2c4; }
+  .count b { display: inline-block; min-width: 1.9em; text-align: center; font-variant-numeric: tabular-nums; }
+  .row { display: grid; grid-template-columns: 190px 1fr 92px; gap: 18px; align-items: center; margin-top: 14px; }
+  .row p { line-height: 1.35; }
+  .row p b { display: block; font: 900 18px/1.4 var(--sign); }
+  .row p span { font-size: 14px; color: #b9c2b4; }
+  .lines { position: relative; height: 46px; border-bottom: 2px solid #7d8a83; background: repeating-linear-gradient(90deg, #35443f 0 2px, transparent 2px 10%); }
+  .lines :global(i) { position: absolute; bottom: 0; width: 2px; height: 30px; margin-left: -1px; background: #c5d2ca; opacity: 0.5; }
+  .lines .middle { width: 7px; height: 46px; margin-left: -3px; background: #f4f1e6; opacity: 1; transition: left 0.2s; }
+  .row[data-row='model'] :global(i) { background: var(--yellow); }
+  output { font: 900 25px/1 var(--sign); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .row[data-row='model'] output { color: var(--yellow); }
+  .axis { display: flex; justify-content: space-between; margin: 6px 110px 0 208px; font-size: 13px; color: #b9c2b4; }
+  .so { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 940px; margin-top: 26px; font-size: 18px; text-wrap: pretty; opacity: 0; transition: opacity 0.5s; }
+  .table:global(.done) .so { opacity: 1; }
+  .read { margin-top: 34px; font-size: 16px; }
+  .read a { display: inline-block; margin-left: 14px; padding: 9px 0; font-weight: 700; text-decoration: underline 2px var(--yellow); text-underline-offset: 6px; }
+  .read a:hover { background: var(--yellow); color: var(--ink); }
+  .old { margin-top: 10px; font-size: 16px; color: #cbd2c4; }
+
+  @media (max-width: 760px) {
+    .office > .lead { padding-right: 0; }
+    .wall { grid-template-columns: 1fr 1fr; margin-top: 24px; }
+    .wall button { padding: 9px 9px 42px; }
+    .tape { left: 8px; font-size: 16px; }
+    .wall button::after { right: 11px; bottom: 13px; }
+    .row { grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 20px; }
+    .row .lines { grid-area: 2 / 1 / 3 / 3; }
+    .axis { margin-inline: 0; }
+    .so { grid-template-columns: 1fr; gap: 14px; }
+    .read a { display: block; margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .go svg, .bells, .bells .on, .card, .stamp { animation: none !important; }
+  }
+</style>
