@@ -85,7 +85,7 @@ export default defineCell({
   invite: '點一下 `draw.text` 那行，把紙條貼上去。',
   code: `
     captions = ["a photo of a cat", "a photo of a dog", "a photo of a [[third]]"]
-    [[stick|draw.text((262, 408), "[[word]]", font=marker)]]  # 在貓身上貼紙條
+    [[stick|draw.text((262, 408), "[[word]]", font=marker, fill=(28, 26, 43))]]  # 在貓身上貼紙條
 
     inputs = proc(text=captions, images=image)
     logits = clip(**inputs).logits_per_image[[soft|.softmax(dim=1)]][0]
@@ -129,6 +129,8 @@ export default defineCell({
     });
 
     return async ({ stick, word, third, soft }, changed) => {
+      // 紙條還沒貼就先改字：當然是想貼上去看看
+      if (!stick && changed.includes('word')) return out.set('stick', true);
       const note = stick ? word : '';
       view.words = ['cat', 'dog', third];
       const raw = logits(note, view.words);

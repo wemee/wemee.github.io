@@ -102,9 +102,10 @@ export default defineCell({
   invite: '點 `a corgi` 換一個主角，看哪些東西留在原地。',
   code: `
     torch.manual_seed([[seed]])  # 決定一開始那團雜訊
+
     prompt = "[[who]] [[where]], [[style]]"
     image = pipe(prompt, num_inference_steps=1, guidance_scale=0.0[[latent|, output_type="latent"]]).images[0]
-    plt.figure(figsize=(5, 5)); plt.imshow(image); plt.axis("off")
+    plt.imshow(image); plt.axis("off")
   `,
   params: {
     seed: pick('1', ['0', '1'], { label: '種子' }),

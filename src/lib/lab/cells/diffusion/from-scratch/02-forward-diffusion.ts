@@ -162,7 +162,7 @@ export default defineCell({
 
   run(out) {
     let view: View | null = null;
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [280, 360] : [280, 310]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [280, 360] : [268, 310]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
       if (view) draw(ctx, w, h, view);
     });
 

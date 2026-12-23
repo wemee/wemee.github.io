@@ -24,7 +24,7 @@ export function layout(w: number, h: number) {
     const x = size + 40;
     return { wide: true, size, pad: { x, y: 34, w: Math.min(w - x, 460), h: 150 }, trail: { x, y: h - 98, tile: 72, gap: 14 } };
   }
-  const size = Math.min(h - 88, w - 164);
+  const size = Math.min(h - 106, w - 164);
   return { wide: false, size, pad: { x: size + 14, y: 0, w: w - size - 14, h: 212 }, trail: { x: 0, y: h - 70, tile: 48, gap: 12 } };
 }
 
@@ -77,6 +77,7 @@ export default defineCell({
   invite: '把 `s` 慢慢往左拖，一認出來就按那個數字。',
   code: `
     x0, label = mnist[[[i]]]  # 先不告訴你是幾
+
     noise = [[again|torch.randn_like(x0)]]
     s = [[s]]  # 雜訊佔幾成
     noisy = (1 - s) * x0 + s * noise

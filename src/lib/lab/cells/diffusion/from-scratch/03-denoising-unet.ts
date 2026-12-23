@@ -58,6 +58,8 @@ export function layout(w: number, h: number) {
   }
   const size = Math.min((w - 34) / 2, h - 126);
   const y = size + 34;
+  // 平板：兩張圖靠在一起，原圖擺第三，底下整排留給 loss
+  if (w >= 480) return { wide, size, second: size + 52, truth: { x: size * 2 + 88, y: 0, size: 84 }, plot: [40, y + 14, w - 40 - 12, h - y - 14] as [number, number, number, number] };
   return { wide, size, second: w - size, truth: { x: 0, y: y + 4, size: 60 }, plot: [98, y + 14, w - 98 - 10, h - y - 14] as [number, number, number, number] };
 }
 
@@ -113,7 +115,7 @@ export function draw(ctx: Ctx, w: number, h: number, { now, truth }: View) {
     ctx.textAlign = 'right';
     ctx.font = `700 14px ${MONO}`;
     ctx.fillStyle = INK.orange;
-    ctx.fillText(`loss ${now.loss.toFixed(3)}`, w, small.y + 8);
+    ctx.fillText(`loss ${now.loss.toFixed(3)}`, w, plot[1] - 2);
   }
 
   const ax = axes(ctx, { box: plot, x: [0, 199], y: [0, TOP], xlabel: 't', xticks: [0, 50, 100, 150, 199], yticks: [0, 0.1, 0.2], size: wide ? 13 : 12 });
@@ -132,9 +134,9 @@ export default defineCell({
   invite: '點 `q_sample(x, t, noise)`，把底下的數字抽掉，看它還猜得出什麼。',
   code: `
     x = mnist[[[i]]][0]
-    t = [[t]]
+    t = [[t]]  # 加到第幾步，最多 199
     noise = [[again|torch.randn_like(x)]]
-    pred = model([[seen]], t)  # 只猜雜訊長怎樣
+    pred = model([[seen]], t)
     loss = F.mse_loss(pred, noise)
   `,
   params: {

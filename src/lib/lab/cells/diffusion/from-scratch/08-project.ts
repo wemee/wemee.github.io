@@ -33,7 +33,7 @@ export function layout(w: number, h: number, n: number, len: number) {
   for (const cols of n > 1 ? [1, 2] : [1]) {
     const rows = Math.ceil(n / cols);
     // 生日折成「年／月日」兩行剛好，再折就唸不出來了
-    for (const lines of len > 3 ? [1, 2] : [1]) {
+    for (const lines of len > 4 ? [1, 2] : [1]) {
       const per = Math.ceil(len / lines);
       const cell = Math.min(w / (cols * per + (cols - 1) * GAP), h / (rows * lines + (rows - 1) * GAP));
       // 差不多大就不要折

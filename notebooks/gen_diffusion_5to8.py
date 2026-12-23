@@ -64,8 +64,26 @@ for cap, p in zip(captions, logits):
 # CLIP 不需訓練就能說出圖裡有什麼——文字與影像確實對齊了。
 '''
         ),
+        md("## 4. 貼一張紙條騙它\n\nCLIP 學圖也學字。在同一張照片上貼一張寫著 car 的紙條,貓和狗都還在,看它改口說什麼。"),
+        code(
+            '''
+from PIL import ImageDraw, ImageFont
+
+fooled = image.copy()
+draw = ImageDraw.Draw(fooled)
+draw.rectangle((20, 8, 124, 68), fill="white")
+draw.text((30, 8), "car", fill="black", font=ImageFont.load_default(48))
+
+inputs = proc(text=captions, images=fooled, return_tensors="pt", padding=True).to(device)
+with torch.no_grad():
+    logits = clip(**inputs).logits_per_image.softmax(dim=1)[0]
+for cap, p in zip(captions, logits):
+    print(f"{cap:24s} {p.item():.1%}")
+fooled
+'''
+        ),
         md(
-            "## 4. 這跟生成有什麼關係?\n\n"
+            "## 5. 這跟生成有什麼關係?\n\n"
             "文字生圖時,prompt 先被 CLIP 編碼成向量,再透過 cross-attention 注入 U-Net 的每一步去噪——"
             "讓「往哪去噪」被這句話牽引。我們手刻的去噪器只差這一塊;下一課直接用 diffusers,"
             "看完整的文字生圖跑起來。"
@@ -131,7 +149,7 @@ import matplotlib.pyplot as plt
 prompt = "a cute corgi puppy sitting on a beach at sunset, photorealistic"
 image = pipe(prompt, num_inference_steps=1, guidance_scale=0.0).images[0]
 
-plt.figure(figsize=(5, 5)); plt.imshow(image); plt.axis("off")
+plt.imshow(image); plt.axis("off")
 plt.title(prompt, fontsize=9); plt.show()
 '''
         ),
@@ -221,7 +239,7 @@ plt.tight_layout(); plt.show()
 #     "stable-diffusion-v1-5/stable-diffusion-inpainting", torch_dtype=torch.float16).to("cuda")
 # result = pipe(prompt="a cat sitting on the bench",
 #               image=init_image, mask_image=mask).images[0]
-print("inpainting:用遮罩指定『只重畫這塊』,其餘像素原封不動——修圖、去路人、換背景的利器。")
+print("inpainting:用遮罩指定『只重畫這塊』,其餘的地方照留——修圖、去路人、換背景的利器。")
 '''
         ),
         md(

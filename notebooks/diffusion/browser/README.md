@@ -11,9 +11,11 @@
 | `digits.py <檔案>` | MNIST 訓練集前 100 張 | `public/…/mnist-100.bin` |
 | `clip_make.py <貓圖> <資料夾> <json>` | 在貓身上貼紙條，用 CLIP ViT-B/32 算分數 | `public/…/clip/`、`src/lib/lab/denoise/clip.json` |
 | `sd_make.py <資料夾>` | sd-turbo 畫 4×4×4 句話、2 個種子，成品和底稿各存一張 | `public/…/sd/` |
+| `run_notebook.py <notebook> <輸出資料夾>` | 把 notebook 的副本整本跑一次（`cuda` 換 `mps`、MNIST 用本機的），印出來的字和圖都存下來。05～08 要連網路抓模型 | `<輸出資料夾>/03-0.png`、`03.txt`… |
+| `previews.py <輸出資料夾> <repo>` | 用上面那些輸出排成八張預覽圖 | `public/…/0*.webp` |
 
 `public/…` 是 `public/lab/diffusion/from-scratch/`。
 
-需要 `torch torchvision diffusers transformers accelerate pillow`，寫死用 Apple 的 `mps`，換機器改 `device`。訓練用的 MNIST 放在執行目錄的 `mnist-src/`（torchvision 的格式）。
+需要 `torch torchvision diffusers transformers accelerate pillow matplotlib nbclient ipykernel`，寫死用 Apple 的 `mps`，換機器改 `device`。訓練用的 MNIST 放在執行目錄的 `mnist-src/`（torchvision 的格式）。
 
 瀏覽器那一頭在 `src/lib/lab/denoise/`：`unet.ts` 照著 PyTorch 重寫前向，`conv3.as.txt` 是卷積的 WebAssembly 原始碼。
