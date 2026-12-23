@@ -6,7 +6,7 @@ import { pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { act, catchRate, policyFor, type Eyes } from '@/lib/lab/rl/catch';
 import { drawCourt, Match } from '@/lib/lab/rl/court';
-import { handOver, steer } from '@/lib/lab/rl/play';
+import { handOver, steer, undoDemo } from '@/lib/lab/rl/play';
 
 const GRID = 5;
 
@@ -183,8 +183,9 @@ export default defineCell({
       () => {
         if (out.values.who !== 'you') out.set('who', 'you');
       },
-      { middle: true, press: (dir) => queue.length < 2 && queue.push(dir + 1) },
+      { middle: () => view.mine, press: (dir) => queue.length < 2 && queue.push(dir + 1) },
     );
+    undoDemo(out, () => out.set('x', true));
 
     const mineSays = () => {
       const { eyes } = view;

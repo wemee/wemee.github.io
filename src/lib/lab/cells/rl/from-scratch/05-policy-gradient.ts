@@ -5,7 +5,8 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { call, num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { penguin } from '@/lib/lab/rl/penguin';
-import { perform, probs, reinforce, TRICKS } from '@/lib/lab/rl/tricks';
+import { undoDemo } from '@/lib/lab/rl/play';
+import { diary, perform, probs, reinforce, remark, TRICKS } from '@/lib/lab/rl/tricks';
 
 export interface View {
   /** 正在滑向目標的機率 */
@@ -155,7 +156,7 @@ const SECONDS = 1.15;
 
 export default defineCell({
   ask: '獎勵由你發，它會變成什麼樣？',
-  invite: '它做一個，你就按一次「好」或「不要」，按個十幾下。',
+  invite: '挑一個動作只誇它，其他都按「不要」，按個十幾下。',
   code: `
     opt = torch.optim.SGD([theta], lr=[[lr]])
     for t in range([[steps]]):  # 做幾個動作才問你
@@ -187,10 +188,17 @@ export default defineCell({
     const view: View = { p: probs(theta), acts: [0], at: 0, t: 0, waiting: false, reward: 0, since: 9, hot: 0, clock: 0 };
     let idle = 0;
     let locked = 0;
-    let bad = 0; // 連續按了幾次「不要」
-    let from = 0; // 開始按「不要」時的機率
-    let given = 0;
+    let book = diary();
     const stage = out.canvas({ height: (w) => (w < 600 ? [270, 330] : [300, 400]), label: '表演的企鵝和它的策略' }, (ctx, w, h) => draw(ctx, w, h, view));
+
+    // 圖上那隻現在在做什麼：報讀器只聽得到這句，換一個動作就要換一句，不然會誇錯
+    const describe = () => {
+      const p = probs(theta);
+      const acts = (view.waiting ? view.acts : [view.acts[view.at]]).map((a) => TRICKS[a]).join('、');
+      stage.label = `企鵝${view.waiting ? `做完${acts}，等你給分` : `在表演${acts}`}。策略：${TRICKS.map((t, i) => `${t} ${Math.round(p[i] * 100)}%`).join('、')}`;
+    };
+    // 用鍵盤（或報讀器）按的人要先聽完它做了什麼，多等一下再換下一個
+    const patience = () => (document.activeElement?.matches('.code :focus-visible') ? 8 : 1.8);
 
     const pull = () => {
       const p = probs(theta);
@@ -201,8 +209,14 @@ export default defineCell({
       });
       Object.assign(view, { at: 0, t: 0, waiting: false });
       idle = 0;
+      describe();
+    };
+    const forget = () => {
+      theta = [0, 0, 0, 0];
+      book = diary();
     };
     pull();
+    undoDemo(out, forget); // 示範按的那幾下不算你的
 
     const judge = (r: 1 | -1) => {
       // 還沒做完的不算：只有已經做出來的動作拿得到分數
@@ -212,24 +226,11 @@ export default defineCell({
       const after = probs(theta);
       Object.assign(view, { reward: r, since: 0 });
       locked = 0.55;
-      given++;
-      const top = after.indexOf(Math.max(...after));
-      const name = TRICKS[top];
-      const main = done.reduce((a, b) => (before[b] > before[a] ? b : a), done[0]);
-      if (r < 0) {
-        if (!bad) from = before[main];
-        bad++;
-      } else bad = 0;
-      const pct = (p: number) => (p > 0.9 ? (p * 100).toFixed(1) : String(Math.round(p * 100)));
-
       if (r > 0) sound.chord(['C5', 'G5'], { strum: 0.05, gain: 0.06 });
       else sound.tone({ freq: 190, to: 130, type: 'triangle', release: 0.14, gain: 0.08 });
 
-      if (bad >= 2 && from > 0.93) out.say(`後悔了？${bad} 次「不要」，${pct(from)}% 才掉到 ${pct(after[main])}%。它太確定了，改不動。`);
-      else if (after[top] > 0.93) out.say(`它幾乎只會${name}了。現在改按「不要」，看你救不救得回來。`);
-      else if (out.values.steps > 1 && done.length > 1) out.say(`${done.length} 個動作只有一個分數，它分不出你在說哪一個，所以全部一起改。`);
-      else if (given >= 5) out.say(`你按了 ${given} 下，${name}變成 ${pct(after[top])}%。它不懂你要什麼，只是照分數推。`);
-      else out.say(`${TRICKS[done[0]]}的機率 ${pct(before[done[0]])}% → ${pct(after[done[0]])}%，其他三個一起讓位。`);
+      out.say(remark(book, done, r, before, after));
+      describe();
     };
 
     out.loop((dt) => {
@@ -244,7 +245,7 @@ export default defineCell({
       }
       if (view.waiting) {
         idle += dt;
-        if (idle > 1.8) pull(); // 沒人理它，自己再做一個
+        if (idle > patience()) pull(); // 沒人理它，自己再做一個
         return;
       }
       view.t += dt / SECONDS;
@@ -252,6 +253,7 @@ export default defineCell({
       view.t = 0;
       if (view.at < view.acts.length - 1) view.at++;
       else view.waiting = true;
+      describe();
     });
 
     const at = (p: { x: number; y: number }): 1 | -1 | 0 => {
@@ -273,16 +275,13 @@ export default defineCell({
     return (v, changed) => {
       if (v.yes < last.yes || v.no < last.no) {
         // 復原：分數全部收回來
-        theta = [0, 0, 0, 0];
-        bad = given = 0;
+        forget();
         out.say(null);
         pull();
       } else if (v.yes > last.yes) judge(1);
       else if (v.no > last.no) judge(-1);
       last = { yes: v.yes, no: v.no };
       if (changed.includes('steps')) pull();
-      const p = probs(theta);
-      stage.label = `企鵝在表演${TRICKS[view.acts[view.at]]}。策略：${TRICKS.map((t, i) => `${t} ${Math.round(p[i] * 100)}%`).join('、')}`;
     };
   },
 });

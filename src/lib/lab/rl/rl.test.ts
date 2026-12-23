@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { trial } from '../cells/rl/from-scratch/01-worldview';
-import { album, SEED, STOPS } from '../cells/rl/from-scratch/02-q-learning';
+import lakeCell, { album, SEED, STOPS, stray, verdict as lakeSays } from '../cells/rl/from-scratch/02-q-learning';
+import { verdict as tableSays } from '../cells/rl/from-scratch/03-dqn';
 import { SCORES, STOPS as SAVED } from '../cells/rl/from-scratch/04-stable-baselines3';
 import { BONUS, compare } from '../cells/rl/from-scratch/06-reward-shaping';
 import { BINS, learnTable, TYPICAL } from './bins';
@@ -12,7 +13,7 @@ import { shaping, stepCar, type Car } from './hill';
 import { argmax, GOAL, learn, move, outcomes, value, winRate } from './lake';
 import { NUMBERS, readNets } from './nets';
 import { Net, softmax } from './ppo';
-import { probs, reinforce } from './tricks';
+import { diary, HOOKED, probs, reinforce, remark, TRICKS } from './tricks';
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b) / xs.length;
 
@@ -54,6 +55,50 @@ describe('02 冰湖', () => {
     expect(at(0.1)).toBeLessThan(0.75);
     expect(at(0.8)).toBeLessThan(0.4);
   });
+
+  it('把回合數拖回 0：企鵝不能還站在終點或湖中間；表學好了，它就不能還在水裡', () => {
+    const { tables } = album({ gamma: 0.95, alpha: 0.8, slippery: false, seed: SEED });
+    const [none, done] = [tables[0], tables.at(-1)!];
+    expect(stray(none, false, 0, GOAL, GOAL)).toBe(true);
+    expect(stray(none, false, 0, 14, GOAL)).toBe(true);
+    expect(stray(none, false, 0, 4, 8)).toBe(true);
+    expect(stray(none, false, 0, 0, 0)).toBe(false); // 在起點撞牆，本來就該這樣
+    expect(stray(done, false, 0, GOAL, GOAL)).toBe(false);
+    expect(stray(done, false, 0, 4, 8)).toBe(false);
+    expect(stray(done, false, 0, 5, 5)).toBe(true);
+    // 只亮了終點旁邊那一格：從起點還走不到，但點那一格讓它從那裡出發，走得到
+    const first = tables[STOPS.indexOf(53)];
+    expect(stray(first, false, 0, GOAL, GOAL)).toBe(true);
+    expect(stray(first, false, 14, GOAL, GOAL)).toBe(false);
+  });
+
+  const { gamma: gammas, alpha: alphas } = lakeCell.params;
+  const albums = new Map<string, ReturnType<typeof album>>();
+  const says = (slip: boolean, alpha: number, gamma: number, ep: number, justGamma = false) => {
+    const key = `${slip} ${alpha} ${gamma}`;
+    if (!albums.has(key)) albums.set(key, album({ gamma, alpha, slippery: slip, seed: SEED }));
+    const { tables, rates, firstWin } = albums.get(key)!;
+    const i = STOPS.indexOf(ep);
+    return { rate: rates[i], text: lakeSays({ slip, alpha, gamma, ep }, { rate: rates[i], start: value(tables[i], 0), seen: !!firstWin && ep >= firstWin }, justGamma) };
+  };
+  it('gamma 說成「乘多少」，不說「打幾折」（0.5 折是原價的 5%）；數字就是表裡起點那一格', () => {
+    expect(says(false, 0.8, 0.5, 2000, true).text).toBe('每多走一步就乘 0.5，傳到起點剩 0.031。');
+    expect(says(false, 0.8, 0.95, 2000, true).text).toBe('每多走一步就乘 0.95，傳到起點剩 0.774。');
+    expect(says(false, 0.8, 0.5, 53, true).text).toContain('一次往回傳一格'); // 還沒傳到起點，不能說剩 0.000
+    for (const g of gammas.stops) for (const ep of [40, 53, 80, 2000]) expect(says(false, 0.8, g, ep, true).text).not.toMatch(/折/);
+  });
+  it('打滑時的每一句建議，照著做真的會變好', () => {
+    const best = says(true, 0.1, 0.95, 2000);
+    expect(best.text).toContain('已經很好了');
+    for (const gamma of gammas.stops)
+      for (const alpha of alphas.stops)
+        for (const ep of [500, 1000, 2000]) {
+          const { text, rate } = says(true, alpha, gamma, ep);
+          if (text!.includes('已經很好了')) expect(rate).toBeGreaterThan(0.59);
+          else if (text!.includes('不到五成')) expect(rate, text!).toBeLessThan(0.5);
+          else expect(says(true, 0.1, gamma, 2000).rate, `alpha ${alpha} gamma ${gamma} ep ${ep}`).toBeGreaterThan(Math.max(0.7, rate));
+        }
+  });
 });
 
 describe('03 切格子', () => {
@@ -65,6 +110,14 @@ describe('03 切格子', () => {
     });
     expect(seen[0]).toBeGreaterThan(seen[1] * 3);
     expect(seen[1]).toBeGreaterThan(seen[2] * 3);
+  });
+  it('那句話說的「沒走過」和圖上的「走過」加起來剛好 100%', () => {
+    for (const bins of [24, 30]) {
+      const { seen } = learnTable(bins, 1);
+      const said = Number(/([\d.]+)% 沒走過/.exec(tableSays({ who: 'table', bins, seen }))![1]);
+      expect(said + Number((seen * 100).toFixed(1)), `${bins} 格`).toBeCloseTo(100, 9);
+    }
+    expect(tableSays({ who: 'table', bins: 30, seen: learnTable(30, 1).seen })).toContain('1,620,000 個數字，99.9% 沒走過');
   });
   it('每種切法都有一個算好的平均', () => {
     expect(Object.keys(TYPICAL).map(Number)).toEqual(BINS);
@@ -112,6 +165,65 @@ describe('05 策略梯度', () => {
     expect(sure).toBeGreaterThan(0.9);
     expect(sure - regret).toBeLessThan(0.015);
     expect(0.25 - probs(reinforce([0, 0, 0, 0], [1], -1, 0.6))[1]).toBeGreaterThan(0.08);
+  });
+
+  /** 照一種按法玩到 stop 說停為止，回傳按了幾下和每一句話 */
+  const play = (seed: number, taste: (k: number) => 1 | -1, stop: (p: number[]) => boolean, from = [0, 0, 0, 0], book = diary()) => {
+    const rng = createRng(seed);
+    const said: string[] = [];
+    let theta = from;
+    while (!stop(probs(theta)) && said.length < 200) {
+      const before = probs(theta);
+      let u = rng.next();
+      const k = Math.max(0, before.findIndex((q) => (u -= q) < 0));
+      theta = reinforce(theta, [k], taste(k), 0.6);
+      said.push(remark(book, [k], taste(k), before, probs(theta)));
+    }
+    return { said, theta, book };
+  };
+  const middle = (xs: number[]) => xs.sort((a, b) => a - b)[xs.length >> 1];
+  const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
+  const onlySpin = (k: number) => (k === 1 ? 1 : -1);
+
+  it('照邀請句按（只誇一種、其他都不要），十幾下就只會做那一種；全部都誇就到不了', () => {
+    const runs = seeds.map((s) => play(s, onlySpin, (p) => p[1] > HOOKED));
+    expect(middle(runs.map((r) => r.said.length))).toBeGreaterThanOrEqual(12);
+    expect(middle(runs.map((r) => r.said.length))).toBeLessThanOrEqual(17);
+    for (const r of runs) expect(r.said.at(-1)).toContain(`${r.said.length} 下，它幾乎只會轉圈了`);
+    const spoiled = seeds.map((s) => {
+      let n = 0;
+      return play(s, () => 1, () => n++ >= 14);
+    });
+    expect(middle(spoiled.map((r) => Math.max(...probs(r.theta))))).toBeLessThan(0.7);
+    expect(spoiled.filter((r) => /只誇一種試試/.test(r.said.at(-1)!)).length).toBeGreaterThan(seeds.length * 0.8);
+  });
+  it('課文說的後悔：前六下只掉兩三個百分點，二十下上下才掉回一半，救回來會說', () => {
+    const drops: number[] = [];
+    const cost = seeds.map((s) => {
+      const taught = play(s, onlySpin, (p) => p[1] > HOOKED);
+      let theta = taught.theta;
+      for (let i = 0; i < 6; i++) theta = reinforce(theta, [1], -1, 0.6);
+      drops.push(probs(taught.theta)[1] - probs(theta)[1]);
+      let n = 0;
+      let last = '';
+      for (theta = taught.theta; probs(theta)[1] >= 0.5; n++) {
+        const before = probs(theta);
+        theta = reinforce(theta, [1], -1, 0.6);
+        last = remark(taught.book, [1], -1, before, probs(theta));
+      }
+      expect(last).toBe(`救回來了！教會它${TRICKS[1]}按了 ${taught.said.length} 下，改掉花了 ${n} 下。`);
+      return n;
+    });
+    expect(middle(drops)).toBeGreaterThan(0.015);
+    expect(middle(drops)).toBeLessThan(0.035);
+    expect(middle(cost)).toBeGreaterThanOrEqual(17);
+    expect(middle(cost)).toBeLessThanOrEqual(24);
+  });
+  it('按「不要」時，其他三個是變多，不是讓位', () => {
+    const before = [0.25, 0.25, 0.25, 0.25];
+    const after = probs(reinforce([0, 0, 0, 0], [2], -1, 0.6));
+    expect(after[0]).toBeGreaterThan(before[0]);
+    expect(remark(diary(), [2], -1, before, after)).toBe('趴下的機率 25% → 15%，其他三個一起變多。');
   });
 });
 

@@ -21,6 +21,60 @@ export function reinforce(theta: readonly number[], done: readonly number[], rew
   return theta.map((v, k) => v + lr * reward * done.reduce((g, a) => g + (a === k ? 1 : 0) - p[k], 0));
 }
 
+/** 你一路上是怎麼按的。重來就換一本新的 */
+export interface Diary {
+  given: number;
+  /** 誇過哪幾種 */
+  liked: Set<number>;
+  /** 已經養成只會做 k：養成時按了幾下、那時幾成、之後想改掉又按了幾下 */
+  hooked: { k: number; taught: number; top: number; undo: number } | null;
+}
+export const diary = (): Diary => ({ given: 0, liked: new Set(), hooked: null });
+
+/** 超過這個機率，就算「只會做這個」 */
+export const HOOKED = 0.93;
+const pct = (p: number) => `${p > 0.9 ? (p * 100).toFixed(1) : Math.round(p * 100)}%`;
+
+/** 記下這一下（done 是剛做的動作，before → after 是機率），回傳圖下面那句話 */
+export function remark(d: Diary, done: readonly number[], reward: number, before: readonly number[], after: readonly number[]): string {
+  d.given++;
+  if (reward > 0) done.forEach((a) => d.liked.add(a));
+  const top = after.indexOf(Math.max(...after));
+  const name = TRICKS[top];
+  const h = d.hooked;
+
+  if (h) {
+    const its = TRICKS[h.k];
+    if (reward > 0 && done.includes(h.k)) {
+      Object.assign(h, { top: after[h.k], undo: 0 });
+      return `${its} ${pct(h.top)}。它幾乎只會這個了，改按「不要」看救不救得回來。`;
+    }
+    h.undo++;
+    if (after[h.k] < 0.5) {
+      const { taught, undo } = h;
+      Object.assign(d, diary());
+      return `救回來了！教會它${its}按了 ${taught} 下，改掉花了 ${undo} 下。`;
+    }
+    if (!done.includes(h.k) && reward < 0) return `難得做了${TRICKS[done[0]]}，你也說不要？那就只剩${its}了。`;
+    if (after[h.k] > 0.8) return `按了 ${h.undo} 下，${pct(h.top)} 才掉到 ${pct(after[h.k])}。它太確定了，很難推動。`;
+    return `第 ${h.undo} 下，${pct(h.top)} 掉到 ${pct(after[h.k])}。鬆動了，再按。`;
+  }
+  if (after[top] > HOOKED) {
+    d.hooked = { k: top, taught: d.given, top: after[top], undo: 0 };
+    return `${d.given} 下，它幾乎只會${name}了。現在改按「不要」，看救不救得回來。`;
+  }
+  if (done.length > 1) return `${done.length} 個動作只有一個分數，它分不出你在說哪一個，所以全部一起改。`;
+  if (d.given <= 3) return `${TRICKS[done[0]]}的機率 ${pct(before[done[0]])} → ${pct(after[done[0]])}，其他三個一起${reward > 0 ? '讓位' : '變多'}。`;
+  if (!d.liked.size) return '只按「不要」，它不知道你要什麼。挑一個動作誇它。';
+  if (d.liked.size > 1) {
+    return after[top] < 0.6
+      ? `你誇了 ${d.liked.size} 種動作，它們互相搶，最高才 ${pct(after[top])}。只誇一種試試。`
+      : `你誇了 ${d.liked.size} 種，誰贏看運氣，這次是${name} ${pct(after[top])}。只誇一種試試。`;
+  }
+  const [pet] = d.liked;
+  return after[pet] < 0.6 ? `只誇${TRICKS[pet]}，按了 ${d.given} 下，現在 ${pct(after[pet])}。再來。` : `${TRICKS[pet]} ${pct(after[pet])} 了。它不懂你要什麼，只是照分數推。再幾下。`;
+}
+
 export interface Act {
   pose: Pose;
   /** 位移，單位是身高 */

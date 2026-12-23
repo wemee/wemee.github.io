@@ -178,6 +178,16 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
 const percent = (p: number) => (p >= 0.0995 ? `${Math.round(p * 100)}%` : `${(p * 100).toFixed(1)}%`);
 
+/** 圖下面那句話。說到的比例一律從 seen 算，才會跟圖上寫的「走過幾成」加起來剛好 100% */
+export function verdict({ who, bins, seen }: Pick<View, 'who' | 'bins' | 'seen'>): string {
+  const n = fmt(bins ** 4 * 2);
+  const score = TYPICAL[bins];
+  if (who === 'net') return `${fmt(NUMBERS)} 個數字，平均撐 ${NET_SCORE} 步。沒走過的狀態也答得出來。`;
+  if (bins >= 24) return `${n} 個數字，${(100 - Number((seen * 100).toFixed(1))).toFixed(1)}% 沒走過，還是 0。平均剩 ${score} 步。`;
+  if (bins >= 12) return `切細一倍，數字就多 16 倍，走過的只剩 ${percent(seen)}。沒有比較厲害。`;
+  return bins <= 4 ? `切太粗，差很多的狀態被當成同一格，平均 ${score} 步。` : `平均 ${score} 步。切得再細一點看看。`;
+}
+
 /** 還沒走過的格子：深淺相間，看得出是一格一格的 */
 const EMPTY: RGB[] = [
   [10, 58, 72],
@@ -271,14 +281,7 @@ export default defineCell({
       view.turn = damp(view.turn, view.push * 0.75, 5, dt);
     });
 
-    const speak = () => {
-      const n = view.bins ** 4 * 2;
-      const score = TYPICAL[view.bins];
-      if (view.who === 'net') out.say(net ? `${fmt(NUMBERS)} 個數字，平均撐 ${NET_SCORE} 步。沒走過的狀態也答得出來。` : '網路還在下載。');
-      else if (view.bins >= 24) out.say(`${fmt(n)} 個數字，99.7% 沒走過，還是 0。平均剩 ${score} 步。`);
-      else if (view.bins >= 12) out.say(`切細一倍，數字就多 16 倍，走過的只剩 ${percent(view.seen)}。沒有比較厲害。`);
-      else out.say(view.bins <= 4 ? `切太粗，差很多的狀態被當成同一格，平均 ${score} 步。` : `平均 ${score} 步。切得再細一點看看。`);
-    };
+    const speak = () => out.say(view.who === 'net' && !net ? '網路還在下載。' : verdict(view));
 
     return async ({ bins, who }, changed) => {
       view.bins = bins;

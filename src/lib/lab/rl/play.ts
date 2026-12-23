@@ -12,11 +12,14 @@ export interface Hand {
 export interface SteerOptions {
   /** 每次按下（含中間）都叫一次。一格一格走的遊戲用這個，不必按住 */
   press?(dir: -1 | 0 | 1): void;
-  /** 有沒有中間那一塊（不動）。鍵盤是下鍵或空白鍵 */
-  middle?: boolean;
+  /**
+   * 有「不動」這個動作的遊戲才給：圖的中間那一塊，鍵盤是下鍵、S 或空白鍵。
+   * 那幾個鍵平常是捲頁用的，所以要告訴它現在輪到你了沒：還沒輪到你，就只在焦點停在圖上時才吃。
+   */
+  middle?(): boolean;
 }
 
-export function steer(out: Out<any>, stage: Stage, take: () => void, { press, middle = false }: SteerOptions = {}): Hand {
+export function steer(out: Out<any>, stage: Stage, take: () => void, { press, middle }: SteerOptions = {}): Hand {
   const hand: Hand = { dir: 0 };
   if (out.thumb) return hand;
   const { canvas } = stage;
@@ -92,6 +95,7 @@ export function steer(out: Out<any>, stage: Stage, take: () => void, { press, mi
       if (el !== canvas && el.closest?.('.code, a, button, input, textarea, select, summary, [contenteditable]')) return;
       const box = canvas.getBoundingClientRect();
       if (box.bottom < 60 || box.top > innerHeight - 60) return;
+      if (dir === 0 && el !== canvas && !middle!()) return;
       e.preventDefault();
       if (e.repeat) return;
       down.add(e.code);
@@ -110,6 +114,19 @@ export function steer(out: Out<any>, stage: Stage, take: () => void, { press, mi
   );
   window.addEventListener('blur', () => (down.clear(), (hand.dir = 0)), { signal });
   return hand;
+}
+
+/**
+ * 示範演到一半有人來碰，外殼會停在示範到的值。拖數字的從那裡接著拖就好，但點一下就反過來的字會整個相反：
+ * 示範剛把 PPO 點成 DQN，照邀請句再點一下，又回到 PPO。所以在外殼接手以前，先把示範改的收回來。
+ */
+export function undoDemo(out: Out<any>, undo: () => void) {
+  const root = out.el.closest('section');
+  if (out.thumb || !root) return;
+  // run() 比外殼的 takeOver 早註冊，同一個元素上就先輪到這裡
+  for (const type of ['pointerdown', 'keydown'] as const) {
+    root.addEventListener(type, () => 'touched' in root.dataset || undo(), { signal: out.signal, capture: true });
+  }
 }
 
 /** 選單選到「你」之後，把鍵盤焦點交給圖，方向鍵才不會又去改選單 */

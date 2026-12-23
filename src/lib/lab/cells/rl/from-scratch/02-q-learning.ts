@@ -19,6 +19,40 @@ export function album(lesson: Omit<Lesson, 'episodes'>) {
   return { tables, firstWin, rates: tables.map((Q) => winRate(Q, lesson.slippery)) };
 }
 
+export interface Knobs {
+  slip: boolean;
+  alpha: number;
+  gamma: number;
+  ep: number;
+}
+
+/** 圖下面那句話。給的建議都照著做過一遍：rl.test.ts 把每種組合列出來對答案 */
+export function verdict({ slip, alpha, gamma, ep }: Knobs, now: { rate: number; start: number; seen: boolean }, justGamma = false): string | null {
+  const pct = Math.round(now.rate * 100);
+  const last = STOPS[STOPS.length - 1];
+  if (slip) {
+    if (ep < 500) return '冰面打滑，三次有兩次不照你說的走。多練幾回合再看。';
+    if (pct >= 60) return `成功率 ${pct}%，已經很好了。會打滑的湖，最好的走法也只有 74%。`;
+    if (gamma < 0.9) return `\`gamma\` 太小，它寧可冒險走快的。算到最準也不到五成。`;
+    if (alpha > 0.2 || ep === last) return `會打滑，別太相信單獨一次：\`alpha\` 拖到 0.1，\`episodes\` 拖到底。`;
+    return `\`alpha\` 小，學得慢，但比較穩。現在 ${pct}%，\`episodes\` 再往右拖。`;
+  }
+  if (!now.seen) return ep ? `${ep} 回合，一次都沒走到終點，整張表還是 0。它只會撞牆。` : null;
+  if (!now.start) return '踩到終點了！亮的從終點旁邊開始，一次往回傳一格。';
+  if (now.rate < 0.99) return '分數傳回起點了，但箭頭還會走到死路。';
+  if (justGamma) return `每多走一步就乘 ${gamma}，傳到起點剩 ${now.start < 0.001 ? '不到 0.001' : now.start.toFixed(3)}。`;
+  return `分數傳回起點了，照箭頭走，成功率 ${pct}%。沒有人教過它路。`;
+}
+
+/**
+ * 表換掉以後，從 s 走向 to 的企鵝是不是在一個不可能的地方：表變回全 0，它卻在終點慶祝；
+ * 或每次都走得到，它卻在水裡。這時候要回起點重走，不然圖和數字會互相打架。
+ */
+export function stray(Q: Float64Array, slip: boolean, from: number, s: number, to: number): boolean {
+  const wins = winRate(Q, slip, from);
+  return wins ? wins === 1 && isHole(to) : s !== from || to !== from;
+}
+
 export interface View {
   Q: Float64Array;
   rates: number[];
@@ -101,7 +135,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       ctx.fill();
       ctx.stroke();
       const [dx, dy] = MOVES[a];
-      if (q > 0.0005 && a === best) {
+      if (q > 0 && a === best) {
         ctx.fillStyle = inkOn(rgb);
         arrow(ctx, cx + dx * cw * 0.34, cy + dy * ch * 0.3, a, Math.min(cw, ch) * 0.13);
       } else if (wide && q >= 0.005) {
@@ -257,7 +291,7 @@ export default defineCell({
   params: {
     slip: flag(false, { label: '冰面會不會打滑' }),
     alpha: num(0.8, { values: [0.1, 0.2, 0.4, 0.6, 0.8, 1], label: '學習率', show: (v) => (v === 1 ? '1.0' : String(v)) }),
-    gamma: num(0.95, { values: [0.5, 0.7, 0.8, 0.9, 0.95, 0.99], label: '折扣：走一步之後的分數打幾折', show: String }),
+    gamma: num(0.95, { values: [0.5, 0.7, 0.8, 0.9, 0.95, 0.99], label: '折扣：每多走一步，分數就乘這個數', show: String }),
     ep: num(40, { values: STOPS, label: '練習幾回合' }),
   },
   height: 340,
@@ -364,25 +398,13 @@ export default defineCell({
       view.firstWin = book.firstWin;
       view.at = STOPS.indexOf(v.ep);
       view.Q = book.tables[view.at];
-      if (changed.includes('slip')) restart(from);
-      else if (bumps) restart(from);
+      if (changed.includes('slip') || bumps || stray(view.Q, v.slip, from, s, to)) restart();
       const rate = view.rates[view.at];
-      const pct = Math.round(rate * 100);
       const seen = !!book.firstWin && v.ep >= book.firstWin;
-      const start = value(view.Q, 0);
       if (seen && !won && !v.slip) sound.chord(['E5', 'B5'], { strum: 0.07 });
       won = seen && !v.slip;
-      stage.label = `4×4 的冰湖，練習 ${v.ep} 回合後，照表走的成功率 ${pct}%`;
-
-      if (v.slip) {
-        if (v.ep < 500) out.say('冰面打滑，三次有兩次不照你說的走。多練幾回合再看。');
-        else if (v.alpha >= 0.6) out.say(`會打滑，成功率剩 ${pct}%。把 \`alpha\` 拖到 0.1，別太相信單獨一次。`);
-        else out.say(`\`alpha\` 小，一次滑倒只改一點點，成功率 ${pct}%。最好也就 74% 左右。`);
-      } else if (!seen) out.say(v.ep ? `${v.ep} 回合，一次都沒走到終點，整張表還是 0。它只會撞牆。` : null);
-      else if (changed.includes('gamma') && changed.length === 1) out.say(`每多走一步就打 ${v.gamma} 折，傳到起點剩 ${start.toFixed(3)}。`);
-      else if (start < 0.001) out.say('踩到終點了！亮的從終點旁邊開始，一次往回傳一格。');
-      else if (rate > 0.99) out.say(`分數傳回起點了，照箭頭走，成功率 ${pct}%。沒有人教過它路。`);
-      else out.say('分數傳回起點了，但箭頭還會走到死路。');
+      stage.label = `4×4 的冰湖，練習 ${v.ep} 回合後，照表走的成功率 ${Math.round(rate * 100)}%`;
+      out.say(verdict(v, { rate, seen, start: value(view.Q, 0) }, changed.length === 1 && changed[0] === 'gamma'));
     };
   },
 });

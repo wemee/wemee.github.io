@@ -6,6 +6,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { loadNets, type PoleNet } from '@/lib/lab/rl/nets';
+import { undoDemo } from '@/lib/lab/rl/play';
 import { between, drawPole, toppled } from '@/lib/lab/rl/pole';
 
 /** 存檔的步數。PPO 一次收 2,048 步，所以寫 30_000 其實會練到 30,720 */
@@ -157,6 +158,8 @@ export default defineCell({
     let rest = 0;
     const stage = out.canvas({ height: (w) => (w < 480 ? [260, 340] : [280, 400]), label: '二十隻企鵝' }, (ctx, w, h) => draw(ctx, w, h, view));
 
+    undoDemo(out, () => out.set('algo', 'PPO'));
+
     const reset = () => {
       view.crew = view.crew.map(mate);
       view.steps = 0;
@@ -205,7 +208,7 @@ export default defineCell({
       if (!total) out.say('還沒練，網路的權重是亂數。');
       else if (algo === 'DQN' && score < 30) out.say(`同樣 ${steps} 步，DQN 平均只撐 ${score} 步，PPO 是 ${other}。名字一換差這麼多。`);
       else if (algo === 'DQN') out.say(`DQN 平均 ${score} 步，PPO 早就 ${other} 了。它在這題學得慢。`);
-      else out.say(score === FULL ? `PPO 練 ${steps} 步，平均 ${score} 步，每一隻都滿分。` : `PPO 練 ${steps} 步，平均 ${score} 步，還有幾隻會倒。`);
+      else out.say(score === FULL ? `PPO 練 ${steps} 步，平均 ${score} 步，每一隻都滿分。` : `PPO 練 ${steps} 步，平均 ${score} 步，還撐不滿。`);
       if (!nets[algo]) {
         const got = await (algo === 'PPO' ? loadNets('/lab/data/rl-ppo.bin', 'tanh', out.signal) : loadNets('/lab/data/rl-sb3-dqn.bin', 'relu', out.signal));
         if (got) nets[algo] = got;
