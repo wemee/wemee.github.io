@@ -1,0 +1,425 @@
+/* 「讀」這一區：一本印在灰白紙上的書。
+   印刷只用一色（墨），紅色只留給筆畫上去的東西（讀到哪裡、塗鴉、劃線），黃色是螢光筆。
+   內文 41 篇共用這一份，文章的字不能改，所以每一種元素都要在這裡照顧到。 */
+
+body.read {
+  --paper: #f1f1ee;
+  --ink: #23222a;
+  --soft: #64625e;
+  --faint: #bab8b1;
+  --tint: #e7e6e0;
+  --red: #c42a18;
+  --pen-red: #e2321f;
+  --mark: #ffc61a;
+  --mark-ink: #1c1a2b;
+
+  /* 程式碼：印在紙上的四種墨 */
+  --code-key: #a3271a;
+  --code-value: #1f5488;
+  --code-string: #55650f;
+  --code-name: #6a3d8f;
+  --code-param: #8a4d08;
+  --code-note: #696761;
+
+  --serif: 'Noto Serif TC', 'Songti TC', 'Noto Serif CJK TC', 'PMingLiU', serif;
+  /* 引用與強調用楷體。各系統都有自己的，沒有的（Android）就用襯線體，不為它再載一套字 */
+  --kai: 'Kaiti TC', 'BiauKaiTC', 'BiauKai', 'DFKai-SB', 'Noto Serif TC', serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK TC', monospace;
+
+  --measure: 624px;
+  --edge: clamp(20px, 3.2vw, 44px);
+  /* 寬的東西（程式碼、表格）可以印到右邊界，最多這麼多 */
+  --bleed: clamp(0px, calc((100vw - var(--measure)) / 2 - var(--edge) - 12px), 248px);
+
+  --shell-bg: var(--paper);
+  --shell-ink: var(--ink);
+  --shell-accent: var(--pen-red);
+  --shell-line: var(--faint);
+  --shell-content: var(--measure);
+  --shell-foot-bg: #23222a;
+  --shell-foot-ink: #f1f1ee;
+  --shell-sans: var(--serif);
+
+  font: 400 18px/1.95 var(--serif);
+  text-autospace: normal;
+  font-variant-numeric: lining-nums;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.read {
+    --paper: #19191c;
+    --ink: #d8d5cb;
+    --soft: #a19e95;
+    --faint: #4b4a4d;
+    --tint: #232327;
+    --red: #ff806c;
+    --pen-red: #f2604c;
+    --code-key: #f08a7c;
+    --code-value: #8dbde8;
+    --code-string: #b9c37a;
+    --code-name: #c8a6e6;
+    --code-param: #e3ab6b;
+    --code-note: #96938a;
+    --shell-foot-bg: #0f0f11;
+    --shell-foot-ink: #d8d5cb;
+    color-scheme: dark;
+  }
+}
+
+.read ::selection { background: var(--mark); color: var(--mark-ink); }
+
+/* 連結是紅筆底線，滑過去變成螢光筆 */
+.read .ink-link, .read .prose a:not(.plate) {
+  text-decoration: underline 1px var(--pen-red);
+  text-underline-offset: 0.3em;
+  transition: background-size 0.22s;
+  background: linear-gradient(var(--mark), var(--mark)) 0 60% / 0 1.45em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@media (hover: hover) {
+  .read .ink-link:hover, .read .prose a:not(.plate):hover { background-size: 100% 1.45em; color: var(--mark-ink); }
+}
+
+/* ---------------------------------------------------------------- 內文 */
+
+.prose { min-width: 0; overflow-wrap: anywhere; line-break: strict; hanging-punctuation: allow-end; }
+.prose > * + * { margin-top: 1.15em; }
+.prose p, .prose li { text-wrap: pretty; }
+.prose strong { font-weight: 700; }
+/* 中文沒有斜體，強調改用楷體 */
+.prose em { font-family: var(--kai); font-style: normal; font-size: 1.04em; }
+
+.prose h2 {
+  margin-top: 2.5em;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.42;
+  text-wrap: balance;
+}
+.prose h3 { margin-top: 2.1em; font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.prose h2 + h3 { margin-top: 1em; }
+.prose h2 + *, .prose h3 + * { margin-top: 0.7em; }
+.prose > :first-child, .prose > hr:first-child + * { margin-top: 0; }
+.prose :is(h2, h3) { scroll-margin-top: 48px; word-break: keep-all; }
+
+.prose ul, .prose ol { padding-left: 1.7em; }
+.prose ul { list-style: none; }
+.prose ul > li { position: relative; }
+.prose ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.15em;
+  top: 0.92em;
+  width: 5px;
+  height: 5px;
+  background: var(--ink);
+  border-radius: 50%;
+}
+.prose ul ul > li::before { background: none; box-shadow: inset 0 0 0 1px var(--ink); }
+.prose ol { list-style: decimal; }
+.prose ol > li::marker { font-weight: 700; font-variant-numeric: tabular-nums; }
+.prose li + li, .prose li > :is(ul, ol) { margin-top: 0.4em; }
+.prose li > p + p { margin-top: 0.6em; }
+
+/* 分隔線多半緊接在小標題前面，標題自己的空白就夠了；其他地方是三個小點 */
+.prose hr { height: 6px; margin: 2.8em auto; border: 0; width: 66px; background: radial-gradient(circle, var(--soft) 2.4px, transparent 2.9px) 0 0 / 22px 6px; }
+.prose hr:has(+ h2), .prose hr:has(+ h3), .prose hr:last-child { display: none; }
+
+.prose blockquote { margin-block: 1.5em; padding-left: 1.6em; font-family: var(--kai); font-size: 18px; line-height: 1.85; border-left: 1px solid var(--soft); }
+.prose blockquote > * + * { margin-top: 0.6em; }
+.prose blockquote strong { font-family: var(--serif); font-size: 0.94em; }
+.prose blockquote li + li { margin-top: 0.15em; }
+
+.prose :not(pre) > code {
+  padding: 0.1em 0.32em;
+  background: var(--tint);
+  font: 0.84em/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+/* ---- 程式碼：印在紙上，不貼黑板。Shiki 用行內色寫死 github-dark，這裡逐色換成書上的墨；
+        深色是站上 /lab 的樣子，兩邊要分得出來。底色只有在每一個字色都換掉之後才能改淡，
+        漏掉一種就會是淺底淺字，由 theme.test.ts 守著。 */
+.code { position: relative; margin-block: 1.7em; margin-right: calc(var(--bleed) * -1); }
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  border-top: 1px solid var(--ink);
+  font: 12.5px/1 var(--mono);
+  color: var(--soft);
+}
+.code-head button {
+  position: relative;
+  min-height: 34px;
+  margin: 0 -10px 0 auto;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 14px/1 var(--serif);
+}
+.code-head button::after { content: ''; position: absolute; inset: -6px 0; }
+.code-head button:hover { background: var(--mark); color: var(--mark-ink); }
+.read .code pre.astro-code {
+  overflow-x: auto;
+  padding: 14px 0 16px 18px;
+  background-color: var(--tint) !important;
+  color: var(--ink) !important;
+  font: 14.5px/1.72 var(--mono);
+  tab-size: 2;
+  scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
+}
+.code code { display: inline-block; min-width: 100%; padding-right: 18px; }
+/* 右邊還有字的時候，最右緣有一道影子 */
+.code.more-right::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 35px;
+  bottom: 0;
+  width: 26px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 20%, transparent));
+  pointer-events: none;
+}
+.read .astro-code span[style*='#E1E4E8'] { color: var(--ink) !important; }
+.read .astro-code span[style*='#F97583'] { color: var(--code-key) !important; }
+.read .astro-code span[style*='#79B8FF'] { color: var(--code-value) !important; }
+.read .astro-code span:is([style*='#9ECBFF'], [style*='#DBEDFF'], [style*='#85E89D']) { color: var(--code-string) !important; }
+.read .astro-code span[style*='#B392F0'] { color: var(--code-name) !important; }
+.read .astro-code span:is([style*='#FFAB70'], [style*='#FDAEB7']) { color: var(--code-param) !important; }
+.read .astro-code span[style*='#6A737D'] { color: var(--code-note) !important; }
+
+.code .unfold { display: none; }
+@media screen {
+  .js:not(.code-open) .code.long:not(.open) {
+    & pre { max-height: 372px; overflow-y: hidden; }
+    & .unfold {
+      display: block;
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 1;
+      width: 100%;
+      height: 104px;
+      padding: 54px 0 0;
+      border: 0;
+      border-bottom: 1px solid var(--ink);
+      background: linear-gradient(color-mix(in srgb, var(--tint) 0%, transparent), var(--tint) 55%);
+      color: var(--ink);
+      font: 16px/1 var(--serif);
+      text-decoration: underline 1px var(--pen-red);
+      text-underline-offset: 0.35em;
+    }
+    & .unfold:hover { text-decoration-thickness: 3px; }
+  }
+}
+
+/* ---- 表格：三線表。手機橫捲時第一欄釘住 */
+.table { margin-block: 1.8em; margin-right: calc(var(--bleed) * -1); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+.table table { min-width: min(100%, var(--measure)); border-collapse: collapse; border-block: 2px solid var(--ink); font-size: 16px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.table th { font-weight: 700; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--ink); }
+.table :is(th, td) { padding: 0.55em 1.5em 0.6em 0; min-width: 5.5em; overflow-wrap: normal; }
+.table td { vertical-align: top; }
+.table tr + tr td { border-top: 1px solid var(--faint); }
+.table :is(th, td)[align='right'], .table :is(th, td)[style*='right'] { text-align: right; }
+
+/* ---- 圖版：點開放大 */
+.prose .plate { display: block; margin-block: 0.4em; cursor: zoom-in; }
+.prose .plate img { width: auto; max-height: 86svh; background: var(--tint); }
+.prose .plate:focus-visible { outline-offset: 6px; }
+
+/* ---- 公式 */
+.prose .katex-display { margin: 1.4em 0; padding: 0.3em 0; overflow-x: auto; overflow-y: hidden; }
+.prose .katex { font-size: 1.12em; }
+
+/* ---- LoRa 兩篇的插圖。SVG 直接用了舊站的色票變數，在這裡重新定義成書上的墨 */
+.prose .mesh-fig {
+  --color-base-50: var(--ink);
+  --color-base-300: var(--ink);
+  --color-base-400: var(--soft);
+  --color-base-500: var(--soft);
+  --color-base-600: var(--faint);
+  --color-base-800: var(--paper);
+  --color-base-900: var(--tint);
+  --color-accent-cyan: #1f7a86;
+  --color-accent-red: var(--red);
+  --color-accent-yellow: #9a6500;
+  --color-accent-violet: #6f56b8;
+
+  margin-block: 2em;
+  margin-right: calc(var(--bleed) * -0.45);
+  padding: 18px 0 14px;
+  border-block: 1px solid var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  .prose .mesh-fig {
+    --color-accent-cyan: #58b7c1;
+    --color-accent-yellow: #e0a83a;
+    --color-accent-violet: #a893e6;
+  }
+}
+.mesh-fig svg { width: 100%; height: auto; }
+.mesh-fig figcaption { margin-top: 12px; font: 16px/1.75 var(--kai); color: var(--soft); }
+.mesh-fig text { fill: var(--color-base-300); font: 12px/1 var(--serif); }
+.mesh-fig .t-sm { font-size: 10.5px; fill: var(--color-base-500); }
+.mesh-fig .t-hi { fill: var(--color-base-50); font-weight: 700; }
+.mesh-fig .t-cy { fill: var(--color-accent-cyan); }
+.mesh-fig .t-rd { fill: var(--color-accent-red); }
+.mesh-fig .t-yl { fill: var(--color-accent-yellow); }
+.mesh-fig .node { fill: var(--color-base-900); stroke: var(--color-base-500); stroke-width: 1.5; }
+.mesh-fig .node-on { fill: var(--color-base-900); stroke: var(--color-accent-cyan); stroke-width: 2; }
+.mesh-fig .link { stroke: var(--color-base-600); stroke-width: 1.5; fill: none; }
+.mesh-fig .link-dash { stroke: var(--color-base-600); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+.mesh-fig .link-cy { stroke: var(--color-accent-cyan); stroke-width: 2; fill: none; }
+.mesh-fig .box { fill: var(--color-base-900); stroke: var(--color-base-600); stroke-width: 1; }
+/* 手機上 SVG 縮到約 300px，字級放大才讀得到（每張圖的 viewBox 都確認過不會裁字） */
+@media (max-width: 640px) {
+  .mesh-fig text { font-size: 14px; }
+  .mesh-fig .t-sm { font-size: 12px; }
+}
+
+/* 動畫跑幾輪後停在最後的狀態；減少動態時直接給結論 */
+.mesh-packet { fill: var(--color-accent-yellow); animation: mesh-travel 6s ease-in-out 3 forwards; }
+@keyframes mesh-travel {
+  0%, 3%    { transform: translateX(0);     opacity: 0; }
+  6%, 18%   { transform: translateX(0);     opacity: 1; }
+  30%, 40%  { transform: translateX(76px);  opacity: 1; }
+  52%, 62%  { transform: translateX(152px); opacity: 1; }
+  74%, 84%  { transform: translateX(228px); opacity: 1; }
+  96%, 100% { transform: translateX(304px); opacity: 1; }
+}
+.mesh-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  fill: none;
+  stroke: var(--color-accent-yellow);
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: mesh-ping 6s ease-out var(--d, 0s) 3 both;
+}
+@keyframes mesh-ping {
+  0%   { opacity: 0;   transform: scale(0.7); }
+  8%   { opacity: 0.9; transform: scale(1); }
+  24%, 100% { opacity: 0; transform: scale(2.1); }
+}
+.mesh-bar { transform-box: fill-box; transform-origin: left center; animation: 3 linear var(--dur, 5s) forwards; }
+.mesh-bar-lora { fill: var(--color-accent-cyan); animation-name: mesh-grow-lora; }
+.mesh-bar-a { fill: var(--color-accent-cyan); animation-name: mesh-grow-a; }
+.mesh-bar-c { fill: var(--color-accent-violet); animation-name: mesh-grow-c; }
+@keyframes mesh-grow-lora { 0% { transform: scaleX(0); } 88%, 100% { transform: scaleX(1); } }
+@keyframes mesh-grow-a { 0% { transform: scaleX(0); } 52%, 100% { transform: scaleX(1); } }
+@keyframes mesh-grow-c { 0%, 18% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+.mesh-crash { opacity: 0; animation: mesh-crash 5s linear 3 forwards; }
+@keyframes mesh-crash { 0%, 18% { opacity: 0; } 24%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .mesh-packet { animation: none; transform: translateX(304px); }
+  .mesh-ping { animation: none; }
+  .mesh-bar { animation: none; }
+  .mesh-crash { animation: none; opacity: 1; }
+}
+
+/* ---- 圖片放大 */
+.zoom {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overscroll-behavior: contain;
+
+  &::backdrop { background: none; }
+  &[open] img { transition: transform 0.28s cubic-bezier(0.2, 1, 0.3, 1); @starting-style { transform: scale(0.94); } }
+  & > div { width: 100%; height: 100%; overflow: auto; display: grid; place-items: center; }
+  & img { max-width: 94vw; max-height: 92dvh; cursor: zoom-in; }
+  &.full > div { place-items: start; }
+  &.full img { max-width: none; max-height: none; min-width: 100vw; cursor: zoom-out; }
+  & button { position: fixed; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: var(--ink); color: var(--paper); }
+  & button:hover { background: var(--mark); color: var(--mark-ink); }
+}
+
+/* ---- 書籤：上次沒讀完的地方 */
+.bookmark {
+  position: relative;
+  margin: 0 0 0 auto;
+  padding: 1px 22px 1px 10px;
+  max-width: 100%;
+  border: 0;
+  background: #c42a18;
+  color: #fff;
+  font: 600 15px/1.75 var(--serif);
+  text-align: left;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%);
+}
+.bookmark:hover { background: var(--mark); color: var(--mark-ink); }
+
+/* ---------------------------------------------------------------- 手機 */
+@media (max-width: 1119px) {
+  body.read { --bleed: 0px; }
+}
+@media (max-width: 700px) {
+  body.read { font-size: 17px; line-height: 1.92; }
+  .prose h2 { font-size: 26px; }
+  .prose h3 { font-size: 20px; }
+  .prose blockquote { font-size: 17px; padding-left: 1.1em; }
+  .prose ul, .prose ol { padding-left: 1.45em; }
+  /* 程式碼貼齊螢幕兩邊，多擠出五個字的寬度 */
+  .code { margin-inline: calc(var(--edge) * -1); }
+  .code-head { margin-inline: var(--edge); min-height: 44px; }
+  .code-head button { min-height: 44px; font-size: 15px; }
+  .read .code pre.astro-code { padding-left: var(--edge); font-size: 13.5px; }
+  .code.more-right::after { top: 45px; }
+  .table { margin-right: calc(var(--edge) * -1); }
+  .table table { font-size: 15px; }
+  .table :is(th, td):first-child { position: sticky; left: 0; background: var(--paper); min-width: 4.6em; max-width: 34vw; }
+  .table :is(th, td) { padding-right: 1.1em; }
+  .prose .mesh-fig { margin-inline: calc(var(--edge) * -0.6); }
+}
+
+/* ---------------------------------------------------------------- 翻頁 */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+html:active-view-transition-type(next) {
+  &::view-transition-old(root) { animation: page-out 0.5s cubic-bezier(0.5, 0, 0.3, 1) both; transform-origin: 0 50%; }
+  &::view-transition-new(root) { animation: page-under 0.5s ease-out both; z-index: -1; }
+}
+html:active-view-transition-type(prev) {
+  &::view-transition-old(root) { animation: page-under 0.5s ease-in reverse both; }
+  &::view-transition-new(root) { animation: page-out 0.5s cubic-bezier(0.5, 0, 0.3, 1) reverse both; transform-origin: 0 50%; z-index: 1; }
+}
+/* 以左邊的書脊為軸掀過去 */
+@keyframes page-out {
+  from { transform: perspective(2200px) rotateY(0); filter: brightness(1); }
+  to { transform: perspective(2200px) rotateY(-92deg); filter: brightness(0.72); }
+}
+@keyframes page-under { from { filter: brightness(0.86); } to { filter: brightness(1); } }
+
+/* ---------------------------------------------------------------- 列印 */
+@media print {
+  @page { margin: 22mm 20mm 24mm; }
+  body.read {
+    --paper: #fff; --ink: #000; --soft: #444; --faint: #999; --tint: #fff; --red: #000;
+    --code-key: #000; --code-value: #000; --code-string: #444; --code-name: #000; --code-param: #000; --code-note: #555;
+    --bleed: 0px; --measure: 100%;
+    font-size: 11pt; line-height: 1.75;
+  }
+  .sh, astro-island, .no-print { display: none !important; }
+  .prose h2 { font-size: 17pt; }
+  .prose h3 { font-size: 13pt; }
+  .prose :is(h2, h3) { break-after: avoid; }
+  .prose :is(blockquote, figure, .plate, tr) { break-inside: avoid; }
+  .prose a[href^='http']:not(.plate)::after { content: '（' attr(href) '）'; font: 8.5pt var(--mono); overflow-wrap: anywhere; }
+  .prose a[href^='/']:not(.plate)::after { content: '（wemee.github.io' attr(href) '）'; font: 8.5pt var(--mono); overflow-wrap: anywhere; }
+  .code-head { break-after: avoid; }
+  .prose ul > li::before { print-color-adjust: exact; }
+  .read .code pre.astro-code { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9pt; padding-left: 0; border-bottom: 1px solid; }
+  .prose .plate img { max-height: 120mm; }
+}

@@ -1,0 +1,82 @@
+---
+/**
+ * 書名頁右邊的架子：同一卷的書背站成一排，你手上這本抽出來一點。
+ * 厚薄照字數。47px 寬，手機上七本剛好一排，也剛好是手指點得到的大小。
+ */
+import { minutes, titleOf, type Post } from '@/lib/blog/book';
+import { cn, type Volume } from '@/lib/blog/volumes';
+
+interface Props {
+  volume: Volume;
+  posts: Post[];
+  current: string;
+}
+const { volume, posts, current } = Astro.props;
+const spines = posts.map((post, i) => {
+  const { main, sub } = titleOf(post);
+  // 書背只有一行的位置：英文長的標題在標點處斷開，剩下的留給 title 與讀屏軟體
+  const short = main.replace(/[《》]/g, '').split(/[，,]/)[0]!;
+  return { post, n: cn(i + 1), short, full: main + (sub ? `：${sub.replace(/^[—\s]+/, '')}` : ''), min: minutes(post) };
+});
+const thick = Math.max(...spines.map((s) => s.min));
+const here = posts.findIndex((p) => p.id === current);
+---
+<nav class="shelf" aria-label={volume.numbered ? `《${volume.title}》全${cn(posts.length)}篇` : `放在一起讀：${volume.title}`} style={`--c:${volume.color}`}>
+  {spines.map(({ post, n, short, full, min }, i) => (
+    <a
+      href={`/blog/${post.id}/`}
+      aria-current={i === here ? 'page' : undefined}
+      data-turn={i > here ? 'next' : i < here ? 'prev' : undefined}
+      aria-label={volume.numbered ? `第${n}篇　${full}` : full}
+      title={full}
+      style={`--h:${Math.round(148 + (min / thick) * 26 + ((i * 37) % 11))}px;--i:${i}`}
+    >
+      {volume.numbered && <b>{n}</b>}
+      <span class:list={{ latin: /^[\x20-\x7e]+$/.test(short) }}>{short}</span>
+    </a>
+  ))}
+</nav>
+
+<style>
+  .shelf { display: flex; align-items: flex-end; }
+  a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    width: 38px;
+    height: var(--h);
+    padding: 11px 0 0;
+    overflow: hidden;
+    background: linear-gradient(90deg, rgb(0 0 0 / 0.16), transparent 5px calc(100% - 3px), rgb(0 0 0 / 0.1)), var(--c);
+    color: #1c1a2b;
+    font-size: 13.5px;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: height 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.15s;
+  }
+  a + a { border-left: 1px solid rgb(0 0 0 / 0.35); }
+  b { flex: none; font-size: 14px; font-weight: 800; }
+  b::after { content: ''; display: block; width: 16px; margin: 7px auto 0; border-top: 1px solid; }
+  span { min-height: 0; writing-mode: vertical-rl; letter-spacing: 0.05em; white-space: nowrap; mask: linear-gradient(#000 calc(100% - 18px), transparent); flex: 1; }
+
+  /* 手上這本：抽高、墨底，露出一條紅色的書籤帶 */
+  a[aria-current] { height: calc(var(--h) + 24px); background-color: #1c1a2b; background-image: none; color: #f1f1ee; border-color: transparent; }
+  a:not([aria-current]):hover { height: calc(var(--h) + 11px); background-color: #ffc61a; background-image: none; }
+  a:focus-visible { z-index: 1; outline-offset: -4px; outline-color: #fff; box-shadow: 0 0 0 3px var(--pen-red); }
+
+  @media (prefers-color-scheme: dark) {
+    a { filter: brightness(0.86); }
+    a[aria-current] { background-color: #f1f1ee; color: #1c1a2b; filter: none; }
+  }
+  @media (max-width: 1119px) {
+    .shelf { width: 100%; }
+    a { flex: 0 1 50px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a { animation: shelve 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i) * 45ms) backwards; }
+    @keyframes shelve { from { height: 0; } }
+  }
+  @media print { .shelf { display: none; } }
+</style>

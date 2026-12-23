@@ -1,0 +1,139 @@
+---
+import { breakable } from '@/lib/blog/title';
+
+/**
+ * 頁邊：章節目錄、你讀到哪裡的那條線、角落的翻頁動畫。
+ * 桌機是左邊界的一欄；手機收成底下一條頁腳，點了才把目錄推上來。
+ */
+interface Props {
+  slug: string;
+  headings: { slug: string; text: string }[];
+}
+const { slug, headings } = Astro.props;
+---
+<aside class="margin no-print" data-pagefind-ignore data-nosnippet>
+  {headings.length > 0 && (
+    <button type="button" class="open-toc" aria-expanded="false" aria-controls="toc">
+      <span class="sr">目錄，目前在：</span><span class="where" data-where>目錄</span>
+    </button>
+  )}
+  <nav id="toc" class="toc" aria-label="這一篇的章節">
+    <i class="thread" aria-hidden="true"></i>
+    <ol>
+      {headings.map((h) => <li><a href={`#${h.slug}`} set:html={breakable(h.text)} /></li>)}
+    </ol>
+    <a class="resume" href="#" hidden>上次讀到這裡</a>
+  </nav>
+  <button type="button" class="flip" aria-label="角落的翻頁動畫，按一下自己翻一遍">
+    <canvas data-doodle={slug} ></canvas>
+    <span class="folio" aria-hidden="true"></span>
+  </button>
+</aside>
+
+<style>
+  .open-toc { display: none; }
+  .flip { display: block; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+  .flip canvas { display: block; mask: linear-gradient(90deg, #0000, #000 4%, #000 96%, #0000); }
+  li a { word-break: keep-all; overflow-wrap: anywhere; }
+  .folio { font-size: 14px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--soft); }
+
+  @media (min-width: 1120px) {
+    .margin {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      width: 224px;
+      height: calc(100svh - var(--shell-bar-h));
+      padding: 64px 0 26px;
+    }
+    .toc { position: relative; min-height: 0; padding-left: 20px; overflow-y: auto; scrollbar-width: none; }
+    ol { display: grid; gap: 11px; padding: 2px 0; }
+    li a { display: block; font-size: 14px; line-height: 1.5; color: var(--soft); text-decoration: none; text-wrap: pretty; }
+    li a:hover { background: var(--mark); color: var(--mark-ink); box-shadow: -6px 0 var(--mark), 6px 0 var(--mark); }
+    li a[aria-current] { color: var(--ink); font-weight: 800; }
+    li a[aria-current]:hover { color: var(--mark-ink); }
+    .toc:not(:has(li)) { visibility: hidden; }
+
+    /* 底下是整條細線，墨色那段就是讀過的 */
+    .thread { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--faint); }
+    .thread::after { content: ''; position: absolute; left: -1px; top: 0; width: 3px; height: var(--read, 0px); background: var(--ink); }
+    .resume {
+      position: absolute;
+      left: 0;
+      top: var(--at, 0);
+      width: 9px;
+      height: 13px;
+      background: var(--pen-red);
+      clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%);
+      font-size: 0;
+    }
+    .resume::after { content: ''; position: absolute; inset: -14px; }
+    .flip { align-self: start; margin-left: -16px; }
+    .flip canvas { width: 238px; height: 146px; }
+    .folio { display: block; margin: 4px 0 0 16px; }
+    .flip:hover .folio { color: var(--ink); }
+    @media (max-height: 560px) { .flip { display: none; } }
+  }
+
+  @media (max-width: 1119px) {
+    .margin {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 30;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+      height: calc(62px + env(safe-area-inset-bottom));
+      padding: 0 var(--edge) env(safe-area-inset-bottom);
+      background: var(--paper);
+      border-top: 1px solid var(--ink);
+      transition: transform 0.25s;
+    }
+    .margin.away { transform: translateY(110%); }
+    .margin.away:not(:has([aria-expanded='true'])) { visibility: hidden; transition: transform 0.25s, visibility 0s 0.25s; }
+    /* 頁腳上緣那條線就是讀到哪裡 */
+    .margin::before { content: ''; position: absolute; left: 0; top: -2px; width: 100%; height: 3px; background: var(--ink); transform: scaleX(var(--progress, 0)); transform-origin: 0 50%; }
+    .open-toc {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      padding: 0 14px 0 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-size: 15px;
+      text-align: left;
+    }
+    .where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .open-toc::before { content: ''; flex: none; width: 17px; height: 12px; margin-right: 12px; border-block: 2px solid; background: linear-gradient(currentColor, currentColor) 0 50% / 11px 2px no-repeat; }
+    .toc {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      max-height: 66svh;
+      padding: 14px var(--edge) 18px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--paper);
+      border-top: 2px solid var(--ink);
+      visibility: hidden;
+      transform: translateY(24px);
+      opacity: 0;
+      transition: transform 0.2s, opacity 0.2s, visibility 0s 0.2s;
+    }
+    .open-toc[aria-expanded='true'] + .toc { visibility: visible; transform: none; opacity: 1; transition: transform 0.2s, opacity 0.2s; }
+    li + li { border-top: 1px solid var(--faint); }
+    li a { display: block; padding: 11px 0; font-size: 17px; line-height: 1.5; text-decoration: none; }
+    li a[aria-current] { font-weight: 800; }
+    .resume { display: none; }
+    .flip { position: relative; display: flex; align-items: center; gap: 4px; }
+    .flip canvas { width: 100px; height: 62px; margin-right: -6px; }
+    .folio { order: -1; white-space: nowrap; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .margin, .toc { transition: none !important; } }
+</style>

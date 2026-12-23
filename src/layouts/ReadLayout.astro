@@ -1,0 +1,45 @@
+---
+/**
+ * 「讀」這一區的版型：書頁、襯線體、深色跟系統、列印。
+ * 文章與目錄用它；內容放進 slot，邊界上的東西由各頁自己排。
+ */
+import '@/styles/themes/read.css';
+import type { HeadProps } from '@/components/shell/Head.astro';
+import SiteShell from './SiteShell.astro';
+
+interface Props extends HeadProps {
+  comments?: boolean;
+}
+---
+<SiteShell themeColor="#f1f1ee" bodyClass="read" {...Astro.props}>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@200..900&display=swap" />
+    {/* 在畫面出來之前決定：長程式碼要不要收（沒有 JavaScript 就不收），以及從哪裡翻過來的 */}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      try { if (localStorage.getItem('wemee:read:code') === '"open"') document.documentElement.classList.add('code-open'); } catch {}
+
+      // 翻頁：往後一篇從書脊掀過去，往前一篇掀回來。方向在按下去時決定，新的一頁要在第一次畫出來之前拿到
+      (() => {
+        const KEY = 'wemee:read:turn';
+        let turn = '';
+        addEventListener('click', (e) => {
+          const a = e.target instanceof Element && e.target.closest('a[data-turn]');
+          turn = a ? a.dataset.turn : '';
+        });
+        addEventListener('pageswap', (e) => {
+          try { turn ? sessionStorage.setItem(KEY, turn) : sessionStorage.removeItem(KEY); } catch {}
+          if (turn && e.viewTransition) e.viewTransition.types.add(turn);
+        });
+        addEventListener('pagereveal', (e) => {
+          let from = '';
+          try { from = sessionStorage.getItem(KEY) || ''; sessionStorage.removeItem(KEY); } catch {}
+          if (from && e.viewTransition) e.viewTransition.types.add(from);
+        });
+      })();
+    </script>
+  </Fragment>
+  <slot />
+</SiteShell>
