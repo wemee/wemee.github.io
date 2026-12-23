@@ -1,5 +1,5 @@
 import { createLoop, createRng, damp, fitCanvas, reducedMotion, sound } from '@/lib/kit';
-import { FULL, Rolls, SUMS, combos, drawDie, drawMountain, layout, remark, ways, type Falling } from './dice';
+import { FULL, Rolls, combos, drawDie, drawMountain, layout, remark, ways, type Falling } from './dice';
 import { onHoldButton, onPress } from './press';
 
 export interface DiceParts {
@@ -62,9 +62,8 @@ export function mountDice(el: DiceParts) {
   const roll = () => {
     if (rolls.count >= FULL) return;
     const pair = rolls.roll();
-    const slot = rolls.piles.get(pair[0] + pair[1])!.length - 1;
     // 丟太快的時候不用每一對都演，直接疊上去
-    if (!still && falling.length < 26) falling.push({ pair, slot, t: 0, spin: rng.next() * 2 - 1 });
+    if (!still && falling.length < 26) falling.push({ pair, t: 0, spin: rng.next() * 2 - 1 });
     if (touched) sound.noise({ release: 0.03, gain: 0.13, filter: { type: 'bandpass', freq: 1500 + rng.next() * 1400, q: 2.5 }, id: 'dice', gap: 45 });
     write();
   };
@@ -84,7 +83,8 @@ export function mountDice(el: DiceParts) {
       }
       shake = damp(shake, holding ? 1 : 0, 12, dt);
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i].t += dt / 0.42) >= 1) falling.splice(i, 1);
-      tall = damp(tall, Math.max(rolls.tallest * 1.06, 14), 6, dt);
+      // 慢慢縮才好看，但長得比縮得快的時候，山頂不能頂出畫面
+      tall = Math.max(damp(tall, Math.max(rolls.tallest * 1.06, 14), 6, dt), rolls.tallest);
     },
     render() {
       paint();
@@ -134,7 +134,7 @@ export function mountDice(el: DiceParts) {
     }
     el.open.append(text, row);
   };
-  const pile = (x: number) => SUMS[Math.min(Math.max(Math.floor(x / layout(view.width, view.height, tall).col), 0), 10)];
+  const pile = (x: number) => layout(view.width, view.height, tall).pick(x);
   view.canvas.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && !e.buttons && show(pile(view.point(e).x)));
   view.canvas.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && show(0));
   view.canvas.addEventListener('click', (e) => {

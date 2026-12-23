@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
 import type { Pt } from '../paper/pen';
-import { FULL, Rolls, SUMS, combos, layout, remark, ways } from './dice';
+import { FULL, Rolls, SUMS, combos, drawMountain, fallAt, layout, remark, ways } from './dice';
 import { START, browAt, gripOf, hairAt, mouthAt, pull, type Part } from './faceCurves';
 import { WHO, ZOOM_MAX, f, rel, slopeAt, zoomRate } from './flat';
 import { times } from './flatMount';
@@ -170,6 +170,57 @@ describe('骰子山', () => {
     expect(remark(r)).toBe('連續 3 次 6。下一次還是 6 的機率，一樣是 5/36。');
     r.clear();
     expect(r.count).toBe(0);
+  });
+  it('掉下來的骰子從頭到尾都是完整的，左右不會被切；落地剛好在自己那一疊', () => {
+    for (const [w, h] of [[360, 330], [390, 480], [534, 600], [676, 700], [845, 734], [1267, 1014]])
+      for (const tall of [14, 60, 640]) {
+        const m = layout(w, h, tall);
+        for (const pair of [[1, 1], [6, 5], [6, 6]] as const)
+          for (const spin of [-1, -0.4, 0.3, 1]) {
+            const f = { pair, spin, t: 0 };
+            let [left, right] = [w, 0];
+            for (; f.t <= 1; f.t += 0.02)
+              for (const d of fallAt(f, 0, m, w, -40).dice) {
+                const half = ((m.size < 13 ? 13 : m.size) / 2) * (Math.abs(Math.cos(d.r)) + Math.abs(Math.sin(d.r)));
+                [left, right] = [Math.min(left, d.x - half), Math.max(right, d.x + half)];
+              }
+            expect(left).toBeGreaterThan(-1e-6);
+            expect(right).toBeLessThan(w + 1e-6);
+            f.t = 1;
+            const { dice } = fallAt(f, 0, m, w, -40);
+            expect((dice[0].x + dice[1].x) / 2).toBeCloseTo(m.x(pair[0] + pair[1]), 6);
+          }
+      }
+  });
+  it('丟滿的時候每一疊是一整條實心，不留會把顏色弄髒的縫', () => {
+    const r = rolls(3, FULL);
+    const rects: { color: string; h: number }[] = [];
+    let color = '';
+    const g = new Proxy({}, {
+      get: (_, k) => (k === 'fillRect' ? (_x: number, _y: number, _w: number, h: number) => rects.push({ color, h }) : () => {}),
+      set: (_, k, v) => (k === 'fillStyle' && (color = v), true),
+    }) as CanvasRenderingContext2D;
+    drawMountain(g, 845, 734, r.piles, 0, [], r.tallest * 1.06, 0, { face: '米白', dot: '紫', bg: '紫', mark: '黃', from: -40 });
+    expect(rects.every((q) => q.color === '米白')).toBe(true);
+    expect(rects).toHaveLength(SUMS.length * 2);
+    expect(Math.min(...rects.map((q) => q.h))).toBeGreaterThan(50);
+  });
+  it('半空中的骰子落在現在的山頂上，不會插進山裡', () => {
+    const r = rolls(4, 300);
+    const tops: number[] = [];
+    const g = new Proxy({}, { get: (_, k) => (k === 'translate' ? (_x: number, y: number) => tops.push(y) : () => {}), set: () => true }) as CanvasRenderingContext2D;
+    // 兩對 7 快落地了，後面又有 296 對直接疊上去
+    const falling = [0.999999, 0.999998].map((t) => ({ pair: [3, 4] as const, t, spin: 0.5 }));
+    drawMountain(g, 845, 734, r.piles, 0, falling, r.tallest, 0, { face: 'a', dot: 'b', bg: 'c', mark: 'd', from: -40 });
+    const m = layout(845, 734, r.tallest);
+    const n = r.piles.get(7)!.length;
+    expect(tops[0]).toBeCloseTo(m.y(n - 2), 1);
+    expect(tops[4]).toBeCloseTo(m.y(n - 1), 1);
+  });
+  it('點到哪裡就是哪一疊', () => {
+    const m = layout(845, 734, 14);
+    for (const s of SUMS) expect(m.pick(m.x(s))).toBe(s);
+    expect([m.pick(0), m.pick(845)]).toEqual([2, 12]);
   });
   it('疊再高也不會超出畫面', () => {
     for (const n of [1, 40, 900]) {
