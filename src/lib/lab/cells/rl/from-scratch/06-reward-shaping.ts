@@ -99,7 +99,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fill();
 
   /* 車 */
-  const [p] = v.car;
+  // 越靠近旗子，畫的位置越往後讓：position 指的是車頭，停在旗子前面才看得出來是停在前面
+  const half = ((size * 0.5) / hillW) * (RIGHT - LEFT);
+  const p = v.car[0] - half * Math.max(0, Math.min(1, v.car[0] / GOAL));
   const e = 0.012;
   const slope = Math.atan2(py(p + e) - py(p - e), px(p + e) - px(p - e));
   ctx.save();
@@ -143,7 +145,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.globalAlpha = Math.max(0, 1 - k * k);
     ctx.fillStyle = c.value > 0 ? INK.green : INK.red;
     ctx.font = `800 ${small ? 13 : 15}px ${MONO}`;
-    ctx.fillText(`${c.value > 0 ? '+' : '−'}${Math.abs(c.value).toFixed(1)}`, px(c.x) - size * (0.75 + k * 0.5), py(c.x) - size * (0.5 + k * 0.95));
+    ctx.fillText(`${c.value > 0 ? '+' : '−'}${Math.abs(c.value).toFixed(1)}`, Math.max(20, px(c.x) - size * (1.2 + k * 0.4)), py(c.x) - size * (0.5 + k * 0.95));
   }
   ctx.globalAlpha = 1;
 
