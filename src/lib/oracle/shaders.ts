@@ -341,6 +341,8 @@ void main(){
   c+=stone*gazeLight(p,n)*ao*1.55;
   c+=stone*WARM*uFlash*(.25+.75*max(n.y,0.))*ao*1.6;
 
+  if(H.b>1.5) c+=vec3(.050,.006,.003)*smoothstep(.02,.16,carved)*step(H.b,2.5);   // 朱砂在冷光底下會死掉，補一點
+
   // 印：朱砂蓋在下聯的落款處
   if(uSeal>0.){
     vec2 s=(vP-uSealAt.xy)/uSealAt.z;

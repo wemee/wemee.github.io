@@ -150,7 +150,7 @@ export function mountUnder(mood: () => AnyEmotion) {
       s.classList.toggle('now', runs.length === 1 && i === Math.min(runs[0], LAST) - 3);
     });
   };
-  const soFar = () => (rounds > 1 ? `凹了 ${rounds.toLocaleString('zh-TW')} 輪，平均 ${(total / rounds).toFixed(rounds < 100 ? 1 : 2)} 次。` : '') + `算出來應該是 ${theory} 次。`;
+  const soFar = () => (rounds > 1 ? `總共 ${rounds.toLocaleString('zh-TW')} 輪，平均 ${(total / rounds).toFixed(rounds < 100 ? 1 : 2)} 次。` : '') + `算出來應該是 ${theory} 次。`;
   $('one').addEventListener('click', () => {
     clearInterval(timer);
     const run = nagUntilThree();
@@ -193,6 +193,7 @@ export function mountUnder(mood: () => AnyEmotion) {
   // ── 骨架：同一套引擎，表情跟著石像，眼睛看滑鼠，也可以戳 ──
   const bones = $<SVGSVGElement>('bones');
   const parts = Object.fromEntries([...bones.querySelectorAll('[data-bone]')].map((e) => [e.getAttribute('data-bone')!, e]));
+  const sockets = [...bones.querySelectorAll<SVGPathElement>('[data-socket]')];
   const dials = [...document.querySelectorAll<HTMLInputElement>('[data-dial]')].map((input) => ({ key: input.dataset.dial as keyof FaceParams, input, pull: 0, held: false, letGo: 0 }));
   const rig = new FaceRigController({ reducedMotion: calm });
   let last = 0;
@@ -210,6 +211,7 @@ export function mountUnder(mood: () => AnyEmotion) {
     }
     const g = computeGeometry(f);
     for (const name of ['leftEye', 'rightEye', 'leftBrow', 'rightBrow', 'mouth'] as const) parts[name].setAttribute('d', g[name]);
+    for (const socket of sockets) socket.setAttribute('d', g[socket.dataset.socket as 'leftEye' | 'rightEye']);
     parts.teeth.setAttribute('d', g.teeth ? teethPath(g.teeth) : '');
     parts.teeth.setAttribute('opacity', String(g.teethOpacity));
     parts.tear.setAttribute('d', g.tear.d);

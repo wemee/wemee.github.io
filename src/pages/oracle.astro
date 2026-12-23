@@ -67,7 +67,7 @@ import Under from '@/components/face/OracleUnder.astro';
     touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
   }
-  .stage:global(.still) { cursor: auto; }
+  .stage:global(.photo) { cursor: auto; }
   #room, .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* 真的輸入框，透明地蓋在石柱上：字和游標都是石頭上的 */
   #question {
@@ -82,6 +82,7 @@ import Under from '@/components/face/OracleUnder.astro';
   }
   .caption :global(strong) { font: 700 38px/1.15 var(--kai); color: var(--gold); letter-spacing: 0.06em; }
   .hand { position: absolute; right: clamp(16px, 3vw, 40px); bottom: 22px; display: flex; align-items: center; gap: 6px; }
+  .hand[hidden] { display: none; }
   .hand button { cursor: pointer; border: 0; background: none; color: #d9d3c4; min-width: 48px; height: 48px; padding: 0 12px; }
   .mute { display: grid; place-items: center; }
   .mute .off, .mute[aria-pressed='true'] .on { display: none; }
@@ -125,7 +126,7 @@ import Under from '@/components/face/OracleUnder.astro';
   if (work) debug(work);
   else {
     // 沒有 WebGL2：至少看得到它，下半頁照常能玩
-    $('stage').classList.add('still');
+    $('stage').classList.add('photo');
     Object.assign($<HTMLImageElement>('still'), { src: '/works/oracle.webp', hidden: false });
     $('stage').querySelector<HTMLElement>('.hand')!.hidden = true;
     $('question').hidden = true;

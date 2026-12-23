@@ -81,14 +81,15 @@ const DIALS = [
       <path class="head" d="M 108,96 Q 200,34 292,96 L 304,250 Q 308,362 268,420 Q 200,472 132,420 Q 92,362 96,250 Z" />
       <path class="nose" d="M 186,206 L 178,298 Q 178,316 200,318 Q 222,316 222,298 L 214,206" />
       <path data-bone="leftBrow" class="brow" /><path data-bone="rightBrow" class="brow" />
+      <clipPath id="sockets"><path data-socket="leftEye" /><path data-socket="rightEye" /></clipPath>
+      <g clip-path="url(#sockets)"><circle data-bone="leftPupil" /><circle data-bone="rightPupil" /></g>
       <path data-bone="leftEye" /><path data-bone="rightEye" />
-      <circle data-bone="leftPupil" /><circle data-bone="rightPupil" />
       <path data-bone="mouth" />
       <path data-bone="teeth" class="thin" /><path data-bone="tear" class="thin" />
     </svg>
     <div class="talk">
       <h2 id="bones-title">它的臉只有十三個數字</h2>
-      <p>左邊這張和上面那尊是同一張臉。拉一根試試，放手它就彈回去。</p>
+      <p>這張和石室裡那尊是同一張臉。拉一根試試，放手它就彈回去。</p>
       <div class="dials" id="dials">
         {DIALS.map(([key, name, min, max]) => (
           <label class:list={['dial', { two: min < 0 }]}><span>{name}</span><input type="range" data-dial={key} min={min} max={max} step="0.01" value="0" /></label>
@@ -203,7 +204,7 @@ const DIALS = [
   .marks :global(.xiao) { color: var(--gold); }
   .marks :global(.hit) { background: #a3201a; color: #fbf0da; box-shadow: 0 0 0 3px #a3201a; }
 
-  .bones { display: grid; grid-template-columns: minmax(180px, 330px) minmax(0, 1fr); gap: 32px clamp(32px, 7vw, 104px); align-items: center; margin-top: clamp(80px, 10vw, 140px); }
+  .bones { display: grid; grid-template-columns: minmax(180px, 330px) minmax(0, 1fr); gap: 32px clamp(32px, 7vw, 104px); align-items: center; margin-top: clamp(48px, 6vw, 88px); }
   #bones { width: 100%; fill: none; stroke: #5be0c8; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 10px #4fd6bd66); }
   #bones .head { stroke: #55776f; fill: #0a0d0c99; }
   #bones .nose { stroke: #55776f; }
