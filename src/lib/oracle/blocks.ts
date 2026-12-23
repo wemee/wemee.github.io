@@ -375,6 +375,9 @@ export interface Area {
   z1: number;
 }
 
+/** 觀看的位置，大約就好（畫面的眼睛在 layout.ts） */
+const EYE: Vec3 = [0, 3.6, 8];
+
 export interface ThrowOptions {
   rng: Rng;
   from: [Pose, Pose];
@@ -393,13 +396,34 @@ export interface Throw {
   tries: number;
 }
 
-export function throwBlocks({ rng, from, flick, area }: ThrowOptions): Throw {
+/**
+ * 看得出是哪一面嗎。平面朝上時會靠圓弧歪一邊，要是剛好往後仰，從前面只看得到紅漆，
+ * 明明是笑筊看起來卻像聖筊。凸面朝上的怎麼看都是紅的，沒這個問題。
+ */
+export function legible({ p, q }: Pose): boolean {
+  const n = rotate(q, [0, 1, 0]);
+  if (n[1] < 0) return true;
+  const to = [EYE[0] - p[0], EYE[1] - p[1], EYE[2] - p[2]];
+  return (n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / Math.hypot(...to) > 0.3;
+}
+
+/** 一次做完。畫面上用的是下面那個可以分幾幀做的版本 */
+export function throwBlocks(options: ThrowOptions): Throw {
+  const search = searchThrow(options);
+  for (;;) {
+    const step = search.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** 結果在第一步就抽好，接下來每一步試丟一次，直到挑到停成那樣的丟法 */
+export function* searchThrow({ rng, from, flick, area }: ThrowOptions): Generator<void, Throw> {
   const flat = [rng.chance(0.5), rng.chance(0.5)];
   const f = flick ?? { x: 0, up: 0, z: 0 };
   let tries = 0;
 
   /** 挑一段停在場地裡、結果對、又沒撞到另一片的丟法；試太多次就先放棄 */
-  const cast = (i: 0 | 1, round: number, other?: Flight): { flight?: Flight; backup?: Flight } => {
+  const cast = function* (i: 0 | 1, round: number, other?: Flight): Generator<void, { flight?: Flight; backup?: Flight }> {
     const side = i ? 1 : -1;
     let backup: Flight | undefined;
     // 落地後往哪邊滾，旋轉怎麼丟就怎麼偏；沒丟進場地的那幾次告訴我們該修多少
@@ -407,6 +431,7 @@ export function throwBlocks({ rng, from, flick, area }: ThrowOptions): Throw {
     let missZ = 0;
     for (let n = 0; n < 28; n++) {
       tries++;
+      yield;
       const start = from[i];
       // 先決定要落在哪，再反推水平速度；落地後還會滑一點
       const width = area.x1 - area.x0;
@@ -430,7 +455,7 @@ export function throwBlocks({ rng, from, flick, area }: ThrowOptions): Throw {
       if (!flight.settled || flight.flatUp !== flat[i]) continue;
       backup ??= flight;
       const inside = end[0] > area.x0 && end[0] < area.x1 && end[2] > area.z0 && end[2] < area.z1;
-      if (inside && !(other && overlap(flight, other))) return { flight };
+      if (inside && legible(flight.frames[flight.frames.length - 1]) && !(other && overlap(flight, other))) return { flight };
     }
     return { backup };
   };
@@ -439,9 +464,9 @@ export function throwBlocks({ rng, from, flick, area }: ThrowOptions): Throw {
   let b: Flight | undefined;
   // 第一片可能剛好佔住第二片唯一能停的地方，那就兩片重來
   for (let round = 0; round < 24 && !b; round++) {
-    const first = cast(0, round);
+    const first = yield* cast(0, round);
     a = first.flight ?? (round === 23 ? first.backup : undefined);
-    const second = a && cast(1, round, a);
+    const second = a && (yield* cast(1, round, a));
     b = second?.flight ?? (round === 23 ? second?.backup : undefined);
   }
   if (!a || !b) throw new Error('筊丟了七百多次都沒停成抽到的樣子，場地設定有問題');

@@ -62,7 +62,9 @@ export function layoutFor(width: number, height: number): Layout {
   const eye: Vec3 = [0, Math.min(3.7, view.y1 * 0.72), 8];
   // 畫面最下緣往地上打過去是多遠
   const nearest = (-view.y0 * eye[2]) / (eye[1] - view.y0);
-  const reach = Math.min(portrait ? 1.2 : 1.9, view.x1 * 0.62);
+  const reach = Math.min(portrait ? 1.06 : 1.9, view.x1 * 0.56);
+  // 手機下緣是說明文字和按鈕，筊不要停到那下面去
+  const clear = 8 - 8 / (1 - (view.y1 - (height - 126) / unit) / eye[1]);
 
   return {
     width,
@@ -77,7 +79,7 @@ export function layoutFor(width: number, height: number): Layout {
     question: { x0: inner, x1: inner + wide, ...pillar },
     answers: { x0: -inner - wide, x1: -inner, ...pillar },
     lintel,
-    area: { x0: -reach, x1: reach, z0: 0.62, z1: Math.max(nearest * (portrait ? 0.74 : 0.86), 1.7) },
+    area: { x0: -reach, x1: reach, z0: 0.62, z1: portrait ? Math.max(Math.min(nearest * 0.74, clear), 1.6) : Math.max(nearest * 0.86, 1.7) },
     held: portrait ? [0, 0.42, 1.95] : [0, 0.3, 1.86],
   };
 }

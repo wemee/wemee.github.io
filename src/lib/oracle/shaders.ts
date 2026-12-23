@@ -550,9 +550,9 @@ in float aAlpha;      // 負的代表飄浮的灰塵
 uniform mat4 uVP; uniform vec3 uLamp; uniform float uFlame,uTime,uDpr,uFlash;
 uniform vec4 uBoxD;   // 灰塵飄在多大的範圍
 uniform vec4 uGaze[2]; uniform vec3 uGazeColor;
-out vec4 vC;
+out vec4 vC; out float vSolid;
 void main(){
-  vec3 p=aAt.xyz;
+  vec3 p=aAt.xyz; vSolid=aAlpha<0.?.35:1.;   // 灰塵會透光，沙不會
   float a=aAlpha;
   if(aAlpha<0.){
     float s=-aAlpha*40.;
@@ -562,10 +562,13 @@ void main(){
   }
   vec3 d=uLamp-p; float light=uFlame/(.18+dot(d,d));
   vec3 g=vec3(0); for(int i=0;i<2;i++){ vec3 e=uGaze[i].xyz-p; g+=uGazeColor*uGaze[i].w*.05/(.05+dot(e,e)); }
-  vC=vec4(vec3(1.,.62,.3)*light*(aAlpha<0.?.30:.95)+g+(aAlpha<0.?vec3(.042,.052,.056):vec3(.30,.26,.19))+vec3(1.,.7,.4)*uFlash*.6,a);
+  float shade=.65+.7*fract(sin(dot(aAt.xz,vec2(91.7,37.3)))*4375.);        // 每粒沙深淺不一
+  vec3 dusty=vec3(1.,.62,.3)*light*.30+vec3(.042,.052,.056);
+  vec3 sand=(vec3(.95,.72,.44)*min(light,1.3)*.8+vec3(.33,.31,.25))*shade;
+  vC=vec4((aAlpha<0.?dusty:sand)+g+vec3(1.,.7,.4)*uFlash*.4,a);
   gl_Position=uVP*vec4(p,1);
   gl_PointSize=clamp(aAt.w*uDpr*8./gl_Position.w,1.,40.);
 }`;
 export const DUST_FS = `${HEAD}
-in vec4 vC; out vec4 o;
-void main(){ float r=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.15,r)*vC.a; o=vec4(vC.rgb*a,a*.35); }`;
+in vec4 vC; in float vSolid; out vec4 o;
+void main(){ float r=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,mix(.15,.6,step(.5,vSolid)),r)*vC.a; o=vec4(vC.rgb*a,a*vSolid); }`;

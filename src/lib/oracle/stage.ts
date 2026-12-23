@@ -7,7 +7,7 @@ import { clamp, damp, ease, lerp, reducedMotion } from '@/lib/kit/juice';
 import { createKeys, onDrag } from '@/lib/kit/input';
 import { createLoop } from '@/lib/kit/loop';
 import { createRng, type Rng } from '@/lib/kit/rng';
-import { FRAME, heldPose, poseAt, slerp, throwBlocks, type Pose, type Result, type Throw, type Vec3 } from './blocks';
+import { FRAME, heldPose, poseAt, searchThrow, slerp, type Pose, type Result, type Throw, type Vec3 } from './blocks';
 import { FONT, Inscription, type Target } from './glyphs';
 import { across, atDepth, columns, faceToWall, layoutFor, project, wallToFace, onWall, type Cell, type Layout } from './layout';
 import { Mind, RESULTS, type Beat, type Look } from './mind';
@@ -165,6 +165,10 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   let queuedToss = false;
   let flight: { throw: Throw; at: number; hits: { t: number; speed: number; flat: boolean; x: number; z: number }[]; byYou: boolean } | null = null;
 
+  /** 起手：手往上一揚，同時分幾幀把丟法挑好，慢的手機才不會頓住 */
+  let windup: { search: ReturnType<typeof searchThrow>; at: number; from: [Pose, Pose]; to: [Pose, Pose]; found?: Throw } | null = null;
+  const WINDUP = 0.15;
+
   const pickUp = () => {
     if (phase !== 'down') return;
     phase = 'held';
@@ -187,17 +191,39 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     play(mind.release(asked));
     if (blessed >= 3 || !mind.tosses.length) sealed = false;
     parts.caption.replaceChildren();
-    const t = throwBlocks({ rng, from: poses, area: L.area, flick });
-    const hits = t.flights.flatMap((f) => f.hits.map((h) => ({ t: h.t, speed: h.speed, flat: h.flat, x: h.at[0], z: h.at[2] }))).sort((a, b) => a.t - b.t);
-    flight = { throw: t, at: 0, hits, byYou: !demo };
+    const { at } = palm;
+    const to = heldPose([at[0] + (flick?.x ?? 0) * 0.1, at[1] + 0.26, at[2]], palm.turn, palm.tilt * 0.5);
+    windup = { search: searchThrow({ rng, from: to, area: L.area, flick }), at: 0, from: poses, to };
+    windup.search.next(); // 放手這一刻就抽好了
     phase = 'air';
     look = 'blocks';
+    writeAnswers();
+  };
+
+  const updateWindup = (dt: number) => {
+    const w = windup!;
+    w.at += dt;
+    const k = calm ? 1 : ease.outCubic(Math.min(w.at / WINDUP, 1));
+    // 還沒挑到就在手裡多搖兩下
+    const jiggle = !calm && w.at > WINDUP ? Math.sin(w.at * 46) * 0.018 : 0;
+    poses = w.to.map((t, i) => ({
+      p: t.p.map((v, n) => lerp(w.from[i].p[n], v, k) + (n === 1 ? jiggle : 0)) as Vec3,
+      q: slerp(w.from[i].q, t.q, k),
+    })) as [Pose, Pose];
+    for (const until = performance.now() + 7; !w.found && performance.now() < until; ) {
+      const step = w.search.next();
+      if (step.done) w.found = step.value;
+    }
+    if (!w.found || (!calm && w.at < WINDUP)) return;
+    const t = w.found;
+    windup = null;
+    const hits = t.flights.flatMap((f) => f.hits.map((h) => ({ t: h.t, speed: h.speed, flat: h.flat, x: h.at[0], z: h.at[2] }))).sort((a, b) => a.t - b.t);
+    flight = { throw: t, at: 0, hits, byYou: !demo };
     if (calm) {
       // 減少動態：不翻滾，直接看到落地的樣子
       flight.at = t.seconds;
       flight.hits = hits.slice(0, 2).map((h, i) => ({ ...h, t: i * 0.09 }));
     }
-    writeAnswers();
   };
 
   const landed = () => {
@@ -208,9 +234,10 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     writeAnswers();
     const r = RESULTS[t.result];
     const strong = document.createElement('strong');
-    strong.textContent = r.name;
+    const granted = t.result === 'sheng' && mind.blessed >= 3;
+    strong.textContent = granted ? '三聖筊' : r.name;
     const span = document.createElement('span');
-    span.textContent = `${r.how}，${r.means}`;
+    span.textContent = granted ? '連三個聖筊，准了。' : `${r.how}，${r.means}`;
     parts.caption.replaceChildren(strong, span);
     if (byYou) {
       const said = cueQueue.map((c) => c.beat.lintel).filter(Boolean).join('、');
@@ -271,12 +298,12 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
   const pourSand = (dt: number) => {
     if (pouring <= 0) return;
     pouring -= dt;
-    const m = faceToWall(L, 200, 388);
+    const m = faceToWall(L, 200, 343);
     // 從下唇倒出來一道，落地堆著，慢慢散掉
-    const n = Math.round(dt * 760);
+    const n = Math.round(dt * 1000);
     for (let i = 0; i < n; i++) {
       const wide = spread(0.24) * Math.sqrt(Math.random());
-      puff(m.x + wide, m.y - Math.random() * 0.08, 0.98 * L.headScale, wide * 0.5 + spread(0.1), -Math.random() * 0.9, 0.35 + Math.random() * 0.45, 2.2 + Math.random() * 2.2, 2 + Math.random() * 3);
+      puff(m.x + wide, m.y - Math.random() * 0.08, 1.2 * L.headScale, wide * 0.5 + spread(0.1), -Math.random() * 0.5, 0.2 + Math.random() * 0.45, 2.2 + Math.random() * 2.2, 2 + Math.random() * 3);
     }
   };
 
@@ -359,7 +386,7 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     mind = new Mind({ rng, hour: new Date().getHours() });
     sealed = false;
     if (phase !== 'air') cueQueue = [];
-    flight = null;
+    flight = windup = null;
     if (phase === 'air') phase = 'down';
     parts.caption.replaceChildren();
     rig.base = mind.base;
@@ -457,7 +484,8 @@ export function createStage(parts: StageParts, hooks: StageHooks = {}) {
     sway = [damp(sway[0], lean[0], 3, dt), damp(sway[1], lean[1], 3, dt)];
 
     // 筊
-    if (phase === 'air' && flight) {
+    if (windup) updateWindup(dt);
+    else if (phase === 'air' && flight) {
       const { throw: t } = flight;
       // 前面已經兩個聖筊，最後這一搖放慢
       const slow = !calm && mind.blessed === 2 && flight.at > 0.62 && t.seconds - flight.at > 0.12 ? 0.4 : 1;

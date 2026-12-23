@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
-import { FRAME, heldPose, odds, poseAt, resultOf, rotate, simulate, streakOdds, throwBlocks, throwsUntilStreak, upness, type Area, type Result } from './blocks';
+import { FRAME, heldPose, legible, odds, poseAt, resultOf, rotate, simulate, streakOdds, throwBlocks, throwsUntilStreak, upness, type Area, type Result } from './blocks';
 
 const AREAS: Record<string, Area> = {
   桌機: { x0: -1.7, x1: 1.7, z0: 0.7, z1: 1.9 },
@@ -69,6 +69,7 @@ describe('擲筊', () => {
         for (const e of ends) {
           expect(Math.abs(upness(e.q))).toBeGreaterThan(0.8); // 躺平，不是立著
           expect(e.p[1]).toBeLessThan(0.16);
+          expect(legible(e)).toBe(true); // 平面朝上的，從前面看得到平面
           if (e.p[0] < area.x0 || e.p[0] > area.x1 || e.p[2] < area.z0 || e.p[2] > area.z1) outside++;
         }
         expect(t.seconds).toBeLessThan(4.6);

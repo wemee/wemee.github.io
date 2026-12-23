@@ -3,7 +3,7 @@
  * 只負責畫：給它一份狀態就畫一幀，不知道擲筊的規則。
  */
 import type { FaceParams } from '@/lib/face/emotions';
-import { browShape, clamp, eyeShape, mouthShape, pupilOpacity, pupilPos, tearPath } from '@/lib/face/geometry';
+import { browShape, clamp, eyeShape, mouthShape, pupilOpacity, pupilPos } from '@/lib/face/geometry';
 import { BALLS, COM, rotate, surface, type Pose, type Vec3 } from './blocks';
 import { FONT, type Target } from './glyphs';
 import { headMesh } from './head';
@@ -36,7 +36,7 @@ const TEAL: Vec3 = [0.13, 0.86, 0.7];
 const EMBER: Vec3 = [1, 0.2, 0.05];
 const MOTES = 110;
 /** 同時最多幾粒石屑與沙 */
-export const MAX_DUST = 1500;
+export const MAX_DUST = 2200;
 
 class Program {
   readonly id: WebGLProgram;
