@@ -4,6 +4,7 @@ import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { describe, PEOPLE } from '@/lib/lab/titanic';
 import { FOREST } from '@/lib/lab/titanic.forest';
 
@@ -65,12 +66,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.strokeStyle = INK.white;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x, top - 12);
+  ctx.moveTo(x, top - 6);
   ctx.lineTo(x, base);
   ctx.stroke();
 
   ctx.textBaseline = 'alphabetic';
-  const big = wide ? 44 : 32;
+  const big = wide ? 44 : w < 350 ? 28 : 32;
   ctx.textAlign = 'left';
   ctx.fillStyle = INK.white;
   ctx.font = `900 ${big}px ${SANS}`;
@@ -106,6 +107,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.strokeStyle = INK.white;
     ctx.lineWidth = 2;
     ctx.strokeRect(left - 1, top - 4, w - left, base - top + 6);
+    ctx.font = `700 13px ${SANS}`;
+    ctx.fillStyle = INK.white;
+    ctx.textAlign = 'right';
+    ctx.fillText(`這 ${NEVER.length} 人，怎麼拿都猜錯`, w, top - 18);
     ctx.globalAlpha = 1;
   }
   if (v.pick) nameTag(ctx, w, h, v.pick, [...describe(v.pick.p), `31 種拿法，猜中他 ${HITS[v.pick.p.i]} 次`]);
@@ -133,6 +138,7 @@ export default defineCell({
   leaves: '分析交出去了。那麼模型裡面是怎麼學的？下一站自己訓練一個。',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, now: ALL, shown: FULL, ring: 0, pick: null };
     let size = '';
@@ -146,7 +152,7 @@ export default defineCell({
       size = now;
       arrange(view, stage.width, stage.height);
     };
-    const stage = out.canvas({ height: [270, 420], label: '猜對與猜錯的人' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [270, 420], label: '猜對與猜錯的人' }, (ctx, w, h) => {
       lay();
       draw(ctx, w, h, view);
     });
@@ -174,15 +180,18 @@ export default defineCell({
       view.pick = kept = null;
       const got = score(k);
       const gap = got - FULL;
-      found ||= tried.size >= 5;
       stage.label = `用 ${k.replaceAll('0', '').length} 個欄位，猜對 ${got} 人，猜錯 ${N - got} 人`;
       if (k === '11101') out.say('只少猜對 7 個人。重要度第一名，拿掉幾乎沒差。再拿掉別欄比比看。');
       else if (k === '10111') out.say('少猜對 125 個人。真的少不了的是性別，它的重要度只排第二。');
       else if (k === '01000') out.say('只留性別就猜對 701 人。另外四欄加起來，也才多 27 個。');
       else if (k === '01111') out.say('還多猜對 1 個人。艙等要說的事，票價和年齡已經幫它說了。');
       else if (got < BASE) out.say(`猜對 ${got} 人，比閉著眼睛全部猜死還差。森林把雜訊也背起來了。`);
-      else if (found) out.say('框起來的 23 個人，31 種拿法全都猜錯：都是獨自上船，活下來的男人。');
-      else out.say(gap ? `比五欄都用${gap > 0 ? '多' : '少'}猜對 ${Math.abs(gap)} 個人。` : '五欄都用，猜對 728 人。拿掉一欄試試。');
+      else if (!found && tried.size >= 5) {
+        // 框和這句話一起出現，只說一次。之後每一下都回答「這樣拿，少猜對幾個」
+        found = true;
+        out.say('框起來的 23 個人，31 種拿法全都猜錯：都是獨自上船，活下來的男人。');
+      } else if (k === ALL) out.say('五欄都用，猜對 728 人。拿掉一欄試試。');
+      else out.say(gap ? `猜對 ${got} 人，比五欄都用${gap > 0 ? '多' : '少'}猜對 ${Math.abs(gap)} 個。` : '跟五欄都用一樣，猜對 728 人。');
     };
   },
 });

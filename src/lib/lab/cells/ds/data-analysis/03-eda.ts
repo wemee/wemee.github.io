@@ -3,6 +3,7 @@ import { actor, nameTag, nearest, paint, place, walk, type Actor } from '@/lib/l
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, snip } from '@/lib/lab/live/params';
 import { MONO, type Box, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { CLASSES, describe, PEOPLE, TOWNS, who, type Passenger } from '@/lib/lab/titanic';
 
 export const INDEX = {
@@ -57,7 +58,8 @@ export function arrange(v: View, w: number, h: number) {
   const stacked = !wide && cols.length > 1 && v.rooms.some((r) => r.row.length > 6);
   v.head = { h: stacked ? 38 : wide ? 38 : 26, stacked };
   const inCol = (c: string | null) => v.rooms.filter((r) => r.col === c);
-  const least = wide ? 150 : 96;
+  // 一欄至少要放得下「0.19 Southampton」，字才不會疊到隔壁房間
+  const least = wide ? 98 + 9 * Math.max(...v.rooms.map((r) => r.row.length)) : 96;
 
   const layout = (size: number) => {
     const widths = cols.map((c) => {
@@ -138,7 +140,7 @@ export default defineCell({
   ask: '都說「婦孺優先」，每個女人都是嗎？',
   invite: '點一下灰掉的那段 columns，把每一群人再照艙等分開。',
   code: `
-    pivot = df.pivot_table(values="survived", index="[[index]]", [[cols|columns="class",]]
+    pivot = df.pivot_table("survived", index="[[index]]", [[cols|columns="class",]]
         observed=True, aggfunc="mean")
     print(pivot.round(2))
   `,
@@ -152,6 +154,7 @@ export default defineCell({
   leaves: '規律找到了。畫成圖給別人看，會不會看錯？',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, rooms: pivot('sex', false), boxes: [], head: { h: 0, stacked: false }, fresh: 1, hot: -1, pick: null };
     let size = '';
@@ -163,7 +166,8 @@ export default defineCell({
       size = now;
       arrange(view, stage.width, stage.height);
     };
-    const stage = out.canvas({ height: [290, 430], label: '樞紐表' }, (ctx, w, h) => {
+    // 手機留 44px：選 embark_town 時程式碼會多折一行，圖才不會被推出第一屏
+    const stage = out.canvas({ height: out.thumb ? 410 : (w) => (w < 640 ? [290, 380] : [290, 430]), label: '樞紐表' }, (ctx, w, h) => {
       lay();
       draw(ctx, w, h, view);
     });
@@ -193,7 +197,7 @@ export default defineCell({
       if (index === 'sex' && cols) out.say('頭等艙的女人 0.97，三等艙只剩 0.50。同樣是女人，差在住哪一層。');
       else if (index === 'who' && cols) out.say('二等艙的 19 個小孩全活了下來。三等艙 58 個，只有 25 個。');
       else if (index === 'who') out.say('小孩 0.59，比女人還低。「婦孺」裡的孺，也要看是哪一艙。');
-      else if (index === 'embark_town' && cols) out.say('Cherbourg 上船的人，一半以上住頭等艙。港口的差別，多半是艙等的差別。');
+      else if (index === 'embark_town' && cols) out.say('差距小了一些，但三等艙還是 0.38 對 0.19。兩個港口的差別，艙等解釋不完。');
       else if (index === 'embark_town') out.say('在 Cherbourg 上船的活得多？先別急著下結論，照艙等分開看。');
       else out.say(null);
     };

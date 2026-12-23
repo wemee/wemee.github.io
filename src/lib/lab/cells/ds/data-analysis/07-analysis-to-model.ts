@@ -4,6 +4,7 @@ import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor }
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { describe, familySize, MEDIAN_AGE, PEOPLE, type Passenger } from '@/lib/lab/titanic';
 
 /** notebook 裡 LogisticRegression(max_iter=1000) 學到的：712 個人，random_state=42。數字由 gen_ds_cells.py 算，測試會對 */
@@ -199,6 +200,7 @@ export default defineCell({
   leaves: '五個欄位，八成準。可是這五個，真的都有用嗎？',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const x0 = NAMES.map((n) => Number(out.values[n]));
     const view: View = { crowd, x: x0, at: predict(x0), steps: steps(x0), pick: null, hot: -1 };
@@ -211,7 +213,7 @@ export default defineCell({
       size = now;
       arrange(view, stage.width, stage.height);
     };
-    const stage = out.canvas({ height: [300, 440], label: '你在 891 個人裡的位置' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [300, 440], label: '你在 891 個人裡的位置' }, (ctx, w, h) => {
       lay();
       draw(ctx, w, h, view);
     });
@@ -246,8 +248,11 @@ export default defineCell({
       const p = predict(view.x);
       const [pclass, sex, , fare] = view.x;
       const saved = mates(p).filter((m) => m.alive).length;
+      // 只有性別跟一開始不同：不管是一步到位還是繞回來的，都是同一個發現
+      const onlySex = sex === 1 && x0.every((v, i) => i === 1 || v === view.x[i]);
+      if (onlySex) before = predict(x0);
       if (became) out.say(`你成了 df.iloc[${became.i}]。模型給 ${pct(PROBA[became.i])}，${describe(became)[2]}。`);
-      else if (changed.join() === 'sex') out.say(`只改一個數字，${pct(before)} 變成 ${pct(p)}。這就是係數 ${sex ? '+' : ''}2.63 的份量。`);
+      else if (onlySex || changed.join() === 'sex') out.say(`只改一個數字，${pct(before)} 變成 ${pct(p)}。這就是係數 ${sex ? '+' : ''}2.63 的份量。`);
       else if (changed.join() === 'fare' && fare >= 100 && pclass > 1) out.say(`票價貴了 ${fare - 8} 英鎊，只到 ${pct(p)}。艙等已經說過的事，票價就沒得說了。`);
       else out.say(`模型給你 ${pct(p)}。隊伍裡離你最近的 40 個人，真的活下來 ${saved} 個。`);
     };

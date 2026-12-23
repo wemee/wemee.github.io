@@ -3,12 +3,14 @@ import { INK, mix } from '@/lib/lab/colors';
 import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { call, num } from '@/lib/lab/live/params';
-import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import { SANS, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { describe, PEOPLE } from '@/lib/lab/titanic';
 
 const N = PEOPLE.length;
 const SURVIVED = PEOPLE.filter((p) => p.alive).length;
-const TOP = 68;
+/** 人群從哪裡開始。上面由上往下三層：大字、「你猜 N%」、兩條線之間的橫線，各佔各的高度 */
+const top = (w: number) => (w >= 560 ? 88 : 72);
 /** 你猜會活下來的人 */
 const GUESSED = mix(INK.bg, INK.cyan, 0.72);
 const UNKNOWN = '#2f5f6c';
@@ -25,8 +27,8 @@ export interface View {
 const SORTED = [...PEOPLE].sort((a, b) => Number(b.alive) - Number(a.alive)).map((p) => p.i);
 
 export function stand(crowd: Actor[], w: number, h: number, sorted: boolean) {
-  const block = pack(N, w, h - TOP);
-  place(sorted ? SORTED.map((i) => crowd[i]) : crowd, { ...block, width: w, height: h - TOP }, 0, TOP);
+  const block = pack(N, w, h - top(w));
+  place(sorted ? SORTED.map((i) => crowd[i]) : crowd, { ...block, width: w, height: h - top(w) }, 0, top(w));
 }
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
@@ -54,14 +56,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   headline(`${Math.round(guess * 100)}%`, `你猜 ${Math.round(guess * N)} 個人活下來`, INK.cyan, 1 - told);
   headline('38.4%', `${SURVIVED} 個人活下來`, INK.white, told);
 
-  // 你和答案差多少
-  const y = TOP - 12;
+  // 你和答案差多少：一條橫線從答案量到你猜的地方
+  const y = top(w) - 12;
   if (told > 0.02) {
     ctx.globalAlpha = told;
     ctx.strokeStyle = INK.white;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tx, TOP - 4);
+    ctx.moveTo(tx, y - 6);
     ctx.lineTo(tx, h);
     ctx.stroke();
     ctx.strokeStyle = INK.cyan;
@@ -69,6 +71,13 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.moveTo(tx, y);
     ctx.lineTo(gx, y);
     ctx.stroke();
+    ctx.fillStyle = INK.cyan;
+    ctx.font = `700 14px ${SANS}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const text = `你猜 ${Math.round(guess * 100)}%`;
+    const half = ctx.measureText(text).width / 2;
+    ctx.fillText(text, clamp(gx, half, w - half), y - 19);
     ctx.globalAlpha = 1;
   }
 
@@ -79,30 +88,17 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.moveTo(gx, y);
   ctx.lineTo(gx, h);
   ctx.stroke();
+  // 猜 0 或 1 的時候，把手還是整個留在畫面裡
+  const kx = clamp(gx, 12, w - 12);
   ctx.fillStyle = INK.touch;
   ctx.beginPath();
-  ctx.moveTo(gx - 12, y);
-  ctx.lineTo(gx - 6, y - 8);
-  ctx.lineTo(gx + 6, y - 8);
-  ctx.lineTo(gx + 12, y);
-  ctx.lineTo(gx + 6, y + 8);
-  ctx.lineTo(gx - 6, y + 8);
+  ctx.moveTo(kx - 12, y);
+  ctx.lineTo(kx - 6, y - 8);
+  ctx.lineTo(kx + 6, y - 8);
+  ctx.lineTo(kx + 12, y);
+  ctx.lineTo(kx + 6, y + 8);
+  ctx.lineTo(kx - 6, y + 8);
   ctx.fill();
-  if (told > 0.5) {
-    ctx.font = `700 14px ${MONO}`;
-    ctx.fillStyle = INK.cyan;
-    const text = `你猜 ${Math.round(guess * 100)}%`;
-    const tw = ctx.measureText(text).width;
-    ctx.textBaseline = 'middle';
-    const left = gx - 18 - tw;
-    const right = left < 0 || (gx + 20 + tw < w && (gx > tx || gx + 20 + tw < tx - 4));
-    if (left < 0) {
-      ctx.fillStyle = INK.bg;
-      ctx.fillRect(gx + 14, y - 9, tw + 8, 18);
-      ctx.fillStyle = INK.cyan;
-    }
-    ctx.fillText(text, right ? gx + 18 : left, y);
-  }
   if (v.pick) nameTag(ctx, w, h, v.pick, describe(v.pick.p).slice(0, told > 0.5 ? 3 : 2));
 }
 
@@ -130,6 +126,7 @@ export default defineCell({
   leaves: '名單到手了。可是裡面有 177 個人沒寫年齡，還有一百多列長得一模一樣，怎麼辦？',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, guess: 0.5, told: out.thumb ? 1 : 0, pick: null };
     let since = 0;
@@ -146,7 +143,7 @@ export default defineCell({
       size = now;
       stand(crowd, stage.width, stage.height, sorted);
     };
-    const stage = out.canvas({ height: [250, 420], label: '891 位乘客' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [250, 420], label: '891 位乘客' }, (ctx, w, h) => {
       arrange();
       draw(ctx, w, h, view);
     });

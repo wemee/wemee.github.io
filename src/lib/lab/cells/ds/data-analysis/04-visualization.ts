@@ -3,7 +3,8 @@ import { INK } from '@/lib/lab/colors';
 import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
-import { axes, MONO, SANS, type Axes, type Box, type Ctx } from '@/lib/lab/plot';
+import { axes, SANS, ticks, type Axes, type Box, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { CLASSES, describe, PEOPLE, rate, TOWNS, type Passenger } from '@/lib/lab/titanic';
 
 /** seaborn 畫類別的順序：class 是有順序的類別，其他照資料裡第一次出現的先後 */
@@ -63,7 +64,7 @@ export interface View {
 const boxes = (w: number, h: number) => {
   const wide = w >= 640;
   const top = wide ? 74 : 56;
-  const half = wide ? w * 0.43 : w * 0.47;
+  const half = w * (wide ? 0.43 : w < 350 ? 0.48 : 0.47);
   return { wide, top, left: [0, top, half, h - top] as Box, right: [w - half, top, half, h - top] as Box };
 };
 const frame = (ctx: Ctx, box: Box, y: [number, number], names: string[], size: number) =>
@@ -71,6 +72,8 @@ const frame = (ctx: Ctx, box: Box, y: [number, number], names: string[], size: n
     box,
     x: [-0.5, names.length - 0.5],
     y,
+    // 刻度最細到 0.1：再細就要印兩位小數，手機上會把長條擠扁
+    yticks: ticks(...y, Math.min(5, Math.round((y[1] - y[0]) * 10))),
     xticks: names.map((_, k) => k),
     xformat: (k) => names[k],
     size,
@@ -163,7 +166,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View): { left: Axes; rig
   const seen = looks(v.bars, low, high);
   const top = v.bars.reduce((m, x) => (x.mean > m.mean ? x : m));
   const end = v.bars.reduce((m, x) => (x.mean < m.mean ? x : m));
-  const says = (x: number, value: string, note: string, color: string) => {
+  const says = (x: number, limit: number, value: string, notes: string[], color: string) => {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
@@ -172,12 +175,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View): { left: Axes; rig
     const after = x + ctx.measureText(value).width + 10;
     ctx.fillStyle = INK.dim;
     ctx.font = `${wide ? 15 : 13}px ${SANS}`;
-    if (wide) ctx.fillText(note, after, 34);
-    else ctx.fillText(note, x, 43);
+    // 放得下就說仔細一點
+    if (wide) ctx.fillText(notes.find((s) => after + ctx.measureText(s).width <= limit) ?? '', after, 34);
+    else ctx.fillText(notes[1], x, 43);
   };
-  says(lx, `${real.toFixed(1)} 倍`, wide ? `${top.name} 是 ${end.name} 的幾倍` : '真的差這麼多', INK.white);
+  says(lx, b[0] - 8, `${real.toFixed(1)} 倍`, [`${top.name} 是 ${end.name} 的幾倍`, '真的差這麼多'], INK.white);
   const off = Math.abs(seen / real - 1) > 0.02;
-  says(rx, seen > 99 ? '不見了' : `${seen.toFixed(1)} 倍`, wide ? '報告上看起來' : '看起來差這麼多', off ? INK.orange : INK.white);
+  const gone = seen > 99;
+  says(rx, w, gone ? '不見了' : `${seen.toFixed(1)} 倍`, gone ? [`${end.name} 整條在圖的外面`, '矮的在圖的外面', ''] : ['報告上看起來差這麼多', '看起來差這麼多', '看起來'], off ? INK.orange : INK.white);
   if (v.pick) nameTag(ctx, w, h, v.pick, describe(v.pick.p));
   return { left, right };
 }
@@ -202,13 +207,14 @@ export default defineCell({
   leaves: '圖會看了。可是有些規律藏在兩個欄位中間，要自己算一欄出來才看得到。',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, by: 'class', bars: bars('class'), low: 0, high: 1, pick: null };
     let size = '';
     /** 點過的人：手指放開、滑鼠離開，名牌都還留著 */
     let kept: Actor | null = null;
     let plots: ReturnType<typeof draw>;
-    const stage = out.canvas({ height: [290, 420], label: '兩張長條圖' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [290, 420], label: '兩張長條圖' }, (ctx, w, h) => {
       lay();
       plots = draw(ctx, w, h, view);
     });
@@ -226,6 +232,8 @@ export default defineCell({
       view.low = damp(view.low, out.values.low, k, dt);
       view.high = damp(view.high, out.values.high, k, dt);
       const still = Math.abs(view.low - out.values.low) + Math.abs(view.high - out.values.high) < 0.0005;
+      // 停在剛剛好的值上：分母很小，差 0.0005 就會讓圖上寫 10.0 倍、那句話說 10.1 倍
+      if (still) ((view.low = out.values.low), (view.high = out.values.high));
       if (!walk(crowd, dt, out.reduced) && still) return false;
     });
 

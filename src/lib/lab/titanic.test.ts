@@ -7,7 +7,7 @@ import { duplicated, twins } from './cells/ds/data-analysis/02-data-cleaning';
 import { mean, pivot, type Index } from './cells/ds/data-analysis/03-eda';
 import { bars, looks } from './cells/ds/data-analysis/04-visualization';
 import { carve, column, disc, islands } from './cells/ds/data-analysis/05-feature-engineering';
-import { chi2, erfc, gap, sample } from './cells/ds/data-analysis/06-statistical-testing';
+import { chi2, erfc, gap, MISSED, sample } from './cells/ds/data-analysis/06-statistical-testing';
 import { LINE, MODEL, predict, PROBA, rank, row, steps } from './cells/ds/data-analysis/07-analysis-to-model';
 import { BASE, NEVER, score } from './cells/ds/data-analysis/08-project';
 
@@ -44,6 +44,20 @@ it('03 樞紐表和 pandas 一樣，三等艙的女性剛好一半', () => {
   }
   const third = pivot('sex', true).find((r) => r.row === 'female' && r.col === 'Third')!;
   expect([third.alive, third.people.length]).toEqual([72, 144]);
+});
+
+it('03 兩個港口的差距，照艙等分開只小了三分之一：三等艙還是 0.38 對 0.19', () => {
+  const at = (row: string, col: string | null) => pivot('embark_town', col !== null).find((r) => r.row === row && r.col === col)!;
+  expect(mean(at('Cherbourg', 'Third'))).toBeCloseTo(0.38, 2);
+  expect(mean(at('Southampton', 'Third'))).toBeCloseTo(0.19, 2);
+  const raw = mean(at('Cherbourg', null)) - mean(at('Southampton', null));
+  // 兩港都換成一樣的艙等組成，還差多少
+  const both = (col: string) => at('Cherbourg', col).people.length + at('Southampton', col).people.length;
+  const cols = ['First', 'Second', 'Third'];
+  const all = cols.reduce((n, c) => n + both(c), 0);
+  const left = cols.reduce((sum, c) => sum + (both(c) / all) * (mean(at('Cherbourg', c)) - mean(at('Southampton', c))), 0);
+  expect(raw).toBeCloseTo(0.217, 3);
+  expect(left / raw).toBeCloseTo(0.65, 2);
 });
 
 it('04 頭等和三等真的差 2.6 倍，y 軸從 0.2 開始就看起來差 10 倍', () => {
@@ -106,9 +120,9 @@ describe('06 檢定', () => {
     }
     expect(erfc(1.9999) / erfc(2.0001)).toBeCloseTo(1, 2);
   });
-  it('只看 10 個人，換 31 批都看不出差別；20 個人也還有 13 批看不出來', () => {
+  it('只看 10 個人，換 31 批都看不出差別；20 個人也還有 13 批看不出來；80 個人每一批都看得出來', () => {
     const missed = (n: number) => Array.from({ length: 31 }, (_, seed) => chi2(sample(n, seed)).p).filter((p) => p > 0.05).length;
-    expect([missed(10), missed(20), missed(80)]).toEqual([31, 13, 0]);
+    for (const n of [10, 20, 40, 80, 160]) expect(missed(n), `${n} 個人`).toBe(MISSED[n] ?? 0);
   });
   it('重發牌子，差距以 0 為中心，碰不到真的那次', () => {
     const rng = createRng(7);

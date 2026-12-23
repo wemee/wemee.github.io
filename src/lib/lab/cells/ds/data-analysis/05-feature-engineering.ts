@@ -4,6 +4,7 @@ import { actor, nameTag, nearest, paint, walk, type Actor } from '@/lib/lab/crow
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, ticks, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { corr, describe, PEOPLE, rate, type Passenger } from '@/lib/lab/titanic';
 
 const SURVIVED = PEOPLE.map((p) => Number(p.alive));
@@ -139,15 +140,18 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillText(t.toFixed(1), x0 - 7, py(t));
   }
 
-  // 相關係數眼裡的世界：一條直線
+  // 相關係數眼裡的世界：每多一個家人，加減一樣多。
+  // 橫軸是一群一群排的，不是等距，直線畫上去會彎，所以畫成一階一階
   const line = straight(v.parch);
   ctx.strokeStyle = INK.cyan;
   ctx.lineWidth = 2;
-  ctx.setLineDash([6, 5]);
   ctx.beginPath();
-  v.spots.forEach((s, k) => ctx.lineTo(s.x, py(line(v.list[k].size))));
+  v.spots.forEach((s, k) => {
+    const y = py(line(v.list[k].size));
+    ctx.lineTo(s.left, y);
+    ctx.lineTo(s.right, y);
+  });
   ctx.stroke();
-  ctx.setLineDash([]);
   // 山
   ctx.strokeStyle = INK.green;
   ctx.lineWidth = wide ? 3 : 2;
@@ -172,13 +176,20 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillStyle = on ? INK.white : INK.dim;
     ctx.fillText(String(v.list[k].size), s.x, y1 + 7);
   });
+  // 最底下一排：左邊軸名，右邊說那條青色的線是什麼。把手只到軸為止，怎麼拖都不會壓到字
+  const foot = y1 + (wide ? 34 : 31);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
   ctx.font = `${size}px ${MONO}`;
   ctx.fillStyle = INK.dim;
-  ctx.fillText('family_size', (x0 + x1) / 2, y1 + (wide ? 28 : 25));
-  ctx.textBaseline = 'middle';
+  ctx.fillText('family_size', x0, foot);
+  const flat = Math.abs(line(v.list.at(-1)!.size) - line(1)) < 0.08;
+  const guess = wide ? `用一條直線去猜：${flat ? '每座島幾乎一樣高' : '人越多，活得越少'}` : `直線猜：${flat ? '幾乎一樣高' : '越來越低'}`;
   ctx.textAlign = 'right';
+  ctx.font = `${size}px ${SANS}`;
   ctx.fillStyle = INK.cyan;
-  ctx.fillText(wide ? '用一條直線來看：幾乎是平的' : '一條直線來看', x1, Math.min(...v.list.slice(-4).map((i) => py(line(i.size)))) - (wide ? 14 : 11));
+  ctx.fillText(guess, x1, foot);
+  ctx.fillRect(x1 - ctx.measureText(guess).width - 24, foot - 1, 17, 2);
 
   // 兩根把手
   for (const x of [a, b]) {
@@ -212,9 +223,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = INK.dim;
   if (wide) {
     ctx.fillText('新欄位和生還的相關係數', x, 18);
+    ctx.fillStyle = INK.cyan;
     ctx.fillText(`原本的 family_size 是 ${signed(corr(column(v.parch), SURVIVED))}`, x, 38);
   } else {
-    ctx.fillText('新欄位和生還的', x, 11);
+    ctx.fillText('和生還的', x, 11);
     ctx.fillText('相關係數', x, 28);
   }
   ctx.textAlign = 'right';
@@ -223,7 +235,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `700 ${wide ? 17 : 14}px ${SANS}`;
     ctx.fillText(g.n ? `${who} ${g.n} 人：${g.rate.toFixed(2)}` : `${who} 0 人`, w, y);
   };
-  lineOf(yes, '圈起來的', wide ? 18 : 11, INK.white);
+  lineOf(yes, wide ? '圈起來的' : '圈起來', wide ? 18 : 11, INK.white);
   lineOf(no, '其他', wide ? 40 : 29, INK.dim);
   if (v.pick) nameTag(ctx, w, h, v.pick, describe(v.pick.p));
 }
@@ -244,10 +256,11 @@ export default defineCell({
   },
   height: 400,
   demo: [{ set: 'hi', to: 4, ms: 1800, hold: 2200 }],
-  note: '一座島是同樣大小的家庭，島的高度是生還率，亮著的是活下來的人。資料裡沒有 9 人和 10 人的家庭。',
+  note: '一座島是同樣大小的家庭，島的高度是生還率，亮著的是活下來的人；青色的階梯是用一條直線去猜，每多一個家人就加減一樣多。資料裡沒有 9 人和 10 人的家庭。',
   leaves: '0.58 對 0.29，差了一倍。可是這會不會只是運氣好？',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, list: islands(true), parch: true, lo: 2, hi: 11, bars: [0, 0], spots: [], shown: carve(true, 2, 11).corr, pick: null };
     let size = '';
@@ -262,7 +275,7 @@ export default defineCell({
       arrange(view, stage.width, stage.height);
       if (first) view.bars = edges(view, view.lo, view.hi);
     };
-    const stage = out.canvas({ height: [300, 440], label: '家庭人數與生還率' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [300, 440], label: '家庭人數與生還率' }, (ctx, w, h) => {
       lay();
       draw(ctx, w, h, view);
     });
@@ -319,7 +332,7 @@ export default defineCell({
       else if (!no.n) out.say('全圈進來了，整欄都是 `True`，等於什麼都沒說。');
       else if (parch && only.join() === '2,3,4') out.say('相關係數從 0.02 變成 0.28。這一欄沒有錯，只是它不是一條直線。');
       else if (parch && only.join() === '1') out.say('獨自上船的 0.30，有伴的 0.51。這就是 notebook 裡的 `is_alone`。');
-      else if (!parch) out.say(`只算手足和配偶，圈起來是 ${signed(c)}。最多也只圈得到 0.18，要兩欄加起來才行。`);
+      else if (!parch) out.say(c > 0.175 ? '0.18，只算手足和配偶，再怎麼圈也就這樣了。兩欄加起來才圈得到 0.28。' : `只算手足和配偶，圈起來是 ${signed(c)}。最多也只圈得到 0.18，要兩欄加起來才行。`);
       else out.say(`圈起來的 ${yes.rate.toFixed(2)}，其他人 ${no.rate.toFixed(2)}。能不能圈得差更多？`);
     };
   },

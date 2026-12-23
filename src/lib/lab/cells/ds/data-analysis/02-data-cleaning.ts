@@ -4,6 +4,7 @@ import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor }
 import { defineCell } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { describe, MEDIAN_AGE, PEOPLE, rate, who, type Passenger } from '@/lib/lab/titanic';
 
 /** 一群每一欄都一樣的人。pandas 留第一個，其他的算重複 */
@@ -134,8 +135,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const left = `${Math.round(v.shown.rows)} 列`;
   if (wide) {
     const x = w * 0.6 + 36;
-    write(pct, x - 3, 34, INK.white, `900 68px ${SANS}`);
-    write('生還率', x + ((ctx.font = `900 68px ${SANS}`), ctx.measureText(pct).width) + 8, 52, INK.dim, `15px ${SANS}`);
+    // 平板比較窄，大字跟著縮，後面的「生還率」才放得下
+    const big = `900 ${Math.min(68, Math.round((w - x) * 0.225))}px ${SANS}`;
+    ctx.font = big;
+    const after = x + ctx.measureText(pct).width + 8;
+    write(pct, x - 3, 34, INK.white, big);
+    write('生還率', after, 52, INK.dim, `15px ${SANS}`);
     write(v.dropped ? `剩 ${left}，少了 ${PEOPLE.length - Math.round(v.shown.rows)} 個人` : `${left}，其他人站在這裡`, x, 94, v.dropped ? INK.orange : INK.dim, `${v.dropped ? 700 : 400} 15px ${SANS}`);
   } else {
     write(pct, 0, 20, INK.white, `900 40px ${SANS}`);
@@ -165,6 +170,7 @@ export default defineCell({
   leaves: '人都留下來了。那麼，誰比較容易活下來？',
 
   run(out) {
+    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, groups: [], filled: true, dropped: false, gone: new Set(), shown: { rate: 0, rows: 0 }, lines: [], pick: null, hot: -1 };
     let goal = { rate: rate(PEOPLE), rows: PEOPLE.length };
@@ -178,7 +184,7 @@ export default defineCell({
       size = now;
       arrange(view, stage.width, stage.height);
     };
-    const stage = out.canvas({ height: [270, 430], label: '資料一模一樣的乘客' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [270, 430], label: '資料一模一樣的乘客' }, (ctx, w, h) => {
       lay();
       draw(ctx, w, h, view);
     });

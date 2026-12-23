@@ -5,6 +5,7 @@ import { actor, LIT, pack, paint, place, walk, type Actor } from '@/lib/lab/crow
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import { steady } from '@/lib/lab/steady';
 import { PEOPLE, type Passenger } from '@/lib/lab/titanic';
 import { mt19937 } from '@/lib/lab/torch';
 
@@ -64,6 +65,9 @@ export function gap(people: Passenger[], label: ArrayLike<number>): number {
 
 const SURVIVED = PEOPLE.map((p) => Number(p.alive));
 
+/** random_state 從 0 換到 30，有幾批人的 p 超過 0.05。160 人以上一批都沒有。測試會重算 */
+export const MISSED: Record<number, number> = { 10: 31, 20: 13, 40: 4, 80: 0 };
+
 interface Flight {
   from: Actor;
   to: Actor;
@@ -89,16 +93,17 @@ export interface View {
 const FLY = 0.62;
 const split = (w: number, h: number) => {
   const wide = w >= 640;
+  // 圖的右邊留 6px，最後一個刻度的數字才印得完
   return wide
-    ? { wide, crowd: [0, 46, w * 0.43, h - 46], plot: [w * 0.47, 0, w * 0.53, h] }
-    : { wide, crowd: [0, 24, w, h * 0.4 - 24], plot: [16, h * 0.4 + 8, w - 16, h * 0.6 - 8] };
+    ? { wide, crowd: [0, 46, w * 0.43, h - 46], plot: [w * 0.47, 0, w * 0.53 - 6, h] }
+    : { wide, crowd: [0, 24, w, h * 0.4 - 24], plot: [16, h * 0.4 + 8, w - 22, h * 0.6 - 8] };
 };
 
 export function arrange(v: View, w: number, h: number) {
   const { crowd: [x, y, cw, ch], wide } = split(w, h);
   const sides = (['female', 'male'] as const).map((s) => v.actors.filter((a) => a.p.sex === s));
   const gap = wide ? 22 : 16;
-  const least = wide ? 70 : 60;
+  const least = wide ? 84 : 60;
   const share = clamp(sides[0].length / v.actors.length, least / cw, 1 - least / cw);
   const widths = [(cw - gap) * share, (cw - gap) * (1 - share)];
   // 兩邊的人要一樣大
@@ -208,7 +213,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `900 ${wide ? 28 : 19}px ${SANS}`;
     ctx.fillStyle = INK.white;
     const tw = ctx.measureText(text).width;
-    const at = clamp(x - tw / 2, taken, px + pw - tw);
+    const at = clamp(x - tw / 2, taken, w - tw);
     ctx.fillText(text, at, py + (wide ? 28 : 18));
     ctx.font = `${wide ? 15 : 13}px ${MONO}`;
     ctx.fillStyle = INK.dim;
@@ -242,6 +247,7 @@ export default defineCell({
   leaves: '差距是真的。那給你一個沒見過的人，猜得出他活不活得下來嗎？',
 
   run(out) {
+    steady(out);
     const rng = createRng();
     const all = PEOPLE.map(actor);
     const view: View = { people: PEOPLE, actors: all, label: [], real: 0, test: { chi2: 0, p: 1 }, pile: [], range: [-0.4, 0.7], grid: grid(PEOPLE, SURVIVED, 1.1), tallest: 6, flights: [], time: 0 };
@@ -255,7 +261,7 @@ export default defineCell({
       size = now;
       arrange(view, stage.width, stage.height);
     };
-    const stage = out.canvas({ height: [300, 420], label: '重發牌子' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: out.thumb ? 410 : [300, 420], label: '重發牌子' }, (ctx, w, h) => {
       lay();
       // 沒被抽到的人淡出去
       paint(ctx, all.filter((a) => a.stay === 0));
@@ -325,7 +331,7 @@ export default defineCell({
       const n = people.length;
       const p = science(test.p);
       const most = Math.max(...pile.map(Math.abs));
-      const lucky = pile.filter((g) => Math.abs(g) >= Math.abs(real) - 1e-9).length / pile.length;
+      const lucky = pile.filter((g) => Math.abs(g) >= Math.abs(real) - 1e-9).length;
       stage.label = `${n} 個人，男女生還率真的差 ${real.toFixed(2)}，卡方檢定 p = ${p}。重發了 ${pile.length} 輪牌子`;
       if (!pile.length) out.say(null);
       else if (pile.length < 10) {
@@ -333,9 +339,10 @@ export default defineCell({
         out.say(`重發一輪，男女只差 ${Math.abs(last).toFixed(2)}。${Math.abs(last) < Math.abs(real) ? `真的那一次差 ${real.toFixed(2)}。` : '這麼少人，運氣就辦得到。'}多發幾輪看看。`);
       } else if (pile.length < goal) return;
       else if (Math.abs(real) < 1e-9) out.say(`這 ${n} 個人裡，男女剛好一樣。換個 \`random_state\`，換一批人看看。`);
-      else if (n >= 160) out.say(`發了 ${pile.length} 輪，運氣最多差到 ${most.toFixed(2)}，碰不到真的 ${real.toFixed(2)}。這不是剛好。`);
-      else if (test.p > 0.05) out.say(`只看 ${n} 個人，光靠運氣就有 ${Math.round(lucky * 100)}% 差這麼多。不能說沒差，只能說人太少。`);
-      else out.say(`只看 ${n} 個人，這批剛好看得出來。換個 \`random_state\`，換一批人試試。`);
+      else if (n >= 160 && !lucky) out.say(`發了 ${pile.length} 輪，運氣最多差到 ${most.toFixed(2)}，碰不到真的 ${real.toFixed(2)}。這不是剛好。`);
+      else if (test.p > 0.05) out.say(`只看 ${n} 個人，光靠運氣就有 ${Math.round((lucky / pile.length) * 100)}% 差這麼多。不能說沒差，只能說人太少。`);
+      else if (n >= 80) out.say(`${n} 個人就夠了，換哪一批都看得出來。差得一樣多的，${pile.length} 輪裡${lucky ? `只有 ${lucky} 輪` : '一次也沒有'}。`);
+      else out.say(`只看 ${n} 個人，這批看得出來。31 批裡有 ${MISSED[n]} 批看不出來，換 \`random_state\` 找找看。`);
     };
 
     return ({ n, seed, times }, changed) => {
@@ -354,8 +361,8 @@ export default defineCell({
         settled();
         size = '';
       }
-      // 往回拖就重發：少的那幾輪不能從一千輪裡挑
-      if (times < view.pile.length) {
+      // 往回拖就重發：少的那幾輪不能從一千輪裡挑。一樣多也重發，不然點了 1 卻沒有發牌
+      if (times <= view.pile.length) {
         view.pile = [];
         view.label = truth;
         settled();
