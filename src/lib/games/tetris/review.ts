@@ -1,7 +1,7 @@
 /**
  * 打完之後的對帳：同一個盤面、同一塊，機器坐你的位子會放哪裡。純規則。
  */
-import { judge, measure, think, toBits, type Placement, type Seat } from '@/lib/ai/agents/TetrisAgent';
+import { judge, measure, think, toBits, WEIGHTS, type Placement, type Seat } from '@/lib/ai/agents/TetrisAgent';
 import { type Decision, type Point, type TetrominoType } from '../TetrisCore';
 
 export interface Verdict {
@@ -28,6 +28,9 @@ const COUNT = ['零', '一', '兩', '三', '四'];
 /** 對帳用的腦袋。單人的機器代打也用這一份，才不會拿一把尺量另一把 */
 export const THINK = { depth: 3, beam: 8 };
 
+/** 差不到半個洞才叫差不多 */
+export const CLOSE = -WEIGHTS.holes / 2;
+
 const key = (cells: readonly Point[]) => cells.map(([x, y]) => x + y * 99).sort((a, b) => a - b).join();
 
 /** 放下去之後的盤面長什麼樣、消了幾行 */
@@ -41,7 +44,7 @@ function after(seat: Seat, cells: readonly Point[]) {
   return { lines, ...measure([...new Array<number>(lines).fill(0), ...kept], cols) };
 }
 
-function explain(d: Decision, its: Placement): string {
+function explain(d: Decision, its: Placement, gap: number): string {
   const mine = after(d, d.cells);
   const best = after(d, its.cells);
   const before = measure(toBits(d.board), d.board[0].length);
@@ -54,7 +57,8 @@ function explain(d: Decision, its: Placement): string {
   if (best.ready > mine.ready) return '它想先把溝旁邊填滿';
   if (best.bumps < mine.bumps) return '它想把表面鋪平，後面才好放';
   if (best.highest < mine.highest) return '它捨不得再往上疊';
-  return '它多看了兩塊，其實差不多';
+  // 放下去的當下看不出差別，差距是它往後想兩塊才算出來的
+  return gap < CLOSE ? '它多看了兩塊，其實差不多' : '現在看不出來，兩塊後就差了';
 }
 
 /**
@@ -65,7 +69,7 @@ export function check(d: Decision, self = false): Verdict {
   const its = think(d, THINK)[0];
   const same = its.type === d.placed && key(its.cells) === key(d.cells);
   const gap = same ? 0 : Math.max(0, its.value - judge(d, [...d.cells], d.placed, THINK));
-  return { decision: d, its, same, gap, why: self ? (same ? '照它想的放' : '想好了，掉得太快來不及') : same ? '這塊你們想的一樣' : explain(d, its) };
+  return { decision: d, its, same, gap, why: self ? (same ? '照它想的放' : '想好了，掉得太快來不及') : same ? '這塊你們想的一樣' : explain(d, its, gap) };
 }
 
 export function summarize(verdicts: Verdict[]): Review {

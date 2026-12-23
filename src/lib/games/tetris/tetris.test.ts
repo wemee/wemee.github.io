@@ -8,7 +8,7 @@ import { BAR, HARMONY, MELODY } from './band';
 import { ARR, DAS, Handling, Thumb, type TouchHost } from './handling';
 import { DIFFICULTY, OPENING_ROWS, Pilot, TetrisMatch, type Difficulty, type Skill } from './match';
 import { legacyBest, legacyMuted, records, soloBest } from './records';
-import { check, review, THINK } from './review';
+import { check, CLOSE, review, THINK } from './review';
 import { boardFx, drawPoster, fourFor, layoutFor, type Scene } from './poster';
 import { drawProof, proofLayoutFor } from './proof';
 import { INK, POSTER_FROM, SMALLEST } from './ink';
@@ -366,7 +366,10 @@ describe('對帳', () => {
     expect(r.verdicts.slice(0, r.first).every((v) => v.same)).toBe(true);
     expect(r.verdicts[r.first].same).toBe(false);
     expect(Math.max(...r.verdicts.map((v) => v.gap))).toBe(r.verdicts[r.worst].gap);
-    for (const v of r.verdicts) expect(v.why.length).toBeGreaterThan(4);
+    for (const v of r.verdicts) {
+      expect(v.why.length).toBeGreaterThan(4);
+      if (v.why.includes('差不多')) expect(v.gap).toBeLessThan(CLOSE);
+    }
   });
 
   it('單人的機器代打和對帳是同一顆腦袋：六十塊全部放在它想放的地方', () => {
@@ -522,7 +525,7 @@ describe('版面', () => {
     for (const [w, h] of SCREENS) {
       for (const [cols, rows] of SIZES) {
         for (const index of [7, 33, 128]) {
-          for (const why of ['它叫出暫放的長條，一次消四行', '它想先把溝旁邊填滿']) {
+          for (const why of ['它叫出暫放的長條，一次消四行', '現在看不出來，兩塊後就差了', '它想先把溝旁邊填滿']) {
             const l = proofLayoutFor(w, h, cols, rows);
             const { g, printed } = recorder();
             const one = { ...verdict, why, decision: { ...verdict.decision, index } };
