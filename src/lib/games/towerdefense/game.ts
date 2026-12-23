@@ -127,7 +127,6 @@ export function mountTowerDefense(root: HTMLElement) {
     if (old && old.phase !== 'over') scene.scatter(old);
     if (Math.abs(old.layout.w - game.layout.w) > 1 || old.phase === 'over') fit();
     setPaused(false);
-    audio.music.start();
     coach();
     paint();
     if (!ui.coach) hint('先擺點東西，牠們等你擺好才來');
@@ -299,8 +298,9 @@ export function mountTowerDefense(root: HTMLElement) {
   let lastCoins = -1;
   function paint(frame = 0) {
     const calling = game.phase === 'break';
-    const big = mode === 'demo' ? '換你守' : calling ? `第 ${game.wave + 1} 波` : `第 ${game.wave} 波`;
+    const big = mode === 'demo' ? '換你守' : paused ? '暫停中' : calling ? `第 ${game.wave + 1} 波` : `第 ${game.wave} 波`;
     const small = mode === 'demo' ? '從第 1 波開始'
+      : paused ? '點這裡繼續'
       : calling ? (game.waiting ? '擺好就來' : `${Math.max(Math.ceil(game.countdown), 1)} 秒後`)
       : `還有 ${game.antsLeft} 隻`;
     const coins = game.coins;
@@ -309,8 +309,8 @@ export function mountTowerDefense(root: HTMLElement) {
       shown = state;
       noteBig.textContent = big;
       noteSmall.textContent = small;
-      noteBtn.disabled = mode === 'play' && !calling;
-      noteBtn.toggleAttribute('data-call', mode === 'play' && calling && !game.waiting);
+      noteBtn.disabled = mode === 'play' && !calling && !paused;
+      noteBtn.toggleAttribute('data-call', mode === 'play' && calling && !paused && !game.waiting);
       coinsEl.textContent = String(coins);
       if (lastCoins >= 0 && coins !== lastCoins) purse.kick(coins > lastCoins ? 3 : -2);
       lastCoins = coins;
@@ -353,8 +353,10 @@ export function mountTowerDefense(root: HTMLElement) {
 
   function setPaused(on: boolean) {
     paused = on;
-    root.toggleAttribute('data-paused', on);
-    if (on && mode === 'play') hint('暫停中，還是可以擺東西', 3);
+    if (on) {
+      audio.music.stop();
+      hint('停在這裡，還是可以擺東西', 3);
+    } else audio.music.start();
   }
 
   // ── 拿東西、放東西 ──
@@ -591,7 +593,7 @@ export function mountTowerDefense(root: HTMLElement) {
   // ── 按鈕 ──
 
   const nextSpeed = () => (speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
-  noteBtn.addEventListener('click', () => (mode === 'demo' ? startGame() : game.callWave()));
+  noteBtn.addEventListener('click', () => (mode === 'demo' ? startGame() : paused ? setPaused(false) : game.callWave()));
   speedBtn.addEventListener('click', () => (mode === 'demo' ? startGame() : nextSpeed()));
   pauseBtn.addEventListener('click', () => (mode === 'demo' ? startGame() : setPaused(!paused)));
   growBtn.addEventListener('click', () => game.upgrade(ui.selected));
