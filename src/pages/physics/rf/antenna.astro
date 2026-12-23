@@ -146,6 +146,8 @@ const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }
   .rf-radio #soft:hover { background: #45435a; }
   .rf-radio #soft[aria-pressed='true'] { background: #e8590c; color: #1c0a00; }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    /* 放大看的那塊排在第一屏外面，地圖吃掉剩下的高度 */
+    .rf-page .rf-stage { grid-template-rows: auto max(320px, calc(100svh - var(--shell-bar-h) - 346px)); }
     .rf-right > .rf-radio { grid-row: 4; }
     .rf-left > .close { grid-row: 5; }
   }

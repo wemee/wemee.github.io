@@ -31,9 +31,9 @@ export function createMessage(perWord = 0.26) {
       heard = WORDS.map(() => true);
       return { word, done: true };
     },
-    /** 聽到的樣子，漏掉的字是沙沙聲 */
+    /** 到現在聽到的樣子，漏掉的字是沙沙聲 */
     get text(): string {
-      return WORDS.map((w, i) => (i >= heard.length ? '＿' : heard[i] ? w : '沙') + (i === PAUSE - 1 ? '，' : '')).join('');
+      return heard.map((ok, i) => (i === PAUSE ? '，' : '') + (ok ? WORDS[i] : '沙')).join('');
     },
     reset() {
       heard = [];
@@ -45,4 +45,4 @@ export function createMessage(perWord = 0.26) {
 
 export const WORD_COUNT = WORDS.length;
 /** 前 n 個字 */
-export const firstWords = (n: number): string => WORDS.map((w, i) => (i < n ? w : '＿') + (i === PAUSE - 1 ? '，' : '')).join('');
+export const firstWords = (n: number): string => MESSAGE.slice(0, n > PAUSE ? n + 1 : n);

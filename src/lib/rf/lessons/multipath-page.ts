@@ -113,21 +113,25 @@ let stale = true;
 /** 走過的路，畫面變大小時要重刮 */
 const trail: Spot[][] = [];
 
+/** 面板浮在兩側（桌機），還是由上到下排（手機） */
+const isFloating = () => getComputedStyle($('.rf-left')).display !== 'contents';
+
 function layout() {
   const { width, height } = view;
   const ratio = view.canvas.width / width;
-  const floating = getComputedStyle($('.rf-left')).position === 'absolute';
+  const floating = isFloating();
   const box = patch.getBoundingClientRect();
   const left = floating ? $('.rf-left').getBoundingClientRect().right - box.left + 12 : 0;
   const right = floating ? $('.rf-right').getBoundingClientRect().left - box.left - 12 : width;
-  const scale = Math.min(520, (right - left) / 1.3, height / 1.36);
-  g = { width, height, scale, cx: (left + right) / 2, cy: floating ? height * 0.5 : height * 0.5 + 6 };
+  const scale = Math.min(520, (right - left) / (floating ? 1.42 : 1.26), height / (floating ? 1.36 : 1.16));
+  g = { width, height, scale, cx: (left + right) / 2, cy: height * (floating ? 0.5 : 0.52) };
   bounds = { left: (left + 14 - g.cx) / scale, right: (right - 14 - g.cx) / scale, top: (46 - g.cy) / scale, bottom: (height - 40 - g.cy) / scale };
   for (const s of [land0, signal, mask, layer]) {
     s.canvas.width = view.canvas.width;
     s.canvas.height = view.canvas.height;
     s.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
+  $<HTMLElement>('.legend').style.setProperty('--fist', `${0.09 * scale}px`);
   drawGround(land0.ctx, g);
   for (const line of trail) line.forEach((p, i) => scratch(line[Math.max(0, i - 1)], p));
   stale = true;
@@ -164,18 +168,22 @@ function compose() {
   stale = dirty = false;
 }
 
-/** 掀開之後，六條路從圖邊進來 */
+/** 掀開之後，六條路從圖邊進來。擺在圖邊的哪裡沒差，方向對就好，所以挑不壓到旗子的地方 */
+const DOORS = {
+  wide: [[0.6, 0], [1, 0.16], [0, 0], [0.3, 0], [0.4, 1], [0.64, 1]],
+  tall: [[0.58, 0], [1, 0.16], [0, 0.8], [0.32, 0], [0.68, 1], [0.92, 1]],
+};
 function placeWays(floating: boolean) {
   const panel = $<HTMLElement>('#rf-finish');
   const box = patch.getBoundingClientRect();
-  const low = floating && !panel.hidden ? panel.getBoundingClientRect().top - box.top - 40 : g.height - 34;
-  const edge = { left: g.cx + bounds.left * g.scale + 24, right: g.cx + bounds.right * g.scale - 24, top: 34, bottom: low };
-  const [cx, cy] = [(edge.left + edge.right) / 2, (edge.top + edge.bottom) / 2];
+  const top = 34;
+  const bottom = (floating && !panel.hidden ? panel.getBoundingClientRect().top - box.top : g.height) - 34;
+  const left = g.cx + bounds.left * g.scale + 18;
+  const right = g.cx + bounds.right * g.scale - 18;
   ways.forEach((el, i) => {
-    const p = PATHS[i];
-    const k = Math.min(Math.abs((edge.right - cx) / (p.x || 1e-6)), Math.abs((edge.bottom - cy) / (p.y || 1e-6)));
-    el.style.translate = `${cx + p.x * k}px ${cy + p.y * k}px`;
-    el.style.setProperty('--turn', `${Math.atan2(-p.y, -p.x)}rad`);
+    const [u, v] = DOORS[floating ? 'wide' : 'tall'][i];
+    el.style.translate = `${left + (right - left) * u}px ${top + (bottom - top) * v}px`;
+    el.style.setProperty('--turn', `${Math.atan2(-PATHS[i].y, -PATHS[i].x)}rad`);
   });
 }
 
@@ -192,7 +200,8 @@ function render() {
     drawFlag(ctx, g, FLAGS.to, '#2f7a56', '終點', wave + 1);
     breaks.forEach((b) => drawBreak(ctx, g, b));
   }
-  drawFist(ctx, g, g.cx + bounds.left * g.scale + 4, g.height - 18);
+  // 桌機畫在圖例裡
+  if (!isFloating()) drawFist(ctx, g, 14, g.height - 18);
   const good = marginDb(heard()) >= 0;
   drawPerson(ctx, g, { ...tip, turn, walked, pair, heard: good, jolt, hop: Math.abs(Math.sin(joy * 8)) * Math.min(1, joy) }, clock);
 
@@ -200,7 +209,8 @@ function render() {
   grip.style.transform = `translate(${x}px, ${y}px) rotate(${turn}rad) translate(-50%, ${0.02 * g.scale}px)`;
   grip.style.width = `${0.56 * g.scale}px`;
   grip.style.height = `${0.72 * g.scale}px`;
-  if (!mine) pull.style.transform = `translate(${x + (0.17 - Math.sin(turn) * 0.2) * g.scale}px, ${y + 0.2 * g.scale}px)`;
+  if (!mine) pull.style.transform = `translate(${x + 0.1 * g.scale}px, ${y + 0.1 * g.scale}px)`;
+  bubble.hidden = !bubble.textContent;
   const half = bubble.offsetWidth / 2;
   const [lo, hi] = [g.cx + bounds.left * g.scale - 8 + half, g.cx + bounds.right * g.scale + 8 - half];
   bubble.style.transform = `translate(${Math.max(lo, Math.min(hi, x))}px, ${y - 20}px) translate(-50%, -100%)`;
@@ -236,7 +246,7 @@ onDrag(grip, {
   end() {
     held = false;
     grip.classList.remove('is-held');
-    if (stage === 'walk' && !run.on) rest = run.dead ? 0.5 : 1;
+    if (stage === 'walk' && !run.on) rest = openTo ? 0 : run.dead ? 0.5 : 1;
     speak();
   },
 });
@@ -263,7 +273,7 @@ function walk(dt: number) {
   if (far < 0.0005) {
     target = null;
     if (homing) arriveHome();
-    else if (stage === 'walk' && !held && !run.on) rest = run.dead ? 0.5 : 1.2;
+    else if (stage === 'walk' && !held && !run.on && !openTo) rest = run.dead ? 0.5 : 1.2;
     return;
   }
   const next = { x: tip.x + ((target.x - tip.x) / far) * step, y: tip.y + ((target.y - tip.y) / far) * step };
@@ -277,7 +287,7 @@ function walk(dt: number) {
     scratch(tip, next);
     const line = trail[trail.length - 1];
     if (!line || dist(line[line.length - 1], tip) > 0.02) trail.push([tip, next]);
-    else if (dist(line[Math.max(0, line.length - 2)], next) > 0.02) line.push(next);
+    else if (line.length < 2 || dist(line[line.length - 2], next) > 0.02) line.push(next);
     else line[line.length - 1] = next;
   }
   tip = next;
@@ -302,7 +312,7 @@ function judge(next: Spot) {
     jolt = 1;
     air.lost();
     say('斷在這個洞裡。放手，回黃旗再來。', true);
-    bubble.textContent = '沙沙沙……';
+    bubble.textContent = '沙沙沙';
     return;
   }
   const words = Math.floor((1 - dist(next, FLAGS.to) / dist(FLAGS.from, FLAGS.to)) * WORD_COUNT);
@@ -328,8 +338,8 @@ function goHome() {
 }
 function arriveHome() {
   homing = false;
-  turn *= 0.6;
-  bubble.textContent = firstWords(0);
+  turn = Math.max(-0.2, turn);
+  bubble.textContent = '';
 }
 
 const scoreboard = $<HTMLElement>('#score');
@@ -370,7 +380,7 @@ function flipOpen() {
   take();
   openTo = openTo ? 0 : 1;
   patch.classList.toggle('is-open', openTo > 0);
-  if (openTo) placeWays(getComputedStyle($('.rf-left')).position === 'absolute');
+  if (openTo) placeWays(isFloating());
   sound.noise({ release: 0.4, gain: 0.12, filter: { type: 'bandpass', freq: openTo ? 900 : 600, q: 0.7 } });
   if (openTo) say(countLine(), true);
   else {

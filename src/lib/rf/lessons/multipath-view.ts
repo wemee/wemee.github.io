@@ -162,7 +162,9 @@ export function drawGround(ctx: Ctx, g: Ground): void {
 export function drawSignal(ctx: Ctx, g: Ground, mhz: number, mix: Mix): void {
   ctx.fillStyle = CREAM;
   ctx.fillRect(0, 0, g.width, g.height);
-  const step = 0.0125;
+  // 波長短，洞小，格子和網點都要細一點
+  const fine = mhz > 1500 ? 0.62 : 1;
+  const step = 0.0125 * fine;
   const x0 = -g.cx / g.scale;
   const y0 = -g.cy / g.scale;
   const cell = step * g.scale;
@@ -177,7 +179,7 @@ export function drawSignal(ctx: Ctx, g: Ground, mhz: number, mix: Mix): void {
     return (amp[q] * (1 - fx) + amp[q + 1] * fx) * (1 - fy) + (amp[q + nx] * (1 - fx) + amp[q + nx + 1] * fx) * fy;
   };
 
-  const pitch = Math.max(7.5, g.scale * 0.0205);
+  const pitch = Math.max(7.2, g.scale * 0.0205 * (fine < 1 ? 0.8 : 1));
   const row = pitch * 0.866;
   const full = 2.05 * meanAmp();
   ctx.fillStyle = SIGNAL;
@@ -221,7 +223,7 @@ export function drawSignal(ctx: Ctx, g: Ground, mhz: number, mix: Mix): void {
   });
   ctx.lineCap = 'round';
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = fine < 1 ? 1.1 : 1.5;
   ctx.stroke();
 }
 
@@ -369,7 +371,7 @@ export function drawFlag(ctx: Ctx, g: Ground, at: { x: number; y: number }, colo
   ctx.font = `15px ${MAP_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  halo(ctx, label, x, y + 0.04 * g.scale + 13, INK, CREAM, 5);
+  halo(ctx, label, x + 14, y - 62, INK, CREAM, 5);
 }
 
 /** 斷在這裡 */
@@ -426,9 +428,15 @@ export function drawFist(ctx: Ctx, g: Ground, x: number, y: number): void {
 
 /** 每條路一支箭頭，頭接尾排下去。最後離起點多遠，就是有多大聲；繞回圈圈裡就是洞 */
 export function drawChain(ctx: Ctx, width: number, height: number, list: Arrow[], mix: Mix): void {
-  const total = PATHS.reduce((s, p) => s + p.amp, 0);
-  const unit = Math.min(width, height) / total / 0.98;
-  const [ox, oy] = [width / 2, height / 2];
+  // 圈圈和整串一起擺在正中間，能放多大就放多大
+  const ends = [[-HOLE, -HOLE], [HOLE, HOLE]];
+  list.reduce(([re, im], a) => (ends.push([re + a.re, im + a.im]), [re + a.re, im + a.im]), [0, 0]);
+  const [w, h] = [0, 1].map((k) => {
+    const all = ends.map((e) => e[k]);
+    return { size: Math.max(...all) - Math.min(...all), middle: (Math.max(...all) + Math.min(...all)) / 2 };
+  });
+  const unit = Math.min(72, (width - 34) / w.size, (height - 34) / h.size);
+  const [ox, oy] = [width / 2 - w.middle * unit, height / 2 + h.middle * unit];
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.arc(ox, oy, HOLE * unit, 0, Math.PI * 2);

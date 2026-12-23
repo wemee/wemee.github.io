@@ -35,13 +35,13 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   description="同一句話從六條路過來，加起來剛好是零。你站在洞裡，挪一個拳頭就通了。把地面刮開，看看洞長什麼樣子。"
   heading={'再過去一點……\n對，不要動！'}
   lede="山屋的聲音明明到了，你卻什麼都沒聽到。"
-  glyphs="拖我沙＿你在裡沒事一顆石頭起終點螞蟻的路個拳頭公分"
+  glyphs="拖我沙我在這裡，沒事一顆石頭起終點螞蟻的路個拳頭公分"
   math
 >
   <div slot="map" id="patch">
     <canvas id="ground" aria-hidden="true"></canvas>
     <button type="button" id="grip" aria-label="拿著無線電的你，拖著走，也可以用方向鍵"></button>
-    <p id="bubble" aria-hidden="true">＿＿＿＿＿＿＿</p>
+    <p id="bubble" aria-hidden="true" hidden></p>
     <span id="pull" aria-hidden="true">拖我</span>
     {PATHS.map((p, i) => (
       <button type="button" class="way" aria-pressed="true" aria-label={`第 ${i + 1} 條路：${p.name}`}>
@@ -75,6 +75,10 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
       <li>
         <svg viewBox="0 0 58 18" aria-hidden="true"><path class="pit" d="M6 9c0-9 46-9 46 0s-46 9-46 0z" /><path class="tick" d="M12 4.5v4M21 2.7v4M30 2.3v4M39 2.7v4M47 4.7v4M16 14.8v-4M26 15.8v-4M35 15.7v-4M44 14.5v-4" /></svg>
         洞，站進去就沒聲音
+      </li>
+      <li>
+        <svg class="fist" viewBox="0 0 90 66" aria-hidden="true"><rect x="2" y="2" width="86" height="58" rx="18" /><path d="M24 4v26M45 4v26M66 4v26" /></svg>
+        一個拳頭，9 公分
       </li>
     </ul>
     <Radio id="radio" knob="頻率" channels={['掀開地面', '兩支天線', '2.4 GHz']} />
@@ -153,7 +157,7 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
 
 <style is:global>
   #map { isolation: isolate; }
-  #patch { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #dfe3bd; visibility: hidden; opacity: 0; }
+  #patch { position: absolute; inset: 0; z-index: 2000; overflow: hidden; background: #dfe3bd; visibility: hidden; opacity: 0; }
   #patch.is-here { visibility: visible; opacity: 1; animation: patch-in 0.65s cubic-bezier(0.2, 0.7, 0.3, 1); }
   @keyframes patch-in { from { opacity: 0; scale: 0.4; } 40% { opacity: 1; } }
   #ground { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -172,15 +176,18 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   .way:hover svg { scale: 1.12; }
   .way b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 16px/1 var(--rf-mono); color: #1c0a00; }
   .way span { position: absolute; left: 50%; top: 100%; translate: -50% -4px; padding: 1px 6px; background: var(--rf-sheet); font: 14px/1.4 var(--rf-map-font); white-space: nowrap; }
+  .way:nth-of-type(n + 6) span { top: auto; bottom: 100%; translate: -50% 4px; }
   .way[aria-pressed='false'] path { fill: var(--rf-sheet); stroke-dasharray: 4 4; }
   .way[aria-pressed='false'] span { text-decoration: line-through; }
   .way:focus-visible { outline: 3px solid var(--rf-ink); outline-offset: 2px; box-shadow: 0 0 0 5px #ffc61a; }
 
-  .rf-radio .channels { grid-template-columns: 1.15fr 1.15fr 1fr; }
-  .rf-radio .channels button { font: 700 14.5px/1.2 var(--rf-text); }
-  .rf-radio .channels button:disabled { background: none; box-shadow: inset 0 0 0 1.5px rgb(28 26 43 / 0.4); color: rgb(28 26 43 / 0.62); }
+  #radio .channels { grid-template-columns: 1.15fr 1.15fr 1fr; }
+  #radio .channels button { font: 700 14.5px/1.2 var(--rf-text); }
+  #radio .channels button:disabled { background: none; box-shadow: inset 0 0 0 1.5px rgb(28 26 43 / 0.4); color: rgb(28 26 43 / 0.62); }
 
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    /* 箭頭那塊排在第一屏外面，地圖吃掉剩下的高度 */
+    .rf-page .rf-stage { grid-template-rows: auto max(320px, calc(100svh - var(--shell-bar-h) - 346px)); }
     .rf-right > .legend { display: none; }
     .rf-right > .rf-radio { grid-row: 4; }
     .rf-left > .links { grid-row: 5; }
@@ -204,6 +211,8 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   .legend .dots { fill: var(--rf-signal); }
   .legend .pit { fill: rgb(58 74 104 / 0.18); stroke: var(--rf-ink); stroke-width: 1.5; }
   .legend .tick { fill: none; stroke: var(--rf-ink); stroke-width: 1.4; }
+
+  .legend .fist { justify-self: center; width: var(--fist, 38px); margin-block: 3px; fill: #f3cfa6; stroke: var(--rf-ink); stroke-width: 4.5; stroke-linecap: round; }
 
   .tab { width: 100%; max-width: 480px; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
   .tab th { font: 400 15px/1.4 var(--rf-map-font); text-align: left; }
