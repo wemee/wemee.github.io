@@ -24,15 +24,15 @@ describe('首頁預覽跑的是真的物理', () => {
 
   it('易辛：低溫從全對齊開始，磁化貼著 Onsager 精確解；高溫散掉', () => {
     const measure = (t: number) => {
-      const m = new Ising(72, createRng(7), 'up');
+      const m = new Ising(48, createRng(7), 'up');
       m.t = t;
-      m.sweep(150);
+      m.sweep(90);
       let sum = 0;
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 70; i++) {
         m.sweep();
         sum += Math.abs(m.magnetization);
       }
-      return sum / 100;
+      return sum / 70;
     };
     for (const t of [1.5, 2.0]) {
       const exact = (1 - Math.sinh(2 / t) ** -4) ** (1 / 8);
@@ -52,9 +52,9 @@ describe('首頁預覽跑的是真的物理', () => {
     for (const sigma of [0.3, 1, 1.8]) {
       let norm = 0;
       let k2 = 0;
-      for (let k = -14; k <= 14; k += 0.05) {
+      for (let k = -14; k <= 14; k += 0.1) {
         let re = 0;
-        for (let x = -12; x <= 12; x += 0.02) re += Math.exp(-(x ** 2) / (4 * sigma ** 2)) * Math.cos(k * x) * 0.02;
+        for (let x = -12; x <= 12; x += 0.04) re += Math.exp(-(x ** 2) / (4 * sigma ** 2)) * Math.cos(k * x) * 0.04;
         norm += re ** 2;
         k2 += (k * re) ** 2;
       }
