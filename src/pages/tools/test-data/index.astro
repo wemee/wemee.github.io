@@ -1,29 +1,70 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import TestDataTool from './_TestDataTool';
----
-<BaseLayout currentPage="tools"
-  title="測試假資料產生器"
-  description="給工程師用的測試假資料產生器：產生符合 Luhn 演算法的信用卡號碼、通過檢查碼驗證的身分證字號，用來測試表單驗證。純瀏覽器運算，不上傳。"
->
+import '@/pages/tools/test-data/_test-data.css';
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import Application from './_Application';
 
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">🧪 測試假資料產生器</h1>
-    <p class="text-base-400 mb-6">
-      開發網頁時要測試表單驗證、卡號遮罩、檢查碼邏輯，總不能拿自己的真資料來填。
-      這個工具產生<strong class="text-base-50">格式正確、可通過驗證</strong>的假資料，方便你測試。
+const faq = [
+  {
+    q: '這些號碼是真的嗎？',
+    a: '不是，是亂數湊的。但「通過檢查碼」的身分證字號一共只有 5.2 億組，台灣有兩千三百多萬人，隨便湊大約每 22 組就會撞到一個真的有人在用的。所以只拿來測自己的表單，不要送進別人的系統。',
+  },
+  {
+    q: '卡號可以刷嗎？',
+    a: '不行，背後沒有帳戶。要測金流請用金流公司給的測試卡號，它們的測試環境只認那幾組。順帶一提，綠界文件上的測試卡號 4311-9522-2222-2222 過不了 Luhn（2026 年 12 月查），你的表單如果先驗檢查碼，會把它擋在門口。',
+  },
+  {
+    q: '為什麼沒有手機號碼？',
+    a: '找不到台灣有哪一段手機號碼是保留給測試用的，隨便湊十碼，簡訊很可能真的寄到某個人那裡。Email 就沒這個問題，example.com 是規定好保留給範例的，寄不到任何人。',
+  },
+  {
+    q: '統編的新規則、舊規則差在哪？',
+    a: '舊的統編號碼快用完了，財政部請大家在 2023 年 3 月底前，把檢查方式從「除以 10 整除」改成「除以 5 整除」。勾「只有新規則過」產生的號碼，還沒改的系統會說它是錯的，剛好拿來測改了沒。常用的 python-stdnum 到 2.2 版都還停在舊規則（2026 年 12 月查）。',
+  },
+  {
+    q: 'CSV 用 Excel 打開，卡號最後一碼怎麼變成 0？',
+    a: 'Excel 把 16 碼當成數字，只留得住前 15 碼，統編開頭的 0 也會不見。不要直接點兩下打開，改用「資料 → 從文字/CSV」，把那幾欄設成文字。',
+  },
+  {
+    q: '「混進難搞的名字」有哪些？',
+    a: "許功蓋（Big5 時代的衝碼經典）、O'Null（單引號）、Null（被讀成空值）、𠮷不見（四個位元組的字）、中間有全形空白的，還有一個長得沒完沒了的。",
+  },
+];
+---
+<ToolLayout
+  workId="test-data"
+  title="測試假資料產生器"
+  description="產生通過檢查碼的假資料來測表單：身分證字號、居留證號、公司統一編號、符合 Luhn 的信用卡號與到期日、CVV。一欄一欄複製，或整批匯出 CSV、JSON、SQL，也能貼上號碼驗證。純瀏覽器運算，不上傳。"
+  image="/works/test-data-og.jpg"
+  promise="產生和驗證都在這一頁裡跑。沒有上傳，沒有存檔，你貼上的號碼關掉就沒了。"
+  faq={faq}
+  bodyClass="test-data"
+>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/tw-kai-form.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
+
+  <Application client:load />
+
+  <Fragment slot="about">
+    <p>
+      寫表單要測卡號遮罩、身分證字號驗證、統編檢查，總不能拿自己的真資料來填。這裡產生的假資料格式都對、檢查碼都會過，
+      點一下就複製；要塞滿測試資料庫，就整批匯出成 CSV、JSON 或 SQL，還能指定百分之幾是故意寫錯的，拿來測「該擋的有沒有擋」。
     </p>
 
-    <!-- 重要免責聲明 -->
-    <div class="bg-accent-yellow/15 border border-accent-yellow rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-yellow mb-1">⚠️ 這些都是「假資料」，僅供測試</h5>
-      <ul class="text-base-400 mb-0 list-disc list-inside space-y-1">
-        <li>信用卡號只是<strong class="text-base-50">符合 Luhn 演算法</strong>的格式，背後沒有任何真實帳戶，無法刷卡。</li>
-        <li>身分證字號只是<strong class="text-base-50">通過檢查碼規則</strong>的隨機組合，不對應任何真實個人。</li>
-        <li>請勿用於詐騙、冒用或任何違法用途。所有運算都在你的瀏覽器完成，不會上傳。</li>
-      </ul>
-    </div>
-
-    <TestDataTool client:load />
-  </div>
-</BaseLayout>
+    <h2>最後一碼是幹嘛的</h2>
+    <p>
+      號碼會被人抄錯、打錯，所以最後留一碼當檢查碼：前面每一碼乘上規定的倍數，全部加起來，最後一碼負責把總和湊成 10 的倍數。
+      改掉任何一碼，總和就歪了。它只防手滑，不防騙子；檢查碼對，不代表這張卡或這個人存在。
+    </p>
+    <ul>
+      <li><strong>信用卡號（Luhn 演算法）</strong>：隔一碼乘 2，超過 9 就把十位和個位加起來。改一碼一定抓得到；相鄰兩碼對調，只有 09 和 90 會漏掉。</li>
+      <li><strong>身分證字號、居留證號</strong>：英文字母先換成兩位數，再依序乘 1、9、8、7、6、5、4、3、2、1、1。改一碼的 81 種改法固定有 7 種抓不到，光是第 5 碼（乘 5 的那格）就佔了 4 種。最後兩碼都是乘 1，對調永遠抓不到。</li>
+      <li><strong>公司統一編號</strong>：依序乘 1、2、1、2、1、2、4、1，十位和個位拆開加。以前要是 10 的倍數，改錯一碼大約 50 次才漏 1 次；2023 年起放寬成 5 的倍數，可以用的號碼多一倍，代價是大約 7 次就漏 1 次。</li>
+    </ul>
+    <p>
+      統編的規則照<a href="https://www.fia.gov.tw/singlehtml/3?cntId=c4d9cff38c8642ef8872774ee9987283">財政部的說明</a>，居留證號是 2021 年起的<a href="https://www.immigration.gov.tw/5382/5385/12162/238449/240415/">新式統一證號</a>。
+      表格上的正楷是數位發展部<a href="https://www.cns11643.gov.tw">全字庫</a>的字，跟你收到的公文同一個味道。
+    </p>
+    <p>請不要拿去冒用身分、騙過實名制，或做任何違法的事。</p>
+  </Fragment>
+</ToolLayout>
