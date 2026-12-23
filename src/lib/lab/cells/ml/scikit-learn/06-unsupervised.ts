@@ -194,7 +194,7 @@ export default defineCell({
     X_2d = pca.fit_transform(X)
     start = X_2d[[ [[a]], [[b]], [[c]] ]]   # 從哪三朵花開始
 
-    km = KMeans(n_clusters=3, init=start, n_init=1, max_iter=[[steps]])
+    km = KMeans(3, init=start, n_init=1, max_iter=[[steps]])
     labels = km.fit_predict(X_2d)     # 沒有 y！
     axes[0].scatter(X_2d[:, 0], X_2d[:, 1], c=[[c_by]], cmap="viridis", s=30)
   `,

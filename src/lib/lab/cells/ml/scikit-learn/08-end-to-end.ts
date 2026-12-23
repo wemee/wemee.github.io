@@ -167,9 +167,9 @@ export default defineCell({
   ask: '丟銅板的答案，也能考到七成？',
   invite: '把 `:1` 拖到 100，讓它一組一組試，留最高分的。',
   code: `
-    y = np.random.default_rng([[seed]]).integers(0, 2, 100)  # 答案是丟銅板丟的
+    y = np.random.default_rng([[seed]]).integers(0, 2, 100)
     grid = GridSearchCV(pipe, param_grid[:[[n]]], cv=5)  # 試幾組
-    grid.fit(X_train, y_train)
+    grid.fit(X_train, y_train)  # 它不知道答案是丟銅板丟的
 
     best = grid.best_estimator_
     y_pred = best.predict(X_test)

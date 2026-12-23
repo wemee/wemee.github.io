@@ -29,7 +29,7 @@ describe('01 四個模型', () => {
     expect(same(c1.fitted(who).predict, answers.worldview[who])).toBeGreaterThan(0.998);
   });
   it('一打開那朵花，四個模型意見不合', () => {
-    expect(c1.WHO.map((who) => c1.fitted(who).predict(5, 1.6))).toEqual([1, 2, 2, 2]);
+    expect(c1.WHO.map((who) => c1.fitted(who).predict(5, 1.6))).toEqual([1, 2, 1, 2]);
   });
 });
 

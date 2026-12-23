@@ -11,9 +11,9 @@ tags: [scikit-learn, estimator, iris, train-test-split, KNN]
 related: ["ds/data-analysis/07-analysis-to-model"]
 ---
 
-上面那朵花瓣 5.0 × 1.6 公分的花，KNN 說是 versicolor，另外三個說是 virginica。程式只改了第一行，下面 `fit`、`predict`、`score` 一個字都沒動。
+上面那朵花瓣 5.0 × 1.6 公分的花，KNN 和決策樹說是 versicolor，邏輯迴歸和 SVC 說是 virginica。程式只改了第一行，下面 `fit`、`predict`、`score` 一個字都沒動。
 
-scikit-learn 有上百個模型，全部照這個樣子寫。學會這一套，之後七堂課換的都只是第一行。
+scikit-learn 有兩百個左右的模型和工具，全部照這個樣子寫。學會這一套，之後七堂課換的都只是第一行。
 
 ## 三個動詞
 

@@ -20,7 +20,7 @@ tags: [scikit-learn, classification, KNN, logistic-regression, decision-boundary
 
 ## 太少和太多都不好
 
-把 `n_neighbors` 從頭拖到尾，盯著「沒看過的花」：1 個是 65.8%，9 個是 81.6%，問到 75 個以上又掉下來，問完全部 112 個就只剩一種答案。
+把 `n_neighbors` 從頭拖到尾，盯著「沒看過的花」：1 個是 65.8%，9 個是 81.6%，問到 75 個又掉回 60.5%，問完全部 112 個就只剩一種答案。
 
 - 問太少，地圖碎成很多小島，連雜訊都照單全收，叫 **overfitting**。
 - 問太多，該有的彎都被磨平，叫 **underfitting**。
