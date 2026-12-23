@@ -1,0 +1,93 @@
+---
+/**
+ * 放大機：燈頭 → 夾在中間的狹縫片 → 不透光的皮腔。接線在 @/lib/physics/lessons/double-slit/darkroom。
+ * 兩條縫各有一片推得動的小鐵片，推過去就蓋住；兩端是偵測燈。
+ * 縫畫成放大很多倍的樣子，真的只隔 0.1 毫米。
+ */
+const fins = Array.from({ length: 9 }, (_, i) => 92 + i * 14.5);
+const pleats = Array.from({ length: 6 }, (_, i) => i);
+---
+<div class="enlarger" id="ds-enlarger">
+  <svg viewBox="0 0 300 214" aria-hidden="true">
+    <defs>
+      <linearGradient id="ds-metal" x1="0" x2="1"><stop offset="0" stop-color="#2a100c" /><stop offset=".3" stop-color="#5b2a20" /><stop offset=".72" stop-color="#9c4a37" /><stop offset=".86" stop-color="#d98a70" /><stop offset="1" stop-color="#3d1812" /></linearGradient>
+      <linearGradient id="ds-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2a48e" /><stop offset=".14" stop-color="#a55c48" /><stop offset="1" stop-color="#5e2c21" /></linearGradient>
+      <clipPath id="ds-window"><rect x="88" y="102" width="124" height="52" rx="2" /></clipPath>
+    </defs>
+
+    {/* 電線 */}
+    <path d="M150 8C150 -14 214 6 226 -30" fill="none" stroke="#0c0403" stroke-width="6" />
+    {/* 燈頭 */}
+    <path d="M80 26Q80 6 102 6H198Q220 6 220 26V64H80Z" fill="url(#ds-metal)" />
+    <path d="M84 25Q84 10 102 10H198" fill="none" stroke="#f3b7a2" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round" />
+    {fins.map((x) => <path d={`M${x} 22V52`} stroke="#170705" stroke-width="5" stroke-linecap="round" />)}
+    {fins.map((x) => <path class="vent" d={`M${x} 24V50`} stroke-width="2.4" stroke-linecap="round" />)}
+    <path d="M80 60H220V64H80Z" fill="#1a0806" />
+    <path d="M122 64H178L172 78H128Z" fill="#26100c" /><path d="M128 78H172V81H128Z" fill="#8f4634" />
+    <ellipse class="lens" cx="150" cy="81" rx="17" ry="3.4" />
+    {/* 光子從燈頭到縫片，中間這一小段看得見 */}
+    <circle class="pip" cx="150" cy="82" r="4.6" />
+
+    {/* 皮腔：一折一折往下張開，裡面發生什麼事外面看不到 */}
+    {pleats.map((i) => {
+      const y = 158 + i * 9.4;
+      const w = 62 + i * 6;
+      return <><path d={`M${150 - w} ${y}H${150 + w}L${150 + w + 5} ${y + 5}H${150 - w - 5}Z`} fill="#6b3225" /><path d={`M${150 - w} ${y}H${150 + w}`} stroke="#c07a64" stroke-width="1" /><path d={`M${150 - w - 5} ${y + 5}H${150 + w + 5}L${150 + w + 6} ${y + 9.6}H${150 - w - 6}Z`} fill="#260d09" /></>;
+    })}
+
+    {/* 縫片夾 */}
+    <rect x="2" y="95" width="296" height="66" rx="5" fill="#120504" />
+    <rect x="4" y="93" width="292" height="64" rx="4" fill="url(#ds-steel)" />
+    <rect x="84" y="98" width="132" height="58" rx="3" fill="#200c09" />
+    <g clip-path="url(#ds-window)">
+      <rect x="88" y="102" width="124" height="52" fill="#050202" />
+      <g class="slit left"><rect x="131" y="106" width="8" height="44" rx="1" /></g>
+      <g class="slit right"><rect x="161" y="106" width="8" height="44" rx="1" /></g>
+      {/* 推得動的鐵片 */}
+      {(['left', 'right'] as const).map((side) => (
+        <g class={`lid ${side}`}>
+          <rect x={side === 'left' ? 88 : 174} y="101" width="38" height="54" rx="1.5" class="plate" />
+          <rect x={side === 'left' ? 88 : 174} y="101" width="38" height="2" fill="#e9ab94" />
+          <circle cx={side === 'left' ? 107 : 193} cy="128" r="9.5" fill="#2b110c" /><circle cx={side === 'left' ? 106 : 192} cy="127" r="7.6" fill="#c97b62" />
+          <path d={side === 'left' ? 'M103 127h7M107 123.6l3.4 3.4-3.4 3.4' : 'M196 127h-7M192 123.6l-3.4 3.4 3.4 3.4'} stroke="#2b110c" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" class="hint" />
+        </g>
+      ))}
+    </g>
+    {/* 偵測燈 */}
+    {([['left', 44, '左'], ['right', 256, '右']] as const).map(([side, x, name]) => (
+      <g class={`eye ${side}`}>
+        <circle cx={x} cy="118" r="15.5" fill="#24100c" /><circle class="gem" cx={x} cy="118" r="11" />
+        <path d={`M${x - 7} 113A9 9 0 0 1 ${x} 109`} stroke="#fff" stroke-opacity=".7" stroke-width="1.8" stroke-linecap="round" fill="none" />
+        <text x={x} y="149.5" text-anchor="middle">{name}</text>
+      </g>
+    ))}
+  </svg>
+  <button type="button" role="switch" aria-checked="true" class="flap left" id="ds-left" aria-label="左邊那條縫，打開中"></button>
+  <button type="button" role="switch" aria-checked="true" class="flap right" id="ds-right" aria-label="右邊那條縫，打開中"></button>
+</div>
+
+<style>
+  .enlarger { --light: 82 255 179; --glow: 0; position: relative; width: 300px; max-width: 100%; margin: 0 auto; }
+  svg { width: 100%; height: auto; overflow: visible; }
+  .vent { stroke: rgb(var(--light)); opacity: calc(0.12 + var(--glow) * 0.88); }
+  .lens { fill: rgb(var(--light)); opacity: calc(0.25 + var(--glow) * 0.75); }
+  .pip { fill: #fff; filter: drop-shadow(0 0 5px rgb(var(--light))); opacity: 0; }
+  .slit rect { fill: rgb(var(--light)); opacity: calc(0.34 + var(--glow) * 0.6); }
+  .plate { fill: #8a4534; }
+  .lid { transition: transform 0.16s cubic-bezier(0.4, 0, 0.3, 1.3); }
+  .left.lid { transform: translateX(var(--shut-left, 0)); }
+  .right.lid { transform: translateX(var(--shut-right, 0)); }
+  .eye .gem { fill: #2c1a2e; }
+  .eye text { fill: #ffd9cc; font: 700 13px/1 var(--shell-sans); }
+  .enlarger:global([data-watched]) .gem { fill: #22466d; }
+  .enlarger:global([data-watched]) .eye.left .gem { fill: color-mix(in srgb, #9fdcff calc(var(--eye-left, 0) * 100%), #22466d); }
+  .enlarger:global([data-watched]) .eye.right .gem { fill: color-mix(in srgb, #9fdcff calc(var(--eye-right, 0) * 100%), #22466d); }
+  .flap { position: absolute; top: 40%; bottom: 22%; width: 27%; border: 0; border-radius: 4px; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .flap.left { left: 22.5%; }
+  .flap.right { right: 22.5%; }
+  @media (hover: hover) {
+    .enlarger:has(.flap.left:hover) .left .plate, .enlarger:has(.flap.right:hover) .right .plate { fill: var(--shell-hover); }
+  }
+  .flap:focus-visible { outline: 3px solid #ffb52e; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .lid { transition: none; } }
+</style>
