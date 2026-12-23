@@ -38,6 +38,8 @@ interface Ball {
   /** 每秒走多少 p */
   pace: number;
   counted: boolean;
+  /** 看得出結果的那一刻：彈開，或敲到鈴 */
+  done?: () => void;
 }
 
 export interface StageEvents {
@@ -100,11 +102,11 @@ export class Stage {
     return -START / (2 * Math.sqrt(3.81 * this.energy)) / RATE;
   }
 
-  /** 丟一顆。hurry 是連丟時的快轉 */
-  shoot(pass: boolean, hurry = 1) {
+  /** 丟一顆。hurry 是連丟時的快轉；done 等看得出過沒過才叫，紙上的帳不能比球先知道 */
+  shoot(pass: boolean, hurry = 1, done?: () => void) {
     this.recoil = 1;
     if (this.balls.length > 26) return false;
-    this.balls.push({ kind: this.kind, pass, p: 0, pace: hurry / this.flight, counted: false });
+    this.balls.push({ kind: this.kind, pass, p: 0, pace: hurry / this.flight, counted: false, done });
     // 波一次只演一顆，上一顆還沒走完就不打斷它
     if (this.kind === 'electron' && (!this.packet || this.packet.time > this.packet.arrival * 1.9)) this.packet = new Packet(this.energy, this.count);
     return true;
@@ -174,11 +176,13 @@ export class Stage {
           this.doorOpened++;
           for (let i = 0; i < this.count; i++) this.swing[i] = 24;
         } else if (!ball.pass) this.swing[0] = 2.4;
+        if (!ball.pass) ball.done?.();
       }
       if (!ball.counted && ball.pass && ball.p >= 1.86) {
         ball.counted = true;
         this.passes++;
         this.ding();
+        ball.done?.();
       }
     }
     this.balls = this.balls.filter((b) => b.p < 2);

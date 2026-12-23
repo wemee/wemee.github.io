@@ -73,10 +73,11 @@ const right = PAPER.w - 8;
         {Array.from({ length: PAPER.decades + 1 }, (_, d) => <><line class="bold" x1={PAPER.left} x2={right} y1={py(-d)} y2={py(-d)} /><text x={PAPER.left - 6} y={py(-d)} class="y">{['100', '10', '1', '0.1', '0.01', '0.001'][d]}</text></>)}
         {Array.from({ length: 6 }, (_, i) => <><line class="bold thin" x1={px(i + 1)} x2={px(i + 1)} y1={py(0)} y2={py(-PAPER.decades)} /><text x={px(i + 1)} y={py(-PAPER.decades) + 13} class="x">{i + 1}</text></>)}
         <text x={right} y={PAPER.h - 8} class="cap">牆有幾片</text>
+        {/* 左下角永遠沒有點：片數少的時候不會過得那麼少 */}
+        <text x={PAPER.left + 8} y={py(-4.35)} class="cap say" id="tn-sheet">每丟一百顆，過幾顆</text>
         <g id="tn-ink" data-x0={px(0)} data-step={PAPER.step} data-y0={PAPER.top} data-decade={PAPER.decade}></g>
       </svg>
-      <figcaption id="tn-sheet">每丟一百顆，過幾顆</figcaption>
-      <p id="tn-jot" aria-live="polite"></p>
+      <p id="tn-jot"></p>
     </figure>
   </div>
 
@@ -121,8 +122,10 @@ const right = PAPER.w - 8;
   .layout :global(.ph-bet .ask) { font-size: 19px; }
   .layout :global(.ph-bet .stake) { display: contents; }
   .layout :global(.ph-bet .acts) { grid-area: 3 / 1; flex-direction: row; align-items: center; }
-  .layout :global(.ph-bet .told) { grid-area: 2 / 1; align-self: start; font-size: 15px; line-height: 1.55; padding-inline: 13px; }
-  .layout :global(.ph-bet[data-state='told'] .told) { padding-block: 11px 9px; }
+  /* 說明和判語輪流用同一格 */
+  .layout :global(.ph-bet .how) { grid-area: 2 / 1; }
+  .layout :global(.ph-bet .told) { grid-area: 2 / 1; align-self: start; font-size: 15px; line-height: 1.5; padding-inline: 13px; }
+  .layout :global(.ph-bet[data-state='told'] .told) { padding-block: 9px 7px; }
   .layout :global(.ph-bet[data-state='told'] .how) { display: none; }
   .fire { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
   .fire > :global(.kind) { grid-area: 2 / 2; justify-self: end; }
@@ -154,7 +157,7 @@ const right = PAPER.w - 8;
   .throw:hover { --face: var(--shell-hover); color: var(--shell-hover-ink); }
   .throw[data-held] { transform: translateY(calc(var(--lift) - 1px)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 1px 0 #9d9682, 0 4px 0 1px rgb(0 0 0 / 0.4); }
 
-  .tray { position: relative; grid-area: 1 / 2 / 4; align-self: start; width: 162px; touch-action: none; cursor: crosshair; background: #37352c; border-radius: 6px; padding: 5px; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 1.5px 0 rgb(255 255 255 / 0.6); }
+  .tray { position: relative; scroll-margin-block: 16px; grid-area: 1 / 2 / 4; align-self: start; width: 162px; touch-action: none; cursor: crosshair; background: #37352c; border-radius: 6px; padding: 5px; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 1.5px 0 rgb(255 255 255 / 0.6); }
   .tray svg { display: block; width: 100%; }
   .tray output { position: absolute; right: 7px; top: 5px; color: var(--ph-guess); font-size: 26px; font-weight: 700; line-height: 1; text-shadow: 0 0 5px #37352c, 0 0 5px #37352c, 0 0 5px #37352c; pointer-events: none; }
   .pit { fill: #211f19; stroke: #57534433; }
@@ -184,7 +187,7 @@ const right = PAPER.w - 8;
   .sheet .y { text-anchor: end; dominant-baseline: central; }
   .sheet .x { text-anchor: middle; font-size: 12px; }
   .sheet .cap { text-anchor: end; font: 500 12px var(--shell-sans); }
-  figcaption { position: absolute; top: 20px; right: 14px; padding: 1px 6px; background: var(--ph-paper); color: #7a3f22; font-size: 13px; font-weight: 700; }
+  .sheet .say { text-anchor: start; font-weight: 700; paint-order: stroke; stroke: var(--ph-paper); stroke-width: 5px; stroke-linejoin: round; }
   .sheet p { min-height: 3.1em; margin: 4px 4px 0; font-size: 14.5px; line-height: 1.55; font-weight: 500; }
   .sheet :global(.pt) { fill: #1f4f8c; }
   .sheet :global(.bar) { stroke: #1f4f8c; stroke-width: 1.6; opacity: 1; }
@@ -211,25 +214,27 @@ const right = PAPER.w - 8;
     .count output { font-size: 12px; white-space: nowrap; }
     .rack div, .pane { height: 84px; }
     .rack div { bottom: 34px; }
-    .layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-    .fire { grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; align-items: end; }
-    .fire :global(.ph-key) { min-height: 62px; }
-    .fire > :global(.kind) { grid-area: auto; }
-    .throw { grid-area: 1 / 3; width: auto; min-height: 66px; --lift: 6px; margin-bottom: 5px; }
-    .throw strong { font-size: 28px; }
-    .throw span { font-size: 12px; }
+    .desk :global(.panel) { padding: 20px 16px 22px; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    /* 「丟」放在右手拇指下面，抽和塞疊在左邊 */
+    .fire { grid-template-columns: 84px auto minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+    .fire > :global(#tn-more) { grid-area: 2 / 1; }
+    .fire > :global(.kind) { grid-area: 1 / 2 / 3; }
+    .throw { grid-area: 1 / 3 / 3; width: auto; min-height: 118px; align-self: stretch; }
     .layout :global(.ph-bet) { grid-template-rows: none; }
     .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-area: auto; grid-column: 1 / -1; }
     .layout :global(.ph-bet .acts) { grid-area: auto; flex-direction: column; align-items: flex-start; align-self: center; }
-    .layout :global(.ph-bet .go) { padding-inline: 14px; font-size: 19px; letter-spacing: 0.06em; }
-    .tray { grid-area: auto; width: 184px; }
+    /* 量的時候按鍵上只剩「…」，寬度寫死，蛋盤才不會跟著變大 */
+    .layout :global(.ph-bet) { column-gap: 14px; grid-template-columns: minmax(0, 1fr) 110px; }
+    .layout :global(.ph-bet .go) { width: 110px; padding-inline: 8px; font-size: 19px; letter-spacing: 0.04em; }
+    .tray { grid-area: auto; width: 100%; }
   }
 </style>
 
 <script>
   import { bet, button, knob, toggle } from '@/lib/physics/bench';
   import { onDrag } from '@/lib/kit/input';
-  import { clamp } from '@/lib/kit/juice';
+  import { clamp, reducedMotion } from '@/lib/kit/juice';
   import { createLoop } from '@/lib/kit/loop';
   import { createRng } from '@/lib/kit/rng';
   import { debug } from '@/lib/kit/debug';
@@ -295,17 +300,27 @@ const right = PAPER.w - 8;
     if (!books.has(key)) books.set(key, new Map());
     return books.get(key)!;
   };
-  const record = (thrown: number, through: number) => {
-    const tally = book().get(stage.plates) ?? { thrown: 0, through: 0 };
+  const record = (tally: Tally, thrown: number, through: number) => {
     tally.thrown += thrown;
     tally.through += through;
-    book().set(stage.plates, tally);
     stale = true;
   };
-  function shoot(hurry = 1) {
+  /** 現在這種牆的那一筆帳 */
+  const page = () => {
+    if (!book().has(stage.plates)) book().set(stage.plates, { thrown: 0, through: 0 });
+    return book().get(stage.plates)!;
+  };
+  function shoot(hurry = 1, done?: () => void) {
     const pass = passes();
-    record(1, +pass);
-    if (!stage.shoot(pass, hurry)) stage.book(1, +pass);
+    const tally = page();
+    const land = () => {
+      record(tally, 1, +pass);
+      done?.();
+    };
+    if (!stage.shoot(pass, hurry, land)) {
+      stage.book(1, +pass);
+      land();
+    }
     return pass;
   }
 
@@ -370,19 +385,19 @@ const right = PAPER.w - 8;
     drone ??= sound.tone({ type: 'sawtooth', freq: 42, hold: Infinity, attack: 0.3, gain: 0.05, filter: { freq: 420, q: 2 }, pan: -0.2 });
     drone.glide(42 * (rate / 4) ** 0.36, 0.1);
     owed += rate * dt;
+    const tally = page();
     let bulk = 0;
     let lucky = 0;
     for (; owed >= 1; owed--) {
       // 每一顆都真的抽籤；球太多畫不下的，直接記帳
       const pass = passes();
-      const shown = stage.shoot(pass, clamp(rate / 5, 1, 3));
-      if (!shown) {
-        bulk++;
-        lucky += +pass;
-      }
-      record(1, +pass);
+      if (stage.shoot(pass, clamp(rate / 5, 1, 3), () => record(tally, 1, +pass))) continue;
+      bulk++;
+      lucky += +pass;
     }
-    if (bulk) stage.book(bulk, lucky);
+    if (!bulk) return;
+    stage.book(bulk, lucky);
+    record(tally, bulk, lucky);
   }
 
   /* ---------------- 牆 ---------------- */
@@ -439,6 +454,7 @@ const right = PAPER.w - 8;
     const fit = stage.kind === 'electron' && stage.energy < WALL ? fitDecay(book()) : null;
     if (fit) parts.push(`<line class="rule" x1="${x(0.7)}" y1="${y(Math.min(1, fit.at(0.7)))}" x2="${x(6.3)}" y2="${y(fit.at(6.3))}"/>`);
     for (const [n, { thrown, through }] of book()) {
+      if (!thrown) continue;
       if (!through) {
         // 還沒等到：只知道比這裡低
         const at = y(1 / thrown);
@@ -451,7 +467,7 @@ const right = PAPER.w - 8;
     }
     ink.innerHTML = parts.join('');
     const here = book().get(stage.plates);
-    const count = here ? `${stage.plates} 片牆，丟 ${here.thrown.toLocaleString('zh-TW')} 顆，過 ${here.through.toLocaleString('zh-TW')} 顆。` : `${stage.plates} 片牆，還沒丟。`;
+    const count = here?.thrown ? `${stage.plates} 片牆，丟 ${here.thrown.toLocaleString('zh-TW')} 顆，過 ${here.through.toLocaleString('zh-TW')} 顆。` : `${stage.plates} 片牆，還沒丟。`;
     jot.textContent = remark ?? count + (fit ? `排成一直線：每多一片，剩 ${fit.factor.toFixed(1)} 分之一。` : aside());
   }
   function aside(): string {
@@ -530,6 +546,8 @@ const right = PAPER.w - 8;
       locked = true;
       fill(0);
       const { plates, energy: e } = ROUNDS[round];
+      // 手機上按鍵在舞台下面一整個畫面，不捲上去就看不到球
+      if (box.getBoundingClientRect().top < 0) tray.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
       for (const c of [less, more]) c.disabled = true;
       energy.disabled = true;
       stage.kind = 'electron';
@@ -542,14 +560,12 @@ const right = PAPER.w - 8;
       await wait100(700);
       // 先慢慢丟幾顆看清楚，再一口氣丟完
       let through = 0;
+      let landed = 0;
       for (let i = 0; i < 100; i++) {
         const slow = i < 4;
         rate = slow ? 2 : 30;
-        const pass = shoot(slow ? 1.5 : 3);
-        if (pass) {
-          const n = ++through;
-          setTimeout(() => fill(n), (stage.flight / (slow ? 1.5 : 3)) * 1860);
-        }
+        const pass = shoot(slow ? 1.5 : 3, () => pass && fill(++landed));
+        through += +pass;
         await wait100(slow ? 380 : 32);
       }
       await wait100(800);
@@ -582,12 +598,13 @@ const right = PAPER.w - 8;
   for (let i = 0; i < 100; i++) first += +passes();
   stage.hits = 100;
   stage.passes = first;
-  record(100, first);
+  record(page(), 100, first);
   fill(first);
   retune();
 
   const loop = createLoop({
-    element: box,
+    // 紙和舞台一起算：手機上舞台捲出去了，紙還在畫面裡
+    element: box.parentElement!,
     update(dt) {
       keepThrowing(dt);
       stage.update(dt);

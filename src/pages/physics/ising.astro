@@ -43,11 +43,11 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
         </svg>
         <div class="slide" id="is-slide" tabindex="0" role="application" aria-label="目鏡：兩種顏色的磁區。按住就是加熱。用方向鍵移動、空白鍵加熱"></div>
         <p class="tip" id="is-tip"><span class="ph-tape black">手指是熱的，按按看</span></p>
-        <div class="zoom"><Toggle id="is-zoom" label="物鏡" on="高倍" off="低倍" size={50} /></div>
       </div>
 
       <div class="side">
         <div class="graph">
+          <div class="zoom"><Toggle id="is-zoom" label="物鏡" on="高倍" off="低倍" size={50} /></div>
           <Scope id="is-crt" label="溫度與站同一邊的比例" ratio="auto" class="crt" />
           <div class="thermo" aria-hidden="true">
             <i class="bulb"></i>
@@ -78,7 +78,10 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   </Instrument>
 
   <Fragment slot="formula">
-    <div set:html={tex('P(\\text{翻}) = \\min\\!\\big(1,\\; e^{-\\Delta E / T}\\big), \\qquad T_c = \\frac{2}{\\ln(1+\\sqrt2)} \\approx 2.269', true)} />
+    <div class="pair">
+      <div set:html={tex('P(\\text{翻}) = \\min\\!\\big(1,\\; e^{-\\Delta E / T}\\big)', true)} />
+      <div set:html={tex('T_c = \\frac{2}{\\ln(1+\\sqrt2)} \\approx 2.269', true)} />
+    </div>
     <p>規則只有一條。每根磁針只看上下左右四根：翻過去比較合群就翻；比較不合群（要多花 ΔE 的能量）就擲骰子，越熱越敢翻。沒有誰在指揮，也沒有誰看得到整片。</p>
     <p>格子無限大的時候，T<sub>c</sub> 是一個精確的數字，昂薩格在 1944 年算出來。磁鐵燒紅了吸不住東西，是同一種事。</p>
     <p class="fine-print">目鏡裡是 128×128 根磁針，頭尾相接。格子不是無限大，所以懸崖的邊緣是圓的。冷下來是連續的，只是非常陡，不是跳一下。時間沒有對應到真的秒數。</p>
@@ -87,7 +90,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
 
 <style>
   .scope { margin-top: 24px; }
-  .layout { display: grid; grid-template-columns: minmax(0, 562px) minmax(0, 1fr); gap: 0 clamp(26px, 3.2vw, 42px); }
+  .layout { position: relative; display: grid; grid-template-columns: minmax(0, 562px) minmax(0, 1fr); gap: 0 clamp(26px, 3.2vw, 42px); }
   .scope > :global(.panel) { padding: 20px 32px 16px 18px; }
 
   /* 目鏡比機殼大，上面凸出來一截 */
@@ -107,9 +110,9 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   .slide.near { cursor: pointer; }
   .tip { position: absolute; left: 50%; bottom: 8.5%; transform: translateX(-50%) rotate(-1.4deg); font-size: 19px; white-space: nowrap; pointer-events: none; transition: opacity 0.4s; }
   .tip[data-gone] { opacity: 0; }
-  .zoom { position: absolute; left: 0; bottom: 4px; }
+  .zoom { position: absolute; left: 0; bottom: 14px; }
 
-  .side { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px 26px; align-content: start; }
+  .side { display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); gap: 16px 20px; align-content: start; }
   .graph { grid-column: 1 / -1; }
   .crt :global(.tube) { height: 164px; }
 
@@ -126,7 +129,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   .critical[hidden] { display: none; }
   .critical span { padding: 0 5px; background: var(--ph-red); color: #fff; top: 100%; }
 
-  .race { display: grid; gap: 11px; align-content: start; justify-items: start; padding-left: 28px; border-left: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.6); }
+  .race { display: grid; gap: 11px; align-content: start; justify-items: start; padding-left: 20px; border-left: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.6); }
   .race h2 { font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
   .sides { display: flex; gap: 10px; }
   .sides button { display: grid; justify-items: center; gap: 5px; min-width: 74px; padding: 9px 8px 7px; border: 0; border-radius: 5px; background: var(--ph-well); color: var(--ph-ink); font-size: 15px; font-weight: 700; box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.26), 0 1.5px 0 rgb(255 255 255 / 0.6); }
@@ -136,19 +139,31 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   .sides [aria-checked='true'] { background: var(--ph-guess); }
   .sides button:disabled { color: rgb(38 37 31 / 0.7); }
   .race :global(.ph-key) { min-width: 158px; font-size: 19px; }
+  .said:empty { min-height: 0; }
   .tally { display: flex; flex-wrap: wrap; gap: 6px; min-height: 16px; }
   .tally :global(li) { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px #26261f; background: #f5d3c2; }
   .tally :global(.plum) { background: #7a2151; }
   .tally :global(.stuck) { background: linear-gradient(90deg, #f5d3c2 50%, #7a2151 50%); }
   .said { min-height: 3.1em; font-size: 15.5px; line-height: 1.55; font-weight: 500; }
-  .heat :global(.how) { display: none; }
+  /* 怎麼下注直接寫在螢幕上，這句留給聽的人 */
+  .heat :global(.how) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .heat { position: relative; }
+  .heat :global(.stake) { flex-wrap: nowrap; gap: 10px; }
+  .side .heat :global(.go) { min-width: 74px; padding-inline: 13px; font-size: 20px; letter-spacing: 0.04em; white-space: nowrap; }
+  /* 判語蓋在問題上面，螢幕不高的時候才不用往下找 */
+  .heat[data-state='told'] :global(.ask) { display: none; }
+  .heat :global(.told) { order: -1; font-size: 15px; line-height: 1.6; padding-inline: 13px; }
+  .heat[data-state='told'] :global(.told) { padding-block: 11px 9px; margin-bottom: 4px; }
   .side :global(.heat) { gap: 6px; }
   .side :global(.heat .ask) { font-size: 19px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 10px 48px; align-items: center; }
   .fine-print { color: var(--ph-ink-soft); font-size: 15px; }
 
   @media (max-width: 1100px) {
     .side { grid-template-columns: minmax(0, 1fr); }
-    .race { padding: 20px 0 0; border-left: 0; border-top: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); }
+    .race { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 20px 0 0; border-left: 0; border-top: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); }
+    .race > :not(.sides, :global(.ph-key)) { grid-column: 1 / -1; }
+    .race :global(.ph-key) { min-width: 0; justify-self: stretch; min-height: 64px; }
   }
   @media (max-width: 860px) {
     .scope { margin-top: 0; }
@@ -156,9 +171,14 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .eye { margin: 0 auto; width: 100%; max-width: 520px; }
     .tip { font-size: 16px; bottom: 7%; }
-    .zoom { left: 0; bottom: -122px; }
     .side { gap: 18px; padding-inline: 4px; }
-    .graph { padding-left: 62px; }
+    /* 押哪一色緊跟在目鏡下面，拇指按得到、眼睛也還看得到 */
+    .race { order: -1; border-top: 0; padding: 4px 0 0; box-shadow: none; }
+    .graph { position: relative; padding: 18px 0 0 62px; border-top: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); }
+    .zoom { left: 0; bottom: auto; top: 28px; }
+    /* 螢幕窄，2.27 會壓到 2.0 和 2.5，往下掛一行 */
+    .critical { height: 52px; }
+    .thermo:has(.critical:not([hidden])) { height: 64px; }
     .crt :global(.tube) { height: 158px; }
     .heat { justify-items: stretch; }
   }
@@ -373,7 +393,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       return new Promise((done) => (finish = () => done(truth!)));
     },
     verdict(guess, real) {
-      const facts = `到 2.0 度還有 ${pct(at(real, 2))}，再加半度就只剩 ${pct(at(real, 2.5))}。`;
+      const facts = `到 2.0 度還有 ${pct(at(real, 2))} 站同一邊，再加半度只剩 ${pct(at(real, 2.5))}。`;
       if (!guess) return `它一路撐著。${facts}`;
       const { off } = compare(guess, real);
       if (off < 0.1) return `很準。${facts}`;
@@ -449,7 +469,6 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     takeOver();
     if (near) zoom.el.click();
     endRace();
-    truth = null;
     crt.wipe();
     before = null;
     model.reset('random');
@@ -495,7 +514,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
 
   let wallEnergy = model.energy;
   const loop = createLoop({
-    element: slide,
+    // 手機上按「加熱」時目鏡可能已經捲出畫面，整台都看不到才停
+    element: $('.scope'),
     update(dt) {
       time += dt;
       ghost(dt);
