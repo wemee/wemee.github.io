@@ -68,8 +68,8 @@ function digit(g: G, n: number, x: number, y: number, size: number) {
   text(g, String(d), x, y, size, { fill: DIGIT[d], stroke: '#fff', width: size * 0.17 });
 }
 
-/** 一輪數字，捲動方向往下。上下兩格越遠越淡，不會有一刀切斷的邊 */
-function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: number, y: number, size: number, reach = 0.95) {
+/** 一輪數字，捲動方向往下。數字印在滾筒上，轉到上下兩端就壓扁、收掉 */
+function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: number, y: number, size: number) {
   const base = Math.floor(r.value);
   const f = r.value - base;
   g.save();
@@ -79,12 +79,15 @@ function reel(g: G, r: { value: number; stopped: boolean; since: number }, x: nu
     g.scale(pop, 2 - pop);
     digit(g, r.value, 0, 0, size);
   } else {
-    const alpha = g.globalAlpha;
-    for (const k of [-1, 0, 1, 2]) {
-      const away = Math.abs(f - k) / reach;
-      if (away >= 1) continue;
-      g.globalAlpha = alpha * Math.min(1, (1 - away) * 2);
-      digit(g, base + k, x, y + (f - k) * size * 1.08, size);
+    // 離正面越遠的先畫，正面的疊在上面
+    const seen = [-1, 0, 1, 2].map((k) => [k, (f - k) / 1.2] as const).filter(([, turn]) => Math.abs(turn) < 0.94);
+    for (const [k, turn] of seen.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))) {
+      const angle = (turn * Math.PI) / 2;
+      g.save();
+      g.translate(x, y + Math.sin(angle) * size * 0.86);
+      g.scale(1, Math.cos(angle));
+      digit(g, base + k, 0, 0, size);
+      g.restore();
     }
   }
   g.restore();
@@ -299,7 +302,7 @@ function playScene(g: G, session: Session, play: Play, t: number, clock: number,
     reel(g, reelAt(play, 2, t), CXS + spread, y, small);
     g.save();
     const shake = pose === 'strain' ? Math.sin(clock * 50) * 1.6 : 0;
-    reel(g, reelAt(play, 1, t), CXS + shake, Y + 40 + top * 0.8, 58 + k * 10, 0.8);
+    reel(g, reelAt(play, 1, t), CXS + shake, Y + 40 + top * 0.8, 58 + k * 10);
     g.restore();
   } else if (mood === 'win' && play.digits[0] === play.digits[1] && reelAt(play, 1, t).stopped) {
     at(g, CXS, Y + 116, 0.7, () => drawCat(g, { cast, pose, t: clock }));

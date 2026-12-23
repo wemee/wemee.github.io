@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { ARRIVALS } from './arrivals';
 import { digipachiBoard, hanemonoBoard, mixBoard } from './boards';
@@ -6,13 +6,13 @@ import { createCore, returnRate, type Draw } from './core';
 import { reelAt } from './draw/screen';
 import { expected, expectDigipachi } from './expected';
 import { digipachi, hanemono, machines, mix } from './index';
-import { createBoard, type BoardSpec } from './physics';
+import { createBoard, type BoardSpec, type DeviceId } from './physics';
 import { createSession, OPENING, type MachineId, type SessionEvent } from './session';
 import { beatAt, confidence, writePlay } from './show';
 import { createPlayer, PEOPLE, play } from './year';
 
-/** 這台電腦可能很忙，模擬類的測試給寬一點 */
-const SLOW = 120_000;
+// 都是模擬，電腦忙的時候會慢，時限給寬一點
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('核心：機率與回收率', () => {
   it('文章裡的寫法照樣能跑', () => {
@@ -49,7 +49,7 @@ describe('核心：機率與回收率', () => {
     expect(normal / hits / e.shotsToHit).toBeGreaterThan(0.96);
     expect(normal / hits / e.shotsToHit).toBeLessThan(1.04);
     if (id !== 'hanemono') expect(streaks / (streaks + rushes)).toBeCloseTo(e.streak, 1);
-  }, SLOW);
+  });
 
   it('進洞那一刻籤就寫滿了：中不中、幾回合、進不進連莊', () => {
     const core = createCore(digipachi, createRng(3).next);
@@ -72,7 +72,7 @@ describe('核心：機率與回收率', () => {
 });
 
 describe('釘子：進洞率要和規格一致', () => {
-  const measure = (spec: BoardSpec, power: number, balls: number, port: string, open?: string) => {
+  const measure = (spec: BoardSpec, power: number, balls: number, port: string, open?: DeviceId) => {
     const board = createBoard(spec, createRng(11).next);
     if (open) board.open[open] = true;
     let left = balls;
@@ -91,16 +91,16 @@ describe('釘子：進洞率要和規格一致', () => {
   const near = (value: number, target: number, balls: number) =>
     expect(Math.abs(value - target)).toBeLessThan(4 * Math.sqrt((target * (1 - target)) / balls) + 0.004);
 
-  it('中央洞', () => near(measure(digipachiBoard(), 0.25, 5000, 'start'), digipachi.spec.startProb, 5000), SLOW);
+  it('中央洞', () => near(measure(digipachiBoard(), 0.25, 5000, 'start'), digipachi.spec.startProb, 5000));
   it('大口與開花', () => {
     near(measure(digipachiBoard(), 0.92, 1500, 'attacker', 'attacker'), digipachi.spec.attackerProb, 1500);
     near(measure(mixBoard(), 0.92, 1500, 'tulip', 'tulip'), mix.spec.tulipProb, 1500);
-  }, SLOW);
-  it('羽根機的小洞', () => near(measure(hanemonoBoard(), 0.48, 4000, 'chucker'), hanemono.spec.chuckerProb, 4000), SLOW);
+  });
+  it('羽根機的小洞', () => near(measure(hanemonoBoard(), 0.48, 4000, 'chucker'), hanemono.spec.chuckerProb, 4000));
   it('亂打不會比較好：太大力或太小力都打不進中央洞', () => {
     expect(measure(digipachiBoard(), 0.92, 800, 'start')).toBeLessThan(0.02);
     expect(measure(digipachiBoard(), 0.12, 1200, 'start')).toBeLessThan(0.055);
-  }, SLOW);
+  });
   it('轉一點點就放手，珠子會滾回來', () => {
     const board = createBoard(digipachiBoard(), createRng(2).next);
     board.launch(0.03);
@@ -165,7 +165,7 @@ describe('劇本', () => {
     expect(confidence('push', digipachi.spec.hitProb)).toBeCloseTo(0.104, 2);
     expect(confidence('plain', digipachi.spec.hitProb)).toBe(0);
     expect(confidence('sure', digipachi.spec.hitProb)).toBe(1);
-  }, SLOW);
+  });
 });
 
 describe('整台跑起來', () => {
@@ -191,7 +191,7 @@ describe('整台跑起來', () => {
       const born = drawn.find((d) => d.ticket === e.ticket)!;
       expect(born.at).toBeLessThan(e.at);
     }
-  }, SLOW);
+  });
 
   it.each(['digipachi', 'mix'] as const)('%s：打開兩秒內就有一齣會騙人的戲', (id) => {
     const { seed, skip } = OPENING[id];
@@ -226,7 +226,7 @@ describe('整台跑起來', () => {
     expect(phases).toContain('JACKPOT');
     if (id !== 'hanemono') expect(phases).toContain('ST');
     expect(session.core.state.phase).toBe('NORMAL');
-  }, SLOW);
+  });
 
   it('快轉的代價和公式一致', () => {
     const session = createSession({ machine: 'digipachi', seed: 12 });
@@ -238,13 +238,13 @@ describe('整台跑起來', () => {
       session.queue.length = 0;
     }
     expect(Math.abs(total / n / expected.digipachi.shotsToHit - 1)).toBeLessThan(0.1);
-  }, SLOW);
+  });
 
   it('羽根機沒有籤', () => {
     const { events, session } = run('hanemono', 3, 60 * 60);
     expect(events.some((e) => e.type === 'ticket')).toBe(false);
     expect(session.lastDraw).toBeNull();
-  }, SLOW);
+  });
 
   it('換人坐下，帳本從 250 顆算起', () => {
     const { session } = run('digipachi', 2, 900);
@@ -263,5 +263,5 @@ describe('打一整年', () => {
       net += points[0];
     }
     expect(Math.abs(1 + net / (PEOPLE * shots) - expected.digipachi.rtp)).toBeLessThan(0.03);
-  }, SLOW);
+  });
 });

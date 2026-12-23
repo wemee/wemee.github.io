@@ -98,7 +98,7 @@ export const sfx = {
   },
   dark() {
     sfx.music('none');
-    sound.sweep(300, 40, 0.8, show({ type: 'sawtooth', gain: 0.1 }));
+    sound.sweep(300, 40, 0.8, show({ type: 'sawtooth' as const, gain: 0.1 }));
   },
   v() {
     ['C6', 'G6', 'C7'].forEach((freq, i) => sound.tone({ freq, type: 'square', release: 0.2, gain: 0.09, delay: i * 0.06, id: `v${i}` }));

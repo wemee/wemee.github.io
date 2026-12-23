@@ -89,7 +89,7 @@ export interface BoardSpec {
   walls: Segment[];
   pockets: Pocket[];
   /** 珠子經過會通報，但不會把珠子收走 */
-  sensor?: Pocket;
+  sensor?: Pocket & { port: Port };
   devices: Device[];
   windmills: Windmill[];
   wheel?: Wheel;
