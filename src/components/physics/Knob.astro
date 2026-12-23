@@ -1,0 +1,124 @@
+---
+/**
+ * 旋鈕。刻度、刻字、游標都是 build 時就畫好的 SVG，接線在 @/lib/physics/bench 的 knob('id')。
+ *   <Knob id="gap" label="縫距" min={0.1} max={0.5} step={0.01} value={0.2} unit="mm" />
+ */
+import { angleOf, ticksOf, type KnobRange } from '@/lib/physics/bench/dial';
+
+interface Props extends KnobRange {
+  id: string;
+  /** 刻在上面的名字，也是報讀的名字 */
+  label: string;
+  value: number;
+  unit?: string;
+  /** 刻度上要標數字的位置；不給就自己挑頭、尾與中間。給物件可以標字 */
+  marks?: (number | { at: number; text: string })[];
+  /** cap 的直徑，CSS px */
+  size?: number;
+  color?: 'black' | 'red' | 'grey' | 'blue';
+  /** 下面要不要顯示數值窗 */
+  readout?: boolean;
+  /** 數值窗顯示幾位小數；不給就照 step */
+  digits?: number;
+  class?: string;
+}
+
+const { id, label, min, max, step, scale, value, unit = '', marks, size = 76, color = 'black', readout = true, digits, class: className } = Astro.props;
+const range = { min, max, step, scale };
+const decimals = digits ?? (String(step).split('.')[1]?.length ?? 0);
+const { minor, major } = ticksOf(range, marks);
+
+// 外框以 cap 半徑 50 為單位，外圈留給刻度與刻字
+const at = (deg: number, r: number) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [Math.cos(a) * r, Math.sin(a) * r].map((n) => +n.toFixed(2));
+};
+// 防滑紋：24 個淺溝
+const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2 ? 49.5 : 46.5).join(' ')).join(' L');
+---
+<div class:list={['ph-knob', color, className]} style={`--d:${size}px`} data-ph-knob={id}>
+  <span class="ph-engraved name" id={`${id}-label`}>{label}</span>
+  <div class="dial">
+    <svg class="scale" viewBox="-92 -92 184 184" aria-hidden="true">
+      {minor.map((v) => { const [x1, y1] = at(angleOf(range, v), 58); const [x2, y2] = at(angleOf(range, v), 64); return <line x1={x1} y1={y1} x2={x2} y2={y2} />; })}
+      {major.map(({ at: v, text }) => {
+        const [x1, y1] = at(angleOf(range, v), 57);
+        const [x2, y2] = at(angleOf(range, v), 67);
+        const [tx, ty] = at(angleOf(range, v), 79);
+        return <><line class="major" x1={x1} y1={y1} x2={x2} y2={y2} /><text x={tx} y={ty}>{text}</text></>;
+      })}
+    </svg>
+    <div
+      class="cap"
+      id={id}
+      role="slider"
+      tabindex="0"
+      aria-labelledby={`${id}-label`}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-valuetext={`${value.toFixed(decimals)}${unit}`}
+      data-min={min} data-max={max} data-step={step} data-scale={scale} data-unit={unit} data-digits={decimals}
+      style={`--turn:${angleOf(range, value)}deg`}
+    >
+      <svg viewBox="-56 -56 112 112" aria-hidden="true">
+        <circle class="foot" cx="2" cy="4" r="52" />
+        <g class="spin">
+          <path class="skirt" d={`M${flutes}Z`} />
+          <circle class="top" r="36" />
+          <path class="line" d="M0 -47V-14" />
+        </g>
+        {/* 光不跟著轉：這一層固定 */}
+        <circle class="edge" r="36" />
+        <path class="shine" d="M-29 -18A34 34 0 0 1 8 -33A40 40 0 0 0 -29 -18Z" />
+      </svg>
+    </div>
+  </div>
+  {readout && <output class="ph-num" for={id} data-out>{value.toFixed(decimals)}<i>{unit}</i></output>}
+</div>
+
+<style>
+  .ph-knob { display: inline-grid; justify-items: center; gap: 2px; --body: #2a2923; --body-hi: #55524642; --cap: #35332b; --line: #fffaf0; }
+  .red { --body: #a82113; --cap: #c93320; }
+  .grey { --body: #77736a; --cap: #8d897f; --line: #1d1c18; }
+  .blue { --body: #2d4a58; --cap: #3a5d6d; }
+  .name { text-align: center; }
+  .dial { position: relative; display: grid; place-items: center; width: calc(var(--d) * 1.76); height: calc(var(--d) * 1.74); }
+  .scale { position: absolute; top: 0; width: calc(var(--d) * 1.84); max-width: none; height: calc(var(--d) * 1.84); margin-top: calc(var(--d) * -0.05); overflow: visible; pointer-events: none; }
+  .scale line { stroke: var(--ph-ink); stroke-width: 1.6; }
+  .scale .major { stroke-width: 3; }
+  .scale text { fill: var(--ph-ink); font: 700 13px/1 var(--ph-num); text-anchor: middle; dominant-baseline: central; }
+  .cap {
+    position: relative;
+    width: var(--d);
+    height: var(--d);
+    border-radius: 50%;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 小旋鈕也要有 44px 的手指範圍 */
+  .cap::after { content: ''; position: absolute; inset: min(0px, calc((var(--d) - 48px) / 2)); border-radius: 50%; }
+  .cap:active { cursor: grabbing; }
+  .cap:focus-visible { outline: 3px solid var(--ph-ink); outline-offset: 4px; }
+  .cap svg { width: 112%; max-width: none; margin: -6%; overflow: visible; }
+  .foot { fill: rgb(0 0 0 / 0.3); }
+  .skirt { fill: var(--body); }
+  .top { fill: var(--cap); }
+  .line { stroke: var(--line); stroke-width: 5; stroke-linecap: round; }
+  .edge { fill: none; stroke: rgb(0 0 0 / 0.42); stroke-width: 1.6; }
+  .shine { fill: rgb(255 255 255 / 0.24); }
+  .spin { transform: rotate(var(--turn)); }
+  output {
+    min-width: 5.6em;
+    padding: 3px 8px 4px;
+    background: #15140f;
+    color: #ffe9b8;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+    white-space: nowrap;
+    box-shadow: inset 0 2px 0 #000, 0 1.5px 0 rgb(255 255 255 / 0.6);
+  }
+  i { margin-left: 0.3em; font-style: normal; font-size: 0.86em; opacity: 0.8; }
+</style>

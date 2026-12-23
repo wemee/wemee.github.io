@@ -1,0 +1,48 @@
+---
+/**
+ * CRT 螢幕。接線：scope('id', { x: [0, 10], y: [-1, 1] })。
+ * 大小由外面決定（寬度撐滿，高度照 ratio）；要自己定高度就給 ratio="auto" 再用 class 設 height。
+ *   <Scope id="crt" label="兩個擺的位置" ratio="5 / 4" />
+ */
+interface Props {
+  id: string;
+  /** 報讀的名字：螢幕上是什麼 */
+  label: string;
+  shape?: 'rect' | 'round';
+  ratio?: string;
+  /** 刻在框下面的字，例如「每格 1 毫秒」 */
+  caption?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { id, label, shape = 'rect', ratio = shape === 'round' ? '1' : '5 / 4', caption, class: className, ...rest } = Astro.props;
+---
+<figure class:list={['ph-scope', shape, className]} {...rest}>
+  <div class="bezel"><div class="tube" id={id} role="img" aria-label={label} style={`aspect-ratio:${ratio}`}></div></div>
+  {caption && <figcaption class="ph-engraved">{caption}</figcaption>}
+</figure>
+
+<style>
+  .ph-scope { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; margin: 0; min-width: 0; }
+  .bezel {
+    min-height: 0;
+    padding: clamp(10px, 1.5vw, 18px);
+    border-radius: 26px;
+    background: linear-gradient(160deg, #3c3a31, #1b1a15 55%);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.2), inset 0 0 0 3px #15140f, 0 2px 0 rgb(255 255 255 / 0.65), 0 -1.5px 0 rgb(0 0 0 / 0.35);
+  }
+  .tube { position: relative; width: 100%; max-height: 100%; overflow: hidden; border-radius: 20px / 24px; background: var(--ph-glass); }
+  .round .bezel, .round .tube { border-radius: 50%; }
+  /* 玻璃：邊緣暗下去，左上角一道窗戶的反光 */
+  .tube::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(112deg, rgb(255 255 255 / 0.085) 0 21%, transparent 21.6%);
+    box-shadow: inset 0 0 46px 6px rgb(0 0 0 / 0.62), inset 0 3px 5px rgb(0 0 0 / 0.9);
+  }
+  .tube:focus-visible { outline: 3px solid var(--ph-guess); outline-offset: 5px; }
+  figcaption { text-align: center; }
+</style>
