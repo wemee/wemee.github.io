@@ -2,21 +2,22 @@
 import RfLayout from '@/layouts/RfLayout.astro';
 import Adjoining from '@/components/rf/Adjoining.astro';
 import Fold from '@/components/rf/Fold.astro';
+import Formula from '@/components/rf/Formula.astro';
 import Margin from '@/components/rf/Margin.astro';
 import Bag from '@/components/rf/link-budget/Bag.astro';
 import Ledger from '@/components/rf/link-budget/Ledger.astro';
 import Quarter from '@/components/rf/link-budget/Quarter.astro';
 import Surprises from '@/components/rf/link-budget/Surprises.astro';
 import { HAND_TEXT } from '@/components/rf/link-budget/words';
-import { RADIO_PRESETS, solveLink } from '@/lib/rf/radio';
+import { FIRST_KM } from '@/lib/rf/lessons/link-budget';
+import { fsplDb, getRadioPreset, RADIO_PRESETS, solveLink } from '@/lib/rf/radio';
 import { PLACES } from '@/lib/rf/map/places';
 import { distanceKm } from '@/lib/rf/map/sight';
-import katex from 'katex';
 
-const tex = (s: string, displayMode = false) => katex.renderToString(s, { displayMode, throwOnError: false });
 const km = distanceKm(PLACES.you, PLACES.trailhead);
+const first = (id: string) => fsplDb(FIRST_KM, getRadioPreset(id).freqMHz).toFixed(0);
 const minus = (n: number) => n.toFixed(0).replace('-', '−');
-const NAMES: Record<string, string> = { 'lora-longfast': 'LoRa（LongFast）', wifi: 'Wi-Fi 2.4 GHz', lte: '4G 上行 700 MHz', 'vhf-voice': '對講機 145 MHz' };
+const NAMES: Record<string, [name: string, note: string]> = { 'lora-longfast': ['LoRa', 'LongFast'], wifi: ['Wi-Fi', '2.4 GHz'], lte: ['4G 上行', '700 MHz'], 'vhf-voice': ['對講機', '145 MHz'] };
 const systems = RADIO_PRESETS.map((p) => {
   const { budget: b } = p;
   const r = solveLink(b, km, p.freqMHz);
@@ -51,30 +52,36 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   </Fold>
 
   <Fold title="帳本寫成一行">
-    <Fragment set:html={tex('\\text{結餘} = \\underbrace{P_{tx} - P_{sens}}_{\\text{喊得多大聲、耳朵多尖}} + \\underbrace{G_{tx} - L_{tx} + G_{rx} - L_{rx}}_{\\text{兩頭的天線，扣掉接頭}} - \\underbrace{L_{path}}_{\\text{路上花的}}', true)} />
-    <Fragment set:html={tex('L_{path} = 20\\log_{10} d_{km} + 20\\log_{10} f_{MHz} + 32.44', true)} />
+    <Formula
+      wide={['\\text{結餘} = \\underbrace{P_{tx} - P_{sens}}_{\\text{喊得多大聲、耳朵多尖}} + \\underbrace{G_{tx} - L_{tx} + G_{rx} - L_{rx}}_{\\text{兩頭的天線，扣掉接頭}} - \\underbrace{L_{path}}_{\\text{路上花的}}', 'L_{path} = 20\\log_{10} d_{km} + 20\\log_{10} f_{MHz} + 32.44']}
+      slim={['\\begin{aligned}\\text{結餘} = {} & \\underbrace{P_{tx} - P_{sens}}_{\\text{喊得多大聲、耳朵多尖}} \\\\ & {} + \\underbrace{G_{tx} - L_{tx} + G_{rx} - L_{rx}}_{\\text{兩頭的天線，扣掉接頭}} \\\\ & {} - \\underbrace{L_{path}}_{\\text{路上花的}}\\end{aligned}', '\\begin{aligned}L_{path} = {} & 20\\log_{10} d_{km} \\\\ & {} + 20\\log_{10} f_{MHz} + 32.44\\end{aligned}']}
+    />
     <p>結餘的正式名字叫<b>鏈路餘裕</b>（link margin）。整條算式只有加減，因為全部先換成了分貝：</p>
     <ul>
       <li><b>dBm</b> 是功率，跟 1 毫瓦比。20 dBm 是 100 毫瓦，−132 dBm 換成瓦，小數點後面要先數十六個零。</li>
       <li><b>dBi</b> 是天線把力氣集中了多少。天線不會變出電來，它只是把往天上、往地下的份挪過來。</li>
       <li><b>dB</b> 只是「幾倍」。兩個 dBm 相減，單位就變成 dB，所以帳本上可以全部加在一起。</li>
     </ul>
-    <p>頻率也在路費裡：兩頭天線的增益不變時，頻率高一倍，也多花 6 dB。那是因為同樣增益的天線，頻率越高就做得越小，接到的也越少，不是高頻比較容易被空氣吃掉。</p>
+    <p>頻率也在路費裡：兩頭天線的增益不變時，頻率高一倍，也多花 6 dB。那是因為同樣增益的天線，頻率越高就做得越小，接到的也越少，不是高頻比較容易被空氣吃掉。背包裡那片 LoRa 講得比 Wi-Fi 低，頭 100 公尺就從 {first('wifi')} 變 {first('lora-longfast')}。</p>
   </Fold>
 
   <Fold title="最值錢的是耳朵">
     <p>背包裡最輕的那兩片，沒有喊得更大聲。它把<b>聽得見的門檻</b>從 −82 dBm 壓到 −132 dBm，等於帳上憑空多了 50。你喊出去 0.1 瓦，對方只要收到其中的一千六百兆分之一，就還聽得懂。</p>
-    <Fragment set:html={tex('P_{sens} = \\underbrace{-174 + 10\\log_{10} B}_{\\text{熱雜訊}} + \\underbrace{NF}_{\\text{自己的雜訊}} + \\underbrace{SNR_{min}}_{\\text{要多清楚才聽得懂}}', true)} />
+    <Formula
+      wide={['P_{sens} = \\underbrace{-174 + 10\\log_{10} B}_{\\text{熱雜訊}} + \\underbrace{NF}_{\\text{自己的雜訊}} + \\underbrace{SNR_{min}}_{\\text{要多清楚才聽得懂}}']}
+      slim={['\\begin{aligned}P_{sens} = {} & \\underbrace{-174 + 10\\log_{10} B}_{\\text{熱雜訊}} \\\\ & {} + \\underbrace{NF}_{\\text{自己的雜訊}} + \\underbrace{SNR_{min}}_{\\text{要多清楚才聽得懂}}\\end{aligned}']}
+    />
     <p>LoRa 用 250 kHz 的頻寬，自己的雜訊抓 6 dB，SF11 只要 −17.5 dB 就解得開：−174 + 54 + 6 − 17.5 = <b>−131.5</b>。訊號比雜訊還小 17.5 dB 也聽得懂，代價是慢，一秒大約只有 1,000 個位元。<a href="/physics/rf/shannon/">為什麼慢就聽得見</a>，第五站會講。</p>
   </Fold>
 
   <Fold title="同一條路，四種無線電" wide>
     <div class="scroll">
       <table>
-        <thead><tr><th scope="col">稜線到登山口，{km.toFixed(1)} 公里</th><th scope="col">喊</th><th scope="col">耳朵</th><th scope="col">可以花</th><th scope="col">路費</th><th scope="col">剩</th><th scope="col">空無一物時走得到</th></tr></thead>
+        <caption>稜線到登山口，{km.toFixed(1)} 公里</caption>
+        <thead><tr><th scope="col">無線電</th><th scope="col">喊</th><th scope="col">耳朵</th><th scope="col">可以花</th><th scope="col">路費</th><th scope="col">剩</th><th scope="col">沒東西擋，<wbr />走幾公里</th></tr></thead>
         <tbody>
           {systems.map((s) => (
-            <tr><th scope="row">{s.name}</th><td>{s.voice}</td><td>{minus(s.ear)}</td><td>{s.purse.toFixed(0)}</td><td>{s.cost.toFixed(0)}</td><td class:list={{ short: s.left < 0 }}>{minus(s.left)}</td><td>{s.far < 10 ? s.far.toFixed(2) : Math.round(s.far).toLocaleString('en')} 公里</td></tr>
+            <tr><th scope="row">{s.name[0]} <small>{s.name[1]}</small></th><td>{s.voice}</td><td>{minus(s.ear)}</td><td>{s.purse.toFixed(0)}</td><td>{s.cost.toFixed(0)}</td><td class:list={{ short: s.left < 0 }}>{minus(s.left)}</td><td>{s.far < 10 ? s.far.toFixed(2) : Math.round(s.far).toLocaleString('en')}</td></tr>
           ))}
         </tbody>
       </table>
@@ -108,13 +115,19 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
 
 <style>
   .scroll { overflow-x: auto; }
-  table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
-  th, td { padding: 9px 12px; border-bottom: 1px solid var(--rf-line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
+  caption { padding-bottom: 6px; font-weight: 700; text-align: left; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--rf-line); text-align: right; font-variant-numeric: tabular-nums; }
+  td, tbody th { white-space: nowrap; }
   th:first-child { padding-left: 0; text-align: left; font-weight: 700; }
-  thead th { border-bottom: 1.5px solid var(--rf-ink); font-size: 14px; }
+  thead th { border-bottom: 1.5px solid var(--rf-ink); font-size: 14px; vertical-align: bottom; }
+  /* 表頭只在 <wbr> 斷行 */
+  thead th { word-break: keep-all; }
+  th small { font-size: 14px; font-weight: 400; }
   td.short { color: var(--rf-red); font-weight: 700; }
   ul { display: grid; gap: 0.7em; padding-left: 1.2em; }
-  @media (max-width: 859px) { th, td { padding-inline: 9px; } }
+  /* 手機：名字分兩行，整張表縮到不用往右滑 */
+  @media (max-width: 599px) { table { font-size: 15px; } th, td { padding: 8px 5px; } thead th { font-size: 13px; line-height: 1.35; } th small { display: block; font-size: 13px; line-height: 1.3; } td:last-child, thead th:last-child { padding-right: 0; } }
 </style>
 <style is:global>
   /* 帳本的世界沒有山：底圖收起來，露出底下的方格紙。山長回來的時候，遮罩從稜線往外開 */
@@ -123,6 +136,11 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   #map.is-rising .rf-base { -webkit-mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); }
   .rf-mark.tag-left .rf-tag { left: auto; right: calc(var(--size) * 0.36); }
   .rf-mark.is-deaf .rf-tag { background: #b3261e; }
+  /* 靠近登山口就吸過去；錢夠走到的時候，留守人站起來揮手 */
+  .rf-mark.is-hopping { transition: translate 0.16s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .rf-mark.is-keeper.is-calling .rf-icon { animation: gate-wave 1.5s infinite; }
+  @keyframes gate-wave { 0%, 44%, 100% { transform: none; } 11%, 33% { transform: translateY(-11px); } 22% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .rf-mark.is-hopping { transition: none; } .rf-mark.is-keeper.is-calling .rf-icon { animation: none; } }
   /* 背不動 */
   .rf-mark.is-flat .rf-icon, .rf-mark.is-flat.is-held .rf-icon { transform: rotate(-84deg) translate(4px, -8px); }
   /* 布條掛到右上角圖例的位置：路的兩頭和中間那個叉都要看得到 */
@@ -133,6 +151,24 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
     .rf-finish .line { font-size: 16px; line-height: 1.55; }
     .rf-finish .rf-key { padding: 8px 12px; font-size: 15px; }
   }
+  /* 直排：地圖這一刻正好看，布條不疊在地圖上，改蓋在背包的位置（山都放回去了，背包先讓一讓）。
+     帳本的 −8、那個叉、兩個人和布條才會同時在一屏裡。用 absolute 是為了不撐高那一列：
+     地圖的高度一變，鏡頭就會重新取景。靜音鈕留在原地，收起來之後背包就回來 */
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .rf-left > .ledger { grid-row: 3; }
+    .rf-right > .bag { grid-row: 4; }
+    .rf-stage > #rf-finish:not(.is-tucked) { position: absolute; inset: 0; grid-area: 4 / 1 / auto / -1; max-width: none; margin: 0; padding: 10px 12px 10px 6px; grid-template: minmax(44px, 1fr) auto / 84px minmax(0, 1fr) 44px; gap: 8px; border-width: 3px 0 0; }
+    #rf-finish:not(.is-tucked) canvas { grid-row: 1 / -1; align-self: center; width: 80px; height: 152px; margin: 0; }
+    #rf-finish:not(.is-tucked) .line { align-self: center; }
+    #rf-finish:not(.is-tucked) .rf-key { grid-area: 2 / 2; justify-self: stretch; padding-inline: 8px; font-size: clamp(13.5px, 3.85vw, 15px); }
+    #rf-finish:not(.is-tucked) .tuck { grid-area: 2 / 3; margin: 0; }
+    .rf-stage:has(#rf-finish:not([hidden], .is-tucked)) .bag { visibility: hidden; }
+    .rf-stage:has(#rf-finish:not([hidden], .is-tucked)) .bag .mute { visibility: visible; z-index: 6; position: relative; }
+    /* 收起來之後，左下角是下一課的門，章往上挪 */
+    .rf-stage:has(#rf-finish.is-tucked) .ledger .stamp { left: 7px; bottom: calc(100% + 66px); padding: 1px 8px 3px; font-size: 18px; }
+  }
+  /* 門排成兩行，窄一點：小手機上人就站在它右邊，太寬的話鏡頭會為了讓開而縮小 */
+  @media (max-width: 599px) { #rf-finish.is-tucked .rf-key { max-width: 134px; padding: 5px 8px; font-size: 14px; } }
   .rf-margin i.toll { height: 13px; background: radial-gradient(circle at 0 50%, transparent 11px, var(--rf-ink) 11.5px 12.6px, transparent 13px 24px, var(--rf-ink) 24.5px 25.6px, transparent 26px 50px, var(--rf-ink) 50.5px 51.6px, transparent 52px); }
 </style>
 

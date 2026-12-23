@@ -6,6 +6,7 @@
  */
 import { groundAt, radiusAt, raise, sightLine, TAIPEI_101_M, type Cut, type Reading, type Setup } from '@/lib/rf/lessons/fresnel';
 import { MAP_FONT } from '@/lib/rf/map/basemap';
+import { docked } from '../dock';
 
 export interface Cam {
   /** d = 0、u = 0 在畫面的哪裡 */
@@ -48,7 +49,9 @@ const LAYERS: [offset: number, fill: string][] = [
 ];
 
 export interface Trace {
-  mhz: number;
+  /** 這條是誰，和手機上那張窄紙用的短名字 */
+  name: string;
+  short: string;
   /** 高度（公尺）→ 收到幾成 */
   points: [u: number, share: number][];
 }
@@ -417,25 +420,43 @@ function drawPaper(ctx: CanvasRenderingContext2D, s: SceneState) {
   ctx.beginPath();
   ctx.rect(left, graph, w, bottom - graph);
   ctx.clip();
-  s.traces.forEach(({ points, mhz }, i) => {
+  /** 掉到一半的地方，和那裡的畫面座標 */
+  const halves = s.traces.map(({ points }) => points.find(([, share]) => share < 0.5));
+  s.traces.forEach(({ points }, i) => {
     if (points.length < 2) return;
     const now = i === s.traces.length - 1;
     ctx.beginPath();
     points.forEach(([u, share], k) => (k ? ctx.lineTo(px(share), camY(s.cam, u)) : ctx.moveTo(px(share), camY(s.cam, u))));
-    ctx.strokeStyle = now ? SIGNAL : 'rgba(34, 41, 42, 0.42)';
-    ctx.lineWidth = now ? 3.4 : 1.8;
+    ctx.strokeStyle = now ? SIGNAL : '#4d5750';
+    ctx.lineWidth = now ? 3.4 : 2;
+    ctx.setLineDash(now ? [] : [5, 3]);
     ctx.lineJoin = 'round';
     ctx.stroke();
-    // 舊的那幾條寫上是誰，寫在曲線掉到一半的地方
-    const half = points.find(([, share]) => share < 0.5);
-    if (now || !roomy || !half) return;
-    ctx.textAlign = 'center';
-    ctx.font = `12px ${MAP_FONT}`;
-    ctx.strokeStyle = '#fffaf0';
-    ctx.lineWidth = 5;
-    ctx.strokeText(String(mhz), px(half[1]), camY(s.cam, half[0]) + 4);
-    ctx.fillText(String(mhz), px(half[1]), camY(s.cam, half[0]) + 4);
   });
+  ctx.setLineDash([]);
+  if (s.traces.length > 1) {
+    // 同樣高度，瘦的那條一定在右邊：名字寫它右邊的空白，胖的寫左邊的空白，兩個名字不會碰在一起
+    const thin = (halves[0]?.[0] ?? Infinity) >= (halves[1]?.[0] ?? Infinity) ? 0 : 1;
+    ctx.font = `${roomy ? 14 : 12}px ${MAP_FONT}`;
+    s.traces.forEach(({ name, short }, i) => {
+      const half = halves[i];
+      if (!half) return;
+      const now = i === s.traces.length - 1;
+      const [x, y] = [px(half[1]), camY(s.cam, half[0])];
+      ctx.beginPath();
+      ctx.arc(x, y, roomy ? 3.4 : 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = now ? SIGNAL : '#4d5750';
+      ctx.fill();
+      ctx.textAlign = i === thin ? 'left' : 'right';
+      const [tx, ty] = i === thin ? [x + (roomy ? 9 : 5), y + 2] : [x - (roomy ? 9 : 5), y + 13];
+      ctx.strokeStyle = '#fffaf0';
+      ctx.lineWidth = 5;
+      ctx.strokeText(roomy ? name : short, tx, ty);
+      // 紙上的橘字要深一點才讀得到
+      ctx.fillStyle = now ? '#b0400a' : INK;
+      ctx.fillText(roomy ? name : short, tx, ty);
+    });
+  }
   ctx.restore();
   ctx.restore();
   if (s.pen === null) return;
@@ -529,9 +550,7 @@ export function tall(cut: Cut, width: number, height: number): Cam {
   return { x, sx: (flat.x + flat.sx * cut.km - x) / cut.km, sy: (height * 0.66) / 1700, y: height * 0.92 };
 }
 
-/** 直排（條件和 RfLayout 同一串）：數字印在地圖底下那條，紙上不用留位置 */
-const DOCK = '(max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5)';
-export const docked = () => typeof matchMedia === 'function' && matchMedia(DOCK).matches;
+/** 直排時數字印在地圖底下那條，紙上不用留位置 */
 export function paperBox(width: number, height: number): Paper {
   if (isSmall(width)) return { left: width - 78, right: width - 8, top: 8, bottom: height - 8, graph: 30 };
   if (docked()) return { left: width - 176, right: width - 16, top: 12, bottom: height - 14, graph: 42 };

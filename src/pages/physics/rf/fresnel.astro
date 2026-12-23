@@ -27,7 +27,7 @@ const middle = fresnelRadiusM(cut.km * 500, cut.km * 500, LORA_MHZ);
 /** 12 公里的路上，一座高過視線 20 公尺的刀鋒，擺在幾成的地方 */
 const edge = (at: number) => knifeEdgeLossDb(fresnelParameter(20, at * 12000, (1 - at) * 12000, LORA_MHZ)).toFixed(0);
 const sea = { bulge: earthBulgeM(25, 25), clear: 0.6 * fresnelRadiusM(25000, 25000, LORA_MHZ) };
-const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座小山往上推山屋收到全部線還沒碰到差電已經只剩捏瘦一點看看現在才擋視高出早就離一點都沒少再業餘對講機遙控器胖的老遠就被啃到鑽得過去擋住之後比較慘反過來會繞頻率低波長就短桿子收掉用手拿著啃掉它的不是中間你腳邊這塊地拔高一點啃不到了放手格收到了站直接送登山口呢擋路尖比要座台北疊起來所以先請它往下傳那再推一次我明明怎麼聽不到從這裡切開高度放大倍不然看不到沒有人在用一半視線拔高把我推上去二三';
+const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座小山往上推山屋收到全部線還沒碰到差電已經只剩捏瘦一點看看現在才擋視高出早就離一點都沒少再業餘對講機遙控器胖的老遠就被啃到鑽得過去擋住之後比較慘反過來會繞頻率低波長就短桿子收掉用手拿著啃掉它的不是中間你腳邊這塊地拔高一點啃不到了放手格收到了站直接送登山口呢擋路尖比要座台北疊起來所以先請它往下傳那再推一次拉回右邊的時候縫胖瘦都過不去剛好差不多誰我明明怎麼聽不到從這裡切開高度放大倍不然看不到沒有人在用一半視線拔高把我推上去二三';
 ---
 <RfLayout
   lesson="fresnel"
@@ -57,10 +57,11 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
   <Fold title="瘦的會鑽，胖的會繞" wide>
     <div class="scroll">
       <table>
-        <thead><tr><th scope="col">兩根十公尺的桿子，山屋收到</th><th scope="col">最胖的地方</th><th scope="col">山尖比視線低 6 公尺</th><th scope="col">剛好碰到</th><th scope="col">高出 10 公尺</th></tr></thead>
+        <caption>兩根十公尺的桿子，山屋收到幾成</caption>
+        <thead><tr><th scope="col">電波</th><th scope="col">最胖的<wbr />地方</th><th scope="col">山尖低<wbr />6&nbsp;公尺</th><th scope="col">剛好<wbr />碰到視線</th><th scope="col">高出<wbr />10&nbsp;公尺</th></tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr><th scope="row">{r.name}，{r.mhz.toLocaleString('en')} MHz</th><td>{r.fat.toFixed(0)} 公尺</td>{r.shares.map((s) => <td>{s}</td>)}</tr>
+            <tr><th scope="row">{r.name} <small>{r.mhz.toLocaleString('en')} MHz</small></th><td>{r.fat.toFixed(0)} 公尺</td>{r.shares.map((s) => <td>{s}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -101,19 +102,26 @@ const says = '兩頭各立一根十公尺的桿子看得到彼此把中間那座
 
 <style>
   .scroll { overflow-x: auto; }
-  table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
-  th, td { padding: 9px 12px; border-bottom: 1px solid var(--rf-line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.5; }
+  caption { padding-bottom: 6px; font-weight: 700; text-align: left; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--rf-line); text-align: right; font-variant-numeric: tabular-nums; }
+  td, tbody th { white-space: nowrap; }
   th:first-child { padding-left: 0; text-align: left; font-weight: 700; }
-  thead th { border-bottom: 1.5px solid var(--rf-ink); font-size: 14px; }
+  thead th { border-bottom: 1.5px solid var(--rf-ink); font-size: 14px; vertical-align: bottom; }
+  /* 表頭只在 <wbr> 斷行 */
+  thead th { word-break: keep-all; }
+  th small { font-size: 14px; font-weight: 400; }
   ul { display: grid; gap: 0.7em; padding-left: 1.2em; }
-  @media (max-width: 859px) { th, td { padding-inline: 9px; } }
+  /* 手機：名字分兩行，整張表縮到不用往右滑 */
+  @media (max-width: 599px) { table { font-size: 15px; } th, td { padding: 8px 5px; } thead th { font-size: 13px; line-height: 1.35; } th small { display: block; font-size: 13px; line-height: 1.3; } td:last-child, thead th:last-child { padding-right: 0; } }
 </style>
 <style is:global>
-  /* 看 101 的時候，布條面板會蓋住山，先收起來（直排時骨架自己會收）；下一課的門底下那條路線上也有。
+  /* 布條只在送到的那一刻掛著。再推一次山、收桿子、疊 101 的時候它會蓋住把手，先收起來
+     （直排時骨架自己會收到只剩下一課的門）；下一課的門底下那條路線上也有。
      用 visibility 是因為布條還在畫，不能讓它的 canvas 變成零寬 */
   @media (min-width: 1200px), (min-width: 860px) and (min-aspect-ratio: 6/5) {
-    .rf-stage.is-gate > .rf-finish { visibility: hidden; }
-    .rf-stage.is-gate .stretch { bottom: auto; top: 96px; }
+    .rf-stage:not([data-scene='sent']) > .rf-finish { visibility: hidden; }
+    .rf-stage[data-scene='gate'] .stretch { bottom: auto; top: 96px; }
   }
 </style>
 

@@ -1,6 +1,7 @@
 /** 第 2 站：把山從側面切開。推山 → 捏電波 → 回到自己腳邊拔桿子 → 送到山屋 */
+import { docked } from '../dock';
 import { finish } from '../finish';
-import { camX, camY, close, docked, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
+import { camX, camY, close, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
@@ -47,8 +48,10 @@ let time = 1.3;
 let touched = false;
 let held: 'hill' | 'pinch' | 'mast' | null = null;
 let last: 'hill' | 'pinch' = 'hill';
-/** 看過「線沒碰到，電已經少一大半」了 */
+/** 電已經被啃掉一大半了：可以往下走 */
 let dimmed = false;
+/** 親眼看過「線沒碰到，電已經少一大半」。手很快的人會一口氣甩過頭，沒看到就請他拉回來 */
+let witnessed = false;
 /** 電波往前長到哪 */
 let grown = 1;
 /** 剖面從山屋掃到登山口，0～1 */
@@ -72,8 +75,9 @@ function aim(m: Mode) {
 // ───────── 記錄紙 ─────────
 /** 手上那個東西去過哪一段高度 */
 let range: [number, number] = [HILL.u, HILL.u];
-/** 捏過的幾種胖瘦，留在紙上比 */
-let ghosts: number[] = [];
+/** 紙上留一條別的胖瘦來比：現在是 LoRa 就跟上一個捏過的比，不是就跟 LoRa 比，和旁白說的同一組 */
+let other: number | null = null;
+const rival = () => (Math.abs(setup.mhz - LORA_MHZ) > 1 ? LORA_MHZ : other);
 let traces: Trace[] = [];
 let stale = true;
 const height = () => (mode === 'push' ? setup.peak!.u : setup.fromM);
@@ -86,7 +90,8 @@ function trace(mhz: number): Trace {
     const s = mode === 'push' ? { ...setup, mhz, peak: { d: HILL.d, u } } : { ...setup, mhz, fromM: u };
     return [u, shareOf(measure(cut, s).lossDb)];
   });
-  return { mhz: Math.round(mhz), points };
+  const short = String(Math.round(mhz));
+  return { name: bandOf(mhz)?.name ?? `${short} MHz`, short, points };
 }
 
 /** 換了數字之後：重算、記到紙上、改字 */
@@ -98,15 +103,22 @@ function change(next: Partial<Setup>) {
   range = [Math.min(range[0], h), Math.max(range[1], h)];
   stale = true;
   if (held) sounds(before);
-  if (mode === 'push' && touched && reading.clear && reading.lossDb >= 6 && !dimmed) {
+  if (mode === 'push' && touched && reading.lossDb >= 6) {
     dimmed = true;
-    complain();
+    if (reading.clear && !witnessed) {
+      witnessed = true;
+      complain();
+    }
   }
   tell();
 }
 
 // ───────── 說的話 ─────────
 const bandOf = (mhz: number) => BANDS.find((b) => Math.abs(b.mhz - mhz) < 1);
+/** 捏瘦指的是捏到 Wi-Fi 這麼瘦 */
+const THIN_MHZ = Math.max(...BANDS.map((b) => b.mhz));
+/** 差不到這麼多，紙上的兩條線看起來就是同一條 */
+const TELLING_DB = 1.5;
 const meters = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const left = () => (reading.lossDb < 0.05 ? '一點都沒少' : `剩 ${shareText(reading.lossDb)}`);
 
@@ -116,17 +128,27 @@ function pushText(): string {
   if (last === 'pinch' && Math.abs(setup.mhz - LORA_MHZ) > 1) {
     const name = bandOf(setup.mhz)?.name ?? `${Math.round(setup.mhz)} MHz`;
     const lora = measure(cut, { ...setup, mhz: LORA_MHZ }).lossDb;
-    const mine = lossDb < 0.05 ? '一點都沒少' : `剩 ${shareText(lossDb)}`;
+    const got = (who: string, loss: number) => `${who}${/\w$/.test(who) ? ' ' : ''}${loss < 0.05 ? '一點都沒少' : `剩 ${shareText(loss)}`}`;
     if (lora > 0.05 || lossDb > 0.05) {
-      const versus = `${name} ${mine}，LoRa ${lora < 0.05 ? '一點都沒少' : `剩 ${shareText(lora)}`}。`;
+      // 山尖貼著視線的時候胖瘦都一樣慘，這時候說誰贏是騙人的
+      if (Math.min(lora, lossDb) > 3 && Math.abs(lora - lossDb) < TELLING_DB) return clear ? `縫只剩 ${gap} 公尺，胖瘦都過不去。山拉低一點再比。` : '剛好擋到，胖瘦差不多。山再推高一點，看誰會繞。';
+      const versus = `${got(name, lossDb)}，${got('LoRa', lora)}。`;
       if (clear) return setup.mhz > LORA_MHZ ? `瘦的鑽得過去。${versus}` : `胖的老遠就被啃到。${versus}`;
       return setup.mhz > LORA_MHZ ? `擋住之後，瘦的比較慘。${versus}` : `擋住之後反過來，胖的比較會繞。${versus}`;
     }
     return setup.mhz > LORA_MHZ ? '頻率高，波短，就瘦。再把山推上來看看。' : '頻率低，波長，就胖。再把山推上來看看。';
   }
+  if (!clear && !witnessed) return `擋住了，只${left()}。拉回來一點：線還沒碰到的時候，看右邊剩多少。`;
   if (!clear) return `現在山才擋到視線，高出 ${gap} 公尺。電早就只${left()}。`;
   if (lossDb < 0.05) return `山離視線 ${gap} 公尺，電一點都沒少。再推。`;
-  return `線還沒碰到，差 ${gap} 公尺。電已經只${left()}。${dimmed && last === 'hill' ? '捏瘦一點看看？' : ''}`;
+  return `線還沒碰到，差 ${gap} 公尺。電已經只${left()}。${dimmed && last === 'hill' ? dare() : ''}`;
+}
+
+/** 叫人去捏胖瘦之前先算過：捏瘦真的會好一點才叫他捏，不然先請他把山拉低 */
+function dare() {
+  if (setup.mhz >= THIN_MHZ) return '';
+  const gain = reading.lossDb - measure(cut, { ...setup, mhz: THIN_MHZ }).lossDb;
+  return gain < TELLING_DB ? '山拉低一點，再捏瘦看看。' : '捏瘦一點看看？';
 }
 
 const SAY: Record<Mode, () => string> = {
@@ -227,7 +249,8 @@ function letGo() {
 function touch() {
   if (touched) return;
   touched = true;
-  range = [setup.peak!.u, setup.peak!.u];
+  // 從山原本的高度寫起，兩種胖瘦才看得出從哪裡開始分開
+  range = [HILL.u, setup.peak!.u];
   hill.classList.remove('is-calling');
 }
 
@@ -246,15 +269,12 @@ function squeeze(radius: number) {
 function setBand(mhz: number) {
   const now = bandOf(mhz);
   if (now && Math.abs(setup.mhz - mhz) > 0.5) sound.click();
-  if (now) {
-    // 捏過的留在紙上，最多留兩條
-    ghosts = [...ghosts.filter((m) => m !== mhz), mhz].slice(-3);
-  }
+  if (now && mhz !== LORA_MHZ) other = mhz;
   last = 'pinch';
+  // 手已經在捏了，山屋那句話不要再擋著頻率
+  bubble.hidden = true;
   change({ mhz });
 }
-ghosts = [LORA_MHZ];
-
 function pullMast(m: number) {
   change({ fromM: clamp(m, MAST.min, MAST.max) });
 }
@@ -325,6 +345,7 @@ function takeInHand() {
 }
 
 function send() {
+  inherit(mast, go);
   mode = 'sent';
   const m = Math.round(setup.fromM * 10) / 10;
   setup.fromM = m;
@@ -403,7 +424,7 @@ function startOver() {
   swing = 0;
   towers = null;
   setup = { ...POLES, peak: { ...HILL } };
-  ghosts = [LORA_MHZ];
+  other = null;
   last = 'hill';
   grown = 1;
   range = [HILL.u, HILL.u];
@@ -414,8 +435,18 @@ function startOver() {
   tell();
 }
 
-go.addEventListener('click', () => (mode === 'push' ? takeInHand() : toGate()));
-again.addEventListener('click', startOver);
+/** 用鍵盤按的人，按鈕不見之後焦點要接到下一個能動的東西上 */
+let heir: HTMLElement | null = null;
+const inherit = (from: HTMLElement, to: HTMLElement) => (heir = from.matches(':focus-visible') ? to : null);
+go.addEventListener('click', () => {
+  inherit(go, mode === 'push' ? mast : again);
+  if (mode === 'push') takeInHand();
+  else toGate();
+});
+again.addEventListener('click', () => {
+  inherit(again, hill);
+  startOver();
+});
 mountMuteButton($<HTMLButtonElement>('#mute'));
 
 // ───────── 角落的小地圖：這一刀切在哪 ─────────
@@ -494,12 +525,17 @@ function layout() {
   }
   const k = stretch(cam);
   stretchEl.textContent = moving || mode === 'sent' ? '' : `高度放大 ${k < 10 ? k.toFixed(0) : Math.round(k)} 倍，不然看不到`;
-  stage.classList.toggle('is-gate', mode === 'gate');
+  stage.dataset.scene = mode;
+  if (heir && !heir.hidden) {
+    heir.focus({ preventScroll: true });
+    heir = null;
+  }
 }
 
 function draw() {
   if (stale) {
-    traces = [...(mode === 'push' ? ghosts.filter((m) => Math.abs(m - setup.mhz) > 1) : []), setup.mhz].map(trace);
+    const against = mode === 'push' ? rival() : null;
+    traces = (against ? [against, setup.mhz] : [setup.mhz]).map(trace);
     stale = false;
   }
   const { ctx, width, height: tallPx } = fit;
@@ -582,7 +618,7 @@ loop.start();
 
 debug({
   loop,
-  state: () => ({ mode, touched, dimmed, share: shareOf(reading.lossDb), lossDb: reading.lossDb, clear: reading.clear, setup, grown, swing, gateM: GATE_M }),
+  state: () => ({ mode, touched, dimmed, witnessed, share: shareOf(reading.lossDb), lossDb: reading.lossDb, clear: reading.clear, setup, grown, swing, gateM: GATE_M }),
   hill: (u: number) => (touch(), pushHill(u)),
   band: setBand,
   mast: pullMast,
