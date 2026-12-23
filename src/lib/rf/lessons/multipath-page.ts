@@ -108,8 +108,8 @@ const sheetOf = () => {
   const canvas = document.createElement('canvas');
   return { canvas, ctx: canvas.getContext('2d')! };
 };
-/** land 地面；signal 整片電波；mask 刮開的地方；layer 合起來 */
-const [land0, signal, mask, layer] = [sheetOf(), sheetOf(), sheetOf(), sheetOf()];
+/** land0 地面；signal 整片電波；mask 刮開的地方；edge 同一塊大一圈，露出來就是邊線；layer 合起來 */
+const [land0, signal, mask, edge, layer] = [sheetOf(), sheetOf(), sheetOf(), sheetOf(), sheetOf()];
 let stale = true;
 /** 走過的路，畫面變大小時要重刮 */
 const trail: Spot[][] = [];
@@ -127,7 +127,7 @@ function layout() {
   const scale = Math.min(520, (right - left) / (floating ? 1.42 : 1.26), height / (floating ? 1.36 : 1.16));
   g = { width, height, scale, cx: (left + right) / 2, cy: height * (floating ? 0.5 : 0.52) };
   bounds = { left: (left + 14 - g.cx) / scale, right: (right - 14 - g.cx) / scale, top: (46 - g.cy) / scale, bottom: (height - 40 - g.cy) / scale };
-  for (const s of [land0, signal, mask, layer]) {
+  for (const s of [land0, signal, mask, edge, layer]) {
     s.canvas.width = view.canvas.width;
     s.canvas.height = view.canvas.height;
     s.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -140,16 +140,20 @@ function layout() {
 }
 
 function scratch(a: Spot, b: Spot) {
-  const { ctx } = mask;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = SCRATCH * 2 * g.scale;
-  ctx.beginPath();
-  ctx.moveTo(g.cx + a.x * g.scale, g.cy + a.y * g.scale);
-  ctx.lineTo(g.cx + b.x * g.scale + 0.01, g.cy + b.y * g.scale);
-  ctx.stroke();
+  for (const { ctx } of [mask, edge]) {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#22292a';
+    ctx.lineWidth = SCRATCH * 2 * g.scale + (ctx === edge.ctx ? 3.4 : 0);
+    ctx.beginPath();
+    ctx.moveTo(g.cx + a.x * g.scale, g.cy + a.y * g.scale);
+    ctx.lineTo(g.cx + b.x * g.scale + 0.01, g.cy + b.y * g.scale);
+    ctx.stroke();
+  }
   dirty = true;
 }
 let dirty = true;
+/** 掀開到哪裡，px */
+const reach = () => ease.inOutQuad(open) * Math.hypot(g.width, g.height);
 
 function compose() {
   if (stale) drawSignal(signal.ctx, g, mhz, mix);
@@ -160,7 +164,7 @@ function compose() {
     ctx.drawImage(mask.canvas, 0, 0, g.width, g.height);
     if (open > 0) {
       ctx.beginPath();
-      ctx.arc(g.cx + tip.x * g.scale, g.cy + tip.y * g.scale, ease.inOutQuad(open) * Math.hypot(g.width, g.height), 0, Math.PI * 2);
+      ctx.arc(g.cx + tip.x * g.scale, g.cy + tip.y * g.scale, reach(), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-in';
@@ -194,7 +198,15 @@ function render() {
   const { ctx } = view;
   view.clear();
   ctx.drawImage(land0.canvas, 0, 0, g.width, g.height);
+  ctx.drawImage(edge.canvas, 0, 0, g.width, g.height);
   ctx.drawImage(layer.canvas, 0, 0, g.width, g.height);
+  if (open > 0 && open < 1) {
+    ctx.beginPath();
+    ctx.arc(g.cx + tip.x * g.scale, g.cy + tip.y * g.scale, reach(), 0, Math.PI * 2);
+    ctx.strokeStyle = '#22292a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
   if (stage === 'walk') {
     const wave = still ? 0 : clock;
     drawFlag(ctx, g, FLAGS.from, '#ffc61a', '起點', wave);
@@ -523,7 +535,7 @@ function solve() {
   say('整句都聽到了！', true);
   finish('multipath', `才 ${Math.round(moved)} 公分。`);
   // 布條上那句「挪一個拳頭」對沒挪的人不成立
-  if (moved < 2) $('#rf-finish .line').textContent = '一步都沒走，頻率轉一格就通了。訊息到回音壁。';
+  if (moved < 2) $('#rf-finish .line').textContent = '一步都沒走，換個頻率就通了。訊息到回音壁。';
   keys.forEach((k, i) => setTimeout(() => ((k.disabled = false), sound.click({ freq: 1200 + i * 300 })), 1500 + i * 160));
   score();
   scoreboard.hidden = true;
@@ -557,7 +569,8 @@ debug({
   get ground() {
     return g;
   },
-  tune: (v: number) => ((radio.value = v), tune(v)),
+  tune: (v: number) => (tune(v), (radio.value = v)),
+  lift: (v: number) => ((open = openTo = v), (dirty = true)),
   go: (x: number, y: number) => (take(), (target = keep({ x, y }))),
   solve: () => (take(), (target = { x: PIT.x + 0.13, y: PIT.y + 0.03 })),
 });

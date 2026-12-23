@@ -41,6 +41,29 @@ function trace(field: Float32Array, nx: number, ny: number, level: number, each:
   }
 }
 
+/** field 低於 level 的地方圍成多邊形，邊緣跟 trace 的線對得起來 */
+function basins(ctx: Ctx, field: Float32Array, nx: number, ny: number, level: number, cell: number) {
+  ctx.beginPath();
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const q = j * nx + i;
+      const v = [field[q], field[q + 1], field[q + nx + 1], field[q + nx]].map((a) => a - level);
+      if (v.every((a) => a >= 0)) continue;
+      const corner = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+      let first = true;
+      const to = (x: number, y: number) => (first ? ctx.moveTo(x * cell, y * cell) : ctx.lineTo(x * cell, y * cell), (first = false));
+      for (let k = 0; k < 4; k++) {
+        const m = (k + 1) % 4;
+        if (v[k] < 0) to(corner[k][0], corner[k][1]);
+        if (v[k] < 0 === v[m] < 0) continue;
+        const t = v[k] / (v[k] - v[m]);
+        to(corner[k][0] + (corner[m][0] - corner[k][0]) * t, corner[k][1] + (corner[m][1] - corner[k][1]) * t);
+      }
+      ctx.closePath();
+    }
+  }
+}
+
 // ───────── 地面 ─────────
 
 const hash = (i: number, j: number) => {
@@ -188,7 +211,7 @@ export function drawSignal(ctx: Ctx, g: Ground, mhz: number, mix: Mix): void {
     for (let i = 0; i * pitch < g.width + pitch; i++) {
       const [px, py] = [i * pitch + (j % 2 ? pitch / 2 : 0), j * row];
       const a = at(px, py);
-      if (a < HOLE * 0.6) continue;
+      if (a < HOLE) continue;
       const r = Math.min(1, a / full) * pitch * 0.7;
       ctx.moveTo(px + r, py);
       ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -198,15 +221,8 @@ export function drawSignal(ctx: Ctx, g: Ground, mhz: number, mix: Mix): void {
 
   // 洞底墊一點冷色，跟「還沒刮開」分得出來
   ctx.fillStyle = 'rgba(58, 74, 104, 0.2)';
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      if (amp[j * nx + i] >= HOLE) continue;
-      let end = i;
-      while (end < nx && amp[j * nx + end] < HOLE) end++;
-      ctx.fillRect((i - 0.5) * cell, (j - 0.5) * cell, (end - i) * cell, cell + 0.5);
-      i = end;
-    }
-  }
+  basins(ctx, amp, nx, ny, HOLE, cell);
+  ctx.fill();
   ctx.beginPath();
   let n = 0;
   trace(amp, nx, ny, HOLE, (ax, ay, bx, by) => {

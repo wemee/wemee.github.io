@@ -26,7 +26,7 @@ const [BINS, MAX, W, H] = [30, 2.7, 640, 230];
 const bars = census(BINS, MAX, ALL);
 const top = 1;
 const curve = Array.from({ length: 121 }, (_, i) => `${i ? 'L' : 'M'}${((i / 120) * W).toFixed(1)} ${(H - (density((i / 120) * MAX) / top) * H).toFixed(1)}`).join('');
-const KS = [['一條特別大聲的都沒有', 0], ['最大聲那條是其他的 2 倍', 2], ['最大聲那條是其他的 10 倍', 10]] as const;
+const KS = [['一條特別大聲的都沒有', 0], ['最大聲那條是其他加起來的 2 倍', 2], ['最大聲那條是其他加起來的 10 倍', 10]] as const;
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 ---
 <RfLayout
@@ -105,14 +105,12 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   <Fold title="會站到洞裡嗎" wide>
     <p>我們在這六條路裡量了 57,600 個地方，長條是每種大聲各佔多少，灰的是洞。細線不是照長條描的，是 Rayleigh 分布：很多條差不多大聲的路加在一起，就會長這樣，這是<a href="/math/probstat/lln-clt/">中央極限定理</a>。</p>
     <figure class="census">
-      <svg viewBox={`0 0 ${W} ${H + 30}`} role="img" aria-label="長條圖：多數地方在平均附近，小聲的地方也不少，和 Rayleigh 曲線大致重合">
+      <svg viewBox={`0 0 ${W} ${H + 1}`} role="img" aria-label="長條圖：多數地方在平均附近，小聲的地方也不少，和 Rayleigh 曲線大致重合">
         {bars.map((b, i) => <rect x={(i / BINS) * W + 1.5} y={H - (b / top) * H} width={W / BINS - 3} height={(b / top) * H} class={(i + 0.5) / BINS * MAX < HOLE / 1.6 ? 'hole' : ''} />)}
         <path d={curve} />
         <path d={`M0 ${H}H${W}`} class="floor" />
-        <text x="0" y={H + 22}>沒聲音</text>
-        <text x={W / MAX} y={H + 22} text-anchor="middle">平均</text>
-        <text x={W} y={H + 22} text-anchor="end">特別大聲</text>
       </svg>
+      <figcaption><span>沒聲音</span><span style={`left:${100 / MAX}%`}>平均</span><span>特別大聲</span></figcaption>
     </figure>
     <p>有一條特別大聲時，就叫 Rician，洞會變少變淺。看得到對方，常常就有這一條。比平均小十倍以上的地方佔多少：</p>
     <table class="tab">
@@ -224,7 +222,8 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
   .census rect.hole { fill: #7f8798; }
   .census path { fill: none; stroke: var(--rf-ink); stroke-width: 2.2; }
   .census .floor { stroke-width: 1.5; }
-  .census text { font: 15px var(--rf-map-font); fill: var(--rf-ink); }
+  .census figcaption { position: relative; display: flex; justify-content: space-between; margin-top: 6px; font: 15px/1.4 var(--rf-map-font); color: var(--rf-ink); }
+  .census figcaption span:nth-child(2) { position: absolute; translate: -50% 0; }
   #ride { display: grid; gap: 12px; margin-block: 4px; }
   #ride canvas { width: 100%; height: 150px; border-block: 1.5px solid var(--rf-ink); }
   .speeds { display: flex; flex-wrap: wrap; gap: 8px; }
