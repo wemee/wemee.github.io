@@ -136,6 +136,8 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   #map.is-rising .rf-base { -webkit-mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); }
   .rf-mark.tag-left .rf-tag { left: auto; right: calc(var(--size) * 0.36); }
   .rf-mark.is-deaf .rf-tag { background: #b3261e; }
+  /* 底圖回來之後，登山口左邊印著「沙沙林」：標籤舉高一點，不要壓到 */
+  @media (min-width: 600px) { #map:not(.no-hills) .rf-mark.is-deaf .rf-tag { bottom: calc(var(--size) * 0.8); } }
   /* 靠近登山口就吸過去；錢夠走到的時候，留守人站起來揮手 */
   .rf-mark.is-hopping { transition: translate 0.16s cubic-bezier(0.2, 0.9, 0.3, 1); }
   .rf-mark.is-keeper.is-calling .rf-icon { animation: gate-wave 1.5s infinite; }

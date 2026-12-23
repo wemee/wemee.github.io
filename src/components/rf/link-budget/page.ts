@@ -480,6 +480,8 @@ function pack(next: GearId[], latest?: GearId) {
 // ───────── 山 ─────────
 key.addEventListener('click', () => (front === 0 ? raise() : flatten()));
 
+/** 山長出來的時候按鈕會收起來；用鍵盤按的人，等它回來要把焦點還給他 */
+let byKeys = false;
 function raise() {
   if (tooHeavy(gear)) return note(WORDS.heavy);
   real = coverage(RIDGE, { preset: radioOf(gear).id, extraDb: boostDb(gear) });
@@ -487,6 +489,7 @@ function raise() {
   me.moveTo(GATE);
   mark(null);
   note(WORDS.rising);
+  byKeys = key.matches(':focus-visible');
   key.hidden = true;
   hit = false;
   rising = 1;
@@ -508,6 +511,7 @@ function settled() {
   air.lost();
   key.hidden = false;
   key.textContent = '把山收起來';
+  if (byKeys && document.activeElement === document.body) key.focus({ preventScroll: true });
   ledger.classList.add('is-done');
   setTimeout(() => {
     finish('link-budget');
