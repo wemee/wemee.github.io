@@ -1,13 +1,15 @@
 /** 退件官：照著規格一項一項看，回一句人話。看不出來的就不要裝懂。 */
 import { headRange, type Measure } from './fit';
-import type { Backdrop } from './head';
+import type { Backdrop, Line } from './head';
 import type { Spec } from './specs';
 
 export interface Verdict {
-  id: 'head' | 'place' | 'tilt' | 'edge' | 'backdrop' | 'sharp';
+  id: 'head' | 'place' | 'tilt' | 'mouth' | 'edge' | 'backdrop' | 'sharp';
   ok: boolean;
   /** 不到退件的程度，但值得看一眼 */
   soft?: boolean;
+  /** 線是猜的，要使用者看過才算數 */
+  ask?: Line;
   say: string;
 }
 
@@ -19,19 +21,35 @@ export interface Facts {
   spill: number;
   dpi: number;
   backdrop: Backdrop | null;
+  /** 哪條線還只是猜的 */
+  guessed?: Line | null;
+  /** 上下唇中間的縫佔額頭到下巴多少；看不出來是 null */
+  lips?: number | null;
+  /** 臉轉開多少；看不出來是 null */
+  turned?: number | null;
 }
 
+/** 上下唇的縫：這個以上一定看得到牙齒／可能看得到，提醒就好／這個以下是閉的。其他分不出來，就不講 */
+const TEETH = 0.056;
+const MAYBE = 0.036;
+const CLOSED = 0.016;
+/** 轉頭轉到這裡，另一邊的耳朵就看不到了 */
+const TURNED = 0.18;
+const BUSY = '背景有東西，或影子太重。';
+
 /** 排在前面的先講 */
-export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop }: Facts): Verdict[] {
+export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed = null, lips = null, turned = 0 }: Facts): Verdict[] {
   const out: Verdict[] = [];
   if (m) {
     const [min, max] = headRange(spec);
     const rule = spec.head ? '規定' : '建議';
     const small = m.head < min - 0.05;
     const big = m.head > max + 0.05;
-    out.push({
+    const inside = !small && !big;
+    if (inside && guessed) out.push({ id: 'head', ok: false, soft: true, ask: guessed, say: guessed === 'chin' ? '下巴用猜的，線對嗎？' : '頭頂用猜的，線對嗎？' });
+    else out.push({
       id: 'head',
-      ok: !small && !big,
+      ok: inside,
       soft: !spec.head,
       say: small ? `頭太小，才 ${cm(m.head)} 公分。${rule}至少 ${cm(min)}。` : big ? `頭太大，${cm(m.head)} 公分。${rule}最多 ${cm(max)}。` : `頭 ${cm(m.head)} 公分`,
     });
@@ -45,25 +63,25 @@ export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop }: Facts)
       say: nearTop ? '頭頂快撞到上緣了，往下一點。' : lowTop ? '下巴太低，往上一點。' : eyes || (aside ? `人偏${m.aside > 0 ? '右' : '左'}了，往${m.aside > 0 ? '左' : '右'}一點。` : '有在中間'),
     });
     const tilt = Math.round(Math.abs(m.tilt));
-    out.push({ id: 'tilt', ok: tilt < 5, say: tilt < 5 ? '頭是正的' : `頭歪了 ${tilt} 度。` });
+    const away = (turned ?? 0) > TURNED;
+    out.push({ id: 'tilt', ok: tilt < 5 && !away, say: away ? '臉沒有正對鏡頭。' : tilt < 5 ? '頭是正的' : `頭歪了 ${tilt} 度。` });
   }
+  if (spec.shut && lips !== null && (lips > MAYBE || lips < CLOSED))
+    out.push({ id: 'mouth', ok: lips < CLOSED, soft: lips <= TEETH, say: lips < CLOSED ? '嘴巴有閉' : lips <= TEETH ? '嘴巴好像沒閉，露牙齒會被退。' : '嘴巴閉起來，露牙齒會被退。' });
   out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : '框跑出照片外了，會印出白邊。' });
+  // 沖印機用 300，但眼睛分得出來的是 250 以下；差一點點就叫人重拍是白忙
+  const sharp = Math.round(dpi);
   out.push({
     id: 'sharp',
-    ok: dpi >= 295,
-    soft: dpi >= 200,
-    say: dpi >= 295 ? `畫質夠，${Math.round(dpi)} DPI` : `照片太小，只有 ${Math.round(dpi)} DPI，會糊。`,
+    ok: sharp >= 250,
+    soft: sharp >= 200,
+    say: sharp >= 250 ? `畫質夠，${sharp} DPI` : sharp >= 200 ? `照片有點小，${sharp} DPI。還能印，近看會軟。` : `照片太小，只有 ${sharp} DPI，會糊。`,
   });
-  if (backdrop && spec.id !== 'resume' && spec.id !== 'custom') {
+  if (backdrop && spec.backdrop) {
     const { light, tint, spread, plain } = backdrop;
-    const busy = plain < 0.3 || spread > 60;
-    const dark = light < 200;
-    const tinted = tint > 26;
-    out.push({
-      id: 'backdrop',
-      ok: !busy && !dark && !tinted,
-      say: busy ? '背景有東西，或影子太重。' : dark ? '背景不夠白。' : tinted ? '背景有顏色，要白的。' : '背景夠白',
-    });
+    const pale = light >= (spec.backdrop === 'white' ? 200 : 165) && tint <= (spec.backdrop === 'white' ? 26 : 60);
+    const say = plain < 0.3 || spread > 60 ? BUSY : spec.backdrop === 'plain' || pale ? '' : spec.backdrop === 'light' ? '背景太深，要白的或淺色的。' : light < 200 ? '背景不夠白。' : '背景有顏色，要白的。';
+    out.push({ id: 'backdrop', ok: !say, say: say || { white: '背景夠白', light: '背景夠淺', plain: '背景是素的' }[spec.backdrop] });
   }
   return out;
 }

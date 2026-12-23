@@ -1,6 +1,6 @@
 ---
 /** 快照亭本體。只有結構與字；會動的在 booth.ts，長相在 booth.css。 */
-import { PAPERS, SPECS, cmText } from '@/lib/idphoto/specs';
+import { PAPERS, SPECS } from '@/lib/idphoto/specs';
 import './booth.css';
 
 const groups = (['台灣', '簽證'] as const).map((name) => ({ name, items: SPECS.filter((s) => s.group === name) }));
@@ -13,7 +13,7 @@ const knobs = [
 ---
 <div class="idp" id="id-photo" data-mode="demo" data-mood="swing">
   <section class="booth" aria-label="快照亭">
-    <p class="sign" id="idp-sign" role="status"><span>坐好，要拍了。</span></p>
+    <p class="sign" id="idp-sign" role="status"><span>坐好，要拍了。</span><button type="button" class="yes" data-do="yes" hidden>對</button></p>
 
     <div class="opening">
       <div class="stage" id="idp-stage" tabindex="0" role="group" aria-label="取景窗。方向鍵移動，加減鍵縮放，中括號轉正" aria-describedby="idp-sign">
@@ -86,20 +86,15 @@ const knobs = [
     </div>
     <div class="who-small">
       <select aria-label="這張照片要給誰看">
-        {groups.map((group) => <optgroup label={group.name}>{group.items.map((s) => <option value={s.id}>{s.name} {cmText(s)}</option>)}</optgroup>)}
-        <option value="custom">自訂尺寸</option>
+        {groups.map((group) => <optgroup label={group.name}>{group.items.map((s) => <option value={s.id}>{s.name}</option>)}{group.name === '台灣' && <option value="custom">自訂</option>}</optgroup>)}
       </select>
-      <div class="knobs" hidden>
-        {knobs.map((k) => <button type="button" data-do={k.does} aria-label={k.label}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={k.d} /></svg></button>)}
-      </div>
-      <button type="button" class="link" data-do="flip" hidden>換鏡頭</button>
     </div>
 
     <div class="rule">
       <p class="size"><b>3.5×4.5</b> 公分</p>
       <p class="custom" hidden>
-        <label>寬 <input type="number" inputmode="decimal" data-size="w" min="1.5" max="9" step="0.1" value="3.5" /></label>
-        <label>高 <input type="number" inputmode="decimal" data-size="h" min="1.5" max="9" step="0.1" value="4.5" /></label> 公分
+        <label><span>寬</span> <input type="number" inputmode="decimal" data-size="w" min="1.5" max="9" step="0.1" value="3.5" /></label>
+        <label><span>高</span> <input type="number" inputmode="decimal" data-size="h" min="1.5" max="9" step="0.1" value="4.5" /></label> 公分
       </p>
       <p class="more"></p>
     </div>

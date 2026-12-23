@@ -1,7 +1,7 @@
 /** 鏡頭：開關、一邊看一邊找臉、告訴你該往哪裡坐。 */
 import type { Finder } from '@/lib/idphoto/face';
 import { whereTo, type Head, type Move } from '@/lib/idphoto/fit';
-import { backdrop, findHead, toGray } from '@/lib/idphoto/head';
+import { findHead, toGray } from '@/lib/idphoto/head';
 import type { Spec } from '@/lib/idphoto/specs';
 import { pixels, scaleHead, shrink } from './photo';
 
@@ -43,7 +43,7 @@ export function createWatcher(find: Finder) {
       return last;
     }
     misses = 0;
-    const now = scaleHead(findHead(face, small, backdrop(small)).head, w / small.width);
+    const now = scaleHead(findHead(face, small).head, w / small.width);
     const near = last && Math.hypot(now.x - last.x, now.y - last.y) < now.length * 0.5;
     const mix = (a: number, b: number) => a + (b - a) * 0.45;
     last = near && last ? { x: mix(last.x, now.x), y: mix(last.y, now.y), length: mix(last.length, now.length), tilt: 0 } : now;

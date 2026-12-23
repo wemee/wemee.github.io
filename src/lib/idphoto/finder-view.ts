@@ -1,5 +1,6 @@
 /** 亭子的取景窗：照片、裁切框、從頭頂垂下來的皮尺。純函式，給什麼狀態就畫什麼。 */
 import { crown, chin, headRange, toPhoto, type Head, type View } from './fit';
+import type { Line } from './head';
 import type { Spec } from './specs';
 
 export interface Frame {
@@ -33,6 +34,8 @@ export interface Scene {
   tape: number;
   /** 前鏡頭的預覽要像照鏡子；輸出不會翻 */
   mirror?: boolean;
+  /** 放大鏡壓在哪條線上，open 0–1 */
+  loupe?: { line: Line; open: number };
 }
 
 const INK = '#1c1a2b';
@@ -44,7 +47,8 @@ export function drawFinder(g: CanvasRenderingContext2D, W: number, H: number, f:
   g.fillStyle = DARK;
   g.fillRect(0, 0, W, H);
 
-  if (s.image) {
+  const picture = () => {
+    if (!s.image) return;
     g.save();
     g.translate(f.x + f.w / 2, f.y + f.h / 2);
     if (s.mirror) g.scale(-1, 1);
@@ -53,7 +57,8 @@ export function drawFinder(g: CanvasRenderingContext2D, W: number, H: number, f:
     g.translate(-s.view.x, -s.view.y);
     g.drawImage(s.image, 0, 0);
     g.restore();
-  }
+  };
+  picture();
 
   /* 框外壓暗 */
   g.beginPath();
@@ -86,6 +91,44 @@ export function drawFinder(g: CanvasRenderingContext2D, W: number, H: number, f:
   g.strokeRect(f.x - line / 2, f.y - line / 2, f.w + line, f.h + line);
 
   if (s.head && s.tape > 0.01) drawTape(g, f, spec, s, s.head);
+  if (s.head && s.loupe && s.loupe.open > 0.02) {
+    const at = toPhoto(s.view, spec, (s.loupe.line === 'chin' ? chin : crown)(s.head));
+    drawLoupe(g, f.x + at.x * f.k, f.y + at.y * f.k, Math.min(f.w, f.h) * 0.3 * s.loupe.open, H, picture);
+  }
+  g.restore();
+}
+
+const ZOOM = 2.6;
+/** 就地放大：線不動，照片繞著它放大，壓在哪裡看得一清二楚。鏡片不會跑出畫面 */
+function drawLoupe(g: CanvasRenderingContext2D, x: number, y: number, r: number, H: number, picture: () => void): void {
+  const mid = Math.min(Math.max(y, r + 5), H - r - 5);
+  const half = Math.sqrt(Math.max(0, r * r - (y - mid) ** 2));
+  g.save();
+  g.beginPath();
+  g.arc(x, mid, r, 0, Math.PI * 2);
+  g.save();
+  g.clip();
+  g.fillStyle = DARK;
+  g.fillRect(x - r, mid - r, r * 2, r * 2);
+  g.translate(x, y);
+  g.scale(ZOOM, ZOOM);
+  g.translate(-x, -y);
+  picture();
+  g.restore();
+  g.lineWidth = 9;
+  g.strokeStyle = INK;
+  g.stroke();
+  g.lineWidth = 5;
+  g.strokeStyle = YELLOW;
+  g.stroke();
+  for (const [width, color] of [[4, 'rgba(28,26,43,.55)'], [2, YELLOW]] as const) {
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.beginPath();
+    g.moveTo(x - half, y);
+    g.lineTo(x + half, y);
+    g.stroke();
+  }
   g.restore();
 }
 

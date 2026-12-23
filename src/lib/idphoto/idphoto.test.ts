@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import faces from './chin.fixture.json';
 import { inspect, worst } from './check';
 import { chin, cover, cropDpi, crown, fitHead, headRange, measure, spill, toImage, toPhoto, whereTo, type Head } from './fit';
 import { frameFor } from './finder-view';
 import { backdrop, findHead, judgeBackdrop, toGray, type Pixels } from './head';
 import { readJpegInfo, setJpegDpi } from './jpeg';
+import { createMesh, isFace, SIDE, type Marks } from './marks';
 import { calibrate, layoutSheet, px, RULER_BAND, sheetPixels } from './layout';
 import { cmText, customSpec, PAPERS, paperById, specById, SPECS } from './specs';
 
@@ -185,9 +187,38 @@ describe('退件官', () => {
     expect(say({ aside: 4 })).toBe('人偏右了，往左一點。');
     expect(say({ tilt: -9 })).toBe('頭歪了 9 度。');
     expect(say({}, { spill: 2 })).toContain('白邊');
-    expect(say({}, { dpi: 150 })).toContain('150 DPI');
     expect(say({}, { backdrop: { light: 150, tint: 4, spread: 8, plain: 0.9 } })).toBe('背景不夠白。');
     expect(say({}, { backdrop: { light: 240, tint: 4, spread: 8, plain: 0.05 } })).toContain('背景有東西');
+  });
+  it('線是猜的就不會說過了，超出範圍時照樣退', () => {
+    const list = (m = {}) => inspect(s, { measure: { ...good, ...m }, spill: 0, dpi: 600, backdrop: null, guessed: 'chin' });
+    expect(worst(list())).toMatchObject({ id: 'head', ok: false, ask: 'chin' });
+    expect(worst(list({ head: 38 }))).toMatchObject({ soft: false, say: expect.stringContaining('頭太大') });
+    expect(worst(list({ head: 38 }))?.ask).toBeUndefined();
+  });
+  it('畫質：250 以上算可以，200 到 250 是有點小，200 以下才說會糊', () => {
+    const sharp = (dpi: number) => inspect(s, { measure: good, spill: 0, dpi, backdrop: null }).find((v) => v.id === 'sharp')!;
+    for (const dpi of [250, 291, 292, 300, 600]) expect(sharp(dpi).ok, String(dpi)).toBe(true);
+    for (const dpi of [200, 249]) expect(sharp(dpi), String(dpi)).toMatchObject({ ok: false, soft: true, say: expect.not.stringContaining('糊') });
+    expect(sharp(150)).toMatchObject({ ok: false, soft: false, say: expect.stringContaining('會糊') });
+  });
+  it('背景照每種用途自己的規定退，沒規定的不退', () => {
+    const wall = { white: { light: 240, tint: 4, spread: 8, plain: 0.9 }, grey: { light: 185, tint: 14, spread: 20, plain: 0.9 }, blue: { light: 110, tint: 80, spread: 20, plain: 0.9 }, shelf: { light: 150, tint: 30, spread: 90, plain: 0.1 } };
+    const passes = (id: string) => Object.entries(wall).filter(([, backdrop]) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop }).every((v) => v.ok)).map(([name]) => name);
+    for (const id of ['passport', 'id-card', 'us', 'jp-visa', 'cn']) expect(passes(id), id).toEqual(['white']);
+    for (const id of ['jp-stay', 'ca']) expect(passes(id), id).toEqual(['white', 'grey']);
+    for (const id of ['driver', 'intl-driver', 'schengen']) expect(passes(id), id).toEqual(['white', 'grey', 'blue']);
+    for (const id of ['nhi', 'resume']) expect(passes(id), id).toEqual(['white', 'grey', 'blue', 'shelf']);
+  });
+  it('露牙齒只退有規定的，看不準的不講', () => {
+    const facing = (turned: number | null) => inspect(specById('passport'), { measure: good, spill: 0, dpi: 600, backdrop: null, turned }).find((v) => v.id === 'tilt')?.ok;
+    expect([facing(0.11), facing(0.27), facing(null)]).toEqual([true, false, true]);
+    const mouth = (id: string, lips: number | null) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop: null, lips }).find((v) => v.id === 'mouth')?.ok;
+    expect(mouth('passport', 0.08)).toBe(false);
+    expect(mouth('passport', 0.005)).toBe(true);
+    expect(mouth('passport', 0.025)).toBeUndefined();
+    expect(mouth('passport', null)).toBeUndefined();
+    expect(mouth('driver', 0.08)).toBeUndefined();
   });
   it('範圍邊界上算合格', () => {
     expect(say({ head: 32 })).toBeUndefined();
@@ -211,12 +242,17 @@ describe('找頭', () => {
   }
   const face = { x: 120, y: 140, size: 90, tilt: 0, score: 100 };
   it('素色背景量得到頭頂', () => {
-    const { head, sure } = findHead(face, portrait([240, 240, 240]));
-    expect(sure).toBe(true);
+    const { head, guessed } = findHead(face, portrait([240, 240, 240]));
+    expect(guessed).toEqual(['chin']); // 只有臉框、沒有五官，下巴就是猜的
     expect(head.y - head.length / 2).toBeGreaterThan(64);
     expect(head.y - head.length / 2).toBeLessThan(76);
   });
-  it('背景太花就承認是猜的', () => expect(findHead(face, portrait([0, 0, 0], true)).sure).toBe(false));
+  it('背景太花就承認是猜的', () => expect(findHead(face, portrait([0, 0, 0], true)).guessed).toEqual(['chin', 'crown']));
+  it('頭頂被照片切掉，不會把照片邊緣當成頭頂', () => {
+    const { data, width, height } = portrait([240, 240, 240]);
+    const cut = { data: data.slice(width * 4 * 90), width, height: height - 90 };
+    expect(findHead({ ...face, y: face.y - 90 }, cut).guessed).toContain('crown');
+  });
   it('背景：白的、暗的、花的分得出來', () => {
     const s = specById('passport');
     const at = { x: 120, y: 150, perMm: 5, turn: 0 };
@@ -232,6 +268,63 @@ describe('找頭', () => {
     expect(g.data[0]).toBe(255);
   });
 });
+
+describe('量下巴', () => {
+  const bytes = readFileSync('src/lib/idphoto/facemesh.bin');
+  const mesh = createMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer);
+  /** 算出來的一張假臉。scripts/idphoto/facemesh.py 用官方的執行環境對同一張圖算過 */
+  function drawn(): Float32Array {
+    const image = new Float32Array(SIDE * SIDE * 3).fill(0.85);
+    const oval = (cx: number, cy: number, rx: number, ry: number, c: number[]) => {
+      for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1) image.set(c, (y * SIDE + x) * 3);
+    };
+    oval(96, 60, 46, 44, [0.2, 0.15, 0.12]);
+    oval(96, 96, 38, 52, [0.9, 0.72, 0.6]);
+    for (const x of [80, 112]) {
+      oval(x, 86, 7, 3.5, [1, 1, 1]);
+      oval(x, 86, 3, 3, [0.1, 0.08, 0.05]);
+      oval(x, 76, 9, 2, [0.2, 0.12, 0.1]);
+    }
+    oval(96, 104, 5, 4, [0.75, 0.5, 0.42]);
+    oval(96, 122, 13, 4, [0.7, 0.25, 0.25]);
+    return image;
+  }
+  const pixelsOf = (rgb: Float32Array): Pixels => {
+    const data = new Uint8ClampedArray(SIDE * SIDE * 4).fill(255);
+    for (let i = 0; i < SIDE * SIDE; i++) for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(rgb[i * 3 + c] * 255);
+    return { data, width: SIDE, height: SIDE };
+  };
+  it('自己算的和官方執行環境算的一樣', () => {
+    const { xy, score } = mesh.read(drawn());
+    expect(score).toBeGreaterThan(0.999);
+    OFFICIAL.forEach((v, i) => expect(Math.abs(xy[i] - v), `第 ${i} 個數字`).toBeLessThan(0.6)); // 192 裡的 0.6
+  });
+  it('從一整張圖裡找到下巴尖，框給歪了也找得到；沒有臉就說沒有', () => {
+    const image = pixelsOf(drawn()); // 下巴尖畫在 (96, 148)
+    const marks = mesh.find(image, { x: 84, y: 88, size: 150, tilt: 0.15 });
+    expect(isFace(marks)).toBe(true);
+    expect(Math.hypot(marks.at(152).x - 96, marks.at(152).y - 148)).toBeLessThan(9);
+    expect(mesh.hunt(pixelsOf(new Float32Array(SIDE * SIDE * 3).fill(0.5)))).toBeNull();
+  });
+  it(`${faces.length} 張正面照，下巴誤差都在 0.12 公分以內`, () => {
+    // 每張：FaceMesh 給的幾個點（額頭到下巴當作 1），和放大照片用眼睛標的下巴尖。照片是真人的，不放進來；怎麼標的見 README
+    const errors = faces.map(({ marks, chin: truth }) => {
+      const at = Object.fromEntries(Object.entries(marks).map(([id, [x, y]]) => [id, { x: x * 100 + 200, y: y * 100 + 200 }]));
+      const blank = { data: new Uint8ClampedArray(400 * 400 * 4).fill(255), width: 400, height: 400 };
+      const { head, guessed } = findHead({ score: 1, at: (id: number) => at[id] } as Marks, blank);
+      expect(guessed).not.toContain('chin');
+      const tip = chin(head);
+      const off = (tip.y - 200) * Math.cos(head.tilt) - (tip.x - 200) * Math.sin(head.tilt) - truth * 100;
+      return (off / 100) * FOREHEAD_TO_CHIN;
+    });
+    const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    expect(Math.max(...errors.map(Math.abs))).toBeLessThan(1.2);
+    expect(mean(errors.map(Math.abs))).toBeLessThan(0.5);
+    expect(Math.abs(mean(errors))).toBeLessThan(0.2); // 不偏高也不偏低
+  });
+});
+/** 頭印成 3.4 公分時，額頭到下巴大約幾公釐 */
+const FOREHEAD_TO_CHIN = 25;
 
 describe('JPEG 的 DPI', () => {
   const frame = [0xff, 0xc0, 0, 17, 8, 0x04, 0xb0, 0x07, 0x08, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1];
@@ -261,3 +354,16 @@ it('特粗字體的子集檔在，而且夠小', () => {
   expect(existsSync(file)).toBe(true);
   expect(readFileSync(file).length).toBeLessThan(90_000);
 });
+
+/** 官方的 TFLite 執行環境對 drawn() 那張圖的答案，順序同 marks.ts 的 KEEP */
+const OFFICIAL = [
+  96.22, 50.08, 107.57, 50.8, 117.36, 53.25, 126.6, 57.94, 132.92, 64.26, 136.71, 71.93,
+  138.29, 79.87, 138.36, 89.46, 137.47, 98.31, 136.4, 106.98, 134.47, 115.98, 131.4, 125.44,
+  127.51, 132.99, 123.23, 138.5, 117.78, 143.43, 113.01, 146.94, 107.69, 150.08, 101.5, 152.44,
+  93.79, 153.08, 86.61, 151.59, 81.45, 148.58, 77.47, 144.85, 74.08, 140.89, 70.13, 135.52,
+  67.11, 129.87, 64.45, 122.22, 62.27, 112.74, 60.99, 103.88, 60.45, 95.31, 59.79, 86.57,
+  59.3, 77.18, 60.28, 69.48, 63.36, 62.21, 68.46, 56.36, 76.23, 52.19, 85.21, 50.31,
+  93.89, 119.27, 93.73, 123.68, 80.81, 120.88, 109.91, 122.44, 69.32, 84.43, 84.77, 84.22,
+  123.99, 85.92, 107.31, 84.88, 76.97, 82.91, 77.3, 85.68, 115.81, 84.06, 114.87, 86.84,
+  92.64, 100.29, 93.56, 130.55, 93.57, 114.28, 78.22, 121.21, 112.37, 123.14,
+];

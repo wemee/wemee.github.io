@@ -7,6 +7,7 @@ const faq = [
   { q: '4×6 可以排幾張證件照？', a: '一張 4×6 相紙可以排 8 張 2 吋（3.5×4.5 公分），或 12 張 1 吋（2.8×3.5 公分）。7-11 ibon 的 4×6 實際上是 10×14.8 公分，還會再縮到可列印的範圍，所以只排得下 6 張 2 吋。' },
   { q: '超商印的可以拿去辦護照嗎？', a: 'ibon 不行。7-11 ibon 官網寫明 4×6 相片是特殊雷射列印，不適用於護照等證件申辦；外交部要的是高品質光面相紙。要辦護照、身分證，請拿同一個檔案去印得出光面相紙的相片機或沖印店。' },
   { q: '印出來的大小不對怎麼辦？', a: '很多機器會偷偷把圖縮放。每張相紙底下都印了一把 10 公分的尺，印好用真的尺量，量到 9.6 就在工具裡填 9.6，它會把下一張先放大，再印就準了。' },
+  { q: '頭的大小量得準嗎？', a: '拿 64 張公開的正面照，放大用眼睛標出下巴來比過：頭印成 3.4 公分時，平均差 0.04 公分，最多不到 0.2。背景太花、頭頂看不出來的時候，它會承認是用猜的，請你看一眼線再放行。真正算數的是收件的人，送件前拿尺量一次。' },
   { q: '照片會上傳嗎？', a: '不會。找臉、裁切、排版都在你的瀏覽器裡算完，照片沒有離開過這台裝置，重新整理就沒了。網站只記得你上次選的用途、相紙和量尺結果。' },
   { q: '可以幫我去背或修圖嗎？', a: '不行，也不該做。外交部和戶政司都寫明不能修圖，合成的、左右相反的都不收。找一面白牆，臉朝窗戶，比什麼軟體都快。' },
 ];
@@ -28,7 +29,7 @@ const faq = [
     <h2>自己做證件照，怎麼做</h2>
     <ol>
       <li>站在白牆前面，臉朝窗戶。請別人在 1.2 公尺外用後鏡頭拍：貼著臉自拍，鼻子會變大，外交部也寫明不行。</li>
-      <li>把照片丟進來。它會自己找到你的頭，縮到規定的大小。線沒對準，拉一下「頭頂」和「下巴」就好。</li>
+      <li>把照片丟進來。它會自己量出頭頂和下巴，縮到規定的大小。看不清楚的地方它會問你，線沒對準就拉一下「頭頂」和「下巴」。</li>
       <li>選要拿去做什麼，存下相紙，拿去印。印好先量紙邊那把尺，剛好 10 公分再剪。</li>
     </ol>
 
@@ -36,13 +37,14 @@ const faq = [
     <p>2026 年 12 月 24 日查的。規定會改，送件前點進去看一眼。</p>
     <div class="idp-table">
       <table>
-        <thead><tr><th>用途</th><th>寬×高（公分）</th><th>頭頂到下巴</th><th>出處</th></tr></thead>
+        <thead><tr><th>用途</th><th>寬×高（公分）</th><th>頭頂到下巴</th><th>背景</th><th>出處</th></tr></thead>
         <tbody>
           {SPECS.map((s) => (
             <tr>
               <th scope="row">{s.name}</th>
               <td>{cmText(s)}</td>
               <td>{s.head ? `${s.head[0] / 10}–${s.head[1] / 10}` : '沒有規定'}</td>
+              <td>{s.backdrop ? { white: '白色', light: '白或淺色', plain: '素色' }[s.backdrop] : '沒有規定'}</td>
               <td>{s.source.url ? <a href={s.source.url} target="_blank" rel="noopener noreferrer">{s.source.name}</a> : s.source.name}{s.loose && <small>{s.loose}</small>}</td>
             </tr>
           ))}
@@ -52,7 +54,7 @@ const faq = [
 
     <h2>2 吋不是兩英吋</h2>
     <p>台灣說的 2 吋大頭照是 3.5×4.5 公分，1 吋是 2.8×3.5 公分，都是照相館沿用下來的叫法，拿尺去換算英吋會對不起來。真的是兩英吋的，只有美國簽證那種正方形的 5.1×5.1。</p>
-    <p>相紙檔是 300 DPI，4×6 就是 1800×1200 像素，DPI 也寫進了檔案裡。原本照片太小的話不會硬放大，會直接告訴你印出來會糊。</p>
+    <p>相紙檔是 300 DPI，4×6 就是 1800×1200 像素，DPI 也寫進了檔案裡。原本照片太小的話不會硬放大：不到 250 DPI 會說有點小，不到 200 就直接告訴你會糊。</p>
   </Fragment>
 </ToolLayout>
 
@@ -62,11 +64,11 @@ const faq = [
   th, td { padding: 9px 16px 9px 0; border-bottom: 1px solid #cfccd8; text-align: left; vertical-align: top; }
   thead th { border-bottom: 3px solid var(--shell-ink); font-weight: 800; white-space: nowrap; }
   tbody th { font-weight: 800; white-space: nowrap; }
-  td:nth-child(2), td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td:nth-child(-n + 4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
   small { display: block; color: #5d5a6b; font-size: 14px; }
   @media (max-width: 640px) {
     table, tbody, thead { display: block; min-width: 0; }
-    tr { display: grid; grid-template-columns: 7em 1fr 1fr; border-bottom: 1px solid #cfccd8; }
+    tr { display: grid; grid-template-columns: 6.2em 1fr 1fr 1fr; border-bottom: 1px solid #cfccd8; }
     thead tr { border-bottom: 3px solid var(--shell-ink); }
     th, td, thead th { padding-right: 8px; border: 0; }
     thead th:last-child { display: none; }

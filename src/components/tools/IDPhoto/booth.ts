@@ -10,7 +10,7 @@ import { createLoop, createStore, damp, debug, ease, lerp, mountMuteButton, redu
 import { inspect, worst, type Verdict } from '@/lib/idphoto/check';
 import { chin, cover, crown, fitHead, measure, spill, toImage, toPhoto, type Head, type Point, type View } from '@/lib/idphoto/fit';
 import { drawFinder, frameFor, type Frame } from '@/lib/idphoto/finder-view';
-import { judgeBackdrop } from '@/lib/idphoto/head';
+import { judgeBackdrop, type Line } from '@/lib/idphoto/head';
 import { layoutSheet, MEASURED, RULER, sheetPixels, type Sheet } from '@/lib/idphoto/layout';
 import { drawSheet, renderPhoto } from '@/lib/idphoto/sheet';
 import { SITTER, sitterHead, STILL } from '@/lib/idphoto/sitter';
@@ -45,6 +45,7 @@ export function mountBooth(root: HTMLElement): void {
   const count = $('.count');
   const tabs = { crown: $('[data-mark=crown]'), chin: $('[data-mark=chin]') };
   const calm = reducedMotion();
+  const LINES: Record<Line, string> = { crown: '頭頂', chin: '下巴' };
   const narrow = matchMedia('(max-width: 899px)');
 
   const store = createStore<Saved>({ key: 'wemee:id-photo', version: 1, fallback: { spec: 'passport', paper: 'lab', custom: { w: 35, h: 45 }, measured: {} } });
@@ -146,6 +147,9 @@ export function mountBooth(root: HTMLElement): void {
       spill: spill(view, spec, box),
       dpi: view.perMm * photo.up * 25.4,
       backdrop: judgeBackdrop(photo.small, scaleView(view, photo.down), spec, photo.mask),
+      guessed: doubts[0] ?? null,
+      lips: photo.lips,
+      turned: photo.turned,
     });
     const bad = worst(verdicts);
     const framed = ['head', 'place', 'tilt', 'edge'].every((id) => verdicts.find((v) => v.id === id)?.ok ?? false);
@@ -153,8 +157,11 @@ export function mountBooth(root: HTMLElement): void {
     passed = framed;
     if (!known()) sign(placed ? '看不出頭在哪，照你擺的印。' : '找不到臉。兩條線幫我拉一下。', placed ? 'plain' : 'bad');
     else if (bad) sign(bad.say, bad.soft ? 'plain' : 'bad');
-    else if (!photo.sure && !touched) sign('頭頂是用猜的，看一下線對不對。', 'plain');
     else sign(`過了，${sheet.cells.length} 張都是你。`, 'ok');
+    asking = known() && !busyFlow ? (bad?.ask ?? null) : null;
+    $('.yes').hidden = !asking;
+    // 拖歪了的時候，讓人看得到從哪裡回去
+    root.dataset.off = String(known() && verdicts.some((v) => !v.ok && !v.soft && ['head', 'place', 'tilt', 'edge'].includes(v.id)));
     const list = $('.checks');
     list.replaceChildren(
       ...verdicts
@@ -162,10 +169,24 @@ export function mountBooth(root: HTMLElement): void {
         .map((v) => {
           const li = document.createElement('li');
           li.dataset.ok = v.ok ? 'yes' : v.soft ? 'soft' : 'no';
-          li.textContent = v.say.split('。')[0];
+          li.textContent = v.ask ? `${LINES[v.ask]}的線還沒看過` : v.say.split('。')[0];
           return li;
         }),
     );
+  }
+
+  /* ---------- 猜的線：請使用者看過才算數 ---------- */
+  let doubts: Line[] = [];
+  /** 招牌正在問的那條線，放大鏡也壓在上面 */
+  let asking: Line | null = null;
+  /** 手正拉著的那條線 */
+  let pulling: Line | null = null;
+  /** 給人看一眼量到哪 */
+  let showing: Line | null = null;
+  let loupe: { line: Line; open: number } = { line: 'chin', open: 0 };
+  let warned = false;
+  function trust(line: Line): void {
+    doubts = doubts.filter((l) => l !== line);
   }
 
   /* ---------- 流程：一步一步，畫面看不到就停 ---------- */
@@ -239,6 +260,13 @@ export function mountBooth(root: HTMLElement): void {
       yield 0.28;
       glide(to, 0.65);
       yield 0.7;
+      // 量到哪裡，放大給你看一眼
+      for (const line of photo?.guessed.length ? [] : (['crown', 'chin'] as const)) {
+        showing = line;
+        noise.tick();
+        yield 0.55;
+      }
+      showing = null;
     } else view = to;
     judge();
     // 不知道頭在哪就先不印，等使用者拉過線或擺過照片
@@ -337,7 +365,10 @@ export function mountBooth(root: HTMLElement): void {
   function receive(next: Photo): void {
     photo = next;
     head = next.head;
-    touched = placed = passed = false;
+    touched = placed = passed = warned = false;
+    doubts = [...next.guessed];
+    asking = showing = null;
+    $('.yes').hidden = true;
     setMode('photo');
     head ??= guessHead(cover(spec, next));
     view = contain(next);
@@ -449,7 +480,10 @@ export function mountBooth(root: HTMLElement): void {
   function nudge(): void {
     sign('這張是示範的。先放你的照片。', 'bad', true);
     noise.rejected();
-    for (const b of $$('[data-do=pick]')) {
+    shake('[data-do=pick]');
+  }
+  function shake(what: string): void {
+    for (const b of $$(what)) {
       b.classList.remove('nudge');
       void b.offsetWidth;
       b.classList.add('nudge');
@@ -458,6 +492,15 @@ export function mountBooth(root: HTMLElement): void {
   const makeFile = (what: 'sheet' | 'single') => exportFile(what, photo!, view, sheet);
   async function save(what: 'sheet' | 'single'): Promise<void> {
     if (mode !== 'photo' || !photo) return nudge();
+    const doubt = known() ? doubts[0] : undefined;
+    if (doubt && !warned) {
+      warned = true;
+      asking = doubt;
+      $('.yes').hidden = false;
+      noise.rejected();
+      shake('.yes');
+      return sign(`先等一下，${LINES[doubt]}的線對嗎？`, 'bad', true);
+    }
     let file: File;
     try {
       file = await makeFile(what);
@@ -481,7 +524,10 @@ export function mountBooth(root: HTMLElement): void {
       moving = off;
       off.onfinish = () => print(0.8);
     }
-    sign(what === 'sheet' ? '存好了。印出來先量那把尺。' : '單張存好了。', 'ok', true);
+    const bad = worst(verdicts);
+    if (doubt) sign(`存好了，但${LINES[doubt]}沒確認過。`, 'plain', true);
+    else if (bad && !bad.soft) sign(`存好了，但${bad.say}`, 'bad', true);
+    else sign(what === 'sheet' ? '存好了。印出來先量那把尺。' : '單張存好了。', 'ok', true);
   }
 
   /* ---------- 畫 ---------- */
@@ -524,6 +570,7 @@ export function mountBooth(root: HTMLElement): void {
     tabs.chin.setAttribute('aria-valuetext', `頭長 ${(m.head / 10).toFixed(1)} 公分`);
   }
 
+  let shownLoupe = false;
   const loop = createLoop({
     element: root,
     update(dt) {
@@ -553,6 +600,10 @@ export function mountBooth(root: HTMLElement): void {
       good = to(good, passed ? 1 : 0, 16);
       guide = to(guide, mode === 'camera' ? 0.9 : 0, 10);
       tape = to(tape, mode === 'camera' ? 0 : 1, 10);
+      const look = mode === 'photo' ? (pulling ?? showing ?? asking) : null;
+      if (look && look !== loupe.line) [loupe, dirty] = [{ line: look, open: 0.4 }, true];
+      loupe.open = calm ? Number(!!look) : to(loupe.open, look ? 1 : 0, 18);
+      if (calm && !!look !== shownLoupe) [shownLoupe, dirty] = [!!look, true];
     },
     render() {
       if (dirty) {
@@ -570,7 +621,7 @@ export function mountBooth(root: HTMLElement): void {
         }
         else image = photo?.proxy ?? null;
         g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-        drawFinder(g, size.w, size.h, frame, spec, { image, view: at, head: shown, good, guide, tape, mirror: mode === 'camera' && facing === 'user' });
+        drawFinder(g, size.w, size.h, frame, spec, { image, view: at, head: shown, good, guide, tape, mirror: mode === 'camera' && facing === 'user', loupe });
         if (mode !== 'camera') placeTabs(shown, at);
       }
       if (sheetDirty && printed && mode === 'photo') drawPaper();
@@ -672,6 +723,7 @@ export function mountBooth(root: HTMLElement): void {
     const shift = ((length - head.length) / 2) * (mark === 'crown' ? -1 : 1);
     head = { ...head, length, x: head.x - Math.sin(head.tilt) * shift, y: head.y + Math.cos(head.tilt) * shift };
     touched = true;
+    trust(mark);
     dirty = true;
     judge();
   }
@@ -688,6 +740,7 @@ export function mountBooth(root: HTMLElement): void {
       if (busyFlow) return;
       tab.setPointerCapture(e.pointerId);
       lastY = e.clientY;
+      pulling = mark;
       clearTimeout(refitSoon);
       gliding = null;
       noise.knob();
@@ -701,6 +754,7 @@ export function mountBooth(root: HTMLElement): void {
     const drop = () => {
       if (lastY === null) return;
       lastY = null;
+      pulling = null;
       settle();
     };
     tab.addEventListener('pointerup', drop);
@@ -709,9 +763,10 @@ export function mountBooth(root: HTMLElement): void {
       const step = e.key === 'ArrowUp' ? -0.5 : e.key === 'ArrowDown' ? 0.5 : 0;
       if (!step || busyFlow) return;
       e.preventDefault();
+      pulling = mark;
       moveMark(mark, step);
       clearTimeout(refitSoon);
-      refitSoon = window.setTimeout(settle, 700);
+      refitSoon = window.setTimeout(() => ((pulling = null), settle()), 900);
     });
   }
 
@@ -748,6 +803,12 @@ export function mountBooth(root: HTMLElement): void {
     refit: () => {
       noise.knob();
       glide(goalView(), 0.45);
+    },
+    yes: () => {
+      if (!asking) return;
+      trust(asking);
+      noise.aligned();
+      judge();
     },
     save: () => void save('sheet'),
     single: () => void save('single'),
@@ -788,7 +849,10 @@ export function mountBooth(root: HTMLElement): void {
   }
   root.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t === (select as unknown)) choose(t.value);
+    if (t === (select as unknown)) {
+      choose(t.value);
+      if (t.value === 'custom') wide.select(); // 接著就是填數字
+    }
     else if (t.name === 'idp-spec') choose(t.value);
     else if (t.name === 'idp-paper') {
       saved.paper = t.value as Paper['id'];
@@ -815,6 +879,8 @@ export function mountBooth(root: HTMLElement): void {
     const facts = [
       spec.head ? `頭 ${spec.head.map((n) => +(n / 10).toFixed(2)).join('–')} 公分` : '',
       spec.months ? (spec.months >= 24 ? `${spec.months / 12} 年內拍的` : `${spec.months} 個月內拍的`) : '',
+      spec.backdrop && { white: '白背景', light: '白的或淺色背景', plain: '素色背景' }[spec.backdrop],
+      spec.shut && '嘴巴閉起來',
       spec.mind,
     ].filter(Boolean);
     const more = $('.more');

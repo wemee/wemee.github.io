@@ -97,12 +97,12 @@ export function createFinder(bytes: ArrayBuffer) {
     return best;
   }
 
-  /** 找最大、最像的那張臉；沒有就 null。smallest：最小的臉佔短邊多少 */
-  return function find(image: Gray, { smallest = 0.12, stride = 0.1, tilts = true } = {}): Face | null {
+  /** 找最大、最像的那張臉；沒有就 null。smallest：最小的臉佔短邊多少；least：多像才算 */
+  return function find(image: Gray, { smallest = 0.12, stride = 0.1, tilts = true, least = FACE_SCORE } = {}): Face | null {
     const short = Math.min(image.w, image.h);
     const range: Range = [Math.max(24, short * smallest), short * 0.97];
     const rough = merge([0, ...(tilts ? [-0.35, 0.35] : [])].flatMap((t) => scan(image, t, range, stride)));
-    if (!rough || rough.score < FACE_SCORE) return null;
+    if (!rough || rough.score < least) return null;
     if (!tilts) return rough;
     // 歪幾度：同一個地方轉著試，越正分數越高
     const near: Range = [rough.size * 0.8, rough.size * 1.25];

@@ -30,12 +30,20 @@
   transition: background-color 0.12s, color 0.12s;
 }
 .idp[data-tone='ok'] .sign { background: var(--yellow); color: var(--ink); }
+.idp .sign span { flex: 1; }
+.idp .yes { flex: none; align-self: stretch; min-width: 64px; margin-left: 10px; padding: 0 18px; border: 0; background: var(--yellow); color: var(--ink); font: var(--heavy); font-size: 1em; }
+.idp .yes[hidden] { display: none; }
+@media (hover: hover) { .idp .yes:hover { background: #fff; } }
+.idp .yes:active { transform: translateY(2px); }
+.idp .yes:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.idp .yes.nudge { animation: idp-nudge 0.5s; }
 
 .idp .opening { display: flex; flex-direction: column; background: #24222f; }
 .idp .stage {
   --left: 44; --right: 98; --pad: 16;
   position: relative; overflow: hidden;
-  height: clamp(300px, calc(100svh - var(--shell-bar-h) - 432px), 460px);
+  /* 招牌、儀表板、用途、相紙、拇指區各佔多少，剩下的都給取景窗 */
+  height: clamp(300px, calc(100svh - var(--shell-bar-h) - 432px - var(--dash, 0px)), 460px);
   user-select: none; -webkit-user-select: none;
 }
 .idp[data-mode='photo'] .stage { cursor: grab; }
@@ -78,7 +86,15 @@
 .idp .knobs button:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .idp .knobs svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.idp .dash, .idp .under, .idp .side { display: none; }
+.idp .under, .idp .side, .idp .dash .big, .idp .tip { display: none; }
+/* 手機的儀表板只放微調；選照片、拍、存在拇指區 */
+.idp .dash { display: none; }
+.idp:not([data-mode='demo']) { --dash: 40px; }
+.idp:not([data-mode='demo']) .dash { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px 0 6px; background: var(--body); }
+.idp .dash [hidden] { display: none; }
+.idp .dash .link { min-height: 44px; padding: 0 12px; border: 3px solid var(--ink); background: #fff; font-size: 16px; font-weight: 800; text-decoration: none; }
+.idp[data-mode='photo'][data-off='true'] .dash .link { background: var(--yellow); }
+.idp[data-mode='camera'] .dash .big[data-do='flip'] { display: block; height: 46px; margin-left: 10px; font-size: 16px; }
 
 /* ---------- 按鈕 ---------- */
 .idp .big { height: 52px; padding: 0 20px; border: 3px solid var(--ink); background: #fff; color: var(--ink); font: var(--heavy); font-size: 18px; white-space: nowrap; }
@@ -91,20 +107,24 @@
 @keyframes idp-nudge { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* ---------- 用途與規格 ---------- */
-.idp .out { display: flex; flex-direction: column; padding: 0 16px 24px; }
-.idp .who-small .link { flex: none; padding: 0 0 0 12px; font-weight: 700; }
-.idp .rule { order: 1; margin-top: 16px; }
+/* 手機：左邊選用途，右邊就是它的尺寸；選自訂時，那個位置換成輸入框 */
+.idp .out { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 0 16px 24px; }
+.idp .out > *, .idp .rule .more { grid-column: 1 / -1; }
+.idp .rule { display: contents; font-size: 15px; line-height: 1.65; }
+.idp .rule .more { order: 1; margin-top: 16px; color: var(--soft); }
 .idp .checks { order: 1; }
 .idp .counter, .idp .fix { order: 2; }
 .idp .who { display: none; }
-.idp .who-small { display: flex; align-items: center; justify-content: space-between; height: 56px; }
-.idp .who-small select { flex: 1; min-width: 0; height: 52px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; border-radius: 0; background: #fff; font: var(--heavy); font-size: 20px; }
-.idp .rule { font-size: 15px; line-height: 1.65; }
-.idp .rule .size { display: none; }
-.idp .rule .custom { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; font-weight: 700; }
-.idp .rule .custom[hidden] { display: none; }
-.idp .custom input { width: 72px; height: 44px; border: 3px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-weight: 800; }
-.idp .rule .more { color: var(--soft); }
+.idp .out > .who-small { grid-column: 1; height: 56px; }
+.idp .who-small select { height: 56px; margin-left: -4px; padding: 0 2px; border: 0; border-radius: 0; background: #fff; font: var(--heavy); font-size: 20px; }
+.idp .rule .size, .idp .rule .custom { grid-column: 2; align-self: center; justify-self: end; white-space: nowrap; }
+.idp .rule .size { font: var(--heavy); font-size: 15px; }
+.idp .rule .size[hidden], .idp .rule .custom[hidden] { display: none; }
+.idp .size b { font-size: 28px; letter-spacing: -0.03em; }
+.idp .rule .custom { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.idp .custom input { width: 58px; height: 44px; padding: 0; border: 3px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-size: 18px; font-weight: 800; appearance: textfield; }
+.idp .custom input::-webkit-inner-spin-button { display: none; }
+.idp .custom input:focus { background: var(--yellow); outline: 0; }
 .idp a { text-underline-offset: 3px; }
 @media (hover: hover) { .idp a:hover { background: var(--yellow); color: var(--ink); } }
 
@@ -172,12 +192,12 @@
   .idp .curtain p { font-size: clamp(90px, 11vw, 170px); letter-spacing: 0.08em; }
   .idp .curtain .wide { display: block; }
   .idp .curtain .slim { display: none; }
-  .idp .dash { display: flex; align-items: center; gap: 8px; padding: 14px 8px 14px 0; background: var(--body); }
-  .idp .dash [hidden] { display: none; }
+  .idp .dash, .idp:not([data-mode='demo']) .dash { display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: auto; padding: 14px 8px 14px 0; background: var(--body); }
   .idp .dash .knobs button { width: 40px; }
-  .idp .dash .big { padding: 0 16px; }
-  .idp .dash .link { white-space: nowrap; }
-  .idp .tip { color: var(--soft); font-size: 15px; line-height: 1.4; }
+  .idp .dash .big, .idp[data-mode='camera'] .dash .big[data-do='flip'] { display: block; height: 52px; margin: 0; padding: 0 16px; font-size: 18px; }
+  .idp .dash .big[hidden] { display: none; }
+  .idp .dash .link { padding: 0 8px; border: 0; background: none; font-size: 15px; font-weight: 400; white-space: nowrap; text-decoration: underline; }
+  .idp .tip { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; }
   .idp:not([data-mode='demo']) .tip { display: none; }
   @media (max-width: 1150px) { .idp .tip { display: none; } }
   .idp .under { display: block; position: relative; flex: none; height: clamp(104px, 17vh, 150px); overflow: hidden; background: #dedacf; box-shadow: inset 0 12px 14px -10px rgba(28, 26, 43, 0.45); }
@@ -192,19 +212,18 @@
   .idp .side { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 22px 18px 34px 0; }
   .idp .lettering { display: grid; font: var(--heavy); font-size: clamp(42px, 4vw, 64px); line-height: 1.14; text-align: center; }
 
-  .idp .out { min-height: 0; padding: 10px clamp(20px, 2.6vw, 56px) 10px 0; }
-  .idp .out > * { order: 0; }
+  .idp .out { display: flex; flex-direction: column; min-height: 0; padding: 10px clamp(20px, 2.6vw, 56px) 10px 0; }
+  .idp .out > *, .idp .rule .more { order: 0; margin-top: 0; }
   .idp .out > :not(.tray) { margin-left: clamp(20px, 2vw, 40px); }
   .idp .who { display: block; }
-  .idp .who-small { display: none; }
+  .idp .out > .who-small { display: none; }
   .idp .who p { display: flex; flex-wrap: wrap; align-items: center; }
   .idp .who .where { width: 46px; color: var(--soft); font-size: 14px; }
   .idp .who label span { min-height: 40px; padding: 0 8px; font-size: clamp(15px, 1.3vw, 18px); }
   .idp .rule { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 18px; min-height: 50px; margin-top: 2px; font-size: 14px; line-height: 1.5; }
-  .idp .rule .size { display: block; font: var(--heavy); font-size: 15px; white-space: nowrap; }
-  .idp .rule .size[hidden] { display: none; }
-  .idp .size b { font-size: 38px; letter-spacing: -0.03em; }
-  .idp .rule .custom { padding: 0; }
+  .idp .rule .size, .idp .rule .custom, .idp .rule .more { grid-column: auto; justify-self: start; }
+  .idp .size b { font-size: 38px; }
+  .idp .custom input { width: 64px; }
 
   .idp .tray { flex: 1; min-height: 0; height: auto; margin: 14px 0 0; }
   .idp .tray::before { top: -8px; bottom: -8px; left: -13px; right: auto; width: 14px; height: auto; background: linear-gradient(90deg, #1c1a2b 60%, #3a3750); border: 0; border-right: 3px solid #b9b5a8; }
