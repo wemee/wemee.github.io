@@ -1,8 +1,9 @@
-import { damp } from '@/lib/kit';
+import { damp, ease, sound } from '@/lib/kit';
 import { INK, TAB } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick, text } from '@/lib/lab/live/params';
-import { axes, linspace, MONO, PAPER, type Box, type Ctx } from '@/lib/lab/plot';
+import { NO_GLYPH } from '@/lib/lab/mpl';
+import { linspace, MONO, PAPER, type Box, type Ctx } from '@/lib/lab/plot';
 
 const XS = linspace(0, 2 * Math.PI, 200);
 const SIN = XS.map(Math.sin);
@@ -29,6 +30,8 @@ export interface View {
   title: string;
   /** 指著哪一格 */
   hot: number | null;
+  /** 標題正從哪裡飛過來：起點（紙上的中心點與基線）和走了多少 0～1 */
+  fly?: { x: number; y: number; t: number } | null;
 }
 
 /** 紙在工作檯上的位置。scale 是一英吋幾 px，pt 是 10pt 的字印多大：照比例算在手機上只剩 5px，所以有下限 */
@@ -47,8 +50,6 @@ export function margins({ h, pt }: ReturnType<typeof paper>, rows: number): type
   return { ...SUB, top, bottom, hspace: Math.min(1.2, Math.max(SUB.hspace, (gap * rows) / Math.max(1, room))) };
 }
 
-/** 預設字型 DejaVu Sans 沒有中文，matplotlib 會印出豆腐。照樣重現 */
-const NO_GLYPH = /[\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef\u{1f000}-\u{1ffff}]/u;
 type Measure = (text: string, size: number) => number;
 /** 一個字一個字排：[字, 寬, 是不是豆腐] */
 const glyphs = (s: string, size: number, measure: Measure) =>
@@ -201,7 +202,20 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   }
   ctx.stroke();
   p.ticks.forEach((t) => write(t.word));
-  if (p.title) write(p.title);
+  if (p.title && v.fly) {
+    const { x, y, t } = v.fly;
+    const k = ease.inOutCubic(t);
+    const [mx, my] = [p.title.x + p.title.w / 2, p.title.y];
+    // 原本的位置留一條虛線，看得出是搬走了
+    ctx.strokeStyle = '#888';
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(Math.round(x - p.title.w / 2) - 3.5, Math.round(y - p.title.size) - 0.5, p.title.w + 7, p.title.size * 1.4);
+    ctx.setLineDash([]);
+    const word = { ...p.title, x: x + (mx - x) * k - p.title.w / 2, y: y + (my - y) * k + Math.sin(Math.PI * k) * pt * 3.4 };
+    ctx.fillStyle = 'rgb(255 255 255 / 0.9)';
+    ctx.fillRect(...rectOf(word));
+    write(word);
+  } else if (p.title) write(p.title);
 
   // 紙角的把手：figsize 也可以直接拉
   const hx = p.x + p.w;
@@ -218,11 +232,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(`${v.fig.w.toFixed(1)} × ${v.fig.h.toFixed(1)} 英吋`, p.x, hy + 12);
+  return p;
 }
 
 export default defineCell({
   ask: '你下的指令，畫到哪一格去了？',
-  invite: '拖 `subplots` 的兩個數字，白紙會當場切成格子。',
+  invite: '點一下 `axes[0].set_title`，看標題跑到哪一格去。',
   code: `
     fig, axes = plt.subplots([[rows]], [[cols]], figsize=([[w]], [[h]]))
     axes = np.ravel(axes)  # 攤成一排，從 0 開始數
@@ -263,6 +278,8 @@ export default defineCell({
       title: '',
       hot: null,
     };
+    /** 標題停在哪，下次搬家就從哪起飛 */
+    let landed: { x: number; y: number } | null = null;
     const stage = out.canvas(
       {
         // 窄的地方剛好放得下 9×5 的紙，再高只是留白
@@ -280,7 +297,8 @@ export default defineCell({
           ctx.translate((w - at.w * k) / 2 - at.x * k, (h - at.h * k) / 2 - at.y * k);
           ctx.scale(k, k);
         }
-        draw(ctx, w, h, view);
+        const { title } = draw(ctx, w, h, view);
+        if (title && !view.fly) landed = { x: title.x + title.w / 2, y: title.y };
       },
     );
 
@@ -299,7 +317,11 @@ export default defineCell({
         const to = cellBox(rows, cols, i, sub);
         for (let c = 0; c < 4; c++) box[c] = go(box[c], to[c]);
       });
-      if (gap < 0.0005) return false;
+      if (view.fly && (view.fly.t += dt / 0.65) >= 1) {
+        view.fly = null;
+        sound.thud({ gain: 0.12 });
+      }
+      if (gap < 0.0005 && !view.fly) return false;
     });
 
     const cellAt = (p: { x: number; y: number }) => {
@@ -349,7 +371,9 @@ export default defineCell({
         );
       }
       view.plotAt = v.i;
-      view.titleAt = v.who === 'ax' ? v.i : count - 1;
+      const titleAt = v.who === 'ax' ? v.i : count - 1;
+      if (changed.includes('who') && titleAt !== view.titleAt && landed && v.title && !out.reduced) view.fly = { ...landed, t: 0 };
+      view.titleAt = titleAt;
       view.title = v.title;
       stage.label = `一張 ${v.w}×${v.h} 英吋的紙，切成 ${v.rows} 列 ${v.cols} 欄，線畫在第 ${v.i} 格，標題在第 ${view.titleAt} 格`;
 
