@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 import { judge, measure, think, TetrisAgent, toBits, towards, WEIGHTS } from '@/lib/ai/agents/TetrisAgent';
 import { CELLS, fallSeconds, GARBAGE, HIDDEN, kindOf, LIMITS, linksOf, TetrisCore, TETROMINO_TYPES, TYPE_INDEX, type TetrisAction, type TetrominoType } from '../TetrisCore';
 import { BAR, HARMONY, MELODY } from './band';
@@ -526,8 +527,56 @@ describe('曲子與字', () => {
     for (let i = 0; i <= ours.length - 6; i++) expect(ours.slice(i, i + 6)).not.toEqual(korobeiniki.slice(0, 6));
   });
 
-  it('兩套精簡過的字體都在，授權也在', () => {
-    for (const f of ['tetris-poster.woff2', 'tetris-label.woff2', 'OFL-tetris.txt']) expect(existsSync(path.join('public/fonts', f))).toBe(true);
+  /** woff2 裡有哪些字：解出 cmap 表的 format 4 */
+  function glyphsIn(file: string): Set<string> {
+    const b = readFileSync(path.join('public/fonts', file));
+    let p = 48;
+    const varint = () => {
+      let v = 0;
+      let c: number;
+      do {
+        c = b[p++];
+        v = v * 128 + (c & 127);
+      } while (c & 128);
+      return v;
+    };
+    let offset = 0;
+    let at = -1;
+    for (let i = 0; i < b.readUInt16BE(12); i++) {
+      const flags = b[p++];
+      const tag = flags & 63;
+      if (tag === 63) p += 4;
+      let length = varint();
+      // glyf、loca 的 3 才是沒轉換過，其他表是 0；轉換過的後面多一個長度
+      if (tag === 10 || tag === 11 ? flags >> 6 !== 3 : flags >> 6 !== 0) length = varint();
+      if (tag === 0) at = offset;
+      offset += length;
+    }
+    const cmap = brotliDecompressSync(b.subarray(p, p + b.readUInt32BE(20))).subarray(at);
+    const table = cmap.subarray(cmap.readUInt32BE(8));
+    expect(table.readUInt16BE(0)).toBe(4);
+    const size = table.readUInt16BE(6);
+    const found = new Set<string>();
+    for (let i = 0; i < size; i += 2) {
+      const last = table.readUInt16BE(14 + i);
+      for (let c = table.readUInt16BE(16 + size + i); c <= last && c < 0xffff; c++) found.add(String.fromCharCode(c));
+    }
+    return found;
+  }
+
+  it('精簡過的字體沒有漏字：改了文案忘記重做就會在這裡擋下來', () => {
+    const dir = 'src/lib/games/tetris';
+    const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|\s)\/\/.*$/gm, '');
+    const chinese = (text: string) => new Set(text.match(/[\u4e00-\u9fff]/g));
+    const sources = readdirSync(dir).filter((f) => !f.includes('.test.')).map((f) => code(path.join(dir, f)));
+    const missing = (font: string, wanted: Iterable<string>) => {
+      const have = glyphsIn(font);
+      return [...wanted].filter((c) => !have.has(c)).join('');
+    };
+    expect(missing('tetris-label.woff2', chinese(sources.join() + code('src/pages/game/tetris.astro')))).toBe('');
+    // 大標題都寫在 game.ts：say('…') 與 text: '…'
+    const titles = [...code(path.join(dir, 'game.ts')).matchAll(/(?:\bsay\(|text: |\? |: )'([^']+)'/g)].map((m) => m[1]).join('');
+    expect(missing('tetris-poster.woff2', chinese(titles + '再等第塊四'))).toBe('');
     expect(readFileSync('public/fonts/OFL-tetris.txt', 'utf8')).toContain('Dela Gothic');
   });
 });
