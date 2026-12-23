@@ -80,7 +80,7 @@
 
 ## 4. 製作流程（給製作與驗收的 agent）
 
-工作區在 `~/Documents/workspace/.wemee-redesign/`（以下稱 `$W`）：`lane1`～`lane16` 是 git worktree，各自有 node_modules，port 固定為 4400＋編號（lane7 → 4407）；`baseline/` 是舊版，跑在 http://127.0.0.1:4400 ，只能看不能改；`briefs/` 是舊作品的分析；`shots/`、`reports/`、`logs/` 放截圖、報告、log，**不要放進 repo**。
+工作區在 `~/Documents/workspace/.wemee-redesign/`（以下稱 `$W`）：`lane1`～`lane24` 是 git worktree，各自有 node_modules，port 固定為 4400＋編號（lane7 → 4407）；`baseline/` 是舊版，跑在 http://127.0.0.1:4400 ，只能看不能改；`briefs/` 是舊作品的分析；`shots/`、`reports/`、`logs/` 放截圖、報告、log，**不要放進 repo**。
 
 外殼怎麼用：`<SiteShell title description workId="…">`（`<main>` 由外殼提供，不要再包一層；`bar="overlay"` 滿版作品用；`math` 才載 KaTeX；字體放 `slot="head"`；配色覆寫 `--shell-*`，說明在 `src/styles/shell.css` 開頭）。共用機能在 `src/lib/kit/README.md`（迴圈、畫布、輸入、聲音、儲存、手感、亂數、分享），能用就用，但它不管外觀。
 外殼頁尾已經有接著玩、留言、全部作品，作品頁自己不要再放「返回列表」。
@@ -98,7 +98,6 @@
 - 看動態：連拍幾張拼成一張（`montage`），或量 `requestAnimationFrame` 的幀率。
 - 不用瀏覽器就能驗的（規則、數值、平衡、公式）用 vitest 或 node 模擬，不要拿瀏覽器慢慢玩。
 - **2D canvas 的畫面不用瀏覽器就能看**：把繪圖寫成純函式 `draw(ctx, state)`，用 `$W/bin/render-canvas <lane 編號> <腳本.ts>` 直接輸出 PNG 再用 Read 看圖（用法在該檔開頭；調試腳本放 `$W/reports/<slug>/`）。美術反覆調整都用這個，瀏覽器留給互動、版面、手機尺寸與最後確認。
-- 用 `mcp__playwright__*`（headless，先用 ToolSearch 載入）。不要自己起 Chromium／Playwright／Puppeteer。需要一次跑很多步時用 `browser_run_code_unsafe`。
 - 不要送出留言（即使被擋也不要按）。
 - 只能停掉自己開的行程（記下 PID），不要用 `pkill`／`killall`。
 
