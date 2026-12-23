@@ -15,7 +15,7 @@ const speed = (bps: number) => (bps >= 1e6 ? `${(bps / 1e6).toFixed(bps < 1e7 ? 
 
 const edge = snrFromMargin(link(PLACES.cliff, PLACES.forest).marginDb);
 const steps = [7, 8, 9, 10, 11, 12].map((sf) => ({ sf, ms: symbolMs(sf), bps: bitrate(sf), need: NEEDS[sf], reach: Math.round((edge - NEEDS[sf]) / TREES_DB_PER_M / 5) * 5 }));
-const names: Record<string, string> = { 'lora-longfast': 'LoRa（SF11，這座山用的）', wifi: 'Wi-Fi 4，一根天線', lte: '4G 手機上傳', 'vhf-voice': '業餘無線電傳資料' };
+const names: Record<string, [string, string]> = { 'lora-longfast': ['LoRa', 'SF11，這座山用的'], wifi: ['Wi-Fi 4', '一根天線'], lte: ['4G', '手機上傳'], 'vhf-voice': ['業餘無線電', '傳資料'] };
 const systems = RADIO_PRESETS.map((p) => {
   const limit = shannonCapacity(p.bandwidthHz, dbToLinear(p.snrDb));
   return { id: p.id, name: names[p.id], snr: p.snrDb, limit, bps: p.actualBitrate, part: Math.round((p.actualBitrate / limit) * 100) };
@@ -48,8 +48,9 @@ const lora = systems[0];
   <Fragment slot="right">
     <figure class="rf-board chart" hidden>
       <figcaption><b>你試過的</b><span><i class="yes"></i>聽懂<i class="no"></i>聽錯</span></figcaption>
-      <div id="limit" class="limit" role="img" aria-label="橫軸是訊號比雜訊，縱軸是每秒幾個位元。你試過的點都在夏農極限那條線的下面。"></div>
-      <p>黑線另一邊，誰都去不了。</p>
+      <div id="limit" class="limit" role="img" aria-label="橫軸是訊號比雜訊，縱軸是每秒幾個位元，黑線是夏農極限。"></div>
+      <p class="within">黑線是夏農極限。講得比它快，誰來都聽不懂。</p>
+      <p class="beyond"><i class="no"></i>過了黑線：講得比極限還快，誰來都聽不懂。</p>
     </figure>
     <Radio id="radio" knob="講多慢" />
   </Fragment>
@@ -73,7 +74,7 @@ const lora = systems[0];
   </Fold>
 
   <Fold title="誰都過不去的那條線" wide>
-    <p>1948 年，夏農（Claude Shannon）證明了一件掃興的事：頻寬和雜訊決定了，最快能多快就決定了，跟你用什麼技術無關。</p>
+    <p>1948 年，夏農（Claude Shannon）證明了一件掃興的事：頻寬、訊號、雜訊，這三樣決定了，最快能多快就決定了，跟你用什麼技術無關。</p>
     <div set:html={tex('C = B\\,\\log_2\\!\\left(1 + \\frac{S}{N}\\right)', true)} />
     <p><Fragment set:html={tex('C')} /> 是每秒最多幾個位元，<Fragment set:html={tex('B')} /> 是頻寬，<Fragment set:html={tex('S/N')} /> 是訊號比雜訊（要用倍數算，不是 dB）。拿這支旗子試試看，能不能插到線的另一邊。</p>
     <figure class="coast">
@@ -82,12 +83,10 @@ const lora = systems[0];
     </figure>
     <p>線的這一邊，一定有某種講法，錯誤可以少到你滿意為止。夏農只證明了「有」，沒說怎麼做，大家找了四十幾年：LTE 用的 turbo code 是 1993 年才發表的，5G 傳資料用的是 LDPC。</p>
     <p><b>LoRa 沒有打敗夏農。</b>訊號比雜訊小的時候，<Fragment set:html={tex('\\log_2(1+S/N)')} /> 還是大於零，公式早就說可以，只是很慢。SNR 是 {String(lora.snr).replace('-', '−')} dB 時上限是每秒 {Math.round(limitBps(lora.snr)).toLocaleString('en-US')} 個位元，LoRa 跑 {lora.bps.toLocaleString('en-US')}，只用到 {lora.part}%。</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th scope="col">誰</th><th scope="col">SNR</th><th scope="col">上限</th><th scope="col">實際</th><th scope="col">用到幾成</th></tr></thead>
-        <tbody>{systems.map((s) => <tr><th scope="row">{s.name}</th><td>{String(s.snr).replace('-', '−')} dB</td><td>{speed(s.limit)}bps</td><td>{speed(s.bps)}bps</td><td><span class="bar" style={`--part:${s.part}%`}></span>{s.part}%</td></tr>)}</tbody>
-      </table>
-    </div>
+    <table class="systems">
+      <thead><tr><th scope="col">誰</th><th scope="col" class="extra">SNR</th><th scope="col">上限</th><th scope="col">實際</th><th scope="col">用到幾成</th></tr></thead>
+      <tbody>{systems.map((s) => <tr><th scope="row">{s.name[0]}<small>{s.name[1]}</small></th><td class="extra">{String(s.snr).replace('-', '−')} dB</td><td>{speed(s.limit)}bps</td><td>{speed(s.bps)}bps</td><td><span class="bar" style={`--part:${s.part}%`}></span><b>{s.part}%</b></td></tr>)}</tbody>
+    </table>
     <p class="note">SNR 和速率是各挑一個常見的例子，不是實測。</p>
   </Fold>
 
@@ -156,9 +155,13 @@ const lora = systems[0];
   .chart figcaption b { font: 400 16px/1.3 var(--rf-map-font); }
   .chart figcaption span { display: flex; align-items: center; gap: 5px; }
   .chart .yes { width: 10px; height: 10px; border-radius: 50%; background: var(--rf-signal); }
-  .chart .no { width: 11px; height: 11px; margin-left: 8px; background: linear-gradient(45deg, transparent 42%, var(--rf-ink) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--rf-ink) 42% 58%, transparent 58%); }
+  .chart .no { --cross: var(--rf-ink); width: 11px; height: 11px; margin-left: 8px; background: linear-gradient(45deg, transparent 42%, var(--cross) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--cross) 42% 58%, transparent 58%); }
   .limit { position: relative; height: 136px; margin: 8px 0 7px; }
   .chart > p { margin: 0; font-size: 14px; line-height: 1.5; }
+  .chart .beyond { display: none; }
+  .chart:global(.is-over) .beyond { display: block; }
+  .chart:global(.is-over) .within { display: none; }
+  .chart .beyond .no { --cross: #b3261e; display: inline-block; margin: 0 6px 0 0; vertical-align: -1px; }
 
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
@@ -166,6 +169,8 @@ const lora = systems[0];
   thead th { font-weight: 700; border-bottom: 1.5px solid var(--rf-ink); }
   th:first-child { text-align: left; font-weight: 700; }
   .bar { display: inline-block; width: 90px; height: 10px; margin-right: 10px; border: 1.3px solid var(--rf-ink); background: linear-gradient(var(--rf-ink), var(--rf-ink)) 0 0 / var(--part) 100% no-repeat; }
+  .systems small { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--rf-soft); }
+  .systems b { display: inline-block; min-width: 2.6em; font-weight: 700; }
   .note { font-size: 14px; color: var(--rf-soft); }
   ul { margin: 0; padding-left: 1.2em; list-style: disc; }
   li + li { margin-top: 0.6em; }
@@ -188,11 +193,17 @@ const lora = systems[0];
     .walker { bottom: 13px; height: 60px; }
     .fact { margin: 8px 16px 0; }
     .fact b { font-size: 18px; }
-    .said { min-height: 1.5em; margin: 0 16px 9px; font-size: 14px; }
+    /* 留兩行的位置：一句話變長變短，林子不要跟著跳 */
+    .said { min-height: 3.1em; margin: 0 16px 6px; font-size: 14px; }
     .chart { width: auto; padding: 14px 16px 16px; border-width: 1.5px 0 0; outline: 0; box-shadow: none; }
     .limit { height: 190px; }
     table { font-size: 14px; }
-    .bar { display: none; }
+    /* 要看的是「用到幾成」，不用橫捲就要在畫面裡 */
+    .systems :is(th, td) { padding-right: 8px; }
+    .systems :is(th, td):last-child { padding-right: 0; }
+    .systems .extra { display: none; }
+    .systems small { display: block; margin: 0; font-size: 13px; }
+    .bar { width: 34px; margin-right: 4px; }
   }
   @media (prefers-reduced-motion: reduce) { .hint svg { animation: none; } }
 </style>
@@ -201,10 +212,18 @@ const lora = systems[0];
   /* 底下是疊出來的針和字，布條改掛在林子上緣 */
   .rf-stage > #rf-finish { top: 58px; bottom: auto; }
   #rf-finish canvas { height: 190px; margin-top: -34px; }
+  /* 要斷行就斷在標點後面 */
+  #rf-finish .rf-key { word-break: keep-all; }
+  /* 接著玩就收起來，不要擋住正在掉的那條橘線，只留下一課的門 */
+  .rf-stage > #rf-finish.is-tucked { display: block; top: 40px; width: max-content; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
+  #rf-finish.is-tucked :is(.line, .tuck) { display: none; }
+  /* 不能用 display: none：布條還在飄，量到零寬會出錯。推到畫面外它自己會停 */
+  #rf-finish.is-tucked canvas { position: absolute; left: -9999px; }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-stage > .rf-map, .rf-stage > #rf-finish { grid-column: 1; }
-    .rf-stage > #rf-finish { grid-row: 2; align-self: start; top: 0; margin-top: 40px; }
+    .rf-stage > #rf-finish { grid-row: 2; place-self: start stretch; top: 0; margin-top: 40px; }
     #rf-finish canvas { height: 168px; margin-top: -30px; }
+    .rf-stage > #rf-finish.is-tucked { top: 0; justify-self: end; margin: 34px 8px 0; }
   }
 </style>
 

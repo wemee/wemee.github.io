@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dbToLinear } from '../radio';
-import { bitrate, chips, COLS, createReceiver, FIRST_NOISE, gainDb, hearSentence, limitBps, loudness, MESSAGE, NEEDS, peak, pile, RADIO_LOSS_DB, shrink, START, straight, spectrum, symbolMs, TREES_DB_PER_M, snrFromMargin, valueOf, wordAt, WORDS, type Heard } from './shannon';
+import { beyondLimit, bitrate, chips, COLS, createReceiver, FIRST_NOISE, gainDb, hearSentence, limitBps, loudness, MESSAGE, NEEDS, peak, pile, RADIO_LOSS_DB, shrink, START, straight, spectrum, symbolMs, TREES_DB_PER_M, snrFromMargin, versusNoise, valueOf, wordAt, WORDS, type Heard } from './shannon';
 import { PLACES } from '../map/places';
 import { link } from '../map/sight';
 
@@ -79,5 +79,20 @@ describe('這一課的安排', () => {
     for (const sf of SFS) expect(bitrate(sf)).toBeLessThan(limitBps(NEEDS[sf]) * 0.25);
     expect(limitBps(-17.5)).toBeCloseTo(250_000 * Math.log2(1 + dbToLinear(-17.5)), 6);
     expect(chips(12)).toBe(4096);
+  });
+
+  it('站在 225 公尺用最快的檔，講得比極限還快；慢一檔就在線的這一邊', () => {
+    expect(beyondLimit(7, atStart)).toBe(true);
+    expect(Math.round(bitrate(7))).toBe(10_938);
+    expect(limitBps(atStart)).toBeLessThan(7600);
+    for (const sf of [8, 9, 10, 11, 12]) expect(beyondLimit(sf, atStart)).toBe(false);
+    for (const sf of SFS) expect(beyondLimit(sf, NEEDS[sf])).toBe(false);
+  });
+
+  it('訊號和雜訊比大小，兩邊都講得通', () => {
+    expect(versusNoise(atStart)).toBe('訊號只有雜訊的 1/48');
+    expect(versusNoise(-1)).toBe('訊號只有雜訊的 8 成');
+    expect(versusNoise(0)).toBe('訊號和雜訊一樣大');
+    expect(versusNoise(2.6)).toBe('訊號是雜訊的 1.8 倍');
   });
 });

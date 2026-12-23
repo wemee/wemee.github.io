@@ -34,6 +34,17 @@ export const RADIO_LOSS_DB = 2.5;
 /** 4/5 編碼之後每秒幾個位元 */
 export const bitrate = (sf: number, bandwidth = BANDWIDTH): number => ((sf * bandwidth) / 2 ** sf) * 0.8;
 export const limitBps = (snrDb: number, bandwidth = BANDWIDTH): number => shannonCapacity(bandwidth, dbToLinear(snrDb));
+/** 講得比夏農極限還快：不是收音機不好，是誰來都聽不懂 */
+export const beyondLimit = (sf: number, snrDb: number): boolean => bitrate(sf) > limitBps(snrDb);
+
+/** 訊號和雜訊比起來多大。走到林子邊的時候訊號比較大，那時不能說「只有」 */
+export function versusNoise(snrDb: number): string {
+  const times = dbToLinear(snrDb);
+  if (times >= 1.05) return `訊號是雜訊的 ${times.toFixed(1)} 倍`;
+  if (times > 0.95) return '訊號和雜訊一樣大';
+  if (times > 0.55) return `訊號只有雜訊的 ${Math.round(times * 10)} 成`;
+  return `訊號只有雜訊的 1/${Math.round(1 / times)}`;
+}
 
 /** 回音壁到沙沙林的林子邊，SNR 有多少（餘裕換成 SNR）。樹是另外扣的 */
 export const snrFromMargin = (marginDb: number): number => marginDb + getRadioPreset('lora-longfast').budget.sensitivityDbm - noiseFloorDbm(BANDWIDTH, 6);

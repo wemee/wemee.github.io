@@ -6,7 +6,7 @@
 import { halo, INK, MAP_FONT } from '@/lib/rf/map/basemap';
 import { SIGNAL } from '@/lib/rf/map/waves';
 import { clamp, ease } from '@/lib/kit/juice';
-import { bitrate, COLS, limitBps, MESSAGE } from './shannon';
+import { beyondLimit, bitrate, COLS, limitBps, MESSAGE } from './shannon';
 
 export interface Strip {
   /** 64 欄的能量與「像訊號」的程度 0～1 */
@@ -412,7 +412,7 @@ export const chartAt = (c: Chart, x: number, y: number): { snr: number; bps: num
   bps: c.bps[0] * (c.bps[1] / c.bps[0]) ** ((c.height - c.pad.bottom - y) / (c.height - c.pad.top - c.pad.bottom)),
 });
 
-/** 像地圖上的海岸線：線這邊有路，線那邊沒有人去過，也不會有人去得了 */
+/** 像地圖上的海岸線：線這邊有路，線那邊講再多也沒有人聽得懂。你試過的話，叉叉會落在那邊，畫成紅的 */
 export function drawLimit(ctx: CanvasRenderingContext2D, c: Chart, tries: Try[], options: { bump?: { snr: number; push: number }; big?: boolean } = {}): void {
   const { width, height, pad } = c;
   const { bump, big = false } = options;
@@ -488,7 +488,7 @@ export function drawLimit(ctx: CanvasRenderingContext2D, c: Chart, tries: Try[],
       ctx.fill();
       ctx.stroke();
     } else {
-      for (const [color, w] of [[PAPER, 5], [INK, 2.4]] as const) {
+      for (const [color, w] of [[PAPER, 5], [beyondLimit(t.sf, t.snr) ? RED : INK, 2.4]] as const) {
         ctx.strokeStyle = color;
         ctx.lineWidth = w;
         ctx.beginPath();

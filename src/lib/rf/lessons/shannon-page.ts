@@ -7,14 +7,15 @@ import { mountRadio } from '@/components/rf/radio';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
-import { clamp, damp, ease, lerp, reducedMotion } from '@/lib/kit/juice';
+import { clamp, damp, reducedMotion } from '@/lib/kit/juice';
 import { createLoop } from '@/lib/kit/loop';
 import { sound } from '@/lib/kit/sound';
 import { createAir } from '@/lib/rf/map/air';
 import { PLACES } from '@/lib/rf/map/places';
 import { link } from '@/lib/rf/map/sight';
 import { trek } from '@/lib/rf/map/trek';
-import { BANDWIDTH, bitrate, chips, COLS, createReceiver, FIRST_NOISE, leanOf, loudness, MESSAGE, NEEDS, peak, pile, type Heard, type Row, SF_MAX, SF_MIN, shrink, snrFromMargin, spectrum, START, straight, symbolMs, TREES_DB_PER_M, wordAt } from './shannon';
+import { BANDWIDTH, beyondLimit, bitrate, chips, COLS, createReceiver, FIRST_NOISE, leanOf, limitBps, loudness, MESSAGE, NEEDS, peak, pile, type Heard, type Row, SF_MAX, SF_MIN, shrink, snrFromMargin, spectrum, START, straight, symbolMs, TREES_DB_PER_M, versusNoise, wordAt } from './shannon';
+import { LEAN, pullTo, SHOW, showsLine, showTilt } from './shannon-pull';
 import { drawChannel, drawForest, drawLimit, drawSection, drawWalk, drawWords, growTrees, rise, walkDepth, walkX, WALK_MAX, type Caught, type ForestLayout, type Strip, type Trees, type Try } from './shannon-view';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -68,7 +69,7 @@ const tries: Try[] = [];
 const heats = new WeakMap<Heard, { rows: number; key: string; cols: Float32Array }>();
 
 /** 怎麼聽：1 是剛好對準 */
-let tilt = 0.25;
+let tilt = LEAN;
 let slide = 0;
 let locked = false;
 let everLocked = false;
@@ -117,6 +118,7 @@ function land({ row }: Line) {
   if (symbol.place === MESSAGE.length - 1 && caught.every(Boolean) && touched) judge(symbol);
 }
 
+const bits = (n: number) => Math.round(n).toLocaleString('en-US');
 const heardText = () => caught.map((c) => c?.word ?? '⋯').join('');
 
 function judge(symbol: Heard) {
@@ -127,7 +129,8 @@ function judge(symbol: Heard) {
   showLimit();
   streak = wrong ? 0 : streak + 1;
   if (wrong) {
-    say(`聽成「${heardText()}」。${symbol.sf < SF_MAX ? '叫他講慢一點。' : '已經是最慢了，再往外走幾步。'}`, true);
+    if (beyondLimit(symbol.sf, snr)) say(`這裡每秒最多 ${bits(limitBps(snr))} 個位元，他講了 ${bits(bitrate(symbol.sf))} 個。比極限還快，誰來都聽不懂。`, true);
+    else say(`聽成「${heardText()}」。${symbol.sf < SF_MAX ? '叫他講慢一點。' : '已經是最慢了，再往外走幾步。'}`, true);
     return;
   }
   if (depth < DEEP) {
@@ -140,20 +143,23 @@ function judge(symbol: Heard) {
   }
   deepest = Math.max(deepest, depth);
   trek.keep('sf', symbol.sf);
-  if (!solved) cheer();
-  solved = true;
-  const line = `一個字講 ${symbolMs(symbol.sf).toFixed(1)} 毫秒，一個字都沒錯。`;
-  finish('shannon', line);
+  if (!solved) {
+    solved = true;
+    cheer();
+    finish('shannon', `一個字講 ${symbolMs(symbol.sf).toFixed(1)} 毫秒，一個字都沒錯。`);
+  }
   say(deepest >= START + 5 ? `最深在 ${deepest} 公尺聽到整句。還能再進去嗎？` : '聽到了。要是走得更裡面呢？', true);
 }
 
 /** 整句念一次，念到哪個字哪個字跳一下 */
 function cheer() {
+  cheered = performance.now();
   sound.chord(['D4', 'A4', 'D5', 'F#5'], { strum: 0.05, gain: 0.16, type: 'triangle', release: 1.2 });
   const spoken = MESSAGE.flatMap((_, i) => (SOUNDS[i] ? [i] : []));
   window.setTimeout(() => air.speak('wo3 zai4 zhe4 li3 , wo3 mei2 shi4', { pitch: 104, onWord: (i) => (hop[spoken[i]] = 1) }), 500);
 }
 const hop = new Float32Array(MESSAGE.length);
+let cheered = 0;
 
 /** 從頭聽：換速度或走動之後，天上還沒落地的舊字不算數 */
 function again() {
@@ -198,10 +204,11 @@ function unlock() {
 
 let raw = tilt;
 let dragging = false;
-function pull(to: number) {
-  raw = clamp(to, -0.6, 2.2);
-  const near = Math.abs(raw - 1);
-  if (near < (locked ? 0.2 : 0.11)) lock();
+/** first：這一拖開始的時候還沒拉直過 */
+function pull(to: number, first: boolean) {
+  const next = pullTo({ raw, locked }, to, first);
+  raw = next.raw;
+  if (next.locked) lock();
   else unlock();
   if (!locked) shear(raw);
   if (still) settle();
@@ -337,26 +344,25 @@ let shown = 0;
 /** 自己拉過去，橘色冒出來三秒，又滑掉 */
 function show(dt: number) {
   shown += dt;
-  const t = shown % 10.6;
-  const path: [number, number, number, number][] = [[0, 1.9, 0.25, 1], [5.3, 6.7, 1, 1.7], [6.9, 8, 1.7, 0.25]];
-  const leg = path.findLast(([from]) => t >= from)!;
-  const to = lerp(leg[2], leg[3], ease.inOutCubic(clamp((t - leg[0]) / (leg[1] - leg[0]), 0, 1)));
-  $('#hint').classList.toggle('is-away', t > 1.4 && t < 5.5);
-  if (t > 1.9 && t < 5.3) lock();
+  const t = shown % SHOW.every;
+  $('#hint').classList.toggle('is-away', t > SHOW.straight - 0.5 && t < SHOW.slip + 0.2);
+  if (showsLine(t)) lock();
   else {
     if (locked) caught = MESSAGE.map(() => null);
     unlock();
-    shear(to);
+    shear(showTilt(t));
   }
 }
 
-/** 第一次碰到控制項 */
+/** 每次碰到控制項 */
 function touch(by: 'ear' | 'other') {
+  // 解開之後接著玩：布條讓開，林子和旋鈕留在同一屏。剛掛上去的那一下不算
+  if (solved && performance.now() - cheered > 1500) $('#rf-finish').classList.add('is-tucked');
   if (touched) return;
   touched = true;
   receiver.dice = [...FIRST_NOISE];
   $('#hint').classList.remove('is-away');
-  raw = tilt;
+  raw = locked ? 1 : tilt;
   // 已經是直的，或是先去轉旋鈕、走路的人：直接幫他拉直
   if (locked || by === 'other') {
     everLocked = true;
@@ -369,20 +375,27 @@ function touch(by: 'ear' | 'other') {
 
 const ear = $('#ear');
 ear.addEventListener('pointerdown', (e) => {
-  if (e.button) return;
-  touch('ear');
-  dragging = true;
-  raw = locked ? 1 : tilt;
-  let last = e.clientX;
+  if (e.button || !e.isPrimary) return;
+  const first = !everLocked;
+  const from = { x: e.clientX, y: e.clientY };
+  let last = 0;
   const abort = new AbortController();
   const { signal } = abort;
   ear.setPointerCapture(e.pointerId);
   ear.classList.add('is-held');
-  const far = DOCK.matches ? 230 : 330;
-  // 上下滑交給瀏覽器捲頁（touch-action: pan-y），左右才是拉
+  const far = DOCK.matches ? 210 : 290;
+  // 上下滑交給瀏覽器捲頁（touch-action: pan-y），左右才是拉。確定是橫著拖才算下手，捲頁滑過去的不算
   ear.addEventListener('pointermove', (m) => {
     if (m.pointerId !== e.pointerId) return;
-    pull(raw - (m.clientX - last) / far);
+    if (!dragging) {
+      const across = Math.abs(m.clientX - from.x);
+      if (across < 5 || across < Math.abs(m.clientY - from.y)) return;
+      touch('ear');
+      dragging = true;
+      raw = locked ? 1 : tilt;
+      last = from.x;
+    }
+    pull(raw - (m.clientX - last) / far, first);
     last = m.clientX;
   }, { signal });
   for (const type of ['pointerup', 'pointercancel'] as const) {
@@ -398,8 +411,11 @@ ear.addEventListener('keydown', (e) => {
   const d = { ArrowLeft: 0.05, ArrowRight: -0.05 }[e.key];
   if (!d) return;
   e.preventDefault();
+  // 按著不放拉到直了就停，不要又衝過去
+  if (e.repeat && locked) return;
+  const first = !everLocked;
   touch('ear');
-  pull((locked ? 1 : tilt) + d * (e.shiftKey ? 4 : locked ? 5 : 1));
+  pull((locked ? 1 : tilt) + d * (e.shiftKey ? 4 : locked ? 5 : 1), first);
 });
 
 const radio = mountRadio($('#radio'), {
@@ -476,7 +492,7 @@ function say(text: string, aloud = false) {
 }
 function tell() {
   const snr = snrAt(depth);
-  $('#snr').textContent = `訊號只有雜訊的 ${snr < 0 ? `1/${Math.round(10 ** (-snr / 10))}` : (10 ** (snr / 10)).toFixed(1)}`;
+  $('#snr').textContent = versusNoise(snr);
   $('#snr').previousElementSibling!.textContent = `${depth} 公尺`;
   const some = caught.some(Boolean);
   radio.say(!locked ? '沙沙沙沙……' : some ? `「${heardText()}」` : '……');
@@ -507,6 +523,10 @@ function showLimit() {
   if (!width || !tries.length) return;
   chartView.clear();
   drawLimit(chartView.ctx, { width, height, snr: [-27, 9], bps: [160, 200_000], pad: { left: 1, right: 1, top: 1, bottom: 1 } }, tries);
+  const over = tries.filter((t) => beyondLimit(t.sf, t.snr)).length;
+  const right = tries.filter((t) => t.ok).length;
+  board.classList.toggle('is-over', over > 0);
+  chart.setAttribute('aria-label', `橫軸是訊號比雜訊，縱軸是每秒幾個位元，黑線是夏農極限。你試過 ${tries.length} 句，聽懂 ${right} 句${over ? `；有 ${over} 句講得比極限還快，落在黑線另一邊` : '，都在黑線底下'}。`);
 }
 /** 直排時第一屏已經滿了，圖放到無線電下面，才不會把林子擠矮 */
 function placeChart() {
@@ -545,11 +565,11 @@ debug({
   },
   tune: (v: number) => radio.turnTo(v, 0),
   walk: (m: number) => (touch('other'), walkTo(m, true)),
-  straighten: () => (touch('ear'), pull(1)),
+  straighten: () => (touch('ear'), pull(1, true)),
   skip: (seconds: number) => loop.step(Math.round(seconds * 60)),
   win() {
     touch('ear');
-    pull(1);
+    pull(1, true);
     radio.turnTo(11, 0);
     loop.step(60 * 18);
   },

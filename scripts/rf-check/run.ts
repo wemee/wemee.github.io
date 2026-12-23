@@ -27,7 +27,7 @@ import { MultipathScene } from '@/lib/rf/MultipathScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
 import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, simulate } from '@/lib/rf/MeshSim';
 import { hears, PEOPLE, relay, topologyOf } from '@/lib/rf/lessons/mesh';
-import { hearSentence, MESSAGE, NEEDS } from '@/lib/rf/lessons/shannon';
+import { beyondLimit, bitrate, hearSentence, limitBps, MESSAGE, NEEDS, snrFromMargin, START, TREES_DB_PER_M } from '@/lib/rf/lessons/shannon';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 
@@ -266,6 +266,14 @@ function check(label: string, ok: boolean, detail: string) {
   const right = (sf: number, snr: number) => Array.from({ length: 12 }, (_, i) => hearSentence(sf, snr, 31 + i * 97)).filter((w) => w.every((x, i) => x === MESSAGE[i])).length;
   check('SF11 reads the sentence at its threshold', right(11, NEEDS[11] + 1) >= 9, `${right(11, NEEDS[11] + 1)}/12 sentences`);
   check('SF7 hears nothing at the same place', right(7, NEEDS[11] + 1) === 0, `${right(7, NEEDS[11] + 1)}/12 sentences`);
+  // 玩得到的那個叉：站在開頭的位置轉到最快，速率就越過夏農極限；也只有這種時候可以說「誰來都聽不懂」
+  const here = snrFromMargin(link(PLACES.cliff, PLACES.forest).marginDb) - START * TREES_DB_PER_M;
+  check('SF7 at the start is faster than the limit', beyondLimit(7, here) && !beyondLimit(8, here), `${f(bitrate(7), 0)} vs C = ${f(limitBps(here), 0)} bps`);
+  for (const sf of [7, 8, 9]) {
+    // 剛好越過極限的地方，這種收音機一句也聽不對
+    const edge = 10 * Math.log10(2 ** (bitrate(sf) / 250_000) - 1);
+    check(`SF${sf} past the limit never reads a sentence`, right(sf, edge) === 0, `SNR ${f(edge, 1)} dB: ${right(sf, edge)}/12`);
+  }
 }
 
 // ─────────────────────────────── mesh
