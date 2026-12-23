@@ -137,7 +137,8 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
   - **攤開**：面板浮在地圖兩側。左欄 288–336 寬、右邊跟著內容，中間留給地圖。左欄放不下的往下掉出桌子（手機就是這樣放的）。
   - **直排**：圖名 → 地圖 → 你放在 left、right 的東西 → 路線條。手機是這種，1200 以下的直式畫面（平板）也是。要寫直排的樣式，條件整串照抄，不要只寫 `max-width: 859px`：
     `@media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) { … }`
-- 後來才冒出來的東西（紀錄、提示）要疊在地圖上就給 `grid-row: 2; align-self: end`，不要讓它自己排，不然會多占一列。
+- 後來才冒出來的東西（紀錄、提示）要疊在地圖上就給 `grid-row: 2; align-self: end`，不要讓它自己排，不然會多占一列。它不算面板，人走得到它底下，要自己讓開（首頁 `home.ts` 的 `stepAside`）。
+- 直排時布條面板疊在地圖下緣（約 130 高，布條再高出 60），地圖和旋鈕都不會動。接著玩或按叉叉就收到左下角，只剩「下一課」那顆鍵。地圖下緣不要放非看不可的東西。
 
 ### 第一屏放得下多少
 
@@ -152,7 +153,7 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
 | `Phone` | 57 | `font-size` × 25.5（預設 16px 是 408；13px 是 332） |
 | `Radio` 只有旋鈕 | 191 | 374（含天線） |
 | `Radio` 加 `push` | 199 | 437（含天線） |
-| `Radio` 加 `channels` | 再多 55 | 再多 56 |
+| `Radio` 加 `channels` | 再多 55 | 再多 56；觸控螢幕排成 3×2，約再多 100，整支會自己縮小一點 |
 | `Margin` | 不顯示 | 86，圖例每項多 25 |
 
 左右欄每兩樣之間再加 18 的空隙。
@@ -164,7 +165,7 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
 
 放在 `left`、`right` 的每一塊都算面板，不用標記；放在別處但會蓋住地圖的加 `data-over`。地圖會自己：
 
-- 挑一塊空地，讓 `see` 裡的點都看得到。面板後來才出現（布條）或變大，蓋到人的話鏡頭會讓開。
+- 挑一塊空地，讓 `see` 裡的點都看得到。面板後來才出現（布條）或變大，蓋到人的話鏡頭會讓開，面板收掉再回來。
 - 擋住拖曳的人：面板像牆，走不進底下，也走不出圖外。`limit` 在這之後才算，優先於牆。
 - 把會被切到的地名換一邊印，兩邊都放不下就不印；人身上的標籤也會換邊。
 
@@ -216,12 +217,14 @@ walk.hoursTo(p); walk.pathTo(p);
 ## 零件
 
 - **Radio**：`mountRadio(el, { min, max, value, step, turns, show, onTune, onChannel, onPush })` → `.value`、`.turnTo()`、`.say(字, 念的)`、`.meter(0~1)`、`.hearing(true)`（螢幕變橘）、`.channel(i)`。`<Radio push="按住發送">` 會多一顆發話鍵。天線的高度算在它自己裡面，上面直接放 Margin 就好，不用留空隙。`style="--body: #d9d4c3"` 換機身顏色。靜音鈕內建。
-- **Phone**：`mountPhone(el)` → `.signal(marginDb)`、`.message('sending' | 'failed' | 'sent')`、`.reply('…')`、`.text('…')`。大小用 `font-size` 調。格數是我們自己訂的（`signalBars`），真的手機每家不一樣，頁面上不要講成標準。直排時會自動躺平成一條。
+  - `turns` 是從頭轉到尾幾圈，預設 2。整數圈的頭和尾指針在**同一個角度**，看起來像沒動過。連續的量（頻率、角度）用預設，轉起來才細；格數少的（SF7～SF12 這種十格以內）給 `turns: 0.75`，指針從左下轉到右下，一格一個位置。
+  - `step` 只管喀一聲和方向鍵走多遠。用手轉的時候 `value` 是連續的，要整數就自己 `Math.round`。
+- **Phone**：`mountPhone(el)` → `.signal(marginDb)`、`.message('sending' | 'failed' | 'sent')`、`.reply('…')`、`.text('…')`。大小用 `font-size` 調。格數是我們自己訂的（`signalBars`），真的手機每家不一樣，頁面上不要講成標準。沒有訊號（0 格）卻 `message('sent')`，左上角會自己換成「有人接力」、不畫格子，不用另外處理。直排時會自動躺平成一條。
 - **Profile**：`mountProfile(el, { from, to, fresnel, level })` → `.show(sight, 選項)`。山高一千公尺、橄欖球只有二十公尺胖，要看清楚就開 `level`，它把視線拉平，只看上下幾十公尺。和手機、無線電一起放時給 `height="96px"`。
 - **Margin**：指北針、比例尺、圖例。`onView: (view) => setScale(el, view.scale)`（`margin.ts`）。
 - **Fold**：地圖背面的一摺。`<Fold title="…">`，`wide` 給表格。
 - **Adjoining**：接圖表，放相關連結。舊頁面的延伸連結都要留著（清單在 `src/lib/math/mathSections.ts`）。
-- **finish(slug, 一句話?)**：綁布條、存進度、亮出下一課。達成就叫，重複叫沒關係。達成之後還是要能繼續玩。
+- **finish(slug, 一句話?)**：綁布條、存進度、亮出下一課。達成就叫，重複叫沒關係（直排時收起來了就不會再彈出來）。達成之後還是要能繼續玩。
 - **聲音**：`createAir()`（`src/lib/rf/map/air.ts`）有 `hiss`、`speak`（咕噥的人聲）、`over`、`arrived`、`lost`。其他用 kit 的 `sound`。`map.untouched` 的時候不要出聲。
 - 按鈕用 `class="rf-key"`，次要的 `rf-key line`。面板用 `rf-board`。
 
