@@ -1,5 +1,6 @@
 /** 疊在土上面的小東西：蟋蟀、路線、水花、土粒。都畫在 2D canvas 上。 */
 
+import { dx, dy, type Dir } from './maze';
 import type { SoilInfo } from './soils';
 
 type Ctx = CanvasRenderingContext2D;
@@ -137,6 +138,26 @@ export function drawExit(g: Ctx, { x, y, cell }: Spot, now: number, { chalk, sha
   g.lineTo(x + r * 0.45, y);
   g.lineTo(x + r * 0.05, y + r * 0.4);
   g.stroke();
+}
+
+/** 岔路口往 d 的箭頭，畫在蟋蟀身體外面。還沒選的往前一頂一頂，選好的站定 */
+export function drawTurn(g: Ctx, { x, y, cell }: Spot, d: Dir, now: number, { chalk, shade }: Lines, sure: boolean) {
+  const r = Math.max(cell * 0.24, 4.5);
+  const push = Math.max(cell * 1.2, 20) + (sure ? 0 : Math.sin(now * 9) * r * 0.25);
+  g.save();
+  g.translate(x, y);
+  g.rotate(Math.atan2(dy(d), dx(d)));
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(push - r * 0.5, -r);
+  g.lineTo(push + r * 0.5, 0);
+  g.lineTo(push - r * 0.5, r);
+  for (const [color, w] of [[shade, 1.15], [chalk, 0.6]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = r * w;
+    g.stroke();
+  }
+  g.restore();
 }
 
 /** 指著的那一格旁邊的牌子，不會跑出迷宮外 */

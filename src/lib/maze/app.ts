@@ -1,5 +1,5 @@
 /** 迷宮頁的總管：版面、鏡頭、手指、時間表，還有三種玩法（倒水、跑給水追、猜是誰挖的）。 */
-import { clamp, createKeys, createLoop, createParticles, createRng, damp, debug, ease, lerp, mountMuteButton, onGesture, reducedMotion, share, type Direction } from '@/lib/kit';
+import { clamp, createKeys, createLoop, createParticles, createRng, damp, debug, ease, lerp, mountMuteButton, onDrag, reducedMotion, share } from '@/lib/kit';
 import { carve, type Carved } from './carve';
 import { BURROWS, Chase, tempoFor } from './chase';
 import { AVERAGE, CREW, digger, moodAverage, type Digger } from './crew';
@@ -11,11 +11,11 @@ import { Plot, deepest } from './plot';
 import { QUIZ_SIZE, TWINS, makeQuiz, type Question } from './quiz';
 import { SOILS, wetColor } from './soils';
 import { noises } from './sounds';
-import { drawCricket, drawExit, drawPath, drawTag } from './sprites';
+import { drawCricket, drawExit, drawPath, drawTag, drawTurn } from './sprites';
+import { createSwipe } from './swipe';
 
 const $ = <T extends HTMLElement = HTMLElement>(q: string, root: ParentNode = document) => root.querySelector<T>(q)!;
 const $$ = <T extends HTMLElement = HTMLElement>(q: string, root: ParentNode = document) => [...root.querySelectorAll<T>(q)];
-const DIRECTIONS: Record<Direction, Dir> = { up: N, right: E, down: S, left: W };
 const HOME: Camera = { s: 1, x: 0, y: 0 };
 
 interface Box { x: number; y: number; size: number }
@@ -140,8 +140,15 @@ export function mountMaze() {
   };
 
   const toTop = () => scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+  /** 換玩法時手機的迷宮會縮放，鏡頭要跟上 */
+  const refit = () => {
+    const { size } = bigBox;
+    measureBoxes();
+    if (Math.abs(bigBox.size - size) > 1) fly();
+  };
 
   // ── 整片地的時間表：挖 → 倒水 → 休息 → 換個地方倒 → 重挖 ──
+  let newest = 0.5;
   let phase: 'dig' | 'wait' | 'flow' | 'rest' = 'dig';
   let clock = 0;
   let pours = 0;
@@ -152,7 +159,7 @@ export function mountMaze() {
   const digLand = (ahead = 0) => {
     for (const lot of lots) {
       const seconds = lot.crew.id === 'aldous' ? 5 : 2.6 + Math.random() * 1.2;
-      lot.plot.start(landSize, now, still ? {} : { seconds, ahead });
+      lot.plot.start(landSize, now, still ? { newest } : { newest, seconds, ahead });
     }
     phase = 'dig';
     clock = 0;
@@ -173,6 +180,21 @@ export function mountMaze() {
     pours++;
   };
 
+  /**
+   * 回到十塊地：走近時換過大小、跑過、從別處倒過水的，全部恢復成一樣大、從同一格倒好，
+   * 顏色和步數才比得起來。還沒倒過水就只補大小，接下來會十塊一起倒。
+   */
+  const restore = () => {
+    const wet = phase === 'flow' || phase === 'rest';
+    for (const { plot } of lots) {
+      const resized = plot.size !== landSize;
+      if (resized) plot.start(landSize, now, { newest });
+      if (!wet) continue;
+      if (plot.digging) plot.finish(now);
+      if (plot.flow?.source !== cellAt(landSize, source)) plot.pour(cellAt(landSize, source), { instant: still || resized });
+    }
+  };
+
   const tickLand = () => {
     if (phase === 'dig' && lots.every((l) => !l.plot.digging)) (phase = 'wait'), (clock = 0);
     else if (phase === 'wait' && clock > 0.35) pourLand({ fx: 0, fy: 0 });
@@ -190,6 +212,7 @@ export function mountMaze() {
     for (const panel of $$('[data-panel]')) panel.hidden = panel.dataset.panel !== next;
     chase = null;
     keys.enabled = next === 'run';
+    delete yard.dataset.racing;
   };
   const title = (name: string, line: string) => {
     $('#near-name').textContent = name;
@@ -215,7 +238,14 @@ export function mountMaze() {
     }
     measureBoxes();
     fly();
-    for (const b of $$<HTMLButtonElement>('#mini button')) b.setAttribute('aria-current', String(currentLot()?.crew.id === b.dataset.id));
+    // 手機的小地圖和大小排在下面，換了地要看得到迷宮
+    if (big.getBoundingClientRect().top < 0) toTop();
+    const mini = $('#mini');
+    for (const b of $$<HTMLButtonElement>('button', mini)) {
+      const here = currentLot()?.crew.id === b.dataset.id;
+      b.setAttribute('aria-current', String(here));
+      if (here) mini.scrollTo({ left: b.offsetLeft - (mini.clientWidth - b.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+    }
   };
 
   const showCard = (lot: Lot) => {
@@ -237,10 +267,7 @@ export function mountMaze() {
     current = null;
     near.hidden = true;
     yard.dataset.view = 'land';
-    if (lot && (lot.plot.size !== landSize || !lot.plot.flow)) {
-      lot.plot.start(landSize, now);
-      if (lots.some((l) => l !== lot && l.plot.flow)) lot.plot.pour(cellAt(landSize, source), { instant: still });
-    }
+    restore();
     mystery.plot.dry();
     measureBoxes();
     const scrolled = scrollY;
@@ -250,10 +277,14 @@ export function mountMaze() {
     fly();
   };
 
-  // 走近是一筆瀏覽紀錄，手機的返回鍵才回得到十塊地
+  // 走近是一筆瀏覽紀錄，手機的返回鍵才回得到十塊地。
+  // state.maze 只有從十塊地走進來的才有，意思是「上一筆就是十塊地」；直接開帶 # 的網址沒有，不能靠 history.back()
+  const goNear = (hash = location.pathname + location.search) => {
+    if (current) history.replaceState(history.state, '', hash);
+    else history.pushState({ maze: true }, '', hash);
+  };
   const enter = (id: DiggerId) => {
-    const push = !current;
-    history[push ? 'pushState' : 'replaceState']({ maze: true }, '', `#${id}`);
+    goNear(`#${id}`);
     showCard(lotOf(id));
   };
   const goBack = () => {
@@ -306,9 +337,10 @@ export function mountMaze() {
     for (const b of $$('[data-size]')) b.setAttribute('aria-pressed', String(Number(b.dataset.size) === n));
     const t = plot.digging ? null : measure(plot.maze);
     $('#facts').textContent =
-      (t ? `這一座：${Math.round(t.deadEnds * 100)}% 是死路，最長的路 ${t.longest} 步。` : '正在挖。') +
+      `眼前這一座 ${n}×${n}，` +
+      (t ? `${Math.round(t.deadEnds * 100)}% 是死路，最長的路 ${t.longest} 步。` : '正在挖。') +
       `共 ${(n * n).toLocaleString('en-US')} 格，一格 ${(bigBox.size / n).toFixed(bigBox.size / n < 10 ? 1 : 0)}px。` +
-      `我放慢給你看的，電腦自己挖只要 ${plot.milliseconds < 0.1 ? '不到 0.1' : plot.milliseconds.toFixed(1)} 毫秒。`;
+      `我放慢給你看的，電腦自己挖${plot.milliseconds < 0.1 ? '不到 0.1' : `只要 ${plot.milliseconds.toFixed(1)}`} 毫秒。`;
   };
   /** 挖完要不要自動倒水 */
   let thenPour = false;
@@ -321,7 +353,6 @@ export function mountMaze() {
     clock = 0;
     showFacts();
   };
-  let newest = 0.5;
 
   $('#size').addEventListener('input', (e) => redig(Number((e.target as HTMLInputElement).value), { fast: true }));
   for (const b of $$('[data-size]')) b.addEventListener('click', () => redig(Number(b.dataset.size)));
@@ -390,9 +421,10 @@ export function mountMaze() {
     lastLevel = level;
     ready = false;
     ending = 0;
+    yard.dataset.racing = '';
     say(matchMedia('(pointer: coarse)').matches
-      ? '你是洞裡那隻蟋蟀，出口在右下角。<b>往想去的方向滑一下</b>，牠會自己跑到下一個岔路。'
-      : '你是洞裡那隻蟋蟀，出口在右下角。<b>方向鍵選路</b>，牠會自己跑到下一個岔路。');
+      ? '你是那隻蟋蟀，出口在右下角。<b>往想去的方向滑一下</b>，牠會跑到下一個岔路。'
+      : '你是那隻蟋蟀，出口在右下角。<b>方向鍵選路</b>，按一下，牠會跑到下一個岔路。');
     buttons('#run-acts', [['quit', '不跑了']]);
   };
   let lastLevel = 0;
@@ -405,6 +437,7 @@ export function mountMaze() {
     title(lot.crew.name, `${lot.crew.algorithm}，${lot.plot.size}×${lot.plot.size}`);
     showBurrows();
     startRun(lot, lot.plot.size, 5, false);
+    refit();
     big.focus({ preventScroll: true });
   };
   const runBurrow = (i: number) => {
@@ -425,17 +458,16 @@ export function mountMaze() {
   };
   const quitRun = () => {
     const lot = currentLot()!;
-    if (!campaign) history.replaceState({ maze: true }, '', `#${lot.crew.id}`);
+    goNear(`#${lot.crew.id}`);
     showCard(lot);
     pourAt(lot, 0);
   };
 
-  const keys = createKeys<Direction>(
-    { up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'] },
-    { press: (d) => steer(d) },
+  const keys = createKeys<`${Dir}`>(
+    { [N]: ['ArrowUp', 'KeyW'], [E]: ['ArrowRight', 'KeyD'], [S]: ['ArrowDown', 'KeyS'], [W]: ['ArrowLeft', 'KeyA'] },
+    { press: (d) => chase?.press(Number(d) as Dir), release: (d) => chase?.release(Number(d) as Dir) },
   );
   keys.enabled = false;
-  const steer = (d: Direction) => chase?.steer(DIRECTIONS[d]);
 
   const tickRun = (dt: number) => {
     const lot = currentLot();
@@ -456,10 +488,6 @@ export function mountMaze() {
     if (!chase) return;
     if (chase.state === 'ready') return;
     if (chase.state === 'running') {
-      for (const d of Object.keys(DIRECTIONS) as Direction[]) {
-        // 按住不放：到了岔路，按著的方向走得通就接著走
-        if (keys.held(d) && chase.stopped && plot.maze.cells[chase.at] & DIRECTIONS[d]) chase.steer(DIRECTIONS[d]);
-      }
       chase.step(dt);
       if (!chase.stopped) walk += dt * 34;
       if (chase.steps !== lastSteps) {
@@ -491,6 +519,7 @@ export function mountMaze() {
 
   const endRun = () => {
     const c = chase!;
+    delete yard.dataset.racing;
     const shortest = c.flow.dist[c.goal];
     ending = 0;
     if (c.state === 'escaped') {
@@ -577,7 +606,7 @@ export function mountMaze() {
     say('');
     round = -1;
     showMarks();
-    buttons('#quiz-acts', [['quiz', '再猜十題'], ['share', '分享'], ['back', '回去看十塊地']]);
+    buttons('#quiz-acts', [['quiz', '再猜十題'], ['share', '分享'], ['back', '回十塊地']]);
   };
 
   const shareResult = async () => {
@@ -598,7 +627,7 @@ export function mountMaze() {
     dig: () => redig(current!.plot.size),
     run: runHere,
     campaign: () => {
-      if (!current) history.pushState({ maze: true }, '');
+      goNear();
       drowned = 0;
       record = [];
       runBurrow(0);
@@ -612,7 +641,7 @@ export function mountMaze() {
     },
     quit: quitRun,
     quiz: () => {
-      if (!current) history.pushState({ maze: true }, '');
+      goNear();
       startQuiz();
     },
     ask: () => {
@@ -683,12 +712,16 @@ export function mountMaze() {
   yard.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current) goBack();
   });
-  onGesture(big, {
-    start: () => mode === 'run',
-    swipe: (d) => steer(d),
-    distance: 18,
-    continuous: true,
+  const swipe = createSwipe((d) => chase?.steer(d));
+  onDrag(near, {
+    start: ({ event }) => {
+      if (!('racing' in yard.dataset) || (event.target as Element).closest('button')) return false;
+      swipe.start(event.clientX, event.clientY);
+    },
+    move: ({ event }) => swipe.move(event.clientX, event.clientY),
   });
+  // onDrag 會關掉選字，但平常這裡的說明要能選；跑的時候由 CSS 關
+  near.style.userSelect = near.style.webkitUserSelect = '';
 
   // ── 一步與一幀 ──
   const update = (dt: number) => {
@@ -837,6 +870,9 @@ export function mountMaze() {
       y += Math.cos(ending * 2.3) * goal.cell * 0.08;
     } else if (chase.stopped) walk += 0.04;
     drawCricket(g, x, y, size, angle, walk, soil, { outline: true, belly: chase.state === 'drowned' });
+    // 停在岔路就把走得通的方向亮出來，等你選；先選好的畫在那個岔路上，才知道牠聽到了
+    if (chase.state === 'ready' || (chase.state === 'running' && chase.stopped)) for (const d of chase.choices) drawTurn(g, a, d, now, soil, false);
+    else if (chase.state === 'running' && chase.want && chase.planned >= 0) drawTurn(g, spot(field, chase.planned), chase.want, now, soil, true);
   };
 
   // ── 帳本：點欄名排序 ──

@@ -36,7 +36,7 @@ const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.m
     <div class="land" id="land">
       <header class="head">
         <h1><span data-carve>往迷宮</span><span data-carve>倒水</span></h1>
-        <p>同一塊地，十種挖法。<br />點一格倒水，點名字走近看。</p>
+        <p><span>同一塊地，十種挖法。</span>點一格倒水，點名字走近看。</p>
         <div class="scale" role="img" aria-label="顏色越深，離倒水的地方越遠">
           <span>離倒水的地方幾步</span>
           <div id="scale"></div>
@@ -70,6 +70,7 @@ const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.m
             <input type="range" id="newest" min="0" max="100" step="5" value="50" aria-label="每次挑哪一格接著挖" />
             <p aria-hidden="true"><span>隨便挑一格</span><output id="newest-text"></output><span>挑最新的</span></p>
           </div>
+          <p class="basis">{SAMPLE.count.toLocaleString('en-US')} 座 {SAMPLE.size}×{SAMPLE.size} 的平均，圓點是它，刻痕是另外九種</p>
           <dl class="rulers" id="rulers"></dl>
           <div class="acts">
             <button type="button" class="main" data-do="run">跑給水追</button>
@@ -105,26 +106,26 @@ const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.m
       </div>
     </div>
 
-    <div class="strip">
+    <div class="dock">
       <div class="games">
         <button type="button" data-do="campaign">跑給水追</button>
-        <button type="button" data-do="quiz">猜猜是誰挖的</button>
+        <button type="button" data-do="quiz">猜是誰挖的</button>
         <button type="button" data-do="again">全部重挖</button>
       </div>
-      <fieldset class="soils" id="soils">
-        <legend class="sr">換一種土</legend>
-        {SOILS.map((s, i) => (
-          <label title={s.name} style={`--top:${s.top};--drop:${s.wet}`}>
-            <input type="radio" name="soil" value={s.id} checked={i === 0} /><span class="sr">{s.name}</span>
-          </label>
-        ))}
-      </fieldset>
       <button type="button" class="mute" id="mute" aria-label="靜音">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" />
         </svg>
       </button>
     </div>
+    <fieldset class="soils" id="soils">
+      <legend class="sr">換一種土</legend>
+      {SOILS.map((s, i) => (
+        <label title={s.name} style={`--top:${s.top};--drop:${s.wet}`}>
+          <input type="radio" name="soil" value={s.id} checked={i === 0} /><span class="sr">{s.name}</span>
+        </label>
+      ))}
+    </fieldset>
     <canvas id="sprites" aria-hidden="true"></canvas>
   </div>
 
