@@ -93,7 +93,7 @@ cross-attention↔self-attention、遷移學習/CNN/正則化(CV↔pytorch)、�
 在 `labTracks.ts` 對應 track 的 `modules` 陣列加一筆 `{ id, title, icon, description, color }`，然後照上面新增課程。
 
 ### 新增一條軌道（例如 web / git / llm）
-在 `labTracks.ts` 的 `tracks` 加一筆，附上 `modules`。骨架（路由、卡片、麵包屑）全部複用，零新檔案。記得到 `src/components/Navbar.astro` 的 `lab` 下拉加連結。
+在 `labTracks.ts` 的 `tracks` 加一筆，附上 `modules`。骨架（路由、卡片、麵包屑）全部複用，零新檔案。再到 `src/data/works.ts` 加一筆（`area: 'lab'`），`/learn/`、搜尋、接著玩才會有它。
 
 ## 預覽圖產生流程（本機）
 

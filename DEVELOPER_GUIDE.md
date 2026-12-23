@@ -31,8 +31,8 @@ npm run preview
     - `/game/`：遊戲類頁面。
     - `/math/`：數學工具頁面。
     - `/tools/`：其他實用工具。
-- **`src/components/`**：可重用的 UI 組件 (如 `Navbar.astro`, `Footer.astro`)。
-- **`src/layouts/`**：頁面佈局模版 (如 `BaseLayout.astro`)，負責統一 `<head>` 與樣式引用。
+- **`src/components/`**：可重用的 UI 組件 (全站外殼在 `shell/`：`Bar.astro`, `Search.astro`, `Foot.astro`…)。
+- **`src/layouts/`**：頁面佈局模版 。`SiteShell.astro` 是全站薄外殼；`BaseLayout.astro` 是還沒翻新的舊頁面用的版本。
 - **`src/lib/`** (New)：純邏輯與類別庫。
     - `/math/`：存放數學工具的核心邏輯 (如 `VectorVisualizer.ts`)，將計算與繪圖從 UI 中抽離。
 - **`src/styles/`** (New)：全站通用樣式。
@@ -46,11 +46,9 @@ npm run preview
 **每次新增一個新功能或頁面時，請務必執行以下檢查：**
 
 1.  **建立頁面**：在 `src/pages/` 下建立 `.astro` 檔案。
-2.  **套用 Layout**：必須使用 `<BaseLayout>` 包覆內容，並設定正確的 `pageTitle`。
-3.  **導航欄 (Navbar) [重要!]**：
-    - Astro **不會** 自動更新導航選單。
-    - 請手動編輯 `src/components/Navbar.astro`。
-    - 將新連結加入對應的下拉選單 (Dropdown) 中。
+2.  **套用 Layout**：用 `<SiteShell>`（或該區的 layout）包覆內容，帶上 `title`、`description`、`workId`。
+3.  **作品清單 [重要!]**：
+    - 在 `src/data/works.ts` 加一筆。各區列表、搜尋、接著玩都由它產生，不用再改選單。
 4.  **入口列表 (Index)**：
     - 如果是數學工具，請更新 `src/pages/math/index.astro` 的列表。
     - 如果是遊戲，請更新 `src/pages/game/index.astro`。
@@ -81,8 +79,8 @@ git pull
 # 2. 合併功能分支
 git merge feature/your-feature-name
 
-# 3. 檢查內容與連結 (Navbar 有加了嗎？)
-npm run build
+# 3. 檢查內容與連結 (works.ts 有加了嗎？)
+npm run build && npm run check:site
 
 # 4. 推送上線
 git push

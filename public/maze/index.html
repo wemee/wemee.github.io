@@ -355,14 +355,18 @@
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
   </style>
 
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-L980F1NV6M"></script>
+  <!-- GA4 只在正式網域載入，和 src/components/shell/Head.astro 同一段 -->
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-  
-    gtag('config', 'G-L980F1NV6M');
+    if (location.hostname === 'wemee.github.io') {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      gtag('js', new Date());
+      gtag('config', 'G-L980F1NV6M');
+      var ga = document.createElement('script');
+      ga.async = true;
+      ga.src = 'https://www.googletagmanager.com/gtag/js?id=G-L980F1NV6M';
+      document.head.appendChild(ga);
+    }
   </script>
 </head>
 <body>

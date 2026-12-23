@@ -1,0 +1,43 @@
+---
+import type { DoorId } from '@/data/works';
+
+interface Props {
+  door?: DoorId;
+}
+const { door } = Astro.props;
+---
+{/* data-nosnippet：頁尾是全站樣板文字，Google 曾把整段頁尾拿去當搜尋摘要。
+    擋摘要，不擋索引。 */}
+<footer class="sh sh-foot" data-nosnippet>
+  <img src="/images/avatar.webp" alt="挫屎勇的頭像，下方寫著 Brave Shitter, Wild Geek" width="72" height="72" loading="lazy" decoding="async" />
+  <p>
+    我是挫屎勇（wemee）。頭像上那行英文沒有寫錯。
+    {door === 'use' && <span>工具都在你的瀏覽器裡跑，資料不會上傳。</span>}
+  </p>
+  <nav aria-label="頁尾連結">
+    <a href="/#all">全部作品</a>
+    <a href="/about">關於我</a>
+    <a href="https://github.com/wemee">GitHub</a>
+    <a href="https://www.threads.net/@wemee7012">Threads</a>
+    <a href="/rss.xml">RSS</a>
+  </nav>
+</footer>
+
+<style>
+  .sh-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 24px;
+    padding: 28px var(--shell-pad);
+    background: var(--shell-foot-bg);
+    color: var(--shell-foot-ink);
+    font-size: 15px;
+  }
+  img { width: 72px; height: 72px; border-radius: 50%; }
+  p { flex: 1 1 300px; margin: 0; }
+  p span { display: block; }
+  nav { display: flex; flex-wrap: wrap; margin: 0 -10px; }
+  a { padding: 10px; color: inherit; text-decoration: underline; text-underline-offset: 5px; }
+  a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+</style>

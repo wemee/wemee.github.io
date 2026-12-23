@@ -48,6 +48,21 @@ const MOVED_TO_PHYSICS = {
   '/math/traffic': '/physics/traffic',
 };
 
+// 本機 dev / preview 讀留言用：Worker 的 CORS 只放行正式網域。只轉 GET，
+// 因為 Worker 沒有測試環境，POST 進去就是真的留言。
+const COMMENTS_PROXY = {
+  '/api/comments': {
+    target: 'https://wemee-comments.wemee7012.workers.dev',
+    changeOrigin: true,
+    bypass: (req, res) => {
+      if (req.method === 'GET') return;
+      res.statusCode = 403;
+      res.end();
+      return false;
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://wemee.github.io',
   output: 'static',
@@ -56,9 +71,11 @@ export default defineConfig({
     sitemap({
       // 轉址頁本身沒有內容，不該被列進 sitemap 當成可索引頁面：
       //   /html-css-/        保留給 iThome 外連的舊網址（見 src/pages/html-css-/）
+      //   /tools/memo/       改名成 /tools/todo/ 之前的舊網址
       //   MOVED_TO_PHYSICS   搬家後留下的 meta-refresh 轉址頁
       filter: (page) =>
         !page.includes('/html-css-/') &&
+        !page.includes('/tools/memo/') &&
         !Object.keys(MOVED_TO_PHYSICS).some((from) => page.replace(/\/$/, '').endsWith(from)),
     }),
     react(),
@@ -77,6 +94,8 @@ export default defineConfig({
   compressHTML: true,
 
   vite: {
+    server: { proxy: COMMENTS_PROXY },
+    preview: { proxy: COMMENTS_PROXY },
     plugins: [tailwindcss(), publicDirIndexFallback()],
     build: {
       rollupOptions: {

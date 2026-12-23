@@ -113,8 +113,7 @@ block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
    from the short nav `title`.
 3. Add `SUPPLEMENTS[slug] = []` to the section.
 4. Add a card to `src/pages/math/probstat/index.astro`.
-5. Add a dropdown entry to `src/components/Navbar.astro` under the
-   `🎲 機率統計專區` block.
+5. Add the lesson to `src/data/works.ts` (`series: 'probstat'`, `order`).
 
 ## Conventions
 

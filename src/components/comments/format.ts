@@ -14,12 +14,3 @@ export function formatRelative(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
-
-/** 由暱稱推出一個穩定的色相,給頭像底色用。 */
-export function hueFromName(name: string): number {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) % 360;
-  }
-  return hash;
-}

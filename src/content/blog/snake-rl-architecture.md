@@ -149,4 +149,4 @@ await advancedAI.load('/models/snake_lidar.json');
 
 ---
 
-*想親自體驗這隻 AI 嗎？歡迎到 [贪吃蛇 AI](/game/snake) 試玩！*
+*想親自體驗這隻 AI 嗎？歡迎到 [貪吃蛇 AI](/game/snake) 試玩！*

@@ -1,193 +1,80 @@
-/* 留言區樣式 — 沿用全站 Solarized 深色底色票(body 背景 #002b36)。
-   標題與留言列表直接落在深色背景上,故用淺色字;表單在米色卡片上,維持深色字。 */
+/* 留言區。顏色全部來自外殼變數（見 styles/shell.css 的 .sh），
+   所以放在深底、淺底、黃底的頁面都讀得到；這裡不寫死任何顏色。 */
 
-.comments {
-  max-width: 52rem;
-  margin: 4rem auto 0;
-  padding: 2rem 1.25rem 3rem;
-  border-top: 1px solid var(--color-base-600);
-}
+.comments { padding: 8px var(--shell-gutter); }
+.comments > * { max-width: 860px; }
 
-.comments-title {
+.comments-toggle {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin: 0 0 1.5rem;
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--color-base-100);
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 400 22px/1.2 var(--shell-round);
+  text-align: left;
+  cursor: pointer;
 }
+.comments-toggle h2 { margin: 0; font: inherit; }
+.comments-toggle:hover h2 { text-decoration: underline 3px var(--s-accent); text-underline-offset: 7px; }
+.comments-toggle svg { flex: none; transition: transform 0.2s; }
+.comments-toggle[aria-expanded='true'] svg { transform: rotate(45deg); }
 
-.comments-count {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--color-base-50);
-  background: var(--color-accent-blue);
-  border-radius: 999px;
-  padding: 0.1rem 0.6rem;
-}
+.comments-panel { padding: 6px 0 32px; }
 
 /* ---- 表單 ---- */
-.comment-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  background: var(--color-base-100);
-  border: 1px solid var(--color-base-300);
-  border-radius: 0.75rem;
-  margin-bottom: 2.5rem;
-}
-
-.comment-form-row {
-  display: flex;
-  gap: 0.75rem;
-}
+.comment-form { display: grid; gap: 14px; }
+.comment-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
 .comment-input {
   width: 100%;
-  font: inherit;
-  color: var(--color-base-900);
-  background: var(--color-base-50);
-  border: 1px solid var(--color-base-300);
-  border-radius: 0.5rem;
-  padding: 0.6rem 0.8rem;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 2px solid var(--s-soft);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 16px/1.6 var(--shell-sans);
 }
+.comment-input::placeholder { color: var(--s-soft); opacity: 1; }
+.comment-input:focus { border-color: var(--s-ink); outline: 3px solid var(--s-accent); outline-offset: 0; }
+.comment-textarea { min-height: 116px; resize: vertical; }
 
-.comment-input::placeholder {
-  color: var(--color-base-500);
-}
-
-.comment-input:focus {
-  outline: none;
-  border-color: var(--color-accent-blue);
-  box-shadow: 0 0 0 3px rgba(38, 139, 210, 0.2);
-}
-
-.comment-textarea {
-  resize: vertical;
-  min-height: 5rem;
-  line-height: 1.6;
-}
-
+.comment-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 20px; }
 .comment-submit {
-  align-self: flex-end;
-  font: inherit;
-  font-weight: 600;
-  color: var(--color-base-50);
-  background: var(--color-accent-blue);
-  border: none;
-  border-radius: 0.5rem;
-  padding: 0.6rem 1.5rem;
+  min-height: 46px;
+  padding: 8px 26px;
+  border: 0;
+  border-radius: 0;
+  background: var(--s-ink);
+  color: var(--s-bg);
+  font: 700 16px/1.4 var(--shell-sans);
   cursor: pointer;
-  transition: background-color 150ms ease, transform 80ms ease;
 }
-
-.comment-submit:hover:not(:disabled) {
-  background: #1e6fa8;
-}
-
-.comment-submit:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
+.comment-submit:hover:not(:disabled) { background: var(--shell-hover); color: var(--shell-hover-ink); box-shadow: inset 0 0 0 2px var(--s-ink); }
 .comment-submit:disabled {
-  opacity: 0.6;
+  background: transparent;
+  color: var(--s-soft);
+  box-shadow: inset 0 0 0 2px var(--s-line);
   cursor: not-allowed;
 }
+.comment-turnstile { min-height: 1px; }
 
-.comment-turnstile {
-  min-height: 1px;
-}
+.comment-notice { margin: 0; padding-left: 12px; border-left: 4px solid var(--s-accent); font-size: 15px; line-height: 1.7; }
+.comment-status { margin: 24px 0 0; font-size: 15px; }
 
-.comment-error {
-  margin: 0;
-  color: var(--color-accent-red);
-  font-size: 0.9rem;
-}
+/* ---- 列表 ---- */
+.comment-list { margin: 28px 0 0; padding: 0; list-style: none; }
+.comment-item { padding: 16px 0; border-top: 1px solid var(--s-line); }
+.comment-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.comment-nick { color: inherit; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+a.comment-nick { text-decoration: underline; text-underline-offset: 4px; }
+a.comment-nick:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+.comment-time { color: var(--s-soft); font-size: 14px; }
+.comment-content { margin: 4px 0 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.comment-done {
-  margin: 0;
-  color: var(--color-accent-green);
-  font-size: 0.9rem;
-}
-
-/* ---- 留言列表(在深色背景上,用淺色字)---- */
-.comment-status {
-  color: var(--color-base-400);
-  font-size: 0.95rem;
-}
-
-.comment-status-error {
-  color: var(--color-accent-red);
-}
-
-.comment-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.comment-item {
-  display: flex;
-  gap: 0.9rem;
-}
-
-.comment-avatar {
-  flex: 0 0 auto;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.1rem;
-  user-select: none;
-}
-
-.comment-body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.comment-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  margin-bottom: 0.25rem;
-}
-
-.comment-nick {
-  font-weight: 600;
-  color: var(--color-base-100);
-  text-decoration: none;
-}
-
-a.comment-nick:hover {
-  color: var(--color-accent-blue);
-  text-decoration: underline;
-}
-
-.comment-time {
-  font-size: 0.8rem;
-  color: var(--color-base-500);
-}
-
-.comment-content {
-  margin: 0;
-  color: var(--color-base-300);
-  line-height: 1.7;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 480px) {
-  .comment-form-row {
-    flex-direction: column;
-  }
-}
+@media (max-width: 480px) { .comment-form-row { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .comments-toggle svg { transition: none; } }

@@ -1,0 +1,65 @@
+---
+/**
+ * 「學」的門廳。先放一版能用的：全部由 works.ts 列出，之後會有人重做外觀。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import { lessonsOf, workById, worksByArea, worksByDoor, type Work } from '@/data/works';
+
+const standalone = (area: Work['area']) => worksByArea(area).filter((w) => !w.series && lessonsOf(w.id).length === 0);
+const rooms: { name: string; courses: Work[]; singles: Work[] }[] = [
+  { name: '數學', courses: ['linalg', 'calculus', 'probstat'].map((id) => workById(id)!), singles: standalone('math') },
+  { name: '物理', courses: [workById('physics')!], singles: standalone('physics') },
+  { name: '電波', courses: [workById('rf')!], singles: [] },
+  { name: '程式', courses: worksByArea('lab'), singles: worksByArea('maze') },
+];
+const count = worksByDoor('learn').length;
+---
+<SiteShell
+  title="學"
+  description="數學、物理、電波、程式。每一課都有東西可以拖、可以按、可以弄壞——先玩到懂，公式最後才看。"
+>
+  <div class="hall">
+    <h1>想不通的東西，拆開來玩。</h1>
+    <p>{count} 件，都不用照順序。</p>
+    {rooms.map((room) => (
+      <section>
+        <h2>{room.name}</h2>
+        <ul>
+          {room.courses.map((w) => (
+            <li>
+              <a href={w.href}><strong>{w.title}</strong><span>{w.blurb}</span></a>
+              {lessonsOf(w.id).length > 0 && (
+                <ol>{lessonsOf(w.id).map((l) => <li><a href={l.href}>{l.title}</a></li>)}</ol>
+              )}
+            </li>
+          ))}
+          {room.singles.map((w) => (
+            <li><a href={w.href}><strong>{w.title}</strong><span>{w.blurb}</span></a></li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</SiteShell>
+
+<style>
+  .hall { max-width: 1160px; padding: clamp(28px, 6vw, 72px) var(--shell-pad) 72px; }
+  h1 { font: 900 clamp(32px, 5.4vw, 64px)/1.25 var(--shell-sans); text-wrap: balance; }
+  h1 + p { margin-top: 10px; font-size: 18px; }
+  section { display: grid; grid-template-columns: 1fr 4fr; gap: 8px 32px; margin-top: 56px; padding-top: 18px; border-top: 5px solid var(--shell-ink); }
+  h2 { font-size: 30px; font-weight: 900; }
+  section > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
+  section > ul > li > a { display: block; text-decoration: none; }
+  strong { display: block; font-size: 21px; line-height: 1.5; }
+  span { display: block; text-wrap: pretty; }
+  a:hover strong, ol a:hover { text-decoration: underline 3px var(--shell-accent); text-underline-offset: 6px; }
+  ol { counter-reset: n; margin-top: 8px; }
+  ol a { display: block; padding: 7px 0; text-decoration: none; }
+  ol a::before { counter-increment: n; content: counter(n); display: inline-block; width: 1.6em; font-weight: 700; }
+  @media (max-width: 760px) {
+    section { display: block; margin-top: 44px; }
+    section > ul { display: block; margin-top: 12px; }
+    section > ul > li + li { margin-top: 22px; }
+    ol a { padding: 9px 0; }
+  }
+</style>

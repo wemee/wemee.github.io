@@ -1,0 +1,71 @@
+---
+/**
+ * 全站薄外殼：head、細條、搜尋、筆記、留言、接著玩、頁尾。
+ * 它只給結構；顏色由各區覆寫 --shell-* 變數（清單在 styles/shell.css 開頭）。
+ *
+ * <main id="main"> 由外殼提供，頁面直接寫內容就好，不要再包一層 <main>。
+ * 要加字體或 preload：<Fragment slot="head">…</Fragment>。
+ */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import '@/styles/shell.css';
+import Bar from '@/components/shell/Bar.astro';
+import Foot from '@/components/shell/Foot.astro';
+import Head, { type HeadProps } from '@/components/shell/Head.astro';
+import NextDoors from '@/components/shell/NextDoors.astro';
+import Notes from '@/components/shell/Notes.astro';
+import Search from '@/components/shell/Search.astro';
+import Comments from '@/components/comments/Comments';
+import { doorOfPath, workById } from '@/data/works';
+
+interface Props extends HeadProps {
+  /** works.ts 的 id。給了就有接著玩，也會用 /works/<id>-og.jpg 當分享圖（檔案存在時） */
+  workId?: string;
+  /** 是否顯示留言區。預設開啟；全螢幕遊戲／工具頁可傳 false 關閉。 */
+  comments?: boolean;
+  /** none：完全沒有細條，頁面要自己留一條回首頁的路 */
+  bar?: 'solid' | 'overlay' | 'none';
+  bodyClass?: string;
+  /** 只有 BaseLayout 用：舊頁面自己有 <main>，外殼就不包 */
+  legacy?: boolean;
+}
+
+const { workId, comments = true, bar = 'solid', bodyClass, legacy = false, ...head } = Astro.props;
+
+const work = workId ? workById(workId) : undefined;
+if (workId && !work) throw new Error(`works.ts 裡沒有 "${workId}"（${Astro.url.pathname}）`);
+
+const ogImage = `/works/${workId}-og.jpg`;
+if (!head.image && workId && existsSync(path.join(process.cwd(), 'public', ogImage))) head.image = ogImage;
+
+const door = work?.door ?? doorOfPath(Astro.url.pathname);
+
+// data-pagefind-body 讓站內搜尋只收外殼內的本文；meta 保證沒有 <h1> 的頁面也有乾淨的標題。
+const indexed = { 'data-pagefind-body': true, 'data-pagefind-meta': `title:${head.title}` };
+---
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <Head {...head} />
+  <slot name="head" />
+</head>
+<body class={bodyClass}>
+  <a class="sh sh-skip" href="#main" data-nosnippet>跳到內容</a>
+  {bar !== 'none' && <Bar door={door} mode={bar} />}
+  {legacy
+    ? <div id="main" tabindex="-1" {...indexed}><slot /></div>
+    : <main id="main" tabindex="-1" {...indexed}><slot /></main>}
+  <Notes />
+  {/* page 是資料庫裡留言分組的 key，改了舊留言就對不上頁面 */}
+  {comments && <Comments page={Astro.url.pathname} client:visible />}
+  {work && <NextDoors workId={work.id} />}
+  <Foot door={door} />
+  <Search />
+</body>
+</html>
+
+<style>
+  .sh-skip { position: absolute; left: 0; top: 0; z-index: 50; padding: 12px 18px; transform: translateY(-110%); }
+  .sh-skip:focus { transform: none; }
+  #main:focus { outline: none; }
+</style>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { COMMENTS_CONFIG } from '@/config/comments';
+import { canSendComments, commentsApi } from '@/config/comments';
 
 export interface Comment {
   id: number;
@@ -33,7 +33,7 @@ export function useComments(page: string) {
     setLoading(true);
     setError(null);
 
-    const url = `${COMMENTS_CONFIG.API_BASE}/api/comments?page=${encodeURIComponent(page)}`;
+    const url = `${commentsApi()}?page=${encodeURIComponent(page)}`;
     fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -43,7 +43,7 @@ export function useComments(page: string) {
         if (active) setComments(data.comments ?? []);
       })
       .catch(() => {
-        if (active) setError('留言載入失敗,請稍後重試');
+        if (active) setError('留言載入失敗，請稍後再試');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -56,8 +56,10 @@ export function useComments(page: string) {
 
   const submit = useCallback(
     async (input: NewComment): Promise<SubmitResult> => {
+      // 按鈕已經擋了一次，這裡再擋一次：按鈕的 disabled 從 devtools 或自動化測試都拿得掉
+      if (!canSendComments()) return { ok: false, error: '本機預覽不會送出留言' };
       try {
-        const res = await fetch(`${COMMENTS_CONFIG.API_BASE}/api/comments`, {
+        const res = await fetch(commentsApi(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ page, ...input }),
@@ -65,13 +67,13 @@ export function useComments(page: string) {
         const data = (await res.json()) as { comment?: Comment; error?: string };
 
         if (!res.ok || !data.comment) {
-          return { ok: false, error: data.error ?? '送出失敗,請稍後重試' };
+          return { ok: false, error: data.error ?? '送出失敗，請稍後再試' };
         }
 
         setComments((prev) => [...prev, data.comment!]);
         return { ok: true };
       } catch {
-        return { ok: false, error: '網路錯誤,請稍後重試' };
+        return { ok: false, error: '網路錯誤，請稍後再試' };
       }
     },
     [page],

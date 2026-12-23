@@ -1,0 +1,129 @@
+---
+/**
+ * 接著玩：牆上三扇真的門，三種開法（單開、對開、拉門），門縫裡看得到裡面。
+ * 門上沒有字——門後是什麼寫在門口的地上。
+ */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { nextDoors } from '@/data/works';
+
+interface Props {
+  workId: string;
+}
+
+const doors = nextDoors(Astro.props.workId).map((w) => {
+  const image = `/works/${w.id}.webp`;
+  return { ...w, image: existsSync(path.join(process.cwd(), 'public', image)) ? image : undefined };
+});
+const KINDS = ['swing', 'arch', 'slide'];
+---
+{/* data-nosnippet：這裡是「別頁」的標題與說明，不能被當成本頁的搜尋摘要。 */}
+{doors.length > 0 && (
+  <section class="sh sh-next" aria-labelledby="sh-next-title" data-nosnippet>
+    <h2 id="sh-next-title">接著玩</h2>
+    <ul>
+      {doors.map((w, i) => (
+        <li class={KINDS[i]} style={`--c:${w.color}`}>
+          <a href={w.href}>
+            <span class="frame" aria-hidden="true">
+              <span class="inside">
+                {w.image ? <img src={w.image} alt="" width="1200" height="750" loading="lazy" decoding="async" /> : <b>{[...w.title][0]}</b>}
+              </span>
+              <span class="leaf l"><i /></span>
+              {KINDS[i] === 'arch' && <span class="leaf r"><i /></span>}
+            </span>
+            <span class="mat"><strong>{w.title}</strong><span>{w.blurb}</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<style>
+  .sh-next {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 clamp(24px, 6vw, 96px);
+    padding: 64px var(--shell-pad) 56px;
+  }
+  h2 { font: 400 clamp(40px, 5vw, 64px)/1.1 var(--shell-round); writing-mode: vertical-rl; letter-spacing: 0.06em; }
+  ul { display: grid; grid-template: auto auto / 5fr 6fr 5fr; max-width: 1080px; margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  a { display: grid; grid-row: span 2; grid-template-rows: subgrid; color: inherit; text-decoration: none; }
+
+  .frame {
+    position: relative;
+    align-self: end;
+    justify-self: start;
+    margin-left: 18px;
+    width: var(--w);
+    height: var(--h);
+    overflow: hidden;
+    background: color-mix(in srgb, var(--c) 30%, #07060c);
+    border: 5px solid var(--s-ink);
+    border-bottom: 0;
+    perspective: 620px;
+  }
+  .swing { --w: 138px; --h: 236px; }
+  .arch { --w: 214px; --h: 210px; }
+  .slide { --w: 178px; --h: 186px; }
+  .arch .frame { border-radius: 107px 107px 0 0; }
+
+  .inside { position: absolute; inset: 0; display: grid; place-items: center; }
+  .inside img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+  .inside b { font: 400 92px/1 var(--shell-round); color: color-mix(in srgb, var(--c) 45%, #fff); }
+
+  .leaf {
+    position: absolute;
+    inset: 0;
+    background: var(--c);
+    transform-origin: 0 50%;
+    transform: rotateY(38deg);
+    transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+  .leaf i { position: absolute; top: 52%; right: 11px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); }
+  /* 單開：上下兩塊門板 */
+  .swing .leaf { background: linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.2)) 50% 14% / 62% 34% no-repeat, linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.2)) 50% 86% / 62% 30% no-repeat, var(--c); }
+  /* 對開：直條木板 */
+  .arch .leaf { inset: 0 50% 0 0; background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.22) 0 2px, transparent 2px 19px), var(--c); }
+  .arch .leaf.r { inset: 0 0 0 50%; transform-origin: 100% 50%; transform: rotateY(-38deg); }
+  .arch .leaf.r i { right: auto; left: 11px; }
+  /* 拉門：格子窗 */
+  .slide .leaf {
+    transform: translateX(-34%);
+    background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 42px), repeating-linear-gradient(var(--c) 0 6px, transparent 6px 44px), color-mix(in srgb, var(--c) 22%, #fff);
+    border-right: 9px solid var(--c);
+  }
+  .slide .leaf i { display: none; }
+
+  a:hover .leaf, a:focus-visible .leaf { transform: rotateY(82deg); }
+  a:hover .leaf.r, a:focus-visible .leaf.r { transform: rotateY(-82deg); }
+  .slide a:hover .leaf, .slide a:focus-visible .leaf { transform: translateX(-93%); }
+
+  /* 門口的地：三塊連成一條地板線 */
+  .mat { padding: 14px 18px 18px; border-top: 5px solid var(--s-ink); font-size: 15px; line-height: 1.65; transition: background-color 0.15s, color 0.15s; }
+  .mat strong { display: block; margin-bottom: 2px; font-size: 19px; line-height: 1.4; }
+  .mat span { display: block; text-wrap: pretty; }
+  a:hover .mat { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  a:hover strong { text-decoration: underline 3px var(--s-accent); text-underline-offset: 5px; }
+  a:focus-visible { outline-offset: 4px; }
+
+  @media (max-width: 760px) {
+    .sh-next { display: block; padding: 44px var(--shell-pad) 40px; }
+    h2 { writing-mode: horizontal-tb; margin-bottom: 20px; font-size: 40px; }
+    ul { display: block; }
+    li { display: block; }
+    li + li { margin-top: 26px; }
+    a { display: grid; grid-template: auto / 124px minmax(0, 1fr); align-items: end; }
+    .frame { grid-row: 1; justify-self: center; margin: 0; }
+    .swing { --w: 84px; --h: 142px; }
+    .arch { --w: 124px; --h: 124px; }
+    .slide { --w: 112px; --h: 112px; }
+    .arch .frame { border-radius: 62px 62px 0 0; }
+    .inside b { font-size: 52px; }
+    .mat { grid-row: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 0 10px 16px; border-top: 0; }
+    li { border-bottom: 5px solid var(--s-ink); }
+  }
+  @media (prefers-reduced-motion: reduce) { .leaf, .mat { transition: none; } }
+</style>
