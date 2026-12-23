@@ -85,6 +85,7 @@
 瀏覽器（同時只能一個 agent 用，一定要排隊）：
 - 使用前 `$W/bin/browser-lock acquire <你的名字>`，用完立刻 `release`。後面有很多人在排隊，**一次占用以 1 分鐘為目標**：先把整段操作與截圖寫成一支 `browser_run_code_unsafe` 腳本（開頁 → 操作 → 多個時間點與兩種尺寸截圖 → 收集 console 錯誤 → 回 about:blank），再去拿鎖、跑、放鎖。放鎖之後才慢慢看截圖、改程式。看圖和想事情的時候絕不占著鎖。
 - 不用瀏覽器就能驗的（規則、數值、平衡、公式）用 vitest 或 node 模擬，不要拿瀏覽器慢慢玩。
+- **2D canvas 的畫面不用瀏覽器就能看**：把繪圖寫成純函式 `draw(ctx, state)`，用 `$W/bin/render-canvas <lane 編號> <腳本.ts>` 直接輸出 PNG 再用 Read 看圖（用法在該檔開頭；調試腳本放 `$W/reports/<slug>/`）。美術反覆調整都用這個，瀏覽器留給互動、版面、手機尺寸與最後確認。
 - 用 `mcp__playwright__*`（headless，先用 ToolSearch 載入）。不要自己起 Chromium／Playwright／Puppeteer。需要一次跑很多步時用 `browser_run_code_unsafe`。
 - 用完把頁面導到 `about:blank`。不要送出留言。
 
