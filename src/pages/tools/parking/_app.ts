@@ -442,8 +442,8 @@ function plateHint(): string {
   if (pendingPhoto) return '柱子拍好了，按下去一起記。';
   if (locating === 'denied') return '沒有給位置，那就認這行字。';
   if (locating === 'nosignal' || locating === 'unsupported') return '這裡收不到 GPS，把字轉好就行。';
-  if (here && here.accuracy > POOR_ACCURACY_M) return `GPS 在這裡不準（誤差 ${Math.round(here.accuracy)} 公尺），認字比較可靠。`;
-  if (here) return `位置抓到了，誤差 ${Math.round(here.accuracy)} 公尺。`;
+  if (here && here.accuracy > POOR_ACCURACY_M) return `GPS 在這裡不準（誤差\u00a0${Math.round(here.accuracy)}\u00a0公尺），認字比較可靠。`;
+  if (here) return `位置抓到了，誤差\u00a0${Math.round(here.accuracy)}\u00a0公尺。`;
   if (last && plate.label === last) return plate.typed ? `上次停 ${last}。一樣就直接按。` : `上次停 ${last}，轉一轉再按。`;
   return '轉到你的車位，按一下噴在地上。';
 }
