@@ -1,11 +1,17 @@
 import { read } from '@/lib/kit';
 import { createPaper, num, sfx, type Grip, type Paper } from '../paper';
 import type { Pt } from '../paper/pen';
-import { TALL, det, drawBook, snapArea, springStep, stateOf, type State, type Tip } from './warp';
+import type { View } from '../paper/plot';
+import { TALL, det, drawBook, keepIn, snapArea, springStep, stateOf, type State, type Tip } from './warp';
 
 const HOME: [Pt, Pt] = [[1, 0], [0, 1]];
-/** 沒人碰的時候自己拉：哪一枝、拉到哪 */
-const PULLS: [0 | 1, Pt][] = [[1, [0.62, 0.86]], [0, [0.86, 0.42]], [0, [-0.62, 0.16]], [1, [0.94, 0.3]]];
+/** 看得到的範圍，左緣和上緣也是簿子的邊界。左邊那塊空地是留給翻面的 */
+const WIDE: View = { x: [-0.7, 1.25], y: [-0.09, TALL + 0.34] };
+const SLIM: View = { x: [-0.42, 1.2], y: [-0.08, TALL + 0.36] };
+/** 沒人碰的時候自己拉：哪一枝、拉到哪。拉到最遠也都還在畫面裡（手機窄，會先碰到邊界） */
+const PULLS: [0 | 1, Pt][] = [[1, [-0.46, 0.92]], [0, [0.92, 0.31]], [0, [-0.62, 0.12]], [1, [0.3, 0.55]]];
+/** 示範的彈簧軟一點，彈過頭也不會甩出畫面 */
+const CALM = 14;
 const SAY: Record<State, (d: number) => string> = {
   rest: () => '抓一個黃點，拉。',
   same: () => '歪成這樣，面積居然一樣。',
@@ -24,9 +30,11 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
   const styles = getComputedStyle(stage);
   const look = { ink: styles.getPropertyValue('--cover').trim(), stock: styles.getPropertyValue('--stock').trim(), mark: styles.getPropertyValue('--mark').trim(), name: name() };
 
+  const room = (w: number) => (w < 860 ? SLIM : WIDE);
   const paper = createPaper(stage, {
-    view: ({ w }) => (w < 860 ? { x: [-0.2, 1.2], y: [-0.08, TALL + 0.1] } : { x: [-0.3, 1.3], y: [-0.13, TALL + 0.12] }),
-    pad: { top: 8, right: 20, bottom: 14, left: 20 },
+    view: ({ w }) => room(w),
+    // 桌機左邊多留的，是紅線和黃點的半徑
+    pad: { top: 8, right: 14, bottom: 14, left: stage.clientWidth < 860 ? 14 : 44 },
     label: '一本線性代數作業簿，寬邊掛在綠箭頭上、高邊掛在紅箭頭上。拉動任何一枝箭頭，整本簿子跟著變形',
     draw(p) {
       const [i, j] = [tips[0].at, tips[1].at];
@@ -51,6 +59,15 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
     last = s;
   };
 
+  /** 往原位彈一步，撞到邊界就彈開 */
+  const recoil = (n: 0 | 1, dt: number, damp?: number) => {
+    const tip = tips[n];
+    springStep(tip, HOME[n], dt, 210, damp);
+    const at = keepIn(n, tip.at, tips[1 - n].at, room(paper.w));
+    tip.v = [at[0] === tip.at[0] ? tip.v[0] : -0.4 * tip.v[0], at[1] === tip.at[1] ? tip.v[1] : -0.4 * tip.v[1]];
+    tip.at = at;
+  };
+
   let stop: (() => void) | null = null;
   const spring = () => {
     stop?.();
@@ -58,7 +75,7 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
       let moving = false;
       tips.forEach((tip, k) => {
         if (grips[k].held) return;
-        springStep(tip, HOME[k], dt);
+        recoil(k as 0 | 1, dt);
         grips[k].at = tip.at;
         if (Math.hypot(tip.at[0] - HOME[k][0], tip.at[1] - HOME[k][1]) + Math.hypot(...tip.v) * 0.05 > 0.002) moving = true;
         else [tip.at, tip.v] = [HOME[k], [0, 0]];
@@ -69,29 +86,25 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
   };
 
   const grips = ([0, 1] as const).map((n): Grip => {
-    let byHand = false;
     const grip = paper.grip({
       at: HOME[n],
       label: n ? '紅箭頭的尖端，拉高邊' : '綠箭頭的尖端，拉寬邊',
       part: n ? 'j' : 'i',
       step: 0.05,
-      lock: ([x, y]) => snapArea(n, [Math.min(Math.max(x, -1.5), 1.7), Math.min(Math.max(y, -1.2), 1.7)], tips[1 - n].at),
-      start: () => (byHand = true),
+      lock: ([x, y]) => snapArea(n, keepIn(n, [Math.min(x, 1.7), Math.max(y, -1.2)], tips[1 - n].at, room(paper.w)), tips[1 - n].at),
       move: (at) => {
         tips[n].at = at;
         tips[n].v = [0, 0];
         write();
       },
-      end: () => {
+      end: (_, grip) => {
         // 方向鍵移的先留著，讓人慢慢調；離開那個點才彈回去
-        if (byHand) {
-          sfx.tap();
-          spring();
-        }
-        byHand = false;
+        if (grip.held) return;
+        sfx.tap();
+        spring();
       },
     });
-    grip.el.addEventListener('blur', () => !grip.held && spring());
+    grip.el.addEventListener('blur', () => grip.held || spring());
     return grip;
   });
 
@@ -104,11 +117,12 @@ export function mountWarp(stage: HTMLElement, panel: HTMLElement): Paper {
     const [n, to] = PULLS[Math.floor(t / 3.4) % PULLS.length];
     if (phase < 1) {
       const k = phase * phase * (3 - 2 * phase);
-      tips[n].at = [HOME[n][0] + (to[0] - HOME[n][0]) * k, HOME[n][1] + (to[1] - HOME[n][1]) * k];
+      const at: Pt = [HOME[n][0] + (to[0] - HOME[n][0]) * k, HOME[n][1] + (to[1] - HOME[n][1]) * k];
+      tips[n].at = keepIn(n, at, tips[1 - n].at, room(paper.w));
       tips[n].v = [0, 0];
-    } else if (phase > 1.7) springStep(tips[n], HOME[n], dt);
+    } else if (phase > 1.7) recoil(n, dt, CALM);
     // 上一枝還沒停穩就換下一枝，另一枝也要繼續彈完
-    springStep(tips[1 - n], HOME[1 - n], dt);
+    recoil(n ? 0 : 1, dt, CALM);
     tips.forEach((tip, k) => (grips[k].at = tip.at));
     write();
   }, 0);

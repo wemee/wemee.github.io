@@ -5,7 +5,7 @@ session can immediately pick up modifications without re-deriving context.
 
 ## 2026-12 改版：先看這段
 
-- 專區首頁（`index.astro`）已經換成作業簿封面：整本簿子掛在 î、ĵ 兩枝箭頭上，拉了就歪（`src/lib/math/covers/warp.ts`、`warpMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'linalg'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
+- 專區首頁（`index.astro`）已經換成作業簿封面：整本簿子掛在 î、ĵ 兩枝箭頭上，拉了就歪（`src/lib/math/covers/warp.ts`、`warpMount.ts`）。簿子只能待在 `warpMount.ts` 的 `WIDE`／`SLIM` 範圍裡（`keepIn`）：左邊有字、手機上面有問句，不擋的話翻面時會整塊蓋過去。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'linalg'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`linalg.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 

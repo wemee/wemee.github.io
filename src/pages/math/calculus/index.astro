@@ -5,6 +5,7 @@
  */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
 import NameLabel from '@/components/math/NameLabel.astro';
 import StampCount from '@/components/math/StampCount.astro';
 import { lessonsOf } from '@/data/works';
@@ -17,7 +18,7 @@ const lessons = lessonsOf('calculus');
   description="微積分六課：導數、鏈式法則、黎曼和、微積分基本定理、泰勒展開、梯度。把曲線放大、切條、推著走，斜率和面積怎麼接起來，用手拖就看得到。"
   workId="calculus"
   bodyClass="math cover calculus-home"
-  themeColor="#a83529"
+  themeColor="#9d2f24"
 >
   <Fonts slot="head" />
 
@@ -26,6 +27,7 @@ const lessons = lessonsOf('calculus');
     <p class="sr">再彎的線，一直放大會變成什麼？會變成平的。站在上面的人這樣說，他腳邊的螞蟻也這樣說。</p>
     <button type="button" class="hold" aria-label="按住放大，左右鍵移動">按住<br />放大</button>
     <p class="sr" role="status"></p>
+    <Mute />
   </section>
 
   <section class="toc" id="toc">

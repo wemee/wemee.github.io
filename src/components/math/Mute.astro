@@ -1,0 +1,13 @@
+---
+/** 靜音鈕。課程頁由 MathLayout 放好了；封面這種自己排版的頁，把它放進第一屏的容器（要有 position）。設定全站共用 */
+---
+<button type="button" class="mute" data-mute aria-label="靜音">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" /><path class="on" d="M16.5 9c1.6 1.8 1.6 4.2 0 6M19 6.5c3 3.3 3 7.7 0 11" /><path class="off" d="m16.5 9.5 5 5m0-5-5 5" />
+  </svg>
+</button>
+
+<script>
+  import { mountMuteButton } from '@/lib/kit';
+  document.querySelectorAll<HTMLButtonElement>('[data-mute]').forEach((b) => mountMuteButton(b));
+</script>

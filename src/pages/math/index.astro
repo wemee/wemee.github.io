@@ -6,6 +6,7 @@
  */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
 import NameLabel from '@/components/math/NameLabel.astro';
 import StampCount from '@/components/math/StampCount.astro';
 import { lessonsOf, workById, worksByArea } from '@/data/works';
@@ -40,6 +41,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
     </div>
     <div class="label-box"><NameLabel full /></div>
     <a class="open" href="#toc"><span>翻開</span></a>
+    <Mute />
   </section>
 
   <div class="spine" aria-hidden="true"></div>
@@ -129,7 +131,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .open:hover span { background: var(--mark); box-shadow: 0 0 0 5px var(--mark); }
 
   .back h2 { font: 400 clamp(30px, 3.2vw, 44px)/1.2 var(--printed); }
-  .tt { position: relative; display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, calc(var(--page-h) - 236px)); aspect-ratio: 1; margin: 12px 0 14px; background: var(--stock); color: var(--cover); font: clamp(16px, 1.85vw, 25px)/1 var(--printed); cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .tt { position: relative; display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, calc(var(--page-h) - 236px)); aspect-ratio: 1; margin: 12px 0 14px; background: var(--stock); color: color-mix(in srgb, var(--cover) 80%, #000); font: clamp(16px, 1.85vw, 25px)/1 var(--printed); cursor: crosshair; touch-action: pan-y; user-select: none; }
   .tt span { position: relative; display: grid; place-items: center; border: 0 solid color-mix(in srgb, var(--cover) 32%, transparent); border-width: 0 1px 1px 0; }
   .tt-ink { position: absolute !important; inset: 0; }
   .tt-say { min-height: 3.2em; font: 22px/1.6 var(--hand); text-wrap: pretty; }

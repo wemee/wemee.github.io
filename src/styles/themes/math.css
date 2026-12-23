@@ -30,7 +30,7 @@ body.math {
 body.math .sh-bar { border-bottom: 1px solid var(--rule); }
 
 /* 封面：單色印刷，四本各一個顏色，紙色都一樣 */
-body.cover { --vol-math: #17694a; --vol-linalg: #20488f; --vol-calculus: #a83529; --vol-probstat: #6a3d86; --cover: var(--vol-math); --stock: #f4f0e2; }
+body.cover { --vol-math: #17694a; --vol-linalg: #20488f; --vol-calculus: #9d2f24; --vol-probstat: #6a3d86; --cover: var(--vol-math); --stock: #f4f0e2; }
 body.linalg-home { --cover: var(--vol-linalg); }
 body.calculus-home { --cover: var(--vol-calculus); }
 body.probstat-home { --cover: var(--vol-probstat); }
@@ -87,10 +87,15 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 
 .mute { position: absolute; z-index: 3; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); }
 .mute svg { width: 24px; height: 24px; }
-.mute:hover { background: var(--mark); }
+/* 手機點完 hover 會黏著，看起來像還沒按完 */
+@media (hover: hover) { .mute:hover { background: var(--mark); } }
 .mute .off, .mute[aria-pressed='true'] .on { display: none; }
 .mute[aria-pressed='true'] .off { display: block; }
 .sheet.right .mute { right: auto; left: 12px; }
+/* 底色要跟封面一樣：骰子會從它後面掉過去，不能把圖示蓋花 */
+.cover .mute { background: var(--cover); color: var(--stock); }
+@media (hover: hover) { .cover .mute:hover { background: var(--mark); color: var(--ink); } }
+.cover .mute:focus-visible { outline: 3px solid var(--mark); outline-offset: -3px; }
 
 /* ---------------------------------------------------------------- 可以抓的點（paper.ts 的 grip） */
 
@@ -100,10 +105,10 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 /* 看得到的黃色圓底，墊在畫布底下 */
 [data-stage] { isolation: isolate; }
 .paper-blob { position: absolute; z-index: -1; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: var(--mark); pointer-events: none; transition: scale 0.15s; }
-.paper-grip:is(:hover, .lit) + .paper-blob { scale: 1.3; }
+.paper-grip:is(:hover, .lit, [data-near]) + .paper-blob { scale: 1.3; }
 .paper-grip[data-held] + .paper-blob { scale: 1.5; }
 /* 還沒有人碰過：輕輕呼吸，告訴你這裡可以抓 */
-[data-stage]:not([data-touched]) .paper-blob { animation: grip-breathe 1.8s ease-in-out infinite; }
+[data-stage]:not([data-touched]) .paper-grip:not([data-near]) + .paper-blob { animation: grip-breathe 1.8s ease-in-out infinite; }
 @keyframes grip-breathe { 50% { scale: 1.4; } }
 
 .stage-stamp { position: absolute; z-index: 4; right: 5%; bottom: 7%; pointer-events: none; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both; }
@@ -136,7 +141,8 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 /* 句子裡也可以點亮圖上的某一部分：<b data-part="h">h</b> */
 [data-part] { cursor: help; }
 b[data-part], .tex [data-part] { font-weight: inherit; box-shadow: inset 0 -0.42em color-mix(in srgb, var(--mark) 45%, transparent); }
-b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); }
+/* 紅字、綠字疊在黃色上不到 4.5:1，亮著的時候一律換回藍墨水 */
+b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); color: var(--ink); }
 
 /* 大段的說明（放在 slot="more"）。能不寫就不寫 */
 .prose { max-width: 720px; margin-inline: auto; padding: 56px var(--shell-pad); font: 17px/1.95 var(--shell-sans); color: #22304f; text-wrap: pretty; }
@@ -224,6 +230,6 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); }
 }
 @media (prefers-reduced-motion: reduce) {
   .note[data-note].shown .note-ink { animation: none; mask: none; }
-  .stage-stamp, [data-stage]:not([data-touched]) .paper-blob { animation: none; }
+  .stage-stamp, [data-stage]:not([data-touched]) .paper-grip:not([data-near]) + .paper-blob { animation: none; }
   .quiz li.done path { transition: none; }
 }

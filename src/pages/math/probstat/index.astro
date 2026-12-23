@@ -5,6 +5,7 @@
  */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
 import NameLabel from '@/components/math/NameLabel.astro';
 import StampCount from '@/components/math/StampCount.astro';
 import { lessonsOf } from '@/data/works';
@@ -40,6 +41,7 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
       <div class="open" data-out="open" aria-live="polite"></div>
       <div class="mountain" data-stage></div>
     </div>
+    <Mute />
   </section>
 
   <section class="toc math-dots" id="toc">
@@ -70,7 +72,7 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
 </SiteShell>
 
 <style>
-  .table { display: grid; grid-template-columns: minmax(330px, 34%) minmax(0, 1fr); height: max(calc(100svh - var(--shell-bar-h)), 580px); background: var(--cover); color: var(--stock); overflow: hidden; }
+  .table { position: relative; display: grid; grid-template-columns: minmax(330px, 34%) minmax(0, 1fr); height: max(calc(100svh - var(--shell-bar-h)), 580px); background: var(--cover); color: var(--stock); overflow: hidden; }
   .left { display: flex; flex-direction: column; padding: 6px 0 30px var(--shell-pad); }
   h1 { font: 400 clamp(110px, 13.4vw, 200px)/0.98 var(--printed); letter-spacing: -0.03em; margin-left: -0.05em; -webkit-text-stroke: 0.022em var(--stock); stroke-linejoin: round; }
   .say { min-height: 3em; margin: 22px 0 auto; padding-right: 20px; font: 26px/1.5 var(--hand); text-wrap: pretty; }
@@ -138,10 +140,18 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
     .count b { font-size: 36px; }
 
     .toc { display: flex; flex-direction: column; padding: 34px 16px 44px; }
-    .toc header { order: -1; padding: 0 0 18px; }
-    ol { display: grid; grid-template: none; grid-template-columns: 1fr; }
-    li:nth-child(n) { grid-area: auto; }
-    li canvas { aspect-ratio: 2; }
+    .toc header { order: -1; padding: 0 0 22px; }
+    /* 手機的骰子直著攤開：一、三、六、四排成一條，二和五在兩邊，一樣是對面加起來等於 7。
+       一面只有 120px，介紹收起來，只留給報讀軟體 */
+    ol { display: grid; grid-template: repeat(4, 1fr) / repeat(3, minmax(0, 1fr)); }
+    li { border-radius: 18px; }
+    .f1 { grid-area: 1 / 2; } .f2 { grid-area: 2 / 1; } .f3 { grid-area: 2 / 2; } .f5 { grid-area: 2 / 3; } .f6 { grid-area: 3 / 2; } .f4 { grid-area: 4 / 2; }
+    li a { grid-template-columns: 24px minmax(0, 1fr); gap: 0 7px; padding: 0 5px 8px 8px; }
+    li canvas { width: calc(100% + 13px); margin: 7px -5px 0 -8px; aspect-ratio: 1.8; }
+    .pips { grid-template-columns: repeat(3, 6px); grid-auto-rows: 6px; gap: 3px; padding-top: 4px; }
+    .t strong { font-size: 16.5px; line-height: 1.2; text-wrap: pretty; }
+    .t span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    [data-stamp-for] { right: 2px; top: 2px; scale: 0.6; transform-origin: 100% 0; }
     .tail { padding: 30px 0 0; }
   }
 </style>

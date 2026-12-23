@@ -12,7 +12,7 @@ interface Props {
   workId?: string;
 }
 const { goals = [], title = '換你', workId = workByPath(Astro.url.pathname)?.id } = Astro.props;
-if (!workId) throw new Error(`works.ts 裡沒有 ${Astro.url.pathname}，<Challenge> 不知道印章要記給誰`);
+if (!workId) throw new Error(`works.ts 裡沒有 ${Astro.url.pathname}，不知道印章要記給誰。試做的頁面請在 <MathLayout> 和 <Challenge> 都寫上 workId="某件作品的 id"`);
 ---
 <section class="quiz" data-quiz={workId}>
   <h2>{title}</h2>

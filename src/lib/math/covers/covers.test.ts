@@ -6,7 +6,7 @@ import { START, browAt, gripOf, hairAt, mouthAt, pull, type Part } from './faceC
 import { WHO, ZOOM_MAX, f, rel, slopeAt, zoomRate } from './flat';
 import { times } from './flatMount';
 import { pairs, sentence } from './timesTable';
-import { det, snapArea, springStep, stateOf, type Tip } from './warp';
+import { TALL, det, keepIn, snapArea, springStep, stateOf, type Tip } from './warp';
 
 describe('用函數畫的臉', () => {
   it('抓點真的在那條函數上，拉完也還在', () => {
@@ -61,6 +61,28 @@ describe('被拉歪的簿子', () => {
     expect(snapArea(1, [0.4, 0.8], [1, 0])).toEqual([0.4, 0.8]);
     // 另一枝縮到原點，面積怎麼拉都是 0，沒有方向可以吸
     expect(snapArea(1, [0.4, 0.8], [0, 0])).toEqual([0.4, 0.8]);
+  });
+  it('怎麼拉，四個角都不會壓到左邊的字、上面的問句', () => {
+    const room = { x: [-0.7, 1.25], y: [-0.09, 1.67] } as const;
+    const r = createRng(8);
+    let tips: [Pt, Pt] = [[1, 0], [0, 1]];
+    let flipped = 0;
+    let [left, top] = [0, 0];
+    for (let k = 0; k < 4000; k++) {
+      const n = r.int(0, 1) as 0 | 1;
+      const at = keepIn(n, [r.range(-2, 1.7), r.range(-1.2, 1.7)], tips[1 - n], room);
+      tips = n ? [tips[0], at] : [at, tips[1]];
+      const [i, j] = tips;
+      const corners: Pt[] = [[0, 0], i, [j[0] * TALL, j[1] * TALL], [i[0] + j[0] * TALL, i[1] + j[1] * TALL]];
+      left = Math.min(left, ...corners.map(([x]) => x));
+      top = Math.max(top, ...corners.map(([, y]) => y));
+      if (det(i, j) < 0) flipped++;
+    }
+    expect(left).toBeCloseTo(room.x[0], 9);
+    expect(top).toBeCloseTo(room.y[1], 9);
+    // 擋歸擋，還是要翻得過去
+    expect(flipped).toBeGreaterThan(400);
+    expect(keepIn(0, [-0.6, 0.1], [0, 1], room)).toEqual([-0.6, 0.1]);
   });
   it('放手會彈過頭再停回原位', () => {
     const tip: Tip = { at: [0.2, 0.3], v: [0, 0] };

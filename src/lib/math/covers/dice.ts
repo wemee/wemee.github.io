@@ -105,6 +105,8 @@ export interface MountainLook {
   dot: string;
   bg: string;
   mark: string;
+  /** 骰子從哪裡開始掉，px。負的是從畫面外掉進來；上面有字的版面給正的，讓它在半空中冒出來，才不會被切一半 */
+  from: number;
 }
 
 /** 山的版面：每一疊多寬、一對骰子多高 */
@@ -161,10 +163,11 @@ export function drawMountain(g: CanvasRenderingContext2D, w: number, h: number, 
     const sum = f.pair[0] + f.pair[1];
     const s = Math.max(m.size, 13);
     const to = m.y(f.slot);
-    const y = -40 + (to + 40) * f.t * f.t;
+    const y = look.from + (to - look.from) * f.t * f.t;
     const x = m.x(sum) + (1 - f.t) * f.spin * 26;
     f.pair.forEach((n, i) => {
       g.save();
+      if (look.from > 0) g.globalAlpha = Math.min(f.t * 6, 1);
       g.translate(x + (i ? 1 : -1) * (s / 2 + (1 - f.t) * 7), y - Math.sin(f.t * 3) * 6 * (i ? 1 : 0));
       g.rotate((1 - f.t) * f.spin * (i ? 4 : -5));
       drawDie(g, n, 0, 0, s - 1.6, look.face, look.dot);

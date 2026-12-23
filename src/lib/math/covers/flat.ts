@@ -133,7 +133,7 @@ export function drawFlat(g: CanvasRenderingContext2D, w: number, h: number, s: F
   const hint = Math.min(Math.max(1.35 - Math.log10(s.zoom), 0), 1);
   if (hint > 0) {
     const r = 15;
-    const size = w < 600 ? 21 : 25;
+    const size = w < 600 ? 24 : 26;
     const flip = fx + size * 7 + 60 > w ? -1 : 1;
     const from = fx + flip * 40;
     // 字要寫在天空裡：避開山頂，也避開標題

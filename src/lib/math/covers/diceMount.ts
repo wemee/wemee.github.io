@@ -14,7 +14,8 @@ export interface DiceParts {
 export function mountDice(el: DiceParts) {
   const styles = getComputedStyle(el.stage);
   const css = (name: string) => styles.getPropertyValue(name).trim();
-  const look = { face: css('--stock'), dot: css('--cover'), bg: css('--cover'), mark: css('--mark') };
+  const look = { face: css('--stock'), dot: css('--cover'), bg: css('--cover'), mark: css('--mark'), from: -40 };
+  const narrow = matchMedia('(max-width: 860px)');
   const still = reducedMotion();
   const rng = createRng();
   const rolls = new Rolls(() => rng.int(1, 6));
@@ -35,6 +36,7 @@ export function mountDice(el: DiceParts) {
 
   const paint = () => {
     view.clear();
+    look.from = narrow.matches ? 26 : -40;
     drawMountain(view.ctx, view.width, view.height, rolls.piles, rolls.count - falling.length, falling, tall, open, look);
   };
   /** 手上那兩顆，永遠是剛丟出來的那一次 */

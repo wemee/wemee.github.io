@@ -3,7 +3,7 @@
  * 單位：簿子的寬 ＝ 1，高 ＝ 4/3，左下角是原點。這個檔案只算和畫，互動在 warpMount.ts。
  */
 import { HAND, PENS, type Pt } from '../paper/pen';
-import type { Plot } from '../paper/plot';
+import type { Plot, View } from '../paper/plot';
 import { FACE } from '../figures/face';
 
 export const TALL = 4 / 3;
@@ -21,6 +21,18 @@ export function snapArea(n: 0 | 1, at: Pt, other: Pt): Pt {
     if (Math.abs(gap) < 0.024) return [at[0] + (g[0] / len) * gap, at[1] + (g[1] / len) * gap];
   }
   return at;
+}
+
+/**
+ * 簿子不能壓到旁邊的字：桌機是左邊那條紅線，手機是上面的問句，也就是 view 的左緣和上緣。
+ * 四個角是 0、i、TALL·j、i＋TALL·j，扣掉另一枝伸出去的，就是這一枝還能走多遠。右邊和下面是空的，不擋。
+ */
+export function keepIn(n: 0 | 1, at: Pt, other: Pt, room: View): Pt {
+  const [mine, its] = n ? [TALL, 1] : [1, TALL];
+  return [
+    Math.max(at[0], (room.x[0] - Math.min(other[0] * its, 0)) / mine),
+    Math.min(at[1], (room.y[1] - Math.max(other[1] * its, 0)) / mine),
+  ];
 }
 
 /** 面積怎麼了。說「一樣」和「0」的時候，旁邊顯示的數字也要真的是 1 和 0 */
@@ -101,8 +113,8 @@ export function drawBook(p: Plot, i: Pt, j: Pt, look: BookLook): void {
   g.stroke();
 
   if (det(i, j) < 0) {
-    // 翻到背面了。先左右反過來寫，被翻面的矩陣再反一次，讀起來就是正的
-    g.save();
+    // 翻到背面了。先左右反過來寫，被翻面的矩陣再反一次，讀起來就是正的。
+    // 直著寫：翻過去的簿子常常很窄，直的才讀得出來
     const back = (s: string, y: number, size: number, bold = 0) => {
       g.save();
       g.transform(i[0] * u, -i[1] * u, j[0] * u, -j[1] * u, p.ox, p.oy);
@@ -117,9 +129,8 @@ export function drawBook(p: Plot, i: Pt, j: Pt, look: BookLook): void {
       g.fillText(s, 0, 0);
       g.restore();
     };
-    back('封底', 0.78, 0.26, 3);
-    back('det 是負的就會看到這一面', 0.56, 0.062);
-    g.restore();
+    back('封', 0.75, 0.52, 2.6);
+    back('底', 0.21, 0.52, 2.6);
     return;
   }
 

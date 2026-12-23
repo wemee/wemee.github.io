@@ -7,6 +7,7 @@
  */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
 import Sheet from '@/components/math/Sheet.astro';
 import { lessonsOf, workById, workByPath } from '@/data/works';
 import '@/styles/themes/math.css';
@@ -23,7 +24,7 @@ interface Props {
   margin?: 'left' | 'right' | 'below';
   /** 圖那塊的 id，預設 stage */
   stage?: string;
-  /** 預設由網址查 works.ts */
+  /** 預設由網址查 works.ts。網址不在清單裡（試做的暫存頁）才要自己給，<Challenge> 也要給一樣的 */
   workId?: string;
 }
 
@@ -53,11 +54,7 @@ const heading = Astro.props.heading ?? work?.title ?? title;
       {workId && <div class="score" data-stamp-for={workId} data-r="33">得分</div>}
     </header>
     <Fragment slot="stage">
-      <button type="button" class="mute" data-mute aria-label="靜音">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" /><path class="on" d="M16.5 9c1.6 1.8 1.6 4.2 0 6M19 6.5c3 3.3 3 7.7 0 11" /><path class="off" d="m16.5 9.5 5 5m0-5-5 5" />
-        </svg>
-      </button>
+      <Mute />
       <slot name="stage" />
     </Fragment>
     <slot />
@@ -84,12 +81,10 @@ const heading = Astro.props.heading ?? work?.title ?? title;
 </SiteShell>
 
 <script>
-  import { mountMuteButton } from '@/lib/kit';
   import { linkParts, setupPage } from '@/lib/math/paper';
 
   linkParts();
   setupPage();
-  document.querySelectorAll<HTMLButtonElement>('[data-mute]').forEach((b) => mountMuteButton(b));
 
   // 下一課的小圖捲到附近才載，不拖慢這一課
   const turn = document.querySelector('.turn')!;
