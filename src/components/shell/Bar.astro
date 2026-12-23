@@ -18,7 +18,7 @@ const current = (d: (typeof DOORS)[number]) =>
 ---
 {/* data-nosnippet：導覽列是全站樣板文字，不該出現在搜尋摘要裡。
     只擋摘要，連結照樣被爬取，不影響 sitelinks。 */}
-<header class:list={['sh', 'sh-bar', mode]} data-nosnippet>
+<header class:list={['sh', 'sh-focus-in', 'sh-bar', mode]} data-nosnippet>
   <a class="home" href="/" aria-current={here === '' ? 'page' : undefined}>挫屎勇</a>
   <nav aria-label="主要入口">
     {DOORS.map((d) => (
@@ -84,7 +84,6 @@ const current = (d: (typeof DOORS)[number]) =>
   button:hover svg { transform: scale(1.18) rotate(-8deg); }
   svg { flex: none; transition: transform 0.18s; }
   kbd { font: 12px/1 ui-monospace, 'SF Mono', Menlo, monospace; opacity: 0.75; }
-  a:focus-visible, button:focus-visible { outline-offset: -5px; }
 
   @media (max-width: 720px) {
     button span, kbd { display: none; }

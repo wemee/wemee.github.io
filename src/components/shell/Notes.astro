@@ -20,7 +20,7 @@ const posts = (await getCollection('blog'))
     <ul>
       {posts.map((post) => (
         <li>
-          <a href={`/blog/${post.id}`}>
+          <a href={`/blog/${post.id}/`}>
             <strong>{post.data.title}</strong>
             <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{formatDate(post.data.pubDate)}</time>
           </a>

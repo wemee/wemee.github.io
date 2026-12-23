@@ -9,7 +9,7 @@
  */
 ---
 {/* data-nosnippet：面板雖然沒打開，Google 仍讀得到裡面的字並拿去湊搜尋摘要。 */}
-<dialog class="sh sh-search" id="sh-search" aria-label="站內搜尋" data-nosnippet>
+<dialog class="sh sh-focus-in sh-search" id="sh-search" aria-label="站內搜尋" data-nosnippet>
   <form method="dialog">
     <input
       type="search" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
@@ -49,7 +49,6 @@
   #sh-search input::-webkit-search-cancel-button { display: none; }
   #sh-search form button { flex: none; display: grid; place-items: center; width: 68px; border: 0; background: none; color: inherit; cursor: pointer; }
   #sh-search form button:hover { background: var(--s-ink); color: var(--s-bg); }
-  #sh-search form button:focus-visible { outline-offset: -6px; }
 
   #sh-search .list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 14px; outline-offset: -4px; }
   #sh-search .group { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: start; padding: 12px 14px 12px 0; }
@@ -78,10 +77,11 @@
 
 <script>
   import type { DoorId, Work } from '@/data/works';
+  import { dropFiller, reallyMatches } from './searchWords';
 
   type Entry = { url: string; title: string; note?: string; noteHtml?: string };
   type GroupId = DoorId | 'me';
-  type PagefindData = { url: string; meta?: { title?: string }; excerpt?: string };
+  type PagefindData = { url: string; meta?: { title?: string }; content?: string; excerpt?: string };
   type Pagefind = {
     init?: () => Promise<void>;
     debouncedSearch: (q: string, opts?: object, ms?: number) => Promise<{ results: { data: () => Promise<PagefindData> }[] } | null>;
@@ -178,7 +178,7 @@
   function showIndex() {
     const groups = group(lib!.works.filter((w) => !w.series), (w) => w.door, (w) => ({ url: w.href, title: w.title }));
     groups.set('read', [{ url: '/blog/', title: '所有文章' }]);
-    groups.set('me', [{ url: '/', title: '首頁' }, { url: '/about', title: '關於我' }]);
+    groups.set('me', [{ url: '/', title: '首頁' }, { url: '/about/', title: '關於我' }]);
     render(groups, false);
     active = -1;
     input.removeAttribute('aria-activedescendant');
@@ -212,7 +212,8 @@
     const q = input.value.trim();
     if (!q) return showIndex();
 
-    const found = matchWorks(q);
+    const asked = dropFiller(q);
+    const found = asked ? matchWorks(asked) : [];
     const show = (pages: PagefindData[], done: boolean) => {
       const groups = group(found, (w) => w.door as GroupId, (w) => ({ url: w.href, title: w.title, note: w.blurb }));
       group(
@@ -233,13 +234,14 @@
         p.style.padding = '28px 22px';
         list.append(p);
       }
-      status.textContent = !done ? '找找看…' : pagefind ? `${n} 筆` : `${n} 筆。這裡沒有全文索引（build 後才有），只比對作品清單。`;
+      status.textContent = !done ? '找找看…' : pagefind === null ? `${n} 筆。這裡沒有全文索引（build 後才有），只比對作品清單。` : `${n} 筆`;
     };
 
+    if (!asked) return show([], true);
     show([], false);
     const pf = await loadPagefind();
     if (!pf) return input.value.trim() === q ? show([], true) : undefined;
-    const res = await pf.debouncedSearch(q, {}, 120);
+    const res = await pf.debouncedSearch(asked, {}, 120);
     // null 代表這次查詢已經被更新的輸入取代
     if (!res || input.value.trim() !== q) return;
     const data = await Promise.all(res.results.slice(0, MAX_PAGES + found.length).map((r) => r.data()));
@@ -247,6 +249,7 @@
     const seen = new Set(found.map((w) => w.href.replace(/\/$/, '')));
     show(
       data
+        .filter((d) => reallyMatches(asked, `${d.meta?.title} ${d.content}`))
         .map((d) => ({ ...d, url: clean(d.url) }))
         .filter((d) => !seen.has(d.url.replace(/\/$/, '')))
         .slice(0, MAX_PAGES),

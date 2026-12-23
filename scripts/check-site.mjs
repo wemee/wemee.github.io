@@ -7,15 +7,19 @@
 //   4. 站內連結、圖片、script 都指得到檔案
 //   5. 沒有連到別人借放的作品（yaya、fishbanks）
 //   6. 看得見的文字沒有簡體字（程式碼區塊不查）
+//   7. 站內頁面連結都帶尾斜線（只警告，不擋）：不帶的話正式站會多一次 301
+//   8. public/works/ 的作品圖尺寸、格式、大小正確（有檔案才查）
 //
 // 不用 HTML parser：頁面都是自己產生的，正規式夠用，整支一秒內跑完。
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { imageMetadata } from 'astro/assets/utils';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(HERE, '..', 'dist');
+const WORK_IMAGES = path.join(HERE, '..', 'public', 'works');
 const SITE = 'https://wemee.github.io';
 
 // 由別的 repo 發布到同網域的路徑，本站 dist 裡不會有
@@ -56,6 +60,12 @@ function served(url) {
   return fileCache.get(url);
 }
 
+/** 不帶尾斜線、實際上是目錄的網址：正式站會先 301 到帶斜線的 */
+const needsSlash = (url) =>
+  !url.endsWith('/') && (EXTERNAL.includes(`${url}/`) || isFile(path.join(DIST, decodeURIComponent(url), 'index.html')));
+/** 目的地 → 哪些頁這樣連 */
+const noSlash = new Map();
+
 const htmlFiles = readdirSync(DIST, { recursive: true })
   .filter((f) => f.endsWith('.html') && !f.startsWith('pagefind'))
   .sort();
@@ -87,6 +97,7 @@ for (const file of htmlFiles) {
     const url = raw.replace(SITE, '').replaceAll('&amp;', '&');
     if (!url.startsWith('/') || url.startsWith('//')) continue;
     const target = url.replace(/[?#].*$/, '') || '/';
+    if (attr === 'href' && needsSlash(target)) noSlash.set(target, (noSlash.get(target) ?? new Set()).add(page));
     if (EXTERNAL.some((p) => target.startsWith(p)) || target.startsWith('/pagefind/')) continue;
     if (!served(target)) fail(page, `${attr} 指到不存在的 ${target}`);
   }
@@ -146,6 +157,36 @@ for (const [, loc] of sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)) {
   else if (!served(p)) fail(p, 'sitemap 列了不存在的頁');
 }
 
+/* ---- 8. 作品圖 ---- */
+const IMAGE_RULES = [
+  { name: /-og\.jpg$/, format: 'jpg', width: 1200, height: 630, maxKB: 250 },
+  { name: /\.webp$/, format: 'webp', width: 1200, height: 750 },
+];
+let images = 0;
+for (const file of existsSync(WORK_IMAGES) ? readdirSync(WORK_IMAGES).sort() : []) {
+  const rule = IMAGE_RULES.find((r) => r.name.test(file));
+  if (!rule) continue;
+  images++;
+  const where = `public/works/${file}`;
+  const data = readFileSync(path.join(WORK_IMAGES, file));
+  try {
+    const { format, width, height } = await imageMetadata(data);
+    if (format !== rule.format) fail(where, `副檔名和內容不符，內容是 ${format}`);
+    if (width !== rule.width || height !== rule.height) fail(where, `是 ${width}×${height}，要 ${rule.width}×${rule.height}`);
+  } catch {
+    fail(where, '讀不出圖片尺寸，檔案可能壞了');
+  }
+  if (rule.maxKB && data.length >= rule.maxKB * 1024) fail(where, `${Math.round(data.length / 1024)} KB，要小於 ${rule.maxKB} KB`);
+}
+
+/* ---- 7. 尾斜線 ---- */
+if (noSlash.size) {
+  console.warn(`[check-site] 警告：${noSlash.size} 個站內網址有連結沒帶尾斜線（正式站會多一次 301）：`);
+  const rows = [...noSlash].sort((a, b) => b[1].size - a[1].size);
+  for (const [target, from] of rows.slice(0, 20)) console.warn(`  ${target}  ← ${from.size} 頁，例如 ${[...from][0]}`);
+  if (rows.length > 20) console.warn(`  …還有 ${rows.length - 20} 個`);
+}
+
 for (const n of notes) console.log(`[check-site] 提醒：${n}`);
 if (errors.length) {
   console.error(`\n[check-site] 失敗，${errors.length} 個問題：\n`);
@@ -153,4 +194,4 @@ if (errors.length) {
   if (errors.length > 80) console.error(`  …還有 ${errors.length - 80} 個`);
   process.exit(1);
 }
-console.log(`[check-site] OK — ${pages} 頁、${redirects.size} 個轉址，舊網址 ${baseline.length} 個都在。`);
+console.log(`[check-site] OK — ${pages} 頁、${redirects.size} 個轉址，舊網址 ${baseline.length} 個都在，作品圖 ${images} 張。`);

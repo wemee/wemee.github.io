@@ -27,6 +27,10 @@ describe('作品清單', () => {
     expect(new Set(works.map((w) => w.href.replace(/\/$/, ''))).size).toBe(works.length);
   });
 
+  it('href 都帶尾斜線，正式站才不會多一次 301', () => {
+    expect([...works, ...DOORS].map((w) => w.href).filter((h) => !/^\/(.*\/)?$/.test(h))).toEqual([]);
+  });
+
   it('每個站內 href 都對得到頁面', () => {
     const missing = works.filter((w) => !w.external && !sourceOf(w.href)).map((w) => w.href);
     expect(missing).toEqual([]);
@@ -98,9 +102,11 @@ describe('接著玩', () => {
     expect(Math.max(...hits.values())).toBeLessThanOrEqual(8);
   });
 
-  it('大多數推薦有共同主題，不是亂湊', () => {
-    const pairs = works.flatMap((w) => nextDoors(w.id).map((d) => d.topics.some((t) => w.topics.includes(t))));
-    expect(pairs.filter(Boolean).length / pairs.length).toBeGreaterThan(0.75);
+  it('每扇門都和這件有共同主題；失敗就是有作品的 topics 太少，去補', () => {
+    const odd = works.flatMap((w) =>
+      nextDoors(w.id).filter((d) => !d.topics.some((t) => w.topics.includes(t))).map((d) => `${w.title} → ${d.title}`),
+    );
+    expect(odd).toEqual([]);
   });
 
   it('結果固定；不認得的 id 給空陣列', () => {

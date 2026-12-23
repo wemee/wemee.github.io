@@ -7,7 +7,7 @@
    換顏色：在 <body> 或 :root 覆寫下面這幾個變數就好。
      --shell-bg      外殼的底（細條、留言、接著玩）
      --shell-ink     外殼的字，和 --shell-bg 的對比至少 4.5:1
-     --shell-accent  底線、焦點框；不拿來當字的顏色
+     --shell-accent  底線、內容區的焦點框；不拿來當字的顏色
      --shell-line    分隔線、輸入框框線；不設就由 ink 調淡
      --shell-hover / --shell-hover-ink      hover 的底與字（預設品牌黃底墨字）
      --shell-foot-bg / --shell-foot-ink     頁尾（預設墨底白字）
@@ -80,5 +80,19 @@
     background: var(--s-bg);
     color: var(--s-ink);
     font-family: var(--shell-sans);
+    line-height: 1.7;
+  }
+
+  /* 外殼的焦點框不跟 accent 走：細條會疊在任何顏色（甚至遊戲畫面）上，紅配黃只有 2.83:1。
+     墨、白、墨三圈緊貼，不管元件和周圍各是什麼顏色，一定有一圈對比 4:1 以上而且不會糊進去。
+     貼邊或會被裁掉的元件加 .sh-focus-in，改成往內畫。 */
+  .sh :is(a, button):focus-visible, a.sh:focus-visible {
+    outline: 2px solid var(--brand-ink);
+    outline-offset: 5px;
+    box-shadow: 0 0 0 2px var(--brand-ink), 0 0 0 5px #fff;
+  }
+  .sh-focus-in :is(a, button):focus-visible {
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 7px var(--brand-ink);
   }
 }
