@@ -185,14 +185,15 @@ export default defineCell({
   ask: '右下角空了一格，怎麼補滿？',
   invite: '抓住 hist 右下角的黃色把手，把它拉寬一格。',
   code: `
-    fig = plt.figure(figsize=(8, 4), constrained_layout=[[tidy]])
+    fig = plt.figure(figsize=(8, 6), constrained_layout=[[tidy]])
     gs = fig.add_gridspec(2, 3)  # 想像成 2 列 3 欄的格子
 
     ax_top = fig.add_subplot(gs[[[top]]])
+    ax_top.set_title("line")
     ax_bl = fig.add_subplot(gs[[[bl]]])
+    ax_bl.set_title("scatter")
     ax_br = fig.add_subplot(gs[[[br]]])
-    for ax, name in zip(fig.axes, ["line", "scatter", "hist"]):
-        ax.set_title(name)
+    ax_br.set_title("hist")
     plt.show()
   `,
   params: {
@@ -207,7 +208,7 @@ export default defineCell({
     { set: 'bl', to: '1, 2', hold: 1200 },
     { set: 'top', to: '0, 1:', hold: 1500 },
   ],
-  note: '抓圖的中間是搬家，抓黃色的角是改大小；gs 裡的字也可以直接打。constrained_layout 真的會量每個字多寬再算，這裡用差不多的邊距代替。',
+  note: '抓圖的中間是搬家，抓黃色的角是改大小；gs 裡的字也可以直接打。constrained_layout 真的會量每個字多寬再算，這裡用差不多的邊距代替。紙本來是 8×6 英吋，壓扁了才放得進來。',
   leaves: '版面排好了。可是第一張圖裡的線，前面那段怎麼看都是平的？',
 
   run(out) {
@@ -220,7 +221,7 @@ export default defineCell({
       return spans.map((s) => boxOf(s, t));
     };
     let last = '';
-    const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [270, 310] : [265, 350]), label: '三張圖的版面' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [225, 310] : [255, 350]), label: '三張圖的版面' }, (ctx, w, h) => {
       view.s = size(w, out.thumb);
       // 換了尺寸就直接到位，不要從舊的地方滑過來
       if (last !== `${w}×${h}`) view.boxes = place(w, h);

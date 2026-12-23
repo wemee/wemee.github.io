@@ -152,7 +152,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
 }
 
 export default defineCell({
-  ask: '為什麼中文印出來是一排方塊？',
+  ask: '中文為什麼變成一排方塊？',
   invite: '把標題改成你的名字，再點亮 `rcParams` 那一行。',
   code: `
     chosen = "Noto Sans CJK JP"  # 名字寫 JP，繁體字也有

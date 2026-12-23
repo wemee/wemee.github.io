@@ -136,9 +136,9 @@ export default defineCell({
   ask: '3C 賣得最差，還是最好？',
   invite: '點 `sum` 換成 mean，盯著橘色那一根。',
   code: `
-    orders = orders[orders.amount >= [[low]]]
+    big = orders[orders.amount >= [[low]]]
 
-    by_cat = orders.groupby("category").amount.[[agg]]()
+    by_cat = big.groupby("category").amount.[[agg]]()
     by_cat = by_cat.sort_values(ascending=False)
 
     fig, ax = plt.subplots()
@@ -177,7 +177,7 @@ export default defineCell({
     /** 開場：先看一眼散著的訂單，再各自歸隊 */
     let clock = 0;
     let ax: Frame;
-    const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [210, 300] : [262, 350]), label: '各類別的長條圖' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [200, 300] : [262, 350]), label: '各類別的長條圖' }, (ctx, w, h) => {
       ax = draw(ctx, w, h, view, out.thumb);
     });
 
