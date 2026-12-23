@@ -33,48 +33,113 @@ export interface Box {
 export interface Layout {
   w: number;
   h: number;
-  tall: boolean;
+  /** 牆小的時候線條、螺栓、模板都跟著小一號 */
+  compact: boolean;
   /** 牆面的 x；小鋼塊的左緣貼到這裡就是撞牆 */
   wall: number;
   rail: number;
+  /** 鋼軌多厚 */
+  beam: number;
   small: number;
   /** 各級大鋼塊的邊長 */
   big: number[];
   /** 一公尺畫幾 px（模擬裡大的一開始離牆 1 公尺） */
   meter: number;
   board: Box;
-  rows: { x: number; y: number; pitch: number; size: number; label: number };
-  /** 七排都滿了才蓋的章，中心點與寬 */
-  seal: { x: number; y: number; w: number };
+  /** 牆上那七排。數字從 x + label 開始；label 是 0 表示左邊沒位子，倍數寫在數字後面 */
+  rows: { x: number; y: number; pitch: number; size: number; label: number; text: number };
+  /** 七排都滿了才蓋的章，中心點與寬高。方的分兩行寫，很扁的只寫四個字 */
+  seal: Box;
 }
 
-export function layoutYard(w: number, h: number): Layout {
-  const tall = w < 860;
-  // 和 collision/index.astro 的 --floor 同一組數字
-  const floor = tall ? Math.max(252, Math.min(262, h * 0.34)) : Math.min(196, h * 0.27);
-  const rail = Math.round(h - floor);
-  const wall = tall ? Math.round(Math.max(26, w * 0.05)) : Math.round(Math.max(64, w * 0.075));
-  const small = Math.round(tall ? Math.min(64, w * 0.103) : Math.min(96, rail * 0.115));
-  const top = rail * 1.3;
-  const big = Array.from({ length: MAX_LEVEL + 1 }, (_, i) => Math.round(small * (top / small) ** (i / MAX_LEVEL)));
-  // 停車的地方只露出左邊一截：夠抓、又不擋牆上的數字
-  const parked = w - (tall ? Math.max(78, w * 0.145) : Math.max(150, w * 0.145));
+const ROWS = MAX_LEVEL + 1;
+/** 數字的字距（相對於字高），固定寬才排得成階梯 */
+const PITCH = 0.475;
+/** 最長那排有七個數字加一個小數點，是字高的幾倍寬 */
+const LONGEST = ROWS * PITCH + 0.13;
+/** 手機直式時牆上數字的字高。看板再怎麼想大，都要先讓七排有這麼大 */
+const LEGIBLE = 40;
 
-  const boardW = tall ? Math.min(600, w - 32) : Math.min((w - wall) * 0.47, rail * 1.12);
-  const boardH = boardW * (tall ? 0.4 : 0.36);
-  const board = { x: tall ? 16 : wall + (w - wall) * 0.045, y: tall ? 20 : 34, w: boardW, h: boardH };
-  const rows = tall
-    ? { x: wall + 22, y: board.y + boardH + 26, pitch: 0, size: 0, label: 62 }
-    : { x: board.x + boardW + w * 0.032, y: 40, pitch: 0, size: 0, label: Math.max(74, w * 0.057) };
-  // 直式的小鋼塊就停在最後一排前面，要讓開
-  const room = rail - rows.y - (tall ? small + 12 : 24);
-  rows.pitch = Math.min(room / (MAX_LEVEL + 1), tall ? 54 : 120);
-  // 最長的那排有七個數字加一個小數點，右邊不能碰到停著的鋼塊
-  rows.size = Math.min(rows.pitch * 0.94, (parked - rows.x - rows.label - 26) / ((MAX_LEVEL + 1) * PITCH + 0.13));
-  const seal = tall
-    ? { x: parked - 72, y: rows.y + rows.pitch * 1.1, w: 132 }
-    : { x: board.x + boardW / 2, y: (board.y + boardH + rail - small) / 2, w: Math.min(boardW * 0.66, (rail - small - board.y - boardH) * 1.9) };
-  return { w, h, tall, wall, rail, small, big, meter: parked - wall - small, board, rows, seal };
+/** 每排這麼高，字可以多大：寬鬆時留白，擠的時候就排緊一點，字不要跟著縮 */
+const sizeFor = (pitch: number) => Math.max(pitch * 0.94, Math.min(pitch * 1.06, LEGIBLE));
+
+/**
+ * floor 是地板（說明與按鈕）佔掉的高度，由 CSS 決定，這裡只管上面那面牆。
+ * 牆上的七排是這件作品的主角，三種排法都是先確定它們看得清楚，剩下的才給看板。
+ */
+export function layoutYard(w: number, h: number, floor: number): Layout {
+  const narrow = w < 860;
+  const compact = narrow || h < 540;
+  const rail = Math.max(90, Math.round(h - floor));
+  const wall = Math.round(narrow ? Math.max(26, w * 0.05) : Math.max(64, w * 0.075));
+  const small = Math.round(narrow ? Math.min(64, w * 0.103, Math.max(34, rail * 0.17)) : Math.min(96, Math.max(40, rail * 0.115)));
+  const top = rail * 1.3;
+  const big = Array.from({ length: ROWS }, (_, i) => Math.round(small * (top / small) ** (i / MAX_LEVEL)));
+  const { board, rows, seal, parked } =
+    (narrow && stacked(w, rail, wall, small)) || (w >= 560 ? beside : tight)(w, rail, wall, small);
+  return { w, h, compact, wall, rail, beam: compact ? 20 : 26, small, big, meter: parked - wall - small, board, rows, seal };
+}
+
+type Placed = Pick<Layout, 'board' | 'rows' | 'seal'> & { /** 停車的地方只露出左邊一截：夠抓、又不擋牆上的數字 */ parked: number };
+
+/** 橫的牆：看板在左、七排在右 */
+function beside(w: number, rail: number, wall: number, small: number): Placed {
+  const narrow = w < 860;
+  const low = rail < 400;
+  const parked = w - Math.max(narrow ? 78 : 150, w * 0.145);
+  const y = low ? 10 : 40;
+  const pitch = Math.min((rail - y - (low ? 8 : 24)) / ROWS, 120);
+  const text = low ? 14 : Math.max(17, pitch * 0.2);
+  const label = Math.max(text * 4.6, w * 0.057);
+  const size = sizeFor(pitch);
+
+  const x = narrow ? 16 : wall + (w - wall) * 0.045;
+  const gap = Math.max(16, w * 0.032);
+  const spare = parked - x - gap - (label + 26 + LONGEST * Math.min(size, LEGIBLE));
+  const wide = Math.max(rail * 1.12, Math.min(340, (rail - small - 70) / 0.36));
+  const boardW = Math.max(150, Math.min((w - wall) * 0.47, wide, spare));
+  const board = { x, y: low ? 14 : 34, w: boardW, h: boardW * 0.36 };
+  const rows = { x: x + boardW + gap, y, pitch, size, label, text };
+  rows.size = Math.max(8, Math.min(size, (parked - rows.x - label - 26) / LONGEST));
+  // 字撐不滿的時候往中間靠一點，不要全部擠在看板旁邊
+  rows.x += Math.max(0, parked - rows.x - label - 26 - rows.size * LONGEST) * 0.4;
+  const under = Math.max(24, rail - small - board.y - board.h);
+  const roomy = under > 90;
+  const stamp = Math.min(boardW * 0.66, under * (roomy ? 1.5 : 1.9));
+  const seal = { x: board.x + boardW / 2, y: board.y + board.h + under / 2, w: stamp, h: stamp * (roomy ? 0.5 : 0.34) };
+  return { board, rows, seal, parked };
+}
+
+/** 直的牆：看板在上、七排在下，小鋼塊停在最後一排底下。看板讓到太小就不用這種排法 */
+function stacked(w: number, rail: number, wall: number, small: number): Placed | null {
+  const parked = w - Math.max(78, w * 0.145);
+  const y = 20;
+  const below = small + 12;
+  const boardH = Math.min(Math.min(600, w - 32) * 0.4, rail - y - 26 - below - (LEGIBLE + 1) * ROWS);
+  if (boardH < Math.min(180, (w - 32) * 0.4)) return null;
+  const board = { x: 16, y, w: boardH / 0.4, h: boardH };
+  const rows = { x: wall + 22, y: y + boardH + 26, pitch: 0, size: 0, label: 64, text: 14 };
+  rows.pitch = Math.min((rail - rows.y - below) / ROWS, 54);
+  rows.size = Math.min(sizeFor(rows.pitch), (parked - rows.x - rows.label - 26) / LONGEST);
+  // 右上角那塊空牆有多寬，章就蓋多大
+  const stamp = Math.min(240, Math.max(132, (parked - rows.x - rows.label - rows.size * 2) * 0.7));
+  return { board, rows, seal: { x: parked - stamp * 0.55, y: rows.y + stamp * 0.34, w: stamp, h: stamp / 2 }, parked };
+}
+
+/** 又窄又矮（大部分手機網址列還在的時候）：看板壓扁，七排一路排到軌道，站在小鋼塊右邊 */
+function tight(w: number, rail: number, wall: number, small: number): Placed {
+  const parked = w - 70;
+  const boardW = w - 32;
+  const y = 12;
+  const boardH = Math.min(boardW * 0.4, Math.max(boardW * 0.25, rail - y - 18 - LEGIBLE * 0.96 * ROWS));
+  const x = wall + 0.2 * (parked - wall - small) + small + 7;
+  const rows = { x, y: y + boardH + 12, pitch: 0, size: 0, label: 0, text: 13 };
+  rows.pitch = Math.max(8, (rail - 6 - rows.y) / ROWS);
+  // 後面還要寫得下「1 兆倍」和「100 億倍」
+  const room = parked - x - 10;
+  rows.size = Math.max(8, Math.min(sizeFor(rows.pitch), (room - rows.text * 2.9) / LONGEST, (room - rows.text * 4.1) / (LONGEST - PITCH)));
+  const side = Math.max(24, Math.min(x - wall - 12, rail - small - rows.y - 20));
+  return { board: { x: 16, y, w: boardW, h: boardH }, rows, seal: { x: (wall + x) / 2 - 2, y: rail - small - 16 - side / 2, w: side, h: side }, parked };
 }
 
 /* ---------------- 材質 ---------------- */
@@ -126,7 +191,7 @@ function blotches(ctx: Ctx, rng: Rng, w: number, h: number, count: number, size:
 
 /** 清水模牆：模板接縫、螺栓孔、流下來的水漬，和鷹架的影子 */
 function paintBack(l: Layout, dpr: number): HTMLCanvasElement {
-  const { w, h, rail, wall, tall } = l;
+  const { w, h, rail, wall, compact, rows } = l;
   const rng = createRng(77);
   const [canvas, ctx] = sheet(w, h, dpr);
 
@@ -141,15 +206,15 @@ function paintBack(l: Layout, dpr: number): HTMLCanvasElement {
   ctx.rect(0, 0, w, rail);
   ctx.clip();
 
-  const panelW = tall ? 178 : 300;
-  const panelH = tall ? 168 : 190;
+  const panelW = compact ? 178 : 300;
+  const panelH = compact ? 168 : 190;
   for (let y = rail - panelH * 5; y < rail; y += panelH) {
     for (let x = wall - panelW * 0.4; x < w; x += panelW) {
       ctx.fillStyle = `rgba(${rng.next() < 0.5 ? '60,56,54' : '255,250,236'},${rng.next() * 0.075})`;
       ctx.fillRect(x, y, panelW, panelH);
     }
   }
-  blotches(ctx, rng, w, rail, (w * rail) / 9000, tall ? 60 : 95, ['rgba(255,250,235,0.09)', 'rgba(70,64,60,0.07)', 'rgba(120,104,82,0.06)']);
+  blotches(ctx, rng, w, rail, (w * rail) / 9000, compact ? 60 : 95, ['rgba(255,250,235,0.09)', 'rgba(70,64,60,0.07)', 'rgba(120,104,82,0.06)']);
   for (let y = rail - panelH * 5; y < rail; y += panelH) {
     ctx.fillStyle = 'rgba(50,46,46,0.34)';
     ctx.fillRect(0, y, w, 1.5);
@@ -163,10 +228,11 @@ function paintBack(l: Layout, dpr: number): HTMLCanvasElement {
     ctx.fillRect(x + 1.5, 0, 1, rail);
     for (let y = rail - panelH * 5; y < rail; y += panelH) {
       for (const [dx, dy] of [[0.18, 0.24], [0.82, 0.24], [0.18, 0.76], [0.82, 0.76]]) {
-        // 牆上那排小字的位置不打洞，不然看不清楚
-        if (Math.abs(x + dx * panelW - l.rows.x - l.rows.label * 0.42) < l.rows.label * 0.56 && y > l.rows.y - panelH) continue;
-        hole(ctx, x + dx * panelW, y + dy * panelH, tall ? 4 : 5.5);
-        if (rng.next() < 0.45) drip(ctx, rng, x + dx * panelW, y + dy * panelH + 5, 20 + rng.next() * 70, 'rgba(74,62,54,0.16)');
+        const [hx, hy] = [x + dx * panelW, y + dy * panelH];
+        // 七排那一塊不打洞，黑點混在數字旁邊會被看成小數點
+        if (hx > rows.x - 14 && hx < rows.x + rows.label + rows.size * LONGEST + (rows.label ? 14 : 60) && hy > rows.y - 10) continue;
+        hole(ctx, hx, hy, compact ? 4 : 5.5);
+        if (rng.next() < 0.45) drip(ctx, rng, hx, hy + 5, 20 + rng.next() * 70, 'rgba(74,62,54,0.16)');
       }
     }
   }
@@ -174,20 +240,20 @@ function paintBack(l: Layout, dpr: number): HTMLCanvasElement {
 
   // 太陽在右上方，鷹架的影子斜斜落在牆上
   ctx.strokeStyle = 'rgba(58,52,66,0.13)';
-  ctx.lineWidth = tall ? 9 : 15;
+  ctx.lineWidth = compact ? 9 : 15;
   const lean = rail * 0.34;
   for (let i = -1; i < 5; i++) {
-    const x = w * (tall ? 0.42 : 0.3) * i + w * 0.16;
+    const x = w * (compact ? 0.42 : 0.3) * i + w * 0.16;
     line(ctx, x + lean, -20, x - 20, rail + 20);
   }
-  ctx.lineWidth = tall ? 7 : 11;
+  ctx.lineWidth = compact ? 7 : 11;
   for (const y of [0.2, 0.62]) line(ctx, -20, rail * y + 40, w + 20, rail * y - 40);
 
   speckle(ctx, grain(rng, 0.12), w, rail);
   // 牆腳比較髒
   const dirt = ctx.createLinearGradient(0, rail - 90, 0, rail);
   dirt.addColorStop(0, 'rgba(50,42,38,0)');
-  dirt.addColorStop(1, 'rgba(50,42,38,0.32)');
+  dirt.addColorStop(1, 'rgba(50,42,38,0.24)');
   ctx.fillStyle = dirt;
   ctx.fillRect(0, rail - 90, w, 90);
   ctx.restore();
@@ -228,8 +294,7 @@ function drip(ctx: Ctx, rng: Rng, x: number, y: number, length: number, color: s
 
 /** 鋼軌與地面 */
 function paintFloor(ctx: Ctx, l: Layout, rng: Rng) {
-  const { w, h, rail, tall } = l;
-  const beam = tall ? 20 : 26;
+  const { w, h, rail, beam, compact } = l;
   const ground = ctx.createLinearGradient(0, rail, 0, h);
   ground.addColorStop(0, '#2b2728');
   ground.addColorStop(0.3, '#383233');
@@ -258,7 +323,7 @@ function paintFloor(ctx: Ctx, l: Layout, rng: Rng) {
   ctx.fillRect(0, rail, w, beam);
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
   ctx.fillRect(0, rail + beam, w, 5);
-  for (let x = 30; x < w; x += tall ? 58 : 84) {
+  for (let x = 30; x < w; x += compact ? 58 : 84) {
     ctx.fillStyle = '#2e2e33';
     disc(ctx, x, rail + beam * 0.5, beam * 0.13);
     ctx.fillStyle = '#8a8d90';
@@ -268,11 +333,12 @@ function paintFloor(ctx: Ctx, l: Layout, rng: Rng) {
 
 /** 左邊那面牆：水泥墩、警示斜紋、最外面一片讓人撞的鋼板 */
 function paintPier(l: Layout, dpr: number): HTMLCanvasElement {
-  const { wall, rail, tall } = l;
+  const { wall, rail } = l;
+  const slim = wall < 60;
   const rng = createRng(5);
   const [canvas, ctx] = sheet(wall, rail, dpr);
-  const plate = tall ? 6 : 13;
-  const stripes = tall ? 0 : 26;
+  const plate = slim ? 6 : 13;
+  const stripes = slim ? 0 : 26;
   const body = ctx.createLinearGradient(0, 0, wall, 0);
   body.addColorStop(0, '#6f6a67');
   body.addColorStop(1, '#8d8780');
@@ -460,7 +526,9 @@ function stencils(ctx: Ctx, level: number, size: number, span: number, covered: 
     const room = (level === MAX_LEVEL ? towerX : span) - pad * 1.4;
     const big = Math.min(size * [0, 0.42, 0.38, 0.34, 0.36, 0.27, 0.32][level], level === 1 ? Infinity : room / wide);
     // 最大的兩塊比看板還高，字要寫在看板下面才看得到
-    const base = level < 5 ? covered + pad + big * 0.76 : size * (level === 5 ? 0.76 : 0.93);
+    // 牆矮的時候看板蓋得比較多，字再低也不能壓到底下的人和房子
+    const roof = size * [1, 1, 1, 0.6, 0.5][level];
+    const base = level < 5 ? Math.min(covered + pad + big * 0.76, roof) : size * (level === 5 ? 0.76 : 0.93);
     const after = cutDigits(paint, number, pad, base, big);
     const small = level === 1 ? size * 0.21 : big * 0.52;
     if (level === 1) cutText(paint, unit, pad, base + small * 1.15, small);
@@ -491,8 +559,6 @@ function oneKilo(ctx: Ctx, size: number) {
 
 /** 字模的縫開在哪（佔字寬的比例）。1 沒有封閉的洞，不用開 */
 const CUT: Record<string, number> = { 0: 0.5, 2: 0.5, 3: 0.44, 4: 0.36, 5: 0.5, 6: 0.5, 7: 0.42, 8: 0.5, 9: 0.5 };
-/** 數字的字距（相對於字高），固定寬才排得成階梯 */
-const PITCH = 0.475;
 
 /** 噴漆字模的數字，回傳總寬。shift 是第一個字後面多空多少（放小數點） */
 function cutDigits(ctx: Ctx, text: string, x: number, y: number, size: number, shift = 0): number {
@@ -650,7 +716,8 @@ function paintBoard(l: Layout, dpr: number): BoardArt {
   const { w, h } = l.board;
   const rng = createRng(9);
   const [canvas, ctx] = sheet(w, h, dpr);
-  const head = h * 0.2;
+  // 看板壓扁時上下兩條字不能跟著小，縮滾輪就好
+  const head = Math.max(h * 0.2, Math.min(25, h * 0.26));
   const r = h * 0.035;
 
   ctx.beginPath();
@@ -683,8 +750,9 @@ function paintBoard(l: Layout, dpr: number): BoardArt {
   ctx.textAlign = 'left';
 
   const pad = w * 0.028;
-  const tail = h * 0.26;
-  const strip = { x: pad, y: h - h * 0.19, w: w - pad * 2, h: h * 0.14 };
+  const tail = Math.max(h * 0.26, w * 0.09);
+  const line = Math.max(h * 0.14, Math.min(19, h * 0.2));
+  const strip = { x: pad, y: h - line - h * 0.05, w: w - pad * 2, h: line };
   const top = head + h * 0.055;
   const drumH = strip.y - top - h * 0.045;
   const room = w - pad * 2 - tail;
@@ -727,9 +795,8 @@ function spaced(ctx: Ctx, text: string, x: number, y: number, gap: number) {
 }
 
 /** 紅色的驗收章，印泥沒沾勻 */
-function paintSeal(w: number, dpr: number): HTMLCanvasElement {
+function paintSeal({ w, h }: Box, dpr: number): HTMLCanvasElement {
   const rng = createRng(63);
-  const h = w * 0.5;
   const [canvas, ctx] = sheet(w, h, dpr);
   ctx.strokeStyle = ctx.fillStyle = '#c3200f';
   ctx.lineWidth = w * 0.028;
@@ -742,10 +809,19 @@ function paintSeal(w: number, dpr: number): HTMLCanvasElement {
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `${w * 0.208}px ${FONT.gothic}`;
-  ctx.fillText('驗收合格', w / 2, h * 0.56);
-  ctx.font = `${w * 0.078}px ${FONT.gothic}`;
-  ctx.fillText('圓周率前七位', w / 2, h * 0.8);
+  if (h > w * 0.8) {
+    ctx.font = `${w * 0.37}px ${FONT.gothic}`;
+    ctx.fillText('驗收', w / 2, h * 0.46);
+    ctx.fillText('合格', w / 2, h * 0.84);
+  } else if (h < w * 0.4) {
+    ctx.font = `${w * 0.21}px ${FONT.gothic}`;
+    ctx.fillText('驗收合格', w / 2, h * 0.73);
+  } else {
+    ctx.font = `${w * 0.208}px ${FONT.gothic}`;
+    ctx.fillText('驗收合格', w / 2, h * 0.56);
+    ctx.font = `${w * 0.078}px ${FONT.gothic}`;
+    ctx.fillText('圓周率前七位', w / 2, h * 0.8);
+  }
   ctx.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < w * 9; i++) {
     ctx.globalAlpha = rng.next() * 0.8;
@@ -756,14 +832,14 @@ function paintSeal(w: number, dpr: number): HTMLCanvasElement {
 }
 
 function drawSeal(ctx: Ctx, l: Layout, art: YardArt, size: number) {
-  const { x, y, w } = l.seal;
+  const { x, y, w, h } = l.seal;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.13);
   ctx.scale(size, size);
   ctx.globalAlpha = Math.min(0.9, 2.2 - size);
   ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(art.seal, -w / 2, -w / 4, w, w / 2);
+  ctx.drawImage(art.seal, -w / 2, -h / 2, w, h);
   ctx.restore();
 }
 
@@ -785,7 +861,7 @@ export function createYardArt(l: Layout, dpr: number): YardArt {
     pier: paintPier(l, dpr),
     small: paintSmall(l.small, dpr),
     board: paintBoard(l, dpr),
-    seal: paintSeal(l.seal.w, dpr),
+    seal: paintSeal(l.seal, dpr),
     big(level) {
       if (!made.has(level)) made.set(level, paintBig(l, level, dpr));
       return made.get(level)!;
@@ -842,8 +918,8 @@ export function drawYard(ctx: Ctx, l: Layout, art: YardArt, s: YardState) {
   const bigSprite = art.big(s.level);
   const size = l.big[s.level];
 
-  // 影子落在左後方的牆上：大的還沒到，影子先到
-  ctx.fillStyle = 'rgba(40,32,48,0.34)';
+  // 影子落在左後方的牆上：大的還沒到，影子先到。再深的話牆上的小字會看不清楚
+  ctx.fillStyle = 'rgba(40,32,48,0.22)';
   shadow(ctx, l, bigX, size, s.lift);
   shadow(ctx, l, smallX, l.small, s.hop);
   ctx.drawImage(art.pier, 0, 0, wall, rail);
@@ -873,23 +949,18 @@ function shadow(ctx: Ctx, l: Layout, x: number, size: number, lift: number) {
 
 /** 牆上噴的成績。數字等寬排，才會長成一個階梯 */
 function drawRows(ctx: Ctx, l: Layout, s: YardState) {
-  const { x, y, pitch, size, label } = l.rows;
+  const { x, y, pitch, size, label, text: words } = l.rows;
   const step = size * PITCH;
+  const left = x + label;
   ctx.textBaseline = 'alphabetic';
   s.rows.forEach((row, i) => {
     const base = y + pitch * (i + 0.86);
     const waiting = row.spray <= 0;
-    // 還沒撞的那幾排先畫好空格，正要填的那一排會呼吸
-    ctx.globalAlpha = !waiting ? 1 : i === s.next ? 0.75 + 0.25 * Math.sin(s.time * 3.4) : 0.45;
-    ctx.fillStyle = 'rgba(35,33,43,0.86)';
-    ctx.font = `${l.tall ? 13 : Math.max(15, size * 0.21)}px ${FONT.gothic}`;
-    ctx.fillText(TIMES[i], x, base - size * 0.04);
-    const left = x + label;
-    if (waiting) {
-      for (let k = 0; k <= i; k++) ctx.fillRect(left + step * (k + 0.13), base - 3, step * 0.74, 3.5);
-      ctx.globalAlpha = 1;
-      return;
-    }
+    // 倍數一律寫清楚，還沒撞的那幾排是用空格分，不是用淡的字分
+    ctx.fillStyle = '#121019';
+    ctx.font = `${words}px ${FONT.gothic}`;
+    ctx.fillText(TIMES[i], label ? x : left + step * (i + 1) + (waiting ? 0 : size * 0.13) + 6, base - size * 0.04);
+    if (waiting) return cells(ctx, left, base, size, i + 1, i === s.next ? 0.5 + 0.5 * Math.sin(s.time * 3.4) : -1);
     const text = String(row.count);
     const dotted = row.dot > 0 && text.length > 1;
     ctx.save();
@@ -907,10 +978,32 @@ function drawRows(ctx: Ctx, l: Layout, s: YardState) {
   ctx.textAlign = 'left';
 }
 
+/** 還沒噴的空格：底下一橫；正在補的那一排（breath 0～1）用粉筆框起來，會呼吸 */
+function cells(ctx: Ctx, left: number, base: number, size: number, count: number, breath: number) {
+  const step = size * PITCH;
+  const active = breath >= 0;
+  for (let k = 0; k < count; k++) {
+    const x = left + step * (k + 0.11);
+    const w = step * 0.78;
+    if (active) {
+      const h = size * 0.8;
+      ctx.fillStyle = `rgba(255,253,244,${0.2 + breath * 0.45})`;
+      ctx.fillRect(x, base - h, w, h);
+      ctx.strokeStyle = 'rgba(35,33,43,0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(x, base - h, w, h);
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = active ? INK : 'rgba(35,33,43,0.62)';
+    ctx.fillRect(x, base - 1.5, w, active ? 3.5 : 3);
+  }
+}
+
 function point(ctx: Ctx, x: number, y: number, r: number, dot: number) {
   ctx.fillStyle = RED;
   ctx.globalAlpha = Math.min(1, 2.4 - dot);
-  disc(ctx, x, y, r * dot);
+  disc(ctx, x, y, Math.max(0, r * dot));
   ctx.globalAlpha = 1;
 }
 
@@ -951,7 +1044,7 @@ export function drawBoard(ctx: Ctx, l: Layout, art: YardArt, s: YardState, strip
   ctx.fillText(strip.text, b.x + 2, b.y + b.h * 0.56);
   if (strip.faint) {
     const after = ctx.measureText(strip.text).width;
-    ctx.fillStyle = '#8b857a';
+    ctx.fillStyle = '#6a645b';
     ctx.fillText(strip.faint, b.x + 2 + after, b.y + b.h * 0.56);
   }
   ctx.restore();

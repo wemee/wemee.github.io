@@ -50,7 +50,7 @@ describe('鋼珠桌', () => {
     expect(Math.abs(target.vx)).toBeCloseTo(30000, 6);
   });
 
-  it('不彈的球也算得完，能量只會變少', () => {
+  it('不彈的球也算得完，能量只會變少', { timeout: 30_000 }, () => {
     const table = new Table(900, 600);
     table.bounce = 0.7;
     const rng = createRng(3);

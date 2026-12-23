@@ -14,7 +14,7 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
 >
   <section class="yard" aria-labelledby="ask">
     <div class="stage" id="stage"></div>
-    <div class="floor">
+    <div class="floor" id="floor">
       <div class="words">
         <h1 id="ask">會撞幾下？</h1>
         <a id="because" href="#why" hidden>為什麼 ↓</a>
@@ -77,7 +77,7 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   <section class="deck" aria-labelledby="deck-title">
     <div class="deck-head">
       <h2 id="deck-title">剩下的鋼珠，隨你撞</h2>
-      <p>這一頁以前就只有 18 顆球自己在那邊撞。現在空的地方按住往外拖，就多一顆；抓著球可以丟。</p>
+      <p>這一頁以前就只有 18 顆球自己在那邊撞。現在空的地方往旁邊拖，就多一顆；抓著球可以丟。</p>
     </div>
     <div class="table" id="table"></div>
     <div class="tray">
@@ -121,10 +121,11 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   legend { padding: 0; }
 
   /* ---------------- 工地 ---------------- */
-  /* 地板高度要和 yardArt.ts 的 layoutYard 一致 */
-  .yard { --floor: min(196px, 27cqh); --beam: 31px; height: calc(100svh - var(--shell-bar-h)); min-height: 540px; container-type: size; overflow: hidden; background: #2b2728; color: #fff; }
+  /* 地板多高由這裡決定，yard.ts 量了再排上面那面牆。--beam 是鋼軌加它的影子（yardArt.ts 的 beam + 5） */
+  .yard { height: calc(100svh - var(--shell-bar-h)); min-height: 480px; container-type: size; overflow: hidden; background: #2b2728; color: #fff; }
   .stage { position: absolute; inset: 0; }
   .floor {
+    --beam: 31px; --floor: min(196px, 27cqh);
     position: absolute; inset: auto 0 0; height: var(--floor); padding: var(--beam) clamp(20px, 4vw, 56px) 0;
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 40px; pointer-events: none;
   }
@@ -157,8 +158,8 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   .pendant .go:active { box-shadow: 0 1px 0 #043821, 0 0 0 2px #17151a, inset 0 2px 6px rgb(0 0 0 / 0.5); }
   .pendant button:disabled { cursor: default; background: #57525a; color: #cfcad2; box-shadow: 0 1px 0 #0d0c0f, 0 0 0 2px #17151a; transform: translateY(4px); }
   .pendant .go:disabled { background: #4c5a52; color: #d6dcd8; box-shadow: 0 1px 0 #0d0c0f, 0 0 0 2px #17151a; }
-  .pendant .go.nudge:not(:disabled) { animation: nudge 1.3s ease-in-out infinite; }
-  @keyframes nudge { 50% { box-shadow: 0 5px 0 #043821, 0 0 0 3px #fff6c4, 0 0 26px 8px #fff2a8, inset 0 1px 0 rgb(255 255 255 / 0.4); } }
+  .pendant .nudge:not(:disabled) { animation: nudge 1.3s ease-in-out infinite; }
+  @keyframes nudge { 50% { box-shadow: 0 5px 0 #0a2a1b, 0 0 0 3px #fff6c4, 0 0 26px 8px #fff2a8, inset 0 1px 0 rgb(255 255 255 / 0.4); } }
   .mute { min-width: 60px !important; }
   .mute path + path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
   .mute .off, .mute[aria-pressed='true'] .on { display: none; }
@@ -201,7 +202,7 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   .deck-head { display: grid; grid-template-columns: auto minmax(0, 34em); align-items: end; justify-content: space-between; gap: 14px 48px; margin-bottom: 22px; }
   .deck-head p { color: #dfe5e8; font-size: 17px; }
   .table { position: relative; height: min(58svh, 640px); min-height: 400px; border: 14px solid; border-color: #aab4b9 #7c878d #59646a #8f9aa0; border-radius: 4px; box-shadow: 0 0 0 3px #11161a, 0 22px 40px rgb(0 0 0 / 0.5); }
-  .table :global(canvas) { cursor: crosshair; touch-action: none; }
+  .table :global(canvas) { cursor: crosshair; }
   .tray { display: flex; flex-wrap: wrap; align-items: end; gap: 22px 30px; margin-top: 22px; }
   .tray label span, .sets button { min-height: 48px; border: 2.5px solid #cfd8dc; color: #fff; }
   .tray label span, .sets button { padding-inline: 13px; }
@@ -219,12 +220,11 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   }
 
   @media (max-width: 859px) {
-    .yard { --floor: max(252px, min(262px, 34cqh)); --beam: 25px; }
-    .floor { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; padding-inline: 16px; padding-bottom: 8px; }
+    .floor { --floor: max(252px, min(262px, 34cqh)); --beam: 25px; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 8px; padding-inline: 16px; padding-bottom: 8px; }
     h1 { font-size: 24px; }
     .words { min-height: 78px; align-content: start; }
-    .words a { font-size: 17px; margin-block: -14px; padding-block: 14px; }
-    #say { margin: 2px 0 0; min-height: 3em; font-size: 15.5px; line-height: 1.5; }
+    .words a { font-size: 17px; margin-block: -14px; padding-block: 14px; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
+    #say { margin: 5px 0 0; min-height: 3em; font-size: 15.5px; line-height: 1.5; }
     .pendant { display: grid; grid-template-columns: 1fr 1fr 52px; gap: 9px 8px; padding: 9px 9px 13px; border-radius: 14px; }
     .pendant::after { display: none; }
     .pendant button { flex-direction: row; gap: 6px; min-width: 0 !important; min-height: 44px; padding: 0 8px; font-size: 15px; }
@@ -247,13 +247,46 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
     .tray legend { grid-column: 1 / -1; }
     .tray label span { justify-content: center; }
   }
+
+  /* 矮的牆：地板讓出高度，按鈕收成一排，圖示下面留小字 */
+  @container (max-height: 539px) or ((max-width: 859px) and (max-height: 779px)) {
+    .floor { --beam: 25px; }
+    .words { min-height: 0; column-gap: 16px; }
+    .words a { margin-block: -14px; padding-block: 14px; font-size: 17px; text-decoration-thickness: 2.5px; text-underline-offset: 5px; }
+    h1 { font-size: 24px; }
+    #say { min-height: 0; margin: 5px 0 0; font-size: 15.5px; line-height: 1.45; }
+    .pendant { display: flex; gap: 8px; padding: 8px 8px 12px; border-radius: 13px; }
+    .pendant button { flex-direction: column; gap: 3px; min-width: 48px !important; min-height: 50px; padding: 0 4px; font-size: 12.5px; }
+    .pendant svg, .pendant .go svg { width: 19px; height: 19px; }
+    .pendant .go { flex: 1; flex-direction: row; gap: 6px; min-width: 0 !important; min-height: 50px; padding: 0 6px; font-size: clamp(16px, 5cqw, 21px); white-space: nowrap; }
+    .pendant #again { min-width: 58px !important; }
+  }
+  /* 手機直式，網址列還在的時候 */
+  @container (max-width: 599px) and (max-height: 779px) {
+    .floor { --floor: 200px; align-content: space-between; padding: calc(var(--beam) + 7px) 16px 14px; }
+    #say { min-height: 2.9em; }
+  }
+  @container (max-width: 345px) and (max-height: 779px) { .pendant .go svg { display: none; } }
+  /* 橫的：左邊說話、右邊按 */
+  @container (min-width: 600px) and ((max-height: 539px) or ((max-width: 859px) and (max-height: 779px))) {
+    .floor { --floor: 122px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: stretch; gap: 24px; padding: var(--beam) 22px 0; }
+    .pendant .go { min-width: 176px !important; }
+  }
+  @container (min-width: 600px) and (max-height: 420px) {
+    .floor { --floor: 100px; }
+    .pendant { padding: 6px 7px 9px; }
+    .pendant button, .pendant .go { min-height: 46px; }
+  }
+  /* 橫著拿的手機很矮，不要逼它捲 */
+  @media (min-width: 600px) { .yard { min-height: 300px; } }
+
   /* 手機點完會一直停在 hover，所以只給有滑鼠的 */
   @media (hover: hover) {
     .pendant button:hover:enabled { background: linear-gradient(#514c55, #332f38); }
     .pendant .go:hover:enabled { background: linear-gradient(#13a868, #0a7447); }
     label:hover input:not(:checked) + span, .sets button:hover { background: #ffc61a; border-color: #1c1a2b; color: #1c1a2b; }
   }
-  @media (prefers-reduced-motion: reduce) { .pendant .go.nudge, .words a { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pendant .nudge, .words a { animation: none; } }
 </style>
 
 <script>
@@ -265,7 +298,7 @@ const bounces = [['1', '全彈'], ['0.9', '有點累'], ['0.5', '像黏土']];
   const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const all = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)];
 
-  const yard = startYard({ stage: $('#stage'), say: $('#say'), heavier: $('#heavier'), lighter: $('#lighter'), again: $('#again'), because: $('#because') });
+  const yard = startYard({ stage: $('#stage'), floor: $('#floor'), say: $('#say'), heavier: $('#heavier'), lighter: $('#lighter'), again: $('#again'), because: $('#because') });
   const nails = startNails({ section: $('#why'), cell: $('#cell'), verdict: $('#verdict'), ratios: all('input[name="ratio"]'), worlds: all('input[name="world"]') });
   const balls = startBalls({ box: $('#table'), materials: all('input[name="material"]'), bounces: all('input[name="bounce"]'), presets: all('.set'), clear: $('#clear') });
   mountMuteButton($('#mute'));

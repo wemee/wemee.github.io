@@ -1,10 +1,12 @@
 /** 第三站：桌上的球。空白處按住往外拖就長出一顆，抓著球可以丟 */
 import { fitCanvas } from '../../kit/canvas';
-import { onDrag } from '../../kit/input';
+import { onDrag, type DragPoint } from '../../kit/input';
 import { clamp } from '../../kit/juice';
 import { createLoop } from '../../kit/loop';
 import { sound } from '../../kit/sound';
 import { drawBall, paintBall, paintPlate } from './ballArt';
+import { onSlide } from './slide';
+import { steady } from './steady';
 import { massOf, setUp, Table, type Ball, type Hit, type Material, type Preset } from './BallsCore';
 import { clank } from './clank';
 import { FONT } from './yardArt';
@@ -117,45 +119,63 @@ export function startBalls(ui: BallUi) {
     ctx.textAlign = 'left';
   }
 
-  const loop = createLoop({ element: ui.box, update, render });
+  const loop = createLoop({ element: ui.box, update, render: steady(view.ctx, render) });
 
+  const under = (p: DragPoint) => table.at(p.x, p.y, p.event.pointerType === 'touch' ? 10 : 3);
+
+  // 抓到球：往哪個方向都是丟，手機也不捲頁
   onDrag(view.canvas, {
     point: view.point,
     start(p) {
+      const ball = under(p);
+      if (!ball) return false;
       hand = { x: p.x, y: p.y };
       touched = true;
-      const ball = table.at(p.x, p.y, p.event.pointerType === 'touch' ? 10 : 3);
-      if (ball) {
-        table.held = ball;
-        ball.vx = ball.vy = 0;
-      } else growing = { x: p.x, y: p.y, r: 0 };
+      table.held = ball;
+      ball.vx = ball.vy = 0;
+      view.canvas.classList.add('holding');
+      return true;
+    },
+    move: (p) => (hand = { x: p.x, y: p.y }),
+    end() {
+      view.canvas.classList.remove('holding');
+      const { held } = table;
+      if (!held) return;
+      // 手停住才放開，就是放下，不是丟
+      if (Math.hypot(held.vx, held.vy) < 30) held.vx = held.vy = 0;
+      table.held = null;
+      table.resize(table.width, table.height);
+    },
+  });
+  // 空的地方：橫著拖長出一顆；直著滑還是捲頁，桌子幾乎跟手機一樣寬，全攔下來就過不去了
+  onSlide(view.canvas, {
+    point: view.point,
+    start(p) {
+      if (table.held || under(p)) return false;
+      touched = true;
+      growing = { x: p.x, y: p.y, r: 0 };
       view.canvas.classList.add('holding');
       return true;
     },
     move(p) {
-      hand = { x: p.x, y: p.y };
       if (growing) growing.r = Math.min(Math.hypot(p.x - growing.x, p.y - growing.y), Math.min(table.width, table.height) * 0.24);
     },
-    end() {
+    end(_p, cancelled) {
       view.canvas.classList.remove('holding');
-      if (table.held) {
-        const { held } = table;
-        // 手停住才放開，就是放下，不是丟
-        if (Math.hypot(held.vx, held.vy) < 30) held.vx = held.vy = 0;
-        table.held = null;
-        table.resize(table.width, table.height);
-      }
-      if (growing) {
-        const { x, y } = growing;
-        // 只是點一下，也給一顆小的
-        const r = Math.max(growing.r, 16);
-        const ball: Ball | null = table.add(x, y, Math.min(r, table.room(x, y)) >= MIN_R ? Math.min(r, table.room(x, y) - 0.01) : 0, material);
-        if (ball) {
-          labels.set(ball.id, 1.4);
-          sound.click({ freq: 500, gain: 0.3 });
-        }
+      if (!growing) return;
+      const { x, y } = growing;
+      if (cancelled) {
         growing = null;
+        return;
       }
+      // 只是點一下，也給一顆小的
+      const r = Math.max(growing.r, 16);
+      const ball: Ball | null = table.add(x, y, Math.min(r, table.room(x, y)) >= MIN_R ? Math.min(r, table.room(x, y) - 0.01) : 0, material);
+      if (ball) {
+        labels.set(ball.id, 1.4);
+        sound.click({ freq: 500, gain: 0.3 });
+      }
+      growing = null;
     },
   });
 

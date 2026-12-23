@@ -1,11 +1,12 @@
 /** 第一站：把鋼塊推向牆，數撞了幾下。物理在 PiCore，畫法在 yardArt，這裡管節奏、手、聲音 */
 import { fitCanvas } from '../../kit/canvas';
-import { onDrag } from '../../kit/input';
 import { clamp, createParticles, createShake, createSpring, ease, reducedMotion } from '../../kit/juice';
 import { createLoop } from '../../kit/loop';
 import { sound, type Voice } from '../../kit/sound';
 import { clank } from './clank';
 import { MAX_LEVEL, PiRun, ratioOf } from './PiCore';
+import { onSlide } from './slide';
+import { steady } from './steady';
 import { createYardArt, drawBoard, drawYard, layoutYard, TIMES, type Layout, type WallRow, type YardArt, type YardState } from './yardArt';
 
 /** 公尺；小的離牆、大的離牆（已扣掉小的寬度） */
@@ -35,11 +36,28 @@ const AFTER: ((speed: string) => string)[] = [
   (speed) => `不是巧合。擠最緊的時候，1 公斤那塊每秒跑 ${speed}。`,
   () => '又多一位。也可以自己抓著鋼塊丟，快慢都一樣。',
   () => '大部分人背圓周率就背到這裡。',
-  (speed) => `牆滿了。剛剛那塊 1 公斤的，每秒跑 ${speed}。`,
+  (speed) => `剛剛那塊 1 公斤的，每秒跑 ${speed}。`,
 ];
+
+/** 接下來該補哪一排：先往重的找，上面都有了再回頭補輕的。-1 是七排都滿了 */
+export function nextEmpty(rows: { spray: number }[], level: number): number {
+  const above = rows.findIndex((row, i) => i >= level && !row.spray);
+  return above >= 0 ? above : rows.findLastIndex((row) => !row.spray);
+}
+
+/** 還沒撞完就按加重，牆上會留空格。說清楚少哪一排；少太多就只講幾排，手機上才放得下兩行 */
+export function gapHint(rows: { spray: number }[]): string {
+  const missing = TIMES.filter((_, i) => !rows[i].spray);
+  if (!missing.length) return '';
+  const names = missing.join('、');
+  const which = missing.length > 2 ? ` ${missing.length} 排` : `${/^\d/.test(names) ? ' ' : ''}${names}${missing.length > 1 ? '兩排' : '那排'}`;
+  return `牆上還差${which}，按「減輕」回去補。`;
+}
 
 export interface YardUi {
   stage: HTMLElement;
+  /** 地板：說明與按鈕。多高由 CSS 決定，牆就是剩下的 */
+  floor: HTMLElement;
   say: HTMLElement;
   heavier: HTMLButtonElement;
   lighter: HTMLButtonElement;
@@ -52,7 +70,7 @@ export function startYard(ui: YardUi) {
   let layout!: Layout;
   let art!: YardArt;
   const build = () => {
-    layout = layoutYard(view.width, view.height);
+    layout = layoutYard(view.width, view.height, ui.floor.offsetHeight);
     art = createYardArt(layout, view.canvas.width / view.canvas.clientWidth);
   };
   const view = fitCanvas(ui.stage, {
@@ -126,8 +144,12 @@ export function startYard(ui: YardUi) {
     enter('fall');
   }
 
-  /** 牆上記好這一趟、還有更重的可以換，就讓大按鈕亮起來 */
-  const nudge = (on: boolean) => ui.heavier.classList.toggle('nudge', on && level < MAX_LEVEL);
+  /** 牆上記好這一趟了，就讓能補到下一排的那顆按鈕亮起來 */
+  function nudge(on: boolean) {
+    const next = on ? nextEmpty(rows, level) : level;
+    ui.heavier.classList.toggle('nudge', next > level);
+    ui.lighter.classList.toggle('nudge', next >= 0 && next < level);
+  }
 
   function launch(speed: number) {
     run = new PiRun({ ratio: ratioOf(level), gap: small, start: Math.max(big, small + 0.02), speed });
@@ -184,12 +206,16 @@ export function startYard(ui: YardUi) {
     if (fresh) {
       sound.noise({ attack: 0.04, hold: 0.3, release: 0.16, gain: 0.2, pan: 0.45, filter: { type: 'bandpass', freq: 5200, q: 0.7 } });
     }
-    const talk = () => {
-      if (isThrown) say(`快慢都一樣，還是 ${row.count} 下。`);
-      else if (first) say(rows[0].spray && rows[1].spray ? '等一下。回頭看牆上前面那兩排。' : '等一下，這個數字很眼熟。');
-      else if (!fresh) say(`再撞幾次都一樣，${row.count} 下。`);
-      else say(AFTER[level](metres(peak)));
+    // 最重的撞過了才催人回頭補；一路往上按的時候先不囉嗦
+    const hint = rows[MAX_LEVEL].spray ? gapHint(rows) : '';
+    const line = () => {
+      if (first) return rows[0].spray && rows[1].spray ? '等一下。回頭看牆上前面那兩排。' : '等一下，這個數字很眼熟。';
+      if (full) return `牆滿了。${level === MAX_LEVEL ? AFTER[level](metres(peak)) : '從 3 到 3141592，全是你撞出來的。'}`;
+      if (hint) return `${!fresh ? `還是 ${row.count} 下。` : level === MAX_LEVEL ? '最重的撞完了。' : `${row.count} 下，補上了。`}${hint}`;
+      if (!fresh) return `${isThrown ? '快慢都一樣，還是 ' : '再撞幾次都一樣，'}${row.count} 下。`;
+      return AFTER[level](metres(peak));
     };
+    const talk = () => say(line());
     if (revealed) {
       cue(first ? 0.75 : 0.35, () => stampDot('board'));
       if (fresh) cue(first ? 1.35 : 0.7, () => stampDot(level));
@@ -405,7 +431,7 @@ export function startYard(ui: YardUi) {
       dot: boardDot(),
       swing: swing.value * 0.05,
       seal,
-      next: rows.findIndex((r) => r.spray === 0),
+      next: nextEmpty(rows, level),
     };
     ctx.save();
     // 震動時整張會位移，先墊一張不動的，邊緣才不會露出來
@@ -447,7 +473,7 @@ export function startYard(ui: YardUi) {
     ctx.restore();
   }
 
-  const loop = createLoop({ element: ui.stage, update, render, onVisible: (on) => on || hush() });
+  const loop = createLoop({ element: ui.stage, update, render: steady(view.ctx, render), onVisible: (on) => on || hush() });
 
   /* ---------------- 手 ---------------- */
 
@@ -463,7 +489,7 @@ export function startYard(ui: YardUi) {
     return null;
   };
 
-  onDrag(view.canvas, {
+  onSlide(view.canvas, {
     point: view.point,
     start(p) {
       const who = over(p.x, p.y);
@@ -490,7 +516,10 @@ export function startYard(ui: YardUi) {
     end(p, cancelled) {
       if (!grip) return;
       const now = performance.now();
-      const start = grip.trail.find((point) => now - point.at < 90);
+      // 最近 90 毫秒的平均。手機忙的時候一段可能只收到一點，就跟它的前一點比
+      const { trail } = grip;
+      const recent = trail.findIndex((point) => now - point.at < 90);
+      const start = recent < 0 ? null : trail[Math.max(0, Math.min(recent, trail.length - 2))];
       const speed = start ? (start.x - p.x) / Math.max(now - start.at, 16) / layout.meter * 1000 : 0;
       const flung = grip.who === 'big' && !cancelled && speed > 0.12;
       grip = null;
