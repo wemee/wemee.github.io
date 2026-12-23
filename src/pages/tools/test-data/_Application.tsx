@@ -35,8 +35,9 @@ export default function Application() {
   const [now, setNow] = useState<Numbers>(NOTHING);
   const [pasted, setPasted] = useState<Kind | null>(null);
   const [copies, setCopies] = useState(0);
-  const [open, setOpen] = useState<Kind>('card');
-  const [answers, setAnswers] = useState(false);
+  /** 攤開直式的有哪幾列 */
+  const [open, setOpen] = useState<Kind[]>(['card']);
+  const [answers, setAnswers] = useState<Kind | null>(null);
   const [found, setFound] = useState<Record<Kind, string[]>>({ id: [], card: [], tax: [] });
   const [stamps, setStamps] = useState<Record<string, number>>({});
   const [ghost, setGhost] = useState<{ at: number; number: string } | null>(null);
@@ -59,7 +60,7 @@ export default function Application() {
     setPasted(null);
     setFound({ id: [], card: [], tax: [] });
     setStamps({});
-    setAnswers(false);
+    setAnswers(null);
     setPuzzled(false);
     setGhost(null);
     setCopies((n) => n + 1);
@@ -113,11 +114,19 @@ export default function Application() {
     setFound((f) => ({ ...f, [kind]: [] }));
     setStamps((s) => ({ ...s, [kind]: 0, exp: 0, cvv: 0 }));
     setPasted((p) => (p === kind ? null : p));
-    setAnswers(false);
+    setAnswers(null);
+  };
+
+  /** 只收起下面的，上面的留著：上面一收，正在點的這一列就從手指底下跑掉了 */
+  const unfold = (kind: Kind) => {
+    if (open.at(-1) === kind) return;
+    setOpen([...open.filter((k) => KINDS.indexOf(k) < KINDS.indexOf(kind)), kind]);
+    setAnswers(null);
   };
 
   /* ---- 改一碼 ---- */
   const edit = (kind: Kind, number: string) => {
+    if (number === now[kind]) return;
     const before = explain(kind, now[kind]);
     const after = explain(kind, number);
     setNow((n) => ({ ...n, [kind]: number }));
@@ -127,6 +136,8 @@ export default function Application() {
     if (!after.pass) {
       if (before.pass) noises.redPen();
       say(after.broken ?? `抓到了，檢查碼不對`);
+    } else if (!explain(kind, original[kind]).pass) {
+      say('檢查碼對了');
     } else if (change.type === 'one') {
       const key = `${change.at}${change.to}`;
       const all = holes(kind, original[kind]).length;
@@ -157,7 +168,7 @@ export default function Application() {
     if (!hit) return say('看不出這是哪一種號碼');
     put(hit.kind, hit.number);
     setPasted(hit.kind);
-    setOpen(hit.kind);
+    unfold(hit.kind);
     const pass = explain(hit.kind, hit.number).pass;
     if (!pass) noises.redPen();
     say(`${LABEL[hit.kind]}，檢查碼${pass ? '是對的' : '不對'}`);
@@ -230,8 +241,8 @@ export default function Application() {
   const digits = (kind: Kind) => {
     const number = shown(kind);
     const working = number ? explain(kind, number) : null;
-    const isOpen = open === kind;
-    const list = isOpen && answers && number ? holes(kind, number) : null;
+    const isOpen = open.includes(kind);
+    const list = answers === kind && number ? holes(kind, number) : null;
     return (
       <Digits
         kind={kind}
@@ -246,17 +257,14 @@ export default function Application() {
         ghost={kind === 'card' ? (ghost?.at ?? null) : null}
         wrong={!!working && !working.pass}
         onChange={(n) => edit(kind, n)}
-        onOpen={() => {
-          if (open !== kind) setAnswers(false);
-          setOpen(kind);
-        }}
+        onOpen={() => unfold(kind)}
         onCopy={() => void take(kind, now[kind])}
       />
     );
   };
 
   const verdict = (kind: Kind) =>
-    open === kind && (
+    open.includes(kind) && (
       <Verdict
         kind={kind}
         number={shown(kind)}
@@ -264,8 +272,8 @@ export default function Application() {
         demo={kind === 'card' && !!ghost}
         pasted={pasted === kind}
         found={found[kind].length}
-        answers={answers}
-        onAnswers={() => setAnswers((v) => !v)}
+        answers={answers === kind}
+        onAnswers={() => setAnswers(answers === kind ? null : kind)}
         onPut={(n) => edit(kind, n)}
         onRestore={() => {
           setNow((n) => ({ ...n, [kind]: original[kind] }));
@@ -277,17 +285,17 @@ export default function Application() {
   const row = (kind: Kind, extra: React.ReactNode, aside?: React.ReactNode) => {
     const wrong = !!now[kind] && !explain(kind, now[kind]).pass;
     return (
-      <div className="row row-number" data-kind={kind} data-open={open === kind || undefined}>
+      <div className="row row-number" data-kind={kind} data-open={open.includes(kind) || undefined}>
         <span className="label">
           {LABEL[kind]}
           {aside}
         </span>
         {digits(kind)}
-        {open === kind && (
+        {open.includes(kind) && (
           <span className="legend" aria-hidden="true">
             <i>乘</i>
             <i>得</i>
-            {answers && <i>騙得過</i>}
+            {answers === kind && <i>騙得過</i>}
           </span>
         )}
         {extra && <div className="wishes">{extra}</div>}
@@ -473,14 +481,14 @@ function Verdict({ kind, number, original, demo, pasted, found, answers, onAnswe
     title = `多出 ${sum % w.divisor}，抓到了。`;
     note = `要剛好是 ${w.divisor} 的倍數。最後一碼得是 ${w.fixes.join(' 或 ')} 才對。`;
   } else if (slipped && change.type === 'one') {
-    title = '沒抓到！';
-    note = found === total ? `${total} 種騙得過的改法，全被你找到了。` : `第 ${change.at + 1} 碼 ${change.from} 改成 ${change.to}，還是 ${w.divisor} 的倍數。還有 ${total - found} 種。`;
+    title = found === total ? '全部騙過！' : '沒抓到！';
+    note = found === total ? `${total} 種騙得過的改法，一個都沒漏。它只防手滑，不防你。` : `第 ${change.at + 1} 碼 ${change.from} 改成 ${change.to}，還是 ${w.divisor} 的倍數。還有 ${total - found} 種。`;
   } else if (slipped && change.type === 'swap') {
     title = '沒抓到！';
     note = `第 ${change.at + 1}、${change.at + 2} 碼對調了，加起來一樣是 ${w.divisor} 的倍數。`;
   } else if (change.type !== 'none') {
     title = `是 ${w.divisor} 的倍數，過。`;
-    note = '改過好幾碼了，現在是另外一組會過的號碼。';
+    note = originalPass ? '改過好幾碼了，現在是另外一組會過的號碼。' : '這樣就對得上了。';
   } else {
     title = `是 ${w.divisor} 的倍數，過。`;
     if (kind === 'card') {
@@ -491,7 +499,10 @@ function Verdict({ kind, number, original, demo, pasted, found, answers, onAnswe
     }
     else note = `改一碼有 ${ways} 種改法，其中 ${total} 種騙得過它。找得到嗎？`;
   }
-  if (pasted && change.type === 'none') note = w.pass ? '你貼的這組檢查碼是對的。對的只代表沒打錯，不代表真的有這個號碼。' : `你貼的這組有哪一碼打錯了。${note}`;
+  if (pasted && change.type === 'none') {
+    if (w.pass) note = '你貼的這組檢查碼是對的。對的只代表沒打錯，不代表真的有這個號碼。';
+    else if (!w.broken) note = `你貼的這組一定有哪一碼打錯了。照前面的算，最後一碼得是 ${w.fixes.join(' 或 ')}。`;
+  }
   if (demo) note = '隨便改一碼，最後那碼就對不上了。換你。';
 
   return (

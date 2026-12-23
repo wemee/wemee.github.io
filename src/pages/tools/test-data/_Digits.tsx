@@ -140,6 +140,7 @@ export default function Digits(props: Props) {
       aria-label={`${label}，每一碼都可以改`}
       data-kind={kind}
       data-long={cells.length > 16 || undefined}
+      data-fill={cells.length >= 16 || undefined}
       style={{ '--n': cells.length } as React.CSSProperties}
     >
       {cells.map((char, at) => {

@@ -27,6 +27,8 @@
   background: #fff;
 }
 .test-data .tool-stage :focus-visible { outline: 3px solid var(--ink); outline-offset: -4px; }
+.test-data .tool-stage .tick :focus-visible { outline-offset: 2px; }
+.test-data .tool-stage :is(.next, .save):focus-visible { outline-color: var(--yellow); }
 .test-data .tool-stage .digits[data-long] { --c: calc((min(100cqw, 1440px) - 604px) / var(--n)); }
 
 .desk {
@@ -82,6 +84,9 @@
   border-right: 1px solid var(--ink);
   background: #fff; cursor: pointer;
 }
+.digits[data-fill] { grid-column: 2 / 4 !important; }
+.digits[data-fill] .col { flex: 1; }
+.digits[data-fill] .col:last-child .cell { border-right: 0; }
 .col[data-start] .cell { border-left: 3px solid var(--ink); }
 .cell b { font: 600 clamp(24px, var(--c) * .64, 32px)/1 var(--num); }
 .cell s { position: absolute; left: 3px; top: 2px; font: 13px/1 var(--num); color: var(--soft); text-decoration-thickness: 1.5px; }
@@ -264,6 +269,7 @@
   .row-number > .wishes { grid-area: 3 / 1 / 4 / -1; }
   .row-number > .verdict { grid-area: 4 / 1 / 5 / -1; }
   .legend { display: none; }
+  .digits[data-fill] { grid-column: 1 / -1 !important; }
   .digits { display: grid; grid-template-columns: repeat(8, var(--c)); border-left: 0; border-top: var(--thin); }
   .cell { height: 48px; }
   .col:nth-child(8n) .cell { border-right: 0; }
@@ -285,12 +291,12 @@
   .brands { justify-content: space-between; gap: 0 8px; }
   .row-number[data-kind='tax'] > .wishes { border-top: var(--thin); }
 
-  .verdict { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 4px 14px; min-height: 158px; padding: 8px 10px 12px; }
+  .verdict { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 4px 14px; min-height: 164px; padding: 8px 10px 12px; }
   .sum { gap: 8px; }
   .sum b { font-size: 36px; }
   .says { display: contents; }
   .says strong { font-size: 22px; }
-  .says span { grid-column: 1 / -1; min-height: 45px; }
+  .says span { grid-column: 1 / -1; min-height: 23px; }
   .says .tally { grid-area: 3 / 1 / 4 / 2; width: min-content; min-width: 126px; min-height: 0; }
   .acts { grid-area: 3 / 2 / 4 / 3; justify-content: flex-end; min-height: 46px; }
 
