@@ -126,7 +126,10 @@ export function openShop() {
   const back = $<HTMLButtonElement>('.back');
   const full = () => board.count === ALL.length;
   const refresh = () => {
-    const next = juice?.mode === 'play' ? board.gift() : undefined;
+    const playing = juice?.mode === 'play';
+    // 不管是箱子開的還是自己按的，湊滿十個就算開滿過
+    if (playing && full()) finished = true;
+    const next = playing ? board.gift() : undefined;
     for (const key of keys) {
       const id = key.dataset.id as SwitchId;
       key.setAttribute('aria-pressed', String(board.pressed(id)));
@@ -144,7 +147,7 @@ export function openShop() {
           : `接回那 ${board.count} 個`;
     master.setAttribute('aria-label', off ? '打開' : '全部關掉');
     // 自己挑過之後箱子就不插手了，給一條回去的路
-    back.hidden = juice?.mode !== 'play' || !board.power || board.giving || full();
+    back.hidden = !playing || !board.power || board.giving || full();
     back.textContent = finished ? '十個全開' : '回去開箱';
     paint();
   };
@@ -227,18 +230,16 @@ export function openShop() {
   const cups: string[] = [];
 
   const opened = (id: SwitchId) => {
-    if (finished || earned.has(id)) return;
+    if (earned.has(id)) return;
     earned.add(id);
     const label = `＋${switchById(id).name}`;
-    if (!full()) {
-      journey = { label, hits: 0 };
-      rows.push(journey);
+    // 最後打開的那一個和「全開」是同一件事，寫成一行
+    if (full()) {
+      if (free.hits === 0) free.label = `${label}，十個全開`;
       return;
     }
-    // 最後打開的那一個和「全開」是同一件事，寫成一行
-    finished = true;
-    free.label = `${label}，十個全開`;
-    refresh();
+    journey = { label, hits: 0 };
+    rows.push(journey);
   };
   const lines = () => {
     const paid = [...rows, free, some, dark].filter((r) => r.hits > 0);
