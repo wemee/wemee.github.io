@@ -2,14 +2,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { demoTape } from './demo';
-import { DT, HAIR, HAND_MASS, Night, SPLIT, STEPS, emptyTape, type Hand } from './Night';
+import { DIFFERENT, crowdEnding, pairEnding, parting, tally } from './ending';
+import { NAMES, Strays, toScreen, type Box } from './ink';
+import { Lookout, type Sky } from './Lookout';
+import { DT, HAIR, HAND_MASS, Night, SPLIT, STEPS, emptyTape, foresee, type Hand } from './Night';
 import { NBodyCore } from './NBodyCore';
 import { digits, likeness, tenfold } from './scale';
 import { spectrum } from './spectrum';
 import { TARGETS, targetById } from './targets';
 
 // 模擬要跑幾百萬步，機器忙的時候會超過預設的五秒
-vi.setConfig({ testTimeout: 120_000 });
+vi.setConfig({ testTimeout: 240_000 });
 
 const eight = targetById('eight');
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -36,6 +39,60 @@ function gestures(count: number, hold: number): (Hand | undefined)[][] {
     });
   });
 }
+
+/**
+ * 驗收時真的把天空戳空過的那幾種：直戳、停在中間、跟著軌道掃過去、來回亂晃、賴著不走。
+ * 重量照頁面的規則漸入漸出。
+ */
+function pokes(each: number, seed = 1): (Hand | undefined)[][] {
+  const rng = createRng(seed);
+  const kinds: (() => [number, number, number][])[] = [
+    () => {
+      const [x, side] = [rng.range(-0.9, 0.9), rng.chance(0.5) ? 0.95 : -0.95];
+      const down = rng.range(0.2, 0.6);
+      return [[0, x, side], [down, x, rng.range(-0.3, 0.3)], [down + 0.5, x, side]];
+    },
+    () => {
+      const [x, y, stay] = [rng.range(-0.8, 0.8), rng.range(-0.3, 0.3), rng.range(1, 2.6)];
+      return [[0, 1.8, rng.range(-0.8, 0.8)], [0.6, x, y], [0.6 + stay, x + 0.02, y], [0.9 + stay, 1.2, -1.1]];
+    },
+    () => {
+      const time = rng.range(1.5, 3);
+      return Array.from({ length: 9 }, (_, k) => [(k / 8) * time, 1.4 - k * 0.35, 0.35 * Math.sin(k * 0.8) + rng.range(-0.1, 0.1)]);
+    },
+    () => {
+      const time = rng.range(2, 9);
+      const steps = Math.round(time * 3);
+      return Array.from({ length: steps + 1 }, (_, k) => [(k / steps) * time, k ? rng.range(-0.7, 0.7) : 1.6, rng.range(-0.35, 0.35)]);
+    },
+  ];
+  return kinds.flatMap((kind) =>
+    Array.from({ length: each }, () => {
+      const path = kind();
+      const last = path[path.length - 1][0];
+      let mass = 0;
+      return Array.from({ length: Math.round((last + 0.5) * 60) }, (_, k) => {
+        const t = k / 60;
+        mass += ((t < last ? HAND_MASS : 0) - mass) * (1 - Math.exp(-(t < last ? 9 : 16) / 60));
+        const i = Math.max(1, path.findIndex((p) => p[0] > t));
+        const [[t0, x0, y0], [t1, x1, y1]] = t < last ? [path[i - 1], path[i]] : [path[path.length - 2], path[path.length - 1]];
+        const f = Math.min(1, (t - t0) / (t1 - t0));
+        return mass < 0.004 ? undefined : { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, mass };
+      });
+    }),
+  );
+}
+
+/** 把手勢錄成 tape，跟頁面上伸過手一樣 */
+function record(hands: (Hand | undefined)[]) {
+  return play(new Night(eight, 2), hands.length / 60, hands).tape;
+}
+
+const SKIES: Record<string, Sky> = {
+  桌機: { w: 1280, top: 52, bottom: 670, upright: false, low: false },
+  手機: { w: 390, top: 172, bottom: 670, upright: true, low: false },
+  橫拿: { w: 844, top: 52, bottom: 334, upright: false, low: true },
+};
 
 /** 跑到第 seconds 秒（從畫面打開那一刻算） */
 function play(night: Night, seconds: number, hands: (Hand | undefined)[] = []): Night {
@@ -176,6 +233,178 @@ describe('兩個宇宙', () => {
     expect(night.count).toBe(8);
     expect(night.universes.map((u) => u.px[7])).toEqual([night.universes[0].px[7], night.universes[0].px[7]]);
     expect(night.tape.throws).toHaveLength(5);
+  });
+});
+
+describe('隨便亂戳', () => {
+  /** 第 u 個宇宙有幾顆星真的看得到（沒被山擋住、沒出畫面） */
+  const inSight = ({ camera, sky }: Lookout, night: Night, u: number, head: number) =>
+    Array.from({ length: night.count }, (_, i) => toScreen(camera, night.at(u, i, head))).filter(
+      ([x, y]) => x > 4 && x < sky.w - 4 && y > sky.top && y < sky.bottom - 40,
+    ).length;
+
+  it('裂開以後，畫面裡一直有兩個宇宙的星星：收工前、收工後的重播都是', () => {
+    let shows = 0;
+    for (const [n, hands] of pokes(9).entries()) {
+      const night = new Night(eight, 2);
+      const eyes = Object.entries(SKIES).map(([name, sky]) => {
+        const lookout = new Lookout();
+        lookout.sky = sky;
+        lookout.home(eight);
+        return { name: `第 ${n} 種手勢，${name}`, lookout, done: false };
+      });
+      const check = (name: string, lookout: Lookout, head: number) => {
+        for (const u of [0, 1]) if (!inSight(lookout, night, u, head)) expect.fail(`${name}：第 ${head.toFixed(0)} 格看不到宇宙 ${u}`);
+      };
+      for (let k = 0; k < 60 * 45 && !night.spent && eyes.some((e) => !e.done); k++) {
+        night.advance(hands[k]);
+        for (const eye of eyes) {
+          if (eye.done) continue;
+          eye.lookout.follow(1 / 60, night, night.tick, { held: !!hands[k] });
+          check(eye.name, eye.lookout, night.tick);
+          if (!eye.lookout.curtain(night)) continue;
+          eye.done = true;
+          shows++;
+          const from = night.splitTick - 150;
+          eye.lookout.follow(Infinity, night, from);
+          for (let head = from; head < night.tick; head += 1.2) {
+            eye.lookout.follow(1 / 60, night, head);
+            check(`${eye.name}（重播）`, eye.lookout, head);
+          }
+        }
+      }
+      // 不是有戲看完收工，就是早早判定沒戲
+      if (!night.spent) expect(eyes.every((e) => e.done) || night.splitTick < 0, `第 ${n} 種`).toBe(true);
+    }
+    expect(shows).toBeGreaterThan(75);
+  });
+
+  it('沒戲的不到兩成；判了沒戲，那顆真的好幾秒都沒回來', () => {
+    const all = pokes(20, 7);
+    let spent = 0;
+    for (const hands of all) {
+      const night = new Night(eight, 2);
+      for (let k = 0; k < 60 * 18 && night.splitTick < 0 && !night.spent; k++) night.advance(hands[k]);
+      if (!night.spent) continue;
+      spent++;
+      const who = night.thrown(0);
+      expect(who).toBeGreaterThanOrEqual(0);
+      const { px, py } = night.universes[0];
+      for (let k = 0; k < 60 * 5; k++) {
+        night.advance();
+        expect(Math.min(...[0, 1, 2].filter((i) => i !== who).map((i) => Math.hypot(px[i] - px[who], py[i] - py[who])))).toBeGreaterThan(1.5);
+      }
+    }
+    expect(spent / all.length).toBeLessThan(0.2);
+  });
+
+  it('收工時說的話都是真的', () => {
+    const said = new Set<string>();
+    for (const hands of pokes(9, 3)) {
+      const night = new Night(eight, 2);
+      const lookout = new Lookout();
+      lookout.sky = SKIES.桌機;
+      lookout.home(eight);
+      for (let k = 0; k < 60 * 45 && !night.spent && !lookout.curtain(night); k++) {
+        night.advance(hands[k]);
+        lookout.follow(1 / 60, night, night.tick);
+      }
+      if (night.spent || night.splitTick < 0) continue;
+      const { main, sub } = pairEnding(night);
+      said.add(sub);
+      const [a, b] = [0, 1].map((u) => night.thrown(u));
+      const apart = (i: number) => Math.hypot(night.universes[0].px[i] - night.universes[1].px[i], night.universes[0].py[i] - night.universes[1].py[i]);
+      if (sub.includes('不同的地方')) {
+        expect(a).toBe(b);
+        expect(parting(night, a)).toBeGreaterThanOrEqual(DIFFERENT);
+        expect(apart(a)).toBeGreaterThan(1);
+      }
+      if (sub.includes('剩下那幾顆')) {
+        expect(parting(night, a)).toBeLessThan(DIFFERENT);
+        expect(Math.max(...[0, 1, 2].filter((i) => i !== a).map(apart))).toBeGreaterThan(SPLIT);
+      }
+      if (sub.includes('兩種結局')) expect(a).not.toBe(b);
+      for (const [u, name] of ['橘', '藍'].entries()) {
+        const who = night.thrown(u);
+        if (who >= 0 && a !== b) expect(main).toContain(`${name}的甩掉${NAMES[who]}`);
+      }
+    }
+    expect(said.size).toBeGreaterThan(1);
+  });
+
+  it('太乾脆的手勢，先偷跑就知道一百個會一樣', () => {
+    const dull = pokes(20, 7).map(record).find((tape) => foresee(eight, tape) === 'spent')!;
+    const crowd = new Night(eight, 100, dull);
+    while (!crowd.spent) crowd.advance();
+    play(crowd, 5);
+    expect(Math.max(...tally(crowd, crowd.tick))).toBe(100);
+    expect(foresee(eight, demoTape(eight.preroll))).toBe('chaos');
+    expect(foresee(eight, emptyTape())).toBe('calm');
+  });
+});
+
+describe('一百條譜線', () => {
+  it('丟過星星的，每一顆從頭就有自己那一排，而且永遠加得到一百', () => {
+    const live = new Night(eight, 2);
+    live.throwStar({ mass: 0.3, x: 1.4, y: 0.6, vx: -0.4, vy: 0.2 });
+    play(live, 1.5);
+    live.throwStar({ mass: 0.6, x: -1.3, y: -0.5, vx: 0.5, vy: 0 });
+    const crowd = new Night(eight, 100, live.tape);
+    expect(crowd.count).toBe(3);
+    expect(crowd.cast).toBe(5);
+    for (let s = 0; s < 14; s++) {
+      play(crowd, 1);
+      const counts = tally(crowd, crowd.tick);
+      expect(counts).toHaveLength(5);
+      expect(counts.reduce((a, b) => a + b)).toBe(100);
+    }
+    expect(crowdEnding(crowd).main).toBe('沒有哪一個算錯。');
+  });
+
+  it('示範的那一次：裂開前一百個同進同出，收工時三排都碎了', () => {
+    const crowd = new Night(eight, 100, demoTape(eight.preroll));
+    while (crowd.splitTick < 0) crowd.advance();
+    expect(Math.max(...tally(crowd, crowd.splitTick - 60))).toBe(100);
+    play(crowd, 8);
+    for (const n of tally(crowd, crowd.tick)) expect(n).toBeGreaterThan(10);
+  });
+});
+
+describe('飛出畫面的名牌', () => {
+  it('不互相疊住、不壓到說明和讀數，也不會一直換樣子', () => {
+    const overlap = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const words: Box = { left: 0, top: 440, right: 520, bottom: 610 };
+    const gauge: Box = { left: 1030, top: 76, right: 1260, bottom: 190 };
+    const edge: Box = { left: 8, top: 60, right: 1272, bottom: 614 };
+    let seen = 0;
+    let changes = 0;
+    const all = pokes(5, 11);
+    for (const hands of all) {
+      const night = new Night(eight, 2);
+      // 一個照頁面的跟著星星走；另一個釘死不動，星星全飛出去，名牌最擠
+      const views = [true, false].map((moving) => {
+        const lookout = new Lookout();
+        lookout.sky = SKIES.桌機;
+        lookout.home(eight);
+        return { moving, lookout, strays: new Strays(), before: '' };
+      });
+      for (let k = 0; k < 60 * 18; k++) {
+        night.advance(hands[k]);
+        for (const view of views) {
+          if (view.moving) view.lookout.follow(1 / 60, night, night.tick);
+          const tags = view.strays.tags(view.lookout.camera, night, night.tick, edge, [words, gauge]);
+          seen += tags.length;
+          for (const [i, tag] of tags.entries()) {
+            for (const block of [words, gauge, ...tags.slice(0, i)]) if (overlap(tag, block)) expect.fail(`${tag.who} 疊住了，第 ${night.tick} 格`);
+          }
+          const now = tags.map((t) => `${t.u}${t.who}`).join();
+          if (view.moving) changes += +(now !== view.before);
+          view.before = now;
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(3000);
+    expect(changes / all.length).toBeLessThan(15);
   });
 });
 

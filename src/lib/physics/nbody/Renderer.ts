@@ -7,20 +7,10 @@
  *
  * 光尾不是殘影，是每一幀從 night.history 重畫，所以鏡頭怎麼動、時間往回倒都不會糊。
  */
+import type { Camera } from './Lookout';
 import { COLUMNS, MAX_BODIES, type Night } from './Night';
 import { spectrum } from './spectrum';
 import { STAR_COUNT, decodeStars } from './starCatalog';
-
-export interface Camera {
-  /** 世界座標的 (x, y) 對到畫面的 (cx, cy)；scale 是一單位幾個 CSS px */
-  x: number;
-  y: number;
-  cx: number;
-  cy: number;
-  scale: number;
-  /** 直的螢幕把 8 字立起來 */
-  upright: boolean;
-}
 
 export interface Frame {
   camera: Camera;
@@ -413,7 +403,9 @@ export class Renderer {
     };
     const { copies, count } = night;
     // 疊在一起時總亮度固定；散開之後每一份各自要看得見
-    const each = copies <= 2 ? 1 : (1 / copies) * (1 - frame.open) + 0.07 * frame.open;
+    // 星星多、螢幕小的時候疊得更密，再收一點，不然中間會白成一團
+    const crowded = Math.min(1, (3 / count) ** 0.9) * (width < 700 ? 0.7 : 1);
+    const each = copies <= 2 ? 1 : (1 / copies) * (1 - frame.open) + 0.07 * crowded * frame.open;
     const segments = copies <= 2 ? Math.round(clampSegments(frame.trail)) : Math.round(Math.min(520, (width < 900 ? 96000 : 160000) / (copies * count)));
     world(p.trail);
     gl.uniform1f(p.trail.at('uTrail'), frame.trail);

@@ -52,6 +52,12 @@ export const chimes = {
     sound.tone({ freq: 392, to: 98, gain: 0.12, pan: side, attack: 0.03, release: 1.8, id: 'lose', gap: 90 });
   },
 
+  /** 收工：快門闔上 */
+  shutter(): void {
+    sound.click({ freq: 420, gain: 0.16 });
+    setTimeout(() => sound.click({ freq: 260, gain: 0.2 }), 90);
+  },
+
   rewind(seconds: number): void {
     sound.noise({ gain: 0.09, attack: seconds * 0.6, release: seconds * 0.4, filter: { type: 'bandpass', freq: 260, to: 2600, q: 3 } });
     sound.tone({ freq: 98, to: 587, gain: 0.07, type: 'triangle', attack: seconds * 0.7, release: seconds * 0.3 });

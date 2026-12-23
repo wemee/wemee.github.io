@@ -4,7 +4,7 @@ import { createRng } from '@/lib/kit/rng';
 import { demoTape } from '@/lib/physics/nbody/demo';
 import { Night } from '@/lib/physics/nbody/Night';
 import { NBodyCore } from '@/lib/physics/nbody/NBodyCore';
-import { VIEW_BOX, chart, runOf, sentence } from '@/lib/physics/nbody/record';
+import { VIEW_BOX, chart, runOf, sentence, trace } from '@/lib/physics/nbody/record';
 import { STAR_COUNT } from '@/lib/physics/nbody/starCatalog';
 import { TARGETS, type Target } from '@/lib/physics/nbody/targets';
 
@@ -116,6 +116,11 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
         <button id="mute" type="button" class="icon" aria-label="靜音">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.500 9.500z" /><path class="off" d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" /><path class="on" d="m16.500 9.500 5 5M21.500 9.500l-5 5" /></svg>
         </button>
+        <a id="down" href="#record">
+          <svg class="mini" viewBox="0 0 84 22" aria-hidden="true"><path d={trace(run)} /></svg>
+          <span>其實沒有突然</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
+        </a>
       </div>
 
       <div id="targets" hidden>
@@ -136,11 +141,12 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   </section>
 
   <article class="log">
-    <figure id="record">
+    <figure id="record" tabindex="-1">
       <h2>其實沒有突然</h2>
       <figcaption>{sentence(run, '我示範')}</figcaption>
       <svg viewBox={VIEW_BOX} role="img" aria-label="兩個宇宙的差距隨時間的變化，直軸每一格十倍" set:html={chart(run)} />
       <p>前面沒感覺，是因為它還比一片指甲小。等你看得見，已經放大好幾萬倍了。</p>
+      <a id="back" href="#stage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7" /></svg>回去再戳一次</a>
     </figure>
 
     <div class="notes">
@@ -206,9 +212,10 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   #stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #sky { position: absolute; inset: 0; touch-action: none; cursor: none; outline-offset: -6px; }
   [data-tool='throw'] #sky { cursor: crosshair; }
+  .over #sky { cursor: pointer; }
 
   /* ── 字 ── */
-  #say { position: absolute; left: var(--shell-pad); bottom: calc(max(104px, var(--rows, 3) * 21px + 24px) + 72px); transition: bottom 0.5s; pointer-events: none; text-shadow: 0 0 14px var(--night), 0 0 4px var(--night); }
+  #say { position: absolute; left: var(--shell-pad); bottom: calc(var(--floor, 138px) + 72px); pointer-events: none; text-shadow: 0 0 14px var(--night), 0 0 4px var(--night); }
   h1 { font-size: 17px; font-weight: 400; letter-spacing: 0.22em; color: var(--faint); }
   .main { margin-top: 6px; font-size: clamp(30px, 3.1vw, 44px); line-height: 1.35; }
   .sub { min-height: 1.6em; font-size: 20px; line-height: 1.6; color: #d9d0be; }
@@ -240,16 +247,31 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   .lamp { fill: #ff5a3a; opacity: 0.7; }
 
   /* ── 桌面 ── */
-  .desk { position: relative; display: flex; align-items: center; gap: 4px 10px; min-height: 104px; padding: 10px calc(var(--shell-pad) - 14px) 14px; }
+  .desk { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 8px calc(var(--shell-pad) - 14px) 6px; }
   .desk button, #targets button { border: 0; background: none; color: var(--lamp); font: 18px/1.2 var(--kai); }
   .desk button { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 14px; white-space: nowrap; }
   .desk b { font-weight: 400; color: var(--paper); }
   .desk svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-  #strip { flex: 1; max-width: 560px; margin: 0 auto; padding: 0 12px; visibility: hidden; opacity: 0; transition: opacity 0.6s; }
+  #strip { flex: 1; max-width: 560px; min-height: 66px; margin: 0 auto; padding: 2px 12px 5px; visibility: hidden; opacity: 0; transition: opacity 0.6s; }
   #strip.on { visibility: visible; opacity: 1; }
   #strip :global(div) { display: grid; grid-template-columns: 1.7em 1fr 2em; align-items: center; height: 21px; font-size: 15px; }
   #strip :global(canvas) { width: 100%; height: 16px; }
   #strip :global(b) { font: 14px ui-monospace, 'SF Mono', Menlo, monospace; text-align: right; }
+  /* 八顆星就有八排，擠一點，地面才不會吃掉半片天空 */
+  #strip.many :global(div) { height: 15px; font-size: 13px; }
+  #strip.many :global(canvas) { height: 11px; }
+  #strip.many :global(b) { font-size: 12px; }
+  /* 往下的入口：平常是一條線索，裂開講完就亮起來 */
+  #down { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 auto; padding: 0 16px; font-size: 17px; line-height: 1.2; color: #cfc6b4; text-decoration: none; }
+  .desk::after { content: ''; order: 1; flex: 0 0 100%; }
+  #down { order: 2; }
+  #down .mini { width: 84px; }
+  #down .mini path { fill: none; stroke: currentColor; stroke-width: 1.6; }
+  #down .chevron { width: 18px; height: 18px; }
+  #down.lit { background: #26100b; color: var(--paper); }
+  #down.lit .mini, #down.lit .chevron { color: var(--lamp); }
+  #down.lit .chevron { animation: nod 1.6s ease-in-out infinite; }
+  @keyframes nod { 50% { transform: translateY(4px); } }
   .icon { width: 48px; justify-content: center; padding: 0; }
   .desk button:active svg { transform: scale(0.86); }
   #throw[aria-pressed='true'], #target[aria-expanded='true'] { background: var(--lamp); color: #160603; }
@@ -269,7 +291,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   #targets [aria-current='true'] { background: #1b100c; }
   /* 觸控沒有 hover，點完會黏在黃色上 */
   @media (hover: hover) {
-    .desk button:hover, .desk button:hover b { color: var(--brand-yellow); }
+    .desk button:hover, .desk button:hover b, #down:hover, #down:hover svg, #back:hover { color: var(--brand-yellow); }
     #throw[aria-pressed='true']:hover, #target[aria-expanded='true']:hover, #target[aria-expanded='true']:hover b { color: #160603; }
     #targets button:hover { background: var(--brand-yellow); color: var(--brand-ink); }
     #targets button:hover :is(strong, span) { color: inherit; }
@@ -278,10 +300,12 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   /* ── 紀錄簿 ── */
   .log { background: var(--ground); color: var(--paper); padding: 72px var(--shell-pad) 88px; }
   .log > * { max-width: 1080px; margin-inline: auto; }
-  #record { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 12fr); gap: 0 48px; grid-template-rows: auto auto 1fr; }
+  #record { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 12fr); gap: 0 48px; grid-template-rows: auto auto auto 1fr; scroll-margin-top: 28px; outline: 0; }
+  #back { display: inline-flex; align-items: center; gap: 8px; align-self: start; justify-self: start; min-height: 48px; margin: 14px 0 0 -14px; padding: 0 14px; font: 18px/1.2 var(--kai); color: var(--lamp); text-decoration: none; }
+  #back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
   h2 { font: 400 clamp(34px, 3.4vw, 46px)/1.25 var(--kai); }
   figcaption, #record p { margin-top: 18px; font-size: 18px; line-height: 1.85; color: #d9d0be; }
-  #record svg { grid-area: 1 / 2 / span 3; width: 100%; height: auto; }
+  #record > svg { grid-area: 1 / 2 / span 4; width: 100%; height: auto; }
   #record :global(.rule) { stroke: #1d2425; }
   #record :global(.unseen) { fill: #0a1011; }
   #record :global(.mark) { stroke: var(--lamp); stroke-dasharray: 3 5; }
@@ -298,7 +322,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
 
   @media (max-width: 900px) {
     #record { display: block; }
-    #record svg { margin-top: 22px; }
+    #record > svg { margin-top: 22px; }
     .notes { grid-template-columns: 1fr 1fr; }
   }
 
@@ -306,7 +330,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   @media (max-aspect-ratio: 4 / 5) {
     #say { inset: 60px var(--shell-pad) auto; }
     h1 { font-size: 15px; }
-    .main { margin-top: 2px; font-size: 26px; }
+    .main { margin-top: 2px; font-size: clamp(22px, 6.5vw, 26px); }
     .sub { font-size: 17px; }
     #gauge { inset: 146px var(--shell-pad) auto; display: flex; align-items: baseline; gap: 12px; text-align: left; }
     #gauge em { display: none; }
@@ -314,12 +338,15 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
     #gauge small { font-size: 17px; }
     .ridge { height: 58px; }
     .dome { left: 64%; width: 104px; bottom: calc(100% + 1px); }
-    .desk { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; min-height: 0; padding: 4px 10px max(12px, env(safe-area-inset-bottom)); }
+    .desk { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 4px 10px max(6px, env(safe-area-inset-bottom)); }
+    .desk::after { display: none; }
+    #down { grid-column: 1 / -1; margin: 0; justify-content: center; }
     .desk button { grid-column: span 2; justify-content: center; min-height: 56px; padding: 0 4px; font-size: 16px; }
     .desk button:not(#target, .icon) { flex-direction: column; gap: 3px; }
     #target { grid-column: span 4; justify-content: flex-start; padding-left: 14px; margin: 0; }
-    #strip { grid-column: 1 / -1; order: -1; max-width: none; margin: 0; height: 0; overflow: hidden; transition: height 0.5s, opacity 0.6s; }
+    #strip { grid-column: 1 / -1; order: -1; max-width: none; min-height: 0; margin: 0; height: 0; overflow: hidden; transition: height 0.5s, opacity 0.6s; }
     #strip.on { height: calc(var(--rows) * 21px + 7px); }
+    #strip.many.on { height: calc(var(--rows) * 15px + 7px); }
     .desk .icon { grid-column: span 1; min-height: 52px; width: auto; }
     #target { min-height: 52px; }
     #targets { inset: auto 0 100%; width: auto; padding: 16px 8px 8px; border-width: 1px 0; }
@@ -331,7 +358,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   /* 橫拿的手機：只有四百點高，全部收成一條 */
   @media (max-height: 500px) and (min-aspect-ratio: 4 / 5) {
     #stage { min-height: 300px; }
-    #say { bottom: calc(max(56px, var(--rows, 3) * 16px + 8px) + 22px); }
+    #say { bottom: calc(var(--floor, 56px) + 22px); }
     h1 { font-size: 14px; }
     .main { margin-top: 0; font-size: 22px; }
     .sub { font-size: 16px; }
@@ -340,12 +367,23 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
     #gauge p { font-size: 22px; }
     .ridge { height: 40px; }
     .dome { width: 84px; }
-    .desk { min-height: 56px; padding-block: 4px; }
+    .desk { flex-wrap: nowrap; min-height: 56px; padding-block: 4px; }
+    .desk::after { display: none; }
+    /* 中間那格輪流用：平常是往下的入口，一百個宇宙時是譜線 */
+    #strip { min-height: 0; }
+    #strip:not(.on) { display: none; }
+    #strip.on ~ #down { display: none; }
+    #down { order: 0; }
+    #strip ~ #target { order: 1; }
+    #strip ~ .icon { order: 2; }
+    #down { padding: 0 8px; gap: 8px; font-size: 16px; }
+    #down .mini { display: none; }
     .desk button { min-height: 44px; padding: 0 10px; font-size: 16px; }
     .desk .icon { width: 44px; }
-    #strip :global(div) { height: 16px; font-size: 13px; }
-    #strip :global(canvas) { height: 12px; }
-    #strip :global(b) { font-size: 13px; }
+    #strip :global(div), #strip.many :global(div) { height: 14px; font-size: 12px; }
+    #strip :global(canvas), #strip.many :global(canvas) { height: 10px; }
+    #strip :global(b) { font-size: 12px; }
+    #strip.many { columns: 2; column-gap: 14px; }
     #targets { width: min(680px, 100% - 2 * var(--shell-pad)); padding: 10px 8px 6px; }
     #targets p { padding-bottom: 2px; font-size: 16px; }
     #targets ul { grid-template-columns: repeat(3, 1fr); }
@@ -362,6 +400,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
   }
   @media (prefers-reduced-motion: reduce) {
     .done #hundred { animation: none; background: rgb(255 122 92 / 0.24); }
+    #down.lit .chevron { animation: none; }
     .in [role='status'], #gauge { transition: none; }
   }
 </style>

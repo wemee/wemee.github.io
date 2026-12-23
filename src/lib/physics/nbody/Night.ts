@@ -15,13 +15,17 @@ export const STEPS = 64;
 /** 百萬分之一。8 字放大到 170 公尺寬的話，差不多是一根頭髮（0.08 公釐） */
 export const HAIR = 1e-6;
 /**
- * 手有幾顆星重。太重會一把把星星甩掉，剩兩顆互繞，反而不亂；
- * 四分之一顆星最容易把它們攪成一團（見 nbody.test.ts 的手勢模擬）。
+ * 手有幾顆星重。越重越容易一把將星星甩掉，剩兩顆互繞，反而不亂；太輕又要等很久。
+ * 亂戳模擬：0.35 有四分之一的機會甩過頭，0.2 剩一成多（見 nbody.test.ts）。
  */
-export const HAND_MASS = 0.25;
+export const HAND_MASS = 0.2;
 /** 兩個宇宙差到這麼多，肉眼就看得出來了 */
 export const SPLIT = 0.05;
 export const MAX_BODIES = 8;
+/** 離最近的同伴超過這麼遠，就算暫時走散了：鏡頭不為它一顆退到天邊 */
+const ASTRAY = 3.4;
+/** 要繞這麼久才會回來（模擬時間，約 17 秒），就當作不回來了 */
+const TOO_LONG = 32;
 /** 位置存成幾欄一排的貼圖。2048 是 WebGL2 保證有的寬度 */
 export const COLUMNS = 2048;
 
@@ -63,12 +67,23 @@ export class Night {
   readonly spreads: number[] = [];
   /** 每個宇宙第一顆被甩掉的是誰，還沒有是 −1 */
   readonly fates: Int8Array;
+  /** 每顆星是第幾格被甩掉的，[宇宙 × slots + 列]，還沒有是 −1 */
+  readonly gone: Int32Array;
   /** 每顆星是第幾格進場的（丟進來的那幾顆不是 0） */
   readonly births: number[];
   /** 第一次看得出分家是第幾格 */
   splitTick = -1;
   /** 第一次有星星被甩掉是第幾格 */
   loseTick = -1;
+  /** 什麼時候發現沒戲的 */
+  spentTick = -1;
+  /**
+   * 還沒分家就先把別人甩遠，只剩兩顆。兩顆互繞不會亂，這一次已經沒戲了。
+   * （再等下去兩個宇宙還是會慢慢錯開，但那只是步調差一點，不是混沌。）
+   */
+  get spent(): boolean {
+    return this.spentTick >= 0;
+  }
   /** 這一格發生的近距離交會 */
   passes: Pass[] = [];
 
@@ -96,6 +111,7 @@ export class Night {
     this.slots = crowd ? Math.min(MAX_BODIES, bodies.length + tape.throws.length + 1) : MAX_BODIES;
     this.grain = crowd ? 2 : 4;
     this.samples = COLUMNS * (crowd ? 2 : 8);
+    this.gone = new Int32Array(copies * this.slots).fill(-1);
     this.history = new Float32Array(this.samples * copies * this.slots * 2);
     this.universes.forEach((_, u) => this.remember(u, 0));
     this.playing = tape.hands.length > 0 || tape.throws.length > 0;
@@ -118,6 +134,11 @@ export class Night {
 
   get count(): number {
     return this.births.length;
+  }
+
+  /** 這一晚總共會有幾顆星，包含 tape 裡還沒進場的 */
+  get cast(): number {
+    return Math.min(this.slots, Math.max(this.count, this.target.bodies().length + this.tape.throws.length));
   }
 
   /** 現在（或正在重播的）手 */
@@ -203,6 +224,37 @@ export class Night {
     return [read(a, 0) * (1 - f) + read(b, 0) * f, read(a, 1) * (1 - f) + read(b, 1) * f];
   }
 
+  /** 第 u 個宇宙在第 tick 格，每顆星離最近的同伴多遠。還沒進場的是 −1 */
+  private gaps(u: number, tick: number): number[] {
+    const spots = Array.from({ length: this.count }, (_, i) => (this.births[i] <= tick ? this.at(u, i, tick) : undefined));
+    return spots.map((a, i) => (a ? Math.min(...spots.map((b, j) => (b && i !== j ? Math.hypot(a[0] - b[0], a[1] - b[1]) : Infinity))) : -1));
+  }
+
+  /** 還抱在一起的是哪幾顆：被甩掉的、暫時跑得很遠的都不算。至少會有靠得最近的那兩顆 */
+  together(u: number, tick: number): number[] {
+    const gaps = this.gaps(u, tick);
+    const here = gaps.map((_, i) => i).filter((i) => gaps[i] >= 0);
+    const kept = here.filter((i) => {
+      const gone = this.gone[u * this.slots + i];
+      return gaps[i] < ASTRAY && (gone < 0 || gone > tick);
+    });
+    return kept.length > 1 ? kept : here.sort((a, b) => gaps[a] - gaps[b]).slice(0, 2);
+  }
+
+  /** 誰落單：已經有結局的是被甩掉的那顆，還沒有的是離大家最遠的那顆 */
+  lone(u: number, tick: number): number {
+    const fate = this.fates[u];
+    if (fate >= 0 && this.gone[u * this.slots + fate] <= tick) return fate;
+    const gaps = this.gaps(u, tick);
+    return gaps.indexOf(Math.max(...gaps));
+  }
+
+  /** 這個宇宙甩掉了誰：確定不回來的，或是要繞十幾秒才回得來的。沒有是 −1 */
+  thrown(u: number): number {
+    if (this.fates[u] >= 0) return this.fates[u];
+    return this.births.findIndex((_, i) => this.universes[u].absence(i) >= TOO_LONG);
+  }
+
   private measure(): void {
     const { universes, fates, count } = this;
     const [first] = universes;
@@ -211,14 +263,20 @@ export class Night {
       const core = universes[u];
       for (let i = 0; i < count; i++) {
         widest = Math.max(widest, Math.hypot(core.px[i] - first.px[i], core.py[i] - first.py[i]));
-        if (fates[u] < 0 && core.escaped(i)) {
-          fates[u] = i;
-          if (this.loseTick < 0) this.loseTick = this.tick;
-        }
+        const mine = u * this.slots + i;
+        if (this.gone[mine] >= 0 || !core.escaped(i)) continue;
+        this.gone[mine] = this.tick;
+        if (fates[u] < 0) fates[u] = i;
+        if (this.loseTick < 0) this.loseTick = this.tick;
       }
     }
     this.spreads.push(widest);
-    if (this.splitTick < 0 && widest > SPLIT) this.splitTick = this.tick;
+    if (this.splitTick < 0) {
+      // 手還在的時候隨時可能把它拉回來，不急著下定論
+      const left = this.births.filter((_, i) => this.gone[i] < 0 && (this.last || first.absence(i) < TOO_LONG)).length;
+      if (this.spentTick < 0 && left <= 2 && left < count) this.spentTick = this.tick;
+      if (widest > SPLIT) this.splitTick = this.tick;
+    }
     this.listen();
   }
 
@@ -240,4 +298,12 @@ export class Night {
       }
     }
   }
+}
+
+/** 這段手勢會不會有戲：亂起來、太早甩到剩兩顆、還是根本沒事。先用兩個宇宙偷跑一遍 */
+export function foresee(target: Target, tape: Tape, seconds = 18): 'chaos' | 'spent' | 'calm' {
+  const night = new Night(target, 2, tape);
+  const end = target.preroll + seconds * 60;
+  while (night.tick < end && night.splitTick < 0 && !night.spent) night.advance();
+  return night.spent ? 'spent' : night.splitTick >= 0 ? 'chaos' : 'calm';
 }

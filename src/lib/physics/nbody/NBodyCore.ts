@@ -247,4 +247,33 @@ export class NBodyCore {
     if (this.handMass > 0) pull += (4 * G * this.handMass) / Math.sqrt((px[i] - this.handX) ** 2 + (py[i] - this.handY) ** 2);
     return 0.5 * (wx * wx + wy * wy) > pull * (1 + m[i] / rest);
   }
+
+  /**
+   * 第 i 顆被甩到很遠，要多久才繞得回來（模擬時間）。把其他星當成一顆，用克卜勒第三定律估一圈的週期；
+   * 逃得掉就是 Infinity，沒有走遠就是 0。
+   */
+  absence(i: number, far = 2.6): number {
+    const { count: n, m, px, py, vx, vy } = this;
+    let rest = 0;
+    let [cx, cy, ux, uy] = [0, 0, 0, 0];
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      if (Math.hypot(px[j] - px[i], py[j] - py[i]) < far * 0.7) return 0;
+      rest += m[j];
+      cx += m[j] * px[j];
+      cy += m[j] * py[j];
+      ux += m[j] * vx[j];
+      uy += m[j] * vy[j];
+    }
+    if (!rest) return 0;
+    const dx = px[i] - cx / rest;
+    const dy = py[i] - cy / rest;
+    const wx = vx[i] - ux / rest;
+    const wy = vy[i] - uy / rest;
+    const r = Math.hypot(dx, dy);
+    if (r < far || dx * wx + dy * wy <= 0) return 0;
+    const pull = G * (rest + m[i]);
+    const size = 1 / (2 / r - (wx * wx + wy * wy) / pull);
+    return size > 0 ? 2 * Math.PI * Math.sqrt((size * size * size) / pull) : Infinity;
+  }
 }
