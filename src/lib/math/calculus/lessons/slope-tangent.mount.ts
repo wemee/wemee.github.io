@@ -51,8 +51,9 @@ export function mountCat(stage: HTMLElement) {
         p.g.globalAlpha = r.alpha;
         const at: Pt = [r.x, height(r.x)];
         drawRing(p, at, r.k, r.seed);
-        const edge = p.px(at)[0] > p.w - 60;
-        if (r.k === 1) p.text(r.text, at, { pen: 'red', size: 24, dx: edge ? 20 : 0, dy: -40, align: edge ? 'right' : 'center' });
+        const px = p.px(at)[0];
+        const edge = px > p.w - 60;
+        if (r.k === 1 && px < p.w) p.text(r.text, at, { pen: 'red', size: 24, dx: edge ? 20 : 0, dy: -40, align: edge ? 'right' : 'center' });
         p.g.restore();
       }
       drawGlass(p, s, f, { measure: clamp(Math.log10(s.zoom) * 2.5, 0, 1) });

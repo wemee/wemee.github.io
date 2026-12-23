@@ -7,6 +7,10 @@ session can pick up modifications without re-deriving context.
 
 - 專區首頁（`index.astro`）已經換成作業簿封面：一座山，按住一直放大（`src/lib/math/covers/flat.ts`、`flatMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'calculus'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`calculus.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
+- **第 1、2 課已換成新骨架**（在 `src/lib/math/calculus/lessons/`；`X.ts` 算、`X.draw.ts` 畫、`X.mount.ts` 接線，旁邊有測試）：
+  - `slope-tangent`：曲線是一隻貓的背，放大鏡轉鏡框放大到 1 千萬倍。高倍率不可以寫 `f(x+v) − f(x)`，會整片鋸齒；每一項都有自己的 `rise(x, v)`（tanh、高斯、√ 都先把相減化掉）。兩隻耳朵在 ×1 幾乎一樣，`EARS.round` 是圓的、`EARS.sharp` 真的是尖的。炸毛是魏爾施特拉斯函數，倍率越高加越多層。第二幕 `slope-pen`：推著尺走，描出導數，填導數表。
+  - `chain-rule`：三顆非圓齒輪（`Train`）。第二顆的輪廓是 ρ(φ)=1+bend·cos3φ，另外兩顆照它滾出來；咬合點永遠在軸心連線上，兩段半徑的比就是這一刻的倍率。軸距用二分法解，轉一圈才會剛好對上。改 `LOBES`、`AVERAGE`、`TEETH` 要一起看（齒數要能被瓣數整除）。第二幕 `chain-weave`：三把尺之間拉線，線散開、擠在一起、交叉就是倍率大於 1、小於 1、負的。
+  - 一頁有兩張紙的時候，骨架的甲上章會蓋在第一張；鏈式法則的挑戰在第二張，所以 `chain-weave.mount.ts` 自己把章搬過去。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 
 ## What's here
@@ -18,8 +22,8 @@ handoff at `src/pages/math/linalg/CLAUDE.md`).
 
 | Slug             | Chapter | Tech       | Scene class           |
 |------------------|---------|------------|-----------------------|
-| `slope-tangent`  | 1       | Canvas 2D  | `SlopeTangentScene`   |
-| `chain-rule`     | 1       | Canvas 2D  | `ChainRuleScene`      |
+| `slope-tangent`  | 1       | 新骨架     | `lessons/slope-*`     |
+| `chain-rule`     | 1       | 新骨架     | `lessons/chain-*`     |
 | `riemann`        | 2       | Canvas 2D  | `RiemannScene`        |
 | `ftc`            | 2       | Canvas 2D  | `FTCScene`            |
 | `taylor`         | 3       | Canvas 2D  | `TaylorScene`         |
@@ -56,8 +60,7 @@ src/
 │   ├── presets3d.ts              # FUNCTION_PRESETS_3D — 2-variable presets
 │   │                             # for gradient page. Each has f, fx, fy,
 │   │                             # range, optional zRange.
-│   ├── SlopeTangentScene.ts      # Function + secant line + tangent line
-│   ├── ChainRuleScene.ts         # Two stacked plots: f and g∘f, shared x
+│   ├── lessons/                  # 新骨架的課：slope-tangent、slope-pen、chain-rule、chain-weave
 │   ├── RiemannScene.ts           # Function + n rectangles (left/mid/right)
 │   ├── FTCScene.ts               # Top: f(t) with shaded area; bottom: F(x)
 │   │                             # with tangent. F is precomputed via
@@ -113,7 +116,7 @@ Each preset entry shape:
 
 ### Add a brand-new page (e.g. Chapter 4: 神經網路應用)
 1. Create `src/pages/math/calculus/<slug>.astro` (copy structure from
-   `slope-tangent.astro` for 2D or `gradient.astro` for 3D). The page wraps its
+   `riemann.astro` for 2D or `gradient.astro` for 3D). The page wraps its
    body in `<MathLessonLayout section="calculus" slug="<slug>" seoTitle="..."
    seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
    renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
@@ -143,7 +146,7 @@ The scene's constructor synchronously calls `emitUpdate()` → `onUpdate` →
 ReferenceError that silently kills the rest of the DOMContentLoaded
 callback (including all slider/preset listeners).
 
-This was discovered live during slope-tangent dev. The fix is purely
+The fix is purely
 ordering — keep this pattern when copying a page:
 
 ```ts
@@ -184,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
 - Functions are sampled at 200–320 points. Curves are stroked as one
   polyline with `started = false` resets on non-finite samples so
   poles (like 1/(1-x) at x=1) break the line cleanly.
-- Stacked sub-plots (chain-rule, ftc): use a `PlotRect` interface to
+- Stacked sub-plots (ftc): use a `PlotRect` interface to
   carry the rect bounds + y-range together; the draw functions take
   rect explicitly so the same code handles top/bottom.
 
@@ -239,7 +242,7 @@ plus the `tagline` slot for 2.
 
 - **Limit definition / ε–δ rigour**: skipped because the explorable
   visualisation makes the limit feel intuitive without the symbolic machinery.
-  Mentioned in passing on slope-tangent.
+  slope-tangent 的空格填數字就是它的白話版，頁尾有一段講 h 為什麼不必是 0。
 - **Improper integrals / convergence tests**: out of scope for an intro arc.
 - **Differential equations**: too big a topic; would be its own subsection.
 - **Multivariable integrals (double, triple, line, surface)**: deferred to
@@ -247,7 +250,7 @@ plus the `tagline` slot for 2.
   only the differential side.
 - **Tangent plane visualisation on gradient page**: could be added but
   decided the arrow + slope bar reads more clearly than a tilted patch.
-- **Drag-on-canvas for x₀** (slope-tangent etc.): slider-only for now;
+- **Drag-on-canvas for x₀**（還沒換骨架的課）: slider-only for now;
   mobile touch interactions need careful design.
 
 ## Planned but not shipped: Chapter 4 — 神經網路應用
@@ -280,7 +283,7 @@ Find the paragraph in the page's `.astro` file inside the
 ### "Add a preset to the function picker"
 1D: append to `FUNCTION_PRESETS` in `presets.ts`. The new preset will show
 on every page that filters for it. Check each page's frontmatter for
-`presetSubset` filter (e.g. slope-tangent skips reciprocal because of pole).
+a filter. 新骨架的課自己挑：`SPECIMENS`（slope-pen.ts）、`MACHINES`（chain-weave.ts）。
 
 3D: append to `FUNCTION_PRESETS_3D` in `presets3d.ts`. Auto-appears on
 gradient page.
@@ -314,6 +317,6 @@ prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
 
 - Branch landed: `feat(calculus)/<TBD on commit>` — Step 1: foundations
   (mathSections.ts, MathPageNav, Canvas2DBase, calculus.css, presets);
-  Step 2: slope-tangent + index (incl. TDZ bug discovery and fix);
+  Step 2: slope-tangent + index;
   Steps 3a–d: chain-rule, riemann, ftc, taylor; Step 4: gradient (3D);
   Step 5: navbar + math/index wiring + this handoff.

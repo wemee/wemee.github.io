@@ -10,7 +10,7 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
 <MathLayout
   title="導數就是斜率：拿放大鏡看一隻貓"
   description="導數、切線、極限到底在量什麼？拿放大鏡蓋在曲線上一直放大，再彎的線都會變直，那條直線的斜率就是導數。遇到真的尖角，放一千萬倍都放不直。"
-  ask="貓背明明是彎的，憑什麼說「這一點的斜率是 1.6」？"
+  ask="貓背明明是彎的，憑什麼說「這一點的斜率是 1.0145」？"
 >
   <Fragment slot="stage">
     <div class="paper-top">
@@ -44,7 +44,7 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
     <p>1872 年魏爾施特拉斯把它寫出來的時候，數學家也嚇了一跳：大家一直以為，連起來的線頂多只有幾個尖角。</p>
   </Note>
 
-  <Sheet slot="more" id="pen" margin="right" title="把每一點的斜率都記下來">
+  <Sheet slot="more" id="pen" margin="right" title="斜率也是一條線">
     <Note>推著尺走。<b data-part="one">往右 1</b> 會<b data-part="rise">爬多高</b>，紅筆就停在多高。走過的地方連起來，是另一條線：導數。</Note>
     <ol class="table" aria-label="導數表：描完一條填一格">
       {SPECIMENS.map((s, i) => (
@@ -110,8 +110,8 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
     .both { gap: 12px; margin-top: 6px; font-size: 16px; }
     .both span { min-width: 112px; }
     .said:not(:empty) { right: 10px; bottom: 60px; padding: 2px 8px; font-size: 19px; background: var(--paper); }
-    /* 章蓋在左下角，右邊要留給放大鏡和按鈕 */
-    :global(#stage .stage-stamp) { right: auto; left: 3%; bottom: 3%; }
+    /* 章蓋小一點、放左下角，右邊要留給放大鏡和按鈕 */
+    :global(#stage .stage-stamp) { width: 100px !important; height: 100px !important; right: auto; left: 4px; bottom: 0; }
   }
 </style>
 

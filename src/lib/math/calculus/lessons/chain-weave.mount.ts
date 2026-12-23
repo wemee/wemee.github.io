@@ -1,0 +1,125 @@
+/** 第 2 課第二幕的接線：推 x，換函數，找 z 停住的地方 */
+import { clamp, ease } from '@/lib/kit';
+import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
+import { MACHINES, VIEW, drawWeave, slopes, span, stops, type Machine, type Stop } from './chain-weave';
+
+const mix = (a: Machine, b: Machine, k: number): Machine => ({
+  name: b.name,
+  at: (v) => a.at(v) + (b.at(v) - a.at(v)) * k,
+  slope: (v) => a.slope(v) + (b.slope(v) - a.slope(v)) * k,
+});
+
+export function mountWeave(stage: HTMLElement) {
+  const test = quiz();
+  const said = stage.querySelector<HTMLElement>('[data-said]')!;
+  /** 眼睛在圖上，紅字也寫在圖上 */
+  const say = (text: string) => {
+    said.textContent = text;
+    test.say(text);
+  };
+  const pick = { f: MACHINES[0], g: MACHINES[1] };
+  const look = { ...pick, x: 1, d: 0.12 };
+  let halts = stops(look.f, look.g);
+
+  const paper = createPaper(stage, {
+    label: '三把平行的尺 x、y、z，中間拉滿了線。推 x 尺上的一小段，它經過線之後在 z 尺上變寬、變窄或左右對調',
+    view: ({ w }) => {
+      look.d = w < 700 ? 0.17 : 0.12;
+      return VIEW;
+    },
+    pad: { top: 52, bottom: 26, left: 6, right: 6 },
+    draw: (p) => drawWeave(p, look),
+  });
+
+  let stuck: Stop | undefined;
+  let sign = 1;
+  const go = (x: number) => {
+    look.x = x;
+    const now = Math.sign(slopes(look.f, look.g, x).all);
+    if (paper.touched && now && now !== sign) sfx.flip();
+    if (now) sign = now;
+    if (paper.touched && now < 0) reveal('flip');
+    paper.redraw();
+  };
+
+  const tip = paper.grip({
+    at: [look.x, 2],
+    label: 'x 尺上的一小段，左右推',
+    step: 0.05,
+    lock: ([x]) => {
+      const u = clamp(x, ...span(look.f, look.g));
+      const near = halts.find((s) => Math.abs(s.x - u) * paper.ux < 7);
+      return [near?.x ?? u, 2];
+    },
+    move: ([x]) => {
+      const halt = halts.find((s) => s.x === x);
+      if (halt && halt !== stuck) sfx.snap();
+      stuck = halt;
+      go(x);
+    },
+    start: () => say(''),
+    end: () => judge(),
+    say: ([x]) => {
+      const m = slopes(look.f, look.g, x);
+      return `x 是 ${num(x)}，倍率 ${num(m.f)} 乘 ${num(m.g)} 等於 ${num(m.all)}`;
+    },
+  });
+
+  let first: Stop['why'] | null = null;
+  function judge() {
+    if (test.passed) return;
+    if (!stuck) return say(`z 還在動，是 x 的 ${num(Math.abs(slopes(look.f, look.g, look.x).all))} 倍`);
+    const { why } = stuck;
+    if (first === why) return say(why === 'f' ? '這裡也是 y 先停的。找一個 y 還在動的' : '這裡也是 g 壓平的。找一個 y 自己就停住的');
+    test.check(first ? 1 : 0);
+    if (test.passed) {
+      // 骨架把章蓋在第一張圖上，可是眼睛在這一張
+      const stamp = document.querySelector('.stage-stamp');
+      if (stamp) stage.append(stamp);
+    }
+    first ??= why;
+    say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
+  }
+
+  /* ---------------------------------------------- 換函數 */
+
+  const buttons = (['f', 'g'] as const).map((slot) => {
+    const b = stage.querySelector<HTMLButtonElement>(`[data-machine="${slot}"]`)!;
+    const label = () => {
+      const v = slot === 'f' ? 'x' : 'y';
+      const name = pick[slot].name.replaceAll('●', v);
+      const [head, power] = name.split('^');
+      b.querySelector('span')!.replaceChildren(`${slot === 'f' ? 'y' : 'z'} ＝ ${head}`, ...(power ? [Object.assign(document.createElement('sup'), { textContent: power.replace(/[()]/g, '') })] : []));
+      b.setAttribute('aria-label', `${slot} 是 ${name}，點一下換一個`);
+    };
+    b.addEventListener('click', () => {
+      paper.touch();
+      const old = look[slot];
+      pick[slot] = MACHINES[(MACHINES.indexOf(pick[slot]) + 1) % MACHINES.length];
+      label();
+      halts = [];
+      stuck = undefined;
+      sfx.flip();
+      const [was, to] = [look.x, clamp(look.x, ...span(pick.f, pick.g))];
+      const target = pick[slot];
+      void paper.tween(700, (k) => {
+        if (pick[slot] !== target) return;
+        look[slot] = k < 1 ? mix(old, target, k) : target;
+        tip.put([was + (to - was) * k, 2]);
+        go(tip.at[0]);
+        if (k === 1) halts = stops(pick.f, pick.g);
+      }, { ease: ease.inOutCubic });
+    });
+    label();
+    return b;
+  });
+
+  // 示範：慢慢來回推，經過變寬、縮成一點、翻面
+  paper.attract((t) => {
+    look.x = 0.95 - 0.75 * Math.cos(t * 0.55 + 1.2);
+    tip.at = [look.x, 2];
+    paper.redraw();
+  }, 1.5);
+
+  return { paper, look, tip, buttons, judge, halts: () => halts };
+}
