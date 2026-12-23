@@ -246,7 +246,7 @@ const nth = '一二三四五六';
     text-shadow: 0 2px 0 rgb(50 16 12 / 0.7);
   }
   .purse b { display: inline-block; min-width: 1.6em; font-size: 40px; font-weight: 400; -webkit-text-stroke: 0.6px; text-align: right; transform-origin: 80% 60%; }
-  .knobs { display: flex; color: #fff3dc; }
+  .knobs { position: relative; z-index: 2; display: flex; color: #fff3dc; }
   .td .knobs button { display: grid; place-items: center; min-width: 48px; height: 48px; font-size: 24px; border-radius: 50%; }
   .knobs button:hover { background: rgb(255 243 220 / 0.16); }
   .knobs path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -323,11 +323,12 @@ const nth = '一二三四五六';
 
   [data-mode='over'] .knobs button { background: rgb(36 30 38 / 0.72); }
 
-  /* 結局：旁邊那盤已經空了，這張是阿嬤的帳單 */
+  /* 結局：旁邊那盤已經空了，這張是阿嬤的帳單。
+     貼在頂端細條（56px）和右下角靜音鈕（76px）中間，兩邊都不能蓋到 */
   .end {
     position: absolute;
-    right: clamp(40px, 9vw, 150px);
-    top: 50%;
+    right: clamp(28px, 14vw - 110px, 150px);
+    top: calc(50% - 10px);
     width: 380px;
     padding: 34px 38px 40px;
     translate: 0 -50%;
@@ -352,6 +353,25 @@ const nth = '一二三四五六';
   .td .end-go .again { flex: 1; background: var(--red); border-color: var(--red); color: #fff8ea; font-size: 27px; }
   .end-go .again:hover { background: #ab211b; }
   .end-old { margin-top: 14px; font-size: 16px; line-height: 1.45; color: #6a4450; }
+  /* 矮螢幕：三個數字排成一排，帳單才塞得進中間 */
+  @media (max-height: 780px) {
+    .end { width: 412px; padding: 20px 30px 32px; }
+    .end-lead { font-size: 21px; }
+    .end-wave { font-size: 30px; }
+    .end-wave b { font-size: 112px; line-height: 0.94; }
+    .end-best { position: absolute; right: 30px; top: 74px; margin: 0; }
+    .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; font-size: 17px; border-top: 2px dashed rgb(43 21 32 / 0.28); }
+    .end dl div { display: grid; border: 0; gap: 2px; padding: 9px 0 10px; }
+    .end dl b { font-size: 28px; }
+    .end-tip { padding-top: 10px; font-size: 18px; line-height: 1.35; }
+    .end-go { margin-top: 13px; }
+    .end-old { margin-top: 10px; font-size: 15px; line-height: 1.35; }
+  }
+  @media (max-height: 599px) {
+    .end-wave b { font-size: 76px; }
+    .end-best { top: 48px; }
+    .td .end-go button { min-height: 46px; }
+  }
 
   /* 桌子底下：食譜本 */
   .book {
@@ -453,7 +473,7 @@ const nth = '一二三四五六';
     .end { right: 50%; top: auto; bottom: 10px; width: min(366px, calc(100% - 16px)); padding: 18px 24px 26px; translate: 50% 0; rotate: -0.6deg; }
     .end-lead { font-size: 19px; }
     .end-wave { font-size: 26px; }
-    .end-wave b { font-size: 92px; }
+    .end-wave b { font-size: 92px; line-height: 0.98; }
     .end-best { position: absolute; right: 24px; top: 64px; font-size: 19px; }
     .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; font-size: 16px; border-top: 2px dashed rgb(43 21 32 / 0.28); }
     .end dl div { display: grid; border: 0; gap: 2px; }
