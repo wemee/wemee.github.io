@@ -11,8 +11,6 @@ export class Pen {
   label = '';
   /** 手機：只看得到樓梯間 */
   narrow = false;
-  /** 十九樓以下：整層會再蓋上夜色，字要先調亮 */
-  night = false;
 
   constructor(public g: Ctx) {}
 

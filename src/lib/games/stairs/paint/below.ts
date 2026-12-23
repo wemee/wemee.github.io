@@ -31,7 +31,7 @@ const b1: StoreyArt = {
     p.at(330, 20, () => pipes(p, 70, 0));
     door(p, 34, 240, { frame: '#6d7f86', screen: '#aebcc0' });
     p.box(38, 116, 58, 20, '#2f8a5c', 3).text('停車場', 67, 126, 13, '#ffffff');
-    is.notice(p, 296, 180, ['垃圾集中處', '請往下 ↓'], PAPER);
+    is.notice(p, 296, 150, ['垃圾集中處', '請往下 ↓'], PAPER);
   },
   left(p) {
     p.box(0, 0, 300, 240, '#b9b2a8').box(0, 190, 300, 50, '#8a838a');
@@ -69,7 +69,7 @@ const b2: StoreyArt = {
     p.at(330, 20, () => pipes(p, 70, 0, '#7f9a8a'));
     // 回收分類桶
     for (const [i, [c, s]] of ([['#4f86a8', '瓶'], ['#e8b53c', '紙'], ['#c8452f', '罐']] as const).entries()) p.box(18 + i * 36, 178, 32, 62, c, 4).box(16 + i * 36, 172, 36, 9, mix(c, INK, 0.25), 3).text(s, 34 + i * 36, 210, 17, '#fffbe9');
-    is.notice(p, 296, 176, ['子母車已滿', '請再往下 ↓'], PAPER);
+    is.notice(p, 296, 150, ['子母車已滿', '請再往下 ↓'], PAPER);
     is.bag(p, 372, 240, '#ff9db5', 0.9);
   },
   // 回收山
@@ -122,7 +122,7 @@ const b3: StoreyArt = {
     door(p, 34, 240, { frame: '#5a6472', screen: '#6d7886' });
     p.ring(67, 176, 14, '#c5ccd4', 4).line('#c5ccd4', 3, 53, 176, 81, 176).line('#c5ccd4', 3, 67, 162, 67, 190);
     p.box(30, 108, 74, 19, '#ffc61a', 2).text('防空避難室', 67, 118, 12, INK);
-    is.notice(p, 296, 176, ['星期三不收', '請往下 ↓'], PAPER);
+    is.notice(p, 296, 150, ['星期三不收', '請往下 ↓'], PAPER);
   },
   // 防空避難室：現在是雜物間加桌球室
   left(p) {
@@ -169,10 +169,10 @@ const b4: StoreyArt = {
     stairwell(p, 9, { wall: '#c9d2c2', band: '#5f8f7e' });
     storeyNumber(p, '#5f8f7e');
     // 台灣很多大樓沒有四樓
-    p.line('#d6321f', 6, 22, 34, 104, 62).line('#d6321f', 6, 24, 64, 102, 32);
-    p.text('B3 之 1', 178, 206, 17, '#d6321f', { font: HAND });
+    p.line('#d6321f', 5, 9, 10, 70, 33).line('#d6321f', 5, 11, 35, 68, 9);
+    p.text('B3 之 1', 82, 23, 21, '#c42a18', { font: HAND, align: 'left' });
     door(p, 34, 240, { no: '4' });
-    is.notice(p, 330, 172, ['本大樓', '沒有四樓', '請往下 ↓'], PAPER);
+    is.notice(p, 330, 141, ['本大樓', '沒有四樓', '請往下 ↓'], PAPER);
     is.tube(p, 360, 10, 60);
   },
   left(p) {
@@ -228,7 +228,7 @@ const b5: StoreyArt = {
     handrail(p, alpha('#e2503a', 0.8));
     for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i++) p.rope('#6a4a7a', 1.4, -700 + i * 224, 6 + k * 12, -476 + i * 224, 6 + k * 12, 11);
     for (const x of [30, 118, 206, 294, 372]) is.lantern(p, x, 74 + noise(x) * 16, 0.8, '夜');
-    is.notice(p, 306, 178, ['夜市垃圾', '請自行帶走 ↓'], PAPER);
+    is.notice(p, 306, 150, ['夜市垃圾', '請自行帶走 ↓'], PAPER);
   },
   left(p) {
     stall(p, 8, 226, '#d6321f', '大腸包小腸', () => is.person(p, 82, 208, { pose: 'work', top: '#fbf6ea', h: 100 }), () => {
@@ -253,6 +253,7 @@ const b5: StoreyArt = {
     for (let k = 0; k < 2; k++) {
       for (let i = 0; i < 62; i++) {
         const x = -640 + i * 28;
+        if (x > 6 && x < 76) continue;
         const u = ((x + 700) % 224) / 224;
         const y = 6 + k * 12 + 4 * 22 * u * (1 - u);
         p.disc(x, y, 3, Math.sin(t * 4 + i * 1.9 + k) > -0.4 ? ['#ffe9a8', '#ff9a6a', '#8ff0e0'][i % 3] : '#6a4a6a');
@@ -294,7 +295,7 @@ const b6: StoreyArt = {
     }
     storeyNumber(p, '#d6321f');
     handrail(p, '#e2321f');
-    is.notice(p, 306, 178, ['娃娃機', '不收垃圾 ↓'], PAPER);
+    is.notice(p, 306, 150, ['娃娃機', '不收垃圾 ↓'], PAPER);
   },
   live(p, t) {
     for (let i = 0; i < 40; i++) p.disc(-680 + i * 45, 8, 4, Math.floor(t * 5 + i) % 3 ? '#fffbe9' : '#ff5f9a');

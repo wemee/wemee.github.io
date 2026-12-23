@@ -26,7 +26,7 @@ export interface View {
 const ARTS: StoreyArt[] = [...ABOVE, ...BELOW, ...DEEP];
 export const artOf = (storey: number): StoreyArt => ARTS[storey % ARTS.length];
 /** 十九樓以下又是頂樓，只是半夜三點 */
-const isNight = (storey: number) => storey >= ARTS.length;
+export const isNight = (storey: number) => storey >= ARTS.length;
 
 /** 頂樓上面還有天空，所以第 0 層的圖多往上留 */
 const SKY = 330;
@@ -36,7 +36,6 @@ export function paintStorey(p: Pen, storey: number, view: View): void {
   const roof = art === ARTS[0];
   p.label = storeyName(storey);
   p.narrow = view.right - view.left < 560;
-  p.night = isNight(storey);
   // 最上面的頂樓不裁切，招牌和鴿舍才能伸進天空裡
   const cut = (x: number, w: number, h: number, draw: () => void) => (storey ? p.clip(x, 0, w, h, draw) : draw());
 
@@ -57,7 +56,7 @@ export function paintStorey(p: Pen, storey: number, view: View): void {
     p.g.globalCompositeOperation = 'multiply';
     p.box(view.left, 0, view.right - view.left, STOREY, '#5a62a8');
     p.g.restore();
-    if (roof) p.text(p.label, 316, 170, 58, '#fff3c0');
+    if (roof) p.text(p.label, 316, 176, 50, '#fff3c0');
   }
 }
 

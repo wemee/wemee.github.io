@@ -23,7 +23,7 @@ const metro: StoreyArt = {
     p.box(X, 196, W, 56, '#8d99a1').box(X, 196, W, 5, '#ffc61a').box(X, 206, W, 2.4, '#f3f6f6');
     // 車開過去的隧道
     p.box(X, 66, W, 130, '#28303a');
-    storeyNumber(p, '#ffffff', '', 20, 30);
+    storeyNumber(p, '#ffffff');
   },
   live(p, t) {
     // 列車一直開過去，永遠不停
@@ -44,7 +44,7 @@ const metro: StoreyArt = {
     is.bag(p, 590, 226, '#ff9db5', 1.1);
     handrail(p, '#e2321f');
     p.box(140, 4, 152, 22, INK, 3).text('往 B18　末班車剛走', 216, 15.5, 13, '#ffc61a');
-    is.notice(p, 306, 184, ['車廂內', '請勿倒垃圾 ↓'], PAPER);
+    is.notice(p, 306, 150, ['車廂內', '請勿倒垃圾 ↓'], PAPER);
   },
 };
 
@@ -59,7 +59,7 @@ const pool: StoreyArt = {
     for (let i = 0; i < 130; i++) p.line('#e6fbff', 1.6, X + i * 14 - 40, 66, X + i * 14 + noise(i) * 26 - 40, 252);
     g.restore();
     for (let i = 0; i < 46; i++) p.disc(X + i * 40, 72, 9, i % 2 ? '#e2321f' : '#ffffff', 5);
-    storeyNumber(p, '#1f7fb0', '', 32, 44);
+    storeyNumber(p, '#1f7fb0');
   },
   left(p) {
     p.at(80, 74, () => {
@@ -81,7 +81,7 @@ const pool: StoreyArt = {
       const u = (t * 0.22 + noise(i)) % 1;
       p.ring(X + noise(i + 9) * W, 252 - u * 180, 1.6 + noise(i) * 3, 'rgba(255,255,255,.65)', 1.2);
     }
-    is.notice(p, 306, 178, ['水深請注意', '沒有底 ↓'], PAPER);
+    is.notice(p, 306, 150, ['水深請注意', '沒有底 ↓'], PAPER);
   },
 };
 
@@ -117,7 +117,7 @@ const sea: StoreyArt = {
       fish(p, x, 26 + noise(i + 30) * 196 + Math.sin(t * 2 + i) * 4, 0.8 + noise(i + 8) * 0.9, ['#ffc61a', '#ff7a52', '#8fe3f0', '#ff9db5'][i % 4], dir);
     }
     handrail(p, '#ff6a52');
-    is.notice(p, 306, 178, ['海是大家的', '垃圾請帶走 ↓'], PAPER);
+    is.notice(p, 306, 150, ['海是大家的', '垃圾請帶走 ↓'], PAPER);
   },
 };
 
@@ -157,7 +157,7 @@ const abyss: StoreyArt = {
       });
     }
     handrail(p, '#e2503a');
-    is.notice(p, 306, 178, ['太深了', '光也不想下來 ↓'], PAPER);
+    is.notice(p, 306, 150, ['太深了', '光也不想下來 ↓'], PAPER);
   },
 };
 
@@ -183,7 +183,7 @@ const fossil: StoreyArt = {
     for (const [x, y] of [[-20, 130], [330, 118]]) p.line(bone, 10, x, y, x + 20, y + 48, x - 6, y + 92).disc(x + 20, y + 48, 8, bone).line(bone, 5, x - 6, y + 92, x + 16, y + 98).line(bone, 5, x - 6, y + 92, x + 6, y + 102);
     storeyNumber(p, '#fbeed0');
     handrail(p, '#e2321f');
-    is.notice(p, 306, 190, ['考古中', '請繞路往下 ↓'], PAPER);
+    is.notice(p, 306, 150, ['考古中', '請繞路往下 ↓'], PAPER);
   },
   left(p) {
     p.at(58, 104, () => p.path('M-52 6Q-40 -34 10 -36Q48 -36 56 -8L48 10Q10 4 -14 18Q-46 26 -52 6Z', '#fbeed0').disc(14, -14, 9, '#6a3f38').path('M-44 20Q-10 26 40 16L44 26Q0 44 -40 34Z', '#fbeed0').disc(-38, -6, 4, '#6a3f38'));
@@ -201,14 +201,16 @@ const fossil: StoreyArt = {
 const upside: StoreyArt = {
   outside: 'earth',
   shaft(p) {
+    const { label } = p;
+    p.label = '';
     p.g.save();
     p.g.translate(0, 252);
     p.g.scale(1, -1);
     ABOVE[1].shaft!(p);
     p.g.restore();
-    p.box(8, 180, 112, 72, '#efe3ca');
-    storeyNumber(p, '#c8452f', 62, 214);
-    p.at(306, 100, () => is.notice(p, 0, 0, ['你拿反了', '請往上 ↓'], PAPER), { angle: Math.PI });
+    p.label = label;
+    storeyNumber(p, '#c8452f', '', 186);
+    p.at(306, 118, () => is.notice(p, 0, 0, ['你拿反了', '請往上 ↓'], PAPER), { angle: Math.PI });
   },
   left(p) {
     p.g.translate(0, 240);
@@ -241,7 +243,7 @@ const office: StoreyArt = {
     }
     storeyNumber(p, '#4f6a64', '還沒下班');
     handrail(p, '#d2402c');
-    is.notice(p, 306, 178, ['垃圾問題', '下次會議討論 ↓'], PAPER);
+    is.notice(p, 306, 150, ['垃圾問題', '下次會議討論 ↓'], PAPER);
   },
 };
 const SKINS = ['#f3bd90', '#e8a878', '#f6cfa8'];
@@ -276,7 +278,7 @@ const maze: StoreyArt = {
     }, { alpha: 0.38 });
     storeyNumber(p, '#8f3a3f');
     handrail(p, '#c8321f');
-    is.notice(p, 306, 178, ['每個方向', '都是往下 ↓'], PAPER);
+    is.notice(p, 306, 150, ['每個方向', '都是往下 ↓'], PAPER);
   },
 };
 
@@ -306,7 +308,7 @@ const space: StoreyArt = {
       p.at(x, 40 + noise(i + 3) * 170, () => (i % 3 ? is.bag(p, 0, 9, ['#ff9db5', '#7cc4e8'][i % 2], 0.62) : p.box(-7, -3, 14, 6, '#ffffff', 3).line('#2f6fd0', 3, 0, -1, 4, -4)), { angle: t * 0.4 + i, alpha: 0.55 });
     }
     handrail(p, '#e2321f');
-    is.notice(p, 306, 178, ['太空垃圾', '也是垃圾 ↓'], PAPER);
+    is.notice(p, 306, 150, ['太空垃圾', '也是垃圾 ↓'], PAPER);
   },
 };
 
@@ -331,7 +333,7 @@ const bigCat: StoreyArt = {
     }
     p.path('M168 168Q200 150 232 168Q226 194 200 200Q174 194 168 168Z', '#f08a9a').line('#7d3d1f', 5, 200, 200, 200, 216).path('M200 216Q170 246 134 230M200 216Q230 246 266 230', null, '#7d3d1f', 5);
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.path(`M${200 + s * 84} ${196 + i * 12}Q${200 + s * 260} ${190 + i * 20} ${200 + s * 420} ${214 + i * 26}`, null, '#fff6e6', 2.6);
-    storeyNumber(p, '#7d3d1f', '', 34, 44);
+    storeyNumber(p, '#7d3d1f');
   },
   live(p, t, _near, look) {
     const blink = t % 4.6 < 0.16;
@@ -346,7 +348,7 @@ const bigCat: StoreyArt = {
     // 扶手在牠眼裡是毛線
     handrail(p, '#e2321f', 7);
     p.disc(322, 78, 17, '#e2321f').path('M308 72Q322 60 336 74M306 80Q322 70 338 84M312 90Q324 78 334 92', null, '#ff8a7a', 2);
-    is.notice(p, 312, 184, ['貓在看你', '別看牠 ↓'], PAPER);
+    is.notice(p, p.narrow ? 200 : 312, p.narrow ? 66 : 150, ['貓在看你', '別看牠 ↓'], PAPER);
   },
 };
 
@@ -376,7 +378,7 @@ const blueprint: StoreyArt = {
     p.line(w, 1.6, 128, -12, 318, 114, 128, 240).line(w, 1.6, 0, 240, 128, 240).line(w, 1.6, 318, 114, 400, 114);
     g.setLineDash([]);
     storeyNumber(p, '#e6f0ff');
-    p.text('此層尚未畫完', 210, 210, 17, w, { font: HAND });
+    p.box(140, 168, 120, 24, '#2456a8').text('此層尚未畫完', 200, 180, 18, w, { font: HAND });
     handrail(p, '#ff8a7a', 4, [10, 8]);
   },
   live(p, t) {
@@ -399,13 +401,13 @@ const hell: StoreyArt = {
     }
     p.box(X, 236, W, 16, '#2a0f1c');
     p.box(X, 0, W, 12, '#2a0f1c').box(X, 12, W, 4, '#e8b53c');
-    p.box(8, 14, 108, 64, 'rgba(60,10,22,.55)', 4);
+    p.box(8, 1, 100, 37, 'rgba(60,10,22,.6)', 4);
     storeyNumber(p, '#ffd23f');
     handrail(p, '#ffd23f');
-    p.box(140, 20, 196, 36, '#2f8a5c', 4).text('垃圾集中處　到了', 238, 39, 20, '#ffffff');
+    p.box(142, 4, 196, 32, '#2f8a5c', 4).text('垃圾集中處　到了', 240, 20.5, 19, '#ffffff');
     p.g.strokeStyle = '#ffffff';
     p.g.lineWidth = 1.6;
-    p.g.strokeRect(143, 23, 190, 30);
+    p.g.strokeRect(145, 7, 190, 26);
   },
   // 管委會：閻羅王在蓋章
   left(p) {

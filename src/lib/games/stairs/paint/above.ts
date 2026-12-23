@@ -79,7 +79,7 @@ const roof: StoreyArt = {
     title(p);
     // 樓梯口：往下看是燈光
     p.box(230, 210, 170, 42, p.fade(210, 252, '#fff6d8', '#f7efdd')).glow(320, 214, 110, 'rgba(255,236,170,.75)');
-    p.box(-14, 210, 244, 42, INK).box(-14, 210, 240, 30, p.fade(210, 240, '#c98d74', '#8d5b63')).box(-14, 210, 240, 4, '#f2c79c').box(226, 206, 6, 46, INK);
+    p.box(-14, 210, 244, 42, INK).box(-15, 210, 241, 30, p.fade(210, 240, '#c98d74', '#8d5b63')).box(-15, 210, 241, 4, '#f2c79c').box(226, 206, 6, 46, INK);
   },
   left(p) {
     pigeonLoft(p, 22, 210);
@@ -368,7 +368,7 @@ const first: StoreyArt = {
   outside: 'street',
   shaft(p) {
     stairwell(p, 5, { wall: '#eae0c9', band: '#8bb79c' });
-    storeyNumber(p, '#c8452f', '', 42);
+    storeyNumber(p, '#c8452f');
     // 紅色大門和信箱
     p.box(22, 88, 88, 152, mix('#c8321f', INK, 0.5)).box(27, 93, 38, 147, '#c8321f').box(67, 93, 38, 147, '#c8321f');
     for (const x of [32, 72]) p.box(x, 102, 28, 50, mix('#c8321f', '#ffffff', 0.16)).box(x, 162, 28, 66, mix('#c8321f', INK, 0.14)).ring(x + 14, 127, 9, '#f0a08c', 2);

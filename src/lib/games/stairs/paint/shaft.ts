@@ -57,10 +57,10 @@ function balusters(p: Pen, x1: number, y1: number, x2: number, y2: number, c: st
 }
 
 /** 樓層字：漆在門的上面，每一層最先看到的東西 */
-export function storeyNumber(p: Pen, c: string, caption = '', y = 48, size = 58) {
-  if (p.night) c = '#fff3c0';
-  p.text(p.label, 62, y, size, c);
-  if (caption) p.text(caption, 14, y + size * 0.72, 13, c, { align: 'left' });
+export function storeyNumber(p: Pen, c: string, caption = '', y = 22, size = 40) {
+  // 踏板永遠在每層的 42、126、210，字要寫在它們中間才不會被擋住
+  p.text(p.label, 14, y, size, c, { align: 'left' });
+  if (caption) p.text(caption, 16, 76, 14, c, { align: 'left' });
 }
 
 /** 鐵門外面再一扇綠紗門 */

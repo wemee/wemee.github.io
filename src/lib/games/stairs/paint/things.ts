@@ -164,9 +164,9 @@ function shard({ g }: Pen, x: number, y: number, w: number, h: number, lean: num
 /** 天花板下面那一排：老圍牆上插的碎酒瓶，倒過來長。top 是這塊水泥的頂 */
 export function ceiling(p: Pen, bottom: number, top: number, t: number, rumble: number): void {
   const shiver = rumble ? Math.sin(t * 2.4) * rumble * 1.8 : 0;
-  p.at(shiver, 0, () => {
-    p.box(-14, top, 428, bottom - top, p.fade(bottom - 90, bottom, '#c9bdb0', '#b9aca3'));
-    p.box(-14, top, 4, bottom - top, INK).box(410, top, 4, bottom - top, INK);
+  p.clip(0, top, 400, bottom - top + GLASS + 20, () => {
+    p.g.translate(shiver, 0);
+    p.box(-8, top, 416, bottom - top, '#b9aca3');
     for (let i = 0; i < 40; i++) {
       const y = bottom - 9 - noise(i + 40) * 130;
       if (y > top) p.disc(noise(i) * 400, y, 1 + noise(i + 7) * 2.4, i % 2 ? '#75687a' : '#d8cdbd');
@@ -177,10 +177,10 @@ export function ceiling(p: Pen, bottom: number, top: number, t: number, rumble: 
     // 後面一排短的，顏色暗
     for (let i = 0; i < 20; i++) {
       const c = mix(BOTTLES[Math.floor(noise(i * 9 + 5) * 7)], INK, 0.45);
-      shard(p, 6 + i * 20.6 + noise(i + 3) * 6, bottom, 13 + noise(i) * 5, GLASS * (0.42 + noise(i * 4) * 0.28), (noise(i + 9) - 0.5) * 8, c, 0);
+      shard(p, 5 + i * 20 + noise(i + 3) * 6, bottom, 13 + noise(i) * 5, GLASS * (0.42 + noise(i * 4) * 0.28), (noise(i + 9) - 0.5) * 8, c, 0);
     }
     for (let i = 0; i < 19; i++) {
-      const x = 2 + i * 21.8 + noise(i) * 9;
+      const x = 6 + i * 20.8 + noise(i) * 9;
       const h = GLASS * (0.62 + noise(i * 3 + 1) * 0.4);
       shard(p, x, bottom, 12 + noise(i + 11) * 9, h, (noise(i + 23) - 0.5) * 12, BOTTLES[Math.floor(noise(i * 5 + 2) * 7)], noise(i * 13 + 4));
       const glint = Math.max(0, Math.sin(t * 0.05 + i * 1.7) - 0.8) * 5;

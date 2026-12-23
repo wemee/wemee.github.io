@@ -1,10 +1,10 @@
 /** 一整個畫面：背景、踏板、人、天花板。只看傳進來的狀態，不記任何東西 */
 import { STOREY, boardX, boardY, DEBUT, type Building, type BoardKind } from '../building';
 import { FIELD, GLASS } from '../StairwellCore';
-import { INK, Pen, type Ctx, HAND } from './pen';
+import { HAND, INK, Pen, SIGN, type Ctx } from './pen';
 import { lostSlipper, mrsChang, you, type Look } from './people';
 import { notice } from './props';
-import { Backdrop, artOf, shaftWalls, sky, type View } from './scene';
+import { Backdrop, artOf, isNight, shaftWalls, sky, type View } from './scene';
 import { awning, board, ceiling, stompWarning } from './things';
 
 export interface Figure {
@@ -28,6 +28,10 @@ export interface Pop {
   text: string;
   /** 0 剛出現 → 1 消失 */
   age: number;
+  /** y 是離畫面頂端多遠，不跟著樓梯捲走 */
+  pinned?: boolean;
+  /** 招牌字，粗的；不給就是手寫 */
+  loud?: boolean;
   size: number;
   color: string;
 }
@@ -35,6 +39,8 @@ export interface Pop {
 export interface Frame {
   building: Building;
   cam: number;
+  /** 看得到多高（直的螢幕會比規則的 FIELD 多露出一截） */
+  depth: number;
   /** 第幾步，可以是小數 */
   t: number;
   /** 真實秒數，給背景動畫 */
@@ -65,9 +71,9 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
   const p = new Pen(g);
   p.narrow = view.right - view.left < 560;
   const top = f.cam - f.slab;
-  const bottom = f.cam + FIELD + 200;
+  const bottom = f.cam + f.depth + 60;
   const first = Math.max(0, Math.floor(top / STOREY));
-  const last = Math.floor((f.cam + FIELD) / STOREY);
+  const last = Math.floor((f.cam + f.depth) / STOREY);
 
   if (first === 0) sky(p, view, top - 20, STOREY, 0);
   const look = f.you ?? f.chang ?? { x: 200, y: f.cam + 300 };
@@ -78,6 +84,7 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
     g.rect(view.left, n ? n * STOREY : top - 20, view.right - view.left, n ? STOREY : STOREY - top + 20);
     g.clip();
     g.translate(0, n * STOREY);
+    if (isNight(n)) g.globalAlpha = 0.45;
     artOf(n).live?.(p, f.clock, (f.cam + FIELD - (n + 0.6) * STOREY) / (FIELD * 0.7), { x: look.x, y: look.y - 30 - n * STOREY });
     g.restore();
   }
@@ -120,20 +127,30 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
 
   for (const pop of f.pops) {
     const rise = 1 - (1 - Math.min(pop.age * 2.4, 1)) ** 3;
-    p.g.save();
-    p.g.globalAlpha = Math.min(1, (1 - pop.age) * 3);
-    p.g.font = HAND.replace('{}', String(pop.size));
-    p.g.textAlign = 'center';
-    p.g.textBaseline = 'middle';
-    p.g.lineJoin = 'round';
-    p.g.lineWidth = pop.size * 0.26;
-    p.g.strokeStyle = '#fffbe9';
-    const w = p.g.measureText(pop.text).width / 2;
-    const x = Math.min(Math.max(pop.x, w + 10), 390 - w);
-    p.g.strokeText(pop.text, x, pop.y - rise * 26);
-    p.g.fillStyle = pop.color;
-    p.g.fillText(pop.text, x, pop.y - rise * 26);
-    p.g.restore();
+    const { g } = p;
+    g.save();
+    g.globalAlpha = Math.min(1, (1 - pop.age) * 3);
+    g.font = (pop.loud ? SIGN : HAND).replace('{}', String(pop.size));
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    const w = g.measureText(pop.text).width / 2;
+    g.translate(Math.min(Math.max(pop.x, w + 12), 388 - w), pop.y - rise * 20 + (pop.pinned ? f.cam : 0));
+    if (pop.loud) {
+      // 蓋章一樣重重落下，歪一點
+      const press = 1 + Math.max(0, 1 - pop.age * 9) * 0.7;
+      g.rotate(-0.07);
+      g.scale(press, press);
+      g.lineWidth = pop.size * 0.34;
+      g.strokeStyle = INK;
+      g.strokeText(pop.text, 0, 0);
+    }
+    g.lineWidth = pop.size * (pop.loud ? 0.17 : 0.28);
+    g.strokeStyle = '#fffbe9';
+    g.strokeText(pop.text, 0, 0);
+    g.fillStyle = pop.color;
+    g.fillText(pop.text, 0, 0);
+    g.restore();
   }
 
   // 天花板
@@ -144,11 +161,14 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
   const shake = rumble ? Math.sin(f.t * 1.9) * rumble * 2 : 0;
   p.box(0, f.cam, 400, sag + GLASS + 22, p.fade(f.cam + sag, f.cam + sag + GLASS + 22, 'rgba(38,20,66,.42)', 'rgba(38,20,66,0)'));
   ceiling(p, f.cam + sag + shake, top - 20, f.t, rumble);
-  p.box(view.left, top - 20, view.right - view.left, f.slab + 20, p.fade(top, f.cam, '#d8cdbd', '#b9aca3')).box(view.left, f.cam - 5, view.right - view.left, 5, INK);
-  if (sag + shake < 5) ceiling(p, f.cam + sag + shake, f.cam - 6, f.t, rumble);
+  // 這塊水泥就是網站的細條，和中間往下砸的那一截是同一塊
+  p.box(view.left, top - 20, view.right - view.left, f.slab + 20.5, p.fade(top, f.cam, '#d8cdbd', '#b9aca3'));
+  p.box(view.left, f.cam - 5, -view.left, 5, INK).box(400, f.cam - 5, view.right - 400, 5, INK);
+  if (sag + shake < 5) ceiling(p, f.cam + sag + shake, f.cam - 5, f.t, rumble);
 
   // 底下：再掉就沒了
-  p.box(0, f.cam + FIELD - 70, 400, 70, p.fade(f.cam + FIELD - 70, f.cam + FIELD, 'rgba(29,24,41,0)', 'rgba(29,24,41,.5)'));
+  const floor = f.cam + FIELD;
+  p.box(0, floor - 70, 400, 70 + Math.max(0, f.depth - FIELD), p.fade(floor - 70, floor + 10, 'rgba(29,24,41,0)', 'rgba(29,24,41,.55)'));
 }
 
 /** 這一次（或下一次）會砸多深 */

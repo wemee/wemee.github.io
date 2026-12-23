@@ -19,7 +19,7 @@ export interface Habits {
 }
 
 /** 張太太住五樓三十年，天天倒垃圾 */
-export const MRS_CHANG: Habits = { reaction: 32, aim: 40, foresight: 1, careless: 0.3 };
+export const MRS_CHANG: Habits = { reaction: 40, aim: 48, foresight: 1, careless: 0.5 };
 
 interface Plan {
   wait: number;
