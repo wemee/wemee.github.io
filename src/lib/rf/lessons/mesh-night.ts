@@ -140,10 +140,15 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
         const lit = clamp((t - AT.lamps - i * LEG) / 0.5, 0, 1);
         const beat = back > 0 ? Math.exp(-(((1 - back) * 5 - i) ** 2) * 2.4) : 0;
         const home = i === 5 && t > AT.text ? 0.45 + 0.2 * Math.sin((t - AT.text) * 5) * Math.exp(-(t - AT.text) * 0.6) : 0;
-        // 光暈不能被地圖的邊切掉
-        const room = Math.min(p.y, view.height - p.y, p.x, view.width - p.x) / 4;
-        drawLamp(ctx, p.x, p.y, Math.min(room, size * (1 + home + beat * 0.7)), ease.outCubic(lit) * (0.8 + 0.2 * Math.sin(t * 3 + i)));
+        drawLamp(ctx, p.x, p.y, size * (1 + home + beat * 0.7), ease.outCubic(lit) * (0.8 + 0.2 * Math.sin(t * 3 + i)));
       });
+      // 登山口貼著地圖下緣，最亮那盞的光要慢慢沒入黑裡，不能一刀切掉
+      const rim = clamp(view.height - spots[5].y, 24, 60);
+      const fade = ctx.createLinearGradient(0, view.height - rim, 0, view.height);
+      fade.addColorStop(0, 'rgba(11, 15, 38, 0)');
+      fade.addColorStop(1, 'rgb(11, 15, 38)');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, view.height - rim, view.width, rim);
       ctx.restore();
     },
   };
