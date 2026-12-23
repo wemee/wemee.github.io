@@ -80,3 +80,13 @@ export function whoTakes(kind: Kind, { qr, scribble, length = 0 }: Hint = {}): T
       return [];
   }
 }
+
+/** 還拖在手上、只看得到 MIME 的時候，先猜誰會處理。放手看到檔名才定案 */
+export function maybeTakes(types: string[]): Taker[] {
+  // Safari 放手前什麼都不說：收檔案的全部先準備
+  if (!types.length) return [...whoTakes('image'), ...whoTakes('text')];
+  const kind = types.map((type) => kindOf({ type })).find((k) => k !== 'other');
+  if (kind) return whoTakes(kind);
+  // 認不得的多半是 HEIC、TIFF，先當圖片
+  return types.includes('') ? whoTakes('image') : [];
+}

@@ -8,7 +8,7 @@ import { takeHandoff, type Handed } from '@/lib/tools/handoff';
 export type From = 'drop' | 'paste' | 'pick' | 'wall';
 
 export interface Hover {
-  /** 每個檔案的 MIME，瀏覽器認不得的是空字串。放手之前拿不到檔名 */
+  /** 每個檔案的 MIME，瀏覽器認不得的是空字串。放手之前拿不到檔名；Safari 連有幾個都不說，會是空陣列 */
   types: string[];
   /** 拖的是文字或連結，不是檔案 */
   text: boolean;
@@ -83,39 +83,37 @@ export function createIntake(options: IntakeOptions): Intake {
     over = false;
     onDrag?.(null);
   };
-  const inside = (e: DragEvent) => e.target instanceof Node && zone.contains(e.target);
-  const interesting = (e: DragEvent) => {
-    const types = e.dataTransfer?.types ?? [];
-    if (types.includes('Files')) return !!onFiles;
-    return !!onText && types.includes('text/plain') && !editable(e.target);
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+  const wants = (e: DragEvent) => {
+    if (!(e.target instanceof Node && zone.contains(e.target))) return false;
+    return hasFiles(e) ? !!onFiles : !!onText && !!e.dataTransfer?.types.includes('text/plain') && !editable(e.target);
+  };
+  const hover = (e: DragEvent) => {
+    // 檔案掉在沒人接的地方，瀏覽器會直接開它，等於把使用者做到一半的東西關掉
+    if (hasFiles(e)) e.preventDefault();
+    if (!wants(e)) return leave();
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    over = true;
+    const types = [...(e.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file').map((i) => i.type);
+    onDrag?.({ types, text: !hasFiles(e), x: e.clientX, y: e.clientY });
   };
 
-  document.addEventListener(
-    'dragover',
-    (e) => {
-      // 檔案掉在沒人接的地方，瀏覽器會直接開它，等於把使用者做到一半的東西關掉
-      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-      if (!inside(e) || !interesting(e)) return leave();
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-      over = true;
-      const items = [...(e.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-      onDrag?.({ types: items.map((i) => i.type), text: !items.length, x: e.clientX, y: e.clientY });
-    },
-    on,
-  );
+  // dragenter 也要擋：底下的東西會動時，游標一直換元素；剛換到新元素、還沒等到 dragover 就放手，
+  // 瀏覽器只看 dragenter 有沒有人要，沒人要就不送 drop
+  document.addEventListener('dragenter', hover, on);
+  document.addEventListener('dragover', hover, on);
   // 離開視窗時 relatedTarget 是 null；在子元素之間移動也會有 dragleave，那些不算
   document.addEventListener('dragleave', (e) => e.relatedTarget === null && leave(), on);
+  // 拖曳途中不會有 pointermove。有了就代表已經結束，只是瀏覽器沒說
+  document.addEventListener('pointermove', leave, on);
   document.addEventListener(
     'drop',
     (e) => {
-      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-      const wanted = inside(e) && interesting(e);
-      const files = [...(e.dataTransfer?.files ?? [])];
-      const text = e.dataTransfer?.getData('text/plain') ?? '';
-      if (wanted) {
-        e.preventDefault();
-        if (!receive(files, 'drop') && text.trim()) onText?.(text, 'drop');
+      hover(e); // 甩著放手時，最後一次 dragover 的位置已經舊了
+      if (over) {
+        const text = e.dataTransfer?.getData('text/plain') ?? '';
+        if (!receive([...(e.dataTransfer?.files ?? [])], 'drop') && text.trim()) onText?.(text, 'drop');
       }
       leave();
     },

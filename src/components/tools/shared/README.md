@@ -54,7 +54,8 @@ useEffect(() => {
 
 - StrictMode 或重新掛載多跑一次也沒關係：洞洞板交來的東西只會送一次，送給還活著的那一個。
 - HEIC、TIFF 的 `file.type` 常常是空字串，`accept` 要連副檔名一起寫。
-- 拖曳途中瀏覽器只給 MIME，不給檔名；`onDrag` 的 `types` 裡空字串代表「還不知道」，先當作可能會。
+- 拖曳途中瀏覽器只給 MIME，不給檔名；`onDrag` 的 `types` 裡空字串代表「還不知道」，整個空陣列代表連有幾個都不說（Safari），都先當作可能會。
+- 拖曳請交給 `createIntake`，不要自己另外聽 `dragover`。只擋 `dragover` 不擋 `dragenter` 的話，底下的東西會動時，有時放手完全沒反應（實測兩成以上）。
 - 檔案掉在沒人接的地方不會把頁面蓋掉（已擋掉瀏覽器預設的開啟）。
 - 自己處理貼上的（例如 contenteditable）傳 `paste: false`。
 

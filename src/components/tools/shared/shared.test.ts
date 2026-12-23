@@ -70,6 +70,42 @@ describe('createIntake', () => {
     expect(got).toEqual([['drop', ['a.png']]]);
   });
 
+  it('dragenter 也要擋：游標剛換到新元素就放手，瀏覽器只看這一個', () => {
+    intake = createIntake({ ...options, zone: document.querySelector<HTMLElement>('#zone')! });
+    expect(fire('dragenter', document.querySelector('#zone p')!, transfer([png])).defaultPrevented).toBe(true);
+    expect(hovers).toHaveLength(1);
+    // 放置區外面：不收，但檔案還是不能掉下去被瀏覽器打開
+    expect(fire('dragenter', document.querySelector('#other')!, transfer([png])).defaultPrevented).toBe(true);
+    expect(hovers.at(-1)).toBeNull();
+    // 不要的東西（這裡沒接文字）就不擋，瀏覽器該怎樣就怎樣
+    intake.destroy();
+    intake = createIntake({ onFiles: options.onFiles });
+    expect(fire('dragenter', document.body, transfer([], '哈囉')).defaultPrevented).toBe(false);
+  });
+
+  it('放手的位置和最後一次 dragover 不同時，先回報新位置再交檔案', () => {
+    const order: unknown[] = [];
+    intake = createIntake({ onFiles: () => order.push('檔案'), onDrag: (h) => order.push(h && h.x) });
+    fire('dragover', document.body, transfer([png]), { clientX: 10 });
+    fire('drop', document.body, transfer([png]), { clientX: 90 });
+    expect(order).toEqual([10, 90, '檔案', null]);
+  });
+
+  it('拖曳結束瀏覽器卻沒說：滑鼠一動就當作離開，不會卡在拖曳中', () => {
+    intake = createIntake(options);
+    fire('dragover', document.body, transfer([png]));
+    fire('pointermove', document.body, transfer([]));
+    fire('pointermove', document.body, transfer([]));
+    expect(hovers).toHaveLength(2);
+    expect(hovers[1]).toBeNull();
+  });
+
+  it('Safari 放手前不給 items：還是檔案，不能當成文字', () => {
+    intake = createIntake(options);
+    fire('dragover', document.body, { ...transfer([png]), items: [] });
+    expect(hovers[0]).toMatchObject({ types: [], text: false });
+  });
+
   it('拖在上面會回報種類與位置，離開視窗給 null，在裡面換元素不算離開', () => {
     intake = createIntake(options);
     fire('dragover', document.body, transfer([png]));
