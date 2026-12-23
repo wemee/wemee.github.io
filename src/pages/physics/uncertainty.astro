@@ -1,218 +1,292 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
 import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/physics.css';
+import PhysicsLayout from '@/layouts/PhysicsLayout.astro';
+import Bet from '@/components/physics/Bet.astro';
+import Instrument from '@/components/physics/Instrument.astro';
+import PushButton from '@/components/physics/PushButton.astro';
+import Scope from '@/components/physics/Scope.astro';
+import Toggle from '@/components/physics/Toggle.astro';
+import Meter from '@/components/physics/uncertainty/Meter.astro';
+import Piano from '@/components/physics/uncertainty/Piano.astro';
+import Reel from '@/components/physics/uncertainty/Reel.astro';
+import { RUNGS } from '@/lib/physics/lessons/uncertainty/ear';
 
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const tex = (s: string, displayMode = false) => katex.renderToString(s, { displayMode, throwOnError: false, output: 'html' });
+const speeds = [-1000, -500, 0, 500, 1000];
 ---
-<MathLessonLayout
-  section="physics"
-  slug="uncertainty"
-  currentPage="physics"
-  seoTitle="不確定性原理 = 傅立葉對偶 · 把波包拉窄，動量就變寬"
-  seoDescription="海森堡不確定性原理不是「測量會打擾粒子」的玄學，而是任何波都有的傅立葉性質。拉滑桿改變波包寬度，即時 FFT 算出 Δx 與 Δp，看乘積怎麼都壓不下 ħ/2。"
+<PhysicsLayout
+  workId="physics-uncertainty"
+  title="不確定性原理 = 傅立葉對偶 · 把波包拉窄，動量就變寬"
+  description="海森堡不確定性原理不是「測量會打擾粒子」的玄學，而是任何波都有的傅立葉性質。拉滑桿改變波包寬度，即時 FFT 算出 Δx 與 Δp，看乘積怎麼都壓不下 ħ/2。"
+  odd="一個音剪到夠短，就沒有音高了。"
+  same={[
+    { id: 'fourier', why: '螢幕上那座山是磁帶上那段波的傅立葉變換。那一頁可以親手拆。' },
+    { id: 'waveform', why: '換一種波形，裡面就混著別的音。' },
+  ]}
+  math
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">
-    這一頁沒有粒子、沒有觀測者、沒有意識。只有一個波、它的傅立葉變換，以及兩個用數值積分量出來的寬度。乘積下不去 ½ —— 而它連量子力學都不需要。
-  </p>
-
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2">
-      <canvas id="un-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 62vh; min-height: 440px;"></canvas>
-      <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <span class="phy-chip"><span class="dot" style="background: #2aa198"></span>|ψ(x)|² 位置分布</span>
-        <span class="phy-chip"><span class="dot" style="background: #268bd2"></span>Re ψ（載波）</span>
-        <span class="phy-chip"><span class="dot" style="background: #d33682"></span>|φ(k)|² 動量分布</span>
-        <span class="phy-chip">陰影 = ±1 個標準差</span>
-      </div>
-    </div>
-
-    <div class="space-y-4">
-      <div class="phy-panel">
-        <div class="head">🌊 波包形狀</div>
-        <div class="body grid grid-cols-1 gap-2">
-          <button data-mode="gaussian" class="phy-btn text-left active">高斯波包（最小不確定態）</button>
-          <button data-mode="square" class="phy-btn text-left">近似方形波包</button>
-          <button data-mode="double" class="phy-btn text-left">雙峰 → 動量空間出現條紋</button>
+  <div id="un" data-cut="slant">
+    <Instrument skin="blue" feet={false} class="machine">
+      <div class="deck">
+        <svg class="path" viewBox="0 0 1100 240" preserveAspectRatio="none" aria-hidden="true"><path d="M60 196L236 178M1040 196L864 178" /></svg>
+        <div class="reel-box l"><Reel pack={82} /></div>
+        <div class="equation">
+          <div class="readout">
+            <span class="ph-engraved"><span class="s">剩下</span><span class="e">關在多窄的地方</span></span>
+            <p class="ph-num"><output id="un-time">200</output><small><span class="s">毫秒</span><span class="e">奈米</span></small></p>
+          </div>
+          <Meter />
+          <div class="readout">
+            <span class="ph-engraved"><span class="s">音高糊掉</span><span class="e">速度糊掉</span></span>
+            <p class="ph-num"><i>±</i><output id="un-blur">2</output><small><span class="s">赫茲</span><span class="e">公里／秒</span></small></p>
+          </div>
+        </div>
+        <div class="reel-box r"><Reel pack={64} /></div>
+        <div class="splice">
+          <div class="cutter" id="un-cutter" role="slider" tabindex="0" aria-label="兩片刀之間剩下多長" aria-valuemin="2.4" aria-valuemax="200" aria-valuenow="200">
+            <div class="tape" id="un-tape"></div>
+            {['l', 'r'].map((side) => <span class={`blade ${side}`} aria-hidden="true"><i></i><b><svg viewBox="-12 -12 24 24"><path d="M-3 -6L-9 0L-3 6M3 -6L9 0L3 6" /></svg></b></span>)}
+          </div>
+          <span class="coax"><span class="ph-tape">抓住刀，往中間推</span></span>
         </div>
       </div>
 
-      <div class="phy-panel">
-        <div class="head">🎛️ 參數</div>
-        <div class="body space-y-3">
-          <div>
-            <div class="phy-label"><span>寬度參數</span><span class="val" id="un-width">1.20</span></div>
-            <input id="un-width-slider" type="range" min="0.25" max="4" step="0.01" value="1.2" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>中心動量 k₀</span><span class="val" id="un-k0">4.0</span></div>
-            <input id="un-k0-slider" type="range" min="-14" max="14" step="0.1" value="4" class="phy-slider" />
-          </div>
-          <p class="text-xs text-base-500">k₀ 只把動量分布整包平移，<strong class="text-base-300">寬度不變</strong> — 動量中心跟動量不確定度是兩回事。</p>
-        </div>
+      <Scope id="un-crt" label="頻譜" ratio="auto" class="crt" />
+      <div class="keyboard">
+        <Piano from={48} to={84} class="wide" />
+        <Piano from={65} to={76} class="narrow" />
+        <div class="lid ph-num" aria-hidden="true">{speeds.map((v) => <span style={`left:${50 + v / 24}%`}>{v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'}</span>)}</div>
       </div>
+    </Instrument>
 
-      <div class="phy-panel">
-        <div class="head">📏 量到的寬度</div>
-        <div class="body space-y-2">
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">Δx</span><span class="value accent-cyan" id="un-dx">—</span></div>
-            <div class="phy-tile"><span class="label">Δp</span><span class="value accent-magenta" id="un-dp">—</span></div>
+    <Instrument skin="putty" class="drawer">
+      <div class="bench">
+        <section class="cuts" aria-label="剪法">
+          <div class="row">
+            <PushButton id="un-cut-slant" lit>斜剪</PushButton>
+            <PushButton id="un-cut-square">直剪</PushButton>
+            <PushButton id="un-cut-double">剪成兩段</PushButton>
           </div>
-          <div class="phy-tile">
-            <span class="label">Δx · Δp （下限 = 0.5）</span>
-            <span class="value accent-yellow" id="un-product">—</span>
+          <p class="why slant"><span class="s">斜著剪，聲音慢慢進、慢慢出。錶針頂著釘子，再短也過不去。</span><span class="e">兩頭慢慢淡掉的波最省。錶針頂著釘子，再窄也過不去。</span></p>
+          <p class="why square">邊切得越陡，糊得越多。錶針離釘子更遠了。</p>
+          <p class="why double"><span class="s">兩段一起響，山被梳成一條一條。下一台的兩條縫，長的就是這個。</span><span class="e">可能在這邊，也可能在那邊。山被梳成一條一條，下一台的兩條縫長的就是這個。</span></p>
+          <Toggle id="un-electron" label="磁帶上錄的是" on="一顆電子" off="一個音" size={54} />
+        </section>
+
+        <div class="exam">
+          <Bet id="un-bet" ask="考耳朵：剪到多短，你就聽不出高低？" how="兩聲只差半音，猜第二聲比較高還是低。先在格子上插旗，押你撐得到哪。" go="考我">
+            <div class="ladder" id="un-ladder" role="group" aria-label="押你撐得到幾毫秒">
+              {RUNGS.map((ms) => <button type="button" aria-pressed="false" aria-label={`押 ${ms} 毫秒`}><i></i><b class="ph-num">{ms}</b></button>)}
+              <span class="unit ph-engraved" aria-hidden="true">毫秒</span>
+            </div>
+          </Bet>
+          <div class="pad">
+            <div class="window" id="un-window" aria-hidden="true"></div>
+            <PushButton id="un-high" disabled>▲ 第二聲高</PushButton>
+            <PushButton id="un-low" disabled>▼ 第二聲低</PushButton>
+            <button type="button" id="un-again" class="again" disabled>再聽一次</button>
+            <span class="lives" id="un-lives" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
-          <div class="h-3 rounded bg-base-900 overflow-hidden relative">
-            <div id="un-bar" class="h-full transition-all" style="width: 0%; background: #b58900"></div>
-            <div class="absolute inset-y-0 left-[25%] w-px bg-base-50/60"></div>
+          <div class="extras">
+            <Toggle id="un-look" label="不方便聽？" on="用看的" off="用聽的" size={44} />
+            <button type="button" id="un-unmute" class="unmute" hidden>現在是靜音，按這裡打開聲音</button>
           </div>
-          <p class="text-xs text-base-500">
-            白色刻度是 <span set:html={tex('\\hbar/2')} /> 的位置。指示條<strong class="text-base-300">永遠碰不到它左邊</strong>，
-            高斯波包剛好停在上面。
-          </p>
-          <div id="un-verdict" class="text-xs font-mono text-accent-green">—</div>
         </div>
+
+        <section class="lab" aria-label="量電子的速度">
+          <p class="lab-ask"><span class="ph-tape black">把同一顆電子準備好，量它多快。</span></p>
+          <p>每一顆都關在一樣窄的地方，準備得一模一樣。</p>
+          <div class="row"><PushButton id="un-one">量一顆</PushButton><PushButton id="un-many">再量 500 顆</PushButton><output class="ph-num" id="un-last" aria-live="polite"></output></div>
+          <p class="moral">量到的每次都不同，疊起來就是上面那座山。關得越窄，山越胖。不是量的時候撞到它，是它本來就沒有一個確定的速度。</p>
+        </section>
       </div>
-    </div>
+    </Instrument>
   </div>
 
-  <!-- ─────────── Teaching ─────────── -->
-  <section class="mt-12 max-w-3xl mx-auto prose-content">
-    <h2 class="text-2xl font-bold text-base-50 mb-4">📖 先講最重要的事：這不是關於測量</h2>
-
-    <div class="space-y-4 text-base-300 leading-relaxed">
-      <p>
-        流傳最廣的講法是「你要看電子，就得拿光子去撞它，撞了就打亂它的動量」。這個說法有它的歷史地位
-        （海森堡自己一開始就是這樣說的），但它<strong class="text-accent-red">不是不確定性原理的內容</strong>。
-      </p>
-      <p>
-        真正的內容是：<strong class="text-base-50">一個粒子在被測量之前，就已經沒有同時確定的位置和動量了</strong>。
-        Δx 和 Δp 是<em>那個波本身</em>的兩個寬度，測不測都在那裡。而它們的關係，是純數學。
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🎨 位置與動量是一對傅立葉變換</h3>
-      <p>
-        德布羅意告訴我們動量 <span set:html={tex('p = \\hbar k')} />，也就是<strong class="text-base-50">動量就是波數</strong>。
-        而一個波在「位置」與「波數」兩種描述之間，靠的正是<a href="/math/fourier" class="text-accent-cyan hover:underline">傅立葉變換</a>：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\varphi(k) = \\frac{1}{\\sqrt{2\\pi}}\\int \\psi(x)\\, e^{-ikx}\\, dx`, true)} />
-      <p>
-        於是「粒子的位置與動量」這個物理問題，就變成「一個函式與它的傅立葉變換」這個數學問題。
-        而數學早就有答案了：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\Delta x \\cdot \\Delta k \\ge \\tfrac12 \\quad\\Longrightarrow\\quad \\Delta x \\cdot \\Delta p \\ge \\frac{\\hbar}{2}`, true)} />
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        這個定理在訊號處理裡叫<strong class="text-base-200">時頻不確定性</strong>，比量子力學還早被工程師用熟：
-        一個很短的脈衝必然佔用很寬的頻寬。<strong class="text-base-50">同一條定理，沒有任何量子成分。</strong>
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🧮 這一頁怎麼算的</h3>
-      <p>沒有套用任何公式，全部是數值積分：</p>
-      <ol class="list-decimal list-inside space-y-1 ml-2">
-        <li>在 1024 點的格子上取樣 <span set:html={tex('\\psi(x)')} />，歸一化到 <span set:html={tex('\\int|\\psi|^2 dx = 1')} /></li>
-        <li>做一次 FFT 得到 <span set:html={tex('\\varphi(k)')} />，同樣歸一化</li>
-        <li>兩邊各自算 <span set:html={tex('\\Delta = \\sqrt{\\langle u^2\\rangle - \\langle u\\rangle^2}')} />，相乘</li>
-      </ol>
-      <p>
-        所以那個 0.500 不是寫死的常數，是<strong class="text-accent-green">量出來的</strong>。
-        你把寬度滑桿從一端拉到另一端，高斯模式下它會一直停在 0.500。
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🏆 為什麼高斯剛好在下限</h3>
-      <p>
-        高斯函式的傅立葉變換還是高斯 — 它是這個變換的「不動形狀」。攤開來看：
-        <span set:html={tex('|\\psi|^2 \\propto e^{-x^2/2\\sigma^2}')} /> 給出 <span set:html={tex('\\Delta x = \\sigma')} />，
-        而 <span set:html={tex('|\\varphi|^2 \\propto e^{-2\\sigma^2 k^2}')} /> 給出 <span set:html={tex('\\Delta k = 1/2\\sigma')} />。
-        乘起來 <span set:html={tex('\\sigma')} /> 直接消掉，剩下 ½ — 跟你選多寬完全無關。
-      </p>
-      <p>
-        其他形狀都比較差。方形波包的邊緣是「急轉彎」，急轉彎需要很多高頻成分去拼，
-        所以動量空間拖出一整排旁瓣，<span set:html={tex('\\Delta p')} /> 被拉大。
-        <strong class="text-base-50">波形越有稜角，頻譜越髒</strong> — 這也是為什麼通訊系統要做脈衝整形。
-      </p>
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        技術細節：這裡的「方形」其實是超高斯 <span set:html={tex('e^{-(x/w)^8}')} />，不是真正的矩形。
-        真矩形的傅立葉變換是 sinc，尾巴衰減太慢，<span set:html={tex('\\langle k^2 \\rangle')} /> 在數學上發散 —
-        在有限格子上算出來的 Δp 會<strong class="text-base-300">隨格子大小改變</strong>，那個數字沒有意義。
-        超高斯保留了平頂與旁瓣，但矩量是收斂的。
-      </p>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-      <ol class="list-decimal list-inside space-y-2 ml-2">
-        <li><strong class="text-accent-blue">高斯模式，把寬度從 4 拉到 0.25</strong>。上面的峰急速變瘦、下面的峰同步變胖，而乘積<strong class="text-base-50">釘在 0.500 不動</strong>。這是整頁最該看的一幕。</li>
-        <li><strong class="text-accent-blue">推 k₀ 滑桿</strong>。下面的分布整包平移，寬度不變，乘積不變。上面的載波（藍線）疏密跟著變 — 那就是德布羅意波長。</li>
-        <li><strong class="text-accent-blue">切到「近似方形」</strong>。乘積立刻跳到 0.5 以上，而且動量空間長出對稱旁瓣。稜角的代價。</li>
-        <li><strong class="text-accent-blue">切到「雙峰」</strong>。動量空間出現<strong class="text-accent-yellow">週期性條紋</strong> — 這就是雙狹縫干涉，只是畫在動量空間。兩個峰離越遠，條紋越密。下一頁會在真實的屏幕上再看一次同一件事。</li>
-        <li><strong class="text-accent-blue">試著把乘積壓到 0.5 以下</strong>。做不到。這不是程式擋你，是定理擋你。</li>
-      </ol>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 同一條定理的其他名字</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">雷達與聲納</strong> — 距離解析度要短脈衝、都卜勒解析度要長脈衝，兩者不可兼得（所以才發明了 chirp 脈衝壓縮）</li>
-        <li><strong class="text-base-50">無線通訊</strong> — 符元越短、佔用頻寬越大。這是頻譜規劃的物理底線，不是工程偷懶</li>
-        <li><strong class="text-base-50">音樂與聽覺</strong> — 極短的音沒有明確音高。想聽出低音，就得聽夠久</li>
-        <li><strong class="text-base-50">影像處理</strong> — Gabor filter 用高斯窗，正是因為它同時把空間與頻率的定位做到理論最佳</li>
-        <li><strong class="text-base-50">超短脈衝雷射</strong> — 飛秒脈衝必然是寬頻的，這叫 transform-limited pulse</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-      <p>
-        既然量子的「波」就是普通的波，那雙狹縫的條紋一點也不神秘 — 任何波都會干涉。
-        下一頁要看的是真正奇怪的那半邊：<strong class="text-base-50">明明是一顆一顆打到屏幕上的</strong>，
-        條紋卻還是長出來了。
-      </p>
+  <Fragment slot="formula">
+    <div class="pair">
+      <div><h2>聲音</h2><div class="tex" set:html={tex(String.raw`\sigma_t\,\sigma_f \;\ge\; \frac{1}{4\pi}`, true)} /><p>時間多短 × 音高多糊</p></div>
+      <div class="bridge"><div class="tex" set:html={tex(String.raw`p=\frac{h}{\lambda}`, true)} /><p>動量就是波有多密</p></div>
+      <div><h2>電子</h2><div class="tex" set:html={tex(String.raw`\Delta x\,\Delta p \;\ge\; \frac{\hbar}{2}`, true)} /><p>位置多準 × 動量多糊</p></div>
     </div>
+    <p>左右是同一條式子。要說得出一個波有多密，得讓它晃夠多下；剪短了，晃不到幾下，就沒有答案。整條推導裡沒有粒子，也沒有人伸手去碰它。</p>
+    <p class="fine">σ 是標準差，用能量（振幅平方）算。機器上寫的「剩下」是 4 個標準差，兩片刀之間有 95% 的聲音，所以斜剪時：剩下幾毫秒 × 糊掉幾赫茲 ≈ 318。這些數字都是把波形做傅立葉變換之後量的，不是套公式填的。</p>
+  </Fragment>
+
+  <section slot="after" class="myths" aria-labelledby="un-myths">
+    <h2 id="un-myths">常聽到，但不太對</h2>
+    <dl>
+      <dt>「因為量的時候會撞到它」</dt>
+      <dd>海森堡一開始也這樣解釋。可是磁帶沒有人去撞，音高一樣糊掉。寬度是波自己的，量不量都在那裡。</dd>
+      <dt>「我聽到 5 毫秒還分得出高低，所以我打破它了」</dt>
+      <dd>你分的是「兩座山誰比較右邊」，山再胖也可以比。原理管的是山有多胖。2013 年有人認真考過，受過訓練的耳朵可以比這條線細上十倍；後來也有人寫文章說，那樣考根本不是在考這條線。</dd>
+      <dt>「那我怎麼量得到棒球在哪」</dt>
+      <dd>棒球也糊，只是太重。把它的位置定到 0.1 毫米，速度最少糊掉每秒 0.000…4 公尺，小數點後面有 29 個零。</dd>
+    </dl>
   </section>
+</PhysicsLayout>
 
-  <script>
-    import { UncertaintyScene, type UncertaintyStats, type PacketMode } from '@/lib/physics/UncertaintyScene';
+<style>
+  #un { display: grid; }
+  #un :global(.e), .lab { display: none; }
+  #un[data-electron] :global(.e) { display: inline; }
+  #un[data-electron] :global(.s) { display: none; }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const widthEl = document.getElementById('un-width')!;
-      const k0El = document.getElementById('un-k0')!;
-      const dxEl = document.getElementById('un-dx')!;
-      const dpEl = document.getElementById('un-dp')!;
-      const productEl = document.getElementById('un-product')!;
-      const verdictEl = document.getElementById('un-verdict')!;
-      const bar = document.getElementById('un-bar') as HTMLDivElement;
-      const widthSlider = document.getElementById('un-width-slider') as HTMLInputElement;
-      const k0Slider = document.getElementById('un-k0-slider') as HTMLInputElement;
-      const modeBtns = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
+  /* ---------- 錄音機 ---------- */
+  .machine { border-radius: 11px 11px 0 0; }
+  .machine :global(.panel) { display: grid; padding: 20px clamp(12px, 2vw, 26px) 20px; }
+  .deck { position: relative; display: grid; grid-template-columns: 218px minmax(0, 1fr) 218px; grid-template-areas: 'l eq r' 'l tape r'; gap: 6px 26px; align-items: center; margin-bottom: 14px; }
+  .reel-box { position: relative; }
+  .reel-box.l { grid-area: l; }
+  .reel-box.r { grid-area: r; }
+  .path { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .path path { fill: none; stroke: #4a2d1c; stroke-width: 4; vector-effect: non-scaling-stroke; }
+  .equation { grid-area: eq; display: grid; grid-template-columns: 1fr 190px 1fr; align-items: center; justify-items: center; gap: 14px; }
+  .equation :global(.meter) { width: 190px; }
+  .readout { display: grid; justify-items: center; gap: 5px; }
+  .readout p { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 150px; padding: 4px 12px 7px; background: #15140f; color: #ffcf6e; font-size: 34px; font-weight: 700; line-height: 1.15; box-shadow: inset 0 2.5px 0 #000, 0 1.5px 0 rgb(255 255 255 / 0.6); white-space: nowrap; }
+  .readout i { font-style: normal; font-size: 0.7em; opacity: 0.85; }
+  /* 等寬字的小數點佔一整格，太空了 */
+  .readout :global(b) { margin: 0 -0.17em 0 -0.05em; font: inherit; }
+  .readout small { font: 500 14px/1 var(--shell-sans); opacity: 0.9; }
 
-      function renderStats(s: UncertaintyStats) {
-        dxEl.textContent = s.deltaX.toFixed(3);
-        dpEl.textContent = s.deltaP.toFixed(3);
-        productEl.textContent = s.product.toFixed(3);
-        // the ħ/2 tick sits at 25%, so the bar reads "how many times the floor"
-        bar.style.width = `${Math.min(100, s.excess * 25)}%`;
-        if (s.excess < 1.02) {
-          verdictEl.textContent = '✓ 剛好落在下限 ħ/2 — 這是最小不確定態';
-          verdictEl.className = 'text-xs font-mono text-accent-green';
-        } else {
-          verdictEl.textContent = `↑ 是下限的 ${s.excess.toFixed(2)} 倍 — 這個形狀「浪費」了不確定度`;
-          verdictEl.className = 'text-xs font-mono text-accent-yellow';
-        }
-        modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === s.mode));
-      }
+  .splice { grid-area: tape; position: relative; padding: 32px 0 30px; }
+  .cutter { position: relative; height: 64px; cursor: ew-resize; touch-action: pan-y; background: #8f8a7c; box-shadow: 0 -7px 0 #c9c4b5, 0 -8.5px 0 #f3efe2, 0 7px 0 #7b7667, 0 9px 0 rgb(0 0 0 / 0.35); }
+  .cutter:focus-visible { outline: 3px solid var(--ph-guess); outline-offset: 12px; }
+  .tape { position: absolute; inset: 0; }
+  /* 刀口貼著磁帶的邊：斜剪就跟著斜，直剪是直的 */
+  .blade { position: absolute; top: -22px; bottom: -26px; width: 0; }
+  .blade.l { left: calc(50% - var(--half, 33%)); }
+  .blade.r { left: calc(50% + var(--half, 33%)); }
+  .blade i { position: absolute; inset-block: 0; width: 19px; border: 1px solid #5c6163; transform: skewX(-19.8deg); transition: transform 0.16s; }
+  .blade.l i { right: 0; background: linear-gradient(90deg, #8d9496 0 24%, #d5dadb 24% 78%, #fff 78%); }
+  .blade.r i { left: 0; background: linear-gradient(90deg, #fff 0 22%, #c2c8ca 22% 78%, #858c8e 78%); }
+  #un[data-cut='square'] .blade i { transform: none; }
+  .blade b { position: absolute; top: -13px; display: grid; place-items: center; width: 46px; height: 36px; border-radius: 6px; background: linear-gradient(rgb(255 255 255 / 0.34), transparent 36%), #d32c1a; box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.3), 0 2px 0 rgb(0 0 0 / 0.35); }
+  .blade.l b { right: -9px; }
+  .blade.r b { left: 7px; }
+  .blade b svg { width: 26px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cutter:hover .blade b, .cutter[data-held] .blade b { background-color: var(--shell-hover); }
+  .cutter:hover .blade b svg, .cutter[data-held] .blade b svg { stroke: var(--shell-hover-ink); }
+  .coax { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%) rotate(-1deg); font-size: 15px; white-space: nowrap; pointer-events: none; }
+  #un[data-touched] .coax { display: none; }
 
-      const scene = new UncertaintyScene({ canvasId: 'un-canvas', onStats: renderStats });
+  .crt { display: block; }
+  .crt :global(.bezel) { height: 158px; border-radius: 22px 22px 0 0; padding: 14px 14px 10px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.2), inset 0 0 0 3px #15140f; }
+  .crt :global(.tube) { height: 100%; border-radius: 14px 14px 4px 4px; }
+  .keyboard { position: relative; padding: 0 14px 12px; border-radius: 0 0 10px 10px; background: #1b1a15; }
+  .keyboard :global(.narrow) { display: none; }
+  .lid { position: absolute; inset: 0 14px 12px; z-index: 3; display: none; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 24 - 1.5px), rgb(38 37 31 / 0.55) 0 calc(100% / 24)) 0 0 / 100% 14px no-repeat, var(--ph-grain), linear-gradient(#e4dfd0, #c9c2ae); }
+  .lid span { position: absolute; top: 26px; transform: translateX(-50%); font-size: 15px; font-weight: 700; }
+  .lid::after { content: '每秒幾公里，往左往右都算'; position: absolute; inset: auto 0 12px; font: 500 13px/1 var(--shell-sans); letter-spacing: 0.08em; text-align: center; }
+  #un[data-electron] .lid { display: block; animation: lid 0.28s steps(7); }
+  @keyframes lid { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
-      modeBtns.forEach((btn) => {
-        btn.addEventListener('click', () => scene.setMode(btn.dataset.mode as PacketMode));
-      });
-      widthSlider.addEventListener('input', () => {
-        widthEl.textContent = Number(widthSlider.value).toFixed(2);
-        scene.setWidth(Number(widthSlider.value));
-      });
-      k0Slider.addEventListener('input', () => {
-        k0El.textContent = Number(k0Slider.value).toFixed(1);
-        scene.setK0(Number(k0Slider.value));
-      });
+  /* ---------- 抽屜 ---------- */
+  .drawer { border-radius: 0 0 7px 7px; }
+  .drawer :global(.panel) { padding-top: 24px; }
+  .bench { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 34px; align-items: start; }
+  .cuts { display: grid; gap: 14px; justify-items: start; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .cuts .row { flex-wrap: nowrap; gap: 4px; }
+  .cuts .row :global(.ph-key) { padding-inline: 13px; font-size: 15px; white-space: nowrap; }
+  .why { display: none; min-height: 3.3em; font-size: 15px; line-height: 1.65; }
+  #un[data-cut='slant'] .why.slant, #un[data-cut='square'] .why.square, #un[data-cut='double'] .why.double { display: block; }
 
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  .exam { display: grid; grid-template-columns: minmax(0, 1fr) 214px; gap: 12px 26px; align-items: start; }
+  .ladder { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(100%, 430px); padding: 26px 6px 6px; border-radius: 4px; background: var(--ph-well); box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.3), inset 2px 0 0 rgb(0 0 0 / 0.14), 0 1.5px 0 rgb(255 255 255 / 0.6); }
+  .exam :global(.stake) { width: 100%; }
+  .ladder button { position: relative; display: grid; justify-items: center; gap: 5px; min-height: 52px; padding: 5px 0; border: 0; border-radius: 4px; background: none; font-size: 14px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .ladder button:hover:not(:disabled) { background: var(--shell-hover); }
+  .ladder button i { width: 20px; height: 20px; border: 3px solid #f3efe2; border-radius: 50%; background: #3c392f; box-shadow: 0 0 0 1.5px #55513f; }
+  .ladder [data-state='pass'] i { background: #35d67c; box-shadow: 0 0 0 1.5px #55513f, 0 0 9px 1px #35d67c; }
+  .ladder [data-state='now'] i { background: #ffe9b8; animation: now 0.7s steps(2) infinite; }
+  .ladder [data-half] i { background: linear-gradient(90deg, #35d67c 50%, #ffe9b8 50%); }
+  .ladder [data-state='fail'] i { background: #d32c1a; }
+  @keyframes now { 50% { background: #6d6753; } }
+  /* 押注的旗子 */
+  .ladder [data-flag]::before { content: ''; position: absolute; left: 50%; top: -22px; width: 2.5px; height: 27px; background: #26251f; }
+  .ladder [data-flag]::after { content: ''; position: absolute; left: calc(50% + 2px); top: -22px; border: solid transparent; border-width: 6.5px 0 6.5px 17px; border-left-color: #f08a00; }
+  .unit { position: absolute; left: 8px; top: 5px; font-size: 12.5px; }
+  .pad { display: grid; gap: 7px; justify-items: stretch; }
+  .window { height: 58px; margin-bottom: 3px; background: #04130e; box-shadow: 0 0 0 4px #1f1e18, 0 5.5px 0 rgb(255 255 255 / 0.5); }
+  .pad :global(.ph-key) { min-height: 50px; }
+  #un[data-testing] .pad :global(.ph-key:not(:disabled)) { --face: #ffd35a; --side: #a87c14; }
+  .again, .unmute { min-height: 44px; border: 0; background: none; font-size: 15px; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
+  .again:disabled { opacity: 0.62; text-decoration: none; }
+  .again:hover:not(:disabled), .unmute:hover { background: var(--shell-hover); }
+  .unmute[hidden] { display: none; }
+  .lives { display: flex; justify-content: center; gap: 9px; }
+  .lives i { width: 15px; height: 15px; border-radius: 50%; background: #ff4a30; box-shadow: 0 0 0 3px #26251f, 0 0 8px 2px rgb(255 74 48 / 0.6); }
+  .lives i[data-lost] { background: #4b1912; box-shadow: 0 0 0 3px #26251f; }
+  .extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+  .extras :global(.ph-toggle) { grid-auto-flow: column; align-items: center; gap: 12px; }
+  /* 撥桿躺下來：左邊用聽的，右邊用看的 */
+  .extras :global(.ph-toggle button) { grid-auto-flow: column; align-items: center; min-height: 44px; }
+  .extras :global(.ph-toggle button > span:first-child) { order: 3; }
+  .extras :global(.ph-toggle button > span:last-child) { order: 1; }
+  .extras :global(.ph-toggle svg) { order: 2; margin: 0 14px; transform: rotate(90deg); }
+
+  #un[data-electron] .exam { display: none; }
+  #un[data-electron] .lab { display: grid; gap: 12px; justify-items: start; font-size: 16px; }
+  .lab-ask { font-size: 20px; }
+  #un-last { min-width: 15em; font-size: 15px; }
+  .moral { max-width: 40em; padding: 12px 16px; background: linear-gradient(rgb(0 0 0 / 0.22), transparent 7px), var(--ph-paper); }
+
+  /* ---------- 銘牌 ---------- */
+  .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px 30px; align-items: end; text-align: center; }
+  .pair h2, .myths h2 { font-size: 17px; }
+  .pair .tex { padding: 10px 0; font-size: 1.25em; }
+  .bridge .tex { font-size: 1em; }
+  .pair p { font-size: 15px; }
+  .fine { font-size: 15px; }
+  .myths dl { display: grid; margin-top: 10px; }
+  .myths dt { padding-top: 14px; border-top: 1.5px solid var(--ph-putty-lo); font-size: 19px; font-weight: 700; }
+  .myths dd { max-width: 46em; padding: 4px 0 16px; }
+
+  @media (max-width: 1080px) {
+    .deck { grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 6px 16px; }
+    .reel-box { align-self: end; margin-bottom: 34px; }
+    .equation { grid-template-columns: 1fr 1fr; }
+    .equation :global(.meter) { grid-column: 1 / -1; grid-row: 1; width: 170px; }
+    .readout p { min-width: 120px; font-size: 26px; }
+    .bench { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 720px) {
+    #un { margin-inline: calc(var(--shell-pad) * -1 + 4px); }
+    .machine :global(.panel) { padding: 14px 8px 12px; }
+    .deck { grid-template-columns: 92px minmax(0, 1fr) 92px; grid-template-areas: 'l meter r' 'eq eq eq' 'tape tape tape'; gap: 8px 10px; margin-bottom: 8px; }
+    .path { display: none; }
+    .reel-box { margin: 0; }
+    .equation { display: contents; }
+    .equation :global(.meter) { grid-area: meter; width: 100%; }
+    .readout { grid-row: 2; }
+    .readout:first-child { grid-column: 1 / 3; justify-self: start; }
+    .readout:last-child { grid-column: 2 / 4; justify-self: end; }
+    .readout p { min-width: 0; padding-inline: 9px; font-size: 25px; }
+    .splice { padding: 38px 0 26px; }
+    .cutter { height: 56px; }
+    .blade { top: -24px; bottom: -26px; }
+    .crt :global(.bezel) { height: 142px; padding: 8px 6px 6px; border-radius: 14px 14px 0 0; }
+    .keyboard { padding: 0 6px 8px; }
+    .lid { inset: 0 6px 8px; }
+    .keyboard :global(.wide) { display: none; }
+    .keyboard :global(.narrow) { display: block; }
+    .keyboard :global(.piano) { height: 88px; }
+    .drawer :global(.panel) { padding: 22px 12px; }
+    .bench { gap: 26px; }
+    .exam { grid-template-columns: minmax(0, 1fr); }
+    .pad { grid-template-columns: 1fr 1fr; }
+    .window { grid-column: 1 / -1; height: 74px; margin-bottom: 6px; }
+    .lives { align-items: center; }
+    .lab-ask { font-size: 17px; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .myths dt { font-size: 17px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ladder i, .lid { animation: none !important; } }
+</style>
+
+<script>
+  import { deck } from '@/lib/physics/lessons/uncertainty/deck';
+  deck();
+</script>
