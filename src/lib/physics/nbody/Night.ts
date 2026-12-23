@@ -81,6 +81,8 @@ export class Night {
     readonly target: Target,
     readonly copies: number,
     readonly tape: Tape = emptyTape(),
+    /** 先跑幾格。一百個宇宙一次跑完會卡一下，可以給 0，之後自己分幾次呼叫 warm() */
+    ahead = target.preroll,
   ) {
     const bodies = target.bodies();
     this.universes = Array.from({ length: copies }, (_, i) => {
@@ -105,7 +107,13 @@ export class Night {
       before: new Float64Array(pairs).fill(Infinity),
       now: new Float64Array(pairs).fill(Infinity),
     }));
-    while (this.tick < target.preroll) this.advance();
+    this.warm(ahead);
+  }
+
+  /** 開場前那一段再跑幾格 */
+  warm(ticks: number): void {
+    const goal = Math.min(this.tick + ticks, this.target.preroll);
+    while (this.tick < goal) this.advance();
   }
 
   get count(): number {

@@ -106,7 +106,7 @@ export function mountStage(root: HTMLElement): void {
 
   // ── 換場 ──
 
-  let turn: { kind: 'rewind' | 'fade'; at: number; seconds: number; from: number; to: number; next: Scene } | null = null;
+  let turn: { kind: 'rewind' | 'fade'; at: number; seconds: number; from: number; to: number; next: Scene; night: Night } | null = null;
   let slow = 1;
   let splitSeen = false;
   let revealed = false;
@@ -122,6 +122,7 @@ export function mountStage(root: HTMLElement): void {
       from: head,
       to: Math.max(to.target.preroll, night.oldest),
       next: to,
+      night: new Night(to.target, to.copies, to.tape, 0),
     };
     aiming = null;
     mass = 0;
@@ -133,10 +134,11 @@ export function mountStage(root: HTMLElement): void {
   let kept: Run | null = null;
   const presentable = () => scene.act === 'live' && night.copies === 2 && night.splitTick >= 0 && seconds(night.splitTick) > 2;
 
-  const open = (next: Scene) => {
+  const open = (next: Scene, ready: Night) => {
     if (presentable()) kept = runOf(night, touched());
     scene = next;
-    night = new Night(next.target, next.copies, next.tape);
+    night = ready;
+    night.warm(Infinity);
     painter.load(night);
     head = night.tick;
     splitSeen = false;
@@ -250,6 +252,7 @@ export function mountStage(root: HTMLElement): void {
   const buildStrip = () => {
     const on = night.copies > 2;
     strip.classList.toggle('on', on);
+    root.style.setProperty('--rows', String(on ? night.count : 3));
     strip.setAttribute('aria-hidden', String(!on));
     shown = '';
     if (!on) return;
@@ -404,13 +407,15 @@ export function mountStage(root: HTMLElement): void {
     if (turn) {
       turn.at += dt / turn.seconds;
       const t = Math.min(1, turn.at);
+      // 倒帶的時候順便把下一場的開場跑好，切過去才不會卡
+      turn.night.warm(Math.ceil((turn.next.target.preroll * dt * 1.4) / turn.seconds));
       if (turn.kind === 'rewind') head = lerp(turn.from, turn.to, ease.inOutCubic(t));
       else light *= 1 - ease.inOutCubic(t) * 0.96;
       if (t >= 1) {
-        const { next } = turn;
+        const { next, night: ready } = turn;
         const faded = turn.kind === 'fade';
         turn = null;
-        open(next);
+        open(next, ready);
         if (faded) {
           time = 0;
           light = 0;
@@ -716,7 +721,7 @@ export function mountStage(root: HTMLElement): void {
     painter.load(night);
   });
   layout();
-  open(scene);
+  open(scene, night);
   loop.start();
   const figure = document.querySelector<HTMLElement>('#record');
   if (figure) followRecord(figure, () => (presentable() ? runOf(night, touched()) : kept));
