@@ -4,6 +4,7 @@
  *   finish('fresnel');                       // 文字用 story.ts 的 solved
  *   finish('fresnel', '桿子拔到 8 公尺就過了。');   // 或自己講一句，會接在前面
  * RfLayout 已經放好要用的面板。重複呼叫沒關係，布條會再甩一次。
+ * 直排時面板疊在地圖下緣，接著玩（或按叉叉）就收到只剩下一課的門。
  */
 import { reducedMotion } from '@/lib/kit/juice';
 import { sound } from '@/lib/kit/sound';
@@ -12,30 +13,43 @@ import { drawRibbon, RIBBON_COLORS } from '@/lib/rf/map/ribbon';
 import { lessonOf, LESSONS, type LessonSlug } from '@/lib/rf/map/story';
 import { trek } from '@/lib/rf/map/trek';
 
+/** 看得到布條的最短時間：連按發話鍵的人，面板不要一出來就收掉 */
+const LINGER = 1500;
+let untie: (() => void) | undefined;
+
 export function finish(slug: LessonSlug, line = ''): void {
   trek.finish(slug);
   const box = document.querySelector<HTMLElement>('#rf-finish');
   if (!box) return;
   const lesson = lessonOf(slug);
   box.querySelector('.line')!.textContent = [line, lesson.solved].filter(Boolean).join('');
-  if (box.hidden) holdMap(box.closest<HTMLElement>('.rf-stage'));
+  const first = box.hidden;
   box.hidden = false;
-  tie(box.querySelector('canvas')!, slug);
+  untie?.();
+  untie = tie(box.querySelector('canvas')!, slug);
+  if (!first) return;
+  tuckable(box);
   box.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-/** 直排時布條插在地圖和儀器中間。地圖停在原來的高度，不要為了讓位縮水；轉了方向才重算 */
-function holdMap(stage: HTMLElement | null) {
-  const map = stage?.querySelector('.rf-map');
-  if (!stage || !map) return;
-  stage.style.setProperty('--rf-map', `${map.clientHeight}px`);
-  const wide = innerWidth;
-  const free = () => {
-    if (innerWidth === wide) return;
-    stage.style.removeProperty('--rf-map');
-    removeEventListener('resize', free);
+/** 收起來的樣子只有直排才有（RfLayout 的 .is-tucked），攤開時面板不擋路，掛著這個 class 也沒差 */
+function tuckable(box: HTMLElement) {
+  const shown = performance.now();
+  const abort = new AbortController();
+  const tuck = () => {
+    box.classList.add('is-tucked');
+    abort.abort();
   };
-  addEventListener('resize', free);
+  box.querySelector('.tuck')!.addEventListener('click', () => {
+    tuck();
+    // 叉叉不見了，焦點交給留下來的那顆
+    box.querySelector<HTMLElement>('.rf-key')!.focus({ preventScroll: true });
+  }, { signal: abort.signal });
+  // 捲頁滑過地圖不算接著玩，要碰到控制項才算
+  box.closest('.rf-stage')?.addEventListener('pointerdown', (e) => {
+    const target = e.target as Element;
+    if (!box.contains(target) && target.closest('button, a, [role=slider], input, select') && performance.now() - shown > LINGER) tuck();
+  }, { signal: abort.signal });
 }
 
 /** 在一張 canvas 上綁布條並一直飄；離開畫面就停 */
@@ -55,6 +69,11 @@ export function tie(canvas: HTMLCanvasElement, slug: LessonSlug, { fly = true } 
   const draw = (now: number) => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+    if (!w) {
+      // 收起來了，等再看得到
+      raf = seen ? requestAnimationFrame(draw) : 0;
+      return;
+    }
     const ratio = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(w * ratio)) {
       canvas.width = Math.round(w * ratio);
