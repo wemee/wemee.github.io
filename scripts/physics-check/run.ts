@@ -28,11 +28,11 @@ installDomStub();
 import { IsingScene, T_CRITICAL } from '@/lib/physics/IsingScene';
 import { TunnelingScene } from '@/lib/physics/TunnelingScene';
 import { UncertaintyScene } from '@/lib/physics/UncertaintyScene';
-import { BellScene, TSIRELSON_BOUND } from '@/lib/physics/BellScene';
 import { DoubleSlitScene } from '@/lib/physics/DoubleSlitScene';
-import { CoupledOscillatorScene } from '@/lib/physics/CoupledOscillatorScene';
-import { ResonanceScene } from '@/lib/physics/ResonanceScene';
 import { fft, ifft, fftFreqs } from '@/lib/physics/fft';
+import { createRng } from '@/lib/kit/rng';
+import { Coupled, handover, omegas, turned, type Params, type Pair } from '@/lib/physics/lessons/coupled-oscillator';
+import { allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, toS, type Angles, type Player } from '@/lib/physics/lessons/bell';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -59,41 +59,54 @@ function check(label: string, ok: boolean, detail: string) {
 
 // ─────────────────────────────── Coupled oscillator
 {
-  const s: any = new CoupledOscillatorScene({ canvasId: 'x' });
-  s.setK(1.6); s.setKc(0.45); s.setMass(1);
-  check('ω₁ = √(k/m)', Math.abs(s.omega1 - Math.sqrt(1.6)) < 1e-12, `${f(s.omega1)}`);
-  check('ω₂ = √((k+2k_c)/m)', Math.abs(s.omega2 - Math.sqrt(2.5)) < 1e-12, `${f(s.omega2)}`);
+  const p = (kc: number, k = 1.6, m = 1): Params => ({ k, kc, m });
+  const from = (x: Pair, params: Params) => { const c = new Coupled(params); c.x = [...x]; return c; };
+  const [w1, w2] = omegas(p(0.45));
+  check('ω₁ = √(k/m)', Math.abs(w1 - Math.sqrt(1.6)) < 1e-12, `${f(w1)}`);
+  check('ω₂ = √((k+2k_c)/m)', Math.abs(w2 - Math.sqrt(2.5)) < 1e-12, `${f(w2)}`);
+  check('k_c does not change ω₁', omegas(p(2))[0] === w1, `ω₁ ${f(w1)} → ${f(omegas(p(2))[0])}`);
 
-  s.setPreset('in-phase');
-  const inPhase = s.modeEnergies();
-  check('in-phase preset excites only mode 1', inPhase.e2 < 1e-24, `E₂ = ${inPhase.e2.toExponential(1)}`);
-  const w1Before = s.omega1;
-  s.setKc(2);
-  check('k_c does not change ω₁', Math.abs(s.omega1 - w1Before) < 1e-12, `ω₁ ${f(w1Before)} → ${f(s.omega1)}`);
+  const e2 = from([0.7, 0.7], p(0.45)).modeEnergy()[1];
+  check('in-phase pull excites only mode 1', e2 < 1e-24, `E₂ = ${e2.toExponential(1)}`);
+  const e1 = from([0.7, -0.7], p(0.45)).modeEnergy()[0];
+  check('anti-phase pull excites only mode 2', e1 < 1e-24, `E₁ = ${e1.toExponential(1)}`);
 
-  s.setKc(0.45);
-  s.setPreset('anti-phase');
-  check('anti-phase preset excites only mode 2', s.modeEnergies().e1 < 1e-24, `E₁ = ${s.modeEnergies().e1.toExponential(1)}`);
-
-  // total energy must be conserved along the exact solution
-  s.setPreset('push-one');
-  const modes = s.modeEnergies();
-  const modeTotal = modes.e1 + modes.e2;
+  // total energy, and each mode's own share of it, must be conserved along the exact solution
+  const one = from([0.9, 0], p(0.45));
+  const start = one.modeEnergy();
   let worst = 0;
-  for (let t = 0; t <= 40; t += 0.37) {
-    const loc = s.localEnergies(t);
-    worst = Math.max(worst, Math.abs(loc.e1 + loc.e2 - modeTotal));
+  let minShare = 1;
+  for (let n = 0; n < 1200; n++) {
+    one.step(0.05);
+    const local = one.energy();
+    const modes = one.modeEnergy();
+    worst = Math.max(worst, Math.abs(local[0] + local[1] - start[0] - start[1]), Math.abs(modes[0] - start[0]), Math.abs(modes[1] - start[1]));
+    minShare = Math.min(minShare, 1 - one.share);
   }
   check('Σ local energy = Σ mode energy ∀t', worst < 1e-12, `max drift = ${worst.toExponential(2)}`);
-
-  // in a beat, energy really does leave mass 1 almost completely
-  let minShare = 1;
-  for (let t = 0; t <= 60; t += 0.05) {
-    const loc = s.localEnergies(t);
-    minShare = Math.min(minShare, loc.e1 / (loc.e1 + loc.e2));
-  }
   check('beat drains mass 1 below 10% of the energy', minShare < 0.1, `min share = ${f(minShare, 3)}`);
-  s.destroy();
+
+  // the page prints a red line at π/Δω and says "全部": with a weak spring it really is all of it
+  const weak = p(0.02);
+  const c = from([1, 0], weak);
+  c.step(handover(weak));
+  check('weak spring: energy fully swaps after π/Δω', c.share > 0.999, `t = ${f(handover(weak), 1)}, share moved = ${f(c.share, 5)}`);
+  let early = from([1, 0], weak), peakAt = 0, peak = 0;
+  for (let t = 0; t < 1.5 * handover(weak); t += 0.05) { early.step(0.05); if (early.share > peak) { peak = early.share; peakAt = t + 0.05; } }
+  check('…and not before or after', Math.abs(peakAt / handover(weak) - 1) < 0.03, `peak at ${f(peakAt / handover(weak), 3)} × π/Δω`);
+
+  // rotating the record by 45° separates the modes whatever the pull and the spring: each pen then draws one pure cosine
+  let off = 0;
+  for (const [x, params] of [[[0.95, -0.3], p(0.45)], [[0.2, 0.8], p(1.7, 0.9, 2)]] as [Pair, Params][]) {
+    const q0 = turned(x, Math.PI / 4);
+    const w = omegas(params);
+    const body = from(x, params);
+    for (let n = 1; n <= 400; n++) {
+      body.step(0.1);
+      turned(body.x, Math.PI / 4).forEach((q, i) => (off = Math.max(off, Math.abs(q - q0[i] * Math.cos(w[i] * n * 0.1)))));
+    }
+  }
+  check('a 45° turn leaves two pure cosines', off < 1e-10, `max deviation = ${off.toExponential(1)}`);
 }
 
 // ─────────────────────────────── Uncertainty
@@ -149,26 +162,34 @@ function check(label: string, ok: boolean, detail: string) {
 
 // ─────────────────────────────── Bell / CHSH
 {
-  const s: any = new BellScene({ canvasId: 'x' });
-  s.setMode('quantum'); s.run(300000);
-  const sq = s.currentS();
-  check('quantum S → 2√2', Math.abs(sq - TSIRELSON_BOUND) < 0.02, `S = ${f(sq, 3)} ± ${f(s.sigmaS(), 3)} (target ${f(TSIRELSON_BOUND, 3)})`);
-  check('quantum S exceeds the classical bound by >5σ', sq - 2 > 5 * s.sigmaS(), `(S−2)/σ = ${f((sq - 2) / s.sigmaS(), 1)}`);
+  const rng = createRng(0x1f123bb5);
+  const play = (player: Player) => {
+    const e = new Exam(player, rng, 75_000).finish();
+    // S sums four correlations, each estimated from its own quarter of the rounds
+    const sigma = Math.sqrt(e.rates.reduce<number>((v, r) => v + (4 * r! * (1 - r!)) / 75_000, 0));
+    return { S: toS(e.rate), sigma, e };
+  };
+  const scores = allSheets().map((s) => mean(grade(s).map(Number)));
+  check('16 cheat sheets: best is exactly 3/4', Math.max(...scores) === 0.75 && scores.filter((s) => s === 0.75).length === 8, `8 × ${Math.max(...scores)}, 8 × ${Math.min(...scores)}`);
 
-  s.setMode('hidden'); s.run(300000);
-  const sh = s.currentS();
-  check('local hidden-variable model stays ≤ 2', sh <= 2 + 4 * s.sigmaS(), `S = ${f(sh, 3)} ± ${f(s.sigmaS(), 3)}`);
+  const q = play({ kind: 'photon', angles: BEST });
+  check('quantum S → 2√2', Math.abs(q.S - 2 * Math.SQRT2) < 0.02, `S = ${f(q.S, 3)} ± ${f(q.sigma, 3)} (target 2.828), wins ${f(q.e.rate * 100, 1)}%`);
+  check('quantum S exceeds the classical bound by >5σ', q.S - 2 > 5 * q.sigma, `(S−2)/σ = ${f((q.S - 2) / q.sigma, 1)}`);
+  check('one side alone is a coin flip', q.e.circles.every((n) => Math.abs(n / q.e.total - 0.5) < 0.005), q.e.circles.map((n) => f(n / q.e.total)).join(', '));
 
-  s.setMode('best'); s.run(300000);
-  const sb = s.currentS();
-  check('optimal classical strategy saturates at 2', Math.abs(sb - 2) < 1e-9, `S = ${f(sb, 6)}`);
+  const h = play({ kind: 'hidden', angles: BEST });
+  check('local hidden-variable model stays ≤ 2', h.S <= 2 + 4 * h.sigma, `S = ${f(h.S, 3)} ± ${f(h.sigma, 3)}`);
+  const best = play({ kind: 'sheet', sheet: { a: [0, 0], b: [0, 0] } });
+  check('optimal classical strategy saturates at 2', Math.abs(best.S - 2) < 1e-9, `S = ${f(best.S, 6)}`);
 
-  // Bob's two settings coinciding kills the first two terms → S = √2 < 2.
-  // (Moving b to 0° instead is NOT enough: that still predicts 2.414.)
-  s.setMode('quantum');
-  s.setAngle('b2', 22.5); s.run(200000);
-  check('coinciding Bob settings hide the violation', s.currentS() < 2, `S = ${f(s.currentS(), 3)} (predicted √2 = 1.414)`);
-  s.destroy();
+  // Bob using one angle for both lamps leaves S = 2·cos 45° = √2 < 2
+  const same: Angles = { a: [0, 45], b: [22.5, 22.5] };
+  const c = play({ kind: 'photon', angles: same });
+  check('coinciding Bob settings hide the violation', c.S < 2 && Math.abs(toS(mean(chances(same))) - Math.SQRT2) < 1e-12, `S = ${f(c.S, 3)} (predicted √2 = 1.414)`);
+
+  let top = 0;
+  for (let a = -90; a < 90; a += 7.5) for (let b = -90; b < 90; b += 7.5) for (let d = -90; d < 90; d += 7.5) top = Math.max(top, mean(chances({ a: [0, a], b: [b, d] })));
+  check('no angles beat 85.4%', Math.abs(top - QUANTUM_LIMIT) < 1e-12, `best over the grid = ${f(top * 100, 2)}%`);
 }
 
 // ─────────────────────────────── Double slit
@@ -284,43 +305,11 @@ ok('DoubleSlitScene.draw empty and loaded, both modes', () => {
   s.destroy();
 });
 
-ok('BellScene.draw empty and after a long run', () => {
-  const s: any = new BellScene({ canvasId: 'x' });
-  s.draw(); s.run(50000); s.draw();
-  s.setMode('hidden'); s.run(50000); s.draw();
-  s.setAngle('a1', 90); s.run(1000); s.draw();
-  s.destroy();
-});
-
-ok('CoupledOscillatorScene.draw at k_c = 0 and t large', () => {
-  const s: any = new CoupledOscillatorScene({ canvasId: 'x' });
-  s.setKc(0); s.draw();
-  s.setPreset('in-phase'); s.t = 500; s.draw();
-  s.setKc(2); s.setMass(0.4); s.setK(4); s.draw();
-  s.destroy();
-});
-
-ok('ResonanceScene.draw at low damping near resonance', () => {
-  const s: any = new ResonanceScene({ canvasId: 'x' });
-  s.setDamping(0.01); s.setDriveFrequency(1);
-  for (let i = 0; i < 2000; i++) s.step();
-  s.draw();
-  s.setDriveFrequency(0.05); s.draw();
-  s.setDriveFrequency(2.5); s.draw();
-  s.destroy();
-});
-
-
-
-
 const SCENE_FACTORIES: [string, () => any][] = [
-  ['ResonanceScene', () => new ResonanceScene({ canvasId: 'x' })],
-  ['CoupledOscillatorScene', () => new CoupledOscillatorScene({ canvasId: 'x' })],
   ['IsingScene', () => new IsingScene({ canvasId: 'x', chartCanvasId: 'y' })],
   ['UncertaintyScene', () => new UncertaintyScene({ canvasId: 'x' })],
   ['DoubleSlitScene', () => new DoubleSlitScene({ canvasId: 'x' })],
   ['TunnelingScene', () => new TunnelingScene({ canvasId: 'x' })],
-  ['BellScene', () => new BellScene({ canvasId: 'x' })],
 ];
 
 // A collapsed canvas (display:none, a mid-flight viewport resize, a full-page
