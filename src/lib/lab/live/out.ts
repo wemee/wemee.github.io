@@ -27,7 +27,7 @@ export interface Stage {
   draw(): void;
   /** 在圖上直接拖。start 回傳 false 就是沒抓到，手機照常捲頁 */
   drag(options: Omit<DragOptions, 'point'>): void;
-  /** 滑鼠移過去；離開時收到 null。觸控的點一下也會收到 */
+  /** 滑鼠移過去；離開時收到 null。觸控的點一下也會收到，放開 1 秒後收到 null */
   hover(fn: (p: Point | null) => void): void;
   tap(fn: (p: Point) => void): void;
 }
@@ -170,9 +170,21 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
           signal.addEventListener('abort', off);
         },
         hover(fn) {
-          view.canvas.addEventListener('pointermove', (e) => (fn(view.point(e)), wake()), { signal });
-          view.canvas.addEventListener('pointerdown', (e) => (fn(view.point(e)), wake()), { signal });
-          view.canvas.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && (fn(null), wake()), { signal });
+          let timer = 0;
+          const at = (p: Point | null) => (clearTimeout(timer), fn(p), wake());
+          for (const type of ['pointermove', 'pointerdown'] as const) view.canvas.addEventListener(type, (e) => at(view.point(e)), { signal });
+          // 手指放開後留一下，讓人看清楚點到誰；其實是要捲頁就馬上收
+          view.canvas.addEventListener('pointercancel', () => at(null), { signal });
+          view.canvas.addEventListener(
+            'pointerleave',
+            (e) => {
+              if (e.pointerType === 'mouse') return at(null);
+              clearTimeout(timer);
+              timer = window.setTimeout(at, 1000, null);
+            },
+            { signal },
+          );
+          signal.addEventListener('abort', () => clearTimeout(timer));
         },
         tap(fn) {
           view.canvas.addEventListener('click', (e) => (fn(view.point(e)), wake()), { signal });

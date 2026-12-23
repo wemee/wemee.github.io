@@ -40,7 +40,9 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     el?.addEventListener(type, fn, { signal });
 
   let values = defaults(params) as Record<string, any>;
-  let changed = new Set<string>(Object.keys(params));
+  const changed = new Set<string>(Object.keys(params));
+  /** 剛按了復原，還沒再碰：那句話要回到邀請，不能拿「值變回來了」當成發現 */
+  let restored = false;
   let raf = 0;
   let turn = 0;
 
@@ -55,7 +57,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     values: () => values,
     set: (name, value) => put(name, value, true),
     light: (name) => $$('[data-slot]').forEach((el) => el.toggleAttribute('data-lit', el.dataset.slot === name)),
-    touched: () => 'touched' in root.dataset,
+    touched: () => 'touched' in root.dataset && !restored,
     thumb: !!options.thumb,
     signal,
   });
@@ -142,7 +144,10 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     if (next === values[name]) return false;
     values = { ...values, [name]: next };
     changed.add(name);
-    if (byUser) root.dataset.touched = '';
+    if (byUser) {
+      root.dataset.touched = '';
+      restored = false;
+    }
     print();
     schedule();
     if (byUser) {
@@ -469,8 +474,9 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
   }
 
   const reset = () => {
+    for (const [k, p] of Object.entries(params)) if (values[k] !== p.value) changed.add(k);
     values = defaults(params) as Record<string, any>;
-    Object.keys(params).forEach((k) => changed.add(k));
+    restored = true;
     print();
     schedule();
   };
@@ -575,6 +581,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     // 一碰就換手：值停在示範到的地方，從那裡接著拖
     const takeOver = () => {
       stop();
+      restored = false;
       if ('touched' in root.dataset) return;
       root.dataset.touched = '';
       print();

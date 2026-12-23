@@ -22,6 +22,8 @@ export function cellBox(rows: number, cols: number, k: number, sub = SUB): Box {
 export interface View {
   /** 英吋，正在滑向目標 */
   fig: { w: number; h: number };
+  /** 切成幾列，也是用滑的。列越多，紙至少要越高 */
+  rows: number;
   /** 每一格現在的位置（比例） */
   boxes: Box[];
   plotAt: number;
@@ -32,10 +34,14 @@ export interface View {
 }
 
 /** 紙在工作檯上的位置。scale 是一英吋幾 px，pt 是 10pt 的字印多大：照比例算在手機上只剩 5px，所以有下限 */
-export function paper(w: number, h: number, fig: { w: number; h: number }) {
+export function paper(w: number, h: number, { fig, rows }: Pick<View, 'fig' | 'rows'>) {
   // 手機上 9 英吋就佔滿寬度，再寬就整張縮小，跟 notebook 在手機上一樣
   const scale = w >= 720 ? Math.min((w - 8) / 12, (h - 34) / 5) : Math.min((w - 8) / Math.max(9, fig.w), (h - 34) / 5);
-  return { scale, x: 0, y: 0, w: fig.w * scale, h: fig.h * scale, pt: Math.max(10, (10 * scale) / 72) };
+  const pt = Math.max(10, (10 * scale) / 72);
+  // 字有下限，紙就不能無限扁：上下邊界 5.6 個字高，每一格 1.6，列距是格子的 1.2 倍（margins 的上限）。
+  // 到了下限還是讓它隨英吋數長一點，不然拖紙的高度會像壞掉
+  const least = pt * (5.6 + 1.6 * (rows + 1.2 * (rows - 1))) + (fig.h - 2.5) * scale * 0.4;
+  return { scale, x: 0, y: 0, w: fig.w * scale, h: Math.max(fig.h * scale, least), pt };
 }
 
 /** 字放大了，邊界和列距也要跟著讓，標題才不會壓到上一排的框 */
@@ -86,7 +92,7 @@ const TICKS = {
  * 空的格子一起換，免得有的三個數字、有的兩個。
  */
 export function arrange(w: number, h: number, v: View, measure: Measure) {
-  const p = paper(w, h, v.fig);
+  const p = paper(w, h, v);
   const { pt } = p;
   const frames = v.boxes.map(([bx, by, bw, bh]) => [p.x + bx * p.w, p.y + by * p.h, bw * p.w, bh * p.h].map(Math.round) as unknown as Box);
   const put = (text: string, size: number, y: number, at: number, align: number): Word => {
@@ -250,13 +256,14 @@ export default defineCell({
     { set: 'rows', to: 2, ms: 500, hold: 500 },
     { set: 'i', to: 4, ms: 1300, hold: 1200 },
   ],
-  note: '圖是瀏覽器照 matplotlib 的預設邊界重畫的，字放大了一點，列距也跟著多讓一點。真的 matplotlib 切成兩列以上，標題會壓到上一排的刻度；這裡會撞到的刻度就不印。怎麼讓它自己讓開，是第 04 課的事。',
+  note: '圖是瀏覽器照 matplotlib 的預設邊界重畫的，字放大了一點，列距也跟著多讓一點。手機上切三列時，紙也會撐高一點才放得下。真的 matplotlib 切成兩列以上，標題會壓到上一排的刻度；這裡會撞到的刻度就不印。怎麼讓它自己讓開，是第 04 課的事。',
   leaves: '格子會切了。可是格子裡那條線，怎麼讓它好看一點？',
 
   run(out) {
     const n = out.values.rows * out.values.cols;
     const view: View = {
       fig: { w: 9, h: 3.5 },
+      rows: out.values.rows,
       boxes: Array.from({ length: n }, (_, k) => cellBox(out.values.rows, out.values.cols, k)),
       plotAt: 0,
       titleAt: 0,
@@ -275,7 +282,7 @@ export default defineCell({
       (ctx, w, h) => {
         // 目錄裡的縮圖：紙放大置中，不然右邊空一塊
         if (out.thumb) {
-          const at = paper(w, h, view.fig);
+          const at = paper(w, h, view);
           const k = Math.min(w / at.w, h / at.h) * 0.94;
           ctx.translate((w - at.w * k) / 2 - at.x * k, (h - at.h * k) / 2 - at.y * k);
           ctx.scale(k, k);
@@ -294,7 +301,8 @@ export default defineCell({
       };
       view.fig.w = go(view.fig.w, w);
       view.fig.h = go(view.fig.h, h);
-      const sub = margins(paper(stage.width, stage.height, { w, h }), rows);
+      view.rows = go(view.rows, rows);
+      const sub = margins(paper(stage.width, stage.height, { fig: { w, h }, rows }), rows);
       view.boxes.forEach((box, i) => {
         const to = cellBox(rows, cols, i, sub);
         for (let c = 0; c < 4; c++) box[c] = go(box[c], to[c]);
@@ -303,14 +311,14 @@ export default defineCell({
     });
 
     const cellAt = (p: { x: number; y: number }) => {
-      const at = paper(stage.width, stage.height, view.fig);
+      const at = paper(stage.width, stage.height, view);
       const u = (p.x - at.x) / at.w;
       const v = (p.y - at.y) / at.h;
       const k = view.boxes.findIndex(([x, y, w, h]) => u >= x && u <= x + w && v >= y && v <= y + h);
       return k < 0 ? null : k;
     };
     const onCorner = (p: { x: number; y: number }) => {
-      const at = paper(stage.width, stage.height, view.fig);
+      const at = paper(stage.width, stage.height, view);
       return Math.hypot(p.x - at.x - at.w, p.y - at.y - at.h) < 30;
     };
     let from = { w: 0, h: 0 };
@@ -320,7 +328,7 @@ export default defineCell({
         return onCorner(p);
       },
       move: (p) => {
-        const { scale } = paper(stage.width, stage.height, view.fig);
+        const { scale } = paper(stage.width, stage.height, view);
         out.set('w', from.w + (p.x - p.startX) / scale);
         out.set('h', from.h + (p.y - p.startY) / scale);
       },
