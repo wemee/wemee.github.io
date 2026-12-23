@@ -51,7 +51,7 @@ export function layout(w: number, h: number) {
   if (wide) {
     const size = Math.min(h - 26, (w - 28) / 2);
     const cell = (size - 10) / 2;
-    return { wide, size, x: (w - size * 2 - 28) / 2, four: [0, 1, 2, 3].map((i) => ({ x: (w - size * 2 - 28) / 2 + size + 28 + (i % 2) * (cell + 10), y: Math.floor(i / 2) * (cell + 10), size: cell })) };
+    return { wide, size, x: 0, four: [0, 1, 2, 3].map((i) => ({ x: size + 28 + (i % 2) * (cell + 10), y: Math.floor(i / 2) * (cell + 10), size: cell })) };
   }
   const cell = (w - 18) / 4;
   const size = Math.min(w, h - cell - 34);
@@ -197,8 +197,8 @@ export default defineCell({
       stage.label = `${prompt}，種子 ${p.seed}${latent ? '，還沒解碼的底稿' : ''}`;
       if (latent) out.say('它真正畫的是 4 張 64×64 的小底稿，放大成照片是 VAE 的工作。');
       else if (changed.includes('seed') && !changed.includes('who')) out.say('話一個字都沒改，雜訊換了，構圖就整個換了。');
-      else if (view.axis === 'who') out.say(p.who === 'a corgi' && moved.length !== 1 ? null : '主角換了，站的位置跟背景幾乎沒動。構圖是那團雜訊決定的。');
-      else if (view.axis === 'where') out.say('主角還在原本的位置，換了整個背景。它們是從同一團雜訊來的。');
+      else if (view.axis === 'who') out.say(p.who === 'a corgi' && moved.length !== 1 ? null : '主角換了，站的地方跟背後的景大致還在。構圖是那團雜訊決定的。');
+      else if (view.axis === 'where') out.say('背景整個換掉，主角還待在差不多的地方。它們來自同一團雜訊。');
       else out.say('畫法換了，構圖留著。雜訊管位置，字管內容。');
     };
   },

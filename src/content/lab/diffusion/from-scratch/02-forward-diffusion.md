@@ -1,6 +1,6 @@
 ---
 title: "手刻 Forward Diffusion · 加噪的數學"
-description: "真正的擴散模型用精心設計的加噪排程，而且有個漂亮性質：任何一步 x_t 都能從原圖一步算出來，不必跑 t 次迴圈。親手實作 beta 排程與 closed-form 的 q_sample。"
+description: "要教模型去噪，先要有各種髒度的圖。這堂課寫出加雜訊的排程和 q_sample：不管要第幾步，都從原圖一次算出來，不用真的跑那麼多次迴圈。"
 track: diffusion
 module: from-scratch
 order: 2
@@ -22,9 +22,9 @@ xt = ab.sqrt() * x0 + (1 - ab).sqrt() * noise
 
 - `betas`：每一步混進去多少雜訊，從 0.0001 慢慢加到 0.02
 - `alphas = 1 - betas`：每一步留下多少原圖
-- `alphabars`：把 `alphas` 一路乘起來，也就是走到第 t 步總共留下多少。公式裡寫成 ᾱ
+- `alphabars`：把 `alphas` 一路乘起來，也就是走到第 t 步總共留下多少。公式裡寫成 $\bar\alpha_t$
 
-原圖乘上 √ᾱ，雜訊乘上 √(1−ᾱ)。這兩個數的平方加起來永遠是 1，所以每一步都落在那條四分之一圓上，走得越遠越靠近雪花。
+原圖乘上 $\sqrt{\bar\alpha_t}$，雜訊乘上 $\sqrt{1-\bar\alpha_t}$。這兩個數的平方加起來永遠是 1，所以每一步都落在那條四分之一圓上，走得越遠越靠近雪花。
 
 下一堂訓練的時候，每看一張圖都要隨機抽一個 t。要是每次都從頭加起，光等它變髒就等不完。
 

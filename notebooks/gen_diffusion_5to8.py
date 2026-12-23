@@ -203,8 +203,9 @@ out = pipe("a fantasy landscape, vibrant oil painting", image=init,
            num_inference_steps=2, strength=0.6, guidance_scale=0.0).images[0]
 
 fig, ax = plt.subplots(1, 2, figsize=(9, 4.5))
-ax[0].imshow(init); ax[0].set_title("input"); ax[0].axis("off")
-ax[1].imshow(out); ax[1].set_title("img2img"); ax[1].axis("off")
+ax[0].imshow(init); ax[0].axis("off")
+ax[1].imshow(out); ax[1].axis("off")
+fig.suptitle("input -> img2img")
 plt.tight_layout(); plt.show()
 '''
         ),

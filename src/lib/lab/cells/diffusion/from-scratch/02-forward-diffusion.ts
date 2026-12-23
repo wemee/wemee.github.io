@@ -40,10 +40,10 @@ export function layout(w: number, h: number) {
     const end = 52;
     const r = Math.min(h - 104, w * 0.32);
     const ox = w - r - end - 12;
-    const blur = Math.min(size * 0.52, ox - size - 132);
+    const blur = Math.min(size * 0.74, ox - size - 128);
     return { wide: true, size, blur, bx: size + 28, by: size - blur, r, ox, oy: h - 34, end };
   }
-  const size = Math.min(h - 130, w * 0.44);
+  const size = Math.min(h - 130, w * 0.41);
   const end = 36;
   const r = Math.min(h - 100, w - size - end - 40);
   return { wide: false, size, blur: h - size - 48, bx: 0, by: size + 24, r, ox: w - r - end - 8, oy: h - 46, end };
@@ -138,16 +138,14 @@ export function draw(ctx: Ctx, w: number, h: number, { T, t, x0, noise, alphabar
 
 export default defineCell({
   ask: '加了兩百次雜訊，原圖就沒了嗎？',
-  invite: '把 `t` 往右拖到底，再看「瞇起眼睛」那張。',
+  invite: '把 `100` 往右拖到底，再看「瞇起眼睛」那張。',
   code: `
     T = [[T]]  # 擴散步數
-    betas = torch.linspace(1e-4, 0.02, T, device=device)
+    betas = torch.linspace(1e-4, 0.02, T)
     [[fix|betas = betas * 1000 / T]]
     alphas = 1.0 - betas
     alphabars = torch.cumprod(alphas, dim=0)
-
-    t = [[at]]
-    ab = alphabars[t]
+    ab = alphabars[[[at]]]  # 現在是第幾步
     noise = [[again|torch.randn_like(x0)]]
     xt = ab.sqrt() * x0 + (1 - ab).sqrt() * noise  # 不用迴圈，一步到位
   `,
@@ -159,7 +157,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'at', to: 1, ms: 1500, hold: 1600 }],
-  note: '「瞇起眼睛」是把每個像素跟旁邊的平均，再把對比拉開。兩個百分比是公式裡的 √ᾱ 和 √(1−ᾱ)：加起來不是 100%，平方加起來才是 1，所以每一步都落在圓上。',
+  note: '「瞇起眼睛」是把每個像素跟旁邊的平均，再把對比拉開。兩個百分比是 ab.sqrt() 和 (1 - ab).sqrt()：加起來不是 100%，平方加起來才是 1，所以每一步都落在圓上。',
   leaves: 'x_t 要幾張有幾張了。那誰來看著它，把雜訊猜回去？',
 
   run(out) {
@@ -208,7 +206,7 @@ export default defineCell({
         if (keep < 0.02) out.say(fix && T < 1000 ? `一樣 ${T} 步，每步加重 ${1000 / T} 倍，走到底只剩 ${left}。圈圈真的不見了。` : `T = ${T}，走到底只剩 ${left}。這次瞇著眼也找不到了。`);
         else if (T <= 200) out.say(`最後一步了，原圖還剩 ${left}，圈圈還在。點 \`betas * 1000 / T\` 那行試試。`);
         else out.say(`T = ${T}，走到底還剩 ${left}，快要看不見了。`);
-      } else if (changed.includes('again') && again > 0) out.say('雜訊整片換掉，弧上的位置沒動。混多少只看 `t`。');
+      } else if (changed.includes('again') && again > 0) out.say('雜訊整片換掉，弧上的位置沒動。混多少只看第幾步。');
       else if (changed.includes('at') || at !== 0.5) out.say(`第 ${t} 步，可是沒有真的加 ${t} 次：一條公式直接跳到這裡。`);
       else out.say(null);
     };

@@ -18,7 +18,7 @@ export interface Walk {
 
 /**
  * classifier-free guidance：同一步猜兩次，一次告訴它是哪個字、一次不說，把差距放大三倍。
- * 每個數字各寫 100 個，給另一個分類器讀：不放大認得出 90%，放大三倍 99.9%（notebooks/tools/diffusion/legible.py）。
+ * 每個數字各寫 100 個，給另一個分類器讀：不放大認得出 90%，放大三倍 99.9%（notebooks/diffusion/browser/legible.py）。
  */
 export const GUIDANCE = 3;
 

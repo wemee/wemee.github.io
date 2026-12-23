@@ -100,8 +100,8 @@ export default defineCell({
   code: `
     init = load_image("你畫的.png").resize((32, 32))
     out = [[again|pipe]]("[[digit]]", image=init, num_inference_steps=10, strength=[[strength]]).images[0]
-    ax[0].imshow(init); ax[0].set_title("input"); ax[0].axis("off")
-    ax[1].imshow(out); ax[1].set_title("img2img"); ax[1].axis("off")
+    ax[0].imshow(init); ax[0].axis("off")
+    ax[1].imshow(out); ax[1].axis("off")
   `,
   params: {
     again: call({ label: '用另一片雜訊再跑一次' }),
@@ -128,7 +128,7 @@ export default defineCell({
     let stale = false;
     const key = (s: number) => STRENGTHS.findIndex((v) => Math.abs(v - s) < 0.03);
 
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [320, 400] : [270, 300]), label: '左邊是你畫的，右邊是它改的' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [320, (w - 80) / 3 + 130] : [250, (w - 14) / 2 + 88]), label: '左邊是你畫的，右邊是它改的' }, (ctx, w, h) => {
       draw(ctx, w, h, view);
       const { size } = layout(w, h);
       Object.assign(clear.style, { left: `${size - 64}px`, top: '0px' });
@@ -201,6 +201,9 @@ export default defineCell({
       },
       end() {
         pen = null;
+        const { strength, digit } = out.values;
+        if (strength > 0.35 && strength < 0.95) out.say(`右邊是它改的。還不像 \`${digit}\`，就把 \`strength\` 往右拖。`);
+        else tell([]);
       },
     });
     stage.hover((p) => {
@@ -233,6 +236,16 @@ export default defineCell({
       }
     });
 
+    const tell = (changed: string[]) => {
+      const { digit, strength, again } = out.values;
+      if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
+      else if (strength <= 0.35) out.say(`只動了最後幾步，幾乎還是你畫的，看不太出是 \`${digit}\`。`);
+      else if (changed.includes('digit')) out.say(`同一張草稿，叫它當 \`${digit}\`，它就往 \`${digit}\` 修。`);
+      else if (changed.includes('again') && again > 0) out.say('草稿沒變，換一片雜訊，修出來又不一樣。');
+      else if (changed.includes('strength')) out.say('大的形狀聽你的，筆畫聽它的。再往旁邊一格，天平就倒了。');
+      else out.say(null);
+    };
+
     return async ({ digit, strength, again }, changed) => {
       net ??= await ready(out, loadUNet());
       if (!net) return;
@@ -240,12 +253,7 @@ export default defineCell({
       if (changed.includes('again') || changed.includes('digit')) view.strip.fill(null);
       stage.label = `你的草稿往 ${digit} 改，strength ${strength}`;
       restart();
-      if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
-      else if (strength <= 0.35) out.say(`只動了最後幾步，幾乎還是你畫的，看不太出是 \`${digit}\`。`);
-      else if (changed.includes('digit')) out.say(`同一張草稿，叫它當 \`${digit}\`，它就往 \`${digit}\` 修。`);
-      else if (changed.includes('again') && again > 0) out.say('草稿沒變，換一片雜訊，修出來又不一樣。');
-      else if (changed.includes('strength')) out.say('骨架聽你的，筆畫聽它的。再往旁邊一格，天平就倒了。');
-      else out.say(null);
+      tell(changed);
     };
   },
 });

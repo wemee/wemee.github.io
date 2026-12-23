@@ -52,9 +52,9 @@ export interface View {
 export function layout(w: number, h: number) {
   const wide = w >= 620;
   if (wide) {
-    const size = Math.min(h - 26, (w - 250 - 100) / 2);
+    const size = Math.min(h - 26, (w - 330) / 2);
     const x = size * 2 + 100;
-    return { wide, size, second: size + 52, truth: { x, y: 0, size: 84 }, plot: [x, 104, w - x, size - 104 + 26] as [number, number, number, number] };
+    return { wide, size, second: size + 52, truth: { x, y: 0, size: 84 }, plot: [x, 104, w - x - 12, size - 104 + 26] as [number, number, number, number] };
   }
   const size = Math.min((w - 34) / 2, h - 126);
   const y = size + 34;
@@ -153,7 +153,7 @@ export default defineCell({
     let digits: Digit[] = [];
     let view: View | null = null;
     let ax: ReturnType<typeof draw> | null = null;
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [270, 360] : [270, 310]), label: '一張雪花和模型猜的樣子' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [270, (w - 330) / 2 + 28] : [270, 310]), label: '一張雪花和模型猜的樣子' }, (ctx, w, h) => {
       if (view) ax = draw(ctx, w, h, view);
     });
     const inPlot = (p: { x: number; y: number }) => {

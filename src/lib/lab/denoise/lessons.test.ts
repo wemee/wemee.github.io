@@ -7,7 +7,7 @@ import { alike, ALPHABARS as COARSE, guess } from '../cells/diffusion/from-scrat
 import { logits } from '../cells/diffusion/from-scratch/05-text-conditioning';
 import { src, STYLE, WHERE, WHO } from '../cells/diffusion/from-scratch/06-stable-diffusion';
 import { SMILE, img2img, rasterize } from '../cells/diffusion/from-scratch/07-control';
-import { digitsOf, seedOf, STEPS } from '../cells/diffusion/from-scratch/08-project';
+import { digitsOf, layout as layout08, seedOf, STEPS } from '../cells/diffusion/from-scratch/08-project';
 import { softmax } from '../torch';
 import { loadConv3 } from './conv3';
 import { unpackMnist } from './digits';
@@ -216,4 +216,31 @@ it('WebAssembly 的卷積跟照定義寫的迴圈算出一樣的東西', () => {
       }
     }
   }
+});
+
+describe('08 排版', () => {
+  it('手機打生日會折成兩行，字才夠大；桌機一行寫完', () => {
+    expect(layout08(358, 290, 1, 8)).toMatchObject({ per: 4, lines: 2 });
+    expect(layout08(358, 290, 2, 4).per).toBe(4);
+    expect(layout08(847, 300, 2, 8)).toMatchObject({ per: 8, lines: 1 });
+  });
+
+  it('不管幾張幾個字，都不會超出畫布', () => {
+    for (const [w, h] of [[847, 300], [358, 260]]) {
+      for (let n = 1; n <= 6; n++) {
+        for (let len = 1; len <= 8; len++) {
+          const { at, cell } = layout08(w, h, n, len);
+          for (let copy = 0; copy < n; copy++) {
+            for (let k = 0; k < len; k++) {
+              const [x, y] = at(copy, k);
+              expect(x).toBeGreaterThan(-0.01);
+              expect(y).toBeGreaterThan(-0.01);
+              expect(x + cell).toBeLessThan(w + 0.01);
+              expect(y + cell).toBeLessThan(h + 0.01);
+            }
+          }
+        }
+      }
+    }
+  });
 });

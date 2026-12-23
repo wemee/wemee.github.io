@@ -23,16 +23,32 @@ export interface Glyph {
   noise: Float32Array;
 }
 
-/** n 列、每列 len 個字，擺在畫布正中間 */
+/**
+ * n 份、每份 len 個字，要怎麼排字才最大：一份可以折成好幾行，份數多也可以排成兩欄。
+ * 份跟份之間空一點，同一份的兩行貼在一起。
+ */
 export function layout(w: number, h: number, n: number, len: number) {
-  // 字少、張數多就排成兩欄，字才不會太小
-  const cols = n > 1 && (h / n) * len < w * 0.42 ? 2 : 1;
-  const rows = Math.ceil(n / cols);
-  const cell = Math.min(h / rows, w / (cols * len + (cols - 1) * 0.6));
-  const px = cell / SIZE;
-  const wide = cell * len;
-  const gap = cols > 1 ? (w - wide * 2) / 3 : (w - wide) / 2;
-  return { cols, rows, cell, px, at: (copy: number) => [gap + (copy % cols) * (wide + gap), (h - rows * cell) / 2 + Math.floor(copy / cols) * cell] as const };
+  const GAP = 0.35;
+  let best = { cell: 0, per: len, lines: 1, cols: 1, rows: n };
+  for (const cols of n > 1 ? [1, 2] : [1]) {
+    const rows = Math.ceil(n / cols);
+    // 生日折成「年／月日」兩行剛好，再折就唸不出來了
+    for (const lines of len > 3 ? [1, 2] : [1]) {
+      const per = Math.ceil(len / lines);
+      const cell = Math.min(w / (cols * per + (cols - 1) * GAP), h / (rows * lines + (rows - 1) * GAP));
+      // 差不多大就不要折
+      if (cell > best.cell * 1.1) best = { cell, per, lines, cols, rows };
+    }
+  }
+  const { cell, per, lines, cols, rows } = best;
+  const [wide, tall] = [cell * per, cell * lines];
+  const x0 = (w - cols * wide - (cols - 1) * GAP * cell) / 2;
+  const y0 = (h - rows * tall - (rows - 1) * GAP * cell) / 2;
+  return {
+    ...best,
+    px: cell / SIZE,
+    at: (copy: number, k: number) => [x0 + (copy % cols) * (wide + GAP * cell) + (k % per) * cell, y0 + Math.floor(copy / cols) * (tall + GAP * cell) + Math.floor(k / per) * cell] as const,
+  };
 }
 
 /** 整塊都是雪花，字從裡面顯影；四周的雪花跟著一起沉下去 */
@@ -48,9 +64,7 @@ export function draw(ctx: Ctx, w: number, h: number, glyphs: Glyph[][], margin: 
   for (let i = 0; i < field.length; i++) field[i] = (1 - quiet) * margin[i % margin.length] - quiet;
   glyphs.forEach((row, copy) =>
     row.forEach((g, k) => {
-      const [x0, y0] = at(copy);
-      const c0 = Math.round(x0 / px) + k * SIZE;
-      const r0 = Math.round(y0 / px);
+      const [c0, r0] = at(copy, k).map((v) => Math.round(v / px));
       for (let r = 0; r < SIZE; r++) {
         for (let c = 0; c < SIZE; c++) if (r0 + r >= 0 && r0 + r < rows && c0 + c >= 0 && c0 + c < cols) field[(r0 + r) * cols + c0 + c] = g.walk.x[r * SIZE + c];
       }

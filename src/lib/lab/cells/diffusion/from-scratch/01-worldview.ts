@@ -22,7 +22,7 @@ export function layout(w: number, h: number) {
   if (w >= 620) {
     const size = Math.min(h, w * 0.47);
     const x = size + 40;
-    return { wide: true, size, pad: { x, y: 34, w: Math.min(w - x, 460), h: 138 }, trail: { x, y: h - 98, tile: 72, gap: 14 } };
+    return { wide: true, size, pad: { x, y: 34, w: Math.min(w - x, 460), h: 150 }, trail: { x, y: h - 98, tile: 72, gap: 14 } };
   }
   const size = Math.min(h - 88, w - 164);
   return { wide: false, size, pad: { x: size + 14, y: 0, w: w - size - 14, h: 212 }, trail: { x: 0, y: h - 70, tile: 48, gap: 12 } };
@@ -40,7 +40,15 @@ export function draw(ctx: Ctx, w: number, h: number, image: Float32Array, found:
     ctx.fillText('底下藏著一個手寫數字，是幾？', pad.x, 18);
   }
   const room = Math.floor((w - trail.x + trail.gap) / (trail.tile + trail.gap));
-  if (found.length && wide) ctx.fillText('你認出來的時候，它長這樣', trail.x, trail.y - 12);
+  ctx.font = `${wide ? 15 : 13}px ${SANS}`;
+  ctx.fillStyle = INK.dim;
+  if (found.length) {
+    if (wide) ctx.fillText('你認出來的時候，它長這樣', trail.x, trail.y - 12);
+  } else {
+    // 還沒有戰績：先把位子畫出來，讓人知道認出來會留在這裡
+    for (let k = 0; k < Math.min(room, wide ? 5 : 6); k++) frame(ctx, trail.x + k * (trail.tile + trail.gap), trail.y, trail.tile);
+    ctx.fillText('認出來的會留在這裡', trail.x, trail.y - 12);
+  }
   found.slice(-room).forEach((f, k) => {
     const x = trail.x + k * (trail.tile + trail.gap);
     picture(ctx, f.image, x, trail.y, trail.tile);
@@ -107,7 +115,7 @@ export default defineCell({
       draw(ctx, w, h, image, found);
       if (out.thumb) return;
       const { wide, pad } = layout(w, h);
-      Object.assign(keys.style, { left: `${pad.x}px`, top: `${pad.y}px`, width: `${pad.w}px`, gridTemplateColumns: `repeat(${wide ? 5 : 3}, 1fr)`, gridAutoRows: wide ? '58px' : '46px', gap: wide ? '8px' : '6px' });
+      Object.assign(keys.style, { left: `${pad.x}px`, top: `${pad.y}px`, width: `${pad.w}px`, gridTemplateColumns: `repeat(${wide ? 5 : 3}, 1fr)`, gridAutoRows: wide ? '64px' : '46px', gap: wide ? '8px' : '6px' });
       // 手機照電話的排法，0 在最下面
       buttons.forEach((b, n) => (b.style.order = String(wide ? n : (n + 9) % 10)));
       next.style.gridColumn = wide ? '1 / -1' : 'span 2';
