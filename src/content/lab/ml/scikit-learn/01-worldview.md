@@ -1,6 +1,6 @@
 ---
 title: "scikit-learn 的世界觀"
-description: "幾十種模型長一個樣子——學會 fit / predict / transform 這套節奏，你換任何模型都不用重學。先把這個統一的世界觀建好。"
+description: "鄰居、機率、是非題、支援向量，四種完全不同的想法，在 scikit-learn 裡寫起來只差一行。同一朵花問四個模型，它們的答案卻不一樣。"
 track: ml
 module: scikit-learn
 order: 1
@@ -11,25 +11,38 @@ tags: [scikit-learn, estimator, iris, train-test-split, KNN]
 related: ["ds/data-analysis/07-analysis-to-model"]
 ---
 
-學機器學習，很多人一頭栽進演算法細節，結果換個模型又從頭學一次。scikit-learn 最聰明的設計是：**所有模型都長一個樣子**。這堂課先不急著講演算法，而是把這套**統一的 API** 建立起來——之後每一課都是在這個骨架上長出來的。
+上面那朵花瓣 5.0 × 1.6 公分的花，KNN 說是 versicolor，另外三個說是 virginica。程式只改了第一行，下面 `fit`、`predict`、`score` 一個字都沒動。
 
-## 這堂課你會學到
+scikit-learn 有上百個模型，全部照這個樣子寫。學會這一套，之後七堂課換的都只是第一行。
 
-- sklearn 統一的 **estimator API**：`fit`（訓練）/ `predict`（預測）/ `transform`（轉換）
-- 特徵叫 `X`、答案叫 `y` 的不成文慣例
-- 為什麼一定要切 **訓練集 / 測試集**——不能拿考過的題目評估學生
-- 用鳶尾花資料集跑出你的第一個分類器（KNN）
-- 分清楚 **監督式** 與 **非監督式** 學習
+## 三個動詞
 
-## 核心節奏
+- `fit(X, y)`：給它題目和答案，讓它學。
+- `predict(X)`：給它沒看過的題目，它回答。
+- `transform(X)`：把資料變個樣子。只有前處理的工具才有，第 4 堂會用到。
+
+題目叫 `X`，是一張表，一列一朵花、一欄一個特徵。答案叫 `y`，一朵花一個數字。大寫小寫是慣例，看別人的程式也都這樣寫。
+
+## 考試不能考背過的
 
 ```python
-model = SomeEstimator(...)   # 換模型只改這行
-model.fit(X_train, y_train)  # 訓練
-model.predict(X_test)        # 預測
-model.score(X_test, y_test)  # 評估
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42, stratify=y
+)
 ```
 
-抓住這四步，你就掌握了整個 sklearn。換模型時只有第一行要改，其餘完全不動——這就是「API 一致、知識可遷移」的威力，也是本系列反覆強調的主線。
+150 朵花切成兩份：112 朵拿來學，38 朵藏起來，最後才考。模型要是拿背過的題目來考，把答案記住就滿分了，遇到新的花照樣不會。
 
-> 👉 點上面的「在 Google Colab 開啟」，跟著 notebook 一格一格跑。改改 `n_neighbors`、換個模型，即時看結果——這才是學機器學習最快的方式。
+`stratify=y` 讓兩份裡三個品種的比例一樣，分類問題幾乎都該加。
+
+## 分數一樣，不代表想法一樣
+
+KNN、邏輯迴歸和 SVC 在這 38 朵上都是 94.7%，決策樹是 92.1%，只差一朵。可是看上面的底色，四個模型切開平面的方式完全不同：有的是斜的，有的只切橫的和直的。
+
+分數只告訴你考得怎樣，沒告訴你它怎麼想。每一堂都會把「它怎麼想」畫出來。
+
+## 有答案，和沒有答案
+
+有 `y` 可以學的，叫**監督式學習**。猜的是種類就叫**分類**，猜的是數字就叫**迴歸**。沒有 `y`、只能從資料自己的長相找規律的，叫**非監督式學習**，第 6 堂會碰到。
+
+整本 notebook 用全部四個特徵，KNN 的準確率是 97.4%。跑完以後把 KNN 換成 `LogisticRegression`，看看下面是不是真的都不用改。

@@ -202,7 +202,6 @@ export default defineCell({
     y_pred = y_proba >= [[t]]   # 多可疑，才叫他回來複檢
 
     print(classification_report(y_test, y_pred, target_names=data.target_names))
-    print(f"AUC: {roc_auc_score(y_test, y_proba):.3f}")
   `,
   params: {
     t: num(0.5, { values: TS, digits: 2, label: '判定門檻' }),
@@ -246,7 +245,7 @@ export default defineCell({
       stage.label = `門檻 ${v.t}：抓到 ${n.caught} 個病人，漏掉 ${n.missed} 個，嚇到 ${n.scared} 個健康的人，準確率 ${Math.round(n.accuracy * 100)}%`;
       const acc = `${Math.round(n.accuracy * 100)}%`;
       if (n.caught === SICK) out.say(`5 個都抓到了，代價是嚇到 ${n.scared} 個人。準確率掉到 ${acc}，卻比較有用。`);
-      else if (n.caught) out.say(`準確率掉到 ${acc}，可是抓到 ${n.caught} 個。它該不該再往左，看你比較怕哪一種錯。`);
+      else if (n.caught) out.say(`準確率掉到 ${acc}，可是抓到 ${n.caught} 個。該不該再往左，看你比較怕哪一種錯。`);
       else if (changed.includes('t')) out.say(n.scared ? `先嚇到 ${n.scared} 個健康的人，病人還沒抓到。再往左。` : `全部說沒病也有 ${acc}。它一個病人都沒抓到。`);
       else out.say(null);
     };

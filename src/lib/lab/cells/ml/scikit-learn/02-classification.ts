@@ -216,7 +216,7 @@ export function createChart() {
 
 export default defineCell({
   ask: '貼錯一張標籤，騙得走多少地？',
-  invite: '點別朵花，換成把它的標籤貼錯。再把 `n_neighbors` 往右拖。',
+  invite: '點別朵花，它的標籤就被貼錯。再把 `n_neighbors` 往右拖。',
   code: `
     y_train[[[i]]] = [[wrong]]  # 有人把這朵花的標籤貼錯了
 

@@ -113,8 +113,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   if (side) {
     const left = w - side + 34;
     const listTop = h - 92;
-    const cm = Math.min(17, (listTop - 60) / 11.4);
-    flower(ctx, left + (side - 34) / 2, (listTop - 50) / 2 + cm * 0.8, cm, v.flower, k);
+    const cm = Math.min(17, (listTop - 54) / 12.8); // 花瓣最長 7 公分往上、花萼 5.8 公分往下，都要放得進去
+    flower(ctx, left + (side - 34) / 2, 7 * cm, cm, v.flower, k);
     ctx.textAlign = 'left';
     ctx.font = `700 24px ${MONO}`;
     ctx.fillStyle = WORD[k];

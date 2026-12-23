@@ -170,12 +170,10 @@ export default defineCell({
     y = np.random.default_rng([[seed]]).integers(0, 2, 100)  # 答案是丟銅板丟的
     grid = GridSearchCV(pipe, param_grid[:[[n]]], cv=5)  # 試幾組
     grid.fit(X_train, y_train)
-    print("最佳參數:", grid.best_params_)
-    print(f"交叉驗證：{grid.best_score_:.0%}")
 
     best = grid.best_estimator_
     y_pred = best.predict(X_test)
-    [[open|print(f"測試集：{accuracy_score(y_test, y_pred):.0%}")]]  # 拆封條
+    [[open|accuracy_score(y_test, y_pred)]]  # 拆封條
   `,
   params: {
     seed: num(8, { min: 0, max: 30, label: '換一批銅板' }),

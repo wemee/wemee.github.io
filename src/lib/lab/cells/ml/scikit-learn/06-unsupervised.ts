@@ -281,8 +281,9 @@ export default defineCell({
         out.say(stuck(view.now) ? `真的品種長這樣。它這次只對上 ${right} 朵，左邊那種被它切成兩半。` : `真的品種長這樣，150 朵對上 ${right} 朵。右邊那兩種本來就混在一起。`);
       } else if (done && stuck(view.now)) out.say(`卡住了，停在 ${last.toFixed(0)}。每個叉叉都站在自己那群正中間，誰也不想動。`);
       else if (done && moved) out.say(`這個起點沒事，走到 ${last.toFixed(0)}。再換一朵，大約五次會卡一次。`);
-      else if (done) out.say('走到不動了，這是最好的分法。把一個黃圈拖到別朵花，再看一次。');
+      else if (done) out.say('走到不動了，停在 115。把一個黃圈拖到別朵花，看它再走一次。');
       else if (changed.includes('steps')) out.say('每一步只做兩件事：花去找最近的叉叉，叉叉走到自己那群的中間。');
+      else if (moved) out.say('換好起點了。把 `max_iter` 往右拖，看它走到哪裡。');
       else out.say(null);
     };
   },

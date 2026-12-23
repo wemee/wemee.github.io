@@ -120,7 +120,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillStyle = color;
     ctx.fillText(value, x - 2, y + size * 0.98);
   };
-  const fresh = v.peek ? minus(v.fresh) : '？';
+  const fresh = v.peek ? minus(v.fresh) : '?';
   if (!side) {
     score(`看過的 ${SEEN.x.length} 筆`, minus(v.seen), C_SEEN, 4, h - foot + 26, 34);
     score(`沒看過的 ${NEW.x.length} 筆`, fresh, v.peek ? C_NEW : INK.faint, w * 0.5, h - foot + 26, 34);
@@ -149,7 +149,6 @@ export default defineCell({
   code: `
     poly = make_pipeline(StandardScaler(), PolynomialFeatures([[degree]]), LinearRegression())
     poly.fit(X, y_curve)   # 只給它看 10 筆
-    plt.plot(xs, poly.predict(xs), color="red", lw=2, label="degree-2 fit")
 
     print(f"多項式擬合 R²: {poly.score(X, y_curve):.3f}")
     [[peek|print(f"沒看過的 R²: {poly.score(X_new, y_new):.3f}")]]

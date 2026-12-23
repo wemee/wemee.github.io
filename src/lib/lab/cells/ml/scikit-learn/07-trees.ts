@@ -175,6 +175,8 @@ function knife(ctx: Ctx, pl: Plane, { axis, at }: Cut, hot: boolean) {
 }
 
 const fmt = (g: number) => g.toFixed(2);
+/** 12.745 要印成 12.75，浮點數直接 toFixed 會變 12.74 */
+const cutText = (at: number) => (at + 1e-6).toFixed(2);
 /** 從樹頂走到這一塊，回答了哪些問題 */
 function why(root: Node, leaf: Node): { text: string; yes: boolean }[] {
   const out: { text: string; yes: boolean }[] = [];
@@ -182,7 +184,7 @@ function why(root: Node, leaf: Node): { text: string; yes: boolean }[] {
   while (n !== leaf && n.cut && n.low && n.high) {
     const inside = (k: Node): boolean => k === leaf || (!!k.low && !!k.high && (inside(k.low) || inside(k.high)));
     const yes = inside(n.low);
-    out.push({ text: `${FEATURE[n.cut.axis]} ≤ ${n.cut.at.toFixed(2)}？`, yes });
+    out.push({ text: `${FEATURE[n.cut.axis]} ≤ ${cutText(n.cut.at)}？`, yes });
     n = yes ? n.low : n.high;
   }
   return out;
@@ -206,7 +208,7 @@ function aside(ctx: Ctx, x: number, w: number, h: number, v: View, mine: Cut, sp
     small('切完還有多雜（Gini）', x, 20);
     large(fmt(impurity(TRAIN.X, TRAIN.y, mine)), x, 66, INK.white);
     small('你切的', x, 90);
-    large('？', x + half, 66, INK.faint);
+    large('?', x + half, 66, INK.faint);
     small('樹切的', x + half, 90);
     small('兩邊各是一種酒就是 0，', x, h - 44);
     small(`完全沒切是 ${fmt(ROOT)}。`, x, h - 22);
@@ -277,7 +279,7 @@ function below(ctx: Ctx, w: number, h: number, v: View, mine: Cut, spot: Node | 
   }
   if (v.mode === 'you' || v.depth <= 2) {
     pair('你切完還有多雜（Gini）', fmt(impurity(TRAIN.X, TRAIN.y, mine)), 0, v.mode === 'you' ? INK.white : INK.dim);
-    pair('樹的第一刀', v.mode === 'you' ? '？' : fmt(LEAST), w * 0.56, v.mode === 'you' ? INK.faint : INK.white);
+    pair('樹的第一刀', v.mode === 'you' ? '?' : fmt(LEAST), w * 0.56, v.mode === 'you' ? INK.faint : INK.white);
   } else {
     pair(`看過的 ${TRAIN.X.length} 瓶`, `${Math.round(train * 100)}%`, 0, INK.white);
     pair(`沒看過的 ${TEST.X.length} 瓶`, `${Math.round(test * 100)}%`, w * 0.56, test < 0.8 ? INK.red : INK.white);
@@ -290,7 +292,7 @@ export default defineCell({
   code: `
     left = X_train[:, [[f]]] <= [[t]]   # 你的第一刀
 
-    tree = [[go|DecisionTreeClassifier(max_depth=[[d]], random_state=42).fit(X_train, y_train)]]
+    tree = DecisionTreeClassifier(max_depth=[[d]], random_state=42)[[go|.fit(X_train, y_train)]]
     print(f"測試準確率: {tree.score(X_test, y_test):.1%}")
   `,
   params: {
@@ -369,9 +371,9 @@ export default defineCell({
         if (v.d >= 5) out.say(`切成 ${leaves(root).length} 塊，看過的 ${Math.round(train * 100)}%，沒看過的只剩 ${Math.round(test * 100)}%。它在背答案。`);
         else if (v.d >= 3) out.say(`切成 ${leaves(root).length} 塊了。再往右拖，盯著右邊那個數字。`);
         else if (own <= LEAST + 0.004) out.say('你切得跟它一樣好！它把每個位置都試過一遍，你用看的。');
-        else out.say(`它兩欄的每個位置都試過，挑最乾淨的 ${FEATURE[FIRST.axis]} ${FIRST.at.toFixed(2)}。你要用看的贏它。`);
+        else out.say(`它兩欄的每個位置都試過，最乾淨的是${FEATURE[FIRST.axis]} ${cutText(FIRST.at)}。你要用看的贏它。`);
       } else if (changed.includes('f')) out.say('換個方向切。樹也只會這兩種：直的，或橫的。');
-      else if (cutting && changed.length < 4) out.say(own < 0.5 ? `剩 ${fmt(own)}，不錯。敢按 \`fit\` 跟它比了嗎？` : `剩 ${fmt(own)}，兩邊都還很雜。也可以點 \`${v.f}\`，換一欄切。`);
+      else if (cutting && changed.length < 4) out.say(own < 0.5 ? `剩 ${fmt(own)}，不錯。敢按 \`fit\` 跟它比了嗎？` : `剩 ${fmt(own)}，兩邊都還很雜。點 \`X_train\` 後面的 ${v.f}，可以換一欄切。`);
       else out.say(null);
     };
   },
