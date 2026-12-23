@@ -259,27 +259,37 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     [data-mode='play'] .resume { display: none; }
 
     /* ── 結局：再插進來一張黑紙 ── */
-    .end { position: absolute; inset: auto 0 0; pointer-events: none; }
+    .end {
+        position: absolute; inset: auto 0 0; pointer-events: none;
+        /* 地面也是同一種黑，紙邊透一線光才看得出是另一張紙 */
+        filter: drop-shadow(0 -1.2px 0 color-mix(in srgb, var(--glow) 38%, var(--paper))) drop-shadow(0 -5px 8px rgb(0 0 0 / 0.45));
+    }
     .sheet {
         pointer-events: auto;
         display: grid;
         grid-template: 'title stat' auto 'title next' auto 'title act' 1fr / auto minmax(0, 720px);
         column-gap: clamp(24px, 5vw, 72px);
         justify-content: center;
-        padding: 74px clamp(20px, 5vw, 64px) 34px;
+        --tooth: 40px;
+        padding: calc(var(--tooth) + 34px) clamp(20px, 5vw, 64px) 34px;
         background: var(--paper);
-        clip-path: polygon(0 38px, 7% 26px, 13% 33px, 21% 9px, 27% 22px, 34% 16px, 43% 36px, 52% 30px, 60% 40px, 69% 20px, 76% 27px, 84% 4px, 91% 24px, 100% 14px, 100% 100%, 0 100%);
+        clip-path: polygon(0 calc(var(--tooth) * 0.95), 7% calc(var(--tooth) * 0.65), 13% calc(var(--tooth) * 0.82), 21% calc(var(--tooth) * 0.22), 27% calc(var(--tooth) * 0.55), 34% calc(var(--tooth) * 0.4), 43% calc(var(--tooth) * 0.9), 52% calc(var(--tooth) * 0.75), 60% var(--tooth), 69% calc(var(--tooth) * 0.5), 76% calc(var(--tooth) * 0.68), 84% calc(var(--tooth) * 0.1), 91% calc(var(--tooth) * 0.6), 100% calc(var(--tooth) * 0.35), 100% 100%, 0 100%);
         animation: slip 0.55s cubic-bezier(0.2, 1.1, 0.4, 1);
     }
     @keyframes slip { from { translate: 0 100%; } }
+    @keyframes appear { from { opacity: 0; } }
     .sheet h2 { grid-area: title; font-size: clamp(76px, 10vw, 128px); font-weight: 900; line-height: 1; letter-spacing: -0.02em; align-self: center; }
+    /* 只在標點後面換行 */
+    .sheet p { word-break: keep-all; overflow-wrap: anywhere; }
     .stat { grid-area: stat; font-size: 22px; font-weight: 900; line-height: 1.4; }
     .next { grid-area: next; font-size: 17px; line-height: 1.6; margin-top: 4px; }
     .act { grid-area: act; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
     .act button { min-height: 48px; padding: 0 18px; font-size: 17px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--glow) 55%, var(--paper)); }
     .act .go { background: #ffc61a; color: #1c1a2b; font-size: 20px; font-weight: 900; padding: 0 26px; box-shadow: none; }
-    .war[data-over] :is(.dock, .tip, .corner) { opacity: 0; pointer-events: none; }
-    .war[data-over] .dock > * { pointer-events: none; }
+    /* 打完就先收尺，字才不會跟最後一發的紙條疊在一起。靜音鈕留著，搬到紙上 */
+    [data-mode='play'][data-phase='over'] :is(.dock, .tip, #tune) { opacity: 0; pointer-events: none; }
+    [data-mode='play'][data-phase='over'] .dock > * { pointer-events: none; }
+    .corner { z-index: 1; }
 
     button:focus-visible { outline: 3px solid #ffc61a; outline-offset: 3px; }
 
@@ -309,10 +319,20 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         [data-tune] .rule small { display: inline; margin-left: 8px; }
         [data-tune] .track { display: block; }
         [data-tune] .fire { display: block; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 72px; height: 72px; }
-        .sheet { grid-template: 'title' auto 'stat' auto 'next' auto 'act' auto / 1fr; padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
-        .sheet h2 { font-size: 72px; }
-        .stat { margin-top: 8px; font-size: 19px; }
-        .next { font-size: 16px; }
+        /* 紙越矮，留給天上那些線的地方越多：題字跟那句話並排，按鈕排成一排 */
+        .sheet { --tooth: 24px; grid-template: 'title stat' auto 'next next' auto 'act act' auto / auto 1fr; column-gap: 14px; padding-top: calc(var(--tooth) + 18px); padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+        .sheet h2 { font-size: 62px; }
+        .stat { align-self: center; padding-right: 28px; font-size: min(17px, 4.2vw); text-wrap: balance; }
+        .next { margin-top: 10px; font-size: 16px; line-height: 1.5; }
+        .next :global(span) { display: block; }
+        .act { gap: 8px; margin-top: 14px; }
+        .act button { flex: 1 1 auto; padding: 0 8px; font-size: 16px; white-space: nowrap; }
+        .act .go { flex-grow: 3; padding: 0 10px; font-size: 18px; }
+        .war[data-over] .corner { bottom: auto; top: calc(var(--sheet-top) + 34px); animation: appear 0.25s 0.45s backwards; }
+    }
+    @media (max-width: 374px) {
+        .act button { padding: 0 5px; font-size: 15px; }
+        .act .go { font-size: 17px; }
     }
     /* 手機瀏覽器的網址列一出來，天空就只剩兩個大字高：題字改成兩行直書，不要插進山裡 */
     @media (max-height: 790px) and (max-aspect-ratio: 21 / 20) {
@@ -336,17 +356,23 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
         .sign h1 { font-size: 42px; }
         .sign p { display: none; }
         .inscribe { top: 126px; font-size: 16px; }
+        [data-phase='over'] .plate small { display: none; }
+        .sheet { --tooth: 22px; padding: calc(var(--tooth) + 8px) 24px 12px; column-gap: 28px; }
         .sheet h2 { font-size: 72px; }
+        .stat { font-size: 18px; }
+        .next { margin-top: 0; font-size: 15px; }
+        .act { margin-top: 8px; }
+        .act button { min-height: 44px; }
     }
     @media (min-width: 1600px) and (min-height: 900px) {
         .plate, .inscribe, .tip, .dock > *, .sheet > * { zoom: 1.2; }
     }
-    @media (max-height: 620px) and (min-aspect-ratio: 21 / 20) {
+    @media (min-height: 500px) and (max-height: 620px) and (min-aspect-ratio: 21 / 20) {
         .sheet { padding-top: 54px; padding-bottom: 18px; }
         .inscribe { top: 134px; font-size: 18px; }
     }
     @media (prefers-reduced-motion: reduce) {
-        .sheet { animation: none; }
+        .sheet, .war[data-over] .corner { animation: none; }
         .sign, .inscribe, .plate { transition: none; }
     }
 </style>
@@ -464,24 +490,37 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
                 const [r, o] = [el.getBoundingClientRect(), war.getBoundingClientRect()];
                 return { x: r.x - o.x, y: r.y - o.y, w: r.width, h: r.height };
             }),
-        onEnd({ cleared, stage, shots, hits, next }) {
+        onEnd({ cleared, stage, shots, hits, next: { place: nextPlace, foe: nextFoe } }) {
             over = cleared ? 'won' : 'lost';
-            hush();
             if (cleared) best(BEST, stage);
-            const place = SCENES[next.place];
-            const foe = FOES[next.foe];
+            const place = SCENES[nextPlace];
+            const foe = FOES[nextFoe];
             $('end-title').textContent = cleared ? '過了' : '輸了';
             $('end-stat').textContent = cleared
                 ? shots === hits ? `${shots} 發，發發都中。` : `用了 ${shots} 發，中 ${hits} 發。`
                 : LOST[Math.floor(Math.random() * LOST.length)];
-            $('end-next').textContent = cleared
-                ? `下一關是${place.moment}的${place.place}。${foe.name}：${foe.habit}。`
-                : `你打了 ${shots} 發，都在天上了。山和答案都沒變，再來一次就知道怎麼打。`;
+            // 兩句分開放，手機上才會斷在句號
+            const next = cleared
+                ? [`下一關是${place.moment}的${place.place}。`, `${foe.name}：${foe.habit}。`]
+                : [`你打了 ${shots} 發，都在天上了。`, '山和答案都沒變，再來一次就知道怎麼打。'];
+            $('end-next').replaceChildren(...next.map((textContent) => Object.assign(document.createElement('span'), { textContent })));
             go.textContent = cleared ? '下一座山' : '同一座山，再來';
             alt.hidden = cleared || stage === 1;
+        },
+        onSheet() {
+            if (!over) return;
             war.dataset.over = over;
             end.hidden = false;
-            $('live').textContent = `第 ${stage} 關${$('end-title').textContent}。${$('end-stat').textContent}`;
+            $('live').textContent = `第 ${game.stage} 關${$('end-title').textContent}。${$('end-stat').textContent}`;
+        },
+        sheetTop() {
+            // 紙還沒拿出來也要量得到：同一格裡打開又關上，畫面不會閃
+            const { hidden } = end;
+            end.hidden = false;
+            const top = war.clientHeight - end.offsetHeight;
+            end.hidden = hidden;
+            war.style.setProperty('--sheet-top', `${top}px`);
+            return top;
         },
     });
 
@@ -501,17 +540,19 @@ const font = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;90
     mountMuteButton($<HTMLButtonElement>('mute'));
 
     const proceed = () => {
+        if (end.hidden) return;
         if (over === 'won') game.load(game.stage + 1);
         else if (over === 'lost') game.retry();
     };
     go.addEventListener('click', proceed);
     alt.addEventListener('click', () => game.load(1));
     save.addEventListener('click', () => {
-        // 畫面底下那塊黑紙本來是放尺的，存圖的時候拿來落款
+        // 畫面底下那塊黑紙本來是放尺的，存圖的時候拿來落款；多的裁掉
         const { canvas } = game;
-        const card = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-        const ctx = card.getContext('2d')!;
         const px = canvas.width / canvas.clientWidth;
+        const height = Math.round(Math.min(canvas.clientHeight, game.apronTop + 112) * px);
+        const card = Object.assign(document.createElement('canvas'), { width: canvas.width, height });
+        const ctx = card.getContext('2d')!;
         const line = `第 ${game.stage} 關${$('end-title').textContent}，${$('end-stat').textContent}`;
         ctx.drawImage(canvas, 0, 0);
         ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--glow');

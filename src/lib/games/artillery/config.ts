@@ -104,7 +104,7 @@ export const TERRAIN = {
  *
  * 難度主要靠對手變準，血量只放緩緩的 5%：第 1 關牠要 10 發左右才打得倒你，
  * 第 10 關剩 7 發。血量走太快的話很快就會「算術上打不完」。
- * 數字由 balance.test.ts 的模擬守著。
+ * 數字由 balance.sim.test.ts 的模擬守著。
  */
 export const STAGE = {
     /** 第一關的敵方血量 */

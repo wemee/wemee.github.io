@@ -8,6 +8,7 @@ import { drawBanner, drawCannon, drawDog, drawFoe, type Ink, type Mood } from '.
 import { drawBackdrop, type Backdrop } from './backdrop';
 import type { Field } from './field';
 import { FOES, type FoeId } from './foes';
+import { growOf, LABEL_H, labelDrop } from './layout';
 import { alpha, mix, skyLantern, type Ctx } from './paper';
 import type { Fix } from './plan';
 import { clamp, lerp, mulberry32, smoothstep } from './random';
@@ -115,6 +116,8 @@ export interface View {
     height: number;
     /** 前景黑紙從哪個高度開始（CSS px） */
     apron: number;
+    /** 結局那張紙的上緣，還沒結束是 null */
+    sheet: number | null;
     camera: Camera;
     rest: Camera;
     shake: Vec2;
@@ -133,7 +136,7 @@ export interface View {
     rings: { x: number; y: number; radius: number }[];
     bits: Bit[];
     bubble: { side: Side; text: string; age: number } | null;
-    /** 壓在畫面上的名牌，對話框要讓開 */
+    /** 壓在畫面上的名牌，對話框和紙條要讓開 */
     plates: Box[];
     fan: Fan | null;
     /** 還沒學會之前，示範手勢的幽靈（0~1 循環） */
@@ -179,8 +182,7 @@ export function draw(ctx: Ctx, view: View): void {
     drawRings(ctx, view, ink);
     drawPreview(ctx, view);
 
-    // 畫面縮得很小（手機看全景）時把人放大一點，不然只剩一個點
-    const grow = clamp(0.62 / zoom, 1, 1.42);
+    const grow = growOf(zoom);
     for (const side of ['enemy', 'player'] as Side[]) drawActor(ctx, view, side, ink, grow);
     drawShell(ctx, view, ink);
     for (const boom of view.booms) drawBoom(ctx, boom, ink);
@@ -345,18 +347,20 @@ interface Label extends Box {
     from: Vec2;
     fresh: boolean;
     size: number;
+    /** 快要被名牌或結局的紙蓋到時先淡掉，0~1。半截字比沒有字更糟 */
+    show: number;
 }
 
 /** 紙條裡箭頭佔的寬度 */
 const ARROW = 20;
 
 /** 差多少，直接剪在落點底下的黑紙上。新的那張一定在，舊的讓位；沒地方就不擠。x、y 是中心 */
-function placeLabels(ctx: Ctx, view: View): Label[] {
+export function placeLabels(ctx: Pick<Ctx, 'font' | 'measureText'>, view: Pick<View, 'width' | 'height' | 'camera' | 'traces' | 'actors' | 'apron' | 'sheet' | 'plates'>): Label[] {
     const shown = view.traces.filter((t) => t.impact && t.label && t.rank < (t.side === 'player' ? 2.6 : 0.9)).sort((a, b) => a.rank - b.rank);
     const placed: Label[] = [];
     const ui = clamp(view.width / 1500, 1, 1.3);
     const { zoom } = view.camera;
-    const grow = clamp(0.62 / zoom, 1, 1.42) * zoom;
+    const grow = growOf(zoom) * zoom;
     const { player, enemy } = view.actors;
     /** 這個高度會不會壓到那支旗子，0~1 */
     const besideFlag = (a: ActorView, y: number) => {
@@ -372,7 +376,7 @@ function placeLabels(ctx: Ctx, view: View): Label[] {
         const size = (!fresh ? 14 : trace.fix && view.width < 600 ? 17 : 20) * ui;
         ctx.font = `900 ${size}px ${SERIF}`;
         const w = ctx.measureText(trace.label).width + 16 + (trace.fix ? ARROW : 0);
-        let y = from.y + 34;
+        let y = from.y + labelDrop(zoom);
         // 兩邊的旗子之間放得下就不要蓋住旗子
         const [mine, theirs] = [toScreen(view, player.x, 0).x + 14 * grow, toScreen(view, enemy.x, 0).x - 14 * grow];
         let [left, right] = [8, view.width - 8];
@@ -385,7 +389,14 @@ function placeLabels(ctx: Ctx, view: View): Label[] {
         const clash = () => placed.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 25);
         while (clash() && y < from.y + 62) y += 26;
         if (clash() || (y > view.apron - 14 && !fresh)) continue;
-        placed.push({ trace, x, y: Math.min(y, view.apron - 14), w, h: 26, from, fresh, size });
+        if (view.sheet === null) y = Math.min(y, view.apron - 14);
+        const [halfW, halfH] = [w / 2, LABEL_H / 2];
+        const room = view.plates.reduce(
+            (gap, p) => Math.min(gap, Math.max(p.x - (x + halfW), x - halfW - (p.x + p.w), y - halfH - (p.y + p.h), p.y - (y + halfH))),
+            (view.sheet ?? Infinity) - (y + halfH)
+        );
+        const show = smoothstep(room / 6);
+        if (show > 0) placed.push({ trace, x, y, w, h: LABEL_H, from, fresh, size, show });
     }
     return placed;
 }
@@ -394,8 +405,8 @@ function drawLabels(ctx: Ctx, view: View, ink: Ink, placed: Label[]): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // 位子先給新的，畫的時候新的最後畫，才不會被舊的那根線劃過去
-    for (const { trace, x, y, w, h, from, fresh, size } of [...placed].reverse()) {
-        const strength = clamp(1 - trace.rank * (trace.side === 'player' ? 0.32 : 1.1), 0, 1);
+    for (const { trace, x, y, w, h, from, fresh, size, show } of [...placed].reverse()) {
+        const strength = clamp(1 - trace.rank * (trace.side === 'player' ? 0.32 : 1.1), 0, 1) * show;
         const target = toScreen(view, trace.targetX, trace.floor);
         ctx.strokeStyle = alpha(ink.glow, 0.8 * strength);
         ctx.lineWidth = fresh ? 1.6 : 1;
@@ -695,7 +706,7 @@ function drawBubble(ctx: Ctx, view: View, bubble: NonNullable<View['bubble']>, l
     const a = view.actors[bubble.side];
     const out = bubble.side === 'player' ? -1 : 1;
     const zoom = view.camera.zoom;
-    const grow = clamp(0.62 / zoom, 1, 1.42);
+    const grow = growOf(zoom);
     const head = toScreen(view, a.x + out * 44 * grow, a.groundY - 58 * grow);
     const pop = clamp(bubble.age / 0.18, 0, 1);
     const k = 1 + 2.7 * (pop - 1) ** 3 + 1.7 * (pop - 1) ** 2;

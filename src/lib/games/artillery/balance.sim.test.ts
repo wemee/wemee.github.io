@@ -15,7 +15,7 @@ import { aiSigmaForStage, enemyHpForStage, planStage } from './stage';
 import type { TerrainKind } from './terrain';
 
 // 一場對戰要試打好幾千發，機器忙的時候預設的 5 秒不夠
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: 180_000 });
 
 const PLACES = Object.keys(SCENES) as TerrainKind[];
 const SEEDS = [42, 7, 1234, 2026, 99999, 31337];

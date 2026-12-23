@@ -30,7 +30,7 @@ interface Cut {
 }
 
 /** 紙的範圍：鏡頭再怎麼跟著打過頭的砲彈跑也看不到邊 */
-const SHEET = { left: -480, top: 40, width: FIELD.width + 960, height: 740 };
+export const SHEET = { left: -480, top: 40, width: FIELD.width + 960, height: 740 };
 /** 再大 iPhone 就不給畫了 */
 const MAX_PIXELS = 15e6;
 

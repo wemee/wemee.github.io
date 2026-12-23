@@ -17,7 +17,7 @@ import { buildBackdrop, type Backdrop } from './backdrop';
 import { AIM, FIELD, PHYSICS, SPEED_OF_SOUND } from './config';
 import { buildField, type Field } from './field';
 import { FOES, type Foe } from './foes';
-import { layoutOf, worldOf, type Layout } from './layout';
+import { endingCamera, layoutOf, worldOf, type Layout } from './layout';
 import { LINES, type Cue } from './lines';
 import { apexOf, metres, readShot, shotToward, type Reading } from './plan';
 import { clamp, lerp, smoothstep } from './random';
@@ -51,8 +51,13 @@ export interface GameHooks {
     onPhase?(phase: Phase, demo: boolean): void;
     /** 打完一發的說明，給提示與報讀用。drift 是被打的那邊移了幾公尺，正的是往右 */
     onShot?(info: { side: Side; reading: Reading; hit: boolean; drift: number; count: number }): void;
+    /** 打完了：先把結局那張紙寫好，還不要拿出來 */
     onEnd?(end: StageEnd): void;
-    /** 名牌這些壓在畫面上的紙在哪，對話框才知道要讓開 */
+    /** 可以把紙插進來了 */
+    onSheet?(): void;
+    /** 寫好的那張紙，上緣會在哪個高度（CSS px）。鏡頭照這個讓開 */
+    sheetTop?(): number;
+    /** 名牌這些壓在畫面上的紙在哪，對話框和紙條才知道要讓開 */
     plates?(): Box[];
 }
 
@@ -119,6 +124,10 @@ export class ArtilleryGame {
     private field!: Field;
     private layout!: Layout;
     private camera!: Camera;
+    /** 前景黑紙的上緣。結局那張紙比較矮的時候，它要跟著沉下去 */
+    private apron = 0;
+    /** 結局：紙的上緣，和配合它的取景。還沒結束是 null */
+    private ending: { sheet: number; camera: Camera } | null = null;
 
     private phase: Phase = 'entering';
     private demo = true;
@@ -190,6 +199,10 @@ export class ArtilleryGame {
     get isDemo(): boolean {
         return this.demo;
     }
+    /** 前景黑紙現在的上緣（CSS px） */
+    get apronTop(): number {
+        return this.apron;
+    }
     get currentPhase(): Phase {
         return this.phase;
     }
@@ -204,12 +217,14 @@ export class ArtilleryGame {
         this.actorsHome();
         this.rebuild();
         this.camera = { ...this.layout.rest };
+        this.apron = this.layout.apron;
         this.enterTime = 0;
         this.setPhase('entering');
         this.audio.ambience(this.scene.ambience);
         for (let i = 0; i < 5; i++) this.audio.shuffle(i * 0.13);
         this.audio.opening();
         this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo, first: this.lifetime === 0 });
+        this.measurePlates();
         this.emitHp();
         this.emitAim();
     }
@@ -238,6 +253,7 @@ export class ArtilleryGame {
         this.later = [];
         this.bubble = null;
         this.drag = null;
+        this.ending = null;
         this.history = [];
         this.fired = this.hits = this.demoShots = 0;
         this.demoPull = -1;
@@ -283,7 +299,12 @@ export class ArtilleryGame {
         if (!this.core) return;
         const portrait = this.layout.portrait;
         this.rebuild();
-        if (this.phase !== 'flying' || portrait !== this.layout.portrait) this.camera = { ...this.layout.rest };
+        this.measurePlates();
+        this.apron = this.layout.apron;
+        if (this.ending) {
+            this.compose();
+            this.camera = { ...this.ending.camera };
+        } else if (this.phase !== 'flying' || portrait !== this.layout.portrait) this.camera = { ...this.layout.rest };
         this.loop.step(0);
     }
 
@@ -434,20 +455,13 @@ export class ArtilleryGame {
         const { outcome } = flight;
         const { shooter, impact, damage } = outcome;
         const foe: Side = shooter === 'player' ? 'enemy' : 'player';
-        const target = outcome.knockback[foe].from;
         this.flight = null;
         this.audio.endWhistle();
         this.audio.hush(1);
+        this.measurePlates();
 
-        const reading = readShot(this.core, outcome);
-        const thin = outcome.points.filter((_, i) => i % 3 === 0 || i === outcome.points.length - 1);
-        const trace: Trace = { side: shooter, points: thin, apex: outcome.points[flight.apex], impact, targetX: target.x, floor: this.core.groundAt(impact?.x ?? target.x), label: reading.label, fix: reading.blocked ? reading.fix : null, blocked: reading.blocked, rank: 0 };
-        this.traces = this.traces.filter((t) => t.side !== shooter || t.rank < 2.5).map((t) => 
-            // 舊的那幾發，「要怎麼改」已經過時了，只留發生過什麼
-            (t.side === shooter ? { ...t, rank: Math.round(t.rank) + 1, label: t.blocked ? '撞山' : t.label, fix: null } : t));
-        this.traces.push(trace);
+        const { trace, reading } = this.stitch(outcome);
         if (shooter === 'player') {
-            this.history.push(trace);
             this.marks = this.marks.map((m, i) => (i === 0 ? { ...m, short: reading.short, blocked: reading.blocked, fix: reading.fix } : m));
             this.audio.pin();
         }
@@ -527,6 +541,26 @@ export class ArtilleryGame {
         this.missed = shooter === 'player' && !hurt;
     }
 
+    /** 把打完的一發縫到天上，舊的往後退一格 */
+    private stitch(outcome: ShotOutcome): { trace: Trace; reading: Reading } {
+        const { shooter, impact, points } = outcome;
+        const targetX = outcome.knockback[shooter === 'player' ? 'enemy' : 'player'].from.x;
+        const reading = readShot(this.core, outcome);
+        const { label, blocked, fix } = reading;
+        const thin = points.filter((_, i) => i % 3 === 0 || i === points.length - 1);
+        const trace: Trace = { side: shooter, points: thin, apex: apexOf(points), impact, targetX, floor: this.core.groundAt(impact?.x ?? targetX), label, fix: blocked ? fix : null, blocked, rank: 0 };
+        this.traces = this.traces.filter((t) => t.side !== shooter || t.rank < 2.5).map((t) =>
+            // 舊的那幾發，「要怎麼改」已經過時了，只留發生過什麼
+            (t.side === shooter ? { ...t, rank: Math.round(t.rank) + 1, label: t.blocked ? '撞山' : t.label, fix: null } : t));
+        this.traces.push(trace);
+        if (shooter === 'player') this.history.push(trace);
+        return { trace, reading };
+    }
+
+    private measurePlates(): void {
+        this.plates = this.hooks.plates?.() ?? [];
+    }
+
     private missed = false;
 
     /** 落地之後停多久再換手：你的要等爆炸聲傳回來，牠的可以快一點 */
@@ -558,6 +592,8 @@ export class ArtilleryGame {
 
     private finish(cleared: boolean): void {
         this.setPhase('over');
+        this.hooks.onEnd?.({ cleared, stage: this.plan.stage, shots: this.fired, hits: this.hits, next: planStage(this.plan.stage + 1) });
+        this.after(cleared ? 1.5 : 1.3, () => this.hooks.onSheet?.());
         this.mood(cleared ? 'enemy' : 'player', 'down', Infinity);
         this.mood(cleared ? 'player' : 'enemy', 'happy', Infinity);
         if (cleared) {
@@ -571,9 +607,30 @@ export class ArtilleryGame {
             // 把這一場打過的每一條線都攤開來看
             this.traces = this.history.map((t, i) => ({ ...t, rank: i === this.history.length - 1 ? 0 : 1, label: i === this.history.length - 1 ? t.label : '' }));
         }
-        this.after(cleared ? 1.5 : 1.3, () =>
-            this.hooks.onEnd?.({ cleared, stage: this.plan.stage, shots: this.fired, hits: this.hits, next: planStage(this.plan.stage + 1) })
-        );
+        this.measurePlates();
+        this.compose();
+    }
+
+    /** 結局的取景：贏了推近看牠投降，輸了退到看得見每一條線。紙多高是量的，所以寫什麼都不會蓋到人和字 */
+    private compose(): void {
+        const { width, height } = this.view;
+        const { rest, closest, portrait } = this.layout;
+        const { player, enemy } = this.actors;
+        const close = this.core.getState().winner === 'player' && !this.calm;
+        const last = this.traces.at(-1);
+        const sheet = this.hooks.sheetTop?.() ?? height;
+        this.ending = {
+            sheet,
+            camera: endingCamera({
+                width,
+                height,
+                sheet,
+                plates: this.plates,
+                wish: close ? { x: enemy.x - (portrait ? 0 : 60), zoom: closest } : rest,
+                actors: (close ? [enemy] : [player, enemy]).map(({ x }) => ({ x, y: this.core.groundAt(x) })),
+                landing: last?.impact && last.label ? { x: last.impact.x, y: last.floor } : null,
+            }),
+        };
     }
 
     // ── 示範：沒人碰的時候自己打 ──────────────────
@@ -762,13 +819,18 @@ export class ArtilleryGame {
     }
 
     private updateCamera(dt: number): void {
-        const { rest, portrait } = this.layout;
+        const { rest, portrait, closest } = this.layout;
         const { width, height } = this.view;
         let goal: Camera = rest;
         let rate = 3.4;
-        const closest = portrait ? Math.max(0.92, rest.zoom * 2) : rest.zoom * 1.8;
 
-        if (this.demo) {
+        // 結局的紙邊是鋸齒的，前景的黑紙要沉到最深的那個缺口底下，不然會露出兩條邊
+        this.apron = damp(this.apron, Math.max(this.layout.apron, this.ending ? this.ending.sheet + 44 : 0), 5, dt);
+
+        if (this.ending) {
+            goal = this.ending.camera;
+            rate = 2.8;
+        } else if (this.demo) {
             // 示範的時候畫面就是海報：山不能動到蓋住標題
             if (this.flight) goal = { ...rest, x: rest.x + (this.shellAt(this.flight).x - rest.x) * 0.06, zoom: rest.zoom * (portrait ? 1 : 1.05) };
         } else if (this.calm) {
@@ -797,21 +859,14 @@ export class ArtilleryGame {
                 goal = { x, y: last.impact.y - (portrait ? 0 : 40), zoom: Math.min(closest, Math.max(rest.zoom, width / span)) };
                 rate = 5;
             }
-        } else if (this.phase === 'over' && this.core.getState().winner === 'player') {
-            const x = this.actors.enemy.x;
-            goal = { x: x - (portrait ? 0 : 60), y: this.core.groundAt(x) - (portrait ? -40 : 20), zoom: closest };
-            rate = 2.4;
         }
 
-        // 輸了的那張紙很高，畫面往上讓，不然狗會被蓋住
-        if (this.phase === 'over' && goal === rest) goal = { ...rest, y: rest.y + (portrait ? Math.max(0, 800 - height) : Math.min(150, height * 0.27)) / rest.zoom };
-
         // 手機把戰場擺在畫面上半部，鏡頭跟彈時也一樣。示範不行：山一升上來就蓋住標題
-        const lowered = portrait && goal !== rest && !this.demo && this.phase !== 'over' ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
+        const lowered = portrait && goal !== rest && !this.demo && !this.ending ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
         const halfW = width / 2 / lowered.zoom;
         const x = clamp(lowered.x, -440 + halfW, FIELD.width + 440 - halfW);
         const floor = rest.y + height / 2 / rest.zoom;
-        const y = Math.min(lowered.y, floor + 150 - height / 2 / lowered.zoom);
+        const y = this.ending ? goal.y : Math.min(lowered.y, floor + 150 - height / 2 / lowered.zoom);
         this.camera.x = damp(this.camera.x, halfW > 900 ? rest.x : x, rate, dt);
         this.camera.y = damp(this.camera.y, y, rate, dt);
         this.camera.zoom = damp(this.camera.zoom, lowered.zoom, rate * 0.8, dt);
@@ -856,7 +911,7 @@ export class ArtilleryGame {
         const text = lines[Math.floor(Math.random() * lines.length)];
         const speak = () => {
             this.bubble = { side, text, age: 0 };
-            this.plates = this.hooks.plates?.() ?? [];
+            this.measurePlates();
             this.bubbleFor = cue === 'bye' ? 5 : 1.3 + text.length * 0.09;
             this.audio.talk(this.plan.foe, text);
         };
@@ -931,7 +986,8 @@ export class ArtilleryGame {
         draw(this.view.ctx, {
             width,
             height,
-            apron: this.layout.apron,
+            apron: this.apron,
+            sheet: this.ending?.sheet ?? null,
             camera: this.camera,
             rest,
             shake: this.shake,
@@ -962,16 +1018,21 @@ export class ArtilleryGame {
 
     // ── 驗收用 ───────────────────────────────────
 
-    /** 直接打完這一關 */
-    settle(winner: Side): void {
+    /** 直接打完這一關。輸的那邊每一發都差 miss 個單位，跟真的打輸一樣有線、有標籤 */
+    settle(winner: Side, miss = 120): void {
         if (this.demo) this.takeOver();
         let guard = 0;
         while (!this.core.getState().over && guard++ < 60) {
             const side = this.core.getState().turn;
-            const loser: Side = winner === 'player' ? 'enemy' : 'player';
-            const shot = side === winner ? shotToward(this.core, side, this.core.centerOf(loser).x) : { angle: 62, power: 100 };
-            if (side === 'player') this.fired++;
-            this.core.step(shot);
+            const target = this.core.centerOf(side === 'player' ? 'enemy' : 'player').x;
+            const shot = shotToward(this.core, side, side === winner ? target : target - miss * this.core.facingOf(side));
+            const outcome = this.core.step(shot).observation.lastShot;
+            if (!outcome) continue;
+            this.stitch(outcome);
+            if (side === 'player') {
+                this.fired++;
+                if (outcome.damage.enemy > 0) this.hits++;
+            }
         }
         for (const side of ['player', 'enemy'] as Side[]) this.actors[side].x = this.core.getState().turrets[side].x;
         this.flight = null;

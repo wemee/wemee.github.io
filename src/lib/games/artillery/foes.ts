@@ -1,7 +1,7 @@
 /**
  * 對手的個性。六種動物用的是同一套「先找到正解、再加誤差」，差別只在誤差怎麼來，
  * 所以打幾發就看得出規律：猴子一發比一發遠、藍鵲越打越準、八哥抄你的。
- * 每種倍率都用 balance.test.ts 的模擬校正過，換個性不等於換難度。
+ * 每種倍率都用 balance.sim.test.ts 的模擬校正過，換個性不等於換難度。
  */
 
 export type FoeId = 'goat' | 'monkey' | 'magpie' | 'pangolin' | 'mynah' | 'bear';
