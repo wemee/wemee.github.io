@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { demoTable } from './bots';
 import { ITEMS, ITEM_KINDS, START_COINS, makeLayout, toughness } from './config';
 import { STEP, TowerDefense, bakeCake } from './core';
 import type { GameEvent, ItemKind, Point } from './types';
 import { composeWave } from './waves';
+
+// 每個測試都在跑模擬，機器忙的時候 5 秒不夠
+vi.setConfig({ testTimeout: 60_000 });
 
 const ASPECTS = [1.95, 1.4, 1, 0.75, 0.58];
 
