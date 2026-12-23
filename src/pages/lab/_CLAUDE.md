@@ -145,9 +145,11 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
   stable-baselines3 → 手刻策略梯度 REINFORCE → 獎勵塑形/wrappers → 自訂環境(CatchEnv) → 端到端訓練 PPO。
   **手刻為主 + 必要時用 SB3。** 共用素材 `notebooks/_rl_shared.py`、產生器 `gen_rl_1to4.py`/`gen_rl_5to8.py`。
   notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練）。**已上線**（feat 7598b2f）；owner Colab 驗證 02/03/08 皆成功。
-- **`cv/deep-vision`**（獨立 `cv` 軌道，2026-05-30 建置）：影像即張量 → CNN on CIFAR → 遷移學習 → 資料增強 →
+- **`cv/deep-vision`**（獨立 `cv` 軌道，2026-05-30 建置，2026-12 重做）：影像即張量 → CNN on CIFAR → 遷移學習 → 資料增強 →
   YOLO 物件偵測 → 影像分割 → Grad-CAM → 端到端分類器+部署。**業界現成套件取向**（ultralytics/timm/grad-cam）。
   素材 `_cv_shared.py`、產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`。訓練吃 GPU → **無輸出提交**留 Colab。**已 Colab 驗證 OK。**
+  - 八堂的互動格看同一張照片（紅燈、機車、後座的狗，CC0）。模型與素材怎麼重做，看 `notebooks/cv/browser/README.md`；
+    瀏覽器那一頭在 `src/lib/lab/cv/`，答案都和 PyTorch／torchvision／ultralytics 對過（`cv.test.ts`）。
 - **`ds/data-analysis`**（獨立 `ds` 軌道，2026-05-30 建置）：流程 → 清理 → EDA → 視覺化 → 特徵工程 → 統計檢定 →
   分析→模型 → 端到端報告。用 seaborn Titanic 資料,最輕量的軌道(Colab 全內建)。素材 `_ds_shared.py`、
   產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`。**無輸出提交。已驗證 OK。**
@@ -244,13 +246,14 @@ KV cache → SFT（單位數加法指令）→ DPO。
 直接做視覺進階主題（避免與 pytorch 的 CNN 基礎重疊）。owner 選**業界標準現成套件**取向。
 - **8 課課綱**：① 影像即張量/torchvision transforms ② CNN on CIFAR-10（現代 BN/Dropout）③ 遷移學習
   （凍結 ResNet-18 backbone + 換頭）④ 資料增強 & 過擬合 ⑤ 物件偵測（**ultralytics YOLO** 推論）
-  ⑥ 影像分割（YOLO-seg 實例分割 + deeplabv3 語意分割概念）⑦ **Grad-CAM** 可解釋性（呼應 sklearn SHAP）
+  ⑥ 影像分割（YOLO-seg 實例分割 + deeplabv3 語意分割概念）⑦ **Grad-CAM** 可解釋性（表格資料的對應工具 SHAP 在 `ml/boosting/07-shap`，不在 scikit-learn）
   ⑧ 端到端：遷移學習分類器 + Top-3 推論 + ONNX/TF.js 部署橋接（呼應站上 MNIST 手寫辨識）。
 - **新套件（都 Colab 一鍵 pip）**：`ultralytics`(L05/06)、`timm`(L03 提及)、`grad-cam`(L07,import 名
   `pytorch_grad_cam`)。L05/06 用 `yolov8n.pt`/`yolov8n-seg.pt`（穩、自動下載權重）;L07 用 grad-cam repo 自帶
   的 both.png（貓+狗,穩定 URL）+ `ResNet50_Weights.DEFAULT.meta["categories"]` 取類別名。
 - **檔案**：素材 `_cv_shared.py`（install 字串、`CIFAR_SRC` 類別/正規化常數、`SHOW_SRC` grid 顯示、
-  `LOAD_IMAGE_SRC`）;產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`;預覽 `gen_previews.py` 的 `cv_01`…`cv_08`。
+  `LOAD_IMAGE_SRC`）;產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`;預覽圖是真輸出
+  （`notebooks/cv/browser/previews.py`，不在 `gen_previews.py`）。
 - **提交策略**：訓練吃 GPU → notebook **無輸出提交**留 Colab T4 跑（同 agent/rl）。本機僅產預覽圖。
 - **上線狀態**：本機 `npm run build` 已過（dist 生 cv 兩個 index + 8 課 + 8 webp）。**待 push main + Colab 驗證。**
 
