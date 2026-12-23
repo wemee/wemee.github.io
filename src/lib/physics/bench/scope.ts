@@ -277,6 +277,10 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
         const from = last ?? { i, y: v };
         const steps = Math.max(1, Math.abs(i - from.i));
         for (let k = 0; k <= steps; k++) values[Math.round(from.i + ((i - from.i) * k) / steps)] = from.y + ((v - from.y) * k) / steps;
+        // 手指很難剛好碰到螢幕邊緣，差一點點就當作畫到底了
+        const edge = Math.round(points * 0.07);
+        if (i <= edge && (!last || i < last.i)) values.fill(v, 0, i);
+        if (i >= points - 1 - edge && (!last || i > last.i)) values.fill(v, i);
         last = { i, y: v };
         cursor = i;
       };
