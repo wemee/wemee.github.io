@@ -86,21 +86,26 @@ export function drawGround(ctx: Ctx, g: Ground): void {
     high = Math.max(high, h);
     low = Math.min(low, h);
   }
-  // 暈渲：和大地圖一樣光從西北來，向陽偏暖、背光偏藍紫
+  // 暈渲：和大地圖一樣光從西北來，向陽偏暖、背光偏藍紫。先畫一格一點，再放大抹平
   const cell = step * g.scale;
+  const shade = Object.assign(document.createElement('canvas'), { width: nx, height: ny });
+  const small = shade.getContext('2d')!;
+  const pixels = small.createImageData(nx, ny);
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const q = j * nx + i;
-      const slope = (land[q] - land[Math.max(0, q - 1)] + (land[q] - land[Math.max(0, q - nx)])) / 2;
+      const slope = (i ? land[q] - land[q - 1] : land[q + 1] - land[q]) + (j ? land[q] - land[q - nx] : land[q + nx] - land[q]);
       const t = (land[q] - low) / (high - low);
-      const lit = Math.max(-1, Math.min(1, slope * 0.55));
-      const base = [196 + 46 * t, 214 + 22 * t, 176 + 30 * t];
+      const lit = Math.max(-1, Math.min(1, slope * 0.3));
       const to = lit > 0 ? [255, 250, 226] : [122, 138, 176];
-      const k = Math.abs(lit) * (lit > 0 ? 0.6 : 0.5);
-      ctx.fillStyle = `rgb(${base.map((c, n) => Math.round(c + (to[n] - c) * k)).join(' ')})`;
-      ctx.fillRect(Math.floor(i * cell), Math.floor(j * cell), Math.ceil(cell) + 1, Math.ceil(cell) + 1);
+      const k = Math.abs(lit) * (lit > 0 ? 0.6 : 0.55);
+      [196 + 46 * t, 214 + 22 * t, 176 + 30 * t].forEach((c, n) => (pixels.data[q * 4 + n] = c + (to[n] - c) * k));
+      pixels.data[q * 4 + 3] = 255;
     }
   }
+  small.putImageData(pixels, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(shade, -cell / 2, -cell / 2, nx * cell, ny * cell);
   ctx.lineCap = 'round';
   for (let level = Math.ceil(low / 2) * 2; level < high; level += 2) {
     const main = level % 10 === 0;
@@ -235,6 +240,8 @@ export interface Pose {
   heard: boolean;
   /** 0～1，斷線時抖一下 */
   jolt?: number;
+  /** 0～1，高興得跳起來 */
+  hop?: number;
 }
 
 /** 尖端到身體中心，公尺 */
@@ -252,7 +259,8 @@ export function drawPerson(ctx: Ctx, g: Ground, p: Pose, time: number): void {
   ctx.save();
   ctx.translate(X(g, p.x) + (p.jolt ? Math.sin(time * 70) * 5 * p.jolt : 0), Y(g, p.y));
   ctx.rotate(p.turn);
-  ctx.scale(cm, cm);
+  const up = 1 + (p.hop ?? 0) * 0.13;
+  ctx.scale(cm * up, cm * up);
   const line = 2.2 / cm;
   ctx.lineJoin = ctx.lineCap = 'round';
   const shape = (fill: string, path: () => void) => {

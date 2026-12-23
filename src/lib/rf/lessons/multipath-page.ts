@@ -1,0 +1,549 @@
+/** 第 4 站：從山屋一路放大到腳邊兩公尺，拿著無線電找洞、繞洞，再把整張地掀開 */
+import { finish } from '@/components/rf/finish';
+import { mountRadio } from '@/components/rf/radio';
+import { fitCanvas } from '@/lib/kit/canvas';
+import { debug } from '@/lib/kit/debug';
+import { onDrag } from '@/lib/kit/input';
+import { ease, reducedMotion } from '@/lib/kit/juice';
+import { createLoop } from '@/lib/kit/loop';
+import { sound, type Voice } from '@/lib/kit/sound';
+import { createAir } from '@/lib/rf/map/air';
+import { createMap } from '@/lib/rf/map/map';
+import { PLACES } from '@/lib/rf/map/places';
+import type { Spot } from '@/lib/rf/map/terrain';
+import { toX, toY } from '@/lib/rf/map/view';
+import { SIGNAL } from '@/lib/rf/map/waves';
+import { createMessage, firstWords, WORD_COUNT } from './message';
+import { ALL, arrows, BAND, createField, FLAGS, HOLE, marginDb, meanAmp, PATHS, PIT, stroll } from './multipath';
+import { drawBreak, drawChain, drawFist, drawFlag, drawGround, drawPerson, drawSignal, REACH, tips, type Ground } from './multipath-view';
+
+const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+const still = reducedMotion();
+const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+/** 走多快，公尺／秒。滑鼠甩再快，人也只能這樣走，不然會跳過洞 */
+const PACE = 0.8;
+/** 天線旁邊多大一圈看得到地上的電波，公尺 */
+const SCRATCH = 0.115;
+/** 旗子的圈圈 */
+const CIRCLE = 0.045;
+const WIFI = { min: 2412, max: 2472 };
+
+/** find：還在洞裡；walk：從黃旗走到綠旗 */
+let stage: 'find' | 'walk' = 'find';
+let mine = false;
+let mhz = BAND.start;
+let wifi = false;
+let pair = false;
+let mix = [...ALL];
+let mixTo = [...ALL];
+let field = createField(mhz, mix);
+let open = 0;
+let openTo = 0;
+
+let tip: Spot = { ...PIT };
+let turn = 0.35;
+let walked = 0;
+let target: Spot | null = null;
+/** 自己走回起點，這時候不算、也不刮地 */
+let homing = false;
+let rest = 0;
+let jolt = 0;
+let joy = 0;
+/** 正在從黃旗走過去 */
+const run = { on: false, dead: false, carry: 0, words: 0 };
+const breaks: Spot[] = [];
+const tries = { one: 0, two: 0 };
+const won = { one: 0, two: 0 };
+
+const air = createAir();
+const message = createMessage();
+const heard = () => Math.max(...tips({ ...tip, turn, pair }).map((t) => field(t.x, t.y)));
+const ears = (p: Spot) => Math.max(...tips({ ...p, turn, pair }).map((t) => field(t.x, t.y)));
+
+// ───────── 從山上飛下來 ─────────
+const patch = $<HTMLElement>('#patch');
+let fall = 0;
+const map = createMap($('#map'), {
+  see: [PLACES.hut, PLACES.cliff],
+  draw(ctx, view) {
+    const [x0, y0, x1, y1] = [toX(view, PLACES.hut.x), toY(view, PLACES.hut.y), toX(view, PLACES.cliff.x), toY(view, PLACES.cliff.y)];
+    const t = ease.inOutQuad(Math.min(1, fall / 1.1));
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+    ctx.strokeStyle = SIGNAL;
+    ctx.lineWidth = 5;
+    ctx.setLineDash([2, 9]);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.setLineDash([]);
+  },
+  tick(dt) {
+    const before = fall;
+    fall += dt;
+    if (before < 0.5 && fall >= 0.5) map.look([PLACES.cliff], { ms: 1300, maxScale: 60000 });
+    if (fall > 1.55) land();
+  },
+});
+map.marker({ at: PLACES.hut, icon: 'hut', label: '一格山屋' }).el.classList.add('is-lit');
+map.marker({ at: PLACES.cliff, icon: 'hiker', label: '回音壁', size: 48 });
+function land() {
+  if (patch.classList.contains('is-here')) return;
+  patch.classList.add('is-here');
+  setTimeout(() => map.loop.pause(), 700);
+}
+if (still) land();
+
+// ───────── 兩公尺見方的地 ─────────
+const view = fitCanvas($<HTMLCanvasElement>('#ground'), { onResize: () => (layout(), render()) });
+const grip = $<HTMLButtonElement>('#grip');
+const bubble = $<HTMLElement>('#bubble');
+const pull = $<HTMLElement>('#pull');
+const ways = [...patch.querySelectorAll<HTMLButtonElement>('.way')];
+let g: Ground;
+/** 走得到的範圍，公尺 */
+let bounds = { left: -1, right: 1, top: -1, bottom: 1 };
+const sheetOf = () => {
+  const canvas = document.createElement('canvas');
+  return { canvas, ctx: canvas.getContext('2d')! };
+};
+/** land 地面；signal 整片電波；mask 刮開的地方；layer 合起來 */
+const [land0, signal, mask, layer] = [sheetOf(), sheetOf(), sheetOf(), sheetOf()];
+let stale = true;
+/** 走過的路，畫面變大小時要重刮 */
+const trail: Spot[][] = [];
+
+function layout() {
+  const { width, height } = view;
+  const ratio = view.canvas.width / width;
+  const floating = getComputedStyle($('.rf-left')).position === 'absolute';
+  const box = patch.getBoundingClientRect();
+  const left = floating ? $('.rf-left').getBoundingClientRect().right - box.left + 12 : 0;
+  const right = floating ? $('.rf-right').getBoundingClientRect().left - box.left - 12 : width;
+  const scale = Math.min(520, (right - left) / 1.3, height / 1.36);
+  g = { width, height, scale, cx: (left + right) / 2, cy: floating ? height * 0.5 : height * 0.5 + 6 };
+  bounds = { left: (left + 14 - g.cx) / scale, right: (right - 14 - g.cx) / scale, top: (46 - g.cy) / scale, bottom: (height - 40 - g.cy) / scale };
+  for (const s of [land0, signal, mask, layer]) {
+    s.canvas.width = view.canvas.width;
+    s.canvas.height = view.canvas.height;
+    s.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+  drawGround(land0.ctx, g);
+  for (const line of trail) line.forEach((p, i) => scratch(line[Math.max(0, i - 1)], p));
+  stale = true;
+  placeWays(floating);
+}
+
+function scratch(a: Spot, b: Spot) {
+  const { ctx } = mask;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = SCRATCH * 2 * g.scale;
+  ctx.beginPath();
+  ctx.moveTo(g.cx + a.x * g.scale, g.cy + a.y * g.scale);
+  ctx.lineTo(g.cx + b.x * g.scale + 0.01, g.cy + b.y * g.scale);
+  ctx.stroke();
+  dirty = true;
+}
+let dirty = true;
+
+function compose() {
+  if (stale) drawSignal(signal.ctx, g, mhz, mix);
+  if (stale || dirty) {
+    const { ctx } = layer;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, g.width, g.height);
+    ctx.drawImage(mask.canvas, 0, 0, g.width, g.height);
+    if (open > 0) {
+      ctx.beginPath();
+      ctx.arc(g.cx + tip.x * g.scale, g.cy + tip.y * g.scale, ease.inOutQuad(open) * Math.hypot(g.width, g.height), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.drawImage(signal.canvas, 0, 0, g.width, g.height);
+  }
+  stale = dirty = false;
+}
+
+/** 掀開之後，六條路從圖邊進來 */
+function placeWays(floating: boolean) {
+  const panel = $<HTMLElement>('#rf-finish');
+  const box = patch.getBoundingClientRect();
+  const low = floating && !panel.hidden ? panel.getBoundingClientRect().top - box.top - 40 : g.height - 34;
+  const edge = { left: g.cx + bounds.left * g.scale + 24, right: g.cx + bounds.right * g.scale - 24, top: 34, bottom: low };
+  const [cx, cy] = [(edge.left + edge.right) / 2, (edge.top + edge.bottom) / 2];
+  ways.forEach((el, i) => {
+    const p = PATHS[i];
+    const k = Math.min(Math.abs((edge.right - cx) / (p.x || 1e-6)), Math.abs((edge.bottom - cy) / (p.y || 1e-6)));
+    el.style.translate = `${cx + p.x * k}px ${cy + p.y * k}px`;
+    el.style.setProperty('--turn', `${Math.atan2(-p.y, -p.x)}rad`);
+  });
+}
+
+function render() {
+  if (!g) return;
+  compose();
+  const { ctx } = view;
+  view.clear();
+  ctx.drawImage(land0.canvas, 0, 0, g.width, g.height);
+  ctx.drawImage(layer.canvas, 0, 0, g.width, g.height);
+  if (stage === 'walk') {
+    const wave = still ? 0 : clock;
+    drawFlag(ctx, g, FLAGS.from, '#ffc61a', '起點', wave);
+    drawFlag(ctx, g, FLAGS.to, '#2f7a56', '終點', wave + 1);
+    breaks.forEach((b) => drawBreak(ctx, g, b));
+  }
+  drawFist(ctx, g, g.cx + bounds.left * g.scale + 4, g.height - 18);
+  const good = marginDb(heard()) >= 0;
+  drawPerson(ctx, g, { ...tip, turn, walked, pair, heard: good, jolt, hop: Math.abs(Math.sin(joy * 8)) * Math.min(1, joy) }, clock);
+
+  const [x, y] = [g.cx + tip.x * g.scale, g.cy + tip.y * g.scale];
+  grip.style.transform = `translate(${x}px, ${y}px) rotate(${turn}rad) translate(-50%, ${0.02 * g.scale}px)`;
+  grip.style.width = `${0.56 * g.scale}px`;
+  grip.style.height = `${0.72 * g.scale}px`;
+  if (!mine) pull.style.transform = `translate(${x + (0.17 - Math.sin(turn) * 0.2) * g.scale}px, ${y + 0.2 * g.scale}px)`;
+  const half = bubble.offsetWidth / 2;
+  const [lo, hi] = [g.cx + bounds.left * g.scale - 8 + half, g.cx + bounds.right * g.scale + 8 - half];
+  bubble.style.transform = `translate(${Math.max(lo, Math.min(hi, x))}px, ${y - 20}px) translate(-50%, -100%)`;
+}
+
+// ───────── 抓著他走 ─────────
+const toMetres = (e: { clientX: number; clientY: number }): Spot => {
+  const p = view.point(e);
+  return { x: (p.x - g.cx) / g.scale, y: (p.y - g.cy) / g.scale };
+};
+const keep = (p: Spot): Spot => ({ x: Math.max(bounds.left, Math.min(bounds.right, p.x)), y: Math.max(bounds.top, Math.min(bounds.bottom, p.y)) });
+
+let held = false;
+let off: Spot = { x: 0, y: 0 };
+function take() {
+  mine = true;
+  homing = false;
+  idle = 0;
+  patch.classList.add('is-touched');
+}
+onDrag(grip, {
+  start(p) {
+    const at = toMetres(p.event);
+    off = { x: tip.x - at.x, y: tip.y - at.y };
+    held = true;
+    take();
+    grip.classList.add('is-held');
+  },
+  move(p) {
+    const at = toMetres(p.event);
+    target = keep({ x: at.x + off.x, y: at.y + off.y });
+  },
+  end() {
+    held = false;
+    grip.classList.remove('is-held');
+    if (stage === 'walk' && !run.on) rest = run.dead ? 0.5 : 1;
+    speak();
+  },
+});
+grip.addEventListener('keydown', (e) => {
+  const step = e.shiftKey ? 0.1 : 0.02;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  take();
+  const from = target ?? tip;
+  target = keep({ x: from.x + d[0], y: from.y + d[1] });
+});
+patch.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('button')) return;
+  take();
+  target = keep(toMetres(e));
+});
+
+/** 走一小段。回傳這一步走了多遠 */
+function walk(dt: number) {
+  if (!target) return;
+  const far = dist(tip, target);
+  const step = Math.min(far, (homing ? 1.5 : PACE) * dt);
+  if (far < 0.0005) {
+    target = null;
+    if (homing) arriveHome();
+    else if (stage === 'walk' && !held && !run.on) rest = run.dead ? 0.5 : 1.2;
+    return;
+  }
+  const next = { x: tip.x + ((target.x - tip.x) / far) * step, y: tip.y + ((target.y - tip.y) / far) * step };
+  if (stage === 'walk' && !homing) judge(next);
+  // 身體像被拖著走，再慢慢轉回面向北邊，才不會一直擋住前面
+  const body = { x: tip.x - Math.sin(turn) * REACH, y: tip.y + Math.cos(turn) * REACH };
+  const pulled = Math.atan2(-(body.x - next.x), body.y - next.y);
+  turn = Math.max(-1.25, Math.min(1.25, pulled)) * (1 - step * 0.9);
+  walked += step;
+  if (!homing) {
+    scratch(tip, next);
+    const line = trail[trail.length - 1];
+    if (!line || dist(line[line.length - 1], tip) > 0.02) trail.push([tip, next]);
+    else if (dist(line[Math.max(0, line.length - 2)], next) > 0.02) line.push(next);
+    else line[line.length - 1] = next;
+  }
+  tip = next;
+}
+
+// ───────── 從黃旗走到綠旗 ─────────
+function judge(next: Spot) {
+  const kind = pair ? 'two' : 'one';
+  if (!run.on && !run.dead && dist(tip, FLAGS.from) <= CIRCLE && dist(next, FLAGS.from) > CIRCLE) {
+    Object.assign(run, { on: true, carry: 0, words: 0 });
+    tries[kind]++;
+    score();
+  }
+  if (!run.on) return;
+  const { broke, carry } = stroll(ears, tip, next, run.carry);
+  run.carry = carry;
+  if (broke) {
+    run.on = false;
+    run.dead = true;
+    breaks.push(broke);
+    if (breaks.length > 8) breaks.shift();
+    jolt = 1;
+    air.lost();
+    say('斷在這個洞裡。放手，回黃旗再來。', true);
+    bubble.textContent = '沙沙沙……';
+    return;
+  }
+  const words = Math.floor((1 - dist(next, FLAGS.to) / dist(FLAGS.from, FLAGS.to)) * WORD_COUNT);
+  if (words > run.words) {
+    run.words = words;
+    sound.tone({ freq: 660, release: 0.05, gain: 0.05, type: 'triangle', id: 'word' });
+  }
+  if (dist(next, FLAGS.to) > CIRCLE) return;
+  run.on = false;
+  run.words = WORD_COUNT;
+  won[kind] ||= tries[kind];
+  joy = 1.5;
+  target = null;
+  sound.chord(['D4', 'A4', 'D5', 'F#5'], { strum: 0.07, gain: 0.2, type: 'triangle' });
+  score();
+  say(pair ? '一支掉進洞裡，另一支還在。' : `第 ${tries.one} 次，走到了。換兩支天線試試。`, true);
+  hold = 4;
+}
+function goHome() {
+  Object.assign(run, { on: false, dead: false, carry: 0, words: 0 });
+  homing = true;
+  target = { ...FLAGS.from };
+}
+function arriveHome() {
+  homing = false;
+  turn *= 0.6;
+  bubble.textContent = firstWords(0);
+}
+
+const scoreboard = $<HTMLElement>('#score');
+function score() {
+  scoreboard.hidden = false;
+  for (const kind of ['one', 'two'] as const) {
+    const li = scoreboard.querySelector(`[data-kind=${kind}]`)!;
+    li.classList.toggle('is-done', won[kind] > 0);
+    li.querySelector('b')!.textContent = won[kind] ? `第 ${won[kind]} 次走到` : tries[kind] ? `試了 ${tries[kind]} 次` : '還沒試';
+  }
+}
+
+// ───────── 無線電 ─────────
+const radio = mountRadio($<HTMLElement>('#radio'), {
+  ...BAND,
+  value: mhz,
+  step: 0.1,
+  turns: 0.75,
+  show: () => [mhz.toFixed(wifi ? 0 : 1), 'MHz'],
+  onTune(v, done) {
+    take();
+    tune(v);
+    if (done) speak();
+  },
+  onChannel: (i) => [flipOpen, flipPair, flipWifi][i](),
+});
+function tune(v: number) {
+  mhz = wifi ? WIFI.min + ((v - BAND.min) / (BAND.max - BAND.min)) * (WIFI.max - WIFI.min) : v;
+  retune();
+}
+function retune() {
+  field = createField(mhz, mix);
+  stale = true;
+}
+const keys = [...patch.closest('.rf-page')!.querySelectorAll<HTMLButtonElement>('#radio [data-channel]')];
+const light = () => [openTo > 0, pair, wifi].forEach((on, i) => keys[i].setAttribute('aria-pressed', String(on)));
+function flipOpen() {
+  take();
+  openTo = openTo ? 0 : 1;
+  patch.classList.toggle('is-open', openTo > 0);
+  if (openTo) placeWays(getComputedStyle($('.rf-left')).position === 'absolute');
+  sound.noise({ release: 0.4, gain: 0.12, filter: { type: 'bandpass', freq: openTo ? 900 : 600, q: 0.7 } });
+  if (openTo) say(countLine(), true);
+  else {
+    mixTo = [...ALL];
+    ways.forEach((w) => w.setAttribute('aria-pressed', 'true'));
+  }
+  light();
+}
+function flipPair() {
+  take();
+  pair = !pair;
+  light();
+  say(pair ? '兩支隔十六公分，哪支大聲聽哪支。直直走看看。' : '剩一支天線。', true);
+  hold = 5;
+  if (stage === 'walk') goHome();
+}
+function flipWifi() {
+  take();
+  wifi = !wifi;
+  tune(radio.value);
+  radio.value = radio.value;
+  light();
+  say(wifi ? '波長短 2.6 倍，洞也小 2.6 倍、密 2.6 倍。' : '換回 LoRa。洞又跟拳頭一樣大。', true);
+  hold = 5;
+}
+ways.forEach((el, i) =>
+  el.addEventListener('click', () => {
+    take();
+    mixTo[i] = mixTo[i] ? 0 : 1;
+    el.setAttribute('aria-pressed', String(mixTo[i] > 0));
+    sound.click({ freq: mixTo[i] ? 1500 : 800, gain: 0.14 });
+    say(countLine(), true);
+    hold = 6;
+  }),
+);
+function countLine(): string {
+  const n = mixTo.filter(Boolean).length;
+  if (n === PATHS.length) return '六條路疊出來的。點圖邊的箭頭，擋掉幾條。';
+  if (n > 2) return `剩 ${n} 條路，洞還在，換了位置。`;
+  return ['全擋掉，什麼都沒有了。', '剩一條路。沒有洞，也沒有特別大聲的地方。', '剩兩條路，洞排成一條一條。'][n];
+}
+
+let said = '';
+/** 幾秒內不要被平常的話蓋掉 */
+let hold = 0;
+function say(text: string, aloud = false) {
+  if (text !== said) radio.say(text);
+  said = text;
+  if (aloud) {
+    speak();
+    hold = 3;
+  }
+}
+const speak = () => radio.say(said, said);
+
+function chat(margin: number): string {
+  if (stage === 'find') {
+    if (margin >= 0) return mine ? '聽到了！不要動，讓他講完。' : '有了……又沒了。';
+    return idle > 9 && mine ? '人不動，把頻率轉一格也可以。' : '你站在洞裡。手挪一下就好。';
+  }
+  if (openTo) return countLine();
+  if (homing) return '走回黃旗。';
+  if (run.dead) return '斷了。放手，回黃旗再來。';
+  if (!run.on) return dist(tip, FLAGS.from) <= CIRCLE ? '從黃旗走到綠旗，一路不能斷。' : '先探路也可以。要從黃旗出發才算。';
+  return margin > 6 ? '很清楚，往前走。' : margin > 2.5 ? '有點沙。' : '快斷了，往旁邊閃！';
+}
+
+// ───────── 每一步 ─────────
+let clock = 0;
+let idle = 0;
+let glow = 0;
+let carrier: Voice | null = null;
+let beat = 0;
+let start = { ...PIT };
+let spoke = false;
+const loop = createLoop({
+  element: patch,
+  update(dt) {
+    if (!still) clock += dt;
+    idle = held || target ? 0 : idle + dt;
+    hold = Math.max(0, hold - dt);
+    jolt = Math.max(0, jolt - dt * 2.5);
+    joy = Math.max(0, joy - dt);
+    if (!mine && !still) perform();
+    if (rest > 0 && !held && (rest -= dt) <= 0) goHome();
+    walk(dt);
+
+    if (open !== openTo) {
+      open = still ? openTo : Math.max(0, Math.min(1, open + Math.sign(openTo - open) * dt * 1.7));
+      dirty = true;
+    }
+    if (mix.some((m, i) => m !== mixTo[i])) {
+      mix = mix.map((m, i) => (still || Math.abs(mixTo[i] - m) < 0.02 ? mixTo[i] : m + (mixTo[i] - m) * (1 - Math.exp(-dt * 9))));
+      retune();
+    }
+
+    const amp = heard();
+    const margin = marginDb(amp);
+    const good = margin >= 0;
+    if (stage === 'find') {
+      const now = message.update(dt, margin);
+      if (now.word !== undefined) bubble.textContent = message.text;
+      if (now.word && mine) sound.tone({ freq: 660, release: 0.05, gain: 0.05, type: 'triangle', id: 'word' });
+      if (good && mine && !spoke) {
+        spoke = true;
+        air.speak('dui4 , bu2 yao4 dong4', { pitch: 190, gain: 0.35 });
+      }
+      if (now.done && mine) solve();
+    } else if (run.on || run.words === WORD_COUNT) bubble.textContent = firstWords(run.words);
+    if (hold <= 0) say(chat(margin));
+
+    // 螢幕和聲音十分之一秒更新一次就夠
+    beat += dt;
+    if (beat < 0.1) return;
+    beat = 0;
+    radio.meter((margin + 12) / 26);
+    radio.hearing(good);
+    glow = mine && idle < 5 && fall > 1 ? 1 : 0;
+    if (glow && !carrier && sound.ctx) carrier = sound.tone({ freq: 392, hold: Infinity, attack: 0.05, gain: 0.0001, type: 'triangle', id: 'carrier' });
+    carrier?.volume(glow * 0.09 * Math.min(1.6, amp / meanAmp()) + 0.0001, 0.05);
+    air.hiss(glow * Math.max(0, 1 - amp / (HOLE * 2.2)), 0);
+  },
+  render,
+});
+
+/** 還沒人碰：他自己把手伸出去又縮回來，聽到幾個字又斷掉 */
+function perform() {
+  const reach = Math.max(0, Math.sin((clock - 1.4) * 0.8)) * 0.13;
+  target = clock < 1.4 ? null : { x: PIT.x + reach, y: PIT.y + reach * 0.25 };
+}
+
+function solve() {
+  const moved = dist(tip, start) * 100;
+  stage = 'walk';
+  joy = 1.6;
+  hold = 3;
+  air.arrived();
+  bubble.textContent = message.text;
+  say('整句都聽到了！', true);
+  finish('multipath', moved < 2 ? '一步都沒走，只轉了頻率。' : `只挪了 ${Math.round(moved)} 公分。`);
+  keys.forEach((k, i) => setTimeout(() => ((k.disabled = false), sound.click({ freq: 1200 + i * 300 })), 1500 + i * 160));
+  score();
+  scoreboard.hidden = true;
+  rest = 2.4;
+}
+
+// ───────── 箭頭接龍 ─────────
+const chain = fitCanvas($<HTMLCanvasElement>('#chain'), { onResize: () => paintChain() });
+function paintChain() {
+  chain.clear();
+  drawChain(chain.ctx, chain.width, chain.height, arrows(tip.x, tip.y, mhz, mix), mix);
+}
+let chainSeen = true;
+new IntersectionObserver(([e]) => (chainSeen = e.isIntersecting)).observe(chain.canvas);
+(function frame() {
+  if (chainSeen && !document.hidden) paintChain();
+  requestAnimationFrame(frame);
+})();
+
+keys.forEach((k) => (k.disabled = true));
+light();
+trail.push([tip]);
+layout();
+loop.start();
+document.fonts?.load("16px 'Chocolate Classical Sans'", '一顆石頭').then(() => (layout(), render()));
+
+debug({
+  get state() {
+    return { stage, tip, run: { ...run }, tries, won, mhz, pair, margin: marginDb(heard()), mix };
+  },
+  get ground() {
+    return g;
+  },
+  go: (x: number, y: number) => (take(), (target = keep({ x, y }))),
+  solve: () => (take(), (target = { x: PIT.x + 0.13, y: PIT.y + 0.03 })),
+});

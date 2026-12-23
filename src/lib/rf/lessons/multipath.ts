@@ -140,3 +140,53 @@ export function stroll(amp: (p: Spot) => number, from: Spot, to: Spot, carry = 0
   }
   return { broke: null, carry };
 }
+
+// ───────── 背面用的 ─────────
+
+/** 以 kmh 往東走 seconds 秒，每一刻的振幅 */
+export function ride(kmh: number, seconds: number, samples: number, mhz = BAND.start): Float32Array {
+  const amp = createField(mhz);
+  const metres = (kmh / 3.6) * seconds;
+  return Float32Array.from({ length: samples }, (_, i) => amp((i / (samples - 1)) * metres, 0.2));
+}
+
+/** 這一趟掉進洞裡幾次 */
+export function drops(trace: ArrayLike<number>): number {
+  let n = 0;
+  for (let i = 1; i < trace.length; i++) if (trace[i] < HOLE && trace[i - 1] >= HOLE) n++;
+  return n;
+}
+
+/** 最大都卜勒頻移 v／λ，Hz */
+export const dopplerHz = (kmh: number, mhz = BAND.start): number => kmh / 3.6 / wavelengthM(mhz);
+
+/** 振幅的機率密度，平均功率是 1。k 是最強那條和其他全部加起來的功率比；0 就是 Rayleigh */
+export function density(r: number, k = 0): number {
+  const z = 2 * r * Math.sqrt(k * (1 + k));
+  // I₀(z)·e^(−z)，數值積分；大的 z 才不會爆掉
+  let sum = 0;
+  for (let i = 0; i < 64; i++) sum += Math.exp(z * (Math.cos(((i + 0.5) / 64) * Math.PI) - 1));
+  return 2 * (1 + k) * r * (sum / 64) * Math.exp(-k - (1 + k) * r * r + z);
+}
+
+/** 比平均小 db 以上的機會 */
+export function chanceBelow(db: number, k = 0): number {
+  const top = 10 ** (-db / 20);
+  const n = 400;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += density(((i + 0.5) / n) * top, k);
+  return (sum * top) / n;
+}
+
+/** 隨便站：在 60 公尺見方裡站很多點，看看各有多大聲（1 是平均） */
+export function census(bins: number, max: number, mix: Mix = ALL): number[] {
+  const side = 240;
+  const amp = sheet(-30, -30, 60 / side, side, side, BAND.start, mix);
+  const count = new Array<number>(bins).fill(0);
+  const mean = meanAmp(mix);
+  for (const a of amp) {
+    const i = Math.floor((a / mean / max) * bins);
+    if (i < bins) count[i]++;
+  }
+  return count.map((c) => (c / amp.length) * (bins / max));
+}
