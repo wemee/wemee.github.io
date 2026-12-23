@@ -1,0 +1,31 @@
+---
+/**
+ * 地圖背面的一摺：左邊標題、右邊內容，摺線隔開。放在 RfLayout 的預設 slot 裡。
+ *   <Fold title="為什麼是 6 dB"><p>…</p></Fold>
+ */
+interface Props {
+  title: string;
+  /** 內容要寬一點（表格、大圖）*/
+  wide?: boolean;
+}
+const { title, wide = false } = Astro.props;
+---
+<section class:list={['rf-fold', { wide }]}>
+  <h2>{title}</h2>
+  <div class="rf-prose"><slot /></div>
+</section>
+
+<style>
+  .rf-fold {
+    display: grid; grid-template-columns: 200px minmax(0, 660px); gap: 12px clamp(24px, 5vw, 72px); padding: 48px var(--shell-pad) 52px;
+    /* 摺痕：一邊亮一邊暗，中間一條磨白的線 */
+    background: linear-gradient(rgb(60 48 24 / 0.1), transparent 34px);
+    border-top: 2px solid #fffef9;
+  }
+  .rf-fold.wide { grid-template-columns: 200px minmax(0, 1000px); }
+  h2 { font: 400 26px/1.35 var(--rf-map-font); text-wrap: balance; }
+  @media (max-width: 859px) {
+    .rf-fold, .rf-fold.wide { display: block; padding-block: 34px 36px; }
+    h2 { margin-bottom: 10px; font-size: 24px; }
+  }
+</style>

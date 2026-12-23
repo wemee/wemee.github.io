@@ -20,24 +20,35 @@
 `mesh` 那頁就是 memory 裡延後很久的「Mesh 模擬器」，它是
 [當年我們拼命避免廣播風暴](/blog/meshtastic-broadcast-storm) 那篇文章的可操作版本。
 
+## 一座山、六課
+
+2026-12 起整區是同一張登山地圖：六課是路線上的六站，一起把「我在這裡，我沒事」送下山。
+**做課、改課先讀 `src/components/rf/README.md`**：故事線、每一站可用的已驗證數字、骨架與零件用法、舊頁面寫錯過的地方都在那裡。
+故事順序（`src/lib/rf/map/story.ts`）是 link-budget → fresnel → antenna → multipath → shannon → mesh：先發現山擋著，才需要把電波對準山屋。
+
 ## 檔案
 
 ```
-src/lib/rf/
-├── radio.ts               # 純函式：FSPL、菲涅耳、刀鋒繞射、香農、雜訊底、四組真實系統參數
-├── InverseSquareScene.ts  # 專區首頁熱身（線性 vs dB）
-├── LinkBudgetScene.ts
-├── AntennaArrayScene.ts
-├── FresnelScene.ts
-├── MultipathScene.ts      # 內含 FadingChart（第二個 canvas）
-├── ShannonScene.ts
-├── MeshSim.ts             # 無頭模擬器，MeshScene 與批次比較共用
-└── MeshScene.ts           # 動畫 + ComparisonChart
-src/pages/physics/rf/*.astro
-scripts/rf-check/          # npm run check:rf
+src/layouts/RfLayout.astro       # 骨架：地圖第一屏、圖名、路線條、布條面板、地圖背面
+src/styles/themes/rf.css         # 配色與地圖上的圖示。橘色只給訊號
+src/components/rf/               # 無線電、手機、剖面圖、圖例、接圖表、布條，和 README
+src/components/rf/home/          # 只有專區首頁用：六個頻道的六種看法、步程表、最短步行那一題
+src/lib/rf/radio.ts              # 純函式：FSPL、菲涅耳、刀鋒繞射、香農、雜訊底、四組真實系統參數
+src/lib/rf/map/                  # 地形、地名、視線、覆蓋、走路、底圖、電波、進度
+  terrain.data.ts                # 產生的檔案，不要手改
+scripts/rf-map/                  # 山怎麼長出來的（固定亂數種子＋雨水侵蝕）。改了會動到所有課的數字
+src/lib/rf/*Scene.ts、MeshSim.ts # 舊課程頁的場景；一課翻新完就收掉自己的那支
+scripts/rf-check/                # npm run check:rf
 ```
 
-樣式沿用 `src/styles/physics.css`（`.phy-*`），沒有另開一份。
+版面有兩種排法（攤開、直排），條件寫在 `RfLayout.astro` 開頭；直排時地圖用 grid 自動吃剩下的高度，
+列的位置都寫死，後來冒出來的東西不會把地圖擠走。地圖知道面板在哪（`view.ts` 的 `frameClear`、`stepOut`，`basemap.ts` 的 `labelPlan`），
+鏡頭、拖曳、地名、標籤都靠它閃開，所以不要在單一頁面裡用寫死的座標避面板。
+
+山是虛構的，地名是訊號的笑話；頁面上要講明。地形損耗用 ITU-R P.526 的 Bullington 法，
+沒算樹林、身體、雨和多路徑，課裡要用就當假設值另外扣並寫出來。
+
+還沒翻新的課仍用 `MathLessonLayout` 和 `src/styles/physics.css`（`.phy-*`）。
 
 ## 真實系統的數字都是可查證的
 

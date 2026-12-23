@@ -1,0 +1,135 @@
+---
+/**
+ * 電波區的骨架：攤開的地圖鋪滿第一屏，圖名、儀器、無線電浮在上面，底下是路線條和地圖背面的內文。
+ * 用法與完整範例見 src/components/rf/README.md。
+ *
+ * slot：
+ *   left    地圖左邊、圖名下面（剖面圖、手機）。放不下的往下掉出桌子
+ *   right   地圖右邊、靠底（圖例、無線電）
+ *   map     蓋在地圖正中間的東西，很少用到
+ *   預設    地圖背面，放 <Fold>
+ *   sheets  接圖表 <Adjoining>
+ *   head    額外的 <head> 內容
+ *
+ * 兩種排法：攤開（面板浮在地圖兩側）和直排（圖名、地圖、儀器由上到下）。
+ * 直排給手機，也給 1200 以下的直式畫面：那裡兩側放了面板，中間就不夠放一條路線。
+ * 條件是 DOCK 這一串，Radio、Phone、Margin 和首頁用的是同一串，要改一起改：
+ *   (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5)
+ */
+import '@/styles/themes/rf.css';
+import SiteShell from './SiteShell.astro';
+import Route from '@/components/rf/Route.astro';
+import { PLACES } from '@/lib/rf/map/places';
+import { LESSONS, lessonOf, neighbours, type LessonSlug } from '@/lib/rf/map/story';
+
+interface Props {
+  title: string;
+  description: string;
+  /** 哪一課；首頁不給 */
+  lesson?: LessonSlug;
+  /** 圖名，這一頁的 h1。\n 是希望斷行的地方 */
+  heading: string;
+  /** 圖名底下的一兩句話 */
+  lede?: string;
+  /** 有 KaTeX 公式才開 */
+  math?: boolean;
+  /** 用地圖字體寫、但不在標題裡的字（畫在 canvas 上的中文） */
+  glyphs?: string;
+}
+const { title, description, lesson: slug, heading, lede, math = false, glyphs = '' } = Astro.props;
+const lesson = slug && lessonOf(slug);
+const { next, index } = slug ? neighbours(slug) : { next: undefined, index: -1 };
+
+// 地圖字體只跟 Google 要用得到的那幾個字（整套好幾 MB）。標題自動收，畫布上的字用 glyphs 補
+const back = Astro.slots.has('default') ? await Astro.slots.render('default') : '';
+const sheets = Astro.slots.has('sheets') ? await Astro.slots.render('sheets') : '';
+const heads = [...(back + sheets).matchAll(/<(h[1-4]|b)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, '')).join('');
+const used = [
+  heading, heads, glyphs, '到此一通上下課回整張地圖看你沒名字的稜線公尺第北接圖表在這',
+  ...Object.values(PLACES).map((p) => p.name),
+  ...LESSONS.map((l) => l.work.title),
+  '0123456789.,，。、「」−-+—…！？（）()%dBmHzkGM ',
+].join('');
+const text = [...new Set(used)].sort().join('');
+const font = `https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&text=${encodeURIComponent(text)}&display=swap`;
+---
+<SiteShell title={title} description={description} workId={slug ? `rf-${slug}` : 'rf'} math={math} themeColor="#f6efdd">
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+    <slot name="head" />
+  </Fragment>
+
+  <div class:list={['rf-page', slug ? 'is-lesson' : 'is-home']}>
+    <section class="rf-stage">
+      <div id="map" class="rf-map"><slot name="map" /></div>
+      <div class="rf-left">
+        <header class="rf-title rf-board">
+          {lesson && <p class="no"><b>{index + 1}</b><span>{PLACES[lesson.place].name}</span></p>}
+          <h1>{heading.split('\n').map((part) => <span>{part}</span>)}</h1>
+          {lede && <p class="lede" set:html={lede} />}
+        </header>
+        <slot name="left" />
+      </div>
+      <div class="rf-right"><slot name="right" /></div>
+      <div id="rf-finish" class="rf-finish rf-board" hidden role="status" data-over>
+        <canvas aria-hidden="true" data-over></canvas>
+        <p class="line"></p>
+        {next
+          ? <a class="rf-key" href={next.work.href}>下一課：{next.work.title}</a>
+          : <a class="rf-key" href="/physics/rf/">回整張地圖，看訊息走完全程</a>}
+      </div>
+    </section>
+    {slug && <Route lesson={slug} />}
+    {back && <div class="rf-back" set:html={back} />}
+    {sheets && <Fragment set:html={sheets} />}
+  </div>
+</SiteShell>
+
+<style is:global>
+  /* 直的畫面很高，地圖不能跟著無限長高，兩側的面板之間會塞不下路線 */
+  .rf-stage { --side: clamp(288px, 26.3vw, 336px); position: relative; height: clamp(600px, calc(100svh - var(--shell-bar-h) - 75px), 90vw); overflow: clip; }
+  .is-home .rf-stage { height: clamp(560px, calc(100svh - var(--shell-bar-h)), 90vw); border-bottom: 1.5px solid var(--rf-ink); }
+  .rf-stage > .rf-map { position: absolute; inset: 0; }
+  /* 面板之間的空隙要讓手指點得到地圖 */
+  .rf-left, .rf-right { position: absolute; top: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+  .rf-left > *, .rf-right > * { pointer-events: auto; flex: none; }
+  .rf-left { left: 28px; width: var(--side); }
+  .rf-right { right: 30px; align-items: flex-end; justify-content: flex-end; }
+
+  .rf-title h1 { font: 400 clamp(28px, 2.6vw, 36px)/1.24 var(--rf-map-font); letter-spacing: 0.01em; text-wrap: balance; }
+  .rf-title h1 span { display: inline-block; }
+  .rf-title .no { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font: 15px/1.3 var(--rf-map-font); }
+  .rf-title .no b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--rf-ink); color: var(--rf-sheet); font: 700 14px/1 var(--rf-mono); }
+  .rf-title .lede { margin-top: 8px; font-size: 15px; line-height: 1.65; }
+
+  /* 夾在左右兩欄中間，不壓到它們 */
+  .rf-finish { position: absolute; left: calc(var(--side) + 56px); right: 330px; bottom: 26px; z-index: 5; display: grid; grid-template-columns: 116px 1fr; gap: 12px 6px; align-items: center; max-width: 470px; margin-inline: auto; padding: 18px 20px 18px 6px; animation: rf-lay 0.3s cubic-bezier(0.2, 1.2, 0.4, 1); }
+  .rf-finish[hidden] { display: none; }
+  /* 布條比面板高，掛到外面去 */
+  .rf-finish canvas { grid-row: 1 / span 2; align-self: end; width: 124px; height: 250px; margin: -110px 0 -8px; }
+  .rf-finish .line { font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+  .rf-finish .rf-key { justify-self: start; }
+  @keyframes rf-lay { from { opacity: 0; translate: 0 30px; } }
+
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    /* 直排：地圖吃掉第一屏剩下的高度，儀器有多高自己算，不用另外報數字。
+       圖名、地圖、布條的列都寫死，後來才冒出來的東西才不會把地圖擠走 */
+    .rf-stage, .is-home .rf-stage { display: grid; grid-template: auto minmax(320px, var(--rf-map, 1fr)) / minmax(0, 1fr); height: auto; min-height: calc(100svh - var(--shell-bar-h)); overflow: visible; }
+    .rf-stage > .rf-map { grid-row: 2; position: relative; inset: auto; }
+    .rf-left, .rf-right { display: contents; }
+    .rf-title h1 { font-size: 23px; line-height: 1.25; }
+    .rf-title .no { margin-bottom: 3px; font-size: 14px; }
+    .rf-title .no b { width: 22px; height: 22px; font-size: 13px; }
+    .rf-title .lede { margin-top: 3px; font-size: 14px; line-height: 1.5; }
+    /* 面板在這裡不是浮著的框，是一條一條的 */
+    .rf-left > .rf-board, .rf-right > .rf-board { padding: 10px 16px; border-width: 1.5px 0 0; outline: 0; box-shadow: none; }
+    .rf-left > .rf-title { grid-row: 1; padding: 9px 16px 10px; border-width: 0 0 1.5px; }
+    .rf-stage > .rf-finish { grid-row: 3; position: relative; inset: auto; width: auto; max-width: none; margin: 0; padding-block: 12px; border-width: 1.5px 0; outline: 0; box-shadow: none; }
+    .rf-finish .line { font-size: 16px; line-height: 1.5; }
+    .rf-finish .rf-key { padding-inline: 14px; font-size: 15px; }
+    @keyframes rf-lay { from { opacity: 0; } }
+  }
+  @media (prefers-reduced-motion: reduce) { .rf-finish { animation: none; } }
+</style>
