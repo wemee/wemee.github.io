@@ -63,12 +63,13 @@ export class Story {
   /** 怎麼散的：車不夠多、這次剛好沒塞成、收工之後一直是平的 */
   private faded: 'roomy' | 'lucky' | 'held' = 'lucky';
   private stopped = new Set<number>();
-  /** 最快和最慢的差，慢八秒的平均；看它現在是變大還是變小 */
-  private lag = 0;
-  private peak = 0;
+  /** 最快和最慢的差，近幾秒的平均、再往前半分鐘的平均。兩個一比就知道波在變大還是變小 */
+  private recent = 0;
+  private earlier = 0;
 
   private tried = false;
   private dispatchedAt = -1;
+  private recalledAt = -1;
   private steeredAt = -1;
   private stuckAt = -1;
   private absorbedAt = -1;
@@ -92,7 +93,7 @@ export class Story {
     this.settle();
     this.tried = false;
     // 重來之後時鐘也歸零
-    this.dispatchedAt = -1;
+    this.dispatchedAt = this.recalledAt = -1;
     this.hold = [];
     this.shown = null;
     this.slowFor = 0;
@@ -112,7 +113,8 @@ export class Story {
     this.wave[i] = { from: i, hops: 0 };
     this.taps++;
     this.tappedAt = core.time;
-    this.peak = 0;
+    // 從這一腳重新看它變大還是變小
+    this.recent = this.earlier = 0;
     this.hold = [];
     this.shown = null;
     if (this.phase === 'calm' || this.phase === 'faded') this.enter('spreading');
@@ -142,6 +144,7 @@ export class Story {
 
   recall(): void {
     this.core.hold(0, null);
+    this.recalledAt = this.core.time;
     // 平的時候收工，接下來長出來的才算「自己長回來」；沒平就收工，帳還是原來那筆
     if (!this.origin) this.begin('recall');
     this.hold = [];
@@ -175,8 +178,8 @@ export class Story {
     const spread = s.max - s.min;
     this.flatFor = spread < FLAT ? this.flatFor + dt : 0;
     this.slowFor = s.slow >= 4 ? this.slowFor + dt : 0;
-    this.lag += (spread - this.lag) * Math.min(1, dt / 8);
-    if (core.time - this.tappedAt > 8) this.peak = Math.max(this.peak, spread);
+    this.recent += ((spread - this.recent) * dt) / 8;
+    this.earlier += ((spread - this.earlier) * dt) / 25;
     core.cars.forEach((c, i) => {
       if (c.v < SLOW) this.stopped.add(i);
     });
@@ -292,7 +295,7 @@ export class Story {
     this.returned = false;
     this.wave = [];
     this.stopped.clear();
-    this.lag = this.peak = 0;
+    this.recent = this.earlier = 0;
   }
 
   // ── 說出來 ──
@@ -355,11 +358,11 @@ export class Story {
         ? { lines: two('這次你沒踩', 'amber', '波自己長回來', 'red') }
         : { lines: two('自駕車收工', 'teal', '看能撐多久', 'amber') };
     }
-    if (cause !== 'tap' || this.dispatchedAt > at) {
+    if (cause !== 'tap' || this.recalledAt > at) {
       return { lines: two('自駕車收工', 'teal', spread < FLAT * 2 ? '看能撐多久' : '波還沒散', 'amber') };
     }
 
-    if (this.fading(spread)) {
+    if (core.time - this.tappedAt > 12 && this.recent < this.earlier * 0.99) {
       return { lines: two(this.taps === 1 && core.cars.length <= ROOMY ? '車不夠多' : '越傳越輕', 'amber', '慢慢散掉中', 'amber') };
     }
     const relaying = core.time - this.relayedAt < 3;
@@ -368,8 +371,10 @@ export class Story {
       if (this.taps > 1) return { lines: two(`你踩了${this.taps}腳`, 'amber', what, 'red') };
       if (!this.returned) return { lines: two('它早就開走了', 'amber', what, 'red') };
     }
-    const growing = spread > this.peak * 0.97 && spread > this.lag * 1.005;
-    if (this.returned && this.taps === 1 && growing) return { lines: two('每傳一輪', 'amber', '就再重一點', 'red') };
+    if (this.returned && this.taps === 1 && this.recent > this.earlier * 1.02) return { lines: two('每傳一輪', 'amber', '就再重一點', 'red') };
+    if (this.reach && !relaying && spread > FLAT && !core.cars.some((c) => c.lit)) {
+      return { lines: two('煞車燈熄了', 'amber', '還有點晃', 'amber') };
+    }
     if (this.reach > 1) return { lines: two('後面跟著踩', 'red', '再後面也踩', 'red') };
     if (this.reach && !core.cars.some((c) => c.lit)) return { lines: two('後面跟著踩', 'red', '再後面沒事', 'amber') };
     if (core.time - this.tappedAt < 6) return { lines: two('輕踩煞車', 'amber', '看後面怎樣', 'amber') };
@@ -419,7 +424,7 @@ export class Story {
     const { car, speed } = core.steady!;
     const s = core.snapshot();
     const origin = this.origin;
-    const recent = (at: number, seconds: number) => at >= 0 && core.time - at < seconds;
+    const within = (at: number, seconds: number) => at >= 0 && core.time - at < seconds;
     // 平了以後才又塞起來的
     if (origin && origin.at > this.dispatchedAt && this.steeredAt < origin.at) {
       if (origin.cause === 'greedy') return { lines: two('太貪心', 'amber', '又塞回來了', 'red') };
@@ -431,10 +436,10 @@ export class Story {
     if (this.steeredAt < 0 && core.time - this.dispatchedAt < 30) return { lines: two('自駕車上路', 'teal', '你決定車速', 'amber') };
     const n = core.cars.length;
     const tooFast = speed > cruise(n) * TOO_FAST;
-    if (recent(this.stuckAt, 40)) {
+    if (within(this.stuckAt, 40)) {
       return { lines: tooFast ? two('開太快了', 'amber', '一樣撞進車陣', 'red') : two('這波沒躲掉', 'amber', '再撐一下', 'teal') };
     }
-    if (recent(this.absorbedAt, 25)) return { lines: two('前面停了它沒停', 'teal', '波到這就沒了', 'amber') };
+    if (within(this.absorbedAt, 25)) return { lines: two('前面停了它沒停', 'teal', '波到這就沒了', 'amber') };
     const jamAhead = core.cars.some((c, i) => c.v < SLOW && (i - car + n) % n <= n / 2);
     if (tooFast && jamAhead) return { lines: two('開這麼快', 'amber', '前面就是車陣', 'red') };
     if (core.gap(car) > 24) return { lines: two('前面空出來了', 'teal', '它不急著追', 'amber') };
@@ -447,7 +452,7 @@ export class Story {
     if (this.origin?.cause === 'tap') return { lines: two('你又踩一腳', 'amber', '看它怎麼收', 'teal') };
     // 小晃動看平均，才不會一直換句；晃得大就馬上說
     const spread = max - min;
-    if (spread > FLAT * 3 || (this.lag > FLAT * 2 && spread > FLAT)) {
+    if (spread > FLAT * 3 || (this.recent > FLAT * 2 && spread > FLAT)) {
       return core.steady!.speed > mean + 0.3
         ? { lines: two('後面在跟上', 'teal', '等它穩住', 'amber') }
         : { lines: two('還有點晃', 'amber', '等它穩住', 'amber') };
@@ -473,11 +478,6 @@ export class Story {
     return max - min < FLAT
       ? { lines: two('全部陪你爬', 'red', speed < 4 ? '用走的比較快' : '跟走路差不多', 'amber') }
       : { lines: two('你開這麼慢', 'amber', '後面只好排隊', 'red') };
-  }
-
-  /** 波一腳比一腳輕，正在消失 */
-  private fading(spread: number): boolean {
-    return this.core.time - this.tappedAt > 12 && spread < this.peak * 0.97 && spread < this.lag * 0.995;
   }
 
   /** 被點的那台已經開走，現在沒有塞到 */

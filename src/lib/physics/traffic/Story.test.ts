@@ -50,8 +50,13 @@ class Witness {
   get lever() {
     return this.core.steady ? this.core.steady.speed * KMH : null;
   }
-  ago(seconds: number) {
-    return this.spreads[this.spreads.length - 1 - Math.round(seconds * 2)] ?? 0;
+  /** 上一腳之後（最多看 40 秒），最快和最慢的差：最後四分之一比前面大幾倍 */
+  trend() {
+    const span = Math.round(Math.min(40, this.core.time - this.taps.at(-1)!.at) * 2);
+    const all = this.spreads.slice(-span);
+    const cut = Math.round(all.length * 0.75);
+    const average = (part: number[]) => part.reduce((sum, v) => sum + v, 0) / part.length;
+    return average(all.slice(cut)) / average(all.slice(0, cut));
   }
 
   forget() {
@@ -155,7 +160,7 @@ const TRUTH: [RegExp, (w: Witness, m: RegExpMatchArray) => boolean][] = [
   [/^(又多踩一腳|越幫越忙)$/, (w) => w.core.time - w.taps.at(-1)!.at < 3 && w.taps.at(-1)!.at > w.story.origin!.at],
   [/^後面跟著踩$/, (w) => behind(w, 1)],
   [/^再後面也踩$/, (w) => behind(w, 2)],
-  [/^再後面沒事$/, (w) => !w.core.cars.some((c) => c.lit)],
+  [/^(再後面沒事|煞車燈熄了)$/, (w) => !w.core.cars.some((c) => c.lit)],
   [/^它早就開走了$/, (w) => {
     const it = w.core.cars[w.taps[0].car];
     return new Set(w.taps.map((t) => t.car)).size === 1 && !it.lit && it.v > SLOW && it.odo - w.taps[0].odo > 25;
@@ -168,7 +173,7 @@ const TRUTH: [RegExp, (w: Witness, m: RegExpMatchArray) => boolean][] = [
   [/^車不夠多$/, (w) => w.core.cars.length <= 17 && w.taps.length === 1],
   [/^越傳越輕$/, (w) => w.core.cars.length > 17 || w.taps.length > 1],
   [/^(還是平的|沒再塞回來)$/, (w) => w.lever === null && w.recalled >= 0 && w.spread < 1.6],
-  [/^慢慢散掉中$/, (w) => w.core.cars.length <= 15 || w.spread < Math.max(w.ago(6), w.ago(12), w.ago(18))],
+  [/^慢慢散掉中$/, (w) => w.core.cars.length <= 15 || w.trend() < 1.02],
   [/^自己散了$/, (w) => w.lever === null && w.spread < 1.6],
   [/^(\d+)台不夠擠$/, (w, m) => w.core.cars.length === Number(m[1]) && Number(m[1]) <= 17],
   [/^這次沒塞起來$/, (w) => w.core.snapshot().slow === 0],
@@ -180,7 +185,7 @@ const TRUTH: [RegExp, (w: Witness, m: RegExpMatchArray) => boolean][] = [
     const again = (w.braked.get(car) ?? []).filter((t) => t > at + 2.1).at(-1) ?? -1;
     return w.taps.every((t) => t.car === car) && others.every((i) => first(i) < again);
   }],
-  [/^(每傳一輪|就再重一點)$/, (w) => w.spread > w.ago(25)],
+  [/^(每傳一輪|就再重一點)$/, (w) => w.trend() > 0.98],
   [/^過了(\d+)(秒|分鐘)$/, (w, m) => {
     const t = w.core.time - w.story.origin!.at;
     return m[2] === '秒' ? t < 60 && Math.abs(t - Number(m[1])) <= 10 : Math.floor(t / 60) === Number(m[1]);
@@ -196,8 +201,8 @@ const TRUTH: [RegExp, (w: Witness, m: RegExpMatchArray) => boolean][] = [
   [/^看能撐多久$/, (w) => w.lever === null && (w.spread < 3 || w.core.snapshot().min > w.core.snapshot().mean * 0.6 || !w.core.cars.some((c) => c.lit))],
   [/^波還沒散$/, (w) => w.lever === null && w.spread > 1.4],
   // 沒有踩、沒有擋、收工的時候是平的
-  [/^(這次你沒踩|它自己長回來|波自己長回來)$/, (w) => !w.taps.some((t) => t.at > w.recalled) && w.blocked === Infinity && w.recalled >= 0],
-  [/^(收工沒多久|就塞回來了)$/, (w) => w.blocked === Infinity && w.recalled >= 0 && w.story.origin!.at - w.recalled < 1],
+  [/^(這次你沒踩|它自己長回來|波自己長回來)$/, (w) => !w.taps.some((t) => t.at > w.recalled) && w.blocked > w.story.origin!.at && w.recalled >= 0],
+  [/^(收工沒多久|就塞回來了)$/, (w) => w.blocked > w.story.origin!.at && w.recalled >= 0 && w.story.origin!.at - w.recalled < 1],
   [/^(你剛剛擋路|才塞成這樣)$/, (w) => w.blocked <= w.story.origin!.at + 1],
   [/^(太貪心|又塞回來了|你開太快|才塞回來的)$/, (w) => w.blocked > w.story.origin!.at && w.story.origin!.cause === 'greedy' && !w.taps.some((t) => t.at < w.story.origin!.at)],
   [/^你又踩一腳$/, (w) => w.taps.length > 0],
