@@ -138,6 +138,11 @@ export function bakeFlavor(scene: Phaser.Scene, s: Stage, n: number, fresh = fal
   STRIPS.forEach((text, i) => bake(scene, `strip${i}-${n}`, tw, th, (g) => drawStrip(g, text, tw, th, u, DISPLAY, FLAVORS[f].awning)));
   const [sw, sh] = signSize(s);
   bake(scene, `sign-${n}`, sw, sh, (g) => drawSign(g, sw, sh, u, f, DISPLAY));
+  // 果汁淹滿時的大字
+  const { name } = FLAVORS[f];
+  const size = Math.min(u * 1.6, (w * 0.8) / name.length);
+  const nw = size * (name.length * 1.06 + 0.4), nh = size * 1.6;
+  bake(scene, `name-${n}`, nw, nh, (g) => drawWord(g, name, nw, nh, size, DISPLAY));
 }
 const stripSize = (s: Stage) => [s.u * 0.64, s.u * (s.wide ? 1.95 : 1.56)];
 const signSize = (s: Stage) => (s.wide ? [s.u * 3.9, s.u * 1.2] : s.low ? [s.u * 3.2, s.u * 0.98] : [s.u * 1.16, s.u * 3.3]);
@@ -198,7 +203,7 @@ export class View {
   /** 聲音看得見的樣子：疊幾層就幾圈 */
   private rings!: Phaser.GameObjects.Graphics;
   private flood!: Phaser.GameObjects.Graphics;
-  private floodText!: Phaser.GameObjects.Text;
+  private floodText!: Phaser.GameObjects.Image;
 
   /* 發生過的事 */
   private now = 0;
@@ -347,7 +352,7 @@ export class View {
     this.front = scene.add.container(0, 0, [...this.crumbs, ...this.ghosts, this.star, ...this.boxes, ...this.twos, this.arm, this.fist, this.drops]);
     this.rings = scene.add.graphics();
     this.flood = scene.add.graphics();
-    this.floodText = scene.add.text(s.w / 2, s.h * 0.48, '', { fontFamily: DISPLAY, fontSize: `${u * 1.5}px`, color: '#fff6e3', stroke: INK, strokeThickness: u * 0.22 }).setOrigin(0.5).setVisible(false);
+    this.floodText = image('name-1', s.w / 2, s.h * 0.48).setVisible(false);
     this.root.add([this.gray, this.shop, this.front, this.rings]);
     for (let i = 0; i < 8; i++) {
       const key = `word-${this.name}-${i}`;
@@ -357,7 +362,7 @@ export class View {
       this.root.add(word);
     }
     this.root.add([this.flood, this.floodText]);
-    for (const text of [this.figure, this.caption, this.floodText]) text.setPadding(u * 0.12);
+    for (const text of [this.figure, this.caption]) text.setPadding(u * 0.12);
   }
 
   /* ---------------------------- 位置 ---------------------------- */
@@ -923,9 +928,8 @@ export class View {
       g.fillStyle(hex(F.light), 1).fillPoints(line(0), true);
       g.fillStyle(hex(F.juice), 1).fillPoints(line(u * 0.22), true);
     }
-    if (age > rise * 0.7 && age < rise + hold + drain * 0.35) {
-      const name = age < FLOOD_TURN - FLOOD.wait ? '' : F.name;
-      this.floodText.setText(name).setVisible(true).setScale(this.is('squash') ? ease.outBack(clamp((age - rise) / 7, 0, 1)) : 1);
+    if (age >= FLOOD_TURN - FLOOD.wait && age < rise + hold + drain * 0.35) {
+      this.floodText.setTexture(`name-${this.flavor}`).setVisible(true).setScale(this.is('squash') ? ease.outBack(clamp((age - rise) / 7, 0, 1)) : 1);
     }
   }
 }
