@@ -5,13 +5,14 @@
 import { PAPER } from './crumple';
 
 export interface SkinParts {
+  head: HTMLElement;
   ink: HTMLElement;
   folds: HTMLCanvasElement;
   /** 要抄的範圍，視窗座標 */
   box: { left: number; top: number; width: number; height: number };
 }
 
-export function skinOf({ ink, folds, box }: SkinParts): HTMLCanvasElement {
+export function skinOf({ head, ink, folds, box }: SkinParts): HTMLCanvasElement {
   const k = Math.min(devicePixelRatio, 1.5);
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(box.width * k);
@@ -46,17 +47,23 @@ export function skinOf({ ink, folds, box }: SkinParts): HTMLCanvasElement {
     ctx.drawImage(img, r.left + 5, r.top + 5, r.width - 10, r.height - 10);
   }
 
-  ctx.fillStyle = style.color;
   ctx.textBaseline = 'alphabetic';
   const range = document.createRange();
-  const walker = document.createTreeWalker(ink, NodeFilter.SHOW_TEXT);
   // 標題是 ::first-line 放大的，字級問元素問不到，只能看它在不在第一行
   const big = num('--title');
   const firstLine = ink.classList.contains('plain') ? -Infinity : area.top + parseFloat(style.paddingTop) + num('--lead');
-  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+  const words = [head, ink].flatMap((root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    return nodes;
+  });
+  for (const node of words) {
     range.selectNodeContents(node);
     if (!seen(range.getBoundingClientRect())) continue;
     const own = getComputedStyle(node.parentElement!);
+    ctx.fillStyle = own.color;
+    const titled = ink.contains(node);
     const font = (size: string, weight: string) => `${own.fontStyle} ${weight} ${size} ${own.fontFamily}`;
     let at = 0;
     for (const ch of node.data) {
@@ -66,7 +73,7 @@ export function skinOf({ ink, folds, box }: SkinParts): HTMLCanvasElement {
       const r = range.getBoundingClientRect();
       if (r.top > box.top + box.height) break;
       if (!seen(r)) continue;
-      ctx.font = r.top + r.height / 2 < firstLine ? font(`${big}px`, '800') : font(own.fontSize, own.fontWeight);
+      ctx.font = titled && r.top + r.height / 2 < firstLine ? font(`${big}px`, '800') : font(own.fontSize, own.fontWeight);
       const m = ctx.measureText(ch);
       const tall = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
       ctx.fillText(ch, r.left, r.top + (r.height - tall) / 2 + m.fontBoundingBoxAscent);

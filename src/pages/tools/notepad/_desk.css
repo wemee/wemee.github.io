@@ -13,6 +13,10 @@
   --pencil: #6f5a1c;
   --marker: #ffb300;
   --cast: rgb(28 26 43 / 0.12);
+  /* 斜著的紙，漸層畫的線要留一個螢幕像素過渡，不然會斷成一節一節 */
+  --soft: 1px;
+  /* 撕下來的邊：沿打孔線留下一排小齒 */
+  --teeth: radial-gradient(circle at 5px 0, transparent 2.4px, #000 3px) 0 0 / 10px 100% repeat-x;
 
   --rule: 36px;
   --size: 20px;
@@ -33,14 +37,16 @@
 }
 :where(.desk button) { border: 0; background: none; padding: 0; }
 
+@media (min-resolution: 1.5dppx) { .desk { --soft: 0.5px; } }
+
 /* 紙：底色、左邊紅色雙線 */
-.paper, .blank, .sheet, .was {
+.paper, .blank, .leaf {
   background:
     linear-gradient(90deg, transparent calc(var(--gap) - 20px), var(--margin) 0 calc(var(--gap) - 18.5px), transparent 0 calc(var(--gap) - 15px), var(--margin) 0 calc(var(--gap) - 13.5px), transparent 0)
     var(--paper);
 }
 
-:is(.paper, .blank, .was)::before { content: ''; position: absolute; inset: calc(var(--head) + var(--off)) 0 0; pointer-events: none; background: linear-gradient(var(--line) 1.25px, transparent 0) 0 0 / 100% var(--rule); }
+:is(.paper, .blank, .leaf)::before { content: ''; position: absolute; inset: calc(var(--head) + var(--off) + var(--cut, 0px)) 0 0; pointer-events: none; background: linear-gradient(var(--line) 1.25px, transparent 0) 0 0 / 100% var(--rule); }
 
 /* ---------------------------------- 本子 ---------------------------------- */
 
@@ -61,7 +67,9 @@
 }
 .glue button { min-width: 44px; padding: 0 16px; font-size: 17px; font-weight: 700; white-space: nowrap; }
 .glue .next { margin-right: auto; }
-.glue button:hover, .glue button[aria-expanded='true'], .glue button[aria-pressed='true']:not(.mute) { background: var(--brand-yellow); color: var(--brand-ink); }
+.glue button:active, .glue button[aria-expanded='true'], .glue button[aria-pressed='true']:not(.mute) { background: var(--brand-yellow); color: var(--brand-ink); }
+/* 手機點過之後 :hover 會一直留著，看起來像還按著 */
+@media (hover: hover) { .glue button:hover { background: var(--brand-yellow); color: var(--brand-ink); } }
 .glue button:focus-visible, .take button:focus-visible { outline: 3px solid var(--brand-yellow); outline-offset: -6px; }
 .glue button:hover:focus-visible { outline-color: var(--brand-ink); }
 .mute { display: grid; place-items: center; }
@@ -99,6 +107,8 @@
 }
 .ink::first-line { font-size: var(--title); line-height: var(--lead); font-weight: 800; }
 .ink.plain::first-line { font-weight: inherit; }
+/* 從中間抄起的那張，第一行不是標題 */
+.ink.later::first-line { font-size: inherit; line-height: inherit; font-weight: inherit; }
 /* 還沒有字的時候沒有「第一行」可以放大，只好整張先當成第一行，游標才會是大的 */
 .ink.bare { font-size: var(--title); line-height: var(--lead); font-weight: 800; }
 
@@ -151,8 +161,14 @@
 .dropping .drop { display: grid; }
 .no-js { position: relative; z-index: 2; padding: 20px var(--gap); background: var(--brand-ink); color: #fff; }
 
-/* 換張的時候，舊的那張 */
-.was { position: absolute; z-index: 0; inset: 52px 0 auto; max-height: 100svh; overflow: hidden; pointer-events: none; transform-origin: 0 0; }
+/* 換張的時候，舊的那張：抄下剛剛看得到的那一段，--cut 是紙頭捲到上面多遠（負的）。
+   撕下來的蓋在新的一張上面，抽別張上來的時候壓在底下 */
+.was { position: absolute; z-index: 0; inset: 52px 0 auto; pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 -1px 0 var(--edge)) drop-shadow(6px 8px 0 var(--cast)); }
+.was.torn { z-index: 2; }
+.leaf { position: relative; overflow: hidden; -webkit-mask: var(--teeth); mask: var(--teeth); }
+.leaf > .head { margin-top: var(--cut); }
+.leaf > .folds { top: var(--cut); }
+.leaf > .stud { margin-top: var(--cut); opacity: 1; }
 
 /* ------------------------------- 左邊那一疊 ------------------------------- */
 
@@ -169,7 +185,7 @@
 .seek:hover, .seek:focus-within { background: linear-gradient(var(--brand-yellow), var(--brand-yellow)) 0 100% / 100% 12px no-repeat; }
 /* 內建的 × 有的瀏覽器沒有、有的要滑過去才出現，自己畫一個一直在的 */
 .seek input::-webkit-search-cancel-button { display: none; }
-.wipe { flex: none; align-self: center; width: 44px; height: 44px; cursor: pointer; background: linear-gradient(45deg, transparent 47%, var(--brand-ink) 0 53%, transparent 0) center / 18px 18px no-repeat, linear-gradient(-45deg, transparent 47%, var(--brand-ink) 0 53%, transparent 0) center / 18px 18px no-repeat; }
+.wipe { flex: none; align-self: center; width: 44px; height: 44px; cursor: pointer; background: linear-gradient(45deg, transparent 45%, var(--brand-ink) 49% 51%, transparent 55%) center / 18px 18px no-repeat, linear-gradient(-45deg, transparent 45%, var(--brand-ink) 49% 51%, transparent 55%) center / 18px 18px no-repeat; }
 .wipe[hidden], .nohit[hidden] { display: none; }
 .wipe:focus-visible, .tally button:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -4px; }
 .tally { flex: none; font-size: 14px; color: #55535f; }
@@ -189,17 +205,15 @@
   --paper: #fbdd74; /* 壓在下面的暗一點，正在寫的那張才會跳出來 */
   position: absolute; inset: 0 0 auto;
   display: block; width: 100%; height: 250px; overflow: hidden;
-  background-image:
-    linear-gradient(90deg, transparent calc(var(--gap) - 18px), var(--margin) 0 calc(var(--gap) - 16.5px), var(--paper) 0 calc(var(--gap) - 14px), var(--margin) 0 calc(var(--gap) - 12.5px), transparent 0),
-    linear-gradient(transparent calc(var(--rule) - 1px), var(--line) 0);
-  background-size: 100% 100%, 100% var(--rule);
-  background-position: 0 0, 0 1px;
+  --a: calc(var(--soft) / 2);
+  background:
+    linear-gradient(90deg, transparent calc(var(--gap) - 18px - var(--a)), var(--margin) calc(var(--gap) - 18px + var(--a)) calc(var(--gap) - 16.5px - var(--a)), transparent calc(var(--gap) - 16.5px + var(--a)) calc(var(--gap) - 14px - var(--a)), var(--margin) calc(var(--gap) - 14px + var(--a)) calc(var(--gap) - 12.5px - var(--a)), transparent calc(var(--gap) - 12.5px + var(--a))),
+    linear-gradient(transparent calc(var(--rule) - 2px - var(--a)), var(--line) calc(var(--rule) - 2px + var(--a)) calc(var(--rule) - 1px - var(--a)), transparent calc(var(--rule) - 1px + var(--a))) 0 2px / 100% var(--rule)
+    var(--paper);
   color: var(--pen); text-align: left; line-height: var(--rule);
   transform: translateX(var(--nudge, 0px)) rotate(var(--tilt, 0deg)); transform-origin: 30% 0;
   transition: transform 0.16s ease-out;
-  /* 撕下來的邊：沿打孔線留下一排小齒 */
-  -webkit-mask: radial-gradient(circle at 5px 0, transparent 2.4px, #000 3px) 0 0 / 10px 100% repeat-x;
-  mask: radial-gradient(circle at 5px 0, transparent 2.4px, #000 3px) 0 0 / 10px 100% repeat-x;
+  -webkit-mask: var(--teeth); mask: var(--teeth);
 }
 .slips li:last-child .sheet { height: 400px; }
 .face { position: absolute; inset: 5px 104px 0 calc(var(--gap) - 4px); }
@@ -242,7 +256,7 @@
 .ball[data-spot='4'] { --col: -0.46; --row: 1.06; z-index: 1; }
 .ball canvas { position: absolute; left: 50%; top: 50%; max-width: none; width: var(--ball); height: var(--ball); margin: calc(var(--ball) / -2) 0 0 calc(var(--ball) / -2); pointer-events: none; transition: transform 0.16s; filter: drop-shadow(5px 6px 0 var(--cast)); }
 .ball:is(:hover, :focus-visible) { z-index: 2; }
-.ball:hover canvas { transform: scale(1.12) rotate(-10deg); }
+@media (hover: hover) { .ball:hover canvas { transform: scale(1.12) rotate(-10deg); } }
 .ball:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 2px; border-radius: 50%; }
 .ball[hidden], .dig[hidden] { display: none; }
 /* 紙團上面那一欄：要說的話，和底下還壓著幾團 */
@@ -250,7 +264,8 @@
 .floor[data-rows='2'] .hint { bottom: calc(var(--at) + var(--dy) * 2 + 32px); }
 .hint.on { opacity: 1; }
 .dig { position: absolute; left: 0; right: 0; bottom: 0; min-height: 44px; margin: 0 auto; width: fit-content; pointer-events: auto; cursor: pointer; color: var(--brand-ink); font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: underline 2px; text-underline-offset: 5px; }
-.dig:hover { background: var(--brand-yellow); }
+.dig:active { background: var(--brand-yellow); color: var(--brand-ink); }
+@media (hover: hover) { .dig:hover { background: var(--brand-yellow); color: var(--brand-ink); } }
 .dig:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -3px; }
 
 .fx { position: fixed; z-index: 50; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
@@ -293,10 +308,11 @@
   .glue .next { display: none; }
   .glue button { padding: 0 12px; }
   .glue .mute { margin-left: auto; padding: 0 14px; }
-  .paper, .blank { min-height: calc(100svh - var(--shell-bar-h) - 52px); }
+  /* 捲過細條之後，紙也要填得滿整個螢幕，托盤才不會離開螢幕底 */
+  .paper, .blank { min-height: calc(100lvh - 52px); }
   .blank { box-shadow: none; }
   .head { padding: 14px 16px 0 var(--gap); }
-  .ink { min-height: calc(100svh - var(--shell-bar-h) - 92px); padding: var(--rise, 0px) 16px calc(var(--rule) * 4) var(--gap); }
+  .ink { min-height: calc(100lvh - 92px); padding: var(--rise, 0px) 16px calc(var(--rule) * 4) var(--gap); }
   .pencil { right: 16px; }
   .stud { left: auto; right: 104px; }
   .word { left: 0; right: 0; padding-right: 16px; font-size: 15px; }
@@ -309,7 +325,7 @@
     background: linear-gradient(transparent 14px, var(--brand-ink) 0 17px, #fff 0);
   }
   .peek { position: relative; flex: 1; min-width: 0; margin: 17px 0 0; overflow: hidden; text-align: left; color: var(--pen); }
-  .peek::before, .peek::after { content: ''; position: absolute; z-index: 0; inset: 9px 12px -20px 10px; background: linear-gradient(90deg, transparent 18px, var(--margin) 0 19.5px, transparent 0 22px, var(--margin) 0 23.5px, transparent 0) var(--paper); box-shadow: 0 -1px 0 var(--edge); transform: rotate(1.4deg); }
+  .peek::before, .peek::after { content: ''; position: absolute; z-index: 0; inset: 9px 12px -20px 10px; --a: calc(var(--soft) / 2); background: linear-gradient(90deg, transparent calc(18px - var(--a)), var(--margin) calc(18px + var(--a)) calc(19.5px - var(--a)), transparent calc(19.5px + var(--a)) calc(22px - var(--a)), var(--margin) calc(22px + var(--a)) calc(23.5px - var(--a)), transparent calc(23.5px + var(--a))) var(--paper); box-shadow: 0 -1px 0 var(--edge); transform: rotate(1.4deg); }
   .peek::after { inset: 14px 18px -20px 6px; transform: rotate(-0.8deg); }
   .peek strong, .peek span { position: relative; z-index: 1; display: block; padding: 0 26px 0 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .peek strong { margin-top: 17px; font-size: 16px; line-height: 21px; }
@@ -340,7 +356,6 @@
   .hint { bottom: calc(var(--at) + var(--dy) + 14px); }
   .floor[data-rows='2'] .hint { bottom: calc(var(--at) + var(--dy) * 2 + 16px); }
   .dig { left: auto; right: calc(20px + var(--dx) * 3); bottom: 8px; padding: 0 12px; background: var(--brand-ink); color: #fff; text-decoration: none; }
-  .dig:hover { background: var(--brand-yellow); color: var(--brand-ink); }
   .take { width: min(300px, calc(100vw - 24px)); }
 }
 
@@ -353,7 +368,6 @@
   .ball[data-spot='4'] { --col: -3; }
   .floor[data-rows] .hint { bottom: calc(var(--at) + var(--dy) + 14px); }
   .dig { right: calc(30px + var(--dx) * 5); bottom: 10px; padding: 0 12px; background: var(--brand-ink); color: #fff; text-decoration: none; }
-  .dig:hover { background: var(--brand-yellow); color: var(--brand-ink); }
 }
 
 @media (prefers-reduced-motion: reduce) {
