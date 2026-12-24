@@ -254,6 +254,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
 
   const openRail = (el: HTMLElement, touch: boolean) => {
     rail.hidden = false;
+    delete rail.dataset.beside;
     syncRail(el);
     const host = code!.getBoundingClientRect();
     const slot = el.getBoundingClientRect();
@@ -261,7 +262,6 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     const edge = document.documentElement.clientWidth - 8;
     let left = Math.max(8, Math.min(slot.left + slot.width / 2 - width / 2, edge - width));
     let top = slot.bottom + 8;
-    let beside = false;
     if (touch) {
       // 手指會擋住數字和它下面，所以放上面，值也印在上面
       if (slot.top > rail.offsetHeight + 24) top = slot.top - rail.offsetHeight - 18;
@@ -272,12 +272,11 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
       const most = Math.max(now, ...[p.stops[0], p.stops[p.stops.length - 1]].map((v) => p.show(v, values).length));
       const end = lineEnd(el, slot) + (slot.width / now) * (most - now) + 22;
       if (end + width <= Math.min(edge, host.right)) {
+        rail.dataset.beside = ''; // 數字就在旁邊，不必再印一次；跟這一行一樣高，不壓到上下兩行
         left = end;
         top = slot.top + (slot.height - rail.offsetHeight) / 2;
-        beside = true;
       }
     }
-    rail.toggleAttribute('data-beside', beside); // 數字就在旁邊，不必再印一次
     rail.style.left = `${left - host.left}px`;
     rail.style.top = `${top - host.top}px`;
   };
