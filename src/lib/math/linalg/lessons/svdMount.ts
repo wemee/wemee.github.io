@@ -1,6 +1,6 @@
 /** 奇異值分解第一張紙的接線：拉夾子疊布、猜圖、自己的照片、自己畫 */
 import { clamp, damp, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, quiz, reveal, sfx, type Paper } from '../../paper';
+import { createPaper, quiz, reveal, sfx, type Paper, type Pt } from '../../paper';
 import { GRID, lay, stack, svd, twins, type Layers } from './svd';
 import { drawScene, hang, plan, ropeAt, UNDER, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
 import brave from './svdPics/brave.webp?url';
@@ -121,26 +121,28 @@ export function mountSvd(stage: HTMLElement) {
       const x = clamp(paper.px(at)[0], rope.stops[0].x, rope.stops[rope.stops.length - 1].x);
       return paper.inv([x, ropeAt(l, x)]);
     },
-    move: (at) => {
-      const x = paper.px(at)[0];
-      const best = rope.stops.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), rope.stops[0]);
-      if (!best) return;
-      // 夾子經過的布跟著晃
-      rope.hangs.forEach((h, i) => {
-        if (Math.abs(h.x + h.w / 2 - x) < h.w / 2 + 12) sway[i] = clamp((sway[i] ?? 0) + (x - pull) * -0.012, -0.5, 0.5);
-      });
-      pull = x;
-      setK(best.k);
-      run();
-    },
+    move: follow,
     start: () => (pull = paper.px(pin.at)[0]),
-    end: () => {
-      glide(k);
-      if (!board && k > 1) reveal('one');
-      if (k === layers.s.length && !board) reveal('all');
-    },
+    end: release,
     say: () => (layers.s.length ? `疊了 ${k} 塊布，一共 ${layers.s.length} 塊` : '還沒有布'),
   });
+  function follow(at: Pt): void {
+    const x = paper.px(at)[0];
+    const best = rope.stops.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), rope.stops[0]);
+    if (!best) return;
+    // 夾子經過的布跟著晃
+    rope.hangs.forEach((h, i) => {
+      if (Math.abs(h.x + h.w / 2 - x) < h.w / 2 + 12) sway[i] = clamp((sway[i] ?? 0) + (x - pull) * -0.012, -0.5, 0.5);
+    });
+    pull = x;
+    setK(best.k);
+    run();
+  }
+  function release(): void {
+    glide(k);
+    if (!board && k > 1) reveal('one');
+    if (k === layers.s.length && !board) reveal('all');
+  }
   // 一次走一塊布，不是走幾 px
   pin.el.addEventListener('keydown', (e) => {
     const dir = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
@@ -353,27 +355,43 @@ export function mountSvd(stage: HTMLElement) {
   const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < GRID && j < GRID;
   let ink = 1;
   let tries = 0;
+  /** 沒抓準夾子，抓到繩子也算 */
+  let pulling = false;
+  const nearRope = (x: number, y: number) => {
+    const [first, last] = [rope.stops[0], rope.stops[rope.stops.length - 1]];
+    return !!first && x > first.x - 40 && x < last.x + 30 && Math.abs(y - l.rope.y - 6) < (l.small ? 24 : 32);
+  };
+  const slideTo = (x: number) => {
+    pin.put(paper.inv([x, 0]));
+    follow(pin.at);
+  };
   onDrag(paper.canvas, {
     point: (e) => {
       const r = stage.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     },
     start: (p) => {
-      if (!board || 'held' in pin.el.dataset) return false;
+      if ('held' in pin.el.dataset) return false;
       const [i, j] = cellAt(p.x, p.y);
-      if (!inside(i, j)) return false;
+      pulling = nearRope(p.x, p.y);
+      if (!pulling && (!board || !inside(i, j))) return false;
       paper.touch();
+      if (pulling) {
+        pull = paper.px(pin.at)[0];
+        return slideTo(p.x);
+      }
       drewOnce = true;
       // 從黑的格子開始就是擦掉
       ink = source[i * GRID + j] ? 0 : 1;
       dab([[i, j]]);
     },
     move: (p) => {
+      if (pulling) return slideTo(p.x);
       // 手太快會跳格，中間補起來
       const steps = Math.max(Math.ceil((Math.hypot(p.dx, p.dy) / l.art.w) * GRID * 2), 1);
       dab(Array.from({ length: steps }, (_, s) => cellAt(p.x - (p.dx * (steps - 1 - s)) / steps, p.y - (p.dy * (steps - 1 - s)) / steps)));
     },
-    end: () => grade(),
+    end: () => (pulling ? release() : grade()),
   });
   function dab(cells: [number, number][]): void {
     const fresh = cells.filter(([i, j]) => inside(i, j) && source[i * GRID + j] !== ink);

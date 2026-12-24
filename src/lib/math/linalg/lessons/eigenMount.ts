@@ -1,5 +1,5 @@
 /** 特徵向量第一張紙的接線：撥藍針、響、換鐘、找完了 */
-import { ease, reducedMotion } from '@/lib/kit';
+import { ease, onDrag, reducedMotion } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { angle, apply, CLOCKS, covered, judge, settle, slant, swept, turn, unit, unseen, visit, type Seen } from './eigen';
@@ -131,17 +131,38 @@ export function mountEigen(stage: HTMLElement) {
     sound: false,
     // 建立的當下就會跑一次，那時候還在 START
     lock: (at: Pt) => unit(settle(angle(at), CLOCKS[pick].lines).t),
-    move: (at) => {
-      go(angle(at));
-      if (remark) say('');
-      reveal('turn');
-    },
+    move: follow,
     say: () => {
       const { lines } = CLOCKS[pick];
       const at = `藍針 ${Math.round((((now().t * 180) / Math.PI) % 360 + 360) % 360)} 度`;
       return on >= 0 ? `${at}，兩根針疊在一起，倍數 ${lines[on].k}` : at;
     },
   });
+  function follow(at: Pt): void {
+    go(angle(at));
+    if (remark) say('');
+    reveal('turn');
+  }
+  // 示範的時候針在動，不好抓：滑鼠按在錶面哪裡，針就過去。手機不這樣做，不然會擋到捲頁
+  onDrag(paper.canvas, {
+    point: (e) => {
+      const r = stage.getBoundingClientRect();
+      const [x, y] = paper.inv([e.clientX - r.left, e.clientY - r.top]);
+      return { x, y };
+    },
+    start: (p) => {
+      const far = Math.hypot(p.x, p.y);
+      if (p.event.pointerType !== 'mouse' || 'held' in tip.el.dataset || landed < 1 || far > 1.2 || far < 0.2) return false;
+      paper.touch();
+      sweep(p);
+    },
+    move: sweep,
+  });
+  function sweep(p: { x: number; y: number }): void {
+    follow([p.x, p.y]);
+    tip.put(unit(now().t));
+    paper.redraw();
+  }
   // 在圓上走，方向鍵改成順著轉。比抓點自己的方向鍵先聽到
   tip.el.addEventListener('keydown', (e) => {
     const dir = { ArrowLeft: 1, ArrowUp: 1, ArrowRight: -1, ArrowDown: -1 }[e.key];
