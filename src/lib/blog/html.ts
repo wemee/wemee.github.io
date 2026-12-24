@@ -1,7 +1,7 @@
 /**
  * 內文排版。markdown 轉出來的 HTML 只在「外面」包東西：程式碼、表格、圖片各加一層容器，
  * 小標題分好段、標出可以換行的位置，裡面的字一個都不動。在 build 時做，所以沒有 JavaScript 也是完整的，版面也不會跳。
- * 輸入都是 remark 與 Shiki 產生的，格式固定，用正規式就夠（blog.test.ts 拿 41 篇驗過）。
+ * 輸入都是 remark 與 Shiki 產生的，格式固定，用正規式就夠（blog.test.ts 拿每一篇驗過）。
  */
 
 import { headingHtml } from './title';

@@ -309,7 +309,7 @@ function describe(it: Item): string {
 
 /** 說明掛上來的是什麼：誰會處理，圖裡有 QR 碼就直接念出來 */
 function explain(it: Item): void {
-  tell(it.qr ? '這張圖裡有 QR 碼，寫的是：' : describe(it));
+  tell(it.qr ? '這張圖裡有 QR 碼，內容在下面。' : describe(it));
   const found = $('.found', board);
   found.hidden = !it.qr;
   if (!it.qr) return;

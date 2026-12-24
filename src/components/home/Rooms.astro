@@ -1,0 +1,115 @@
+---
+/** 一棟剖開的公寓：左邊大間、中間一條樓梯、右邊小間。手機是一間一間往下 */
+import { existsSync } from 'node:fs';
+import { workById } from '@/data/works';
+import { plan, ROOMS } from './rooms';
+
+const { seats, rows } = plan(ROOMS);
+const rooms = ROOMS.map((room) => {
+  const work = workById(room.id);
+  if (!work) throw new Error(`rooms.ts 裡的 "${room.id}" 不在 works.ts`);
+  const seat = seats.find((s) => s.id === room.id)!;
+  const own = `/works/home/${room.id}.webp`;
+  return { ...room, work, seat, poster: existsSync(`public${own}`) ? own : `/works/${room.id}.webp` };
+});
+---
+<section class="flat" id="rooms" aria-labelledby="rooms-title" style={`--rows:${rows};--tall:${ROOMS.reduce((n, r) => n + r.phone, 0)}px`}>
+  {/* 沒捲動之前先不要載樓下的圖和字體：lazy 的圖離畫面兩千多 px 就會開始抓，整棟前半都會跟首屏搶。沒有 JS 的人照常看得到 */}
+  <script is:inline>if (!scrollY && !location.hash) document.currentScript.parentElement.dataset.shut = '';</script>
+  <h2 id="rooms-title"><span>樓下住了 {rooms.length} 戶，</span><span>每一間都能碰。</span></h2>
+  <div class="building">
+    {rooms.map(({ id, side, phone, hint, bg, ink, face, plate, work, seat, poster }) => (
+      <article
+        class:list={['room', `side-${side}`, `plate-${plate ?? 'bottom'}`]}
+        style={`--bg:${bg};--fg:${ink};--row:${seat.row};--span:${seat.span};--phone:${phone}px`}
+      >
+        <div class="view" data-room={id} aria-hidden="true"><img src={poster} alt="" loading="lazy" decoding="async" /></div>
+        <a href={work.href}>
+          <h3 class={`face-${face ?? 'round'}`}>{work.title}</h3>
+          <p>{hint}</p>
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5.5 19.5 12 13 18.5" /></svg>
+        </a>
+      </article>
+    ))}
+  </div>
+</section>
+
+<script>
+  import { openRooms } from './live';
+  openRooms(document.getElementById('rooms')!);
+</script>
+
+<style>
+  .flat { --u: clamp(9px, 0.76vw, 13px); --slab: 10px; background: #1c1a2b; color: #fff;
+    /* 遠的那幾層先不排版 */
+    content-visibility: auto; contain-intrinsic-size: auto calc(var(--rows) * var(--u) + 130px); }
+  h2 { padding: 34px var(--shell-pad) 30px; font: 400 clamp(26px, 3.6vw, 54px)/1.2 var(--home-round); color: #ffc61a; }
+  h2 span { display: inline-block; }
+  .building { display: grid; grid-template-columns: minmax(0, 2.1fr) clamp(200px, 18.5vw, 330px) minmax(0, 1fr); grid-template-rows: repeat(var(--rows), var(--u)); padding: 0 var(--slab) var(--slab); column-gap: var(--slab); }
+  .room { grid-column: 1; grid-row: var(--row) / span var(--span); display: flex; flex-direction: column; min-width: 0; border-top: var(--slab) solid #1c1a2b; background: var(--bg); }
+  .side-right { grid-column: 3; }
+  .side-stairs { grid-column: 2; display: block; position: relative; }
+
+  .view { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .view[data-live] img { visibility: hidden; }
+  /* 沒有框的圖不會載，沒用到的字體也不會 */
+  .flat[data-shut] .view img { display: none; }
+  .flat[data-shut] :is(h2, h3) { font-family: sans-serif; }
+  .view :global(.stage), .view :global(canvas) { position: absolute; inset: 0; }
+
+  a { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 14px; padding: 12px 18px 14px; background: var(--bg); color: var(--fg); text-decoration: none; }
+  h3 { font-size: 30px; line-height: 1.2; font-weight: 400; }
+  a p { grid-row: 2; font-size: 15px; line-height: 1.5; text-wrap: balance; }
+  a svg { grid-row: 1 / 3; grid-column: 2; transition: translate 0.2s; }
+  a:hover, a:focus-visible { background: #ffc61a; color: #1c1a2b; }
+  a:hover svg, a:focus-visible svg { translate: 5px 0; }
+  a:focus-visible { outline: 5px solid #fff; outline-offset: -5px; }
+
+  .plate-top a { order: -1; }
+  .plate-side { flex-direction: row; }
+  .plate-side a { order: -1; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 92px; padding: 22px 0 18px; }
+  .plate-side h3 { writing-mode: vertical-rl; font-size: 44px; letter-spacing: 0.06em; }
+  .plate-side p { writing-mode: vertical-rl; flex: 1; }
+
+  .side-right a { padding: 10px 14px 12px; }
+  .side-right h3 { font-size: 25px; }
+
+  /* 樓梯間：一整條，門牌跟著人走 */
+  .side-stairs .view { position: sticky; top: 0; height: 100vh; height: 100svh; }
+  .side-stairs { display: flex; flex-direction: column; }
+  .side-stairs .view { flex: none; }
+  .side-stairs a { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
+
+  .face-black { font-family: 'Home Black', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-weight: 900; }
+  .face-hand { font-family: 'Home Hand', 'PingFang TC', sans-serif; }
+  .face-brush { font-family: 'Home Brush', 'Kaiti TC', 'BiauKai', serif; }
+  .face-serif { font-family: 'Home Serif', 'Songti TC', 'PMingLiU', serif; font-weight: 900; }
+  .face-round { font-family: var(--home-round); }
+  .room .face-fat { font-family: 'Home Fat', 'PingFang TC', sans-serif; font-size: 30px; }
+
+  /* 平板：樓梯收窄 */
+  @media (max-width: 1000px) {
+    .building { grid-template-columns: minmax(0, 1.35fr) 170px minmax(0, 1fr); }
+    h3, .side-right h3 { font-size: 22px; }
+    a p { font-size: 14px; }
+    .side-stairs a svg { display: none; }
+    .plate-side a { width: 66px; }
+    .plate-side h3 { font-size: 32px; }
+  }
+
+  @media (max-width: 700px) {
+    .flat { contain-intrinsic-size: auto calc(var(--tall) + 240svh + 80px); }
+    .side-stairs a svg { display: block; }
+    h2 { padding: 30px 16px 26px; font-size: min(40px, 10.4vw); }
+    .building { display: block; padding: 0; }
+    .room { height: var(--phone); border-top-width: 8px; }
+    a, .side-right a { padding: 11px 16px 13px; }
+    h3, .side-right h3 { font-size: 27px; }
+    a p { font-size: 15px; }
+    .plate-side a { width: 74px; padding: 18px 0 14px; }
+    .plate-side h3 { font-size: 36px; }
+    /* 樓梯間佔兩個螢幕高，畫面釘住，拇指捲多快人就跑多快 */
+    .side-stairs { height: 240vh; height: 240svh; }
+  }
+</style>

@@ -1,24 +1,37 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SmartEditor } from '@/components/tools/ImageLab';
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import Lab from '@/components/tools/ImageLab/Lab.astro';
+
+const faq = [
+  { q: '壓到幾 KB 以下要怎麼做？', a: '在「小於幾 KB」打上數字，例如 500。它先壓到剛好看不出差別；還是超過 500 KB，就再壓到塞得進去為止；硬壓會糊的話，連尺寸一起縮，並且告訴你縮到多少。打 1.5 MB 也看得懂。' },
+  { q: 'iPhone 拍的 HEIC 打不開，可以轉成 JPG 嗎？', a: '可以，丟進來就會變成 JPG。第一次遇到 HEIC 會多花幾秒，因為 Chrome 和 Edge 自己不會開，要先載一個解碼器（大約 3 MB）。TIFF 也是同樣的做法。' },
+  { q: '照片會被上傳嗎？', a: '不會。壓縮、裁切、轉檔全部在你的瀏覽器裡做，拔掉網路線也能用。這一頁沒有上傳這個動作。' },
+  { q: '照片裡的拍照地點會不會流出去？', a: '重新存過的圖不會帶著 GPS、拍攝時間和機型。原檔裡如果寫了這些，畫面上會先念給你看。' },
+  { q: 'JPG、PNG、WebP 要選哪一個？', a: '照片用 JPG，到哪裡都打得開。截圖、圖示、有透明背景的用 PNG。WebP 通常最小，但有些舊系統和表單不收。選「自動」的話，它會在看不出差別的前提下挑比較小的。' },
+  { q: '「看不出差別」是怎麼判斷的？', a: '程式從照片上平均取 16 塊，每塊都用不同品質試壓，再和原圖比對紋理還在不在、顏色有沒有一塊一塊地跳。夾子背上的黑白斜紋就是這張照片的極限。' },
+];
 ---
-<BaseLayout currentPage="tools"
-  title="圖片處理工廠"
-  description="線上圖片壓縮、裁切、縮放工具。純瀏覽器處理，你的照片不會被上傳到伺服器，安心使用！"
+<ToolLayout
+  workId="image-lab"
+  title="圖片壓縮、裁切、轉檔｜圖片處理工廠"
+  description="線上圖片壓縮、裁切、縮放、轉檔工具。指定壓到 500 KB 以下，一次處理多張，支援 HEIC、TIFF、JPG、PNG、WebP。純瀏覽器處理，照片不會上傳到伺服器。"
+  image="/works/image-lab-og.jpg"
+  heading="圖片處理工廠"
+  promise="照片不會離開你的瀏覽器。整間工廠都在這一頁裡，沒有上傳這一步。"
+  {faq}
 >
-
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">🖼️ 圖片處理工廠</h1>
-
-    <!-- 安全提示 -->
-    <div class="bg-accent-cyan/20 border border-accent-cyan rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-cyan mb-1">🔒 你的照片很安全</h5>
-      <p class="text-base-400">
-        所有處理都在瀏覽器完成，圖片<strong class="text-base-50">不會上傳到任何伺服器</strong>。
-      </p>
-    </div>
-
-    <!-- React SmartEditor -->
-    <SmartEditor client:load />
-  </div>
-</BaseLayout>
+  <Lab />
+  <Fragment slot="about">
+    <p>圖片太大，表單說不能傳、信箱說寄不出去的時候用的。線上壓縮圖片、裁切、縮放、旋轉、轉檔，丟進來就好。</p>
+    <h2>吃什麼、吐什麼</h2>
+    <p>吃 JPG、PNG、WebP、GIF、AVIF、BMP、ICO、SVG，還有瀏覽器自己不會開的 HEIC（iPhone 的照片）和 TIFF（掃描檔）。吐 JPG、PNG、WebP。</p>
+    <h2>幾個小地方</h2>
+    <ul>
+      <li>一次丟很多張，會排上輸送帶，全部用同一套設定壓好，再整箱下載成一個 ZIP。</li>
+      <li>PNG 也夾得動：它會把顏色減少，截圖和插畫常常可以少一半以上。</li>
+      <li>黃線可以左右拉。點兩下照片，或按「放大看」，就能看到一顆一顆的像素。</li>
+      <li>鍵盤也能用：Tab 走到夾子上，方向鍵夾緊、放鬆。</li>
+      <li>會動的 GIF 只留得下第一格；TIFF 有很多頁的話，只處理第一頁。</li>
+    </ul>
+  </Fragment>
+</ToolLayout>

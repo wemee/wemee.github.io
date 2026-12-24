@@ -26,6 +26,7 @@ export function mountStairs(root: HTMLElement): void {
       pause.disabled = state !== 'play' && state !== 'paused';
       card.hidden = state !== 'over';
       $('held').hidden = state !== 'paused';
+      if (state === 'paused') hang();
       $('call').hidden = state !== 'demo';
     },
     hud(now) {
@@ -43,6 +44,14 @@ export function mountStairs(root: HTMLElement): void {
     over: show,
   }, shared ?? randomNo());
   game.best = best(BEST).value ?? 0;
+
+  /** 暫停的牌子掛在你頭上；上面掛不下（剛開局還在頂樓）就掛到腳下，繼續跑的時候才知道自己在哪 */
+  function hang() {
+    const held = $('held');
+    const { feet, tall } = game.standing;
+    const above = feet - tall - 22 - held.offsetHeight;
+    held.style.top = `${above > 60 ? above : Math.min(feet + 30, $('view').clientHeight - held.offsetHeight - 12)}px`;
+  }
 
   // ── 拾獲單 ──
   function show(result: Result) {

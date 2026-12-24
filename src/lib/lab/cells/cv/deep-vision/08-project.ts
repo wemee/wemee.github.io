@@ -404,7 +404,7 @@ export default defineCell({
       stage.label = `${thing ? `框著${thing.name}，` : ''}${quiet ? '它說不知道' : `它說是${ZH[best]}，${pct}`}`;
       if (reject > 0) {
         const lost = REJECTED[Math.round(reject * 100)];
-        const cost = `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
+        const cost = lost < 0.0005 ? '一萬張考題也幾乎一張都沒退' : `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
         say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
       } else if (mine) say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
       else if (!thing) say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
