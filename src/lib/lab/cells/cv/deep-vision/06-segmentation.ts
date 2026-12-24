@@ -2,12 +2,14 @@ import { clamp, damp, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { merge, parseMasks, SEG_NAMES, sticker, type Mask, type SegModel, type Sticker } from '@/lib/lab/cv/masks';
 import { BUTTON_CSS, bytes, CREDIT, loadPhoto, once, PHOTO, ready, style, type Raster } from '@/lib/lab/cv/photo';
-import { defineCell } from '@/lib/lab/live/cell';
-import { pick } from '@/lib/lab/live/params';
+import { defineCell, PyError } from '@/lib/lab/live/cell';
+import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
 const INSTANCE = 'result.masks.data[i]';
-const SEMANTIC = 'result.masks.data[result.boxes.cls == c].any(0)';
+const SEMANTIC = 'result.masks.data[same_class(i)].any(0)';
+/** 還沒抓東西之前的 i：信心最低的那一片 */
+const LAST = 19;
 const loadMasks = once(async () => parseMasks(await bytes('/lab/cv/deep-vision/masks.bin'), PHOTO.w, PHOTO.h));
 
 /** 抱起來的一片 */
@@ -151,10 +153,11 @@ export default defineCell({
     if result.masks is not None:
         print("遮罩張量形狀:", tuple(result.masks.data.shape))
         print("偵測到的物件:", [seg.names[int(b.cls)] for b in result.boxes])
-        piece = [[how]]   # 你抱起來的那一片
+        i = [[i]]; piece = [[how]]   # 你抓的那一片
   `,
   params: {
     size: pick('x', ['x', 'n'], { label: '分割模型的大小' }),
+    i: num(LAST, { min: 0, max: LAST, label: '第幾個東西，信心高的排前面' }),
     how: pick(INSTANCE, [INSTANCE, SEMANTIC], { label: '一個東西一片，或同類全部一片' }),
   },
   height: 400,
@@ -176,20 +179,23 @@ export default defineCell({
       if (!cache.has(m)) cache.set(m, sticker(photo!, m));
       return cache.get(m)!;
     };
-    /** 那個點上最小的一片：被抱走的不算 */
-    const under = (p: { x: number; y: number }): Mask | null => {
-      if (!all) return null;
+    /** 那個點上最小的一片，是 result 裡的第幾個；沒有就 -1 */
+    const at = (p: { x: number; y: number }): number => {
       const { k, pw, ph } = layout(stage.width, stage.height);
-      if (p.x < 0 || p.y < 0 || p.x >= pw || p.y >= ph) return null;
-      const at = Math.floor(p.y / k) * PHOTO.w + Math.floor(p.x / k);
+      if (!all || p.x < 0 || p.y < 0 || p.x >= pw || p.y >= ph) return -1;
+      const px = Math.floor(p.y / k) * PHOTO.w + Math.floor(p.x / k);
+      return all[out.values.size].reduce((best, m, i, list) => (m.bits[px] && (best < 0 || m.area < list[best].area) ? i : best), -1);
+    };
+    /** 程式碼裡的 piece：第 i 個自己，或跟它同一類的全部 */
+    const cutOut = (i: number): Mask => {
       const { size, how } = out.values;
-      const hit = all[size].filter((m) => m.bits[at]).sort((a, b) => a.area - b.area)[0];
-      if (!hit) return null;
-      if (how === INSTANCE) return hit;
-      const key = `${size}${hit.cls}`;
-      if (!merged.has(key)) merged.set(key, merge(all[size], hit.cls, PHOTO.w, PHOTO.h));
+      const one = all![size][i];
+      if (how === INSTANCE) return one;
+      const key = `${size}${one.cls}`;
+      if (!merged.has(key)) merged.set(key, merge(all![size], one.cls, PHOTO.w, PHOTO.h));
       return merged.get(key)!;
     };
+    const under = (p: { x: number; y: number }): Mask | null => (at(p) < 0 ? null : cutOut(at(p)));
     /** 已經抱起來的，從最上面那張開始找 */
     const loose = (p: { x: number; y: number }) => {
       const { k } = layout(stage.width, stage.height);
@@ -229,6 +235,8 @@ export default defineCell({
     });
     let piece: Piece | null = null;
     let grab = { x: 0, y: 0 };
+    /** i 是在照片上抓出來的：桌上的東西已經擺好了，不用重排 */
+    let byHand = false;
     stage.drag({
       start(p) {
         used = true;
@@ -247,8 +255,12 @@ export default defineCell({
         view.hot = null;
         describe(piece.mask);
         reset.hidden = false;
-        // 在圖上抱走東西，也算動過這格程式
         tell();
+        const i = got ? all![out.values.size].indexOf(piece.mask) : at(p);
+        if (i >= 0 && i !== out.values.i) {
+          byHand = true;
+          out.set('i', i);
+        }
         stage.canvas.style.cursor = 'grabbing';
         return true;
       },
@@ -300,7 +312,8 @@ export default defineCell({
       return busy ? undefined : false;
     });
 
-    return async ({ size, how }, changed) => {
+    return async ({ size, how, i }, changed) => {
+      const first = !all;
       if (!all) {
         const got = await ready(out, Promise.all([loadPhoto(), loadMasks()]));
         if (!got) return;
@@ -308,25 +321,28 @@ export default defineCell({
         view.photo = photo.source;
         view.dog = art(all.x.find((m) => m.cls === 6)!);
       }
-      // 剛掛上，或按了復原：每樣東西都回到原位
-      const fresh = size === 'x' && how === INSTANCE;
-      if (fresh) back();
-      else {
-        // 換了切法，桌上那幾片就對不上了；挑同一類最大的先抱起來給你看
-        used = true;
-        const before = view.pieces.at(-1);
-        back();
-        const list = all[size];
-        const m = how === SEMANTIC ? null : changed.includes('size') && size === 'n' ? list.filter((q) => q.cls === 2).sort((a, b) => b.area - a.area)[0] : null;
-        const target = how === SEMANTIC ? merge(list, before && before.mask.cls !== 6 ? before.mask.cls : 0, PHOTO.w, PHOTO.h) : (m ?? list.find((q) => q.cls === 6) ?? list[0]);
-        if (how === SEMANTIC) merged.set(`${size}${target.cls}`, target);
-        view.pieces = [{ mask: target, art: art(target), dx: 30, dy: -34, lift: 1 }];
-        describe(target);
-        reset.hidden = false;
+      const list = all[size];
+      stage.label = `${size === 'x' ? '大' : '小'}模型切出 ${list.length} 片遮罩，${how === INSTANCE ? '一個東西一片' : '同一類併成一片'}`;
+      if (byHand && changed.length === 1 && changed[0] === 'i') {
+        byHand = false;
+        return;
       }
-      stage.label = `${size === 'x' ? '大' : '小'}模型切出 ${all[size].length} 片遮罩，${how === INSTANCE ? '一個東西一片' : '同一類併成一片'}`;
-      if (fresh) out.say(null);
-      else tell();
+      byHand = false;
+      back();
+      // 剛掛上，或按了復原：每樣東西都回到原位
+      if (size === 'x' && how === INSTANCE && i === LAST) return out.say(null);
+      used = true;
+      // 換了模型，編號就對不上了：大的給你看狗，小的給你看它把狗切進去的那台機車
+      if (changed.includes('size') && !first) {
+        const show = size === 'x' ? 0 : list.reduce((best, m, j) => (m.cls === 2 && m.area > list[best].area ? j : best), list.findIndex((m) => m.cls === 2));
+        if (show !== i) return out.set('i', show);
+      }
+      if (i >= list.length) throw new PyError('IndexError', `index ${i} is out of bounds for dimension 0 with size ${list.length}`, how, `這個模型只切出 ${list.length} 片，編號到 ${list.length - 1}。`);
+      const mask = cutOut(i);
+      view.pieces = [{ mask, art: art(mask), dx: 30, dy: -34, lift: 1 }];
+      describe(mask);
+      reset.hidden = false;
+      tell();
     };
   },
 });
