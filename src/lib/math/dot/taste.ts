@@ -80,3 +80,36 @@ export function square(a: Pt, b: Pt): Pt {
 
 /** 兩枝箭頭夾幾度，0～180 */
 export const degrees = (a: Pt, b: Pt): number => (Math.acos(cosine(a, b) ?? 1) * 180) / Math.PI;
+
+/** 方向差在這麼多度以內，都還算同一個方向 */
+const SAME_WAY = 20;
+/** 長度差到這麼多倍，才看得出分數變大變小 */
+const PULLED = 1.2;
+
+/**
+ * 箭頭拉長或縮短了沒。看的是手，不是箭頭：已經拉到最長還往外拉，也算拉過。
+ * 一次只挪一點點會累積；轉到別的方向就重新算，那是換口味，不是變餓。
+ */
+export function createStretch(at: Pt) {
+  let from = at;
+  let low = long(at);
+  let high = low;
+  let turned = false;
+  return {
+    /** 抓起箭頭的時候叫，tip 是箭頭現在的尖端 */
+    grab(tip: Pt): void {
+      turned = false;
+      if (degrees(from, tip) <= SAME_WAY) return;
+      from = tip;
+      low = high = long(tip);
+    },
+    /** 手到了 hand。拉得夠多就回傳 true */
+    move(hand: Pt): boolean {
+      turned ||= degrees(from, hand) > SAME_WAY;
+      if (turned) return false;
+      low = Math.min(low, long(hand));
+      high = Math.max(high, long(hand));
+      return high >= low * PULLED;
+    },
+  };
+}

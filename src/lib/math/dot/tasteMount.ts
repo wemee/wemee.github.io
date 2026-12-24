@@ -1,8 +1,8 @@
 /** 第一幕的接線：拖箭頭、推三角板、拉到一樣遠、三題挑戰。規則在 taste.ts，畫面在 tasteDraw.ts */
 import { createSpring, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, quiz, reveal, sfx, type Grip, type Paper, type Pt } from '../paper';
-import { POP, SHORT, handleAt, longest, plateOf, slotOf, tastePad, tasteView, type Box, type TasteState } from './layout';
-import { FOODS, WATER, degrees, long, placed, ranking, shadow, square } from './taste';
+import { createPaper, quiz, reveal, revealed, sfx, type Grip, type Paper, type Pt } from '../paper';
+import { OPENING, POP, SHORT, handleAt, longest, plateOf, roomy, slotOf, tastePad, tasteView, type Box, type TasteState } from './layout';
+import { FOODS, WATER, createStretch, degrees, long, placed, ranking, shadow, square } from './taste';
 import { createSeats } from './seats';
 import { drawSum, drawTaste, drawTitle } from './tasteDraw';
 
@@ -22,7 +22,7 @@ export function mountTaste(stage: HTMLElement) {
   const test = quiz();
   const button = stage.querySelector<HTMLButtonElement>('[data-do="ring"]')!;
   const springs = FOODS.map(() => createSpring({ value: 1, hz: 4.2, damping: 0.42 }));
-  const s: TasteState = { tip: [2.3, 1.6], pull: 0, edge: 0, focus: TOFU, size: springs.map((x) => x.value), buttons: [], grab: null };
+  const s: TasteState = { tip: OPENING, pull: 0, edge: 0, focus: TOFU, size: springs.map((x) => x.value), buttons: [], grab: null };
   /** 三角板頂著第幾名 */
   let depth = 1;
   /** 正被手推著：邊在哪由手決定，不吸到盤子上 */
@@ -176,12 +176,18 @@ export function mountTaste(stage: HTMLElement) {
 
   /* ---------------------------------------------- 箭頭 */
 
-  /** 手拉出來的長度。站到圓上時箭頭先縮進圓裡，放回原位再長回來 */
+  /** 箭頭該有多長 */
   let wish = long(s.tip);
-  let size = wish;
+  /** 手拉出來的長度。站到圓上時箭頭自己縮進圓裡，放回原位再長回來 */
+  let home = wish;
   let held = false;
-  const stretch = () => {
-    const k = wish / long(s.tip);
+  /** 手指真正的位置：箭頭到底了，手還可以繼續往外 */
+  let hand = s.tip;
+  let pulled = createStretch(s.tip);
+  /** 這一次抓著箭頭，算不算拉長或縮短 */
+  let stretched = false;
+  const stretch = (size = wish) => {
+    const k = size / long(s.tip);
     tip.put([s.tip[0] * k, s.tip[1] * k]);
     s.tip = tip.at;
   };
@@ -191,6 +197,7 @@ export function mountTaste(stage: HTMLElement) {
     part: 'a',
     step: 0.1,
     lock: ([x, y]) => {
+      hand = [x, y];
       const r = Math.hypot(x, y) || 1;
       const k = Math.min(Math.max(r, SHORT), longest(paper, s.pull)) / r;
       const p: Pt = [x * k, y * k];
@@ -202,24 +209,28 @@ export function mountTaste(stage: HTMLElement) {
     say: () => `第一名${FOODS[ranking(s.tip, s.pull)[0]].name}${flat ? '，和臭豆腐垂直，臭豆腐 0 分' : ''}`,
     start: () => {
       held = true;
-      size = long(s.tip);
+      pulled.grab(s.tip);
       retreat();
     },
     move: (p) => {
+      if (!held) pulled.grab(s.tip);
+      stretched = pulled.move(hand);
       s.tip = p;
       settle();
+      // 分數正在變的當下就寫出來。第一次放手之前先不要，一次只說一件事
+      if (stretched && revealed('first')) reveal('long');
     },
     end: (p) => {
       // 方向鍵不會經過 start
       if (!held) retreat();
       if (Math.abs(degrees(p, FOODS[TOFU].at) - 90) > 0.01) tip.put([round(p[0]), round(p[1])]);
       s.tip = tip.at;
-      wish = long(s.tip);
+      wish = home = long(s.tip);
       settle();
       reveal('first');
+      if (stretched) reveal('long');
+      stretched = false;
       button.hidden = false;
-      const now = wish;
-      if (Math.max(now / size, size / now) > 1.35) reveal('long');
       held = false;
       judge();
     },
@@ -357,14 +368,18 @@ export function mountTaste(stage: HTMLElement) {
     survey();
     paper.touch();
     const from = s.pull;
+    const size = long(s.tip);
+    wish = on ? Math.min(home, roomy(paper)) : home;
     sound.sweep(on ? 260 : 620, on ? 620 : 260, 0.45, { gain: 0.08 });
     void paper.tween(780, (k) => {
       if (ring !== on) return;
       s.pull = from + ((on ? 1 : 0) - from) * k;
-      stretch();
+      stretch(size + (wish - size) * k);
       settle();
     }).then(() => {
       if (ring !== on) return;
+      // 箭頭自己縮的不算手拉的
+      pulled = createStretch(s.tip);
       if (on) reveal('ring');
       judge();
     });
@@ -408,7 +423,7 @@ export function mountTaste(stage: HTMLElement) {
   paper.onTouch(() => {
     tip.put([round(s.tip[0]), round(s.tip[1])]);
     s.tip = tip.at;
-    wish = long(s.tip);
+    wish = home = long(s.tip);
     settle();
   });
 
@@ -430,7 +445,7 @@ export function mountTaste(stage: HTMLElement) {
       paper.touch();
       tip.put([x, y]);
       s.tip = tip.at;
-      wish = long(s.tip);
+      wish = home = long(s.tip);
       settle();
       judge();
     },

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../paper/pen';
 import { Plot } from '../paper/plot';
-import { BLOB, POP, SHORT, boxOf, handleAt, intoBox, intoDisc, isSmall, longest, platesOf, slotOf, sumBox, tagsOf, tastePad, tasteView, titleBox, type Box, type TasteState } from './layout';
+import { BLOB, OPENING, POP, SHORT, boxOf, castOf, handleAt, intoBox, intoDisc, isSmall, longest, platesOf, roomy, slotOf, sumBox, tagsOf, tastePad, tasteView, titleBox, type Box, type TasteState } from './layout';
 import { ARM, FIXED } from './same';
 import { samePad, sameView } from './sameDraw';
 import { createSeats } from './seats';
-import { FOODS, WATER, placed, ranking, shadow } from './taste';
+import { FOODS, WATER, dot, long, placed, ranking, shadow } from './taste';
 
 /** 手機直拿、小手機、橫拿、平板、窄視窗、桌機 */
 const SCREENS: [number, number][] = [[390, 489], [360, 403], [844, 359], [768, 594], [900, 752], [1280, 752], [1920, 1032]];
@@ -66,6 +66,13 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
     });
   });
 
+  it('一打開、站到圓上以後，箭頭往外往裡都真的拉得動', () => {
+    for (const [now, most] of [[long(OPENING), longest(p, 0)], [roomy(p), longest(p, 1)]]) {
+      expect(most / now).toBeGreaterThan(1.25);
+      expect(now / SHORT).toBeGreaterThan(1.25);
+    }
+  });
+
   it('轉一圈：把手抓得到、不在按鈕底下，名次和名字不和算式、標題、按鈕、黃點疊在一起', () => {
     none((bad) => {
       const words = [tool, sumBox(p, left), titleBox(p, left)];
@@ -113,6 +120,43 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
       for (let d = 0; d <= 180; d += 3) {
         const [, y] = q.px([0, Math.sin(base + (d * Math.PI) / 180) * (ARM + 1.55) + 0.2]);
         if (y <= (small ? 88 : 82)) bad(`${d} 度，${y}`);
+      }
+    });
+  });
+});
+
+describe('影子', () => {
+  /** 滑到圓上的每一段路，每個方向，每一盤 */
+  const each = (check: (s: TasteState, b: Pt) => void) => {
+    const { p, buttons } = sheet(390, 489);
+    for (const pull of [0, 0.5, 1]) for (const a of AROUND) FOODS.forEach(({ at }, i) => check(pose(p, buttons, a, pull, 2.6, i), at));
+  };
+
+  it('點公式的 |b|cosθ，亮的那一段不會比 |b| 長，乘上箭頭就是分數', () => {
+    each((s, b) => {
+      const { from, foot, cast } = castOf(s, 'p');
+      expect(from).toEqual(b);
+      expect(long(foot)).toBeLessThanOrEqual(long(b) + 1e-9);
+      expect(long(foot)).toBeCloseTo(Math.abs(cast), 9);
+      expect(cast * long(s.tip)).toBeCloseTo(dot(s.tip, b), 9);
+    });
+  });
+
+  it('站到圓上，箭頭指茶葉蛋是 1.58，指臭豆腐是 4.61，不是圓的半徑 3.6', () => {
+    const { p, buttons } = sheet(390, 489);
+    for (const [id, size] of [['egg', 1.58], ['tofu', 4.61]] as const) {
+      const i = FOODS.findIndex((f) => f.id === id);
+      const s = pose(p, buttons, Math.atan2(FOODS[i].at[1], FOODS[i].at[0]), 1, 2.2, i);
+      expect(castOf(s, 'p').cast).toBeCloseTo(size, 2);
+      expect(castOf(s, null).cast).toBeCloseTo(3.6, 9);
+    }
+  });
+
+  it('垂直線真的垂直', () => {
+    each((s) => {
+      for (const lit of [null, 'p']) {
+        const { from, foot } = castOf(s, lit);
+        expect(dot([from[0] - foot[0], from[1] - foot[1]], s.tip)).toBeCloseTo(0, 9);
       }
     });
   });

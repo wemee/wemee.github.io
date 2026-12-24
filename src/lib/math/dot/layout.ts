@@ -55,6 +55,8 @@ export const BLOB = 15;
 /** 箭頭最短、最長（格子數） */
 export const SHORT = 1.2;
 const LONG = 3.3;
+/** 一打開的箭頭：往外還有一大截可以拉，往裡也有得縮 */
+export const OPENING: Pt = [1.8, 1.25];
 
 /** 手機直拿，或橫拿時只剩窄窄一條：字少寫一點 */
 export const isSmall = ({ w, h }: { w: number; h: number }) => w < 600 || (w <= 860 && h < 480);
@@ -63,7 +65,7 @@ export const tasteView = (size: { w: number; h: number }): View =>
   isSmall(size) ? { x: [-5.16, 5.16], y: [-4.62, 4.62] } : { x: [-5.7, 5.7], y: [-4.75, 4.62] };
 /** 上下留給名次和算式 */
 export const tastePad = (size: { w: number; h: number }) =>
-  isSmall(size) ? (size.w < 600 ? { top: 50, bottom: 80, left: 0, right: 0 } : { top: 14, bottom: 14, left: 0, right: 0 }) : { top: 20, bottom: 96 };
+  isSmall(size) ? (size.w < 600 ? { top: 50, bottom: 88, left: 0, right: 0 } : { top: 14, bottom: 14, left: 0, right: 0 }) : { top: 20, bottom: 96 };
 
 /** 盤子半徑，格子數。拉到圓上時相鄰兩盤的圓心最近差 1.15 格，不能比這個的一半大 */
 export const plateOf = (p: { w: number; h: number }): number => (isSmall(p) ? 0.53 : 0.55);
@@ -86,6 +88,25 @@ export function axes(tip: Pt): { u: Pt; n: Pt } {
 export function longest(p: Plot, pull: number): number {
   const inner = RING - plateOf(p) * (2 * POP - 1);
   return LONG + (inner - (BLOB + 8) / p.ux - LONG) * pull;
+}
+
+/** 大家站到圓上的時候，箭頭自己縮到這麼長。不頂到最長，才還拉得動 */
+export const roomy = (p: Plot): number => longest(p, 1) * 0.75;
+
+/* ------------------------------------------------ 影子 */
+
+/** 公式裡有 b 的那幾項 */
+const HAS_B = ['x', 'y', 'b', 'p'];
+/** 公式裡的 b 是盤子原來站的地方。站到圓上以後點到有 b 的項，就要指回原來的地方，長度才和算式一樣 */
+export const lookBack = (s: TasteState, lit: string | null): boolean => s.pull > 0 && s.focus !== WATER && lit !== null && HAS_B.includes(lit);
+
+/** 正在說的那一盤，從 from 垂直投到箭頭的方向上，落在 foot，影子長 cast */
+export function castOf(s: TasteState, lit: string | null): { from: Pt; foot: Pt; cast: number } {
+  const { at } = FOODS[s.focus];
+  const from = lookBack(s, lit) ? at : placed(at, s.pull);
+  const cast = shadow(s.tip, from);
+  const k = cast / long(s.tip);
+  return { from, foot: [s.tip[0] * k, s.tip[1] * k], cast };
 }
 
 /* ------------------------------------------------ 盤子 */
@@ -195,7 +216,7 @@ export const intoDisc = (a: Box, [x, y]: Pt, r: number): number => Math.max(0, r
 /** 左上角：第幾名、叫什麼 */
 export const titleBox = (p: Plot, left: number): Box => (isSmall(p) ? { x: 0, y: 0, w: 152, h: 44 } : { x: left, y: 20, w: 190, h: 90 });
 /** 左下角：算式 */
-export const sumBox = (p: Plot, left: number): Box => (isSmall(p) ? { x: 0, y: p.h - 77, w: 250, h: 77 } : { x: left, y: p.h - 74, w: 620, h: 74 });
+export const sumBox = (p: Plot, left: number): Box => (isSmall(p) ? { x: 0, y: p.h - 88, w: 250, h: 88 } : { x: left, y: p.h - 74, w: 620, h: 74 });
 
 /* ------------------------------------------------ 字 */
 

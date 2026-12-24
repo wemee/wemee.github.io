@@ -21,7 +21,7 @@ import { COSTUMES } from '@/lib/math/dot/same';
     <p>碰到的順序就是名次，一盤都不用算。</p>
     <p>白開水永遠 0 分。推過它，後面全是負的：不是難吃，是跟你今天想吃的反方向。</p>
   </Note>
-  <Note id="long" hint="把箭頭拉長，或縮短">你越餓，正的更正，負的更負，名次一個都沒換。</Note>
+  <Note id="long" hint="把箭頭拉長，或縮短">箭頭越長，就是你越餓：正的更正，負的更負，名次一個都沒換。</Note>
 
   <Note id="ring" hint="按「拉到一樣遠」">
     <p>大家站到同一個圓上，遠近不算了，只比方向。這時候的分數叫餘弦相似度：正對著是 1，垂直是 0，背對是 −1。</p>
@@ -81,6 +81,8 @@ import { COSTUMES } from '@/lib/math/dot/same';
   @keyframes stamp-off { to { opacity: 0; } }
   /* 公式有兩行時，KaTeX 看不見的排版框會蓋住隔壁行，點不到那幾項 */
   .formula-tex { pointer-events: none; }
+  /* 外殼的 svg 不准超過外框，KaTeX 的向量箭頭外框是 0 寬，會整枝不見 */
+  .katex svg { max-width: none; }
   .formula-tex [data-part] { pointer-events: auto; }
   /* 手指點完 hover 會黏著，看起來像還沒按完 */
   @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true']):hover { background: var(--paper); } }

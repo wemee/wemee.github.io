@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARM, FIXED, arm, caught, cosOf, ratio, share, tell } from './same';
-import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow, square } from './taste';
+import { FOODS, RING, WATER, cosine, createStretch, degrees, dot, long, placed, ranking, shadow, square } from './taste';
 import type { Pt } from '../paper/pen';
 
 const at = (id: string) => FOODS.findIndex((f) => f.id === id);
@@ -41,6 +41,39 @@ describe('內積', () => {
       order.slice(0, cup).forEach((i) => expect(dot(a, FOODS[i].at)).toBeGreaterThanOrEqual(-1e-12));
       order.slice(cup + 1).forEach((i) => expect(dot(a, FOODS[i].at)).toBeLessThanOrEqual(1e-12));
     }
+  });
+});
+
+describe('把箭頭拉長，或縮短', () => {
+  const way = (deg: number, r: number): Pt => [Math.cos((deg * Math.PI) / 180) * r, Math.sin((deg * Math.PI) / 180) * r];
+  /** 抓起 a，手直直走到 b。回傳路上有沒有打勾 */
+  const drag = (s: ReturnType<typeof createStretch>, a: Pt, b: Pt): boolean => {
+    s.grab(a);
+    return Array.from({ length: 20 }, (_, i): Pt => [a[0] + ((b[0] - a[0]) * (i + 1)) / 20, a[1] + ((b[1] - a[1]) * (i + 1)) / 20]).some((p) => s.move(p));
+  };
+
+  it('往外拉、往裡縮都算，手歪一點也算', () => {
+    for (const wobble of [-8, 0, 8]) {
+      expect(drag(createStretch(way(35, 2.2)), way(35, 2.2), way(35 + wobble, 3))).toBe(true);
+      expect(drag(createStretch(way(35, 2.2)), way(35, 2.2), way(35 + wobble, 1.5))).toBe(true);
+    }
+  });
+
+  it('一次只挪一點，幾次加起來也算', () => {
+    const s = createStretch(way(35, 2.8));
+    expect(drag(s, way(35, 2.8), way(37, 2.6))).toBe(false);
+    expect(drag(s, way(37, 2.6), way(34, 2.4))).toBe(false);
+    expect(drag(s, way(34, 2.4), way(36, 2.2))).toBe(true);
+  });
+
+  it('只是轉方向不算；轉完在新的方向上再拉，照算', () => {
+    const s = createStretch(way(35, 2.2));
+    expect(drag(s, way(35, 2.2), way(-45, 4.2))).toBe(false);
+    // 箭頭已經頂到最長，手還往外拉
+    expect(drag(s, way(-45, 3.3), way(-45, 4.2))).toBe(true);
+    const t = createStretch(way(35, 2.2));
+    drag(t, way(35, 2.2), way(150, 3.3));
+    expect(drag(t, way(150, 3.3), way(150, 2.4))).toBe(true);
   });
 });
 

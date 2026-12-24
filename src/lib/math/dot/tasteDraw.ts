@@ -2,7 +2,7 @@
 import { HAND, YELLOW, brush, write, type PenName, type Pt } from '../paper/pen';
 import { num, type Plot } from '../paper/plot';
 import { drawFood, drawPlate } from './foodArt';
-import { BLOB, axes, axisWords, boardOf, handleAt, isSmall, off, plateOf, platesOf, tagsOf, type Label, type TasteState } from './layout';
+import { BLOB, axes, axisWords, boardOf, boxOf, castOf, handleAt, intoDisc, isSmall, lookBack, off, plateOf, platesOf, tagsOf, type Label, type TasteState } from './layout';
 import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow, type FoodId } from './taste';
 
 /* ------------------------------------------------ 三角板 */
@@ -125,7 +125,6 @@ export function drawTaste(p: Plot, s: TasteState, left = 0): void {
   const { u } = axes(s.tip);
   const o = p.px(O);
   const dir: Pt = [s.tip[0] / long(s.tip), s.tip[1] / long(s.tip)];
-  const spot = placed(FOODS[s.focus].at, s.pull);
   const plates = platesOf(p, s);
   const tags = s.tags ?? tagsOf(p, s, left);
 
@@ -135,14 +134,15 @@ export function drawTaste(p: Plot, s: TasteState, left = 0): void {
   p.line([-dir[0] * 7, -dir[1] * 7], [dir[0] * 7, dir[1] * 7], { pen: 'print', dash: [3, 7], width: 1.6, seed: 31 });
 
   /* 正在說的那一盤：影子與垂直線 */
-  const cast = shadow(s.tip, spot);
-  const foot: Pt = [dir[0] * cast, dir[1] * cast];
+  const { from: spot, foot, cast } = castOf(s, p.lit);
   const apart = long([spot[0] - foot[0], spot[1] - foot[1]]) * p.ux;
   /** 垂直：影子縮成一個點 */
   const flat = s.focus !== WATER && Math.abs(cast) < 1e-6;
   if (s.focus !== WATER) {
     brush(g, [o, p.px(foot)], 'red', { width: small ? 10 : 14, alpha: 0.32, wobble: 0.4, taper: 0, seed: 40 });
     p.line(O, foot, { part: 'p', pen: 'red', width: p.lit === 'p' ? 3 : 0.01, seed: 41 });
+    // 影子指回原來的地方會變短、變長，滑鼠底下那一段還是要算碰到，才不會一亮一滅
+    if (lookBack(s, p.lit)) p.hits.push({ part: 'p', points: [o, p.px(castOf(s, null).foot)], area: false });
     p.line(spot, foot, { pen: 'red', dash: [7, 6], width: 2, seed: 42 });
     if (apart > r + 14 && Math.abs(cast) * p.ux > 16) p.angle(foot, spot, O, { pen: 'red', r: small ? 10 : 13, width: 1.8, seed: 43 });
     if (flat) p.angle(O, spot, s.tip, { pen: 'red', r: small ? 26 : 38, width: small ? 2.4 : 3, seed: 43, part: 'c' });
@@ -197,12 +197,28 @@ function drawTag(p: Plot, { rank, name }: { rank?: Label; name?: Label }): void 
 /* ------------------------------------------------ 公式點到哪一項，圖上就指給你看 */
 
 function drawParts(p: Plot, s: TasteState): void {
-  const { lit } = p;
+  const { g, lit } = p;
   const small = isSmall(p);
   const { at } = FOODS[s.focus];
   const size = small ? 17 : 21;
-  // 公式裡的 b 是它原來站的地方。拉到圓上以後，用虛線圈出那個位置
-  if (s.pull > 0 && s.focus !== WATER && (lit === 'x' || lit === 'y' || lit === 'b')) p.circle(at, plateOf(p), { pen: 'red', width: 1.8, dash: [5, 5], seed: 74 });
+  // 站到圓上以後，用虛線圈出它原來站的地方
+  const back = lookBack(s, lit);
+  if (back) p.circle(at, plateOf(p), { pen: 'red', width: 1.8, dash: [5, 5], seed: 74 });
+  // 從中間往外走 v，往旁邊挪 d px，挪到離 away 遠的那一邊
+  const aside = (v: Pt, k: number, away: Pt, d: number): Pt => {
+    const { n } = axes(long(v) ? v : s.tip);
+    const [ax, ay] = p.px(away);
+    const [ox, oy] = p.px(O);
+    return off(p.px([v[0] * k, v[1] * k]), n, (ax - ox) * n[0] + (ay - oy) * n[1] > 0 ? -d : d);
+  };
+
+  // 圓上的算式沒有寫影子，就在圖上量給你看。和箭頭差不多長的時候會疊在一起，所以畫在旁邊
+  if (back && lit === 'p') {
+    const { foot, cast } = castOf(s, lit);
+    const gap = small ? 10 : 12;
+    p.ink([aside(foot, 0, at, gap), aside(foot, 1, at, gap)], { pen: 'red', width: 7, seed: 41 });
+    write(g, num(cast), ...aside(foot, 0.5, at, gap + size * 1.3), { pen: 'red', size, align: 'center' });
+  }
 
   // 鹹對鹹、重對重：兩枝箭頭各自在那條軸上有多長
   for (const [part, i] of [['x', 0], ['y', 1]] as const) {
@@ -215,20 +231,31 @@ function drawParts(p: Plot, s: TasteState): void {
       p.line(shift(O, side * nudge), shift(on(v), side * nudge), { pen, width: 7, seed: 74 + side });
       // 數字接在長條的尾巴後面，才不會寫到箭頭上
       const way = Math.sign(v[i]) || 1;
-      p.text(num(v[i]), on(v), { pen, size, align: i ? (side > 0 ? 'left' : 'right') : way > 0 ? 'left' : 'right', dx: i ? side * 4 : way * 6, dy: i ? -way * size * 0.7 : -side * 11 });
+      const text = num(v[i]);
+      const wide = boxOf({ text, x: 0, y: 0, size }).w;
+      const [ex, ey] = p.px(on(v));
+      const spot: Pt = i ? [ex + side * (4 + wide / 2), ey - way * size * 0.7] : [ex + way * (6 + wide / 2), ey - side * 11];
+      // 剛好在箭頭的黃點底下：沿著軸再往外，讓到看得見
+      if (intoDisc(boxOf({ text, x: spot[0], y: spot[1], size }), p.px(s.tip), BLOB + 2)) {
+        const [tx, ty] = p.px(s.tip);
+        if (i) spot[1] = ty - way * (BLOB + 3 + size / 2);
+        else spot[0] = tx + way * (BLOB + 5 + wide / 2);
+      }
+      // 長條快碰到紙邊，尾巴後面寫不下：改寫在長條旁邊，也讓開軸上的「甜」「鹹」
+      if (spot[0] - wide / 2 < 2 || spot[0] + wide / 2 > p.w - 2) [spot[0], spot[1]] = [ex - way * (6 + wide / 2), ey - side * (13 + size / 2)];
+      write(g, text, ...spot, { pen, size, align: 'center' });
     }
   }
 
   // 它離中間多遠
   if (lit === 'b') {
-    const far = long(at);
-    if (far) p.arrow(O, at, { part: 'b', pen: 'red', width: 3.4, head: small ? 13 : 17, seed: 76 });
-    else p.dot(O, { part: 'b', pen: 'red', r: 5, seed: 76 });
-    const [x, y] = p.px([at[0] / 2, at[1] / 2]);
-    // 寫在離我的箭頭遠的那一邊
-    const { n } = axes(far ? at : [1, 0]);
-    const away = at[0] * s.tip[1] - at[1] * s.tip[0] > 0 ? -size : size;
-    write(p.g, num(far), x + (far ? n[0] * away : 0), y + (far ? n[1] * away : size * 1.6), { pen: 'red', size, align: 'center' });
+    if (s.focus === WATER) {
+      p.dot(O, { part: 'b', pen: 'red', r: 5, seed: 76 });
+      p.text('0', O, { pen: 'red', size, align: 'center', dy: size * 1.6 });
+    } else {
+      p.arrow(O, at, { part: 'b', pen: 'red', width: 3.4, head: small ? 13 : 17, seed: 76 });
+      write(g, num(long(at)), ...aside(at, 0.5, s.tip, size), { pen: 'red', size, align: 'center' });
+    }
   }
 }
 
@@ -239,7 +266,7 @@ function drawAngle(p: Plot, s: TasteState, flat: boolean): void {
   const { at } = FOODS[s.focus];
   const size = small ? 17 : 21;
   const round = s.pull >= 1;
-  if (lit !== 'c' && (!round || lit === 'x' || lit === 'y' || lit === 'b')) return;
+  if (lit !== 'c' && (!round || lookBack(s, lit))) return;
   if (s.focus === WATER) {
     if (lit === 'c') chip(p, '沒有方向', p.px(O)[0], p.px(O)[1] - size * 1.6, size, true);
     return;
@@ -340,9 +367,9 @@ export function drawSum(p: Plot, s: TasteState, left: number): void {
   };
   rows.forEach((row, line) => {
     let x = small ? 14 : left + 30;
-    const y = small ? p.h - 64 + line * 38 : p.h - 52;
+    const y = small ? p.h - 74 + line * 41 : p.h - 52;
     // 右邊有按鈕的那一行，寫不下就整行縮小一點
-    const [high, low] = small ? [y - 10, y + 12] : [y - 18, y + 38];
+    const [high, low] = small ? [y - 10, y + 24] : [y - 18, y + 38];
     const end = Math.min(p.w - 6, ...s.buttons.filter((b) => b.y < low && b.y + b.h > high).map((b) => b.x - 8));
     const need = row.reduce((sum, w) => sum + width(w) + gap, -gap);
     const k = Math.min((end - x) / need, 1);
@@ -357,7 +384,12 @@ export function drawSum(p: Plot, s: TasteState, left: number): void {
         }
       }
       write(g, w.text, x, y, { size: base * k * (w.size ?? 1), pen: w.pen ?? (w.part ? 'ink' : 'pencil') });
-      if (w.cap && !small) write(g, w.cap, x + wide / 2, y + 30, { size: 16, pen: 'pencil', align: 'center' });
+      if (w.cap) {
+        const size = small ? 13 : 16;
+        // 數字太短的時候，說明不要伸到紙外面
+        const middle = Math.max(x + wide / 2, (small ? 6 : left + 6) + (w.cap.length * size) / 2);
+        write(g, w.cap, middle, y + (small ? 18 : 30), { size, pen: 'pencil', align: 'center' });
+      }
       x += wide + gap * k;
     }
   });
