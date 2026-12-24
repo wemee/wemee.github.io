@@ -265,8 +265,11 @@ display 順序刻意排在 python 之後。資料集用 **seaborn 內建 Titanic
   ⑤ 特徵工程(編碼/衍生/縮放) ⑥ 統計檢定(t 檢定/卡方/p 值/A-B 直覺) ⑦ 分析→sklearn LogisticRegression
   ⑧ 端到端 RandomForest + 一句話結論。
 - **檔案**：素材 `_ds_shared.py`（INSTALL + `LOAD_TITANIC`）;產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`
-  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`(用真實 Titanic 數字:女 74%/男 19% 等)。
-- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。**待驗證。**
+  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`,每張都從真的資料算,標題寫該堂的結論。
+- **互動格**：八格用同一份 891 人的名單,一個人一個小人形,亮著是活下來。`src/lib/lab/titanic.ts`(名單、相關係數)、
+  `crowd.ts`(走位、亮燈、名牌)。資料、森林的預測與測試答案由 `gen_ds_cells.py` 一次產生,`titanic.test.ts` 逐格對答案。
+- **重複列不刪**：這份名單沒有姓名,116 列「重複」是不同的人(刪了生還率會從 38.4% 變 41.3%),02 與 08 都照這個寫。
+- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。2026-12-24 本機整本跑過。
 
 ### 🎨 Diffusion 生成式影像軌道 — ✅ 已建置（2026-05-30）
 軌道 id `diffusion`、模組 `from-scratch`。**手刻迷你版 + diffusers 實用**並行,
