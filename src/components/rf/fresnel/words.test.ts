@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BANDS, cutTo, HANDS, hump, mastFor, measure, peakGap, POLES, shareOf, tallest, TAIPEI_101_M } from '@/lib/rf/lessons/fresnel';
 import { PLACES } from '@/lib/rf/map/places';
 import { LORA_MHZ } from '@/lib/rf/map/sight';
-import { doneText, gateText, GLYPHS, hillAria, pullText, pushText, puzzled, sentText, span, START, type Push } from './words';
+import { doneText, gateText, GLYPHS, hillAria, pullText, pushText, puzzled, SENDING, sentText, span, START, type Push } from './words';
 
 const cut = cutTo(PLACES.hut);
 const gate = cutTo(PLACES.trailhead);
@@ -98,7 +98,7 @@ describe('旁白不說反話', () => {
 
 it('每一個字都跟 Google 要過字體', () => {
   const need = mastFor(gate);
-  const lines = [START, sentText({ ...HANDS, fromM: 4 }), doneText({ ...HANDS, fromM: 4 })];
+  const lines = [START, SENDING, sentText({ ...HANDS, fromM: 4 }), doneText({ ...HANDS, fromM: 4 })];
   for (const m of [1.5, 2.4, 3, 4, 9]) lines.push(pullText({ ...HANDS, fromM: m }, measure(cut, { ...HANDS, fromM: m })));
   for (const towers of [0, 1, 2, 3]) lines.push(gateText(gate, { mastM: 4, standing: towers * TAIPEI_101_M, towers, need }));
   lines.push(gateText(gate, { mastM: 4, standing: need, towers: 3, need }));

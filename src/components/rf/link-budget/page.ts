@@ -584,6 +584,8 @@ map.attract((t) => {
 if (still) me.moveTo(along(0.82));
 else look(true);
 note(WORDS.start);
+// 剛寫完頭 100 公尺那筆：筆停在數字旁邊，不蓋住它
+pen(['first']);
 
 debug({
   map,

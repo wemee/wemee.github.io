@@ -2,7 +2,7 @@
 import { docked } from '../dock';
 import { finish } from '../finish';
 import { camX, camY, close, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
-import { bandOf, doneText, gateText, hillAria, meters, pullText, pushText, puzzled, sentText, START, type Hill } from './words';
+import { bandOf, doneText, gateText, hillAria, meters, pullText, pushText, puzzled, SENDING, sentText, START, type Hill } from './words';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
@@ -114,18 +114,20 @@ function change(next: Partial<Setup>) {
 const SAY: Record<Mode, () => string> = {
   push: () => (touched ? pushText({ cut, setup: setup as Hill, reading, last, dimmed, witnessed }) : START),
   pull: () => pullText(setup, reading),
-  sent: () => (grown < 1 ? '……' : sentText(setup)),
+  sent: () => (grown < 1 ? SENDING : sentText(setup)),
   gate: () => gateText(GATE_CUT, { mastM: trek.recall('mast', 4), standing: setup.fromM, towers: towers?.length ?? 0, need: GATE_M }),
 };
 
 let aloud = 0;
 function tell() {
-  const text = shareText(reading.lossDb);
-  const end = mode === 'gate' ? '登山口收到' : '山屋收到';
+  // 還在路上就還沒收到；剖面掃到一半，那頭還不是登山口
+  const flying = grown < 1;
+  const text = flying ? '……' : shareText(reading.lossDb);
+  const end = mode !== 'gate' ? '山屋收到' : swing < 1 ? '那頭收到' : '登山口收到';
   who.textContent = end;
   shareEl.textContent = text;
   shareEl.classList.toggle('is-long', text.length > 4);
-  lossEl.textContent = reading.lossDb < 0.05 ? '0 dB' : `−${reading.lossDb.toFixed(1)} dB`;
+  lossEl.textContent = flying ? '\u00a0' : reading.lossDb < 0.05 ? '0 dB' : `−${reading.lossDb.toFixed(1)} dB`;
   lossEl.classList.toggle('is-nil', reading.lossDb < 0.05);
   const line = SAY[mode]();
   if (say.textContent !== line) say.textContent = line;
@@ -143,7 +145,7 @@ function tell() {
   aria(mast, MAST.min, MAST.max, setup.fromM, `${meters(setup.fromM)} 公尺，${end}${text}`);
   // 拖著的時候一直變，停下來才念
   clearTimeout(aloud);
-  if (touched) aloud = window.setTimeout(() => (spoken.textContent = `${line}${end}${text}。`), 800);
+  if (touched) aloud = window.setTimeout(() => (spoken.textContent = flying ? line : `${line}${end}${text}。`), 800);
   keys();
 }
 
@@ -333,7 +335,11 @@ function arrive() {
   tell();
 }
 
+/** 接著玩了：直排時布條疊在畫面下緣，會蓋住山腳的把手。骨架要掛滿一秒半才肯收，手快的人等不到 */
+const tuckAway = () => door.classList.add('is-tucked');
+
 function toGate() {
+  tuckAway();
   mode = 'gate';
   towers = [];
   range = [setup.fromM, setup.fromM];
@@ -388,6 +394,7 @@ function stack(dt: number) {
 let jolt = 0;
 
 function startOver() {
+  tuckAway();
   mode = 'push';
   cut = HUT_CUT;
   swing = 0;
@@ -522,7 +529,7 @@ function draw() {
     share,
     paper: paperBox(width, tallPx),
     traces,
-    pen: shot.t < 1 ? null : h,
+    pen: shot.t < 1 || grown < 1 ? null : h,
     penFrom: mode === 'push' ? camX(cam, HILL.d) : camX(cam, 0),
     mark: mode === 'push' ? sightLine(cut, setup, HILL.d) : undefined,
     towers: towers?.map((t) => t.up),
