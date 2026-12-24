@@ -102,6 +102,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   // 信心低的先畫，狗最後畫
   order.sort((a, b) => Number(v.boxes[a].cls === DOG) - Number(v.boxes[b].cls === DOG) || v.boxes[a].conf - v.boxes[b].conf);
   if (v.hot >= 0) order.push(v.hot);
+  const best = v.boxes.findIndex((b, i) => b.cls === DOG && v.glow[i] > 0.5); // 只有最有把握的那隻狗掛牌子
   const tags: (() => void)[] = [];
   for (const i of order) {
     const b = v.boxes[i];
@@ -117,7 +118,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.lineWidth = strong ? 3 : 1.6;
     ctx.strokeRect(x, y, bw, bh);
     ctx.globalAlpha = 1;
-    if (strong && v.glow[i] > 0.5) {
+    if (i === best || i === v.hot) {
       tags.push(() => {
         const text = `${NAMES[b.cls]} ${b.conf < 0.1 ? (b.conf * 100).toFixed(1) : Math.round(b.conf * 100)}%`;
         ctx.font = `700 ${wide ? 17 : 14}px ${SANS}`;
@@ -169,6 +170,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.arc(d.x, d.y, (dog ? 2 : 1) + (wide ? 3.2 : 2) + (d.i === v.hot ? 2 : 0), 0, 7);
     ctx.fill();
   }
+  const digits = Math.max(...count) > 99 ? 17 : 24;
   LANES.forEach((l, i) => {
     const mid = (i + 0.5) * pitch;
     const none = i === 0 && !count[0];
@@ -176,7 +178,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     if (wide) {
-      ctx.font = `700 24px ${MONO}`;
+      ctx.font = `700 ${digits}px ${MONO}`;
       ctx.fillText(String(count[i]), c.x + mid, 20);
       ctx.font = `${i ? '' : '700 '}14px ${SANS}`;
       ctx.fillText(l.name, c.x + mid, h - 6);

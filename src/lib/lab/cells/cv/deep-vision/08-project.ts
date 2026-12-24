@@ -40,6 +40,9 @@ export function layout(w: number, h: number) {
   return { wide, pw, ph, k: pw / PHOTO.w, tiny: wide ? 132 : 88, x: wide ? pw + 34 : 0, y: wide ? 0 : ph + 14 };
 }
 
+/** 99.6% 不寫成 100%，0.2% 不寫成 0% */
+export const percent = (p: number) => `${p > 0.995 || p < 0.01 ? Math.min(p * 100, 99.9).toFixed(1) : Math.round(p * 100)}%`;
+
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const { wide, pw, ph, k, tiny, x, y } = layout(w, h);
   ctx.imageSmoothingEnabled = true;
@@ -90,9 +93,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = quiet ? INK.dim : INK.white;
   ctx.fillText(quiet ? '我不知道' : `這是${ZH[order[0]]}`, tx, base);
   if (!quiet) {
-    ctx.font = `700 ${wide ? 28 : 20}px ${MONO}`;
+    const text = percent(best);
+    ctx.font = `700 ${wide ? (text.length > 3 ? 24 : 28) : 20}px ${MONO}`;
     ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round(best * 100)}%`, w, base);
+    ctx.fillText(text, w, base);
   }
   base += wide ? 20 : 12;
   const gap = wide ? (h - base) / 3 : 20;
@@ -120,7 +124,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `13px ${SANS}`;
     ctx.fillStyle = INK.dim;
     ctx.textAlign = 'left';
-    ctx.fillText('再來是' + order.slice(1).map((c) => `${ZH[c]} ${Math.round(v.probs[c] * 100)}%`).join('、'), tx, base + 32);
+    ctx.fillText('再來是' + order.slice(1).map((c) => `${ZH[c]} ${percent(v.probs[c])}`).join('、'), tx, base + 32);
   }
 }
 
@@ -298,18 +302,18 @@ export default defineCell({
     const speak = () => {
       const { left, top, side, reject } = out.values;
       const best = target.indexOf(Math.max(...target));
-      const pct = Math.round(target[best] * 100);
+      const pct = percent(target[best]);
       const quiet = target[best] < reject;
       const real = mine ? undefined : lookingAt(left, top, side);
-      stage.label = `${real ? `框著${real}，` : ''}${quiet ? '它說不知道' : `它說是${ZH[best]}，${pct}%`}`;
+      stage.label = `${real ? `框著${real}，` : ''}${quiet ? '它說不知道' : `它說是${ZH[best]}，${pct}`}`;
       if (reject > 0) {
         const lost = REJECTED[Math.round(reject * 100)];
         const cost = `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
-        out.say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct}% 的把握。${cost}。`);
+        out.say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
       } else if (mine) out.say(`它只會十個詞，所以不管拍到什麼，都是${ZH[best]}這一類的答案。`);
-      else if (real === '狗') out.say(best === 5 ? `這次答對了，是狗，${pct}% 的把握。再去框別的。` : `明明是狗，它說是${ZH[best]}，${pct}% 的把握。`);
-      else if (real) out.say(`這是${real}，它硬說是${ZH[best]}，${pct}% 的把握。`);
-      else out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}%。`);
+      else if (real === '狗') out.say(best === 5 ? `這次答對了，是狗，${pct} 的把握。再去框別的。` : `明明是狗，它說是${ZH[best]}，${pct} 的把握。`);
+      else if (real) out.say(`這是${real}，它硬說是${ZH[best]}，${pct} 的把握。`);
+      else out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
     };
 
     return async ({ left, top, side, reject }) => {
