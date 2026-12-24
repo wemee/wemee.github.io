@@ -30,6 +30,8 @@ export function mountWhale(stage: HTMLElement) {
   let busy = false;
   /** 第幾次動作。自己先演到一半有人碰，舊的那次就作廢 */
   let run = 0;
+  /** 用滑鼠的人，剪刀跟著滑鼠走 */
+  let mouse = false;
   /** 每次對半剪之前差多少：劃掉的數字 */
   let past: number[] = [];
   /** 剪刀沒事的時候停在尾巴後面，不擋圖釘 */
@@ -62,7 +64,8 @@ export function mountWhale(stage: HTMLElement) {
       p.g.globalAlpha = 1;
       const size = wide ? 126 : 96;
       const [x, y] = p.px([cutter.x, whale(cutter.x)]);
-      const tip: Pt = [x, y - 7 + cutter.y * (p.px([0, 0])[1] - y)];
+      // 背太高、上面放不下的時候，刀尖就往紙裡咬一點，剪刀才不會伸出畫面
+      const tip: Pt = [x, Math.max(y - 7, size * 1.06) + cutter.y * (p.px([0, 0])[1] - y)];
       if (cutter.y) {
         p.g.save();
         p.g.strokeStyle = '#fbfcfe';
@@ -177,9 +180,14 @@ export function mountWhale(stage: HTMLElement) {
       cutter.open = 0.45 + 0.45 * Math.cos(k * Math.PI * 4);
     }, { ease: (k) => k });
     after();
+    const id = run;
     void paper.tween(ms * 0.5, (k) => {
       cutter.y = 0.82 * (1 - k);
       cutter.open = 0.3 + 0.5 * k;
+    }).then(() => {
+      // 手指沒有「停在上面」，剪完就把剪刀放回去，不要擋著數字。用鍵盤的人要留在原地
+      const idle = !mouse && document.activeElement !== blade.el;
+      if (idle && id === run && !busy) void paper.tween(420, (k) => id === run && !busy && (cutter.x = x + (REST - x) * k));
     });
   }
 
@@ -356,6 +364,7 @@ export function mountWhale(stage: HTMLElement) {
     return Math.min(e.pointerType === 'mouse' ? 7 : 15, narrow / 3.2);
   };
   desk.addEventListener('pointermove', (e) => {
+    mouse = e.pointerType === 'mouse';
     const [x, y] = point(e);
     if (!grab) {
       if (e.pointerType !== 'mouse' || busy || !paper.touched) return;

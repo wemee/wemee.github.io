@@ -21,9 +21,12 @@ export class Tank {
   readonly f: number[] = [];
   readonly F: number[];
   flow = 0;
+  /** 抓著鴨子的手在多高（濾掉滑鼠一格一格的抖動，斜率才不會毛毛的） */
+  private hand: number;
 
   constructor(level = 1) {
     this.F = [level];
+    this.hand = level;
   }
 
   get level(): number {
@@ -37,12 +40,14 @@ export class Tank {
   /** 手在水龍頭上：want 是手想開多大 */
   valve(want: number): void {
     this.write(want);
+    this.hand = this.level;
   }
 
   /** 手在鴨子上：want 是手的高度。水有重量，鴨子會慢一點點跟上，速度才不會亂跳 */
   duck(want: number): void {
     const pull = 11;
-    const push = pull * pull * (clamp(want, 0, CAP) - this.level) - 2 * pull * this.flow;
+    this.hand += (clamp(want, 0, CAP) - this.hand) * 0.22;
+    const push = pull * pull * (this.hand - this.level) - 2 * pull * this.flow;
     this.write(this.flow + push * DT);
   }
 
