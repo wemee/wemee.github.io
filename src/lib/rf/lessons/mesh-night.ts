@@ -92,7 +92,7 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
   new IntersectionObserver(
     () => {
       const left = shown();
-      if (left < 0.5) finishNow(false);
+      if (left < 0.7) finishNow(false);
       // 迴圈停了就沒有人把天色退完，回來的時候會先看到一張黑的地圖
       if (left <= 0 && t < 0 && dark) {
         dark = 0;

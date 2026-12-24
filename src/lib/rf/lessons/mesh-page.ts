@@ -52,6 +52,8 @@ interface Run {
   t: number;
   end: number;
   over?(): void;
+  /** 按了快轉就是 6 */
+  pace?: number;
 }
 let run: Run | null = null;
 /** 三條時間帶各留最後一場，可以重播 */
@@ -173,7 +175,7 @@ const map = createMap($('#map'), {
   tick(dt) {
     clock += dt;
     shake.update(dt);
-    if (run) step((dt * 1000) / SLOW);
+    if (run) step((dt * 1000 * (run.pace ?? 1)) / SLOW);
     night.tick(dt);
     if (map.untouched) idle(dt);
   },
@@ -282,8 +284,13 @@ function pick(i: number) {
 
 const say = (text: string) => ($('#say').textContent = text);
 const keys = $('#keys');
+/** 鍵盤按下去之後鍵收走了，等鍵回來焦點要還給他 */
+let parked = false;
 function buttons(list: [text: string, press: () => void, plain?: boolean][]) {
-  const focused = keys.contains(document.activeElement);
+  const focused = keys.contains(document.activeElement) || (parked && document.activeElement === document.body);
+  parked = focused && !list.length;
+  // 喊的時候鍵收走，面板不要跟著縮一下又長回來
+  keys.style.minHeight = act === 'rules' && list.length < 2 ? `${keys.offsetHeight}px` : '';
   keys.replaceChildren(
     ...list.map(([text, press, plain]) => {
       const b = document.createElement('button');
@@ -294,7 +301,7 @@ function buttons(list: [text: string, press: () => void, plain?: boolean][]) {
       return b;
     }),
   );
-  if (focused) keys.querySelector('button')?.focus();
+  if (focused) keys.querySelector('button')?.focus({ preventScroll: true });
 }
 
 // ───────── 第一幕：搶著喊 ─────────
@@ -431,6 +438,8 @@ function shoutOut() {
   buttons([]);
   // 一條都沒訂，就還是搶著喊
   perform(m, m === 'dedupe' ? 0 : 2, seed, (story) => verdict(m, story));
+  // 一個一個排隊講，可以講上半分鐘
+  if (run!.over && run!.end > 5000) buttons([['快轉', () => ((run!.pace = 6), buttons([])), true]]);
 }
 function verdict(m: MeshMode, story: Story) {
   menu();
@@ -484,7 +493,7 @@ $$tape.forEach((el, i) =>
   el.addEventListener('click', () => {
     const old = kept[i];
     if (!old || act === 'plan' || night.on) return;
-    play({ ...old, t: 0, end: old.shouts.at(-1)!.end + 350, over: () => {} });
+    play({ ...old, t: 0, pace: 1, end: old.shouts.at(-1)!.end + 350, over: () => {} });
   }),
 );
 function paintTapes() {

@@ -225,6 +225,12 @@ const lora = systems[0];
     #rf-finish canvas { height: 168px; margin-top: -30px; }
     .rf-stage > #rf-finish.is-tucked { top: 0; justify-self: end; margin: 34px 8px 0; }
   }
+  @media (max-width: 480px) {
+    /* 小手機：面板矮一點，底下那根針和刻度才露得出來 */
+    .rf-stage > #rf-finish:not(.is-tucked) { grid-template-columns: 78px 1fr; gap: 8px 4px; padding-block: 9px; }
+    #rf-finish canvas { width: 86px; height: 150px; margin-top: -26px; }
+    #rf-finish .line { font-size: 14.5px; line-height: 1.45; }
+  }
 </style>
 
 <script>
