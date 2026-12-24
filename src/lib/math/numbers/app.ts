@@ -9,7 +9,7 @@ import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { brush, createPaper, light, niceStep, onLight, quiz, reveal, sfx, write, type Pt } from '@/lib/math/paper';
 import { abs, euclid, gcdAll, lcmAll } from './arith';
 import { Swarm, arrange, cellOf, drawNest, drawRuler, lookOf, widthOf, type Look } from './dots';
-import { createTiles, drawFloor, drawStack, floorOf, stackOf, stackSize, type Floor, type Strip } from './floor';
+import { createTiles, drawFloor, drawStack, floorOf, frameOf, pitchOf, stackOf, stackSize, type Floor, type Strip } from './floor';
 import { createJobs, type Job } from './jobs';
 import { product, readNumbers, wantsNext } from './parse';
 import { isPrime, nextPrime } from './prime';
@@ -69,6 +69,7 @@ export function start(): void {
       if (view === 'floor' && floor) {
         p.grid('square');
         drawFloor(p, floor, { cut: show.cut, wave: show.wave, link: show.cut >= floor.beats });
+        thinScene(floor);
         floorLabels(floor);
         hint(floor);
       } else if (view === 'stack' && floor) {
@@ -95,6 +96,9 @@ export function start(): void {
     g.restore();
   }
 
+  /** 幾十位的數寫在邊上只會變成一條線，改說它幾位 */
+  const short = (n: bigint) => (String(n).length > 15 ? `${String(n).length} 位數` : String(n));
+
   /** 沿著地板的下邊、左邊寫字 */
   function edge(text: string, side: 'bottom' | 'left', len: number, red: boolean, alpha = 1) {
     const phone = paper.w < 600;
@@ -109,13 +113,27 @@ export function start(): void {
     const tile = gcdAll([w, h]);
     const k = clamp(show.wave * 1.6 - 0.6, 0, 1);
     if (k < 1) {
-      edge(String(w), 'bottom', f.w, false, 1 - k);
-      edge(String(h), 'left', f.h, false, 1 - k);
+      edge(short(w), 'bottom', f.w, false, 1 - k);
+      edge(short(h), 'left', f.h, false, 1 - k);
     }
     if (k > 0) {
-      edge(`${w} = ${tile} × ${w / tile}`, 'bottom', f.w, true, k);
-      edge(f.h * paper.uy > 150 ? `${h} = ${tile} × ${h / tile}` : String(h), 'left', f.h, true, k);
+      const split = (n: bigint) => (String(n).length > 15 ? short(n) : `${n} = ${tile} × ${n / tile}`);
+      edge(split(w), 'bottom', f.w, true, k);
+      edge(f.h * paper.uy > 150 ? split(h) : short(h), 'left', f.h, true, k);
     }
+  }
+
+  /** 一邊比另一邊長太多，切出來的磚看不見：老實說，給一條線 */
+  function thinScene(f: Floor) {
+    if (Math.min(f.w, f.h) * paper.ux > 3) return;
+    const [a, b] = sides();
+    const [long, small] = a > b ? [a, b] : [b, a];
+    paper.line([0, 0], f.w > f.h ? [f.w, 0] : [0, f.h], { width: 4, color: '#2b6cb8' });
+    const size = paper.w < 600 ? 18 : 24;
+    const mid: Pt = [f.w / 2, f.h / 2];
+    paper.text('這塊地板細到只剩一條線', mid, { align: 'center', size, dy: -size * 3.6 });
+    const times = long / small;
+    paper.text(`長的那邊是短的 ${String(times).length > 15 ? `${short(times)}那麼多倍` : `${times} 倍${long % small ? '多' : ''}`}`, mid, { align: 'center', size, dy: -size * 2.1 });
   }
 
   /** 還沒拉過角的人，鉛筆在旁邊寫一句 */
@@ -143,22 +161,27 @@ export function start(): void {
       g.restore();
       paper.poly([[0, 0], [L, 0], [L, L], [0, L]], { pen: 'red', width: 4 });
       paper.line([0, 0], [L, L], { pen: 'pencil', dash: [9, 7] });
-      const [sw, sh] = [(L * paper.ux) / m, (L * paper.uy) / n];
+      // 一塊地板小到不到一個點，用鉛筆圈起來
       const [ox, oy] = paper.px([0, 0]);
-      g.fillStyle = '#e2321f';
-      g.fillRect(ox, oy - Math.max(sh, 3), Math.max(sw, 3), Math.max(sh, 3));
+      const [sw, sh] = [Math.max((L * paper.ux) / m, 4), Math.max((L * paper.uy) / n, 4)];
+      g.fillStyle = '#1f3a6e';
+      g.fillRect(ox + 4, oy - 4 - sh, sw, sh);
+      brush(g, Array.from({ length: 25 }, (_, i) => [ox + 6 + Math.cos(i * 0.27) * 15, oy - 6 + Math.sin(i * 0.27) * 15] as const), 'pencil', { seed: 8 });
       const mid: Pt = [L / 2, L / 2];
-      const size = paper.w < 600 ? 17 : 24;
-      paper.text(`橫的 ${total / w} 塊、直的 ${total / h} 塊`, mid, { align: 'center', size, dy: -20 });
-      paper.text('左下角那一點紅，就是一塊地板', mid, { align: 'center', size: size * 0.86, dy: 18, pen: 'red' });
+      const size = clamp((L * paper.ux) / 13.5, 13, 24);
+      const pieces = (n: bigint) => `${short(n)}${String(n).length > 15 ? '那麼多' : ' '}塊`;
+      paper.text(`橫的 ${pieces(total / w)}`, mid, { align: 'center', size, dy: -size * 1.9 });
+      paper.text(`直的 ${pieces(total / h)}`, mid, { align: 'center', size, dy: -size * 0.5 });
+      paper.text('左下角圈起來的那一點，就是一塊地板', mid, { align: 'center', size: size * 0.8, dy: size * 1.1, pen: 'pencil' });
       return;
     }
     drawStack(paper, f, { steps, at: show.at, square: show.square, tiles });
     const [m, n] = steps[Math.min(Math.round(show.at), steps.length - 1)];
     const now = stackSize(f, steps, show.at);
     const end = show.at >= steps.length - 1;
-    edge(`${w} × ${m} = ${w * BigInt(m)}`, 'bottom', now.w, end);
-    edge(`${h} × ${n} = ${h * BigInt(n)}`, 'left', now.h, end);
+    const times = (v: bigint, k: number) => (String(v).length > 15 ? `${short(v)} × ${k}` : `${v} × ${k} = ${v * BigInt(k)}`);
+    edge(times(w, m), 'bottom', now.w, end);
+    edge(times(h, n), 'left', now.h, end);
     // 公式點亮的那幾段
     const whole = f.w * steps[steps.length - 1][0];
     paper.hits.push({ part: 'a', area: false, points: [paper.px([0, 0]), paper.px([f.w, 0])] });
@@ -270,14 +293,8 @@ export function start(): void {
 
   /* ---------------------------------------------- 時間 */
 
-  /** 弦長越短聲音越高。紅磚的音剛好是每一種磚共同的泛音；太高就降八度 */
-  const pitch = (s: number, f: Floor) => {
-    let hz = (118 * Math.max(f.w, f.h)) / s;
-    while (hz > 1250) hz /= 2;
-    return hz;
-  };
   const pluck = (strip: Strip, f: Floor, last = false) => {
-    sound.pluck(pitch(strip.s, f), { gain: last ? 0.34 : 0.24, release: last ? 1.4 : 0.8 });
+    sound.pluck(pitchOf(strip.s, f), { gain: last ? 0.34 : 0.24, release: last ? 1.4 : 0.8 });
     sfx.scratch(0.7);
   };
 
@@ -333,7 +350,7 @@ export function start(): void {
       if (show.t < 0.45) return true;
       const before = show.wave;
       show.wave = Math.min((show.t - 0.45) / 1.15, 1);
-      if (!before && f.tile * paper.ux >= 5) for (let i = 0; i < 5; i++) sound.pluck(pitch(f.tile, f) * [1, 1.25, 1.5, 2, 2.5][i], { delay: i * 0.17, gain: 0.16, release: 0.7 });
+      if (!before && f.tile * paper.ux >= 5) for (let i = 0; i < 5; i++) sound.pluck(pitchOf(f.tile, f) * [1, 1.25, 1.5, 2, 2.5][i], { delay: i * 0.17, gain: 0.16, release: 0.7 });
       if (show.wave < 1) return true;
       reveal('cut');
     }
@@ -358,13 +375,13 @@ export function start(): void {
       if (now > before) {
         // 橫的一個音、直的一個音，兩個節拍第一次同時落下就是最小公倍數
         const right = steps[now][0] > steps[before][0];
-        sound.pluck(pitch(right ? f.w : f.h, f) * 2, { gain: 0.2, release: 0.5, pan: right ? 0.4 : -0.4, gap: 34, id: right ? 'x' : 'y' });
+        sound.pluck(pitchOf(right ? f.w : f.h, f) * 2, { gain: 0.2, release: 0.5, pan: right ? 0.4 : -0.4, gap: 34, id: right ? 'x' : 'y' });
       }
       aim();
       if (show.at === last) {
         show.t = 0;
         sfx.snap();
-        sound.chord([pitch(f.w, f) * 2, pitch(f.h, f) * 2, pitch(f.tile, f)], { gain: 0.25, release: 0.9, type: 'triangle' });
+        sound.chord([pitchOf(f.w, f) * 2, pitchOf(f.h, f) * 2, pitchOf(f.tile, f)], { gain: 0.25, release: 0.9, type: 'triangle' });
       }
       return true;
     }
@@ -391,7 +408,7 @@ export function start(): void {
   /** 鏡頭要看多大 */
   function aim() {
     if (!floor) return;
-    if (view === 'floor') Object.assign(goal, { w: floor.w, h: floor.h });
+    if (view === 'floor') Object.assign(goal, frameOf(floor));
     if (view === 'stack') {
       const last = steps ? stackSize(floor, steps, Math.min(show.at + 0.6, steps.length - 1)) : { w: floor.w, h: floor.h };
       const side = Math.max(last.w, last.h);
@@ -409,6 +426,7 @@ export function start(): void {
     dial.hidden = view !== 'dots' || abs(ns[which] ?? 0n) > RULER || !ns[which];
     big.hidden = view !== 'ladder';
     if (view === 'dots') lookAt();
+    if (view === 'dots' && ns.length === 1) reveal('dots');
     aim();
     if (view === 'floor' && (quick || calm)) show.cut = Infinity;
     if (calm) {
@@ -462,6 +480,7 @@ export function start(): void {
     },
     start: () => {
       pulledOnce = true;
+      peel();
       // 負的 1 也是一格一格，只是要受紙的大小限制（方向鍵不用）
       snap = niceStep(paper.ux, 6);
       if (snap <= 1) snap = -1;
@@ -512,7 +531,7 @@ export function start(): void {
     if (tile !== heard) {
       heard = tile;
       // 紅磚越大越響：拉到剛好的地方，耳朵先知道
-      sound.pluck(pitch(floor.tile, floor), { gain: clamp((floor.tile / Math.min(floor.w, floor.h)) * 0.5, 0.05, 0.3), release: 0.5, gap: 60, id: 'tile' });
+      sound.pluck(pitchOf(floor.tile, floor), { gain: clamp((floor.tile / Math.min(floor.w, floor.h)) * 0.5, 0.05, 0.3), release: 0.5, gap: 60, id: 'tile' });
     }
     fillCells(ns.map(String));
     list = jobs.want(ns);
@@ -625,6 +644,7 @@ export function start(): void {
   function refresh({ fresh = false } = {}) {
     if (ns.length !== count) fresh = true;
     count = ns.length;
+    peel();
     sheet.dataset.count = count === 2 ? 'two' : count > 2 ? 'many' : 'one';
     list = jobs.want(ns);
     writeAnswers();
@@ -651,9 +671,14 @@ export function start(): void {
       aim();
       // 數字整個換掉，鏡頭直接跳過去；從上一塊慢慢拉會看到一片空白
       const f: Floor = floor;
-      Object.assign(cam, next === 'stack' ? { w: Math.max(f.w, f.h), h: Math.max(f.w, f.h) } : { w: f.w, h: f.h });
+      Object.assign(cam, next === 'stack' ? { w: Math.max(f.w, f.h), h: Math.max(f.w, f.h) } : frameOf(f));
     }
     go(next);
+  }
+
+  /** 甲上蓋完，換下一題就拿掉，不要一直擋著答案。得分那一欄還留著 */
+  function peel() {
+    for (const stamp of stage.querySelectorAll('.stage-stamp')) stamp.animate([{ opacity: 0 }], { duration: calm ? 0 : 260, fill: 'forwards' }).onfinish = () => stamp.remove();
   }
 
   /** 網址記住數字，貼給別人打開就是同一題 */

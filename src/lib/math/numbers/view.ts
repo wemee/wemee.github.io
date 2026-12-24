@@ -128,6 +128,7 @@ export function euclidHTML(a: bigint, b: bigint): string {
 /** 全部的因數，太多就只列頭幾個 */
 export function divisorsHTML(job: Job, most = 60): string {
   const count = countDivisors(job.factors);
+  if (count === 2n && String(job.n).length > 40) return '<p>因數有 2 個：1 和它自己。</p>';
   if (count > 5000n || String(job.n).length > 40) return `<p>因數有 ${digits(count)} 個，這張紙寫不下。</p>`;
   const all = divisors(job.factors);
   const list = all.length > most ? all.slice(0, most) : all;

@@ -46,7 +46,7 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   <Note id="square" hint="按一下「最小公倍數」">反過來，整塊地板往右排、往上疊。右上角一直繞著對角線走，第一次剛好踩到，就是最小的正方形：邊長是最小公倍數。</Note>
   </div>
   <div class="for-many note shown"><p class="note-ink">短除法：左邊寫一個除得盡的質數，底下寫除完剩多少。大家都除得盡的，乘起來是<b>最大公因數</b>。只剩兩個除得盡也繼續除，除不盡的照抄；一路乘到最底下那排，就是<b>最小公倍數</b>。</p></div>
-  <Note id="dots" hint="按數字底下的質因數">每個數都有長相：照質因數一堆一堆排。質數分不了堆，只能圍成一圈。左右拉那把尺，聽聽看質數什麼時候出現。</Note>
+  <Note id="dots" hint="填一個數，或按數字底下的質因數">每個數都有長相：照質因數一堆一堆排。質數分不了堆，只能圍成一圈。左右拉那把尺，聽聽看質數什麼時候出現。</Note>
 
   <div class="for-two">
   <Formula
@@ -121,6 +121,8 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .ans-go .rest { font-size: 0.62em; color: var(--pencil); }
   /* 現在圖上畫的就是它：螢光筆 */
   button.ans-go[aria-pressed='true'] b { box-shadow: inset 0 -0.46em color-mix(in srgb, var(--mark) 78%, transparent); justify-self: start; }
+  /* 折成好幾行的，底下那一條只會畫在最後一行，乾脆整塊塗 */
+  button.ans-go[aria-pressed='true'] b:is([data-size='s'], [data-size='xs']) { box-shadow: none; background: color-mix(in srgb, var(--mark) 45%, transparent); }
   .ans > p { grid-column: 1 / -1; max-width: 26em; padding: 0 10px; font: 17px/1.5 var(--hand); color: var(--pencil); }
   .k { font-style: normal; }
   .k::after { content: ','; }

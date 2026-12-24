@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { euclid, gcd, lcm } from './arith';
-import { floorOf, stackOf, stackSize } from './floor';
+import { floorOf, frameOf, pitchOf, stackOf, stackSize } from './floor';
 
 describe('切地板', () => {
   it('1～30 的每一塊：磚的面積加起來剛好鋪滿，沒有重疊，紅磚的邊長就是最大公因數', () => {
@@ -79,5 +79,24 @@ describe('換你的兩題', () => {
   it('紅磚剛好 7、又不能互相整除，隨便就找得到（21 × 14）', () => {
     expect(gcd(21n, 14n)).toBe(7n);
     expect(21n % 14n).not.toBe(0n);
+  });
+  it('幾十位的數：後面的磚小到變成 0，聲音不會算不完，動畫也不用等看不見的那幾十刀', () => {
+    const f = floorOf(314159265358979323846264338327950288419716939937510n, 271828182845904523536028747135266249775724709369995n);
+    expect(f.strips.some((s) => s.s === 0)).toBe(true);
+    for (const s of f.strips) expect(pitchOf(s.s, f)).toBeLessThanOrEqual(1250);
+    expect(f.beats).toBeLessThan(60);
+  });
+  it('紅磚的音是每一種磚的泛音', () => {
+    const f = floorOf(1920n, 1080n);
+    for (const s of f.strips) expect(Number.isInteger((pitchOf(f.tile, f) * 2 ** 10) / pitchOf(s.s, f))).toBe(true);
+  });
+  it('一邊 61 位、一邊 2 位：短邊在圖上是 0，鏡頭還是框得出東西', () => {
+    for (const f of [floorOf(3n * 10n ** 60n, 12n), floorOf(12n, 3n * 10n ** 60n)]) {
+      expect(Math.min(f.w, f.h)).toBe(0);
+      const { w, h } = frameOf(f);
+      expect(Math.min(w, h)).toBeGreaterThan(0);
+      for (const s of f.strips) expect(Number.isFinite(pitchOf(s.s, f))).toBe(true);
+    }
+    expect(frameOf({ w: 16, h: 9 })).toEqual({ w: 16, h: 9 });
   });
 });

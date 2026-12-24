@@ -55,6 +55,8 @@ export function floorOf(a: bigint, b: bigint): Floor {
   const steps = euclid(a, b);
   let [x, y, w, h] = [0n, 0n, a, b];
   let from = 0;
+  /** 看得見的那幾種切完就算切完，後面小到看不見的不用等 */
+  let seen = 0;
   const strips = steps.map(({ small, times }, i): Strip => {
     const along = w >= h ? 'x' : 'y';
     const q = Number(times);
@@ -64,13 +66,28 @@ export function floorOf(a: bigint, b: bigint): Floor {
       label: String(small), from, beats: Math.min(q, BEATS),
     };
     from += strip.beats;
+    if (strip.s * 2000 > len(big)) seen = from;
     if (along === 'x') [x, w] = [x + small * times, w - small * times];
     else [y, h] = [y + small * times, h - small * times];
     return strip;
   });
   const g = gcd(a, b);
-  return { w: len(a), h: len(b), strips, tile: len(g), across: Number(a / g), up: Number(b / g), beats: from, exact };
+  return { w: len(a), h: len(b), strips, tile: len(g), across: Number(a / g), up: Number(b / g), beats: seen, exact };
 }
+
+/** 鏡頭要框多大。一邊有幾十位、一邊只有幾位的時候，短邊在圖上是 0，框成 0 就什麼都算不出來 */
+export const frameOf = ({ w, h }: Pick<Floor, 'w' | 'h'>): { w: number; h: number } => ({ w: Math.max(w, h / 400), h: Math.max(h, w / 400) });
+
+/**
+ * 這種磚的音高。弦越短聲音越高：紅磚的音剛好是每一種磚共同的泛音；太高就降八度，才聽得見。
+ * 幾十位的數切到後面，邊長小到變成 0，不能一直除下去。
+ */
+export function pitchOf(side: number, f: Pick<Floor, 'w' | 'h'>): number {
+  const hz = (118 * Math.max(f.w, f.h)) / side;
+  if (!Number.isFinite(hz)) return TOP;
+  return hz > TOP ? hz / 2 ** Math.ceil(Math.log2(hz / TOP)) : hz;
+}
+const TOP = 1250;
 
 export interface FloorState {
   /** 切到第幾拍（可以是小數）；不給就是切完 */
