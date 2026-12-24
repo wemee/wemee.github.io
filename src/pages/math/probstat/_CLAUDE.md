@@ -11,6 +11,16 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 
+### 第 3、4 課（bayes、mle）
+
+- `bayes`：第一幕的一千個人是一條隊伍 `[漏掉][抓到][冤枉][沒事]`，陽性是中間連續的一段，三支旗子就是這一段的頭、中、尾。**畫面上的數字全部來自人頭**（`heads()`），所以第三次複驗是 7 ÷ 8 = 88%；人少到和公式差超過 1.5% 時，圖上會用鉛筆補一句「公式是 91%」。第二幕 `tackMount`：山＝`Beta(1+鉛筆+墨水, …)`，`stand()` 用累積值取整，永遠剛好兩百人。
+- `bayes` 的版面在 `bayesLayout.ts`（純函式）：先扣掉字、旗子、尺一定要的高度，剩下的再分給人群和隊伍，人群有下限，所以紙再矮也不會算出負的尺寸。改版面先跑 `bayes.test.ts` 的「版面」。
+- 「猜」要真的移動過才算；只點一下「你」不算，點尺他會走過去（`stroll()`），站定 1.1 秒才開始驗。
+- `mle`：抓點只有一個（旗子），左右是 μ、上下是頂高，用 `widthOf()` 換成 σ。天上的點是整張概似地圖。找到以後 `glued`，手不在旗子上帳篷就自己待在最好的位置，拖腳印就會看到它被拐走。最好的帳篷和線都用公式算，沒有迭代。
+- `mle` 第二、三題是同一個實驗做兩次：同一個腳印、拖同樣遠，圓帳篷（平均）被拽走，尖帳篷（中位數）一步都不動。`PULL` 是一個腳印最多離原地幾步，任何一個腳印拖到底都要過 `TUG`；`rerun()` 決定第三題的虛線腳印在哪。`mle.test.ts` 的「換你：拖一個腳印」守著這一對，改腳印或門檻都要重跑。
+- `mle` 的鏡頭在 `mleView.ts`（純函式）：`room()` 是四邊要留給字和按鈕的 px，`frame()` 保證最大的正方形四個邊都在畫面內。拖著的時候只退後不拉近（`cover()`），手指跑到鏡頭外，腳印會一步一步自己走出去。
+- 兩頁都有三條 `--stage-h` 的 media query，保證橫拿的手機至少有 330px 高。
+
 ### 第 5 課 markov、第 6 課 entropy（已換新）
 
 都在 `src/lib/math/probstat/lessons/`，規則、畫法、接線分開：
@@ -42,9 +52,10 @@ copy).
 |------------------|---------|-----------------------|----------------------------------|
 | `distributions`  | 1       | `DistributionScene`   | 5 distributions, PMF/PDF + CDF   |
 | `lln-clt`        | 1       | `LLNCLTScene`         | Mode toggle (LLN / CLT), 4 sources |
-| `bayes`          | 2       | `BayesScene`          | Beta-Binomial conjugate          |
-| `mle`            | 2       | `MLEScatterScene` + `MLEContourScene` (share `MLEModel`) | Drag-on-canvas points |
-
+| `bayes`          | 2       | `lessons/bayesMount`、`tackMount` | 已改版：一千個小人；圖釘與兩百人的山 |
+| `mle`            | 2       | `lessons/mleMount`、`fitLineMount` | 已改版：帳篷與腳印；紅色正方形塞進框 |
+| `markov`         | 3       | `lessons/markovMount`、`markovRooms` | 已改版：醉漢的腳印；五個房間六十個人 |
+| `entropy`        | 3       | `lessons/entropyMount` | 已改版：問題樹與點心 |
 
 Live at https://wemee.github.io/math/probstat/
 
@@ -73,10 +84,8 @@ src/
 │   ├── DistributionScene.ts        # PMF/PDF top + CDF bottom, 5 distributions
 │   ├── LLNCLTScene.ts              # Top: source dist; Bottom: running mean (LLN)
 │   │                               # or sample-mean histogram + normal overlay (CLT)
-│   ├── BayesScene.ts               # Beta(α, β) prior + posterior curves
-│   ├── MLEScene.ts                 # Exports MLEModel (shared data) +
-│   │                               # MLEScatterScene + MLEContourScene.
-│                                   # Both scenes subscribe via model.onChange().
+│   ├── lessons/                    # 改版後的課。bayes.ts、mle.ts 是規則（有測試），
+│   │                               # *Art.ts 是畫法，*Mount.ts 是接線
 └── pages/math/probstat/
     ├── index.astro                 # 封面＋目錄（資料從 works.ts 來）
     ├── distributions.astro
@@ -116,8 +125,7 @@ block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
 
 ### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
 1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
-   template most-isolated-from-shared-data; copy `mle.astro` if you need a shared
-   model across multiple canvases). The page wraps its body in
+   template most-isolated-from-shared-data). The page wraps its body in
    `<MathLessonLayout section="probstat" slug="<slug>" seoTitle="..."
    seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
    renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
@@ -139,8 +147,6 @@ reads refs. If refs are declared after `new ...Scene(...)`, they're in the
 Temporal Dead Zone and throw a silent ReferenceError that kills the rest of
 the DOMContentLoaded callback. See calculus CLAUDE.md for details.
 
-### Pointer-drag interactions (mle)
-The page uses direct pointer event handlers on the canvas (not `mousedown`,
 not React events). Pattern:
 ```ts
 this.canvas.style.touchAction = 'none'; // disable pull-to-refresh on touch
@@ -148,18 +154,6 @@ this.canvas.addEventListener('pointerdown', handler);
 // On hit, this.canvas.setPointerCapture(e.pointerId) — required so dragging
 // outside the canvas still routes events here.
 ```
-The MLE scene also uses `cursor: grab/grabbing` for affordance.
-
-### Two-canvas pages (mle only)
-`mle.astro` has two canvases (scatter + contour). Pattern:
-1. Define a pure-data model class (`MLEModel`) with `onChange(fn)` subscription.
-2. Define two scene classes; each takes the model in its constructor and
-   subscribes to onChange to re-render.
-3. The page calls `model.regenerate()` / `model.setNoiseSigma(...)`; both
-   scenes update automatically.
-
-Both scenes share the same canvas dimensions (set via CSS `height`), and
-both extend `Canvas2DBase` (DPR + ResizeObserver each).
 
 ### Animation (lln-clt)
 Uses a `requestAnimationFrame` loop that calls a per-frame step
@@ -173,15 +167,12 @@ Speed-per-frame varies by page:
 - All entropy / KL / cross-entropy values are in **bits** (log base 2).
 - Sample variance corrections (n vs n-1) not made — using "true" parameters for
   theoretical curves and treating empirical as descriptive only.
-- MLE for linear regression uses closed-form OLS (no iterative optimizer).
 
 ### Canvas 2D rendering
 Same conventions as calculus:
 - CSS-pixel coords (DPR already applied in `Canvas2DBase.setupCanvas`).
 - Each scene defines its own world-to-screen helpers; layout is too varied
   to share.
-- Heatmaps (mle-contour) cache an `ImageData` and only rebuild on
-  target change / resize.
 
 ### Teaching copy style
 - Traditional Chinese (zh-TW), Taiwan vocabulary.

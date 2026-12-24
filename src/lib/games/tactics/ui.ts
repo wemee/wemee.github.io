@@ -4,7 +4,7 @@ import type { Card, Kind, Move } from './core';
 import { face, figure } from './art/portrait';
 import * as snd from './audio';
 import { createGame, type View } from './game';
-import { LAMPS_MAX, LAMPS_START, TRUNK, WARMUPS, daily, newRun, offers, oldBest, store, tour, warmup, winDaily, type Episode, type Run } from './program';
+import { LAMPS_MAX, LAMPS_START, TRUNK, WARMUPS, daily, newRun, offers, oldBest, store, streakOn, tour, warmup, winDaily, type Episode, type Run } from './program';
 import { CAST, MOVES, NUMERALS, numeral } from './words';
 
 const HAND = '"LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", serif';
@@ -29,6 +29,7 @@ export function mount(root: HTMLElement): void {
   const keep = () => store.save(save);
   let episode: Episode;
   let today = taipeiDate();
+  let closing = 0;
 
   const game = createGame($('stage'), {
     view: draw,
@@ -36,6 +37,7 @@ export function mount(root: HTMLElement): void {
       speaker.textContent = who ?? '';
       line.textContent = text;
       caption.classList.toggle('empty', !text);
+      caption.classList.toggle('long', text.length + (who?.length ?? 0) > 20);
     },
     won,
     ng() {
@@ -55,7 +57,7 @@ export function mount(root: HTMLElement): void {
       const record = n > save.best;
       save = { ...save, run: null, best: Math.max(save.best, n) };
       keep();
-      setTimeout(() => curtain(n, record), 1500);
+      closing = window.setTimeout(() => curtain(n, record), 1500);
       return false;
     },
     prompt() {
@@ -95,6 +97,8 @@ export function mount(root: HTMLElement): void {
 
   function open(next: Episode): void {
     episode = next;
+    // 燈剛熄就換戲的話，散場那張紙不能跟到別齣上
+    clearTimeout(closing);
     for (const d of [menu, note]) if (d.open) d.close();
     label.textContent = next.label;
     title.textContent = next.title;
@@ -108,7 +112,9 @@ export function mount(root: HTMLElement): void {
   const todayLog = () => (save.daily?.date === today ? save.daily : { date: today, ng: 0, hints: 0, won: false });
   function openDaily(): void {
     today = taipeiDate();
-    open(daily(today));
+    const play = daily(today);
+    // 從朋友的連結直接進來、還沒暖過場的人
+    open(save.warm ? play : { ...play, coach: '沒演過？點上面的匾額，先去暖場。' });
   }
   function openTour(run?: Run): void {
     save.run = run ?? save.run ?? newRun(Math.floor(Math.random() * 1e9));
@@ -124,7 +130,7 @@ export function mount(root: HTMLElement): void {
       keep();
       const last = episode.n === WARMUPS.length;
       const { n } = episode;
-      next(last ? '開工' : '下一幕', () => (last ? openDaily() : open(warmup(n + 1))));
+      next(() => (last ? openDaily() : open(warmup(n + 1))));
       line.textContent = last ? '會的都教你了。今天的戲在等你。' : '';
       return;
     }
@@ -135,7 +141,7 @@ export function mount(root: HTMLElement): void {
         save = { ...winDaily(save, today), daily: { ...log, won: true } };
         keep();
       }
-      next('連本戲', () => openTour());
+      next(() => openTour());
       bill(first);
       return;
     }
@@ -144,11 +150,10 @@ export function mount(root: HTMLElement): void {
     run.reward = true;
     save.best = Math.max(save.best, run.n);
     keep();
-    next('領賞', reward);
+    next(reward);
     reward();
   }
-  function next(text: string, go: () => void): void {
-    gongLabel.textContent = text;
+  function next(go: () => void): void {
     gong.classList.add('ready');
     game.setGong(go);
     speaker.textContent = '';
@@ -225,7 +230,8 @@ export function mount(root: HTMLElement): void {
     undo.classList.toggle('call', v.dead);
     hint.disabled = v.phase !== 'plan';
     gong.disabled = v.phase === 'perform' || v.phase === 'show' || v.phase === 'over';
-    if (v.phase !== 'won') {
+    if (v.phase === 'won') gongLabel.textContent = { warm: v.episode.n === WARMUPS.length ? '開工' : '下一幕', daily: '連本戲', tour: '領賞' }[v.episode.mode];
+    else {
       gongLabel.textContent = '開演';
       gong.classList.toggle('ready', v.ready && !v.dead);
     }
@@ -299,7 +305,7 @@ export function mount(root: HTMLElement): void {
     const shareText = `推演・${episode.label.replace('　', ' ')}《${episode.title}》\n${clean ? '一次就過，沒看提詞。' : `NG ${log.ng} 次，${log.hints ? `看了 ${log.hints} 次提詞` : '沒看提詞'}。`}`;
     send.type = 'button';
     send.addEventListener('click', async () => {
-      const result = await share({ text: shareText, url: 'https://wemee.github.io/game/tactics/' });
+      const result = await share({ text: shareText, url: 'https://wemee.github.io/game/tactics/?daily' });
       if (result === 'copied') send.textContent = '複製好了';
       if (result === 'failed') send.textContent = '複製不了，截圖吧';
     });
@@ -339,7 +345,8 @@ export function mount(root: HTMLElement): void {
       return b;
     }));
     $('daily-state').textContent = log.won ? `演完了，NG ${log.ng} 次` : log.ng ? `NG ${log.ng} 次，還沒過` : '還沒演';
-    $('daily-more').textContent = save.days ? `演過 ${save.days} 天${save.streak > 1 ? `，連續 ${save.streak} 天` : ''}` : '';
+    const streak = streakOn(save, taipeiDate());
+    $('daily-more').textContent = save.days ? `演過 ${save.days} 天${streak > 1 ? `，連續 ${streak} 天` : ''}` : '';
     $('tour-state').textContent = save.run ? `第${numeral(save.run.n)}幕，剩 ${save.run.lamps} 盞燈` : '還沒開台';
     const old = oldBest();
     $('tour-more').textContent = [save.best ? `最遠第${numeral(save.best)}幕` : '', old ? `舊版紀錄：第 ${old} 層` : ''].filter(Boolean).join('　');
@@ -375,7 +382,8 @@ export function mount(root: HTMLElement): void {
   void document.fonts?.ready.then(game.refresh);
   for (const [font, text] of [[`700 20px ${HAND}`, '出將入相一二三四五六七八忘'], [`40px ${SIGN}`, '推演']] as const) void document.fonts?.load(font, text).then(game.refresh);
 
-  if (save.warm < WARMUPS.length) open(warmup(save.warm + 1));
+  if (new URLSearchParams(location.search).has('daily')) openDaily();
+  else if (save.warm < WARMUPS.length) open(warmup(save.warm + 1));
   else if (!todayLog().won) openDaily();
   else openTour();
   game.start();
