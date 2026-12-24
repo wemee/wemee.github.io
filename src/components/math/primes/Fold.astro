@@ -1,1 +1,44 @@
-<div class="foot"></div>
+---
+/** 對摺的面板：現在是哪個數、拆成幾組，和拉路的按鈕。接線在 lib/math/primes/fold/index.ts */
+---
+<p class="sum"><b class="num">100</b><span class="side"><span class="eq"></span><span class="many">步</span></span></p>
+<div class="foot">
+  <p class="note" hidden><span class="case"></span><a href="/math/primes/unsolved/">看告示牌</a></p>
+  <p class="say">抓住尾巴往左拉，把 100 步的路對摺。</p>
+  <div class="pull" role="group" aria-label="拉底下那層路">
+    <button type="button" class="key" data-by="-2" aria-label="往左拉一格，換前一個偶數" hidden>−2</button>
+    <button type="button" class="key main">摺起來</button>
+    <button type="button" class="key" data-by="2" aria-label="往右拉一格，換下一個偶數" hidden>+2</button>
+    <button type="button" class="key open" hidden>攤開</button>
+  </div>
+  <p class="aloud" role="status"></p>
+</div>
+
+<style>
+  /* 數字的右邊釘住，拉的時候才不會左右抖 */
+  .sum { position: absolute; inset: 9% 0 auto; display: grid; grid-template-columns: max(48%, 640px) 1fr; align-items: end; gap: 0 16px; line-height: 1; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .num { justify-self: end; font-size: clamp(60px, 11vh, 104px); font-weight: 400; }
+  .side { display: grid; gap: 8px; padding-bottom: 0.4em; font-size: clamp(24px, 4vh, 36px); }
+  .eq { min-height: 1em; margin-left: -0.15em; color: var(--dim); }
+  .eq:global(.lit) { color: var(--cream); }
+  .many { color: var(--yellow); }
+  .say { text-align: center; line-height: 1.45; text-wrap: balance; }
+  .note { margin: 0 auto 6px; max-width: 760px; text-align: center; color: var(--dim); font-size: 16px; line-height: 1.5; }
+  .note a { margin-left: 0.5em; padding: 14px 0; color: var(--cream); text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+  .pull { display: flex; justify-content: center; gap: 8px; margin-top: 10px; min-height: 48px; }
+  .pull .main { min-width: 148px; }
+  .key[hidden] { display: none; }
+  .aloud { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* 不夠寬的時候，五位數會壓到左邊的標題，改排到標題下面。draw.ts 的 sky 也是看這個寬度 */
+  @media (max-width: 1180px) { .sum { inset: 132px 0 auto; grid-template-columns: 48% 1fr; } }
+  @media (max-width: 640px) {
+    .sum { inset: 128px 0 auto; gap: 0 10px; }
+    .num { font-size: 64px; }
+    .num:global(.long) { font-size: 54px; }
+    .side { gap: 4px; padding-bottom: 6px; font-size: 25px; }
+    .say { font-size: 16px; min-height: 2.9em; display: grid; align-content: end; }
+    .note { font-size: 15px; }
+    .pull .key { padding: 0 14px; }
+    .pull .main { flex: 1; min-width: 0; max-width: 200px; }
+  }
+</style>
