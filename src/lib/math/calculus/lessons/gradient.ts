@@ -117,18 +117,27 @@ export const FLATS: readonly Flat[] = (
     ['嘴巴', 0, -2.57], ...both('眼窩', 1.61, 0.96), ...both('鼻孔', 0.32, -1.09), ...both('耳朵', 4.11, 0.47),
     ['鼻尖', 0, -0.33], ['額頭', 0, 2.79], ...both('臉頰', 2.21, -0.73), ...both('眉毛', 1.71, 2.1), ['下巴', 0, -3.93],
     ['山根', 0, 1.65], ...both('鼻子旁邊', 1.35, -0.64), ...both('眼尾', 2.94, 1.45),
+    ['鼻中隔', 0, -1.15], ['人中', 0, -1.29], ['下唇', 0, -3.47], ['下巴窩', 0, -3.65], ...both('鼻孔邊', 0.4, -1.39), ...both('眉頭', 0.96, 2.29),
+    ...both('嘴角', 1.07, -3.12), ...both('耳朵前面', 3.52, 0.16), ...both('耳殼', 3.77, 0.35), ...both('耳窩邊', 4.26, 0.52),
   ] as [string, number, number][]
 ).map(([name, x, y]) => {
   const at = near([x, y]);
   return { name, at, kind: kindOf(at) };
 });
 
+/** 離 at 最近的平地，超過 far 就不算 */
+export const flatNear = (at: Pt, far: number): Flat | undefined => {
+  const d = (f: Flat) => Math.hypot(f.at[0] - at[0], f.at[1] - at[1]);
+  const best = FLATS.reduce((a, b) => (d(b) < d(a) ? b : a));
+  return d(best) < far ? best : undefined;
+};
+
 export const NOSE = FLATS.find((f) => f.name === '鼻尖')!.at;
 export const MOUTH = FLATS.find((f) => f.name === '嘴巴')!.at;
 /** 霧裡從這裡出發：額頭上，一路往下坡會走進眼窩 */
 export const START: Pt = [-0.42, 2.5];
-/** 每次起霧換一個地方出發，都在斜坡上 */
-export const STARTS: readonly Pt[] = [START, [1.3, -1.6], [2.7, 2.6], [-2.85, -2.5]];
+/** 每次起霧換一個地方出發，都在斜坡上，一路往下坡各自走到不一樣的地方 */
+export const STARTS: readonly Pt[] = [START, [1.2, -0.8], [-2.2, -1.2], [1, 2]];
 
 /** 規則走的一步：往下坡走，越陡走越遠 */
 export const descend = ([x, y]: Pt, eta: number): Pt => {
@@ -139,11 +148,36 @@ export const descend = ([x, y]: Pt, eta: number): Pt => {
 /** 平到這個程度就當作停下來了 */
 export const REST = 0.05;
 
-/** 照規則一直走，直到停下來或走滿 most 步 */
-export function walk(from: Pt, eta: number, most = 60): Pt[] {
+/** 枕頭只到這裡。再外面整片都是平的，步子太大飛出去會停在半空中 */
+export const onBed = ([x, y]: Pt): Pt => {
+  const k = Math.sqrt(2.8 / Math.max((x / SAG.x) ** 2 + (y / SAG.y) ** 2, 2.8));
+  return [x * k, y * k];
+};
+
+/** 照規則一直走，直到停下來或走滿 most 步。keep 把跨出去的人拉回紙上 */
+export function walk(from: Pt, eta: number, most = 60, keep: (at: Pt) => Pt = onBed): Pt[] {
   const path: Pt[] = [from];
-  while (path.length <= most && steep(path[path.length - 1]) > REST) path.push(descend(path[path.length - 1], eta));
+  while (path.length <= most && steep(path[path.length - 1]) > REST) path.push(keep(descend(path[path.length - 1], eta)));
   return path;
+}
+
+/** 步子能調的範圍 */
+export const ETA = { min: 0.01, max: 0.5 };
+/** 自己走最多走幾步 */
+export const MOST = 240;
+
+/**
+ * 從 from 出發走不進嘴巴，步子該往哪邊調：1 大一點、-1 小一點、0 怎麼調都沒用。
+ * 每一種步子都真的走一次，紅筆才不會叫人往反方向改。
+ */
+export function advise(from: Pt, eta: number, keep = onBed): -1 | 0 | 1 {
+  // 從現在這個步子往兩邊找，一次差一成，先碰到的就是最近的
+  const works = (e: number) => e >= ETA.min && e <= ETA.max && placeOf(walk(from, e, MOST, keep).at(-1)!) === '嘴巴';
+  for (let k = 1.1; k <= ETA.max / ETA.min; k *= 1.1) {
+    if (works(eta * k)) return 1;
+    if (works(eta / k)) return -1;
+  }
+  return 0;
 }
 
 export type Place = '嘴巴' | '眼窩' | '鼻孔' | '耳朵' | '枕頭' | '';
@@ -152,6 +186,35 @@ export function placeOf(at: Pt): Place {
   if (steep(at) > REST * 2) return '';
   for (const f of FLATS) if (f.kind === 'pit' && Math.hypot(f.at[0] - at[0], f.at[1] - at[1]) < 0.3) return f.name as Place;
   return (at[0] / 3.9) ** 2 + ((at[1] + 0.15) / 4.95) ** 2 > 1 ? '枕頭' : '';
+}
+
+/** 站在哪裡，接在「掉在」「你在」後面 */
+export const inPlace = (place: Place): string => (place === '枕頭' ? '枕頭上' : place ? `${place}裡` : '一個小坑裡');
+
+/** 霧散之後筆記的第一句 */
+export const fell = (place: Place): string =>
+  place === '嘴巴' ? '算你運氣好，掉進嘴巴，全臉最低的就是這裡。從別的地方出發可不一定。' : `你只是掉在${inPlace(place)}而已。`;
+
+/** 沒走到谷底的人怎麼了：站在平的地方、在谷底兩邊跳、還沒走到 */
+export function stuck(path: readonly Pt[]): 'flat' | 'bounce' | 'slow' {
+  if (steep(path[path.length - 1]) <= REST) return 'flat';
+  // 最後幾步還在上上下下，就是步子太大；一直往下只是還沒走完
+  const tail = path.slice(-12).map(height);
+  return tail.some((h, i) => i > 0 && h > tail[i - 1] + 1e-4) ? 'bounce' : 'slow';
+}
+
+/** 第三題沒做到的時候，紅筆怎麼說 */
+export function verdict(path: readonly Pt[], eta: number, keep = onBed): string {
+  const [from, end] = [path[0], path[path.length - 1]];
+  if (Math.hypot(from[0] - NOSE[0], from[1] - NOSE[1]) < 0.05) return '站在鼻尖正上方，他以為到底了。往下偏一點';
+  const place = placeOf(end);
+  const what =
+    place === '眼窩' ? '往上走掉了'
+    : place === '枕頭' ? '滾到枕頭上了'
+    : place ? `掉進${place}了`
+    : { flat: `停在${flatNear(end, 0.25)?.name ?? '這裡'}，腳下是平的`, bounce: flatNear(end, 0.5)?.name === '鼻孔' ? '在鼻孔裡跳來跳去，出不來' : '跳來跳去，停不下來', slow: '還沒走到' }[stuck(path)];
+  const way = advise(from, eta, keep);
+  return `${what}。${way > 0 ? '步子再大一點' : way < 0 ? '步子太大，跳過頭了' : '放在鼻尖正下面一點點'}`;
 }
 
 /** 平走一步：照腳下的平方向直直踩出去，地會彎，會差一點點，落地前拉回一樣高的地方 */
@@ -178,7 +241,7 @@ export function levelReach(from: Pt, t: number, most: number): number {
   return Math.min(most, 0.2);
 }
 
-/** 離谷底只剩一小段路就會自己滑下去。回傳滑下去的路，還太遠就是 null */
+/** 離谷底只剩一小段路就會自己滑下去。回傳滑下去的路，還太遠就是 null。枕頭是一整圈溝，要踩到溝邊才算 */
 export function slide(from: Pt, near = 0.9): Pt[] | null {
   const path: Pt[] = [from];
   let long = 0;
@@ -189,11 +252,21 @@ export function slide(from: Pt, near = 0.9): Pt[] | null {
     const [fx, fy] = grad(at);
     const l = Math.hypot(fx, fy);
     // 每次固定走 0.03，方向永遠是最陡的下坡
+    if (l <= REST && placeOf(at) === '枕頭') return long < near * 0.4 ? path : null;
     if (l < 1e-3 || (long += 0.03) > near) return null;
     path.push([at[0] - (fx / l) * 0.03, at[1] - (fy / l) * 0.03]);
   }
   return null;
 }
+
+/** 頭和枕頭中間最低的那一圈。滾出去的人都停在這上面，所以整圈都要看得到 */
+export const GUTTER: readonly Pt[] = Array.from({ length: 120 }, (_, i) => {
+  const t = (i / 120) * 2 * Math.PI;
+  const at = (k: number): Pt => [(4.4 + 0.04 * k) * Math.cos(t), (4.4 + 0.04 * k) * Math.sin(t)];
+  let low = 0;
+  for (let k = 1; k < 45; k++) if (height(at(k)) < height(at(low))) low = k;
+  return at(low);
+});
 
 /** 高度是 h 的那條等高線，切成一小段一小段（世界座標） */
 const CELL = 0.09;

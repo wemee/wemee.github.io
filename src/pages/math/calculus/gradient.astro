@@ -32,7 +32,7 @@ import Tex from '@/components/math/Tex.astro';
     say="梯度 f 等於 f 對 x 的偏導數、f 對 y 的偏導數。往單位向量 u 走的方向導數，等於梯度和 u 的內積，也就是梯度的長度乘 cos θ"
   />
   <Note id="fog" hint="一直往下坡走，走到四面都是上坡">
-    <p data-fell>你只是掉在<span data-where>眼窩裡</span>而已。</p>
+    <p data-fell>你只是掉在眼窩裡而已。</p>
     <p>剛剛的風聲是他在打呼。腳邊那一小塊告訴你怎麼往下，不會告訴你別的地方還有更低的。</p>
   </Note>
   <Note id="line" hint="霧散了，把斗笠拿去別的地方放">
@@ -79,11 +79,11 @@ import Tex from '@/components/math/Tex.astro';
   .stage-tools { flex-wrap: nowrap; }
   /* 右下角是鞋子的紙條，章蓋高一點，字才看得到 */
   :global(.sheet.right .stage-stamp) { right: calc(var(--margin-w) + 24px); bottom: 116px; }
+  :global(#stage .stage-stamp.away) { animation: stamp-away 0.4s both; }
+  @keyframes stamp-away { to { opacity: 0; } }
   /* 分數比一行字高，黃色要連分母一起包 */
   :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.3em 0.35em; }
   @media (max-width: 860px) {
-    /* 蓋上去的章比格子大，會把整頁撐寬 5px */
-    :global(.score canvas) { margin: -13px; }
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }
     :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: 8px !important; bottom: 76px !important; }

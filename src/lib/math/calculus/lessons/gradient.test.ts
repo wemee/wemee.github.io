@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../../kit/rng';
 import type { Pt } from '../../paper/pen';
-import { FLATS, MOUTH, NOSE, REST, START, STARTS, bend, contour, descend, grad, height, kindOf, levelReach, levelStep, placeOf, slide, slopeAlong, steep, walk } from './gradient';
+import { ETA, FLATS, MOST, MOUTH, NOSE, REST, START, STARTS, advise, bend, contour, descend, fell, flatNear, grad, height, kindOf, levelReach, levelStep, placeOf, slide, slopeAlong, steep, verdict, walk, type Place } from './gradient';
 
 /** 臉上到處撒點，不要只測幾個好看的地方 */
 const spots: Pt[] = [];
@@ -31,7 +31,30 @@ describe('平的地方', () => {
   });
   it('名字和種類對得起來', () => {
     const kinds = Object.fromEntries(FLATS.map((f) => [f.name, f.kind]));
-    expect(kinds).toEqual({ 嘴巴: 'pit', 眼窩: 'pit', 鼻孔: 'pit', 耳朵: 'pit', 鼻尖: 'peak', 額頭: 'peak', 臉頰: 'peak', 眉毛: 'peak', 下巴: 'peak', 山根: 'saddle', 鼻子旁邊: 'saddle', 眼尾: 'saddle' });
+    expect(kinds).toEqual({
+      嘴巴: 'pit', 眼窩: 'pit', 鼻孔: 'pit', 耳朵: 'pit',
+      鼻尖: 'peak', 額頭: 'peak', 臉頰: 'peak', 眉毛: 'peak', 下巴: 'peak', 人中: 'peak', 下唇: 'peak', 耳殼: 'peak',
+      山根: 'saddle', 鼻子旁邊: 'saddle', 眼尾: 'saddle', 鼻中隔: 'saddle', 下巴窩: 'saddle', 鼻孔邊: 'saddle', 眉頭: 'saddle', 嘴角: 'saddle', 耳朵前面: 'saddle', 耳窩邊: 'saddle',
+    });
+  });
+  it('臉上沒有漏掉的：從每一格出發用牛頓法找，找到的都在名單裡', () => {
+    let found = 0;
+    for (let x0 = -4.2; x0 <= 4.2; x0 += 0.2)
+      for (let y0 = -4.4; y0 <= 4; y0 += 0.2) {
+        let [x, y] = [x0, y0];
+        for (let i = 0; i < 12; i++) {
+          const [fx, fy] = grad([x, y]);
+          const [a, b, d] = bend([x, y]);
+          const det = a * d - b * b || 1e-9;
+          x -= (d * fx - b * fy) / det;
+          y -= (a * fy - b * fx) / det;
+          if (Math.hypot(x - x0, y - y0) > 0.3) break;
+        }
+        if (Math.hypot(x - x0, y - y0) > 0.3 || steep([x, y]) > 1e-8 || (x / 4.4) ** 2 + (y / 5) ** 2 > 1) continue;
+        found++;
+        expect(flatNear([x, y], 0.01), `${x.toFixed(2)}, ${y.toFixed(2)}`).toBeDefined();
+      }
+    expect(found).toBeGreaterThan(40);
   });
   it('山根是鞍點：往左右是下坡，往額頭和鼻尖是上坡', () => {
     const at = FLATS.find((f) => f.name === '山根')!.at;
@@ -89,26 +112,38 @@ describe('照規則走', () => {
       for (let i = 1; i < path.length; i++) expect(height(path[i])).toBeLessThan(height(path[i - 1]));
     }
   });
-  it('用手一步一步走：方向歪個 20 度、步子有大有小，6 步左右會到眼窩', () => {
-    const rng = createRng(3);
-    let [steps, eye] = [0, 0];
-    for (let t = 0; t < 200; t++) {
-      let p: Pt = START;
-      for (let k = 1; k <= 25; k++) {
-        const [x, y] = grad(p);
-        const a = Math.atan2(-y, -x) + rng.gauss(0, 0.35);
-        const d = rng.range(0.3, 0.62);
-        p = [p[0] + d * Math.cos(a), p[1] + d * Math.sin(a)];
-        const end = slide(p)?.at(-1);
-        if (!end) continue;
-        steps += k;
-        if (placeOf(end) === '眼窩') eye++;
-        break;
-      }
+  /** 在霧裡往下坡走，每一步 stride() 遠、歪 off() 弧度，走到自己滑下去為止 */
+  const grope = (from: Pt, stride: () => number, off: () => number): { place: Place; steps: number } => {
+    let p = from;
+    for (let steps = 1; steps <= 40; steps++) {
+      const [x, y] = grad(p);
+      const a = Math.atan2(-y, -x) + off();
+      const d = stride();
+      p = [p[0] + d * Math.cos(a), p[1] + d * Math.sin(a)];
+      const end = slide(p)?.at(-1);
+      if (end) return { place: placeOf(end), steps };
     }
-    expect(eye).toBeGreaterThan(190);
-    expect(steps / 200).toBeGreaterThan(3.5);
-    expect(steps / 200).toBeLessThan(7.5);
+    return { place: '', steps: 40 };
+  };
+  const ENDS: Place[] = ['眼窩', '嘴巴', '枕頭', '眼窩'];
+  it('每一輪都一樣：照最陡的下坡走，步子踩滿、踩小都到得了底', () => {
+    STARTS.forEach((from, i) => {
+      for (const d of [0.62, 0.55, 0.45, 0.35, 0.25]) {
+        const { place, steps } = grope(from, () => d, () => 0);
+        expect(place, `第 ${i + 1} 輪，一步 ${d}`).toBe(ENDS[i]);
+        expect(steps).toBeLessThanOrEqual(10);
+      }
+    });
+  });
+  it('用手一步一步走：方向歪個 20 度、步子有大有小，4～8 步會到底', () => {
+    const rng = createRng(3);
+    STARTS.forEach((from, i) => {
+      const runs = Array.from({ length: 120 }, () => grope(from, () => rng.range(0.3, 0.62), () => rng.gauss(0, 0.35)));
+      const mean = runs.reduce((n, r) => n + r.steps, 0) / runs.length;
+      expect(runs.filter((r) => r.place === ENDS[i]).length, `第 ${i + 1} 輪`).toBeGreaterThan(100);
+      expect(mean).toBeGreaterThan(3);
+      expect(mean).toBeLessThan(8);
+    });
   });
   it('從霧裡的起點一路下坡，會走進眼窩，走不到嘴巴', () => {
     for (const eta of [0.02, 0.05, 0.1, 0.15]) expect(placeOf(walk(START, eta, 2000).at(-1)!)).toBe('眼窩');
@@ -134,6 +169,29 @@ describe('照規則走', () => {
     for (const eta of [0.015, 0.03]) expect(share(eta, '嘴巴')).toBe(0);
     for (const eta of [0.09, 0.12, 0.15, 0.18]) expect(share(eta, '嘴巴'), `η=${eta}`).toBeGreaterThan(0.6);
     expect(share(0.45, '嘴巴')).toBeLessThan(0.3);
+  });
+  it('紅筆叫人往哪邊改，照做真的走得進嘴巴', () => {
+    const seen = new Set<string>();
+    for (const x of [-0.35, 0.05, 0.2])
+      for (const y of [0.2, -0.2, -0.4])
+        for (const eta of [0.01, 0.03, 0.07, 0.3, 0.5]) {
+          const from: Pt = [NOSE[0] + x, NOSE[1] + y];
+          const path = walk(from, eta, MOST);
+          if (placeOf(path.at(-1)!) === '嘴巴') continue;
+          const way = advise(from, eta);
+          const text = verdict(path, eta);
+          const range = Array.from({ length: 13 }, (_, i) => (way > 0 ? eta * (ETA.max / eta) ** (i / 12) : eta * (ETA.min / eta) ** (i / 12)));
+          if (way) expect(range.some((e) => placeOf(walk(from, e, MOST).at(-1)!) === '嘴巴'), `${from} η=${eta} ${text}`).toBe(true);
+          if (eta === 0.5) expect(text).not.toContain('大一點');
+          if (eta < 0.05) expect(text).not.toContain('太大');
+          seen.add(text);
+        }
+    expect([...seen]).toEqual(expect.arrayContaining(['掉進鼻孔了。步子再大一點', '滾到枕頭上了。步子太大，跳過頭了', '往上走掉了。放在鼻尖正下面一點點']));
+  });
+  it('筆記寫的是真的掉在哪', () => {
+    expect(fell('枕頭')).toBe('你只是掉在枕頭上而已。');
+    expect(fell('耳朵')).toBe('你只是掉在耳朵裡而已。');
+    expect(fell('嘴巴')).toContain('算你運氣好');
   });
   it('停下來的定義：梯度小到看不出來', () => {
     expect(steep(MOUTH)).toBeLessThan(REST);

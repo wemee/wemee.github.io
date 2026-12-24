@@ -105,8 +105,6 @@ import Tex from '@/components/math/Tex.astro';
   /* 手機橫拿：左上角讓給手 */
   @media (max-width: 860px) and (max-height: 480px) { :global(#stage) .read { left: auto; right: 60px; top: 10px; } }
   @media (max-width: 860px) {
-    /* 蓋上去的章比格子大，會把整頁撐寬 5px */
-    :global(.score canvas) { margin: -13px; }
     .tabs { left: 4px; top: 2px; gap: 0; }
     .tabs button { min-width: 60px; min-height: 44px; padding: 2px 10px; font-size: 15px; }
     .tabs :is([data-branch='wave'], [data-branch='flat']) { font-size: 17px; }

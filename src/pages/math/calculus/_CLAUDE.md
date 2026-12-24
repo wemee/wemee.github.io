@@ -9,7 +9,7 @@ session can pick up modifications without re-deriving context.
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`calculus.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - **第 5、6 課已換成新骨架**（同樣在 `src/lib/math/calculus/lessons/`，`X.ts` 算、`X.draw.ts` 畫、`X.mount.ts` 接線、`X.test.ts` 測）：
   - `taylor`：樹懶的手臂就是泰勒多項式，差超過 `LOOSE` 就放開，後面接紅虛線。貼紙上的數字是 k 階導數（還沒除 k!）。轉紙是把 `land(x, y)`（複數平面上的高度）一條一條疊出來，前半邊剪掉才看得到樹懶；`tilt` 是 0 的時候 `place()` 剛好等於一般的 x、y 圖。第三根 `e^(−1/x²)` 要轉過紙才會出現。果子的位置動了要重跑測試裡的「兩顆果子」，太靠邊會抓不到。
-  - `gradient`：地形是一張睡著的臉，`FACE` 裡一塊一塊鐘形疊起來，偏導是解析式。改任何一塊都會動到「從鼻頭要多大步才跳得過鼻孔」，測試會擋。`FLATS` 的位置會自己用牛頓法修準，但名字要對得上。整張圖只有鉛筆短線，方向就是梯度，所以不要另外畫輪廓。霧散之後整張臉快取成一張圖（`base`），改尺寸會重畫。
+  - `gradient`：地形是一張睡著的臉，`FACE` 裡一塊一塊鐘形疊起來，偏導是解析式。改任何一塊都會動到「從鼻頭要多大步才跳得過鼻孔」，測試會擋。`FLATS` 的位置會自己用牛頓法修準，但名字要對得上。整張圖只有鉛筆短線，方向就是梯度，所以不要另外畫輪廓。霧散之後整張臉快取成一張圖（`base`），改尺寸會重畫。滾出去的人停在 `GUTTER` 那一圈，`frame()` 照它決定臉要畫多大，才不會停到角落的面板底下；字的位置由 `findRoom()` 找。換起點（`STARTS`）、加面板、改字都要讓 `gradient.mount.test.ts` 過，它會連玩五輪、在六種螢幕上到處放人。每走一次、換一輪都從 `wipe()` 開始，不要自己清一半。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 
 ## What's here

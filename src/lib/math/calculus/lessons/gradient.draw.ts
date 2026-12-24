@@ -1,7 +1,7 @@
 /** 第 6 課的畫：全部用短短的鉛筆線刻出來的地形，每一筆都沿著那裡最陡的方向，越陡越粗。 */
 import { PAPER, PENS, YELLOW, brush, noise, write, type Pt } from '../../paper/pen';
 import type { Plot } from '../../paper/plot';
-import { height, land } from './gradient';
+import { GUTTER, height, land } from './gradient';
 
 const INK = PENS.ink.color;
 const RED = PENS.red.color;
@@ -421,19 +421,80 @@ export function drawCrowd(p: Plot, all: readonly Walker[], r: number): void {
   g.restore();
 }
 
-/** 紅筆寫的字壓在鉛筆線上看不清楚，墊一小塊紙 */
-export function drawTag(p: Plot, text: string, x: number, y: number, size: number): void {
-  const { g } = p;
+/* ------------------------------------------------ 誰站哪裡：字、斗笠、角落的面板不能互相蓋住 */
+
+/** px */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export const square = (x: number, y: number, r: number): Rect => ({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });
+/** 重疊多少 px² */
+export const overlap = (a: Rect, b: Rect): number =>
+  Math.max(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), 0) * Math.max(Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y), 0);
+
+/** 紙條上的字有多大一塊 */
+export function tagSize(g: CanvasRenderingContext2D, text: string, size: number): { w: number; h: number } {
   g.save();
   g.font = `${size}px 'Iansui', cursive`;
   const w = g.measureText(text).width + size * 0.7;
+  g.restore();
+  return { w, h: size * 1.44 };
+}
+
+/** 五官（世界座標的中心、半寬、半高）。字盡量不要蓋在上面，尤其是嘴巴 */
+const FEATURES = [[0, -2.55, 0.95, 0.72], [0, -1.08, 0.62, 0.3], [-1.6, 0.98, 1, 0.5], [1.6, 0.98, 1, 0.5]];
+export const features = (p: Plot): Rect[] =>
+  FEATURES.map(([x, y, a, b]) => {
+    const [l, t] = p.px([x - a, y + b]);
+    return { x: l, y: t, w: 2 * a * p.ux, h: 2 * b * p.uy };
+  });
+
+/** 在 (x, y) 旁邊 gap 遠的地方找空位寫字：下面、上面、右邊、左邊，近的先。taken 絕對不能壓到，soft 是最好不要 */
+export function findRoom({ w, h }: { w: number; h: number }, [x, y]: Pt, gap: number, page: Rect, taken: readonly Rect[], soft: readonly Rect[]): Rect {
+  const fit = (v: number, lo: number, hi: number) => Math.max(Math.min(v, hi), lo);
+  let [best, least]: [Rect | undefined, number] = [undefined, Infinity];
+  for (let more = 0; more <= 48; more += 8)
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const far = gap + more;
+      const r = { x: fit(x + dx * (far + w / 2) - w / 2, page.x, page.x + page.w - w), y: fit(y + dy * (far + h / 2) - h / 2, page.y, page.y + page.h - h), w, h };
+      const sum = (all: readonly Rect[]) => all.reduce((n, t) => n + overlap(r, t), 0);
+      const cost = sum(taken) * 1000 + sum(soft) + more * 12;
+      if (cost < least) [best, least] = [r, cost];
+    }
+  return best!;
+}
+
+/**
+ * 整張臉要畫多大、畫在哪，人滾到枕頭上才不會被角落的面板蓋住：能多大就多大，不行就整張往上收一點。
+ * w、h 是看得到的紙，回傳一單位幾 px、世界的 (0, 0) 在 px 哪個高度。
+ */
+export function frame(w: number, h: number, blocks: readonly Rect[], hat: (s: number) => number): { s: number; oy: number } {
+  const ys = GUTTER.map(([, y]) => y);
+  const [lo, hi, wide] = [Math.min(...ys), Math.max(...ys), Math.max(...GUTTER.map(([x]) => x))];
+  for (let up = 0; ; up += 4) {
+    let s = 0;
+    // 斗笠的大小看 s，s 又看要留多少給斗笠；兩次就夠準
+    for (let i = 0; i < 3; i++) s = Math.min((w / 2 - hat(s) - 4) / wide, (h - up - 2 * hat(s) - 8) / (hi - lo));
+    const oy = (h - up) / 2 + ((hi + lo) / 2) * s;
+    const free = GUTTER.every(([x, y]) => blocks.every((b) => !overlap(square(w / 2 + x * s, oy - y * s, hat(s) + 6), b)));
+    if (free || up > h / 3) return { s, oy };
+  }
+}
+
+/** 紅筆寫的字壓在鉛筆線上看不清楚，墊一小塊紙 */
+export function drawTag(p: Plot, text: string, { x, y, w, h }: Rect, size: number): void {
+  const { g } = p;
+  g.save();
   g.fillStyle = PAPER;
   g.globalAlpha = 0.92;
   g.beginPath();
-  g.roundRect(x - w / 2, y - size * 0.72, w, size * 1.44, 4);
+  g.roundRect(x, y, w, h, 4);
   g.fill();
   g.globalAlpha = 1;
-  write(g, text, x, y, { pen: 'red', size, align: 'center', halo: false });
+  write(g, text, x + w / 2, y + h / 2, { pen: 'red', size, align: 'center', halo: false });
   g.restore();
 }
 

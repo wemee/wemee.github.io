@@ -1,15 +1,14 @@
 /** 第 6 課的接線：霧裡伸腳試、散霧、丟斗笠、調步子、撒一把人。地形在 gradient.ts，畫在 gradient.draw.ts */
 import { clamp, createRng, damp, debug, ease, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
-import { FLATS, MOUTH, NOSE, REST, START, STARTS, contour, descend, grad, height, levelReach, levelStep, placeOf, slide, slopeAlong, steep, type Place } from './gradient';
+import { ETA, MOST, MOUTH, NOSE, REST, START, STARTS, contour, descend, fell, flatNear, grad, height, inPlace, levelReach, levelStep, onBed, placeOf, slide, slopeAlong, steep, stuck, verdict, type Flat, type Place } from './gradient';
 import * as D from './gradient.draw';
 
 /** 一步最多跨多遠；比這短就當作腳縮回來 */
 const REACH = 0.62;
 const TINY = 0.13;
-/** 自己走最多走幾步 */
-const MOST = 240;
-const ETA = { min: 0.01, max: 0.5 };
+/** 走到谷底之後站多久，霧才散（秒） */
+const CALM = 1.5;
 
 const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const mix = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -35,6 +34,9 @@ export function mountGradient(stage: HTMLElement): void {
   let filled = false;
   let seen: Pt[] = [];
   let level = 0;
+  /** 上一步往哪裡踩、連續幾次一往下坡就又跨到對面 */
+  let last: Pt | null = null;
+  let over = 0;
   /** 正在跨的一步 */
   let hop: { from: Pt; to: Pt; t: number; ms: number; done: () => void } | null = null;
   const fog = { k: 1, at: START as Pt, r: 1.45, seen: [] as Pt[], drift: 0 };
@@ -49,10 +51,25 @@ export function mountGradient(stage: HTMLElement): void {
   let tag: { text: string; at: Pt } | null = null;
   let count: { text: string; at: Pt; gap: number }[] = [];
   let showMouth = false;
+  /** 到底了，到底幾秒了。霧什麼時候散只看這個，手再去碰什麼都擋不住 */
   let bottom = false;
+  let calm = 0;
   let sliding = false;
   let clock = 0;
+  /** 等一下要做的事，手一碰就取消 */
   let later = 0;
+
+  /** 手邊的事全部放下，圖上寫的字、紅筆的話都擦掉。每走一次、換一輪都從這裡開始，才不會留著上一次的 */
+  function wipe(): void {
+    clearTimeout(later);
+    [hop, foot, walking] = [null, null, false];
+    [tag, line, showMouth, path, count, crowd] = [null, null, false, [], [], []];
+    test.say('');
+    // 蓋了章還要繼續玩：章讓開，不要壓在斗笠上。得分欄裡那一顆還在
+    const stamp = stage.querySelector('.stage-stamp:not(.away)');
+    stamp?.classList.add('away');
+    if (stamp) setTimeout(() => stamp.remove(), 400);
+  }
 
   /* ---------------------------------------------- 鏡頭 */
 
@@ -65,7 +82,20 @@ export function mountGradient(stage: HTMLElement): void {
     margin = width > stage.clientWidth * 0.6 ? 0 : width;
     if (paper) paper.pad = pad();
     base = undefined;
+    // 兩顆鈕都在的時候佔多大
+    const hidden = crowdButton.hidden;
+    crowdButton.hidden = false;
+    const [t, s] = [$('.stage-tools').getBoundingClientRect(), stage.getBoundingClientRect()];
+    tools = { x: t.x - s.x, y: t.y - s.y, w: t.width, h: t.height };
+    crowdButton.hidden = hidden;
+    const { w, h } = room();
+    const { top } = pad();
+    const { s: scale, oy } = D.frame(w, stage.clientHeight, [tools, slip()], hatOf);
+    whole = { x: 0, y: (oy - top - h / 2) / scale, s: scale };
   };
+  /** 角落的兩顆鈕（px）；霧散之後看整張臉的鏡頭 */
+  let tools: D.Rect = { x: 0, y: 0, w: 0, h: 0 };
+  let whole = { x: 0, y: 0, s: 1 };
   const room = () => {
     const { top, bottom } = pad();
     return { w: stage.clientWidth - margin, h: stage.clientHeight - top - bottom };
@@ -73,7 +103,7 @@ export function mountGradient(stage: HTMLElement): void {
   const aimCam = () => {
     const { w, h } = room();
     const near = Math.min(small() ? 118 : 190, Math.min(w, h) / 3.1);
-    return phase === 'fog' ? { x: pos[0], y: pos[1], s: near } : { x: 0, y: 0.02, s: Math.min(w / 9.75, h / 10.75) };
+    return phase === 'fog' ? { x: pos[0], y: pos[1], s: near } : whole;
   };
   const view = () => {
     const { w, h } = room();
@@ -108,7 +138,8 @@ export function mountGradient(stage: HTMLElement): void {
     p.g.restore();
   }
 
-  const hatSize = (p: Paper) => clamp(p.ux * 0.155, small() ? 14 : 17, 28);
+  const hatOf = (ux: number) => clamp(ux * 0.155, small() ? 14 : 17, 28);
+  const hatSize = (p: Paper) => hatOf(p.ux);
   const dot = () => (small() ? 2.8 : 4);
   const shoe = (p: Paper) => clamp(p.ux * 0.18, small() ? 11 : 14, 34);
 
@@ -180,19 +211,37 @@ export function mountGradient(stage: HTMLElement): void {
   }
   let noiseSide = 1;
 
-  function words(p: Paper): void {
-    const size = small() ? 19 : 24;
+  const wordSize = () => (small() ? 19 : 24);
+  /** 不能被字壓到的：斗笠、角落的鈕和紙條、靜音鈕、蓋上去的章 */
+  function solid(p: Paper): D.Rect[] {
+    const [x, y] = p.px(pos);
+    const all = [D.square(x, y, hatSize(p)), tools, { x: 8, y: 8, w: 52, h: 52 }];
+    if (phase === 'map') all.push(slip());
+    const stamp = stage.querySelector<HTMLElement>('.stage-stamp:not(.away)');
+    if (stamp) all.push({ x: stamp.offsetLeft, y: stamp.offsetTop, w: stamp.offsetWidth, h: stamp.offsetHeight });
+    return all;
+  }
+
+  /** 圖上每一句話寫在哪：後寫的閃開先寫的 */
+  function labels(p: Paper): { text: string; box: D.Rect }[] {
+    const out: { text: string; box: D.Rect }[] = [];
+    const taken = solid(p);
+    const page = { x: 6, y: 6, w: p.w - margin - 12, h: p.h - 12 };
+    const soft = phase === 'map' ? D.features(p) : [];
     const say = (text: string, at: Pt, gap: number) => {
-      const [x, y] = p.px(at);
-      const w = [...text].length * size * 0.5;
-      D.drawTag(p, text, clamp(x, w + 8, p.w - margin - w - 8), clamp(y + gap, size, p.h - size), size);
+      const box = D.findRoom(D.tagSize(p.g, text, wordSize()), p.px(at), gap, page, taken, soft);
+      taken.push(box);
+      out.push({ text, box });
     };
-    const under = hatSize(p) + size;
-    for (const c of count) say(c.text, c.at, c.gap + size);
-    if (showMouth && phase === 'map') say('最低的在這裡', MOUTH, 0.95 * p.uy);
-    if (phase === 'map' && !tag && !hop && ['grad', 'fx', 'fy'].includes(litPart() ?? '') && steep(pos) <= REST) say('這裡是平的，梯度是 0', pos, -under);
-    // 鼻子附近往上寫，才不會蓋住鼻孔和嘴巴
-    if (tag && !hop) say(tag.text, tag.at, phase === 'map' && tag.at[1] > -1 && tag.at[1] < 0 ? -under : under);
+    const rim = hatSize(p) + 5;
+    if (tag && !hop) say(tag.text, tag.at, rim);
+    if (phase === 'map' && !tag && !hop && ['grad', 'fx', 'fy'].includes(litPart() ?? '') && steep(pos) <= REST) say('這裡是平的，梯度是 0', pos, rim);
+    if (showMouth && phase === 'map') say('最低的在這裡', MOUTH, 0.74 * p.uy);
+    for (const c of count) say(c.text, c.at, c.gap + 5);
+    return out;
+  }
+  function words(p: Paper): void {
+    for (const { text, box } of labels(p)) D.drawTag(p, text, box, wordSize());
   }
 
   /* ---------------------------------------------- 紙 */
@@ -213,12 +262,16 @@ export function mountGradient(stage: HTMLElement): void {
     const side = margin / sheet.ux;
     return { x: [x[0] + 0.2, x[1] - side - 0.2], y: [y[0] + 0.2, y[1] - 0.2] };
   };
-  const inside = ([x, y]: Pt): Pt => {
+  const inside = (at: Pt): Pt => {
     const b = box();
+    const [x, y] = onBed(at);
     return [clamp(x, b.x[0], b.x[1]), clamp(y, b.y[0], b.y[1])];
   };
-  /** 平的地方有一點黏，才放得準 */
-  const sticky = (at: Pt): Pt => FLATS.find((f) => far(f.at, at) * sheet.ux < 10)?.at ?? at;
+  /** 平的地方有一點黏，才放得準。坑會自己滑進去，不用黏 */
+  const sticky = (at: Pt): Pt => {
+    const flat = flatNear(at, Math.min(10 / sheet.ux, 0.25));
+    return flat && flat.kind !== 'pit' ? flat.at : at;
+  };
   /** 伸腳：離平走的方向不到幾度，就剛好擺在平的方向上 */
   function reachOut(at: Pt): Pt {
     let d = Math.min(far(pos, at), REACH);
@@ -235,40 +288,44 @@ export function mountGradient(stage: HTMLElement): void {
   }
 
   let started = false;
+  /** 跨到一半被抓住，人先踩到定位，比手多走了這一段 */
+  let ahead: Pt = [0, 0];
   const hat = sheet.grip({
     at: START,
     label: '戴斗笠的人',
     step: 0.4,
-    lock: (at) => (phase === 'map' ? sticky(inside(at)) : phase === 'fog' && !sliding && !bottom ? reachOut(at) : pos),
+    lock: (at) => (phase === 'map' ? sticky(inside(at)) : phase === 'fog' && !sliding && !bottom ? reachOut([at[0] + ahead[0], at[1] + ahead[1]]) : pos),
     say: () => (phase === 'fog' ? `往右${word(slopeAlong(pos, 0))}，往上${word(slopeAlong(pos, Math.PI / 2))}` : `高度 ${num(height(pos))}，坡度 ${num(steep(pos))}`),
     start: () => {
-      clearTimeout(later);
+      walking = false;
       if (hop) {
-        pos = hop.to;
-        hop = null;
+        // 跨到一半就來抓：這一步先踩完
+        const { to, done } = hop;
+        ahead = [to[0] - pos[0], to[1] - pos[1]];
+        [pos, hop] = [to, null];
+        done();
       }
-      stopWalk();
+      clearTimeout(later);
     },
     move: (at) => {
       if (phase === 'fog') feel(at);
       else if (phase === 'map') {
+        wipe();
         pos = at;
-        tag = null;
-        showMouth = false;
-        count = [];
-        crowd = [];
-        path = [];
         line = { h: height(at), k: 1, hold: Infinity };
         const note = Math.round(height(at) * 5);
         sound.pluck(262 * 2 ** (note / 12), { gain: 0.1, id: 'height', gap: 70 });
       }
     },
     end: () => {
+      ahead = [0, 0];
       if (phase === 'fog') {
         const to = foot;
         foot = null;
-        if (to && far(pos, to) >= TINY) step(to);
-        else hat.put(pos);
+        if (to && far(pos, to) >= TINY) return step(to);
+        hat.put(pos);
+        // 本來就要滑下去的，手碰一下又放開，照樣滑
+        arrive();
       } else if (phase === 'map') {
         reveal('line');
         // 按方向鍵的時候 end 每一下都會來，等手停了再放人走
@@ -287,6 +344,7 @@ export function mountGradient(stage: HTMLElement): void {
   function feel(at: Pt): void {
     if (sliding || bottom) return;
     foot = at;
+    tag = null;
     if (far(pos, at) < TINY) return;
     const t = Math.atan2(at[1] - pos[1], at[0] - pos[0]);
     // 從上一個方向掃到這個方向，中間的都算量過
@@ -339,6 +397,10 @@ export function mountGradient(stage: HTMLElement): void {
     const g = steep(pos);
     const v = slopeAlong(pos, Math.atan2(aimed[1] - pos[1], aimed[0] - pos[0]));
     const flat = Math.abs(v) < 0.12 * g;
+    const stride: Pt = [aimed[0] - pos[0], aimed[1] - pos[1]];
+    const back = !!last && last[0] * stride[0] + last[1] * stride[1] < -0.3 * Math.hypot(...last) * Math.hypot(...stride);
+    over = v < 0 && back ? over + 1 : 0;
+    last = stride;
     const to = flat && g > 0.1 ? levelStep(pos, aimed) : aimed;
     clearRing();
     seen.push(pos);
@@ -355,6 +417,7 @@ export function mountGradient(stage: HTMLElement): void {
       // 三步走完先讓他看一眼那條線，再決定要不要滑下去
       if (level === 3 && !still) later = window.setTimeout(arrive, 1500);
       else arrive();
+      if (over >= 2 && !sliding && !bottom) tag = { text: '一步太大，跨過頭了。腳伸短一點', at: to };
     });
   }
 
@@ -370,26 +433,28 @@ export function mountGradient(stage: HTMLElement): void {
 
   /** 離谷底不遠，腳一滑就到底了 */
   function arrive(): void {
-    const down = slide(pos);
-    if (down) {
-      sliding = true;
-      sound.noise({ attack: 0.05, release: 0.4, gain: 0.12, filter: { type: 'bandpass', freq: 2400, to: 500, q: 1 } });
-      sheet.tween(120 + down.length * 16, (k) => (pos = down[Math.round(k * (down.length - 1))]), { ease: ease.inQuad }).then(() => {
-        sliding = false;
-        path.push(...down.filter((_, i) => i % 4 === 0));
-        settle();
-      });
-    } else if (steep(pos) < 0.08 && placeOf(pos) === '枕頭') settle();
+    if (phase !== 'fog' || sliding || bottom) return;
+    // 很窄的溝，怎麼踩都會跨過頭；跨到第四次就讓他順著溝滑下去
+    const down = slide(pos, over >= 4 ? 6 : undefined);
+    if (!down) return;
+    sliding = true;
+    foot = null;
+    sound.noise({ attack: 0.05, release: 0.4, gain: 0.12, filter: { type: 'bandpass', freq: 2400, to: 500, q: 1 } });
+    sheet.tween(120 + down.length * 16, (k) => (pos = down[Math.round(k * (down.length - 1))]), { ease: ease.inQuad }).then(() => {
+      sliding = false;
+      path.push(...down.filter((_, i) => i % 4 === 0));
+      settle();
+    });
   }
   function settle(): void {
     path.push(pos);
-    bottom = true;
+    [bottom, calm] = [true, 0];
+    // 滑到一半就按了吹散霧，字留給霧散之後寫
+    if (phase !== 'fog') return;
     slopes = D.around(pos);
-    tag = { text: '四面都是上坡。到底了', at: pos };
+    tag = { text: placeOf(pos) === '枕頭' ? '兩邊都是上坡，像一條溝。到底了' : '四面都是上坡。到底了', at: pos };
     sound.thud({ freq: 90, gain: 0.35 });
     test.say('');
-    clearTimeout(later);
-    later = window.setTimeout(lift, still ? 1200 : 1500);
   }
 
   /* ---------------------------------------------- 散霧、起霧 */
@@ -397,6 +462,8 @@ export function mountGradient(stage: HTMLElement): void {
   function lift(): void {
     if (phase !== 'fog') return;
     clearTimeout(later);
+    // 手寫字體載好之後鈕會變寬，看整張臉之前再量一次
+    measure();
     phase = 'lift';
     foot = null;
     tag = null;
@@ -418,12 +485,11 @@ export function mountGradient(stage: HTMLElement): void {
       fog.k = 0;
       Object.assign(cam, aimCam());
       const place = placeOf(pos);
-      tag = bottom ? { text: place ? `你在${place}裡` : '你在這裡', at: pos } : null;
+      tag = bottom ? { text: `你在${inPlace(place)}`, at: pos } : null;
       showMouth = place !== '嘴巴';
       sheet.canvas.setAttribute('aria-label', '霧散了，是一張仰躺著打呼的臉，全部用沿著最陡方向的鉛筆短線畫成');
       if (bottom) {
-        if (place === '嘴巴') document.querySelector('[data-fell]')!.textContent = '算你運氣好，掉進嘴巴，全臉最低的就是這裡。從別的地方出發可不一定。';
-        else if (place) document.querySelector('[data-where]')!.textContent = place === '枕頭' ? '枕頭上' : `${place}裡`;
+        document.querySelector('[data-fell]')!.textContent = fell(place);
         reveal('fog');
       }
       sync();
@@ -433,11 +499,10 @@ export function mountGradient(stage: HTMLElement): void {
 
   function fogIn(): void {
     round++;
-    stopWalk();
-    clearTimeout(later);
+    wipe();
     phase = 'fog';
     pos = STARTS[round % STARTS.length];
-    [seen, path, crowd, count, tag, line, showMouth, bottom, sliding, level] = [[], [], [], [], null, null, false, false, false, 0];
+    [seen, bottom, level, last, over] = [[], false, 0, null, 0];
     clearRing();
     fog.r = 1.45;
     hat.put(pos);
@@ -456,12 +521,9 @@ export function mountGradient(stage: HTMLElement): void {
 
   /* ---------------------------------------------- 地圖上：放手，照規則走 */
 
-  function stopWalk(): void {
-    walking = false;
-  }
   function release(): void {
     if (phase !== 'map') return;
-    showMouth = false;
+    wipe();
     from = pos;
     path = [pos];
     line = { h: height(pos), k: 1, hold: 0.9 };
@@ -495,38 +557,36 @@ export function mountGradient(stage: HTMLElement): void {
     hop = null;
     const rest = steep(pos) <= REST;
     const place: Place = rest ? placeOf(pos) : '';
-    const flat = rest ? FLATS.find((f) => far(f.at, pos) < 0.25) : undefined;
-    // 最後幾步還在上上下下，就是步子太大；一直往下只是還沒走完
-    const tail = path.slice(-12).map(height);
-    const bounce = tail.some((h, i) => i && h > tail[i - 1] + 1e-4);
+    const flat = rest ? flatNear(pos, 0.25) : undefined;
     const text =
-      place === '嘴巴' ? '嘴巴，全臉最低' : place === '枕頭' ? '滾到枕頭上了' : place ? `卡在${place}` : flat ? `${flat.name}是平的，不走了` : bounce ? '跳來跳去，停不下來' : `走了 ${MOST} 步還沒到`;
+      place === '嘴巴' ? '嘴巴，全臉最低' : place === '枕頭' ? '滾到枕頭上了' : place ? `卡在${place}` : { flat: `${flat?.name ?? '這裡'}是平的，不走了`, bounce: '跳來跳去，停不下來', slow: `走了 ${MOST} 步還沒到` }[stuck(path)];
     tag = { text, at: pos };
     if (rest) sound.thud({ freq: place === '嘴巴' ? 70 : 120, gain: 0.3 });
     reveal('rule');
-    judge(place, flat && flat.kind !== 'pit' ? flat.kind : null, bounce && !rest);
+    judge(place, flat);
     hat.put(pos);
   }
 
-  function judge(place: Place, flat: string | null, bounce: boolean): void {
-    if (flat) {
+  /** 第三題做到過了，之後從鼻頭放人只是在玩 */
+  let crossed = false;
+  function judge(place: Place, flat: Flat | undefined): void {
+    if (flat && flat.kind !== 'pit') {
       test.check(1);
       reveal('flat');
-      if (far(from, NOSE) < 0.05) test.say('站在鼻尖正上方，他以為到底了。往下偏一點');
-      return;
     }
     if (far(from, NOSE) > 0.8 || from[1] > NOSE[1] + 0.3) return;
-    if (place === '嘴巴') test.check(2);
-    else if (place === '鼻孔') test.say('掉進鼻孔了。步子大一點，跨過去');
-    else if (place === '眼窩') test.say('往上走掉了。放在鼻尖下面一點');
-    else if (bounce) test.say(eta > 0.2 ? '步子太大，跳過頭了' : '還在鼻孔裡跳。步子再大一點');
+    if (place === '嘴巴') {
+      crossed = true;
+      test.check(2);
+    } else if (!crossed) test.say(verdict(path, eta, inside));
   }
 
   /* ---------------------------------------------- 調步子 */
 
   function slip() {
-    const [w, h] = small() ? [178, 56] : [214, 74];
-    return { x: small() ? sheet.w - margin - w - 10 : sheet.w - margin - w - 22, y: sheet.h - h - (small() ? 5 : 20), w, h };
+    // 小手機：兩顆鈕旁邊剩多少就用多少
+    const [w, h] = small() ? [Math.min(178, stage.clientWidth - tools.x - tools.w - 20), 56] : [214, 74];
+    return { x: stage.clientWidth - margin - w - (small() ? 10 : 22), y: stage.clientHeight - h - (small() ? 5 : 20), w, h };
   }
   const track = () => {
     const { x, w } = slip();
@@ -563,9 +623,6 @@ export function mountGradient(stage: HTMLElement): void {
       later = window.setTimeout(() => {
         reveal('stride');
         pos = from;
-        crowd = [];
-        count = [];
-        tag = null;
         release();
       }, stride.held ? 700 : 60);
     },
@@ -584,10 +641,7 @@ export function mountGradient(stage: HTMLElement): void {
   };
   function scatter(): void {
     sheet.touch();
-    stopWalk();
-    hop = null;
-    clearTimeout(later);
-    [tag, line, showMouth, path, count] = [null, null, false, [], []];
+    wipe();
     const rng = createRng(7 + handful++);
     // 撒在五官附近，太外面的只會滾到枕頭上
     crowd = Array.from({ length: small() ? 130 : 200 }, () => {
@@ -628,12 +682,12 @@ export function mountGradient(stage: HTMLElement): void {
       .map(([pit, n]) => ({ text: `${n} 人`, at: at.get(pit)!, gap: D.heap(n, dot()) }));
     // 兩個鼻孔靠太近，合成一個寫在旁邊
     if (nose) count.push({ text: `鼻孔 ${nose} 人`, at: [1.75, -1.35], gap: 0 });
-    const ends = crowd.map((c) => placeOf(c.path[c.path.length - 1]));
-    const pillow = ends.filter((e) => e === '枕頭').length;
-    const lost = ends.filter((e) => !e).length;
+    const ends = crowd.map((c) => placeOf(c.path[c.path.length - 1]) || stuck(c.path));
+    const n = (what: string) => ends.filter((e) => e === what).length;
+    const pillow = n('枕頭');
     const b = box();
     if (pillow) count.push({ text: `枕頭 ${pillow} 人`, at: [b.x[0] + 1.1, sheet.inv([0, sheet.h - (small() ? 104 : 126)])[1]], gap: 0 });
-    if (lost) count.push({ text: `${lost} 人停不下來`, at: [b.x[1] - 1.2, b.y[1]], gap: 0 });
+    for (const [what, text] of [['flat', '停在平的地方'], ['bounce', '停不下來'], ['slow', '還沒走到']]) if (n(what)) count.push({ text: `${n(what)} 人${text}`, at: [b.x[1], b.y[1]], gap: 0 });
     reveal('crowd');
   }
 
@@ -678,6 +732,7 @@ export function mountGradient(stage: HTMLElement): void {
       line.hold -= dt;
       if (line.hold < 0 && (line.k -= dt * 1.6) <= 0) line = null;
     }
+    if (phase === 'fog' && bottom && (calm += dt) > CALM) lift();
     if (phase === 'fog') {
       const to = aimCam();
       const go = (a: number, b: number, rate: number) => (still ? b : damp(a, b, rate, dt));
@@ -746,6 +801,13 @@ export function mountGradient(stage: HTMLElement): void {
     paper: sheet,
     lift: () => (sheet.touch(), lift()),
     fogIn,
+    /** 霧裡換一個地方站 */
+    stand: (x: number, y: number) => {
+      sheet.touch();
+      pos = [x, y];
+      hat.put(pos);
+      clearRing();
+    },
     scatter,
     step: (x: number, y: number) => (sheet.touch(), step(reachOut([pos[0] + x, pos[1] + y]))),
     ring: () => (sheet.touch(), (filled = true), (slopes = Array.from({ length: D.BINS }, (_, i) => slopeAlong(pos, (i / D.BINS) * TAU)))),
@@ -768,7 +830,7 @@ export function mountGradient(stage: HTMLElement): void {
     },
     get state() {
       const [fx, fy] = grad(pos);
-      return { down: Math.atan2(-fy, -fx), phase, pos, eta, steps: path.length, tag: tag?.text ?? '', count: count.map((c) => c.text), level, filled, fog: fog.k, scale: cam.s };
+      return { down: Math.atan2(-fy, -fx), labels: labels(sheet), hat: D.square(...sheet.px(pos), hatSize(sheet)), panels: [tools, slip()], phase, pos, eta, steps: path.length, tag: tag?.text ?? '', count: count.map((c) => c.text), level, filled, fog: fog.k, scale: cam.s };
     },
   });
 }
