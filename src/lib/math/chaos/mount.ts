@@ -5,6 +5,7 @@ import { onHoldButton } from '../covers/press';
 import { Cloud, FULL, locate, remark, roll, spot, toward, weigh, type Path, type Pt, type Rules, type Weights } from './chaos';
 import { drawRolling, type DieState } from './die';
 import { DEPTH, Dust, SQUARE, TRIANGLE, drawField, type Hop } from './draw';
+import { createRattle, dieLands } from './sounds';
 
 /** 點一下，從骰子離手到紅點落地幾秒 */
 const SLOW = 0.8;
@@ -34,6 +35,7 @@ export function mountChaos() {
   const still = reducedMotion();
   const rng = createRng();
   const dust = new Dust();
+  const rattle = createRattle();
 
   let rules: Rules = { sides: 3, noRepeat: false };
   let corners: Pt[] = TRIANGLE.slice();
@@ -98,6 +100,8 @@ export function mountChaos() {
   }
   function land(): void {
     if (!hop) return;
+    // 連點：骰子還沒停就擲下一次，這一下補在這裡
+    if (own && hop.t < TUMBLE) dieLands(6);
     cloud.step(hop.corner);
     past = { ...hop, k: 1 };
     hop = null;
@@ -166,7 +170,9 @@ export function mountChaos() {
     idle = own && rules.sides === 3 && cloud.count >= SHOWS && !holding && !hop ? idle + dt : 0;
 
     if (hop) {
+      const before = hop.t;
       hop.t = Math.min(hop.t + dt / hop.seconds, 1);
+      if (own && before < TUMBLE && hop.t >= TUMBLE) dieLands(still ? 12 : 1 / hop.seconds, hop.seconds > 0.5);
       hop.k = clamp((hop.t - TUMBLE) / (1 - TUMBLE), 0, 1);
       const left = 1 - clamp(hop.t / TUMBLE, 0, 1);
       die.spin = left * left * 11;
@@ -177,6 +183,7 @@ export function mountChaos() {
       owed += rate * dt;
       many(Math.floor(owed));
       owed %= 1;
+      if (own) rattle(dt, rate);
       if (!still) {
         die.spin += dt * 21;
         die.lift = 0.22 + 0.16 * Math.sin(clock * 23);
@@ -184,7 +191,9 @@ export function mountChaos() {
     } else if (die.spin) {
       // 放手：滾完最後半圈，停在最後擲到的那一面
       die.spin = damp(die.spin % (Math.PI * 2), 0, 9, dt);
+      const before = die.lift;
       die.lift = damp(die.lift, 0, 12, dt);
+      if (own && before >= 0.04 && die.lift < 0.04) dieLands(6);
       if (die.spin < 0.02) die.spin = die.lift = 0;
     }
 
