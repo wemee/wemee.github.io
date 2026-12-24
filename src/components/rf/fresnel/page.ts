@@ -490,8 +490,13 @@ function layout() {
     place(hill, camX(cam, HILL.d), Math.min(height - (docked() && !door.hidden ? 84 : 28), grips.hill.y() + HANG));
     const y = grips.pinch.y();
     place(pinch, camX(cam, PINCH_KM), y);
-    // 上面放不下字（字幕、小地圖）就掛到下面
-    pinch.classList.toggle('is-high', y < (slim && !insetBox.offsetHeight ? 104 : 190));
+    // 上面放不下字（字幕、小地圖）就掛到下面；手機上只是碰到小地圖的話往右讓就好，掛下面會被推上來的山壓到
+    const tight = y < (slim && !insetBox.offsetHeight ? 104 : 190);
+    const beside = tight && slim && y > 104 && bubble.hidden;
+    pinch.classList.toggle('is-beside', beside);
+    pinch.classList.toggle('is-high', tight && !beside);
+    // 捏得很胖的時候，字和山屋那句話搶同一塊地方：先聽他講完
+    pinch.classList.toggle('is-hushed', slim && y < 124 && !bubble.hidden);
   }
   if (!mast.hidden) place(mast, camX(cam, 0) - (slim ? 50 : 64), grips.mast.y());
   if (!bubble.hidden) {
