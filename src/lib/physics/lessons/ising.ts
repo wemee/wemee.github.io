@@ -230,7 +230,7 @@ export class Heating {
 export const SHOWS = [160, 1, 125, 90];
 
 /** 僵住時手指是一塊磁鐵：按住 held 秒之後半徑幾格。可以長到半圈，所以不管按在哪、條有多寬，按住就一定切得斷 */
-export const magnetReach = (held: number, tip = 14) => Math.min(SIDE / 2, tip + held * 26);
+export const magnetReach = (held: number, tip = 14) => Math.min(SIDE / 2, tip + held * 20);
 
 /** 一局急冷：盯著誰贏，和有沒有僵住 */
 export class Quench {
@@ -257,7 +257,7 @@ export class Quench {
     this.streak = tied === this.tied ? this.streak + 1 : 1;
     this.tied = tied;
     // 只切開一條縫會自己黏回去，要斷得夠開才算
-    if (this.locked && !tied && this.streak >= 4) {
+    if (this.locked && !tied && this.streak >= 3) {
       this.locked = false;
       return 'freed';
     }

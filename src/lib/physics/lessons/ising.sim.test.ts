@@ -67,14 +67,14 @@ describe('急冷到 1.5', () => {
       const spot = { x: (seed * 37) % SIDE, y: (seed * 53) % SIDE };
       const side = -m.spins[spot.y * SIDE + spot.x];
       let held = 0;
-      for (news = null; held < 2.5 && news !== 'freed' && news !== 'won'; held += 1 / 30) {
+      for (news = null; held < 3 && news !== 'freed' && news !== 'won'; held += 1 / 30) {
         m.finger({ ...spot, r: magnetReach(held), side });
         m.sweep(10);
         news = quench.watch(10);
       }
       m.finger(null);
       const from = quench.sweeps;
-      const done = news === 'won' || (news === 'freed' && run(3000, 'won'));
+      const done = news === 'won' || (news === 'freed' && run(4500, 'won'));
       cuts.push([+held.toFixed(1), done ? +((quench.sweeps - from) / 300).toFixed(1) : -1]);
       tally.cut += +done;
     }
