@@ -213,6 +213,12 @@ const lora = systems[0];
   .rf-stage > #rf-finish { top: 58px; bottom: auto; }
   #rf-finish canvas { height: 190px; margin-top: -34px; }
   .rf-stage > #rf-finish.is-tucked { top: 40px; }
+  @media (min-width: 860px) and (max-width: 1023px) and (min-aspect-ratio: 601/500) {
+    /* 右上角是「你試過的」那張圖，比無線電寬 */
+    .rf-stage > #rf-finish { right: 312px; }
+    /* 一行放不下一個分句，keep-all 會把句號擠到行首 */
+    #rf-finish .line { word-break: normal; }
+  }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-stage > .rf-map, .rf-stage > #rf-finish { grid-column: 1; }
     .rf-stage > #rf-finish { grid-row: 2; place-self: start stretch; top: 0; margin-top: 40px; }
