@@ -8,7 +8,7 @@ import { BAR, HARMONY, MELODY } from './band';
 import { ARR, DAS, Handling, Thumb, type TouchHost } from './handling';
 import { DIFFICULTY, OPENING_ROWS, Pilot, TetrisMatch, type Difficulty, type Skill } from './match';
 import { legacyBest, legacyMuted, records, soloBest } from './records';
-import { check, CLOSE, review, THINK } from './review';
+import { ahead, check, CLOSE, review, THINK } from './review';
 import { boardFx, drawPoster, fourFor, layoutFor, type Scene } from './poster';
 import { drawProof, proofLayoutFor } from './proof';
 import { INK, POSTER_FROM, SMALLEST } from './ink';
@@ -372,6 +372,20 @@ describe('對帳', () => {
     }
   });
 
+  it('差最多的那一塊當下看不出來時，講得出兩塊後的後果，數字也對', () => {
+    // 這兩局差最多的那一塊，以前只會說「兩塊後就差了」
+    for (const [seed, nth] of [[8, 51], [49, 17]]) {
+      const m = new TetrisMatch({ seed, difficulty: 'oiled', demo: { pace: 50, slip: 0.05, stall: 0, think: { depth: 2 }, hold: true } });
+      while (!m.winner) m.step();
+      const r = review(m.you.history);
+      expect(r.worst + 1).toBe(nth);
+      const { why, decision, its } = r.verdicts[r.worst];
+      const more = ahead(decision, decision.cells, decision.placed).holes - ahead(decision, its.cells, its.type).holes;
+      expect(more).toBeGreaterThan(0);
+      expect(why).toBe(`兩塊後，你會多${more}個洞`);
+    }
+  });
+
   it('單人的機器代打和對帳是同一顆腦袋：六十塊全部放在它想放的地方', () => {
     for (const [cols, rows] of [[10, 20], [14, 15], [6, 30]]) {
       const core = fresh({ cols, rows });
@@ -526,7 +540,7 @@ describe('版面', () => {
     for (const [w, h] of SCREENS) {
       for (const [cols, rows] of SIZES) {
         for (const index of [7, 33, 128]) {
-          for (const why of ['它叫出暫放的長條，一次消四行', '現在看不出來，兩塊後就差了', '它想先把溝旁邊填滿']) {
+          for (const why of ['它叫出暫放的長條，一次消四行', '兩塊後，你會多一條只能等長條的溝', '它想先把溝旁邊填滿']) {
             const l = proofLayoutFor(w, h, cols, rows);
             const { g, printed } = recorder();
             const one = { ...verdict, why };
