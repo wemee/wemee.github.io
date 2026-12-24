@@ -91,6 +91,15 @@ describe('像不像鐘', () => {
     expect(average(RARE, [32])[0].bell).toBeLessThan(0.88);
     for (const hill of [from(() => 1), from((x) => x), from((x) => Math.exp(-x)), from((x) => (x < 2 ? 1 : 0.1)), stroke([0.5, 1], [0.5, 1])]) expect(average(hill, [32])[0].bell).toBeGreaterThan(0.93);
   });
+  it('最難纏的山（一整片高原加一根快看不見的針）也算得出要幾個', () => {
+    const hill = from((x) => (x < 1 ? 1 : 0));
+    strike(hill, [9.9, 0.021], [9.95, 0.021]);
+    const n = needs(hill, 0.97);
+    const [row] = average(hill, [n]);
+    expect(n).toBeLessThanOrEqual(2 ** 16);
+    expect(row.bell).toBeGreaterThanOrEqual(0.97);
+    expect(Math.abs(row.sd / (facts(hill).sd / Math.sqrt(n)) - 1)).toBeLessThan(0.07);
+  });
   it('贏過 32 的山，再往下挖還是會變成鐘', () => {
     const n = needs(RARE, 0.97);
     expect(n).toBeGreaterThan(32);

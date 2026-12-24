@@ -4,7 +4,7 @@
  */
 import { PAPER, PENS, brush, shade, type Pt } from '@/lib/math/paper/pen';
 import type { Plot } from '@/lib/math/paper/plot';
-import { WIDE, cauchy, densityAt, gaussian, type Facts, type Row } from './lln-clt';
+import { WIDE, cauchy, densityAt, gaussian, short, type Facts, type Row } from './lln-clt';
 
 export interface Lay {
   small: boolean;
@@ -163,7 +163,7 @@ export function drawHills(p: Plot, s: Scene): void {
     if (!count) continue;
     const y = lay.base[i];
     const strong = i === n - 1;
-    p.text(small ? String(count) : i ? `${count} 個平均` : '抓 1 個', p.inv([x0 - (small ? 7 : 12), y - size * 0.35]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size: small ? 15 : 18, align: 'right' });
+    p.text(small ? short(count) : i ? `${short(count)} 個平均` : '抓 1 個', p.inv([x0 - (small ? 7 : 12), y - size * 0.35]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size: small ? 15 : 18, align: 'right' });
     if (s.villain) continue;
     const pct = Math.round(s.rows[i].bell * 100);
     p.text(`${small ? '' : '像鐘 '}${pct}%`, p.inv([x1 + (small ? 6 : 12), y - size * 0.35]), { pen: pct >= 95 ? 'red' : 'pencil', size: small ? 15 : 17 });

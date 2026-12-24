@@ -170,6 +170,9 @@ export function needs(hill: Hill, bell: number, most = 2 ** 20): number {
   return most;
 }
 
+/** 1024、26 萬：再長就寫不進紙邊了 */
+export const short = (n: number) => (n < 10000 ? String(n) : `${Math.round(n / 10000)} 萬`);
+
 /** 從山裡抓一個 */
 export function pick(hill: Hill, rng: Rng, mass = facts(hill).mass): number {
   let u = rng.next() * mass;

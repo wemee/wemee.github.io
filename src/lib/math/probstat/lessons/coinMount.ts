@@ -196,6 +196,7 @@ export function mountCoin(): void {
     paper.touch();
     if (walk.length > MORE) {
       old = [...old.slice(-7), walk];
+      layered = '';
       walk = [START];
       heads = true;
       held = 0;

@@ -1,7 +1,7 @@
 /** 第 2 課的主圖：上面亂畫，下面十排一起變。算在 lln-clt.ts，畫在 lln-cltArt.ts */
 import { createRng, debug, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { Plot, createPaper, quiz, reveal, sfx } from '@/lib/math/paper';
-import { UGLY, WIDE, average, blank, facts, needs, pick, pickCauchy, strike, xOf, type Hill, type Row } from './lln-clt';
+import { UGLY, WIDE, average, blank, facts, needs, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
 import { drawHills, drawThread, layRows, type Lay, type Scene, type Thread } from './lln-cltArt';
 
 const DESK = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
@@ -227,6 +227,7 @@ export function mountHills(): void {
     const first = rows[0].bell;
     const last = rows[rows.length - 1].bell;
     const pct = (v: number) => `${Math.round(v * 100)}%`;
+    dig.hidden = last >= HOLD_OUT;
     if (last > 0.95) reveal('draw');
     if (first < UGLY_ENOUGH && last >= BELL_ENOUGH) {
       test.check(0);
@@ -235,7 +236,6 @@ export function mountHills(): void {
     if (last < HOLD_OUT) {
       test.check(1);
       won[1] = true;
-      dig.hidden = false;
       reveal('hold');
       return test.say('');
     }
@@ -320,8 +320,10 @@ export function mountHills(): void {
     threads = [];
     layout();
     sound.thud({ freq: 70, gain: 0.5 });
-    for (const el of document.querySelectorAll('[data-deep]')) el.textContent = String(n);
-    void paper.tween(700, () => {}).then(() => pull(1)).then(() => {
+    for (const el of document.querySelectorAll('[data-deep]')) el.textContent = short(n);
+    // 中途又去畫新的山，就不要再拉了
+    void paper.tween(700, () => {}).then(() => deep && pull(1)).then(() => {
+      if (!deep) return;
       throwOne(true);
       reveal('deep');
     });
