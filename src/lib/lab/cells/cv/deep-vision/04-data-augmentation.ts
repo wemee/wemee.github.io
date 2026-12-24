@@ -187,7 +187,7 @@ export default defineCell({
   invite: '把 `hue=0.00` 往右拖，看紅燈變成什麼。',
   code: `
     train_aug = transforms.Compose([
-        transforms.RandomCrop(32, padding=[[pad]]),  # 補邊再裁
+        transforms.RandomCrop(32, padding=[[pad]]),  # 補邊
         transforms.ColorJitter(.2, .2, .2, hue=[[hue]]),
         [[flip|transforms.RandomHorizontalFlip()]]  # 隨機左右翻
     ])
