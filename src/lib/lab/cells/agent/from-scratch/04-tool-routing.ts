@@ -180,10 +180,10 @@ export default defineCell({
   invite: '把 `calculator` 的說明換成「查詢天氣。」',
   code: `
     REGISTRY = [  # get_current_time 那筆省略
-        {"name": "calculator", "fn": calculator,
-         "description": '[[calc]]'},
-        {"name": "word_count", "fn": word_count,
-         "description": '[[wc]]'},
+    {"name": "calculator", "fn": calculator,
+     "description": '[[calc]]'},
+    {"name": "word_count", "fn": word_count,
+     "description": '[[wc]]'},
     ]
     TOOLS = {t["name"]: t["fn"] for t in REGISTRY}
     lines = [f"- {t['name']}：{t['description']}" for t in registry]

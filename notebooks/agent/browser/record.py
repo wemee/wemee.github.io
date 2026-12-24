@@ -25,15 +25,22 @@ from opencc import OpenCC
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+#: 第 08 課的考生。3B 用 4-bit 版，8 GB 的 Mac 也放得下
+EXAMINEES = {"0.5B": "Qwen/Qwen2.5-0.5B-Instruct", "1.5B": MODEL, "3B": "mlx-community/Qwen2.5-3B-Instruct-4bit"}
 #: 錄音時的時鐘。01、02 以外的課，問時間都是這一刻
 CLOCK = "2026-12-24 14:05:33"
 _cc = OpenCC("s2tw")
+#: 左邊大陸，右邊台灣。整套換用語的 s2twp 會把「參數」改成「引數」、「查看」改成「檢視」，所以只列看得到的這幾個
+WORDS = {"臺": "台", "“": "「", "”": "」", "信息": "資訊", "數據": "資料", "用戶": "使用者", "設備": "裝置", "網絡": "網路", "服務器": "伺服器", "時間設置": "時間設定", "應用程序": "應用程式", "實時": "即時", "通過": "透過"}
 
 
 def tw(value):
-    """模型常寫簡體。轉成繁體給畫面用，其他字不動。"""
+    """模型常寫簡體和大陸用語。轉成台灣的給畫面用，其他字不動。"""
     if isinstance(value, str):
-        return _cc.convert(value).replace("臺", "台").replace("“", "「").replace("”", "」")
+        value = _cc.convert(value)
+        for old, new in WORDS.items():
+            value = value.replace(old, new)
+        return value
     if isinstance(value, dict):
         return {k: tw(v) for k, v in value.items()}
     return [tw(v) for v in value] if isinstance(value, list) else value
@@ -309,9 +316,8 @@ def lesson_8(_):
         ("台灣官方認定的原住民族有幾族？", "官方認定原住民族幾族", "16"),
     ]
     line = {name: next(x for x in nb["REACT_SYSTEM"].splitlines(True) if x.startswith(f"- {name}(")) for name in ("calculator", "retrieve")}
-    models = {"0.5B": "Qwen/Qwen2.5-0.5B-Instruct", "1.5B": MODEL, "3B": "mlx-community/Qwen2.5-3B-Instruct-4bit"}
     runs = {}
-    for m, path in enumerate(models.values()):
+    for m, size in enumerate(SIZES):
         tasks = []
         for search in (1, 0):
             for calc in (1, 0):
@@ -322,7 +328,7 @@ def lesson_8(_):
                     else:
                         system = system.replace(line[name], "")
                 tasks += [{"system": system, "tools": tools, "q": q, "key": f"{m}-{search}-{calc}"} for q, _, _ in exam]
-        for t in loops(Qwen(path), nb, tasks, 5, 200, 20):
+        for t in loops(Qwen(EXAMINEES[size]), nb, tasks, 5, 200, 20):
             steps = []
             for text, got in t["trace"]:
                 if got is None:
@@ -331,14 +337,16 @@ def lesson_8(_):
                 steps.append([name or "", tw(" ".join(map(str, args.values())))[:60] if args else "", tw(got)[:120]])
             answer = t["answer"] and re.sub(r"\s+", " ", tw(t["answer"]))[:90]
             runs.setdefault(t["key"], []).append({"steps": steps, "answer": answer})
-    return {"exam": {"models": list(models), "exam": [{"q": q, "short": s, "truth": t} for q, s, t in exam], "runs": runs}}
+    return {"exam": {"models": SIZES, "exam": [{"q": q, "short": s, "truth": t} for q, s, t in exam], "runs": runs}}
 
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description="錄下 Qwen2.5 的回答")
     args.add_argument("lessons", nargs="*", type=int, default=list(range(1, 9)))
     args.add_argument("--out", type=Path, default=ROOT / "src/lib/lab/agent")
+    args.add_argument("--sizes", nargs="+", choices=EXAMINEES, default=list(EXAMINEES), help="第 08 課考哪幾個大小")
     args = args.parse_args()
+    SIZES = args.sizes
     args.out.mkdir(parents=True, exist_ok=True)
     qwen = Qwen(MODEL) if set(args.lessons) - {8} else None
     for n in args.lessons:

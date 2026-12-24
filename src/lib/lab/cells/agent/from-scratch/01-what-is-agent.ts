@@ -234,7 +234,7 @@ export default defineCell({
   },
   height: 330,
   demo: [{ set: 'temperature', to: 1, ms: 1300, hold: 2200 }],
-  note: '綠色的時間是你電腦上的時鐘。紫色的是 Qwen2.5-1.5B-Instruct 真的說過的話：在 Mac 上每個溫度問了一百次，先錄好再播放，簡體字轉成了繁體。',
+  note: '綠色的時間是你電腦上的時鐘。紫色的是 Qwen2.5-1.5B-Instruct 真的說過的話：在 Mac 上每個溫度問了一百次，先錄好再播放，簡體字和大陸用語換成了台灣的。',
   leaves: '它沒有時鐘。那給它一個，它就會自己去看嗎？',
 
   run(out) {
