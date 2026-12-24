@@ -7,7 +7,7 @@
     uv run notebooks/ml/pytorch/_web_data.py             # 全部重做
     uv run notebooks/ml/pytorch/_web_data.py cnn gpu     # 只做其中幾份
     （cnn = 04 堂、labels = 05 堂、gpu = 06 堂、photos = 07 堂、fashion = 08 堂、
-     previews = 06、07 堂課程卡的圖）
+     previews = 04、06、07 堂課程卡的圖）
 
 資料集下載到旁邊的 data/（不進 repo）。種子固定，但不同版本的 PyTorch 或不同晶片會差一點點，
 重做之後要跟著改 src/lib/lab/cells/ml/pytorch/ 裡寫死的分數，並跑 npx vitest run src/lib/lab。
@@ -217,7 +217,7 @@ def fashion():
 
 
 def previews():
-    """06、07 的課程卡圖。06 的時間讀 06-gpu.ts；07 的兩個分數是 notebook 印出來的"""
+    """04、06、07 的課程卡圖。06 的時間讀 06-gpu.ts；04、07 的分數是 notebook 印出來的"""
     import matplotlib.pyplot as plt
 
     root = HERE.parents[2]
@@ -240,12 +240,18 @@ def previews():
     ax.set_title("Small matrices: CPU wins. Big ones: GPU", fontsize=17, fontweight="bold")
     done(fig, "06-gpu")
 
-    fig, ax = plt.subplots(figsize=(10.24, 6.4))
-    bars = ax.bar(["Transfer learning\n(frozen ResNet)", "From scratch\n(small CNN)"], [0.636, 0.446], color=["tab:green", "tab:gray"])
-    ax.set_ylabel("test accuracy (CIFAR-10, 1500 training images)")
-    ax.bar_label(bars, fmt="%.3f", fontsize=13)
-    ax.set_title("Transfer learning wins on small data", fontsize=17, fontweight="bold")
-    done(fig, "07-transfer-learning")
+    def bars(slug, title, ylabel, names, scores, colors):
+        fig, ax = plt.subplots(figsize=(10.24, 6.4))
+        ax.bar_label(ax.bar(names, scores, color=colors), fmt="%.3f", fontsize=13)
+        ax.set_ylim(0, 1)
+        ax.set_ylabel(ylabel)
+        ax.set_title(title, fontsize=17, fontweight="bold")
+        done(fig, slug)
+
+    bars("04-cnn", "MLP vs CNN on MNIST", "test accuracy (8,000 training images)",
+         ["Fully-connected\n(MLP)", "CNN"], [0.891, 0.943], ["tab:gray", "tab:orange"])  # fmt: skip
+    bars("07-transfer-learning", "Transfer learning wins on small data", "test accuracy (CIFAR-10, 1,500 training images)",
+         ["Transfer learning\n(frozen ResNet)", "From scratch\n(small CNN)"], [0.636, 0.446], ["tab:green", "tab:gray"])  # fmt: skip
 
 
 JOBS = {"cnn": cnn, "labels": labels, "gpu": gpu, "photos": photos, "fashion": fashion, "previews": previews}
