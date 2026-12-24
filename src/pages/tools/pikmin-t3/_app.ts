@@ -200,6 +200,8 @@ const placeLabels: StageOptions['place'] = (placed, plan) => {
 
   const seen = new Set<number>();
   const nextId = live.find((i) => i.left > 0)?.id;
+  // 地上站太多朵，字會擠成一排讀不出來：只留菇，點下去才看是哪一朵
+  const packed = placed.some((p) => p.out && p.label !== 'side' && p.room < 48);
   for (const p of placed) {
     const item = live.find((i) => i.id === p.id);
     if (!item) continue;
@@ -227,6 +229,7 @@ const placeLabels: StageOptions['place'] = (placed, plan) => {
     label.el.classList.toggle('is-out', p.out);
     label.el.classList.toggle('is-under', under);
     label.el.classList.toggle('is-quiet', p.quiet);
+    label.el.classList.toggle('is-tight', packed && p.out && under && p.room < 64);
     label.el.classList.toggle('is-below', p.below);
     label.el.classList.toggle('is-next', p.id === nextId);
     // 一小時以上多兩個字，照大的寫會撞到隔壁

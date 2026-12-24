@@ -78,7 +78,7 @@
 .pk-labels .is-next.is-long .left { font-size: var(--num, 27px); line-height: calc(var(--lead, 31px)); }
 .pk-labels .is-picked .name { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
 .pk-labels .name, .pk-labels .left { transition: opacity .2s; }
-.pk-labels .is-quiet span { opacity: 0; transition: none; }
+.pk-labels .is-quiet span, .pk-labels .is-tight:not(:focus-visible) span { opacity: 0; transition: none; }
 .pk-labels button:focus-visible { outline-color: var(--yellow); outline-offset: 0; }
 .pk-labels .is-below { visibility: hidden; }
 /* 冒出來的和正在頂地面的：字在腳底下 */
@@ -159,7 +159,7 @@
 .pk-kinds [aria-checked='true'] { background: var(--yellow); }
 
 /* ── 截圖 ── */
-.pk-shot-view { height: clamp(150px, 27svh, 260px); overflow-y: auto; overscroll-behavior: contain; background: var(--ink); }
+.pk-shot-view { height: clamp(110px, 40svh - 90px, 260px); overflow-y: auto; overscroll-behavior: contain; background: var(--ink); }
 .pk-shot-view img { width: 100%; }
 .pk-shot p { padding: 8px 16px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums; }
 

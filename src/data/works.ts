@@ -142,7 +142,7 @@ export const works: Work[] = [
   tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '排好一張 4×6 去超商印，比照相館便宜很多。', since: '2026-01', color: '#4a90b8' }),
   tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
   tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '產一批通過檢查碼的假卡號、假身分證字號，拿去測表單。', since: '2026-06', color: '#5b7083' }),
-  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入剩多久，算幾點冒菇。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
+  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '照抄遊戲上的數字，菇就種進土裡。時間到，它自己冒出來喊你。', since: '2026-04', color: '#ffc61a' }),
 ];
 
 const byId = new Map(works.map((w) => [w.id, w]));
