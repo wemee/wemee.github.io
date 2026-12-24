@@ -15,8 +15,8 @@ import { MOVED_ARTICLES } from './src/lib/blog/moved.mjs';
 // （訊號比 301 弱，但至少不會留下死連結）。舊網址已經被索引，也散在部落格文章與
 // 站外連結裡，所以這兩條要長期保留，不要因為「看起來沒人用」就刪掉。
 const MOVED_TO_PHYSICS = {
-  '/math/nbody': '/physics/nbody',
-  '/math/traffic': '/physics/traffic',
+  '/math/nbody': '/physics/nbody/',
+  '/math/traffic': '/physics/traffic/',
 };
 
 /** 舊網址 → 新網址。併掉的文章加在 src/lib/blog/moved.mjs；/html-css-/ 和 /tools/memo/ 是自己有一頁，不在這裡 */

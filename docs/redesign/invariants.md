@@ -319,8 +319,8 @@
 |---|---|---|
 | `/html-css-/` | `/blog/html-css-viewport-units/` | `src/pages/html-css-/index.astro`；iThome 文章外連到這裡 |
 | `/tools/memo/` | `/tools/todo/` | `src/pages/tools/memo/index.astro` |
-| `/math/nbody/` | `/physics/nbody` | `astro.config.mjs:42-54` |
-| `/math/traffic/` | `/physics/traffic` | 同上 |
+| `/math/nbody/` | `/physics/nbody/` | `astro.config.mjs` 的 `MOVED_TO_PHYSICS` |
+| `/math/traffic/` | `/physics/traffic/` | 同上 |
 | 併掉的 10 篇文章 `/blog/…/` | 承接的那一篇 | `src/lib/blog/moved.mjs`，`astro.config.mjs` 讀它；`blog.test.ts` 查目的地在不在、內文還有沒有人連舊網址 |
 
 GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex。理由寫在 `astro.config.mjs:42-45`：舊網址已被索引，也散在站外。
@@ -328,7 +328,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 ### 3.3 尾斜線
 
 - build 輸出 `x/index.html`。正式站實測：不帶斜線會 301 到帶斜線。
-- canonical、留言 key、RSS guid、sitemap 都是帶斜線的形式。站內新連結一律寫帶斜線的，少一次轉址。
+- canonical、留言 key、RSS guid、sitemap 都是帶斜線的形式。站內連結一律寫帶斜線的，少一次轉址；`npm run check:site` 會擋掉沒帶的。
 
 ### 3.4 查詢參數與錨點
 
