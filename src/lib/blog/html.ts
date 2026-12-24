@@ -19,6 +19,9 @@ export interface Size { width: number; height: number }
 /** 圖還沒載入就先佔好位置：read.css 用這兩個數字算出它最後的大小（只寫 width: auto 的話，載入前高度是 0） */
 export const holdPlace = ({ width, height }: Size): string => `--w:${width}px;--r:${(width / height).toFixed(4)}`;
 
+/** 內文的第一張圖。和封面同一張的話，書名頁就不印封面，不然連著看兩次 */
+export const firstImage = (html: string): string | undefined => /<img [^>]*?src="([^"]*)"/.exec(html)?.[1];
+
 export function typeset(html: string, sizeOf: (src: string) => Size | undefined): string {
   return html
     .replace(/<pre class="astro-code[\s\S]*?<\/pre>/g, (pre) => {

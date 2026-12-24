@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { typeset } from './html';
+import { firstImage, typeset } from './html';
 import { workByPath } from '@/data/works';
 import { countWords, minutesOf } from './minutes';
 import { MOVED_ARTICLES } from './moved.mjs';
@@ -203,6 +203,11 @@ describe('內文容器', () => {
     expect(out).toContain('<a class="plate" href="/a.webp"><img src="/a.webp" alt="圖" width="10" height="20"');
     const strip = (s: string) => s.replace(/<div class="code-head"[\s\S]*?<\/div>/g, '').replace(/<[^>]+>/g, '');
     expect(strip(out)).toBe(strip(html));
+  });
+
+  it('找得到內文的第一張圖，拿來和封面比', () => {
+    expect(firstImage(html)).toBe('/a.webp');
+    expect(firstImage('<p>沒有圖</p>')).toBeUndefined();
   });
 
   it('沒標語言的（目錄樹、ASCII 圖）不寫語言', () => {
