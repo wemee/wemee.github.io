@@ -124,13 +124,14 @@
 | `wemee:read:code` | — | `"open"`：長程式碼不要收 | `src/lib/blog/reader.ts`、`src/layouts/ReadLayout.astro` |
 | `wemee:lab:runs` | 1 | `{ n, at: { 課程 id: 編號 } }` | `src/lib/lab/live/runs.ts` |
 | `wemee:rf:trek` | 1 | `{ done, pack }`：電波課走到哪、帶著什麼 | `src/lib/rf/map/trek.ts` |
+| `wemee:id-photo` | 1 | `{ spec, paper, custom: { w, h }, measured }`：上次選的規格和相紙、自訂尺寸（公釐）、每種相紙印出來那把 10 公分的尺量到幾公釐。照片不存 | `src/components/tools/IDPhoto/booth.ts` |
 | `wemee:tools:recent` | — | `{ [工具 id]: 毫秒 }` | `src/lib/tools/recent.ts` |
 
 只活一下子的：sessionStorage `wemee:read:turn`（翻頁方向）、`wemee:tools:handoff`（交接檔案的鑰匙），以及 IndexedDB `wemee-tools-handoff`（交接的檔案，領到就刪，5 分鐘過期）。
 
 ### 1.3 沒有存任何東西的（讀碼）
 
-- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、id-photo、image-lab、test-data、digit-recognition。
+- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、image-lab、test-data、digit-recognition。
 - 沒有 `theme` key（部落格的深色跟著系統），自家程式沒有寫 cookie。
 - `tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
 
@@ -336,6 +337,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - `src/pages` 和 `public` 都不可建立 `/yaya/`、`/fishbanks/`、`/office-smash/`，那是別的 repo 的 GitHub Pages。
 - yaya、fishbanks 是別人的作品，本站不可連過去；office-smash 可以連。
 - 不可搬：`/images/blog/**`（文章圖；文章併掉後沒人引用的已經刪了，`snake-rl-architecture.png` 刻意留著）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
+- `/tools/notepad/sw.js`：記事本離線用的 service worker。裝過的瀏覽器會回同一個網址找更新，搬走或改名，舊的就一直留在他們那裡；它也只能管 `/tools/notepad/` 底下。
 - `notebooks/**`：`src/lib/lab.ts` 產生的 Colab 連結指向 GitHub `main` 分支的 `notebooks/<檔名>`，80 本都不可改名或搬動。
 
 ### 3.6 連結檢查器的限制
@@ -561,10 +563,10 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - 地圖上的 OpenStreetMap 和 CARTO 標示必須保留。
 
 **本地檔案**
-- `/tools/qrcode/jsQR.min.js`（QR Code 工具由 worker 載入）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
-- `/assets/games/player-sprite.png`（phaser-demo）。
-- `public/libs/cropperjs/`：站內沒有任何引用（實際用的是 npm 的 `react-cropper`）。
-- `heic-to`、`utif` 是動態載入（`src/lib/image.ts:43,50`），不要改成靜態 import，會讓頁面變很肥。
+- `/tools/qrcode/jsQR.min.js`（QR Code 工具的 worker 和洞洞板都從 `src/lib/qrcode/load.ts` 載入，載進來會先修幾個原作的錯）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
+- `/assets/games/player-sprite.png` 已移除：Phaser Demo 重做成《現打果汁》後，圖都是程式畫的，全站沒有人再用它。
+- `public/libs/cropperjs/`：站內沒有任何引用（npm 的 `react-cropper`、`cropperjs` 也已經拿掉）。
+- `heic-to`、`utif` 只在碰到 HEIC、TIFF 時才載：圖片處理工廠在 worker 裡（`src/lib/imagelab/engine.ts`、`tiff.ts`），證件照用 `src/lib/image.ts` 的 `decodeFile`。不要讓頁面的主程式直接 import，會變很肥。
 
 **「資料不上傳」的承諾**
 - 寫在工具頁的頁尾（`shell/Foot.astro`）、`ToolLayout` 的承諾、首頁和各工具頁。工具頁唯一的 fetch 是 `src/lib/notepad/clipboard.ts:133`，讀的是圖片本身。翻新不可加入會上傳使用者內容的東西。

@@ -18,6 +18,13 @@ describe('說明', () => {
     for (const part of ['第四顆', '還走在同一條路上', '撐了 38.9 秒', '沒分成兩條路', '沒有兩個走同一條路', '先用我的手', '沒人陪它亂', '十六顆', '月亮貼著行星']) expect(all).toContain(part);
   });
 
+  it('只是甩遠、還會回來的，不說從此就穩了：它後面可能又裂開', () => {
+    const far = lines.filter((line) => line.main.startsWith('甩遠一顆'));
+    expect(far.length).toBeGreaterThan(0);
+    for (const line of far) expect(line.main + line.sub).not.toMatch(/就不亂了|怎麼繞都穩/);
+    expect(lines.some((line) => line.main === '甩掉一顆，就不亂了。' && line.sub.includes('怎麼繞都穩'))).toBe(true);
+  });
+
   it('360 到 412 寬的手機上，每一句都只有一行', () => {
     for (const w of [360, 375, 390, 412]) {
       const { column, main, sub } = phone(w);

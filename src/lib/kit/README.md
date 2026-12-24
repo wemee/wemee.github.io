@@ -197,7 +197,7 @@ button.onclick = async () => {
   const result = await share({ text: '我活了 312 層', url: location.href });
   if (result === 'copied') hint.textContent = '已複製';
 };
-await shareCanvas(canvas, { text: '我活了 312 層', name: 'stairs.png' }); // 不能分享圖片就改下載
+await shareCanvas(canvas, { text: '我活了 312 層', name: 'stairs.png' }); // 手機開分享面板；用滑鼠的、不能分享圖片的直接下載
 ```
 
 一定要在點擊的處理函式裡呼叫。結果是 `cancelled` 時什麼都不要做。

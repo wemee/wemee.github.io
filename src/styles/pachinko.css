@@ -253,7 +253,7 @@
   transform: translateY(5px) rotate(-5deg);
 }
 .pk-paper .no { color: #c4210f; }
-.pk-paper .yes { color: #04161b; background: var(--hot); }
+.pk-paper .draw .yes { color: #04161b; background: var(--hot); }
 .pk-paper .ruler { position: relative; height: 12px; margin: 5px 0 12px; border-bottom: 2px solid #04161b; background: repeating-linear-gradient(90deg, #04161b 0 1px, transparent 1px 5%) 0 100% / 100% 6px no-repeat; }
 .pk-paper .ruler i { position: absolute; left: 0; bottom: 0; height: 12px; background: #e8a800; }
 .pk-paper .ruler b { position: absolute; bottom: -3px; width: 4px; height: 18px; margin-left: -2px; background: #c4210f; }
@@ -368,6 +368,8 @@
   .pk-paper .draw span { font-size: 11px; }
   .pk-paper .draw em { padding: 0 7px; font-size: 19px; border-width: 3px; }
   .pk-paper .ruler { margin: 1px 0 6px; }
+  /* 尺緊貼著上面的大數字，記號往下伸，不戳進數字裡 */
+  .pk-paper .ruler b, .pk-paper[data-sheet] .ruler b[data-hit] { bottom: -5px; height: 14px; }
   .pk-paper h2 { font-size: 16px; }
   .pk-paper h2 span { font-size: 12px; margin-left: 2px; }
   .pk-paper ol { margin-top: 2px; }

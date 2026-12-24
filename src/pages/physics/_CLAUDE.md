@@ -149,7 +149,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 - 這一頁把房間的燈關掉：在頁面裡設 `--ph-room`（牆）與 `--ph-ink`，沒有動 layout。不要直接寫 `.room` 的 `background`：
   和 layout 一樣重，dev 看起來對，build 之後 CSS 順序相反，暗房會變回灰綠牆。**改這頁的外觀一律看 build＋preview。**
 - 紙條講的比較（「剛才全黑的地方」「燈一樣、縫一樣」）要看繩子上有沒有那張，沒打過的、旋鈕轉過的都不能拿來比；`words` 的 `seen` 管這件事。
-- 「三張存成一張圖」在電腦上自己下載，手機才走 `shareCanvas`：Mac 的 Chrome 也有 `navigator.share`，會開系統分享而不存檔。
+- 「三張存成一張圖」走共用的 `shareCanvas`：用手指的裝置開分享面板，用滑鼠的直接下載。
 
 ### tunneling（已重做）
 一道有貓門的鉛牆：電子過去的時候門沒開。物理在 `lessons/tunneling.ts`，舞台在 `lessons/tunneling-stage.ts`。
@@ -195,7 +195,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 ## 待辦與已知取捨
 
 - **`/math/nbody` 與 `/math/traffic` 已於 2026-08-24 搬進 `/physics/`**（頁面與 lib 都搬了：
-  `src/lib/physics/nbody/`、`src/lib/physics/TrafficSimulator.ts`）。舊網址在
+  `src/lib/physics/nbody/`、`src/lib/physics/traffic/`）。舊網址在
   `astro.config.mjs` 的 `MOVED_TO_PHYSICS` 留了轉址，**那兩條要長期保留** —— 舊網址已被索引，
   也散在部落格文章與站外連結裡。Astro 產生的轉址頁同時帶了 `noindex` 與 `canonical`，
   對純靜態主機來說已經是最好的做法；sitemap 用同一份 map 過濾掉它們。
