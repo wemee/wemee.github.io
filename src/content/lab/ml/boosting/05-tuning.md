@@ -14,7 +14,7 @@ tags: [xgboost, hyperparameter, randomized-search, optuna]
 
 你事先不知道哪個旋鈕重要。方格會把次數平均分給每一個旋鈕，隨機抽則是每一次都順便替重要的那個試一個新的值。
 
-隨機也會有手氣差的時候。拖一下 `random_state`，有幾個種子抽出來的九組都在山腳。
+隨機也有手氣差的時候。拖一下 `random_state`：43 個種子裡，亂抽贏了方格 42 次，輸過 1 次。
 
 ## 用 RandomizedSearchCV
 

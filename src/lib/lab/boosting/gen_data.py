@@ -46,7 +46,9 @@ def cancer():
         dm = xgb.DMatrix(train, label=np.zeros(len(train)), nthread=1)
         xgb.train({"tree_method": "hist", "objective": "binary:logistic", "nthread": 1, "base_score": 0.5}, dm, 1)
         indptr, cuts = dm.get_quantile_cut()
-        cuts = [cuts[a:b] for a, b in zip(indptr, indptr[1:])]
+        # 每一欄的第一個值是下界，不是切點，丟掉
+        cuts = [cuts[a + 1 : b] for a, b in zip(indptr, indptr[1:])]
+        assert all(np.diff(c).min() > 0 and c[-1] > train[:, j].max() for j, c in enumerate(cuts))
         out = []
         for Z in parts:
             Z = Z.astype(np.float32)

@@ -57,6 +57,8 @@ function bestSplit(t: Table, rows: Int32Array, G: Float64Array, H: Float64Array,
     let gl = 0;
     let hl = 0;
     for (let b = 0; b < size - 1; b++) {
+      // 空箱子跟前一箱是同一刀，不用再算
+      if (hist[b * 2 + 1] === 0) continue;
       gl += hist[b * 2];
       hl += hist[b * 2 + 1];
       const hr = h - hl;
@@ -157,8 +159,9 @@ export class Follower {
   ) {
     this.margin = new Float64Array(table.n).fill(model.base);
   }
-  catchUp() {
-    for (; this.done < this.model.trees.length; this.done++) {
+  /** 加到第幾棵，不給就是全部 */
+  catchUp(upTo = this.model.trees.length) {
+    for (; this.done < upTo; this.done++) {
       const tree = this.model.trees[this.done];
       for (let i = 0; i < this.table.n; i++) this.margin[i] += this.model.value(tree[leafOf(tree, this.table, i)]);
     }

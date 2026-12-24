@@ -179,7 +179,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
 export default defineCell({
   ask: '兩百棵樹投票，一定比較準嗎？',
-  invite: '點亮 `max_features=None, bootstrap=False`，讓每棵樹看的都一樣。',
+  invite: '點亮那段暗掉的設定，讓每棵樹看的都一樣。',
   code: `
     X, y = load_breast_cancer(return_X_y=True)
     models = {
