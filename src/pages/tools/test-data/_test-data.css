@@ -92,6 +92,8 @@ div.row:nth-last-of-type(1) { border-bottom-width: 3px; }
 .cell s { position: absolute; left: 3px; top: 2px; font: 13px/1 var(--num); color: var(--soft); text-decoration-thickness: 1.5px; }
 .cell:focus, .cell[data-held], .cell[data-ghost] { background: var(--yellow); }
 .cell[data-held] { z-index: 3; box-shadow: 0 0 0 1.5px var(--ink); cursor: grabbing; }
+/* 示範一收，格子裡的字會換掉；讓格子自己接手指，第一下才不會落空 */
+.cell :is(b, s) { pointer-events: none; }
 .cell[data-changed] b, .cell[data-ghost] b { animation: roll .16s ease-out; }
 @keyframes roll { from { transform: translateY(-.55em); opacity: 0; } }
 .ring { position: absolute; z-index: 4; inset: -8px -11px; width: calc(100% + 24px); height: calc(100% + 15px); transform: rotate(-7deg); max-width: none; pointer-events: none; overflow: visible; }

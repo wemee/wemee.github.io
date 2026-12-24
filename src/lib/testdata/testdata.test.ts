@@ -330,6 +330,7 @@ it('貼上來的東西認得出是哪一種', () => {
   expect(sniff('AC01234567')).toBeNull();
   expect(whyNot('AC01234567')).toContain('舊式');
   expect(whyNot('  ')).toContain('空的');
+  expect(whyNot('身分證字號：A123456789 卡號 4242424242424242')).toContain('不只一組');
 });
 
 it('看得出動了哪裡', () => {

@@ -150,13 +150,17 @@ const tidy = (text: string) =>
     .trim()
     .toUpperCase();
 
+/** 一段文字裡每一組認得的號碼 */
+const within = (clean: string) =>
+  (clean.match(/\b[A-Z]?\d(?:[ -]?\d)+\b/g) ?? []).map(recognise).filter((hit) => hit !== null);
+
 /** 貼上來的是哪一種號碼。認不得回 null */
 export function sniff(text: string): { kind: Kind; number: string } | null {
   const clean = tidy(text);
   const whole = recognise(clean);
   if (whole) return whole;
   // 連著旁邊的字一起複製來的，像「統一編號：04595257」。剛好只有一組才算
-  const hits = (clean.match(/\b[A-Z]?\d(?:[ -]?\d)+\b/g) ?? []).map(recognise).filter((hit) => hit !== null);
+  const hits = within(clean);
   return new Set(hits.map((hit) => hit.number)).size === 1 ? hits[0] : null;
 }
 
@@ -165,5 +169,6 @@ export function whyNot(text: string): string {
   const clean = tidy(text);
   if (!clean) return '剪貼簿是空的。先去複製一組，或直接打在這一格。';
   if (/^[A-Z]{2}\d{8}$/.test(clean)) return '這是舊式的居留證號（兩個英文字母），2021 年起換成新的格式了，這裡只驗新的。';
+  if (new Set(within(clean).map((hit) => hit.number)).size > 1) return '這裡面不只一組號碼。一次貼一組，才知道你要驗哪一組。';
   return '看不出是哪一種。身分證字號是 1 個英文字母加 9 個數字，統編 8 碼，卡號 12 到 19 碼。';
 }
