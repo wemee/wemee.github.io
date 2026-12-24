@@ -14,6 +14,8 @@
   min-height: max(var(--stage), 480px);
   /* 用 clip 不用 hidden：hidden 會讓裡面的 sticky 失效 */
   overflow: clip;
+  /* 面板換內容時高度會變，不關掉的話瀏覽器會「幫忙」把整頁捲走 */
+  overflow-anchor: none;
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
 }

@@ -23,7 +23,7 @@
   `pyftsubset NotoSansTC-Black.ttf --text='…' --flavor=woff2 --output-file=public/fonts/noto-black-pikmin.woff2`。
   使用者取的名字一律用系統字。數字是 Lilita One 的子集（`Fat Digits`，只有 0–9 和冒號）。
 - iPhone 的 Safari 沒有 `window.Notification`，舊版直接讀它，一到提醒就整頁停住。讀之前一定要先檢查。
-- 手機的鍵盤是 sticky，裡面不要用 `scrollIntoView`，整頁會跟著被捲走。
+- 手機的鍵盤是 sticky，裡面不要用 `scrollIntoView`，整頁會跟著被捲走；`.pk` 的 `overflow-anchor: none` 也是為了這個。
 - 沒事發生時每 3 幀才畫一次，加新動畫要讓 `busy` 知道（`_stage.ts`）。
 
 網址加 `?debug`，console 有 `__work.skip(秒)` 快轉、`__work.beds`、`__work.takeShots([file])`。
