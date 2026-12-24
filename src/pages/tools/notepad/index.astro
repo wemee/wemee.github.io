@@ -1,11 +1,142 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import NotepadApp from './_NotepadApp';
+/** 快速記事本：一本法律紙。畫面在 _desk.css，行為在 lib/notepad/desk.ts。 */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_desk.css';
+
+const faq = [
+  {
+    q: '筆記存在哪裡？會不會被別人看到？',
+    a: '存在你這台裝置、這個瀏覽器的 IndexedDB 裡，不會上傳，也沒有帳號，所以別人看不到，我也看不到。換一台電腦或換一個瀏覽器，就是另一本空的。',
+  },
+  {
+    q: '什麼情況下筆記會不見？',
+    a: '清除瀏覽器的網站資料、用無痕視窗，或是 iPhone、Mac 的 Safari 超過七天都沒打開過這個網站，都可能被瀏覽器清掉。重要的東西請按「帶走」裡的「整疊存成一個檔」，要用時再丟回這一頁，會原樣放回去。',
+  },
+  {
+    q: '沒有網路也能用嗎？',
+    a: '可以。用這個瀏覽器打開過一次之後，沒有網路也打得開、照樣存。',
+  },
+  {
+    q: '從別的地方複製貼上，格式會怎樣？',
+    a: '粗體、清單、表格會留下，字的顏色、底色和字型會拿掉，才不會貼進來變成看不見的字。從這裡複製出去時，可以在「帶走」裡切換要不要保留格式；兩種都不會帶底色。',
+  },
+  {
+    q: '可以貼圖片嗎？',
+    a: '可以。截圖直接貼上，或把圖檔拖進來，會跟著筆記一起存。只選一張圖複製出去，貼到 Figma、Photoshop 或聊天視窗也是圖。整段網頁複製進來的圖則是連到原本的網站，想留著就改用截圖。',
+  },
+  {
+    q: '揉掉的紙救得回來嗎？',
+    a: '關掉這個分頁之前都可以，揉了幾張都算。按桌角的紙團就會攤平，字一個都不會少。桌角只擺得下五團，更早揉的壓在底下：按「翻出底下幾團」把它們翻上來，或攤平一團，底下的就會補上。分頁關掉，才真的倒掉。',
+  },
+];
 ---
-<BaseLayout currentPage="tools"
+<ToolLayout
+  workId="notepad"
   title="快速記事本 - 秒開、自動儲存、可貼圖"
   description="極速開啟的線上記事本。自動儲存到瀏覽器，支援貼上圖片，完全離線可用。隨開隨記，靈感不流失。"
+  promise="寫的東西不會離開你的瀏覽器。整個工具都在這一頁裡跑，沒有上傳這一步。"
+  faq={faq}
 >
+  <div class="desk" id="desk">
+    <section class="pile" id="pile" aria-label="其他的紙">
+      <div class="seek">
+        <input id="seek" type="search" placeholder="找字" aria-label="在所有的紙裡找字" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+        <button type="button" class="wipe" id="wipe" aria-label="清掉要找的字" hidden></button>
+        <p class="tally" id="tally" role="status"></p>
+      </div>
+      <p class="nohit" id="nohit" role="status" hidden></p>
+      <ol class="slips" id="slips"></ol>
+      <p class="empty">撕下來的紙，<br />會疊在這裡。</p>
+      <button type="button" class="back" id="back">回到紙上</button>
+    </section>
 
-  <NotepadApp client:load />
-</BaseLayout>
+    <section class="pad" id="pad" aria-label="正在寫的這張">
+      <div class="glue">
+        <button type="button" class="next" data-do="tear" aria-keyshortcuts="Alt+N">再來一張</button>
+        <button type="button" data-do="pin" aria-pressed="false">釘住</button>
+        <button type="button" id="take-open" popovertarget="take">帶走</button>
+        <button type="button" data-do="crumple">揉掉</button>
+        <button type="button" class="mute" id="mute" aria-label="靜音">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3.2v1.6M5 17.5c1.8-1.7 1.8-3.6 2-6C7.3 7.6 9 4.8 12 4.8s4.7 2.8 5 6.7c.2 2.4.2 4.3 2 6z" /><path d="M10 20.6c1 .9 3 .9 4 0" /><path class="off-line" d="m3.5 3.5 17 17" />
+          </svg>
+        </button>
+        <p class="word" id="word" role="status" hidden></p>
+      </div>
+
+      <div class="blank" aria-hidden="true"></div>
+      <div class="paper" id="paper">
+        <canvas class="folds" id="folds" aria-hidden="true" hidden></canvas>
+        <div class="head">
+          <time id="when"></time>
+          <span class="state" id="state"></span>
+        </div>
+        <svg class="stud" viewBox="0 0 44 52" width="44" height="52" aria-hidden="true">
+          <path fill="#1c1a2b" fill-opacity=".18" d="M20 33 40 50l2-3-18-18z" />
+          <path fill="#8b90a0" d="m19.4 30 2.6 18 2.6-18z" />
+          <path fill="#a81f12" d="M8 28c0-5 6-8 14-8s14 3 14 8-6 7-14 7-14-2-14-7z" />
+          <path fill="#c92817" d="M13 10h18l2 15H11z" />
+          <ellipse cx="22" cy="10" rx="13" ry="8" fill="#e2321f" />
+          <path fill="#ff7a68" d="M12.5 9c1-3.5 5-5 9-5-3 1.5-5.5 3-6.5 6-1 .8-2.5.5-2.5-1z" />
+        </svg>
+        <div class="ink" id="ink" contenteditable="true" role="textbox" aria-multiline="true" aria-label="筆記內容，自動儲存" spellcheck="false"></div>
+        <div class="pencil" id="pencil" aria-hidden="true" data-pagefind-ignore hidden>
+          <p>打開就寫</p>
+          <p>第一行會自己變大，當標題。</p>
+          <p>截圖直接貼上來。</p>
+          <p>不用存檔。關掉再開，字還在。</p>
+        </div>
+        <p class="drop" id="drop" aria-hidden="true"></p>
+      </div>
+      <noscript><p class="no-js">這本記事本要開 JavaScript 才存得住字。</p></noscript>
+    </section>
+
+    <div class="floor" id="floor" role="group" aria-label="揉掉的紙">
+      <p class="bin">揉掉的<br />丟這裡</p>
+      <p class="hint" id="hint"></p>
+      <button type="button" class="dig" id="dig" data-do="dig" hidden></button>
+    </div>
+
+    <div class="tray">
+      <button type="button" class="peek" id="peek" aria-controls="pile" aria-expanded="false"><strong id="peek-title"></strong><span id="peek-count"></span></button>
+      <button type="button" class="next" data-do="tear">再來一張</button>
+    </div>
+
+    <div class="take" id="take" popover>
+      <button type="button" data-do="copy">複製整張</button>
+      <button type="button" role="switch" data-do="styles" aria-checked="true">複製時保留格式<b></b></button>
+      <button type="button" data-do="txt">這張存成 .txt</button>
+      <button type="button" data-do="html">這張存成 .html<small>圖也在裡面</small></button>
+      <button type="button" data-do="all">整疊存成一個檔<small id="all-count"></small></button>
+      <button type="button" data-do="bring">把檔案放回來<small>.txt、.html、圖片</small></button>
+    </div>
+    <canvas class="fx" id="fx" aria-hidden="true" hidden></canvas>
+  </div>
+
+  <Fragment slot="about">
+    <h2>免登入、免註冊的線上記事本</h2>
+    <p>
+      臨時要記一段話、一串號碼、一張截圖，又不想開一個 App、登入一個帳號的時候用的。打開就是一張紙，寫了就自動儲存，關掉分頁也不會掉字。
+    </p>
+    <ul>
+      <li><strong>秒開</strong>：沒有登入畫面，游標已經在紙上等你。下次打開，會停在你上次寫到的地方。</li>
+      <li><strong>自動儲存</strong>：停手 0.2 秒就存好了，存在這個瀏覽器的 IndexedDB 裡。</li>
+      <li><strong>貼上截圖</strong>：<kbd>Ctrl</kbd>＋<kbd>V</kbd>（Mac 是 <kbd>⌘</kbd>＋<kbd>V</kbd>）直接貼，圖片跟著筆記走。</li>
+      <li><strong>找得到內文</strong>：不只標題，整張紙的字都找得到；空格隔開可以一次找好幾個詞。</li>
+      <li><strong>離線可用</strong>：沒有網路也打得開、存得住。</li>
+      <li><strong>隨時帶走</strong>：一張存成 .txt 或 .html，整疊存成一個檔，丟回來就復原。舊的 Big5 文字檔也讀得懂。</li>
+    </ul>
+    <h2>鍵盤</h2>
+    <p>
+      <kbd>Alt</kbd>＋<kbd>N</kbd> 再來一張。<kbd>Ctrl</kbd>／<kbd>⌘</kbd>＋<kbd>B</kbd>、<kbd>I</kbd>、<kbd>U</kbd> 是粗體、斜體、底線。找字的時候按 <kbd>Enter</kbd> 抽出第一張，<kbd>↑</kbd> <kbd>↓</kbd> 在紙之間移動。按住 <kbd>Ctrl</kbd>／<kbd>⌘</kbd> 點連結會打開。
+    </p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import { openDesk } from '@/lib/notepad/desk';
+
+  openDesk();
+  // 只管這一頁的離線。開發時不要，不然改了程式還看到舊的
+  if (import.meta.env.PROD) import('@/lib/notepad/offline').then((m) => m.keepOffline());
+</script>

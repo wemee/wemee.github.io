@@ -1,163 +1,75 @@
 ---
-title: "從靜態 HTML 遷移到 Astro 框架：踩坑紀錄與心得"
+title: "推上去，什麼都沒發生"
 pubDate: 2026-01-09
-description: "記錄將個人 GitHub Pages 網站從純靜態 HTML 遷移到 Astro 框架的完整過程，包含遇到的問題與解決方案。"
+updatedDate: 2026-12-24
+description: "搬家那晚推了兩次，GitHub Actions 沒有跑，也沒有報錯。同一個網站後來還有一排按鈕，滑過去該變的顏色壞了四個月，一樣沒有半個紅字。"
 author: "wemee (with AI assistant)"
-tags: ["astro", "github-pages", "web-development", "migration"]
+tags: ["astro", "github-pages", "web-development", "migration", "debugging"]
+related: ["/"]
 ---
 
-## 前言
+2026 年 1 月 9 日 21:37，我把搬好家的網站推上 GitHub。Actions 沒有跑。沒有紅色的叉，沒有警告，部署紀錄的最後一筆還是 2025 年 12 月 12 日。21:53 又推了一次，一樣安靜。
 
-今天花了幾個小時，把我的個人網站 [wemee.github.io](https://wemee.github.io) 從純靜態 HTML 遷移到了 Astro 框架。這篇文章記錄了整個過程中遇到的問題和解決方案。
+那天我花了幾個小時，把這個網站從純靜態 HTML 搬到 Astro。搬之前，每一頁都要複製貼上同樣的 `<head>` 和導覽列，改一個 CSS 連結就要改所有檔案。最後擋住我的是自動部署的設定檔。22:31 推上去的[修正](https://github.com/wemee/wemee.github.io/commit/7ea0396ad1df1be91672035436d76e27fcd12642)只改一個字：
 
-## 為什麼要遷移？
-
-原本的網站結構很單純，就是一堆 `.html` 檔案散落在各個資料夾：
-
-```
-├── index.html
-├── math/
-│   ├── gcd.html
-│   ├── lcm.html
-│   └── ...
-├── game/
-│   └── stairs.html
-└── fishbanks/
-    └── ...
+```diff
+ on:
+   push:
+-    branches: [master]
++    branches: [main]
 ```
 
-問題在於：
-- **沒有共用元件**：每個頁面都要複製貼上同樣的 `<head>` 和導覽列
-- **維護困難**：改一個 CSS 連結就要改所有檔案
-- **無法使用現代工具**：沒有 TypeScript、沒有組件化、沒有 hot reload
+20 秒後，部署紀錄多了一筆。我的分支叫 `main`，設定檔寫 `master`，完全是自己的疏忽。
 
-## 遷移過程
+## 它為什麼不說
 
-### 1. 初始化 Astro 專案
+`branches: [master]` 的意思是「有人推 `master` 再叫我」。這個 repo 也真的有一條 `master`，2023 年之後就沒再動過，所以這行設定一點毛病都沒有。我推的是 `main`，不關它的事。
+
+GitHub 其實第一次就讀到了這個檔案。用 API 查，這個 workflow 的建立時間是 21:37:02，就在我推上去的下一秒。它登記好，然後照我寫的，什麼都不做。
+
+它也沒辦法替我擔心。翻新這個網站時，改到一半的東西推在另一條分支上，不管推幾次，部署同樣一次都沒跑，而那是故意的。兩種情況在 GitHub 看來一模一樣。
+
+那晚會安靜得那麼徹底，還跟一個開關有關，翻遍 commit 也看不到：repo 的 Settings → Pages 裡的 Source。搬家前它選的是分支，推了 `main`，GitHub 就自己發佈。要照自己的設定檔部署，得改選 GitHub Actions（[官方步驟](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)）。舊的發佈方式連失敗都會留紀錄，這兩次推送卻一筆也沒有，所以推之前，開關應該已經切過去了。舊的那條路關了，新的這條在等 `master`。
+
+## 壞了四個月的綠色
+
+1 月 17 日，我把[圖片處理](/tools/image-lab/)和證件照的裁切器併成同一個元件，顏色改用參數傳：圖片處理是藍的，證件照是綠的。滑鼠移到比例按鈕上，外框要跟著變色。這條原本整串寫著 `hover:border-accent-blue`，併完變成：
+
+```js
+`border-base-600 text-base-400 hover:${accent.border}`
+```
+
+瀏覽器拿到的 class 名稱是對的，但沒有對應的 CSS。Tailwind 把原始碼當純文字掃，只認得完整寫出來的名稱，[不會替你把字串接起來](https://tailwindcss.com/docs/detecting-classes-in-source-files)。build 照樣成功，外框一直是灰的。
+
+把當時各版的原始碼重新餵給 Tailwind，那條規則在不在，是這樣：
+
+| 版本 | 藍色 | 綠色 |
+|---|---|---|
+| 1/17 合併前 | 有 | 還沒用到 |
+| 1/17 合併後 | 沒有 | 沒有 |
+| 5/21 | 有 | 沒有 |
+| 5/23 改成整串寫死 | 有 | 有 |
+
+5 月 21 日，藍色自己好了，裁切器的程式一行都沒改。是[線性代數](/math/linalg/)新做的換頁按鈕剛好寫了一整串 `hover:border-accent-blue`，Tailwind 掃到，規則就有了。綠色沒有這種運氣，一直壞到兩天後檢查工具頁才被抓到。那是舊版，[現在的證件照](/tools/id-photo/)已經整個重做。
+
+## 讓它叫
+
+這兩次出錯都沒有多出任何東西，等紅字是等不到的。只能反過來問：該有的，在不在？
 
 ```bash
-npm create astro@latest -- ./ --template minimal
+# 推完等幾秒：這個 commit 觸發了什麼？
+# 印出 no runs found 就是沒人理你
+gh run list --commit "$(git rev-parse HEAD)"
+
+# build 完：這個 class 真的產生了嗎？
+# 有就印出 CSS 檔名，什麼都沒印就是沒有
+grep -rlF 'hover\:border-accent-green' dist/_astro/
 ```
 
-建立 `astro.config.mjs`、`package.json`、`tsconfig.json` 等設定檔。
+要問的東西一多，就列成清單。翻新這個網站之前，舊站的 216 個網址先存成一個文字檔，上線前跑 `scripts/check-site.mjs` 一個一個對：
 
-### 2. 建立共用元件
-
-把重複的程式碼抽出來：
-
-- **`src/layouts/BaseLayout.astro`**：共用頁面骨架，包含 Bootstrap CSS/JS
-- **`src/components/Navbar.astro`**：共用導覽列
-
-這樣每個頁面只需要：
-
-```astro
----
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import Navbar from '@/components/Navbar.astro';
----
-<BaseLayout title="頁面標題">
-  <Navbar />
-  <!-- 頁面內容 -->
-</BaseLayout>
+```js
+for (const route of baseline) if (!isFile(path.join(DIST, route))) fail(route, '舊網址不見了');
 ```
 
-### 3. 處理靜態資源
-
-有些檔案不適合轉成 Astro 元件：
-- **第三方函式庫**（如 `jsQR.min.js`）
-- **Web Worker**（如 `prime-worker.js`）
-- **大型獨立專案**（如 `fishbanks/` 整個資料夾）
-
-這些直接放到 `public/` 目錄，Astro 會原封不動複製到輸出。
-
-## 踩過的坑
-
-### 坑 1：`is:inline` 問題
-
-當 `<script>` 標籤引用 `public/` 目錄的檔案時，Astro 會報錯：
-
-```
-<script src="/math/prime/main.js"> references an asset in the "public/" directory. 
-Please add the "is:inline" directive to keep this asset from being bundled.
-```
-
-**解決方案**：加上 `is:inline` 指令，並確保裡面是純 JavaScript（不是 TypeScript）：
-
-```astro
-<script is:inline src="/math/prime/main.js"></script>
-<script is:inline>
-  // 這裡只能用純 JavaScript，不能用 TypeScript 語法
-</script>
-```
-
-### 坑 2：開發模式 vs 預覽模式
-
-- `npm run dev`：開發模式，有 hot reload，但 `public/` 目錄的 `index.html` 不會自動作為目錄預設檔案
-- `npm run preview`：預覽模式，顯示建構後的靜態檔案，行為與生產環境一致
-
-如果訪問 `/fishbanks/` 出現 404，試試改用 `npm run build && npm run preview`。
-
-### 坑 3：GitHub Actions 觸發分支錯誤（最大的坑！）
-
-這是讓我卡最久的問題。
-
-我建立了 `.github/workflows/deploy.yml`，但 push 後 Actions 完全沒有觸發。花了很久才發現：
-
-```yaml
-# 錯誤設定
-on:
-  push:
-    branches: [master]  # ← 問題在這裡！
-
-# 正確設定
-on:
-  push:
-    branches: [main]    # ← 我的分支叫 main，不是 master
-```
-
-**教訓**：永遠先確認分支名稱！
-
-### 坑 4：GitHub Pages Source 設定
-
-即使有了 workflow 檔案，還需要去 GitHub 儲存庫設定：
-
-1. Settings → Pages
-2. Build and deployment → Source
-3. 選擇「**GitHub Actions**」（不是「Deploy from a branch」）
-
-## 遷移成果
-
-現在的網站架構：
-
-```
-src/
-├── layouts/
-│   └── BaseLayout.astro    # 共用 Layout
-├── components/
-│   └── Navbar.astro        # 共用導覽列
-├── pages/
-│   ├── index.astro         # 首頁
-│   ├── math/               # 數學工具
-│   ├── game/               # 遊戲
-│   ├── tools/              # 工具
-│   └── blog/               # 部落格（新增！）
-└── content/
-    └── blog/               # 部落格文章 (Markdown)
-```
-
-**好處**：
-- ✅ 修改導覽列只需要改一個檔案
-- ✅ Hot reload 讓開發體驗大幅提升
-- ✅ TypeScript 支援
-- ✅ Content Collections 讓部落格管理變簡單
-- ✅ 自動建構與部署
-
-## 結語
-
-整體來說，Astro 的遷移過程比預期順利。最大的問題反而是 GitHub Actions 的分支設定錯誤，完全是自己的疏忽。
-
-如果你也有類似的靜態網站想要現代化，Astro 是個很好的選擇。它保留了靜態網站的簡單性，同時提供了現代框架的開發體驗。
-
----
-
-*本文由 AI 協助撰寫，紀錄真實的遷移過程。*
+少一頁就印出是哪一頁，結束碼是 1。連 `dist/` 都沒有的時候，它也算失敗。要是把「沒東西可查」當成「沒有問題」，這支檢查自己就會是第三個例子。

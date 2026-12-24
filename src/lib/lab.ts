@@ -53,4 +53,4 @@ export const lessonFile = (id: string): string => lessonParams(id).lesson;
  * 這幾張翻了會壞：熱圖的明暗會顛倒、照片會變底片。它們留在白紙上。
  */
 const PHOTOS = ['llm/from-scratch/03-self-attention', 'ml/pytorch/08-capstone', 'cv/deep-vision/05-object-detection', 'cv/deep-vision/06-segmentation', 'cv/deep-vision/07-grad-cam'];
-export const onPaper = (id: string): boolean => id.startsWith('python/') || PHOTOS.includes(id);
+export const onPaper = (id: string): boolean => id.startsWith('python/') || id.startsWith('diffusion/') || PHOTOS.includes(id);
