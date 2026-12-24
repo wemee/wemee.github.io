@@ -123,12 +123,12 @@ function envelope(ctx: Ctx, e: { x: number; y: number; w: number; h: number }, v
   if (v.tear > 0.25) {
     ctx.globalAlpha = Math.min(1, (v.tear - 0.25) * 3);
     ctx.textAlign = 'center';
-    ctx.font = `800 ${big ? 46 : 32}px ${SANS}`;
+    ctx.font = `800 ${big ? 44 : 30}px ${SANS}`;
     ctx.fillStyle = INK.red;
-    ctx.fillText(pct(test), e.x + e.w / 2, e.y + e.h / 2 + 2 - (big ? 6 : 4));
+    ctx.fillText(pct(test), e.x + e.w / 2, e.y + (big ? 31 : 21));
     ctx.font = `13px ${SANS}`;
     ctx.fillStyle = INK.dim;
-    ctx.fillText('沒看過的 50 人', e.x + e.w / 2, e.y + e.h - (big ? 12 : 9));
+    ctx.fillText('沒看過的 50 人', e.x + e.w / 2, e.y + (big ? 61 : 43));
     ctx.globalAlpha = 1;
   }
   if (v.tear < 1) {
