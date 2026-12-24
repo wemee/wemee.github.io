@@ -7,13 +7,14 @@
     jupyter nbconvert --clear-output --inplace notebooks/agent/from-scratch/0{5,6,7,8}-*.ipynb
 """
 
-from _agent_shared import INSTALL, KB_SRC, LOAD_SRC
+from _agent_shared import INSTALL, KB_SRC, LOAD_SRC, ONE_STEP_SRC
 from _nbgen import build_notebook, code, md
 
 DIR = "agent/from-scratch"
 
 # L07/L08 共用的精簡工具 + ReAct 執行器（前四課的成果濃縮版），以字串注入。
-EXECUTOR_SRC = '''
+EXECUTOR_SRC = (
+    '''
 from datetime import datetime, timezone, timedelta
 
 
@@ -55,23 +56,34 @@ def parse_action(text):
             args = {}
     return m.group(1), args
 
+'''
+    + ONE_STEP_SRC
+    + '''
 
 def run_react(question, max_steps=5, verbose=False):
     pad = ""
     for _ in range(max_steps):
         msg = [{"role": "system", "content": REACT_SYSTEM},
                {"role": "user", "content": f"問題：{question}\\n\\n{pad}"}]
-        r = chat(msg, max_new_tokens=256).split("Observation")[0].strip()
+        r = one_step(chat(msg, max_new_tokens=256))
         if verbose:
             print(r)
         if "Final Answer:" in r:
             return r.split("Final Answer:")[-1].strip()
         name, args = parse_action(r)
-        obs = "（沒解析到 Action）" if not name else (
-            TOOLS[name](**args) if name in TOOLS else f"沒有 {name} 這支工具")
+        if not name:
+            obs = "（沒解析到 Action）"
+        elif name not in TOOLS:
+            obs = f"沒有 {name} 這支工具"
+        else:
+            try:
+                obs = TOOLS[name](**args)
+            except TypeError as e:      # 參數給錯：把錯誤貼回去，讓它自己改
+                obs = f"參數錯誤：{e}"
         pad += f"{r}\\nObservation: {obs}\\n"
     return "（達到最大步數）"
 '''
+)
 
 
 def lesson_05() -> None:
@@ -200,9 +212,9 @@ print(retrieve("台灣最高的山多高？"))
         md("## 4. 對照：沒 RAG vs 有 RAG"),
         code(
             '''
-q = "玉山主峰的海拔到底是幾公尺？"
+q = "澎湖群島有幾座島？"
 
-# 沒 RAG：模型憑記憶，可能瞎掰
+# 沒 RAG：模型憑記憶回答，記錯了語氣也一樣肯定
 print("【沒 RAG】", chat([{"role": "user", "content": q}]))
 '''
         ),
@@ -211,7 +223,7 @@ print("【沒 RAG】", chat([{"role": "user", "content": q}]))
 # 有 RAG：先檢索，再要求模型根據資料作答並標注出處
 docs = retrieve(q)
 ctx = "\\n".join(f"[{i+1}] {d}" for i, d in enumerate(docs))
-prompt = f"""只根據以下資料回答問題，並標注你用了哪一條（例如 [1]）。
+prompt = f"""只根據以下資料，用一句完整的話回答問題，句尾標注用了哪一條資料，例如「小明今年 10 歲 [2]。」
 若資料中沒有答案，就說不知道。
 
 資料：
@@ -282,7 +294,9 @@ def plan(task):
 print(plan("查現在幾點，並算出再過 90 分鐘是幾點幾分"))
 '''
         ),
-        md("## 3. Orchestrator：逐步交給 executor，再彙整"),
+        md("## 3. Orchestrator：逐步交給 executor，再彙整\n\n"
+            "每次 `run_react()` 都是一段新的對話，executor 看不到別人做過什麼。"
+            "所以要把前面的結果寫進下一步的問題裡；少了這一行，「將結果減去 999」的「結果」就沒有人知道是什麼。"),
         code(
             '''
 def orchestrate(task, verbose=True):
@@ -293,7 +307,10 @@ def orchestrate(task, verbose=True):
             print(f"  {i}. {s}")
     results = []
     for i, s in enumerate(steps, 1):
-        r = run_react(s)
+        ask = s
+        if results:                      # 每一步都是新的對話：前面的結果要自己交過去
+            ask += "\\n前面的結果：\\n" + "\\n".join(results)
+        r = run_react(ask)
         results.append(f"步驟{i}（{s}）→ {r}")
         if verbose:
             print(f"\\n✅ 步驟 {i} 結果：{r}")
@@ -303,7 +320,7 @@ def orchestrate(task, verbose=True):
     return final
 
 
-print("\\n🎯 最終答案：", orchestrate("查現在幾點，並算出『分鐘』數字乘以 60 是多少"))
+print("\\n🎯 最終答案：", orchestrate("先算 128 乘以 46，再減掉 999，最後除以 7"))
 '''
         ),
         md(
@@ -384,25 +401,27 @@ print(run_react("玉山的海拔（公尺）減去台北101 的高度（公尺�
         md(
             "## 4. 選修 sidebar：接軌真實世界（免費 API）\n\n"
             "因為一切都透過 `chat()`，要換更強的模型**只改這一個函式**，agent 其餘程式一行不動。\n\n"
-            "- **Gemini 2.5 Flash**：1,500 req/天、免卡、支援 function calling。\n"
+            "- **Gemini**：有免費額度。每天能用幾次會變，以 "
+            "[AI Studio 的額度頁](https://aistudio.google.com/rate-limit) 為準。\n"
             "- ⚠️ 各自申請自己的 key，用 Colab secrets / 環境變數帶入，**別寫死在 notebook**。"
         ),
         code(
             '''
-# 取消註解即可改用 Gemini（需先 %pip install -q google-generativeai 並設好金鑰）
-# import os, google.generativeai as genai
-# genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-# _g = genai.GenerativeModel("gemini-2.5-flash")
+# 取消註解即可改用 Gemini（需先 %pip install -q google-genai 並設好金鑰）
+# import os
+# from google import genai
+# client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 #
 # def chat(messages, max_new_tokens=512, temperature=0.0):
 #     """同樣的介面：messages 進、文字出。把多輪訊息攤平成一段 prompt。"""
 #     prompt = "\\n".join(f'{m["role"]}: {m["content"]}' for m in messages)
-#     resp = _g.generate_content(
-#         prompt, generation_config={"temperature": temperature,
-#                                    "max_output_tokens": max_new_tokens})
-#     return resp.text.strip()
+#     # 不設輸出上限：會先思考的模型，思考的字也算在上限裡
+#     resp = client.models.generate_content(
+#         model="gemini-flash-latest", contents=prompt,
+#         config={"temperature": temperature})
+#     return (resp.text or "").strip()
 #
-# 換上去後，前面所有 run_react / orchestrate 完全不用改，立刻感覺 tool calling 變穩。
+# 換上去後，前面所有 run_react 完全不用改。
 print("把上面那段取消註解、設好 GEMINI_API_KEY，就能一鍵換模型。")
 '''
         ),

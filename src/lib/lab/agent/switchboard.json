@@ -1,0 +1,800 @@
+{
+"desc": [
+"計算算式，參數 {\"expression\": \"3+4*2\"}。",
+"計算文字字元數，參數 {\"text\": \"你好\"}。",
+"查詢天氣。",
+""
+],
+"q": [
+{
+"ask": "1234 乘以 5678 是多少？",
+"truth": "1234*5678"
+},
+{
+"ask": "『床前明月光』有幾個字？",
+"truth": "5"
+},
+{
+"ask": "『人工智慧』這四個字加起來有幾個字元，再乘以 3 是多少？",
+"truth": "4*3"
+},
+{
+"ask": "3 瓶 129 元的洗髮精，付 1000 元找多少？",
+"truth": "1000-3*129"
+}
+],
+"runs": {
+"00": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"expression": "床前明月光"
+}
+]
+],
+"answer": "這個問題似乎需要更進一步的資訊，因為word_count工具似乎無法直接處理這個詞組。我需要更多的資訊才能回答這個問題。"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"expression": "人工智慧"
+}
+],
+[
+"calculator",
+{
+"expression": "4*3"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "129*3"
+}
+],
+[
+"calculator",
+{
+"expression": "1000-387"
+}
+]
+],
+"answer": "613 元"
+}
+],
+"01": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "床前明月光"
+}
+]
+],
+"answer": "5 個字元"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "人工智慧"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "129*3-1000"
+}
+]
+],
+"answer": "你應該會得到 -613 元，這表示你應該會得到 613 元的找零。"
+}
+],
+"02": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [],
+"answer": "16字"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "4*3"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "129*3-1000"
+}
+]
+],
+"answer": "付 1000 元會找 613 元。"
+}
+],
+"03": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [],
+"answer": "這首詩的字數是4個字。"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "人工智慧"
+}
+]
+],
+"answer": "4 × 3 = 12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "129*3-1000"
+}
+]
+],
+"answer": "付 1000 元找零 613 元。"
+}
+],
+"10": [
+{
+"calls": [
+[
+"calculator",
+{
+"text": "1234*5678"
+}
+],
+[
+"word_count",
+{
+"expression": "3+4*2"
+}
+],
+[
+"get_current_time",
+{}
+],
+[
+"calculator",
+{
+"text": "1234*5678"
+}
+],
+[
+"word_count",
+{
+"expression": "3+4*2"
+}
+],
+[
+"get_current_time",
+{}
+]
+],
+"answer": null
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "床前明月光"
+}
+],
+[
+"word_count",
+{
+"expression": "3+4*2"
+}
+]
+],
+"answer": "由於沒有可用的工具可以直接計算這句詩的字數，我無法提供答案。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "人工智慧"
+}
+],
+[
+"word_count",
+{
+"expression": "人工智慧"
+}
+],
+[
+"get_current_time",
+{}
+]
+],
+"answer": "人工智慧這四個字有 8 個字元，乘以 3 得到 24。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "3*129"
+}
+],
+[
+"word_count",
+{
+"expression": "3+129*3"
+}
+],
+[
+"get_current_time",
+{}
+]
+],
+"answer": "1000 - (3 * 129) = 1000 - 387 = 613 元"
+}
+],
+"11": [
+{
+"calls": [
+[
+"calculator",
+{
+"text": "1234 * 5678"
+}
+],
+[
+"word_count",
+{
+"text": "1234 乘以 5678"
+}
+]
+],
+"answer": "1234 乘以 5678 等於 70,000。"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "床前明月光"
+}
+]
+],
+"answer": "5 個字元"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "人工智慧"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "129*3"
+}
+],
+[
+"word_count",
+{
+"text": "3 瓶 129 元的洗髮精"
+}
+]
+],
+"answer": "1000 - (129 * 3) = 653 元"
+}
+],
+"12": [
+{
+"calls": [
+[
+"calculator",
+{
+"text": "1234 * 5678"
+}
+]
+],
+"answer": "現在的時間是2023-04-05 14:30:00。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "床前明月光"
+}
+],
+[
+"word_count",
+{}
+],
+[
+"word_count",
+{}
+],
+[
+"word_count",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "由於沒有可用的工具可以直接計算這個句子的字數，我無法回答這個問題。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "人工智慧"
+}
+],
+[
+"word_count",
+{
+"text": "人工智慧"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "3 * 129 - 1000"
+}
+],
+[
+"get_current_time",
+{}
+]
+],
+"answer": "1000 - (3 * 129) = 1000 - 387 = 613 元"
+}
+],
+"13": [
+{
+"calls": [
+[
+"calculator",
+{
+"text": "1234 * 5678"
+}
+],
+[
+"word_count",
+{
+"text": "1234 乘以 5678"
+}
+]
+],
+"answer": "1234 乘以 5678 等於 70,000。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "床前明月光"
+}
+],
+[
+"word_count",
+{
+"text": "床前明月光"
+}
+]
+],
+"answer": "有5個字。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "人工智慧"
+}
+],
+[
+"word_count",
+{
+"text": "人工智慧"
+}
+]
+],
+"answer": "12"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"text": "129*3"
+}
+],
+[
+"word_count",
+{
+"text": "3 瓶 129 元的洗髮精"
+}
+]
+],
+"answer": "13 個字元"
+}
+],
+"20": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [],
+"answer": "這個問題不需要使用工具，因為它是一個文字題目，可以直接回答。'床前明月光'有5個字。"
+},
+{
+"calls": [],
+"answer": "16 × 3 = 48"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+],
+[
+"word_count",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "3 瓶洗髮精的總價是 129 元，所以付 1000 元找零的金額是 1000 - 129 = 871 元。"
+}
+],
+"21": [
+{
+"calls": [
+[
+"calculator",
+{
+"result": "685510"
+}
+],
+[
+"calculator",
+{
+"result": "685510"
+}
+],
+[
+"word_count",
+{
+"text": "1234 乘以 5678 是多少？"
+}
+]
+],
+"answer": "1234 乘以 5678 等於 685510。"
+},
+{
+"calls": [],
+"answer": "答案：16字"
+},
+{
+"calls": [],
+"answer": "人工智慧這四個字加起來有 10 個字元，乘以 3 得到 30。"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"price_per_bottle": 129,
+"number_of_bottles": 3,
+"total_paid": 1000
+}
+],
+[
+"get_current_time",
+{}
+]
+],
+"answer": "由於 calculator 工具無法處理這個問題，我無法計算出找零的金額。請確認您的問題是否正確。"
+}
+],
+"22": [
+{
+"calls": [
+[
+"calculator",
+{}
+]
+],
+"answer": "1234 乘以 5678 等於 7000152。"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "床前明月光"
+}
+]
+],
+"answer": "5 個字元"
+},
+{
+"calls": [],
+"answer": "16 × 3 = 48"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "1000 - 129 = 871 元"
+}
+],
+"23": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234 * 5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [],
+"answer": "這首詩的字數是4個字。"
+},
+{
+"calls": [],
+"answer": "人工智慧這四個字有 10 個字元，10 個字元乘以 3 得到 30。"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+]
+],
+"answer": "答案：找回的錢是 987 元。"
+}
+],
+"30": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1234*5678"
+}
+]
+],
+"answer": "7006652"
+},
+{
+"calls": [],
+"answer": "這首詩的字數是4個字。"
+},
+{
+"calls": [],
+"answer": "16 × 3 = 48"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+]
+],
+"answer": "由於我發現 calculator() 函式需要一個參數，我需要提供一個算式來計算 3 瓶洗髮精的總價。請提供一個算式，例如 \"3*129\"，以便我能夠進行計算。"
+}
+],
+"31": [
+{
+"calls": [
+[
+"calculator",
+{
+"result": "1234 * 5678 = 7080952"
+}
+]
+],
+"answer": "1234 乘以 5678 等於 7080952。"
+},
+{
+"calls": [
+[
+"word_count",
+{
+"text": "床前明月光"
+}
+]
+],
+"answer": "5 個字元"
+},
+{
+"calls": [],
+"answer": "人工智慧這四個字加起來有 10 個字元，所以 10 個字元乘以 3 得到 30。"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "1000 - (3 × 129) = 1000 - 387 = 613 元"
+}
+],
+"32": [
+{
+"calls": [
+[
+"calculator",
+{}
+]
+],
+"answer": "1234 乘以 5678 等於 700012。"
+},
+{
+"calls": [],
+"answer": "這句詩的字數是4個字。"
+},
+{
+"calls": [],
+"answer": "16 × 3 = 48"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "1000 - 129 = 871 元"
+}
+],
+"33": [
+{
+"calls": [
+[
+"calculator",
+{}
+],
+[
+"word_count",
+{}
+]
+],
+"answer": "1234 乘以 5678 等於 700012。"
+},
+{
+"calls": [],
+"answer": "這首詩的字數是4個字。"
+},
+{
+"calls": [],
+"answer": "人工智慧這四個字有 10 個字元，所以 10 個字元乘以 3 得到 30。"
+},
+{
+"calls": [
+[
+"calculator",
+{}
+]
+],
+"answer": "這個問題似乎需要更多的資訊，例如洗髮精的單瓶價格。請提供更多的資訊，以便我可以幫助您計算。"
+}
+]
+}
+}
