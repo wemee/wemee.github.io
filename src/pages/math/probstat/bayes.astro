@@ -1,204 +1,113 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="bayes"
-  seoTitle="貝氏定理 · 看資料怎麼修正信念"
-  seoDescription="Beta-Binomial 共軛先驗：拉先驗、加觀測，後驗即時更新。看 Bayes 如何把資料變成新信念。"
+<MathLayout
+  title="貝氏定理：驗出陽性，真的生病的機率是多少？"
+  description="一千個小人站在操場上，驗出陽性的自己走出來排隊。先猜，再一個一個翻開看誰真的病了；再驗一次，機率怎麼更新。"
+  ask="你驗出陽性了。你真的生病的機會有多大？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">你對一枚硬幣的「正面機率 p」原本有看法（先驗）。看到資料後，看法會怎麼更新（後驗）？</p>
+  <div slot="stage" class="stage-tools crowd-tools">
+    <button type="button" id="flags-home" class="math-btn" hidden>旗子插回去</button>
+    <button type="button" id="retest" class="math-btn go" hidden>陽性的再驗一次</button>
+  </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- Canvas -->
-      <div class="lg:col-span-2">
-        <canvas id="bayes-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 65vh; min-height: 480px;"></canvas>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="ps-chip"><span class="dot" style="background: rgba(38,139,210,0.7)"></span>先驗 Prior</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(220,50,47,0.95)"></span>後驗 Posterior</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(244,162,97,0.85)"></span>真值 p（隨機抽樣用）</span>
-        </div>
-      </div>
+  <Note>先講直覺，不要算。拖著黃衣服的你，站到你覺得的地方；直接點尺，他也會走過去。站定就開始驗。</Note>
 
-      <!-- Controls -->
-      <div class="space-y-4">
-        <!-- Prior -->
-        <div class="rounded-lg border border-accent-blue/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-blue/10 border-b border-accent-blue/40 font-bold text-accent-blue text-sm">
-            🪞 先驗 Beta(α, β)
-          </div>
-          <div class="p-3">
-            <div class="flex justify-between text-sm mb-1">
-              <span set:html={tex('\\alpha')} /><span id="alpha-ro" class="text-base-50 font-mono">2.0</span>
-            </div>
-            <input id="alpha-slider" type="range" class="ps-slider" min="0.5" max="20" step="0.1" value="2">
-            <div class="flex justify-between text-sm mb-1 mt-3">
-              <span set:html={tex('\\beta')} /><span id="beta-ro" class="text-base-50 font-mono">2.0</span>
-            </div>
-            <input id="beta-slider" type="range" class="ps-slider" min="0.5" max="20" step="0.1" value="2">
-            <div class="mt-3 grid grid-cols-2 gap-2">
-              <button data-prior="uniform" class="ps-btn">無資訊 (1, 1)</button>
-              <button data-prior="weak-fair" class="ps-btn">弱「公平」(2, 2)</button>
-              <button data-prior="strong-fair" class="ps-btn">強「公平」(20, 20)</button>
-              <button data-prior="biased" class="ps-btn">偏正面 (8, 2)</button>
-            </div>
-          </div>
-        </div>
+  <Note id="swept" hint="把驗出陽性的人一個一個翻開">
+    <p>十個陽性裡，九個是虛驚一場。</p>
+    <p>試劑沒有壞。是沒病的人實在太多：九百九十個人裡只要<b data-part="wronged">冤枉 9%</b>，就有 89 個，把<b data-part="caught">真的病的那 9 個</b>淹掉了。</p>
+  </Note>
 
-        <!-- Add observations -->
-        <div class="rounded-lg border border-accent-yellow/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-yellow/10 border-b border-accent-yellow/40 font-bold text-accent-yellow text-sm">
-            🪙 加觀測
-          </div>
-          <div class="p-3 space-y-2">
-            <div class="grid grid-cols-2 gap-2">
-              <button id="add-h-1" class="ps-btn">+1 正面</button>
-              <button id="add-t-1" class="ps-btn">+1 反面</button>
-              <button id="add-h-5" class="ps-btn">+5 正面</button>
-              <button id="add-t-5" class="ps-btn">+5 反面</button>
-            </div>
-            <hr class="border-base-600">
-            <div class="flex justify-between text-sm">
-              <span class="text-base-300">真值 p</span><span id="truep-ro" class="text-base-50 font-mono">0.70</span>
-            </div>
-            <input id="truep-slider" type="range" class="ps-slider" min="0" max="1" step="0.01" value="0.7">
-            <div class="grid grid-cols-2 gap-2">
-              <button id="sample-10" class="ps-btn">用真值抽 10 次</button>
-              <button id="reset-data" class="ps-btn">↻ 重設觀測</button>
-            </div>
-          </div>
-        </div>
+  <Note id="formula" hint="翻完，公式才會出現">
+    <Formula
+      size="m"
+      tex={String.raw`\p{post}{P(\text{病}\mid\text{陽})}=\frac{\p{caught}{P(\text{陽}\mid\text{病})\,P(\text{病})}}{\begin{gathered}\p{caught}{P(\text{陽}\mid\text{病})\,P(\text{病})}\\+\;\p{wronged}{P(\text{陽}\mid\text{沒病})\,P(\text{沒病})}\end{gathered}}`}
+      parts={{ post: '驗出陽性的人裡，真的病的佔多少', caught: '病了，也驗得出來：紅的那群', wronged: '沒病，卻驗出陽性：藍的那群' }}
+      say="貝氏定理：驗出陽性而真的生病的機率，等於病人驗出陽性的人數，除以全部驗出陽性的人數"
+      idle="紅的，除以紅加藍。就這樣。點公式看是哪一群"
+    />
+  </Note>
 
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 即時統計
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400">觀測 H / T</span><span id="counts-ro" class="ps-readout w-28">0 / 0</span></div>
-            <div class="flex justify-between"><span class="text-base-400">經驗 H 比例</span><span id="rate-ro" class="ps-readout accent-yellow w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">先驗平均</span><span id="prior-mean-ro" class="ps-readout accent-blue w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">後驗平均</span><span id="post-mean-ro" class="ps-readout error w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">後驗 Beta</span><span id="post-params-ro" class="ps-readout accent-magenta w-28">—</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <Challenge goals={['拔旗子，讓陽性的人過半數真的有病', '旗子插回原位，一支都不動，讓機會超過八成']}>
+    人群裡有三支旗子：站在「病」左邊的有病，「漏」左邊的有病但沒驗到，「冤」左邊的沒病卻驗出陽性。
+  </Challenge>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 Bayes 公式在做什麼</h2>
+  <Note id="half" hint="過了一半，再告訴你差在哪">「病人有九成驗得出來」和「驗得出來的有九成是病人」，聽起來像同一句話，其實差了十倍。要讓第二句變大，得少冤枉人，或是只驗本來就可疑的人。</Note>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>Bayes 定理長這樣：</p>
-        <div class="my-4 flex justify-center" set:html={tex(`P(p \\mid \\text{data}) = \\dfrac{P(\\text{data} \\mid p)\\, P(p)}{P(\\text{data})}`, true)} />
+  <Note id="update" hint="連驗三次都陽性，看尺上的紅線怎麼跳">
+    <p>1% → 9% → 50% → 91%。上一次的答案，就是下一次的起點。貝氏定理說的就是這件事：帶著原本的看法，看到新的線索，改一點，再繼續。</p>
+    <p>圖上寫 88%，是因為只剩 8 個人，數人頭就是 7 ÷ 8。人再多一點，就會靠到 91%。</p>
+    <p>前提是每次驗都互不相干。要是你的體質天生就會騙過這支試劑，再驗十次也沒用。</p>
+  </Note>
 
-        <p>左邊是「<strong class="text-base-50">看完資料後，p 的分布</strong>」（後驗）。右邊由三塊組成：</p>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><span set:html={tex('P(p)')} /> · 先驗 — 你對 p 一開始的想法</li>
-          <li><span set:html={tex('P(\\text{data} \\mid p)')} /> · 似然 — 「假設 p 是這個值，看到這筆資料的機率有多大」</li>
-          <li><span set:html={tex('P(\\text{data})')} /> · 邊際 — 把所有 p 加總後平均的似然（在這頁等價於歸一化常數）</li>
-        </ul>
+  <Sheet slot="more" id="tack" margin="right" title="圖釘丟下去，針會朝上嗎？">
+    <Fragment slot="stage">
+      <button type="button" id="toss" aria-label="丟圖釘，按住會一直丟"></button>
+      <button type="button" id="tack-wipe" class="math-btn" hidden aria-label="擦掉重丟"><span>擦掉</span>重丟</button>
+    </Fragment>
+    <Note>沒人知道，所以找了兩百個人來猜，每個人站在自己的答案上。點圖釘丟一次，猜得離譜的人就會改口。按住可以一直丟。</Note>
+    <Note id="leave" hint="丟一次，看誰改口">
+      <p>針朝上的時候，說 70% 的人留下七成，說 10% 的人只留一成。紅線以上的都改口，重新站到剩下的人後面。</p>
+      <p>舊的山，乘上這次的結果，再把兩百個人站滿。這就是貝氏定理，每丟一次做一遍。</p>
+    </Note>
+    <Note id="beta" hint="丟四次以上，公式就寫得出來">
+      <Formula
+        size="m"
+        tex={String.raw`\mathrm{Beta}(1+\p{pa}{a}+\p{h}{H},\;1+\p{pb}{b}+\p{t}{T})`}
+        parts={{ pa: '還沒丟以前，心裡先記的朝上', h: '真的丟出來的朝上', pb: '還沒丟以前，心裡先記的躺著', t: '真的丟出來的躺著' }}
+        say="後驗分布是 Beta 分布，兩個參數分別是一加上心裡記的次數，再加上真的丟出來的次數"
+        idle="整座山只要數正字，不用積分。點公式看是哪一排"
+      />
+    </Note>
+    <Note id="stubborn" hint="拉鉛筆，先在心裡丟十次">鉛筆是你還沒丟以前就有的看法，墨水是真的看到的。對數學來說，兩種正字一樣算一筆。所以心裡丟過二十次的人，真的丟了二十次，也只被說服一半。虛線是沒意見的人會怎麼想。</Note>
+    <Note id="secret" hint="丟滿 40 次，偷看答案">紅色小三角是這顆圖釘真的脾氣：64%。山不一定正好蓋在上面，不過丟得越多，山越窄，也越靠近。固執的人只是走得比較慢。</Note>
+  </Sheet>
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎁 Beta-Binomial 共軛先驗的魔法</h3>
-        <p>當先驗是 <span set:html={tex('\\text{Beta}(\\alpha, \\beta)')} /> 且觀測是 Binomial（H 次正面、T 次反面），後驗剛好也是 Beta：</p>
-        <div class="my-4 flex justify-center" set:html={tex(`\\text{Posterior} = \\text{Beta}(\\alpha + H,\\; \\beta + T)`, true)} />
-        <p>這就是「<strong class="text-base-50">共軛先驗</strong>」(conjugate prior) — 先驗和後驗同一個家族。所以這頁不需要任何積分，後驗永遠是另一條 Beta 曲線，就是把參數加上資料計數而已。</p>
+  <section slot="more" class="prose">
+    <h2>原本的看法，是你自己帶來的</h2>
+    <p>這個一開始的看法叫<strong>先驗</strong>，看完證據以後的叫<strong>後驗</strong>。兩百個人平平站開也是一種先驗：它說 1% 和 50% 一樣常見。世界上沒有完全不帶看法這回事，差別只在有沒有寫出來。</p>
+    <ul>
+      <li>有人說針朝上的機率是一個固定的數，只是我們不知道；有人把「不知道」本身畫成一座山。兩派吵了很久。資料多的時候算出來幾乎一樣，資料少的時候，差的就是鉛筆那幾筆。</li>
+      <li>沒有人站的地方，永遠不會有人。要是一開始就認定某件事絕對不可能，看再多證據也改不了，因為 0 乘什麼都是 0。</li>
+      <li>大家平均猜 <Tex t={String.raw`\alpha/(\alpha+\beta)`} />，山頂卻在 <Tex t={String.raw`(\alpha-1)/(\alpha+\beta-2)`} />，兩個通常不一樣。什麼看法都沒帶的時候，山頂剛好就是丟出來的比例，那正是<a href="/math/probstat/mle/">下一課的最大概似</a>。</li>
+      <li>訓練模型常加的 L2 正則化，換成這裡的話說，就是還沒看資料以前，先相信每個參數都在 0 附近，離得越遠越少見，照鐘形往下掉。</li>
+    </ul>
+    <p>圖釘剛好數正字就好，先驗和後驗都是 Beta，這種湊得剛好的組合叫<strong>共軛先驗</strong>。大多數問題的山沒有公式可以寫，只能派人上去亂走，走過的腳印堆起來就是山，那是<a href="/math/probstat/markov/">馬可夫鏈與 MCMC</a>。</p>
+  </section>
+</MathLayout>
 
-        <p>白話翻譯：<strong class="text-accent-yellow">先驗的 α 可以理解成「幻想中事先看過 α-1 次正面」、β 是「幻想中事先看過 β-1 次反面」</strong>。資料來了之後，把幻想跟真實計數合在一起。</p>
+<style>
+  /* 橫拿的手機：紙再矮也要放得下人群、隊伍和尺，不夠就比畫面高一點 */
+  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
+  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
+  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
+  .crowd-tools { bottom: auto; right: 40px; }
+  :global(.formula.m .formula-tex) { font-size: 16px; }
+  /* 章蓋在人群上，排隊的人和百分比要一直看得到 */
+  :global(#stage .stage-stamp) { bottom: 52%; right: 9%; }
+  @media (max-width: 860px) {
+    .crowd-tools { right: 14px; }
+    :global(#stage .stage-stamp) { right: 47%; }
+    #tack-wipe span { display: none; }
+  }
+  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 8px; bottom: auto; zoom: 0.66; } }
+  /* 圖釘畫在紙上，按鈕只負責被按，位置由程式擺 */
+  #toss { position: absolute; border: 0; border-radius: 14px; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #toss:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  #tack-wipe { position: absolute; z-index: 2; translate: -50% 0; white-space: nowrap; }
+  .go { background: var(--mark); }
+  @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
+</style>
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>點 <strong>無資訊 (1, 1)</strong> 先驗 — 是水平線。加 10 個正面、0 個反面 — 後驗就是 Beta(11, 1)，往右靠。</li>
-          <li>點 <strong>強「公平」(20, 20)</strong>，再加 10 個正面 — 後驗只稍微往右靠。<strong class="text-base-50">強先驗難說服</strong>，但資料量大到一定程度，還是會主宰。</li>
-          <li>把真值 p 拉到 0.8、按 <strong>用真值抽 10 次</strong> 幾次 — 看後驗逐漸往 0.8 靠。觀察「需要多少資料才能蓋過弱 / 強先驗」。</li>
-          <li>點 <strong>偏正面 (8, 2)</strong> 但實際上抽到 5 反 5 正 — 先驗會被資料拉回中間。</li>
-        </ol>
+<script>
+  import { mountCrowd } from '@/lib/math/probstat/lessons/bayesMount';
+  import { mountTack } from '@/lib/math/probstat/lessons/tackMount';
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 為什麼貝氏跟頻率派吵不完</h3>
-        <p>頻率學派說「p 是固定的，只是我不知道是多少」，貝氏說「p 本身就是個機率分布」。這個 <em>哲學</em> 差異導致兩派在估計、信賴區間、檢定上方法不同，但實務上：</p>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li>資料量大時，兩派結果幾乎一樣（LLN + CLT 把先驗壓平）</li>
-          <li>資料量少 / 先驗有意義時（醫療診斷、罕見事件），貝氏優勢大</li>
-          <li>機器學習基本上是貝氏的：L2 正則化 = 對權重的常態先驗，dropout = 變分推論</li>
-        </ul>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 之後會用到</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">最大似然估計</strong>（下一頁）— MLE 等價於「無資訊先驗下的後驗眾數」</li>
-          <li><strong class="text-base-50">MCMC</strong> — 後驗不像 Beta 這麼乾淨時的數值取樣法</li>
-        </ul>
-      </div>
-    </section>
-
-
-  <script>
-    import { BayesScene, type BayesState } from '@/lib/math/probstat/BayesScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
-
-    const PRIORS: Record<string, [number, number]> = {
-      'uniform': [1, 1],
-      'weak-fair': [2, 2],
-      'strong-fair': [20, 20],
-      'biased': [8, 2],
-    };
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const alphaSlider = document.getElementById('alpha-slider') as HTMLInputElement;
-      const betaSlider = document.getElementById('beta-slider') as HTMLInputElement;
-      const truepSlider = document.getElementById('truep-slider') as HTMLInputElement;
-      const alphaRo = document.getElementById('alpha-ro')!;
-      const betaRo = document.getElementById('beta-ro')!;
-      const truepRo = document.getElementById('truep-ro')!;
-      const countsRo = document.getElementById('counts-ro')!;
-      const rateRo = document.getElementById('rate-ro')!;
-      const priorMeanRo = document.getElementById('prior-mean-ro')!;
-      const postMeanRo = document.getElementById('post-mean-ro')!;
-      const postParamsRo = document.getElementById('post-params-ro')!;
-
-      function renderState(s: BayesState) {
-        alphaSlider.value = String(s.priorAlpha);
-        betaSlider.value = String(s.priorBeta);
-        truepSlider.value = String(s.truePValue);
-        alphaRo.textContent = fmt(s.priorAlpha, 1);
-        betaRo.textContent = fmt(s.priorBeta, 1);
-        truepRo.textContent = fmt(s.truePValue, 2);
-        countsRo.textContent = `${s.heads} / ${s.tails}`;
-        rateRo.textContent = Number.isFinite(s.observedRate) ? s.observedRate.toFixed(3) : '—';
-        priorMeanRo.textContent = s.priorMean.toFixed(3);
-        postMeanRo.textContent = s.posteriorMean.toFixed(3);
-        postParamsRo.textContent = `(${fmt(s.posteriorAlpha, 1)}, ${fmt(s.posteriorBeta, 1)})`;
-      }
-
-      const scene = new BayesScene({ canvasId: 'bayes-canvas', onUpdate: renderState });
-
-      alphaSlider.addEventListener('input', () => scene.setPriorAlpha(parseFloat(alphaSlider.value)));
-      betaSlider.addEventListener('input', () => scene.setPriorBeta(parseFloat(betaSlider.value)));
-      truepSlider.addEventListener('input', () => scene.setTrueP(parseFloat(truepSlider.value)));
-
-      document.querySelectorAll<HTMLButtonElement>('[data-prior]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const key = btn.dataset.prior!;
-          const [a, b] = PRIORS[key];
-          scene.setPriorAlpha(a);
-          scene.setPriorBeta(b);
-        });
-      });
-
-      document.getElementById('add-h-1')!.addEventListener('click', () => scene.addHeads(1));
-      document.getElementById('add-t-1')!.addEventListener('click', () => scene.addTails(1));
-      document.getElementById('add-h-5')!.addEventListener('click', () => scene.addHeads(5));
-      document.getElementById('add-t-5')!.addEventListener('click', () => scene.addTails(5));
-      document.getElementById('sample-10')!.addEventListener('click', () => scene.sampleRandom(10));
-      document.getElementById('reset-data')!.addEventListener('click', () => scene.resetData());
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  mountCrowd();
+  mountTack();
+</script>
