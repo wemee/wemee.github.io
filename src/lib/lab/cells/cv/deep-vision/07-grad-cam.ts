@@ -165,7 +165,7 @@ export default defineCell({
 
   run(out) {
     let table: Table | null = null;
-    let target = { cam: new Float32Array(49), prob: [0, 0, 0, 0, 0] };
+    let target: Pick<View, 'cam' | 'prob'> = { cam: new Float32Array(49), prob: [0, 0, 0, 0, 0] };
     const view: View = { photo: null, cam: new Float32Array(49), prob: [0, 0, 0, 0, 0], note: { x: 160, y: 8, lift: 0 }, ask: 0 };
     let held: { x: number; y: number } | null = null;
     const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(460, w * 0.6)] : [215, w * 0.68]), label: '照片、熱區與便利貼' }, (ctx, w, h) => draw(ctx, w, h, view));
