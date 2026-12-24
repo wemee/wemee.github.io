@@ -1,7 +1,7 @@
 /** 第 1 課的主圖：五台機器、一堆東西、簾子。畫法在 distributionsArt.ts，規則在 distributions.ts */
 import { createRng, damp, debug, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx, type Grip, type Pt } from '@/lib/math/paper';
-import { EDGE, FULL, KINDS, MACHINES, makeDrop, makePuzzle, packing, stack, whyNot, type Dials, type Drop, type Kind, type Spot } from './distributions';
+import { EDGE, FULL, KINDS, MACHINES, STOUT, lookalike, makeDrop, makePuzzle, packing, stack, whyNot, type Dials, type Drop, type Kind, type Spot } from './distributions';
 import { airtime, dialsAt, drawBit, drawCurtain, drawIcon, drawMachine, drawPage, flight, gripsOf, type Rig } from './distributionsArt';
 
 interface Actor extends Drop {
@@ -22,6 +22,7 @@ export function mountMachines(): void {
   const rng = createRng();
   const test = quiz();
   const shelf = [...document.querySelectorAll<HTMLButtonElement>('.shelf button')];
+  const slip = document.querySelector<HTMLElement>('#why')!;
   const again = document.querySelector<HTMLButtonElement>('#again')!;
   const draw3 = document.querySelector<HTMLButtonElement>('#curtain')!;
 
@@ -40,6 +41,8 @@ export function mountMachines(): void {
   let curtain = 1;
   let streak = 0;
   let verdict = '';
+  /** 猜錯的時候：你猜的那台，和它該有的形狀 */
+  let instead: { kind: Kind; q: Dials } | null = null;
 
   const paper = createPaper('#stage', {
     grid: 'dots',
@@ -63,7 +66,7 @@ export function mountMachines(): void {
 
   const pack = () => {
     const k = packing(paper.ux, paper.uy);
-    return kind === 'poisson' && !hidden() ? { ...k, across: 0 } : k;
+    return kind === 'poisson' && !hidden() ? { ...k, bead: 0 } : k;
   };
   const hidden = () => mode === 'guess';
 
@@ -186,7 +189,7 @@ export function mountMachines(): void {
       label: i ? '篩子右邊的把手' : '機器上黃色的地方',
       say,
       start: () => (before = q),
-      move: (at) => dial(dialsAt(kind, q, i, at, rig())),
+      move: (at) => dial(dialsAt(kind, q, i, at, rig(), before ?? q)),
       end: () => reveal(`${kind}-drag`),
     }),
   );
@@ -250,7 +253,7 @@ export function mountMachines(): void {
   let last: Kind | undefined;
   async function round(): Promise<void> {
     paper.touch();
-    again.hidden = true;
+    explain('');
     draw3.hidden = true;
     verdict = '';
     mode = 'guess';
@@ -262,7 +265,18 @@ export function mountMachines(): void {
     sound.noise({ attack: 0.05, release: 0.35, gain: 0.1, filter: { type: 'bandpass', freq: 700, to: 1800, q: 0.6 } });
     await paper.tween(reducedMotion() ? 0 : 480 * curtain, (k) => (curtain = Math.min(curtain, 1 - k)));
     pour(puzzle.kind, puzzle.q, streak === 2 ? 40 : FULL);
-    test.say(streak === 2 ? '這次只掉 40 個' : '看出來了就按架上的機器，不用等它掉完');
+    test.say(streak === 2 ? '這次只掉 40 個' : '不用等它掉完');
+  }
+
+  /** 猜錯了：老師的紙條蓋住架子，寫在圖上一定看得到；紙邊的紅筆在手機上會跑到畫面外 */
+  function explain(text: string): void {
+    slip.hidden = !text;
+    document.querySelector<HTMLElement>('.shelf')!.inert = !!text;
+    if (!text) return void (instead = null);
+    const end = text.indexOf('。') + 1;
+    slip.querySelector('b')!.textContent = text.slice(0, end);
+    slip.querySelector('span')!.textContent = text.slice(end);
+    again.focus({ preventScroll: true });
   }
 
   async function answer(guess: Kind): Promise<void> {
@@ -272,18 +286,23 @@ export function mountMachines(): void {
     mode = 'shown';
     arrange();
     marks(guess, kind);
-    verdict = right ? `對！只看了 ${seen} 個` : `是${MACHINES[kind].name}`;
+    verdict = right ? `對！只看了 ${seen} 個` : '';
     if (right) sfx.snap();
     else sound.tone({ freq: 210, to: 140, type: 'triangle', attack: 0.004, release: 0.22, gain: 0.16 });
-    test.say(right ? '' : whyNot(kind, guess));
-    await paper.tween(620, (k) => (curtain = k));
+    test.say('');
     if (!right) {
       streak = 0;
       [0, 1, 2].forEach((i) => test.check(i, false));
-      again.hidden = draw3.hidden = false;
-      draw3.textContent = again.textContent = '再拉上簾子';
-      return;
+      draw3.hidden = false;
+      draw3.textContent = '再拉上簾子';
+      instead = { kind: guess, q: lookalike(guess, { kind, q }) };
+      explain(whyNot(kind, guess));
     }
+    // 紙條上的按鈕馬上就能按：簾子還在開，手快的人已經要再拉上了，那就聽他的
+    await paper.tween(620, (k) => {
+      if (mode !== 'guess') curtain = k;
+    });
+    if (!right || mode !== 'shown') return;
     test.check(streak++);
     if (streak < 3) return void setTimeout(() => mode === 'shown' && round(), 1900);
     test.say('五台機器的脾氣你都認得了。');
@@ -295,7 +314,7 @@ export function mountMachines(): void {
     mode = 'play';
     limit = FULL;
     verdict = '';
-    again.hidden = true;
+    explain('');
     draw3.hidden = false;
     draw3.textContent = '再考一次';
     marks();
@@ -330,6 +349,7 @@ export function mountMachines(): void {
     });
   }
   again.addEventListener('click', () => void round());
+  document.querySelector('#enough')!.addEventListener('click', play);
   draw3.addEventListener('click', () => {
     if (test.passed) test.reset();
     void round();
@@ -343,8 +363,8 @@ export function mountMachines(): void {
     const m = MACHINES[kind];
     const busy = actors.length < limit ? 1 : 0;
     const cell = Math.sqrt(p.ux * p.uy);
-    const { across } = pack();
-    const [w, h] = !m.whole ? [cell, cell] : across ? [(p.ux * 0.97) / across, (p.ux * 0.97) / across] : [p.ux * 0.84, p.uy];
+    const { bead } = pack();
+    const [w, h] = !m.whole ? [cell, cell] : bead ? [p.ux * bead, p.ux * bead] : [p.ux * STOUT, p.uy];
     const look = hidden() ? 'blot' : kind;
     const gx = gate.el.hidden ? PARKED : gate.at[0];
 
@@ -369,7 +389,7 @@ export function mountMachines(): void {
     // 掉到地板下面去的上一堆
     for (const l of leaving) {
       const [x, y] = p.px([l.x, l.y]);
-      drawBit(g, left, { x, y, w: left === 'poisson' ? p.ux * 0.84 : cell, h: left === 'poisson' ? p.uy : cell, look: l.look, waited: l.place });
+      drawBit(g, left, { x, y, w: left === 'poisson' ? p.ux * STOUT : cell, h: left === 'poisson' ? p.uy : cell, look: l.look, waited: l.place });
     }
     for (const a of actors) {
       if (!a.landed || !a.spot) continue;
@@ -377,20 +397,35 @@ export function mountMachines(): void {
       drawBit(g, look, { x, y, w, h, look: a.look, red: a.place <= gx, waited: a.place });
     }
 
-    if (before && mode === 'play') shape(before, 1, true);
-    if (traced > 0 && mode === 'play') shape(q, traced, false);
+    if (before && mode === 'play') shape(kind, before, 1, true);
+    if (traced > 0 && mode === 'play') shape(kind, q, traced, false);
+    if (instead) {
+      const other = MACHINES[instead.kind];
+      shape(instead.kind, instead.q, curtain, true);
+      // 寫在形狀的肩膀上，靠紙邊的話換到另一邊
+      const [mean, sd] = [other.mean(instead.q), other.sd(instead.q)];
+      const flip = mean + sd > EDGE * 0.6;
+      const at = Math.round(mean + (flip ? -1.2 : 1.2) * sd);
+      const size = small() ? 16 : 20;
+      const [x, y] = p.px([at, FULL * other.f(at, instead.q)]);
+      const words = `${other.name}會長這樣`;
+      const wide = words.length * size;
+      const [least, most] = [p.px([-0.9, 0])[0], p.px([EDGE + 0.9, 0])[0] - wide];
+      p.text(words, p.inv([Math.min(Math.max(flip ? x - 8 - wide : x + 8, least), most), y - size]), { size, alpha: curtain });
+    }
     floor(gx);
-    if (verdict) p.text(verdict, p.inv([p.px([10, 0])[0], r.bottom + (small() ? 42 : 36)]), { pen: 'red', size: small() ? 26 : 34, align: 'center' });
+    // 寫在比較空的那一邊，東西還在掉
+    if (verdict) p.text(verdict, p.inv([p.px([m.mean(q) < 10 ? 14 : 6, 0])[0], r.bottom + (small() ? 42 : 36)]), { pen: 'red', size: small() ? 26 : 34, align: 'center' });
   }
 
   /** 理論上的形狀：連續的是一條線，整數的是一截一截 */
-  function shape(dials: Dials, k: number, ghost: boolean): void {
+  function shape(kind: Kind, dials: Dials, k: number, ghost: boolean): void {
     const m = MACHINES[kind];
     const o = ghost ? ({ pen: 'pencil', width: 2.4, grain: false, alpha: 0.7 } as const) : ({ pen: 'red', width: 3.2, part: 'f' } as const);
     const tall = (x: number) => FULL * m.f(x, dials);
     if (m.whole) {
       const to = Math.min(kind === 'binomial' ? dials.n : EDGE, EDGE);
-      for (let i = 0; i <= to * k; i++) if (tall(i) > 0.25) paper.line([i - 0.42, tall(i)], [i + 0.42, tall(i)], { ...o, seed: i + 1, taper: 0 });
+      for (let i = 0; i <= to * k; i++) if (tall(i) > 0.25) paper.line([i - 0.4, tall(i)], [i + 0.4, tall(i)], { ...o, seed: i + 1, taper: 0 });
     } else if (kind === 'uniform') {
       const { a, b } = dials;
       const top = tall((a + b) / 2);
@@ -398,7 +433,7 @@ export function mountMachines(): void {
       if (k === 1) pts.push([b, 0]);
       pts.forEach((pt, i) => i && paper.line(pts[i - 1], pt, { ...o, seed: i, taper: 0 }));
     } else {
-      const [lo, hi] = kind === 'normal' ? [dials.mu - 4 * dials.sigma, dials.mu + 4 * dials.sigma] : [0, EDGE + 0.9];
+      const [lo, hi] = kind === 'normal' ? [Math.max(dials.mu - 4 * dials.sigma, -0.9), dials.mu + 4 * dials.sigma] : [0, EDGE + 0.9];
       paper.curve(tall, { ...o, from: lo, to: lo + (hi - lo) * k, seed: 3 });
     }
     if (ghost || k < 1) return;
@@ -454,7 +489,8 @@ export function mountMachines(): void {
     g.restore();
     const c: Pt[] = [[-112, -39], [112, -45], [112, 39], [-112, 45]].map(([dx, dy]) => [x + dx * s, y + dy * s]);
     c.forEach((v, i) => paper.ink([v, c[(i + 1) % 4]], { width: 2.2, seed: 90 + i, taper: 0 }));
-    paper.text('這是誰掉的？', paper.inv([x, y]), { pen: 'red', size: 34 * s, align: 'center', rotate: -0.03, halo: false });
+    paper.text('這是誰掉的？', paper.inv([x, y - 12 * s]), { pen: 'red', size: 33 * s, align: 'center', rotate: -0.03, halo: false });
+    paper.text(limit < FULL ? `只掉 ${limit} 個給你看` : '按下面的機器回答', paper.inv([x, y + 20 * s]), { size: Math.max(17 * s, 13), align: 'center', rotate: -0.03, halo: false });
   }
 
   /* -------------------------------------------- 開場 */

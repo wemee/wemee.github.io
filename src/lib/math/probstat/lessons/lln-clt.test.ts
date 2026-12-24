@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
-import { BINS, CAUCHY, UGLY, WIDE, average, blank, cauchy, densityAt, facts, needs, pick, pickCauchy, strike, toss, xOf, type Hill } from './lln-clt';
+import { BINS, CAUCHY, UGLY, WIDE, average, blank, BEAT, cauchy, densityAt, ending, facts, needs, percent, pick, pickCauchy, strike, toss, worlds, xOf, type Hill } from './lln-clt';
 
 const NS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 const from = (f: (x: number) => number): Hill => Float64Array.from({ length: BINS }, (_, i) => Math.max(f(xOf(i)), 0));
@@ -91,6 +91,18 @@ describe('像不像鐘', () => {
     expect(average(RARE, [32])[0].bell).toBeLessThan(0.88);
     for (const hill of [from(() => 1), from((x) => x), from((x) => Math.exp(-x)), from((x) => (x < 2 ? 1 : 0.1)), stroke([0.5, 1], [0.5, 1])]) expect(average(hill, [32])[0].bell).toBeGreaterThan(0.93);
   });
+  it('紙上寫的 % 和挑戰的門檻是同一個數字：差一點點的時候不會打架', () => {
+    const last = (tall: number) => {
+      const hill = stroke([0.6, 1], [0.6, 1]);
+      strike(hill, [9.4, tall], [9.4, tall]);
+      return average(hill, [32])[0].bell;
+    };
+    // 驗收時抓到的那兩根柱子：四捨五入會寫 98%，紅筆卻說不夠
+    const close = Array.from({ length: 8 }, (_, i) => last(0.34 + i * 0.01)).filter((b) => b >= 0.975 && b < 0.98);
+    expect(close.length).toBeGreaterThan(0);
+    for (const b of close) expect(percent(b)).toBe(97);
+    expect([0.3999, 0.4, 0.8999, 0.9, 0.9799, 0.98, 1].map(percent)).toEqual([39, 40, 89, 90, 97, 98, 100]);
+  });
   it('最難纏的山（一整片高原加一根快看不見的針）也算得出要幾個', () => {
     const hill = from((x) => (x < 1 ? 1 : 0));
     strike(hill, [9.9, 0.021], [9.95, 0.021]);
@@ -145,4 +157,31 @@ it('銅板不會補回來：差距平均停在原地、越晃越大，比例卻�
   expect(Math.abs(sd / Math.sqrt(1000) - 1)).toBeLessThan(0.07);
   // 1010 個裡正面的比例，九成五落在 0.5 上下 4 個百分點內
   expect(ends.filter((d) => Math.abs(d / 1010 / 2) < 0.04).length / ends.length).toBeGreaterThan(0.95);
+});
+
+it('一萬個平行時空：平均停在 10，每一條照樣亂走', () => {
+  const rng = createRng(9);
+  for (let i = 0; i < 4; i++) {
+    const { lines, middle } = worlds(rng, 10000, 1000, 10, 400);
+    expect(lines.length).toBe(400);
+    expect(middle.length).toBe(1000 / BEAT + 1);
+    expect(middle[0]).toBe(10);
+    // 從頭到尾，不是只有終點
+    for (const v of middle) expect(Math.abs(v - 10)).toBeLessThan(1.2);
+    const ends = lines.map((l) => l[l.length - 1]);
+    const sd = Math.sqrt(ends.reduce((a, v) => a + (v - 10) ** 2, 0) / ends.length);
+    expect(Math.abs(sd / Math.sqrt(1000) - 1)).toBeLessThan(0.15);
+  }
+});
+
+it('丟滿之後說的話看結果：跌破 0 的時候不會說那十個還在', () => {
+  for (const end of [-40, -10, 0]) {
+    expect(ending(end)).toMatch(/亂走/);
+    expect(ending(end)).toMatch(/平行時空/);
+    expect(ending(end)).not.toMatch(/多/);
+  }
+  expect(ending(-40)).toMatch(/少 40 個/);
+  expect(ending(4)).toMatch(/只多 4 個/);
+  expect(ending(10)).toMatch(/還是多 10 個/);
+  expect(ending(52)).toMatch(/變成多 52 個/);
 });

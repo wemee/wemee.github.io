@@ -4,7 +4,7 @@
  */
 import { PAPER, PENS, brush, shade, type Pt } from '@/lib/math/paper/pen';
 import type { Plot } from '@/lib/math/paper/plot';
-import { WIDE, cauchy, densityAt, gaussian, short, type Facts, type Row } from './lln-clt';
+import { WIDE, cauchy, densityAt, gaussian, percent, short, type Facts, type Row } from './lln-clt';
 
 export interface Lay {
   small: boolean;
@@ -166,7 +166,7 @@ export function drawHills(p: Plot, s: Scene): void {
     const strong = i === n - 1;
     p.text(small ? short(count) : i ? `${short(count)} 個平均` : '抓 1 個', p.inv([x0 - (small ? 7 : 12), y - size * 0.35]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size: small ? 15 : 17, align: 'right' });
     if (s.villain) continue;
-    const pct = Math.round(s.rows[i].bell * 100);
+    const pct = percent(s.rows[i].bell);
     p.text(`${small ? '' : '像鐘 '}${pct}%`, p.inv([x1 + (small ? 6 : 12), y - size * 0.35]), { pen: pct >= 95 ? 'red' : 'pencil', size: small ? 15 : 17 });
   }
 }
@@ -213,6 +213,12 @@ function curve(pts: readonly Pt[]): Pt[] {
 /** 一串真的抓出來的平均，從山上一排一排往下走 */
 export function drawThread(p: Plot, s: Scene, t: Thread): void {
   const { lay, rows } = s;
+  // 拉直之後，上面幾排會甩到很遠，不要畫到兩邊的數字上。柯西就是要看他飛出去
+  p.g.save();
+  p.g.beginPath();
+  if (s.villain) p.g.rect(0, 0, p.w, p.h);
+  else p.g.rect(lay.x0 - 5, 0, lay.x1 - lay.x0 + 10, p.h);
+  p.g.clip();
   const whole = Math.min(Math.floor(t.step), rows.length - 1);
   const pts: Pt[] = [];
   for (let i = 0; i <= whole; i++) pts.push([place(s, rows[i].n, t.at[i]), lay.base[i]]);
@@ -225,7 +231,6 @@ export function drawThread(p: Plot, s: Scene, t: Thread): void {
   const o = { pen: 'red' as const, width: fresh ? 2.6 : 1.5, alpha: fresh ? 1 : t.ink };
   if (pts.length > 1) brush(p.g, pts, 'red', { ...o, seed: 5, wobble: 0.3, taper: 0 });
   const r = (lay.small ? 3 : 4) * (fresh ? 1 : 0.6);
-  p.g.save();
   p.g.globalAlpha *= o.alpha;
   p.g.fillStyle = PENS.red.color;
   pts.forEach(([x, y], i) => {

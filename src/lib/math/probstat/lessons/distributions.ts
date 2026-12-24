@@ -157,27 +157,21 @@ export interface Spot {
 export interface Packing {
   /** 連續的：一格多寬（刻度）。一格一粒，高就是 1 / cell，面積才會是 1 */
   cell: number;
-  /** 整數的：珠子一排幾顆，下一排少一顆、卡在縫裡；0 是像紙一樣一張一張疊 */
-  across: number;
+  /** 整數的：珠子的直徑（刻度）。兩顆一排、上面一顆卡在縫裡；0 是像紙一樣一張一張疊 */
+  bead: number;
 }
+
+/** 整數的一疊最胖佔一格的多少。剩下的一定要空著：「中間有縫」是認出它的唯一線索 */
+export const STOUT = 0.66;
 
 /** 讓一粒看起來是正方形、珠子剛好挨著，和螢幕大小無關 */
 export function packing(ux: number, uy: number): Packing {
-  const cell = Math.sqrt(uy / ux);
-  let across = 2;
-  let best = Infinity;
-  for (let m = 2; m <= 6; m++) {
-    const wide = (ux * 0.97) / m;
-    const rise = ((2 * m - 1) / 2) * uy;
-    // 珠子卡在縫裡，兩排的距離是直徑的 0.87
-    const off = Math.abs(Math.log(rise / (wide * 0.87)));
-    if (off < best) [best, across] = [off, m];
-  }
-  return { cell, across };
+  // 三顆佔兩排，所以一排高 1.5。卡在縫裡剛好碰到是直徑的 0.87，擠緊一點那一疊才不會太瘦
+  return { cell: Math.sqrt(uy / ux), bead: Math.min((1.5 * uy) / ux / 0.78, STOUT / 2) };
 }
 
 /** 照順序一粒一粒往上疊。跑出紙外的給 null */
-export function stack(places: readonly number[], whole: boolean, { cell, across }: Packing): (Spot | null)[] {
+export function stack(places: readonly number[], whole: boolean, { cell, bead }: Packing): (Spot | null)[] {
   const high = new Map<number, number>();
   return places.map((x) => {
     const column = whole ? x : Math.floor(x / cell);
@@ -186,13 +180,10 @@ export function stack(places: readonly number[], whole: boolean, { cell, across 
     const c = high.get(column) ?? 0;
     high.set(column, c + 1);
     if (!whole) return { x: at, y: (c + 0.5) / cell };
-    if (!across) return { x: at, y: c + 0.5 };
-    const pair = 2 * across - 1;
-    const i = c % pair;
-    const upper = i >= across;
-    const row = 2 * Math.floor(c / pair) + (upper ? 1 : 0);
-    const slot = upper ? i - across - (across - 2) / 2 : i - (across - 1) / 2;
-    return { x: at + (slot * 0.97) / across, y: ((row + 0.5) * pair) / 2 };
+    if (!bead) return { x: at, y: c + 0.5 };
+    const i = c % 3;
+    const row = 2 * Math.floor(c / 3) + (i === 2 ? 1 : 0);
+    return { x: at + [-0.5, 0.5, 0][i] * bead, y: (row + 0.5) * 1.5 };
   });
 }
 
@@ -243,6 +234,23 @@ export function whyNot(truth: Kind, guess: Kind): string {
   return THE_OTHER(truth) + (why[`${truth}<${guess}`] ?? '');
 }
 
+/**
+ * 猜錯的時候疊上去對照：如果真的是你猜的那台，這一堆應該長什麼樣。
+ * 中心和胖瘦盡量跟地上那堆一樣，剩下的差別就是形狀；釘板用今天往右歪的那一塊。
+ */
+export function lookalike(guess: Kind, { kind, q }: Puzzle): Dials {
+  const [mean, sd] = [MACHINES[kind].mean(q), MACHINES[kind].sd(q)];
+  const same: Record<Kind, Dials> = {
+    normal: { mu: mean, sigma: sd },
+    binomial: { n: 10, p: 0.8 },
+    poisson: { lambda: mean },
+    // 再密就高到機器裡面去了
+    exponential: { gap: Math.max(mean, 3) },
+    uniform: { a: Math.max(mean - Math.sqrt(3) * sd, 0), b: mean + Math.sqrt(3) * sd },
+  };
+  return same[guess];
+}
+
 /* ------------------------------------------------ 第二幕：站牌 */
 
 /**
@@ -260,4 +268,28 @@ export function buses(rng: Rng, span: number, gap: number, even = false): number
 export function arrive(schedule: readonly number[], at: number): { wait: number; gap: number; bus: number } {
   const bus = schedule.findIndex((t) => t >= at);
   return { wait: schedule[bus] - at, gap: schedule[bus] - schedule[bus - 1], bus };
+}
+
+/** 叫一萬個人來：看幾天、一天幾個人 */
+export const DAYS = 1000;
+export const EACH = 10;
+
+export interface Visit {
+  at: number;
+  wait: number;
+  gap: number;
+}
+
+/**
+ * 一天，和那天走到站牌的人。同一天的人踩的是同一批空檔，運氣會綁在一起，
+ * 所以要很多天、一天少少幾個人，平均才會真的停在 10（有測試）。
+ */
+export function visit(rng: Rng, span: number, gap: number, even = false): { day: number[]; people: Visit[] } {
+  const day = buses(rng, span, gap, even);
+  const people = Array.from({ length: EACH }, () => {
+    const at = rng.range(0, span);
+    const { wait, gap: hole } = arrive(day, at);
+    return { at, wait, gap: hole };
+  });
+  return { day, people };
 }

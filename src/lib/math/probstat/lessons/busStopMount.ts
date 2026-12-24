@@ -1,7 +1,7 @@
-/** 第 1 課第二幕：馬路就是時間。踩一腳，看你要等多久；叫一百個人來，看他們都踩進哪裡 */
+/** 第 1 課第二幕：馬路就是時間。踩一腳，看你要等多久；叫一萬個人來，看平均停在哪 */
 import { createRng, damp, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { PENS, createPaper, num, reveal, sfx, type Pt } from '@/lib/math/paper';
-import { arrive, buses } from './distributions';
+import { DAYS, EACH, arrive, buses, visit } from './distributions';
 import { busAt, face } from './distributionsArt';
 
 const GAP = 10;
@@ -25,6 +25,8 @@ export function mountBusStop(): void {
   /** 最近踩的那一腳，紅線要畫給它看 */
   let me: Person | null = null;
   let line = 0;
+  /** 叫人來的時候看了幾天 */
+  let days = 0;
   const tally = { random: { n: 0, sum: 0, gap: 0 }, even: { n: 0, sum: 0, gap: 0 } };
   const gapNote = document.querySelector('[data-gap]')!;
   const shown = { random: 0, even: 0 };
@@ -47,7 +49,11 @@ export function mountBusStop(): void {
     const top = small ? 48 : 78;
     const foot = small ? 128 : 178;
     const gap = (paper.h - top - foot) / (rows - 0.45);
-    return { small, rows, per, x0, x1, top, gap, foot, span: rows * per, ux: (x1 - x0) / per, s: small ? 0.42 : 0.5 };
+    const s = small ? 0.42 : 0.5;
+    const r = small ? 6 : 7.5;
+    // 排隊的人往下站，站到下一排的公車頂之前為止
+    const queue = Math.max(Math.floor((gap - 58 * s - 20 - r) / (r * 2.05)), 0);
+    return { small, rows, per, x0, x1, top, gap, foot, span: rows * per, ux: (x1 - x0) / per, s, r, queue };
   };
   type Lay = ReturnType<typeof lay>;
   const spot = (l: Lay, minute: number): Pt => {
@@ -61,32 +67,54 @@ export function mountBusStop(): void {
     day = buses(rng, span, GAP, even);
     people = [];
     me = null;
+    days = 0;
   }
 
-  function come(at: number, quiet = false): void {
-    const { wait, gap } = arrive(day, at);
+  /** 讓一個人站到路上 */
+  function stand({ at, wait, gap }: { at: number; wait: number; gap: number }, k: number): Person {
     // 站在一起的往下排隊
     const l = lay();
     const near = 13 / l.ux;
     const ahead = people.filter((o) => Math.abs(o.at - at) < near && Math.floor(o.at / l.per) === Math.floor(at / l.per)).length;
-    const row = Math.min(ahead, l.small ? 3 : 5);
-    const who: Person = { at, wait, gap, k: reducedMotion() ? 1 : 0, row };
+    const who: Person = { at, wait, gap, k, row: Math.min(ahead, l.queue) };
     people.push(who);
+    return who;
+  }
+
+  function count({ wait, gap }: { wait: number; gap: number }): void {
     const sum = even ? tally.even : tally.random;
     sum.n++;
     sum.sum += wait;
     sum.gap += gap;
-    if (!quiet) {
-      me = who;
-      line = reducedMotion() ? 1 : 0;
-      sfx.tap();
-    }
+  }
+
+  /** 踩一腳 */
+  function come(at: number): void {
+    const visitor = { at, ...arrive(day, at) };
+    count(visitor);
+    me = stand(visitor, reducedMotion() ? 1 : 0);
+    line = me.k;
+    sfx.tap();
     run();
-    if (tally.random.n >= 10) {
-      gapNote.textContent = num(tally.random.gap / tally.random.n, 1);
-      reveal('ten');
-    }
-    if (even && tally.even.n >= 10) reveal('even');
+  }
+
+  /** 往後翻幾天，每天來幾個人，只畫最後一天 */
+  function flip(many: number): void {
+    const l = lay();
+    let last!: ReturnType<typeof visit>;
+    for (let i = 0; i < many; i++) (last = visit(rng, l.span, GAP, even)).people.forEach(count);
+    const seen = days + many;
+    fresh();
+    days = seen;
+    day = last.day;
+    for (const p of last.people) stand(p, 1);
+    run();
+  }
+
+  /** 人夠多了，平均才停得住，這時候說 10 分鐘才不會打自己的臉 */
+  function settled(): void {
+    gapNote.textContent = num(tally.random.gap / Math.max(tally.random.n, 1), 1);
+    reveal(even ? 'even' : 'ten');
   }
 
   let running = false;
@@ -139,16 +167,23 @@ export function mountBusStop(): void {
   let crowd = 0;
   button('#stop-crowd').addEventListener('click', () => {
     paper.touch();
-    fresh();
     clearInterval(crowd);
-    // 只看一天運氣差很多，連看十天，每天 100 個人
-    let left = 1000;
+    fresh();
+    if (reducedMotion()) {
+      flip(DAYS);
+      return settled();
+    }
+    // 前幾天一天一天看，紅點亂跳；後來一次翻好幾十天，紅點就不動了
     crowd = window.setInterval(() => {
-      if (left < 1000 && left % 100 === 0) fresh();
-      for (let i = 0; i < 20; i++, left--) come(rng.range(0, span), true);
-      sound.tone({ freq: 420 + (100 - (left % 100)) * 3, type: 'triangle', release: 0.04, gain: 0.05, id: 'crowd', gap: 40 });
-      if (left <= 0) clearInterval(crowd);
-    }, 45);
+      const many = Math.min(Math.max(Math.round(days * 0.32), 1), DAYS - days);
+      flip(many);
+      const { n, sum } = even ? tally.even : tally.random;
+      // 音高是目前的平均：亂跳，然後停在同一個音
+      sound.tone({ freq: 260 * 2 ** (sum / n / 10), type: 'triangle', release: 0.07, gain: 0.08 });
+      if (days < DAYS) return;
+      clearInterval(crowd);
+      settled();
+    }, 120);
   });
   const swap = button('#stop-even');
   swap.addEventListener('click', () => {
@@ -195,7 +230,8 @@ export function mountBusStop(): void {
       busAt(g, x + nose * l.s, y, l.s, 0, me && Math.abs(me.at + me.wait - at) < 1e-6 ? '#ffc61a' : '#fbfcfe');
       p.ink([[x, y], [x, y - 40 * l.s]], { width: 2, seed: 5, taper: 0 });
     }
-    const r = l.small ? 6 : 7.5;
+    if (days && !me) p.text(`第 ${days} 天，一天來 ${EACH} 個人`, p.inv([l.x0, l.small ? 14 : 22]), { pen: 'pencil', size: l.small ? 15 : 18 });
+    const { r } = l;
     for (const who of people) {
       const [x, y] = spot(l, who.at);
       const k = ease.outBack(who.k);

@@ -1,15 +1,15 @@
 /** 第 2 課的主圖：上面亂畫，下面十排一起變。算在 lln-clt.ts，畫在 lln-cltArt.ts */
 import { createRng, debug, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { Plot, createPaper, quiz, reveal, sfx } from '@/lib/math/paper';
-import { UGLY, WIDE, average, blank, facts, needs, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
+import { UGLY, WIDE, average, blank, facts, needs, percent, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
 import { drawHills, drawThread, layRows, type Lay, type Scene, type Thread } from './lln-cltArt';
 
 const DESK = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 const PHONE = [1, 2, 3, 4, 6, 8, 12, 16, 32];
-/** 畫得夠醜／贏過 32 的門檻，lln-clt.test.ts 證明都做得到 */
-export const UGLY_ENOUGH = 0.4;
-export const BELL_ENOUGH = 0.98;
-export const HOLD_OUT = 0.9;
+/** 畫得夠醜／贏過 32 的門檻（%），lln-clt.test.ts 證明都做得到 */
+export const UGLY_ENOUGH = 40;
+export const BELL_ENOUGH = 98;
+export const HOLD_OUT = 90;
 
 export function mountHills(): void {
   const rng = createRng();
@@ -224,11 +224,10 @@ export function mountHills(): void {
 
   function judge(): void {
     if (rows.length < 2 || villain || deep) return;
-    const first = rows[0].bell;
-    const last = rows[rows.length - 1].bell;
-    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    const first = percent(rows[0].bell);
+    const last = percent(rows[rows.length - 1].bell);
     dig.hidden = last >= HOLD_OUT;
-    if (last > 0.95) reveal('draw');
+    if (last >= 95) reveal('draw');
     if (first < UGLY_ENOUGH && last >= BELL_ENOUGH) {
       test.check(0);
       won[0] = true;
@@ -240,9 +239,9 @@ export function mountHills(): void {
       return test.say('');
     }
     if (test.passed) return;
-    if (!won[0]) return test.say(first >= UGLY_ENOUGH ? `第 1 排就有 ${pct(first)} 像鐘了，再醜一點` : `夠醜了，可是第 32 排才 ${pct(last)}，兩邊再平均一點`);
+    if (!won[0]) return test.say(first >= UGLY_ENOUGH ? `第 1 排就有 ${first}% 像鐘了，再醜一點` : `夠醜了，可是第 32 排才 ${last}%，兩邊再平均一點`);
     tries++;
-    test.say(tries < 3 ? `第 32 排還是 ${pct(last)} 像鐘，它贏` : `還是 ${pct(last)}。想想看：什麼東西很少出現，一出現就把平均拖走？`);
+    test.say(tries < 3 ? `第 32 排還是 ${last}% 像鐘，它贏` : `還是 ${last}%。想想看：什麼東西很少出現，一出現就把平均拖走？`);
   }
   const won = [false, false];
 

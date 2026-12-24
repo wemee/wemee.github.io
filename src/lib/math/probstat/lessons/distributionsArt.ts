@@ -188,15 +188,17 @@ export function gripsOf(kind: Kind, q: Dials, rig: Rig): Pt[] {
   return [at(q.a, sieveY(rig)), at(q.b, sieveY(rig))];
 }
 
-/** 抓點被拉到 at 時，參數變成多少 */
-export function dialsAt(kind: Kind, q: Dials, i: number, [x, y]: Pt, rig: Rig): Dials {
+/** 抓點被拉到 at 時，參數變成多少。from 是抓起來那一刻的參數 */
+export function dialsAt(kind: Kind, q: Dials, i: number, [x, y]: Pt, rig: Rig, from = q): Dials {
   const { p, s } = rig;
   const py = p.px([0, y])[1];
   const m = MACHINES[kind];
   if (kind === 'normal') return m.keep({ mu: x, sigma: 1.2 + 2.4 * ((rig.bottom - py) / (rig.bottom - handTop(rig))) });
   if (kind === 'binomial') {
     const n = m.keep({ n: (py - 12 * s - boardTop(rig)) / rowGap(rig), p: 0.5 }).n;
-    const lean = x / n;
+    // 出口的左右位置是 n × p。直接拿 x 除以 n，只往下拉也會把釘子拉歪；所以只看左右移了多少，手抖的那一點不算
+    const moved = x - from.n * from.p;
+    const lean = from.p + (Math.sign(moved) * Math.max(Math.abs(moved) - 0.5, 0)) / n;
     return m.keep({ n, p: Math.abs(lean - 0.5) < 0.025 ? 0.5 : lean });
   }
   if (kind === 'poisson') {
@@ -424,15 +426,12 @@ function board(rig: Rig, q: Dials, t: number): void {
   brush(g, [[exit - 15 * s, end + 2 * s], [exit - 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 4, taper: 0 });
   brush(g, [[exit + 15 * s, end + 2 * s], [exit + 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 5, taper: 0 });
   const size = 15 + 6 * s;
-  // 手機沒地方寫在旁邊，寫在三角形上面兩個角：往左的寫左邊，往右的寫右邊
+  // 三角形上窄下寬：手機沒地方寫在旁邊，就全部寫在右上角
   const small = s < 0.8;
   const side = small ? p.px([EDGE + 0.4, 0])[0] : cx + half + 26 * s;
   const y = small ? top + 58 * s : end - size * 2.9;
   const align = small ? 'right' : 'left';
-  p.text(`n = ${q.n} 排`, p.inv([side, y]), { part: 'c', size, align });
-  p.text(`往右 p = ${num(q.p)}`, p.inv([side, y + size * 1.45]), { part: 'p', size, align });
-  if (small) p.text(`往左 ${num(1 - q.p)}`, p.inv([p.px([-0.9, 0])[0], y]), { part: 'q', size });
-  else p.text(`往左 ${num(1 - q.p)}`, p.inv([side, y + size * 2.9]), { part: 'q', size });
+  [['c', `n = ${q.n} 排`], ['p', `往右 p = ${num(q.p)}`], ['q', `往左 ${num(1 - q.p)}`]].forEach(([part, words], i) => p.text(words, p.inv([side, y + size * 1.4 * i]), { part, size, align }));
 }
 
 function pupil(rig: Rig, q: Dials, t: number, busy: number): void {
@@ -611,10 +610,18 @@ function sieve(rig: Rig, q: Dials, t: number, busy: number): void {
   }
   brush(g, [[a, down], [b, down]], 'ink', { width: 3.4 * s, seed: 74, taper: 0, dash: [7, 5] });
   const size = 15 + 7 * s;
-  // 拉到最邊邊的時候，字往裡面讓，不要跑出紙外
+  // 拉到最邊邊的時候，字往裡面讓，不要跑出紙外；篩子很窄的時候，沒貼邊的那個讓開
   const wide = size * 4.1;
-  p.text(`a = ${num(q.a, 1)}`, p.inv([Math.max(a + 4, p.px([-0.9, 0])[0] - 8 + wide), up]), { part: 'a', size, dy: -16 * s - 4, align: 'right' });
-  p.text(`b = ${num(q.b, 1)}`, p.inv([Math.min(b - 4, p.px([EDGE + 0.9, 0])[0] + 4 - wide), up]), { part: 'b', size, dy: -16 * s - 4 });
+  const [least, most] = [p.px([-0.9, 0])[0] - 8, Math.min(p.px([EDGE + 0.9, 0])[0] + 4, p.w - 5)];
+  let endA = Math.max(a + 4, least + wide);
+  let startB = Math.min(b - 4, most - wide);
+  const crowded = endA + size * 0.7 - startB;
+  if (crowded > 0) {
+    if (startB - size * 0.7 - wide >= least) endA -= crowded;
+    else startB += crowded;
+  }
+  p.text(`a = ${num(q.a, 1)}`, p.inv([endA, up]), { part: 'a', size, dy: -16 * s - 4, align: 'right' });
+  p.text(`b = ${num(q.b, 1)}`, p.inv([startB, up]), { part: 'b', size, dy: -16 * s - 4 });
 }
 
 /* ------------------------------------------------ 架上的小圖 */

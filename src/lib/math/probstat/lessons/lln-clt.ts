@@ -157,6 +157,12 @@ function finish(row: Omit<Row, 'peak' | 'bell'>, mean: number): Row {
   return { ...row, peak, bell: Math.min(bell, 1) };
 }
 
+/**
+ * 像鐘幾 %，紙上寫的和挑戰判定用的都是這一個整數。無條件捨去：
+ * 四捨五入的話，97.6% 會寫成 98%，紅筆卻說還不到 98%。
+ */
+export const percent = (bell: number): number => Math.floor(bell * 100);
+
 export function densityAt(row: Row, x: number): number {
   const i = (x - row.lo) / row.step;
   const k = Math.floor(i);
@@ -211,6 +217,43 @@ export const UGLY: Hill[] = [
 /** 一路丟下去的「正面比反面多幾個」，從 ahead 開始 */
 export function toss(rng: Rng, ahead: number): number {
   return ahead + (rng.next() < 0.5 ? 1 : -1);
+}
+
+/** 每 5 次記一個點，畫得夠細了 */
+export const BEAT = 5;
+/** 5 個銅板的 32 種結果，各是多幾個正面 */
+const FIVE = Array.from({ length: 32 }, (_, bits) => [0, 1, 2, 3, 4].reduce((s, k) => s + ((bits >> k) & 1 ? 1 : -1), 0));
+
+/**
+ * 很多個平行時空，都從 ahead 開始丟 steps 次。只留前 keep 條來畫，平均是全部的。
+ * 一條的終點晃 √1000 ≈ 32 個，一千條平均還會晃 1 個，那就會看到「平均多 7 個」；一萬條才停得住（有測試）。
+ */
+export function worlds(rng: Rng, many: number, steps: number, ahead: number, keep: number): { lines: Int16Array[]; middle: Float64Array } {
+  const dots = steps / BEAT;
+  const middle = new Float64Array(dots + 1);
+  const lines: Int16Array[] = [];
+  for (let w = 0; w < many; w++) {
+    const line = w < keep ? new Int16Array(dots + 1) : null;
+    if (line) lines.push(line);
+    let at = ahead;
+    let bits = 0;
+    for (let i = 0; i <= dots; i++) {
+      middle[i] += at;
+      if (line) line[i] = at;
+      // 一個亂數有 32 個 0 和 1，夠丟 6 組
+      if (i % 6 === 0) bits = Math.floor(rng.next() * 2 ** 32);
+      at += FIVE[bits & 31];
+      bits >>>= 5;
+    }
+  }
+  return { lines, middle: middle.map((v) => v / many) };
+}
+
+/** 丟滿之後看停在哪再說話：一條線會停在哪全看運氣，常常真的跌破 0 */
+export function ending(end: number): string {
+  if (end <= 0) return `這次${end ? `跌破 0，變成少 ${-end} 個` : '剛好回到 0'}，看起來很像有人在補。其實是亂走剛好走到這裡。按「一萬個平行時空」，看平均停在哪。`;
+  if (end < 10) return `這次最後只多 ${end} 個，像是補了一點。其實是亂走剛好走到這裡。按「一萬個平行時空」，看平均停在哪。`;
+  return end > 10 ? `這次最後變成多 ${end} 個，比剛剛還多。` : `這次最後還是多 ${end} 個，剛好一個都沒補。`;
 }
 
 /* ------------------------------------------------ FFT */
