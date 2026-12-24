@@ -144,7 +144,10 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`rl/from-scratch`**（獨立 `rl` 軌道，2026-05-30 建置）：RL 世界觀 → 手刻 Q-learning → 手刻 DQN →
   stable-baselines3 → 手刻策略梯度 REINFORCE → 獎勵塑形/wrappers → 自訂環境(CatchEnv) → 端到端訓練 PPO。
   **手刻為主 + 必要時用 SB3。** 共用素材 `notebooks/_rl_shared.py`、產生器 `gen_rl_1to4.py`/`gen_rl_5to8.py`。
-  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練）。**已上線**（feat 7598b2f）；owner Colab 驗證 02/03/08 皆成功。
+  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練），本機 CPU 也跑得動，只是慢。
+  八個互動格共用一隻企鵝（`src/lib/lab/rl/penguin.ts`）：它的東西是橘的，使用者能動的是黃的。遊戲規則、Q-learning、
+  價值迭代、PPO 都在 `src/lib/lab/rl/`，08 那格真的在瀏覽器裡訓練。事先算好的東西有三份，改了規則就要重算：
+  `public/lab/data/rl-*.bin`（`notebooks/gen_rl_nets.py`）、`plans.ts`、`bins.ts` 的 `TYPICAL`；`rl.sim.test.ts` 會全部重算一次對答案。
 - **`cv/deep-vision`**（獨立 `cv` 軌道，2026-05-30 建置）：影像即張量 → CNN on CIFAR → 遷移學習 → 資料增強 →
   YOLO 物件偵測 → 影像分割 → Grad-CAM → 端到端分類器+部署。**業界現成套件取向**（ultralytics/timm/grad-cam）。
   素材 `_cv_shared.py`、產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`。訓練吃 GPU → **無輸出提交**留 Colab。**已 Colab 驗證 OK。**
@@ -209,7 +212,7 @@ KV cache → SFT（單位數加法指令）→ DPO。
 
 **順序：RL → CV → 資料科學 → Diffusion**（owner 2026-05-30 確認）。
 **進度(2026-05-30):RL / CV / 資料科學 / Diffusion 四條全部 ✅ 上線且 owner Colab 驗證 OK。
-整個 /lab = 8 軌道 × 8 課 = 64 課,AI/ML 弧線完整收尾。第二階段結案。**
+整個 /lab = 8 軌道、10 模組 × 8 課 = 80 課（`ml` 軌道有三個模組）,AI/ML 弧線完整收尾。第二階段結案。**
 - RL 先：補齊 ML 第三支柱，且站上 `ml-training/`（stable-baselines3/gymnasium/GameCore/PyMiniRacer）現成，
   末課能訓練 agent 玩自家遊戲，綜效最大、趁 agent 脈絡尚熱。
 - CV 次：接 `pytorch` 軌道往視覺深挖，預覽圖最好做。
@@ -225,11 +228,12 @@ KV cache → SFT（單位數加法指令）→ DPO。
   CatchEnv（接水果）**——Colab 連 live JS 太脆弱（要 host 編譯後的 GameCore.js）。改用自成一體的小遊戲教
   `gym.Env` 五件套，L08 prose 再講真實版（PyMiniRacer 跑同份 JS + TF.js 匯出）銜接遊戲區。共用素材
   `_rl_shared.py`（`INSTALL_GYM`/`INSTALL_SB3`、`PLOT_SRC` 學習曲線、`CATCH_ENV_SRC`）；產生器
-  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`。
+  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`，都是真的把 notebook 跑一遍再畫
+  （要裝 gymnasium、stable-baselines3；04 要先跑 `gen_rl_nets.py train`）。
 - **顏色**：軌道用 `primary`（blue，先前未被任何軌道用過）。軌道在 `labTracks.ts`、navbar 已加連結。
 - **提交策略**：notebook 比照 agent 走**無輸出提交**（`build_notebook` 只寫 JSON 不執行，天生無輸出，
   免 clear-output）。CartPole/FrozenLake 純 CPU 也能跑，但裝 gymnasium/SB3 + 訓練在 Colab 最省事，故統一
-  留 Colab 驗證。本機僅產預覽圖（matplotlib 已有，免裝 gymnasium）。
+  留 Colab 驗證。
 - **上線狀態**：**已上線**（feat 7598b2f push main、線上部署）；owner 在 Colab 驗證 **02/03/08** 三課皆成功
   （涵蓋最易出包點：gymnasium 介面、torch 手刻 DQN 訓練迴圈、SB3 安裝 + PPO 訓練），其餘五課同模式視為全軌道可跑。
   ⚠️ 同樣別從 Colab 存回 GitHub。
