@@ -34,6 +34,7 @@
   min-height: var(--stage);
   padding-bottom: 26px;
   overflow: hidden;
+  overflow: clip; /* hidden 還是能被 scrollIntoView 在裡面捲動（木框多出來的 14px），手臂就會和字錯開 */
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;

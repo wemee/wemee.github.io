@@ -425,7 +425,7 @@ function finishRub() {
 }
 
 function undo() {
-  if (regret && !strokes.length && !pen) return takeBack();
+  if (regret && (shock || !strokes.length) && !pen) return takeBack();
   if (demo || shock || finale || pen) return;
   if (strokes.length) strokes.pop();
   else if (photo) photo = null;
@@ -510,16 +510,18 @@ function landed() {
 }
 
 /* ---- 十個都騙到了 ---- */
-let poster: HTMLCanvasElement | null = null;
-async function preparePoster() {
+let poster: { book: Book; canvas: HTMLCanvasElement } | null = null;
+/** 錯題本沒變就用上次畫好的：遞過來的時候不卡，手機也來得及在點下去的當下分享 */
+async function preparePoster(): Promise<HTMLCanvasElement> {
+  if (poster?.book === book) return poster.canvas;
   await Promise.allSettled([document.fonts.load('700 40px "LXGW WenKai TC"', say.CHALK_TEXT), document.fonts.load('900 40px "Digit Shout"', say.SHOUT_TEXT)]);
-  poster = make(1080, 1350);
-  drawPoster(poster.getContext('2d')!, book, getComputedStyle(root).getPropertyValue('--hand'), make, grains);
-  return poster;
+  const canvas = make(1080, 1350);
+  drawPoster(canvas.getContext('2d')!, book, getComputedStyle(root).getPropertyValue('--hand'), make, grains);
+  poster = { book, canvas };
+  return canvas;
 }
 async function savePoster() {
-  const canvas = finale && poster ? poster : await preparePoster(); // 遞過來的那張已經畫好，手機要在點下去的當下就分享
-  const result = await shareCanvas(canvas, { name: 'digits.png', text: `我騙過 AI ${count(book)} 個數字`, url: location.href });
+  const result = await shareCanvas(await preparePoster(), { name: 'digits.png', text: `我騙過 AI ${count(book)} 個數字`, url: location.href });
   if (result === 'shared' || result === 'downloaded') note(say.LINES.saved, true);
 }
 
@@ -555,7 +557,7 @@ function runFinale(dt: number) {
   if (!calm) sound.tone({ freq: 440, to: 110, type: 'sawtooth', release: 0.7, gain: 0.08, filter: { freq: 900, to: 240, q: 3 } });
   surrender();
   choices();
-  void (poster && !f.next ? Promise.resolve(poster) : preparePoster()).then((full) => {
+  void preparePoster().then((full) => {
     if (finale !== f) return;
     prizeEl.hidden = false;
     const view = prizeEl.querySelector('canvas')!;
@@ -1206,7 +1208,7 @@ loadNet().then(
 
 debug({
   loop, crew, claim, suggest: ponder,
-  get state() { return { lead, odds: odds && [...odds], target, book, demo: !!demo, beg, note: noteEl.textContent, finale, sight: sight && [...sight.pixels], strokes }; },
+  get state() { return { lead, odds: odds && [...odds], target, book, demo: !!demo, beg, note: noteEl.textContent, finale, keepOut, detours, sight: sight && [...sight.pixels], strokes }; },
   /** 直接寫：[[x, y, x, y, …], …]，黑板座標 0–280 */
   draw(list: Stroke[]) { takeOver(); clearAll(false); strokes = list; rewrite(); rethink(); },
 });
