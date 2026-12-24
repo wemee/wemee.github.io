@@ -16,9 +16,19 @@ const CHECK = 23;
 /** 桌布離桌邊多遠 */
 export const HEM = 17;
 
-/** rim：木頭比桌子座標 0 再往外多少，要寬到貼得下紙條 */
+/** 木桌的範圍。rim：木頭比桌子座標 0 再往外多少，要寬到貼得下紙條 */
+const slabOf = (layout: Layout, view: Rect, rim: { x: number; top: number }): Rect =>
+  ({ x: -rim.x, y: -rim.top, width: layout.w + rim.x * 2, height: view.y + view.height + rim.top + 40 });
+
+/** 之後畫的都只留在木桌上。用完自己 restore */
+export function clipToTable(g: Ctx, layout: Layout, view: Rect, rim: { x: number; top: number }) {
+  const { x, y, width, height } = slabOf(layout, view, rim);
+  rounded(g, x, y, width, height, 14);
+  g.clip();
+}
+
 export function drawTable(g: Ctx, layout: Layout, view: Rect, scale: number, rim = { x: 12, top: 12 }) {
-  const slab = { x: -rim.x, y: -rim.top, width: layout.w + rim.x * 2, height: view.y + view.height + rim.top + 40 };
+  const slab = slabOf(layout, view, rim);
   floor(g, view, slab);
   wood(g, slab);
   cloth(g, layout, scale);
