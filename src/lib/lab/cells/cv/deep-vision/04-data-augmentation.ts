@@ -183,17 +183,15 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 }
 
 export default defineCell({
-  ask: '翻一翻、調個色，它還是紅燈嗎？',
+  ask: '調個色，它還是紅燈嗎？',
   invite: '把 `hue=0.00` 往右拖，看紅燈變成什麼。',
   code: `
     train_aug = transforms.Compose([
         transforms.RandomCrop(32, padding=[[pad]]),  # 補邊再隨機裁回來
-        [[flip|transforms.RandomHorizontalFlip(),]]  # 隨機左右翻
         transforms.ColorJitter(.2, .2, .2, hue=[[hue]]),
-        transforms.ToTensor(),
+        [[flip|transforms.RandomHorizontalFlip()]]  # 隨機左右翻
     ])
-    img, label = raw["[[what]]"]
-    variants = [[[again|train_aug]](img) for _ in range(24)]
+    imgs = [[[again|train_aug]](raw["[[what]]"]) for _ in range(24)]
   `,
   params: {
     what: pick('紅燈', ['紅燈', '狗'], { label: '要增強哪一張' }),

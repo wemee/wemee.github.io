@@ -35,16 +35,17 @@ export interface View {
 
 export function layout(w: number, h: number) {
   const wide = w >= 620;
-  const pw = wide ? Math.min((h * PHOTO.w) / PHOTO.h, w * 0.66) : w;
-  const ph = wide ? (pw * PHOTO.h) / PHOTO.w : Math.min(h - 104, (w * PHOTO.h) / PHOTO.w);
-  return { wide, pw, ph, k: pw / PHOTO.w, tiny: wide ? 132 : 88, x: wide ? pw + 34 : 0, y: wide ? 0 : ph + 14 };
+  // 手機：照片和它看到的小圖並排，答案寫在下面
+  const pw = Math.min(((wide ? h : h - 100) * PHOTO.w) / PHOTO.h, w * (wide ? 0.66 : 0.72));
+  const x = pw + (wide ? 34 : 12);
+  return { wide, pw, ph: (pw * PHOTO.h) / PHOTO.w, k: pw / PHOTO.w, x, tiny: wide ? clamp(h * 0.33, 84, 132) : Math.min(w - x, 110) };
 }
 
 /** 99.6% 不寫成 100%，0.2% 不寫成 0% */
 export const percent = (p: number) => `${p > 0.995 || p < 0.01 ? Math.min(p * 100, 99.9).toFixed(1) : Math.round(p * 100)}%`;
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
-  const { wide, pw, ph, k, tiny, x, y } = layout(w, h);
+  const { wide, pw, ph, k, tiny, x } = layout(w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   if (v.photo) ctx.drawImage(v.photo, 0, 0, PHOTO.w, ph / k, 0, 0, pw, ph);
@@ -72,26 +73,25 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.restore();
 
   ctx.imageSmoothingEnabled = false;
-  if (v.tiny) ctx.drawImage(v.tiny, x, y, tiny, tiny);
+  if (v.tiny) ctx.drawImage(v.tiny, x, 0, tiny, tiny);
   ctx.imageSmoothingEnabled = true;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  if (wide) {
-    ctx.font = `14px ${SANS}`;
-    ctx.fillStyle = INK.dim;
-    ctx.fillText('縮成 32×32，', x + tiny + 14, tiny - 24);
-    ctx.fillText('它看到這樣', x + tiny + 14, tiny - 4);
-  }
+  ctx.font = `${wide ? 14 : 13}px ${SANS}`;
+  ctx.fillStyle = INK.dim;
+  const [cx, cy] = wide ? [x + tiny + 14, tiny - 24] : [x, tiny + 20];
+  ctx.fillText('縮成 32×32，', cx, cy);
+  ctx.fillText('它看到這樣', cx, cy + 20);
 
   const order = Array.from(v.probs, (_, i) => i).sort((a, b) => v.probs[b] - v.probs[a]).slice(0, 3);
   const best = v.probs[order[0]];
   const quiet = best < v.reject;
-  const tx = wide ? x : tiny + 16;
+  const tx = wide ? x : 0;
   const room = w - tx;
-  let base = wide ? tiny + 58 : y + 24;
+  let base = wide ? tiny + (h < 340 ? 46 : 58) : ph + 34;
   ctx.font = `700 ${wide ? 34 : 24}px ${SANS}`;
   ctx.fillStyle = quiet ? INK.dim : INK.white;
-  ctx.fillText(quiet ? '我不知道' : `這是${ZH[order[0]]}`, tx, base);
+  ctx.fillText(quiet ? '不知道' : `這是${ZH[order[0]]}`, tx, base);
   if (!quiet) {
     const text = percent(best);
     ctx.font = `700 ${wide ? (text.length > 3 ? 24 : 28) : 20}px ${MONO}`;
@@ -135,13 +135,10 @@ export default defineCell({
     left, top, side = [[left]], [[top]], [[side]]
     pil_img = photo.crop((left, top, left + side, top + side))
     x = test_tf(pil_img).unsqueeze(0).to(device)   # 縮小、正規化
-
     with torch.no_grad():
         probs = model(x).softmax(1)[0]
     top3 = probs.topk(3)
-    for p, idx in zip(top3.values, top3.indices):
-        print(f"  {CIFAR10_CLASSES[int(idx)]:8s} {float(p):.2%}")
-    if top3.values[0] < [[reject]]: print("我不知道")
+    if probs.max() < [[reject]]: print("不知道")
   `,
   params: {
     left: num(400, { min: 0, max: 984, step: 4, label: '框的左邊' }),
@@ -151,7 +148,7 @@ export default defineCell({
   },
   height: 400,
   demo: [{ set: 'left', to: 700, ms: 1200, hold: 700 }],
-  note: `${CREDIT}notebook 用 ResNet-18；這裡為了塞進瀏覽器，換成第 02 堂那種小 CNN 的瘦身版，12 萬個參數，一樣用 CIFAR-10 訓練。你的照片和鏡頭畫面只在這台裝置上算，不會傳出去。`,
+  note: `${CREDIT}notebook 用 ResNet-18；這裡為了塞進瀏覽器，換成第 02 堂那種小 CNN 的瘦身版，11 萬個參數，一樣用 CIFAR-10 訓練。你的照片和鏡頭畫面只在這台裝置上算，不會傳出去。`,
   leaves: '它會的只有這十個詞。換一批照片重新訓練，它就能認你想認的東西。',
 
   run(out) {
@@ -162,7 +159,7 @@ export default defineCell({
     let mirror = false;
     let target = new Float32Array(10).fill(0.1);
     const view: View = { photo: null, tiny: null, box: { x: 400, y: 264, side: 272 }, probs: new Float32Array(10).fill(0.1), reject: 0 };
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(430, w * 0.495)] : [270, w * 0.75 + 104]), label: '照片與觀景窗' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(430, w * 0.495)] : [270, w * 0.54 + 100]), label: '照片與觀景窗' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const look = () => {
       if (!net || !photo) return;

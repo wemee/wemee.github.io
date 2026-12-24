@@ -144,8 +144,7 @@ export default defineCell({
     model = resnet18(weights=[[weights]])
     for p in model.parameters():
         p.requires_grad = False                     # 凍結整個 backbone
-    model.fc = nn.Linear(model.fc.in_features, 10)  # 全新的頭
-    opt = torch.optim.Adam(model.fc.parameters(), lr=1e-3)
+    model.fc = nn.Linear(model.fc.in_features, 10)  # 全新的頭，只練它
     x, y = few(train_set, [[k]])   # 每類只給幾張
     for ep in range([[epochs]]):
         opt.zero_grad()
@@ -165,7 +164,7 @@ export default defineCell({
   run(out) {
     const view: View = { sheet: null, dog: null, k: 1, guess: new Uint8Array(101), at: [], hot: -1 };
     const learned = new Map<string, Uint8Array[]>();
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [300, 470] : [270, 420]), label: '一百張考題被分到十類' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [296, 470] : [260, 420]), label: '一百張考題被分到十類' }, (ctx, w, h) => {
       const home = seats(view.guess, w, h);
       if (view.at.length !== home.length || size !== w * 1e4 + h) {
         view.at = home.map(({ x, y }) => ({ x, y }));
