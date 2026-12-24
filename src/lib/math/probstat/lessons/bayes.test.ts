@@ -108,6 +108,17 @@ describe('版面', () => {
       if (h >= 330) expect(f.ruler + 58).toBeLessThanOrEqual(h + 1e-9);
     }
   });
+
+  it('人群底下的兩句話不會疊在一起：寫不下同一行就分兩行', () => {
+    // 桌機 19px 的手寫字實際量到最長是 401px 和 342px（各有五成、全部驗得出來的時候）
+    for (let wide = 380; wide <= 1200; wide += 4) {
+      const f = field(wide + 68, 760, 34, wide + 34);
+      if (f.s) continue;
+      if (f.oneRow) expect(wide, `寬 ${wide}`).toBeGreaterThanOrEqual(401 + 342 + 16);
+      // 分兩行的時候，第二句和底下的人數之間要放得下
+      else expect(f.counts - f.facts, `寬 ${wide}`).toBeGreaterThanOrEqual(27 + 30);
+    }
+  });
 });
 
 describe('兩百個人猜圖釘', () => {

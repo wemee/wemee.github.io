@@ -46,12 +46,13 @@ export function field(w: number, h: number, x0: number, x1: number): Field {
   const flat = h < 430 && w >= 540;
   const s = flat || w < 600;
   const wide = x1 - x0;
-  const oneRow = wide >= 620;
+  // 桌機的字大一號，兩句最長的時候要 743px，中間還要留空
+  const oneRow = wide >= (s ? 620 : 764);
   const pole = s ? 30 : 40;
   // 上到下：旗子、人群、說明、兩邊各幾個、隊伍、尺、答案
   const top = flat ? 34 : s ? 42 : 60;
   const toFacts = s ? 17 : 27;
-  const toCounts = s ? (oneRow ? 23 : 43) : 36;
+  const toCounts = s ? (oneRow ? 23 : 43) : oneRow ? 36 : 62;
   const toLine = s ? 12 : 16;
   const toRuler = s ? 16 : 24;
   const below = s ? 60 : 84;
