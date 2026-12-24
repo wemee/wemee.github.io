@@ -154,11 +154,13 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`ds/data-analysis`**（獨立 `ds` 軌道，2026-05-30 建置）：流程 → 清理 → EDA → 視覺化 → 特徵工程 → 統計檢定 →
   分析→模型 → 端到端報告。用 seaborn Titanic 資料,最輕量的軌道(Colab 全內建)。素材 `_ds_shared.py`、
   產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`。**無輸出提交。已驗證 OK。**
-- **`diffusion/from-scratch`**（獨立 `diffusion` 軌道，2026-05-30 建置）：世界觀 → 手刻 forward diffusion →
+- **`diffusion/from-scratch`**（獨立 `diffusion` 軌道，2026-05-30 建置，2026-12 重做）：世界觀 → 手刻 forward diffusion →
   手刻去噪 U-Net → DDPM/DDIM → 文字條件 CLIP → diffusers SD → img2img/inpainting/LoRA → 生成工具+上線。
   **手刻迷你 DDPM(MNIST)+ diffusers sd-turbo**。素材 `_diffusion_shared.py`(UNET/DDPM/TRAIN/DATA SRC)、
-  產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`。手刻部分已本機 CPU smoke-test 過。訓練/SD 吃 GPU →
-  **無輸出提交**留 Colab。**已驗證 OK。**
+  產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`。訓練/SD 吃 GPU → **無輸出提交**留 Colab。
+  - 排程是 1000 步的 β 除以 T 放大（`betas = betas * 1000 / T`）。少了這行終點還剩 36% 原圖，生出來的字又粗又破，不要拿掉。
+  - 互動格的小模型在 `src/lib/lab/denoise/`（TinyUNet 手寫前向＋WASM 卷積）；模型、CLIP 分數、sd-turbo 圖、
+    預覽圖怎麼重做，看 `notebooks/diffusion/browser/README.md`。改了 notebook 就用裡面的 `run_notebook.py` 整本跑一次。
 
 curriculum 與每課重點見各 `.md` frontmatter 與 module 頁。**`agent` 軌道已上線**（commit 2018d00 推 main、線上部署）；owner 在 Colab T4 驗證 01/03/06 三課皆成功跑出輸出（涵蓋最易出包點：Qwen 載入、ReAct 格式、RAG+sentence-transformers），其餘五課同模式視為全軌道可跑。
 
@@ -282,8 +284,8 @@ display 順序刻意排在 python 之後。資料集用 **seaborn 內建 Titanic
   `TRAIN_SRC`、`SHOWGEN_SRC`。**已本機 CPU smoke-test 過**(forward/train step/ddim 形狀都對)。
 - **diffusers**：用 **sd-turbo**(免 gating、單步、T4 順):text2img `num_inference_steps=1,guidance_scale=0.0`;
   img2img 用 `AutoPipelineForImage2Image` + sd-turbo(strength×steps≥1)。CLIP 用 `openai/clip-vit-base-patch32`。
-- **檔案**：產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`;預覽 `diff_01`…`diff_08`(noise patch + mathtext
-  公式;ᾱ/x₀ 純文字會在 Heiti TC 缺字,公式用 mathtext OK、純文字 caption 避開)。
+- **檔案**：產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`;預覽圖是 notebook 的真輸出
+  （`notebooks/diffusion/browser/previews.py`，不在 `gen_previews.py`）。
 - 訓練/SD 吃 GPU → **無輸出提交**留 Colab T4。**待驗證。**
 
 ### 其他 backlog
