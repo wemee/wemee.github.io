@@ -77,6 +77,8 @@ import Tex from '@/components/math/Tex.astro';
 <style>
   :global(#stage) { background: var(--paper); }
   .stage-tools { flex-wrap: nowrap; }
+  /* 右下角是鞋子的紙條，章蓋高一點，字才看得到 */
+  :global(.sheet.right .stage-stamp) { right: calc(var(--margin-w) + 24px); bottom: 116px; }
   /* 分數比一行字高，黃色要連分母一起包 */
   :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.3em 0.35em; }
   @media (max-width: 860px) {
@@ -84,6 +86,7 @@ import Tex from '@/components/math/Tex.astro';
     :global(.score canvas) { margin: -13px; }
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }
+    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: 8px !important; bottom: 76px !important; }
   }
 </style>
 

@@ -1,6 +1,6 @@
 /** 第 5 課的接線：貼貼紙、拖樹懶、把紙轉過來。算式在 taylor.ts，畫在 taylor.draw.ts */
 import { clamp, damp, debug, ease, reducedMotion, sound } from '@/lib/kit';
-import { YELLOW, createPaper, hasStamp, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
+import { PAPER, YELLOW, createPaper, hasStamp, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
 import { BRANCHES, FRUITS, MOST, SNUG, derivative, holds, poly, reach, short, type Branch, type BranchId } from './taylor';
 import { PSI, drawSloth, drawStickers, place, type Sloth } from './taylor.draw';
 
@@ -138,7 +138,16 @@ export function mountTaylor(stage: HTMLElement): void {
     if (!k) return;
     const [x, y] = place(p, tilt, 0.16, 2.0, 1);
     const at = p.inv([x + 26, Math.max(y, small() ? 60 : 96)]);
-    if (branch.id === 'hill') p.text('柱子在 x＝i', at, { pen: 'red', size: small() ? 18 : 22, alpha: k });
+    if (branch.id !== 'hill') return;
+    const size = small() ? 18 : 22;
+    // 手飛出去的紅虛線會從字中間穿過，先墊一塊紙
+    const [tx, ty] = p.px(at);
+    p.g.save();
+    p.g.globalAlpha = k;
+    p.g.fillStyle = PAPER;
+    p.g.fillRect(tx - 4, ty - size * 0.7, size * 5.1 + 8, size * 1.4);
+    p.g.restore();
+    p.text('柱子在 x＝i', at, { pen: 'red', size, alpha: k });
   }
 
   /* ---------------------------------------------- 把紙轉過來：抓住橫軸的尾巴往下拉 */

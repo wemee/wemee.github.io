@@ -425,8 +425,9 @@ export function drawSloth(p: Plot, s: Sloth): void {
     g.restore();
   }
   for (const [i, dir] of ([1, -1] as const).entries()) arm(p, armLine(p, s, dir, 0, Math.max(ends[i], 0.02)), s.size, 11 + i);
-  for (const f of s.fruits) if (f.got) fruit(p, s, f.x, true);
   body(p, place(p, s.tilt, s.a, s.branch.f(s.a)), s, s.size);
+  // 果子掛在最前面，手機上才不會被頭擋住
+  for (const f of s.fruits) if (f.got) fruit(p, s, f.x, true);
 }
 
 /* ------------------------------------------------ 貼紙 */
@@ -457,16 +458,20 @@ export function drawStickers(p: Plot, all: readonly Sticker[], x0: number, x1: n
   const pile = needs > room ? Math.min(size + (all.length - 4) * 2.5, room * 0.4) : 0;
   while (open > 0 && room - faces[open - 1].w >= pile) room -= faces[--open].w + GAP;
   let left = pile ? x0 + room : x0;
+  // 疊起來那堆的邊至少隔 5px，再多就只剩一團墨水。多出來的藏在最上面那張底下
+  const span = Math.max(room - GAP - size, 0);
+  const edges = Math.min(open - 1, Math.floor(span / 5));
   all.forEach(({ text, in: k, part }, i) => {
     const { font, w } = faces[i];
     let x: number;
-    if (i < open) x = x0 + (open > 1 ? (i / (open - 1)) * Math.max(room - GAP - size, 0) : 0) + size / 2;
+    if (i < open) x = x0 + (edges > 0 ? (Math.min(i, edges) / edges) * span : 0) + size / 2;
     else {
       x = left + w / 2;
       left += w + GAP;
     }
     // 公式點到的那張壓在堆裡，就抽出來舉高給你看
     const pulled = i < open && !!part && p.lit === part;
+    if (i >= edges && i < open - 1 && !pulled) return;
     const [r, s] = [(i < open && !pulled ? size : w) / 2, size / 2];
     if (pulled) x = Math.max(x, x0 + r);
     if (part) p.hits.push({ part, points: [[x - r, y - s], [x + r, y - s], [x + r, y + s], [x - r, y + s]], area: true });

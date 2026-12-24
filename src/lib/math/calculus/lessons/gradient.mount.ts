@@ -461,6 +461,7 @@ export function mountGradient(stage: HTMLElement): void {
   }
   function release(): void {
     if (phase !== 'map') return;
+    showMouth = false;
     from = pos;
     path = [pos];
     line = { h: height(pos), k: 1, hold: 0.9 };
@@ -631,7 +632,7 @@ export function mountGradient(stage: HTMLElement): void {
     const pillow = ends.filter((e) => e === '枕頭').length;
     const lost = ends.filter((e) => !e).length;
     const b = box();
-    if (pillow) count.push({ text: `枕頭 ${pillow} 人`, at: [b.x[0] + 1.1, b.y[0] + (small() ? 0.7 : 1.5)], gap: 0 });
+    if (pillow) count.push({ text: `枕頭 ${pillow} 人`, at: [b.x[0] + 1.1, sheet.inv([0, sheet.h - (small() ? 104 : 126)])[1]], gap: 0 });
     if (lost) count.push({ text: `${lost} 人停不下來`, at: [b.x[1] - 1.2, b.y[1]], gap: 0 });
     reveal('crowd');
   }

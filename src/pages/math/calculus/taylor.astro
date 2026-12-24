@@ -98,6 +98,8 @@ import Tex from '@/components/math/Tex.astro';
   .sticker:active { translate: 0 3px; }
   .sticker:disabled { background: var(--paper); translate: none; }
   .aside { font-size: 0.88em; color: var(--pencil); }
+  /* 右邊是手和下一張貼紙，章蓋到左下的空地 */
+  :global(#stage .stage-stamp) { right: auto; left: calc(var(--margin-w) + 34px); bottom: 118px; }
   /* 分數比一行字高，黃色要連分母一起包 */
   :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.5em 0.55em; }
   /* 手機橫拿：左上角讓給手 */
