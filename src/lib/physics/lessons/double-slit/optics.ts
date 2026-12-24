@@ -52,13 +52,32 @@ export const fringe = (s: Setup) => (s.wavelength * NM * DISTANCE) / s.gap;
 export const spread = (s: Setup) => (s.wavelength * NM * DISTANCE) / s.slit;
 export const striped = (s: Setup) => s.left && s.right && !s.watched;
 
-/** 底片上看得出來的亮紋有幾條：至少有正中央那條的 4% 亮 */
+/** 至少有正中央那條的 4% 亮，才算看得出來 */
+const SEEN = 0.04;
+const STEP = 0.01;
+
+/**
+ * 底片上看得出來的亮紋有幾條。直接沿著底片找亮度的峰，不能拿 m × 條紋間距去推：
+ * 縫寬的時候整團光往中間收，亮紋最亮的地方也跟著往內移，那一點上可能已經是暗的。
+ */
 export function stripes(s: Setup): number {
   if (!striped(s)) return s.left || s.right ? 1 : 0;
   let n = 1;
-  for (let m = 1; m * fringe(s) < HALF; m++) if (single(m * fringe(s), s) > 0.04) n += 2;
+  let last = intensity(0, s);
+  let climbing = false;
+  // 多看一點點，剛好壓在底片邊上的峰才認得出來
+  for (let i = 1; i <= HALF / STEP + 1; i++) {
+    const here = intensity(i * STEP, s);
+    // 剛爬過頭：前一點就是峰，左右對稱所以一次兩條
+    if (climbing && here < last && last >= SEEN * intensity(0, s)) n += 2;
+    climbing = here > last;
+    last = here;
+  }
   return n;
 }
+
+/** 底片左右兩邊各切到一條：最亮的地方在底片外面，露進來的那一截還是看得到 */
+export const cropped = (s: Setup) => striped(s) && intensity(HALF, s) >= SEEN * intensity(0, s) && intensity(HALF + STEP, s) > intensity(HALF, s);
 
 const BINS = 1500;
 

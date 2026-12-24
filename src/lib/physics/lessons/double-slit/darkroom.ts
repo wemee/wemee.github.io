@@ -2,7 +2,7 @@
  * 雙狹縫的暗房：蠟筆押注、按住曝光、換片、晾起來。
  * 畫面在 pages/physics/double-slit.astro 與 components/physics/double-slit/。
  */
-import { createLoop, createRng, debug, fitCanvas, onDrag, reducedMotion, shareCanvas, sound } from '@/lib/kit';
+import { canvasToFile, createLoop, createRng, debug, fitCanvas, onDrag, reducedMotion, shareCanvas, sound } from '@/lib/kit';
 import { button, knob, toggle } from '@/lib/physics/bench';
 import { clack } from '@/lib/physics/bench/controls';
 import { best, Crayon, skill } from './crayon';
@@ -182,7 +182,8 @@ export function darkroom() {
     const hit = crayon.empty ? null : sheet.hits / Math.max(1, sheet.count);
     const { area } = crayon;
     const score = hit === null ? 0 : skill(hit, area, film.chance);
-    const seen = hung();
+    // 旋鈕轉過就不是同一盞燈、同樣的縫了，不能拿來比
+    const seen = new Set(prints.filter(({ sheet: { setup: s } }) => s.gap === setup.gap && s.slit === setup.slit && s.wavelength === setup.wavelength).map((p) => p.kind));
     root.dataset.state = 'told';
     if (k !== 'none') hang(k, hit);
     const lines = [verdict({ setup, hit, area, bands: crayon.bands(), skill: score, seen })];
@@ -432,7 +433,17 @@ export function darkroom() {
     g.fillText('wemee.github.io/physics/double-slit', m + w, c.height - 34);
     return c;
   };
-  button('ds-save', () => void shareCanvas(contact(), { name: 'double-slit.png', text: '同一盞燈、同樣兩條縫，三張不一樣的底片', url: location.origin + location.pathname }));
+  const save = async () => {
+    const name = 'double-slit.png';
+    // 手機才開分享面板（存到照片）。Mac 的 Chrome 也有 navigator.share，照 shareCanvas 走會跳出系統分享，檔案卻沒有存下來
+    if (matchMedia('(pointer: coarse)').matches) return void shareCanvas(contact(), { name, text: '雙狹縫，三張不一樣的底片', url: location.origin + location.pathname });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await canvasToFile(contact(), name));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  };
+  button('ds-save', () => void save());
 
   // ---------- 每一幀 ----------
   let drip = 0.5;
