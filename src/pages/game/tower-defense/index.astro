@@ -1,276 +1,546 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { ITEMS, ITEM_KINDS, RECIPES, RECIPE_IDS } from '@/lib/games/towerdefense/config';
+
+const nth = '一二三四五六';
 ---
 
-<BaseLayout
-    currentPage="game"
-    title="防線 - 塔防遊戲"
-    description="用 Phaser 3 打造的塔防遊戲《防線》：佈署機槍塔、加農炮與緩速塔，組出火力網擋下一波波敵人。"
+<SiteShell
+  workId="tower-defense"
+  title="防線"
+  description="螞蟻要搬走你的草莓蛋糕。用醬油黏住、用電蚊拍一放電，整排一起跳。沒有破關，只有撐多遠。"
+  bar="overlay"
+  bodyClass="td-page"
 >
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 mb-12">
-        <header class="text-center mb-6">
-            <a href="/game" class="inline-block mb-3 text-sm text-accent-green hover:text-accent-green/80 transition">
-                ← 返回遊戲列表
-            </a>
-            <h1 class="text-3xl font-bold text-base-50 mb-1">🏰 防線</h1>
-            <p class="text-base-400 text-sm">佈署塔防火力網，擋下每一波敵人</p>
-        </header>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" />
+  </Fragment>
 
-        <div class="grid gap-6 lg:grid-cols-[1fr_280px]">
-            <!-- 戰場 -->
-            <div class="rounded-2xl bg-base-900 border border-base-600 p-2 shadow-lg shadow-accent-cyan/5">
-                <div
-                    id="td-canvas"
-                    class="rounded-xl overflow-hidden mx-auto"
-                    style="aspect-ratio: 5 / 3; max-width: 720px;"
-                >
-                </div>
-            </div>
+  <section class="td" data-td-root data-mode="demo" aria-label="防線遊戲">
+    <h1 class="sr">防線</h1>
+    <div class="stage" data-td="stage"></div>
+    <div class="field" data-td="field"></div>
 
-            <!-- HUD 側欄 -->
-            <aside class="flex flex-col gap-4">
-                <!-- 狀態列 -->
-                <div class="grid grid-cols-3 gap-2">
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">金幣</div>
-                        <div id="td-gold" class="text-lg font-bold text-accent-yellow">0</div>
-                    </div>
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">生命</div>
-                        <div id="td-lives" class="text-lg font-bold text-accent-red">0</div>
-                    </div>
-                    <div class="rounded-lg border border-base-600 bg-base-800 p-3 text-center">
-                        <div class="text-xs text-base-400">波次</div>
-                        <div id="td-wave" class="text-lg font-bold text-accent-cyan">0/0</div>
-                    </div>
-                </div>
+    {/* 桌邊這一排：紙條、東西、零錢各佔一欄，寬度跟著桌子，誰也壓不到誰 */}
+    <div class="rail">
+      <button type="button" class="note" data-td="wave">
+        <b data-td="wave-big">換你守</b>
+        <span class="small"><span data-td="wave-small">從第 1 波開始</span><i>現在就來</i></span>
+      </button>
 
-                <!-- 塔商店 -->
-                <div class="rounded-lg border border-base-600 bg-base-800 p-4">
-                    <h2 class="text-sm font-bold text-base-300 mb-3">建造塔</h2>
-                    <div id="td-shop" class="flex flex-col gap-2"></div>
-                </div>
+      <div class="tray" data-td="tray" role="group" aria-label="桌邊的東西">
+        {ITEM_KINDS.map((kind, i) => (
+          <button type="button" data-kind={kind} aria-pressed="false" aria-label={`${ITEMS[kind].name}，${ITEMS[kind].tiers[0].cost} 元。${ITEMS[kind].hint}`}>
+            <canvas data-icon={kind} width="126" height="96" aria-hidden="true"></canvas>
+            <span class="tag"><i>{ITEMS[kind].name}</i><b>{ITEMS[kind].tiers[0].cost}元</b></span>
+            <kbd aria-hidden="true">{i + 1}</kbd>
+          </button>
+        ))}
+        <button type="button" data-kind="slipper" aria-pressed="false" aria-label="藍白拖，免費。打蟑螂用" hidden>
+          <canvas data-icon="slipper" width="126" height="96" aria-hidden="true"></canvas>
+          <span class="tag"><i>藍白拖</i><b>免費</b></span>
+          <kbd aria-hidden="true">7</kbd>
+        </button>
+      </div>
 
-                <!-- 選取塔面板（動態顯示） -->
-                <div id="td-tower-panel" class="rounded-lg border border-base-600 bg-base-800 p-4 hidden">
-                    <h2 id="td-tower-name" class="text-sm font-bold text-base-300 mb-2"></h2>
-                    <div id="td-tower-stats" class="text-xs text-base-400 space-y-1 mb-3"></div>
-                    <div class="flex gap-2">
-                        <button
-                            id="td-upgrade-btn"
-                            class="flex-1 px-3 py-2 rounded bg-accent-green hover:bg-accent-green/80 text-base-50 text-sm font-medium transition disabled:opacity-40"
-                        >升級</button>
-                        <button
-                            id="td-sell-btn"
-                            class="flex-1 px-3 py-2 rounded bg-base-700 hover:bg-base-600 text-base-100 text-sm font-medium transition"
-                        >賣出</button>
-                    </div>
-                </div>
+      <div class="till">
+        <p class="purse">
+          <span class="sr">零用錢</span>
+          <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+            <circle cx="16" cy="17.5" r="13.5" fill="#6d3f14" /><circle cx="16" cy="15.5" r="13.5" fill="#e6ae4a" />
+            <circle cx="16" cy="15.5" r="10.4" fill="none" stroke="#a86a1f" stroke-width="1.6" />
+            <path d="M11 12h10M9.5 16h13M14 16c0 3-1 5-4 6M18.5 16v4.4q0 1.4 1.4 1.4h2.6" fill="none" stroke="#8a5216" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <b data-td="coins">70</b><span aria-hidden="true">元</span>
+        </p>
 
-                <!-- 控制 -->
-                <div class="rounded-lg border border-base-600 bg-base-800 p-4 flex flex-col gap-3 mt-auto">
-                    <button
-                        id="td-wave-btn"
-                        class="w-full px-4 py-2.5 rounded bg-accent-cyan hover:bg-accent-cyan/80 text-base-900 font-bold transition"
-                    >開始下一波</button>
-                    <label class="flex items-center gap-2 text-sm text-base-300 cursor-pointer select-none">
-                        <input id="td-auto" type="checkbox" class="w-4 h-4 accent-accent-cyan" />
-                        自動進行下一波
-                    </label>
-                    <div class="flex gap-2">
-                        <button
-                            id="td-speed-btn"
-                            class="flex-1 px-3 py-2 rounded bg-base-700 hover:bg-base-600 text-base-100 text-sm font-medium transition"
-                        >速度 1x</button>
-                        <button
-                            id="td-pause-btn"
-                            class="flex-1 px-3 py-2 rounded bg-base-700 hover:bg-base-600 text-base-100 text-sm font-medium transition"
-                        >暫停</button>
-                    </div>
-                </div>
-            </aside>
+        <div class="knobs">
+          <button type="button" data-td="speed" aria-label="速度 1 倍">×1</button>
+          <button type="button" data-td="pause" aria-label="暫停" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path class="when-off" d="M8 5v14M16 5v14" /><path class="when-on" d="M8 5l11 7-11 7z" />
+            </svg>
+          </button>
+          <button type="button" data-td="mute" aria-label="靜音">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z" /><path class="when-off" d="M15.500 9q2.500 3 0 6M18 6.500q5 5.500 0 11" /><path class="when-on" d="M16 9.500l5 5M21 9.500l-5 5" />
+            </svg>
+          </button>
         </div>
+      </div>
+    </div>
 
-        <!-- 結算 overlay -->
-        <div
-            id="td-overlay"
-            class="fixed inset-0 z-50 hidden items-center justify-center bg-base-900/80 backdrop-blur-sm"
-        >
-            <div class="rounded-2xl border border-base-600 bg-base-800 p-8 text-center max-w-sm mx-4">
-                <h2 id="td-overlay-title" class="text-2xl font-bold mb-2"></h2>
-                <p id="td-overlay-msg" class="text-base-400 mb-6"></p>
-                <button
-                    id="td-restart-btn"
-                    class="px-6 py-2.5 rounded bg-accent-cyan hover:bg-accent-cyan/80 text-base-900 font-bold transition"
-                >再玩一次</button>
-            </div>
-        </div>
-    </main>
+    <p class="hint" data-td="hint" role="status"></p>
 
-    <script>
-        import { initTowerDefenseGame, TOWER_TYPES, TOWER_DEFS, buildCost, SPEEDS } from '@/lib/games/phaser/games/towerdefense';
-        import type { GameStateSnapshot, SelectedTowerInfo, TowerType } from '@/lib/games/phaser/games/towerdefense';
+    <div class="pop" data-td="pop" hidden>
+      <button type="button" class="grow" data-td="grow">加大</button>
+      <button type="button" data-td="put">收走</button>
+    </div>
 
-        const $ = (id: string) => document.getElementById(id)!;
-        // 完整字面類名（避免 Tailwind purge 掉動態組出的 class）
-        const BORDER: Record<TowerType, string> = {
-            gun: 'border-accent-cyan',
-            cannon: 'border-accent-red',
-            frost: 'border-accent-blue',
-        };
-        const RING: Record<TowerType, string> = {
-            gun: 'ring-accent-cyan',
-            cannon: 'ring-accent-red',
-            frost: 'ring-accent-blue',
-        };
+    <div class="end" data-td="end" role="dialog" aria-label="這一局的結果" hidden>
+      <p class="end-lead">蛋糕沒了。撐到第</p>
+      <p class="end-wave"><b data-td="end-wave">1</b>波</p>
+      <p class="end-best" data-td="end-best"></p>
+      <dl>
+        <div><dt>一口氣最多</dt><dd><b data-td="end-chain">0</b> 隻</dd></div>
+        <div><dt>總共打掉</dt><dd><b data-td="end-kills">0</b> 隻</dd></div>
+        <div><dt>搶回蛋糕屑</dt><dd><b data-td="end-saved">0</b> 塊</dd></div>
+      </dl>
+      <p class="end-tip" data-td="end-tip"></p>
+      <div class="end-go">
+        <button type="button" class="again" data-td="again">再切一塊</button>
+        <button type="button" data-td="share">分享</button>
+      </div>
+      <p class="end-old" data-td="end-old" hidden></p>
+    </div>
+  </section>
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const goldEl = $('td-gold');
-            const livesEl = $('td-lives');
-            const waveEl = $('td-wave');
-            const waveBtn = $('td-wave-btn') as HTMLButtonElement;
-            const speedBtn = $('td-speed-btn') as HTMLButtonElement;
-            const pauseBtn = $('td-pause-btn') as HTMLButtonElement;
-            const overlay = $('td-overlay');
-            const overlayTitle = $('td-overlay-title');
-            const overlayMsg = $('td-overlay-msg');
-            const restartBtn = $('td-restart-btn') as HTMLButtonElement;
-            const shopEl = $('td-shop');
-            const panelEl = $('td-tower-panel');
-            const panelName = $('td-tower-name');
-            const panelStats = $('td-tower-stats');
-            const upgradeBtn = $('td-upgrade-btn') as HTMLButtonElement;
-            const sellBtn = $('td-sell-btn') as HTMLButtonElement;
-            const autoEl = $('td-auto') as HTMLInputElement;
+  <section class="book" aria-labelledby="book-title">
+    <header>
+      <h2 id="book-title">阿嬤的食譜</h2>
+      <p>兩樣東西擺在一起，會變成另一道菜。湊到過 <b data-td="recipe-count">0／6</b> 道。</p>
+    </header>
+    <ol data-td="recipes">
+      {RECIPE_IDS.map((id, i) => (
+        <li data-recipe={id}>
+          <span class="no">{nth[i]}</span>
+          <div class="pair">
+            {RECIPES[id].of.map((kind) => (
+              <figure><canvas data-icon={kind} width="168" height="152" aria-hidden="true"></canvas><figcaption>{ITEMS[kind].name}</figcaption></figure>
+            ))}
+          </div>
+          <h3>{RECIPES[id].name}</h3>
+          <p>{RECIPES[id].say}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
 
-            let placing: TowerType | null = null;
-            let lastGold = 0;
-            let curSpeed = 1;
+  <section class="rules">
+    <div>
+      <h2>桌上的規矩</h2>
+      <ul>
+        <li>每打掉一隻，阿嬤給一塊零用錢。兵蟻五塊，蟑螂二十五塊。</li>
+        <li>桌上的東西都會擋路，牠們會繞。整條堵死不行，拖到不能放的地方會告訴你為什麼。</li>
+        <li>蛋糕屑掉在桌上，點一下就撿回來。牠搬下桌就真的沒了。</li>
+        <li>吹下桌的螞蟻摔不死。六秒後牠會戴安全帽爬回來。</li>
+        <li>沒有破關。只有蛋糕撐多久。</li>
+      </ul>
+    </div>
+    <div class="keys">
+      <h2>用鍵盤守</h2>
+      <dl>
+        <div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>拿東西，<kbd>7</kbd> 是藍白拖</dd></div>
+        <div><dt>方向鍵</dt><dd>移動手上的東西</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>放下</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd>輪流選桌上的，<kbd>U</kbd> 加大，<kbd>X</kbd> 收走</dd></div>
+        <div><dt><kbd>G</kbd></dt><dd>撿蛋糕屑、打手背</dd></div>
+        <div><dt><kbd>N</kbd></dt><dd>下一波現在就來</dd></div>
+        <div><dt><kbd>空白鍵</kbd></dt><dd>暫停，<kbd>F</kbd> 調速度</dd></div>
+      </dl>
+    </div>
+    <p class="notes">這裡以前是機槍塔和加農炮，下面那篇筆記寫的是那一版。</p>
+  </section>
+</SiteShell>
 
-            const render = (s: GameStateSnapshot) => {
-                lastGold = s.gold;
-                goldEl.textContent = String(s.gold);
-                livesEl.textContent = String(s.lives);
-                waveEl.innerHTML =
-                    s.cycle > 0
-                        ? `${s.wave}<span class="block text-[10px] text-base-400 font-normal">第 ${s.cycle + 1} 輪</span>`
-                        : String(s.wave);
-                refreshShopAffordability(s.gold);
+<script>
+  import { mountTowerDefense } from '@/lib/games/towerdefense/game';
+  mountTowerDefense(document.querySelector<HTMLElement>('[data-td-root]')!);
+</script>
 
-                if (s.waveInProgress) {
-                    waveBtn.textContent = '進行中…';
-                    waveBtn.disabled = true;
-                } else if (s.status === 'ready') {
-                    waveBtn.textContent = '開始第 1 波';
-                    waveBtn.disabled = false;
-                } else if (s.status === 'playing') {
-                    waveBtn.textContent = `開始第 ${s.wave + 1} 波`;
-                    waveBtn.disabled = false;
-                } else {
-                    waveBtn.disabled = true;
-                }
+<style is:global>
+  body.td-page {
+    --shell-bg: #fbf1de;
+    --shell-ink: #3a1d14;
+    --shell-accent: #d2382f;
+    --shell-hover: #d2382f;
+    --shell-hover-ink: #fff8ea;
+    --shell-foot-bg: #24292b;
+    --shell-foot-ink: #fbf1de;
+    --shell-content: 1080px;
+  }
+  body.td-page .sh-bar { --shell-ink: #fff3dc; --shell-bg: #24292b; }
+</style>
 
-                curSpeed = s.speed;
-                speedBtn.textContent = `速度 ${s.speed}x`;
+<style>
+  .td, .book, .rules { font-family: Iansui, 'Klee One', 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+  .td {
+    --cream: #fff6e0;
+    --ink: #2b1520;
+    --red: #c92f27;
+    /* 桌邊那一排多高 */
+    --rail: 132px;
+    position: relative;
+    height: 100svh;
+    min-height: 540px;
+    overflow: hidden;
+    background: #24292b;
+    color: var(--ink);
+    line-height: 1.1;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage { position: absolute; inset: 0; }
+  .field { position: absolute; inset: 64px 26px var(--rail); pointer-events: none; }
+  .td button { border: 0; background: none; padding: 0; color: inherit; touch-action: manipulation; }
+  .td :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--cream); }
 
-                if (s.status === 'won' || s.status === 'lost') {
-                    overlayTitle.textContent = s.status === 'won' ? '🎉 守住了！' : '💥 防線失守';
-                    overlayTitle.className =
-                        'text-2xl font-bold mb-2 ' +
-                        (s.status === 'won' ? 'text-accent-green' : 'text-accent-red');
-                    overlayMsg.textContent =
-                        s.status === 'won'
-                            ? `你擋下了全部 ${s.totalWaves} 波攻勢！`
-                            : `撐到第 ${s.wave} 波。最佳紀錄：第 ${s.bestWave} 波`;
-                    overlay.classList.remove('hidden');
-                    overlay.classList.add('flex');
-                } else {
-                    overlay.classList.add('hidden');
-                    overlay.classList.remove('flex');
-                }
-            };
+  /* 撕下來的紙膠帶：下一波、價錢、提示都寫在上面 */
+  .note, .tag, .hint, .pop button { position: relative; isolation: isolate; }
+  .note::before, .tag::before, .hint::before, .pop button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--tape, var(--cream));
+    --z: var(--zig, 4px);
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--z)) 12%, 100% 25%, calc(100% - var(--z)) 38%, 100% 50%, calc(100% - var(--z)) 62%, 100% 75%, calc(100% - var(--z)) 88%, 100% 100%, 0 100%, var(--z) 88%, 0 75%, var(--z) 62%, 0 50%, var(--z) 38%, 0 25%, var(--z) 12%);
+  }
 
-            // 塔選取面板
-            const showPanel = (info: SelectedTowerInfo | null) => {
-                if (!info) {
-                    panelEl.classList.add('hidden');
-                    return;
-                }
-                panelEl.classList.remove('hidden');
-                panelName.textContent = `${info.name}　Lv.${info.level}/${info.maxLevel}`;
-                panelStats.innerHTML =
-                    `<div>傷害：<span class="text-base-100">${info.damage}</span></div>` +
-                    `<div>射程：<span class="text-base-100">${info.range}</span></div>`;
-                if (info.upgradeCost === null) {
-                    upgradeBtn.textContent = '已滿級';
-                    upgradeBtn.disabled = true;
-                } else {
-                    upgradeBtn.textContent = `升級 ($${info.upgradeCost})`;
-                    upgradeBtn.disabled = lastGold < info.upgradeCost;
-                }
-                sellBtn.textContent = `賣出 (+$${info.sellValue})`;
-            };
+  .rail {
+    position: absolute;
+    left: calc(var(--side, 26px) + 18px);
+    right: calc(var(--side, 26px) + 18px);
+    bottom: 0;
+    height: var(--rail);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: clamp(10px, 1.6vw, 26px);
+  }
 
-            const shopBtns: { type: TowerType; el: HTMLButtonElement }[] = [];
-            // 依目前建築模式塔種更新商店高亮（場內取消時也會經此同步）
-            const applyPlacingHighlight = (type: TowerType | null) => {
-                placing = type;
-                for (const b of shopBtns) {
-                    b.el.classList.toggle('ring-2', b.type === type);
-                    b.el.classList.toggle(RING[b.type], b.type === type);
-                }
-            };
+  .td .note {
+    --tape: var(--red);
+    display: grid;
+    gap: 6px;
+    min-width: 178px;
+    padding: 13px 20px 14px;
+    color: #fff8ea;
+    text-align: left;
+    rotate: -2.5deg;
+    filter: drop-shadow(0 4px 3px rgb(30 8 20 / 0.4));
+    transition: translate 0.15s, scale 0.15s;
+  }
+  .note b { font-size: 34px; font-weight: 400; -webkit-text-stroke: 0.7px; }
+  .note .small { font-size: 17px; }
+  .note i { display: none; font-style: normal; }
+  .note[data-call] i { display: inline; }
+  .note[data-call] i::before { content: '・'; }
+  .note:hover:enabled { translate: 0 -4px; }
+  .note:active:enabled { scale: 0.96; }
+  .td .note:disabled { --tape: var(--cream); color: var(--ink); cursor: default; }
+  [data-mode='demo'] .note { animation: nudge 2.6s infinite; }
+  @keyframes nudge { 0%, 78%, 100% { rotate: -2.5deg; } 84% { rotate: 1.5deg; } 91% { rotate: -5deg; } }
 
-            const game = initTowerDefenseGame('td-canvas', {
-                onStateChange: render,
-                onTowerSelected: showPanel,
-                onPlacingChanged: applyPlacingHighlight,
-            });
+  .till { display: grid; justify-items: end; gap: 2px; }
+  .purse {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-right: 8px;
+    color: #fff3dc;
+    font-size: 20px;
+    text-shadow: 0 2px 0 rgb(50 16 12 / 0.7);
+  }
+  .purse b { display: inline-block; min-width: 1.6em; font-size: 40px; font-weight: 400; -webkit-text-stroke: 0.6px; text-align: right; transform-origin: 80% 60%; }
+  .knobs { position: relative; z-index: 2; display: flex; color: #fff3dc; }
+  .td .knobs button { display: grid; place-items: center; min-width: 48px; height: 48px; font-size: 24px; border-radius: 50%; }
+  .knobs button:hover { background: rgb(255 243 220 / 0.16); }
+  .knobs path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .knobs [aria-pressed='false'] .when-on, .knobs [aria-pressed='true'] .when-off { display: none; }
 
-            // 建造塔商店
-            const setPlacing = (type: TowerType | null) => game.selectTower(type);
-            for (const type of TOWER_TYPES) {
-                const def = TOWER_DEFS[type];
-                const cost = buildCost(type);
-                const btn = document.createElement('button');
-                btn.className =
-                    `text-left rounded-md border-l-4 ${BORDER[type]} bg-base-700/60 hover:bg-base-700 ` +
-                    `p-2.5 transition`;
-                btn.innerHTML =
-                    `<div class="flex items-center justify-between">` +
-                    `<span class="text-sm font-bold text-base-100">${def.name}</span>` +
-                    `<span class="text-xs font-mono text-accent-yellow">$${cost}</span></div>` +
-                    `<div class="text-[11px] text-base-400 mt-0.5">${def.desc}</div>`;
-                btn.addEventListener('click', () => setPlacing(placing === type ? null : type));
-                shopEl.appendChild(btn);
-                shopBtns.push({ type, el: btn });
-            }
-            const refreshShopAffordability = (gold: number) => {
-                for (const b of shopBtns) {
-                    const affordable = gold >= buildCost(b.type);
-                    b.el.classList.toggle('opacity-40', !affordable);
-                }
-            };
-            refreshShopAffordability(0);
+  .tray { container: tray / inline-size; display: flex; justify-content: center; align-self: end; padding-bottom: 12px; }
+  .td .tray button {
+    position: relative;
+    flex: 1 1 0;
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    max-width: 118px;
+    cursor: grab;
+    touch-action: none;
+    transition: opacity 0.3s, filter 0.3s;
+  }
+  .td .tray button[hidden] { display: none; }
+  .tray canvas { width: 126px; max-width: none; height: 96px; margin: 0 -30px -13px; transition: transform 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .tray button:hover canvas { transform: translateY(-7px) rotate(-3deg); }
+  .tray button[aria-pressed='true'] canvas { transform: translateY(-14px) scale(1.1); }
+  .tag { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; padding: 5px 11px 6px; white-space: nowrap; font-size: 17px; }
+  .tag i { font-style: normal; }
+  .tag b { font-weight: 400; color: #b3241d; }
+  .tray[data-count='7'] .tag { gap: 4px; padding-inline: 8px; font-size: 16px; }
+  /* 一格放不下「電蚊拍 30元」就拆成兩行 */
+  @container tray (max-width: 716px) {
+    .tag { display: grid; justify-items: center; gap: 1px; padding: 3px 9px 4px; font-size: 15px; line-height: 1.06; }
+  }
+  @container tray (max-width: 734px) {
+    .tray[data-count='7'] .tag { display: grid; justify-items: center; gap: 1px; padding: 3px 8px 4px; font-size: 15px; line-height: 1.06; }
+  }
+  .tray button:nth-child(odd) .tag { rotate: -2deg; }
+  .tray button:nth-child(3n) .tag { rotate: 2.5deg; }
+  .tray button[aria-pressed='true'] .tag { --tape: #ffd24a; }
+  .tray .poor canvas { filter: saturate(0.75) brightness(0.86); }
+  .tray .poor .tag { --tape: #cdb79c; }
+  .tray .poor .tag b { color: var(--ink); }
+  /* 還沒上桌的只看得到影子 */
+  .tray .later { cursor: default; }
+  .tray .later canvas { filter: brightness(0) opacity(0.3); }
+  .tray .later :is(.tag, kbd) { visibility: hidden; }
+  .tray kbd { position: absolute; left: 6px; top: 2px; font: 16px/1 Iansui, sans-serif; color: rgb(255 243 220 / 0.85); }
+  [data-kind='slipper'] { animation: drop-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes drop-in { from { transform: translateY(80px); } }
 
-            upgradeBtn.addEventListener('click', () => game.upgradeSelected());
-            sellBtn.addEventListener('click', () => game.sellSelected());
+  .hint {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--rail) + 12px);
+    max-width: calc(100% - 24px);
+    width: max-content;
+    padding: 11px 24px 12px;
+    font-size: 23px;
+    text-align: center;
+    text-wrap: balance;
+    translate: -50% 12px;
+    rotate: -0.6deg;
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgb(30 8 20 / 0.35));
+    transition: opacity 0.2s, translate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .hint[data-on] { opacity: 1; translate: -50% 0; }
 
-            waveBtn.addEventListener('click', () => game.startWave());
-            speedBtn.addEventListener('click', () => {
-                const i = SPEEDS.indexOf(curSpeed as (typeof SPEEDS)[number]);
-                game.setSpeed(SPEEDS[(i + 1) % SPEEDS.length]);
-            });
-            autoEl.addEventListener('change', () => game.setAutoStart(autoEl.checked));
-            pauseBtn.addEventListener('click', () => {
-                game.togglePause();
-                pauseBtn.textContent = pauseBtn.textContent === '暫停' ? '繼續' : '暫停';
-            });
-            restartBtn.addEventListener('click', () => game.restart());
+  .pop { position: absolute; left: 0; top: 0; display: flex; gap: 6px; }
+  .pop[hidden] { display: none; }
+  .td .pop button { min-height: 46px; padding: 0 17px; font-size: 20px; white-space: nowrap; filter: drop-shadow(0 3px 2px rgb(30 8 20 / 0.4)); }
+  .td .pop .grow { --tape: var(--red); color: #fff8ea; rotate: -1.5deg; }
+  .td .pop .grow:disabled { --tape: #cdb79c; color: var(--ink); cursor: default; }
+  .pop button:last-child { rotate: 1.5deg; }
 
-            window.addEventListener('beforeunload', () => game.destroy());
+  [data-mode='over'] :is(.note, .purse, .tray, .hint, [data-td='speed'], [data-td='pause']) { visibility: hidden; opacity: 0; transition: opacity 0.4s, visibility 0.4s; }
 
-            if (import.meta.env.DEV) (window as any).__td = game;
-        });
-    </script>
-</BaseLayout>
+  [data-mode='over'] .knobs button { background: rgb(36 30 38 / 0.72); }
+
+  /* 結局：旁邊那盤已經空了，這張是阿嬤的帳單。
+     貼在頂端細條（56px）和右下角靜音鈕（76px）中間，兩邊都不能蓋到 */
+  .end {
+    position: absolute;
+    right: clamp(28px, 14vw - 110px, 150px);
+    top: calc(50% - 10px);
+    width: 380px;
+    padding: 34px 38px 40px;
+    translate: 0 -50%;
+    rotate: 1.4deg;
+    background: var(--cream);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), 95% 100%, 90% calc(100% - 10px), 85% 100%, 80% calc(100% - 10px), 75% 100%, 70% calc(100% - 10px), 65% 100%, 60% calc(100% - 10px), 55% 100%, 50% calc(100% - 10px), 45% 100%, 40% calc(100% - 10px), 35% 100%, 30% calc(100% - 10px), 25% 100%, 20% calc(100% - 10px), 15% 100%, 10% calc(100% - 10px), 5% 100%, 0 calc(100% - 10px));
+    animation: bill 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+  .end[hidden] { display: none; }
+  @keyframes bill { from { transform: translateY(60vh) rotate(5deg); } }
+  .end-lead { font-size: 23px; }
+  .end-wave { display: flex; align-items: baseline; gap: 10px; font-size: 34px; }
+  .end-wave b { font-size: 148px; font-weight: 400; line-height: 0.98; color: var(--red); -webkit-text-stroke: 2px; }
+  .end-best { font-size: 21px; margin-top: 4px; }
+  .end-best[data-new] { display: inline-block; padding: 5px 13px 7px; margin-top: 8px; background: var(--red); color: #fff8ea; font-size: 24px; rotate: -3deg; }
+  .end dl { margin-top: 20px; font-size: 20px; }
+  .end dl div { display: flex; justify-content: space-between; padding: 9px 0; border-top: 2px dashed rgb(43 21 32 / 0.28); }
+  .end dl b { font-weight: 400; font-size: 25px; }
+  .end-tip { padding-top: 12px; border-top: 2px dashed rgb(43 21 32 / 0.28); font-size: 19px; line-height: 1.4; }
+  .end-go { display: flex; gap: 10px; margin-top: 18px; }
+  .td .end-go button { min-height: 54px; padding: 0 20px; font-size: 22px; border: 2px solid var(--ink); }
+  .td .end-go .again { flex: 1; background: var(--red); border-color: var(--red); color: #fff8ea; font-size: 27px; }
+  .end-go .again:hover { background: #ab211b; }
+  .end-old { margin-top: 14px; font-size: 16px; line-height: 1.45; color: #6a4450; }
+  /* 矮螢幕：三個數字排成一排，帳單才塞得進中間 */
+  @media (max-height: 780px) {
+    .end { width: 412px; padding: 20px 30px 32px; }
+    .end-lead { font-size: 21px; }
+    .end-wave { font-size: 30px; }
+    .end-wave b { font-size: 112px; line-height: 0.94; }
+    .end-best { position: absolute; right: 30px; top: 74px; margin: 0; }
+    .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; font-size: 17px; border-top: 2px dashed rgb(43 21 32 / 0.28); }
+    .end dl div { display: grid; border: 0; gap: 2px; padding: 9px 0 10px; }
+    .end dl b { font-size: 28px; }
+    .end-tip { padding-top: 10px; font-size: 18px; line-height: 1.35; }
+    .end-go { margin-top: 13px; }
+    .end-old { margin-top: 10px; font-size: 15px; line-height: 1.35; }
+  }
+  @media (max-height: 599px) {
+    .end-wave b { font-size: 76px; }
+    .end-best { top: 48px; }
+    .td .end-go button { min-height: 46px; }
+  }
+
+  /* 桌子底下：食譜本 */
+  .book {
+    --check: rgb(214 60 48 / 0.55);
+    background:
+      linear-gradient(90deg, var(--check) 50%, transparent 0) 0 0 / 36px 36px repeat-x,
+      linear-gradient(var(--check) 18px, transparent 0) no-repeat,
+      #fbf1de;
+    color: #2b1520;
+    padding: 118px max(var(--shell-pad), (100% - 1080px) / 2) 40px; }
+  .book header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; }
+  .book h2, .rules h2 { font-weight: 400; -webkit-text-stroke: 0.6px; }
+  .book h2 { font-size: clamp(44px, 6vw, 68px); color: #c92f27; line-height: 1.1; }
+  .book header p { font-size: 20px; }
+  .book b { font-weight: 400; color: #b3241d; font-size: 1.25em; }
+  .book ol { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 38px; border-top: 3px solid #c92f27; }
+  .book li { position: relative; padding: 24px 20px 28px; border-bottom: 2px solid rgb(201 47 39 / 0.3); }
+  .book li:not(:nth-child(3n + 1)) { border-left: 2px solid rgb(201 47 39 / 0.3); }
+  .book .no { position: absolute; left: 18px; top: 16px; font-size: 20px; color: #b3241d; }
+  .pair { display: flex; justify-content: center; gap: 26px; }
+  .pair figure { position: relative; width: 104px; font-size: 18px; text-align: center; }
+  .pair canvas { max-width: none; width: 160px; height: 145px; margin: 0 -28px -27px; }
+  .pair figure + figure::before { content: '＋'; position: absolute; left: -26px; width: 26px; top: 42px; font-size: 24px; color: #b3241d; }
+  .book h3 { margin-top: 12px; font-size: 32px; font-weight: 400; -webkit-text-stroke: 0.5px; text-align: center; }
+  .book li p { font-size: 18px; text-align: center; }
+  .book li:not([data-found]) :is(h3, p) { opacity: 0.72; }
+  .book li[data-found]::after {
+    content: '湊到了';
+    position: absolute;
+    right: 14px;
+    top: 16px;
+    padding: 5px 9px 6px;
+    border: 2.5px solid #c92f27;
+    border-radius: 5px;
+    color: #c92f27;
+    font-size: 18px;
+    line-height: 1;
+    rotate: 7deg;
+  }
+
+  .rules { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px 72px; background: #fbf1de; color: #2b1520; padding: 48px max(var(--shell-pad), (100% - 1080px) / 2) 84px; font-size: 19px; line-height: 1.6; }
+  .rules h2 { font-size: 34px; margin-bottom: 14px; }
+  .rules li { padding: 10px 0; border-top: 2px dashed rgb(43 21 32 / 0.2); }
+  .keys dl div { display: grid; grid-template-columns: 112px 1fr; padding: 7px 0; border-top: 2px dashed rgb(43 21 32 / 0.2); }
+  .rules kbd { display: inline-block; min-width: 26px; padding: 1px 7px 2px; border: 1.5px solid currentColor; border-radius: 4px; font: inherit; font-size: 16px; line-height: 1.35; text-align: center; }
+  .notes { grid-column: 1 / -1; }
+
+  @media (max-width: 1240px) {
+    .field { left: 40px; right: 40px; }
+    .td .note { min-width: 148px; padding-inline: 16px; }
+    .rail { left: calc(var(--side, 26px) + 12px); right: calc(var(--side, 26px) + 12px); }
+  }
+  /* 筆電扣掉瀏覽器的列之後很矮，把高度讓給桌子 */
+  @media (max-height: 720px) {
+    .td { --rail: 114px; }
+    .tray { padding-bottom: 8px; }
+    .tray canvas { width: 108px; height: 82px; margin: 0 -30px -13px; }
+    .td .note { min-width: 150px; padding: 10px 16px 11px; }
+    .note b { font-size: 29px; }
+    .note .small { font-size: 16px; }
+    .purse b { font-size: 34px; }
+    .td .knobs button { height: 44px; min-width: 44px; }
+  }
+
+  /* 窄的、矮的螢幕不排成一列，各自找位置 */
+  @media (max-width: 860px), (max-height: 520px) and (min-aspect-ratio: 3 / 2) {
+    .rail, .till { display: contents; }
+    .td .note, .purse, .knobs, .tray { position: absolute; }
+    .purse { padding: 0; }
+    .tray { padding: 0; }
+  }
+
+  /* 直的螢幕：狀態搬到桌子上緣，下面整排留給六樣東西 */
+  @media (max-width: 860px) {
+    .td { --rail: 126px; }
+    .field { inset: 130px 8px var(--rail); }
+    .td .note { left: 12px; top: 54px; min-width: 0; padding: 6px 14px 7px; gap: 3px; rotate: -1.5deg; }
+    .note b { font-size: 22px; }
+    .note .small { font-size: 14px; }
+    /* 窄螢幕寫不下「現在就來」，畫一個箭頭 */
+    .note i { width: 9px; height: 11px; margin-left: 7px; overflow: hidden; color: transparent; background: #fff8ea; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .note[data-call] i { display: inline-block; }
+    .purse { right: 140px; top: 58px; gap: 4px; font-size: 16px; }
+    .purse svg { width: 24px; height: 24px; }
+    .purse b { font-size: 30px; }
+    .knobs { right: 4px; top: 54px; }
+    .td .knobs button { min-width: 44px; height: 46px; font-size: 22px; }
+    .tray { left: 6px; right: 6px; bottom: max(10px, env(safe-area-inset-bottom)); }
+    .td .tray button { max-width: 92px; }
+    .tray canvas { width: 90px; height: 69px; margin: 0 -20px -9px; }
+    .tag { display: grid; justify-items: center; gap: 1px; padding: 4px min(8px, 1.8vw) 5px; font-size: min(15px, 4vw); line-height: 1.06; }
+    /* 七樣排一排，字跟著螢幕縮，每張標籤都完整 */
+    .tray[data-count='7'] { left: 2px; right: 2px; }
+    .tray[data-count='7'] canvas { width: 81px; height: 62px; }
+    .tray[data-count='7'] .tag { --zig: 2px; padding: 4px 4px 5px; font-size: min(15px, 3.5vw); }
+    .tray kbd { display: none; }
+    .hint { padding: 9px 18px 10px; font-size: 19px; line-height: 1.25; }
+
+    .end { right: 50%; top: auto; bottom: 10px; width: min(366px, calc(100% - 16px)); padding: 18px 24px 26px; translate: 50% 0; rotate: -0.6deg; }
+    .end-lead { font-size: 19px; }
+    .end-wave { font-size: 26px; }
+    .end-wave b { font-size: 92px; line-height: 0.98; }
+    .end-best { position: absolute; right: 24px; top: 64px; font-size: 19px; }
+    .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; font-size: 16px; border-top: 2px dashed rgb(43 21 32 / 0.28); }
+    .end dl div { display: grid; border: 0; gap: 2px; }
+    .end dl b { font-size: 26px; }
+    .end-tip { padding-top: 9px; font-size: 17px; }
+    .end-go { margin-top: 12px; }
+    .end-old { font-size: 14px; margin-top: 10px; }
+
+    .book { padding-top: 56px; }
+    .book ol { grid-template-columns: 1fr 1fr; margin-top: 24px; }
+    .book li { padding: 40px 8px 22px; }
+    .book li:not(:nth-child(3n + 1)) { border-left: 0; }
+    .book li:nth-child(even) { border-left: 2px solid rgb(201 47 39 / 0.3); }
+    .pair { gap: 18px; }
+    .pair figure { width: 66px; font-size: 16px; white-space: nowrap; }
+    .pair canvas { width: 114px; height: 103px; margin: 0 -24px -18px; }
+    .pair figure + figure::before { left: -18px; width: 18px; top: 28px; font-size: 18px; }
+    .book .no { left: 6px; }
+    .book li[data-found]::after { right: 6px; top: 12px; font-size: 15px; }
+    .book li p { font-size: 17px; }
+    .rules { grid-template-columns: 1fr; padding-top: 28px; }
+  }
+  @media (min-width: 600px) and (max-width: 860px) {
+    .td { --rail: 146px; }
+    .tray { gap: 10px; }
+    .tray canvas, .tray[data-count='7'] canvas { width: 117px; height: 89px; margin: 0 -16px -11px; }
+    .end { width: 460px; }
+  }
+  @media (max-width: 400px) {
+    .purse { right: 136px; }
+    .purse > span:last-child { display: none; }
+  }
+  @media (max-width: 350px) {
+    .td .note { left: 6px; padding-inline: 10px; }
+    .purse svg { display: none; }
+    .purse b { font-size: 25px; }
+  }
+  @media (hover: none) and (max-width: 860px) { .keys { display: none; } }
+
+  /* 手機橫拿：東西搬到右邊排兩欄 */
+  @media (max-height: 520px) and (min-aspect-ratio: 3 / 2) {
+    .td { min-height: 300px; }
+    .td { --rail: 4px; }
+    .field { inset: 52px 196px 10px 10px; }
+    .td .note { left: auto; right: 12px; top: 50px; width: 172px; padding: 5px 14px 6px; gap: 2px; }
+    .note b { font-size: 20px; }
+    .note .small { font-size: 14px; }
+    .purse { left: 130px; right: auto; top: 10px; z-index: 41; }
+    .purse b { font-size: 26px; }
+    .knobs { left: 262px; right: auto; top: 3px; z-index: 41; }
+    .tray, .tray[data-count='7'] { left: auto; right: 6px; top: 106px; bottom: 6px; width: 184px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; align-content: space-evenly; }
+    .tray canvas, .tray[data-count='7'] canvas { width: 69px; height: 53px; margin: 0 -10px -7px; }
+    .tag, .tray[data-count='7'] .tag { font-size: 13px; padding: 2px 6px 3px; }
+    .tray kbd { display: none; }
+    .hint { left: calc((100% - 190px) / 2); bottom: 16px; font-size: 17px; padding: 7px 16px 8px; }
+    .end { width: 392px; top: 50%; bottom: auto; right: 16px; padding: 12px 22px 20px; translate: 0 -50%; }
+    .end-wave b { font-size: 64px; }
+    .end-best { position: absolute; right: 24px; top: 34px; }
+    .end dl { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 4px; font-size: 15px; }
+    .end dl div { display: grid; border: 0; padding: 4px 0; }
+    .end-tip { padding-top: 6px; font-size: 15px; }
+    .end-go { margin-top: 8px; }
+    .td .end-go button { min-height: 44px; }
+    .end-old { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td *, .td *::before { animation: none !important; transition: none !important; }
+  }
+</style>

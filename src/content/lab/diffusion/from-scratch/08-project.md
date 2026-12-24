@@ -1,6 +1,6 @@
 ---
 title: "端到端實戰 · 做一個圖像生成小工具"
-description: "整條軌道的收尾，也是整個 AI/ML 弧線的最後一哩。把生成包成好用的 generate(prompt) 函式、批次比較不同 prompt，最後聊怎麼用 Gradio + Hugging Face Spaces 把它分享成一個任何人能用的網頁工具。"
+description: "最後一堂，把前面學的包成一個別人也能用的東西：一個 generate 函式，加一個網頁介面。這一頁就放了一個範例，模型只有 122 KB，直接在瀏覽器裡寫數字。"
 track: diffusion
 module: from-scratch
 order: 8
@@ -11,36 +11,44 @@ tags: [diffusion, gradio, deployment, project]
 related: ["cv/deep-vision/08-project", "rl/from-scratch/08-project"]
 ---
 
-整條軌道的收尾,也是整個 AI/ML 教學弧線的最後一哩。把學到的東西包成一個**好用的小工具**:輸入一句 prompt,輸出一張圖,還能批次生成、挑最好的。最後聊怎麼把它**分享上線**。
+你打的每個數字，都是從一片新的雪花開始，問了模型二十次才寫出來的。沒有伺服器，也沒有預先存好的圖。
 
-## 這堂課你會做
+它就是前面七堂拼起來的：第 03 堂的 U-Net 猜雜訊，第 04 堂的 DDIM 走十步，第 05 堂的 guidance 讓它乖乖寫你要的那個字。
 
-- 把生成包成一個乾淨的 **`generate(prompt, n)` 函式**——好工具從好介面開始
-- 批次生成、比較不同 prompt,做出創作流程的雛形
-- 學會用 **Gradio + Hugging Face Spaces** 把它變成一個任何人都能用的網頁工具
+## 好工具先有好介面
 
-## 從 Colab 到一個真的網頁工具
+```python
+def generate(prompt, n=4):
+    imgs = [pipe(prompt, num_inference_steps=1, guidance_scale=0.0).images[0] for _ in range(n)]
+```
+
+用的人只要想兩件事：要什麼、要幾張。步數、guidance 這些藏在裡面，給一個好的預設值。
+
+`n` 為什麼不是 1？因為每次抽到的雪花不同，一次出四張來挑，比把一句 prompt 改四次省事。挑中了就要能重來，所以種子要記下來，或者印在檔名上。
+
+## 放到網路上
+
+notebook 的最後用 Gradio，幾行就有一個網頁：
 
 ```python
 import gradio as gr
+
 def fn(prompt):
     return pipe(prompt, num_inference_steps=1, guidance_scale=0.0).images[0]
+
 gr.Interface(fn, inputs="text", outputs="image").launch()
 ```
 
-- **Gradio** 幾行就生出一個有輸入框 + 圖片輸出的網頁介面(Colab 直接 `launch()` 就有公開連結)。
-- **Hugging Face Spaces** 免費託管這個 app,變成一個永久網址。
-- 這跟 `cv` / `rl` 軌道的「Colab 訓練 → 匯出 → 上線」是同一個精神:**把模型變成別人能用的東西**。
+- **先自己用**：在 Colab 執行 `launch()` 會印出一個公開網址，關掉 notebook 就失效。
+- **要一直開著**：把程式碼放上 Hugging Face Spaces，就有固定的網址。sd-turbo 在免費的 CPU 機器上很慢，要快就得租 GPU。
+- **不要伺服器**：把模型縮小，像這一頁一樣放進瀏覽器。訓練、縮小、匯出的程式都在這個網站的 GitHub 裡，資料夾是 `notebooks/diffusion/browser`。
 
-## 軌道小結
+公開之前先想好兩件事：別人會打什麼字進來，還有模型的授權准不准你這樣用。
 
-你從**加噪/去噪的原理**,一路做到能用、能控制、能上線:
+## 走完之後
 
-- **生成世界觀**(01)→ **手刻 forward diffusion**(02)→ **手刻去噪 U-Net**(03)→ **DDPM/DDIM 取樣**(04)
-- **文字條件 CLIP**(05)→ **diffusers 跑 SD**(06)→ **img2img/inpainting/LoRA 控制**(07)→ **生成工具 + 上線**(08)
+「程式實驗室」八十堂課到這裡全部走完了。想繼續，可以挑一件來做：
 
-**原理你手刻過、工具你也會用、還能做成產品**——這就是生成式 AI 從理解到落地的完整路徑。🎨
-
-## 整個程式實驗室 AI/ML 弧線到此完成
-
-經典 ML → 深度學習 → 從零 LLM → AI Agent → 強化學習 → 電腦視覺 → 資料科學 → 生成式影像。八條軌道、六十四堂課,從第一個分類器到能畫圖的擴散模型——恭喜你走完整條路。🎉
+- 把 `n` 張圖排成一格一格，點一張就用它的種子再生四張。
+- 拿自己的二十張圖練一個 LoRA。
+- 回頭把第 03 堂的模型改成會聽話：訓練時把標籤也餵進去，有 15% 的機會不告訴它。這一頁的小模型就是這樣來的。

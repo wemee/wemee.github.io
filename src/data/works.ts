@@ -58,14 +58,14 @@ const lab = learn('lab');
 export const works: Work[] = [
   /* ---------------- 玩 ---------------- */
   game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應', '時間'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
-  game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '拉弓瞄準，把砲彈丟過山頭。沒有風，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
+  game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '隔著一座山互轟。沒有風，差幾公尺都寫在地上，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
   game({ id: 'warfront', title: '狼煙', href: '/game/warfront/', topics: ['策略', '賽局', '時間'], blurb: '一條戰線、兩座主堡。先攢錢還是先壓制？', since: '2026-06', color: '#8c2f1b' }),
   game({ id: 'tactics', title: '推演', href: '/game/tactics/', topics: ['策略', '賽局', '演算法'], blurb: '對手的劇本你都看過了。推一把，讓他們自己打自己。', since: '2026-05', color: '#a81a0b' }),
   game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense/', topics: ['策略', '最佳化', '網路'], blurb: '沿路蓋塔，擋住一波又一波。沒有破關，只有撐多遠。', since: '2026-05', color: '#3d6b35' }),
   game({ id: 'pachinko', title: '柏青哥模擬器', href: '/game/pachinko/', topics: ['機率', '隨機', '統計'], blurb: '射珠子、等大當，順便看機台長期會收走你多少。', since: '2026-06', color: '#c2185b' }),
   { id: 'oracle', title: '神諭', href: '/oracle/', door: 'play', area: 'site', topics: ['人臉', '影像', '幾何'], blurb: '它在看你。戳它一下，它會有反應。', since: '2026-05', color: '#4fa99c' },
   game({ id: 'breakout', title: '打磚塊', href: '/game/breakout/', topics: ['反應', '破壞', 'AI'], blurb: '打上「加班」，它就變成一面磚牆，讓你親手打爛。', since: '2026-01', color: '#ffc61a' }),
-  game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '反應'], blurb: '吃到咬到自己為止，或看練過的 AI 能吃多長。', since: '2026-01', color: '#5a9e2f' }),
+  game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '演算法'], blurb: '電腦把蛇養到 80 節，地板快滿了，然後說：換你。', since: '2026-01', color: '#2b4338' }),
   game({ id: 'stairs', title: '下樓梯', href: '/game/stairs/', topics: ['AI', '強化學習', '反應'], blurb: '垃圾車來了，拎著垃圾從頂樓往下衝。到了一樓，車剛開走，只好一路追到地下十八樓。', since: '2025-11', color: '#d6452f' }),
   game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris/', topics: ['幾何', '反應', '最佳化', '隨機', 'AI'], blurb: '你和機器拿一模一樣的方塊。留一條溝，忍到長條來，四行全部送過去。', since: '2026-04', color: '#d9301a' }),
   game({ id: 'sudoku', title: '數獨', href: '/game/sudoku/', topics: ['演算法', '數論', '最佳化'], blurb: '每天一題，印在早餐店的報紙上。卡住就點那枝紅藍鉛筆，它只圈理由，不給答案。', since: '2026-01', color: '#8fbfa9' }),
@@ -74,7 +74,7 @@ export const works: Work[] = [
 
   /* ---------------- 學・數學 ---------------- */
   math({ id: 'linalg', title: '線性代數', href: '/math/linalg/', topics: ['線性代數', '影像', 'AI'], blurb: '六課。抓著矩陣拉，看空間被扭成什麼樣子。', since: '2026-05', color: '#1f3a6e' }),
-  math({ id: 'linalg-transform', title: '4×4 矩陣變換', href: '/math/linalg/transform/', series: 'linalg', order: 1, topics: ['線性代數', '幾何', '影像'], blurb: '改矩陣裡的一格數字，看立方體歪掉、轉走、飛出去。', since: '2026-05', color: '#2d5bb9' }),
+  math({ id: 'linalg-transform', title: '矩陣變換', href: '/math/linalg/transform/', series: 'linalg', order: 1, topics: ['線性代數', '幾何', '影像'], blurb: '拉兩枝箭頭，整張方格紙連臉一起歪掉、翻面、壓成一條線。', since: '2026-05', color: '#2d5bb9' }),
   math({ id: 'linalg-composition', title: '矩陣組合', href: '/math/linalg/composition/', series: 'linalg', order: 2, topics: ['線性代數', '幾何'], blurb: '兩個動作先後對調，看結果差多少。', since: '2026-05', color: '#4a6fa5' }),
   math({ id: 'linalg-projection', title: '投影', href: '/math/linalg/projection/', series: 'linalg', order: 3, topics: ['線性代數', '幾何', '最佳化', '統計'], blurb: '把向量壓到一條線上，找出離它最近的那一點。', since: '2026-05', color: '#6b7fb8' }),
   math({ id: 'linalg-change-of-basis', title: '換基底', href: '/math/linalg/change-of-basis/', series: 'linalg', order: 4, topics: ['線性代數', '幾何', '傅立葉'], blurb: '箭頭不動，換一把尺量，看數字怎麼全變了。', since: '2026-05', color: '#3b7ea1' }),
@@ -91,12 +91,12 @@ export const works: Work[] = [
   math({ id: 'probstat-distributions', title: '機率分布動物園', href: '/math/probstat/distributions/', series: 'probstat', order: 1, topics: ['機率', '隨機'], blurb: '五種常見分布關在一起，一隻一隻改參數逗牠。', since: '2026-05', color: '#956bb0' }),
   math({ id: 'probstat-lln-clt', title: '大數法則與中央極限', href: '/math/probstat/lln-clt/', series: 'probstat', order: 2, topics: ['機率', '隨機', '統計'], blurb: '一直丟一直丟，看亂七八糟的東西自己排成鐘形。', since: '2026-05', color: '#6a5acd' }),
   math({ id: 'probstat-bayes', title: '貝氏定理', href: '/math/probstat/bayes/', series: 'probstat', order: 3, topics: ['機率', '統計', 'AI'], blurb: '先說你信多少，再看證據一筆一筆把你說服。', since: '2026-05', color: '#a1467e' }),
-  math({ id: 'probstat-mle', title: '最大似然估計', href: '/math/probstat/mle/', series: 'probstat', order: 4, topics: ['統計', '最佳化', '資料'], blurb: '抓著一個資料點往外拖，看整條線被它拐走。', since: '2026-05', color: '#486aa0' }),
-  math({ id: 'probstat-markov', title: '馬可夫鏈與 MCMC', href: '/math/probstat/markov/', series: 'probstat', order: 5, topics: ['機率', '隨機', '演算法'], blurb: '放一個點出去亂走，看它走出一張地形圖。', since: '2026-05', color: '#50808e' }),
-  math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy/', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '把一條分布猜錯，算算要多付幾個 bit。', since: '2026-05', color: '#b5562a' }),
-  math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '在格子紙上畫一筆，圓圈會照著描一次。', since: '2026-01', color: '#2456a6' }),
-  math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波'], blurb: '把幾個圓滑的波疊起來，疊出一個方的。', since: '2026-01', color: '#3f7fbf' }),
-  math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '拖兩支箭頭，看它們有多像。', since: '2026-01', color: '#c4473a' }),
+  math({ id: 'probstat-mle', title: '最大概似估計', href: '/math/probstat/mle/', series: 'probstat', order: 4, topics: ['統計', '最佳化', '資料'], blurb: '帳篷收走了，只剩七個腳印。把一個腳印往外拖，看圓帳篷被它拽走，尖帳篷一步都不動。', since: '2026-05', color: '#486aa0' }),
+  math({ id: 'probstat-markov', title: '馬可夫鏈與 MCMC', href: '/math/probstat/markov/', series: 'probstat', order: 5, topics: ['機率', '隨機', '演算法'], blurb: '一個醉漢亂走八千步，腳印自己畫出一張地圖。', since: '2026-05', color: '#1f3a6e' }),
+  math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy/', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '猜他今天吃了什麼點心，只能問是非題，平均要問幾題？', since: '2026-05', color: '#e0a800' }),
+  math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '畫一筆，或寫自己的名字，一串只會轉圈的圓照著描一次。可以寄給朋友猜。', since: '2026-01', color: '#2456a6' }),
+  math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波', '聲音'], blurb: '在紙上畫一圈波，用它彈小星星。', since: '2026-01', color: '#3f7fbf' }),
+  math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '指個方向，三角板先碰到誰，誰就第一名。', since: '2026-01', color: '#c4473a' }),
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
 
   /* ---------------- 學・物理 ---------------- */
@@ -142,7 +142,7 @@ export const works: Work[] = [
   tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '排好一張 4×6 去超商印，比照相館便宜很多。', since: '2026-01', color: '#4a90b8' }),
   tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
   tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '產一批通過檢查碼的假卡號、假身分證字號，拿去測表單。', since: '2026-06', color: '#5b7083' }),
-  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入剩多久，算幾點冒菇。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
+  tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '照抄數字，菇就種進土裡。時間到，自己冒出來。', since: '2026-04', color: '#ffc61a' }),
 ];
 
 const byId = new Map(works.map((w) => [w.id, w]));

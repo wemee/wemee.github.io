@@ -1,6 +1,6 @@
 ---
 title: "與 pandas / numpy 結合：真實資料的視覺化"
-description: "df.plot() 底層就是 matplotlib、回傳 Axes，可繼續客製。groupby 彙總後畫圖，並用 numpy 2D 陣列配 imshow / contourf 畫熱圖與等高線。matplotlib 模組收尾課。"
+description: "同一疊訂單，加總起來 3C 墊底，算平均 3C 第一。圖沒有錯，資料也沒有動，換的只有 groupby 後面那個字。"
 track: python
 module: matplotlib
 order: 8
@@ -11,45 +11,38 @@ tags: [matplotlib, pandas, numpy, heatmap, contour]
 related: ["ds/data-analysis/01-workflow"]
 ---
 
-前面七課都用手刻的小資料。真實工作裡，資料幾乎都裝在 **pandas DataFrame** 或 **numpy 陣列**裡。這課把 matplotlib 接上它們——也是入門模組的收尾。
+## 換一個字，名次就倒過來
 
-## 這堂課你會學到
+`sum` 比的是每一類**總共**賣多少，`mean` 比的是**一筆**平均多少。3C 的訂單最少，113 筆，總額就墊底；但每一筆平均 393 元，是四類裡最高的。兩張圖都對，回答的是不同的問題。
 
-- 用 `df.plot()` 一行畫圖，並理解它**底層就是 matplotlib**
-- 把 pandas 的便利與 matplotlib 的控制力**結合**
-- `groupby` 彙總後畫圖
-- 用 numpy 2D 陣列 + `imshow` / `contourf` 畫**熱圖與等高線**
+畫之前先把問題講清楚：要備貨看 `count`，要看業績看 `sum`，要看客人一次花多少看 `mean`。
 
-## 關鍵橋樑：df.plot(ax=ax)
+## 第一名可能只是運氣
 
-`df.plot()` 不是另一套繪圖系統——它底層呼叫的就是 matplotlib，而且**回傳一個 Axes**。所以可以先用 pandas 快速出圖，再接手用前幾課的 `ax.set_xxx()` 客製：
+停在 `mean`，去拖第一行的門檻。平均的冠軍會一直換人，從 0 調到 1000，四類都當過第一。
+
+因為這份訂單是假資料，四類是用同一個公式抽的，本來就沒有誰比較好。真實資料也一樣：差距很小、換個條件就翻盤，就不要拿來下結論。
+
+## 從一列一筆，到一根長條
 
 ```python
+by_cat = orders.groupby("category")["amount"].sum()   # 同一類的收成一個數字
+by_cat = by_cat.sort_values(ascending=False)          # 排好再畫，比高低才輕鬆
+
 fig, ax = plt.subplots()
-df.plot(ax=ax, marker="o")        # pandas 畫到我指定的 ax
-ax.set_title("...")               # 接手客製，前幾課學的全能用
-ax.grid(True, alpha=0.3)
+by_cat.plot.bar(ax=ax)        # 畫在我給的框上
+ax.set_ylabel("Amount")       # 之後就是前面七課的東西
 ```
 
-一列一筆的原始資料，先 `groupby` 彙總再畫：
+`df.plot()` 不是另一套畫圖工具，它在背後叫的就是 matplotlib，畫完把 Axes 還給你。先讓 pandas 畫個大概，再用 `ax.` 慢慢修。
 
-```python
-orders.groupby("category")["amount"].sum().plot.bar(ax=ax)
-```
+## 二維的陣列
 
-## numpy 2D：熱圖與等高線
+一整片數字，用顏色畫：
 
-二維陣列（影像、相關矩陣、地形、機率密度）用兩種圖：
+- `ax.imshow(corr, cmap="coolwarm", vmin=-1, vmax=1)`：一格一個數字，最常拿來畫相關係數。`vmin`、`vmax` 要對稱，0 才會落在中間的灰白色。
+- `ax.contourf(X, Y, Z, levels=20)`：把中間補滿的等高線。先用 `np.meshgrid` 把 x、y 展開成一片座標，算出每一點的高度，再畫。
 
-- **`imshow`** — 離散格子，最常見是相關係數矩陣，配 `cmap="coolwarm"` 與 `colorbar`
-- **`contourf`** — 連續場，先用 `np.meshgrid` 把一維座標展成網格、算出每點 z 值，再畫填色等高線
+兩種都要配 `fig.colorbar()`，沒有尺，顏色就只是顏色。
 
-```python
-X, Y = np.meshgrid(xs, ys)
-Z = np.exp(-(X**2 + Y**2) / 2)        # 2D 高斯
-ax.contourf(X, Y, Z, levels=20, cmap="viridis")
-```
-
-> 🎓 走完這八課，你的視覺化工具箱完整了——從 figure/axes 心智模型，到動畫，再到接上真實資料。
->
-> 👉 進 Colab 拿一份真實 CSV（`pd.read_csv`）動手畫畫看，並挑戰在熱圖格子上用 `ax.text()` 標出數值。
+notebook 從三家分店的累積營收開始，接著是這份訂單、一張相關係數熱圖，和一張等高線圖。
