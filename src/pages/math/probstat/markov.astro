@@ -122,6 +122,8 @@ import Challenge from '@/components/math/Challenge.astro';
     .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
     :global(#stage .stage-stamp) { right: 4px; top: 44px; width: 92px !important; height: auto !important; }
   }
+  /* 手機橫拿：紙比螢幕高，用捲的 */
+  @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 460px !important; } }
   @media (prefers-reduced-motion: reduce) { #answer[data-ready] { animation: none; } }
 </style>
 

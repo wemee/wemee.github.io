@@ -82,6 +82,8 @@ import Tex from '@/components/math/Tex.astro';
     /* 樹往右下長，右上的榴槤底下是空的 */
     :global(#stage .stage-stamp) { right: 4px !important; top: 138px; bottom: auto; width: 88px !important; height: auto !important; }
   }
+  /* 手機橫拿：樹要有高度才長得開，紙比螢幕高，用捲的 */
+  @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 540px !important; } }
 </style>
 
 <script>
