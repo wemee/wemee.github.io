@@ -1,5 +1,5 @@
 /**
- * 結局的構圖：紙插進來之後，狗、旗子和最後一發的紙條都要完整露在外面。
+ * 結局的構圖：紙插進來之後，狗、旗子和最後一發的紙條都要完整露在外面。玩到一半的紙條也不能互相蓋。
  * 放不下的紙條整張不畫，畫面上不會有半截字。
  */
 import { describe, expect, test } from 'vitest';
@@ -50,6 +50,29 @@ function lose(size: { width: number; height: number; sheet: number }, plates: Bo
     const feet = [player, enemy].map((t) => toScreen(view, t.x, t.y));
     return { view, labels: placeLabels(ctx, view), feet, poles: feet.map((f) => f.y - 94 * size1), zoom: camera.zoom / layout.rest.zoom };
 }
+
+test.each(PHONES)('手機 $width×$height：輪到你的時候，剛打完的兩張紙條不會互相蓋', (size) => {
+    let both = 0;
+    for (const stage of STAGES) for (const seed of SEEDS) for (const miss of [-105, -28, 0, 20]) {
+        const core = coreOf(stage, seed);
+        const { player, enemy } = core.getState().turrets;
+        const layout = layoutOf(size.width, size.height, core.getState());
+        const trace = (side: 'player' | 'enemy', x: number, targetX: number, rank: number, label: string) =>
+            ({ side, points: [], apex: { x, y: 0 }, impact: { x, y: core.groundAt(x) }, targetX, floor: core.groundAt(x), label, blocked: false, fix: null, rank }) as Trace;
+        const labels = placeLabels(ctx, {
+            width: size.width, height: size.height, sheet: null, camera: layout.rest, plates: phonePlates(size.width), apron: layout.apron,
+            traces: [trace('player', enemy.x + miss, enemy.x, 0.4, '近了 28 公尺，傷 18'), trace('enemy', player.x + 10, player.x, 0, '傷 28，你往前滑 11 公尺')],
+            actors: { player: { x: player.x, groundY: player.y }, enemy: { x: enemy.x, groundY: enemy.y } } as Record<'player' | 'enemy', ActorView>,
+        });
+        expect(labels[0].trace.side).toBe('enemy');
+        if (labels.length < 2) continue;
+        both++;
+        const [a, b] = labels;
+        expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= LABEL_H - 1, `第 ${stage} 關 種子 ${seed} 差 ${miss}`).toBe(true);
+    }
+    // 放得下的時候兩張都要在，不能圖省事都不畫
+    expect(both).toBeGreaterThan(10);
+});
 
 describe('輸掉的畫面', () => {
     test.each(PHONES)('手機 $width×$height：狗、旗子、紙條都沒被蓋到', (size) => {

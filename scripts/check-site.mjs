@@ -26,9 +26,7 @@ const SITE = 'https://wemee.github.io';
 const EXTERNAL = ['/office-smash/'];
 
 // 還沒翻新、先放過的頁與項目。做好了就把那一行刪掉——已經合格還留著會被提醒。
-const LEGACY = {
-  '/tools/pikmin-t3/': ['description', 'canonical', 'og:image'],
-};
+const LEGACY = {};
 
 // 簡體獨有字：OpenCC 簡轉繁字表裡、GB2312 有而 Big5 沒有的字，再加上 Big5 雖然有、
 // 但台灣文章不會用到的「体、机、听…」。兩岸共用的字（后、里、松、台、面、只…）
