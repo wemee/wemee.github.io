@@ -29,7 +29,7 @@ export async function share(content: ShareContent): Promise<ShareResult> {
   }
 }
 
-/** 把 canvas 現在的畫面變成圖檔分享；不能分享檔案的瀏覽器（多半是桌機）改成下載 */
+/** 把 canvas 現在的畫面變成圖檔：手機開分享面板，用滑鼠的裝置和不能分享檔案的瀏覽器直接下載 */
 export async function shareCanvas(
   canvas: HTMLCanvasElement,
   { name = 'share.png', ...content }: Omit<ShareContent, 'files'> & { name?: string },
@@ -40,7 +40,9 @@ export async function shareCanvas(
   } catch {
     return 'failed';
   }
-  const result = await systemShare({ ...content, files: [file] });
+  // 桌機 Chrome 也有分享面板，但在桌機按「存圖」的人要的是檔案
+  const mouse = globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+  const result = mouse ? null : await systemShare({ ...content, files: [file] });
   if (result) return result;
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);

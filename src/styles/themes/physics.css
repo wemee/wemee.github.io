@@ -1,0 +1,113 @@
+/* 物理區：舊式示波器與儀器桌。
+   面板是淺的、螢幕是暗的；光一律從左上來，用硬邊的亮線與暗線做厚度，不用模糊的大陰影。
+   只放整區共用的東西：配色、材質、字。單一零件的樣式寫在 src/components/physics/ 各自的檔案裡。 */
+
+:root {
+  /* 房間 */
+  --ph-wall: #a9b8a8;
+  --ph-wall-low: #7d9282;
+  --ph-wood: #b98650;
+  --ph-wood-hi: #d3a46c;
+  --ph-wood-lo: #7f5730;
+
+  /* 面板：灰米色烤漆 */
+  --ph-putty: #d8d2c1;
+  --ph-putty-hi: #ece7d9;
+  --ph-putty-lo: #a69f8b;
+  --ph-well: #c5beab;
+  --ph-ink: #26251f;
+  --ph-ink-soft: #565143;
+  /* 機櫃外殼 */
+  --ph-blue: #41606c;
+  --ph-black: #26261f;
+
+  /* 螢幕 */
+  --ph-glass: #04130e;
+  --ph-beam: #82ffb6;
+  --ph-guess: #ffb52e;
+
+  --ph-red: #d32c1a;
+  --ph-paper: #f7f1df;
+  --ph-paper-line: #e3c9a6;
+
+  --ph-num: 'B612 Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --ph-tape: 'Chiron GoRound TC', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+
+  /* 烤漆的細顆粒 */
+  --ph-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .15 0 0 0 0 .14 0 0 0 0 .1 0 0 0 .55 -.18'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
+  /* 機殼的皺紋漆 */
+  --ph-crackle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='turbulence' baseFrequency='.34' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.6 0 0 0 -.34'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23c)' opacity='.26'/%3E%3C/svg%3E");
+
+  --shell-bg: var(--ph-putty);
+  --shell-ink: var(--ph-ink);
+  --shell-accent: var(--ph-red);
+  --shell-foot-bg: var(--ph-black);
+  --shell-foot-ink: #ece7d9;
+}
+
+body { background: var(--ph-putty); }
+
+/* ---------- 字 ---------- */
+
+/* 刻在面板上的字：小、清楚、拉開一點 */
+.ph-engraved {
+  color: var(--ph-ink);
+  font: 500 13px/1.35 var(--shell-sans);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+}
+.ph-num { font-family: var(--ph-num); font-variant-numeric: tabular-nums; }
+
+/* 打字標籤帶：這一區說人話的地方。字是從背面壓凸的，所以邊緣發白 */
+.ph-tape {
+  /* 折行時每一行都是自己的一條 */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0.26em 0.62em 0.3em 0.7em;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 9%, rgb(0 0 0 / 0) 86%, rgb(0 0 0 / 0.24)),
+    var(--tape, var(--ph-red));
+  color: #fff;
+  font-family: var(--ph-tape);
+  font-weight: 700;
+  line-height: 2;
+  letter-spacing: 0.1em;
+  /* 標籤只在標點後面折行；太長時由 Phrases.astro 放的 <wbr> 決定，最後才准硬折 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 1px rgb(255 255 255 / 0.9), 0 0.06em 0 rgb(0 0 0 / 0.38);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.35), 1px 3px 0 rgb(0 0 0 / 0.13);
+}
+.ph-phrases { word-break: keep-all; overflow-wrap: anywhere; }
+.ph-tape.black { --tape: #211f1c; }
+.ph-tape.blue { --tape: #234f74; }
+
+/* ---------- 面 ---------- */
+
+/* 金屬面板：上緣一條亮、下緣一條暗 */
+.ph-plate {
+  background: var(--ph-grain), linear-gradient(168deg, #e2ddce, var(--ph-putty) 46%, #cdc6b3);
+  box-shadow: inset 0 1.5px 0 var(--ph-putty-hi), inset 1.5px 0 0 rgb(255 255 255 / 0.32), inset 0 -2px 0 var(--ph-putty-lo), inset -1.5px 0 0 rgb(0 0 0 / 0.12);
+}
+/* 面板上凹下去的一塊 */
+.ph-recess {
+  background: var(--ph-well);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.3), inset 2px 0 0 rgb(0 0 0 / 0.14), 0 1.5px 0 rgb(255 255 255 / 0.6);
+}
+
+.ph-screw {
+  --turn: 24deg;
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(var(--turn), transparent 43%, #3a372d 43% 57%, transparent 57%), radial-gradient(circle at 34% 28%, #f6f2e6, #a7a08c 72%);
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.28), 0 1.5px 0 1.5px rgb(255 255 255 / 0.5);
+}
+
+/* 金屬面上的連結：滑過去整塊變黃，和全站一樣 */
+.ph-link { color: inherit; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
+.ph-link:hover { background: var(--shell-hover); color: var(--shell-hover-ink); box-shadow: 0 0 0 5px var(--shell-hover); }
+
+/* 長公式在手機上自己捲，不撐破版面 */
+.katex-display { margin: 0; overflow: auto hidden; }

@@ -1,0 +1,41 @@
+---
+/**
+ * 圖廓的東西：指北針、比例尺、圖例。比例尺會跟著 createMap 的 onView 更新：
+ *   setScale(document.querySelector('.rf-margin')!, view.scale)   // 從 margin.ts
+ * slot 是圖例的項目：<li><i class="wave"></i>收到的訊號，越粗越強</li>
+ * 現成的圖示 class：wave、trail、sent、contour、water、shade。
+ */
+interface Props {
+  class?: string;
+}
+---
+<div class:list={['rf-margin rf-board', Astro.props.class]}>
+  <svg class="north" viewBox="0 0 60 60" aria-label="上方是北" role="img">
+    <circle cx="30" cy="34" r="19" fill="none" stroke="currentColor" stroke-width="1" />
+    {Array.from({ length: 24 }, (_, i) => <path d={`M30 ${i % 6 ? 17 : 19}v${i % 6 ? 2 : 5}`} stroke="currentColor" stroke-width="1" transform={`rotate(${i * 15} 30 34)`} />)}
+    <path d="M30 13 36 36l-6-3.5z" fill="currentColor" /><path d="M30 13 24 36l6-3.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+    <text x="30" y="9.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">北</text>
+  </svg>
+  <div class="scale" aria-hidden="true"><span class="ruler"><i></i><i></i></span><span class="nums"><b>0</b><b></b><b></b></span></div>
+  <ul class="legend"><slot /></ul>
+</div>
+
+<style is:global>
+  .rf-margin { display: grid; grid-template-columns: 58px 1fr; gap: 4px 14px; align-items: center; width: 268px; margin-bottom: auto; padding: 10px 14px 12px; }
+  .rf-margin .north { width: 58px; }
+  .rf-margin .ruler { display: flex; width: var(--ruler, 100px); height: 7px; border: 1.3px solid var(--rf-ink); }
+  .rf-margin .ruler i { flex: 1; } .rf-margin .ruler i:first-child { background: var(--rf-ink); }
+  .rf-margin .nums { display: flex; justify-content: space-between; width: calc(var(--ruler, 100px) + 24px); margin: 3px 0 0 -3px; font: 11px/1.2 var(--rf-mono); }
+  .rf-margin .nums b { font-weight: 500; }
+  .rf-margin .legend { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.75; }
+  .rf-margin .legend:empty { display: none; }
+  .rf-margin li { display: grid; grid-template-columns: 58px 1fr; gap: 14px; align-items: center; }
+  .rf-margin li i { height: 13px; }
+  .rf-margin i.wave { background: linear-gradient(90deg, var(--rf-signal) 0 6px, transparent 6px 14px, var(--rf-signal) 14px 19px, transparent 19px 28px, var(--rf-signal) 28px 31px, transparent 31px 42px, var(--rf-signal) 42px 43px, transparent 43px 56px, var(--rf-signal) 56px 57px, transparent 57px); }
+  .rf-margin i.trail { height: 0; border-top: 2px dashed var(--rf-ink); }
+  .rf-margin i.sent { height: 4px; background: var(--rf-signal); }
+  .rf-margin i.contour { background: linear-gradient(var(--rf-contour), var(--rf-contour)) 0 2px / 100% 1px no-repeat, linear-gradient(var(--rf-contour), var(--rf-contour)) 0 10px / 100% 2px no-repeat; }
+  .rf-margin i.water { height: 2.5px; background: #3e7ea6; }
+  .rf-margin i.shade { background: #8f93ad; }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) { .rf-margin { display: none; } }
+</style>

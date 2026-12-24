@@ -60,5 +60,13 @@ describe('shareCanvas', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     expect(await shareCanvas(canvas, { text: 'x' })).toBe('downloaded');
     expect(click).toHaveBeenCalledTimes(1);
+
+    // 用滑鼠的裝置就算有面板也直接下載
+    systemShare.mockClear();
+    nav({ share: systemShare, canShare: () => true });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    expect(await shareCanvas(canvas, { text: 'x' })).toBe('downloaded');
+    expect(systemShare).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledTimes(2);
   });
 });

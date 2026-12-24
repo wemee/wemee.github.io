@@ -1,347 +1,324 @@
 /**
- * Tetris AI Agent — 2-ply 啟發式 + Hold 搜尋（El-Tetris 風格權重）
+ * 會留溝、會等長條的俄羅斯方塊機器。
  *
- * 對「現用塊 + 下一塊」做兩層完整列舉；同時評估「是否使用 Hold」兩種分支。
- * 葉節點以 4 個特徵打分，挑分數最高者執行。
- *
- * 分支量：
- *   1-ply ≈ 40 落點
- *   2-ply ≈ 1,600 落點
- *   2-ply + Hold ≈ 3,200 落點（< 10ms）
- *
- * 權重：El-Tetris (Yiyuan Lee, 2013)。
+ * 往後看幾塊的 beam search（含 Hold），盤面用一列一個整數表示，一次決策約 1～3 毫秒。
+ * 舊版只顧著補洞，600 行裡消四行 0 次；這版的評分把「除了一直行以外都填滿的列」當成資產，
+ * 平常不愛消單行，堆太高才改成保命。權重是用對局模擬調出來的。
  */
-
 import { AlgorithmAgent, type PredictionResult } from '../core/Agent';
 import {
-  SHAPES,
-  TYPE_INDEX,
-  type TetrisObservation,
-  type TetrisAction,
-  type TetrominoType,
+  CELLS,
+  HIDDEN,
+  kindOf,
   type Cell,
+  type Point,
+  type TetrisAction,
+  type TetrisObservation,
+  type TetrominoType,
 } from '@/lib/games/TetrisCore';
 
-const WEIGHTS = {
-  aggregateHeight: -0.510066,
-  completeLines: 0.760666,
-  holes: -0.35663,
-  bumpiness: -0.184483,
+/** 一個位子：盤面、手上的、Hold、後面的。機器和人都用同一種，才能問「換它坐會怎麼放」 */
+export interface Seat {
+  board: Cell[][];
+  current: TetrominoType;
+  hold: TetrominoType | null;
+  next: TetrominoType[];
+  canHold?: boolean;
+  /** 快要頂上來的垃圾列 */
+  pending?: number;
+}
+
+export interface Placement {
+  type: TetrominoType;
+  rotation: number;
+  x: number;
+  cells: Point[];
+  useHold: boolean;
+  /** 往後看幾塊之後的評分，越大越好 */
+  value: number;
+}
+
+export interface Features {
+  holes: number;
+  /** 有洞的列數：洞散在很多列比集中在一列難清 */
+  holeRows: number;
+  /** 洞上面壓了幾格 */
+  cover: number;
+  /** 溝以外的表面有多不平 */
+  bumps: number;
+  /** 溝以外，只有長條填得了的窄縫 */
+  slots: number;
+  /** 溝旁邊已經滿了、只差長條的列數 */
+  ready: number;
+  highest: number;
+  average: number;
+  /** 溝在哪一直行、溝底多高 */
+  well: number;
+  floor: number;
+}
+
+export const WEIGHTS = {
+  holes: -5.2,
+  holeRows: -4,
+  cover: -0.55,
+  bumps: -0.62,
+  slots: -2.6,
+  ready: 2.1,
+  average: -0.35,
+  danger: -0.55,
+  lines: [0, -5, -4, -2.5, 34],
+  /** 快頂到了：什麼都好，先消再說 */
+  rescue: [0, 4, 11, 19, 40],
+};
+export type Weights = typeof WEIGHTS;
+
+const popcount = (n: number) => {
+  let count = 0;
+  for (; n; n &= n - 1) count++;
+  return count;
 };
 
-function rotateMatrixCW(m: number[][]): number[][] {
-  const n = m.length;
-  const out: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      out[x][n - 1 - y] = m[y][x];
+export const toBits = (board: Cell[][]) => board.map((row) => row.reduce<number>((bits, c, x) => (kindOf(c) ? bits | (1 << x) : bits), 0));
+
+/** S、Z、I 轉半圈只是位移，不用重算 */
+const SPINS: Record<TetrominoType, number> = { I: 2, O: 1, T: 4, S: 2, Z: 2, J: 4, L: 4 };
+
+const heightBuffer: number[] = [];
+/** 每一直行多高，寫進共用的陣列省得一直配置 */
+function heights(bits: number[], cols: number): number[] {
+  for (let x = 0; x < cols; x++) heightBuffer[x] = 0;
+  let seen = 0;
+  for (let y = 0; y < bits.length; y++) {
+    let fresh = bits[y] & ~seen;
+    seen |= bits[y];
+    while (fresh) {
+      const low = fresh & -fresh;
+      heightBuffer[31 - Math.clz32(low)] = bits.length - y;
+      fresh ^= low;
     }
   }
-  return out;
+  return heightBuffer;
 }
 
-function getRotatedShape(type: TetrominoType, rotation: number): number[][] {
-  const r = ((rotation % 4) + 4) % 4;
-  let s = SHAPES[type].map((row) => [...row]);
-  for (let i = 0; i < r; i++) s = rotateMatrixCW(s);
-  return s;
-}
-
-/** S/Z/I 上下對稱，180° 後等同；O 完全對稱 */
-function uniqueRotations(type: TetrominoType): number {
-  if (type === 'O') return 1;
-  if (type === 'I' || type === 'S' || type === 'Z') return 2;
-  return 4;
-}
-
-interface SimResult {
-  board: Cell[][];
-  linesCleared: number;
-  topOut: boolean;
-}
-
-/**
- * 純函式：把指定 piece 在 (x, rotation) 從上方落下、鎖定、消行，回傳新盤面。
- * 不修改入參。x 越界則回傳 null。
- */
-function simulatePlace(
-  board: Cell[][],
-  type: TetrominoType,
-  rotation: number,
-  x: number,
-  cols: number,
-  rows: number,
-): SimResult | null {
-  const shape = getRotatedShape(type, rotation);
-
-  for (let py = 0; py < shape.length; py++) {
-    for (let px = 0; px < shape[0].length; px++) {
-      if (!shape[py][px]) continue;
-      const nx = x + px;
-      if (nx < 0 || nx >= cols) return null;
-    }
-  }
-
-  let y = -shape.length;
-  while (true) {
-    let collide = false;
-    for (let py = 0; py < shape.length && !collide; py++) {
-      for (let px = 0; px < shape[0].length; px++) {
-        if (!shape[py][px]) continue;
-        const ny = y + py + 1;
-        const nx = x + px;
-        if (ny >= rows) { collide = true; break; }
-        if (ny >= 0 && board[ny][nx]) { collide = true; break; }
-      }
-    }
-    if (collide) break;
-    y++;
-  }
-
-  const newBoard = board.map((r) => [...r]);
-  let topOut = false;
-  for (let py = 0; py < shape.length; py++) {
-    for (let px = 0; px < shape[0].length; px++) {
-      if (!shape[py][px]) continue;
-      const ny = y + py;
-      const nx = x + px;
-      if (ny < 0) {
-        topOut = true;
-        continue;
-      }
-      newBoard[ny][nx] = TYPE_INDEX[type];
-    }
-  }
-
-  const cleared: number[] = [];
-  for (let r = 0; r < rows; r++) {
-    if (newBoard[r].every((c) => c !== 0)) cleared.push(r);
-  }
-  for (let i = cleared.length - 1; i >= 0; i--) newBoard.splice(cleared[i], 1);
-  for (let i = 0; i < cleared.length; i++) {
-    newBoard.unshift(new Array(cols).fill(0));
-  }
-
-  return { board: newBoard, linesCleared: cleared.length, topOut };
-}
-
-function computeColumnHeights(board: Cell[][], cols: number, rows: number): number[] {
-  const heights = new Array(cols).fill(0);
-  for (let x = 0; x < cols; x++) {
-    for (let y = 0; y < rows; y++) {
-      if (board[y][x] !== 0) {
-        heights[x] = rows - y;
-        break;
-      }
-    }
-  }
-  return heights;
-}
-
-function countHoles(board: Cell[][], cols: number, rows: number): number {
+export function measure(bits: number[], cols: number): Features {
+  const full = (1 << cols) - 1;
+  const h = heights(bits, cols);
+  let seen = 0;
   let holes = 0;
-  for (let x = 0; x < cols; x++) {
-    let blockSeen = false;
-    for (let y = 0; y < rows; y++) {
-      if (board[y][x] !== 0) blockSeen = true;
-      else if (blockSeen) holes++;
+  let holeRows = 0;
+  let cover = 0;
+  let stacked = 0;
+  for (const row of bits) {
+    const gaps = popcount(seen & ~row);
+    if (gaps) {
+      holes += gaps;
+      holeRows++;
+      cover += Math.min(stacked, 5);
     }
+    if (row) stacked++;
+    seen |= row;
   }
-  return holes;
+
+  // 溝：最低的那一直行；一樣低就選靠邊的，靠邊的溝兩邊比較好填平
+  let well = cols - 1;
+  for (let x = cols - 2; x >= 0; x--) if (h[x] < h[well] || (h[x] === h[well] && x === 0)) well = x;
+  let ready = 0;
+  for (let y = bits.length - 1 - h[well]; y >= 0 && bits[y] === (full & ~(1 << well)); y--) ready++;
+
+  let bumps = 0;
+  let slots = 0;
+  let highest = 0;
+  let sum = 0;
+  let previous = -1;
+  for (let x = 0; x < cols; x++) {
+    highest = Math.max(highest, h[x]);
+    sum += h[x];
+    if (x === well) continue;
+    if (previous >= 0) {
+      const step = Math.abs(h[x] - h[previous]);
+      bumps += step + (step > 2 ? step - 2 : 0);
+    }
+    const left = x === 0 ? 99 : h[x - 1];
+    const right = x === cols - 1 ? 99 : h[x + 1];
+    const depth = Math.min(x - 1 === well ? 99 : left, x + 1 === well ? 99 : right) - h[x];
+    if (depth >= 3 && depth < 90) slots += depth - 2;
+    previous = x;
+  }
+  return { holes, holeRows, cover, bumps, slots, ready, highest, average: sum / cols, well, floor: h[well] };
 }
 
-function evaluateBoard(
-  board: Cell[][],
-  totalLines: number,
-  cols: number,
-  rows: number,
-): number {
-  const heights = computeColumnHeights(board, cols, rows);
-  let aggregateHeight = 0;
-  let bumpiness = 0;
-  for (let i = 0; i < cols; i++) aggregateHeight += heights[i];
-  for (let i = 0; i < cols - 1; i++) bumpiness += Math.abs(heights[i] - heights[i + 1]);
-  const holes = countHoles(board, cols, rows);
+interface Node {
+  bits: number[];
+  hold: TetrominoType | null;
+  /** 下一塊是 next[at] */
+  at: number;
+  gained: number;
+  root: number;
+  value: number;
+}
+
+export interface ThinkOptions {
+  /** 往後看幾塊（含手上這塊） */
+  depth?: number;
+  beam?: number;
+  weights?: Weights;
+}
+
+function grade(bits: number[], cols: number, rows: number, pending: number, w: Weights): number {
+  const f = measure(bits, cols);
+  const over = Math.max(0, f.highest + pending - rows * 0.6);
   return (
-    WEIGHTS.aggregateHeight * aggregateHeight +
-    WEIGHTS.completeLines * totalLines +
-    WEIGHTS.holes * holes +
-    WEIGHTS.bumpiness * bumpiness
+    w.holes * f.holes + w.holeRows * f.holeRows + w.cover * f.cover + w.bumps * f.bumps + w.slots * f.slots +
+    w.ready * Math.min(f.ready, 6) + w.average * f.average + w.danger * over * over
   );
 }
 
-interface PlacementRange {
-  rotation: number;
-  xLo: number;
-  xHi: number;
+/** 從正上方直直放下去；放不下（整塊都在天花板上面）回 null */
+function drop(bits: number[], cells: Point[], cols: number, h: number[]) {
+  let y = Infinity;
+  for (const [cx, cy] of cells) y = Math.min(y, bits.length - h[cx] - 1 - cy);
+  if (cells.every(([, cy]) => y + cy < HIDDEN)) return null;
+  const full = (1 << cols) - 1;
+  const out = bits.slice();
+  for (const [cx, cy] of cells) if (y + cy >= 0) out[y + cy] |= 1 << cx;
+  const lines = sweep(out, full);
+  return { bits: out, lines, y };
 }
 
-/** 列出某塊型所有可行的 (rotation, x 範圍) */
-function enumeratePlacements(type: TetrominoType, cols: number): PlacementRange[] {
-  const ranges: PlacementRange[] = [];
-  const uniq = uniqueRotations(type);
-  for (let rot = 0; rot < uniq; rot++) {
-    const shape = getRotatedShape(type, rot);
-    let minPx = shape[0].length;
-    let maxPx = -1;
-    for (let py = 0; py < shape.length; py++) {
-      for (let px = 0; px < shape[0].length; px++) {
-        if (shape[py][px]) {
-          if (px < minPx) minPx = px;
-          if (px > maxPx) maxPx = px;
-        }
-      }
-    }
-    ranges.push({ rotation: rot, xLo: -minPx, xHi: cols - 1 - maxPx });
+function sweep(bits: number[], full: number): number {
+  let lines = 0;
+  for (let y = 0; y < bits.length; y++) {
+    if (bits[y] !== full) continue;
+    bits.splice(y, 1);
+    bits.unshift(0);
+    lines++;
   }
-  return ranges;
+  return lines;
 }
 
-/** 給定盤面和塊型，回傳所有合法落點裡的最高評分（用於 2-ply 葉節點） */
-function bestSecondPlyScore(
-  board: Cell[][],
-  type: TetrominoType,
-  prevLines: number,
-  cols: number,
-  rows: number,
-): number {
-  let best = -Infinity;
-  for (const range of enumeratePlacements(type, cols)) {
-    for (let x = range.xLo; x <= range.xHi; x++) {
-      const r = simulatePlace(board, type, range.rotation, x, cols, rows);
-      if (!r || r.topOut) continue;
-      const s = evaluateBoard(r.board, prevLines + r.linesCleared, cols, rows);
-      if (s > best) best = s;
-    }
+/** 某一塊所有直直放得下去的位置 */
+function* spots(type: TetrominoType, cols: number) {
+  for (let rotation = 0; rotation < SPINS[type]; rotation++) {
+    const cells = CELLS[type][rotation];
+    const min = Math.min(...cells.map(([x]) => x));
+    const max = Math.max(...cells.map(([x]) => x));
+    for (let x = -min; x < cols - max; x++) yield { rotation, x, cells: cells.map(([cx, cy]) => [cx + x, cy] as const) };
   }
-  return best;
+}
+const spotCache = new Map<string, ReturnType<typeof listSpots>>();
+const listSpots = (type: TetrominoType, cols: number) => [...spots(type, cols)];
+function allSpots(type: TetrominoType, cols: number) {
+  const key = type + cols;
+  let list = spotCache.get(key);
+  if (!list) spotCache.set(key, (list = listSpots(type, cols)));
+  return list;
 }
 
-export interface BestPlacement {
-  rotation: number;
-  x: number;
-  score: number;
-}
+const lineValue = (lines: number, bits: number[], cols: number, rows: number, pending: number, w: Weights) => {
+  if (!lines) return 0;
+  const h = heights(bits, cols);
+  let highest = 0;
+  for (let x = 0; x < cols; x++) highest = Math.max(highest, h[x]);
+  return (highest + lines + pending > rows * 0.6 ? w.rescue : w.lines)[lines];
+};
 
-interface SequenceResult {
-  placement: BestPlacement;
-  score: number;
-}
+/** 所有放法，照評分從好到壞。第一個就是它會選的 */
+export function think(seat: Seat, { depth = 3, beam = 10, weights = WEIGHTS }: ThinkOptions = {}): Placement[] {
+  const cols = seat.board[0].length;
+  const rows = seat.board.length - HIDDEN;
+  const pending = seat.pending ?? 0;
+  const options: Placement[] = [];
+  let layer: Node[] = [];
 
-/**
- * 對 firstType 列舉所有落點；若 secondType 存在，再向下展開一層取最大值作為葉節點分數。
- * 回傳第一層的最佳落點（含累計分數）。
- */
-function findBestSequence(
-  board: Cell[][],
-  firstType: TetrominoType,
-  secondType: TetrominoType | null,
-  cols: number,
-  rows: number,
-): SequenceResult | null {
-  let best: SequenceResult | null = null;
-
-  for (const range of enumeratePlacements(firstType, cols)) {
-    for (let x = range.xLo; x <= range.xHi; x++) {
-      const sim1 = simulatePlace(board, firstType, range.rotation, x, cols, rows);
-      if (!sim1 || sim1.topOut) continue;
-
-      let leafScore: number;
-      if (secondType) {
-        const second = bestSecondPlyScore(sim1.board, secondType, sim1.linesCleared, cols, rows);
-        if (second === -Infinity) continue;
-        leafScore = second;
-      } else {
-        leafScore = evaluateBoard(sim1.board, sim1.linesCleared, cols, rows);
+  const expand = (node: Node, type: TetrominoType, hold: TetrominoType | null, at: number, into: Node[], useHold: boolean) => {
+    const h = heights(node.bits, cols).slice(0, cols);
+    for (const spot of allSpots(type, cols)) {
+      const landed = drop(node.bits, spot.cells, cols, h);
+      if (!landed) continue;
+      const gained = node.gained + lineValue(landed.lines, landed.bits, cols, rows, pending, weights);
+      const value = gained + grade(landed.bits, cols, rows, pending, weights);
+      let root = node.root;
+      if (root < 0) {
+        root = options.length;
+        const cells = spot.cells.map(([x, y]) => [x, y + landed.y] as const);
+        options.push({ type, rotation: spot.rotation, x: spot.x, cells, useHold, value });
       }
-
-      if (!best || leafScore > best.score) {
-        best = {
-          placement: { rotation: range.rotation, x, score: leafScore },
-          score: leafScore,
-        };
-      }
+      into.push({ bits: landed.bits, hold, at, gained, root, value });
     }
-  }
+  };
+  const grow = (node: Node, type: TetrominoType, canHold: boolean, into: Node[]) => {
+    expand(node, type, node.hold, node.at, into, false);
+    if (!canHold) return;
+    const other = node.hold ?? seat.next[node.at];
+    if (other && other !== type) expand(node, other, type, node.hold ? node.at : node.at + 1, into, true);
+  };
 
-  return best;
+  const start: Node = { bits: toBits(seat.board), hold: seat.hold, at: 0, gained: 0, root: -1, value: 0 };
+  grow(start, seat.current, seat.canHold ?? true, layer);
+  const shallow = options.map((o) => o.value);
+
+  for (let ply = 1; ply < depth; ply++) {
+    layer.sort((a, b) => b.value - a.value);
+    const next: Node[] = [];
+    for (const node of layer.slice(0, beam)) {
+      const type = seat.next[node.at];
+      if (type) grow({ ...node, at: node.at + 1 }, type, true, next);
+    }
+    if (!next.length) break;
+    layer = next;
+    // 沒有被往下看的放法留著淺層的分數，但要排在看過的後面
+    for (const [i, value] of shallow.entries()) options[i].value = value - 1000;
+    for (const node of layer) options[node.root].value = Math.max(options[node.root].value, node.value);
+  }
+  return options.sort((a, b) => b.value - a.value);
 }
 
-export interface BestPlan {
-  useHold: boolean;
-  placement: BestPlacement;
+/** 替一個已經放好的位置打分，和 think 的 value 可以直接比 */
+export function judge(seat: Seat, cells: Point[], placed: TetrominoType, options: ThinkOptions = {}): number {
+  const { depth = 3, beam = 10, weights = WEIGHTS } = options;
+  const cols = seat.board[0].length;
+  const rows = seat.board.length - HIDDEN;
+  const bits = toBits(seat.board);
+  for (const [x, y] of cells) if (y >= 0) bits[y] |= 1 << x;
+  const lines = sweep(bits, (1 << cols) - 1);
+  const pending = seat.pending ?? 0;
+  const gained = lineValue(lines, bits, cols, rows, pending, weights);
+  const swapped = placed !== seat.current;
+  const hold = swapped ? seat.current : seat.hold;
+  const at = swapped && !seat.hold ? 1 : 0;
+  if (depth <= 1 || !seat.next[at]) return gained + grade(bits, cols, rows, pending, weights);
+  const board = bits.map((row) => Array.from({ length: cols }, (_, x) => (row >> x) & 1));
+  const rest = think({ board, current: seat.next[at], hold, next: seat.next.slice(at + 1), pending }, { ...options, depth: depth - 1 });
+  return rest.length ? gained + rest[0].value : -9999;
 }
 
 export class TetrisAgent extends AlgorithmAgent<TetrisObservation, TetrisAction> {
-  constructor() {
+  constructor(private readonly options: ThinkOptions = {}) {
     super({ cacheKey: 'tetris-ai-2ply-hold-v1' });
   }
 
+  /** 這塊要放哪裡 */
+  plan(obs: Pick<TetrisObservation, 'board' | 'current' | 'hold' | 'next' | 'canHold' | 'pending'>): Placement | null {
+    if (!obs.current) return null;
+    return think({ ...obs, current: obs.current.type }, { ...this.options })[0] ?? null;
+  }
+
+  /** 朝那個位置走一步 */
   step(obs: TetrisObservation): TetrisAction {
     if (obs.gameOver || !obs.current) return 'tick';
-    const plan = this.findBestPlan(obs);
-    if (!plan) return 'hardDrop';
-    if (plan.useHold) return 'hold';
-
-    const cur = obs.current;
-    const uniq = uniqueRotations(cur.type);
-    const curRotMod = ((cur.rotation % uniq) + uniq) % uniq;
-
-    if (curRotMod !== plan.placement.rotation) {
-      const delta = (plan.placement.rotation - curRotMod + uniq) % uniq;
-      if (uniq === 4 && delta === 3) return 'rotateCCW';
-      return 'rotateCW';
-    }
-    if (cur.x < plan.placement.x) return 'right';
-    if (cur.x > plan.placement.x) return 'left';
-    return 'hardDrop';
+    const plan = this.plan(obs);
+    return plan ? towards(obs.current, plan) : 'hardDrop';
   }
 
   async predict(obs: TetrisObservation): Promise<PredictionResult<TetrisAction>> {
     return { action: this.step(obs) };
   }
+}
 
-  /**
-   * 同時評估「不 Hold」與「Hold」兩條路徑的 2-ply 最佳值，回傳較高者。
-   * 同分時偏好不 Hold（避免不必要的動作）。
-   */
-  findBestPlan(obs: TetrisObservation): BestPlan | null {
-    if (!obs.current) return null;
-    const { cols, rows } = obs;
-
-    // 路徑 A：直接打現用塊；第二層 = next[0]
-    const planA = findBestSequence(
-      obs.board,
-      obs.current.type,
-      obs.next[0] ?? null,
-      cols,
-      rows,
-    );
-
-    // 路徑 B：先 Hold，這回合改打交換出來的塊
-    let planB: SequenceResult | null = null;
-    if (obs.canHold) {
-      let playType: TetrominoType | null;
-      let secondType: TetrominoType | null;
-      if (obs.hold !== null) {
-        // 與已暫存的塊交換 → 這回合打 hold；隊列不變，下一塊仍為 next[0]
-        playType = obs.hold;
-        secondType = obs.next[0] ?? null;
-      } else {
-        // 暫存槽空 → 暫存現用塊並彈出 next[0] 來打；下一塊變成 next[1]
-        playType = obs.next[0] ?? null;
-        secondType = obs.next[1] ?? null;
-      }
-      if (playType) {
-        planB = findBestSequence(obs.board, playType, secondType, cols, rows);
-      }
-    }
-
-    if (!planA && !planB) return null;
-    if (!planA) return { useHold: true, placement: planB!.placement };
-    if (!planB) return { useHold: false, placement: planA.placement };
-    return planB.score > planA.score
-      ? { useHold: true, placement: planB.placement }
-      : { useHold: false, placement: planA.placement };
-  }
+/** 從現在的樣子到目標還差哪一個動作；到了就放手 */
+export function towards(piece: { type: TetrominoType; rotation: number; x: number }, plan: Placement): TetrisAction {
+  if (plan.useHold && piece.type !== plan.type) return 'hold';
+  if (piece.rotation !== plan.rotation) return (plan.rotation - piece.rotation + 4) % 4 === 3 ? 'rotateCCW' : 'rotateCW';
+  if (piece.x !== plan.x) return piece.x < plan.x ? 'right' : 'left';
+  return 'hardDrop';
 }
