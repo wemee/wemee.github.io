@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { nameWall, type Shape } from './name';
-import { fieldFrom, IDLE, Opening } from './opening';
+import { fieldFrom, IDLE, LOOK_FIRST, Opening, SETTLE, STILL_PLAYING } from './opening';
 
 const DT = 1 / 60;
 /** 平常每種人打兩局；SEEDS=40 可以打多一點 */
 const SEEDS = Number(process.env.SEEDS ?? 2);
 
 /** 桌機 1280×800 與手機 390×664 的版面，數字和 index.astro 的 CSS 一致就好，不必分毫不差 */
-function stage(shape: Shape, seed: number) {
+function stage(shape: Shape, seed: number, calm = false) {
   const wall = nameWall(shape);
   const [w, h] = shape === 'wide' ? [1280, 610] : [390, 470];
   const cell = shape === 'wide' ? (w * 0.84) / wall.cols : (w * 0.92) / wall.cols;
-  return new Opening(wall, fieldFrom(w, h, { x: (w - wall.cols * cell) / 2, y: 34, cell, rows: wall.rows }), seed);
+  return new Opening(wall, fieldFrom(w, h, { x: (w - wall.cols * cell) / 2, y: 34, cell, rows: wall.rows }), seed, calm);
 }
 
 interface Hand {
@@ -124,5 +124,40 @@ describe('開場', () => {
     game.rebuild();
     expect(game.core.left).toBe(game.total);
     expect(game.mode).toBe('auto');
+  });
+
+  /** 打到牆倒，然後每 every 秒點一下、總共點 taps 下。回傳門牌升上來、門開各在牆倒後第幾秒 */
+  function ending(calm: boolean, every = Infinity, taps = 0) {
+    const game = stage('tall', 4, calm);
+    game.almost(3);
+    while (game.mode !== 'down') {
+      game.poke();
+      game.step(DT, { x: game.core.balls[0].x });
+    }
+    const at: Record<string, number> = {};
+    for (let t = DT, next = every; t < 12; t += DT) {
+      if (t >= next && taps-- > 0) {
+        game.poke();
+        next += every;
+      }
+      game.step(DT);
+      for (const e of game.events) at[e.type] ??= t;
+    }
+    return at;
+  }
+
+  it.each([[false, SETTLE], [true, 0]] as const)('減少動態=%s：牆倒了一定會收尾，門牌升上來一秒後才點得進去', (calm, ready) => {
+    const { settle, unlock } = ending(calm);
+    expect(settle).toBeCloseTo(ready, 1);
+    expect(unlock - settle).toBeGreaterThanOrEqual(LOOK_FIRST - DT);
+    expect(unlock - settle).toBeLessThan(LOOK_FIRST + 0.1);
+  });
+
+  it('用點的在玩的人，牆倒了手還沒停就不會被帶去別頁；停下來再點才算進門', () => {
+    // 每 0.55 秒點一下，又點了八下（4.4 秒）
+    const { unlock } = ending(false, 0.55, 8);
+    expect(unlock).toBeGreaterThan(8 * 0.55 + STILL_PLAYING - 0.1);
+    // 停過手、看到門牌才點的，不會被當成還在打球而一直關著
+    expect(ending(false, 1.6, 6).unlock).toBeLessThan(SETTLE + LOOK_FIRST + 0.1);
   });
 });

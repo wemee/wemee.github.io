@@ -5,7 +5,7 @@
 import { ease, lerp } from '@/lib/kit/juice';
 import { createRng } from '@/lib/kit/rng';
 import { LOOKS, NOTE_GROW, noteBorder, type Scene, type Shard } from '@/lib/games/breakout/scene';
-import type { Opening } from './opening';
+import { CRACK_SECONDS, type Opening } from './opening';
 
 type Ctx = CanvasRenderingContext2D;
 const DT = 1 / 60;
@@ -300,8 +300,6 @@ interface Slab {
   spin: number;
 }
 
-export const CRACK_SECONDS = 0.55;
-
 /** 整面牆先裂開、再一塊塊掉下去。sheet 是倒的那一刻的牆；上面兩角會留幾塊黏著，才像真的拆過 */
 export class Fall {
   age = 0;
@@ -321,7 +319,8 @@ export class Fall {
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = PAINT.sideTop;
     c.fillRect(0, 0, sheet.width, sheet.height);
-    const nx = Math.max(4, Math.round(w / 150));
+    // 手機打橫時只切四欄的話，黏在上面的兩角會遮掉半面牆
+    const nx = Math.max(w > h ? 7 : 4, Math.round(w / 150));
     const ny = Math.max(4, Math.round(h / 118));
     const dots = Array.from({ length: ny + 1 }, (_, r) => Array.from({ length: nx + 1 }, (_, c): [number, number] => [
       (c / nx) * w + (c && c < nx ? rng.range(-0.36, 0.36) * (w / nx) : 0),
@@ -345,6 +344,14 @@ export class Fall {
       }
     }
     this.slabs.sort((p, q) => p.cy - q.cy);
+  }
+
+  /** 不演了，直接看到拆完的樣子 */
+  skip() {
+    this.age = 9;
+    this.slabs = this.slabs.filter((s) => s.wait === Infinity);
+    this.dust = [];
+    this.done = true;
   }
 
   update(dt: number) {

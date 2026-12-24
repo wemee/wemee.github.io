@@ -14,6 +14,8 @@ const rooms = ROOMS.map((room) => {
 });
 ---
 <section class="flat" id="rooms" aria-labelledby="rooms-title" style={`--rows:${rows};--tall:${ROOMS.reduce((n, r) => n + r.phone, 0)}px`}>
+  {/* 沒捲動之前先不要載樓下的圖和字體：lazy 的圖離畫面兩千多 px 就會開始抓，整棟前半都會跟首屏搶。沒有 JS 的人照常看得到 */}
+  <script is:inline>if (!scrollY && !location.hash) document.currentScript.parentElement.dataset.shut = '';</script>
   <h2 id="rooms-title"><span>樓下住了 {rooms.length} 戶，</span><span>每一間都能碰。</span></h2>
   <div class="building">
     {rooms.map(({ id, side, phone, hint, bg, ink, face, plate, work, seat, poster }) => (
@@ -39,7 +41,7 @@ const rooms = ROOMS.map((room) => {
 
 <style>
   .flat { --u: clamp(9px, 0.76vw, 13px); --slab: 10px; background: #1c1a2b; color: #fff;
-    /* 還沒捲到就先不排版：門牌的字體要用到才下載，首屏少一百 KB */
+    /* 遠的那幾層先不排版 */
     content-visibility: auto; contain-intrinsic-size: auto calc(var(--rows) * var(--u) + 130px); }
   h2 { padding: 34px var(--shell-pad) 30px; font: 400 clamp(26px, 3.6vw, 54px)/1.2 var(--home-round); color: #ffc61a; }
   h2 span { display: inline-block; }
@@ -51,6 +53,9 @@ const rooms = ROOMS.map((room) => {
   .view { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .view[data-live] img { visibility: hidden; }
+  /* 沒有框的圖不會載，沒用到的字體也不會 */
+  .flat[data-shut] .view img { display: none; }
+  .flat[data-shut] :is(h2, h3) { font-family: sans-serif; }
   .view :global(.stage), .view :global(canvas) { position: absolute; inset: 0; }
 
   a { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 14px; padding: 12px 18px 14px; background: var(--bg); color: var(--fg); text-decoration: none; }

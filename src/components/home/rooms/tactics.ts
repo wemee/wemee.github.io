@@ -1,4 +1,4 @@
-/** 戲台上一群拿刀拿槍的圍著一個手無寸鐵的。點一下，他跳開，他們自己撞成一團 */
+/** 戲台上一群拿刀拿槍的圍著一個手無寸鐵的。點一下，他跳開，他們自己撞成一團；躺著也叫得起來再撞一次 */
 import type { Dir } from '@/lib/games/tactics/core';
 import { boom, dust, stars, word } from '@/lib/games/tactics/art/effects';
 import { foot, type Layout } from '@/lib/games/tactics/art/layout';
@@ -21,6 +21,12 @@ const CAST: { role: Role; at: [number, number]; dir: Dir }[] = [
 const MIDDLE = { x: 2.5, y: 1.9 };
 /** 衝過去、撞上、躺著、爬起來各到第幾秒 */
 const T = { crash: 0.42, lie: 1.25, up: 3.1, home: 3.8 };
+/** 撞完至少讓人看到他們飛出去，才能再撲一次 */
+const SEEN = T.crash + 0.32;
+/** 主角跳起來：初速和重力（一格 122），騰空約一秒 */
+const JUMP = 690;
+const GRAVITY = 1240;
+const TURN = Math.PI * 2;
 
 export function mount(box: HTMLElement): Room {
   let l: Layout;
@@ -33,12 +39,30 @@ export function mount(box: HTMLElement): Room {
   let act = -1;
   let waited = 0;
   let throwTo: { x: number; y: number; roll: number }[] = [];
+  /** 撲上去的時候各從什麼姿勢開始：站著、還在天上、或躺在地上 */
+  let from: { x: number; y: number; lift: number; roll: number }[] = [];
+  /** 還沒撞完就又點了一下，撞完馬上再來 */
+  let again = false;
+  let speed = 0;
+  /** 主角還有多少圈沒翻完 */
+  let spin = 0;
 
   const start = () => {
-    if (act >= 0) return;
     act = 0;
     waited = 0;
+    again = false;
+    from = people.slice(0, 4).map(({ pos, pose }) => ({ x: pos.x, y: pos.y, lift: pose.lift, roll: Math.atan2(Math.sin(pose.roll), Math.cos(pose.roll)) }));
+  };
+  /** 點下去主角一定先跳，不管其他人演到哪 */
+  const tap = () => {
+    const { pose } = hero;
+    // 在半空中還能再踩一下，但不會飛出屋頂
+    speed = Math.sqrt(Math.min(JUMP * JUMP, 2 * GRAVITY * Math.max(40, 330 - pose.lift)));
+    spin = Math.min(spin + TURN, TURN * 2);
+    effects.push(dust(hero.pos));
     if (audible()) sound.sweep(300, 900, 0.3, { gain: 0.08 });
+    if (act >= 0 && act < SEEN) again = true;
+    else start();
   };
   const crash = () => {
     effects = [...boom(MIDDLE), word('砰！', MIDDLE, '#ff5a2a', 92, 1), ...people.slice(0, 4).map((b) => stars(b.pos))];
@@ -70,10 +94,11 @@ export function mount(box: HTMLElement): Room {
       time += dt;
       shake.update(dt);
       for (const e of effects) e.age += dt;
-      effects = effects.filter((e) => e.age < Math.min(e.life, 9));
+      // 連點的時候紙屑一層疊一層，留最近的就好
+      effects = effects.filter((e) => e.age < Math.min(e.life, 9)).slice(-60);
       if (act < 0) {
         // 台下沒人喊就自己演一次，之後十秒一輪
-        if ((waited += dt) > 6) start();
+        if ((waited += dt) > 6) tap();
       } else {
         const was = act;
         act += dt;
@@ -84,7 +109,10 @@ export function mount(box: HTMLElement): Room {
           if (act < T.crash) {
             const k = ease.inCubic(act / T.crash);
             const side = hx < 2.5 ? -0.55 : 0.55;
-            b.pos = { x: lerp(hx, MIDDLE.x + side, k), y: lerp(hy, MIDDLE.y + (hy < 2 ? -0.25 : 0.35), k) };
+            const rise = clamp(act / (T.crash * 0.6), 0, 1);
+            b.pos = { x: lerp(from[i].x, MIDDLE.x + side, k), y: lerp(from[i].y, MIDDLE.y + (hy < 2 ? -0.25 : 0.35), k) };
+            p.lift = from[i].lift * (1 - rise);
+            p.roll = from[i].roll * (1 - ease.outCubic(rise));
             p.lean = 0.3 * k;
             p.step = act * 30;
             p.mood = 'calm';
@@ -108,14 +136,18 @@ export function mount(box: HTMLElement): Room {
             Object.assign(p, { ...rest(b.role), roll: p.roll });
           }
         });
-        // 主角跳起來，看他們撞完再落下
-        const k = clamp(act / (T.lie - 0.1), 0, 1);
-        hero.pose.lift = Math.sin(k * Math.PI) * 190;
-        hero.pose.squash = act < 0.1 ? 0.8 : 1;
-        hero.pose.mood = act < T.lie ? 'shock' : 'calm';
-        hero.pose.roll = k < 1 ? k * Math.PI * 2 : 0;
-        if (act > T.home + 0.4) act = -1;
+        if (again && act >= SEEN) start();
+        else if (act > T.home + 0.4) act = -1;
       }
+      const { pose } = hero;
+      const air = pose.lift > 0 || speed > 0;
+      speed -= air ? GRAVITY * dt : 0;
+      pose.lift = Math.max(0, pose.lift + speed * dt);
+      if (!pose.lift) speed = 0;
+      spin = Math.max(0, spin - (TURN / 0.9) * Math.max(1, spin / TURN) * dt);
+      pose.roll = -spin;
+      pose.squash = air && !pose.lift ? 0.8 : lerp(pose.squash, 1, 0.2);
+      pose.mood = pose.lift > 0 ? 'shock' : 'calm';
       for (const b of people) settle(b, dt);
     },
     render(g) {
@@ -175,6 +207,6 @@ export function mount(box: HTMLElement): Room {
     // 主角會往你這邊看
     if (act < 0) hero.dir = !p || Math.abs(p.x - sheet.width / 2) < 50 ? 2 : p.x < sheet.width / 2 ? 3 : 1;
   });
-  onTap(box, start);
+  onTap(box, tap);
   return { destroy: () => sheet.loop.destroy() };
 }

@@ -9,9 +9,9 @@ import { sound } from '@/lib/kit/sound';
 import { best } from '@/lib/kit/store';
 import { audible, mountHushButton } from './hush';
 import { nameWall, type NameWall, type Shape } from './name';
-import { fieldFrom, Opening } from './opening';
+import { CRACK_SECONDS, fieldFrom, Opening } from './opening';
 import { TRIOS } from './trios';
-import { CRACK_SECONDS, drawMoving, drawShutter, drawWall, Fall, LOOK, type Paint } from './wallArt';
+import { drawMoving, drawShutter, drawWall, Fall, LOOK, type Paint } from './wallArt';
 
 /** 鐵門放下來、橫條淡掉各花幾秒 */
 const SHUT = 0.55;
@@ -63,14 +63,15 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
   function fit() {
     const now: Shape = names.tall.getClientRects().length ? 'tall' : 'wide';
     if (now !== shape) {
-      const before = game?.mode;
+      const before = game;
       shape = now;
       wall = nameWall(shape);
-      game = new Opening(wall, field(), Date.now() % 1e6);
+      game = new Opening(wall, field(), Date.now() % 1e6, calm);
       scene = new Scene(game.core, LOOK);
       scene.measure = measure;
-      if (before === 'down') game.mode = 'down';
+      if (before?.mode === 'down') Object.assign(game, { mode: 'down', ending: before.ending });
       placeDoors();
+      if (before) furnish();
     } else {
       game.resize(field());
       scene.resized();
@@ -97,11 +98,10 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
   }
 
   function furnish() {
-    TRIOS[trio].forEach(({ id, at }, i) => {
+    TRIOS[trio].forEach(({ id }, i) => {
       const door = doors[i];
       const img = door.querySelector('img')!;
-      img.src = `/works/${id}.webp`;
-      img.style.objectPosition = `${at}% 50%`;
+      img.src = `/works/home/door-${id}${shape === 'tall' ? '-slim' : ''}.webp`;
       door.href = titles[id].href;
       door.querySelector('b')!.textContent = titles[id].title;
     });
@@ -121,6 +121,7 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
     say.textContent = line;
   }
 
+  /** 門牌升上來。這時候還點不進去，等 unlock */
   function finish() {
     const { seconds } = game;
     const before = best(RECORD).value;
@@ -128,9 +129,10 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
     said = `${Math.round(seconds)} 秒拆完，${isNew && before !== null ? '比上次快' : '後面有人住'}。`;
     say.textContent = said;
     root.dataset.mode = 'down';
-    behind.inert = false;
     again.hidden = false;
     pause.hidden = true;
+    if (audible()) sounds.clear();
+    dispatchEvent(new Event('home:down'));
   }
 
   function collapse() {
@@ -139,7 +141,7 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
     g.scale(dpr(), dpr());
     drawWall(g, game, scene, { dpr: dpr(), thick: thick() });
     fall = new Fall(sheet, view.width, view.height, game.lastHit, blank, ++round);
-    if (calm) fall.age = 9;
+    if (calm) fall.skip();
     shake.hit(0.7);
     loop.freeze(calm ? 0 : 130);
     if (audible()) {
@@ -182,29 +184,29 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
         if (e.type === 'turn') {
           if (e.mode === 'down') collapse();
           else flip = 0;
+        } else if (e.type === 'settle') finish();
+        else if (e.type === 'unlock') {
+          behind.inert = false;
+          root.dataset.open = '';
         } else if (e.type === 'grow') scene.react([{ type: 'regrow', bricks: e.bricks } as never]);
         else if (e.type === 'giveup') {
           shake.hit(0.45);
           if (audible()) sound.noise({ attack: 0.1, hold: 0.2, release: 0.9, gain: 0.3, filter: { freq: 240, to: 60 }, id: 'groan' });
         } else if (e.type === 'collapse') shake.hit(Math.min(0.4, e.count * 0.02));
       }
-      const heard = game.events.filter((e) => e.type !== 'turn' && e.type !== 'grow' && e.type !== 'giveup');
+      const own = ['turn', 'grow', 'giveup', 'settle', 'unlock'];
+      const heard = game.events.filter((e) => !own.includes(e.type));
       scene.react(heard as never);
       scene.update(dt);
       if (audible() && game.mode === 'you') sounds.react(heard as never, view.width);
       flip = Math.min(1, flip + dt / 0.24);
       if (flip > 0.5) label = game.mode === 'you' ? '你' : '電腦';
       if (fall) {
-        const early = fall.age < CRACK_SECONDS + 0.75;
         fall.update(dt);
         if (audible() && fall.landed) sound.thud({ freq: 60 + Math.random() * 60, gain: 0.35, release: 0.2, id: 'slab', gap: 60 });
-        if (early && fall.age >= CRACK_SECONDS + 0.75) {
-          finish();
-          if (audible()) sounds.clear();
-        }
-        // 什麼都不動了就別再每幀重畫
-        if (fall.done && root.dataset.mode === 'down') loop.pause();
       }
+      // 什麼都不動了就別再每幀重畫
+      if (game.ending.unlocked && game.mode === 'down' && (!fall || fall.done)) loop.pause();
     },
     render(alpha, frame) {
       const g = view.ctx;
@@ -232,6 +234,7 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
     trio = (trio + 1) % TRIOS.length;
     furnish();
     root.dataset.mode = 'auto';
+    delete root.dataset.open;
     game.rebuild('you');
     game.idle = 0;
     want = undefined;
@@ -267,6 +270,7 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
       moved += Math.abs(e.movementX) + Math.abs(e.movementY);
       if (moved < 14) return;
     } else {
+      game.poke();
       if (!from || Math.abs(e.clientX - from.x) < 8) return;
     }
     want = view.point(e).x;
@@ -276,8 +280,10 @@ export function mountOpening(root: HTMLElement, titles: Record<string, { title: 
   area.addEventListener('pointerleave', () => (moved = 0));
   area.addEventListener('pointerdown', (e) => {
     from = { x: e.clientX, y: e.clientY };
+    game.poke();
   });
   area.addEventListener('pointerup', (e) => {
+    game.poke();
     // 點一下也算
     if (game.mode === 'down' || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) return;
     want = view.point(e).x;

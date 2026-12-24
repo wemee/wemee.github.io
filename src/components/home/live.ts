@@ -48,15 +48,21 @@ export function openRooms(root: HTMLElement) {
     delete box.dataset.live;
   };
 
-  if (reducedMotion()) {
-    for (const box of boxes) box.addEventListener('click', () => open(box));
-    return;
-  }
+  // 開場的牆倒了，接下來多半會往下看，圖和字體先拿
+  const unshut = () => delete root.dataset.shut;
+  addEventListener('home:down', unshut, { once: true });
+  root.addEventListener('focusin', unshut, { once: true });
+
+  const still = reducedMotion();
+  if (still) for (const box of boxes) box.addEventListener('click', () => open(box));
   const watcher = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) (isIntersecting ? open : close)(target as HTMLElement);
   }, { rootMargin: NEAR });
-  // 開場打磚塊的時候不搶網路和主執行緒，動了捲軸才開始準備（從 /#all 進來的已經捲過了）
-  const start = () => boxes.forEach((box) => watcher.observe(box));
-  if (scrollY > 0) start();
-  else addEventListener('scroll', start, { once: true, passive: true });
+  // 開場打磚塊的時候不搶網路和主執行緒，露出一點點才開始準備。貼著畫面下緣也算交會，所以往內縮 2px
+  new IntersectionObserver((entries, first) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    first.disconnect();
+    unshut();
+    if (!still) boxes.forEach((box) => watcher.observe(box));
+  }, { rootMargin: '0px 0px -2px' }).observe(root);
 }

@@ -70,6 +70,11 @@ const titles = Object.fromEntries(ids.map((id) => {
   .op[data-mode='down'] a:nth-child(2) b { transition-delay: 0.09s; }
   .op[data-mode='down'] a:nth-child(3) b { transition-delay: 0.18s; }
   .op[data-mode='down'] .op-field { cursor: default; }
+  /* 門牌升上來一秒後才點得進去（opening.ts 的 unlock），那時候點一下頭 */
+  .op[data-open] .op-behind b { animation: nod 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .op[data-open] a:nth-child(2) b { animation-delay: 0.08s; }
+  .op[data-open] a:nth-child(3) b { animation-delay: 0.16s; }
+  @keyframes nod { 40% { translate: 0 -10px; } }
   .op-behind a:hover b, .op-behind a:focus-visible b { background: #ffc61a; color: #1c1a2b; }
   .op-behind a:focus-visible { outline: 6px solid #ffc61a; outline-offset: -6px; }
 
@@ -103,7 +108,19 @@ const titles = Object.fromEntries(ids.map((id) => {
     .op-behind a { border-left-width: 6px; }
   }
   @media (min-width: 350px) and (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }
-  /* 手機打橫：名字縮小一點，不然球沒有地方飛 */
-  @media (max-height: 560px) and (min-aspect-ratio: 4/5) { .op { height: 100svh; min-height: 0; } .wide { width: min(84cqw, 42cqh * 74 / 24); } .op-strip { min-height: 60px; padding-block: 4px; } }
-  @media (prefers-reduced-motion: reduce) { .op-behind b { transition: none; } .op-behind img { translate: none; } }
+  /* 手機打橫：高度只有三百多，字和按鈕改站到右邊，左邊整塊留給球 */
+  @media (max-height: 560px) and (min-aspect-ratio: 4/5) {
+    .op { flex-direction: row; min-height: 0; }
+    .op-field { height: 100%; }
+    .wide { width: min(88cqw, 46cqh * 74 / 24); }
+    .op-strip { grid-template: auto 1fr auto / 1fr; align-content: stretch; gap: 8px; width: clamp(190px, 26vw, 270px); min-height: 0; padding: 14px var(--shell-pad) 8px 16px; }
+    .op-strip h1 { font-size: clamp(18px, 2.35vw, 24px); }
+    .op-strip h1 br { display: inline; }
+    .op-say { grid-area: 2 / 1; align-self: start; font-size: 14px; line-height: 1.5; }
+    .op-tools { grid-area: 3 / 1; flex-wrap: wrap; justify-content: flex-start; margin: 0 -11px; }
+    .op-tools > .op-again { flex: 1 0 calc(100% - 22px); margin: 0 11px 4px; padding: 0 6px; font-size: 14px; }
+    .op-down span { display: none; }
+    .op-behind b { font-size: clamp(14px, 3cqw, 22px); padding: 7px 12px 9px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .op-behind b, .op[data-open] .op-behind b { transition: none; animation: none; } .op-behind img { translate: none; } }
 </style>

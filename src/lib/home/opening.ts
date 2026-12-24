@@ -1,6 +1,7 @@
 /**
  * 開場那局打磚塊的導演。球怎麼飛、磚怎麼垮沿用打磚塊的 BreakoutCore，這裡只管這一頁自己的事：
- *   電腦先打（磚會長回來，名字一直在）→ 你一動就換手（名字立刻補滿）→ 三十秒內一定打得完 → 牆倒。
+ *   電腦先打（磚會長回來，名字一直在）→ 你一動就換手（名字立刻補滿）→ 三十秒內一定打得完
+ *   → 牆倒 → 塵埃落定、門牌升上來（settle）→ 門可以點（unlock）。
  * 沒有畫面、沒有 DOM，opening.test.ts 用幾種技術的假人量「多久打完」。
  */
 import { createAutopilot } from '@/lib/games/breakout/ai';
@@ -17,7 +18,11 @@ export type OpeningEvent =
   /** 磚長回來了 */
   | { type: 'grow'; bricks: number[] }
   /** 整面牆開始撐不住 */
-  | { type: 'giveup' };
+  | { type: 'giveup' }
+  /** 塵埃落定，門牌可以升上來了 */
+  | { type: 'settle' }
+  /** 門可以點了 */
+  | { type: 'unlock' };
 
 export interface OpeningInput {
   /** 板子中心想去的地方 */
@@ -37,6 +42,13 @@ const AT_LEAST = 10;
 const WARM = 8;
 /** 打到剩這麼多時，送四顆小球來幫忙 */
 const HELP = [0.85, 0.6, 0.35];
+/** 牆倒：先裂開 CRACK_SECONDS，掉完、塵埃落定大約是 SETTLE */
+export const CRACK_SECONDS = 0.55;
+export const SETTLE = CRACK_SECONDS + 0.75;
+/** 門牌升上來之後，至少看它們這麼久才點得進去 */
+export const LOOK_FIRST = 1;
+/** 用點的在玩的人，牆倒了手還停不下來。兩下隔不到這麼久，就當作還在打球，不是要進門 */
+export const STILL_PLAYING = 0.9;
 /** 「進度」：PACE 秒打光，剛開始先讓 PACE_HEAD 秒 */
 const PACE = 13;
 const PACE_HEAD = 1;
@@ -52,8 +64,8 @@ export class Opening {
   seconds = 0;
   idle = 0;
   givingUp = false;
-  /** 牆倒了幾秒 */
-  downFor = 0;
+  /** 牆倒了幾秒、門牌升上來了沒、門能不能點 */
+  ending = { at: 0, settled: false, unlocked: false };
   /** 最後一塊磚在哪裡，裂縫從那裡開始 */
   lastHit = { x: 0, y: 0 };
 
@@ -64,8 +76,11 @@ export class Opening {
   private dropEvery = 0.1;
   private gone = new Map<number, number>();
   private clock = 0;
+  /** 離上一次為了打球而點，過了多久 */
+  private sincePoke = Infinity;
 
-  constructor(readonly wall: Wall, field: Field, private readonly seed = 1) {
+  /** calm：減少動態的人不演裂開和倒下，直接看到後面 */
+  constructor(readonly wall: Wall, field: Field, private readonly seed = 1, private readonly calm = false) {
     this.core = this.build(field);
   }
 
@@ -106,10 +121,11 @@ export class Opening {
   step(dt: number, input: OpeningInput = {}) {
     this.events = [];
     this.clock += dt;
+    this.sincePoke += dt;
     const { core } = this;
     if (this.mode === 'down') {
-      this.downFor += dt;
       core.step(dt, {});
+      this.settle(dt);
       return;
     }
     if (this.mode === 'you') {
@@ -137,8 +153,27 @@ export class Opening {
 
     if (core.state === 'clear') {
       this.mode = 'down';
-      this.downFor = 0;
+      this.ending = { at: 0, settled: false, unlocked: false };
       this.events.push({ type: 'turn', mode: 'down' });
+    }
+  }
+
+  /** 手按下、放開都叫一次。牆倒了之後，只有節奏沒斷過的才算還在打球 */
+  poke() {
+    if (this.mode !== 'down' || this.sincePoke < STILL_PLAYING) this.sincePoke = 0;
+  }
+
+  private settle(dt: number) {
+    const { ending } = this;
+    ending.at += dt;
+    const ready = this.calm ? 0 : SETTLE;
+    if (!ending.settled && ending.at >= ready) {
+      ending.settled = true;
+      this.events.push({ type: 'settle' });
+    }
+    if (ending.settled && !ending.unlocked && ending.at >= ready + LOOK_FIRST && this.sincePoke >= STILL_PLAYING) {
+      ending.unlocked = true;
+      this.events.push({ type: 'unlock' });
     }
   }
 
@@ -241,6 +276,7 @@ export class Opening {
     this.mode = mode;
     this.idle = this.seconds = this.helped = 0;
     this.givingUp = false;
+    this.ending = { at: 0, settled: false, unlocked: false };
     this.wait = 1;
     this.pilot = createAutopilot();
   }
