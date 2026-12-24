@@ -469,7 +469,7 @@ function drawSpan(p: Plot, s: Sloth): void {
 }
 
 /** 公式的 R 亮著：抱得到的範圍有多大。紙轉過來就從肚子量到柱子，還沒轉就在左右兩邊畫線 */
-export function drawRadius(p: Plot, s: Sloth, o: { small: boolean; margin: number; turnable: boolean }): void {
+export function drawRadius(p: Plot, s: Sloth, o: { small: boolean; margin: number; turnable: boolean; bottom: number }): void {
   if (p.lit !== 'R') return;
   const { branch, a, tilt } = s;
   const R = branch.radius(a);
@@ -514,8 +514,13 @@ export function drawRadius(p: Plot, s: Sloth, o: { small: boolean; margin: numbe
       tag((body + end) / 2, y + 44);
       told = true;
     }
-    // 兩邊都擠不下，就寫在腳底下
-    if (!told) tag(floor(a)[0], place(p, tilt, a, branch.f(a))[1] + 150 * s.size + size * 0.65 + 6);
+    if (told) return;
+    // 兩邊都擠不下，就寫在腳底下。矮螢幕的腳底下是貼紙，改寫到線的外面、比較空的那一邊
+    const under = place(p, tilt, a, branch.f(a))[1] + 150 * s.size + size * 0.65 + 6;
+    if (under + size * 0.65 <= o.bottom) return tag(floor(a)[0], under);
+    const [l, r] = [Math.max(floor(a - R)[0], o.margin), Math.min(floor(a + R)[0], p.w)];
+    const x = l - o.margin > p.w - r ? l - w / 2 - 10 : r + w / 2 + 10;
+    tag(clamp(x, o.margin + w / 2 + 8, p.w - w / 2 - 8), floor(a)[1] + 44);
   }
 }
 

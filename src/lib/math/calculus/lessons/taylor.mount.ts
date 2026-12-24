@@ -98,7 +98,7 @@ export function mountTaylor(stage: HTMLElement): void {
     termBand(p);
     drawSloth(p, s);
     if (tilt > 0.05 && branch.id !== 'wave') label(p);
-    drawRadius(p, s, { small: small(), margin, turnable: !turn.el.hidden });
+    drawRadius(p, s, { small: small(), margin, turnable: !turn.el.hidden, bottom: p.h - strip() });
     turner(p);
     const c = coef;
     const side = small() ? 34 : 46;
