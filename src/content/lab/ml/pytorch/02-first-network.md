@@ -28,7 +28,7 @@ tags: [pytorch, neural-network, nn-module, activation]
 
 **ReLU** 更簡單：負的變成 0，正的不動。一個神經元的值從負變正的那條線，就是一道摺痕。16 個神經元摺兩輪，就摺出將近兩百塊。每一塊都還是平的，接起來就彎過去了。
 
-這種夾在兩層中間、讓網路能彎的函式叫**激活函數**。ReLU 之外還有 GELU、tanh，道理一樣。
+這種夾在兩層中間、讓網路能彎的函式叫**激活函數**（activation function）。ReLU 之外還有 GELU、tanh，道理一樣。
 
 ## 每個網路都長這樣
 
