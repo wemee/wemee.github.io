@@ -6,7 +6,7 @@
  */
 import { LONGFAST, type Shout, type Topology } from '../MeshSim';
 import { PLACES } from '../map/places';
-import { link } from '../map/sight';
+import { distanceKm, link } from '../map/sight';
 import type { Spot } from '../map/terrain';
 import { noiseFloorDbm } from '../radio';
 
@@ -32,9 +32,23 @@ export const PEOPLE: Person[] = [
   { x: 5.92, y: 4.7, name: '跟樹講話的人' },
   { x: PLACES.trailhead.x, y: PLACES.trailhead.y, name: '留守人' },
 ];
+/** 之後一次多來五個 */
+export const EXTRA = ['剛睡醒的人', '迷路的狗的主人', '第一次爬山的人', '第一百次爬山的人', '穿拖鞋的人', '背電鍋上山的人', '唱山歌的人', '沿路撿垃圾的人', '拿錯背包的人', '想請假的人', '數台階的人', '帶了傘的人', '睡過頭的人', '鞋帶鬆了的人', '聞到湯味的人'];
 export const HOPS = LONGFAST.hopLimit;
 /** 山下回的那一句 */
 export const REPLY = '收到。湯還熱著。';
+
+/** 山上再多五個人，站在 spots 裡離別人夠遠的地方。留守人還是最後一個 */
+export function moreOf(people: Person[], spots: Spot[], rnd: () => number = Math.random): Person[] {
+  const all = people.slice(0, -1);
+  const keeper = people[people.length - 1];
+  const want = all.length + 5;
+  for (let guard = 0; all.length < want && guard < 4000; guard++) {
+    const { x, y } = spots[Math.floor(rnd() * spots.length)];
+    if (Math.min(...[...all, keeper].map((q) => distanceKm(q, { x, y }))) > (guard < 3000 ? 0.2 : 0.1)) all.push({ x, y, name: EXTRA[(all.length + 1 - PEOPLE.length) % EXTRA.length] });
+  }
+  return [...all, keeper];
+}
 
 const FLOOR = noiseFloorDbm(250_000, 6);
 /** 誰聽得到誰。一對一對用 link() 算，不用覆蓋圖的格子 */

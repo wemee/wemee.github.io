@@ -38,7 +38,7 @@ src/lib/rf/map/                  # 地形、地名、視線、覆蓋、走路、
   terrain.data.ts                # 產生的檔案，不要手改
 scripts/rf-map/                  # 山怎麼長出來的（固定亂數種子＋雨水侵蝕）。改了會動到所有課的數字
 src/lib/rf/MeshSim.ts            # 一群節點怎麼傳話：純邏輯，算完回傳流水帳
-src/lib/rf/lessons/              # 翻新後的課：<課>.ts 是純邏輯，-view 畫圖，-page 控制頁面（mesh 另有 -night：結局；shannon 另有 -pull：拉直的手感）
+src/lib/rf/lessons/              # 翻新後的課：<課>.ts 是純邏輯，-view 畫圖，-page 控制頁面（mesh 另有 -night：結局、-verdict：喊完的講評；shannon 另有 -pull：拉直的手感）
 src/lib/rf/*Scene.ts             # 舊課程頁的場景；一課翻新完就收掉自己的那支
 scripts/rf-check/                # npm run check:rf
 ```
@@ -103,7 +103,13 @@ scripts/rf-check/                # npm run check:rf
 
 390 寬的手機上，最近的兩個人只隔 21 px，比手指細，所以觸控第一下是選人（名字、喊得到多遠），第二下才請他轉；滑鼠維持 hover 再點。
 按在誰腳下的圈就是誰，規則在 `mesh.ts` 的 `whoAt()`。
-直排時布條掛在右上角的空地（路線是左上往右下），再喊一次收到只剩「回整張地圖」那扇門。
+直排時布條掛在右上角的空地（路線是左上往右下），再喊一次收到只剩「回整張地圖」那扇門；靜音鍵在左下角的空地，四顆鍵才排得成一排。
+
+### 5. Mesh：結局跟著訪客走，講評跟著流水帳走
+
+結局的時間靠地圖的迴圈，地圖離開畫面迴圈就停。所以送達後要等訪客停在地圖前面才天黑（`night.wait()`），
+演到一半地圖被捲走就當作跳過、馬上天亮，布條等他回來再綁。不要改回 `setTimeout` 就開演：往下讀內文的人會被整頁的黑蓋住。
+喊完那句話由 `mesh-verdict.ts` 的 `verdictOf()` 看流水帳決定，沒發生的事不說；`mesh-verdict.test.ts` 換站位、換骰子逐句對。
 
 ## MeshSim 的模型範圍
 

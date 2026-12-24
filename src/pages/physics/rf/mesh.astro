@@ -4,7 +4,7 @@ import Adjoining from '@/components/rf/Adjoining.astro';
 import Fold from '@/components/rf/Fold.astro';
 import Phone from '@/components/rf/Phone.astro';
 import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, slotMs, windowSlots } from '@/lib/rf/MeshSim';
-import { PEOPLE, REPLY, topologyOf } from '@/lib/rf/lessons/mesh';
+import { EXTRA, PEOPLE, REPLY, topologyOf } from '@/lib/rf/lessons/mesh';
 import { PLACES } from '@/lib/rf/map/places';
 import { LESSONS } from '@/lib/rf/map/story';
 
@@ -27,7 +27,7 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
   title="多跳網路與廣播抑制（LoRa Mesh）"
   description="全山的人都搶著幫你轉，結果誰都沒聽到。自己排一次，再訂兩條規矩，把「我在這裡，我沒事」送到登山口。"
   heading={'一個人喊不到，\n大家一起喊呢？'}
-  glyphs={`${REPLY}噓已送達留守人我在這裡，我沒事跳過${recap.join('')}${PEOPLE.map((p) => p.name).join('')}剛睡醒的人迷路狗主第一次爬山百穿拖鞋`}
+  glyphs={`${REPLY}噓已送達留守人我在這裡，我沒事跳過${recap.join('')}${[...PEOPLE.map((p) => p.name), ...EXTRA].join('')}`}
 >
   <Fragment slot="map">
     <div id="tale" class="tale" hidden>
@@ -45,10 +45,9 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
         <label><input type="checkbox" id="hush" /><span>有人轉了就閉嘴</span></label>
         <label><input type="checkbox" id="far" /><span>聽得小聲的先講</span></label>
       </fieldset>
-      <div class="row"><div id="keys" class="keys"></div>
-        <button type="button" id="mute" class="mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg></button>
-      </div>
+      <div id="keys" class="keys"></div>
     </div>
+    <button type="button" id="mute" class="mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg></button>
   </Fragment>
 
   <Fragment slot="right">
@@ -123,10 +122,10 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
   #rules label:has(:checked) { background: #ffc61a; color: #1c1a2b; }
   #rules label:has(:focus-visible) { outline: 3px solid var(--rf-ink); outline-offset: 3px; }
   #rules input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #22292a; outline: none; }
-  .row { display: flex; align-items: flex-end; gap: 8px; margin-top: 11px; }
-  .keys { display: flex; flex-wrap: wrap; flex: 1; gap: 8px; min-height: 44px; }
-  .keys :global(.rf-key) { padding: 8px 14px; font-size: 15px; }
-  .mute { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px 7px; min-height: 44px; margin: 11px 48px 0 0; }
+  .keys :global(.rf-key) { padding: 8px 13px; font-size: 15px; }
+  /* 疊在這塊面板的右下角。手機上移到地圖左下的空地，按鈕才排得成一排 */
+  .mute { position: relative; align-self: flex-end; display: grid; place-items: center; width: 44px; height: 44px; margin: -77px 14px 0 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   .mute:hover { background: #ffc61a; color: #1c1a2b; }
   .mute .off, .mute[aria-pressed='true'] .loud { display: none; }
   .mute[aria-pressed='true'] .off { display: inline; }
@@ -193,8 +192,9 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
     #say { min-height: 3.2em; font-size: 15px; line-height: 1.6; }
     #rules { grid-template-columns: 1fr 1fr; margin-top: 7px; }
     #rules label { gap: 8px; padding: 5px 10px; font-size: 14px; }
-    .row { margin-top: 8px; }
+    .keys { margin: 8px 0 0; }
     .keys :global(.rf-key) { padding-inline: 12px; }
+    .mute { grid-area: 2 / 1; place-self: end start; margin: 0 0 10px 10px; background: var(--rf-sheet); box-shadow: inset 0 0 0 1.5px var(--rf-ink); }
     :global(#phone) { order: 3; }
     /* 欄名和規矩可以斷行，五欄才都在畫面裡 */
     table { font-size: 14px; }
@@ -256,14 +256,19 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
     #rf-finish.is-tucked .rf-key { width: 100%; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 480px) {
+    /* 四顆鍵也要排成一排，手機才不會被擠出畫面 */
+    #keys:has(> :nth-child(4)) { gap: 6px; }
+    #keys:has(> :nth-child(4)) .rf-key { flex: 1 0 auto; padding-inline: 7px; font-size: 14px; }
+  }
   /* 人站得近，誰被點到由離手指多近決定（mesh-page.ts），鍵盤照樣一個一個選 */
   .rf-mark.mesh-one { pointer-events: none; }
   .rf-mark.mesh-one .rf-tag { z-index: 1; font-size: 13px; }
 
-  /* 天黑：面板退下，整個網頁跟著暗，只留地圖上的燈 */
-  .rf-stage { z-index: 0; box-shadow: 0 0 0 200vmax transparent; transition: box-shadow 1.4s, background-color 1.4s, z-index 0s 1.4s; }
+  /* 天黑：面板退下，整個網頁跟著暗，只留地圖上的燈。--dusk 由 mesh-night.ts 給：捲走的人要快點天亮 */
+  .rf-stage { --dusk: 1.4s; z-index: 0; box-shadow: 0 0 0 200vmax transparent; transition: box-shadow var(--dusk), background-color var(--dusk), z-index 0s var(--dusk); }
   .rf-stage.is-night { z-index: 200; box-shadow: 0 0 0 200vmax #0b0f26; transition-delay: 0s; }
-  .rf-left > *, .rf-right > *, .rf-mark { transition: opacity 1.4s; }
+  .rf-left > *, .rf-right > *, .rf-mark { transition: opacity var(--dusk); }
   .is-night :is(.rf-left, .rf-right) > * { opacity: 0; pointer-events: none; }
   .is-night .rf-mark { opacity: 0; }
   .is-night :is(.is-keeper, .rf-mark:first-child) { opacity: 1; }

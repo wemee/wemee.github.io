@@ -13,13 +13,13 @@ import { trailSpots } from '@/lib/rf/map/basemap';
 import { coverage, type Coverage } from '@/lib/rf/map/coverage';
 import { iconSvg } from '@/lib/rf/map/icons';
 import { createMap, type Marker } from '@/lib/rf/map/map';
-import { distanceKm } from '@/lib/rf/map/sight';
 import { trek } from '@/lib/rf/map/trek';
 import { toX, toY, type View } from '@/lib/rf/map/view';
 import { drawWaves } from '@/lib/rf/map/waves';
 import { LONGFAST, simulate, type MeshMode, type Shout, type Story } from '../MeshSim';
-import { HOPS, PEOPLE, relay, REPLY, topologyOf, whoAt, type Person } from './mesh';
+import { HOPS, moreOf, PEOPLE, relay, REPLY, topologyOf, whoAt, type Person } from './mesh';
 import { createNight } from './mesh-night';
+import { count, verdictOf } from './mesh-verdict';
 import { drawCrash, drawInvite, drawPath, drawPuff, drawStand, drawTape } from './mesh-view';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -136,9 +136,9 @@ function arrive() {
   if (!map.untouched) air.arrived();
 }
 
-function perform(mode: MeshMode, row: number, seed: number, over: () => void) {
+function perform(mode: MeshMode, row: number, seed: number, over: (story: Story) => void) {
   const story = simulate(topo, { ...LONGFAST, mode }, seed);
-  play({ row, ...story, t: 0, end: story.endMs + 350, over });
+  play({ row, ...story, t: 0, end: story.endMs + 350, over: () => over(story) });
 }
 
 // ───────── 地圖 ─────────
@@ -154,7 +154,7 @@ const small = () => map.view.width < 700;
 const map = createMap($('#map'), {
   see: PEOPLE,
   // 布條出來的時候不要把整張圖縮小：直排和寬螢幕它都掛在路線右邊的空地上，擋不到人
-  over: [...document.querySelectorAll(innerWidth < 700 || innerWidth >= 1200 ? '.rf-left > *, .rf-right > *' : '.rf-left > *, .rf-right > *, #rf-finish')],
+  over: [...document.querySelectorAll(innerWidth < 700 || innerWidth >= 1200 ? '.rf-left > :not(#mute), .rf-right > *' : '.rf-left > :not(#mute), .rf-right > *, #rf-finish')],
   pad: innerWidth >= 1200 ? { right: 120 } : {},
   // 人站在上面，地名印了也看不到
   basemap: { skip: innerWidth < 700 ? ['you', 'forest', 'saddle', 'hut', 'cliff'] : ['you', 'forest'] },
@@ -296,7 +296,6 @@ function buttons(list: [text: string, press: () => void, plain?: boolean][]) {
   );
   if (focused) keys.querySelector('button')?.focus();
 }
-const count = (n: number) => ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五'][n] ?? String(n);
 
 // ───────── 第一幕：搶著喊 ─────────
 
@@ -403,6 +402,9 @@ const mode = (): MeshMode => (hush.checked ? (far.checked ? 'meshtastic' : 'coun
 
 function rules() {
   act = 'rules';
+  point(-1);
+  // 排到一半那個人還在講，讓他講完，但不要再接他的話
+  if (run?.over) run.over = () => {};
   $('#rules').hidden = false;
   say('兩條規矩，要哪一條自己選，選好就喊。');
   menu();
@@ -410,7 +412,9 @@ function rules() {
 function menu() {
   const list: Parameters<typeof buttons>[0] = [['喊！', shoutOut]];
   if (Object.keys(tried).length) list.push(['各喊 200 次', average, true]);
-  if (told) list.push([people.length < 30 ? '多來五個人' : '太擠了，回家', crowd, true]);
+  if (told) list.push([people.length < 30 ? '多來五個人' : '太擠，回家', crowd, true]);
+  // 隨時回得去：三條時間帶要都有東西才比得起來
+  list.push(['我自己排', plan, true]);
   buttons(list);
 }
 for (const box of [hush, far]) box.addEventListener('change', () => (sound.click(), clearAverage()));
@@ -424,27 +428,19 @@ function shoutOut() {
   const seed = nth || people.length !== PEOPLE.length ? 1000 + nth * 7919 + people.length : FIRST[m];
   say('……');
   buttons([]);
-  perform(m, 2, seed, () => verdict(m));
+  // 一條都沒訂，就還是搶著喊
+  perform(m, m === 'dedupe' ? 0 : 2, seed, (story) => verdict(m, story));
 }
-function verdict(m: MeshMode) {
-  const { shouts, heardAt } = run!;
-  const ok = heardAt[goal()] < Infinity;
-  const first = people[shouts[1]?.from ?? 0].name;
-  // 先轉的人喊得到的，本來就都聽過了
-  const wasted = shouts[1]?.fresh.length === 0;
-  const seconds = (shouts.at(-1)!.end / 1000).toFixed(1);
+function verdict(m: MeshMode, story: Story) {
   menu();
-  if (m === 'dedupe') say(ok ? '居然送到了。再喊一次看看，不會每次都這麼好運。' : '沒有規矩，就又撞成一團。');
-  if (m === 'counter' && ok) say(`${first}先轉，剛好站得夠遠，送到了。再喊幾次看看，先轉的人是抽籤抽的。`);
-  if (m === 'counter' && !ok) say(wasted ? `${first}先轉，大家聽到就閉嘴了。可是他離你太近，聽得到他的人，本來就都聽過了。` : '傳到一半，先轉的人碰不到留守人，後面的人又都閉嘴了。');
-  if (m === 'queue') say(ok ? `送到了。可是同一句話講了 ${shouts.length} 次，頻道被占了 ${seconds} 秒，別人都不用講話了。` : `排了隊還是沒到，講了 ${shouts.length} 次。`);
-  if (m !== 'meshtastic') return;
-  if (!ok) return say(`這次${first}搶先，結果他離你太近。這種事不常有，再喊一次。`);
-  const weakest = Math.min(...[...topo.snr[0]].filter((v) => v > -Infinity));
-  say(`${first}聽得${topo.snr[0][shouts[1].from] === weakest ? '最' : '很'}小聲，所以他先轉，這一轉就往山下推了一大段。其他人聽到，就不用再講了。`);
+  say(verdictOf(m, topo, story, people));
+  if (m !== 'meshtastic' || !(story.heardAt[goal()] < Infinity)) return;
+  if (told) return;
+  // 送到就算走完，後面那段看不看都算
+  trek.finish('mesh');
   const mine = run;
-  // 這中間又喊了一次的話就不要打斷他
-  if (!told) window.setTimeout(() => run === mine && ending(), still ? 0 : 2600);
+  // 這中間又喊了一次，或回去自己排，就不要打斷他
+  night.wait(still ? 0 : 2.6, ending, () => run === mine && act === 'rules');
 }
 
 // ── 平均 ──
@@ -462,14 +458,13 @@ function average() {
   };
   const [none, now] = [rate('dedupe'), rate(m)];
   $$tape[0].querySelector('small')!.textContent = `200 次到 ${none} 次`;
-  $$tape[2].querySelector('small')!.textContent = `200 次到 ${now} 次`;
+  if (m !== 'dedupe') $$tape[2].querySelector('small')!.textContent = `200 次到 ${now} 次`;
   say(m === 'dedupe' ? `各喊 200 次：沒有規矩，到 ${none} 次。` : `各喊 200 次：搶著喊到 ${none} 次，守這樣的規矩到 ${now} 次。`);
 }
 
 /** 山上再多幾個人。站在山徑上，離別人夠遠的地方 */
 function crowd() {
-  const more = people.length >= 30 ? [] : pickSpots(5);
-  people = people.length >= 30 ? [...PEOPLE] : [...people.slice(0, -1), ...more, people[goal()]];
+  people = people.length >= 30 ? [...PEOPLE] : moreOf(people, trailSpots);
   topo = topologyOf(people);
   run = null;
   kept.fill(null);
@@ -480,18 +475,6 @@ function crowd() {
   menu();
   say(`現在山上有 ${people.length} 個人。${people.length > PEOPLE.length ? '再喊一次，看規矩還撐不撐得住。' : ''}`);
 }
-const EXTRA = ['剛睡醒的人', '迷路的狗的主人', '第一次爬山的人', '第一百次爬山的人', '穿拖鞋的人'];
-function pickSpots(n: number): Person[] {
-  const out: Person[] = [];
-  const gap = () => Math.min(...[...people, ...out].map((q) => distanceKm(q, spot)));
-  let spot = trailSpots[0];
-  for (let guard = 0; out.length < n && guard < 4000; guard++) {
-    spot = trailSpots[Math.floor(Math.random() * trailSpots.length)];
-    if (gap() > (guard < 3000 ? 0.2 : 0.1)) out.push({ x: spot.x, y: spot.y, name: EXTRA[out.length % EXTRA.length] });
-  }
-  return out;
-}
-
 // ───────── 頻道 ─────────
 
 const $$tape = [...document.querySelectorAll<HTMLButtonElement>('.tape')];
@@ -533,10 +516,13 @@ const night = createNight({
     markers[0].el.classList.add('is-glad');
     window.setTimeout(() => [0, goal()].forEach((i) => markers[i].el.classList.remove('is-glad')), 1900);
   },
-  done() {
-    finish('mesh', `轉了${count(run!.shouts.length - 1)}次，${(run!.heardAt[goal()] / 1000).toFixed(1)} 秒。`);
+  done(stayed) {
+    const line = `轉了${count(run!.shouts.length - 1)}次，${(run!.heardAt[goal()] / 1000).toFixed(1)} 秒。`;
     say('換你玩玩看：拿掉一條規矩，或是多叫幾個人來。');
     menu();
+    // finish 會把布條捲進畫面。人已經往下走了就不要拉他，等他回來再綁
+    if (!stayed) return night.wait(0.4, () => finish('mesh', line));
+    finish('mesh', line);
     // 跳過鍵收走了，焦點要有地方去
     if (document.activeElement === document.body || !(document.activeElement as HTMLElement).offsetParent) keys.querySelector('button')!.focus({ preventScroll: true });
   },
@@ -545,8 +531,6 @@ function ending() {
   if (night.on || act !== 'rules') return;
   told = true;
   buttons([]);
-  // 先記下來，看到一半離開也算走完
-  trek.finish('mesh');
   night.start();
 }
 

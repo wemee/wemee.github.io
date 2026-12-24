@@ -1,9 +1,13 @@
 /**
  * 整區的最後一段：天黑，六課走過的地方一盞一盞亮起來，停一下，山下的手機響了，回覆再一路爬回稜線，天亮。
  * 隨時可以跳過；使用者關掉動態效果時直接到最後。
+ *
+ * 時間跟著地圖的迴圈走，地圖一離開畫面迴圈就停。所以：
+ *   還沒演 → 訪客停在地圖前面才開始（wait），正在往下讀就等他回來，不硬拉
+ *   演到一半地圖被捲走 → 當作跳過，馬上天亮。不然整頁就黑在那裡
  */
 import { clamp, damp, ease } from '@/lib/kit/juice';
-import { sound } from '@/lib/kit/sound';
+import { sound, type Voice } from '@/lib/kit/sound';
 import { createAir } from '../map/air';
 import { trail } from '../map/basemap';
 import { ROUTE_SPOTS, type RfMap } from '../map/map';
@@ -27,11 +31,15 @@ const NOTES = ['A5', 'F#5', 'E5', 'D5', 'B4', 'A4'];
 export interface NightOptions {
   map: RfMap;
   still: boolean;
-  /** 山下收到了、回覆爬回稜線了、整段結束 */
+  /** 山下收到了、回覆爬回稜線了 */
   arrived(): void;
   replied(): void;
-  done(): void;
+  /** 整段結束。stayed 是 false 表示他沒看完就往下捲走了 */
+  done(stayed: boolean): void;
 }
+
+/** 天亮要幾秒。人已經往下走的時候快一點，不要擋著他看字 */
+const DUSK = { calm: 1.4, hurry: 0.35 };
 
 export function createNight({ map, still, arrived, replied, done }: NightOptions) {
   const air = createAir();
@@ -48,22 +56,54 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
   let t = -1;
   let dark = 0;
   let last = -1;
+  let dusk = DUSK.calm;
+  let drone: Voice[] = [];
+  let talk = 0;
+  let next: { after: number; go(): void; ok(): boolean } | null = null;
+  let calm = 0;
+  let lastY = scrollY;
 
   const passed = (when: number) => last < when && t >= when;
-  function finishNow() {
-    if (t < 0) return;
-    t = -1;
-    dark = still ? 0 : dark;
-    stage.classList.remove('is-night');
-    tale.hidden = true;
-    done();
-    map.touch();
+  /** 地圖露出幾成。比螢幕還高的時候，佔滿螢幕就算十成 */
+  const shown = () => {
+    const { top, bottom, height } = map.el.getBoundingClientRect();
+    return (Math.min(bottom, innerHeight) - Math.max(top, 0)) / Math.min(height, innerHeight);
+  };
+  function setDusk(seconds: number) {
+    dusk = seconds;
+    stage.style.setProperty('--dusk', `${seconds}s`);
   }
-  skip.addEventListener('click', () => {
+  function finishNow(stayed = true) {
+    if (t < 0) return;
+    // 沒演到的部分，結果還是要留在手機上
     if (t < AT.text) arrived();
     if (t < AT.answer) replied();
-    finishNow();
-  });
+    t = -1;
+    if (still) dark = 0;
+    drone.forEach((v) => v.stop(0.5));
+    clearTimeout(talk);
+    if (!stayed) setDusk(DUSK.hurry);
+    stage.classList.remove('is-night');
+    tale.hidden = true;
+    done(stayed);
+    map.touch();
+  }
+  skip.addEventListener('click', () => finishNow());
+  new IntersectionObserver(
+    () => {
+      const left = shown();
+      if (left < 0.5) finishNow(false);
+      // 迴圈停了就沒有人把天色退完，回來的時候會先看到一張黑的地圖
+      if (left <= 0 && t < 0 && dark) {
+        dark = 0;
+        map.touch();
+        map.loop.step(0);
+      }
+    },
+    { threshold: Array.from({ length: 11 }, (_, i) => i / 10) },
+  ).observe(map.el);
+  // 正在按東西就不算停下來
+  for (const type of ['pointerdown', 'keydown'] as const) stage.addEventListener(type, () => (calm = 0), { capture: true, passive: true });
 
   const self = {
     get on() {
@@ -72,15 +112,16 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
     get dark() {
       return dark;
     },
+    /** 訪客停在地圖前面 seconds 秒，沒在捲也沒在按，就 go。ok 變成 false 就算了 */
+    wait(seconds: number, go: () => void, ok: () => boolean = () => true) {
+      next = { after: seconds, go, ok };
+      calm = 0;
+    },
     start() {
-      if (still) {
-        t = 0;
-        arrived();
-        replied();
-        return finishNow();
-      }
       t = 0;
+      if (still) return finishNow();
       last = -1;
+      setDusk(DUSK.calm);
       stage.classList.add('is-night');
       tale.hidden = false;
       tale.classList.remove('is-final', 'is-over');
@@ -92,11 +133,25 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
       if (stage.offsetHeight > innerHeight) map.el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       else stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       skip.focus({ preventScroll: true });
-      sound.tone({ freq: 'D3', attack: 1.5, hold: AT.hush - 1.5, release: 1.6, gain: 0.1, type: 'triangle' });
-      sound.tone({ freq: 'A3', attack: 2.5, hold: AT.hush - 2.5, release: 1.4, gain: 0.06, type: 'sine' });
+      drone = [
+        sound.tone({ freq: 'D3', attack: 1.5, hold: AT.hush - 1.5, release: 1.6, gain: 0.1, type: 'triangle' }),
+        sound.tone({ freq: 'A3', attack: 2.5, hold: AT.hush - 2.5, release: 1.4, gain: 0.06, type: 'sine' }),
+      ];
     },
     tick(dt: number) {
-      dark = damp(dark, t >= 0 && t < AT.dawn ? 1 : 0, t < 0 || t >= AT.dawn ? 1.9 : 2.6, dt);
+      if (next && !next.ok()) next = null;
+      if (next) {
+        const here = shown() >= 0.8 && scrollY === lastY;
+        calm = here ? calm + dt : 0;
+        lastY = scrollY;
+        if (here && calm >= next.after) {
+          const { go } = next;
+          next = null;
+          go();
+        }
+      }
+      const falling = t >= 0 && t < AT.dawn;
+      dark = damp(dark, falling ? 1 : 0, falling ? 2.6 : 2.66 / dusk, dt);
       if (dark < 0.004) dark = 0;
       if (t < 0) return;
       last = t;
@@ -114,7 +169,7 @@ export function createNight({ map, still, arrived, replied, done }: NightOptions
         final.classList.add('is-on');
         air.arrived();
         arrived();
-        window.setTimeout(() => air.speak('wo3 zai4 zhe4 li3 , wo3 mei2 shi4', { pitch: 118, gain: 0.45 }), 500);
+        talk = window.setTimeout(() => air.speak('wo3 zai4 zhe4 li3 , wo3 mei2 shi4', { pitch: 118, gain: 0.45 }), 500);
       }
       for (let i = 0; i < 6; i++) if (passed(AT.reply + 0.3 + i * 0.26)) sound.pluck(NOTES[5 - i], { gain: 0.26, release: 1 });
       if (passed(AT.answer)) {
