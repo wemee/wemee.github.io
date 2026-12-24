@@ -280,7 +280,7 @@ export default defineCell({
         else if (verdict === 'unknown') out.say(`有答案的那張排第 ${place}，你只拿了 ${v.k} 張。`);
         else out.say(/\[\d\]/.test(goal.answer) && !v.k ? '一張卡片都沒給，它連出處 [1] 都編好了。' : `有答案的那張排第 ${place}，沒拿到。它還是答得很肯定。`);
       } else if (verdict !== 'right') out.say('卡片拿到了，它還是答錯。');
-      else out.say(place > 1 ? `有答案的那張排第 ${place}。拿到了，才答得出來。` : null);
+      else out.say(place > 1 ? `有答案的那張排第 ${place}。拿到了，才答得出來。` : '有答案的那張就排第 1，拿一張就夠。');
     };
   },
 });

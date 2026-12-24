@@ -221,8 +221,10 @@ export default defineCell({
       const failed = view.lines.reduce((n, l) => n + l.calls.filter((c) => !c.ok).length, 0);
       stage.label = `${view.lines.length} 題打給三支工具，答錯 ${bad} 題，打不通 ${failed} 次`;
       if (!bad) out.say(v.calc === DESC[0] && v.wc === DESC[1] ? null : '說明亂寫，這幾題還是答對了。換別張名牌試試。');
-      else if (clock) out.say(`打不通，它改問時鐘交差。${view.lines.length} 題錯了 ${bad} 題。`);
-      else out.say(`工具的程式一行都沒動，只改了名牌，${view.lines.length} 題就錯 ${bad} 題。`);
+      else {
+        const lost = bad === view.lines.length ? `${bad} 題全錯` : `${view.lines.length} 題錯了 ${bad} 題`;
+        out.say(clock ? `打不通，它改問時鐘交差。${lost}。` : `工具的程式一行都沒動，只改了名牌，${lost}。`);
+      }
     };
   },
 });

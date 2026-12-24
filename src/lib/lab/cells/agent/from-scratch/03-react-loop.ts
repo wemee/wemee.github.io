@@ -268,7 +268,7 @@ export default defineCell({
       const { turns, answer, truth } = view;
       const real = calculator(truth);
       stage.label = `${v.q} 走了 ${turns.length} 步，${answer === null ? '沒有答案' : `答 ${answer}`}`;
-      if (!v.cut) out.say(answer === null || right(answer, truth) ? null : `連工具的結果都自己編好了，答 ${answer}。右邊一支都沒跑。`);
+      if (!v.cut) out.say(answer === null || right(answer, truth) ? null : `它一口氣寫到「${answer.replace(/。$/, '')}」。右邊一支都沒跑。`);
       else if (answer === null) out.say(turns.at(-1)!.obs === real ? '算好了，就差開口說。步數用完，等於沒答。' : `走了 ${turns.length} 步還沒答完，被 \`max_steps\` 攔下來。`);
       else out.say(right(answer, truth) ? null : '計算機沒算錯。是它列到一半就急著回答。');
     };

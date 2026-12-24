@@ -177,7 +177,8 @@ export default defineCell({
       if (changed.length === 1 && changed[0] === 'keep') sound.click({ id: 'cut', gain: 0.05, freq: 500 + v.keep * 60 });
       const lost = view.from < ALL - v.keep;
       stage.label = `寄出最近 ${v.keep} 則${view.summary ? '和一段摘要' : ''}。問：${v.ask} 它答：${view.answer}`;
-      if (!lost) out.say(view.knows ? null : '那句話明明寄出去了，它還是答不好。小模型就是這樣。');
+      if (!lost) out.say(view.knows ? (v.keep === ALL ? null : '那句話還在寄出去的範圍裡，所以它答得出來。') : '那句話明明寄出去了，它還是答不好。小模型就是這樣。');
+      else if (view.answer.includes('公園')) out.say('你沒有說過公園。是它自己加的，摘要當成真的留了下來。');
       else if (!view.summary) out.say(view.knows ? '那句話沒寄出去，它碰巧猜對了。' : '那句話沒有寄出去。它不是忘了，是根本沒看到。');
       else out.say(view.knows ? '原話不在了，摘要裡還有，所以它答得出來。' : '摘要把這件事漏掉了。省下來的字，就是忘掉的事。');
     };
