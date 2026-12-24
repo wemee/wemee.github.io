@@ -102,7 +102,8 @@ const titles = Object.fromEntries(ids.map((id) => {
     .op-behind b { padding: 8px 10px 10px; font-size: clamp(16px, 5cqw, 28px); }
     .op-behind a { border-left-width: 6px; }
   }
-  @media (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }
-  @media (max-height: 560px) and (min-aspect-ratio: 4/5) { .op { height: 100svh; } .op-strip { min-height: 60px; padding-block: 4px; } }
+  @media (min-width: 350px) and (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }
+  /* 手機打橫：名字縮小一點，不然球沒有地方飛 */
+  @media (max-height: 560px) and (min-aspect-ratio: 4/5) { .op { height: 100svh; min-height: 0; } .wide { width: min(84cqw, 42cqh * 74 / 24); } .op-strip { min-height: 60px; padding-block: 4px; } }
   @media (prefers-reduced-motion: reduce) { .op-behind b { transition: none; } .op-behind img { translate: none; } }
 </style>

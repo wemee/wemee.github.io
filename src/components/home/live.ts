@@ -50,5 +50,8 @@ export function openRooms(root: HTMLElement) {
   const watcher = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) (isIntersecting ? open : close)(target as HTMLElement);
   }, { rootMargin: NEAR });
-  boxes.forEach((box) => watcher.observe(box));
+  // 開場打磚塊的時候不搶網路和主執行緒，動了捲軸才開始準備（從 /#all 進來的已經捲過了）
+  const start = () => boxes.forEach((box) => watcher.observe(box));
+  if (scrollY > 0) start();
+  else addEventListener('scroll', start, { once: true, passive: true });
 }

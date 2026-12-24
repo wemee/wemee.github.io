@@ -266,6 +266,7 @@ export function fieldFrom(w: number, h: number, box: { x: number; y: number; cel
     paddleY,
     paddleW: tall ? Math.max(92, w * 0.27) : Math.max(130, Math.min(210, w * 0.13)),
     ballR: Math.max(tall ? 8 : 9, Math.min(13, box.cell * 0.8)),
-    speed: Math.max(430, h * (tall ? 0.95 : 1.02)),
+    // 手機打橫時場地只有三百多高，照平常的速度來不及接
+    speed: Math.max(Math.min(430, h * 1.2), h * (tall ? 0.95 : 1.02)),
   };
 }
