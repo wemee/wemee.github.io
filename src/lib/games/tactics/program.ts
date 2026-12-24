@@ -142,6 +142,9 @@ export function oldBest(): number {
   }
 }
 
+/** 昨天和今天都沒演完，連續就斷了。存檔裡的數字要到下次演完才會重算 */
+export const streakOn = (save: Save, date: string): number => (save.lastWon === date || save.lastWon === previousDay(date) ? save.streak : 0);
+
 const previousDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
 export function winDaily(save: Save, date: string): Save {
   if (save.lastWon === date) return save;

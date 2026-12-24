@@ -33,15 +33,68 @@ export const CLOSE = -WEIGHTS.holes / 2;
 
 const key = (cells: readonly Point[]) => cells.map(([x, y]) => x + y * 99).sort((a, b) => a - b).join();
 
+/** 把一塊印上去、消行 */
+function land(before: readonly number[], cells: readonly Point[], cols: number) {
+  const bits = [...before];
+  for (const [x, y] of cells) if (y >= 0) bits[y] |= 1 << x;
+  const kept = bits.filter((row) => row !== (1 << cols) - 1);
+  const lines = bits.length - kept.length;
+  return { lines, bits: [...new Array<number>(lines).fill(0), ...kept] };
+}
+
 /** 放下去之後的盤面長什麼樣、消了幾行 */
 function after(seat: Seat, cells: readonly Point[]) {
   const cols = seat.board[0].length;
-  const full = (1 << cols) - 1;
-  const bits = toBits(seat.board);
-  for (const [x, y] of cells) if (y >= 0) bits[y] |= 1 << x;
-  const kept = bits.filter((row) => row !== full);
-  const lines = bits.length - kept.length;
-  return { lines, ...measure([...new Array<number>(lines).fill(0), ...kept], cols) };
+  const { lines, bits } = land(toBits(seat.board), cells, cols);
+  return { lines, ...measure(bits, cols) };
+}
+
+/** 這塊放這裡，後面兩塊都照它的想法放，盤面會變成什麼樣 */
+export function ahead(d: Omit<Decision, 'index'>, cells: readonly Point[], placed: TetrominoType) {
+  const cols = d.board[0].length;
+  const swapped = placed !== d.current;
+  let { lines, bits } = land(toBits(d.board), cells, cols);
+  let four = lines === 4;
+  let dead = false;
+  let hold = swapped ? d.current : d.hold;
+  let next = swapped && !d.hold ? d.next.slice(1) : d.next;
+  for (let depth = THINK.depth - 1; depth > 0 && next.length; depth--) {
+    const [current, ...rest] = next;
+    const board = bits.map((row) => Array.from({ length: cols }, (_, x) => (row >> x) & 1));
+    const best = think({ board, current, hold, next: rest }, { ...THINK, depth })[0];
+    if (!best) {
+      dead = true;
+      break;
+    }
+    const one = land(bits, best.cells, cols);
+    bits = one.bits;
+    lines += one.lines;
+    four ||= one.lines === 4;
+    next = best.useHold && !hold ? rest.slice(1) : rest;
+    if (best.useHold) hold = current;
+  }
+  return { lines, four, dead, ...measure(bits, cols) };
+}
+
+/** 當下看不出差別的，往後放兩塊再比，挑它最在意的那一項講 */
+function later(d: Decision, its: Placement): string {
+  const mine = ahead(d, d.cells, d.placed);
+  const best = ahead(d, its.cells, its.type);
+  if (mine.dead && !best.dead) return '兩塊後，你就疊到頂了';
+  if (best.four && !mine.four) return '兩塊後，它會一次消四行';
+  const count = (n: number) => COUNT[n] ?? String(n);
+  const { holes, slots, ready, cover, bumps } = WEIGHTS;
+  const reasons: [number, string][] = [
+    [holes * (best.holes - mine.holes), `兩塊後，你會多${mine.holes - best.holes}個洞`],
+    [slots * (best.slots - mine.slots), '兩塊後，你會多一條只能等長條的溝'],
+    [ready * (best.ready - mine.ready), `兩塊後，它的溝會多深${count(best.ready - mine.ready)}行`],
+    [cover * (best.cover - mine.cover), '兩塊後，你的洞上面疊得太高'],
+    [bumps * (best.bumps - mine.bumps), '兩塊後，它的表面平得多'],
+    [mine.highest - best.highest, `兩塊後，你會高出${count(mine.highest - best.highest)}行`],
+    [best.lines - mine.lines, `兩塊後，它多消${count(best.lines - mine.lines)}行`],
+  ];
+  const [weight, why] = reasons.reduce((a, b) => (b[0] > a[0] ? b : a));
+  return weight > 0 ? why : '現在看不出來，兩塊後就差了';
 }
 
 function explain(d: Decision, its: Placement, gap: number): string {
@@ -58,7 +111,7 @@ function explain(d: Decision, its: Placement, gap: number): string {
   if (best.bumps < mine.bumps) return '它想把表面鋪平，後面才好放';
   if (best.highest < mine.highest) return '它捨不得再往上疊';
   // 放下去的當下看不出差別，差距是它往後想兩塊才算出來的
-  return gap < CLOSE ? '它多看了兩塊，其實差不多' : '現在看不出來，兩塊後就差了';
+  return gap < CLOSE ? '它多看了兩塊，其實差不多' : later(d, its);
 }
 
 /**
