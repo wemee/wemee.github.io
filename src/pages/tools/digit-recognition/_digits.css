@@ -55,7 +55,7 @@
 .ask { grid-area: ask; padding: calc(var(--s) * .036) 26px 0; font-size: max(22px, calc(var(--s) * .112 - max(0px, 312px - var(--s)) * .2)); line-height: 1.24; }
 .ask span { display: block; }
 .act { grid-area: act; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * .02); padding: calc(var(--s) * .017) 26px 0; }
-.note { font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; text-wrap: pretty; }
+.note { text-wrap: balance; font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; text-wrap: pretty; }
 .note.hot { color: var(--chalk); }
 .dr .claim {
   min-height: max(44px, calc(var(--s) * .116)); padding: 2px 20px 5px; border: 0; background: var(--brand-yellow); color: var(--brand-ink);
@@ -142,7 +142,7 @@
   .ask { padding: 5px 12px 0; font-size: 24px; line-height: 1.4; }
   .ask span { display: inline; }
   .act { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 4px 12px; }
-  .note { font-size: 17px; line-height: 1.35; text-wrap: balance; }
+  .note { font-size: 17px; line-height: 1.35; }
   .board h2 { font-size: 18px; }
   .dr .poster { font-size: 17px; }
   .dr .claim { flex: none; min-height: 44px; padding: 3px 14px 5px; font-size: 20px; }

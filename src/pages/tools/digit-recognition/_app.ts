@@ -404,6 +404,7 @@ function rethink() {
   if (arrived && odds) {
     // 帶照片來的人是想知道那是幾，不是在玩這一題：題目跟著它認出來的走
     arrived = false;
+    begged = true; // 先別急著求情，讓人看完這句
     setTarget(lead);
     note(say.copied(lead), true);
   } else if (!pen) judge();
@@ -874,7 +875,8 @@ const intake = createIntake({
 $('.photo').addEventListener('click', intake.pick);
 async function open(file: File) {
   takeOver();
-  let found: Lifted | null;
+  let found: Lifted | null = null;
+  let broken = false;
   try {
     const { decodeFile } = await import('@/lib/image');
     const bitmap = await createImageBitmap(await decodeFile(file));
@@ -884,8 +886,10 @@ async function open(file: File) {
     bitmap.close();
     found = lift(ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height));
   } catch {
-    return note(say.LINES.cantOpen, true);
+    broken = true;
   }
+  takeOver(); // 讀圖的時候模型剛好載完，示範會開演，別讓它寫在照片上
+  if (broken) return note(say.LINES.cantOpen, true);
   clearAll(false);
   if (!found) return note(say.LINES.blank, true);
   photo = found;
