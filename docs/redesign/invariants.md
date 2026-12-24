@@ -597,20 +597,21 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.2 `npm run check:physics`
 
-`scripts/physics-check/run.ts:25-35` 從 `@/lib/physics/` 匯入八個檔。它直接讀寫下面的成員，**包含 private**：
+`scripts/physics-check/run.ts` 直接匯入六課、N 體與 `fft` 的算式（同一個資料夾的 `ising.ts`、`tunneling.ts`、`nbody.ts` 各管一課）。
+都是公開的函式與類別，沒有再碰 private。改名或改參數順序，兩邊要一起改：
 
-| 檔案 | 用到的成員 |
+| 檔案（`src/lib/physics/`） | 用到的 |
 |---|---|
-| `fft` | 匯出的函式 |
-| `CoupledOscillatorScene` | omega1、omega2、modeEnergies、localEnergies、setK、setKc、setMass、setPreset(`in-phase`、`anti-phase`、`push-one`)、t |
-| `UncertaintyScene` | deltaK、deltaX、meanK、setK0、setMode(`gaussian`、`square`、`double`)、setWidth |
-| `TunnelingScene` | analyticT、applyPreset、partition、setBarrierWidth、setV0、step、updateProb |
-| `BellScene`（含 `TSIRELSON_BOUND`） | currentS、run、setAngle、setMode(`quantum`、`hidden`、`best`)、sigmaS |
-| `DoubleSlitScene` | counts、fire、pdf、setSeparationMm、setSlitWidthMm、setWavelengthNm、setWhichPath |
-| `IsingScene`（含 `T_CRITICAL`） | alignUp、chart、clearCurve、energy、magnetization、randomize、recordPoint、setTemperature、spins、startAutoSweep、sweep；選項 chartCanvasId |
-| `ResonanceScene` | width、height、setDamping、setDriveFrequency、step |
+| `fft` | fft、ifft、fftFreqs |
+| `lessons/coupled-oscillator`、`.bench` | Coupled（x、step、share、energy、modeEnergy）、handover、omegas、turned；Bench（release、update、kc、handover、事件 `line`） |
+| `lessons/ising` | Ising、Heating、HEATING、SIDE、T_CRITICAL、exactMagnetization |
+| `lessons/uncertainty/` | `packet`：CUTS、envelope、measure、shapeOf、speedOf；`piles`：Piles、VMAX；`tape`：drawTape |
+| `lessons/double-slit/` | `optics`：Film、START、HALF、fringe、single、intensity、stripes、cropped；`sheet`：Sheet、develop |
+| `lessons/tunneling` | Packet、WALL、chance、packetChance |
+| `lessons/bell` | allSheets、grade、mean、Exam、BEST、chances、toS、QUANTUM_LIMIT |
+| `nbody/` | `Night`：DT；`NBodyCore`；`targets`：targetById |
 
-每個 scene 還要有 `draw` 和 `destroy`，並且在零尺寸畫布上不會爆。
+首頁的八台機器另外在 `src/lib/physics/bench/previews/models.ts`，由 `models.test.ts` 守著；雙狹縫那台直接用課裡的 `START`。
 
 ### 8.3 `npm run check:rf`
 
@@ -630,9 +631,9 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.4 新 scene 要能在假 DOM 裡跑
 
-- 兩支腳本用 `scripts/physics-check/domstub.ts`，只有 `getElementById`、`createElement`、`addEventListener`、`devicePixelRatio`、`ResizeObserver`、`requestAnimationFrame`。
-- **沒有** `getComputedStyle`、`matchMedia`、`querySelector`、`documentElement`、`Path2D`、`Image`。新 scene 如果從 CSS 變數讀顏色，或查 `prefers-reduced-motion`，要先判斷有沒有這個函式，或替 stub 補上。
-- 建議把物理計算抽成不碰畫面的檔案，讓腳本改匯入它，畫面就能自由重寫。
+- 兩支腳本用 `scripts/physics-check/domstub.ts`，只有 `document.createElement('canvas')` 和一個什麼都不畫的 2D context，給收 `ctx` 的畫圖函式跑。
+- **沒有** `window`、`querySelector`、`matchMedia`、`Path2D`、`Image`。會用到這些的東西不要匯進檢查。
+- 物理計算放在不碰畫面的檔案，讓腳本匯入它，畫面就能自由重寫。
 - `src/lib/math/Canvas2DBase.ts` 有 29 個 scene 繼承。它特別處理過兩件事：不把畫布寬度寫死、零尺寸時跳過繪製。重寫時要保留。
 
 ### 8.5 沒有測試守著的
@@ -683,7 +684,7 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 | `src/styles/calculus.css`（`.calc-*`） | 微積分 6 頁 |
 | `src/styles/linalg.css`（`.vec-input`、`.m-input`、`.p-cell` 等） | 線代 6 頁 |
 | `src/styles/probstat.css`（`.ps-*`） | 機率統計 7 頁 |
-| `src/styles/physics.css`（`.phy-*`） | 物理首頁、6 課、N 體、交通、電波 7 頁 |
+| `src/styles/themes/physics.css`（`--ph-*`、`.ph-*`） | 物理首頁、6 課（`PhysicsLayout`）。舊的 `src/styles/physics.css` 沒人用，已刪 |
 | `src/styles/game-common.css` | 沒有人用了，可以刪 |
 | `src/styles/pachinko.css` | 柏青哥 |
 | `src/components/ui/index.ts` | 按鈕、輸入框、卡片的共用 class 字串，加 Modal、Tabs |
