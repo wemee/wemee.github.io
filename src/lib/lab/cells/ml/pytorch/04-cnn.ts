@@ -142,9 +142,10 @@ export function draw(ctx: Ctx, w: number, h: number, { pad, x, walk, seat, shuff
   ];
   const left = wide ? second + side + 44 : 0;
   const width = wide ? w - left : (w - 22) / 2;
+  const each = Math.max((side + 6) / 2, 104); // 一個網路要多高，字才不會疊到下一個
   rows.forEach((row, i) => {
     const x0 = wide ? left : i * (width + 22);
-    const y0 = wide ? cap - 6 + i * ((side + 6) / 2) : cap + side + 18;
+    const y0 = wide ? cap - 6 + i * each : cap + side + 18;
     const big = wide ? Math.min(76, side * 0.3) : 54;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -167,8 +168,8 @@ export function draw(ctx: Ctx, w: number, h: number, { pad, x, walk, seat, shuff
       ctx.strokeStyle = INK.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x0, y0 + (side + 6) / 2 - 12);
-      ctx.lineTo(x0 + width, y0 + (side + 6) / 2 - 12);
+      ctx.moveTo(x0, y0 + each - 10);
+      ctx.lineTo(x0 + width, y0 + each - 10);
       ctx.stroke();
     }
   });
@@ -202,7 +203,7 @@ export default defineCell({
     const blank = () => new Float32Array(S * S);
     const view: View = { pad: blank(), x: blank(), walk: 0, seat: Array.from({ length: S * S }, (_, i) => i), shuffle: false, guess: null, label: null, drawn: false };
     let grid = { side: 1, cap: 0, cell: 1 };
-    const stage = out.canvas({ height: (w) => (w >= 600 ? [264, Math.min(300, Math.round(w * 0.29) + 34)] : [272, 300]), label: '同一張圖，兩個網路各自的答案' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 600 ? [234, clamp(Math.round(w * 0.29) + 34, 234, 300)] : [272, 300]), label: '同一張圖，兩個網路各自的答案' }, (ctx, w, h) => {
       grid = draw(ctx, w, h, view);
     });
 

@@ -45,6 +45,7 @@ export function run(beats: Beats) {
 const lap = (epoch: number) => Math.max(0.021, 0.95 * 0.68 ** epoch);
 
 const GRID = 34;
+const FINE = 4;
 const SPAN = { x: [-1.7, 2.7], y: [-1.95, 2.45] } as const;
 const CELLS = Float64Array.from({ length: GRID * GRID * 2 }, (_, i) => {
   const k = i >> 1;
@@ -84,9 +85,16 @@ export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, 
   // 中間：網路現在怎麼分這塊平面
   const inner = R - pad - (wide ? 7 : 3);
   const z = net.forward(CELLS);
-  const tile = bitmap(GRID, GRID, (r, c) => {
-    const i = (r * GRID + c) * 2;
-    const p = 1 / (1 + Math.exp(clamp(z[i] - z[i + 1], -30, 30)));
+  const gap = (r: number, c: number) => {
+    const i = (clamp(r, 0, GRID - 1) * GRID + clamp(c, 0, GRID - 1)) * 2;
+    return z[i] - z[i + 1];
+  };
+  // 先把分數補滿中間的格子，再換成機率：先換再補，邊界會變成鋸齒
+  const tile = bitmap(GRID * FINE, GRID * FINE, (r, c) => {
+    const [y, x] = [(r + 0.5) / FINE - 0.5, (c + 0.5) / FINE - 0.5];
+    const [j, k] = [Math.floor(y), Math.floor(x)];
+    const across = (at: number) => gap(at, k) + (gap(at, k + 1) - gap(at, k)) * (x - k);
+    const p = 1 / (1 + Math.exp(clamp(across(j) + (across(j + 1) - across(j)) * (y - j), -30, 30)));
     return rampRGB('tide', 0.12 + p * 0.8);
   });
   ctx.save();

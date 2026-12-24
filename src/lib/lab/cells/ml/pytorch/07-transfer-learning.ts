@@ -267,7 +267,7 @@ export default defineCell({
     let loud = false;
     let plan: ReturnType<typeof seats> | null = null;
     const view: View = { photos: null, label: [], lean: [], taught: [], from: null, fly: 1, right: 0, hover: null };
-    const stage = out.canvas({ height: (w) => (w >= 600 ? [264, 320] : [276, 306]), label: '照片牆' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 600 ? [240, clamp(Math.round((w - 230) / 2) + 26, 240, 320)] : [276, 306]), label: '照片牆' }, (ctx, w, h) => {
       if (view.photos) plan = draw(ctx, w, h, view);
       else vacant(ctx, w, h);
     });
