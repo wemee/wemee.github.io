@@ -631,7 +631,8 @@ export function mountCrowd(): void {
       else line1(c.text, lay.facts + 20, { size: 15, part: 'wronged' });
     } else {
       line1(`${a.text}，${b.text}`, lay.facts, { size: 19, pen: 'red', part: 'caught' });
-      line1(c.text, lay.facts, { size: 19, x: x1, align: 'right', part: 'wronged' });
+      if (lay.oneRow) line1(c.text, lay.facts, { size: 19, x: x1, align: 'right', part: 'wronged' });
+      else line1(c.text, lay.facts + 27, { size: 19, part: 'wronged' });
     }
     // 隊伍上面：兩邊各幾個
     const bad = line.filter((i) => i < world.sick).length;

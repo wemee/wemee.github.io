@@ -6,6 +6,8 @@ import { BLOWHOLE, HANDLE, TINTS, drawCollage, drawGrid, drawMeasure, drawPatch,
 
 /** 再細就變紙屑了 */
 const MOST = 128;
+/** 按著刀口超過這麼久（ms）就不是點一下 */
+const SLOW = 200;
 
 export function mountWhale(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
@@ -17,7 +19,7 @@ export function mountWhale(stage: HTMLElement) {
   /** 正在剪，手先不要插進來 */
   let busy = false;
   /** 按在鯨魚身上的那隻手。點一下一定是剪；拖起來才看有沒有抓到第 seam 道刀口，base 是抓到時的那一疊 */
-  let grab: { id: number; seam: number; base: number[]; x0: number; moved: boolean } | null = null;
+  let grab: { id: number; seam: number; base: number[]; x0: number; t0: number; moved: boolean } | null = null;
   /** 第幾次動作。自己先演到一半有人碰，舊的那次就作廢 */
   let run = 0;
   /** 用滑鼠的人，剪刀跟著滑鼠走 */
@@ -219,7 +221,7 @@ export function mountWhale(stage: HTMLElement) {
     if (id !== run) return;
     if (paper.touched) {
       reveal('cut');
-      judge();
+      judge(false, true);
     }
     free();
   }
@@ -282,19 +284,23 @@ export function mountWhale(stage: HTMLElement) {
 
   /** 第二題做到過了，繼續剪著玩的人不用再聽「超過 64 張」 */
   let settled = false;
+  /** 第一題做到過了，多剪幾刀也不用提醒 */
+  let neat = false;
 
   /** 每次動完剪刀或圖釘，老師看一眼 */
-  function judge(halved = false): void {
+  function judge(halved = false, cut = false): void {
     const seen = review(sheets, s.pin, halved);
     if (seen.goal !== undefined) {
       settled ||= seen.goal === 1;
+      neat ||= seen.goal === 0;
       test.check(seen.goal);
       tell(seen.text);
       return cheer();
     }
     if (settled && sum.n > FEW) return tell(halved ? `${sum.n} 張，差 ${say(sum.gap)} 格` : '');
     // 沒話說的時候，指給他看接下來玩什麼
-    const next = halved && !revealed('edge') ? '再對半剪一次，看誤差剩多少' : revealed('pin') ? '' : '抓住黃色圖釘，推到紙的正中間';
+    const next = halved && !revealed('edge') ? '再對半剪一次，看誤差剩多少' : !revealed('pin') ? '抓住黃色圖釘，推到紙的正中間'
+      : cut && !neat && sum.n < FEW * 2 ? `${sum.n} 張，超過 ${FEW} 張了。拖刀口到隔壁，就黏回去` : '';
     tell(seen.text || next);
     if (!seen.stuck) return;
     worst = seen.ring === undefined ? null : sheets[seen.ring];
@@ -366,8 +372,9 @@ export function mountWhale(stage: HTMLElement) {
       return follow(x);
     }
     if (e.pointerId !== grab.id) return;
-    // 手指點一下，自己就會滑個幾 px
-    if (!grab.moved && Math.abs(x - grab.x0) > (mouse ? 4 : 9)) {
+    // 手指點一下，自己就會滑個幾 px；按著慢慢挪的是在微調刀口，走一點點就算拖
+    const slow = grab.seam >= 0 && performance.now() - grab.t0 > SLOW;
+    if (!grab.moved && Math.abs(x - grab.x0) > (mouse || slow ? 4 : 9)) {
       grab.moved = true;
       if (grab.seam >= 0) {
         sfx.tap();
@@ -390,7 +397,7 @@ export function mountWhale(stage: HTMLElement) {
     mouse = e.pointerType === 'mouse';
     const [x] = point(e);
     // 上一刀還沒剪完，刀口的編號等一下就變了：這次只當作要剪
-    grab = { id: e.pointerId, seam: busy ? -1 : seamAt(x, e.pointerType), base: s.cuts, x0: x, moved: false };
+    grab = { id: e.pointerId, seam: busy ? -1 : seamAt(x, e.pointerType), base: s.cuts, x0: x, t0: performance.now(), moved: false };
     desk.setPointerCapture(e.pointerId);
     if (!busy) follow(x);
   });

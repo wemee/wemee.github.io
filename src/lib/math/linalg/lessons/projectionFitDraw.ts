@@ -127,6 +127,14 @@ function drawLoop(p: Plot, at: Pt, wide: number): void {
   g.restore();
 }
 
+/** 鉛筆很陡的時候，第一條橡皮筋會伸進左上角的評語，它的圈號要往下讓多少 px */
+function dodge(p: Plot, f: Fit, [x, y]: Pt, size: number): number {
+  if (!f.say) return 0;
+  const [left, foot, each] = p.w < 600 ? [14, 86, 18] : [70, 125, 24];
+  const right = f.left + left + f.say.length * each;
+  return x - 9 - size < right ? Math.max(foot + size * 0.6 - y, 0) : 0;
+}
+
 /** 左上角的帳：誤差平方和，一條會伸縮的紅線，最短到哪裡用鉛筆記著 */
 function drawBill(p: Plot, f: Fit): void {
   const small = p.w < 600;
@@ -369,7 +377,8 @@ export function drawFit(p: Plot, f: Fit): void {
       if (f.flight <= 0 || Math.abs(y - h) * p.uy < TINY + 8) return;
       // 鉛筆斜斜地擋在哪一邊，圈號就寫另一邊
       const side = above && slope > 0.3 ? -1 : !above && slope < -0.3 ? -1 : 1;
-      p.text('①②③'[i], [x, (y + h) / 2], { pen: 'red', size: small ? 15 : 19, dx: 9 * side, align: side > 0 ? 'left' : 'right' });
+      const size = small ? 15 : 19;
+      p.text('①②③'[i], [x, (y + h) / 2], { pen: 'red', size, dy: dodge(p, f, p.px([x, (y + h) / 2]), size), dx: 9 * side, align: side > 0 ? 'left' : 'right' });
     });
     g.restore();
   }
