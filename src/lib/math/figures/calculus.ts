@@ -1,5 +1,9 @@
 import { PAPER, PENS, type Pt } from '../paper/pen';
-import { num } from '../paper/plot';
+import { num, type Plot } from '../paper/plot';
+import { START, walk } from '../calculus/lessons/gradient';
+import { clear, drawFog, drawHat, drawHatch, hatchAll, type Hatch } from '../calculus/lessons/gradient.draw';
+import { BRANCHES } from '../calculus/lessons/taylor';
+import { drawSloth } from '../calculus/lessons/taylor.draw';
 import { Train } from '../calculus/lessons/chain-rule';
 import { hubs, turns } from '../calculus/lessons/chain-rule.draw';
 import type { Figure } from './types';
@@ -142,71 +146,38 @@ const ftc: Figure = {
   },
 };
 
-const FACT = [1, 6, 120, 5040, 362880, 39916800];
-/** 一項一項往上貼，抱得越來越緊 */
+/** 一張一張往上貼，樹懶的手越抱越遠 */
 const taylor: Figure = {
-  view: { x: [-6.4, 6.4], y: [-3.4, 3.4] },
-  seconds: 8,
+  view: { x: [-6.3, 6.3], y: [-3.1, 2.5] },
+  seconds: 9,
   draw(p, k) {
+    const { wave } = BRANCHES;
+    const n = 1 + 10 * k;
+    // 還沒貼滿的那一張，手就只彎過去一部分
+    const c = wave.series(0, 11).map((v, i) => v * Math.min(Math.max(n - i + 1, 0), 1));
     p.line([-9, 0], [9, 0], { pen: 'pencil', width: 1.2, alpha: 0.6 });
-    p.curve(Math.sin, { width: 3 });
-    const m = 1 + k * 4.999;
-    const f = (x: number) => {
-      let s = 0;
-      for (let i = 0; i < 6; i++) s += Math.min(Math.max(m - i, 0), 1) * ((i % 2 ? -1 : 1) * x ** (2 * i + 1)) / FACT[i];
-      return s;
-    };
-    p.curve((x) => (Math.abs(f(x)) > 4 ? NaN : f(x)), { pen: 'red', width: 2.6, seed: 6 });
-    p.dot([0, 0], { r: 5.5 });
+    drawSloth(p, { branch: wave, a: 0, c, tilt: 0, sway: 0.05 * Math.sin(k * 14), wake: 0, fruits: [], size: p.ux / 62 });
   },
 };
 
-const dip = ([x, y]: Pt) => 0.13 * (x - 2.1) ** 2 + 0.24 * (y + 0.75) ** 2 + 0.3 * Math.sin(1.5 * x) * Math.cos(1.3 * y);
-const down = ([x, y]: Pt): Pt => {
-  const e = 1e-4;
-  return [-(dip([x + e, y]) - dip([x - e, y])) / (2 * e), -(dip([x, y + e]) - dip([x, y - e])) / (2 * e)];
-};
-const STEPS = 12;
-const walk: Pt[] = [[-2.75, 1.45]];
-for (let i = 0; i < STEPS; i++) {
-  const [x, y] = walk[i];
-  const [dx, dy] = down([x, y]);
-  walk.push([x + dx * 0.42, y + dy * 0.42]);
-}
-/** 濃霧裡下山，只看得到腳邊 */
+let hatches: Hatch[] | undefined;
+const downhill = walk(START, 0.12, 40);
+/** 霧裡一路往下走。霧一散，是一張睡著的臉 */
 const gradient: Figure = {
-  view: { x: [-3.4, 3.4], y: [-2, 2] },
-  seconds: 7,
+  view: { x: [-5.2, 5.2], y: [-5.4, 5.4] },
+  seconds: 9,
   loop: 'again',
   draw(p, k) {
-    const s = Math.min(k * 1.12, 0.9999) * STEPS;
-    const i = Math.floor(s);
-    const f = s - i;
-    const [a, b] = [walk[i], walk[i + 1]];
-    const at: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    const { g } = p;
-    // 腳邊的坡面：線往下坡的方向流
-    for (let u = -3.2; u <= 3.2; u += 0.42) {
-      for (let v = -1.9; v <= 1.9; v += 0.42) {
-        const d = down([u, v]);
-        const l = Math.hypot(...d);
-        p.line([u - d[0] * 0.17, v - d[1] * 0.17], [u + d[0] * 0.17, v + d[1] * 0.17], { pen: 'pencil', width: 1 + Math.min(l, 1.2), seed: 3 });
-      }
-    }
-    // 霧：濃到只剩腳邊一圈。直接用漸層蓋上去
-    const [cx, cy] = p.px(at);
-    const r = 1.35 * p.ux;
-    const fog = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.5);
-    fog.addColorStop(0, 'rgba(251,252,254,0)');
-    fog.addColorStop(1, 'rgba(251,252,254,0.99)');
-    g.fillStyle = fog;
-    g.fillRect(0, 0, p.w, p.h);
-    for (let j = 0; j < i; j++) p.dot(walk[j], { pen: 'red', r: 3.2, seed: j });
-    if (i > 0) p.curve([...walk.slice(0, i + 1), at], { pen: 'red', width: 2, seed: 4 });
-    const d = down(at);
-    const l = Math.max(Math.hypot(...d), 1e-6);
-    if (l > 0.06) p.arrow(at, [at[0] + (d[0] / l) * Math.min(l, 0.9), at[1] + (d[1] / l) * Math.min(l, 0.9)], { width: 3.4, head: 12 });
-    p.dot(at, { r: 7.5 });
+    hatches ??= hatchAll(0.2);
+    const go = Math.min(k / 0.5, 1) * (downhill.length - 1);
+    const i = Math.min(Math.floor(go), downhill.length - 2);
+    const [a, b] = [downhill[i], downhill[i + 1]];
+    const at: Pt = [a[0] + (b[0] - a[0]) * (go - i), a[1] + (b[1] - a[1]) * (go - i)];
+    const lift = Math.min(Math.max((k - 0.55) / 0.35, 0), 1);
+    const fog = { k: 1 - lift, at, r: 2.1 + 6 * lift, seen: [], drift: k * 60 };
+    drawHatch(p, hatches, (q) => clear(fog, q), Math.max(p.ux / 30, 0.45));
+    drawFog(p, fog);
+    drawHat(p, at, Math.max(p.ux * 0.42, 7));
   },
 };
 
