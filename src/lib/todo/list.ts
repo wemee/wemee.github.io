@@ -228,8 +228,13 @@ export const remove =
     if (at < 0) return nothing;
     const [todo] = board.todos.splice(at, 1);
     const marks = take(board.marks, keysOf(todo));
+    // 刪掉之後可能又寫了幾件、刪了別件，所以記鄰居，不記第幾個
+    const older = board.todos.slice(at).map((t) => t.id);
+    const newer = board.todos.slice(0, at).map((t) => t.id).reverse();
     return (b) => {
-      b.todos.splice(Math.min(at, b.todos.length), 0, todo);
+      const find = (ids: string[]) => ids.map((other) => b.todos.findIndex((t) => t.id === other)).find((i) => i >= 0);
+      const after = find(newer);
+      b.todos.splice(find(older) ?? (after === undefined ? b.todos.length : after + 1), 0, todo);
       Object.assign(b.marks, marks);
     };
   };
@@ -249,7 +254,9 @@ export const edit =
     return (b) => {
       const i = b.todos.findIndex((t) => t.id === id);
       if (i < 0) return;
-      b.todos[i] = before;
+      // 只還原這次改的欄位：改完之後才劃掉、才蓋回來的不算在內
+      const old = Object.fromEntries(Object.keys(next).map((field) => [field, before[field as keyof Todo]]));
+      b.todos[i] = { ...b.todos[i], ...old };
       for (const key of keysOf(before)) if (marks[key]) b.marks[key] = marks[key];
     };
   };

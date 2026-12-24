@@ -121,6 +121,41 @@ describe('動作都能復原', () => {
     expect(list.load()).toEqual(before);
   });
 
+  it('刪掉之後又寫了一件，再復原刪掉的：回到原本的位置，剛寫的還在', () => {
+    for (const id of JSON.parse(OLD).map((t: Todo) => t.id)) {
+      localStorage.setItem(KEY, OLD);
+      const list = createList();
+      const { undo } = list.change(remove(id));
+      list.change(add([{ title: '倒垃圾二號' }]));
+      list.change(undo);
+      expect(oldRead().map((t) => t.title)).toEqual(['倒垃圾二號', '回信給阿明', '倒垃圾', '買牛奶']);
+    }
+  });
+
+  it('連刪兩件，一件一件救回來，順序跟原本一樣', () => {
+    const ids: string[] = JSON.parse(OLD).map((t: Todo) => t.id);
+    for (const pair of [[0, 1], [1, 0], [1, 2], [2, 1], [0, 2]]) {
+      localStorage.setItem(KEY, OLD);
+      const list = createList();
+      const undo = pair.map((i) => list.change(remove(ids[i])).undo);
+      for (const back of undo.reverse()) list.change(back);
+      expect(oldRead()).toEqual(JSON.parse(OLD));
+    }
+  });
+
+  it('劃掉之後加了備註，再復原「劃掉」：備註還在；接著復原備註也不會又變回劃掉的', () => {
+    localStorage.setItem(KEY, OLD);
+    const list = createList();
+    const id = '1766505600002';
+    const it = () => oldRead().find((t) => t.id === id)!;
+    const cross = list.change(mark(id, true, stroke));
+    const note = list.change(edit(id, { title: '回信給阿明', notes: '寫好的備註', subItems: [] }));
+    list.change(cross.undo);
+    expect(it()).toMatchObject({ completed: false, notes: '寫好的備註' });
+    list.change(note.undo);
+    expect(it()).toMatchObject({ completed: false, notes: '問他週末的事' });
+  });
+
   it('立可帶蓋過的，底下那一筆還記得；再劃一次兩筆都在', () => {
     const list = start();
     const first = list.load().marks['1766505600002'].s;

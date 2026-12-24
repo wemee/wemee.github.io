@@ -47,6 +47,13 @@ interface Row {
   hint: number;
 }
 
+/** 做過的一步。提示條上的「復原」認的是它自己那一步，不是最後一步 */
+interface Step {
+  back: Change;
+  /** 刪掉的那種才有：條子上要寫什麼 */
+  text?: string;
+}
+
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -64,13 +71,16 @@ export function openTodo(root: HTMLElement): void {
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const [lift, sheet, body, list, field, put] = [$('#lift'), $('#sheet'), $('#body'), $<HTMLOListElement>('#rows'), $<HTMLTextAreaElement>('#new'), $<HTMLButtonElement>('#put')];
   const [toast, spike, fold] = [$('#word'), $<HTMLButtonElement>('#spike'), $<HTMLButtonElement>('#fold')];
+  const writing = $('.write');
   const store = createList();
   const calm = reducedMotion();
   const touch = matchMedia('(pointer: coarse)').matches;
+  /** 紙佔滿整個螢幕、針縮在紙的下面 */
+  const narrow = matchMedia('(max-width: 899px)');
 
   const rows = new Map<string, Row>();
   let demo: Board | null = store.fresh() ? { todos: structuredClone(DEMO), marks: {}, slips: [] } : null;
-  let past: Change[] = [];
+  let past: Step[] = [];
   let openId: string | null = null;
   /** 正塗著螢光筆的那件 */
   let aim: string | null = null;
@@ -80,20 +90,25 @@ export function openTodo(root: HTMLElement): void {
 
   const board = (): Board => demo ?? store.load();
 
-  function apply(change: Change, keep = true): void {
+  function apply(change: Change, keep = true): Step {
+    // 又做了別的事，上一句話就不用留了；只有刪掉的留著，那是唯一救得回來的地方
+    if (keep && told && !bin.includes(told)) hush();
     if (demo) {
       const back = change(demo);
-      if (keep) past.push((b) => (back(b), change));
-      if (!demo.slips.length) return;
+      const step: Step = { back: (b) => (back(b), change) };
+      if (keep) past.push(step);
+      if (!demo.slips.length) return step;
       // 示範的那張也是你劃的，照樣插上去；從這裡開始就是真的了
       const { slips } = demo;
       endDemo();
       store.change((b) => ((b.slips = [...slips, ...b.slips]), () => {}));
-      return;
+      return step;
     }
-    const { undo, saved } = store.change(change);
-    if (keep) past = [...past.slice(-60), undo];
-    if (!saved) word('這個瀏覽器不給存，關掉就沒了。先「抄一份」帶走。');
+    const { undo: back, saved } = store.change(change);
+    const step: Step = { back };
+    if (keep) past = [...past.slice(-60), step];
+    if (!saved) word('這個瀏覽器不給存，關掉就沒了。「抄一份」帶走吧。');
+    return step;
   }
 
   function endDemo(): void {
@@ -101,29 +116,85 @@ export function openTodo(root: HTMLElement): void {
     past = [];
   }
 
-  function undo(): void {
-    const change = past.pop();
-    if (!change) return;
+  function undo(step = past.at(-1)): void {
+    if (!step) return;
+    past = past.filter((s) => s !== step);
     closeRow();
-    apply(change, false);
+    apply(step.back, false);
     pen.tape(0.12);
-    hush();
+    const had = new Set(rows.keys());
     render();
     say('復原了');
+    // 回來的那件不在眼前，就帶你去看，不然像是沒反應
+    const back = [...rows.values()].find((row) => !had.has(row.id));
+    if (back) bringUp(back.el);
+    bin = bin.filter((s) => s !== step);
+    if (told !== step) return;
+    // 連刪好幾件的話，一件一件救
+    const before = bin.at(-1);
+    if (before) word(before.text!, { step: before });
+    else hush();
   }
 
   /* ── 旁邊（手機在底下）那條話 ─────────────────────────────────── */
 
+  /** 條子上寫的是哪一步 */
+  let told: Step | undefined;
+  /** 剛刪掉、還救得回來的 */
+  let bin: Step[] = [];
   let hushTimer = 0;
-  function word(text: string, { back = false, ms = 7000 } = {}): void {
+
+  function word(text: string, { step, ms = 7000 }: { step?: Step; ms?: number } = {}): void {
+    told = step;
     toast.querySelector('span')!.textContent = text;
-    toast.querySelector<HTMLButtonElement>('button')!.hidden = !back;
+    toast.querySelector<HTMLButtonElement>('button')!.hidden = !step;
     toast.hidden = false;
+    settle();
     clearTimeout(hushTimer);
     hushTimer = window.setTimeout(hush, ms);
   }
-  const hush = () => void (toast.hidden = true);
-  toast.querySelector('button')!.addEventListener('click', undo);
+  function wordCut(title: string, step: Step): void {
+    step.text = `刪掉「${title.length > 14 ? `${title.slice(0, 13)}…` : title}」`;
+    bin.push(step);
+    word(step.text, { step });
+  }
+  function hush(): void {
+    told = undefined;
+    bin = [];
+    toast.hidden = true;
+    settle();
+  }
+  toast.querySelector('button')!.addEventListener('click', () => told && undo(told));
+
+  /* ── 誰讓誰：輸入列、提示條、針 ───────────────────────────────── */
+
+  /**
+   * 輸入列蓋到清單就畫一條線。手機的提示條放在針的左邊那塊桌面；
+   * 清單太長看不到桌面時才貼在螢幕底，輸入列往上讓一格，兩個都按得到。
+   */
+  function settle(): void {
+    let docked = !toast.hidden && narrow.matches;
+    toast.classList.remove('docked');
+    if (docked) {
+      const top = toast.offsetParent!.getBoundingClientRect().top + toast.offsetTop;
+      docked = top < 0 || top + toast.offsetHeight > innerHeight;
+      toast.classList.toggle('docked', docked);
+    }
+    root.style.setProperty('--dock', docked ? `${toast.offsetHeight}px` : '0px');
+    root.toggleAttribute('data-over', list.getBoundingClientRect().bottom > writing.getBoundingClientRect().top + 1);
+  }
+  const behavior = calm ? 'auto' : 'smooth';
+  /** 剛寫的那件在清單最下面：捲到它剛好在輸入列正上方 */
+  function follow(): void {
+    const under = list.getBoundingClientRect().bottom - writing.getBoundingClientRect().top;
+    // 不用 scrollBy：連著寫好幾件時，它會從還沒捲完的終點再往下加，捲過頭
+    if (under > 1) scrollTo({ top: scrollY + under, behavior });
+    else field.scrollIntoView({ block: 'nearest', behavior });
+  }
+  function bringUp(el: HTMLElement): void {
+    const { top, bottom } = el.getBoundingClientRect();
+    if (top < 0 || bottom > writing.getBoundingClientRect().top + 1) el.scrollIntoView({ block: 'center', behavior });
+  }
 
   /* ── 紙上的每一行 ─────────────────────────────────── */
 
@@ -232,7 +303,7 @@ export function openTodo(root: HTMLElement): void {
     root.toggleAttribute('data-demo', !!demo);
     $('#left').textContent = !order.length ? '' : left ? `剩 ${left} 件` : '全劃掉了';
     $('#tear-say').textContent = state === 'all' ? '往下扯' : '撕掉這張';
-    $('#tear-more').textContent = left && done ? `沒劃的 ${left} 件會抄到下一張` : '';
+    $('#tear-more').innerHTML = left && done ? `<span>沒劃的 ${left} 件</span><span>抄到下一張</span>` : '';
     fold.setAttribute('aria-label', left ? `撕掉這張，沒劃的 ${left} 件抄到下一張` : '全劃掉了，撕掉這張');
     fold.hidden = !done;
     $('#copy').hidden = !order.length || !!demo;
@@ -240,6 +311,7 @@ export function openTodo(root: HTMLElement): void {
     if (!flying) drawSpike(slips);
 
     fit();
+    settle();
     measure();
     lastMarks = marks;
     for (const row of rows.values()) draw(row);
@@ -258,7 +330,6 @@ export function openTodo(root: HTMLElement): void {
 
   /** 字越少越大：放得下、每件不超過兩行的最大字級。再小一點就全部都是一行的話，選一行的，不要留一個字掛在下面 */
   function fit(): void {
-    root.toggleAttribute('data-long', rows.size > 6);
     if (openId) return grow(field); // 點開來改的時候紙自己變長，別的字不要跟著縮
     const width = sheet.clientWidth;
     const [most, least] = width > 620 ? [112, 36] : width > 480 ? [84, 32] : [64, 29];
@@ -393,7 +464,7 @@ export function openTodo(root: HTMLElement): void {
     const run = ++bit.run;
     const own = !!stroke;
     const others = bit.lines.length - (own ? 1 : 0);
-    apply(mark(row.id, done, stroke, bit.key));
+    const step = apply(mark(row.id, done, stroke, bit.key));
     bit.live = undefined;
     const seconds = secondsFor(bit) * (own ? others / bit.lines.length : 1);
     const mine = () => run === bit.run;
@@ -407,9 +478,9 @@ export function openTodo(root: HTMLElement): void {
           draw(row);
         }, mine).then(() => mine() && !own && pen.sure());
       }
-      if (!toldTape && !demo && !bit.sub) {
+      if (!toldTape && !demo && !bit.sub && !bin.length) {
         toldTape = true;
-        word('劃錯了？再劃一次就蓋掉。', { back: true });
+        word('劃錯了？再劃一次就蓋掉。', { step });
       }
     } else {
       pen.tape(seconds);
@@ -556,8 +627,7 @@ export function openTodo(root: HTMLElement): void {
     const at = [...list.children].indexOf(row.el);
     const { title } = board().todos.find((t) => t.id === id)!;
     if (openId === id) closeRow(false);
-    apply(remove(id));
-    word(`刪掉「${title.length > 14 ? `${title.slice(0, 13)}…` : title}」`, { back: true });
+    wordCut(title, apply(remove(id)));
     const [bit] = row.bits;
     pen.tape(0.2);
     // 先用立可帶蓋掉再收起來，看得出是哪一件不見了
@@ -587,6 +657,7 @@ export function openTodo(root: HTMLElement): void {
     if (!row || !todo) return;
     openId = id;
     row.el.classList.add('open');
+    root.classList.add('editing');
 
     const area = (className: string, value: string, label: string, placeholder = '') => {
       const el = h('textarea', className);
@@ -664,6 +735,7 @@ export function openTodo(root: HTMLElement): void {
       events.abort();
       row.el.onkeydown = null;
       row.el.classList.remove('open');
+      root.classList.remove('editing');
       const next = {
         title: title.value.replace(/\s*\n\s*/g, ' ').trim(),
         notes: notes.value.trim(),
@@ -680,6 +752,7 @@ export function openTodo(root: HTMLElement): void {
 
     fit();
     for (const el of row.el.querySelectorAll('textarea')) grow(el);
+    settle();
     measure();
     for (const r of rows.values()) draw(r);
     const wanted = from?.closest('.subs li');
@@ -688,8 +761,7 @@ export function openTodo(root: HTMLElement): void {
     row.el.scrollIntoView({ block: 'nearest' });
   }
   const cutEmpty = (id: string, title: string) => {
-    apply(remove(id));
-    word(`刪掉「${title}」`, { back: true });
+    wordCut(title, apply(remove(id)));
     render();
   };
 
@@ -704,10 +776,11 @@ export function openTodo(root: HTMLElement): void {
     const items = fromText(text).slice(0, 300);
     if (!items.length) return;
     if (demo) endDemo();
-    apply(add(items));
-    if (items.length > 1) word(`寫上 ${items.length} 件`, { back: true });
+    const step = apply(add(items));
+    if (items.length > 1) word(`寫上 ${items.length} 件`, { step });
     pen.swipe(0.05, 0.12);
     render();
+    follow();
   }
 
   const saveDraft = () => {
@@ -724,7 +797,6 @@ export function openTodo(root: HTMLElement): void {
     saveDraft();
     sync();
     write(text);
-    field.scrollIntoView({ block: 'nearest' });
   };
   const sync = () => void (put.hidden = !field.value.trim());
 
@@ -794,9 +866,12 @@ export function openTodo(root: HTMLElement): void {
 
   /** 有一張正在飛過去，還沒插上 */
   let flying = false;
+  /** 針多長。螢幕矮的時候縮短，上面留給提示條 */
+  const needle = () => (narrow.matches ? 190 : clamp(innerHeight - 355, 200, 400));
+  let tall = 0;
   function drawSpike(slips: Board['slips']): void {
     const shown = slips.slice(flying ? 1 : 0);
-    const art = spikeArt(shown.map((s) => ({ at: s.at, lines: s.items.length })), innerWidth > 899 ? 400 : 190);
+    const art = spikeArt(shown.map((s) => ({ at: s.at, lines: s.items.length })), (tall = needle()));
     spike.querySelector('.art')!.innerHTML = art.svg;
     spike.dataset.tip = String(art.tip / art.height);
     spike.dataset.top = String(art.top / art.height);
@@ -826,7 +901,7 @@ export function openTodo(root: HTMLElement): void {
     const paper = calm ? null : ghost(transform);
     const wasDemo = !!demo;
     flying = true;
-    apply(tear());
+    const step = apply(tear());
     render({ flip: false });
     drawSpike(store.load().slips);
     if (!touch) field.focus({ preventScroll: true });
@@ -839,7 +914,7 @@ export function openTodo(root: HTMLElement): void {
     if (!calm) spike.querySelector('.art')!.animate([{ rotate: '0deg' }, { rotate: '2.6deg' }, { rotate: '-2deg' }, { rotate: '1.1deg' }, { rotate: '-.5deg' }, { rotate: '0deg' }], { duration: 520, easing: 'ease-out' });
     const n = slips[0]?.items.length ?? 0;
     await sleep(700); // 先看它插好，再說話
-    if (!wasDemo) word(`${n} 件，插好了。`, { back: true });
+    if (!wasDemo && past.at(-1) === step) word(`${n} 件，插好了。`, { step });
   }
 
   function fly(paper: HTMLElement): Promise<unknown> {
@@ -974,11 +1049,18 @@ export function openTodo(root: HTMLElement): void {
   });
 
   let width = sheet.clientWidth;
-  new ResizeObserver(() => {
-    if (sheet.clientWidth === width) return;
+  const resized = () => {
+    if (sheet.clientWidth === width) return settle();
     width = sheet.clientWidth;
     if (!openId) render({ flip: false });
-  }).observe(sheet);
+  };
+  // 重排會再改到紙的高度，等下一格再做，不然瀏覽器會抱怨觀察者在繞圈
+  new ResizeObserver(() => requestAnimationFrame(resized)).observe(sheet);
+  window.addEventListener('scroll', settle, { passive: true });
+  window.addEventListener('resize', () => {
+    if (!flying && tall !== needle()) drawSpike(store.load().slips);
+    settle();
+  });
   // 字型是分批下載的，到了字寬會變，線要重新對齊
   document.fonts?.addEventListener('loadingdone', () => !openId && !swipe && render({ flip: false }));
 
