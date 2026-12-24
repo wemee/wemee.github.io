@@ -316,7 +316,9 @@ function steep(p: Plot, r: Rig, tank: Tank): void {
     write(p.g, '0', x + r.second + (r.small ? 8 : 12), y - (r.small ? 13 : 18), { pen: 'red', size: r.small ? 18 : 22 });
   }
   if (r.small) return;
-  write(p.g, '1 秒', x + r.second * (f < 0 ? 0.66 : 0.5), y + (f < 0 ? -14 : 15), { pen: 'pencil', size: 17, align: 'center' });
+  // 水快見底的時候，線的下面就是缸底和齒孔：改寫到斜線上面
+  const above = f < 0 || r.floor - y < 25;
+  write(p.g, '1 秒', x + r.second * (above ? 0.66 : 0.5), above ? y - Math.max(rise, 0) * 0.8 - 13 : y + 15, { pen: 'pencil', size: 17, align: 'center' });
   // 兩條紅線一樣長，數字也寫同一個，都寫在右邊還沒畫到的白紙上（放水的時候再讓開筆桿）。紅線比字還矮就先不寫
   if (Math.abs(f) < (asked ? 0.05 : 0.5)) return;
   const text = num(Math.abs(f), 1);

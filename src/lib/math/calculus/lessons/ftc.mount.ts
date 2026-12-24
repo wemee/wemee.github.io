@@ -168,8 +168,8 @@ export function mountFtc(stage: HTMLElement) {
     },
     move(at) {
       want = Math.min(Math.max(flowAt(at[1]), -FLOW), FLOW);
-      // 靠近「關」就卡一下，不然手很難剛好停在 0
-      if (Math.abs(want) < 0.07) want = 0;
+      // 靠近「關」就卡一下，不然手很難剛好停在 0。手機的尺小，至少留 5px
+      if (Math.abs(want) < Math.max(0.07, 5 / r.unit)) want = 0;
     },
     end: () => letGo('valve'),
     say: reading,
