@@ -212,7 +212,7 @@ KV cache → SFT（單位數加法指令）→ DPO。
 
 **順序：RL → CV → 資料科學 → Diffusion**（owner 2026-05-30 確認）。
 **進度(2026-05-30):RL / CV / 資料科學 / Diffusion 四條全部 ✅ 上線且 owner Colab 驗證 OK。
-整個 /lab = 8 軌道 × 8 課 = 64 課,AI/ML 弧線完整收尾。第二階段結案。**
+整個 /lab = 8 軌、10 個模組、每模組 8 課，共 80 課,AI/ML 弧線完整收尾。第二階段結案。**
 - RL 先：補齊 ML 第三支柱，且站上 `ml-training/`（stable-baselines3/gymnasium/GameCore/PyMiniRacer）現成，
   末課能訓練 agent 玩自家遊戲，綜效最大、趁 agent 脈絡尚熱。
 - CV 次：接 `pytorch` 軌道往視覺深挖，預覽圖最好做。
