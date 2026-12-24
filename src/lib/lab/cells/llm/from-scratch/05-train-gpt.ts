@@ -7,6 +7,7 @@ import { flag, num } from '@/lib/lab/live/params';
 import { draw as pick, probs, session, type GPT } from '@/lib/lab/minigpt';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { loadPoet, POET_LOSS, POET_STEPS } from '@/lib/lab/poet';
+import './phone.css';
 
 const START = '春';
 const LENGTH = 80;
