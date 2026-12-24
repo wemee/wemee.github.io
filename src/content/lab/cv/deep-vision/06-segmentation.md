@@ -27,7 +27,7 @@ tags: [cv, segmentation, yolo, mask]
 ## 一個一片，還是一類一片
 
 - **實例分割**：每個個體各自一片。人 1、人 2、人 3 分得開，可以單獨抱走一個。YOLO-seg 做的是這種。
-- **語意分割**：只管每個像素是哪一類。照片裡的 9 個人是同一片，抓一個就全部跟著走。適合馬路、天空這種本來就數不出幾個的東西，torchvision 的 `deeplabv3_resnet50` 是這種。手上只有 YOLO-seg 也湊得出來：`result.masks.data[result.boxes.cls == c].any(0)`，把同一類的遮罩併成一張，上面那格的 `same` 就是中括號裡這句。
+- **語意分割**：只管每個像素是哪一類。照片裡的 9 個人是同一片，抓一個就全部跟著走。適合馬路、天空這種本來就數不出幾個的東西，torchvision 的 `deeplabv3_resnet50` 是這種。手上只有 YOLO-seg 也湊得出來：`result.masks.data[result.boxes.cls == c].any(0)`，把同一類的遮罩併成一張，上面那格的 `同類` 就是中括號裡這句。
 
 ## 小模型會怎麼切
 

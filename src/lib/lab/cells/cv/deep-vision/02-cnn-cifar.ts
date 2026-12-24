@@ -126,13 +126,13 @@ export default defineCell({
   invite: '把 `[:1]` 拖到 3，看這面牆上的神經元在看什麼。',
   code: `
     model.eval()   # 訓練好了，三段 conv_block
+    net = model.features[:[[depth]]]   # 只留前面幾段
     maps = []
     with torch.no_grad():
         for x, y in test_loader:
             x, y = x.to(device), y.to(device)
-            maps.append(model.features[:[[depth]]](x)[:, [[neuron]]])
-    score = torch.cat(maps).flatten(1).amax(1)   # 每張圖讓它多興奮
-    best = score.topk(9).indices                 # 最興奮的 9 張
+            maps.append(net(x)[:, [[neuron]]])
+    best = torch.cat(maps).amax((1, 2)).topk(9).indices   # 最興奮的 9 張
   `,
   params: {
     depth: num(1, { min: 1, max: 3, label: '只用前面幾段' }),

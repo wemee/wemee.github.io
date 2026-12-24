@@ -9,13 +9,16 @@ import { iou, nms } from './nms';
 import { REJECTED } from './rejected';
 import { normalize, shrink, SmallNet, ZH } from './smallnet';
 import { talker, touched } from './talk';
+import { createRng } from '@/lib/kit';
 import type { CellDef } from '../live/cell';
-import { defaults } from '../live/params';
+import { defaults, stopOf } from '../live/params';
+import { parseCode } from '../live/parse';
+import { columns } from '../live/render';
 import { softmax } from '../torch';
 import { DOG, parseBoxes, type Size } from '../cells/cv/deep-vision/05-object-detection';
 import { layout as cutting, within } from '../cells/cv/deep-vision/06-segmentation';
 import { CLASSES, parseTable, stateOf } from '../cells/cv/deep-vision/07-grad-cam';
-import { lookingAt, START, THINGS } from '../cells/cv/deep-vision/08-project';
+import { layout as finder, lookingAt, spread, START, THINGS } from '../cells/cv/deep-vision/08-project';
 
 // fixtures.json 是 PyTorch、torchvision、ultralytics 自己算的答案（notebooks/cv/browser/fixtures.py）
 const asset = (name: string): ArrayBuffer => {
@@ -213,6 +216,34 @@ describe('08 堂：拿紅燈考它', () => {
   });
 });
 
+describe('08 堂：貼在照片上的答案不互相蓋住', () => {
+  // 每一樣東西，框從哪些位置看它都算數
+  const spots = THINGS.map((_, i) => {
+    const at: { x: number; y: number }[] = [];
+    for (let x = 0; x <= 872; x += 24) for (let y = 0; y <= 616; y += 24) if (lookingAt(x, y, START.side) === i) at.push({ x: x + 76, y: y + 76 });
+    return at;
+  });
+  // 手機與桌機；「不知道」是最寬的標籤
+  it.each([[358, 293, 52, 20], [848, 420, 61, 26]])('照片區 %i×%i', (w, h, tw, th) => {
+    const { k, pw, ph } = finder(w, h);
+    const rng = createRng(8);
+    const far: number[] = [];
+    for (let run = 0; run < 300; run++) {
+      const home = rng.shuffle(spots.filter((s) => s.length)).slice(0, run % 2 ? 6 : 14).map((s) => rng.pick(s)).map((p) => ({ x: p.x * k, y: p.y * k }));
+      const tags = spread(home.map((p) => ({ ...p, w: tw, h: th })), pw, ph);
+      tags.forEach((a, i) => {
+        if (run % 2) far.push(Math.hypot(a.x - home[i].x, a.y - home[i].y));
+        for (const b of tags.slice(i + 1)) expect(Math.abs(a.x - b.x) >= tw || Math.abs(a.y - b.y) >= th, `第 ${run} 次`).toBe(true);
+      });
+    }
+    // 考六樣的時候，九成的標籤挪不到一個字高
+    expect(far.sort((a, b) => a - b)[Math.floor(far.length * 0.9)]).toBeLessThan(16);
+  });
+  it('不擠的時候留在原位', () => {
+    expect(spread([{ x: 40, y: 40, w: 50, h: 20 }, { x: 140, y: 40, w: 50, h: 20 }], 258, 193)).toEqual([{ x: 40, y: 40, w: 50, h: 20 }, { x: 140, y: 40, w: 50, h: 20 }]);
+  });
+});
+
 describe('06 堂：抱出來的東西不會整片躲到說明字後面', () => {
   // 狗、和九個人併成的一大片
   for (const art of [{ x: 378, y: 304, w: 308, h: 186 }, { x: -14, y: 120, w: 820, h: 660 }]) {
@@ -280,6 +311,55 @@ describe('手機：選單裡的每個選項都放得進一行', () => {
         const shown = p.show(o, { ...defaults(params), [name]: o });
         expect(indent + 2 + shown.length, shown).toBeLessThanOrEqual(PHONE);
       }
+    }
+  });
+});
+
+describe('手機：一根手指拖一次，數字就到得了兩端', () => {
+  // live/mount.ts：離螢幕邊不到 74px，路就壓成 64px。剩下的比這還短，拖到螢幕邊也到不了底
+  const cells = import.meta.glob<{ default: CellDef<any> }>('../cells/cv/deep-vision/*.ts', { eager: true });
+  /** 15px 等寬字一格 9px，左右留白 16px，手機上的數字至少 28px 寬，黃字前後都可以折行 */
+  const places = ({ code, params }: CellDef<any>, screen: number) => {
+    const at: Record<string, { left: number; right: number }> = {};
+    for (const { indent, pieces } of parseCode(code, params)) {
+      let x = 16 + indent * 9;
+      const runs = pieces.flatMap((p) => p.runs).filter((r) => r.kind !== 'com');
+      // 空白以外的地方不折行，除非碰到黃字
+      const atoms = runs.reduce<{ text: string; slot?: string }[]>((all, r) => {
+        const last = all.at(-1);
+        if (r.slot || !last || last.slot) all.push({ text: r.text, slot: r.slot });
+        else last.text += r.text;
+        return all;
+      }, []);
+      for (const { text, slot } of atoms) {
+        for (const word of slot ? [text] : text.match(/\S*\s*/g)!.filter(Boolean)) {
+          const px = Math.max(slot && params[slot].kind === 'num' ? 28 : 0, columns(word.trimEnd()) * 9);
+          if (x + px > screen - 16) x = 16 + (indent + 2) * 9;
+          if (slot) at[slot] ??= { left: x, right: x + px };
+          x += px + (word.length - word.trimEnd().length) * 9;
+        }
+      }
+    }
+    return at;
+  };
+  const check = (def: CellDef<any>, screen: number, names: string[]) => {
+    const at = places(def, screen);
+    for (const name of names) {
+      const p = def.params[name];
+      const from = stopOf(p, p.value);
+      for (const [side, room, steps] of [['左', at[name].left, from], ['右', screen - at[name].right, p.stops.length - 1 - from]] as const) {
+        if (steps) expect(room, `${name} 往${side}，螢幕寬 ${screen}`).toBeGreaterThan(64 * (1 - 0.5 / steps) + 4);
+      }
+    }
+  };
+  it.each(Object.keys(cells))('%s', (file) => {
+    const def = cells[file].default;
+    check(def, 390, Object.keys(def.params).filter((k) => def.params[k].kind === 'num'));
+  });
+  // 每種寬度折行的地方都不一樣，390 可以不代表 402 可以
+  it.each([360, 375, 393, 402, 412, 430])('邀請句要人拖的那幾個，%i 寬也行', (screen) => {
+    for (const [lesson, name] of [['01-images-as-tensors', 'n'], ['02-cnn-cifar', 'depth'], ['03-transfer-learning', 'epochs'], ['04-data-augmentation', 'hue'], ['05-object-detection', 'conf']]) {
+      check(cells[`../cells/cv/deep-vision/${lesson}.ts`].default, screen, [name]);
     }
   });
 });

@@ -73,6 +73,36 @@ export function layout(w: number, h: number) {
   return { wide, pw, ph: (pw * PHOTO.h) / PHOTO.w, k: pw / PHOTO.w, x, tiny: wide ? clamp(h * 0.33, 84, 132) : Math.min(w - x, 110) };
 }
 
+/** 照片上的一張標籤，x、y 是正中央 */
+export interface Tag {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** 標籤不能出照片，也不能壓到先貼的：先貼的不動，後貼的挪到最近的空位 */
+export function spread<T extends Tag>(tags: T[], w: number, h: number): T[] {
+  const GAP = 3;
+  const set: T[] = [];
+  for (const t of tags) {
+    const [right, low] = [w - t.w / 2 - 2, h - t.h / 2 - 2];
+    const [x0, y0] = [clamp(t.x, t.w / 2 + 2, right), clamp(t.y, t.h / 2 + 2, low)];
+    // 最近的空位不是原地，就是緊貼著某一張的上下左右
+    const xs = [x0, ...set.flatMap((b) => [-1, 1].map((s) => b.x + s * ((b.w + t.w) / 2 + GAP)))].filter((x) => x >= t.w / 2 && x <= right + 2);
+    const ys = [y0, ...set.flatMap((b) => [-1, 1].map((s) => b.y + s * ((b.h + t.h) / 2 + GAP)))].filter((y) => y >= t.h / 2 && y <= low + 2);
+    const free = (x: number, y: number) => set.every((b) => Math.abs(x - b.x) > (b.w + t.w) / 2 + GAP - 0.01 || Math.abs(y - b.y) > (b.h + t.h) / 2 + GAP - 0.01);
+    let [bx, by, least] = [x0, y0, Infinity];
+    for (const x of xs) {
+      for (const y of ys) {
+        const far = Math.hypot(x - x0, y - y0);
+        if (far < least && free(x, y)) [bx, by, least] = [x, y, far];
+      }
+    }
+    set.push({ ...t, x: bx, y: by });
+  }
+  return set;
+}
+
 /** 99.6% 不寫成 100%，0.2% 不寫成 0% */
 export const percent = (p: number) => `${p > 0.995 || p < 0.01 ? Math.min(p * 100, 99.9).toFixed(1) : Math.round(p * 100)}%`;
 
@@ -106,16 +136,16 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.font = `700 ${wide ? 15 : 13}px ${SANS}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const [i, pin] of v.pins) {
-    if (i === v.now) continue;
+  const tags = [...v.pins].filter(([i]) => i !== v.now).map(([, pin]) => {
     const out = pin.p < v.reject;
     const text = out ? '不知道' : ZH[pin.said];
-    const [tw, th] = [ctx.measureText(text).width + (wide ? 16 : 10), wide ? 26 : 20];
-    const [px, py] = [clamp(pin.x * k, tw / 2 + 2, pw - tw / 2 - 2), clamp(pin.y * k, th / 2 + 2, ph - th / 2 - 2)];
-    ctx.fillStyle = out ? INK.dim : pin.right ? INK.green : INK.white;
-    ctx.fillRect(px - tw / 2, py - th / 2, tw, th);
+    return { x: pin.x * k, y: pin.y * k, w: ctx.measureText(text).width + (wide ? 16 : 10), h: wide ? 26 : 20, text, paint: out ? INK.dim : pin.right ? INK.green : INK.white };
+  });
+  for (const t of spread(tags, pw, ph)) {
+    ctx.fillStyle = t.paint;
+    ctx.fillRect(t.x - t.w / 2, t.y - t.h / 2, t.w, t.h);
     ctx.fillStyle = INK.well;
-    ctx.fillText(text, px, py + 1);
+    ctx.fillText(t.text, t.x, t.y + 1);
   }
   ctx.restore();
 

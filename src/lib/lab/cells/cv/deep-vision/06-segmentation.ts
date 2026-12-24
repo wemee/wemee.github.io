@@ -7,8 +7,8 @@ import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
 const INSTANCE = 'result.masks.data[i]';
-/** same 是 result.boxes.cls == result.boxes.cls[i]，寫開來手機放不下 */
-const SEMANTIC = 'result.masks.data[same].any(0)';
+/** 同類 是 result.boxes.cls == result.boxes.cls[i]，寫開來手機放不下。手機看不到註解，所以名字自己要說得清楚 */
+const SEMANTIC = 'result.masks.data[同類].any(0)';
 /** 還沒抓東西之前的 i：信心最低的那一片 */
 const LAST = 19;
 const PERSON = SEG_NAMES.indexOf('人');
@@ -181,7 +181,7 @@ export default defineCell({
     if result.masks is not None:
         print("遮罩張量形狀:", tuple(result.masks.data.shape))
         print("偵測到的物件:", [seg.names[int(b.cls)] for b in result.boxes])
-        i = [[i]]; piece = [[how]]   # 你抓的那片，same 是同類全部
+        i = [[i]]; piece = [[how]]   # 你抓的那片，或同類的全部
   `,
   params: {
     size: pick('x', ['x', 'n'], { label: '分割模型的大小' }),
@@ -249,7 +249,7 @@ export default defineCell({
       const [name, unit] = [SEG_NAMES[last.mask.cls], UNIT[last.mask.cls]];
       const same = all![size].filter((q) => q.cls === last.mask.cls).length;
       if (how === SEMANTIC && same > 1) {
-        out.say(byHand ? `你只抓一${unit}，${same} ${unit}${name}全跟著走。語意分割沒有「這一${unit}」。` : `${same} ${unit}${name}併成一片，拆不開。語意分割沒有「這一${unit}」。`);
+        out.say(byHand ? `你只抓一${unit}，同類的 ${same} ${unit}${name}全跟著走。語意分割沒有「這一${unit}」。` : `同類的 ${same} ${unit}${name}併成一片，拆不開。語意分割沒有「這一${unit}」。`);
       } else if (how === SEMANTIC) out.say(`整張照片只切出一${unit}${name}，併不併都一樣。去抓一個人。`);
       else if (size === 'n' && last.mask.cls === 2 && last.mask.area > 31000) out.say('小模型把狗切成機車的一部分，抱狗會連車一起搬走。');
       else if (last.mask.cls === 6) out.say('車上剩一個狗形的洞。它只知道哪些像素是狗，不知道狗後面是什麼。');

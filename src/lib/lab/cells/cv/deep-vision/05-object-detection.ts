@@ -227,7 +227,8 @@ export default defineCell({
   invite: '把 `conf` 往左拖，拖到狗的框出現為止。',
   code: `
     model = YOLO("yolov8[[size]].pt")  # n 最小，s、m 大一點
-    result = model("red-light.jpg", conf=[[conf]], iou=[[iou]])[0]
+    result = model("red-light.jpg",
+            conf=[[conf]], iou=[[iou]])[0]
 
     for b in result.boxes:
         cls_name = model.names[int(b.cls)]
