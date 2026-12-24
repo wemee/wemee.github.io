@@ -77,10 +77,10 @@ const bricks: Doodle = {
 
 const CELL = W / COLS;
 const serpent: Doodle = {
-  n: (v) => (v ? 56 : 0) + 380,
-  draw(p, i, v) {
+  n: fixed(436),
+  draw(p, i) {
     const { order, frames } = snake();
-    const spin = v ? 56 : 0;
+    const spin = 56;
     const at = (k: number): Pt => [order[k]![0] * CELL + CELL / 2, order[k]![1] * CELL + CELL / 2];
     let pts: Pt[];
     let apple: Pt | undefined;
@@ -317,42 +317,6 @@ const fighter: Doodle = {
     }
     if (ext > 0.7) p.burst(98, 60 - (jab % 3) * 6, 3, 9, 7, { w: 1.3 });
     if (between(i, 114, 121)) p.burst(103, 46, 5, 16, 10, { c: p.red, w: 1.7 });
-  },
-};
-
-const folders: Doodle = {
-  n: fixed(190),
-  draw(p, i) {
-    const box = (x: number, y: number, w: number, t: number, red = false) => {
-      if (t <= 0) return;
-      const s = 0.4 + 0.6 * t;
-      const bw = w * s, bh = 13 * s;
-      p.path([[x - bw / 2, y - bh / 2], [x - bw / 2 + 2, y - bh / 2 - 3 * s], [x - bw / 2 + 10 * s, y - bh / 2 - 3 * s], [x - bw / 2 + 12 * s, y - bh / 2]], { w: 1.1 });
-      p.rect(x - bw / 2, y - bh / 2, bw, bh, { w: 1.4, fill: red ? p.red : true, c: red ? p.red : p.ink });
-    };
-    const link = (a: Pt, b: Pt, t: number) => t > 0 && p.path([a, [a[0], mix(a[1], b[1], min(1, t * 2))], ...(t > 0.5 ? [[mix(a[0], b[0], t * 2 - 1), b[1]] as Pt] : [])], { w: 1.1 });
-    // 一開始全部塞在同一包，塞到爆
-    const swell = ramp(i, 0, 40), pop = i > 44;
-    if (!pop) {
-      const j = i > 26 ? sin(i * 2.4) * 1.6 : 0;
-      box(80 + j, 50, 30 + swell * 34, 1);
-      for (let k = 0; k < floor(swell * 7); k++) p.rect(52 + k * 8.5 + j, 32 - ((k * 5) % 9), 8, 9, { w: 1, fill: true });
-      return;
-    }
-    if (i < 54) p.burst(80, 48, 12 + (i - 44) * 3, 24 + (i - 44) * 4, 12, { c: p.red, w: 1.4 });
-    const T = (a: number) => ramp(i, a, a + 14);
-    link([80, 20], [36, 48], T(56));
-    link([80, 20], [124, 48], T(56));
-    box(80, 14, 26, T(48));
-    box(36, 48, 26, T(66), true);
-    box(124, 48, 26, T(70));
-    // games/ 底下每多一款就多一個資料夾，core/ 不必動
-    [86, 104, 122, 140, 156].forEach((a, k) => {
-      const x = 24 + k * 28;
-      p.path(T(a) > 0 ? [[124, 55], [124, 66], [x, 66], [x, mix(66, 76, T(a))]] : [[0, 0]], { w: 1 });
-      box(x, 85, 20, T(a));
-    });
-    if (i > 74) for (let k = 0; k < 3; k++) p.line(30, 44.5 + k * 3.4, 42, 44.5 + k * 3.4, { w: 0.9, c: p.paper });
   },
 };
 
@@ -901,7 +865,7 @@ const storm: Doodle = {
 
 /* ------------------------------------------------ AI */
 
-/** 一人一機疊磚，七篇接著疊：8 欄 × 8 塊，疊完剛好 64 */
+/** 一人一機疊磚：8 欄 × 8 塊，分成七段疊完，每篇演其中一段 */
 const PER = 9.15;
 const build: Doodle = {
   n: fixed(280),
@@ -973,71 +937,6 @@ const svm: Doodle = {
       for (let k = 0; k < 14; k += 2) p.line(mix(x1, x2, k / 14), mix(y1, y2, k / 14), mix(x1, x2, (k + 1) / 14), mix(y1, y2, (k + 1) / 14), { w: 1 });
     }
     p.g.restore();
-  },
-};
-
-/** 一隻貓的輪廓，拆成點 */
-const CAT: { x: number; y: number; red?: boolean }[] = (() => {
-  const out: { x: number; y: number; red?: boolean }[] = [];
-  const seg = (a: Pt, b: Pt, n: number, red = false) => { for (let k = 0; k < n; k++) out.push({ x: mix(a[0], b[0], k / n), y: mix(a[1], b[1], k / n), red }); };
-  const oval = (x: number, y: number, rx: number, ry: number, a: number, b: number, n: number) => { for (let k = 0; k <= n; k++) { const t = mix(a, b, k / n); out.push({ x: x + cos(t) * rx, y: y + sin(t) * ry }); } };
-  oval(80, 54, 38, 33, -0.75, PI + 0.75, 74);
-  seg([52, 31], [50, 5], 13); seg([50, 5], [68, 22], 12);
-  seg([108, 31], [110, 5], 13); seg([110, 5], [92, 22], 12);
-  seg([68, 22], [92, 22], 12);
-  for (const d of [-1, 1]) {
-    oval(80 + d * 15, 48, 5, 6.5, 0, TAU, 16);
-    oval(80 + d * 15, 48, 1.4, 3.6, 0, TAU, 8);
-    for (const q of [-1, 0, 1]) seg([80 + d * 26, 62 + q * 2], [80 + d * 52, 60 + q * 7], 9);
-    oval(80 + d * 5, 67, 5, 4, d > 0 ? 0 : 0, PI, 9);
-  }
-  seg([76, 59], [84, 59], 5, true); seg([84, 59], [80, 64], 5, true); seg([80, 64], [76, 59], 5, true); seg([78, 60.5], [82, 60.5], 3, true);
-  return out;
-})();
-const denoise: Doodle = {
-  n: fixed(210),
-  draw(p, i) {
-    // 雜訊一步一步退掉，退出一隻貓。眨個眼，再糊回去一點點
-    const t = ramp(i, 24, 150);
-    const blink = between(i, 172, 178) || between(i, 184, 188);
-    CAT.forEach((d, k) => {
-      const a = k * 12.9898, b = k * 78.233;
-      const nx = ((sin(a) * 43758.5) % 1 + 1) % 1, ny = ((sin(b) * 12543.7) % 1 + 1) % 1;
-      const s = (1 - t) ** 1.4;
-      const eye = d.y > 40 && d.y < 56 && abs(abs(d.x - 80) - 15) < 6;
-      const y = blink && eye ? 49 : d.y;
-      const wob = s * 3;
-      p.dot(mix(d.x, 4 + nx * 152, s) + sin(i * 0.9 + k) * wob, mix(y, 3 + ny * 94, s) + cos(i * 0.8 + k * 2) * wob, 0.95 + s * 0.5, d.red && t > 0.7 ? p.red : p.ink);
-    });
-  },
-};
-
-const wake: Doodle = {
-  n: fixed(210),
-  draw(p, i) {
-    const G = 90;
-    p.line(2, G, 158, G, { w: 1.1 });
-    const plugged = i < 74;
-    // 坐著回答問題的機器人，拔掉插頭，自己站起來走了
-    p.rect(6, 34, 34, 24, { w: 1.4, fill: true });
-    p.path([[23, 58], [23, G]], { w: 1.4 });
-    p.path([[12, G], [34, G]], { w: 2 });
-    if (plugged) for (let k = 0; k < 3; k++) scribble(p, 11, 40 + k * 6, 24, ramp(i, k * 14, 12 + k * 14));
-    else p.line(11, 40, 14 + (i % 16 < 8 ? 0 : 3), 40, { w: 1.6 });
-    const rise = ramp(i, 74, 96), go = ramp(i, 104, 206);
-    const x = mix(64, 172, go);
-    const pose: Pose = rise < 1
-      ? { h: 46, robot: true, d: -1, legs: [mix(1.5, 0.12, rise), mix(1.35, -0.12, rise)], knees: [mix(1.45, 0, rise), mix(1.3, 0, rise)], arms: [mix(1.35, 0.2, rise) + (plugged ? sin(i * 1.4) * 0.12 : 0), 1.2 * (1 - rise)], elbows: [0.3, 0.3], up: 0 }
-      : walk((i - 96) / 15, { h: 46, robot: true, d: go > 0 ? 1 : -1, arms: [0.1, -0.1 + sin(i * 0.4) * 0.4], elbows: [0.05, 0.2] });
-    const m = p.man(x, G, pose);
-    if (rise < 0.5) { p.path([[56, G], [58, G - 21], [76, G - 21], [78, G]], { w: 1.3 }); p.line(76, G - 21, 78, G - 42, { w: 1.3 }); }
-    if (go > 0) {
-      const [hx, hy] = m.hands[0];
-      p.rect(hx - 7, hy + 1, 15, 10, { w: 1.4, fill: p.red, c: p.red });
-      p.path([[hx - 2, hy + 1], [hx - 2, hy - 1.5], [hx + 3, hy - 1.5], [hx + 3, hy + 1]], { w: 1.2, c: p.red });
-    }
-    const cord = plugged ? 0 : ramp(i, 74, 84);
-    p.curve([[40, 50], [47, 70 + cord * 12], [54, 74 + cord * 12], [mix(62, 58, cord), mix(66, 86, cord)]], { w: 1 });
   },
 };
 
@@ -1121,37 +1020,6 @@ const couch: Doodle = {
       p.path([[fx, fy], [fx - 5, fy + 6], [fx - 3, fy + 14], [fx - 5 + w, fy + 21], [fx + 5 + w, fy + 21], [fx + 3, fy + 14], [fx + 5, fy + 6]], { close: true, w: 1.3, fill: p.red, c: p.red });
       p.dot(fx - 1, fy + 5, 1, p.paper);
     } else p.circle(fish[0], fish[1], 2.6, { fill: p.red, c: p.red, w: 0.8 });
-  },
-};
-
-const widgets: Doodle = {
-  n: fixed(210),
-  draw(p, i) {
-    // 滿滿的按鈕一顆一顆掉光，剩一行游標，等你開口
-    p.rect(14, 6, 132, 82, { w: 1.5, fill: true });
-    p.line(14, 16, 146, 16, { w: 1.1 });
-    for (const x of [20, 26, 32]) p.circle(x, 11, 1.6, { w: 0.9 });
-    for (let k = 0; k < 24; k++) {
-      const c = k % 6, r = floor(k / 6);
-      const at = 22 + ((k * 29) % 24) * 4.4;
-      const t = max(0, i - at);
-      const x = 21 + c * 20.6, y = 22 + r * 16 + t * t * 0.09;
-      if (y > 118) continue;
-      p.g.save();
-      p.g.translate(x + 8, y + 5);
-      p.g.rotate(t * 0.045 * (k % 2 ? 1 : -1));
-      const kind = k % 4;
-      if (kind === 0) p.rect(-8, -5, 16, 10, { w: 1.2, fill: true });
-      else if (kind === 1) { p.circle(0, 0, 5, { w: 1.2, fill: true }); p.line(0, 0, 3, -3, { w: 1.4 }); }
-      else if (kind === 2) { p.line(-8, 0, 8, 0, { w: 1.2 }); p.circle(((k * 7) % 11) - 5, 0, 2.4, { w: 1.2, fill: true }); }
-      else { p.rect(-8, -4, 8, 8, { w: 1.2, fill: true }); p.line(3, 0, 8, 0, { w: 1.2 }); }
-      p.g.restore();
-    }
-    if (i > 136) {
-      const t = ramp(i, 146, 186);
-      const end = scribble(p, 34, 52, 78, t);
-      if (i % 12 < 7 || (t > 0 && t < 1)) p.line((end?.[0] ?? 32) + 3, 45, (end?.[0] ?? 32) + 3, 59, { w: 2, c: p.red });
-    }
   },
 };
 
@@ -1306,14 +1174,11 @@ const reader: Doodle = {
 
 const CAST: Record<string, [Doodle, number?]> = {
   'breakout-ai': [bricks],
-  'snake-rl-architecture': [serpent],
-  'snake-rl-evolution-zen': [serpent, 1],
-  'stairs-ai-failure': [descend],
+  'snake-rl-evolution-zen': [serpent],
   'stairs-rl-success': [descend, 1],
   'pachinko-state-machine': [pachinko],
   'traffic-flow-simulation': [ring],
   'phaser-tech-selection': [fighter],
-  'phaser-architecture': [folders],
   'phaser-physics-gotcha': [collide, 1],
   'tower-defense-dev-notes': [defence],
   'tactics-roguelike-dev-notes': [tactics],
@@ -1329,19 +1194,12 @@ const CAST: Record<string, [Doodle, number?]> = {
   'mnist-browser-ml': [digits],
   'lora-meshtastic-intro': [relay],
   'meshtastic-broadcast-storm': [storm],
-  'collaborating-with-ai-1-mindset': [build, 0],
-  'collaborating-with-ai-2-kickoff': [build, 1],
   'collaborating-with-ai-3-guiding': [build, 2],
-  'collaborating-with-ai-4-closing': [build, 3],
   'collaborating-with-ai-5-trust': [build, 4],
-  'collaborating-with-ai-6-tooling': [build, 5],
   'collaborating-with-ai-7-casestudy': [build, 6],
   'ai-evolution-part1-awakening': [svm],
-  'ai-evolution-part2-creation': [denoise],
-  'ai-evolution-part3-agency': [wake],
   'coding-evolution-from-pointers-to-prompts': [typist],
   'age-of-delegated-living': [couch],
-  'evolution-of-software-and-agents': [widgets],
   'clawdbot-hype-vs-reality': [moon],
   'paradox-of-capability': [masks],
   'astro-migration': [moving],
