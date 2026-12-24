@@ -1,256 +1,192 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
+import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="distributions"
-  seoTitle="機率分布動物園 · 5 個你會反覆遇到的分布"
-  seoDescription="常態、二項、Poisson、指數、均勻 — 拉滑桿改參數，PMF / PDF 跟 CDF 即時跟著動。"
+<MathLayout
+  title="機率分布：常態、二項、Poisson、指數、均勻"
+  description="五台機器各掉各的：撒紙屑、釘板、寫錯字、等公車、篩豆子。拉機器，看地上那堆怎麼變形；再拉上簾子，只看形狀認出是哪一台。"
+  heading="機率分布"
+  ask="不看機器，只看地上那一堆，你認得出是誰掉的嗎？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">每個分布都有「自己的故事」。挑一個、拉參數、同時看 PDF/PMF 跟累積分布 — 它們不是孤立的公式，是描述世界的一種詞彙。</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- Canvas -->
-      <div class="lg:col-span-2">
-        <canvas id="dist-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 70vh; min-height: 520px;"></canvas>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="ps-chip"><span class="dot" style="background: rgba(38,139,210,0.95)"></span>機率密度 / 質量</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(133,153,0,0.95)"></span>累積分布 (CDF)</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(244,162,97,0.85)"></span>期望值 E[X]</span>
-        </div>
-      </div>
-
-      <!-- Controls -->
-      <div class="space-y-4">
-        <!-- Distribution picker -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🦒 選分布
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="kind-list">
-            <button data-kind="normal" class="ps-btn text-left active">📊 常態 Normal (μ, σ)</button>
-            <button data-kind="binomial" class="ps-btn text-left">🎯 二項 Binomial (n, p)</button>
-            <button data-kind="poisson" class="ps-btn text-left">📬 Poisson (λ)</button>
-            <button data-kind="exponential" class="ps-btn text-left">⏱️ 指數 Exponential (λ)</button>
-            <button data-kind="uniform" class="ps-btn text-left">📏 均勻 Uniform (a, b)</button>
-          </div>
-        </div>
-
-        <!-- Params (each distribution shows its own block) -->
-        <div id="params-block" class="space-y-3">
-          <!-- Normal -->
-          <div data-params="normal" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-            <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-              <span set:html={tex('\\mu')} />
-              <span id="normal-mu-ro" class="text-base-50 font-mono">0.00</span>
-            </div>
-            <div class="p-3"><input id="normal-mu" type="range" class="ps-slider" min="-3" max="3" step="0.05" value="0"></div>
-            <div class="px-4 py-3 bg-base-600/30 border-y border-base-600 font-bold text-accent-yellow text-sm flex justify-between">
-              <span set:html={tex('\\sigma')} />
-              <span id="normal-sigma-ro" class="text-base-50 font-mono">1.00</span>
-            </div>
-            <div class="p-3"><input id="normal-sigma" type="range" class="ps-slider" min="0.3" max="3" step="0.05" value="1"></div>
-          </div>
-
-          <!-- Binomial -->
-          <div data-params="binomial" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden hidden">
-            <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-              <span set:html={tex('n')} />
-              <span id="binom-n-ro" class="text-base-50 font-mono">20</span>
-            </div>
-            <div class="p-3"><input id="binom-n" type="range" class="ps-slider" min="1" max="40" step="1" value="20"></div>
-            <div class="px-4 py-3 bg-base-600/30 border-y border-base-600 font-bold text-accent-yellow text-sm flex justify-between">
-              <span set:html={tex('p')} />
-              <span id="binom-p-ro" class="text-base-50 font-mono">0.40</span>
-            </div>
-            <div class="p-3"><input id="binom-p" type="range" class="ps-slider" min="0.01" max="0.99" step="0.01" value="0.4"></div>
-          </div>
-
-          <!-- Poisson -->
-          <div data-params="poisson" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden hidden">
-            <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-              <span set:html={tex('\\lambda')} />
-              <span id="pois-l-ro" class="text-base-50 font-mono">4.00</span>
-            </div>
-            <div class="p-3"><input id="pois-l" type="range" class="ps-slider" min="0.5" max="15" step="0.1" value="4"></div>
-          </div>
-
-          <!-- Exponential -->
-          <div data-params="exponential" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden hidden">
-            <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-              <span set:html={tex('\\lambda')} />
-              <span id="exp-l-ro" class="text-base-50 font-mono">1.00</span>
-            </div>
-            <div class="p-3"><input id="exp-l" type="range" class="ps-slider" min="0.3" max="3" step="0.05" value="1"></div>
-          </div>
-
-          <!-- Uniform -->
-          <div data-params="uniform" class="rounded-lg border border-base-600 bg-base-800 overflow-hidden hidden">
-            <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-              <span set:html={tex('a')} />
-              <span id="uni-a-ro" class="text-base-50 font-mono">0.00</span>
-            </div>
-            <div class="p-3"><input id="uni-a" type="range" class="ps-slider" min="-3" max="0" step="0.05" value="0"></div>
-            <div class="px-4 py-3 bg-base-600/30 border-y border-base-600 font-bold text-accent-yellow text-sm flex justify-between">
-              <span set:html={tex('b')} />
-              <span id="uni-b-ro" class="text-base-50 font-mono">2.00</span>
-            </div>
-            <div class="p-3"><input id="uni-b" type="range" class="ps-slider" min="0.1" max="4" step="0.05" value="2"></div>
-          </div>
-        </div>
-
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 統計量
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('E[X] =')} /><span id="stat-mean" class="ps-readout accent-yellow w-24">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('Var(X) =')} /><span id="stat-var" class="ps-readout accent-cyan w-24">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('SD(X) =')} /><span id="stat-sd" class="ps-readout accent-magenta w-24">—</span></div>
-          </div>
-        </div>
-      </div>
+  <div class="shelf" slot="stage" role="group" aria-label="架子上的機器">
+    {KINDS.map((k) => (
+      <button type="button" data-kind={k} aria-pressed="false">
+        <canvas aria-hidden="true"></canvas>
+        <span>{MACHINES[k].name}</span>
+      </button>
+    ))}
+  </div>
+  <div id="why" slot="stage" hidden>
+    <p role="status"><b></b><span></span></p>
+    <div>
+      <button type="button" id="again" class="math-btn">再拉上簾子</button>
+      <button type="button" id="enough" class="math-btn">回去玩機器</button>
     </div>
+  </div>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 5 個分布，5 個故事</h2>
+  <div class="machines">
+    <div data-machine="normal">
+      <h2>撒紙屑<small>常態分布</small></h2>
+      <Note>每一片都被風東推一下、西推一下。推了很多次，加起來就是中間高、兩邊對稱。</Note>
+      <Note id="normal-drag" hint="抓著手，往上舉，或左右移">紙屑一直是 150 片。散得開，就一定變矮。</Note>
+      <Note id="normal-f" hint="等它掉完，紅筆會描出形狀">
+        <Formula
+          size="m"
+          tex={String.raw`\p{f}{f(x)}=\frac{1}{\p{sigma}{\sigma}\sqrt{2\pi}}\,e^{-\dfrac{(x-\p{mu}{\mu})^2}{2\p{sigma}{\sigma}^2}}`}
+          parts={{ f: '紅線的高度', sigma: '標準差：從山頂走到最陡的地方', mu: '平均：山頂在哪裡' }}
+          say="常態分布的密度函數，平均是 mu，標準差是 sigma"
+          idle="身高、量東西的誤差，都長這樣。點公式看是哪裡"
+        />
+      </Note>
+    </div>
+    <div data-machine="binomial" hidden>
+      <h2>釘板<small>二項分布</small></h2>
+      <Note>每撞一排釘子，往左或往右一次。掉到第幾格，就是往右了幾次。丟 12 個銅板會有幾個正面，也是它。</Note>
+      <Note id="binomial-drag" hint="抓黃色的出口，往下拉，或往旁邊拉">往下拉，釘子變多，越來越像撒紙屑那座山。往旁邊拉，釘子就歪了。可是右邊永遠有一道牆：有幾排，最多就往右幾次。</Note>
+      <Note id="binomial-f" hint="等它掉完，紅筆會描出形狀">
+        <Formula
+          size="m"
+          tex={String.raw`P(\p{x}{k})=\p{c}{\binom{n}{k}}\,\p{p}{p^{k}}\,\p{q}{(1-p)^{n-k}}`}
+          parts={{ x: '往右了 k 次，就掉在第 k 格', c: 'n 排裡挑 k 排往右，有幾種走法', p: '這 k 次都真的往右', q: '剩下的都往左' }}
+          say="二項分布，n 次裡中 k 次的機率"
+          idle="A/B 測試、抽驗不良品，都是它。點公式看是哪裡"
+        />
+      </Note>
+    </div>
+    <div data-machine="poisson" hidden>
+      <h2>寫錯字<small>Poisson 分布</small></h2>
+      <Note>一頁幾百個字，每個字都有一點點機會寫錯。數每一頁錯幾個，就是這個形狀。一小時來幾通電話，也是。</Note>
+      <Note id="poisson-drag" hint="把他的眼皮往下拉">越想睡，錯越多。錯得少的時候擠在 0 旁邊，錯得多就慢慢長成一座山。它沒有牆，錯 30 個也有可能，只是很不可能。</Note>
+      <Note id="poisson-f" hint="等它掉完，紅筆會描出形狀">
+        <Formula
+          size="m"
+          tex={String.raw`P(\p{x}{k})=\frac{\p{lambda}{\lambda}^{k}\,e^{-\p{lambda}{\lambda}}}{k!}`}
+          parts={{ x: '這一頁剛好錯 k 個', lambda: '平均一頁錯幾個。散得多開也只看它' }}
+          say="Poisson 分布，平均 lambda 個，剛好出現 k 個的機率"
+        />
+      </Note>
+    </div>
+    <div data-machine="exponential" hidden>
+      <h2>等公車<small>指數分布</small></h2>
+      <Note>車子哪一刻都可能來，每一刻的機會一樣大。大部分的人很快就上車，等越久的越少，臉也越臭。</Note>
+      <Note id="exponential-drag" hint="把公車往右拉遠一點">它沒有記憶：你已經等了 5 分鐘，接下來平均還要等的，跟剛到的人一樣久。</Note>
+      <Note id="exponential-f" hint="等它掉完，紅筆會描出形狀">
+        <Formula
+          size="m"
+          tex={String.raw`\p{f}{f(x)}=\p{lambda}{\lambda}\,e^{-\p{lambda}{\lambda} x},\quad \p{lambda}{\lambda}=\frac{1}{\text{平均}}`}
+          parts={{ f: '紅線的高度', lambda: '一分鐘平均來幾班。車越密，λ 越大' }}
+          say="指數分布的密度函數，lambda 是平均等待時間分之一"
+        />
+      </Note>
+    </div>
+    <div data-machine="uniform" hidden>
+      <h2>篩豆子<small>均勻分布</small></h2>
+      <Note>篩子底下哪裡都一樣，不偏心。電腦的亂數就是從這裡開始的，別的形狀都能從它變出來。</Note>
+      <Note id="uniform-drag" hint="抓住兩邊的黃把手，拉寬">拉寬就變薄。豆子一樣多，攤在越大的地方，每個地方分到的就越少。</Note>
+      <Note id="uniform-f" hint="等它掉完，紅筆會描出形狀">
+        <Formula
+          size="m"
+          tex={String.raw`\p{f}{f(x)}=\frac{1}{\p{b}{b}-\p{a}{a}}`}
+          parts={{ f: '紅線的高度，從頭到尾一樣', a: '篩子的左邊', b: '篩子的右邊' }}
+          say="均勻分布的密度，等於 b 減 a 分之一"
+        />
+      </Note>
+    </div>
+  </div>
 
-      <div class="space-y-6 text-base-300 leading-relaxed">
-        <div>
-          <h3 class="text-lg font-bold text-base-50">📊 常態分布 Normal — 「測量誤差會這樣分布」</h3>
-          <p>身高、考試分數、感測器讀數的誤差 — 任何「很多個小因素加起來」的東西，分布都會長這個鐘形。</p>
-          <p>這不是巧合，是 <strong class="text-accent-yellow">中央極限定理（下一頁）</strong> 在背後撐著：獨立隨機量相加，無論單一分布長怎樣，加起來的形狀都會收斂到常態。</p>
-          <div class="my-2 flex justify-center" set:html={tex(`f(x) = \\dfrac{1}{\\sigma\\sqrt{2\\pi}} \\exp\\!\\left(-\\dfrac{(x-\\mu)^2}{2\\sigma^2}\\right)`, true)} />
-        </div>
+  <Challenge goals={['第一堆', '第二堆', '第三堆，只掉 40 個給你看']}>
+    拉上簾子，只看地上那堆，按架子上的機器回答。釘板今天往右歪。連對三堆，猜錯就從頭來。
+    <p><button type="button" id="curtain" class="math-btn">拉上簾子</button></p>
+  </Challenge>
 
-        <div>
-          <h3 class="text-lg font-bold text-base-50">🎯 二項分布 Binomial — 「n 次硬幣裡，幾次正面」</h3>
-          <p>固定試驗次數 <span set:html={tex('n')} />、每次成功率 <span set:html={tex('p')} />，問成功幾次。A/B 測試、品管檢驗、垃圾信件判斷都是這個形狀。</p>
-          <p>把 <span set:html={tex('n')} /> 拉大、<span set:html={tex('p')} /> 維持不動 — 形狀會越來越像常態。再次 — 中央極限定理。</p>
-          <div class="my-2 flex justify-center" set:html={tex(`P(X = k) = \\binom{n}{k} p^k (1-p)^{n-k}`, true)} />
-        </div>
+  <Note id="gate" hint="掉完之後，把地上的紅桿往右推">掃過的變紅，佔幾 % 就是「落在左邊」的機率，寫成 <Tex t={String.raw`P(X \le x)`} />。小心：紅線的高度不是機率，底下的面積才是，整片加起來剛好 1。只有釘板和寫錯字那種一格一格的，高度才直接是機率。</Note>
 
-        <div>
-          <h3 class="text-lg font-bold text-base-50">📬 Poisson 分布 — 「單位時間發生幾次」</h3>
-          <p>客服電話、伺服器請求、放射線粒子、棒球場上的全壘打 — 這些「稀疏、獨立、發生率穩定」的事件，每單位時間的次數會服從 Poisson。</p>
-          <p>它和指數分布是同一件事的兩面：Poisson 算「次數」，指數算「兩次之間的等待時間」。</p>
-          <div class="my-2 flex justify-center" set:html={tex(`P(X = k) = \\dfrac{\\lambda^k e^{-\\lambda}}{k!}`, true)} />
-        </div>
-
-        <div>
-          <h3 class="text-lg font-bold text-base-50">⏱️ 指數分布 Exponential — 「下一通電話什麼時候來」</h3>
-          <p>無記憶（memoryless）的等待時間分布。已經等了 5 分鐘、跟剛開始等的「再等多久」期望值，居然一樣。</p>
-          <p>這個「無記憶」是它最神奇的性質，也是它最常被誤用的地方 — 真實世界的人類耐心、機械疲勞，都不是無記憶的。</p>
-          <div class="my-2 flex justify-center" set:html={tex(`f(x) = \\lambda e^{-\\lambda x},\\quad x \\geq 0`, true)} />
-        </div>
-
-        <div>
-          <h3 class="text-lg font-bold text-base-50">📏 均勻分布 Uniform — 「我什麼都不知道」</h3>
-          <p>所有結果機率相等。看起來最「無聊」，但在貝氏分析裡是非常重要的「無知先驗」(uninformative prior)。</p>
-          <p>它也是亂數產生器的起點 — 大部分隨機程式庫的核心其實就是「<code>Math.random()</code> 產生 Uniform(0,1)」，所有其他分布都從它變換出來。</p>
-          <div class="my-2 flex justify-center" set:html={tex(`f(x) = \\dfrac{1}{b - a},\\quad a \\leq x \\leq b`, true)} />
-        </div>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>切到 <strong class="text-accent-blue">Binomial</strong>，把 <span set:html={tex('p')} /> 固定 0.5、<span set:html={tex('n')} /> 從 5 拉到 40 — 看形狀越來越「鐘形」。</li>
-          <li>切到 <strong class="text-accent-blue">Poisson</strong>，<span set:html={tex('\\lambda')} /> 從 0.5 拉到 15 — 小 λ 是右偏的、大 λ 又變鐘形。</li>
-          <li>切到 <strong class="text-accent-blue">Normal</strong>，注意 <span set:html={tex('Var = \\sigma^2')} />、<span set:html={tex('SD = \\sigma')} />。把 σ 加倍，曲線變矮兩倍、變寬兩倍、面積守恆。</li>
-          <li>切到 <strong class="text-accent-blue">Exponential</strong>，注意 <span set:html={tex('E[X] = 1/\\lambda')} /> — λ 越大、「平均等待時間」越短。</li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 之後會用到</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">大數法則 / 中央極限定理</strong>（下一頁）— Binomial 變鐘形、樣本均值變鐘形，都是同一件事</li>
-          <li><strong class="text-base-50">最大似然估計</strong>（後面幾頁）— 「假設資料來自常態」就會推出最小平方</li>
-          <li><strong class="text-base-50">熵與 KL 散度</strong> — 用熵衡量「這個分布有多不確定」、用 KL 衡量「兩個分布差多遠」</li>
-        </ul>
+  <Sheet slot="more" id="stop" margin="right" title="公車平均 10 分鐘一班，你平均要等幾分鐘？">
+    <Fragment slot="stage">
+      <div class="stage-tools">
+        <button type="button" id="stop-me" class="math-btn">我到了</button>
+        <button type="button" id="stop-crowd" class="math-btn">叫一萬個人來</button>
+        <button type="button" id="stop-even" class="math-btn">換成準點</button>
       </div>
-    </section>
+    </Fragment>
+    <Note>這條路就是時間，一格一分鐘。點路上任何一個地方，就是你剛好在那一刻走到站牌。</Note>
+    <Note id="ten" hint="先自己踩幾次，再叫一萬個人來，看最下面那把尺停在哪">不是 5 分鐘，是 10 分鐘。因為長的空檔佔的路比較多，你比較容易踩進去：剛剛這些人踩進的空檔，平均有 <span data-gap>20</span> 分鐘那麼長。</Note>
+    <Note id="even" hint="換成準點的公車，再叫一萬個人">準點的話，空檔都一樣長，平均真的只要等 5 分鐘。班次一樣多，差別只在它準不準時。</Note>
+  </Sheet>
 
+  <section slot="more" class="prose">
+    <h2>寫錯字和等公車是同一件事</h2>
+    <p>一小時來幾班車是 Poisson，兩班車之間隔多久是指數。一個數次數，一個量空檔。用同一個單位算的話，兩邊的 λ 是同一個數字：一小時平均 6 班，就是平均 10 分鐘一班。</p>
+    <h2>它們彼此認識</h2>
+    <ul>
+      <li>釘板的排數一直加，就變成撒紙屑。這不是巧合，<a href="/math/probstat/lln-clt/">下一課</a>會看到幾乎任何東西平均起來都這樣。</li>
+      <li>釘子很多排，但每排幾乎都往左，就變成寫錯字：機會很多、每次都不太可能。</li>
+      <li>反過來，看著一堆東西猜機器的旋鈕轉到哪，就是<a href="/math/probstat/mle/">第四課</a>。猜得有多不確定、猜錯要賠多少，是<a href="/math/probstat/entropy/">第六課</a>。</li>
+    </ul>
+    <p>量子的骰子怎麼擲，看<a href="/physics/bell/">貝爾不等式</a>；手機訊號忽強忽弱是哪一種分布，看電波區的<a href="/physics/rf/multipath/">多重路徑</a>。</p>
+  </section>
+</MathLayout>
 
-  <script>
-    import { DistributionScene, type DistributionKind, type DistributionState } from '@/lib/math/probstat/DistributionScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
+<style>
+  .shelf { --shelf-h: 112px; position: absolute; z-index: 3; left: var(--margin-w); right: 0; bottom: 0; height: var(--shelf-h); display: grid; grid-template: minmax(0, 1fr) / repeat(5, minmax(0, 1fr)); border-top: 3px solid var(--ink); background: var(--paper); }
+  .shelf button { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-width: 0; padding: 7px 2px 8px; border: 0; background: none; color: var(--ink); font: 19px/1.3 var(--hand); }
+  .shelf button + button { border-left: 1px solid var(--rule); }
+  .shelf canvas { width: 100%; height: 100%; min-height: 0; }
+  .shelf button[aria-pressed='true'] span { padding-inline: 6px; background: var(--mark); }
+  .shelf button.wrong span { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 3px; }
+  @media (hover: hover) { .shelf button:hover { background: color-mix(in srgb, var(--mark) 45%, var(--paper)); } }
+  .shelf.asking { border-top-color: var(--red); }
+  /* 猜錯的紙條：蓋在架子上，不碰到地上那堆 */
+  #why { position: absolute; z-index: 4; left: var(--margin-w); right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 112px; padding: 8px 20px 8px 24px; border-top: 3px solid var(--red); background: var(--paper); animation: slip-in 0.35s ease-out; }
+  #why[hidden] { display: none; }
+  #why p { max-width: 27em; font: 21px/1.5 var(--hand); color: var(--red-text); text-wrap: pretty; }
+  #why b { font-weight: inherit; font-size: 1.4em; }
+  #why div { flex: none; display: flex; gap: 8px; }
+  #again { background: var(--mark); }
+  @keyframes slip-in { from { translate: 0 100%; } }
+  /* KaTeX 把分數的上下兩層疊成滿版的方塊，會蓋住分母，點不到：只留有名字的項收點擊 */
+  .machines :global(.formula .katex *) { pointer-events: none; }
+  .machines :global(.formula .katex [data-part]) { pointer-events: auto; }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      // Refs first — TDZ trap.
-      const kindList = document.getElementById('kind-list')!;
-      const paramsBlock = document.getElementById('params-block')!;
-      const meanEl = document.getElementById('stat-mean')!;
-      const varEl = document.getElementById('stat-var')!;
-      const sdEl = document.getElementById('stat-sd')!;
+  .machines { display: grid; }
+  .machines > div { grid-area: 1 / 1; }
+  .machines > [hidden] { visibility: hidden; }
+  .machines h2 { display: flex; align-items: baseline; gap: 12px; margin-top: 14px; font: 400 27px/1.4 var(--hand); color: var(--ink); }
+  .machines small { font: 16px/1.4 var(--printed); color: #46639a; }
+  .machines :global(.note) { margin-top: 10px; }
+  .machines :global(.formula) { margin: 6px 0 0; }
+  :global(#stage .stage-stamp) { bottom: 170px; }
+  :global(#stop) { cursor: pointer; }
 
-      const readouts = {
-        'normal-mu': document.getElementById('normal-mu-ro')!,
-        'normal-sigma': document.getElementById('normal-sigma-ro')!,
-        'binom-n': document.getElementById('binom-n-ro')!,
-        'binom-p': document.getElementById('binom-p-ro')!,
-        'pois-l': document.getElementById('pois-l-ro')!,
-        'exp-l': document.getElementById('exp-l-ro')!,
-        'uni-a': document.getElementById('uni-a-ro')!,
-        'uni-b': document.getElementById('uni-b-ro')!,
-      };
+  /* 手機點完 hover 會黏著，看起來像還沒按完 */
+  @media (hover: none) { .stage-tools .math-btn:hover { background: var(--paper); } }
 
-      function showParamsFor(kind: DistributionKind) {
-        paramsBlock.querySelectorAll<HTMLElement>('[data-params]').forEach((el) => {
-          el.classList.toggle('hidden', el.dataset.params !== kind);
-        });
-        kindList.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.kind === kind);
-        });
-      }
+  @media (max-width: 860px) {
+    .shelf { --shelf-h: 88px; left: 0; }
+    .shelf button { padding: 5px 0 5px; font-size: 16px; }
+    .shelf button[aria-pressed='true'] span { padding-inline: 3px; }
+    #why { left: 0; gap: 8px; min-height: 91px; padding: 0 0 0 12px; }
+    #why p { font-size: 16px; line-height: 1.45; }
+    #why b { font-size: 1.25em; }
+    #why div { flex-direction: column; gap: 0; }
+    #why .math-btn { padding-inline: 8px; border-width: 0 0 0 1.5px; border-radius: 0; font-size: 16px; }
+    #why .math-btn + .math-btn { border-top-width: 1.5px; }
+    :global(#stop .stage-tools) { left: 6px; right: 6px; flex-wrap: nowrap; justify-content: center; gap: 6px; }
+    :global(#stop .stage-tools .math-btn) { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
+    :global(#stage .stage-stamp) { bottom: 118px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #why { animation: none; } }
+</style>
 
-      function renderState(s: DistributionState) {
-        meanEl.textContent = fmt(s.mean, 3);
-        varEl.textContent = fmt(s.variance, 3);
-        sdEl.textContent = fmt(Math.sqrt(s.variance), 3);
-        readouts['normal-mu'].textContent = fmt(s.params.mu);
-        readouts['normal-sigma'].textContent = fmt(s.params.sigma);
-        readouts['binom-n'].textContent = String(s.params.n);
-        readouts['binom-p'].textContent = fmt(s.params.p);
-        readouts['pois-l'].textContent = fmt(s.params.lambdaPois);
-        readouts['exp-l'].textContent = fmt(s.params.lambdaExp);
-        readouts['uni-a'].textContent = fmt(s.params.a);
-        readouts['uni-b'].textContent = fmt(s.params.b);
-      }
+<script>
+  import { mountMachines } from '@/lib/math/probstat/lessons/distributionsMount';
+  import { mountBusStop } from '@/lib/math/probstat/lessons/busStopMount';
 
-      const scene = new DistributionScene({ canvasId: 'dist-canvas', onUpdate: renderState });
-
-      kindList.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const kind = btn.dataset.kind as DistributionKind | undefined;
-          if (!kind) return;
-          showParamsFor(kind);
-          scene.setKind(kind);
-        });
-      });
-
-      const wire = (id: string, key: keyof import('@/lib/math/probstat/DistributionScene').DistributionParams) => {
-        const slider = document.getElementById(id) as HTMLInputElement;
-        slider.addEventListener('input', () => {
-          const v = parseFloat(slider.value);
-          scene.setParam(key, key === 'n' ? Math.round(v) : v);
-        });
-      };
-      wire('normal-mu', 'mu');
-      wire('normal-sigma', 'sigma');
-      wire('binom-n', 'n');
-      wire('binom-p', 'p');
-      wire('pois-l', 'lambdaPois');
-      wire('exp-l', 'lambdaExp');
-      wire('uni-a', 'a');
-      wire('uni-b', 'b');
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  mountMachines();
+  mountBusStop();
+</script>
