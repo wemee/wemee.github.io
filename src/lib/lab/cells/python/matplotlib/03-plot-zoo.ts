@@ -283,7 +283,7 @@ export default defineCell({
       else if (v.mu <= 62) out.say(`兩座山黏在一起，考 ${near} 分的有 ${there} 個。這時候平均才代表大家。`);
       else if (v.bins >= 60) out.say('切太細，每格只剩幾個人，山變成雜草。箱型圖還是一臉沒事。');
       else if (v.bins >= 5 && v.mu >= 72) out.say(`兩座山。考 ${near} 分的只有 ${there} 個，箱子的中線卻畫在山谷正中央。`);
-      else if (v.bins < 5) out.say('切太粗，什麼都像一坨。再往右拖一點。');
+      else if (v.bins < 5) out.say('切太粗，什麼都像一坨。把 `bins` 往右拖。');
       else out.say('山谷正在填平。箱型圖從頭到尾只說箱子變窄了。');
     };
   },
