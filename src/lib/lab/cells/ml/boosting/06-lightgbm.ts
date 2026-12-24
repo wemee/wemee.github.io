@@ -333,13 +333,16 @@ export default defineCell({
       cut(k);
       mine = view.cuts;
       const l = view.size - 1 - view.cuts.length;
-      if (l > 0) out.say(view.cuts.length === 1 ? `好。還有 ${l} 刀，挑亮的部分最大的那顆。` : `剩 ${(remaining(view.root, view.cuts) * 100).toFixed(1)}%，還有 ${l} 刀。`);
+      if (l > 0) out.say(view.cuts.length === 1 ? `好。還有 ${l} 刀，挑亮的部分最大的那顆。` : left(l));
     });
+    const left = (l: number) => `剩 ${(remaining(view.root, view.cuts) * 100).toFixed(1)}%，還有 ${l} 刀。`;
 
     /** 從已經切好的 cuts 開始（沒切過的節點先收掉） */
     const begin = (cuts: number[]) => {
       view.cuts = cuts;
       beat = 0;
+      // 換回自己切過的樹時，有些果子現在的圖上沒有，要先給它位置才畫得出來
+      if (view.at.size) for (const [id, to] of layout(stage.width, stage.height, view)) if (!view.at.has(id)) view.at.set(id, to);
     };
 
     return ({ who: now, size: most, info: useful }, changed) => {
@@ -357,6 +360,7 @@ export default defineCell({
         plan = [];
         begin(mine.slice(0, most - 1));
         if (!mine.length) out.say('換你。先點最大的那顆，把它切成兩半。');
+        else if (view.cuts.length < most - 1) out.say(left(most - 1 - view.cuts.length));
         if (view.cuts.length === most - 1) finish();
       } else {
         plan = autoCut(view.root, now, most);
@@ -364,7 +368,7 @@ export default defineCell({
         let same = 0;
         while (same < view.cuts.length && view.cuts[same] === plan[same]) same++;
         begin(view.cuts.slice(0, first ? plan.length : same));
-        if (out.reduced) view.cuts = plan;
+        if (out.reduced) begin(plan);
         if (view.cuts.length === plan.length) first ? out.say(null) : finish();
       }
       describe(now === 'you' ? view.cuts : plan);
