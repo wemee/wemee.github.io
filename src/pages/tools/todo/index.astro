@@ -41,7 +41,8 @@ const faq = [
   <Fragment slot="head">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" />
+    {/* 沒有 crossorigin 的話，它載了哪幾批字型不會列在 performance 裡，離線就留不到（lib/todo/offline.ts） */}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" crossorigin />
   </Fragment>
 
   <div class="todo" id="todo">

@@ -51,7 +51,13 @@ self.addEventListener('fetch', (event) => {
       const kept = await caches.match(request, { ignoreVary: true });
       if (kept && (font || url.pathname.startsWith('/_astro/'))) return kept;
       try {
-        return await fetch(request);
+        const fresh = await fetch(request);
+        // 寫到新的字才會來拿的那批字型，拿到就留，不等頁面來講
+        if (font && fresh.ok) {
+          const copy = fresh.clone();
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+        }
+        return fresh;
       } catch (error) {
         if (kept) return kept;
         throw error;
