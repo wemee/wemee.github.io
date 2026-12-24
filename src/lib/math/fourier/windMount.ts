@@ -4,35 +4,45 @@ import { createPaper, num, onLight, reveal, sfx } from '../paper';
 import type { Pt } from '../paper/pen';
 import type { Chain } from './circles';
 import { sizeOf } from './path';
-import { drawWind, wind, type Axis } from './wind';
+import { big, drawWind, passed, reach, wind, type Axis } from './wind';
 
-const MOST = 10;
 /** 和樣式表的斷點一樣：再窄，標題就疊在圖的上面 */
 const SMALL = 861;
+/** 比這個窄，評語放不進數字下面 */
+const NARROW = 600;
 
 export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo: boolean) => void {
   let chain = first;
   let k = 0;
   let glow: string | null = null;
-  /** 停過的格子，量到的半徑 */
+  /** 紙最多轉幾圈 */
+  let most = reach(chain);
+  /** 量過的格子和量到的半徑，示範量的也算：這張表只管畫柱子 */
   let found = new Map<number, number>([[0, 0]]);
-  const box = { right: 0, small: false };
+  /** 自己轉到過的格子。出聲、寫說明只看這個，不然示範會先把答案用掉 */
+  const yours = new Set<number>();
+  /** 手碰過黃點了沒。點一下紙也會讓示範停住，那不算自己轉的 */
+  let mine = false;
+  /** 剛剛響過的那一格，手停在旁邊抖不要一直響 */
+  let rang = 0;
+  const pad = { top: 0, right: 16, bottom: 0, left: 16 };
 
   const paper = createPaper(stage, {
     grid: 'square',
-    view: () => {
+    view: ({ w, h }) => {
+      // 圖讓開左上角的數字；手機橫拿時數字在圖的旁邊，不用讓
+      pad.top = w < NARROW ? 68 : h < 420 ? 20 : 56;
+      pad.bottom = w < SMALL ? 110 : 150;
       const { x, y } = sizeOf(chain.loop.points.map(([a, b]): Pt => [a - chain.center[0], b - chain.center[1]]));
       const far = Math.max(-x[0], x[1], -y[0], y[1]) * 1.04;
       return { x: [-far, far], y: [-far, far] };
     },
-    pad: { top: 20, right: 16, bottom: stage.clientWidth < SMALL ? 110 : 150, left: 16 },
+    pad,
     label: '你畫的那一筆，紙一邊轉一邊描，繞成一團。紅點是重心',
     draw(p) {
       const small = p.w < SMALL;
-      const right = p.covered;
-      if (box.right !== right || box.small !== small) Object.assign(box, { right, small });
       const w = wind(chain.loop, chain.center, k);
-      drawWind(p, chain.loop, w, k, { axis: axis(), found, count: { x: small ? 14 : 34, y: small ? 8 : 18, size: small ? 56 : 96 }, note: noteOf(w.mean), glow });
+      drawWind(p, chain.loop, w, k, { axis: axis(), found, yours, count: { x: small ? 14 : 34, y: small ? 8 : 18, size: small ? 56 : 96 }, note: noteOf(w.mean), beside: p.w < NARROW ? p.w - 14 : undefined, glow });
       const at = paper.inv([axis().x + k * axis().step, axis().y]);
       if (!('held' in grip.el.dataset) && Math.hypot(at[0] - grip.at[0], at[1] - grip.at[1]) > 1e-3) grip.put(at);
       p.dot(at, { r: 6 });
@@ -42,8 +52,8 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
   function axis(): Axis {
     const width = paper.w - paper.covered;
     const small = paper.w < SMALL;
-    const step = Math.min((width - (small ? 56 : 120)) / (MOST * 2), 44);
-    return { x: width / 2, step, y: paper.h - (small ? 56 : 70), tall: (small ? 46 : 64) / (chain.circles[0]?.r || 1), most: MOST };
+    const step = Math.min((width - (small ? 56 : 120)) / (most * 2), 440 / most);
+    return { x: width / 2, step, y: paper.h - (small ? 56 : 70), tall: (small ? 46 : 64) / (chain.circles[0]?.r || 1), most };
   }
 
   function noteOf(mean: Pt): string {
@@ -61,9 +71,12 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
       if (!paper?.w) return at;
       const a = axis();
       const [x] = paper.px(at);
-      return paper.inv([Math.min(Math.max(x, a.x - a.step * MOST), a.x + a.step * MOST), a.y]);
+      return paper.inv([Math.min(Math.max(x, a.x - a.step * most), a.x + a.step * most), a.y]);
     },
-    start: () => sfx.tap(),
+    start: () => {
+      mine = true;
+      sfx.tap();
+    },
     move: (at) => {
       turn((paper.px(at)[0] - axis().x) / axis().step);
       sfx.scratch(0.4);
@@ -77,23 +90,24 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
     e.preventDefault();
     e.stopPropagation();
     paper.touch();
-    settle(Math.min(Math.max(Math.round(k) + by, -MOST), MOST));
+    mine = true;
+    settle(Math.min(Math.max(Math.round(k) + by, -most), most));
   }, { capture: true });
 
   function turn(to: number): void {
-    // 經過的每一格都量下來
-    const [a, b] = [Math.min(k, to), Math.max(k, to)];
-    for (let v = Math.ceil(a - 1e-6); v <= b + 1e-6; v++) measure(v);
+    for (const v of passed(k, to)) measure(v);
     k = to;
     paper.redraw();
   }
   function measure(v: number): void {
-    if (found.has(v)) return;
     const r = v ? (chain.circles.find((c) => c.f === v)?.r ?? 0) : 0;
     found.set(v, r);
-    if (!paper.touched) return;
+    if (!mine) return;
+    yours.add(v);
+    if (v === rang) return;
+    rang = v;
     if (r > chain.size * 0.08) sound.pluck(196 * 2 ** (Math.min(r / chain.circles[0].r, 1) * 1.5), { gain: 0.16, id: 'found', gap: 60 });
-    if (r > chain.size * 0.3) reveal('found');
+    if (v && r >= big(chain)) reveal('found');
   }
   let moving = 0;
   function settle(to: number): void {
@@ -115,13 +129,18 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
     const s = Math.min(Math.max((at - i - 0.45) / 0.55, 0), 1);
     turn(route[i] + (route[i + 1] - route[i]) * s * s * (3 - 2 * s));
   }, 1.7);
+  // 點一下紙，示範停在半路上：走完到最近的那一格
+  paper.onTouch(() => mine || settle(Math.round(k)));
   if (reducedMotion()) turn(chain.circles[0].f);
 
   return (next, demo) => {
     // 正在這裡轉紙的時候，不要被上面自己換的示範打斷
     if (demo && paper.touched) return;
     chain = next;
+    most = reach(chain);
     found = new Map([[0, 0]]);
+    yours.clear();
+    rang = 0;
     k = 0;
     paper.refit();
   };

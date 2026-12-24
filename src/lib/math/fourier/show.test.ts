@@ -5,7 +5,7 @@ import { DOODLES, fitInto } from './doodles';
 import { countAt, edgeAt, rowOf } from './draw';
 import { loopOf } from './path';
 import { Show, guessLaps, remark } from './show';
-import { wind } from './wind';
+import { big, passed, reach, wind } from './wind';
 
 const cat = chainOf(loopOf(fitInto(DOODLES[0], { x: [-8, 9.5], y: [-7.9, 7.9] })));
 const run = (show: Show, seconds: number) => {
@@ -96,6 +96,30 @@ describe('把紙反方向轉 k 圈', () => {
     const { mean, points } = wind(cat.loop, cat.center, 0);
     expect(Math.hypot(...mean)).toBeLessThan(1e-9);
     expect(points).toHaveLength(cat.loop.points.length);
+  });
+});
+
+describe('第二張紙的那條線', () => {
+  it('路過的格子一格不漏，出發的那格不算，原地放手才算', () => {
+    expect(passed(0, 3.4)).toEqual([1, 2, 3]);
+    expect(passed(2.5, -1)).toEqual([2, 1, 0, -1]);
+    expect(passed(1, 1.4)).toEqual([]);
+    expect(passed(1, 0.6)).toEqual([]);
+    expect(passed(1, 1)).toEqual([1]);
+    expect(passed(1.4, 1.4)).toEqual([]);
+  });
+
+  it('不管怎麼畫，最大的那個圓一定轉得到，也一定算「跑很遠」', () => {
+    // 一直繞圈圈 14 圈；一堆短直線，每個圓都不大
+    const coil: Pt[] = Array.from({ length: 700 }, (_, i) => [4 * Math.cos((i / 50) * 2 * Math.PI), 4 * Math.sin((i / 50) * 2 * Math.PI) + i / 900]);
+    const rain = Array.from({ length: 24 }, (_, i): Pt[] => [[(i % 6) - 3, 3 - Math.floor(i / 6) * 2], [(i % 6) - 3, 1.6 - Math.floor(i / 6) * 2]]);
+    for (const chain of [cat, chainOf(loopOf([coil])), chainOf(loopOf(rain))]) {
+      const [{ f, r }] = chain.circles;
+      expect(Math.abs(f)).toBeLessThanOrEqual(reach(chain));
+      expect(r).toBeGreaterThanOrEqual(big(chain));
+    }
+    expect(reach(cat)).toBe(10);
+    expect(reach(chainOf(loopOf([coil])))).toBeGreaterThan(10);
   });
 });
 
