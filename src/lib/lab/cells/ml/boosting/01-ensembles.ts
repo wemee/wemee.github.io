@@ -182,13 +182,8 @@ export default defineCell({
   invite: '點亮那段暗掉的設定，讓每棵樹看的都一樣。',
   code: `
     X, y = load_breast_cancer(return_X_y=True)
-    models = {
-        "隨機森林 (bagging)": RandomForestClassifier(
-            n_estimators=[[n]], random_state=0,
-            [[copy|max_features=None, bootstrap=False]]),
-    }
-    for name, m in models.items():
-        s = cross_val_score(m, X, y, cv=5)
+    m = RandomForestClassifier(n_estimators=[[n]], random_state=0, [[copy|max_features=None, bootstrap=False]])
+    s = cross_val_score(m, X, y, cv=5)
   `,
   params: {
     n: num(200, { values: [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200], label: '種幾棵樹來投票' }),

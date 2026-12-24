@@ -212,7 +212,6 @@ export default defineCell({
         eval_metric="logloss", random_state=42,
     )
     model.fit(X_train, y_train)
-    print(f"XGBoost 測試準確率：{model.score(X_test, y_test):.3f}")
   `,
   params: {
     lambda: num(1, { values: [0, 0.5, 1, 2, 4, 8, 16], label: 'L2 正則化 reg_lambda', show: String }),

@@ -39,8 +39,8 @@ export function autoCut(root: Bud, who: Exclude<Who, 'you'>, size: number): numb
   while (cuts.length < size - 1) {
     const can = cuttable(leavesOf(root, cuts));
     if (!can.length) break;
-    // leaf-wise：哪片切下去賺最多就切哪片。level-wise：這一層沒切完不准往下
-    const next = can.reduce((a, b) => (who === 'XGBClassifier' && a.depth !== b.depth ? (b.depth < a.depth ? b : a) : b.gain > a.gain ? b : a));
+    // leaf-wise：哪片切下去賺最多就切哪片。level-wise：這一層由左到右切完才准往下
+    const next = can.reduce((a, b) => (who === 'XGBClassifier' ? (b.depth < a.depth ? b : a) : b.gain > a.gain ? b : a));
     cuts.push(next.k);
   }
   return cuts;

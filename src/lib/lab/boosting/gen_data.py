@@ -254,7 +254,7 @@ def terrain():
         "grid": lists,
     }.items():
         picks[name] = [
-            [[round(float(p["learning_rate"]), 5), round(float(p["subsample"]), 4)] for p in ParameterSampler(dist, 9, random_state=seed)]
+            [[round(float(p["learning_rate"]), 7), round(float(p["subsample"]), 4)] for p in ParameterSampler(dist, 9, random_state=seed)]
             for seed in (range(43) if name != "grid" else [42])
         ]
     # 抽查：格子中間用內插的，跟真的跑一次差多少
@@ -306,9 +306,7 @@ def kaggle():
         exams.append([auc(p[i], y_test[i]) for p in proba])
     print("CV 最佳", round(search.best_score_, 4), "最佳樹數", trees[search.best_index_], "測試 AUC", round(exams[0][search.best_index_], 4))
     save("kaggle", {
-        "params": [{k: round(float(v), 3) for k, v in p.items()} for p in r["params"]],
         "cv": np.round(r["mean_test_score"], 5).tolist(),
-        "folds": np.round([r[f"split{k}_test_score"] for k in range(4)], 5).T.tolist(),
         "trees": trees,
         "exams": np.round(np.array(exams) * 1e5).astype(int).tolist(),
     })

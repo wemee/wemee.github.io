@@ -274,10 +274,10 @@ export default defineCell({
   code: `
     model = XGBClassifier(
         n_estimators=1000, learning_rate=[[lr]], max_depth=[[depth]],
-        eval_metric="logloss", early_stopping_rounds=[[rounds]], random_state=42,
+        early_stopping_rounds=[[rounds]], eval_metric="logloss", random_state=42,
     )
     model.fit(X_train, y_train, eval_set=[(X_train, y_train), (X_val, y_val)], verbose=False)
-    print(f"設定上限 1000 棵，實際最佳停在第 {model.best_iteration} 棵")
+    model.best_iteration  # 停在第幾棵
   `,
   params: {
     lr: num(0.1, { values: [0.03, 0.05, 0.1, 0.2, 0.3, 0.5], label: '學習率', show: String }),

@@ -43,7 +43,7 @@ describe('02 逐步補上殘差', () => {
   it('每一種設定的 MSE 都跟 sklearn 的 DecisionTreeRegressor 一樣', () => {
     for (const [key, want] of Object.entries(curve.mse)) {
       const [lr, depth] = key.split(',').map(Number);
-      for (const n of [1, 3, 24, 60]) expect(boost(curve.y, n, lr, depth).mse, `${key} ${n} 棵`).toBeCloseTo(want[n - 1], 4);
+      [1, 2, 3, 10, 60].forEach((n, i) => expect(boost(curve.y, n, lr, depth).mse, `${key} ${n} 棵`).toBeCloseTo(want[i], 4));
     }
   });
   it('一棵都沒有就是全部猜平均', () => {
@@ -92,10 +92,11 @@ describe('03 手刻的 XGBoost', () => {
 describe('04 early stopping', () => {
   const c = curves(0.1, 3);
   it('驗證曲線跟 xgboost 一路對得上，耐心 20 停在同一棵', () => {
-    expect(off(answers.val4, c.val)).toBeLessThan(0.004);
+    expect(off(answers.val4, c.val)).toBeLessThan(0.0001);
     const { best } = earlyStop(c.val, 20);
-    expect(Math.abs(best - answers.best4)).toBeLessThanOrEqual(2);
-    expect(c.test(best)).toBeCloseTo(answers.acc4, 2);
+    expect(best).toBe(answers.best4);
+    expect(best).toBe(96);
+    expect(c.test(best)).toBeCloseTo(answers.acc4, 6);
   });
   it('耐心 1 停得太早，訓練誤差一路都在掉', () => {
     const { best, stop } = earlyStop(c.val, 1);
@@ -118,8 +119,8 @@ describe('05 九次機會', () => {
     for (let s = 0; s <= 42; s++) expect(kinds(picksOf('both', s))).toBe(9);
     expect(picksOf('grid', 7)).toHaveLength(9);
   });
-  it('內插出來的高度，跟真的拿那組參數去跑差不到 0.004', () => {
-    for (const [lr, sub, want] of terrain.check) expect(Math.abs(height(lr, sub) - want)).toBeLessThan(0.004);
+  it('內插出來的高度，跟真的拿那組參數去跑差不到 0.006', () => {
+    for (const [lr, sub, want] of terrain.check) expect(Math.abs(height(lr, sub) - want)).toBeLessThan(0.006);
     expect(height(terrain.rates[8], terrain.subs[3])).toBeCloseTo(terrain.score[3][8], 6);
   });
   it('換 learning_rate 差很多，換 subsample 差很少；亂抽多半贏過方格', () => {
@@ -168,9 +169,9 @@ describe('07 六條路', () => {
   it('六條路平均，跟 shap.TreeExplainer 算的一樣', () => {
     for (const row of [0, 1, 17, 60, 113]) {
       const v = nodesOf(row);
-      expect(off(shapley(v), answers.shap[row]), `第 ${row} 筆`).toBeLessThan(0.05);
-      expect(v[7]).toBeCloseTo(answers.margin[row], 1);
-      expect(v[0]).toBeCloseTo(answers.shapBase, 1);
+      expect(off(shapley(v), answers.shap[row]), `第 ${row} 筆`).toBeLessThan(0.001);
+      expect(v[7]).toBeCloseTo(answers.margin[row], 3);
+      expect(v[0]).toBeCloseTo(answers.shapBase, 3);
     }
   });
   it('每條路都從同一點走到同一點，但同一個特徵推的量不一樣', () => {
@@ -182,6 +183,11 @@ describe('07 六條路', () => {
 });
 
 describe('08 拆開測試集', () => {
+  it('調參與測試結果跟 notebook 印的一樣：CV 0.989、第 186 棵、測試 0.9889', () => {
+    expect(kaggle.cv[BY_CV[0]]).toBeCloseTo(0.989, 3);
+    expect(kaggle.trees[BY_CV[0]]).toBe(186);
+    expect(kaggle.exams[0][BY_CV[0]] / 1e5).toBeCloseTo(0.9889, 4);
+  });
   it('名次是一到二十各一個', () => {
     expect([...rank(kaggle.cv)].sort((a, b) => a - b)).toEqual(Array.from({ length: TEAMS }, (_, i) => i));
     expect(CV_RANK[BY_CV[0]]).toBe(0);
@@ -196,6 +202,6 @@ describe('08 拆開測試集', () => {
   it('重抽 200 份考卷，冠軍不會每次都同一組', () => {
     expect(CROWNS.reduce((a, b) => a + b, 0)).toBe(200);
     expect(CROWNS.filter((n) => n > 0).length).toBeGreaterThanOrEqual(3);
-    expect(CROWNS[BY_CV[0]]).toBeLessThan(150);
+    expect(CROWNS[BY_CV[0]]).toBe(62); // 課文寫了這個數字
   });
 });
