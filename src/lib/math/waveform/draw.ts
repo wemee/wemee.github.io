@@ -14,7 +14,8 @@ export interface Layout {
   col: number;
   /** 前排站幾枝：桌機 16，手機 8（後 8 枝站在縫裡，看得到、不能拉） */
   front: number;
-  wave: { top: number; bottom: number; mid: number; unit: number; cell: number };
+  /** row 是紅色「一圈有多長」那條線的高度 */
+  wave: { top: number; bottom: number; mid: number; unit: number; cell: number; row: number };
   bars: { base: number; range: number; width: number; cone: number };
   keys: { strip: number; top: number; bottom: number };
 }
@@ -52,7 +53,8 @@ const SHARP = 1.42;
 /** 收到底的時候，筆尖還露出多少（佔削尖那段的比例） */
 const PEEK = 1.12;
 
-export function layout(x0: number, x1: number, h: number, front: number): Layout {
+/** crown：按鈕排在圖的上緣（手機、平板），不是排在「一圈」那條線的右邊 */
+export function layout(x0: number, x1: number, h: number, front: number, crown = front <= 8): Layout {
   const wide = front > 8;
   const gutter = wide ? 26 : 5;
   const col = (x1 - x0 - gutter * 2) / front;
@@ -60,21 +62,19 @@ export function layout(x0: number, x1: number, h: number, front: number): Layout
   const rail = wide ? 30 : 24;
   const bottom = h - (wide ? 14 : 8);
   const strip = bottom - keysHeight - rail;
-  // 手機的上緣留給按鈕那一排
-  const top = wide ? 26 : 52;
+  const top = crown ? 54 : 26;
   const width = Math.min(col * 0.62, 31);
   const cone = width * SHARP;
   const free = strip - top;
   const waveBottom = top + free * (wide ? 0.545 : 0.5);
-  // 「一圈」那條紅線的高度；桌機的按鈕也放在這一排的右邊
-  const label = wide ? 56 : 24;
+  const label = crown ? 26 : 56;
   const half = (waveBottom - label - top) / 2;
   return {
     x0: x0 + gutter,
     x1: x1 - gutter,
     col,
     front,
-    wave: { top, bottom: waveBottom, mid: top + half, unit: half / 1.3, cell: col * (wide ? 6 : 5) },
+    wave: { top, bottom: waveBottom, mid: top + half, unit: half / 1.3, cell: col * (wide ? 6 : 5), row: waveBottom - (crown ? 9 : 26) },
     bars: { base: strip, range: strip - waveBottom - cone * PEEK - (wide ? 12 : 8), width, cone },
     keys: { strip, top: strip + rail, bottom },
   };
@@ -150,7 +150,7 @@ function height(s: Scene, x: number): number {
 
 function wave(p: Plot, l: Layout, s: Scene): void {
   const { g } = p;
-  const { mid, unit, cell, top, bottom } = l.wave;
+  const { mid, unit, cell, top, bottom, row } = l.wave;
   const wide = l.front > 8;
   const step = cell / (s.waves[0]?.ratio || 1);
   const right = Math.min(l.x1 + 26, p.w);
@@ -158,7 +158,7 @@ function wave(p: Plot, l: Layout, s: Scene): void {
   p.ink([[0, mid], [right, mid]], { pen: 'pencil', width: 1.2, alpha: 0.5, seed: 1 });
   for (let k = 0; l.x0 + k * step < right; k++) {
     const x = l.x0 + k * step;
-    p.ink([[x, top - 4], [x, bottom - (wide ? 52 : 20)]], { pen: 'pencil', width: 1.3, alpha: k > 1 ? 0.28 : 0.6, dash: [5, 6], seed: 20 + k * 40 });
+    p.ink([[x, top - 4], [x, row - 13]], { pen: 'pencil', width: 1.3, alpha: k > 1 ? 0.28 : 0.6, dash: [5, 6], seed: 20 + k * 40 });
   }
 
   // 手畫的草稿：鉛筆灰，每一格都印一份
@@ -187,7 +187,7 @@ function wave(p: Plot, l: Layout, s: Scene): void {
   else p.ink(pts, { pen, width: (wide ? 3.8 : 3.2) + s.hum * 0.5, taper: 0, wobble: 0.5, seed: 3 });
 
   const size = wide ? 19 : 16;
-  const y = bottom - (wide ? 26 : 9);
+  const y = row;
   if (s.down.size > 1) return write(g, `${s.down.size} 個音疊在一起`, l.x0 + 2, y, { pen: 'red', size });
 
   // 一圈有多長
@@ -197,8 +197,10 @@ function wave(p: Plot, l: Layout, s: Scene): void {
   const ink = { pen: 'red' as const, width: 2, wobble: 0.3 };
   p.ink([[l.x0 + 1, y], [l.x0 + one - 1, y]], { ...ink, seed: 8 });
   for (const x of [l.x0 + 1, l.x0 + one - 1]) p.ink([[x, y - 6], [x, y + 6]], { ...ink, seed: 9 });
-  const often = `每秒重複 ${Math.round(s.hz * s.repeats)} 次`;
-  write(g, often, Math.max(l.x0 + one + 10, l.x0 + 40), y, { pen: 'red', size });
+  const often = `${Math.round(s.hz * s.repeats)} 次`;
+  const x = Math.max(l.x0 + one + 10, l.x0 + 40);
+  // 很窄的手機放不下整句；小筆電的右邊要留給按鈕
+  write(g, (x + size * 7.4 < (row < bottom - 20 ? l.x1 - 290 : p.w) ? '每秒重複 ' : '每秒 ') + often, x, y, { pen: 'red', size });
 }
 
 function line(l: Layout, right: number, f: (x: number) => number): Pt[] {

@@ -2,7 +2,7 @@
  * 鉛筆管風琴：手（觸控、滑鼠、鍵盤）、聲音、動畫都在這裡接起來。
  * 上面是波（直接畫），中間是鉛筆（拉長短），下面是紙琴（彈）。三塊可以同時用不同的手指。
  */
-import { clamp, createKeys, damp, ease, reducedMotion } from '@/lib/kit';
+import { clamp, createKeys, damp, ease, reducedMotion, sound } from '@/lib/kit';
 import { brush, createPaper, sfx, write } from '@/lib/math/paper';
 import { STRIP_EDGE, ampAt, barX, drawStrip, keyRect, layout, paint, type Layout, type Scene } from './draw';
 import { SONG, hzOf, keyboard, playing, type Key } from './keys';
@@ -66,7 +66,7 @@ export function mountOrgan(target: string, on: Events = {}) {
       const next = `${x0}|${x1}|${p.w}|${p.h}`;
       if (next !== size) {
         size = next;
-        lay = layout(x0, x1, p.h, x1 - x0 > 620 ? 16 : 8);
+        lay = layout(x0, x1, p.h, x1 - x0 > 620 ? 16 : 8, matchMedia('(max-width: 860px)').matches);
         keys = keyboard(lay.front);
         strip = null;
         place();
@@ -96,9 +96,12 @@ export function mountOrgan(target: string, on: Events = {}) {
     const o = { pen: 'pencil', size, align: 'right' } as const;
     const right = lay.x1 - (wide ? 44 : 26);
     const up = lay.wave.bottom + (wide ? 34 : 22);
-    write(g, '在藍線上畫一筆', right, up, o);
+    // 矮的手機，鉛筆上面只塞得下一句
+    const tight = lay.bars.base - lay.wave.bottom < 140;
+    write(g, tight ? '在藍線上畫，或按琴鍵' : '在藍線上畫一筆', right, up, o);
     brush(g, [[right + 14, up + 6], [right + 20, up - 4], [right + 18, up - 22]], 'pencil', { seed: 3 });
     brush(g, [[right + 11, up - 13], [right + 18, up - 23], [right + 26, up - 14]], 'pencil', { seed: 4 });
+    if (tight) return;
     const down = up + size * 1.7;
     write(g, '按琴鍵，紙會響', right, down, o);
     const foot = down + (wide ? 34 : 24);
@@ -376,7 +379,8 @@ export function mountOrgan(target: string, on: Events = {}) {
     // 縮到底附近就當作收好了，不留一點點看不見的
     const v = to < 0.035 ? 0 : Math.min(to, 1);
     const amp = [...now.amp];
-    if ((amp[n - 1] === 0) !== (v === 0)) sfx.snap();
+    // 只是木頭碰一下，不能蓋過正在響的音
+    if ((amp[n - 1] === 0) !== (v === 0)) sound.click({ freq: 700, gain: 0.05, id: 'pencil', gap: 60 });
     amp[n - 1] = v;
     set({ amp, phase: now.phase });
   }
@@ -569,7 +573,7 @@ export function mountOrgan(target: string, on: Events = {}) {
   });
   function place(): void {
     // 按鈕和那句紅字跟著「一圈」那一排走
-    paper.el.style.setProperty('--row', `${lay.wave.bottom - 50}px`);
+    paper.el.style.setProperty('--row', `${lay.wave.row - 24}px`);
     sliders.forEach((s, i) => {
       s.hidden = i >= lay.front;
       s.style.cssText = `left:${barX(lay, i + 1) - lay.col / 2}px;top:${lay.wave.bottom}px;width:${lay.col}px;height:${lay.bars.base - lay.wave.bottom}px`;

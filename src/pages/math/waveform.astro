@@ -190,11 +190,11 @@ const wave = (i: number) => {
     tries = 0;
   };
   deal();
-  const listen = async () => {
-    say('紅的是老師，接著是你', 3);
+  const listen = async (text = '紅的是老師，接著是你', seconds = 3) => {
+    say(text, seconds);
     if (await organ.teach(theirs, 1.3)) await organ.sample(1.3);
   };
-  $('ask').onclick = listen;
+  $('ask').onclick = () => void listen();
   $('other').onclick = () => {
     deal();
     test.say('');
@@ -204,9 +204,7 @@ const wave = (i: number) => {
     const got = score(organ.recipe, theirs);
     if (got >= PASS) {
       test.check(2);
-      say(`${got} 分。兩條波長得不一樣，耳朵說是同一個`, 8);
-      void listen();
-      return;
+      return void listen(`${got} 分。兩條波長得不一樣，耳朵說是同一個`, 8);
     }
     const { n, too } = worst(organ.recipe, theirs);
     // 先讓他自己聽，聽了幾次還不對才講明白
@@ -219,8 +217,9 @@ const wave = (i: number) => {
     const url = `${location.origin}${location.pathname}#s=${encode(organ.recipe)}`;
     const result = await share({ title: '波形合成器', text: '我畫了一個聲音，按琴鍵聽聽看', url });
     if (result === 'copied') say('網址複製好了，貼給朋友');
-    if (result === 'failed') say('複製不了，你可以手動複製網址列');
-    if (result === 'failed') history.replaceState(null, '', url);
+    if (result !== 'failed') return;
+    history.replaceState(null, '', url);
+    say('複製不了，網址列現在就是那個聲音，自己抄一下');
   };
   const gift = decode(new URLSearchParams(location.hash.slice(1)).get('s') ?? '');
   if (gift) {
@@ -251,7 +250,9 @@ const wave = (i: number) => {
   .organ-bar { position: absolute; z-index: 1; padding: 0; border: 0; background: none; pointer-events: none; }
   .organ-bar[hidden] { display: none; }
 
-  .sheet > .stage > .organ-tools { inset: var(--row, 0) calc(var(--margin-w) + 22px) auto auto; z-index: 3; }
+  .sheet > .stage > .organ-tools { inset: var(--row, 0) calc(var(--margin-w) + 66px) auto auto; z-index: 3; }
+  /* 左上角是第一個波峰的位置，喇叭跟按鈕排在一起 */
+  .sheet.right > .stage > .mute { inset: var(--row, 0) calc(var(--margin-w) + 16px) auto auto; }
   .sheet.right > .stage > .mute:not(:hover) { background: var(--paper); }
   .organ-tools .math-btn[hidden] { display: none; }
   /* 冒出來的時候不要擠到「搖一搖」，連按才不會按錯 */
@@ -289,13 +290,14 @@ const wave = (i: number) => {
   /* 手機點完 hover 會黏著，看起來像還按著 */
   @media (hover: none) { .math-btn:hover, .cards li button:hover { background: var(--paper); } }
 
+  @media (min-width: 861px) and (max-width: 1120px) { .organ-tools .math-btn { padding-inline: 10px; } }
   @media (max-width: 860px) {
     /* 波、鉛筆、琴鍵都要放得下，比一般的課高一點 */
     .sheet.right > .stage { --stage-h: clamp(420px, 62svh, 560px); }
     .sheet > .stage > .organ-tools { inset: 6px auto auto 8px; }
-    .sheet.right > .stage > .mute { left: auto; right: 4px; }
+    .sheet.right > .stage > .mute { inset: 4px 4px auto auto; }
     .organ-tools .math-btn { padding-inline: 13px; }
     #align { order: 0; }
-    .organ-say { right: 8px; top: calc(var(--row, 50%) + 48px); max-width: 78%; font-size: 18px; }
+    .organ-say { right: 8px; top: calc(var(--row, 50%) + 36px); max-width: 78%; font-size: 18px; }
   }
 </style>
