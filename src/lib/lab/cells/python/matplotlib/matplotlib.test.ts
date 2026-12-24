@@ -44,25 +44,6 @@ describe('一碰就換手：示範演到哪裡，照提示做都是同一個結�
     }
     return all;
   };
-  /** 從這個樣子接手，照提示改，那句話說什麼（第幾格這種數字不管） */
-  const play = (def: CellDef<any>, scene: Record<string, any>, act: [string, any][]) => {
-    const root = cellRoot(renderCode(def.code, def.params), sentence(def.invite));
-    const cell = mountCell(root, def);
-    for (const [k, v] of Object.entries(scene)) cell.set(k, v);
-    flush();
-    for (const [k, v] of act) {
-      cell.set(k, v);
-      flush();
-    }
-    const say = root.querySelector('[data-say]')!;
-    const found = [say.hasAttribute('data-on'), say.textContent];
-    root.querySelector<HTMLButtonElement>('[data-reset]')!.click();
-    flush();
-    const back = say.textContent;
-    cell.destroy();
-    return { found, back };
-  };
-
   it.each<[string, CellDef<any>, [string, any][], RegExp]>([
     ['01', basics, [['who', 'plt']], /^標題跑到 axes\[\d\] 去了/],
     ['02', lineStyles, [['mode', 'L']], /^灰 100 和灰 91，圖例還在，已經沒用了/],
@@ -73,12 +54,23 @@ describe('一碰就換手：示範演到哪裡，照提示做都是同一個結�
     ['07', animation, [['i', 100]], /^時間停了/],
     ['08', pandasNumpy, [['agg', 'mean']], /^資料沒動，3C 變第一名/],
   ])('%s', (_, def, act, expected) => {
+    const root = cellRoot(renderCode(def.code, def.params), sentence(def.invite));
+    const cell = mountCell(root, def);
+    const say = root.querySelector('[data-say]')!;
+    const change = (values: [string, any][]) => {
+      for (const [k, v] of values) cell.set(k, v);
+      flush();
+    };
     for (const scene of scenes(def)) {
-      const { found, back } = play(def, scene, act);
-      expect(found, JSON.stringify(scene)).toEqual([true, expect.stringMatching(expected)]);
+      change(Object.entries(scene));
+      for (const step of act) change([step]); // 人一次只改一格
+      expect([say.hasAttribute('data-on'), say.textContent], JSON.stringify(scene)).toEqual([true, expect.stringMatching(expected)]);
       // 復原以後回到開場那句，不會冒出別的結論
-      expect(back, JSON.stringify(scene)).toBe(def.invite.replaceAll('`', ''));
+      root.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+      flush();
+      expect(say.textContent, JSON.stringify(scene)).toBe(def.invite.replaceAll('`', ''));
     }
+    cell.destroy();
   });
 });
 
