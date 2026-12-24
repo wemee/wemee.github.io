@@ -40,6 +40,8 @@ const oval = (g: G, color: string, x: number, y: number, rx: number, ry: number,
 
 interface Species {
   name: string;
+  /** 最胖的地方離中心多遠：菇蕾時、全開時。從畫出來的圖量的，改了造型要重量 */
+  half: [number, number];
   /** 蕈傘接在柄的哪個高度 */
   neck: number;
   /** 蕈傘自己多高 */
@@ -55,6 +57,7 @@ interface Species {
 export const SPECIES: Species[] = [
   {
     name: '香菇',
+    half: [33, 55],
     neck: -44,
     crown: 60,
     stem(g) {
@@ -74,6 +77,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '杏鮑菇',
+    half: [37, 35],
     neck: -80,
     crown: 29,
     bud: 0.82,
@@ -92,8 +96,9 @@ export const SPECIES: Species[] = [
   },
   {
     name: '金針菇',
+    half: [38, 46],
     neck: -30,
-    crown: 50,
+    crown: 78,
     bud: 0.86,
     stem(g) {
       fill(g, '#f3dca2', 'M-25 0C-30-12-26-28-22-40H22C26-28 30-12 25 0 14 5-14 5-25 0Z');
@@ -115,6 +120,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '猴頭菇',
+    half: [34, 48],
     neck: 0,
     crown: 86,
     bud: 0.7,
@@ -147,6 +153,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '竹笙',
+    half: [28, 43],
     neck: -84,
     crown: 34,
     bud: 0.9,
@@ -176,6 +183,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '玫瑰菇',
+    half: [51, 72],
     neck: -8,
     crown: 82,
     bud: 0.7,
@@ -203,6 +211,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '靈芝',
+    half: [44, 58],
     neck: -40,
     crown: 61,
     bud: 0.76,
@@ -222,6 +231,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '雞油菇',
+    half: [33, 47],
     neck: 0,
     crown: 89,
     bud: 0.72,
@@ -236,6 +246,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '羊肚菇',
+    half: [27, 34],
     neck: -36,
     crown: 70,
     bud: 0.8,
@@ -259,6 +270,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '洋菇',
+    half: [31, 52],
     neck: -26,
     crown: 64,
     stem(g) {
@@ -276,6 +288,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '鴻喜菇',
+    half: [43, 57],
     neck: 0,
     crown: 92,
     bud: 0.76,
@@ -304,6 +317,7 @@ export const SPECIES: Species[] = [
   },
   {
     name: '木耳',
+    half: [40, 57],
     neck: 0,
     crown: 75,
     bud: 0.72,
@@ -321,6 +335,12 @@ export const SPECIES: Species[] = [
 /** 這一刻從腳底到頭頂多高（單位同上） */
 export const heightOf = (kind: number, open: number): number =>
   -SPECIES[kind].neck * (0.34 + 0.66 * open) + SPECIES[kind].crown * (0.78 + 0.22 * open);
+
+/** 這一刻從中心到最胖的地方多寬 */
+export const halfOf = (kind: number, open: number): number => {
+  const [bud, full] = SPECIES[kind].half;
+  return bud + (full - bud) * open;
+};
 
 /** 腳底在原點，長大後約 100 高。大小、位置、壓扁由呼叫的人用 transform 決定 */
 export function drawMushroom(g: G, kind: number, { open, face, look }: Pose): void {

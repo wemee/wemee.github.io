@@ -1,5 +1,5 @@
 /**
- * 一塊切開的土：深度就是還剩多久。純函式，不碰 DOM，可以在 node 裡直接畫出來看。
+ * 一塊切開的土。只管畫，誰站哪裡、線在哪裡由 layout.ts 決定。純函式，不碰 DOM，可以在 node 裡直接畫出來看。
  */
 import { EXTRA } from './time';
 import { drawMushroom, heightOf, type Face } from './mushrooms';
@@ -19,18 +19,6 @@ export const LAYERS: { at: number; label: string; color: string }[] = [
 ];
 const DEEP = '#1c1a2b';
 
-const TAU = 4 * MIN;
-/** 0 是地面，1 是最深（deepest 秒）。越靠近地面拉得越開，最後幾分鐘才看得出在動 */
-export const depthOf = (left: number, deepest: number): number =>
-  left <= 0 ? 0 : Math.log(1 + left / TAU) / Math.log(1 + deepest / TAU);
-
-/** 最深要畫到幾秒：至少 40 分鐘，最遠那朵下面留一點土 */
-export const deepestFor = (lefts: number[]): number => Math.max(40 * MIN, ...lefts.map((s) => s * 1.25));
-
-/** 一小時以上是小菇蕾，越靠近地面越大 */
-export const opennessOf = (left: number): number =>
-  left <= 0 ? 1 : Math.max(0, 1 - Math.log(1 + left / TAU) / Math.log(1 + HOUR / TAU)) * 0.8;
-
 /** 固定的亂數：同一個 n 永遠同一個值 */
 export const noise = (n: number): number => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -44,12 +32,11 @@ export interface Land {
   height: number;
   /** 地面的 y */
   ground: number;
-  deepest: number;
-  /** 最深那條線的 y */
-  floor: number;
+  /** LAYERS 每條線的 y */
+  lines: number[];
+  /** 看得到的土到這裡為止，下面被鍵盤或按鈕蓋住 */
+  limit: number;
 }
-
-export const yOf = (left: number, land: Land): number => land.ground + depthOf(left, land.deepest) * (land.floor - land.ground);
 
 export interface Sprite {
   kind: number;
@@ -140,7 +127,7 @@ export function drawScene(g: G, scene: Scene): void {
   g.save();
   surface(g, land, bumps);
   g.clip();
-  strata(g, land);
+  strata(g, land, ruler);
   buriedThings(g, land);
   // 菇一多，絲會纏在字後面，要淡一點
   const faint = Math.min(1, 6 / sprites.length);
@@ -150,9 +137,9 @@ export function drawScene(g: G, scene: Scene): void {
   turf(g, land, bumps);
   rulerText(g, scene);
 
-  for (const s of sprites) if (s.buried) burrow(g, s, land);
-  for (const s of sprites) if (s.buried) sprite(g, s);
+  for (const s of sprites) if (s.buried) burrow(g, s, surfaceAt(s.x, land, bumps));
   for (const b of bumps) if (b.lift > 2) cracks(g, b, land, bumps);
+  for (const s of sprites) if (s.buried) sprite(g, s);
   for (const s of sprites) if (!s.buried && !s.airborne) mound(g, s, false);
   for (const s of sprites) if (!s.buried) sprite(g, s);
   for (const s of sprites) if (!s.buried && !s.airborne) mound(g, s, true);
@@ -175,14 +162,15 @@ export function drawScene(g: G, scene: Scene): void {
   g.restore();
 }
 
-function strata(g: G, land: Land): void {
-  LAYERS.forEach(({ at }, i) => {
-    const y = yOf(at, land);
+function strata(g: G, land: Land, ruler: number): void {
+  // 靠近刻度的地方是平的，線才對得準；越往右越有起伏
+  const flat = (x: number) => Math.min(1, Math.max(0, (x - ruler - 40) / 90));
+  land.lines.forEach((y, i) => {
     if (y > land.height + 12) return;
     g.fillStyle = LAYERS[i + 1]?.color ?? DEEP;
     g.beginPath();
     g.moveTo(-20, land.height + 20);
-    for (let x = -20; x <= land.width + 26; x += 12) g.lineTo(x, y + wave(x, i + 1) * 5);
+    for (let x = -20; x <= land.width + 26; x += 12) g.lineTo(x, y + wave(x, i + 1) * 4 * flat(x));
     g.lineTo(land.width + 26, land.height + 20);
     g.fill();
   });
@@ -281,10 +269,10 @@ function turf(g: G, land: Land, bumps: Bump[]): void {
 }
 
 /** 每朵菇待在自己挖的洞裡，深色的菇在深色的土裡才看得見 */
-function burrow(g: G, s: Sprite, land: Land): void {
+function burrow(g: G, s: Sprite, roof: number): void {
   const h = (heightOf(s.kind, s.open) * s.size) / 100;
   const w = s.size * (0.3 + 0.2 * s.open) + 7;
-  const top = Math.max(land.ground + 6, s.y - h - 7);
+  const top = Math.max(roof + 5, s.y - h - 7);
   g.fillStyle = 'rgba(16,8,10,.42)';
   g.beginPath();
   g.moveTo(s.x, s.y + 9);
@@ -341,57 +329,18 @@ function cracks(g: G, b: Bump, land: Land, bumps: Bump[]): void {
   }
 }
 
+/** 字的中心就在線上。兩條線太近就只寫上面那條 */
 function rulerText(g: G, { land, ruler, font, rule }: Scene): void {
-  g.font = `700 ${ruler > 20 ? 14 : 12}px ${font}`;
+  const size = ruler > 20 ? 14 : 12;
+  g.font = `700 ${size}px ${font}`;
   g.textAlign = 'left';
-  g.textBaseline = 'alphabetic';
-  g.fillStyle = 'rgba(255,238,214,.8)';
-  for (const [i, { at, label }] of LAYERS.entries()) {
-    const y = yOf(at, land) + wave(ruler + 10, i + 1) * 5;
-    if (y > land.height - 4) break;
-    g.fillText(i === 0 && rule ? '最後 5 分鐘：舊的沒了，新的在路上' : label, ruler, y - 5);
-    g.fillRect(0, y - 1, ruler - 5, 2);
-  }
-}
-
-/** 誰放在哪一欄：同一欄上下至少隔 gap，擠不下就往下推，但先後順序不變 */
-export interface Slot {
-  id: number;
-  left: number;
-  /** 已經分到的欄，之後不再換 */
-  column?: number;
-}
-
-export function arrange(slots: Slot[], land: Land, columns: number, gap: number): Map<number, { column: number; y: number }> {
-  const sorted = [...slots].sort((a, b) => a.left - b.left || a.id - b.id);
-  // 每一欄裡已經有誰，新來的挑最空的那一欄，不要去擠別人
-  const taken: number[][] = Array.from({ length: columns }, () => []);
-  const chosen = new Map<number, number>();
-  for (const { id, left, column } of sorted) {
-    if (column === undefined || column >= columns) continue;
-    chosen.set(id, column);
-    taken[column].push(yOf(left, land));
-  }
-  for (const { id, left } of sorted) {
-    if (chosen.has(id)) continue;
-    const y = yOf(left, land);
-    const space = taken.map((ys) => Math.min(9999, ...ys.map((other) => Math.abs(other - y))));
-    const column = space.indexOf(Math.max(...space));
-    chosen.set(id, column);
-    taken[column].push(y);
-  }
-
-  const out = new Map<number, { column: number; y: number }>();
-  for (let column = 0; column < columns; column++) {
-    const own = sorted.filter((s) => chosen.get(s.id) === column);
-    const ys = own.map((s) => yOf(s.left, land));
-    // 太近的往下推；推出畫面了就整疊往上擠；擠到地面還不夠才讓它超出去
-    for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + gap);
-    let limit = land.floor;
-    for (let i = ys.length - 1; i >= 0; i--) limit = (ys[i] = Math.min(ys[i], limit)) - gap;
-    let least = land.ground;
-    for (let i = 0; i < ys.length; i++) least = (ys[i] = Math.max(ys[i], least)) + gap;
-    own.forEach((s, i) => out.set(s.id, { column, y: ys[i] }));
-  }
-  return out;
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,238,214,.86)';
+  let last = land.ground;
+  land.lines.forEach((y, i) => {
+    if (y < last + size * 1.35 || y > land.limit - size * 0.6) return;
+    last = y;
+    g.fillText(i === 0 && rule ? '最後 5 分鐘：舊的沒了，新的在路上' : LAYERS[i].label, ruler, y + 1);
+    g.fillRect(0, y - 1, ruler - 4, 2);
+  });
 }

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { BEDS, emptyBeds, freeBed, freeKind, KEY, LINGER, readBeds, writeBeds } from './beds';
 import { calendar, fromHash, popsOf, toHash } from './carry';
-import { arrange, deepestFor, depthOf, opennessOf, type Land } from './ground';
+import { LAYERS } from './ground';
+import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Room } from './layout';
 import { heightOf, SPECIES } from './mushrooms';
 import { timeInBytes, timeInName, timeOfShot } from './shot';
 import { clock, countdown, digitsFrom, EXTRA, left, parseDigits, popAt, spoken } from './time';
@@ -251,19 +252,16 @@ describe('帶出去', () => {
 });
 
 describe('深度就是時間', () => {
-  const land: Land = { width: 390, height: 700, ground: 230, deepest: deepestFor([9000]), floor: 640 };
-
-  test('剩越久越深，地面是 0、最深是 1，最遠的那朵不會掉出畫面', () => {
+  test('剩越久越深，地面是 0、最深是 1', () => {
+    const deepest = deepestFor([9000]);
     let last = -1;
-    for (let s = 0; s <= land.deepest; s += 37) {
-      const d = depthOf(s, land.deepest);
+    for (let s = 0; s <= deepest; s += 37) {
+      const d = depthOf(s, deepest);
       expect(d).toBeGreaterThan(last);
       last = d;
     }
-    expect(depthOf(0, 9000)).toBe(0);
     expect(depthOf(-20, 9000)).toBe(0);
-    expect(depthOf(land.deepest, land.deepest)).toBeCloseTo(1);
-    for (const far of [0, 60, 3600, 40_000, 360_000]) expect(depthOf(far, deepestFor([far]))).toBeLessThan(1);
+    expect(depthOf(deepest, deepest)).toBeCloseTo(1);
   });
 
   test('越靠近地面長得越大', () => {
@@ -272,38 +270,159 @@ describe('深度就是時間', () => {
     expect(opennessOf(7200)).toBe(0);
   });
 
-  test('先後順序看得出來：同一欄裡先冒的一定在上面，而且字不會疊到', () => {
-    const slots = Array.from({ length: 12 }, (_, id) => ({ id, left: 600 + ((id * 977) % 12) * 40 }));
-    const spots = arrange(slots, land, 2, 54);
-    for (const a of slots) {
-      for (const b of slots) {
-        const [pa, pb] = [spots.get(a.id)!, spots.get(b.id)!];
-        if (a.id !== b.id && pa.column === pb.column) {
-          expect(Math.abs(pa.y - pb.y)).toBeGreaterThanOrEqual(54);
-          expect(pa.y < pb.y).toBe(a.left < b.left);
-        }
-      }
-    }
-  });
-
-  test('擠得下就不會有誰掉到畫面外面，真的擠不下也不會鑽出地面', () => {
-    const slots = Array.from({ length: 12 }, (_, id) => ({ id, left: 8000 + id * 60 }));
-    for (const { y } of arrange(slots, land, 2, 54).values()) expect(y).toBeLessThanOrEqual(land.floor);
-    for (const { y } of arrange(slots, { ...land, floor: 320 }, 2, 54).values()) expect(y).toBeGreaterThanOrEqual(land.ground);
-  });
-
-  test('新來的不會把別人擠走，已經分好欄的不換欄', () => {
-    const before = arrange([{ id: 1, left: 1500 }], land, 2, 54);
-    const after = arrange([{ id: 1, left: 1500, column: before.get(1)!.column }, { id: 2, left: 1400 }], land, 2, 54);
-    expect(after.get(1)).toEqual(before.get(1));
-    expect(after.get(2)!.column).not.toBe(after.get(1)!.column);
-  });
-
   test('十二種菇都有名字和高度', () => {
     expect(new Set(SPECIES.map((s) => s.name)).size).toBe(BEDS);
     SPECIES.forEach((_, k) => {
       expect(heightOf(k, 1)).toBeGreaterThan(70);
       expect(heightOf(k, 0)).toBeLessThan(heightOf(k, 1));
     });
+  });
+});
+
+describe('誰站在哪裡', () => {
+  const screens: Record<string, Partial<Room>> = {
+    手機: { width: 390, height: 792, covered: 64 },
+    手機開鍵盤: { width: 390, height: 792, covered: 390 },
+    手機開鍵盤還有地名: { width: 390, height: 792, covered: 436 },
+    小手機: { width: 320, height: 516, covered: 64 },
+    橫著拿: { width: 504, height: 338, covered: 0 },
+    平板: { width: 768, height: 972, covered: 64 },
+    桌機: { width: 895, height: 748, covered: 0, wide: true },
+    桌機有提示: { width: 895, height: 748, covered: 65, wide: true },
+    大螢幕: { width: 1500, height: 1028, covered: 0, wide: true },
+  };
+  const room = (screen: string, more: Partial<Room> = {}): Room => ({
+    width: 0, height: 0, covered: 0, wide: false, stars: [], columns: new Map(),
+    words: screens[screen].wide ? { right: 600, bottom: 250 } : { right: 230, bottom: 140 },
+    ...screens[screen], ...more,
+  });
+  const guests = (...lefts: number[]): Guest[] => lefts.map((left, id) => ({ id, kind: (id * 5) % 12, left }));
+
+  interface Box { id: number; what: string; x0: number; x1: number; y0: number; y1: number }
+  /** 每朵的身體，和寫著名字、時間的字，實際佔到哪裡（名字當成四個字） */
+  const boxes = (all: Guest[], plan: Plan, wide: boolean): Box[] =>
+    all.flatMap(({ id, left: s }) => {
+      const p = plan.spots.get(id)!;
+      if (p.zone === 'below') return [];
+      const top = p.zone === 'stand' ? p.y - p.tall : p.y - p.tall / 2;
+      const body = { id, what: '菇', x0: p.x - p.half * 0.94, x1: p.x + p.half * 0.94, y0: top + 2, y1: top + p.tall - 2 };
+      const digits = [...countdown(s)].reduce((sum, c) => sum + (c === ':' ? 0.277 : 0.6), 0);
+      const lead = id === all.filter((g) => g.left > 0).sort((a, b) => a.left - b.left)[0]?.id && s < 3600;
+      const size = lead ? plan.type.lead : plan.type.num;
+      if (p.label === 'side') return [body, { id, what: '字', x0: p.text, x1: p.text + Math.max(digits * size, Math.min(p.room, plan.type.name * 4)), y0: p.y - size / 2 - plan.type.name * 1.2, y1: p.y + size * 0.4 }];
+      if (p.label === 'under') return [body, { id, what: '字', x0: p.x - p.room / 2, x1: p.x + p.room / 2, y0: top + p.tall + 2, y1: top + p.tall + (wide ? 44 : 38) }];
+      return [body];
+    });
+  const hits = (list: Box[]) =>
+    list.flatMap((a, i) => list.slice(i + 1).filter((b) => a.id !== b.id && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1).map((b) => `${a.id}${a.what}×${b.id}${b.what}`));
+
+  /** 固定的亂數，錯了重跑得出來 */
+  const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const crowd = (seed: number, n: number): Guest[] => {
+    const roll = dice(seed + 1);
+    return guests(...Array.from({ length: n }, () => Math.round([90, 900, 4000, 30_000][Math.floor(roll() * 4)] * roll()) + 61));
+  };
+
+  test('剛好剩 5、15、30 分、1、3、10 小時，就落在那條線上', () => {
+    for (const screen of Object.keys(screens)) {
+      LAYERS.forEach(({ at: s }, i) => {
+        for (const others of [[], [700], [400, 2000, 9000]]) {
+          const plan = layout(guests(s, ...others), room(screen));
+          const spot = plan.spots.get(0)!;
+          if (spot.zone === 'soil') expect(Math.abs(spot.y - plan.lines[i]), `${screen} ${LAYERS[i].label}`).toBeLessThan(0.5);
+        }
+      });
+    }
+  });
+
+  test('再擠也一樣：每朵都在它該在的兩條線中間，越早冒的越高，跨欄也是', () => {
+    const wrong: string[] = [];
+    for (const screen of Object.keys(screens)) {
+      for (let seed = 0; seed < 48; seed++) {
+        const all = crowd(seed, 2 + (seed % 11));
+        const plan = layout(all, room(screen));
+        const seen = all.filter((g) => plan.spots.get(g.id)!.zone === 'soil').sort((a, b) => a.left - b.left);
+        if (plan.lines.some((y, i) => i && y <= plan.lines[i - 1])) wrong.push(`${screen} #${seed} 線的順序反了`);
+        seen.forEach((g, i) => {
+          const { y } = plan.spots.get(g.id)!;
+          LAYERS.forEach(({ at: s }, k) => {
+            // 同一秒的兩朵不可能疊在一起，後面那朵會低一點，不算
+            if (seen.some((o) => o !== g && o.left === g.left)) return;
+            if (g.left < s ? y > plan.lines[k] + 0.5 : y < plan.lines[k] - 0.5) wrong.push(`${screen} #${seed} ${g.left} 秒的在 ${LAYERS[k].label} 的另一邊`);
+          });
+          if (i && g.left > seen[i - 1].left && y <= plan.spots.get(seen[i - 1].id)!.y) wrong.push(`${screen} #${seed} ${g.left} 秒的比先冒的還高`);
+        });
+        // 最上面那朵就是下一朵，連頭頂都是
+        const head = (g: Guest) => plan.spots.get(g.id)!.y - plan.spots.get(g.id)!.tall / 2;
+        if (seen.some((g) => head(g) < head(seen[0]) - 4)) wrong.push(`${screen} #${seed} 下一朵的頭不是最高的`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test('菇和字都不互疊，也不超出畫面', () => {
+    const wrong: string[] = [];
+    for (const screen of Object.keys(screens)) {
+      for (let seed = 0; seed < 48; seed++) {
+        const all = crowd(seed, 1 + (seed % 12));
+        const r = room(screen);
+        const plan = layout(all, r);
+        const list = boxes(all, plan, r.wide);
+        for (const hit of hits(list)) wrong.push(`${screen} #${seed} ${hit}：${all.map((g) => g.left)}`);
+        for (const b of list) if (b.y1 > plan.limit + 1 || b.y0 < plan.ground || b.x1 > r.width) wrong.push(`${screen} #${seed} ${b.id}${b.what}超出去`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test('手機和桌機 12 朵都放得下；開著鍵盤放不下的有報數', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const all = crowd(seed, 12);
+      for (const screen of ['手機', '平板', '桌機', '大螢幕']) expect(layout(all, room(screen)).below, screen).toBe(0);
+      const plan = layout(all, room('手機開鍵盤'));
+      expect(plan.below).toBe(all.filter((g) => plan.spots.get(g.id)!.zone === 'below').length);
+      expect(12 - plan.below).toBeGreaterThanOrEqual(4);
+      // 留在畫面上的一定是最快冒的
+      const shown = all.filter((g) => plan.spots.get(g.id)!.zone === 'soil').map((g) => g.left);
+      const hidden = all.filter((g) => plan.spots.get(g.id)!.zone === 'below').map((g) => g.left);
+      expect(Math.max(...shown)).toBeLessThanOrEqual(Math.min(...hidden));
+    }
+  });
+
+  test('一朵剛冒、一朵在頂、一朵還在等：從頭到尾三朵的名字都看得到', () => {
+    const wrong: string[] = [];
+    for (const screen of ['手機', '小手機', '橫著拿', '桌機', '大螢幕']) {
+      for (const gaps of [[25, 25], [8, 30], [2, 2], [3, 40], [0, 0], [7, 7]]) {
+        for (let t = -70; t < 60; t += 1) {
+          const all = guests(-t, gaps[0] - t, gaps[0] + gaps[1] - t);
+          const out = all.filter((g) => g.left <= 0).reverse();
+          const stars = out.filter((g) => g.left > -6).map((g) => g.id);
+          const r = room(screen, { stars });
+          const plan = layout(all, r);
+          for (const hit of hits(boxes(all, plan, r.wide))) wrong.push(`${screen} 差 ${gaps} 秒，t=${t}：${hit}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test('站在地上的不會頂到天空的字', () => {
+    for (const screen of Object.keys(screens)) {
+      const all = guests(-1000, -700, -100, 4951, 5000);
+      const plan = layout(all, room(screen));
+      for (const g of all.slice(0, 3)) {
+        const spot = plan.spots.get(g.id)!;
+        expect(spot.tall, screen).toBeLessThan(plan.row);
+        expect(spot.x - spot.half).toBeGreaterThan(0);
+        expect(spot.x + spot.half).toBeLessThan(screens[screen].width!);
+      }
+    }
+  });
+
+  test('沒必要就不換欄：新來的不會把別人擠走', () => {
+    const columns = new Map([[0, 0], [1, 1]]);
+    const plan = layout([{ id: 0, kind: 0, left: 1500 }, { id: 1, kind: 3, left: 3000 }, { id: 2, kind: 5, left: 1400 }], room('手機', { columns }));
+    expect(plan.spots.get(0)!.column).toBe(0);
+    expect(plan.spots.get(1)!.column).toBe(1);
   });
 });

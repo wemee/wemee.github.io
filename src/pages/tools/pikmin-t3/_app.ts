@@ -2,13 +2,13 @@ import { createIntake, say } from '@/components/tools/shared';
 import { clamp, debug, keepAwake, mountMuteButton, read, reducedMotion, share, sound, write } from '@/lib/kit';
 import { BEDS, freeBed, freeKind, KEY, LINGER, readBeds, writeBeds, type Bed } from '@/lib/pikmin/beds';
 import { calendar, fromHash, popsOf, toHash, toText, type Pop } from '@/lib/pikmin/carry';
-import { depthOf } from '@/lib/pikmin/ground';
+import { depthOf, type Guest } from '@/lib/pikmin/layout';
 import { drawMushroom, heightOf, SPECIES } from '@/lib/pikmin/mushrooms';
 import { timeOfShot } from '@/lib/pikmin/shot';
 import { clock, countdown, digitsFrom, EXTRA, HOT, left, MAX_DIGITS, parseDigits, popAt, spoken } from '@/lib/pikmin/time';
 import * as noises from './_noises';
 import { keepOffline, notify, rest } from './_awake';
-import { createStage, type Item, type Placed } from './_stage';
+import { createStage, type Placed, type StageOptions } from './_stage';
 
 declare global {
   interface Window {
@@ -22,8 +22,11 @@ const world = $('.pk-world');
 const pad = $('.pk-pad');
 const entry = $('.pk-entry');
 const detail = $('.pk-detail');
+const tidy = $('.pk-tidy');
 const shotBox = $('.pk-shot');
 const labels = $('.pk-labels');
+const dock = $('.pk-dock');
+const toastBox = $('.pk-toast');
 /** 左右兩欄：桌機，或手機橫著拿。條件和 _pikmin.css 一樣 */
 const wideScreen = matchMedia('(min-width: 860px), (min-width: 620px) and (max-height: 480px)');
 const lowScreen = matchMedia('(min-width: 620px) and (max-height: 480px)');
@@ -43,6 +46,8 @@ const save = () => {
 const prefs = read<{ hinted?: boolean; pan?: number }>('wemee:pikmin', {}, (v) => !!v && typeof v === 'object');
 const savePrefs = () => write('wemee:pikmin', prefs);
 
+/** 冒多久了。地方小，滿一分鐘就不寫秒 */
+const ago = (seconds: number) => (seconds < 60 ? `${spoken(seconds)}前` : `${Math.floor(seconds / 60)} 分前`);
 const nameOf = (bed: Bed) => bed.title.trim() || SPECIES[bed.kind].name;
 const planted = () => beds.some((b) => b.at !== null);
 
@@ -54,6 +59,8 @@ let seenAt = 0;
 let picked: number | null = null;
 /** 「重新對時」：下一次種下去要種回哪個坑 */
 let into: number | null = null;
+/** 剛種完（或剛打斷示範）的那一下，「種下」還沒變成「剛打掉」，連點不算數 */
+let settleUntil = 0;
 let shots: { file: File; at: number | null; url: string }[] = [];
 let shotCount = 0;
 /** 每朵提醒過了沒：1 是最後一分鐘，2 是冒了 */
@@ -87,7 +94,7 @@ const demoLeft = (t: number): number => {
 };
 const demoKind = () => [0, 7, 4, 5, 10, 8][demo!.round % 6];
 
-function demoItems(): Item[] {
+function demoItems(): Guest[] {
   if (!demo) return [];
   const t = (performance.now() - demo.started) / 1000;
   if (t > SCRIPT.end + 0.8) {
@@ -118,6 +125,7 @@ const startDemo = () => {
 const stopDemo = () => {
   if (!demo) return;
   demo = null;
+  settle();
   paintEntry();
   paintSky();
 };
@@ -131,8 +139,8 @@ function press(key: string) {
 
 // ── 土 ──
 
-let live: Item[] = [];
-const items = (): Item[] => {
+let live: Guest[] = [];
+const items = (): Guest[] => {
   if (demo) return (live = demoItems());
   const t = now();
   live = beds
@@ -141,12 +149,18 @@ const items = (): Item[] => {
   return live;
 };
 
-/** 天空現在該講誰：剛冒的那朵先講一分半，除非後面沒有別朵 */
-const starId = (): number | null => {
-  const out = live.filter((i) => i.left <= 0).sort((a, b) => b.left - a.left)[0];
-  if (!out) return null;
+/** 每朵冒出來，天空至少喊它這麼多秒，再換下一朵倒數 */
+const HOLD = 6;
+/** 天空現在在喊誰「冒出來了」，剛冒的在前面。空的就是在倒數下一朵 */
+const starIds = (): number[] => {
+  const out = live.filter((i) => i.left <= 0).sort((a, b) => b.left - a.left);
+  if (!out.length) return [];
+  const fresh = out.filter((i) => i.left > -HOLD);
+  if (fresh.length) return fresh.map((i) => i.id);
   const next = live.find((i) => i.left > 0);
-  return !next || (out.left > -90 && next.left > HOT) ? out.id : null;
+  // 後面不急就多喊一下；只剩兩三秒就別閃一下倒數，直接等它冒
+  const stay = !next || (out[0].left > -90 && next.left > HOT) || (out[0].left > -HOLD - 3 && next.left < 3);
+  return stay ? [out[0].id] : [];
 };
 
 const stage = createStage(world, {
@@ -155,18 +169,24 @@ const stage = createStage(world, {
     check();
     paintSky();
     paintLeft();
-    const covered = wideScreen.matches ? 0 : root.classList.contains('is-open') ? pad.offsetHeight : $('.pk-dock').offsetHeight;
-    roof = world.clientHeight - covered;
+    const stars = starIds();
+    const covered =
+      !wideScreen.matches && root.classList.contains('is-open')
+        ? pad.offsetHeight + (toastBox.hidden ? 0 : toastBox.offsetHeight + 5)
+        : world.clientHeight - dock.offsetTop;
+    roof = world.clientHeight - (wideScreen.matches ? 0 : covered);
     root.classList.toggle('is-tight', roof < stage.land.ground);
+    root.classList.toggle('is-crowded', !wideScreen.matches && covered > 200 && !stars.length && (stage.plan?.row ?? 0) > 0);
     return {
       items: list,
       wide: wideScreen.matches && !lowScreen.matches,
       covered,
-      star: starId(),
+      stars,
+      words: { right: Math.max(big.offsetLeft + big.offsetWidth, when.offsetLeft + when.offsetWidth), bottom: (also.hidden ? when : also).offsetTop + (also.hidden ? when : also).offsetHeight },
       rule: !!demo || list.length === 0,
     };
   },
-  place: placeLabels,
+  place: (placed, plan) => placeLabels(placed, plan),
   onLand: (depth, seconds) => noises.burrow(depth, seconds),
   onBurst: (id) => (noises.pop(id < BEDS), buzz([220, 90, 220, 90, 500])),
 });
@@ -179,11 +199,19 @@ const buzz = (pattern: number[]) => {
 // ── 菇旁邊的字，也是按鈕 ──
 
 const labelOf = new Map<number, { el: HTMLButtonElement; name: HTMLElement; left: HTMLElement; at: string }>();
+const below = $('.pk-below');
 const setText = (el: HTMLElement, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 
-function placeLabels(placed: Placed[]) {
+const placeLabels: StageOptions['place'] = (placed, plan) => {
+  labels.style.setProperty('--name', `${plan.type.name}px`);
+  labels.style.setProperty('--num', `${plan.type.num}px`);
+  labels.style.setProperty('--lead', `${plan.type.lead}px`);
+  below.hidden = !plan.below || !!demo;
+  setText(below, `下面還有 ${plan.below} 朵`);
+  below.style.top = `${plan.limit - 22}px`;
+
   const seen = new Set<number>();
   const nextId = live.find((i) => i.left > 0)?.id;
   for (const p of placed) {
@@ -208,24 +236,28 @@ function placeLabels(placed: Placed[]) {
     }
     const bed = beds[p.id];
     setText(label.name, p.id < BEDS ? nameOf(bed) : SPECIES[item.kind].name);
-    setText(label.left, p.out ? (p.id < BEDS ? `${spoken(-item.left)}前` : '') : countdown(item.left));
+    setText(label.left, p.out ? (p.id < BEDS ? ago(-item.left) : '') : countdown(item.left));
+    const under = p.label !== 'side';
     label.el.classList.toggle('is-out', p.out);
+    label.el.classList.toggle('is-under', under);
     label.el.classList.toggle('is-quiet', p.quiet);
+    label.el.classList.toggle('is-below', p.below);
     label.el.classList.toggle('is-next', p.id === nextId);
-    label.el.classList.toggle('is-picked', p.id === picked);
-    const pad = p.size * 0.5 + p.size * 0.12 + 8;
-    const w = p.size * 1.25;
-    const at = p.out
-      ? `translate(${Math.round(p.x - w / 2)}px, ${Math.round(p.top)}px)|${Math.round(w)}px|${Math.round(p.height + 46)}px`
-      : `translate(${(p.x - p.size * 0.5).toFixed(1)}px, ${(p.top + p.height / 2 - 26).toFixed(1)}px)|${Math.round(pad + p.size * 0.35)}px|${Math.round(p.room)}px`;
+    // 一小時以上多兩個字，照大的寫會撞到隔壁
+    label.el.classList.toggle('is-long', item.left >= 3600);
+    label.el.classList.toggle('is-picked', p.id === picked || p.id === into);
+    const box = under
+      ? [p.x - p.room / 2, p.top, p.room, p.height + (wideScreen.matches ? 50 : 44)]
+      : [p.x - p.size * 0.5, p.middle - plan.type.name * 1.3 - (p.id === nextId ? plan.type.lead : plan.type.num) / 2, p.text + p.size * 0.5 + p.room, 0];
+    const at = [...box, under ? 0 : p.text + p.size * 0.5].map((n) => n.toFixed(1)).join('|');
     if (at !== label.at) {
       label.at = at;
-      const [move, a, b] = at.split('|');
-      label.el.style.transform = move;
-      label.el.style.width = p.out ? a : '';
-      label.el.style.height = p.out ? b : '';
-      label.el.style.setProperty('--pad', a);
-      label.el.style.setProperty('--room', p.out ? 'none' : b);
+      const [x, y, w, h, inset] = at.split('|');
+      label.el.style.transform = `translate(${x}px, ${y}px)`;
+      label.el.style.width = under ? `${w}px` : '';
+      label.el.style.maxWidth = `${w}px`;
+      label.el.style.height = under ? `${h}px` : '';
+      label.el.style.paddingLeft = `${inset}px`;
     }
   }
   for (const [id, label] of labelOf) {
@@ -233,7 +265,7 @@ function placeLabels(placed: Placed[]) {
     label.el.parentElement!.remove();
     labelOf.delete(id);
   }
-}
+};
 
 /** 埋著的：點了看細節。冒出來的：往上拔，或點一下 */
 function wire(el: HTMLButtonElement, id: number) {
@@ -301,6 +333,8 @@ function restore(id: number, bed: Bed) {
 const headline = $('.pk-headline');
 const big = $('.pk-digits');
 const when = $('.pk-when');
+/** 天空在喊「冒出來了」，可是下一朵也快了 */
+const also = $('.pk-also');
 const skyName = $('.pk-name span');
 const demoTag = $('.pk-name b');
 let digitFor = '';
@@ -308,17 +342,19 @@ let digitFor = '';
 let roof = 999;
 
 function paintSky() {
-  const star = starId();
+  const stars = starIds();
+  const star = stars.length > 0;
   const next = live.find((i) => i.left > 0);
   // 示範還沒種下去之前，天空先問問題
-  const showing = star !== null ? live.find((i) => i.id === star)! : demo && !demo.planted ? undefined : next;
+  const showing = star ? live.find((i) => i.id === stars[0])! : demo && !demo.planted ? undefined : next;
   const typing = !demo && !showing && digits !== '';
-  const mood = star !== null ? 'out' : showing && showing.left < HOT ? 'hot' : 'calm';
+  const mood = star ? 'out' : showing && showing.left < HOT ? 'hot' : 'calm';
   if (world.dataset.sky !== mood) world.dataset.sky = mood;
   demoTag.hidden = !demo || !showing;
   headline.hidden = !!showing || typing;
   big.hidden = !showing && !typing;
-  big.classList.toggle('is-word', star !== null);
+  big.classList.toggle('is-word', star);
+  also.hidden = !star || !next || next.left > HOT;
 
   if (typing) {
     setText(skyName, '');
@@ -334,10 +370,11 @@ function paintSky() {
   }
   const isDemo = showing.id >= BEDS;
   const name = isDemo ? SPECIES[showing.kind].name : nameOf(beds[showing.id]);
-  setText(skyName, name);
-  if (star !== null) {
+  setText(skyName, isDemo ? name : star ? stars.map((id) => nameOf(beds[id])).join('、') : name);
+  if (star) {
     setText(big, '冒出來了');
-    setText(when, isDemo ? '衝啊。' : -showing.left < 60 ? '快去。往上拔就收走' : `${spoken(-showing.left)}前冒的。往上拔就收走`);
+    if (next && next.id < BEDS) setText(also, `${nameOf(beds[next.id])}再 ${Math.ceil(next.left)} 秒`);
+    setText(when, isDemo ? '衝啊。' : -showing.left < 60 ? '快去。往上拔就收走' : `${ago(-showing.left)}冒的。往上拔就收走`);
     return;
   }
   const text = countdown(showing.left);
@@ -349,14 +386,15 @@ function paintSky() {
 /** 字盡量大：佔滿寬度，但不高過天空。只看有幾位數，跳秒時大小才不會變 */
 function fit(pattern: string) {
   const width = world.clientWidth;
-  const ground = Math.round(stage?.land.ground || 232);
+  const ground = Math.round((stage?.land.ground || 232) - (stage?.land.row ?? 0));
   const tight = roof < ground;
-  const key = `${pattern}|${width}|${tight ? roof : ground}`;
+  const crowded = root.classList.contains('is-crowded');
+  const key = `${pattern}|${width}|${tight ? roof : ground}|${crowded}`;
   if (key === digitFor) return;
   digitFor = key;
   const em = [...pattern].reduce((sum, c) => sum + (c === ':' ? 0.277 : 0.6), 0);
-  // 扣掉名字那行，和下面寫幾點冒的那行（橫著拿的時候那行在右邊）
-  const [tall, wide] = lowScreen.matches ? [ground - 74, width - 164] : wideScreen.matches ? [ground - 158, width - 80] : [tight ? roof - 76 : ground - 116, width - 28];
+  // 扣掉名字那行，和下面寫幾點冒的那行（橫著拿的時候那行在右邊；手機開著鍵盤又有人站著，那行就不寫）
+  const [tall, wide] = lowScreen.matches ? [ground - 74, width - 164] : wideScreen.matches ? [ground - 158, width - 80] : [tight ? roof - 76 : ground - (crowded ? 74 : 116), width - 28];
   big.style.setProperty('--digit', `${Math.floor(Math.min(wide / em, tall / 0.72))}px`);
 }
 
@@ -364,6 +402,7 @@ function fit(pattern: string) {
 
 const readBox = $('.pk-read', entry);
 const sumBox = $('.pk-sum', entry);
+const askBox = $('.pk-ask p', entry);
 const plantKey = $('.pk-plant');
 const places = $('.pk-places');
 
@@ -383,7 +422,9 @@ function paintEntry() {
   readBox.innerHTML = typedHtml(typed);
   root.classList.toggle('has-digits', typed !== '');
   plantKey.classList.toggle('is-ready', typed !== '');
-  setText(plantKey, typed ? '種下' : '剛打掉');
+  setText(plantKey, typed || performance.now() < settleUntil ? '種下' : '剛打掉');
+  root.classList.toggle('is-retime', into !== null);
+  setText(askBox, into === null ? '遊戲裡寫還剩' : `重新對「${nameOf(beds[into])}」`);
   places.classList.toggle('is-ready', typed !== '');
   paintSum();
 }
@@ -393,9 +434,9 @@ function paintSum() {
     sumBox.innerHTML = demo.typed > 0 ? '＋5 分鐘，算好幾點冒' : '照抄遊戲上的數字';
     return;
   }
-  sumBox.classList.remove('is-warning');
+  const was = into === null ? null : beds[into].at;
   if (!digits) {
-    setText(sumBox, into !== null ? `重新對「${nameOf(beds[into])}」的時間` : shots.length ? '照著截圖打' : '照抄遊戲上的數字');
+    setText(sumBox, was !== null ? `原本 ${clock(was, now())} 冒。照抄遊戲現在的數字` : shots.length ? '照著截圖打' : '照抄遊戲上的數字');
     return;
   }
   const remaining = parseDigits(digits);
@@ -404,7 +445,7 @@ function paintSum() {
   sumBox.innerHTML = '';
   const mark = document.createElement('mark');
   mark.textContent = `${clock(at, now())} 冒`;
-  sumBox.append(still > 0 ? `遊戲現在剩 ${still < HOT ? `${still} 秒` : countdown(still)}，` : '已經打完了，', mark);
+  sumBox.append(was !== null ? `原本 ${clock(was, now())}，改成 ` : still > 0 ? `遊戲現在剩 ${still < HOT ? `${still} 秒` : countdown(still)}，` : '已經打完了，', mark);
 }
 
 function type(char: string) {
@@ -419,11 +460,20 @@ function erase() {
   paintEntry();
 }
 
+function settle() {
+  settleUntil = performance.now() + 700;
+  setTimeout(paintEntry, 720);
+}
+
 /** bed 不給就找一個空的坑 */
 function plant(bed?: number) {
-  const target = bed ?? into ?? freeBed(beds);
+  // 連點兩下的第二下：第一下已經種好了，不要再多一朵 5 分鐘的
+  if (!digits && performance.now() < settleUntil) return;
+  const again = into;
+  const target = bed ?? again ?? freeBed(beds);
   if (target < 0) {
-    toast('12 個地方都記滿了。點上面的舊地方種進去，或先挖掉一朵');
+    if (idle().length) toast('12 個地方都記滿了。點地名種進去，或刪掉用不到的', '整理地名', openTidy);
+    else toast('12 朵都還在土裡。點一朵，把它挖掉才有位子');
     return;
   }
   const at = digits ? popAt(parseDigits(digits), seenAt) : popAt(0, shots[0]?.at ?? now());
@@ -439,26 +489,107 @@ function plant(bed?: number) {
   save();
   noises.drop();
   if (wasFree && at > now()) stage.dropIn(target);
+  const quick = !digits && !shots.length;
   digits = '';
   into = null;
+  hideToast();
+  settle();
   say(`${nameOf(beds[target])}，${clock(at, now())} 冒出來`);
   nextShot();
   paintEntry();
   paintPlaces();
   if (!shots.length) close();
-  if (before.at === null && !before.title.trim() && !shots.length) hintOnce();
+  if (again !== null && !wasFree) toast(`${nameOf(before)}改成 ${clock(at, now())} 冒`, '改回去', () => restore(target, before));
+  else if (quick) toast(`${nameOf(beds[target])}種好了，從現在算 5 分鐘`, '不種了', () => uproot(target, before));
+  else if (wasFree && !before.title.trim() && !shots.length) hintOnce();
 }
 
+/** 種錯了：地點和菇都變回原本的樣子 */
+function uproot(id: number, before: Bed) {
+  beds[id] = before;
+  told.delete(id);
+  save();
+  if (picked === id) closeDetail();
+  paintPlaces();
+}
+
+/** 記著名字、現在沒種的坑 */
+const idle = () => beds.map((b, i) => ({ b, i })).filter(({ b }) => b.at === null && b.title.trim());
+
 function paintPlaces() {
-  const free = beds.map((b, i) => ({ b, i })).filter(({ b }) => b.at === null && b.title.trim());
+  const free = idle();
   places.hidden = !free.length || into !== null;
-  places.replaceChildren(
+  $('.pk-chips').replaceChildren(
     ...free.map(({ b, i }) => {
       const el = document.createElement('button');
       el.type = 'button';
       el.textContent = b.title.trim();
       el.addEventListener('click', () => plant(i));
       return el;
+    }),
+  );
+}
+
+// ── 整理地名：改字、刪掉 ──
+
+const tidyList = $('ul', tidy);
+$('.pk-tidy-key').addEventListener('click', openTidy);
+
+function openTidy() {
+  picked = null;
+  entry.hidden = detail.hidden = true;
+  tidy.hidden = false;
+  paintTidy();
+  open();
+}
+
+function closeTidy() {
+  tidy.hidden = true;
+  entry.hidden = false;
+  paintPlaces();
+  paintEntry();
+}
+
+function paintTidy() {
+  const free = idle();
+  if (!free.length) return closeTidy();
+  tidyList.replaceChildren(
+    ...free.map(({ b, i }) => {
+      const row = document.createElement('li');
+      const input = document.createElement('input');
+      const gone = document.createElement('button');
+      input.type = 'text';
+      input.maxLength = 20;
+      input.autocomplete = 'off';
+      input.enterKeyHint = 'done';
+      input.value = b.title;
+      input.setAttribute('aria-label', '改地名');
+      input.addEventListener('input', () => {
+        // 清空不等於刪掉：還沒打新的之前，先留著舊的
+        if (!input.value.trim()) return;
+        beds[i].title = input.value;
+        gone.setAttribute('aria-label', `刪掉${input.value}`);
+        save();
+      });
+      input.addEventListener('blur', () => (input.value = beds[i].title));
+      input.addEventListener('keydown', (event) => event.key === 'Enter' && !event.isComposing && input.blur());
+      gone.type = 'button';
+      gone.textContent = '刪掉';
+      gone.setAttribute('aria-label', `刪掉${b.title.trim()}`);
+      gone.addEventListener('click', () => {
+        const before = { ...beds[i] };
+        beds[i].title = '';
+        save();
+        noises.erase();
+        paintTidy();
+        toast(`「${before.title.trim()}」刪掉了，空出一個位子`, '放回去', () => {
+          beds[i] = before;
+          save();
+          tidy.hidden ? paintPlaces() : paintTidy();
+        });
+      });
+      row.append(input, gone);
+      return row;
     }),
   );
 }
@@ -482,7 +613,7 @@ function close() {
 
 function showEntry() {
   picked = null;
-  detail.hidden = true;
+  detail.hidden = tidy.hidden = true;
   entry.hidden = false;
   paintPlaces();
   paintEntry();
@@ -519,11 +650,13 @@ SPECIES.forEach((s, kind) => {
 
 function pick(id: number) {
   picked = id;
+  into = null;
   title.value = beds[id].title;
-  entry.hidden = true;
+  entry.hidden = tidy.hidden = true;
   detail.hidden = false;
   dropShots();
   digits = '';
+  paintEntry();
   paintDetail();
   open();
   // 不用 scrollIntoView：它會連整頁一起捲
@@ -693,19 +826,19 @@ function everySecond() {
   if (picked !== null) paintDetail();
   if (digits) paintSum();
   const base = '搶菇計時器';
-  document.title = demo || !live.length ? pageTitle : next ? `${countdown(next.left)} ${nameOf(beds[next.id])}｜${base}` : `冒出來了！｜${base}`;
+  const stars = demo ? [] : starIds();
+  document.title = demo || !live.length ? pageTitle : stars.length ? `${nameOf(beds[stars[0]])}冒出來了！｜${base}` : next ? `${countdown(next.left)} ${nameOf(beds[next.id])}｜${base}` : base;
 }
 const pageTitle = document.title;
 rest(everySecond);
 
 // ── 一句話和復原 ──
 
-const toastBox = $('.pk-toast');
 let toastTimer = 0;
 let undo: (() => void) | undefined;
 /** 手機的鍵盤會蓋住按鈕那一排，開著的時候改貼在鍵盤上面 */
 function seatToast() {
-  const seat = root.classList.contains('is-open') && !wideScreen.matches ? pad : $('.pk-dock');
+  const seat = root.classList.contains('is-open') && !wideScreen.matches ? pad : dock;
   if (toastBox.parentElement !== seat) seat.prepend(toastBox);
 }
 function toast(text: string, action = '', run?: () => void) {
@@ -718,11 +851,17 @@ function toast(text: string, action = '', run?: () => void) {
   void toastBox.offsetWidth;
   toastBox.style.animation = '';
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (toastBox.hidden = true), action ? 7000 : 4500);
+  toastTimer = window.setTimeout(hideToast, action ? 7000 : 4500);
+}
+/** 又種了別的就收掉：這時候再按復原，會蓋到剛種的那朵 */
+function hideToast() {
+  undo = undefined;
+  toastBox.hidden = true;
 }
 $('button', toastBox).addEventListener('click', () => {
-  undo?.();
-  toastBox.hidden = true;
+  const run = undo;
+  hideToast();
+  run?.();
 });
 
 const hint = $('.pk-hint');
@@ -838,7 +977,8 @@ world.addEventListener('click', (event) => {
 pad.addEventListener('click', (event) => {
   const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
   if (!key) return;
-  if (key === 'plant') plant();
+  if (key === 'cancel') cancelRetime();
+  else if (key === 'plant') plant();
   else if (key === 'back') (noises.erase(), erase());
   else (noises.key(Number(key)), type(key));
 });
@@ -866,11 +1006,23 @@ document.addEventListener('keydown', (event) => {
     plant();
   } else if (event.key === 'Escape') {
     if (digits) (digits = '', paintEntry());
+    else if (!tidy.hidden) closeTidy();
+    else if (into !== null) cancelRetime();
     else if (picked !== null) closeDetail();
     else close();
   }
 });
 
+/** 不改了：回到剛剛那朵 */
+function cancelRetime() {
+  const id = into;
+  into = null;
+  digits = '';
+  if (id !== null && beds[id].at !== null) pick(id);
+  else showEntry();
+}
+
+$('.pk-close', tidy).addEventListener('click', closeTidy);
 $('.pk-more').addEventListener('click', () => (noises.key(1), showEntry()));
 $('.pk-pick').addEventListener('click', () => intake.pick());
 $('.pk-close', entry).addEventListener('click', () => (digits = '', close()));
@@ -881,6 +1033,8 @@ window.addEventListener('storage', (event) => {
   if (event.key !== KEY) return;
   beds = readBeds(event.newValue, now()).beds;
   if (picked !== null && beds[picked].at === null) closeDetail();
+  if (into !== null && beds[into].at === null) (into = null, paintEntry());
+  if (!tidy.hidden) paintTidy();
   paintPlaces();
 });
 
