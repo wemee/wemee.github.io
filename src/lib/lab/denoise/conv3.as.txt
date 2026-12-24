@@ -1,0 +1,32 @@
+// conv3.ts 裡那串 base64 的原始碼（AssemblyScript）。改了要重編：
+//   cp conv3.as.txt /tmp/conv3.ts && npx -y -p assemblyscript@0.28 asc /tmp/conv3.ts -O3 --noAssert --runtime stub \
+//     --enable simd --initialMemory 8 --outFile /tmp/conv3.wasm && base64 -i /tmp/conv3.wasm
+// 3×3 卷積，四個像素一起算。每張特徵圖四周留了一圈 0，邊長 n 是 4 的倍數。
+export function conv3(x: usize, w: usize, o: usize, cin: i32, cout: i32, n: i32): void {
+  const s: usize = (<usize>n + 2) * 4;
+  const plane: usize = s * (<usize>n + 2);
+  for (let c = 0; c < cout; c++, o += plane) {
+    for (let i = 0; i < cin; i++, w += 36) {
+      const a = v128.load32_splat(w), b = v128.load32_splat(w, 4), d = v128.load32_splat(w, 8);
+      const e = v128.load32_splat(w, 12), f = v128.load32_splat(w, 16), g = v128.load32_splat(w, 20);
+      const h = v128.load32_splat(w, 24), j = v128.load32_splat(w, 28), k = v128.load32_splat(w, 32);
+      const from = x + <usize>i * plane;
+      for (let y: usize = 1; y <= <usize>n; y++) {
+        let q = o + y * s + 4;
+        let p = from + y * s;
+        for (const end = q + <usize>n * 4; q < end; q += 16, p += 16) {
+          let v = f32x4.mul(a, v128.load(p - s));
+          v = f32x4.add(v, f32x4.mul(b, v128.load(p - s + 4)));
+          v = f32x4.add(v, f32x4.mul(d, v128.load(p - s + 8)));
+          v = f32x4.add(v, f32x4.mul(e, v128.load(p)));
+          v = f32x4.add(v, f32x4.mul(f, v128.load(p + 4)));
+          v = f32x4.add(v, f32x4.mul(g, v128.load(p + 8)));
+          v = f32x4.add(v, f32x4.mul(h, v128.load(p + s)));
+          v = f32x4.add(v, f32x4.mul(j, v128.load(p + s + 4)));
+          v = f32x4.add(v, f32x4.mul(k, v128.load(p + s + 8)));
+          v128.store(q, f32x4.add(v, v128.load(q)));
+        }
+      }
+    }
+  }
+}
