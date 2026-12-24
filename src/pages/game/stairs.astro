@@ -17,7 +17,7 @@ const glyphs = [...new Set([...words].filter((c) => /[\u3000-\u9fff\uff00-\uffef
 const fonts = `https://fonts.googleapis.com/css2?family=Iansui&family=Noto+Sans+TC:wght@900&display=swap&text=${encodeURIComponent(glyphs)}`;
 
 const rows = [
-  ['model', '強化學習 AI', '練了 507,904 步'],
+  ['model', '強化學習 AI', '自己練出來的'],
   ['rules', '寫死規則的 AI', '每一步往前想 90 格'],
   ['random', '亂按', '左、右、不動，隨便抽'],
   ['still', '沒有人在按', '站在原地'],
@@ -123,7 +123,7 @@ const rows = [
     </section>
 
     <section class="office" id="ai" data-monitors>
-      <h2>哪一台是練了<span class="nb">五十萬步</span>的 AI？</h2>
+      <h2>哪一台是<span class="nb">真的練過</span>的 AI？</h2>
       <p class="lead">管理室的監視器。四台跑的都是舊版規則：一台是強化學習練出來的，一台照寫死的規則走，一台亂按，一台根本沒人在按。點你覺得是 AI 的那台。</p>
       <div class="wall">
         {[0, 1, 2, 3].map((i) => (
@@ -146,12 +146,12 @@ const rows = [
         ))}
         <p class="axis"><span>0 秒</span><span>5 秒</span><span>10 秒以上</span></p>
         <div class="so">
-          <p>花了 7 分 26 秒練的，走起來跟亂按差不多。它看得到的東西和拿到的獎勵都是我給的，所以這筆帳算我的。</p>
+          <p>練過的那台，走起來跟亂按差不多。它看得到的東西和拿到的獎勵都是我給的，所以這筆帳算我的。</p>
           <p>規則 AI 每一步都先往前想 90 格，不用練，活得最久。</p>
         </div>
       </div>
       <p class="read">
-        怎麼練的、怎麼失敗的：<a href="/blog/stairs-ai-failure/">規則 AI 的失敗實驗</a><a href="/blog/stairs-rl-success/">強化學習的架構與訓練</a>
+        怎麼練的、怎麼失敗的：<a href="/blog/stairs-rl-success/">兩種 AI 都寫在這篇文章裡</a>
       </p>
       <p class="old" data-old hidden>你在舊版的最高分 <b data-old-score></b> 分還在。算法不一樣，換算不成樓層，先幫你收著。</p>
     </section>

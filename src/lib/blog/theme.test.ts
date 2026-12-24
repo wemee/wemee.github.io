@@ -35,10 +35,12 @@ describe('書頁的配色', () => {
     }
   });
 
-  it('41 篇程式碼用到的每一種 Shiki 顏色都換成了書上的墨', async () => {
+  it('文章裡的程式碼用到的每一種 Shiki 顏色都換成了書上的墨', async () => {
     const dir = path.resolve(__dirname, '../../content/blog');
-    const blocks = readdirSync(dir).flatMap((f) => [...readFileSync(path.join(dir, f), 'utf8').matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)].map(([, lang, code]) => ({ lang: lang || 'text', code: code! })));
-    expect(blocks.length).toBeGreaterThan(100);
+    const texts = readdirSync(dir).map((f) => readFileSync(path.join(dir, f), 'utf8'));
+    const blocks = texts.flatMap((t) => [...t.matchAll(/^```(\w*)\n([\s\S]*?)^```/gm)].map(([, lang, code]) => ({ lang: lang || 'text', code: code! })));
+    // 每一段程式碼都有抓到：``` 一開一關，成對
+    expect(blocks.length).toBe(texts.join('\n').match(/^```/gm)!.length / 2);
     const hl = await createHighlighter({ themes: ['github-dark'], langs: [...new Set(blocks.map((b) => b.lang))] });
     const used = new Set<string>();
     for (const { lang, code } of blocks) for (const [, c] of hl.codeToHtml(code, { lang, theme: 'github-dark' }).matchAll(/<span style="color:(#[0-9A-F]{6})/g)) used.add(c!);

@@ -1,7 +1,7 @@
 /**
- * 哪幾篇是同一卷。要新增一卷，只加這裡的一筆；順序就是閱讀順序。
- * numbered: false 是我整理時歸在一起的（作者沒說過是系列），畫面上不寫「第幾篇」，目錄裡也不收成一筆，
- * 但讀完一篇一樣接到同卷的下一篇。
+ * 哪幾篇放在同一卷。要新增一卷，只加這裡的一筆；順序就是閱讀順序，一篇只屬於一卷，不入卷的就不用寫。
+ * numbered: true 是真的要照順序讀的：畫面上寫「第幾篇」，目錄裡收成一筆。
+ * false 是歸在一起、單篇讀也行的：不寫第幾篇，目錄裡各自一行，只有讀完會接到同卷的下一篇。
  */
 export interface Volume {
   id: string;
@@ -14,44 +14,40 @@ export interface Volume {
 
 export const volumes: Volume[] = [
   {
-    id: 'agent', title: '跟 AI Agent 一起寫程式', color: '#f0b400', numbered: true,
-    slugs: [
-      'collaborating-with-ai-1-mindset', 'collaborating-with-ai-2-kickoff', 'collaborating-with-ai-3-guiding',
-      'collaborating-with-ai-4-closing', 'collaborating-with-ai-5-trust', 'collaborating-with-ai-6-tooling',
-      'collaborating-with-ai-7-casestudy',
-    ],
+    id: 'years', title: '二十年', color: '#7fa7a0', numbered: false,
+    slugs: ['ai-evolution-part1-awakening', 'coding-evolution-from-pointers-to-prompts'],
   },
   {
-    id: 'evolution', title: 'AI 演進史', color: '#7fa7a0', numbered: true,
-    slugs: ['ai-evolution-part1-awakening', 'ai-evolution-part2-creation', 'ai-evolution-part3-agency'],
+    id: 'agent', title: '跟 AI Agent 一起寫程式', color: '#f0b400', numbered: false,
+    slugs: ['collaborating-with-ai-3-guiding', 'collaborating-with-ai-5-trust', 'collaborating-with-ai-7-casestudy'],
+  },
+  {
+    id: 'teach', title: '教電腦自己來', color: '#9dba6d', numbered: false,
+    slugs: ['breakout-ai', 'stairs-rl-success', 'snake-rl-evolution-zen', 'mnist-browser-ml'],
+  },
+  {
+    id: 'medium', title: '做中型遊戲學到的事', color: '#a83a26', numbered: false,
+    slugs: ['tower-defense-dev-notes', 'tactics-roguelike-dev-notes', 'warfront-dev-notes-1-design', 'warfront-dev-notes-2-feel'],
+  },
+  {
+    id: 'phaser', title: '用過 Phaser 3', color: '#8fb4c9', numbered: false,
+    slugs: ['phaser-tech-selection', 'phaser-physics-gotcha'],
   },
   {
     id: 'radio', title: 'LoRa 與 Meshtastic', color: '#e07a3f', numbered: true,
     slugs: ['lora-meshtastic-intro', 'meshtastic-broadcast-storm'],
   },
   {
-    id: 'warfront', title: '做一款即時戰略《狼煙》', color: '#a83a26', numbered: true,
-    slugs: ['warfront-dev-notes-1-design', 'warfront-dev-notes-2-feel'],
+    id: 'typing', title: '打字、貼上、存檔', color: '#d9c27e', numbered: false,
+    slugs: ['notepad-contenteditable-clipboard', 'notepad-indexeddb-races', 'todo-localstorage'],
   },
   {
-    id: 'medium', title: '做一款中型遊戲', color: '#8fa86a', numbered: true,
-    slugs: ['tower-defense-dev-notes', 'tactics-roguelike-dev-notes'],
+    id: 'silent', title: '沒有紅字的錯', color: '#b9bfc6', numbered: false,
+    slugs: ['astro-migration', 'qrcode-tabs-paste', 'image-lab-heic-tiff', 'id-photo-cm-dpi'],
   },
   {
-    id: 'notepad', title: '快速記事本開發筆記', color: '#d9c27e', numbered: true,
-    slugs: ['notepad-contenteditable-clipboard', 'notepad-indexeddb-races'],
-  },
-  {
-    id: 'stairs', title: '教 AI 下樓梯', color: '#a593c8', numbered: false,
-    slugs: ['stairs-ai-failure', 'stairs-rl-success'],
-  },
-  {
-    id: 'snake', title: '教 AI 玩貪吃蛇', color: '#9dba6d', numbered: false,
-    slugs: ['snake-rl-architecture', 'snake-rl-evolution-zen'],
-  },
-  {
-    id: 'phaser', title: '開始用 Phaser 3', color: '#8fb4c9', numbered: false,
-    slugs: ['phaser-tech-selection', 'phaser-architecture', 'phaser-physics-gotcha'],
+    id: 'delegate', title: '交給代理人', color: '#a593c8', numbered: false,
+    slugs: ['age-of-delegated-living', 'clawdbot-hype-vs-reality'],
   },
 ];
 

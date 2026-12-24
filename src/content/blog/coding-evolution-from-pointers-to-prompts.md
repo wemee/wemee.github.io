@@ -1,148 +1,131 @@
 ---
-title: "從指標到提示詞：一個老工程師的程式開發滄桑史"
+title: "從指標到提示詞：那些為 Segfault 熬的夜，我寧願拿去發呆"
 pubDate: 2026-01-12
-description: "從 C 語言的指標地獄，到腳本語言的解放，再到 AI 輔助開發的新時代。一個寫了 20 年程式的工程師，回顧那些年我們追過的編譯器錯誤。"
-author: "wemee"
-image: "/images/blog/coding-evolution.webp"
+updatedDate: 2026-12-24
+description: "二十年前，我坐在 CRT 螢幕前找一個找不到的野指標。這次把那種 bug 重新編譯一遍：寫錯的那一行什麼事都沒有，程式死在另一個函式裡。"
+author: "wemee (with AI assistant)"
 tags: ["程式開發", "C語言", "Python", "AI", "Claude Code", "回憶錄"]
 ---
 
 我還記得第一次看到 `Segmentation fault (core dumped)` 時的絕望。
 
-那是二十年前的事了。當時的我，坐在實驗室那台CRT螢幕前，盯著一個找不到的野指標 (Dangling Pointer)，懷疑人生。
+那是二十年前的事了。當時的我，坐在實驗室那台 CRT 螢幕前，盯著一個找不到的野指標（Dangling Pointer），懷疑人生。
 
-如今，我坐在同一個姿勢，只是螢幕換成了 4K，而我正在用自然語言「指揮」AI 幫我寫程式。從 `malloc` 到 `prompt`，這二十年，恍如隔世。
+如今我坐在同一個姿勢，只是螢幕換成了 4K，而我正在用自然語言「指揮」AI 幫我寫程式。
 
-## 石器時代：C 與指標的煉獄
+## 寫錯的那一行，什麼事都沒有
 
-![C 語言指標地獄](/images/blog/coding/c-pointer-hell.webp)
+那種 bug 大概長這樣：
 
 ```c
-char *ptr = (char *)malloc(100 * sizeof(char));
+char *ptr = malloc(100);
 // ... 一百行程式碼後 ...
 free(ptr);
 // ... 又一百行程式碼後 ...
-strcpy(ptr, "Hello");  // 💀 你已經 free 了，兄弟
+strcpy(ptr, "Hello");  // 你已經 free 了，兄弟
 ```
 
-那個年代，寫 C 語言就像是在刀尖上跳舞。
+`free` 之後還往裡面寫，在 C 裡叫[未定義行為](https://en.cppreference.com/w/c/memory/free)：可以當掉，也可以一聲不吭。我編譯起來跑，它正常結束，什麼都沒說。
 
-**指標 (Pointer)** 是 C 的靈魂，也是無數工程師的噩夢。你必須親自管理記憶體：自己 `malloc`，自己 `free`，忘了就是 Memory Leak，多 free 一次就是 Double Free，用錯地址就是 Segfault。
-
-更別提那些令人髮指的**靜態型別**宣告：
+但那塊記憶體已經還回去了，下一個來 `malloc` 的很可能就拿到它。我讓中間多一個人來借：
 
 ```c
-int (*(*callbacks[10])(int, char *))[5];
-// 這是什麼鬼？一個函數指標陣列，每個函數回傳一個指向 int[5] 的指標
-// 我寫完自己都看不懂
+struct node { struct node *next; };
+
+int count(struct node *n) {
+    int total = 0;
+    while (n) {
+        total++;
+        n = n->next;                          // 第 11 行
+    }
+    return total;
+}
+
+int main(void) {
+    char *ptr = malloc(16);                   // 第 17 行
+    free(ptr);                                // 第 18 行
+
+    struct node *list = malloc(sizeof *list); // 拿到同一塊
+    list->next = NULL;
+
+    strcpy(ptr, "Hello");                     // 第 23 行，寫錯的是這裡
+    puts("strcpy ok");
+
+    printf("%d\n", count(list));
+}
 ```
 
-編譯一次要等好幾分鐘。跑起來 crash 了，沒有 stack trace，只有一句冷冰冰的 `core dumped`。
+`strcpy ok` 印出來了，寫錯的那一行平安通過，接著程式才死。我在 Mac 上跑，遺言是一句 `bus error`，跟 Segfault 一樣，都是碰了不該碰的位址。系統留下的當機紀錄，關鍵是這三行：
 
-那時候我們說：「會寫 C 的才是真正的工程師。」
-現在回頭看，那不過是一種**斯德哥爾摩症候群**。
+```
+EXC_BAD_ACCESS (SIGBUS)
+KERN_PROTECTION_FAILURE at 0x0000006f6c6c6548
+count  late.c:11
+```
 
-## 青銅時代：腳本語言的解放
+`count()` 從頭到尾沒碰過 `ptr`。唯一的線索是那個位址：`6f 6c 6c 65 48`，倒過來查 ASCII，是 `Hello`。串列的下一節，被我寫成了一句問候。
 
-![腳本語言的解放](/images/blog/coding/scripting-freedom.webp)
+真的專案裡，寫錯和死掉常常隔著好幾個檔案。core dump 用 `gdb` 打開，`bt` 一打，也只告訴你死在哪，不會說是誰寫壞的。
 
-後來，**Python** 和 **Ruby** 開始流行。
+同一個檔案，編譯時多加一個 `-fsanitize=address`，印出來的東西，去掉位址和函式庫那幾行，重點是這樣：
+
+```
+ERROR: AddressSanitizer: heap-use-after-free
+WRITE of size 6
+    #1 in main late.c:23
+freed by thread T0 here:
+    #1 in main late.c:18
+previously allocated by thread T0 here:
+    #1 in main late.c:17
+```
+
+第 23 行寫的，第 18 行還的，第 17 行借的。這個工具 [2012 年才發表](https://www.usenix.org/conference/atc12/technical-sessions/presentation/serebryany)，我坐在 CRT 前面的時候還沒有它。
+
+那時候我們說：「會寫 C 的才是真正的工程師。」現在回頭看，那不過是一種斯德哥爾摩症候群。
+
+## 三行 Python
 
 第一次用 Python 寫程式時，我整個人是懵的：
 
 ```python
-# 這樣就行了？不用宣告型別？不用編譯？
 numbers = [1, 2, 3, 4, 5]
 doubled = [x * 2 for x in numbers]
 print(doubled)
 ```
 
-沒有指標。沒有 `malloc`。沒有標頭檔。沒有 Makefile。
+這樣就行了？不用宣告型別？不用編譯？
 
-**直譯式語言 (Interpreted Language)** 讓我們從編譯地獄中解脫。**動態型別 (Dynamic Typing)** 讓我們不用再跟編譯器吵架。**垃圾回收 (Garbage Collection)** 讓記憶體管理成為歷史。
+沒有指標，也沒有 `malloc`，上面那種 bug 想寫都寫不出來。
 
-生產力爆炸了。以前要寫三天的東西，現在三小時搞定。
+## 費波那契之後
 
-我們開始嘲笑那些還在堅持用 C 的老古板：「都什麼年代了，還在手動管理記憶體？」
+[2022 年 11 月底](https://openai.com/index/chatgpt/)，ChatGPT 推出。我第一次拿它寫程式，要的是費波那契數列，它真的寫出來了。問題稍微複雜一點，它就開始一本正經地胡說八道。錯得離譜，但語氣篤定，像個資深工程師。
 
-殊不知，二十年後的年輕人，會用同樣的眼神看著我們手動敲程式碼。
+## 標著 0° 的按鈕，按下去是 12.5°
 
-## 白銀時代：語言模型的曙光
+然後是 Claude Code。第一次把整個專案資料夾交給它時，我是帶著懷疑的：「你能看懂這坨義大利麵嗎？」結果它不只看懂了，還幫我重構、抓 bug、補測試。
 
-![語言模型輔助開發](/images/blog/coding/llm-assistant.webp)
+寫這篇的前一天晚上，我說我要做一個向量內積的視覺化工具。兩支可以拖的箭頭、投影、內積、夾角，AI 做到 90%，11 點 05 分進了 repo。
 
-大約兩三年前，**ChatGPT** 橫空出世。
+隔天換我挑毛病：「這邊的角度計算有 bug」「這個 HTML 結構不對」。[那一版](https://github.com/wemee/wemee.github.io/commit/7bfcb59)現在還翻得到：有一顆按鈕寫著「相似 (0°)」，按下去，旁邊的夾角顯示 12.5°。夾角的弧線則從來沒出現過，程式是這樣寫的：
 
-我第一次嘗試用它寫程式時，心情很複雜。
-
+```ts
+this.ctx.beginPath();
+this.ctx.arc(0, 0, radius, angleB, angleA, /* 一長串判斷 */);
+// Arc logic is complex, simple approach:
+// Just draw two lines and maybe fill? Let's just draw vectors first.
 ```
-我：幫我寫一個 Python 函數，計算費波那契數列
 
-ChatGPT：好的，這是一個計算費波那契數列的函數...
-```
+少一行 `stroke()`。它覺得弧線有點複雜，決定先畫箭頭，然後就沒有回來。
 
-它真的寫出來了。語法正確，邏輯清晰。
+這兩個錯跟那行 `strcpy` 一樣安靜，沒有紅字，要有人去按、去看。傍晚 5 點 58 分，改好的版本進了 repo，到了 99%。最後 1% 是我的：一些只有人類才懂的 edge case，一些審美上的微調。
 
-但很快我就發現問題：
+我就這樣從寫程式的人，變成審程式的人。[那一頁](/math/dot-product/)後來又改過幾次，現在按「相似」真的是 0°，弧線也在。
 
-- 問它稍微複雜一點的問題，它就開始**一本正經地胡說八道**。
-- 給它看專案程式碼，它經常**答非所問**，自顧自地發揮。
-- 它寫的程式跑起來會動，但仔細一看，裡面藏著各種**邏輯炸彈**。
-- 最可怕的是它的**自信**。錯得離譜，但語氣篤定，像個資深工程師。
+## 想當年啊……
 
-那時候的 AI，就像是一個剛畢業的實習生：熱情洋溢，基本功還行，但你不能真的把專案交給他。
+現在的年輕工程師，可能永遠不需要經歷 `Segmentation fault` 的絕望。這是好事。我這個老工程師，就負責在旁邊碎碎念：「想當年啊……」
 
-你只能把它當成一個**高級 Stack Overflow**。問個片段、查個語法、產生個樣板。省了一些時間，但距離「取代工程師」還差得遠。
-
-## 黃金時代：Agentic AI 與 Claude Code
-
-![AI 協作開發](/images/blog/coding/agentic-collaboration.webp)
-
-然後，**Claude Code** 出現了。
-
-第一次把整個專案資料夾交給它時，我是帶著懷疑的。
-「你能看懂這坨義大利麵嗎？」
-
-結果它不只看懂了，還幫我重構、抓 bug、補測試。
-
-現在我的開發流程變成這樣：
-
-1. **我描述需求**：「我要做一個向量內積的視覺化工具」
-2. **Claude Code 完成 90% 架構**：它讀取專案結構，理解既有的 coding style，然後生出整個功能的骨幹。
-3. **我指出問題，它修到 99%**：「這邊的角度計算有 bug」「這個 HTML 結構不對」，它就去改。
-4. **最後 1% 由我完成**：一些只有人類才懂的 edge case、一些審美上的微調。
-
-這不是在「用 AI 寫程式」，這是在**協作**。
-
-我從「寫程式的人」，變成了「審程式的人」。
-
-## 感慨：二十年的風華
-
-有時候我會想，如果二十年前就有 Claude Code，我的人生會不會不一樣？
-
-那些在實驗室裡 debug 到凌晨的夜晚。
-那些為了一個 Segfault 翻遍整個 codebase 的週末。
-那些跟編譯器錯誤訊息大眼瞪小眼的午後。
-
-這些經歷塑造了我，讓我理解電腦底層的運作，讓我學會了耐心和細膩。
+有時候我會想，如果二十年前就有 Claude Code，我的人生會不會不一樣。那些在實驗室裡 debug 到凌晨的夜晚，那些為了一個 Segfault 翻遍整個 codebase 的週末，讓我理解電腦底層怎麼運作，也讓我學會了耐心。
 
 但說實話，如果可以選擇，我寧願把那些時間拿去陪家人、看書、或者發呆。
-
-**工具進步的意義，就是讓人類把時間花在更值得的事情上。**
-
----
-
-現在的年輕工程師，可能永遠不需要理解什麼是指標，不需要知道 `malloc` 和 `free` 的配對，不需要經歷 `Segmentation fault` 的絕望。
-
-這是好事。
-
-就像我們不需要會生火才能煮飯，不需要會騎馬才能出門。
-
-科技的意義，就是把過去的苦難，變成歷史課本裡的一頁。
-
-而我這個老工程師，就負責在旁邊碎碎念：「想當年啊...」
-
----
-
-*從指標到提示詞，從 `malloc` 到 `prompt`，從編譯錯誤到對話框。*
-*二十年了，滄海桑田，不過如此。*
