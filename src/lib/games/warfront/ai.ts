@@ -3,7 +3,7 @@
  * 三種難度的墨、朱砂、兵的強弱都和你一樣，差別只在反應多快、看不看得懂煙、會不會用朱筆、會不會騙人。
  */
 import type { Rng } from '@/lib/kit/rng';
-import { ANSWER, COST, FIRE, KEEP, KINDS, NIGHT, type Kind, type Look, type Order } from './core';
+import { ANSWER, COST, DUSK, FIRE, KEEP, KINDS, NIGHT, type Kind, type Look, type Order } from './core';
 
 export type Level = 'rookie' | 'veteran' | 'wolf';
 export const LEVELS: readonly Level[] = ['rookie', 'veteran', 'wolf'];
@@ -44,6 +44,11 @@ export function worthRiding(look: Look): boolean {
   const push = look.own.filter((o) => o.p > 650).length;
   if (push >= 2 && look.foeKeep < KEEP.hp * 0.4) return true;
   return push >= 3 && look.foeKeep < KEEP.hp * 0.5;
+}
+
+/** 磨墨什麼時候值得提：眼前沒敵人、墨也夠，而且太陽還沒斜。磨一級要一分半鐘才回本，再晚就等不到了 */
+export function worthGrinding(look: Look): boolean {
+  return look.t > 14 && look.t < DUSK && look.grind === 0 && look.grindCost !== null && look.ink >= look.grindCost && !look.busy && !look.foes.length;
 }
 
 interface Guess { kind: Kind; p: number; weight: number }

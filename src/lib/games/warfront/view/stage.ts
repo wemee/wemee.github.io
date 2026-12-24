@@ -8,6 +8,7 @@ import { BEACONS, BEATS, BRIDGE, DEFS, DUSK, FIRE, KEEP, NIGHT, ROAD, SIGHT, War
 import { NAME } from '../talk';
 import { HIT, WALK, makeFigures, type Figures } from './figures';
 import { CINNABAR, EMBER, INK, PAPER, blot, brush, curve, paper, pen, sheet, smooth, tex, texAt, type G, type Pt } from './ink';
+import { floodMap, reachAt, type Box } from './flood';
 import { smokeHead, type Layout } from './layout';
 import { archLift, paintScenery, type Scenery } from './scenery';
 
@@ -63,6 +64,8 @@ export class Stage {
   strokeOk = true;
   ending: Ending | null = null;
   shake = 0;
+  /** 輸了以後會反白的字在哪裡，墨要蓋得到。頁面在勝負揭曉時量好放進來 */
+  soak: Box[] = [];
 
   private art: Scenery;
   private figures: Figures;
@@ -753,7 +756,7 @@ export class Stage {
     }
     // 煙頭與字
     const tip = path(1);
-    const pop = ease.outBack(clamp((b.age - 0.35) / 0.45, 0, 1));
+    const pop = ease.outBack(clamp((b.age - 0.3) / 0.4, 0, 1));
     if (pop > 0) {
       const r = head.r * pop;
       const done = b.read === null ? 0 : ease.outCubic(clamp(b.read / 0.28, 0, 1));
@@ -844,26 +847,21 @@ export class Stage {
 
   private flood: { mask: HTMLCanvasElement; data: ImageData; when: Float32Array; tone: Float32Array; drops: { x: number; y: number; r: number; when: number; k: number; a: number }[] } | null = null;
 
-  /** 每一格墨什麼時候會到：離對面多遠，加上幾層雜訊，邊緣才會有指頭和毛邊 */
+  /** 每一格墨什麼時候會到、多濃 */
   private makeFlood(): NonNullable<Stage['flood']> {
-    const { width: W, floor: F, tall } = this.l;
+    const { width: W, floor: F } = this.l;
     const w = Math.ceil(W / FLOOD_CELL);
     const h = Math.ceil((F + this.l.man) / FLOOD_CELL);
     const mask = sheet(w, h);
     const data = pen(mask).createImageData(w, h);
     const when = new Float32Array(w * h);
     const tone = new Float32Array(w * h);
-    const [wide, thin] = tall ? [0.26, 0.17] : [0.42, 0.24];
-    const at = (x: number, y: number) => {
-      const near = tall ? y / F : 1 - x / W;
-      const finger = tall ? texAt(x * 3.4, y * 0.5 + 60) : texAt(x * 0.5 + 60, y * 3.4);
-      return near + (texAt(x * 0.9 + 400, y * 0.9) - 0.5) * wide + (finger - 0.5) * thin + (texAt(x * 2.3 + 60, y * 2.3 + 700) - 0.5) * 0.1 + (texAt(x * 6, y * 6 + 900) - 0.5) * 0.03;
-    };
+    const at = floodMap(this.l, this.soak);
     for (let y = 0, i = 0; y < h; y++) {
       for (let x = 0; x < w; x++, i++) {
         const px = x * FLOOD_CELL;
         const py = y * FLOOD_CELL;
-        when[i] = at(px, py) + 1.4 * smooth(F * 0.8, F + this.l.man * 0.7, py + (texAt(px * 1.6, 33) - 0.5) * this.l.man * 2.6);
+        when[i] = at(px, py);
         tone[i] = 0.7 + 0.42 * texAt(px * 1.3 + 77, py * 1.3) * (0.7 + 0.6 * texAt(px * 6, py * 6));
         data.data[i * 4] = 23;
         data.data[i * 4 + 1] = 24;
@@ -882,7 +880,7 @@ export class Stage {
   /** 輸了：墨從對面潑過來 */
   private drawFlood(g: G): void {
     const f = (this.flood ??= this.makeFlood());
-    const reach = ease.outCubic(clamp((this.ending!.age - 0.5) / 2.6, 0, 1)) * (this.l.tall ? 0.74 : 0.42) - 0.12;
+    const reach = reachAt(this.l.tall, this.ending!.age);
     const px = f.data.data;
     for (let i = 0; i < f.when.length; i++) {
       const wet = reach - f.when[i];

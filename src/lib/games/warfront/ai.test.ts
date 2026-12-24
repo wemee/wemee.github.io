@@ -1,7 +1,7 @@
 /** 快的測試。難度、平衡、提示有沒有害人要跑很多局，放在 ai.sim.test.ts */
 import { describe, expect, it } from 'vitest';
-import { MINDS, worthRiding } from './ai';
-import { INK, KEEP, NIGHT, RED, WarCore, type Look } from './core';
+import { MINDS, worthGrinding, worthRiding } from './ai';
+import { DUSK, INK, KEEP, NIGHT, RED, WarCore, type Look } from './core';
 import { brain, duel, reader } from './sim';
 
 describe('對手不作弊', () => {
@@ -61,6 +61,21 @@ describe('什麼時候該派主將', () => {
     expect(worthRiding(look([100, 150], KEEP.hp, { keep: KEEP.hp * 0.2 }))).toBe(false);
     expect(worthRiding(look([700, 720], KEEP.hp * 0.3, { t: NIGHT - 5 }))).toBe(false);
     expect(worthRiding(look([700, 720], KEEP.hp * 0.3, { general: 'hurt' }))).toBe(false);
+  });
+});
+
+describe('什麼時候該磨墨', () => {
+  const look = (more: Partial<Look>): Look => ({ ...new WarCore().look(0), t: 40, ink: 5, ...more });
+
+  it('墨夠、眼前沒敵人才提；太陽斜了就不再提', () => {
+    expect(worthGrinding(look({}))).toBe(true);
+    expect(worthGrinding(look({ ink: 3 }))).toBe(false);
+    expect(worthGrinding(look({ foes: [{ kind: 'bow', p: 300, hp: 100, fighting: false }] }))).toBe(false);
+    for (const t of [DUSK, 150, NIGHT + 6]) expect(worthGrinding(look({ t }))).toBe(false);
+  });
+
+  it('最晚被提醒的那一刻去磨，天黑前也回得了本', () => {
+    expect(DUSK + INK.busy + INK.costs[0] / INK.step).toBeLessThan(NIGHT);
   });
 });
 

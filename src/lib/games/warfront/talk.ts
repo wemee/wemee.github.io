@@ -1,6 +1,6 @@
 /** 遊戲裡說的每一句話，和結算的檢討。畫面上方只有一行，一句最多 18 個全形字（手機 360 寬剛好放得下）。 */
 import type { Level } from './ai';
-import { ANSWER, INK, KEEP, KINDS, type Body, type Kind, type WarCore } from './core';
+import { ANSWER, COST, INK, KEEP, KINDS, type Body, type Kind, type WarCore } from './core';
 
 export const NAME: Record<Body, string> = { shield: '盾', bow: '弓', horse: '騎', general: '將' };
 export const LEVEL_NAME: Record<Level, string> = { rookie: '新兵', veteran: '老將', wolf: '狼主' };
@@ -72,34 +72,60 @@ export function review(core: WarCore, level: Level): Review {
   };
 }
 
-/** 每一種可能的敗因都折算成「等於少了幾隊兵」，講損失最大的那一種 */
-function blame(core: WarCore, told: WarCore['armies'][0]['calls'], right: typeof told, mine: number, theirs: number): string {
+type Calls = WarCore['armies'][0]['calls'];
+
+/**
+ * 每一種可能的敗因都折算成「等於少了幾隊兵」，講損失最大的那一種。
+ * 分得清楚三件事：有墨卻沒蓋才是手慢，沒墨是墨的問題，手沒空是磨墨的問題。
+ */
+function blame(core: WarCore, told: Calls, right: Calls, mine: number, theirs: number): string {
   const [me, foe] = core.armies;
   const reasons: [number, string][] = [];
   const add = (cost: number, text: string) => cost >= 1.5 && reasons.push([cost, text]);
+  /** 晚了幾秒，等於少了幾成的兵 */
+  const late = (seconds: number) => Math.min(1, Math.max(0, seconds - 1) / 4);
 
   if (me.rode !== null) add(core.why === 'general' ? 99 : 4, `主將 ${clock(me.rode)} 就出城，${core.why === 'general' ? '他一倒，仗就輸了' : '之後城上沒人放箭'}。`);
   else if (core.why === 'general') add(3, '拖到天黑，主將只好出城單挑。白天要再多推幾步。');
 
   const wrong = told.filter((c) => c.answer && c.answer !== ANSWER[c.kind]);
-  const missed = told.filter((c) => !c.answer);
-  const worst = KINDS.map((k) => ({ k, n: wrong.filter((c) => c.kind === k).length })).sort((a, b) => b.n - a.n)[0];
-  if (worst.n) add(wrong.length * 1.5, `有 ${wrong.length} 次看錯，最常錯在煙寫「${NAME[worst.k]}」，那時候該蓋${NAME[ANSWER[worst.k]]}。`);
-  add(missed.length, `有 ${missed.length} 次煙亮了，八秒內沒有蓋印。`);
+  add(wrong.length * 1.5, misreads(wrong.map((c) => c.kind)));
+
+  const ignored = told.filter((c) => !c.answer && c.took >= 3);
+  add(ignored.length, `有 ${ignored.length} 次煙亮了，手上有墨，八秒內卻沒回它。`);
+  const dry = told.filter((c) => c.dry >= 1 && c.dry >= c.tied && !ignored.includes(c));
+  add(dry.reduce((n, c) => n + (c.answer ? late(c.dry + 1) : 1), 0), `有 ${dry.length} 次煙亮了，墨用光了，手邊沒留一滴。`);
+  const tied = told.filter((c) => c.tied >= 1 && c.tied > c.dry && !ignored.includes(c));
+  add(tied.reduce((n, c) => n + (c.answer ? late(c.tied + 1) : 1), 0), `有 ${tied.length} 次煙亮了，你正在磨墨，手沒空。`);
 
   const took = right.map((c) => c.took).sort((a, b) => a - b);
   const usual = took[took.length >> 1] ?? 0;
-  if (usual > 3) add(right.length * Math.min(1, (usual - 2) / 4), `看得懂，但煙亮了通常要 ${usual.toFixed(1)} 秒才蓋印。騎兵六秒就到城下。`);
+  if (usual > 2.5) add(right.length * late(usual), `看得懂也有墨，但通常要 ${usual.toFixed(1)} 秒才蓋印。騎兵六秒就到城下。`);
 
   if (foe.grind > me.grind) add(theirs - mine, `對面磨墨 ${foe.grind} 次、出了 ${theirs} 隊；你${me.grind ? `磨 ${me.grind} 次` : '沒磨墨'}，出了 ${mine} 隊。`);
   if (me.grind > foe.grind) add(theirs - mine, `你磨墨 ${me.grind} 次，花掉 ${INK.costs.slice(0, me.grind).reduce((a, b) => a + b, 0)} 滴，兵比對面少出 ${theirs - mine} 隊。`);
   add(me.spilt, `墨池滿了還在滴，白白流掉 ${Math.round(me.spilt)} 滴，等於少出 ${Math.round(me.spilt)} 隊。`);
   add(me.burnt / 200, `自己放的火燒到自己人，燒掉大約 ${Math.max(1, Math.round(me.burnt / 200))} 隊。`);
-  const thick = told.filter((c) => c.size >= 3 && c.sent <= 1);
+  const thick = told.filter((c) => c.size >= 3 && c.sent <= 1 && c.spare >= 3);
   add(thick.length * 1.5, `有 ${thick.length} 次煙很濃，後面跟著好幾隊，你只回了領頭那一隊。`);
+  // 一把火大約燒得掉三成的一隊兵
+  const fires = Math.floor(me.redSpilt / COST.fire);
+  add(fires * 0.3, `朱砂滿了一直沒用，少放了 ${fires} 把火。`);
 
   const top = reasons.sort((a, b) => b[0] - a[0])[0];
   if (top) return top[1];
   const left = Math.ceil(foe.keep / KEEP.ram);
-  return left <= 5 ? `就差一點，對面的城只剩 ${Math.max(1, left)} 筆。` : `對面出了 ${theirs} 隊，你出了 ${mine} 隊。`;
+  if (left <= 5) return `就差一點，對面的城只剩 ${Math.max(1, left)} 筆。`;
+  return theirs > mine ? `對面出了 ${theirs} 隊，你出了 ${mine} 隊。` : `你出了 ${mine} 隊，沒比對面的 ${theirs} 隊少，是前線沒頂住。`;
+}
+
+/** 有哪一種煙真的比別種常看錯才說「最常」，不然就把看錯的那幾種各講一次 */
+function misreads(kinds: Kind[]): string {
+  const times = KINDS.map((k) => ({ k, n: kinds.filter((x) => x === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const [worst, next] = times;
+  if (!worst) return '';
+  const fix = (k: Kind) => `「${NAME[k]}」該蓋${NAME[ANSWER[k]]}`;
+  if (kinds.length === 1) return `有一次看錯：煙寫${fix(worst.k)}。`;
+  if (!next || worst.n > next.n) return `看錯 ${kinds.length} 次，${next ? '最常錯在' : '都錯在'}煙寫「${NAME[worst.k]}」，該蓋${NAME[ANSWER[worst.k]]}。`;
+  return `看錯 ${kinds.length} 次：${times.map((x) => fix(x.k)).join('，')}。`;
 }

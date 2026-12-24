@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ANSWER, KINDS, WarCore, type Call } from './core';
+import { ANSWER, KINDS, WarCore, type Call, type Kind } from './core';
 import { LINE, misread, review } from './talk';
 
-const call = (o: Partial<Call> = {}): Call => ({ t: 10, kind: 'horse', by: 1, answer: 'shield', took: 0.8, size: 1, sent: 1, ...o });
+const call = (o: Partial<Call> = {}): Call => ({ t: 10, kind: 'horse', by: 1, answer: 'shield', took: 0.8, dry: 0, tied: 0, spare: 6, size: 1, sent: 1, ...o });
 
 /** 一局輸掉的仗，細節自己填 */
 function lost(set: (core: WarCore) => void): string {
@@ -35,17 +35,27 @@ describe('結算檢討只講量到的事', () => {
   });
 
   it('真的量到反應慢，才說慢，而且講幾秒', () => {
-    expect(lost((c) => (c.armies[0].calls = quick.map((k) => ({ ...k, took: 4.6 }))))).toContain('4.6 秒才蓋印');
+    expect(lost((c) => (c.armies[0].calls = quick.map((k) => ({ ...k, took: 4.6 }))))).toContain('通常要 4.6 秒才蓋印');
     expect(lost((c) => (c.armies[0].calls = quick))).not.toContain('才蓋印');
   });
 
   it('看錯、沒回、只回領頭、燒到自己人、墨流掉、主將死在外面，各說各的', () => {
     expect(lost((c) => (c.armies[0].calls = quick.map((k, i) => (i < 8 ? { ...k, answer: 'bow' as const } : k))))).toContain('該蓋盾');
-    expect(lost((c) => (c.armies[0].calls = quick.map((k, i) => (i < 8 ? { ...k, answer: null } : k))))).toContain('有 8 次煙亮了');
+    expect(lost((c) => (c.armies[0].calls = quick.map((k, i) => (i < 8 ? { ...k, answer: null, took: 7 } : k))))).toContain('有 8 次煙亮了，手上有墨');
+    expect(lost((c) => (c.armies[0].calls = quick.map((k, i) => (i < 8 ? { ...k, took: 0.2, dry: 4 } : k))))).toContain('有 8 次煙亮了，墨用光了，手邊沒留一滴');
+    expect(lost((c) => (c.armies[0].calls = quick.map((k, i) => (i < 8 ? { ...k, took: 0.2, tied: 4 } : k))))).toContain('有 8 次煙亮了，你正在磨墨');
     expect(lost((c) => (c.armies[0].calls = quick.map((k) => ({ ...k, size: 4 }))))).toContain('領頭');
     expect(lost((c) => (c.armies[0].burnt = 700))).toContain('燒到自己人');
     expect(lost((c) => (c.armies[0].spilt = 6))).toContain('流掉 6 滴');
     expect(lost((c) => { c.armies[0].rode = 47; c.why = 'general'; })).toContain('0 分 47 秒');
+  });
+
+  it('看錯幾次就說幾次；沒有哪一種特別常錯，就不說「最常」', () => {
+    const say = (...kinds: Kind[]) => lost((c) => (c.armies[0].calls = [...quick, ...kinds.map((kind, i) => call({ kind, by: 50 + i, answer: kind }))]));
+    expect(say('bow')).toBe('有一次看錯：煙寫「弓」該蓋騎。');
+    expect(say('bow', 'horse')).toBe('看錯 2 次：「弓」該蓋騎，「騎」該蓋盾。');
+    expect(say('bow', 'bow')).toBe('看錯 2 次，都錯在煙寫「弓」，該蓋騎。');
+    expect(say('bow', 'bow', 'horse')).toBe('看錯 3 次，最常錯在煙寫「弓」，該蓋騎。');
   });
 
   it('什麼都沒做錯就老實說差一點，不硬掰', () => {

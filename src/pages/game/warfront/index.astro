@@ -69,7 +69,8 @@ const levels = [
       </button>
       <div class="end" hidden>
         <p class="tally"></p>
-        <p class="advice"></p>
+        <p class="read"></p>
+        <p class="why"></p>
         <p class="next">
           <button type="button" class="again">再戰</button>
           <button type="button" class="harder" hidden></button>
@@ -88,7 +89,7 @@ const levels = [
       <div><dt>多少</dt><dd>煙越濃、旁邊的墨點越多，後面跟的隊伍越多。跟的是什麼兵，煙不會說，所以領頭那隊可能是騙你的。</dd></div>
       <div><dt>多遠</dt><dd>一共五座烽火台，亮到哪一座，人就到哪裡。騎兵一座只要一秒，盾兵要三秒。</dd></div>
     </dl>
-    <p>煙亮起來的八秒內，蓋下剋它的那方印，就算識破：煙被劃掉，那一印不用墨。看錯了，墨照扣。所以手邊最好留一滴，等下一股煙。</p>
+    <p>煙亮起來的八秒內，蓋下剋它的那方印，就算識破：煙被劃掉，那一印不用墨。看錯了，墨照扣；出給眼前敵人的不算看錯。所以手邊最好留一滴，等下一股煙。</p>
     <h2>朱筆直接畫在紙上</h2>
     <dl>
       <div><dt>劃一筆</dt><dd>看得見的地方會起火。火不認人，自己人走進去一樣燒。</dd></div>
@@ -127,9 +128,9 @@ const levels = [
   body.warfront .sh-bar { transition: color 0.8s; }
   /* 天黑時頂端在墨裡，字要反白；細條的顏色是外殼的，只在這一頁、這個時候改 */
   body.warfront:has(.war.night) .sh-bar { color: #efe8da; }
-  /* 輸了：墨從右上角潑下來 */
-  body.warfront:has(.war[data-mode$='lost']) .sh-bar > :not(.home) { color: #efe8da; transition: color 0.8s 0.8s; }
-  @media (max-width: 860px) and (orientation: portrait) { body.warfront:has(.war[data-mode$='lost']) .sh-bar > .home { color: #efe8da; transition: color 0.8s 0.8s; } }
+  /* 輸了：手卷的墨從右上角潑下來，立軸的墨從上面整片淹下來。量好位置讓墨一定蓋到這些字的是 game.ts 的 measure() */
+  body.warfront:has(.war[data-mode$='lost']) .sh-bar > :not(.home),
+  body.warfront:has(.war[data-tall][data-mode$='lost']) .sh-bar > .home { color: #efe8da; transition: color 0.7s 1s; }
 </style>
 
 <style>
@@ -225,7 +226,8 @@ const levels = [
     transform: rotate(-32deg);
   }
   .war.night h1, .war.night .levels, .war.night .mute { color: #efe8da; }
-  .war[data-mode$='lost'] .mute { color: #efe8da; transition-delay: 0.8s; }
+  .war[data-mode$='lost'] .mute { color: #efe8da; transition-delay: 1s; }
+  .war[data-tall][data-mode$='lost'] :is(.verdict, h1, .levels) { color: #efe8da; transition-delay: 1s; }
 
   .resume {
     position: absolute;
@@ -394,8 +396,8 @@ const levels = [
     text-align: center;
     animation: rise 0.7s both;
   }
-  .tally, .advice { font: 500 18px/1.8 var(--wf-serif); text-wrap: balance; }
-  .advice { white-space: pre-line; }
+  .end p:not(.next) { font: 500 18px/1.8 var(--wf-serif); text-wrap: balance; }
+  .end p > :global(span) { display: inline-block; }
   .next { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; }
   .next button { min-height: 52px; padding: 0 24px; background: #191a1e; color: #efe8da; font-size: 25px; }
   .next .keep { background: none; color: #191a1e; box-shadow: inset 0 -3px var(--wf-red); padding: 0 8px; }
@@ -454,8 +456,7 @@ const levels = [
     .does { font-size: 17px; }
     kbd { display: none; }
     .verdict { left: 14px; top: 60px; font-size: 68px; }
-    .war[data-mode$='lost'] .verdict { color: #efe8da; }
-    .tally, .advice { font-size: 16px; line-height: 1.7; }
+    .end p:not(.next) { font-size: 16px; line-height: 1.7; }
     .next { gap: 10px; }
     .next button { font-size: 21px; padding: 0 18px; min-height: 50px; }
   }
@@ -507,7 +508,8 @@ const levels = [
     .general .face { width: 60px; height: 60px; }
     /* 橫拿天空矮，兩個字橫著寫才不會壓到自己的城 */
     .verdict { left: 16px; top: 50px; font-size: 52px; writing-mode: horizontal-tb; }
-    .tally, .advice { display: inline; font-size: 15px; line-height: 1.5; }
+    .end p:not(.next) { font-size: 15px; line-height: 1.5; }
+    .tally, .read { display: inline; }
     .next { margin-top: 6px; }
     .next button { min-height: 44px; font-size: 19px; }
   }

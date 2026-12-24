@@ -1,7 +1,7 @@
 /** 不開畫面把一局打完，給平衡測試用。policy 可以是電腦的腦袋，也可以是照劇本打的假人。 */
 import { createRng } from '@/lib/kit/rng';
-import { Brain, type Mind } from './ai';
-import { ANSWER, BEATS, COST, DT, GENERAL_READY, INK, KINDS, WarCore, type Kind, type Look, type Order, type Side } from './core';
+import { Brain, worthGrinding, type Mind } from './ai';
+import { ANSWER, BEATS, COST, DT, GENERAL_READY, KINDS, WarCore, type Kind, type Look, type Order, type Side } from './core';
 
 export type Policy = (look: Look, dt: number) => Order[];
 export type MakePolicy = (seed: number) => Policy;
@@ -155,8 +155,8 @@ export const riding = (who: MakePolicy, when: (look: Look) => boolean): MakePoli
   return (look, dt) => (look.general === 'home' && look.t > GENERAL_READY && when(look) ? [{ do: 'general' }, ...base(look, dt)] : base(look, dt));
 };
 
-/** 同一個人，多一個習慣：前面沒敵人又攢到第一次磨墨的份量，就照提示去磨 */
+/** 同一個人，多一個習慣：照提示去磨墨 */
 export const grinding = (who: MakePolicy): MakePolicy => (seed) => {
   const base = who(seed);
-  return (look, dt) => (look.t > 14 && look.grind === 0 && !look.busy && look.ink >= INK.costs[0] && !look.foes.length ? [{ do: 'grind' }] : base(look, dt));
+  return (look, dt) => (worthGrinding(look) ? [{ do: 'grind' }] : base(look, dt));
 };

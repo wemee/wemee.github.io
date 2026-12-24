@@ -73,8 +73,12 @@ export const DEFS: Record<Body, Def> = {
 
 /** 剋與被剋的倍率 */
 export const EDGE = { strong: 1.6, weak: 0.7 };
-/** 識破：煙一亮，window 秒內蓋下剋它的那方印，墨就還你。看錯照付 */
-export const READ = { window: 8, ink: 1 };
+/**
+ * 識破：煙一亮，window 秒內蓋下剋它的那方印，墨就還你。看錯照付。
+ * 煙先冒出來，字過 clear 秒才看得到，在那之前蓋的印不可能是在回它。
+ * 看到字到按下去至少還要零點幾秒，所以 fair 秒之前蓋了別的印也不算看錯，那是煙亮之前就決定要出的兵。
+ */
+export const READ = { window: 8, ink: 1, clear: 0.5, fair: 0.9 };
 /** 騎兵跑滿一段距離後的第一下；撞在盾上不算數，還會撞傷自己 */
 export const CHARGE = { run: 110, multiplier: 2.2, onShield: 24, push: 16 };
 /** 主將身邊的人打得更兇 */
@@ -125,15 +129,24 @@ export interface Smoke {
   by: number;
 }
 
-/** 一股煙說了一次話 */
+/**
+ * 一股煙說了一次話。
+ * took、dry、tied 是字浮出來以後、回它之前，時間花在哪裡。檢討只看這三個，不看煙亮了多久：沒墨的人不是手慢。
+ */
 export interface Call {
   t: number;
   kind: Kind;
   by: number;
   /** 回它的第一方印；null 是沒回 */
   answer: Kind | null;
-  /** 隔了幾秒才蓋 */
+  /** 有墨、手也空著，卻還沒蓋：這才是反應 */
   took: number;
+  /** 墨不到一滴，想蓋也蓋不了 */
+  dry: number;
+  /** 正在磨墨，手沒空 */
+  tied: number;
+  /** 回完領頭之後，手上還有墨可以再蓋的秒數 */
+  spare: number;
   /** 後來看出是幾隊一起來的 */
   size: number;
   /** 煙亮後的 window 秒內一共蓋了幾隊 */
@@ -162,8 +175,9 @@ export interface Army {
   stamped: Record<Kind, number>;
   /** 每一股新的煙，和回它的那一印 */
   calls: Call[];
-  /** 結算檢討用的帳：墨滿了白白流掉幾滴、自己的火燒掉自己人多少血、主將自己走出城的時間 */
+  /** 結算檢討用的帳：墨和朱砂滿了白白流掉幾份、自己的火燒掉自己人多少血、主將自己走出城的時間 */
   spilt: number;
+  redSpilt: number;
   burnt: number;
   rode: number | null;
 }
@@ -222,7 +236,7 @@ const flip = (side: Side, p: number) => (side === 0 ? p : ROAD - p);
 const newArmy = (): Army => ({
   ink: INK.start, grind: 0, busyUntil: 0, red: RED.start, keep: KEEP.hp, general: 'home', health: DEFS.general.hp,
   scoutAt: 0, scoutUntil: -1, smokes: BEACONS.map(() => null), keepCd: 0,
-  stamped: { shield: 0, bow: 0, horse: 0 }, calls: [], spilt: 0, burnt: 0, rode: null,
+  stamped: { shield: 0, bow: 0, horse: 0 }, calls: [], spilt: 0, redSpilt: 0, burnt: 0, rode: null,
 });
 
 export class WarCore {
@@ -261,15 +275,14 @@ export class WarCore {
         a.stamped[o.kind]++;
         const s = this.spawn(side, o.kind);
         this.emit({ type: 'stamp', side, kind: o.kind, id: s.id });
-        // 還沒回的煙裡有剋得到的就算那一股；沒有就是看錯了最新的那股
         const live = a.calls.filter((c) => this.t - c.t <= READ.window);
         for (const c of live) c.sent++;
-        const open = live.filter((c) => !c.answer);
-        const call = open.find((c) => ANSWER[c.kind] === o.kind) ?? open.at(-1);
+        const open = (since: number) => live.filter((c) => !c.answer && this.t - c.t >= since);
+        // 還沒回的煙裡有剋得到的就算那一股。沒有的話，剋得到眼前看得見的人，就是出給那個人的；都不是才叫看錯
+        const call = open(READ.clear).find((c) => ANSWER[c.kind] === o.kind) ?? (this.aimed(side, o.kind) ? undefined : open(READ.fair).at(-1));
         if (call) {
           const ok = ANSWER[call.kind] === o.kind;
           call.answer = o.kind;
-          call.took = this.t - call.t;
           if (ok) a.ink = Math.min(INK.cap, a.ink + READ.ink);
           this.emit({ type: 'read', side, by: call.by, kind: call.kind, ok });
         }
@@ -335,6 +348,11 @@ export class WarCore {
     return p <= this.sight(side) || (this.t < a.scoutUntil && Math.abs(p - a.scoutAt) <= SIGHT.scout);
   }
 
+  /** 看得見的敵人裡，有這種兵剋得到的 */
+  private aimed(side: Side, kind: Kind): boolean {
+    return this.squads.some((s) => s.side !== side && s.kind === BEATS[kind] && this.canSee(side, ROAD - s.p));
+  }
+
   look(side: Side): Look {
     const a = this.armies[side];
     const own: Look['own'] = [];
@@ -379,7 +397,12 @@ export class WarCore {
         a.spilt += a.ink - INK.cap;
         a.ink = INK.cap;
       }
-      a.red = Math.min(RED.cap, a.red + RED.rate * dt);
+      a.red += RED.rate * dt;
+      if (a.red > RED.cap) {
+        a.redSpilt += a.red - RED.cap;
+        a.red = RED.cap;
+      }
+      this.clock(a, dt);
     }
 
     this.burn(dt);
@@ -406,6 +429,21 @@ export class WarCore {
 
   private emit(e: Event): void {
     this.events.push(e);
+  }
+
+  /** 每一股還燒著的煙，這一步的時間記在誰頭上 */
+  private clock(a: Army, dt: number): void {
+    for (let i = a.calls.length - 1; i >= 0; i--) {
+      const c = a.calls[i];
+      const age = this.t - c.t;
+      if (age > READ.window) break;
+      if (age < READ.clear) continue;
+      const free = this.t >= a.busyUntil;
+      if (c.answer) c.spare += free && a.ink >= 1 ? dt : 0;
+      else if (!free) c.tied += dt;
+      else if (a.ink < 1) c.dry += dt;
+      else c.took += dt;
+    }
   }
 
   private spawn(side: Side, kind: Body): Squad {
@@ -607,7 +645,7 @@ export class WarCore {
         a.smokes[i] = smoke;
         const call = a.calls.find((c) => c.by === smoke.by);
         if (call) call.size = Math.max(call.size, smoke.count);
-        else if (!burning && s.kind !== 'general') a.calls.push({ t: this.t, kind: s.kind, by: s.id, answer: null, took: 0, size: 1, sent: 0 });
+        else if (!burning && s.kind !== 'general') a.calls.push({ t: this.t, kind: s.kind, by: s.id, answer: null, took: 0, dry: 0, tied: 0, spare: 0, size: 1, sent: 0 });
         this.emit({ type: 'smoke', viewer, beacon: i, smoke, fresh: !burning });
       }
     }

@@ -114,11 +114,11 @@ describe('煙', () => {
 });
 
 describe('識破', () => {
-  /** 對面一隊剛走過最遠的烽火台 */
-  function alarm(kind: Kind): WarCore {
+  /** 對面一隊走過最遠的烽火台，煙亮了 seconds 秒 */
+  function alarm(kind: Kind, seconds = 1): WarCore {
     const core = new WarCore();
-    put(core, 1, kind, ROAD - BEACONS[4] - 1);
-    run(core, 0.5);
+    put(core, 1, kind, ROAD - BEACONS[4] - 0.01);
+    run(core, seconds + DT);
     expect(core.armies[0].calls).toHaveLength(1);
     core.armies[0].ink = 3;
     return core;
@@ -139,6 +139,57 @@ describe('識破', () => {
     }
   });
 
+  it('字還沒浮出來就蓋的印：不算看錯、不算回了，之後看清楚再蓋照樣識破還墨', () => {
+    for (const early of KINDS) {
+      const core = alarm('horse', 0.1);
+      core.order(0, { do: 'stamp', kind: early });
+      expect(core.events.some((e) => e.type === 'read')).toBe(false);
+      expect(core.armies[0].calls[0].answer).toBeNull();
+      run(core, 0.9);
+      const before = core.armies[0].ink;
+      core.order(0, { do: 'stamp', kind: 'shield' });
+      expect(core.events.at(-1)).toMatchObject({ type: 'read', ok: true });
+      expect(core.armies[0].ink).toBeCloseTo(before);
+    }
+  });
+
+  it('看到字到按下去總要一點時間：字剛出來就蓋對算數，蓋別的不當成看錯', () => {
+    const quick = alarm('horse', READ.clear + 0.1);
+    quick.order(0, { do: 'stamp', kind: 'shield' });
+    expect(quick.events.at(-1)).toMatchObject({ type: 'read', ok: true });
+    const other = alarm('horse', READ.fair - 0.1);
+    other.order(0, { do: 'stamp', kind: 'bow' });
+    expect(other.armies[0].calls[0].answer).toBeNull();
+  });
+
+  it('眼前就有盾兵，蓋弓是出給他的，不算把騎的煙看錯，那股煙還可以回', () => {
+    const core = alarm('horse');
+    put(core, 1, 'shield', ROAD - 200);
+    core.events.length = 0;
+    core.armies[0].ink = 3;
+    core.order(0, { do: 'stamp', kind: 'bow' });
+    expect(core.events.some((e) => e.type === 'read')).toBe(false);
+    core.order(0, { do: 'stamp', kind: 'shield' });
+    expect(core.events.at(-1)).toMatchObject({ type: 'read', kind: 'horse', ok: true });
+    expect(core.armies[0].ink).toBe(2);
+  });
+
+  it('回一股煙花的時間分三本帳：有墨沒蓋、沒墨可蓋、在磨墨', () => {
+    const spend = (set: (core: WarCore) => void) => {
+      const core = alarm('horse', 0.1);
+      set(core);
+      run(core, 3);
+      return core.armies[0].calls[0];
+    };
+    const seconds = 3.1 - READ.clear;
+    const idle = spend((c) => (c.armies[0].ink = 3));
+    expect([idle.took, idle.dry, idle.tied].map((n) => Math.round(n * 10) / 10)).toEqual([seconds, 0, 0]);
+    const dry = spend((c) => (c.armies[0].ink = 0));
+    expect([dry.took, dry.dry, dry.tied].map((n) => Math.round(n * 10) / 10)).toEqual([0, seconds, 0]);
+    const tied = spend((c) => { c.armies[0].ink = 5; c.order(0, { do: 'grind' }); });
+    expect([tied.took, tied.dry, tied.tied].map((n) => Math.round(n * 10) / 10)).toEqual([0, 0, seconds]);
+  });
+
   it('過了時限就不算', () => {
     const core = alarm('shield');
     run(core, READ.window + 0.1);
@@ -151,7 +202,7 @@ describe('識破', () => {
   it('同時有兩股煙，蓋哪一印就算回哪一股', () => {
     const core = alarm('horse');
     put(core, 1, 'shield', ROAD - BEACONS[3] - 1);
-    run(core, 0.3);
+    run(core, READ.clear + 0.1);
     core.armies[0].ink = 3;
     core.order(0, { do: 'stamp', kind: 'shield' });
     core.order(0, { do: 'stamp', kind: 'bow' });
