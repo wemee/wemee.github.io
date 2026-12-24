@@ -159,8 +159,14 @@ const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0
 <style is:global>
   #map { isolation: isolate; }
   #patch { position: absolute; inset: 0; z-index: 2000; overflow: hidden; background: #dfe3bd; visibility: hidden; opacity: 0; }
-  #patch.is-here { visibility: visible; opacity: 1; animation: patch-in 0.65s cubic-bezier(0.2, 0.7, 0.3, 1); }
-  @keyframes patch-in { from { opacity: 0; scale: 0.4; } 40% { opacity: 1; } }
+  #patch.is-here { visibility: visible; opacity: 1; animation: patch-in 0.75s cubic-bezier(0.2, 0.7, 0.3, 1); }
+  /* 草地從中間淡進來，邊是暈開的。鋪滿之後暈開的圈才往外擴，看不到一塊方形 */
+  @keyframes patch-in {
+    from { opacity: 0; scale: 0.6; mask: radial-gradient(closest-side, #000 35%, transparent) center / 100% 100% no-repeat; }
+    40% { opacity: 1; }
+    55% { scale: 1; mask: radial-gradient(closest-side, #000 35%, transparent) center / 100% 100% no-repeat; }
+    to { mask: radial-gradient(closest-side, #000 35%, transparent) center / 460% 460% no-repeat; }
+  }
   #ground { position: absolute; inset: 0; width: 100%; height: 100%; }
   #grip { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 40% 40% 30% 30%; background: none; transform-origin: 0 0; cursor: grab; touch-action: none; }
   #grip.is-held { cursor: grabbing; }

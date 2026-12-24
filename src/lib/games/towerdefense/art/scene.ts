@@ -10,7 +10,7 @@ import { CAKE_H, drawCake, drawCrumb, drawPlate } from './cake';
 import { drawBolt, drawChain, drawGust, drawPop, drawReach, drawStamp, drawTag, drawThanks, drawTrail, stampSize } from './fx';
 import { drawGloss, drawGround, drawItem, drawPuddles, drawSlipper, flame, type ItemPose } from './items';
 import { CREAM, INK, RED, TAU, label, noise, oval, sheet, type Ctx } from './pen';
-import { HEM, drawCup, drawRemote, drawTable, type Rect } from './table';
+import { HEM, clipToTable, drawCup, drawRemote, drawTable, type Rect } from './table';
 import { overlap, placeTags, tagBox, tagUnit, type Box, type Tag } from './tags';
 
 export interface Ghost {
@@ -421,11 +421,11 @@ export class Scene {
 
     this.drawMarks(g);
     const poses = game.items.map((item) => this.pose(item, game, ui));
-    drawPuddles(g, poses.filter((p) => p.kind === 'soy'));
+    this.spill(g, game, () => drawPuddles(g, poses.filter((p) => p.kind === 'soy')));
     const plate = this.plate!;
     g.drawImage(plate.canvas, plate.x, plate.top, plate.w, plate.h);
     for (const p of poses) if (p.kind !== 'soy') drawGround(g, p);
-    for (const p of poses) drawGloss(g, p);
+    this.spill(g, game, () => poses.forEach((p) => drawGloss(g, p)));
     // 桌面暗下來、東西不暗，電光才會亮
     if (this.dusk > 0.02 && !calm) {
       const v = this.view();
@@ -696,6 +696,14 @@ export class Scene {
     }
   }
 
+  /** 靠桌邊擺的醬油會流到桌子外面，流到邊就停 */
+  private spill(g: Ctx, game: TowerDefense, draw: () => void) {
+    g.save();
+    clipToTable(g, game.layout, this.view(), this.place.rim);
+    draw();
+    g.restore();
+  }
+
   /** 通電的醬油（或圍著方糖的那一圈）整片發光，表面爬滿電 */
   private drawLive(g: Ctx, game: TowerDefense) {
     for (const [id, at] of this.live) {
@@ -948,7 +956,7 @@ export class Scene {
     if (ghost.ok && ui.match) this.drawMatch(g, ghost, ui.match, game, ui.known);
     g.save();
     g.globalAlpha = ghost.ok ? 0.92 : 0.55;
-    if (ghost.kind !== 'soy' || ghost.ok) drawGround(g, { ...pose });
+    if (ghost.kind !== 'soy' || ghost.ok) this.spill(g, game, () => drawGround(g, { ...pose }));
     drawItem(g, pose);
     g.restore();
     if (ghost.why) {

@@ -129,6 +129,7 @@ const PROBSTAT: MathSection = {
   },
 };
 
+/** 物理六課的頁面都改用 PhysicsLayout 了，順序看 works.ts。只剩 src/data/works.test.ts 拿這份比對課的順序 */
 const PHYSICS: MathSection = {
   id: 'physics',
   indexHref: '/physics/',
@@ -179,8 +180,8 @@ const RF: MathSection = {
     { slug: 'fresnel',     title: '菲涅耳區與刀鋒繞射', emoji: '⛰️', href: '/physics/rf/fresnel/',     chapter: 'Chapter 1' },
     { slug: 'antenna',     title: '天線陣列與波束成形', emoji: '📶', href: '/physics/rf/antenna/',     chapter: 'Chapter 1' },
     { slug: 'multipath',   title: '多路徑衰落與都卜勒', emoji: '🌫️', href: '/physics/rf/multipath/',   chapter: 'Chapter 2' },
-    { slug: 'shannon',     title: '香農容量極限',       displayTitle: '香農容量極限 — 這條線誰都過不去', emoji: '🧮', href: '/physics/rf/shannon/', chapter: 'Chapter 3' },
-    { slug: 'mesh',        title: '多跳網路與廣播抑制', displayTitle: '多跳網路：氾濫、抑制與空中時間', emoji: '🕸️', href: '/physics/rf/mesh/', chapter: 'Chapter 3' },
+    { slug: 'shannon',     title: '夏農極限',           displayTitle: '夏農極限 — 這條線誰都過不去', emoji: '🧮', href: '/physics/rf/shannon/', chapter: 'Chapter 3' },
+    { slug: 'mesh',        title: 'Mesh 網路',          displayTitle: 'Mesh 網路：氾濫、抑制與空中時間', emoji: '🕸️', href: '/physics/rf/mesh/', chapter: 'Chapter 3' },
   ],
   supplements: {
     'link-budget': [

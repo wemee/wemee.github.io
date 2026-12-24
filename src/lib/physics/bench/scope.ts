@@ -10,7 +10,7 @@ import { onDrag } from '@/lib/kit/input';
 import { createLoop, type Loop } from '@/lib/kit/loop';
 import { damp, reducedMotion } from '@/lib/kit/juice';
 import { find } from './dom';
-import { curveLabelSpot, flagSpot, keepInside, type Box, type Glass } from './glass';
+import { curveLabelSpot, flagSpot, keepInside, lineBoxes, type Box, type Glass } from './glass';
 import { BEAM, GLASS, GUESS, glowDot, glowStroke, graticule, tube } from './phosphor';
 import { drag, flat, isLine, join, lift, press, type Drawn, type Tip } from './sketch';
 
@@ -112,7 +112,7 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
   // 訪客的下注分兩層：線墊在課程的字下面，名字最後才放，才知道要避開哪些字
   const guesses: ((beam: Beam, dt: number) => void)[] = [];
   const names: ((beam: Beam, dt: number) => void)[] = [];
-  /** 這一幀寫了哪些字 */
+  /** 這一幀寫了哪些字、量出來的線經過哪裡：「我猜」和旗子要躲開它們 */
   const written: Box[] = [];
 
   // now 是這一幀的線，trail 是淡掉中的餘輝；兩張都是黑底，用 lighten 取比較亮的那個。
@@ -147,7 +147,8 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
 
   const px = (x: number) => ((x - x0) / (x1 - x0)) * view.width;
   const py = (y: number) => (1 - (y - y0) / (y1 - y0)) * view.height;
-  const beamOn = (g: CanvasRenderingContext2D): Beam => {
+  /** mine：畫訪客自己的線用的。名字本來就貼著那條線走，不必記 */
+  const beamOn = (g: CanvasRenderingContext2D, mine = false): Beam => {
     const stroke = (path: () => void, s: TraceStyle = {}) => {
       g.save();
       g.globalAlpha = s.alpha ?? 1;
@@ -163,9 +164,10 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
       py,
       line(ys, style, xs) {
         const n = ys.length;
-        stroke(() => {
-          for (let i = 0; i < n; i++) g.lineTo(px(xs ? xs[i] : x0 + ((x1 - x0) * i) / (n - 1)), py(ys[i]));
-        }, style);
+        const sx = Array.from({ length: n }, (_, i) => px(xs ? xs[i] : x0 + ((x1 - x0) * i) / (n - 1)));
+        const sy = Array.from(ys, py);
+        stroke(() => sx.forEach((x, i) => g.lineTo(x, sy[i])), style);
+        if (!mine && names.length) written.push(...lineBoxes(glass(), sx, sy));
       },
       fn(f, style) {
         const n = Math.max(2, Math.ceil(view.width / 2));
@@ -205,6 +207,7 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
   };
   const beam = beamOn(ng);
   const topBeam = beamOn(ctx);
+  const handBeam = beamOn(ctx, true);
 
   const black = (g: CanvasRenderingContext2D, alpha: number) => {
     g.save();
@@ -254,7 +257,8 @@ export function scope(target: string | HTMLElement, options: ScopeOptions = {}):
         ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(trail, 0, 0);
         ctx.restore();
-        for (const layer of [guesses, overlays, names]) for (const paint of layer) paint(topBeam, dt);
+        for (const paint of guesses) paint(handBeam, dt);
+        for (const layer of [overlays, names]) for (const paint of layer) paint(topBeam, dt);
       });
       // 關到全黑就不用再畫了
       if (!on && warm === 0) loop.pause();

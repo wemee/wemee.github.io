@@ -4,7 +4,7 @@
  * 看不出來的退回一般比例，寫進 guessed，畫面就會請使用者看一眼才放行。
  */
 import type { Face, Gray } from './face';
-import { toImage, type Head, type Point, type View } from './fit';
+import { chin, toImage, toPhoto, type Head, type Point, type View } from './fit';
 import { eyeTilt, type Marks } from './marks';
 import type { Spec } from './specs';
 
@@ -150,10 +150,15 @@ export interface Backdrop {
   spread: number;
   /** 左右上角有多少比例是連成一片的背景。頭髮長會蓋掉一些，書櫃那種幾乎是 0 */
   plain: number;
+  /** 左右兩側（頭頂上面到下巴）比較亂的那一側，有多少比例被東西佔著 */
+  clutter: number;
 }
 
-/** 看成品左右上角、肩膀以上的兩塊。只量連成一片的背景，頭髮不算 */
-export function judgeBackdrop(image: Pixels, view: View, spec: Spec, mask = backdrop(image)): Backdrop | null {
+/**
+ * 看成品左右上角、肩膀以上的兩塊。只量連成一片的背景，頭髮不算。
+ * head 用來知道兩側該看到哪裡為止：往下到下巴，再下去是肩膀；往裡到臉頰
+ */
+export function judgeBackdrop(image: Pixels, view: View, spec: Spec, head: Head, mask = backdrop(image)): Backdrop | null {
   const light: number[] = [];
   const tint: number[] = [];
   let all = 0;
@@ -172,7 +177,70 @@ export function judgeBackdrop(image: Pixels, view: View, spec: Spec, mask = back
     }
   }
   if (all < 40) return null;
-  if (light.length < 10) return { light: 0, tint: 0, spread: 0, plain: 0 };
+  const clutter = findClutter(image, view, spec, head);
+  if (light.length < 10) return { light: 0, tint: 0, spread: 0, plain: 0, clutter };
   const at = (list: number[], q: number) => list.sort((a, b) => a - b)[Math.floor(q * (list.length - 1))];
-  return { light: at(light, 0.5), tint: at(tint, 0.5), spread: at(light, 0.9) - at(light, 0.1), plain: light.length / all };
+  return { light: at(light, 0.5), tint: at(tint, 0.5), spread: at(light, 0.9) - at(light, 0.1), plain: light.length / all, clutter };
+}
+
+/** 兩側各看多寬（照片寬的幾分之幾） */
+const SIDE_WIDTH = 0.12;
+const STEP = 0.02;
+const ROWS = 50;
+/** 頭的中線到臉頰，佔頭長多少 */
+const CHEEK = 0.33;
+
+/**
+ * 肩膀旁邊的旗子、門框、別人的手。每一欄從上往下走，跟一路上的顏色差太多就不是背景；
+ * 再一列一列從照片邊緣往臉走：先碰到東西、後面又看到背景，那東西就不是頭髮也不是衣服。
+ * 貼著頭或肩膀、中間沒有背景的看不出來，不裝懂。
+ */
+function findClutter({ data, width: w, height: h }: Pixels, view: View, spec: Spec, head: Head): number {
+  const low = toPhoto(view, spec, chin(head)).y / spec.h - 0.03;
+  const middle = toPhoto(view, spec, head).x / spec.w;
+  const cheek = (CHEEK * head.length) / view.perMm / spec.w;
+  const columns = Math.round(1 / STEP) + 1;
+  /** null：這裡已經超出照片 */
+  const wall: (boolean | null)[][] = [];
+  for (let c = 0; c < columns; c++) {
+    const fx = Math.min(0.99, Math.max(0.01, c * STEP));
+    const sky = [0, 0, 0];
+    let steps = 0;
+    const column: (boolean | null)[] = Array(ROWS).fill(null);
+    // 一格走四步，模糊的邊緣才不會一步就跨過去
+    for (let n = 0; n < ROWS * 4; n++) {
+      const q = toImage(view, spec, { x: fx * spec.w, y: (0.01 + (low * n) / (ROWS * 4)) * spec.h });
+      const [x, y] = [Math.round(q.x), Math.round(q.y)];
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = (y * w + x) * 4;
+      const row = n >> 2;
+      if (steps > 3 && Math.abs(data[i] - sky[0]) + Math.abs(data[i + 1] - sky[1]) + Math.abs(data[i + 2] - sky[2]) > 48) {
+        column[row] = false;
+        continue;
+      }
+      column[row] ??= true;
+      const mix = Math.max(1 / ++steps, 0.12); // 背景有漸層，慢慢跟著變
+      for (let k = 0; k < 3; k++) sky[k] += (data[i + k] - sky[k]) * mix;
+    }
+    wall.push(column);
+  }
+  const edge = Math.round(SIDE_WIDTH / STEP) + 1;
+  const sides = [[wall, middle - cheek] as const, [wall.slice().reverse(), 1 - middle - cheek] as const].map(([side, inner]) => {
+    let found = 0;
+    for (let row = 0; row < ROWS; row++) {
+      let stuff = 0;
+      let gap = 0;
+      for (let c = 0; c * STEP < inner; c++) {
+        if (side[c][row] === null) continue;
+        gap = side[c][row] ? gap + 1 : 0;
+        if (!gap) stuff += Number(c < edge);
+        // 只露出一格的，多半是髮絲的縫
+        if (gap < 2) continue;
+        found += stuff;
+        stuff = 0;
+      }
+    }
+    return found / (ROWS * edge);
+  });
+  return Math.max(...sides);
 }

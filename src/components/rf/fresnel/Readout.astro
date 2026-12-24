@@ -41,6 +41,8 @@ import { START } from './words';
   .readout .mute[aria-pressed='true'] .off { display: inline; }
 
   @media (max-width: 1199px) { .readout .keys { flex-direction: column; } }
+  /* 再窄，旁白一行只剩兩個字，會往下疊到布條。鍵縮到剛好包住字，讓一點給它 */
+  @media (max-width: 1023px) { .readout .tell { grid-template-columns: minmax(0, 1fr) auto; } }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-stage .rf-title { width: auto; }
     .readout { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; align-items: start; gap: 0 14px; padding: 12px 16px 14px; background: var(--rf-sheet); border-top: 1.5px solid var(--rf-ink); }

@@ -7,7 +7,8 @@ import { clamp, damp, lerp } from '@/lib/kit/juice';
 import { sound } from '@/lib/kit/sound';
 import { BEAM, glowDot, glowStroke, graticule, tube } from '../phosphor';
 import { SPOT, type MachineId } from './art';
-import { bellRound, FigureEight, HANDOVER, Ising, landPhoton, pushLeft, RingRoad, ROAD, SLIT, spreadK, tunnelChance, type BellRound } from './models';
+import { BELL_AT } from '@/lib/physics/lessons/bell.words';
+import { bellRound, FigureEight, HANDOVER, Ising, landPhoton, pushLeft, RingRoad, ROAD, shareRight, SLIT, spreadK, tunnelChance, type BellRound } from './models';
 
 type G = CanvasRenderingContext2D;
 
@@ -24,6 +25,24 @@ export interface Screen {
 
 const mono = (size: number, weight = 700) => `${weight} ${size}px 'B612 Mono', ui-monospace, Menlo, monospace`;
 const TAU = Math.PI * 2;
+
+/** 銅鈴：頂上一顆鈕，裙邊往外張。y 是下緣 */
+function dome(g: G, x: number, y: number, r: number, h: number) {
+  const shape = (color: string, left: number, right: number) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(x + left, y);
+    g.bezierCurveTo(x + left * 0.78, y - h * 0.3, x + left * 0.86, y - h, x + (left + right) / 2, y - h);
+    g.bezierCurveTo(x + right * 0.86, y - h, x + right * 0.78, y - h * 0.3, x + right, y);
+    g.fill();
+  };
+  g.fillStyle = '#26251f';
+  g.fillRect(x - r * 0.13, y - h * 1.2, r * 0.26, h * 0.3);
+  shape('#c98f24', -r, r);
+  shape('#f3c869', -r * 0.72, -r * 0.1);
+  g.fillStyle = '#8a5d12';
+  g.fillRect(x - r, y - h * 0.09, r * 2, h * 0.13);
+}
 
 /** 離屏畫布：底片、磁區這種累積的東西 */
 function offscreen(w: number, h: number) {
@@ -57,86 +76,109 @@ class Coupled implements Screen {
   }
 
   draw(g: G, warm: number) {
-    const { paper, pivots, bar, rod } = SPOT['physics-coupled-oscillator'];
+    const { paper, pivots, bar, rod, rail } = SPOT['physics-coupled-oscillator'];
     if (warm <= 0) this.swing *= 0.985;
-    const now = pushLeft(this.t).map((v) => v * this.swing);
-    const bob = pivots.map((x, i) => {
-      const angle = now[i] * 0.3;
-      return { x: x + Math.sin(angle) * rod, y: bar + Math.cos(angle) * rod, sx: x + Math.sin(angle) * rod * 0.62, sy: bar + Math.cos(angle) * rod * 0.62 };
+    const tilt = (v: number) => v * 0.34;
+    const bob = pushLeft(this.t).map((v, i) => {
+      const angle = tilt(v * this.swing);
+      const at = (r: number) => [pivots[i] + Math.sin(angle) * r, bar + Math.cos(angle) * r] as const;
+      return { at: at(rod), mid: at(rod * 0.62) };
     });
-    // 中間那條彈簧
-    g.strokeStyle = '#6a665a';
-    g.lineWidth = 2;
-    g.beginPath();
-    const [a, b] = bob;
-    g.moveTo(a.sx, a.sy);
-    for (let i = 1; i < 24; i++) g.lineTo(lerp(a.sx, b.sx, i / 24), lerp(a.sy, b.sy, i / 24) + (i > 2 && i < 22 ? (i % 2 ? -5 : 5) : 0));
-    g.lineTo(b.sx, b.sy);
-    g.stroke();
-    bob.forEach((p, i) => {
-      g.strokeStyle = '#3a382f';
-      g.lineWidth = 3;
+    const colors = ['#c02b18', '#1f4f8c'];
+    const line = (color: string, width: number, path: () => void) => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
       g.beginPath();
-      g.moveTo(pivots[i], bar);
-      g.lineTo(p.x, p.y);
+      path();
       g.stroke();
-      const color = i ? '#1f4f8c' : '#c02b18';
-      for (const [r, fill] of [[17, '#0003'], [15, color]] as const) {
-        g.fillStyle = fill;
-        g.beginPath();
-        g.arc(p.x + (r - 15), p.y + (r - 15) * 2, r > 15 ? 15 : r, 0, TAU);
-        g.fill();
-      }
-      g.strokeStyle = 'rgb(255 255 255 / .6)';
-      g.lineWidth = 2.6;
-      g.lineCap = 'round';
+    };
+    const block = (color: string, x: number, y: number, w: number, h: number, r: number | number[] = 0) => {
+      g.fillStyle = color;
       g.beginPath();
-      g.arc(p.x, p.y, 10, Math.PI * 1.05, Math.PI * 1.45);
-      g.stroke();
-    });
+      g.roundRect(x, y, w, h, r);
+      g.fill();
+    };
+    g.save();
+    g.lineJoin = 'round';
 
-    // 紙：從上面進、往下走，兩支筆固定在上緣
+    // 紙：從橫樑後面出來，往下走
     g.save();
     g.beginPath();
-    g.rect(paper.x, paper.y, paper.w, paper.h);
+    g.rect(paper.x, paper.y + 6, paper.w, paper.h - 10);
     g.clip();
-    const roll = (this.t * 11) % 14;
-    g.strokeStyle = '#e2b98f';
-    g.lineWidth = 0.8;
-    g.beginPath();
-    for (let y = roll - 14; y < paper.h; y += 14) {
-      g.moveTo(paper.x, paper.y + y);
-      g.lineTo(paper.x + paper.w, paper.y + y);
-    }
-    for (let x = 13; x < paper.w; x += 25) {
-      g.moveTo(paper.x + x, paper.y);
-      g.lineTo(paper.x + x, paper.y + paper.h);
-    }
-    g.stroke();
-    const mid = [paper.x + paper.w * 0.27, paper.x + paper.w * 0.73];
-    const top = paper.y + 17;
-    mid.forEach((x, pen) => {
-      g.strokeStyle = pen ? '#1f4f8c' : '#c02b18';
-      g.lineWidth = 1.9;
-      g.lineJoin = 'round';
-      g.beginPath();
-      this.ink.forEach((v, i) => g.lineTo(x + v[pen] * 46, top + i * 0.62));
-      g.stroke();
+    const roll = (this.t * 9.3) % 16;
+    line('#e2b98f', 0.8, () => {
+      for (let y = roll - 16; y < paper.h; y += 16) {
+        g.moveTo(paper.x + 14, paper.y + y);
+        g.lineTo(paper.x + paper.w - 14, paper.y + y);
+      }
+      for (let x = 14; x < paper.w; x += 24) {
+        g.moveTo(paper.x + x, paper.y);
+        g.lineTo(paper.x + x, paper.y + paper.h);
+      }
     });
-    g.fillStyle = 'rgb(0 0 0 / .2)';
-    g.fillRect(paper.x, paper.y, paper.w, 6);
-    mid.forEach((x, pen) => {
-      const tip = x + now[pen] * 46;
-      g.strokeStyle = '#2b2a23';
-      g.lineWidth = 3.4;
+    g.fillStyle = '#6a6455';
+    for (let y = roll - 8; y < paper.h; y += 16) for (const x of [paper.x + 7, paper.x + paper.w - 7]) {
       g.beginPath();
-      g.moveTo(x, paper.y - 8);
-      g.lineTo(tip, top);
-      g.stroke();
-      g.fillStyle = pen ? '#1f4f8c' : '#c02b18';
-      g.beginPath();
-      g.arc(tip, top, 4, 0, TAU);
+      g.arc(x, paper.y + y, 2, 0, TAU);
       g.fill();
+    }
+    const nib = rail + 13;
+    pivots.forEach((x, pen) => line(colors[pen], 1.9, () => this.ink.forEach((v, i) => g.lineTo(x + Math.sin(tilt(v[pen])) * rod, nib + i * 0.62))));
+    g.restore();
+
+    // 力氣在誰身上
+    const face = { x: 130, y: 60 };
+    block('#8c3f2b', 101, 26, 58, 43, [0, 0, 7, 7]);
+    block('#f7f0dc', 105, 26, 50, 38, [0, 0, 5, 5]);
+    colors.forEach((color, i) => line(color, 4, () => g.arc(face.x, face.y, 23, Math.PI * (i ? 1.51 : 1.2), Math.PI * (i ? 1.8 : 1.49))));
+    const needle = Math.PI * lerp(1.2, 1.8, lerp(0.5, shareRight(this.t), this.swing));
+    g.lineCap = 'round';
+    line('#1b1a15', 2.2, () => {
+      g.moveTo(face.x, face.y);
+      g.lineTo(face.x + Math.cos(needle) * 24, face.y + Math.sin(needle) * 24);
+    });
+    g.fillStyle = '#1b1a15';
+    g.beginPath();
+    g.arc(face.x, face.y, 4.4, 0, TAU);
+    g.fill();
+    g.lineCap = 'butt';
+
+    // 橫桿：筆夾在上面，跟著球左右走
+    block('#6c6759', 4, rail - 4.5, 252, 9);
+    block('#ded8c8', 4, rail - 4.5, 252, 5);
+    for (const x of [0, 246]) block('#1f1e18', x, rail - 8, 14, 16, 2);
+
+    // 中間那條彈簧
+    const [a, b] = bob.map((p) => p.mid);
+    line('#6a665a', 2, () => {
+      g.moveTo(a[0], a[1]);
+      for (let i = 1; i < 24; i++) g.lineTo(lerp(a[0], b[0], i / 24), lerp(a[1], b[1], i / 24) + (i > 2 && i < 22 ? (i % 2 ? -5 : 5) : 0));
+      g.lineTo(b[0], b[1]);
+    });
+    bob.forEach(({ at: [x, y] }, i) => {
+      line('#26251f', 3.4, () => {
+        g.moveTo(pivots[i], bar);
+        g.lineTo(x, y);
+        g.lineTo(x, rail);
+      });
+      block('#8a6420', x - 8, rail - 6, 16, 12, 2);
+      block('#d9a441', x - 8, rail - 6, 16, 9.5, 2);
+      g.fillStyle = colors[i];
+      g.beginPath();
+      g.moveTo(x - 5, rail + 6);
+      g.lineTo(x + 5, rail + 6);
+      g.lineTo(x, nib);
+      g.fill();
+      for (const [r, fill] of [[17, '#0003'], [15, colors[i]]] as const) {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.arc(x + (r - 15), y + (r - 15) * 2, 15, 0, TAU);
+        g.fill();
+      }
+      g.lineCap = 'round';
+      line('rgb(255 255 255 / .6)', 2.6, () => g.arc(x, y, 10, Math.PI * 1.05, Math.PI * 1.45));
+      g.lineCap = 'butt';
     });
     g.restore();
   }
@@ -370,7 +412,7 @@ class Slit implements Screen {
     this.count++;
     const { g } = this.film;
     g.globalCompositeOperation = 'lighter';
-    g.fillStyle = 'rgb(255 190 40 / .62)';
+    g.fillStyle = 'rgb(102 255 179 / .62)';
     g.beginPath();
     g.arc(x, y, 1.9, 0, TAU);
     g.fill();
@@ -396,7 +438,7 @@ class Slit implements Screen {
       g.drawImage(this.film.canvas, film.x, film.y, film.w, film.h);
       for (const f of this.fresh) {
         g.globalAlpha = 1 - f.age / 0.45;
-        glowDot(g, film.x + f.x, film.y + f.y, 1.6 + f.age * 3, '#ffd166', 1.4);
+        glowDot(g, film.x + f.x, film.y + f.y, 1.6 + f.age * 3, '#66ffb3', 1.4);
       }
       g.restore();
       g.save();
@@ -443,15 +485,17 @@ class Wall implements Screen {
       this.flip[0] = 0;
       this.lucky = this.rng.chance(LEAK);
       if (this.live) sound.thud({ id: 'wall', freq: 120, gain: 0.3, release: 0.09 });
-      if (this.lucky) {
-        this.through++;
-        this.flip[1] = 0;
-        this.glow = 1;
-        if (this.live) sound.tone({ id: 'lucky', freq: 'E6', release: 0.7, gain: 0.16, delay: 0.05 });
-      }
     }
     if (this.p >= 2) {
       this.p = 0;
+      if (this.lucky) {
+        // 滾到底敲到鈴
+        this.lucky = false;
+        this.through++;
+        this.flip[1] = 0;
+        this.glow = 1;
+        if (this.live) sound.tone({ id: 'lucky', freq: 'C7', release: 0.9, gain: 0.14 });
+      }
       if (this.hits >= 999) this.hits = this.through = 0;
     }
   }
@@ -488,7 +532,7 @@ class Wall implements Screen {
   }
 
   draw(g: G, warm: number) {
-    const { left, right, track, wall, lamp } = SPOT['physics-tunneling'];
+    const { left, right, track, wall, bell } = SPOT['physics-tunneling'];
     const on = warm > 0.3;
     this.reel(g, left, this.hits, 3, this.flip[0], on);
     this.reel(g, right, this.through, 3, this.flip[1], on);
@@ -496,10 +540,10 @@ class Wall implements Screen {
     const goes = this.lucky && this.p > 1;
     const out = this.p - 1;
     // 粒子到牆前是一顆；撞上之後，不是彈回來就是整顆出現在另一邊，不會分成兩半
-    const x = this.p < 1 ? lerp(10, face, this.p) : goes ? lerp(wall.x + wall.w + 9, 392, out) : lerp(face, 10, out);
+    const x = this.p < 1 ? lerp(10, face, this.p) : goes ? lerp(wall.x + wall.w + 9, bell.x - 16, out) : lerp(face, 10, out);
     if (on) {
       g.save();
-      g.globalAlpha = this.p < 0.12 ? this.p / 0.12 : out > 0.8 ? (1 - out) * 5 : 1;
+      g.globalAlpha = this.p < 0.12 ? this.p / 0.12 : out > 0.8 && !goes ? (1 - out) * 5 : 1;
       g.fillStyle = '#0003';
       g.beginPath();
       g.arc(x + 2, track + 2.4, 9, 0, TAU);
@@ -517,18 +561,20 @@ class Wall implements Screen {
       g.fill();
       g.restore();
     }
-    g.fillStyle = '#3a382f';
-    g.beginPath();
-    g.arc(lamp.x - 6, lamp.y - 6, 8, 0, TAU);
-    g.fill();
-    g.fillStyle = '#173f28';
-    g.beginPath();
-    g.arc(lamp.x - 6, lamp.y - 6, 5.6, 0, TAU);
-    g.fill();
+    dome(g, bell.x, bell.y - 3, 11, 9);
+    g.fillStyle = '#1b1a15';
+    g.fillRect(bell.x - 12, bell.y - 3, 24, 5);
     if (on && this.glow > 0) {
       g.save();
-      g.globalAlpha = this.glow;
-      glowDot(g, lamp.x - 6, lamp.y - 6, 6, '#4dff95', 1.8);
+      g.globalAlpha = Math.min(1, this.glow * 1.6);
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.lineCap = 'round';
+      for (const r of [19, 25]) for (const [from, to] of [[1.18, 1.42], [1.58, 1.82]]) {
+        g.beginPath();
+        g.arc(bell.x, bell.y - 3, r, Math.PI * from, Math.PI * to);
+        g.stroke();
+      }
       g.restore();
     }
   }
@@ -536,45 +582,87 @@ class Wall implements Screen {
   settle() {
     for (let i = 0; i < 60 * 64; i++) this.update(1 / 60);
     while (!(this.lucky && this.p > 1.3 && this.p < 1.6)) this.update(1 / 60);
-    this.glow = 1;
   }
 }
 
 /* ---------------- 貝爾 ---------------- */
 
+/** 一場考幾題，和課裡一樣 */
+const EXAM = 400;
+
 class Booths implements Screen {
   live = false;
   private rng = createRng(3);
+  /** 眼前這一題；四百題太快，燈照看得清楚的速度換就好，其他的直接記分 */
   private round: BellRound = bellRound(this.rng);
+  private beat = 0;
+  private told = false;
   private clock = 0;
+  private owed = 0;
   private wins = 0;
   private rounds = 0;
-  private told = false;
+  /** 考完幾秒了：等一下、砝碼衝上去敲鈴、停著給人看，再考一場 */
+  private after = 0;
+  /** 砝碼爬到幾成；鈴晃得多大 */
+  private puck = 0;
+  private swing = 0;
+
+  private mark(win: boolean) {
+    if (this.rounds >= EXAM) return;
+    this.rounds++;
+    this.wins += +win;
+  }
 
   update(dt: number) {
-    this.clock += dt * 1.7;
-    if (!this.told && this.clock > 0.45) {
+    this.clock += dt;
+    this.swing = Math.max(0, this.swing - dt * 0.7);
+    if (this.rounds >= EXAM) return this.finish(dt);
+    this.beat += dt * 1.7;
+    if (!this.told && this.beat > 0.45) {
       this.told = true;
-      this.rounds++;
-      this.wins += +this.round.win;
+      this.mark(this.round.win);
       if (this.live) {
         sound.tone({ id: 'bell-a', freq: this.round.a ? 520 : 390, release: 0.12, gain: 0.08, pan: -0.7 });
         sound.tone({ id: 'bell-b', freq: this.round.b ? 520 : 390, release: 0.12, gain: 0.08, pan: 0.7, delay: 0.02 });
       }
     }
-    if (this.clock > 1) {
-      this.clock = 0;
+    if (this.beat > 1) {
+      this.beat = 0;
       this.told = false;
       this.round = bellRound(this.rng);
-      // 只看最近的樣子就好，但要夠多回合數字才穩
-      if (this.rounds >= 999) this.rounds = this.wins = 0;
     }
+    // 前兩題慢慢來，後面愈考愈快，四秒左右考完
+    this.owed += dt * 2 * Math.exp(Math.max(0, this.clock - 1.2) * 1.9);
+    for (; this.owed >= 1; this.owed--) if (this.clock > 1.2) this.mark(bellRound(this.rng).win);
+  }
+
+  private finish(dt: number) {
+    const before = this.after;
+    this.after += dt;
+    const top = Math.min(BELL_AT, this.wins / this.rounds);
+    if (this.after < 0.4) return;
+    if (this.after < 3.4) {
+      const was = this.puck;
+      this.puck = Math.min(top, this.puck + dt * 3.4);
+      if (was < BELL_AT && this.puck >= BELL_AT) {
+        this.swing = 1;
+        if (this.live) for (const [freq, gain, release] of [[1319, 0.15, 1.4], [3480, 0.05, 0.5]]) sound.tone({ id: `bell-${freq}`, freq, gain, release });
+      }
+      if (this.live && before < 0.4) sound.thud({ id: 'mallet', freq: 110, gain: 0.35, release: 0.1 });
+      return;
+    }
+    this.puck = Math.max(0, this.puck - dt * 2);
+    if (this.puck) return;
+    this.rounds = this.wins = this.owed = this.clock = this.after = this.beat = 0;
+    this.told = false;
+    this.round = bellRound(this.rng);
   }
 
   draw(g: G, warm: number) {
-    const { a, b, dome, board } = SPOT['physics-bell'];
+    const { a, b, dome: roof, board, tower } = SPOT['physics-bell'];
     const on = warm > 0.3;
     const { round } = this;
+    const says = 156;
     const lampAt = (x: number, y: number, r: number, lit: string | null, off: string) => {
       g.fillStyle = '#1b1a15';
       g.beginPath();
@@ -592,32 +680,63 @@ class Booths implements Screen {
       g.arc(x, y, r * 0.66, Math.PI * 1.05, Math.PI * 1.45);
       g.stroke();
     };
-    for (const [x, ask, says] of [[a, round.askA, round.a], [b, round.askB, round.b]] as const) {
-      lampAt(x, dome - 5, 15, on ? (ask ? '#ff4022' : '#2468ff') : null, on ? (ask ? '#8c1f10' : '#12307a') : '#47443a');
-      lampAt(x - 25, 120, 15, on && this.told && says ? '#ffd36b' : null, '#5a4a26');
-      lampAt(x + 25, 120, 15, on && this.told && !says ? '#ffd36b' : null, '#5a4a26');
+    for (const [x, ask, circle] of [[a, round.askA, round.a], [b, round.askB, round.b]] as const) {
+      lampAt(x, roof - 5, 15, on ? (ask ? '#ff4022' : '#2468ff') : null, on ? (ask ? '#8c1f10' : '#12307a') : '#47443a');
+      lampAt(x - 25, says, 15, on && this.told && circle ? '#ffd36b' : null, '#5a4a26');
+      lampAt(x + 25, says, 15, on && this.told && !circle ? '#ffd36b' : null, '#5a4a26');
       g.strokeStyle = on && this.told ? 'rgb(30 20 0 / .8)' : 'rgb(255 255 255 / .35)';
       g.lineWidth = 2.6;
       g.beginPath();
-      g.arc(x - 25, 120, 5.6, 0, TAU);
-      g.moveTo(x + 20.5, 115.5);
-      g.lineTo(x + 29.5, 124.5);
-      g.moveTo(x + 29.5, 115.5);
-      g.lineTo(x + 20.5, 124.5);
+      g.arc(x - 25, says, 5.6, 0, TAU);
+      g.moveTo(x + 20.5, says - 4.5);
+      g.lineTo(x + 29.5, says + 4.5);
+      g.moveTo(x + 29.5, says - 4.5);
+      g.lineTo(x + 20.5, says + 4.5);
       g.stroke();
     }
+
+    // 鈴掛在八成的地方，敲到才晃
+    g.save();
+    g.translate(tower.x, 2);
+    if (this.swing > 0) {
+      g.strokeStyle = '#ffcf3f';
+      g.lineWidth = 3.4;
+      g.lineCap = 'round';
+      g.globalAlpha = Math.min(1, this.swing * 1.8);
+      g.beginPath();
+      for (let i = -4; i <= 4; i++) if (i) {
+        const [x, y] = [Math.sin(i * 0.36), -Math.cos(i * 0.36)];
+        g.moveTo(x * 41, 26 + y * 41);
+        g.lineTo(x * 53, 26 + y * 53);
+      }
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.rotate(Math.sin(this.swing * 34) * this.swing ** 2 * 0.24);
+    dome(g, 0, 40, 26, 31);
+    g.restore();
+
+    const height = tower.low - (Math.min(on ? this.puck : 0, BELL_AT) / BELL_AT) * tower.rise;
+    g.fillStyle = '#7d160b';
+    g.fillRect(tower.x - 17, height - 5, 34, 12);
+    g.fillStyle = '#d7331f';
+    g.fillRect(tower.x - 17, height - 5, 34, 9);
+    g.fillStyle = 'rgb(255 255 255 / .45)';
+    g.fillRect(tower.x - 17, height - 5, 34, 1.8);
+
     // 輝光管
     const rate = this.rounds ? (this.wins / this.rounds) * 100 : 0;
     const text = this.rounds < 12 ? '··' : String(Math.round(rate));
     g.save();
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = mono(34, 400);
+    g.font = mono(28, 400);
     g.strokeStyle = 'rgb(255 190 130 / .12)';
+    g.lineWidth = 2;
     [0, 1].forEach((i) => {
-      const x = board.x + 25 + i * 33;
+      const x = board.x + 20 + i * 27;
       g.beginPath();
-      g.roundRect(x - 15, board.y + 4, 30, board.h - 8, 13);
+      g.roundRect(x - 12, board.y + 3, 24, board.h - 6, 11);
       g.stroke();
       if (!on) return;
       g.globalCompositeOperation = 'lighter';
@@ -632,14 +751,15 @@ class Booths implements Screen {
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
     });
-    g.font = mono(17, 700);
+    g.font = mono(15, 700);
     g.fillStyle = on ? '#ff9a4a' : '#4b3424';
-    g.fillText('%', board.x + 88, board.y + board.h / 2 + 8);
+    g.fillText('%', board.x + 73, board.y + board.h / 2 + 6);
     g.restore();
   }
 
   settle() {
-    while (this.rounds < 400 || !this.round.askA || this.round.askB || !this.told) this.update(1 / 60);
+    while (this.after < 0.8) this.update(1 / 60);
+    this.told = true;
   }
 }
 

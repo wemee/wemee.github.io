@@ -12,12 +12,12 @@ interface Box { x: number; y: number; w: number; h: number }
 
 /** 外殼與畫面都要用到的位置 */
 export const SPOT = {
-  'physics-coupled-oscillator': { paper: { x: 20, y: 146, w: 226, h: 116 }, pivots: [112, 212], bar: 14, rod: 92 },
+  'physics-coupled-oscillator': { paper: { x: 15, y: 26, w: 230, h: 234 }, pivots: [80, 180], bar: 24, rod: 88, rail: 146 },
   'physics-ising': { eye: { x: 118, y: 104, r: 82 }, glass: { x: 34, y: 233, w: 126, h: 9 } },
   'physics-uncertainty': { reels: [[88, 80], [312, 80]], r: 60, crt: { x: 24, y: 173, w: 288, h: 67 } },
   'physics-double-slit': { film: { x: 22, y: 38, w: 288, h: 128 }, count: { x: 326, y: 40, w: 66, h: 24 }, lamp: { x: 352, y: 18 } },
-  'physics-tunneling': { left: { x: 26, y: 92, w: 126, h: 62 }, right: { x: 248, y: 92, w: 126, h: 62 }, track: 62, wall: { x: 176, w: 48 }, lamp: { x: 386, y: 78 } },
-  'physics-bell': { a: 62, b: 358, dome: 24, board: { x: 160, y: 54, w: 100, h: 46 } },
+  'physics-tunneling': { left: { x: 26, y: 92, w: 126, h: 62 }, right: { x: 248, y: 92, w: 126, h: 62 }, track: 62, wall: { x: 176, w: 48 }, bell: { x: 382, y: 72 } },
+  'physics-bell': { a: 62, b: 358, dome: 60, board: { x: 150, y: 172, w: 86, h: 36 }, tower: { x: 210, low: 150, rise: 96 } },
   nbody: { x: 215, y: 184, r: 148 },
   traffic: { ring: { x: 24, y: 26, w: 300, h: 300 }, map: { x: 344, y: 26, w: 132, h: 300 } },
 } satisfies Record<MachineId, unknown>;
@@ -80,17 +80,18 @@ export interface Dial {
 type Art = { w: number; h: number; svg: string; /** 撥桿中心與高度 */ switch: { x: number; y: number; size: number }; dials?: Dial[]; /** 操作台：旋鈕與撥桿排在一起的那一塊 */ deck?: Box };
 
 export const ART: Record<MachineId, Art> = {
-  /* 雙筆條帶記錄器：上面吊著兩個真的擺，下面一捲紙 */
+  /* 鑄鐵橫樑吊著兩個真的擺，記錄紙從擺的後面往下走。紙、橫桿、錶、筆都會動，畫在 canvas 上 */
   'physics-coupled-oscillator': {
-    w: 330, h: 290, switch: { x: 283, y: 204, size: 54 },
+    w: 330, h: 290, switch: { x: 297, y: 196, size: 54 },
     svg: (() => {
-      const { paper } = SPOT['physics-coupled-oscillator'];
-      const post = (x: number) => `<path d="M${x} 12V140" stroke="#6f6b5e" stroke-width="9"/><path d="M${x - 2.4} 12V140" stroke="#e8e3d4" stroke-width="2.4"/>`;
-      return post(38) + post(286) +
-        rect(box(22, 4, 280, 12), 3, '#3a382f') + `<path d="M26 5.6H298" stroke="#fff" stroke-opacity=".4" stroke-width="1.6"/>` +
-        cabinet(box(0, 128, 330, 153), 7, '#a8624a') + feet(330, 290) +
-        plate(box(10, 136, 310, 136)) + well(paper, 2, '#efe7d2') +
-        screw(312, 268, 74, 3.4) + screw(312, 144, 130, 3.4);
+      const { paper, pivots } = SPOT['physics-coupled-oscillator'];
+      const iron = '#8c3f2b';
+      const post = (x: number) => `<path d="M${x} 20V262" stroke="#6f6b5e" stroke-width="9"/><path d="M${x - 2.4} 20V262" stroke="#e8e3d4" stroke-width="2.4"/>`;
+      const hanger = (x: number) => rect(box(x - 11, 16, 22, 13), 2.5, '#8a6420') + rect(box(x - 11, 16, 22, 10.5), 2.5, '#d9a441') + `<path d="M${x - 9} 17.4h18" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`;
+      return feet(330, 290) + post(11) + post(249) + rect(paper, 0, '#f4ecd6') + `<path d="M${paper.x} 29H${paper.x + paper.w}" stroke="#000" stroke-opacity=".2" stroke-width="6"/>` +
+        cabinet(box(0, 2, 260, 24), 5, iron) + screw(14, 14, 40, 6) + screw(246, 14, 110, 6) + pivots.map(hanger).join('') +
+        cabinet(box(268, 128, 62, 140), 6, iron) + plate(box(274, 135, 46, 116)) + screw(281, 142, 74, 3) + screw(313, 244, 130, 3) +
+        cabinet(box(0, 256, 330, 25), 6, iron);
     })(),
   },
 
@@ -150,7 +151,7 @@ export const ART: Record<MachineId, Art> = {
       return cabinet(box(0, 76, 400, 141), 7, '#6b7f86') + feet(400, 226) +
         plate(box(9, 84, 160, 125), 4) + plate(box(231, 84, 160, 125), 4) + groove(6, 168) + groove(226, 168) +
         well(left, 3, '#14130e') + well(right, 3, '#14130e') +
-        engraved(89, 190, '撞了幾次') + engraved(311, 190, '跑到這邊幾次') +
+        engraved(89, 190, '撞了幾顆') + engraved(311, 190, '跑到這邊幾顆') +
         /* 鉛牆 */
         rect(box(wall.x, 4, wall.w, 213), 2, '#4c5154') + `<path d="M${wall.x + 2} 6V216" stroke="#a9b0b2" stroke-width="3"/><path d="M${wall.x + wall.w - 3} 6V216" stroke="#25282a" stroke-width="6"/>` +
         `<clipPath id="ph-hazard"><rect x="${wall.x}" y="6" width="${wall.w}" height="16"/></clipPath><g clip-path="url(#ph-hazard)">${rect(box(wall.x, 6, wall.w, 16), 0, '#e9b51c')}${stripes}</g>` +
@@ -158,21 +159,25 @@ export const ART: Record<MachineId, Art> = {
     })(),
   },
 
-  /* 兩個隔開的作答盒，中間一塊輝光管計分板 */
+  /* 兩間隔開的考場夾一座敲鐘塔。鈴會晃、砝碼會衝，畫在 canvas 上 */
   'physics-bell': {
-    w: 420, h: 190, switch: { x: 210, y: 148, size: 38 },
+    w: 420, h: 226, switch: { x: 260, y: 190, size: 34 },
     svg: (() => {
-      const { a, b, dome, board } = SPOT['physics-bell'];
+      const { a, b, dome, board, tower } = SPOT['physics-bell'];
       const booth = (cx: number, name: string) =>
         rect(box(cx - 26, dome + 4, 52, 14), 3, '#3a382f') +
-        cabinet(box(cx - 62, 38, 124, 144), 8, '#a5916b') + plate(box(cx - 54, 46, 108, 128), 4) +
-        `<text x="${cx}" y="72" text-anchor="middle" fill="${INK}" font-size="17" font-weight="700">${name}</text>` +
-        `<path d="M${cx - 38} 82h76" stroke="${INK}" stroke-opacity=".5"/>` +
-        engraved(cx - 25, 160, '圈') + engraved(cx + 25, 160, '叉') + rect(box(cx - 46, 182, 20, 8), 2, '#1a1914') + rect(box(cx + 26, 182, 20, 8), 2, '#1a1914');
-      const cord = (x1: number, x2: number) => `<path d="M${x1} 158C${x1} 196 ${x2} 196 ${x2} 160" fill="none" stroke="#1d1c17" stroke-width="5"/><path d="M${x1} 156C${x1} 194 ${x2} 194 ${x2} 158" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.4"/>`;
-      return cord(122, 150) + cord(298, 270) + booth(a, '甲') + booth(b, '乙') +
-        cabinet(box(142, 32, 136, 150), 8, '#2d2c25') + plate(box(150, 40, 120, 134), 4) + well(board, 5, '#120b07') + engraved(210, 122, '答對幾成') +
-        rect(box(158, 182, 22, 8), 2, '#1a1914') + rect(box(240, 182, 22, 8), 2, '#1a1914');
+        cabinet(box(cx - 62, 74, 124, 144), 8, '#a5916b') + plate(box(cx - 54, 82, 108, 128), 4) +
+        `<text x="${cx}" y="108" text-anchor="middle" fill="${INK}" font-size="17" font-weight="700">${name}</text>` +
+        `<path d="M${cx - 38} 118h76" stroke="${INK}" stroke-opacity=".5"/>` +
+        engraved(cx - 25, 196, '圈') + engraved(cx + 25, 196, '叉') + rect(box(cx - 46, 218, 20, 8), 2, '#1a1914') + rect(box(cx + 26, 218, 20, 8), 2, '#1a1914');
+      /** 銅管：兩邊的答案送到塔底 */
+      const pipe = (x: number) => rect(box(x, 187, 20, 7), 0, '#a45a38') + `<path d="M${x} 189h20" stroke="#f0b48f" stroke-width="1.8"/>`;
+      // 一格一成，鈴掛在八成的地方
+      const scale = Array.from({ length: 9 }, (_, i) => tower.low - (i * tower.rise) / 8).map((y) => `<path d="M${tower.x - 30} ${y}h24M${tower.x + 6} ${y}h24" stroke="#c7301d" stroke-width="1.6"/>`).join('');
+      return pipe(122) + pipe(278) + booth(a, '甲') + booth(b, '乙') +
+        rect(box(tower.x - 35, 46, 70, 118), 2, '#26251f') + rect(box(tower.x - 31, 48, 62, 112), 0, '#f7f0dc') + scale + rect(box(tower.x - 6, 46, 12, 114), 0, '#15140f') +
+        cabinet(box(140, 158, 140, 60), 6, '#2d2c25') + well(board, 5, '#120b07') + plate(box(246, 166, 28, 48), 3) +
+        rect(box(154, 218, 22, 8), 2, '#1a1914') + rect(box(244, 218, 22, 8), 2, '#1a1914');
     })(),
   },
 

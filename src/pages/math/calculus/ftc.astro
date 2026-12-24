@@ -1,218 +1,130 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import { FUNCTION_PRESETS } from '@/lib/math/calculus/presets';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/calculus.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
-
-const presets = FUNCTION_PRESETS.filter((p) =>
-  ['parabola', 'cubic', 'sin', 'cos', 'exp', 'gaussian'].includes(p.id),
-);
+import MathLayout from '@/layouts/MathLayout.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Tex from '@/components/math/Tex.astro';
+import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
 ---
-<MathLessonLayout
-  section="calculus"
-  slug="ftc"
-  seoTitle="微積分基本定理 · 導數和積分是同一件事"
-  seoDescription="拖 x 看上面塗色面積增長，等於下面 F(x) 點的上升 — 親眼看 F′(x) = f(x)。"
+<MathLayout
+  title="微積分基本定理：一個水龍頭和一隻鴨子"
+  description="微分和積分為什麼是一去一回？推水龍頭，小鴨的高度就是積分；拉小鴨，水龍頭自己動，那就是導數。學會之後，面積不用剪長條，量兩次水位相減就好。"
+  ask="水龍頭開大開小，鴨子浮上浮下。反過來拉鴨子，水龍頭會自己動嗎？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">「面積累積函式」<span set:html={tex('F')} /> 的斜率 = 原函式 <span set:html={tex('f')} /> 的高度。上下兩個圖一起動，看這個等式怎麼<strong>視覺地</strong>成立。</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <canvas id="ftc-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 65vh; min-height: 460px;"></canvas>
-
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="calc-chip"><span class="dot" style="background:#00e5ff"></span> f(t) · 塗色面積</span>
-          <span class="calc-chip"><span class="dot" style="background:#ffd54f"></span> F(x) · 累積積分</span>
-          <span class="calc-chip"><span class="dot" style="background:#ff6b9d"></span> F 的切線（斜率應 = f(x)）</span>
-        </div>
-      </div>
-
-      <div class="space-y-4">
-        <!-- 函式 -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🎯 選 f(t)
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="preset-list">
-            {presets.map((p) => (
-              <button data-preset={p.id} class="calc-btn text-left">
-                {p.label.replace('f(x)', 'f(t)').replaceAll('x', 't')}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <!-- a -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-magenta text-sm flex justify-between items-center">
-            <span>下界 <span set:html={tex('a')} /></span>
-            <span id="a-readout" class="text-base-50 font-mono">-1.00</span>
-          </div>
-          <div class="p-3">
-            <input id="a-slider" type="range" class="calc-slider" min="-2" max="2" step="0.05" value="-1">
-            <p class="text-xs text-base-400 mt-2">F(a) = 0 — 累積積分的起點，下面 F 曲線會穿過 (a, 0)。</p>
-          </div>
-        </div>
-
-        <!-- x -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-yellow text-sm flex justify-between items-center">
-            <span>上界 <span set:html={tex('x')} /></span>
-            <span id="x-readout" class="text-base-50 font-mono">0.50</span>
-          </div>
-          <div class="p-3">
-            <input id="x-slider" type="range" class="calc-slider" min="-2" max="2" step="0.01" value="0.5">
-            <p class="text-xs text-base-400 mt-2">拖這個 — 上面塗色區會跟著伸縮，下面 F 點會沿曲線移動。</p>
-          </div>
-        </div>
-
-        <!-- 計算結果 -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 對照看：高度 vs 斜率
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between items-center">
-              <span class="text-base-400" set:html={tex(`f(x) \\;=`)} />
-              <span id="fx" class="calc-readout accent-cyan w-24">—</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-base-400" set:html={tex(`F'(x) \\;=`)} />
-              <span id="topFpx" class="calc-readout accent-magenta w-24">—</span>
-            </div>
-            <hr class="border-base-600 my-2">
-            <div class="flex justify-between items-center">
-              <span class="text-base-400" set:html={tex(`F(x) \\;=`)} />
-              <span id="Fx" class="calc-readout accent-yellow w-24">—</span>
-            </div>
-            <p class="text-xs text-base-400 mt-2 italic">f(x) 和 F′(x) 應該永遠相等 — 這就是 FTC。</p>
-          </div>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <p class="said" data-said role="status">抓把手，或抓鴨子</p>
+    <div class="stage-tools">
+      <button type="button" class="math-btn" data-mode="free" aria-pressed="true">隨便玩</button>
+      <button type="button" class="math-btn" data-mode="valve" aria-pressed="false">考水龍頭</button>
+      <button type="button" class="math-btn" data-mode="duck" aria-pressed="false">考鴨子</button>
     </div>
+  </Fragment>
 
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 上一頁的笨方法，遇到了奇蹟</h2>
+  <Note id="valve" hint="抓住黃色把手，往上推">
+    把手推多高，鴨子就升多<b data-part="slope">快</b>，不是升多高。<b data-part="area">紙上多塗一塊藍色</b>，<b data-part="F">缸裡</b>就多一塊一樣大的水。
+  </Note>
+  <Note id="stop" hint="把手推回「關」">
+    關了水龍頭，鴨子停在原地，不會掉回底下。水不進也不出，水位就是平的。
+  </Note>
+  <Note id="duck" hint="換抓鴨子，拉上拉下">
+    這次你管高度，水龍頭自己去配合。它畫出來的那條線，就是<b data-part="F">水位</b>每一刻的斜率。一條加起來變另一條，另一條量斜率又變回來。
+  </Note>
+  <Formula
+    size="m"
+    tex={String.raw`\p{slope}{\frac{d}{dx}}\;\p{area}{\int_a^x f(t)\,dt} = \p{f}{f(x)}`}
+    parts={{ slope: '它這一刻多陡：走一秒，升多少', area: '從 a 到現在塗掉的藍色，也就是流進缸裡的水', f: '這一刻水龍頭開多大。下面往右走一秒，水位就升這麼多' }}
+    say="把 f(t) 從 a 積到 x，再對 x 微分，就得到 f(x)"
+  />
+  <Challenge goals={['考水龍頭：只動把手，讓鴨子照著路走', '考鴨子：只動鴨子，讓水龍頭照著路走']}>按住才會跑，放手就停。邊跑邊看右邊的路要往哪裡彎。考完再按一次就是重考。</Challenge>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>上一頁我們用「切矩形再加」算出積分。但這太慢了 — 想算 <span set:html={tex(`\\int_0^1 x^2`)} /> 居然要加 200 個矩形才夠準。<strong class="text-base-50">微積分基本定理（FTC）</strong>給了一個捷徑。</p>
+  <Sheet slot="more" id="twice" margin="right" title="量兩次水位就好">
+    <Note id="twice" hint="拖 a、b 兩個夾子">
+      上面塗掉多少，下面就差多少。上一課要剪幾百刀的東西，現在減一次。
+    </Note>
+    <Formula
+      size="m"
+      tex={String.raw`\p{S}{\int_a^b f(x)\,dx} = \p{Fb}{F(b)} - \p{Fa}{F(a)}`}
+      parts={{ S: '兩個夾子中間塗掉的', Fb: '走到 b 的水位', Fa: '出發時的水位' }}
+      say="f 從 a 積到 b，等於 F(b) 減 F(a)"
+    />
+    <Note id="plus" hint="拖 C，把下面整條線往上搬">
+      缸裡一開始有多少水，我們其實不知道，所以要寫 ＋C。反正相減的時候會消掉。
+    </Note>
+    <Note id="back" hint="把 b 拖到 a 的左邊">
+      倒著走，正的變負的。水龍頭把放進去的水又吸回來了。
+    </Note>
+    <ol class="table" aria-label="換一條線">
+      {PAIRS.map((t, i) => (
+        <li><button type="button" aria-pressed={i === 0 ? 'true' : 'false'}><Tex t={t.tex} /><i>←</i><span class="ans" aria-hidden="true">{t.answer ? <Tex t={t.answer} /> : <em>寫不出來</em>}</span></button></li>
+      ))}
+    </ol>
+    <p class="remark" role="status"></p>
+  </Sheet>
 
-        <p>把上界當變數，定義「面積累積函式」：</p>
+  <section slot="more" class="prose">
+    <h2>為什麼剛好會這樣</h2>
+    <p>再過一小段時間 h，水多了一條：寬 h、高差不多是 f(x) 的長條，就是上一課剪的那種。水位多出來的 f(x)·h，除以過了多久 h，剩下 f(x)。h 越小，那條長條的頂端越平，「差不多」就越接近「剛好」。</p>
+    <p>要 f 在那一點沒有斷開才行。水龍頭要是「啪」一聲從關跳到全開，水位那條線會折一個角，那個角量不出斜率。</p>
+    <h2>不是每條線都有得抄</h2>
+    <p>上面那張表，其實是<a href="/math/calculus/slope-tangent/">第 1 課的導數表</a>倒過來查。查得到就減一次收工；查不到，像 <Tex t={String.raw`e^{-x^2}`} />，水位那條線還是在，只是沒有式子可以寫，只好回去<a href="/math/calculus/riemann/">剪色紙</a>。</p>
+    <h2>這件事到處都在發生</h2>
+    <ul>
+      <li>時速表是水龍頭，里程表是鴨子。車子一路開，里程表一路幫你積分</li>
+      <li>機率密度底下從左邊塗到 x 的面積，叫累積分布；它的斜率又是密度：<a href="/math/probstat/distributions/">機率分布動物園</a></li>
+      <li>知道一點的斜率、斜率的斜率、再斜率……能不能把整條線猜回來？下一課：<a href="/math/calculus/taylor/">泰勒展開</a></li>
+    </ul>
+  </section>
+</MathLayout>
 
-        <div class="my-4 flex justify-center" set:html={tex(`F(x) \\;=\\; \\int_a^x f(t)\\, dt`, true)} />
+<style>
+  /* 固定一塊放得下兩行的地方，字再長也碰不到上面的記錄紙 */
+  .said { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); bottom: 8px; display: grid; align-content: center; height: 60px; max-width: calc(100% - var(--margin-w) - 380px); font: 21px/1.3 var(--hand); color: var(--red-text); text-wrap: balance; pointer-events: none; }
+  /* 蓋在批改完的考卷上。兩題的線到後面都走低，右上角是空的 */
+  :global(#stage .stage-stamp) { right: 200px; bottom: 30%; }
+  /* 把手、鴨子、夾子自己就是黃的，不用再墊一個圓 */
+  :global(.paper-grip.bare + .paper-blob) { display: none; }
+  .table { margin: 22px 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--ink); }
+  .table li { border-bottom: 1px solid var(--rule); }
+  .table button { display: grid; grid-template-columns: 1fr 30px 1.3fr; align-items: center; width: 100%; min-height: 46px; padding: 4px 10px; border: 0; background: none; color: var(--ink); font: 20px/1.2 var(--hand); text-align: left; }
+  .table i, .table em { font-style: normal; }
+  .table i { color: var(--pencil); }
+  .table button[aria-pressed='true'] { box-shadow: inset 5px 0 var(--mark); }
+  .table button:hover { background: var(--mark); }
+  .ans { position: relative; color: var(--red-text); }
+  .ans > :global(*) { visibility: hidden; }
+  .ans::before { content: ''; position: absolute; left: 0; top: 50%; width: 86px; height: 32px; translate: 0 -50%; border: 1.5px dashed #7f9cc4; }
+  .table button:hover .ans { color: var(--ink); }
+  .table button[data-done] .ans::before { display: none; }
+  .table button[data-done] .ans > :global(*) { visibility: visible; }
+  .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
+  /* 小一點的手機：圖再矮就看不出水位的起伏了 */
+  @media (max-width: 860px) and (min-height: 481px) {
+    :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
+  }
+  @media (max-width: 860px) {
+    /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
+    :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
+    :global(#stage .stage-stamp) { right: 84px; bottom: 28%; }
+    .said { left: 62px; max-width: calc(100% - 380px); font-size: 17px; }
+    /* 右上角是把手的地盤，靜音鈕搬到左下 */
+    :global(#stage .mute) { top: auto; right: auto; left: 4px; bottom: 10px; }
+  }
+  /* 和 ftc.draw.ts 的 700 對齊 */
+  @media (max-width: 699px) {
+    .said { left: 8px; right: 4px; bottom: 56px; height: 22px; max-width: none; font-size: 15.5px; white-space: nowrap; }
+  }
+  /* 按鈕排不下就會蓋住靜音鈕 */
+  @media (max-width: 379px) {
+    .stage-tools { gap: 6px; }
+    .stage-tools .math-btn { padding-inline: 8px; font-size: 16px; }
+  }
+</style>
 
-        <p>注意這裡有兩個重點：</p>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><span set:html={tex('a')} /> 是固定的起點 — F 在 <span set:html={tex('x = a')} /> 時值為 0。</li>
-          <li>變數叫 <span set:html={tex('t')} /> 不叫 <span set:html={tex('x')} /> — 因為 <span set:html={tex('x')} /> 已經被佔用在上界。這只是命名習慣，<span set:html={tex('t')} /> 是「啞變數」，會被積分掉。</li>
-        </ul>
-
-        <p>FTC 第一部分說的就是：</p>
-
-        <div class="my-4 flex justify-center" set:html={tex(`F'(x) \\;=\\; f(x)`, true)} />
-
-        <p>翻譯：<strong class="text-base-50">這個累積面積函式的瞬間增長率，就是當下被積函式的高度。</strong></p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>
-            把 <span set:html={tex('x')} /> 從 <span set:html={tex('a')} /> 往右滑。上面塗色區一點一點變大，下面 F 點往上爬。注意右邊面板的 <span set:html={tex('f(x)')} /> 和 <span set:html={tex(`F'(x)`)} /> 始終相等。
-          </li>
-          <li>
-            把 <span set:html={tex('x')} /> 滑到「<span set:html={tex('f(x)')} /> 跨過 0」的位置（例如 <span set:html={tex('\\sin')} /> 在 0、π、2π）。<span set:html={tex(`F'(x) = 0`)} /> 代表下面 F 曲線正好<strong class="text-base-50">水平</strong> — 那就是 F 的局部極值點。
-          </li>
-          <li>
-            選 <span set:html={tex('f(t) = \\sin(t)')} />、<span set:html={tex('a = 0')} />，把 <span set:html={tex('x')} /> 滑到 <span set:html={tex('\\pi \\approx 3.14')} />。結果應該是 <span set:html={tex('1 - \\cos(\\pi) = 2')} />。
-          </li>
-          <li>
-            把 <span set:html={tex('x')} /> 滑到比 <span set:html={tex('a')} /> 小（粉色塗色） — F 變成負值。這是因為「往回積分」要加負號：<span set:html={tex(`\\int_a^x = -\\int_x^a`)} />。
-          </li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 為什麼這居然成立？</h3>
-        <p>直覺證明：考慮 <span set:html={tex('F(x+h) - F(x)')} /> — 就是從 <span set:html={tex('x')} /> 到 <span set:html={tex('x+h')} /> 多出來的那塊面積。如果 <span set:html={tex('h')} /> 很小，這塊面積就近似一個寬 <span set:html={tex('h')} /> 高 <span set:html={tex('f(x)')} /> 的長條，面積大約 <span set:html={tex('f(x) \\cdot h')} />。</p>
-
-        <p>所以：</p>
-
-        <div class="my-4 flex justify-center" set:html={tex(`F'(x) \\;=\\; \\lim_{h \\to 0} \\dfrac{F(x+h) - F(x)}{h} \\;\\approx\\; \\dfrac{f(x) \\cdot h}{h} \\;=\\; f(x)`, true)} />
-
-        <p>這就是 FTC 的全部證明骨架（嚴格版會處理「近似」的誤差，但骨架就是這個）。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 為什麼這超強</h3>
-        <p>FTC 第二部分（牛頓–萊布尼茲公式）說：要算 <span set:html={tex(`\\int_a^b f`)} />，只要找到任何一個 <span set:html={tex('G')} /> 使得 <span set:html={tex(`G' = f`)} />，然後算 <span set:html={tex('G(b) - G(a)')} /> 就好了。</p>
-
-        <div class="my-4 flex justify-center" set:html={tex(`\\int_a^b f(t)\\, dt \\;=\\; G(b) - G(a) \\quad \\text{where } G' = f`, true)} />
-
-        <p><strong class="text-base-50">這是高中積分的核心招式</strong> — 把「加 200 個矩形」變成「找原函式再相減」。例如 <span set:html={tex('\\int_0^1 x^2 = \\dfrac{1}{3} - 0 = \\dfrac{1}{3}')} />，因為 <span set:html={tex(`(x^3/3)' = x^2`)} />。從黎曼和的笨方法瞬間變優雅。</p>
-
-        <p>但別忘了：<strong class="text-base-50">不是每個函式都有「初等」原函式</strong>。<span set:html={tex('e^{-x^2}')} /> 就沒有 — 那種情況下還是要回去用黎曼和（或更好的數值積分法）。</p>
-      </div>
-    </section>
-
-
-  <script>
-    import { FTCScene, type FTCState } from '@/lib/math/calculus/FTCScene';
-    import { FUNCTION_PRESETS } from '@/lib/math/calculus/presets';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const aSlider = document.getElementById('a-slider') as HTMLInputElement;
-      const xSlider = document.getElementById('x-slider') as HTMLInputElement;
-      const aReadout = document.getElementById('a-readout')!;
-      const xReadout = document.getElementById('x-readout')!;
-      const fxEl = document.getElementById('fx')!;
-      const topFpxEl = document.getElementById('topFpx')!;
-      const FxEl = document.getElementById('Fx')!;
-      const presetList = document.getElementById('preset-list')!;
-
-      function renderState(state: FTCState) {
-        aReadout.textContent = state.a.toFixed(2);
-        xReadout.textContent = state.x.toFixed(2);
-        fxEl.textContent = Number.isFinite(state.fx) ? state.fx.toFixed(3) : '—';
-        topFpxEl.textContent = Number.isFinite(state.topFpx) ? state.topFpx.toFixed(3) : '—';
-        FxEl.textContent = Number.isFinite(state.Fx) ? state.Fx.toFixed(3) : '—';
-      }
-
-      function highlight(id: string) {
-        presetList.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.preset === id);
-        });
-      }
-
-      const scene = new FTCScene({ canvasId: 'ftc-canvas', onUpdate: renderState });
-      const [xMin, xMax] = scene.getXRange();
-      aSlider.min = String(xMin);
-      aSlider.max = String(xMax);
-      xSlider.min = String(xMin);
-      xSlider.max = String(xMax);
-
-      aSlider.addEventListener('input', () => scene.setA(parseFloat(aSlider.value)));
-      xSlider.addEventListener('input', () => scene.setX(parseFloat(xSlider.value)));
-
-      presetList.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.preset!;
-          const preset = FUNCTION_PRESETS.find((p) => p.id === id);
-          if (!preset) return;
-          scene.setPreset(id);
-          // Resync sliders to new range.
-          const [lo, hi] = scene.getXRange();
-          aSlider.min = String(lo);
-          aSlider.max = String(hi);
-          xSlider.min = String(lo);
-          xSlider.max = String(hi);
-          aSlider.value = String(lo);
-          xSlider.value = String((lo + hi) / 2);
-          highlight(id);
-        });
-      });
-
-      highlight('parabola');
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+<script>
+  import { debug } from '@/lib/kit';
+  import { mountArea } from '@/lib/math/calculus/lessons/ftc-area.mount';
+  import { mountFtc } from '@/lib/math/calculus/lessons/ftc.mount';
+  const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
+  debug({ ...mountFtc($('#stage')), area: mountArea($('#twice'), $('.table'), $('.remark')) });
+</script>

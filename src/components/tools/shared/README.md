@@ -36,7 +36,7 @@ const intake = createIntake({
   multiple: true,             // 預設只給第一個
   onFiles: (files, from) => open(files),   // from：'drop' | 'paste' | 'pick' | 'wall'
   onText: (text, from) => {},              // 拖進來或貼上的純文字；在輸入框裡貼的不會送來
-  onReject: (files) => {},                 // 有檔案，但沒有一個符合 accept
+  onReject: (files, some) => {},           // 不符合 accept 的那幾個，跟使用者說一聲。some：同一批也有收下的，已經先進 onFiles 了
   onDrag: (hover) => {},                   // 拖在上面時一直叫，離開或放手給 null
 });
 button.onclick = intake.pick; // 一定要在點擊的處理函式裡叫
@@ -75,9 +75,9 @@ useEffect(() => {
 | digit-recognition | 看起來像手寫的圖片 | `onFiles` |
 | notepad | `.txt .md .html .csv .json …` 檔案 | `onFiles` |
 | notepad | 貼上的文字、網址、號碼 | `onText` |
-| test-data | 12～19 位的號碼，或身分證字號 | `onText` |
+| test-data | 12～19 位的號碼、身分證字號（含新式居留證），或檢查碼對的統編 | `onText` |
 
-混著丟的時候整包都會交過去，所以 `accept` 還是要寫，不會的會被濾掉。
+混著丟的時候整包都會交過去，所以 `accept` 還是要寫，不會的會被濾掉、送進 `onReject`。
 
 不想用 `createIntake` 也可以自己領：
 

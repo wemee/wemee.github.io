@@ -40,7 +40,7 @@ const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }
   heading={'不要喊大聲，\n喊準一點'}
   lede="電只剩百分之一，山屋又是鐵皮屋頂。"
   math
-  glyphs="東西南最晚奈秒柵瓣拖我那一排放大看幾根對準的地方多亮路寬偏離正前"
+  glyphs="東西南最晚奈秒柵瓣拖我那一排放大看幾根對準的地方多亮路寬偏離正前好吵睡著呼事"
 >
   <Fragment slot="left">
     <div class="close rf-board">
@@ -146,6 +146,8 @@ const TURN_ROWS = [0, 30, 45, 60].map((a) => ({ a, ...measure(row({ aim: a })) }
   .rf-margin i.big { background: radial-gradient(circle at 50% 50%, transparent 0 4px, var(--rf-ink) 4px 5.4px, transparent 5.4px) 0 0 / 13px 13px; }
   /* 多一排頻道鍵又多一顆鍵，整支縮一點才不會把圖例頂出去 */
   #radio { font-size: clamp(13px, min(3.1svh - 10.6px, 1.4vw), 16px); }
+  /* 一行放不下「整束電波都轉到山屋。」，keep-all 會把句號擠到行首 */
+  @media (min-width: 860px) and (max-width: 899px) and (min-aspect-ratio: 601/500) { #rf-finish .line { word-break: normal; } }
   .rf-radio #soft { min-height: 44px; border: 0; border-radius: 0.6em; background: #2c2b38; color: #fff6dc; font: 700 15px/1.2 var(--rf-text); box-shadow: 0 3px 0 #0d0c14; }
   .rf-radio #soft:hover { background: #45435a; }
   .rf-radio #soft[aria-pressed='true'] { background: #e8590c; color: #1c0a00; }

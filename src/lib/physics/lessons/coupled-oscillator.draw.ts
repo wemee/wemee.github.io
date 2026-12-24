@@ -66,7 +66,7 @@ export interface Look {
   /** 正在找的時候，錶面中間那一段會塗綠 */
   zone: boolean;
   /** 滑過或抓著哪一顆 */
-  hot?: 0 | 1 | null;
+  hot?: boolean[];
   font?: string;
 }
 
@@ -331,6 +331,7 @@ function marks(g: G, bench: Bench, st: Stage, look: Look, yOf: (s: number) => nu
         const k = st.small ? 7 : 12;
         g.beginPath(); g.moveTo(x, y - k); g.lineTo(x + d * k * 1.3, y); g.lineTo(x, y + k); g.fill();
       }
+      if (!mark.text) continue;
       g.font = `700 ${st.small ? 13 : 17}px ${font}`;
       g.textAlign = 'center';
       g.textBaseline = 'alphabetic';
@@ -477,7 +478,7 @@ function hang(g: G, st: Stage, bench: Bench, bobs: { x: number; y: number }[], l
       g.fillStyle = INK;
       g.beginPath(); g.arc(p.x, p.y, st.small ? 4 : 6.4, 0, TAU); g.fill();
     }
-    ball(g, b.x, b.y, st.bob, i ? BLUE : RED, look.hot === i);
+    ball(g, b.x, b.y, st.bob, i ? BLUE : RED, !!look.hot?.[i]);
   });
 }
 

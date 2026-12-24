@@ -1,6 +1,6 @@
 ---
 title: "超參數調校"
-description: "XGBoost 有一大把旋鈕，手動試不完。用隨機搜尋系統性地找好設定，並認識更聰明的貝氏最佳化 Optuna。"
+description: "XGBoost 的旋鈕太多，每一組都試不完。預算固定的時候，隨機抽常常比排成方格好，原因從側面看一眼就懂。"
 track: ml
 module: boosting
 order: 5
@@ -10,23 +10,38 @@ difficulty: 進階
 tags: [xgboost, hyperparameter, randomized-search, optuna]
 ---
 
-XGBoost 有一大把旋鈕,組合是天文數字,手動試到天荒地老也試不完。這堂課用**隨機搜尋**系統性地找好設定,並認識 Kaggle 高手的祕密武器 **Optuna**。
+九次機會排成 3×3 的方格，從側面看只剩三棵樹：`learning_rate` 只試到三個值，另外六次都花在換 `subsample`，幫助不大。改成隨機抽，九次就有九個不同的 `learning_rate`，踩到高處的機會比較大。
 
-## 這堂課你會學到
+你事先不知道哪個旋鈕重要。方格會把次數平均分給每一個旋鈕，隨機抽則是每一次都順便替重要的那個試一個新的值。
 
-- boosting 該優先調哪些參數
-- 用 `RandomizedSearchCV` 在參數空間有效率地搜尋
-- grid / random / 貝氏(Optuna)搜尋的差別
+隨機也有手氣差的時候。拖一下 `random_state`：43 個種子裡，亂抽贏了方格 42 次，輸過 1 次。
 
-## 調參優先序
+## 用 RandomizedSearchCV
 
-1. `learning_rate` + `n_estimators`(一對,配 early stopping)
-2. `max_depth`、`min_child_weight`(樹的複雜度)
-3. `subsample`、`colsample_bytree`(隨機性)
-4. `reg_lambda`、`reg_alpha`(正則化)
+```python
+param_dist = {
+    # 小數點後面差很多的，用對數抽
+    "learning_rate": loguniform(0.001, 1),
+    # 從 0.6 開始，寬 0.4，也就是 0.6～1.0
+    "subsample": uniform(0.6, 0.4),
+    # 2～6，不含 7
+    "max_depth": randint(2, 7),
+}
+```
 
-預覽圖顯示隨機搜尋的過程:每個點是一組隨機參數的 CV 分數,紅線是「目前最佳」。用同樣的預算,**隨機搜尋通常比 grid search 找到更好的解**(因為 grid 會把預算浪費在不重要的維度上)。
+有兩個地方容易寫錯：`uniform(a, b)` 的 b 是寬度，不是終點；`randint(2, 7)` 抽不到 7。
 
-更進階的是 **Optuna**——它用貝氏最佳化,根據已試過的結果**聰明地**決定下一組要試什麼,用更少嘗試找到更好的參數。本課不展開,但你該知道它存在,在 Colab 裡 `pip install optuna` 就能玩。
+給的如果是清單，它就從清單裡挑。全部都給清單的話不會重複抽，`n_iter` 又剛好等於組合數，跑出來就跟 grid search 一樣，上面那格就是這樣變成方格的。
 
-> 👉 在 Colab 裡把搜尋次數 `n_iter` 加大,看最佳 AUC 有沒有提升,代價是什麼。
+## 先調哪一個
+
+1. `learning_rate` 和 `n_estimators`：一起看，樹的數量交給 early stopping。
+2. `max_depth`、`min_child_weight`：一棵樹能長多複雜。
+3. `subsample`、`colsample_bytree`：每棵樹少看一點。
+4. `reg_lambda`、`reg_alpha`：最後微調。
+
+notebook 一次調五個旋鈕，抽 25 組，每組五折，總共訓練 125 次，最好的 CV AUC 是 0.9948。
+
+## 讓前面的結果決定下一次試哪裡
+
+隨機搜尋每一次都不管前面的結果。**貝氏最佳化**會記得哪裡高、哪裡低，下一次往看起來有希望的地方試。常用的套件是 `optuna`，Colab 上要自己 `pip install`。每訓練一次都很貴的時候，差別最明顯。
