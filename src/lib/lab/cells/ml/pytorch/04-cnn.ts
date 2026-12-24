@@ -142,7 +142,7 @@ export function draw(ctx: Ctx, w: number, h: number, { pad, x, walk, seat, shuff
   ];
   const left = wide ? second + side + 44 : 0;
   const width = wide ? w - left : (w - 22) / 2;
-  const each = Math.max((side + 6) / 2, 104); // 一個網路要多高，字才不會疊到下一個
+  const each = Math.max((side + 6) / 2, 107); // 一個網路要多高，字才不會疊到下一個
   rows.forEach((row, i) => {
     const x0 = wide ? left : i * (width + 22);
     const y0 = wide ? cap - 6 + i * each : cap + side + 18;
@@ -168,8 +168,8 @@ export function draw(ctx: Ctx, w: number, h: number, { pad, x, walk, seat, shuff
       ctx.strokeStyle = INK.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x0, y0 + each - 10);
-      ctx.lineTo(x0 + width, y0 + each - 10);
+      ctx.moveTo(x0, y0 + each - 9);
+      ctx.lineTo(x0 + width, y0 + each - 9);
       ctx.stroke();
     }
   });

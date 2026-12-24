@@ -241,8 +241,10 @@ export default defineCell({
 
     for epoch in range(200):
         [[zero|optimizer.zero_grad()]]  # 清：倒掉上一圈的梯度
+
         loss = criterion(model(X), y)  # 算：往前算，看錯多少
         [[back|loss.backward()]]  # 推：倒著算梯度
+
         [[step|optimizer.step()]]  # 走：照梯度挪一步
   `,
   params: {

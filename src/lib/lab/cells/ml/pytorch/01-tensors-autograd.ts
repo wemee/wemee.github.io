@@ -1,7 +1,7 @@
 import { clamp, ease, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
-import { call, num, snip } from '@/lib/lab/live/params';
+import { call, num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, comet, FORWARD, show } from '@/lib/lab/pytorch/flow';
 
@@ -223,7 +223,7 @@ export default defineCell({
   `,
   params: {
     x: num(3, { min: -3, max: 3, step: 0.5, label: 'x 的值' }),
-    p: num(2, { values: [2, 3], label: '幾次方' }),
+    p: pick('2', ['2', '3'], { label: '幾次方' }),
     more: snip(false, { label: '再加一條路：加上 2 乘 x' }),
     back: call({ label: '執行 y.backward()，從 y 倒著算梯度' }),
   },
@@ -256,7 +256,7 @@ export default defineCell({
 
     let grip = { x: 0, y: 0, amp: 1 };
     const stage = out.canvas({ height: [270, 340], label: 'x 的晃動經過每一格運算' }, (ctx, w, h) => {
-      grip = draw(ctx, w, h, { ...out.values, u, trip });
+      grip = draw(ctx, w, h, { ...out.values, p: Number(out.values.p), u, trip });
     });
     out.loop((dt) => {
       if (!out.reduced || hand !== null) {
@@ -278,7 +278,7 @@ export default defineCell({
     });
 
     return ({ x, p, more, back }, changed) => {
-      const g = grads(x, p, more);
+      const g = grads(x, Number(p), more);
       if (!back) trip = null;
       else if (changed.includes('back')) {
         trip = 0;
@@ -296,7 +296,7 @@ export default defineCell({
       if (back && more) out.say(`兩條路各自倒著走，回到 x 再加起來：${show(g.power)} + 2 = ${show(g.total)}。`);
       else if (g.total === 0) out.say('x 在 0，怎麼晃 y 都不動。這裡是平的，梯度就是 0。');
       else if (back) out.say(`從 1 出發往回走，過這一關乘 ${show(g.power)}，回到 x 就是 ${show(g.total)}。`);
-      else if (g.total < 0) out.say(`x 往上，y 反而往下，而且晃得更大。梯度是負的，就是這個意思。`);
+      else if (g.total < 0) out.say(`x 往上晃 0.01，y 反而往下晃 ${size}。梯度是負的，就是這個意思。`);
       else out.say(`x 晃 0.01，y 晃 ${size}，${show(g.total)} 倍。這個倍率就叫梯度。`);
     };
   },

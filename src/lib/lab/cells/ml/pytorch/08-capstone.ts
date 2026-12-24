@@ -13,6 +13,9 @@ const SHAPES = [[16, 1, 3, 3], [16], [32, 16, 3, 3], [32], [64, 1568], [64], [10
 /** notebook 的 classes，加上中文 */
 export const NAMES = ['T 恤', '長褲', '套頭衫', '洋裝', '大衣', '涼鞋', '襯衫', '球鞋', '包包', '短靴'];
 
+/** 「T 恤」前面要空一格 */
+const gap = (name: string) => (name.startsWith('T') ? ` ${name}` : name);
+
 export interface Shop {
   /** fashion_cnn.pt 裡的數字 */
   state: Tensor[];
@@ -228,11 +231,11 @@ export default defineCell({
           sound.pluck(known ? 392 : 523 * 2 ** (view.seen.size / 12), { gain: 0.2, id: 'change' });
         }
         const before = NAMES[view.first.indexOf(Math.max(...view.first))];
-        if (name !== before) out.say(`它改口了：${before}變${name}。這件你騙出 ${view.seen.size} 種答案。`);
-        else out.say(`還說是${name}，把握從 ${Math.round(view.first[view.top] * 100)}% 變成 ${p}%。再剪。`);
+        if (name !== before) out.say(`它改口了：從${gap(before)}變成${gap(name)}。這件你騙出 ${view.seen.size} 種答案。`);
+        else out.say(`還說是${gap(name)}，把握從 ${Math.round(view.first[view.top] * 100)}% 變成 ${p}%。再剪。`);
       } else {
         const real = shop!.label[out.values.i];
-        out.say(real === view.top ? `它說是${name}，把握 ${p}%。動剪刀吧，空白的地方可以補布。` : `這件其實是${NAMES[real]}，它看成${name}了。換你修一修。`);
+        out.say(real === view.top ? `它說是${gap(name)}，把握 ${p}%。動剪刀吧，空白的地方可以補布。` : `這件其實是${gap(NAMES[real])}，它看成${gap(name)}了。換你修一修。`);
       }
     };
     const wear = (i: number) => {
