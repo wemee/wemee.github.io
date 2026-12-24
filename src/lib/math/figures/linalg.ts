@@ -1,3 +1,8 @@
+import { drawCandy } from '../linalg/lessons/basisDraw';
+import { drawBand, drawPin } from '../linalg/lessons/projectionDraw';
+import { PRESS, TURN } from '../linalg/lessons/composition';
+import { drawGiraffe } from '../linalg/lessons/giraffe';
+import { after } from '../linalg/lessons/mat';
 import { drawFace, FACE } from './face';
 import type { Pt } from '../paper/pen';
 import { num, type Plot } from '../paper/plot';
@@ -38,48 +43,52 @@ const transform: Figure = {
   },
 };
 
-/** 先轉再走、先走再轉，停的地方不一樣 */
+/** 兩顆章換個順序蓋：先轉再壓脖子還在，先壓再轉脖子剩一半 */
 const composition: Figure = {
-  view: { x: [-1.2, 3.9], y: [-0.95, 3.6] },
+  view: { x: [-1.95, 1.95], y: [-1.75, 1.75] },
   seconds: 5,
+  loop: 'again',
   draw(p, k) {
     p.grid('square');
-    const a = Math.min(k * 2, 1);
-    const b = Math.max(k * 2 - 1, 0);
-    const place = (x: number, y: number, t: number) => ([u, v]: Pt): Pt => {
-      const [c, s] = [Math.cos(t), Math.sin(t)];
-      return [x + (u * c - v * s) * 0.8, y + (u * s + v * c) * 0.8];
+    const go = (from: number) => {
+      const t = Math.min(Math.max((k - from) / 0.14, 0), 1);
+      return t * t * (3 - 2 * t);
     };
-    const [ta, tb] = [(a * Math.PI) / 2, (b * Math.PI) / 2];
-    drawFace(p, place(0, 0, 0), { pen: 'pencil', width: 1.1, alpha: 0.5 });
-    if (b > 0) p.line([0, 0], [2.6 * b, 0], { pen: 'pencil', dash: [7, 6] });
-    p.line([0, 0], [2.6 * a, 0], { pen: 'pencil', dash: [7, 6], alpha: 0.6 });
-    if (b > 0) p.circle([0, 0], 2.6, { pen: 'pencil', from: 0, to: tb + 0.001, dash: [7, 6] });
-    // 藍：先轉再走　紅：先走再轉
-    drawFace(p, place(2.6 * b, 0, ta), { pen: 'ink', width: W });
-    drawFace(p, place(2.6 * a * Math.cos(tb), 2.6 * a * Math.sin(tb), tb), { pen: 'red', width: W });
+    const [a, b] = [go(0.12), go(0.42)];
+    const width = p.w < 220 ? 1.2 : 1.9;
+    drawGiraffe(p, after(TURN.at(b), PRESS.at(a)), { pen: 'red', width });
+    drawGiraffe(p, after(PRESS.at(b), TURN.at(a)), { pen: 'ink', width });
   },
 };
 
-/** 影子就是投影，光線就是誤差 */
+/** 圖釘拖到哪，橡皮筋都拉到尺上最近的那一點，永遠是直角 */
 const projection: Figure = {
   view: { x: [-1.6, 3.9], y: [-0.9, 2.7] },
   seconds: 5,
   rest: (k) => [0.4 + 2 * k, 2.3 - 0.55 * Math.sin(k * 3)],
   draw(p, _k, at) {
     p.grid('square');
-    const d: Pt = [Math.cos(0.36), Math.sin(0.36)];
-    const s = project(at, d);
-    p.line([-3, -3 * Math.tan(0.36)], [6, 6 * Math.tan(0.36)], { pen: 'pencil', width: 2.4 });
-    p.arrow([0, 0], s, { pen: 'ink', width: 5.5, head: 13 });
-    p.line(at, s, { pen: 'red', dash: [8, 6], width: 2.6 });
-    p.angle(s, at, [0, 0], { pen: 'red', r: 13, width: 2, tolerance: 0.05 });
-    p.arrow([0, 0], at, { pen: 'ink', width: 2.6 });
-    p.dot(at, { pen: 'red', r: 5 });
+    const { g } = p;
+    const t = 0.36;
+    const on = (x: number, y: number): Pt => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
+    const s = project(at, on(1, 0));
+    // 尺：上緣就是那條線
+    const edge = [on(-4, 0), on(8, 0), on(8, -0.62), on(-4, -0.62)];
+    g.fillStyle = '#dfe6f1';
+    g.beginPath();
+    edge.forEach((v) => g.lineTo(...p.px(v)));
+    g.fill();
+    for (let k = -8; k < 16; k++) p.line(on(k / 2, 0), on(k / 2, k % 2 ? -0.13 : -0.22), { pen: 'ink', width: 1, seed: 90 + k });
+    p.line(edge[0], edge[1], { pen: 'ink', width: 1.6, seed: 80 });
+    p.line(edge[3], edge[2], { pen: 'ink', width: 1.6, seed: 81 });
+    p.angle(s, at, on(8, 0), { pen: 'red', r: 13, width: 2, tolerance: 0.05 });
+    drawBand(p, at, s, 0, 0, { wide: 0.5 });
+    p.dot(s, { r: 5 });
+    drawPin(p, at, { r: 7.5 });
   },
 };
 
-/** 同一個點，兩個人唸出兩組數字 */
+/** 同一顆糖，兩個人唸出兩組數字 */
 const basis: Figure = {
   view: { x: [-0.8, 6.2], y: [-0.5, 3.2] },
   seconds: 6,
@@ -93,11 +102,11 @@ const basis: Figure = {
     const hers: Pt = [(v[0] * b2[1] - v[1] * b2[0]) / det, (at[0] * v[1] - at[1] * v[0]) / det];
     p.arrow([0, 0], at, { pen: 'red', width: 3 });
     p.arrow([0, 0], b2, { pen: 'red', width: 3 });
-    p.dot(v, { r: 6.5 });
+    drawCandy(p.g, ...p.px(v), p.w < 220 ? 7 : 10);
     // 小格放不下寫在右邊的，改成一組在點的上面、一組在下面
     const small = p.w < 220;
     const size = small ? 15 : 21;
-    const where = small ? ({ align: 'center', dy: 17, size } as const) : ({ dx: 10, dy: size * 0.75, size } as const);
+    const where = small ? ({ align: 'center', dy: 21, size } as const) : ({ dx: 25, dy: size * 0.75, size } as const);
     p.text('(3, 2)', v, { ...where, dy: -where.dy });
     p.text(`(${num(hers[0], 1)}, ${num(hers[1], 1)})`, v, { ...where, pen: 'red' });
   },

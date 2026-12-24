@@ -1,5 +1,5 @@
 /** 牆上的字放在哪：每層的告示、踏板的黃紙條、「好險」那種大字。只算位置不畫圖，才能掃幾千個門牌測有沒有互相蓋到 */
-import { DEBUT, STOREY, boardX, boardY, type Board, type BoardKind, type Building } from '../building';
+import { DEBUT, GAP, STOREY, boardX, boardY, type Board, type BoardKind, type Building } from '../building';
 import { paperSize } from './props';
 import type { WallNote } from './types';
 
@@ -80,6 +80,13 @@ export const plateRect = (board: Board, t: number): Rect => ({
 
 /** 第 row 塊和下一塊中間那條空隙的正中央。再厚的踏板、再高的刺都碰不到這附近 */
 export const between = (row: number): number => boardY(row) + 56;
+
+/** 從 y 那條空隙往下找一條沒被占走的：taken 是已經寫了大字的，貼著黃紙條的也不寫 */
+export function freeGap(y: number, taken: number[]): number {
+  const hints = (Object.keys(HINTS) as (keyof typeof HINTS)[]).map((kind) => between(DEBUT[kind] - 1));
+  while ([...taken, ...hints].some((other) => Math.abs(other - y) < 40)) y += GAP;
+  return y;
+}
 
 /** 大字寫在牆上：避開人和附近的踏板 */
 export function shoutX(building: Building, t: number, who: { x: number; y: number }, y: number, w: number, h: number): number {

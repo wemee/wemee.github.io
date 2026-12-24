@@ -1,0 +1,73 @@
+---
+/** 剖面上會動的東西：人、山屋、三個把手、山屋那邊喊的話、角落的小地圖。位置由 page.ts 擺，畫面在 scene.ts */
+import { iconSvg } from '@/lib/rf/map/icons';
+---
+<div class="cutaway" id="cutaway">
+  <div class="actor" id="you" set:html={iconSvg('hiker')} />
+  <div class="land" id="land"><div class="actor" id="hut"><i class="shine" aria-hidden="true"></i><Fragment set:html={iconSvg('hut')} /></div></div>
+  <button type="button" class="grip" id="hill" role="slider" aria-orientation="vertical" aria-label="中間那座山的高度"><span class="tip">把我推上去</span></button>
+  <button type="button" class="grip pinch" id="pinch" role="slider" aria-orientation="vertical" aria-label="電波的胖瘦，也就是頻率"><span class="tag"><b>923</b> MHz<small>LoRa</small></span></button>
+  <button type="button" class="grip" id="mast" role="slider" aria-orientation="vertical" aria-label="你手上那根桿子的高度"><span class="tip">拔高</span><span class="tag right"></span></button>
+  <p class="bubble" id="bubble" hidden></p>
+  <figure class="inset" data-over><canvas id="inset" width="296" height="248" aria-hidden="true"></canvas><figcaption>從這裡切開</figcaption></figure>
+  <p class="stretch" id="stretch" aria-hidden="true"></p>
+</div>
+
+<style is:global>
+  #map { background: #14212f; }
+  .cutaway { position: absolute; inset: 0; overflow: hidden; font-family: var(--rf-map-font); }
+  .cutaway > canvas { z-index: 0; }
+  .cutaway .actor, .cutaway .grip, .cutaway .bubble { position: absolute; left: 0; top: 0; margin: 0; }
+  /* 山屋站的那一層，到記錄紙的左緣為止（page.ts 設 right）：紙是蓋在風景上面的 */
+  .cutaway .land { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+  .cutaway .actor { width: 0; height: 0; pointer-events: none; }
+  .cutaway .rf-icon { position: absolute; left: 0; bottom: -3px; height: var(--size, 58px); width: auto; max-width: none; aspect-ratio: 48 / 60; translate: -50% 0; overflow: visible; }
+  .cutaway #you .on { opacity: 1; }
+  .cutaway #hut .lamp { fill: color-mix(in srgb, #ffd34d calc(var(--lit, 0) * 100%), #2b3a44); }
+  /* 窗戶透出來的光 */
+  .cutaway .shine { position: absolute; left: -70px; bottom: -44px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgb(255 205 90 / 0.8), rgb(255 160 60 / 0.22) 44%, transparent 68%); opacity: var(--lit, 0); }
+  .cutaway .grip { z-index: 1; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none; color: #1c1a2b; }
+  .cutaway .grip[hidden] { display: none; }
+  /* 黃的就是可以拉的 */
+  .cutaway .grip::before { content: ''; position: absolute; inset: 5px; border: 2.4px solid #1c1a2b; border-radius: 50%; background: #ffc61a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%231c1a2b' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 16 6-7 6 7M14 24l6 7 6-7'/%3E%3C/svg%3E") center / 100%; box-shadow: 0 3px 0 rgb(10 16 26 / 0.45); transition: scale 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .cutaway .grip:hover::before { scale: 1.1; }
+  .cutaway .grip.is-held { cursor: grabbing; }
+  .cutaway .grip.is-held::before { scale: 1.22; box-shadow: 0 6px 0 rgb(10 16 26 / 0.4); }
+  .cutaway .grip:focus-visible { outline: none; }
+  .cutaway .grip:focus-visible::before { outline: 3px solid #fffaf0; outline-offset: 3px; }
+  .cutaway .grip.is-calling::before { animation: grip-call 1.1s cubic-bezier(0.3, 0, 0.5, 1) infinite alternate; }
+  @keyframes grip-call { to { translate: 0 -9px; } }
+  .cutaway .tip { position: absolute; left: 54px; top: 50%; translate: 0 -50%; padding: 4px 10px; background: #ffc61a; font-size: 15px; white-space: nowrap; }
+  .cutaway #mast .tip { left: 50%; top: 56px; translate: -50% 0; }
+  .cutaway .tag { position: absolute; left: 50%; bottom: 52px; translate: -50% 0; color: #fff6e0; font-size: 15px; line-height: 1.25; text-align: center; white-space: nowrap; text-shadow: 0 0 6px #14212f, 0 0 3px #14212f, 0 0 10px #14212f; }
+  .cutaway .tag b { font-weight: 400; font-size: 21px; }
+  .cutaway .tag small { display: block; font-size: 14px; }
+  .cutaway .pinch.is-beside .tag { left: 32px; translate: none; text-align: left; }
+  .cutaway .pinch.is-hushed .tag { visibility: hidden; }
+  .cutaway .pinch.is-high .tag { bottom: auto; top: 54px; padding: 2px 10px 4px; background: rgb(20 33 47 / 0.88); }
+  .cutaway .tag.right { left: 26px; bottom: 54px; font-size: 21px; }
+  .cutaway .tag:empty { display: none; }
+  .cutaway .bubble { padding: 9px 14px; border-radius: 16px 16px 4px 16px; background: #fffaf0; color: var(--rf-ink); font-size: 17px; line-height: 1.4; white-space: nowrap; translate: -100% -100%; animation: rf-pop 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); transform-origin: 100% 100%; }
+  .cutaway .bubble[hidden] { display: none; }
+  @keyframes rf-pop { from { scale: 0.4; opacity: 0; } }
+  .cutaway .inset { position: absolute; left: 30px; top: 198px; width: 126px; margin: 0; padding: 5px 5px 0; background: #fffaf0; rotate: -2deg; box-shadow: 4px 5px 0 rgb(8 14 24 / 0.4); }
+  .cutaway .inset canvas { display: block; width: 116px; height: 97px; }
+  .cutaway .inset figcaption { padding: 4px 0 5px; font-size: 14px; line-height: 1.3; text-align: center; color: var(--rf-ink); }
+  .cutaway .stretch { position: absolute; right: 262px; bottom: 26px; margin: 0; padding: 2px 10px 3px; background: rgb(20 33 47 / 0.84); font-size: 14px; line-height: 1.5; color: #fff6e0; }
+  .cutaway .stretch:empty { display: none; }
+
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .cutaway .inset { left: 10px; top: 10px; width: 92px; padding: 4px 4px 0; }
+    .cutaway .inset canvas { width: 84px; height: 70px; }
+    .cutaway .inset figcaption { padding: 2px 0 3px; font-size: 13px; }
+    .cutaway .stretch { left: 112px; right: auto; top: 10px; bottom: auto; padding: 0; background: none; font-size: 13px; }
+    .cutaway .tag.right { left: 4px; translate: none; }
+    .cutaway #mast .tip { left: 4px; translate: none; }
+    .cutaway .tag { font-size: 14px; }
+    .cutaway .tag b { font-size: 18px; }
+    .cutaway .bubble { font-size: 16px; }
+  }
+  /* 小手機的地圖只剩三百多高，位置留給電波 */
+  @media (max-width: 859px) and (max-height: 720px) { .cutaway .inset { display: none; } .cutaway .stretch { left: 12px; } .cutaway:has(.bubble:not([hidden])) .stretch { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .cutaway .grip::before, .cutaway .bubble { animation: none !important; transition: none; } }
+</style>

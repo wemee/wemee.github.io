@@ -1,150 +1,119 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="mle"
-  seoTitle="最大似然估計 · 最小平方為什麼是 MLE"
-  seoDescription="拖資料點，看 NLL 等高線移動，MLE 解析解即時跟上。理解線性迴歸背後的高斯假設。"
+<MathLayout
+  title="最大概似估計（MLE）：為什麼誤差要平方？"
+  description="沙地上七個腳印，帳篷不見了。把帳篷搬回每個腳印都最不意外的地方，再往下挖，就會看到最小平方的正方形。最大概似又叫最大似然。"
+  heading="最大概似估計"
+  ask="帳篷收走了，只剩七個腳印。它本來搭在哪裡？"
+  margin="right"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">「最小平方」其實是「假設誤差是常態」下的最大似然。拖點，看損失曲面變形，看擬合線跟著最佳化。</p>
+  <div slot="stage" class="stage-tools">
+    <button type="button" id="roof" class="math-btn go" hidden>換一頂尖的</button>
+    <button type="button" id="feet-home" class="math-btn" hidden>腳印放回去</button>
+  </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2 space-y-6">
-        <!-- Scatter -->
-        <div>
-          <h3 class="text-sm font-bold text-accent-blue mb-2">資料 + MLE 擬合線 <span class="text-base-400 font-normal">— 拖動藍點看擬合怎麼變</span></h3>
-          <canvas id="scatter-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 38vh; min-height: 280px; touch-action: none;"></canvas>
-        </div>
+  <Note>
+    <p>露營的人大多在帳篷附近晃，走遠的少。抓著旗子，把帳篷搬到每個腳印都最不意外的地方。</p>
+    <p>布就那麼多：拉高會變窄，壓扁會變寬。</p>
+  </Note>
 
-        <!-- Contour -->
-        <div>
-          <h3 class="text-sm font-bold text-accent-magenta mb-2">負對數似然 (NLL) 等高線 — (β₀, β₁) 空間裡的損失曲面</h3>
-          <canvas id="contour-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 38vh; min-height: 280px;"></canvas>
-          <div class="mt-3 flex flex-wrap gap-2 text-xs">
-            <span class="ps-chip"><span class="dot" style="background: rgba(244,162,97,1)"></span>MLE 解 (β̂₀, β̂₁)</span>
-            <span class="ps-chip"><span class="dot" style="background: rgba(255,255,255,0.6)"></span>真實參數 (0.5, 1.4)</span>
-            <span class="ps-chip">熱圖：暖色 = 損失低</span>
-          </div>
-        </div>
-      </div>
+  <Note id="found" hint="找到 100% 的地方，停在那裡">
+    <p><b data-part="stick">棍子</b>有多長，就是「帳篷搭在這裡的話，腳印落在那裡有多容易」。七根全部乘起來，叫做<b data-part="like">概似</b>。最大概似，就是找乘起來最大的那一頂。</p>
+    <p>天上的點越大，代表帳篷頂放在那裡越好。鏟子來了，往下挖。</p>
+  </Note>
 
-      <!-- Controls -->
-      <div class="space-y-4">
-        <!-- Noise -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-            <span>產生資料的噪聲 <span set:html={tex('\\sigma')} /></span>
-            <span id="sigma-ro" class="text-base-50 font-mono">0.60</span>
-          </div>
-          <div class="p-3">
-            <input id="sigma-slider" type="range" class="ps-slider" min="0.05" max="2" step="0.05" value="0.6">
-            <p class="text-xs text-base-400 mt-2">調整 σ 後按下方「重新生成資料」才會用新的 σ 重抽。</p>
-          </div>
-        </div>
+  <Note id="dug" hint="抓鏟子往下拉">
+    <p>每個紅色正方形，邊長就是腳印走離柱子幾步。你剛剛搬來搬去，其實是在把它們的總面積變小。</p>
+    <Formula
+      size="m"
+      tex={String.raw`\ln L=-n\ln\bigl(\p{width}{\sigma}\sqrt{2\pi}\bigr)-\frac{\p{squares}{\sum(x_i-\mu)^2}}{2\sigma^2}`}
+      parts={{ width: '帳篷多寬。平均那一塊的邊長，就是最好的寬度', squares: '紅色的總面積，柱子 μ 插在平均值時最小' }}
+      say="對數概似等於負 n 乘上 log 括號 σ 根號二拍，減掉每個腳印到柱子距離的平方和，除以二 σ 平方"
+      idle="鐘形取了對數，就掉出平方。點公式看是哪裡"
+    />
+  </Note>
 
-        <button id="regen-btn" class="ps-btn primary w-full">🔀 重新生成資料</button>
+  <Challenge goals={['把帳篷搭回最不意外的地方', '只拖一個腳印，把帳篷拽走 1 步', '換一頂帳篷，同一個腳印拖同樣遠，它一步都不動']}>
+    抓最旁邊的腳印往外拖。拖到紙邊，鏡頭會退後，他還可以繼續走。
+  </Challenge>
 
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 即時估計
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400">真實 β₀ · β₁</span><span id="true-ro" class="ps-readout w-32">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">MLE β̂₀</span><span id="b0-ro" class="ps-readout accent-yellow w-32">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">MLE β̂₁</span><span id="b1-ro" class="ps-readout accent-yellow w-32">—</span></div>
-            <hr class="border-base-600 my-1">
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('\\sum r_i^2 =')} /><span id="nll-ro" class="ps-readout accent-magenta w-32">—</span></div>
-          </div>
-        </div>
+  <Note id="loud" hint="把帳篷拽走 1 步">兩倍遠，面積就是四倍。平方讓走最遠的人聲音最大，所以一個怪腳印就能拖著整頂帳篷跑。覺得不合理的話，換一頂尖的，同一個腳印再拖一次。</Note>
 
-        <p class="text-xs text-base-400 leading-relaxed">
-          <strong class="text-base-200">提示：</strong>
-          抓著任一個藍色資料點上下拖 — 紅色擬合線會即時更新，下方等高線的橘色十字會跟著平移。
-          擺爛離群點看看 — 一個離群值能把整條線拉歪多少。
-        </p>
-      </div>
+  <Note id="calm" hint="讓尖帳篷不為所動">虛線是圓的那頂，被同一個腳印拽走了；尖的動都沒動。尖帳篷的邊拖得長，早就料到有人會走遠。它把距離直接加起來，不平方，最好的位置變成中位數：站在正中間的那個人。旁邊的走再遠，中間還是中間。</Note>
+
+  <Note id="ratio" hint="三題都過關，再來想 100% 是什麼意思">100% 不是說「帳篷一定在這裡」。它只拿帳篷和帳篷互比，看哪一頂讓這些腳印最不碰巧。要說「帳篷有幾成機會在這裡」，得先講原本哪裡比較常有人搭，那是<a href="/math/probstat/bayes/">上一課</a>的事。</Note>
+
+  <Sheet slot="more" id="line" margin="left" title="如果帳篷每天都往前搬呢？">
+    <div slot="stage" class="stage-tools line-tools">
+      <button type="button" id="fit-solve" class="math-btn">直接套公式</button>
+      <button type="button" id="fit-home" class="math-btn" hidden>腳印放回去</button>
     </div>
+    <Note>往右是第幾天，往上是走到第幾步。帳篷搬出一條線，藍色是躺著畫的帳篷，一天一頂。抓線的兩端，把紅色塞進右下角的虛線框。</Note>
+    <Note id="fit" hint="把紅色塞進虛線框">
+      <p>這就是直線迴歸，也叫最小平方。規則和剛剛一樣：先假設每天的腳印都是照鐘形散在線的上下，那麼最不意外的線，就是紅色面積最小的線。</p>
+      <Formula
+        size="m"
+        tex={String.raw`\begin{gathered}\p{line}{b}=\frac{\sum(x_i-\bar x)(y_i-\bar y)}{\sum(x_i-\bar x)^2}\\[6pt]\p{mean}{\bar y}=a+\p{line}{b}\,\p{mean}{\bar x}\end{gathered}`}
+        parts={{ line: '線有多斜', mean: '平均的那一點，最好的線一定穿過它' }}
+        say="斜率 b 等於 x 離均差乘 y 離均差的總和，除以 x 離均差平方的總和；而且線一定穿過平均點"
+        idle="不用慢慢找，一次就算出來"
+      />
+    </Note>
+    <Note id="pull" hint="把一個腳印拖離 2 步以上">一個腳印就把整條線拉歪了，框也只好跟著變大。看到一條迴歸線，先找找有沒有這種點。</Note>
+  </Sheet>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 為什麼最小平方就是 MLE</h2>
+  <section slot="more" class="prose">
+    <h2>你選了哪種誤差，就選了哪頂帳篷</h2>
+    <ul>
+      <li>覺得誤差是鐘形的，最大概似就變成最小平方，答案是平均。機器學習的 MSE 就是它。</li>
+      <li>覺得偶爾會有人走很遠，用尖帳篷，就變成最小的絕對誤差，答案是中位數。</li>
+      <li>要猜的是「這張圖是貓還是狗」，棍子就是模型押在正確答案上的機率。全部乘起來越大越好，取對數再加負號，就是<a href="/math/probstat/entropy/">交叉熵</a>。</li>
+    </ul>
+    <p>為什麼要取對數？一千根棍子乘起來，數字小到電腦只能存成 0。取對數以後，乘法變加法，最大的地方不會跑掉。</p>
+    <p>有一個地方要小心：帳篷是照著腳印搭的，腳印當然離它近一點。所以紅色的平均面積會偏小，七個腳印平均起來只有真正的七分之六。統計課除以 <span class="keep"><Tex t={String.raw`n-1`} />，</span>不是除以 <span class="keep"><Tex t={String.raw`n`} />，</span>就是在補這個。</p>
+    <p>同一條線還有別的看法：在<a href="/math/linalg/projection/">投影與最小平方</a>，它是影子落下來的地方。要是帳篷的形狀沒有公式、也算不出最好的那一點，就輪到<a href="/math/probstat/markov/">下一課的 MCMC</a> 出場。</p>
+  </section>
+</MathLayout>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>假設我們的模型是 <span set:html={tex('y_i = \\beta_0 + \\beta_1 x_i + \\varepsilon_i')} />，<strong class="text-base-50">每個 ε 是獨立的常態 N(0, σ²)</strong>。</p>
+<style>
+  :global(.formula.m .formula-tex) { font-size: 16px; }
+  .keep { white-space: nowrap; }
+  /* 左上角要寫「跟最好的比幾 %」，靜音鈕讓到右邊 */
+  :global(.sheet.right .mute) { left: auto; right: calc(var(--margin-w) + 12px); }
+  @media (max-width: 860px) { :global(.sheet.right .mute) { right: 4px; } }
+  /* 橫拿的手機：紙再矮也要看得到整頂帳篷和洞 */
+  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
+  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
+  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
+  .go { background: var(--mark); }
+  @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
+  /* 甲上蓋在天空那一角，底下的紅色和總長要看得到 */
+  :global(#stage .stage-stamp) { bottom: 58%; }
+  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 6px; bottom: auto; zoom: 0.66; } }
+  /* 右下角是大正方形，按鈕讓到紙邊旁邊 */
+  .line-tools { right: auto; left: calc(var(--margin-w) + 24px); }
+  @media (max-width: 860px) { .stage-tools.stage-tools { right: auto; left: 10px; } }
+  /* 腳印挨得很近，黃色圓底縮小一點才分得開 */
+  :global(.paper-grip[data-part='foot'] + .paper-blob) { width: calc(24px * var(--far, 1)); height: calc(24px * var(--far, 1)); left: calc(-12px * var(--far, 1)); top: calc(-12px * var(--far, 1)); }
+  /* 預設 48px 的按鈕會蓋到隔壁的腳印，縮成一個腳印寬；按偏了紙會挑最近的那一個 */
+  :global(.paper-grip[data-part='foot']) { width: var(--foot, 40px); left: calc(var(--foot, 40px) / -2); }
+  /* 按在紙上由紙轉交的抓點，瀏覽器會當成鍵盤選到的，畫一個大紅圈 */
+  :global([data-by='hand'] .paper-grip) { outline: none; }
+  /* 這課的關鍵詞是「概似」，不能從中間斷開：縮到一行放得下 */
+  :global(.head h1) { white-space: nowrap; }
+  @media (min-width: 861px) { :global(.head h1) { font-size: clamp(34px, 3.5vw, 50px); } }
+</style>
 
-        <p>「最大似然估計」(MLE) 的問題：給定資料 <span set:html={tex('\\{(x_i, y_i)\\}')} />，找一組 <span set:html={tex('(\\beta_0, \\beta_1)')} />，<strong class="text-base-50">讓觀測到這筆資料的機率最大</strong>。</p>
+<script>
+  import { mountTent } from '@/lib/math/probstat/lessons/mleMount';
+  import { mountLine } from '@/lib/math/probstat/lessons/fitLineMount';
 
-        <p>那個機率（似然函式）長這樣：</p>
-        <div class="my-4 flex justify-center" set:html={tex(`L(\\beta_0, \\beta_1) = \\prod_{i=1}^{n} \\dfrac{1}{\\sigma\\sqrt{2\\pi}} \\exp\\!\\left(-\\dfrac{(y_i - \\beta_0 - \\beta_1 x_i)^2}{2\\sigma^2}\\right)`, true)} />
-
-        <p>取對數、丟掉跟 <span set:html={tex('\\beta')} /> 無關的常數，最大化似然等同於 <strong class="text-base-50">最小化</strong>：</p>
-
-        <div class="my-4 flex justify-center" set:html={tex(`\\sum_{i=1}^{n} (y_i - \\beta_0 - \\beta_1 x_i)^2`, true)} />
-
-        <p>這就是<strong class="text-base-50">最小平方誤差</strong>。你右下角看到的「Σr²」就是這個量 — 而上方那張等高線圖，畫的就是這個損失函式在 <span set:html={tex('(\\beta_0, \\beta_1)')} /> 平面上的樣子。橘色十字標的就是讓 Σr² 最小的位置，也就是 MLE 解。</p>
-
-        <p>OLS（普通最小平方）有閉式解 — 不需要梯度下降，直接寫出來：</p>
-        <div class="my-4 flex justify-center" set:html={tex(`\\hat{\\beta_1} = \\dfrac{\\sum (x_i - \\bar{x})(y_i - \\bar{y})}{\\sum (x_i - \\bar{x})^2}, \\quad \\hat{\\beta_0} = \\bar{y} - \\hat{\\beta_1} \\bar{x}`, true)} />
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li><strong class="text-accent-blue">小幅度拖點</strong> — 看擬合線斜率輕微改變、等高線整碗微微平移。</li>
-          <li><strong class="text-accent-blue">創造離群點</strong>：把某一個點往遠處拖（比如 y = 4）。觀察擬合線被拉歪多少。<strong class="text-base-50">這就是 OLS 的脆弱性</strong> — 常態誤差假設不喜歡離群值。</li>
-          <li><strong class="text-accent-blue">把噪聲拉到 2.0 重新生成</strong> — 資料散，等高線「碗」變淺、變寬。MLE 還是會找到最低點，但離真實參數可能比較遠。</li>
-          <li><strong class="text-accent-blue">把噪聲拉到 0.05 重新生成</strong> — 資料貼合一條線，等高線變陡峭、橘色十字幾乎重合白色叉（真實參數）。</li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 為什麼 OLS 的離群點問題這麼大</h3>
-        <p>因為損失是 <strong class="text-base-50">平方</strong> 誤差 — 一個誤差 5 的點貢獻 25，誤差 1 的點貢獻 1，<strong class="text-base-50">25 倍的影響</strong>。這直接對應「常態分布的尾巴衰減太快」。</p>
-        <p>如果換成 Laplace 分布的噪聲假設，MLE 就會變成最小化絕對誤差（L1 損失），對離群值穩健很多。「換噪聲假設」就是「換損失函式」 — Robust statistics 整門學問都圍繞這件事。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 之後會用到</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">MCMC</strong>（下一頁）— MLE 是點估計、Bayes 後驗是分布。當分布沒有閉式時就靠 MCMC 取樣。</li>
-          <li><strong class="text-base-50">熵 / cross-entropy loss</strong> — 分類問題的 MLE 等於 minimise cross-entropy</li>
-          <li><strong class="text-base-50">深度學習</strong> — 損失函式幾乎都是某個機率假設下的 NLL（MSE = Gaussian、cross-entropy = Categorical、Huber = robust Gaussian）</li>
-        </ul>
-      </div>
-    </section>
-
-
-  <script>
-    import { MLEModel, MLEScatterScene, MLEContourScene, type MLEState } from '@/lib/math/probstat/MLEScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const sigmaSlider = document.getElementById('sigma-slider') as HTMLInputElement;
-      const sigmaRo = document.getElementById('sigma-ro')!;
-      const regenBtn = document.getElementById('regen-btn') as HTMLButtonElement;
-      const trueRo = document.getElementById('true-ro')!;
-      const b0Ro = document.getElementById('b0-ro')!;
-      const b1Ro = document.getElementById('b1-ro')!;
-      const nllRo = document.getElementById('nll-ro')!;
-
-      const model = new MLEModel();
-      const scatter = new MLEScatterScene({ canvasId: 'scatter-canvas', model });
-      const contour = new MLEContourScene({ canvasId: 'contour-canvas', model });
-
-      model.onChange((s: MLEState) => {
-        sigmaRo.textContent = fmt(s.noiseSigma, 2);
-        trueRo.textContent = `${s.trueIntercept.toFixed(2)} · ${s.trueSlope.toFixed(2)}`;
-        b0Ro.textContent = s.mleIntercept.toFixed(3);
-        b1Ro.textContent = s.mleSlope.toFixed(3);
-        nllRo.textContent = s.mleNLL.toFixed(3);
-      });
-
-      sigmaSlider.addEventListener('input', () => model.setNoiseSigma(parseFloat(sigmaSlider.value)));
-      regenBtn.addEventListener('click', () => model.regenerate());
-
-      window.addEventListener('beforeunload', () => { scatter.destroy(); contour.destroy(); });
-    });
-  </script>
-</MathLessonLayout>
+  mountTent();
+  mountLine();
+</script>
