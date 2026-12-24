@@ -9,7 +9,7 @@ related: ["/game/stairs/"]
 
 ## 前言：失敗之後
 
-在[上一篇文章](/blog/stairs-ai-failure)中，我記錄了使用規則 AI 的慘痛失敗。震盪效應、鎖定機制的雙面刃、貪婪演算法的侷限——這些問題讓我意識到：**手工打造的決策樹無法應對高動態環境**。
+在[上一篇文章](/blog/stairs-rl-success/)中，我記錄了使用規則 AI 的慘痛失敗。震盪效應、鎖定機制的雙面刃、貪婪演算法的侷限——這些問題讓我意識到：**手工打造的決策樹無法應對高動態環境**。
 
 這次，我決定實踐之前的結論：**引入強化學習 (Reinforcement Learning)**。
 
@@ -443,7 +443,7 @@ Build Tools
 
 ## 延伸閱讀
 
-- [下樓梯遊戲 AI：從規則引擎到控制理論的失敗實驗](/blog/stairs-ai-failure)
+- [下樓梯遊戲 AI：從規則引擎到控制理論的失敗實驗](/blog/stairs-rl-success/)
 - [打磚塊遊戲 AI：物理模擬與軌跡預測](/blog/breakout-ai)
 - [在瀏覽器中訓練 MNIST：TensorFlow.js 實戰](/blog/mnist-browser-ml)
 
