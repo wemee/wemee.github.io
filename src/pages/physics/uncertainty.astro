@@ -248,6 +248,11 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .myths dt { padding-top: 14px; border-top: 1.5px solid var(--ph-putty-lo); font-size: 19px; font-weight: 700; }
   .myths dd { max-width: 46em; padding: 4px 0 16px; }
 
+  /* 帶盤縮一點，右邊的讀數才不會被它壓到 */
+  @media (max-width: 1240px) {
+    .deck { grid-template-columns: 170px minmax(0, 1fr) 170px; gap: 6px 16px; }
+    .equation { gap: 10px; }
+  }
   @media (max-width: 1080px) {
     .deck { grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 6px 16px; }
     .reel-box { align-self: end; margin-bottom: 34px; }
