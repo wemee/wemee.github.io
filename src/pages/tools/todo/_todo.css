@@ -412,7 +412,7 @@
   .todo .next::after { translate: 0 5px; }
   .todo .stub { left: 8px; right: 12px; }
   .todo .sheet { min-height: calc(100svh - var(--shell-bar-h) - var(--top) - var(--low) - var(--tray)); padding: 0 6px 0 14px; }
-  .todo .clip { top: -22px; width: min(164px, 100cqw - 206px); }
+  .todo .clip { top: -22px; width: min(164px, 100cqw - 216px); }
   .todo .head { padding: 16px 10px 0 4px; font-size: 19px; }
   .todo .body { padding: 26px 0 10px; }
   .todo .row, .todo .write { padding: .08em 0; }
