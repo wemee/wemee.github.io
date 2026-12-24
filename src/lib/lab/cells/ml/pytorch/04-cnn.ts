@@ -200,7 +200,7 @@ export default defineCell({
   leaves: 'CNN 考 94 分。可是它是真的看懂了，還是把答案背起來了？',
 
   run(out) {
-    giveBack(out, { shuffle: false });
+    giveBack(out);
     let nets: Nets | null = null;
     const blank = () => new Float32Array(S * S);
     const view: View = { pad: blank(), x: blank(), walk: 0, seat: Array.from({ length: S * S }, (_, i) => i), shuffle: false, guess: null, label: null, drawn: false };

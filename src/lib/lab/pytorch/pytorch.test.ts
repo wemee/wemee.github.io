@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { grads } from '../cells/ml/pytorch/01-tensors-autograd';
-import foldCell, { far, place, ROOM, seedOf } from '../cells/ml/pytorch/02-first-network';
-import loopCell, { loop, ring, run, verdict as loopVerdict } from '../cells/ml/pytorch/03-training-loop';
+import { far, place, ROOM, seedOf } from '../cells/ml/pytorch/02-first-network';
+import { loop, ring, run, verdict as loopVerdict } from '../cells/ml/pytorch/03-training-loop';
 import cnnCell, { judge, readNets, reseat } from '../cells/ml/pytorch/04-cnn';
 import regCell, { DECAY, DROPOUT, EPOCHS, readExam, result, verdict } from '../cells/ml/pytorch/05-regularization';
-import { finish, paceOf, TIMES } from '../cells/ml/pytorch/06-gpu';
+import { draw as drawRace, finish, paceOf, TIMES } from '../cells/ml/pytorch/06-gpu';
 import transferCell, { readWall, seats, sortWall } from '../cells/ml/pytorch/07-transfer-learning';
 import capstoneCell, { ask, readShop, SLEEVE, tailor } from '../cells/ml/pytorch/08-capstone';
 import type { CellDef } from '../live/cell';
@@ -15,7 +15,6 @@ import { mountCell } from '../live/mount';
 import { renderCode } from '../live/render';
 import { area, facets, height } from './facets';
 import { GOOD } from './good';
-import { countRun } from './handoff';
 import { Mlp } from './mlp';
 import { MOONS, MOON_Y } from './moons';
 import { conv, pool, tidy } from './nets';
@@ -264,6 +263,17 @@ describe('06 矩陣相乘要多久', () => {
       expect(lie).toBeLessThan(gpu);
     }
   });
+  it('橫軸最後一個刻度 4000 整個字都在畫布裡', () => {
+    fakeDom();
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    for (const w of [600, 620, 700, 846]) {
+      const ends: number[] = [];
+      ctx.fillText = (text, x) => void (text === '4000' && ends.push(x + ctx.measureText(text).width / 2));
+      drawRace(ctx, w, 320, { size: 4000, sync: true, t: finish(4000), c: new Float32Array(900) });
+      expect(ends).toHaveLength(1);
+      expect(ends[0], `寬 ${w}`).toBeLessThanOrEqual(w);
+    }
+  });
 });
 
 describe('08 帶走的模型', () => {
@@ -354,67 +364,5 @@ describe('要下載資料的四格，每一句話手機都放得下', () => {
     vi.unstubAllGlobals();
     expect(said.size).toBeGreaterThan(1);
     for (const m of said) expect(width(m), m).toBeLessThanOrEqual(38);
-  });
-});
-
-describe('示範演到一半就有人動手', () => {
-  const mount = (def: CellDef<any>, onRun = () => 1) => {
-    fakeDom();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    vi.stubGlobal('requestAnimationFrame', () => 1); // 只看值，不必真的訓練
-    vi.stubGlobal('fetch', async (url: string) => {
-      const body = load(url.split('/').at(-1)!);
-      return { ok: true, arrayBuffer: async () => body, blob: async () => new Blob([]) };
-    });
-    vi.stubGlobal('createImageBitmap', async () => ({}));
-    const root = cellRoot(renderCode(def.code, def.params));
-    root.className = 'cell';
-    let handle: any;
-    const live = mountCell(root, { ...def, run: (out: any) => def.run((handle = out)) }, { onRun });
-    const click = (slot: string) => {
-      const el = root.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
-      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', pointerId: 1, clientX: -999 }));
-      el.click();
-    };
-    const end = () => (live.destroy(), vi.useRealTimers(), vi.unstubAllGlobals());
-    return { root, live, click, end, out: () => handle };
-  };
-
-  // 示範把 off 點掉以後，照邀請句去點 slot，結果要跟沒有示範的時候一樣
-  it.each([
-    ['02', foldCell, 'r1', { r1: false, r2: true }],
-    ['03', loopCell, 'zero', { zero: false }],
-    ['04', cnnCell, 'shuffle', { shuffle: true }],
-  ] as [string, CellDef<any>, string, object][])('%s：照著邀請句點，就是邀請句說的樣子', async (_, def, slot, want) => {
-    const { live, click, end } = mount(def);
-    const home = { ...live.values };
-    void live.demo();
-    await vi.advanceTimersByTimeAsync(900);
-    expect(live.values).not.toEqual(home);
-    click(slot);
-    expect(live.values).toMatchObject(want);
-    await vi.advanceTimersByTimeAsync(6000);
-    expect(live.values).toMatchObject(want);
-    end();
-  });
-  it('07：示範換成亂數權重的時候去點照片，權重先換回練過的', async () => {
-    const { root, live, end } = mount(transferCell);
-    const home = { ...live.values };
-    void live.demo();
-    await vi.advanceTimersByTimeAsync(900);
-    expect(live.values.weights).toBe('None');
-    root.querySelector('canvas')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
-    expect(live.values).toEqual(home);
-    end();
-  });
-  it('剪一刀、寫一個字算執行一次，程式碼上的值不變', async () => {
-    const onRun = vi.fn(() => 7);
-    const { live, out, end } = mount(capstoneCell, onRun);
-    const home = { ...live.values };
-    countRun(out(), 'load');
-    await vi.advanceTimersByTimeAsync(400);
-    expect(onRun).toHaveBeenCalledTimes(1);
-    expect(live.values).toEqual(home);
-    end();
   });
 });

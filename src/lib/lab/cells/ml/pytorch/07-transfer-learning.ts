@@ -263,7 +263,7 @@ export default defineCell({
   leaves: '模型練好了，可是它還關在 notebook 裡。怎麼把它帶出去？',
 
   run(out) {
-    giveBack(out, { weights: TRAINED });
+    giveBack(out);
     let wall: Wall | null = null;
     let photos: ImageBitmap | null = null;
     let loud = false;

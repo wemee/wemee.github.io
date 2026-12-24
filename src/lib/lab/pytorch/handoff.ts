@@ -9,16 +9,23 @@ const cellOf = (out: Out<any>) => out.el.closest<HTMLElement>('.cell');
 export const touched = (out: Out<any>) => 'touched' in (cellOf(out)?.dataset ?? {});
 
 /**
- * 示範演到一半有人動手：示範動過的開關先放回 home，這一下才開始算。
- * 不然邀請句說「點掉這行」，示範已經點掉了，照著點反而是點回來。
+ * 示範演到一半有人動手：示範動過的東西全部放回原位，這一下才開始算。
+ * 不然邀請句說「點掉這行」「往左拖到底」，示範已經在那裡了，照著做就反過來，或完全沒反應。
+ *
+ * 等於替他先按一次「復原」，所以不必列示範動過誰（列名單就會漏），也不算執行過一次。
  */
-export function giveBack(out: Out<any>, home: Record<string, unknown>) {
+export function giveBack(out: Out<any>) {
   const cell = cellOf(out);
+  let first = true;
   const undo = () => {
-    if (!touched(out)) for (const [name, value] of Object.entries(home)) out.set(name, value);
+    // 示範還沒動到東西的時候，復原鈕是關著的，按了也沒事
+    if (first) cell?.querySelector<HTMLButtonElement>('[data-reset]')?.click();
+    first = false;
   };
-  // run 比 mount 自己的監聽早掛上，所以是先放回去，再輪到這一下
-  for (const type of ['pointerdown', 'keydown'] as const) cell?.addEventListener(type, undo, { capture: true, signal: out.signal });
+  // 等 mount 把自己的監聽掛好再掛：它先叫停示範，這裡放回去，最後才輪到這一下
+  queueMicrotask(() => {
+    for (const type of ['pointerdown', 'keydown'] as const) cell?.addEventListener(type, undo, { capture: true, signal: out.signal });
+  });
 }
 
 /**

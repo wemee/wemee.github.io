@@ -3,6 +3,7 @@ import { INK, rampRGB } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import { giveBack } from '@/lib/lab/pytorch/handoff';
 import { manualSeed } from '@/lib/lab/torch';
 
 /**
@@ -160,7 +161,8 @@ export function draw(ctx: Ctx, w: number, h: number, { size, sync, t, c }: View)
     const left = colW * 2 + gap * 2 + 14;
     const lg = Math.log10;
     const ax = axes(ctx, {
-      box: [left, 0, w - left, h],
+      // 最後一個刻度 4000 幾乎貼著右緣，字有一半會伸出去
+      box: [left, 0, w - left - 12, h],
       x: [lg(56), lg(4600)],
       y: [-2.9, 2.6],
       xticks: [64, 256, 1024, 4000].map(lg),
@@ -219,6 +221,7 @@ export default defineCell({
   leaves: '算力夠了，資料卻只有幾張。沒有幾萬張圖，還教得動嗎？',
 
   run(out) {
+    giveBack(out);
     const c = corner();
     let t = finish(out.values.size);
     let legs: ReturnType<typeof paceOf> = [];

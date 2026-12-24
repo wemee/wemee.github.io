@@ -14,6 +14,8 @@ const SHAPES = [[16, 1, 3, 3], [16], [32, 16, 3, 3], [32], [64, 1568], [64], [10
 /** notebook 的 classes，加上中文 */
 export const NAMES = ['T 恤', '長褲', '套頭衫', '洋裝', '大衣', '涼鞋', '襯衫', '球鞋', '包包', '短靴'];
 
+const best = (p: number[]) => p.indexOf(Math.max(...p));
+
 /** 「T 恤」前面要空一格 */
 const gap = (name: string) => (name.startsWith('T') ? ` ${name}` : name);
 
@@ -62,9 +64,9 @@ export interface View {
   whole: Float32Array;
   /** 長條現在畫多長（追著真的值跑） */
   bars: number[];
-  /** 沒動剪刀之前的答案 */
+  /** 沒動剪刀之前、權重有載進來時的答案。拿掉 load_state_dict 也是跟它比 */
   first: number[];
-  /** 這件衣服騙出過哪些答案 */
+  /** 這件衣服它說過哪些答案，第一個是沒動剪刀之前的 */
   seen: Set<number>;
   top: number;
   touched: boolean;
@@ -223,11 +225,10 @@ export default defineCell({
     const think = () => {
       goal = ask(shop!, view.x, out.values.load);
       const was = view.top;
-      view.top = goal.indexOf(Math.max(...goal));
+      view.top = best(goal);
       const p = Math.round(goal[view.top] * 100);
       const name = NAMES[view.top];
       stage.label = `它說這件是${name}，把握 ${p}%`;
-      if (!view.touched) view.first = goal;
       if (!out.values.load) {
         return out.say(
           view.touched
@@ -241,9 +242,10 @@ export default defineCell({
         if (was !== view.top && touched(out)) {
           sound.pluck(known ? 392 : 523 * 2 ** (view.seen.size / 12), { gain: 0.2, id: 'change' });
         }
-        const before = NAMES[view.first.indexOf(Math.max(...view.first))];
-        if (name !== before) out.say(`它改口了：從${gap(before)}變成${gap(name)}。這件你騙出 ${view.seen.size} 種答案。`);
-        else out.say(`還說是${gap(name)}，把握從 ${Math.round(view.first[view.top] * 100)}% 變成 ${p}%。再剪。`);
+        const before = NAMES[best(view.first)];
+        if (name === before) out.say(`還說是${gap(name)}，把握從 ${Math.round(view.first[view.top] * 100)}% 變成 ${p}%。再剪。`);
+        else if (shop!.label[out.values.i] === view.top) out.say(`它改口了：從${gap(before)}變成${gap(name)}。這次對了，本來就是${gap(name)}。`);
+        else out.say(`它改口了：從${gap(before)}變成${gap(name)}。這件你騙出 ${view.seen.size - 1} 種別的答案。`);
       } else {
         const real = shop!.label[out.values.i];
         out.say(real === view.top ? `它說是${gap(name)}，把握 ${p}%。動剪刀吧，空白的地方可以補布。` : `這件其實是${gap(NAMES[real])}，它看成${gap(name)}了。換你修一修。`);
@@ -253,7 +255,8 @@ export default defineCell({
       view.whole = shop!.clothes[i];
       view.x = view.whole.slice();
       view.touched = false;
-      view.seen = new Set();
+      view.first = ask(shop!, view.whole, true);
+      view.seen = new Set([best(view.first)]);
       const on = view.x.filter((v) => v > 0.2);
       cloth = on.reduce((a, b) => a + b, 0) / on.length;
       think();
@@ -298,7 +301,11 @@ export default defineCell({
       attract(out, (t, dt) => {
         // 有人接手的話，剪刀可能已經在他手上了，不要拿走
         if (view.scissors === mine) view.scissors = null;
-        if (t === null) return;
+        if (t === null) {
+          // 他碰的是程式碼：那隻袖子不是他剪的，補回去再說話。直接接著剪的就讓他剪下去
+          if (!view.scissors) wear(out.values.i);
+          return;
+        }
         const { cell, top } = layout(stage.width, stage.height);
         if (t < CUT) {
           const [x, y] = SLEEVE(clamp(t / CUT, 0, 1));

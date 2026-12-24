@@ -15,12 +15,14 @@ related: ["rl/from-scratch/03-dqn"]
 
 ## 四拍各做什麼
 
-| 拍 | 程式 | 做什麼 |
-| --- | --- | --- |
-| 清 | `optimizer.zero_grad()` | 倒掉上一圈的梯度 |
-| 算 | `loss = criterion(model(X), y)` | 往前算一次，看錯多少 |
-| 推 | `loss.backward()` | 倒著算，每個參數各要負多少責任 |
-| 走 | `optimizer.step()` | 每個參數照梯度挪一小步 |
+1. **清** `optimizer.zero_grad()`\
+   倒掉上一圈的梯度
+2. **算** `loss = criterion(model(X), y)`\
+   往前算一次，看錯多少
+3. **推** `loss.backward()`\
+   倒著算，每個參數各要負多少責任
+4. **走** `optimizer.step()`\
+   每個參數照梯度挪一小步
 
 **loss** 是一個數字，越小代表錯得越少。分類用的 `CrossEntropyLoss` 不只看對錯，也看把握：很有把握地答錯，罰得最重。
 

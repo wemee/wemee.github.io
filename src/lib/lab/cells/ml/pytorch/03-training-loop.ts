@@ -279,7 +279,7 @@ export default defineCell({
   leaves: '點分得開了，那圖片呢？網路眼裡的一張圖長什麼樣子？',
 
   run(out) {
-    giveBack(out, { zero: true });
+    giveBack(out);
     let it = loop(out.values);
     let phase = 0;
     let accuracy = 0.5;

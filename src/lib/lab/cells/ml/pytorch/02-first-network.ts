@@ -171,7 +171,7 @@ export default defineCell({
   leaves: '它為什麼剛好摺在對的地方？是誰教它的？',
 
   run(out) {
-    giveBack(out, { r1: true, r2: true });
+    giveBack(out);
     let net = new Mlp([2, 16, 16, 2], seedOf(16));
     let epoch = 0;
     let turn = 0.38;
