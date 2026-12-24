@@ -1,1 +1,26 @@
-<div class="foot"></div>
+---
+/** 尺的面板：一句話和一排按鈕。尺本身畫在畫布上，接線在 lib/math/primes/ruler */
+---
+<div class="foot ruler">
+  <p><span class="say" role="status">拉紅色那顆，換尺的長度。</span> <a class="case" href="/math/primes/unsolved/" hidden></a></p>
+  <div class="row">
+    <button type="button" class="key short" aria-label="尺縮短一步">短</button>
+    <button type="button" class="key long" aria-label="尺加長一步">長</button>
+    <button type="button" class="key main go">跑完整條路</button>
+    <button type="button" class="key swap">梳子</button>
+  </div>
+</div>
+
+<style>
+  p { max-width: 900px; min-height: 48px; margin: 0 auto 10px; text-align: center; line-height: 1.4; text-wrap: balance; }
+  a { color: var(--yellow); text-underline-offset: 4px; }
+  .row { display: flex; justify-content: center; gap: 8px; }
+  .row .key[hidden] { display: none; }
+  .go { flex: 0 1 220px; }
+  @media (max-width: 640px) {
+    p { font-size: 16px; min-height: 45px; }
+    .short, .long { padding: 0; }
+    .go { flex: 1; padding: 0; }
+    .swap { padding: 0 12px; }
+  }
+</style>
