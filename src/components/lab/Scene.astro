@@ -1,0 +1,72 @@
+---
+/** 模組的現場：首頁與模組頁上那張一直在算的圖。滑到才開始，離開就停。 */
+interface Props {
+  /** `<track>/<module>` */
+  id: string;
+  alt: string;
+}
+const { id, alt } = Astro.props;
+---
+<div class="scene" data-scene={id}><canvas role="img" aria-label={alt}></canvas></div>
+
+<style is:global>
+  .scene { position: relative; overflow: hidden; background: var(--well); }
+  .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+
+<script>
+  import { fitCanvas, reducedMotion } from '@/lib/kit';
+  import { loadThumb } from '@/lib/lab/thumbs';
+
+  for (const box of document.querySelectorAll<HTMLElement>('[data-scene]')) {
+    const canvas = box.querySelector('canvas')!;
+    let visible = false;
+    let started = false;
+    let raf = 0;
+    let t = 0;
+    let last = 0;
+    let frame = (_: number) => {};
+
+    const go = (now: number) => {
+      raf = visible && !document.hidden ? requestAnimationFrame(go) : 0;
+      // 十格同時在跑，30fps 就夠了，省電也省手機的風扇
+      if (now - last < 32) return;
+      t += Math.min(0.1, (now - last) / 1000);
+      last = now;
+      frame(t);
+    };
+    const wake = () => {
+      if (raf || !visible || !started || reducedMotion()) return;
+      last = performance.now();
+      raf = requestAnimationFrame(go);
+    };
+    const start = async () => {
+      const thumb = await loadThumb(box.dataset.scene!);
+      if (!thumb) return;
+      const paint = await thumb.make();
+      const view = fitCanvas(canvas, { onResize: () => frame(t) });
+      frame = (at) => {
+        view.clear();
+        view.ctx.save();
+        paint(view.ctx, view.width, view.height, at);
+        view.ctx.restore();
+      };
+      started = true;
+      // 不要動畫的人直接看成果
+      t = reducedMotion() ? 7 : (thumb.start ?? 0);
+      frame(t);
+      wake();
+    };
+
+    new IntersectionObserver(
+      ([entry]) => {
+        const first = entry.isIntersecting && !visible && !started;
+        visible = entry.isIntersecting;
+        if (first) void start();
+        else wake();
+      },
+      { rootMargin: '80px' },
+    ).observe(box);
+    document.addEventListener('visibilitychange', wake);
+  }
+</script>

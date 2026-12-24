@@ -1,35 +1,159 @@
 ---
 import { getCollection, render } from 'astro:content';
-import LabLessonLayout from '@/components/lab/LabLessonLayout.astro';
-import { getTrack, getModule } from '@/data/labTracks';
-import { getLessons, lessonParams } from '@/lib/lab';
+import LabLayout from '@/layouts/LabLayout.astro';
+import LiveCell from '@/components/lab/LiveCell.astro';
+import Notebook from '@/components/lab/Notebook.astro';
+import { getModule, getTrack } from '@/data/labTracks';
+import { colabUrl, getLessons, githubUrl, lessonHref, lessonParams, onPaper, type LabLesson } from '@/lib/lab';
+import { loadCell } from '@/lib/lab/cells';
 
 export async function getStaticPaths() {
-  const all = await getCollection('lab');
-  const visible = all.filter((l) => !l.data.draft);
-
-  return visible.map((lesson) => {
-    const { track, module, lesson: lessonSlug } = lessonParams(lesson.id);
-    return {
-      params: { track, module, lesson: lessonSlug },
-      props: { lesson },
-    };
-  });
+  const all = (await getCollection('lab')).filter((l) => !l.data.draft);
+  return all.map((lesson) => ({ params: lessonParams(lesson.id), props: { lesson } }));
 }
 
-const { lesson } = Astro.props;
-const track = getTrack(lesson.data.track)!;
-const module = getModule(lesson.data.track, lesson.data.module)!;
+const { lesson } = Astro.props as { lesson: LabLesson };
+const { title, description, notebook, preview, difficulty, order, related: relatedIds, track: trackId, module: moduleId } = lesson.data;
+const module = getModule(trackId, moduleId)!;
+const siblings = await getLessons(trackId, moduleId);
+const at = siblings.findIndex((l) => l.id === lesson.id);
+const prev = siblings[at - 1];
+const next = siblings[at + 1];
 
-// 同模組課程，找上一課 / 下一課
-const siblings = await getLessons(lesson.data.track, lesson.data.module);
-const idx = siblings.findIndex((l) => l.id === lesson.id);
-const prev = idx > 0 ? siblings[idx - 1] : undefined;
-const next = idx < siblings.length - 1 ? siblings[idx + 1] : undefined;
+const all = new Map((await getCollection('lab')).map((l) => [l.id, l]));
+const related = relatedIds.map((id) => {
+  const found = all.get(id);
+  if (!found) throw new Error(`${lesson.id} 的 related 指到不存在的課：${id}`);
+  return found;
+}).filter((l) => !l.data.draft);
 
+const cell = await loadCell(lesson.id);
 const { Content } = await render(lesson);
 ---
+<LabLayout title={`${title}｜${module.title}`} {description} image={preview} track={trackId} module={moduleId} lesson={lesson.id} math>
+  <Fragment slot="actions">
+    <a class="btn" href={colabUrl(notebook)} target="_blank" rel="noopener" data-colab aria-label="在 Colab 打開整本"><span class="long">在 </span>Colab<span class="long"> 打開整本</span></a>
+    <a class="btn gh" href={githubUrl(notebook)} target="_blank" rel="noopener">GitHub</a>
+  </Fragment>
 
-<LabLessonLayout lesson={lesson} track={track} module={module} prev={prev} next={next}>
-  <Content />
-</LabLessonLayout>
+  <article data-lesson={lesson.id} data-live={cell ? '' : undefined}>
+    <header class:list={{ asks: !!cell }}>
+      <h1>{title}</h1>
+      {cell ? <p class="ask">{cell.ask}</p> : <p class="lead">{description}</p>}
+    </header>
+
+    {cell ? (
+      <LiveCell id={lesson.id} def={cell} />
+    ) : preview && (
+      <figure class="first">
+        <div class="prompt" aria-hidden="true" data-pagefind-ignore>Out[{order}]:</div>
+        <div class:list={['shot', { paper: onPaper(lesson.id) }]}><img src={preview} alt={`「${title}」這本 notebook 的圖`} width="894" height="564" /></div>
+      </figure>
+    )}
+
+    <div class="text">
+      {cell && <p class="lead">{description}</p>}
+      <div class="md"><Content /></div>
+      <Notebook {notebook} {title} live={!!cell} preview={cell && preview} paper={onPaper(lesson.id)} />
+    </div>
+
+    <nav class="turn" aria-label="上一課與下一課">
+      {next && (
+        <a class="next" href={lessonHref(next.id)}>
+          <span>{cell?.leaves ?? '下一課'}</span>
+          <b>{String(next.data.order).padStart(2, '0')}　{next.data.title}</b>
+        </a>
+      )}
+      {!next && (
+        <a class="next" href="/lab/">
+          <span>{module.title}，八堂都在這了</span>
+          <b>回 lab/ 挑下一本</b>
+        </a>
+      )}
+      {prev && <a class="prev" href={lessonHref(prev.id)}>上一課：{prev.data.title}</a>}
+    </nav>
+
+    {related.length > 0 && (
+      <aside class="related">
+        <h2>同一件事，在別的軌道</h2>
+        <ul>
+          {related.map((l) => (
+            <li><a href={lessonHref(l.id)}><span>{getTrack(l.data.track)!.title}</span>{l.data.title}</a></li>
+          ))}
+        </ul>
+      </aside>
+    )}
+    <p class="meta">{difficulty}{lesson.data.tags.map((t) => <span>#{t}</span>)}</p>
+  </article>
+</LabLayout>
+
+<style>
+  article { max-width: 1120px; }
+  header { padding: 14px 0 30px var(--prompt); }
+  h1 { font-size: clamp(30px, 3.6vw, 46px); font-weight: 900; line-height: 1.25; color: var(--white); text-wrap: balance; }
+  .lead { max-width: 38em; margin-top: 16px; font-size: 18px; line-height: 1.85; text-wrap: pretty; }
+  /* 有互動格時，最大的字是問題，課名退到上面一行 */
+  .asks { padding: 0 0 12px var(--prompt); }
+  .asks h1 { font-size: 17px; font-weight: 700; color: var(--dim); }
+  .ask { margin-top: 2px; font-size: clamp(24px, 2.9vw, 38px); font-weight: 900; line-height: 1.3; color: var(--white); text-wrap: balance; }
+  .gh { padding: 0 12px; }
+
+  .first { display: grid; grid-template-columns: var(--prompt) minmax(0, 860px); }
+  .first .prompt { color: var(--orange); }
+  .shot { aspect-ratio: 894 / 564; }
+
+  .text { margin: 56px 0 0 var(--prompt); }
+  .text > .lead { margin: 0 0 1.6em; color: var(--white); }
+
+  .turn { display: grid; gap: 6px; margin: 64px 0 0 var(--prompt); }
+  .next { display: block; padding: 22px 26px 24px; background: var(--raise); text-decoration: none; }
+  .next span { display: block; font-size: 16px; line-height: 1.7; color: var(--cyan); text-wrap: pretty; }
+  .next b { display: block; margin-top: 4px; font-size: clamp(21px, 2.4vw, 28px); font-weight: 900; color: var(--white); }
+  .next:hover { background: var(--touch); }
+  .next:hover * { color: var(--well); }
+  .prev { justify-self: start; padding: 11px 0; color: var(--dim); font-size: 15px; text-underline-offset: 4px; }
+  .prev:hover { color: var(--touch); }
+  .related { margin: 40px 0 0 var(--prompt); }
+  .related h2 { font-size: 15px; font-weight: 700; color: var(--dim); }
+  .related a { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 11px 0; color: var(--blue); text-underline-offset: 4px; }
+  .related span { color: var(--dim); }
+  .related a:hover { color: var(--touch); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 32px 0 0 var(--prompt); font: 13px/1.8 var(--mono); color: var(--dim); }
+
+  @media (max-width: 1023px) {
+    .gh { display: none; }
+    header { padding-top: 24px; }
+    .asks { padding-top: 14px; }
+  }
+  @media (max-width: 719px) {
+    header { padding: 20px 0 22px; }
+    .asks { padding: 10px 0 0; }
+    .asks h1 { font-size: 15px; }
+    .ask { margin-top: 0; }
+    .first { display: block; margin-inline: calc(var(--pad) * -1); }
+    .first .prompt { padding-inline: var(--pad); }
+    .text { margin-top: 40px; }
+    .next { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); }
+  }
+</style>
+
+<script>
+  import { visit } from '@/lib/lab/live/runs';
+
+  // 沒有互動格的課：打開 Colab 或讀到底，就算走過
+  const article = document.querySelector<HTMLElement>('[data-lesson]:not([data-live])');
+  if (article) {
+    const id = article.dataset.lesson!;
+    const done = () => {
+      visit(id);
+      window.dispatchEvent(new CustomEvent('lab:run'));
+    };
+    document.querySelectorAll('[data-colab]').forEach((a) => a.addEventListener('click', done, { once: true }));
+    const end = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      end.disconnect();
+      done();
+    });
+    end.observe(article.querySelector('.turn')!);
+  }
+</script>

@@ -1,0 +1,14 @@
+---
+/** 一句話，先在標點後面斷行，太長才在詞和詞之間斷。標籤帶、小卡片用，內文不用 */
+import { phrases } from '@/lib/physics/bench/phrases';
+
+interface Props {
+  text: string;
+  /** 一句超過幾個字才准在句子中間斷，欄位窄就給小一點 */
+  long?: number;
+}
+const { text, long } = Astro.props;
+/** 開引號前面本來就准斷行，會把「把」這種字丟在行尾；短的就整段綁在一起 */
+const tied = (part: string) => /.[「『（《]/.test(part) && part.length <= 12;
+---
+<span class="ph-phrases">{phrases(text, long).map((part, i) => <>{i > 0 && <wbr />}{tied(part) ? <span style="white-space:nowrap">{part}</span> : part}</>)}</span>

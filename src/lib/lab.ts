@@ -1,4 +1,4 @@
-// 程式實驗室共用工具：Colab / GitHub URL 組裝、課程查詢、配色對應。
+// 程式實驗室共用工具：Colab / GitHub URL 組裝、課程查詢。
 
 import { getCollection, type CollectionEntry } from 'astro:content';
 
@@ -43,16 +43,14 @@ export function lessonParams(id: string): {
   return { track, module, lesson: rest.join('/') };
 }
 
-export const lessonHref = (id: string): string => `/lab/${id}`;
+export const lessonHref = (id: string): string => `/lab/${id}/`;
 
-// 與站台既有 accent 色系對應（沿用 math/index.astro 的命名）
-export const colorMap: Record<
-  string,
-  { bg: string; hover: string; border: string; text: string }
-> = {
-  primary: { bg: 'bg-accent-blue', hover: 'hover:border-accent-blue', border: 'border-accent-blue', text: 'group-hover:text-accent-blue' },
-  success: { bg: 'bg-accent-green', hover: 'hover:border-accent-green', border: 'border-accent-green', text: 'group-hover:text-accent-green' },
-  info: { bg: 'bg-accent-cyan', hover: 'hover:border-accent-cyan', border: 'border-accent-cyan', text: 'group-hover:text-accent-cyan' },
-  warning: { bg: 'bg-accent-yellow', hover: 'hover:border-accent-yellow', border: 'border-accent-yellow', text: 'group-hover:text-accent-yellow' },
-  danger: { bg: 'bg-accent-red', hover: 'hover:border-accent-red', border: 'border-accent-red', text: 'group-hover:text-accent-red' },
-};
+/** 檔案總管裡的名字：'03-self-attention' */
+export const lessonFile = (id: string): string => lessonParams(id).lesson;
+
+/**
+ * 預覽圖大多是白底的線圖，在深色頁面上會翻成深底（.shot）。
+ * 這幾張翻了會壞：熱圖的明暗會顛倒、照片會變底片。它們留在白紙上。
+ */
+const PHOTOS = ['llm/from-scratch/03-self-attention', 'ml/pytorch/08-capstone', 'cv/deep-vision/05-object-detection', 'cv/deep-vision/06-segmentation', 'cv/deep-vision/07-grad-cam'];
+export const onPaper = (id: string): boolean => id.startsWith('python/') || PHOTOS.includes(id);

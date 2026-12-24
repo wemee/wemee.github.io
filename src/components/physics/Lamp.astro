@@ -1,0 +1,37 @@
+---
+/**
+ * 指示燈（寶石燈罩）。接線：lamp('id').on = true。
+ *   <Lamp id="through" color="green" label="穿過去了" />
+ */
+interface Props {
+  id: string;
+  color?: 'red' | 'green' | 'amber' | 'blue';
+  label?: string;
+  on?: boolean;
+  size?: number;
+  class?: string;
+}
+const { id, color = 'red', label, on = false, size = 22, class: className } = Astro.props;
+---
+<span class:list={['ph-lamp', color, className]} style={`--d:${size}px`} id={id} data-on={on ? '' : undefined}>
+  <svg viewBox="-16 -16 32 32" aria-hidden="true">
+    <circle r="15" fill="#6e695b" /><circle r="13.4" fill="#cfc9b9" /><circle r="11" fill="#17160f" />
+    <circle class="gem" r="10" />
+    <path class="cut" d="M0 -10L4 -4L10 0L4 4L0 10L-4 4L-10 0L-4 -4Z" />
+    <path d="M-7 -5A8.6 8.6 0 0 1 -1 -8.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".75" />
+  </svg>
+  {label && <span class="ph-engraved">{label}</span>}
+</span>
+
+<style>
+  .ph-lamp { --off: #5a1710; --lit: #ff4a30; display: inline-flex; align-items: center; gap: 8px; }
+  .green { --off: #164429; --lit: #4dff95; }
+  .amber { --off: #5c3d0b; --lit: #ffb52e; }
+  .blue { --off: #14344f; --lit: #59b7ff; }
+  svg { flex: none; width: var(--d); height: var(--d); border-radius: 50%; }
+  .gem { fill: var(--off); transition: fill 0.12s; }
+  .cut { fill: rgb(255 255 255 / 0.13); }
+  [data-on] .gem { fill: var(--lit); }
+  [data-on] .cut { fill: rgb(255 255 255 / 0.5); }
+  [data-on] svg { box-shadow: 0 0 calc(var(--d) * 0.7) calc(var(--d) * 0.12) color-mix(in srgb, var(--lit) 62%, transparent); }
+</style>

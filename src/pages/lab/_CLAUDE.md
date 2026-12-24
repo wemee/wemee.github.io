@@ -1,63 +1,67 @@
 # 程式實驗室 `/lab` — 交接文件
 
-給未來的 Claude session：這份文件說明 `/lab` 程式學習區的架構，讓你不用重新推導就能接續開發。
+給未來的 agent：這份說明 `/lab` 的架構。**要加或改一堂課的互動格，先讀 `src/components/lab/README.md`。**
 
 ## 這是什麼
 
-「教程入口 + 預覽」區。真正的動手教學在 **Google Colab**——每堂課對應一個 repo 裡的 `.ipynb`，網頁只放 TL;DR、預覽圖與一顆「Open in Colab」按鈕。
+80 堂課、10 個模組、8 條軌道。每堂課有兩個分身：
 
-**核心設計：GitHub-backed Colab。** notebook 是 repo 裡的檔案（單一真相來源），Colab 透過 `colab.research.google.com/github/wemee/wemee.github.io/blob/main/notebooks/...` 直接從 GitHub 開檔。完全不經過任何人的 Google Drive，零 drift。
+1. **網頁**：第一屏是一格真的能改的程式碼（LiveCell），改了 Out 立刻重算。下面接課文。
+2. **notebook**：repo 裡的 `.ipynb`，從 GitHub 在 Colab 打開，完整版在那裡。
 
-> ⚠️ **Colab badge 只有在 notebook 已 push 到 `main` 後才會通**（Colab 抓的是 GitHub `main` 上的檔）。在 feature branch 上的 notebook，badge（寫死指向 main）會 404。
+**GitHub-backed Colab。** Colab 透過 `colab.research.google.com/github/wemee/wemee.github.io/blob/main/notebooks/...` 直接從 `main` 開檔，不經過任何人的 Google Drive。
 
-## 資訊架構（4 層，泛用、不綁語言）
+> **Colab 按鈕只有在 notebook 已 push 到 `main` 後才會通**，分支上的 notebook 會 404。
+
+## 網址（4 層，不能改）
 
 ```
-區段 Section   /lab/                          列出所有「軌道」
-軌道 Track     /lab/python/                   可以是語言(python) 或技術(web、git、llm…)
-模組 Module    /lab/python/matplotlib/        一門課
-課程 Lesson    /lab/python/matplotlib/01-basics   單篇
+/lab/                             一格投票的程式 ＋ 十個模組的現場（錨點 #foundations #ml-core #deep-applications）
+/lab/python/                      軌道。只有一個模組的軌道直接攤開八堂課
+/lab/python/matplotlib/           模組
+/lab/python/matplotlib/01-basics/ 課程
 ```
 
 ## 檔案地圖
 
 ```
-notebooks/                          ← 真相來源，commit 進 repo（不進 dist）
-  .venv/                            ← 本機產預覽圖/執行 notebook 的 venv（已 gitignore）
-  gen_previews.py                   ← 預覽圖產生腳本（每課一個函式；save() 吃 out_dir 支援多軌道）
-  _nbgen.py                         ← notebook 產生器共用工具（build_notebook/md/code）
-  gen_sklearn_1to4.py               ← 用 _nbgen 組裝 sklearn 01–04 的 .ipynb
-  gen_sklearn_5to8.py               ← 同上，05–08
-  python/matplotlib/
-    01-basics.ipynb … 08-pandas-numpy.ipynb
-  ml/scikit-learn/
-    01-worldview.ipynb … 08-end-to-end.ipynb
-
-src/content/lab/                    ← content collection（純 .md，frontmatter 驅動）
-  python/matplotlib/
-    01-basics.md … 08-pandas-numpy.md
-  ml/scikit-learn/
-    01-worldview.md … 08-end-to-end.md
-
-src/data/labTracks.ts               ← 軌道/模組中介資料（title、icon、描述、color）
-src/lib/lab.ts                      ← colabUrl/githubUrl 組裝、getLessons、colorMap
-
+src/components/lab/README.md      ← 怎麼加一格：標記、參數、Out、畫圖工具、規矩
+src/layouts/LabLayout.astro       ← 外殼＋字體＋檔案總管＋路徑；走過的課在這裡填執行編號
+src/styles/themes/lab.css         ← 整區的樣式（一格的長相、課文排版、Shiki 換色、手機版）
 src/components/lab/
-  ColabBadge.astro                  ← Open in Colab + GitHub 連結
-  LessonCard.astro                  ← 課程卡（預覽縮圖 + 難度標籤）
-  ModuleCard.astro / TrackCard.astro
-  LabBreadcrumb.astro
-  LabLessonLayout.astro             ← 課程頁版型（hero + 預覽 + badge + prose + 上/下課）
+  LiveCell.astro                  ← 一格：In / Out / 提示字元 / 說明
+  Files.astro                     ← 左邊的檔案總管（手機收成一條路徑）
+  Scene.astro                     ← 模組現場：滑到才開始算，離開就停
+  ModuleHead / ModuleList / Runs / Notebook.astro
 
-src/pages/lab/
-  index.astro                       ← /lab/        列軌道（讀 labTracks）
-  [track]/index.astro               ← 列模組
-  [track]/[module]/index.astro      ← 列課程（getLessons）
-  [track]/[module]/[lesson].astro   ← render 課程 .md
+src/lib/lab.ts                    ← colabUrl / githubUrl、getLessons、onPaper（哪些預覽圖不能翻成深色）
+src/lib/lab/
+  cells.ts                        ← 課程 id → 互動格（import.meta.glob，只載自己那個）
+  cells/<track>/<module>/<lesson>.ts   ← 一堂課一格
+  home.ts                         ← 首頁那一格
+  live/                           ← 引擎：params → parse → render（伺服器）→ mount（瀏覽器），hit 決定點到誰，out 是畫布，runs 是執行編號
+                                    check-cells.mjs 在真的瀏覽器裡把每一格操作一遍（用法寫在檔頭）
+  thumbs/                         ← 十個模組的現場。public/works/lab-*.webp 也是同一批函式畫的
+  plot.ts colors.ts               ← 畫圖工具與顏色
+  torch.ts corpus.ts cartpole.ts diffusion.ts   ← 跟 notebook 對得起來的小零件
+  notebook.ts                     ← 建置時讀 .ipynb（課程頁底下那份完整程式碼）
 
-public/lab/python/matplotlib/       ← 預覽圖 webp（由 gen_previews.py 產出）
-public/lab/ml/scikit-learn/         ← 同上
+src/data/labTracks.ts             ← 軌道、模組、三站、先修
+src/content/lab/<track>/<module>/<NN>-<slug>.md   ← 課文與 frontmatter
+notebooks/<track>/<module>/<NN>-<slug>.ipynb      ← notebook（不進 dist）
+public/lab/<track>/<module>/*.webp                ← 預覽圖（gen_previews.py 產生）
 ```
+
+## 幾個不明顯的決定
+
+- **黃色只給可以動的地方。** 連結是藍的，選取、標題都不准用黃。使用者只要學一次。
+- **執行編號**存在 localStorage `wemee:lab:runs`＝`{ v: 1, data: { n, at: { 課程 id: 編號 } } }`，全區共用一個計數器，跟真的 notebook 一樣。停手 0.3 秒才算一次。沒有互動格的課，按 Colab 或讀到底就算走過。
+- **結論等使用者碰過才說**（`out.say`）。自動示範時不能先爆雷，那個位置先放邀請（`invite`）。它在程式碼和圖中間，不在圖下面：拖的時候眼睛就在那裡，放下面會掉出第一屏。
+- **點到誰由 `live/hit.ts` 算，不靠 CSS**：給離落點最近的那個黃字。以前用透明的偽元素撐觸控範圍，折行、`opacity`、浮在上面的滑軌都會讓它默默失效。
+- **拖曳時的刻度只給看**（`pointer-events: none`），放手就收，不會蓋住隔壁的字。滑鼠拖的時候放在那一行的字尾，手指拖的時候放在上面。只點一下數字就走一格，不想拖或不能拖的人也改得動。
+- `[最矮, 最高]` 的圖會自己長到第一屏的底；手機網址列收合時不重算，免得圖跳動。
+- **預覽圖用 CSS 翻成深色**（`.shot`）；熱圖與照片翻了會壞，列在 `onPaper`。python 那一軌本來就是白紙，不翻。
+- 課文的程式碼靠 Shiki 的 github-dark，再用 `lab.css` 依 token 顏色換成這一區的色。換 Shiki 主題的話那幾行要跟著改。
 
 ## 內容 schema（`src/content.config.ts` 的 `lab` collection）
 
@@ -70,9 +74,9 @@ related[]（跨軌道相關課程，值是其他課的 collection id，如 'cv/d
 ```
 
 **跨軌道交叉連結（`related`）**：課程 frontmatter 的 `related: ["<track>/<module>/<slug>", …]` 會在課程頁
-（`LabLessonLayout`）prev/next 上方長出「🔗 相關課程」區塊，自動解析成卡片（軌道 icon + 標題、連到該課）。
+最後面列出「同一件事，在別的軌道」。
 連結**手動雙向維護**（兩課各自列對方）。改 related 對應請編 `src/content/lab/**/*.md` 的 frontmatter；
-務必確認 id 存在（不存在不會報錯，只是靜默略過）。已連的概念對：Grad-CAM↔SHAP、RL↔AI Agent、
+id 打錯建置會失敗。已連的概念對：Grad-CAM↔SHAP、RL↔AI Agent、
 cross-attention↔self-attention、遷移學習/CNN/正則化(CV↔pytorch)、部署 08(CV↔RL↔Diffusion)、資料科學↔sklearn。
 
 軌道/模組的 metadata 不放 frontmatter，集中在 `labTracks.ts`。課程靠 `track`/`module` id 對應回去。
@@ -85,15 +89,16 @@ cross-attention↔self-attention、遷移學習/CNN/正則化(CV↔pytorch)、�
    - 寫完用 venv 執行嵌入輸出（見下）
 2. 在 `gen_previews.py` 加一個 `lesson_NN_slug()` 函式產預覽圖，跑一次
 3. 寫內容頁：`src/content/lab/<track>/<module>/<NN>-<slug>.md`（frontmatter `order: NN`、`notebook:`、`preview:`）
-4. build 驗證 → commit + **push 到 main**（Colab 才會通）
+4. 寫互動格：`src/lib/lab/cells/<track>/<module>/<NN>-<slug>.ts`（見 `src/components/lab/README.md`）
+5. build 驗證 → commit + **push 到 main**（Colab 才會通）
 
 上/下一課導覽、模組頁卡片都會依 `order` 自動排，**不用手動改任何索引頁**。
 
 ### 新增一個模組
-在 `labTracks.ts` 對應 track 的 `modules` 陣列加一筆 `{ id, title, icon, description, color }`，然後照上面新增課程。
+在 `labTracks.ts` 對應 track 的 `modules` 陣列加一筆 `{ id, title, short, description }`，在 `src/lib/lab/thumbs/` 寫它的現場並登記到 `thumbs/index.ts`，再到 `src/pages/lab/index.astro` 的 `ROWS` 排位置（漏排會建置失敗），然後照上面新增課程。
 
 ### 新增一條軌道（例如 web / git / llm）
-在 `labTracks.ts` 的 `tracks` 加一筆，附上 `modules`。骨架（路由、卡片、麵包屑）全部複用，零新檔案。再到 `src/data/works.ts` 加一筆（`area: 'lab'`），`/learn/`、搜尋、接著玩才會有它。
+在 `labTracks.ts` 的 `tracks` 加一筆，附上 `modules`。路由、檔案總管、麵包屑會自己長出來；現場與首頁位置同上。再到 `src/data/works.ts` 加一筆（`area: 'lab'`），`/learn/`、搜尋、接著玩才會有它。
 
 ## 預覽圖產生流程（本機）
 
@@ -117,8 +122,7 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 
 - **圖內文字語言（方案 A）**：matplotlib 01–05 圖內標籤用英文，讓 notebook 在 Colab 一鍵就能跑、不卡中文字型；說明文字與程式碼註解全繁中。中文字型設定留到第 06 課專門教，06 的預覽圖才用中文展示成果。
 - **中文字型雷區**：`plt.style.context(...)` 會重設 rcParams（含字型），所以字型設定要放在 style context **裡面**，否則中文變豆腐。`axes.unicode_minus=False` 一定要設，否則負號也變方塊。`gen_previews.py` 的 `lesson_06` 是正確範例。
-- **內文用純 `.md`**（不是 MDX）：站上沒裝 `@astrojs/mdx`，blog 也是純 md。結構（hero/badge/預覽）由 `LabLessonLayout` 從 frontmatter 渲染，body 只放散文。若日後課程要在內文嵌互動元件，再評估加 mdx。
-- **prose 樣式**：`LabLessonLayout` 用 Tailwind Typography 的 `prose prose-invert` + 一串 `prose-*` 覆寫，對齊站台暗色系。程式碼區塊靠站台既有的 Shiki（勿在此設 `pre` 背景，會重蹈 blog 白塊 bug）。
+- **內文用純 `.md`**（不是 MDX）。互動的東西都在 LiveCell，課文只放散文。
 - **部署**：push 到 `main` 自動觸發 GitHub Pages 部署。notebook 放 repo 根 `notebooks/`，不會進 dist。
 - **動畫 notebook 不要嵌輸出**：`FuncAnimation` 的 `to_jshtml()` 會把每幀 base64 內嵌，一個 notebook 可膨脹到 ~16MB。動畫課改用 `nbconvert --clear-output --inplace` 清掉輸出再 commit（動畫本來就該在 Colab 跑才看得到）。靜態圖課才用 `--execute` 嵌入輸出。GIF/mp4 產物已 gitignore（`notebooks/**/*.gif`、`*.mp4`）。
 - **多課用 builder 組 notebook，別手寫 JSON**：一次要產多個 notebook 時，別硬刻 `.ipynb` JSON（易錯、難 review）。用 `_nbgen.py` 的 `build_notebook([...cells], rel_path)`，每個 cell 用 `md("…")` / `code("…")` 描述，再跑 `nbconvert --execute --inplace` 嵌出輸出。sklearn 模組的 `gen_sklearn_1to4.py` / `5to8.py` 是範例。記得受 800 行寫檔上限約束，課程多時拆檔。
@@ -140,7 +144,10 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`rl/from-scratch`**（獨立 `rl` 軌道，2026-05-30 建置）：RL 世界觀 → 手刻 Q-learning → 手刻 DQN →
   stable-baselines3 → 手刻策略梯度 REINFORCE → 獎勵塑形/wrappers → 自訂環境(CatchEnv) → 端到端訓練 PPO。
   **手刻為主 + 必要時用 SB3。** 共用素材 `notebooks/_rl_shared.py`、產生器 `gen_rl_1to4.py`/`gen_rl_5to8.py`。
-  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練）。**已上線**（feat 7598b2f）；owner Colab 驗證 02/03/08 皆成功。
+  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練），本機 CPU 也跑得動，只是慢。
+  八個互動格共用一隻企鵝（`src/lib/lab/rl/penguin.ts`）：它的東西是橘的，使用者能動的是黃的。遊戲規則、Q-learning、
+  價值迭代、PPO 都在 `src/lib/lab/rl/`，08 那格真的在瀏覽器裡訓練。事先算好的東西有三份，改了規則就要重算：
+  `public/lab/data/rl-*.bin`（`notebooks/gen_rl_nets.py`）、`plans.ts`、`bins.ts` 的 `TYPICAL`；`rl.sim.test.ts` 會全部重算一次對答案。
 - **`cv/deep-vision`**（獨立 `cv` 軌道，2026-05-30 建置）：影像即張量 → CNN on CIFAR → 遷移學習 → 資料增強 →
   YOLO 物件偵測 → 影像分割 → Grad-CAM → 端到端分類器+部署。**業界現成套件取向**（ultralytics/timm/grad-cam）。
   素材 `_cv_shared.py`、產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`。訓練吃 GPU → **無輸出提交**留 Colab。**已 Colab 驗證 OK。**
@@ -205,7 +212,7 @@ KV cache → SFT（單位數加法指令）→ DPO。
 
 **順序：RL → CV → 資料科學 → Diffusion**（owner 2026-05-30 確認）。
 **進度(2026-05-30):RL / CV / 資料科學 / Diffusion 四條全部 ✅ 上線且 owner Colab 驗證 OK。
-整個 /lab = 8 軌道 × 8 課 = 64 課,AI/ML 弧線完整收尾。第二階段結案。**
+整個 /lab = 8 軌道、10 模組 × 8 課 = 80 課（`ml` 軌道有三個模組）,AI/ML 弧線完整收尾。第二階段結案。**
 - RL 先：補齊 ML 第三支柱，且站上 `ml-training/`（stable-baselines3/gymnasium/GameCore/PyMiniRacer）現成，
   末課能訓練 agent 玩自家遊戲，綜效最大、趁 agent 脈絡尚熱。
 - CV 次：接 `pytorch` 軌道往視覺深挖，預覽圖最好做。
@@ -221,11 +228,12 @@ KV cache → SFT（單位數加法指令）→ DPO。
   CatchEnv（接水果）**——Colab 連 live JS 太脆弱（要 host 編譯後的 GameCore.js）。改用自成一體的小遊戲教
   `gym.Env` 五件套，L08 prose 再講真實版（PyMiniRacer 跑同份 JS + TF.js 匯出）銜接遊戲區。共用素材
   `_rl_shared.py`（`INSTALL_GYM`/`INSTALL_SB3`、`PLOT_SRC` 學習曲線、`CATCH_ENV_SRC`）；產生器
-  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`。
+  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`，都是真的把 notebook 跑一遍再畫
+  （要裝 gymnasium、stable-baselines3；04 要先跑 `gen_rl_nets.py train`）。
 - **顏色**：軌道用 `primary`（blue，先前未被任何軌道用過）。軌道在 `labTracks.ts`、navbar 已加連結。
 - **提交策略**：notebook 比照 agent 走**無輸出提交**（`build_notebook` 只寫 JSON 不執行，天生無輸出，
   免 clear-output）。CartPole/FrozenLake 純 CPU 也能跑，但裝 gymnasium/SB3 + 訓練在 Colab 最省事，故統一
-  留 Colab 驗證。本機僅產預覽圖（matplotlib 已有，免裝 gymnasium）。
+  留 Colab 驗證。
 - **上線狀態**：**已上線**（feat 7598b2f push main、線上部署）；owner 在 Colab 驗證 **02/03/08** 三課皆成功
   （涵蓋最易出包點：gymnasium 介面、torch 手刻 DQN 訓練迴圈、SB3 安裝 + PPO 訓練），其餘五課同模式視為全軌道可跑。
   ⚠️ 同樣別從 Colab 存回 GitHub。
@@ -251,17 +259,20 @@ KV cache → SFT（單位數加法指令）→ DPO。
 - **上線狀態**：本機 `npm run build` 已過（dist 生 cv 兩個 index + 8 課 + 8 webp）。**待 push main + Colab 驗證。**
 
 ### 📊 資料科學實戰軌道 — ✅ 已建置（2026-05-30）
-軌道 id `ds`、模組 `data-analysis`、色 `warning`（yellow）、icon 📈。**入門坡道**,橋接 `matplotlib` → `sklearn`,
+軌道 id `ds`、模組 `data-analysis`。**入門坡道**,橋接 `matplotlib` → `sklearn`,
 display 順序刻意排在 python 之後。資料集用 **seaborn 內建 Titanic**(有缺值/類別/二元目標,經典)。
 - **8 課課綱**：① 流程/載入 Titanic ② 資料清理(缺失對症下藥) ③ EDA(groupby/pivot/corr) ④ 視覺化(seaborn)
   ⑤ 特徵工程(編碼/衍生/縮放) ⑥ 統計檢定(t 檢定/卡方/p 值/A-B 直覺) ⑦ 分析→sklearn LogisticRegression
   ⑧ 端到端 RandomForest + 一句話結論。
 - **檔案**：素材 `_ds_shared.py`（INSTALL + `LOAD_TITANIC`）;產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`
-  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`(用真實 Titanic 數字:女 74%/男 19% 等)。
-- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。**待驗證。**
+  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`,每張都從真的資料算,標題寫該堂的結論。
+- **互動格**：八格用同一份 891 人的名單,一個人一個小人形,亮著是活下來。`src/lib/lab/titanic.ts`(名單、相關係數)、
+  `crowd.ts`(走位、亮燈、名牌)。資料、森林的預測與測試答案由 `gen_ds_cells.py` 一次產生,`titanic.test.ts` 逐格對答案。
+- **重複列不刪**：這份名單沒有姓名,116 列「重複」是不同的人(刪了生還率會從 38.4% 變 41.3%),02 與 08 都照這個寫。
+- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。2026-12-24 本機整本跑過。
 
 ### 🎨 Diffusion 生成式影像軌道 — ✅ 已建置（2026-05-30）
-軌道 id `diffusion`、模組 `from-scratch`、色 `primary`（blue）、icon 🎨。**手刻迷你版 + diffusers 實用**並行,
+軌道 id `diffusion`、模組 `from-scratch`。**手刻迷你版 + diffusers 實用**並行,
 沿用「功能爛沒關係、重在機制」哲學(同 llm)。display 排最後(generative 壓軸)。
 - **8 課課綱**：① 世界觀(VAE/GAN→diffusion) ② 手刻 forward diffusion(closed-form q_sample) ③ 手刻迷你
   U-Net 去噪 + 訓練生成 MNIST ④ DDPM vs DDIM 取樣 + 去噪軌跡 ⑤ 文字條件(CLIP 對齊 demo) ⑥ diffusers

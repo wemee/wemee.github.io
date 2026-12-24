@@ -10,7 +10,7 @@ const rooms: { name: string; courses: Work[]; singles: Work[] }[] = [
   { name: '數學', courses: ['linalg', 'calculus', 'probstat'].map((id) => workById(id)!), singles: standalone('math') },
   { name: '物理', courses: [workById('physics')!], singles: standalone('physics') },
   { name: '電波', courses: [workById('rf')!], singles: [] },
-  { name: '程式', courses: worksByArea('lab'), singles: worksByArea('maze') },
+  { name: '程式', courses: [workById('lab')!], singles: worksByArea('maze') },
 ];
 const count = worksByDoor('learn').length;
 ---
