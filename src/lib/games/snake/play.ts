@@ -751,9 +751,8 @@ export function mountSnake(root: HTMLElement) {
       // 最後兩個是有正負號的
       cells[i]?.style.setProperty('--v', (i >= 26 ? Math.abs(v) : v).toFixed(2));
     });
-    const scores = net.ai.lastScores;
-    const top = scores.length ? Math.max(...scores) : 0;
-    el.inputs.querySelectorAll<HTMLElement>('u').forEach((node, i) => node.classList.toggle('pick', scores.length > 0 && scores[i] === top));
+    // 模型看不到自己正往哪走，五步裡大約有一步會選反方向，規則會當作沒聽到。亮真的要走的那格
+    el.inputs.querySelectorAll<HTMLElement>('u').forEach((node, i) => node.classList.toggle('pick', driver === 'net' && i === intent));
   }
 
   /* ───────── 填滿 ───────── */

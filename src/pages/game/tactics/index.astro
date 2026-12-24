@@ -37,6 +37,7 @@ const font = (family: string) => `https://fonts.googleapis.com/css2?family=${fam
     <button type="button" class="plaque" id="plaque">
       <span id="label"></span>
       <b id="title"></b>
+      <i class="flag">戲單</i>
       <span class="lamps" id="lamps" role="img" hidden></span>
     </button>
 
@@ -147,6 +148,11 @@ const font = (family: string) => `https://fonts.googleapis.com/css2?family=${fam
   }
   .plaque #label { font-size: 14px; color: #f3dca4; letter-spacing: 0.06em; }
   .plaque #title { font: 400 32px/1.1 var(--sign); color: var(--yellow); letter-spacing: 0.06em; white-space: nowrap; }
+  /* 掛在匾額邊上的紅紙條，不然看不出匾額可以點 */
+  .flag {
+    position: absolute; left: calc(100% - 5px); top: 8px; padding: 6px 3px 12px; writing-mode: vertical-rl; white-space: nowrap; background: #d3200c; color: #fff6e0;
+    font: 700 16px/1.2 var(--hand); letter-spacing: 0.1em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), 50% 100%, 0 calc(100% - 7px));
+  }
   .lamps { position: absolute; top: calc(100% + 8px); left: 0; right: 0; display: flex; justify-content: center; gap: 12px; }
   .lamps[hidden] { display: none; }
   .lamps :global(i) {
@@ -291,11 +297,13 @@ const font = (family: string) => `https://fonts.googleapis.com/css2?family=${fam
   /* ── 手機：劇本收成一排頭像。直放時台裙就是操作台 ── */
   .play.compact .plaque { min-width: 176px; padding: 3px 16px 6px; box-shadow: 0 0 0 1px #7a4312, 0 0 0 4px var(--gold), 0 0 0 6px var(--ink), 0 8px 12px 2px rgb(0 0 0 / 0.45); }
   .play.compact .plaque #label { font-size: 13px; }
+  .play.compact .flag { top: 3px; padding: 5px 3px 10px; font-size: 15px; }
   .play.compact .plaque #title { font-size: 26px; }
   .play.compact .lamps { gap: 9px; top: calc(100% + 6px); }
   .play.compact .lamps :global(i) { width: 17px; height: 20px; }
   .play.tall .caption { left: 8px; right: 8px; top: calc(var(--apron) + 14px); height: 34px; align-items: center; gap: 8px; font-size: 18px; line-height: 1.2; }
   .play.tall .caption b { font-size: 0.84em; }
+  .play.tall .caption.long { translate: 0 -5px; font-size: 16px; line-height: 1.1; text-wrap: balance; }
   .play.tall .scroll { left: 0; right: 0; top: calc(var(--apron) + 50px); width: auto; }
   .play.compact .scroll { padding: 0; background: none; box-shadow: none; color: inherit; }
   .play.compact .scroll::before, .play.compact .scroll::after, .play.compact .scroll h2 { display: none; }
@@ -348,6 +356,7 @@ const font = (family: string) => `https://fonts.googleapis.com/css2?family=${fam
   .play.short .scroll ol { flex-wrap: wrap; gap: 8px 4px; }
   .play.short .scroll :global(.part) { width: 44px; min-height: 44px; padding: 0; }
   .play.short .caption { height: 34px; align-items: center; gap: 8px; font-size: min(18px, (100vw - 2 * var(--side)) / 21); white-space: nowrap; }
+  .play.short .caption.long { font-size: 15px; line-height: 1.1; white-space: normal; text-wrap: balance; }
   .play.short .desk { display: contents; }
   .play.short .tools { position: absolute; left: 10px; bottom: 9px; width: var(--col); }
   .play.short .tools button { min-height: 44px; }
@@ -426,6 +435,7 @@ const font = (family: string) => `https://fonts.googleapis.com/css2?family=${fam
   @media (hover: hover) {
     .plaque:hover { background: linear-gradient(#5a1a12, #2b0a08); }
     .plaque:hover #title { color: #fff; }
+    .plaque:hover .flag { background: var(--yellow); color: var(--ink); }
     .gong:hover:not(:disabled) i { filter: brightness(1.12); }
     .tools button:hover:not(:disabled) { background: var(--yellow); color: var(--ink); border-color: var(--ink); }
     #mute[aria-pressed='true']:hover .off { color: inherit; }

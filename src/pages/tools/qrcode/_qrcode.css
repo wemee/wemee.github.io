@@ -1,0 +1,185 @@
+/* 白牆、墨字、黃漆；紅色只在掃不到的時候出現。
+   牆上的貼紙畫在 canvas（_scene.ts），位置由 .spot 決定，這裡只排版和做控制。 */
+.qr {
+  --s: min((100svh - var(--shell-bar-h) - 126px) / 1.195, 40vw, 820px);
+  --air: calc(var(--s) * 0.1); /* 框散開的時候不能撞到量尺和頂端細條 */
+  --hang: calc(var(--s) * 1.095); /* 籤掛在貼紙下面多遠：框散開也碰不到 */
+  --type: clamp(40px, 4.2vw, 84px);
+  --paper: #fff;
+  --grey: #65647a;
+  --bad: #d42a18;
+  position: relative;
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 1fr) var(--s) 166px;
+  grid-template-areas: 'words spot gauge' 'do spot gauge' 'read spot gauge';
+  column-gap: var(--air);
+  min-height: calc(100svh - var(--shell-bar-h));
+  padding: calc(var(--air) + 4px) 24px 30px var(--shell-pad);
+  overflow: hidden;
+  background: var(--paper);
+}
+.qr > canvas.scene { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.qr video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* ---- 左邊：字 ---- */
+.words { grid-area: words; }
+.kinds { display: flex; gap: 22px; margin: -12px 0 6px; }
+.kinds button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--grey); font-size: 16px; font-weight: 700; }
+.kinds [aria-pressed='true'] { color: var(--shell-ink); box-shadow: inset 0 -13px 0 -9px var(--shell-ink); }
+
+.field[data-for='text'] { display: flex; align-items: flex-end; min-height: calc(var(--type) * 2.66); }
+.field[hidden] { display: none !important; }
+.field :is(textarea, input) {
+  display: block; width: 100%; padding: 0; border: 0; border-radius: 0; outline: 0; resize: none;
+  background: none; color: var(--shell-ink); caret-color: var(--brand-red);
+  font-weight: 800; letter-spacing: -0.01em; word-break: break-word; overflow-wrap: anywhere;
+}
+.field ::placeholder { color: #8b8a9b; opacity: 1; }
+.field textarea { max-height: 34svh; overflow: auto; line-height: 1.24; font-size: var(--type); }
+.wifi label { display: block; font-size: 15px; font-weight: 700; color: var(--grey); }
+.wifi label + label { margin-top: 10px; }
+.wifi input { font-size: 36px; line-height: 1.35; }
+
+/* 底線就是箭頭：字變成碼往右，碼變回字往左 */
+.flow { position: relative; height: 26px; margin: 6px 0 0; background: linear-gradient(var(--shell-ink), var(--shell-ink)) 0 50% / 100% 6px no-repeat; }
+.words:focus-within .flow { background-size: 100% 6px; }
+.flow::after {
+  content: ''; position: absolute; top: 0; right: -4px; width: 26px; height: 26px;
+  border: solid var(--shell-ink); border-width: 6px 6px 0 0; transform: rotate(45deg) scale(0.72);
+  transition: right 0.35s cubic-bezier(0.3, 1.3, 0.5, 1), transform 0.35s;
+}
+.qr:not([data-mode='make']) .flow::after { right: calc(100% - 22px); transform: rotate(-135deg) scale(0.72); }
+
+@media (min-width: 900px) { .tall .flow { margin-right: 72px; } }
+
+/* ---- 按鈕：方的、墨的，輪到它才變黃 ---- */
+.do { grid-area: do; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; padding-right: 72px; }
+.qr :is(.do, .read, .tidy) :is(button, a) {
+  min-height: 48px; padding: 0 16px; border: 3px solid var(--shell-ink); border-radius: 0; background: var(--paper); color: var(--shell-ink);
+  font-size: 16px; font-weight: 800; line-height: 1.2; text-decoration: none; white-space: nowrap;
+}
+.qr :is(.do, .read, .tidy) :is(button, a)[data-copied='yes'] { background: var(--brand-yellow); }
+.qr :is(.do, .read, .tidy) :is(button, a):active { transform: translateY(2px); }
+.qr .do .big { display: inline-flex; align-items: center; min-height: 60px; max-width: 100%; padding: 0 28px; overflow: hidden; background: var(--shell-ink); color: #fff; font-size: 21px; text-overflow: ellipsis; }
+.qr .do .big[data-copied='yes'] { background: var(--brand-yellow); color: var(--shell-ink); }
+/* 手機點完 :hover 會黏著不放 */
+@media (hover: hover) {
+  .qr :is(.do, .read, .tidy) :is(button, a):hover, .qr .do .big:hover, .gauge label:not(:has(:checked)):hover span { background: var(--brand-yellow); color: var(--shell-ink); }
+  .kinds button:hover { color: var(--shell-ink); }
+}
+.qr .do [hidden], .qr .tidy [hidden], .qr .read [hidden] { display: none; }
+.note:empty { display: none; }
+.note { flex-basis: 100%; color: var(--grey); font-size: 15px; line-height: 1.6; }
+/* 剛按的那一下有了結果：要一眼看到 */
+.qr :is(.note, .hint).news { color: var(--shell-ink); font-weight: 800; text-wrap: balance; }
+
+.read { grid-area: read; align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 24px 72px 0 0; }
+.read strong { flex-basis: 100%; font-size: 21px; font-weight: 800; line-height: 1.3; }
+.read .hint { flex-basis: 100%; min-height: 3em; color: var(--grey); font-size: 15px; line-height: 1.5; }
+
+/* ---- 右邊：碼 ---- */
+.spot { grid-area: spot; width: var(--s); height: var(--s); }
+.pad { position: absolute; z-index: 3; cursor: none; touch-action: none; }
+/* 焦點框跟著貼紙歪，夾在貼紙和掃描框中間，不碰旁邊的字 */
+.qr .pad:focus-visible { outline: 0; }
+.pad:focus-visible::after { content: ''; position: absolute; inset: var(--edge); border-radius: 3.5%; outline: 3px solid var(--shell-ink); outline-offset: 3px; transform: rotate(var(--tilt)); pointer-events: none; }
+.pad[data-corner='true'] { cursor: grab; }
+.pad[data-grab] { cursor: grabbing; }
+.qr:not([data-mode='make']) .pad { cursor: default; touch-action: auto; }
+
+.under { grid-area: spot; align-self: start; position: relative; min-height: 88px; margin-top: var(--hang); }
+.chip { width: fit-content; max-width: 100%; }
+.chip span { display: block; max-width: 100%; padding: 5px 12px 6px; overflow: hidden; background: var(--brand-yellow); font-size: 18px; font-weight: 800; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.chip[data-state='lost'] span { background: var(--bad); color: #fff; }
+.chip[data-state='busy'] span { background: var(--shell-ink); color: #fff; }
+.chip.ghost { position: absolute; z-index: 4; pointer-events: none; transform-origin: 20% 50%; }
+.why { margin-top: 8px; font-size: 16px; line-height: 1.5; font-weight: 600; }
+
+/* ---- 量尺：漆漲到線就掛 ---- */
+.gauge { grid-area: gauge; position: relative; min-width: 0; height: var(--s); margin: 0; padding: 0; border: 0; touch-action: none; cursor: ns-resize; transition: opacity 0.2s; }
+.gauge legend { position: absolute; bottom: calc(100% + 4px); left: 0; width: 46px; padding: 0; font-size: 15px; font-weight: 800; line-height: 1.3; text-align: center; }
+.tube { position: absolute; inset: 0 auto 0 0; width: 46px; border: 4px solid var(--shell-ink); background: var(--paper); }
+.fill { position: absolute; inset: 0; background: var(--brand-yellow); transform: scaleY(var(--fill, 0)); transform-origin: 50% 100%; transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), background-color 0.1s; }
+.gauge[data-over='true'] .fill { background: var(--bad); }
+.hurt { position: absolute; bottom: 10px; left: 4px; width: 38px; font-size: 14px; font-weight: 800; line-height: 1.2; text-align: center; }
+.gauge[data-over='true'] .hurt { color: #fff; }
+.gauge label { position: absolute; left: 0; bottom: calc(4px + (100% - 8px) * var(--at) - 22px); display: flex; align-items: center; width: 166px; height: 44px; cursor: pointer; transition: bottom 0.25s; }
+.gauge input { position: absolute; opacity: 0; }
+.gauge label::before { content: ''; flex: none; width: 58px; height: 3px; background: var(--shell-ink); clip-path: inset(0 0 0 32px); }
+.gauge label span { padding: 2px 9px 3px; color: var(--grey); font-size: 15px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.gauge label b { font-weight: 900; }
+.gauge label i { font-style: normal; }
+.gauge label:has(:checked)::before { width: 66px; height: 7px; clip-path: none; }
+.gauge label:has(:checked) span { padding: 5px 12px 6px; background: var(--shell-ink); color: #fff; font-size: 19px; }
+.gauge label:has(:focus-visible) span { outline: 3px solid var(--shell-ink); outline-offset: 3px; }
+.gauge label:has(:disabled) { opacity: 0.45; cursor: default; }
+.best { position: absolute; right: 0; bottom: calc(100% * var(--at)); left: 0; border-bottom: 3px dotted currentColor; font-size: 12px; font-weight: 800; line-height: 1.5; text-align: center; }
+.gauge[data-over='true'] .best { color: #fff; }
+.qr:not([data-mode='make']) .gauge { opacity: 0; visibility: hidden; }
+
+.tidy { grid-area: gauge; align-self: start; display: grid; grid-template: 44px 44px / auto auto; justify-content: start; gap: 4px 8px; margin-top: var(--hang); }
+.qr .tidy button { min-height: 44px; padding: 0 10px; font-size: 15px; }
+.qr .tidy .mute { grid-area: 2 / 1; width: 44px; padding: 0; border-color: transparent; }
+.mute svg { width: 24px; height: 24px; margin: auto; }
+.mute .off, .mute[aria-pressed='true'] .on { display: none; }
+.mute[aria-pressed='true'] .off { display: inline; }
+
+.qr.too-long canvas.scene { opacity: 0.25; }
+.qr :is(.words, .do, .read, .tidy) :is(button, a):focus-visible { outline: 3px solid var(--shell-ink); outline-offset: 3px; }
+
+/* ---- 手機：字在上、碼滿版、量尺躺平，按鈕在拇指搆得到的地方 ---- */
+@media (max-width: 899px) {
+  .qr {
+    --s: min(100vw - 64px, 62svh, 560px);
+    --type: 30px;
+    grid-template: none / minmax(0, 1fr);
+    grid-template-areas: 'words' 'spot' 'under' 'gauge' 'do' 'read';
+    align-content: start; /* 按鈕少的時候，籤不能被拉離貼紙 */
+    padding: 10px 16px 28px;
+  }
+  .do, .read { padding-right: 0; }
+  .kinds { margin: 0; }
+  .field[data-for='text'] { min-height: 44px; }
+  .field textarea { max-height: 30svh; }
+  .wifi { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .wifi label + label { margin-top: 0; }
+  .wifi input { font-size: 22px; }
+  .flow { height: 20px; margin: 4px 0 0; background-size: 100% 5px; }
+  .words:focus-within .flow { background-size: 100% 5px; }
+  .flow::after { top: 1px; right: calc(50% - 10px); width: 20px; height: 20px; border-width: 5px 5px 0 0; background: var(--paper); clip-path: polygon(-20% -20%, 120% -20%, 120% 120%); transform: rotate(135deg) scale(0.8); }
+  .qr:not([data-mode='make']) .flow::after { right: calc(50% - 10px); transform: rotate(-45deg) scale(0.8); }
+
+  .spot { margin: max(26px, var(--s) * 0.08) auto 0; }
+  .under { grid-area: under; min-height: 66px; margin-top: max(30px, var(--s) * 0.1); }
+  .chip span { font-size: 16px; }
+  .why { font-size: 15px; }
+
+  .gauge { width: 100%; height: 84px; cursor: ew-resize; }
+  .gauge legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tube { inset: auto 0 0; width: auto; height: 34px; }
+  .fill { transform: scaleX(var(--fill, 0)); transform-origin: 0 50%; }
+  .hurt { bottom: 0; left: 12px; width: auto; line-height: 34px; }
+  .gauge label { bottom: 0; left: calc(4px + (100% - 8px) * var(--at) - 34px); flex-direction: column-reverse; justify-content: flex-start; width: 68px; height: 84px; transition: left 0.25s; }
+  .gauge label::before { width: 3px; height: 34px; clip-path: inset(18px 0 0); }
+  .gauge label:has(:checked)::before { width: 7px; height: 42px; }
+  .gauge label span { padding: 2px 5px; font-size: 14px; }
+  .gauge label:has(:checked) span { padding: 4px 8px 5px; font-size: 16px; }
+  .best { inset: 0 auto 0 calc(100% * var(--at)); border-bottom: 0; border-left: 3px dotted currentColor; font-size: 0; }
+
+  .tidy { grid-area: under; display: flex; align-self: start; z-index: 4; justify-self: end; margin-top: max(25px, var(--s) * 0.085); }
+  .qr .tidy .mute { grid-area: auto; position: absolute; top: 8px; right: 6px; }
+  .chip { max-width: calc(100% - 92px); }
+  .qr:has(.tidy button:not(.mute, [hidden])) .chip { max-width: calc(100% - 160px); }
+  .qr:not([data-mode='make']) .gauge { display: none; }
+  .do { margin-top: 12px; }
+  .qr .do .big { flex: 1 1 auto; justify-content: center; }
+  .read { margin-top: 10px; padding-top: 0; }
+  .read :is(strong, .hint:not(.news)) { display: none; }
+  /* 寫在按鈕上面：下面可能已經超出螢幕 */
+  .read .hint { order: -1; min-height: 0; }
+  .read button { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr *, .qr *::after { transition: none !important; }
+}

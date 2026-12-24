@@ -3,6 +3,12 @@
 This file documents the `/math/calculus/` subsection so any future Claude
 session can pick up modifications without re-deriving context.
 
+## 2026-12 改版：先看這段
+
+- 專區首頁（`index.astro`）已經換成作業簿封面：一座山，按住一直放大（`src/lib/math/covers/flat.ts`、`flatMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'calculus'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
+- 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`calculus.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
+- 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
+
 ## What's here
 
 6-page teaching subsection covering single-variable through intro
@@ -60,7 +66,7 @@ src/
 │   └── GradientScene.ts          # Three.js: 3D surface + gradient arrow +
 │                                 # direction arrow + slope bar. Z-up camera.
 └── pages/math/calculus/
-    ├── index.astro               # Subsection entry (cards)
+    ├── index.astro               # 封面＋目錄（資料從 works.ts 來）
     ├── slope-tangent.astro
     ├── chain-rule.astro
     ├── riemann.astro
@@ -117,7 +123,7 @@ Each preset entry shape:
    eyebrow (`parts` map). Set `displayTitle` only if the `<h1>` should differ
    from the short nav `title`.
 3. Add `SUPPLEMENTS[slug] = []` to the section in same file
-4. Add a card to `src/pages/math/calculus/index.astro` (`tools` array)
+4. 在 `src/lib/math/figures/` 加一格同名的小圖（首頁目錄會自己長出來）
 5. Add the lesson to `src/data/works.ts` (`series: 'calculus'`, `order`)
 
 ### Add a new Scene class
@@ -286,9 +292,7 @@ anyway, so the HTML defaults only show for the initial preset.
 
 ### "Reorder curriculum"
 Reorder `MATH_SECTIONS.calculus.pages` in `mathSections.ts`. `MathPageNav` recomputes
-prev/next automatically. Card order on `/math/calculus/` index is
-independent — edit `tools` array in `index.astro` separately if you
-want both in sync.
+prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
 
 ## Debugging tips
 
