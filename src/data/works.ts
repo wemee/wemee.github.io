@@ -59,18 +59,18 @@ export const works: Work[] = [
   /* ---------------- 玩 ---------------- */
   game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應', '時間'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
   game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '拉弓瞄準，把砲彈丟過山頭。沒有風，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
-  game({ id: 'warfront', title: '狼煙', href: '/game/warfront/', topics: ['策略', '賽局', '時間'], blurb: '一條戰線、兩座主堡。先攢錢還是先壓制？', since: '2026-06', color: '#8c2f1b' }),
+  game({ id: 'warfront', title: '狼煙', href: '/game/warfront/', topics: ['策略', '賽局', '時間'], blurb: '霧裡看不到人，只看得到煙。煙上寫著騎，你就出盾。', since: '2026-06', color: '#8c2f1b' }),
   game({ id: 'tactics', title: '推演', href: '/game/tactics/', topics: ['策略', '賽局', '演算法'], blurb: '對手的劇本你都看過了。推一把，讓他們自己打自己。', since: '2026-05', color: '#a81a0b' }),
-  game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense/', topics: ['策略', '最佳化', '網路'], blurb: '沿路蓋塔，擋住一波又一波。沒有破關，只有撐多遠。', since: '2026-05', color: '#3d6b35' }),
-  game({ id: 'pachinko', title: '柏青哥模擬器', href: '/game/pachinko/', topics: ['機率', '隨機', '統計'], blurb: '射珠子、等大當，順便看機台長期會收走你多少。', since: '2026-06', color: '#c2185b' }),
-  { id: 'oracle', title: '神諭', href: '/oracle/', door: 'play', area: 'site', topics: ['人臉', '影像', '幾何'], blurb: '它在看你。戳它一下，它會有反應。', since: '2026-05', color: '#4fa99c' },
+  game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense/', topics: ['策略', '最佳化', '網路'], blurb: '螞蟻要搬走你的草莓蛋糕。醬油黏住、電蚊拍一放電，整排一起跳。', since: '2026-05', color: '#c92f27' }),
+  game({ id: 'pachinko', title: '柏青哥', href: '/game/pachinko/', topics: ['機率', '隨機', '統計'], blurb: '珠子掉進洞的那一刻，結果就抽好了。後面全是演的，按看穿給你看。', since: '2026-06', color: '#d8321f' }),
+  { id: 'oracle', title: '神諭', href: '/oracle/', door: 'play', area: 'site', topics: ['機率', '隨機', '人臉'], blurb: '把心事刻上石柱，丟下兩片筊，看石像的臉色。', since: '2026-05', color: '#a3201a' },
   game({ id: 'breakout', title: '打磚塊', href: '/game/breakout/', topics: ['反應', '破壞', 'AI'], blurb: '打上「加班」，它就變成一面磚牆，讓你親手打爛。', since: '2026-01', color: '#ffc61a' }),
   game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '反應'], blurb: '吃到咬到自己為止，或看練過的 AI 能吃多長。', since: '2026-01', color: '#5a9e2f' }),
   game({ id: 'stairs', title: '下樓梯', href: '/game/stairs/', topics: ['AI', '強化學習', '反應'], blurb: '垃圾車來了，拎著垃圾從頂樓往下衝。到了一樓，車剛開走，只好一路追到地下十八樓。', since: '2025-11', color: '#d6452f' }),
   game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris/', topics: ['幾何', '反應', '最佳化', '隨機', 'AI'], blurb: '你和機器拿一模一樣的方塊。留一條溝，忍到長條來，四行全部送過去。', since: '2026-04', color: '#d9301a' }),
   game({ id: 'sudoku', title: '數獨', href: '/game/sudoku/', topics: ['演算法', '數論', '最佳化'], blurb: '每天一題，印在早餐店的報紙上。卡住就點那枝紅藍鉛筆，它只圈理由，不給答案。', since: '2026-01', color: '#8fbfa9' }),
-  game({ id: 'collision', title: '基礎碰撞', href: '/game/collision/', topics: ['力學', '混沌', '幾何'], blurb: '看大球小球互撞，誰也停不下來。', since: '2026-01', color: '#0d8f8a' }),
-  game({ id: 'phaser-demo', title: 'Phaser Demo', href: '/game/phaser-demo/', topics: ['反應', '影像'], blurb: '操縱一個像素小人走來走去、揮兩拳。', since: '2026-01', color: '#5d6d1e' }),
+  game({ id: 'collision', title: '會撞幾下？', href: '/game/collision/', topics: ['力學', '數論'], blurb: '一重一輕兩塊鋼往牆上撞。數幾下，再把大的換成 100 倍重。', since: '2026-01', color: '#93402b' }),
+  game({ id: 'phaser-demo', title: '現打果汁', href: '/game/phaser-demo/', topics: ['反應', '影像'], blurb: '一個很無聊的灰方塊遊戲，和十個開關。規則一行沒改，打到最後你會發現自己一直在玩。', since: '2026-01', color: '#e5006e' }),
 
   /* ---------------- 學・數學 ---------------- */
   math({ id: 'linalg', title: '線性代數', href: '/math/linalg/', topics: ['線性代數', '影像', 'AI'], blurb: '六課。抓著矩陣拉，看空間被扭成什麼樣子。', since: '2026-05', color: '#1f3a6e' }),
@@ -107,8 +107,8 @@ export const works: Work[] = [
   physics({ id: 'physics-double-slit', title: '雙狹縫與單光子', href: '/physics/double-slit/', series: 'physics', order: 4, topics: ['量子', '波', '隨機'], blurb: '一顆一顆打光子，打到條紋自己長出來。', since: '2026-08', color: '#7fae2e' }),
   physics({ id: 'physics-tunneling', title: '量子穿隧', href: '/physics/tunneling/', series: 'physics', order: 5, topics: ['量子', '波', '傅立葉'], blurb: '拿波去撞一道過不去的牆，量量看漏了多少過去。', since: '2026-08', color: '#2c7d55' }),
   physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell/', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '自己轉偵測器的角度，把「答案早就決定好了」這個想法打破。', since: '2026-08', color: '#4b6cb7' }),
-  physics({ id: 'nbody', title: 'N 體運動模擬器', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '三顆星乖乖繞著 8 字跑。你伸手撥一下，它們就翻臉。', since: '2026-08', color: '#0b3b2e' }),
-  physics({ id: 'traffic', title: '交通流體力學', href: '/physics/traffic/', topics: ['力學', '波', '時間', '網路'], blurb: '踩一腳煞車，看後面一公里莫名其妙塞起來。', since: '2026-01', color: '#a8781c' }),
+  physics({ id: 'nbody', title: 'N 體運動', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '三顆星追著跑同一個 8 字。伸手戳一下，看天空裂成兩個。', since: '2026-08', color: '#0b3b2e' }),
+  physics({ id: 'traffic', title: '幽靈塞車', href: '/physics/traffic/', topics: ['力學', '波', '時間'], blurb: '點一台車，讓它輕踩煞車。三分鐘後它早就走了，塞車還在。', since: '2026-01', color: '#c8261a' }),
 
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
