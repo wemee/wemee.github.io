@@ -1,305 +1,317 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import MathLayout from '@/layouts/MathLayout.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import { CARDS, cycle, peak } from '@/lib/math/waveform/recipe';
+
+/** 配方小卡上那條波：一格半，用正式的配方算出來 */
+const wave = (i: number) => {
+  const c = cycle(CARDS[i].recipe, 64);
+  const k = 15 / peak(c);
+  return `M${Array.from({ length: 97 }, (_, x) => `${x} ${(19 - c[x % 64] * k).toFixed(1)}`).join('L')}`;
+};
 ---
-<BaseLayout currentPage="math" title="波形合成器"
-  description="拉動滑桿疊加不同頻率的正弦波，親手把圓滑的波變成方波、鋸齒波與三角波。看見諧波、基頻與吉布斯現象，理解加法合成 (additive synthesis) 的原理。"
+<MathLayout
+  title="波形合成器：畫一圈波，聽它唱歌"
+  description="在方格紙上畫一圈波，馬上聽到它的音色，還會用你畫的聲音彈小星星。拉十六枝鉛筆調泛音（諧波），疊出方波、鋸齒波、三角波，分清楚音高和音色，看吉布斯現象為什麼磨不平。"
+  ask="隨手畫一圈，它唱起來會是什麼聲音？"
+  margin="right"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-center text-3xl font-bold text-base-50 mb-2">🎛️ 波形合成器</h1>
-    <p class="text-center text-base-400 mb-6">疊加不同頻率的正弦波，親手把圓滑的波變成方波！</p>
-    
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- 控制面板 -->
-      <div class="space-y-4">
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 flex items-center justify-between">
-            <span class="text-base-50">諧波控制</span>
-            <button id="resetBtn" class="px-3 py-1 rounded border border-base-600 text-base-400 hover:bg-base-600 text-sm transition">重置</button>
-          </div>
-          <div id="harmonicControls" class="p-4 max-h-96 overflow-y-auto">
-            <!-- 動態生成的滑桿 -->
-          </div>
-          <div class="px-4 py-3 border-t border-base-600 flex items-center justify-between">
-            <span class="text-base-400">諧波數量:</span>
-            <div class="flex">
-              <button id="removeHarmonic" class="px-3 py-1 border border-base-600 rounded-l text-base-400 hover:bg-base-600 transition">-</button>
-              <span id="harmonicCount" class="px-4 py-1 bg-base-600 text-base-50">5</span>
-              <button id="addHarmonic" class="px-3 py-1 border border-base-600 rounded-r text-base-400 hover:bg-base-600 transition">+</button>
-            </div>
-          </div>
-        </div>
-        
-        <!-- 預設波形 -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 text-base-50">快速載入預設波形</div>
-          <div class="p-4 space-y-2">
-            <button id="presetSquare" class="w-full px-4 py-2 rounded border border-accent-green text-accent-green hover:bg-accent-green/10 transition">方波 (Square)</button>
-            <button id="presetSawtooth" class="w-full px-4 py-2 rounded border border-accent-cyan text-accent-cyan hover:bg-accent-cyan/10 transition">鋸齒波 (Sawtooth)</button>
-            <button id="presetTriangle" class="w-full px-4 py-2 rounded border border-accent-yellow text-accent-yellow hover:bg-accent-yellow/10 transition">三角波 (Triangle)</button>
-          </div>
-        </div>
-      </div>
-      
-      <!-- 波形顯示 -->
-      <div class="lg:col-span-2 space-y-4">
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 text-base-50">時域波形 (Time Domain)</div>
-          <div class="p-2">
-            <canvas id="waveCanvas" width="700" height="200" class="w-full border border-base-600 rounded" style="aspect-ratio: 7 / 2; height: auto;"></canvas>
-          </div>
-        </div>
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 text-base-50">頻譜 (Frequency Domain)</div>
-          <div class="p-2">
-            <canvas id="spectrumCanvas" width="700" height="150" class="w-full border border-base-600 rounded" style="aspect-ratio: 14 / 3; height: auto;"></canvas>
-          </div>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <div class="stage-tools organ-tools">
+      <button type="button" class="math-btn" id="sing">彈一句</button>
+      <button type="button" class="math-btn" id="shake" data-part="phi">搖一搖</button>
+      <button type="button" class="math-btn" id="align" hidden>整隊</button>
     </div>
-    
-    <div class="text-center mt-6">
-      <a href="/math/" class="px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition">← 返回數學工具</a>
+    <p class="organ-say" id="say" role="status"></p>
+  </Fragment>
+
+  <Note id="draw" hint="在藍線上面直接畫一筆">你畫，鉛筆自己動：再醜的一圈，都拆得成這一排。灰的是你畫的，藍的是十六枝鉛筆盡力描出來的，尖角總是差一點。</Note>
+  <div class="takes" id="takes">
+    <p>每畫一圈，它就接一句小星星。</p>
+    <ol>
+      {[1, 2, 3, 4, 5, 6].map((n) => <li><svg viewBox="0 0 48 30" aria-hidden="true"><path /></svg><span class="sr">第 {n} 句</span></li>)}
+    </ol>
+    <button type="button" class="math-btn" id="replay" hidden>從頭唱一次</button>
+  </div>
+
+  <Note id="play" hint="按琴鍵，按一個低的、再按一個高的">鍵越高，波擠得越密，形狀一點都沒換。耳朵說的<b data-part="f">音高</b>，就是一秒重複幾次。</Note>
+  <Note id="pull" hint="把一枝鉛筆往上拉">第 3 枝在一格裡抖 3 下，第 10 枝抖 10 下。全部加起來就是那條藍線。<b data-part="a">誰長誰短</b>，就是音色。</Note>
+  <Note id="shake" hint="按「搖一搖」，眼睛看、耳朵聽">鉛筆一枝都沒動，波整張臉都變了，聲音卻幾乎一樣。耳朵聽的是配方，不是長相。</Note>
+  <Note id="first" hint="把第 1 枝壓到底，其他的留著">最低的那一枝明明收起來了，音高居然沒掉。看紅色那一段：波還是隔那麼久才重複一次，耳朵認的是這個。</Note>
+
+  <Formula
+    size="m"
+    tex={String.raw`\p{y}{y(t)}=\sum_{n=1}^{16}\p{a}{a_n}\sin(2\pi\,\p{n}{n}\,\p{f}{f}\,t+\p{phi}{\varphi_n})`}
+    parts={{ y: '紙上那條藍線，也是喇叭現在的動作', a: '第 n 枝鉛筆拉多長：音色', n: '第幾枝，就在一圈裡抖幾下', f: '你按的琴鍵，一秒重複幾次：音高', phi: '從哪裡開始抖。搖一搖改的就是它，耳朵幾乎聽不出來' }}
+    say="y 等於十六個正弦波加起來，第 n 個的高度是 a n，頻率是 n 乘 f，再錯開 phi n"
+  />
+
+  <section class="cards">
+    <h2>抄別人的配方</h2>
+    <p>樂器是大概的樣子，抄完再自己改。</p>
+    <ul>
+      {CARDS.map((c, i) => (
+        <li><button type="button" data-card={i}><svg viewBox="0 0 96 38" aria-hidden="true"><path d={wave(i)} /></svg><span>{c.name}</span></button></li>
+      ))}
+    </ul>
+    <button type="button" class="math-btn" id="send">把現在這個聲音寄給朋友</button>
+  </section>
+
+  <Challenge goals={['疊出一條方的波。用拉的、用畫的都行，抄的不算', '不碰琴鍵，讓聲音高八度（至少留兩枝鉛筆）', '聽寫：配出老師的聲音，90 分']}>三題，前兩題用想的，最後一題用聽的。</Challenge>
+  <div class="dictation">
+    <p>老師只用前 6 枝，後面的會先收起來。每枝不是拉滿、一半，就是沒有。他的波故意搖亂了，用看的抄不到。</p>
+    <div>
+      <button type="button" class="math-btn" id="ask">聽題目</button>
+      <button type="button" class="math-btn" id="hand">交卷</button>
+      <button type="button" class="math-btn" id="other">換一題</button>
     </div>
   </div>
-</BaseLayout>
+
+  <Sheet slot="more" id="gibbs" margin="left" title="多疊幾枝，角就會變直嗎？">
+    <Note>十六枝疊出來的方波，角上總是翹起來一小截。那就再多拿幾枝。</Note>
+    <Note id="gibbs" hint="把鉛筆這一排往右拉長">沒有用。翹起來的那截越擠越窄，高度卻停在整個落差的 9% 左右，加到幾枝都一樣。這叫吉布斯現象。</Note>
+    <Note>數位音樂裡的方波也都長這樣：太高的鉛筆，錄音的時候就被拿掉了。</Note>
+    <Note>把鉛筆換成會轉的圓圈，就能<a href="/math/fourier/">拿來畫畫</a>。同一招搬到量子力學，會變成<a href="/physics/uncertainty/">不確定性原理</a>。</Note>
+  </Sheet>
+</MathLayout>
 
 <script>
-  interface Harmonic {
-    frequency: number;
-    amplitude: number;
+  import { debug, share, sound } from '@/lib/kit';
+  import { quiz, reveal } from '@/lib/math/paper';
+  import { mountGibbs } from '@/lib/math/waveform/gibbs';
+  import { mountOrgan } from '@/lib/math/waveform/organ';
+  import { authorship, judgeDraw, judgePull, type Verdict } from '@/lib/math/waveform/judge';
+  import { CARDS, DICTATION, PASS, SHORT, SQUARE, addSine, aligned, cycle, decode, encode, peak, recipe, score, shaken, squareness, worst, type Recipe } from '@/lib/math/waveform/recipe';
+  import { TABLE } from '@/lib/math/waveform/synth';
+
+  const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.querySelector<T>(`#${id}`)!;
+  const test = quiz();
+
+  /* 圖上的一句話。過一陣子自己擦掉 */
+  const line = $<HTMLParagraphElement>('say');
+  let fade = 0;
+  const say = (text: string, seconds = 5) => {
+    line.textContent = text;
+    line.classList.add('on');
+    clearTimeout(fade);
+    fade = window.setTimeout(() => line.classList.remove('on'), seconds * 1000);
+  };
+
+  /* ---------------- 小星星：每一句的聲音都留著 */
+  const takes: Recipe[] = [];
+  const slots = [...document.querySelectorAll<SVGPathElement>('#takes path')];
+  const keep = (i: number, r: Recipe) => {
+    takes[i] = r;
+    const c = cycle(r, 24);
+    const k = 12 / Math.max(peak(c), 0.01);
+    slots[i].setAttribute('d', `M${Array.from({ length: 49 }, (_, x) => `${x} ${(15 - c[(x) % 24] * k).toFixed(1)}`).join('L')}`);
+    slots[i].closest('li')!.classList.add('done');
+    if (takes.filter(Boolean).length < 6) return;
+    $('replay').hidden = false;
+    say('六句都有了，回頭聽一次整首');
+  };
+
+  /* ---------------- 紅筆 */
+  const corner = document.querySelector<HTMLElement>('.quiz-say')!;
+  /** 「換你」下面那一行現在看不看得到。手機上多半捲在外面，或被圖蓋著，那就要寫在圖上 */
+  const inView = () => {
+    const { top, bottom } = corner.getBoundingClientRect();
+    const cover = matchMedia('(max-width: 860px)').matches ? organ.paper.el.getBoundingClientRect().bottom : 0;
+    return top >= cover - 4 && bottom <= innerHeight;
+  };
+  let told = false;
+  const react = (v: Verdict) => {
+    // 先打勾再寫字，不然剛寫的會被擦掉
+    if (v.goal !== undefined) test.check(v.goal);
+    if (v.first) reveal('first');
+    // 手又動過了，上一句就過期了
+    test.say(v.hint ?? '');
+    const text = v.say ?? (v.hint && !test.passed && !inView() ? v.hint : '');
+    if (text) say(text);
+    else if (!told) line.classList.remove('on');
+    told = false;
+  };
+
+  /* ---------------- 樂器 */
+  const author = authorship();
+  const notes = new Set<number>();
+  const organ = mountOrgan('#stage', {
+    play(note) {
+      notes.add(note);
+      if (notes.size > 1) reveal('play');
+    },
+    pull(ns) {
+      reveal('pull');
+      author.pull(organ.recipe, ns);
+      react(judgePull(organ.recipe, ns, author.mine));
+    },
+    draw(from, to) {
+      reveal('draw');
+      author.draw(from, to);
+      react(judgeDraw(organ.recipe, author.mine));
+    },
+    tuck() {
+      told = true;
+      say('後面八枝太細，手指拉不到，先收起來');
+    },
+    phrase: keep,
+    settle: (r) => ($('align').hidden = aligned(r)),
+  });
+  // 開場自己演到方波的時候，碰一下不能算他疊的
+  organ.paper.onTouch(() => author.copy(organ.recipe));
+
+  $('sing').onclick = () => organ.next();
+  $('shake').onclick = () => {
+    if (!organ.shake()) return say('只有一枝，搖了也只是平移。多拉幾枝再搖');
+    reveal('shake');
+    say('鉛筆沒動。聽得出差別嗎？');
+  };
+  $('align').onclick = () => {
+    organ.align();
+    setTimeout(() => squareness(organ.recipe) > SQUARE && react(judgePull(organ.recipe, [], author.mine)), 1000);
+  };
+  $('replay').onclick = () => {
+    organ.replay(takes);
+    author.copy(takes[takes.length - 1]);
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-card]')) {
+    b.onclick = () => {
+      const card = CARDS[Number(b.dataset.card)];
+      organ.use(card.recipe);
+      author.copy(card.recipe);
+      void organ.sample(1.5);
+      say(card.say);
+    };
   }
 
-  const waveCanvas = document.getElementById('waveCanvas') as HTMLCanvasElement;
-  const spectrumCanvas = document.getElementById('spectrumCanvas') as HTMLCanvasElement;
-  const waveCtx = waveCanvas.getContext('2d')!;
-  const specCtx = spectrumCanvas.getContext('2d')!;
-  
-  let harmonics: Harmonic[] = [];
-  let harmonicCount = 5;
-
-  function init() {
-    harmonics = [];
-    for (let i = 1; i <= harmonicCount; i++) {
-      harmonics.push({ frequency: i, amplitude: i === 1 ? 1 : 0 });
+  /* ---------------- 聽寫 */
+  let paper = -1;
+  let theirs: Recipe;
+  let tries = 0;
+  const deal = () => {
+    paper = (paper + 1 + Math.floor(Math.random() * (DICTATION.length - 1))) % DICTATION.length;
+    theirs = shaken(recipe((n) => DICTATION[paper][n - 1] ?? 0));
+    tries = 0;
+  };
+  deal();
+  const listen = async (text = '紅的是老師，接著是你', seconds = 3) => {
+    organ.keep(SHORT);
+    say(text, seconds);
+    if (await organ.teach(theirs, 1.3)) await organ.sample(1.3);
+  };
+  $('ask').onclick = () => void listen();
+  $('other').onclick = () => {
+    deal();
+    test.say('');
+    void listen();
+  };
+  $('hand').onclick = () => {
+    const mine = organ.keep(SHORT);
+    const got = score(mine, theirs);
+    if (got >= PASS) {
+      test.check(2);
+      return void listen(`${got} 分。兩條波長得不一樣，耳朵說是同一個`, 8);
     }
-    rebuildControls();
-    draw();
+    const { n, too } = worst(mine, theirs);
+    // 先讓他自己聽，聽了幾次還不對才講明白
+    const text = `${got} 分。第 ${n} 枝${++tries < 3 ? '聽起來不對' : `太${too}了`}`;
+    test.say(text);
+    void (inView() ? listen() : listen(text));
+  };
+
+  /* ---------------- 寄給朋友 */
+  $('send').onclick = async () => {
+    const url = `${location.origin}${location.pathname}#s=${encode(organ.recipe)}`;
+    const result = await share({ title: '波形合成器', text: '我畫了一個聲音，按琴鍵聽聽看', url });
+    if (result === 'copied') say('網址複製好了，貼給朋友');
+    if (result !== 'failed') return;
+    history.replaceState(null, '', url);
+    say('複製不了，直接抄網址列，就是這個聲音');
+  };
+  const gift = decode(new URLSearchParams(location.hash.slice(1)).get('s') ?? '');
+  if (gift) {
+    organ.use(gift);
+    author.copy(gift);
+    say('有人寄了一個聲音給你。按琴鍵聽聽看', 20);
   }
 
-  // Build one slider row for a harmonic and wire its input handler. The row
-  // updates only its own amplitude — full controls list rebuilding only
-  // happens when harmonic count actually changes.
-  function makeSliderRow(h: Harmonic, index: number): HTMLDivElement {
-    const div = document.createElement('div');
-    div.className = 'mb-4';
-    div.dataset.harmonicIndex = index.toString();
-    div.innerHTML = `
-      <label class="flex justify-between text-sm mb-1">
-        <span class="text-base-400">第 ${h.frequency} 諧波</span>
-        <span class="text-accent-cyan harmonic-amp">${(h.amplitude * 100).toFixed(0)}%</span>
-      </label>
-      <input type="range" class="w-full harmonic-slider"
-             min="0" max="100" value="${h.amplitude * 100}">
-    `;
-    const slider = div.querySelector('.harmonic-slider') as HTMLInputElement;
-    const ampLabel = div.querySelector('.harmonic-amp') as HTMLSpanElement;
-    slider.addEventListener('input', () => {
-      harmonics[index].amplitude = parseInt(slider.value) / 100;
-      ampLabel.textContent = (harmonics[index].amplitude * 100).toFixed(0) + '%';
-      draw();
-    });
-    return div;
-  }
-
-  // Full rebuild — only call when harmonic count changes (init / add / remove
-  // / preset). Dragging a slider must NOT trigger this or its focus is lost.
-  function rebuildControls() {
-    const container = document.getElementById('harmonicControls')!;
-    container.innerHTML = '';
-    harmonics.forEach((h, i) => container.appendChild(makeSliderRow(h, i)));
-    document.getElementById('harmonicCount')!.textContent = harmonicCount.toString();
-  }
-
-  // Sync each slider's value + amplitude label without recreating DOM nodes,
-  // so focus and active input survive. Used by preset buttons.
-  function syncControlsToHarmonics() {
-    const container = document.getElementById('harmonicControls')!;
-    const rows = container.querySelectorAll<HTMLDivElement>('[data-harmonic-index]');
-    rows.forEach((row) => {
-      const idx = parseInt(row.dataset.harmonicIndex || '0');
-      const h = harmonics[idx];
-      if (!h) return;
-      const slider = row.querySelector('.harmonic-slider') as HTMLInputElement;
-      const ampLabel = row.querySelector('.harmonic-amp') as HTMLSpanElement;
-      slider.value = (h.amplitude * 100).toString();
-      ampLabel.textContent = (h.amplitude * 100).toFixed(0) + '%';
-    });
-  }
-
-  function draw() {
-    drawWave();
-    drawSpectrum();
-  }
-
-  function drawWave() {
-    const w = waveCanvas.width;
-    const h = waveCanvas.height;
-    const centerY = h / 2;
-    
-    waveCtx.fillStyle = '#002b36';
-    waveCtx.fillRect(0, 0, w, h);
-    
-    // 中線
-    waveCtx.strokeStyle = '#586e75';
-    waveCtx.lineWidth = 1;
-    waveCtx.beginPath();
-    waveCtx.moveTo(0, centerY);
-    waveCtx.lineTo(w, centerY);
-    waveCtx.stroke();
-    
-    // 合成波
-    waveCtx.strokeStyle = '#2aa198';
-    waveCtx.lineWidth = 2;
-    waveCtx.beginPath();
-    
-    for (let x = 0; x < w; x++) {
-      const t = (x / w) * 4 * Math.PI;
-      let y = 0;
-      
-      for (const h of harmonics) {
-        y += h.amplitude * Math.sin(h.frequency * t);
-      }
-      
-      const maxAmp = harmonics.reduce((sum, h) => sum + h.amplitude, 0) || 1;
-      const normalizedY = centerY - (y / maxAmp) * (centerY - 20);
-      
-      if (x === 0) waveCtx.moveTo(x, normalizedY);
-      else waveCtx.lineTo(x, normalizedY);
-    }
-    
-    waveCtx.stroke();
-    
-    // 各諧波
-    harmonics.forEach((h, i) => {
-      if (h.amplitude === 0) return;
-      
-      const colors = ['#dc322f', '#2aa198', '#b58900', '#6c71c4', '#268bd2', '#859900'];
-      waveCtx.strokeStyle = colors[i % colors.length] + '80';
-      waveCtx.lineWidth = 1;
-      waveCtx.beginPath();
-      
-      for (let x = 0; x < w; x++) {
-        const t = (x / w) * 4 * Math.PI;
-        const y = h.amplitude * Math.sin(h.frequency * t);
-        const maxAmp = harmonics.reduce((sum, h) => sum + h.amplitude, 0) || 1;
-        const normalizedY = centerY - (y / maxAmp) * (centerY - 20);
-        
-        if (x === 0) waveCtx.moveTo(x, normalizedY);
-        else waveCtx.lineTo(x, normalizedY);
-      }
-      
-      waveCtx.stroke();
-    });
-  }
-
-  function drawSpectrum() {
-    const w = spectrumCanvas.width;
-    const h = spectrumCanvas.height;
-    
-    specCtx.fillStyle = '#002b36';
-    specCtx.fillRect(0, 0, w, h);
-    
-    const barWidth = w / (harmonicCount + 1);
-    const maxAmp = Math.max(...harmonics.map(h => h.amplitude), 0.1);
-    
-    harmonics.forEach((harm, i) => {
-      const barHeight = (harm.amplitude / maxAmp) * (h - 30);
-      const x = (i + 0.5) * barWidth;
-      
-      const gradient = specCtx.createLinearGradient(x, h - barHeight, x, h);
-      gradient.addColorStop(0, '#2aa198');
-      gradient.addColorStop(1, '#073642');
-      
-      specCtx.fillStyle = gradient;
-      specCtx.fillRect(x - barWidth * 0.35, h - barHeight - 20, barWidth * 0.7, barHeight);
-      
-      specCtx.fillStyle = '#93a1a1';
-      specCtx.font = '12px Arial';
-      specCtx.textAlign = 'center';
-      specCtx.fillText(`${harm.frequency}f`, x, h - 5);
-    });
-  }
-
-  function loadSquareWave() {
-    harmonics.forEach((h, i) => {
-      const n = i + 1;
-      h.amplitude = (n % 2 === 1) ? 1 / n : 0;
-    });
-    syncControlsToHarmonics();
-    draw();
-  }
-
-  function loadSawtoothWave() {
-    harmonics.forEach((h, i) => {
-      const n = i + 1;
-      h.amplitude = 1 / n;
-    });
-    syncControlsToHarmonics();
-    draw();
-  }
-
-  function loadTriangleWave() {
-    harmonics.forEach((h, i) => {
-      const n = i + 1;
-      if (n % 2 === 1) {
-        const sign = ((n - 1) / 2) % 2 === 0 ? 1 : -1;
-        h.amplitude = Math.abs(sign / (n * n));
-      } else {
-        h.amplitude = 0;
-      }
-    });
-    syncControlsToHarmonics();
-    draw();
-  }
-
-  document.getElementById('resetBtn')!.addEventListener('click', init);
-  
-  // Add appends only the new row; preserves focus/values on existing sliders.
-  document.getElementById('addHarmonic')!.addEventListener('click', () => {
-    if (harmonicCount < 20) {
-      harmonicCount++;
-      const h: Harmonic = { frequency: harmonicCount, amplitude: 0 };
-      harmonics.push(h);
-      document.getElementById('harmonicControls')!.appendChild(
-        makeSliderRow(h, harmonics.length - 1)
-      );
-      document.getElementById('harmonicCount')!.textContent = harmonicCount.toString();
-      draw();
-    }
+  /* ---------------- 第二張紙 */
+  const table = new Float32Array(TABLE);
+  const gibbs = mountGibbs('#gibbs', {
+    hold(terms) {
+      table.fill(0);
+      for (let i = 0; i < terms; i++) addSine(table, 2 * i + 1, 0.42 / (2 * i + 1), 0);
+      organ.borrow(table.slice());
+    },
+    drop: () => organ.borrow(null),
   });
 
-  // Remove drops only the last row.
-  document.getElementById('removeHarmonic')!.addEventListener('click', () => {
-    if (harmonicCount > 1) {
-      harmonicCount--;
-      harmonics.pop();
-      const container = document.getElementById('harmonicControls')!;
-      const last = container.lastElementChild;
-      if (last) container.removeChild(last);
-      document.getElementById('harmonicCount')!.textContent = harmonicCount.toString();
-      draw();
-    }
-  });
-
-  document.getElementById('presetSquare')!.addEventListener('click', loadSquareWave);
-  document.getElementById('presetSawtooth')!.addEventListener('click', loadSawtoothWave);
-  document.getElementById('presetTriangle')!.addEventListener('click', loadTriangleWave);
-
-  init();
+  debug({ organ, gibbs, sound, test, answer: () => theirs, solve: () => organ.use({ ...recipe((n) => theirs.amp[n - 1]) }, 0.01) });
 </script>
 
-<style>
-  canvas {
-    background: #002b36;
+<style is:global>
+  /* 整塊都要給手指用：畫、拉、彈。捲頁面用下面的筆記或標題 */
+  .organ-pad { position: absolute; inset: 0; z-index: 1; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .organ-pad[data-zone='play'] { cursor: pointer; }
+  .organ-pad[data-zone='pull'] { cursor: ns-resize; }
+  .organ-pad[data-zone='draw'] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M2 2l3 9 17 18 7-7L11 5z' fill='%23ffc61a' stroke='%231f3a6e' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M2 2l3 9 6-6z' fill='%23f3dcb2' stroke='%231f3a6e' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M2 2l1.2 3.6 2.4-2.4z' fill='%231f3a6e'/%3E%3C/svg%3E") 2 2, crosshair; }
+  .organ-bar { position: absolute; z-index: 1; padding: 0; border: 0; background: none; pointer-events: none; }
+  .organ-bar[hidden] { display: none; }
+
+  .sheet > .stage > .organ-tools { inset: var(--row, 0) calc(var(--margin-w) + 66px) auto auto; z-index: 3; }
+  /* 左上角是第一個波峰的位置，喇叭跟按鈕排在一起 */
+  .sheet.right > .stage > .mute { inset: var(--row, 0) calc(var(--margin-w) + 16px) auto auto; }
+  .sheet.right > .stage > .mute:not(:hover) { background: var(--paper); }
+  .organ-tools .math-btn[hidden] { display: none; }
+  /* 冒出來的時候不要擠到「搖一搖」，連按才不會按錯 */
+  #align { order: -1; }
+  .organ-tools .math-btn, .organ-tools [data-part] { cursor: pointer; }
+  .organ-tools .math-btn.lit { background: var(--mark); }
+
+  /* 自己有一行（organ 量好放在 --say），不用墊底色，也蓋不到鉛筆 */
+  .organ-say { position: absolute; z-index: 2; right: calc(var(--margin-w) + 18px); top: var(--say, 50%); translate: 0 -50%; font: 23px/1.3 var(--hand); color: var(--red-text); white-space: nowrap; text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper); pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  .organ-say.on { opacity: 1; transition-duration: 0.15s; }
+
+  .takes { margin-top: 10px; font: 18px/1.6 var(--hand); color: var(--pencil); }
+  .takes ol { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 8px; border: 1.5px solid var(--ink); }
+  .takes li { height: 40px; }
+  .takes li + li { border-left: 1px solid var(--rule); }
+  .takes li.done { background: #fff; }
+  .takes svg { display: block; width: 100%; height: 100%; padding: 3px 4px; }
+  .takes path { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .takes .math-btn { margin-top: 10px; }
+  .takes .math-btn[hidden] { display: none; }
+
+  .cards { margin-top: 30px; color: var(--ink); }
+  .cards h2 { font: 400 25px/1.4 var(--hand); }
+  .cards p { font: 18px/1.6 var(--hand); color: var(--pencil); }
+  .cards ul { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 14px; border: 1px solid #7f9cc4; border-width: 1px 0 0 1px; }
+  .cards li { display: grid; }
+  .cards li button { display: grid; gap: 2px; padding: 8px 8px 6px; border: solid #7f9cc4; border-width: 0 1px 1px 0; background: none; font: 18px/1.4 var(--hand); color: var(--ink); cursor: pointer; }
+  .cards li button:hover { background: var(--mark); }
+  .cards li button:active { background: var(--mark); }
+  .cards svg { width: 100%; }
+  .cards path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+
+  .dictation { margin-top: 12px; font: 19px/1.6 var(--hand); color: var(--pencil); }
+  .dictation div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  /* 手機點完 hover 會黏著，看起來像還按著 */
+  @media (hover: none) { .math-btn:hover, .cards li button:hover { background: var(--paper); } }
+
+  @media (min-width: 861px) and (max-width: 1120px) { .organ-tools .math-btn { padding-inline: 10px; } }
+  @media (max-width: 860px) {
+    /* 波、鉛筆、琴鍵都要放得下，比一般的課高一點 */
+    .sheet.right > .stage { --stage-h: clamp(440px, 64svh, 570px); }
+    .sheet > .stage > .organ-tools { inset: 6px auto auto 8px; }
+    .sheet.right > .stage > .mute { inset: 4px 4px auto auto; }
+    .organ-tools .math-btn { padding-inline: 13px; }
+    #align { order: 0; }
+    .organ-say { right: 8px; font-size: clamp(14px, 4.35vw, 17px); }
   }
+  /* 手機橫拿：圖不能蓋滿整個螢幕，上下要留得出地方捲 */
+  @media (max-width: 1000px) and (max-height: 480px) { .sheet.right > .stage { --stage-h: 86svh; } }
 </style>

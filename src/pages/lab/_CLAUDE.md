@@ -43,6 +43,7 @@ src/lib/lab/
                                     check-cells.mjs 在真的瀏覽器裡把每一格操作一遍（用法寫在檔頭）
   thumbs/                         ← 十個模組的現場。public/works/lab-*.webp 也是同一批函式畫的
   plot.ts colors.ts               ← 畫圖工具與顏色
+  mpl.ts                          ← matplotlib 那八堂共用的白紙：框、刻度、圖例、豆腐、縮圖要多高
   torch.ts corpus.ts cartpole.ts diffusion.ts   ← 跟 notebook 對得起來的小零件
   notebook.ts                     ← 建置時讀 .ipynb（課程頁底下那份完整程式碼）
 
@@ -121,7 +122,7 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 ## 慣例與決策
 
 - **圖內文字語言（方案 A）**：matplotlib 01–05 圖內標籤用英文，讓 notebook 在 Colab 一鍵就能跑、不卡中文字型；說明文字與程式碼註解全繁中。中文字型設定留到第 06 課專門教，06 的預覽圖才用中文展示成果。
-- **中文字型雷區**：`plt.style.context(...)` 會重設 rcParams（含字型），所以字型設定要放在 style context **裡面**，否則中文變豆腐。`axes.unicode_minus=False` 一定要設，否則負號也變方塊。`gen_previews.py` 的 `lesson_06` 是正確範例。
+- **中文字型雷區**：`classic`、`seaborn-v0_8` 和它的 `-white`、`-darkgrid`、`-dark`、`-ticks`、`-whitegrid` 自己帶字型清單，會蓋掉設好的字型，所以字型設定一律放在 style context **裡面**（其他樣式不碰字型）。有些中文字型沒有 U+2212 的負號，`axes.unicode_minus=False` 設了保險。Colab 裝 `fonts-noto-cjk` 之後，matplotlib 3.10 以前只認得 `Noto Sans CJK JP` 這個名字（.ttc 只讀第一套，3.11 起才讀得到 TC），而且 import 之後才裝的要自己 `fontManager.addfont()`。`gen_previews.py` 的 `lesson_06` 是正確範例。
 - **內文用純 `.md`**（不是 MDX）。互動的東西都在 LiveCell，課文只放散文。
 - **部署**：push 到 `main` 自動觸發 GitHub Pages 部署。notebook 放 repo 根 `notebooks/`，不會進 dist。
 - **動畫 notebook 不要嵌輸出**：`FuncAnimation` 的 `to_jshtml()` 會把每幀 base64 內嵌，一個 notebook 可膨脹到 ~16MB。動畫課改用 `nbconvert --clear-output --inplace` 清掉輸出再 commit（動畫本來就該在 Colab 跑才看得到）。靜態圖課才用 `--execute` 嵌入輸出。GIF/mp4 產物已 gitignore（`notebooks/**/*.gif`、`*.mp4`）。
@@ -139,23 +140,31 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`llm/from-scratch`**（獨立 `llm` 軌道）：tokenization → 預測下一字 → 自注意力 → Transformer → 訓練 → KV cache → SFT → DPO。從零手刻迷你 GPT。共用素材在 `notebooks/_llm_shared.py`（唐詩語料 `CORPUS` + 模型原始碼 `GPT_SRC`，以字串注入各 notebook）。
 - **`agent/from-scratch`**（獨立 `agent` 軌道）：什麼是 agent/載入 Qwen → tool calling 本質 → 手刻 ReAct 迴圈 → 多工具與路由 → 記憶與摘要 → RAG agent → 多代理(planner+executor) → 實戰專案+免費 API sidebar。**手刻為主、本地 Qwen 為主、零框架。** 共用素材在 `notebooks/_agent_shared.py`（`LOAD_SRC` Qwen 4-bit 載入 + `chat()` 助手、`KB_SRC` 台灣常識 RAG 知識庫、`INSTALL`，以字串注入各 notebook）。
 
-  ⚠️ **這軌道的 notebook 要載 Qwen（transformers + bitsandbytes 4-bit，CUDA-only），本機 Mac 跑不動。** 比照動畫課用 `--clear-output` 提交、留到 **Colab T4** 執行；提交時不嵌輸出。產生器：`gen_agent_1to4.py` / `gen_agent_5to8.py`（用 `_nbgen` builder）。預覽圖在 `gen_previews.py` 的 `agent_01`…`agent_08`（概念圖，本機 matplotlib 產，用繁中；✓/✗ 在 Heiti TC 缺字，改用 √/×）。
+  ⚠️ **這軌道的 notebook 要載 Qwen（transformers + bitsandbytes 4-bit，CUDA-only），本機 Mac 跑不動。** 比照動畫課用 `--clear-output` 提交、留到 **Colab T4** 執行；提交時不嵌輸出。產生器：`gen_agent_1to4.py` / `gen_agent_5to8.py`（用 `_nbgen` builder）。
+  - **互動格播放錄好的回答**：同一個模型在 Mac 上用 mlx-lm 錄，存在 `src/lib/lab/agent/*.json`。重錄與重畫預覽圖都在 `notebooks/agent/browser/`，改了 notebook 的提示或迴圈就要重錄那一課。
+  - **迴圈一定要用 `one_step()` 只留第一個動作**。模型一口氣會把 Observation 和 Final Answer 都編完，只切 `"Observation"` 擋不住。
+  - **07 的 `orchestrate` 要把前面的結果寫進下一步的問題**。每次 `run_react` 都是新對話，不寫它就去看時鐘、拿範例裡的 15-9 來算。
 
 - **`rl/from-scratch`**（獨立 `rl` 軌道，2026-05-30 建置）：RL 世界觀 → 手刻 Q-learning → 手刻 DQN →
   stable-baselines3 → 手刻策略梯度 REINFORCE → 獎勵塑形/wrappers → 自訂環境(CatchEnv) → 端到端訓練 PPO。
   **手刻為主 + 必要時用 SB3。** 共用素材 `notebooks/_rl_shared.py`、產生器 `gen_rl_1to4.py`/`gen_rl_5to8.py`。
-  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練）。**已上線**（feat 7598b2f）；owner Colab 驗證 02/03/08 皆成功。
+  notebook **無輸出提交**，留 Colab 跑（裝 gymnasium/SB3 + 訓練），本機 CPU 也跑得動，只是慢。
+  八個互動格共用一隻企鵝（`src/lib/lab/rl/penguin.ts`）：它的東西是橘的，使用者能動的是黃的。遊戲規則、Q-learning、
+  價值迭代、PPO 都在 `src/lib/lab/rl/`，08 那格真的在瀏覽器裡訓練。事先算好的東西有三份，改了規則就要重算：
+  `public/lab/data/rl-*.bin`（`notebooks/gen_rl_nets.py`）、`plans.ts`、`bins.ts` 的 `TYPICAL`；`rl.sim.test.ts` 會全部重算一次對答案。
 - **`cv/deep-vision`**（獨立 `cv` 軌道，2026-05-30 建置）：影像即張量 → CNN on CIFAR → 遷移學習 → 資料增強 →
   YOLO 物件偵測 → 影像分割 → Grad-CAM → 端到端分類器+部署。**業界現成套件取向**（ultralytics/timm/grad-cam）。
   素材 `_cv_shared.py`、產生器 `gen_cv_1to4.py`/`gen_cv_5to8.py`。訓練吃 GPU → **無輸出提交**留 Colab。**已 Colab 驗證 OK。**
 - **`ds/data-analysis`**（獨立 `ds` 軌道，2026-05-30 建置）：流程 → 清理 → EDA → 視覺化 → 特徵工程 → 統計檢定 →
   分析→模型 → 端到端報告。用 seaborn Titanic 資料,最輕量的軌道(Colab 全內建)。素材 `_ds_shared.py`、
   產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`。**無輸出提交。已驗證 OK。**
-- **`diffusion/from-scratch`**（獨立 `diffusion` 軌道，2026-05-30 建置）：世界觀 → 手刻 forward diffusion →
+- **`diffusion/from-scratch`**（獨立 `diffusion` 軌道，2026-05-30 建置，2026-12 重做）：世界觀 → 手刻 forward diffusion →
   手刻去噪 U-Net → DDPM/DDIM → 文字條件 CLIP → diffusers SD → img2img/inpainting/LoRA → 生成工具+上線。
   **手刻迷你 DDPM(MNIST)+ diffusers sd-turbo**。素材 `_diffusion_shared.py`(UNET/DDPM/TRAIN/DATA SRC)、
-  產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`。手刻部分已本機 CPU smoke-test 過。訓練/SD 吃 GPU →
-  **無輸出提交**留 Colab。**已驗證 OK。**
+  產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`。訓練/SD 吃 GPU → **無輸出提交**留 Colab。
+  - 排程是 1000 步的 β 除以 T 放大（`betas = betas * 1000 / T`）。少了這行終點還剩 36% 原圖，生出來的字又粗又破，不要拿掉。
+  - 互動格的小模型在 `src/lib/lab/denoise/`（TinyUNet 手寫前向＋WASM 卷積）；模型、CLIP 分數、sd-turbo 圖、
+    預覽圖怎麼重做，看 `notebooks/diffusion/browser/README.md`。改了 notebook 就用裡面的 `run_notebook.py` 整本跑一次。
 
 curriculum 與每課重點見各 `.md` frontmatter 與 module 頁。**`agent` 軌道已上線**（commit 2018d00 推 main、線上部署）；owner 在 Colab T4 驗證 01/03/06 三課皆成功跑出輸出（涵蓋最易出包點：Qwen 載入、ReAct 格式、RAG+sentence-transformers），其餘五課同模式視為全軌道可跑。
 
@@ -173,10 +182,11 @@ LLM 與 Agent 因為夠大、性質不同，**各自獨立成軌道**。每模�
   CNN/MNIST → 正則化 → GPU → 遷移學習（CIFAR-10）→ 部署（save/load + ONNX/TF.js 概念）。
 
 ### `llm` 軌道（從零打造迷你 GPT，再對齊它）— ✅ 已上線
-Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、~30 萬參數），
+Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、約 69 萬個參數），
 Colab/MPS 幾分鐘跑完。tokenization → 預測下一字 → 自注意力 → Transformer → 訓練（唐詩語料）→
 KV cache → SFT（單位數加法指令）→ DPO。
 - **決策落地**：對齊（7–8）套在自刻的迷你 GPT 上；第 8 課實作走 DPO（RLHF/PPO 只講概念）。
+- **網頁那一格**：02、04、05、06、08 真的在瀏覽器裡算（`src/lib/lab/minigpt.ts` 是 `GPT_SRC` 的 TypeScript 版，和 PyTorch 對過數字；`poet.ts` 是第 05、06 課的小模型，`adder.ts` 是第 08 課的）。07 播放錄好的回答。權重和錄影在 `public/lab/data/`（`poet-*.bin`、`adder.bin`、`sft.json`），由 `notebooks/train_llm_live.py` 產生；重訓之後課文裡的數字要跟著改，`llm.test.ts` 和 `dpo.sim.test.ts`（`npm run test:sim`）會抓到對不上的
 - **實作要點**：共用素材在 `_llm_shared.py`；L6 的 KV-cache 模型 `block_size` 要 ≥ prompt+生成長度
   （位置嵌入用絕對位置，否則 index 越界）；以 greedy 解碼驗證 naive 與 cached 輸出逐字相同。
 
@@ -184,22 +194,22 @@ KV cache → SFT（單位數加法指令）→ DPO。
 自刻的迷你 GPT 太弱、無法 tool calling，故本軌道用「真正能用的模型」。與 owner 拍板的取向：
 **手刻為主（零框架，自寫 ReAct/路由/記憶/RAG）＋ 本地 Qwen 為主（零金鑰）。**
 - **主線模型**：Colab 本地 **Qwen2.5-1.5B-Instruct**（4-bit `bitsandbytes` 跑免費 T4；想更強換 3B）。
-- **選修「接軌真實世界」**（第 8 課 sidebar）：**Gemini 2.5 Flash 免費層**（1,500 req/天、免卡、function
-  calling）或 **Groq**。各自申請 free key、用 secrets/env 帶入，**別寫死**。因一切走 `chat()` 抽象，換模型只改該函式。
+- **選修「接軌真實世界」**（第 8 課 sidebar）：**Gemini**（`google-genai`，舊的 `google-generativeai` 已停止維護）或 **Groq**。
+  額度與型號常變，課文和 notebook 都**不寫數字**，只連額度頁。各自申請 free key、用 secrets/env 帶入，**別寫死**。因一切走 `chat()` 抽象，換模型只改該函式。
 - **8 課課綱**：① 什麼是 agent/載入 Qwen ② tool calling 本質 ③ 手刻 ReAct 迴圈 ④ 多工具與路由
   ⑤ 記憶與摘要 ⑥ RAG agent ⑦ 多代理(planner+executor，reflection 留 sidebar) ⑧ 實戰專案+免費 API。
 - **L06 RAG 決策**：用內嵌台灣常識知識庫(`KB_SRC`，零下載、帶具體數字凸顯幻覺)＋ `sentence-transformers`
   多語 embedding ＋ 手刻 numpy 餘弦檢索。**未用唐詩語料**（詩不適合事實檢索）。
 - **檔案**：內容頁 `src/content/lab/agent/from-scratch/0[1-8]-*.md`；notebook 產生器
   `notebooks/gen_agent_1to4.py`、`gen_agent_5to8.py`＋共用 `notebooks/_agent_shared.py`；
-  預覽 `gen_previews.py` 的 `agent_01`…`agent_08`。軌道註冊在 `src/data/labTracks.ts`、navbar 已加連結。
+  錄音與預覽圖 `notebooks/agent/browser/`。軌道註冊在 `src/data/labTracks.ts`、navbar 已加連結。
 - **上線狀態**：notebook 本機跑不動（CUDA-only），**無輸出提交**留 Colab T4 跑。已 push main（2018d00）、
   線上部署；owner 已在 Colab T4 驗證 01/03/06（最易出包點）皆成功。⚠️ 別從 Colab「儲存回 GitHub」——
   會嵌輸出、覆蓋無輸出版、與 `gen_agent_*.py` 產生 drift 且讓本機 main 落後。
 
 ### 免費資源研究結論（2026-05，已查證）
 - Colab 免費 T4 = **15GB VRAM**；BitsAndBytes 4-bit 砍 ~75% VRAM，Qwen 0.5B–3B 都裝得下；Qwen 在 CJK/中文是開源最強。
-- **Gemini 免費層** 支援 function calling、1,500 req/天、免信用卡、無到期；**Groq 免費層** 1,000 req/天、也支援 function calling。每人各自 key → 額度足夠教學。
+- **Gemini** 與 **Groq** 都有免費層，也都支援 function calling。每天能用幾次常變，以 [AI Studio](https://aistudio.google.com/rate-limit) 和 [Groq](https://console.groq.com/settings/limits) 的額度頁為準。每人各自 key。
 - 故 LLM 軌道走「從零自刻」（非用現成模型）；Agent 軌道用本地 Qwen 或免費 API，皆可行。
 
 ## Road map — 第二階段：補完機器學習地圖（2026-05-30 與 owner 拍板）
@@ -209,7 +219,7 @@ KV cache → SFT（單位數加法指令）→ DPO。
 
 **順序：RL → CV → 資料科學 → Diffusion**（owner 2026-05-30 確認）。
 **進度(2026-05-30):RL / CV / 資料科學 / Diffusion 四條全部 ✅ 上線且 owner Colab 驗證 OK。
-整個 /lab = 8 軌道 × 8 課 = 64 課,AI/ML 弧線完整收尾。第二階段結案。**
+整個 /lab = 8 軌道、10 模組 × 8 課 = 80 課（`ml` 軌道有三個模組）,AI/ML 弧線完整收尾。第二階段結案。**
 - RL 先：補齊 ML 第三支柱，且站上 `ml-training/`（stable-baselines3/gymnasium/GameCore/PyMiniRacer）現成，
   末課能訓練 agent 玩自家遊戲，綜效最大、趁 agent 脈絡尚熱。
 - CV 次：接 `pytorch` 軌道往視覺深挖，預覽圖最好做。
@@ -225,11 +235,12 @@ KV cache → SFT（單位數加法指令）→ DPO。
   CatchEnv（接水果）**——Colab 連 live JS 太脆弱（要 host 編譯後的 GameCore.js）。改用自成一體的小遊戲教
   `gym.Env` 五件套，L08 prose 再講真實版（PyMiniRacer 跑同份 JS + TF.js 匯出）銜接遊戲區。共用素材
   `_rl_shared.py`（`INSTALL_GYM`/`INSTALL_SB3`、`PLOT_SRC` 學習曲線、`CATCH_ENV_SRC`）；產生器
-  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`。
+  `gen_rl_1to4.py`/`gen_rl_5to8.py`；預覽 `gen_previews.py` 的 `rl_01`…`rl_08`，都是真的把 notebook 跑一遍再畫
+  （要裝 gymnasium、stable-baselines3；04 要先跑 `gen_rl_nets.py train`）。
 - **顏色**：軌道用 `primary`（blue，先前未被任何軌道用過）。軌道在 `labTracks.ts`、navbar 已加連結。
 - **提交策略**：notebook 比照 agent 走**無輸出提交**（`build_notebook` 只寫 JSON 不執行，天生無輸出，
   免 clear-output）。CartPole/FrozenLake 純 CPU 也能跑，但裝 gymnasium/SB3 + 訓練在 Colab 最省事，故統一
-  留 Colab 驗證。本機僅產預覽圖（matplotlib 已有，免裝 gymnasium）。
+  留 Colab 驗證。
 - **上線狀態**：**已上線**（feat 7598b2f push main、線上部署）；owner 在 Colab 驗證 **02/03/08** 三課皆成功
   （涵蓋最易出包點：gymnasium 介面、torch 手刻 DQN 訓練迴圈、SB3 安裝 + PPO 訓練），其餘五課同模式視為全軌道可跑。
   ⚠️ 同樣別從 Colab 存回 GitHub。
@@ -261,8 +272,11 @@ display 順序刻意排在 python 之後。資料集用 **seaborn 內建 Titanic
   ⑤ 特徵工程(編碼/衍生/縮放) ⑥ 統計檢定(t 檢定/卡方/p 值/A-B 直覺) ⑦ 分析→sklearn LogisticRegression
   ⑧ 端到端 RandomForest + 一句話結論。
 - **檔案**：素材 `_ds_shared.py`（INSTALL + `LOAD_TITANIC`）;產生器 `gen_ds_1to4.py`/`gen_ds_5to8.py`
-  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`(用真實 Titanic 數字:女 74%/男 19% 等)。
-- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。**待驗證。**
+  (5to8 有 `CLEAN_SRC` 共用清理);預覽 `ds_01`…`ds_08`,每張都從真的資料算,標題寫該堂的結論。
+- **互動格**：八格用同一份 891 人的名單,一個人一個小人形,亮著是活下來。`src/lib/lab/titanic.ts`(名單、相關係數)、
+  `crowd.ts`(走位、亮燈、名牌)。資料、森林的預測與測試答案由 `gen_ds_cells.py` 一次產生,`titanic.test.ts` 逐格對答案。
+- **重複列不刪**：這份名單沒有姓名,116 列「重複」是不同的人(刪了生還率會從 38.4% 變 41.3%),02 與 08 都照這個寫。
+- **最輕的軌道**:pandas/seaborn/sklearn Colab 全內建,純 CPU。仍 **無輸出提交**(seaborn 載資料需連網)。2026-12-24 本機整本跑過。
 
 ### 🎨 Diffusion 生成式影像軌道 — ✅ 已建置（2026-05-30）
 軌道 id `diffusion`、模組 `from-scratch`。**手刻迷你版 + diffusers 實用**並行,
@@ -275,8 +289,8 @@ display 順序刻意排在 python 之後。資料集用 **seaborn 內建 Titanic
   `TRAIN_SRC`、`SHOWGEN_SRC`。**已本機 CPU smoke-test 過**(forward/train step/ddim 形狀都對)。
 - **diffusers**：用 **sd-turbo**(免 gating、單步、T4 順):text2img `num_inference_steps=1,guidance_scale=0.0`;
   img2img 用 `AutoPipelineForImage2Image` + sd-turbo(strength×steps≥1)。CLIP 用 `openai/clip-vit-base-patch32`。
-- **檔案**：產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`;預覽 `diff_01`…`diff_08`(noise patch + mathtext
-  公式;ᾱ/x₀ 純文字會在 Heiti TC 缺字,公式用 mathtext OK、純文字 caption 避開)。
+- **檔案**：產生器 `gen_diffusion_1to4.py`/`gen_diffusion_5to8.py`;預覽圖是 notebook 的真輸出
+  （`notebooks/diffusion/browser/previews.py`，不在 `gen_previews.py`）。
 - 訓練/SD 吃 GPU → **無輸出提交**留 Colab T4。**待驗證。**
 
 ### 其他 backlog

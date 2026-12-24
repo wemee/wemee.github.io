@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEBUT, STOREY, boardY, createBuilding, storeyOf } from './building';
-import { HINTS, between, boardRect, hintRect, noteRect, overlap, plateRect, shoutX, type Rect } from './paint/notes';
+import { HINTS, between, boardRect, freeGap, hintRect, noteRect, overlap, plateRect, shoutX, type Rect } from './paint/notes';
 import { artOf } from './paint/scene';
 
 const B1 = 6;
@@ -49,6 +49,29 @@ describe('牆上的字不會互相蓋到（掃 5000 個門牌）', { timeout: 60
     }
     // 找位置是一格一格試的，差一絲沒關係
     expect(worst).toBeLessThan(1);
+  });
+
+  it('「車剛開走」不會蓋掉跑步機的黃紙條', () => {
+    const [w, h] = [44 * 4 + 24, 44 * 1.2];
+    const first = DEBUT.treadmill - 1;
+    expect(storeyOf(first)).toBe(5);
+    let worst = 0;
+    for (const seed of seeds.slice(0, 600)) {
+      const building = createBuilding(seed);
+      const hint = hintRect(building, 'treadmill');
+      // 一樓的三塊踏板都可能是第一個踩到的
+      for (const row of [first, first + 1, first + 2]) {
+        const board = building.row(row)[0];
+        const y = freeGap(between(row), []);
+        const x = shoutX(building, 0, { x: board.x + board.width / 2, y: board.y }, y, w, h);
+        worst = Math.max(worst, overlap(hint, { x: x - w / 2, y: y - h / 2, w, h }));
+        // 往下挪也只挪一格，不會寫到畫面外
+        expect(y - boardY(row)).toBeLessThan(150);
+      }
+    }
+    expect(worst).toBe(0);
+    // 同一次落地喊兩句，第二句再往下
+    expect(freeGap(between(20), [between(20)])).toBe(between(21));
   });
 
   it('大字避開人', () => {

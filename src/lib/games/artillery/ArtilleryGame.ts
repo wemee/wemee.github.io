@@ -1,645 +1,1051 @@
 /**
- * 《彈道對決》瀏覽器層 — 把 Core 的回合制邏輯接上輸入、動畫與畫面。
+ * 《彈道對決》瀏覽器層 — 把 Core 的回合制邏輯接上鏡頭、時間、聲音與輸入。
  *
- * Core 的 step() 是瞬間完成的（一次 = 一整發），這裡負責把那一發
- * 沿著記錄下來的彈道「播放」出來，播完才把傷害演出來，接著換 AI 出手。
+ * Core 的 step() 是瞬間完成的（一次 = 一整發）。這裡沿著它記下的彈道把那一發「演」出來：
+ * 往上衝得快、最高點慢下來、快落地時再慢一次；先看到火光，隔著山的距離才聽到爆炸。
+ * 畫面在 renderer.ts，這裡只準備它要的 View。
  */
-
-import type { Particle } from '@/lib/games/types';
-import { spawnParticles } from '@/lib/games/GameUtils';
-import { ArtilleryCore } from './ArtilleryCore';
+import { createLoop, type Loop } from '@/lib/kit/loop';
+import { fitCanvas, type FittedCanvas } from '@/lib/kit/canvas';
+import { onDrag } from '@/lib/kit/input';
+import { createParticles, createShake, damp, ease, reducedMotion } from '@/lib/kit/juice';
 import { ArtilleryAgent, type ArtilleryPlan } from '@/lib/ai/agents/ArtilleryAgent';
-import { ArtilleryRenderer, type Explosion, type Floater } from './renderer';
-import { AIM, COMBAT, FIELD, PHYSICS } from './config';
-import { aiSigmaForStage, enemyHpForStage } from './stage';
-import { clamp, lerp } from './random';
-import type { ArtilleryState, ShotOutcome, Side, TurretPose, Vec2 } from './types';
+import type { Mood } from './actors';
+import { ArtilleryCore } from './ArtilleryCore';
+import { createAudio, type Audio } from './audio';
+import { buildBackdrop, type Backdrop } from './backdrop';
+import { AIM, FIELD, PHYSICS, SPEED_OF_SOUND } from './config';
+import { buildField, type Field } from './field';
+import { FOES, type Foe } from './foes';
+import { endingCamera, layoutOf, worldOf, type Layout } from './layout';
+import { LINES, type Cue } from './lines';
+import { apexOf, metres, readShot, shotToward, type Reading } from './plan';
+import { clamp, lerp, smoothstep } from './random';
+import { draw, RED, YELLOW, type Boom, type Box, type Camera, type Fan, type Trace, type View } from './renderer';
+import { SCENES, type Scene } from './scenes';
+import { aiSigmaForStage, enemyHpForStage, planStage, type StagePlan } from './stage';
+import type { ShotOutcome, Side, Vec2 } from './types';
 
-type Phase = 'aiming' | 'flying' | 'impact' | 'enemyAiming' | 'over';
+export type Phase = 'entering' | 'opening' | 'aiming' | 'flying' | 'impact' | 'foeAiming' | 'over';
 
-export interface ArtilleryGameCallbacks {
-    onStateChange?: (state: ArtilleryState, display: { hp: Record<Side, number>; stage: number }) => void;
-    onAimChange?: (aim: { angle: number; power: number }) => void;
-    onPhaseChange?: (phase: Phase) => void;
-    /** 一關結束。cleared 為 true 代表過關，否則整趟結束 */
-    onStageEnd?: (result: { winner: Side | 'draw' | null; cleared: boolean; stage: number }) => void;
+export interface StageEnd {
+    cleared: boolean;
+    stage: number;
+    shots: number;
+    hits: number;
+    next: StagePlan;
 }
 
-/** 彈道播放速度倍率（1 = 真實飛行時間） */
-const PLAYBACK_SPEED = 1.25;
-/** 記錄點的時間間隔換算成每秒播放幾點 */
-const POINTS_PER_SECOND = (1 / (PHYSICS.dt * PHYSICS.recordEvery)) * PLAYBACK_SPEED;
-/** 落地後停留多久再換手 */
-const IMPACT_HOLD = 0.85;
-/** AI 轉動砲管瞄準的時間 */
-const ENEMY_AIM_TIME = 1.1;
-/** 拖曳到滿力所需的距離（實際螢幕像素，所以手機與桌機的手感一致） */
-const MAX_DRAG_CSS_PX = 170;
-/** 小於這個拖曳距離視為「只是點一下」，不當成瞄準 */
-const MIN_DRAG_CSS_PX = 8;
-/** 中彈反應（彈跳＋晃動＋滑到新位置）的長度 */
-const HIT_REACTION = 0.55;
+/** 打過的一發，留在尺和量角扇上 */
+export interface Mark extends Pick<Reading, 'short' | 'blocked' | 'fix'> {
+    angle: number;
+    power: number;
+    rank: number;
+}
+
+export interface GameHooks {
+    /** 換了一座山（含示範）。畫面外的字要跟著換顏色 */
+    onStage?(info: { plan: StagePlan; scene: Scene; foe: Foe; demo: boolean; first: boolean }): void;
+    onHp?(hp: Record<Side, number>, max: Record<Side, number>): void;
+    onAim?(aim: { angle: number; power: number }, marks: Mark[]): void;
+    onPhase?(phase: Phase, demo: boolean): void;
+    /** 打完一發的說明，給提示與報讀用。drift 是被打的那邊移了幾公尺，正的是往右 */
+    onShot?(info: { side: Side; reading: Reading; hit: boolean; drift: number; count: number }): void;
+    /** 打完了：先把結局那張紙寫好，還不要拿出來 */
+    onEnd?(end: StageEnd): void;
+    /** 可以把紙插進來了 */
+    onSheet?(): void;
+    /** 寫好的那張紙，上緣會在哪個高度（CSS px）。鏡頭照這個讓開 */
+    sheetTop?(): number;
+    /** 名牌這些壓在畫面上的紙在哪，對話框和紙條才知道要讓開 */
+    plates?(): Box[];
+}
+
+/** 記錄點一秒幾個 */
+const POINTS_PER_SECOND = 1 / (PHYSICS.dt * PHYSICS.recordEvery);
+/** 第一次來一定是這座山：中間一個圓丘，45 度就過得去 */
+const FIRST_SEED = 42;
+/** 沒人碰的話，多久之後自己示範 */
+const DEMO_WAIT = 4.2;
+/** 示範輪流上場的山。海邊和山谷的砲台站得高，會跟標題打架 */
+const DEMO_STAGES = [1, 2, 3, 5, 6];
+const FOE_AIM_TIME = 1.15;
+/** 拉不到這麼遠（CSS px）放手就當作取消 */
+const CANCEL_PX = 12;
+
+interface Actor {
+    /** 畫面上的位置。Core 開火當下就把震退算完了，要等砲彈落地才演過去 */
+    x: number;
+    fromX: number;
+    toX: number;
+    push: number;
+    hop: number;
+    angle: number;
+    kick: number;
+    wheel: number;
+    hp: number;
+    mood: Mood;
+    moodTime: number;
+    moodFor: number;
+    look: number;
+    stare: number;
+}
+
+interface Flight {
+    outcome: ShotOutcome;
+    cursor: number;
+    apex: number;
+    launch: number;
+    /** 打得到或差一點點：落地前要再慢一次 */
+    close: boolean;
+}
+
+const newActor = (x: number): Actor => ({
+    x, fromX: x, toX: x, push: 1, hop: 0, angle: 45, kick: 0, wheel: 0, hp: 1,
+    mood: 'idle', moodTime: 0, moodFor: Infinity, look: 0, stare: 0,
+});
 
 export class ArtilleryGame {
-    private readonly canvas: HTMLCanvasElement;
-    private readonly renderer: ArtilleryRenderer;
-    private readonly callbacks: ArtilleryGameCallbacks;
+    readonly loop: Loop;
+    readonly audio: Audio = createAudio();
+    private readonly view: FittedCanvas;
+    private readonly hooks: GameHooks;
+    private readonly bits = createParticles(160);
+    private readonly shake = createShake({ max: 16, seconds: 0.7 });
+    private readonly calm = reducedMotion();
+    private readonly offs: (() => void)[] = [];
+
     private core!: ArtilleryCore;
     private agent!: ArtilleryAgent;
-    /** 目前關卡，從 1 開始 */
-    private stage = 1;
+    private plan!: StagePlan;
+    private scene!: Scene;
+    private seed = FIRST_SEED;
+    private backdrop!: Backdrop;
+    private field!: Field;
+    private layout!: Layout;
+    private camera!: Camera;
+    /** 前景黑紙的上緣。結局那張紙比較矮的時候，它要跟著沉下去 */
+    private apron = 0;
+    /** 結局：紙的上緣，和配合它的取景。還沒結束是 null */
+    private ending: { sheet: number; camera: Camera } | null = null;
 
-    private phase: Phase = 'aiming';
-    private aim = { angle: 45, power: 60 };
-    private barrel: Record<Side, number> = { player: 45, enemy: 45 };
-    private displayHp: Record<Side, number> = { player: COMBAT.maxHp, enemy: COMBAT.maxHp };
+    private phase: Phase = 'entering';
+    private demo = true;
+    private time = 0;
+    private phaseTime = 0;
+    private enterTime = 0;
 
-    private particles: Particle[] = [];
-    private explosions: Explosion[] = [];
-    private floaters: Floater[] = [];
-    private shake = 0;
+    private aim = { angle: 45, power: 50 };
+    private actors!: Record<Side, Actor>;
+    private flight: Flight | null = null;
+    private foePlan: ArtilleryPlan | null = null;
+    private traces: Trace[] = [];
+    private marks: Mark[] = [];
+    private history: Trace[] = [];
+    private booms: Boom[] = [];
+    private rings: { x: number; y: number; radius: number }[] = [];
+    private bubble: View['bubble'] = null;
+    private bubbleFor = 0;
+    private plates: Box[] = [];
+    private flash = 0;
+    private nextFlash = 5;
+    private later: { at: number; run: () => void }[] = [];
 
-    private flight: { points: Vec2[]; cursor: number; outcome: ShotOutcome } | null = null;
-    private trail: Vec2[] = [];
-    private impactTimer = 0;
-    private enemyAimTimer = 0;
-    private enemyPlan: ArtilleryPlan | null = null;
-    private enemyAimFrom = 45;
-
+    private drag: { x: number; y: number; pointer: Vec2; before: { angle: number; power: number } } | null = null;
+    private fanShow = 0;
+    /** 手機打開「微調」時，尺會蓋在量角扇的位子上，扇子就收起來 */
+    fanHidden = false;
+    private lastRatchet = 0;
     private preview: Vec2[] = [];
     private previewKey = '';
+    /** 真的由玩家打出去的次數；0 的時候手勢示範會一直在 */
+    private fired = 0;
+    private hits = 0;
+    private lifetime = 0;
+    /** 示範自己拉到哪（0~1） */
+    private demoPull = -1;
+    private demoAim = { angle: 52, power: 60 };
+    private demoShots = 0;
 
-    /** 顯示用的回合數。Core 在開火當下就換手加一了，畫面要等砲彈落地才跟上 */
-    private displayRound = 1;
-
-    /** 中彈反應動畫。Core 已經把砲台移到新位置，這裡負責從舊位置演過去 */
-    private hitReaction: Partial<Record<Side, { fromX: number; elapsed: number; hop: number; shake: number }>> = {};
-
-    private inputLocked = true;
-    /** 拖曳以「按下的那一點」為錨點，不是砲台本身 —— 否則畫面上隨便點一下都會開火 */
-    private drag: { start: Vec2; pointer: Vec2; aimBefore: { angle: number; power: number } } | null = null;
-
-    private rafId = 0;
-    private lastTime = 0;
-    private resizeTimer = 0;
-
-    private readonly onPointerDown = (event: PointerEvent) => this.handlePointerDown(event);
-    private readonly onPointerMove = (event: PointerEvent) => this.handlePointerMove(event);
-    private readonly onPointerUp = () => this.handlePointerUp();
-    private readonly onKeyDown = (event: KeyboardEvent) => this.handleKeyDown(event);
-    private readonly onResize = () => this.handleResize();
-
-    constructor(canvas: HTMLCanvasElement, callbacks: ArtilleryGameCallbacks = {}) {
-        this.canvas = canvas;
-        this.callbacks = callbacks;
-        this.renderer = new ArtilleryRenderer(canvas);
-
-        this.renderer.resize();
-        this.startRun();
-        this.bindEvents();
-        this.lastTime = performance.now();
-        this.rafId = requestAnimationFrame((time) => this.loop(time));
-    }
-
-    /** 從第一關重新開始一趟 */
-    startRun(): void {
-        this.stage = 1;
-        this.startStage();
-    }
-
-    /** 過關，前往下一關 */
-    nextStage(): void {
-        this.stage += 1;
-        this.startStage();
-    }
-
-    /**
-     * 開始目前這一關：換地形、雙方回滿血、玩家先手。
-     * 敵方血量與 AI 誤差都跟著關卡走，所以每關重建 Core 與 Agent。
-     */
-    private startStage(): void {
-        this.core = new ArtilleryCore({
-            width: FIELD.width,
-            height: FIELD.height,
-            enemyMaxHp: enemyHpForStage(this.stage),
+    constructor(box: HTMLElement, hooks: GameHooks = {}) {
+        this.hooks = hooks;
+        this.view = fitCanvas(box, { onResize: () => this.resize() });
+        this.view.canvas.setAttribute('aria-hidden', 'true');
+        this.loop = createLoop({
+            element: this.view.canvas,
+            update: (dt) => this.update(dt),
+            render: (_alpha, frame) => this.render(frame),
         });
-        this.agent = new ArtilleryAgent({ core: this.core, ...aiSigmaForStage(this.stage) });
+        this.offs.push(
+            onDrag(this.view.canvas, {
+                point: this.view.point,
+                start: (p) => this.dragStart(p.x, p.y, p.event),
+                move: (p) => this.dragMove(p.x, p.y, p.event),
+                end: (_p, cancelled) => this.dragEnd(cancelled),
+            })
+        );
+        this.load(1, { demo: true, seed: FIRST_SEED });
+        this.loop.start();
+    }
 
-        this.phase = 'aiming';
-        this.aim = { angle: 45, power: 60 };
-        this.barrel = { player: 45, enemy: 45 };
-        const turrets = this.core.getState().turrets;
-        this.displayHp = { player: turrets.player.hp, enemy: turrets.enemy.hp };
-        this.displayRound = 1;
-        this.particles = [];
-        this.explosions = [];
-        this.floaters = [];
+    // ── 關卡 ─────────────────────────────────────
+
+    get canvas(): HTMLCanvasElement {
+        return this.view.canvas;
+    }
+    get stage(): number {
+        return this.plan.stage;
+    }
+    get isDemo(): boolean {
+        return this.demo;
+    }
+    /** 前景黑紙現在的上緣（CSS px） */
+    get apronTop(): number {
+        return this.apron;
+    }
+    get currentPhase(): Phase {
+        return this.phase;
+    }
+
+    /** 換一座山。keepTraces：同一座山再打一次，上次的線還在，因為答案沒有變 */
+    load(stage: number, { demo = false, seed, keepTraces = false }: { demo?: boolean; seed?: number; keepTraces?: boolean } = {}): void {
+        this.plan = planStage(stage);
+        this.scene = SCENES[this.plan.place];
+        this.seed = seed ?? Math.floor(Math.random() * 0xffffffff);
+        this.demo = demo;
+        this.buildMatch(keepTraces);
+        this.actorsHome();
+        this.rebuild();
+        this.camera = { ...this.layout.rest };
+        this.apron = this.layout.apron;
+        this.enterTime = 0;
+        this.setPhase('entering');
+        this.audio.ambience(this.scene.ambience);
+        for (let i = 0; i < 5; i++) this.audio.shuffle(i * 0.13);
+        this.audio.opening();
+        this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo, first: this.lifetime === 0 });
+        this.measurePlates();
+        this.emitHp();
+        this.emitAim();
+    }
+
+    /** 同一座山再來一次。上次打過的線留在天上：地形和答案都沒有變 */
+    retry(): void {
+        const mine = this.history.slice(-3).map((t, i, all) => ({ ...t, rank: all.length - 1 - i }));
+        const marks = this.marks;
+        this.load(this.plan.stage, { seed: this.seed, keepTraces: true });
+        this.traces = mine;
+        this.marks = marks;
+        this.emitAim();
+    }
+
+    private get foe(): Foe {
+        return FOES[this.plan.foe];
+    }
+
+    private buildMatch(keepTraces: boolean): void {
+        this.core = new ArtilleryCore({ seed: this.seed, terrain: this.plan.place, enemyMaxHp: enemyHpForStage(this.plan.stage) });
+        this.agent = new ArtilleryAgent({ core: this.core, foe: this.foe, ...aiSigmaForStage(this.plan.stage) });
         this.flight = null;
-        this.trail = [];
-        this.shake = 0;
+        this.foePlan = null;
+        this.booms = [];
+        this.rings = [];
+        this.later = [];
+        this.bubble = null;
+        this.drag = null;
+        this.ending = null;
+        this.history = [];
+        this.fired = this.hits = this.demoShots = 0;
+        this.demoPull = -1;
         this.preview = [];
         this.previewKey = '';
-        this.enemyPlan = null;
-        this.drag = null;
-        this.hitReaction = {};
-
-        this.renderer.buildBackground(this.core.getState());
-        this.emitState();
-        this.callbacks.onAimChange?.({ ...this.aim });
-        this.callbacks.onPhaseChange?.(this.phase);
+        this.bits.clear();
+        this.audio.endWhistle();
+        this.audio.hush(1);
+        if (!keepTraces) {
+            this.traces = [];
+            this.marks = [];
+            this.aim = { angle: 45, power: 50 };
+        } else {
+            this.traces = this.traces.filter((t) => t.side === 'player');
+        }
     }
 
-    setAngle(angle: number): void {
-        this.aim.angle = clamp(angle, AIM.minAngle, AIM.maxAngle);
-        this.barrel.player = this.aim.angle;
-        this.callbacks.onAimChange?.({ ...this.aim });
+    private actorsHome(): void {
+        const { player, enemy } = this.core.getState().turrets;
+        this.actors = { player: newActor(player.x), enemy: newActor(enemy.x) };
+        this.actors.player.angle = this.aim.angle;
     }
 
-    setPower(power: number): void {
-        this.aim.power = clamp(power, AIM.minPower, AIM.maxPower);
-        this.callbacks.onAimChange?.({ ...this.aim });
+    /** 背景與戰場的紙：跟畫面大小有關，換關或改大小時重剪 */
+    private rebuild(): void {
+        const { width, height } = this.view;
+        const state = this.core.getState();
+        const res = Math.min(window.devicePixelRatio || 1, 2);
+        this.layout = layoutOf(width, height, state);
+        this.backdrop = buildBackdrop(this.scene, { ...this.layout.backdrop, res }, this.seed);
+        this.field = buildField({
+            scene: this.scene,
+            seed: this.seed,
+            groundAt: (x) => this.core.groundAt(x),
+            seaY: state.seaY,
+            pads: [state.turrets.player.x, state.turrets.enemy.x],
+            detail: this.layout.rest.zoom * res * 1.8,
+            light: worldOf(this.backdrop.light, width, height, this.layout.rest),
+        });
     }
 
-    /** 開火。只有輪到玩家、且沒有砲彈在飛的時候才有效 */
+    private resize(): void {
+        if (!this.core) return;
+        const portrait = this.layout.portrait;
+        this.rebuild();
+        this.measurePlates();
+        this.apron = this.layout.apron;
+        if (this.ending) {
+            this.compose();
+            this.camera = { ...this.ending.camera };
+        } else if (this.phase !== 'flying' || portrait !== this.layout.portrait) this.camera = { ...this.layout.rest };
+        this.loop.step(0);
+    }
+
+    /** 從示範換手成真的。如果正好在第一座山，就地開始，手上這一拉直接算數 */
+    takeOver(): boolean {
+        if (!this.demo) return false;
+        if (this.plan.stage === 1) {
+            this.demo = false;
+            this.buildMatch(false);
+            this.actorsHome();
+            this.camera = { ...this.layout.rest };
+            this.enterTime = 9;
+            this.setPhase('aiming');
+            this.audio.ambience(this.scene.ambience);
+            this.hooks.onStage?.({ plan: this.plan, scene: this.scene, foe: this.foe, demo: false, first: true });
+            this.emitHp();
+            this.emitAim();
+            this.say('enemy', 'hello', 1);
+        } else {
+            this.load(1, { seed: FIRST_SEED });
+        }
+        return true;
+    }
+
+    // ── 輸入 ─────────────────────────────────────
+
+    /** 對手的回合也可以先把下一發調好，只是還不能放 */
+    get canAim(): boolean {
+        return !this.demo && this.phase !== 'over' && this.phase !== 'entering';
+    }
+    get canFire(): boolean {
+        return !this.demo && this.phase === 'aiming';
+    }
+
+    setAim(patch: { angle?: number; power?: number }): void {
+        if (this.demo) this.takeOver();
+        if (!this.canAim) return;
+        this.applyAim({ ...this.aim, ...patch });
+    }
+
+    private applyAim(aim: { angle: number; power: number }): void {
+        this.aim = { angle: clamp(aim.angle, AIM.minAngle, AIM.maxAngle), power: clamp(aim.power, AIM.minPower, AIM.maxPower) };
+        const notch = Math.floor(this.aim.power / 4);
+        if (notch !== this.lastRatchet) this.audio.ratchet(this.aim.power);
+        this.lastRatchet = notch;
+        this.emitAim();
+    }
+
     fire(): void {
-        if (!this.isPlayerTurn() || this.aim.power < 3) return;
-        this.shoot({ angle: this.aim.angle, power: this.aim.power });
+        if (this.demo) this.takeOver();
+        if (!this.canFire || this.aim.power < 3) return;
+        this.fired++;
+        this.lifetime++;
+        this.shoot(this.aim);
     }
 
-    /** 開場說明蓋在畫面上時先鎖住輸入，避免隔著遮罩用鍵盤開火 */
-    setInputLocked(locked: boolean): void {
-        this.inputLocked = locked;
+    private dragStart(x: number, y: number, event: PointerEvent): boolean {
+        // 已經往下捲了就是在看頁面，不是在拉弓
+        if (event.pointerType === 'touch' && window.scrollY > 8) return false;
+        if (this.demo) this.takeOver();
+        if (!this.canAim) return false;
+        event.preventDefault();
+        this.drag = { x, y, pointer: { x, y }, before: { ...this.aim } };
+        return true;
     }
 
-    isPlayerTurn(): boolean {
-        return !this.inputLocked && this.phase === 'aiming' && this.core.getState().turn === 'player';
+    private dragMove(x: number, y: number, event: PointerEvent): void {
+        if (!this.drag) return;
+        this.drag.pointer = { x, y };
+        const [dx, dy] = [this.drag.x - x, y - this.drag.y];
+        const pull = Math.hypot(dx, dy);
+        if (pull < CANCEL_PX) return;
+        if (event.pointerType === 'touch' && -dy > 48 && -dy > Math.abs(dx) * 1.6) {
+            // 整個畫面都是拉弓的地方，往上滑只可能是想看下面的內容
+            this.applyAim(this.drag.before);
+            this.drag = null;
+            window.scrollTo({ top: this.view.height, behavior: this.calm ? 'auto' : 'smooth' });
+            return;
+        }
+        // 往左、往下以外的方向沒有意義，貼到最近的那一邊
+        const angle = clamp((Math.atan2(Math.max(dy, 0), Math.max(dx, 0.001)) * 180) / Math.PI, 0, 90);
+        this.applyAim({ angle, power: (pull / this.layout.fan.radius) * 100 });
     }
 
-    /**
-     * 瞄準值可不可以改。刻意跟「能不能開火」分開：
-     * 對手回合時仍然可以先把下一發的角度力道調好，但開火還是要等輪到自己。
-     */
-    canAdjustAim(): boolean {
-        return !this.inputLocked && !this.core.getState().over;
+    private dragEnd(cancelled: boolean): void {
+        const drag = this.drag;
+        this.drag = null;
+        if (!drag) return;
+        const pull = Math.hypot(drag.pointer.x - drag.x, drag.pointer.y - drag.y);
+        if (cancelled || pull < CANCEL_PX) {
+            this.applyAim(drag.before);
+            return;
+        }
+        if (this.canFire) this.fire();
     }
 
-    destroy(): void {
-        cancelAnimationFrame(this.rafId);
-        window.clearTimeout(this.resizeTimer);
-        this.canvas.removeEventListener('pointerdown', this.onPointerDown);
-        window.removeEventListener('pointermove', this.onPointerMove);
-        window.removeEventListener('pointerup', this.onPointerUp);
-        window.removeEventListener('pointercancel', this.onPointerUp);
-        window.removeEventListener('keydown', this.onKeyDown);
-        window.removeEventListener('resize', this.onResize);
-    }
+    // ── 回合 ─────────────────────────────────────
 
-    // === 回合流程 ===
+    private setPhase(phase: Phase): void {
+        this.phase = phase;
+        this.phaseTime = 0;
+        this.hooks.onPhase?.(phase, this.demo);
+    }
 
     private shoot(action: ArtilleryPlan): void {
-        const result = this.core.step(action);
-        const outcome = result.observation.lastShot;
-        if (!outcome) return;
+        const outcome = this.core.step(action).observation.lastShot;
+        if (outcome) this.launch(outcome);
+    }
 
-        this.barrel[outcome.shooter] = outcome.angle;
-        this.flight = { points: outcome.points, cursor: 0, outcome };
-        this.trail = [];
-        this.drag = null;
+    private launch(outcome: ShotOutcome): void {
+        const { shooter, points } = outcome;
+        const actor = this.actors[shooter];
+        actor.angle = outcome.angle;
+        actor.kick = 1;
+        const foe: Side = shooter === 'player' ? 'enemy' : 'player';
+        const target = outcome.knockback[foe].from;
+        const top = apexOf(points);
+        const rise = points.length > 1 ? (points[0].y - points[1].y) * POINTS_PER_SECOND : 1;
+        this.flight = {
+            outcome,
+            cursor: 0,
+            apex: points.indexOf(top),
+            launch: Math.max(Math.abs(rise), 240),
+            close: !!outcome.impact && Math.abs(outcome.impact.x - target.x) < 150,
+        };
+        const muzzle = points[0];
+        const facing = this.core.facingOf(shooter);
+        this.bits.burst({
+            x: muzzle.x, y: muzzle.y, count: 12, angle: facing > 0 ? -outcome.angle * (Math.PI / 180) : Math.PI + outcome.angle * (Math.PI / 180),
+            spread: 0.7, speed: [60, 240], life: [0.25, 0.6], size: [2, 4.5], spin: [-9, 9], drag: 3, color: [YELLOW, RED, '#fff4d6'],
+        });
+        if (shooter === 'player') {
+            this.marks = [{ angle: outcome.angle, power: outcome.power, short: '', blocked: false, fix: null, rank: 0 }, ...this.marks.map((m) => ({ ...m, rank: m.rank + 1 }))].slice(0, 4);
+            this.emitAim();
+            this.audio.fire(true);
+            this.shake.hit(0.34);
+        } else {
+            // 先看到對面的火光，聲音晚一點才到
+            const distance = Math.abs(muzzle.x - this.actors.player.x);
+            this.rings.push({ x: muzzle.x, y: muzzle.y, radius: 0 });
+            this.after(distance / SPEED_OF_SOUND, () => this.audio.fire(false));
+        }
+        this.bubble = null;
         this.setPhase('flying');
     }
 
-    private onFlightEnd(outcome: ShotOutcome): void {
-        if (outcome.impact) {
-            this.explosions.push({
-                x: outcome.impact.x,
-                y: outcome.impact.y,
-                age: 0,
-                duration: 0.55,
-                radius: COMBAT.blastRadius * 0.75,
-            });
-            spawnParticles(this.particles, outcome.impact.x, outcome.impact.y, '#cb4b16', 22);
-            spawnParticles(this.particles, outcome.impact.x, outcome.impact.y, '#b58900', 14);
-        }
-
-        // 打得越重，畫面震得越兇；打偏也還是有基本的落地震動
-        const heaviest = Math.max(outcome.damage.player, outcome.damage.enemy);
-        this.shake = outcome.impact ? 6 + heaviest * 0.25 : 0;
-
-        const state = this.core.getState();
-        for (const side of ['player', 'enemy'] as Side[]) {
-            const damage = outcome.damage[side];
-            if (damage <= 0) continue;
-            const turret = state.turrets[side];
-
-            this.hitReaction[side] = {
-                fromX: outcome.knockback[side].from.x,
-                elapsed: 0,
-                hop: 6 + damage * 0.32,
-                shake: 2 + damage * 0.11,
-            };
-
-            // 被炸飛的碎片用陣營色，看得出是誰挨打
-            spawnParticles(this.particles, turret.x, turret.y - 12, side === 'player' ? '#268bd2' : '#cb4b16', 12);
-
-            this.floaters.push({
-                x: turret.x,
-                y: turret.y - 54,
-                text: `-${damage}`,
-                color: side === 'player' ? '#dc322f' : '#859900',
-                age: 0,
-                duration: 1.1,
-            });
-        }
-
+    private land(flight: Flight): void {
+        const { outcome } = flight;
+        const { shooter, impact, damage } = outcome;
+        const foe: Side = shooter === 'player' ? 'enemy' : 'player';
         this.flight = null;
-        this.displayRound = this.core.getState().round;
-        this.impactTimer = IMPACT_HOLD;
+        this.audio.endWhistle();
+        this.audio.hush(1);
+        this.measurePlates();
+
+        const { trace, reading } = this.stitch(outcome);
+        if (shooter === 'player') {
+            this.marks = this.marks.map((m, i) => (i === 0 ? { ...m, short: reading.short, blocked: reading.blocked, fix: reading.fix } : m));
+            this.audio.pin();
+        }
+
+        const hurt = damage[foe] > 0;
+        const direct = outcome.hitTurret === foe;
+        if (impact) {
+            const { seaY } = this.core.getState();
+            const wet = seaY !== null && impact.y >= seaY - 1 && !outcome.hitTurret;
+            const size = direct ? 78 : hurt ? 64 : 52;
+            this.booms.push({ x: impact.x, y: impact.y, age: 0, size, seed: Math.floor(Math.random() * 1e6), wet });
+            this.bits.burst({
+                x: impact.x, y: impact.y - 4, count: this.calm ? 8 : direct ? 34 : 18, angle: -Math.PI / 2, spread: 2.5, speed: [90, 420], life: [0.7, 1.9],
+                size: [2, 6], spin: [-10, 10], gravity: 430, drag: 1.3,
+                color: wet ? ['#cfe8f2', '#ffffff', this.scene.carve] : [this.scene.ink, this.scene.ink, RED, YELLOW, this.scene.carve],
+            });
+            if (hurt || direct) this.loop.freeze(direct ? 110 : 60);
+            // 聲音從落點走到你耳朵，要一段時間
+            const distance = Math.abs(impact.x - this.actors.player.x);
+            this.rings.push({ x: impact.x, y: impact.y, radius: 0 });
+            this.after(distance / SPEED_OF_SOUND, () => {
+                if (wet) this.audio.splash(distance);
+                else this.audio.boom(distance, direct ? 1 : 0.6);
+                this.shake.hit(clamp(1 - distance / 800, 0.16, 1) * (direct ? 1 : 0.8));
+                if (distance > 300) this.after(0.1, () => this.audio.flutter());
+            });
+        }
+
+        for (const side of ['player', 'enemy'] as Side[]) {
+            if (damage[side] <= 0) continue;
+            const actor = this.actors[side];
+            actor.fromX = outcome.knockback[side].from.x;
+            actor.toX = outcome.knockback[side].to.x;
+            actor.push = 0;
+            actor.hop = 6 + damage[side] * 0.34;
+            this.mood(side, 'hurt', 1.1);
+            this.audio.tear();
+            const cloth = side === 'player' ? YELLOW : RED;
+            this.bits.burst({ x: actor.x, y: this.core.groundAt(actor.x) - 62, count: 9, speed: [30, 130], life: [0.9, 2], size: [3, 6], spin: [-6, 6], gravity: 130, drag: 1.6, color: cloth });
+        }
+        if (shooter === 'enemy' && hurt) {
+            // 你比較想知道的是自己被推去哪，不是牠差了幾公尺
+            const { from, to } = outcome.knockback.player;
+            const slid = metres(to.x - from.x);
+            trace.label = `傷 ${damage.player}${slid ? `，你往${to.x < from.x ? '後' : '前'}滑 ${slid} 公尺` : ''}`;
+        }
+
+        if (shooter === 'player') {
+            if (hurt) this.hits++;
+            this.after(0.35, () => {
+                if (this.phase === 'over') return;
+                if (hurt) {
+                    this.mood('player', 'happy', 1.1);
+                    if (direct) this.audio.bark();
+                } else {
+                    this.mood('enemy', 'happy', 1.3);
+                    if (Math.random() < 0.75) this.say('enemy', 'youMiss');
+                }
+            });
+            if (hurt && !this.core.getState().over) this.after(0.7, () => Math.random() < 0.7 && this.say('enemy', 'hurt'));
+        } else if (!this.core.getState().over) {
+            this.after(0.4, () => {
+                if (hurt) this.mood('enemy', 'happy', 1);
+                if (Math.random() < 0.6) this.say('enemy', hurt ? 'hit' : 'miss');
+            });
+        }
+
+        this.emitHp();
+        if (!this.demo) {
+            this.hooks.onShot?.({
+                side: shooter, reading, hit: hurt, count: this.lifetime,
+                drift: Math.sign(outcome.knockback[foe].to.x - outcome.knockback[foe].from.x) * metres(outcome.knockback[foe].to.x - outcome.knockback[foe].from.x),
+            });
+        }
+        this.emitAim();
         this.setPhase('impact');
-        this.emitState();
+        this.missed = shooter === 'player' && !hurt;
+    }
+
+    /** 把打完的一發縫到天上，舊的往後退一格 */
+    private stitch(outcome: ShotOutcome): { trace: Trace; reading: Reading } {
+        const { shooter, impact, points } = outcome;
+        const targetX = outcome.knockback[shooter === 'player' ? 'enemy' : 'player'].from.x;
+        const reading = readShot(this.core, outcome);
+        const { label, blocked, fix } = reading;
+        const thin = points.filter((_, i) => i % 3 === 0 || i === points.length - 1);
+        const trace: Trace = { side: shooter, points: thin, apex: apexOf(points), impact, targetX, floor: this.core.groundAt(impact?.x ?? targetX), label, fix: blocked ? fix : null, blocked, rank: 0 };
+        this.traces = this.traces.filter((t) => t.side !== shooter || t.rank < 2.5).map((t) =>
+            // 舊的那幾發，「要怎麼改」已經過時了，只留發生過什麼
+            (t.side === shooter ? { ...t, rank: Math.round(t.rank) + 1, label: t.blocked ? '撞山' : t.label, fix: null } : t));
+        this.traces.push(trace);
+        if (shooter === 'player') this.history.push(trace);
+        return { trace, reading };
+    }
+
+    private measurePlates(): void {
+        this.plates = this.hooks.plates?.() ?? [];
+    }
+
+    private missed = false;
+
+    /** 落地之後停多久再換手：你的要等爆炸聲傳回來，牠的可以快一點 */
+    private holdTime(): number {
+        return this.traces.at(-1)?.side === 'player' ? 1.75 : 1.15;
     }
 
     private afterImpact(): void {
         const state = this.core.getState();
-
-        if (state.over) {
-            this.setPhase('over');
-            this.callbacks.onStageEnd?.({
-                winner: state.winner,
-                cleared: state.winner === 'player',
-                stage: this.stage,
-            });
-            return;
-        }
-
-        if (state.turn === 'enemy') {
-            this.startEnemyTurn();
-        } else {
-            this.setPhase('aiming');
-        }
+        // 有人被震退了，兩邊都要還在畫面裡
+        this.layout.rest = layoutOf(this.view.width, this.view.height, state).rest;
+        if (this.demo) return this.demoNext(state.over);
+        if (state.over) return this.finish(state.winner === 'player');
+        if (state.turn === 'enemy') this.foeTurn();
+        else this.setPhase('aiming');
     }
 
-    private startEnemyTurn(): void {
-        this.setPhase('enemyAiming');
-        this.enemyAimFrom = this.barrel.enemy;
-        this.enemyAimTimer = ENEMY_AIM_TIME;
-        this.enemyPlan = null;
-
-        // 讓瞄準動畫先跑起來，再做搜尋；搜尋本身是同步的重運算
+    private foeTurn(): void {
+        this.setPhase('foeAiming');
+        this.mood('enemy', 'aim', FOE_AIM_TIME + 0.3);
+        if (Math.random() < 0.65) this.say('enemy', 'aim');
+        this.foePlan = null;
         void this.agent
             .predict(this.core.getState())
-            .then((result) => {
-                this.enemyPlan = result.action;
-            })
-            // 搜尋失敗也要有東西可打，否則回合會卡在「AI 瞄準中」
-            .catch(() => {
-                this.enemyPlan = { angle: 45, power: 60 };
-            });
+            .then(({ action }) => (this.foePlan = action))
+            // 找不到解也要有東西打，不然回合會卡住
+            .catch(() => (this.foePlan = { angle: 50, power: 60 }));
     }
 
-    private setPhase(phase: Phase): void {
-        this.phase = phase;
-        this.callbacks.onPhaseChange?.(phase);
+    private finish(cleared: boolean): void {
+        this.setPhase('over');
+        this.hooks.onEnd?.({ cleared, stage: this.plan.stage, shots: this.fired, hits: this.hits, next: planStage(this.plan.stage + 1) });
+        this.after(cleared ? 1.5 : 1.3, () => this.hooks.onSheet?.());
+        this.mood(cleared ? 'enemy' : 'player', 'down', Infinity);
+        this.mood(cleared ? 'player' : 'enemy', 'happy', Infinity);
+        if (cleared) {
+            for (const trace of this.traces) if (trace.rank > 0.5) trace.label = '';
+            this.say('enemy', 'bye');
+            this.audio.won();
+            this.after(0.5, () => this.audio.bark(3));
+        } else {
+            this.audio.lost();
+            this.after(0.8, () => this.audio.whine());
+            // 把這一場打過的每一條線都攤開來看
+            this.traces = this.history.map((t, i) => ({ ...t, rank: i === this.history.length - 1 ? 0 : 1, label: i === this.history.length - 1 ? t.label : '' }));
+        }
+        this.measurePlates();
+        this.compose();
     }
 
-    private emitState(): void {
-        this.callbacks.onStateChange?.(this.viewState(), { hp: { ...this.displayHp }, stage: this.stage });
+    /** 結局的取景：贏了推近看牠投降，輸了退到看得見每一條線。紙多高是量的，所以寫什麼都不會蓋到人和字 */
+    private compose(): void {
+        const { width, height } = this.view;
+        const { rest, closest, portrait } = this.layout;
+        const { player, enemy } = this.actors;
+        const close = this.core.getState().winner === 'player' && !this.calm;
+        const last = this.traces.at(-1);
+        const sheet = this.hooks.sheetTop?.() ?? height;
+        this.ending = {
+            sheet,
+            camera: endingCamera({
+                width,
+                height,
+                sheet,
+                plates: this.plates,
+                wish: close ? { x: enemy.x - (portrait ? 0 : 60), zoom: closest } : rest,
+                actors: (close ? [enemy] : [player, enemy]).map(({ x }) => ({ x, y: this.core.groundAt(x) })),
+                landing: last?.impact && last.label ? { x: last.impact.x, y: last.floor } : null,
+            }),
+        };
     }
 
-    /** 給畫面看的狀態：回合數用顯示值，避免砲彈還在飛就先跳號 */
-    private viewState(): ArtilleryState {
-        return { ...this.core.getState(), round: this.displayRound };
+    // ── 示範：沒人碰的時候自己打 ──────────────────
+
+    /** 對面先開一砲，故意飛過你頭上 */
+    private openingShot(): void {
+        const me = this.actors.player.x;
+        this.demoScripted('enemy', me - 125);
+        this.say('enemy', 'hello', 0.4);
     }
 
-    // === 主迴圈 ===
+    private demoScripted(side: Side, x: number): void {
+        const { angle, power } = shotToward(this.core, side, x);
+        if (side === 'player') {
+            this.demoAim = { angle, power };
+            this.demoPull = 0;
+            return;
+        }
+        // 只演給你看，不進 Core：示範的砲彈不會扣血
+        const shot = this.core.simulate('enemy', angle, power);
+        const { player, enemy } = this.core.getState().turrets;
+        const still = (t: { x: number; y: number }) => ({ from: { x: t.x, y: t.y }, to: { x: t.x, y: t.y } });
+        this.launch({ ...shot, hitTurret: null, shooter: 'enemy', angle, power, damage: { player: 0, enemy: 0 }, knockback: { player: still(player), enemy: still(enemy) } });
+    }
 
-    private loop(time: number): void {
-        const dt = Math.min((time - this.lastTime) / 1000, 0.05);
-        this.lastTime = time;
+    private demoNext(over: boolean): void {
+        if (over) {
+            this.setPhase('over');
+            this.mood('enemy', 'down', Infinity);
+            this.say('enemy', 'bye');
+            this.after(2.6, () => this.load(DEMO_STAGES[(DEMO_STAGES.indexOf(this.plan.stage) + 1) % DEMO_STAGES.length], { demo: true }));
+            return;
+        }
+        // 示範不讓對手回擊：讓 Core 換回玩家
+        if (this.core.getState().turn === 'enemy') this.core.step({ angle: 62, power: 100 });
+        this.setPhase('aiming');
+    }
 
-        this.update(dt);
-        this.render(time);
+    private updateDemo(dt: number): void {
+        if (this.phase !== 'aiming') return;
+        if (this.demoPull < 0) {
+            if (this.phaseTime < (this.demoShots === 0 ? DEMO_WAIT : 0.9)) return;
+            const target = this.actors.enemy.x;
+            this.demoScripted('player', this.demoShots === 0 ? target - 84 : target);
+            return;
+        }
+        this.demoPull += dt / 1.25;
+        const t = ease.inOutCubic(clamp(this.demoPull, 0, 1));
+        this.applyAim({ angle: lerp(38, this.demoAim.angle, t), power: this.demoAim.power * t });
+        if (this.demoPull > 1.25) {
+            this.demoPull = -1;
+            this.demoShots++;
+            this.shoot(this.demoAim);
+        }
+    }
 
-        this.rafId = requestAnimationFrame((next) => this.loop(next));
+    // ── 每一步 ───────────────────────────────────
+
+    private after(delay: number, run: () => void): void {
+        this.later.push({ at: this.time + delay, run });
     }
 
     private update(dt: number): void {
-        this.updateFlight(dt);
-        this.updateEnemyAim(dt);
-        this.updateEffects(dt);
-        this.updateHpBars(dt);
+        this.time += dt;
+        this.phaseTime += dt;
+        this.enterTime += dt;
+        this.audio.update(dt);
 
-        if (this.phase === 'impact') {
-            this.impactTimer -= dt;
-            if (this.impactTimer <= 0) this.afterImpact();
+        const due = this.later.filter((job) => job.at <= this.time);
+        if (due.length) {
+            this.later = this.later.filter((job) => job.at > this.time);
+            for (const job of due) job.run();
         }
+
+        switch (this.phase) {
+            case 'entering':
+                if (this.enterTime > (this.calm ? 0.2 : 1.35)) {
+                    if (this.demo && this.plan.stage === 1) {
+                        this.setPhase('opening');
+                    } else {
+                        this.setPhase('aiming');
+                        if (!this.demo) this.say('enemy', 'hello', 0.2);
+                    }
+                }
+                break;
+            case 'opening':
+                if (this.phaseTime > 0.15) this.openingShot();
+                break;
+            case 'flying':
+                this.updateFlight(dt);
+                break;
+            case 'impact':
+                if (this.phaseTime > this.holdTime()) this.afterImpact();
+                break;
+            case 'foeAiming':
+                if (this.foePlan) {
+                    this.actors.enemy.angle = damp(this.actors.enemy.angle, this.foePlan.angle, 5, dt);
+                    if (this.phaseTime > FOE_AIM_TIME) this.shoot(this.foePlan);
+                }
+                break;
+        }
+        if (this.demo) this.updateDemo(dt);
+
+        this.updateActors(dt);
+        this.updateCamera(dt);
+        this.bits.update(dt);
+        for (const boom of this.booms) boom.age += dt;
+        this.booms = this.booms.filter((b) => b.age < 2.4);
+        for (const ring of this.rings) ring.radius += SPEED_OF_SOUND * dt;
+        this.rings = this.rings.filter((r) => r.radius < 950);
+        if (this.bubble && (this.bubble.age += dt) > this.bubbleFor) this.bubble = null;
+        for (const trace of this.traces) {
+            if (trace.side === 'enemy' && trace.rank < 1 && this.phase === 'aiming') trace.rank = Math.min(1, trace.rank + dt * 0.8);
+        }
+        this.updateWeather(dt);
+
+        // 手機的下半部本來就是量角扇的位子，一直攤著；桌機要拉的時候才展開
+        const wantFan = this.fanHidden ? 0 : this.drag || this.demoPull >= 0 ? 1 : this.layout.portrait && this.phase !== 'over' ? (this.phase === 'aiming' || this.phase === 'opening' ? 1 : 0.55) : 0;
+        this.fanShow = damp(this.fanShow, wantFan, this.drag ? 22 : 9, dt);
+        this.updatePreview();
     }
 
     private updateFlight(dt: number): void {
-        if (!this.flight) return;
+        const flight = this.flight;
+        if (!flight) return;
+        const { points, shooter, impact } = flight.outcome;
+        const last = points.length - 1;
+        const i = Math.min(Math.floor(flight.cursor), last - 1);
+        const vy = i >= 0 && last > 0 ? (points[i + 1].y - points[i].y) * POINTS_PER_SECOND : 0;
+        const lift = clamp(-vy / flight.launch, -1.6, 1);
 
-        this.flight.cursor += dt * POINTS_PER_SECOND;
-        const index = Math.floor(this.flight.cursor);
+        // 往上衝得快，最高點慢下來——那是你知道結果的時候
+        const mine = shooter === 'player';
+        const slowest = mine ? 0.3 : 0.62;
+        const long = Math.sqrt(Math.max(1, last / POINTS_PER_SECOND / 1.6));
+        let rate = lerp(slowest, 1.35, smoothstep(clamp(Math.abs(lift) / 0.6, 0, 1))) * long;
+        const left = (last - flight.cursor) / POINTS_PER_SECOND;
+        if (flight.close && impact && left < 0.13) rate = Math.min(rate, 0.3);
+        flight.cursor += dt * rate * POINTS_PER_SECOND;
 
-        if (index >= this.flight.points.length - 1) {
-            const outcome = this.flight.outcome;
-            this.onFlightEnd(outcome);
-            return;
-        }
-
-        const point = this.flight.points[index];
-        this.trail.push({ ...point });
-        if (this.trail.length > 14) this.trail.shift();
+        const pan = clamp((points[Math.max(0, i)].x / FIELD.width) * 1.2 - 0.6, -0.7, 0.7);
+        this.audio.whistle(lift, pan);
+        this.audio.hush(clamp(Math.abs(lift) * 1.5 - 0.1, 0.04, 1));
+        if (flight.cursor >= last) this.land(flight);
     }
 
-    private updateEnemyAim(dt: number): void {
-        if (this.phase !== 'enemyAiming') return;
-
-        this.enemyAimTimer -= dt;
-
-        if (this.enemyPlan) {
-            const progress = clamp(1 - this.enemyAimTimer / ENEMY_AIM_TIME, 0, 1);
-            this.barrel.enemy = this.enemyAimFrom + (this.enemyPlan.angle - this.enemyAimFrom) * progress;
-        }
-
-        // 等瞄準動畫跑完、而且 AI 也算完解，才真的開火
-        if (this.enemyAimTimer <= 0 && this.enemyPlan) {
-            const plan = this.enemyPlan;
-            this.enemyPlan = null;
-            this.shoot(plan);
-        }
+    private shellAt(flight: Flight): Vec2 {
+        const { points } = flight.outcome;
+        const i = clamp(Math.floor(flight.cursor), 0, points.length - 1);
+        const [a, b] = [points[i], points[Math.min(i + 1, points.length - 1)]];
+        const t = flight.cursor - i;
+        return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) };
     }
 
-    private updateEffects(dt: number): void {
-        const scale = dt * 60;
-
-        this.particles = this.particles.filter((particle) => {
-            particle.x += particle.vx * scale;
-            particle.y += particle.vy * scale;
-            particle.vy += 0.22 * scale;
-            particle.life -= 0.022 * scale;
-            return particle.life > 0;
-        });
-
-        this.explosions = this.explosions.filter((explosion) => {
-            explosion.age += dt;
-            return explosion.age < explosion.duration;
-        });
-
-        this.floaters = this.floaters.filter((floater) => {
-            floater.age += dt;
-            return floater.age < floater.duration;
-        });
-
-        this.shake = Math.max(0, this.shake - dt * 26);
-
+    private updateActors(dt: number): void {
+        const shell = this.flight ? this.shellAt(this.flight) : null;
         for (const side of ['player', 'enemy'] as Side[]) {
-            const reaction = this.hitReaction[side];
-            if (!reaction) continue;
-            reaction.elapsed += dt;
-            if (reaction.elapsed >= HIT_REACTION) delete this.hitReaction[side];
-        }
-    }
-
-    /**
-     * Core 的 step() 在開火當下就把傷害結算掉了，但畫面上砲彈還在飛。
-     * 血條要等落地才開始扣，否則等於在砲彈命中前就先劇透結果。
-     */
-    /**
-     * 砲台的呈現姿態。中彈後 Core 已經把座標改到震退後的位置，
-     * 這裡負責從舊位置演過去：滑行 + 彈跳 + 衰減的晃動，落腳處貼合地形斜度。
-     */
-    private poseOf(side: Side, state: ArtilleryState): TurretPose {
-        const turret = state.turrets[side];
-        const reaction = this.hitReaction[side];
-
-        // 砲彈還在飛的時候 Core 早就把震退結算完了，但畫面上還沒打到。
-        // 這段期間必須維持開火前的位置，否則一按發射砲台就瞬移。
-        let x = this.flight ? this.flight.outcome.knockback[side].from.x : turret.x;
-        let lift = 0;
-
-        if (reaction) {
-            const progress = clamp(reaction.elapsed / HIT_REACTION, 0, 1);
-            const settle = 1 - Math.pow(1 - progress, 3);
-
-            x = lerp(reaction.fromX, turret.x, settle);
-            x += Math.sin(progress * Math.PI * 14) * reaction.shake * (1 - progress);
-            lift = Math.sin(progress * Math.PI) * reaction.hop;
-        }
-
-        const groundY = this.core.groundAt(x);
-        return { x, y: groundY - lift, tilt: this.tiltAt(x), groundY };
-    }
-
-    /** 用左右兩側的地表高度差算出車體該傾斜多少 */
-    private tiltAt(x: number): number {
-        const span = 13;
-        const slope = this.core.groundAt(x + span) - this.core.groundAt(x - span);
-        return clamp(Math.atan2(slope, span * 2), -0.5, 0.5);
-    }
-
-    private updateHpBars(dt: number): void {
-        if (this.phase === 'flying') return;
-
-        const state = this.core.getState();
-        const rate = Math.min(1, dt * 8);
-        let changed = false;
-
-        for (const side of ['player', 'enemy'] as Side[]) {
-            const target = state.turrets[side].hp;
-            const current = this.displayHp[side];
-            if (Math.abs(target - current) < 0.4) {
-                if (current !== target) {
-                    this.displayHp[side] = target;
-                    changed = true;
-                }
-                continue;
+            const a = this.actors[side];
+            a.moodTime += dt;
+            if (a.moodTime > a.moodFor) this.mood(side, 'idle', Infinity);
+            a.kick = Math.max(0, a.kick - dt * 3.2);
+            if (a.push < 1) {
+                a.push = Math.min(1, a.push + dt / 0.6);
+                const x = lerp(a.fromX, a.toX, ease.outCubic(a.push));
+                a.wheel += (x - a.x) / 11;
+                a.x = x;
             }
-            this.displayHp[side] = current + (target - current) * rate;
-            changed = true;
+            const hp = this.core.getState().turrets[side];
+            // Core 在開火那一刻就扣血了，布要等砲彈落地才撕
+            const known = this.flight ? a.hp : hp.hp / hp.maxHp;
+            a.hp = damp(a.hp, known, 9, dt);
+            if (Math.abs(a.hp - known) < 0.004) a.hp = known;
+
+            const facing = this.core.facingOf(side);
+            const y = this.core.groundAt(a.x) - 30;
+            const look = shell ? Math.atan2(shell.y - y, Math.abs(shell.x - a.x) * (Math.sign(shell.x - a.x) === facing ? 1 : 0.4) + 30) : 0;
+            a.look = damp(a.look, clamp(look, -1.2, 0.4), 8, dt);
+        }
+        const me = this.actors.player;
+        me.angle = damp(me.angle, this.flight?.outcome.shooter === 'player' ? this.flight.outcome.angle : this.aim.angle, 26, dt);
+        // 打偏了，狗會轉過來看你
+        const staring = (this.missed && !this.flight && (this.phase === 'foeAiming' || (this.phase === 'impact' && this.phaseTime > 0.95))) || (this.phase === 'over' && me.mood === 'down');
+        if (staring && me.stare < 0.05 && this.phase !== 'over') this.audio.whine();
+        me.stare = damp(me.stare, staring ? 1 : 0, 14, dt);
+        if (!staring && this.phase === 'aiming') this.missed = false;
+    }
+
+    private updateCamera(dt: number): void {
+        const { rest, portrait, closest } = this.layout;
+        const { width, height } = this.view;
+        let goal: Camera = rest;
+        let rate = 3.4;
+
+        // 結局的紙邊是鋸齒的，前景的黑紙要沉到最深的那個缺口底下，不然會露出兩條邊
+        this.apron = damp(this.apron, Math.max(this.layout.apron, this.ending ? this.ending.sheet + 44 : 0), 5, dt);
+
+        if (this.ending) {
+            goal = this.ending.camera;
+            rate = 2.8;
+        } else if (this.demo) {
+            // 示範的時候畫面就是海報：山不能動到蓋住標題
+            if (this.flight) goal = { ...rest, x: rest.x + (this.shellAt(this.flight).x - rest.x) * 0.06, zoom: rest.zoom * (portrait ? 1 : 1.05) };
+        } else if (this.calm) {
+            // 減少動態：鏡頭不跟，只有丟得比天還高時往上讓一點
+        } else if (this.flight) {
+            const { outcome, cursor, apex } = this.flight;
+            const shell = this.shellAt(this.flight);
+            const foe: Side = outcome.shooter === 'player' ? 'enemy' : 'player';
+            const target = { x: outcome.knockback[foe].from.x, y: outcome.knockback[foe].from.y - 20 };
+            // 過了最高點，鏡頭就把「砲彈」和「目標」一起放進來：這時候你已經看得出來了
+            const w = smoothstep(clamp((cursor / Math.max(1, apex) - 0.55) / 0.5, 0, 1));
+            const [dx, dy] = [Math.abs(shell.x - target.x), Math.abs(shell.y - target.y)];
+            const both = Math.min((width * (portrait ? 0.62 : 0.5)) / Math.max(dx, 1), (height * 0.42) / Math.max(dy, 1), closest);
+            const follow = rest.zoom * (portrait ? 1.75 : 1.28);
+            goal = {
+                x: lerp(shell.x + this.core.facingOf(outcome.shooter) * 40, (shell.x + target.x) / 2, w),
+                y: lerp(shell.y + 40, (shell.y + target.y) / 2, w),
+                zoom: lerp(follow, Math.max(both, rest.zoom), w),
+            };
+            rate = 4.6;
+        } else if (this.phase === 'impact' && this.phaseTime < (this.traces.at(-1)?.side === 'player' ? 1.15 : 0.8)) {
+            const last = this.traces.at(-1);
+            if (last?.impact) {
+                const x = Math.abs(last.targetX - last.impact.x) < 380 ? (last.targetX + last.impact.x) / 2 : last.impact.x;
+                const span = Math.abs(last.targetX - last.impact.x) + 210;
+                goal = { x, y: last.impact.y - (portrait ? 0 : 40), zoom: Math.min(closest, Math.max(rest.zoom, width / span)) };
+                rate = 5;
+            }
         }
 
-        if (changed) this.emitState();
+        // 手機把戰場擺在畫面上半部，鏡頭跟彈時也一樣。示範不行：山一升上來就蓋住標題
+        const lowered = portrait && goal !== rest && !this.demo && !this.ending ? { ...goal, y: goal.y + (height * 0.12) / goal.zoom } : goal;
+        const halfW = width / 2 / lowered.zoom;
+        const x = clamp(lowered.x, -440 + halfW, FIELD.width + 440 - halfW);
+        const floor = rest.y + height / 2 / rest.zoom;
+        const y = this.ending ? goal.y : Math.min(lowered.y, floor + 150 - height / 2 / lowered.zoom);
+        this.camera.x = damp(this.camera.x, halfW > 900 ? rest.x : x, rate, dt);
+        this.camera.y = damp(this.camera.y, y, rate, dt);
+        this.camera.zoom = damp(this.camera.zoom, lowered.zoom, rate * 0.8, dt);
     }
 
-    private render(time: number): void {
-        const state = this.viewState();
-        this.updatePreview(state);
-
-        this.renderer.render({
-            state,
-            pose: {
-                player: this.poseOf('player', state),
-                enemy: this.poseOf('enemy', state),
-            },
-            stage: this.stage,
-            displayHp: this.displayHp,
-            barrel: this.barrel,
-            power: this.aim.power,
-            preview: this.preview,
-            projectile: this.flight
-                ? { pos: this.flight.points[Math.min(Math.floor(this.flight.cursor), this.flight.points.length - 1)], trail: this.trail }
-                : null,
-            explosions: this.explosions,
-            particles: this.particles,
-            floaters: this.floaters,
-            drag: this.drag ? { start: this.drag.start, pointer: this.drag.pointer } : null,
-            shake: this.shake,
-            status: this.statusText(state),
-            time,
-        });
+    private updateWeather(dt: number): void {
+        this.flash = Math.max(0, this.flash - dt * 3.4);
+        if (this.scene.weather !== 'rain' || this.time < this.nextFlash) return;
+        this.nextFlash = this.time + 5 + Math.random() * 7;
+        if (this.calm) return;
+        this.flash = 1;
+        this.after(0.12, () => (this.flash = Math.max(this.flash, 0.7)));
+        this.after(0.9 + Math.random(), () => this.audio.thunder());
     }
 
-    private statusText(state: ArtilleryState): string {
-        if (state.over) return '';
-        if (this.phase === 'enemyAiming') return 'AI 瞄準中…';
-        if (this.phase === 'flying') return '';
-        if (this.phase === 'impact') return '';
-        return '你的回合';
-    }
-
-    /**
-     * 彈道預覽：只畫前段。用的是跟真正開火同一支 simulate，
-     * 所以預覽的線一定貼合實際彈道，只是被截斷。
-     */
-    private updatePreview(state: ArtilleryState): void {
-        // 砲彈在飛、或砲台正在演中彈位移時，Core 的座標跟畫面上的位置還沒對齊，
-        // 這時畫預覽線會從錯的地方射出來
-        if (!this.canAdjustAim() || this.flight || this.hitReaction.player) {
+    /** 只畫開頭一小段。用的是跟開火同一支 simulate，所以貼得準，剩下的要靠你記得上一發 */
+    private updatePreview(): void {
+        const show = (this.phase === 'aiming' && (this.drag || !this.demo || this.demoPull >= 0)) || (this.phase === 'foeAiming' && this.drag);
+        if (!show || this.actors.player.push < 1) {
             this.preview = [];
             this.previewKey = '';
             return;
         }
-
-        const key = `${this.aim.angle.toFixed(1)}:${this.aim.power.toFixed(1)}`;
+        const key = `${this.aim.angle.toFixed(1)}:${this.aim.power.toFixed(1)}:${this.actors.player.x.toFixed(0)}`;
         if (key === this.previewKey) return;
         this.previewKey = key;
-
-        const shot = this.core.simulate('player', this.aim.angle, this.aim.power);
-        const visible = Math.ceil(shot.points.length * 0.35);
-        const sampled: Vec2[] = [];
-        for (let i = 0; i < visible && sampled.length < 26; i += 4) {
-            sampled.push(shot.points[i]);
-        }
-        this.preview = sampled;
+        const { points } = this.core.simulate('player', this.aim.angle, this.aim.power);
+        const reach = Math.min(points.length * 0.24, 46);
+        this.preview = points.filter((_, i) => i > 1 && i < reach && i % 3 === 0);
     }
 
-    // === 輸入 ===
-
-    private bindEvents(): void {
-        this.canvas.addEventListener('pointerdown', this.onPointerDown);
-        window.addEventListener('pointermove', this.onPointerMove);
-        window.addEventListener('pointerup', this.onPointerUp);
-        window.addEventListener('pointercancel', this.onPointerUp);
-        window.addEventListener('keydown', this.onKeyDown);
-        window.addEventListener('resize', this.onResize);
+    private mood(side: Side, mood: Mood, seconds: number): void {
+        const a = this.actors[side];
+        if (a.mood === 'down' && mood !== 'idle') return;
+        a.mood = mood;
+        a.moodTime = 0;
+        a.moodFor = seconds;
     }
 
-    private toLogical(event: PointerEvent): Vec2 {
-        const rect = this.canvas.getBoundingClientRect();
-        return {
-            x: (event.clientX - rect.left) * (FIELD.width / rect.width),
-            y: (event.clientY - rect.top) * (FIELD.height / rect.height),
+    private say(side: Side, cue: Cue, delay = 0): void {
+        const lines = LINES[this.plan.foe][cue];
+        const text = lines[Math.floor(Math.random() * lines.length)];
+        const speak = () => {
+            this.bubble = { side, text, age: 0 };
+            this.measurePlates();
+            this.bubbleFor = cue === 'bye' ? 5 : 1.3 + text.length * 0.09;
+            this.audio.talk(this.plan.foe, text);
         };
+        delay ? this.after(delay, speak) : speak();
     }
 
-    private handlePointerDown(event: PointerEvent): void {
-        if (!this.canAdjustAim()) return;
-        event.preventDefault();
-        const start = this.toLogical(event);
-        this.drag = { start, pointer: start, aimBefore: { ...this.aim } };
+    private emitHp(): void {
+        const { player, enemy } = this.core.getState().turrets;
+        this.hooks.onHp?.({ player: player.hp, enemy: enemy.hp }, { player: player.maxHp, enemy: enemy.maxHp });
     }
 
-    private handlePointerMove(event: PointerEvent): void {
-        if (!this.drag) return;
-        event.preventDefault();
-        this.drag.pointer = this.toLogical(event);
-        this.updateAimFromDrag();
+    private emitAim(): void {
+        this.hooks.onAim?.({ ...this.aim }, this.marks);
     }
 
-    private handlePointerUp(): void {
-        if (!this.drag) return;
-        const { start, pointer, aimBefore } = this.drag;
-        this.drag = null;
+    // ── 畫面 ─────────────────────────────────────
 
-        // 沒拉開就放手＝單純點一下畫面，還原瞄準值且不開火。
-        // 用實際拖曳距離判斷，不能只看力道 —— 完全沒移動時力道還是上一次的值。
-        const dragCssPx = Math.hypot(pointer.x - start.x, pointer.y - start.y) / this.logicalPerCssPixel();
-        if (dragCssPx < MIN_DRAG_CSS_PX || this.aim.power < 3) {
-            this.setAngle(aimBefore.angle);
-            this.setPower(aimBefore.power);
-            return;
+    private render(frame: number): void {
+        this.shake.update(frame);
+        const { width, height } = this.view;
+        const { rest, fan } = this.layout;
+        const n = this.scene.sheets.length;
+        const enter = (i: number) => (this.calm ? 1 : ease.outCubic(clamp((this.enterTime - i * 0.13) / 0.62, 0, 1)));
+        const shell = this.flight ? this.shellAt(this.flight) : null;
+        const flight = this.flight;
+
+        const pose = (side: Side) => {
+            const a = this.actors[side];
+            const groundY = this.core.groundAt(a.x);
+            const wobble = a.push < 1 ? Math.sin(a.push * 40) * (1 - a.push) * 2.4 : 0;
+            const slope = Math.atan2(this.core.groundAt(a.x + 13) - this.core.groundAt(a.x - 13), 26);
+            const pulling = side === 'player' && (this.drag || this.demoPull >= 0) && this.phase !== 'flying';
+            return {
+                x: a.x + wobble,
+                groundY,
+                lift: a.push < 1 ? Math.sin(a.push * Math.PI) * a.hop : 0,
+                tilt: clamp(slope, -0.5, 0.5) + (a.mood === 'down' ? (side === 'player' ? -0.16 : 0.16) : 0),
+                angle: a.angle - (a.mood === 'down' ? 38 : 0),
+                stretch: (pulling ? this.aim.power / 100 : 0) + a.kick * 1.3,
+                wheel: a.wheel,
+                hp: a.hp,
+                mood: a.mood,
+                moodTime: a.moodTime,
+                look: a.look,
+                stare: a.stare,
+            };
+        };
+
+        const live = this.drag ?? (this.demoPull >= 0 ? { x: fan.x, y: fan.y, pointer: fan } : null);
+        const docked = this.layout.portrait;
+        const fanView: Fan = {
+            docked,
+            x: docked ? fan.x : (live?.x ?? fan.x),
+            y: docked ? fan.y : (live?.y ?? fan.y),
+            pointer: live ? live.pointer : null,
+            radius: fan.radius,
+            angle: this.aim.angle,
+            power: this.aim.power,
+            marks: this.marks.map((m) => ({ angle: m.angle, power: m.power, label: m.short, rank: m.rank, fix: m.fix })),
+            show: this.fanShow,
+        };
+        const teach = !this.fanHidden && this.phase === 'aiming' && this.lifetime === 0 && !this.drag && this.demoPull < 0;
+
+        const ribbon: Vec2[] = [];
+        if (flight && shell) {
+            for (let i = Math.max(0, Math.floor(flight.cursor) - 30); i <= flight.cursor; i++) ribbon.push(flight.outcome.points[i]);
+            ribbon.push(shell);
         }
-        this.fire();
+        const bits: View['bits'] = [];
+        this.bits.each((p, t) => bits.push({ x: p.x, y: p.y, size: p.size, rotation: p.rotation, color: p.color, t }));
+
+        draw(this.view.ctx, {
+            width,
+            height,
+            apron: this.apron,
+            sheet: this.ending?.sheet ?? null,
+            camera: this.camera,
+            rest,
+            shake: this.shake,
+            time: this.time,
+            backdrop: this.backdrop,
+            field: this.field,
+            enter: (i) => (i > n ? 1 : enter(i)),
+            foe: this.plan.foe,
+            actors: { player: pose('player'), enemy: pose('enemy') },
+            traces: this.traces,
+            shell: shell && flight ? {
+                ...shell,
+                side: flight.outcome.shooter,
+                ribbon,
+                slow: flight.outcome.shooter === 'player' ? clamp(1 - Math.abs(flight.cursor - flight.apex) / 26, 0, 1) : 0,
+            } : null,
+            preview: this.preview,
+            booms: this.booms,
+            rings: this.rings,
+            bits,
+            bubble: this.bubble,
+            plates: this.plates,
+            fan: fanView,
+            ghost: teach ? (this.phaseTime % 2.6) / 2.6 : null,
+            flash: this.flash,
+        });
     }
 
-    private logicalPerCssPixel(): number {
-        return FIELD.width / (this.canvas.clientWidth || FIELD.width);
-    }
+    // ── 驗收用 ───────────────────────────────────
 
-    /**
-     * 拉弓式瞄準：往反方向拉，拉越遠力道越大，放開往反方向射出去。
-     * 玩家朝右打，所以要往左下方拉。
-     */
-    private updateAimFromDrag(): void {
-        if (!this.drag) return;
-        const { start, pointer } = this.drag;
-
-        const dx = start.x - pointer.x;
-        const dy = start.y - pointer.y;
-        const distance = Math.hypot(dx, dy);
-
-        this.setAngle((Math.atan2(-dy, dx) * 180) / Math.PI);
-        this.setPower((distance / (MAX_DRAG_CSS_PX * this.logicalPerCssPixel())) * AIM.maxPower);
-    }
-
-    private handleKeyDown(event: KeyboardEvent): void {
-        const target = event.target as HTMLElement | null;
-        if (target && ['TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
-        if (target instanceof HTMLInputElement && target.type !== 'range') return;
-        if (!this.canAdjustAim()) return;
-
-        // 滑桿被點過之後會保有焦點。方向鍵讓給滑桿自己處理（否則會同時動到兩個值），
-        // 但空白鍵滑桿不吃，發射必須照常可用
-        const onSlider = target instanceof HTMLInputElement;
-        const stepSize = event.shiftKey ? 5 : 1;
-
-        switch (event.key) {
-            case 'ArrowUp':
-                if (onSlider) return;
-                event.preventDefault();
-                this.setAngle(this.aim.angle + stepSize);
-                break;
-            case 'ArrowDown':
-                if (onSlider) return;
-                event.preventDefault();
-                this.setAngle(this.aim.angle - stepSize);
-                break;
-            case 'ArrowRight':
-                if (onSlider) return;
-                event.preventDefault();
-                this.setPower(this.aim.power + stepSize);
-                break;
-            case 'ArrowLeft':
-                if (onSlider) return;
-                event.preventDefault();
-                this.setPower(this.aim.power - stepSize);
-                break;
-            case ' ':
-                event.preventDefault();
-                if (!event.repeat) this.fire();
-                break;
-            case 'Enter':
-                event.preventDefault();
-                this.fire();
-                break;
+    /** 直接打完這一關。輸的那邊每一發都差 miss 個單位，跟真的打輸一樣有線、有標籤 */
+    settle(winner: Side, miss = 120): void {
+        if (this.demo) this.takeOver();
+        let guard = 0;
+        while (!this.core.getState().over && guard++ < 60) {
+            const side = this.core.getState().turn;
+            const target = this.core.centerOf(side === 'player' ? 'enemy' : 'player').x;
+            const shot = shotToward(this.core, side, side === winner ? target : target - miss * this.core.facingOf(side));
+            const outcome = this.core.step(shot).observation.lastShot;
+            if (!outcome) continue;
+            this.stitch(outcome);
+            if (side === 'player') {
+                this.fired++;
+                if (outcome.damage.enemy > 0) this.hits++;
+            }
         }
+        for (const side of ['player', 'enemy'] as Side[]) this.actors[side].x = this.core.getState().turrets[side].x;
+        this.layout.rest = layoutOf(this.view.width, this.view.height, this.core.getState()).rest;
+        this.flight = null;
+        this.emitHp();
+        this.finish(this.core.getState().winner === 'player');
     }
 
-    private handleResize(): void {
-        window.clearTimeout(this.resizeTimer);
-        this.resizeTimer = window.setTimeout(() => {
-            this.renderer.resize();
-            this.renderer.buildBackground(this.core.getState());
-        }, 150);
+    destroy(): void {
+        this.audio.endWhistle();
+        this.audio.ambience(null);
+        this.offs.forEach((off) => off());
+        this.loop.destroy();
+        this.view.destroy();
     }
 }

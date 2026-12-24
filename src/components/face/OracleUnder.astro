@@ -291,6 +291,8 @@ const DIALS = [
     .dial { grid-template-columns: 3.1em 1fr; column-gap: 8px; font-size: 15px; }
     .lit { width: 760px; height: 760px; }
   }
+  /* 窄的時候「3 次」和「平均 14 次」會黏成一串，留平均就好 */
+  @media (max-width: 480px) { .scale :global(span:first-child) { display: none; } }
   /* 橫著拿的手機：臉和拉桿並排，臉縮到放得進畫面，跟著捲 */
   @media (min-width: 761px) and (max-height: 640px) {
     .mask { position: sticky; top: 6svh; align-self: start; }

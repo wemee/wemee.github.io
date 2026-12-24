@@ -17,7 +17,7 @@ const { post, prev, next } = Astro.props;
 
 const works = post.data.related.map(workByPath).filter((w): w is Work => !!w);
 const imageOf = (w: Work) => (existsSync(path.join(process.cwd(), `public/works/${w.id}.webp`)) ? `/works/${w.id}.webp` : undefined);
-/** 三篇 Phaser 文章都連到同樣兩件作品，兩塊要演不同的塗鴉 */
+/** 兩篇 Phaser 文章都連到同樣兩件作品，兩塊要演不同的塗鴉 */
 const STAGE: Record<string, string> = { collision: 'phaser-physics-gotcha', 'phaser-demo': 'phaser-tech-selection' };
 const VERB = { play: '去玩', learn: '去動手', use: '打開來用', read: '去看' };
 

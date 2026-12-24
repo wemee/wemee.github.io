@@ -1,6 +1,6 @@
 ---
 title: "子圖與版面：subplots 與 GridSpec"
-description: "一張 Figure 裝多個 Axes。用 subplots 切規則網格、sharex/sharey 共用軸、GridSpec 做不等大小版面，並用 constrained_layout 自動排好間距。"
+description: "2 列 3 欄的格子，一張圖想佔幾格都可以，寫法跟切陣列一樣：gs[1, 1:] 就是第 1 列、從第 1 欄到底。拖一拖，看中括號裡的字怎麼變。"
 track: python
 module: matplotlib
 order: 4
@@ -10,38 +10,35 @@ difficulty: 進階
 tags: [matplotlib, subplots, gridspec, layout]
 ---
 
-回到第 01 課的心智模型——**一張 Figure 可以裝很多個 Axes**。這課把多個 Axes 排得整齊好看。
+## 中括號裡寫什麼
 
-## 這堂課你會學到
+`gs = fig.add_gridspec(2, 3)` 只是在紙上打格子，還沒有畫任何東西。`fig.add_subplot(gs[列, 欄])` 才是真的放一個框進去，中括號裡先列後欄，從 0 數起。
 
-- `plt.subplots(列, 欄)` 切出規則的子圖網格
-- `sharex` / `sharey` 共用座標軸
-- `GridSpec` 做**不等大小**的版面
-- `constrained_layout` 自動排間距，告別重疊
+| 寫法 | 佔到哪裡 |
+| --- | --- |
+| `gs[1, 0]` | 第 1 列、第 0 欄，一格 |
+| `gs[0, :]` | 第 0 列整列 |
+| `gs[1, 1:]` | 第 1 列，從第 1 欄到底 |
+| `gs[:, 0]` | 第 0 欄，從上到下 |
+| `gs[0, 0:2]` | 第 0 列的第 0、1 欄。尾巴的 2 不算進去 |
 
-## 規則網格
+兩張圖疊到同一格，matplotlib 不會攔你，後畫的會蓋住先畫的。
 
-```python
-fig, axes = plt.subplots(2, 2, constrained_layout=True)
-for ax in axes.flat:        # .flat 把 2D 陣列攤平，方便逐格處理
-    ax.plot(...)
-```
-
-`axes` 是一個陣列，`axes[列][欄]` 取出每一格；`fig.suptitle()` 設整張圖的大標題。
-
-## 不等大小：GridSpec
-
-當你要「上面一張寬圖、下面兩張小圖」這種版面，規則網格不夠用，改用 GridSpec：
+## 每格一樣大，就不用 GridSpec
 
 ```python
-gs = fig.add_gridspec(2, 2)
-ax_top = fig.add_subplot(gs[0, :])   # 第 0 列、跨所有欄 → 一張寬圖
-ax_bl  = fig.add_subplot(gs[1, 0])   # 第 1 列左
-ax_br  = fig.add_subplot(gs[1, 1])   # 第 1 列右
+fig, axes = plt.subplots(2, 2, sharey=True, constrained_layout=True)
+for ax in axes.flat:      # 攤成一排，一格一格處理
+    ax.plot(x, y)
+fig.suptitle("Four panels")   # 整張紙的大標題
 ```
 
-`gs[0, :]` 的 `:` 代表「整列所有欄」。儀表板式的版面就是這樣拼出來的。
+`sharex`、`sharey` 讓所有格子用同一把尺。要比高低的時候一定要開，不然每格自己縮放，看起來一樣高的線，數字可能差十倍。
 
-> 💡 養成加 `constrained_layout=True` 的習慣——它會自動調整子圖間距，省掉標題與軸標籤互相重疊的麻煩。
->
-> 👉 進 Colab 動手拼一個「左大圖 + 右側上下兩小圖」的儀表板版面。
+## constrained_layout
+
+把上面的 `True` 點成 `False`，標題就壓到上一排的刻度。matplotlib 預設只照比例留白，不管字有多大。`constrained_layout=True` 會先量每個標題和刻度要多少空間，再決定框要退多少。切兩格以上就開著。
+
+舊一點的範例會寫 `fig.tight_layout()`，做的是類似的事，但只在呼叫的那一刻算一次，之後再加東西就要再叫一次。
+
+notebook 先畫 2×2 的規則網格，再畫三格共用 y 軸，最後用 GridSpec 排出一寬兩窄。
