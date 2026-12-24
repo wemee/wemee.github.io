@@ -33,6 +33,8 @@ let dirty = false;
 /** 示範還在演：碰一下就收掉 */
 let demo: Generator<number, void> | null = null;
 let demoWait = 0;
+/** 黑板上是擺給不要動畫的人看的那個 4 */
+let posed = false;
 let time = 0;
 /** 停筆多久了 */
 let rest = 0;
@@ -66,12 +68,14 @@ let stand: Stand;
 let slate: Rect;
 let ratio = 1;
 let frameTop = 18;
+let plain = 'sans-serif';
 const actors = fitCanvas($<HTMLCanvasElement>('.actors'), { onResize: () => { layout(); loop.step(0); } });
 const chalkCtx = $<HTMLCanvasElement>('.chalk').getContext('2d')!;
 const sightCanvas = $<HTMLCanvasElement>('.sight canvas');
 
 function layout() {
   ratio = Math.min(devicePixelRatio || 1, 2);
+  plain = getComputedStyle(root).fontFamily;
   const origin = root.getBoundingClientRect();
   const rect = (el: Element): Rect => {
     const r = el.getBoundingClientRect();
@@ -216,6 +220,7 @@ function judge() {
   const wrong = !pen && !!odds && enough() && lead !== target;
   claimEl.hidden = !wrong;
   if (pen) return;
+  $('.odds').textContent = odds && enough() ? `${say.shout(odds)}${say.percent(odds[lead])}` : '';
   if (!net) note(absent, absent === say.LINES.broken);
   else if (!sight) note(count(book) === 10 ? say.LINES.all : say.LINES.empty);
   else if (!enough()) note(say.LINES.small);
@@ -280,7 +285,7 @@ function clearAll(rub: boolean) {
   }
   strokes = [];
   photo = null;
-  arrived = false;
+  posed = arrived = false;
   sight = null;
   odds = null;
   lead = -1;
@@ -312,9 +317,12 @@ function undo() {
 }
 
 /* ---- 換手與騙到 ---- */
-function takeOver() {
+/** from：從哪裡下筆。不要動畫的人看到的是寫好的 4，照著提示補就留著它，不然就換一面乾淨的 */
+function takeOver(from?: [number, number]) {
   if (shock) endShock();
-  if (!demo) return;
+  const patch = posed && from && beg && [0, 1].some((i) => Math.hypot(beg!.stroke[i * 2] - from[0], beg!.stroke[i * 2 + 1] - from[1]) < 36);
+  if (patch) posed = false;
+  if (!demo && !posed) return;
   demo = null;
   tip.shown = tip.down = false;
   $('.yours').hidden = true;
@@ -508,6 +516,7 @@ function* show(): Generator<number, void> {
 }
 /** 不要動畫的人：直接看到寫好的結果 */
 function still() {
+  posed = true;
   strokes = handwriting(HAND.four, 180, 50, 50);
   rewrite();
   rethink();
@@ -636,7 +645,7 @@ function paintActors() {
   }
   // 木框上刻著每個數字的把握
   const size = clamp(stand.slot * 0.12, 10, 15);
-  ctx.font = `800 ${size}px ${getComputedStyle(root).fontFamily}`;
+  ctx.font = `800 ${size}px ${plain}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#1c1a2b';
@@ -739,10 +748,10 @@ slateEl.addEventListener('pointerdown', (e) => {
   if (pen || e.button > 0) return;
   e.preventDefault();
   slateEl.setPointerCapture(e.pointerId);
-  takeOver();
+  const [x, y] = toUnits(e);
+  takeOver([x, y]);
   finishRub();
   $('.yours').hidden = true;
-  const [x, y] = toUnits(e);
   pen = { id: e.pointerId, stroke: [x, y] };
   tip = { x, y, shown: e.pointerType !== 'touch', down: true, keyboard: false };
   begin(pen.stroke);
@@ -787,7 +796,8 @@ slateEl.addEventListener('keydown', (e) => {
   const way = ARROWS[e.key];
   if (!way && e.key !== ' ') return;
   e.preventDefault();
-  takeOver();
+  if (!way) takeOver([tip.x, tip.y]);
+  else if (demo || shock) takeOver();
   finishRub();
   tip.shown = tip.keyboard = true;
   if (way) {

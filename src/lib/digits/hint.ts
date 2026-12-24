@@ -94,16 +94,17 @@ export function* suggest(net: Net, board: Ctx, scratch: Ctx, small: Ctx, to: num
     if (!best || hint.sure + (hint.flips ? 1 : 0) > best.sure + (best.flips ? 1 : 0)) best = hint;
     yield;
   }
-  // 補得越少越好笑：頭尾各切一段試試，還騙得到就用短的
+  // 補得越少越好笑，但它要一樣理直氣壯：頭尾各切一段試試，還喊得一樣大聲就用短的（98% 以上是「一定是」）
+  const floor = Math.min(best?.sure ?? 0, 0.98);
   for (let again = best?.flips ?? false; again; ) {
     again = false;
     const [ax, ay, bx, by] = best!.stroke;
     if (Math.hypot(bx - ax, by - ay) < 24) break;
     const at = (t: number) => [ax + (bx - ax) * t, ay + (by - ay) * t];
-    for (const stroke of [[...at(0), ...at(0.65)], [...at(0.35), ...at(1)]]) {
+    for (const stroke of [[...at(0), ...at(0.7)], [...at(0.3), ...at(1)]]) {
       const hint = attempt(stroke);
       yield;
-      if (!hint.flips || hint.to !== best!.to || hint.sure < 0.85) continue;
+      if (!hint.flips || hint.to !== best!.to || hint.sure < floor) continue;
       best = hint;
       again = true;
       break;
