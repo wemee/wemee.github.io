@@ -178,10 +178,11 @@ LLM 與 Agent 因為夠大、性質不同，**各自獨立成軌道**。每模�
   CNN/MNIST → 正則化 → GPU → 遷移學習（CIFAR-10）→ 部署（save/load + ONNX/TF.js 概念）。
 
 ### `llm` 軌道（從零打造迷你 GPT，再對齊它）— ✅ 已上線
-Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、~30 萬參數），
+Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、約 69 萬個參數），
 Colab/MPS 幾分鐘跑完。tokenization → 預測下一字 → 自注意力 → Transformer → 訓練（唐詩語料）→
 KV cache → SFT（單位數加法指令）→ DPO。
 - **決策落地**：對齊（7–8）套在自刻的迷你 GPT 上；第 8 課實作走 DPO（RLHF/PPO 只講概念）。
+- **網頁那一格**：02、04、05、06、08 真的在瀏覽器裡算（`src/lib/lab/minigpt.ts` 是 `GPT_SRC` 的 TypeScript 版，和 PyTorch 對過數字；`poet.ts` 是第 05、06 課的小模型，`adder.ts` 是第 08 課的）。07 播放錄好的回答。權重和錄影在 `public/lab/data/`（`poet-*.bin`、`adder.bin`、`sft.json`），由 `notebooks/train_llm_live.py` 產生；重訓之後課文裡的數字要跟著改，`llm.test.ts` 和 `dpo.sim.test.ts`（`npm run test:sim`）會抓到對不上的
 - **實作要點**：共用素材在 `_llm_shared.py`；L6 的 KV-cache 模型 `block_size` 要 ≥ prompt+生成長度
   （位置嵌入用絕對位置，否則 index 越界）；以 greedy 解碼驗證 naive 與 cached 輸出逐字相同。
 

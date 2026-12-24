@@ -890,24 +890,38 @@ def llm_03_attention() -> None:
 
 
 def llm_04_transformer() -> None:
-    from matplotlib.patches import FancyArrowPatch, Rectangle
+    from matplotlib.patches import Circle, FancyArrowPatch, Rectangle
 
-    rows = [("Input embeddings", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Multi-Head Self-Attention", "tab:red"),
-            ("⊕  residual", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Feed-Forward (MLP)", "tab:green"),
-            ("⊕  residual", "tab:gray"),
-            ("→ next-token logits", "tab:blue")]
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    for i, (label, color) in enumerate(rows):
-        y = len(rows) - 1 - i
-        ax.add_patch(Rectangle((0, y), 6, 0.62, color=color, alpha=0.75))
-        ax.text(3, y + 0.31, label, ha="center", va="center", fontsize=13, color="white", fontweight="bold")
-        if i < len(rows) - 1:
-            ax.add_patch(FancyArrowPatch((3, y), (3, y - 0.38), arrowstyle="-|>", mutation_scale=14, color="black"))
-    ax.set_xlim(-0.5, 6.5); ax.set_ylim(-0.5, len(rows)); ax.axis("off")
+    mid = 3.0
+
+    def arrow(points, **style):
+        for (x0, y0), (x1, y1) in zip(points[:-2], points[1:-1]):
+            ax.plot([x0, x1], [y0, y1], color="black", lw=1.8, solid_capstyle="round")
+        ax.add_patch(FancyArrowPatch(points[-2], points[-1], arrowstyle="-|>", mutation_scale=16, color="black", lw=1.8, shrinkA=0, shrinkB=0, **style))
+
+    def box(y, label, color, h=0.62):
+        ax.add_patch(Rectangle((mid - 1.9, y - h / 2), 3.8, h, color=color))
+        ax.text(mid, y, label, ha="center", va="center", fontsize=14, color="white", fontweight="bold")
+
+    def plus(y):
+        ax.add_patch(Circle((mid, y), 0.2, fc="white", ec="black", lw=1.8, zorder=3))
+        ax.text(mid, y - 0.015, "+", ha="center", va="center", fontsize=17, fontweight="bold", zorder=4)
+
+    # 由下往上：x → LN → 注意力 → + → LN → 前饋 → +；兩條繞過去的線就是殘差連接
+    ax.text(mid, 0.15, "x", ha="center", va="center", fontsize=20, fontweight="bold")
+    for base, name, color in [(0.45, "Multi-Head Self-Attention", "tab:red"), (3.45, "Feed-Forward (MLP)", "tab:green")]:
+        arrow([(mid, base), (mid, base + 0.55)])
+        box(base + 0.86, "LayerNorm", "tab:cyan")
+        arrow([(mid, base + 1.17), (mid, base + 1.5)])
+        box(base + 1.81, name, color)
+        arrow([(mid, base + 2.12), (mid, base + 2.45)])
+        plus(base + 2.65)
+        arrow([(mid, base + 0.2), (mid + 2.6, base + 0.2), (mid + 2.6, base + 2.65), (mid + 0.2, base + 2.65)])
+        ax.plot([mid, mid], [base + 2.85, base + 3.0], color="black", lw=1.8)
+        ax.text(mid + 2.75, base + 1.45, "residual:\nx + …", ha="left", va="center", fontsize=14)
+    arrow([(mid, 6.4), (mid, 6.8)])
+    ax.set_xlim(-0.6, 8.0); ax.set_ylim(-0.1, 6.9); ax.axis("off")
     ax.set_title("A Transformer block", fontsize=19, fontweight="bold")
     save(fig, "04-transformer", OUT_DIR_LLM)
 
@@ -941,15 +955,18 @@ def llm_05_train() -> None:
 
 def llm_06_kvcache() -> None:
     n = np.arange(1, 201)
-    naive = np.cumsum(n) / np.cumsum(n)[-1]          # 累積成本 ~ O(n²)
-    cached = np.cumsum(np.ones_like(n)) / n[-1]      # ~ O(n)
+    naive = np.cumsum(n)          # 每寫一個字都從頭重讀：1 + 2 + … + n
+    cached = n                    # 每次只讀新的那一個
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(n, naive, lw=2.4, label="naive  ~ O(n²)", color="tab:red")
-    ax.plot(n, cached, lw=2.4, label="with KV cache  ~ O(n)", color="tab:green")
     ax.fill_between(n, cached, naive, alpha=0.12, color="tab:red")
-    ax.set_xlabel("tokens generated"); ax.set_ylabel("cumulative compute (relative)")
-    ax.legend(fontsize=13)
-    ax.set_title("KV cache turns O(n²) generation into O(n)", fontsize=17, fontweight="bold")
+    ax.plot(n, naive, lw=2.6, color="tab:red")
+    ax.plot(n, cached, lw=2.6, color="tab:green")
+    ax.annotate("no cache: 20,100", (200, naive[-1]), xytext=(-34, -2), textcoords="offset points", ha="right", va="top", fontsize=15, color="tab:red", fontweight="bold")
+    ax.annotate("KV cache: 200", (200, 200), xytext=(-12, 10), textcoords="offset points", ha="right", va="bottom", fontsize=15, color="tab:green", fontweight="bold")
+    ax.set_xlabel("tokens generated"); ax.set_ylabel("tokens the model had to read")
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+    ax.set_xlim(0, 204); ax.set_ylim(0, 21000)
+    ax.set_title("Writing 200 tokens, one at a time", fontsize=17, fontweight="bold")
     save(fig, "06-kv-cache", OUT_DIR_LLM)
 
 
@@ -960,63 +977,56 @@ def llm_07_sft() -> None:
     ax.text(0.5, 0.9, "SFT：從胡謅到聽懂指令", ha="center", fontsize=20, fontweight="bold", transform=ax.transAxes)
     ax.text(0.5, 0.72, "提示　問：3加4等於 答：", ha="center", fontsize=16, transform=ax.transAxes)
     ax.text(0.06, 0.45, "Base 模型（只會接字）", fontsize=15, color="tab:red", fontweight="bold", transform=ax.transAxes)
-    ax.text(0.06, 0.33, "→  盡，唯見長江…（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
+    ax.text(0.06, 0.33, "→  天際流。（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
     ax.text(0.06, 0.16, "SFT 之後（照指令回答）", fontsize=15, color="tab:green", fontweight="bold", transform=ax.transAxes)
     ax.text(0.06, 0.04, "→  7。", fontsize=16, color="tab:green", transform=ax.transAxes)
     save(fig, "07-sft", OUT_DIR_LLM)
 
 
 def llm_08_dpo() -> None:
-    import copy
+    """直接跑 08-dpo.ipynb 裡的程式，中途每 5 步把 100 題重考一次。
+
+    GPU 每次算的都差一點點，重跑分數會變。課文 08-dpo.md 引用了圖上那兩個數字，要一起改。
+    """
+    import json
 
     import torch
-    import torch.nn.functional as F
 
-    from _llm_shared import CORPUS
+    nb = json.loads((ROOT / "notebooks/llm/from-scratch/08-dpo.ipynb").read_text())
+    setup, model, sft, dpo = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"][:4]
+    env: dict = {}
+    for code in (setup, model, sft):
+        exec(code, env)
+    scores = []
 
-    MiniGPT = _load_gpt()
-    torch.manual_seed(0)
-    pairs = [(a, b) for a in range(10) for b in range(10)]
-    instr = "".join(f"問：{a}加{b}等於 答：{a + b}。\n" for a, b in pairs)
-    chars = sorted(set(CORPUS + instr)); stoi = {c: i for i, c in enumerate(chars)}; V = len(chars)
-    enc = lambda s: [stoi[c] for c in s]
-    bs = 48
-    idata = torch.tensor(enc(instr))
-    policy = MiniGPT(V, n_embd=128, n_head=4, n_layer=3, block_size=bs)
-    opt = torch.optim.AdamW(policy.parameters(), lr=3e-4)
-    for _ in range(2000):
-        ix = torch.randint(len(idata) - bs - 1, (32,))
-        x = torch.stack([idata[i:i + bs] for i in ix]); y = torch.stack([idata[i + 1:i + bs + 1] for i in ix])
-        _, loss = policy(x, y)
-        opt.zero_grad(); loss.backward(); opt.step()
-    ref = copy.deepcopy(policy)
-    for p in ref.parameters():
-        p.requires_grad = False
-    prefs = [(f"問：{a}加{b}等於 答：", f"{a + b}。", f"{(a + b + 3) % 19}。")
-             for a, b in [(2, 3), (4, 1), (5, 5), (7, 2), (6, 3), (1, 8), (3, 3), (9, 0)]]
-
-    def lp(model, full):
-        idx = torch.tensor([enc(full)])
-        logits, _ = model(idx[:, :-1])
-        return torch.log_softmax(logits, -1).gather(-1, idx[:, 1:].unsqueeze(-1)).squeeze().sum()
-
-    opt = torch.optim.AdamW(policy.parameters(), lr=1e-4)
-    margins = []
-    for _ in range(60):
-        total = 0.0; msum = 0.0
-        for pr, ch, rj in prefs:
-            pc, prj = lp(policy, pr + ch), lp(policy, pr + rj)
+    def exam() -> None:
+        idx = torch.tensor([env["encode"](f"問：{a}加{b}等於 答：") for a, b in env["pairs"]], device=env["device"])
+        for _ in range(3):
             with torch.no_grad():
-                rc, rrj = lp(ref, pr + ch), lp(ref, pr + rj)
-            total = total - F.logsigmoid(0.1 * ((pc - rc) - (prj - rrj)))
-            msum += (pc - prj).item()
-        (total / len(prefs)).backward(); opt.step(); opt.zero_grad()
-        margins.append(msum / len(prefs))
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(margins, lw=2.6, color="tab:green")
-    ax.set_xlabel("DPO step"); ax.set_ylabel("logP(chosen) − logP(rejected)")
-    ax.set_title("DPO aligns the model to preferences", fontsize=18, fontweight="bold")
-    ax.grid(True, alpha=0.3)
+                idx = torch.cat([idx, env["policy"](idx)[0][:, -1:].argmax(-1)], dim=1)
+        said = [env["decode"](row[-3:]).split("。")[0] for row in idx.tolist()]
+        scores.append(sum(s == str(a + b) for s, (a, b) in zip(said, env["pairs"])))
+
+    env["exam"] = exam
+    loop = "for step in range(60):\n"
+    assert loop in dpo
+    exec(dpo.replace(loop, loop + "    if step % 5 == 0: exam()\n"), env)
+    exam()
+    print("  100 題重考：", scores)
+
+    fig, (left, right) = plt.subplots(1, 2, figsize=FIGSIZE)
+    left.plot(env["margins"], lw=2.6, color="tab:green")
+    left.set_title("the 8 judged pairs: margin", fontsize=15, fontweight="bold")
+    left.set_ylabel("logP(chosen) − logP(rejected)")
+    right.plot(range(0, 61, 5), scores, lw=2.6, color="tab:red", marker="o", markevery=[0, -1])
+    for at, dx, ha in ((0, 10, "left"), (-1, 0, "center")):
+        right.annotate(str(scores[at]), ([0, 60][at], scores[at]), xytext=(dx, 10), textcoords="offset points", ha=ha, fontsize=18, fontweight="bold", color="tab:red")
+    right.set_title("all 100 questions: correct", fontsize=15, fontweight="bold")
+    right.set_ylim(0, 105)
+    for ax in (left, right):
+        ax.set_xlabel("DPO step")
+        ax.grid(True, alpha=0.3)
+    fig.tight_layout()
     save(fig, "08-dpo", OUT_DIR_LLM)
 
 
