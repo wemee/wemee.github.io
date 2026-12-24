@@ -60,7 +60,9 @@ export function handleAt(p: Plot, s: Pick<TasteState, 'tip' | 'edge'>): Pt {
     from = Math.max(from, ends[0]);
     to = Math.min(to, ends[1]);
   }
-  return p.inv(off(on, n, Math.min(from, Math.max(to, -side))));
+  // 箭頭指正上方這種，沿著邊滑也滑不回來：直接往裡面挪，寧可壓到邊
+  const [x, y] = off(on, n, Math.min(from, Math.max(to, -side)));
+  return p.inv([Math.min(Math.max(x, walls[0][2]), walls[0][3]), Math.min(Math.max(y, hole), p.h - hole)]);
 }
 
 function drawBoard(p: Plot, s: TasteState): void {
