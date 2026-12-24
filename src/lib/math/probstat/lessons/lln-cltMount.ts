@@ -55,7 +55,9 @@ export function mountHills(): void {
   function layout(): void {
     ns = deep ?? (paper.w < 600 ? PHONE : DESK);
     lay = layRows(paper.w, paper.h, paper.covered, ns.length);
-    Object.assign(zone.style, { left: `${lay.x0 - 10}px`, width: `${lay.x1 - lay.x0 + 20}px`, top: `${lay.top - 12}px`, height: `${lay.tall + 26}px` });
+    // 手機左上角是靜音鈕，畫的地方不能壓到它
+    const out = lay.small ? 2 : 10;
+    Object.assign(zone.style, { left: `${lay.x0 - out}px`, width: `${lay.x1 - lay.x0 + out * 2}px`, top: `${lay.top - 12}px`, height: `${lay.tall + 26}px` });
     remake();
   }
 
@@ -106,7 +108,11 @@ export function mountHills(): void {
     threads = [...threads.filter((t) => t.ink < 1 || t.step >= ns.length - 1).slice(-7), { at, step: 0, ink: 1 }];
     loud = aloud;
     if (aloud) note(at[0], 0);
-    if (reducedMotion()) threads[threads.length - 1].step = ns.length;
+    if (reducedMotion()) {
+      for (const t of threads) t.ink = 0.25;
+      Object.assign(threads[threads.length - 1], { step: ns.length - 1, ink: 1 });
+      return paper.redraw();
+    }
     run();
   }
 
@@ -146,19 +152,24 @@ export function mountHills(): void {
   const spot = (p: { x: number; y: number }): [number, number] => [Math.min(Math.max(((p.x - lay.x0) / (lay.x1 - lay.x0)) * WIDE, 0), WIDE - 1e-3), heightAt(p.y)];
   let pen: [number, number] = [0, 0];
 
+  /** 每次下筆之前：把柯西請下台、把示範的山擦掉 */
+  function ready(): void {
+    paper.touch();
+    if (villain || deep) leave();
+    if (straight) void pull(0);
+    if (demo) hill = blank();
+    demo = false;
+    threads = [];
+  }
+
   onDrag(zone, {
     point: (e) => {
       const r = paper.el.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     },
     start: (p) => {
-      paper.touch();
-      if (villain || deep) leave();
-      if (straight) void pull(0);
-      if (demo) hill = blank();
-      demo = false;
+      ready();
       drawing = true;
-      threads = [];
       pen = spot(p);
       strike(hill, pen, pen);
       sfx.tap();
@@ -176,6 +187,30 @@ export function mountHills(): void {
       judge();
       throwOne(true);
     },
+  });
+
+  // 沒有滑鼠也能畫：左右移筆，上下把那裡加高、壓低
+  let caret = WIDE / 2;
+  const mark = zone.querySelector('i')!;
+  const show = () => {
+    mark.style.left = `${lay.x0 - zone.offsetLeft + (caret / WIDE) * (lay.x1 - lay.x0)}px`;
+    zone.setAttribute('aria-valuetext', `位置 ${caret.toFixed(1)}，高度 ${Math.round(hill[Math.min(Math.floor((caret / WIDE) * hill.length), hill.length - 1)] * 100)}%`);
+  };
+  zone.addEventListener('focus', show);
+  zone.addEventListener('keydown', (e) => {
+    const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key] ?? [];
+    if (x === undefined || y === undefined) return;
+    e.preventDefault();
+    caret = Math.min(Math.max(caret + x * (e.shiftKey ? 1 : 0.25), 0.1), WIDE - 0.1);
+    if (y) {
+      ready();
+      const to = Math.min(Math.max(hill[Math.floor((caret / WIDE) * hill.length)] + y * (e.shiftKey ? 0.3 : 0.06), 0), 1);
+      strike(hill, [caret, to], [caret, to]);
+      remake();
+      judge();
+      throwOne(false);
+    }
+    show();
   });
 
   // 點下面的山：抓一串，聽它停下來
@@ -316,7 +351,7 @@ export function mountHills(): void {
   let from = 0;
   let current = -1;
   paper.attract((t) => {
-    if (t >= next) {
+    if (t >= next && !(next && reducedMotion())) {
       next = t + 11;
       from = t;
       which = (which + 1) % UGLY.length;

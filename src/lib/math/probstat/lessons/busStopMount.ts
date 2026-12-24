@@ -41,7 +41,7 @@ export function mountBusStop(): void {
   /* 版面：馬路切成幾排，一排幾分鐘 */
   const lay = () => {
     const small = paper.w < 600;
-    const [rows, per] = small ? [4, 30] : [3, 60];
+    const [rows, per] = small ? [paper.h < 440 ? 3 : 4, 30] : [3, 60];
     const x0 = small ? 16 : 40;
     const x1 = paper.w - paper.covered - (small ? 16 : 34);
     const top = small ? 48 : 78;
@@ -68,7 +68,8 @@ export function mountBusStop(): void {
     // 站在一起的往下排隊
     const l = lay();
     const near = 13 / l.ux;
-    const row = people.filter((o) => Math.abs(o.at - at) < near && Math.floor(o.at / l.per) === Math.floor(at / l.per)).length;
+    const ahead = people.filter((o) => Math.abs(o.at - at) < near && Math.floor(o.at / l.per) === Math.floor(at / l.per)).length;
+    const row = Math.min(ahead, l.small ? 3 : 5);
     const who: Person = { at, wait, gap, k: reducedMotion() ? 1 : 0, row };
     people.push(who);
     const sum = even ? tally.even : tally.random;
@@ -189,7 +190,9 @@ export function mountBusStop(): void {
     for (const at of day) {
       if (at < 0 || at > span) continue;
       const [x, y] = spot(l, at);
-      busAt(g, x + 46 * l.s, y, l.s, 0, me && Math.abs(me.at + me.wait - at) < 1e-6 ? '#ffc61a' : '#fbfcfe');
+      // 排在路尾的車往左停，不要開出紙邊
+      const nose = x + 92 * l.s > paper.w - paper.covered - 4 ? -46 : 46;
+      busAt(g, x + nose * l.s, y, l.s, 0, me && Math.abs(me.at + me.wait - at) < 1e-6 ? '#ffc61a' : '#fbfcfe');
       p.ink([[x, y], [x, y - 40 * l.s]], { width: 2, seed: 5, taper: 0 });
     }
     const r = l.small ? 6 : 7.5;
@@ -239,7 +242,7 @@ export function mountBusStop(): void {
       if (!n) continue;
       const x = Math.min(to(shown[key]), l.x1 - 4);
       p.dot(p.inv([x, y]), { pen, r: l.small ? 7 : 9, seed: 7 });
-      p.text(`${name} ${num(sum / n, 1)}`, p.inv([Math.max(x, l.x0 + 118), y]), { pen, size, dy: -(size + 4), align: x > l.x1 - 60 ? 'right' : 'center' });
+      p.text(`${name} ${num(sum / n, 1)}`, p.inv([Math.max(x, l.x0 + (l.small ? 142 : 172)), y]), { pen, size, dy: -(size + 4), align: x > l.x1 - 60 ? 'right' : 'center' });
     }
   }
 

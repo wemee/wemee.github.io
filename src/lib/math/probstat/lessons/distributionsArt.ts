@@ -540,14 +540,16 @@ export function busAt(g: G, x: number, y: number, s: number, t = 0, color = YELL
 }
 
 /** 站牌 */
-export function signAt(g: G, x: number, y: number, s: number): void {
+export function signAt(g: G, x: number, y: number, scale: number): void {
+  // 手機上字也要看得到
+  const s = Math.max(scale, 0.84);
   brush(g, [[x, y], [x, y - 66 * s]], 'ink', { width: 3.4 * s, seed: 3, taper: 0 });
   g.fillStyle = PAPER;
   g.beginPath();
   g.arc(x, y - 82 * s, 17 * s, 0, 7);
   g.fill();
   brush(g, Array.from({ length: 25 }, (_, i) => [x + Math.cos(i / 3.9) * 17 * s, y - 82 * s + Math.sin(i / 3.9) * 17 * s] as Pt), 'red', { width: 3.6 * s, seed: 4, taper: 0 });
-  write(g, '站', x, y - 81 * s, { size: Math.max(18 * s, 11), align: 'center', halo: false });
+  write(g, '站', x, y - 81 * s, { size: 18 * s, align: 'center', halo: false });
 }
 
 function road(rig: Rig, q: Dials, t: number): void {

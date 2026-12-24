@@ -119,8 +119,10 @@ export function drawHills(p: Plot, s: Scene): void {
     const y = lay.base[i];
     const high = i ? lay.rise : lay.tall;
     const f = outline(s, i);
-    const pts: Pt[] = [];
+    // 兩頭都從地面開始，山貼著紙邊的時候才有側面
+    const pts: Pt[] = [[x0, y]];
     for (let px = x0; px <= x1; px += step) pts.push([px, y - f(px) * high]);
+    pts.push([x1, y]);
     if (n || s.villain) {
       const body: Pt[] = [[x0, y + 1], ...pts, [x1, y + 1]];
       g.fillStyle = PAPER;

@@ -380,7 +380,7 @@ export function mountMachines(): void {
     if (before && mode === 'play') shape(before, 1, true);
     if (traced > 0 && mode === 'play') shape(q, traced, false);
     floor(gx);
-    if (verdict) p.text(verdict, p.inv([p.px([10, 0])[0], r.bottom + (small() ? 26 : 36)]), { pen: 'red', size: small() ? 26 : 34, align: 'center' });
+    if (verdict) p.text(verdict, p.inv([p.px([10, 0])[0], r.bottom + (small() ? 42 : 36)]), { pen: 'red', size: small() ? 26 : 34, align: 'center' });
   }
 
   /** 理論上的形狀：連續的是一條線，整數的是一截一截 */
@@ -430,12 +430,12 @@ export function mountMachines(): void {
     if (gate.el.hidden) return;
     const [x, y] = p.px([gx, 0]);
     const swung = gx > -0.5;
-    p.ink([[x, y + 10], [x, swung ? p.px([0, 60])[1] : y - 26]], { pen: 'red', width: 4, seed: 6, taper: 0 });
+    p.ink([[x, y + 10], [x, swung ? p.px([0, small() ? 52 : 60])[1] : y - 26]], { pen: 'red', width: 4, seed: 6, taper: 0 });
     if (!swung) return;
     const { share, ideal } = swept(gx);
     // 寫在比較空的那一邊
     const flip = gx > 4 && (gx > 16 || gx < MACHINES[kind].mean(q));
-    const at: Pt = [gx, 60];
+    const at: Pt = [gx, small() ? 52 : 60];
     const o = { pen: 'red', align: flip ? 'right' : 'left', dx: flip ? -10 : 10 } as const;
     p.text(`${share}%`, at, { ...o, size: small() ? 28 : 38, dy: 8 });
     p.text(`理論 ${ideal}%`, at, { ...o, pen: 'pencil', size: small() ? 15 : 17, dy: small() ? 32 : 40 });
@@ -500,6 +500,7 @@ export function mountMachines(): void {
       return { kind, q, mode, streak, landed: actors.filter((a) => a.landed).length, traced };
     },
     answer,
+    dial,
     skip: () => {
       while (actors.length < limit) drop();
       clock += 9;
