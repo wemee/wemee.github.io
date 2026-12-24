@@ -87,7 +87,11 @@ export function frame({ data, width, height }: Pick<ImageData, 'data' | 'width' 
   };
 }
 
-/** small 是 28×28 的畫布，縮小交給瀏覽器，和舊版同一個做法 */
+/**
+ * small 是 28×28 的畫布，縮小交給瀏覽器，和舊版同一個做法。
+ * 兩張畫布都要開 willReadFrequently：沒開的話 Chrome 讀過幾次會從 GPU 換到 CPU 畫，縮出來的灰階跟著變，
+ * 同一個字的機率會飄到 0.22（舊版就這樣）。開了就一直是舊版剛打開時的答案。
+ */
 export function look(board: Ctx, small: Ctx): Sight | null {
   const crop = frame(board.getImageData(0, 0, board.canvas.width, board.canvas.height));
   if (!crop) return null;

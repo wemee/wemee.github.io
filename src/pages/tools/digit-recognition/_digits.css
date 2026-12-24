@@ -42,7 +42,7 @@
 .wood { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); }
 .board > :not(.wood) { position: relative; }
 
-.ask { grid-area: ask; padding: calc(var(--s) * .036) 26px 0; font-size: calc(var(--s) * .112); line-height: 1.24; }
+.ask { grid-area: ask; padding: calc(var(--s) * .036) 26px 0; font-size: max(22px, calc(var(--s) * .112 - max(0px, 312px - var(--s)) * .2)); line-height: 1.24; }
 .ask span { display: block; }
 .act { grid-area: act; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * .02); padding: calc(var(--s) * .017) 26px 0; }
 .note { font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; text-wrap: pretty; }
@@ -132,10 +132,10 @@
   .ask { padding: 5px 12px 0; font-size: 24px; line-height: 1.4; }
   .ask span { display: inline; }
   .act { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 4px 12px; }
-  .note { font-size: 17px; line-height: 1.35; }
+  .note { font-size: 17px; line-height: 1.35; text-wrap: balance; }
   .board h2 { font-size: 18px; }
   .dr .poster { font-size: 17px; }
-  .dr .claim { flex: none; padding: 3px 14px 5px; font-size: 20px; }
+  .dr .claim { flex: none; min-height: 44px; padding: 3px 14px 5px; font-size: 20px; }
   .ledge { grid-area: ledge; position: relative !important; left: 0; right: 0; }
   .ledge .wipe { margin-left: 2px; }
   .dr .ledge button { padding: 0 8px; }
