@@ -386,6 +386,11 @@ const levels = [
     pointer-events: none;
     animation: rise 0.7s both;
   }
+  /* 輸了，題字底下就是自己燒起來的城。城的高度跟著視窗縮，字也跟著縮，不壓到火焰 */
+  .war:not([data-tall])[data-mode$='lost'] .verdict { font-size: clamp(64px, 27.8vh - 119px, 116px); }
+  @media (max-height: 660px) {
+    .war:not([data-tall])[data-mode$='lost'] .verdict { font-size: clamp(64px, 14.5vh, 116px); writing-mode: horizontal-tb; }
+  }
   .verdict[hidden], .end[hidden] { display: none; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   .war[data-mode^='over'] .desk > :not(.end) { opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; }
@@ -508,6 +513,8 @@ const levels = [
     .general .face { width: 60px; height: 60px; }
     /* 橫拿天空矮，兩個字橫著寫才不會壓到自己的城 */
     .verdict { left: 16px; top: 50px; font-size: 52px; writing-mode: horizontal-tb; }
+    /* 輸了連橫著寫都放不下，挪到火焰右邊 */
+    .war:not([data-tall])[data-mode$='lost'] .verdict { left: calc(8.7vw + 36px); font-size: 44px; }
     .end p:not(.next) { font-size: 15px; line-height: 1.5; }
     .tally, .read { display: inline; }
     .next { margin-top: 6px; }
