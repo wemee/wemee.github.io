@@ -1,16 +1,20 @@
 import { reducedMotion } from '@/lib/kit';
 
 /**
- * 手機的圖黏在畫面上面，題目和老師的話寫在圖的下面。看不到的時候，把「換你」捲到圖的正下方，
- * 三題和評語才會一起露出來。桌機的題目在圖的旁邊，手機橫拿圖不黏，都不用捲。
+ * 圖一直黏在畫面上，題目和老師的話卻在會捲的紙邊，常常剛好在畫面外。出題、講評的時候叫一次：
+ * 三題和評語有一個看不到，就捲過去。手機捲到圖的正下方，桌機捲到紙邊的上半部。
  */
 export function showQuiz(stage: HTMLElement): void {
+  // 手機橫拿的圖不黏，捲過去反而看不到圖
+  if (getComputedStyle(stage).position !== 'sticky') return;
+  const sheet = stage.closest<HTMLElement>('[data-sheet]')!;
   const quiz = document.querySelector<HTMLElement>('[data-quiz]')!;
-  const sheet = stage.closest('[data-sheet]')!;
-  if (getComputedStyle(sheet).display !== 'flex' || getComputedStyle(stage).position !== 'sticky') return;
-  const under = stage.offsetHeight;
+  const phone = getComputedStyle(sheet).display === 'flex';
+  const free = phone ? stage.offsetHeight : 0;
   const { top } = quiz.getBoundingClientRect();
   const { bottom } = quiz.querySelector('.quiz-say')!.getBoundingClientRect();
-  if (top >= under - 2 && bottom <= innerHeight) return;
-  scrollBy({ top: top - under, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  if (top >= free - 2 && bottom <= innerHeight) return;
+  // 捲過這張紙的盡頭，圖會被推出畫面
+  const most = sheet.getBoundingClientRect().bottom - stage.offsetHeight;
+  scrollBy({ top: Math.min(top - (phone ? free : innerHeight * 0.25), most), behavior: reducedMotion() ? 'auto' : 'smooth' });
 }

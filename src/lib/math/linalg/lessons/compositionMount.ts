@@ -367,7 +367,7 @@ export function mountComposition(stage: HTMLElement) {
     if (wrong) {
       said = wrong.see;
       paper.redraw();
-      test.say(`${wrong.see}。${wrong.how}把上面的印對調，或換一隻。`);
+      test.say(`${wrong.see}。${wrong.how}對調上面的印，或換一隻。`);
       return showQuiz(stage);
     }
     test.check(step++);
