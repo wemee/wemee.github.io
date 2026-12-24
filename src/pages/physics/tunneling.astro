@@ -31,7 +31,7 @@ const right = PAPER.w - 8;
     <Instrument class="cab">
       <div class="count">
         <div class="digits" data-spot="hits"></div>
-        <p class="ph-engraved">撞了幾顆<output class="ph-num" id="tn-rate" hidden></output></p>
+        <p class="ph-engraved">撞了幾顆</p>
       </div>
       <div class="pane" data-spot="left"></div>
     </Instrument>
@@ -114,7 +114,6 @@ const right = PAPER.w - 8;
   .far .count { justify-content: flex-end; }
   .digits { flex: 0 1 310px; height: 86px; }
   .count p { flex: none; display: grid; gap: 6px; padding-bottom: 6px; font-size: 15px; line-height: 1.4; white-space: nowrap; }
-  .count output { font-size: 13px; color: var(--ph-ink-soft); }
 
   .bench { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 26px; align-items: start; margin-top: -8px; }
   .layout { display: grid; grid-template-columns: 184px minmax(0, 1fr) auto; gap: 20px 24px; align-items: start; }
@@ -158,6 +157,8 @@ const right = PAPER.w - 8;
   .throw strong { font: 700 44px/1.1 var(--ph-tape); }
   .throw span { font-size: 13px; line-height: 1.4; text-wrap: balance; }
   .throw:hover { --face: var(--shell-hover); color: var(--shell-hover-ink); }
+  .throw:disabled { --face: #f1ead8; color: rgb(38 37 31 / 0.62); cursor: default; }
+  .kind :global(button:disabled) { cursor: default; opacity: 0.5; }
   .throw[data-held] { transform: translateY(calc(var(--lift) - 1px)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 1px 0 #9d9682, 0 4px 0 1px rgb(0 0 0 / 0.4); }
 
   .tray { position: relative; scroll-margin-block: 16px; grid-area: 1 / 2 / 4; align-self: start; width: 162px; touch-action: none; cursor: crosshair; background: #37352c; border-radius: 6px; padding: 5px; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 1.5px 0 rgb(255 255 255 / 0.6); }
@@ -221,7 +222,6 @@ const right = PAPER.w - 8;
     .far .digits { margin-left: 8px; }
     .count p { grid-auto-flow: column; justify-content: space-between; padding: 0 8px 0 0; font-size: 13px; letter-spacing: 0.02em; }
     .far .count p { padding: 0 0 0 8px; }
-    .count output { font-size: 12px; white-space: nowrap; }
     .rack div, .pane { height: 84px; }
     .rack div { bottom: 34px; }
     .desk :global(.panel) { padding: 20px 16px 22px; }
@@ -233,6 +233,9 @@ const right = PAPER.w - 8;
     .throw { grid-area: 1 / 3 / 3; width: 100%; max-width: 260px; min-height: 118px; align-self: stretch; }
     .layout :global(.ph-bet) { grid-template-rows: none; }
     .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-area: auto; grid-column: 1 / -1; }
+    /* 判語印在問題原本的位置：緊跟著舞台，矮的手機也看得到整段，蛋盤也不會跳 */
+    .layout :global(.ph-bet .told) { order: -1; }
+    .layout :global(.ph-bet[data-state='told'] .ask) { display: none; }
     .layout :global(.ph-bet .acts) { grid-area: auto; flex-direction: column; align-items: flex-start; align-self: center; }
     /* 量的時候按鍵上只剩「…」，寬度寫死，蛋盤才不會跟著變大 */
     .layout :global(.ph-bet) { grid-template-columns: minmax(0, 250px) 110px; }
@@ -338,7 +341,6 @@ const right = PAPER.w - 8;
   /* ---------------- 按住連丟 ---------------- */
 
   const key = $<HTMLButtonElement>('#tn-throw');
-  const speed = $<HTMLOutputElement>('#tn-rate');
   /** 一秒幾顆 */
   let rate = 1;
   let held = -1;
@@ -356,7 +358,7 @@ const right = PAPER.w - 8;
     held = -1;
     rate = 1;
     delete key.dataset.held;
-    speed.hidden = true;
+    stage.pace = '';
     drone?.stop(0.12);
     drone = null;
   };
@@ -391,8 +393,7 @@ const right = PAPER.w - 8;
     if (held < 0.4) return;
     // 每多按一秒快 2.3 倍，八秒到頂
     rate = Math.min(3000, 4 * 2.3 ** (held - 0.4));
-    speed.hidden = false;
-    speed.textContent = `每秒 ${Math.round(rate).toLocaleString('zh-TW')} 顆`;
+    stage.pace = `每秒 ${Math.round(rate).toLocaleString('zh-TW')} 顆`;
     drone ??= sound.tone({ type: 'sawtooth', freq: 42, hold: Infinity, attack: 0.3, gain: 0.05, filter: { freq: 420, q: 2 }, pan: -0.2 });
     drone.glide(42 * (rate / 4) ** 0.36, 0.1);
     owed += rate * dt;
@@ -557,17 +558,14 @@ const right = PAPER.w - 8;
       locked = true;
       fill(0);
       const { plates, energy: e } = ROUNDS[round];
-      // 手機上按鍵在舞台下面一整個畫面，不捲上去就看不到球
-      if (box.getBoundingClientRect().top < 0) tray.scrollIntoView({ block: 'end', behavior: reducedMotion() ? 'auto' : 'smooth' });
-      for (const c of [less, more]) c.disabled = true;
-      energy.disabled = true;
+      frame(tray);
       stage.kind = 'electron';
       kind.on = true;
       energy.value = stage.energy = e;
       stage.plates = plates;
       stage.retune();
       retune();
-      less.disabled = more.disabled = true;
+      lock(true);
       await wait100(700);
       // 先慢慢丟幾顆看清楚，再一口氣丟完
       let through = 0;
@@ -593,10 +591,23 @@ const right = PAPER.w - 8;
     },
     onState(state) {
       if (state !== 'told') return;
-      energy.disabled = false;
+      lock(false);
       retune();
+      // 紙條要半秒才吐完，吐完才知道有多長
+      setTimeout(() => frame($('#tn-bet [data-told]')), 520);
     },
   });
+  /** 量的時候整台都不能動，不然別的球、別的牆會混進這一百顆 */
+  function lock(on: boolean) {
+    for (const c of [less, more, energy, key, kind.el]) c.disabled = on;
+  }
+  /** 手機上按鍵在舞台下面一整個畫面。捲到從舞台頂端到 el 底下都看得到；裝不下就先顧舞台，頂多切掉鉛板的提把 */
+  function frame(el: Element) {
+    const { top } = box.getBoundingClientRect();
+    const over = el.getBoundingClientRect().bottom + 12 - innerHeight;
+    const by = over > top ? Math.min(over, top + 40) : clamp(0, over, top);
+    if (Math.abs(by) > 1) scrollBy({ top: by, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
   function ask() {
     const { ask, how } = ROUNDS[round];
     $('#tn-bet-ask .ph-phrases').textContent = ask;

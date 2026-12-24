@@ -14,6 +14,7 @@ export const SIDE = 128;
 const N = SIDE * SIDE;
 const ROW = N - SIDE;
 const COL = SIDE - 1;
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 export type Start = 'random' | 'up' | 'down';
 
@@ -26,7 +27,7 @@ export class Ising {
   private seed: number;
   /** 試翻要抽中多小的 32 位元整數才算數，用 (s·鄰居和 + 4) / 2 查 */
   private readonly accept = new Float64Array(5);
-  private hot: { x: number; y: number; r2: number } | null = null;
+  private touch: { x: number; y: number; r2: number; side: number } | null = null;
 
   constructor(seed = 1, start: Start = 'random') {
     this.seed = seed | 0;
@@ -43,7 +44,9 @@ export class Ising {
     return (t ^ (t >>> 14)) >>> 0;
   }
 
-  reset(start: Start) {
+  /** 給 seed 就重演同一場 */
+  reset(start: Start, seed?: number) {
+    if (seed !== undefined) this.seed = seed | 0;
     for (let i = 0; i < N; i++) this.spins[i] = start === 'up' ? 1 : start === 'down' ? -1 : this.roll() & 1 ? 1 : -1;
     this.recount();
   }
@@ -80,14 +83,17 @@ export class Ising {
     return -this.bonds / N;
   }
 
-  /** 手指按著的地方溫度無限高。x、y、r 是格子座標；null 就是放開 */
-  heat(spot: { x: number; y: number; r: number } | null) {
-    this.hot = spot && { x: spot.x, y: spot.y, r2: spot.r * spot.r };
+  /**
+   * 手指按著的地方。x、y、r 是格子座標；null 就是放開。
+   * 不給 side 是熱的：底下溫度無限高，不挑邊。給了 side 就是一塊強磁鐵：底下全部照它的方向站。
+   */
+  finger(spot: { x: number; y: number; r: number; side?: number } | null) {
+    this.touch = spot && { x: spot.x, y: spot.y, r2: spot.r * spot.r, side: spot.side ?? 0 };
   }
 
   /** 平均每根試翻 amount 次。回傳翻了幾根 */
   sweep(amount = 1): number {
-    const { spins: s, accept, hot } = this;
+    const { spins: s, accept, touch } = this;
     let flips = 0;
     let { sum, bonds } = this;
     for (let n = Math.round(N * amount); n > 0; n--) {
@@ -96,7 +102,7 @@ export class Ising {
       const agree = s[i] * near;
       let turn: boolean;
       // 溫度無限高就是丟銅板。要是每次都翻，整塊會一起閃，不會變成雜訊
-      if (hot && ((i & COL) - hot.x) ** 2 + ((i >> 7) - hot.y) ** 2 < hot.r2) turn = this.roll() < 2 ** 31;
+      if (touch && ((i & COL) - touch.x) ** 2 + ((i >> 7) - touch.y) ** 2 < touch.r2) turn = touch.side ? s[i] !== touch.side : this.roll() < 2 ** 31;
       else turn = agree <= 0 || this.roll() < accept[(agree + 4) >> 1];
       if (turn) {
         sum -= 2 * s[i];
@@ -108,6 +114,38 @@ export class Ising {
     this.sum = sum;
     this.bonds = bonds;
     return flips;
+  }
+
+  /**
+   * 兩派是不是都頭尾相接、各自繞成了一圈。這時中間的邊界是直的，沒有彎就沒有往內收的力氣，會一直僵著。
+   * 沿著同一色往外走，記住走了多遠；走回同一格卻多走了一整圈，就是繞過去了。
+   */
+  get deadlocked(): boolean {
+    const s = this.spins;
+    const seen = new Uint8Array(N);
+    const px = new Int16Array(N);
+    const py = new Int16Array(N);
+    const queue = new Uint16Array(N);
+    const round = { up: false, down: false };
+    for (let start = 0; start < N; start++) {
+      if (seen[start]) continue;
+      seen[start] = 1;
+      queue[0] = start;
+      for (let head = 0, tail = 1; head < tail; head++) {
+        const i = queue[head];
+        for (const [dx, dy] of STEPS) {
+          const j = ((i + dy * SIDE) & ROW) | ((i + dx) & COL);
+          if (s[j] !== s[start]) continue;
+          if (!seen[j]) {
+            seen[j] = 1;
+            px[j] = px[i] + dx;
+            py[j] = py[i] + dy;
+            queue[tail++] = j;
+          } else if (px[j] !== px[i] + dx || py[j] !== py[i] + dy) round[s[i] > 0 ? 'up' : 'down'] = true;
+        }
+      }
+    }
+    return round.up && round.down;
   }
 
   /** 用手指硬翻一根 */
@@ -177,5 +215,48 @@ export class Heating {
         if (!this.done) this.next();
       }
     }
+  }
+}
+
+/* ---------------- 急冷 ---------------- */
+
+/**
+ * 機器自己演的那幾場：挑過的種子，倒得最快的幾場，兩種顏色輪流贏，第一場只要 680 次掃描。
+ * 規則沒有動，只是不讓剛進門的人等到一場僵局。
+ */
+export const SHOWS = [160, 1, 125, 90];
+
+/** 僵住時手指是一塊磁鐵：按住 held 秒之後半徑幾格。長到 46，按在哪都切得斷最寬的那種（一半一半，各寬 64 格） */
+export const magnetReach = (held: number, tip = 14) => Math.min(46, tip + held * 26);
+
+/** 一局急冷：盯著誰贏，和有沒有僵住 */
+export class Quench {
+  sweeps = 0;
+  /** 現在僵著 */
+  locked = false;
+  /** 僵過 */
+  stuck = false;
+  private next = 0;
+  private streak = 0;
+
+  constructor(private readonly model: Ising) {}
+
+  /** 模型又掃了幾次之後叫一次。僵住了、又鬆開了、分出勝負了，各回報一次 */
+  watch(sweeps: number): 'locked' | 'freed' | 'won' | null {
+    this.sweeps += sweeps;
+    if (this.model.majority > 0.965) return 'won';
+    if (this.sweeps < this.next) return null;
+    this.next = this.sweeps + 50;
+    // 誰繞成一圈在很早就定了，可是那時邊界還彎彎的，說它僵住沒人信；等三秒，拉直了再說
+    this.streak = this.model.deadlocked ? this.streak + 1 : 0;
+    if (this.locked && !this.streak) {
+      this.locked = false;
+      return 'freed';
+    }
+    if (!this.locked && this.streak >= 6 && this.sweeps >= 900) {
+      this.locked = this.stuck = true;
+      return 'locked';
+    }
+    return null;
   }
 }

@@ -14,7 +14,8 @@ varying vec2 v;
 uniform sampler2D spins;
 uniform float cells;   // 直徑看得到幾格
 uniform vec2 center;   // 看著哪一格
-uniform vec4 heat;     // 手指：x、y（格）、半徑、多熱 0～1
+uniform vec4 heat;     // 手指：x、y（格）、半徑、按得多深 0～1
+uniform float pole;    // 0 是熱的；1、-1 是磁鐵，要底下朝上、朝下
 uniform float time;
 uniform float pixel;   // 一個像素是多少格
 
@@ -77,7 +78,8 @@ vec3 needles(vec2 c) {
   float under = abs(shade.x) / .115 + abs(shade.y) / .4;
   float e = aa * 9.;
   col = mix(col, col * .62, 1. - smoothstep(1. - e, 1. + e, under));
-  vec3 metal = q.y > 0. ? vec3(.83, .17, .10) : vec3(.97, .95, .89);
+  // 奶油色是紅尖朝上，和頁面上的圖例、「站同一邊」的說法一致
+  vec3 metal = q.y < 0. ? vec3(.83, .17, .10) : vec3(.97, .95, .89);
   metal *= q.x > 0. ? .84 : 1.06;
   col = mix(col, vec3(.13, .10, .09), 1. - smoothstep(1.16 - e, 1.16 + e, body));
   col = mix(col, metal, 1. - smoothstep(1. - e, 1. + e, body));
@@ -95,15 +97,25 @@ void main() {
 
   vec2 h = c - heat.xy;
   float warm = heat.w * exp(-dot(h, h) / (heat.z * heat.z * 1.1));
+  bool magnet = pole != 0.;
   // 熱氣讓底下的影像晃
-  c += warm * vec2(sin(c.y * 1.9 + time * 13.), cos(c.x * 1.7 - time * 11.)) * .4;
+  if (!magnet) c += warm * vec2(sin(c.y * 1.9 + time * 13.), cos(c.x * 1.7 - time * 11.)) * .4;
 
   float close = smoothstep(.055, .025, pixel);
   vec3 col = close < 1. ? tissue(c) : vec3(0.);
   if (close > 0.) col = mix(col, needles(c), close);
 
-  // 手指底下燒成橘色
-  col = mix(col, col * vec3(1.12, .86, .62) + vec3(.34, .13, .0), warm * .85);
+  if (magnet) {
+    // 磁鐵：一圈一圈往外推的力線，邊上一道亮的
+    float d = length(h) / heat.z;
+    float lines = pow(.5 + .5 * sin(d * 20. - time * 9.), 5.) * smoothstep(1.02, .75, d) * smoothstep(.0, .25, d);
+    float rim = smoothstep(.07, .0, abs(d - 1.));
+    vec3 field = pole > 0. ? vec3(.62, .20, .30) : vec3(.86, .66, .92);
+    col = mix(col, field, (lines * .5 + rim * .9) * heat.w);
+  } else {
+    // 手指底下燒成橘色
+    col = mix(col, col * vec3(1.12, .86, .62) + vec3(.34, .13, .0), warm * .85);
+  }
 
   // 透射光：中間亮、邊緣暗，最外圈有一點點色差
   col *= 1.05 - .14 * r * r;
@@ -119,7 +131,8 @@ export interface LensFrame {
   field: Uint8Array;
   cells: number;
   center: { x: number; y: number };
-  heat: { x: number; y: number; r: number; glow: number };
+  /** 手指。side 是 0 就是熱的，1、-1 是磁鐵 */
+  heat: { x: number; y: number; r: number; glow: number; side: number };
   time: number;
 }
 
@@ -180,7 +193,7 @@ export class Lens {
     ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const u = (name: string) => gl.getUniformLocation(program, name);
-    const [cells, center, heat, time, pixel] = ['cells', 'center', 'heat', 'time', 'pixel'].map(u);
+    const [cells, center, heat, pole, time, pixel] = ['cells', 'center', 'heat', 'pole', 'time', 'pixel'].map(u);
     return (f: LensFrame) => {
       const size = this.fit();
       gl.viewport(0, 0, size, size);
@@ -188,6 +201,7 @@ export class Lens {
       gl.uniform1f(cells, f.cells);
       gl.uniform2f(center, f.center.x, f.center.y);
       gl.uniform4f(heat, f.heat.x, f.heat.y, f.heat.r, f.heat.glow);
+      gl.uniform1f(pole, f.heat.side);
       gl.uniform1f(time, f.time % 1000);
       gl.uniform1f(pixel, f.cells / size);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -218,7 +232,7 @@ export class Lens {
       g.setTransform(scale, 0, 0, scale, size / 2 - f.center.x * scale, size / 2 - f.center.y * scale);
       g.drawImage(small, 0, 0);
       if (f.heat.glow > 0) {
-        g.fillStyle = `rgb(255 150 40 / ${f.heat.glow * 0.5})`;
+        g.fillStyle = `rgb(${f.heat.side ? '220 170 240' : '255 150 40'} / ${f.heat.glow * 0.5})`;
         g.beginPath();
         g.arc(f.heat.x, f.heat.y, f.heat.r, 0, 7);
         g.fill();

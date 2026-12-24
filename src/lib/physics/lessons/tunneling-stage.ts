@@ -569,6 +569,8 @@ export class Stage {
 
   /** 右邊那扇要放大幾倍才看得清楚漏過去的波：1、10、100…，照單一能量的穿透率換檔 */
   gain = 1;
+  /** 連丟時一秒幾顆，寫在左邊那扇玻璃上；沒在連丟就是空的 */
+  pace = '';
 
   private glasses(g: G, s: Spots, wall: { x: number; w: number }) {
     const { left, inside, right } = s;
@@ -642,12 +644,12 @@ export class Stage {
         g.lineJoin = 'round';
         g.strokeStyle = GLASS;
         g.strokeText(tag, tx, b.y + 9);
-        g.fillStyle = b === right && zoom > 1 ? '#ffd27a' : '#9fe9c0';
+        g.fillStyle = '#ffd27a';
         g.fillText(tag, tx, b.y + 9);
       }
       g.restore();
     };
-    pane(left, Math.round(left.w / 48), (px) => ((px - left.x - left.w) / left.w) * view, 1, '');
+    pane(left, Math.round(left.w / 48), (px) => ((px - left.x - left.w) / left.w) * view, 1, this.pace);
     pane(right, Math.round(right.w / 48), (px) => this.count + ((px - right.x) / right.w) * view, this.gain, this.gain > 1 ? `放大 ${this.gain} 倍` : '');
     pane(inside, MAX_PLATES, (px) => (px - wall.x) / wall.w, 1, '');
   }

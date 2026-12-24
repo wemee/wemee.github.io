@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactMagnetization, Heating, HEATING, Ising, SIDE } from './ising';
+import { exactMagnetization, Heating, HEATING, Ising, magnetReach, Quench, SIDE } from './ising';
 
 describe('慢慢加熱', () => {
   // 舊版從高溫往下掃，來不及長成單一磁區，T=2.0 量到的磁化不到 0.67（該有 0.91）
@@ -19,48 +19,55 @@ describe('慢慢加熱', () => {
 });
 
 describe('急冷到 1.5', () => {
-  it('哪一邊贏說不準，而且有一部分會僵住很久', () => {
-    let up = 0;
-    let down = 0;
-    let stuck = 0;
-    for (let seed = 1; seed <= 14; seed++) {
+  it('兩色都會贏；僵住的三秒左右就認得出來，磁鐵按住一次就解開', () => {
+    const tally = { up: 0, down: 0, locked: 0, alone: 0, cut: 0 };
+    let latest = 0;
+    let slowest = 0;
+    const games = 48;
+    for (let seed = 1; seed <= games; seed++) {
       const m = new Ising(seed * 7919, 'random');
       m.t = 1.5;
-      for (let i = 0; i < 150 && m.majority < 0.965; i++) m.sweep(20);
-      if (m.majority < 0.965) stuck++;
-      else if (m.magnetization > 0) up++;
-      else down++;
-    }
-    expect(up).toBeGreaterThan(0);
-    expect(down).toBeGreaterThan(0);
-    expect(stuck).toBeGreaterThan(0);
-    expect(stuck).toBeLessThan(11);
-  });
-
-  // 頁面上叫人「按在窄的那條上不要動，把它燙穿」，這句要是真的
-  it('僵成直條之後，按住不放可以燙穿', () => {
-    for (const seed of [2, 13]) {
-      const m = new Ising(seed, 'random');
-      m.t = 1.5;
-      m.sweep(3000);
-      expect(m.majority).toBeLessThan(0.965);
-      const minority = -Math.sign(m.magnetization);
-      // 少數派最厚的地方
-      let spot = { x: 0, y: 0, r: 36 };
-      let most = -Infinity;
-      for (let y = 0; y < SIDE; y += 4) for (let x = 0; x < SIDE; x += 4) {
-        let sum = 0;
-        for (let v = -12; v <= 12; v += 3) for (let u = -12; u <= 12; u += 3) sum += m.spins[((y + v) & (SIDE - 1)) * SIDE + ((x + u) & (SIDE - 1))] * minority;
-        if (sum > most) [most, spot] = [sum, { x, y, r: 36 }];
+      const quench = new Quench(m);
+      let news: ReturnType<Quench['watch']> = null;
+      const run = (sweeps: number, ...until: (typeof news)[]) => {
+        for (let i = 0; i < sweeps; i += 10) {
+          m.sweep(10);
+          news = quench.watch(10);
+          if (until.includes(news)) return true;
+        }
+        return false;
+      };
+      if (!run(6000, 'locked', 'won')) throw new Error(`種子 ${seed} 等了 20 秒，沒有贏也沒有說僵住`);
+      if (news === 'won') {
+        slowest = Math.max(slowest, quench.sweeps);
+        tally[m.magnetization > 0 ? 'up' : 'down']++;
+        continue;
       }
-      let presses = 0;
-      for (; presses < 6 && m.majority < 0.965; presses++) {
-        m.heat(spot);
-        m.sweep(300);
-        m.heat(null);
-        for (let i = 0; i < 60 && m.majority < 0.965; i++) m.sweep(20);
+      tally.locked++;
+      latest = Math.max(latest, quench.sweeps);
+      // 說了僵住，再等三秒看它會不會自己解開
+      if (run(900, 'freed', 'won')) {
+        tally.alone++;
+        continue;
       }
-      expect(m.majority, `按了 ${presses} 次`).toBeGreaterThan(0.965);
+      // 隨便按一個地方，按住兩秒，放手等五秒
+      const spot = { x: (seed * 37) % SIDE, y: (seed * 53) % SIDE };
+      const side = -m.spins[spot.y * SIDE + spot.x];
+      for (let held = 0; held < 2; held += 1 / 30) {
+        m.finger({ ...spot, r: magnetReach(held), side });
+        m.sweep(10);
+        quench.watch(10);
+      }
+      m.finger(null);
+      tally.cut += +(!m.deadlocked && run(2400, 'won'));
     }
+    if (process.env.SHOW) console.log(JSON.stringify({ ...tally, latest, slowest }));
+    expect(tally.up).toBeGreaterThan(games * 0.12);
+    expect(tally.down).toBeGreaterThan(games * 0.12);
+    // 頁面上寫「大約每三場會僵住一場」
+    expect(tally.locked / games).toBeGreaterThan(0.2);
+    expect(tally.locked / games).toBeLessThan(0.5);
+    expect(tally.alone).toBeLessThanOrEqual(tally.locked * 0.2);
+    expect(tally.cut).toBeGreaterThanOrEqual((tally.locked - tally.alone) * 0.9);
   });
 });
