@@ -57,7 +57,7 @@ export function remark(lr: number, depth: number, { patches, mse }: Pick<ReturnT
   if (n < 12 && mse < NOISE) return `MSE ${err}，比雜訊本身的 0.09 還低。再補下去，補的就是雜訊了。`;
   if (n >= 12) {
     const [first, last] = [patches[0], patches[n - 1]].map((p) => tallest(p).toFixed(2));
-    return `第 1 棵最多補 ${first}，第 ${n} 棵最多補 ${last}。${mse < NOISE ? '能補的都補完了。' : '還沒補完，再加幾棵。'}`;
+    return `第 1 棵最多補 ${first}，第 ${n} 棵最多補 ${last}。${mse < NOISE ? '補的多半是雜訊了。' : '還沒補完，再加幾棵。'}`;
   }
   if (depth === 1) return '一棵只切一刀，照樣補得起來，只是要多找幾棵。';
   if (n > 3) return `第 ${n} 棵樹沒看過答案，它看的是前面 ${n - 1} 棵剩下的錯。`;

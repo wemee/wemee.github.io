@@ -261,7 +261,7 @@ describe('每一種設定下，那句話都要跟圖上的數字對得上', () =
         for (const n of [0, 1, 3, 8, 12, 24, 40, 60]) {
           const now = boost(curve.y, n, lr, depth);
           const s = keep(say02(lr, depth, now));
-          if (/補完了|補的就是雜訊|背起來/.test(s)) expect(now.mse, s).toBeLessThan(0.09);
+          if (/補的(多半|就)是雜訊|背起來/.test(s)) expect(now.mse, s).toBeLessThan(0.09);
           if (/還沒補完|還有/.test(s)) expect(now.mse, s).toBeGreaterThanOrEqual(0.09);
         }
       }
