@@ -8,9 +8,8 @@ import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Ro
 import { heightOf, type Face } from '@/lib/pikmin/mushrooms';
 import { HOT } from '@/lib/pikmin/time';
 
-export interface View extends Pick<Room, 'covered' | 'wide' | 'stars' | 'words'> {
+export interface View extends Pick<Room, 'covered' | 'wide' | 'stars' | 'words' | 'tools' | 'rule'> {
   items: Guest[];
-  rule: boolean;
 }
 
 export interface Placed {
@@ -322,7 +321,7 @@ export function createStage(box: HTMLElement, options: StageOptions) {
       bumps,
       clods,
       shake,
-      rule: view.rule,
+      rule: plan?.rule,
       ruler: view.wide ? 40 : 8,
       font: "'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif",
     });

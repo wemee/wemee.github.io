@@ -18,6 +18,7 @@ export const LAYERS: { at: number; label: string; color: string }[] = [
   { at: 10 * HOUR, label: '10 小時', color: '#1c1a2b' },
 ];
 const DEEP = '#1c1a2b';
+export const RULE = '最後 5 分鐘：舊的沒了，新的在路上';
 
 /** 固定的亂數：同一個 n 永遠同一個值 */
 export const noise = (n: number): number => {
@@ -81,7 +82,7 @@ export interface Scene {
   clods?: Clod[];
   /** 震動 */
   shake?: { x: number; y: number };
-  /** 在 5 分鐘那條線上寫出規則 */
+  /** 在 5 分鐘那條線上寫出整句規則 */
   rule?: boolean;
   /** 尺的左邊界 */
   ruler: number;
@@ -340,7 +341,7 @@ function rulerText(g: G, { land, ruler, font, rule }: Scene): void {
   land.lines.forEach((y, i) => {
     if (y < last + size * 1.35 || y > land.limit - size * 0.6) return;
     last = y;
-    g.fillText(i === 0 && rule ? '最後 5 分鐘：舊的沒了，新的在路上' : LAYERS[i].label, ruler, y + 1);
+    g.fillText(i === 0 && rule ? RULE : LAYERS[i].label, ruler, y + 1);
     g.fillRect(0, y - 1, ruler - 4, 2);
   });
 }

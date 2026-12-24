@@ -11,6 +11,10 @@ import { halfOf, heightOf } from './mushrooms';
 import { HOT } from './time';
 
 const TAU = 4 * 60;
+/** 土不到這麼厚，5 分鐘那條線上的整句會被睡在下面的那朵撞到，只寫「5 分」 */
+const THICK = 132;
+/** 鍵盤上面剩不到這麼高，就不分給土了，整塊給天空的字 */
+const SLIVER = 176;
 /** 0 是地面，1 是最深（deepest 秒）。越靠近地面拉得越開，最後幾分鐘才看得出在動 */
 export const depthOf = (left: number, deepest: number): number =>
   left <= 0 ? 0 : Math.log(1 + left / TAU) / Math.log(1 + deepest / TAU);
@@ -42,6 +46,10 @@ export interface Room {
   stars: number[];
   /** 天空的字占到哪裡 */
   words: { right: number; bottom: number };
+  /** 右上角那排按鈕占到哪裡 */
+  tools: { left: number; bottom: number };
+  /** 想在 5 分鐘那條線上寫整句規則 */
+  rule: boolean;
   /** 上次分到第幾欄。沒必要就不換欄 */
   columns: Map<number, number>;
 }
@@ -83,6 +91,8 @@ export interface Plan {
   type: Type;
   /** 有幾朵太深看不到 */
   below: number;
+  /** 5 分鐘那條線夠空，寫得下整句 */
+  rule: boolean;
   /** 右下角有沒有空位寫「下面還有幾朵」 */
   note: boolean;
   spots: Map<number, Spot>;
@@ -120,11 +130,14 @@ interface Row extends Guest {
   y: number;
 }
 
+/** 倒數幾個字寬（em）：時間不能像名字那樣截掉 */
+const wideOf = (left: number): number => (left >= 36_000 ? 4.2 : left >= 3600 ? 3.6 : left >= 600 ? 2.7 : 2.1);
+
 /** 名字和時間從身體右邊的哪裡開始 */
 const textOf = (r: Row): number => r.x + r.half + (r.size > 70 ? 10 : 7);
 
 export function layout(guests: Guest[], room: Room): Plan {
-  const { width, height, covered, wide, stars, words } = room;
+  const { width, height, covered, wide, stars, words, tools } = room;
   const steps = densities(room);
   const big = steps[0].size;
   const low = !wide && height < 440;
@@ -151,9 +164,14 @@ export function layout(guests: Guest[], room: Room): Plan {
   const waiting = standing.filter((g) => !stars.includes(g.id));
   const stander = wide ? big * 0.95 : low ? 42 : cramped ? 48 : Math.min(big, 58);
   const row = waiting.length || rising.length > 2 ? stander + 12 : 0;
-  const ground =
+  const usual =
     (wide ? Math.min(Math.max(height * 0.42, 280), 470) : low ? height * 0.47 : Math.min(Math.max(height * 0.3, 200), 236) - (cramped ? 18 : 0)) +
     (row && !cramped ? (wide ? row * 0.5 : low ? 16 : 34) : 0);
+  // 開著鍵盤，剩下的高度天空和土分著用，小手機也看得到菇在土裡爬。
+  // 有人站在地上就不一樣了：土只留一行名字，其他都讓給它站
+  const visible = height - covered;
+  const soilMin = row || stars.length ? under + 4 : visible * 0.42;
+  const ground = cramped && visible >= SLIVER ? Math.max(116, Math.min(usual, visible - soilMin)) : usual;
   const limit = height - covered - 4;
   const spots = new Map<number, Spot>();
 
@@ -176,20 +194,26 @@ export function layout(guests: Guest[], room: Room): Plan {
     }),
   ];
   const total = surface.reduce((sum, s) => sum + s.wide, 0);
+  // 天空矮到字的下面站不了人，就站到字的右邊
+  const from = cramped && ground - stander - 5 < words.bottom ? Math.max(gutter - 8, words.right + 6) : gutter - 8;
   let edge = surface.length ? Math.min(width * 0.76 + surface[0].wide / 2, width - 6) : 0;
-  if (edge - total < gutter - 8) edge = width - 6;
-  const squeeze = Math.min(1, (edge - gutter + 8) / Math.max(total, 1));
+  if (edge - total < from) edge = width - 6;
+  const squeeze = Math.min(1, (edge - from) / Math.max(total, 1));
   const walls: { from: number; to: number; bottom: number }[] = [];
   for (const s of surface) {
     const w = s.wide * squeeze;
     const x = edge - w / 2;
     edge -= w;
-    const k = Math.max(squeeze, 0.62);
-    // 衝出來的時候，字在旁邊就儘管大；頭上有字就到字底下為止，旁邊有人就不要壓到
+    const k = Math.max(squeeze, 0.5);
+    // 衝出來的時候，盡量大：到旁邊的字、頭上的字或右上角的按鈕為止，旁邊有人就不要壓到
     const alone = Math.min(ground * 0.82, wide ? 300 : 152);
     const full = surface.length > 1 ? Math.min(alone, s.size * k * 1.25) : alone;
-    const head = ((ground - words.bottom - 8) * 100) / heightOf(s.g.kind, 1);
-    const clear = (size: number) => (x - (halfOf(s.g.kind, 1) * size) / 100 > words.right ? size : Math.min(size, Math.max(head, stander * k)));
+    const upTo = (y: number) => ((ground - y - 8) * 100) / heightOf(s.g.kind, 1);
+    const reach = (px: number) => (px * 100) / halfOf(s.g.kind, 1);
+    const clear = (size: number) => {
+      const most = x + (halfOf(s.g.kind, 1) * size) / 100 > tools.left ? Math.min(size, upTo(tools.bottom)) : size;
+      return Math.min(most, Math.max(reach(x - words.right - 4), upTo(words.bottom), stander * k));
+    };
     const now = s.zone === 'stand' ? clear(s.size * k) / s.size : k;
     spots.set(s.g.id, { zone: s.zone, x, y: s.y, size: s.size * now, tall: s.tall * now, half: s.half * now, hero: clear(full), label: s.label, text: x, room: w - 4 });
     walls.push({ from: x - w / 2, to: x + w / 2, bottom: s.bottom });
@@ -262,7 +286,9 @@ export function layout(guests: Guest[], room: Room): Plan {
       );
     }
     down((r) => r.y);
-    const fits = rows.every((r) => r.y <= end - Math.max(r.tall / 2, d.num / 2) - 1);
+    // 右邊那欄的菇太胖，會壓到這朵的倒數
+    const squashed = (r: Row) => rows.some((o) => o.x > r.x + 40 && Math.abs(o.y - r.y) < (o.tall + d.num) / 2 && textOf(r) + wideOf(r.left) * d.num > o.x - o.half);
+    const fits = rows.every((r) => r.y <= end - Math.max(r.tall / 2, d.num / 2) - 1 && !squashed(r));
     return { rows, fits, floor, deepest, d };
   };
 
@@ -313,5 +339,5 @@ export function layout(guests: Guest[], room: Room): Plan {
     spots.set(g.id, { zone: 'below', x, y: Math.max(scale(g.left), limit + tall / 2 + 14), size, tall, half: tall / 2, hero: 0, label: 'none', text: x, room: 80, column });
   });
 
-  return { ground, row, lines: LAYERS.map(({ at }) => scale(at)), limit, type: { name: d.name, num: d.num, lead: d.lead }, below: soil.length - rows.length, note: limit - 24 > Math.max(ground + 8, ...walls.filter((wall) => wall.to > width - 110).map((wall) => wall.bottom)), spots };
+  return { ground, row, lines: LAYERS.map(({ at }) => scale(at)), limit, type: { name: d.name, num: d.num, lead: d.lead }, below: soil.length - rows.length, rule: room.rule && !low && limit - ground >= THICK, note: limit - 24 > Math.max(ground + 8, ...walls.filter((wall) => wall.to > width - 110).map((wall) => wall.bottom)), spots };
 }

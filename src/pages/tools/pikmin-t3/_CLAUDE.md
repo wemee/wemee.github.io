@@ -11,6 +11,7 @@
 | `src/lib/pikmin/time.ts`、`beds.ts` | 算時間、存檔。`t3calc` 舊格式照樣讀寫，多了 `at`（毫秒）和 `kind` |
 | `src/lib/pikmin/shot.ts` | 截圖是幾點截的：檔名、EXIF/XMP、檔案時間，都沒有就回 null，畫面要老實說 |
 | `src/lib/pikmin/carry.ts` | 行事曆檔、傳給朋友的 `#k=` |
+| `src/lib/pikmin/demo.ts` | 沒人用的時候自己演的劇本，第幾秒土裡有誰。版面測試照著它走一圈 |
 | `src/lib/pikmin/layout.ts` | 誰站在哪裡、刻度線在哪、要不要換小一號。純函式，改版面先改這裡 |
 | `src/lib/pikmin/mushrooms.ts`、`ground.ts` | 畫菇和土，只吃 Canvas context |
 | `_app.ts` | 狀態、輸入、提醒 |
@@ -25,6 +26,10 @@
 - 地面上從右邊排過來：正在頂的在最右邊，早就冒了的往左讓。地上有人的時候，天空的字會縮小，空出一排給它們。
 - 每朵冒出來，天空至少喊它 6 秒（`_app.ts` 的 `HOLD`），再換下一朵倒數；差不到 6 秒的一起喊。
 - 提示、鍵盤蓋住多少，`covered` 就給多少，土會往上讓。放不下的留在下面，寫「下面還有幾朵」。
+- iPhone 的 Safari 扣掉網址列只剩 664 高（SE 是 553），開著鍵盤就是第一屏。直著拿的手機，大數字和「用截圖」「×」
+  同一行，省下來的高度給土；剩下的高度由 `layout.ts` 分給天空和土，再矮就把天空的字縮小（`is-squat`）。
+  這些都看 `svh`，不要用 `@media (max-height)` 切兩套：網址列一收高度就變，鍵盤會跳。
+- 5 分鐘那條線上的整句規則畫在 canvas 上，土太薄（`THICK`）就只寫「5 分」。改版面要在 390×664、360×640、375×553 看一圈示範。
 - 字的大小由 `layout.ts` 的 `densities` 給，寫進 CSS 變數 `--name`、`--num`、`--lead`，不要在 CSS 另外寫死。
 
 ## 改之前先看

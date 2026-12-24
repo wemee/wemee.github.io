@@ -2,7 +2,8 @@ import { createIntake, say } from '@/components/tools/shared';
 import { clamp, debug, keepAwake, mountMuteButton, read, reducedMotion, share, sound, write } from '@/lib/kit';
 import { BEDS, freeBed, freeKind, KEY, LINGER, readBeds, writeBeds, type Bed } from '@/lib/pikmin/beds';
 import { calendar, fromHash, popsOf, toHash, toText, type Pop } from '@/lib/pikmin/carry';
-import { depthOf, type Guest } from '@/lib/pikmin/layout';
+import { demoGuests, demoId, SCRIPT } from '@/lib/pikmin/demo';
+import type { Guest } from '@/lib/pikmin/layout';
 import { drawMushroom, heightOf, SPECIES } from '@/lib/pikmin/mushrooms';
 import { timeOfShot } from '@/lib/pikmin/shot';
 import { clock, countdown, digitsFrom, EXTRA, HOT, left, MAX_DIGITS, parseDigits, popAt, spoken } from '@/lib/pikmin/time';
@@ -75,24 +76,7 @@ interface Demo {
   typed: number;
   planted: boolean;
 }
-const SCRIPT = { digits: '1234', plant: 1.7, rush: 3, hot: 5.6, pop: 7.1, end: 10.6 };
-/** 旁邊已經在睡的幾朵：第幾種、還有幾秒 */
-const SLEEPERS = [[2, 41 * 60 + 8], [3, 27 * 60 + 40], [6, 72 * 60 + 15]] as const;
 let demo: Demo | null = null;
-const DEMO_ID = 1000;
-const DEMO_FIRST = parseDigits(SCRIPT.digits) + EXTRA;
-const demoLeft = (t: number): number => {
-  if (t < SCRIPT.rush) return DEMO_FIRST - Math.max(0, t - SCRIPT.plant);
-  if (t < SCRIPT.hot) {
-    // 在土裡等速往上爬，不是等速過時間，不然最後一段會一閃就沒了
-    const from = depthOf(DEMO_FIRST, 2400);
-    const u = from + (depthOf(HOT, 2400) - from) * ((t - SCRIPT.rush) / (SCRIPT.hot - SCRIPT.rush));
-    return 240 * (Math.exp(u * Math.log(1 + 2400 / 240)) - 1);
-  }
-  if (t < SCRIPT.pop) return HOT * (1 - (t - SCRIPT.hot) / (SCRIPT.pop - SCRIPT.hot));
-  return SCRIPT.pop - t;
-};
-const demoKind = () => [0, 7, 4, 5, 10, 8][demo!.round % 6];
 
 function demoItems(): Guest[] {
   if (!demo) return [];
@@ -112,12 +96,9 @@ function demoItems(): Guest[] {
     press('plant');
     settle();
     paintEntry();
-    stage.dropIn(DEMO_ID + 10 + demo.round);
+    stage.dropIn(demoId(demo.round));
   }
-  const gone = DEMO_FIRST - demoLeft(t);
-  const list = SLEEPERS.slice(0, wideScreen.matches ? 3 : 1).map(([kind, s], i) => ({ id: DEMO_ID + i, kind, left: s - gone }));
-  if (t > SCRIPT.plant && t < SCRIPT.end) list.push({ id: DEMO_ID + 10 + demo.round, kind: demoKind(), left: demoLeft(t) });
-  return list.sort((x, y) => x.left - y.left);
+  return demoGuests(t, demo.round, wideScreen.matches);
 }
 
 const startDemo = () => {
@@ -174,17 +155,20 @@ const stage = createStage(world, {
     const stars = starIds();
     const covered =
       !wideScreen.matches && root.classList.contains('is-open')
-        ? pad.offsetHeight + (toastBox.hidden ? 0 : toastBox.offsetHeight + 5)
+        ? world.clientHeight - pad.offsetTop + (toastBox.hidden ? 0 : toastBox.offsetHeight + 5)
         : world.clientHeight - dock.offsetTop;
     roof = world.clientHeight - (wideScreen.matches ? 0 : covered);
     root.classList.toggle('is-tight', roof < stage.land.ground);
+    root.classList.toggle('is-squat', !wideScreen.matches && roof < SQUAT);
     root.classList.toggle('is-crowded', !wideScreen.matches && covered > 200 && !stars.length && (stage.plan?.row ?? 0) > 0);
     return {
       items: list,
       wide: wideScreen.matches && !lowScreen.matches,
       covered,
       stars,
-      words: { right: Math.max(big.offsetLeft + big.offsetWidth, when.offsetLeft + when.offsetWidth), bottom: (also.hidden ? when : also).offsetTop + (also.hidden ? when : also).offsetHeight },
+      // 沒顯示的那幾行量出來是 0，不影響
+      words: { right: Math.max(...lines.map((el) => el.offsetLeft + el.offsetWidth)), bottom: Math.max(...lines.map((el) => el.offsetTop + el.offsetHeight)) },
+      tools: { left: tools.offsetLeft, bottom: tools.offsetTop + tools.offsetHeight },
       rule: !!demo || list.length === 0,
     };
   },
@@ -337,11 +321,15 @@ const big = $('.pk-digits');
 const when = $('.pk-when');
 /** 天空在喊「冒出來了」，可是下一朵也快了 */
 const also = $('.pk-also');
+const lines = [headline, big, when, also];
 const skyName = $('.pk-name span');
 const demoTag = $('.pk-name b');
+const tools = $('.pk-tools');
 let digitFor = '';
 /** 天空和土露出來的高度。看截圖的時候鍵盤會一路蓋到天空 */
 let roof = 999;
+/** 露出來不到這麼高（小手機開著鍵盤），天空的字就小一號 */
+const SQUAT = 290;
 
 function paintSky() {
   const stars = starIds();
@@ -391,12 +379,15 @@ function fit(pattern: string) {
   const ground = Math.round((stage?.land.ground || 232) - (stage?.land.row ?? 0));
   const tight = roof < ground;
   const crowded = root.classList.contains('is-crowded');
-  const key = `${pattern}|${width}|${tight ? roof : ground}|${crowded}`;
+  const squat = root.classList.contains('is-squat');
+  const key = `${pattern}|${width}|${tight ? roof : ground}|${crowded}|${squat}`;
   if (key === digitFor) return;
   digitFor = key;
   const em = [...pattern].reduce((sum, c) => sum + (c === ':' ? 0.277 : 0.6), 0);
+  // 地上有人、天空又矮：數字縮到左半邊，菇站它右邊（layout.ts 會讓開）
+  const half = crowded && ground < 108;
   // 扣掉名字那行，和下面寫幾點冒的那行（橫著拿的時候那行在右邊；手機開著鍵盤又有人站著，那行就不寫）
-  const [tall, wide] = lowScreen.matches ? [ground - 74, width - 164] : wideScreen.matches ? [ground - 158, width - 80] : [tight ? roof - 76 : ground - (crowded ? 74 : 116), width - 28];
+  const [tall, wide] = lowScreen.matches ? [ground - 74, width - 164] : wideScreen.matches ? [ground - 158, width - 80] : half ? [ground + stage.land.row - 60, width * 0.45] : [tight ? roof - 76 : ground - (crowded ? 74 : squat ? 90 : 116), width - 28];
   big.style.setProperty('--digit', `${Math.floor(Math.min(wide / em, tall / 0.72))}px`);
 }
 
@@ -433,12 +424,12 @@ function paintEntry() {
 
 function paintSum() {
   if (demo) {
-    sumBox.innerHTML = demo.typed > 0 ? '＋5 分鐘，算好幾點冒' : '照抄遊戲上的數字';
+    sumBox.innerHTML = demo.typed > 0 ? '＋5 分鐘，算好幾點冒' : '照抄遊戲上的剩餘時間';
     return;
   }
   const was = into === null ? null : beds[into].at;
   if (!digits) {
-    setText(sumBox, was !== null ? `原本 ${clock(was, now())} 冒。照抄遊戲現在的數字` : shots.length ? '照著截圖打' : '照抄遊戲上的數字');
+    setText(sumBox, was !== null ? `原本 ${clock(was, now())} 冒。照抄遊戲現在的數字` : shots.length ? '照著截圖打' : '照抄遊戲上的剩餘時間');
     return;
   }
   const remaining = parseDigits(digits);

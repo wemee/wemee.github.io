@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { BEDS, emptyBeds, freeBed, freeKind, KEY, LINGER, readBeds, writeBeds } from './beds';
 import { calendar, fromHash, popsOf, toHash } from './carry';
-import { LAYERS } from './ground';
+import { demoGuests, SCRIPT } from './demo';
+import { LAYERS, RULE } from './ground';
 import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Room } from './layout';
 import { halfOf, heightOf, SPECIES } from './mushrooms';
 import { timeInBytes, timeInName, timeOfShot } from './shot';
@@ -284,6 +285,8 @@ describe('誰站在哪裡', () => {
     手機: { width: 390, height: 792, covered: 64 },
     手機開鍵盤: { width: 390, height: 792, covered: 390 },
     手機開鍵盤還有地名: { width: 390, height: 792, covered: 436 },
+    Safari開鍵盤: { width: 390, height: 612, covered: 286 },
+    SE開鍵盤: { width: 375, height: 501, covered: 275 },
     小手機: { width: 320, height: 516, covered: 64 },
     橫著拿: { width: 504, height: 338, covered: 0 },
     平板: { width: 768, height: 972, covered: 64 },
@@ -294,6 +297,7 @@ describe('誰站在哪裡', () => {
   const room = (screen: string, more: Partial<Room> = {}): Room => ({
     width: 0, height: 0, covered: 0, wide: false, stars: [], columns: new Map(),
     words: screens[screen].wide ? { right: 600, bottom: 250 } : { right: 230, bottom: 140 },
+    tools: { left: screens[screen].width! - (screens[screen].wide ? 190 : 126), bottom: screens[screen].wide ? 64 : 52 }, rule: false,
     ...screens[screen], ...more,
   });
   const guests = (...lefts: number[]): Guest[] => lefts.map((left, id) => ({ id, kind: (id * 5) % 12, left }));
@@ -389,9 +393,55 @@ describe('誰站在哪裡', () => {
     }
   });
 
+  /** 手機真正看得到的高度（扣掉 Safari 的網址列、頁面頂端那條）和鍵盤多高 */
+  const views: [string, number, number, number, boolean?][] = [
+    ['iPhone SE', 375, 501, 275], ['360×640', 360, 588, 280], ['iPhone 15', 393, 607, 285], ['iPhone 14', 390, 612, 286], ['iPhone 16 Pro', 402, 629, 292],
+    ['384×700', 384, 648, 293], ['iPhone 14 Plus', 430, 687, 307], ['Android', 412, 728, 317], ['iPhone 16 Pro Max', 440, 711, 312], ['390×844', 390, 792, 340],
+    ['橫著拿', 504, 290, 0], ['平板', 768, 972, 357], ['小筆電', 684, 648, 0, true], ['1280×800', 895, 748, 0, true], ['1920×1080', 1500, 1028, 0, true],
+  ];
+
+  test('一打開的示範，從頭到尾：5 分鐘那條線上的字不被壓到，菇都看得到，冒出來不頂到大字和按鈕', () => {
+    const wrong: string[] = [];
+    for (const [name, width, height, covered, wide = false] of views) {
+      const across = covered === 0;
+      for (let round = 0; round < 6; round++) {
+        const columns = new Map<number, number>();
+        const said = new Set<boolean>();
+        for (let t = 0; t < SCRIPT.end; t += 0.15) {
+          const all = demoGuests(t, round, across);
+          const stars = all.filter((g) => g.left <= 0).map((g) => g.id);
+          const r = room(wide ? '桌機' : '手機', { width, height, covered, columns, stars, rule: true, words: wide ? { right: 460, bottom: 240 } : { right: across ? 226 : 16 + width * 0.114 * 4, bottom: across ? 105 : 125 }, tools: { left: width - (wide ? 190 : 126), bottom: wide ? 64 : 52 } });
+          const plan = layout(all, r);
+          for (const [id, spot] of plan.spots) if (spot.column !== undefined) columns.set(id, spot.column);
+          const list = boxes(all, plan, wide);
+          const at = `${name} 第 ${round} 圈 ${t.toFixed(2)} 秒`;
+          said.add(plan.rule);
+          // 尺上的字：手機 12px 從 8 開始，桌機 14px 從 40 開始
+          const em = plan.rule ? [...RULE].reduce((sum, c) => sum + (/[ -~]/.test(c) ? 0.6 : 1), 0) : 2.4;
+          const line = { id: -1, what: '規則', x0: wide ? 40 : 8, x1: wide ? 40 + em * 14 : 8 + em * 12, y0: plan.lines[0] - 7, y1: plan.lines[0] + 8 };
+          for (const hit of hits([...list, line])) wrong.push(`${at}：${hit}`);
+          if (plan.limit - plan.ground < (stars.length ? 48 : 84)) wrong.push(`${at}：土只剩 ${Math.round(plan.limit - plan.ground)}`);
+          for (const g of all) {
+            const spot = plan.spots.get(g.id)!;
+            if (spot.zone === 'below' && !stars.length) wrong.push(`${at}：${g.id} 看不到`);
+            if (g.left > 0) continue;
+            const top = plan.ground - (heightOf(g.kind, 1) * spot.hero) / 100;
+            const half = (halfOf(g.kind, 1) * spot.hero) / 100;
+            if (spot.hero < (across && !wide ? 60 : 80)) wrong.push(`${at}：衝出來只有 ${Math.round(spot.hero)}`);
+            if (spot.x + half > r.tools.left && top < r.tools.bottom) wrong.push(`${at}：頂到右上角的按鈕`);
+            if (spot.x - half < r.words.right && top < r.words.bottom) wrong.push(`${at}：蓋到「冒出來了」`);
+          }
+        }
+        // 字不要演到一半換來換去
+        if (said.size > 1) wrong.push(`${name} 第 ${round} 圈 規則換了寫法`);
+      }
+    }
+    expect([...new Set(wrong.map((w) => w.replace(/ [\d.]+ 秒/, '')))]).toEqual([]);
+  });
+
   test('一朵剛冒、一朵在頂、一朵還在等：從頭到尾三朵的名字都看得到', () => {
     const wrong: string[] = [];
-    for (const screen of ['手機', '小手機', '橫著拿', '桌機', '大螢幕']) {
+    for (const screen of ['手機', 'Safari開鍵盤', 'SE開鍵盤', '小手機', '橫著拿', '桌機', '大螢幕']) {
       for (const gaps of [[25, 25], [8, 30], [2, 2], [3, 40], [0, 0], [7, 7]]) {
         for (let t = -70; t < 60; t += 1) {
           const all = guests(-t, gaps[0] - t, gaps[0] + gaps[1] - t);

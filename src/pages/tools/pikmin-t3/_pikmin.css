@@ -56,9 +56,16 @@
 .pk-also { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
 /* 開著鍵盤又有人站在地上：位子留給菇 */
 .is-crowded .pk-when { display: none; }
-/* 看截圖的時候天空只剩一條，一行講完 */
-.is-tight .pk-headline { font-size: min(11.4vw, 62px); }
-.is-tight .pk-headline br, .is-tight .pk-when { display: none; }
+/* 小手機開著鍵盤，或在看截圖：天空只剩一條，一行講完 */
+.is-squat .pk-sky { padding-top: 2px; }
+.is-squat .pk-headline, .is-squat .pk-digits.is-word { font-size: min(11.2vw, 62px); white-space: nowrap; }
+.is-squat .pk-digits { margin-top: 5px; }
+.is-squat .pk-digits.is-word { margin-top: 0; }
+.is-squat .pk-when { margin-top: 9px; font-size: 15px; }
+.is-squat .is-word + .pk-when { margin-top: 0; }
+/* 下一朵也快了，那句比較要緊 */
+.is-squat .pk-when:has(+ .pk-also:not([hidden])) { display: none; }
+.is-squat .pk-headline br, .is-tight .pk-when { display: none; }
 
 .pk-labels { position: absolute; inset: 0; pointer-events: none; }
 .pk-labels button {
@@ -131,7 +138,7 @@
 .pk .pk-tidy input:focus-visible { outline: 0; box-shadow: inset 0 -4px var(--yellow); }
 .pk-tidy li button { flex: none; width: 76px; border: 0; background: #fff; }
 
-.pk-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: clamp(46px, 6.7svh, 60px); gap: 3px; padding-top: 3px; background: var(--ink); }
+.pk-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: clamp(44px, 6.9svh, 60px); gap: 3px; padding-top: 3px; background: var(--ink); }
 .pk-keys button { display: grid; place-items: center; border: 0; background: #fff; font: 400 32px/1 var(--fat); transition: background-color .25s; }
 .pk-keys svg { width: 34px; }
 .pk-keys button:active, .pk-keys .is-down { background: var(--yellow); transition: none; }
@@ -163,6 +170,21 @@
   .pk-tools button:hover { background: var(--yellow); }
   [data-sky='hot'] .pk-tools button:hover, [data-sky='out'] .pk-tools button:hover { background: #fff; }
   .pk-labels button:hover .name { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
+}
+
+/* ── 直著拿的手機：大數字和按鈕排同一行，省下來的高度給土。
+   高度只看 svh：Safari 的網址列一捲就收，用 @media 的高度分兩種排法，鍵盤會跟著跳 ── */
+@media (max-width: 619.98px), (max-width: 859.98px) and (min-height: 480.02px) {
+  .pk-entry, .pk-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .pk-entry > *, .pk-detail > * { grid-column: 1 / -1; min-width: 0; }
+  .pk-entry .pk-read, .pk-detail .pk-read { grid-column: 1; align-self: end; padding: 9px 0 0 16px; font-size: min((100vw - 142px) / 4.16, 9svh, 72px); }
+  .pk:not(.is-retime) .pk-entry .pk-ask { grid-area: 1 / 2; min-height: 0; padding: 0; }
+  .pk:not(.is-retime) .pk-entry .pk-ask p { display: none; }
+  .pk-sum { padding: 4px 16px 7px; }
+  .pk-detail .pk-read { grid-row: 2; }
+  .pk-detail .pk-nudge { grid-area: 2 / 2; gap: 0; padding: 0; background: none; }
+  .pk-detail .pk-nudge button { min-width: 62px; min-height: 48px; padding: 0; text-decoration: underline 3px var(--yellow); text-underline-offset: 6px; }
+  .pk-acts button { min-height: clamp(44px, 7.8svh, 52px); }
 }
 
 /* ── 寬螢幕：土鋪滿左邊，鍵盤固定在右邊。條件改了，_app.ts 的 wideScreen、lowScreen 也要改 ── */
