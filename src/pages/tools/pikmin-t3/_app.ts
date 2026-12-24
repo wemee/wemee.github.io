@@ -24,7 +24,9 @@ const entry = $('.pk-entry');
 const detail = $('.pk-detail');
 const shotBox = $('.pk-shot');
 const labels = $('.pk-labels');
-const wideScreen = matchMedia('(min-width: 860px)');
+/** 左右兩欄：桌機，或手機橫著拿。條件和 _pikmin.css 一樣 */
+const wideScreen = matchMedia('(min-width: 860px), (min-width: 620px) and (max-height: 480px)');
+const lowScreen = matchMedia('(min-width: 620px) and (max-height: 480px)');
 
 /** 驗收時快轉用，平常是 0 */
 let skew = 0;
@@ -152,11 +154,14 @@ const stage = createStage(world, {
     const list = items();
     check();
     paintSky();
-    const open = root.classList.contains('is-open');
+    paintLeft();
+    const covered = wideScreen.matches ? 0 : root.classList.contains('is-open') ? pad.offsetHeight : $('.pk-dock').offsetHeight;
+    roof = world.clientHeight - covered;
+    root.classList.toggle('is-tight', roof < stage.land.ground);
     return {
       items: list,
-      wide: wideScreen.matches,
-      covered: wideScreen.matches ? 0 : open ? pad.offsetHeight : $('.pk-dock').offsetHeight,
+      wide: wideScreen.matches && !lowScreen.matches,
+      covered,
       star: starId(),
       rule: !!demo || list.length === 0,
     };
@@ -299,6 +304,8 @@ const when = $('.pk-when');
 const skyName = $('.pk-name span');
 const demoTag = $('.pk-name b');
 let digitFor = '';
+/** 天空和土露出來的高度。看截圖的時候鍵盤會一路蓋到天空 */
+let roof = 999;
 
 function paintSky() {
   const star = starId();
@@ -342,14 +349,15 @@ function paintSky() {
 /** 字盡量大：佔滿寬度，但不高過天空。只看有幾位數，跳秒時大小才不會變 */
 function fit(pattern: string) {
   const width = world.clientWidth;
-  const key = `${pattern}|${width}|${Math.round(stage?.land.ground ?? 0)}`;
+  const ground = Math.round(stage?.land.ground || 232);
+  const tight = roof < ground;
+  const key = `${pattern}|${width}|${tight ? roof : ground}`;
   if (key === digitFor) return;
   digitFor = key;
   const em = [...pattern].reduce((sum, c) => sum + (c === ':' ? 0.277 : 0.6), 0);
-  const wide = wideScreen.matches;
-  const ground = Math.round(stage?.land.ground || 232);
-  const tall = (ground - (wide ? 158 : 116)) / 0.72;
-  big.style.setProperty('--digit', `${Math.floor(Math.min((width - (wide ? 80 : 28)) / em, tall))}px`);
+  // 扣掉名字那行，和下面寫幾點冒的那行（橫著拿的時候那行在右邊）
+  const [tall, wide] = lowScreen.matches ? [ground - 74, width - 164] : wideScreen.matches ? [ground - 158, width - 80] : [tight ? roof - 76 : ground - 116, width - 28];
+  big.style.setProperty('--digit', `${Math.floor(Math.min(wide / em, tall / 0.72))}px`);
 }
 
 // ── 打數字 ──
@@ -460,6 +468,7 @@ function paintPlaces() {
 const open = () => {
   root.classList.add('is-open');
   pad.setAttribute('aria-label', '記一朵菇');
+  seatToast();
   stage.wake();
 };
 function close() {
@@ -467,6 +476,7 @@ function close() {
   if (!wideScreen.matches && planted()) root.classList.remove('is-open');
   dropShots();
   paintEntry();
+  seatToast();
   stage.wake();
 }
 
@@ -535,10 +545,17 @@ function paintDetail() {
   if (bed.at === null) return closeDetail();
   const s = left(bed.at, now());
   title.placeholder = `${SPECIES[bed.kind].name}在哪裡？`;
-  setText($('.pk-read', detail), countdown(s));
+  paintLeft();
   const game = Math.ceil(s - EXTRA);
   setText($('.pk-sum', detail), `${clock(bed.at, now())} 冒出來。${game > 0 ? `遊戲現在應該剩 ${game < HOT ? `${game} 秒` : countdown(game)}` : '遊戲那朵打完了'}`);
   [...kinds.children].forEach((el, k) => el.setAttribute('aria-checked', String(k === bed.kind)));
+}
+
+/** 每一幀都對一次，才不會比天空慢一秒 */
+const detailLeft = $('.pk-read', detail);
+function paintLeft() {
+  const at = picked === null ? null : beds[picked].at;
+  if (at !== null) setText(detailLeft, countdown(left(at, now())));
 }
 
 title.addEventListener('input', () => {
@@ -601,7 +618,10 @@ detail.addEventListener('click', async (event) => {
     toCalendar([{ name: nameOf(bed), at: bed.at! }]);
   } else if (act === 'share') {
     const pop = { name: nameOf(bed), at: bed.at!, kind: bed.kind };
-    const result = await share({ text: `${toText([pop], now())}\n這裡會冒一朵新的菇`, url: location.origin + location.pathname + toHash([pop]) });
+    const content = { text: `${toText([pop], now())}\n這裡會冒一朵新的菇`, url: location.origin + location.pathname + toHash([pop]) };
+    // 桌機的系統分享面板裡沒有聊天軟體，直接複製比較快
+    const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const result = mouse ? await navigator.clipboard.writeText(`${content.text}\n${content.url}`).then(() => 'copied', () => share(content)) : await share(content);
     if (result === 'copied') toast('時間和連結複製好了，貼給朋友');
     if (result === 'failed') toast('這個瀏覽器不讓我複製，用截圖傳吧');
   }
@@ -683,7 +703,13 @@ rest(everySecond);
 const toastBox = $('.pk-toast');
 let toastTimer = 0;
 let undo: (() => void) | undefined;
+/** 手機的鍵盤會蓋住按鈕那一排，開著的時候改貼在鍵盤上面 */
+function seatToast() {
+  const seat = root.classList.contains('is-open') && !wideScreen.matches ? pad : $('.pk-dock');
+  if (toastBox.parentElement !== seat) seat.prepend(toastBox);
+}
 function toast(text: string, action = '', run?: () => void) {
+  seatToast();
   toastBox.hidden = false;
   toastBox.firstElementChild!.textContent = text;
   toastBox.lastElementChild!.textContent = action;

@@ -286,6 +286,12 @@ describe('深度就是時間', () => {
     }
   });
 
+  test('擠得下就不會有誰掉到畫面外面，真的擠不下也不會鑽出地面', () => {
+    const slots = Array.from({ length: 12 }, (_, id) => ({ id, left: 8000 + id * 60 }));
+    for (const { y } of arrange(slots, land, 2, 54).values()) expect(y).toBeLessThanOrEqual(land.floor);
+    for (const { y } of arrange(slots, { ...land, floor: 320 }, 2, 54).values()) expect(y).toBeGreaterThanOrEqual(land.ground);
+  });
+
   test('新來的不會把別人擠走，已經分好欄的不換欄', () => {
     const before = arrange([{ id: 1, left: 1500 }], land, 2, 54);
     const after = arrange([{ id: 1, left: 1500, column: before.get(1)!.column }, { id: 2, left: 1400 }], land, 2, 54);

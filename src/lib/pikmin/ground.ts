@@ -382,12 +382,16 @@ export function arrange(slots: Slot[], land: Land, columns: number, gap: number)
   }
 
   const out = new Map<number, { column: number; y: number }>();
-  const last = Array.from({ length: columns }, () => -Infinity);
-  for (const { id, left } of sorted) {
-    const column = chosen.get(id)!;
-    const y = Math.max(yOf(left, land), last[column] + gap);
-    last[column] = y;
-    out.set(id, { column, y });
+  for (let column = 0; column < columns; column++) {
+    const own = sorted.filter((s) => chosen.get(s.id) === column);
+    const ys = own.map((s) => yOf(s.left, land));
+    // 太近的往下推；推出畫面了就整疊往上擠；擠到地面還不夠才讓它超出去
+    for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + gap);
+    let limit = land.floor;
+    for (let i = ys.length - 1; i >= 0; i--) limit = (ys[i] = Math.min(ys[i], limit)) - gap;
+    let least = land.ground;
+    for (let i = 0; i < ys.length; i++) least = (ys[i] = Math.max(ys[i], least)) + gap;
+    own.forEach((s, i) => out.set(s.id, { column, y: ys[i] }));
   }
   return out;
 }

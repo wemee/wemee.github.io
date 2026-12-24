@@ -50,6 +50,9 @@
 .pk-when { margin-top: 14px; font-size: 18px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .is-word + .pk-when { margin-top: 2px; }
 .pk-headline + .pk-digits[hidden] + .pk-when:empty { display: none; }
+/* 看截圖的時候天空只剩一條，一行講完 */
+.is-tight .pk-headline { font-size: min(11.4vw, 62px); }
+.is-tight .pk-headline br, .is-tight .pk-when { display: none; }
 
 .pk-labels { position: absolute; inset: 0; pointer-events: none; }
 .pk-labels button {
@@ -79,6 +82,7 @@
 .pk-hint button { min-height: 48px; border: 0; border-top: 3px solid var(--ink); background: #fff; }
 .pk-hint button + button { border-left: 3px solid var(--ink); }
 .pk-hint [data-hint='close'] { position: absolute; right: 0; width: 48px; border: 0; font-size: 26px; line-height: 1; background: none; }
+.pk-pad > .pk-toast { position: absolute; inset: auto 0 calc(100% + 5px); border-top: 5px solid var(--ink); }
 @keyframes pk-up { from { transform: translateY(100%); } }
 
 /* ── 鍵盤 ── */
@@ -135,8 +139,14 @@
   .pk-labels button:hover .name { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
 }
 
-/* ── 寬螢幕：土鋪滿左邊，鍵盤固定在右邊 ── */
-@media (min-width: 860px) {
+@media (max-width: 349px) {
+  .pk-labels .name { font-size: 14px; }
+  .pk-labels .left { font-size: 23px; }
+  .pk-labels .is-next .left { font-size: 26px; }
+}
+
+/* ── 寬螢幕：土鋪滿左邊，鍵盤固定在右邊。條件改了，_app.ts 的 wideScreen、lowScreen 也要改 ── */
+@media (min-width: 860px), (min-width: 620px) and (max-height: 480px) {
   .pk { grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px); min-height: max(var(--stage), 620px); }
   .pk-sky { padding: 20px 28px 0 40px; }
   .pk-name { font-size: 30px; }
@@ -174,6 +184,39 @@
   .pk-kinds canvas { width: 64px; height: 64px; }
   .pk-nudge button, .pk-acts button { min-height: 60px; }
 }
+/* 手機橫著拿：一樣兩欄，全部壓扁 */
+@media (min-width: 620px) and (max-height: 480px) {
+  .pk { grid-template-columns: minmax(0, 1fr) 340px; min-height: max(var(--stage), 290px); }
+  .pk-sky { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 16px; padding: 4px 12px 0 16px; }
+  .pk-top { flex: 1 0 100%; }
+  .pk-name { font-size: 22px; }
+  .pk-digits { margin-top: 6px; }
+  .pk-headline { margin-top: 4px; font-size: 52px; }
+  .pk-digits.is-word { margin: 0; font-size: 52px; }
+  .pk-when, .is-word + .pk-when { margin: 0 0 6px; font-size: 15px; }
+  .pk-labels .name { font-size: 14px; }
+  .pk-labels .left { font-size: 24px; }
+  .pk-labels .is-next .left { font-size: 28px; }
+  .pk-dock { max-width: none; margin: auto 0 0; }
+  .pk-ask { min-height: 44px; padding-left: 16px; }
+  .pk-ask p { font-size: 18px; }
+  .pk-ask button { height: 44px; }
+  .pk-read { padding: 2px 16px 0; font-size: 60px; }
+  .pk-sum { min-height: 26px; padding: 2px 16px 5px; font-size: 15px; }
+  .pk-places { flex-wrap: nowrap; overflow-x: auto; }
+  .pk-places button { min-height: 40px; }
+  .pk-keys { grid-auto-rows: minmax(36px, 1fr); }
+  .pk-keys button { font-size: 28px; }
+  .pk .pk-keys .pk-plant { font-size: 20px; }
+  .pk-title { height: 44px; font-size: 22px; }
+  .pk-kinds { display: flex; flex: 1; align-items: stretch; overflow-x: auto; }
+  .pk-kinds button { width: 58px; padding: 4px 0; font-size: 12px; }
+  .pk-kinds canvas { width: 42px; height: 42px; }
+  .pk-nudge button, .pk-acts button { min-height: 44px; font-size: 16px; }
+  .pk-shot-view { height: 110px; }
+  .pk-shot p { padding: 4px 16px; font-size: 13px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pk *, .pk { animation: none !important; transition: none !important; }
 }

@@ -85,7 +85,7 @@ export function createStage(box: HTMLElement, options: StageOptions) {
 
   // 手機鍵盤打開時土只剩一小截，天空讓一點給它
   const groundOf = (wide: boolean, height: number, cramped: boolean) =>
-    wide ? clamp(height * 0.42, 280, 470) : clamp(height * 0.3, 200, 236) - (cramped ? 18 : 0);
+    wide ? clamp(height * 0.42, 280, 470) : height < 440 ? height * 0.47 : clamp(height * 0.3, 200, 236) - (cramped ? 18 : 0);
 
   const spray = (x: number, y: number, count: number, power: number, spread = 1.5) =>
     dirt.burst({ x, y, count, angle: -Math.PI / 2, spread, speed: [power * 0.3, power], color: DIRT, size: [2.5, 8], life: [0.5, 1.1], gravity: 1500, spin: [-9, 9] });
@@ -95,11 +95,11 @@ export function createStage(box: HTMLElement, options: StageOptions) {
     const { width, height } = view2d;
     if (!width) return;
     clock += dt;
-    const S = view.wide ? clamp(height * 0.125, 76, 118) : view.items.length > 6 ? 50 : 60;
+    const S = view.wide ? clamp(height * 0.125, 76, 118) : width < 350 || height < 440 ? 48 : width > 600 ? 78 : view.items.length > 6 ? 50 : 60;
     // 手機開著鍵盤時天空矮了一截，站著的菇要縮一點才不會頂到大數字
     const cramped = !view.wide && view.covered > 200;
-    const gutter = view.wide ? 116 : 52;
-    const columns = view.wide ? Math.max(2, Math.floor((width - gutter) / 215)) : 2;
+    const gutter = view.wide ? 116 : width < 350 ? 44 : 52;
+    const columns = Math.max(2, Math.floor((width - gutter) / 215));
     const columnWidth = (width - gutter) / columns;
 
     const buriedNow = view.items.filter((i) => i.left > 0);
@@ -277,8 +277,14 @@ export function createStage(box: HTMLElement, options: StageOptions) {
         height: (heightOf(a.kind, a.open) * a.size) / 100,
         size: a.size,
         out: a.phase === 'burst' || a.phase === 'stand',
-        quiet: a.phase === 'fall' || a.phase === 'dig' || a.phase === 'burst' || (cramped && a.phase === 'stand') || (a.id === next?.id && a.left < HOT),
-        room: a.column === columns - 1 || a.column === undefined ? width - a.x + a.size * 0.5 : columnWidth - 8,
+        quiet:
+          a.phase === 'fall' ||
+          a.phase === 'dig' ||
+          a.phase === 'burst' ||
+          (a.id === next?.id && a.left < HOT) ||
+          // 鍵盤開著時：站著的字會疊到土裡的，太深的會被鍵盤切一半
+          (cramped && (a.phase === 'stand' || a.top + a.size * 0.5 + 24 > height - view.covered)),
+        room: a.column === columns - 1 || a.column === undefined ? width - a.x + a.size * 0.5 : columnWidth + a.size * 0.12,
       })),
     );
   }
