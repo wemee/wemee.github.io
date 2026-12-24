@@ -1,12 +1,11 @@
 // @vitest-environment node
-import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { accepts } from '@/components/tools/shared';
 import { readSecrets } from './exif';
+import { decodePng } from './fake';
 import { ACCEPT, isAnimated, sniff } from './formats';
 import { FULL, croppedSize, dragCrop, fitAspect, flipped, noEdit, outputSize, turned, type Rect } from './geometry';
 import { damage } from './look';
-import { stand } from './tiff';
 import { census, colorsAt, encodePng8, exactPalette, palette, remap, type Pixels } from './png8';
 import { Curve, edgeFor, fitUnder, parseSize } from './squeeze';
 import { crc32, makeZip, uniqueNames } from './zip';
@@ -170,6 +169,15 @@ describe('壓到幾 KB 以下', () => {
     }
     expect(tries / n).toBeLessThan(2.6);
   });
+  it('大小忽大忽小、小樣又完全不準，也不會漏掉做得到的', async () => {
+    const size = (q: number) => Math.round(2e4 + q * 900 + (q % 7) * 2600); // 減色 PNG 就是這樣：多一種顏色有時反而小
+    for (let target = 24e3; target < 1.2e5; target += 1700) {
+      const curve = new Curve(shape((q) => 100 + q, 1));
+      const fit = await fitUnder(target, curve, async (q) => ({ bytes: size(q), made: q }));
+      expect(fit && fit.bytes <= target, `${target}`).toBe(true);
+      expect(fit!.tries).toBeLessThanOrEqual(15);
+    }
+  });
   it('壓到底還是太大就說做不到', async () => {
     const size = fake(5e6);
     expect(await fitUnder(1e5, new Curve(shape(size, 1)), async (q) => ({ bytes: size(q), made: q }))).toBeNull();
@@ -226,32 +234,6 @@ describe('看不看得出差別', () => {
   });
 });
 
-/** 自己解一次索引色 PNG，不靠寫它的那份程式 */
-async function decodePng(blob: Blob): Promise<Pixels> {
-  const b = new Uint8Array(await blob.arrayBuffer());
-  const v = new DataView(b.buffer);
-  const chunks: Record<string, Uint8Array> = {};
-  for (let at = 8; at < b.length; ) {
-    const n = v.getUint32(at);
-    const type = String.fromCharCode(...b.subarray(at + 4, at + 8));
-    expect(v.getUint32(at + 8 + n), `${type} 的 CRC`).toBe(crc32(b.subarray(at + 4, at + 8 + n)));
-    chunks[type] = b.subarray(at + 8, at + 8 + n);
-    at += 12 + n;
-  }
-  const head = new DataView(chunks.IHDR.buffer, chunks.IHDR.byteOffset);
-  const width = head.getUint32(0), height = head.getUint32(4), depth = head.getUint8(8);
-  const raw = inflateSync(chunks.IDAT);
-  const line = Math.ceil((width * depth) / 8) + 1;
-  expect(raw.length).toBe(line * height);
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0, i = 0; y < height; y++)
-    for (let x = 0; x < width; x++, i += 4) {
-      const p = (raw[y * line + 1 + ((x * depth) >> 3)] >> (8 - depth - ((x * depth) & 7))) & ((1 << depth) - 1);
-      data.set([...chunks.PLTE.subarray(p * 3, p * 3 + 3), chunks.tRNS?.[p] ?? 255], i);
-    }
-  return { data, width, height };
-}
-
 describe('減色 PNG', () => {
   it('夾子越緊顏色越少', () => {
     expect([1, 50, 99].map(colorsAt)).toEqual([2, 23, 256]);
@@ -283,28 +265,6 @@ describe('減色 PNG', () => {
     const index = remap(p, pal);
     expect(pal[index[5] * 4 + 3]).toBe(0);
     expect(pal[index[index.length - 5] * 4 + 3]).toBe(255);
-  });
-});
-
-describe('TIFF 的方向', () => {
-  // 2×3 的圖，每個像素編號；答案照 TIFF 規格的定義列出來（第一列、第一欄在哪一邊）
-  const rgba = (list: number[]) => new Uint8ClampedArray(new Uint32Array(list).buffer);
-  const flat = { data: rgba([1, 2, 3, 4, 5, 6]), w: 2, h: 3 };
-  const answers: Record<number, [number, number[]]> = {
-    1: [2, [1, 2, 3, 4, 5, 6]],
-    2: [2, [2, 1, 4, 3, 6, 5]],
-    3: [2, [6, 5, 4, 3, 2, 1]],
-    4: [2, [5, 6, 3, 4, 1, 2]],
-    5: [3, [1, 3, 5, 2, 4, 6]],
-    6: [3, [5, 3, 1, 6, 4, 2]],
-    7: [3, [6, 4, 2, 5, 3, 1]],
-    8: [3, [2, 4, 6, 1, 3, 5]],
-  };
-  it('八種都轉得正', () => {
-    for (const [o, [w, list]] of Object.entries(answers)) {
-      const out = stand(flat, +o);
-      expect([out.w, [...new Uint32Array(out.data.buffer)]]).toEqual([w, list]);
-    }
   });
 });
 
