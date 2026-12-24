@@ -80,7 +80,8 @@ const titles = Object.fromEntries(ids.map((id) => {
 
   .op-strip { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 32px; min-height: 92px; padding: 12px var(--shell-pad) 14px; }
   .op-strip h1 { font: 400 clamp(24px, 2.6vw, 38px)/1.2 var(--home-round); }
-  .op-say { font-size: 17px; font-variant-numeric: tabular-nums; text-wrap: balance; }
+  /* 兩行時斷在標點後面，不要斷在「後／面」 */
+  .op-say { font-size: 17px; font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; }
   .op-tools { display: flex; align-items: center; justify-content: flex-end; }
   .op-tools > * { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 11px; border: 0; background: none; font: 400 17px/1 var(--home-round); text-decoration: none; justify-content: center; white-space: nowrap; }
   .op-tools > [hidden] { display: none; }

@@ -38,4 +38,9 @@ describe('公寓的格局', () => {
   it('每一間都有等活的畫面載好之前先墊著的圖', () => {
     for (const { id } of ROOMS) expect(existsSync(`public/works/home/${id}.webp`) || existsSync(`public/works/${id}.webp`), id).toBe(true);
   });
+
+  it('開場牆後的每一戶都有裁好的窄圖，桌機、手機各一張', () => {
+    const missing = TRIOS.flat().flatMap(({ id }) => [`door-${id}.webp`, `door-${id}-slim.webp`]).filter((f) => !existsSync(`public/works/home/${f}`));
+    expect(missing, '跑 node scripts/home-doors.mjs').toEqual([]);
+  });
 });
