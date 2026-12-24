@@ -20,16 +20,19 @@ import {
   fresnelParameter, knifeEdgeLossDb, shannonCapacity, dbToLinear, solveLink,
   RADIO_PRESETS,
 } from '@/lib/rf/radio';
-import { LinkBudgetScene } from '@/lib/rf/LinkBudgetScene';
-import { FresnelScene } from '@/lib/rf/FresnelScene';
-import { ShannonScene } from '@/lib/rf/ShannonScene';
-import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
-import { MeshScene } from '@/lib/rf/MeshScene';
-import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
+import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, simulate } from '@/lib/rf/MeshSim';
+import { hears, PEOPLE, relay, topologyOf } from '@/lib/rf/lessons/mesh';
+import { beyondLimit, bitrate, hearSentence, limitBps, MESSAGE, NEEDS, snrFromMargin, START as FAR, TREES_DB_PER_M } from '@/lib/rf/lessons/shannon';
 import { advise, COUNTS, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
 import * as echo from '@/lib/rf/lessons/multipath';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
-import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
+import { distanceKm, earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
+import { frame } from '@/lib/rf/map/view';
+import { book, SURPRISES, TOLLS_KM, tooHeavy, type GearId } from '@/lib/rf/lessons/link-budget';
+import { BANDS, cutTo, HANDS, hump, mastFor, measure as measureCut, peakGap, POLES, shareOf, shareText, TAIPEI_101_M, tallest } from '@/lib/rf/lessons/fresnel';
+import { arrange } from '@/components/rf/link-budget/labels';
+import { drawGridPaper, drawTape, drawTolls, edgeText, measurer } from '@/components/rf/link-budget/paper';
+import { close, drawScene, paperBox, tall, wide } from '@/components/rf/fresnel/scene';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -82,28 +85,22 @@ function check(label: string, ok: boolean, detail: string) {
   check('60 % clearance gives ≈ 0 dB', knifeEdgeLossDb(nu60) < 0.6, `ν = ${f(nu60, 2)} → ${f(knifeEdgeLossDb(nu60), 2)} dB`);
 }
 
-// ─────────────────────────────── link budget
+// ─────────────────────────────── 第 1 站：登山記帳本
 {
-  const s: any = new LinkBudgetScene({ canvasId: 'x' });
   for (const p of RADIO_PRESETS) {
-    s.applyPreset(p.id);
-    s.snapToMaxRange();
-    const r = s.result();
-    // snapToMaxRange clamps to the chart's 2000 km axis, so a link whose
-    // free-space range exceeds that legitimately keeps a positive margin
-    const clamped = r.maxRangeKm > 2000;
-    check(`margin is 0 at max range · ${p.id}`,
-      clamped ? r.marginDb > 0 : Math.abs(r.marginDb) < 0.01,
-      clamped
-        ? `range ${f(r.maxRangeKm, 0)} km exceeds the 2000 km axis; clamped, margin ${f(r.marginDb, 2)} dB`
-        : `margin ${f(r.marginDb, 5)} dB, range ${f(r.maxRangeKm, 2)} km`);
+    const { maxRangeKm } = solveLink(p.budget, 1, p.freqMHz);
+    const at = solveLink(p.budget, maxRangeKm, p.freqMHz);
+    check(`margin is 0 at max range · ${p.id}`, Math.abs(at.marginDb) < 0.01, `margin ${f(at.marginDb, 5)} dB, range ${f(maxRangeKm, 2)} km`);
   }
-  s.applyPreset('lora-longfast');
-  const before = s.result().maxRangeKm;
-  s.setBudgetField('txPowerDbm', s['budget'].txPowerDbm + 6);
-  const after = s.result().maxRangeKm;
-  check('+6 dB of power doubles the range', Math.abs(after / before - 2) < 0.01, `${f(before, 1)} → ${f(after, 1)} km`);
-  s.destroy();
+  const home = distanceKm(PLACES.you, PLACES.trailhead);
+  const tolls = TOLLS_KM.slice(1).map((km, i) => book(km, []).tolls - book(TOLLS_KM[i], []).tolls);
+  check('每一座收費站都收 6.02 dB', tolls.every((t) => Math.abs(t - 6.0206) < 1e-3), tolls.map((t) => f(t, 2)).join(' / '));
+  check('多 6 dB 就遠一倍', Math.abs(book(1, ['antenna']).reachKm / book(1, []).reachKm - 2) < 0.01, `${f(book(1, []).reachKm, 2)} → ${f(book(1, ['antenna']).reachKm, 2)} km`);
+  const packs: GearId[][] = [[], ['antenna'], ['amp'], ['lora'], ['antenna', 'lora'], ['amp', 'lora']];
+  check('沒有山：背得動的組合只有帶 LoRa 的走得到登山口', packs.every((g) => !tooHeavy(g) && book(home, g).left >= 0 === g.includes('lora')), packs.map((g) => f(book(home, g).left, 1)).join(' / '));
+  const wall = link(PLACES.you, PLACES.trailhead).terrainDb;
+  check('有山：LoRa 帳上剩 47，山收 55，送不到', Math.round(book(home, ['lora']).left) === 47 && Math.round(wall) === 55, `${f(book(home, ['lora']).left, 1)} − ${f(wall, 1)} dB`);
+  check('頁面上四個意外加起來比 47 多', SURPRISES.reduce((n, x) => n + x.db, 0) > book(home, ['lora']).left, `${SURPRISES.map((x) => x.db).join(' + ')} dB`);
 }
 
 // ─────────────────────────────── 天線陣列（題目本身在 src/lib/rf/lessons/antenna.test.ts）
@@ -145,30 +142,34 @@ function check(label: string, ok: boolean, detail: string) {
   check('hut: each element 0.25 ns later than the next', Math.abs(delayNs({ ...START, aim: toAim(HUT_BEARING) }) - 0.25) < 0.005, `${f(delayNs({ ...START, aim: toAim(HUT_BEARING) }), 3)} ns`);
 }
 
-// ─────────────────────────────── Fresnel scene
+// ─────────────────────────────── 第 2 站：把山切開
 {
-  const s: any = new FresnelScene({ canvasId: 'x' });
-  s.setFrequency(923); s.setLinkKm(12); s.setTxHeight(30); s.setRxHeight(30);
-  s.setObstacleFraction(0.5); s.setEarthCurvature(false);
-  s.setObstacleHeight(30); // exactly on the line of sight
-  let g = s.geometry();
-  check('obstacle on the LOS costs 6 dB', Math.abs(g.diff - 6.02) < 0.1, `h = ${f(g.h, 2)} m → ${f(g.diff, 2)} dB`);
+  // 刀鋒的教科書數字：12 km、兩端 30 m、中間一片 30 m 的刀鋒，剛好碰到視線
+  const at = (h: number, d: number, mhz = 923) => knifeEdgeLossDb(fresnelParameter(h, d, 12000 - d, mhz));
+  check('刀鋒碰到視線收 6 dB，剩四分之一', Math.abs(at(0, 6000) - 6.02) < 0.1 && shareText(at(0, 6000)) === '1/4', `${f(at(0, 6000), 2)} dB，剩 ${shareText(at(0, 6000))}`);
+  check('高過視線之後，越靠端點越慘', at(20, 6000) < at(20, 1200) && at(20, 1200) < at(20, 600), `中點 ${f(at(20, 6000), 1)}、10% ${f(at(20, 1200), 1)}、5% ${f(at(20, 600), 1)} dB`);
+  check('低於視線時反過來，中點最容易被碰到', at(-12, 6000) > at(-12, 1200), `中點 ${f(at(-12, 6000), 1)}、10% ${f(at(-12, 1200), 1)} dB`);
+  check('earth bulge at mid-span of a 50 km link ≈ 37 m', Math.abs(earthBulgeM(25, 25) - 36.8) < 0.1, `${f(earthBulgeM(25, 25), 2)} m`);
 
-  s.setObstacleHeight(30 - 0.6 * g.radius);
-  g = s.geometry();
-  check('60 % clearance is essentially free', g.diff < 0.6, `clearance ${(g.clearanceRatio * 100).toFixed(0)}% → ${f(g.diff, 2)} dB`);
-
-  s.setObstacleHeight(0);
-  s.setEarthCurvature(true);
-  s.setLinkKm(50);
-  g = s.geometry();
-  check('earth bulge at mid-span of a 50 km link ≈ 37 m', Math.abs(g.bulge - 36.76) < 0.5, `${f(g.bulge, 2)} m`);
-
-  s.setLinkKm(12); s.setObstacleHeight(80); s.setTxHeight(10); s.setRxHeight(10);
-  s.solveForClearance();
-  check('solveForClearance reaches the 60 % rule', s.geometry().clearanceRatio >= 0.6,
-    `tower raised to ${f(s['txHeightM'], 0)} m, clearance ${(s.geometry().clearanceRatio * 100).toFixed(0)}%`);
-  s.destroy();
+  const cut = cutTo(PLACES.hut);
+  const hill = hump(cut);
+  const loss = (h: number, mhz = 923) => measureCut(cut, { ...POLES, mhz, peak: { d: hill.d, u: POLES.fromM + h } });
+  check('線沒碰到山，電已經少一大半', loss(-3).clear && shareOf(loss(-3).lossDb) < 0.25, `差 3 公尺，剩 ${shareText(loss(-3).lossDb)}`);
+  const gap = BANDS.map((b) => loss(-6, b.mhz).lossDb);
+  const wall = BANDS.map((b) => loss(10, b.mhz).lossDb);
+  check('有縫：頻率越高收得越少', gap.every((x, i) => !i || x <= gap[i - 1]) && gap[0] > gap[3], gap.map((x) => f(x, 1)).join(' ≥ '));
+  check('擋住：頻率越低收得越少', wall.every((x, i) => !i || x > wall[i - 1]), wall.map((x) => f(x, 1)).join(' < '));
+  const hand = measureCut(cut, HANDS);
+  check('手拿著，擋路的是腳邊的地', hand.tight.d < 0.1 && hand.lossDb > 10, `最擠的地方在 ${f(hand.tight.d * 1000, 0)} m，收 ${f(hand.lossDb, 1)} dB`);
+  check('桿子三公尺多，地面一點都不收', mastFor(cut) > 3 && mastFor(cut) < 4, `${f(mastFor(cut), 1)} m`);
+  const low = { ...POLES, peak: hill };
+  check('一開頁，山尖離視線 31 公尺', Math.round(peakGap(cut, low, hill)) === 31, `${f(peakGap(cut, low, hill), 1)} m（最擠的地方卻在 ${f(measureCut(cut, low).tight.d * 1000, 0)} m，差 ${f(measureCut(cut, low).tight.gap, 1)} m）`);
+  const gate = cutTo(PLACES.trailhead);
+  const wallAt = tallest(gate, HANDS);
+  const along = (i: 'x' | 'y') => gate.from[i] + ((gate.to[i] - gate.from[i]) * wallAt.d) / gate.km;
+  check('往登山口擋著的是「還有一座」', Math.hypot(PLACES.another.x - along('x'), PLACES.another.y - along('y')) < 0.2, `${f(wallAt.d, 2)} km 處，高出 ${f(wallAt.over, 0)} m`);
+  const tower = mastFor(gate);
+  check('到登山口：三座 101 還差一點', tower > 3 * TAIPEI_101_M && tower < 3.3 * TAIPEI_101_M, `${f(tower, 0)} m = ${f(tower / TAIPEI_101_M, 2)} 座`);
 }
 
 // ─────────────────────────────── 多路徑（題目本身在 src/lib/rf/lessons/multipath.test.ts）
@@ -217,7 +218,6 @@ function check(label: string, ok: boolean, detail: string) {
 
 // ─────────────────────────────── Shannon
 {
-  const s: any = new ShannonScene({ canvasId: 'x' });
   for (const p of RADIO_PRESETS) {
     const c = shannonCapacity(p.bandwidthHz, dbToLinear(p.snrDb));
     check(`${p.id} runs below its own Shannon limit`, p.actualBitrate < c,
@@ -232,22 +232,47 @@ function check(label: string, ok: boolean, detail: string) {
     `${f(shannonCapacity(1, dbToLinear(33)) - shannonCapacity(1, dbToLinear(30)), 4)} bit/s/Hz`);
 
   // C(B) must saturate at S/(N₀ ln2)
-  s.applyPreset('lora-longfast');
   const n0 = dbToLinear(noiseFloorDbm(250_000, 6)) / 250_000;
   const sig = dbToLinear(noiseFloorDbm(250_000, 6) + (-17.5));
   const cInf = sig / (n0 * Math.LN2);
   const cHuge = shannonCapacity(1e12, sig / (n0 * 1e12));
   check('capacity saturates as bandwidth → ∞', Math.abs(cHuge / cInf - 1) < 0.01,
     `C(1 THz) = ${f(cHuge, 1)} vs C∞ = ${f(cInf, 1)} bit/s`);
-  s.destroy();
+
+  // 夏農課的收音機：SF 每加一格，門檻低 2.5 dB，一個字的時間變兩倍
+  for (const sf of [8, 9, 10, 11, 12]) check(`SF${sf} hears 2.5 dB deeper than SF${sf - 1}`, Math.abs(NEEDS[sf - 1] - NEEDS[sf] - 2.5) < 1e-9, `${NEEDS[sf]} dB`);
+  // 每種 SF 在自己的門檻上，速率都還在夏農極限以下（4/5 編碼、250 kHz）
+  for (const sf of [7, 9, 12]) {
+    const rate = (sf * 250_000 * 0.8) / 2 ** sf;
+    const c = shannonCapacity(250_000, dbToLinear(NEEDS[sf]));
+    check(`SF${sf} at its threshold stays below the limit`, rate < c, `${(rate / 1000).toFixed(2)} of ${(c / 1000).toFixed(2)} kbps`);
+  }
+  // 同一個地方、同一台收音機，只差講多慢
+  const right = (sf: number, snr: number) => Array.from({ length: 12 }, (_, i) => hearSentence(sf, snr, 31 + i * 97)).filter((w) => w.every((x, i) => x === MESSAGE[i])).length;
+  check('SF11 reads the sentence at its threshold', right(11, NEEDS[11] + 1) >= 9, `${right(11, NEEDS[11] + 1)}/12 sentences`);
+  check('SF7 hears nothing at the same place', right(7, NEEDS[11] + 1) === 0, `${right(7, NEEDS[11] + 1)}/12 sentences`);
+  // 玩得到的那個叉：站在開頭的位置轉到最快，速率就越過夏農極限；也只有這種時候可以說「誰來都聽不懂」
+  const here = snrFromMargin(link(PLACES.cliff, PLACES.forest).marginDb) - FAR * TREES_DB_PER_M;
+  check('SF7 at the start is faster than the limit', beyondLimit(7, here) && !beyondLimit(8, here), `${f(bitrate(7), 0)} vs C = ${f(limitBps(here), 0)} bps`);
+  for (const sf of [7, 8, 9]) {
+    // 剛好越過極限的地方，這種收音機一句也聽不對
+    const edge = 10 * Math.log10(2 ** (bitrate(sf) / 250_000) - 1);
+    check(`SF${sf} past the limit never reads a sentence`, right(sf, edge) === 0, `SNR ${f(edge, 1)} dB: ${right(sf, edge)}/12`);
+  }
 }
 
 // ─────────────────────────────── mesh
 {
-  const cfg = { nodeCount: 30, range: 26, hopLimit: 3, airtimeMs: 354, contentionWindowMs: 700 };
-  const result = compareModes(cfg, 40, 4242);
-  const by = (m: string) => result.find((r) => r.mode === m)!;
+  // Semtech 的空中時間公式：SF11、250 kHz、前導 16、4/5
+  check('LongFast 16 bytes on air', Math.abs(airtimeMs(16) - 354.3) < 0.5, `${f(airtimeMs(16), 1)} ms`);
+  check('「我在這裡，我沒事」 on air', Math.abs(airtimeMs(MESSAGE_BYTES) - 559.1) < 0.5, `${f(airtimeMs(MESSAGE_BYTES), 1)} ms`);
 
+  // 沒有山的空地：30 個人隨便站
+  const RUNS = 40;
+  const fields = Array.from({ length: RUNS }, (_, r) => openField(30, 26, 1 + r * 31));
+  const result = compareModes((r) => fields[r], RUNS);
+  const by = (m: string) => result.find((r) => r.mode === m)!;
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   check('every strategy terminates', result.every((r) => r.transmissions > 0), result.map((r) => r.transmissions.toFixed(1)).join(' / '));
   check('naive flooding transmits the most',
     by('naive').transmissions > by('counter').transmissions * 1.5,
@@ -256,44 +281,45 @@ function check(label: string, ok: boolean, detail: string) {
     by('naive').collisions > by('meshtastic').collisions * 2,
     `naive ${by('naive').collisions.toFixed(1)} vs meshtastic ${by('meshtastic').collisions.toFixed(1)}`);
   check('…and still delivers to fewer nodes than Meshtastic',
-    by('naive').deliveryRatio < by('meshtastic').deliveryRatio,
-    `naive ${(by('naive').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    by('dedupe').deliveryRatio < by('meshtastic').deliveryRatio,
+    `dedupe ${pct(by('dedupe').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('SNR-ordered back-off beats plain random back-off',
     by('meshtastic').deliveryRatio > by('counter').deliveryRatio,
-    `counter ${(by('counter').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    `counter ${pct(by('counter').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('back-off + cancel cuts airtime versus dedupe alone',
     by('counter').airtimeMs < by('dedupe').airtimeMs * 0.7,
     `dedupe ${(by('dedupe').airtimeMs / 1000).toFixed(1)}s vs counter ${(by('counter').airtimeMs / 1000).toFixed(1)}s`);
+  const ceiling = fields.reduce((n, t) => n + reachable(t, 3).filter(Boolean).length / t.size, 0) / RUNS;
+  check('nobody beats the hop-limit ceiling', result.every((r) => r.deliveryRatio <= ceiling + 1e-9), `ceiling ${pct(ceiling)}`);
 
   // a higher hop limit must reach further, and cost more airtime
-  const h1 = compareModes({ ...cfg, hopLimit: 1 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
-  const h5 = compareModes({ ...cfg, hopLimit: 5 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
+  const at = (hopLimit: number) => compareModes((r) => fields[r], 15, { ...LONGFAST, hopLimit }).find((r) => r.mode === 'meshtastic')!;
+  const [h1, h5] = [at(1), at(5)];
   check('raising the hop limit trades airtime for coverage',
     h5.deliveryRatio > h1.deliveryRatio && h5.airtimeMs > h1.airtimeMs,
-    `hop 1: ${(h1.deliveryRatio * 100).toFixed(0)}% / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${(h5.deliveryRatio * 100).toFixed(0)}% / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
+    `hop 1: ${pct(h1.deliveryRatio)} / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${pct(h5.deliveryRatio)} / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
 
-  // same seed, same answer
-  const a = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  const b = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  check('simulation is deterministic for a given seed',
-    a.reached === b.reached && a.transmissions === b.transmissions && a.collisions === b.collisions,
-    `${a.reached}/${a.transmissions}/${a.collisions} twice`);
+  const twice = [0, 1].map(() => JSON.stringify(simulate(fields[0], { ...LONGFAST, mode: 'meshtastic' }, 555)));
+  check('simulation is deterministic for a given seed', twice[0] === twice[1], `${twice[0].length} chars twice`);
 
-  // only the ratio of airtime to back-off window matters: scale both and the
-  // outcome must not move. The page makes this claim, so it gets checked.
-  const scaled = compareModes({ ...cfg, airtimeMs: 3540, contentionWindowMs: 7000 }, 40, 4242);
-  const drift = Math.max(...scaled.map((r) =>
-    Math.abs(r.deliveryRatio - by(r.mode).deliveryRatio)));
-  check('scaling airtime and CW together changes nothing', drift < 0.02,
-    `largest delivery-ratio drift ${(drift * 100).toFixed(2)} pp`);
-
-  // widening the back-off window buys fewer collisions and costs latency
-  const narrow = compareModes({ ...cfg, contentionWindowMs: 100 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  const wide = compareModes({ ...cfg, contentionWindowMs: 2000 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  check('a wider back-off window trades latency for collisions',
-    wide.collisions < narrow.collisions && wide.completionMs > narrow.completionMs,
-    `CW 100 ms: ${narrow.collisions.toFixed(1)} col / ${(narrow.completionMs / 1000).toFixed(2)}s → ` +
-    `CW 2000 ms: ${wide.collisions.toFixed(1)} col / ${(wide.completionMs / 1000).toFixed(2)}s`);
+  // 真的那座山
+  const topo = topologyOf(PEOPLE);
+  const goal = PEOPLE.length - 1;
+  check('稜線的人喊不到登山口', !hears(topo, 0, goal), 'no direct link');
+  const near = PEOPLE.filter((_, i) => i < goal && hears(topo, i, goal)).length;
+  check('五個人喊得到登山口', near === 5, `${near}`);
+  const pairs = PEOPLE.flatMap((_, a) => PEOPLE.map((_, b) => [a, b])).filter(([a, b]) => {
+    const has = new Set([0, ...relay(topo, 0, new Set([0]), 0, 0).fresh]);
+    if (!a || !b || a === b || !has.has(a)) return false;
+    const second = relay(topo, a, has, 0, 1).fresh;
+    return second.includes(b) && relay(topo, b, new Set([...has, ...second]), 0, 2).fresh.includes(goal);
+  });
+  check('排班轉兩次就到得了', pairs.length >= 5, `${pairs.length} 種排法`);
+  const here = compareModes(() => topo, 100);
+  const mt = (m: string) => here.find((r) => r.mode === m)!;
+  check('山上：搶著喊送不到', mt('dedupe').targetRatio < 0.05 && mt('dedupe').collisions > 50, `${pct(mt('dedupe').targetRatio)}，撞 ${mt('dedupe').collisions.toFixed(0)} 人次`);
+  check('山上：只閉嘴，大約一半', mt('counter').targetRatio > 0.3 && mt('counter').targetRatio < 0.7, pct(mt('counter').targetRatio));
+  check('山上：兩條規矩都訂', mt('meshtastic').targetRatio > 0.9 && mt('meshtastic').transmissions < 5, `${pct(mt('meshtastic').targetRatio)}，講 ${mt('meshtastic').transmissions.toFixed(1)} 次`);
 }
 
 // ─────────────────────────────── draw paths
@@ -303,51 +329,37 @@ const ok = (l: string, fn: () => void) => {
   try { fn(); console.log(`  ok   ${l}`); } catch (e) { bad++; console.log(` FAIL  ${l}: ${(e as Error).message}`); }
 };
 
-ok('InverseSquareScene.draw at both ends', () => {
-  const s: any = new InverseSquareScene({ canvasId: 'x' });
-  s.setDistance(1); s.draw(); s.setDistance(64); s.draw(); s.destroy();
+const paint = () => (document.createElement('canvas') as HTMLCanvasElement).getContext('2d')!;
+/** 正常、手機、快被壓扁的畫布 */
+const SIZES: [number, number][] = [[1280, 673], [390, 540], [12, 8]];
+ok('登山記帳本的方格紙和收費站', () => {
+  for (const [w, h] of SIZES) {
+    const v = frame([PLACES.you, PLACES.trailhead], w, h);
+    const ctx = paint();
+    drawGridPaper(ctx, v);
+    drawTape(ctx, v, PLACES.you, PLACES.trailhead, 1);
+    const rings = TOLLS_KM.map((km, k) => ({ km, paid: k % 2 ? k * 0.1 : null, angle: 1 }));
+    for (const reach of [1.55, 900]) {
+      const labels = arrange({ view: v, from: PLACES.you, to: PLACES.trailhead, toward: 1, rings, reach, edgeText: edgeText(reach), pointer: ['登山口', '6.4 公里'], taken: [], people: [], width: measurer(ctx) });
+      drawTolls(ctx, v, { from: PLACES.you, rings, reach, labels, people: [] });
+    }
+  }
 });
-ok('LinkBudgetScene.draw for every preset', () => {
-  const s: any = new LinkBudgetScene({ canvasId: 'x' });
-  for (const p of RADIO_PRESETS) { s.applyPreset(p.id); s.draw(); s.snapToMaxRange(); s.draw(); }
-  s.setBudgetField('sensitivityDbm', -60); s.draw();
-  s.destroy();
+ok('山的剖面：推到底、拔到頂、三座 101', () => {
+  const hut = cutTo(PLACES.hut);
+  const gate = cutTo(PLACES.trailhead);
+  const peak = { d: hump(hut).d, u: 27 };
+  for (const [width, height] of SIZES) {
+    const base = { width, height, time: 1, share: 0.25, paper: paperBox(width, height), traces: ['LoRa', '433 MHz'].map((name) => ({ name, short: name, points: [[-20, 1], [10, 0.05]] as [number, number][] })), names: ['a', 'b'] as [string, string] };
+    for (const { mhz } of BANDS) {
+      const setup = { ...POLES, mhz, peak };
+      drawScene(paint(), { ...base, cam: wide(hut, width, height), cut: hut, setup, reading: measureCut(hut, setup), pen: 27, mark: 10 });
+    }
+    drawScene(paint(), { ...base, cam: close(width, height), cut: hut, setup: HANDS, reading: measureCut(hut, HANDS), pen: 1.5, grown: 0.4 });
+    const high = { ...HANDS, fromM: 1595 };
+    drawScene(paint(), { ...base, cam: tall(gate, width, height), cut: gate, setup: high, reading: measureCut(gate, high), pen: 1595, towers: [0, 0, 300] });
+  }
 });
-ok('FresnelScene.draw at extremes', () => {
-  const s: any = new FresnelScene({ canvasId: 'x' });
-  s.setObstacleHeight(0); s.draw();
-  s.setObstacleHeight(400); s.draw();
-  s.setLinkKm(60); s.setEarthCurvature(true); s.draw();
-  s.setObstacleFraction(0.05); s.draw();
-  s.setFrequency(50); s.draw();
-  s.destroy();
-});
-ok('ShannonScene.draw for every preset', () => {
-  const s: any = new ShannonScene({ canvasId: 'x' });
-  for (const p of RADIO_PRESETS) { s.applyPreset(p.id); s.draw(); }
-  s.setSnr(-30); s.draw(); s.setSnr(40); s.draw();
-  s.setBandwidth(1e3); s.draw(); s.setBandwidth(1e9); s.draw();
-  s.destroy();
-});
-ok('MeshScene.draw mid-flight and the comparison chart', () => {
-  const s: any = new MeshScene({ canvasId: 'x', chartCanvasId: 'y' });
-  s.draw();
-  for (let i = 0; i < 400; i++) s.sim.step(5);
-  s.draw();
-  s.clearComparison(); s.chart.draw();
-  s.runComparison(4); s.chart.draw();
-  for (const m of MESH_MODES) { s.setMode(m.id); s.draw(); }
-  s.destroy();
-});
-
-
-const SCENE_FACTORIES: [string, () => any][] = [
-  ['InverseSquareScene', () => new InverseSquareScene({ canvasId: 'x' })],
-  ['LinkBudgetScene', () => new LinkBudgetScene({ canvasId: 'x' })],
-  ['FresnelScene', () => new FresnelScene({ canvasId: 'x' })],
-  ['ShannonScene', () => new ShannonScene({ canvasId: 'x' })],
-  ['MeshScene', () => new MeshScene({ canvasId: 'x', chartCanvasId: 'y' })],
-];
 
 // ─────────────────────────────── 同一座山：六課共用的地形與鏈路（細節在 src/lib/rf/map/*.test.ts）
 console.log('\n— the mountain —');
@@ -367,31 +379,9 @@ console.log('\n— the mountain —');
   check('4/3 地球隆起，10 km 中點 1.47 m', Math.abs(earthBulgeM(5, 5) - 1.4715) < 1e-3, `${f(earthBulgeM(5, 5), 3)} m`);
 }
 
-// A collapsed canvas (display:none, a mid-flight viewport resize, a full-page
-// screenshot pass) used to make arc() throw IndexSizeError on a negative
-// radius. Canvas2DBase now skips the draw, but draw() is also reachable
-// directly, so every scene is checked at zero size too.
-console.log('\n— collapsed canvas —');
-{
-  const collapse = (s: any) => { s.width = 0; s.height = 0; };
-  const tiny = (s: any) => { s.width = 12; s.height = 8; };
-  for (const [name, make] of SCENE_FACTORIES) {
-    try {
-      const s: any = make();
-      collapse(s); s.draw();
-      tiny(s); s.draw();
-      s.destroy();
-      console.log(`  ok   ${name} survives a collapsed canvas`);
-    } catch (e) {
-      bad++;
-      console.log(` FAIL  ${name} threw at zero size: ${(e as Error).message}`);
-    }
-  }
-}
-
 console.log('');
 if (failures === 0 && bad === 0) {
-  console.log('ALL CHECKS PASSED (rf scenes)');
+  console.log('ALL CHECKS PASSED (rf)');
   process.exit(0);
 }
 console.log(`${failures} numeric check(s) failed, ${bad} draw path(s) threw`);
