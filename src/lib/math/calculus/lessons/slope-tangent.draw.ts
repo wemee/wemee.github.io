@@ -1,20 +1,29 @@
 /** 第 1 課的畫：一隻貓，和蓋在牠身上的放大鏡。只畫，不改狀態；座標怎麼算在 slope-tangent.ts */
 import { PENS, grain, write, type Pt } from '../../paper/pen';
-import { Plot } from '../../paper/plot';
+import { Plot, type View } from '../../paper/plot';
 import { CAT, EARS, ZOOM_MAX, height, sides, view, type Glass } from './slope-tangent';
 
 const GROUND = -1.3;
 
 /* ------------------------------------------------ 放大鏡擺在哪（px） */
 
+/** 柄：往哪個方向、比平常抽長多少 px */
+export interface Arm {
+  tilt: number;
+  out: number;
+}
+/** 沒人拉的時候垂在鏡片右下方。再斜一點，螢幕右邊就不夠手推到貓的兩隻耳朵 */
+export const REST: Arm = { tilt: 1.2, out: 0 };
+
 export interface Frame {
   /** 鏡片中心、鏡片半徑、鏡框寬 */
   c: Pt;
   r: number;
   ring: number;
-  /** 柄的方向（畫布角度，往下是正的）與柄尾離中心多遠 */
+  /** 柄的方向（畫布角度，往下是正的）、柄尾離中心多遠、沒抽長的時候是多遠 */
   tilt: number;
   reach: number;
+  rest: number;
   /** 柄尾的洞、鏡框上那顆旋鈕 */
   hand: Pt;
   knob: Pt;
@@ -24,29 +33,60 @@ export interface Frame {
 export const TURN = Math.PI / 2;
 /** 旋鈕在 ×1 的時候停在左上方 */
 const KNOB = -0.75 * Math.PI;
-export const TILT = 0.95;
+
+/** 手機只看得到半隻貓，鏡頭跟著放大鏡走一半。上面要留給空格，下面要留給柄 */
+export const FOLLOW = 0.5;
+export const lookAt = (x: number, small: boolean): View =>
+  small ? { x: [x * FOLLOW - 3.1, x * FOLLOW + 3.1], y: [-1.75, 3.95] } : { x: [-4.7, 4.4], y: [-2.15, 3.7] };
 
 /** left：左邊被紙邊蓋住多寬 */
-export function frame(p: Plot, s: Glass, left = 0, tilt = TILT): Frame {
-  const r = Math.min(Math.max(Math.min((p.w - left) * 0.155, p.h * 0.19), 80), 150);
+export function frame(p: Plot, s: Glass, left = 0, { tilt, out }: Arm = REST): Frame {
+  const least = Math.min(Math.max(p.w * 0.205, 64), 80);
+  const r = Math.min(Math.max(Math.min((p.w - left) * 0.155, p.h * 0.19), least), 150);
   const ring = r > 100 ? 30 : 24;
   const c = p.px([s.x, height(s.x, s.fur)]);
-  const reach = (r + ring) * 1.62;
+  const rest = (r + ring) * 1.62;
+  const reach = rest + out;
   const at = (t: number, d: number): Pt => [c[0] + Math.cos(t) * d, c[1] + Math.sin(t) * d];
-  return { c, r, ring, tilt, reach, hand: at(tilt, reach), knob: at(KNOB + Math.log10(s.zoom) * TURN, r + ring / 2) };
+  return { c, r, ring, tilt, reach, rest, hand: at(tilt, reach), knob: at(KNOB + Math.log10(s.zoom) * TURN, r + ring / 2) };
 }
 
-/** 柄不可以伸到紙外面（bottom 是底下的按鈕佔多高）：從現在的方向開始，往兩邊找最近的一個擺得下的角度 */
-export function comfy(p: Plot, f: Frame, left = 0, bottom = 0): number {
+/**
+ * 手拉著柄尾：柄永遠指著手，柄尾就在手底下。鏡片要沿著貓爬上爬下，離手一下近一下遠，
+ * 所以柄像天線一樣抽長；手太近就停在最短。鏡片在哪裡不由這裡決定（手往右多少它就往右多少），
+ * 由柄長反推鏡片位置的話，同一個手的位置會有好幾個答案，鏡片就亂跳。
+ */
+export function aim(f: Frame, [hx, hy]: Pt): Arm {
+  const [x, y] = [hx - f.c[0], hy - f.c[1]];
+  return { tilt: Math.atan2(y, x), out: Math.min(Math.max(Math.hypot(x, y) - f.rest, 0), f.rest * 1.2) };
+}
+
+/**
+ * 抓住柄的時候，手走 1px，鏡片走幾 px。平常就是 1；只有手到紙邊的距離不夠把鏡片推到兩頭的時候
+ * （很矮的手機、放大鏡躺在地板上）才放大一點，一次就推得到貓的兩隻耳朵。整段拖曳用同一個值，手退回來鏡片也退回來。
+ */
+export function gain(p: Plot, f: Frame, x: number, left = 0): number {
+  const unit = p.ux * (p.w < 700 ? 1 - FOLLOW : 1);
+  const ahead = ((EARS.sharp + 0.14 - x) * unit) / Math.max(p.w - 8 - f.hand[0], 1);
+  const back = ((x + 3.8) * unit) / Math.max(f.hand[0] - left - 8, 1);
+  return Math.min(Math.max(ahead, back, 1), 1.6);
+}
+
+/** 按鈕佔掉的那一塊 */
+export type Busy = { left: number; top: number } | null;
+
+/** 放手之後柄擺在哪：不可以伸到紙外面、不可以壓在按鈕上。從平常的方向往兩邊找最近的一個擺得下的角度 */
+export function comfy(p: Plot, f: Frame, left = 0, busy: Busy = null): number {
   const ok = (t: number) => {
-    const [x, y] = [f.c[0] + Math.cos(t) * f.reach, f.c[1] + Math.sin(t) * f.reach];
-    return x > left + 26 && x < p.w - 26 && y > 26 && y < p.h - bottom - 26;
+    const [x, y] = [f.c[0] + Math.cos(t) * f.rest, f.c[1] + Math.sin(t) * f.rest];
+    if (busy && x > busy.left - 24 && y > busy.top - 24) return false;
+    return x > left + 26 && x < p.w - 26 && y > 26 && y < p.h - 24;
   };
   for (let d = 0; d < Math.PI; d += 0.01) {
-    if (ok(f.tilt + d)) return f.tilt + d;
-    if (ok(f.tilt - d)) return f.tilt - d;
+    if (ok(REST.tilt + d)) return REST.tilt + d;
+    if (ok(REST.tilt - d)) return REST.tilt - d;
   }
-  return f.tilt;
+  return REST.tilt;
 }
 
 const smooth = (k: number) => {
@@ -334,14 +374,15 @@ function bezel(p: Plot, s: Glass, { c, r, ring, knob: [kx, ky] }: Frame): void {
   g.restore();
 }
 
-function handle(p: Plot, { c, r, ring, tilt, reach }: Frame): void {
+function handle(p: Plot, { c, r, ring, tilt, reach, rest }: Frame): void {
   const { g } = p;
   const w = ring > 26 ? 40 : 36;
   g.save();
   g.translate(...c);
   g.rotate(tilt);
   const a = r + ring - 4;
-  const [x0, x1] = [a + 14, reach];
+  // 握把一樣長，抽長的是前面那支桿子
+  const [x0, x1] = [a + 14 + reach - rest, reach];
   const body: Pt[] = [[x0, -w / 2 + 7], [x0 + 8, -w / 2 + 3]];
   for (let i = 0; i <= 12; i++) {
     const t = -Math.PI / 2 + (i / 12) * Math.PI;
@@ -350,14 +391,15 @@ function handle(p: Plot, { c, r, ring, tilt, reach }: Frame): void {
   body.push([x0 + 8, w / 2 - 3], [x0, w / 2 - 7]);
   g.save();
   g.globalCompositeOperation = 'destination-out';
-  g.fillRect(a, -8, 20, 16);
+  g.fillRect(a, -8, x0 - a + 6, 16);
   g.beginPath();
   body.forEach((v) => g.lineTo(...v));
   g.fill();
   g.restore();
-  // 頸子
   p.ink([[a, -8], [x0 + 2, -9]], { width: 2.6, seed: 31 });
   p.ink([[a, 8], [x0 + 2, 9]], { width: 2.6, seed: 32 });
+  // 桿子上的節：一節 26px，抽出來才看得到
+  for (let i = 1; a + 14 + i * 26 < x0 + 6; i++) p.ink([[a + 14 + i * 26, -8], [a + 14 + i * 26, 8]], { width: 2, seed: 36, taper: 0 });
   p.fillPx(body, 'ink', { alpha: 1, seed: 8 });
   p.ink([...body, body[0]], { width: 2.8, seed: 33 });
   // 柄尾掛起來用的洞：抓點的黃色從這裡露出來
@@ -368,11 +410,70 @@ function handle(p: Plot, { c, r, ring, tilt, reach }: Frame): void {
 
 /* ------------------------------------------------ 紅筆圈起來的答案 */
 
-export function drawRing(p: Plot, at: Pt, k: number, seed: number, r = 21): void {
-  const [x, y] = p.px(at);
-  const n = Math.max(Math.round(40 * k), 2);
+export interface Mark {
+  x: number;
+  /** 圈畫了多少、勾畫了多少，0～1 */
+  k: number;
+  tick: number;
+  alpha: number;
+  seed: number;
+  /** 圈對了，留在貓身上的字；圈錯是空的 */
+  text: string;
+}
+
+/** 紅筆的圈，頭尾錯開一點 */
+function loop(p: Plot, [cx, cy]: Pt, r: number, k: number, seed: number, width: number): void {
+  const all = Math.round(r * 0.4) + 32;
+  const n = Math.max(Math.round(all * k), 2);
   p.ink(Array.from({ length: n + 1 }, (_, i): Pt => {
-    const t = -2.2 + (i / 40) * 6.9;
-    return [x + Math.cos(t) * r * (1.12 + i * 0.003), y + Math.sin(t) * r * (0.96 - i * 0.002)];
-  }), { pen: 'red', width: 3.4, seed });
+    const t = -2.2 + (i / all) * 6.9;
+    const d = r + (2 + r * 0.022) * Math.cos(2 * t + seed) + (i / all - 0.5) * 7;
+    return [cx + Math.cos(t) * d, cy + Math.sin(t) * d];
+  }), { pen: 'red', width, seed });
+}
+
+/** 放大鏡還停在圈的那一點上嗎：1 是正蓋著，推開 40px 就是 0 */
+export function cover(p: Plot, f: Frame, x: number): number {
+  const [px, py] = p.px([x, height(x)]);
+  return 1 - smooth(Math.hypot(px - f.c[0], py - f.c[1]) / 40);
+}
+
+/** 圈在鏡框外面的大圈，圈對了右上角打勾。要在 drawGlass 之後畫，按下去才看得到 */
+export function drawMark(p: Plot, f: Frame, { x, k, tick, alpha, seed }: Mark): void {
+  const near = cover(p, f, x);
+  if (!near) return;
+  const { g } = p;
+  const [cx, cy] = f.c;
+  const r = f.r + f.ring + 18;
+  g.save();
+  g.globalAlpha = alpha * near;
+  loop(p, f.c, r, k, seed, 4.6);
+  if (tick > 0) {
+    const size = f.ring > 26 ? 34 : 27;
+    // 右邊沒有紙了就打在左邊
+    const side = cx + r * 0.72 + size * 1.6 > p.w ? -1 : 1;
+    const [tx, ty] = [cx + side * r * 0.74, cy - r * 0.74];
+    const at = (u: number): Pt => {
+      const [a, b, q] = u < 0.3 ? [[-0.8, -0.1], [-0.2, 0.6], u / 0.3] as const : [[-0.2, 0.6], [1.15, -1.15], (u - 0.3) / 0.7] as const;
+      return [tx + (a[0] + (b[0] - a[0]) * q) * size, ty + (a[1] + (b[1] - a[1]) * q) * size];
+    };
+    const n = Math.max(Math.round(30 * tick), 2);
+    p.ink(Array.from({ length: n + 1 }, (_, i) => at((i / n) * tick)), { pen: 'red', width: 7, seed: 7, taper: 0, wobble: 0.5 });
+  }
+  g.restore();
+}
+
+/** 圈對的地方，貓身上留一個小圈和一個字。在 drawGlass 之前畫，放大鏡推開就看得到 */
+export function drawAnswer(p: Plot, { x, tick, seed, text }: Mark): void {
+  if (!text || !tick) return;
+  const at: Pt = [x, height(x)];
+  const [cx] = p.px(at);
+  if (cx > p.w + 10) return;
+  p.g.save();
+  p.g.globalAlpha = tick;
+  loop(p, p.px(at), 22, 1, seed, 3.4);
+  // 靠紙邊的時候往裡面讓
+  const half = text.length * 12 + 6;
+  p.text(text, at, { pen: 'red', size: 24, dx: Math.min(p.w - half - cx, 0), dy: -42, align: 'center' });
+  p.g.restore();
 }

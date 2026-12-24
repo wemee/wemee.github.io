@@ -1,6 +1,7 @@
 /** 第 2 課第二幕的接線：推 x，換函數，找 z 停住的地方 */
 import { clamp, ease } from '@/lib/kit';
-import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
+import { createPaper, num, quiz, sfx } from '@/lib/math/paper';
+import { liftStamp } from './stamp';
 import { MACHINES, VIEW, drawWeave, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
 /** 方向鍵一步 */
@@ -15,8 +16,12 @@ const mix = (a: Machine, b: Machine, k: number): Machine => ({
 export function mountWeave(stage: HTMLElement) {
   const test = quiz();
   const said = stage.querySelector<HTMLElement>('[data-said]')!;
+  const now = () => `${pick.f.name} ${pick.g.name} ${look.x}`;
+  /** 評語寫下去那一刻的樣子。推了、換函數了就擦掉，不然會和眼前的數字打架 */
+  let spoken = '';
   /** 眼睛在圖上，紅字也寫在圖上 */
   const say = (text: string) => {
+    spoken = text && now();
     said.textContent = text;
     test.say(text);
   };
@@ -38,10 +43,10 @@ export function mountWeave(stage: HTMLElement) {
   let sign = 1;
   const go = (x: number) => {
     look.x = x;
-    const now = Math.sign(slopes(look.f, look.g, x).all);
-    if (paper.touched && now && now !== sign) sfx.flip();
-    if (now) sign = now;
-    if (paper.touched && now < 0) reveal('flip');
+    if (spoken && spoken !== now()) say('');
+    const way = Math.sign(slopes(look.f, look.g, x).all);
+    if (paper.touched && way && way !== sign) sfx.flip();
+    if (way) sign = way;
     paper.redraw();
   };
 
@@ -62,7 +67,6 @@ export function mountWeave(stage: HTMLElement) {
       stuck = halt;
       go(x);
     },
-    start: () => say(''),
     end: () => judge(),
     say: ([x]) => {
       const m = slopes(look.f, look.g, x);
@@ -77,11 +81,9 @@ export function mountWeave(stage: HTMLElement) {
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
-    if (test.passed) {
-      // 骨架把章蓋在第一張圖上，可是眼睛在這一張
-      const stamp = document.querySelector('.stage-stamp');
-      if (stamp) stage.append(stamp);
-    }
+    // 蓋在 y、z 兩把尺中間，帶子和數字的另一邊
+    const y = look.f.at(look.x);
+    if (test.passed) liftStamp(stage, paper.px([y + look.g.at(y) < 0 ? 1.7 : -1.2, 0.5]));
     first ??= why;
     say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
   }
@@ -101,6 +103,7 @@ export function mountWeave(stage: HTMLElement) {
       paper.touch();
       const old = look[slot];
       pick[slot] = MACHINES[(MACHINES.indexOf(pick[slot]) + 1) % MACHINES.length];
+      say('');
       label();
       halts = [];
       stuck = undefined;

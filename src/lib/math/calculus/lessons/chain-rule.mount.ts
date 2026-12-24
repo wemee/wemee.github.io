@@ -2,7 +2,7 @@
 import { clamp, debug, ease, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, num, reveal, sfx, type Pt } from '@/lib/math/paper';
 import { AVERAGE, BEND_MAX, LOBES, TAU, TEETH, Train } from './chain-rule';
-import { NARROW, PULL, RING, STEP, WIDE, crankAt, drawTally, drawTrain, hubs, lobeAt, pullAt } from './chain-rule.draw';
+import { NARROW, PULL, RING, STEP, WIDE, crankAt, drawTally, drawTrain, hubs, lobeAt, pullAt, tallyAt } from './chain-rule.draw';
 
 /** 正字寫到這麼多圈就換一張新的：剛好 1、2、6 個正 */
 const PAGE = 5;
@@ -10,7 +10,6 @@ const PAGE = 5;
 const BELLS = [['C3', 0.5], ['G4', 0.3], ['E5', 0.2]] as const;
 
 export function mountTrain(stage: HTMLElement) {
-  const margin = stage.closest('[data-sheet]')!.querySelector<HTMLElement>('[data-margin]')!;
   const [showF, showG, showAll] = ['fy', 'gz', 'all'].map((n) => stage.querySelector<HTMLElement>(`[data-${n}]`)!);
   let layout = WIDE;
   let train = new Train(0, layout.a, layout.b);
@@ -48,10 +47,8 @@ export function mountTrain(stage: HTMLElement) {
       pull.at = pullAt(train, pullDir());
       if (pull.el.hidden === still) pull.show(still);
 
-      const free = p.w - (layout === WIDE ? margin.getBoundingClientRect().width : 0);
-      const [size, gap] = layout === WIDE ? [30, 50] : [15, 25];
-      const [left, top] = layout === WIDE ? [free - 270, p.h - 176] : [20, 82];
-      p.text('轉了幾圈', p.inv([left, top - gap * 0.62]), { pen: 'pencil', size: layout === WIDE ? 19 : 16 });
+      const { left, top, size, gap } = tallyAt(p, layout);
+      p.text('轉了幾圈', p.inv([left, top - gap * 0.62]), { pen: 'pencil', size: Math.max(size * 0.63, 16) });
       turned().forEach((n, i) => drawTally(p, [left, top + i * gap], size, n, (['ink', 'pencil', 'red'] as const)[i]));
     },
   });

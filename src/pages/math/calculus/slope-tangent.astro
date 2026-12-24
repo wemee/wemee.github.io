@@ -5,6 +5,7 @@ import Formula from '@/components/math/Formula.astro';
 import Challenge from '@/components/math/Challenge.astro';
 import Sheet from '@/components/math/Sheet.astro';
 import Tex from '@/components/math/Tex.astro';
+import '@/lib/math/calculus/lessons/lessons.css';
 import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
 ---
 <MathLayout
@@ -80,7 +81,9 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
   .dot { align-self: flex-end; width: 12px; color: var(--ink); text-align: center; }
   .both { display: flex; gap: 22px; margin-top: 12px; font-size: 19px; color: var(--pencil); }
   .both span { min-width: 142px; }
-  .said { position: absolute; z-index: 3; right: 150px; bottom: 24px; font: 22px/1.4 var(--hand); color: var(--red-text); text-align: right; pointer-events: none; }
+  .said { position: absolute; z-index: 3; right: 136px; bottom: 24px; font: 22px/1.4 var(--hand); color: var(--red-text); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 6px var(--paper); pointer-events: none; }
+  /* 多了「嚇牠一下」那顆按鈕，評語再往左讓 */
+  :global(#stage:has([data-spook]:not([hidden]))) .said { right: 262px; }
   .circle { border-color: var(--red-text); color: var(--red-text); }
   .cell:not(:empty) { animation: fill 0.28s ease-out; }
   @keyframes fill { from { scale: 1.5; background: var(--mark); } }
@@ -89,11 +92,10 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
   .table button { display: grid; grid-template-columns: 1fr 34px 1.2fr; align-items: center; width: 100%; min-height: 46px; padding: 4px 10px; border: 0; background: none; color: var(--ink); font: 21px/1.2 var(--hand); text-align: left; }
   .table i { font-style: normal; color: var(--pencil); }
   .table button[aria-pressed='true'] { box-shadow: inset 5px 0 var(--mark); }
-  .table button:hover { background: var(--mark); }
+  @media (hover: hover) { .table button:hover { background: var(--mark); } .table button:hover .ans { color: var(--ink); } }
   .ans { position: relative; color: var(--red-text); }
   .ans > :global(*) { visibility: hidden; }
   .ans::before { content: ''; position: absolute; left: 0; top: 50%; width: 86px; height: 32px; translate: 0 -50%; border: 1.5px dashed #7f9cc4; }
-  .table button:hover .ans { color: var(--ink); }
   .table button[data-done] .ans::before { display: none; }
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 5em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
@@ -109,11 +111,15 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
     .cell { width: 29px; height: 38px; font-size: 33px; }
     .sign { width: 18px; font-size: 28px; }
     .dot { width: 7px; }
-    .both { gap: 12px; margin-top: 6px; font-size: 16px; }
-    .both span { min-width: 112px; }
-    .said:not(:empty) { right: 10px; bottom: 60px; padding: 2px 8px; font-size: 19px; background: var(--paper); }
-    /* 章蓋小一點、放左下角，右邊要留給放大鏡和按鈕 */
-    :global(#stage .stage-stamp) { width: 100px !important; height: 100px !important; right: auto; left: 4px; bottom: 0; }
+    /* 疊成兩行，右邊讓給推到耳朵上的放大鏡 */
+    .both { display: block; margin-top: 5px; font-size: 16px; line-height: 1.3; }
+    .both span { display: block; }
+    .said, :global(#stage:has([data-spook]:not([hidden]))) .said { right: 12px; bottom: 58px; font-size: 19px; }
+    .said[data-side='left'], :global(#stage:has([data-spook]:not([hidden]))) .said[data-side='left'] { right: auto; left: 12px; }
+    /* 拉柄的手會從按鈕上面經過，先淡掉才看得到柄 */
+    :global(#stage .stage-tools) { transition: opacity 0.15s; }
+    :global(#stage[data-pulling] .stage-tools) { opacity: 0.2; }
+    :global(#stage .stage-stamp) { width: 120px !important; height: 120px !important; }
   }
   @media (max-width: 340px) { .cell { width: 26px; } }
 </style>

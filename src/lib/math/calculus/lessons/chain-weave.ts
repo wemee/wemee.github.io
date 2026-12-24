@@ -160,7 +160,11 @@ export function drawWeave(p: Plot, { f, g, x, d }: WeaveLook): void {
     p.text(times(k), [u, row], { pen: tone(k), size, dx: (half * p.ux + 16) * (left ? -1 : 1), align: left ? 'right' : 'left', part });
   }
   const z = g.at(y);
-  p.text(`＝ ${times(written(m))}`, [Math.min(Math.max(z, -2.4), 2.4), ROW.z], { pen: tone(written(m)), size: size * 1.25, dy: HALF + size * 0.9, align: 'center', part: 'all' });
+  // 答案寫在 z 正下方，靠邊的時候往裡面讓，不要被紙邊切掉
+  const answer = `＝ ${times(written(m))}`;
+  const half = (answer.length * size * 1.25 * 0.58) / 2 + 10;
+  const [zx] = p.px([z, ROW.z]);
+  p.text(answer, [z, ROW.z], { pen: tone(written(m)), size: size * 1.25, dx: Math.min(Math.max(zx, p.ox - 3.2 * p.ux + half), p.w - p.covered - half) - zx, dy: HALF + size * 0.9, align: 'center', part: 'all' });
 }
 
 /** 上面 a0–a1，下面 b0–b1。左右交叉就是翻面，回傳翻完之後是哪一面 */

@@ -142,12 +142,27 @@ const STROKES: readonly (readonly [Pt, Pt])[] = [
   [[0, 0.95], [1, 0.93]],
 ];
 
+/** 一個正字連同後面的空隙，是字高的幾倍；最多寫到 6 個正 */
+const EACH = 1.28;
+export const TALLY_WIDE = 6 * EACH - 0.28;
+
+/** 正字寫在哪。寬的版面在右下角的空白，字跟著齒輪一起縮，紙窄了也不會疊到第一顆的齒 */
+export function tallyAt(p: Plot, layout: Layout): { left: number; top: number; size: number; gap: number } {
+  if (layout === NARROW) {
+    // 很小的手機：第二顆也在右上角，正字要再小一點、往上靠
+    const size = Math.min(p.h / 31, 15);
+    return { left: Math.min(p.w / 20, 20), top: 52 + size * 2, size, gap: size * 1.66 };
+  }
+  const size = Math.min(Math.max(p.ux * 0.25, 17), 34);
+  return { left: p.w - p.covered - 30 - TALLY_WIDE * size, top: p.h - 5.9 * size, size, gap: size * 1.66 };
+}
+
 /** 畫 count 筆；小數是正在寫的那一筆 */
 export function drawTally(p: Plot, [x, y]: Pt, size: number, count: number, pen: PenName): void {
   for (let i = 0; i < Math.ceil(count); i++) {
     const [a, b] = STROKES[i % 5];
     const k = Math.min(count - i, 1);
-    const ox = x + Math.floor(i / 5) * size * 1.28;
+    const ox = x + Math.floor(i / 5) * size * EACH;
     const at = ([u, v]: Pt): Pt => [ox + u * size, y + v * size];
     const [A, B] = [at(a), at(b)];
     p.ink([A, [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k]], { pen, width: 3.2, seed: 70 + i, wobble: 0.6 });

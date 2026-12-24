@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AVERAGE, BEND_MAX, TAU, Train, distance, type Outline } from './chain-rule';
-import { NARROW, STEP, WIDE, hubs, lobeAt, turns } from './chain-rule.draw';
+import { Plot } from '../../paper/plot';
+import { NARROW, STEP, TALLY_WIDE, WIDE, hubs, lobeAt, tallyAt, turns } from './chain-rule.draw';
 import { MACHINES, slopes, span, stops, written } from './chain-weave';
 
 const trains = [0, 0.1, BEND_MAX].flatMap((bend) => [WIDE, NARROW].map((l) => new Train(bend, l.a, l.b)));
@@ -98,6 +99,25 @@ describe('齒', () => {
     for (const t of trains) for (let y = 0; y < TAU; y += 0.1) {
       const v = lobeAt(t, y);
       for (const w of [t.a, t.b]) expect(Math.abs(Math.atan2(Math.sin(v - w), Math.cos(v - w)))).toBeGreaterThan(0.45);
+    }
+  });
+});
+
+describe('正字記號', () => {
+  // [紙寬, 紙高, 紙邊蓋住多寬]：手機、平板直拿、平板橫拿、桌機
+  it.each([[320, 318, 0], [360, 358, 0], [390, 472, 0], [700, 560, 0], [768, 573, 0], [861, 649, 320], [900, 649, 320], [1024, 717, 320], [1280, 748, 371], [1920, 1028, 400]])('紙寬 %i：六個正寫滿了也不會疊到齒輪，也不會寫出紙外', (w, h, covered) => {
+    const layout = w < 700 ? NARROW : WIDE;
+    const p = new Plot(null as never).fit(w, h, layout.view, { top: 24, bottom: 24, left: 24, right: 24 + covered });
+    p.covered = covered;
+    const { left, top, size, gap } = tallyAt(p, layout);
+    const box = { l: left, t: top - gap, r: left + TALLY_WIDE * size, b: top + 2 * gap + size };
+    expect(box.r).toBeLessThan(w - covered);
+    expect(box.b).toBeLessThan(h);
+    for (const t of trains.filter((t) => t.a === layout.a)) for (const [i, at] of hubs(t).entries()) {
+      const [cx, cy] = p.px(at);
+      const reach = Math.max(...t.outline[i].map(([x, y]) => Math.hypot(x, y))) * p.ux;
+      const [nx, ny] = [Math.min(Math.max(cx, box.l), box.r), Math.min(Math.max(cy, box.t), box.b)];
+      expect(Math.hypot(nx - cx, ny - cy)).toBeGreaterThan(reach + 4);
     }
   });
 });
