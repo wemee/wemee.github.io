@@ -389,7 +389,11 @@ export function placeLabels(ctx: Pick<Ctx, 'font' | 'measureText'>, view: Pick<V
         const clash = () => placed.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 25);
         while (clash() && y < from.y + 62) y += 26;
         if (clash() || (y > view.apron - 14 && !fresh)) continue;
-        if (view.sheet === null) y = Math.min(y, view.apron - 14);
+        if (view.sheet === null && y > view.apron - 14) {
+            y = view.apron - 14;
+            // 夾回黑紙上面又疊到別張：整張不畫，不要留半截字
+            if (clash()) continue;
+        }
         const [halfW, halfH] = [w / 2, LABEL_H / 2];
         const room = view.plates.reduce(
             (gap, p) => Math.min(gap, Math.max(p.x - (x + halfW), x - halfW - (p.x + p.w), y - halfH - (p.y + p.h), p.y - (y + halfH))),

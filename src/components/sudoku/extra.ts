@@ -40,6 +40,7 @@ export function showExtra(el: HTMLElement, board: HTMLElement, { game, date, dis
   tail.append(...game.givens.map((v) => text('i', v ? 'ink' : '', '')));
   head.append(text('p', 'tag', '號外'), tail);
   const title = text('p', 'main', '');
+  title.style.setProperty('--n', String(parts[0].length));
   const who = text('span', '', parts[0].slice(0, 2));
   const time = text('b', 'time', parts[0].slice(2));
   who.append(time);

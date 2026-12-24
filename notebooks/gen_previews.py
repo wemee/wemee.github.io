@@ -365,9 +365,12 @@ def ml_07_trees() -> None:
     """隨機森林特徵重要性長條圖。"""
     from sklearn.datasets import load_wine
     from sklearn.ensemble import RandomForestClassifier
+    from sklearn.model_selection import train_test_split
 
+    # 切分、參數都跟 notebook 一樣，圖上的排序才會跟它印出來的一樣
     wine = load_wine()
-    forest = RandomForestClassifier(n_estimators=200, random_state=42).fit(wine.data, wine.target)
+    Xtr, _, ytr, _ = train_test_split(wine.data, wine.target, test_size=0.25, random_state=42, stratify=wine.target)
+    forest = RandomForestClassifier(n_estimators=200, random_state=42).fit(Xtr, ytr)
     imp = forest.feature_importances_
     order = np.argsort(imp)[::-1][:8]
     fig, ax = plt.subplots(figsize=FIGSIZE)
@@ -390,7 +393,7 @@ def ml_08_end_to_end() -> None:
 
     d = load_breast_cancer()
     Xtr, Xte, ytr, yte = train_test_split(d.data, d.target, test_size=0.2, random_state=42, stratify=d.target)
-    pipe = Pipeline([("s", StandardScaler()), ("clf", RandomForestClassifier(n_estimators=300, random_state=42))]).fit(Xtr, ytr)
+    pipe = Pipeline([("s", StandardScaler()), ("clf", RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42))]).fit(Xtr, ytr)  # GridSearch 挑出來的那組
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=FIGSIZE, constrained_layout=True)
     ConfusionMatrixDisplay.from_estimator(pipe, Xte, yte, display_labels=d.target_names, cmap="Blues", ax=ax1, colorbar=False)
     ax1.set_title("Final confusion matrix")
