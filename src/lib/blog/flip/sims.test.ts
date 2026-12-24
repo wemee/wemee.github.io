@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { castList, castOf, qrDark } from './doodles';
@@ -78,6 +78,10 @@ describe('翻頁動畫', () => {
     }
     expect(bad).toEqual([]);
   }, 60_000);
+
+  it('配了塗鴉的文章都還在', () => {
+    expect(castList.filter((slug) => !existsSync(path.resolve(__dirname, `../../../content/blog/${slug}.md`)))).toEqual([]);
+  });
 
   it('QR Code 那張翻到最後真的掃得到', () => {
     // 站上工具用的同一支解碼器，是給瀏覽器的 UMD 檔
