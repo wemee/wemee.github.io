@@ -139,7 +139,10 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`llm/from-scratch`**（獨立 `llm` 軌道）：tokenization → 預測下一字 → 自注意力 → Transformer → 訓練 → KV cache → SFT → DPO。從零手刻迷你 GPT。共用素材在 `notebooks/_llm_shared.py`（唐詩語料 `CORPUS` + 模型原始碼 `GPT_SRC`，以字串注入各 notebook）。
 - **`agent/from-scratch`**（獨立 `agent` 軌道）：什麼是 agent/載入 Qwen → tool calling 本質 → 手刻 ReAct 迴圈 → 多工具與路由 → 記憶與摘要 → RAG agent → 多代理(planner+executor) → 實戰專案+免費 API sidebar。**手刻為主、本地 Qwen 為主、零框架。** 共用素材在 `notebooks/_agent_shared.py`（`LOAD_SRC` Qwen 4-bit 載入 + `chat()` 助手、`KB_SRC` 台灣常識 RAG 知識庫、`INSTALL`，以字串注入各 notebook）。
 
-  ⚠️ **這軌道的 notebook 要載 Qwen（transformers + bitsandbytes 4-bit，CUDA-only），本機 Mac 跑不動。** 比照動畫課用 `--clear-output` 提交、留到 **Colab T4** 執行；提交時不嵌輸出。產生器：`gen_agent_1to4.py` / `gen_agent_5to8.py`（用 `_nbgen` builder）。預覽圖在 `gen_previews.py` 的 `agent_01`…`agent_08`（概念圖，本機 matplotlib 產，用繁中；✓/✗ 在 Heiti TC 缺字，改用 √/×）。
+  ⚠️ **這軌道的 notebook 要載 Qwen（transformers + bitsandbytes 4-bit，CUDA-only），本機 Mac 跑不動。** 比照動畫課用 `--clear-output` 提交、留到 **Colab T4** 執行；提交時不嵌輸出。產生器：`gen_agent_1to4.py` / `gen_agent_5to8.py`（用 `_nbgen` builder）。
+  - **互動格播放錄好的回答**：同一個模型在 Mac 上用 mlx-lm 錄，存在 `src/lib/lab/agent/*.json`。重錄與重畫預覽圖都在 `notebooks/agent/browser/`，改了 notebook 的提示或迴圈就要重錄那一課。
+  - **迴圈一定要用 `one_step()` 只留第一個動作**。模型一口氣會把 Observation 和 Final Answer 都編完，只切 `"Observation"` 擋不住。
+  - **07 的 `orchestrate` 要把前面的結果寫進下一步的問題**。每次 `run_react` 都是新對話，不寫它就去看時鐘、拿範例裡的 15-9 來算。
 
 - **`rl/from-scratch`**（獨立 `rl` 軌道，2026-05-30 建置）：RL 世界觀 → 手刻 Q-learning → 手刻 DQN →
   stable-baselines3 → 手刻策略梯度 REINFORCE → 獎勵塑形/wrappers → 自訂環境(CatchEnv) → 端到端訓練 PPO。
@@ -184,22 +187,22 @@ KV cache → SFT（單位數加法指令）→ DPO。
 自刻的迷你 GPT 太弱、無法 tool calling，故本軌道用「真正能用的模型」。與 owner 拍板的取向：
 **手刻為主（零框架，自寫 ReAct/路由/記憶/RAG）＋ 本地 Qwen 為主（零金鑰）。**
 - **主線模型**：Colab 本地 **Qwen2.5-1.5B-Instruct**（4-bit `bitsandbytes` 跑免費 T4；想更強換 3B）。
-- **選修「接軌真實世界」**（第 8 課 sidebar）：**Gemini 2.5 Flash 免費層**（1,500 req/天、免卡、function
-  calling）或 **Groq**。各自申請 free key、用 secrets/env 帶入，**別寫死**。因一切走 `chat()` 抽象，換模型只改該函式。
+- **選修「接軌真實世界」**（第 8 課 sidebar）：**Gemini**（`google-genai`，舊的 `google-generativeai` 已停止維護）或 **Groq**。
+  額度與型號常變，課文和 notebook 都**不寫數字**，只連額度頁。各自申請 free key、用 secrets/env 帶入，**別寫死**。因一切走 `chat()` 抽象，換模型只改該函式。
 - **8 課課綱**：① 什麼是 agent/載入 Qwen ② tool calling 本質 ③ 手刻 ReAct 迴圈 ④ 多工具與路由
   ⑤ 記憶與摘要 ⑥ RAG agent ⑦ 多代理(planner+executor，reflection 留 sidebar) ⑧ 實戰專案+免費 API。
 - **L06 RAG 決策**：用內嵌台灣常識知識庫(`KB_SRC`，零下載、帶具體數字凸顯幻覺)＋ `sentence-transformers`
   多語 embedding ＋ 手刻 numpy 餘弦檢索。**未用唐詩語料**（詩不適合事實檢索）。
 - **檔案**：內容頁 `src/content/lab/agent/from-scratch/0[1-8]-*.md`；notebook 產生器
   `notebooks/gen_agent_1to4.py`、`gen_agent_5to8.py`＋共用 `notebooks/_agent_shared.py`；
-  預覽 `gen_previews.py` 的 `agent_01`…`agent_08`。軌道註冊在 `src/data/labTracks.ts`、navbar 已加連結。
+  錄音與預覽圖 `notebooks/agent/browser/`。軌道註冊在 `src/data/labTracks.ts`、navbar 已加連結。
 - **上線狀態**：notebook 本機跑不動（CUDA-only），**無輸出提交**留 Colab T4 跑。已 push main（2018d00）、
   線上部署；owner 已在 Colab T4 驗證 01/03/06（最易出包點）皆成功。⚠️ 別從 Colab「儲存回 GitHub」——
   會嵌輸出、覆蓋無輸出版、與 `gen_agent_*.py` 產生 drift 且讓本機 main 落後。
 
 ### 免費資源研究結論（2026-05，已查證）
 - Colab 免費 T4 = **15GB VRAM**；BitsAndBytes 4-bit 砍 ~75% VRAM，Qwen 0.5B–3B 都裝得下；Qwen 在 CJK/中文是開源最強。
-- **Gemini 免費層** 支援 function calling、1,500 req/天、免信用卡、無到期；**Groq 免費層** 1,000 req/天、也支援 function calling。每人各自 key → 額度足夠教學。
+- **Gemini** 與 **Groq** 都有免費層，也都支援 function calling。每天能用幾次常變，以 [AI Studio](https://aistudio.google.com/rate-limit) 和 [Groq](https://console.groq.com/settings/limits) 的額度頁為準。每人各自 key。
 - 故 LLM 軌道走「從零自刻」（非用現成模型）；Agent 軌道用本地 Qwen 或免費 API，皆可行。
 
 ## Road map — 第二階段：補完機器學習地圖（2026-05-30 與 owner 拍板）
