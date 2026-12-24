@@ -96,15 +96,15 @@ export class Bench {
   }
   set kc(kc: number) {
     this.sim.p = pendulums(kc);
-    if (this.act !== 'turn' && this.running && !this.free) {
-      // 紅線是照放手那一刻的彈簧印的，中途換彈簧它就不準了：收回來，用新的彈簧重放
-      this.clamp();
+    // 紅線是照放手那一刻的彈簧印的，中途換彈簧它就不準了：收回來，用新的彈簧重放。
+    // 手機上捲去轉彈簧時機器可能在畫面外（停著），所以沒綁這件事當下就說，不等放手
+    const again = this.wait > 0 || (this.act !== 'turn' && this.running && !this.free);
+    if (again) {
+      if (this.running) this.clamp();
       this.wait = SETTLE;
-      return;
     }
-    if (this.wait) this.wait = SETTLE;
     if (!this.running) this.aim();
-    if (this.act === 'turn' && !kc) this.on.noLine?.('untied');
+    if (!kc && (again || this.act === 'turn')) this.on.noLine?.('untied');
   }
   get handover() {
     return handover(this.sim.p);

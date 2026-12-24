@@ -202,6 +202,13 @@ describe('雙筆記錄器', () => {
     expect(why('bet', 1.2, [0.2, 0])).toEqual(['near']);
     expect(why('bet', 1.2, [0, 0.8])).toEqual([]);
     expect(why('find', 1.2, [0.8, 0.8])).toEqual([]);
+    // 晃到一半拆掉彈簧：當下就說，不等重放
+    const log: NoLine[] = [];
+    const b = new Bench({ noLine: (w) => log.push(w) });
+    b.release();
+    play(1, b);
+    for (const kc of [0.6, 0]) b.kc = kc;
+    expect(log).toEqual(['untied']);
     for (const act of ['bet', 'find', 'turn'] as const) expect(noLineWords('untied', act)).toContain('彈簧沒綁');
   });
 

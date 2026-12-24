@@ -77,7 +77,7 @@ const brass = [
       ))}
       <Instrument skin="red" class="spring">
         {/* 一段一段的：再鬆下去要等一分多鐘才換得完手，不如直接拆掉 */}
-        <Knob id="co-spring" label="彈簧" min={0} max={3} step={0.6} value={1.2} unit="N/m" marks={[{ at: 0, text: '沒綁' }, 0.6, 1.2, 1.8, 2.4, { at: 3, text: '緊' }]} size={84} />
+        <Knob id="co-spring" label="彈簧" min={0} max={3} step={0.6} value={1.2} unit="N/m" marks={[{ at: 0, text: '沒綁' }, { at: 3, text: '緊' }]} size={84} />
         <p class="ph-engraved swap">全部換手要<b class="ph-num" id="co-swap"></b></p>
       </Instrument>
     </div>
@@ -156,7 +156,7 @@ const brass = [
 
   /* 判語：從槽裡吐出來的一截紙 */
   .told {
-    margin-top: 13px; padding: 10px 11px 8px;
+    margin-top: 18px; padding: 12px 12px 10px;
     background: linear-gradient(rgb(0 0 0 / 0.26), transparent 6px), var(--ph-paper);
     font-size: 15.5px; line-height: 1.55; text-wrap: pretty;
     box-shadow: 0 -3px 0 #1b1a15, 0 2px 0 rgb(0 0 0 / 0.2);
@@ -207,6 +207,7 @@ const brass = [
   .eq :global(.katex) { font-size: 1.15em; }
   /* 一行放不下就往下排，不要叫人橫著滑 */
   .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 44px; }
+  .row :global(.katex-display) { overflow: visible; }
   .fine { color: var(--ph-ink-soft); font-size: 15px; }
 
   @media (max-width: 1130px) {
@@ -224,14 +225,20 @@ const brass = [
     .stage { height: 424px; width: auto; margin-inline: calc(var(--shell-pad) * -0.4); }
     .bench :global(.panel), .bench :global(.desk .panel) { min-height: 0; padding: 22px 24px 28px; }
     .picks { grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
-    .pick { justify-content: center; gap: 6px; min-height: 54px; padding: 6px 2px; font-size: 16px; letter-spacing: 0; }
+    .pick { justify-content: center; gap: 6px; min-height: 54px; padding: 6px 2px; font-size: 16px; letter-spacing: 0; white-space: nowrap; }
     .pick i { width: 17px; height: 17px; }
+    @media (max-width: 340px) { .pick { gap: 4px; font-size: 14.5px; } }
     .steps { margin: 16px 0 0; }
     .bench :global(.desk .panel) { display: flex; flex-direction: column; }
     .steps { order: 9; }
     .bench .play[data-for='turn'] { grid-template-columns: 1fr auto !important; justify-items: start; align-items: center; }
     .play[data-for='turn'] .how { grid-column: 1 / -1; }
     .bench .play :global(.ph-knob) { --d: 76px !important; }
+
+    /* 兩個 ω 要並排比；矩陣自己一行 */
+    .eq :global(.katex) { font-size: min(1.15em, calc((100vw - 80px) * 0.0585)); }
+    .row { gap: 12px 26px; }
+    .row > :first-child { flex-basis: 100%; }
 
     /* 彈簧排在銅牌前面、攤平成一條：轉的時候上面那兩顆球還在畫面裡 */
     .shelf { grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -327,6 +334,8 @@ const brass = [
       say('先把球拉開一點，這樣沒有力氣可以偷。');
     },
     noLine(why) {
+      // 拆掉的當下說一次，重放的時候不用再說
+      if (untied && why === 'untied') return;
       say(noLineWords(why, bench.act), why === 'untied' ? { text: '把彈簧綁回去', run: tie } : undefined);
       untied = why === 'untied';
     },
