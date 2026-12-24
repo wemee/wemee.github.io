@@ -74,7 +74,8 @@ export function mountTrain(stage: HTMLElement) {
     const tooth = Math.floor((m.z / TAU) * TEETH[2]);
     if (tooth !== teeth) sound.click({ freq: 2100, gain: 0.045, gap: 34 });
     teeth = tooth;
-    if (Math.abs(m.x - base[0]) >= TAU) reveal('laps');
+    // 眼睛看起來已經滿一圈就算，不必剛好
+    if (Math.abs(m.x - base[0]) >= TAU * 0.97) reveal('laps');
   };
   /** 倍率先四捨五入再相乘，拿紙筆驗算才會對 */
   const read = () => {

@@ -44,15 +44,19 @@ function lens(w: number, h: number): { r: number; ring: number } {
 /** 手機上四個空格佔掉最上面多高，連紅色指針也要讓開 */
 export const CELLS = 50;
 /** 手機只看得到半隻貓，鏡頭跟著放大鏡走一半。上面要留給空格，下面要留給柄 */
-export const FOLLOW = 0.5;
+export const FOLLOW = 0.58;
+/** 紅筆的大圈離鏡框多遠；手抖加上筆畫粗細，最遠再多 10px */
+const loopGap = (ring: number) => (ring > 26 ? 18 : 14);
 export function lookAt(x: number, w: number, h: number): View {
-  if (w >= 700) return { x: [-4.7, 4.4], y: [-2.15, 3.7] };
-  const [wide, high] = [6.2, 5.7];
-  const unit = Math.min(w / wide, h / high);
-  const seen = h / unit;
+  // 右邊留寬一點，推到尖耳朵的時候整支鏡框連紅圈都在紙上
+  if (w >= 700) return { x: [-4.7, 5], y: [-2.15, 3.7] };
   const { r, ring } = lens(w, h);
-  // 網址列一出來，紙就矮了一截：整隻貓往下挪，推到耳朵的時候鏡框才不會跑到空格底下。地板最多挪到剩一條邊
-  const top = Math.min(Math.max(1.1 + seen / 2, CAT.f(EARS.sharp) + (CELLS + 15 + r + ring) / unit), seen - 1.42);
+  const wide = 6.2;
+  // 網址列一出來，紙就矮了一截：耳朵上面要放得下整支鏡框、紅圈和空格，貓就再小一點、往下挪。地板最多挪到剩一條邊
+  const above = CELLS + 10 + loopGap(ring) + ring + r;
+  const unit = Math.min(w / wide, h / 5.7, (h - above - 8) / (CAT.f(EARS.sharp) - GROUND));
+  const seen = h / unit;
+  const top = Math.min(Math.max(1.1 + seen / 2, CAT.f(EARS.sharp) + above / unit), seen + GROUND - 8 / unit);
   return { x: [x * FOLLOW - wide / 2, x * FOLLOW + wide / 2], y: [top - seen, top] };
 }
 
@@ -100,6 +104,73 @@ export function comfy(p: Plot, f: Frame, left = 0, busy: Busy = null): number {
     if (ok(REST.tilt - d)) return REST.tilt - d;
   }
   return REST.tilt;
+}
+
+export interface Box {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+export interface Remark {
+  /** 左上角、多寬、分幾行 */
+  x: number;
+  y: number;
+  w: number;
+  lines: number;
+  borrow: boolean;
+}
+
+/** 勾打在大圈的右上角；右邊沒有紙、或會打在角落的靜音鈕上，就打在左邊 */
+function tickOf(p: Plot, { c: [cx, cy], r, ring }: Frame): { at: Pt; size: number } {
+  const d = r + ring + loopGap(ring);
+  const size = ring > 26 ? 34 : 27;
+  const [end, top] = [cx + d * 0.74 + size * 1.2, cy - d * 0.74 - size * 1.2];
+  const side = end > p.w - 4 || (end > p.w - 54 && top < 54) ? -1 : 1;
+  return { at: [cx + side * d * 0.74, cy - d * 0.74], size };
+}
+
+/**
+ * 紅筆的評語寫在哪：放大鏡會跑，所以每次現找。不壓到鏡片、紅圈、柄、按鈕和左上角的數字，離剛按的按鈕越近越好。
+ * w、line：寫成一行有多長、一行多高；busy：空格、靜音鈕這些不能蓋的；
+ * both：「往左量、往右量」那兩行，真的沒地方了就先借來寫（borrow），寫的時候它要藏起來
+ */
+export function remarkAt(p: Plot, f: Frame, w: number, line: number, tools: Box, busy: readonly Box[], both: Box, left = 0): Remark {
+  const loop = f.r + f.ring + loopGap(f.ring) + 12;
+  const { at: [tx, ty], size } = tickOf(p, f);
+  const boxes = [...busy, tools, { l: tx - size, t: ty - size * 1.25, r: tx + size * 1.25, b: ty + size * 0.7 }];
+  const pole = Array.from({ length: 9 }, (_, i): Pt => {
+    const d = f.r + f.ring + ((f.reach - f.r - f.ring) * i) / 8;
+    return [f.c[0] + Math.cos(f.tilt) * d, f.c[1] + Math.sin(f.tilt) * d];
+  });
+  const apart = (b: Box, o: Box) => b.l > o.r + 8 || b.r < o.l - 8 || b.t > o.b + 2 || b.b < o.t - 2;
+  const free = (b: Box, round: number) => {
+    const far = ([x, y]: Pt) => Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b));
+    return far(f.c) > round && pole.every((q) => far(q) > 26) && boxes.every((o) => apart(b, o));
+  };
+  // 很矮的手機，放大鏡就佔掉大半張：先求不碰紅圈，不行就准碰紅圈，再不行才去借那兩行
+  const rim = f.r + f.ring + 2;
+  for (const [clear, borrow] of [[loop, false], [rim, false], [loop, true], [rim, true], [f.r, true]] as const) {
+    let best: Remark | null = null;
+    let least = Infinity;
+    for (let lines = 1; lines <= 4 && lines * 50 < least; lines++) {
+      // 換行會多留一個字，標點不會落在行首
+      const wide = Math.ceil(lines === 1 ? w : w / lines + line * 0.9);
+      const high = line * lines;
+      for (let y = 6; y + high <= p.h - 6; y += 8) for (let x = left + 12; x + wide <= p.w - 10; x += 8) {
+        const beside = Math.hypot(tools.l - 14 - x - wide, (tools.t + tools.b) / 2 - y - high / 2);
+        const above = Math.hypot(tools.r - x - wide, tools.t - 8 - y - high);
+        const cost = Math.min(beside, above) + lines * 50;
+        if (cost >= least) continue;
+        const box = { l: x, t: y, r: x + wide, b: y + high };
+        if ((!borrow && !apart(box, both)) || !free(box, clear)) continue;
+        [least, best] = [cost, { x, y, w: wide, lines, borrow }];
+      }
+    }
+    if (best) return best;
+  }
+  return { x: left + 12, y: tools.t - 8 - line * 2, w: w / 2 + line, lines: 2, borrow: false };
 }
 
 const smooth = (k: number) => {
@@ -446,26 +517,25 @@ function loop(p: Plot, [cx, cy]: Pt, r: number, k: number, seed: number, width: 
 }
 
 /** 放大鏡還停在圈的那一點上嗎：1 是正蓋著，推開 40px 就是 0 */
-export function cover(p: Plot, f: Frame, x: number): number {
-  const [px, py] = p.px([x, height(x)]);
+export function cover(p: Plot, f: Frame, x: number, fur = 0): number {
+  const [px, py] = p.px([x, height(x, fur)]);
   return 1 - smooth(Math.hypot(px - f.c[0], py - f.c[1]) / 40);
 }
 
+/** 圈對的答案說的是睡著的貓。毛一豎起來就不算數了，要收起來；摸一摸，貓躺平了再回來 */
+const asleep = (text: string, fur: number) => (text ? 1 - Math.min(Math.max(fur, 0), 1) : 1);
+
 /** 圈在鏡框外面的大圈，圈對了右上角打勾。要在 drawGlass 之後畫，按下去才看得到 */
-export function drawMark(p: Plot, f: Frame, { x, k, tick, alpha, seed }: Mark): void {
-  const near = cover(p, f, x);
+export function drawMark(p: Plot, f: Frame, { x, k, tick, alpha, seed, text }: Mark, fur = 0): void {
+  const near = cover(p, f, x, fur) * asleep(text, fur);
   if (!near) return;
   const { g } = p;
-  const [cx, cy] = f.c;
-  const r = f.r + f.ring + 18;
+  const r = f.r + f.ring + loopGap(f.ring);
   g.save();
   g.globalAlpha = alpha * near;
   loop(p, f.c, r, k, seed, 4.6);
   if (tick > 0) {
-    const size = f.ring > 26 ? 34 : 27;
-    // 右邊沒有紙了就打在左邊
-    const side = cx + r * 0.72 + size * 1.6 > p.w ? -1 : 1;
-    const [tx, ty] = [cx + side * r * 0.74, cy - r * 0.74];
+    const { at: [tx, ty], size } = tickOf(p, f);
     const at = (u: number): Pt => {
       const [a, b, q] = u < 0.3 ? [[-0.8, -0.1], [-0.2, 0.6], u / 0.3] as const : [[-0.2, 0.6], [1.15, -1.15], (u - 0.3) / 0.7] as const;
       return [tx + (a[0] + (b[0] - a[0]) * q) * size, ty + (a[1] + (b[1] - a[1]) * q) * size];
@@ -477,16 +547,17 @@ export function drawMark(p: Plot, f: Frame, { x, k, tick, alpha, seed }: Mark): 
 }
 
 /** 圈對的地方，貓身上留一個小圈和一個字。在 drawGlass 之前畫，放大鏡推開就看得到 */
-export function drawAnswer(p: Plot, { x, tick, seed, text }: Mark): void {
-  if (!text || !tick) return;
+export function drawAnswer(p: Plot, { x, tick, seed, text }: Mark, fur = 0): void {
+  const alpha = tick * asleep(text, fur);
+  if (!text || !alpha) return;
   const at: Pt = [x, height(x)];
   const [cx] = p.px(at);
-  if (cx > p.w + 10) return;
+  if (cx > p.w + 10 || cx < -10) return;
   p.g.save();
-  p.g.globalAlpha = tick;
+  p.g.globalAlpha = alpha;
   loop(p, p.px(at), 22, 1, seed, 3.4);
   // 靠紙邊的時候往裡面讓
   const half = text.length * 12 + 6;
-  p.text(text, at, { pen: 'red', size: 24, dx: Math.min(p.w - half - cx, 0), dy: -42, align: 'center' });
+  p.text(text, at, { pen: 'red', size: 24, dx: Math.max(Math.min(p.w - half - cx, 0), half - cx), dy: -42, align: 'center' });
   p.g.restore();
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAT, DEMO, EARS, FLATS, SPOTS, ZOOM_MAX, detent, furRise, settled, sides, undent, view } from './slope-tangent';
 import { SPECIMENS, Trace } from './slope-pen';
-import { CELLS, FOLLOW, aim, comfy, cover, frame, gain, lookAt, stepOf } from './slope-tangent.draw';
+import { CELLS, FOLLOW, aim, comfy, cover, frame, gain, lookAt, remarkAt, stepOf } from './slope-tangent.draw';
 import { Plot } from '../../paper/plot';
 
 const XS = Array.from({ length: 84 }, (_, i) => -4.3 + i * 0.1);
@@ -118,13 +118,17 @@ describe('拉柄', () => {
       for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(2 * reach);
       for (const m of SPOTS) expect(detent(m + reach * 0.45, reach)).toBe(m);
       let last = detent(-4.35, reach);
+      const steps: number[] = [];
+      let again = 0;
       for (let x = -4.35; x <= 3.95; x += 0.001) {
         const at = detent(x, reach);
-        expect(at - last).toBeGreaterThanOrEqual(0);
-        expect(at - last).toBeLessThan(0.0021);
-        expect(detent(undent(at, reach), reach)).toBeCloseTo(at, 9);
+        steps.push(at - last);
+        again = Math.max(again, Math.abs(detent(undent(at, reach), reach) - at));
         last = at;
       }
+      expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...steps)).toBeLessThan(0.0021);
+      expect(again).toBeLessThan(1e-9);
     }
   });
   it.each(sizes)('紙寬 %i：柄尾一直在手底下，柄不會突然轉一大段', (w, h, left) => {
@@ -152,11 +156,11 @@ describe('拉柄', () => {
       expect(hand[0] > busy.left && hand[1] > busy.top).toBe(false);
     }
   });
-  it.each([[360, 358], [390, 372], [390, 472], [430, 430]])('手機 %i×%i：推到兩隻耳朵上，鏡框和指針都不會跑到空格底下，貓還踩在地上', (w, h) => {
+  it.each([[320, 318], [375, 310], [360, 358], [390, 372], [390, 472], [430, 430]])('手機 %i×%i：推到兩隻耳朵上，鏡框和紅圈都不會跑到空格底下，貓還踩在地上', (w, h) => {
     for (const x of [EARS.round, FLATS[FLATS.length - 1], EARS.sharp]) {
       const p = new Plot(null as never).fit(w, h, lookAt(x, w, h));
       const f = frame(p, { x, zoom: 1, fur: 0 });
-      expect(f.c[1] - f.r - f.ring - 15).toBeGreaterThan(CELLS - 1);
+      expect(f.c[1] - f.r - f.ring - 14 - 10).toBeGreaterThan(CELLS - 1);
       expect(p.px([0, -1.3])[1]).toBeLessThan(h - 6);
     }
   });
@@ -165,6 +169,31 @@ describe('拉柄', () => {
       const p = new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
       const s = { x, zoom: 10 ** DEMO.peak, fur: 0 };
       expect(settled(s, stepOf(p, s, frame(p, s, left)))).toBe(4);
+    }
+  });
+  it.each([...sizes, [375, 310, 0], [430, 522, 0], [844, 335, 0]] as const)('紙 %i×%i：評語不壓到放大鏡、柄、按鈕和空格，放大鏡在哪裡都一樣', (w, h, left) => {
+    const small = w <= 860;
+    const [size, line] = w <= 340 ? [17, 23] : small ? [19, 26] : [22, 31];
+    const printed = small
+      ? [{ l: 16, t: 10, r: 292, b: 48 }, { l: w - 48, t: 4, r: w - 4, b: 48 }]
+      : [{ l: left + 34, t: 30, r: left + 460, b: 134 }, { l: w - 56, t: 12, r: w - 12, b: 56 }];
+    const both = small ? { l: 16, t: 53, r: 132, b: 95 } : { l: left + 34, t: 146, r: left + 340, b: 172 };
+    // 最長的一句是「用猜的吧？放大 100 倍以上再圈」
+    for (const chars of [9, 15.5]) for (const buttons of [87, 204]) for (let x = -4.35; x <= 3.95; x += 0.33) {
+      const p = new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
+      const tools = { l: w - 10 - buttons, t: h - 54, r: w - 10, b: h - 10 };
+      const f0 = frame(p, { x, zoom: 1000, fur: 0 }, left);
+      const f = frame(p, { x, zoom: 1000, fur: 0 }, left, { tilt: comfy(p, f0, left, { left: tools.l, top: tools.t }), out: 0 });
+      const at = remarkAt(p, f, chars * size, line, tools, printed, both, left);
+      const box = { l: at.x, t: at.y, r: at.x + at.w, b: at.y + at.lines * line };
+      const far = Math.hypot(Math.max(box.l - f.c[0], 0, f.c[0] - box.r), Math.max(box.t - f.c[1], 0, f.c[1] - box.b));
+      // 最窄的手機（320）偶爾要碰到鏡框，但不能寫進鏡片裡
+      expect(far).toBeGreaterThan(w > 340 ? f.r + f.ring : f.r);
+      expect(box.l).toBeGreaterThan(left);
+      expect(box.r).toBeLessThan(w);
+      expect(box.b).toBeLessThan(h);
+      if (h > 360) expect(at.borrow).toBe(false);
+      for (const o of [...printed, tools, ...(at.borrow ? [] : [both])]) expect(box.l < o.r && o.l < box.r && box.t < o.b && o.t < box.b).toBe(false);
     }
   });
   it('紅圈：停在那一點上才圈在鏡框外面；推到旁邊那隻耳朵，上一個大圈就不見了', () => {

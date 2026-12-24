@@ -33,8 +33,8 @@ import '@/lib/math/calculus/lessons/lessons.css';
   <Sheet slot="more" id="weave" margin="left" title="怎麼推都不動">
     <Fragment slot="stage">
       <p class="said" data-said aria-hidden="true"></p>
-      <button type="button" class="math-btn machine one" data-machine="f"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6.5 6.5 0 0 1 11.5-2M16 12a6.5 6.5 0 0 1-11.5 2M15.8 2.6V6h-3.4M4.2 17.4V14h3.4" /></svg></button>
-      <button type="button" class="math-btn machine two" data-machine="g"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6.5 6.5 0 0 1 11.5-2M16 12a6.5 6.5 0 0 1-11.5 2M15.8 2.6V6h-3.4M4.2 17.4V14h3.4" /></svg></button>
+      <button type="button" class="math-btn machine" data-machine="f"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6.5 6.5 0 0 1 11.5-2M16 12a6.5 6.5 0 0 1-11.5 2M15.8 2.6V6h-3.4M4.2 17.4V14h3.4" /></svg></button>
+      <button type="button" class="math-btn machine" data-machine="g"><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6.5 6.5 0 0 1 11.5-2M16 12a6.5 6.5 0 0 1-11.5 2M15.8 2.6V6h-3.4M4.2 17.4V14h3.4" /></svg></button>
     </Fragment>
     <Note>三把尺一樣長。每條線從 x 出發，經過 y，落在 z。推 x 上的一小段，看它走到 z 變多寬。</Note>
     <Note id="flip" hint="一直推，推到帶子翻面">帶子變藍，就是倍率變成負的：x 往右，z 往左。翻兩次又是紅的，負負得正。</Note>
@@ -44,7 +44,7 @@ import '@/lib/math/calculus/lessons/lessons.css';
       parts={{ all: '從 x 直接到 z 的倍率', g: '第二段的倍率。要在 y 那裡量，也就是 f(x)，不是在 x 量', f: '第一段的倍率' }}
       say="g 圈 f 的導數，等於 g prime 在 f(x) 的值，乘 f prime x"
     />
-    <Challenge goals={['推 x，z 卻停住不動', '再找一個，停住的理由要不一樣']}>停在那裡放手。左邊兩個按鈕可以換函數。</Challenge>
+    <Challenge goals={['推 x，z 卻停住不動', '再找一個，停住的理由要不一樣']}>停在那裡放手。圖上的兩個按鈕可以換函數。</Challenge>
   </Sheet>
 
   <section slot="more" class="prose">
@@ -69,14 +69,15 @@ import '@/lib/math/calculus/lessons/lessons.css';
   .read small { display: block; font-size: 18px; color: var(--pencil); }
   .read [data-gz] { color: var(--pencil); }
   .read [data-all] { color: var(--red-text); }
-  .said { position: absolute; z-index: 1; right: 26px; top: 10px; font: 22px/1.3 var(--hand); color: var(--red-text); pointer-events: none; }
+  /* 三把尺那張圖：按鈕、評語、尺、答案各佔一塊，位置算在 chain-weave.ts 的 roomOf */
+  .said { position: absolute; z-index: 1; right: 14px; top: 10px; font: 22px/1.3 var(--hand); color: var(--red-text); pointer-events: none; }
+  :global(#weave:not([data-side])) .said { right: 10px; top: 56px; font-size: min(18px, 5.2vw); white-space: nowrap; }
   /* 蓋在哪由 chain-weave.mount.ts 決定 */
   :global(#weave .stage-stamp) { width: 160px !important; height: 160px !important; }
-  .machine { position: absolute; z-index: 1; left: calc(var(--margin-w) + 26px); display: flex; align-items: center; gap: 10px; translate: 0 -50%; font-size: 22px; }
+  .machine { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 44px; padding-inline: 12px; font-size: 22px; white-space: nowrap; }
+  :global(#weave:not([data-side])) .machine { padding-inline: 10px; font-size: 18px; }
   .machine svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.65; }
   .machine :global(sup) { font-size: 0.68em; line-height: 0; }
-  .one { top: 27%; }
-  .two { top: 71%; }
   .keep { white-space: nowrap; }
   .wide { overflow-x: auto; }
   /* 紙邊變窄的時候，整條公式還是要看得完 */
@@ -84,9 +85,7 @@ import '@/lib/math/calculus/lessons/lessons.css';
   /* 平板：算式縮一號，才不會碰到紅齒輪和紙邊 */
   @media (max-width: 960px) { .read { font-size: 44px; } }
   @media (max-width: 860px) {
-    .said { right: 10px; top: 8px; font-size: 18px; }
     :global(#weave .stage-stamp) { width: 112px !important; height: 112px !important; }
-    .machine { left: 8px; padding-inline: 10px; font-size: 18px; }
   }
   /* 和 chain-rule.mount.ts 換成直的排法同一個寬度：上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
   @media (max-width: 699px) {

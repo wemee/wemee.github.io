@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AVERAGE, BEND_MAX, TAU, Train, distance, type Outline } from './chain-rule';
 import { Plot } from '../../paper/plot';
 import { NARROW, STEP, TALLY_WIDE, WIDE, hubs, lobeAt, tallyAt, turns } from './chain-rule.draw';
-import { MACHINES, slopes, span, stops, written } from './chain-weave';
+import { MACHINES, VIEW, quietOf, roomOf, slopes, span, stops, tagsOf, written, type Box } from './chain-weave';
 
 const trains = [0, 0.1, BEND_MAX].flatMap((bend) => [WIDE, NARROW].map((l) => new Train(bend, l.a, l.b)));
 
@@ -162,5 +162,66 @@ describe('三把尺', () => {
     expect(new Set(stops(f, g).map((s) => s.why))).toEqual(new Set(['f', 'g']));
     expect(stops(f, g).find((s) => s.x > 0.1)!.x).toBeCloseTo(Math.sqrt(Math.PI / 2), 6);
     expect(slopes(f, g, 1).all).toBeCloseTo(1.08, 2);
+  });
+});
+
+describe('三把尺的版面', () => {
+  // [圖寬, 圖高, 左邊被紙邊蓋住多寬]。手機的圖高是畫面的 56%：網址列一出來就矮一截
+  const sizes = [[320, 318, 0], [375, 310, 0], [360, 358, 0], [390, 372, 0], [390, 472, 0], [430, 522, 0], [700, 560, 0], [768, 573, 0], [844, 335, 0], [861, 649, 320], [900, 649, 320], [960, 540, 320], [1024, 717, 320], [1280, 748, 371], [1920, 1028, 400]] as const;
+  const HALF = 15;
+  const board = (w: number, h: number, left: number) => {
+    const room = roomOf(w, h, left);
+    const p = new Plot(null as never).fit(w, h, VIEW, { ...room.pad, left: room.pad.left + left });
+    const rulers = [2, 1, 0].map((row): Box => ({ l: p.px([-3.25, 0])[0], r: p.px([3.25, 0])[0], t: p.px([0, row])[1] - HALF, b: p.px([0, row])[1] + HALF }));
+    return { room, p, rulers };
+  };
+  const meet = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  /** 字的上下多給一點，連筆畫的毛邊都算 */
+  const boxOf = ({ x, y, w, size }: { x: number; y: number; w: number; size: number }): Box => ({ l: x, r: x + w, t: y - size * 0.55, b: y + size * 0.55 });
+
+  it.each(sizes)('%i×%i：按鈕、評語、尺各佔各的，三把尺中間還放得下字', (w, h, left) => {
+    const { room, rulers } = board(w, h, left);
+    const said: Box = { l: left, r: w, t: room.side ? 10 : 56, b: room.side ? 40 : 80 };
+    expect(rulers[1].t - rulers[0].b).toBeGreaterThan(room.size * 1.4);
+    for (const b of room.buttons) {
+      expect(b.b - b.t).toBeGreaterThanOrEqual(44);
+      expect(b.l).toBeGreaterThanOrEqual(left);
+      expect(b.r).toBeLessThanOrEqual(w);
+      for (const r of rulers) expect(meet(b, { ...r, l: r.l - 28 })).toBe(false);
+      expect(meet(b, said)).toBe(false);
+    }
+    expect(said.b).toBeLessThan(rulers[0].t);
+    expect(meet(...(room.buttons as [Box, Box]))).toBe(false);
+  });
+  it.each(sizes)('%i×%i：每一種函數、推到哪裡，三個倍率都整個看得到，不躲在按鈕和尺後面', (w, h, left) => {
+    const { room, p, rulers } = board(w, h, left);
+    let over = 0;
+    let all = 0;
+    for (const f of MACHINES) for (const g of MACHINES) {
+      const [from, to] = span(f, g);
+      for (let x = from; x <= to; x += 0.06) {
+        for (const tag of tagsOf(p, { f, g, x, d: room.d, size: room.size })) {
+          const box = boxOf(tag);
+          if (box.l < left || box.r > w || box.t < 0 || box.b > h - 3) throw new Error(`${f.name} ${g.name} x=${x.toFixed(2)} 的「${tag.text}」跑出紙外`);
+          for (const other of [...room.buttons, ...rulers]) if (meet(box, other)) throw new Error(`${f.name} ${g.name} x=${x.toFixed(2)} 的「${tag.text}」被蓋住`);
+          all++;
+          if (tag.over) over++;
+        }
+      }
+    }
+    // 帶子鋪滿整把尺的時候只好寫在帶子上，但那要很少見
+    expect(over / all).toBeLessThan(0.03);
+  });
+  it.each(sizes)('%i×%i：過關的章不壓到倍率，也不跑出紙外', (w, h, left) => {
+    const { room, p } = board(w, h, left);
+    const r = w > 860 ? 67 : 47;
+    for (const f of MACHINES) for (const g of MACHINES) for (const { x } of stops(f, g)) {
+      const look = { f, g, x, d: room.d, size: room.size };
+      const [cx, cy] = quietOf(p, look);
+      const seal: Box = { l: cx - r, r: cx + r, t: cy - r, b: cy + r };
+      expect(seal.l).toBeGreaterThan(left);
+      expect(seal.r).toBeLessThan(w);
+      for (const tag of tagsOf(p, look).slice(1)) expect(meet(seal, boxOf(tag))).toBe(false);
+    }
   });
 });

@@ -1,8 +1,8 @@
 /** 第 1 課的接線：推放大鏡、轉鏡框、填空格、圈答案、嚇貓。算在 slope-tangent.ts，畫在 slope-tangent.draw.ts */
 import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, light, num, onReveal, pin, quiz, reveal, sfx, type Pt } from '@/lib/math/paper';
+import { createPaper, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
 import { CAT, DEMO, DIGITS, EARS, FLATS, SPOTS, ZOOM_MAX, detent, height, settled, sides, undent, type Glass } from './slope-tangent';
-import { FOLLOW, REST, TURN, aim, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, stepOf, type Busy, type Frame, type Mark } from './slope-tangent.draw';
+import { FOLLOW, REST, TURN, aim, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, remarkAt, stepOf, type Box, type Busy, type Frame, type Mark } from './slope-tangent.draw';
 import { liftStamp } from './stamp';
 
 const EDGE: Pt = [-4.35, 3.95];
@@ -23,6 +23,8 @@ export function mountCat(stage: HTMLElement) {
   let left = 0;
   let small = false;
   let f: Frame;
+  /** 炸毛中。按下去那一刻就算，不等毛豎起來 */
+  let scared = false;
   const test = quiz();
   let marks: Mark[] = [];
 
@@ -47,9 +49,10 @@ export function mountCat(stage: HTMLElement) {
       glass.style.cssText = `width:${size}px;height:${size}px;translate:${f.c[0] - size / 2}px ${f.c[1] - size / 2}px`;
 
       drawCat(p, s.fur);
-      for (const m of marks) drawAnswer(p, m);
+      for (const m of marks) drawAnswer(p, m, s.fur);
       drawGlass(p, s, f, { measure: clamp(Math.log10(s.zoom) * 2.5, 0, 1) });
-      for (const m of marks) drawMark(p, f, m);
+      for (const m of marks) drawMark(p, f, m, s.fur);
+      if (spoken && wrote !== `${p.w} ${p.h}`) place();
     },
   });
 
@@ -78,9 +81,13 @@ export function mountCat(stage: HTMLElement) {
     });
   }
   const tools = $('.stage-tools');
+  const boxOf = (el: Element): Box => {
+    const [box, stand] = [el.getBoundingClientRect(), stage.getBoundingClientRect()];
+    return { l: box.left - stand.left, t: box.top - stand.top, r: box.right - stand.left, b: box.bottom - stand.top };
+  };
   const busy = (): Busy => {
-    const [box, stand] = [tools.getBoundingClientRect(), stage.getBoundingClientRect()];
-    return { left: box.left - stand.left, top: box.top - stand.top };
+    const { l, t } = boxOf(tools);
+    return { left: l, top: t };
   };
 
   /* ---------------------------------------------- 空格 */
@@ -117,7 +124,8 @@ export function mountCat(stage: HTMLElement) {
     if (paper.touched && notch !== step) sound.click({ freq: 1500 + notch * 22, gain: 0.09, gap: 18 });
     step = notch;
     if (!paper.touched) return;
-    if (s.zoom >= 1000 && n >= 0) reveal('straight');
+    // 紙上寫 1,000 就算，不必真的剛好
+    if (s.zoom >= 999 && n >= 0) reveal('straight');
     if (n === DIGITS) reveal('limit');
   }
 
@@ -281,29 +289,36 @@ export function mountCat(stage: HTMLElement) {
 
   /* ---------------------------------------------- 圈答案 */
 
-  const now = () => `${s.x} ${s.zoom} ${s.fur}`;
+  const now = () => `${s.x} ${s.zoom} ${scared}`;
   let spoken = '';
   function say(text: string) {
     spoken = text && now();
     said.textContent = text;
-    if (small) {
-      // 手機上柄尾在哪一邊，字就寫在另一邊；一行寫不下就換行，不要寫到柄尾上
-      const [x, y] = f.hand;
-      const left = x > paper.w / 2;
-      said.dataset.side = left ? 'left' : 'right';
-      said.style.maxWidth = Math.abs(y - (paper.h - 71)) < 40 ? `${(left ? x : paper.w - x) - 34}px` : '';
-    }
+    stage.removeAttribute('data-borrow');
+    if (text) place();
     test.say(text);
+  }
+  /** 寫這句的時候紙多大。轉了螢幕就要重找地方 */
+  let wrote = '';
+  function place() {
+    wrote = `${paper.w} ${paper.h}`;
+    said.style.cssText = '';
+    const line = parseFloat(getComputedStyle(said).lineHeight);
+    const printed = [...stage.querySelectorAll('.blank, .mag, [data-mute]')].map(boxOf).filter((b) => b.r > b.l);
+    const { x, y, w, lines, borrow } = remarkAt(paper, f, said.offsetWidth + 2, line, boxOf(tools), printed, boxOf($('.both')), left);
+    stage.toggleAttribute('data-borrow', borrow);
+    said.style.cssText = `left:${x}px;top:${y}px;width:${w}px;white-space:${lines > 1 ? 'normal' : 'nowrap'}`;
   }
   async function circle() {
     paper.touch();
     const m = CAT.slope(s.x);
-    const flat = Math.abs(m) < 0.02;
-    const sharp = s.x === EARS.sharp;
+    // 毛一豎起來，哪裡都沒有斜率，平地和山頂也不例外
+    const flat = !scared && Math.abs(m) < 0.02;
+    const sharp = !scared && s.x === EARS.sharp;
     const right = flat || (sharp && s.zoom >= 100);
     const mark: Mark = { x: s.x, k: 0, tick: 0, alpha: 1, seed: marks.length + 3, text: !right ? '' : flat ? '0' : '真的尖' };
-    // 圈過的地方再圈一次，就重畫那一個；上一個圈錯的直接擦掉
-    marks = [...marks.filter((v) => v.text && Math.abs(v.x - mark.x) > 0.05), mark];
+    // 圈過的地方再圈一次，就重畫那一個；上一個圈錯的直接擦掉。炸毛的時候，睡著的答案先收著，不要動
+    marks = [...marks.filter((v) => v.text && (scared || Math.abs(v.x - mark.x) > 0.05)), mark];
     sfx.scratch(1);
     say('');
     const asked = now();
@@ -319,7 +334,7 @@ export function mountCat(stage: HTMLElement) {
       tell(flat ? (Math.abs(s.x) > 4 ? '地板本來就是平的……也算你對' : '對，站在這裡不會滑下去') : '對，放幾倍都是尖的');
       return;
     }
-    if (s.fur) tell('炸毛的貓量不出斜率。先摸摸牠');
+    if (scared) tell(test.passed ? '量不出斜率。換哪裡圈都一樣' : '炸毛的貓量不出斜率。先摸摸牠');
     else if (sharp) tell('用猜的吧？放大 100 倍以上再圈');
     else if (s.x === EARS.round) tell(s.zoom < 100 ? '用猜的吧？放大 100 倍以上再圈' : `其實是圓的，斜率 ${num(m)}`);
     else tell(`這裡的斜率是 ${num(m)}，${m > 0 ? '還在上坡' : '正在下坡'}`);
@@ -335,6 +350,7 @@ export function mountCat(stage: HTMLElement) {
   const spook = $<HTMLButtonElement>('[data-spook]');
   function fluff(on: boolean) {
     paper.touch();
+    scared = on;
     spook.setAttribute('aria-pressed', String(on));
     spook.textContent = on ? '摸摸牠' : '嚇牠一下';
     if (on) {
@@ -345,12 +361,17 @@ export function mountCat(stage: HTMLElement) {
     const start = s.fur;
     const zoom = Math.log10(s.zoom);
     void paper.tween(on ? 420 : 700, (k) => {
+      // 毛還沒豎完就去摸牠：讓後面那一次做主
+      if (scared !== on) return;
       s.fur = start + (Number(on) - start) * k;
       if (on && !knob.held) s.zoom = 10 ** (zoom * (1 - clamp(k, 0, 1)));
       sync();
-    }, { ease: on ? ease.outBack : ease.inOutCubic });
+    }, { ease: on ? ease.outBack : ease.inOutCubic }).then(() => {
+      if (on && scared && s.zoom === 1) say('轉鏡框看看，放幾倍都一樣毛');
+    });
   }
-  spook.addEventListener('click', () => fluff(!s.fur));
+  // 第一次嚇牠，筆記就寫出來；點筆記的提示也會嚇牠。兩邊都走 onReveal，才不會嚇兩次
+  spook.addEventListener('click', () => (revealed('fur') ? fluff(!scared) : reveal('fur')));
   onReveal('fur', () => {
     spook.hidden = false;
     fluff(true);
@@ -358,7 +379,11 @@ export function mountCat(stage: HTMLElement) {
   const passed = new MutationObserver(() => {
     if (!test.passed) return;
     passed.disconnect();
-    setTimeout(() => (spook.hidden = false), 1200);
+    setTimeout(() => {
+      spook.hidden = false;
+      // 多了一顆按鈕，評語要讓開
+      if (spoken) place();
+    }, 1200);
   });
   passed.observe(document.querySelector('[data-quiz]')!, { attributes: true });
 

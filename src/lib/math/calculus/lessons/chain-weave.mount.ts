@@ -1,8 +1,9 @@
 /** 第 2 課第二幕的接線：推 x，換函數，找 z 停住的地方 */
 import { clamp, ease } from '@/lib/kit';
-import { createPaper, num, quiz, sfx, type Pt } from '@/lib/math/paper';
+import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
+import { marginOf } from '@/lib/math/paper/paper';
 import { liftStamp } from './stamp';
-import { MACHINES, VIEW, drawWeave, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
+import { MACHINES, VIEW, drawWeave, quietOf, roomOf, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
 /** 方向鍵一步 */
 const STEP = 0.05;
@@ -26,27 +27,43 @@ export function mountWeave(stage: HTMLElement) {
     test.say(text);
   };
   const pick = { f: MACHINES[0], g: MACHINES[1] };
-  const look = { ...pick, x: 1, d: 0.12 };
+  const look = { ...pick, x: 1, d: 0.12, size: 32 };
   let halts = stops(look.f, look.g);
 
+  const machines = (['f', 'g'] as const).map((slot) => stage.querySelector<HTMLButtonElement>(`[data-machine="${slot}"]`)!);
+  const pad = {};
   const paper = createPaper(stage, {
     label: '三把平行的尺 x、y、z，中間拉滿了線。推 x 尺上的一小段，它經過線之後在 z 尺上變寬、變窄或左右對調',
-    view: ({ w }) => {
-      look.d = w < 700 ? 0.17 : 0.12;
+    // 每次換大小都會先問這裡，再讀 pad
+    view: ({ w, h }) => {
+      const room = roomOf(w, h, marginOf(stage).left);
+      Object.assign(pad, room.pad);
+      Object.assign(look, { d: room.d, size: room.size });
+      stage.toggleAttribute('data-side', room.side);
+      machines.forEach((b, i) => {
+        const { l, t, r } = room.buttons[i];
+        b.style.cssText = `left:${l}px;top:${t}px;width:${r - l}px`;
+      });
       return VIEW;
     },
-    pad: { top: 52, bottom: 26, left: 6, right: 6 },
+    pad,
     draw: (p) => drawWeave(p, look),
   });
 
   let stuck: Stop | undefined;
-  let sign = 1;
+  /** 兩段帶子現在各是哪一面：紅的 1、藍的 −1 */
+  const faces = [1, 1];
   const go = (x: number) => {
     look.x = x;
     if (spoken && spoken !== now()) say('');
-    const way = Math.sign(slopes(look.f, look.g, x).all);
-    if (paper.touched && way && way !== sign) sfx.flip();
-    if (way) sign = way;
+    const m = slopes(look.f, look.g, x);
+    for (const [i, k] of [m.f, m.all].entries()) {
+      // 剛好停在 0 的那一刻不算翻，過去了才算
+      if (!k || Math.sign(k) === faces[i]) continue;
+      faces[i] = Math.sign(k);
+      if (paper.touched) sfx.flip();
+    }
+    if (paper.touched && faces.includes(-1)) reveal('flip');
     paper.redraw();
   };
 
@@ -74,17 +91,6 @@ export function mountWeave(stage: HTMLElement) {
     },
   });
 
-  /** 蓋章的地方：y、z 兩把尺中間，按鈕到帶子、帶子加數字到紙邊，挑寬的那一塊 */
-  const quiet = (): Pt => {
-    const y = look.f.at(look.x);
-    const [a, b] = [paper.px([y, 0.5]), paper.px([look.g.at(y), 0.5])];
-    const button = buttons[1].getBoundingClientRect().right - stage.getBoundingClientRect().left;
-    const half = look.f.slope(look.x) ? look.d * Math.abs(look.f.slope(look.x)) * paper.ux : 0;
-    const before = [button, Math.min(a[0], b[0]) - half];
-    const after = [Math.max(a[0], b[0]) + half + (paper.w < 700 ? 60 : 90), paper.w];
-    const [from, to] = before[1] - before[0] > after[1] - after[0] ? before : after;
-    return [(from + to) / 2, a[1]];
-  };
   let first: Stop['why'] | null = null;
   function judge() {
     if (test.passed) return;
@@ -92,15 +98,15 @@ export function mountWeave(stage: HTMLElement) {
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
-    if (test.passed) liftStamp(stage, quiet());
+    if (test.passed) liftStamp(stage, quietOf(paper, look));
     first ??= why;
     say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
   }
 
   /* ---------------------------------------------- 換函數 */
 
-  const buttons = (['f', 'g'] as const).map((slot) => {
-    const b = stage.querySelector<HTMLButtonElement>(`[data-machine="${slot}"]`)!;
+  for (const [i, slot] of (['f', 'g'] as const).entries()) {
+    const b = machines[i];
     const label = () => {
       const v = slot === 'f' ? 'x' : 'y';
       const name = pick[slot].name.replaceAll('●', v);
@@ -128,15 +134,13 @@ export function mountWeave(stage: HTMLElement) {
       }, { ease: ease.inOutCubic });
     });
     label();
-    return b;
-  });
+  }
 
   // 示範：慢慢來回推，經過變寬、縮成一點、翻面
   paper.attract((t) => {
-    look.x = 0.95 - 0.75 * Math.cos(t * 0.55 + 1.2);
+    go(0.95 - 0.75 * Math.cos(t * 0.55 + 1.2));
     tip.at = [look.x, 2];
-    paper.redraw();
-  }, 1.5);
+  }, 0.8);
 
-  return { paper, look, tip, buttons, judge, halts: () => halts };
+  return { paper, look, tip, judge, halts: () => halts };
 }
