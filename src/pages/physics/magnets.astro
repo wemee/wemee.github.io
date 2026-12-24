@@ -1,0 +1,276 @@
+---
+/**
+ * 三顆磁鐵：先押單擺停在哪一顆，再歪一根頭髮放一次，然後每個地方都放一次，長出一張圖。
+ * 它不在六課裡面，所以沒用 PhysicsLayout（那個要有編號和上一台、下一台），只借物理區的主題。
+ * 物理在 src/lib/physics/magnets/pendulum.ts，流程在 show.ts，畫面在 draw.ts，接線在 stage.ts。
+ */
+import katex from 'katex';
+import SiteShell from '@/layouts/SiteShell.astro';
+import Phrases from '@/components/physics/Phrases.astro';
+import { ODDS } from '@/lib/physics/magnets/odds';
+import { INKS } from '@/lib/physics/magnets/plate';
+import { ASK } from '@/lib/physics/magnets/words';
+import { workById } from '@/data/works';
+import '@/styles/themes/physics.css';
+
+const tex = (s: string, display = false) => katex.renderToString(s, { displayMode: display, throwOnError: true, output: 'html' });
+const same = [
+  { id: 'nbody', why: '也是只差一根頭髮，前面走一樣的路，後來就分家。那裡是三顆星，沒有摩擦，不會停。' },
+  { id: 'julia', why: '也是每一格問一次「最後去哪了」，再照答案塗顏色。' },
+].map(({ id, why }) => ({ ...workById(id)!, why }));
+---
+<SiteShell
+  workId="magnets"
+  title="三顆磁鐵：單擺最後停在哪一顆"
+  description="單擺下面三顆一樣強的磁鐵。先押一顆，放手，看它繞到停；再歪一根頭髮放一次，答案就換人。最後每個地方都放一次，長出一張三種顏色捲在一起的圖。"
+  math
+  themeColor="#d8d2c1"
+  bodyClass="ph"
+>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Chiron+GoRound+TC:wght@700&display=swap" />
+  </Fragment>
+
+  <div class="room">
+    <header>
+      <h1 class="plate">三顆磁鐵</h1>
+      <p class="odd"><span class="ph-tape"><Phrases text="三顆一樣強，它到底停在誰上面？" /></span></p>
+    </header>
+
+    <section class="bench ph-plate" id="mg-bench" data-phase="bet" aria-label="三顆磁鐵上面的單擺">
+      <i class="ph-screw" style="top:7px;left:7px"></i><i class="ph-screw" style="top:7px;right:7px;--turn:80deg"></i>
+      <i class="ph-screw" style="bottom:8px;left:7px;--turn:150deg"></i><i class="ph-screw" style="bottom:8px;right:7px;--turn:40deg"></i>
+
+      <canvas
+        id="mg-board"
+        tabindex="0"
+        role="application"
+        aria-label="從正上方往下看的板子。用方向鍵把球拿到別的地方，按空白鍵放手。"></canvas>
+
+      <p class="say"><span class="ph-tape black" id="mg-say" role="status">{ASK}</span></p>
+
+      <div class="keys">
+        <div class="bets" role="group" aria-label="押它停在哪一顆">
+          {INKS.map(({ name, light }, i) => (
+            <button type="button" class="bet" data-bet={i} aria-pressed="false" style={`--c:${light};--t:${i === 1 ? '#2b2210' : '#fff'}`}><small>押</small>{name}</button>
+          ))}
+        </div>
+        <button type="button" class="key bare" id="mg-pour">不賭了，每個地方都放一次</button>
+        <div class="tools">
+          <button type="button" class="key" id="mg-again">全部再放一次</button>
+          <button type="button" class="key" id="mg-cover">蓋起來，重賭一次</button>
+        </div>
+      </div>
+
+      <div class="loupe">
+        <canvas id="mg-lens" role="img" aria-label="放大鏡：放手的地方，放大來看"></canvas>
+        <div class="dial">
+          <p class="times ph-num" id="mg-times">×10</p>
+          <p class="ph-engraved" id="mg-wide">這一圈寬 4.8 公分</p>
+          <button type="button" class="key" id="mg-closer" disabled>再放大十倍</button>
+          <button type="button" class="key" id="mg-back" disabled>退回來</button>
+        </div>
+        <p class="note" id="mg-note" role="status"></p>
+      </div>
+
+      <svg class="wires" id="mg-wires" aria-hidden="true"><path class="shade" /><path class="wire" /></svg>
+    </section>
+  </div>
+
+  <div class="under">
+    <section class="formula ph-plate" aria-label="式子">
+      <i class="ph-screw" style="top:12px;left:12px"></i><i class="ph-screw" style="top:12px;right:12px;--turn:80deg"></i>
+      <i class="ph-screw" style="bottom:12px;left:12px;--turn:150deg"></i><i class="ph-screw" style="bottom:12px;right:12px;--turn:40deg"></i>
+      <h2>沒有亂數，每一顆都照這條式子走</h2>
+      <div set:html={tex(String.raw`\ddot{\mathbf x}=\underbrace{-\,b\,\dot{\mathbf x}}_{\text{摩擦}}\;\underbrace{-\,C\,\mathbf x}_{\text{繩子}}\;+\;\underbrace{\sum_{i=1}^{3}\frac{\mathbf X_i-\mathbf x}{\left(\lvert\mathbf X_i-\mathbf x\rvert^2+d^2\right)^{3/2}}}_{\text{三顆磁鐵}}`, true)} />
+      <p>摩擦只會吃力氣，沒有人推它，所以它<b>一定會停</b>。兩顆磁鐵之間有一道坎，力氣掉到比坎還低，就再也翻不出去。線變色的地方，就是答案定下來的那一刻，後面只是在那裡晃到停。圖上越暗的格子，繞越久才定。</p>
+      <p class="fine">會動的那顆球和整張圖用同一段程式、同一個步長，點哪一格就從那一格的正中間放手，所以對得起來。</p>
+    </section>
+
+    <section class="odds">
+      <h2>歪一點點，換磁鐵的機會</h2>
+      <p>閉著眼睛挑一個地方放手，再往旁邊歪一點放一次。各抽六萬次，用這一頁的擺量的。</p>
+      <ol>
+        {ODDS.map(({ name, chance }) => (
+          <li><span>歪 {name}</span><i style={`--w:${chance * 100}%`}></i><b class="ph-num">{+(chance * 100).toFixed(1)}%</b></li>
+        ))}
+      </ol>
+      <p>一根頭髮大約 0.08 公釐，歪那麼一點，十次裡大約有一次換人。離磁鐵三公分半以內，從哪裡放都停在它身上；會換人的都在外面。</p>
+      <h3>它像碎形，但不是無限的</h3>
+      <p>放大十倍、一百倍，還是三種顏色捲在一起。可是看上面那張表：如果每一層都長得一樣，歪的距離每縮十倍，機會也該照同樣的比例掉。這裡是<b>越掉越快</b>，越往裡面放大，捲得越鬆。你可以拿放大鏡一路按到底。</p>
+      <p>2013 年有一篇論文算的就是這種擺。因為最後一定停，亂只亂一陣子；邊界在看得到的倍率下像碎形，越放大越稀。他們叫它 doubly transient chaos。2017 年其中一位作者和另外兩個人接著算，這一類系統的邊界還是可以是真的碎形，只是放得越大，量到的維度越小，取名 slim fractal，瘦的碎形。他們算的是一種像輪盤的擺設，不是磁擺。</p>
+    </section>
+
+    <section class="honest">
+      <h2>這裡沒那麼真</h2>
+      <ul>
+        <li>尺寸是配出來的：磁鐵離中心 10 公分、繩長 2 公尺、球從磁鐵上方 2.5 公分掠過。播的是這個尺寸的真實速度，只有一次放一大群的時候快轉 1.6 倍。</li>
+        <li>磁力用最簡單的平方反比，真的磁鐵比這複雜。</li>
+        <li>摩擦調得比空氣大很多，不然你要等很久。數字和論文的不一樣，挑的是好看、又幾秒內會停的。</li>
+        <li>一開始放的那幾個起點是挑過的，歪一根頭髮剛好會換人。之後你自己點的，沒有人幫你挑。</li>
+      </ul>
+      <ul class="refs">
+        <li>磁擺，越放大越稀：<a class="ph-link" href="https://arxiv.org/abs/1310.4209" rel="noopener">Motter, Gruiz, Károlyi &amp; Tél (2013)</a></li>
+        <li>瘦的碎形：<a class="ph-link" href="https://doi.org/10.1103/PhysRevX.7.021040" rel="noopener">Chen, Nishikawa &amp; Motter (2017)</a></li>
+      </ul>
+    </section>
+
+    <section class="same" aria-labelledby="mg-same">
+      <h2 id="mg-same">同一招還會出現在</h2>
+      <ul>{same.map((w) => <li><a href={w.href}><strong>{w.title}</strong><span>{w.why}</span></a></li>)}</ul>
+    </section>
+  </div>
+</SiteShell>
+
+<style>
+  .room { padding: 0 var(--shell-pad); background: linear-gradient(var(--ph-wall), var(--ph-wall) 62%, #98aa99); }
+  header { display: flex; align-items: center; gap: 10px 26px; max-width: 1240px; margin: 0 auto; padding: 16px 0 18px; }
+  .plate { padding: 9px 18px 10px; background: var(--ph-black); color: #f1ecdd; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; box-shadow: inset 0 0 0 1.5px #f1ecdd55, 0 2px 0 rgb(0 0 0 / 0.3); }
+  .odd { font-size: clamp(20px, 2.2vw, 28px); transform: rotate(-0.5deg); }
+  .room::after {
+    content: '';
+    display: block;
+    height: 34px;
+    margin: 0 calc(var(--shell-pad) * -1);
+    background: linear-gradient(var(--ph-wood-hi) 0 9px, var(--ph-wood) 9px 28px, var(--ph-wood-lo) 28px);
+  }
+
+  .bench {
+    --board: clamp(380px, min(100svh - 204px, 52vw), 680px);
+    position: relative;
+    display: grid;
+    grid-template: 'board say' auto 'board keys' auto 'board loupe' 1fr / var(--board) minmax(0, 1fr);
+    gap: 14px 38px;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 24px 34px 26px 26px;
+    border-radius: 6px 6px 0 0;
+    outline: 2px solid rgb(0 0 0 / 0.42);
+  }
+  #mg-board { grid-area: board; width: 100%; aspect-ratio: 1; cursor: grab; -webkit-tap-highlight-color: transparent; }
+  #mg-board:active { cursor: grabbing; }
+  [data-phase='swarm'] #mg-board { cursor: default; }
+
+  .say { grid-area: say; min-height: 2lh; font-size: 22px; line-height: 2; }
+  .keys { grid-area: keys; position: relative; z-index: 1; display: grid; }
+  .keys > * { min-width: 0; }
+  .bets { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  /* 靠右，放大鏡的引線才不會壓到字 */
+  #mg-pour { grid-area: 2 / 1; justify-self: end; margin-top: 6px; }
+  .tools { grid-area: 1 / 1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  [data-phase='map'] :is(.bets, #mg-pour), [data-phase='swarm'] :is(.bets, #mg-pour), :not([data-phase='map']) > .keys .tools { visibility: hidden; }
+
+  .key, .bet {
+    --face: #ebe5d5;
+    --side: #9d9682;
+    --text: var(--ph-ink);
+    --lift: 5px;
+    min-height: 44px;
+    margin-bottom: var(--lift);
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 5px;
+    background: linear-gradient(rgb(255 255 255 / 0.36), transparent 30%), var(--face);
+    color: var(--text);
+    font: 700 16px/1.3 var(--shell-sans);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.6), 0 var(--lift) 0 var(--side), 0 calc(var(--lift) + 2px) 0 1px rgb(0 0 0 / 0.36);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key:active:not(:disabled), .bet:active, .bet[aria-pressed='true'] {
+    transform: translateY(calc(var(--lift) - 1px));
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--side), 0 3px 0 1px rgb(0 0 0 / 0.36);
+  }
+  .key:disabled { cursor: default; color: rgb(38 37 31 / 0.62); }
+  .bare { --face: transparent; min-height: 44px; margin: 0; padding: 4px 6px; background: none; box-shadow: none; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 6px; font-weight: 500; }
+  .bare:active:not(:disabled) { transform: none; box-shadow: none; }
+  @media (hover: hover) {
+    .key:hover:not(:disabled) { --face: var(--shell-hover); --side: #a87f00; --text: var(--shell-hover-ink); }
+    .bare:hover:not(:disabled) { background: var(--shell-hover); }
+    .bet:hover { filter: brightness(1.1); }
+  }
+  .bet { --face: var(--c); --text: var(--t); --side: color-mix(in srgb, var(--c), #000 48%); --lift: 7px; min-height: 64px; border-radius: 8px; font-size: 30px; font-weight: 900; }
+  .bet small { margin-right: 6px; font-size: 17px; font-weight: 700; }
+  /* 押中的那顆套橘黃色的圈，和板子上一樣 */
+  .bet[aria-pressed='true'] { outline: 4px solid var(--ph-guess); outline-offset: 3px; }
+  .bet:focus-visible { outline: 3px solid var(--ph-ink); outline-offset: 3px; }
+
+  .loupe { grid-area: loupe; align-self: end; display: grid; grid-template: 'lens dial' 1fr 'lens note' auto / minmax(0, clamp(230px, var(--board) - 258px, 380px)) minmax(146px, 1fr); gap: 12px 22px; }
+  #mg-lens { grid-area: lens; align-self: end; width: 100%; aspect-ratio: 1; }
+  [data-phase='map'] #mg-lens { cursor: crosshair; }
+  .dial { grid-area: dial; display: grid; justify-items: start; align-content: start; gap: 8px; padding-top: 10px; }
+  .times { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+  .dial .ph-engraved { min-height: 2.7em; word-break: keep-all; }
+  .note { grid-area: note; min-height: 3.2em; padding-bottom: 6px; font-size: 16px; font-weight: 500; line-height: 1.6; text-wrap: balance; word-break: keep-all; }
+
+  .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.3s; }
+  .wires[data-off] { opacity: 0; }
+  .wires path { fill: none; }
+  .shade { stroke: rgb(20 24 22 / 0.4); stroke-width: 3.5; }
+  .wire { stroke: #f4eedd; stroke-width: 1.4; }
+
+  .under { display: grid; gap: 48px; max-width: calc(1080px + var(--shell-pad) * 2); margin: 0 auto; padding: 48px var(--shell-pad) 56px; }
+  .under :is(h2, h3) { font-size: 20px; }
+  .under h3 { margin-top: 10px; font-size: 18px; }
+  .under p, .honest li { max-width: 46em; line-height: 1.85; }
+  .formula { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 40px clamp(24px, 6vw, 76px); font-size: 17px; }
+  .fine { font-size: 15px; }
+  .odds { display: grid; gap: 12px; }
+  .odds ol { display: grid; gap: 7px; max-width: 760px; margin: 8px 0 10px; }
+  .odds li { display: grid; grid-template-columns: 8em minmax(0, 1fr) 4.2em; align-items: center; gap: 12px; }
+  .odds i { display: block; height: 22px; background: linear-gradient(var(--ph-red), var(--ph-red)) 0 0 / var(--w) 100% no-repeat, rgb(0 0 0 / 0.09); }
+  .odds b { text-align: right; }
+  .honest { display: grid; gap: 14px; }
+  .honest ul { display: grid; gap: 8px; }
+  .honest ul:not(.refs) li { padding-left: 1.1em; text-indent: -1.1em; }
+  .honest ul:not(.refs) li::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: calc(1.1em - 8px); background: var(--ph-red); transform: translateY(-2px); }
+  .refs { padding-top: 12px; border-top: 1.5px solid var(--ph-putty-lo); font-size: 15px; }
+  .same h2 { margin-bottom: 10px; font-size: 17px; }
+  .same a { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 14px 4px; border-top: 1.5px solid var(--ph-putty-lo); text-decoration: none; }
+  .same li:last-child a { border-bottom: 1.5px solid var(--ph-putty-lo); }
+  .same strong { flex: 0 0 9em; font-size: 19px; }
+  .same span { flex: 1 1 260px; }
+  .same a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+
+  @media (max-width: 1080px) and (min-width: 861px) {
+    .bench { column-gap: 26px; padding-inline: 20px; }
+    .loupe { grid-template: 'lens' auto 'dial' auto 'note' auto / minmax(0, 1fr); }
+    #mg-lens { width: min(100%, 300px); }
+    .bet { padding-inline: 4px; font-size: 26px; }
+    .tools .key { padding-inline: 12px; }
+  }
+  @media (max-width: 860px) {
+    .room { padding: 0 8px; }
+    header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 6px 12px; }
+    .plate { padding: 7px 12px; font-size: 15px; letter-spacing: 0.05em; }
+    .odd { font-size: 17px; letter-spacing: 0; }
+    .room::after { margin: 0 -8px; }
+    .bench { --board: 100%; grid-template: 'board' auto 'say' auto 'keys' auto 'loupe' auto / minmax(0, 1fr); gap: 10px; padding: 8px 8px 20px; }
+    .bench > .ph-screw, .wires { display: none; }
+    .say { min-height: 2lh; padding: 0 4px; font-size: 18px; }
+    .keys { padding: 0 4px; }
+    :is([data-phase='map'], [data-phase='swarm']) #mg-pour { display: none; }
+    .loupe { gap: 4px 14px; padding: 8px 4px 0; }
+    #mg-lens { width: min(56vw, 300px); }
+    .dial { padding-top: 0; align-content: center; }
+    .times { font-size: 26px; }
+    .key { padding-inline: 12px; }
+    .loupe { grid-template: 'lens dial' auto 'note note' auto / auto minmax(0, 1fr); }
+    .note { min-height: 1.6em; padding-inline: 2px; }
+    .under { gap: 36px; padding-block: 32px 40px; }
+    .formula { padding: 38px 24px; font-size: 16px; }
+    /* 整條式子剛好放得進手機 */
+    .formula :global(.katex-display) { font-size: 0.82em; }
+    .odds li { grid-template-columns: 6.6em minmax(0, 1fr) 3.6em; gap: 8px; }
+    .same strong { flex-basis: 100%; }
+  }
+</style>
+
+<script>
+  import { openMagnets } from '@/lib/physics/magnets/stage';
+  openMagnets();
+</script>
