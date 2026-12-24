@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createRng } from '@/lib/kit/rng';
+import { createRng, type Rng } from '@/lib/kit/rng';
 import { EarTest, LIVES, RUNGS, verdict } from './ear';
 import { keysOf } from './keys';
 import { claimed, CUTS, envelope, hzOf, measure, midiOf, NM_PER_MS, overlap, samples, shapeOf, speedOf } from './packet';
 import { crests, lookSpan } from './peek';
+import { Piles, VMAX } from './piles';
 
 const slant = shapeOf('slant');
 
@@ -65,6 +66,66 @@ describe('波包與頻譜', () => {
     const mean = qs.reduce((a, b) => a + b) / qs.length;
     expect(Math.abs(mean)).toBeLessThan(0.02);
     expect(Math.sqrt(qs.reduce((a, b) => a + (b - mean) ** 2, 0) / qs.length)).toBeCloseTo(slant.sigmaF, 1);
+  });
+
+  it('抽出來的是連續的，不會卡在一格一格的速度上', () => {
+    for (const cut of CUTS) {
+      const shape = shapeOf(cut);
+      // 平均抽一萬次，中間那一帶每兩個相鄰的值都不一樣，也不會隔開一整格（1/64）
+      const qs = Array.from({ length: 10000 }, (_, i) => shape.draw((i + 0.5) / 10000));
+      const gaps = qs.slice(4000, 6000).map((q, i) => qs[4001 + i] - q);
+      expect(Math.min(...gaps), cut).toBeGreaterThan(0);
+      expect(Math.max(...gaps), cut).toBeLessThan(1 / 640);
+      expect(shape.draw(0)).toBeLessThan(-10);
+      expect(shape.draw(1)).toBeGreaterThan(10);
+    }
+  });
+
+  it('電子疊起來貼著曲線：每種剪法、每種長度、桌機和手機都一樣', () => {
+    const N = 60000;
+    for (const cut of CUTS) {
+      const shape = shapeOf(cut);
+      for (const width of [338, 900]) for (const ms of [2.4, 3, 5, 8, 12, 20, 40, 80, 200]) {
+        const nm = ms * NM_PER_MS;
+        const piles = new Piles(shape, nm, width);
+        // 平均抽而不是亂數抽：這裡要量的是抽法準不準，不是運氣
+        const even = { next: () => (piles.measured - 0.5) / N } as Rng;
+        for (let i = 0; i < N; i++) piles.settle(piles.measure(even));
+        const curve = (at: number) => shape.bright(((at / piles.bins - 0.5) * 2 * VMAX) / speedOf(1, nm));
+        piles.columns.forEach(({ length: n }, bin) => {
+          // 這一格範圍裡曲線的平均高度
+          let mean = 0;
+          for (let i = 0; i < 40; i++) mean += curve(bin + (i + 0.5) / 40) / 40;
+          const tall = n * piles.unit(1);
+          if (mean > 0.05) expect(tall / mean, `${cut} ${ms} ${width} 第 ${bin} 格`).toBeCloseTo(1, 1);
+          else expect(tall).toBeLessThan(0.07);
+          // 看的人比的是疊到多高和那一點的曲線。剪得夠短的時候，兩個幾乎疊在一起
+          if (ms <= 40) expect(Math.abs(tall - curve(bin + 0.5)), `${cut} ${ms} ${width}`).toBeLessThan(0.05);
+        });
+      }
+    }
+  });
+
+  it('真的亂數按三次「再量 500 顆」，也看得出是那座山，不會有哪一格固定是空的', () => {
+    for (const ms of [2.4, 5, 12]) for (let seed = 1; seed <= 20; seed++) {
+      const rng = createRng(seed);
+      const piles = new Piles(slant, ms * NM_PER_MS, 338);
+      for (let i = 0; i < 1500; i++) piles.settle(piles.measure(rng));
+      let [off, tallest] = [0, 0];
+      let hills = 0;
+      piles.columns.forEach(({ length: n }, bin) => {
+        const curve = slant.bright((((bin + 0.5) / piles.bins - 0.5) * 2 * VMAX) / speedOf(1, ms * NM_PER_MS));
+        const tall = n * piles.unit(1);
+        tallest = Math.max(tallest, tall);
+        if (curve < 0.3) return;
+        hills++;
+        off += Math.abs(tall - curve);
+        expect(n).toBeGreaterThan(0);
+      });
+      expect(off / hills).toBeLessThan(0.2);
+      // 山頂畫在螢幕的 0.59，衝過頭也還在玻璃裡面
+      expect(0.05 + 0.54 * tallest).toBeLessThan(1);
+    }
   });
 
   it('電子：關在 0.1 奈米裡，速度至少糊掉每秒 580 公里', () => {

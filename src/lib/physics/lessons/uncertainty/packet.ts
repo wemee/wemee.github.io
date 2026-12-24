@@ -77,6 +77,8 @@ export interface Shape {
   sigmaF: number;
   /** 兩個寬度相乘，是下限 1/4π 的幾倍 */
   times: number;
+  /** 山的面積 ÷ 山高 */
+  area: number;
   /** 離中心 q（＝頻率差 × 長度）的地方多亮，最亮是 1 */
   bright(q: number): number;
   /** u 在 0～1 之間平均抽，就會照著頻譜的分布抽到一個 q */
@@ -89,13 +91,15 @@ export function shapeOf(cut: Cut): Shape {
   const q = m.k.map((k) => k / (2 * Math.PI));
   const step = q[1] - q[0];
   const top = Math.max(...m.power);
+  // 格子之間一律當成直線：bright 照這樣畫，draw 也照這樣抽，疊起來才會是同一座山
   const upTo = new Float64Array(q.length);
   let sum = 0;
-  for (let i = 0; i < q.length; i++) upTo[i] = sum += m.power[i];
+  for (let i = 1; i < q.length; i++) upTo[i] = sum += (m.power[i - 1] + m.power[i]) / 2;
   return {
     sigmaT: m.dx,
     sigmaF: m.dk / (2 * Math.PI),
     times: m.product / 0.5,
+    area: (sum * step) / top,
     bright(at) {
       const i = (at - q[0]) / step;
       const lo = Math.floor(i);
@@ -105,12 +109,16 @@ export function shapeOf(cut: Cut): Shape {
     draw(u) {
       let lo = 0;
       let hi = q.length - 1;
-      while (lo < hi) {
+      while (hi - lo > 1) {
         const mid = (lo + hi) >> 1;
-        if (upTo[mid] < u * sum) lo = mid + 1;
+        if (upTo[mid] <= u * sum) lo = mid;
         else hi = mid;
       }
-      return q[lo];
+      // 只回傳格點的話，速度會變成一格一格的，疊起來就長出假的條紋：格子裡面也要抽
+      const rest = u * sum - upTo[lo];
+      const from = m.power[lo];
+      const root = Math.sqrt(Math.max(0, from * from + 2 * (m.power[lo + 1] - from) * rest));
+      return q[lo] + (from + root ? (2 * rest) / (from + root) : 0) * step;
     },
   };
 }

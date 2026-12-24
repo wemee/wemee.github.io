@@ -8,12 +8,11 @@ import { EarTest, need, RUNGS, verdict } from './ear';
 import { nameOf } from './keys';
 import { claimed, hzOf, NM_PER_MS, overlap, samples, shapeOf, speedOf, type Cut } from './packet';
 import { drawPeek, SECOND } from './peek';
+import { Piles, VMAX } from './piles';
 import { drawTape, WINDOW } from './tape';
 
 const LONG = 200;
 const SHORT = 2.4;
-/** 換成電子之後，螢幕左右兩邊是每秒幾公里 */
-const VMAX = 1200;
 /** 考完攤開來講的那兩個音：La 和高半音的 La♯ */
 const A4: [number, number] = [69, 70];
 
@@ -25,13 +24,6 @@ export function deck() {
   const still = reducedMotion();
   const rng = createRng();
   const shapes = { slant: shapeOf('slant'), square: shapeOf('square'), double: shapeOf('double') };
-
-  /** 山的面積 ÷ 山高（單位是 q）：把疊起來的顆數換算成山的高度要用 */
-  const peakWidth = Object.fromEntries(Object.entries(shapes).map(([c, shape]) => {
-    let area = 0;
-    for (let q = -12; q < 12; q += 0.01) area += shape.bright(q) * 0.01;
-    return [c, area];
-  })) as Record<Cut, number>;
 
   let cut: Cut = 'slant';
   let ms = LONG;
@@ -161,7 +153,8 @@ export function deck() {
   const ladder = $('un-ladder');
   /** 小數點包一層，等寬字的點太空，樣式裡收窄 */
   const write = (el: HTMLElement, v: number) => {
-    const text = v.toFixed(v < 10 ? 1 : 0);
+    // 兩個數字乘起來就是下限，0.24 奈米不能只寫 0.2
+    const text = v.toFixed(v < 1 ? 2 : v < 10 ? 1 : 0);
     if (el.textContent !== text) el.innerHTML = text.replace('.', '<b>.</b>');
   };
   const show = () => {
@@ -173,7 +166,7 @@ export function deck() {
     write(time, a);
     write(blur, b);
     cutter.setAttribute('aria-valuenow', ms.toFixed(1));
-    cutter.setAttribute('aria-valuetext', electron ? `剩下 ${a.toFixed(1)} 奈米，速度糊掉正負每秒 ${b.toFixed(0)} 公里` : `剩下 ${ms.toFixed(1)} 毫秒，音高糊掉正負 ${hz.toFixed(0)} 赫茲`);
+    cutter.setAttribute('aria-valuetext', electron ? `剩下 ${a.toFixed(2)} 奈米，速度糊掉正負每秒 ${b.toFixed(0)} 公里` : `剩下 ${ms.toFixed(1)} 毫秒，音高糊掉正負 ${hz.toFixed(0)} 赫茲`);
     // 考完攤開兩座山的時候，下面也是兩個鍵一起標
     const on = testing || electron ? [] : (pair ?? [midi]);
     for (const k of keys) {
@@ -187,11 +180,14 @@ export function deck() {
 
   // ---------- 螢幕 ----------
   const crt = scope('un-crt', { x: [0, 1], y: [0, 1], grid: [12, 4], persist: 0.35, label: '頻譜：這一聲裡有哪些音' });
+  /** 山腳離螢幕底多高、山有多高。兩座山並排時矮一點，中間上方要留給「疊了幾成」；電子一顆一顆疊，有幾格會衝過頭，也要留 */
+  const FOOT = 0.05;
+  const peakHeight = () => (electron ? 0.54 : pair ? 0.6 : 0.72);
   /** 一座山。連最窄的時候山頂都要取到，不然針會忽高忽低 */
   const hill = (beam: Beam, note: number, color: string) => {
     const shape = shapes[cut];
     const [lo, hi] = range();
-    const n = Math.ceil(beam.width / 2);
+    const n = Math.ceil(beam.width);
     const xs: number[] = [];
     for (let i = 0; i <= n; i++) xs.push(i / n);
     const peak = electron ? 0.5 : (note - lo) / (hi - lo);
@@ -199,8 +195,7 @@ export function deck() {
     xs.sort((a, b) => a - b);
     const ys = xs.map((x) => {
       const q = electron ? ((x - 0.5) * 2 * VMAX) / speedOf(1, ms * NM_PER_MS) : ((hzOf(lo + x * (hi - lo)) - hzOf(note)) * ms) / 1000;
-      // 兩座山並排時矮一點，中間上方要留給「疊了幾成」
-      return 0.05 + (pair ? 0.6 : 0.72) * shape.bright(q);
+      return FOOT + peakHeight() * shape.bright(q);
     });
     const { g } = beam;
     g.save();
@@ -216,23 +211,31 @@ export function deck() {
   };
   crt.draw((beam) => {
     if (testing) return;
+    // 曲線畫在點上面，才看得出有沒有對上
+    if (piles?.settled) stack(beam, piles);
     hill(beam, pair ? pair[0] : midi, BEAM);
     if (pair) hill(beam, pair[1], SECOND);
-    if (!landed) return;
-    // 疊到和山一樣高：顆數少的時候一顆就是一顆，多了就照比例縮
-    const unit = Math.min(0.045, 0.72 / ((measured - falling.length) * tallest()));
+  });
+  /** 一顆點多大；換算成螢幕的幾分之幾，就是一顆疊起來多高 */
+  const dot = (beam: Beam, p: Piles) => {
+    const r = Math.min(2.6, 1.3 + beam.width / 600);
+    return { r, unit: p.unit((2 * r) / (beam.py(0) - beam.py(1)) / peakHeight()) * peakHeight() };
+  };
+  /** 一格最多畫幾顆。再多也是疊在一起，看不出差別 */
+  const DRAWN = 200;
+  const stack = (beam: Beam, p: Piles) => {
     const { g } = beam;
+    const { r, unit } = dot(beam, p);
     g.fillStyle = '#fff';
-    const r = Math.min(2.6, beam.width / BINS / 2.1);
     g.beginPath();
-    for (const [bin, n] of piles) for (let i = 0; i < n; i++) {
-      const x = beam.px((bin + 0.5) / BINS);
-      const y = beam.py(0.05 + (i + 0.5) * unit);
+    for (const xs of p.columns) for (let i = 0; i < xs.length; i += Math.max(1, xs.length / DRAWN)) {
+      const x = beam.px(xs[Math.floor(i)]);
+      const y = beam.py(FOOT + (i + 0.5) * unit);
       g.moveTo(x + r, y);
       g.arc(x, y, r, 0, 7);
     }
     g.fill();
-  });
+  };
   crt.overlay((beam) => {
     if (testing) return beam.text('考試中，不能看頻譜', 0.5, 0.5, { anchor: 'center', size: beam.width < 480 ? 17 : 22 });
     if (pair) {
@@ -245,13 +248,21 @@ export function deck() {
     }
     if (electron) {
       beam.text(`速度，每秒幾公里`, 0.02, 0.9);
-      if (measured) beam.text(`量了 ${measured} 顆`, 0.98, 0.9, { anchor: 'right', color: '#ffffff' });
+      if (piles) beam.text(`量了 ${piles.measured} 顆`, 0.98, 0.9, { anchor: 'right', color: '#ffffff' });
     } else {
       const n = claimed(shapes[cut], midi, ms);
       beam.text(`${nameOf(midi)} ${hzOf(midi).toFixed(0)} Hz`, 0.02, 0.9);
       beam.text(n === 1 ? '1 個鍵認領' : `${n} 個鍵都說是自己`, 0.98, 0.9, { anchor: 'right', color: n > 1 ? GUESS : BEAM });
     }
-    for (const d of falling) if (d.t > 0) beam.dot(d.x, 1 - 0.93 * d.t ** 2, 3.4, { color: '#ffffff' });
+    if (!piles) return;
+    const { r, unit } = dot(beam, piles);
+    for (const { v, t } of falling) {
+      const under = piles.column(v);
+      if (!under || t <= 0) continue;
+      // 落在那一格的最上面，不是掉到底
+      const top = FOOT + (under.length + 0.5) * unit;
+      beam.dot(Piles.x(v), 1 - (1 - top) * t ** 2, r, { color: '#ffffff' });
+    }
   });
 
   // ---------- 剪法 ----------
@@ -413,30 +424,24 @@ export function deck() {
   };
 
   // ---------- 換成電子 ----------
-  const BINS = 75;
-  /** 每一格疊了幾顆 */
-  const piles = new Map<number, number>();
-  const falling: { x: number; bin: number; t: number }[] = [];
-  /** 量了幾顆、落在螢幕裡而且已經落定的有幾顆 */
-  let measured = 0;
-  let landed = 0;
-  /** 山頂那一格佔幾成 */
-  const tallest = () => Math.min(1, (2 * VMAX) / BINS / speedOf(peakWidth[cut], ms * NM_PER_MS));
+  /** 量到的那一堆。長度或剪法一變就作廢，下次量再重新開始 */
+  let piles: Piles | null = null;
+  /** 正在掉的。飛出螢幕的畫不出來，但時間到了一樣要算進總數 */
+  let falling: { v: number; t: number }[] = [];
   const last = $('un-last');
   const measure = (n: number) => {
     take();
+    const p = (piles ??= new Piles(shapes[cut], ms * NM_PER_MS, crt.el.clientWidth));
     for (let i = 0; i < n; i++) {
-      const v = speedOf(shapes[cut].draw(rng.next()), ms * NM_PER_MS);
-      const bin = Math.floor((0.5 + v / VMAX / 2) * BINS);
-      measured++;
-      if (i === n - 1) last.textContent = `這一顆：每秒 ${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(0)} 公里${Math.abs(v) > VMAX ? '，掉到螢幕外面' : ''}`;
-      if (bin >= 0 && bin < BINS) falling.push({ x: (bin + 0.5) / BINS, bin, t: still ? 1 : -i / 200 });
+      const v = p.measure(rng);
+      if (i === n - 1) last.textContent = `這一顆：每秒 ${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(0)} 公里${p.column(v) ? '' : '，掉到螢幕外面'}`;
+      falling.push({ v, t: still ? 1 : -i / 200 });
     }
     sound.click({ freq: 2400, gain: 0.2 });
   };
   const forget = () => {
-    falling.length = measured = landed = 0;
-    piles.clear();
+    piles = null;
+    falling = [];
     last.textContent = '';
   };
   button('un-one', () => measure(1));
@@ -481,15 +486,15 @@ export function deck() {
       if (shownMs !== ms || shownCut !== cut) {
         // 長度或剪法一變，之前量的電子就不算數了
         [shownMs, shownCut] = [ms, cut];
-        if (measured) forget();
+        if (piles) forget();
       }
       for (const d of falling) d.t += dt * 2.6;
-      while (falling[0]?.t >= 1) {
-        const { bin } = falling.shift()!;
-        piles.set(bin, (piles.get(bin) ?? 0) + 1);
-        landed++;
-        sound.click({ id: 'un-land', gap: 22, freq: 1500 + bin * 22, gain: 0.05 });
-      }
+      falling = falling.filter(({ v, t }) => {
+        if (t < 1) return true;
+        piles!.settle(v);
+        if (piles!.column(v)) sound.click({ id: 'un-land', gap: 22, freq: 1500 + Piles.x(v) * 1650, gain: 0.05 });
+        return false;
+      });
       // 指針有一點重量，一直頂著那根釘子抖
       needle = damp(needle, shapes[cut].times, 7, dt);
       const shake = still || needle > 1.02 ? 0 : 0.012 * Math.max(0, Math.sin(clock * 43)) * speed;
