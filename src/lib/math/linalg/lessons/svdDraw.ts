@@ -1,4 +1,5 @@
 /** 奇異值分解這一課的畫：墨點排成的圖、曬衣繩上的格子布、木夾子。座標都是 px */
+import { clamp } from '@/lib/kit';
 import { PAPER, PENS, YELLOW, brush, shade, write, type Pt } from '../../paper/pen';
 import type { Plot } from '../../paper/plot';
 import { cost, type Layers } from './svd';
@@ -147,8 +148,14 @@ export interface Layout {
   art: Box;
   /** 右邊那塊放大的布 */
   one: Box;
-  rope: { x0: number; x1: number; y: number; sag: number };
+  /** most：第一塊布最大可以多寬 */
+  rope: { x0: number; x1: number; y: number; sag: number; most: number };
+  /** 按鈕排在最下面一列（true），還是接在右邊那欄的字下面 */
+  row: boolean;
 }
+
+/** 放大的那塊布到按鈕中間，留給三行字 */
+export const UNDER = 142;
 
 /** 紙邊以外、從 0 到 w 這塊地方怎麼擺 */
 export function plan(w: number, h: number): Layout {
@@ -157,15 +164,21 @@ export function plan(w: number, h: number): Layout {
     const size = Math.min(w * 0.72, h - 178);
     const art = { x: 14, y: 12, w: size, h: size };
     const x = art.x + size + 24;
-    const one = Math.min(w - x - 10, 92);
-    return { small, art, one: { x, y: 74, w: one, h: one }, rope: { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5 } };
+    const one = Math.min(w - x - 10, 92, size * 0.34);
+    return { small, art, one: { x, y: size < 240 ? 62 : 74, w: one, h: one }, rope: { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5, most: 56 }, row: true };
   }
-  const size = Math.min(h - 214, w * 0.6);
-  const x = Math.max((w - size - 330) / 2, 34) + 18;
+  // 右邊那欄要放得下按鈕和「目前記了幾個數字」
+  const size = Math.min(h - 214, w * 0.6, w - 322);
+  const x = Math.max((w - size - 330) / 2, 30) + 18;
   const art = { x, y: 34, w: size, h: size };
   const right = art.x + size + 62;
-  const one = Math.min(w - right - 30, 226, size * (h < 640 ? 0.3 : 0.38));
-  return { small, art, one: { x: right, y: 74, w: one, h: one }, rope: { x0: 26, x1: w - 26, y: art.y + size + 42, sag: 9 } };
+  const low = h < 640;
+  const one = Math.min(w - right - 30, 226, size * (low ? 0.3 : 0.38));
+  const top = low ? 60 : 74;
+  const y = art.y + size + 42;
+  // 三顆按鈕疊起來 148 高，會碰到曬衣繩就改排一列
+  const row = top + one + UNDER + 150 > y;
+  return { small, art, one: { x: right, y: top, w: one, h: one }, rope: { x0: 26, x1: w - 26, y, sag: 9, most: clamp(h - y - (row ? 80 : 22), 40, 100) }, row };
 }
 
 export const ropeAt = ({ rope }: Layout, x: number): number => rope.y + rope.sag * Math.sin(((x - rope.x0) / (rope.x1 - rope.x0)) * Math.PI);
@@ -177,7 +190,8 @@ export const HUNG = 24;
 export function hang(l: Layout, s: readonly number[]): Rope {
   const { x0, x1 } = l.rope;
   const more = s.length > HUNG;
-  const [most, lead, tub] = l.small ? [56, 18, 46] : [100, 30, 88];
+  const { most } = l.rope;
+  const [lead, tub] = l.small ? [18, 46] : [30, Math.min(most, 88)];
   const list = s.slice(0, HUNG).map((v) => Math.sqrt(v / s[0]));
   const gap = more ? (l.small ? 0.8 : 3) : s.length > 8 ? (l.small ? 2 : 5) : l.small ? 5 : 10;
   const room = x1 - x0 - lead * 2 - gap * list.length - (more ? tub : 0);
@@ -315,8 +329,11 @@ export function drawScene(p: Plot, s: Scene): void {
         const left = cloth.x - 8;
         write(g, '記了', left, (y += 27), { size: 15, pen: 'pencil', halo: false });
         write(g, String(a), left, (y += 20), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
-        write(g, '原圖', left, (y += 26), { size: 15, pen: 'pencil', halo: false });
-        write(g, String(b), left, (y += 20), { size: 20, pen: 'pencil', halo: false });
+        // 很矮的手機放不下，下面就是曬衣繩了
+        if (y + 56 < l.rope.y) {
+          write(g, '原圖', left, (y += 26), { size: 15, pen: 'pencil', halo: false });
+          write(g, String(b), left, (y += 20), { size: 20, pen: 'pencil', halo: false });
+        }
       } else {
         write(g, `目前記了 ${a} 個數字`, cloth.x, (y += 36), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
         write(g, `原圖要 ${b} 個`, cloth.x, (y += 29), { size: 20, pen: 'pencil', halo: false });

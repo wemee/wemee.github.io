@@ -38,7 +38,7 @@ import Tex from '@/components/math/Tex.astro';
     idle="一塊布裡面就這三樣"
   />
 
-  <Challenge goals={['只要 1 塊布', '剛好 2 塊', '16 塊全要，一塊都省不掉']}>換你出圖。在 16×16 的格子紙上塗，看你的圖要幾塊布才疊得出來。前兩題至少塗 12 格。<button type="button" class="math-btn paper-btn" data-do="start">拿格子紙</button></Challenge>
+  <Challenge goals={['只要 1 塊布', '剛好 2 塊', '16 塊全要，一塊都省不掉']}>在 16×16 的格子紙上塗，看你的圖要幾塊布才疊得出來。前兩題至少塗 12 格。<button type="button" class="math-btn paper-btn" data-do="start">拿格子紙</button></Challenge>
   <Note id="rank" hint="畫出只要 1 塊布的圖再看">一張圖要幾塊布，叫做它的<strong>秩</strong>。塗到的每一排都長一樣，1 塊就夠。直條紋 1 塊，棋盤也才 2 塊。</Note>
   <Note id="full" hint="畫出 16 塊全要的圖再看">最省事的答案是一條斜線：16 塊一樣大，丟哪一塊都少一格。SVD 省的是<strong>重複</strong>，不是空白。</Note>
 
@@ -74,6 +74,9 @@ import Tex from '@/components/math/Tex.astro';
   #stage .paper-blob, #act2 .paper-blob { display: none; }
   #stage .stage-tools { left: var(--tool-x); right: auto; top: var(--tool-y); bottom: auto; flex-direction: column; align-items: stretch; width: 172px; }
   #stage .stage-tools[hidden] { display: none; }
+  /* 右邊那欄放不下就排到最下面一列 */
+  #stage.tools-row .stage-tools { left: 18px; right: calc(var(--margin-w) + 18px); top: auto; bottom: 14px; width: auto; flex-direction: row; }
+  #stage.tools-row .stage-tools .math-btn { flex: 1; padding-inline: 0; }
   #stage .go { background: var(--ink); color: var(--paper); }
   #stage .go:hover { background: var(--mark); color: var(--ink); }
   #stage.board canvas { cursor: crosshair; }
@@ -83,8 +86,7 @@ import Tex from '@/components/math/Tex.astro';
   .tally:not(:empty)::before { content: '你認出來的時候：'; }
   .paper-btn { display: block; margin-top: 12px; }
   @media (max-width: 860px) {
-    #stage .stage-tools { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; flex-direction: row; gap: 8px; }
-    #stage .stage-tools .math-btn { flex: 1; padding-inline: 0; }
+    #stage.tools-row .stage-tools { left: 10px; right: 10px; bottom: 10px; }
     #stage .mute { left: auto; right: 6px; }
   }
 </style>

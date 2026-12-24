@@ -331,9 +331,12 @@ export function drawScene(p: Plot, s: Scene): void {
     const wide = side > 0 ? box.x[1] : (p.ox - s.left) / p.ux;
     const room = (size * 1.5) / p.ux;
     const edge = Math.min((wide - room) / Math.abs(e[0] || 1e-9), (box.y[1] - room * 0.5) / Math.abs(e[1] || 1e-9));
-    const d = Math.min(Math.max(Math.abs(l.k), s.clock.kind === 'cuckoo' ? 1.75 : 1.3) + 0.42, edge);
+    let d = Math.min(Math.max(Math.abs(l.k), s.clock.kind === 'cuckoo' ? 1.75 : 1.3) + 0.42, edge);
+    const [dx, dy] = [e[1] * size * 0.95 * side, e[0] * size * 0.75 * side];
+    // 右上角是靜音鈕，寫不下就沿著線往裡面退
+    for (let [x, y] = p.px([e[0] * d, e[1] * d]); d > 1 && x + dx > p.w - 56 - size * 0.8 && y + dy < 56 + size * 0.7; [x, y] = p.px([e[0] * d, e[1] * d])) d -= 0.05;
     const bump = n === s.latest ? 1 + 0.7 * s.pop : 1;
-    p.text(`×${num(l.k)}`, [e[0] * d, e[1] * d], { pen: 'red', size: size * bump, align: 'center', part: 'k', dx: e[1] * size * 0.95 * side, dy: e[0] * size * 0.75 * side });
+    p.text(`×${num(l.k)}`, [e[0] * d, e[1] * d], { pen: 'red', size: size * bump, align: 'center', part: 'k', dx, dy });
   });
 
   if (s.remark) write(g, s.remark, p.w - (small ? 12 : 20), p.h - (small ? 84 : 92), { size: small ? 19 : 25, align: 'right', pen: 'red' });

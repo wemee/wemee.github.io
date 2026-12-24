@@ -107,7 +107,7 @@ const basis: Figure = {
 const A: Mat2 = [2, 1, 1, 2];
 /** 鬧鐘：撥藍針，紅針自己跟，疊在一起就響 */
 const eigen: Figure = {
-  view: { x: [-3.3, 3.3], y: [-2.05, 2.35] },
+  view: { x: [-2.4, 2.4], y: [-1.95, 2.3] },
   seconds: 7,
   rest: (k) => rot([1, 0], -0.35 + k * 3),
   draw(p, k, at) {

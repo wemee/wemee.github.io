@@ -2,7 +2,7 @@
 import { clamp, damp, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper } from '../../paper';
 import { GRID, lay, stack, svd, twins, type Layers } from './svd';
-import { drawScene, hang, plan, ropeAt, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
+import { drawScene, hang, plan, ropeAt, UNDER, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
 import brave from './svdPics/brave.webp?url';
 import cake from './svdPics/cake.webp?url';
 import maze from './svdPics/maze.webp?url';
@@ -96,8 +96,9 @@ export function mountSvd(stage: HTMLElement) {
     const { w, h } = free();
     l = plan(w, h);
     rope = hang(l, layers.s);
+    stage.classList.toggle('tools-row', l.row);
     stage.style.setProperty('--tool-x', `${l.one.x}px`);
-    stage.style.setProperty('--tool-y', `${l.one.y + l.one.h + 142}px`);
+    stage.style.setProperty('--tool-y', `${l.one.y + l.one.h + UNDER}px`);
     // 印章直徑約 132（手機 120），蓋在圖的右下角裡面
     stage.style.setProperty('--stamp-x', `${l.art.x + l.art.w - (l.small ? 124 : 168)}px`);
     stage.style.setProperty('--stamp-y', `${l.art.y + l.art.h - (l.small ? 122 : 164)}px`);
