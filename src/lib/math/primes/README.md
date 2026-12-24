@@ -1,0 +1,18 @@
+# 質數路
+
+一條從 1 開始的夜路，一步一個數，踩到質數亮一盞燈。規劃、待辦、出處在 repo 外：`~/Documents/workspace/wemee-primes-draft/`（`TODO.md`、`RESEARCH.md`，先看各區的「更正」）。
+
+| 網址 | 內容 | 程式 |
+|---|---|---|
+| `/math/primes/` | 路，加上四種玩法 `#walk` `#switches` `#fold` `#ruler` | `road.ts` 接線，每種玩法一個 `make(stage, panel)`，面板在 `components/math/primes/` |
+| `/math/primes/91/` | 敲敲看 | `knock/` |
+| `/math/primes/65537/` | 爛鎖展，四個展間 | `locks/` |
+| `/math/primes/unsolved/` | 懸案告示牌 | `unsolved/` |
+
+- **加一種玩法**：`play.ts` 的 `PLAYS` 加一筆、`road.ts` 的 `MAKERS` 加一行、`index.astro` 放面板。`walk.ts` 是最完整的範例。
+- **加一扇門**：`doors.ts`（最多 12 扇）和 `houses.ts` 的房子。
+- 燈、小人、路面一律用 `night.ts` 畫；顏色改了要一起改 `styles/themes/primes.css`。
+- 猜想「解開了沒」和會被刷新的紀錄只寫在 `src/data/unsolved.ts`，附查證日期和出處。
+- 用字：奇數、偶數（不寫單數、雙數）；算式半形加空格 `3 + 97`。
+- 網址參數：`?at=91` 站在某個數上；91 那頁 `?from=6` 從第 7 顆開始；`?debug` 把現在的玩法掛在 `window.__work.play`。
+- 密語整封都在網址 `#m=` 後面。`65537.astro` 最上面那段 script 要搶在統計程式之前跑，不要搬走。
