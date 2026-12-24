@@ -55,7 +55,7 @@ const right = PAPER.w - 8;
           <button type="button" class="throw" id="tn-throw"><strong>丟</strong><span>按住連丟，越按越快</span></button>
           <Toggle id="tn-kind" label="丟什麼" on="電子" off="鋼珠" checked size={44} class="kind" />
         </div>
-        <Bet id="tn-bet" ask="牆加厚一倍，一百顆會過幾顆？" how="兩片牆過了 11 顆，就是盤子裡這些。用手指把你猜的塗出來。" go="丟一百顆">
+        <Bet id="tn-bet" ask="牆加厚一倍，一百顆會過幾顆？" how="兩片牆過了 11 顆，就是盤子裡這些。用手指把你猜的塗出來。" go="丟一百顆" over="how" overSmall="ask">
           <div class="tray" id="tn-tray" role="slider" tabindex="0" aria-label="我猜過幾顆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <svg viewBox="0 0 200 200" aria-hidden="true">
               {Array.from({ length: 100 }, (_, i) => <g transform={`translate(${10 + (i % 10) * 20} ${190 - Math.floor(i / 10) * 20})`}><circle class="pit" r="7.6" /><circle class="mark" r="8.4" /><g class="egg"><circle r="7.2" /><circle class="shine" cx="-2.4" cy="-2.6" r="1.9" /></g></g>)}
@@ -70,7 +70,7 @@ const right = PAPER.w - 8;
     <figure class="sheet">
       <svg viewBox={`0 0 ${PAPER.w} ${PAPER.h}`} role="img" aria-labelledby="tn-sheet">
         {Array.from({ length: PAPER.decades }, (_, d) => Array.from({ length: 8 }, (_, k) => <line class="fine" x1={PAPER.left} x2={right} y1={py(-d - 1 + Math.log10(k + 2))} y2={py(-d - 1 + Math.log10(k + 2))} />))}
-        {Array.from({ length: PAPER.decades + 1 }, (_, d) => <><line class="bold" x1={PAPER.left} x2={right} y1={py(-d)} y2={py(-d)} /><text x={PAPER.left - 6} y={py(-d)} class="y">{['100', '10', '1', '0.1', '0.01', '0.001'][d]}</text></>)}
+        {Array.from({ length: PAPER.decades + 1 }, (_, d) => <><line class="bold" x1={PAPER.left} x2={right} y1={py(-d)} y2={py(-d)} /><text x={PAPER.left - 6} y={py(-d)} class="y">{d < 3 ? ['100', '10', '1'][d] : <>0<tspan dx="-0.05em">.</tspan><tspan dx="-0.17em">{'1'.padStart(d - 2, '0')}</tspan></>}</text></>)}
         {Array.from({ length: 6 }, (_, i) => <><line class="bold thin" x1={px(i + 1)} x2={px(i + 1)} y1={py(0)} y2={py(-PAPER.decades)} /><text x={px(i + 1)} y={py(-PAPER.decades) + 13} class="x">{i + 1}</text></>)}
         <text x={right} y={PAPER.h - 8} class="cap">牆有幾片</text>
         {/* 左下角永遠沒有點：片數少的時候不會過得那麼少 */}
@@ -124,11 +124,9 @@ const right = PAPER.w - 8;
   .layout :global(.ph-bet .ask) { font-size: 19px; }
   .layout :global(.ph-bet .stake) { display: contents; }
   .layout :global(.ph-bet .acts) { grid-area: 3 / 1; flex-direction: row; align-items: center; }
-  /* 說明和判語輪流用同一格 */
-  .layout :global(.ph-bet .how) { grid-area: 2 / 1; }
-  .layout :global(.ph-bet .told) { grid-area: 2 / 1; align-self: start; font-size: 15px; line-height: 1.5; padding-inline: 13px; }
+  .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-column: 1; }
+  .layout :global(.ph-bet .told) { font-size: 15px; line-height: 1.5; padding-inline: 13px; }
   .layout :global(.ph-bet[data-state='told'] .told) { padding-block: 9px 7px; }
-  .layout :global(.ph-bet[data-state='told'] .how) { display: none; }
   .fire { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
   .fire > :global(.kind) { grid-area: 2 / 2; justify-self: end; }
   .fire :global(.ph-key) { padding-inline: 8px; }
@@ -158,7 +156,6 @@ const right = PAPER.w - 8;
   .throw span { font-size: 13px; line-height: 1.4; text-wrap: balance; }
   .throw:hover { --face: var(--shell-hover); color: var(--shell-hover-ink); }
   .throw:disabled { --face: #f1ead8; color: rgb(38 37 31 / 0.62); cursor: default; }
-  .fire :global(.kind button:disabled) { cursor: default; opacity: 0.5; }
   .throw[data-held] { transform: translateY(calc(var(--lift) - 1px)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 1px 0 #9d9682, 0 4px 0 1px rgb(0 0 0 / 0.4); }
 
   .tray { position: relative; scroll-margin-block: 16px; grid-area: 1 / 2 / 4; align-self: start; width: 162px; touch-action: none; cursor: crosshair; background: #37352c; border-radius: 6px; padding: 5px; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 1.5px 0 rgb(255 255 255 / 0.6); }
@@ -232,15 +229,13 @@ const right = PAPER.w - 8;
     .fire > :global(.kind) { grid-area: 1 / 2 / 3; }
     .throw { grid-area: 1 / 3 / 3; width: 100%; max-width: 260px; min-height: 118px; align-self: stretch; }
     .layout :global(.ph-bet) { grid-template-rows: none; }
-    .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-area: auto; grid-column: 1 / -1; }
-    /* 判語印在問題原本的位置：緊跟著舞台，矮的手機也看得到整段，蛋盤也不會跳 */
-    .layout :global(.ph-bet .told) { order: -1; }
-    .layout :global(.ph-bet[data-state='told'] .ask) { display: none; }
+    /* 判語印在問題原本的位置（overSmall）：緊跟著舞台，矮的手機也看得到整段，蛋盤也不會跳 */
+    .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-column: 1 / -1; }
     .layout :global(.ph-bet .acts) { grid-area: auto; flex-direction: column; align-items: flex-start; align-self: center; }
-    /* 量的時候按鍵上只剩「…」，寬度寫死，蛋盤才不會跟著變大 */
+    /* 按鍵那一欄寫死，字換了蛋盤才不會跟著變大 */
     .layout :global(.ph-bet) { grid-template-columns: minmax(0, 250px) 110px; }
     .layout :global(.ph-bet .ask) { font-size: 18px; }
-    .layout :global(.ph-bet .go) { width: 110px; padding-inline: 8px; font-size: 19px; letter-spacing: 0.04em; }
+    .layout :global(.ph-bet .go) { width: 100%; padding-inline: 8px; font-size: 19px; letter-spacing: 0.04em; }
     .tray { grid-area: auto; width: 100%; }
   }
 </style>
@@ -600,7 +595,7 @@ const right = PAPER.w - 8;
   });
   /** 量的時候整台都不能動，不然別的球、別的牆會混進這一百顆 */
   function lock(on: boolean) {
-    for (const c of [less, more, energy, key, kind.el]) c.disabled = on;
+    for (const c of [less, more, energy, key, kind]) c.disabled = on;
   }
   /** 手機上按鍵在舞台下面一整個畫面。捲到從舞台頂端到 el 底下都看得到；裝不下就先顧舞台，頂多切掉鉛板的提把 */
   function frame(el: Element) {
@@ -611,8 +606,7 @@ const right = PAPER.w - 8;
   }
   function ask() {
     const { ask, how } = ROUNDS[round];
-    $('#tn-bet-ask .ph-phrases').textContent = ask;
-    $('#tn-bet .how').textContent = how || `兩片牆的時候過了 ${first} 顆。用手指把你猜的塗出來。`;
+    game.pose(ask, how || `兩片牆的時候過了 ${first} 顆。用手指把你猜的塗出來。`);
   }
 
   /* ---------------- 開場：上一個人已經丟了一百顆 ---------------- */

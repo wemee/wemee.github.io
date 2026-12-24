@@ -84,6 +84,14 @@ describe('kinds：這個東西誰會處理', () => {
     ['4242 4242 4242 4242', 'number'],
     ['4242-4242-4242-4242', 'number'],
     ['A123456789', 'number'],
+    ['A800000014', 'number'], // 新式居留證
+    ['F900000000', 'number'],
+    ['A312345678', 'text'],
+    ['04595257', 'number'], // 統編
+    ['04595258', 'text'], // 檢查碼不對
+    ['20261224', 'text'],
+    ['20261225', 'text'], // 檢查碼剛好對，可是像日期
+    ['20261325', 'text'],
     ['0912345678', 'text'],
     ['2026-12-24', 'text'],
     ['買牛奶', 'text'],
@@ -117,15 +125,15 @@ describe('kinds：這個東西誰會處理', () => {
   it('還拖在手上：瀏覽器說多少就猜多少', () => {
     const maybe = (...types: string[]) => maybeTakes(types).map((t) => t.id);
     expect(maybe('image/png')).toEqual(['image-lab', 'id-photo', 'qrcode']);
-    expect(maybe('application/pdf', 'text/plain')).toEqual(['notepad']);
+    expect(maybe('application/pdf', 'text/plain')).toEqual(['notepad', 'todo']);
     expect(maybe('application/pdf', '')).toContain('image-lab'); // 空的多半是 HEIC
     expect(maybe('application/pdf')).toEqual([]);
-    expect(maybe()).toEqual(['image-lab', 'id-photo', 'qrcode', 'notepad']); // Safari 什麼都不說
+    expect(maybe()).toEqual(['image-lab', 'id-photo', 'qrcode', 'notepad', 'todo']); // Safari 什麼都不說
   });
 
   it('文字太長就不推薦做成 QR 碼', () => {
-    expect(takers('text', { length: 40 })).toEqual(['notepad', 'qrcode']);
-    expect(takers('text', { length: 5000 })).toEqual(['notepad']);
+    expect(takers('text', { length: 40 })).toEqual(['notepad', 'todo', 'qrcode']);
+    expect(takers('text', { length: 5000 })).toEqual(['notepad', 'todo']);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { agree, allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, SHEET_LIMIT, toS, type Angles, type Player, type Say, type Sheet } from './bell';
-import { BELL_AT, blankWords, photonWords } from './bell.words';
+import { BELL_AT, blankWords, pct, photonWords } from './bell.words';
 
 const exam = (player: Player, each = 100, seed = 7) => new Exam(player, createRng(seed), each).finish();
 
@@ -111,7 +111,15 @@ describe('考完講的話', () => {
     expect(photonWords(0.74, some, 0.78, false)).toContain('贏過最好的小抄');
     expect(photonWords(0.81, some, 0.78, false)).toContain('這一下是手氣');
     expect(photonWords(0.79, some, 0.84, false)).toContain('手氣差了點');
-    expect(photonWords(0.86, some, QUANTUM_LIMIT, false)).toContain('天花板');
+    expect(photonWords(0.85, some, QUANTUM_LIMIT, false)).toContain('天花板');
+  });
+
+  it('考得比天花板還高，一定會說多出來的是手氣；沒超過就不提', () => {
+    for (let n = 320; n <= 400; n++) for (const should of [0.81, 0.84, QUANTUM_LIMIT]) {
+      const said = photonWords(n / 400, some, should, false);
+      if (n / 400 > QUANTUM_LIMIT) expect(said).toContain(`多出來的是手氣，考久了會回到 ${pct(should)}`);
+      else expect(said).not.toContain('多出來');
+    }
   });
 
   it('鈴第一次響：有一題全對的時候，不會說四題都有對有錯', () => {

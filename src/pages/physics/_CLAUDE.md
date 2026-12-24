@@ -18,10 +18,10 @@ src/
 ├── styles/themes/physics.css          # --ph-* 顏色與 .ph-* 質感（.ph-tape、.ph-engraved…）
 ├── components/physics/
 │   ├── README.md                      # 零件用法與最短完整範例，做新的一課先讀這份
-│   ├── Knob／Toggle／PushButton／Lamp／Scope／Bet／Recorder／Instrument／PatchBay／Phrases.astro
+│   ├── Knob／Toggle／PushButton／Lamp／Scope／Bet／Recorder／Instrument／PatchBay／Phrases／Num.astro
 │   └── bench/                         # 只有首頁用：Machine（一台機器）、Switchboard（配電盤）、Door（往電波區的門）
 ├── lib/physics/
-│   ├── bench/                         # 零件的接線：controls、scope、bet、recorder。純函式都有測試：dial 旋鈕刻度、
+│   ├── bench/                         # 零件的接線：controls、scope、bet、recorder、rests（跟著 dt 等）、numeral（小數點）。純函式都有測試：dial 旋鈕刻度、
 │   │   │                              #   glass 螢幕上的字放哪、sketch 手畫的線、phrases 標籤帶斷在哪
 │   │   ├── room.ts                    # 首頁的規矩：電源、電流、跳電、沒人時自己開
 │   │   └── previews/                  # 首頁八台機器：art 外殼、screens 會動的、models 算式（有測試）
@@ -33,8 +33,7 @@ src/
 scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 體那幾條）
 ```
 
-`src/styles/physics.css`、`MathLessonLayout` 與 `mathSections.ts` 的 PHYSICS 是舊課程頁在用的，六課都換成
-`PhysicsLayout` 之後就可以拆。
+`src/lib/math/mathSections.ts` 的 PHYSICS 只剩 `works.test.ts` 拿來比對課的順序，頁面不用它。
 
 ## 首頁的規矩
 
@@ -48,7 +47,8 @@ scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 
 - 每台寫著吃幾安培（`amps`），全部打開是 15.8 A，超過 15 A 就跳電，**只跳一次**，扳回去之後不再為難人。
 - 停電時一樓只剩門外照進來的陽光，所以一樓是一台一台變暗，不是整層套濾鏡。
 - 小畫面都是真的在算（耦合振子的解析解、Metropolis、雙狹縫抽樣、穿隧機率、貝爾的 cos²、八字三體、環形道路跟車），
-  不是動畫。改 `models.ts` 要跑測試。
+  不是動畫。改 `models.ts` 要跑測試。長相照課裡的那一台：耦合是擺和後面的記錄紙，貝爾是考四百題、砝碼衝上去敲鈴，
+  雙狹縫的參數直接讀課裡的 `START`。
 - 外殼（SVG）與畫面（canvas）共用 `SPOT` 座標，改一邊要改另一邊。
 - 關著的機器點一下是開機，開著的點一下是進那一課；標籤隨時都是連結。
 
@@ -64,9 +64,8 @@ scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 
 每一頁都在做**可驗證的量化主張**：高斯波包的 Δx·Δp 剛好 0.5、Ising 在 T_c 的 E/N 是 −√2、
 CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不出來的。
 
-重做過的課直接匯入 `lessons/` 的純算式。還沒重做的，用一個極小的 DOM stub（`domstub.ts`）讓**真正的 scene 類別**
-在 Node 底下跑，沒有複製任何邏輯。TypeScript 的 `private` 只在編譯期存在，所以檢查透過 `any` 的方括號存取摸進內部 ——
-這是刻意的，好處是 production 類別裡不必留任何測試用的後門。
+六課都直接匯入 `lessons/` 的純算式，沒有複製任何邏輯。`domstub.ts` 只給一張什麼都不畫的 canvas，
+讓最後兩條檢查跑真的畫圖函式，電波的檢查也用它。
 
 它抓到過三個真的缺陷（都不是視覺 pass 找得到的）：
 
@@ -97,6 +96,8 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
   那會讓人等不到下文。只有按銅牌重演（`replaying`）不算數。
 - 機器在畫面外時迴圈是停的，所以按了會讓它動的鍵都要先叫 `watch()` 把它捲回來，不然手機上按了像沒反應。
 - 彈簧旋鈕是一段一段的（0、0.6…3）：0.1 要等 80 秒才換得完手，中間那些值不要加回來。換題時沒綁的會自動綁回 1.2。
+- 找的那一題可以兩根手指各拉一顆（一顆球一組 `onDrag`），兩隻都放開才開始晃；押的那題只拉一顆，另一根手指不算。
+- 印章蓋下去會壓到的舊紅線字由 `bench.stamp` 收掉；桌機左欄的高度不算進機器那一列，判語再長機器也不動。
 - 找的那一題：錶針偏不到 12% 算過，偏到 30% 當場算輸（`STILL`、`STOLEN`）。兩顆差到 0.89 倍以內就會過。
 - 「力氣在誰身上」把彈簧裡的能量平分給兩顆，這是**約定不是定律**，銘牌上有寫。
 - 軌道只到 12 公分（約 18 度），再開小角度近似就不準。
@@ -117,7 +118,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
   畫面用的是每一格的平滑值，不是當下的正負號，才不會每秒閃幾十次，高倍時磁針也才會真的轉過去。
 - 手機上目鏡黏在上緣（`.eye` sticky），下面的螢幕、旋鈕、急冷都在它底下操作，加熱時曲線和垮掉的整片一定同時看得到。
   它佔滿寬度，所以快速滑過是捲頁、按住一下再拖才是加熱（`touchmove` 那一段）。
-- 「我猜」只會避開 `beam.text` 寫過的字，所以沿著量出來的曲線寫一串空白（`keepClear`），它就不會壓在線上。
+- 加熱完停半秒才出判語，用 `createRests()` 等，捲走也不會先跳出來。
 
 ### uncertainty（新版：盤式錄音機）
 - 程式在 `src/lib/physics/lessons/uncertainty/`：`packet` 波形與頻譜、`ear` 耳力測驗規則、`keys` 琴鍵排法、`tape` 剪接台的畫、
@@ -145,10 +146,10 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 - 「塗得最巧」是照機率算的，押中幾成是抽出來的，塗得最好的人會超過它；超過就換一句講，不要把兩個數字並排印出來。
 - 紙條上的條數（`stripes`）是沿著底片找亮度的峰，不能用 m × 條紋間距推：縫寬的時候亮紋會往中間移。
   最亮處在底片外面、只露進來一截的，另外用 `cropped` 講。
-- 這一頁把房間的燈關掉：在頁面裡覆寫 `.room` 與 `--ph-ink`，沒有動 layout。選擇器要比 layout 的重（`.ph .room.room`）：
-  一樣重時 dev 看起來對，build 之後 CSS 順序相反，暗房會變回灰綠牆。**改這頁的外觀一律看 build＋preview。**
+- 這一頁把房間的燈關掉：在頁面裡設 `--ph-room`（牆）與 `--ph-ink`，沒有動 layout。不要直接寫 `.room` 的 `background`：
+  和 layout 一樣重，dev 看起來對，build 之後 CSS 順序相反，暗房會變回灰綠牆。**改這頁的外觀一律看 build＋preview。**
 - 紙條講的比較（「剛才全黑的地方」「燈一樣、縫一樣」）要看繩子上有沒有那張，沒打過的、旋鈕轉過的都不能拿來比；`words` 的 `seen` 管這件事。
-- 「三張存成一張圖」在電腦上自己下載，手機才走 `shareCanvas`：Mac 的 Chrome 也有 `navigator.share`，會開系統分享而不存檔。
+- 「三張存成一張圖」走共用的 `shareCanvas`：用手指的裝置開分享面板，用滑鼠的直接下載。
 
 ### tunneling（已重做）
 一道有貓門的鉛牆：電子過去的時候門沒開。物理在 `lessons/tunneling.ts`，舞台在 `lessons/tunneling-stage.ts`。
@@ -166,7 +167,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 - 四種題目**各一百題、順序洗亂**，所以寫滿的小抄剛好就是 75.0 或 25.0。空格在考前丟銅板填滿，一張填好的紙
   四種題目各用一次，所以有空格的也**每一場都不會超過 75**，不是只有平均不會；原本是逐題亂猜，空一格有四成七的機會考贏最好的小抄。
   每一邊只查得到自己那一欄，這就是「隔開」。
-- 光子的評語看「這樣轉算出來該有多少」，不看那一場的手氣（`bell.words.ts`）。評語講的是剛考完的那一張，
+- 光子的評語看「這樣轉算出來該有多少」，不看那一場的手氣（`bell.words.ts`）；考得比 85.4 還高就補一句那是手氣，因為有一半的場次會。評語講的是剛考完的那一張，
   砝碼還在飛的時候改了小抄或轉了圓盤也不影響。
 - 台上一次只演一齣（`playing`：亂猜、考一場、十六種全試）。換下一齣一律走 `change()`，哪些鍵鎖著只在 `lock()` 決定，
   過幾秒要做的事用 `later()`，不要用 `setTimeout`；以前這三件事散在各處，兩齣同時演就會卡死、判語對不上牌子。
@@ -194,7 +195,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 ## 待辦與已知取捨
 
 - **`/math/nbody` 與 `/math/traffic` 已於 2026-08-24 搬進 `/physics/`**（頁面與 lib 都搬了：
-  `src/lib/physics/nbody/`、`src/lib/physics/TrafficSimulator.ts`）。舊網址在
+  `src/lib/physics/nbody/`、`src/lib/physics/traffic/`）。舊網址在
   `astro.config.mjs` 的 `MOVED_TO_PHYSICS` 留了轉址，**那兩條要長期保留** —— 舊網址已被索引，
   也散在部落格文章與站外連結裡。Astro 產生的轉址頁同時帶了 `noindex` 與 `canonical`，
   對純靜態主機來說已經是最好的做法；sitemap 用同一份 map 過濾掉它們。

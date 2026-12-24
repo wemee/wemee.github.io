@@ -6,6 +6,7 @@
  *     <Knob id="guess" … />
  *   </Bet>
  * 裡面的 slot 放用來下注的東西（旋鈕、按鍵）；在螢幕上畫的就不用放。
+ * 判語平常接在最下面，整台會變長。一個畫面裝不下的，用 over 讓它印在說明或問題原本的位置。
  */
 import Phrases from './Phrases.astro';
 import PushButton from './PushButton.astro';
@@ -20,12 +21,16 @@ interface Props {
   go?: string;
   /** 可不可以不猜，直接看結果 */
   skip?: boolean;
+  /** 判語印在哪裡：how 蓋掉說明；ask 連問題一起蓋掉。不給就接在最下面 */
+  over?: 'how' | 'ask';
+  /** 860px 以下改蓋哪裡，不給就跟 over 一樣 */
+  overSmall?: 'how' | 'ask';
   class?: string;
   [key: string]: unknown;
 }
-const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Astro.props;
+const { id, ask, how, go = '量', skip = true, over, overSmall = over, class: className, ...rest } = Astro.props;
 ---
-<section class:list={['ph-bet', className]} id={id} data-state="ask" aria-labelledby={`${id}-ask`} {...rest}>
+<section class:list={['ph-bet', className]} id={id} data-state="ask" data-over={over} data-over-small={overSmall} aria-labelledby={`${id}-ask`} {...rest}>
   <p class="ask"><span class="ph-tape black" id={`${id}-ask`}><Phrases text={ask} /></span></p>
   <p class="how">{how}</p>
   {/* 下注的東西和按鍵並排：手機上螢幕、旋鈕、按鍵才擠得進同一個畫面 */}
@@ -68,6 +73,23 @@ const { id, ask, how, go = '量', skip = true, class: className, ...rest } = Ast
     transition: max-height 0.45s steps(9), padding 0.45s steps(9);
   }
   [data-state='told'] .told { max-height: 260px; padding-block: 15px 13px; visibility: visible; }
-  [data-state='running'] .skip, [data-state='told'] .skip { display: none; }
+  [data-state='told'] .skip { display: none; }
+  /* 位置留著，按鍵才不會在手指底下移開 */
+  [data-state='running'] .skip { visibility: hidden; }
+  [data-over][data-state='told'] .skip { display: block; visibility: hidden; }
+  /* 判語和它蓋掉的東西站同一格：還沒說話時是一張零高度的紙，不會多出一段空白 */
+  [data-over] .ask { grid-row: 1; }
+  [data-over] .how, [data-over] .told { grid-row: 2; }
+  [data-over] .stake { grid-row: 3; }
+  [data-over] .told { align-self: start; }
+  [data-over][data-state='told'] .how { display: none; }
+  @media (min-width: 861px) {
+    [data-over='ask'] .told { grid-row: 1 / 3; }
+    [data-over='ask'][data-state='told'] .ask { display: none; }
+  }
+  @media (max-width: 860px) {
+    [data-over-small='ask'] .told { grid-row: 1 / 3; }
+    [data-over-small='ask'][data-state='told'] .ask { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) { .told { transition: none; } }
 </style>

@@ -592,6 +592,9 @@ export async function mountWarfront(root: HTMLElement): Promise<void> {
   }
   $('.again').addEventListener('click', () => begin('play'));
   $('.resume').addEventListener('click', release);
+  // 站內搜尋蓋上來就看不到戰場了，和捲離畫面一樣先停著。關掉也不自己開打，等你點
+  const search = document.getElementById('sh-search');
+  if (search) new MutationObserver(() => search.hasAttribute('open') && mode === 'play' && hold()).observe(search, { attributeFilter: ['open'] });
   mountMuteButton($<HTMLButtonElement>('.mute'));
 
   const keepButton = $<HTMLButtonElement>('.keep');
