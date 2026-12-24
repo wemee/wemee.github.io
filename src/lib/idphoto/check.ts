@@ -81,7 +81,7 @@ export function inspect(spec: Spec, { measure: m, spill, tight = [], dpi, backdr
   if (spec.shut && lips !== null && (lips > MAYBE || lips < CLOSED))
     out.push({ id: 'mouth', ok: lips < CLOSED, soft: lips <= TEETH, say: lips < CLOSED ? '嘴巴有閉' : lips <= TEETH ? '嘴巴好像沒閉，露牙齒會被退。' : '嘴巴沒閉，露牙齒會被退。' });
   const room = [...new Set(tight.map((side) => ROOM[side]))].join('和');
-  out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : room ? `照片拍太近，換一張${room}留多一點的。` : '框跑出照片外了，會印出白邊。' });
+  out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : room ? `拍太近，換張${room}空一點的。` : '框跑出照片外了，會印出白邊。' });
   // 沖印機用 300，但眼睛分得出來的是 250 以下；差一點點就叫人重拍是白忙
   const sharp = Math.round(dpi);
   out.push({

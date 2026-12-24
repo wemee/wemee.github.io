@@ -209,9 +209,9 @@ describe('退件官', () => {
       }
     expect(clash).toEqual([]);
   });
-  it('照片拍太近就叫人換一張，說得出哪邊要留多一點', () => {
-    expect(say({}, { spill: 2, tight: ['top', 'right', 'left'] })).toBe('照片拍太近，換一張頭上和兩旁留多一點的。');
-    expect(say({}, { spill: 2, tight: ['bottom'] })).toBe('照片拍太近，換一張下巴下面留多一點的。');
+  it('照片拍太近就叫人換一張，說得出哪邊要空一點', () => {
+    expect(say({}, { spill: 2, tight: ['top', 'right', 'left'] })).toBe('拍太近，換張頭上和兩旁空一點的。');
+    expect(say({}, { spill: 2, tight: ['bottom'] })).toBe('拍太近，換張下巴下面空一點的。');
   });
   it('兩側有東西只提醒，沒規定背景的不講', () => {
     const beside = (id: string) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop: { light: 240, tint: 4, spread: 8, plain: 0.9, clutter: 0.2 } }).find((v) => v.id === 'backdrop');

@@ -512,7 +512,7 @@ export function mountBooth(root: HTMLElement): void {
     if (lost && !warned) {
       warned = true;
       noise.rejected();
-      return sign('先等一下，沒找到臉。線拉過再存。', 'bad', true);
+      return sign('還沒找到臉。線拉過再存。', 'bad', true);
     }
     const doubt = lost ? undefined : doubts[0];
     if (doubt && !warned) {
