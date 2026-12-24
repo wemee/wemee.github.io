@@ -125,7 +125,7 @@ const recap = ['喊得夠大聲', '繞過那座山', '對準了再喊', '挪一�
   #rules label:has(:checked) { background: #ffc61a; color: #1c1a2b; }
   #rules label:has(:focus-visible) { outline: 3px solid var(--rf-ink); outline-offset: 3px; }
   #rules input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #22292a; outline: none; }
-  .keys { display: flex; flex-wrap: wrap; gap: 8px 7px; min-height: 44px; margin: 11px 48px 0 0; }
+  .keys { display: flex; flex-wrap: wrap; place-content: flex-start; align-items: flex-start; gap: 8px 7px; min-height: 44px; margin: 11px 48px 0 0; }
   .keys :global(.rf-key) { padding: 8px 13px; font-size: 15px; }
   /* 疊在這塊面板的右下角。手機上移到地圖左下的空地，按鈕才排得成一排 */
   .mute { position: relative; align-self: flex-end; display: grid; place-items: center; width: 44px; height: 44px; margin: -77px 14px 0 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
