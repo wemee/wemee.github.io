@@ -2,14 +2,19 @@
 import { clamp, damp, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper, type Pt } from '../../paper';
 import { GRID, lay, stack, svd, twins, type Layers } from './svd';
-import { drawScene, hang, plan, ropeAt, UNDER, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
+import { drawScene, hang, plan, ropeAt, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
 import brave from './svdPics/brave.webp?url';
 import cake from './svdPics/cake.webp?url';
 import maze from './svdPics/maze.webp?url';
 import oracle from './svdPics/oracle.webp?url';
 import passport from './svdPics/passport.webp?url';
 
-const PICS = [
+interface Title {
+  name: string;
+  /** 認出來之後貼在圖上的那一句 */
+  say: string;
+}
+const PICS: (Title & { url: string })[] = [
   { url: brave, name: '挫屎勇', say: '挫屎勇，站長本人' },
   { url: passport, name: '證件照', say: '來拍證件照，墨鏡忘了拿掉' },
   { url: cake, name: '蛋糕', say: '草莓蛋糕，螞蟻正要搬' },
@@ -47,7 +52,9 @@ const load = (url: string) =>
   });
 
 /** 自己畫的第一張：一張笑臉，馬上看得到要幾塊布 */
-const SMILE = [[4, 4], [4, 5], [5, 4], [5, 5], [4, 10], [4, 11], [5, 10], [5, 11], [10, 3], [10, 12], [11, 4], [11, 11], [12, 5], [12, 6], [12, 7], [12, 8], [12, 9], [12, 10]];
+const FACE = [[4, 4], [4, 5], [5, 4], [5, 5], [4, 10], [4, 11], [5, 10], [5, 11], [10, 3], [10, 12], [11, 4], [11, 11], [12, 5], [12, 6], [12, 7], [12, 8], [12, 9], [12, 10]];
+
+const smile = Float64Array.from({ length: GRID * GRID }, (_, n) => (FACE.some(([i, j]) => i * GRID + j === n) ? 1 : 0));
 
 export function mountSvd(stage: HTMLElement) {
   const test = quiz();
@@ -72,8 +79,16 @@ export function mountSvd(stage: HTMLElement) {
   let sway: number[] = [];
   let caption = '';
   let marks: { row: boolean; at: number }[] = [];
+  const wipe = new Set<number>();
   let which = 0;
-  let title = PICS[0];
+  /** 紙上這張圖是誰，跟著圖一起換。沒有圖（沒載到、格子紙）就是 null */
+  let title: Title | null = null;
+  /** 去畫格子之前看到哪：回來直接擺回去，不用再載一次 */
+  let paused: { a: Float64Array; k: number; title: Title } | null = null;
+  /** 上次畫到一半的格子紙 */
+  let sketch = smile;
+  /** 換一次圖加一：慢慢才載好的舊圖就不要再貼上來 */
+  let ticket = 0;
   let pull = 0;
 
   const cloth = (n: number): Cloth => (cloths[n] ??= weave(layers, n));
@@ -82,7 +97,7 @@ export function mountSvd(stage: HTMLElement) {
     grid: 'square',
     view: { x: [0, 20], y: [0, 20] },
     label: '左邊一張用墨點排成的圖，右邊一塊紅藍相間的格子布，下面一條曬衣繩，掛著一塊比一塊小的布。把繩子上的木夾子往右拉，就多疊一塊',
-    draw: (p) => drawScene(p, { l, layers, cloth, rope, now: shown, n: side, k, pin: p.px(pin.at)[0], grab: grab(), sway, flights, board, marks, caption }),
+    draw: (p) => drawScene(p, { l, layers, cloth, rope, now: shown, n: side, k, pin: p.px(pin.at)[0], grab: grab(), sway, flights, board, marks, wipe, caption }),
   });
 
   /* ---------------------------------------------- 版面 */
@@ -97,13 +112,28 @@ export function mountSvd(stage: HTMLElement) {
     l = plan(w, h);
     rope = hang(l, layers.s);
     stage.classList.toggle('tools-row', l.row);
-    stage.style.setProperty('--tool-x', `${l.one.x}px`);
-    stage.style.setProperty('--tool-y', `${l.one.y + l.one.h + UNDER}px`);
-    // 印章直徑約 132（手機 120），蓋在圖的右下角裡面
-    stage.style.setProperty('--stamp-x', `${l.art.x + l.art.w - (l.small ? 124 : 168)}px`);
-    stage.style.setProperty('--stamp-y', `${l.art.y + l.art.h - (l.small ? 122 : 164)}px`);
+    stage.style.setProperty('--tool-x', `${l.tools.x}px`);
+    stage.style.setProperty('--tool-y', `${l.tools.y}px`);
+    aimStamp();
     pinTo(k);
   }
+  /** 甲上蓋在格子紙最空的那個角，不要蓋到畫好的東西 */
+  function aimStamp(): void {
+    if (!board) return;
+    // 和 thump() 蓋的那顆一樣大
+    const size = Math.ceil(Math.min(stage.clientWidth * 0.16, 84) * 2.4);
+    const n = Math.min(Math.ceil((size / l.art.w) * GRID), GRID);
+    const inked = ([right, low]: number[]) => {
+      let sum = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sum += source[(low ? GRID - 1 - i : i) * GRID + (right ? GRID - 1 - j : j)];
+      return sum;
+    };
+    const [right, low] = [[1, 1], [0, 1], [1, 0], [0, 0]].reduce((a, b) => (inked(b) < inked(a) ? b : a));
+    stage.style.setProperty('--stamp-x', `${l.art.x + right * (l.art.w - size)}px`);
+    stage.style.setProperty('--stamp-y', `${l.art.y + low * (l.art.h - size)}px`);
+  }
+  /** 章看過就收，右上角得分欄還有一顆 */
+  const unstamp = () => stage.querySelectorAll('.stage-stamp').forEach((el) => el.remove());
   function grab(): number {
     const base = l.small ? 17 : 21;
     if (!paper.touched) return base * (1.08 + 0.2 * Math.sin(performance.now() / 290));
@@ -130,6 +160,7 @@ export function mountSvd(stage: HTMLElement) {
     const x = paper.px(at)[0];
     const best = rope.stops.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), rope.stops[0]);
     if (!best) return;
+    unstamp();
     // 夾子經過的布跟著晃
     rope.hangs.forEach((h, i) => {
       if (Math.abs(h.x + h.w / 2 - x) < h.w / 2 + 12) sway[i] = clamp((sway[i] ?? 0) + (x - pull) * -0.012, -0.5, 0.5);
@@ -140,8 +171,9 @@ export function mountSvd(stage: HTMLElement) {
   }
   function release(): void {
     glide(k);
-    if (!board && k > 1) reveal('one');
-    if (k === layers.s.length && !board) reveal('all');
+    if (board || k < 2) return;
+    reveal('one');
+    if (k === layers.s.length) reveal('all');
   }
   // 一次走一塊布，不是走幾 px
   pin.el.addEventListener('keydown', (e) => {
@@ -150,6 +182,7 @@ export function mountSvd(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
+    unstamp();
     const at = rope.stops.findIndex((s) => s.k === k);
     setK(rope.stops[clamp(at + dir * (e.shiftKey ? 5 : 1), 0, rope.stops.length - 1)].k);
     pinTo(k);
@@ -172,7 +205,7 @@ export function mountSvd(stage: HTMLElement) {
 
   function setK(next: number): void {
     next = clamp(next, Math.min(1, layers.s.length), layers.s.length);
-    if (truth) {
+    if (caption && (title || board)) {
       [truth, caption] = [false, ''];
       label();
       retarget();
@@ -238,7 +271,12 @@ export function mountSvd(stage: HTMLElement) {
 
   /* ---------------------------------------------- 換圖 */
 
-  function show(a: Float64Array, n: number, first: number): void {
+  function show(a: Float64Array, n: number, first: number, who: Title | null = null): void {
+    ticket++;
+    unstamp();
+    wipe.clear();
+    title = who;
+    if (side === GRID && n !== GRID) sketch = source;
     source = a;
     if (n !== side) shown = new Float64Array(n * n);
     side = n;
@@ -262,24 +300,21 @@ export function mountSvd(stage: HTMLElement) {
   }
 
   function label(): void {
-    main.textContent = board ? '擦乾淨' : truth ? '換一張' : '認出來了';
+    main.textContent = board ? '擦乾淨' : truth || !title ? '換一張' : '認出來了';
     mode.textContent = board ? '回去看圖' : '自己畫一張';
     stage.classList.toggle('board', board);
   }
 
   async function picture(n: number): Promise<void> {
+    const mine = ++ticket;
     which = n % PICS.length;
-    const mine = which;
     const image = await load(PICS[which].url).catch(() => null);
-    if (mine !== which || board) return;
-    if (!image) {
-      [truth, caption] = [true, '圖沒載到，按換一張'];
-      label();
-      return paper.redraw();
-    }
-    title = PICS[which];
+    if (mine !== ticket) return;
     // 減少動態效果的人看不到示範，直接給一張看得出來的
-    show(sample(image, image.naturalWidth, image.naturalHeight), SIDE, reducedMotion() && !paper.touched ? 12 : 1);
+    if (image) return show(sample(image, image.naturalWidth, image.naturalHeight), SIDE, reducedMotion() && !paper.touched ? 12 : 1, PICS[which]);
+    // 舊圖一起收掉，不然會拿它去配新的答案
+    show(new Float64Array(SIDE * SIDE), SIDE, 0);
+    caption = '圖沒載到，按換一張';
   }
 
   const record = new Map<string, number>();
@@ -290,7 +325,7 @@ export function mountSvd(stage: HTMLElement) {
       show(new Float64Array(GRID * GRID), GRID, 0);
       return test.say('');
     }
-    if (truth) {
+    if (truth || !title) {
       sfx.flip();
       return void picture(which + 1);
     }
@@ -316,8 +351,7 @@ export function mountSvd(stage: HTMLElement) {
     try {
       const image = await load(url);
       board = false;
-      title = { url: '', name: '你的照片', say: '你的照片，沒有傳出去' };
-      show(sample(image, image.naturalWidth, image.naturalHeight, true), SIDE, 1);
+      show(sample(image, image.naturalWidth, image.naturalHeight, true), SIDE, 1, { name: '你的照片', say: '你的照片，沒有傳出去' });
     } catch {
       caption = '這張打不開，換 JPG 或 PNG';
       paper.redraw();
@@ -328,32 +362,32 @@ export function mountSvd(stage: HTMLElement) {
 
   /* ---------------------------------------------- 自己畫 */
 
-  function draw(): void {
+  function draw(a: Float64Array): void {
     paper.touch();
+    if (title) paused = { a: source, k, title };
     board = true;
-    const a = new Float64Array(GRID * GRID);
-    if (!drewOnce) for (const [i, j] of SMILE) a[i * GRID + j] = 1;
     sfx.flip();
     show(a, GRID, GRID);
   }
-  let drewOnce = false;
   mode.addEventListener('click', () => {
-    if (!board) return draw();
+    if (!board) return draw(sketch);
     board = false;
     paper.touch();
     sfx.flip();
+    if (paused) return show(paused.a, SIDE, paused.k, paused.title);
+    show(new Float64Array(SIDE * SIDE), SIDE, 0);
     void picture(which);
   });
   start.addEventListener('click', () => {
-    drewOnce = true;
     if (test.passed) test.reset();
-    draw();
+    draw(new Float64Array(GRID * GRID));
     stage.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   });
 
   const cellAt = (x: number, y: number): [number, number] => [Math.floor(((y - l.art.y) / l.art.h) * GRID), Math.floor(((x - l.art.x) / l.art.w) * GRID)];
   const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < GRID && j < GRID;
-  let ink = 1;
+  /** 這一筆在塗。從黑格開始的先不決定：碰到白格是接著塗，一路都在黑格上，放手才擦掉 */
+  let painting = false;
   let tries = 0;
   /** 沒抓準夾子，抓到繩子也算 */
   let pulling = false;
@@ -380,20 +414,36 @@ export function mountSvd(stage: HTMLElement) {
         pull = paper.px(pin.at)[0];
         return slideTo(p.x);
       }
-      drewOnce = true;
-      // 從黑的格子開始就是擦掉
-      ink = source[i * GRID + j] ? 0 : 1;
-      dab([[i, j]]);
+      painting = false;
+      wipe.clear();
+      stroke([[i, j]]);
     },
     move: (p) => {
       if (pulling) return slideTo(p.x);
       // 手太快會跳格，中間補起來
       const steps = Math.max(Math.ceil((Math.hypot(p.dx, p.dy) / l.art.w) * GRID * 2), 1);
-      dab(Array.from({ length: steps }, (_, s) => cellAt(p.x - (p.dx * (steps - 1 - s)) / steps, p.y - (p.dy * (steps - 1 - s)) / steps)));
+      stroke(Array.from({ length: steps }, (_, s) => cellAt(p.x - (p.dx * (steps - 1 - s)) / steps, p.y - (p.dy * (steps - 1 - s)) / steps)));
     },
-    end: () => (pulling ? release() : grade()),
+    end: (_, cancelled) => {
+      if (pulling) return release();
+      if (!cancelled) dab([...wipe].map((n) => [Math.floor(n / GRID), n % GRID]), 0);
+      wipe.clear();
+      grade();
+    },
   });
-  function dab(cells: [number, number][]): void {
+  function stroke(cells: [number, number][]): void {
+    const on = cells.filter(([i, j]) => inside(i, j));
+    if (!painting && on.some(([i, j]) => !source[i * GRID + j])) painting = true;
+    if (painting) {
+      wipe.clear();
+      return dab(on);
+    }
+    const before = wipe.size;
+    for (const [i, j] of on) wipe.add(i * GRID + j);
+    if (wipe.size > before) sfx.scratch(0.4);
+    paper.redraw();
+  }
+  function dab(cells: [number, number][], ink = 1): void {
     const fresh = cells.filter(([i, j]) => inside(i, j) && source[i * GRID + j] !== ink);
     if (!fresh.length) return;
     const a = source.slice();
@@ -410,6 +460,7 @@ export function mountSvd(stage: HTMLElement) {
     const filled = source.reduce((n, v) => n + v, 0);
     if (!need) return test.say('');
     if (filled < 12) return test.say(`才 ${filled} 格，至少塗 12 格。`);
+    aimStamp();
     if (need === 1 || need === 2) {
       test.check(need - 1);
       if (need === 1) reveal('rank');
@@ -467,6 +518,6 @@ export function mountSvd(stage: HTMLElement) {
     grade,
     get layout() { return l; },
     get rope() { return rope; },
-    get state() { return { board, truth, k, which, total: layers.s.length, caption, record: [...record], s: layers.s.slice(0, 6), filled: source.reduce((n, v) => n + v, 0) }; },
+    get state() { return { board, truth, title: title?.name ?? null, k, which, total: layers.s.length, caption, record: [...record], s: layers.s.slice(0, 6), filled: source.reduce((n, v) => n + v, 0) }; },
   };
 }

@@ -1,8 +1,8 @@
 /** 特徵向量第二張紙：一整面牆的鐘，每個藍針都去追自己的紅針 */
 import { createRng, ease, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, reveal, type Paper } from '../../paper';
-import { PENS, type Pt } from '../../paper/pen';
-import { apply, chase, CLOCKS, slant, unit, type Clock } from './eigen';
+import { PENS, YELLOW, type Pt } from '../../paper/pen';
+import { apply, chase, CLOCKS, slant, turn, unit, type Clock } from './eigen';
 import { drawCase, drawHand, drawSpring } from './eigenDraw';
 import { chime, tock } from './eigenSound';
 
@@ -12,23 +12,24 @@ export interface Watch {
   /** 畫面上藍針、紅針（用哪個藍針算的）走到哪了 */
   blue: number;
   red: number;
-  /** 從哪裡走過來 */
+  /** 從哪裡走過來、幾秒的時候出發、一趟走幾秒 */
   from: number;
-  wait: number;
+  start: number;
+  pace: number;
   ring: number;
 }
 
 /** 一牆亂七八糟的時間，其中一個剛好站在倍數小的那條線上 */
-export function hang(count: number, clock: Clock, seed = 7): Watch[] {
+export function hang(count: number, clock: Clock, seed: number): Watch[] {
   const rng = createRng(seed);
   const [strong, weak] = clock.lines;
-  const odd = weak ? Math.floor(count * 0.62) : -1;
+  const odd = weak ? rng.int(0, count - 1) : -1;
   return Array.from({ length: count }, (_, i) => {
     let t = rng.range(0, 2 * Math.PI);
     // 太靠近任何一條線的重抽，不然看不出它是追過去的，也會多一個不動的
     while (strong && (Math.abs(slant(t, strong.t)) < 0.35 || Math.abs(slant(t, weak.t)) < 0.16)) t = rng.range(0, 2 * Math.PI);
     if (i === odd) t = weak.t;
-    return { t, blue: t, red: t, from: t, wait: 0, ring: 0 };
+    return { t, blue: t, red: t, from: t, start: 0, pace: 0.3, ring: 0 };
   });
 }
 
@@ -39,10 +40,13 @@ export function settled(wall: readonly Watch[], clock: Clock, eps = 0.02): boole
   return wall.every((w) => Math.abs(slant(w.t, strong.t)) < eps || (weak && Math.abs(slant(w.t, weak.t)) < 1e-9));
 }
 
-const MOVE = 0.3;
+/** 示範：第幾秒各追一次、第幾秒撥回去、第幾秒重來 */
+const HOPS = [0.9, 2, 3.1];
+const [BACK, AGAIN] = [4.6, 6];
+const TURN = 2 * Math.PI;
 
 export function mountWall(stage: HTMLElement) {
-  const [push, swap] = ['chase', 'swap'].map((n) => stage.querySelector<HTMLButtonElement>(`[data-do="${n}"]`)!);
+  const [push, swap, mess] = ['chase', 'swap', 'mess'].map((n) => stage.querySelector<HTMLButtonElement>(`[data-do="${n}"]`)!);
   let clock = CLOCKS[0];
   let wall: Watch[] = [];
   let count = 0;
@@ -51,6 +55,11 @@ export function mountWall(stage: HTMLElement) {
   let time = 0;
   let busy = false;
   let rung = false;
+  /** 整面牆響過幾次 */
+  let rang = 0;
+  let seed = 13;
+  /** 示範用的那個鐘，一碰就還回去 */
+  let actor = -1;
 
   const paper = createPaper(stage, {
     grid: 'square',
@@ -70,9 +79,10 @@ export function mountWall(stage: HTMLElement) {
     const rows = Math.max(Math.floor((h - foot - 6) / cell), 2);
     layout = { cols, rows, cell, x: (free - cols * cell) / 2, y: (h - foot - rows * cell) / 2 + 2 };
     if (wall.length !== cols * rows) {
-      wall = hang(cols * rows, clock);
+      wall = hang(cols * rows, clock, seed);
       count = 0;
       rung = false;
+      actor = -1;
     }
     body = null;
   }
@@ -102,6 +112,10 @@ export function mountWall(stage: HTMLElement) {
       const jolt = w.ring > 0 ? cell * 0.022 * w.ring : 0;
       const dx = Math.sin(time * 95 + i) * jolt;
       const dy = -Math.abs(Math.sin(time * 58 + i)) * jolt * 1.6;
+      if (i === actor) {
+        g.fillStyle = YELLOW;
+        g.fillRect(x + cell * 0.04, y + cell * 0.04, cell * 0.92, cell * 0.92);
+      }
       g.drawImage(image, x + dx, y + dy, cell, cell);
       const c: Pt = [x + dx + cell / 2, y + dy + cell / 2 + r * 0.2];
       const red = apply(clock.m, unit(w.red));
@@ -124,63 +138,68 @@ export function mountWall(stage: HTMLElement) {
     const small = p.w < 620;
     const at = p.h - (small ? 33 : 42);
     const x = small ? 14 : 28;
-    p.text(`追了 ${count} 次`, p.inv([x, at]), { pen: 'red', size: small ? 20 : 26 });
+    p.text(p.w < 380 ? `${count} 次` : `追了 ${count} 次`, p.inv([x, at]), { pen: 'red', size: small ? 20 : 26 });
   }
 
-  /** 每個藍針撥到自己的紅針那裡，紅針再往前跑。離按鈕近的先動 */
-  function advance(): void {
-    count++;
-    const box = stage.getBoundingClientRect();
-    const from = push.getBoundingClientRect();
+  /** 撥到 to。還在路上就再撥：直接從終點接下去，不讓人等 */
+  function send(w: Watch, to: number, wait = 0, pace = 0.3): void {
+    Object.assign(w, { from: w.t, t: to, start: time + wait, pace });
+  }
+  /** 整面牆一起撥，離按鈕近的先動，一圈一圈傳開 */
+  function sendAll(from: HTMLElement, to: (w: Watch, i: number) => number, pace?: number): void {
+    const [box, b] = [stage.getBoundingClientRect(), from.getBoundingClientRect()];
     wall.forEach((w, i) => {
       const [x, y] = place(i);
-      // 還在路上就再按：直接從終點接下去，不讓人等
-      w.from = w.t;
-      w.t = chase(clock.m, w.t, clock.lines);
-      w.wait = reducedMotion() ? 0 : Math.hypot(x + box.left - from.left, y + box.top - from.top) / 2600;
+      send(w, to(w, i), reducedMotion() ? 0 : Math.hypot(x + box.left - b.left, y + box.top - b.top) / 2600, pace);
     });
     run();
   }
 
+  /** 每個藍針撥到自己的紅針那裡，紅針再往前跑 */
+  function advance(): void {
+    count++;
+    sendAll(push, (w) => chase(clock.m, w.t, clock.lines));
+  }
+
   function step(): void {
     paper.touch();
+    // 響完再按，還有一個不動的：這時候才講它是誰，先讓人自己找
+    if (rang && clock.lines.length) reveal('stuck');
+    // 按住不放的人，中間沒有停下來的時候，也要聽得到
+    party();
     advance();
     for (let i = 0; i < 7; i++) tock(i, (i - 3) / 6, count % 2 > 0);
-    if (count >= 4 && clock.lines.length) reveal('stuck');
     if (count >= 6 && !clock.lines.length) reveal('never');
   }
 
-  let clockwork = 0;
   function run(): void {
-    clockwork = 0;
     if (busy) return;
     busy = true;
     paper.play((dt) => {
-      clockwork += dt;
       time += dt;
       let moving = false;
       wall.forEach((w) => {
         w.ring = Math.max(w.ring - dt * 0.75, 0);
         if (w.ring > 0) moving = true;
-        const k = Math.min(Math.max((clockwork - w.wait) / MOVE, 0), 1);
-        const k2 = Math.min(Math.max((clockwork - w.wait - MOVE * 0.55) / MOVE, 0), 1);
+        const k = Math.min(Math.max((time - w.start) / w.pace, 0), 1);
+        const k2 = Math.min(Math.max((time - w.start - w.pace * 0.55) / w.pace, 0), 1);
         w.blue = w.from + (w.t - w.from) * ease.outBack(k);
         w.red = w.from + (w.t - w.from) * ease.inOutQuad(k2);
         if (k2 < 1) moving = true;
       });
       if (moving) return;
       busy = false;
-      if (!rung && count > 2 && settled(wall, clock)) {
-        rung = true;
-        party();
-      }
+      party();
       return false;
     });
   }
 
-  /** 整面牆一起響 */
+  /** 都躺好了就整面牆一起響，一輪只響一次 */
   function party(): void {
-    for (const w of wall) [w.from, w.ring] = [w.t, 1];
+    if (rung || count < 3 || !settled(wall, clock)) return;
+    rung = true;
+    rang++;
+    for (const w of wall) w.ring = 1;
     if (!reducedMotion()) run();
     chime('twin', 3);
     sound.chord(['E5', 'G5', 'B5', 'E6'], { strum: 0.05, gain: 0.08, type: 'triangle' });
@@ -213,12 +232,13 @@ export function mountWall(stage: HTMLElement) {
     const w = wall[l * layout.cols + c];
     if (!w || c < 0 || c >= layout.cols || l < 0) return;
     const odd = !!clock.lines[1] && Math.abs(slant(w.t, clock.lines[1].t)) < 1e-9;
-    w.from = w.t;
-    w.t += 0.1;
-    w.wait = 0;
+    send(w, w.t + 0.1);
     rung = false;
     sound.click();
-    if (odd) reveal('nudge');
+    if (odd) {
+      reveal('stuck');
+      reveal('nudge');
+    }
     run();
   });
 
@@ -226,12 +246,23 @@ export function mountWall(stage: HTMLElement) {
     paper.touch();
     clock = clock === CLOCKS[0] ? CLOCKS[3] : CLOCKS[0];
     swap.textContent = clock === CLOCKS[0] ? '全換成方鐘' : '換回雙鈴鐘';
-    wall = hang(wall.length, clock, 11);
+    wall = hang(wall.length, clock, ++seed);
     count = 0;
     rung = false;
     body = null;
     sound.thud({ freq: 110, gain: 0.3 });
     paper.redraw();
+  });
+
+  /** 打亂：每根針多轉一圈，停在新的時間 */
+  mess.addEventListener('click', () => {
+    paper.touch();
+    const next = hang(wall.length, clock, ++seed);
+    for (const w of wall) w.ring = 0;
+    count = 0;
+    rung = false;
+    sendAll(mess, (w, i) => w.t + turn(w.t, next[i].t) + (i % 2 ? TURN : -TURN), 0.75);
+    for (let i = 0; i < 12; i++) sound.tone({ freq: 1500 - i * 60, to: 480, type: 'triangle', attack: 0.001, release: 0.025, gain: 0.05, delay: i * 0.055, pan: (i % 5) / 2 - 1, id: `mess${i}`, gap: 100 });
   });
 
   arrange();
@@ -240,16 +271,51 @@ export function mountWall(stage: HTMLElement) {
     paper.redraw();
   }).observe(stage);
 
-  // 捲到這裡先自己追兩步，看得出按鈕會做什麼
-  paper.attract((t) => {
-    if (count < 2 && t > 0.9 + count * 1.1) advance();
-  }, 0);
+  /** 離「追」最近的幾個裡，要走最遠的那個 */
+  function cast(): number {
+    const box = stage.getBoundingClientRect();
+    const b = push.getBoundingClientRect();
+    const far = (i: number) => {
+      const [x, y] = place(i);
+      return Math.hypot(x + layout.cell / 2 + box.left - b.left - b.width / 2, y + layout.cell / 2 + box.top - b.top);
+    };
+    const [strong] = clock.lines;
+    const near = wall.map((_, i) => i).sort((a, b) => far(a) - far(b)).slice(0, 7);
+    return near.filter((i) => chase(clock.m, wall[i].t) !== wall[i].t).sort((a, b) => Math.abs(slant(wall[b].t, strong.t)) - Math.abs(slant(wall[a].t, strong.t)))[0];
+  }
+  // 示範只借一個鐘，追三次再撥回去。整面牆要留到你自己按
+  const mix = (a: number, b: number, k: number) => a + (b - a) * Math.min(Math.max(k, 0), 1);
+  if (!reducedMotion()) paper.attract((t) => {
+    if (actor < 0) actor = cast();
+    const w = wall[actor];
+    const u = t % AGAIN;
+    push.classList.toggle('pressed', HOPS.some((h) => u > h && u < h + 0.24));
+    [w.blue, w.red] = [w.t, w.t];
+    if (u >= BACK) {
+      const end = HOPS.reduce((x) => chase(clock.m, x), w.t);
+      w.blue = w.red = mix(end, w.t, ease.inOutQuad(Math.min((u - BACK) / 0.6, 1)));
+      return;
+    }
+    let from = w.t;
+    for (const h of HOPS) {
+      if (u < h) break;
+      const to = chase(clock.m, from);
+      w.blue = mix(from, to, ease.outBack(Math.min((u - h) / 0.3, 1)));
+      w.red = mix(from, to, ease.inOutQuad(Math.min(Math.max((u - h - 0.17) / 0.3, 0), 1)));
+      from = to;
+    }
+  });
+  paper.onTouch(() => {
+    push.classList.remove('pressed');
+    if (wall[actor]) [wall[actor].blue, wall[actor].red] = [wall[actor].t, wall[actor].t];
+    actor = -1;
+  });
 
   return {
     paper: paper as Paper,
     step,
     place,
     get layout() { return layout; },
-    get state() { return { count, wall: wall.map((w) => w.t), settled: settled(wall, clock), odd: wall.findIndex((w) => !!clock.lines[1] && Math.abs(slant(w.t, clock.lines[1].t)) < 1e-9) }; },
+    get state() { return { count, rang, wall: wall.map((w) => w.t), settled: settled(wall, clock), odd: wall.findIndex((w) => !!clock.lines[1] && Math.abs(slant(w.t, clock.lines[1].t)) < 1e-9) }; },
   };
 }

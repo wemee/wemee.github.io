@@ -2,7 +2,7 @@
 import { clamp, reducedMotion } from '@/lib/kit';
 import { createPaper, num, PENS, pin as pinPart, reveal, revealed, sfx, YELLOW, type Paper } from '../../paper';
 import { brush, write, type Pt } from '../../paper/pen';
-import { angle, apply, CLOCKS, settle, turn, unit, unseen, visit } from './eigen';
+import { angle, apply, CLOCKS, REACH, settle, turn, unit, unseen, visit } from './eigen';
 import { drawCase, drawDial, drawHand, drawHub, drawSpring, strings } from './eigenDraw';
 import { chime, cog } from './eigenSound';
 import { crossed, steps, walk } from './svd';
@@ -13,6 +13,10 @@ const S = steps(m);
 /** 十字有四根，每轉 90 度就是同一個十字 */
 const HITS = [0, 1].map((n) => ({ t: (((S.v + n * HALF) % Math.PI) + Math.PI) % Math.PI, k: S.s[n] }));
 const NAMES = ['轉', '拉', '再轉'];
+/** 卡住之後要多轉這麼多才鬆開（約 6 度），手快的人也感覺得到有東西 */
+const LOOSE = 0.11;
+/** 卡著這麼多毫秒才算停在上面；一口氣掃過去不算找到 */
+const STAY = 320;
 
 export function mountTurn(stage: HTMLElement) {
   let t = 0.75;
@@ -172,20 +176,32 @@ export function mountTurn(stage: HTMLElement) {
 
   /* ---------------------------------------------- 撥十字 */
 
-  function spin(next: number): void {
-    const s = settle(next, HITS);
+  const reach = () => (on ? LOOSE : REACH);
+  function spin(next: number, near = reach()): void {
+    const s = settle(next, HITS, near);
     const from = t;
     t += turn(t, s.t);
     visit(seen, from, t);
     visit(seen, from + HALF, t + HALF);
     const now = s.on >= 0;
-    if (paper.touched && !now) cog(1 - Math.min(Math.abs(crossed(m, t) - HALF) / 0.7, 1));
-    if (now && !on) hit();
+    if (now === on) {
+      if (paper.touched && !now) cog(1 - Math.min(Math.abs(crossed(m, t) - HALF) / 0.7, 1));
+      return;
+    }
     on = now;
-  }
-  function hit(): void {
-    if (!paper.touched) return;
+    landed = false;
+    clearTimeout(wait);
+    if (!on || !paper.touched) return;
     sfx.snap();
+    wait = window.setTimeout(land, STAY);
+  }
+  let wait = 0;
+  let landed = false;
+  /** 真的停在直角上了：響、寫筆記、打開下面的軌道 */
+  function land(): void {
+    clearTimeout(wait);
+    if (!on || landed || at) return;
+    landed = true;
     chime('pocket');
     if (!reducedMotion()) {
       ring = 1;
@@ -206,11 +222,12 @@ export function mountTurn(stage: HTMLElement) {
     at: unit(0.75 + n * HALF),
     label: n ? '十字的第二根藍針' : '十字的第一根藍針',
     sound: false,
-    lock: (q: Pt) => unit(settle(angle(q), HITS).t),
+    lock: (q: Pt) => unit(settle(angle(q), HITS, reach()).t),
     move: (q) => {
       spin(angle(q) - n * HALF);
       place();
     },
+    end: land,
     say: () => `紅針夾 ${Math.round((crossed(m, t) * 180) / Math.PI)} 度`,
   }));
   const place = () => hands.forEach((h, n) => (h.at = unit(t + n * HALF)));
@@ -220,8 +237,10 @@ export function mountTurn(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
-    spin(t + (dir * Math.PI) / 36);
+    spin(t + (dir * Math.PI) / 36, REACH);
     place();
+    // 按住不放是一路轉過去，一下一下按才是停在這裡
+    if (!e.repeat) land();
     paper.redraw();
   }, { capture: true }));
 

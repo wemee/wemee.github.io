@@ -80,7 +80,7 @@ import Tex from '@/components/math/Tex.astro';
   #stage .go { background: var(--ink); color: var(--paper); }
   #stage .go:hover { background: var(--mark); color: var(--ink); }
   #stage.board canvas { cursor: crosshair; }
-  /* 印章蓋在圖的右下角，不要蓋到按鈕和布 */
+  /* 印章蓋在格子紙最空的那個角，位置由 aimStamp() 算 */
   #stage .stage-stamp { left: var(--stamp-x); right: auto; top: var(--stamp-y); bottom: auto; }
   .tally { display: block; color: var(--red-text); }
   .tally:not(:empty)::before { content: '你認出來的時候：'; }

@@ -150,12 +150,18 @@ export interface Layout {
   one: Box;
   /** most：第一塊布最大可以多寬 */
   rope: { x0: number; x1: number; y: number; sag: number; most: number };
-  /** 按鈕排在最下面一列（true），還是接在右邊那欄的字下面 */
+  /** 三顆按鈕：疊在右邊那欄的字下面，或（row）在最下面排成一列 */
+  tools: Box;
   row: boolean;
 }
 
-/** 放大的那塊布到按鈕中間，留給三行字 */
-export const UNDER = 142;
+/** 夾子連同抓著時變大的黃底，最高到繩子上面這麼多 px。右邊那欄的東西都要在這之上 */
+export const CLIP_UP = 38;
+const AIR = 10;
+/** 放大的那塊布下面留給三行字，再下面才是三顆疊起來的按鈕 */
+const WORDS = 118;
+const UNDER = 138;
+const STACK = { w: 172, h: 148 };
 
 /** 紙邊以外、從 0 到 w 這塊地方怎麼擺 */
 export function plan(w: number, h: number): Layout {
@@ -165,19 +171,27 @@ export function plan(w: number, h: number): Layout {
     const art = { x: 14, y: 12, w: size, h: size };
     const x = art.x + size + 24;
     const one = Math.min(w - x - 10, 92, size * 0.34);
-    return { small, art, one: { x, y: size < 240 ? 62 : 74, w: one, h: one }, rope: { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5, most: 56 }, row: true };
+    return { small, art, one: { x, y: size < 240 ? 62 : 74, w: one, h: one }, rope: { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5, most: 56 }, tools: { x: 10, y: h - 54, w: w - 20, h: 44 }, row: true };
   }
-  // 右邊那欄要放得下按鈕和「目前記了幾個數字」
-  const size = Math.min(h - 214, w * 0.6, w - 322);
+  // 右邊那欄要放得下按鈕和「目前記了幾個數字」；左邊要讓開靜音鈕
+  const size = Math.min(h - 220, w * 0.6, w - 336);
   const y = 34 + size + 42;
   const top = h < 640 ? 60 : 74;
-  // 布盡量大塊，但是下面要留給三行字和三顆疊起來的按鈕（148 高）；真的留不出來就把按鈕改排一列
-  const one = clamp(y - top - UNDER - 150, size * 0.3, Math.min(w - size - 142, 300));
-  const row = top + one + UNDER + 150 > y + 1;
-  const x = Math.max((w - size - 62 - Math.max(one, 190)) / 2, 48);
+  // 夾子會拉到右邊那欄底下，所以那一欄只能用到這裡。布太小就把按鈕改排到最下面一列
+  const deep = y - CLIP_UP - AIR - top;
+  const row = deep - UNDER - STACK.h < size * 0.3;
+  const one = Math.min(deep - (row ? WORDS : UNDER + STACK.h), w - size - 142, 300);
+  const x = Math.max((w - size - 62 - Math.max(one, 200)) / 2, 60);
   const art = { x, y: 34, w: size, h: size };
   const right = x + size + 62;
-  return { small, art, one: { x: right, y: top, w: one, h: one }, rope: { x0: 26, x1: w - 26, y, sag: 9, most: clamp(h - y - (row ? 80 : 22), 40, 100) }, row };
+  return {
+    small,
+    art,
+    one: { x: right, y: top, w: one, h: one },
+    rope: { x0: 26, x1: w - 26, y, sag: 9, most: clamp(h - y - (row ? 84 : 22), 40, 100) },
+    tools: row ? { x: 18, y: h - 58, w: w - 36, h: 44 } : { x: right, y: top + one + UNDER, ...STACK },
+    row,
+  };
 }
 
 export const ropeAt = ({ rope }: Layout, x: number): number => rope.y + rope.sag * Math.sin(((x - rope.x0) / (rope.x1 - rope.x0)) * Math.PI);
@@ -236,6 +250,8 @@ export interface Scene {
   /** 自己畫的時候：格線、哪幾排要用紅筆框起來 */
   board: boolean;
   marks: readonly { row: boolean; at: number }[];
+  /** 從黑格開始的一筆，放手就會擦掉的那幾格 */
+  wipe: ReadonlySet<number>;
   /** 圖下面寫的那一句 */
   caption: string;
 }
@@ -285,6 +301,8 @@ export function drawScene(p: Plot, s: Scene): void {
       g.restore();
     }
   }
+  g.fillStyle = 'rgb(255 255 255 / 0.74)';
+  for (const c of s.wipe) g.fillRect(art.x + ((c % n) * art.w) / n, art.y + (Math.floor(c / n) * art.h) / n, art.w / n, art.h / n);
   edge(g, art, small ? 2 : 2.6, 20);
   for (const m of s.marks) {
     const c = art.w / n;
@@ -295,7 +313,7 @@ export function drawScene(p: Plot, s: Scene): void {
   if (s.board && !total) write(g, '在格子上畫', art.x + art.w / 2, art.y + art.h / 2, { size: small ? 22 : 30, align: 'center', pen: 'pencil', halo: '#ffffff' });
   if (s.caption) {
     const size = small ? 21 : 32;
-    label(g, s.caption, art.x + art.w / 2, art.y + art.h - size * 1.3, size);
+    label(g, s.caption, art.x + art.w / 2, total ? art.y + art.h - size * 1.3 : art.y + art.h / 2, size);
   }
 
   /* 右邊：最後疊上去的那一塊，拆成一直和一橫 */
@@ -331,7 +349,7 @@ export function drawScene(p: Plot, s: Scene): void {
         write(g, '記了', left, (y += 27), { size: 15, pen: 'pencil', halo: false });
         write(g, String(a), left, (y += 20), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
         // 很矮的手機放不下，下面就是曬衣繩了
-        if (y + 56 < l.rope.y) {
+        if (y + 87 < l.rope.y) {
           write(g, '原圖', left, (y += 26), { size: 15, pen: 'pencil', halo: false });
           write(g, String(b), left, (y += 20), { size: 20, pen: 'pencil', halo: false });
         }
@@ -339,7 +357,12 @@ export function drawScene(p: Plot, s: Scene): void {
         write(g, `目前記了 ${a} 個數字`, cloth.x, (y += 36), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
         write(g, `原圖要 ${b} 個`, cloth.x, (y += 29), { size: 20, pen: 'pencil', halo: false });
       }
-    } else write(g, small ? `共 ${layers.s.length}` : `這張圖要 ${layers.s.length} 塊`, cloth.x + (small ? -8 : 0), (y += small ? 28 : 36), { size: small ? 21 : 25, pen: 'red', halo: false });
+    } else {
+      const left = cloth.x + (small ? -8 : 0);
+      write(g, small ? `共 ${total}` : `這張圖要 ${total} 塊`, left, (y += small ? 28 : 36), { size: small ? 21 : 25, pen: 'red', halo: false });
+      const hint = small ? ['點黑的格', '就擦掉'] : ['點一下黑的就擦掉'];
+      hint.forEach((words, i) => write(g, words, left, y + (small ? 32 : 33) + i * 21, { size: small ? 16 : 20, pen: 'pencil', halo: false }));
+    }
   }
 
   /* 曬衣繩 */
