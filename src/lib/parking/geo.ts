@@ -5,15 +5,27 @@
 
 export interface ParkingRecord {
     id: string;
-    lat: number;
-    lng: number;
+    /** 地下室收不到 GPS 時，lat、lng、accuracy 三個都是 null。舊版的紀錄一定有座標 */
+    lat: number | null;
+    lng: number | null;
     /** 定位誤差半徑（公尺） */
-    accuracy: number;
+    accuracy: number | null;
     /** epoch milliseconds */
     timestamp: number;
-    /** 使用者自填的備註，未填為空字串 */
+    /** 地上那行字，沒寫是空字串。舊版叫它備註 */
     label: string;
+    /** 幾點開走的。null＝沒按過「開走了」（最新的那筆就是還停著）；沒有這個欄位＝舊版留下的，不知道 */
+    leftAt?: number | null;
+    /** 每小時幾元 */
+    rate?: number;
+    /** 幾分鐘跳一次錶 */
+    step?: 30 | 60;
+    /** 有拍柱子，照片在 IndexedDB（photos.ts） */
+    photo?: boolean;
 }
+
+export const placeOf = (r: ParkingRecord): (Coords & { accuracy: number }) | null =>
+    r.lat === null || r.lng === null ? null : { lat: r.lat, lng: r.lng, accuracy: r.accuracy ?? Infinity };
 
 export interface Coords {
     lat: number;
@@ -162,22 +174,39 @@ export function trimRecords(records: ParkingRecord[]): ParkingRecord[] {
         .slice(0, MAX_RECORDS);
 }
 
-/** 從 localStorage 讀出來的東西不能信，逐筆驗過 */
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** 從 localStorage 讀出來的東西不能信，逐筆驗過。新欄位壞了只丟那個欄位，不丟整筆 */
 export function parseRecords(raw: unknown): ParkingRecord[] {
     if (!Array.isArray(raw)) return [];
 
-    return raw.filter((item): item is ParkingRecord => {
-        if (!item || typeof item !== 'object') return false;
-        const r = item as Record<string, unknown>;
-        return (
+    return raw.flatMap((item): ParkingRecord[] => {
+        if (!item || typeof item !== 'object') return [];
+        const { leftAt, rate, step, photo, ...r } = item as Record<string, unknown>;
+        const nowhere = r.lat === null && r.lng === null;
+        const valid =
             typeof r.id === 'string' &&
-            typeof r.lat === 'number' &&
-            Number.isFinite(r.lat) &&
-            typeof r.lng === 'number' &&
-            Number.isFinite(r.lng) &&
-            typeof r.accuracy === 'number' &&
+            (nowhere || (isNumber(r.lat) && isNumber(r.lng) && typeof r.accuracy === 'number')) &&
             typeof r.timestamp === 'number' &&
-            typeof r.label === 'string'
-        );
+            typeof r.label === 'string';
+        if (!valid) return [];
+        return [{
+            ...(r as unknown as ParkingRecord),
+            ...((leftAt === null || isNumber(leftAt)) && { leftAt }),
+            ...(isNumber(rate) && rate > 0 && { rate }),
+            ...((step === 30 || step === 60) && { step }),
+            ...(photo === true && { photo }),
+        }];
     });
+}
+
+/** 舊版沒有「開走了」，它的紀錄過了這麼久就當作早就開走 */
+export const OLD_RECORD_STAYS_MS = 7 * 86_400_000;
+
+/** 現在停著的那一筆：只可能是最新的 */
+export function parkedNow(records: ParkingRecord[], now: number): ParkingRecord | null {
+    const [latest] = trimRecords(records);
+    if (!latest || typeof latest.leftAt === 'number') return null;
+    if (latest.leftAt === undefined && now - latest.timestamp > OLD_RECORD_STAYS_MS) return null;
+    return latest;
 }

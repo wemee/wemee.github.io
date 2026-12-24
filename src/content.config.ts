@@ -6,6 +6,8 @@ const blogCollection = defineCollection({
     schema: z.object({
         title: z.string(),
         pubDate: z.date(),
+        // 大改過內容才寫；文章頁印「改寫於」，JSON-LD 的 dateModified 也用它
+        updatedDate: z.date().optional(),
         description: z.string(),
         author: z.string().default('wemee'),
         tags: z.array(z.string()).default([]),
