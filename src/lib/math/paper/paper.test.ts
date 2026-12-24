@@ -212,6 +212,55 @@ describe('筆記與挑戰', () => {
       expect([style.left, style.top, style.scale]).toEqual(['120px', '80px', '0.8']);
     });
   });
+  describe('老師的話捲出畫面，就在圖旁邊再寫一次', () => {
+    let see: () => void;
+    const slip = () => document.querySelector('.quiz-slip.on')?.textContent ?? '';
+    const open = (options?: { echo: boolean }) => {
+      document.body.innerHTML = `<div data-sheet><div data-stage></div><section data-quiz="calculus-ftc"><p data-goal><span class="sr"></span></p><p class="quiz-say"></p></section></div>`;
+      return quiz(options);
+    };
+    /** 紙邊那一行在畫面上的哪裡 */
+    const line = (top: number) => void (document.querySelector('.quiz-say')!.getBoundingClientRect = () => ({ top, bottom: top + 30 }) as DOMRect);
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(fn: (e: { isIntersecting: boolean }[]) => void) { see = () => fn([{ isIntersecting: true }]); }
+        observe() {}
+        disconnect() {}
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('看過題目才寫；寫五秒，做到了馬上擦', () => {
+      const q = open();
+      line(-200);
+      q.say('差一個');
+      expect(slip()).toBe('');
+      see();
+      q.say('差兩個');
+      expect(slip()).toBe('差兩個');
+      vi.advanceTimersByTime(5000);
+      expect(slip()).toBe('');
+      q.say('差三個');
+      q.check(0);
+      expect(slip()).toBe('');
+    });
+    it('紙邊那一行看得到就不寫；課自己寫在圖上的也不寫', () => {
+      const q = open();
+      see();
+      line(innerHeight - 100);
+      q.say('差一個');
+      expect(slip()).toBe('');
+      line(innerHeight + 5);
+      q.say('差兩個');
+      expect(slip()).toBe('差兩個');
+      open({ echo: false }).say('差一個');
+      expect(document.querySelector('.quiz-slip')).toBeNull();
+    });
+  });
   it('紅筆的話：做到了就擦掉，蓋了甲上就不再寫，重來才恢復', () => {
     document.body.innerHTML = `<section data-quiz="calculus-ftc">${'<p data-goal><span class="sr"></span></p>'.repeat(2)}<p class="quiz-say"></p></section>`;
     const note = document.querySelector('.quiz-say')!;

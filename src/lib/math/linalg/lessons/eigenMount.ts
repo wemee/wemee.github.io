@@ -20,7 +20,7 @@ const START = [-0.3, 1.25, 1.9, -0.35];
 const STEP = Math.PI / 36;
 
 export function mountEigen(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const shelf = [...stage.querySelectorAll<HTMLButtonElement>('.shelf button')];
   const done = stage.querySelector<HTMLButtonElement>('[data-do="done"]')!;
   const fresh = (n: number): Record => ({ t: START[n], seen: unseen(), found: new Map(), right: false });

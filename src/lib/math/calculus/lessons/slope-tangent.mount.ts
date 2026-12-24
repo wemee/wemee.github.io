@@ -24,7 +24,7 @@ export function mountCat(stage: HTMLElement) {
   let f: Frame;
   /** 炸毛中。按下去那一刻就算，不等毛豎起來 */
   let scared = false;
-  const test = quiz();
+  const test = quiz({ echo: false });
   let marks: Mark[] = [];
 
   const paper = createPaper(stage, {

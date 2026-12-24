@@ -1,8 +1,7 @@
 /** 矩陣組合這一課的接線：印章可以抓、可以點；上面那排印可以拖著換順序、黏成一顆 */
 import { clamp, createParticles, damp, ease, lerp, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, onLight, quiz, reveal, sfx, type Paper } from '../../paper';
+import { createPaper, onLight, quiz, reveal, sfx, showQuiz, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
-import { showQuiz } from './coach';
 import { compare, glue, hint, isGlued, spell, worth, BASIC, MAX, PRESS, swappedForFree, TASKS, total, TURN, type Op, type Task } from './composition';
 import { drawGiraffe, OUTLINE } from './giraffe';
 import { act, after, I, same, type Mat } from './mat';
@@ -29,7 +28,7 @@ interface Shelf {
 }
 
 export function mountComposition(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const [glueButton, freshButton, startButton] = ['glue', 'fresh', 'start'].map((k) => document.querySelector<HTMLButtonElement>(`[data-do="${k}"]`)!);
 
   /** 蓋過的章，先蓋的在前面 */

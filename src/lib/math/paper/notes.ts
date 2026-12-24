@@ -58,8 +58,13 @@ export const STAY = 2600;
 /** 手馬上又碰到圖，也至少讓人看清楚這麼久 */
 const SEEN = 700;
 
-/** 頁面上那一塊 <Challenge>。一頁只有一題 */
-export function quiz(): Quiz {
+/**
+ * 頁面上那一塊 <Challenge>。一頁只有一題。
+ *
+ * 老師的話寫在紙邊，人在玩圖的時候常常已經捲到別的地方：看過題目之後，say() 的那一行不在畫面裡，
+ * 圖旁邊就會再寫一次，5 秒後擦掉。課自己已經把話寫在圖上、或會用 showQuiz() 捲過去的，給 echo: false。
+ */
+export function quiz({ echo = true }: { echo?: boolean } = {}): Quiz {
   const el = document.querySelector<HTMLElement>('[data-quiz]');
   if (!el) throw new Error('這一頁沒有 <Challenge>');
   const id = el.dataset.quiz!;
@@ -68,6 +73,8 @@ export function quiz(): Quiz {
   let passed = false;
   // 章蓋在題目那張紙的圖上，不是第一張
   const stage = (el.closest('[data-sheet]') ?? document).querySelector<HTMLElement>('[data-stage]') ?? document.querySelector<HTMLElement>('[data-stage]');
+
+  const slip = echo && stage ? pinSlip(el, note, stage) : () => {};
 
   const api: Quiz = {
     get passed() {
@@ -88,7 +95,9 @@ export function quiz(): Quiz {
     say(text) {
       // 每一課都是「沒做到就 say」，過關後繼續玩也會叫到；章都蓋了就別再挑剔
       if (passed) text = '';
-      if (note.textContent !== text) note.textContent = text;
+      if (note.textContent === text) return;
+      note.textContent = text;
+      slip(text);
     },
     pass() {
       if (passed) return;
@@ -112,6 +121,60 @@ export function quiz(): Quiz {
     lift,
   };
   return api;
+}
+
+/** 老師的話不在畫面裡，就在圖旁邊再寫一次。樣式是 math.css 的 .quiz-slip */
+function pinSlip(el: HTMLElement, note: HTMLElement, stage: HTMLElement): (text: string) => void {
+  // 還沒看過題目的人，只會覺得莫名其妙
+  let read = false;
+  if (typeof IntersectionObserver !== 'undefined') {
+    const watch = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      read = true;
+      watch.disconnect();
+    });
+    watch.observe(el);
+  }
+  const slip = document.createElement('p');
+  slip.className = 'quiz-slip';
+  // 讀螢幕的人已經從 .quiz-say 聽到了
+  slip.setAttribute('aria-hidden', 'true');
+  const words = document.createElement('span');
+  slip.append(words);
+  stage.after(slip);
+  let timer = 0;
+  return (text) => {
+    clearTimeout(timer);
+    const { top, bottom } = note.getBoundingClientRect();
+    const up = !!text && read && (top < shelter(stage) || bottom > innerHeight);
+    slip.classList.toggle('on', up);
+    if (!up) return;
+    words.textContent = text;
+    slip.style.setProperty('--stage-now', `${stage.offsetHeight}px`);
+    timer = window.setTimeout(() => slip.classList.remove('on'), 5000);
+  };
+}
+
+/** 直拿的手機，圖黏在上面會蓋住捲上來的筆記：蓋到哪裡（畫面上的 px）。桌機的筆記在圖旁邊，蓋不到 */
+const shelter = (stage: HTMLElement): number =>
+  getComputedStyle(stage.closest('[data-sheet]') ?? stage).display === 'flex' ? Math.max(stage.getBoundingClientRect().bottom, 0) : 0;
+
+/**
+ * 出題、講評的時候叫一次：三題和評語有一個看不到，就捲過去。手機捲到圖的正下方，桌機捲到紙邊的上半部。
+ */
+export function showQuiz(stage: HTMLElement): void {
+  // 圖不黏的時候，捲過去反而看不到圖
+  if (getComputedStyle(stage).position !== 'sticky') return;
+  const sheet = stage.closest<HTMLElement>('[data-sheet]')!;
+  const quiz = document.querySelector<HTMLElement>('[data-quiz]')!;
+  const phone = getComputedStyle(sheet).display === 'flex';
+  const free = phone ? stage.offsetHeight : 0;
+  const { top } = quiz.getBoundingClientRect();
+  const { bottom } = quiz.querySelector('.quiz-say')!.getBoundingClientRect();
+  if (top >= free - 2 && bottom <= innerHeight) return;
+  // 捲過這張紙的盡頭，圖會被推出畫面
+  const most = sheet.getBoundingClientRect().bottom - stage.offsetHeight;
+  scrollBy({ top: Math.min(top - (phone ? free : innerHeight * 0.25), most), behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
 let leave = 0;

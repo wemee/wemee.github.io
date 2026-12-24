@@ -1,15 +1,14 @@
 /** 矩陣變換第一幕的接線：兩枝箭頭、點一下走過去、在紙上畫、放平、三題 */
 import { clamp, ease, onDrag, reducedMotion } from '@/lib/kit';
-import { createPaper, num, onLight, quiz, reveal, sfx, type Grip, type Paper } from '../../paper';
+import { createPaper, num, onLight, quiz, reveal, sfx, showQuiz, type Grip, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
-import { showQuiz } from './coach';
 import type { Box } from './labels';
 import { act, det, gap, I, mix, undo, type Mat } from './mat';
 import { judge, MIRROR, moodOf, onSheet, READ, settle, tidy } from './transform';
 import { drawDesk, EYE, grabSize, type Walk } from './transformDraw';
 
 export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const button = (name: string) => document.querySelector<HTMLButtonElement>(`[data-do="${name}"]`)!;
   const [pencil, flatten, fresh, start] = ['pencil', 'undo', 'fresh', 'start'].map(button);
   const out = (name: string) => document.querySelectorAll<HTMLElement>(`[data-out="${name}"]`);

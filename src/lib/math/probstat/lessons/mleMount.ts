@@ -14,7 +14,7 @@ const STRIDE = 5;
 const SKY = { left: -50, right: 62, top: 26 };
 
 export function mountTent(): void {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const swap = document.querySelector<HTMLButtonElement>('#roof')!;
   const tidy = document.querySelector<HTMLButtonElement>('#feet-home')!;
 

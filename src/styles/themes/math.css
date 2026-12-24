@@ -206,6 +206,15 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); c
 .quiz li > span:not(.sr) { grid-area: 1 / 2; }
 .quiz-say { min-height: 1.7em; margin-top: 4px; font: 20px/1.6 var(--hand); color: var(--red-text); }
 
+/* 老師的話已經捲出畫面：圖旁邊再寫一次（notes.ts 的 pinSlip）。高度是 0，不會推到別人。
+   桌機貼在紙邊那一欄的最下面，手機貼在圖的正下方 */
+.quiz-slip { position: sticky; z-index: 2; bottom: 14px; grid-area: 2 / 1; align-self: end; height: 0; font: 20px/1.6 var(--hand); color: var(--red-text); pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+.quiz-slip.on { opacity: 1; }
+.quiz-slip span { position: absolute; bottom: 0; left: calc(var(--shell-pad) - 12px); right: 20px; padding: 8px 12px; border: 1.5px solid currentColor; border-radius: 3px; background: var(--paper); text-wrap: balance; }
+.sheet.right > .quiz-slip { grid-column: 2; }
+.sheet.right > .quiz-slip span { left: 20px; right: calc(var(--shell-pad) - 12px); }
+.sheet.below > .quiz-slip { grid-area: 3 / 1; }
+
 /* 印刷感的小按鈕：重來、下一題。盡量少用，圖才是控制器 */
 .math-btn { min-height: 44px; padding: 6px 16px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); font: 18px/1.4 var(--hand); color: var(--ink); }
 @media (hover: hover) { .math-btn:hover { background: var(--mark); } }
@@ -233,6 +242,8 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); c
   .sheet .head, .sheet.below > .head, .sheet.right > .head { display: block; order: 1; padding: 14px var(--shell-pad) 14px; }
   .sheet > .stage, .sheet.below > .stage { order: 2; position: sticky; z-index: 2; align-self: stretch; border-block: 1px solid var(--rule); }
   .sheet > .notes, .sheet.below > .notes, .sheet.right > .notes { order: 3; display: block; padding: 6px var(--shell-pad) 48px; }
+  .sheet > .quiz-slip.quiz-slip { order: 2; align-self: stretch; top: var(--stage-now); bottom: auto; }
+  .sheet > .quiz-slip.quiz-slip span { top: 0; bottom: auto; left: 0; right: 0; padding: 8px var(--shell-pad); border: 0; border-bottom: 1.5px solid currentColor; border-radius: 0; }
   .head h1 { font-size: 36px; }
   .ask { margin-top: 4px; font-size: 20px; line-height: 1.5; }
   .sheet > .head .score, .sheet:not(.below) > .head .score, .sheet.right > .head .score { position: absolute; top: 10px; left: auto; right: var(--shell-pad); width: 54px; height: 54px; }

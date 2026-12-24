@@ -88,7 +88,7 @@ const wave = (i: number) => {
   import { TABLE } from '@/lib/math/waveform/synth';
 
   const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.querySelector<T>(`#${id}`)!;
-  const test = quiz();
+  const test = quiz({ echo: false });
 
   /* 圖上的一句話。過一陣子自己擦掉 */
   const line = $<HTMLParagraphElement>('say');

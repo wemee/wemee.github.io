@@ -14,7 +14,7 @@ const mix = (a: Machine, b: Machine, k: number): Machine => ({
 });
 
 export function mountWeave(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const said = stage.querySelector<HTMLElement>('[data-said]')!;
   const now = () => `${pick.f.name} ${pick.g.name} ${look.x}`;
   /** 評語寫下去那一刻的樣子。推了、換函數了就擦掉，不然會和眼前的數字打架 */

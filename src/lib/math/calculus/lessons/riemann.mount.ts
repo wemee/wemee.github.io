@@ -9,7 +9,7 @@ const MOST = 128;
 
 export function mountWhale(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
-  const test = quiz();
+  const test = quiz({ echo: false });
   const s = { cuts: [] as number[], pin: 0, patch: 0 };
   let sheets: Sheet[] = [];
   let sum: Bill;
