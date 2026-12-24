@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { typeset } from './html';
+import { firstImage, typeset } from './html';
 import { workByPath } from '@/data/works';
 import { countWords, minutesOf } from './minutes';
 import { MOVED_ARTICLES } from './moved.mjs';
@@ -15,6 +15,7 @@ const posts = readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => {
   return {
     slug: f.replace(/\.md$/, ''),
     title: JSON.parse(/^title: (.*)$/m.exec(front!)![1]!) as string,
+    author: JSON.parse(/^author: (.*)$/m.exec(front!)![1]!) as string,
     tags: JSON.parse(/^tags: (.*)$/m.exec(front!)![1]!) as string[],
     pubDate: /^pubDate: (.*)$/m.exec(front!)![1]!,
     updatedDate: /^updatedDate: (.*)$/m.exec(front!)?.[1],
@@ -78,6 +79,11 @@ describe('大字的換行', () => {
     expect(breakable('所謂的「免費」與「在地端」')).toContain('<span class="keep">與「在地端」</span>');
     expect(breakable('用 2008 年的成績單')).toBe('<span class="keep">用 2008 年的</span><wbr>成績單');
     expect(breakable('選擇 Phaser 3')).toContain('<span class="keep">Phaser 3</span>');
+    // 數字和單位一起走，單位不會自己掉到下一行
+    expect(breakable('它就說現在 42 點')).toContain('<span class="keep">現在 42 點</span>');
+    expect(breakable('3.2 MB 的解碼器')).toBe('<span class="keep">3.2 MB 的解碼器</span>');
+    expect(breakable('買 902～928 MHz 的')).toBe('<span class="keep">買 902～928 MHz 的</span>');
+    expect(['沒有人告訴它耳朵在哪', '檢查碼永遠看不出來', '貪吃蛇原地轉圈'].map((t) => chunks(t)[0])).toEqual(['沒有人', '檢查碼', '貪吃蛇']);
 
     // 所有標題裡，沒有任何一處會折出單獨一個字的行，也不會用虛詞開頭
     const all = [...posts.map((p) => p.title), ...headings.map((h) => h.html.replace(/<[^>]+>/g, ''))];
@@ -152,6 +158,18 @@ describe('併掉的文章', () => {
   });
 });
 
+describe('署名', () => {
+  it('只有這三種寫法。目錄靠它判斷要不要印「Claude 寫的」', () => {
+    expect([...new Set(posts.map((p) => p.author))].filter((a) => !['wemee', 'wemee (with AI assistant)', 'Claude'].includes(a))).toEqual([]);
+  });
+
+  it('Claude 寫的，第一段就說自己是誰', () => {
+    const mine = posts.filter((p) => p.author === 'Claude');
+    expect(mine.length).toBeGreaterThan(0);
+    for (const p of mine) expect(p.body.trim().split('\n\n')[0], p.slug).toMatch(/我是 Claude/);
+  });
+});
+
 describe('改寫的日期', () => {
   it('不會比發表的日期早', () => {
     for (const p of posts) if (p.updatedDate) expect(p.updatedDate >= p.pubDate, p.slug).toBe(true);
@@ -162,6 +180,10 @@ describe('主題', () => {
   it('每一篇至少歸得到一個主題，每個主題也都有文章', () => {
     expect(posts.filter((p) => topicsOf(p.tags).length === 0).map((p) => [p.slug, p.tags])).toEqual([]);
     for (const t of TOPICS) expect(posts.filter((p) => topicsOf(p.tags).includes(t)).length, t).toBeGreaterThan(1);
+  });
+
+  it('每個標籤都收進了主題。新標籤記得加到 topics.ts', () => {
+    expect(posts.flatMap((p) => p.tags).filter((t) => topicsOf([t]).length === 0)).toEqual([]);
   });
 });
 
@@ -185,6 +207,11 @@ describe('內文容器', () => {
     expect(out).toContain('<a class="plate" href="/a.webp"><img src="/a.webp" alt="圖" width="10" height="20"');
     const strip = (s: string) => s.replace(/<div class="code-head"[\s\S]*?<\/div>/g, '').replace(/<[^>]+>/g, '');
     expect(strip(out)).toBe(strip(html));
+  });
+
+  it('找得到內文的第一張圖，拿來和封面比', () => {
+    expect(firstImage(html)).toBe('/a.webp');
+    expect(firstImage('<p>沒有圖</p>')).toBeUndefined();
   });
 
   it('沒標語言的（目錄樹、ASCII 圖）不寫語言', () => {

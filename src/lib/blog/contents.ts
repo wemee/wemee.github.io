@@ -2,7 +2,7 @@
 import { mountLoop } from './flip/flipbook';
 import { allProgress } from './progress';
 
-interface Row { el: HTMLElement; title: string; tags: string[]; topics: string[]; about: string; why: HTMLElement }
+interface Row { el: HTMLElement; title: string; tags: string[]; topics: string[]; about: string; by: string; why: HTMLElement }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKC');
 
@@ -13,6 +13,7 @@ export function openContents(root: HTMLElement): void {
     tags: el.dataset.tags!.split('|'),
     topics: el.dataset.topics!.split(' '),
     about: el.dataset.about!,
+    by: el.querySelector('.by')?.textContent ?? '',
     why: el.querySelector<HTMLElement>('.why')!,
   }));
   const input = root.querySelector<HTMLInputElement>('input')!;
@@ -31,9 +32,9 @@ export function openContents(root: HTMLElement): void {
 
   const state = { topic: '', tag: '' };
 
-  /** 標題裡找不到、是描述或標籤對上的，把那一句印出來，不然看不出為什麼留下它 */
+  /** 標題和作者裡找不到、是描述或標籤對上的，把那一句印出來，不然看不出為什麼留下它 */
   function reason(row: Row, q: string): string {
-    if (!q || fold(row.title).includes(q)) return '';
+    if (!q || fold(`${row.title}\n${row.by}`).includes(q)) return '';
     const tag = row.tags.find((t) => fold(t).includes(q));
     if (tag) return `標籤：${tag}`;
     const at = fold(row.about).indexOf(q);
@@ -46,7 +47,7 @@ export function openContents(root: HTMLElement): void {
     const filtering = !!(words.length || state.topic || state.tag);
     let n = 0;
     for (const row of rows) {
-      const hay = fold(`${row.title}\n${row.about}\n${row.tags.join('\n')}`);
+      const hay = fold(`${row.title}\n${row.by}\n${row.about}\n${row.tags.join('\n')}`);
       const ok =
         words.every((w) => hay.includes(w)) &&
         (!state.topic || row.topics.includes(state.topic)) &&
@@ -88,7 +89,7 @@ export function openContents(root: HTMLElement): void {
     const ranges: Range[] = [];
     if (words.length) for (const { el } of rows) {
       if (el.classList.contains('shut')) continue;
-      for (const part of el.querySelectorAll('.lead, .main, .sub, .why')) {
+      for (const part of el.querySelectorAll('.lead, .main, .by, .sub, .why')) {
         // 標題裡有 <wbr>，一個詞可能跨兩段文字，所以先接起來找，再換算回各段的位置
         const nodes: { node: Node; from: number }[] = [];
         let text = '';
