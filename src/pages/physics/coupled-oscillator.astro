@@ -42,7 +42,7 @@ const brass = [
       </nav>
 
       <div class="play" data-for="bet">
-        <p class="how">押下去，夾子就放手。</p>
+        <p class="how">押下去，夾子就放手。自己拉也行。</p>
         <div class="picks">
           <button type="button" class="pick" data-pick="red"><i style="--c:#c02b18"></i>紅的</button>
           <button type="button" class="pick" data-pick="half"><i class="half"></i>一人一半</button>
@@ -129,7 +129,8 @@ const brass = [
   .steps button { min-height: 44px; padding: 0; border: 0; background: var(--ph-well); color: var(--ph-ink); font: 700 17px var(--shell-sans); }
   .steps i { margin-right: 5px; font-size: 13px; font-style: normal; opacity: 0.75; }
   .steps button[aria-pressed='true'] { background: #26251f; color: #ffe9b8; }
-  .steps button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  /* 觸控點完 :hover 會黏著，看起來像還押著 */
+  @media (hover: hover) { .steps button:hover, .pick:hover { background: var(--shell-hover); color: var(--shell-hover-ink); } }
   .bench [data-for] { display: none; }
   .bench[data-act='bet'] [data-for='bet'], .bench[data-act='find'] [data-for='find'], .bench[data-act='turn'] [data-for='turn'] { display: block; }
   .bench .play { justify-items: center; gap: 10px; }
@@ -148,7 +149,6 @@ const brass = [
     transition: transform 0.05s, box-shadow 0.05s;
     touch-action: manipulation;
   }
-  .pick:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
   .pick:active, .pick[aria-pressed='true'] { transform: translateY(4px); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.4), 0 1px 0 #9d9682, 0 3px 0 1px rgb(0 0 0 / 0.36); }
   .pick[aria-pressed='true'] { background: #ffd35a; color: var(--ph-ink); }
   .pick i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset -2px -3px 0 rgb(0 0 0 / 0.28), inset 2px 2px 0 rgb(255 255 255 / 0.35); }
@@ -255,6 +255,9 @@ const brass = [
     .brass { grid-template-columns: 1fr; justify-items: center; gap: 3px; padding: 14px 12px 13px; }
     .brass svg { width: 124px; height: 34px; }
   }
+  /* 手機瀏覽器的工具列還在的時候只剩六百多：紙短一點，判語才不會掉到畫面外 */
+  @media (max-width: 720px) and (max-height: 780px) { .stage { height: 392px; } }
+  @media (max-width: 375px) { .ask { font-size: 16px; } }
   @media (prefers-reduced-motion: reduce) { .told, .brass.fresh { animation: none; } }
 </style>
 
@@ -270,7 +273,7 @@ const brass = [
   import { bringIntoView } from '@/lib/physics/lessons/in-view';
   import { Bench, type Act, type Mode } from '@/lib/physics/lessons/coupled-oscillator.bench';
   import { drawBench, stageOf, touching } from '@/lib/physics/lessons/coupled-oscillator.draw';
-  import { betWords, lostWords, noLineWords, type Pick } from '@/lib/physics/lessons/coupled-oscillator.words';
+  import { backWords, betWords, lostWords, noLineWords, type Pick } from '@/lib/physics/lessons/coupled-oscillator.words';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(`co-${id}`) as T;
   const root = $('bench');
@@ -324,9 +327,15 @@ const brass = [
       if (!open) return;
       sound.tone({ id: 'bell', freq: 1568, release: 1.6, gain: 0.16 });
       sound.tone({ id: 'bell2', freq: 4150, release: 0.7, gain: 0.05 });
-      if (bench.act !== 'bet' || times > 1) return;
+      if (bench.act !== 'bet') return;
+      const then = { text: '下一題：不給偷', run: () => go('find') };
+      if (times > 1) {
+        const back = backWords(bench.sim.share);
+        if (back) say(back, then);
+        return;
+      }
       slow = reducedMotion() ? 0 : 1.7;
-      say(betWords(pick, bench.sim.share), { text: '下一題：不給偷', run: () => go('find') });
+      say(betWords(pick, bench.sim.share), then);
       choose(null);
     },
     lost(moved, early) {
@@ -350,8 +359,8 @@ const brass = [
       if (first) hang(mode);
       const all = bench.found.size === 2;
       say(
-        !first ? '這種剛剛找過了。還有一種不一樣的。'
-          : all ? '就這兩種，沒有第三種。別的拉法，都是這兩種混在一起。'
+        all ? '就這兩種，沒有第三種。別的拉法，都是這兩種混在一起。'
+          : !first ? '這種剛剛找過了。還有一種不一樣的。'
             : mode === 'together' ? '一起走，中間的彈簧從頭到尾沒被拉長，當然偷不到。還有一種，再找。'
               : '對著走，彈簧忙得要命，可是兩邊一樣忙，誰也沒賺到。還有一種，再找。',
         all ? { text: '下一題：把它們拆開', run: () => go('turn') } : undefined,
@@ -423,6 +432,8 @@ const brass = [
       touched();
       sound.click({ freq: 700 });
       choose(null);
+      slow = 0;
+      say(`照「${mode === 'together' ? '一起走' : '對著走'}」放一次，錶針動都不動。`);
       bench.replay(mode);
       watch();
     });
@@ -443,9 +454,13 @@ const brass = [
   const spring = knob('co-spring', (kc) => {
     touched();
     slow = 0;
-    if (untied && kc) say('');
+    const at = spring.el.getBoundingClientRect().top;
+    // 押的那題換了彈簧就是重放，上一次的判語不能還留著
+    if (untied || (bench.act === 'bet' && !bench.replaying)) say('');
     bench.kc = kc;
     showSpring();
+    // 手機上判語在旋鈕上面長出來或收掉，旋鈕要留在手指底下
+    window.scrollBy(0, spring.el.getBoundingClientRect().top - at);
   });
   const turnSpring = (kc: number) => {
     spring.value = bench.kc = kc;
@@ -502,7 +517,7 @@ const brass = [
 
   /* ---------------- 手 ---------------- */
 
-  let idle = reducedMotion() ? undefined : setTimeout(() => bench.release(), 5200);
+  let idle = reducedMotion() ? undefined : setTimeout(() => bench.release(), 3000);
   /** 有人來了，機器就不自己演 */
   function touched() {
     clearTimeout(idle);
@@ -521,7 +536,7 @@ const brass = [
     tell(i);
   };
   const tell = (i: 0 | 1) => {
-    const cm = Math.round(bench.sim.x[i] * 12);
+    const cm = Math.round((bench.running ? bench.sim.x : bench.from)[i] * 12);
     const el = $(names[i]);
     el.setAttribute('aria-valuenow', String(cm));
     el.setAttribute('aria-valuetext', cm ? `${cm < 0 ? '左邊' : '右邊'} ${Math.abs(cm)} 公分` : '正中間');
@@ -530,9 +545,10 @@ const brass = [
     touched();
     slow = 0;
     bench.grab(i);
-    if (!pick) return;
-    choose(null);
-    say('你伸手了，這次不算。再押一次。');
+    tell(0);
+    tell(1);
+    // 重來一次了，上一次的判語不能還留在紙上
+    if (bench.act === 'bet') say('');
   };
   let last = 0;
   onDrag(view.canvas, {
@@ -541,7 +557,10 @@ const brass = [
       const i = near(p);
       if (i === null) return false;
       held = i;
+      const moving = bench.running;
       grab(i);
+      // 接住晃過來的球：手在哪，球就停在哪
+      if (moving) pull(i, (p.x - st.pivot[i]) / st.reach);
       flick = 0;
       last = performance.now();
       sound.click({ freq: 520, gain: 0.16 });
@@ -555,6 +574,8 @@ const brass = [
     },
     end() {
       if (held === null) return;
+      // 問的還是同一件事，押的照算
+      if (pick) say('重來一次，你押的還算。等紅線下來。');
       // 停住再放就是輕輕放，不算甩
       bench.drop(held, performance.now() - last > 60 ? 0 : flick);
       held = null;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Coupled, handover, omegas, pendulums, turned, type Pair } from './coupled-oscillator';
+import { createRng } from '@/lib/kit/rng';
 import { Bench, type Mode, type NoLine } from './coupled-oscillator.bench';
-import { betWords, lostWords, noLineWords } from './coupled-oscillator.words';
+import { stageOf, touching } from './coupled-oscillator.draw';
+import { backWords, betWords, lostWords, noLineWords } from './coupled-oscillator.words';
 
 const p = pendulums(1.2);
 const run = (x: Pair, seconds: number, each: (c: Coupled, t: number) => void, dt = 1 / 240) => {
@@ -198,8 +200,8 @@ describe('雙筆記錄器', () => {
     expect(why('bet', 0, [-1, 0])).toEqual(['untied']);
     expect(why('find', 0, [0.8, 0.8])).toEqual(['untied']);
     expect(why('turn', 0, [0, 0])).toEqual(['untied']);
-    expect(why('bet', 1.2, [-1, 0.5])).toEqual(['both']);
-    expect(why('bet', 1.2, [0.2, 0])).toEqual(['near']);
+    expect(why('bet', 1.2, [-1, 0.5])).toEqual([]);
+    expect(why('bet', 1.2, [0.9, 0.2])).toEqual(['near']);
     expect(why('bet', 1.2, [0, 0.8])).toEqual([]);
     expect(why('find', 1.2, [0.8, 0.8])).toEqual([]);
     // 晃到一半拆掉彈簧：當下就說，不等重放
@@ -223,6 +225,116 @@ describe('雙筆記錄器', () => {
     b.kc = 1.2;
     play(1, b);
     expect(hits).toBe(1);
+  });
+
+  /** 像人一樣拉一顆再放：伸手、拖到 x、（甩一下）鬆手 */
+  const pull = (b: Bench, i: 0 | 1, x: number, flick = 0) => {
+    b.grab(i);
+    for (let n = 0, x0 = b.sim.x[i]; n < 12; n++) { b.drag(i, x0 + ((x - x0) * (n + 1)) / 12); b.update(1 / 60); }
+    b.drop(i, flick);
+  };
+
+  it('押的那題，機器自己演到哪裡都一樣：伸手拉一顆再放，紅線重新印、判語照樣來', () => {
+    // 每隔 0.4 秒試一個時機，一路試到兩條紅線都走完以後
+    for (let when = 0; when < 18; when += 0.4) for (const [i, x] of [[0, -0.9], [0, 0.6], [1, 0.8]] as const) {
+      const shares: number[] = [];
+      const b = new Bench({ line: (times) => times === 1 && shares.push(b.sim.share) });
+      b.release();
+      play(when, b);
+      shares.length = 0;
+      pull(b, i, x);
+      play(1, b);
+      expect(b.running).toBe(true);
+      expect(b.marks.filter((m) => m.s > b.s)).toHaveLength(1);
+      play(b.handover, b);
+      expect(shares).toHaveLength(1);
+      expect(betWords(null, shares[0])).toBe(i ? '藍的停了，力氣全在紅的身上。' : '紅的停了，力氣全在藍的身上。');
+    }
+  });
+
+  it('手慢了半拍也抓得到：按在 0.2 秒前看到球的地方，抓到的還是那一顆', () => {
+    for (const [w, h] of [[640, 704], [377, 424]]) {
+      const st = stageOf(w, h);
+      const b = new Bench();
+      b.release();
+      const seen: Pair[] = [];
+      for (let n = 0; n < 60 * 15; n++) {
+        b.update(1 / 60);
+        seen.push([...b.sim.x]);
+        if (n < 60) continue;
+        for (const i of [0, 1] as const) {
+          const x = seen[n - 12][i] * st.reach;
+          expect(touching(st, b, { x: st.pivot[i] + x, y: st.top + Math.sqrt(st.rod ** 2 - x ** 2) })).toBe(i);
+        }
+      }
+      // 兩顆中間、底下的紙都不算：手機要能從那裡捲頁
+      for (const p of [{ x: w / 2, y: st.top + st.rod }, { x: st.pivot[0], y: st.nib + 40 }]) expect(touching(st, b, p)).toBeNull();
+      b.clamp();
+      for (let n = 0; n < 60; n++) b.update(1 / 60);
+      expect(touching(st, b, { x: st.pivot[0] + st.reach, y: st.top + st.rod })).toBeNull();
+    }
+  });
+
+  it('押的那題，第二條紅線下來時判語跟著換：量到的是全部還回來', () => {
+    for (const kc of [0.6, 1.2, 1.8, 2.4, 3]) {
+      const said: string[] = [];
+      const b = new Bench({ line: (times) => said.push(times === 1 ? betWords('blue', b.sim.share) : backWords(b.sim.share)) });
+      b.kc = kc;
+      b.release();
+      play(b.handover * 2 + 1, b);
+      expect(said).toEqual(['猜對了，而且是全部：紅的停了，力氣全在藍的身上。', '現在又全部還給紅的了。沒人攔，就一直偷來偷去。']);
+    }
+    expect(backWords(0.4)).toBe('');
+  });
+
+  it('押的那題只拉得動一顆：夾著紅的時去拉藍的，紅的自己回中間', () => {
+    const b = new Bench();
+    play(1, b);
+    pull(b, 1, 0.7);
+    play(0.5, b);
+    expect(b.from[0]).toBe(0);
+    expect(b.from[1]).toBeCloseTo(0.7);
+    expect(b.left).not.toBeNull();
+  });
+
+  it('甩出去的也有力氣：在中間甩一下，紅線照樣印，時間到照樣全部換邊', () => {
+    for (const [x, flick] of [[0.05, 9], [0.2, -4], [-0.5, 3]]) {
+      let share = 0;
+      const said: NoLine[] = [];
+      const b = new Bench({ line: (times) => times === 1 && (share = b.sim.share), noLine: (w) => said.push(w) });
+      pull(b, 0, x, flick);
+      play(b.handover + 1, b);
+      expect(said).toEqual([]);
+      expect(share).toBeGreaterThan(0.93);
+    }
+  });
+
+  it('隨便亂玩也不會乾等：放了手，不是已經有下文，就是紅線正在走下來（看銅牌重演的時候除外）', () => {
+    const rng = createRng(8);
+    for (let round = 0; round < 80; round++) {
+      let waiting = false;
+      let brass = false;
+      const hear = () => void (waiting = false);
+      const b = new Bench({ release: () => (waiting = true), line: hear, found: hear, lost: hear, tooSmall: hear, noLine: hear });
+      b.go(rng.pick(['bet', 'find'] as const));
+      for (let n = 0; n < 12; n++) {
+        const i = rng.int(0, 1) as 0 | 1;
+        // 重演到伸手、收回來或重新押為止；中途換彈簧、還沒就位就按放手，都還是在重演
+        rng.pick([
+          () => { brass = false; pull(b, i, rng.next() * 2 - 1, rng.chance(0.3) ? rng.next() * 12 - 6 : 0); },
+          () => { brass = false; pull(b, i, rng.next() * 2 - 1); },
+          () => { if (b.running) { brass = false; b.clamp(); } else b.release(); },
+          () => { brass = false; b.clamp([-1, 0], true); },
+          () => { brass = true; b.replay(rng.pick(['together', 'apart'] as const)); },
+          () => { b.kc = rng.pick([0, 0.6, 1.2, 3]); },
+        ])();
+        play(rng.next() * 5, b);
+        if (b.running && waiting && !brass) expect(b.left).not.toBeNull();
+      }
+      if (!b.running || !waiting || brass) continue;
+      play(b.left! + 0.1, b);
+      expect(waiting).toBe(false);
+    }
   });
 
   it('找的時候伸手抓晃動中的球：抓到的留在手指底下，只有另一顆收回去', () => {

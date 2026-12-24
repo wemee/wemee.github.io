@@ -78,7 +78,7 @@ export class Bench {
   private armed = false;
   /** 換了彈簧，還有幾秒重放；0 是沒有要重放 */
   private wait = 0;
-  /** 這次只是晃著看，不算數，中途換彈簧也不必重來 */
+  /** 按銅牌重演：只是晃著看，不算數，中途換彈簧也不必重來。手一伸進來就不再是重演 */
   private free = false;
   private times = 0;
   private start: Pair = [0, 0];
@@ -109,6 +109,10 @@ export class Bench {
   get handover() {
     return handover(this.sim.p);
   }
+  /** 正在照銅牌重演 */
+  get replaying() {
+    return this.free;
+  }
   get catching() {
     return this.back < 1;
   }
@@ -130,12 +134,18 @@ export class Bench {
     this.aim();
   }
 
+  /** 兩顆各有多少力氣，換算成「拉多遠」。甩出去的也算：拉得近但甩得快，照樣有力氣可以偷 */
+  private get pulls(): Pair {
+    const w = omegas(this.sim.p)[0];
+    return this.from.map((x, i) => Math.hypot(x, this.sim.v[i] / w)) as Pair;
+  }
+
   /** 紅線該印在哪：從筆尖往上數一次交棒的距離 */
   private aim() {
     this.marks = this.marks.filter((m) => m.s <= this.s);
     this.left = null;
     const time = this.handover;
-    const [a, b] = this.from.map(Math.abs).sort((x, y) => x - y);
+    const [a, b] = this.pulls.sort((x, y) => x - y);
     const wants = this.act === 'bet' ? a < ONE && b >= ENOUGH : this.act === 'find';
     if (this.free || !wants || !Number.isFinite(time)) return;
     this.left = time;
@@ -155,7 +165,7 @@ export class Bench {
     this.on.release?.();
     if (this.free || this.left !== null) return;
     if (!this.kc) this.on.noLine?.('untied');
-    else if (this.act === 'bet') this.on.noLine?.(Math.min(...this.from.map(Math.abs)) < ONE ? 'near' : 'both');
+    else if (this.act === 'bet') this.on.noLine?.(Math.min(...this.pulls) < ONE ? 'near' : 'both');
   }
 
   private run() {
@@ -167,22 +177,23 @@ export class Bench {
     this.low = this.high = this.sim.share;
   }
 
-  /** 手指抓住一顆：它就停在手指底下。找的時候另一顆自己收回去等你擺，其他時候另一顆繼續晃 */
+  /**
+   * 手指抓住一顆：它就停在手指底下。
+   * 押和找，不管機器演到哪裡，伸手就是重來一次：另一顆收回去，紅線重新印。亂拉那題要看它亂，另一顆繼續晃。
+   */
   grab(i: 0 | 1) {
-    if (this.act === 'find' && this.running) this.clamp();
-    if (this.running) {
-      // 手伸進來就不是原來那一次了，紅線不能再算數
-      this.free = true;
-      this.left = null;
-      this.marks = this.marks.filter((m) => m.s <= this.s);
-    } else {
-      this.armed = this.free = false;
-      this.wait = 0;
-      this.hold(i, this.sim.x[i]);
-      this.aim();
-    }
+    // 押的那題只拉一顆：拉哪顆都行，另一顆回中間等
+    if (this.act === 'bet') {
+      if (this.running || this.from[1 - i]) this.clamp(i ? [0, this.sim.x[1]] : [this.sim.x[0], 0]);
+    } else if (this.act === 'find' && this.running) this.clamp();
+    this.free = false;
     this.sim.held[i] = true;
     this.sim.v[i] = 0;
+    if (this.running) return;
+    this.armed = false;
+    this.wait = 0;
+    this.hold(i, this.sim.x[i]);
+    this.aim();
   }
 
   drag(i: 0 | 1, x: number) {
@@ -206,8 +217,10 @@ export class Bench {
     this.sim.v[i] = Math.max(-most, Math.min(most, speed));
     if (this.running) {
       this.sim.held[i] = false;
-      this.low = this.high = this.sim.share;
-    } else this.release();
+      return;
+    }
+    this.aim();
+    this.release();
   }
 
   private write() {

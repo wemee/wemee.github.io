@@ -16,6 +16,12 @@ export function betWords(pick: Pick | null, share: number): string {
   return (pick === 'blue') === share > 0.5 ? `猜對了，而且是全部：${all}` : `早就不是它了。${all}`;
 }
 
+/** 紅線第二次走到筆尖：剛剛偷走的又還回來了。沒還乾淨就不說 */
+export function backWords(share: number): string {
+  if (Math.max(share, 1 - share) < 0.9) return '';
+  return `現在又全部還給${share > 0.5 ? '藍的' : '紅的'}了。沒人攔，就一直偷來偷去。`;
+}
+
 /** 沒撐住。from 是兩顆各拉了多遠，moved 是傳出去幾成 */
 export function lostWords(moved: number, early: boolean, from: Pair): string {
   const [less, more] = from.map(Math.abs).sort((a, b) => a - b);

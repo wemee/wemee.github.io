@@ -81,7 +81,10 @@ const place = (st: Stage, bench: Bench, x: Pair) => {
     pens: pens.map((v, i) => st.pivot[i] + v * st.reach),
   };
 };
-/** 手指碰到哪一顆：球本身，或那根桿子的下半截（球晃得快，桿子比較好抓） */
+/**
+ * 手指碰到哪一顆：球本身，或那根桿子的下半截。
+ * 晃著的時候球一秒跑五格，看到了再按下去它已經走了，所以按在它來回掃過的範圍裡都算抓到。
+ */
 export function touching(st: Stage, bench: Bench, p: { x: number; y: number }): 0 | 1 | null {
   const reach = Math.max(34, st.bob * 1.35);
   const far = place(st, bench, bench.sim.x).bobs.map((b, i) => {
@@ -90,7 +93,10 @@ export function touching(st: Stage, bench: Bench, p: { x: number; y: number }): 
     return Math.hypot(ax + (b.x - ax) * t - p.x, ay + (b.y - ay) * t - p.y);
   });
   const i = far[0] < far[1] ? 0 : 1;
-  return far[i] < reach ? i : null;
+  if (far[i] < reach) return i;
+  if (!bench.running || p.y < st.top + st.rod * 0.6 || p.y > st.top + st.rod + reach) return null;
+  const swept = st.pivot.findIndex((x) => Math.abs(p.x - x) < st.reach + st.bob);
+  return swept < 0 ? null : (swept as 0 | 1);
 }
 
 const mix = (a: string, b: string, t: number) => {

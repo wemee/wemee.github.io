@@ -7,7 +7,7 @@ import { reducedMotion } from '@/lib/kit/juice';
 import { createLoop } from '@/lib/kit/loop';
 import { sound } from '@/lib/kit/sound';
 import { bringIntoView } from './in-view';
-import { allSheets, BEST, chances, Exam, grade, mean, toS, type Angles, type Round, type Say, type Sheet } from './bell';
+import { allSheets, BEST, chances, Exam, grade, mean, SHEET_LIMIT, toS, type Angles, type Round, type Say, type Sheet } from './bell';
 import { BELL_AT, blankWords, pct, photonWords } from './bell.words';
 
 const SIDES = ['a', 'b'] as const;
@@ -55,30 +55,32 @@ export function mountBell(hall: HTMLElement) {
   const angles: Angles = { a: [...BEST.a], b: [...BEST.b] };
   let mode: Mode = 'sheet';
   let exam: Exam | null = null;
-  /** 沒人來的時候兩邊自己亂猜 */
-  let idle = true;
   let tries = 0;
   let photonTries = 0;
   let photonRang = false;
   let broken = -1;
   let rang = false;
 
-  /** 十六種全試正在跑 */
-  let busy = false;
-  /** 試到一半被打斷，要還給人家的那張小抄 */
-  let restore: Sheet | null = null;
-  /** 換邊、重來的時候加一，還沒響的計時器就知道自己過期了 */
-  let turnNo = 0;
-  const later = (ms: number, run: () => void) => {
-    const mine = turnNo;
-    setTimeout(() => mine === turnNo && run(), ms);
-  };
+  /**
+   * 台上正在演哪一齣：沒人來時自己亂猜、考一場、十六種全試。一次只有一齣，
+   * 換下一齣一律走 change()，哪些鍵鎖著也只在那裡決定。
+   */
+  let playing: 'guess' | 'exam' | 'all' | null = null;
+  /** 十六種全試借用了便條紙，這是要還給人家的那一張 */
+  let mine: Sheet | null = null;
+  /** 看過十六種全試了 */
+  let seen = false;
+  /** 過幾秒要做的事。跟砝碼同一個鐘：離開畫面一起停，換下一齣就一起作廢 */
+  let due: { left: number; run(): void }[] = [];
+  const later = (left: number, run: () => void) => void due.push({ left, run });
 
   /* ---------------- 小零件 ---------------- */
 
   const say = (text: string) => {
     told.textContent = text;
     if (!reducedMotion()) told.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(-3px 0 -2px 0)' }], { duration: 380, easing: 'steps(8)' });
+    // 話長了，紙會變長：正在看機器的人跟著捲，捲下去讀銘牌的不要拉回來
+    if (hall.getBoundingClientRect().top >= 0) bringIntoView(hall, told);
   };
   const nixie = (rate: number | null) => {
     const text = rate === null ? '···' : (rate * 100).toFixed(1).replace('.', '').padStart(3, ' ').slice(-3);
@@ -130,7 +132,7 @@ export function mountBell(hall: HTMLElement) {
     sound.noise({ id: 'dong5', release: 0.05, gain: 0.3, filter: { freq: 5200 } });
     if (reducedMotion()) return;
     // 兩邊的燈一起亂閃
-    for (let i = 0; i <= 9; i++) later(i * 105, () => (stage === 'none' ? [0, 1].forEach((side) => lampOn(side, i === 9 ? null : (i + side) % 2)) : 0));
+    for (let i = 0; i <= 9; i++) later(i * 0.105, () => [0, 1].forEach((side) => lampOn(side, i === 9 ? null : (i + side) % 2)));
     bell.querySelector('svg')!.animate(
       [0, -13, 10, -7, 4.5, -2, 0].map((deg) => ({ transform: `rotate(${deg}deg)` })),
       { duration: 1500, easing: 'ease-out' },
@@ -143,7 +145,7 @@ export function mountBell(hall: HTMLElement) {
   const launch = (rate: number, quick: boolean, after?: () => void) => {
     const peak = Math.min(1, rate / BELL_AT);
     shoot = { peak, rate, t: 0, up: quick ? 0.1 : 0.34 + 0.34 * peak, hit: false, quick, after };
-    if (quick || idle) return;
+    if (quick || playing === 'guess') return;
     sound.thud({ freq: 110, gain: 0.8, release: 0.2 });
     sound.sweep(180, 180 + 900 * peak, shoot.up, { type: 'triangle', gain: 0.13, delay: 0.02 });
   };
@@ -154,7 +156,7 @@ export function mountBell(hall: HTMLElement) {
         height -= fall * dt;
         if (height <= 0) {
           height = 0;
-          if (fall > 0.9 && !idle) sound.thud({ id: 'land', freq: 80, gain: Math.min(0.4, fall * 0.12), release: 0.12 });
+          if (fall > 0.9 && playing !== 'guess') sound.thud({ id: 'land', freq: 80, gain: Math.min(0.4, fall * 0.12), release: 0.12 });
           // 落地彈一下
           fall = fall > 1.6 ? -fall * 0.24 : 0;
           if (fall < 0) height = 0.001;
@@ -173,7 +175,7 @@ export function mountBell(hall: HTMLElement) {
       s.hit = true;
       if (rings) { ring(); rang = true; }
       else if (s.quick) sound.pluck(s.rate > 0.5 ? 'B4' : 'E3', { id: `all${s.rate}`, gap: 0, gain: 0.32, release: 0.5 });
-      else if (!idle) sound.click({ freq: 640, gain: 0.3 });
+      else if (playing !== 'guess') sound.click({ freq: 640, gain: 0.3 });
       if (!s.quick) plant(s.rate);
     }
     if (s.t > s.up + (s.quick ? 0.05 : rings ? 0.1 : 0.16)) {
@@ -191,17 +193,41 @@ export function mountBell(hall: HTMLElement) {
   let card: Round | null = null;
   let part = 0;
   let stage: 'exam' | 'hush' | 'none' = 'none';
+  let swing: Animation | undefined;
+
+  /** 不管台上演到哪裡，全部收乾淨，再換下一齣 */
+  const change = (next: typeof playing) => {
+    delete hall.dataset.idle;
+    due = [];
+    swing?.cancel();
+    stage = 'none';
+    shoot = exam = card = null;
+    if (mine) write(mine);
+    mine = null;
+    quiet();
+    showRates(null);
+    nixie(null);
+    plant(null);
+    lock(next);
+  };
+  const lock = (next: typeof playing) => {
+    playing = next;
+    const busy = next === 'exam' || next === 'all';
+    go.disabled = best.disabled = busy;
+    // 考到一半按「十六種全試」是可以的：那一場不算，直接換它上場
+    everything.disabled = next === 'all';
+    booths.forEach(({ cells }) => cells.forEach((cell) => (cell.disabled = busy)));
+    hall.toggleAttribute('data-busy', busy);
+  };
 
   const start = (each = 100, showSlow = false) => {
-    // 記下這一場帶的是什麼：砝碼還在飛的時候就去改小抄、轉圓盤的，評語要講剛考完的那一張
-    exam = new Exam(mode === 'photon' ? { kind: 'photon', angles: { a: [...angles.a], b: [...angles.b] } } : { kind: 'sheet', sheet: { a: [...sheet.a], b: [...sheet.b] } }, rng, each);
+    exam = new Exam(mode === 'photon' ? { kind: 'photon', angles: { a: [...angles.a], b: [...angles.b] } } : { kind: 'sheet', sheet: copy(sheet) }, rng, each);
     slow = showSlow;
     card = null;
     part = 0;
     stage = 'exam';
     nixie(null);
     showRates(null);
-    if (!idle) plant(null);
   };
   const show = (r: Round) => {
     lampOn(0, r.a); lampOn(1, r.b);
@@ -210,11 +236,14 @@ export function mountBell(hall: HTMLElement) {
     tick(r);
   };
   const tick = (r: Round) => {
-    if (idle) return;
+    if (playing === 'guess') return;
     sound.click({ id: 'say', gap: 42, freq: r.win ? 1700 : 620, gain: 0.13, pan: exam!.done % 2 ? -0.6 : 0.6 });
   };
 
   const update = (dt: number) => {
+    const now = due.filter((d) => (d.left -= dt) <= 0);
+    due = due.filter((d) => d.left > 0);
+    now.forEach((d) => d.run());
     fly(dt);
     if (stage === 'hush') {
       wait -= dt;
@@ -260,7 +289,7 @@ export function mountBell(hall: HTMLElement) {
     stage = 'hush';
     wait = 0.42;
     if (reducedMotion()) return;
-    mallet.animate(
+    swing = mallet.animate(
       [{ transform: 'rotate(0deg)' }, { transform: 'rotate(74deg)', offset: 0.66, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'rotate(0deg)', offset: 0.86 }, { transform: 'rotate(5deg)', offset: 0.93 }, { transform: 'rotate(0deg)' }],
       { duration: 480, delay: Math.max(0, wait * 1000 - 413) },
     );
@@ -269,13 +298,16 @@ export function mountBell(hall: HTMLElement) {
     stage = 'none';
     const e = exam!;
     launch(e.rate, false, () => {
-      if (idle) return later(1500, attract);
+      if (playing === 'guess') return later(1.5, attract);
+      lock(null);
       verdict(e);
-      go.disabled = false;
     });
   };
 
-  const attract = () => start(10);
+  const attract = () => {
+    lock('guess');
+    start(10);
+  };
 
   /* ---------------- 說話 ---------------- */
 
@@ -297,48 +329,42 @@ export function mountBell(hall: HTMLElement) {
       broken = -1;
       return say('兩成五，錯三題。把其中一邊的圈叉全部對調，就會變成七成五。');
     }
-    const line = broken < 0 ? `七成五，差一口氣。「${QUESTION[wrong]}」那題整題全錯，補補看？`
+    const line = broken < 0 ? `七成五，差一口氣。「${QUESTION[wrong]}」那題整題全錯${seen ? '。' : '，補補看？'}`
       : broken === wrong ? `又是七成五，「${QUESTION[wrong]}」還是全錯。`
         : `「${QUESTION[broken]}」補好了，換「${QUESTION[wrong]}」整題全錯。又是七成五。`;
     broken = wrong;
-    say(tries >= 3 ? `${line}不信的話，十六種全試給你看。` : line);
-    everything.lit = tries >= 3;
+    say(line + (seen ? '小抄就到這裡了，換一對光子。' : tries >= 3 ? '不信的話，十六種全試給你看。' : ''));
+    everything.lit = tries >= 3 && !seen;
   };
 
   /* ---------------- 十六種全試 ---------------- */
 
+  const copy = ({ a, b }: Sheet): Sheet => ({ a: [...a], b: [...b] });
   const runAll = () => {
-    wake();
+    change('all');
     bringIntoView(hall, told);
-    busy = true;
-    const mine: Sheet = { a: [...sheet.a], b: [...sheet.b] };
+    mine = copy(sheet);
+    everything.lit = false;
+    say('你那張先收好。十六種寫法，一張一張敲。');
     const pips = all('[data-pips]');
     pips.forEach((p) => p.replaceChildren());
-    go.disabled = everything.disabled = true;
-    everything.lit = false;
-    plant(null);
-    showRates(null);
     const list = allSheets();
     const one = (n: number) => {
       if (n === list.length) {
-        write(mine);
-        busy = false;
+        change(null);
+        seen = true;
         $('keys').dataset.hint = '';
-        showRates(null);
-        quiet();
-        nixie(0.75);
-        go.disabled = everything.disabled = false;
+        nixie(SHEET_LIMIT);
         say('八張七成五、八張兩成五，沒有第三種，鈴一次都沒響。每個圈叉都被兩題共用，補了這題就破那題。要敲到鈴，得把小抄收走。');
         return;
       }
       write(list[n]);
-      restore = mine;
       const e = new Exam({ kind: 'sheet', sheet: list[n] }, rng, 1).finish();
       showRates(e);
       nixie(e.rate);
       launch(e.rate, true, () => {
         pips.find((p) => p.dataset.pips === String(e.rate * 100))!.append(document.createElement('i'));
-        later(130, () => one(n + 1));
+        later(0.13, () => one(n + 1));
       });
     };
     one(0);
@@ -355,57 +381,33 @@ export function mountBell(hall: HTMLElement) {
       el.setAttribute('aria-label', `${NAMES[side]}看到${LAMPS[lamp]}燈時：${v === null ? '還沒寫' : v ? '叉' : '圈'}`);
     }));
   };
-  /** 有人來了：停掉自己亂猜的那一場 */
-  const wake = () => {
-    if (!idle) return;
-    idle = false;
-    delete hall.dataset.idle;
-    turnNo++;
-    stage = 'none';
-    shoot = null;
-    exam = null;
-    quiet();
-    showRates(null);
-    nixie(null);
-    plant(null);
-  };
-
   booths.forEach(({ side, cells }) => cells.forEach((cell, lamp) => cell.addEventListener('click', () => {
-    wake();
-    if (stage !== 'none' || busy) return;
+    if ('idle' in hall.dataset) change(null);
     const now = sheet[side][lamp];
     write({ ...sheet, [side]: sheet[side].map((v, i) => (i === lamp ? (now === null ? 0 : 1 - now) : v)) as [Say | null, Say | null] });
     sound.noise({ id: 'pencil', release: 0.13, gain: 0.16, filter: { type: 'bandpass', freq: 2600 + (now ? 500 : 0), q: 1.4 } });
   })));
 
   const go = button('bl-go', () => {
-    wake();
+    change('exam');
     bringIntoView(hall, told);
-    go.disabled = true;
+    say('四種題目，各一百題。');
     start(100, mode === 'photon' ? photonTries === 0 : tries === 0);
   });
   const everything = button('bl-all', runAll);
-  button('bl-best', () => {
+  const best = button('bl-best', () => {
     turn({ a: [...BEST.a], b: [...BEST.b] });
   });
   const swap = toggle('bl-mode', (on) => {
-    wake();
-    turnNo++;
-    if (busy && restore) write(restore);
-    busy = false;
+    change(null);
     delete $('keys').dataset.hint;
-    stage = 'none';
-    shoot = null;
-    go.disabled = everything.disabled = false;
     mode = on ? 'photon' : 'sheet';
     hall.dataset.mode = mode;
-    quiet();
-    showRates(null);
-    nixie(null);
-    plant(null);
     sound.noise({ release: 0.35, gain: 0.22, filter: { type: 'bandpass', freq: on ? 900 : 2200, to: on ? 3000 : 700, q: 0.8 } });
     bringIntoView(hall, told);
-    say(on ? '兩邊什麼都沒寫。底下那盒會丟出一對光子，一邊一顆。再考一次。' : '小抄發回去了，上面是你剛剛寫的。');
+    say(on ? '兩邊什麼都沒寫。底下那盒會丟出一對光子，一邊一顆。再考一次。'
+      : [...sheet.a, ...sheet.b].every((v) => v === null) ? '小抄發回去了，還是空的。點一下問號，幫他們寫。'
+        : '小抄發回去了，上面是你剛剛寫的。');
   });
 
   const calc = () => ($('calc').textContent = pct(mean(chances(angles))));
@@ -426,6 +428,8 @@ export function mountBell(hall: HTMLElement) {
     let raw = 0;
     let angle = 0;
     const set = (deg: number) => {
+      // 一根手指還抓著圓盤、另一根按了開考：考試中不能動，評語講的才是眼前這幾個角度
+      if (playing) return;
       const snapped = wrap(Math.round(deg / STEP) * STEP);
       if (snapped === angles[side][lamp]) return;
       sound.click({ id: 'disc', gap: 18, freq: 2100 + Math.abs(snapped) * 6, gain: 0.08 });
@@ -434,7 +438,6 @@ export function mountBell(hall: HTMLElement) {
     const at = (p: { x: number; y: number }) => (Math.atan2(p.y - disc.offsetHeight / 2, p.x - disc.offsetWidth / 2) * 180) / Math.PI;
     onDrag(disc, {
       start(p) {
-        if (stage !== 'none') return false;
         raw = angles[side][lamp];
         angle = at(p);
       },
@@ -447,7 +450,7 @@ export function mountBell(hall: HTMLElement) {
     });
     disc.addEventListener('keydown', (event) => {
       const by = { ArrowUp: STEP, ArrowRight: STEP, ArrowDown: -STEP, ArrowLeft: -STEP, PageUp: 22.5, PageDown: -22.5 }[event.key];
-      if (!by || stage !== 'none') return;
+      if (!by) return;
       event.preventDefault();
       set(angles[side][lamp] + by);
     });
@@ -459,5 +462,5 @@ export function mountBell(hall: HTMLElement) {
   const loop = createLoop({ element: hall, update });
   loop.start();
   if (!reducedMotion()) attract();
-  debug({ loop, sheet, angles, write, turn, swap, go: go.el, state: () => ({ mode, stage, tries, photonTries, rang, rate: exam?.rate, idle }) });
+  debug({ loop, sheet, angles, write, turn, swap, go: go.el, state: () => ({ mode, playing, stage, tries, photonTries, rang, rate: exam?.rate, rates: exam?.rates }) });
 }
