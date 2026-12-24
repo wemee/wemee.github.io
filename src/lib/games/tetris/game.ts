@@ -553,7 +553,8 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     }
     lastCount = open ? wait : 99;
     wasOpen = open;
-    if (fullFor <= 0) band.mood(open ? 'hush' : 'plain', wait < 0 ? 0 : 1 - wait / 6);
+    // 等長條的緊張是給人的。機器五秒就消一次，跟著它停停走走，曲子永遠聽不到後面
+    if (fullFor <= 0) band.mood(open && !auto ? 'hush' : 'plain', wait < 0 ? 0 : 1 - wait / 6);
   }
 
   function updateNote(dt: number) {

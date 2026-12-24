@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { judge, measure, think, TetrisAgent, toBits, towards, WEIGHTS } from '@/lib/ai/agents/TetrisAgent';
 import { CELLS, fallSeconds, GARBAGE, HIDDEN, kindOf, LIMITS, linksOf, TetrisCore, TETROMINO_TYPES, TYPE_INDEX, type TetrisAction, type TetrominoType } from '../TetrisCore';
-import { BAR, HARMONY, MELODY } from './band';
+import { BAR, createBand, HARMONY, MELODY, PHRASE } from './band';
+import { sound } from '@/lib/kit/sound';
 import { ARR, DAS, Handling, Thumb, type TouchHost } from './handling';
 import { DIFFICULTY, OPENING_ROWS, Pilot, TetrisMatch, type Difficulty, type Skill } from './match';
 import { legacyBest, legacyMuted, records, soloBest } from './records';
@@ -704,6 +705,64 @@ describe('曲子與字', () => {
     // E B C D C B A A C E D C B
     const korobeiniki = steps([16, 11, 12, 14, 12, 11, 9, 9, 12, 16, 14, 12, 11]);
     for (let i = 0; i <= ours.length - 6; i++) expect(ours.slice(i, i + 6)).not.toEqual(korobeiniki.slice(0, 6));
+  });
+});
+
+describe('音樂跟著溝走', () => {
+  /** 一格一格推著樂團走，回傳每一格的旋律音（沒有就是空字串） */
+  const listen = () => {
+    let play = (_: number, __: number) => {};
+    vi.spyOn(sound, 'sequence').mockImplementation((o) => {
+      play = o.play;
+      return { bpm: 104, playing: true, start() {}, stop() {} };
+    });
+    let note = '';
+    // 旋律是右邊 0.12 的那一把
+    vi.spyOn(sound, 'tone').mockImplementation((o) => {
+      if (o.pan === 0.12) note = String(o.freq);
+      return { stop() {}, glide() {}, volume() {} };
+    });
+    const band = createBand();
+    let raw = 0;
+    const steps = (n: number) => Array.from({ length: n }, () => ((note = ''), play(raw++, 0), note));
+    return { band, steps };
+  };
+  const song = MELODY.flatMap((bar) => Array.from({ length: BAR }, (_, s) => bar.find(([at]) => at === s)?.[1] ?? ''));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('一直放就是整首走完再繞回來', () => {
+    const { steps } = listen();
+    expect(steps(song.length * 2)).toEqual([...song, ...song]);
+  });
+
+  it('沒有等過長條就消四行：只加高八度，旋律不中斷', () => {
+    const { band, steps } = listen();
+    const heard = steps(37);
+    band.mood('full');
+    heard.push(...steps(50));
+    band.mood('plain');
+    heard.push(...steps(50));
+    expect(heard).toEqual(song.slice(0, 137));
+  });
+
+  it('對戰一開局溝就是好的：第一根長條插下去，聽到的是第一句', () => {
+    const { band, steps } = listen();
+    steps(2);
+    band.mood('hush');
+    steps(41);
+    band.mood('full');
+    expect(steps(PHRASE)).toEqual(song.slice(0, PHRASE));
+  });
+
+  it('等完長條，旋律從下一句的開頭接，不會每次都倒回第一小節', () => {
+    const { band, steps } = listen();
+    steps(PHRASE + 20);
+    for (const [phrase, next] of [[2, 'full'], [3, 'plain'], [0, 'plain'], [1, 'full']] as const) {
+      band.mood('hush', 0.5);
+      expect(steps(23).join('')).toBe('');
+      band.mood(next);
+      expect(steps(30)).toEqual(song.slice(phrase * PHRASE, phrase * PHRASE + 30));
+    }
   });
 });
 
