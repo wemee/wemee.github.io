@@ -4,6 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { cut, facets, height, type Facet } from '@/lib/lab/pytorch/facets';
+import { giveBack } from '@/lib/lab/pytorch/handoff';
 import { Mlp } from '@/lib/lab/pytorch/mlp';
 import { MOONS, MOON_Y } from '@/lib/lab/pytorch/moons';
 
@@ -14,6 +15,11 @@ const RECT = [X[0], Y[0], X[1], Y[0], X[1], Y[1], X[0], Y[1]];
 const MID = [(X[0] + X[1]) / 2, (Y[0] + Y[1]) / 2] as const;
 const EPOCHS = 200;
 const LR = 0.05;
+/**
+ * 用哪一組初始值。0 是 notebook 那組；只有 2 個神經元時，那組剛好整層的 ReLU 都是 0、學不回來，只對 50%。
+ * 換 12 組有 9 組在 84.7～87.3%，所以改用有學起來的 1（pytorch.test.ts 有數）。
+ */
+export const seedOf = (n: number) => (n === 2 ? 1 : 0);
 
 export const far = (turn: number) => [Math.sin(turn), Math.cos(turn)] as const;
 
@@ -35,7 +41,11 @@ const LAND = INK.white;
 const SEA = INK.cyan;
 const LIGHT = [-0.52, 0.3, 0.8];
 
-export function draw(ctx: Ctx, w: number, h: number, { sheet, dots, turn, rise, accuracy, params }: View) {
+/** 桌機的數字排在左邊這一欄、手機的排在上面這一列，紙只在剩下的地方轉，任何角度都不會壓到字 */
+export const ROOM = { left: 184, top: 52 };
+
+/** 紙從這個角度看有多大、放在哪裡 */
+export function place(w: number, h: number, { sheet, turn, rise }: Pick<View, 'sheet' | 'turn' | 'rise'>) {
   const wide = w >= 600;
   const TILT = wide ? 0.55 : 0.75; // 手機的畫面比較高，多俯視一點
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
@@ -56,15 +66,23 @@ export function draw(ctx: Ctx, w: number, h: number, { sheet, dots, turn, rise, 
       [x0, x1, y0, y1] = [Math.min(x0, a), Math.max(x1, a), Math.min(y0, b), Math.max(y1, b)];
     }
   }
-  const head = wide ? 8 : 58; // 手機上面那一列給數字
-  const s = Math.min((w - 12) / (x1 - x0), (h - head - 10) / (y1 - y0), w / (wide ? 5.8 : 4.4));
-  const ox = w / 2 - ((x0 + x1) / 2) * s;
-  const oy = head + (h - head) / 2 - ((y0 + y1) / 2) * s;
+  const [left, head] = wide ? [ROOM.left, 0] : [0, ROOM.top];
+  const [W, H] = [w - left, h - head];
+  const s = Math.min((W - 12) / (x1 - x0), (H - 12) / (y1 - y0), W / 4.4);
+  const ox = left + W / 2 - ((x0 + x1) / 2) * s;
+  const oy = head + H / 2 - ((y0 + y1) / 2) * s;
   const put = (x: number, y: number, z: number) => {
     const [a, b] = spot(x, y, z);
     return [ox + a * s, oy + b * s] as const;
   };
+  return { put, lift, box: { left: ox + x0 * s, right: ox + x1 * s, top: oy + y0 * s, bottom: oy + y1 * s } };
+}
 
+export function draw(ctx: Ctx, w: number, h: number, view: View) {
+  const { sheet, dots, turn, accuracy, params } = view;
+  const wide = w >= 600;
+  const { put, lift } = place(w, h, view);
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const lx = LIGHT[0] * cos + LIGHT[1] * sin;
   const ly = -LIGHT[0] * sin + LIGHT[1] * cos;
   ctx.lineJoin = 'round';
@@ -108,20 +126,22 @@ export function draw(ctx: Ctx, w: number, h: number, { sheet, dots, turn, rise, 
   }
 
   const plain = sheet.length === 1;
-  const big = wide ? 27 : 21;
+  const big = wide ? 34 : 21;
   const small = wide ? 14 : 12;
-  const tag = (x: number, align: CanvasTextAlign, value: string, label: string) => {
+  const tag = (x: number, y: number, align: CanvasTextAlign, value: string, label: string) => {
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.font = `700 ${big}px ${SANS}`;
     ctx.fillStyle = INK.white;
-    ctx.fillText(value, x, big);
+    ctx.fillText(value, x, y + big);
     ctx.font = `${small}px ${SANS}`;
     ctx.fillStyle = INK.dim;
-    ctx.fillText(label, x, big + small + 8);
+    ctx.fillText(label, x, y + big + small + 8);
   };
-  tag(0, 'left', `${(accuracy * 100).toFixed(1)}%`, '分對的點');
-  tag(w, 'right', plain ? '1 塊' : `${sheet.length} 塊`, plain ? `${params.toLocaleString()} 個參數，攤平了` : `${params.toLocaleString()} 個參數摺出來的`);
+  tag(0, 0, 'left', `${(accuracy * 100).toFixed(1)}%`, '分對的點');
+  const how = `${params.toLocaleString()} 個參數${plain ? '，攤平了' : '摺出來的'}`;
+  if (wide) tag(0, 84, 'left', `${sheet.length} 塊`, how);
+  else tag(w, 0, 'right', `${sheet.length} 塊`, how);
 }
 
 export default defineCell({
@@ -151,7 +171,8 @@ export default defineCell({
   leaves: '它為什麼剛好摺在對的地方？是誰教它的？',
 
   run(out) {
-    let net = new Mlp([2, 16, 16, 2], 0);
+    giveBack(out, { r1: true, r2: true });
+    let net = new Mlp([2, 16, 16, 2], seedOf(16));
     let epoch = 0;
     let turn = 0.38;
     let rise = out.reduced ? 1 : 0.2;
@@ -205,12 +226,12 @@ export default defineCell({
       stage.label = `${pieces} 塊平面拼成的紙，分對 ${score} 的點`;
       if (!r1 && !r2) out.say(`${net.params.toLocaleString()} 個參數攤平成一塊斜板，邊界只剩直線，停在 ${score}。`);
       else if (!r1 || !r2) out.say(`還有一層 ReLU，紙就還有摺痕：${pieces} 塊，${score}。再點掉一個。`);
-      else if (n <= 4) out.say(`${n} 個神經元摺不了幾下，只有 ${pieces} 塊，${score}。`);
+      else if (n <= 4) out.say(`${n} 個神經元摺不了幾下，只有 ${pieces} 塊，分對 ${score}。`);
       else out.say(`摺成 ${pieces} 塊，每一塊都還是平的，接起來就彎過去了。`);
     };
 
     return ({ n, r1, r2 }, changed) => {
-      net = new Mlp([2, n, n, 2], 0, [r1, r2]);
+      net = new Mlp([2, n, n, 2], seedOf(n), [r1, r2]);
       epoch = 0;
       clock = 0;
       rise = out.reduced ? 1 : 0.25;

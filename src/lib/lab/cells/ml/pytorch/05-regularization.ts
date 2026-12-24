@@ -61,6 +61,20 @@ export function result(exam: Exam, p: number, wd: number, epochs: number): Resul
   return { says, fooled, right, train: exam.score[run * 2] / 1000, test: exam.score[run * 2 + 1] / 1000 };
 }
 
+/** 結論。只看現在的設定，不看剛剛動了哪一個：提示往哪邊拖，照做就一定會少背（pytorch.test.ts 每一種設定都試過） */
+export function verdict(now: Result, { p, wd, epochs }: { p: number; wd: number; epochs: number }): string {
+  const test = `${(now.test * 100).toFixed(0)} 分`;
+  if (now.fooled === LIES) return `你教錯的 100 張，它一張不漏全背了。沒看過的題只考 ${test}。`;
+  if (now.fooled >= 50) {
+    if (wd && !p) return `加了 weight decay，還是背了 ${now.fooled} 張。\`dropout\` 往右拖更有用。`;
+    return `練 ${epochs} 輪，背了 ${now.fooled} 張錯的。\`dropout\` 往右、\`epochs\` 往左都會少背。`;
+  }
+  if (now.test < 0.45) return `才練 ${epochs} 輪，它自己都還不會認字，沒看過的題只考 ${test}。`;
+  if (now.right >= 60 && epochs < 20) return `才練 ${epochs} 輪，還來不及背。你教錯的，它有 ${now.right} 張自己看對。`;
+  if (now.right >= 60) return `練 ${epochs} 輪也背不起來，反而有 ${now.right} 張說出真答案。`;
+  return `背下 ${now.fooled} 張，${now.right} 張說出真答案，沒看過的題考 ${test}。`;
+}
+
 export interface View {
   exam: Exam;
   /** 一張大圖，十欄十列，每格 28px，白字透明底 */
@@ -230,7 +244,7 @@ export default defineCell({
       view.hover = c >= 0 && c < cols && r >= 0 && r < rows ? r * cols + c : null;
     });
 
-    return async ({ p, wd, epochs }, changed) => {
+    return async ({ p, wd, epochs }) => {
       const exam = await ready;
       if (!exam) return;
       const now = result(exam, p, wd, epochs);
@@ -245,12 +259,7 @@ export default defineCell({
       if (loud && was !== now.fooled) sound.pluck(660 * 2 ** (-now.fooled / 50), { gain: 0.16, id: 'fooled', gap: 60 });
       loud = !out.thumb;
       stage.label = `100 張教錯的圖，背下錯答案 ${now.fooled} 張，說出真答案 ${now.right} 張`;
-      const test = `${(now.test * 100).toFixed(0)} 分`;
-      if (now.fooled === 100) out.say(`你教錯的 100 張，它一張不漏全背了。沒看過的題只考 ${test}。`);
-      else if (now.right >= 60 && epochs < 20) out.say(`才練 ${epochs} 輪，還來不及背。你教錯的，它有 ${now.right} 張自己看對。`);
-      else if (now.right >= 60) out.say(`練 ${epochs} 輪也背不起來，反而有 ${now.right} 張說出真答案。`);
-      else if (now.fooled >= 50) out.say(`還是背了 ${now.fooled} 張錯的。${changed.includes('wd') ? 'weight decay 拉不住它。' : '再往右拖。'}`);
-      else out.say(`只背下 ${now.fooled} 張，${now.right} 張說出真答案，沒看過的題考 ${test}。`);
+      out.say(verdict(now, { p, wd, epochs }));
     };
   },
 });

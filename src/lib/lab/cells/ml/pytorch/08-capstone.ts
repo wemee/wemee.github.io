@@ -1,9 +1,10 @@
-import { damp, sound } from '@/lib/kit';
+import { clamp, damp, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
+import { attract, countRun, touched } from '@/lib/lab/pytorch/handoff';
 import { cnn, unpack, type Tensor } from '@/lib/lab/pytorch/nets';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
@@ -163,6 +164,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
 /** 一開始拿哪一件：一件套頭衫 */
 const FIRST = 8;
+/** 示範剪左邊那隻袖子，從肩膀到袖口（第幾格）。只剪這一隻它不會改口，另一隻留給你 */
+export const SLEEVE = (t: number) => [3.4 - 0.9 * t, 9.5 + 18 * t] as const;
+const CUT = 1.6;
+const HOLD = 2;
 
 export default defineCell({
   ask: '剪掉袖子，它會改口嗎？',
@@ -181,7 +186,7 @@ export default defineCell({
     i: num(FIRST, { min: 0, max: CLOTHES - 1, label: '第幾件衣服' }),
   },
   height: 320,
-  demo: [{ set: 'load', to: false, hold: 2600 }],
+  demo: [], // 示範演在圖上，見下面的 attract
   note: '每動一刀，整個網路就在你的瀏覽器裡重算一次。為了好下載，這裡用寬度減半的版本：105,866 個參數，壓成 8 位元後 106 KB，考 2,000 張測試圖對 86%。',
   leaves: '它會看圖了。能不能讓它自己下場玩，邊輸邊學？',
 
@@ -204,15 +209,15 @@ export default defineCell({
     });
     const ready = grab(out, ['pytorch-fashion.bin'], async ([f]) => void (shop = readShop(await f.arrayBuffer())));
 
-    out.loop((dt) => {
-      let still = true;
-      view.bars = view.bars.map((b, i) => {
-        const next = out.reduced ? goal[i] : damp(b, goal[i], 14, dt);
-        if (Math.abs(next - goal[i]) > 0.002) still = false;
-        return next;
-      });
+    /** 長條追著真的值跑，追到了回傳 true */
+    const chase = (dt: number) => {
+      view.bars = view.bars.map((b, i) => (out.reduced ? goal[i] : damp(b, goal[i], 14, dt)));
+      const still = view.bars.every((b, i) => Math.abs(b - goal[i]) <= 0.002);
       if (still) view.bars = goal;
-      if (still && !view.scissors) return false;
+      return still;
+    };
+    out.loop((dt) => {
+      if (chase(dt) && !view.scissors) return false;
     });
 
     const think = () => {
@@ -223,11 +228,17 @@ export default defineCell({
       const name = NAMES[view.top];
       stage.label = `它說這件是${name}，把握 ${p}%`;
       if (!view.touched) view.first = goal;
-      if (!out.values.load) return out.say('同樣的網路，裡面全是亂數，每一類都猜一成。學到的東西全在那個檔案裡。');
+      if (!out.values.load) {
+        return out.say(
+          view.touched
+            ? '裡面全是亂數，怎麼剪都一樣。先把 `load_state_dict` 那行點回來。'
+            : '同樣的網路，裡面全是亂數，每一類都猜一成。學到的東西全在那個檔案裡。',
+        );
+      }
       const known = view.seen.has(view.top);
       view.seen.add(view.top);
       if (view.touched) {
-        if (was !== view.top) {
+        if (was !== view.top && touched(out)) {
           sound.pluck(known ? 392 : 523 * 2 ** (view.seen.size / 12), { gain: 0.2, id: 'change' });
         }
         const before = NAMES[view.first.indexOf(Math.max(...view.first))];
@@ -278,7 +289,28 @@ export default defineCell({
       },
       end: () => {
         view.scissors = null;
+        countRun(out, 'load');
       },
+    });
+    void ready.then(() => {
+      if (!shop) return;
+      let mine: View['scissors'] = null;
+      attract(out, (t, dt) => {
+        // 有人接手的話，剪刀可能已經在他手上了，不要拿走
+        if (view.scissors === mine) view.scissors = null;
+        if (t === null) return;
+        const { cell, top } = layout(stage.width, stage.height);
+        if (t < CUT) {
+          const [x, y] = SLEEVE(clamp(t / CUT, 0, 1));
+          tailor(view.x, x, y, true, cloth);
+          view.touched = true;
+          view.scissors = mine = { x: x * cell, y: y * cell + top, cut: true };
+          think();
+        } else if (t > CUT + HOLD && view.touched) wear(out.values.i);
+        const still = chase(dt);
+        stage.draw();
+        if (t > CUT + HOLD && still) return false;
+      });
     });
     /** 「換一件新的」那幾個字 */
     const again = (x: number, y: number) => {

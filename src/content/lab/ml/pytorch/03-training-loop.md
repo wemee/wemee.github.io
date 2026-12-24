@@ -11,7 +11,7 @@ tags: [pytorch, training, optimizer, loss, backprop]
 related: ["rl/from-scratch/03-dqn"]
 ---
 
-點掉 `optimizer.zero_grad()`，loss 降了幾圈就開始亂衝，最後兩類各猜一半。程式沒有報錯，照樣跑完兩百圈，只是越學越糟。這是寫訓練迴圈最常見、也最難發現的錯。
+點掉 `optimizer.zero_grad()`，loss 降了幾圈就開始亂衝，最後 300 個點全部猜成同一類，所以只對一半。程式沒有報錯，照樣跑完兩百圈，只是越學越糟。這是寫訓練迴圈最常見、也最難發現的錯。
 
 ## 四拍各做什麼
 

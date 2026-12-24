@@ -4,6 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
+import { giveBack } from '@/lib/lab/pytorch/handoff';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
 /** 牆上的照片：CIFAR-10 測試集裡各 48 張馬和船，順序打散 */
@@ -262,6 +263,7 @@ export default defineCell({
   leaves: '模型練好了，可是它還關在 notebook 裡。怎麼把它帶出去？',
 
   run(out) {
+    giveBack(out, { weights: TRAINED });
     let wall: Wall | null = null;
     let photos: ImageBitmap | null = null;
     let loud = false;
@@ -316,7 +318,7 @@ export default defineCell({
       stage.label = `教一匹馬、一艘船，剩下 94 張分對 ${right} 張`;
       if (weights !== TRAINED) out.say(`同樣的網路、同樣兩張示範，權重換成亂數，只分對 ${right} 張。`);
       else if (right === 94) out.say('94 張全對！2,304 種配法裡只有這一種，被你找到了。');
-      else if (changed.includes('weights')) out.say(`練過的回來了，分對 ${right}。它早就會看，你只教了名字。`);
+      else if (changed.length === 1 && changed[0] === 'weights') out.say(`練過的回來了，分對 ${right}。它早就會看，你只教了名字。`);
       else out.say(`這一對分對 ${right} 張。2,304 種配法裡，有一種能全對。`);
     };
   },

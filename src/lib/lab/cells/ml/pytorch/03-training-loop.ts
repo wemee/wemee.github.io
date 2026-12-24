@@ -5,6 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, FORWARD } from '@/lib/lab/pytorch/flow';
 import { GOOD } from '@/lib/lab/pytorch/good';
+import { giveBack, touched } from '@/lib/lab/pytorch/handoff';
 import { Mlp } from '@/lib/lab/pytorch/mlp';
 import { MOONS, MOON_Y } from '@/lib/lab/pytorch/moons';
 
@@ -41,6 +42,18 @@ export function run(beats: Beats) {
   return it;
 }
 
+/** 跑完兩百圈的結論。每一種組合都在 pytorch.test.ts 對過數字 */
+export function verdict({ zero, back, step, lr }: Beats, losses: number[], accuracy: number): string {
+  const [last, worst] = [losses.at(-1)!, Math.max(...losses)];
+  if (!back) return '沒有人倒推，就沒有梯度。轉了兩百圈，一步也沒走。';
+  if (!step) return `梯度算好了，沒有人照著走。loss 兩百圈都是 ${last.toFixed(3)}。`;
+  if (!zero && worst < 1) return `步子才 ${lr}，舊梯度還來不及闖禍，走到 ${last.toFixed(2)}。把 \`lr\` 調大就現形。`;
+  if (!zero) return `舊梯度一圈一圈疊上去，它煞不住車，loss 衝到 ${worst.toFixed(1)}，只對 ${(accuracy * 100).toFixed(0)}%。`;
+  if (lr === 0.05) return `兩百圈，loss 從 ${losses[0].toFixed(2)} 掉到 ${last.toFixed(2)}，分對 ${(accuracy * 100).toFixed(1)}%。`;
+  if (lr < 0.05) return last > 0.1 ? `步子變小，走了兩百圈才到 ${last.toFixed(2)}，還在半路上。` : `步子小一點，走得慢一點，最後也到了 ${last.toFixed(2)}。`;
+  return worst > 1 ? `一步跨 ${lr} 太大，loss 衝到 ${worst.toFixed(1)}，最後停在 ${last.toFixed(2)}。` : `一步跨 ${lr}，中間抖了幾下，還是走到 ${last.toFixed(2)}。`;
+}
+
 /** 第幾圈要轉多久：前幾圈慢到聽得出四拍，後面一路加快 */
 const lap = (epoch: number) => Math.max(0.021, 0.95 * 0.68 ** epoch);
 
@@ -72,11 +85,18 @@ const NAMES = ['清', '算', '推', '走'];
 /** 每一拍的顏色：往前是藍，往回是橘 */
 const COLOR = [INK.cyan, FORWARD, BACKWARD, INK.green];
 
-export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, ghost, net, accuracy, top }: View) {
+/** 鼓墊圍成的圓排在哪。EDGE 是一顆鼓墊敲亮時最外緣離圓心多遠（變大 4、框線一半 1），四顆都要留得下 */
+const GROW = 4;
+export function ring(w: number, h: number) {
   const wide = w >= 600;
   const pad = wide ? 21 : 17;
-  const R = wide ? Math.min(h / 2 - pad - 2, 140) : 66;
-  const [cx, cy] = wide ? [R + pad + 4, h / 2] : [R + pad + 2, R + pad + 2];
+  const edge = pad + GROW + 1;
+  const R = wide ? Math.min(h / 2 - edge, 140) : 66;
+  return { wide, pad, edge, R, cx: R + edge, cy: wide ? h / 2 : R + edge };
+}
+
+export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, ghost, net, accuracy, top }: View) {
+  const { wide, pad, edge, R, cx, cy } = ring(w, h);
   const spot = (t: number) => {
     const a = (t / 4) * Math.PI * 2 - Math.PI / 2;
     return [cx + Math.cos(a) * R, cy + Math.sin(a) * R, a] as const;
@@ -149,7 +169,7 @@ export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, 
   ctx.textBaseline = 'middle';
   NAMES.forEach((name, i) => {
     const [x, y] = spot(i);
-    const r = pad + (on[i] ? glow[i] * 4 : 0);
+    const r = pad + (on[i] ? glow[i] * GROW : 0);
     ctx.beginPath();
     ctx.arc(x, y, r + 3, 0, Math.PI * 2);
     ctx.fillStyle = INK.bg;
@@ -183,8 +203,8 @@ export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, 
   });
 
   // loss 曲線
-  const left = wide ? cx + R + pad + 26 : 0;
-  const above = wide ? 0 : cy + R + pad + 8;
+  const left = wide ? cx + R + edge + 22 : 0;
+  const above = wide ? 0 : cy + R + edge + 5;
   const ax = axes(ctx, {
     box: [left, above, w - left - 10, h - above],
     x: [0, EPOCHS],
@@ -217,7 +237,7 @@ export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, 
       ctx.fillText(label, x, 49);
     });
   } else {
-    const x = cx + R + pad + 22;
+    const x = cx + R + edge + 16;
     facts.forEach(([label, value], i) => {
       const y = cy - R + 10 + i * 46;
       ctx.textAlign = 'left';
@@ -259,6 +279,7 @@ export default defineCell({
   leaves: '點分得開了，那圖片呢？網路眼裡的一張圖長什麼樣子？',
 
   run(out) {
+    giveBack(out, { zero: true });
     let it = loop(out.values);
     let phase = 0;
     let accuracy = 0.5;
@@ -293,19 +314,11 @@ export default defineCell({
       it.beat[i]();
       if (!view().on[i]) return;
       glow[i] = 1;
-      if (loud && !out.thumb && 'touched' in (out.el.closest<HTMLElement>('.cell')?.dataset ?? {})) voice[i]();
+      if (loud && touched(out)) voice[i]();
     };
-    const verdict = () => {
-      const { zero, back, step, lr } = out.values;
-      const [last, worst] = [it.losses.at(-1)!, Math.max(...it.losses)];
-      const score = `${(accuracy * 100).toFixed(1)}%`;
-      if (!back) out.say('沒有人倒推，就沒有梯度。轉了兩百圈，一步也沒走。');
-      else if (!step) out.say(`梯度算好了，沒有人照著走。loss 兩百圈都是 ${last.toFixed(3)}。`);
-      else if (!zero) out.say(`舊梯度一圈一圈疊上去，它煞不住車，loss 衝到 ${worst.toFixed(1)}。`);
-      else if (lr === 0.05) out.say(`兩百圈，loss 從 ${it.losses[0].toFixed(2)} 掉到 ${last.toFixed(2)}，分對 ${score}。`);
-      else if (lr < 0.05) out.say(last > 0.1 ? `步子變小，走了兩百圈才到 ${last.toFixed(2)}，還在半路上。` : `步子小一點，走得慢一點，最後也到了 ${last.toFixed(2)}。`);
-      else out.say(worst > 1 ? `一步跨 ${lr} 太大，loss 衝到 ${worst.toFixed(1)}，最後停在 ${last.toFixed(2)}。` : `一步跨 ${lr}，中間抖了幾下，還是走到 ${last.toFixed(2)}。`);
-      stage.label = `loss 曲線，從 ${it.losses[0].toFixed(2)} 走到 ${last.toFixed(2)}`;
+    const conclude = () => {
+      out.say(verdict(out.values, it.losses, accuracy));
+      stage.label = `loss 曲線，從 ${it.losses[0].toFixed(2)} 走到 ${it.losses.at(-1)!.toFixed(2)}`;
     };
 
     out.loop((dt) => {
@@ -333,7 +346,7 @@ export default defineCell({
       top = damp(top, Math.max(0.8, ...it.losses) * 1.08, 8, dt);
       if (done() && !finished) {
         finished = true;
-        verdict();
+        conclude();
       }
       if (done() && glow.every((g) => g < 0.01)) return false;
     });
@@ -347,7 +360,7 @@ export default defineCell({
         top = Math.max(0.8, ...it.losses) * 1.08;
         accuracy = it.net.accuracy(MOONS, MOON_Y);
         finished = true;
-        return verdict();
+        return conclude();
       }
       hit(0, true);
       const gone = [!v.zero, !v.back, !v.step].filter(Boolean).length;

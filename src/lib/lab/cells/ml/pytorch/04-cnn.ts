@@ -5,6 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { softmax } from '@/lib/lab/torch';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
+import { countRun, giveBack } from '@/lib/lab/pytorch/handoff';
 import { cnn, mlp, tidy, unpack, type Tensor } from '@/lib/lab/pytorch/nets';
 
 const S = 28;
@@ -199,6 +200,7 @@ export default defineCell({
   leaves: 'CNN 考 94 分。可是它是真的看懂了，還是把答案背起來了？',
 
   run(out) {
+    giveBack(out, { shuffle: false });
     let nets: Nets | null = null;
     const blank = () => new Float32Array(S * S);
     const view: View = { pad: blank(), x: blank(), walk: 0, seat: Array.from({ length: S * S }, (_, i) => i), shuffle: false, guess: null, label: null, drawn: false };
@@ -265,6 +267,7 @@ export default defineCell({
       end: (p) => {
         writing = false;
         last = p.event.timeStamp;
+        countRun(out, 'shuffle');
       },
     });
 
