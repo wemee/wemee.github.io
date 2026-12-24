@@ -83,7 +83,7 @@ import Tex from '@/components/math/Tex.astro';
   .tabs { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); top: 22px; display: flex; align-items: flex-end; gap: 4px; }
   .tabs button { display: grid; place-items: center; min-width: 76px; min-height: 50px; padding: 4px 16px; border: 0; border-bottom: 2px solid transparent; background: var(--paper); font-size: 17px; color: var(--pencil); }
   .tabs button[hidden] { display: none; }
-  .tabs button:hover { background: var(--mark); color: var(--ink); }
+  @media (hover: hover) { .tabs button:hover { background: var(--mark); color: var(--ink); } }
   .tabs button[aria-pressed='true'] { border-bottom-color: var(--ink); color: var(--ink); }
   .read { position: absolute; z-index: 1; right: 76px; top: 30px; font: 26px/1.4 var(--hand); color: var(--red-text); font-variant-numeric: tabular-nums; pointer-events: none; background: var(--paper); }
   .stage-tools { align-items: flex-end; gap: 12px; }

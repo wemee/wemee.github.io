@@ -74,11 +74,7 @@ import { COSTUMES } from '@/lib/math/dot/same';
 <style is:global>
   /* 還沒出現也先佔好位置，三角板的把手才知道要讓開 */
   #stage .stage-tools .math-btn[hidden] { display: block; visibility: hidden; }
-  /* 得分欄的章比框大，置中才不會只往右邊凸，把手機的頁面撐寬 */
-  .head .score { place-content: center; }
   #stage { --stamp-left: calc(var(--margin-w) + 4%); --stamp-bottom: 17%; }
-  /* 手指點完 hover 會黏著，看起來像還沒按完 */
-  @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true']):hover { background: var(--paper); } }
   @media (max-width: 860px) {
     #stage, #same { --stage-h: 58svh; }
     #stage { --stamp-left: 5%; --stamp-bottom: 20%; }

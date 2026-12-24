@@ -80,7 +80,6 @@ const WHY = '為\u2060什\u2060麼';
   #stage { --stamp-bottom: 12%; }
   .stage-tools .math-btn[hidden], .writer[hidden] { display: none; }
   .quiz .start { margin: 10px 0 4px; }
-  .head .ask { text-wrap: balance; }
 
   /* 換你寫的那張紙條 */
   .writer { position: absolute; z-index: 3; left: 72px; top: 20px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 10px 14px 10px 18px; rotate: -1.2deg; border: 1.4px solid rgb(31 58 110 / 0.75); background: #fff; box-shadow: 4px 6px 0 rgb(31 58 110 / 0.13); font: 34px/1 var(--hand); color: var(--ink); }
@@ -97,7 +96,6 @@ const WHY = '為\u2060什\u2060麼';
     #stage .stage-tools { right: 10px; }
     /* 左上角是紙條，靜音讓到左下角 */
     #stage .mute { left: 4px; right: auto; top: auto; bottom: 4px; }
-    .sheet .score canvas { margin: -13px; } /* 骨架的小章在手機會把整頁撐寬 5px */
     /* 章蓋在空白的地方，不要壓到那排 0 */
     #stage { --stamp-top: 17%; --stamp-left: 7%; }
     .writer { left: 8px; top: 8px; padding: 6px 8px 8px 12px; font-size: 26px; }

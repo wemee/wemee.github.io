@@ -8,7 +8,7 @@ import Tex from '@/components/math/Tex.astro';
 <MathLayout
   title="熵與 KL 散度：猜他吃了什麼，平均要問幾題"
   description="只能問是非題，猜同學今天吃了什麼點心。圈一圈就是問一題，最聰明的問法平均要幾題，那個數字就是熵；換一個人還照舊問，多花的題數就是 KL 散度。"
-  ask="他今天吃了什麼？只能問是非題，平均要問幾題才問得出來？"
+  ask="他今天吃了什麼？|只能問是非題，|平均要問幾題才問得出來？"
   heading={'熵與 KL\u00a0散度'}
   margin="right"
 >
@@ -75,6 +75,8 @@ import Tex from '@/components/math/Tex.astro';
   :global(.keys button:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
 
   @media (max-width: 860px) {
+    /* 右上角是「重問」 */
+    :global(#stage .mute) { left: 12px; right: auto; }
     :global(#stage) { --stage-h: max(64svh, 440px) !important; }
     #zone { inset: 0; }
     :global(#stage .stage-tools) { right: 8px !important; top: 8px; bottom: auto !important; }

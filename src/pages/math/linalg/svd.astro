@@ -10,7 +10,7 @@ import Tex from '@/components/math/Tex.astro';
   title="奇異值分解 SVD：一張照片要幾塊格子布"
   description="把照片拆成一疊由大到小的格子布，拉夾子一塊一塊疊回去，看疊到第幾塊認得出是誰。用自己的照片試、自己畫格子圖，弄懂 SVD、秩、低秩近似，再親手走一遍轉、拉、再轉。"
   heading="奇異值分解"
-  ask="一張照片，疊幾塊格子布你就認得出來？"
+  ask="一張照片，|疊幾塊格子布|你就認得出來？"
   margin="right"
 >
   <div slot="stage" class="stage-tools" hidden>
@@ -80,12 +80,7 @@ import Tex from '@/components/math/Tex.astro';
   #stage.tools-row .stage-tools .math-btn { flex: 1; padding-inline: 0; }
   #stage.snug .stage-tools .math-btn { font-size: 16px; }
   #stage .go { background: var(--ink); color: var(--paper); }
-  #stage .go:hover { background: var(--mark); color: var(--ink); }
-  /* 手機點完 hover 會黏著，看起來像還沒按完 */
-  @media (hover: none) {
-    #stage .math-btn:not(.go):hover { background: var(--paper); }
-    #stage .go:hover { background: var(--ink); color: var(--paper); }
-  }
+  @media (hover: hover) { #stage .go:hover { background: var(--mark); color: var(--ink); } }
   /* 圖貼著左邊的時候，靜音鈕換到右邊 */
   #stage.tight .mute { left: auto; right: calc(var(--margin-w) + 6px); }
   #stage.board canvas { cursor: crosshair; }
@@ -93,7 +88,7 @@ import Tex from '@/components/math/Tex.astro';
   .tally:not(:empty)::before { content: '你認出來的時候：'; }
   .paper-btn { display: block; margin-top: 12px; }
   @media (max-width: 860px) {
-    #stage .mute, #stage.tight .mute { left: auto; right: 6px; }
+    #stage.tight .mute { right: 4px; }
   }
 </style>
 

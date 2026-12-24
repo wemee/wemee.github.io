@@ -103,18 +103,17 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   /* 固定一塊放得下兩行的地方，字再長也碰不到上面的量尺 */
   .said { position: absolute; z-index: 2; left: var(--shell-pad); bottom: 10px; display: grid; align-content: center; height: 54px; max-width: calc(100% - var(--shell-pad) - 380px); font: 21px/1.25 var(--hand); color: var(--red-text); text-wrap: balance; pointer-events: none; }
   .main { background: var(--ink); color: var(--paper); }
-  .main:hover { background: var(--mark); color: var(--ink); }
+  @media (hover: hover) { .main:hover { background: var(--mark); color: var(--ink); } }
   :global(.desk) { position: absolute; z-index: 1; inset: 0; cursor: crosshair; touch-action: pan-y; }
   .table { margin: 20px 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--ink); }
   .table li { border-bottom: 1px solid var(--rule); }
   .table button { display: grid; grid-template-columns: 1fr 26px 84px; align-items: center; width: 100%; min-height: 52px; padding: 4px 10px; border: 0; background: none; color: var(--ink); font: 17px/1.2 var(--hand); text-align: left; }
   .table i { font-style: normal; color: var(--pencil); }
   .table button[aria-pressed='true'] { box-shadow: inset 5px 0 var(--mark); }
-  .table button:hover { background: var(--mark); }
   .ans { position: relative; color: var(--red-text); }
   .ans > :global(*) { visibility: hidden; }
   .ans::before { content: ''; position: absolute; left: 0; top: 50%; width: 62px; height: 32px; translate: 0 -50%; border: 1.5px dashed #7f9cc4; }
-  .table button:hover .ans { color: var(--ink); }
+  @media (hover: hover) { .table button:hover { background: var(--mark); } .table button:hover .ans { color: var(--ink); } }
   .table button[data-done] .ans::before { display: none; }
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
@@ -142,8 +141,6 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
     :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
   }
   @media (max-width: 860px) {
-    /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
-    :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
     :global(#stage) { --stamp-right: 31%; --stamp-bottom: 35%; }
     .tally { top: 6px; }
     .tally p { padding-block: 1.5px; }

@@ -11,7 +11,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
   title="機率分布：常態、二項、Poisson、指數、均勻"
   description="五台機器各掉各的：撒紙屑、釘板、寫錯字、等公車、篩豆子。拉機器，看地上那堆怎麼變形；再拉上簾子，只看形狀認出是哪一台。"
   heading="機率分布"
-  ask="不看機器，只看地上那一堆，你認得出是誰掉的嗎？"
+  ask="不看機器，|只看地上那一堆，|你認得出是誰掉的嗎？"
 >
   <div class="shelf" slot="stage" role="group" aria-label="架子上的機器">
     {KINDS.map((k) => (
@@ -106,7 +106,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
 
   <Note id="gate" hint="掉完之後，把地上的紅桿往右推">掃過的變紅，佔幾 % 就是「落在左邊」的機率，寫成 <Tex t={String.raw`P(X \le x)`} />。小心：紅線的高度不是機率，底下的面積才是，整片加起來剛好 1。只有釘板和寫錯字那種一格一格的，高度才直接是機率。</Note>
 
-  <Sheet slot="more" id="stop" margin="right" title="公車平均 10 分鐘一班，你平均要等幾分鐘？">
+  <Sheet slot="more" id="stop" margin="right" title="公車平均| 10 分鐘一班，|你平均要等|幾分鐘？">
     <Fragment slot="stage">
       <div class="stage-tools">
         <button type="button" id="stop-me" class="math-btn">我到了</button>
@@ -158,9 +158,6 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
   .machines :global(.formula) { margin: 6px 0 0; }
   :global(#stage) { --stamp-bottom: 170px; }
   :global(#stop) { cursor: pointer; }
-
-  /* 手機點完 hover 會黏著，看起來像還沒按完 */
-  @media (hover: none) { .stage-tools .math-btn:hover { background: var(--paper); } }
 
   @media (max-width: 860px) {
     .shelf { --shelf-h: 88px; left: 0; }

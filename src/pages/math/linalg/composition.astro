@@ -8,7 +8,7 @@ import Tex from '@/components/math/Tex.astro';
 <MathLayout
   title="矩陣組合：矩陣相乘的順序為什麼不能對調"
   description="兩顆印章「轉」和「壓」，蓋在長頸鹿身上。先轉再壓、先壓再轉，兩隻疊在一起看差多少，再把兩顆黏成一顆，那就是矩陣相乘。"
-  ask="同樣兩顆章，先蓋哪一顆有差嗎？"
+  ask="同樣兩顆章，|先蓋哪一顆有差嗎？"
   margin="right"
 >
   <div slot="stage" class="stage-tools">
@@ -73,6 +73,8 @@ import Tex from '@/components/math/Tex.astro';
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   @media (max-width: 860px) {
+    /* 右上角是「黏成一顆」 */
+    #stage .mute { left: 12px; right: auto; }
     /* 出題之後這句已經看過了，位子讓給三題和老師的話 */
     .quiz-q:has(.start[hidden]) { display: none; }
   }

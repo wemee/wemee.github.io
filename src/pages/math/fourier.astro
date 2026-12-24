@@ -8,7 +8,7 @@ import Sheet from '@/components/math/Sheet.astro';
 <MathLayout
   title="傅立葉畫畫：你畫一筆，圓圈描一次"
   description="在格子紙上隨便畫一筆，或寫自己的名字。放手之後，一串只會轉圈的圓照著描：1 個圓、2 個圓、5 個圓，看它從亂畫變成你的畫。可以存成動畫圖，或寄給朋友猜。"
-  ask="只會轉圈的圓，描得出你的畫嗎？"
+  ask="只會轉圈的圓，|描得出你的畫嗎？"
 >
   <Fragment slot="stage">
     <p class="fx-hint" data-fx="hint" role="status">在這張紙上畫一筆</p>
@@ -39,7 +39,7 @@ import Sheet from '@/components/math/Sheet.astro';
     數字在你描完的那排圓下面，紅筆寫的。
   </Challenge>
 
-  <Sheet slot="more" id="wind" margin="right" title="它怎麼知道要用哪些圓？">
+  <Sheet slot="more" id="wind" margin="right" title="它怎麼知道|要用哪些圓？">
     <Note>描的時候，讓紙也跟著轉。大部分的轉法只會把你的畫繞成一團毛線，重心還是在中間。</Note>
     <Note id="found" hint="拖黃點，找重心跑最遠的那一格">跑出去了。紙轉的速度剛好抵掉某一個圓，它就停住不動；其他的還在繞，繞整數圈的平均是 0。紅點離中心多遠，那個圓的半徑就多大。</Note>
     <Formula

@@ -1,4 +1,6 @@
 ---
+import { words } from './words';
+
 /**
  * 一張紙：圖鋪滿整張、黏在畫面上，紙邊寫筆記。一課的第一張由 MathLayout 給，
  * 第二幕（例如「那平移呢？」）自己放一張在 slot="more"：
@@ -13,6 +15,7 @@
 interface Props {
   /** 圖那塊的 id，給 createPaper('#id') */
   id: string;
+  /** 會折在詞中間就用 | 標出可以斷的地方（words.ts） */
   title?: string;
   /** 紙邊在哪裡。圖很寬（一條長長的軸、一排長條）用 below */
   margin?: 'left' | 'right' | 'below';
@@ -22,7 +25,7 @@ const { id, title, margin = 'left' } = Astro.props;
 <section class:list={['sheet', margin]} data-sheet>
   {Astro.slots.has('head')
     ? <slot name="head" />
-    : <header class="head" data-margin>{title && <h2>{title}</h2>}</header>}
+    : <header class="head" data-margin>{title && <h2 set:html={words(title)} />}</header>}
   <div class="stage" id={id} data-stage><slot name="stage" /></div>
   <div class="notes"><slot /></div>
 </section>

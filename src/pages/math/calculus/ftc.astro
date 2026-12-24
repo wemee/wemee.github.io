@@ -9,6 +9,7 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
 ---
 <MathLayout
   title="微積分基本定理：一個水龍頭和一隻鴨子"
+  heading="微積分|基本定理"
   description="微分和積分為什麼是一去一回？推水龍頭，小鴨的高度就是積分；拉小鴨，水龍頭自己動，那就是導數。學會之後，面積不用剪長條，量兩次水位相減就好。"
   ask="水龍頭開大開小，鴨子浮上浮下。反過來拉鴨子，水龍頭會自己動嗎？"
 >
@@ -90,11 +91,10 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   .table i, .table em { font-style: normal; }
   .table i { color: var(--pencil); }
   .table button[aria-pressed='true'] { box-shadow: inset 5px 0 var(--mark); }
-  .table button:hover { background: var(--mark); }
   .ans { position: relative; color: var(--red-text); }
   .ans > :global(*) { visibility: hidden; }
   .ans::before { content: ''; position: absolute; left: 0; top: 50%; width: 86px; height: 32px; translate: 0 -50%; border: 1.5px dashed #7f9cc4; }
-  .table button:hover .ans { color: var(--ink); }
+  @media (hover: hover) { .table button:hover { background: var(--mark); } .table button:hover .ans { color: var(--ink); } }
   .table button[data-done] .ans::before { display: none; }
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
@@ -103,8 +103,6 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
     :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
   }
   @media (max-width: 860px) {
-    /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
-    :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
     :global(#stage) { --stamp-right: 84px; --stamp-bottom: 28%; }
     .said { left: 62px; max-width: calc(100% - 380px); font-size: 17px; }
     /* 右上角是把手的地盤，靜音鈕搬到左下 */

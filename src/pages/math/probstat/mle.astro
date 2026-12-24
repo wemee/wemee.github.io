@@ -10,7 +10,7 @@ import Tex from '@/components/math/Tex.astro';
   title="最大概似估計（MLE）：為什麼誤差要平方？"
   description="沙地上七個腳印，帳篷不見了。把帳篷搬回每個腳印都最不意外的地方，再往下挖，就會看到最小平方的正方形。最大概似又叫最大似然。"
   heading="最大概似估計"
-  ask="帳篷收走了，只剩七個腳印。它本來搭在哪裡？"
+  ask="帳篷收走了，|只剩七個腳印。|它本來搭在哪裡？"
   margin="right"
 >
   <div slot="stage" class="stage-tools">
@@ -85,8 +85,7 @@ import Tex from '@/components/math/Tex.astro';
   :global(.formula.m .formula-tex) { font-size: 16px; }
   .keep { white-space: nowrap; }
   /* 左上角要寫「跟最好的比幾 %」，靜音鈕讓到右邊 */
-  :global(.sheet.right .mute) { left: auto; right: calc(var(--margin-w) + 12px); }
-  @media (max-width: 860px) { :global(.sheet.right .mute) { right: 4px; } }
+  @media (min-width: 861px) { :global(.sheet.right .mute) { left: auto; right: calc(var(--margin-w) + 12px); } }
   /* 橫拿的手機：紙再矮也要看得到整頂帳篷和洞 */
   @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
   @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }

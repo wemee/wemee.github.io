@@ -16,7 +16,7 @@ const wave = (i: number) => {
 <MathLayout
   title="波形合成器：畫一圈波，聽它唱歌"
   description="在方格紙上畫一圈波，馬上聽到它的音色，還會用你畫的聲音彈小星星。拉十六枝鉛筆調泛音（諧波），疊出方波、鋸齒波、三角波，分清楚音高和音色，看吉布斯現象為什麼磨不平。"
-  ask="隨手畫一圈，它唱起來會是什麼聲音？"
+  ask="隨手畫一圈，|它唱起來會是什麼聲音？"
   margin="right"
 >
   <Fragment slot="stage">
@@ -70,7 +70,7 @@ const wave = (i: number) => {
     </div>
   </div>
 
-  <Sheet slot="more" id="gibbs" margin="left" title="多疊幾枝，角就會變直嗎？">
+  <Sheet slot="more" id="gibbs" margin="left" title="多疊幾枝，|角就會變直嗎？">
     <Note>十六枝疊出來的方波，角上總是翹起來一小截。那就再多拿幾枝。</Note>
     <Note id="gibbs" hint="把鉛筆這一排往右拉長">沒有用。翹起來的那截越擠越窄，高度卻停在整個落差的 9% 左右，加到幾枝都一樣。這叫吉布斯現象。</Note>
     <Note>數位音樂裡的方波也都長這樣：太高的鉛筆，錄音的時候就被拿掉了。</Note>
@@ -291,16 +291,13 @@ const wave = (i: number) => {
   .cards ul { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 14px; border: 1px solid #7f9cc4; border-width: 1px 0 0 1px; }
   .cards li { display: grid; }
   .cards li button { display: grid; gap: 2px; padding: 8px 8px 6px; border: solid #7f9cc4; border-width: 0 1px 1px 0; background: none; font: 18px/1.4 var(--hand); color: var(--ink); cursor: pointer; }
-  .cards li button:hover { background: var(--mark); }
+  @media (hover: hover) { .cards li button:hover { background: var(--mark); } }
   .cards li button:active { background: var(--mark); }
   .cards svg { width: 100%; }
   .cards path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 
   .dictation { margin-top: 12px; font: 19px/1.6 var(--hand); color: var(--pencil); }
   .dictation div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-
-  /* 手機點完 hover 會黏著，看起來像還按著 */
-  @media (hover: none) { .math-btn:hover, .cards li button:hover { background: var(--paper); } }
 
   @media (min-width: 861px) and (max-width: 1120px) { .organ-tools .math-btn { padding-inline: 10px; } }
   @media (max-width: 860px) {
