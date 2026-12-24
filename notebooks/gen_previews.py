@@ -207,7 +207,7 @@ def lesson_08_pandas_numpy() -> None:
     for name, color in [("Store A", "tab:blue"), ("Store B", "tab:orange"), ("Store C", "tab:green")]:
         series = rng.integers(20, 90, 12).cumsum() / 10
         ax1.plot(months, series, marker="o", color=color, label=name)
-    ax1.set_title("df.plot(): monthly revenue")
+    ax1.set_title("df.plot(): cumulative revenue")
     ax1.set_xlabel("Month")
     ax1.legend()
     ax1.grid(True, alpha=0.3)
