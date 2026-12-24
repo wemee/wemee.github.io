@@ -382,7 +382,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | pachinko-state-machine | 10 |
 | snake-rl-evolution-zen | 88 |
 | stairs-rl-success | 18、452 |
-| phaser-physics-gotcha | 181 |
+| phaser-physics-gotcha | 181（2026-12 改寫，網址不變） |
 | mnist-browser-ml | 154 |
 | notepad-indexeddb-races、notepad-contenteditable-clipboard | 309、305 |
 | todo-localstorage、id-photo-cm-dpi、qrcode-tabs-paste、image-lab-heic-tiff | 131、210、245、277 |
@@ -553,7 +553,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 **KaTeX**
 - 30 頁自己 import npm 版的 CSS（0.16.47）：線代 6、微積分 6、機率統計 6、物理 6 課、電波 6 課。
-- 只靠 CDN 那份的是三篇文章：breakout-ai、phaser-physics-gotcha、traffic-flow-simulation。文章頁看到內容有公式才會載入。
+- 只靠 CDN 那份的是舊文 breakout-ai（phaser-physics-gotcha 和 traffic-flow-simulation 改寫後已經沒有公式）。文章頁看到內容有公式才會載入。
 - HTML 由 0.16.47 產生，CSS 卻是 0.16.9，版本不一致。改用 npm 版比較好，但要記得這三篇文章也要載到。
 
 **CARTO 圖磚**
