@@ -1,0 +1,162 @@
+---
+/**
+ * 65537：爛鎖展。四個展間，每間一張滿版畫布，控制項貼在下面。
+ * 接線在 lib/math/primes/locks/index.ts，每個展間一個檔案。
+ */
+import Mute from '@/components/math/Mute.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+---
+<PrimesShell
+  title="爛鎖展：兩個質數做一把鎖，再把它拆開"
+  description="自己挑兩個質數做一把鎖，看電腦硬拆要多久。寄一句鎖起來的話給朋友，再去看兩種大得嚇人、卻一秒就開的爛鎖。"
+  lean
+>
+  {/* 別人寄來的信放在網址 # 後面。搶在統計程式載入之前把它從網址拿掉，改記在這筆瀏覽紀錄裡，才真的哪裡都不會送 */}
+  <script slot="head" is:inline>
+    if (/^#m=/.test(location.hash)) history.replaceState({ mail: location.hash }, '', location.pathname + location.search);
+    window.gtag && gtag('set', { page_location: location.origin + location.pathname });
+  </script>
+
+  <section class="room" id="one">
+    <canvas role="img" aria-label="一把站在地上的大鎖。天花板掛著一排小鎖，鏈子越長，代表拆得越久"></canvas>
+    <header>
+      <a class="back" href="/math/primes/?at=65537">回路上</a>
+      <h1>爛鎖展</h1>
+      <p>兩個質數乘起來只要一下，要拆回去很難。網路上很多鎖就靠這個落差。</p>
+    </header>
+    <Mute />
+    <div class="sizes" role="group" aria-label="鎖要幾位數">
+      {[12, 18, 24, 30, 36, 42, 48, 54].map((n) => <button type="button">{n}<small> 位</small></button>)}
+    </div>
+    <div class="foot">
+      <p class="status" role="status" aria-live="off"></p>
+      <div class="keys">
+        <button type="button" class="prime"><b>換</b><span class="blade"></span></button>
+        <i>×</i>
+        <button type="button" class="prime"><b>換</b><span class="blade"></span></button>
+      </div>
+      <div class="row"><button type="button" class="key main yellow">拆拆看</button></div>
+    </div>
+  </section>
+
+  <section class="room" id="letter">
+    <canvas role="img" aria-label="一把鎖，裡面夾著一張紙條"></canvas>
+    <header><h2>寄一句密語</h2><p>內容全在網址 # 後面，不會送到伺服器。這是玩具鎖，誰都拆得開，別拿來寄真的秘密。</p></header>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="size"><button type="button" class="key" aria-label="鎖小一點">小</button><b></b><button type="button" class="key" aria-label="鎖大一點">大</button></div>
+      <input class="words" type="text" aria-label="寫一句話，或貼上別人給你的連結" placeholder="冰箱裡的布丁是我吃的。" autocomplete="off" enterkeyhint="done" />
+      <input class="link" type="text" aria-label="做好的連結" readonly hidden />
+      <div class="row"><button type="button" class="key again" hidden>自己拆拆看</button><button type="button" class="key main yellow">鎖起來，做成連結</button></div>
+    </div>
+  </section>
+
+  <section class="room" id="wall">
+    <canvas role="img" aria-label="牆上掛著十二把 617 位的大鎖"></canvas>
+    <header><h2>撞到同一個質數</h2><p>這十二把單獨拆，沒有一把拆得動。可是有兩把偷懶，用了同一個質數。</p></header>
+    <div class="rack" role="group" aria-label="挑兩把來比">{Array.from({ length: 12 }, () => <button type="button"></button>)}</div>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="row"><button type="button" class="key main yellow">全部比一遍</button></div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>這真的發生過，在台灣</h2>
+    <p>2013 年，研究者拿兩百多萬把自然人憑證的公開鑰匙來比，拆開了 <b>184 把</b>，其中 103 把就是這樣撞到同一個質數。出事的是舊的 1024 位元卡，抽亂數的地方沒抽好。</p>
+    <p>到底有多少張受影響，兩邊說法不一樣。內政部當時說大約一百多張，有風險的都換發了；研究者估計，可能有一萬張帶著同樣的弱點。</p>
+    <p class="from">出處：<a href="https://smartfacts.cr.yp.to/">研究者的網站與論文</a>、<a href="https://www.ithome.com.tw/news/82731">iThome 2013 年 9 月的報導</a></p>
+  </section>
+
+  <section class="room" id="near">
+    <canvas role="img" aria-label="一把 617 位的大鎖，下面一條路，從平方根開始一格一盞燈"></canvas>
+    <header><h2>兩個質數靠太近</h2><p>兩個質數靠得近，正中間就在平方根旁邊。從那裡一格一格找。</p></header>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="row"><button type="button" class="key swap">換好好挑的</button><button type="button" class="key main yellow">往前一格</button></div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>這招是費馬想的</h2>
+    <p>1643 年的一封信裡，他用同樣的走法拆開 2,027,651,281，走到第 12 格就中：44021 × 46061。過了三百多年，2022 年公布的一個漏洞（CVE-2022-26320），就是某個加密模組挑的兩個質數靠太近，照樣被這招拆開。</p>
+    <h2>那現在的鎖還行嗎</h2>
+    <p>行，只要質數夠大、是分開亂挑的。常用的 617 位（RSA-2048），到 2026 年 12 月還沒有人公開拆開過；公開拆開過最大的是 270 位，光那一把，就花了大約一張顯示卡跑三十年的力氣。</p>
+    <p>不過網站現在連線換鑰匙，多半改用橢圓曲線了。質數做的 RSA 還在，主要拿來簽名，證明這個網站真的是它自己。</p>
+    <p>鎖孔上的 65537 不是秘密，它是公開的那一半，大家幾乎都用同一個。2026 年 3 月有人清查將近九億張網站的 RSA 憑證，不是 65537 的只有 20 張。真正要藏好的，只有那兩個質數。</p>
+    <p class="from">出處：<a href="https://www.rcin.org.pl//Content/180158/PDF/WA35_198598_12629-2_Art64.pdf">費馬的信</a>、<a href="https://fermatattack.secvuln.info">兩個質數太近的漏洞</a>、<a href="https://saweis.net/posts/rsa-896.html">拆開 270 位</a>、<a href="https://blog.cloudflare.com/radar-2026-year-in-review/">連線換鑰匙的統計</a>、<a href="https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/mUzQMM0atG4">憑證清查</a></p>
+    <p><a href="/math/primes/?at=65537">回路上</a></p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { start } from '@/lib/math/primes/locks';
+  start();
+</script>
+
+<style>
+  .room { position: relative; height: 100svh; min-height: 700px; overflow: hidden; border-top: 1px solid var(--wall); }
+  #one { border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: absolute; left: var(--shell-pad); top: 28px; max-width: min(620px, calc(100% - 2 * var(--shell-pad))); }
+  #one header { top: calc(var(--shell-bar-h) + 6px); max-width: min(620px, calc(100% - 100px)); }
+  h1, h2 { font-size: 34px; line-height: 1.2; }
+  header p { color: var(--dim); line-height: 1.5; }
+  .back { position: absolute; left: 150px; top: -4px; display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+
+  .foot { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); text-align: center; }
+  .status { max-width: 760px; min-height: 3em; margin: 0 auto 10px; display: grid; place-items: center; line-height: 1.5; text-wrap: balance; }
+  .row .key[hidden] { display: none; }
+  .row { display: flex; justify-content: center; gap: 10px; }
+  .key.main { min-width: 200px; }
+  /* 主要的那顆平常是黃的，正在拆的時候變成不起眼的「放棄」 */
+  .key.main:not(.yellow) { border-color: var(--edge); background: var(--ink); color: var(--cream); }
+
+  .sizes { position: absolute; left: 0; right: 0; top: 178px; display: flex; padding: 0 var(--shell-pad); }
+  .sizes button { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 18px; white-space: nowrap; }
+  .sizes small { color: var(--dim); font-size: 14px; }
+  .sizes :global([aria-pressed='true']) { border-color: var(--yellow); color: var(--yellow); }
+
+  /* 一個質數一把鑰匙：柄是「換」，每一位數底下的齒就是那個數字 */
+  .keys { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin-bottom: 12px; }
+  .keys > i { font-style: normal; line-height: 48px; color: var(--dim); }
+  .prime { --c: var(--wall); --t: var(--cream); display: flex; align-items: flex-start; min-width: 0; height: 52px; padding: 0; border: 0; background: none; color: var(--t); }
+  .prime:global(.found) { --c: var(--yellow); --t: var(--ink); }
+  .prime b { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--c); font-size: 17px; font-weight: 400; }
+  .blade { display: flex; margin: 8px 0 0 -4px; }
+  .blade :global(i) { position: relative; width: 13px; height: 25px; background: var(--c); font-size: 17px; font-style: normal; line-height: 25px; }
+  .blade :global(i)::after { content: ''; position: absolute; left: 0; top: 24px; width: calc(100% - 2px); height: calc(2px + var(--d) * 1.5px); background: var(--c); }
+  @media (hover: hover) { .prime:hover b { background: var(--yellow); color: var(--ink); } }
+
+  .size { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px; }
+  .size b { min-width: 104px; font-weight: 400; }
+  .size .key { padding: 0; }
+  .words, .link { display: block; width: 100%; max-width: 560px; height: 52px; margin: 0 auto 10px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 0; background: var(--ink); font-size: 18px; text-align: center; }
+  .words[hidden], .link[hidden], .size[hidden] { display: none; }
+  .words::placeholder { color: var(--dim); opacity: 1; }
+  .link { color: var(--dim); font-size: 16px; text-overflow: ellipsis; }
+
+  .rack { position: absolute; inset: 130px var(--shell-pad) 140px; display: grid; grid-template: repeat(2, 1fr) / repeat(6, 1fr); }
+  .rack button { min-width: 0; padding: 0; border: 0; background: none; }
+
+  .read h2 { font-size: 30px; }
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (max-width: 700px) {
+    h1, h2 { font-size: 27px; }
+    header { top: 18px; }
+    header p { font-size: 16px; }
+    .back { left: 104px; top: -8px; }
+    .status { font-size: 16px; margin-bottom: 8px; min-height: 4.5em; }
+    .sizes { padding: 0 10px; top: 170px; }
+    .sizes button { font-size: 16px; }
+    .sizes small { font-size: 12px; }
+    .keys { flex-direction: column; align-items: center; gap: 6px; }
+    .keys > i { display: none; }
+    .prime { max-width: 100%; }
+    .blade :global(i) { width: min(13px, calc((100vw - 92px) / 27)); font-size: 15px; }
+    .rack { inset: 124px 10px 156px; grid-template: repeat(4, 1fr) / repeat(3, 1fr); }
+    .read h2 { font-size: 25px; }
+  }
+</style>
