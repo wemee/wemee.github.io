@@ -159,7 +159,7 @@ function row(ctx: Ctx, { who, k }: { who: Who; k: number | null }, x: number, y:
 
 export default defineCell({
   ask: '換一顆腦袋，要改幾行程式？',
-  invite: '點 `KNeighborsClassifier()`，換一個模型看看。',
+  invite: '點第一行的模型名稱，換一個看看。',
   code: `
     model = [[who]]
 
