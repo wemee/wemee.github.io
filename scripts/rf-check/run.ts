@@ -76,7 +76,8 @@ function check(label: string, ok: boolean, detail: string) {
 
   // grazing the line of sight costs exactly 6 dB — the number the 60 % rule exists to avoid
   check('knife-edge loss at ν = 0 is 6 dB', Math.abs(knifeEdgeLossDb(0) - 6.02) < 0.05, `${f(knifeEdgeLossDb(0), 2)} dB`);
-  check('knife-edge loss is 0 below ν = −0.7', knifeEdgeLossDb(-0.8) === 0, `${f(knifeEdgeLossDb(-0.8), 2)} dB`);
+  check('knife-edge loss is 0 below ν = −0.78', knifeEdgeLossDb(-0.79) === 0 && knifeEdgeLossDb(-0.7) > 0.5, `ν=−0.79 ${f(knifeEdgeLossDb(-0.79), 2)} → ν=−0.7 ${f(knifeEdgeLossDb(-0.7), 2)} dB`);
+  check('no jump where the loss starts', knifeEdgeLossDb(-0.78 + 1e-9) < 0.01, `${f(knifeEdgeLossDb(-0.78 + 1e-9), 4)} dB`);
   check('loss grows monotonically with ν',
     knifeEdgeLossDb(0) < knifeEdgeLossDb(1) && knifeEdgeLossDb(1) < knifeEdgeLossDb(3),
     `ν=0 ${f(knifeEdgeLossDb(0), 1)} → ν=1 ${f(knifeEdgeLossDb(1), 1)} → ν=3 ${f(knifeEdgeLossDb(3), 1)} dB`);

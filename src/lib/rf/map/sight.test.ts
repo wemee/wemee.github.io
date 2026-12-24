@@ -59,6 +59,10 @@ describe('繞射與鏈路', () => {
   it('刀鋒損耗：剛好碰到視線是 6 dB，再加 P.526 的補正', () => {
     expect(knifeEdgeLossDb(0)).toBeCloseTo(6.03, 1);
     expect(terrainLossDb(-2, 5)).toBe(0);
+    // 開始扣的地方是 ν = −0.78，曲線從 0 接上去，不會跳一格
+    expect(knifeEdgeLossDb(-0.79)).toBe(0);
+    expect(terrainLossDb(-0.78 + 1e-9, 5)).toBeLessThan(0.02);
+    expect(knifeEdgeLossDb(-0.7)).toBeCloseTo(0.54, 1);
     const edge = knifeEdgeLossDb(3);
     expect(terrainLossDb(3, 5)).toBeCloseTo(edge + (1 - Math.exp(-edge / 6)) * 10.1, 6);
   });

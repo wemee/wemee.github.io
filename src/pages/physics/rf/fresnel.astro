@@ -50,7 +50,7 @@ const sea = { bulge: earthBulgeM(25, 25), clear: 0.6 * fresnelRadiusM(25000, 250
   <Fold title="留六成就好">
     <p>圖上橄欖球裡面還有一圈虛線，是半徑的六成。山碰到外面那層皮沒事，咬進這一圈才開始收。架天線的人記的口訣就是它：<b>留六成</b>。它從這個數字來，h 是山尖比視線高多少，低的話是負的：</p>
     <Fragment set:html={tex('\\nu = h\\sqrt{\\frac{2(d_1+d_2)}{\\lambda\\, d_1 d_2}} = \\sqrt2\\,\\frac{h}{r}', true)} />
-    <p>ν 到了 −0.7 左右才開始收，換算過來是縫只剩半徑的一半，架天線的人再多留一點。山尖剛好碰到視線，ν 是 0：如果山薄得像一片刀，收 {knifeEdgeLossDb(0).toFixed(0)} dB，剩<b>四分之一</b>。</p>
+    <p>ν 到了 −0.78 才開始收，換算過來是縫剩半徑的五成五，架天線的人湊個整數，記六成。山尖剛好碰到視線，ν 是 0：如果山薄得像一片刀，收 {knifeEdgeLossDb(0).toFixed(0)} dB，剩<b>四分之一</b>。</p>
     <p>真的山有厚度，會收更多。這一頁用國際電信聯盟 ITU-R P.526 的 Bullington 法，碰到線的時候是 {terrainLossDb(0, cut.km).toFixed(0)} dB，剩 {shareText(terrainLossDb(0, cut.km))}。</p>
   </Fold>
 
