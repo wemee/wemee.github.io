@@ -172,6 +172,7 @@
 @media (hover: hover) { .slip button:hover { background: #ffd55a; } }
 
 .toast { position: absolute; inset: auto 12px calc(var(--curb) + 8px); z-index: 4; display: flex; align-items: center; gap: 16px; max-width: 460px; margin-inline: auto; padding: 8px 8px 8px 18px; background: var(--paint); color: var(--ink); font-size: 17px; line-height: 1.4; }
+.toast[data-float] { position: fixed; inset: auto 12px calc(16px + env(safe-area-inset-bottom)); }
 .toast span { flex: 1; }
 .toast button { height: 44px; padding: 0 18px; background: var(--ink); color: var(--paint); font-size: 17px; }
 

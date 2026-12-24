@@ -254,6 +254,7 @@ async function runDemo() {
   await backIn(signal);
   for (let round = 0; !signal.aborted && round < 6; round++) {
     await plateDown(signal);
+    if (signal.aborted) return;
     hint('轉到你的車位。');
     await pause(round ? 500 : 250, signal);
     for (const [i, item] of SHOWS[round % SHOWS.length].entries()) {
@@ -607,11 +608,15 @@ function renderGuide() {
     show(formatDistance(g.meters), rough ? `${wind}。停的時候沒抓準，${label ? '到附近認字' : photo ? '到附近認照片' : '只能走到附近'}。` : me!.accuracy > POOR_ACCURACY_M ? `${wind}。你這邊 GPS 不準，參考就好。` : walking ? (facing ? '越近叫越快。' : `${wind}，上面是北。`) : `${wind}。按一下帶你走。`);
   }
 
-  if (g?.zone === 'here' && !arrived && walking) {
-    arrived = true;
-    flash();
-    navigator.vibrate?.([60, 80, 60]);
-    say('到了，車就在旁邊');
+  if (g?.zone === 'here' && walking) {
+    if (!arrived) {
+      arrived = true;
+      flash();
+      navigator.vibrate?.([60, 80, 60]);
+      say('到了，車就在旁邊');
+    }
+    // 到了就不用再帶路，「開走了」才會回到畫面上
+    return setWalking(false);
   } else if (g && g.meters > 34) arrived = false;
   if (g) aimArrow(g.way - (facing?.degrees ?? 0));
   if (arrow.clientWidth && arrow.width !== Math.round(arrow.clientWidth * place.k)) drawArrow();
@@ -838,6 +843,12 @@ function toast(text: string, onUndo?: () => void, onSettle?: () => void) {
   settle = onSettle ?? null;
   undoButton.hidden = !onUndo;
   toastEl.hidden = false;
+  // 人可能捲到下面去了：看不到的提示等於沒有，尤其是「復原」
+  toastEl.removeAttribute('data-float');
+  requestAnimationFrame(() => {
+    const { top, bottom } = toastEl.getBoundingClientRect();
+    toastEl.toggleAttribute('data-float', top < 60 || bottom > innerHeight);
+  });
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(hideToast, onUndo ? 8000 : 4500);
 }
