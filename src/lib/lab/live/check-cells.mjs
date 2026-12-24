@@ -5,6 +5,8 @@
  *   - 拖完放手，沒有東西蓋住隔壁；接著拖隔壁，改到的真的是隔壁
  *   - 滑鼠拖的時候，刻度沒有蓋到任何黃字
  *   - 不捲動就同時看得到程式碼、那句話和整張圖（1280、1024、390 三種寬）
+ *   - 手機的頁寬一直沒被撐開：示範從頭演到尾、每個選項、每個數字的兩端
+ *   - 手機上每個數字一次就拖得到最大和最小
  * 用法（dev 或 preview 要先開著）：
  *   $W/bin/pw src/lib/lab/live/check-cells.mjs <port> home llm/from-scratch/03-self-attention …
  */
@@ -31,6 +33,7 @@ export default async ({ open, wait, args }) => {
   const [port, ...ids] = args;
   const wrong = [];
   const sizes = {};
+  const still = [];
   for (const id of ids) {
     const url = `http://127.0.0.1:${port}/lab/${id === 'home' ? '' : `${id}/`}?debug`;
     for (const [screen, size] of [['桌機', {}], ['小筆電', { w: 1024, h: 768 }], ['手機', { mobile: true }]]) {
@@ -40,6 +43,24 @@ export default async ({ open, wait, args }) => {
       const act = mobile ? finger : mouse;
       await page.waitForFunction(() => window.__work?.cell);
       await page.evaluate(() => document.fonts.ready);
+      if (mobile) {
+        // 0. 讓它自己示範完，整段都不能撐寬頁面（假手指跑出畫面、變長的字都算）
+        const most = await page.evaluate(
+          () =>
+            new Promise((done) => {
+              const from = performance.now();
+              let [wide, seen] = [0, false];
+              const timer = setInterval(() => {
+                wide = Math.max(wide, document.documentElement.scrollWidth - innerWidth);
+                const on = !!document.querySelector('.cell .ghost[data-on]');
+                seen ||= on;
+                if ((seen && !on) || performance.now() - from > 20000) (clearInterval(timer), done({ wide, seen }));
+              }, 50);
+            }),
+        );
+        if (!most.seen) still.push(id); // 有幾課故意寫 demo: []，不算錯，列出來對一下
+        if (most.wide > 0) bad(`示範的時候頁面被撐寬 ${most.wide}px`);
+      }
       await page.evaluate(() => (window.__work.cell.stop(), window.__work.cell.reset()));
       await wait(200);
       const values = () => page.evaluate(() => ({ ...window.__work.cell.values }));
@@ -70,6 +91,51 @@ export default async ({ open, wait, args }) => {
       if (screen === '小筆電') {
         await page.context().close();
         continue;
+      }
+
+      if (mobile) {
+        const stretched = await page.evaluate(async () => {
+          const { cell } = window.__work;
+          const found = [];
+          const look = async (name, value) => {
+            const home = cell.values[name];
+            cell.set(name, value);
+            await new Promise(requestAnimationFrame);
+            const wide = document.documentElement.scrollWidth - innerWidth;
+            if (wide > 0) found.push(`${name} 是 ${cell.values[name]} 的時候頁面被撐寬 ${wide}px`);
+            cell.set(name, home);
+          };
+          for (const el of document.querySelectorAll('.cell .code [data-slot]')) {
+            const name = el.dataset.slot;
+            if (el.matches('.num')) for (const v of [-1e9, 1e9]) await look(name, v);
+            if (!el.matches('.pick')) continue;
+            el.click();
+            const wide = document.documentElement.scrollWidth - innerWidth;
+            if (wide > 0) found.push(`${name} 的選單把頁面撐寬 ${wide}px`);
+            const all = [...document.querySelectorAll('.cell .menu li')].map((li) => li.dataset.value);
+            el.click();
+            for (const v of all) await look(name, v);
+          }
+          return found;
+        });
+        stretched.forEach(bad);
+
+        // 從字的正中間一路拖到螢幕邊，要到得了底
+        for (const { n, name } of slots.filter((s) => s.kind === 'num')) {
+          for (const right of [true, false]) {
+            await fresh();
+            await wait(60);
+            const [r] = await rects(n);
+            await finger(page, r.x + r.w / 2, r.y + r.h / 2, right ? 389 : 1, r.y + r.h / 2);
+            await wait(60);
+            const short = await page.evaluate(([n, right]) => {
+              const el = document.querySelector(`.cell [data-n="${n}"]`);
+              const goal = right ? el.ariaValueMax : '0';
+              return el.ariaValueNow === goal ? '' : `只到第 ${el.ariaValueNow} 格，底是第 ${goal} 格`;
+            }, [n, right]);
+            if (short) bad(`${name} 往${right ? '右' : '左'}拖不到底：${short}`);
+          }
+        }
       }
 
       // 2. 每一段字的正中間、左端、右端都點得到自己；手機再量觸控範圍
@@ -185,5 +251,5 @@ export default async ({ open, wait, args }) => {
       await page.context().close();
     }
   }
-  return { 觸控範圍: sizes, 問題: wrong.length ? wrong : '沒有' };
+  return { 觸控範圍: sizes, ...(still.length && { 沒有自己示範: still }), 問題: wrong.length ? wrong : '沒有' };
 };
