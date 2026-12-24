@@ -1,7 +1,7 @@
 /** 第 2 課第二幕的接線：推 x，換函數，找 z 停住的地方 */
 import { clamp, ease } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
-import { MACHINES, VIEW, drawWeave, slopes, span, stops, type Machine, type Stop } from './chain-weave';
+import { MACHINES, VIEW, drawWeave, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
 const mix = (a: Machine, b: Machine, k: number): Machine => ({
   name: b.name,
@@ -61,14 +61,14 @@ export function mountWeave(stage: HTMLElement) {
     end: () => judge(),
     say: ([x]) => {
       const m = slopes(look.f, look.g, x);
-      return `x 是 ${num(x)}，倍率 ${num(m.f)} 乘 ${num(m.g)} 等於 ${num(m.all)}`;
+      return `x 是 ${num(x)}，倍率 ${num(m.f)} 乘 ${num(m.g)} 等於 ${num(written(m))}`;
     },
   });
 
   let first: Stop['why'] | null = null;
   function judge() {
     if (test.passed) return;
-    if (!stuck) return say(`z 還在動，是 x 的 ${num(Math.abs(slopes(look.f, look.g, look.x).all))} 倍`);
+    if (!stuck) return say(`z 還在動，是 x 的 ${num(Math.abs(written(slopes(look.f, look.g, look.x))))} 倍`);
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '這裡也是 y 先停的。找一個 y 還在動的' : '這裡也是 g 壓平的。找一個 y 自己就停住的');
     test.check(first ? 1 : 0);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AVERAGE, BEND_MAX, TAU, Train, distance, type Outline } from './chain-rule';
 import { NARROW, STEP, WIDE, hubs, lobeAt, turns } from './chain-rule.draw';
-import { MACHINES, slopes, span, stops } from './chain-weave';
+import { MACHINES, slopes, span, stops, written } from './chain-weave';
 
 const trains = [0, 0.1, BEND_MAX].flatMap((bend) => [WIDE, NARROW].map((l) => new Train(bend, l.a, l.b)));
 
@@ -112,6 +112,15 @@ describe('三把尺', () => {
         const x = from + ((to - from) * i) / 20;
         const all = (g.at(f.at(x + 1e-6)) - g.at(f.at(x - 1e-6))) / 2e-6;
         expect(slopes(f, g, x).all).toBeCloseTo(all, 3);
+      }
+    }
+  });
+  it('寫在紙上的總倍率就是紙上兩個數的乘積，和真的差不到 0.05', () => {
+    for (const [f, g] of pairs) {
+      const [from, to] = span(f, g);
+      for (let x = from; x <= to; x += 0.05) {
+        const m = slopes(f, g, x);
+        expect(Math.abs(written(m) - m.all)).toBeLessThan(0.05);
       }
     }
   });

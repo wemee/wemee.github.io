@@ -46,6 +46,9 @@ export const slopes = (f: Machine, g: Machine, x: number) => {
   return { f: a, g: b, all: a * b };
 };
 
+/** 寫在紙上的總倍率：用畫面上看得到的兩個數相乘，拿筆驗算才會對 */
+export const written = (m: { f: number; g: number }): number => Number(m.f.toFixed(2)) * Number(m.g.toFixed(2));
+
 export interface Stop {
   x: number;
   /** 誰停住的：y 先不動了，還是 y 在動、g 把它壓平 */
@@ -157,7 +160,7 @@ export function drawWeave(p: Plot, { f, g, x, d }: WeaveLook): void {
     p.text(times(k), [u, row], { pen: tone(k), size, dx: (half * p.ux + 16) * (left ? -1 : 1), align: left ? 'right' : 'left', part });
   }
   const z = g.at(y);
-  p.text(`＝ ${times(m.all)}`, [Math.min(Math.max(z, -2.4), 2.4), ROW.z], { pen: tone(m.all), size: size * 1.25, dy: HALF + size * 0.9, align: 'center', part: 'all' });
+  p.text(`＝ ${times(written(m))}`, [Math.min(Math.max(z, -2.4), 2.4), ROW.z], { pen: tone(written(m)), size: size * 1.25, dy: HALF + size * 0.9, align: 'center', part: 'all' });
 }
 
 /** 上面 a0–a1，下面 b0–b1。左右交叉就是翻面，回傳翻完之後是哪一面 */
