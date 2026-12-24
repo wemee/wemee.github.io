@@ -1,5 +1,6 @@
 /** 每一格都要過的檢查。後面加的課不用自己寫這些。 */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CellDef } from './live/cell';
 import { PyError } from './live/cell';
@@ -74,5 +75,21 @@ describe.each(Object.keys(files))('%s', (file) => {
     }
     live.destroy();
     for (const m of said) expect(width(m), `這句在手機上超過兩行：${m}`).toBeLessThanOrEqual(38);
+  });
+});
+
+describe('課文', () => {
+  it('沒有露出來的 Markdown 記號', async () => {
+    const lessons = globSync('src/content/lab/**/*.md').sort();
+    const md = await createMarkdownProcessor({ syntaxHighlight: false });
+    expect(lessons).toHaveLength(80);
+    const wrong: string[] = [];
+    for (const f of lessons) {
+      const { code } = await md.render(readFileSync(f, 'utf8').replace(/^---[\s\S]*?\n---\n/, '').replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, ''));
+      const text = code.replace(/<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, '');
+      // ** 緊跟在標點後面又接中文字，粗體不會生效，星號會直接印出來
+      for (const [m] of text.matchAll(/.{0,12}(\*|`|__|\]\().{0,12}/g)) wrong.push(`${f}：${m}`);
+    }
+    expect(wrong).toEqual([]);
   });
 });

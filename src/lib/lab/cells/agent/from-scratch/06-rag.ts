@@ -5,7 +5,6 @@ import TAPE from '@/lib/lab/agent/fan.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 interface Tape {
   /** 十張知識卡：畫面上的短名、全文 */

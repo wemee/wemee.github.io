@@ -1,9 +1,9 @@
 import { INK } from '@/lib/lab/colors';
-import { actor, chase, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { chase } from '@/lib/kit';
+import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { describe, PEOPLE } from '@/lib/lab/titanic';
 import { FOREST } from '@/lib/lab/titanic.forest';
 
@@ -137,7 +137,6 @@ export default defineCell({
   leaves: '分析交出去了。那麼模型裡面是怎麼學的？下一站自己訓練一個。',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, now: ALL, shown: FULL, ring: 0, pick: null };
     let size = '';

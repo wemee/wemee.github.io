@@ -3,7 +3,6 @@ import { CYCLE, INK, inkOn } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, text } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** 合併樹上的一個點。葉子是一個字，其他的是兩個 token 黏起來的 */
 export interface Node {

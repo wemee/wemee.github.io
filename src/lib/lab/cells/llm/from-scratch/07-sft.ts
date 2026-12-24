@@ -3,7 +3,6 @@ import { INK } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 const DATA = '/lab/data/sft.json';
 const STEPS = [0, 10, 20, 40, 80, 150, 300, 600, 1000, 1500, 2000, 2500];

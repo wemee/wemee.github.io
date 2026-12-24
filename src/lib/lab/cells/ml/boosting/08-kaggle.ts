@@ -262,19 +262,11 @@ export default defineCell({
       stage.canvas.style.cursor = p ? 'pointer' : '';
     });
 
-    /** 封條是示範拆的，不是使用者拆的 */
-    let staged = false;
     return ({ place, open }, changed) => {
-      if (!out.el.closest('[data-touched]')) staged = open > 0;
-      else if (staged) {
-        // 示範拆的不算：換人來的時候封條貼回去，他親手拆的第一份才是真的測試集
-        staged = false;
-        const again = changed.includes('open');
-        if (open && again) {
-          view.seal = 1;
-          view.runners.forEach((r, t) => Object.assign(r, { x: layout(stage.width, stage.height).X(CV_RANK[t]), up: 0 }));
-        }
-        if (open) return out.set('open', again ? 1 : 0);
+      // 示範拆到一半換他拆：先封好、排回原位，樹才會從頭走上去
+      if (open && !view.exam && view.seal < 1) {
+        view.seal = 1;
+        view.runners.forEach((r, t) => Object.assign(r, { x: layout(stage.width, stage.height).X(CV_RANK[t]), up: 0 }));
       }
       view.bet = BY_CV[place - 1];
       view.exam = open;

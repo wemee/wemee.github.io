@@ -6,7 +6,6 @@ import { calculator, lastNumber, route } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 interface Tape {
   task: string;
@@ -176,8 +175,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       ctx.font = `14px ${MONO}`;
       const did = leg.calls.map((c) => ({ ...c, lines: wrap(ctx, c.text, room) }));
       const tall = () => did.reduce((sum, c) => sum + c.lines.length * 18 + 26, 0);
-      // 放不下就只留最後幾次
-      while (did.length > 1 && cy + tall() > y + roomH - 58) did.shift();
+      // 不可以貼到底下的大字：放不下就只留最後幾次，還是放不下就把呼叫收成一行
+      const big = handed[i];
+      const limit = y + roomH - 36 - (big.lines.length * big.size * 1.2) / 2 - 10;
+      while (did.length > 1 && cy + tall() - 17 > limit) did.shift();
+      ctx.font = `14px ${MONO}`;
+      if (cy + tall() - 17 > limit) for (const c of did) c.lines = [cut(c.text, room)];
       for (const c of did) {
         ctx.font = `14px ${MONO}`;
         ctx.fillStyle = WHO.model;

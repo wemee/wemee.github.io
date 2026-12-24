@@ -6,7 +6,6 @@ import CLOCK from '@/lib/lab/agent/clock.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** [溫度, 錄到的回答]。溫度 0 每次都一樣，只存一句 */
 const TAPES = CLOCK as [number, string[]][];
@@ -147,8 +146,9 @@ export function draw(ctx: Ctx, w: number, h: number, view: View) {
   const narrow = w < 600;
   const out = view.guesses.slice(0, Math.floor(view.shown));
   const { said, silent, right } = count(out, view.now);
-  const r = narrow ? (h - 34) / 2 : h / 2 - 1;
-  dial(ctx, r + 1, r + 1, r, view);
+  // 600～850 寬放不下最大的鐘面加右邊的字，鐘面讓一點
+  const r = narrow ? (h - 34) / 2 : Math.min(h / 2 - 1, w * 0.24);
+  dial(ctx, r + 1, narrow ? r + 1 : h / 2, r, view);
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
@@ -173,15 +173,16 @@ export function draw(ctx: Ctx, w: number, h: number, view: View) {
     return;
   }
 
-  const x = r * 2 + 48;
+  const x = r * 2 + Math.min(48, w * 0.055);
   const wide = w - x;
-  ctx.font = `800 52px ${MONO}`;
+  ctx.font = `800 ${Math.min(52, Math.round(wide * 0.14))}px ${MONO}`;
   ctx.fillStyle = WHO.code;
   ctx.fillText(view.now, x - 3, 44);
   const after = ctx.measureText(view.now).width;
   ctx.font = `16px ${SANS}`;
   ctx.fillStyle = INK.dim;
-  ctx.fillText('你的電腦（台北時間）', x + after + 14, 43);
+  const whose = '你的電腦（台北時間）';
+  ctx.fillText(ctx.measureText(whose).width <= wide - after - 14 ? whose : '你的電腦', x + after + 14, 43);
 
   // print() 印出來的，新的在最下面
   const line = 27;
@@ -194,21 +195,31 @@ export function draw(ctx: Ctx, w: number, h: number, view: View) {
   });
 
   const y = h - 24;
-  let sx = x;
-  for (const [n, label, color] of [
-    [said, '說了一個時間', WHO.model],
+  const totals = [
+    [said, wide < 380 ? '說了時間' : '說了一個時間', WHO.model],
     [silent, '說不出來', INK.text],
     [right, '說對', right ? WHO.code : WHO.wrong],
-  ] as const) {
-    ctx.font = `800 34px ${MONO}`;
+  ] as const;
+  const digits = `800 34px ${MONO}`;
+  const words = `16px ${SANS}`;
+  const size = (font: string, text: string) => ((ctx.font = font), ctx.measureText(text).width);
+  // 三組字放不下就一起縮小
+  const long = totals.reduce((sum, [n, label]) => sum + size(digits, String(n)) + 8 + size(words, label) + 28, -28);
+  ctx.save();
+  ctx.translate(x, y + 14);
+  ctx.scale(Math.min(1, wide / long), Math.min(1, wide / long));
+  let sx = 0;
+  for (const [n, label, color] of totals) {
+    ctx.font = digits;
     ctx.fillStyle = color;
-    ctx.fillText(String(n), sx, y + 14);
+    ctx.fillText(String(n), sx, 0);
     sx += ctx.measureText(String(n)).width + 8;
-    ctx.font = `16px ${SANS}`;
+    ctx.font = words;
     ctx.fillStyle = INK.dim;
-    ctx.fillText(label, sx, y + 12);
+    ctx.fillText(label, sx, -2);
     sx += ctx.measureText(label).width + 28;
   }
+  ctx.restore();
 }
 
 export default defineCell({

@@ -126,9 +126,9 @@ export const works: Work[] = [
   lab({ id: 'lab-ml', title: '機器學習', href: '/lab/ml/', series: 'lab', order: 3, topics: ['AI', '統計', '最佳化', '微積分', '資料'], blurb: '24 堂課，從第一個分類器做到自己搭神經網路。', since: '2026-05', color: '#859900' }),
   lab({ id: 'lab-rl', title: '強化學習', href: '/lab/rl/', series: 'lab', order: 4, topics: ['AI', '強化學習', '賽局'], blurb: '八堂課，教一個程式從一直輸玩到會贏。', since: '2026-05', color: '#2aa198' }),
   lab({ id: 'lab-cv', title: '電腦視覺', href: '/lab/cv/', series: 'lab', order: 5, topics: ['AI', '影像', '線性代數'], blurb: '八堂課，讓模型看圖、框東西，再問它到底在看哪裡。', since: '2026-05', color: '#4b7fa8' }),
-  lab({ id: 'lab-llm', title: '大型語言模型', href: '/lab/llm/', series: 'lab', order: 6, topics: ['AI', '文字', '機率', '線性代數'], blurb: '八堂課，從斷詞開始，親手做一個迷你 GPT。', since: '2026-05', color: '#cb4b16' }),
+  lab({ id: 'lab-llm', title: '大型語言模型', href: '/lab/llm/', series: 'lab', order: 6, topics: ['AI', '文字', '機率', '線性代數'], blurb: '八堂課，親手做一個迷你 GPT。它會背詩，也會一本正經地算錯。', since: '2026-05', color: '#cb4b16' }),
   lab({ id: 'lab-agent', title: 'AI Agent', href: '/lab/agent/', series: 'lab', order: 7, topics: ['AI', '文字', '演算法'], blurb: '八堂課，不用框架，手刻一個會自己查資料、用工具的 agent。', since: '2026-05', color: '#dc322f' }),
-  lab({ id: 'lab-diffusion', title: '生成式影像', href: '/lab/diffusion/', series: 'lab', order: 8, topics: ['AI', '影像', '隨機'], blurb: '八堂課，把圖片弄成雜訊，再教模型一步步倒回來。', since: '2026-05', color: '#6c71c4' }),
+  lab({ id: 'lab-diffusion', title: '生成式影像', href: '/lab/diffusion/', series: 'lab', order: 8, topics: ['AI', '影像', '隨機'], blurb: '八堂課。先在雪花裡猜數字，最後讓模型把你的生日寫出來。', since: '2026-05', color: '#6c71c4' }),
 
   /* ---------------- 學・迷宮 ---------------- */
   { id: 'maze', title: '往迷宮倒水', href: '/maze/', door: 'learn', area: 'maze', topics: ['演算法', '隨機', '地圖'], blurb: '同一塊地，十種挖法。倒水下去，十種脾氣就看出來了。', since: '2026-02', color: '#db7350' },

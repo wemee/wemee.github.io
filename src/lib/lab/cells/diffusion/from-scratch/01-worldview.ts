@@ -147,20 +147,26 @@ export default defineCell({
 
     // 直接把雪花撥開。程式碼裡的 s 靠在螢幕左緣，手機上拖沒幾步就到底
     let from = 0;
+    let moved = false; // 直著滑的手指也會晃幾格，橫移夠多才算在撥雪花
     const onSnow = (p: { x: number; y: number }) => {
       const { size } = layout(stage.width, stage.height);
       return p.x <= size && p.y <= size + 12;
     };
     stage.drag({
+      sideways: true, // 手機上雪花佔滿整個寬，直著滑要能捲頁
       start(p) {
         if (!digits.length || !onSnow(p)) return false;
         from = out.values.s;
+        moved = false;
         return true;
       },
       move(p) {
+        if (!moved && Math.abs(p.x - p.startX) < 6) return;
+        moved = true;
         const { size } = layout(stage.width, stage.height);
         out.set('s', from + (p.x - p.startX) / travel(size));
       },
+      end: (_, cancelled) => void (cancelled && moved && out.set('s', from)),
     });
     stage.hover((p) => {
       const on = !!p && onSnow(p);
@@ -211,6 +217,7 @@ export default defineCell({
     function answer(n: number) {
       const { i, s } = out.values;
       if (!digits.length || solved) return;
+      out.ran();
       if (s === 1) {
         // 完全沒有訊號：不管猜什麼，都是他自己看出來的
         sound.pluck(['C4', 'D4', 'E4', 'G4', 'A4'][n % 5], { gain: 0.12 });

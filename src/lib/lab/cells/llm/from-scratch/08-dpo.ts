@@ -5,7 +5,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import type { GPT } from '@/lib/lab/minigpt';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** notebook 的 8 組偏好配對 */
 export const JUDGED = [[2, 3], [4, 1], [5, 5], [7, 2], [6, 3], [1, 8], [3, 3], [9, 0]] as const;

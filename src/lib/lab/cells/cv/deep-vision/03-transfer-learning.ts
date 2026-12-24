@@ -3,7 +3,6 @@ import { INK } from '@/lib/lab/colors';
 import { parseFeatures, train } from '@/lib/lab/cv/fewshot';
 import { bytes, CREDIT, loadPhoto, once, raster, ready } from '@/lib/lab/cv/photo';
 import { ZH } from '@/lib/lab/cv/smallnet';
-import { talker } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -163,7 +162,6 @@ export default defineCell({
   leaves: '狗、貓的圖不夠，能不能把同一張翻一翻、裁一裁，當成好幾張？',
 
   run(out) {
-    const say = talker(out);
     const view: View = { sheet: null, dog: null, k: 1, guess: new Uint8Array(101), at: [], hot: -1 };
     const learned = new Map<string, Uint8Array[]>();
     const stage = out.canvas({ height: (w) => (w >= 620 ? [296, 470] : [260, 420]), label: '一百張考題被分到十類' }, (ctx, w, h) => {
@@ -213,12 +211,12 @@ export default defineCell({
       const n = right(view.guess);
       const dog = view.guess[DOG];
       stage.label = `${pretrained ? '看過 ImageNet' : '亂數'}的 backbone，每類 ${k} 張、練 ${epochs} 輪，100 張考題答對 ${n} 張`;
-      if (changed.length > 1 && !v.epochs) say(null);
-      else if (!v.epochs) say(`新頭還是亂數，等於用猜的，對 ${n} 張。`);
-      else if (!pretrained) say(`同一顆頭、同樣的考題，沒看過世界的 backbone 只對 ${n} 張。`);
-      else if (v.k === 1 && v.epochs >= 30) say(`每類只看過一張，就對 ${n} 張。後座那隻狗，它說是${ZH[dog]}。`);
-      else if (v.epochs >= 30) say(`每類 ${v.k} 張，對 ${n} 張。後座那隻狗，它說是${ZH[dog]}。`);
-      else say(`練 ${v.epochs} 輪，對 ${n} 張。再往右拖。`);
+      if (changed.length > 1 && !v.epochs) out.say(null);
+      else if (!v.epochs) out.say(`新頭還是亂數，等於用猜的，對 ${n} 張。`);
+      else if (!pretrained) out.say(`同一顆頭、同樣的考題，沒看過世界的 backbone 只對 ${n} 張。`);
+      else if (v.k === 1 && v.epochs >= 30) out.say(`每類只看過一張，就對 ${n} 張。後座那隻狗，它說是${ZH[dog]}。`);
+      else if (v.epochs >= 30) out.say(`每類 ${v.k} 張，對 ${n} 張。後座那隻狗，它說是${ZH[dog]}。`);
+      else out.say(`練 ${v.epochs} 輪，對 ${n} 張。再往右拖。`);
     };
   },
 });

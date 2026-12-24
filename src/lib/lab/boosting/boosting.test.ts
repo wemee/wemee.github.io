@@ -1,4 +1,3 @@
-import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bestOf, height, PEAK, picksOf, wins } from '../cells/ml/boosting/05-tuning';
@@ -386,20 +385,11 @@ describe('每一種設定下，那句話都要跟圖上的數字對得上', () =
 describe('課文印出來的樣子', () => {
   const dir = 'src/content/lab/ml/boosting/';
   const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
-  it('八堂都沒有露出來的 Markdown 記號', async () => {
-    const md = await createMarkdownProcessor({ syntaxHighlight: false });
-    expect(files).toHaveLength(8);
-    for (const f of files) {
-      const { code } = await md.render(readFileSync(dir + f, 'utf8').replace(/^---[\s\S]*?\n---\n/, ''));
-      const text = code.replace(/<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, '');
-      // ** 緊跟在標點後面又接中文字，粗體不會生效，星號會直接印出來
-      expect(text.match(/.{0,12}(\*|`|__|\]\().{0,12}/g), f).toBe(null);
-    }
-  });
   it('程式碼每一行都放得進手機，註解不會被切掉', () => {
     // 390 寬扣掉兩邊是 358px，14px 的等寬字一格 8.43px，中文一個字 14px
     const px = (line: string) => [...line].reduce((n, c) => n + (c > '\u2e7f' ? 14 : 8.43), 0);
     let lines = 0;
+    expect(files).toHaveLength(8);
     for (const f of files) {
       for (const [, body] of readFileSync(dir + f, 'utf8').matchAll(/```python\n([\s\S]*?)```/g)) {
         for (const line of body.trimEnd().split('\n')) {

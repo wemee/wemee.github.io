@@ -3,7 +3,6 @@ import { INK, rampRGB } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import { giveBack } from '@/lib/lab/pytorch/handoff';
 import { manualSeed } from '@/lib/lab/torch';
 
 /**
@@ -221,7 +220,6 @@ export default defineCell({
   leaves: '算力夠了，資料卻只有幾張。沒有幾萬張圖，還教得動嗎？',
 
   run(out) {
-    giveBack(out);
     const c = corner();
     let t = finish(out.values.size);
     let legs: ReturnType<typeof paceOf> = [];

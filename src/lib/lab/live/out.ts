@@ -25,8 +25,8 @@ export interface Stage {
   label: string;
   /** 只有值沒變、你自己想重畫時才需要 */
   draw(): void;
-  /** 在圖上直接拖。start 回傳 false 就是沒抓到，手機照常捲頁 */
-  drag(options: Omit<DragOptions, 'point'>): void;
+  /** 在圖上直接拖。start 回傳 false 就是沒抓到，手機照常捲頁。sideways：只有橫的拖算數，手指直著滑還是捲頁 */
+  drag(options: Omit<DragOptions, 'point'> & { sideways?: boolean }): void;
   /** 滑鼠移過去；離開時收到 null。觸控的點一下也會收到，放開 1 秒後收到 null */
   hover(fn: (p: Point | null) => void): void;
   tap(fn: (p: Point) => void): void;
@@ -49,6 +49,11 @@ export interface Out<P extends Params = Params> {
   print(): (html: string) => void;
   /** DataFrame 長相的表格 */
   table(): (data: { head: string[]; rows: (string | number)[][]; index?: (string | number)[]; mark?: (row: number, col: number) => boolean }) => void;
+  /**
+   * 訪客直接在圖上做了一件事，程式碼上的值沒變：也算執行一次，In [ ] 有編號、側欄有進度。
+   * 用 stage.drag 拖的會自動算，點一下或按自己放的按鈕才要叫。
+   */
+  ran(): void;
   /** 每 1/60 秒叫一次。回傳 false 就睡著，值改變或有人碰圖才醒來；離開畫面自動停 */
   loop(step: (dt: number) => void | false): void;
   /** 使用者要求減少動態效果 */
@@ -68,6 +73,11 @@ export interface OutHost {
   light: (name: string | null) => void;
   /** 使用者自己動過了沒。示範的時候不能把結論先說出來 */
   touched: () => boolean;
+  /** 有人直接在圖上動手了，還不知道會不會動到東西 */
+  hand: () => void;
+  /** 正按著：等放手才算執行一次 */
+  hold: (on: boolean) => void;
+  ran: () => void;
   thumb: boolean;
   signal: AbortSignal;
 }
@@ -161,11 +171,27 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
           view.ctx.restore();
         },
         drag(options) {
+          view.canvas.dataset.drag = ''; // 圖上有把手，mount.ts 接手示範時要看
+          if (options.sideways) {
+            // 直的交給瀏覽器。onDrag 抓到東西就會擋下整個手勢，所以搶在它前面攔住
+            view.canvas.style.touchAction = 'pan-y pinch-zoom';
+            view.canvas.addEventListener('touchstart', (e) => e.stopImmediatePropagation(), { signal, capture: true, passive: true });
+          }
           const off = onDrag(view.canvas, {
             point: view.point,
-            start: (p) => options.start?.(p),
+            start(p) {
+              host.hand();
+              const got = options.start?.(p);
+              host.hold(got !== false);
+              return got;
+            },
             move: (p) => (options.move?.(p), wake()),
-            end: (p, cancelled) => (options.end?.(p, cancelled), wake()),
+            end(p, cancelled) {
+              options.end?.(p, cancelled);
+              host.hold(false);
+              if (!cancelled) host.ran();
+              wake();
+            },
           });
           signal.addEventListener('abort', off);
         },
@@ -187,7 +213,7 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
           signal.addEventListener('abort', () => clearTimeout(timer));
         },
         tap(fn) {
-          view.canvas.addEventListener('click', (e) => (fn(view.point(e)), wake()), { signal });
+          view.canvas.addEventListener('click', (e) => (host.hand(), fn(view.point(e)), wake()), { signal });
         },
       };
       stages.push(stage);
@@ -224,6 +250,8 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
           '</tbody></table>';
       };
     },
+
+    ran: host.ran,
 
     loop(step) {
       const loop = createLoop({

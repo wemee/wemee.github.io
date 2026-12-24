@@ -7,7 +7,7 @@ import { PyError, type CellDef, type DemoStep } from './cell';
 import { nearest, REACH } from './hit';
 import { createOut } from './out';
 import { defaults, settle, shown, stopOf, type NumParam, type Params, type PickParam } from './params';
-import { esc } from './render';
+import { columns, esc } from './render';
 
 export interface MountOptions {
   /** 使用者動過、而且停手了：回傳新的執行編號 */
@@ -20,12 +20,14 @@ export interface MountOptions {
 
 export interface LiveCell {
   readonly values: Record<string, any>;
+  /** 等於訪客自己動手：示範會先停、動過的先放回去 */
   set(name: string, value: any): void;
   reset(): void;
   /** 按在這一點（視窗座標）會算誰的。檢查腳本量觸控範圍用 */
   at(x: number, y: number, touch: boolean): HTMLElement | null;
   /** 從頭示範一次；回傳的 Promise 在演完或被打斷時結束 */
   demo(): Promise<void>;
+  /** 停掉示範，還沒開始的也不演了 */
   stop(): void;
   destroy(): void;
 }
@@ -43,6 +45,8 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
   const changed = new Set<string>(Object.keys(params));
   /** 剛按了復原，還沒再碰：那句話要回到邀請，不能拿「值變回來了」當成發現 */
   let restored = false;
+  /** 示範動過、還沒收回去的名字 */
+  const borrowed = new Set<string>();
   let raf = 0;
   let turn = 0;
 
@@ -58,6 +62,14 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     set: (name, value) => put(name, value, true),
     light: (name) => $$('[data-slot]').forEach((el) => el.toggleAttribute('data-lit', el.dataset.slot === name)),
     touched: () => 'touched' in root.dataset && !restored,
+    hand: () => (restored = false),
+    hold: (on) => (holding = on),
+    ran: () => {
+      root.dataset.touched = '';
+      restored = false;
+      acted ||= 'ran';
+      commitSoon();
+    },
     thumb: !!options.thumb,
     signal,
   });
@@ -107,6 +119,14 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
 
   /* ---------- 改值 ---------- */
 
+  /** 有註解的行：黃字變長幾格，註解前面就少空幾格，才不會跟著跑。room 是兩邊加起來的寬度 */
+  const slotWidth = (line: HTMLElement) =>
+    [...line.querySelectorAll<HTMLElement>('.slot:is(.num, .flag, .pick, .text)')].reduce((n, el) => n + columns(el.dataset.value ?? el.textContent!), 0);
+  const tails = $$('.ln > .gap').map((gap) => {
+    const line = gap.parentElement!;
+    return { gap, line, room: Number(gap.style.getPropertyValue('--g')) + slotWidth(line) };
+  });
+
   /** 印到程式碼上 */
   const print = () => {
     for (const el of $$('[data-slot]')) {
@@ -131,6 +151,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
         }
       }
     }
+    for (const { gap, line, room } of tails) gap.style.setProperty('--g', String(Math.max(2, room - slotWidth(line))));
     // 示範改的不算，沒什麼好復原的
     $('[data-reset]')?.toggleAttribute('disabled', !dirty() || !('touched' in root.dataset));
   };
@@ -141,19 +162,42 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
   function put(name: string, value: any, byUser: boolean): boolean {
     const p = params[name];
     const next = settle(p, value);
-    if (next === values[name]) return false;
+    // 示範剛好停在他要的地方：值沒變，但這是他選的，一樣要有結論、算執行一次
+    if (next === values[name] && !(byUser && borrowed.has(name))) return false;
     values = { ...values, [name]: next };
     changed.add(name);
     if (byUser) {
       root.dataset.touched = '';
       restored = false;
-    }
+      borrowed.delete(name);
+      acted = 'put';
+    } else borrowed.add(name);
     print();
     schedule();
     if (byUser) {
       tick(name);
       commitSoon();
     }
+    return true;
+  }
+
+  /**
+   * 把示範動過的放回預設值，馬上重算：接著的這一下要算在原來的樣子上。
+   * 不然示範剛把一行點掉，訪客照邀請句去點，反而是點回來。keep 是他正抓著的數字，從示範停的地方接著拖。
+   */
+  function giveBack(keep?: string): boolean {
+    const names = [...borrowed].filter((name) => name !== keep);
+    if (!names.length) return false;
+    values = { ...values };
+    for (const name of names) {
+      values[name] = params[name].value;
+      changed.add(name);
+      borrowed.delete(name);
+    }
+    restored = true;
+    print();
+    cancelAnimationFrame(raf);
+    compute();
     return true;
   }
 
@@ -210,6 +254,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
 
   const openRail = (el: HTMLElement, touch: boolean) => {
     rail.hidden = false;
+    delete rail.dataset.beside;
     syncRail(el);
     const host = code!.getBoundingClientRect();
     const slot = el.getBoundingClientRect();
@@ -217,7 +262,6 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     const edge = document.documentElement.clientWidth - 8;
     let left = Math.max(8, Math.min(slot.left + slot.width / 2 - width / 2, edge - width));
     let top = slot.bottom + 8;
-    let beside = false;
     if (touch) {
       // 手指會擋住數字和它下面，所以放上面，值也印在上面
       if (slot.top > rail.offsetHeight + 24) top = slot.top - rail.offsetHeight - 18;
@@ -228,12 +272,11 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
       const most = Math.max(now, ...[p.stops[0], p.stops[p.stops.length - 1]].map((v) => p.show(v, values).length));
       const end = lineEnd(el, slot) + (slot.width / now) * (most - now) + 22;
       if (end + width <= Math.min(edge, host.right)) {
+        rail.dataset.beside = ''; // 數字就在旁邊，不必再印一次；跟這一行一樣高，不壓到上下兩行
         left = end;
         top = slot.top + (slot.height - rail.offsetHeight) / 2;
-        beside = true;
       }
     }
-    rail.toggleAttribute('data-beside', beside); // 數字就在旁邊，不必再印一次
     rail.style.left = `${left - host.left}px`;
     rail.style.top = `${top - host.top}px`;
   };
@@ -257,16 +300,25 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     return put(name, p.stops[Math.max(0, Math.min(last, stopOf(p, values[name]) + by))], true);
   };
 
+  const aimAt = (e: PointerEvent) => {
+    reach = e.pointerType === 'mouse' ? REACH.mouse : REACH.touch;
+    return find(e);
+  };
+
   /** 按下去時瞄準的那個。放開時還在它附近才算點到 */
   let aim: HTMLElement | null = null;
-  let grab: { id: number; el: HTMLElement; x: number; from: number; left: number; right: number; moved: boolean } | null = null;
+  /** 接手的這一下：示範動過的放回去以後字會換位置，所以先記住他按的是誰、按在哪 */
+  let first: { el: HTMLElement | null; x: number; y: number } | null = null;
+  /** 這一次按著的時候有沒有真的動到東西 */
+  let acted: '' | 'put' | 'ran' = '';
+  /** back 是手勢被瀏覽器收回時要回到的那一格 */
+  let grab: { id: number; el: HTMLElement; x: number; from: number; back: number; left: number; right: number; moved: boolean } | null = null;
   /** 手抖這麼多 px 以內算點，不算拖 */
   const SLOP = 4;
 
   on(code, 'pointerdown', (e) => {
     if (e.button !== 0 || grab || inMenu(e)) return;
-    reach = e.pointerType === 'mouse' ? REACH.mouse : REACH.touch;
-    aim = find(e);
+    aim = first ? first.el : aimAt(e);
     if (!aim || params[aim.dataset.slot!].kind === 'text') return;
     const el = aim;
     // 不要選到旁邊的字；而且按在字外面一點點，焦點也要給它
@@ -281,12 +333,13 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     const length = Math.max(110, Math.min(300, last * 28));
     const f = last ? from / last : 0;
     // 數字靠近螢幕邊時，剩下的路要壓縮，不然手機上永遠拖不到最大
-    const room = (want: number, have: number) => Math.max(1, Math.min(want, Math.max(have - 10, 64)));
+    const room = (want: number, have: number) => Math.max(1, Math.min(want, Math.max(have - 10, 24)));
     grab = {
       id: e.pointerId,
       el,
       x: e.clientX,
       from,
+      back: borrowed.has(el.dataset.slot!) ? stopOf(p, p.value) : from,
       left: room(length * f, e.clientX),
       right: room(length * (1 - f), document.documentElement.clientWidth - e.clientX),
       moved: false,
@@ -311,6 +364,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
       dx = e.clientX - grab.x;
       root.dataset.grabbing = '';
       openRail(el, e.pointerType !== 'mouse');
+      if (borrowed.size) put(el.dataset.slot!, values[el.dataset.slot!], true);
     }
     const p = numOf(el);
     const last = p.stops.length - 1;
@@ -321,18 +375,20 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
 
   const release = (e: PointerEvent) => {
     if (!grab || e.pointerId !== grab.id) return;
-    const { el, from, moved } = grab;
+    const { el, back, moved } = grab;
     grab = null;
     holding = false;
     rail.hidden = true;
     delete root.dataset.grabbing;
     el.toggleAttribute('data-held', false);
     const p = numOf(el);
+    const box = el.getBoundingClientRect();
+    // 抓著示範停在半路的數字卻沒有拖：也放回去，從原來的值算起
+    if (!moved) giveBack();
     // 手指其實是要捲頁：剛才那幾 px 不算
-    if (e.type !== 'pointerup') return void (moved && put(el.dataset.slot!, p.stops[from], true));
+    if (e.type !== 'pointerup') return void (moved && put(el.dataset.slot!, p.stops[back], true));
     if (moved) return;
     // 沒拖，只是點一下：點左半邊減一格、右半邊加一格，跟拖的方向一樣。已經到底就往回走
-    const box = el.getBoundingClientRect();
     const by = e.clientX < box.left + box.width / 2 ? -1 : 1;
     if (!step(el, by)) step(el, -by);
   };
@@ -351,8 +407,9 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
 
   on(code, 'click', (e) => {
     if (inMenu(e)) return;
+    const stayed = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < REACH.touch;
     // 鍵盤按的沒有座標（detail 是 0），直接看焦點在誰身上
-    const el = e.detail === 0 ? (e.target as Element).closest<HTMLElement>('[data-slot]') : find(e) === aim ? aim : null;
+    const el = e.detail === 0 ? (e.target as Element).closest<HTMLElement>('[data-slot]') : stayed || find(e) === aim ? aim : null;
     if (el !== menuFor) closeMenu();
     if (!el) return;
     const name = el.dataset.slot!;
@@ -462,7 +519,9 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     });
     on(el, 'compositionend', () => put(name, el.value, true));
     on(el, 'keydown', (e) => {
-      if ((e.key === 'Enter' && !e.isComposing) || e.key === 'Escape') el.blur();
+      // 注音選字的 Enter 不是打完了。Safari 送來時 isComposing 已經是 false，只剩 229 認得出來
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' || e.key === 'Escape') el.blur();
     });
   };
 
@@ -476,8 +535,10 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
   const reset = () => {
     for (const [k, p] of Object.entries(params)) if (values[k] !== p.value) changed.add(k);
     values = defaults(params) as Record<string, any>;
+    borrowed.clear();
     restored = true;
     print();
+    out.say(null); // 算得慢的課，舊結論不要多留那一兩秒
     schedule();
   };
   on($('[data-reset]'), 'click', reset);
@@ -491,6 +552,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
   ghost.setAttribute('aria-hidden', 'true');
   ghost.innerHTML =
     '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 2.5v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5 6.3-.5z" fill="#fff" stroke="#00212b" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  ghost.hidden = true;
   if (!options.thumb) root.append(ghost);
 
   let playing: { cancel(): void } | null = null;
@@ -530,10 +592,14 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
         };
         requestAnimationFrame(go);
       });
+    ghost.hidden = options.thumb ?? false;
+    const [left, right] = [ghost.offsetLeft, ghost.offsetLeft + ghost.offsetWidth];
     const place = (el: HTMLElement, dx = 0) => {
       const host = root.getBoundingClientRect();
       const slot = el.getBoundingClientRect();
-      ghost.style.translate = `${slot.left - host.left + slot.width * 0.6 + dx}px ${slot.top - host.top + slot.height * 0.55}px`;
+      // 不可以跑到畫面外：手機的整頁會被它撐寬
+      const x = Math.max(-left - host.left, Math.min(slot.left - host.left + slot.width * 0.6 + dx, document.documentElement.clientWidth - host.left - right));
+      ghost.style.translate = `${x}px ${slot.top - host.top + slot.height * 0.55}px`;
     };
 
     ghost.toggleAttribute('data-on', true);
@@ -568,32 +634,61 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     ghost.toggleAttribute('data-on', false);
     ghost.toggleAttribute('data-down', false);
     $$('[data-lit]').forEach((el) => el.toggleAttribute('data-lit', false));
+    if (alive && dirty()) reset();
+    if (alive && options.replay) await sleep(900);
     playing = null;
-    if (!alive) return;
-    if (dirty()) reset();
-    if (options.replay) {
-      await sleep(900);
-      if (alive) return demo();
-    }
+    if (alive && options.replay) return demo();
+    // 淡出之後整個收掉，不然手機轉成直的，它還留在橫的那個位置
+    setTimeout(() => playing || (ghost.hidden = true), 400);
   }
 
+  /** 一碰就換手。示範動過的先放回去，再算這一下；拖數字的從示範停的地方接著拖 */
+  let waiting = 0;
+  const takeOver = (e?: Event) => {
+    stop();
+    first = null;
+    clearTimeout(waiting);
+    if ('touched' in root.dataset) return void (restored = false);
+    const at = e?.type === 'pointerdown' ? (e as PointerEvent) : null;
+    const pressed = at && !inMenu(at) && code?.contains(at.target as Node) ? aimAt(at) : null;
+    // 圖上的把手也是示範停在哪就從哪接著拖，放開才知道他有沒有真的拖
+    const handle = at && (at.target as Element).closest('canvas[data-drag]') && [...borrowed].every((name) => params[name].kind === 'num');
+    const held = pressed && params[pressed.dataset.slot!].kind === 'num' ? pressed.dataset.slot : undefined;
+    const gave = !handle && giveBack(held);
+    if (gave && at) first = { el: pressed, x: at.clientX, y: at.clientY };
+    if (!gave) restored = false;
+    acted = '';
+    root.dataset.touched = '';
+    print();
+  };
+
+  /** 按著圖的手放開了：有拖就接著玩，只是點一下、或其實要捲頁，就回到開頭 */
+  const letGo = (e: Event) => {
+    if (!borrowed.size || grab) return;
+    clearTimeout(waiting);
+    if (e.type === 'pointercancel') return void giveBack();
+    // 手指點一下，click 會晚一點才到
+    waiting = window.setTimeout(() => {
+      if (!acted) return void giveBack();
+      // 他動的是圖，不是值：示範停在這裡的那句話還沒說過
+      if (acted === 'ran') {
+        borrowed.forEach((name) => changed.add(name));
+        schedule();
+      }
+      borrowed.clear();
+    }, 120);
+  };
+
+  let begin = 0;
   if (!options.thumb) {
-    // 一碰就換手：值停在示範到的地方，從那裡接著拖
-    const takeOver = () => {
-      stop();
-      restored = false;
-      if ('touched' in root.dataset) return;
-      root.dataset.touched = '';
-      print();
-    };
-    root.addEventListener('pointerdown', takeOver, { signal, capture: true });
-    root.addEventListener('keydown', takeOver, { signal, capture: true });
+    for (const type of ['pointerdown', 'keydown'] as const) root.addEventListener(type, takeOver, { signal, capture: true });
+    for (const type of ['pointerup', 'pointercancel'] as const) root.addEventListener(type, letGo, { signal });
     if (!reducedMotion()) {
       const seen = new IntersectionObserver(
         ([entry]) => {
           if (!entry.isIntersecting) return;
           seen.disconnect();
-          setTimeout(() => signal.aborted || 'touched' in root.dataset || void demo(), 900);
+          begin = window.setTimeout(() => signal.aborted || 'touched' in root.dataset || void demo(), 900);
         },
         { threshold: 0.4 },
       );
@@ -610,18 +705,24 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     get values() {
       return values;
     },
-    set: (name, value) => void put(name, value, true),
+    set(name, value) {
+      takeOver();
+      put(name, value, true);
+    },
     reset,
     at(clientX, clientY, touch) {
       reach = touch ? REACH.touch : REACH.mouse;
       return find({ clientX, clientY });
     },
     demo,
-    stop,
+    stop() {
+      clearTimeout(begin);
+      stop();
+    },
     destroy() {
       stop();
       cancelAnimationFrame(raf);
-      clearTimeout(settleTimer);
+      for (const timer of [settleTimer, waiting, begin]) clearTimeout(timer);
       abort.abort();
       rail.remove();
       menu.remove();

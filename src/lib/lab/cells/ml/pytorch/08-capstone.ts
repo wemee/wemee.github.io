@@ -4,7 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
-import { attract, countRun, onReset, touched } from '@/lib/lab/pytorch/handoff';
+import { attract, onReset, touched } from '@/lib/lab/pytorch/handoff';
 import { cnn, unpack, type Tensor } from '@/lib/lab/pytorch/nets';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
@@ -290,10 +290,7 @@ export default defineCell({
         Object.assign(view.scissors!, { x: p.x, y: p.y });
         work(p.x - p.dx, p.y - p.dy, p.x, p.y);
       },
-      end: () => {
-        view.scissors = null;
-        countRun(out, 'load');
-      },
+      end: () => (view.scissors = null),
     });
     void ready.then(() => {
       if (!shop) return;
