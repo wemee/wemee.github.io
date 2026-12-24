@@ -7,7 +7,7 @@ import type { DiggerId } from './diggers';
 import { createFlatGround } from './flat';
 import { createGround, type Camera } from './ground';
 import { E, MAX_SIZE, MIN_SIZE, N, S, W, measure, pour, route, type Dir } from './maze';
-import { Plot, deepest } from './plot';
+import { Plot, deepest, scaleMarks } from './plot';
 import { QUIZ_SIZE, TWINS, makeQuiz, type Question } from './quiz';
 import { SOILS, wetColor } from './soils';
 import { noises } from './sounds';
@@ -341,6 +341,7 @@ export function mountMaze() {
       (t ? `${Math.round(t.deadEnds * 100)}% 是死路，最長的路 ${t.longest} 步。` : '正在挖。') +
       `共 ${(n * n).toLocaleString('en-US')} 格，一格 ${(bigBox.size / n).toFixed(bigBox.size / n < 10 ? 1 : 0)}px。` +
       `我放慢給你看的，電腦自己挖${plot.milliseconds < 0.1 ? '不到 0.1' : `只要 ${plot.milliseconds.toFixed(1)}`} 毫秒。`;
+    showScale();
   };
   /** 挖完要不要自動倒水 */
   let thenPour = false;
@@ -366,12 +367,18 @@ export function mountMaze() {
   });
   showMood();
 
+  /** 顏色最深是幾步。和十塊地一樣大的用同一把尺，才比得起來；改過大小的跟著自己走 */
+  const deepOf = (plot: Plot) => (plot.size === landSize ? deepest(landSize) : plot.deep);
   /** 圖例：顏色對到幾步。色階是開根號的，刻度也跟著 */
   const showScale = () => {
-    const deep = deepest(landSize);
-    const stops = Array.from({ length: 21 }, (_, i) => `${wetColor(soil.soil, (i / 20) ** 2 * deep, deep)} ${i * 5}%`);
-    $('#scale').style.setProperty('--ramp', stops.join());
-    $('#scale').innerHTML = [0, 10, 50, 100, 200, 300].filter((d) => d < deep).map((d) => `<i style="left:${Math.sqrt(d / deep) * 100}%">${d}</i>`).join('');
+    for (const [ramp, deep] of [[$('#scale'), deepest(landSize)], [$('#near-scale'), current ? deepOf(current.plot) : 1]] as const) {
+      const stops = Array.from({ length: 21 }, (_, i) => `${wetColor(soil.soil, (i / 20) ** 2 * deep, deep)} ${i * 5}%`);
+      ramp.style.setProperty('--ramp', stops.join());
+      ramp.innerHTML = scaleMarks(deep)
+        .map((d) => [d, Math.sqrt(d / deep)])
+        .map(([d, at]) => `<i style="left:${at * 100}%"${at > 0.9 ? ' class="edge"' : ''}>${d.toLocaleString('en-US')}</i>`)
+        .join('');
+    }
   };
   const drawMinis = () => {
     for (const b of $$('#mini button')) {
@@ -382,7 +389,7 @@ export function mountMaze() {
       const flow = plot.flow ?? (plot.digging ? null : pour(plot.maze, 0));
       m.clearRect(0, 0, c.width, c.height);
       for (let i = 0; i < plot.size ** 2; i++) {
-        m.fillStyle = flow ? wetColor(soil.soil, flow.dist[i], deepest(plot.size)) : soil.dug;
+        m.fillStyle = flow ? wetColor(soil.soil, flow.dist[i], deepOf(plot)) : soil.dug;
         m.fillRect((i % plot.size) * cell, ((i / plot.size) | 0) * cell, cell + 0.5, cell + 0.5);
       }
     }
@@ -783,7 +790,7 @@ export function mountMaze() {
       const { plot } = field;
       if (!plot.size || field.bury > 0.98 || (field === mystery && !current)) continue;
       const b = place(field.box);
-      ground.patch(plot.patch, b.x, b.y, b.size, deepest(plot.size), field.bury < 0.02 ? 0 : field.bury);
+      ground.patch(plot.patch, b.x, b.y, b.size, mode === 'card' ? deepOf(plot) : deepest(plot.size), field.bury < 0.02 ? 0 : field.bury);
       if (plot.digging && field.bury < 0.5) for (const c of plot.job.dig.heads) {
         const p = spot(field, c);
         drawCricket(g, p.x, p.y, Math.max(p.cell * 1.15, 8), Math.sin(now * 9 + c) * 2.4, now * 40, soil, { outline: true });
@@ -858,10 +865,10 @@ export function mountMaze() {
     let angle = facing;
     if (chase.state === 'escaped') {
       const t = Math.min(ending / 0.7, 1);
-      // 右邊沒地方站（手機）就往下跳
+      // 右邊沒地方站（手機）就往下跳，停在靜音鈕上面，不蓋到它
       const beside = width - goal.x > goal.cell * 3;
       x += t * (beside ? goal.cell * 2.2 : -goal.cell * 0.3);
-      y += (beside ? 0 : t * (goal.cell * 0.5 + 34)) - Math.sin(t * Math.PI) * goal.cell * 2.4;
+      y += (beside ? 0 : t * (goal.cell * 0.5 + 36 - size * 0.55)) - Math.sin(t * Math.PI) * goal.cell * 2.4;
       size *= 1 + Math.sin(t * Math.PI) * 0.7;
       angle = facing + t * (beside ? 0.6 : 1.6);
     } else if (chase.state === 'drowned') {

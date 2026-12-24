@@ -25,6 +25,8 @@ class Witness {
   stoppedCars = new Set<number>();
   spreads: number[] = [];
   flatFor = 0;
+  /** 上次確定平了是什麼時候 */
+  calmed = -1;
   recalled = -1;
   /** 自駕車第一次慢到擋路的時間 */
   blocked = Infinity;
@@ -100,6 +102,7 @@ class Witness {
     this.forget();
     this.spreads = [];
     this.flatFor = 0;
+    this.calmed = -1;
   }
 
   /** pace 是縮時倍率：看板看的是真實時間 */
@@ -135,6 +138,7 @@ class Witness {
       }
     }
     this.flatFor = this.spread < 1.5 ? this.flatFor + DT : 0;
+    if (this.flatFor > 6) this.calmed = core.time;
     if (this.flatFor > 5 && lever !== null && lever >= 5) this.forget();
     // 沒有自駕車、自己散掉的
     const last = this.taps.at(-1)?.at ?? Infinity;
@@ -201,23 +205,27 @@ const TRUTH: [RegExp, (w: Witness, m: RegExpMatchArray) => boolean][] = [
   [/^看能撐多久$/, (w) => w.lever === null && (w.spread < 3 || w.core.snapshot().min > w.core.snapshot().mean * 0.6 || !w.core.cars.some((c) => c.lit))],
   [/^波還沒散$/, (w) => w.lever === null && w.spread > 1.4],
   // 沒有踩、沒有擋、收工的時候是平的
+  [/^(這次你沒踩|它自己長回來)$/, (w) => w.story.origin!.cause === 'again' && !w.taps.length && w.calmed >= 0 && w.calmed < w.story.origin!.at],
+  [/^本來散了$/, (w) => w.lever === null && w.taps.length > 0 && w.calmed >= 0 && w.calmed < w.story.origin!.at],
   [/^(這次你沒踩|它自己長回來|波自己長回來)$/, (w) => !w.taps.some((t) => t.at > w.recalled) && w.blocked > w.story.origin!.at && w.recalled >= 0],
   [/^(收工沒多久|就塞回來了)$/, (w) => w.blocked > w.story.origin!.at && w.recalled >= 0 && w.story.origin!.at - w.recalled < 1],
   [/^(你剛剛擋路|才塞成這樣)$/, (w) => w.blocked <= w.story.origin!.at + 1],
+  [/^又塞回來了$/, (w) => w.story.origin!.cause === 'again' && w.core.snapshot().slow > 0],
   [/^(太貪心|又塞回來了|你開太快|才塞回來的)$/, (w) => w.blocked > w.story.origin!.at && w.story.origin!.cause === 'greedy' && !w.taps.some((t) => t.at < w.story.origin!.at)],
   [/^你又踩一腳$/, (w) => w.taps.length > 0],
   [/^又塞起來了$/, (w) => w.core.snapshot().slow >= 3],
 
   [/^自駕車上路$/, (w) => w.lever !== null],
-  [/^(開太快了|一樣撞進車陣|這波沒躲掉)$/, (w) => w.avStuckAt > w.steered && w.core.time - w.avStuckAt < 41],
-  [/^再撐一下$/, (w) => w.lever! < cruise(w.core.cars.length) * KMH * 0.65],
+  [/^開太快了$/, (w) => w.lever! > cruise(w.core.cars.length) * KMH * 0.66],
+  [/^(一樣撞進車陣|這波沒躲掉)$/, (w) => w.avStuckAt > w.steered && w.core.time - w.avStuckAt < 41],
+  [/^再撐一下$/, (w) => w.lever! < cruise(w.core.cars.length) * KMH * 0.68],
   [/^(前面停了它沒停|波到這就沒了)$/, (w) => w.aheadStop > w.avStuckAt],
   [/^前面空出來了$/, (w) => w.core.gap(w.core.steady!.car) > 24],
-  [/^(開這麼快|前面就是車陣)$/, (w) => w.core.snapshot().slow > 0 && w.lever! > cruise(w.core.cars.length) * KMH * 0.6],
+  [/^(開這麼快|前面就是車陣)$/, (w) => w.core.snapshot().slow > 0 && w.lever! > cruise(w.core.cars.length) * KMH * 0.66],
 
   [/^(熨平了|平是平了)$/, (w) => w.lever! >= 5 && w.spread < 5],
   [/^後面在跟上$/, (w) => w.lever! > w.core.snapshot().mean * KMH],
-  [/^還有點晃$/, (w) => w.spread >= 1],
+  [/^(還有點晃|又有點晃)$/, (w) => w.spread >= 1],
   [/^快要平了$/, (w) => w.spread < 1.6],
   [/^慢到想下車$/, (w) => w.core.snapshot().mean * KMH < 6.8],
   [/^均速([\d.]+)$/, (w, m) => Math.abs(w.core.snapshot().mean * KMH - Number(m[1])) < 0.051],
@@ -240,14 +248,17 @@ function behind(w: Witness, k: number): boolean {
 function lies(w: Witness): string | null {
   for (const text of w.says()) {
     if ([...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) < 256 ? 0.56 : 1), 0) > 7) return `「${text}」太長`;
-    const found = TRUTH.find(([re]) => re.test(text));
-    if (!found) return `「${text}」沒有對照`;
-    let ok = false;
-    try {
-      ok = found[1](w, text.match(found[0])!);
-    } catch {
-      // 帳上根本沒有這件事
-    }
+    // 同一句話可能有好幾種由來，有一條成立就好
+    const found = TRUTH.filter(([re]) => re.test(text));
+    if (!found.length) return `「${text}」沒有對照`;
+    const ok = found.some(([re, holds]) => {
+      try {
+        return holds(w, text.match(re)!);
+      } catch {
+        // 帳上根本沒有這件事
+        return false;
+      }
+    });
     if (!ok) return `「${text}」不是事實`;
   }
   // 圓心的時間從現在這一場起算
@@ -257,6 +268,8 @@ function lies(w: Witness): string | null {
     if (!w.taps.length || Math.abs(w.core.time - w.taps[0].at - m * 60 - s) > 1.1) return `圓心「${cap} ${num}」算錯`;
     if ((w.taps.length === 1) !== (cap === '那一腳之後')) return `圓心「${cap}」腳數不對`;
   }
+  if (cap === '自駕車收工' && w.recalled < 0) return `圓心「${cap}」可是沒有收工過`;
+  if (cap === '又塞回來之後' && !(w.calmed >= 0 && w.calmed < w.story.origin!.at)) return `圓心「${cap}」可是沒有平過`;
   // 「就是它」只掛在唯一被點過的那台
   const { culprit } = w.story;
   if (culprit >= 0 && (w.lever !== null || w.taps.some((t) => t.car !== culprit) || !w.taps.length)) return '「就是它」指錯';
@@ -364,6 +377,55 @@ describe('那一腳的帳', () => {
     });
     expect(grown).toBeGreaterThan(20);
     expect(grown).toBeLessThan(60);
+  });
+});
+
+describe('撞進車陣的時候', () => {
+  /** 和頁面下方的試片一樣：塞滿了才派車 */
+  const ram = (speed: number) => {
+    const w = new Witness();
+    w.tap(5);
+    w.run(110);
+    w.dispatch(speed);
+    const heard = new Set<string>();
+    w.run(330, 6, () => heard.add(w.says().join('，')));
+    return { heard: [...heard].join('／'), phase: w.story.phase };
+  };
+
+  it('9 最後會平，只說這波沒躲掉；10 開再久都不會平，才說開太快', () => {
+    const nine = ram(9);
+    expect(nine.phase).toBe('flat');
+    expect(nine.heard).toContain('這波沒躲掉，再撐一下');
+    expect(nine.heard).not.toMatch(/開太快|開這麼快/);
+    const ten = ram(10);
+    expect(ten.phase).toBe('driving');
+    expect(ten.heard).toContain('開太快了，一樣撞進車陣');
+    expect(ten.heard).not.toContain('再撐一下');
+  });
+});
+
+describe('散了又塞回來', () => {
+  it('21 台連點等分的四台：沒派過自駕車，圓心和看板都不提它', () => {
+    const w = new Witness(21);
+    w.run(3);
+    for (const car of [0, 5, 10, 15]) {
+      w.tap(car);
+      w.run(0.6);
+    }
+    const seen: string[] = [];
+    w.run(260, 6, () => {
+      expect(lies(w)).toBeNull();
+      expect(w.story.hole().cap + w.says().join()).not.toMatch(/收工/);
+      if (seen.at(-1) !== w.story.phase) seen.push(w.story.phase);
+    });
+    expect(seen).toEqual(['spreading', 'faded', 'jammed']);
+    expect(w.story.hole().cap).toBe('又塞回來之後');
+    // 這時候再踩一腳，也不能說成是自駕車收工害的
+    w.tap(3);
+    w.run(60, 6, () => {
+      expect(lies(w)).toBeNull();
+      expect(w.says().join()).not.toMatch(/收工/);
+    });
   });
 });
 
