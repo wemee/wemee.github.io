@@ -1,6 +1,7 @@
 import { drawCandy } from '../linalg/lessons/basisDraw';
 import { drawBand, drawPin } from '../linalg/lessons/projectionDraw';
 import { PRESS, TURN } from '../linalg/lessons/composition';
+import { drawCase, drawHand, drawSpring } from '../linalg/lessons/eigenDraw';
 import { drawGiraffe } from '../linalg/lessons/giraffe';
 import { after } from '../linalg/lessons/mat';
 import { drawFace, FACE } from './face';
@@ -113,31 +114,30 @@ const basis: Figure = {
 };
 
 const A: Mat2 = [2, 1, 1, 2];
-/** 轉一圈，只有兩個方向不會被掰歪 */
+/** 鬧鐘：撥藍針，紅針自己跟，疊在一起就響 */
 const eigen: Figure = {
-  view: { x: [-3, 3], y: [-2.15, 2.15] },
+  view: { x: [-2.4, 2.4], y: [-1.95, 2.3] },
   seconds: 7,
   rest: (k) => rot([1, 0], -0.35 + k * 3),
-  draw(p, _k, at) {
-    p.grid('square');
+  draw(p, k, at) {
     let t = Math.atan2(at[1], at[0]);
     // 靠近的時候卡住：這就是找到的感覺
-    const near = [0.785398, 2.356194, -0.785398, -2.356194].find((e) => Math.abs(t - e) < 0.09);
+    const near = [0.785398, 2.356194, -0.785398, -2.356194].find((e) => Math.abs(t - e) < 0.16);
     if (near !== undefined) t = near;
     const v = rot([1, 0], t);
-    const w = mul(A, v);
-    for (const e of [0.785398, 2.356194]) {
-      const d = rot([5, 0], e);
-      const on = near !== undefined && Math.abs(Math.sin(t - e)) < 0.01;
-      p.line([-d[0], -d[1]], d, on ? { pen: 'red', width: 3, seed: 5 } : { pen: 'pencil', width: 1.2, dash: [5, 9], alpha: 0.55, seed: 5 });
+    const o = p.px([0, 0]);
+    const small = p.w < 260;
+    if (near !== undefined) {
+      const d = rot([5, 0], near);
+      p.line([-d[0], -d[1]], d, { pen: 'red', width: small ? 1.4 : 2, seed: 5 });
     }
-    p.circle([0, 0], 1, { pen: 'pencil', width: 1.2, alpha: 0.7 });
-    p.arrow([0, 0], w, { pen: 'red', width: 3 });
-    p.arrow([0, 0], v, { pen: 'ink', width: 4 });
+    drawCase(p.g, { x: o[0], y: o[1], r: p.ux, kind: 'twin', ring: near === undefined ? 0 : 1, time: k * 7, small });
+    drawSpring(p.g, o, p.px(mul(A, v)), { unit: p.ux, width: small ? 1.8 : 3 });
+    drawHand(p.g, o, p.px(v), { width: small ? 3.4 : 6 });
   },
 };
 
-/** 一層一層蓋上去，蓋幾層就認得出是誰 */
+/** 一塊一塊疊上去，疊幾塊就認得出是誰 */
 const N = 26;
 let stack: ReturnType<typeof layers> | undefined;
 const svd: Figure = {
@@ -163,7 +163,7 @@ const svd: Figure = {
       g.fill();
     }
     const size = p.w < 220 ? 17 : 26;
-    p.text(`${count} 層`, [1.04, 0], { pen: 'red', size });
+    p.text(`${count} 塊`, [1.04, 0], { pen: 'red', size });
   },
 };
 
