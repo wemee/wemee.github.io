@@ -27,11 +27,14 @@ interface Item {
   info?: Opened;
   opening?: Promise<Opened>;
   made?: Result;
-  /** 設定改過了，要重壓 */
-  stale: boolean;
+  /** made 是照哪一套設定壓的。跟現在的設定對不上，那個檔案就不能存出去 */
+  madeAs?: string;
+  /** 在輸送帶上壓過、進箱子了 */
+  boxed: boolean;
   error?: string;
 }
-type Aim = { by: 'look' } | { by: 'bytes'; max: number; shrink: boolean };
+/** hand：這是用手拉出來的，只有手上這張照辦（糊了就糊了）；別張沒人看著，糊了要自動縮尺寸 */
+type Aim = { by: 'look' } | { by: 'bytes'; max: number; hand?: string };
 
 const phone = matchMedia('(max-width: 820px)');
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -52,10 +55,16 @@ export function startLab(root: HTMLElement) {
   /** 長邊是按建議縮的，不是自己打的：玩範例時縮過，不該帶到自己的照片上 */
   let played = false;
   let aim: Aim = { by: 'look' };
-  /** 設定每改一次就加一，輸送帶靠它知道手上這張白壓了 */
-  let version = 0;
   let nextId = 0;
   const batch = () => items.length > 1;
+
+  const recipe = (item: Item, quick = false): Recipe => ({
+    edit: item.edit, edge, format,
+    aim: aim.by === 'look' ? { by: 'look' } : quick ? { by: 'bytes', max: aim.max, quick } : { by: 'bytes', max: aim.max, shrink: aim.hand !== item.id },
+  });
+  const tag = (r: Recipe) => JSON.stringify(r);
+  /** 手上這份是不是現在的設定壓出來的。畫面上的數字、存、傳、裝箱都只認這個 */
+  const fresh = (item: Item) => !!item.made && item.madeAs === tag(recipe(item));
 
   /* ---------------- 夾子 ---------------- */
   const pressBox = $('.press');
@@ -146,7 +155,8 @@ export function startLab(root: HTMLElement) {
       noise.ratchet(g);
     }
     dirty = true;
-    aim = { by: 'bytes', max: Math.round(bytesOf(g)), shrink: false };
+    calm();
+    aim = { by: 'bytes', max: Math.round(bytesOf(g)), hand: current?.id };
     words();
     void refresh(true);
   };
@@ -179,6 +189,7 @@ export function startLab(root: HTMLElement) {
     pull(gapOf(Math.max(from * k, 1)));
     clearTimeout(settling);
     settling = window.setTimeout(settle, 350);
+    status();
   });
 
   /* ---------------- 照片 ---------------- */
@@ -213,21 +224,21 @@ export function startLab(root: HTMLElement) {
   };
 
   function verdict(item: Item, made: Result) {
-    if (item === demo && sorry) return oops(sorry);
+    if (sorry) return tell(sorry);
     const cut = item.info ? croppedSize(item.info, item.edit) : made;
     const wanted = Math.min(edge ?? Infinity, Math.max(cut.w, cut.h));
     const long = Math.max(made.w, made.h);
     const { damage: harm, better } = made;
     // 小到不成比例時，縮尺寸也救不回來，不如鬆一點
     const cure = better && better > long * 0.3
-      ? { label: `縮到 ${better} px 就清楚了`, act: () => { aim = { by: 'bytes', max: made.blob.size, shrink: false }; edge = better; played = true; changed(); } }
+      ? { label: `縮到 ${better} px 就清楚了`, act: () => { aim = { by: 'bytes', max: made.blob.size, hand: item.id }; edge = better; played = true; changed(); } }
       : { label: '鬆回剛好看不出來', act: () => setMax(null) };
     if (made.over) {
       const e = Math.max(16, Math.round((long * 0.6) / 10) * 10);
       return tell('夾到底了，要再小只能縮尺寸。', `縮到 ${e} px`, () => { edge = e; played = true; changed(); });
     }
     if (long < wanted * 0.98) {
-      return tell('尺寸也縮了，不然會糊。', '不要縮', () => { if (aim.by === 'bytes') aim = { ...aim, shrink: false }; changed(); });
+      return tell('尺寸也縮了，不然會糊。', '不要縮', () => { if (aim.by === 'bytes') aim = { ...aim, hand: item.id }; changed(); });
     }
     if (harm > 4.5) return tell('糊成馬賽克了。', cure.label, cure.act);
     if (harm > BLURRY) return tell('開始糊了。', cure.label, cure.act);
@@ -271,7 +282,9 @@ export function startLab(root: HTMLElement) {
     pick.options[0].text = auto ? `自動（${auto}）` : '自動';
     pick.value = format;
     $('[data-format]').textContent = format === 'auto' ? auto ?? 'JPG' : FORMAT_NAME[format];
-    if (document.activeElement !== edgeInput && made) edgeInput.value = String(Math.max(made.w, made.h));
+    // 還沒壓好就先寫要求的長邊；壓好了寫真的長邊（可能為了塞進上限又縮過）
+    const long = made && fresh(current!) ? Math.max(made.w, made.h) : current?.info ? Math.min(edge ?? Infinity, longSide()) : null;
+    if (document.activeElement !== edgeInput) edgeInput.value = long ? String(long) : '';
     if (document.activeElement !== maxInput) maxInput.value = aim.by === 'bytes' ? String(Math.max(1, Math.round(aim.max / 1000))) : '';
     maxInput.size = clamp(maxInput.value.length, 3, 7);
     $('[data-each]').textContent = batch() ? '每張小於' : '小於';
@@ -285,19 +298,30 @@ export function startLab(root: HTMLElement) {
     if (!ok) pick.querySelector<HTMLOptionElement>('[value=webp]')?.remove(); // Safari 不會存 WebP，選了只會默默給 PNG
   });
 
+  /** 手上這張裁好之後、還沒縮的長邊 */
+  function longSide() {
+    const s = current?.info && croppedSize(current.info, current.edit);
+    return s ? Math.max(s.w, s.h) : 0;
+  }
   const setEdge = (px: number | null) => {
-    const long = current?.info ? Math.max(...Object.values(croppedSize(current.info, current.edit))) : 0;
+    const long = longSide();
     played = false;
     edge = px && px < long ? Math.max(16, Math.round(px)) : null;
     if (px && long && px > long && !batch()) say('不放大：放大不會變清楚，只會變胖');
     changed();
   };
   const setMax = (bytes: number | null) => {
-    aim = bytes ? { by: 'bytes', max: bytes, shrink: true } : { by: 'look' };
+    aim = bytes ? { by: 'bytes', max: bytes } : { by: 'look' };
     changed();
   };
   const field = (input: HTMLInputElement, box: HTMLElement, options: () => [string, () => void][], commit: (text: string) => void) => {
     let typed = false;
+    let pause = 0;
+    const done = () => {
+      clearTimeout(pause);
+      if (typed) commit(input.value);
+      typed = false;
+    };
     input.addEventListener('focus', () => {
       takeOver();
       typed = false;
@@ -312,13 +336,17 @@ export function startLab(root: HTMLElement) {
       );
       box.classList.add('open');
     });
-    input.addEventListener('input', () => (typed = true));
+    input.addEventListener('input', () => {
+      typed = true;
+      clearTimeout(pause);
+      pause = window.setTimeout(done, 700); // 打完停一下就開始夾，不用按 Enter
+    });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { typed = false; input.blur(); } });
     input.addEventListener('blur', (e) => {
       if (box.contains(e.relatedTarget as Node)) return;
       box.classList.remove('open');
-      if (typed) commit(input.value);
-      else words();
+      done();
+      words();
     });
     box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget as Node) && e.relatedTarget !== input) box.classList.remove('open'); });
   };
@@ -326,7 +354,7 @@ export function startLab(root: HTMLElement) {
     edgeInput,
     $('[data-for=edge]'),
     () => {
-      const long = current?.info ? Math.max(...Object.values(croppedSize(current.info, current.edit))) : 0;
+      const long = longSide();
       const list = [Math.round(long / 2), 2048, 1600, 1080, 800, 400].filter((n, i, a) => n < long && a.indexOf(n) === i);
       return [[`原本 ${long || ''}`, () => setEdge(null)], ...list.map((n, i): [string, () => void] => [i || long < 2 ? String(n) : `一半 ${n}`, () => setEdge(n)])];
     },
@@ -343,47 +371,87 @@ export function startLab(root: HTMLElement) {
   );
 
   /* ---------------- 壓 ---------------- */
-  const recipe = (item: Item, quick = false): Recipe => ({
-    edit: item.edit, edge, format,
-    aim: aim.by === 'look' ? { by: 'look' } : { by: 'bytes', max: aim.max, quick, shrink: !quick && aim.shrink },
-  });
-
   const ensure = async (item: Item): Promise<Opened> => {
     if (item.info && (await engine.has(item.id))) return item.info;
     item.opening ??= engine.open(item.id, item.file).finally(() => (item.opening = undefined));
     return (item.info = await item.opening);
   };
+  /** 機房一次只放得下兩張，等的時候可能被別張擠掉，那就重開再做一次。要動用一張圖都從這裡走 */
+  const using = async <T>(item: Item, act: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      await ensure(item);
+      try {
+        return await act();
+      } catch (error) {
+        const gone = item !== demo && !items.includes(item);
+        if (gone || (await engine.has(item.id))) throw error;
+      }
+    }
+  };
+  const make = (item: Item, r: Recipe) => using(item, () => engine.make(item.id, r));
+  const viewOf = (item: Item, whole = false) => using(item, () => engine.view(item.id, item.edit, whole));
 
-  let working = false;
+  let job: Promise<void> | null = null;
   let wanted: 'quick' | 'full' | null = null;
   let harmBefore = 0;
-  /** 只留最新的要求：手指已經走遠了，中間那幾格不用算 */
-  async function refresh(quick = false) {
+  /** 壓手上這張。只留最新的要求：手指已經走遠了，中間那幾格不用算。全部算完才 resolve */
+  function refresh(quick = false): Promise<void> {
     wanted = quick ? 'quick' : 'full';
-    if (working) return;
-    working = true;
+    status();
+    return (job ??= Promise.resolve().then(work));
+  }
+  async function work() {
     while (wanted) {
       const item = current;
-      const kind = wanted;
+      const quick = wanted === 'quick';
       wanted = null;
       if (!item) break;
       try {
-        await ensure(item);
-        const v = version;
-        const made = await engine.make(item.id, recipe(item, kind === 'quick'));
-        if (item !== current || (kind === 'full' && v !== version)) { made.view.close(); continue; }
-        show(item, made, kind === 'quick');
+        const r = recipe(item, quick);
+        const made = await make(item, r);
+        if (item !== current || (!quick && tag(r) !== tag(recipe(item)))) { made.view.close(); continue; }
+        show(item, made, tag(r), quick);
       } catch (error) {
         if (item === current) fail(item, error);
       }
     }
-    working = false;
+    job = null;
   }
 
-  function show(item: Item, { view, ...made }: Made, quick: boolean) {
+  let slow = 0;
+  /** 設定改了、新的還沒壓好：舊的數字和評語都不算數，要看得出來。很快就好的不用閃一下 */
+  function status() {
+    const busy = !!current && !current.error && !touring && !pulling && !settling && !fresh(current);
+    if (busy && !slow) {
+      slow = window.setTimeout(() => {
+        root.classList.add('pending');
+        if (!sorry) tell('正在夾，等一下。');
+        $('.fine').textContent = '';
+      }, 140);
+    } else if (!busy) {
+      clearTimeout(slow);
+      slow = 0;
+      root.classList.remove('pending');
+    }
+  }
+  /** 存、傳、裝箱都從這裡拿檔案：手上這份是舊設定壓的，就等新的。打不開的回傳 null */
+  async function latest(item: Item): Promise<Result | null> {
+    const typing = document.activeElement;
+    if (typing instanceof HTMLInputElement && root.contains(typing)) typing.blur(); // iPhone 點按鈕不會離開輸入框，打的數字要在這裡收下
+    if (settling) settle();
+    while (items.includes(item) && !item.error && !fresh(item)) await (item === current ? refresh() : pump());
+    return items.includes(item) && !item.error ? item.made! : null;
+  }
+
+  function show(item: Item, { view, ...made }: Made, as: string, quick: boolean) {
     item.made = made;
+    item.madeAs = as;
+    status();
     shot(view);
-    if (batch()) belt.thumb(item.id, slab);
+    if (batch()) {
+      belt.thumb(item.id, slab);
+      if (item.boxed) belt.size(item.id, made.blob.size);
+    }
     compare.after(view);
     floorGap = clamp(gapOf(made.floor), 0.02, 0.9);
     if (!pulling && !touring) {
@@ -409,40 +477,47 @@ export function startLab(root: HTMLElement) {
     dirty = true;
   }
 
-  function fail(item: Item, error: unknown) {
+  function broken(item: Item, error: unknown) {
     const reason = (error as Error)?.message ?? '';
     // 記憶體不夠時瀏覽器給的英文訊息對使用者沒有用
     item.error = /[\u4e00-\u9fff]/.test(reason) ? reason : '這張圖處理到一半失敗了，可能太大。關掉幾個分頁再試一次。';
-    if (item === demo) return console.error(error);
-    if (!batch()) {
-      remove(item.id);
-      sorry = `${item.file.name}：${item.error}`;
-      oops(sorry);
-    } else {
-      oops(`${item.file.name}：${item.error}`);
-      belt.stamp({ id: item.id, name: item.file.name, before: item.file.size, error: item.error }, true, () => {});
-      const other = items.find((i) => !i.error);
-      if (other) void open(other);
-    }
+    if (batch()) belt.stamp({ id: item.id, name: item.file.name, before: item.file.size, error: item.error }, true, () => {});
   }
-  /** 回到範例之後還要留著的壞消息，不然一閃就被範例的話蓋掉 */
+  function fail(item: Item, error: unknown) {
+    if (item.error) return;
+    broken(item, error);
+    status();
+    if (item === demo) return console.error(error);
+    oops(`${item.file.name}：${item.error}`);
+    if (!batch()) return remove(item.id);
+    totals();
+    const other = items.find((i) => !i.error);
+    if (other) void open(other);
+  }
+  /** 壞消息。寫上去就留著，等使用者自己做了下一件事才收掉——不然背後算好的結果會馬上把它蓋掉 */
   let sorry = '';
   const oops = (text: string) => {
-    tell(text);
+    tell((sorry = text));
     root.classList.add('oops');
     say(text);
   };
+  const calm = () => {
+    if (!sorry) return;
+    sorry = '';
+    root.classList.remove('oops');
+    if (current && fresh(current)) verdict(current, current.made!);
+  };
 
-  /** 手放開、選單選好：認真壓一次，輸送帶上的也全部重來 */
+  /** 手放開、選單選好：認真壓一次，輸送帶上受影響的也重來 */
   function settle() {
     clearTimeout(settling);
-    version++;
-    for (const i of items) if (!i.error) { i.stale = true; if (i !== current) belt.waiting(i.id); }
+    settling = 0;
+    for (const i of items) if (!i.error && !fresh(i)) { i.boxed = false; belt.waiting(i.id); }
     void refresh().then(pump);
     totals();
   }
   function changed() {
-    root.classList.remove('oops');
+    calm();
     words();
     settle();
   }
@@ -451,17 +526,27 @@ export function startLab(root: HTMLElement) {
   async function open(item: Item) {
     current = item;
     belt.current(item.id);
-    root.classList.remove('oops');
     root.classList.toggle('demo', item === demo);
     $('.poster').hidden = item !== demo;
+    if (item !== demo) {
+      $('.was').textContent = formatBytes(item.file.size);
+      counter.set(fresh(item) ? item.made!.blob.size : item.file.size);
+      if (fresh(item)) {
+        verdict(item, item.made!);
+        fine(item, item.made!);
+      }
+    }
+    mainButton();
+    words();
+    status();
     const busy = $('.busy');
     const wait = setTimeout(() => {
       busy.hidden = false;
       busy.querySelector('span')!.textContent = /\.(heic|heif|tiff?)$/i.test(item.file.name) ? '這種格式瀏覽器自己不會開，我來拆' : '打開中';
     }, 250);
     try {
-      const info = await ensure(item);
-      const view = await engine.view(item.id, item.edit);
+      const view = await viewOf(item);
+      const info = item.info!;
       if (item !== current) return view.close();
       $('.was').textContent = formatBytes(item.file.size);
       $('.compare').dataset.name = item.file.name;
@@ -470,7 +555,6 @@ export function startLab(root: HTMLElement) {
         // 新的照片塞進來，夾口先全開，等壓好了才落下
         jaw.value = jaw.target = 1.04;
         jaw.velocity = 0;
-        counter.set(item.file.size);
       }
       shot(view);
       compare.before(view);
@@ -492,9 +576,8 @@ export function startLab(root: HTMLElement) {
 
   async function add(files: File[]) {
     takeOver();
-    sorry = '';
+    calm();
     closeCrop(false);
-    root.classList.remove('oops');
     const fits = files.filter((f) => f.size <= MAX_FILE && f.size > 0);
     const bad = files.find((f) => !fits.includes(f));
     if (bad) oops(bad.size ? `${bad.name} 有 ${formatBytes(bad.size)}，${coarse ? '手機' : '瀏覽器'}開不動，請換小一點的。` : `${bad.name} 是空的。`);
@@ -502,19 +585,18 @@ export function startLab(root: HTMLElement) {
     if (demo) {
       void engine.drop(demo.id);
       demo = null;
-      if (aim.by === 'bytes' && !aim.shrink) aim = { by: 'look' };
+      if (aim.by === 'bytes' && aim.hand) aim = { by: 'look' };
       if (played) edge = null;
     }
-    const fresh = fits.map((file): Item => ({ id: `i${nextId++}`, file, edit: noEdit(), stale: true }));
+    const added = fits.map((file): Item => ({ id: `i${nextId++}`, file, edit: noEdit(), boxed: false }));
     const wasOne = items.length === 1;
-    items.push(...fresh);
-    for (const i of batch() ? (wasOne ? items : fresh) : []) belt.add({ id: i.id, name: i.file.name, before: i.file.size });
+    items.push(...added);
+    for (const i of batch() ? (wasOne ? items : added) : []) belt.add({ id: i.id, name: i.file.name, before: i.file.size });
     if (wasOne && batch() && current) belt.thumb(current.id, slab);
     $('.belt').hidden = !batch();
     root.classList.toggle('batch', batch());
     totals();
-    if (batch() && wasOne) version++;
-    await open(fresh[0]);
+    await open(added[0]);
     void pump();
   }
 
@@ -540,57 +622,79 @@ export function startLab(root: HTMLElement) {
   }
 
   /* ---------------- 輸送帶 ---------------- */
+  /** 手機的在第一屏那排按鈕裡（帶子有一半在畫面外），桌機的在箱子旁邊 */
+  const zips = root.querySelectorAll<HTMLButtonElement>('.zip');
   const belt = createBelt($('.belt'), {
-    pick: (id) => { const item = items.find((i) => i.id === id); if (item && !item.error && item !== current) { closeCrop(false); void open(item); } },
-    remove,
+    pick: (id) => { const item = items.find((i) => i.id === id); if (item && !item.error && item !== current) { calm(); closeCrop(false); void open(item); } },
+    remove: (id) => { calm(); remove(id); },
+    box: () => (phone.matches ? zips[0] : $('.crate svg')),
   });
   const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-  let pumping = false;
-  async function pump() {
-    if (pumping || !batch()) return;
-    pumping = true;
-    for (let item; batch() && (item = items.find((i) => i.stale && !i.error)); ) {
+  let line: Promise<void> | null = null;
+  const undone = (i: Item) => !i.error && !(i.boxed && fresh(i));
+  /** 開動輸送帶：還沒壓的、設定改過的，一張張來 */
+  const pump = () => (line ??= Promise.resolve().then(run).catch((error) => { line = null; console.error(error); }));
+  async function run() {
+    let count = 0;
+    for (let item; batch() && (item = items.find(undone)); ) {
       if (pulling) { await sleep(120); continue; }
-      item.stale = false;
-      const v = version;
+      count++;
       belt.bring(item.id);
       const arrived = sleep(reducedMotion() ? 0 : items.length > 12 ? 120 : 320);
-      try {
-        await ensure(item);
-        const { view, ...made } = await engine.make(item.id, { ...recipe(item), ...(aim.by === 'bytes' && { aim: { by: 'bytes', max: aim.max, shrink: aim.shrink || item !== current } }) });
-        if (v !== version || !items.includes(item)) { view.close(); item.stale = true; continue; }
-        item.made = made;
-        belt.thumb(item.id, view);
-        view.close();
-      } catch (error) {
-        item.error = (error as Error).message;
+      if (item === current) await (fresh(item) || refresh());
+      else if (!fresh(item)) {
+        try {
+          const r = recipe(item);
+          const { view, ...made } = await make(item, r);
+          if (items.includes(item)) belt.thumb(item.id, view);
+          view.close();
+          Object.assign(item, { made, madeAs: tag(r) });
+        } catch (error) {
+          if (items.includes(item)) broken(item, error);
+        }
+        if (item !== current) void engine.drop(item.id);
       }
-      if (item !== current) void engine.drop(item.id);
+      if (item.error) totals();
+      if (item.error || !items.includes(item) || !fresh(item)) continue; // 壓的時候設定又改了，重來
       await arrived;
-      const piece = { id: item.id, name: item.file.name, before: item.file.size, after: item.made?.blob.size, error: item.error };
-      const ms = belt.stamp(piece, items.length > 12, noise.stamp);
+      const ms = belt.stamp({ id: item.id, name: item.file.name, before: item.file.size, after: item.made!.blob.size, over: item.made!.over }, items.length > 12, noise.stamp);
+      item.boxed = true;
       totals();
       await sleep(ms);
     }
-    pumping = false;
+    line = null;
+    if (!count || !batch()) return;
     belt.finish();
-    if (batch()) say($('.load').textContent!.replace(/\n/g, '，'));
+    say($('.load').textContent!.replace(/\n/g, '，'));
   }
 
   function totals() {
-    const good = items.filter((i) => i.made && !i.stale && !i.error);
-    const left = items.filter((i) => i.stale && !i.error).length;
+    const good = items.filter((i) => !i.error && !undone(i));
+    const left = items.filter(undone).length;
+    const over = good.filter((i) => i.made!.over).length;
     const before = good.reduce((s, i) => s + i.file.size, 0);
     const after = good.reduce((s, i) => s + i.made!.blob.size, 0);
-    $('.load').innerHTML = left ? `<b>${good.length} / ${items.length}</b> 張` : `<b>${good.length}</b> 張，${formatBytes(before)} → <b>${formatBytes(after)}</b>`;
-    $<HTMLButtonElement>('.zip').disabled = left > 0 || !good.length;
+    const count = `${items.length - left} / ${items.length}`;
+    $('.load').innerHTML = left ? `<b>${count}</b> 張` : `<b>${good.length}</b> 張，${formatBytes(before)} → <b>${formatBytes(after)}</b>${over ? `，${over} 張壓不到那麼小` : ''}`;
+    for (const b of zips) {
+      b.disabled = !left && !good.length;
+      b.classList.toggle('filling', left > 0);
+      b.style.setProperty('--full', String(1 - left / (items.length || 1)));
+      if (!labels.has(b)) b.innerHTML = `整箱<i>下載</i><span>${left ? count : good.length} 張</span>`;
+    }
   }
-  $('.zip').addEventListener('click', async () => {
-    const files = items.filter((i) => i.made && !i.error).map((i) => ({ name: fileName(i.file.name, i.made!.blob), blob: i.made!.blob }));
-    download(await makeZip(files), `圖片 ${files.length} 張.zip`);
-    noise.saved();
-    flash($('.zip'), '下載了');
-  });
+  for (const b of zips)
+    b.addEventListener('click', () =>
+      hold(b, '壓完就下載', async () => {
+        for (let i; (i = items.find((x) => !x.error && !fresh(x))); ) await latest(i);
+        const files = items.filter((i) => !i.error).map((i) => ({ name: fileName(i.file.name, i.made!.blob), blob: i.made!.blob }));
+        return files.length ? { zip: await makeZip(files), count: files.length } : null;
+      }, ({ zip, count }) => {
+        download(zip, `圖片 ${count} 張.zip`);
+        noise.saved();
+        return '下載了';
+      }),
+    );
   $('.clear').addEventListener('click', () => {
     for (const i of items) { void engine.drop(i.id); belt.remove(i.id); }
     items = [];
@@ -601,30 +705,54 @@ export function startLab(root: HTMLElement) {
 
   /* ---------------- 存 ---------------- */
   const go = $<HTMLButtonElement>('.main');
-  const flash = (button: HTMLElement, text: string) => {
-    const old = button.dataset.label ?? button.textContent!;
-    button.dataset.label = old;
-    button.textContent = text;
-    setTimeout(() => { button.textContent = button.dataset.label!; delete button.dataset.label; mainButton(); }, 1600);
-  };
-  const outName = (item: Item) => {
-    const name = fileName(item.file.name, item.made!.blob);
+  const share = $<HTMLButtonElement>('.share');
+  /** 按鈕上暫時換一句話。不給 text 就換回來 */
+  const labels = new Map<HTMLElement, number>();
+  function note(button: HTMLElement, text?: string, ms = 0) {
+    clearTimeout(labels.get(button));
+    labels.delete(button);
+    if (text) {
+      labels.set(button, ms && window.setTimeout(() => note(button), ms));
+      button.textContent = text;
+    } else {
+      mainButton();
+      totals();
+    }
+  }
+  /** 按下去可能要等新的壓好：等的時候按鈕自己說在等什麼，再按一次不會重來。做完要說的話由 act 回傳 */
+  async function hold<T>(button: HTMLButtonElement, waiting: string, job: () => Promise<T>, act: (got: T & {}) => Promise<string | void> | string) {
+    if (button.ariaBusy) return;
+    button.ariaBusy = 'true';
+    const late = setTimeout(() => note(button, waiting), 120);
+    const got = await job().catch((error) => {
+      console.error(error);
+      oops('存到一半失敗了，可能太大。分幾次存再試試。');
+      return null;
+    });
+    clearTimeout(late);
+    button.ariaBusy = null;
+    note(button);
+    const said = got && (await act(got));
+    if (said) note(button, said, 1600);
+  }
+  const outName = (item: Item, { blob }: Result) => {
+    const name = fileName(item.file.name, blob);
     // 名字一樣的話，存回同一個資料夾會分不出哪張是原檔
-    return name.toLowerCase() === item.file.name.toLowerCase() ? fileName(item.file.name, item.made!.blob, '-small') : name;
+    return name.toLowerCase() === item.file.name.toLowerCase() ? fileName(item.file.name, blob, '-small') : name;
   };
+  const canShare = coarse && !!navigator.canShare?.({ files: [new File(['a'], 'a.jpg', { type: 'image/jpeg' })] });
   function mainButton() {
-    if (go.dataset.label) return;
-    const own = current && current !== demo;
-    go.textContent = own ? (batch() ? '存這張' : '存起來') : '選你的圖';
+    const own = current && current !== demo && !current.error;
+    if (!labels.has(go)) go.textContent = own ? (batch() ? '存這張' : '存起來') : '選你的圖';
+    if (!labels.has(share)) share.textContent = '傳出去';
     $('.more').hidden = !own;
     $('.hint').hidden = !!own;
-    const made = own ? current!.made : undefined;
-    $('.share').hidden = !(made && coarse && navigator.canShare?.({ files: [new File([made.blob], 'a.jpg', { type: made.blob.type })] }));
+    share.hidden = !own || !canShare;
   }
   const intake = createIntake({
     tool: 'image-lab', accept: ACCEPT, multiple: true,
     onFiles: (files) => void add(files),
-    onReject: (files) => { takeOver(); oops(`${files[0].name} 不是圖片，夾子夾不動。`); },
+    onReject: (files) => { takeOver(); closeCrop(false); oops(`${files[0].name} 不是圖片，夾子夾不動。`); },
     onDrag: (hover) => {
       waiting = !!hover;
       root.classList.toggle('dragging', waiting);
@@ -634,16 +762,25 @@ export function startLab(root: HTMLElement) {
     },
   });
   go.addEventListener('click', () => {
-    if (!current || current === demo) return intake.pick();
-    if (!current.made) return;
-    download(current.made.blob, outName(current));
-    noise.saved();
-    flash(go, '存好了');
+    const item = current;
+    if (!item || item === demo || item.error) return labels.has(go) || intake.pick();
+    void hold(go, '夾好就存', () => latest(item), (made) => {
+      download(made.blob, outName(item, made));
+      noise.saved();
+      return '存好了';
+    });
   });
   $('.more').addEventListener('click', intake.pick);
-  $('.share').addEventListener('click', () => {
-    const { made } = current!;
-    void navigator.share({ files: [new File([made!.blob], outName(current!), { type: made!.blob.type })] }).catch(() => {}); // 使用者自己按取消也會丟錯
+  share.addEventListener('click', () => {
+    const item = current!;
+    void hold(share, '夾好就傳', () => latest(item), async (made) => {
+      try {
+        await navigator.share({ files: [new File([made.blob], outName(item, made), { type: made.blob.type })] });
+      } catch (error) {
+        // 等太久，瀏覽器會忘了是你按的，不讓傳。自己按取消是 AbortError，不用理
+        if ((error as Error).name === 'NotAllowedError') return '好了，再按一次';
+      }
+    });
   });
 
   /* ---------------- 裁、轉、翻 ---------------- */
@@ -659,7 +796,8 @@ export function startLab(root: HTMLElement) {
     if (!item?.info || item === demo && !item.made) return;
     if (beforeCrop) return closeCrop(true);
     beforeCrop = item.edit;
-    const view = await engine.view(item.id, item.edit, true);
+    const view = await viewOf(item, true);
+    if (item !== current || beforeCrop !== item.edit) return view.close(); // 等的時候換了一張，或已經取消了
     root.classList.add('cropping');
     compare.before(view);
     compare.after(null);
@@ -688,6 +826,7 @@ export function startLab(root: HTMLElement) {
   cropBar.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;
+    calm();
     if (b.dataset.ratio) setRatio(b.dataset.ratio);
     else if (b.dataset.do === 'crop-done') closeCrop(true);
     else {
@@ -701,17 +840,18 @@ export function startLab(root: HTMLElement) {
   async function edited() {
     const item = current;
     if (!item) return;
-    await ensure(item);
-    const view = await engine.view(item.id, item.edit);
+    const view = await viewOf(item);
     if (item !== current) return view.close();
     compare.before(view);
-    changed();
+    words();
+    settle();
   }
   $('.tabs').addEventListener('click', (e) => {
     const what = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset.do;
     if (!what || !current?.info) return;
     takeOver();
     if (what === 'zoom') return compare.toggleZoom();
+    calm();
     if (what === 'crop') return void openCrop();
     if (beforeCrop) closeCrop(true);
     current.edit = what === 'turn' ? turned(current.edit) : flipped(current.edit);
@@ -744,7 +884,7 @@ export function startLab(root: HTMLElement) {
       dirty = true;
       if (Math.abs(gap - asked) > 0.02 || gap === g1) {
         asked = gap;
-        aim = { by: 'bytes', max: Math.round(bytesOf(gap)), shrink: false };
+        aim = { by: 'bytes', max: Math.round(bytesOf(gap)) };
         void refresh(true);
       }
     }
@@ -752,8 +892,7 @@ export function startLab(root: HTMLElement) {
   function takeOver() {
     if (!touring) return;
     touring = false;
-    sorry = '';
-    root.classList.remove('touring', 'oops');
+    root.classList.remove('touring');
     aim = { by: 'look' };
     if (demo) void refresh();
   }
@@ -767,7 +906,7 @@ export function startLab(root: HTMLElement) {
     root.classList.add('demo');
     if (!sorry) tell('把夾子往緊的方向拉，看它什麼時候開始糊。');
     try {
-      const item: Item = { id: 'demo', file: await makeSample(root.dataset.sample!), edit: noEdit(), stale: false };
+      const item: Item = { id: 'demo', file: await makeSample(root.dataset.sample!), edit: noEdit(), boxed: false };
       if (items.length) return; // 範例還沒做好，使用者的圖已經進來了
       demo = item;
       await open(item);
@@ -792,7 +931,7 @@ export function startLab(root: HTMLElement) {
     get current() { return current; },
     get aim() { return aim; },
     get touring() { return touring; },
-    get idle() { return !working && !pumping; },
+    get idle() { return touring || (!job && !line && !!current && (!!current.error || fresh(current)) && !(batch() && items.some(undone))); },
     takeOver, setMax, setEdge,
     kinds: KIND_NAME,
   });

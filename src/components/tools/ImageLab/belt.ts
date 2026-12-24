@@ -7,13 +7,14 @@ export interface Piece {
   name: string;
   before: number;
   after?: number;
+  /** 壓到底還是超過上限 */
+  over?: boolean;
   error?: string;
 }
 
-export function createBelt(root: HTMLElement, on: { pick(id: string): void; remove(id: string): void }) {
+export function createBelt(root: HTMLElement, on: { pick(id: string): void; remove(id: string): void; box(): Element }) {
   const run = root.querySelector<HTMLElement>('.run')!;
   const head = root.querySelector<HTMLElement>('.head i')!;
-  const crate = root.querySelector<HTMLElement>('.crate svg')!;
   const nodes = new Map<string, { li: HTMLElement; thumb: HTMLCanvasElement; size: HTMLElement }>();
   let touched = 0;
   for (const type of ['pointerdown', 'wheel', 'keydown'] as const) run.addEventListener(type, () => (touched = performance.now()), { passive: true });
@@ -30,7 +31,7 @@ export function createBelt(root: HTMLElement, on: { pick(id: string): void; remo
     add(piece: Piece) {
       const li = document.createElement('li');
       li.dataset.id = piece.id;
-      li.innerHTML = '<button type="button" class="piece"><canvas width="96" height="72"></canvas><b></b></button><button type="button" class="away"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>';
+      li.innerHTML = '<button type="button" class="piece"><canvas width="96" height="72"></canvas></button><p><b></b><button type="button" class="away"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></p>';
       const [open, away] = li.querySelectorAll('button');
       open.setAttribute('aria-label', piece.name);
       open.title = piece.name;
@@ -62,6 +63,10 @@ export function createBelt(root: HTMLElement, on: { pick(id: string): void; remo
       node?.li.removeAttribute('data-done');
       node?.thumb.style.removeProperty('scale');
     },
+    size(id: string, bytes: number) {
+      const node = nodes.get(id);
+      if (node) node.size.textContent = formatBytes(bytes);
+    },
     /** 送到夾頭底下 */
     bring(id: string, smooth = true) {
       const li = nodes.get(id)?.li;
@@ -81,7 +86,7 @@ export function createBelt(root: HTMLElement, on: { pick(id: string): void; remo
     stamp(piece: Piece, fast: boolean, loud: () => void) {
       const node = nodes.get(piece.id);
       if (!node) return 0;
-      node.li.dataset.done = piece.error ? 'bad' : 'yes';
+      node.li.dataset.done = piece.error || piece.over ? 'bad' : 'yes';
       node.size.textContent = piece.error ? '打不開' : formatBytes(piece.after!);
       const to = squash(piece);
       if (reducedMotion() || piece.error) {
@@ -94,7 +99,7 @@ export function createBelt(root: HTMLElement, on: { pick(id: string): void; remo
       node.thumb.animate([{ scale: '1 1' }, { scale: '1 1', offset: 0.2 }, { scale: `1.12 ${to * 0.8}`, offset: 0.36 }, { scale: `1 ${to}` }], { duration: ms });
       node.thumb.style.scale = `1 ${to}`;
       setTimeout(loud, ms * 0.33);
-      void head1.finished.then(() => fly(node.thumb, crate, to), () => {});
+      void head1.finished.then(() => fly(node.thumb, on.box(), to), () => {});
       return ms;
     },
   };

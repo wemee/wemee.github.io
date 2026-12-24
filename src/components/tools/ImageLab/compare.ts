@@ -23,7 +23,9 @@ export function createCompare(box: HTMLElement, { onTouch, onZoom }: { onTouch()
   const [left, right] = sheets.querySelectorAll('canvas');
   const handle = frame.querySelector<HTMLElement>('.line')!;
   const tags = frame.querySelectorAll<HTMLElement>('.tag');
-  let size = { w: 3, h: 2 };
+  const poster = sheets.querySelector('img')!;
+  // 照片還沒好之前先照海報的比例排，不然會先縮成一小塊再跳大
+  let size = { w: Number(poster.getAttribute('width')), h: Number(poster.getAttribute('height')) };
   let fit = { w: 0, h: 0 };
   let zoom = 1, px = 0, py = 0;
   let line = 0.5;

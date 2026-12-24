@@ -286,7 +286,8 @@ function outline(g: G, k: number, ox: number, oy: number, s: PressState) {
 function slabWidth(s: PressState, squash: number) {
   const { w, h } = s.photoSize;
   const aspect = s.lying ? h / w : w / h;
-  return FULL * Math.min(Math.max(aspect, 0.72), 1.22) * (1 + 0.07 * (1 - squash));
+  const most = s.lying ? 1.02 : 1.22; // 躺下時上面就是文字，直的照片不能一路頂出去
+  return FULL * Math.min(Math.max(aspect, 0.72), most) * (1 + 0.07 * (1 - squash));
 }
 
 /** 被夾扁的照片：一條一條畫，中間照夾口的厚度，兩邊像沙包一樣鼓出去 */

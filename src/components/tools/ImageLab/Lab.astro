@@ -8,7 +8,7 @@ import sample from './sample.webp';
 
 const crops: [string, number | string][] = [['自由', 0], ['原比例', 'same'], ['1:1', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9], ['9:16', 9 / 16]];
 ---
-<div class="lab" data-sample={sample.src}>
+<div class="lab demo" data-sample={sample.src}>
   <section class="view" aria-label="壓縮前後對照">
     <div class="compare">
       <div class="frame">
@@ -72,6 +72,7 @@ const crops: [string, number | string][] = [['自由', 0], ['原比例', 'same']
       <span><i data-each>小於</i><label class="word"><input data-max inputmode="decimal" autocomplete="off" aria-label="檔案大小上限，單位 KB" size="4" placeholder="幾" /></label>KB<span class="chips" data-for="max"></span>。</span>
     </p>
     <div class="acts">
+      <button type="button" class="go zip"></button>
       <button type="button" class="go main">選你的圖</button>
       <button type="button" class="soft share" hidden>傳出去</button>
       <button type="button" class="soft more" hidden>再放一張</button>
