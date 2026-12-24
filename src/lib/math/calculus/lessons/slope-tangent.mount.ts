@@ -2,8 +2,8 @@
 import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
 import { CAT, DEMO, DIGITS, EARS, FLATS, SPOTS, ZOOM_MAX, detent, height, settled, sides, undent, type Glass } from './slope-tangent';
-import { FOLLOW, REST, TURN, aim, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, remarkAt, stepOf, type Box, type Busy, type Frame, type Mark } from './slope-tangent.draw';
-import { liftStamp } from './stamp';
+import { FOLLOW, REST, TURN, aim, answersOf, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, remarkAt, sealAt, stepOf, type Box, type Busy, type Frame, type Mark } from './slope-tangent.draw';
+import { STAY, liftStamp } from './stamp';
 
 const EDGE: Pt = [-4.35, 3.95];
 /** 方向鍵一步；停得住的範圍比半步大一點，才不會跨過去 */
@@ -300,14 +300,25 @@ export function mountCat(stage: HTMLElement) {
   }
   /** 寫這句的時候紙多大。轉了螢幕就要重找地方 */
   let wrote = '';
+  /** 紙上已經有字的地方 */
+  const printed = (also = '') => [
+    ...[...stage.querySelectorAll(`.blank, .mag, [data-mute]${also}`)].map(boxOf).filter((b) => b.r > b.l),
+    ...answersOf(paper, f, marks, s.fur),
+  ];
   function place() {
     wrote = `${paper.w} ${paper.h}`;
     said.style.cssText = '';
     const line = parseFloat(getComputedStyle(said).lineHeight);
-    const printed = [...stage.querySelectorAll('.blank, .mag, [data-mute]')].map(boxOf).filter((b) => b.r > b.l);
-    const { x, y, w, lines, borrow } = remarkAt(paper, f, said.offsetWidth + 2, line, boxOf(tools), printed, boxOf($('.both')), left);
+    const { x, y, w, lines, borrow } = remarkAt(paper, f, said.offsetWidth + 2, line, boxOf(tools), printed(), boxOf($('.both')), left);
     stage.toggleAttribute('data-borrow', borrow);
     said.style.cssText = `left:${x}px;top:${y}px;width:${w}px;white-space:${lines > 1 ? 'normal' : 'nowrap'}`;
+  }
+  /** 甲上蓋在貓身上、放大鏡的另一邊。評語先寫好，章再找地方 */
+  function seal() {
+    const middle = left + (paper.w - left) / 2;
+    const want: Pt = [middle + (paper.w - left) * (f.c[0] > middle ? -0.24 : 0.24), paper.px([0, -0.45])[1]];
+    const { at, scale } = sealAt(paper, f, stage.querySelector<HTMLElement>('.stage-stamp')?.offsetWidth ?? 0, want, printed(', .both, .stage-tools, [data-said]'), left);
+    liftStamp(stage, at, scale);
   }
   async function circle() {
     paper.touch();
@@ -327,11 +338,10 @@ export function mountCat(stage: HTMLElement) {
     await paper.tween(360, (k) => (mark.k = k), { ease: ease.outCubic });
     if (right) {
       void paper.tween(260, (k) => (mark.tick = k), { ease: ease.outCubic });
+      const first = !test.passed;
       test.check(flat ? 0 : 1);
-      // 蓋在貓身上，放大鏡的另一邊
-      const middle = left + (paper.w - left) / 2;
-      if (test.passed) liftStamp(stage, [middle + (paper.w - left) * (f.c[0] > middle ? -0.24 : 0.24), paper.px([0, -0.45])[1]]);
       tell(flat ? (Math.abs(s.x) > 4 ? '地板本來就是平的……也算你對' : '對，站在這裡不會滑下去') : '對，放幾倍都是尖的');
+      if (first && test.passed) seal();
       return;
     }
     if (scared) tell(test.passed ? '量不出斜率。換哪裡圈都一樣' : '炸毛的貓量不出斜率。先摸摸牠');
@@ -379,11 +389,12 @@ export function mountCat(stage: HTMLElement) {
   const passed = new MutationObserver(() => {
     if (!test.passed) return;
     passed.disconnect();
+    // 等章走了再出來，不然評語一讓開就撞上章
     setTimeout(() => {
       spook.hidden = false;
       // 多了一顆按鈕，評語要讓開
       if (spoken) place();
-    }, 1200);
+    }, STAY + 500);
   });
   passed.observe(document.querySelector('[data-quiz]')!, { attributes: true });
 

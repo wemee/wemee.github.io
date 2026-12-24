@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAT, DEMO, EARS, FLATS, SPOTS, ZOOM_MAX, detent, furRise, settled, sides, undent, view } from './slope-tangent';
 import { SPECIMENS, Trace } from './slope-pen';
-import { CELLS, FOLLOW, aim, comfy, cover, frame, gain, lookAt, remarkAt, stepOf } from './slope-tangent.draw';
+import { CELLS, FOLLOW, aim, answersOf, comfy, cover, frame, gain, lookAt, remarkAt, sealAt, stepOf, type Box } from './slope-tangent.draw';
 import { Plot } from '../../paper/plot';
 
 const XS = Array.from({ length: 84 }, (_, i) => -4.3 + i * 0.1);
@@ -194,6 +194,32 @@ describe('拉柄', () => {
       expect(box.b).toBeLessThan(h);
       if (h > 360) expect(at.borrow).toBe(false);
       for (const o of [...printed, tools, ...(at.borrow ? [] : [both])]) expect(box.l < o.r && o.l < box.r && box.t < o.b && o.t < box.b).toBe(false);
+    }
+  });
+  it.each([[375, 310, 0], [360, 384, 0], [390, 405, 0], [390, 472, 0], [430, 430, 0], [768, 640, 0], [1280, 748, 371]] as const)('紙 %i×%i：過關的那一下，評語、甲上、按鈕、圈好的答案、放大鏡誰也不壓誰', (w, h, left) => {
+    const small = w <= 860;
+    const [size, line, stamp] = small ? [19, 26, 120] : [22, 31, 202];
+    const printed = small
+      ? [{ l: 16, t: 10, r: 292, b: 48 }, { l: w - 48, t: 4, r: w - 4, b: 48 }]
+      : [{ l: left + 34, t: 30, r: left + 460, b: 134 }, { l: w - 56, t: 12, r: w - 12, b: 56 }];
+    const both = small ? { l: 16, t: 53, r: 132, b: 95 } : { l: left + 34, t: 146, r: left + 340, b: 172 };
+    const tools = { l: w - 97, t: h - 54, r: w - 10, b: h - 10 };
+    // 先圈哪個都可以；平的地方有好幾個，每一個都試
+    for (const flat of FLATS) for (const [x, other, chars] of [[flat, EARS.sharp, 11], [EARS.sharp, flat, 9]]) {
+      const p = new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
+      const s = { x, zoom: 1e4, fur: 0 };
+      const f = frame(p, s, left, { tilt: comfy(p, frame(p, s, left), left, { left: tools.l, top: tools.t }), out: 0 });
+      const answers = answersOf(p, f, [{ x: other, k: 1, tick: 1, alpha: 1, seed: 3, text: other === EARS.sharp ? '真的尖' : '0' }]);
+      const at = remarkAt(p, f, chars * size, line, tools, [...printed, ...answers], both, left);
+      const said = { l: at.x, t: at.y, r: at.x + at.w, b: at.y + at.lines * line };
+      const busy = [...printed, ...answers, tools, both];
+      const hits = (b: Box, o: Box) => b.l < o.r && o.l < b.r && b.t < o.b && o.t < b.b;
+      const where = `${x.toFixed(2)} ${other.toFixed(2)}`;
+      expect(busy.filter((o) => hits(said, o)), `評語 ${where}`).toEqual(at.borrow ? [both] : []);
+      const { at: [sx, sy], scale } = sealAt(p, f, stamp, [w / 2, h * 0.7], [...busy, said], left);
+      const r = (stamp * scale) / 2;
+      for (const o of [...busy, said]) expect(Math.hypot(Math.max(o.l - sx, 0, sx - o.r), Math.max(o.t - sy, 0, sy - o.b)), `章 ${where}`).toBeGreaterThanOrEqual(r);
+      expect(Math.hypot(sx - f.c[0], sy - f.c[1]) - r, `章和鏡片 ${where}`).toBeGreaterThan(f.r);
     }
   });
   it('紅圈：停在那一點上才圈在鏡框外面；推到旁邊那隻耳朵，上一個大圈就不見了', () => {

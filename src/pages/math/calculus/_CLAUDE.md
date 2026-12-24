@@ -8,7 +8,7 @@ session can pick up modifications without re-deriving context.
 - 專區首頁（`index.astro`）已經換成作業簿封面：一座山，按住一直放大（`src/lib/math/covers/flat.ts`、`flatMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'calculus'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`calculus.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - **第 1、2 課已換成新骨架**（在 `src/lib/math/calculus/lessons/`；`X.ts` 算、`X.draw.ts` 畫、`X.mount.ts` 接線，旁邊有測試）：
-  - `slope-tangent`：曲線是一隻貓的背，放大鏡轉鏡框放大到 1 千萬倍。高倍率不可以寫 `f(x+v) − f(x)`，會整片鋸齒；每一項都有自己的 `rise(x, v)`（tanh、高斯、√ 都先把相減化掉）。兩隻耳朵在 ×1 幾乎一樣，`EARS.round` 是圓的、`EARS.sharp` 真的是尖的。炸毛是魏爾施特拉斯函數，倍率越高加越多層。紅筆的評語由 `remarkAt` 現找空位，不要在 CSS 寫死位置。第二幕 `slope-pen`：推著尺走，描出導數，填導數表。
+  - `slope-tangent`：曲線是一隻貓的背，放大鏡轉鏡框放大到 1 千萬倍。高倍率不可以寫 `f(x+v) − f(x)`，會整片鋸齒；每一項都有自己的 `rise(x, v)`（tanh、高斯、√ 都先把相減化掉）。兩隻耳朵在 ×1 幾乎一樣，`EARS.round` 是圓的、`EARS.sharp` 真的是尖的。炸毛是魏爾施特拉斯函數，倍率越高加越多層。紅筆的評語由 `remarkAt`、過關的章由 `sealAt` 現找空位（先評語、後章），不要在 CSS 寫死位置。第二幕 `slope-pen`：推著尺走，描出導數，填導數表。
   - `chain-rule`：三顆非圓齒輪（`Train`）。第二顆的輪廓是 ρ(φ)=1+bend·cos3φ，另外兩顆照它滾出來；咬合點永遠在軸心連線上，兩段半徑的比就是這一刻的倍率。軸距用二分法解，轉一圈才會剛好對上。改 `LOBES`、`AVERAGE`、`TEETH` 要一起看（齒數要能被瓣數整除）。第二幕 `chain-weave`：三把尺之間拉線，線散開、擠在一起、交叉就是倍率大於 1、小於 1、負的。按鈕、評語、尺、倍率各佔一塊，位置全部由 `roomOf`、`tagsOf` 算（測試掃過十五種紙、所有函數），不要在 CSS 寫死位置。
   - 一頁有兩張紙的時候，骨架的甲上章會蓋在第一張；鏈式法則的挑戰在第二張，所以 `chain-weave.mount.ts` 自己把章搬過去。
   - 有 id 的 `<Note>` 一定要有程式叫 `reveal`，漏了畫面不會壞、只是永遠不出現。`notes.test.ts` 從頁面讀出每一則，照提示做一遍來確認；加筆記要跟著加動作。

@@ -131,19 +131,53 @@ function tickOf(p: Plot, { c: [cx, cy], r, ring }: Frame): { at: Pt; size: numbe
   return { at: [cx + side * d * 0.74, cy - d * 0.74], size };
 }
 
+const tickBox = (p: Plot, f: Frame): Box => {
+  const { at: [x, y], size } = tickOf(p, f);
+  return { l: x - size, t: y - size * 1.25, r: x + size * 1.25, b: y + size * 0.7 };
+};
+
+/** 柄從鏡框到柄尾，沿路取幾個點 */
+const poleOf = (f: Frame): Pt[] => Array.from({ length: 9 }, (_, i): Pt => {
+  const d = f.r + f.ring + ((f.reach - f.r - f.ring) * i) / 8;
+  return [f.c[0] + Math.cos(f.tilt) * d, f.c[1] + Math.sin(f.tilt) * d];
+});
+
+/** 點到長方形多遠，在裡面就是 0 */
+const away = ([x, y]: Pt, b: Box): number => Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b));
+
+/**
+ * 甲上蓋在哪、蓋多大：從想蓋的地方往外找最近的空位，不壓評語、答案、按鈕、放大鏡和柄。
+ * size：原本多寬；紙太小就縮一點再找。busy 要把評語也算進去
+ */
+export function sealAt(p: Plot, f: Frame, size: number, want: Pt, busy: readonly Box[], left = 0): { at: Pt; scale: number } {
+  const boxes = [...busy, tickBox(p, f)];
+  const pole = poleOf(f);
+  // 真的沒地方，就准它壓到鏡框，但不能蓋住鏡片裡的線
+  const loop = f.r + f.ring + loopGap(f.ring) + 6;
+  for (const [scale, round] of [[1, loop], [0.8, loop], [0.64, loop], [0.64, f.r + f.ring * 0.5]] as const) {
+    const half = (size * scale) / 2;
+    let best: Pt | null = null;
+    let least = Infinity;
+    for (let y = half + 2; y <= p.h - half - 2; y += 6) for (let x = left + half + 4; x <= p.w - half - 4; x += 6) {
+      const cost = Math.hypot(x - want[0], y - want[1]);
+      if (cost >= least || Math.hypot(x - f.c[0], y - f.c[1]) < round + half) continue;
+      if (boxes.some((b) => away([x, y], b) < half) || pole.some(([a, b]) => Math.hypot(x - a, y - b) < half + 20)) continue;
+      [least, best] = [cost, [x, y]];
+    }
+    if (best) return { at: best, scale };
+  }
+  return { at: want, scale: 0.64 };
+}
+
 /**
  * 紅筆的評語寫在哪：放大鏡會跑，所以每次現找。不壓到鏡片、紅圈、柄、按鈕和左上角的數字，離剛按的按鈕越近越好。
- * w、line：寫成一行有多長、一行多高；busy：空格、靜音鈕這些不能蓋的；
+ * w、line：寫成一行有多長、一行多高；busy：空格、靜音鈕、寫好的答案這些不能蓋的；
  * both：「往左量、往右量」那兩行，真的沒地方了就先借來寫（borrow），寫的時候它要藏起來
  */
 export function remarkAt(p: Plot, f: Frame, w: number, line: number, tools: Box, busy: readonly Box[], both: Box, left = 0): Remark {
   const loop = f.r + f.ring + loopGap(f.ring) + 12;
-  const { at: [tx, ty], size } = tickOf(p, f);
-  const boxes = [...busy, tools, { l: tx - size, t: ty - size * 1.25, r: tx + size * 1.25, b: ty + size * 0.7 }];
-  const pole = Array.from({ length: 9 }, (_, i): Pt => {
-    const d = f.r + f.ring + ((f.reach - f.r - f.ring) * i) / 8;
-    return [f.c[0] + Math.cos(f.tilt) * d, f.c[1] + Math.sin(f.tilt) * d];
-  });
+  const boxes = [...busy, tools, tickBox(p, f)];
+  const pole = poleOf(f);
   const apart = (b: Box, o: Box) => b.l > o.r + 8 || b.r < o.l - 8 || b.t > o.b + 2 || b.b < o.t - 2;
   const free = (b: Box, round: number) => {
     const far = ([x, y]: Pt) => Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b));
@@ -546,18 +580,35 @@ export function drawMark(p: Plot, f: Frame, { x, k, tick, alpha, seed, text }: M
   g.restore();
 }
 
+/** 小圈連筆畫多大、字比圈心高多少、字多大（px） */
+const RING = 26;
+const RISE = 42;
+const TEXT = 24;
+/** 圈對的那個字寫在哪：圈的上面，靠紙邊的時候往裡面讓。half 是半個字寬 */
+function labelOf(p: Plot, { x, text }: Mark): { c: Pt; dx: number; half: number } {
+  const c = p.px([x, height(x)]);
+  const half = (text.length * TEXT) / 2 + 6;
+  return { c, dx: Math.max(Math.min(p.w - half - c[0], 0), half - c[0]), half };
+}
+
+/** 紙上看得到的答案佔掉哪裡（圈加上字）。放大鏡正蓋著的、炸毛時收起來的不算 */
+export function answersOf(p: Plot, f: Frame, marks: readonly Mark[], fur = 0): Box[] {
+  return marks.filter((m) => m.text && fur < 0.5 && cover(p, f, m.x) < 0.5).map((m) => {
+    const { c: [x, y], dx, half } = labelOf(p, m);
+    return { l: Math.min(x - RING, x + dx - half), t: y - RISE - TEXT / 2, r: Math.max(x + RING, x + dx + half), b: y + RING };
+  }).filter((b) => b.r > 0 && b.l < p.w);
+}
+
 /** 圈對的地方，貓身上留一個小圈和一個字。在 drawGlass 之前畫，放大鏡推開就看得到 */
-export function drawAnswer(p: Plot, { x, tick, seed, text }: Mark, fur = 0): void {
+export function drawAnswer(p: Plot, m: Mark, fur = 0): void {
+  const { x, tick, seed, text } = m;
   const alpha = tick * asleep(text, fur);
   if (!text || !alpha) return;
-  const at: Pt = [x, height(x)];
-  const [cx] = p.px(at);
-  if (cx > p.w + 10 || cx < -10) return;
+  const { c, dx } = labelOf(p, m);
+  if (c[0] > p.w + 10 || c[0] < -10) return;
   p.g.save();
   p.g.globalAlpha = alpha;
-  loop(p, p.px(at), 22, 1, seed, 3.4);
-  // 靠紙邊的時候往裡面讓
-  const half = text.length * 12 + 6;
-  p.text(text, at, { pen: 'red', size: 24, dx: Math.max(Math.min(p.w - half - cx, 0), half - cx), dy: -42, align: 'center' });
+  loop(p, c, 22, 1, seed, 3.4);
+  p.text(text, [x, height(x)], { pen: 'red', size: TEXT, dx, dy: -RISE, align: 'center' });
   p.g.restore();
 }
