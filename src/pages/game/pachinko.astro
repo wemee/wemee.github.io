@@ -145,7 +145,7 @@ const n = (x: number, d = 0) => x.toLocaleString('zh-TW', { minimumFractionDigit
     </div>
     <div class="pl-note">
       <p>
-        <a href="/blog/pachinko-state-machine/">《把柏青哥寫成一台狀態機》</a>寫的就是這三台：{plates.map((p, i) => `${i ? '、' : ''}${p.name}是文章裡的${p.blog}`)}。文章裡的是第一版，只有骨架；這裡把釘子、珠子和演戲的都裝回去了，底下算錢的還是同一顆核心。
+        <a href="/blog/pachinko-state-machine/">《每個數字都抄自真機，玩家卻穩賺》</a>寫的就是這三台：{plates.map((p, i) => `${i ? '、' : ''}${p.name}是文章裡的${p.blog}`)}。文章裡的是第一版，只有骨架；這裡把釘子、珠子和演戲的都裝回去了，底下算錢的還是同一顆核心。
       </p>
       <p>
         文章量到的回收率是 89、91、88，跟上面差一點：那是真的跑 600 萬發量的，這裡是用公式算的，中間那一點是手氣。1 顆珠子算 4 圓，{n(digi.spec.insertAmount)} 顆 1,000 圓。

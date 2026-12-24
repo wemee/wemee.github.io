@@ -130,7 +130,7 @@ export default defineCell({
     { set: 'head', to: 256, ms: 1300, hold: 1500 },
   ],
   note: '六個字的嵌入和 notebook 一樣是亂數，還沒訓練過，所以別急著解釋「月」為什麼看「烏」。右邊把字照權重疊起來，代表 att @ v；真的 v 是一串數字，不是字形。',
-  leaves: '它知道該看誰了，可是疊到五十層，第一層還學得到東西嗎？',
+  leaves: '一層看得懂關係了。把它一層一層疊上去，會不會更聰明？',
 
   run(out) {
     let target = attention(out.values);
