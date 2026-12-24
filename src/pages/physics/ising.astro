@@ -108,7 +108,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   /* 目鏡比機殼大，上面凸出來一截 */
   .eye { align-self: start; margin-top: -62px; }
   .lens { position: relative; aspect-ratio: 1; }
-  .what { grid-area: 2 / 1; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 12px; font-size: 16px; }
+  .what { grid-area: 2 / 1; align-self: start; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 22px; font-size: 16px; }
   .what .plum { margin-right: 4px; }
   .knurl { display: block; width: 100%; overflow: visible; }
   .slide {
@@ -161,7 +161,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   .tally :global(li) { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px #26261f; background: #f5d3c2; }
   .tally :global(.plum) { background: #7a2151; }
   .tally :global(.stuck) { background: linear-gradient(90deg, #f5d3c2 50%, #7a2151 50%); }
-  .said { min-height: 3.1em; font-size: 15.5px; line-height: 1.55; font-weight: 500; }
+  .said { min-height: 3.1em; font-size: 15.5px; line-height: 1.55; font-weight: 500; text-wrap: pretty; }
   /* 怎麼下注直接寫在螢幕上，這句留給聽的人 */
   .heat :global(.how) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .heat { position: relative; }
@@ -200,7 +200,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       box-shadow: 0 2px 0 rgb(0 0 0 / 0.3), 0 3.5px 0 rgb(255 255 255 / 0.5);
     }
     .lens { width: min(100%, 520px); margin: 0 auto; }
-    .what { margin: 0; padding-inline: 14px; font-size: 14px; letter-spacing: 0.03em; }
+    .what { align-self: center; margin: 0; gap: 6px; font-size: min(14px, 3.7vw); letter-spacing: 0; }
     .tip { font-size: 16px; bottom: 7%; }
     .side { gap: 18px; padding-inline: 14px; }
     /* 押哪一色緊跟在目鏡下面，拇指按得到、眼睛也還看得到 */
@@ -237,7 +237,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   const still = reducedMotion();
 
   /** 每秒掃描幾次。平常慢一點，手指燙出來的洞才看得到它一圈一圈收起來；高倍要慢到看得清楚每一根怎麼翻 */
-  const PACE = { far: 90, race: 300, show: 400, near: 2.4 };
+  const PACE = { far: 90, race: 300, end: 640, show: 400, near: 2.4 };
   /** 直徑看得到幾格 */
   const CELLS = { far: 124, near: () => (slide.clientWidth > 420 ? 11 : 8) };
   const COLD = 1.5;
@@ -441,8 +441,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   const pace = () => {
     // 剛開場的磁針還很亂，快一點才看得到它們兩秒內跟隔壁站好
     if (near) return attract ? 5 : PACE.near;
-    // 切斷之後就只是等它收完，快一點
-    if (race) return race.stuck && !race.locked ? PACE.show : PACE.race;
+    // 三秒內沒僵住的，幾乎都會自己收完：剩下的越收越快，不讓人乾等
+    if (race) return race.locked ? PACE.race : race.stuck ? PACE.end : lerp(PACE.race, PACE.end, clamp((race.sweeps - 900) / 900, 0, 1));
     // 拉遠的時候先慢，看得到從雜訊開始長
     if (attract && act === 'fall') return lerp(20, PACE.show, clamp(clock / 1.8, 0, 1));
     return lerp(PACE.far, PACE.race, clamp((calm - 1.6) / 2, 0, 1));
@@ -645,7 +645,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     if (news === 'locked') {
       freeze(false);
       lift();
-      said.textContent = '僵住了，再等也只會拉成兩條。按住一色，用磁鐵切斷它。';
+      said.textContent = '僵住了，再等也是平手。按住一色，用磁鐵切斷。';
       tell('手指換成磁鐵了，按住一色');
       reveal($('.race'));
       sound.thud({ freq: 130, gain: 0.4, release: 0.3 });

@@ -576,7 +576,7 @@ export class Stage {
     const { left, inside, right } = s;
     const wide = s.w > 640;
     const view = wide ? VIEW : VIEW * 0.72;
-    const size = wide ? 14 : 11.5;
+    const size = wide ? 16 : 13;
     const pane = (b: Box, cols: number, to: (px: number) => number, zoom: number, tag: string) => {
       g.save();
       g.beginPath();
@@ -636,7 +636,7 @@ export class Stage {
       g.fillStyle = 'rgb(0 0 0 / .6)';
       g.fillRect(b.x, b.y, b.w, 3);
       if (tag) {
-        g.font = `${size}px ${MONO.replace('monospace', SANS)}`;
+        g.font = `500 ${size}px ${SANS}`;
         g.textBaseline = 'top';
         g.textAlign = b === right ? 'right' : 'left';
         const tx = b === right ? b.x + b.w - 10 : b.x + 10;
