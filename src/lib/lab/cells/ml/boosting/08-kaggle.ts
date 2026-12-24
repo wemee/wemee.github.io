@@ -172,7 +172,7 @@ export default defineCell({
   code: `
     pick = [[place]]  # 先押驗證分數第幾名
     search = RandomizedSearchCV(
-        XGBClassifier(eval_metric="logloss", random_state=7),
+        XGBClassifier(random_state=7),
         param_dist, n_iter=20, cv=4, scoring="roc_auc", random_state=7, n_jobs=-1,
     )
     search.fit(X_train, y_train)

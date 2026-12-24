@@ -189,7 +189,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillText('learning_rate', (X(0.01) + X(0.1)) / 2, h - foot + 7);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  for (const s of [0.6, 1]) ctx.fillText(s.toFixed(1), left - 7, S(s));
+  for (const s of [0.6, 1]) ctx.fillText(s.toFixed(1), left - 12, S(s));
   if (wide) {
     ctx.save();
     ctx.translate(10, mapTop + mapH / 2);
@@ -208,7 +208,10 @@ export default defineCell({
         "learning_rate": [[rate]],
         "subsample": [[sub]],
     }
-    search = RandomizedSearchCV(XGBClassifier(random_state=42), param_dist, n_iter=9, cv=5, scoring="neg_log_loss", random_state=[[seed]])
+    search = RandomizedSearchCV(
+        XGBClassifier(random_state=42), param_dist, random_state=[[seed]],
+        n_iter=9, scoring="neg_log_loss",
+    )
     search.fit(X, y)
   `,
   params: {
@@ -223,7 +226,7 @@ export default defineCell({
 
   run(out) {
     const view: View = { trees: [], light: 0 };
-    out.canvas({ height: (w) => (w >= 640 ? [310, 390] : [285, 350]), label: '九棵樹種在山上' }, (ctx, w, h) => draw(ctx, w, h, view));
+    out.canvas({ height: (w) => (w >= 640 ? [290, 390] : [250, 280]), label: '九棵樹種在山上' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       let busy = false;

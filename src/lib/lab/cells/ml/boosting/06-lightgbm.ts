@@ -84,6 +84,9 @@ export function layout(w: number, h: number, v: Pick<View, 'root' | 'cuts' | 'si
     return x;
   };
   put(v.root);
+  // 手機右下角要放三行成績，樹幹不能站過去
+  const trunk = at.get(v.root.k)!;
+  if (!wide) trunk.x = Math.min(trunk.x, w - 146);
   return at;
 }
 
@@ -225,7 +228,7 @@ export default defineCell({
   `,
   params: {
     info: pick('2', ['2', '15'], { label: '50 個欄位裡有幾個真的有用' }),
-    who: pick('LGBMClassifier', ['LGBMClassifier', 'XGBClassifier', 'you'], { label: '誰來長這棵樹', show: (o) => (o === 'you' ? '你' : o) }),
+    who: pick('LGBMClassifier', ['LGBMClassifier', 'XGBClassifier', 'you'], { label: '誰來長這棵樹', show: (o) => (o === 'you' ? '你自己來切' : o) }),
     size: num(8, { min: 2, max: 8, label: '最多幾片葉子', show: (v, all) => `${all.who === 'XGBClassifier' ? 'max_leaves' : 'num_leaves'}=${v}` }),
   },
   height: 350,

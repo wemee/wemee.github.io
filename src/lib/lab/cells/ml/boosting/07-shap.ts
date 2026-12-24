@@ -155,7 +155,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const sure = Math.floor(Math.max(p1, 1 - p1) * 1000) / 10;
   label({ x: at[7].x + 7, y: Math.min(my + mh - 2, at[7].y + size + 12) }, `${p1 > 0.5 ? '良性' : '惡性'} ${sure.toFixed(1)}%`, 'right', size);
   // 往下走的時候寫在右上，往上走就寫在腳下，才不會壓到路
-  label(down ? { x: at[0].x + (wide ? 36 : 28), y: at[0].y - (wide ? 24 : 20) } : { x: at[0].x - 7, y: Math.min(my + mh - 2, at[0].y + size + 12) }, '什麼都不知道', 'left', size);
+  // 樹人剛走開的時候頭上的數字會撞到這幾個字，先不寫
+  if (v.pos < 0.04 || v.pos > 0.95) label(down ? { x: at[0].x + (wide ? 36 : 28), y: at[0].y - (wide ? 24 : 20) } : { x: at[0].x - 7, y: Math.min(my + mh - 2, at[0].y + size + 12) }, '什麼都不知道', 'left', size);
   const tall = wide ? 54 : 44;
   folk(ctx, { x: px, y: py - 4, h: tall, look: moving ? 1 : 0, stride: moving ? v.pos * 16 : undefined, mood: v.path.length === 3 && !moving ? 'happy' : 'calm' });
   // 頭上的數字：現在猜到幾分
@@ -361,8 +362,8 @@ export default defineCell({
         queue = [];
       }
       const s = shapley(target);
-      stage.label = `第 ${i} 筆：${FEATURES.map((f, k) => `${f.name} ${signed(s[k])}`).join('、')}，良性機率 ${(sigmoid(target[7]) * 100).toFixed(1)}%`;
-      if (changed.includes('i') && i > 0) out.say(sigmoid(target[7]) > 0.5 ? `第 ${i} 位偏良性，路是往上爬的。六條路一樣終點相同。` : `第 ${i} 位偏惡性，路一路往下。看誰推得最用力。`);
+      stage.label = `第 ${i} 筆：${FEATURES.map((f, k) => `${f.name} ${signed(s[k])}`).join('、')}，模型猜${target[7] > 0 ? '良性' : '惡性'}`;
+      if (changed.includes('i') && i > 0) out.say(sigmoid(target[7]) > 0.5 ? `第 ${i} 位偏良性，路是往上爬的。六條路的終點還是同一個。` : `第 ${i} 位偏惡性，路一路往下。看誰推得最用力。`);
       else speak();
     };
   },

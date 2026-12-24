@@ -182,7 +182,8 @@ export default defineCell({
   invite: '點亮那段暗掉的設定，讓每棵樹看的都一樣。',
   code: `
     X, y = load_breast_cancer(return_X_y=True)
-    m = RandomForestClassifier(n_estimators=[[n]], random_state=0, [[copy|max_features=None, bootstrap=False]])
+    m = RandomForestClassifier(n_estimators=[[n]], random_state=0,
+        [[copy|max_features=None, bootstrap=False]])
     s = cross_val_score(m, X, y, cv=5)
   `,
   params: {
@@ -279,8 +280,8 @@ export default defineCell({
       stage.label = `${size} 棵樹投票，準確率 ${(score * 100).toFixed(1)}%，看錯 ${wrong.length} 個`;
       const alone = Math.round(lonely(view.forest));
       if (copy && size >= 20) out.say(`${size} 棵幾乎投同一種票，錯 ${wrong.length} 個。同一個腦袋複製再多份，還是一個腦袋。`);
+      else if (size === 1) out.say(`只有一棵，它說了算，錯 ${wrong.length} 個。加到 200 棵試試。`);
       else if (copy) out.say(`看的都一樣，種 ${size} 棵跟種 1 棵差不多。加到 200 棵試試。`);
-      else if (size === 1) out.say(`只有一棵樹：錯 ${wrong.length} 個。多找幾棵來。`);
       else if (size < 200) out.say(`${size} 棵一起投，錯 ${wrong.length} 個。每棵錯在不同的人身上，票才會互相抵銷。`);
       else out.say(changed.includes('copy') || changed.includes('n') ? `單獨一棵平均錯 ${alone} 個，200 棵各看各的，合起來只錯 ${wrong.length} 個。` : null);
     };

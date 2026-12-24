@@ -204,7 +204,11 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillStyle = Math.abs(value) < 0.05 ? INK.dim : TINT[value > 0 ? 1 : 0];
     const base = floor + (wide ? 40 : 28);
     const text = Math.abs(value).toFixed(wide ? 2 : 1);
-    ctx.fillText(Number(text) ? `${value > 0 ? '+' : '−'}${text}` : '0', mid(i), base);
+    const said = Number(text) ? `${value > 0 ? '+' : '−'}${text}` : '0';
+    // 人少又喊得大聲的格子很窄，字縮一點才不會跟隔壁黏在一起
+    const room = p.boxes[i].w + (wide ? 4 : 0);
+    ctx.font = `900 ${Math.min(size, (size * room) / ctx.measureText(said).width)}px ${SANS}`;
+    ctx.fillText(said, mid(i), base);
     ctx.font = `12px ${MONO}`;
     ctx.fillStyle = INK.dim;
     ctx.fillText(wide ? `${leaf.rows.length} 人` : `${leaf.rows.length}`, mid(i), base + (wide ? 20 : 17));
@@ -293,7 +297,10 @@ export default defineCell({
         busy ||= Math.abs(view.shown[i] - to) > 0.004;
       });
       view.shown.length = view.fit.leaves.length;
-      if (!busy) return false;
+      if (busy) return;
+      // 停下來的時候要剛好是答案，不能差最後一位
+      view.shown = view.fit.leaves.map((leaf) => weight(leaf.g, leaf.h, view.fit.lambda));
+      return false;
     });
 
     return ({ lambda }, changed) => {
