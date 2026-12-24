@@ -1,9 +1,10 @@
 /** 舞台：火柴在地圖上走，右邊那張跟著燒。畫面在 Furnace，規矩在 Fire，這裡只接線 */
-import { createLoop, debug, reducedMotion } from '@/lib/kit';
+import { createLoop, debug, mountMuteButton, reducedMotion } from '@/lib/kit';
 import { measure } from './burn';
 import { DUST, Fire, MAP, mapSheet, reach } from './fire';
 import { createPainter, Furnace, type Box } from './Furnace';
 import type { C } from './plane';
+import { createCrackle } from './sounds';
 import { LAP, tour } from './tour';
 import { COUNT, LINES, PLACES, pieces, type Say } from './words';
 
@@ -42,6 +43,7 @@ export function mountStage(stage: HTMLElement): void {
   let target: C = calm ? { x: PLACES[0].x, y: PLACES[0].y } : tour(0);
   const c: C = { ...target };
   const fire = new Fire(c);
+  const crackle = createCrackle();
   /** 跟得多緊，每秒。剛交還給自動的時候要慢慢走過去 */
   let grip = 14;
   let said: Say = 'start';
@@ -186,6 +188,7 @@ export function mountStage(stage: HTMLElement): void {
 
       const news = fire.step(dt, c);
       if (calm) fire.settle();
+      crackle((Math.hypot(dx, dy) * near) / unitLength, fire, auto);
       const { kind } = fire.fate;
       doubt = kind === 'thread' || kind === 'unsure' ? doubt + dt : 0;
       if (news === 'crack') say('crack');
@@ -199,6 +202,7 @@ export function mountStage(stage: HTMLElement): void {
     render: show,
   });
   loop.start();
+  mountMuteButton(find<HTMLButtonElement>('.mute'));
 
   debug({
     loop,

@@ -5,6 +5,7 @@ import { marginOf } from '@/lib/math/paper/paper';
 import { aim, between, camFor, chartRuler, chartX, drawBar, drawChart, drawDividers, drawInset, drawLabels, drawMap, drawReach, drawWalk, fitOf, hingeOf, homeCam, inner, kmText, layoutOf, viewOf, type Cam, type Dot, type Layout } from './draw';
 import type { Place } from './place';
 import { blend, lastStep, pace, poseAt, soFar, trackOf, type Pose } from './pose';
+import { createSteps } from './sounds';
 import { lengthOf, spotAt, walk, type Walk } from './walk';
 
 const FOLD = 0.5;
@@ -33,6 +34,7 @@ export async function mountCoast(stage: HTMLElement) {
   let run: { t: number; fold: number; from: Pose } | null = null;
   /** 手正拉著哪裡 */
   let held: 'foot' | 'hinge' | 'chart' | null = null;
+  const clack = createSteps();
 
   let size = '';
   let left = 0;
@@ -179,12 +181,15 @@ export async function mountCoast(stage: HTMLElement) {
   function advance(dt: number): boolean {
     if (!run) return false;
     run.t += dt;
+    // 自己示範的時候不出聲
+    if (paper.touched && run.t > run.fold) clack.walk(pace(lastStep(w), Math.min((run.t - run.fold) / WALK, 1)), dt, w.ruler);
     if (run.t < run.fold + WALK) return true;
     settle();
     return false;
   }
   function settle() {
     run = null;
+    clack.rest();
     // 抓一下又放掉、什麼都沒變：剛才那個答案不用劃掉
     if (page.olds.at(-1) === w.total) page.olds = page.olds.slice(0, -1);
     const last = page.olds.at(-1);
@@ -234,6 +239,7 @@ export async function mountCoast(stage: HTMLElement) {
   const drop = () => {
     held = null;
     settle();
+    clack.tap(w.ruler, false, 90);
     mode = 'auto';
     chase();
   };
@@ -289,7 +295,9 @@ export async function mountCoast(stage: HTMLElement) {
 
   cut.addEventListener('click', () => {
     paper.touch();
-    go(page.ruler < SHORTEST * 1.01 ? place.rulers[0] : Math.max(page.ruler / 2, SHORTEST));
+    const next = page.ruler < SHORTEST * 1.01 ? place.rulers[0] : Math.max(page.ruler / 2, SHORTEST);
+    if (next < page.ruler) clack.snip();
+    go(next);
     walkOn();
   });
   let walking = false;
