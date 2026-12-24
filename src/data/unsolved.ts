@@ -4,6 +4,8 @@
  */
 export type CaseState = '未解' | '有證明，還在等人審' | '有人宣稱，還沒被接受';
 
+export interface Source { label: string; url: string }
+
 export interface Case {
   id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz';
   name: string;
@@ -14,7 +16,8 @@ export interface Case {
   status: string;
   /** 查證日期 YYYY-MM-DD */
   checked: string;
-  sources: { label: string; url: string }[];
+  /** 第一個最重要，單子正面只放得下它 */
+  sources: Source[];
   /** 站上哪裡玩得到 */
   play?: { label: string; href: string };
 }
@@ -24,10 +27,12 @@ export const CASES: Case[] = [
     id: 'riemann', name: '黎曼猜想',
     claim: '質數有多密，有一條算得出來的曲線；實際和曲線的誤差，永遠小到像丟銅板。',
     state: '有證明，還在等人審',
-    status: '2026 年 11 月 20 日，Levent Alpöge 公布一份用 Lean 寫的證明，過程有 AI 協助；隔天 Lean FRO 與 Mathlib Initiative 確認電腦檢查通過。還沒有同儕審查後的正式發表。',
+    status: '2026 年 11 月 20 日 Levent Alpöge 公布證明，過程有 AI 協助；隔天 Lean FRO 和 Mathlib Initiative 確認電腦檢查通過。人還在讀：有人把它拆成 803 份請大家看，到 12 月 18 日有 3 份過關。查不到同儕審查後的正式發表。',
     checked: '2026-12-25',
     sources: [
-      { label: 'Lean 社群的聲明', url: 'https://leanprover-community.github.io/blog/posts/riemann-hypothesis/' },
+      { label: 'Lean 的聲明', url: 'https://leanprover-community.github.io/blog/posts/riemann-hypothesis/' },
+      { label: 'Clay，12 月 23 日', url: 'https://www.claymath.org/news/millennium-prize-problems-update/' },
+      { label: '803 份的進度', url: 'https://arxiv.org/abs/2612.08225' },
       { label: 'Wikipedia', url: "https://en.wikipedia.org/wiki/Alp%C3%B6ge's_proof_of_the_Riemann_hypothesis" },
     ],
   },
@@ -35,7 +40,7 @@ export const CASES: Case[] = [
     id: 'twin', name: '孿生質數猜想',
     claim: '差 2 的兩盞燈，例如 11 和 13，往後走永遠還會再遇到。',
     state: '未解',
-    status: '2013 年張益唐第一次證明有某個固定的距離會一直出現，後來大家把上限壓到 246。離 2 還差一截。',
+    status: '2013 年張益唐第一次證明：有某個固定的距離，往後走永遠會再出現。隔年大家把它壓到 246 以內，離 2 還差一截。2026 年有人喊到更低，都還在等審。',
     checked: '2026-12-25',
     sources: [{ label: 'MathWorld', url: 'https://mathworld.wolfram.com/BoundedGapsBetweenPrimes.html' }],
     play: { label: '拿尺去量', href: '/math/primes/#ruler' },
@@ -44,30 +49,89 @@ export const CASES: Case[] = [
     id: 'goldbach', name: '哥德巴赫猜想',
     claim: '比 2 大的每個偶數，都能拆成兩個質數相加。',
     state: '未解',
-    status: '電腦檢查到 4×10¹⁸，一個例外都沒有。但檢查不是證明。',
+    status: '電腦從頭檢查到 4×10¹⁸，一個例外都沒有。但檢查不是證明，被接受的證明還沒有出現。',
     checked: '2026-12-25',
-    sources: [{ label: 'Mathematics of Computation，2014', url: 'https://www.ams.org/journals/mcom/2014-83-288/S0025-5718-2013-02787-1' }],
+    sources: [
+      { label: '檢查的人', url: 'https://sweet.ua.pt/tos/goldbach.html' },
+      { label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Goldbach%27s_conjecture' },
+    ],
     play: { label: '把路對摺', href: '/math/primes/#fold' },
   },
   {
     id: 'chowla', name: '喬拉猜想',
     claim: '數每個數拆出幾塊質數，看是單數還是雙數。一路記下來，跟丟銅板一樣沒有規律。',
     state: '有人宣稱，還沒被接受',
-    status: '只看兩個位置的情形，2026 年 9 月有一份 preprint 和電腦檢查過的版本，查不到同儕審查。三個位置以上還沒有證明。',
+    status: '只看兩個位置的，2026 年 9 月 OpenAI 放出一份證明；不管幾個位置的，12 月 Vlado Vojdanovski 也放出一份。兩份都是 AI 寫的，電腦檢查過，查不到同儕審查。12 月那份自己標明：只有一部分有人讀懂。',
     checked: '2026-12-25',
     sources: [
-      { label: 'preprint', url: 'https://raw.githubusercontent.com/openai/math/main/preprints/Ordinary-two-point-correlations-of-multiplicative-functions-September-24-2026/final.pdf' },
-      { label: 'Wang & Yi', url: 'https://arxiv.org/abs/2610.16394' },
+      { label: '12 月那份', url: 'https://hexagonmath.org/2612.02033v2' },
+      { label: '9 月那份', url: 'https://github.com/openai/math/blob/main/lean/docs/007.md' },
+      { label: '電腦檢查的紀錄', url: 'https://github.com/LeanPool/lean-pool/pull/1412' },
     ],
   },
   {
     id: 'collatz', name: '考拉茲猜想',
     claim: '偶數就除以 2，奇數就乘 3 加 1。不管從哪裡開始，最後都會掉回 1。它不是質數的題目，只是一樣講起來簡單、解起來要命。',
     state: '未解',
-    status: '沒有被接受的證明，也沒有人找到反例。',
+    status: '比 2⁷¹ 小的數全部試過，都掉回 1。沒有被接受的證明，也沒有人找到反例。',
     checked: '2026-12-25',
-    sources: [{ label: '現況整理', url: 'https://mathatlas.app/collatz-conjecture/where-it-stands' }],
+    sources: [
+      { label: 'MathAtlas', url: 'https://mathatlas.app/collatz-conjecture/where-it-stands' },
+      { label: '檢查的進度', url: 'https://pcbarina.fit.vutbr.cz/' },
+    ],
   },
 ];
 
 export const caseOf = (id: Case['id']): Case => CASES.find((c) => c.id === id)!;
+
+/** 已經破掉的舊案。查了九億多個數都對，後來還是錯的 */
+export const POLYA = {
+  id: 'polya', name: '波利亞猜想',
+  claim: '每個數拆成質數，數有幾塊。從 2 開始不管數到哪裡，單數塊的那一隊，人都不會比雙數塊的少。',
+  state: '有反例，結案',
+  status: '1919 年波利亞提出來；他沒說它是真的，只說它要是真的，黎曼猜想就會跟著成立。1958 年 Haselgrove 證明它一定會出錯，1980 年 Minoru Tanaka 找到最小的反例：906,150,257。',
+  checked: '2026-12-25',
+  sources: [{ label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/P%C3%B3lya_conjecture' }],
+} satisfies Omit<Case, 'id' | 'state'> & { id: 'polya'; state: string };
+
+/** 會被刷新的紀錄。文字裡要用到「目前最大」「查到哪裡」就讀這裡 */
+export interface Mark {
+  id: 'prime' | 'twin' | 'goldbach' | 'collatz' | 'riemann';
+  label: string;
+  /** 寫給人看的 */
+  value: string;
+  /** 拿來算的，太大放不進去的沒有 */
+  n?: number;
+  /** 幾位數 */
+  digits?: number;
+  /** 什麼時候、誰 */
+  by: string;
+  checked: string;
+  sources: Source[];
+}
+
+export const RECORDS: Mark[] = [
+  {
+    id: 'prime', label: '已知最大的質數', value: '2^136279841 − 1', digits: 41024320, by: '2024 年 10 月，Luke Durant 與 GIMPS', checked: '2026-12-25',
+    sources: [{ label: 'GIMPS', url: 'https://www.mersenne.org/primes/' }],
+  },
+  {
+    id: 'twin', label: '已知最大的一對孿生質數', value: '2996863034895 × 2^1290000 ± 1', digits: 388342, by: '2016 年 9 月', checked: '2026-12-25',
+    sources: [{ label: 'PrimePages', url: 'https://t5k.org/top20/page.php?id=1' }],
+  },
+  {
+    id: 'goldbach', label: '哥德巴赫猜想檢查到', value: '4×10¹⁸', n: 4e18, by: '2012 年，Tomás Oliveira e Silva 等人', checked: '2026-12-25',
+    sources: [{ label: '檢查的人', url: 'https://sweet.ua.pt/tos/goldbach.html' }],
+  },
+  {
+    id: 'collatz', label: '考拉茲猜想檢查到', value: '2⁷¹', n: 2 ** 71, by: '2025 年 1 月，David Barina', checked: '2026-12-25',
+    sources: [{ label: '檢查的進度', url: 'https://pcbarina.fit.vutbr.cz/' }],
+  },
+  {
+    // 不是一盞一盞數的：先查過 3×10¹² 高度以內的零點，再推出這個範圍的誤差不會超過
+    id: 'riemann', label: '質數盞數的誤差確定沒超過，到', value: '1.1×10²⁶', n: 1.101e26, by: '2022 年，Daniel Johnston', checked: '2026-12-25',
+    sources: [{ label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Riemann_hypothesis#Numerical_calculations' }],
+  },
+];
+
+export const recordOf = (id: Mark['id']): Mark => RECORDS.find((r) => r.id === id)!;
