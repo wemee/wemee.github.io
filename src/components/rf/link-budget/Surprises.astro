@@ -1,0 +1,44 @@
+---
+/** 帳上的 47 怎麼一下就花完：四個假設的意外，點了就扣 */
+import { PLACES } from '@/lib/rf/map/places';
+import { distanceKm } from '@/lib/rf/map/sight';
+import { book, SURPRISES } from '@/lib/rf/lessons/link-budget';
+const have = Math.round(book(distanceKm(PLACES.you, PLACES.trailhead), ['lora']).left);
+---
+<div class="surprises" data-have={have}>
+  <div class="list">
+    {SURPRISES.map((s) => <button type="button" aria-pressed="false" data-db={s.db}><span>{s.name}</span><em>−{s.db}</em></button>)}
+  </div>
+  <p class="rest" role="status">剩 <b>{have}</b></p>
+</div>
+
+<style is:global>
+  .surprises { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 20px; align-items: center; }
+  .surprises .list { display: grid; gap: 8px; }
+  .surprises button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 6px 14px; border: 1.5px solid var(--rf-ink); background: none; color: inherit; font: 500 16px/1.4 var(--rf-text); text-align: left; cursor: pointer; }
+  .surprises button em { font: 700 17px var(--rf-mono); color: var(--rf-red); }
+  .surprises button:hover { background: #ffc61a; }
+  .surprises button[aria-pressed='true'] { background: var(--rf-ink); color: var(--rf-sheet); }
+  .surprises button[aria-pressed='true'] em { color: #ff9d8f; }
+  .surprises .rest { margin: 0; font-size: 18px; text-align: center; }
+  .surprises .rest b { display: block; font: 700 62px/1.05 var(--rf-mono); }
+  .surprises .rest.is-short b { color: var(--rf-red); }
+  @media (max-width: 859px) { .surprises { grid-template-columns: 1fr; gap: 12px; } .surprises .rest b { display: inline; font-size: 40px; } }
+</style>
+
+<script>
+  import { sound } from '@/lib/kit/sound';
+  const box = document.querySelector<HTMLElement>('.surprises');
+  box?.addEventListener('click', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (!button) return;
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(on));
+    sound.thud({ freq: on ? 120 : 200, gain: 0.25, release: 0.1 });
+    const spent = [...box.querySelectorAll<HTMLElement>('[aria-pressed=true]')].reduce((sum, b) => sum + Number(b.dataset.db), 0);
+    const left = Number(box.dataset.have) - spent;
+    const rest = box.querySelector('.rest')!;
+    rest.classList.toggle('is-short', left < 0);
+    rest.innerHTML = `剩 <b>${String(left).replace('-', '−')}</b>${left < 0 ? '，送不到' : ''}`;
+  });
+</script>
