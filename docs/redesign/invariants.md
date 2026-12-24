@@ -550,7 +550,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 |---|---|---|
 | Google Analytics | `Head.astro` | 見 4.7 |
 | KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
-| Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新 |
+| Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新。放在 repo 裡的 woff2 由 `npm run fonts` 重切，`fonts.test.ts` 會擋漏字 |
 | CARTO 深色圖磚 | `src/pages/tools/parking/_map.ts` | 見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |

@@ -6,7 +6,7 @@
 /* 特粗的 Dela Gothic One 只給三台的名字、數字和 V；國字用它會糊成一塊。
    標題、液晶台詞、按鈕、印章都用 RocknRoll One（這套沒有「每」字，寫標題時避開）。
    都是 OFL（見 public/fonts/pachinko-OFL.txt），只留這件用到的字。
-   加了新的字要重做：pyftsubset RocknRollOne-Regular.ttf --text=… --flavor=woff2 */
+   加了新的字就 npm run fonts。 */
 @font-face {
   font-family: 'Pachinko';
   src: url('/fonts/pachinko.woff2') format('woff2');

@@ -255,7 +255,7 @@ describe('說的話', () => {
     ];
     for (const c of lines.join('')) if (!/\s/.test(c)) expect(words.CHALK_TEXT).toContain(c);
     for (const p of [1, 0.9, 0.7, 0.5, 0.2]) for (const c of words.shout(odds(4, p, 9))) if (c !== ' ') expect(words.SHOUT_TEXT).toContain(c);
-    // 喊話的字型檔只有這些字。這行紅了就要重抓 _shout.woff2（Google Fonts，Noto Sans TC 900，text= 帶 SHOUT_TEXT）
+    // 喊話的字型檔只有這些字，改了要 npm run fonts shout
     expect(words.SHOUT_TEXT).toBe('0123456789%！。，？…一定是吧還好啦其實那我補這裡先');
   });
 });
