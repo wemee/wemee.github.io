@@ -401,8 +401,8 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 3.9 課程互連
 
-- 還沒翻新的課：順序、補充閱讀來自 `src/lib/math/mathSections.ts` 的 `MATH_SECTIONS`，外殼是 `src/layouts/MathLessonLayout.astro`。順序必須和 `src/data/works.ts` 的 `order` 相同，`works.test.ts` 守著。
-- 翻新後的物理課看 `works.ts` 的 `order`，電波課看 `src/lib/rf/map/story.ts`（先發現山擋著，才把天線對準山屋）。
+- 數學三個專區和物理：課的順序、上一課／下一課、目錄都看 `src/data/works.ts` 的 `series`、`order`，`works.test.ts` 守著一課不缺。舊的 `mathSections.ts`、`MathLessonLayout.astro`、`MathPageNav.astro` 已刪，延伸連結都搬進各課內文了。
+- 電波課看 `src/lib/rf/map/story.ts`（先發現山擋著，才把天線對準山屋）。
 - 跨區連結：不確定性、穿隧、雙狹縫 ↔ 傅立葉、波形；耦合振子 → 特徵值；Ising → 馬可夫鏈、熵；Bell → 機率分布、熵、大數法則；電波的 shannon → 熵，multipath → 機率分布、大數法則，antenna → 傅立葉、不確定性；梯度 → 內積；泰勒 → 傅立葉。
 
 ---
@@ -557,7 +557,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | Google Maps | 停車頁外連（`src/lib/parking/geo.ts`） | 只是連結 |
 
 **KaTeX**
-- 線代、微積分、機率統計、物理還沒翻新的課自己 import npm 版的 CSS（0.16.47）。電波的課開 `math`，走 CDN 那份。
+- 數學區（`MathLayout`）和電波的課開 `math`，走 CDN 那份。數學區的公式樣式、每一項的點擊範圍在 `src/styles/themes/math.css`。物理的 ising、tunneling 自己 import npm 版（0.16.47）。
 - 只靠 CDN 那份的是舊文 breakout-ai（phaser-physics-gotcha 改寫後已經沒有公式）、traffic-flow-simulation。文章頁看到內容有公式才會載入。
 - HTML 由 0.16.47 產生，CSS 卻是 0.16.9，版本不一致。改用 npm 版比較好，但要記得這三篇文章也要載到。
 
@@ -641,11 +641,13 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - 兩支腳本用 `scripts/physics-check/domstub.ts`，只有 `document.createElement('canvas')` 和一個什麼都不畫的 2D context，給收 `ctx` 的畫圖函式跑。
 - **沒有** `window`、`querySelector`、`matchMedia`、`Path2D`、`Image`。會用到這些的東西不要匯進檢查。
 - 物理計算放在不碰畫面的檔案，讓腳本匯入它，畫面就能自由重寫。
-- `src/lib/math/Canvas2DBase.ts` 有 29 個 scene 繼承。它特別處理過兩件事：不把畫布寬度寫死、零尺寸時跳過繪製。重寫時要保留。
+- 數學區的圖都走 `src/lib/math/paper/`（`createPaper`），舊的 `Canvas2DBase.ts`、`ThreeSceneBase.ts` 和所有 scene 已刪。它們特別處理過的兩件事新骨架也有：不把畫布寬度寫死、零尺寸時跳過繪製。
 
 ### 8.5 沒有測試守著的
 
-所有數學 scene、N 體、交通流、貪吃蛇的規則、塔防、狼煙。改這些的邏輯要自己補測試或實際玩過。
+N 體、交通流、貪吃蛇的規則、塔防、狼煙。改這些的邏輯要自己補測試或實際玩過。
+
+數學 22 課的規則都有測試（`src/lib/math/**/*.test.ts`，長模擬是 `*.sim.test.ts`）；`src/components/math/notes.test.ts` 另外守著「每一則有 id 的筆記都有程式叫它出現」。
 
 ---
 
@@ -688,9 +690,7 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 
 | 檔案 | 誰用 |
 |---|---|
-| `src/styles/calculus.css`（`.calc-*`） | 微積分 6 頁 |
-| `src/styles/linalg.css`（`.vec-input`、`.m-input`、`.p-cell` 等） | 線代 6 頁 |
-| `src/styles/probstat.css`（`.ps-*`） | 機率統計 7 頁 |
+| `src/styles/themes/math.css` | 數學 26 頁。舊的 `calculus.css`、`linalg.css`、`probstat.css` 沒人用，已刪 |
 | `src/styles/themes/physics.css`（`--ph-*`、`.ph-*`） | 物理首頁、6 課（`PhysicsLayout`）。舊的 `src/styles/physics.css` 沒人用，已刪 |
 | `src/styles/game-common.css` | 沒有人用了，可以刪 |
 | `src/styles/pachinko.css` | 柏青哥 |

@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tracks } from '@/data/labTracks';
-import { MATH_SECTIONS } from '@/lib/math/mathSections';
 import { DOORS, doorOfPath, lessonsOf, nextDoors, workById, workByPath, works, worksByArea, worksByDoor } from './works';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -55,11 +54,12 @@ describe('作品清單', () => {
     }
   });
 
-  it('數學、物理、電波的課和 mathSections 一課不差、順序相同', () => {
-    for (const [id, section] of Object.entries(MATH_SECTIONS)) {
-      expect(workById(id)?.href).toBe(section.indexHref);
-      expect(lessonsOf(id).map((w) => w.href)).toEqual(section.pages.map((p) => p.href));
-      expect(lessonsOf(id).map((w) => w.order)).toEqual(section.pages.map((_, i) => i + 1));
+  it('數學、物理、電波的課都掛在自己的專區底下，順序從 1 排到底，一課不缺', () => {
+    for (const id of ['linalg', 'calculus', 'probstat', 'physics', 'rf']) {
+      const lessons = lessonsOf(id);
+      expect(lessons, id).toHaveLength(6);
+      expect(lessons.map((w) => w.order), id).toEqual([1, 2, 3, 4, 5, 6]);
+      for (const w of lessons) expect(w.href.startsWith(workById(id)!.href), w.id).toBe(true);
     }
   });
 
