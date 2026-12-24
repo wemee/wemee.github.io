@@ -1,6 +1,6 @@
 /** 第 1 課的畫：一隻貓，和蓋在牠身上的放大鏡。只畫，不改狀態；座標怎麼算在 slope-tangent.ts */
 import { PENS, grain, write, type Pt } from '../../paper/pen';
-import { Plot, num } from '../../paper/plot';
+import { Plot } from '../../paper/plot';
 import { CAT, EARS, ZOOM_MAX, height, sides, view, type Glass } from './slope-tangent';
 
 const GROUND = -1.3;
