@@ -34,7 +34,7 @@ import Tex from '@/components/math/Tex.astro';
   </Note>
   <Formula
     size="m"
-    tex={String.raw`\begin{aligned} f(x) = {}& \p{t0}{f(a)} + \p{t1}{f'(a)(x-a)} \\ & + \p{t2}{\frac{f''(a)}{2!}(x-a)^2} + \p{t3}{\frac{f'''(a)}{3!}(x-a)^3} + \cdots \end{aligned}`}
+    tex={String.raw`\begin{aligned} f(x) = {}& \p{t0}{f(a)} + \p{t1}{f'(a)(x-a)} \\ & + \p{t2}{\frac{f''(a)}{2!}(x-a)^2} \\ & + \p{t3}{\frac{f'''(a)}{3!}(x-a)^3} + \cdots \end{aligned}`}
     parts={{ t0: '第 1 張，高度。只有它的話，手平平伸出去', t1: '第 2 張，斜率。手跟著斜過去', t2: '第 3 張，彎度。除以 2! 是因為平方微分兩次會多出一個 2', t3: '第 4 張。三次方微分三次多出 3!，一樣先除掉' }}
     say="f(x) 等於 f(a)，加 f 一撇 a 乘 (x 減 a)，加 f 兩撇 a 除以 2 階乘乘 (x 減 a) 平方，加 f 三撇 a 除以 3 階乘乘 (x 減 a) 三次方，一直加下去"
   />
@@ -59,6 +59,7 @@ import Tex from '@/components/math/Tex.astro';
   </Challenge>
   <Note id="flat" hint="左上角多了一根，也去掛掛看">
     <p>每一張都是 0。牠以為樹枝是平的，貼滿 60 張，手動都沒動一下。</p>
+    <p class="aside">（把紙轉過來看，這次柱子就立在牠肚子下面，離牠 0 步。）</p>
     <p>可是樹枝明明翹上去了。這條線在 0 那一點，每一階導數都是 0，什麼口風都不露。知道一個點的全部，有時候還是不夠。</p>
   </Note>
 
@@ -97,7 +98,6 @@ import Tex from '@/components/math/Tex.astro';
   .sticker:active { translate: 0 3px; }
   .sticker:disabled { background: var(--paper); translate: none; }
   .aside { font-size: 0.88em; color: var(--pencil); }
-  @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15px; } }
   @media (max-width: 860px) {
     .tabs { left: 4px; top: 2px; gap: 0; }
     .tabs button { min-width: 60px; min-height: 44px; padding: 2px 10px; font-size: 15px; }
@@ -108,7 +108,8 @@ import Tex from '@/components/math/Tex.astro';
     .sticker b { font-size: 25px; }
     .sticker[data-long] b { font-size: 18px; line-height: 25px; }
     .sticker small { font-size: 14px; }
-    :global(#stage .stage-stamp) { width: 104px !important; height: 104px !important; bottom: 84px; }
+    .stage-tools .math-btn { padding: 6px 9px; font-size: 16px; }
+    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: auto; left: 8px; bottom: 74px; }
   }
 </style>
 

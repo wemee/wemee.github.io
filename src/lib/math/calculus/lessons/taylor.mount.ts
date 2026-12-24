@@ -60,7 +60,7 @@ export function mountTaylor(stage: HTMLElement): void {
     if (branch.id !== 'wave') return { x: small() ? 0.35 : 0.3, hw: (small() ? 2.15 : 2.7) + 0.45 * tilt, y: 0.38 + 0.28 * tilt };
     const c = full();
     const far = Math.max(reach(branch, c, a, 1, 0.8), reach(branch, c, a, -1, 0.8));
-    return { x: a, hw: clamp(far * 1.12 + 0.6, small() ? 2.9 : 4.6, 27), y: -0.25 };
+    return { x: a, hw: clamp(far * 1.12 + 0.6, small() ? 2.9 : 4.1, 27), y: -0.25 };
   }
   /** 紙邊蓋住左邊多寬 */
   let margin = 0;
@@ -80,7 +80,7 @@ export function mountTaylor(stage: HTMLElement): void {
 
   /* ---------------------------------------------- 畫 */
 
-  const size = (p: Paper) => clamp(p.ux / 95, small() ? 0.5 : 0.56, small() ? 0.82 : 1.12);
+  const size = (p: Paper) => clamp(p.ux / (branch.id === 'wave' ? 98 : small() ? 112 : 150), small() ? 0.5 : 0.56, 1.8);
 
   function draw(p: Paper): void {
     const s: Sloth = {
@@ -144,7 +144,12 @@ export function mountTaylor(stage: HTMLElement): void {
   /* ---------------------------------------------- 把紙轉過來：抓住橫軸的尾巴往下拉 */
 
   const END = () => cam.x + cam.hw - (small() ? 0.32 : 0.36);
-  const endAt = (t: number): Pt => (paper ? paper.inv(place(paper, t, END(), 0)) : [0, 0]);
+  const endAt = (t: number): Pt => {
+    if (!paper) return [0, 0];
+    const [x, y] = place(paper, t, END(), 0);
+    // 最後那根，手會一路伸到底，抓點往下讓一點
+    return paper.inv([x, y + (branch.id === 'flat' ? (small() ? 40 : 52) : 0)]);
+  };
   function turner(p: Paper): void {
     if (turn.el.hidden) return;
     const [x, y] = p.px(turn.at);

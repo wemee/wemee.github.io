@@ -491,7 +491,7 @@ export function drawStickers(p: Plot, all: readonly Sticker[], x0: number, x1: n
     g.lineTo(r - fold, s - fold);
     g.lineTo(r - fold, s);
     g.stroke();
-    if (i >= open - 1) write(g, text, 0, -1, { size: font, align: 'center', halo: false });
+    if (i >= open || (i === open - 1 && w <= size)) write(g, text, 0, -1, { size: font, align: 'center', halo: false });
     g.restore();
   });
 }

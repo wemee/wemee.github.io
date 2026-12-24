@@ -1,5 +1,5 @@
 /** 第 6 課的畫：全部用短短的鉛筆線刻出來的地形，每一筆都沿著那裡最陡的方向，越陡越粗。 */
-import { PAPER, PENS, YELLOW, brush, grain, noise, write, type Pt } from '../../paper/pen';
+import { PAPER, PENS, YELLOW, brush, noise, write, type Pt } from '../../paper/pen';
 import type { Plot } from '../../paper/plot';
 import { height, land } from './gradient';
 
@@ -317,11 +317,11 @@ export function drawPrints(p: Plot, path: readonly Pt[], size: number): void {
 }
 
 /** 伸出去試的那隻腳 */
-export function drawLeg(p: Plot, from: Pt, to: Pt, size: number): void {
+export function drawLeg(p: Plot, from: Pt, to: Pt, size: number, held = false): void {
   const [a, b] = [p.px(from), p.px(to)];
   const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
   brush(p.g, [a, b], 'ink', { width: size * 0.34, seed: 71 });
-  drawShoe(p.g, b[0], b[1], turn, size, 1, { fill: PAPER, line: INK });
+  drawShoe(p.g, b[0], b[1], turn, size * 1.15, 1, { fill: held ? YELLOW : PAPER, line: INK });
 }
 
 /* ------------------------------------------------ 腳邊的一圈：每個方向多陡 */
@@ -330,12 +330,13 @@ export const RING = 0.98;
 export const BINS = 72;
 
 /** 沒量過的方向是 NaN。往外的紅線是上坡，往內的藍線是下坡，長度就是多陡 */
+/** 這個坡度的刻痕畫多長（資料單位） */
+export const tick = (v: number) => 0.38 * Math.tanh(Math.abs(v) * 1.3);
+
 export function drawRing(p: Plot, at: Pt, slopes: ArrayLike<number>, alpha = 1): void {
   const { g } = p;
   const [x, y] = p.px(at);
   const R = RING * p.ux;
-  const long = 0.38 * p.ux;
-  const len = (v: number) => long * Math.tanh(Math.abs(v) * 1.3);
   g.save();
   g.globalAlpha = alpha;
   g.lineCap = 'round';
@@ -356,7 +357,7 @@ export function drawRing(p: Plot, at: Pt, slopes: ArrayLike<number>, alpha = 1):
       if (Number.isNaN(v) || v > 0 !== up) continue;
       const t = (i / BINS) * 2 * Math.PI;
       const [c, s] = [Math.cos(t), -Math.sin(t)];
-      const l = Math.max(len(v), 1.5) * (up ? 1 : -1);
+      const l = Math.max(tick(v) * p.ux, 1.5) * (up ? 1 : -1);
       g.moveTo(x + c * R, y + s * R);
       g.lineTo(x + c * (R + l), y + s * (R + l));
     }
@@ -388,15 +389,20 @@ export function drawContour(p: Plot, segments: readonly (readonly [Pt, Pt])[], a
 export interface Walker {
   path: Pt[];
   done: boolean;
+  /** 同一個坑裡的第幾個，擠成一堆才數得出來 */
+  seat: number;
 }
+
+/** 第 i 個人坐在離坑底多遠（px）：向日葵的排法，不會疊在一起 */
+export const heap = (i: number, r: number) => 1.9 * r * Math.sqrt(i);
 
 export function drawCrowd(p: Plot, all: readonly Walker[], r: number): void {
   const { g } = p;
   g.save();
   g.lineJoin = g.lineCap = 'round';
-  g.strokeStyle = grain(g, INK);
+  g.strokeStyle = INK;
   g.lineWidth = Math.max(r * 0.42, 1.4);
-  g.globalAlpha = 0.6;
+  g.globalAlpha = 0.72;
   g.beginPath();
   for (const { path } of all) path.forEach((q, i) => (i ? g.lineTo(...p.px(q)) : g.moveTo(...p.px(q))));
   g.stroke();
@@ -404,16 +410,35 @@ export function drawCrowd(p: Plot, all: readonly Walker[], r: number): void {
   g.fillStyle = PAPER;
   g.strokeStyle = INK;
   g.lineWidth = Math.max(r * 0.38, 1.3);
-  for (const { path } of all) {
+  for (const { path, seat } of all) {
     const [x, y] = p.px(path[path.length - 1]);
+    const [q, t] = [heap(seat, r), seat * 2.4];
     g.beginPath();
-    g.arc(x, y, r, 0, 7);
+    g.arc(x + q * Math.cos(t), y + q * Math.sin(t), r, 0, 7);
     g.fill();
     g.stroke();
   }
   g.restore();
 }
 
+/** 紅筆寫的字壓在鉛筆線上看不清楚，墊一小塊紙 */
+export function drawTag(p: Plot, text: string, x: number, y: number, size: number): void {
+  const { g } = p;
+  g.save();
+  g.font = `${size}px 'Iansui', cursive`;
+  const w = g.measureText(text).width + size * 0.7;
+  g.fillStyle = PAPER;
+  g.globalAlpha = 0.92;
+  g.beginPath();
+  g.roundRect(x - w / 2, y - size * 0.72, w, size * 1.44, 4);
+  g.fill();
+  g.globalAlpha = 1;
+  write(g, text, x, y, { pen: 'red', size, align: 'center', halo: false });
+  g.restore();
+}
+
+/** 鞋子在紙條的哪個高度 */
+export const STRIDE_AT = 0.7;
 /** 調步子的小紙條：左腳不動，右腳拉遠拉近 */
 export function drawStride(p: Plot, { x, y, w, h, foot, text, lit }: { x: number; y: number; w: number; h: number; foot: number; text: string; lit: boolean }): void {
   const { g } = p;
@@ -425,25 +450,26 @@ export function drawStride(p: Plot, { x, y, w, h, foot, text, lit }: { x: number
   g.roundRect(x, y, w, h, 3);
   g.fill();
   g.stroke();
-  const base = y + h * 0.66;
+  const base = y + h * STRIDE_AT;
+  const r = h * 0.21;
   const left = x + 22;
   g.beginPath();
-  g.moveTo(left - 8, base + 13);
-  g.lineTo(x + w - 14, base + 13);
+  g.moveTo(left - 8, base + r * 0.8);
+  g.lineTo(x + w - 14, base + r * 0.8);
   g.strokeStyle = PENCIL;
   g.lineWidth = 1.2;
   g.stroke();
-  drawShoe(g, left, base, 0, 21, -1);
+  drawShoe(g, left, base, 0, h * 0.28, -1);
   g.beginPath();
-  g.arc(foot, base, 17, 0, 7);
+  g.arc(foot, base, r, 0, 7);
   g.fillStyle = YELLOW;
   g.fill();
-  drawShoe(g, foot, base, 0, 21, 1);
+  drawShoe(g, foot, base, 0, h * 0.28, 1);
   if (lit) {
     g.fillStyle = YELLOW;
-    g.fillRect(x + 10, y + 21, w - 20, 7);
+    g.fillRect(x + 10, y + h * 0.27, w - 20, 7);
   }
-  write(g, text, x + 12, y + 17, { size: 18, halo: false });
+  write(g, text, x + 12, y + h * 0.24, { size: h > 60 ? 18 : 16, halo: false });
   g.restore();
 }
 
