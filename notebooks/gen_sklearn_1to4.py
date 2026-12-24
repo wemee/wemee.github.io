@@ -287,7 +287,7 @@ plt.show()
 
 沒有誰絕對比較好：資料若本來就大致線性可分，邏輯迴歸又快又穩；若邊界很不規則，KNN 這類彈性模型更能貼合。
 
-**動手試試**：把 KNN 的 `n_neighbors` 改成 `1`，邊界會變得更破碎（過度貼合每個點）——這正是**過擬合**的長相，第 05 課會談。
+**動手試試**：把 KNN 的 `n_neighbors` 改成 `1`，邊界會變得更破碎（過度貼合每個點）——這正是**過擬合**的長相，第 07 課會談。
 """
         ),
         md(
@@ -451,7 +451,7 @@ plt.show()
 
 ## 練習
 
-1. 把多項式 `degree` 從 2 一路加到 10，觀察 R² 與曲線——degree 太高會發生什麼事？（提示：過擬合）
+1. 80 筆資料很多，`degree` 加到 9 曲線還是很乖。改成只拿 10 筆去 `fit`（`train_test_split(X, y_curve, train_size=10, random_state=57)`，管線最前面加一個 `StandardScaler()`），用剩下的 70 筆打分數，`degree` 從 2 加到 9 會發生什麼事？（提示：過擬合）
 2. 改用 sklearn 內建真實資料 `from sklearn.datasets import load_diabetes`，跑線性迴歸看 R²。
 
 下一課，我們把 `StandardScaler`、`Pipeline` 講清楚——這是讓模型發揮實力、又不會作弊的關鍵。
@@ -503,15 +503,16 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.25, random_state=42, stratify=y
 )
 
-print("標準化前，前 3 個特徵的範圍差很大:")
-print("  各特徵平均:", X_train[:, :3].mean(axis=0).round(2))
-print("  各特徵標準差:", X_train[:, :3].std(axis=0).round(2))
+cols = [0, 1, 12]   # alcohol、malic_acid、proline
+print("標準化前，三個特徵的範圍差很大:", [wine.feature_names[i] for i in cols])
+print("  各特徵平均:", X_train[:, cols].mean(axis=0).round(2))
+print("  各特徵標準差:", X_train[:, cols].std(axis=0).round(2))
 
 scaler = StandardScaler().fit(X_train)   # 只 fit 訓練集！
 X_train_scaled = scaler.transform(X_train)
 print("\\n標準化後:")
-print("  各特徵平均:", X_train_scaled[:, :3].mean(axis=0).round(2))
-print("  各特徵標準差:", X_train_scaled[:, :3].std(axis=0).round(2))
+print("  各特徵平均:", X_train_scaled[:, cols].mean(axis=0).round(2))
+print("  各特徵標準差:", X_train_scaled[:, cols].std(axis=0).round(2))
 """
         ),
         md(

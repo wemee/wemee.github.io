@@ -26,7 +26,6 @@ OUT_DIR_AGENT = ROOT / "public" / "lab" / "agent" / "from-scratch"
 OUT_DIR_RL = ROOT / "public" / "lab" / "rl" / "from-scratch"
 OUT_DIR_CV = ROOT / "public" / "lab" / "cv" / "deep-vision"
 OUT_DIR_DS = ROOT / "public" / "lab" / "ds" / "data-analysis"
-OUT_DIR_DIFF = ROOT / "public" / "lab" / "diffusion" / "from-scratch"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR_ML.mkdir(parents=True, exist_ok=True)
 OUT_DIR_BOOST.mkdir(parents=True, exist_ok=True)
@@ -36,7 +35,6 @@ OUT_DIR_AGENT.mkdir(parents=True, exist_ok=True)
 OUT_DIR_RL.mkdir(parents=True, exist_ok=True)
 OUT_DIR_CV.mkdir(parents=True, exist_ok=True)
 OUT_DIR_DS.mkdir(parents=True, exist_ok=True)
-OUT_DIR_DIFF.mkdir(parents=True, exist_ok=True)
 
 # 重用 notebook 執行時下載的資料集（絕對路徑，不受 cwd 影響）
 PT_DATA = str(ROOT / "notebooks" / "ml" / "pytorch" / "data")
@@ -209,7 +207,7 @@ def lesson_08_pandas_numpy() -> None:
     for name, color in [("Store A", "tab:blue"), ("Store B", "tab:orange"), ("Store C", "tab:green")]:
         series = rng.integers(20, 90, 12).cumsum() / 10
         ax1.plot(months, series, marker="o", color=color, label=name)
-    ax1.set_title("df.plot(): monthly revenue")
+    ax1.set_title("df.plot(): cumulative revenue")
     ax1.set_xlabel("Month")
     ax1.legend()
     ax1.grid(True, alpha=0.3)
@@ -367,9 +365,12 @@ def ml_07_trees() -> None:
     """隨機森林特徵重要性長條圖。"""
     from sklearn.datasets import load_wine
     from sklearn.ensemble import RandomForestClassifier
+    from sklearn.model_selection import train_test_split
 
+    # 切分、參數都跟 notebook 一樣，圖上的排序才會跟它印出來的一樣
     wine = load_wine()
-    forest = RandomForestClassifier(n_estimators=200, random_state=42).fit(wine.data, wine.target)
+    Xtr, _, ytr, _ = train_test_split(wine.data, wine.target, test_size=0.25, random_state=42, stratify=wine.target)
+    forest = RandomForestClassifier(n_estimators=200, random_state=42).fit(Xtr, ytr)
     imp = forest.feature_importances_
     order = np.argsort(imp)[::-1][:8]
     fig, ax = plt.subplots(figsize=FIGSIZE)
@@ -392,7 +393,7 @@ def ml_08_end_to_end() -> None:
 
     d = load_breast_cancer()
     Xtr, Xte, ytr, yte = train_test_split(d.data, d.target, test_size=0.2, random_state=42, stratify=d.target)
-    pipe = Pipeline([("s", StandardScaler()), ("clf", RandomForestClassifier(n_estimators=300, random_state=42))]).fit(Xtr, ytr)
+    pipe = Pipeline([("s", StandardScaler()), ("clf", RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42))]).fit(Xtr, ytr)  # GridSearch 挑出來的那組
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=FIGSIZE, constrained_layout=True)
     ConfusionMatrixDisplay.from_estimator(pipe, Xte, yte, display_labels=d.target_names, cmap="Blues", ax=ax1, colorbar=False)
     ax1.set_title("Final confusion matrix")
@@ -892,24 +893,38 @@ def llm_03_attention() -> None:
 
 
 def llm_04_transformer() -> None:
-    from matplotlib.patches import FancyArrowPatch, Rectangle
+    from matplotlib.patches import Circle, FancyArrowPatch, Rectangle
 
-    rows = [("Input embeddings", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Multi-Head Self-Attention", "tab:red"),
-            ("⊕  residual", "tab:gray"),
-            ("LayerNorm", "tab:cyan"),
-            ("Feed-Forward (MLP)", "tab:green"),
-            ("⊕  residual", "tab:gray"),
-            ("→ next-token logits", "tab:blue")]
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    for i, (label, color) in enumerate(rows):
-        y = len(rows) - 1 - i
-        ax.add_patch(Rectangle((0, y), 6, 0.62, color=color, alpha=0.75))
-        ax.text(3, y + 0.31, label, ha="center", va="center", fontsize=13, color="white", fontweight="bold")
-        if i < len(rows) - 1:
-            ax.add_patch(FancyArrowPatch((3, y), (3, y - 0.38), arrowstyle="-|>", mutation_scale=14, color="black"))
-    ax.set_xlim(-0.5, 6.5); ax.set_ylim(-0.5, len(rows)); ax.axis("off")
+    mid = 3.0
+
+    def arrow(points, **style):
+        for (x0, y0), (x1, y1) in zip(points[:-2], points[1:-1]):
+            ax.plot([x0, x1], [y0, y1], color="black", lw=1.8, solid_capstyle="round")
+        ax.add_patch(FancyArrowPatch(points[-2], points[-1], arrowstyle="-|>", mutation_scale=16, color="black", lw=1.8, shrinkA=0, shrinkB=0, **style))
+
+    def box(y, label, color, h=0.62):
+        ax.add_patch(Rectangle((mid - 1.9, y - h / 2), 3.8, h, color=color))
+        ax.text(mid, y, label, ha="center", va="center", fontsize=14, color="white", fontweight="bold")
+
+    def plus(y):
+        ax.add_patch(Circle((mid, y), 0.2, fc="white", ec="black", lw=1.8, zorder=3))
+        ax.text(mid, y - 0.015, "+", ha="center", va="center", fontsize=17, fontweight="bold", zorder=4)
+
+    # 由下往上：x → LN → 注意力 → + → LN → 前饋 → +；兩條繞過去的線就是殘差連接
+    ax.text(mid, 0.15, "x", ha="center", va="center", fontsize=20, fontweight="bold")
+    for base, name, color in [(0.45, "Multi-Head Self-Attention", "tab:red"), (3.45, "Feed-Forward (MLP)", "tab:green")]:
+        arrow([(mid, base), (mid, base + 0.55)])
+        box(base + 0.86, "LayerNorm", "tab:cyan")
+        arrow([(mid, base + 1.17), (mid, base + 1.5)])
+        box(base + 1.81, name, color)
+        arrow([(mid, base + 2.12), (mid, base + 2.45)])
+        plus(base + 2.65)
+        arrow([(mid, base + 0.2), (mid + 2.6, base + 0.2), (mid + 2.6, base + 2.65), (mid + 0.2, base + 2.65)])
+        ax.plot([mid, mid], [base + 2.85, base + 3.0], color="black", lw=1.8)
+        ax.text(mid + 2.75, base + 1.45, "residual:\nx + …", ha="left", va="center", fontsize=14)
+    arrow([(mid, 6.4), (mid, 6.8)])
+    ax.set_xlim(-0.6, 8.0); ax.set_ylim(-0.1, 6.9); ax.axis("off")
     ax.set_title("A Transformer block", fontsize=19, fontweight="bold")
     save(fig, "04-transformer", OUT_DIR_LLM)
 
@@ -943,15 +958,18 @@ def llm_05_train() -> None:
 
 def llm_06_kvcache() -> None:
     n = np.arange(1, 201)
-    naive = np.cumsum(n) / np.cumsum(n)[-1]          # 累積成本 ~ O(n²)
-    cached = np.cumsum(np.ones_like(n)) / n[-1]      # ~ O(n)
+    naive = np.cumsum(n)          # 每寫一個字都從頭重讀：1 + 2 + … + n
+    cached = n                    # 每次只讀新的那一個
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(n, naive, lw=2.4, label="naive  ~ O(n²)", color="tab:red")
-    ax.plot(n, cached, lw=2.4, label="with KV cache  ~ O(n)", color="tab:green")
     ax.fill_between(n, cached, naive, alpha=0.12, color="tab:red")
-    ax.set_xlabel("tokens generated"); ax.set_ylabel("cumulative compute (relative)")
-    ax.legend(fontsize=13)
-    ax.set_title("KV cache turns O(n²) generation into O(n)", fontsize=17, fontweight="bold")
+    ax.plot(n, naive, lw=2.6, color="tab:red")
+    ax.plot(n, cached, lw=2.6, color="tab:green")
+    ax.annotate("no cache: 20,100", (200, naive[-1]), xytext=(-34, -2), textcoords="offset points", ha="right", va="top", fontsize=15, color="tab:red", fontweight="bold")
+    ax.annotate("KV cache: 200", (200, 200), xytext=(-12, 10), textcoords="offset points", ha="right", va="bottom", fontsize=15, color="tab:green", fontweight="bold")
+    ax.set_xlabel("tokens generated"); ax.set_ylabel("tokens the model had to read")
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:,.0f}")
+    ax.set_xlim(0, 204); ax.set_ylim(0, 21000)
+    ax.set_title("Writing 200 tokens, one at a time", fontsize=17, fontweight="bold")
     save(fig, "06-kv-cache", OUT_DIR_LLM)
 
 
@@ -962,63 +980,56 @@ def llm_07_sft() -> None:
     ax.text(0.5, 0.9, "SFT：從胡謅到聽懂指令", ha="center", fontsize=20, fontweight="bold", transform=ax.transAxes)
     ax.text(0.5, 0.72, "提示　問：3加4等於 答：", ha="center", fontsize=16, transform=ax.transAxes)
     ax.text(0.06, 0.45, "Base 模型（只會接字）", fontsize=15, color="tab:red", fontweight="bold", transform=ax.transAxes)
-    ax.text(0.06, 0.33, "→  盡，唯見長江…（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
+    ax.text(0.06, 0.33, "→  天際流。（答非所問）", fontsize=16, color="tab:red", transform=ax.transAxes)
     ax.text(0.06, 0.16, "SFT 之後（照指令回答）", fontsize=15, color="tab:green", fontweight="bold", transform=ax.transAxes)
     ax.text(0.06, 0.04, "→  7。", fontsize=16, color="tab:green", transform=ax.transAxes)
     save(fig, "07-sft", OUT_DIR_LLM)
 
 
 def llm_08_dpo() -> None:
-    import copy
+    """直接跑 08-dpo.ipynb 裡的程式，中途每 5 步把 100 題重考一次。
+
+    GPU 每次算的都差一點點，重跑分數會變。課文 08-dpo.md 引用了圖上那兩個數字，要一起改。
+    """
+    import json
 
     import torch
-    import torch.nn.functional as F
 
-    from _llm_shared import CORPUS
+    nb = json.loads((ROOT / "notebooks/llm/from-scratch/08-dpo.ipynb").read_text())
+    setup, model, sft, dpo = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"][:4]
+    env: dict = {}
+    for code in (setup, model, sft):
+        exec(code, env)
+    scores = []
 
-    MiniGPT = _load_gpt()
-    torch.manual_seed(0)
-    pairs = [(a, b) for a in range(10) for b in range(10)]
-    instr = "".join(f"問：{a}加{b}等於 答：{a + b}。\n" for a, b in pairs)
-    chars = sorted(set(CORPUS + instr)); stoi = {c: i for i, c in enumerate(chars)}; V = len(chars)
-    enc = lambda s: [stoi[c] for c in s]
-    bs = 48
-    idata = torch.tensor(enc(instr))
-    policy = MiniGPT(V, n_embd=128, n_head=4, n_layer=3, block_size=bs)
-    opt = torch.optim.AdamW(policy.parameters(), lr=3e-4)
-    for _ in range(2000):
-        ix = torch.randint(len(idata) - bs - 1, (32,))
-        x = torch.stack([idata[i:i + bs] for i in ix]); y = torch.stack([idata[i + 1:i + bs + 1] for i in ix])
-        _, loss = policy(x, y)
-        opt.zero_grad(); loss.backward(); opt.step()
-    ref = copy.deepcopy(policy)
-    for p in ref.parameters():
-        p.requires_grad = False
-    prefs = [(f"問：{a}加{b}等於 答：", f"{a + b}。", f"{(a + b + 3) % 19}。")
-             for a, b in [(2, 3), (4, 1), (5, 5), (7, 2), (6, 3), (1, 8), (3, 3), (9, 0)]]
-
-    def lp(model, full):
-        idx = torch.tensor([enc(full)])
-        logits, _ = model(idx[:, :-1])
-        return torch.log_softmax(logits, -1).gather(-1, idx[:, 1:].unsqueeze(-1)).squeeze().sum()
-
-    opt = torch.optim.AdamW(policy.parameters(), lr=1e-4)
-    margins = []
-    for _ in range(60):
-        total = 0.0; msum = 0.0
-        for pr, ch, rj in prefs:
-            pc, prj = lp(policy, pr + ch), lp(policy, pr + rj)
+    def exam() -> None:
+        idx = torch.tensor([env["encode"](f"問：{a}加{b}等於 答：") for a, b in env["pairs"]], device=env["device"])
+        for _ in range(3):
             with torch.no_grad():
-                rc, rrj = lp(ref, pr + ch), lp(ref, pr + rj)
-            total = total - F.logsigmoid(0.1 * ((pc - rc) - (prj - rrj)))
-            msum += (pc - prj).item()
-        (total / len(prefs)).backward(); opt.step(); opt.zero_grad()
-        margins.append(msum / len(prefs))
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.plot(margins, lw=2.6, color="tab:green")
-    ax.set_xlabel("DPO step"); ax.set_ylabel("logP(chosen) − logP(rejected)")
-    ax.set_title("DPO aligns the model to preferences", fontsize=18, fontweight="bold")
-    ax.grid(True, alpha=0.3)
+                idx = torch.cat([idx, env["policy"](idx)[0][:, -1:].argmax(-1)], dim=1)
+        said = [env["decode"](row[-3:]).split("。")[0] for row in idx.tolist()]
+        scores.append(sum(s == str(a + b) for s, (a, b) in zip(said, env["pairs"])))
+
+    env["exam"] = exam
+    loop = "for step in range(60):\n"
+    assert loop in dpo
+    exec(dpo.replace(loop, loop + "    if step % 5 == 0: exam()\n"), env)
+    exam()
+    print("  100 題重考：", scores)
+
+    fig, (left, right) = plt.subplots(1, 2, figsize=FIGSIZE)
+    left.plot(env["margins"], lw=2.6, color="tab:green")
+    left.set_title("the 8 judged pairs: margin", fontsize=15, fontweight="bold")
+    left.set_ylabel("logP(chosen) − logP(rejected)")
+    right.plot(range(0, 61, 5), scores, lw=2.6, color="tab:red", marker="o", markevery=[0, -1])
+    for at, dx, ha in ((0, 10, "left"), (-1, 0, "center")):
+        right.annotate(str(scores[at]), ([0, 60][at], scores[at]), xytext=(dx, 10), textcoords="offset points", ha=ha, fontsize=18, fontweight="bold", color="tab:red")
+    right.set_title("all 100 questions: correct", fontsize=15, fontweight="bold")
+    right.set_ylim(0, 105)
+    for ax in (left, right):
+        ax.set_xlabel("DPO step")
+        ax.grid(True, alpha=0.3)
+    fig.tight_layout()
     save(fig, "08-dpo", OUT_DIR_LLM)
 
 
@@ -1590,366 +1601,176 @@ def cv_08_project() -> None:
 
 # ── ds 軌道：資料科學概念圖（繁中；用真實 Titanic 數字增加說服力）──
 
-def ds_01_workflow() -> None:
+
+def _titanic():
+    """第 2 堂清過的名單：年齡補中位數，重複列不刪。"""
+    import seaborn as sns
+
+    df = sns.load_dataset("titanic")
+    df["age"] = df["age"].fillna(df["age"].median())
+    df["family_size"] = df["sibsp"] + df["parch"] + 1
+    return df
+
+
+def _ds_ax(title: str, n: int = 1, **kw):
+    """白紙一張：標題寫結論，框線只留左和下。"""
     _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "資料科學的流程：從問題到結論", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    steps = [
-        ("問問題", _AC["red"]), ("取得資料", _AC["blue"]), ("清理", _AC["cyan"]),
-        ("探索 EDA", _AC["green"]), ("視覺化", _AC["yellow"]), ("建模", _AC["violet"]),
-        ("溝通結論", _AC["red"]),
-    ]
-    xs = [0.95 + i * 1.35 for i in range(7)]
-    for x, (t, c) in zip(xs, steps):
-        _abox(ax, x, 3.2, 1.22, 1.5, t, c, fs=11)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 0.62, 3.2), (x1 - 0.62, 3.2), lw=1.8)
-    ax.text(5, 1.2, "清理 + 探索常佔 80% 時間——不是只有「跑模型」", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["cyan"])
-    ax.text(5, 0.55, "用真實 Titanic 資料,回答:誰比較容易生還?", ha="center",
-            fontsize=13, color=_AC["gray"])
+    fig, axes = plt.subplots(1, n, figsize=FIGSIZE, constrained_layout=True, squeeze=False, **kw)
+    fig.suptitle(title, fontsize=23, fontweight="bold", color="#073642")
+    for ax in axes[0]:
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.tick_params(labelsize=14)
+    return fig, axes[0]
+
+
+def _tops(ax, bars, texts, **kw):
+    for bar, text in zip(bars, texts):
+        ax.annotate(text, (bar.get_x() + bar.get_width() / 2, bar.get_height()), (0, 6),
+                    textcoords="offset points", ha="center", fontsize=16, fontweight="bold", **kw)
+
+
+def ds_01_workflow() -> None:
+    df = _titanic()
+    fig, (ax,) = _ds_ax("891 位乘客，342 位活了下來：38.4%")
+    alive = np.sort(df["survived"].to_numpy())[::-1]
+    k = np.arange(len(df))
+    ax.scatter(k // 23, -(k % 23), s=92, c=np.where(alive, _AC["yellow"], "#cfd6d3"))
+    ax.set_aspect("equal")
+    ax.axis("off")
     save(fig, "01-workflow", OUT_DIR_DS)
 
 
 def ds_02_data_cleaning() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "資料清理：缺失值對症下藥", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    rows = [
-        ("deck", 0.77, "缺 77% → 刪欄", _AC["red"]),
-        ("age", 0.20, "缺 20% → 補中位數", _AC["yellow"]),
-        ("embarked", 0.02, "缺 2% → 補眾數", _AC["green"]),
-    ]
-    for i, (col, frac, action, c) in enumerate(rows):
-        y = 3.9 - i * 0.95
-        ax.text(1.6, y, col, ha="right", va="center", fontsize=13,
-                color="#93a1a1", fontweight="bold")
-        ax.add_patch(Rectangle((1.9, y - 0.22), 3.4, 0.44, fc="#073642",
-                               ec="#586e75", lw=1, zorder=1))
-        ax.add_patch(Rectangle((1.9, y - 0.22), 3.4 * frac, 0.44, fc=c, ec="none", zorder=2))
-        _aarrow(ax, (5.5, y), (6.4, y), c)
-        ax.text(6.55, y, action, ha="left", va="center", fontsize=12.5,
-                color=c, fontweight="bold")
-    ax.text(5, 0.7, "缺太多刪欄、重要的補中位數、少量補眾數——別無腦刪", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["cyan"])
+    import seaborn as sns
+
+    df = sns.load_dataset("titanic")
+    miss = df[["deck", "age", "embarked"]].isna()
+    fig, (ax,) = _ds_ax("缺多少，決定怎麼清")
+    ax.barh(range(3), [1] * 3, color="#e6eae8", height=0.5)
+    ax.barh(range(3), miss.mean(), color=[_AC["red"], _AC["yellow"], _AC["green"]], height=0.5)
+    ways = ["整欄拿掉", "補中位數", "補最多人的那個"]
+    for i, (n, share, way) in enumerate(zip(miss.sum(), miss.mean(), ways)):
+        ax.text(0, i - 0.36, f"缺 {n} 人（{share:.1%}）：{way}", fontsize=17, fontweight="bold", color="#073642")
+    ax.set_yticks(range(3), miss.columns, fontsize=17)
+    ax.invert_yaxis()
+    ax.set_xticks([])
+    ax.spines[["left", "bottom"]].set_visible(False)
     save(fig, "02-data-cleaning", OUT_DIR_DS)
 
 
-def _bars(ax, x0, vals, labels, color, w=0.5, scale=2.6, base=1.6):
-    from matplotlib.patches import Rectangle
-    for i, (v, lb) in enumerate(zip(vals, labels)):
-        x = x0 + i * (w + 0.32)
-        ax.add_patch(Rectangle((x, base), w, v * scale, fc=color, ec="none", zorder=2))
-        ax.text(x + w / 2, base + v * scale + 0.12, f"{v:.0%}", ha="center",
-                fontsize=10.5, color=color, fontweight="bold")
-        ax.text(x + w / 2, base - 0.22, lb, ha="center", va="top", fontsize=11, color="#93a1a1")
-
-
 def ds_03_eda() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "EDA：groupby 讓資料說話", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    ax.text(2.4, 4.7, "生還率 by 性別", ha="center", fontsize=13,
-            color=_AC["violet"], fontweight="bold")
-    _bars(ax, 1.3, [0.74, 0.19], ["female", "male"], _AC["violet"])
-    ax.text(7.0, 4.7, "生還率 by 艙等", ha="center", fontsize=13,
-            color=_AC["green"], fontweight="bold")
-    _bars(ax, 5.6, [0.63, 0.47, 0.24], ["1st", "2nd", "3rd"], _AC["green"])
-    ax.text(5, 0.6, "「婦孺與富人優先」——在數據裡一覽無遺", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
+    rates = _titanic().pivot_table(values="survived", index="class", columns="sex", observed=True)
+    fig, (ax,) = _ds_ax("三等艙的女性，活下來的剛好一半")
+    x = np.arange(3)
+    for k, (sex, color) in enumerate([("female", _AC["violet"]), ("male", "#93a1a1")]):
+        bars = ax.bar(x + (k - 0.5) * 0.38, rates[sex], 0.36, color=color, label=sex)
+        _tops(ax, bars, [f"{v:.0%}" for v in rates[sex]], color=color)
+    ax.set_xticks(x, rates.index, fontsize=16)
+    ax.set_ylim(0, 1.08)
+    ax.set_ylabel("生還率", fontsize=15)
+    ax.legend(fontsize=15, frameon=False)
     save(fig, "03-eda", OUT_DIR_DS)
 
 
 def ds_04_visualization() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "視覺化說故事：數字不會說話,圖會", ha="center",
-            fontsize=18.5, fontweight="bold", color=_AC["gray"])
-    # 年齡分布雙峰示意(生還 vs 罹難)
-    import numpy as _np
-    xs = _np.linspace(1.2, 8.8, 200)
-    g1 = _np.exp(-((xs - 3.6) ** 2) / 1.6) * 2.3
-    g2 = _np.exp(-((xs - 5.8) ** 2) / 2.2) * 1.9
-    ax.fill_between(xs, 1.5, 1.5 + g1, color=_AC["green"], alpha=0.55, zorder=2)
-    ax.fill_between(xs, 1.5, 1.5 + g2, color=_AC["red"], alpha=0.5, zorder=2)
-    ax.plot([1.2, 8.8], [1.5, 1.5], color="#586e75", lw=1.5)
-    ax.text(3.6, 4.2, "生還", color=_AC["green"], fontsize=13, fontweight="bold", ha="center")
-    ax.text(6.2, 3.7, "罹難", color=_AC["red"], fontsize=13, fontweight="bold", ha="center")
-    ax.text(5, 0.95, "age 分布 by 結局", ha="center", fontsize=12, color="#93a1a1")
-    ax.text(5, 0.5, "seaborn 一行畫出帶統計意義的圖,讓洞見一眼就懂", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["cyan"])
+    rates = _titanic().groupby("class", observed=True)["survived"].mean()
+    fig, axes = _ds_ax("同一份資料，y 軸的起點不一樣", 2)
+    for ax, low, note in zip(axes, [0, 0.2], ["從 0 開始：差 2.6 倍", "從 0.2 開始：看起來差 10 倍"]):
+        ax.bar(rates.index, rates, color=_AC["blue"] if low == 0 else _AC["red"], width=0.62)
+        ax.set_ylim(low, 1 if low == 0 else 0.7)
+        ax.set_title(note, fontsize=17)
+    axes[0].set_ylabel("生還率", fontsize=15)
     save(fig, "04-visualization", OUT_DIR_DS)
 
 
 def ds_05_feature_engineering() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "特徵工程：把欄位變成模型的養分", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 1.9, 3.3, 2.2, 1.2, "原始欄位\nsex, sibsp…", _AC["gray"], fs=12)
-    items = [
-        (4.4, "類別編碼\nfemale → 1", _AC["blue"]),
-        (3.3, "衍生特徵\nfamily_size", _AC["green"]),
-        (2.2, "數值縮放\nStandardScaler", _AC["yellow"]),
-    ]
-    for y, t, c in items:
-        _aarrow(ax, (3.05, 3.3), (6.0, y), _AC["gray"])
-        _abox(ax, 7.5, y, 3.2, 0.78, t, c, fs=11.5)
-    ax.text(5, 0.6, "好特徵勝過好模型——領域理解就濃縮在這裡", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
+    g = _titanic().groupby("family_size")["survived"].agg(["mean", "count"])
+    fig, (ax,) = _ds_ax("家庭人數：相關係數只有 0.02，畫出來是一座山")
+    x = np.arange(len(g))
+    bars = ax.bar(x, g["mean"], color=[_AC["green"] if 2 <= n <= 4 else "#b8c2bf" for n in g.index], width=0.7)
+    _tops(ax, bars, [f"{n} 人" for n in g["count"]], color="#586e75")
+    ax.set_xticks(x, g.index, fontsize=16)
+    ax.set_xlabel("同行的家人，含自己", fontsize=15)
+    ax.set_ylabel("生還率", fontsize=15)
     save(fig, "05-feature-engineering", OUT_DIR_DS)
 
 
 def ds_06_statistical_testing() -> None:
-    _set_cjk()
-    import numpy as _np
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "統計檢定：差異是真的,還是運氣?", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    xs = _np.linspace(0.5, 9.5, 240)
-    g1 = _np.exp(-((xs - 3.6) ** 2) / 1.1) * 2.4
-    g2 = _np.exp(-((xs - 6.2) ** 2) / 1.1) * 2.4
-    ax.fill_between(xs, 1.7, 1.7 + g1, color=_AC["red"], alpha=0.5, zorder=2)
-    ax.fill_between(xs, 1.7, 1.7 + g2, color=_AC["green"], alpha=0.55, zorder=2)
-    ax.plot([0.5, 9.5], [1.7, 1.7], color="#586e75", lw=1.5)
-    ax.text(3.6, 4.35, "罹難者票價", color=_AC["red"], fontsize=12, fontweight="bold", ha="center")
-    ax.text(6.2, 4.35, "生還者票價", color=_AC["green"], fontsize=12, fontweight="bold", ha="center")
-    ax.text(5, 1.05, "p < 0.001", ha="center", fontsize=15, fontweight="bold", color=_AC["violet"])
-    ax.text(5, 0.5, "p 值小 → 差異不太可能只是運氣(但「顯著」≠「重要」)", ha="center",
-            fontsize=12.5, fontweight="bold", color=_AC["cyan"])
+    df = _titanic()
+    women = (df["sex"] == "female").to_numpy()
+    alive = df["survived"].to_numpy()
+    rng = np.random.default_rng(0)
+
+    def gap(v):
+        return v[women].mean() - v[~women].mean()
+
+    luck = [gap(rng.permutation(alive)) for _ in range(1000)]
+    fig, (ax,) = _ds_ax("光靠運氣，碰不到真的差距")
+    step = 1 / women.sum() + 1 / (~women).sum()  # 換一張牌子，差距就動這麼多；一條長條裝三格才不會忽高忽低
+    ax.hist(luck, bins=np.arange(-0.2, 0.2, 3 * step), color=_AC["blue"])
+    ax.axvline(gap(alive), color=_AC["red"], lw=4)
+    ax.text(gap(alive) - 0.012, 60, f"真的差 {gap(alive):.2f}", ha="right", fontsize=19, fontweight="bold", color=_AC["red"])
+    ax.text(0.14, 60, "重發 1000 次牌子", fontsize=17, fontweight="bold", color=_AC["blue"])
+    ax.set_xlim(-0.2, 0.62)
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
+    ax.set_xlabel("女性生還率 − 男性生還率", fontsize=15)
     save(fig, "06-statistical-testing", OUT_DIR_DS)
 
 
 def ds_07_analysis_to_model() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "從分析到模型：第一個預測器", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 2.0, 3.3, 2.4, 1.4, "特徵\npclass, sex,\nage, fare…", _AC["blue"], fs=12)
-    _aarrow(ax, (3.25, 3.3), (4.3, 3.3))
-    _abox(ax, 5.5, 3.3, 2.0, 1.2, "邏輯迴歸\nfit / predict", _AC["violet"], fs=12.5)
-    _aarrow(ax, (6.55, 3.3), (7.6, 3.3))
-    _abox(ax, 8.7, 3.85, 1.9, 0.7, "生還 √", _AC["green"], fs=13)
-    _abox(ax, 8.7, 2.75, 1.9, 0.7, "罹難 ×", _AC["red"], fs=13)
-    ax.text(5, 1.25, "模型係數呼應 EDA:女性正向、艙等負向", ha="center",
-            fontsize=13, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.6, "分析直覺 ＋ 模型結果互相印證 → 才有信心", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["red"])
+    import pandas as pd
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import train_test_split
+
+    df = _titanic()
+    df["sex"] = df["sex"].map({"male": 0, "female": 1})
+    feats = ["pclass", "sex", "age", "fare", "family_size"]
+    X, _, y, _ = train_test_split(df[feats], df["survived"], test_size=0.2, random_state=42, stratify=df["survived"])
+    model = LogisticRegression(max_iter=1000).fit(X, y)
+    you = pd.DataFrame([[3, s, 28, 8, 1] for s in (0, 1)], columns=feats)
+    p = model.predict_proba(you)[:, 1]
+    fig, (ax,) = _ds_ax("只改一個數字，模型就換了答案")
+    bars = ax.barh(["sex = 0", "sex = 1"], p, color=["#93a1a1", _AC["cyan"]], height=0.5)
+    for bar, v in zip(bars, p):
+        ax.text(v + 0.015, bar.get_y() + bar.get_height() / 2, f"{v:.0%}", va="center", fontsize=30, fontweight="bold", color="#073642")
+    ax.axvline(0.5, color="#586e75", ls="--")
+    ax.set_xlim(0, 1)
+    ax.invert_yaxis()
+    ax.tick_params(axis="y", labelsize=19)
+    ax.set_xlabel("三等艙、28 歲、獨自一人，活下來的機率", fontsize=15)
     save(fig, "07-analysis-to-model", OUT_DIR_DS)
 
 
 def ds_08_project() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "端到端：一份完整的分析報告", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    steps = [("清理", _AC["cyan"]), ("EDA", _AC["green"]), ("特徵", _AC["yellow"]),
-             ("隨機森林", _AC["violet"])]
-    xs = [1.6, 3.5, 5.4, 7.6]
-    for x, (t, c) in zip(xs, steps):
-        _abox(ax, x, 4.0, 1.7, 0.95, t, c, fs=12)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 0.9, 4.0), (x1 - 0.9, 4.0))
-    ax.text(9.2, 4.0, "≈80%\n準確率", ha="center", va="center", fontsize=11.5,
-            color=_AC["green"], fontweight="bold")
-    from matplotlib.patches import FancyBboxPatch
-    ax.add_patch(FancyBboxPatch((1.2, 1.3), 7.6, 1.4,
-                                boxstyle="round,pad=0.02,rounding_size=0.06",
-                                fc="#073642", ec=_AC["red"], lw=2, zorder=1))
-    ax.text(5, 2.0, "結論:生還由「性別、艙等、票價」決定", ha="center", va="center",
-            fontsize=14, color="#eee8d5", fontweight="bold", zorder=2)
-    ax.text(5, 0.6, "好分析的終點,是一句決策者聽得懂的話 ＋ 證據", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["cyan"])
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.model_selection import cross_val_predict
+
+    df = _titanic()
+    df["sex"] = df["sex"].map({"male": 0, "female": 1})
+    feats = ["pclass", "sex", "age", "fare", "family_size"]
+
+    def right(use):
+        model = RandomForestClassifier(n_estimators=200, random_state=42)
+        return (cross_val_predict(model, df[use], df["survived"], cv=5) == df["survived"]).sum()
+
+    rows = [("五欄都用", right(feats), _AC["green"])]
+    rows += [(f"拿掉 {f}", right([x for x in feats if x != f]), _AC["red"] if f == "sex" else "#93a1a1") for f in feats]
+    rows += [("只留 sex", right(["sex"]), _AC["cyan"])]
+    base = (df["survived"] == 0).sum()
+    fig, (ax,) = _ds_ax("拿掉一欄，還猜對幾個人？")
+    ax.barh([r[0] for r in rows], [r[1] for r in rows], color=[r[2] for r in rows], height=0.66)
+    for k, r in enumerate(rows):
+        ax.text(r[1] + 8, k, r[1], va="center", fontsize=17, fontweight="bold", color="#073642")
+    ax.axvline(base, color="#073642", ls="--", lw=2)
+    ax.text(base - 8, -0.75, f"全部猜死 {base}", ha="right", fontsize=15, color="#073642")
+    ax.set_xlim(0, 891)
+    ax.invert_yaxis()
+    ax.tick_params(axis="y", labelsize=16)
     save(fig, "08-project", OUT_DIR_DS)
 
 
-# ── diffusion 軌道：生成式影像概念圖（繁中；用噪聲圖塊增加說服力）──
-
-_DIFF_RNG = np.random.default_rng(7)
-
-
-def _noise_patch(ax, cx, cy, s=0.78, signal=0.0):
-    """畫一塊噪聲圖。signal=0 純雪花、=1 接近平滑(代表清晰)。"""
-    img = (1 - signal) * _DIFF_RNG.random((18, 18)) + signal * 0.5
-    ax.imshow(img, cmap="gray", vmin=0, vmax=1, aspect="auto",
-              extent=[cx - s, cx + s, cy - s, cy + s], zorder=2)
-    ax.add_patch(__import__("matplotlib").patches.Rectangle(
-        (cx - s, cy - s), 2 * s, 2 * s, fc="none", ec="#586e75", lw=1.2, zorder=3))
-
-
-def diff_01_worldview() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "擴散：加噪是固定的,去噪才是生成", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 前向
-    _abox(ax, 2.0, 4.1, 1.9, 1.0, "清晰\n影像", _AC["green"], fs=13)
-    _aarrow(ax, (3.0, 4.1), (6.9, 4.1), _AC["red"])
-    ax.text(5.0, 4.55, "前向加噪(固定、不用學)", ha="center", fontsize=12, color=_AC["red"])
-    _noise_patch(ax, 8.1, 4.1, signal=0.0)
-    # 反向
-    _noise_patch(ax, 2.0, 1.9, signal=0.0)
-    _aarrow(ax, (3.0, 1.9), (6.9, 1.9), _AC["green"])
-    ax.text(5.0, 2.35, "反向去噪(學這個)", ha="center", fontsize=12, color=_AC["green"])
-    _abox(ax, 8.1, 1.9, 1.9, 1.0, "生成的\n新影像", _AC["violet"], fs=13)
-    ax.text(5, 0.55, "會去噪 → 餵純雪花反覆去噪 → 長出全新的圖", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["cyan"])
-    save(fig, "01-worldview", OUT_DIR_DIFF)
-
-
-def diff_02_forward_diffusion() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "Forward Diffusion：一步到位的加噪公式", ha="center",
-            fontsize=18.5, fontweight="bold", color=_AC["gray"])
-    ax.text(5, 4.85, r"$x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1-\bar\alpha_t}\,\epsilon$",
-            ha="center", fontsize=20, color=_AC["violet"])
-    cfg = [(1.3, 0.95, "t=0"), (3.05, 0.7, "t=50"), (4.8, 0.45, "t=100"),
-           (6.55, 0.2, "t=150"), (8.3, 0.02, "t=199")]
-    for cx, sig, lab in cfg:
-        _noise_patch(ax, cx, 2.9, s=0.72, signal=sig)
-        ax.text(cx, 1.95, lab, ha="center", fontsize=11.5, color="#93a1a1")
-    ax.text(5, 0.95, "原圖係數從 ~1 降到 ~0:雜訊越來越多", ha="center", fontsize=12.5, color=_AC["cyan"])
-    ax.text(5, 0.45, "任一步都能從原圖一步算出 → 訓練才高效", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["red"])
-    save(fig, "02-forward-diffusion", OUT_DIR_DIFF)
-
-
-def diff_03_denoising_unet() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "去噪 U-Net：預測加進去的噪聲 ε", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    nodes = {
-        "in": (1.3, 4.3, "x_t + t", _AC["blue"]),
-        "d1": (2.7, 3.5, "down", _AC["cyan"]),
-        "d2": (4.0, 2.6, "down", _AC["cyan"]),
-        "mid": (5.0, 1.9, "mid", _AC["gray"]),
-        "u2": (6.0, 2.6, "up", _AC["green"]),
-        "u1": (7.3, 3.5, "up", _AC["green"]),
-        "out": (8.7, 4.3, "ε 噪聲", _AC["violet"]),
-    }
-    for k, (x, y, t, c) in nodes.items():
-        _abox(ax, x, y, 1.2, 0.7, t, c, fs=11.5)
-    seq = ["in", "d1", "d2", "mid", "u2", "u1", "out"]
-    for a, b in zip(seq, seq[1:]):
-        _aarrow(ax, (nodes[a][0], nodes[a][1]), (nodes[b][0], nodes[b][1]), lw=1.8)
-    # skip 連接(虛線)
-    for a, b in [("d1", "u1"), ("d2", "u2")]:
-        ax.add_patch(__import__("matplotlib").patches.FancyArrowPatch(
-            (nodes[a][0], nodes[a][1] + 0.4), (nodes[b][0], nodes[b][1] + 0.4),
-            arrowstyle="-", ls="--", lw=1.4, color=_AC["yellow"],
-            connectionstyle="arc3,rad=-0.35", zorder=1))
-    ax.text(5, 0.65, "下採樣抓全局、上採樣回細節、skip 保留細節", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["cyan"])
-    save(fig, "03-denoising-unet", OUT_DIR_DIFF)
-
-
-def diff_04_sampling() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "取樣：DDPM(慢) vs DDIM(快)", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    for (y, n, lab, c) in [(4.0, 28, "DDPM　200 步", _AC["red"]),
-                           (2.0, 6, "DDIM　20 步", _AC["green"])]:
-        _noise_patch(ax, 1.4, y, s=0.62, signal=0.0)
-        _abox(ax, 8.6, y, 1.5, 1.0, "清晰圖", _AC["violet"], fs=12)
-        xs = np.linspace(2.2, 7.7, n)
-        for i, x in enumerate(xs):
-            ax.plot([x, x], [y - 0.18, y + 0.18], color=c, lw=1.4, zorder=2)
-        _aarrow(ax, (2.1, y), (7.85, y), c, lw=1.6)
-        ax.text(5.0, y + 0.55, lab, ha="center", fontsize=12.5, color=c, fontweight="bold")
-    ax.text(5, 0.6, "同一個模型,DDIM 跳步取樣:快約 10 倍、品質接近", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["cyan"])
-    save(fig, "04-sampling", OUT_DIR_DIFF)
-
-
-def diff_05_text_conditioning() -> None:
-    _set_cjk()
-    from matplotlib.patches import Circle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "CLIP：文字與影像在同一向量空間", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 1.7, 4.2, 2.0, 0.85, "「a cat」", _AC["blue"], fs=13)
-    _abox(ax, 1.7, 2.4, 2.0, 0.85, "貓的圖片", _AC["green"], fs=13)
-    _abox(ax, 4.4, 3.3, 1.5, 1.4, "CLIP", _AC["violet"], fs=14)
-    _aarrow(ax, (2.75, 4.2), (3.65, 3.6))
-    _aarrow(ax, (2.75, 2.4), (3.65, 3.0))
-    _aarrow(ax, (5.2, 3.3), (6.3, 3.3))
-    ax.add_patch(Circle((8.0, 3.3), 1.5, fc="#073642", ec=_AC["cyan"], lw=1.8, ls="--", zorder=1))
-    ax.add_patch(Circle((7.7, 3.5), 0.13, fc=_AC["blue"], ec="none", zorder=3))
-    ax.add_patch(Circle((8.1, 3.1), 0.13, fc=_AC["green"], ec="none", zorder=3))
-    ax.text(8.0, 4.55, "共享向量空間", ha="center", fontsize=11.5, color=_AC["cyan"])
-    ax.text(5, 0.6, "對應的圖文,向量會靠在一起 → 文字生圖的地基", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
-    save(fig, "05-text-conditioning", OUT_DIR_DIFF)
-
-
-def diff_06_stable_diffusion() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "Stable Diffusion 管線：學過的零件組起來", ha="center",
-            fontsize=18, fontweight="bold", color=_AC["gray"])
-    steps = [("prompt", _AC["blue"]), ("CLIP\n文字編碼", _AC["violet"]),
-             ("U-Net\n反覆去噪", _AC["cyan"]), ("VAE\n解碼", _AC["green"]), ("影像", _AC["yellow"])]
-    xs = [1.3, 3.1, 5.0, 6.9, 8.6]
-    for x, (t, c) in zip(xs, steps):
-        _abox(ax, x, 3.4, 1.65, 1.1, t, c, fs=11.5)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 0.85, 3.4), (x1 - 0.85, 3.4))
-    ax.text(5, 1.5, "你前五課手刻的東西(02–05),正是這條管線的內部", ha="center",
-            fontsize=13, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.6, "diffusers 幾行就跑起來——sd-turbo 單步、免費 T4 也順", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["red"])
-    save(fig, "06-stable-diffusion", OUT_DIR_DIFF)
-
-
-def diff_07_control() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "控制生成：img2img · inpainting · LoRA", ha="center",
-            fontsize=18, fontweight="bold", color=_AC["gray"])
-    panels = [
-        (2.0, "img2img", "起始圖上變化\n保構圖換風格", _AC["blue"]),
-        (5.0, "inpainting", "遮罩指定局部\n只重繪那塊", _AC["green"]),
-        (8.0, "LoRA", "小外掛(幾 MB)\n穩定產出風格", _AC["yellow"]),
-    ]
-    for cx, title, desc, c in panels:
-        ax.add_patch(Rectangle((cx - 1.35, 1.7), 2.7, 2.7, fc="#073642",
-                               ec=c, lw=1.8, zorder=1))
-        ax.text(cx, 3.95, title, ha="center", fontsize=14, color=c, fontweight="bold")
-        ax.text(cx, 2.7, desc, ha="center", va="center", fontsize=11.5, color="#93a1a1")
-    ax.text(5, 0.6, "把擲骰子般的生成,變成可控的創作工具", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["cyan"])
-    save(fig, "07-control", OUT_DIR_DIFF)
-
-
-def diff_08_project() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "端到端：做一個生成小工具並上線", ha="center",
-            fontsize=18.5, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 1.7, 3.9, 2.0, 0.9, "prompt", _AC["blue"], fs=13)
-    _aarrow(ax, (2.75, 3.9), (3.6, 3.9))
-    _abox(ax, 4.6, 3.9, 1.9, 0.9, "generate()", _AC["violet"], fs=12.5)
-    # gallery
-    for i in range(4):
-        ax.add_patch(Rectangle((6.0 + i * 0.78, 3.45), 0.68, 0.9,
-                               fc="#073642", ec=_AC["green"], lw=1.3, zorder=2))
-    ax.text(7.55, 4.6, "gallery", ha="center", fontsize=11, color=_AC["green"])
-    _aarrow(ax, (5.0, 3.4), (5.0, 2.6), _AC["gray"])
-    _abox(ax, 5.0, 2.1, 5.6, 0.9, "Gradio 介面 → Hugging Face Spaces 上線", _AC["red"], fs=13)
-    ax.text(5, 0.75, "把模型變成別人能用的東西——同 cv/rl 的上線精神", ha="center",
-            fontsize=13, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.3, "AI/ML 八軌道弧線到此完成", ha="center",
-            fontsize=12.5, fontweight="bold", color=_AC["violet"])
-    save(fig, "08-project", OUT_DIR_DIFF)
+# ── diffusion 軌道：改用 notebook 真的跑出來的圖，見 notebooks/diffusion/browser/previews.py ──
 
 
 if __name__ == "__main__":

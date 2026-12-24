@@ -58,6 +58,22 @@ describe('電腦', () => {
     }
   });
 
+  test('最後一顆就在嘴邊：尾巴不在旁邊也一定有救', () => {
+    // 左右來回走完全盤，頭尾不相鄰，所以接不成迴路
+    const snake = Array.from({ length: CELLS }, (_, i) => (((i / SIZE) | 0) % 2 ? i - (i % SIZE) + SIZE - 1 - (i % SIZE) : i));
+    for (const left of [1, 2]) {
+      // 剩兩塊的時候，水果有一半機會掉在比較遠的那塊，那種不算
+      const board = [0, 1, 2, 3, 4, 5].map((seed) => new Board(createRng(seed), snake.slice(0, CELLS - left).reverse())).find((b) => b.food === snake[CELLS - left])!;
+      const pilot = new Pilot(createRng(1));
+      for (let i = 0; i < left; i++) {
+        const plan = pilot.plan(board);
+        expect(plan?.sure).toBe(true);
+        board.step(dirBetween(board.head, plan!.path[0]));
+      }
+      expect(board.full).toBe(true);
+    }
+  });
+
   test('隨機迴路真的走遍全盤，而且接得回來', () => {
     for (let seed = 0; seed < 10; seed++) {
       const loop = randomLoop(createRng(seed));
