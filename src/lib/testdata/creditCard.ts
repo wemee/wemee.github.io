@@ -33,6 +33,13 @@ export const CARD_BRANDS: Record<CardBrand, BrandRule> = {
 
 export const BRAND_IDS = Object.keys(CARD_BRANDS) as CardBrand[];
 
+/** 這裡不產生，但貼上來要認得的。銀聯的 81 開頭見綠界的測試卡號 https://developers.ecpay.com.tw/2856/ */
+const OTHER_CARDS: readonly Pick<BrandRule, 'label' | 'ranges'>[] = [
+  { label: '銀聯', ranges: [[62, 62], [81, 81]] },
+  { label: 'Discover', ranges: [[6011, 6011], [644, 649], [65, 65]] },
+  { label: '大來卡', ranges: [[30, 30], [36, 36], [38, 39]] },
+];
+
 /** 最後一碼要是多少，整串才會通過 Luhn。payload 不含最後一碼 */
 export function luhnCheckDigit(payload: string): string {
   let sum = 0;
@@ -53,23 +60,28 @@ export function isLuhnValid(number: string): boolean {
   return /^\d{2,}$/.test(number) && luhnCheckDigit(number.slice(0, -1)) === number.slice(-1);
 }
 
-/** 只看開頭，還沒打完也認得；都不是就回 null */
-export function brandOf(number: string): CardBrand | null {
-  return (
-    BRAND_IDS.find((id) =>
-      CARD_BRANDS[id].ranges.some(([from, to]) => {
-        const digits = String(from).length;
-        const head = Number(number.slice(0, digits));
-        return number.length >= digits && head >= from && head <= to;
-      }),
-    ) ?? null
-  );
+const startsIn = (number: string, ranges: BrandRule['ranges']) =>
+  ranges.some(([from, to]) => {
+    const digits = String(from).length;
+    const head = Number(number.slice(0, digits));
+    return number.length >= digits && head >= from && head <= to;
+  });
+
+/** 只看開頭，還沒打完也認得。只認這裡會產生的四種，其他回 null */
+export const brandOf = (number: string): CardBrand | null => BRAND_IDS.find((id) => startsIn(number, CARD_BRANDS[id].ranges)) ?? null;
+
+/** 寫在表格上的卡別。世界上的卡不只這幾種，認不出來不能說它不存在 */
+export function cardLabel(number: string): string {
+  const brand = brandOf(number);
+  if (brand) return CARD_BRANDS[brand].label;
+  return OTHER_CARDS.find((card) => startsIn(number, card.ranges))?.label ?? '不認得的卡別';
 }
 
 /** 每一組從第幾碼開始，畫面上在那裡留空 */
 export function groupStarts(number: string): number[] {
   const brand = brandOf(number);
-  const groups = brand && CARD_BRANDS[brand].length === number.length ? CARD_BRANDS[brand].groups : [4, 4, 4, 4, 3];
+  // 14 碼的只有大來卡，卡面上是 4-6-4
+  const groups = brand && CARD_BRANDS[brand].length === number.length ? CARD_BRANDS[brand].groups : number.length === 14 ? [4, 6, 4] : [4, 4, 4, 4, 3];
   const starts: number[] = [];
   let at = 0;
   for (const size of groups) {

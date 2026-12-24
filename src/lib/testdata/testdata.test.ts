@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
+import { NO_WISHES, wordsOf } from '@/pages/tools/test-data/_wishes';
 import { FIELDS, type FieldId, generateBatch, serialize, spoil } from './batch';
-import { BRAND_IDS, CARD_BRANDS, brandOf, generateCard, groupStarts, isLuhnValid, luhnCheckDigit } from './creditCard';
-import { type Kind, changeOf, explain, holes, isValid, sniff, swapAt } from './explain';
+import { BRAND_IDS, CARD_BRANDS, brandOf, cardLabel, generateCard, groupStarts, isLuhnValid, luhnCheckDigit } from './creditCard';
+import { type Kind, changeOf, choicesAt, explain, holeKey, holes, isValid, noteHole, replaceAt, sniff, swapAt, waysToChange, whyNot } from './explain';
 import { NAMES, NASTY_NAMES, generatePerson, rocDate } from './people';
 import { generateTaxId, isValidTaxId } from './taxId';
 import { REGION_LETTERS, generateTwId, isValidTwId } from './twId';
@@ -114,14 +115,47 @@ describe.each(['card', 'id', 'tax'] as const)('%s', (kind) => {
       const n = make[kind]();
       const mine = holes(kind, n).map((h) => `${h.at}${h.to}`);
       const theirs: string[] = [];
-      for (let at = kind === 'id' ? 1 : 0; at < n.length; at++) {
-        for (const d of '0123456789') {
+      for (let at = 0; at < n.length; at++) {
+        for (const d of kind === 'id' && !at ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : '0123456789') {
           if (d === n[at] || (kind === 'id' && at === 1 && !'1289'.includes(d))) continue;
           if (judge[kind](n.slice(0, at) + d + n.slice(at + 1))) theirs.push(`${at}${d}`);
         }
       }
       expect(mine).toEqual(theirs);
     }
+  });
+
+  it('把每一格都改過一輪：找到的數量剛好等於總數，中途不會提早說找齊，也不會超過', () => {
+    for (let i = 0; i < 15; i++) {
+      const n = make[kind]();
+      const total = holes(kind, n).length;
+      // 身分證從字母開始改，之前就是壞在這裡
+      let found: readonly string[] = [];
+      let tried = 0;
+      for (let at = 0; at < n.length; at++) {
+        for (const to of choicesAt(kind, at)) {
+          if (to === n[at]) continue;
+          tried++;
+          const now = replaceAt(n, at, to);
+          const before = found.length;
+          found = noteHole(kind, n, now, found);
+          expect(found.length - before, `${n} → ${now}`).toBe(judge[kind](now) && !(kind === 'id' && at === 1 && !'1289'.includes(to)) ? 1 : 0);
+          expect(found.length).toBeLessThanOrEqual(total);
+          // 同一種再改一次不會多算
+          expect(noteHole(kind, n, now, found)).toBe(found);
+        }
+      }
+      expect(tried).toBe(waysToChange(kind, n));
+      expect([...found].sort()).toEqual(holes(kind, n).map(holeKey).sort());
+    }
+  });
+
+  it('改兩格、對調、原本就不對的號碼，都不算找到漏洞', () => {
+    const n = make[kind]();
+    const wrong = spoil(rng, kind, n);
+    expect(noteHole(kind, wrong, n, [])).toEqual([]);
+    expect(noteHole(kind, n, n, [])).toEqual([]);
+    expect(noteHole(kind, n, swapAt(n, n.length - 2), [])).toEqual([]);
   });
 });
 
@@ -138,10 +172,18 @@ describe('頁面上寫的那幾個數字', () => {
     }
   });
 
-  it('身分證：81 種改法固定漏 7 種；最後兩碼對調永遠抓不到', () => {
+  it('身分證：改數字的 81 種固定漏 7 種，字母再多漏 1、2 種；最後兩碼對調永遠抓不到', () => {
+    expect(waysToChange('id', 'A123456789')).toBe(81 + 25);
+    for (const letter of REGION_LETTERS) {
+      const n = generateTwId(rng, { region: letter });
+      const letters = holes('id', n).filter((h) => h.at === 0).length;
+      expect([1, 2], n).toContain(letters);
+      expect(holes('id', n), n).toHaveLength(7 + letters);
+    }
+    // 退件時的例子：苗栗縣換成臺中縣，總和的個位數一樣
+    expect(holes('id', generateTwId(rng, { region: 'K' })).filter((h) => !h.at).map((h) => h.to)).toEqual(['L', 'Y']);
     for (let i = 0; i < 60; i++) {
       const n = make.id();
-      expect(holes('id', n).length, n).toBe(7);
       // 乘 5 的那一格（第 5 碼）最鬆，一格就漏 4 種
       expect(holes('id', n).filter((h) => h.at === 4)).toHaveLength(4);
       expect(isValidTwId(swapAt(n, 8)), n).toBe(true);
@@ -183,6 +225,22 @@ describe('產生的條件', () => {
     expect(groupStarts('378282246310005')).toEqual([0, 4, 10]);
     expect(groupStarts('4242424242424242')).toEqual([0, 4, 8, 12]);
     expect(luhnCheckDigit('424242424242424')).toBe('2');
+  });
+
+  it('存在的卡不會被說成沒有這種卡', () => {
+    const known: Record<string, string[]> = {
+      Visa: ['4242424242424242'],
+      Mastercard: ['5555555555554444', '2223003122003222'],
+      JCB: ['3566002020360505'],
+      美國運通: ['378282246310005', '371449635398431'],
+      // 前兩組是 Stripe 的測試卡，後面是綠界的
+      銀聯: ['6200000000000005', '6205500000000000004', '6213111111111', '6216111111111111', '8116111111111111'],
+      Discover: ['6011111111111117', '6011000990139424', '6445644564456445'],
+      大來卡: ['30569309025904', '3056930009020004', '36227206271667', '38520000023237'],
+      不認得的卡別: ['1234567890123456', '9792000000000001'],
+    };
+    for (const [label, numbers] of Object.entries(known)) for (const n of numbers) expect(cardLabel(n), n).toBe(label);
+    expect(groupStarts('30569309025904')).toEqual([0, 4, 10]);
   });
 
   it('只有新規則會過的統編，舊規則一定不過', () => {
@@ -263,6 +321,15 @@ it('貼上來的東西認得出是哪一種', () => {
   expect(sniff('04595257')).toEqual({ kind: 'tax', number: '04595257' });
   expect(sniff('0912345678')).toBeNull();
   expect(sniff('https://example.com')).toBeNull();
+  // 手機上常常連旁邊的字、全形、看不見的字一起複製到
+  expect(sniff('統一編號：04595257。')).toEqual({ kind: 'tax', number: '04595257' });
+  expect(sniff('身分證字號 A123456789（本人）')).toEqual({ kind: 'id', number: 'A123456789' });
+  expect(sniff('４２４２　４２４２　４２４２　４２４２')).toEqual({ kind: 'card', number: '4242424242424242' });
+  expect(sniff('\u202d04595257\u202c')).toEqual({ kind: 'tax', number: '04595257' });
+  expect(sniff('04595257\n10458575')).toBeNull();
+  expect(sniff('AC01234567')).toBeNull();
+  expect(whyNot('AC01234567')).toContain('舊式');
+  expect(whyNot('  ')).toContain('空的');
 });
 
 it('看得出動了哪裡', () => {
@@ -271,4 +338,13 @@ it('看得出動了哪裡', () => {
   expect(changeOf('1234', '1324')).toEqual({ type: 'swap', at: 1 });
   expect(changeOf('1234', '3214')).toEqual({ type: 'many' });
   expect(changeOf('1234', '1564')).toEqual({ type: 'many' });
+});
+
+it('領據上會寫出真的有在限制的條件', () => {
+  const every = FIELDS.map((f) => f.id) as FieldId[];
+  expect(wordsOf(NO_WISHES, every)).toEqual([]);
+  expect(wordsOf({ ...NO_WISHES, sexes: ['male', 'female'], brands: [...BRAND_IDS], taxRules: ['old', 'new'] }, every)).toEqual([]);
+  const picky = { sexes: ['female'], resident: true, region: 'Z', brands: ['amex' as const], taxRules: ['new'] };
+  expect(wordsOf(picky, every)).toEqual(['女', '居留證', '連江縣', '只有新規則過的統編', '美國運通']);
+  expect(wordsOf(picky, ['name', 'card'])).toEqual(['美國運通']);
 });

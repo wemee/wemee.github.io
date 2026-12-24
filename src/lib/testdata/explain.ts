@@ -1,7 +1,7 @@
 /** 把檢查碼的算式攤開，讓畫面一格一格對著號碼寫出來；也負責找出它抓不到的地方。 */
 import { isLuhnValid } from './creditCard';
 import { TAX_WEIGHTS, isValidTaxId, taxIdSums } from './taxId';
-import { LETTER_VALUE, isValidTwId } from './twId';
+import { LETTER_VALUE, REGION_LETTERS, isValidTwId } from './twId';
 
 export type Kind = 'id' | 'tax' | 'card';
 
@@ -82,19 +82,35 @@ export function explain(kind: Kind, number: string): Working {
 
 const digits = [...'0123456789'];
 
-/** 只改一個數字，它還是說對的改法 */
-export function holes(kind: Kind, number: string): { at: number; to: string }[] {
-  const found: { at: number; to: string }[] = [];
-  for (let at = kind === 'id' ? 1 : 0; at < number.length; at++) {
-    for (const to of digits) {
-      if (to !== number[at] && isValid(kind, replaceAt(number, at, to))) found.push({ at, to });
-    }
-  }
-  return found;
+/** 這一格可以改成哪些字。畫面上改得到的和漏洞清單算的是同一份，計數才不會對不起來 */
+export const choicesAt = (kind: Kind, at: number): readonly string[] => (kind === 'id' && at === 0 ? REGION_LETTERS : digits);
+
+export interface Hole {
+  at: number;
+  to: string;
 }
 
-/** 改一個數字總共有幾種改法 */
-export const waysToChange = (kind: Kind, number: string) => (number.length - (kind === 'id' ? 1 : 0)) * 9;
+/** 只改一格，它還是說對的改法。身分證的字母也算：有些字母換過去，總和的個位數一樣 */
+export function holes(kind: Kind, number: string): Hole[] {
+  return [...number].flatMap((char, at) =>
+    choicesAt(kind, at)
+      .filter((to) => to !== char && isValid(kind, replaceAt(number, at, to)))
+      .map((to) => ({ at, to })),
+  );
+}
+
+/** 改一格總共有幾種改法 */
+export const waysToChange = (kind: Kind, number: string) => [...number].reduce((sum, _, at) => sum + choicesAt(kind, at).length - 1, 0);
+
+export const holeKey = (hole: Hole) => `${hole.at}${hole.to}`;
+
+/** 現在這個改法騙過它了，就記進找到的清單。記得進去的一定在 holes() 裡，所以不會比總數多 */
+export function noteHole(kind: Kind, original: string, now: string, found: readonly string[]): readonly string[] {
+  const change = changeOf(original, now);
+  if (change.type !== 'one' || !isValid(kind, original) || !isValid(kind, now)) return found;
+  const key = holeKey(change);
+  return found.includes(key) ? found : [...found, key];
+}
 
 export const replaceAt = (text: string, at: number, char: string) => text.slice(0, at) + char + text.slice(at + 1);
 
@@ -117,11 +133,37 @@ export function changeOf(before: string, after: string): Change {
   return { type: 'many' };
 }
 
-/** 貼上來的是哪一種號碼。認不得回 null */
-export function sniff(text: string): { kind: Kind; number: string } | null {
-  const number = text.trim().toUpperCase().replace(/[\s-]/g, '');
+const recognise = (text: string): { kind: Kind; number: string } | null => {
+  const number = text.replace(/[ -]/g, '');
   if (/^[A-Z]\d{9}$/.test(number)) return { kind: 'id', number };
   if (/^\d{8}$/.test(number)) return { kind: 'tax', number };
   if (/^\d{12,19}$/.test(number)) return { kind: 'card', number };
   return null;
+};
+
+/** 全形轉半形、拿掉看不見的字（手機複製號碼常常夾著），一律大寫 */
+const tidy = (text: string) =>
+  text
+    .slice(0, 500)
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .trim()
+    .toUpperCase();
+
+/** 貼上來的是哪一種號碼。認不得回 null */
+export function sniff(text: string): { kind: Kind; number: string } | null {
+  const clean = tidy(text);
+  const whole = recognise(clean);
+  if (whole) return whole;
+  // 連著旁邊的字一起複製來的，像「統一編號：04595257」。剛好只有一組才算
+  const hits = (clean.match(/\b[A-Z]?\d(?:[ -]?\d)+\b/g) ?? []).map(recognise).filter((hit) => hit !== null);
+  return new Set(hits.map((hit) => hit.number)).size === 1 ? hits[0] : null;
+}
+
+/** 認不得的時候要跟人說為什麼 */
+export function whyNot(text: string): string {
+  const clean = tidy(text);
+  if (!clean) return '剪貼簿是空的。先去複製一組，或直接打在這一格。';
+  if (/^[A-Z]{2}\d{8}$/.test(clean)) return '這是舊式的居留證號（兩個英文字母），2021 年起換成新的格式了，這裡只驗新的。';
+  return '看不出是哪一種。身分證字號是 1 個英文字母加 9 個數字，統編 8 碼，卡號 12 到 19 碼。';
 }

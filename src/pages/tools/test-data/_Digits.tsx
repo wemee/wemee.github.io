@@ -1,7 +1,6 @@
 /** 一格一格的號碼。點一格加一，拖一格跟隔壁對調，也可以直接打字；輪到它的時候底下攤開直式。 */
 import { useEffect, useRef, useState } from 'react';
-import { type Kind, type Working, replaceAt, swapAt } from '@/lib/testdata/explain';
-import { REGION_NAMES } from '@/lib/testdata/twId';
+import { type Kind, type Working, choicesAt, replaceAt, swapAt } from '@/lib/testdata/explain';
 
 interface Props {
   kind: Kind;
@@ -15,8 +14,8 @@ interface Props {
   /** 哪幾碼前面畫粗線 */
   starts: number[];
   open: boolean;
-  /** 攤開答案時，每一格有哪些數字騙得過 */
-  holes: Map<number, string> | null;
+  /** 攤開答案時，每一格改成哪些字騙得過 */
+  answers: { at: number; to: string; known: boolean }[] | null;
   /** 示範中的那一格 */
   ghost: number | null;
   wrong: boolean;
@@ -25,18 +24,17 @@ interface Props {
   onCopy(): void;
 }
 
-const LETTERS = Object.keys(REGION_NAMES);
 /** 第 2 碼只會是這四個，直接在裡面輪 */
 const HOLDERS = '1289';
 
 function step(kind: Kind, number: string, at: number, by: 1 | -1): string {
   const char = number[at];
-  const ring = kind === 'id' && at === 0 ? LETTERS.join('') : kind === 'id' && at === 1 && HOLDERS.includes(char) ? HOLDERS : '0123456789';
+  const ring = kind === 'id' && at === 1 && HOLDERS.includes(char) ? HOLDERS : choicesAt(kind, at);
   return replaceAt(number, at, ring[(ring.indexOf(char) + by + ring.length) % ring.length]);
 }
 
 export default function Digits(props: Props) {
-  const { kind, label, number, blanks, original, working, starts, open, holes, ghost, wrong, onChange, onOpen, onCopy } = props;
+  const { kind, label, number, blanks, original, working, starts, open, answers, ghost, wrong, onChange, onOpen, onCopy } = props;
   const box = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState(0);
   const [held, setHeld] = useState<{ at: number; dx: number } | null>(null);
@@ -112,7 +110,7 @@ export default function Digits(props: Props) {
       return focus(e.key === 'ArrowRight' ? at + 1 : at - 1);
     }
     const typed = e.key.toUpperCase();
-    if (kind === 'id' && at === 0 ? LETTERS.includes(typed) : /^\d$/.test(typed)) {
+    if (choicesAt(kind, at).includes(typed)) {
       e.preventDefault();
       change(replaceAt(number, at, typed), at);
       return focus(at + 1);
@@ -144,7 +142,7 @@ export default function Digits(props: Props) {
       style={{ '--n': cells.length } as React.CSSProperties}
     >
       {cells.map((char, at) => {
-        const letter = kind === 'id' && at === 0;
+        const choices = choicesAt(kind, at);
         const was = original[at];
         const changed = !!number && was !== undefined && was !== char;
         const shift = held?.at === at ? held.dx : 0;
@@ -160,9 +158,9 @@ export default function Digits(props: Props) {
               role="spinbutton"
               tabIndex={number && tab === at ? 0 : -1}
               aria-label={at === last ? `第 ${at + 1} 碼，檢查碼` : `第 ${at + 1} 碼`}
-              aria-valuenow={letter ? LETTERS.indexOf(char) : Number(char)}
+              aria-valuenow={Math.max(choices.indexOf(char), 0)}
               aria-valuemin={0}
-              aria-valuemax={letter ? 25 : 9}
+              aria-valuemax={choices.length - 1}
               aria-valuetext={changed ? `${char}，原本是 ${was}` : char || '空白'}
               style={shift ? { transform: `translateX(${shift}px)` } : undefined}
               onPointerDown={(e) => down(e, at)}
@@ -183,7 +181,11 @@ export default function Digits(props: Props) {
               <>
                 <i className="times">{col?.times ?? '\u00a0'}</i>
                 <i className="gives" data-long={(col?.gives.length ?? 0) > 3 || undefined}>{col?.gives ?? '\u00a0'}</i>
-                {holes && <i className="holes">{holes.get(at) ?? ''}</i>}
+                {answers && (
+                  <i className="holes">
+                    {answers.filter((a) => a.at === at).map((a) => <b key={a.to} data-known={a.known || undefined}>{a.to}</b>)}
+                  </i>
+                )}
               </>
             )}
           </div>

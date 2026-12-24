@@ -4,13 +4,13 @@ import { copy, download, formatBytes, say } from '@/components/tools/shared';
 import { createRng } from '@/lib/kit/rng';
 import { FIELDS, type FieldId, type Format, MAX_ROWS, generateBatch, serialize } from '@/lib/testdata/batch';
 import { stamp, tear } from './_sounds';
-import { type Wishes, optionsOf } from './_wishes';
+import { type Wishes, optionsOf, wordsOf } from './_wishes';
 
 const FORMATS: Format[] = ['csv', 'json', 'sql'];
 const MIME: Record<Format, string> = { csv: 'text/csv', json: 'application/json', sql: 'text/plain' };
 const rng = createRng();
 
-export default function Stub({ wishes }: { wishes: Wishes }) {
+export default function Stub({ wishes, onAnyone }: { wishes: Wishes; onAnyone(): void }) {
   const [count, setCount] = useState('100');
   const [wrong, setWrong] = useState('0');
   const [format, setFormat] = useState<Format>('csv');
@@ -33,6 +33,7 @@ export default function Stub({ wishes }: { wishes: Wishes }) {
     [mounted, format, fields, nasty, wishes, badRows > 0],
   );
 
+  const only = wordsOf(wishes, fields).join('、');
   const ready = n > 0 && fields.length > 0;
   const done = (how: string, text: string) => setLast((l) => ({ how, size: formatBytes(new Blob([text]).size), times: (l?.times ?? 0) + 1 }));
 
@@ -64,6 +65,14 @@ export default function Stub({ wishes }: { wishes: Wishes }) {
           <input inputMode="numeric" className="short" aria-label="百分之幾故意寫錯" value={wrong} onChange={(e) => setWrong(e.target.value.replace(/\D/g, '').slice(0, 3))} onBlur={() => setWrong(String(bad))} />
           % 故意寫錯。
         </p>
+        {only && (
+          <p className="only">
+            <span key={only}>只要：{only}。</span>
+            <button type="button" onClick={onAnyone}>
+              不限
+            </button>
+          </p>
+        )}
         {badRows > 0 && (
           <p className="aside">
             錯 {badRows} 筆，多附一欄 <code>expect</code> 當答案。
@@ -98,7 +107,7 @@ export default function Stub({ wishes }: { wishes: Wishes }) {
           </label>
         </fieldset>
 
-        <pre className="sample" aria-label="內容預覽">{fields.length ? sample : '至少勾一欄。'}</pre>
+        <pre className="sample" aria-label="內容預覽" tabIndex={0}>{fields.length ? sample : '至少勾一欄。'}</pre>
 
         <button type="button" className="save" disabled={!ready} onClick={save}>
           {n > 0 ? `領走 ${n.toLocaleString('en-US')} 筆` : '要幾筆？'}

@@ -5,8 +5,8 @@ import { createRng } from '@/lib/kit/rng';
 import { debug } from '@/lib/kit/debug';
 import { reducedMotion } from '@/lib/kit/juice';
 import { sound } from '@/lib/kit/sound';
-import { BRAND_IDS, CARD_BRANDS, brandOf, generateCard, groupStarts } from '@/lib/testdata/creditCard';
-import { type Kind, changeOf, explain, holes, replaceAt, sniff, waysToChange } from '@/lib/testdata/explain';
+import { BRAND_IDS, CARD_BRANDS, cardLabel, generateCard, groupStarts } from '@/lib/testdata/creditCard';
+import { type Kind, changeOf, explain, holeKey, holes, noteHole, replaceAt, sniff, waysToChange, whyNot } from '@/lib/testdata/explain';
 import { type Person, generatePerson, rocDate } from '@/lib/testdata/people';
 import { generateTaxId, isValidTaxId } from '@/lib/testdata/taxId';
 import { REGION_LETTERS, REGION_NAMES, generateTwId } from '@/lib/testdata/twId';
@@ -14,7 +14,7 @@ import { SCAN_MS, drawDirt, drawDropout, fit, prepareScan } from './_copier';
 import Digits from './_Digits';
 import * as noises from './_sounds';
 import Stub from './_Stub';
-import { type Wishes, optionsOf } from './_wishes';
+import { NO_WISHES, type Wishes, optionsOf } from './_wishes';
 
 const LABEL: Record<Kind, string> = { id: '身分證字號', card: '信用卡號', tax: '公司統編' };
 const KINDS: Kind[] = ['id', 'card', 'tax'];
@@ -24,6 +24,7 @@ const rng = createRng();
 type Numbers = Record<Kind, string>;
 const numbersOf = (p: Person): Numbers => ({ id: p.id, card: p.card.number, tax: p.tax });
 const NOTHING: Numbers = { id: '', card: '', tax: '' };
+const NONE_FOUND: Record<Kind, readonly string[]> = { id: [], card: [], tax: [] };
 
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -37,17 +38,26 @@ export default function Application() {
   const [copies, setCopies] = useState(0);
   /** 攤開直式的有哪幾列 */
   const [open, setOpen] = useState<Kind[]>(['card']);
-  const [answers, setAnswers] = useState<Kind | null>(null);
-  const [found, setFound] = useState<Record<Kind, string[]>>({ id: [], card: [], tax: [] });
+  const [answers, setAnswers] = useState<Kind[]>([]);
+  const [found, setFound] = useState(NONE_FOUND);
   const [stamps, setStamps] = useState<Record<string, number>>({});
   const [ghost, setGhost] = useState<{ at: number; number: string } | null>(null);
-  const [wishes, setWishes] = useState<Wishes>({ sexes: [], resident: false, region: '', brands: [], taxRules: [] });
-  const [puzzled, setPuzzled] = useState(false);
+  const [wishes, setWishes] = useState<Wishes>(NO_WISHES);
+  /** 「驗號碼」那一格裡的字，和看不懂時要說的話 */
+  const [draft, setDraft] = useState('');
+  const [trouble, setTrouble] = useState('');
+  /** 剛驗好的那一列，捲過去並且用燈掃一下 */
+  const [landed, setLanded] = useState<{ kind: Kind; times: number } | null>(null);
   const [muted, setMuted] = useState(false);
 
   const sheet = useRef<HTMLDivElement>(null);
   const under = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
+  const ask = useRef<HTMLInputElement>(null);
+  /** 上一次是用 Tab 走過來的，還是用滑鼠、手指點的 */
+  const tabbed = useRef(false);
+  /** 剛按過複製、焦點還在上面的那顆 */
+  const justCopied = useRef<Element | null>(null);
   const lightUp = useRef<(() => void) | null>(null);
 
   /* ---- 下一位 ---- */
@@ -58,11 +68,13 @@ export default function Application() {
     setOriginal(numbersOf(fresh));
     setNow(numbersOf(fresh));
     setPasted(null);
-    setFound({ id: [], card: [], tax: [] });
+    setFound(NONE_FOUND);
     setStamps({});
-    setAnswers(null);
-    setPuzzled(false);
+    setAnswers([]);
+    setTrouble('');
+    setLanded(null);
     setGhost(null);
+    justCopied.current = null;
     setCopies((n) => n + 1);
     noises.scan(SCAN_MS / 1000);
   }, [wishes]);
@@ -114,14 +126,15 @@ export default function Application() {
     setFound((f) => ({ ...f, [kind]: [] }));
     setStamps((s) => ({ ...s, [kind]: 0, exp: 0, cvv: 0 }));
     setPasted((p) => (p === kind ? null : p));
-    setAnswers(null);
+    setAnswers((a) => a.filter((k) => k !== kind));
   };
 
   /** 只收起下面的，上面的留著：上面一收，正在點的這一列就從手指底下跑掉了 */
   const unfold = (kind: Kind) => {
     if (open.at(-1) === kind) return;
-    setOpen([...open.filter((k) => KINDS.indexOf(k) < KINDS.indexOf(kind)), kind]);
-    setAnswers(null);
+    const above = (k: Kind) => KINDS.indexOf(k) < KINDS.indexOf(kind);
+    setOpen([...open.filter(above), kind]);
+    setAnswers(answers.filter(above));
   };
 
   /* ---- 改一碼 ---- */
@@ -139,9 +152,8 @@ export default function Application() {
     } else if (!explain(kind, original[kind]).pass) {
       say('檢查碼對了');
     } else if (change.type === 'one') {
-      const key = `${change.at}${change.to}`;
       const all = holes(kind, original[kind]).length;
-      const list = found[kind].includes(key) ? found[kind] : [...found[kind], key];
+      const list = noteHole(kind, original[kind], number, found[kind]);
       setFound((f) => ({ ...f, [kind]: list }));
       if (list.length === all && list.length > found[kind].length) noises.allFound();
       else noises.slipped();
@@ -153,6 +165,7 @@ export default function Application() {
   /* ---- 複製，蓋章 ---- */
   const take = async (field: string, text: string) => {
     if (!text) return;
+    justCopied.current = document.activeElement;
     const ok = await copy(text);
     if (!ok) return say('複製不了，請手動選取');
     noises.stamp();
@@ -160,19 +173,44 @@ export default function Application() {
     say('已複製');
   };
 
-  /* ---- 貼上一組來驗 ---- */
+  /* ---- 拿一組來驗：⌘V、拖進來、洞洞板、按「貼上」、自己打，都走這裡 ---- */
+  const byHand = (why: string) => {
+    setTrouble(why);
+    ask.current?.focus();
+    ask.current?.scrollIntoView({ block: 'center' });
+  };
   const receive = useRef<(text: string) => void>(() => {});
   receive.current = (text) => {
     const hit = sniff(text);
-    setPuzzled(!hit);
-    if (!hit) return say('看不出這是哪一種號碼');
+    if (!hit) {
+      setDraft(text.trim().slice(0, 40));
+      return byHand(whyNot(text));
+    }
+    setDraft('');
+    setTrouble('');
     put(hit.kind, hit.number);
     setPasted(hit.kind);
     unfold(hit.kind);
+    setLanded((l) => ({ kind: hit.kind, times: (l?.times ?? 0) + 1 }));
+    // 手機的鍵盤要收起來，不然答案在鍵盤後面
+    if (matchMedia('(hover: none)').matches) ask.current?.blur();
     const pass = explain(hit.kind, hit.number).pass;
     if (!pass) noises.redPen();
     say(`${LABEL[hit.kind]}，檢查碼${pass ? '是對的' : '不對'}`);
   };
+  const pasteIn = async () => {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      return byHand('這個瀏覽器不讓我自己讀剪貼簿。長按這一格貼上，或直接打。');
+    }
+    receive.current(text);
+  };
+  // 答案不一定在看得到的地方：手機上那一列在好幾個螢幕上面
+  useEffect(() => {
+    if (landed) sheet.current?.querySelector(`[data-kind="${landed.kind}"].row`)?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, [landed]);
   useEffect(() => {
     let intake: Intake | null = createIntake({ tool: 'test-data', onText: (text) => receive.current(text) });
     return () => {
@@ -218,22 +256,34 @@ export default function Application() {
   nextRef.current = next;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        tabbed.current = true;
+        justCopied.current = null;
+      }
       if (e.key !== 'Enter' || e.isComposing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const at = e.target as HTMLElement;
-      if (at !== document.body && !at.closest('[role="spinbutton"]')) return;
+      // 點過空白處，焦點會在 body 或外殼的 main 上。捲到下面看說明的時候就不要換
+      const nowhere = (at === document.body || at.id === 'main') && sheet.current!.getBoundingClientRect().bottom > 0;
+      if (!nowhere && !at.closest('.tool-stage')) return;
+      if (at.matches('select, input:not([type="checkbox"], [type="radio"])')) return;
+      // 用 Tab 走到按鈕上的人，Enter 是要按那顆按鈕；剛複製完的那顆再按一次才是換人
+      if (tabbed.current && at.closest('button') && at !== justCopied.current) return;
       e.preventDefault();
       nextRef.current();
     };
+    const point = () => (tabbed.current = false);
+    document.addEventListener('pointerdown', point, true);
     document.addEventListener('keydown', key);
     setMuted(sound.muted);
     const off = sound.onChange(() => setMuted(sound.muted));
     return () => {
       document.removeEventListener('keydown', key);
+      document.removeEventListener('pointerdown', point, true);
       off();
     };
   }, []);
   useEffect(() => {
-    debug({ next, put, edit, person, now, original, holes: (kind: Kind) => holes(kind, original[kind]) });
+    debug({ next, put, edit, person, now, original, found, holes: (kind: Kind) => holes(kind, original[kind]) });
   });
 
   const shown = (kind: Kind) => (kind === 'card' && ghost ? ghost.number : now[kind]);
@@ -242,7 +292,6 @@ export default function Application() {
     const number = shown(kind);
     const working = number ? explain(kind, number) : null;
     const isOpen = open.includes(kind);
-    const list = answers === kind && number ? holes(kind, number) : null;
     return (
       <Digits
         kind={kind}
@@ -253,7 +302,7 @@ export default function Application() {
         working={working}
         starts={kind === 'card' ? groupStarts(number || '4'.repeat(16)) : kind === 'id' ? [1] : []}
         open={isOpen}
-        holes={list && list.reduce((m, h) => m.set(h.at, (m.get(h.at) ?? '') + h.to), new Map<number, string>())}
+        answers={answers.includes(kind) ? holes(kind, original[kind]).map((h) => ({ ...h, known: found[kind].includes(holeKey(h)) })) : null}
         ghost={kind === 'card' ? (ghost?.at ?? null) : null}
         wrong={!!working && !working.pass}
         onChange={(n) => edit(kind, n)}
@@ -272,8 +321,8 @@ export default function Application() {
         demo={kind === 'card' && !!ghost}
         pasted={pasted === kind}
         found={found[kind].length}
-        answers={answers === kind}
-        onAnswers={() => setAnswers(answers === kind ? null : kind)}
+        answers={answers.includes(kind)}
+        onAnswers={() => setAnswers(toggle(answers, kind))}
         onPut={(n) => edit(kind, n)}
         onRestore={() => {
           setNow((n) => ({ ...n, [kind]: original[kind] }));
@@ -295,17 +344,17 @@ export default function Application() {
           <span className="legend" aria-hidden="true">
             <i>乘</i>
             <i>得</i>
-            {answers === kind && <i>騙得過</i>}
+            {answers.includes(kind) && <i>騙得過</i>}
           </span>
         )}
         {extra && <div className="wishes">{extra}</div>}
         <CopyCell name={LABEL[kind]} stamps={stamps[kind]} wrong={wrong} onClick={() => take(kind, now[kind])} />
         {verdict(kind)}
+        {landed?.kind === kind && <i key={landed.times} className="sweep" aria-hidden="true" />}
       </div>
     );
   };
 
-  const brand = now.card ? brandOf(now.card) : null;
   const region = now.id ? REGION_NAMES[now.id[0]] : '';
   const blank = '\u00a0';
 
@@ -338,7 +387,10 @@ export default function Application() {
               <Tick label="居留證" on={wishes.resident} set={() => wish({ resident: !wishes.resident }, 'id')} />
             </>,
             // 沒指定的時候，選單上寫的就是現在這個人的縣市；點它可以指定
-            <select className="pick" aria-label="登記的縣市" value={wishes.region} onChange={(e) => wish({ region: e.target.value }, 'id')}>
+            <select className="pick" aria-label="登記的縣市" value={wishes.region} onChange={(e) => {
+              wish({ region: e.target.value }, 'id');
+              if (!tabbed.current) e.target.blur(); // 選完就放手，Enter 才會是換下一位
+            }}>
               <option value="">{wishes.region ? '縣市都可以' : region || '縣市'}</option>
               {REGION_LETTERS.map((letter) => (
                 <option key={letter} value={letter}>
@@ -348,7 +400,7 @@ export default function Application() {
             </select>,
           )}
 
-          {row('card', null, <em>{brand ? CARD_BRANDS[brand].label : now.card ? '沒有這種卡' : blank}</em>)}
+          {row('card', null, <em>{now.card ? cardLabel(now.card) : blank}</em>)}
 
           <div className="row row-text row-card">
             <div className="wishes brands">
@@ -373,11 +425,55 @@ export default function Application() {
             <Text label="Email" text={person?.email} stamps={stamps.email} onCopy={(t) => take('email', t)} />
           </div>
 
+          <form
+            className="row ask"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) receive.current(draft);
+            }}
+          >
+            <label className="label" htmlFor="ask">
+              驗號碼
+              <em>手上有一組？</em>
+            </label>
+            <input
+              ref={ask}
+              id="ask"
+              value={draft}
+              placeholder="貼上身分證、統編或卡號"
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              aria-describedby="ask-trouble"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setTrouble('');
+              }}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData('text/plain');
+                if (!sniff(text)) return; // 可能只貼了一段，照平常那樣貼進去
+                e.preventDefault();
+                receive.current(text);
+              }}
+            />
+            {draft.trim() ? (
+              <button className="copy">驗</button>
+            ) : (
+              <button type="button" className="copy" onClick={pasteIn}>
+                貼上
+              </button>
+            )}
+          </form>
+          <p className="trouble" id="ask-trouble" role="alert">
+            {trouble}
+          </p>
+
           <footer className="foot">
-            <p role={puzzled ? 'alert' : undefined} data-puzzled={puzzled || undefined}>
-              {puzzled ? '這看不出是哪一種號碼。貼身分證字號、統編或卡號進來，我幫你驗。' : '手上有一組號碼？直接貼上，幫你驗是對是錯。'}
-              {!puzzled && <span className="keys">按 Enter 換下一位。</span>}
-            </p>
+            <span className="count">
+              假表 001 號，第 <b>{copies || 1}</b> 次影印
+            </span>
             <Tick
               label="出聲"
               on={!muted}
@@ -390,16 +486,17 @@ export default function Application() {
         </div>
 
         <div className="call">
-          <span className="count">
-            假表 001 號，第 <b>{copies || 1}</b> 次影印
-          </span>
+          <span className="keys">按 Enter 換下一位</span>
+          <button type="button" className="ask-here" onClick={pasteIn}>
+            貼號碼來驗
+          </button>
           <button type="button" className="next" onClick={next}>
             下一位
           </button>
         </div>
       </div>
 
-      <Stub wishes={wishes} />
+      <Stub wishes={wishes} onAnyone={() => setWishes(NO_WISHES)} />
       <canvas ref={over} className="dropout" aria-hidden="true" />
     </div>
   );
@@ -420,17 +517,26 @@ function Tick({ label, on, set }: { label: string; on: boolean; set(): void }) {
 function Stamp({ times }: { times?: number }) {
   if (!times) return null;
   return (
-    <i key={times} className="stamp" style={{ '--tilt': `${[-9, 5, -4, 11, -13][times % 5]}deg` } as React.CSSProperties} aria-hidden="true">
+    <i key={times} className="stamp" style={{ '--tilt': `${[-9, 5, -4, 11, -13][times % 5]}deg` } as React.CSSProperties}>
       已複製
     </i>
+  );
+}
+
+/** 「複製」兩個字；蓋過章之後，章就蓋在這兩個字的位置上，不碰旁邊的內容 */
+function Do({ stamps }: { stamps?: number }) {
+  return (
+    <span className="do" data-stamped={!!stamps || undefined} aria-hidden="true">
+      <span>複製</span>
+      <Stamp times={stamps} />
+    </span>
   );
 }
 
 function CopyCell({ name, stamps, wrong, onClick }: { name: string; stamps?: number; wrong?: boolean; onClick(): void }) {
   return (
     <button type="button" className="copy" onClick={onClick} aria-label={`複製${name}${wrong ? '（檢查碼是錯的）' : ''}`}>
-      <span>複製</span>
-      <Stamp times={stamps} />
+      <Do stamps={stamps} />
     </button>
   );
 }
@@ -440,10 +546,7 @@ function Text({ label, text, stamps, onCopy, big }: { label: string; text?: stri
     <button type="button" className="text" data-big={big || undefined} onClick={() => text && onCopy(text)} aria-label={text ? `複製${label}：${text}` : label}>
       <span className="label">{label}</span>
       <span className="value">{text ?? '\u00a0'}</span>
-      <span className="do" aria-hidden="true">
-        複製
-      </span>
-      <Stamp times={stamps} />
+      <Do stamps={stamps} />
     </button>
   );
 }
@@ -482,7 +585,8 @@ function Verdict({ kind, number, original, demo, pasted, found, answers, onAnswe
     note = `要剛好是 ${w.divisor} 的倍數。最後一碼得是 ${w.fixes.join(' 或 ')} 才對。`;
   } else if (slipped && change.type === 'one') {
     title = found === total ? '全部騙過！' : '沒抓到！';
-    note = found === total ? `${total} 種騙得過的改法，一個都沒漏。它只防手滑，不防你。` : `第 ${change.at + 1} 碼 ${change.from} 改成 ${change.to}，還是 ${w.divisor} 的倍數。還有 ${total - found} 種。`;
+    const what = kind === 'id' && !change.at ? `${change.from} 改成 ${change.to}，${REGION_NAMES[change.from]}變${REGION_NAMES[change.to]}` : `第 ${change.at + 1} 碼 ${change.from} 改成 ${change.to}`;
+    note = found === total ? `${total} 種騙得過的改法，一個都沒漏。它只防手滑，不防你。` : `${what}，還是 ${w.divisor} 的倍數。還有 ${total - found} 種。`;
   } else if (slipped && change.type === 'swap') {
     title = '沒抓到！';
     note = `第 ${change.at + 1}、${change.at + 2} 碼對調了，加起來一樣是 ${w.divisor} 的倍數。`;
@@ -497,12 +601,21 @@ function Verdict({ kind, number, original, demo, pasted, found, answers, onAnswe
         ? `改一碼，它每次都抓得到。但是把 ${pair} 拖成 ${pair[1]}${pair[0]}，它看不出來。`
         : '點一格改掉它，或拖一格跟隔壁對調。改一碼，它每次都抓得到。';
     }
+    else if (found === total) note = `${total} 種騙得過的改法，全被你找到了。`;
     else note = `改一碼有 ${ways} 種改法，其中 ${total} 種騙得過它。找得到嗎？`;
   }
   if (pasted && change.type === 'none') {
-    if (w.pass) note = '你貼的這組檢查碼是對的。對的只代表沒打錯，不代表真的有這個號碼。';
-    else if (!w.broken) note = `你貼的這組一定有哪一碼打錯了。照前面的算，最後一碼得是 ${w.fixes.join(' 或 ')}。`;
+    if (w.pass) {
+      title = `是 ${w.divisor} 的倍數，對的。`;
+      note = '這只代表沒打錯，不代表真的有這個號碼。';
+    } else if (!w.broken) {
+      title = `多出 ${sum % w.divisor}，不對。`;
+      // 銀聯不保證照 Luhn，Braintree 的 card-validator 預設就不驗它；綠界的測試卡號也過不了
+      if (kind === 'card' && cardLabel(number) === '銀聯') note = '不過銀聯有些卡本來就不照這套算，不能只憑這個說它錯。';
+      else note = `多半是哪一碼打錯了，照前面的算，最後一碼得是 ${w.fixes.join(' 或 ')}。${kind === 'card' ? '有些金流的測試卡號則是本來就過不了。' : ''}`;
+    }
   }
+  if (answers && change.type === 'none' && found < total) note = `每一格底下寫的，是改成它也不會被抓到的字。${found ? '黃底的你還沒找到。' : ''}`;
   if (demo) note = '隨便改一碼，最後那碼就對不上了。換你。';
 
   return (
