@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
 import type { Point } from '@/pages/tools/qrcode/_scene';
-import { damage } from './damage';
+import { capacity, damage, narrowDown, settle } from './damage';
 import { encode, LEVELS } from './encode';
-import { read, sameAsVendor, swept } from './vendor';
+import { read, reading, sameAsVendor, swept } from './vendor';
 
 describe('產生', () => {
   it.each(LEVELS)('容錯 %s 的 40 種型號：資料的每一格都和另一個產生器相同，也解得回來', (level) => {
@@ -41,16 +41,48 @@ describe('量尺說的和實際掃的對得起來', () => {
     return line;
   }
 
-  it('600 張亂塗：沒破上限的幾乎都讀得到，破了的幾乎都讀不到', () => {
+  it('掛了往上試：量尺落在試過沒活的線上面、活了的線下面', () => {
+    const rng = createRng(77);
+    let saved = 0;
+    let doomed = 0;
+    for (let i = 0; i < 40; i++) {
+      const text = TEXTS[i % 3];
+      // 一半塗到誰都救不了
+      const layers = Array.from({ length: i % 2 ? 1 : 5 }, () => swept(scribble(rng)));
+      const cover = (u: number, v: number) => layers.some((l) => l(u, v));
+      const all = LEVELS.map((level) => {
+        const qr = encode(text, level);
+        return { qr, alive: read(qr, cover) === text };
+      });
+      const guess = damage(all[0].qr, cover);
+      if (all[0].alive || Math.max(...guess.eyes) > 0) continue;
+      const won = all.findIndex((a) => a.alive);
+      const tried = all.slice(1, won < 0 ? undefined : won + 1);
+      const { hurt } = narrowDown(settle(guess, all[0].qr, false, 0), tried);
+      for (const { qr, alive } of [all[0], ...tried]) {
+        if (alive) expect(hurt).toBeLessThanOrEqual(capacity(qr));
+        else expect(hurt).toBeGreaterThan(capacity(qr));
+      }
+      if (won < 0) doomed++;
+      else saved++;
+    }
+    console.log({ saved, doomed });
+    expect(Math.min(saved, doomed)).toBeGreaterThan(5);
+  });
+
+  it('600 張亂塗：只看有沒有蓋到就估得很準；和解碼器對過之後，掃得到的都不過線、掃不到的都過線', () => {
     const rng = createRng(20261224);
     const seen = { inside: 0, insideRead: 0, over: 0, overRead: 0 };
     for (let i = 0; i < 600; i++) {
       const text = TEXTS[i % 3];
       const qr = encode(text, LEVELS[(i >> 2) % 4]);
       const cover = swept(scribble(rng));
-      const { hurt, limit, eyes } = damage(qr, cover);
-      if (Math.max(...eyes) > 0) continue;
-      const ok = read(qr, cover) === text;
+      const guess = damage(qr, cover);
+      const { hurt, limit } = guess;
+      if (Math.max(...guess.eyes) > 0) continue;
+      const got = reading(qr, cover);
+      const ok = got.text === text;
+      expect(settle(guess, qr, ok, got.fixed).hurt > limit).toBe(!ok);
       if (hurt <= limit) {
         seen.inside++;
         seen.insideRead += Number(ok);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { contentOf, readWifi, wifiText } from './content';
-import { capacity, damage } from './damage';
+import { capacity, damage, settle } from './damage';
 import { encode, LEVELS, QUIET, type Level } from './encode';
 import { pixelsPerModule, runs, toSvg } from './output';
 import { DEMO } from '@/pages/tools/qrcode/_demo';
 import { readPhoto } from './read';
-import { jsQR, paint, PX, read, sameAsVendor, swept } from './vendor';
+import { jsQR, paint, PX, read, reading, sameAsVendor, swept } from './vendor';
 
 describe('產生', () => {
   const samples = [
@@ -89,6 +89,42 @@ describe('還能壞多少', () => {
     expect(l).toBeLessThan(m);
     expect(m).toBeLessThan(q);
     expect(q).toBeLessThanOrEqual(h);
+  });
+});
+
+describe('量尺以解碼器為準', () => {
+  const text = 'https://www.instagram.com/some.shop.tw/';
+  /** 把第一個區塊的前 n 個字碼整組塗掉 */
+  const ruin = (level: Level, n: number) => {
+    const qr = encode(text, level);
+    const doomed = new Set([...qr.blockOf.keys()].filter((c) => qr.blockOf[c] === 0 && qr.dark.some((d, i) => d && qr.codeword[i] === c)).slice(0, n));
+    const full = qr.size + QUIET * 2;
+    const cover = (u: number, v: number) => doomed.has(qr.codeword[(Math.floor(v * full) - QUIET) * qr.size + Math.floor(u * full) - QUIET]);
+    return { qr, cover, ...reading(qr, cover) };
+  };
+  it.each(LEVELS)('容錯 %s：壞幾個，解碼器就回報補了幾個；多一個就補不回來', (level) => {
+    const { fix } = ruin(level, 0).qr.blocks[0];
+    for (const n of [0, 1, fix]) {
+      const got = ruin(level, n);
+      expect(got.text).toBe(text);
+      // 淺色堆裡的漆會被看成黑的，所以可能少算，不會多算
+      expect(got.fixed).toBeLessThanOrEqual(n);
+      if (n) expect(got.fixed).toBeGreaterThan(0);
+      const { hurt, limit, left } = settle(damage(got.qr, got.cover), got.qr, true, got.fixed);
+      expect(hurt).toBeLessThanOrEqual(limit);
+      expect(left).toBe(fix - got.fixed);
+    }
+  });
+  it('讀不到就一定超過上限；眼睛被蓋住的不算壞太多', () => {
+    const { qr, cover } = ruin('M', 0);
+    const guess = damage(qr, cover);
+    expect(settle(guess, qr, false, 0).hurt).toBeGreaterThan(guess.limit);
+    expect(settle(guess, qr, false, -1).hurt).toBe(0);
+    const full = qr.size + QUIET * 2;
+    const eye = (u: number, v: number) => u * full < QUIET + 7 && v * full < QUIET + 7;
+    const got = reading(qr, eye);
+    expect(got.text).toBeNull();
+    expect(settle(damage(qr, eye), qr, false, got.fixed).hurt).toBe(0);
   });
 });
 

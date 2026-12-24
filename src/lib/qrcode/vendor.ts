@@ -73,7 +73,8 @@ export function paint(qr: Qr, cover?: Cover): Pixels {
 }
 
 /** 和頁面上掃貼紙走同一條路 */
-export function read(qr: Qr, cover?: Cover) {
+export const read = (qr: Qr, cover?: Cover) => reading(qr, cover).text;
+export function reading(qr: Qr, cover?: Cover) {
   const at = (QUIET + qr.size - 9) * PX;
   return readSticker(jsQR, paint(qr, cover), qr.version > 1 ? { x: at, y: at, px: PX } : undefined);
 }

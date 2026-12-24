@@ -13,8 +13,18 @@ export type JsQR = (
   options?: { inversionAttempts?: 'dontInvert' | 'attemptBoth' },
 ) => { data: string; location: Record<'topLeftCorner' | 'topRightCorner' | 'bottomRightCorner' | 'bottomLeftCorner', Point> } | null;
 
-/** jsQR 把第 23 型的對位點抄錯一個數字（規格是 78 不是 74），23-L 一格沒壞也讀不到。原檔別的頁也在用，載進來再改 */
-export const mendJsQR = (code: string) => code.replace('[6,30,54,74,102]', '[6,30,54,78,102]');
+/**
+ * 載進來之後改三個地方（原檔別的頁也在用，不動它）：
+ * 1. 第 23 型的對位點抄錯一個數字（規格是 78 不是 74），23-L 一格沒壞也讀不到。
+ * 2、3. 記下這次補了幾個字碼。它自己知道，只是沒說出來；量尺要用這個數字。
+ */
+const MENDS: [from: string, to: string][] = [
+  ['[6,30,54,74,102]', '[6,30,54,78,102]'],
+  ['if(!t)return null;for(var i=t.reduce(', 'if(!t)return null;globalThis.jsQRFixed=0;for(var i=t.reduce('],
+  ['if(null==u)return null;for(var C=function', 'if(null==u)return null;globalThis.jsQRFixed=Math.max(globalThis.jsQRFixed,u.length);for(var C=function'],
+];
+export const mendJsQR = (code: string) => MENDS.reduce((text, [from, to]) => text.replace(from, () => to), code);
+const counter = globalThis as { jsQRFixed?: number };
 
 export interface Pixels {
   data: Uint8ClampedArray;
@@ -27,15 +37,26 @@ export interface Mark extends Point {
   px: number;
 }
 
+export interface Reading {
+  /** 讀不到是 null */
+  text: string | null;
+  /** 最慘的那個區塊壞了幾個字碼、被補回來。-1 是連格子在哪都沒對到 */
+  fixed: number;
+}
+
 /**
  * 讀自己畫的那張貼紙。
  * jsQR 靠右下角的對位小方塊當第四點，小方塊被蓋掉就放棄；手機掃描器會改用另外三個角推算第四點。
  * 所以讀不到時把小方塊補回去再讀一次。它不含任何資料，內容還是得靠剩下的格子救回來。
  */
-export function readSticker(jsQR: JsQR, { data, width, height }: Pixels, mark?: Mark): string | null {
-  const read = () => jsQR(data, width, height, { inversionAttempts: 'dontInvert' })?.data || null;
+export function readSticker(jsQR: JsQR, { data, width, height }: Pixels, mark?: Mark): Reading {
+  const read = (): Reading => {
+    counter.jsQRFixed = -1;
+    const text = jsQR(data, width, height, { inversionAttempts: 'dontInvert' })?.data || null;
+    return { text, fixed: counter.jsQRFixed };
+  };
   const first = read();
-  if (first !== null || !mark) return first;
+  if (first.text !== null || !mark) return first;
   for (let y = 0; y < mark.px * 5; y++) {
     for (let x = 0; x < mark.px * 5; x++) {
       const ring = Math.max(Math.abs(Math.floor(x / mark.px) - 2), Math.abs(Math.floor(y / mark.px) - 2));
