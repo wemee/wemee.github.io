@@ -96,7 +96,7 @@ export const works: Work[] = [
   math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy/', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '把一條分布猜錯，算算要多付幾個 bit。', since: '2026-05', color: '#b5562a' }),
   math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '畫一筆，或寫自己的名字，一串只會轉圈的圓照著描一次。可以寄給朋友猜。', since: '2026-01', color: '#2456a6' }),
   math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波', '聲音'], blurb: '在紙上畫一圈波，用它彈小星星。', since: '2026-01', color: '#3f7fbf' }),
-  math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '拖兩支箭頭，看它們有多像。', since: '2026-01', color: '#c4473a' }),
+  math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '指個方向，三角板先碰到誰，誰就第一名。', since: '2026-01', color: '#c4473a' }),
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
 
   /* ---------------- 學・物理 ---------------- */
