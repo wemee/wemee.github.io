@@ -279,6 +279,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   }
 }
 
+/** 走完之後那句話 */
+export function remark(lr: number, patience: number, c: Pick<Valley, 'bottom' | 'train'>, best: number, stop: number): string {
+  if (best !== c.bottom) return `才 ${patience} 棵沒進步就回頭，停在第 ${best} 棵。真正的谷底還在第 ${c.bottom} 棵。`;
+  if (patience >= 50) return `谷底早就過了，它又多種了 ${stop - best} 棵才肯回頭。白做工，不過答案沒錯。`;
+  if (lr < 0.1) return `學習率 ${lr}，谷底遠在第 ${best} 棵。每棵只補一點，就要種得更多。`;
+  return `忍過前面的小坡，停在第 ${best} 棵，剛好是谷底。訓練誤差到這裡都還在掉。`;
+}
+
 export default defineCell({
   ask: '樹越加越多，該停在第幾棵？',
   invite: '把 `early_stopping_rounds` 拖到 1，看它多沒耐心。',
@@ -316,10 +324,7 @@ export default defineCell({
       const { c, best, stop, patience } = view;
       const { lr } = out.values;
       stage.label = `學習率 ${lr}、深度 ${out.values.depth}、耐心 ${patience}：停在第 ${best} 棵，真正的谷底在第 ${c.bottom} 棵`;
-      if (best !== c.bottom) out.say(`才 ${patience} 棵沒進步就回頭，停在第 ${best} 棵。真正的谷底還在第 ${c.bottom} 棵。`);
-      else if (patience >= 50) out.say(`谷底早就過了，它又多種了 ${stop - best} 棵才肯回頭。白做工，不過答案沒錯。`);
-      else if (lr < 0.1) out.say(`學習率 ${lr}，谷底遠在第 ${best} 棵。每棵只補一點，就要多種好幾倍。`);
-      else out.say(`忍過好幾個小坡，停在第 ${best} 棵，剛好是谷底。訓練誤差從頭到尾都在掉。`);
+      out.say(remark(lr, patience, c, best, stop));
     };
     /** 直接跳到走完的樣子 */
     const skip = () => {

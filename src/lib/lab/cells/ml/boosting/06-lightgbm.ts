@@ -64,29 +64,73 @@ export interface View {
   record: Record<Who, number | null>;
 }
 
-/** 樹往上長：葉子由左到右平均排開，深度決定多高 */
-export function layout(w: number, h: number, v: Pick<View, 'root' | 'cuts' | 'size'>): Map<number, Spot> {
+const tidy = (v: number) => `${(v * 100).toFixed(1)}%`;
+/** 切完之後那句話 */
+export function remark(root: Bud, who: Who, size: number, cuts: readonly number[]): string {
+  const [now, best, flat] = [cuts, autoCut(root, 'LGBMClassifier', size), autoCut(root, 'XGBClassifier', size)].map((c) => remaining(root, c));
+  if (who === 'you') {
+    if (now <= best + 1e-9) return `${tidy(now)}，跟 LightGBM 一模一樣。每次都切最賺的那片，就是 leaf-wise。`;
+    if (tidy(now) === tidy(best)) return `你剩 ${tidy(now)}，只比 LightGBM 多一點點。它每次都切亮的部分最大的那顆。`;
+    return `你剩 ${tidy(now)}，LightGBM 剩 ${tidy(best)}。它每次都切亮的部分最大的那顆。`;
+  }
+  if (flat - best < 1e-9) return size < 4 ? `才 ${size} 片葉子，兩種長法切的地方都一樣。多給幾片才分得出來。` : `切成 ${size} 片，兩種長法剛好切在一樣的地方。換個數字再看。`;
+  if (root === ROOTS[15]) return `到處都一樣難，兩種長法只差 ${((flat - best) * 100).toFixed(2)} 個百分點。長法不是萬靈丹。`;
+  if (who === 'XGBClassifier') return `規矩是這層切完才往下，刀子就花在小果子上：剩 ${tidy(flat)}，不是 ${tidy(best)}。`;
+  return `它盯著最賺的切，樹就長歪了：一樣 ${size} 片葉子，只剩 ${tidy(best)} 的錯。`;
+}
+
+/** 樹幹（含腳）有多寬；左下的成績、右下的紀錄各要多寬。樹再歪，樹幹也只能站在中間剩下的地方 */
+export const foot = (w: number) => (w >= 640 ? { trunk: 72, score: 162, board: 212, gap: 14 } : { trunk: 56, score: 121, board: 114, gap: 6 });
+
+/**
+ * 樹往上長：葉子由左到右排，深度決定多高。
+ * 果子的面積要照實畫（亮的部分才能互相比），所以位子跟著果子的大小給；排不下就全部一起縮小。
+ */
+export function layout(w: number, h: number, v: Pick<View, 'root' | 'cuts'>): Map<number, Spot> {
   const wide = w >= 640;
   const leaves = leavesOf(v.root, v.cuts);
-  const n = leaves.length;
   const ground = h - (wide ? 84 : 86);
-  const deep = Math.max(3, ...leaves.map((l) => l.depth));
-  const big = wide ? 74 : 56;
-  const pitch = Math.min(wide ? 98 : 60, w / n);
-  const top = wide ? 34 : 24;
-  const step = (ground - top - 8) / (deep + 0.35);
-  const radius = (b: Bud) => Math.max(3, Math.min(big, pitch * 0.62, big * Math.sqrt(b.left / v.root.left) * (n === 1 ? 1 : 1.12)));
   const at = new Map<number, Spot>();
-  const put = (b: Bud): number => {
-    const i = leaves.indexOf(b);
-    const x = i >= 0 ? w / 2 + (i - (n - 1) / 2) * pitch : (put(b.kids![0]) + put(b.kids![1])) / 2;
-    at.set(b.k, { x, y: n === 1 ? ground - big * 0.95 : ground - step * b.depth, r: radius(b) });
-    return x;
+  const big = wide ? 88 : 64;
+  if (leaves.length === 1) return at.set(v.root.k, { x: w / 2, y: ground - big * 0.95, r: big });
+
+  // 黃圈和小葉子會超出果子一點，左右各留這麼多
+  const edge = wide ? 12 : 7;
+  const room = w - edge * 2;
+  const gap = wide ? 26 : 13;
+  const least = Math.min(wide ? 52 : 34, room / leaves.length);
+  const rest = leaves.map((l) => Math.sqrt(l.left / v.root.left));
+  let scale = big;
+  const width = (k: number) => Math.max(least, Math.max(3, scale * rest[k]) * 2 + gap);
+  const total = () => leaves.reduce((s, _, k) => s + width(k), 0);
+  while (total() > room && scale > 8) scale *= 0.97;
+  const radius = new Map(leaves.map((l, k) => [l.k, Math.max(3, scale * rest[k])]));
+
+  // 每一層多高：最高的那顆果子上面還要放得下黃圈
+  const step = Math.min((ground - (wide ? 34 : 24)) / 3.35, ...leaves.map((l) => (ground - 2 * radius.get(l.k)! - 20) / Math.max(1, l.depth - 1)), ...leaves.map((l) => (ground - radius.get(l.k)! - 10) / l.depth));
+  const slack = (room - total()) / 2;
+  let x = edge + slack;
+  leaves.forEach((l, k) => {
+    const r = radius.get(l.k)!;
+    // 大果子不能垂到它長出來的那根樹枝下面
+    at.set(l.k, { x: x + width(k) / 2, y: ground - Math.max(step * l.depth, step * (l.depth - 1) + r + 10), r });
+    x += width(k);
+  });
+  const fork = (b: Bud): number => {
+    if (at.has(b.k)) return at.get(b.k)!.x;
+    const mid = (fork(b.kids![0]) + fork(b.kids![1])) / 2;
+    at.set(b.k, { x: mid, y: ground - step * b.depth, r: 0 });
+    return mid;
   };
-  put(v.root);
-  // 手機右下角要放三行成績，樹幹不能站過去
-  const trunk = at.get(v.root.k)!;
-  if (!wide) trunk.x = Math.min(trunk.x, w - 146);
+  const lean = fork(v.root);
+  // 樹幹站在兩邊的字中間；樹冠還有空位就整棵一起挪，沒有空位就讓樹幹自己歪
+  const f = foot(w);
+  const lo = f.score + f.gap + f.trunk / 2;
+  const hi = w - f.board - f.gap - f.trunk / 2;
+  const stand = lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, lean));
+  const shift = Math.max(-slack, Math.min(slack, stand - lean));
+  for (const s of at.values()) s.x += shift;
+  at.get(v.root.k)!.x = stand;
   return at;
 }
 
@@ -97,13 +141,17 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const leaves = leavesOf(v.root, v.cuts);
   const root = v.at.get(v.root.k)!;
   const cx = root.x;
+  // 樹幹往樹冠重的那邊歪
+  const heavy = leaves.reduce((s, l) => s + l.depth, 0);
+  const lean = heavy ? leaves.reduce((s, l) => s + v.at.get(l.k)!.x * l.depth, 0) / heavy - cx : 0;
+  const tilt = Math.max(-10, Math.min(10, lean * 0.25));
 
   // 樹枝：越多人走的越粗
   ctx.strokeStyle = BARK;
   ctx.lineCap = 'round';
   const branch = (b: Bud) => {
     if (!b.kids || !v.cuts.includes(b.k)) return;
-    const a = v.at.get(b.k)!;
+    const a = b === v.root ? { x: cx + tilt, y: root.y } : v.at.get(b.k)!;
     for (const c of b.kids) {
       const to = v.at.get(c.k);
       if (!to) continue;
@@ -119,14 +167,13 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
   // 樹幹就是樹人的身體：樹怎麼歪，它都在下面撐著
   const tw = wide ? 60 : 46;
-  const lean = leaves.length === 1 ? 0 : leaves.reduce((s, l) => s + v.at.get(l.k)!.x * l.depth, 0) / Math.max(1, leaves.reduce((s, l) => s + l.depth, 0)) - cx;
-  const tilt = Math.max(-10, Math.min(10, lean * 0.25));
   ctx.fillStyle = BARK;
   ctx.beginPath();
   ctx.moveTo(cx - tw * 0.34 + tilt, trunkTop - 6);
   ctx.quadraticCurveTo(cx - tw * 0.36, trunkTop + 30, cx - tw * 0.52, floor - 12);
   ctx.quadraticCurveTo(cx, floor - 6, cx + tw * 0.52, floor - 12);
   ctx.quadraticCurveTo(cx + tw * 0.36, trunkTop + 30, cx + tw * 0.34 + tilt, trunkTop - 6);
+  ctx.ellipse(cx + tilt, trunkTop - 6, tw * 0.34, tw * 0.2, 0, 0, Math.PI, true);
   ctx.fill();
   ctx.lineWidth = wide ? 11 : 9;
   ctx.beginPath();
@@ -164,8 +211,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
         const ly = s.y + s.r * 0.72;
         ctx.beginPath();
         ctx.moveTo(s.x, ly + 3);
-        ctx.quadraticCurveTo(s.x + side * size * 0.35, ly - size * 0.62, s.x + side * (s.r * 0.5 + size), ly - size * 0.42);
-        ctx.quadraticCurveTo(s.x + side * (s.r * 0.35 + size * 0.7), ly + size * 0.42, s.x, ly + 3);
+        // 果子再大，葉尖也要露在外面
+        const tip = s.r * 0.7 + size * 0.95;
+        ctx.quadraticCurveTo(s.x + side * size * 0.35, ly - size * 0.62, s.x + side * tip, ly - size * 0.42);
+        ctx.quadraticCurveTo(s.x + side * tip * 0.72, ly + size * 0.42, s.x, ly + 3);
         ctx.fill();
       }
     }
@@ -263,21 +312,7 @@ export default defineCell({
     };
     const finish = () => {
       view.record[view.who] = remaining(view.root, view.cuts);
-      verdict();
-    };
-    const verdict = () => {
-      const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-      const now = remaining(view.root, view.cuts);
-      const best = remaining(view.root, autoCut(view.root, 'LGBMClassifier', view.size));
-      const flat = remaining(view.root, autoCut(view.root, 'XGBClassifier', view.size));
-      const even = view.root === ROOTS[15];
-      if (view.who === 'you') {
-        if (now <= best + 1e-9) out.say(`${pct(now)}，跟 LightGBM 一模一樣。每次都切最賺的那片，就是 leaf-wise。`);
-        else out.say(`你剩 ${pct(now)}，LightGBM 剩 ${pct(best)}。它每次都切亮的部分最大的那顆。`);
-      } else if (flat - best < 1e-9) out.say(`才 ${view.size} 片葉子，兩種長法切的地方都一樣。多給幾片才分得出來。`);
-      else if (even) out.say(`到處都一樣難，兩種長法只差 ${((flat - best) * 100).toFixed(2)} 個百分點。長法不是萬靈丹。`);
-      else if (view.who === 'XGBClassifier') out.say(`規矩是這層切完才往下，刀子就花在小果子上：剩 ${pct(flat)}，不是 ${pct(best)}。`);
-      else out.say(`它盯著最賺的切，樹就長歪了：一樣 ${view.size} 片葉子，只剩 ${pct(best)} 的錯。`);
+      out.say(remark(view.root, view.who, view.size, view.cuts));
     };
 
     out.loop((dt) => {

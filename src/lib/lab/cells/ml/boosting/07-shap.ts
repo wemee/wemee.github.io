@@ -43,10 +43,34 @@ export interface View {
   hot: number;
 }
 
+const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
+const signed = (v: number, d = 2) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(d)}`;
+/** 分數換成「良性 93.1%」的兩截字 */
+export function odds(score: number): [string, string] {
+  const p = sigmoid(Math.abs(score));
+  return [score > 0 ? '良性' : '惡性', p >= 0.9995 ? '>99.9%' : `${(p * 100).toFixed(1)}%`];
+}
+
+/** 這麼小的推力在圖上看不出來，不算數 */
+const FAINT = 0.05;
+/** 換一位病人時的那句話。誰往上推、誰往下拉，照這個人的數字講 */
+export function remark(row: number, v: readonly number[]): string {
+  const up = v[7] > v[0];
+  const toward = up ? 1 : -1;
+  const s = shapley(v);
+  const names = (want: (push: number) => boolean) => FEATURES.filter((_, f) => want(s[f] * toward)).map((f) => f.name).join('、');
+  const [along, against] = [names((x) => x >= FAINT), names((x) => x <= -FAINT)];
+  const who = `第 ${row} 位${v[7] > 0 ? '偏良性' : '偏惡性'}`;
+  if (against) return `${who}：${along}${up ? '往上推' : '往下拉'}，${against}卻${up ? '往下拉' : '往上推'}。`;
+  const straight = ORDERS.every((o) => walk(v, o).every((x) => x * toward > -FAINT));
+  if (straight) return `${who}：沒有人唱反調，哪條路都一路往${up ? '上' : '下'}。`;
+  return `${who}：平均起來都往${up ? '上推' : '下拉'}，可是有的順序會先繞一段${up ? '下坡' : '上坡'}。`;
+}
+
 /** 桌機：左邊爬山、右邊記帳；手機：上面爬山、下面記帳 */
 export function layout(w: number, h: number): { wide: boolean; map: Box; book: Box } {
   const wide = w >= 640;
-  if (wide) return { wide, map: [0, 0, w * 0.58, h], book: [w * 0.58 + 40, 0, w * 0.42 - 40, h] };
+  if (wide) return { wide, map: [0, 0, w * 0.6, h], book: [w * 0.6 + 32, 0, w * 0.4 - 32, h] };
   const mh = h - 138;
   return { wide, map: [0, 0, w, mh], book: [0, mh + 8, w, 130] };
 }
@@ -57,44 +81,69 @@ export function rowsOf(w: number, h: number): Box[] {
   const rh = (bh - head) / 3;
   return [0, 1, 2].map((f) => [x, y + head + f * rh, bw, rh - (wide ? 12 : 6)]);
 }
+
+/** 樹人多高、舉的牌子多大。山頂上面要留得下這兩樣 */
+const party = (wide: boolean) => (wide ? { tall: 52, sign: [78, 30] } : { tall: 42, sign: [62, 24] });
+/** 八個營地。左右各留一條空白給起點、終點的字，路永遠不會走進去 */
 export function spots(w: number, h: number, v: readonly number[]) {
   const { wide, map: [x, y, mw, mh] } = layout(w, h);
-  const top = y + (wide ? 90 : 76);
-  const bottom = y + mh - (wide ? 34 : 24);
+  const { tall, sign } = party(wide);
+  const top = y + tall + sign[1] + 14;
+  const bottom = y + mh - (wide ? 26 : 20);
   const lo = Math.min(...v);
   const hi = Math.max(...v);
   const span = Math.max(1.5, hi - lo);
   const mid = (hi + lo) / 2;
-  const left = x + (wide ? 34 : 24);
-  const right = x + mw - (wide ? 34 : 24);
+  const left = x + (wide ? 80 : 66);
+  const right = x + mw - (wide ? 92 : 74);
   const Y = (m: number) => bottom - ((m - mid) / span + 0.5) * (bottom - top);
   return { at: Array.from({ length: 8 }, (_, s) => ({ x: left + ((right - left) * count(s)) / 3, y: Y(v[s]) })), zero: Y(0) };
 }
-
-const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
-const signed = (v: number, d = 2) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(d)}`;
+/** 圖上所有的字放哪（[x, y, 寬, 高]）。偏良性、偏惡性放在碰不到樹人和起點終點的角落 */
+export function signs(w: number, h: number, v: readonly number[]) {
+  const { wide, map: [mx, my, mw, mh] } = layout(w, h);
+  const { at, zero } = spots(w, h, v);
+  const { tall, sign: [sw, sh] } = party(wide);
+  const line = wide ? 20 : 17;
+  const gap = wide ? 26 : 21;
+  const stand = (s: number): Box => [at[s].x - sw / 2 - 12, at[s].y - tall - sh - 8, sw + 24, tall + sh + 14];
+  const start: Box = [mx, at[0].y - line - 6, at[0].x - gap - mx, line * 2];
+  const end: Box = [at[7].x + gap, at[7].y - line - 6, mx + mw - at[7].x - gap, line * 2];
+  /** 樹人站在起點、站在終點時，連牌子佔掉的地方 */
+  const folks = [stand(0), stand(7)];
+  const taken = [start, end, ...folks];
+  const [lw, lh] = wide ? [44, 20] : [40, 18];
+  const corner = (y: number): Box => {
+    const tries = [mx + mw - lw - 8, mx + 8, mx + (mw - lw) / 2].map((x): Box => [x, y, lw, lh]);
+    return tries.find((b) => !taken.some((t) => hits(b, t))) ?? tries[2];
+  };
+  return {
+    start, end, folks,
+    good: zero - my >= lh + 8 ? corner(my + 5) : null,
+    bad: my + mh - zero >= lh + 8 ? corner(my + mh - lh - 5) : null,
+  };
+}
+export const hits = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const { wide, map, book } = layout(w, h);
   const { at, zero: even } = spots(w, h, v.v);
+  const words = signs(w, h, v.v);
   const [mx, my, mw, mh] = map;
 
-  // 一半一半的線：在上面偏良性，在下面偏惡性
-  if (even > my + 14 && even < my + mh - 6) {
-    ctx.strokeStyle = INK.faint;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 5]);
-    ctx.beginPath();
-    ctx.moveTo(mx, Math.round(even) + 0.5);
-    ctx.lineTo(mx + mw, Math.round(even) + 0.5);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.font = `${wide ? 13 : 12}px ${SANS}`;
-    ctx.fillStyle = INK.dim;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText('偏良性', mx + mw, even - 6);
-    ctx.fillText('偏惡性', mx + mw, even + 17);
+  // 0 以上偏良性、以下偏惡性：底色跟整個模組一樣，青是良性、橘是惡性
+  const sea = clamp(even, my, my + mh);
+  ctx.fillStyle = '#04363f';
+  ctx.fillRect(mx, my, mw, sea - my);
+  ctx.fillStyle = '#1b2f31';
+  ctx.fillRect(mx, sea, mw, my + mh - sea);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.font = `${wide ? 14 : 12}px ${SANS}`;
+  for (const [box, text, color] of [[words.good, '偏良性', INK.cyan], [words.bad, '偏惡性', INK.orange]] as const) {
+    if (!box) continue;
+    ctx.fillStyle = color;
+    ctx.fillText(text, box[0] + box[2] / 2, box[1] + box[3] / 2 + 1);
   }
 
   // 八個營地之間的十二段路，顏色是「走這段的是誰」
@@ -108,7 +157,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       const b = at[s | (1 << f)];
       const key = `${s}-${f}`;
       ctx.strokeStyle = FEATURES[f].color;
-      ctx.globalAlpha = walked.has(key) ? 1 : been.has(key) ? 0.62 : 0.26;
+      ctx.globalAlpha = walked.has(key) ? 1 : been.has(key) ? 0.62 : 0.3;
       ctx.lineWidth = walked.has(key) ? (wide ? 8 : 6) : been.has(key) ? 4 : 3;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -127,43 +176,39 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.stroke();
   });
 
-  // 樹人站在哪
-  const k = Math.min(v.path.length, Math.floor(v.pos));
-  const camp = (n: number) => at[v.path.slice(0, n).reduce((s, f) => s | (1 << f), 0)];
-  const a = camp(k);
-  const b = camp(Math.min(v.path.length, k + 1));
-  const t = v.pos - k;
-  const px = a.x + (b.x - a.x) * t;
-  const py = a.y + (b.y - a.y) * t;
-  const moving = v.pos < v.path.length - 0.001;
-
-  ctx.textBaseline = 'alphabetic';
-  ctx.lineJoin = 'round';
-  /** 字壓在路上也讀得到 */
-  const label = (p: { x: number; y: number }, text: string, align: CanvasTextAlign, size: number) => {
-    ctx.font = `700 ${size}px ${SANS}`;
-    ctx.textAlign = align;
-    ctx.strokeStyle = INK.bg;
-    ctx.lineWidth = 6;
-    ctx.strokeText(text, p.x, p.y);
-    ctx.fillStyle = INK.white;
-    ctx.fillText(text, p.x, p.y);
-  };
-  const down = v.v[7] < v.v[0];
+  // 起點寫在左邊的空白、終點寫在右邊的空白
   const size = wide ? 15 : 13;
-  const p1 = sigmoid(v.v[7]);
-  const sure = Math.floor(Math.max(p1, 1 - p1) * 1000) / 10;
-  label({ x: at[7].x + 7, y: Math.min(my + mh - 2, at[7].y + size + 12) }, `${p1 > 0.5 ? '良性' : '惡性'} ${sure.toFixed(1)}%`, 'right', size);
-  // 往下走的時候寫在右上，往上走就寫在腳下，才不會壓到路
-  // 樹人剛走開的時候頭上的數字會撞到這幾個字，先不寫
-  if (v.pos < 0.04 || v.pos > 0.95) label(down ? { x: at[0].x + (wide ? 36 : 28), y: at[0].y - (wide ? 24 : 20) } : { x: at[0].x - 7, y: Math.min(my + mh - 2, at[0].y + size + 12) }, '什麼都不知道', 'left', size);
-  const tall = wide ? 54 : 44;
-  folk(ctx, { x: px, y: py - 4, h: tall, look: moving ? 1 : 0, stride: moving ? v.pos * 16 : undefined, mood: v.path.length === 3 && !moving ? 'happy' : 'calm' });
-  // 頭上的數字：現在猜到幾分
-  const score = a.x === b.x ? v.v[v.path.slice(0, k).reduce((s, f) => s | (1 << f), 0)] : undefined;
-  const from = v.v[v.path.slice(0, k).reduce((s, f) => s | (1 << f), 0)];
-  const to = v.v[v.path.slice(0, k + 1).reduce((s, f) => s | (1 << f), 0)];
-  label({ x: clamp(px, mx + 24, mx + mw - 26), y: py - tall - 13 }, signed(score ?? from + (to - from) * t), 'center', wide ? 22 : 17);
+  const pair = (box: Box, align: 'left' | 'right', texts: readonly string[], colors: readonly string[]) => {
+    ctx.textAlign = align;
+    texts.forEach((text, i) => {
+      ctx.font = `700 ${size}px ${SANS}`;
+      ctx.fillStyle = colors[i];
+      ctx.fillText(text, align === 'left' ? box[0] : box[0] + box[2], box[1] + (box[3] / 2) * (i + 0.5));
+    });
+  };
+  pair(words.start, 'right', ['什麼都', '不知道'], [INK.white, INK.white]);
+  pair(words.end, 'left', odds(v.v[7]), [v.v[7] > 0 ? INK.cyan : INK.orange, INK.white]);
+
+  // 樹人站在哪，舉的牌子寫現在猜到幾分
+  const k = Math.min(v.path.length, Math.floor(v.pos));
+  const camp = (n: number) => v.path.slice(0, n).reduce((s, f) => s | (1 << f), 0);
+  const [from, to] = [camp(k), camp(k + 1)];
+  const t = v.pos - k;
+  const px = at[from].x + (at[to].x - at[from].x) * t;
+  const py = at[from].y + (at[to].y - at[from].y) * t;
+  const moving = v.pos < v.path.length - 0.001;
+  const { tall, sign: [sw, sh] } = party(wide);
+  folk(ctx, { x: px, y: py - 4, h: tall, look: moving ? 1 : 0, stride: moving ? v.pos * 16 : undefined, mood: v.path.length === 3 && !moving ? 'happy' : 'calm', up: 1, both: true });
+  const board: Box = [px - sw / 2, py - tall - sh - 5, sw, sh];
+  ctx.fillStyle = '#f3ead0';
+  ctx.beginPath();
+  ctx.roundRect(...board, 4);
+  ctx.fill();
+  ctx.fillStyle = INK.well;
+  ctx.textAlign = 'center';
+  ctx.font = `900 ${wide ? 21 : 16}px ${SANS}`;
+  ctx.fillText(signed(v.v[from] + (v.v[to] - v.v[from]) * t), px, board[1] + sh / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
 
   // 記帳本
   const [bx, by, bw] = book;
@@ -262,25 +307,39 @@ export default defineCell({
     let target = view.v;
     /** 自動走：排隊等著走的路線 */
     let queue: number[] = [];
+    /** 現在這條路是親手點出來的 */
+    let byHand = false;
+    /** 記帳用的那一下，不是有人按了 contrib */
+    let counted = false;
+    /** 剛走完的是哪一條，是不是以前走過 */
+    let last = { route: 0, again: false };
     const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 390] : [330, 370]), label: '六條路到同一個終點' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const finish = () => {
-      const r = ORDERS.findIndex((o) => o.every((f, k) => f === view.path[k]));
-      if (!view.done.includes(r)) view.done.push(r);
+      const route = ORDERS.findIndex((o) => o.every((f, k) => f === view.path[k]));
+      last = { route, again: view.done.includes(route) };
+      if (!last.again) view.done.push(route);
       view.rest = queue.length ? 0.16 : 1.5;
       if (view.done.length === 6 && !queue.length) sound.chord(['C5', 'E5', 'G5', 'C6'], { strum: 0.06, gain: 0.06 });
       speak();
+      // 親手走完一條路也算執行了一次：記下進度，也才有東西可以復原
+      if (byHand) {
+        byHand = false;
+        counted = true;
+        out.set('all', out.values.all + 1);
+      }
     };
     const speak = () => {
       const n = view.done.length;
       const s = shapley(target);
       if (n === 6) return out.say(`六條路平均起來就是 SHAP：${FEATURES.map((f, i) => `${f.name} ${signed(s[i])}`).join('、')}。`);
       if (!n) return out.say(null);
-      const last = walk(target, ORDERS[view.done[n - 1]]);
+      if (n === 1) return out.say('走到了。換另一個順序再走一次，看同一個人推的量會不會變。');
+      if (last.again) return out.say(`這條走過了。六條路裡還有 ${6 - n} 條沒走。`);
+      const now = walk(target, ORDERS[last.route]);
       const first = walk(target, ORDERS[view.done[0]]);
-      const gap = [0, 1, 2].reduce((a, b) => (Math.abs(last[b] - first[b]) > Math.abs(last[a] - first[a]) ? b : a));
-      if (n === 1) out.say('走到了。換另一個順序再走一次，看同一個人推的量會不會變。');
-      else out.say(`終點一樣，可是${FEATURES[gap].name}從 ${signed(first[gap])} 變成 ${signed(last[gap])}。早到晚到，功勞就不同。`);
+      const gap = [0, 1, 2].reduce((a, b) => (Math.abs(now[b] - first[b]) > Math.abs(now[a] - first[a]) ? b : a));
+      out.say(`終點一樣，可是${FEATURES[gap].name}從 ${signed(first[gap])} 變成 ${signed(now[gap])}。早到晚到，功勞就不同。`);
     };
     const enter = (f: number) => {
       if (view.path.length === 3) {
@@ -291,38 +350,32 @@ export default defineCell({
       view.pos = view.path.length; // 上一段還沒走完就直接到
       view.path = [...view.path, f];
       view.rest = 0;
+      byHand = true;
       sound.pluck(['C4', 'E4', 'G4'][f], { gain: 0.12 });
+    };
+    const home = () => {
+      view.path = [];
+      view.pos = 0;
     };
 
     out.loop((dt) => {
-      let busy = false;
-      view.v = view.v.map((a, i) => {
-        const to = damp(a, target[i], out.reduced ? 1e3 : 12, dt);
-        busy ||= Math.abs(to - target[i]) > 0.004;
-        return to;
-      });
-      const speed = queue.length ? 7 : 2.4;
+      const next = view.v.map((a, i) => damp(a, target[i], out.reduced ? 1e3 : 12, dt));
+      const settling = next.some((a, i) => Math.abs(a - target[i]) > 0.004);
+      // 停下來的時候要剛好是答案，不能差最後一位
+      view.v = settling ? next : target;
       if (view.pos < view.path.length) {
-        busy = true;
-        view.pos = out.reduced ? view.path.length : Math.min(view.path.length, view.pos + speed * dt);
+        view.pos = out.reduced ? view.path.length : Math.min(view.path.length, view.pos + (queue.length ? 7 : 2.4) * dt);
         if (view.pos >= view.path.length && view.path.length === 3) finish();
-      } else if (view.path.length === 3) {
-        busy = true;
-        if ((view.rest -= dt) <= 0) {
-          if (queue.length) {
-            view.path = [...ORDERS[queue.shift()!]];
-            view.pos = 0;
-          } else if (view.done.length < 6) {
-            view.path = [];
-            view.pos = 0;
-          } else return false;
-        }
-      } else if (queue.length) {
-        busy = true;
+        return;
+      }
+      const ended = view.path.length === 3;
+      if (ended && (view.rest -= dt) > 0) return;
+      if (queue.length) {
         view.path = [...ORDERS[queue.shift()!]];
         view.pos = 0;
-      }
-      if (!busy) return false;
+        byHand = false;
+      } else if (ended && view.done.length < 6) home();
+      else if (!settling) return false;
     });
 
     const hit = (p: { x: number; y: number }) => rowsOf(stage.width, stage.height).findIndex(([x, y, , h]) => p.x >= x - 6 && p.x <= x + 116 && p.y >= y - 5 && p.y <= y + h + 5);
@@ -339,6 +392,8 @@ export default defineCell({
     });
 
     return ({ i, all }, changed) => {
+      const pressed = changed.includes('all') && !counted;
+      counted = false;
       if (changed.includes('i')) {
         view.row = i;
         target = nodesOf(i);
@@ -346,24 +401,17 @@ export default defineCell({
         // 換了人，山就不同，帳要重記；已經走完六條的話新的平均直接給
         if (view.done.length < 6) {
           view.done = [];
-          view.path = [];
-          view.pos = 0;
+          home();
         }
       }
-      if (changed.includes('all') && all > 0) {
+      if (pressed) {
         view.done = [];
-        view.path = [];
-        view.pos = 0;
-        queue = [0, 1, 2, 3, 4, 5];
-      } else if (changed.includes('all')) {
-        view.done = [];
-        view.path = [];
-        view.pos = 0;
-        queue = [];
+        home();
+        queue = all ? [0, 1, 2, 3, 4, 5] : [];
       }
       const s = shapley(target);
-      stage.label = `第 ${i} 筆：${FEATURES.map((f, k) => `${f.name} ${signed(s[k])}`).join('、')}，模型猜${target[7] > 0 ? '良性' : '惡性'}`;
-      if (changed.includes('i') && i > 0) out.say(sigmoid(target[7]) > 0.5 ? `第 ${i} 位偏良性，路是往上爬的。六條路的終點還是同一個。` : `第 ${i} 位偏惡性，路一路往下。看誰推得最用力。`);
+      stage.label = `第 ${i} 筆：${FEATURES.map((f, k) => `${f.name} ${signed(s[k])}`).join('、')}，模型猜${odds(target[7]).join(' ')}`;
+      if (changed.includes('i') && i > 0) out.say(remark(i, target));
       else speak();
     };
   },

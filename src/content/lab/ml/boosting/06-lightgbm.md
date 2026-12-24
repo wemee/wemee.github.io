@@ -27,11 +27,11 @@ LightGBM 剛出來的時候快很多，靠的是先把數值分箱再找切點�
 
 ## 換過去要注意的參數
 
-| 想控制 | XGBoost | LightGBM |
-| --- | --- | --- |
-| 樹有多大 | `max_depth=6` | `num_leaves=31` |
-| 葉子最少要多少 | `min_child_weight=1`（份量） | `min_child_samples=20`（人數） |
-| 改用另一種長法 | `grow_policy="lossguide"` | 沒有 |
+| XGBoost | LightGBM |
+| --- | --- |
+| `max_depth`<br>樹最多幾層，預設 6 | `num_leaves`<br>葉子最多幾片，預設 31 |
+| `min_child_weight`<br>葉子的份量（H）至少要多少，預設 1 | `min_child_samples`<br>葉子裡至少要幾個人，預設 20 |
+| `grow_policy`<br>改成 `lossguide` 就一樣挑著切 | 不用設，本來就挑著切 |
 
 leaf-wise 會一直往同一個地方鑽，資料少的時候容易替幾個人長出一條很深的路。用 LightGBM 先顧 `num_leaves`，資料小就調低。
 

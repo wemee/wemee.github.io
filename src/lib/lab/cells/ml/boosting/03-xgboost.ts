@@ -58,6 +58,21 @@ export const ghosts = (lambda: number, leaf: Node) => Math.round((lambda * leaf.
 /** 這一格的話還剩幾成音量 */
 export const volume = (lambda: number, leaf: Node) => leaf.h / (leaf.h + lambda);
 
+/** 人最少、最多的那兩格 */
+const ends = ({ leaves }: Fit) => ({ few: leaves.reduce((a, b) => (b.rows.length < a.rows.length ? b : a)), many: leaves.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)) });
+const share = (lambda: number, leaf: Node) => Math.round(volume(lambda, leaf) * 100);
+/** 預設就是 1。只有停在 1 的時候才能說「預設」 */
+const NORMAL = 1;
+export function remark(lambda: number): string {
+  const { few, many } = ends(fit(lambda));
+  const n = few.rows.length;
+  const left = share(lambda, few);
+  if (lambda === 0) return `沒有影子，${n} 個人的格子也用全力喊。人越少，越可能只是碰巧。`;
+  if (lambda === NORMAL) return `XGBoost 本來就在防這件事：預設的 λ，已經讓 ${n} 人的格子只剩 ${left}%。`;
+  if (lambda < NORMAL) return `才多坐 ${ghosts(lambda, few)} 個影子，${n} 人的格子就剩 ${left}%。預設是 ${NORMAL}，壓得更多。`;
+  return `每格多坐 ${ghosts(lambda, few)} 個影子：${n} 人的格子剩 ${left}% 音量，${many.rows.length} 人的還有 ${share(lambda, many)}%。`;
+}
+
 interface Dot {
   x: number;
   y: number;
@@ -229,7 +244,7 @@ export default defineCell({
     model.fit(X_train, y_train)
   `,
   params: {
-    lambda: num(1, { values: [0, 0.5, 1, 2, 4, 8, 16], label: 'L2 正則化 reg_lambda', show: String }),
+    lambda: num(NORMAL, { values: [0, 0.5, 1, 2, 4, 8, 16], label: 'L2 正則化 reg_lambda', show: String }),
   },
   height: 350,
   demo: [{ set: 'lambda', to: 16, ms: 1700, hold: 1800 }],
@@ -238,17 +253,13 @@ export default defineCell({
 
   run(out) {
     const y = labels();
-    const view: View = { fit: fit(1), y, people: [], shades: [], shown: [] };
+    const view: View = { fit: fit(NORMAL), y, people: [], shades: [], shown: [] };
     const stage = out.canvas({ height: [330, 400], label: '第一棵樹的葉子' }, (ctx, w, h) => draw(ctx, w, h, view));
 
-    const share = (l: Node) => Math.round(volume(view.fit.lambda, l) * 100);
-    const ends = () => {
-      const { leaves } = view.fit;
-      return { few: leaves.reduce((a, b) => (b.rows.length < a.rows.length ? b : a)), many: leaves.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)) };
-    };
     const describe = () => {
-      const { few, many } = ends();
-      stage.label = `reg_lambda ${view.fit.lambda}：最少人的格子剩 ${share(few)}% 音量，最多人的剩 ${share(many)}%，測試準確率 ${view.fit.score.toFixed(3)}`;
+      const { few, many } = ends(view.fit);
+      const { lambda } = view.fit;
+      stage.label = `reg_lambda ${lambda}：最少人的格子剩 ${share(lambda, few)}% 音量，最多人的剩 ${share(lambda, many)}%，測試準確率 ${view.fit.score.toFixed(3)}`;
     };
     const goals = () => {
       const p = pots(stage.width, stage.height, view.fit);
@@ -305,12 +316,9 @@ export default defineCell({
 
     return ({ lambda }, changed) => {
       view.fit = fit(lambda);
-      const { few, many } = ends();
       if (changed.length === 1) sound.tone({ freq: 660 - lambda * 18, to: 420 - lambda * 12, type: 'sine', attack: 0.002, release: 0.12, gain: 0.08, id: 'shade' });
       if (view.fit.ready) describe();
-      if (lambda === 0) out.say(`沒有影子，${few.rows.length} 個人的格子也用全力喊。人越少，越可能只是碰巧。`);
-      else if (lambda >= 2) out.say(`每格多坐 ${ghosts(lambda, few)} 個影子：${few.rows.length} 人的格子剩 ${share(few)}% 音量，${many.rows.length} 人的還有 ${share(many)}%。`);
-      else out.say(`XGBoost 本來就在防這件事：預設的 λ，已經讓 ${few.rows.length} 人的格子只剩 ${share(few)}%。`);
+      out.say(remark(lambda));
     };
   },
 });

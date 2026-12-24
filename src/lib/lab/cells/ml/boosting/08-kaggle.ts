@@ -20,8 +20,27 @@ export const CV_RANK = rank(data.cv);
 export const BY_CV = CV_RANK.reduce<number[]>((a, place, team) => ((a[place] = team), a), []);
 /** 第 0 份是真的測試集，之後是從同一批 1600 人重抽的考卷 */
 export const examRank = (k: number) => rank(data.exams[k]);
+/** 按第幾次考的是哪一份。真的測試集只考第一次，兩百份重抽的用完就從頭再輪 */
+const paperOf = (open: number) => (open === 1 ? 0 : 1 + ((open - 2) % (data.exams.length - 1)));
+/** 第 open 次考的冠軍，原本是驗證第幾名（1 起算） */
+export const champion = (open: number) => CV_RANK[examRank(paperOf(open)).indexOf(0)] + 1;
 /** 重抽的 200 份裡，每一組拿過幾次冠軍 */
 export const CROWNS = data.exams.slice(1).reduce<number[]>((a, e) => ((a[rank(e).indexOf(0)] += 1), a), new Array(TEAMS).fill(0));
+
+/** 拆開考卷之後那句話。冠軍有沒有換人，要跟上一份比過才能說 */
+export function remark(open: number, place: number): string {
+  const now = champion(open);
+  if (open === 1) {
+    if (now === place) return '押中了！再按一次換份考卷，看它守不守得住。';
+    return `你押的考第 ${examRank(0)[BY_CV[place - 1]] + 1}，冠軍原本排第 ${now}。再按一次，換份考卷。`;
+  }
+  const turn = open === 2 ? '換人了' : '又換人了';
+  const news =
+    now === champion(open - 1)
+      ? now === 1 ? '這次守住了，還是驗證第一名。' : `冠軍沒換，還是原本第 ${now} 名。`
+      : now === 1 ? `${turn}，輪到驗證第一名。` : `${turn}，換成原本第 ${now} 名。`;
+  return `${news}重抽 200 份，驗證第一名只拿過 ${CROWNS[BY_CV[0]]} 次冠軍。`;
+}
 
 interface Runner {
   x: number;
@@ -123,7 +142,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.textBaseline = 'alphabetic';
   }
 
-  const champion = v.now.indexOf(0);
+  const winner = v.now.indexOf(0);
   // 押的那棵最後畫，才不會被擋住
   const order = v.runners.map((_, t) => t).sort((a, b) => Number(a === v.bet) - Number(b === v.bet));
   for (const t of order) {
@@ -134,8 +153,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     folk(ctx, {
       x: r.x, y: y - Math.abs(Math.sin(r.hop)) * 7, h: mine ? high * 1.16 : high, kind: t % 4,
       color: mine ? INK.touch : leafGreen(t * 3), edge: INK.bg,
-      mood: settled && t === champion ? 'happy' : settled && mine && v.now[t] > me ? 'worry' : 'calm',
-      both: settled && t === champion, up: settled && t === champion ? 1 : 0,
+      mood: settled && t === winner ? 'happy' : settled && mine && v.now[t] > me ? 'worry' : 'calm',
+      both: settled && t === winner, up: settled && t === winner ? 1 : 0,
       stride: r.up > 0.02 && r.up < 0.98 ? r.up * 14 : undefined,
     });
   }
@@ -162,7 +181,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `${wide ? 15 : 13}px ${SANS}`;
     ctx.fillStyle = INK.dim;
     ctx.textAlign = 'right';
-    ctx.fillText(`冠軍原本第 ${CV_RANK[champion] + 1} 名`, w, head + (wide ? 36 : 28));
+    ctx.fillText(`冠軍原本第 ${CV_RANK[winner] + 1} 名`, w, head + (wide ? 36 : 28));
   }
 }
 
@@ -239,12 +258,10 @@ export default defineCell({
     return ({ place, open }, changed) => {
       view.bet = BY_CV[place - 1];
       view.exam = open;
-      const paper = open ? ((open - 1) % data.exams.length) : 0;
-      view.now = open ? examRank(paper) : CV_RANK;
+      view.now = open ? examRank(paperOf(open)) : CV_RANK;
       view.runners.forEach((r) => (r.hop = 0));
       const mine = view.now[view.bet] + 1;
-      const champion = CV_RANK[view.now.indexOf(0)] + 1;
-      stage.label = open ? `押驗證第 ${place} 名，這次考第 ${mine} 名；冠軍原本是第 ${champion} 名` : `二十組照驗證分數排隊，押第 ${place} 名`;
+      stage.label = open ? `押驗證第 ${place} 名，這次考第 ${mine} 名；冠軍原本是第 ${champion(open)} 名` : `二十組照驗證分數排隊，押第 ${place} 名`;
       if (changed.includes('open') && open) {
         cheer = 1.8;
         sound.noise({ release: 0.5, gain: 0.05, filter: { freq: 900, to: 2600 }, id: 'drum' });
@@ -252,8 +269,7 @@ export default defineCell({
       }
       if (!open) out.say(place === 1 ? null : `押第 ${place} 名。按黃色那行，看它上場考第幾。`);
       else if (changed.includes('place') && changed.length === 1) out.say('看過答案才換人押，這份測試集就不算「沒看過」了。');
-      else if (open === 1) out.say(mine === 1 ? '押中了！再按一次換份考卷，看它守不守得住。' : `你押的考第 ${mine}，冠軍原本排第 ${champion}。再按一次，換份考卷。`);
-      else out.say(`又換人了。重抽 200 份，驗證第一名只拿過 ${CROWNS[BY_CV[0]]} 次冠軍：前幾名差的是運氣。`);
+      else out.say(remark(open, place));
     };
   },
 });

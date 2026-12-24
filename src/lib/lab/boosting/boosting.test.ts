@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { bestOf, height, PEAK, picksOf, wins } from '../cells/ml/boosting/05-tuning';
-import { boost, mean } from '../cells/ml/boosting/02-gradient-boosting';
-import { FORESTS, KINDS, lonely, QUEUE, tally, TREES, TRUTH, verdict } from '../cells/ml/boosting/01-ensembles';
-import { fit, ghosts, volume } from '../cells/ml/boosting/03-xgboost';
-import { earlyStop, valley } from '../cells/ml/boosting/04-overfitting';
-import { autoCut, leavesOf, remaining, ROOTS, type Bud } from '../cells/ml/boosting/06-lightgbm';
-import { nodesOf } from '../cells/ml/boosting/07-shap';
-import { BY_CV, CROWNS, CV_RANK, examRank, rank, TEAMS } from '../cells/ml/boosting/08-kaggle';
+import { boost, mean, remark as say02 } from '../cells/ml/boosting/02-gradient-boosting';
+import { about, FORESTS, KINDS, lonely, QUEUE, remark as say01, tally, TREES, TRUTH, verdict } from '../cells/ml/boosting/01-ensembles';
+import { fit, ghosts, remark as say03, volume } from '../cells/ml/boosting/03-xgboost';
+import { earlyStop, remark as say04, valley } from '../cells/ml/boosting/04-overfitting';
+import { autoCut, foot, layout as treeLayout, leavesOf, remaining, remark as say06, ROOTS, type Bud } from '../cells/ml/boosting/06-lightgbm';
+import { hits, nodesOf, odds, remark as say07, signs, spots } from '../cells/ml/boosting/07-shap';
+import { BY_CV, champion, CROWNS, CV_RANK, examRank, rank, remark as say08, TEAMS } from '../cells/ml/boosting/08-kaggle';
 import answers from './data/answers.json';
 import curve from './data/curve.json';
 import kaggle from './data/kaggle.json';
 import leafwise from './data/leafwise.json';
 import terrain from './data/terrain.json';
+import { createRng } from '@/lib/kit/rng';
 import { weight, type Tree } from './gbdt';
 import { ORDERS, shapley, walk } from './treeshap';
 
@@ -206,5 +207,187 @@ describe('08 拆開測試集', () => {
     expect(CROWNS.reduce((a, b) => a + b, 0)).toBe(200);
     expect(CROWNS.filter((n) => n > 0).length).toBeGreaterThanOrEqual(3);
     expect(CROWNS[BY_CV[0]]).toBe(62); // 課文寫了這個數字
+  });
+});
+
+/** 手機兩行放得下 38 個中文字寬 */
+const width = (s: string) => [...s.replace(/`/g, '')].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
+const NAMES3 = ['凹點', '周長', '紋理'];
+
+describe('每一種設定下，那句話都要跟圖上的數字對得上', () => {
+  const said: string[] = [];
+  const keep = (s: string | null) => (s && said.push(s), s ?? '');
+
+  it('01：說「幾乎全票通過」的時候真的有九成', () => {
+    for (const copy of [false, true]) {
+      for (const n of [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200]) {
+        const f = copy ? FORESTS.copied : FORESTS.mixed;
+        const { wrong } = tally(f, n);
+        expect(keep(say01(copy, n))).toContain(`錯 ${wrong.length} 個`);
+        for (const i of wrong) {
+          const s = keep(about(copy, n, i));
+          if (s.includes('全票')) expect(Math.max(f.ones[n][i], n - f.ones[n][i]) / n).toBeGreaterThanOrEqual(0.9);
+        }
+      }
+    }
+  });
+  it('02：說「補完了」就是已經低於雜訊，說「還沒」就是還沒', () => {
+    for (const depth of [1, 2, 3, 5]) {
+      for (const lr of [0.05, 0.1, 0.3, 0.5, 1]) {
+        for (const n of [0, 1, 3, 8, 12, 24, 40, 60]) {
+          const now = boost(curve.y, n, lr, depth);
+          const s = keep(say02(lr, depth, now));
+          if (/補完了|補的就是雜訊|背起來/.test(s)) expect(now.mse, s).toBeLessThan(0.09);
+          if (/還沒補完|還有/.test(s)) expect(now.mse, s).toBeGreaterThanOrEqual(0.09);
+        }
+      }
+    }
+  });
+  it('03：只有停在 1 的時候才說那是預設；百分比就是那一格的音量', () => {
+    for (const lambda of [0, 0.5, 1, 2, 4, 8, 16]) {
+      const s = keep(say03(lambda));
+      const few = fit(lambda).leaves.reduce((a, b) => (b.rows.length < a.rows.length ? b : a));
+      expect(s.includes('預設的 λ')).toBe(lambda === 1);
+      if (lambda) expect(s).toContain(`${Math.round(volume(lambda, few) * 100)}%`);
+    }
+    expect(say03(1)).toContain('54%');
+    expect(say03(0.5)).toContain('70%');
+  });
+  it('04：說停在谷底就真的是谷底，訓練誤差到那裡也真的一路在掉', () => {
+    for (const lr of [0.3, 0.5]) {
+      const c = valley(lr, 3).reach();
+      for (const patience of [1, 5, 20, 100]) {
+        const { best, stop } = earlyStop(c.val, patience);
+        const s = keep(say04(lr, patience, c, best, stop));
+        expect(s.includes('真正的谷底還在')).toBe(best !== c.bottom);
+        if (s.includes('都還在掉')) for (let i = 1; i <= stop; i++) expect(c.train[i]).toBeLessThan(c.train[i - 1]);
+      }
+    }
+  });
+  it('06：兩種長法、自己亂切，說的百分比和誰比較低都對', () => {
+    for (const root of [ROOTS[2], ROOTS[15]]) {
+      for (let size = 2; size <= 8; size++) {
+        const [best, flat] = (['LGBMClassifier', 'XGBClassifier'] as const).map((who) => remaining(root, autoCut(root, who, size)));
+        for (const who of ['LGBMClassifier', 'XGBClassifier'] as const) expect(keep(say06(root, who, size, [])).includes('一樣的地方') || say06(root, who, size, []).includes('地方都一樣')).toBe(flat - best < 1e-9);
+      }
+      for (const cuts of wild(root, 200)) {
+        const now = remaining(root, cuts);
+        const best = remaining(root, autoCut(root, 'LGBMClassifier', 8));
+        expect(now).toBeGreaterThanOrEqual(best - 1e-9);
+        expect(keep(say06(root, 'you', 8, cuts)).includes('一模一樣')).toBe(now <= best + 1e-9);
+      }
+    }
+  });
+  it('07：114 個人，誰往上推、誰往下拉都照他自己的數字講', () => {
+    let clash = 0;
+    for (let row = 0; row < 114; row++) {
+      const v = nodesOf(row);
+      const s = keep(say07(row, v));
+      const push = shapley(v);
+      expect(s).toContain(v[7] > 0 ? '偏良性' : '偏惡性');
+      const [, up] = /([^：，]*?)卻?往上推/.exec(s) ?? [];
+      const [, down] = /([^：，]*?)卻?往下拉/.exec(s) ?? [];
+      if (s.includes('卻')) {
+        clash++;
+        NAMES3.forEach((name, f) => {
+          if (up!.includes(name)) expect(push[f], s).toBeGreaterThan(0);
+          if (down!.includes(name)) expect(push[f], s).toBeLessThan(0);
+          if (Math.abs(push[f]) >= 0.05) expect(up!.includes(name) || down!.includes(name), s).toBe(true);
+        });
+      } else if (s.includes('一路')) {
+        // 十二段路真的沒有一段反方向（0.05 以內圖上看不出來）
+        const way = s.includes('一路往上') ? 1 : -1;
+        for (const o of ORDERS) for (const x of walk(v, o)) expect(x * way, s).toBeGreaterThan(-0.05);
+      }
+    }
+    expect(clash).toBeGreaterThan(40);
+    expect(say07(3, nodesOf(3))).toBe('第 3 位偏惡性：周長往下拉，凹點、紋理卻往上推。');
+    expect(odds(nodesOf(3)[7])).toEqual(['惡性', '78.8%']);
+    expect(odds(answers.margin[0])).toEqual(['惡性', '>99.9%']);
+  });
+  it('08：冠軍跟上一份一樣就不能說換人', () => {
+    let kept = 0;
+    for (let open = 1; open <= 210; open++) {
+      const s = keep(say08(open, 1));
+      if (open === 1) continue;
+      const same = champion(open) === champion(open - 1);
+      kept += Number(same);
+      expect(s.includes('換人'), `第 ${open} 次：${s}`).toBe(!same);
+      expect(s.includes('驗證第一名。') || s.includes(`原本第 ${champion(open)} 名`), s).toBe(true);
+    }
+    expect(kept).toBeGreaterThan(20);
+    for (let place = 1; place <= TEAMS; place++) expect(keep(say08(1, place)).startsWith('押中')).toBe(champion(1) === place);
+  });
+  it('都塞得進手機的兩行', () => {
+    for (const s of said) expect(width(s), s).toBeLessThanOrEqual(38);
+  });
+});
+
+/** 亂點的人會切出的樹：每一步都從還能切的裡面隨便挑一顆。中途的樣子也算 */
+function wild(root: Bud, games: number, halfway = false): number[][] {
+  const rng = createRng(6);
+  const out: number[][] = [];
+  const pickers = [(n: number) => n - 1, () => 0, (n: number) => rng.int(0, n - 1)];
+  for (let g = 0; g < games; g++) {
+    const how = pickers[Math.min(g, 2)];
+    const cuts: number[] = [];
+    while (cuts.length < 7) {
+      const can = leavesOf(root, cuts).filter((l) => l.kids);
+      if (!can.length) break;
+      cuts.push(can[how(can.length)].k);
+      if (halfway) out.push([...cuts]);
+    }
+    if (!halfway) out.push(cuts);
+  }
+  return out;
+}
+
+describe('圖上的東西不互相壓到', () => {
+  // 一種尺寸要看上千張圖，每張都 expect 會很慢：先把有問題的收起來，最後看是不是空的
+  it.each([[328, 284], [358, 300], [398, 380], [600, 300], [640, 320], [848, 410]])('06 在 %i×%i：樹怎麼歪，樹幹都不壓成績，果子不出界、不互疊', (w, h) => {
+    const bad: string[] = [];
+    const f = foot(w);
+    const words = h - (w >= 640 ? 74 : 66); // 成績那個大字的上緣
+    for (const root of [ROOTS[2], ROOTS[15]]) {
+      for (const cuts of [[], ...wild(root, 60, true)]) {
+        const at = treeLayout(w, h, { root, cuts });
+        const trunk = at.get(root.k)!.x;
+        if (trunk - f.trunk / 2 < f.score) bad.push(`${cuts} 樹幹壓到左邊的成績`);
+        if (trunk + f.trunk / 2 > w - f.board) bad.push(`${cuts} 樹幹壓到右邊的紀錄`);
+        const fruit = leavesOf(root, cuts).map((l) => ({ ...at.get(l.k)!, left: l.left }));
+        fruit.forEach((s, i) => {
+          // 黃圈在外面 4px、線寬 2
+          if (Math.min(s.x - s.r, w - s.x - s.r, s.y - s.r) < 5) bad.push(`${cuts} 果子出界`);
+          if (cuts.length && s.y + s.r > words) bad.push(`${cuts} 果子壓到成績`);
+          if (i && s.x - s.r - fruit[i - 1].x - fruit[i - 1].r < 4) bad.push(`${cuts} 果子互疊`);
+        });
+        // 面積照實：大小兩顆的面積比就是錯的比（最小的那種除外，不然看不到）
+        const [one, ...others] = fruit.filter((s) => s.r > 3.01);
+        for (const s of others) if (Math.abs((s.r / one.r) ** 2 / (s.left / one.left) - 1) > 1e-6) bad.push(`${cuts} 面積不照比例`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+  it.each([[328, 330], [358, 350], [640, 320], [848, 390]])('07 在 %i×%i：起點終點、偏良性偏惡性的字，不碰路、不碰樹人、不互碰', (w, h) => {
+    const bad: string[] = [];
+    for (let row = 0; row < 114; row++) {
+      const v = nodesOf(row);
+      const { at } = spots(w, h, v);
+      const s = signs(w, h, v);
+      const sides = [s.good, s.bad].filter((b) => !!b);
+      const words = [s.start, s.end, ...sides];
+      words.forEach((b, i) => {
+        if (words.slice(i + 1).some((other) => hits(b, other))) bad.push(`第 ${row} 筆：字疊字 ${b}`);
+        for (let from = 0; from < 7; from++) {
+          for (const f of [1, 2, 4]) {
+            if (from & f) continue;
+            const [p, q] = [at[from], at[from | f]];
+            for (let k = 0; k <= 20; k++) if (hits(b, [p.x + ((q.x - p.x) * k) / 20 - 4, p.y + ((q.y - p.y) * k) / 20 - 4, 8, 8])) bad.push(`第 ${row} 筆：路壓到字 ${b}`);
+          }
+        }
+      });
+      if (sides.some((b) => s.folks.some((o) => hits(b, o)))) bad.push(`第 ${row} 筆：樹人擋到偏良性、偏惡性`);
+    }
+    expect(bad).toEqual([]);
   });
 });

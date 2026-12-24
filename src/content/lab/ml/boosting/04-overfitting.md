@@ -12,7 +12,7 @@ tags: [xgboost, early-stopping, regularization, overfitting]
 
 樹人只看得到腳下的路，不知道前面還有沒有更低的地方。`early_stopping_rounds=1` 的時候，才往上踩一步它就回頭，停在半山腰的小坑。耐心多一點，它會忍過小坡，走到真正的谷底。
 
-它走的那條路是**驗證集**的 logloss：拿一批訓練時沒看過的人來考，每多一棵樹就考一次。右上角的訓練 logloss 不管種幾棵都在掉，光看它，你永遠不知道該停。
+它走的那條路是**驗證集**的 logloss：拿一批訓練時沒看過的人來考，每多一棵樹就考一次。右上角的訓練 logloss 幾乎一路都在掉，光看它，你永遠不知道該停。
 
 ## 資料要切成三份
 
@@ -42,9 +42,7 @@ model.best_iteration            # 最低的那一棵，從 0 開始數
 
 ## 其他壓住過擬合的旋鈕
 
-| 參數 | 做什麼 |
-| --- | --- |
-| `subsample` | 每棵樹只看一部分的人，例如 0.8 |
-| `colsample_bytree` | 每棵樹只看一部分的特徵 |
-| `reg_lambda`、`reg_alpha` | 壓小葉子的值，上一堂講過 |
-| `min_child_weight` | 葉子的 H 至少要這麼大才准切。它算的是份量，不是人數 |
+- `subsample`：每棵樹只看一部分的人，例如 0.8。
+- `colsample_bytree`：每棵樹只看一部分的特徵。
+- `reg_lambda`、`reg_alpha`：壓小葉子的值，上一堂講過。
+- `min_child_weight`：葉子的 H 至少要這麼大才准切。它算的是份量，不是人數。

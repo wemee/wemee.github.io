@@ -42,6 +42,28 @@ export function boost(y: number[], n: number, lr: number, depth: number) {
   return { pred, patches, mse: mean(y.map((v, i) => (v - pred[i]) ** 2)) };
 }
 
+/** 雜訊本身的 MSE：notebook 加的是標準差 0.3 的雜訊 */
+const NOISE = 0.09;
+/** 線已經在跟著雜訊抖了 */
+export const memorized = (mse: number) => mse < 0.025;
+const tallest = (patch: Float64Array) => Math.max(...patch.map(Math.abs));
+/** 換了設定之後那句話 */
+export function remark(lr: number, depth: number, { patches, mse }: Pick<ReturnType<typeof boost>, 'patches' | 'mse'>): string | null {
+  const n = patches.length;
+  const err = mse.toFixed(3);
+  if (n === 0) return '一棵樹都沒有，就全部猜平均。紅色的棒子是它欠的。';
+  if (memorized(mse)) return `MSE 只剩 ${err}，可是線在抖。它連雜訊都背起來了，虛線才是真的。`;
+  if (lr <= 0.1 && n < 30 && n !== 3 && mse > NOISE) return `一次只補 ${Math.round(lr * 100)}%，${n} 棵之後 MSE 還有 ${err}。學得慢，就要種得多。`;
+  if (n < 12 && mse < NOISE) return `MSE ${err}，比雜訊本身的 0.09 還低。再補下去，補的就是雜訊了。`;
+  if (n >= 12) {
+    const [first, last] = [patches[0], patches[n - 1]].map((p) => tallest(p).toFixed(2));
+    return `第 1 棵最多補 ${first}，第 ${n} 棵最多補 ${last}。${mse < NOISE ? '能補的都補完了。' : '還沒補完，再加幾棵。'}`;
+  }
+  if (depth === 1) return '一棵只切一刀，照樣補得起來，只是要多找幾棵。';
+  if (n > 3) return `第 ${n} 棵樹沒看過答案，它看的是前面 ${n - 1} 棵剩下的錯。`;
+  return null;
+}
+
 interface Carrier {
   /** 第幾棵樹（從 0 數） */
   k: number;
@@ -226,6 +248,17 @@ export default defineCell({
       return best.i;
     };
     let held = -1;
+    let pulled = false;
+    /** 最近拉歪的是哪個點 */
+    let odd = -1;
+    /** 圖上改的是資料，不是程式碼，所以話要自己說 */
+    const chase = () => {
+      const far = Math.abs(y[odd] - data.y[odd]);
+      const owed = Math.abs(y[odd] - now.pred[odd]);
+      if (far < 0.5) return '再拉遠一點，看後面的樹追不追。';
+      if (owed < far * 0.35) return '它追過去了，再離譜的點也照補。點那個點一下就放回去。';
+      return `這個點還欠 ${owed.toFixed(1)}。樹種多一點、切深一點，看它們追不追。`;
+    };
     const rerun = () => {
       const v = out.values;
       now = boost(y, v.n, v.lr, v.depth);
@@ -236,16 +269,28 @@ export default defineCell({
       start: (p) => {
         held = near(p);
         view.hot = held;
+        pulled = false;
         return held >= 0;
       },
       move: (p) => {
-        y[held] = Math.max(-0.8, Math.min(4.5, ax.at(p).y));
+        const to = Math.max(-0.8, Math.min(4.5, ax.at(p).y));
+        if (!pulled && Math.abs(ax.py(to) - ax.py(y[held])) < 4) return; // 手抖不算拉
+        pulled = true;
+        y[held] = to;
+        odd = held;
         view.moved = true;
         rerun();
-        // 圖上改的是資料，不是程式碼，所以話要自己說
-        out.say(view.patches.length >= 8 ? `它追過去了。再離譜的點，後面的樹也會一棵一棵去補。` : '拉遠一點，再把樹加到 20 棵，看它追不追。');
+        out.say(chase());
       },
-      end: () => {
+      end: (_, cancelled) => {
+        // 只點一下：拉歪的點放回原位
+        if (!pulled && !cancelled && y[held] !== data.y[held]) {
+          y[held] = data.y[held];
+          view.moved = y.some((v, i) => v !== data.y[i]);
+          rerun();
+          const { lr, depth } = out.values;
+          out.say(view.moved ? '放回去了。' : remark(lr, depth, now));
+        }
         held = -1;
         view.hot = -1;
       },
@@ -256,7 +301,7 @@ export default defineCell({
       stage.canvas.style.cursor = view.hot >= 0 ? 'ns-resize' : '';
     });
 
-    return ({ lr, n, depth }, changed) => {
+    return ({ lr, n, depth }) => {
       const before = view.patches.length;
       // 按了復原，拉歪的點也要放回去
       if (view.moved && lr === 0.5 && n === 3 && depth === 2) {
@@ -273,18 +318,9 @@ export default defineCell({
       view.crew.sort((a, b) => a.k - b.k);
       if (n > before) sound.tone({ freq: 150 + (n % 8) * 14, type: 'triangle', attack: 0.001, release: 0.07, gain: 0.12, id: 'plank' });
 
-      const jitter = lr >= 0.8 && n >= 24;
-      wantTruth = jitter ? 0.9 : 0;
+      wantTruth = memorized(now.mse) ? 0.9 : 0;
       stage.label = `${n} 棵樹、學習率 ${lr}，MSE ${now.mse.toFixed(3)}`;
-      if (n === 0) out.say('一棵樹都沒有，就全部猜平均。紅色的棒子是它欠的。');
-      else if (view.moved) out.say(null);
-      else if (jitter) out.say(`MSE 只剩 ${now.mse.toFixed(3)}，可是線在抖。它連雜訊都背起來了，虛線才是真的。`);
-      else if (lr <= 0.1 && n < 30) out.say(`一次只補 ${Math.round(lr * 100)}%，${n} 棵還差很多。學得慢，就要種得多。`);
-      else if (n < 12 && now.mse < 0.09) out.say(`MSE ${now.mse.toFixed(3)}，比雜訊本身的 0.09 還低。再補下去，補的就是雜訊了。`);
-      else if (n >= 12) out.say(`第 1 棵扛著一大塊，第 ${n} 棵的板子快扁了：能補的都補完了。`);
-      else if (changed.includes('depth') && depth === 1) out.say('一棵只切一刀，照樣補得起來，只是要多找幾棵。');
-      else if (n > 3) out.say(`第 ${n} 棵樹沒看過答案，它看的是前面 ${n - 1} 棵剩下的錯。`);
-      else out.say(null);
+      out.say(view.moved ? chase() : remark(lr, depth, now));
     };
   },
 });

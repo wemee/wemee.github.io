@@ -54,6 +54,27 @@ export const lonely = (f: Forest) => {
   return wrong / TREES;
 };
 
+/** 點了某個病人之後那句話 */
+export function about(copy: boolean, n: number, patient: number): string {
+  const f = copy ? FORESTS.copied : FORESTS.mixed;
+  const yes = f.ones[n][patient];
+  const most = Math.max(yes, n - yes);
+  const call = verdict(f, n, patient);
+  if (call === TRUTH[patient]) return `${most} 棵說他是${KINDS[call]}，對了。點紅色的看看是誰難倒它們。`;
+  const why = copy && n >= 10 && most >= n * 0.9 ? '幾乎全票通過，照樣錯。' : copy ? '看的都一樣，錯也一起錯。' : '這種真的難。';
+  return `${most} 棵說他是${KINDS[call]}，其實是${KINDS[TRUTH[patient]]}。${why}`;
+}
+/** 換了設定之後那句話 */
+export function remark(copy: boolean, n: number): string {
+  const f = copy ? FORESTS.copied : FORESTS.mixed;
+  const wrong = tally(f, n).wrong.length;
+  if (n === 1) return `只有一棵，它說了算，錯 ${wrong} 個。加到 200 棵試試。`;
+  if (copy) return n >= 20 ? `${n} 棵幾乎投同一種票，錯 ${wrong} 個。同一個腦袋複製再多份，還是一個腦袋。` : `看的都一樣，種 ${n} 棵跟種 1 棵差不多，錯 ${wrong} 個。加到 200 棵試試。`;
+  if (n === 2) return `兩棵意見不同就算惡性，錯 ${wrong} 個。要多幾棵，錯的票才會互相抵銷。`;
+  if (n < TREES) return `${n} 棵一起投，錯 ${wrong} 個。每棵錯在不同的人身上，票才會互相抵銷。`;
+  return `單獨一棵平均錯 ${Math.round(lonely(f))} 個，200 棵各看各的，合起來只錯 ${wrong} 個。`;
+}
+
 /** 輪流上場的病人：意見最分歧的，和兩百棵一起錯的 */
 export const QUEUE = (() => {
   const split = (i: number) => Math.abs(FORESTS.mixed.ones[TREES][i] / TREES - 0.5);
@@ -243,14 +264,6 @@ export default defineCell({
       });
       return best.i;
     };
-    const tell = () => {
-      const { n: size, copy } = out.values;
-      const yes = view.forest.ones[size][view.patient];
-      const most = Math.max(yes, size - yes);
-      const call = verdict(view.forest, size, view.patient);
-      if (call !== TRUTH[view.patient]) return `${most} 棵說他是${KINDS[call]}，其實是${KINDS[TRUTH[view.patient]]}。${copy ? '幾乎全票通過，照樣錯。' : '這種真的難。'}`;
-      return `${most} 棵說他是${KINDS[call]}，對了。點紅色的看看是誰難倒它們。`;
-    };
     stage.tap((p) => {
       const i = who(p);
       if (i < 0) return;
@@ -258,7 +271,7 @@ export default defineCell({
       view.patient = i;
       poll();
       rustle();
-      out.say(tell());
+      out.say(about(out.values.copy, out.values.n, i));
     });
     stage.hover((p) => {
       stage.canvas.style.cursor = p && who(p) >= 0 ? 'pointer' : '';
@@ -278,12 +291,7 @@ export default defineCell({
         rustle();
       }
       stage.label = `${size} 棵樹投票，準確率 ${(score * 100).toFixed(1)}%，看錯 ${wrong.length} 個`;
-      const alone = Math.round(lonely(view.forest));
-      if (copy && size >= 20) out.say(`${size} 棵幾乎投同一種票，錯 ${wrong.length} 個。同一個腦袋複製再多份，還是一個腦袋。`);
-      else if (size === 1) out.say(`只有一棵，它說了算，錯 ${wrong.length} 個。加到 200 棵試試。`);
-      else if (copy) out.say(`看的都一樣，種 ${size} 棵跟種 1 棵差不多。加到 200 棵試試。`);
-      else if (size < 200) out.say(`${size} 棵一起投，錯 ${wrong.length} 個。每棵錯在不同的人身上，票才會互相抵銷。`);
-      else out.say(changed.includes('copy') || changed.includes('n') ? `單獨一棵平均錯 ${alone} 個，200 棵各看各的，合起來只錯 ${wrong.length} 個。` : null);
+      out.say(changed.includes('copy') || changed.includes('n') ? remark(copy, size) : null);
     };
   },
 });
