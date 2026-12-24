@@ -147,6 +147,7 @@ export default defineCell({
 
     // 直接把雪花撥開。程式碼裡的 s 靠在螢幕左緣，手機上拖沒幾步就到底
     let from = 0;
+    let moved = false; // 直著滑的手指也會晃幾格，橫移夠多才算在撥雪花
     const onSnow = (p: { x: number; y: number }) => {
       const { size } = layout(stage.width, stage.height);
       return p.x <= size && p.y <= size + 12;
@@ -156,13 +157,16 @@ export default defineCell({
       start(p) {
         if (!digits.length || !onSnow(p)) return false;
         from = out.values.s;
+        moved = false;
         return true;
       },
       move(p) {
+        if (!moved && Math.abs(p.x - p.startX) < 6) return;
+        moved = true;
         const { size } = layout(stage.width, stage.height);
         out.set('s', from + (p.x - p.startX) / travel(size));
       },
-      end: (_, cancelled) => void (cancelled && out.set('s', from)),
+      end: (_, cancelled) => void (cancelled && moved && out.set('s', from)),
     });
     stage.hover((p) => {
       const on = !!p && onSnow(p);

@@ -538,6 +538,7 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     borrowed.clear();
     restored = true;
     print();
+    out.say(null); // 算得慢的課，舊結論不要多留那一兩秒
     schedule();
   };
   on($('[data-reset]'), 'click', reset);

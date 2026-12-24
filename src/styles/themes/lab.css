@@ -320,6 +320,8 @@ body.lab {
   .say { min-height: 52px; margin-bottom: 8px; font-size: 16px; line-height: 26px; }
   .out-wrap { clear: both; }
   .gap { width: 1ch; }
+  /* 前面的黃色方塊和那行字同一行，窄手機寧可多吃一點邊 */
+  .snip.whole { width: max-content; max-width: calc(100% + 2ch + 16px); }
   .gap.far, .tail.far { display: none; }
   .code, .big .code { font-size: 15px; line-height: 27px; }
   /* 小於 16px 的輸入框，iPhone 一點就會把整頁放大。設在外層：撐寬度的那份字要一樣大 */
