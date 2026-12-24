@@ -1,0 +1,69 @@
+---
+import MathLayout from '@/layouts/MathLayout.astro';
+import Formula from '@/components/math/Formula.astro';
+import Note from '@/components/math/Note.astro';
+import { KINDS } from '@/lib/math/fern/plants';
+---
+<MathLayout
+  title="四個框一株蕨：巴恩斯利蕨葉與迭代函數系統"
+  description="一整株細緻的蕨葉，只用四個平行四邊形的框就寫完了。拉歪一個框，每一片葉子、葉子的葉子同時跟著歪；轉一轉大框，蕨就捲成漩渦。四個框就是四個矩陣。"
+  ask="拉歪一個框，|有幾片葉子|會跟著歪？"
+>
+  <div slot="stage" class="stage-tools">
+    {KINDS.map((k) => <button type="button" class="math-btn" data-kind={k.id} aria-pressed="false">{k.name}</button>)}
+  </div>
+
+  <Note>每個框裡，都是整株蕨縮小以後貼上去的。拉角上的黃點，框會轉、會變大；拉邊上的黃點，框會歪；按在框裡面就整個搬走。</Note>
+  <Note id="pulled" hint="拉一個黃點，看旁邊的葉子">全部。你只動了一個框，可是每一片葉子都是整株的縮小版，葉子上的葉子也是。整株歪了，它們一片都逃不掉。</Note>
+  <Note id="paste" hint="在一個框裡面點一下">整株縮小，貼進去。四個框各貼一次，拼起來又是原來那一株。能這樣自己拼出自己的圖，這四個框只拼得出一張。</Note>
+  <Note id="curl" hint="抓最大那個框的角，往旁邊轉">大框一次只多轉一點，但上面那一節是從下面那一節長出來的，一節一節加上去，就捲成漩渦了。</Note>
+  <Note id="stem" hint="找到莖上那個扁框，把它邊上的點往旁邊拉">莖也是一整株蕨，只是被壓成一條線。這種<a href="/math/linalg/transform/">壓扁了就回不去</a>的矩陣，行列式是 0。</Note>
+  <Note id="limit" hint="把一個框拉到最大，看它肯不肯">到頂了。每貼一次都要變小，才貼得完；框跟整株一樣大的話，永遠都貼不完，紙也裝不下。</Note>
+
+  <Formula
+    size="m"
+    tex={String.raw`\begin{bmatrix}x'\\y'\end{bmatrix}=\begin{bmatrix}\p{i}{a}&\p{j}{b}\\\p{i}{c}&\p{j}{d}\end{bmatrix}\begin{bmatrix}x\\y\end{bmatrix}+\p{at}{\begin{bmatrix}e\\f\end{bmatrix}}`}
+    parts={{ i: '框的綠邊：往哪裡、多長', j: '框的紅邊：往哪裡、多長', at: '框搬到哪裡，就是莖插進去的那一點' }}
+    say="x 撇、y 撇，等於 a b c d 乘上 x y，再加上平移 e f"
+    idle="一個框寫成數字，就是這樣。點點看"
+  />
+  <Note>四個框就是四個矩陣，後面各跟一個平移，總共 24 個數字，整株蕨就寫完了。跟<a href="/math/linalg/transform/">矩陣變換</a>那課拉的是同一種東西，只是這次一口氣拉四張紙。</Note>
+  <Note>上面的墨點是擲骰子灑出來的：隨便挑一個框，把點送進去，留一滴墨，再擲一次。幾百萬滴之後就長這樣。<a href="/math/chaos-game/">骰子畫三角形</a>用的也是這一招。</Note>
+
+  <section slot="more" class="prose">
+    <h2>這四個框是誰想到的</h2>
+    <p>Michael Barnsley，寫在《Fractals Everywhere》那本書裡，照著一種叫 black spleenwort 的蕨調的。按「蕨」回到的就是他的原版數字，樹、漩渦和雪花的數字是另外調的。</p>
+    <h2>同一招還會出現在</h2>
+    <ul>
+      <li><a href="/math/chaos-game/">骰子畫三角形</a>：三個框，每個都是一半大，一樣丟骰子。</li>
+      <li><a href="/math/fractal/">一筆碎形</a>：不用框，改成把每一段線都換成整筆自己。</li>
+      <li><a href="/math/linalg/transform/">矩陣變換</a>：一個框怎麼拉，在那裡慢慢拆開看。</li>
+      <li><a href="/math/linalg/composition/">矩陣組合</a>：葉子上的葉子，就是兩個矩陣乘在一起。</li>
+    </ul>
+  </section>
+</MathLayout>
+
+<script>
+  import { debug } from '@/lib/kit';
+  import { mountFern } from '@/lib/math/fern/mount';
+
+  debug(mountFern(document.querySelector<HTMLElement>('#stage')!));
+</script>
+
+<style is:global>
+  /* 墨水會蓋住墊在畫布底下的黃底，黃點自己畫在最上面 */
+  #stage .paper-blob { display: none; }
+  #stage .fern-mover { border-radius: 0; }
+  /* 這一課還沒有題目，得分欄先收起來 */
+  body.math .sheet > .head .score { display: none; }
+  #stage .stage-tools { width: 172px; justify-content: flex-end; }
+  #stage .stage-tools .math-btn { flex: 1 0 78px; padding-inline: 8px; }
+  @media (max-width: 860px) {
+    .sheet:has(#stage) { --stage-h: max(64svh, 430px); }
+    #stage .stage-tools { left: 10px; right: 10px; width: auto; }
+    #stage .stage-tools .math-btn { flex: 1 1 0; }
+  }
+  @media (max-width: 860px) and (max-height: 480px) {
+    .sheet:has(#stage) { --stage-h: max(86svh, 330px); }
+  }
+</style>
