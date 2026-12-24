@@ -329,7 +329,7 @@ export function drawStack(p: Plot, f: Floor, { steps, at, square, tiles, count =
   const [, bottom] = p.px([0, 0]);
   if (nn > 1 || !count) tiles.lay(g, f, x, bottom - nn * ch, cw, ch, mm, count ? nn - 1 : nn);
   if (count) {
-    g.globalAlpha = 0.24;
+    g.globalAlpha = 0.14;
     tiles.lay(g, f, x, bottom - ch, cw, ch, mm, 1, true);
     g.globalAlpha = 1;
   }

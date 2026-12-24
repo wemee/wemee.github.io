@@ -625,17 +625,23 @@ export function start(): void {
       if (i >= cells.children.length) cells.insertAdjacentHTML('beforeend', cellHTML(v, i));
       setCell(i, v);
     });
-    const many = values.length > (stage.clientWidth > 860 ? 6 : 4);
-    cells.dataset.many = String(many);
-    tally.textContent = many ? `共 ${values.length} 個` : '';
+    cells.dataset.many = String(values.length > (stage.clientWidth > 860 ? 6 : 4));
+    fade();
   }
 
-  /** 填空格太多就在自己那一塊裡捲，答案才不會被擠出去。還有沒看到的，邊邊就淡掉 */
+  /** 填空格太多就在自己那一塊裡捲，答案才不會被擠出去。還有沒看到的，邊邊就淡掉，再說一共幾個 */
   function fade() {
     const { scrollTop, scrollHeight, clientHeight } = blanks;
-    blanks.dataset.more = `${scrollTop > 6 ? 'up ' : ''}${scrollHeight - clientHeight - scrollTop > 6 ? 'down' : ''}`;
+    const hidden = scrollHeight - clientHeight;
+    blanks.dataset.more = `${scrollTop > 6 ? 'up ' : ''}${hidden - scrollTop > 6 ? 'down' : ''}`;
+    const total = cells.children.length;
+    const text = total > 2 && (hidden > 6 || cells.dataset.many === 'true') ? `共 ${total} 個` : '';
+    if (tally.textContent !== text) tally.textContent = text;
+    // 幾百位的答案也一樣
+    for (const b of answers.querySelectorAll('b')) b.classList.toggle('more-below', b.scrollHeight - b.clientHeight - b.scrollTop > 6);
   }
   blanks.addEventListener('scroll', fade, { passive: true });
+  answers.addEventListener('scroll', fade, { passive: true, capture: true });
 
   /** 空格 → ns。有一格看不懂就不算，不然會給出一個看起來很對的錯答案 */
   let broken = '';
@@ -707,6 +713,7 @@ export function start(): void {
     later = window.setTimeout(() => history.replaceState(history.state, '', ns.length ? `#${ns.join(',')}` : location.pathname + location.search), 300);
   }
 
+  let answered: string | null = null;
   function writeAnswers() {
     // 看不懂的時候圖先留著，淡掉就好
     sheet.classList.toggle('stale', broken !== '');
@@ -714,7 +721,8 @@ export function start(): void {
     if (broken) made = '';
     else if (ns.length === 1) made = answersOne(ns[0], list[0]).map(answerHTML).join('');
     else if (ns.length > 1) made = answersMany(ns).map(answerHTML).join('');
-    if (answers.innerHTML !== made) {
+    if (made !== answered) {
+      answered = made;
       const focus = (document.activeElement as HTMLElement | null)?.dataset?.view;
       answers.innerHTML = made;
       if (focus) answers.querySelector<HTMLElement>(`[data-view="${focus}"]`)?.focus({ preventScroll: true });
@@ -836,6 +844,7 @@ export function start(): void {
     const fits = () => big.scrollHeight <= big.clientHeight + 1 && big.scrollWidth <= big.clientWidth + 1;
     sheet.dataset.how = 'ladder';
     if (ns.some((n) => !n)) {
+      sheet.dataset.how = 'none';
       big.innerHTML = '<p class="none">有 0 就不能用短除法了。</p>';
       return;
     }
@@ -851,7 +860,7 @@ export function start(): void {
     // 紙小就少寫幾個質數
     for (let most = 40; ; most = Math.floor(most * 0.8)) {
       big.innerHTML = sharesHTML(ns, list.map((j) => j.factors), most);
-      if (most < 4 || fits()) break;
+      if (most < 2 || fits()) break;
     }
     if (!still) for (let i = 0; i < 4; i++) setTimeout(() => wrote === now && view === 'ladder' && sfx.scratch(0.8), i * 260);
   }
