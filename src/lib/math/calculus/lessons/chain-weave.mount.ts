@@ -2,7 +2,6 @@
 import { clamp, ease } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
 import { marginOf } from '@/lib/math/paper/paper';
-import { liftStamp } from './stamp';
 import { MACHINES, VIEW, drawWeave, quietOf, roomOf, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
 /** 方向鍵一步 */
@@ -102,7 +101,7 @@ export function mountWeave(stage: HTMLElement) {
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
-    if (test.passed) liftStamp(stage, quietOf(paper, look));
+    if (test.passed) test.stampAt(quietOf(paper, look));
     first ??= why;
     say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
   }

@@ -94,8 +94,7 @@ import Tex from '@/components/math/Tex.astro';
   .go { background: var(--mark); }
   @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
   /* 甲上蓋在天空那一角，底下的紅色和總長要看得到 */
-  :global(#stage .stage-stamp) { bottom: 58%; }
-  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 6px; bottom: auto; zoom: 0.66; } }
+  :global(#stage) { --stamp-bottom: 58%; }
   /* 右下角是大正方形，按鈕讓到紙邊旁邊 */
   .line-tools { right: auto; left: calc(var(--margin-w) + 24px); }
   @media (max-width: 860px) { .stage-tools.stage-tools { right: auto; left: 10px; } }

@@ -190,7 +190,7 @@ describe('放手讓他走', () => {
     expect($('.stage-stamp')).not.toBeNull();
     work().drop(2.4, -3.6, 0.03);
     await run(0.5);
-    expect($('.stage-stamp')).toBeNull();
+    expect($('.stage-stamp:not(.away)')).toBeNull();
   });
 
   it('第三題：每走一次紅筆都重說，步子太大不會再叫人拉大', async () => {

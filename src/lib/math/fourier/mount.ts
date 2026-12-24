@@ -215,19 +215,12 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
 
   function leave(): void {
     forget();
-    unstamp();
+    // 甲上是蓋在那一張上的，那張走了就跟著淡掉
+    test.lift();
     if (sheet && sheet.show.phase !== 'wait') leaving = { lines: sheet.show.trace.ink(), alpha: 0.8 };
     sheet = null;
     grip.show(false);
     unpick();
-  }
-
-  /** 甲上是蓋在那一張上的，那張走了就跟著淡掉。得分欄的小章、紅勾、紀錄都留著 */
-  function unstamp(): void {
-    for (const stamp of stage.querySelectorAll('.stage-stamp')) {
-      if (still) stamp.remove();
-      else stamp.animate({ opacity: [1, 0] }, { duration: 270, fill: 'forwards' }).onfinish = () => stamp.remove();
-    }
   }
 
   function finished(): void {
@@ -310,7 +303,7 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
       strokes = [];
     } else {
       sheet = null;
-      unstamp();
+      test.lift();
       unpick();
     }
     grip.show(false);

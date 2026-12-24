@@ -88,7 +88,7 @@ import Tex from '@/components/math/Tex.astro';
   #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline: 3px dashed var(--mark); animation: pad-breathe 1.8s ease-in-out infinite; }
   @keyframes pad-breathe { 50% { outline-color: color-mix(in srgb, var(--mark) 35%, transparent); } }
   /* 蓋在鐘的右邊，不要壓到旁邊的數字，也要高過「再往下挖」：那正是下一步要按的 */
-  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 124px) !important; bottom: 128px; }
+  :global(#stage) { --stamp-right: calc(var(--margin-w) + 124px); --stamp-bottom: 128px; }
   #dig { position: absolute; z-index: 3; left: 50%; translate: calc(-50% - var(--margin-w) / 2) 0; bottom: 74px; background: var(--mark); }
 
   :global(#coin) { --stage-h: clamp(460px, 72svh, 760px); }
@@ -106,7 +106,7 @@ import Tex from '@/components/math/Tex.astro';
     #pad span { font-size: 17px; }
     #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline-width: 2px; }
     #dig { translate: -50% 0; bottom: 66px; }
-    :global(#stage .stage-stamp) { right: 58px !important; bottom: 120px; }
+    :global(#stage) { --stamp-right: 58px; --stamp-bottom: 120px; }
     :global(#stage .mute) { left: 0; }
     .stage-tools { left: 6px !important; right: 6px !important; flex-wrap: nowrap; justify-content: center; gap: 6px; }
     .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }

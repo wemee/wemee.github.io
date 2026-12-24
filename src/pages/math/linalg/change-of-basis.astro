@@ -77,7 +77,7 @@ const WHY = '為\u2060什\u2060麼';
 
 <style is:global>
   #stage .stage-tools { right: calc(var(--margin-w) + 18px); left: auto; }
-  #stage .stage-stamp { bottom: 12%; }
+  #stage { --stamp-bottom: 12%; }
   .stage-tools .math-btn[hidden], .writer[hidden] { display: none; }
   .quiz .start { margin: 10px 0 4px; }
   .head .ask { text-wrap: balance; }
@@ -99,7 +99,7 @@ const WHY = '為\u2060什\u2060麼';
     #stage .mute { left: 4px; right: auto; top: auto; bottom: 4px; }
     .sheet .score canvas { margin: -13px; } /* 骨架的小章在手機會把整頁撐寬 5px */
     /* 章蓋在空白的地方，不要壓到那排 0 */
-    #stage .stage-stamp { top: 17%; bottom: auto; right: auto; left: 7%; }
+    #stage { --stamp-top: 17%; --stamp-left: 7%; }
     .writer { left: 8px; top: 8px; padding: 6px 8px 8px 12px; font-size: 26px; }
     .writer p { font-size: 16px; }
     .writer .line { gap: 2px; }

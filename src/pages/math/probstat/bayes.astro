@@ -89,13 +89,12 @@ import Tex from '@/components/math/Tex.astro';
   .crowd-tools { bottom: auto; right: 40px; }
   :global(.formula.m .formula-tex) { font-size: 16px; }
   /* 章蓋在人群上，排隊的人和百分比要一直看得到 */
-  :global(#stage .stage-stamp) { bottom: 52%; right: 9%; }
+  :global(#stage) { --stamp-right: 9%; --stamp-bottom: 52%; }
   @media (max-width: 860px) {
     .crowd-tools { right: 14px; }
-    :global(#stage .stage-stamp) { right: 47%; }
+    :global(#stage) { --stamp-right: 47%; }
     #tack-wipe span { display: none; }
   }
-  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 8px; bottom: auto; zoom: 0.66; } }
   /* 圖釘畫在紙上，按鈕只負責被按，位置由程式擺 */
   #toss { position: absolute; border: 0; border-radius: 14px; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #toss:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }

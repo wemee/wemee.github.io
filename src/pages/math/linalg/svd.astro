@@ -89,8 +89,6 @@ import Tex from '@/components/math/Tex.astro';
   /* 圖貼著左邊的時候，靜音鈕換到右邊 */
   #stage.tight .mute { left: auto; right: calc(var(--margin-w) + 6px); }
   #stage.board canvas { cursor: crosshair; }
-  /* 印章蓋在格子紙最空的那個角。大小原本寫在 style 裡 */
-  #stage .stage-stamp { left: var(--stamp-x); right: auto; top: var(--stamp-y); bottom: auto; width: var(--stamp-w) !important; height: var(--stamp-w) !important; }
   .tally { display: block; color: var(--red-text); }
   .tally:not(:empty)::before { content: '你認出來的時候：'; }
   .paper-btn { display: block; margin-top: 12px; }

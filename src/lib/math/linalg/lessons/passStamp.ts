@@ -1,10 +1,8 @@
-/** 甲上蓋在哪：兩課都只蓋在圖的空地上，手一動就收，得分欄還有一顆 */
+/** 甲上蓋在哪：兩課都只蓋在圖的空地上 */
 import type { Pt } from '../../paper/pen';
 
-/** notes.ts 的 thump() 蓋的那顆，整張小畫布的邊長。章的圓比它再小一圈 */
-export const stampSize = (stageWidth: number): number => Math.ceil(Math.min(stageWidth * 0.16, 84) * 2.4);
-
-export const unstamp = (stage: HTMLElement): void => stage.querySelectorAll('.stage-stamp').forEach((el) => el.remove());
+/** 骨架蓋的大章，整張小畫布的邊長（math.css 的 .stage-stamp）。章的圓比它再小一圈 */
+export const stampSize = (stageWidth: number): number => (stageWidth > 860 ? 202 : 120);
 
 /** 四種鐘合起來，軸心以下佔到的地方：[左右各幾個半徑, 往下幾個半徑]。鐘殼、腳、咕咕鐘的松果 */
 const BODY = [[1.26, 1.26], [0.98, 1.46], [0.54, 2.28]] as const;

@@ -42,7 +42,7 @@ afterEach(() => vi.useRealTimers());
 describe('甲上', () => {
   const round = (rx: number, ry: number): Pt[] => Array.from({ length: 91 }, (_, i) => [450 + rx * Math.cos((i / 90) * 2 * Math.PI), 300 + ry * Math.sin((i / 90) * 2 * Math.PI)]);
   const zigzag: Pt[] = Array.from({ length: 36 }, (_, i) => [200 + i * 14, i % 2 ? 180 : 420]);
-  const stamps = () => document.querySelectorAll('.stage-stamp').length;
+  const stamps = () => document.querySelectorAll('.stage-stamp:not(.away)').length;
 
   async function pass() {
     document.body.innerHTML = `<div class="score" data-stamp-for="fourier"></div>

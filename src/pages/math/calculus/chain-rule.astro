@@ -72,7 +72,7 @@ import Tex from '@/components/math/Tex.astro';
   .said { position: absolute; z-index: 1; right: 14px; top: 10px; font: 22px/1.3 var(--hand); color: var(--red-text); pointer-events: none; }
   :global(#weave:not([data-side])) .said { right: 10px; top: 56px; font-size: min(18px, 5.2vw); white-space: nowrap; }
   /* 蓋在哪由 chain-weave.mount.ts 決定 */
-  :global(#weave .stage-stamp) { width: 160px !important; height: 160px !important; }
+  :global(#weave) { --stamp-size: 160px; }
   .machine { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: space-between; height: 44px; padding-inline: 12px; font-size: 22px; white-space: nowrap; }
   :global(#weave:not([data-side])) .machine { padding-inline: 10px; font-size: 18px; }
   .machine svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.65; }
@@ -82,7 +82,7 @@ import Tex from '@/components/math/Tex.astro';
   /* 平板：算式縮一號，才不會碰到紅齒輪和紙邊 */
   @media (max-width: 960px) { .read { font-size: 44px; } }
   @media (max-width: 860px) {
-    :global(#weave .stage-stamp) { width: 112px !important; height: 112px !important; }
+    :global(#weave) { --stamp-size: 112px; }
   }
   /* 和 chain-rule.mount.ts 換成直的排法同一個寬度：上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
   @media (max-width: 699px) {

@@ -120,7 +120,7 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
   :global(#race canvas) { cursor: pointer; }
   /* 印章蓋在鯨魚肚子上，不要壓到按鈕和眼睛 */
-  :global(#stage .stage-stamp) { right: 34%; bottom: 36%; }
+  :global(#stage) { --stamp-right: 34%; --stamp-bottom: 36%; }
   /* 剪刀的柄自己就是黃的，不用再墊一個圓 */
   :global(.paper-grip.bare + .paper-blob) { display: none; }
   /* 圖一窄，鯨魚就跟著小，數字也要讓位給「1 格」那一格 */
@@ -144,7 +144,7 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   @media (max-width: 860px) {
     /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
     :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
-    :global(#stage .stage-stamp) { right: 31%; bottom: 35%; }
+    :global(#stage) { --stamp-right: 31%; --stamp-bottom: 35%; }
     .tally { top: 6px; }
     .tally p { padding-block: 1.5px; }
     .have { font-size: 16px; }

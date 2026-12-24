@@ -81,13 +81,11 @@ import Tex from '@/components/math/Tex.astro';
   :global(#stage) { background: var(--paper); }
   .stage-tools { flex-wrap: nowrap; }
   /* 右下角是鞋子的紙條，章蓋高一點，字才看得到 */
-  :global(.sheet.right .stage-stamp) { right: calc(var(--margin-w) + 24px); bottom: 116px; }
-  :global(#stage .stage-stamp.away) { animation: stamp-away 0.4s both; }
-  @keyframes stamp-away { to { opacity: 0; } }
+  :global(#stage) { --stamp-right: calc(var(--margin-w) + 24px); --stamp-bottom: 116px; }
   @media (max-width: 860px) {
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }
-    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: 8px !important; bottom: 76px !important; }
+    :global(#stage) { --stamp-size: 96px; --stamp-right: 8px; --stamp-bottom: 76px; }
   }
 </style>
 

@@ -76,20 +76,17 @@ import { COSTUMES } from '@/lib/math/dot/same';
   #stage .stage-tools .math-btn[hidden] { display: block; visibility: hidden; }
   /* 得分欄的章比框大，置中才不會只往右邊凸，把手機的頁面撐寬 */
   .head .score { place-content: center; }
-  /* 整張紙都是小吃，沒有空位蓋章：蓋一下就收走，得分欄那顆會留著 */
-  #stage .stage-stamp { right: auto; left: calc(var(--margin-w) + 4%); bottom: 17%; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both, stamp-off 0.6s 2.6s forwards; }
-  @keyframes stamp-off { to { opacity: 0; } }
+  #stage { --stamp-left: calc(var(--margin-w) + 4%); --stamp-bottom: 17%; }
   /* 手指點完 hover 會黏著，看起來像還沒按完 */
   @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true']):hover { background: var(--paper); } }
   @media (max-width: 860px) {
     #stage, #same { --stage-h: 58svh; }
-    #stage .stage-stamp { left: 5%; bottom: 20%; }
+    #stage { --stamp-left: 5%; --stamp-bottom: 20%; }
   }
   /* 又窄又矮的手機：紙再高一點，十五盤才站得開 */
   @media (max-width: 480px) { #stage, #same { --stage-h: max(58svh, 112vw); } }
   /* 手機橫拿：整個螢幕都給圖 */
   @media (max-width: 860px) and (max-height: 480px) { #stage, #same { --stage-h: 92svh; } }
-  @media (prefers-reduced-motion: reduce) { #stage .stage-stamp { animation: stamp-off 0s 3s forwards; } }
 </style>
 
 <script>

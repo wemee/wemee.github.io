@@ -67,9 +67,7 @@ export function mountGradient(stage: HTMLElement): void {
     [tag, line, showMouth, path, count, crowd] = [null, null, false, [], [], []];
     test.say('');
     // 蓋了章還要繼續玩：章讓開，不要壓在斗笠上。得分欄裡那一顆還在
-    const stamp = stage.querySelector('.stage-stamp:not(.away)');
-    stamp?.classList.add('away');
-    if (stamp) setTimeout(() => stamp.remove(), 400);
+    test.lift();
   }
 
   /* ---------------------------------------------- 鏡頭 */

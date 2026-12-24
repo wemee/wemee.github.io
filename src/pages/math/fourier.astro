@@ -85,12 +85,12 @@ import Sheet from '@/components/math/Sheet.astro';
   .stage:has(.fx-label:not([hidden])) > .fx-hint { visibility: hidden; }
   .fx-tools { position: absolute; z-index: 3; right: 64px; top: 12px; display: flex; gap: 8px; }
   /* 甲上蓋在畫的旁邊，不要蓋到那排圓和按鈕 */
-  #stage .stage-stamp { bottom: 27%; }
+  #stage { --stamp-bottom: 27%; }
   @media (max-width: 860px) {
     .sheet:has(#stage) { --stage-h: 66svh; }
     .fx-hint { bottom: 12px; font-size: 21px; }
     [data-tools] > .fx-hint { bottom: 126px; font-size: 19px; }
-    #stage .stage-stamp { bottom: 156px; }
+    #stage { --stamp-bottom: 156px; }
     .fx-label { font-size: 17px; }
     .fx-tools { left: 10px; right: 10px; top: auto; bottom: 6px; justify-content: center; }
     .fx-tools .math-btn { flex: 1; max-width: 160px; padding-inline: 4px; font-size: min(18px, 4.6vw); white-space: nowrap; }
@@ -101,6 +101,6 @@ import Sheet from '@/components/math/Sheet.astro';
     .fx-tools { left: auto; right: 56px; top: 6px; bottom: auto; flex-direction: column; }
     .fx-tools .math-btn { flex: none; padding-inline: 14px; }
     /* 右邊有按鈕、矮又窄，章縮小擠在畫和按鈕中間 */
-    #stage .stage-stamp { right: 153px; bottom: 44px; scale: 0.62; }
+    #stage { --stamp-top: auto; --stamp-right: 153px; --stamp-bottom: 44px; --stamp-size: 93px; }
   }
 </style>

@@ -156,7 +156,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
   .machines small { font: 16px/1.4 var(--printed); color: #46639a; }
   .machines :global(.note) { margin-top: 10px; }
   .machines :global(.formula) { margin: 6px 0 0; }
-  :global(#stage .stage-stamp) { bottom: 170px; }
+  :global(#stage) { --stamp-bottom: 170px; }
   :global(#stop) { cursor: pointer; }
 
   /* 手機點完 hover 會黏著，看起來像還沒按完 */
@@ -174,7 +174,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
     #why .math-btn + .math-btn { border-top-width: 1.5px; }
     :global(#stop .stage-tools) { left: 6px; right: 6px; flex-wrap: nowrap; justify-content: center; gap: 6px; }
     :global(#stop .stage-tools .math-btn) { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
-    :global(#stage .stage-stamp) { bottom: 118px; }
+    :global(#stage) { --stamp-bottom: 118px; }
   }
   @media (prefers-reduced-motion: reduce) { #why { animation: none; } }
 </style>

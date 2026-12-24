@@ -1,7 +1,7 @@
 /** 奇異值分解第一張紙的接線：拉夾子疊布、猜圖、自己的照片、自己畫 */
 import { clamp, damp, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper, type Pt } from '../../paper';
-import { stampSize, unstamp } from './passStamp';
+import { stampSize } from './passStamp';
 import { GRID, lay, stack, svd, twins, type Layers } from './svd';
 import { drawScene, hang, plan, ropeAt, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
 import brave from './svdPics/brave.webp?url';
@@ -133,9 +133,9 @@ export function mountSvd(stage: HTMLElement) {
       return sum;
     };
     const [right, low] = [[1, 1], [0, 1], [1, 0], [0, 0]].reduce((a, b) => (inked(b) < inked(a) ? b : a));
-    stage.style.setProperty('--stamp-x', `${l.art.x + right * (l.art.w - size)}px`);
-    stage.style.setProperty('--stamp-y', `${l.art.y + low * (l.art.h - size)}px`);
-    stage.style.setProperty('--stamp-w', `${size}px`);
+    stage.style.setProperty('--stamp-left', `${l.art.x + right * (l.art.w - size)}px`);
+    stage.style.setProperty('--stamp-top', `${l.art.y + low * (l.art.h - size)}px`);
+    stage.style.setProperty('--stamp-size', `${size}px`);
   }
   function grab(): number {
     const base = l.small ? 17 : 21;
@@ -163,7 +163,7 @@ export function mountSvd(stage: HTMLElement) {
     const x = paper.px(at)[0];
     const best = rope.stops.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), rope.stops[0]);
     if (!best) return;
-    unstamp(stage);
+    test.lift();
     // 夾子經過的布跟著晃
     rope.hangs.forEach((h, i) => {
       if (Math.abs(h.x + h.w / 2 - x) < h.w / 2 + 12) sway[i] = clamp((sway[i] ?? 0) + (x - pull) * -0.012, -0.5, 0.5);
@@ -185,7 +185,7 @@ export function mountSvd(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
-    unstamp(stage);
+    test.lift();
     const at = rope.stops.findIndex((s) => s.k === k);
     setK(rope.stops[clamp(at + dir * (e.shiftKey ? 5 : 1), 0, rope.stops.length - 1)].k);
     pinTo(k);
@@ -276,7 +276,7 @@ export function mountSvd(stage: HTMLElement) {
 
   function show(a: Float64Array, n: number, first: number, who: Title | null = null): void {
     ticket++;
-    unstamp(stage);
+    test.lift();
     wipe.clear();
     title = who;
     if (side === GRID && n !== GRID) sketch = source;

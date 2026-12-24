@@ -227,7 +227,7 @@ export function mountFtc(stage: HTMLElement) {
     look.mark = 0;
     look.tank = exam ? new Tank(exam.start) : warm();
     // 章是蓋在上一張紙上的
-    stage.querySelector('.stage-stamp')?.remove();
+    test.lift();
     label();
     valve.show(exam?.driver !== 'duck');
     duck.show(exam?.driver !== 'valve');

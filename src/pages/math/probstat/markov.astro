@@ -113,14 +113,14 @@ import Challenge from '@/components/math/Challenge.astro';
   /* 只閃底色，按鈕本身不動，才按得準 */
   @keyframes ready { 50% { background: var(--paper); } }
   /* 右下角要寫答案，章蓋到右上 */
-  :global(#stage .stage-stamp) { bottom: auto; top: 76px; }
+  :global(#stage) { --stamp-top: 76px; }
 
   @media (max-width: 860px) {
     :global(#stage) { --stage-h: 62svh !important; }
     #pad { inset: 0 0 128px 0; }
     .stage-tools { left: 6px !important; right: 6px !important; bottom: 8px; flex-wrap: nowrap; justify-content: center; gap: 6px; }
     .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
-    :global(#stage .stage-stamp) { right: 4px; top: 44px; width: 92px !important; height: auto !important; }
+    :global(#stage) { --stamp-right: 4px; --stamp-top: 44px; --stamp-size: 92px; }
   }
   /* 手機橫拿：紙比螢幕高，用捲的 */
   @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 460px !important; } }

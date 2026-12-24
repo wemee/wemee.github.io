@@ -1,7 +1,6 @@
 /** 第 2 課的主圖：上面亂畫，下面十排一起變。算在 lln-clt.ts，畫在 lln-cltArt.ts */
 import { createRng, debug, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { Plot, createPaper, pin, quiz, reveal, sfx } from '@/lib/math/paper';
-import { liftStamp } from './liftStamp';
 import { UGLY, WIDE, average, blank, borrowed, facts, needs, percent, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
 import { drawHills, drawThread, layRows, type Lay, type Scene, type Thread } from './lln-cltArt';
 
@@ -159,7 +158,7 @@ export function mountHills(): void {
   function begin(): void {
     paper.touch();
     pin(null);
-    liftStamp(paper.el);
+    test.lift();
     acts++;
     drawing = false;
   }

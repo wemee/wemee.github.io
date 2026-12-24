@@ -113,8 +113,14 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 [data-stage]:not([data-touched]) .paper-grip:not([data-near]) + .paper-blob { animation: grip-breathe 1.8s ease-in-out infinite; }
 @keyframes grip-breathe { 50% { scale: 1.4; } }
 
-.stage-stamp { position: absolute; z-index: 4; right: 5%; bottom: 7%; pointer-events: none; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both; }
-.sheet.right .stage-stamp { right: calc(var(--margin-w) + 4%); }
+/* 甲上的大章。預設在右下角，壓到東西的課在那張圖上寫 --stamp-top／right／bottom／left／size 換位置
+   （寫了 top 就不管 bottom，寫了 left 就不管 right）：#stage { --stamp-bottom: 28%; } */
+.stage-stamp { position: absolute; z-index: 4; top: var(--stamp-top, auto); right: var(--stamp-right, 5%); bottom: var(--stamp-bottom, 7%); left: var(--stamp-left, auto); width: var(--stamp-size, 202px); max-width: none; height: auto; pointer-events: none; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both; }
+.sheet.right .stage-stamp { right: var(--stamp-right, calc(var(--margin-w) + 4%)); }
+.stage-stamp.away { animation: stamp-away 0.26s both; }
+@keyframes stamp-away { to { opacity: 0; } }
+/* 矮的紙（手機橫拿）：蓋小一點、靠上，才不會被切頂 */
+@media (max-height: 560px) { .stage-stamp { top: var(--stamp-top, 8px); width: var(--stamp-size, 133px); } }
 @keyframes stamp-down {
   0% { transform: scale(2.3) rotate(9deg); opacity: 0; }
   45% { transform: scale(0.95); opacity: 1; }
@@ -231,7 +237,8 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); c
   .sheet > .head .score, .sheet:not(.below) > .head .score, .sheet.right > .head .score { position: absolute; top: 10px; left: auto; right: var(--shell-pad); width: 54px; height: 54px; }
   .mute { top: 4px; right: 4px; }
   .stage-tools, .sheet.right .stage-tools { left: auto; right: 10px; bottom: 10px; }
-  .sheet.right .stage-stamp { right: 5%; }
+  /* 手機小一號，而且讓開底下那排按鈕 */
+  .stage-stamp, .sheet.right .stage-stamp { right: var(--stamp-right, 5%); bottom: var(--stamp-bottom, 66px); width: var(--stamp-size, 120px); }
   .turn { display: block; }
   .turn a { min-height: 120px; }
   .turn a + a { border-left: 0; border-top: 1px solid var(--rule); }

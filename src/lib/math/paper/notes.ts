@@ -3,6 +3,7 @@
  */
 import { reducedMotion } from '@/lib/kit';
 import { scratch, stampThud, tick } from './sounds';
+import type { Pt } from './pen';
 import { award, clearStampCache, drawStamp, hasStamp, stamps } from './stamps';
 
 /* ------------------------------------------------ 筆記 */
@@ -43,7 +44,19 @@ export interface Quiz {
   pass(): void;
   /** 再玩一次：擦掉紅勾、紅筆的話與印章（記錄不會消失） */
   reset(): void;
+  /**
+   * 剛蓋上去的大章移到這裡（中心，圖上的 px），地方小就用 scale 蓋小一點。
+   * 哪裡空著要看當下的畫面才用這個；固定的位置在頁面寫 --stamp-bottom 這幾個 CSS 變數就好
+   */
+  stampAt(at: Pt, scale?: number): void;
+  /** 只收圖上的大章，紅勾、得分欄、紀錄都留著。換題、重來時叫；不叫，手再碰到圖、或過幾秒它也會自己讓開 */
+  lift(): void;
 }
+
+/** 大章在圖上留多久（ms）。過關的人會接著玩，章不能一直壓著數字和抓點 */
+export const STAY = 2600;
+/** 手馬上又碰到圖，也至少讓人看清楚這麼久 */
+const SEEN = 700;
 
 /** 頁面上那一塊 <Challenge>。一頁只有一題 */
 export function quiz(): Quiz {
@@ -53,6 +66,8 @@ export function quiz(): Quiz {
   const goals = [...el.querySelectorAll<HTMLElement>('[data-goal]')];
   const note = el.querySelector<HTMLElement>('.quiz-say')!;
   let passed = false;
+  // 章蓋在題目那張紙的圖上，不是第一張
+  const stage = (el.closest('[data-sheet]') ?? document).querySelector<HTMLElement>('[data-stage]') ?? document.querySelector<HTMLElement>('[data-stage]');
 
   const api: Quiz = {
     get passed() {
@@ -81,7 +96,7 @@ export function quiz(): Quiz {
       award(id);
       el.classList.add('passed');
       api.say('');
-      thump(id);
+      thump(id, stage);
     },
     reset() {
       passed = false;
@@ -90,19 +105,50 @@ export function quiz(): Quiz {
       goals.forEach((g, i) => api.check(i, false));
       document.querySelectorAll('.stage-stamp').forEach((s) => s.remove());
     },
+    stampAt([x, y], scale = 1) {
+      const stamp = stage?.querySelector<HTMLElement>('.stage-stamp:not(.away)');
+      if (stamp) Object.assign(stamp.style, { left: `${x}px`, top: `${y}px`, right: 'auto', bottom: 'auto', translate: '-50% -50%', scale: `${scale}` });
+    },
+    lift,
   };
   return api;
 }
 
+let leave = 0;
+let hands: AbortController | undefined;
+
+function lift(): void {
+  clearTimeout(leave);
+  hands?.abort();
+  for (const stamp of document.querySelectorAll<HTMLElement>('.stage-stamp:not(.away)')) {
+    // 淡掉的那一下寫在 math.css
+    stamp.classList.add('away');
+    if (reducedMotion()) stamp.remove();
+    else setTimeout(() => stamp.remove(), 260);
+  }
+}
+
 /** 章蓋在圖上（眼睛在那裡），得分欄也留一顆小的 */
-function thump(id: string): void {
-  const stage = document.querySelector<HTMLElement>('[data-stage]');
+function thump(id: string, stage: HTMLElement | null): void {
   if (stage) {
-    const canvas = stampCanvas(id, Math.min(stage.clientWidth * 0.16, 84));
+    const canvas = stampCanvas(id, 84);
+    // 多大、蓋在哪都由 math.css 的 .stage-stamp 決定
+    canvas.removeAttribute('style');
     canvas.classList.add('stage-stamp');
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', '老師蓋了甲上');
     stage.append(canvas);
+    clearTimeout(leave);
+    hands?.abort();
+    hands = new AbortController();
+    leave = window.setTimeout(lift, STAY);
+    const born = performance.now();
+    for (const type of ['pointerdown', 'keydown'] as const) stage.addEventListener(type, (e) => {
+      // 方向鍵按著不放，還是剛剛那一下
+      if ('repeat' in e && e.repeat) return;
+      clearTimeout(leave);
+      leave = window.setTimeout(lift, Math.max(SEEN - (performance.now() - born), 0));
+    }, { capture: true, signal: hands.signal });
   }
   if (reducedMotion()) {
     stampThud();

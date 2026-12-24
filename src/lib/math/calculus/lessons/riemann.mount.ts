@@ -481,7 +481,7 @@ export function mountWhale(stage: HTMLElement) {
     s.cuts = [];
     past = [];
     // 章是蓋在上一張紙上的
-    stage.querySelector('.stage-stamp')?.remove();
+    test.lift();
     sfx.flip();
     lay();
     tell(`一整張。只准用 ${FEW} 張，也就是 ${FEW - 1} 刀`);
