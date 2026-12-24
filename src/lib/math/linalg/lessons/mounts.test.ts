@@ -67,6 +67,7 @@ describe('矩陣組合：整頁接得起來', () => {
     await press('「壓」');
     await press('「轉」');
     expect(say()).toContain('脖子短了');
+    expect(w.state.said).toBe('脖子短了');
     document.querySelector<HTMLElement>('[data-do="fresh"]')!.click();
     await press('「轉」');
     await press('「壓」');
@@ -82,5 +83,26 @@ describe('矩陣組合：整頁接得起來', () => {
     expect(w.state.said).toContain('一模一樣');
     expect(done()).toEqual([true, true, true]);
     expect(hasStamp('linalg-composition')).toBe(true);
+  });
+  it('黏完再蓋別的，「一顆抵兩顆」就擦掉；出題的時候黏好的章收起來', async () => {
+    document.body.innerHTML = `<div data-sheet><div id="stage" data-stage></div></div>${buttons('glue', 'fresh', 'start')}${quizHtml('linalg-composition')}`;
+    const { mountComposition } = await import('./compositionMount');
+    const w = mountComposition(document.querySelector<HTMLElement>('#stage')!);
+    const find = (name: string) => [...document.querySelectorAll<HTMLElement>('.stamp-hands button')].find((el) => !el.hidden && el.getAttribute('aria-label')!.startsWith(`印章${name}`));
+    const press = async (name: string) => {
+      find(name)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await flush();
+    };
+    await press('「轉」');
+    await press('「壓」');
+    document.querySelector<HTMLElement>('[data-do="glue"]')!.click();
+    await flush();
+    expect(w.state).toMatchObject({ seq: ['壓轉'], said: '一顆抵兩顆' });
+    await press('「翻」');
+    expect(w.state).toMatchObject({ seq: ['壓轉', '翻'], said: '' });
+    expect(find('「壓轉」')).toBeTruthy();
+    document.querySelector<HTMLElement>('[data-do="start"]')!.click();
+    expect(find('「壓轉」')).toBeUndefined();
+    expect(find('「轉」')).toBeTruthy();
   });
 });

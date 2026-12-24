@@ -64,14 +64,19 @@ import Tex from '@/components/math/Tex.astro';
   #stage .stage-tools { flex-direction: column; align-items: flex-start; }
   /* 右下角有按鈕和紅字，甲上改蓋在長頸鹿旁邊 */
   #stage .stage-stamp { top: 25%; bottom: auto; }
+  /* 手機和矮的視窗：章在右邊站一排（stampLayout.ts），「黏成一顆」接在上面那排印的後面，「換一隻」在左下角 */
+  #stage.side .stage-tools { position: static; }
+  #stage.side .math-btn { position: absolute; z-index: 3; padding-inline: 11px; font-size: 17px; }
+  #stage.side [data-do='glue'] { top: 5px; right: calc(var(--covered, 0px) + 6px); }
+  #stage.side [data-do='fresh'] { bottom: 5px; left: 8px; }
+  #stage.side .stage-stamp { top: auto; bottom: 54px; right: calc(var(--covered, 0px) + 78px); }
   /* 整張矩陣是一項的時候，黃線要畫在矩陣下面，不是從中間穿過去 */
   .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   @media (max-width: 860px) {
-    #stage .stage-tools { align-items: flex-end; right: 6px; bottom: 8px; }
-    #stage .stage-stamp { top: 38%; right: 2%; }
-    #stage .stage-tools .math-btn { padding-inline: 11px; font-size: 17px; }
+    /* 出題之後這句已經看過了，位子讓給三題和老師的話 */
+    .quiz-q:has(.start[hidden]) { display: none; }
   }
 </style>
 

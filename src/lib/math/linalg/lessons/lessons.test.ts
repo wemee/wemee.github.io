@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
 import type { Pt } from '../../paper/pen';
-import { BASIC, compare, FLIP, glue, hint, neck, PRESS, swappedForFree, TASKS, total, TURN, type Op } from './composition';
+import { BASIC, compare, count, FLIP, glue, hint, neck, PRESS, spell, swappedForFree, TASKS, total, TURN, worth, type Op } from './composition';
+import { along, arrange, beside, overlap, type Box } from './labels';
 import { act3, camera, push, type Pt3 } from './lift';
 import { act, after, det, gap, I, same, undo, type Mat } from './mat';
+import { sealWidth } from './stampDraw';
+import { layout, sealRow, SIDE } from './stampLayout';
 import { judge, MIRROR, moodOf, READ, settle } from './transform';
 
 const r = createRng(11);
@@ -128,6 +131,18 @@ describe('組合：印章', () => {
     }
     expect(glue([TURN, PRESS]).name).toBe('壓轉');
   });
+  it('一直黏下去，刻的字也不會超過三個，裡面有哪幾顆還是查得到', () => {
+    const three = glue([TURN, PRESS, FLIP]);
+    expect([three.name, three.short, worth(three)]).toEqual(['翻壓轉', '黏3', '一顆抵三顆']);
+    let op = glue([glue([glue([TURN, PRESS]), FLIP, TURN]), PRESS]);
+    expect([op.name, spell(op), worth(op)]).toEqual(['黏5', '壓轉翻壓轉', '一顆抵五顆']);
+    for (let n = 0; n < 5; n++) {
+      op = glue([op, op, op, op]);
+      expect(op.name.length).toBeLessThanOrEqual(3);
+    }
+    expect(count(op)).toBe(5 * 4 ** 5);
+    expect(op.name).toBe('黏爆');
+  });
   it('兩顆不同的章裡，只有「壓」和「翻」可以對調', () => {
     const free = [[TURN, PRESS], [TURN, FLIP], [PRESS, FLIP]].filter(([a, b]) => swappedForFree([a, b], [b, a]));
     expect(free).toEqual([[PRESS, FLIP]]);
@@ -139,7 +154,69 @@ describe('組合：印章', () => {
       const all = orders(task.ops);
       const right = all.filter((seq) => same(total(seq), task.goal));
       expect(right).toHaveLength(1);
-      for (const seq of all) expect(hint(task, total(seq)) === '').toBe(seq === right[0]);
+      for (const seq of all) expect(hint(task, total(seq)) === null).toBe(seq === right[0]);
+    }
+  });
+});
+
+describe('組合：版面', () => {
+  const PHONES = [[390, 473], [390, 372], [360, 347], [430, 520], [320, 318]] as const;
+  const big = glue([TURN, PRESS, FLIP]);
+
+  it('手機上長頸鹿至少佔圖寬的一半，躺下來也不會碰到章', () => {
+    for (const [w, h] of PHONES) {
+      const L = layout(w, h);
+      expect(L.side).toBe(true);
+      const unit = Math.min((w - L.pad.left - L.pad.right) / 3.6, (h - L.pad.top - L.pad.bottom) / 3.56);
+      expect((unit * 3.4) / w).toBeGreaterThan(0.5);
+      expect(L.cx + unit * 1.8).toBeLessThanOrEqual(w - SIDE.shelf + 0.5);
+    }
+    // 桌機一般視窗章在下面，矮的才換到旁邊
+    expect(layout(1280, 748, 371).side).toBe(false);
+    expect(layout(1280, 560, 371).side).toBe(true);
+  });
+  it('架上四顆章都在紙裡，彼此不疊', () => {
+    for (const [w, h] of PHONES) {
+      const L = layout(w, h);
+      const ys = [0, 1, 2, 3].map((n) => L.slot(n, 4)[1]);
+      expect(ys[0] - 100 * L.scale).toBeGreaterThan(48);
+      expect(ys[3]).toBeLessThan(h);
+      ys.slice(1).forEach((y, n) => expect(y - ys[n]).toBeGreaterThanOrEqual(100 * L.scale));
+    }
+  });
+  it('上面那排印怎麼蓋都碰不到靜音鈕和「黏成一顆」，字也看得到', () => {
+    for (const [w, h] of PHONES)
+      for (const ops of [[TURN], [PRESS, TURN], [big, FLIP, TURN, PRESS], [big, big, big, big]]) {
+        const L = layout(w, h);
+        const row = sealRow(L, ops);
+        const last = ops.length - 1;
+        expect(row.xs[last] - sealWidth(row.names[last], row.size) / 2).toBeGreaterThanOrEqual(56);
+        expect(row.icon + row.size / 2).toBeLessThanOrEqual(w - 100);
+        if (w >= 360) expect(row.size).toBeGreaterThan(22);
+      }
+  });
+});
+
+describe('變換：步數寫在哪裡', () => {
+  const paper: Box = { x: 195, y: 236, w: 378, h: 460 };
+  const spots = (a: Pt, b: Pt, w: number) => [0.5, 0.3, 0.7].flatMap((t) => ([-1, 1] as const).map((s) => beside(a, b, t, s, w, 21, 8)));
+  const inside = (b: Box) => Math.abs(b.x - paper.x) <= (paper.w - b.w) / 2 + 1e-9 && Math.abs(b.y - paper.y) <= (paper.h - b.h) / 2 + 1e-9;
+
+  it('線在紙的右緣：字換到左邊，不裁字也不壓線', () => {
+    const [a, b]: Pt[] = [[342, 236], [342, 292]];
+    const [box] = arrange([{ w: 67, h: 21, spots: spots(a, b, 67) }], along(a, b), paper);
+    expect(box.x).toBeLessThan(342);
+    expect(inside(box)).toBe(true);
+    along(a, b).forEach((dot) => expect(overlap(box, dot)).toBe(0));
+  });
+  it('隨便一條線：字都在紙裡，離線至少有空隙', () => {
+    for (let n = 0; n < 200; n++) {
+      const a: Pt = [r.range(120, 270), r.range(120, 350)];
+      const t = r.range(0, 6.28);
+      const b: Pt = [a[0] + Math.cos(t) * 90, a[1] + Math.sin(t) * 90];
+      const [box] = arrange([{ w: 67, h: 21, spots: spots(a, b, 67) }], along(a, b), paper);
+      expect(inside(box)).toBe(true);
+      expect(along(a, b).reduce((s, dot) => s + overlap(box, dot), 0)).toBe(0);
     }
   });
 });

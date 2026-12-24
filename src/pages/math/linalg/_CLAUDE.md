@@ -33,9 +33,12 @@ Live at https://wemee.github.io/math/linalg/
 - 矩陣變換第一幕（一張釘住的紙）：`transform.ts` 吸格子與三題的判斷、`transformDraw.ts` 畫、`transformMount.ts` 接線。
 - 矩陣變換第二幕（平移是高度 1 的那張紙被推歪）：`lift.ts` 的 3×3 與相機、`liftDraw.ts`、`liftMount.ts`。頁面最後的 4×4 只有公式和文字，沒有另外的圖。
 - 矩陣組合（印章）：`composition.ts` 三顆印章、黏起來、三題；`giraffe.ts`、`stampDraw.ts` 畫；`compositionMount.ts` 接線。
+- 組合的版面在 `stampLayout.ts`（純計算）：紙又寬又高時章排在下面；手機、或圖矮於 600px 時章在右邊站一排，長頸鹿才佔得到半個圖寬。CSS 用 `#stage.side` 跟著換按鈕的位置，兩邊要一起改。黏超過三顆只刻「黏 n」，全名用 `spell()`。
+- 變換的步數標籤用 `labels.ts` 挑位置：給候選點和要閃的東西，不壓線、不出紙。圖上要新增會撞到的東西，加進 `drawDesk` 給 `drawWalk` 的清單。
+- `coach.ts` 的 `showQuiz()`：手機出題、老師講評時，把「換你」捲到圖的正下方。
 - `lessons.test.ts` 算數值，`mounts.test.ts` 在 jsdom 裡真的按印章、推箭頭。
 
-兩個會踩到的地方：紙是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以 `drawDesk`／`drawLift` 自己再畫一次；章的陣列一律先蓋的在前面，畫面上那排印和算式一樣是先蓋的在最右邊、貼著長頸鹿，要反過來的只有 `strip()` 和 `glue()` 的名字。
+兩個會踩到的地方：紙是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以 `drawDesk`／`drawLift` 自己再畫一次；章的陣列一律先蓋的在前面，畫面上那排印和算式一樣是先蓋的在最右邊、貼著長頸鹿，要反過來的只有 `sealRow()` 和 `spell()` 的名字。
 
 ## File map
 

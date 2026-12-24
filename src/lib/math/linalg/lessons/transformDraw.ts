@@ -4,6 +4,7 @@ import { HAND, PENS, YELLOW, type PenName, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
 import { clamp } from '@/lib/kit/juice';
 import { act, det, type Mat } from './mat';
+import { along, arrange, beside, inkWidth, type Box } from './labels';
 import { smooth } from './strokes';
 import { HALF, MIRROR, READ } from './transform';
 
@@ -211,6 +212,8 @@ export interface DeskState {
   rough?: boolean;
   /** 兩個抓點的黃底多大（px） */
   grab: readonly [number, number];
+  /** 疊在圖上的按鈕佔了哪幾塊（px），字要讓開 */
+  taken?: readonly Box[];
 }
 
 /** 抓點的黃底。平常由 paper.ts 墊在畫布底下，這裡的紙不透明會蓋掉，所以自己畫。held 是手在上面，t 給還沒人碰時的呼吸 */
@@ -227,9 +230,31 @@ export function drawDesk(p: Plot, s: DeskState): void {
   const cell: Pt[] = [[0, 0], m[0], [m[0][0] + m[1][0], m[0][1] + m[1][1]], m[1]];
   if (p.lit === 'det') p.poly(cell, { fill: '#ffc61a', alpha: 1.7, stroke: false });
 
+  // 第二題不給看數字，不然只是在對數字
+  const hide = step === 1;
+  const round = (v: number) => Number(v.toFixed(s.rough ? 1 : 2));
+  const cells = m.map((v) => v.map(round)) as unknown as Mat;
+
   // 第二題要數格子，紙歪掉之後就靠桌面的軸
   if (step === 1) p.axes({ numbers: 1 });
-  if (s.walk) drawWalk(p, m, s.walk, small);
+  const size = small ? 21 : 31;
+  const [bw, bh] = matrixSize(2, 2, size);
+  const corner: Box = { x: s.left + (small ? 12 : 34) + bw / 2, y: p.h - (small ? 12 : 28) - bh / 2, w: bw + 12, h: bh + 12 };
+  const tips = hide ? [] : cells.map((v, n) => {
+    const other = m[1 - n];
+    // 平常寫在箭頭的前方；路剛好從那裡過，就讓到旁邊去
+    const w = s.walk?.v;
+    const busy = w && (n ? Math.abs(w[0]) < 0.4 && w[1] > 0.9 : w[0] > 0.9);
+    const away = busy ? -(Math.sign(w[1 - n]) || 1) : 0;
+    return tipBox(p, m[n], v, away ? [other[0] * away, other[1] * away] : m[n], other, small ? 17 : 23, s.left);
+  });
+  if (s.walk) {
+    const blobs = m.map((v, n): Box => {
+      const [x, y] = p.px(v);
+      return { x, y, w: s.grab[n] * 2, h: s.grab[n] * 2 };
+    });
+    drawWalk(p, m, s.walk, small, [...tips, ...blobs, corner, ...(s.taken ?? [])], s.left);
+  }
   const width = small ? 4.5 : 6;
   const head = small ? 17 : 22;
   m.forEach((v, n) => p.dot(v, { color: YELLOW, r: s.grab[n], seed: 2 + n }));
@@ -237,25 +262,9 @@ export function drawDesk(p: Plot, s: DeskState): void {
   p.arrow([0, 0], m[1], { pen: 'red', width, head, part: 'j' });
   drawPin(p, [0, 0], small ? 7 : 9);
 
-  // 第二題不給看數字，不然只是在對數字
-  const hide = step === 1;
-  const round = (v: number) => Number(v.toFixed(s.rough ? 1 : 2));
-  const cells = m.map((v) => v.map(round)) as unknown as Mat;
-  if (!hide)
-    cells.forEach((v, n) => {
-      const other = m[1 - n];
-      // 平常寫在箭頭的前方；路剛好從那裡過，就讓到旁邊去
-      const w = s.walk?.v;
-      const busy = w && (n ? Math.abs(w[0]) < 0.4 && w[1] > 0.9 : w[0] > 0.9);
-      const away = busy ? -(Math.sign(w[1 - n]) || 1) : 0;
-      const toward: Pt = away ? [other[0] * away, other[1] * away] : m[n];
-      tipLabel(p, m[n], v, toward, other, n ? 'red' : 'green', n ? 'j' : 'i', small ? 17 : 23, s.left);
-    });
-  const size = small ? 21 : 31;
-  const [bw, bh] = matrixSize(2, 2, size);
-  const x = s.left + (small ? 12 : 34) + bw / 2;
-  const y = p.h - (small ? 12 : 28) - bh / 2;
-  blank(p, [x, y], bw + 12, bh + 12);
+  tips.forEach((box, n) => drawTip(p, box, cells[n], n ? 'red' : 'green', n ? 'j' : 'i', small ? 17 : 23));
+  const { x, y } = corner;
+  blank(p, [x, y], corner.w, corner.h);
   const [i, j] = hide ? READ : cells;
   drawMatrix(p, [{ cells: i, pen: 'green', part: 'i' }, { cells: j, pen: 'red', part: 'j' }], [x, y], size);
   if (hide) p.text('做出這張', p.inv([x - bw / 2, y - bh / 2 - (small ? 16 : 22)]), { pen: 'red', size: small ? 18 : 22 });
@@ -272,8 +281,8 @@ export function blank(p: Plot, [x, y]: Pt, w: number, h: number): void {
   g.restore();
 }
 
-/** 箭頭尖端的外側長出兩個數字 */
-function tipLabel(p: Plot, at: Pt, cells: Pt, toward: Pt, other: Pt, pen: 'green' | 'red', part: string, size: number, left: number): void {
+/** 箭頭尖端的外側長出兩個數字：放在哪裡 */
+function tipBox(p: Plot, at: Pt, cells: Pt, toward: Pt, other: Pt, size: number, left: number): Box {
   const [x, y] = p.px(at);
   const len = Math.hypot(...toward);
   // 箭頭太短沒有方向，就往另一枝的反方向讓開
@@ -281,15 +290,16 @@ function tipLabel(p: Plot, at: Pt, cells: Pt, toward: Pt, other: Pt, pen: 'green
   const w = size * (0.9 + 0.5 * Math.max(...cells.map((v) => num(v).length)));
   const h = size * 2.35;
   const far = (Math.abs(dir[0]) * w + Math.abs(dir[1]) * h) / 2 + size * 0.75;
-  const cx = clamp(x + dir[0] * far, left + w / 2 + 6, p.w - w / 2 - 6);
-  const cy = clamp(y + dir[1] * far, h / 2 + 6, p.h - h / 2 - 6);
-  blank(p, [cx, cy], w + 4, h + 4);
-  column(p, cells, [cx, cy], w - 6, { pen, size, part });
-  brackets(p, [cx, cy], w, h, { pen });
+  return { w, h, x: clamp(x + dir[0] * far, left + w / 2 + 6, p.w - w / 2 - 6), y: clamp(y + dir[1] * far, h / 2 + 6, p.h - h / 2 - 6) };
+}
+function drawTip(p: Plot, { x, y, w, h }: Box, cells: Pt, pen: 'green' | 'red', part: string, size: number): void {
+  blank(p, [x, y], w + 4, h + 4);
+  column(p, cells, [x, y], w - 6, { pen, size, part });
+  brackets(p, [x, y], w, h, { pen });
 }
 
 /** x 步綠的，再 y 步紅的 */
-function drawWalk(p: Plot, m: Mat, { v, k }: Walk, small: boolean): void {
+function drawWalk(p: Plot, m: Mat, { v, k }: Walk, small: boolean, avoid: readonly Box[], left: number): void {
   const steps = Math.abs(v[0]) + Math.abs(v[1]) || 1;
   const go = k * steps;
   const a = Math.sign(v[0]) * Math.min(Math.abs(v[0]), go);
@@ -308,15 +318,29 @@ function drawWalk(p: Plot, m: Mat, { v, k }: Walk, small: boolean): void {
   p.dot(at, { pen: 'ink', r: small ? 6 : 8, part: 'v' });
   if (k < 1) return;
   const size = small ? 18 : 23;
-  const note = (count: number, q: Pt, unit: Pt, turn: number, pen: 'green' | 'red') => {
-    if (Math.abs(count) < 0.05) return;
-    // 寫在路的旁邊，不壓在路上
-    const [ux, uy] = [unit[0] * p.ux, -unit[1] * p.uy];
-    const l = Math.hypot(ux, uy) || 1;
-    p.text(`${num(count, 1)} 步`, q, { pen, size, align: 'center', dx: (-uy / l) * size * 1.6 * turn, dy: (ux / l) * size * 1.15 * turn });
-  };
-  // 綠的寫在轉角的內側（外側留給箭頭的數字），紅的寫在外側
+  const h = size * 1.15;
+  const gap = small ? 8 : 10;
+  // 綠的先試轉角的內側（外側留給箭頭的數字），紅的先試外側；壓到東西或出紙才換邊、換位置
   const side = Math.sign(m[0][0] * m[1][1] - m[0][1] * m[1][0]) || 1;
-  note(v[0], act(m, [v[0] / 2, 0]), m[0], -side * Math.sign(v[1] || 1), 'green');
-  note(v[1], act(m, [v[0], v[1] / 2]), m[1], side * Math.sign(v[0] || 1), 'red');
+  const [o, c, e] = [p.px([0, 0]), p.px(corner), p.px(at)];
+  const legs = [
+    { n: v[0], from: o, to: c, side: -side * Math.sign(v[0] || 1) * Math.sign(v[1] || 1), pen: 'green' as const },
+    { n: v[1], from: c, to: e, side: side * Math.sign(v[0] || 1) * Math.sign(v[1] || 1), pen: 'red' as const },
+  ].filter((s) => Math.abs(s.n) >= 0.05).map((s) => ({ ...s, text: `${num(s.n, 1)} 步` }));
+  const boxes = arrange(
+    legs.map(({ text, from, to, side }) => {
+      const w = inkWidth(text, size);
+      // 只走一點點的路比字還短，壓到箭頭的時候再順著路往外挪
+      const [dx, dy] = [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
+      const slide = (0.6 * (dx * w + dy * h)) / (dx * dx + dy * dy || 1);
+      return { w, h, spots: [0.5, 0.3, 0.7, 0.5 + slide, 0.5 - slide].flatMap((t) => [1, -1].map((s) => beside(from, to, t, (side * s) as 1 | -1, w, h, gap))) };
+    }),
+    [...avoid, ...along(o, c), ...along(c, e), ...m.flatMap((v) => along(o, p.px(v))), { x: e[0], y: e[1], w: 22, h: 22 }],
+    { x: (left + p.w) / 2, y: p.h / 2, w: p.w - left - 12, h: p.h - 12 },
+  );
+  legs.forEach(({ text, pen }, n) => {
+    const { x, y, w } = boxes[n];
+    blank(p, [x, y], w + 4, h);
+    p.text(text, p.inv([x, y]), { pen, size, align: 'center' });
+  });
 }

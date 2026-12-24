@@ -44,9 +44,9 @@ import Challenge from '@/components/math/Challenge.astro';
 
   <Sheet slot="more" id="act2" margin="right" title="那平移呢？">
     <Note>原點被圖釘釘著，剛才那兩枝箭頭再怎麼拉，紙也搬不進紅框。所以要作弊：把塗鴉抬高一層，下面墊一疊紙，從最上面推。</Note>
-    <Note id="push" hint="抓住藍箭頭，把最上面那張推進紅框">整疊紙是被推歪的，圖釘那張一動也沒動。推歪，矩陣很拿手。</Note>
-    <Note id="above" hint="把左下角的眼睛拖到正上方">從正上方看，塗鴉沒有歪，只是搬家了。多一維來推歪，少一維去看，就是平移。</Note>
-    <Note id="home" hint="停在紅框裡">規則一個字都沒改：<b data-part="t">第三欄</b>還是一枝箭頭的落點，只是這枝站在第三維。</Note>
+    <Note id="push" hint="抓住藍箭頭推，讓地上的影子蓋住紅框">整疊紙是被推歪的，圖釘那張一動也沒動。推歪，矩陣很拿手。</Note>
+    <Note id="above" hint="把左下角的眼睛拖到正上方">從正上方看，紙剛好蓋住自己的影子：塗鴉沒有歪，只是搬家了。多一維來推歪，少一維去看，就是平移。</Note>
+    <Note id="home" hint="影子停在紅框裡">規則一個字都沒改：<b data-part="t">第三欄</b>還是一枝箭頭的落點，只是這枝站在第三維。</Note>
     <Formula
       size="m"
       tex={String.raw`\begin{bmatrix}x'\\y'\\1\end{bmatrix}=\begin{bmatrix}\p{i}{a}&\p{j}{b}&\p{t}{t_x}\\\p{i}{c}&\p{j}{d}&\p{t}{t_y}\\\p{i}{0}&\p{j}{0}&\p{t}{1}\end{bmatrix}\begin{bmatrix}x\\y\\1\end{bmatrix}`}

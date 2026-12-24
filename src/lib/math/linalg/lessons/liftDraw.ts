@@ -19,8 +19,8 @@ export interface LiftState {
   /** 鏡頭，0 正上方、1 斜的 */
   cam: number;
   strokes?: readonly Pt[][];
-  /** 紅框：搬進去了就不用畫 */
-  frame?: boolean;
+  /** 影子進紅框了 */
+  home?: boolean;
   /** 兩個抓點的黃底多大（px）：藍箭頭、眼睛 */
   grab: readonly [number, number];
 }
@@ -56,15 +56,15 @@ export function drawLift(p: Plot, s: LiftState): void {
   g.stroke();
   g.restore();
 
-  // 紅框：要搬去的地方，畫在桌面上
-  if (s.frame !== false) p.poly(CORNERS.map(([x, y]) => floor([x + FRAME[0], y + FRAME[1]])), { pen: 'red', width: 2.6, dash: [11, 8], seed: 801 });
-
-  // 影子：紙的正下方，最上面那張的輪廓
+  // 影子：最上面那張的正下方。要進紅框的是它，所以畫得比紙還重
+  const shade = CORNERS.map(([x, y]) => floor([x + s.at[0], y + s.at[1]]));
   g.save();
-  g.fillStyle = 'rgb(31 58 110 / 0.13)';
-  quad(CORNERS.map(([x, y]) => floor([x + s.at[0], y + s.at[1]])));
+  g.fillStyle = 'rgb(31 58 110 / 0.34)';
+  quad(shade);
   g.fill();
   g.restore();
+  // 紅框：要搬去的地方，畫在桌面上。進去了虛線就接起來
+  p.poly(CORNERS.map(([x, y]) => floor([x + FRAME[0], y + FRAME[1]])), { pen: 'red', width: s.home ? 4 : 2.8, dash: s.home ? undefined : [11, 8], seed: 801 });
 
   for (let n = 0; n <= SHEETS; n++) {
     const z = n / SHEETS;
@@ -96,6 +96,9 @@ export function drawLift(p: Plot, s: LiftState): void {
     }
     g.restore();
   }
+
+  // 從最上面那張的四角垂到影子的四角：看得出影子是誰的、為什麼差那麼遠
+  if (s.cam > 0.05) CORNERS.forEach((v, n) => p.line(lay(1)(v), shade[n], { pen: 'pencil', width: 1.3, dash: [4, 5], alpha: 0.75 * s.cam, seed: 820 + n }));
 
   // 塗鴉在最上面那張：投影是線性的，加上原點搬家，就又是一張 2×2
   const o = lay(1)([0, 0]);

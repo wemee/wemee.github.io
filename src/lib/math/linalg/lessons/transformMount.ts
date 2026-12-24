@@ -2,6 +2,8 @@
 import { clamp, ease, onDrag, reducedMotion } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx, type Grip, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
+import { showQuiz } from './coach';
+import type { Box } from './labels';
 import { act, det, gap, I, mix, undo, type Mat } from './mat';
 import { judge, MIRROR, moodOf, onSheet, READ, settle, tidy } from './transform';
 import { drawDesk, grabSize, type Walk } from './transformDraw';
@@ -34,7 +36,7 @@ export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
   function draw(p: Paper) {
     const small = p.w < 620;
     const [a, b] = grips.map((g) => grabSize(small, g.held || g.el.hasAttribute('data-near'), p.touched ? undefined : beat));
-    drawDesk(p, { m: now(), sheet, strokes, line, step, walk, left: edge(), rough: !p.touched, grab: [a, b] });
+    drawDesk(p, { m: now(), sheet, strokes, line, step, walk, left: edge(), rough: !p.touched, grab: [a, b], taken: walk ? taken() : [] });
   }
 
   /** 紙邊的右緣，矩陣寫在它旁邊 */
@@ -42,6 +44,15 @@ export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
     if (stage.clientWidth < 861) return 0;
     const margin = stage.closest('[data-sheet]')!.querySelector('[data-margin]')!;
     return margin.getBoundingClientRect().right - stage.getBoundingClientRect().left;
+  }
+
+  /** 疊在圖上的按鈕：步數要寫在看得到的地方 */
+  function taken(): Box[] {
+    const s = stage.getBoundingClientRect();
+    return [...stage.querySelectorAll('.mute, .stage-tools .math-btn:not([hidden])')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, w: r.width, h: r.height };
+    });
   }
 
   /* ---------------------------------------------- 兩枝箭頭 */
@@ -226,6 +237,7 @@ export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
     const m = now();
     const { ok, say } = judge(step, m);
     test.say(say);
+    if (say) showQuiz(stage);
     if (!ok) return;
     const right = step === 0 ? MIRROR : step === 1 ? READ : m;
     void go(right, 160);
@@ -249,6 +261,7 @@ export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
     start.hidden = true;
     void go(I);
     test.say(n === 1 ? '這題沒有虛線，也不給你看箭頭的數字。數格子。' : '');
+    showQuiz(stage);
     paper.redraw();
   }
   start.addEventListener('click', () => {

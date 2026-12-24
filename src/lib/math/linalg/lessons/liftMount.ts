@@ -7,9 +7,12 @@ import { drawArrows3, drawEye, drawLift } from './liftDraw';
 import { blank, drawMatrix, grabSize, matrixSize } from './transformDraw';
 
 export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
-  const s = { at: [0, 0] as Pt, cam: 1, strokes, frame: true, grab: [17, 17] as [number, number] };
+  const s = { at: [0, 0] as Pt, cam: 1, strokes, home: false, grab: [17, 17] as [number, number] };
   let beat = 0;
-  let home = false;
+  /** 老師在圖上寫的紅字 */
+  let said = '';
+  /** 手還在往外推，可是紙已經到底了 */
+  let stuck = false;
 
   const paper = createPaper(stage, {
     view: ({ w }) => (w < 620 ? { x: [-1.7, 2.7], y: [-2.5, 2.4] } : { x: [-1.75, 2.75], y: [-1.95, 2.05] }),
@@ -42,6 +45,12 @@ export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
     const at: Pt = [right - w / 2, small ? 12 + h / 2 : 26 + h / 2];
     blank(p, at, w + 12, h + 12);
     drawMatrix(p, [{ cells: [1, 0, 0], pen: 'green', part: 'i' }, { cells: [0, 1, 0], pen: 'red', part: 'j' }, { cells: [s.at[0], s.at[1], 1], pen: 'ink', part: 't' }], at, size);
+    if (said) {
+      const [x, y] = small ? [(p.w + 118) / 2, p.h - 46] : [(p.w - p.covered + 190) / 2, p.h - 62];
+      const text = small ? 18 : 24;
+      const lines = said.split(/(?<=。)/);
+      lines.forEach((line, n) => p.text(line, p.inv([x, y + n * text * 1.3]), { pen: 'red', size: text, align: 'center' }));
+    }
     // 抓點記的是數學座標，紙一變大小就要重算，跟著畫最不會漏
     eye.at = p.inv(eyeAt(p));
     tip.at = camera(s.cam).see([s.at[0], s.at[1], 1]);
@@ -49,6 +58,7 @@ export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
 
   const push = ([x, y]: Pt): Pt => {
     const v: Pt = [clamp(x, -LIMIT[0], LIMIT[0]), clamp(y, -LIMIT[1], LIMIT[1])];
+    stuck = Math.hypot(v[0] - x, v[1] - y) > 0.12;
     if (Math.hypot(v[0] - FRAME[0], v[1] - FRAME[1]) < 0.13) return FRAME;
     if (Math.hypot(...v) < 0.1) return [0, 0];
     return v;
@@ -59,6 +69,7 @@ export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
     at: camera(1).see([0, 0, 1]),
     label: '第三枝箭頭的尖端，推最上面那張紙',
     part: 't',
+    start: () => (said = ''),
     lock: (at) => {
       const eye3 = camera(s.cam);
       const v = push(eye3.pick(at, 1));
@@ -66,16 +77,22 @@ export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
     },
     say: () => `推到 ${s.at[0].toFixed(1)}, ${s.at[1].toFixed(1)}`,
     move: (at) => {
+      // at 已經被 lock 夾過，卡住沒有要記 lock 當時的
+      const pushed = stuck;
       s.at = push(camera(s.cam).pick(at, 1));
-      if (inFrame() !== home) {
-        home = inFrame();
-        s.frame = !home;
-        if (home) sfx.snap();
+      if (inFrame() !== s.home) {
+        s.home = inFrame();
+        if (s.home) sfx.snap();
       }
+      if (s.home) said = '';
+      else if (pushed) said = '紙推到底了。要進框的是影子，不是紙。';
     },
     end: () => {
       reveal('push');
-      if (home) reveal('home');
+      if (s.home) return reveal('home');
+      const [dx, dy] = [s.at[0] - FRAME[0], s.at[1] - FRAME[1]];
+      if (!said && Math.hypot(dx, dy) < 0.5) said = '影子還差一點。';
+      paper.redraw();
     },
   });
 

@@ -2,10 +2,12 @@
 import { clamp, createParticles, damp, ease, lerp, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, onLight, quiz, reveal, sfx, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
-import { compare, glue, hint, BASIC, MAX, PRESS, swappedForFree, TASKS, total, TURN, type Op, type Task } from './composition';
+import { showQuiz } from './coach';
+import { compare, glue, hint, isGlued, spell, worth, BASIC, MAX, PRESS, swappedForFree, TASKS, total, TURN, type Op, type Task } from './composition';
 import { drawGiraffe, OUTLINE } from './giraffe';
 import { act, after, I, same, type Mat } from './mat';
 import { drawSeal, drawStamp, sealWidth, type StampPose } from './stampDraw';
+import { layout, sealRow, type Layout } from './stampLayout';
 import { drawMatrix, matrixSize } from './transformDraw';
 
 /** 滑過公式的哪一項，圖上亮哪一顆 */
@@ -21,7 +23,8 @@ interface Token {
 }
 interface Shelf {
   op: Op;
-  x: number;
+  /** 橡皮底面的正中間（px） */
+  at: Pt;
   button: HTMLButtonElement;
 }
 
@@ -47,50 +50,24 @@ export function mountComposition(stage: HTMLElement) {
 
   const paper = createPaper(stage, {
     grid: 'square',
-    view: { x: [-1.85, 1.85], y: [-1.78, 1.78] },
-    pad: padding(stage),
-    label: '一隻長頸鹿站在方格紙上。桌邊有「轉」「壓」「翻」三顆印章，蓋下去長頸鹿就跟著變；上面一排記著蓋過的章',
+    view: { x: [-1.8, 1.8], y: [-1.78, 1.78] },
+    pad: layout(stage.clientWidth, stage.clientHeight).pad,
+    label: '一隻長頸鹿站在方格紙上。旁邊有「轉」「壓」「翻」三顆印章，蓋下去長頸鹿就跟著變；上面一排記著蓋過的章',
     draw,
   });
-  // 手機轉向時上下要留的不一樣
-  new ResizeObserver(() => {
-    Object.assign(paper.pad, padding(stage));
+  const place = (p: Paper) => layout(p.w, p.h, p.covered);
+  // 手機轉向、視窗拉高拉矮，章排的位置和四周要留的都不一樣
+  new ResizeObserver(refit).observe(stage);
+  function refit() {
+    const L = place(paper);
+    Object.assign(paper.pad, L.pad);
+    stage.classList.toggle('side', L.side);
+    stage.style.setProperty('--covered', `${paper.covered}px`);
     paper.refit();
     settle(1);
-  }).observe(stage);
-
-  /* ---------------------------------------------- 版面（px） */
-
-  function place(p: Paper) {
-    const width = p.w - p.covered;
-    const small = p.w < 620;
-    return {
-      small,
-      width,
-      seal: small ? 42 : 58,
-      gap: small ? 7 : 10,
-      scale: small ? 0.76 : 1.12,
-      cx: small ? width / 2 - 14 : width / 2,
-      stripY: small ? 34 : 56,
-      shelfY: p.h - (small ? 14 : 22),
-      pitch: small ? 66 : 98,
-    };
   }
-  /** 上面那排：長頸鹿在最右邊，先蓋的貼著牠，後蓋的往左加 */
-  function strip(p: Paper, ops: readonly Op[], size: number, gap: number, cx: number) {
-    const widths = ops.map((op) => sealWidth(op.name, size));
-    const whole = widths.reduce((s, w) => s + w + gap, 0) + size;
-    let x = cx + whole / 2 - size;
-    const xs = widths.map((w) => {
-      x -= gap + w;
-      return x + w / 2;
-    });
-    return { xs, icon: cx + whole / 2 - size / 2 };
-  }
-  const slotX = (n: number, p: Paper) => {
-    const { small, cx, pitch } = place(p);
-    return small ? 40 + n * pitch : cx + (n - (shelf.length - 1) / 2) * pitch;
-  };
+  /** 出題的時候，黏好的章先收起來：不准用，留著只是擋路 */
+  const onShelf = () => shelf.filter((s) => !task || !isGlued(s.op));
 
   /* ---------------------------------------------- 畫 */
 
@@ -108,13 +85,15 @@ export function mountComposition(stage: HTMLElement) {
     if (lit === 'RS') spotlight(p, RS);
 
     drawStrip(p, L);
-    if (said) p.text(said, p.inv([L.cx, L.shelfY - (L.small ? 90 : 132)]), { pen: 'red', size: L.small ? 19 : 25, align: 'center' });
-    if (showNumbers && !task) {
+    // 手機上矩陣和紅字同一排，比較兩隻的時候先讓紅字講
+    const numbers = showNumbers && !task && !(L.width < 480 && ghost && said);
+    const { size, right, y } = L.matrix;
+    const [wide] = matrixSize(2, 2, size);
+    if (numbers) {
       const m = total(seq());
-      const size = L.small ? 17 : 25;
-      const [w] = matrixSize(2, 2, size);
-      drawMatrix(p, [{ cells: m[0], pen: 'ink' }, { cells: m[1], pen: 'ink' }], L.small ? [L.width - 10 - w / 2, 118] : [L.width - 28 - w / 2, L.stripY + 26], size);
+      drawMatrix(p, [{ cells: m[0], pen: 'ink' }, { cells: m[1], pen: 'ink' }], [right - wide / 2, y], size);
     }
+    drawSaid(p, L, numbers && L.side ? right - wide - 6 : L.say.to);
 
     for (const ring of rings) {
       const r = 30 + ring.t * 95 * L.scale;
@@ -136,7 +115,7 @@ export function mountComposition(stage: HTMLElement) {
       g.restore();
     });
 
-    for (const s of shelf) {
+    for (const s of onShelf()) {
       const away = [...flying].some((f) => f.op === s.op);
       const spent = isSpent(s.op);
       if (away) {
@@ -146,12 +125,20 @@ export function mountComposition(stage: HTMLElement) {
         g.setLineDash([5, 5]);
         g.lineWidth = 1.5;
         g.beginPath();
-        g.ellipse(s.x, L.shelfY - 2, 34 * L.scale, 8 * L.scale, 0, 0, 7);
+        g.ellipse(s.at[0], s.at[1] - 2, 34 * L.scale, 8 * L.scale, 0, 0, 7);
         g.stroke();
         g.restore();
-      } else drawStamp(p, s.op.name, { at: [s.x, L.shelfY], scale: L.scale * (s.op.name.length > 2 ? 0.86 : 1), alpha: spent ? 0.22 : 1, lit: !!lit && PART[s.op.id] === lit });
+      } else drawStamp(p, s.op.name, { at: s.at, scale: L.scale * (s.op.name.length > 2 ? 0.86 : 1), alpha: spent ? 0.22 : 1, lit: !!lit && PART[s.op.id] === lit });
     }
     for (const f of flying) drawStamp(p, f.op.name, f.pose);
+  }
+
+  /** 紅字。一行寫不下就在逗號的地方換行 */
+  function drawSaid(p: Paper, L: Layout, to: number) {
+    if (!said) return;
+    const { from, y, size } = L.say;
+    const lines = said.length * size > to - from ? said.split(/(?<=，)/) : [said];
+    lines.forEach((line, n) => p.text(line, p.inv([(from + to) / 2, y + (n - (lines.length - 1) / 2) * size * 1.2]), { pen: 'red', size, align: 'center' }));
   }
 
   function spotlight(p: Paper, m: Mat) {
@@ -160,28 +147,28 @@ export function mountComposition(stage: HTMLElement) {
     drawGiraffe(p, m, { pen: ghost && same(ghost.m, m) ? 'red' : 'ink' });
   }
 
-  function drawStrip(p: Paper, L: ReturnType<typeof place>) {
+  function drawStrip(p: Paper, L: Layout) {
     if (!tokens.length) return;
     const ops = seq();
-    const { icon } = strip(p, ops, L.seal, L.gap, L.cx);
-    mini(p, I, [icon, L.stripY], L.seal * 0.98, 'ink');
+    const { names, size, icon } = sealRow(L, ops);
+    const { y } = L.row;
+    mini(p, I, [icon, y], size * 0.98, 'ink');
     tokens.forEach((t, n) => {
       const held = dragging?.token === t;
       const lit = !!p.lit && (PART[t.op.id] === p.lit || (p.lit === 'SR' && same(total(ops), SR)) || (p.lit === 'RS' && same(total(ops), RS)));
-      drawSeal(p, t.op.name, [held ? dragging!.x : t.x, L.stripY - (held ? 5 : 0)], L.seal * (1 + t.pop * 0.35), { grab: tokens.length > 1, held: held || lit, tilt: ((n * 37) % 5 - 2) * 0.018, part: PART[t.op.id] });
+      drawSeal(p, names[n], [held ? dragging!.x : t.x, y - (held ? 5 : 0)], size * (1 + t.pop * 0.35), { grab: tokens.length > 1, held: held || lit, tilt: ((n * 37) % 5 - 2) * 0.018, part: PART[t.op.id] });
     });
-    const y = L.stripY + L.seal * 0.5 + (L.small ? 13 : 17);
-    const label = (s: string, x: number) => p.text(s, p.inv([x, y]), { pen: 'pencil', size: L.small ? 15 : 17, align: 'center' });
+    const under = y + size / 2;
     if (tokens.length > 1 && !ghost) {
+      const label = (s: string, x: number) => p.text(s, p.inv([x, under + (L.side ? 12 : 17)]), { pen: 'pencil', size: L.side ? 15 : 17, align: 'center' });
       label('先', tokens[0].x);
       label('後', tokens[tokens.length - 1].x);
     }
     if (ghost) {
-      const size = L.seal * 0.62;
-      const red = strip(p, ghost.seq, size, L.gap * 0.7, L.cx);
-      const ry = L.stripY + L.seal * 0.5 + size * 0.5 + (L.small ? 8 : 12);
-      ghost.seq.forEach((op, n) => drawSeal(p, op.name, [red.xs[n], ry], size, { pen: 'red' }));
-      mini(p, I, [red.icon, ry], size, 'red');
+      const red = sealRow(L, ghost.seq, 0.62);
+      const ry = under + red.size / 2 + (L.side ? 7 : 12);
+      red.names.forEach((name, n) => drawSeal(p, name, [red.xs[n], ry], red.size, { pen: 'red' }));
+      mini(p, I, [red.icon, ry], red.size, 'red');
     }
   }
 
@@ -212,7 +199,7 @@ export function mountComposition(stage: HTMLElement) {
   function settle(k = 0) {
     const L = place(paper);
     const step = (dt: number) => {
-      const { xs } = strip(paper, seq(), L.seal, L.gap, L.cx);
+      const { xs } = sealRow(L, seq());
       let moving = false;
       const go = (now: number, to: number) => {
         const next = k === 1 ? to : damp(now, to, 16, dt);
@@ -224,7 +211,10 @@ export function mountComposition(stage: HTMLElement) {
         t.x = go(t.x, xs[n]);
         t.pop = go(t.pop * 100, 0) / 100;
       });
-      shelf.forEach((s, n) => (s.x = go(s.x, slotX(n, paper))));
+      onShelf().forEach((s, n, all) => {
+        const to = L.slot(n, all.length);
+        s.at = [go(s.at[0], to[0]), go(s.at[1], to[1])];
+      });
       return moving;
     };
     if (k === 1 || reducedMotion()) {
@@ -248,7 +238,7 @@ export function mountComposition(stage: HTMLElement) {
   }
 
   /** 出題的時候每顆只准蓋一次，黏好的不准用 */
-  const isSpent = (op: Op) => !!task && (op.id.includes('+') || tokens.filter((t) => t.op.id === op.id).length + [...flying].filter((f) => f.op.id === op.id).length > 0);
+  const isSpent = (op: Op) => !!task && (isGlued(op) || tokens.filter((t) => t.op.id === op.id).length + [...flying].filter((f) => f.op.id === op.id).length > 0);
 
   function thud(op: Op) {
     sound.thud({ freq: op.id === 'press' ? 58 : op.id === 'turn' ? 92 : 112, gain: 0.75 });
@@ -262,16 +252,16 @@ export function mountComposition(stage: HTMLElement) {
   /** 一顆章從 from 飛過去、蓋下去、回到架上；token 是上面那排對應的印（重播時已經在了） */
   async function hit(mine: number, op: Op, token: Token | null, from?: StampPose, fast = false): Promise<void> {
     const L = place(paper);
-    const home = (): Pt => [shelf.find((s) => s.op === op)?.x ?? L.cx, place(paper).shelfY];
+    const home = (): Pt => shelf.find((s) => s.op === op)?.at ?? L.slot(0, 1);
     const start: StampPose = from ?? { at: home(), scale: L.scale };
     const [ox, oy] = paper.px([0, 0]);
-    const spot: Pt = from ? from.at : [ox, oy + (L.small ? 24 : 34)];
+    const spot: Pt = from ? from.at : [ox, oy + 30 * L.scale];
     const f = { op, pose: { ...start } };
     const before = shown;
     flying.add(f);
     syncButtons();
-    const big = L.scale * (L.small ? 1.35 : 1.45);
-    const high = L.small ? 56 : 84;
+    const big = L.scale * 1.4;
+    const high = 75 * L.scale;
     const lift0 = start.lift ?? 0;
     await paper.tween(from ? 90 : fast ? 150 : 210, (k) => {
       f.pose = { at: [lerp(start.at[0], spot[0], k), lerp(start.at[1], spot[1], k)], scale: lerp(start.scale, big, k), lift: lerp(lift0, high, k), tilt: lerp(start.tilt ?? 0, -0.13, k) };
@@ -290,7 +280,7 @@ export function mountComposition(stage: HTMLElement) {
     if (!token) {
       token = { op, x: 0, pop: 0 };
       tokens.push(token);
-      token.x = strip(paper, seq(), L.seal, L.gap, L.cx).xs[tokens.length - 1];
+      token.x = sealRow(L, seq()).xs[tokens.length - 1];
     }
     token.pop = 1;
     settle();
@@ -305,7 +295,7 @@ export function mountComposition(stage: HTMLElement) {
     });
     await paper.tween(fast ? 300 : 430, (k) => {
       if (alive(mine)) shown = after(op.at(k), before);
-    }, { ease: op.id.includes('+') ? ease.inOutCubic : ease.outBack });
+    }, { ease: isGlued(op) ? ease.inOutCubic : ease.outBack });
     if (alive(mine)) shown = after(op.m, before);
     if (!fast) await Promise.race([back, wait(60)]);
   }
@@ -326,10 +316,10 @@ export function mountComposition(stage: HTMLElement) {
 
   /** 使用者蓋一顆 */
   function stamp(op: Op, from?: StampPose) {
-    // 再多蓋一顆，和紅的那隻就不是同一組章了
-    if (ghost) [ghost, said] = [null, ''];
     return enqueue(async (mine) => {
       if (isSpent(op)) return;
+      // 再多蓋一顆，和紅的那隻就不是同一組章了，剛才那句話也過期了
+      [ghost, said] = [null, ''];
       // 蓋滿了：自動換一隻，不要讓人卡住
       if (tokens.length >= MAX) [tokens, shown] = [[], I];
       await hit(mine, op, null, from);
@@ -373,9 +363,13 @@ export function mountComposition(stage: HTMLElement) {
   async function grade(mine: number) {
     if (!task) return;
     if (tokens.length < task.ops.length) return test.say('');
-    const m = total(seq());
-    if (!same(m, task.goal)) return test.say(hint(task, m) + '把上面的印對調，或換一隻。');
-    test.say('');
+    const wrong = hint(task, total(seq()));
+    if (wrong) {
+      said = wrong.see;
+      paper.redraw();
+      test.say(`${wrong.see}。${wrong.how}把上面的印對調，或換一隻。`);
+      return showQuiz(stage);
+    }
     test.check(step++);
     await wait(1100);
     if (!alive(mine)) return;
@@ -386,8 +380,9 @@ export function mountComposition(stage: HTMLElement) {
     task = TASKS[step] ?? null;
     startButton.hidden = true;
     test.say(!task && !test.passed ? '章隨你蓋。蓋兩顆，再把上面的印對調看看。' : '');
-    syncButtons();
+    settle(1);
     paper.redraw();
+    if (!test.passed) showQuiz(stage);
   }
 
   /* ---------------------------------------------- 手 */
@@ -410,9 +405,9 @@ export function mountComposition(stage: HTMLElement) {
   const SAY: Record<string, string> = { turn: '「轉」：左轉 90 度', press: '「壓」：上下壓成一半', flip: '「翻」：左右相反' };
   const shelf: Shelf[] = [];
   function addStamp(op: Op) {
-    const s: Shelf = { op, x: 0, button: button(`印章${SAY[op.id] ?? `「${op.name}」：黏成一顆的`}`) };
+    const s: Shelf = { op, button: button(`印章${SAY[op.id] ?? `「${op.name}」：${spell(op)}黏成一顆`}`), at: [0, 0] };
     shelf.push(s);
-    s.x = slotX(shelf.length - 1, paper);
+    s.at = place(paper).slot(shelf.length - 1, shelf.length);
     let f: { op: Op; pose: StampPose } | null = null;
     let far = 0;
     onDrag(s.button, {
@@ -422,7 +417,7 @@ export function mountComposition(stage: HTMLElement) {
         if (isSpent(op)) return false;
         const L = place(paper);
         far = 0;
-        f = { op, pose: { at: [s.x, L.shelfY], scale: L.scale * 1.12, lift: 14 } };
+        f = { op, pose: { at: s.at, scale: L.scale * 1.12, lift: 14 } };
         flying.add(f);
         sfx.tap();
         paper.redraw();
@@ -431,7 +426,7 @@ export function mountComposition(stage: HTMLElement) {
         if (!f) return;
         far = Math.max(far, Math.hypot(p.x - p.startX, p.y - p.startY));
         const L = place(paper);
-        const k = clamp((p.startY - p.y) / 90, 0, 1);
+        const k = clamp((L.side ? p.startX - p.x : p.startY - p.y) / 90, 0, 1);
         f.pose = { at: [f.pose.at[0] + p.dx, f.pose.at[1] + p.dy], scale: lerp(L.scale * 1.12, L.scale * 1.45, k), lift: lerp(14, 40, k), tilt: clamp(damp(f.pose.tilt ?? 0, p.dx * 0.03, 12, 1 / 60), -0.35, 0.35) };
         paper.redraw();
       },
@@ -441,7 +436,8 @@ export function mountComposition(stage: HTMLElement) {
         flying.delete(f);
         f = null;
         const L = place(paper);
-        if (cancelled || (far > 12 && pose.at[1] > L.shelfY - 40 * L.scale)) return paper.redraw();
+        const still = L.side ? pose.at[0] > s.at[0] - 40 * L.scale : pose.at[1] > s.at[1] - 40 * L.scale;
+        if (cancelled || (far > 12 && still)) return paper.redraw();
         // 點一下：自己飛過去。拖過去：蓋在放手的地方
         void stamp(op, far > 12 ? { ...pose, at: [pose.at[0], pose.at[1]] } : undefined);
       },
@@ -474,7 +470,7 @@ export function mountComposition(stage: HTMLElement) {
         // 越過隔壁的一半就先讓位，放手才算數
         const L = place(paper);
         const order = tokens.filter((t) => t !== dragging!.token);
-        const xs = strip(paper, seq(), L.seal, L.gap, L.cx).xs;
+        const { xs } = sealRow(L, seq());
         let to = 0;
         while (to < order.length && dragging.x < (xs[to] + xs[to + 1]) / 2) to++;
         order.splice(to, 0, dragging.token);
@@ -517,16 +513,20 @@ export function mountComposition(stage: HTMLElement) {
 
   function syncButtons() {
     const L = place(paper);
+    const here = onShelf();
+    const wide = L.side ? 68 : 92;
     for (const s of shelf) {
-      s.button.style.cssText = `left:${s.x - (L.small ? 32 : 46)}px;top:${L.shelfY - 100 * L.scale}px;width:${L.small ? 64 : 92}px;height:${104 * L.scale}px`;
+      s.button.hidden = !here.includes(s);
+      s.button.style.cssText = `left:${s.at[0] - wide / 2}px;top:${s.at[1] - 100 * L.scale}px;width:${wide}px;height:${104 * L.scale}px`;
       s.button.setAttribute('aria-disabled', String(isSpent(s.op)));
     }
+    const { names, size } = sealRow(L, seq());
     sealButtons.forEach((el, n) => {
       const t = tokens[n];
       el.hidden = !t || tokens.length < 2;
       if (!t) return;
-      const w = Math.max(sealWidth(t.op.name, L.seal), 44);
-      if (dragging?.token !== t) el.style.cssText = `left:${t.x - w / 2}px;top:${L.stripY - 24}px;width:${w}px;height:${Math.max(L.seal, 44) + 4}px`;
+      const w = Math.max(sealWidth(names[n], size), 44);
+      if (dragging?.token !== t) el.style.cssText = `left:${t.x - w / 2}px;top:${L.row.y - 24}px;width:${w}px;height:${Math.max(size, 44) + 4}px`;
       el.setAttribute('aria-label', `第 ${n + 1} 顆蓋的是「${t.op.name}」，按左右鍵換順序`);
     });
     glueButton.hidden = tokens.length < 2 || !!task;
@@ -545,7 +545,7 @@ export function mountComposition(stage: HTMLElement) {
       if (!alive(mine)) return;
       sfx.snap();
       tokens = [{ op, x: mid, pop: 1 }];
-      const old = shelf.findIndex((s) => s.op.id.includes('+'));
+      const old = shelf.findIndex((s) => isGlued(s.op));
       if (old >= 0) shelf.splice(old, 1)[0].button.remove();
       addStamp(op);
       settle();
@@ -558,7 +558,7 @@ export function mountComposition(stage: HTMLElement) {
       if (!alive(mine)) return;
       await hit(mine, op, tokens[0]);
       if (!alive(mine)) return;
-      said = `一顆抵${['', '', '兩', '三', '四'][op.id.split('+').length] ?? '好幾'}顆`;
+      said = worth(op);
       showNumbers = true;
       reveal('glue');
       paper.redraw();
@@ -591,7 +591,7 @@ export function mountComposition(stage: HTMLElement) {
   }
 
   BASIC.forEach(addStamp);
-  settle(1);
+  refit();
   onLight(() => paper.redraw());
 
   void (async () => {
@@ -632,8 +632,4 @@ export function mountComposition(stage: HTMLElement) {
       return { seq: seq().map((o) => o.name), m: total(seq()), shown, step, task: !!task, said, ghost: ghost?.seq.map((o) => o.name) };
     },
   };
-}
-
-function padding(stage: HTMLElement) {
-  return stage.clientWidth < 620 ? { top: 92, bottom: 118, left: 8, right: 8 } : { top: 128, bottom: 174, left: 24, right: 24 };
 }
