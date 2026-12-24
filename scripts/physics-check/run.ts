@@ -37,6 +37,7 @@ import { develop, Sheet } from '@/lib/physics/lessons/double-slit/sheet';
 import { CUTS, envelope, measure, shapeOf, speedOf } from '@/lib/physics/lessons/uncertainty/packet';
 import { Piles, VMAX } from '@/lib/physics/lessons/uncertainty/piles';
 import { drawTape } from '@/lib/physics/lessons/uncertainty/tape';
+import { checkNbody } from './nbody';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -44,6 +45,9 @@ function check(label: string, ok: boolean, detail: string) {
   if (!ok) failures++;
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label.padEnd(46)} ${detail}`);
 }
+
+// ─────────────────────────────── N-body
+checkNbody(check);
 
 // ─────────────────────────────── FFT round-trip
 {

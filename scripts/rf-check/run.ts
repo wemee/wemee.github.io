@@ -21,13 +21,13 @@ import {
   RADIO_PRESETS,
 } from '@/lib/rf/radio';
 import { LinkBudgetScene } from '@/lib/rf/LinkBudgetScene';
-import { AntennaArrayScene } from '@/lib/rf/AntennaArrayScene';
 import { FresnelScene } from '@/lib/rf/FresnelScene';
-import { MultipathScene } from '@/lib/rf/MultipathScene';
-import { ShannonScene } from '@/lib/rf/ShannonScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
-import { MeshScene } from '@/lib/rf/MeshScene';
-import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
+import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, simulate } from '@/lib/rf/MeshSim';
+import { hears, PEOPLE, relay, topologyOf } from '@/lib/rf/lessons/mesh';
+import { beyondLimit, bitrate, hearSentence, limitBps, MESSAGE, NEEDS, snrFromMargin, START as FAR, TREES_DB_PER_M } from '@/lib/rf/lessons/shannon';
+import { advise, COUNTS, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
+import * as echo from '@/lib/rf/lessons/multipath';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 
@@ -106,46 +106,43 @@ function check(label: string, ok: boolean, detail: string) {
   s.destroy();
 }
 
-// ─────────────────────────────── antenna array
+// ─────────────────────────────── 天線陣列（題目本身在 src/lib/rf/lessons/antenna.test.ts）
 {
-  const s: any = new AntennaArrayScene({ canvasId: 'x' });
-  s.setSpacing(0.5); s.setSteer(0); s.setTaper('uniform');
+  const at = (rest: Partial<Row> = {}) => measure({ ...START, ...rest });
   for (const n of [2, 4, 8, 16]) {
-    s.setElements(n);
-    const d = s.stats.directivityDbi;
-    check(`directivity of N=${n} at d=λ/2 is 10log₁₀(N)`, Math.abs(d - 10 * Math.log10(n)) < 0.02,
-      `${f(d, 3)} dBi vs ${f(10 * Math.log10(n), 3)}`);
+    const d = at({ n }).peakDb;
+    check(`directivity of N=${n} at d=λ/2 is 10log₁₀(N)`, Math.abs(d - 10 * Math.log10(n)) < 0.02, `${f(d, 3)} dB vs ${f(10 * Math.log10(n), 3)}`);
   }
-  s.setElements(8);
-  const hpbw8 = s.stats.hpbwDeg;
-  s.setElements(16);
-  const hpbw16 = s.stats.hpbwDeg;
-  check('doubling the aperture halves the beamwidth', Math.abs(hpbw8 / hpbw16 - 2) < 0.06, `${f(hpbw8, 2)}° → ${f(hpbw16, 2)}°`);
+  const [w8, w16] = [at().widthDeg!, at({ n: 16 }).widthDeg!];
+  check('doubling the aperture halves the beamwidth', Math.abs(w8 / w16 - 2) < 0.06, `${f(w8, 2)}° → ${f(w16, 2)}°`);
 
-  s.setElements(8); s.setTaper('uniform');
-  const sllUniform = s.stats.sidelobeDb;
-  const hpbwUniform = s.stats.hpbwDeg;
-  s.setTaper('hamming');
-  check('uniform sidelobe level ≈ −13 dB', Math.abs(sllUniform + 13.2) < 0.6, `${f(sllUniform, 2)} dB`);
-  check('tapering buys sidelobes and pays in beamwidth',
-    s.stats.sidelobeDb < sllUniform - 15 && s.stats.hpbwDeg > hpbwUniform,
-    `SLL ${f(sllUniform, 1)} → ${f(s.stats.sidelobeDb, 1)} dB, HPBW ${f(hpbwUniform, 1)}° → ${f(s.stats.hpbwDeg, 1)}°`);
+  const soft = at({ soft: true });
+  check('uniform sidelobe level ≈ −13 dB', Math.abs(at().sideDb! + 13.2) < 0.6, `${f(at().sideDb!, 2)} dB`);
+  check('tapering buys sidelobes and pays in beamwidth', soft.sideDb! < at().sideDb! - 15 && soft.widthDeg! > w8,
+    `SLL ${f(at().sideDb!, 1)} → ${f(soft.sideDb!, 1)} dB, HPBW ${f(w8, 1)}° → ${f(soft.widthDeg!, 1)}°`);
 
-  // the 1/cos θ₀ broadening law is itself an approximation and degrades near
-  // endfire, so it is checked at 45° where it is meant to hold
-  s.setTaper('uniform'); s.setSteer(45);
-  check('steering broadens the beam by 1/cos θ₀ (at 45°)',
-    Math.abs(s.stats.hpbwDeg / hpbwUniform - Math.SQRT2) < 0.08,
-    `${f(hpbwUniform, 1)}° → ${f(s.stats.hpbwDeg, 1)}° (expected ×${f(Math.SQRT2, 3)})`);
-  s.setSteer(60);
-  check('steering past 45° broadens it further still', s.stats.hpbwDeg > hpbwUniform * Math.SQRT2,
-    `60° gives ${f(s.stats.hpbwDeg, 1)}°`);
+  // 1/cos θ₀ 本身是近似，越靠近排的方向越不準，所以只在 45° 驗；60° 只驗「更寬」
+  const [w45, w60] = [at({ aim: 45 }).widthDeg!, at({ aim: 60 }).widthDeg!];
+  check('steering broadens the beam by 1/cos θ₀ (at 45°)', Math.abs(w45 / w8 - Math.SQRT2) < 0.08, `${f(w8, 1)}° → ${f(w45, 1)}° (expected ×${f(Math.SQRT2, 3)})`);
+  check('steering to 60° costs more than 1/cos says', w60 / w8 > 2.1, `${f(w60, 1)}°`);
 
-  s.setSteer(0); s.setSpacing(0.5);
-  check('no grating lobe at d = λ/2 broadside', !s.stats.gratingLobe, 'flag false');
-  s.setSpacing(1.0);
-  check('grating lobe flagged at d = λ', s.stats.gratingLobe, 'flag true');
-  s.destroy();
+  check('no grating lobe at d = λ/2, at any angle', [0, 30, 60, 75].every((aim) => ghost({ ...START, aim }) === null), '0–75°');
+  check('three equal beams at d = λ broadside', at({ gap: 1 }).beams === 3, `${at({ gap: 1 }).beams} beams`);
+  // 完整的柵瓣要 d/λ·(1+|sinθ₀|) ≥ 1；轉到 30° 時就是 0.667
+  check('steered to 30°, the full grating lobe arrives at d = λ/1.5', at({ gap: 0.6, aim: 30 }).beams === 1 && at({ gap: 0.67, aim: 30 }).beams === 2, '0.60λ: 1 beam, 0.67λ: 2');
+
+  // 能量只是搬家：對 sinθ 平均就是對整顆球平均
+  const amp = pattern({ n: 12, gap: 0.83, aim: 33, soft: true });
+  let sum = 0;
+  for (let i = 0; i < 4000; i++) sum += amp(((i + 0.5) / 4000) * 2 - 1) ** 2;
+  check('an array moves energy, it does not make any', Math.abs(sum / 4000 - 1) < 1e-3, `mean over the sphere ${f(sum / 4000, 4)}`);
+  // 螢幕上的提示：說「根數不夠」時真的怎麼轉都不夠，說左右時照著轉真的會到
+  const lies = COUNTS.flatMap((n) => [false, true].map((soft) => ({ ...START, n, soft }))).filter((r) => {
+    const reachable = Array.from({ length: 301 }, (_, i) => i / 2 - 75).some((aim) => judge({ ...r, aim }).heard);
+    return reachable === (advise({ ...r, aim: 0 }) === 'more');
+  });
+  check('the radio never sends you the wrong way', lies.length === 0, lies.map((r) => `n=${r.n} soft=${r.soft}`).join(', ') || `${COUNTS.length * 2} layouts`);
+  check('hut: each element 0.25 ns later than the next', Math.abs(delayNs({ ...START, aim: toAim(HUT_BEARING) }) - 0.25) < 0.005, `${f(delayNs({ ...START, aim: toAim(HUT_BEARING) }), 3)} ns`);
 }
 
 // ─────────────────────────────── Fresnel scene
@@ -174,66 +171,52 @@ function check(label: string, ok: boolean, detail: string) {
   s.destroy();
 }
 
-// ─────────────────────────────── multipath
+// ─────────────────────────────── 多路徑（題目本身在 src/lib/rf/lessons/multipath.test.ts）
 {
-  const s: any = new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' });
-  s.setFrequency(923);
+  const { PATHS, WAVE, meanAmp, sheet } = echo;
+  const only = (...ids: number[]) => PATHS.map((_, i) => (ids.includes(i) ? 1 : 0));
+  /** 一大片地每一點的振幅，除以平均 */
+  const ground = (mix: echo.Mix) => sheet(-30, -30, 0.25, 240, 240, 923, mix).map((a) => a / meanAmp(mix));
+  const deepest = (mix: echo.Mix) => 20 * Math.log10(ground(mix).reduce((low, a) => Math.min(low, a)));
 
-  // no scatterers, LOS only: power must fall off monotonically. Comparing
-  // peak to trough would just measure 1/L² path loss across the track, which
-  // is not fading at all — the signature of fading is *ripple*.
-  s.setScatterers(0); s.setLineOfSight(true);
-  {
-    let monotonic = true;
-    for (let i = 1; i < s.track.length; i++) {
-      if (s.track[i] > s.track[i - 1] * 1.0001) { monotonic = false; break; }
-    }
-    check('free space has no ripple, only path loss', monotonic, 'power decays monotonically along the track');
+  check('free space has no ripple', Math.abs(deepest(only(0))) < 1e-3, `deepest ${f(deepest(only(0)), 3)} dB`);
+  check('one reflection is enough to create fades', deepest(only(0, 1)) < -4, `deepest ${f(deepest(only(0, 1)), 1)} dB`);
+  const strong = PATHS.map((_, i) => (i ? 0.1 : 1));
+  check('a strong direct ray shallows the fades', deepest(strong) > deepest(echo.ALL) + 10, `${f(deepest(echo.ALL), 1)} dB → ${f(deepest(strong), 1)} dB`);
+
+  // 單位平均功率的 Rayleigh：E[r] = √π/2 ≈ 0.8862
+  const all = ground(echo.ALL);
+  const meanR = all.reduce((sum, a) => sum + a, 0) / all.length;
+  check('six comparable paths already look like Rayleigh', Math.abs(meanR - Math.sqrt(Math.PI) / 2) < 0.06, `E[r] = ${f(meanR)} vs ${f(Math.sqrt(Math.PI) / 2)}`);
+  let area = 0;
+  let mean = 0;
+  for (let r = 0.005; r < 6; r += 0.01) { area += echo.density(r) * 0.01; mean += r * echo.density(r) * 0.01; }
+  check('Rayleigh density integrates to 1, mean √π/2', Math.abs(area - 1) < 1e-3 && Math.abs(mean - Math.sqrt(Math.PI) / 2) < 1e-3, `${f(area)}, ${f(mean)}`);
+  let rice = 0;
+  let power = 0;
+  for (let r = 0.005; r < 6; r += 0.01) { rice += echo.density(r, 6) * 0.01; power += r * r * echo.density(r, 6) * 0.01; }
+  check('Rician (K = 6) density is normalised too', Math.abs(rice - 1) < 1e-3 && Math.abs(power - 1) < 1e-3, `${f(rice)}, E[r²] = ${f(power)}`);
+
+  // 箭頭圖和無線電要講同一件事：兩支天線時，黑箭頭 = 大聲那支聽到的
+  const amp = echo.createField();
+  let drift = 0;
+  for (let t = 0; t <= 1; t += 0.01) {
+    const p = { x: echo.FLAGS.from.x + (echo.FLAGS.to.x - echo.FLAGS.from.x) * t, y: echo.FLAGS.from.y + (echo.FLAGS.to.y - echo.FLAGS.from.y) * t };
+    const { at, amps, best } = echo.listen(amp, p, echo.READY, true);
+    const { end } = echo.chain(at[best].x, at[best].y);
+    drift = Math.max(drift, Math.abs(Math.hypot(end.x, end.y) - Math.max(...amps)));
   }
+  check('the phasor diagram agrees with the radio, flag to flag', drift < 1e-9, `largest gap ${drift.toExponential(1)}`);
 
-  // one scatterer: a clean standing-wave ripple appears
-  s.setScatterers(1);
-  check('one reflection is enough to create fades', s.stats.deepestFadeDb < -4, `deepest ${f(s.stats.deepestFadeDb, 1)} dB`);
-
-  // many scatterers, no LOS: the envelope should be Rayleigh.
-  // For unit mean power, E[r] = √π/2 ≈ 0.8862 and E[r²] = 1.
-  s.setScatterers(24); s.setLineOfSight(false);
-  {
-    let sumR = 0, sumR2 = 0;
-    const n = s.track.length;
-    const norm = Math.sqrt(s.meanPower);
-    for (const p of s.track) {
-      const r = Math.sqrt(p) / norm;
-      sumR += r; sumR2 += r * r;
-    }
-    const meanR = sumR / n;
-    const meanR2 = sumR2 / n;
-    check('NLOS envelope mean matches Rayleigh √π/2', Math.abs(meanR - Math.sqrt(Math.PI) / 2) < 0.06,
-      `E[r] = ${f(meanR, 4)} vs ${f(Math.sqrt(Math.PI) / 2, 4)}`);
-    check('NLOS envelope second moment is 1 by construction', Math.abs(meanR2 - 1) < 1e-9, `E[r²] = ${f(meanR2, 6)}`);
-  }
-
-  // a dominant direct ray shallows the fades — that is what K measures
-  s.setScatterers(12); s.setLineOfSight(true);
-  s.setKFactor(-6);
-  const lowK = s.stats.deepestFadeDb;
-  s.setKFactor(20);
-  check('a strong direct ray shallows the fades', s.stats.deepestFadeDb > lowK + 10,
-    `K = −6 dB: ${f(lowK, 1)} dB → K = 20 dB: ${f(s.stats.deepestFadeDb, 1)} dB`);
-  s.setKFactor(6);
-
-  // fades repeat every half wavelength
-  check('coherence distance is λ/2', Math.abs(s.stats.coherenceDistanceCm - wavelengthM(923) * 50) < 1e-6,
-    `${f(s.stats.coherenceDistanceCm, 2)} cm`);
-  // Doppler: 100 km/h at 923 MHz ≈ 85 Hz
-  s.setSpeed(100);
-  check('Doppler at 100 km/h, 923 MHz ≈ 85 Hz', Math.abs(s.stats.maxDopplerHz - 85.5) < 1.5, `${f(s.stats.maxDopplerHz, 1)} Hz`);
-  s.destroy();
+  // 正面對撞才是 λ/2；夾角小就疏很多，不能一律寫半波長
+  const head = echo.stripeGap(PATHS[0], PATHS[5]);
+  check('head-on fades repeat every λ/2', Math.abs(head - WAVE / 2) < 1e-4, `${f(head * 100, 2)} cm`);
+  check('paths from the same side fade much slower', echo.stripeGap(PATHS[4], PATHS[5]) > WAVE * 2, `${f(echo.stripeGap(PATHS[4], PATHS[5]) * 100, 1)} cm`);
+  check('Doppler at 100 km/h, 923 MHz ≈ 85 Hz', Math.abs(echo.dopplerHz(100) - 85.5) < 1.5, `${f(echo.dopplerHz(100), 1)} Hz`);
 }
 
 // ─────────────────────────────── Shannon
 {
-  const s: any = new ShannonScene({ canvasId: 'x' });
   for (const p of RADIO_PRESETS) {
     const c = shannonCapacity(p.bandwidthHz, dbToLinear(p.snrDb));
     check(`${p.id} runs below its own Shannon limit`, p.actualBitrate < c,
@@ -248,22 +231,47 @@ function check(label: string, ok: boolean, detail: string) {
     `${f(shannonCapacity(1, dbToLinear(33)) - shannonCapacity(1, dbToLinear(30)), 4)} bit/s/Hz`);
 
   // C(B) must saturate at S/(N₀ ln2)
-  s.applyPreset('lora-longfast');
   const n0 = dbToLinear(noiseFloorDbm(250_000, 6)) / 250_000;
   const sig = dbToLinear(noiseFloorDbm(250_000, 6) + (-17.5));
   const cInf = sig / (n0 * Math.LN2);
   const cHuge = shannonCapacity(1e12, sig / (n0 * 1e12));
   check('capacity saturates as bandwidth → ∞', Math.abs(cHuge / cInf - 1) < 0.01,
     `C(1 THz) = ${f(cHuge, 1)} vs C∞ = ${f(cInf, 1)} bit/s`);
-  s.destroy();
+
+  // 夏農課的收音機：SF 每加一格，門檻低 2.5 dB，一個字的時間變兩倍
+  for (const sf of [8, 9, 10, 11, 12]) check(`SF${sf} hears 2.5 dB deeper than SF${sf - 1}`, Math.abs(NEEDS[sf - 1] - NEEDS[sf] - 2.5) < 1e-9, `${NEEDS[sf]} dB`);
+  // 每種 SF 在自己的門檻上，速率都還在夏農極限以下（4/5 編碼、250 kHz）
+  for (const sf of [7, 9, 12]) {
+    const rate = (sf * 250_000 * 0.8) / 2 ** sf;
+    const c = shannonCapacity(250_000, dbToLinear(NEEDS[sf]));
+    check(`SF${sf} at its threshold stays below the limit`, rate < c, `${(rate / 1000).toFixed(2)} of ${(c / 1000).toFixed(2)} kbps`);
+  }
+  // 同一個地方、同一台收音機，只差講多慢
+  const right = (sf: number, snr: number) => Array.from({ length: 12 }, (_, i) => hearSentence(sf, snr, 31 + i * 97)).filter((w) => w.every((x, i) => x === MESSAGE[i])).length;
+  check('SF11 reads the sentence at its threshold', right(11, NEEDS[11] + 1) >= 9, `${right(11, NEEDS[11] + 1)}/12 sentences`);
+  check('SF7 hears nothing at the same place', right(7, NEEDS[11] + 1) === 0, `${right(7, NEEDS[11] + 1)}/12 sentences`);
+  // 玩得到的那個叉：站在開頭的位置轉到最快，速率就越過夏農極限；也只有這種時候可以說「誰來都聽不懂」
+  const here = snrFromMargin(link(PLACES.cliff, PLACES.forest).marginDb) - FAR * TREES_DB_PER_M;
+  check('SF7 at the start is faster than the limit', beyondLimit(7, here) && !beyondLimit(8, here), `${f(bitrate(7), 0)} vs C = ${f(limitBps(here), 0)} bps`);
+  for (const sf of [7, 8, 9]) {
+    // 剛好越過極限的地方，這種收音機一句也聽不對
+    const edge = 10 * Math.log10(2 ** (bitrate(sf) / 250_000) - 1);
+    check(`SF${sf} past the limit never reads a sentence`, right(sf, edge) === 0, `SNR ${f(edge, 1)} dB: ${right(sf, edge)}/12`);
+  }
 }
 
 // ─────────────────────────────── mesh
 {
-  const cfg = { nodeCount: 30, range: 26, hopLimit: 3, airtimeMs: 354, contentionWindowMs: 700 };
-  const result = compareModes(cfg, 40, 4242);
-  const by = (m: string) => result.find((r) => r.mode === m)!;
+  // Semtech 的空中時間公式：SF11、250 kHz、前導 16、4/5
+  check('LongFast 16 bytes on air', Math.abs(airtimeMs(16) - 354.3) < 0.5, `${f(airtimeMs(16), 1)} ms`);
+  check('「我在這裡，我沒事」 on air', Math.abs(airtimeMs(MESSAGE_BYTES) - 559.1) < 0.5, `${f(airtimeMs(MESSAGE_BYTES), 1)} ms`);
 
+  // 沒有山的空地：30 個人隨便站
+  const RUNS = 40;
+  const fields = Array.from({ length: RUNS }, (_, r) => openField(30, 26, 1 + r * 31));
+  const result = compareModes((r) => fields[r], RUNS);
+  const by = (m: string) => result.find((r) => r.mode === m)!;
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   check('every strategy terminates', result.every((r) => r.transmissions > 0), result.map((r) => r.transmissions.toFixed(1)).join(' / '));
   check('naive flooding transmits the most',
     by('naive').transmissions > by('counter').transmissions * 1.5,
@@ -272,44 +280,45 @@ function check(label: string, ok: boolean, detail: string) {
     by('naive').collisions > by('meshtastic').collisions * 2,
     `naive ${by('naive').collisions.toFixed(1)} vs meshtastic ${by('meshtastic').collisions.toFixed(1)}`);
   check('…and still delivers to fewer nodes than Meshtastic',
-    by('naive').deliveryRatio < by('meshtastic').deliveryRatio,
-    `naive ${(by('naive').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    by('dedupe').deliveryRatio < by('meshtastic').deliveryRatio,
+    `dedupe ${pct(by('dedupe').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('SNR-ordered back-off beats plain random back-off',
     by('meshtastic').deliveryRatio > by('counter').deliveryRatio,
-    `counter ${(by('counter').deliveryRatio * 100).toFixed(1)}% vs meshtastic ${(by('meshtastic').deliveryRatio * 100).toFixed(1)}%`);
+    `counter ${pct(by('counter').deliveryRatio)} vs meshtastic ${pct(by('meshtastic').deliveryRatio)}`);
   check('back-off + cancel cuts airtime versus dedupe alone',
     by('counter').airtimeMs < by('dedupe').airtimeMs * 0.7,
     `dedupe ${(by('dedupe').airtimeMs / 1000).toFixed(1)}s vs counter ${(by('counter').airtimeMs / 1000).toFixed(1)}s`);
+  const ceiling = fields.reduce((n, t) => n + reachable(t, 3).filter(Boolean).length / t.size, 0) / RUNS;
+  check('nobody beats the hop-limit ceiling', result.every((r) => r.deliveryRatio <= ceiling + 1e-9), `ceiling ${pct(ceiling)}`);
 
   // a higher hop limit must reach further, and cost more airtime
-  const h1 = compareModes({ ...cfg, hopLimit: 1 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
-  const h5 = compareModes({ ...cfg, hopLimit: 5 }, 15, 99).find((r) => r.mode === 'meshtastic')!;
+  const at = (hopLimit: number) => compareModes((r) => fields[r], 15, { ...LONGFAST, hopLimit }).find((r) => r.mode === 'meshtastic')!;
+  const [h1, h5] = [at(1), at(5)];
   check('raising the hop limit trades airtime for coverage',
     h5.deliveryRatio > h1.deliveryRatio && h5.airtimeMs > h1.airtimeMs,
-    `hop 1: ${(h1.deliveryRatio * 100).toFixed(0)}% / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${(h5.deliveryRatio * 100).toFixed(0)}% / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
+    `hop 1: ${pct(h1.deliveryRatio)} / ${(h1.airtimeMs / 1000).toFixed(1)}s → hop 5: ${pct(h5.deliveryRatio)} / ${(h5.airtimeMs / 1000).toFixed(1)}s`);
 
-  // same seed, same answer
-  const a = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  const b = new MeshSim({ ...cfg, mode: 'meshtastic' }, 555).runToCompletion();
-  check('simulation is deterministic for a given seed',
-    a.reached === b.reached && a.transmissions === b.transmissions && a.collisions === b.collisions,
-    `${a.reached}/${a.transmissions}/${a.collisions} twice`);
+  const twice = [0, 1].map(() => JSON.stringify(simulate(fields[0], { ...LONGFAST, mode: 'meshtastic' }, 555)));
+  check('simulation is deterministic for a given seed', twice[0] === twice[1], `${twice[0].length} chars twice`);
 
-  // only the ratio of airtime to back-off window matters: scale both and the
-  // outcome must not move. The page makes this claim, so it gets checked.
-  const scaled = compareModes({ ...cfg, airtimeMs: 3540, contentionWindowMs: 7000 }, 40, 4242);
-  const drift = Math.max(...scaled.map((r) =>
-    Math.abs(r.deliveryRatio - by(r.mode).deliveryRatio)));
-  check('scaling airtime and CW together changes nothing', drift < 0.02,
-    `largest delivery-ratio drift ${(drift * 100).toFixed(2)} pp`);
-
-  // widening the back-off window buys fewer collisions and costs latency
-  const narrow = compareModes({ ...cfg, contentionWindowMs: 100 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  const wide = compareModes({ ...cfg, contentionWindowMs: 2000 }, 25, 4242).find((r) => r.mode === 'meshtastic')!;
-  check('a wider back-off window trades latency for collisions',
-    wide.collisions < narrow.collisions && wide.completionMs > narrow.completionMs,
-    `CW 100 ms: ${narrow.collisions.toFixed(1)} col / ${(narrow.completionMs / 1000).toFixed(2)}s → ` +
-    `CW 2000 ms: ${wide.collisions.toFixed(1)} col / ${(wide.completionMs / 1000).toFixed(2)}s`);
+  // 真的那座山
+  const topo = topologyOf(PEOPLE);
+  const goal = PEOPLE.length - 1;
+  check('稜線的人喊不到登山口', !hears(topo, 0, goal), 'no direct link');
+  const near = PEOPLE.filter((_, i) => i < goal && hears(topo, i, goal)).length;
+  check('五個人喊得到登山口', near === 5, `${near}`);
+  const pairs = PEOPLE.flatMap((_, a) => PEOPLE.map((_, b) => [a, b])).filter(([a, b]) => {
+    const has = new Set([0, ...relay(topo, 0, new Set([0]), 0, 0).fresh]);
+    if (!a || !b || a === b || !has.has(a)) return false;
+    const second = relay(topo, a, has, 0, 1).fresh;
+    return second.includes(b) && relay(topo, b, new Set([...has, ...second]), 0, 2).fresh.includes(goal);
+  });
+  check('排班轉兩次就到得了', pairs.length >= 5, `${pairs.length} 種排法`);
+  const here = compareModes(() => topo, 100);
+  const mt = (m: string) => here.find((r) => r.mode === m)!;
+  check('山上：搶著喊送不到', mt('dedupe').targetRatio < 0.05 && mt('dedupe').collisions > 50, `${pct(mt('dedupe').targetRatio)}，撞 ${mt('dedupe').collisions.toFixed(0)} 人次`);
+  check('山上：只閉嘴，大約一半', mt('counter').targetRatio > 0.3 && mt('counter').targetRatio < 0.7, pct(mt('counter').targetRatio));
+  check('山上：兩條規矩都訂', mt('meshtastic').targetRatio > 0.9 && mt('meshtastic').transmissions < 5, `${pct(mt('meshtastic').targetRatio)}，講 ${mt('meshtastic').transmissions.toFixed(1)} 次`);
 }
 
 // ─────────────────────────────── draw paths
@@ -329,13 +338,6 @@ ok('LinkBudgetScene.draw for every preset', () => {
   s.setBudgetField('sensitivityDbm', -60); s.draw();
   s.destroy();
 });
-ok('AntennaArrayScene.draw across the parameter space', () => {
-  const s: any = new AntennaArrayScene({ canvasId: 'x' });
-  for (const n of [1, 3, 12, 24]) for (const d of [0.1, 0.5, 1.5]) {
-    s.setElements(n); s.setSpacing(d); s.setSteer(-80); s.draw(); s.setSteer(80); s.draw();
-  }
-  s.destroy();
-});
 ok('FresnelScene.draw at extremes', () => {
   const s: any = new FresnelScene({ canvasId: 'x' });
   s.setObstacleHeight(0); s.draw();
@@ -345,40 +347,10 @@ ok('FresnelScene.draw at extremes', () => {
   s.setFrequency(50); s.draw();
   s.destroy();
 });
-ok('MultipathScene.draw with 0 and 24 scatterers', () => {
-  const s: any = new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' });
-  s.setScatterers(0); s.draw(); s.chart.draw();
-  s.setScatterers(24); s.setLineOfSight(false); s.draw(); s.chart.draw();
-  s.setFrequency(6000); s.draw(); s.chart.draw();
-  s.destroy();
-});
-ok('ShannonScene.draw for every preset', () => {
-  const s: any = new ShannonScene({ canvasId: 'x' });
-  for (const p of RADIO_PRESETS) { s.applyPreset(p.id); s.draw(); }
-  s.setSnr(-30); s.draw(); s.setSnr(40); s.draw();
-  s.setBandwidth(1e3); s.draw(); s.setBandwidth(1e9); s.draw();
-  s.destroy();
-});
-ok('MeshScene.draw mid-flight and the comparison chart', () => {
-  const s: any = new MeshScene({ canvasId: 'x', chartCanvasId: 'y' });
-  s.draw();
-  for (let i = 0; i < 400; i++) s.sim.step(5);
-  s.draw();
-  s.clearComparison(); s.chart.draw();
-  s.runComparison(4); s.chart.draw();
-  for (const m of MESH_MODES) { s.setMode(m.id); s.draw(); }
-  s.destroy();
-});
-
-
 const SCENE_FACTORIES: [string, () => any][] = [
   ['InverseSquareScene', () => new InverseSquareScene({ canvasId: 'x' })],
   ['LinkBudgetScene', () => new LinkBudgetScene({ canvasId: 'x' })],
-  ['AntennaArrayScene', () => new AntennaArrayScene({ canvasId: 'x' })],
   ['FresnelScene', () => new FresnelScene({ canvasId: 'x' })],
-  ['MultipathScene', () => new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' })],
-  ['ShannonScene', () => new ShannonScene({ canvasId: 'x' })],
-  ['MeshScene', () => new MeshScene({ canvasId: 'x', chartCanvasId: 'y' })],
 ];
 
 // ─────────────────────────────── 同一座山：六課共用的地形與鏈路（細節在 src/lib/rf/map/*.test.ts）
