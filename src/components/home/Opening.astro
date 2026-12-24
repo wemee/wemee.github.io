@@ -89,7 +89,7 @@ const titles = Object.fromEntries(ids.map((id) => {
   @media (min-width: 701px) { .op-strip h1 br { display: none; } }
 
   /* 直的螢幕：字換成瘦高的，下面一條改成三層 */
-  @media (max-width: 700px), (max-aspect-ratio: 4/5) {
+  @media (max-width: 700px) and (max-aspect-ratio: 1/1), (max-aspect-ratio: 4/5) {
     .wide { display: none; }
     .tall { display: block; }
     .op-strip { grid-template-columns: 1fr auto; gap: 0 8px; padding: 10px 16px 12px; }
@@ -99,7 +99,7 @@ const titles = Object.fromEntries(ids.map((id) => {
     .op-tools { grid-row: 2; grid-column: 2; margin-right: -10px; }
     .op-tools > .op-again { margin-right: 0; font-size: 15px; padding: 0 12px; }
     .op-down span { display: none; }
-    .op-behind b { padding: 8px 10px 10px; font-size: clamp(16px, 5cqw, 28px); }
+    .op-behind b { padding: 8px 10px 10px; font-size: clamp(15px, 4.4cqw, 28px); text-wrap: balance; }
     .op-behind a { border-left-width: 6px; }
   }
   @media (min-width: 350px) and (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }
