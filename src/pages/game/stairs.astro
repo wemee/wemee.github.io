@@ -459,6 +459,19 @@ const rows = [
     dl { margin: 8px 0 10px; }
     dl div { padding: 3px 0; }
   }
+  /* 矮的筆電視窗：收據縮到三顆按鈕一次看得到 */
+  @media (min-height: 521px) and (max-height: 720px) and (min-aspect-ratio: 11/8) {
+    .card { padding: 10px 22px 12px; }
+    .notice { margin-top: -10px; padding-block: 4px; }
+    .paid svg { height: 90px; }
+    .paid b { font-size: 40px; }
+    .stamp { width: 88px; height: 88px; font-size: 28px; }
+    .stamp small { font-size: 11px; }
+    dl, .delivered dl { margin: 4px 0 8px; }
+    dl div { padding: 3px 0; }
+    .again { min-height: 50px; }
+    .more { margin-top: 8px; }
+  }
   @media (max-width: 374px) {
     dl div { grid-template-columns: 70px 1fr; }
     dd { font-size: 17px; }
@@ -473,6 +486,8 @@ const rows = [
     .bells { gap: 4px; }
     .bells i { width: 15px; height: 15px; }
     .phone button { width: 44px; height: 44px; }
+    /* 上下都塞不下，掛到右邊房間 */
+    .held { left: auto; right: 20px; transform: rotate(-1.5deg); }
     /* 樓梯間太窄，牌子放到右邊房間，才看得到張太太 */
     .call { gap: 4px; bottom: 8px; left: auto; right: 10px; width: min(300px, 50vw - 28vh - 24px); transform: none; }
     .go .keys, .go .touch { font-size: 13px; }

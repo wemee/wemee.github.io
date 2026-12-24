@@ -224,7 +224,7 @@
 
 ### 2.3 貪吃蛇（DQN）
 
-**載入**：`src/components/games/snake/SnakeGame.tsx:65-66`，用 `LidarExtractor` 加 `/models/snake/snake_lidar_weights.json`。純 JS 推論，不需要 TF.js。
+**載入**：`src/lib/games/snake/eyes.ts`（`WEIGHTS_URL` 與 `Net`），用 `LidarExtractor` 加 `/models/snake/snake_lidar_weights.json`。純 JS 推論，不需要 TF.js。
 
 **網路**：28 → 256 → 256 → 4，ReLU。key 是 `q_net.0/2/4.weight|bias`，weight 排列為 [輸出][輸入]（和下樓梯相反）。
 
@@ -242,9 +242,9 @@
 | 26、27 | (食物 x − 頭 x)/寬、(食物 y − 頭 y)/高 |
 
 - 目前行進方向**不在**輸入裡。模型給出反方向時，靠 `SnakeGameCore.ts:112` 忽略。新 Core 若改成「反向就死」，AI 會壞。
-- 有內部狀態：每個 tick 剛好呼叫一次 `predict`，新局要 `ai.reset()`（`SnakeGame.tsx:124`）。在 render 裡多呼叫一次，飢餓值就會錯。
+- 有內部狀態：每個 tick 剛好呼叫一次 `predict`，新局要 `ai.reset()`（`eyes.ts` 的 `Net.reset()`）。在 render 裡多呼叫一次，飢餓值就會錯。
 
-**綁定的規則**：10×10（`SnakeGame.tsx:33-34`）、起始長 3、置中、朝右、每次長 1 格、移到尾巴正要離開的那格不算撞（`SnakeGameCore.ts:180`）。
+**綁定的規則**：10×10（`snake/board.ts` 的 `SIZE`）、起始長 3、置中、朝右、每次長 1 格、移到尾巴正要離開的那格不算撞（`SnakeGameCore.ts:180`）。
 
 **訓練環境不是共用 Core**：`ml-training/environments/snake_env.py` 和 `wrappers.py` 是 Python 重寫的規則。CLAUDE.md 說的「單一來源」只對下樓梯成立；貪吃蛇改規則要兩邊一起改再重訓。
 
@@ -327,7 +327,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 ### 3.4 查詢參數與錨點
 
 - `/blog/?tag=標籤名`：標籤篩選可分享，不分大小寫；`/blog/?topic=主題` 是翻新後加的。都在 `src/lib/blog/contents.ts`。
-- `/game/stairs/#ai`（監視器）、`/game/stairs/?no=門牌`（同一棟樓）、`/game/breakout/?t=字&s=秒`（傳給朋友的牆）：分享出去的連結會帶。
+- `/game/stairs/#ai`（監視器）、`/game/stairs/?no=門牌`（同一棟樓）、`/game/breakout/?t=字&s=秒`（傳給朋友的牆）、`/game/tactics/?daily`（直接開今日戲碼）：分享出去的連結會帶。
 - `/lab/#foundations`、`/lab/#ml-core`、`/lab/#deep-applications`：`/lab/` 自己在用。
 - 文章標題的 id 由 remark 自動產生，外部可能有深連結。`astro.config.mjs:67-74` 的 markdown 處理器不要換。
 
