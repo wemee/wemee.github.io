@@ -312,4 +312,6 @@ const wave = (i: number) => {
     #align { order: 0; }
     .organ-say { right: 8px; font-size: clamp(14px, 4.35vw, 17px); }
   }
+  /* 手機橫拿：圖不能蓋滿整個螢幕，上下要留得出地方捲 */
+  @media (max-width: 1000px) and (max-height: 480px) { .sheet.right > .stage { --stage-h: 86svh; } }
 </style>

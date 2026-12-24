@@ -278,8 +278,8 @@ export function mountOrgan(target: string, on: Events = {}) {
       if (!want && w.gain < 0.01) extras.delete(note);
     }
     const total = [...extras.values()].reduce((s, w) => s + w.gain, 0);
-    // 疊越多條越高，稍微壓一點才不會衝出紙外
-    const share = 1 / (1 + 0.6 * total);
+    // 疊越多條越高，要壓一點。一個音最高是 1，紙的上下各放得下 1.3，全部的峰頂剛好疊在一起也不能出界
+    const share = Math.min(1, 1.2 / (1 + total));
     first.gain = share;
     scene.waves = [first, ...[...extras.values()].map((w) => ({ ratio: w.ratio, gain: w.gain * share }))];
 
