@@ -12,10 +12,12 @@ export interface Layout {
   x0: number;
   x1: number;
   col: number;
-  /** 前排站幾枝：桌機 16，手機 8（後 8 枝站在縫裡，看得到、不能拉） */
+  /** 前排站幾枝：桌機 16，手機 8。後 8 枝站在縫裡，只有畫和抄配方用得到；手一拉鉛筆，它們就收進紙袋 */
   front: number;
   /** row 是紅色「一圈有多長」那條線的高度 */
   wave: { top: number; bottom: number; mid: number; unit: number; cell: number; row: number };
+  /** 紅筆那一句寫在這個高度（字的正中間）。這一行是空出來的，再長的鉛筆也頂不到 */
+  say: number;
   bars: { base: number; range: number; width: number; cone: number };
   keys: { strip: number; top: number; bottom: number };
 }
@@ -53,6 +55,9 @@ const SHARP = 1.42;
 /** 收到底的時候，筆尖還露出多少（佔削尖那段的比例） */
 const PEEK = 1.12;
 
+/** 這麼寬的紙，「一圈」那一行右邊還塞得下一整句 */
+const ROOMY = 800;
+
 /** crown：按鈕排在圖的上緣（手機、平板），不是排在「一圈」那條線的右邊 */
 export function layout(x0: number, x1: number, h: number, front: number, crown = front <= 8): Layout {
   const wide = front > 8;
@@ -63,19 +68,26 @@ export function layout(x0: number, x1: number, h: number, front: number, crown =
   const bottom = h - (wide ? 14 : 8);
   const strip = bottom - keysHeight - rail;
   const top = crown ? 54 : 26;
-  const width = Math.min(col * 0.62, 31);
-  const cone = width * SHARP;
   const free = strip - top;
-  const waveBottom = top + free * (wide ? 0.545 : 0.5);
+  // 矮的手機筆尖也要跟著小，不然整排只剩筆尖，沒有地方拉
+  const width = Math.min(col * 0.62, 31, free * 0.09);
+  const cone = width * SHARP;
+  const waveBottom = top + free * (wide ? 0.535 : 0.46);
   const label = crown ? 26 : 64;
   const half = (waveBottom - label - top) / 2;
+  const row = waveBottom - (crown ? 9 : 26);
+  // 平板和橫拿的手機，「一圈」那一行的右半邊本來就空著；其他的在下面另外留一行
+  const own = !(crown && wide && x1 - x0 >= ROOMY);
+  const say = own ? waveBottom + (crown ? 12 : 17) : row;
+  const gap = own ? (crown ? 29 : 40) : 12;
   return {
     x0: x0 + gutter,
     x1: x1 - gutter,
     col,
     front,
-    wave: { top, bottom: waveBottom, mid: top + half, unit: half / 1.3, cell: col * (wide ? 6 : 5), row: waveBottom - (crown ? 9 : 26) },
-    bars: { base: strip, range: strip - waveBottom - cone * PEEK - (wide ? 12 : 8), width, cone },
+    wave: { top, bottom: waveBottom, mid: top + half, unit: half / 1.3, cell: col * (wide ? 6 : 5), row },
+    say,
+    bars: { base: strip, range: strip - waveBottom - cone * PEEK - gap, width, cone },
     keys: { strip, top: strip + rail, bottom },
   };
 }
@@ -136,14 +148,14 @@ function grid(p: Plot, l: Layout): void {
 /* ------------------------------------------------ 波 */
 
 /** 畫在紙上的 y。x 是離第一格左邊幾格 */
-function height(s: Scene, x: number): number {
-  const size = s.cycle.length;
+function height(s: Scene, x: number, cycle = s.cycle): number {
+  const size = cycle.length;
   let y = 0;
   for (const { ratio, gain } of s.waves) {
     const at = ((((x - s.flow) * ratio) % 1) + 1) % 1 * size;
     const i = Math.floor(at);
-    const a = s.cycle[i % size];
-    y += gain * (a + (s.cycle[(i + 1) % size] - a) * (at - i));
+    const a = cycle[i % size];
+    y += gain * (a + (cycle[(i + 1) % size] - a) * (at - i));
   }
   return y;
 }
@@ -161,14 +173,15 @@ function wave(p: Plot, l: Layout, s: Scene): void {
     p.ink([[x, top - 4], [x, row - 13]], { pen: 'pencil', width: 1.3, alpha: k > 1 ? 0.28 : 0.6, dash: [5, 6], seed: 20 + k * 40 });
   }
 
-  // 手畫的草稿：鉛筆灰，每一格都印一份
-  if (s.sketch && s.sketch.alpha > 0.01) {
+  // 手畫的草稿：鉛筆灰，和藍線一起流、一起擠，尖角被磨掉多少一直看得到
+  if (s.sketch && s.sketch.alpha > 0.01 && !s.teacher) {
     const { samples, alpha, upto } = s.sketch;
-    const n = Math.max(Math.round(samples.length * upto), 2);
-    for (let k = 0; l.x0 + k * cell < right; k++) {
-      const pts: Pt[] = [];
-      for (let i = 0; i <= n; i++) pts.push([l.x0 + (k + i / samples.length) * cell, mid - samples[i % samples.length] * unit]);
-      p.ink(pts, { pen: 'pencil', width: k ? 1.6 : 2.6, alpha: alpha * (k ? 0.35 : 0.85), wobble: 0, seed: 5 });
+    const pen = { pen: 'pencil' as const, width: 2.6, alpha: alpha * 0.85, wobble: 0, seed: 5 };
+    // 粗粗一道墊在底下，藍線抄近路的地方才看得出來
+    if (upto >= 1) plain(g, trace(l, right, s, samples), PENS.pencil.color, wide ? 10 : 8, alpha * 0.32, 'miter');
+    else {
+      const n = Math.max(Math.round(samples.length * upto), 2);
+      for (let k = 0; l.x0 + k * cell < right; k++) p.ink(Array.from({ length: n + 1 }, (_, i): Pt => [l.x0 + (k + i / samples.length) * cell, mid - samples[i % samples.length] * unit]), pen);
     }
   }
 
@@ -199,8 +212,9 @@ function wave(p: Plot, l: Layout, s: Scene): void {
   for (const x of [l.x0 + 1, l.x0 + one - 1]) p.ink([[x, y - 6], [x, y + 6]], { ...ink, seed: 9 });
   const often = `${Math.round(s.hz * s.repeats)} 次`;
   const x = Math.max(l.x0 + one + 10, l.x0 + 40);
-  // 很窄的手機放不下整句；小筆電的右邊要留給按鈕
-  write(g, (x + size * 7.4 < (row < bottom - 20 ? l.x1 - 290 : p.w) ? '每秒重複 ' : '每秒 ') + often, x, y, { pen: 'red', size });
+  // 很窄的手機放不下整句；右邊要留給按鈕，或紅筆那一句
+  const spare = row < bottom - 20 ? 290 : l.say === row ? 366 : l.x1 - p.w;
+  write(g, (x + size * 7.4 < l.x1 - spare ? '每秒重複 ' : '每秒 ') + often, x, y, { pen: 'red', size });
 }
 
 function line(l: Layout, right: number, f: (x: number) => number): Pt[] {
@@ -210,11 +224,26 @@ function line(l: Layout, right: number, f: (x: number) => number): Pt[] {
   return pts;
 }
 
-function plain(g: CanvasRenderingContext2D, pts: readonly Pt[], color: string, width: number): void {
+/** 草稿照它自己的取樣點畫。照螢幕的格子取的話，波一流動，尖角就忽尖忽平 */
+function trace(l: Layout, right: number, s: Scene, samples: Float32Array): Pt[] {
+  const { mid, unit, cell } = l.wave;
+  const [{ ratio, gain }, other] = s.waves;
+  if (other) return line(l, right, (x) => height(s, x, samples));
+  const size = samples.length;
+  const at = (px: number) => ((px - l.x0) / cell - s.flow) * ratio * size;
+  const pts: Pt[] = [];
+  for (let i = Math.floor(at(Math.min(0, l.x0 - 30))); i <= at(right) + 1; i++) pts.push([l.x0 + (i / size / ratio + s.flow) * cell, mid - gain * samples[((i % size) + size) % size] * unit]);
+  return pts;
+}
+
+function plain(g: CanvasRenderingContext2D, pts: readonly Pt[], color: string, width: number, alpha = 1, join: CanvasLineJoin = 'round'): void {
   g.save();
+  g.globalAlpha = alpha;
   g.strokeStyle = color;
   g.lineWidth = width;
-  g.lineJoin = g.lineCap = 'round';
+  g.lineCap = 'round';
+  g.lineJoin = join;
+  g.miterLimit = 5;
   g.beginPath();
   for (const q of pts) g.lineTo(q[0], q[1]);
   g.stroke();
@@ -224,6 +253,8 @@ function plain(g: CanvasRenderingContext2D, pts: readonly Pt[], color: string, w
 /* ------------------------------------------------ 鉛筆 */
 
 const PAINT = { light: '#ffd75e', body: YELLOW, dark: '#e3a008' };
+/** 縫裡那幾枝不能抓，所以不是黃的 */
+const PALE = { light: '#dfe6f0', body: '#c8d3e3', dark: '#a9b8cf' };
 const WOOD = { light: '#f7e3bd', body: '#efd3a0', dark: '#d9b478' };
 const LEAD = '#3a3f4c';
 
@@ -231,11 +262,11 @@ function bar(g: CanvasRenderingContext2D, l: Layout, s: Scene, n: number, hot: b
   const amp = s.bars[n - 1];
   const back = n > l.front;
   const shake = s.hum * Math.min(amp, 1) * 1.3 * Math.sin(s.time * 47 + n * 2.1) + s.rattle * Math.sin(s.time * 60 + n * 1.7);
-  pencil(g, barX(l, n) + shake, tipY(l, amp), l.bars.base + 4, l.bars.width * (back ? 0.5 : 1), { hot, plain: back, shadow: !back });
+  pencil(g, barX(l, n) + shake, tipY(l, amp), l.bars.base + 4, l.bars.width * (back ? 0.5 : 1), { hot, plain: back, shadow: !back, paint: back ? PALE : PAINT });
 }
 
 /** 一枝六角鉛筆，尖端朝上。tip 是筆尖，base 以下被紙袋遮住 */
-export function pencil(g: CanvasRenderingContext2D, x: number, tip: number, base: number, width: number, { hot = false, plain = false, shadow = true } = {}): void {
+export function pencil(g: CanvasRenderingContext2D, x: number, tip: number, base: number, width: number, { hot = false, plain = false, shadow = true, paint = PAINT } = {}): void {
   const h = width / 2;
   const cone = width * SHARP;
   const shoulder = tip + cone;
@@ -265,9 +296,9 @@ export function pencil(g: CanvasRenderingContext2D, x: number, tip: number, base
     g.fillRect(x + from, shoulder - width * 0.16, to - from, Math.max(base - shoulder + width * 0.16, 0));
   };
   if (base > shoulder - width * 0.16) {
-    face(-h, -facet, PAINT.light);
-    face(-facet - 0.3, facet, PAINT.body);
-    face(facet - 0.3, h, PAINT.dark);
+    face(-h, -facet, paint.light);
+    face(-facet - 0.3, facet, paint.body);
+    face(facet - 0.3, h, paint.dark);
   }
   // 木頭：削鉛筆機在三個面上各留一道圓弧，稜角的地方削得比較低
   const wood = (from: number, to: number, color: string) => {

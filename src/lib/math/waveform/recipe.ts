@@ -100,6 +100,17 @@ const loudness = (r: Recipe) => Math.sqrt(r.amp.reduce((s, a, i) => s + a * a * 
 /** 乘上這個再送去喇叭：鉛筆越多還是越大聲一點，但 16 枝全拉也不會爆 */
 export const gain = (r: Recipe): number => 1 / (0.6 + loudness(r));
 
+/* ------------------------------------------------ 拉鉛筆 */
+
+/** 把第 n 枝拉到多長。縮到底附近就當作收好了，不留一點點看不見的 */
+export function pulled(r: Recipe, n: number, to: number): Recipe {
+  const amp = [...r.amp];
+  amp[n - 1] = to < 0.035 ? 0 : Math.min(to, 1);
+  return { amp, phase: r.phase };
+}
+/** 只留前 keep 枝，後面的收進紙袋 */
+export const tucked = (r: Recipe, keep: number): Recipe => ({ amp: r.amp.map((a, i) => (i < keep ? a : 0)), phase: r.phase });
+
 /* ------------------------------------------------ 聽寫 */
 
 /** 開 0.6 次方之後比，短的鉛筆才不會被忽略（耳朵也不會忽略它） */
@@ -132,6 +143,8 @@ export const DICTATION: number[][] = [
   [1, 1, 1, 0, 0, 0],
 ];
 export const PASS = 90;
+/** 老師只用前幾枝。聽題目、交卷的時候，後面的都先收起來 */
+export const SHORT = 6;
 
 /** 相位全部打亂，長短不動。第 1 枝留在原地，才看得出變的是形狀，不是整條平移 */
 export function shaken(r: Recipe, random: () => number = Math.random): Recipe {

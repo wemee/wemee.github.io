@@ -8,10 +8,13 @@ const SCREENS = {
   '桌機 1280': [0, 934, 750, 16, false],
   '大桌機 1720': [0, 1330, 950, 16, false],
   '小筆電 1024': [0, 700, 640, 16, false],
-  '平板 820': [0, 820, 560, 16, true],
-  '手機橫拿': [0, 844, 420, 16, true],
-  '手機 390': [0, 390, 523, 8, true],
-  '手機 320': [0, 320, 420, 8, true],
+  '最矮的桌機': [0, 700, 540, 16, false],
+  '平板 820': [0, 820, 570, 16, true],
+  '小平板 744': [0, 744, 570, 16, true],
+  '手機橫拿': [0, 844, 440, 16, true],
+  '手機 390': [0, 390, 540, 8, true],
+  '手機 390，網址列佔著': [0, 390, 440, 8, true],
+  '手機 320': [0, 320, 440, 8, true],
 } as const;
 
 describe.each(Object.entries(SCREENS))('%s', (_, [x0, x1, h, front, crown]) => {
@@ -21,6 +24,14 @@ describe.each(Object.entries(SCREENS))('%s', (_, [x0, x1, h, front, crown]) => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(l.wave.unit).toBeGreaterThan(30);
   });
+  it('紅筆那一句自己有一行，拉滿的鉛筆也頂不到', () => {
+    const half = front > 8 && !crown ? 15 : 11;
+    expect(l.say + half).toBeLessThanOrEqual(tipY(l, 1) - 2);
+    // 不在「一圈」那一行，就要整行讓開；同一行的話右半邊是空的
+    if (l.say === l.wave.row) expect(x1 - (l.x0 + l.wave.cell + 120)).toBeGreaterThan(357);
+    else expect(l.say - half).toBeGreaterThanOrEqual(l.wave.row + (crown ? 8 : 24));
+  });
+  it('鉛筆拉得出長短：1/7 也有好幾個 px', () => expect(l.bars.range / 7).toBeGreaterThan(8.5));
   it('筆尖的高度和長短互相換得回來', () => {
     for (const a of [0, 0.3, 1]) expect(ampAt(l, tipY(l, a))).toBeCloseTo(a, 12);
   });

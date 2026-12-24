@@ -7,14 +7,17 @@ import { brush, createPaper, sfx, write } from '@/lib/math/paper';
 import { STRIP_EDGE, ampAt, barX, drawStrip, keyRect, layout, paint, type Layout, type Scene } from './draw';
 import { SONG, hzOf, keyboard, playing, type Key } from './keys';
 import { createPlayer } from './player';
-import { CARDS, COUNT, active, align, analyse, blend, copy, cycle, gain, peak, recipe, repeats, shaken, type Recipe } from './recipe';
+import { CARDS, COUNT, active, align, analyse, blend, copy, cycle, gain, peak, pulled, recipe, repeats, shaken, tucked, type Recipe } from './recipe';
 import { TABLE } from './synth';
 
 export interface Events {
   play?(note: number): void;
   /** 放開鉛筆。ns 是這一下碰過的 */
   pull?(ns: number[]): void;
-  draw?(): void;
+  /** 畫完一筆，從一圈的哪裡畫到哪裡（0～1） */
+  draw?(from: number, to: number): void;
+  /** 手指拉不到的那幾枝，自己收起來了 */
+  tuck?(): void;
   /** 彈完一句。take 是第幾句 */
   phrase?(take: number, sound: Recipe): void;
   /** 配方變了而且停下來了（不在變形、不在畫） */
@@ -127,9 +130,27 @@ export function mountOrgan(target: string, on: Events = {}) {
   /** 慢慢變成另一個配方 */
   function glide(to: Recipe, seconds = 0.45, curve = ease.inOutCubic): void {
     if (sketch) sketch.fading = true;
+    keep = COUNT;
     if (calm) return set(copy(to));
     morph = { from: copy(now), to: copy(to), t: 0, seconds, curve };
     wake();
+  }
+
+  /** 正在收，收到只剩前幾枝。COUNT 是沒有要收 */
+  let keep = COUNT;
+  /** 第 left 枝以後的收進紙袋。一口氣收掉波會跳一下，所以慢慢縮（在 step 裡） */
+  function tuck(left: number): boolean {
+    if (now.amp.every((a, i) => i < left || !a)) return false;
+    morph = null;
+    if (sketch) sketch.fading = true;
+    keep = left;
+    wake();
+    return true;
+  }
+  /** 等不及了，直接收完 */
+  function tuckNow(): void {
+    if (keep < COUNT) set(tucked(now, keep));
+    keep = COUNT;
   }
 
   /* ------------------------------------------------ 音 */
@@ -224,6 +245,11 @@ export function mountOrgan(target: string, on: Events = {}) {
       dirty = true;
       if (k >= 1) morph = null;
     }
+    if (keep < COUNT) {
+      now = { amp: now.amp.map((a, i) => (i < keep ? a : calm || a < 0.01 ? 0 : damp(a, 0, 14, dt))), phase: now.phase };
+      dirty = true;
+      if (now.amp.every((a, i) => i < keep || !a)) keep = COUNT;
+    }
     stepSong(dt);
 
     const notes = [...held.keys()];
@@ -278,8 +304,7 @@ export function mountOrgan(target: string, on: Events = {}) {
     scene.bars = bars;
 
     if (sketch) {
-      // 波開始往右流，留在原地的草稿就只會礙眼
-      if (showy && !drawing) sketch.fading = true;
+      // 配方沒變，草稿就一直留著給人比
       if (sketch.fading) sketch.alpha = damp(sketch.alpha, 0, 9, dt);
       if (sketch.alpha < 0.02) sketch = null;
     }
@@ -287,13 +312,14 @@ export function mountOrgan(target: string, on: Events = {}) {
     const shown = teacher ?? now;
     if (dirty) {
       cycle(shown, SAMPLES * 2, raw);
-      if (!drawing) fit = Math.min(1, TALL / Math.max(peak(raw), 0.01));
+      // 草稿的尖角比藍線高，也要留在紙上
+      if (!drawing) fit = Math.min(1, TALL / Math.max(peak(raw), sketch && !sketch.fading ? peak(sketch.samples) : 0, 0.01));
       const table = cycle(shown, TABLE);
       const g = gain(shown);
       for (let i = 0; i < TABLE; i++) table[i] *= g;
       player.table(table);
       dirty = false;
-      if (!morph && !drawing && !teacher) {
+      if (!morph && !drawing && !teacher && keep === COUNT) {
         sliders.forEach((s, i) => s.setAttribute('aria-valuenow', String(Math.round(now.amp[i] * 100))));
         on.settle?.(now);
       }
@@ -307,7 +333,7 @@ export function mountOrgan(target: string, on: Events = {}) {
     scene.hz = hzOf(lead);
     scene.teacher = !!teacher;
 
-    const busy = !!(sounding || morph || song || queue.length || moving || drawing || sketch?.fading || dc || scene.hum || scene.flow || scene.rattle || extras.size || zoom !== fit || first.ratio !== 1);
+    const busy = !!(sounding || morph || keep < COUNT || song || queue.length || moving || drawing || sketch?.fading || dc || scene.hum || scene.flow || scene.rattle || extras.size || zoom !== fit || first.ratio !== 1);
     running = busy;
     return busy;
   }
@@ -332,6 +358,7 @@ export function mountOrgan(target: string, on: Events = {}) {
     const w = lay.wave;
     const cell = Math.floor((x - lay.x0) / w.cell);
     morph = null;
+    keep = COUNT;
     scene.flow = 0;
     lead = 0;
     scene.waves[0].ratio = 1;
@@ -370,7 +397,7 @@ export function mountOrgan(target: string, on: Events = {}) {
     dirty = true;
     wake();
     if (d.moved <= 3) return;
-    on.draw?.();
+    on.draw?.(d.lo / SAMPLES, (d.hi + 1) / SAMPLES);
     setTimeout(() => !drawing && !held.size && !song && next(), 650);
   }
 
@@ -379,18 +406,20 @@ export function mountOrgan(target: string, on: Events = {}) {
   function pull(n: number, to: number): void {
     morph = null;
     if (sketch) sketch.fading = true;
-    // 縮到底附近就當作收好了，不留一點點看不見的
-    const v = to < 0.035 ? 0 : Math.min(to, 1);
-    const amp = [...now.amp];
+    const before = now.amp[n - 1];
+    set(pulled(now, n, to));
     // 只是木頭碰一下，不能蓋過正在響的音
-    if ((amp[n - 1] === 0) !== (v === 0)) sound.click({ freq: 700, gain: 0.05, id: 'pencil', gap: 60 });
-    amp[n - 1] = v;
-    set({ amp, phase: now.phase });
+    if (!before !== !now.amp[n - 1]) sound.click({ freq: 700, gain: 0.05, id: 'pencil', gap: 60 });
+  }
+  /** 手機只拉得到前排。後排留著的話，他怎麼拉都收不乾淨 */
+  function frontOnly(): void {
+    if (lay.front < COUNT && tuck(lay.front)) on.tuck?.();
   }
   function pullHand(x: number, y: number) {
     let last: { n: number; v: number } | null = null;
     const touched = new Set<number>();
     if (!held.size) press(0, 'edit');
+    frontOnly();
     const move = (px: number, py: number) => {
       const n = clamp(Math.floor((px - lay.x0) / lay.col) + 1, 1, lay.front);
       const v = clamp(ampAt(lay, py), 0, 1);
@@ -411,6 +440,7 @@ export function mountOrgan(target: string, on: Events = {}) {
       end() {
         scene.hot = null;
         release(0, 'edit');
+        tuckNow();
         wake();
         on.pull?.([...touched]);
       },
@@ -561,12 +591,15 @@ export function mountOrgan(target: string, on: Events = {}) {
       if (!go) return;
       e.preventDefault();
       begin();
+      frontOnly();
       pull(n, clamp(Math.round((now.amp[i] + go) * 100) / 100, 0, 1));
       press(0, 'show');
     });
     s.addEventListener('keyup', (e) => {
       release(0, 'show');
-      if (/Up|Down|Home|End/.test(e.key)) on.pull?.([n]);
+      if (!/Up|Down|Home|End/.test(e.key)) return;
+      tuckNow();
+      on.pull?.([n]);
     });
     paper.el.append(s);
     return s;
@@ -574,6 +607,7 @@ export function mountOrgan(target: string, on: Events = {}) {
   function place(): void {
     // 按鈕和那句紅字跟著「一圈」那一排走
     paper.el.style.setProperty('--row', `${lay.wave.row - 24}px`);
+    paper.el.style.setProperty('--say', `${lay.say}px`);
     sliders.forEach((s, i) => {
       s.hidden = i >= lay.front;
       s.style.cssText = `left:${barX(lay, i + 1) - lay.col / 2}px;top:${lay.wave.bottom}px;width:${lay.col}px;height:${lay.bars.base - lay.wave.bottom}px`;
@@ -656,6 +690,13 @@ export function mountOrgan(target: string, on: Events = {}) {
     use(to: Recipe, seconds?: number): void {
       begin();
       glide(to, seconds);
+    },
+    /** 只留前 left 枝，回傳收完的樣子 */
+    keep(left: number): Recipe {
+      begin();
+      if (morph) set(copy(morph.to));
+      tuck(left);
+      return tucked(now, left);
     },
     /** 打亂相位。只有一枝鉛筆時搖了也只是平移，回傳 false */
     shake(): boolean {

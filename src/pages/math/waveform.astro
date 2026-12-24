@@ -28,7 +28,7 @@ const wave = (i: number) => {
     <p class="organ-say" id="say" role="status"></p>
   </Fragment>
 
-  <Note id="draw" hint="在藍線上面直接畫一筆">你畫，鉛筆自己動：再醜的一圈，都拆得成這一排。灰的是你畫的，藍的是十六枝鉛筆盡力描出來的。</Note>
+  <Note id="draw" hint="在藍線上面直接畫一筆">你畫，鉛筆自己動：再醜的一圈，都拆得成這一排。灰的是你畫的，藍的是十六枝鉛筆盡力描出來的，尖角總是差一點。</Note>
   <div class="takes" id="takes">
     <p>每畫一圈，它就接一句小星星。</p>
     <ol>
@@ -60,9 +60,9 @@ const wave = (i: number) => {
     <button type="button" class="math-btn" id="send">把現在這個聲音寄給朋友</button>
   </section>
 
-  <Challenge goals={['疊出一條方的波。用拉的、用畫的都算', '不碰琴鍵，讓聲音高八度（至少留兩枝鉛筆）', '聽寫：配出老師的聲音，90 分']}>三題，前兩題用想的，最後一題用聽的。</Challenge>
+  <Challenge goals={['疊出一條方的波。用拉的、用畫的都行，抄的不算', '不碰琴鍵，讓聲音高八度（至少留兩枝鉛筆）', '聽寫：配出老師的聲音，90 分']}>三題，前兩題用想的，最後一題用聽的。</Challenge>
   <div class="dictation">
-    <p>老師只用前 6 枝，每枝不是拉滿、一半，就是沒有。他的波故意搖亂了，用看的抄不到。</p>
+    <p>老師只用前 6 枝，後面的會先收起來。每枝不是拉滿、一半，就是沒有。他的波故意搖亂了，用看的抄不到。</p>
     <div>
       <button type="button" class="math-btn" id="ask">聽題目</button>
       <button type="button" class="math-btn" id="hand">交卷</button>
@@ -83,7 +83,8 @@ const wave = (i: number) => {
   import { quiz, reveal } from '@/lib/math/paper';
   import { mountGibbs } from '@/lib/math/waveform/gibbs';
   import { mountOrgan } from '@/lib/math/waveform/organ';
-  import { CARDS, DICTATION, PASS, SQUARE, active, addSine, align, aligned, cycle, decode, encode, peak, recipe, repeats, score, shaken, squareness, worst, type Recipe } from '@/lib/math/waveform/recipe';
+  import { authorship, judgeDraw, judgePull, type Verdict } from '@/lib/math/waveform/judge';
+  import { CARDS, DICTATION, PASS, SHORT, SQUARE, addSine, aligned, cycle, decode, encode, peak, recipe, score, shaken, squareness, worst, type Recipe } from '@/lib/math/waveform/recipe';
   import { TABLE } from '@/lib/math/waveform/synth';
 
   const $ = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.querySelector<T>(`#${id}`)!;
@@ -113,7 +114,29 @@ const wave = (i: number) => {
     say('六句都有了，回頭聽一次整首');
   };
 
+  /* ---------------- 紅筆 */
+  const corner = document.querySelector<HTMLElement>('.quiz-say')!;
+  /** 「換你」下面那一行現在看不看得到。手機上多半捲在外面，或被圖蓋著，那就要寫在圖上 */
+  const inView = () => {
+    const { top, bottom } = corner.getBoundingClientRect();
+    const cover = matchMedia('(max-width: 860px)').matches ? organ.paper.el.getBoundingClientRect().bottom : 0;
+    return top >= cover - 4 && bottom <= innerHeight;
+  };
+  let told = false;
+  const react = (v: Verdict) => {
+    // 先打勾再寫字，不然剛寫的會被擦掉
+    if (v.goal !== undefined) test.check(v.goal);
+    if (v.first) reveal('first');
+    // 手又動過了，上一句就過期了
+    test.say(v.hint ?? '');
+    const text = v.say ?? (v.hint && !test.passed && !inView() ? v.hint : '');
+    if (text) say(text);
+    else if (!told) line.classList.remove('on');
+    told = false;
+  };
+
   /* ---------------- 樂器 */
+  const author = authorship();
   const notes = new Set<number>();
   const organ = mountOrgan('#stage', {
     play(note) {
@@ -122,43 +145,23 @@ const wave = (i: number) => {
     },
     pull(ns) {
       reveal('pull');
-      look(ns);
+      author.pull(organ.recipe, ns);
+      react(judgePull(organ.recipe, ns, author.mine));
     },
-    draw() {
+    draw(from, to) {
       reveal('draw');
-      if (squareness(organ.recipe) > SQUARE) square();
+      author.draw(from, to);
+      react(judgeDraw(organ.recipe, author.mine));
+    },
+    tuck() {
+      told = true;
+      say('後面八枝太細，手指拉不到，先收起來');
     },
     phrase: keep,
     settle: (r) => ($('align').hidden = aligned(r)),
   });
-
-  function square() {
-    test.check(0);
-    say('方的。奇數枝才有份，第 n 枝剛好是 1/n');
-  }
-  /** 鉛筆放手之後，看看做出了什麼 */
-  function look(ns: number[]) {
-    const r = organ.recipe;
-    const on = active(r);
-    const like = squareness(r);
-    if (like > SQUARE) return square();
-    if (on.length > 1 && !on.includes(1) && repeats(r) === 1) {
-      reveal('first');
-      return say('第 1 枝不見了，音高還在');
-    }
-    const times = repeats(r);
-    if (on.length > 1 && times > 1) {
-      if (times === 2) {
-        test.check(1);
-        return say('只剩偶數枝，一格就重複兩次：高八度');
-      }
-      return test.say(times === 4 ? '衝過頭了，這是高兩個八度。' : `高是高了，可是一格重複了 ${times} 次，不是八度。`);
-    }
-    if (squareness(align(r)) > SQUARE) return test.say('長短都對了，可是大家的起跑點不一樣。按「整隊」。');
-    const odd = on.every((n) => n % 2);
-    if (odd && on.length > 2 && like > 0.93) test.say('快方了。第 n 枝是第 1 枝的 1/n，再往後面多拉一枝。');
-    else if (on.length > 3 && on.filter((n) => n % 2).length === 1 && ns.some((n) => n % 2)) test.say(`第 ${on.find((n) => n % 2)} 枝還留著，它一個人就把音高拉回來了。`);
-  }
+  // 開場自己演到方波的時候，碰一下不能算他疊的
+  organ.paper.onTouch(() => author.copy(organ.recipe));
 
   $('sing').onclick = () => organ.next();
   $('shake').onclick = () => {
@@ -168,13 +171,17 @@ const wave = (i: number) => {
   };
   $('align').onclick = () => {
     organ.align();
-    setTimeout(() => squareness(organ.recipe) > SQUARE && square(), 1000);
+    setTimeout(() => squareness(organ.recipe) > SQUARE && react(judgePull(organ.recipe, [], author.mine)), 1000);
   };
-  $('replay').onclick = () => organ.replay(takes);
+  $('replay').onclick = () => {
+    organ.replay(takes);
+    author.copy(takes[takes.length - 1]);
+  };
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-card]')) {
     b.onclick = () => {
       const card = CARDS[Number(b.dataset.card)];
       organ.use(card.recipe);
+      author.copy(card.recipe);
       void organ.sample(1.5);
       say(card.say);
     };
@@ -191,6 +198,7 @@ const wave = (i: number) => {
   };
   deal();
   const listen = async (text = '紅的是老師，接著是你', seconds = 3) => {
+    organ.keep(SHORT);
     say(text, seconds);
     if (await organ.teach(theirs, 1.3)) await organ.sample(1.3);
   };
@@ -201,15 +209,17 @@ const wave = (i: number) => {
     void listen();
   };
   $('hand').onclick = () => {
-    const got = score(organ.recipe, theirs);
+    const mine = organ.keep(SHORT);
+    const got = score(mine, theirs);
     if (got >= PASS) {
       test.check(2);
       return void listen(`${got} 分。兩條波長得不一樣，耳朵說是同一個`, 8);
     }
-    const { n, too } = worst(organ.recipe, theirs);
+    const { n, too } = worst(mine, theirs);
     // 先讓他自己聽，聽了幾次還不對才講明白
-    test.say(++tries < 3 ? `${got} 分。第 ${n} 枝聽起來不對。` : `${got} 分。第 ${n} 枝太${too}了。`);
-    void listen();
+    const text = `${got} 分。第 ${n} 枝${++tries < 3 ? '聽起來不對' : `太${too}了`}`;
+    test.say(text);
+    void (inView() ? listen() : listen(text));
   };
 
   /* ---------------- 寄給朋友 */
@@ -219,11 +229,12 @@ const wave = (i: number) => {
     if (result === 'copied') say('網址複製好了，貼給朋友');
     if (result !== 'failed') return;
     history.replaceState(null, '', url);
-    say('複製不了，網址列現在就是那個聲音，自己抄一下');
+    say('複製不了，直接抄網址列，就是這個聲音');
   };
   const gift = decode(new URLSearchParams(location.hash.slice(1)).get('s') ?? '');
   if (gift) {
     organ.use(gift);
+    author.copy(gift);
     say('有人寄了一個聲音給你。按琴鍵聽聽看', 20);
   }
 
@@ -260,7 +271,8 @@ const wave = (i: number) => {
   .organ-tools .math-btn, .organ-tools [data-part] { cursor: pointer; }
   .organ-tools .math-btn.lit { background: var(--mark); }
 
-  .organ-say { position: absolute; z-index: 2; right: calc(var(--margin-w) + 22px); top: calc(var(--row, 50%) + 58px); max-width: 60%; padding: 2px 10px; background: color-mix(in srgb, var(--paper) 88%, transparent); font: 24px/1.5 var(--hand); color: var(--red-text); text-align: right; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  /* 自己有一行（organ 量好放在 --say），不用墊底色，也蓋不到鉛筆 */
+  .organ-say { position: absolute; z-index: 2; right: calc(var(--margin-w) + 18px); top: var(--say, 50%); translate: 0 -50%; font: 23px/1.3 var(--hand); color: var(--red-text); white-space: nowrap; text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper); pointer-events: none; opacity: 0; transition: opacity 0.4s; }
   .organ-say.on { opacity: 1; transition-duration: 0.15s; }
 
   .takes { margin-top: 10px; font: 18px/1.6 var(--hand); color: var(--pencil); }
@@ -293,11 +305,11 @@ const wave = (i: number) => {
   @media (min-width: 861px) and (max-width: 1120px) { .organ-tools .math-btn { padding-inline: 10px; } }
   @media (max-width: 860px) {
     /* 波、鉛筆、琴鍵都要放得下，比一般的課高一點 */
-    .sheet.right > .stage { --stage-h: clamp(420px, 62svh, 560px); }
+    .sheet.right > .stage { --stage-h: clamp(440px, 64svh, 570px); }
     .sheet > .stage > .organ-tools { inset: 6px auto auto 8px; }
     .sheet.right > .stage > .mute { inset: 4px 4px auto auto; }
     .organ-tools .math-btn { padding-inline: 13px; }
     #align { order: 0; }
-    .organ-say { right: 8px; top: calc(var(--row, 50%) + 36px); max-width: 78%; font-size: 18px; }
+    .organ-say { right: 8px; font-size: clamp(14px, 4.35vw, 17px); }
   }
 </style>
