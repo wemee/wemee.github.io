@@ -37,7 +37,7 @@ related: ["/physics/rf/mesh/"]
 Meshtastic 的答案是：**都不是。它基本上不挑。**
 
 <figure class="mesh-fig">
-<svg viewBox="0 0 420 340" role="img" aria-label="三種轉送策略的比較：AODV/DSR 建立路徑、GPSR 用座標貪婪選鄰居、Meshtastic 氾濫式廣播">
+<svg viewBox="0 0 420 372" role="img" aria-label="三種轉送策略的比較：AODV/DSR 建立路徑、GPSR 用座標貪婪選鄰居、Meshtastic 氾濫式廣播">
   <text class="t-hi" x="14" y="40">AODV / DSR</text>
   <text class="t-sm" x="14" y="58">建立一條路徑</text>
   <text class="t-sm" x="14" y="74">再沿著它走</text>
@@ -65,11 +65,12 @@ Meshtastic 的答案是：**都不是。它基本上不挑。**
   <circle class="node" cx="185" cy="212" r="6"/>
   <circle class="node-on" cx="216" cy="186" r="7"/>
   <line class="link-cy" x1="178" y1="178" x2="207" y2="185"/>
-  <path class="link-cy" d="M216 186 L232 190" stroke-dasharray="3 3"/>
+  <path class="link-cy" d="M226 184 L262 175" stroke-dasharray="3 3"/>
   <circle class="node" cx="360" cy="152" r="8"/>
   <text class="t-sm" x="360" y="138" text-anchor="middle">D</text>
   <text class="t-sm" x="290" y="216" text-anchor="middle">→ 往 D 的方向貪婪前進</text>
   <line class="link-dash" x1="14" y1="232" x2="406" y2="232"/>
+  <g transform="translate(0 15)">
   <text class="t-hi" x="14" y="276">Meshtastic</text>
   <text class="t-sm" x="14" y="294">誰收到誰轉</text>
   <text class="t-sm" x="14" y="310">沒有「路徑」的概念</text>
@@ -85,6 +86,7 @@ Meshtastic 的答案是：**都不是。它基本上不挑。**
   <circle class="node" cx="292" cy="264" r="5"/>
   <circle class="node" cx="168" cy="284" r="5"/>
   <text class="t-sm" x="352" y="292" text-anchor="middle">全部往外擴散</text>
+  </g>
 </svg>
 <figcaption>三種轉送哲學。前兩種都在回答「下一跳給誰」，Meshtastic 則是把這個問題整個取消掉。</figcaption>
 </figure>
