@@ -149,10 +149,6 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
   #why div { flex: none; display: flex; gap: 8px; }
   #again { background: var(--mark); }
   @keyframes slip-in { from { translate: 0 100%; } }
-  /* KaTeX 把分數的上下兩層疊成滿版的方塊，會蓋住分母，點不到：只留有名字的項收點擊 */
-  .machines :global(.formula .katex *) { pointer-events: none; }
-  .machines :global(.formula .katex [data-part]) { pointer-events: auto; }
-
   .machines { display: grid; }
   .machines > div { grid-area: 1 / 1; }
   .machines > [hidden] { visibility: hidden; }

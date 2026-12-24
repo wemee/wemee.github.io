@@ -5,7 +5,6 @@ import Formula from '@/components/math/Formula.astro';
 import Challenge from '@/components/math/Challenge.astro';
 import Sheet from '@/components/math/Sheet.astro';
 import Tex from '@/components/math/Tex.astro';
-import '@/lib/math/calculus/lessons/lessons.css';
 ---
 <MathLayout
   title="鏈式法則：三顆咬在一起的齒輪"
@@ -80,8 +79,6 @@ import '@/lib/math/calculus/lessons/lessons.css';
   .machine :global(sup) { font-size: 0.68em; line-height: 0; }
   .keep { white-space: nowrap; }
   .wide { overflow-x: auto; }
-  /* 紙邊變窄的時候，整條公式還是要看得完 */
-  @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15.5px; } }
   /* 平板：算式縮一號，才不會碰到紅齒輪和紙邊 */
   @media (max-width: 960px) { .read { font-size: 44px; } }
   @media (max-width: 860px) {

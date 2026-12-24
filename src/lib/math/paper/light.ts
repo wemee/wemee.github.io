@@ -42,6 +42,14 @@ export function pin(part: string | null): void {
   update();
 }
 
+/** 有些課一亮，上面筆記裡的字就跟著換、多一行，公式會從手底下跑掉。捲回來，讓正在指的那一項留在原地 */
+function steady(el: Element, act: () => void): void {
+  const before = el.getBoundingClientRect().top;
+  act();
+  const off = el.getBoundingClientRect().top - before;
+  if (Math.abs(off) > 1) scrollBy({ top: off, behavior: 'instant' });
+}
+
 export function onLight(fn: Listener): () => void {
   listeners.add(fn);
   fn(shown);
@@ -54,7 +62,7 @@ export function linkParts(root: Document | HTMLElement = document): () => void {
   const on = (type: string, fn: (event: any) => void) => root.addEventListener(type, fn, { signal: abort.signal });
   const partOf = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('[data-part]')?.dataset.part ?? null;
 
-  on('pointerover', (e: PointerEvent) => e.pointerType === 'mouse' && partOf(e.target) && light(partOf(e.target)));
+  on('pointerover', (e: PointerEvent) => e.pointerType === 'mouse' && partOf(e.target) && steady(e.target as Element, () => light(partOf(e.target))));
   on('pointerout', (e: PointerEvent) => e.pointerType === 'mouse' && partOf(e.target) && light(partOf(e.relatedTarget)));
   on('focusin', (e: FocusEvent) => partOf(e.target) && (e.target as Element).matches(':focus-visible') && light(partOf(e.target)));
   on('focusout', (e: FocusEvent) => partOf(e.target) && light(null));
@@ -62,7 +70,7 @@ export function linkParts(root: Document | HTMLElement = document): () => void {
     const part = partOf(e.target);
     // 紙自己處理點擊（要先看點到哪一筆），這裡只管文字與公式
     if ((e.target as Element).closest?.('[data-stage]')) return;
-    if (part) pin(part);
+    if (part) steady(e.target as Element, () => pin(part));
     else if (pinned) pin(null);
   });
   on('keydown', (e: KeyboardEvent) => {

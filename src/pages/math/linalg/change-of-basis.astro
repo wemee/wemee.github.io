@@ -81,10 +81,6 @@ const WHY = '為\u2060什\u2060麼';
   .stage-tools .math-btn[hidden], .writer[hidden] { display: none; }
   .quiz .start { margin: 10px 0 4px; }
   .head .ask { text-wrap: balance; }
-  /* KaTeX 的分數、直式是一層層疊起來的，空的那層會攔走滑鼠和手指。只讓有黃底線的項目接，上下疊的時候點的範圍縮小一點，不要搶到隔壁 */
-  .formula .katex { pointer-events: none; }
-  .formula .enclosing[data-part] { pointer-events: auto; }
-  .formula :is(.mfrac, .mtable) .enclosing[data-part]::after { inset: -4px -3px; }
 
   /* 換你寫的那張紙條 */
   .writer { position: absolute; z-index: 3; left: 72px; top: 20px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 10px 14px 10px 18px; rotate: -1.2deg; border: 1.4px solid rgb(31 58 110 / 0.75); background: #fff; box-shadow: 4px 6px 0 rgb(31 58 110 / 0.13); font: 34px/1 var(--hand); color: var(--ink); }

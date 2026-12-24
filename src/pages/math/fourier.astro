@@ -86,8 +86,6 @@ import Sheet from '@/components/math/Sheet.astro';
   .fx-tools { position: absolute; z-index: 3; right: 64px; top: 12px; display: flex; gap: 8px; }
   /* 甲上蓋在畫的旁邊，不要蓋到那排圓和按鈕 */
   #stage .stage-stamp { bottom: 27%; }
-  /* 小筆電的紙邊窄一點，第二條公式的 /N 會被切掉 */
-  @media (min-width: 861px) and (max-width: 1220px) { .sheet .formula-tex { font-size: 19px; } }
   @media (max-width: 860px) {
     .sheet:has(#stage) { --stage-h: 66svh; }
     .fx-hint { bottom: 12px; font-size: 21px; }

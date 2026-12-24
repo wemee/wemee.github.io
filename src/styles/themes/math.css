@@ -158,14 +158,23 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); c
 .formula { margin: 26px 0 6px; color: var(--ink); }
 .formula-tex { overflow-x: auto; overflow-y: hidden; padding: 10px 2px; font-size: 21px; scrollbar-width: thin; }
 .formula.m .formula-tex { font-size: 18px; }
+/* 這個寬度的紙邊只剩 250px 上下，長公式縮一號才不會被切掉右邊 */
+@media (min-width: 861px) and (max-width: 1260px) { .formula-tex { font-size: 18px; } .formula.m .formula-tex { font-size: 15.5px; } }
 .formula .katex-display { margin: 0; text-align: left; }
 .formula .katex-display > .katex { text-align: left; }
+/* 外殼不准 svg 超過外框，可是 \vec 的箭頭外框就是 0 寬，會整枝不見 */
+.katex svg { max-width: none; }
 .formula .enclosing[data-part] { position: relative; cursor: pointer; border-radius: 3px; box-shadow: inset 0 -3px color-mix(in srgb, var(--mark) 75%, transparent); transition: background-color 0.12s; }
-/* 手指比字粗，點的範圍往外多給一圈 */
+/* 裡面有矩陣、分數、積分的項比一行字高：底線要畫在最下面，不是從中間穿過去；亮起來也要整塊包住 */
+.formula .enclosing[data-part]:has(.mtable, .mfrac, .large-op) { display: inline-block; }
+/* 手指比字粗，點的範圍往外多給一圈。上下疊著的（矩陣）給小一點，分數的分子只往上長、分母只往下長，才不會搶到隔壁 */
 .formula .enclosing[data-part]::after { content: ''; position: absolute; inset: -9px -3px; }
+.formula .col-align-c .enclosing[data-part]::after { inset: -4px -3px; }
+.formula .mfrac .vlist > :first-child .enclosing[data-part]::after { inset: -1px -3px -13px -7px; }
+.formula .mfrac .vlist > :last-child .enclosing[data-part]::after { inset: -13px -3px -1px -7px; }
 .formula .enclosing[data-part].lit { background: var(--mark); }
-/* KaTeX 每一疊（多行的最後一行、分數、上下標）上面都蓋著一層透明的 vlist，會把點擊吃掉 */
-.formula .vlist { pointer-events: none; }
+/* KaTeX 用看不見的格子（vlist、撐高度的 pstrut）一層層疊起來，會蓋在字上把點擊吃掉：格子一律不接，只有標了名字的項接 */
+.formula :is(.katex, .vlist) { pointer-events: none; }
 .formula [data-part] { pointer-events: auto; }
 /* 項裡面還有項：外層那圈點擊範圍不要蓋住裡面的 */
 .formula .enclosing .enclosing { z-index: 1; }

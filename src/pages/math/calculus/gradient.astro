@@ -84,8 +84,6 @@ import Tex from '@/components/math/Tex.astro';
   :global(.sheet.right .stage-stamp) { right: calc(var(--margin-w) + 24px); bottom: 116px; }
   :global(#stage .stage-stamp.away) { animation: stamp-away 0.4s both; }
   @keyframes stamp-away { to { opacity: 0; } }
-  /* 分數比一行字高，黃色要連分母一起包 */
-  :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.3em 0.35em; }
   @media (max-width: 860px) {
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }

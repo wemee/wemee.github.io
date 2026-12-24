@@ -70,8 +70,6 @@ import Tex from '@/components/math/Tex.astro';
   #stage.side [data-do='glue'] { top: 5px; right: calc(var(--covered, 0px) + 6px); }
   #stage.side [data-do='fresh'] { bottom: 5px; left: 8px; }
   #stage.side .stage-stamp { top: auto; bottom: 54px; right: calc(var(--covered, 0px) + 78px); }
-  /* 整張矩陣是一項的時候，黃線要畫在矩陣下面，不是從中間穿過去 */
-  .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   @media (max-width: 860px) {

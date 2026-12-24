@@ -79,11 +79,6 @@ import { COSTUMES } from '@/lib/math/dot/same';
   /* 整張紙都是小吃，沒有空位蓋章：蓋一下就收走，得分欄那顆會留著 */
   #stage .stage-stamp { right: auto; left: calc(var(--margin-w) + 4%); bottom: 17%; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both, stamp-off 0.6s 2.6s forwards; }
   @keyframes stamp-off { to { opacity: 0; } }
-  /* 公式有兩行時，KaTeX 看不見的排版框會蓋住隔壁行，點不到那幾項 */
-  .formula-tex { pointer-events: none; }
-  /* 外殼的 svg 不准超過外框，KaTeX 的向量箭頭外框是 0 寬，會整枝不見 */
-  .katex svg { max-width: none; }
-  .formula-tex [data-part] { pointer-events: auto; }
   /* 手指點完 hover 會黏著，看起來像還沒按完 */
   @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true']):hover { background: var(--paper); } }
   @media (max-width: 860px) {

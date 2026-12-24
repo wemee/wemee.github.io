@@ -91,10 +91,6 @@ import Tex from '@/components/math/Tex.astro';
   :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 124px) !important; bottom: 128px; }
   #dig { position: absolute; z-index: 3; left: 50%; translate: calc(-50% - var(--margin-w) / 2) 0; bottom: 74px; background: var(--mark); }
 
-  /* 同 distributions.astro：分數疊起來的方塊會蓋住分母，只留有名字的項收點擊 */
-  :global(.formula .katex *) { pointer-events: none; }
-  :global(.formula .katex [data-part]) { pointer-events: auto; }
-
   :global(#coin) { --stage-h: clamp(460px, 72svh, 760px); }
   #toss { position: absolute; z-index: 3; left: 20px; bottom: 14px; display: grid; justify-items: center; gap: 2px; padding: 4px 8px; border: 0; background: none; font: 18px/1.4 var(--hand); color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #toss canvas { width: 96px; height: 96px; }
