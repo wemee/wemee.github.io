@@ -205,8 +205,8 @@ export const ART: Record<MachineId, Art> = {
 
   /* 磁擺：吊在樓板上，所以搬不上去。吊桿往上畫過頭，由頁面在天花板的地方切掉 */
   magnets: {
-    w: 240, h: 450, switch: { x: 166, y: 400, size: 48 }, deck: box(28, 364, 184, 74),
-    dials: [{ name: 'nudge', label: '歪一點', x: 76, y: 392, size: 40, min: 0, max: 10, value: 0, color: 'red' }],
+    w: 240, h: 450, switch: { x: 166, y: 402, size: 48 }, deck: box(28, 364, 184, 74),
+    dials: [{ name: 'nudge', label: '歪一點', x: 76, y: 394, size: 34, min: 0, max: 10, value: 0, color: 'red' }],
     svg: (() => {
       const { hook, table, k, tilt } = SPOT.magnets;
       const [half, deep] = [2.5 * k, 2.5 * k * tilt];
@@ -214,7 +214,7 @@ export const ART: Record<MachineId, Art> = {
       return `<path d="M${hook.x} -400V${hook.y - 8}" stroke="#26251f" stroke-width="9"/><path d="M${hook.x - 2.4} -400V${hook.y - 8}" stroke="#7c8178" stroke-width="2.4"/>` +
         rect(box(hook.x - 12, hook.y - 14, 24, 16), 3, '#8a6420') + rect(box(hook.x - 12, hook.y - 14, 24, 12.5), 3, '#d9a441') +
         /* 桌腳是一個機櫃，操作台在上面 */
-        cabinet(box(20, low + 14, 200, 86), 9, '#7d4a35') + feet(240, 450, 34) + plate(box(29, low + 40, 182, 56), 4) + screw(39, low + 50, 30, 3.4) + screw(201, low + 86, 80, 3.4) +
+        feet(240, 450, 34) + cabinet(box(20, low + 14, 200, 95), 9, '#7d4a35') + plate(box(29, low + 34, 182, 69), 4) + screw(39, low + 44, 30, 3.4) + screw(201, low + 93, 80, 3.4) +
         /* 桌面往後收一點，前緣有厚度 */
         `<path d="M${table.x - half * 0.88} ${top}H${table.x + half * 0.88}L${table.x + half + 8} ${low}H${table.x - half - 8}Z" fill="#2c302e"/><path d="M${table.x - half * 0.88} ${top + 1}H${table.x + half * 0.88}" stroke="#6b716c" stroke-width="2"/>` +
         `<path d="M${table.x - half * 0.82} ${top + 6}H${table.x + half * 0.82}L${table.x + half - 3} ${low - 6}H${table.x - half + 3}Z" fill="#1d2422"/>` +
