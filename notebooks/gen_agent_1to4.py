@@ -7,7 +7,7 @@
     jupyter nbconvert --clear-output --inplace notebooks/agent/from-scratch/0{1,2,3,4}-*.ipynb
 """
 
-from _agent_shared import INSTALL, LOAD_SRC
+from _agent_shared import INSTALL, LOAD_SRC, ONE_STEP_SRC
 from _nbgen import build_notebook, code, md
 
 DIR = "agent/from-scratch"
@@ -239,9 +239,12 @@ Final Answer: 給使用者的答案"""
         md(
             "## 3. 手刻迴圈\n\n"
             "兩個工程細節：**停止條件**（看到 `Final Answer:` 就收工）與 **`max_steps` 護欄**"
-            "（防止模型鬼打牆無限迴圈）。並把模型輸出在 `Observation` 處截斷，"
-            "不讓它自己幻想工具結果。"
+            "（防止模型鬼打牆無限迴圈）。\n\n"
+            "還有一刀不能少：`one_step()` 把模型輸出切到**第一個動作為止**。"
+            "小模型常常一口氣把 Action、它自己編的觀察和 Final Answer 全部寫完；"
+            "不切掉，迴圈先看到 Final Answer 就收工，工具一次都沒跑。"
         ),
+        code(ONE_STEP_SRC),
         code(
             '''
 TOOLS = {"get_current_time": get_current_time, "calculator": calculator}
@@ -253,7 +256,7 @@ def run_react(question, max_steps=6, verbose=True):
         messages = [{"role": "system", "content": REACT_SYSTEM},
                     {"role": "user", "content": f"問題：{question}\\n\\n{scratchpad}"}]
         reply = chat(messages, max_new_tokens=256)
-        reply = reply.split("Observation")[0].strip()   # 別讓模型自己幻想觀察
+        reply = one_step(reply)                         # 只留到第一個動作
         if verbose:
             print(f"--- 第 {step} 步 ---\\n{reply}")
         if "Final Answer:" in reply:
@@ -284,7 +287,7 @@ print("\\n========\\n最終答案：", answer)
 
 - **ReAct = Thought → Action → Observation** 反覆，把只會吐字的 LLM 變成**會多步推理、自己用工具**的 agent。
 - 手刻迴圈必備：**停止條件**（`Final Answer:`）與 **`max_steps` 護欄**。
-- 在 `Observation` 處截斷模型輸出，避免它幻想結果。
+- 用 `one_step()` 把輸出切到第一個動作為止，不讓模型自己編工具結果。
 
 下一課：把兩支寫死的工具，升級成**一整箱可擴充、會路由**的工具系統。
 """
@@ -355,8 +358,10 @@ print(REACT_SYSTEM)
         md(
             "## 4. 健壯的迴圈：把錯誤當 Observation 餵回\n\n"
             "模型一定會偶爾**幻覺工具名、給錯參數**。健壯做法不是崩潰，"
-            "而是把錯誤當成一種觀察餵回去，讓模型**下一步自我修正**。"
+            "而是把錯誤當成一種觀察餵回去，讓模型**下一步自我修正**。\n\n"
+            "`one_step()` 沿用上一課：只留到第一個動作為止。"
         ),
+        code(ONE_STEP_SRC),
         code(
             '''
 def route(name, args):
@@ -377,7 +382,7 @@ def run_agent(question, max_steps=6, verbose=True):
     for step in range(1, max_steps + 1):
         messages = [{"role": "system", "content": REACT_SYSTEM},
                     {"role": "user", "content": f"問題：{question}\\n\\n{scratchpad}"}]
-        reply = chat(messages, max_new_tokens=256).split("Observation")[0].strip()
+        reply = one_step(chat(messages, max_new_tokens=256))   # 只留到第一個動作
         if verbose:
             print(f"--- 第 {step} 步 ---\\n{reply}")
         if "Final Answer:" in reply:
