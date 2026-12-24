@@ -205,6 +205,31 @@ describe('createLoop', () => {
     expect(frames.size).toBe(1);
   });
 
+  it('某一幀拋錯，錯誤照樣丟出來，但下一幀繼續跑', () => {
+    for (const where of ['update', 'render'] as const) {
+      let steps = 0;
+      let drawn = 0;
+      let broken = false;
+      const once = () => {
+        if (broken) return;
+        broken = true;
+        throw new Error('壞了一幀');
+      };
+      const loop = createLoop({
+        update: () => { steps++; if (where === 'update') once(); },
+        render: () => { drawn++; if (where === 'render' && steps) once(); },
+      });
+      loop.start();
+      advance(0);
+      expect(() => advance(1000 / 60), where).toThrow('壞了一幀');
+      expect(frames.size, where).toBe(1);
+      run(30);
+      expect(steps, where).toBe(31);
+      expect(drawn, where).toBeGreaterThanOrEqual(31);
+      loop.destroy();
+    }
+  });
+
   it('destroy 之後什麼事件都叫不動', () => {
     const { loop } = make();
     loop.start();

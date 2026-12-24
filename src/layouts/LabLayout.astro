@@ -32,7 +32,7 @@ const crumbs = [
   lesson && { label: `${lesson.split('/').at(-1)}.ipynb`, href: `/lab/${lesson}/` },
 ].filter((c) => !!c);
 ---
-<SiteShell {title} {description} {image} {math} {jsonLd} workId={track && `lab-${track}`} bodyClass="lab" themeColor="#00212b">
+<SiteShell {title} {description} {image} {math} {jsonLd} workId={track ? `lab-${track}` : 'lab'} bodyClass="lab" themeColor="#00212b">
   <Fragment slot="head">
     <link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -43,8 +43,8 @@ const crumbs = [
     <div class="desk">
       <Files {track} {module} {lesson} here={crumbs.map((c) => c.label).join('/')} />
       <div class="sheet">
-        <div class="path">
-          <nav aria-label="麵包屑" data-pagefind-ignore>
+        <div class="path" data-pagefind-ignore>
+          <nav aria-label="麵包屑">
             <ol>
               {crumbs.map((c, i) => (
                 <li aria-current={i === crumbs.length - 1 ? 'page' : undefined} class:list={{ solo: single }}>

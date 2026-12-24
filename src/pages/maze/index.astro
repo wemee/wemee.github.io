@@ -1,0 +1,171 @@
+---
+import SiteShell from '@/layouts/SiteShell.astro';
+import { AVERAGE, CREW, SAMPLE } from '@/lib/maze/crew';
+import { SOILS } from '@/lib/maze/soils';
+import '@/styles/maze.css';
+
+const TITLE = '往迷宮倒水';
+// 刻字只抓用得到的字，一次請求十幾 KB
+const glyphs = [...new Set([TITLE, ...CREW.map((d) => d.name), '這是誰挖的？挖了兩萬座之後十題全對中個洞都逃出來了0123456789'].join(''))].sort().join('');
+const font = `https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@900&display=swap&text=${encodeURIComponent(glyphs)}`;
+
+const LEDGER = [
+  { key: 'deadEnds', label: '死路', unit: '%', scale: 100 },
+  { key: 'longest', label: '最長的路', unit: '步', scale: 1 },
+  { key: 'corner', label: '左上走到右下', unit: '步', scale: 1 },
+  { key: 'straight', label: '直路', unit: '%', scale: 100 },
+  { key: 'steps', label: '挖完要走', unit: '步', scale: 1 },
+] as const;
+const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.map((d) => AVERAGE[d.id][key]))]));
+---
+<SiteShell
+  title="往迷宮倒水：十種迷宮產生演算法"
+  description="同一塊地，十種演算法各挖一座迷宮：DFS、Prim、Kruskal、Wilson、Eller…… 倒水下去看顏色怎麼流，十種脾氣一眼就分得出來。還可以自己鑽進去，跑給水追。"
+  workId="maze"
+  bar="overlay"
+  themeColor="#db7350"
+>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+  </Fragment>
+
+  <div id="yard" class="yard" data-view="land" data-mode="card">
+    <canvas id="ground" aria-hidden="true"></canvas>
+
+    <div class="land" id="land">
+      <header class="head">
+        <h1><span data-carve>往迷宮</span><span data-carve>倒水</span></h1>
+        <p><span>同一塊地，十種挖法。</span>點一格倒水，點名字走近看。</p>
+        <div class="scale" role="img" aria-label="顏色越深，離倒水的地方越遠">
+          <span>離倒水的地方幾步</span>
+          <div id="scale"></div>
+        </div>
+      </header>
+      {CREW.map((d) => (
+        <section class="lot" data-id={d.id}>
+          <div class="plot"></div>
+          <button type="button" class="name" aria-label={`走近看${d.name}，${d.algorithm}`}>
+            <b>{d.name}</b>
+            <span><i>{d.algorithm}</i><output></output></span>
+          </button>
+        </section>
+      ))}
+    </div>
+
+    <div class="near" id="near" hidden>
+      <div class="big" id="big" tabindex="0" role="application" aria-label="迷宮。方向鍵選一格，Enter 從那一格倒水"></div>
+      <div class="side">
+        <button type="button" class="back" data-do="back" aria-label="回到十塊地">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5.5 4.5 12l6.5 6.5" /></svg>
+          <span>十塊地</span>
+        </button>
+        <h2 id="near-name" data-carve></h2>
+        <p class="algorithm" id="near-algorithm"></p>
+
+        <div data-panel="card">
+          <p id="near-how"></p>
+          <p id="near-look"></p>
+          <div class="mood" id="mood" hidden>
+            <input type="range" id="newest" min="0" max="100" step="5" value="50" aria-label="每次挑哪一格接著挖" />
+            <p aria-hidden="true"><span>隨便挑一格</span><output id="newest-text"></output><span>挑最新的</span></p>
+          </div>
+          <p class="basis">{SAMPLE.count.toLocaleString('en-US')} 座 {SAMPLE.size}×{SAMPLE.size} 的平均，圓點是它，刻痕是另外九種</p>
+          <dl class="rulers" id="rulers"></dl>
+          <div class="acts">
+            <button type="button" class="main" data-do="run">跑給水追</button>
+            <button type="button" data-do="dig">重挖一座</button>
+          </div>
+          <div class="sizes">
+            <div class="presets">
+              {[10, 25, 50, 100].map((n) => <button type="button" data-size={n} aria-label={`邊長 ${n} 格`}>{n}</button>)}
+            </div>
+            <input type="range" id="size" min="5" max="150" value="28" aria-label="邊長幾格" />
+            <output id="size-text"></output>
+          </div>
+          <p class="facts" id="facts"></p>
+        </div>
+
+        <div data-panel="run" hidden>
+          <ol class="pips" id="burrows" aria-hidden="true"></ol>
+          <div class="race" id="race" aria-hidden="true"><span>水</span><i class="w"></i><span>你</span><i class="y"></i></div>
+          <p class="say" id="run-say" aria-live="polite"></p>
+          <div class="acts" id="run-acts"></div>
+        </div>
+
+        <div data-panel="quiz" hidden>
+          <ol class="pips" id="marks" aria-hidden="true"></ol>
+          <div class="options" id="options"></div>
+          <p class="say" id="quiz-say" aria-live="polite"></p>
+          <div class="acts" id="quiz-acts"></div>
+        </div>
+
+        <nav class="mini" id="mini" aria-label="換一塊地">
+          {CREW.map((d) => <button type="button" data-id={d.id} title={`${d.name}（${d.algorithm}）`} aria-label={`${d.name}，${d.algorithm}`}><canvas width="68" height="68" aria-hidden="true"></canvas></button>)}
+        </nav>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="games">
+        <button type="button" data-do="campaign">跑給水追</button>
+        <button type="button" data-do="quiz">猜是誰挖的</button>
+        <button type="button" data-do="again">全部重挖</button>
+      </div>
+      <button type="button" class="mute" id="mute" aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </div>
+    <fieldset class="soils" id="soils">
+      <legend class="sr">換一種土</legend>
+      {SOILS.map((s, i) => (
+        <label title={s.name} style={`--top:${s.top};--drop:${s.wet}`}>
+          <input type="radio" name="soil" value={s.id} checked={i === 0} /><span class="sr">{s.name}</span>
+        </label>
+      ))}
+    </fieldset>
+    <canvas id="sprites" aria-hidden="true"></canvas>
+  </div>
+
+  <section class="ledger">
+    <h2>挖了兩萬座之後</h2>
+    <p>
+      十種各挖 {SAMPLE.count.toLocaleString('en-US')} 座 {SAMPLE.size}×{SAMPLE.size}，平均是這樣。單獨一座會差很多，所以別拿一座來吵。<br />不管誰挖的，都是「完美迷宮」：整座連通，任兩格之間剛好一條路。
+    </p>
+    <div class="scroll" tabindex="0" role="region" aria-label="十種演算法的平均值">
+      <table id="ledger">
+        <thead>
+          <tr>
+            <th scope="col">誰挖的</th>
+            {LEDGER.map(({ key, label }) => <th scope="col" aria-sort="none"><button type="button" data-key={key}>{label}</button></th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {CREW.map((d) => (
+            <tr>
+              <th scope="row"><b>{d.name}</b><span>{d.algorithm}</span></th>
+              {LEDGER.map(({ key, unit, scale }) => {
+                const v = AVERAGE[d.id][key];
+                return (
+                  <td data-key={key} data-value={v} style={`--v:${(v / most[key]).toFixed(3)}`}>
+                    {scale === 100 ? (v * 100).toFixed(0) : v.toLocaleString('en-US')}<small>{unit}</small>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      只有 Wilson 和 Aldous-Broder 是公平的：每一種可能的迷宮，被挖出來的機會都一樣大。<br />Aldous-Broder 靠亂走辦到，Wilson 會擦掉繞圈，省下三分之二的路。
+    </p>
+  </section>
+</SiteShell>
+
+<script>
+  import { mountMaze } from '@/lib/maze/app';
+  mountMaze();
+</script>

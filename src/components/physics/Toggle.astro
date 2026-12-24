@@ -1,0 +1,62 @@
+---
+/**
+ * 撥桿開關。接線：toggle('id', (on) => …)。
+ *   <Toggle id="watch" label="看它走哪條縫" on="看" off="不看" />
+ */
+interface Props {
+  id: string;
+  label: string;
+  /** 往上扳、往下扳刻的字；給空字串就不刻 */
+  on?: string;
+  off?: string;
+  checked?: boolean;
+  /** 撥桿高度：CSS px，或任何 CSS 長度 */
+  size?: number | string;
+  /** 名字不刻在旁邊（旁邊已經有字時），報讀仍然有 */
+  bare?: boolean;
+  class?: string;
+}
+const { id, label, on = '開', off = '關', checked = false, size = 58, bare = false, class: className } = Astro.props;
+---
+<div class:list={['ph-toggle', className]} style={`--h:${typeof size === 'number' ? `${size}px` : size}`}>
+  <span class:list={['ph-engraved', { sr: bare }]} id={`${id}-label`}>{label}</span>
+  <button type="button" role="switch" id={id} aria-checked={String(checked)} aria-labelledby={`${id}-label`}>
+    {on && <span class="ph-engraved" aria-hidden="true">{on}</span>}
+    <svg viewBox="-24 -36 48 72" aria-hidden="true">
+      <ellipse cx="1.5" cy="3" rx="19" ry="18.5" fill="rgb(0 0 0 / .28)" />
+      <path d="M-9 -16H9L18 0L9 16H-9L-18 0Z" fill="#8f8a7c" />
+      <path d="M-9 -16H9L18 0H-18Z" fill="#c9c4b5" />
+      <circle r="10.5" fill="#4a473d" />
+      <circle r="8" fill="#1b1a16" />
+      <g class="bat">
+        <path d="M-4.4 0L-7.2 -25A7.2 7.2 0 0 1 7.2 -25L4.4 0Z" fill="#b7b2a4" />
+        <path d="M-4.4 0L-7.2 -25A7.2 7.2 0 0 1 -1.6 -31.6L-.8 0Z" fill="#fbf8ef" />
+        <path d="M2.4 0L4 -29.5A7.2 7.2 0 0 1 7.2 -25L4.4 0Z" fill="#7d786b" />
+      </g>
+    </svg>
+    {off && <span class="ph-engraved" aria-hidden="true">{off}</span>}
+  </button>
+</div>
+
+<style>
+  .ph-toggle { display: inline-grid; justify-items: center; gap: 4px; }
+  .ph-toggle > span { text-align: center; }
+  button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    min-width: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); }
+  svg { height: var(--h); width: auto; overflow: visible; }
+  /* 上下翻面會先壓扁再彈出來，看起來就是撥桿越過中點 */
+  .bat { transform: scaleY(-1); transition: transform 0.11s cubic-bezier(0.5, 0, 0.3, 1.5); }
+  [aria-checked='true'] .bat { transform: scaleY(1); }
+  button:hover .bat path:first-child { fill: var(--shell-hover); }
+  @media (prefers-reduced-motion: reduce) { .bat { transition: none; } }
+</style>
