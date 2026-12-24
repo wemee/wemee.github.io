@@ -78,6 +78,11 @@ describe('大字的換行', () => {
     expect(breakable('所謂的「免費」與「在地端」')).toContain('<span class="keep">與「在地端」</span>');
     expect(breakable('用 2008 年的成績單')).toBe('<span class="keep">用 2008 年的</span><wbr>成績單');
     expect(breakable('選擇 Phaser 3')).toContain('<span class="keep">Phaser 3</span>');
+    // 數字和單位一起走，單位不會自己掉到下一行
+    expect(breakable('它就說現在 42 點')).toContain('<span class="keep">現在 42 點</span>');
+    expect(breakable('3.2 MB 的解碼器')).toBe('<span class="keep">3.2 MB 的解碼器</span>');
+    expect(breakable('買 902～928 MHz 的')).toBe('<span class="keep">買 902～928 MHz 的</span>');
+    expect(['沒有人告訴它耳朵在哪', '檢查碼永遠看不出來', '貪吃蛇原地轉圈'].map((t) => chunks(t)[0])).toEqual(['沒有人', '檢查碼', '貪吃蛇']);
 
     // 所有標題裡，沒有任何一處會折出單獨一個字的行，也不會用虛詞開頭
     const all = [...posts.map((p) => p.title), ...headings.map((h) => h.html.replace(/<[^>]+>/g, ''))];
