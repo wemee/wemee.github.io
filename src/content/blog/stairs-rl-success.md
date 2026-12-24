@@ -1,456 +1,105 @@
 ---
-title: "下樓梯 RL：從規則 AI 失敗到強化學習成功的架構實踐"
+title: "我把贏過亂按的那個 AI 換掉了"
 pubDate: 2026-01-14
-description: "記錄下樓梯遊戲從規則 AI 失敗到 RL 成功的完整歷程。探討 GameCore 分離、PyMiniRacer 數值一致性、統一訓練框架與 500K 步訓練的實作細節。"
+updatedDate: 2026-12-24
+description: "一月這篇的標題寫著「強化學習成功」。把當時用過的六個模型全找回來重跑，三個贏過亂按，留在網站上的是沒贏的那種。"
 author: "wemee (with AI assistant)"
-tags: ["reinforcement-learning", "ppo", "architecture", "pytorch", "tensorflow-js", "solid"]
+tags: ["reinforcement-learning", "ppo", "game-ai"]
 related: ["/game/stairs/"]
 ---
 
-## 前言：失敗之後
+下樓梯那一頁有[四台監視器](/game/stairs/#ai)，同時跑四個玩家：一個是強化學習練出來的，一個照寫死的規則走，一個亂按，一個根本沒人在按。你猜哪一台練過，猜完它會當場各跑 100 局。我另外各跑了上千局，平均活這麼久：
 
-在[上一篇文章](/blog/stairs-rl-success/)中，我記錄了使用規則 AI 的慘痛失敗。震盪效應、鎖定機制的雙面刃、貪婪演算法的侷限——這些問題讓我意識到：**手工打造的決策樹無法應對高動態環境**。
+| 玩家 | 平均活幾秒 |
+|---|---:|
+| 寫死規則的 AI | 5.4 |
+| 亂按 | 3.7 |
+| 強化學習 AI | 3.3 |
+| 沒有人在按 | 2.8 |
 
-這次，我決定實踐之前的結論：**引入強化學習 (Reinforcement Learning)**。
+（網頁上印的是 100 局的中位數，規則 AI 會低一些，是 4.6。亂按每次不同，大約十次有一次會輸給強化學習。）
 
-但 RL 不只是「換個演算法」這麼簡單。它牽涉到架構重構、數值一致性保證、訓練框架設計等一系列工程挑戰。這篇文章記錄了從零到有的完整實踐過程。
+這篇一月發的時候，標題寫的是「從規則 AI 失敗到強化學習成功」，網址到現在還留著 success。
 
-→ **[立即試玩 RL AI](/game/stairs)** ←
+## 叫「失敗」的那個是第一名
 
-## 核心挑戰：架構設計
+規則 AI 比較早。一月十日我寫過一篇，說它是「失敗實驗」，那篇現在併到這裡了。
 
-要訓練 RL 模型，首先要解決一個根本問題：
+[打磚塊的 AI](/blog/breakout-ai/) 靠先模擬球的軌跡、再決定板子放哪，我把同一招搬到下樓梯。最早的規則是找最近的樓梯站過去，它就停在腳下那一階不走，被天花板夾死。後來改成左、右、不動各往前模擬 90 步，也就是 1.5 秒：撞到天花板給 -20000 分，掉出畫面給 -5000 分，多撐一步加 10 分。這次它在平台邊緣抽筋。往左 100 分，走一步變成往右 101 分，再走一步又反過來。
 
-> **如何讓 Python 訓練環境與瀏覽器遊戲保持 100% 一致？**
+所以又加了兩道防抖：跟上一步同方向加 150 分，選定方向就鎖住，離開腳下這一階才准改。抽筋停了，換成移動樓梯突然轉向的時候它來不及反應。
 
-### 挑戰 1：邏輯與渲染耦合
+監視器裡跑的就是這一版。那篇文章寫了四段失敗，沒有一句寫它活了幾秒。
 
-最初的 `StairsGame.ts` 是一個典型的單體類別：
+## 叫「成功」的那個只正常了十四分鐘
 
-```typescript
-export class StairsGame {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
-  private player = { x: 200, y: 300, vx: 0, vy: 0 };
-  private stairs: Stair[] = [];
+一月十四日那天的規則和模型都還在 git 裡。撈出來各跑上千局，模型平均 8.7 分，亂按 6.8 分。它是真的學到了一點東西。規則 AI 平均 16 分。
 
-  private update() {
-    // 物理更新
-    this.player.vy += 0.3;  // 重力
-    this.player.y += this.player.vy;
+一月那篇沒有這樣比。它拿得出來的遊戲分數是評估十局，平均 11.5 分（±6.5），最好的一局 28 分，撐了 837 步。另外只有一條訓練獎勵的曲線，從 79.6 爬到 226，最後停在 205。可是那時候的分數是樓梯每捲出畫面一階就加 1，站著不動也會有分。那十局裡沒有亂按，11.5 分算多還是算少，沒得比。
 
-    // 渲染
-    this.ctx.fillRect(this.player.x, this.player.y, 30, 30);
-  }
-}
-```
+模型是那天晚上練的，目標 50 萬步，四個環境平行，實際跑了 507,904 步，7 分 26 秒，每秒約 1,138 步。訓練用的遊戲和網頁上的是同一份 TypeScript，用 esbuild 打包，放進 PyMiniRacer，等於在 Python 裡開一個 V8 直接跑。我不想用 Python 再維護一份規則，也不想每一步都付一次行程間通訊的時間。那時候規則只有一份，這個做法值得留著。
 
-這樣的架構無法在 Python 中運行（沒有 Canvas），也無法保證訓練時的物理計算與瀏覽器完全相同。
+練完要搬回瀏覽器，`tensorflowjs_converter` 的相依套件互相衝突裝不起來，就把權重存成 245 KB 的 JSON，自己讀。
 
-### 解決方案：GameCore 抽象層
+照 commit 的時間算，它在網頁上待得很短。文章是 22:52 發的，那時「強化學習 AI」按鈕按下去會跳出一句「RL AI 模式開發中，目前先使用規則 AI 作為示範」，照著文章去試的話，看到的會是叫「失敗」的那個。22:56 模型才接上去。23:10，我改了餵給模型的資料，讓樓梯照遠近排好，commit 裡自己寫著舊模型不能用、要重練。中間是十四分鐘。
 
-參考 OpenAI Gym/Gymnasium 標準，我設計了一個**純邏輯的 GameCore**：
+舊模型吃新排法的資料會怎樣，我也跑了：平均活 2.8 秒，比亂按少兩秒。它就這樣掛到隔天早上。
 
-```typescript
-// src/lib/games/core/GameCore.ts
-export abstract class GameCore<TObservation, TAction> {
-  abstract reset(): TObservation;
-  abstract step(action: TAction): StepResult<TObservation>;
-  abstract getState(): TObservation;
-}
+## 最好的那個待了四十五分鐘
 
-// src/lib/games/StairsGameCore.ts
-export class StairsGameCore extends GameCore<StairsGameState, Action> {
-  // 純邏輯，無 DOM 依賴
-  step(action: Action): StepResult<StairsGameState> {
-    // 物理更新
-    this.player.vy += this.GRAVITY;
+隔天換了五次模型。連同第一個一共六個，各自放回當天的規則重跑：
 
-    // 碰撞檢測
-    const collision = this.checkCollision();
+| 換上去的時間 | 平均活幾秒 | 同樣規則下亂按 |
+|---|---:|---:|
+| 1/14 22:56 | 5.6 | 4.8 |
+| 1/15 10:34 | 3.6 | 5.2 |
+| 1/15 22:32 | 3.7 | 5.2 |
+| 1/15 22:45 | 6.1 | 5.2 |
+| 1/15 23:07 | 6.7 | 5.2 |
+| 1/15 23:52，之後沒再換 | 4.4 | 5.2 |
 
-    // 獎勵計算
-    const reward = this.calculateReward();
+亂按有兩種，表裡放的是當天比較強的那種。1/14 是抽到一個方向就按住一小段，1/15 是每一步都重抽。規則 AI 在這兩天的規則下都活九秒左右。
 
-    return {
-      observation: this.getState(),
-      reward,
-      terminated: this.gameOver,
-      truncated: false
-    };
-  }
-}
-```
+早上 10:34 那個，實驗紀錄的結論寫「重大突破」：平均分數從 1.4 升到 7.0，五倍。這個 7.0 也是評估十局的平均。我拿同一個模型跑了兩萬多局，只剩 4.4 分，表裡那種亂按是 7.1 分。
 
-然後讓瀏覽器版本**委託邏輯給 Core**：
+晚上四次換檔的 commit 訊息一模一樣，都是 `chore(rl): deploy final_model to frontend`，沒有附成績。23:07 那個是六個裡最好的，四十五分鐘後被換成現在監視器裡這個。紀錄裡沒有一個數字看得出這是退步。
+
+現在這個有四成多的局只踩到一階，然後站在上面左右抖，十步裡有七步在換方向，一路被送上天花板。抽筋又回來了。實驗紀錄的最後一筆是一組特訓，跳上一階就算過關、當場結束，十次過了九次。監視器裡的是不是它練出來的，我查不到。能確定的是第一個模型練了 50 萬步，紀錄裡之後的每一次訓練都沒有超過 16,384 步。
+
+## 模型定了，考題又改了
+
+最後一個模型 commit 之後 17 分鐘，我把計分拆成兩套，一套給網頁，一套給訓練。踩到新的一階都是加 1 分，差別在這裡：
 
 ```typescript
-// src/lib/games/StairsGame.ts
-export class StairsGame {
-  private core: StairsGameCore;  // 委託邏輯
+// 網頁：SURVIVAL_INTERVAL 是 5，活著每 5 步就有 1 分
+onStep(stepCount: number): number {
+    return stepCount % this.SURVIVAL_INTERVAL === 0 ? 1 : 0;
+}
 
-  private update() {
-    const action = this.getUserInput();
-    const result = this.core.step(action);  // 使用 Core
-    this.render(result.observation);  // 只負責渲染
-  }
+// 訓練：活著沒有分，另外撞牆一步扣 0.5
+onStep(stepCount: number): number {
+    return 0;
 }
 ```
 
-這樣做的好處：
-- ✅ **單一數據來源** (Single Source of Truth)
-- ✅ **邏輯與渲染分離** (Separation of Concerns)
-- ✅ **可測試性** (Testability) - Core 可獨立測試
-
-## 挑戰 2：Python 如何執行 TypeScript？
-
-GameCore 是用 TypeScript 寫的，但訓練環境需要 Python。有幾種選擇：
-
-| 方案 | 優點 | 缺點 |
-|------|------|------|
-| 重寫 Python 版本 | 簡單 | ❌ 維護兩份代碼，數值可能不一致 |
-| 使用 Node.js 進程通信 | 原生支援 | ❌ IPC 開銷大，訓練慢 |
-| **PyMiniRacer (V8)** | ✅ 在 Python 中執行真實 JS | ✅ 100% 數值一致 |
-
-我選擇 **PyMiniRacer**，它在 Python 中嵌入 V8 JavaScript 引擎：
-
-```python
-from py_mini_racer import MiniRacer
-
-ctx = MiniRacer()
-
-# 1. 載入編譯好的 GameCore.js (esbuild IIFE 格式)
-ctx.eval(open('dist/StairsGameCore.js').read())
-
-# 2. 解包 IIFE 全域變數
-ctx.eval("const StairsGameCoreClass = StairsGameCore.StairsGameCore;")
-ctx.eval("const game = new StairsGameCoreClass();")
-
-# 3. 執行遊戲邏輯
-state_json = ctx.eval("JSON.stringify(game.reset())")
-state = json.loads(state_json)  # 轉成 Python dict
-```
-
-### 關鍵：JSON 序列化
-
-MiniRacer 返回的是 JavaScript 對象（`JSMappedObjectImpl`），無法直接在 Python 中操作。解決方法：
-
-```python
-def _get_state_dict(self):
-    """透過 JSON 序列化避免對象類型問題"""
-    state_json = self.ctx.eval("JSON.stringify(game.getState())")
-    return json.loads(state_json)  # 純 Python dict
-```
-
-這樣確保了：
-- ✅ **100% 數值一致性** - 使用同一份 JS 代碼
-- ✅ **IEEE 754 標準** - V8 與瀏覽器都是 double precision
-- ✅ **維護性** - 只需維護一份 TypeScript 代碼
-
-## 挑戰 3：統一訓練框架
-
-有了 GameCore 和 PyMiniRacer，接下來要建立 Gymnasium 環境：
-
-```python
-# ml-training/stairs-rl/stairs_env.py
-import gymnasium as gym
-from gymnasium import spaces
-
-class StairsEnv(gym.Env):
-    def __init__(self):
-        self.ctx = MiniRacer()
-        self.ctx.eval(open('dist/StairsGameCore.js').read())
-        self.ctx.eval("const game = new StairsGameCore.StairsGameCore();")
-
-        # 定義動作空間：left, right, none
-        self.action_space = spaces.Discrete(3)
-
-        # 定義觀察空間：player(4) + stairs(10*5) = 54 維
-        self.observation_space = spaces.Box(
-            low=-np.inf, high=np.inf, shape=(54,), dtype=np.float32
-        )
-
-    def reset(self, seed=None, options=None):
-        state_json = self.ctx.eval("JSON.stringify(game.reset())")
-        state = json.loads(state_json)
-        return self._get_obs(state), {}
-
-    def step(self, action):
-        action_str = ['left', 'right', 'none'][action]
-        result_json = self.ctx.eval(f"JSON.stringify(game.step('{action_str}'))")
-        result = json.loads(result_json)
-
-        obs = self._get_obs(result['observation'])
-        reward = result['reward']
-        terminated = result['terminated']
-        truncated = result['truncated']
-
-        return obs, reward, terminated, truncated, {}
-
-    def _get_obs(self, state):
-        """將 JS state 編碼為 54 維向量"""
-        obs = np.zeros(54, dtype=np.float32)
-
-        # Player (4 dims)
-        obs[0] = state['player']['x'] / 400.0
-        obs[1] = state['player']['y'] / 600.0
-        obs[2] = state['player']['vx'] / 10.0
-        obs[3] = state['player']['vy'] / 20.0
-
-        # Stairs (10 stairs * 5 features)
-        for i, stair in enumerate(state['stairs'][:10]):
-            base = 4 + i * 5
-            obs[base] = stair['x'] / 400.0
-            obs[base + 1] = stair['y'] / 600.0
-            obs[base + 2] = stair['width'] / 120.0
-            obs[base + 3] = 1.0 if stair['broken'] else 0.0
-            obs[base + 4] = {'normal': 0, 'bounce': 1, 'fragile': 2, 'moving': 3}[stair['type']] / 3.0
-
-        return obs
-```
-
-### Template Method 訓練框架
-
-為了讓未來的遊戲可以重用訓練邏輯，我設計了 `BaseRLTrainer`：
-
-```python
-# ml-training/shared/base_trainer.py
-from abc import ABC, abstractmethod
-
-class BaseRLTrainer(ABC):
-    def __init__(self, env_id: str, output_dir: Path):
-        self.env_id = env_id
-        self.output_dir = output_dir
-
-    @abstractmethod
-    def create_model(self, env):
-        """子類實作：建立 RL 演算法 (PPO, DQN, etc.)"""
-        pass
-
-    @abstractmethod
-    def export_tfjs(self, model_path, tfjs_path):
-        """子類實作：導出為 TF.js 格式"""
-        pass
-
-    def train(self, total_timesteps, n_envs, callbacks):
-        """統一訓練流程"""
-        env = make_vec_env(self.env_id, n_envs=n_envs)
-        self.model = self.create_model(env)
-        self.model.learn(
-            total_timesteps=total_timesteps,
-            callback=callbacks,
-            progress_bar=True
-        )
-        self.model.save(self.output_dir / 'models' / 'final_model')
-        env.close()
-```
-
-實際訓練時，只需繼承並實作兩個方法：
-
-```python
-# ml-training/stairs-rl/train.py
-class StairsRLTrainer(BaseRLTrainer):
-    def create_model(self, env):
-        return PPO(
-            "MlpPolicy", env,
-            learning_rate=3e-4,
-            n_steps=2048,
-            batch_size=64,
-            gamma=0.99,
-            verbose=1
-        )
-
-    def export_tfjs(self, model_path, tfjs_path):
-        # 使用 export_weights_json.py
-        pass
-
-trainer = StairsRLTrainer(env_id='Stairs-v0', output_dir='output')
-trainer.train(total_timesteps=500_000, n_envs=4)
-```
-
-這樣的設計符合 **SOLID 原則**：
-- **Open-Closed**: 對擴展開放（新遊戲繼承 BaseRLTrainer），對修改關閉
-- **Template Method**: 定義訓練流程骨架，細節由子類實作
-
-## 訓練結果
-
-經過 7 分 26 秒，訓練完成：
-
-```
-Total timesteps: 507,904 (超過目標 500K)
-Training speed: ~1,138 steps/sec (4 parallel envs)
-Final episode reward mean: 205
-
-=== Final Evaluation (10 episodes) ===
-Average score: 11.5 (±6.5)
-Best episode: 28 points, 837 steps, reward=585.0
-Score range: 4-28 points
-```
-
-### 訓練曲線分析
-
-```
-  8K steps: ep_rew_mean = 79.6   (初始隨機探索)
-160K steps: ep_rew_mean = 153    (開始學會基本生存)
-320K steps: ep_rew_mean = 226    (性能峰值)
-500K steps: ep_rew_mean = 205    (穩定收斂)
-```
-
-模型在 32 萬步達到峰值後略微下降，這是 RL 中常見的**探索-利用權衡** (Exploration-Exploitation Tradeoff)。
-
-### 模型一致性驗證
-
-在導出模型權重時，我驗證了 PyTorch (訓練) 與 TensorFlow (推理) 的一致性：
-
-```python
-# 測試 10 個隨機觀察
-Max difference: 1.19e-07
-
-✓ 模型一致性驗證通過！
-```
-
-誤差小於 **十億分之一**，可以放心部署到瀏覽器。
-
-## 挑戰 4：模型導出與部署
-
-最初我嘗試使用 `tensorflowjs_converter`，但遇到依賴衝突：
-
-```bash
-ERROR: Cannot install tensorflowjs==4.22.0 because these package
-versions have conflicting dependencies.
-```
-
-### 解決方案：JSON 權重導出
-
-與其糾結複雜的轉換工具，我選擇了最簡單的方法：**直接導出權重為 JSON**。
-
-```python
-# ml-training/stairs-rl/export_weights_json.py
-def extract_weights_as_json(model):
-    policy_net = model.policy.mlp_extractor.policy_net
-
-    weights = {
-        "model_info": {
-            "architecture": "PPO Policy Network",
-            "input_dim": 54,
-            "hidden_dim": 64,
-            "output_dim": 3
-        },
-        "weights": {
-            "policy_layer1": {
-                "kernel": policy_net[0].weight.T.tolist(),  # PyTorch (out,in) → TF (in,out)
-                "bias": policy_net[0].bias.tolist()
-            },
-            "policy_layer2": {
-                "kernel": policy_net[2].weight.T.tolist(),
-                "bias": policy_net[2].bias.tolist()
-            },
-            "action_logits": {
-                "kernel": model.policy.action_net.weight.T.tolist(),
-                "bias": model.policy.action_net.bias.tolist()
-            }
-        }
-    }
-    return weights
-```
-
-在瀏覽器中，手動構建模型並載入權重：
+在這個遊戲裡，分數同時也是油門：
 
 ```typescript
-// src/lib/ai/agents/StairsWeightsAgent.ts
-async load() {
-  const response = await fetch('/models/stairs/model_weights.json');
-  const data = await response.json();
-
-  // 構建模型結構（與訓練時一致）
-  this.model = tf.sequential({
-    layers: [
-      tf.layers.dense({units: 64, activation: 'tanh', inputShape: [54]}),
-      tf.layers.dense({units: 64, activation: 'tanh'}),
-      tf.layers.dense({units: 3, activation: 'softmax'})
-    ]
-  });
-
-  // 載入權重
-  this.model.layers[0].setWeights([
-    tf.tensor2d(data.weights.policy_layer1.kernel),
-    tf.tensor1d(data.weights.policy_layer1.bias)
-  ]);
-  // ... 其他層
-}
+this.scrollSpeed = this.INITIAL_SCROLL_SPEED + Math.floor(this.score / 10) * 0.5;
 ```
 
-這種方法的優點：
-- ✅ **無依賴衝突** - 不需要 tensorflowjs_converter
-- ✅ **輕量化** - 權重檔案僅 245 KB
-- ✅ **完全控制** - 模型結構由我們定義
+速度從 2 開始，最快 6。網頁上只要活著就會加速，最慢 6.7 秒到頂。所以監視器裡這個模型，在 1/15 那天的規則下活 4.4 秒，今天只剩 3.3 秒。最好的那個，23:07 換上去的，放進今天的規則也只活 4.3 秒，還是贏過監視器裡的亂按。
 
-## 架構總結：SOLID 原則實踐
+訓練那套要踩滿十階才快 0.5，頂著牆走還會把分數扣成負的。頂滿一秒，樓梯停住；再頂下去，樓梯倒著往下走。
 
-這次重構完整實踐了 SOLID 五大原則：
+![橫軸是秒數，縱軸是樓梯每一步往上捲幾個像素。紅線是網頁的計分，從 2 一階一階升到 6。藍色粗線是訓練的計分，一直停在 2。有二十幾條藍色細線往下掉，十幾條掉到 0 以下，代表樓梯倒著走。](/images/blog/stairs-rl-success/scroll-speed.webp)
 
-### 1. Single Responsibility (單一職責)
-- `GameCore`: 只負責遊戲邏輯
-- `Game`: 只負責渲染與用戶輸入
-- `Agent`: 只負責 AI 推理
+圖上是監視器裡那個模型，兩套計分各跑 200 局，粗線取還活著的那些局的中位數。照訓練那套練，見到的幾乎都是速度 2 的樓梯，上了網頁不到一秒就變快。監視器裡這個練的時候用的是哪一套計分，紀錄裡沒寫。不管哪一套，它的輸入裡都沒有速度這一項，變快了它不會知道。
 
-### 2. Open-Closed (開閉原則)
-- 新遊戲只需繼承 `GameCore`，無需修改基類
-- 新 AI 只需繼承 `TFJSAgent`，無需修改框架
+換成訓練那套計分，它平均活 4.8 秒。監視器裡的亂按是按住一小段的那種，活 4.3 秒，這次輸給它；每一步都重抽的活 5.5 秒，還是贏它。換計分確實有差，監視器裡的輸贏會倒過來。可是回到訓練那套，它也只贏了比較弱的那種。
 
-### 3. Liskov Substitution (里氏替換)
-- 所有 `GameCore` 子類可互換使用
-- 所有 `Agent` 子類遵循相同接口
+## 先跑亂按和不動
 
-### 4. Interface Segregation (接口隔離)
-- `Agent` 接口最小化：`load()`, `predict()`, `destroy()`
-- `GameCore` 接口最小化：`reset()`, `step()`, `getState()`
+所以規矩只有一條：訓練之前先跑亂按和不動，兩個數字寫在紀錄最上面，換模型要重跑，改規則也要重跑。
 
-### 5. Dependency Inversion (依賴反轉)
-- `Game` 依賴抽象的 `GameCore`，而非具體實作
-- `Trainer` 依賴抽象的 `gym.Env`，而非具體遊戲
-
-## 技術棧總結
-
-```
-Frontend (Browser)
-├── TypeScript/Astro
-├── TensorFlow.js 4.22.0
-└── Canvas API
-
-Training (Python)
-├── PyMiniRacer 0.12.0 (V8 引擎)
-├── Stable Baselines3 2.2.0 (PPO)
-├── Gymnasium 0.29.0
-└── PyTorch 2.0.0
-
-Build Tools
-├── esbuild (TS → JS)
-└── npm scripts
-```
-
-## 未來展望
-
-這套架構已經可以輕鬆擴展到其他遊戲：
-
-1. **Breakout RL** - 打磚塊的 RL 版本
-2. **多智能體訓練** - 讓兩個 AI 對戰
-3. **Curriculum Learning** - 從簡單關卡逐步增加難度
-
-更重要的是，這次實踐證明了：
-
-> **好的架構設計，讓複雜的 AI 系統變得可維護、可擴展、可測試。**
-
-## 延伸閱讀
-
-- [下樓梯遊戲 AI：從規則引擎到控制理論的失敗實驗](/blog/stairs-rl-success/)
-- [打磚塊遊戲 AI：物理模擬與軌跡預測](/blog/breakout-ai)
-- [在瀏覽器中訓練 MNIST：TensorFlow.js 實戰](/blog/mnist-browser-ml)
-
----
-
-**試玩強化學習 AI：** 前往 [下樓梯遊戲頁面](/game/stairs)，點擊「🧠 強化學習 AI」按鈕體驗訓練成果！
-
----
-
-*本文由 wemee 與 AI 助手 Claude 共同完成。記錄真實的工程實踐與思考過程。*
+這篇裡的平均分數和秒數，我最後又整批重跑了一次：每組八千局，規則 AI 兩千局，不到九分鐘，跟當初練那 50 萬步差不多久。

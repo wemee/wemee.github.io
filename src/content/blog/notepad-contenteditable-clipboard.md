@@ -1,309 +1,115 @@
 ---
-title: "快速記事本開發筆記（上）：contentEditable 與剪貼簿的三條軌道"
+title: "按一次複製，剪貼簿裡放了好幾份東西"
 pubDate: 2026-05-27
-description: "做一個免登入的線上記事本，前端三個非顯而易見的決定：為什麼用 contentEditable、為什麼剪貼簿要分三條軌道、為什麼背景色無論如何都要剝掉。"
+updatedDate: 2026-12-24
+description: "從 Google 試算表複製一段儲存格貼進記事本，字不見了。剪貼簿裡同時放著純文字、HTML，有時還有圖片，拿錯一份就會出怪事。附一段可以貼進 Console 的程式，自己看裡面有幾份。"
 author: "wemee (with AI assistant)"
-tags: ["notepad", "contenteditable", "clipboard", "react", "web-api"]
+tags: ["notepad", "clipboard", "javascript", "web-api"]
 related: ["/tools/notepad/"]
 ---
 
-## 前言
+我從 Google 試算表複製一段儲存格，貼進自己做的[快速記事本](/tools/notepad/)，字不見了。
 
-這個工具的設計目標只有三句話：免登入、離線可用、資料只留本機。
+字其實在。試算表把顏色也一起交了過來，`color:#000000`，那時的記事本是深色底，黑字貼上去就看不見。2026 年 5 月 26 日的修法是把貼進來的樣式全部洗掉，字就回來了。
 
-聽起來很單純，但實作上每一個非顯而易見的決定，幾乎都來自這三句話的副作用：
+那個黑色藏在剪貼簿的 HTML 裡，旁邊還放著一份沒有顏色的純文字。按一次複製，放進去的常常有好幾份，貼上的程式得自己挑。
 
-- 「不能上傳」逼著我把存圖也塞進瀏覽器，連帶決定了用 IndexedDB 而不是 localStorage。
-- 「打開就能寫」逼著我接受 `contentEditable` 的全部毛病，因為任何重一點的編輯器框架都會讓首屏變慢。
-- 「想直接貼截圖」連帶讓剪貼簿的處理變成這篇文章的主菜。
+## 自己看有幾份
 
-這篇是上篇，重點放在編輯器與剪貼簿。下篇會講儲存層裡的兩個 race condition。
+打開瀏覽器的開發者工具，把這段貼進 Console：
 
-## 技術選型（很短）
+```js
+document.addEventListener('paste', ({ clipboardData: data }) => {
+  for (const type of data.types) {
+    console.log(type, type === 'Files' ? [...data.files] : data.getData(type));
+  }
+}, true);
+```
 
-- **React 19 + Astro island**：頁面其他地方是純 Astro，記事本這塊用 island 包起來。整個工具就一個元件、一份 state，不需要 store。
-- **IndexedDB（不是 localStorage）**：因為要存貼上來的圖片 base64，localStorage 5 MB 上限不夠用，而且 IndexedDB 的非同步 API 加索引在這裡更自然——sidebar 依 `updatedAt` 倒序就直接靠 index。
-- **`contentEditable`（不是 Tiptap / Quill / Lexical）**：這個決定的代價最大，但 bundle 體積、首屏速度、貼圖支援、跟 React 的協作四件事權衡完，原生 `contentEditable` 贏了。代價是你接下來會看到的一堆坑。
-- **不裝 DOMPurify**：要 strip 的東西非常侷限——就是把外部來源的 inline `color`、`background`、`font` 全拔掉。手寫 9 行函式比拉一個 sanitize 函式庫合理。
+第一次貼，Chrome 可能會要你[先打 `allow pasting`](https://developer.chrome.com/blog/self-xss?hl=zh-tw)。接著複製這篇的一段字，在頁面空白處點一下，按 Ctrl+V，Mac 按 ⌘V。
 
-## 剪貼簿的三條軌道
+會印出兩份：`text/plain` 只有字，`text/html` 是同一段字，外面包著標籤和樣式。換成一張截圖，通常只有 `Files`，裡面是一個圖檔。
 
-先講最有故事的部分。
+## 拿錯一份會怎樣
 
-### 一個 bug 開場
+### Excel 多附了一張圖
 
-第一版做完當天我用 Google Sheets 複製一段儲存格貼進來，整段文字當場「消失」。
+有人在 Windows 上複製一塊 Excel 的儲存格，用筆記軟體 Obsidian 列出剪貼簿，[一共四份](https://forum.obsidian.md/t/paste-as-image-command-pick-the-image-flavor-when-the-clipboard-carries-several/118197)：純文字、HTML、RTF，還有一張把那塊格子畫出來的 PNG。
 
-原因很白：Sheets 的 HTML 帶 inline `color: rgb(0,0,0)`，記事本用的是深色主題，黑字打在深底色上等於不可見。
+記事本在 2026 年 12 月改版以前，一看到有圖就當成截圖，交給瀏覽器自己貼，跳過洗樣式那一步，Excel 帶來的顏色和字級就沒有人洗。Obsidian 也遇過，有人回報[貼的是 Excel 表格，進來的是一張圖](https://forum.obsidian.md/t/pasting-from-excel-now-pastes-an-image-instead-of-a-markdown-table/113508)。
 
-修法看起來只有一條：**所有外部來源貼進來，一律把 inline style 剝掉**。
+### Google 文件整包都是粗體
 
-```typescript
-// src/lib/notepad/clipboard.ts
-export function sanitizePastedHtml(html: string): string {
-    const container = document.createElement('div');
-    container.innerHTML = html;
+Google 文件複製出來的 HTML，[最外面包了一層 `<b>`](https://dev.ckeditor.com/ticket/13877)，再用樣式註明它不粗：
 
-    container
-        .querySelectorAll('style, link, script, meta')
-        .forEach((el) => el.remove());
+```html
+<b style="font-weight:normal;" id="docs-internal-guid-…">
+  <span style="font-weight:400">一般</span>
+  <span style="font-weight:700">重點</span>
+</b>
+```
 
-    container
-        .querySelectorAll<HTMLElement>('*')
-        .forEach((el) => stripAllStyling(el));
+舊版記事本把樣式全部拿掉，剩下一個光禿禿的 `<b>`，整段變粗，「重點」反而分不出來。現在會先拆掉外面那層，把 `font-weight:700` 的字包進真的 `<b>`，然後才洗樣式。
 
-    return container.innerHTML;
+### 截圖貼不進 Figma
+
+這次出錯的是複製那一頭。在記事本選起一張貼進來的截圖，按 Ctrl+C，到 Figma 按 Ctrl+V，什麼都沒進去。那時記事本交出去的圖包在 HTML 的 `<img>` 裡，Figma 沒有拿。
+
+後來多了一條規則：選起來的剛好是一張圖，就改放一份 `image/png`。JPEG 寫不進剪貼簿，硬寫會丟出 [`NotAllowedError`](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/write#exceptions)，所以別種格式要先在 canvas 上畫一次，轉成 PNG。這篇原本說 JPEG 會被默默吃掉，那是錯的。
+
+## 現在怎麼挑
+
+貼進來的時候，這六行決定用哪一份：
+
+```ts
+export function pasteAs(html: string, text: string, images: number): 'images' | 'html' | 'text' | null {
+    const words = !!html && !!textOf(html).trim();
+    if (images && !words) return 'images';
+    if (html && !isBlank(html)) return 'html';
+    return text ? 'text' : null;
 }
 ```
 
-保留 `<p>`、`<br>`、`<strong>`、`<ul>`、`<table>`、`<img>` 這些語意標籤跟 `<img src>` 這類結構屬性；inline `style` 屬性跟 `class` 全砍。對「快速記事」這個情境綽綽有餘。
+看的是 HTML 裡有沒有字，`textOf` 就是把標籤拿掉、只留字。Excel 有字，就用 HTML，附的那張圖不要。截圖沒有字，就用圖。在網頁上對一張圖按「複製圖片」，HTML 裡只有一個 `<img>`，指向別人的網站，離線就看不到，所以也用圖。
 
-### 但複製出去的情境又不一樣
+現在的記事本是黃色的紙，黑字看得見了，樣式還是照洗。別人的字級一進來，字就壓不到紙上的橫線。
 
-剝樣式對「貼進來」是對的，但對「複製出去」就太霸道了：使用者複製一段筆記去貼到 Slack，會希望粗體還在。所以複製方向反而要保留樣式，但有兩個例外：
+## 會跑的那一份
 
-1. **背景色無論如何都要剝**。深色主題的背景貼到別人那邊幾乎一定刺眼。
-2. **使用者要有「我這次就要純文字」的能力**。
+這篇原本還寫，洗樣式手寫 9 行就夠，不必裝 DOMPurify。那也是錯的，擋不住這一行：
 
-於是出現一個切換鈕（帶樣式 / 純文字），預設帶樣式。實作上很單純：
-
-```typescript
-export function sanitizeFragmentToHtml(
-    fragment: DocumentFragment,
-    keepStyles: boolean
-): string {
-    const container = document.createElement('div');
-    container.appendChild(fragment.cloneNode(true));
-
-    const elements = container.querySelectorAll<HTMLElement>('*');
-    elements.forEach((el) => {
-        if (keepStyles) {
-            stripBackground(el);
-        } else {
-            stripAllStyling(el);
-        }
-    });
-
-    return container.innerHTML;
-}
+```html
+<img src=x onerror="alert(1)">
 ```
 
-但 `stripBackground` 不是一行 `removeProperty('background')` 能搞定的。我最後寫成這樣：
+那 9 行拿掉的是 `<script>`、`<style>` 這幾種標籤，還有 `style` 和 `class` 屬性。這一行裡都沒有，所以原封不動通過。圖載不到，`onerror` 就執行；它跟著筆記存起來，下次打開再跑一次。
 
-```typescript
-const BACKGROUND_PROPS = [
-    'background',
-    'background-color',
-    'background-image',
-    'background-position',
-    'background-size',
-    'background-repeat',
-    'background-origin',
-    'background-clip',
-    'background-attachment',
-] as const;
+網頁可以在你按複製的時候[改掉要放進剪貼簿的內容](https://developer.mozilla.org/en-US/docs/Web/API/Element/copy_event)，所以你以為複製的是一段字，貼出來的可以是這個。編輯器 TinyMCE 就[補過一個從剪貼簿進來的洞](https://github.com/advisories/GHSA-27gm-ghr9-4v95)。
 
-export function stripBackground(el: HTMLElement): void {
-    for (const prop of BACKGROUND_PROPS) {
-        el.style.removeProperty(prop);
-    }
-}
+舊版連洗的地方都選錯了：
+
+```ts
+const container = document.createElement('div');
+container.innerHTML = html; // 圖從這裡就開始載
 ```
 
-為什麼要列全部 longhand？兩個原因：
+這個 `<div>` 沒有接到頁面上，裡面的圖照樣會載，`onerror` 照樣會跑。放進 `<template>` 就[不跑程式、也不載圖](https://web.dev/articles/webcomponents-template)，可以洗乾淨了再拿出來：
 
-1. 某些 CSS 引擎（包括寫測試會用到的 jsdom）在 `removeProperty('background')` 後會留下 longhand 殘渣，下次序列化還是會把背景色寫回 HTML。
-2. 真實瀏覽器這樣寫是 no-op cost，但能讓單元測試在 jsdom 環境穩定通過——這個工具的剪貼簿邏輯有單元測試覆蓋，jsdom 行為直接影響可不可測。
-
-### 第三軌：image/png
-
-到這裡其實已經能用了，但我自己在用的時候踩到另一個情境：在記事本選中一張剛貼進來的截圖，按 Ctrl+C，跑去 Figma 按 Ctrl+V——什麼都沒進來。
-
-原因是 Figma 不讀 `text/html`，它只認 `image/png`。瀏覽器原生的 copy 行為不會幫你產生 `image/png`，必須自己寫。
-
-於是我在 `onCopy` 裡偵測「這次選取是不是只有單張圖」，是的話就額外往剪貼簿寫一份 PNG：
-
-```typescript
-const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
-
-    const range = selection.getRangeAt(0);
-    const fragment = range.cloneContents();
-    const plainText = selection.toString();
-    const html = sanitizeFragmentToHtml(fragment, keepStylesRef.current);
-    const soleImage = findSoleImage(fragment);
-
-    e.preventDefault();
-    e.clipboardData.setData('text/plain', plainText);
-    e.clipboardData.setData('text/html', html);
-
-    if (soleImage) {
-        void writeImageToClipboard(soleImage);
-    }
-}, []);
+```ts
+const template = document.createElement('template');
+template.innerHTML = html;
 ```
 
-`findSoleImage` 的判斷很保守——片段裡只有一個 `<img>` 且沒有其他可見文字才算。混合內容時 `image/png` 會干擾貼到 Slack 或 Notion 之類的目的地，寧可少給也不能多給。
+現在貼進來的東西，`on` 開頭的屬性、`<iframe>`，還有連結和圖片裡 `javascript:` 開頭的網址，都會先拿掉。這仍然是一張手寫的黑名單，漏掉一種寫法，貼進來的程式就讀得到你存在這個瀏覽器裡的筆記。自己寫一個的話，內容只要會存起來或給別人看，就用 [DOMPurify](https://github.com/cure53/DOMPurify)。
 
-實際寫 PNG 的部分有個小細節：`ClipboardItem` 跨瀏覽器穩定支援的只有 `image/png`，原始 blob 如果是 webp 或 jpeg 必須先轉碼，否則 Safari 跟 Firefox 會默默吃掉：
+## 為什麼還在用 execCommand
 
-```typescript
-export async function reencodeAsPng(blob: Blob): Promise<Blob> {
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('2D context unavailable');
-    ctx.drawImage(bitmap, 0, 0);
-    return new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((b) => {
-            if (b) resolve(b);
-            else reject(new Error('canvas.toBlob returned null'));
-        }, 'image/png');
-    });
-}
+洗好的 HTML 是這樣放進去的：
+
+```ts
+document.execCommand('insertHTML', false, html);
 ```
 
-繞 canvas 一圈是必要的「醜」做法。
+MDN 把 `execCommand` 標成 deprecated。用 `insertNode()` 也放得進去，但瀏覽器不會記進復原紀錄，貼錯了按 Ctrl+Z 收不回來。MDN 在同一頁也寫了，[這件事還沒有像樣的替代品](https://developer.mozilla.org/en-US/docs/Web/API/Document/execCommand)。
 
-### 三條軌道的總結
-
-| 方向 | text/plain | text/html | image/png |
-|------|-----------|-----------|-----------|
-| 貼進來 | 直接接 | sanitize（強制剝樣式） | 走瀏覽器原生路徑 |
-| 複製出去 | `selection.toString()` | 依切換鈕決定剝多少；背景色一律剝 | 單張圖選取時額外寫一份 |
-
-寫成表格之後看起來簡單，但這個模型是被三四個現實場景逼出來的，不是一開始想好的。
-
-## contentEditable 的幾個經典坑
-
-選了 `contentEditable` 就要付學費。下面是這個工具實際付過的幾筆。
-
-### 「空」是模糊概念
-
-我一開始的 placeholder 邏輯是 `if (editor.innerHTML === '') showPlaceholder()`。
-
-不行。使用者把所有字刪光之後，`contentEditable` 留下的東西可能是 `<br>`、`<div><br></div>`、空的 `<p>`，每個瀏覽器口味還不太一樣。
-
-最後寫成這樣：
-
-```typescript
-function isEditorEmpty(html: string | undefined): boolean {
-    if (!html) return true;
-    const stripped = html
-        .replace(/<br\s*\/?>/gi, '')
-        .replace(/<div>\s*<\/div>/gi, '')
-        .trim();
-    return stripped === '';
-}
-```
-
-這不是優雅的解法，但它是務實的解法。`contentEditable` 沒有「我是空的」事件，只能事後從 HTML 字串裡推測。
-
-### Placeholder overlay 不能從 ref 推導
-
-第二個坑更隱晦：我把 placeholder 做成一層絕對定位的 overlay，靠 `isEmpty` 決定要不要顯示。
-
-我以為可以這樣寫：
-
-```typescript
-// 反例
-function Editor() {
-    const editorRef = useRef<HTMLDivElement>(null);
-    const isEmpty = isEditorEmpty(editorRef.current?.innerHTML); // ← 錯
-    return (
-        <>
-            <div ref={editorRef} contentEditable />
-            {isEmpty && <div className="placeholder">...</div>}
-        </>
-    );
-}
-```
-
-實際跑起來：使用者打了第一個字之後，placeholder 還是壓在文字上面，大概一秒之後（自動儲存的 debounce 觸發 `setState` 那一刻）才消失。
-
-原因很標準但我當下沒意識到：**ref 不會觸發 re-render**。在 render 函式裡讀 `ref.current` 拿到的是「上次 render 那一刻的 DOM」，下一次必須要有別的東西觸發 re-render，這個值才會被重算。
-
-修法是把 `isEmpty` 拉成獨立的 state，輸入事件裡同步更新：
-
-```typescript
-const [isEmpty, setIsEmpty] = useState<boolean>(true);
-
-const handleEditorInput = useCallback(() => {
-    setIsEmpty(isEditorEmpty(editorRef.current?.innerHTML));
-    // ...debounce auto-save
-}, [performSave]);
-```
-
-教訓：**任何要驅動 UI 的「派生狀態」，都要走 state，不能走 ref**。Ref 適合放「我會自己讀但不影響畫面」的東西——下篇會講到的 `lastSavedContentRef` 就是這種角色。
-
-### 還在用 execCommand
-
-`document.execCommand` 在 MDN 上是一個大大的紅色「Deprecated」標籤。我每次貼上的時候還在用它：
-
-```typescript
-document.execCommand(html ? 'insertHTML' : 'insertText', false, payload);
-```
-
-知道它 deprecated 還用，理由只有一個：**它是目前唯一能讓 `contentEditable` 的原生還原堆疊（undo stack）繼續運作的 API**。如果改用 `range.insertNode()` 或 `selection.deleteFromDocument()`，瀏覽器內建的 Ctrl+Z 就會跳過這次貼上，使用者按一次還原是把貼上之前的字也吃掉。
-
-替代方案不是沒有——自己接管整個 undo 堆疊。但代價是要重寫 history、處理選取、處理 IME 組字事件，一個快速記事本不值得這麼搞。所以這裡選擇了務實派：
-
-> deprecated 不等於不能用，等到瀏覽器真的拿掉之前，這就是最便宜的路徑。
-
-### 貼上時的分流
-
-最後一個小細節：貼上事件裡，圖片走原生、文字走 sanitize：
-
-```typescript
-const handlePaste = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
-    const dt = e.clipboardData;
-
-    // 截圖：交給瀏覽器原生處理，<img> 會被自動插進來
-    for (let i = 0; i < dt.items.length; i++) {
-        if (dt.items[i].kind === 'file' && dt.items[i].type.startsWith('image/')) {
-            return;
-        }
-    }
-
-    const html = dt.getData('text/html');
-    const text = dt.getData('text/plain');
-    if (!html && !text) return;
-
-    e.preventDefault();
-    const payload = html ? sanitizePastedHtml(html) : text;
-    document.execCommand(html ? 'insertHTML' : 'insertText', false, payload);
-    handleEditorInput();
-}, [handleEditorInput]);
-```
-
-為什麼圖片要走原生：自己處理 base64 → blob → `insertNode` 又會踩到上面說的 undo 堆疊問題，而且瀏覽器原生的截圖貼上已經做得很好（自動轉 data URL、自動加 `<img>`），沒理由重做一次。
-
-## 為什麼還沒換掉 contentEditable
-
-每寫到一段「明明知道不對但只能這樣」的程式碼，都會冒出一個念頭：要不要乾脆換 Tiptap 算了。
-
-最後沒換，理由：
-
-- 這個工具的 UI 核心程式碼總共 ~500 行，純邏輯 ~150 行。換成 Tiptap 之後光是核心 bundle 就要加 ~60 KB，整體體積翻倍以上。
-- 真正會痛的功能（粗體、列表、表格）目前都還沒做進來。換編輯器是為了那些功能，不是為了現在這版。
-- 真的需要做的時候再換，反正 sanitize 跟 clipboard 那一層已經抽出來（下篇會講），跟編輯器解耦。
-
-換句話說：**`contentEditable` 不是好選擇，它只是現在最便宜的選擇**。這個判斷哪天會翻轉，但今天還不會。
-
----
-
-下篇會接著講儲存層的兩件事：
-
-- 自動儲存的 debounce 為什麼會讓 sidebar 順序亂跳
-- 一個 1 秒的競態怎麼把「剛刪掉的筆記」寫回去
-
-也會講為什麼把純剪貼簿邏輯抽到獨立檔案，以及可測試性的決定。
-
-工具本身在 [/tools/notepad/](/tools/notepad/) 可以直接用。
-
----
-
-*本文由 AI 協助撰寫，記錄真實開發過程。*
+想確認的話，從別的地方複製一段字貼進[記事本](/tools/notepad/)，再按 Ctrl+Z。
