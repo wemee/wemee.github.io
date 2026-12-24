@@ -135,18 +135,19 @@ describe('02 讀帶機', () => {
 describe('03 來回穿線', () => {
   const tapes = REACT as any[];
   it('瀏覽器算出來的，和錄音那時 Python 算出來的一樣', () => {
-    const real = [['455', '364.0'], ['23725', '527.2222222222222'], ['19760', '6586.666666666667'], ['8613.0']];
+    const real = [['19760', '6586.666666666667'], ['527.2222222222222'], ['455', '364.0'], ['12600.0']];
     tapes.forEach((t, i) => expect(runReact(t, true, 6).turns.map((x) => x.obs).filter((x) => x !== null)).toEqual(real[i]));
   });
-  it('切斷就答對前三題，不切斷全部答錯、工具一次都沒跑', () => {
-    expect(tapes.map((t) => right(runReact(t, true, 6).answer!, t.truth))).toEqual([true, true, true, false]);
-    for (const t of tapes) {
-      const r = runReact(t, false, 6);
-      expect(right(r.answer!, t.truth)).toBe(false);
-      expect(r.turns.every((x) => x.obs === null)).toBe(true);
-    }
+  it('切斷就答對前三題；不切斷只有飲料那題矇對，工具一次都沒跑', () => {
+    const marks = (cut: boolean) => tapes.map((t) => right(runReact(t, cut, 6).answer!, t.truth));
+    expect(marks(true)).toEqual([true, true, true, false]);
+    expect(marks(false)).toEqual([false, false, true, false]);
+    for (const t of tapes) expect(runReact(t, false, 6).turns.every((x) => x.obs === null)).toBe(true);
   });
-  it('步數不夠就沒有答案', () => expect(runReact(tapes[0], true, 2)).toMatchObject({ answer: null, turns: [{ obs: '455' }, { obs: '364.0' }] }));
+  it('課文說的：不切斷，它自己編了 6300 和 55.0', () => {
+    expect([0, 1].map((i) => runReact(tapes[i], false, 6).turns[0].fake)).toEqual(['6300', '55.0']);
+  });
+  it('步數不夠就沒有答案', () => expect(runReact(tapes[0], true, 2)).toMatchObject({ answer: null, turns: [{ obs: '19760' }, { obs: '6586.666666666667' }] }));
   it('沒有簡體字', () => expect(JSON.stringify(tapes)).not.toMatch(SIMPLIFIED));
 });
 

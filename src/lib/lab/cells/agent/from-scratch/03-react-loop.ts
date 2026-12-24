@@ -57,6 +57,9 @@ export const right = (answer: string, truth: string) => {
   return !!said && Math.abs(Number(said) - Number(calculator(truth))) < 0.5;
 };
 
+/** 說明只有一行，只引答案裡的數字和單位 */
+const lead = (answer: string) => /-?\d[\d,.]*\s*[元碗]?/.exec(answer)?.[0] ?? answer;
+
 /** 除不盡的一長串，裁判那行看到小數兩位就夠了 */
 const short = (v: string) => (/\.\d{3,}/.test(v) ? Number(v).toFixed(2) : v);
 
@@ -176,7 +179,7 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
       if (t.calls.length && callY) {
         ctx.font = `700 ${narrow ? 13 : 18}px ${SANS}`;
         ctx.fillStyle = WHO.wrong;
-        ctx.fillText(narrow ? '一支都沒跑' : '這兩支都沒有人跑', ox, (top + y) / 2);
+        ctx.fillText(narrow ? '一支都沒跑' : t.calls.length > 1 ? '這兩支都沒有人跑' : '這一支沒有人跑', ox, (top + y) / 2);
       }
       y += finalH;
     }
@@ -270,7 +273,7 @@ export default defineCell({
       const { turns, answer, truth } = view;
       const real = calculator(truth);
       stage.label = `${v.q} 走了 ${turns.length} 步，${answer === null ? '沒有答案' : `答 ${answer}`}`;
-      if (!v.cut) out.say(answer === null || right(answer, truth) ? null : `它一口氣寫到「${answer.replace(/。$/, '')}」。右邊一支都沒跑。`);
+      if (!v.cut) out.say(answer === null ? null : right(answer, truth) ? '這次矇對了。右邊還是一支都沒跑。' : `它一口氣寫到「${lead(answer)}」。右邊一支都沒跑。`);
       else if (answer === null) out.say(turns.at(-1)!.obs === real ? '算好了，就差開口說。步數用完，等於沒答。' : `走了 ${turns.length} 步還沒答完，被 \`max_steps\` 攔下來。`);
       else out.say(right(answer, truth) ? null : '計算機沒算錯。是它列到一半就急著回答。');
     };

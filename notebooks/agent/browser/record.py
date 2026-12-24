@@ -31,7 +31,7 @@ EXAMINEES = {"0.5B": "Qwen/Qwen2.5-0.5B-Instruct", "1.5B": MODEL, "3B": "mlx-com
 CLOCK = "2026-12-24 14:05:33"
 _cc = OpenCC("s2tw")
 #: 左邊大陸，右邊台灣。整套換用語的 s2twp 會把「參數」改成「引數」、「查看」改成「檢視」，所以只列看得到的這幾個
-WORDS = {"臺": "台", "“": "「", "”": "」", "信息": "資訊", "數據": "資料", "用戶": "使用者", "設備": "裝置", "網絡": "網路", "服務器": "伺服器", "時間設置": "時間設定", "應用程序": "應用程式", "實時": "即時", "通過": "透過"}
+WORDS = {"臺": "台", "“": "「", "”": "」", "信息": "資訊", "數據": "資料", "用戶": "使用者", "設備": "裝置", "網絡": "網路", "服務器": "伺服器", "時間設置": "時間設定", "應用程序": "應用程式", "實時": "即時", "通過": "透過", "函數": "函式", "存儲": "儲存"}
 
 
 def tw(value):
@@ -40,7 +40,7 @@ def tw(value):
         value = _cc.convert(value)
         for old, new in WORDS.items():
             value = value.replace(old, new)
-        return value
+        return re.sub(r"(?<=\d)(\s?)米", r"\1公尺", value)
     if isinstance(value, dict):
         return {k: tw(v) for k, v in value.items()}
     return [tw(v) for v in value] if isinstance(value, list) else value
@@ -173,15 +173,17 @@ def lesson_2(qwen):
 
 def lesson_3(qwen):
     nb = notebook(3)
+    # 題目最多 20 個中文字寬：手機的程式碼一行就放這麼多
     asks = [
+        ("房租 18500、水電 1260，三人分攤多少？", "(18500+1260)/3"),
+        ("365 杯 65 元，能換幾碗 45 元的飯？", "65*365/45"),
         ("一杯飲料 65 元，買 7 杯打 8 折要多少？", "65*7*0.8"),
-        ("手搖飲一杯 65 元，每天一杯，一年（365 天）要多少？這些錢可以買幾碗 45 元的滷肉飯？", "65*365/45"),
-        ("房租 18500、水電 1260，三個人分，一個人多少？", "(18500+1260)/3"),
-        ("12 個人聚餐吃了 7830 元，加一成服務費，一人多少？", "7830*1.1/12"),
+        ("月薪 42000，存三成，一年存多少？", "42000*0.3*12"),
     ]
     tools = {"get_current_time": get_current_time, "calculator": nb["calculator"]}
     made = [[{"system": nb["REACT_SYSTEM"], "tools": tools, "q": q} for q, _ in asks] for _ in range(2)]
-    cut, raw = loops(qwen, nb, made[0], 6, 256), loops(qwen, nb, made[1], 6, 256, cut=False)
+    # 一題一題問（size=1）：好幾題塞同一批，答案會跟著同批的題目變
+    cut, raw = loops(qwen, nb, made[0], 6, 256, 1), loops(qwen, nb, made[1], 6, 256, 1, cut=False)
     text = lambda t: [tw(x) for x, _ in t["trace"]]
     return {"react": [{"q": q, "truth": truth, "cut": text(c), "raw": text(r)} for (q, truth), c, r in zip(asks, cut, raw)]}
 

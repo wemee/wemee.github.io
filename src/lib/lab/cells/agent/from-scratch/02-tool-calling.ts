@@ -231,7 +231,7 @@ export default defineCell({
       };
     };
     let view = make(out.values);
-    const stage = out.canvas({ height: (w) => (w < 600 ? [270, 310] : [290, 340]), label: '讀帶機' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [270, 310] : [280, 340]), label: '讀帶機' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       const n = [...view.line].length;

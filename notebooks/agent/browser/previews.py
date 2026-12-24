@@ -65,16 +65,16 @@ def agent_02():
 
 def agent_03():
     fig, ax = _ablank()
-    say(ax, 0.3, 5.7, "一杯 65 元，買 7 杯打 8 折", 22)
+    say(ax, 0.3, 5.7, "房租 18500、水電 1260，三人分攤", 22)
     ax.axvline(6.4, 0.02, 0.84, color=INK, lw=2)
     say(ax, 0.3, 4.75, "模型寫的", 14, _AC["violet"])
     say(ax, 6.8, 4.75, "你的電腦跑的", 14, _AC["green"])
-    for y, call, got in ((3.9, 'calculator("65*7")', "455"), (2.4, 'calculator("455*0.8")', "364.0")):
+    for y, call, got in ((3.9, 'calculator("18500 + 1260")', "19760"), (2.4, 'calculator("19760 / 3")', "6586.67")):
         say(ax, 0.6, y, call, 20, _AC["violet"])
         say(ax, 6.8, y, got, 30, _AC["green"])
-        line(ax, [(4.9, y), (6.6, y)], _AC["violet"])
+        line(ax, [(5.4, y), (6.6, y)], _AC["violet"])
         line(ax, [(7.2, y - 0.4), (7.2, y - 0.75), (0.3, y - 0.75), (0.3, y - 1.5), (0.5, y - 1.5)], _AC["green"])
-    say(ax, 0.6, 0.9, "364.0 元", 34, _AC["violet"])
+    say(ax, 0.6, 0.9, "6586.67 元", 34, _AC["violet"])
 
 
 def agent_04():
