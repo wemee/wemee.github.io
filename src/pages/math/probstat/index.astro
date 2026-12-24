@@ -83,16 +83,19 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
   .hand[data-held] { cursor: grabbing; }
   .hand:focus-visible { outline: 3px solid var(--mark); outline-offset: 4px; }
   .hint { white-space: nowrap; font: 22px/1.3 var(--hand); color: var(--mark); }
-  .count { font: 20px/1.2 var(--printed); }
+  .count { white-space: nowrap; font: 20px/1.2 var(--printed); }
   .count b { font-size: 46px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .clear { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: 18px/1.3 var(--hand); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
   .clear:hover { background: var(--mark); color: #3a1c4c; }
 
   .right { position: relative; }
   .mountain { position: absolute; inset: 0 0 14px; cursor: grab; }
-  .open { position: absolute; z-index: 1; top: 26px; left: 26px; pointer-events: none; font: 22px/1.4 var(--hand); }
+  .open { position: absolute; z-index: 1; top: 0; left: 18px; pointer-events: none; font: 22px/1.4 var(--hand); }
+  /* 骰子和字同色，掉下來會糊在一起：字底下墊一塊封面色，骰子從字後面過 */
+  .open :global(p), .open :global(div) { width: max-content; padding: 0 8px; background: var(--cover); }
+  .open :global(p) { padding-top: 12px; }
   .open :global(b) { font-weight: 400; font-size: 40px; color: var(--mark); }
-  .open :global(div) { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 18px; margin-top: 8px; }
+  .open :global(div) { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 18px; padding-top: 8px; }
   .open :global(canvas) { width: 58px; height: 29px; }
 
   /* 一顆拆開的骰子：中間一排四面，上面是一，下面是六 */
@@ -123,6 +126,7 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
   @media (max-width: 1100px) {
     .throw { gap: 12px; }
     .hand { width: 160px; }
+    .count b { font-size: 40px; }
   }
   @media (max-width: 860px) {
     .table { display: flex; flex-direction: column; height: calc(100svh - var(--shell-bar-h)); min-height: 560px; }
@@ -132,9 +136,10 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
     .say { order: -2; min-height: 2.9em; margin: 2px 16px 0; padding: 0; font-size: 20px; }
     .right { order: 1; flex: 1; min-height: 0; }
     .mountain { inset: 0; }
-    .open { top: 4px; left: 16px; font-size: 18px; }
+    .open { left: 8px; font-size: 18px; }
+    .open :global(p) { padding-top: 4px; }
     .open :global(b) { font-size: 30px; }
-    .open :global(div) { grid-template-columns: repeat(3, max-content); gap: 4px 10px; margin-top: 2px; }
+    .open :global(div) { grid-template-columns: repeat(3, max-content); gap: 4px 10px; padding-top: 2px; }
     .open :global(canvas) { width: 44px; height: 22px; }
     .throw { order: 2; padding: 4px 16px 14px; gap: 14px; }
     .hand { width: min(190px, 44vw); height: 104px; }
