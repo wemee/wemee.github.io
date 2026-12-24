@@ -30,6 +30,12 @@ export const layout = (w: number, h: number): Scene => ({
   w, h, u: clamp(h / 800, 0.72, 1.15), ground: Math.round(h * 0.67), step: 74, px: Math.round(w * 0.62),
 });
 
+/** 畫布還露出一半以上，鍵盤才歸它管 */
+export function inView(el: Element): boolean {
+  const { top, bottom, height } = el.getBoundingClientRect();
+  return Math.min(bottom, innerHeight) - Math.max(top, 0) > Math.min(height, innerHeight) / 2;
+}
+
 const TAU = Math.PI * 2;
 
 export const box = (g: G, x: number, y: number, w: number, h: number, fill: string) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };

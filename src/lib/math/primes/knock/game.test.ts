@@ -31,11 +31,11 @@ describe('數', () => {
     expect(HAMMERS.some((p) => 121 % p === 0)).toBe(false);
     expect(Math.max(...LIST)).toBeLessThanOrEqual(120);
   });
-  it('最後那顆：兩個質數相乘，19 位，853 京', () => {
+  it('最後那顆：兩個質數相乘，19 位，854 京', () => {
     expect(BigInt(BIG.p) * BigInt(BIG.q)).toBe(BigInt(BIG.n));
     expect([check(BigInt(BIG.p)), check(BigInt(BIG.q))]).toEqual(['sure', 'sure']);
     expect(BIG.n.length).toBe(19);
-    expect(BigInt(BIG.n) / 10n ** 16n).toBe(853n);
+    expect(Math.round(Number(BIG.n) / 1e16)).toBe(854);
     expect(HAMMERS.every((p) => BigInt(BIG.n) % BigInt(p) !== 0n)).toBe(true);
   });
   it('要試到比較小的那個因數，質數槌子有一億三千萬把', () => {

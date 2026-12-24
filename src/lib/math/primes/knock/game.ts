@@ -193,7 +193,7 @@ export class Knock {
       s.age = 0;
       return this.hooks.say('');
     }
-    if (s.big) return this.hooks.say('攤開要 853 京顆點，這片天放不下。');
+    if (s.big) return this.hooks.say('攤開要 854 京顆點，這片天放不下。');
     if (!this.sheets) return this.hooks.say('攤開的次數用完了，靠槌子吧。');
     this.sheets--;
     s.kick = 0;

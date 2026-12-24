@@ -7,7 +7,7 @@ import { POLYA, RECORDS, caseOf } from '@/data/unsolved';
 
 const slips = [
   { c: caseOf('goldbach'), seek: '拆不開的偶數' },
-  { c: POLYA, seek: '雙數隊領先' },
+  { c: POLYA, seek: '偶數隊領先' },
   { c: caseOf('riemann'), seek: '離譜的誤差' },
   { c: caseOf('collatz'), seek: '回不了 1 的數' },
   { c: caseOf('twin'), seek: '最後一對孿生' },
@@ -17,8 +17,8 @@ const far = RECORDS.filter((r) => r.digits);
 const power = (s: string) => s.replace(/\^(\d+)/g, '<sup>$1</sup>');
 ---
 <PrimesShell
-  title="懸案告示牌：讓你的電腦幫忙找反例"
-  description="黎曼、哥德巴赫、孿生質數、喬拉、考拉茲：五張貼在路邊的協尋單，附查證日期和出處。按一下，你的電腦就真的開始找反例。"
+  title="懸案告示牌：讓你的電腦幫忙查"
+  description="黎曼、哥德巴赫、孿生質數、喬拉、考拉茲，再加一張舊案：六張貼在路邊的協尋單，附查證日期和出處。按一下，你的電腦就真的一個一個往下查。"
 >
   <section class="night">
     <canvas aria-hidden="true"></canvas>
@@ -27,7 +27,7 @@ const power = (s: string) => s.replace(/\^(\d+)/g, '<sup>$1</sup>');
     <div class="board">
       <header>
         <h1>懸案</h1>
-        <p>講起來都很簡單。挑一張，這台電腦就幫忙找反例。</p>
+        <p>講起來都很簡單。挑一張，這台電腦就幫你一個一個往下查。</p>
       </header>
       <div class="slips">{slips.map((s) => <Case {...s} />)}</div>
       <div class="cone"></div>
@@ -40,7 +40,7 @@ const power = (s: string) => s.replace(/\^(\d+)/g, '<sup>$1</sup>');
     {far.map((r) => (
       <p><b>{r.label}</b>　<span set:html={power(r.value)} />，{r.digits!.toLocaleString('en-US')} 位數。{r.by}。<small>{r.checked} 查證，{r.sources.map((s) => <a href={s.url}>{s.label}</a>)}</small></p>
     ))}
-    <p>後面一定還有更大的質數。後面有沒有更大的一對，就是上面那張單子在問的。</p>
+    <p>後面一定還有更大的質數。後面是不是永遠都還有更大的一對，就是上面那張單子在問的。</p>
   </section>
 </PrimesShell>
 

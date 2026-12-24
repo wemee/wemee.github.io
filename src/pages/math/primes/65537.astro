@@ -29,7 +29,7 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
     </header>
     <Mute />
     <div class="sizes" role="group" aria-label="鎖要幾位數">
-      {[12, 18, 24, 30, 36, 42, 48, 54].map((n) => <button type="button">{n}<small> 位</small></button>)}
+      {[18, 24, 30, 36, 42, 48, 54, 60].map((n) => <button type="button">{n}<small> 位</small></button>)}
     </div>
     <div class="foot">
       <p class="status" role="status" aria-live="off"></p>
@@ -66,8 +66,8 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
 
   <section class="read">
     <h2>這真的發生過，在台灣</h2>
-    <p>2013 年，研究者拿兩百多萬把自然人憑證的公開鑰匙來比，拆開了 <b>184 把</b>，其中 103 把就是這樣撞到同一個質數。出事的是舊的 1024 位元卡，抽亂數的地方沒抽好。</p>
-    <p>到底有多少張受影響，兩邊說法不一樣。內政部當時說大約一百多張，有風險的都換發了；研究者估計，可能有一萬張帶著同樣的弱點。</p>
+    <p>2013 年公布的一份研究，拿兩百多萬把自然人憑證的公開鑰匙來比，拆開了 <b>184 把</b>，其中 103 把就是這樣撞到同一個質數。出事的是舊的 1024 位元卡，抽亂數的地方沒抽好。</p>
+    <p>到底有多少張受影響？內政部當時對外說，查出大約一百多張用了弱鑰匙，有風險的都換發了。論文裡還有另一個數字，也是憑證管理中心自己估的：大約一萬張，發卡的時候沒開亂數檢查。</p>
     <p class="from">出處：<a href="https://smartfacts.cr.yp.to/">研究者的網站與論文</a>、<a href="https://www.ithome.com.tw/news/82731">iThome 2013 年 9 月的報導</a></p>
   </section>
 
@@ -82,12 +82,12 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
 
   <section class="read">
     <h2>這招是費馬想的</h2>
-    <p>1643 年的一封信裡，他用同樣的走法拆開 2,027,651,281，走到第 12 格就中：44021 × 46061。過了三百多年，2022 年公布的一個漏洞（CVE-2022-26320），就是某個加密模組挑的兩個質數靠太近，照樣被這招拆開。</p>
+    <p>大約 1643 年的一封信裡，他用同樣的走法拆開 2,027,651,281，走到第 12 格就中：44021 × 46061。過了三百多年，2022 年公布的一個漏洞（CVE-2022-26320），就是某個加密模組挑的兩個質數靠太近，照樣被這招拆開。</p>
     <h2>那現在的鎖還行嗎</h2>
     <p>行，只要質數夠大、是分開亂挑的。常用的 617 位（RSA-2048），到 2026 年 12 月還沒有人公開拆開過；公開拆開過最大的是 270 位，光那一把，就花了大約一張顯示卡跑三十年的力氣。</p>
-    <p>不過網站現在連線換鑰匙，多半改用橢圓曲線了。質數做的 RSA 還在，主要拿來簽名，證明這個網站真的是它自己。</p>
+    <p>不過網站現在連線換鑰匙，多半改用橢圓曲線，外面再加一層防量子電腦的新算法。質數做的 RSA 還在，主要拿來簽名，證明這個網站真的是它自己。</p>
     <p>鎖孔上的 65537 不是秘密，它是公開的那一半，大家幾乎都用同一個。2026 年 3 月有人清查將近九億張網站的 RSA 憑證，不是 65537 的只有 20 張。真正要藏好的，只有那兩個質數。</p>
-    <p class="from">出處：<a href="https://www.rcin.org.pl//Content/180158/PDF/WA35_198598_12629-2_Art64.pdf">費馬的信</a>、<a href="https://fermatattack.secvuln.info">兩個質數太近的漏洞</a>、<a href="https://saweis.net/posts/rsa-896.html">拆開 270 位</a>、<a href="https://blog.cloudflare.com/radar-2026-year-in-review/">連線換鑰匙的統計</a>、<a href="https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/mUzQMM0atG4">憑證清查</a></p>
+    <p class="from">出處：<a href="https://archive.org/details/oeuvresdefermat02ferm">費馬的信（第 257 頁）</a>、<a href="https://fermatattack.secvuln.info">兩個質數太近的漏洞</a>、<a href="https://saweis.net/posts/rsa-896.html">拆開 270 位</a>、<a href="https://blog.cloudflare.com/radar-2026-year-in-review/">連線換鑰匙的統計</a>、<a href="https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/mUzQMM0atG4">憑證清查</a></p>
     <p><a href="/math/primes/?at=65537">回路上</a></p>
   </section>
 </PrimesShell>
@@ -161,5 +161,12 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
     .blade :global(i) { width: min(13px, calc((100vw - 92px) / 27)); font-size: 15px; }
     .rack { inset: 124px 10px 156px; grid-template: repeat(4, 1fr) / repeat(3, 1fr); }
     .read h2 { font-size: 25px; }
+  }
+  /* iPhone 的 Safari 扣掉工具列只剩 660 左右：收掉說明那句，鎖和按鈕才都看得到 */
+  @media (max-width: 700px) and (max-height: 740px) {
+    .room { min-height: 600px; }
+    #one header p { display: none; }
+    #one .sizes { top: 114px; }
+    #one .status { min-height: 3em; }
   }
 </style>

@@ -10,7 +10,10 @@ import type { first } from './first';
 import { $, grow, openRoom, type Room } from './room';
 import { LONGEST, clock, mailIn, makeLock, pack, say, seal, unseal, type Lock, type Mail } from './rsa';
 
-const LEAST = 12, MOST = 54;
+/** 最大 48 位：朋友的手機要在一分鐘內拆得開 */
+const LEAST = 12, MOST = 48;
+/** 最多拆這麼久，不要把別人的電池吃光 */
+const CAP = 60_000;
 const SAMPLE = '冰箱裡的布丁是我吃的。';
 
 type State = 'write' | 'sealed' | 'got' | 'cracking' | 'read' | 'broken';
@@ -26,6 +29,7 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
   let mail: Mail | null = null;
   let note = '';
   let job: Crack | null = null;
+  let timer = 0;
   let digits = 36;
   let own = false;
   /** 什麼時候讀到信的。連點「硬拆」的那一下不能把信收掉 */
@@ -56,6 +60,7 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
   }
 
   function write() {
+    clearTimeout(timer);
     job?.stop();
     job = null;
     note = '';
@@ -77,6 +82,7 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
 
   /** 收到一封信。null 是連結壞了 */
   function receive(found: Mail | null) {
+    clearTimeout(timer);
     job?.stop();
     job = null;
     note = '';
@@ -93,7 +99,9 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
     const { n, blocks } = mail!;
     tried = 0;
     to('cracking', '電腦在拆了。運氣好一下就開，運氣不好就等。');
+    timer = window.setTimeout(() => { job?.stop(); job = null; to('got', '拆了一分鐘還是不開，先放過它。真的想看，就再試一次。'); }, CAP);
     job = crack(n, (keys, ms) => {
+      clearTimeout(timer);
       job = null;
       const said = keys && unseal(blocks, ...keys);
       if (!said) return to('broken', '鎖拆開了，裡面的字卻是壞的。請對方再傳一次。');
@@ -112,7 +120,7 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
     if (state === 'read' && performance.now() - readAt < 900) return;
     if (state === 'write') put();
     else if (state === 'got') pry();
-    else if (state === 'cracking') { job?.stop(); job = null; to('got', '先放過它。想到再來拆。'); }
+    else if (state === 'cracking') { clearTimeout(timer); job?.stop(); job = null; to('got', '先放過它。想到再來拆。'); }
     else if (state === 'read' || state === 'broken') { digits = Math.min(digits, 36); write(); words.focus({ preventScroll: true }); }
     else {
       const how = await share({ text: '我寄了一句話給你，鎖起來了，沒有鑰匙，你自己拆。', url: out.value });

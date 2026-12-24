@@ -9,7 +9,8 @@ import { BODY, HOOP, chain, hall, key, lock } from './draw';
 import { $, grow, openRoom, type Room } from './room';
 import { clock, doubling, lockOf, makeLock, rough, say, timeMultiply, type Lock, type Run } from './rsa';
 
-const SIZES = [12, 18, 24, 30, 36, 42, 48, 54];
+// 60 位保證卡得住：48、54 位運氣好會一下就開，示範就少了最重要的那一刻
+const SIZES = [18, 24, 30, 36, 42, 48, 54, 60];
 /** 最多拆這麼久，不要把別人的電池吃光 */
 const CAP = 60_000;
 /** 沒人碰的時候自己一把一把加大，有一把拆超過這麼久就停下來等人 */
@@ -224,7 +225,7 @@ export function first(root: HTMLElement) {
     },
   });
 
-  make(show ? 0 : 3);
+  make(show ? 1 : 2);
   room.loop.start();
   return {
     room,

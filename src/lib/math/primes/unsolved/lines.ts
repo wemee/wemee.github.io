@@ -48,7 +48,7 @@ const WRITE: { [K in HuntId]: (r: Reports[K], ms: number) => Omit<Lines, 'big'> 
   twin: (r) => ({
     verb: '走到',
     now: `剛遇到 ${r.last} 和 ${r.last + 2}`,
-    so: `已經 ${n0(r.pairs)} 對。是不是最後一對，只能再往前走才知道。`,
+    so: `已經 ${n0(r.pairs)} 對。再遇到一對，就知道剛才那對不是最後。走再遠，也說不出後面還有沒有。`,
   }),
   riemann: (r) => ({
     verb: '數到',
@@ -61,8 +61,8 @@ const WRITE: { [K in HuntId]: (r: Reports[K], ms: number) => Omit<Lines, 'big'> 
     so: `銅板丟這麼多次，差個 ${n0(Math.sqrt(r.n))} 很平常。再數下去也一樣說不準。`,
   }),
   polya: (r) => (r.found
-    ? { verb: '錯在', now: `雙數隊領先 ${-r.lead} 人`, so: '前面九億多個都對，到這個才錯。所以其他幾張找不到反例，也不算證明。' }
-    : { verb: '數到', now: `單數隊領先 ${n0(r.lead)} 人`, so: '反例 0 個。1919 年就有人在問了。' }),
+    ? { verb: '錯在', now: `偶數隊領先 ${-r.lead} 人`, so: '前面九億多個都對，到這個才錯。所以其他幾張找不到反例，也不算證明。' }
+    : { verb: '數到', now: `奇數隊領先 ${n0(r.lead)} 人`, so: '反例 0 個。1919 年就有人在問了。' }),
 };
 
 export function write<K extends HuntId>(id: K, report: Reports[K], ms: number): Lines {

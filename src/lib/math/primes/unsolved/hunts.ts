@@ -23,7 +23,7 @@ export interface Reports {
   riemann: Base & { count: number; curve: number; room: number };
   /** 相鄰兩個數，塊數的單雙一樣幾次、不一樣幾次 */
   chowla: Base & { same: number; differ: number };
-  /** 單數塊的人數減掉雙數塊的人數 */
+  /** 奇數塊的人數減掉偶數塊的人數 */
   polya: Base & { lead: number };
 }
 export type Hunt<K extends HuntId> = () => Reports[K];
@@ -162,7 +162,7 @@ function chowla(): Hunt<'chowla'> {
     fill(odd, lo);
     let flips = 0;
     let i = 0;
-    if (lo === 0) { before = 0; i = 2; } // 1 是零塊，算雙數
+    if (lo === 0) { before = 0; i = 2; } // 1 是零塊，算偶數
     const pairs = BLOCK - i;
     for (; i < BLOCK; i++) { flips += before ^ odd[i]!; before = odd[i]!; }
     differ += flips;
@@ -175,7 +175,7 @@ function chowla(): Hunt<'chowla'> {
 function polya(): Hunt<'polya'> {
   const odd = new Uint8Array(BLOCK);
   const fill = createParitySieve();
-  let lo = 0, lead = -1; // 1 是零塊，先算給雙數那一隊
+  let lo = 0, lead = -1; // 1 是零塊，先算給偶數那一隊
   return () => {
     fill(odd, lo);
     for (let i = lo ? 0 : 2; i < BLOCK; i++) {

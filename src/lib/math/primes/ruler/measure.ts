@@ -30,14 +30,16 @@ export const BEST = Math.max(...TOTAL);
 export function verdict(len: number): string {
   const total = TOTAL[len]!;
   const head = `長 ${len}：${total.toLocaleString('en-US')} 分`;
-  if (total === 0) return `${head}。一頭單數、一頭雙數，雙數的燈只有 2 那一盞。`;
-  if (total === 1) return `${head}，中的是 2 和 ${2 + len}。之後總有一頭踩在雙數上。`;
+  if (total === 0) return `${head}。一頭奇數、一頭偶數，偶數的燈只有 2 那一盞。`;
+  if (total === 1) return `${head}，中的是 2 和 ${2 + len}。之後總有一頭踩在偶數上。`;
   if (len === 2) return `${head}。一直走下去，永遠都還會再中嗎？`;
   if (len === 4) return `${head}，和長 2 一模一樣。`;
   if (len === 30) return `${head}，最高。一頭躲過 3 和 5，另一頭就一起躲過。`;
   if (len % 3 === 0) return `${head}，大約是長 2 的兩倍。一頭躲過 3 的倍數，另一頭就跟著躲過。`;
   if (len % 5 === 0) return `${head}，比長 2 多三分之一。這次一起躲過的是 5 的倍數。`;
   if (len % 7 === 0) return `${head}，比長 2 多一點。這次一起躲過的是 7 的倍數。`;
+  const p = [11, 13, 17].find((p) => len % p === 0);
+  if (p) return `${head}，只比長 2 多一點點。這次一起躲過的是 ${p} 的倍數。`;
   return `${head}，和長 2 差不多。`;
 }
 

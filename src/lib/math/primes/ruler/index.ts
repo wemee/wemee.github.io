@@ -51,9 +51,14 @@ export const make: MakePlay = (stage, panel) => {
   const all = () => built.size === MAX;
 
   function buttons() {
-    main.textContent = comb ? '讓它自己找' : every ? '跑完 36 種' : finished() && !all() ? '每種長度都跑' : '跑完整條路';
+    main.textContent = comb ? '讓它自己找' : every ? '正在跑 36 種' : finished() && !all() ? '每種長度都跑' : '跑完整條路';
     swap.textContent = comb ? '換回尺' : '梳子';
     shorter.hidden = longer.hidden = comb;
+    // 樓都蓋滿了，下一步是梳子，黃色讓給它
+    const next = !comb && all();
+    main.classList.toggle('main', !next);
+    swap.classList.toggle('main', next);
+    stage.ask(comb ? '十根齒，每根隔 210 步。' : null);
   }
 
   /** 高度就是音高：長 6 是長 2 的兩倍，聽起來剛好高八度 */
@@ -122,7 +127,7 @@ export const make: MakePlay = (stage, panel) => {
     buttons();
   }
 
-  /** 樓只蓋在雙數上。手指粗，靠過去就好 */
+  /** 樓只蓋在偶數上。手指粗，靠過去就好 */
   const pickTower = (x: number) => pick(Math.max(2, Math.round(lengthAt(plan(stage.scene), x) / 2) * 2));
 
   function finish() {
@@ -152,7 +157,7 @@ export const make: MakePlay = (stage, panel) => {
   function everyDone() {
     every = null;
     pos = before = Math.min(pos, last());
-    tell('每隔 6 一座高樓，最高的是 30，單數長的全是空地。點一座，看它為什麼高。');
+    tell('每隔 6 一座高樓，最高的是 30，奇數長的幾乎全是空地。點一座，看它為什麼高。');
     buttons();
   }
 
@@ -171,7 +176,7 @@ export const make: MakePlay = (stage, panel) => {
     take();
     comb = !comb;
     off = 0;
-    if (comb) tell('十根齒，每根隔 210 步。推推看，哪裡會十盞全亮？');
+    if (comb) tell('推推看，哪裡會十盞全亮？');
     else tell(built.has(len) ? verdict(len) : '拉紅色那顆，換尺的長度。', built.has(len) && len === 2);
     buttons();
   });

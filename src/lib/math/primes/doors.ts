@@ -8,7 +8,7 @@ export interface Door {
 }
 
 export const DOORS: Door[] = [
-  { n: 11, say: '書號抄錯一個字，它一定抓得到。' },
+  { n: 11, say: '舊的十碼書號抄錯一個字，它一定抓得到。' },
   { n: 17, say: '只用圓規和直尺，畫得出正十七邊形。' },
   { n: 91, say: '長得很像質數，其實敲得開。', href: '/math/primes/91/' },
   { n: 561, say: '它騙過了質數考試，三個面具一次戴。' },

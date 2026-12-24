@@ -56,7 +56,7 @@ export function near(root: HTMLElement) {
     same = [...found[0]].findIndex((d, i) => d !== found![1][i]);
     sound.thud({ freq: 110 });
     sound.chord(['G4', 'C5', 'E5', 'G5'], { strum: 0.05 });
-    tell(`第 ${tried} 格就中。兩個質數都是 ${found[0].length} 位，前面 ${same} 位一模一樣，根本是鄰居。`);
+    tell(`第 ${tried} 格就中。兩個質數都是 ${found[0].length} 位，前面 ${same} 位一模一樣，靠得太近了。`);
     face();
   }
 

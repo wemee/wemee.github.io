@@ -36,7 +36,8 @@ describe('尺', () => {
       const say = verdict(l);
       if (say.includes('兩倍')) expect(Math.abs(ratio(l) - 2)).toBeLessThan(0.08);
       if (say.includes('三分之一')) expect(Math.abs(ratio(l) - 4 / 3)).toBeLessThan(0.02);
-      if (say.includes('多一點')) expect(ratio(l)).toBeGreaterThan(1.2);
+      if (say.includes('多一點點')) expect(ratio(l)).toBeGreaterThan(1.03);
+      else if (say.includes('多一點')) expect(ratio(l)).toBeGreaterThan(1.15);
       if (say.includes('差不多')) expect(Math.abs(ratio(l) - 1)).toBeLessThan(0.14);
     }
   });

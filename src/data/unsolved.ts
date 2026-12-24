@@ -27,7 +27,7 @@ export const CASES: Case[] = [
     id: 'riemann', name: '黎曼猜想',
     claim: '質數有多密，有一條算得出來的曲線；實際和曲線的誤差，永遠小到像丟銅板。',
     state: '有證明，還在等人審',
-    status: '2026 年 11 月 20 日 Levent Alpöge 公布證明，過程有 AI 協助；隔天 Lean FRO 和 Mathlib Initiative 確認電腦檢查通過。人還在讀：有人把它拆成 803 份請大家看，到 12 月 18 日有 3 份過關。查不到同儕審查後的正式發表。',
+    status: '2026 年 11 月 20 日 Levent Alpöge 公布證明，過程有 AI 協助；隔天 Lean FRO 和 Mathlib Initiative 確認電腦檢查通過。人還在讀：有人把重寫過的易讀版拆成 803 份請大家看，到 12 月 18 日有 3 份過關。查不到同儕審查後的正式發表。',
     checked: '2026-12-25',
     sources: [
       { label: 'Lean 的聲明', url: 'https://leanprover-community.github.io/blog/posts/riemann-hypothesis/' },
@@ -59,13 +59,14 @@ export const CASES: Case[] = [
   },
   {
     id: 'chowla', name: '喬拉猜想',
-    claim: '數每個數拆出幾塊質數，看是單數還是雙數。一路記下來，跟丟銅板一樣沒有規律。',
+    claim: '數每個數拆出幾塊質數，看是奇數還是偶數。一路記下來，跟丟銅板一樣沒有規律。',
     state: '有人宣稱，還沒被接受',
-    status: '只看兩個位置的，2026 年 9 月 OpenAI 放出一份證明；不管幾個位置的，12 月 Vlado Vojdanovski 也放出一份。兩份都是 AI 寫的，電腦檢查過，查不到同儕審查。12 月那份自己標明：只有一部分有人讀懂。',
+    status: '只看兩個位置的，2026 年 9 月 OpenAI 公布一份證明；不管幾個位置的，12 月 Vlado Vojdanovski 也公布一份。兩份主要都是 AI 寫的，電腦檢查過，查不到同儕審查。12 月那份自己標明：只有一部分有人讀懂。',
     checked: '2026-12-25',
     sources: [
       { label: '12 月那份', url: 'https://hexagonmath.org/2612.02033v2' },
       { label: '9 月那份', url: 'https://github.com/openai/math/blob/main/lean/docs/007.md' },
+      { label: '那份怎麼寫的', url: 'https://github.com/openai/math' },
       { label: '電腦檢查的紀錄', url: 'https://github.com/LeanPool/lean-pool/pull/1412' },
     ],
   },
@@ -87,7 +88,7 @@ export const caseOf = (id: Case['id']): Case => CASES.find((c) => c.id === id)!;
 /** 已經破掉的舊案。查了九億多個數都對，後來還是錯的 */
 export const POLYA = {
   id: 'polya', name: '波利亞猜想',
-  claim: '每個數拆成質數，數有幾塊。從 2 開始不管數到哪裡，單數塊的那一隊，人都不會比雙數塊的少。',
+  claim: '每個數拆成質數，數有幾塊。從 2 開始不管數到哪裡，奇數塊的那一隊，人都不會比偶數塊的少。',
   state: '有反例，結案',
   status: '1919 年波利亞提出來；他沒說它是真的，只說它要是真的，黎曼猜想就會跟著成立。1958 年 Haselgrove 證明它一定會出錯，1980 年 Minoru Tanaka 找到最小的反例：906,150,257。',
   checked: '2026-12-25',

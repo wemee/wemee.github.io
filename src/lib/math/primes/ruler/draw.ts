@@ -79,7 +79,7 @@ function wood(g: G, x: number, y: number, w: number, h: number) {
   g.globalAlpha = 1;
 }
 
-/** 天邊那排樓。單數長的沒有樓，只剩一塊空地 */
+/** 天邊那排樓。奇數長的沒有樓，只剩一塊空地 */
 function skyline(g: G, p: Plan, v: Pick<View, 'city' | 'built' | 'pick' | 'score'>, quiet = 1) {
   const slot = (p.far - p.near) / (MAX - 1), half = slot * 0.66;
   const x = (len: number) => p.left + wide(p, len);

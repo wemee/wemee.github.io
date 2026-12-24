@@ -19,7 +19,7 @@ const lamps = primesUpTo(END).toLocaleString('en-US');
   description="一條從 1 開始的夜路，一步是一個數，踩到質數就亮一盞燈。輪流碰開關、把路對摺相加、拿尺量兩盞燈的距離，路邊的門還可以進去敲石頭、開鎖。"
 >
   <section class="road" data-play="walk">
-    <canvas role="img" aria-label="一條夜路，每一步是一個數，走到質數就亮起一盞路燈"></canvas>
+    <canvas role="img" aria-label="一條夜路，一步是一個數，質數的地方有路燈"></canvas>
     <header>
       <h1>質數路</h1>
       <p class="ask">{PLAYS[0]!.ask}</p>
@@ -40,7 +40,7 @@ const lamps = primesUpTo(END).toLocaleString('en-US');
     <p>兩千多年前歐幾里得就講過為什麼：不管你手上抓了哪幾個質數，全部乘起來再加 1，把這個數拆開，掉出來的質數一定不在你手上那一把裡。所以沒有「全部」這回事，永遠少抓一個。</p>
     <p>加 1 之後那個數自己不一定是質數。2 × 3 × 5 × 7 × 11 × 13 + 1 = 30031，拆開是 59 × 509，兩個都是新的。</p>
     <h2>還沒破的案子</h2>
-    <p>路上有好幾件事，看了幾萬盞燈都對，還是沒有人證明得出來。<a href="/math/primes/unsolved/">懸案都貼在這張告示牌上</a>。</p>
+    <p>路上有好幾件事，六千多盞燈一路看下來都對。有的到現在沒人證明得出來，有的剛有人交出證明，大家還在讀。<a href="/math/primes/unsolved/">懸案都貼在這張告示牌上</a>。</p>
   </section>
 </PrimesShell>
 

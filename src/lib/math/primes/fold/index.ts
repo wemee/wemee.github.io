@@ -18,7 +18,7 @@ const TAIL = 58;
 const COMET = 3000;
 
 const comma = (n: number) => n.toLocaleString('en-US');
-const sums = (n: number, list: number[]) => list.map((p) => `${p}＋${n - p}`).join('、');
+const sums = (n: number, list: number[]) => list.map((p) => `${p} + ${n - p}`).join('、');
 
 export const make: MakePlay = (stage, panel) => {
   const $ = <T extends HTMLElement>(s: string) => panel.querySelector<T>(s)!;
@@ -234,7 +234,7 @@ export const make: MakePlay = (stage, panel) => {
     const groups = known && counting ? lit.filter((_, i) => glow(i) > 0).length : ways(shown);
     many.textContent = !folded ? '步' : odd ? '奇數' : `${comma(groups)} 組`;
     const k = Math.round(manTo);
-    eq.textContent = known && shown < 1e5 && k > 0 && k <= n / 2 ? `＝${k}＋${n - k}` : '';
+    eq.textContent = known && shown < 1e5 && k > 0 && k <= n / 2 ? `= ${k} + ${n - k}` : '';
     eq.classList.toggle('lit', known && isPrime(k) && isPrime(n - k));
     main.textContent = !folded ? '摺起來' : running ? '停' : '一直往右拉';
     main.hidden = folded && n === END;
@@ -250,13 +250,13 @@ export const make: MakePlay = (stage, panel) => {
       const w = ways(n);
       list = `${n} 有 ${w} 組${w > 8 ? '，例如' : '：'}${sums(n, pairs(n).slice(0, 8))}。`;
       if (n % 2) {
-        const other = isPrime(n - 2) ? `：2＋${n - 2}` : `，${n - 2} 又沒亮`;
-        line = `${n} 是奇數，要一單一雙才湊得出來。雙的燈只有 2 那一盞${other}。`;
+        const other = isPrime(n - 2) ? `：2 + ${n - 2}` : `，${n - 2} 又沒亮`;
+        line = `${n} 是奇數，要一奇一偶才湊得出來。偶數的燈只有 2 那一盞${other}。`;
         list = '';
       } else if (n > COMET) {
         line = count === EVENS ? `整條路 ${comma(EVENS)} 個偶數，沒有一個是 0 組。` : `拉過 ${comma(count)} 個偶數，沒有一個是 0 組。`;
         if (floor) list += `右邊這一段，最少的也有 ${comma(floor.ways)} 組。`;
-      } else if (n === FIRST) line = '4＝2＋2，再往左就沒路了。';
+      } else if (n === FIRST) line = '4 = 2 + 2，再往左就沒路了。';
       else if (w === 1) line = `${n} 只剩 1 組：${sums(n, pairs(n))}。差一點。`;
       else if (count < 2) line = `上下相加都是 ${n}，兩頭都亮的有 ${w} 組。`;
       else if (count < 8) line = '星星多高，就是有幾組。拉得出一顆掉在紅線上的嗎？';

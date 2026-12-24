@@ -69,7 +69,7 @@ export function start(board: HTMLElement, live: HTMLElement): void {
     show(s);
     if (data.report.found) return found(s);
     if (data.ms > SO_AFTER && (before?.ms ?? 0) <= SO_AFTER) {
-      live.textContent = `${s.name}：找到 ${write(s.id, data.report as Reports[typeof s.id], data.ms).big}，還沒有反例。`;
+      live.textContent = `${s.name}：找到 ${write(s.id, data.report as Reports[typeof s.id], data.ms).big}，${s.id === 'twin' || s.id === 'chowla' ? '還在往下查' : '還沒有反例'}。`;
       if (s.id !== 'polya' && !slip('polya').worker) point('polya');
     }
   }

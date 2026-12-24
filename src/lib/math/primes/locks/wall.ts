@@ -71,7 +71,7 @@ export function wall(root: HTMLElement) {
     sound.click();
     face();
     if (picked.length === 2) compare(picked[0]!, picked[1]!);
-    else if (picked.length) tell(`${i + 1} 號，617 位。這麼大的鎖，還沒有人公開拆開過。再挑一把。`);
+    else if (picked.length) tell(`${i + 1} 號，617 位。這麼大的鎖，只要質數沒挑壞，還沒有人公開拆開過。再挑一把。`);
     else invite();
   }));
   all.addEventListener('click', () => {

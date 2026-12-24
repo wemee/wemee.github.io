@@ -1,6 +1,6 @@
 /** 質數路那一頁的接線：一張畫布、一個迴圈，把輸入交給現在那種玩法 */
 import { createLoop, debug, fitCanvas, reducedMotion } from '@/lib/kit';
-import { layout } from './night';
+import { inView, layout } from './night';
 import { PLAYS, type MakePlay, type Play, type PlayId, type Stage, type Touch } from './play';
 
 const MAKERS: Record<PlayId, () => Promise<{ make: MakePlay }>> = {
@@ -27,6 +27,7 @@ export function start(root: HTMLElement): void {
     get scene() { return scene; },
     get now() { return now; },
     get touched() { return touched; },
+    ask(text) { ask.textContent = text ?? PLAYS.find((p) => p.id === wanted)!.ask; },
   };
 
   const ready = new Map<PlayId, Play>();
@@ -36,7 +37,7 @@ export function start(root: HTMLElement): void {
   async function open(id: PlayId) {
     if (wanted === id) return;
     wanted = id;
-    for (const a of links) a.toggleAttribute('aria-current', a.hash === `#${id}`);
+    for (const a of links) if (a.hash === `#${id}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
     const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
     const { make } = await MAKERS[id]();
     if (wanted !== id) return; // 載入時又換了
@@ -44,7 +45,7 @@ export function start(root: HTMLElement): void {
     const panel = panels.find((p) => p.dataset.panel === id)!;
     for (const p of panels) p.hidden = p !== panel;
     root.dataset.play = id;
-    ask.textContent = PLAYS.find((p) => p.id === id)!.ask;
+    stage.ask(null);
     play = ready.get(id) ?? make(stage, panel);
     ready.set(id, play);
     play.enter?.();
@@ -91,7 +92,7 @@ export function start(root: HTMLElement): void {
     play?.wheel?.(e.deltaX);
   }, { passive: false });
 
-  const busy = (e: KeyboardEvent) => e.metaKey || e.ctrlKey || e.altKey || loop.paused
+  const busy = (e: KeyboardEvent) => e.metaKey || e.ctrlKey || e.altKey || !inView(canvas) // 捲到下面看文章時，空白鍵是捲頁
     || !!document.querySelector('dialog[open]') || (e.target as Element).closest?.('input, textarea, select, [contenteditable]');
   addEventListener('keydown', (e) => {
     if (e.repeat || busy(e)) return;

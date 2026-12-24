@@ -1,7 +1,7 @@
 /** 把一個數拆成兩個質數相加。路對摺在 n/2，上面是 p，下面正對著 n − p */
 import { END, isPrime } from '../numbers';
 
-/** 最小的偶數。2 只能是 1＋1，1 不算質數 */
+/** 最小的偶數。2 只能是 1 + 1，1 不算質數 */
 export const FIRST = 4;
 /** 從 4 拉到路的盡頭，一共幾個偶數 */
 export const EVENS = (END - FIRST) / 2 + 1;
@@ -9,7 +9,7 @@ export const EVENS = (END - FIRST) / 2 + 1;
 const primes: number[] = [];
 for (let n = 2; n <= END; n++) if (isPrime(n)) primes.push(n);
 
-/** 每一組裡小的那個，由小到大。只看摺痕這一邊，3＋97 和 97＋3 才不會算兩次 */
+/** 每一組裡小的那個，由小到大。只看摺痕這一邊，3 + 97 和 97 + 3 才不會算兩次 */
 export function pairs(n: number): number[] {
   const out: number[] = [];
   for (const p of primes) {
@@ -25,7 +25,7 @@ let peak: Uint16Array | undefined;
 function count(): Uint16Array {
   if (table) return table;
   table = new Uint16Array(END / 2 + 1);
-  table[2] = 1; // 4＝2＋2，2 只有這一次派得上用場
+  table[2] = 1; // 4 = 2 + 2，2 只有這一次派得上用場
   for (let i = 1; i < primes.length; i++) {
     const p = primes[i]!;
     for (let j = i; j < primes.length; j++) {

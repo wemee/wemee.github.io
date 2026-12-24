@@ -17,7 +17,7 @@ export interface PlayInfo {
 export const PLAYS: PlayInfo[] = [
   { id: 'walk', label: '走路', ask: '一步是一個數。踩到質數，燈就亮。' },
   { id: 'switches', label: '開關', ask: '一百個人輪流去碰開關。' },
-  { id: 'fold', label: '對摺', ask: '路反過來對齊，上下相加都一樣。' },
+  { id: 'fold', label: '對摺', ask: '把路摺回來，上下相加都一樣。' },
   { id: 'ruler', label: '尺', ask: '兩頭都踩到燈，就得一分。' },
 ];
 
@@ -44,6 +44,8 @@ export interface Stage {
   readonly touched: boolean;
   /** 使用者開了「減少動態效果」：不要自己演，動畫直接跳到結果 */
   readonly calm: boolean;
+  /** 換掉標題下那一句，給 null 就換回 PLAYS 裡原本的 */
+  ask(text: string | null): void;
 }
 
 export interface Play {

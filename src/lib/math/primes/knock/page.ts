@@ -1,6 +1,6 @@
 /** 91 那一頁的接線：按鈕、鍵盤、拉寬度、聲音，還有沒人碰時自己敲給你看 */
 import { createKeys, createLoop, debug, fitCanvas, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { lampTone, layout } from '../night';
+import { inView, lampTone, layout } from '../night';
 import { draw } from './draw';
 import { BIG, Knock, LIST, type Noise } from './game';
 
@@ -97,7 +97,7 @@ export function start(root: HTMLElement): void {
   let arrow = 0;
   const keys = createKeys({ '2': codes('2'), '3': codes('3'), '5': codes('5'), '7': codes('7'), lamp: ['Space'], sheet: ['KeyT'], fold: ['Escape'], left: ['ArrowLeft'], right: ['ArrowRight'] }, {
     press(what) {
-      if (loop.paused || document.querySelector('dialog[open]')) return;
+      if (away()) return;
       if (what === 'left' || what === 'right') { if (game.sheet) { takeOver(); game.nudge(what === 'left' ? -1 : 1); arrow = -0.3; } return; }
       if (what === 'fold') { if (game.sheet) { takeOver(); act('sheet'); } return; }
       takeOver();
@@ -113,6 +113,9 @@ export function start(root: HTMLElement): void {
     move(p) { takeOver(); game.drag(p.dx); },
     end() { game.release(); },
   });
+
+  /** 捲下去看說明、開著搜尋視窗：石頭停住，不能趁人不在扣槌子 */
+  const away = () => !inView(canvas) || !!document.querySelector('dialog[open]');
 
   function rehearse(dt: number) {
     if (touched || calm || round >= ROUNDS) return;
@@ -150,6 +153,7 @@ export function start(root: HTMLElement): void {
   const loop = createLoop({
     element: canvas,
     update(dt) {
+      if (away()) return;
       rehearse(dt);
       const way = keys.axis('left', 'right');
       if (way && game.sheet && (arrow += dt) > 0.07) { arrow = 0; game.nudge(way as 1 | -1); }
