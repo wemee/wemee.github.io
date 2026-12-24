@@ -46,12 +46,14 @@ export function layout(w: number, h: number) {
     const cell = Math.min((h + gap) / 5 - gap, (w * 0.62 + gap) / 6 - gap);
     const wall = 6 * (cell + gap) - gap;
     const x = wall + 34;
-    return { wide, cols: 6, cell, gap, wall, big: { x, y: 0, s: Math.min(w - x, h - 118) } };
+    // 說明放下面或放旁邊，看哪一種九張圖比較大
+    const [below, beside] = [Math.min(w - x, h - 118), Math.min(h, w - x - 170)];
+    return { cols: 6, cell, gap, stacked: below >= beside, big: { x, y: 0, s: Math.max(below, beside) } };
   }
   const gap = 3;
   const cell = (w + gap) / 10 - gap;
   const y = 3 * (cell + gap) + 12;
-  return { wide, cols: 10, cell, gap, wall: w, big: { x: 0, y, s: Math.min(h - y, w * 0.5) } };
+  return { cols: 10, cell, gap, stacked: false, big: { x: 0, y, s: Math.min(h - y, w * 0.5) } };
 }
 export const spot = (i: number, w: number, h: number) => {
   const { cols, cell, gap } = layout(w, h);
@@ -71,13 +73,13 @@ function nine(ctx: Ctx, wall: CanvasImageSource, depth: number, i: number, x: nu
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   if (!v.walls) return;
-  const { wide, big } = layout(w, h);
+  const { cols, stacked, big } = layout(w, h);
   ctx.imageSmoothingEnabled = false;
   const look = v.hot >= 0 ? v.hot : v.channel;
   for (let i = 0; i < SHOWN; i++) {
     const { x, y, s } = spot(i, w, h);
     // 新的一面從左上往右下翻過來
-    const t = clamp(v.fresh * 2 - ((i % layout(w, h).cols) + Math.floor(i / layout(w, h).cols)) / 14, 0, 1);
+    const t = clamp(v.fresh * 2 - ((i % cols) + Math.floor(i / cols)) / 14, 0, 1);
     nine(ctx, v.walls[(t > 0 ? v.depth : v.from) - 1], t > 0 ? v.depth : v.from, i, x, y, s, 0);
     if (t > 0 && t < 1) {
       ctx.fillStyle = `rgba(0,43,54,${1 - t})`;
@@ -98,11 +100,11 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
   nine(ctx, v.walls[v.depth - 1], v.depth, look, big.x, big.y, big.s, 3);
   const { cls, count } = favourite(v.depth, look);
-  const x = wide ? big.x : big.s + 18;
-  const base = wide ? big.y + big.s + 32 : big.y + 22;
+  const x = stacked ? big.x : big.x + big.s + 18;
+  const base = stacked ? big.y + big.s + 32 : big.y + 22;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `700 ${wide ? 22 : 18}px ${SANS}`;
+  ctx.font = `700 ${stacked ? 22 : 18}px ${SANS}`;
   ctx.fillStyle = INK.white;
   const title = count >= 5 ? `9 張有 ${count} 張是${ZH[cls]}` : '9 張各是各的東西';
   ctx.fillText(title, x, base);
@@ -110,11 +112,11 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = INK.dim;
   const side = Math.min(SEES[v.depth - 1], 32);
   const lines = [`第 ${v.depth} 段，第 ${look} 顆`, side < 32 ? `它一次看 ${side}×${side} 像素` : '它一次看整張 32×32'];
-  lines.forEach((t, i) => ctx.fillText(t, x, base + (wide ? 28 : 30) + i * 22));
+  lines.forEach((t, i) => ctx.fillText(t, x, base + (stacked ? 28 : 30) + i * 22));
   const n = experts(v.depth);
   ctx.font = `14px ${SANS}`;
   ctx.fillStyle = INK.text;
-  if (wide) ctx.fillText(`牆上 ${SHOWN} 顆，${n} 顆認得出一種東西`, x, base + 76);
+  if (stacked) ctx.fillText(`牆上 ${SHOWN} 顆，${n} 顆認得出一種東西`, x, base + 76);
   else [`牆上 ${SHOWN} 顆，`, `${n} 顆認得出一種東西`].forEach((t, i) => ctx.fillText(t, x, base + 88 + i * 20));
 }
 
