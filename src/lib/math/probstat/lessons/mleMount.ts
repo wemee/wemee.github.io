@@ -556,7 +556,8 @@ export function mountTent(): void {
     line(done ? '沒有比這裡更不意外的了' : '跟最好的帳篷比', left, s ? 62 : 112, { size: s ? 17 : 22, pen: done ? 'red' : 'pencil' });
 
     const more = aside || nudge();
-    if (more) line(more, left, s ? 86 : 146, { size: s ? 17 : 22, pen: 'red' });
+    // 桌機寫在百分比旁邊：再往下就是「搬了幾步」和它的箭頭
+    if (more) line(more, s ? left : 226, s ? 86 : 74, { size: s ? 17 : 22, pen: 'red' });
 
     // 最好的位置被拖走了幾步
     const from = home().at;

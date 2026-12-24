@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { castList, castOf, qrDark } from './doodles';
 import { Pen } from './pen';
-import { breakout, CALM_FROM, elastic, lossy, siege, snake, traffic } from './sims';
+import { breakout, CALM_FROM, digMaze, elastic, lossy, MAZE_H, MAZE_W, siege, snake, STACK, traffic } from './sims';
 
 const speed = (f: { b: { vx: number; vy: number; r: number }[] }) => f.b.reduce((n, b) => n + b.r ** 2 * (b.vx ** 2 + b.vy ** 2), 0);
 
@@ -42,6 +42,37 @@ describe('塗鴉裡的模擬', () => {
     const gate = siege().map((f) => f.gate);
     expect(gate[180]).toBe(0);
     expect(gate.at(-1)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('Claude 那幾張', () => {
+  it('迷宮每一格都挖得到、沒有圈，紅線是一格一格接起來的', () => {
+    const { moves, dugAt, walls, longest } = digMaze();
+    const n = MAZE_W * MAZE_H;
+    const touching = (a: number, b: number) => Math.abs((a % MAZE_W) - (b % MAZE_W)) + Math.abs(Math.floor(a / MAZE_W) - Math.floor(b / MAZE_W)) === 1;
+    const blocked = new Set(walls.map(([a, b]) => `${a} ${b}`));
+    expect(dugAt.every((t, k) => moves[t] === k)).toBe(true);
+    // 相鄰的格子有 (寬-1)×高＋寬×(高-1) 對，沒牆的剛好 n-1 對，就是一棵樹
+    expect((MAZE_W - 1) * MAZE_H + MAZE_W * (MAZE_H - 1) - walls.length).toBe(n - 1);
+    for (const way of [moves, longest]) way.forEach((k, i) => {
+      if (!i) return;
+      const [a, b] = [way[i - 1]!, k].sort((p, q) => p - q) as [number, number];
+      expect(touching(a, b) && !blocked.has(`${a} ${b}`)).toBe(true);
+    });
+    expect(new Set(longest).size).toBe(longest.length);
+  });
+
+  it('方塊照順序掉得到位，九塊剛好填滿左邊九欄的四排', () => {
+    const full = new Set<string>();
+    for (const cells of STACK) {
+      expect(cells).toHaveLength(4);
+      // 上面沒有擋路的，下面也至少有一格撐著
+      for (const [c, r] of cells) for (let up = r; up < 12; up++) expect(full.has(`${c},${up}`)).toBe(false);
+      expect(cells.some(([c, r]) => r === 0 || full.has(`${c},${r - 1}`))).toBe(true);
+      for (const [c, r] of cells) full.add(`${c},${r}`);
+    }
+    for (let c = 0; c < 9; c++) for (let r = 0; r < 4; r++) expect(full.has(`${c},${r}`)).toBe(true);
+    expect([...full].some((k) => k.startsWith('9,'))).toBe(false);
   });
 });
 

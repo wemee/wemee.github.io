@@ -17,12 +17,12 @@
 @layer shell, theme, base, components, utilities;
 
 /* 只有外殼用到的那幾個字（6 KB）。圓體 Huninn，OFL 授權，見 public/fonts/OFL.txt。
-   要加字：pyftsubset Huninn-Regular.ttf --text=... --flavor=woff2 重做一份，並更新 unicode-range。 */
+   改了字就 npm run fonts，unicode-range 會一起改好。 */
 @font-face {
   font-family: 'Shell Round';
   src: url('/fonts/huninn-shell.woff2') format('woff2');
   font-display: swap;
-  unicode-range: U+30-39, U+4F5C, U+5168, U+52C7, U+54C1, U+5B78, U+5C0B, U+5C4E, U+6211, U+632B, U+63A5, U+641C, U+65BC, U+73A9, U+7528, U+7559, U+8457, U+8A00, U+8B80, U+90E8, U+95DC, U+FF08-FF09;
+  unicode-range: U+30-39, U+4E0D, U+5230, U+52C7, U+5B78, U+5C0B, U+5C4E, U+6211, U+632B, U+63A5, U+641C, U+73A9, U+7528, U+7559, U+8457, U+8A00, U+8B80, U+8F09, U+8FA6, U+FF08-FF09;
 }
 
 @layer shell {

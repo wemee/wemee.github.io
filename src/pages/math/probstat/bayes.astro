@@ -83,7 +83,9 @@ import Tex from '@/components/math/Tex.astro';
 
 <style>
   .crowd-tools { bottom: auto; right: 40px; }
+  /* 紙邊越窄，公式越小，分母才不會跨過紅線伸到圖裡：16px 的時候寬 314px */
   :global(.formula.m .formula-tex) { font-size: 16px; }
+  @media (min-width: 861px) { :global(.notes .formula.m .formula-tex) { font-size: clamp(13px, (29vw - 70px) / 19.6, 16px); } }
   /* 章蓋在人群上，排隊的人和百分比要一直看得到 */
   :global(#stage) { --stamp-right: 9%; --stamp-bottom: 52%; }
   @media (max-width: 860px) {

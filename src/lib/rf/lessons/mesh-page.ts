@@ -577,6 +577,7 @@ new ResizeObserver(() => {
 }).observe($('#map'));
 storm();
 
+const toEnd = () => (rules(), (hush.checked = far.checked = true), shoutOut(), map.loop.step(60 * 9), ending());
 debug({
   map,
   get state() {
@@ -590,9 +591,9 @@ debug({
   set: (a: boolean, b: boolean) => ((hush.checked = a), (far.checked = b)),
   shoutOut,
   skip: (seconds: number) => map.loop.step(Math.round(seconds * 60)),
-  ending: () => (rules(), (hush.checked = far.checked = true), shoutOut(), map.loop.step(60 * 9), ending()),
+  ending: toEnd,
   win() {
-    this.ending();
+    toEnd();
     map.loop.step(60 * 40);
   },
 });

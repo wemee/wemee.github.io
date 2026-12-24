@@ -428,7 +428,13 @@ export function mountEntropy(): void {
     },
     start: (p) => {
       const spot: Pt = [p.x, p.y];
+      // 示範已經問到一半：樹會跳回一大堆，圈的不是剛剛看到的東西，這一筆不算
+      const jumped = demo && isAsked(tree);
       wake();
+      if (jumped) {
+        say('示範收起來了，換你圈');
+        return false;
+      }
       if (running) {
         // 不想等：直接跳到算完
         done();

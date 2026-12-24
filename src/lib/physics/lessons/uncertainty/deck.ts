@@ -166,7 +166,7 @@ export function deck() {
     cutter.setAttribute('aria-valuenow', ms.toFixed(1));
     cutter.setAttribute('aria-valuetext', electron ? `剩下 ${a.toFixed(2)} 奈米，速度糊掉正負每秒 ${b.toFixed(0)} 公里` : `剩下 ${ms.toFixed(1)} 毫秒，音高糊掉正負 ${hz.toFixed(0)} 赫茲`);
     // 考完攤開兩座山的時候，下面也是兩個鍵一起標
-    const on = testing || electron ? [] : (pair ?? [midi]);
+    const on: number[] = testing || electron ? [] : (pair ?? [midi]);
     for (const k of keys) {
       const note = Number(k.dataset.midi);
       k.style.setProperty('--lit', Math.max(0, ...on.map((m) => shape.bright(((hzOf(note) - hzOf(m)) * ms) / 1000) ** 0.8)).toFixed(3));
@@ -461,7 +461,7 @@ export function deck() {
   let speed = 1;
   let needle = 0;
   let shownMs = ms;
-  let shownCut = cut;
+  let shownCut: Cut = cut;
   const loop = createLoop({
     element: root,
     update(dt) {

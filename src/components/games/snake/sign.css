@@ -1,5 +1,5 @@
 /* 招牌字 WDXL Lubrifont TC（OFL 授權，見 OFL.txt），只留這一頁用到的字。
-   改了大字的文案要重做，指令在 src/lib/games/snake/README.md。 */
+   改了大字的文案就 npm run fonts。 */
 @font-face {
   font-family: 'Snake Sign';
   src: url('./sign.woff2') format('woff2');

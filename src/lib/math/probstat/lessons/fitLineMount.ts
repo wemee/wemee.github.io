@@ -30,7 +30,8 @@ export function mountLine(): void {
   });
   const small = () => tight(paper.w, paper.h);
   /** 大正方形靠著這個角。手機的紙比較高，放到腳印下面去 */
-  const corner = (): Pt => [12, paper.w < 600 ? -4.5 : -0.95];
+  /** 手機底下那排按鈕佔掉 55px，框底下還要寫一行字 */
+  const corner = (): Pt => [12, paper.w < 600 ? Math.max(paper.inv([0, paper.h - 82])[1], -4.5) : -0.95];
   const on = (x: number) => line.a + line.b * x;
   const through = (y0: number, y1: number): Line => {
     const b = (y1 - y0) / (ENDS[1] - ENDS[0]);

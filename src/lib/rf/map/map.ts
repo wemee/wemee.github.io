@@ -296,7 +296,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     loop,
     el,
     marker(o) {
-      const node = document.createElement(o.drag || o.onPress ? 'button' : 'div');
+      const node: HTMLElement = document.createElement(o.drag || o.onPress ? 'button' : 'div');
       if (node instanceof HTMLButtonElement) node.type = 'button';
       node.className = `rf-mark is-${o.icon}${o.drag ? ' can-drag' : ''}`;
       const size = o.size ?? 58;

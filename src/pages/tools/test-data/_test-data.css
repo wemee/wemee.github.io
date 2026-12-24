@@ -1,6 +1,6 @@
 /* 測試假資料：影印過太多次的公文表格。黑框白底正楷；黃色只跟著光和正在改的那一格，紅色只有紅筆和「假的」章。
    正楷是數位發展部全字庫正楷體（OFL 1.1，見 public/fonts/tw-kai-OFL.txt）切出來的，只有表格上的字與假名。
-   加了字要重切：pyftsubset TW-Kai-98_1.ttf --text=… --flavor=woff2 --layout-features='' --no-hinting */
+   加了字就 npm run fonts。 */
 @font-face {
   font-family: 'Form Kai';
   src: url('/fonts/tw-kai-form.woff2') format('woff2');

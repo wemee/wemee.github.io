@@ -27,6 +27,8 @@ const SEEN = T.crash + 0.32;
 const JUMP = 690;
 const GRAVITY = 1240;
 const TURN = Math.PI * 2;
+/** 躺下來頭朝外，從腳到下巴、額頭這麼長：飛再遠，臉都要留在畫面裡 */
+const TALL = 105;
 
 export function mount(box: HTMLElement): Room {
   let l: Layout;
@@ -43,8 +45,6 @@ export function mount(box: HTMLElement): Room {
   let from: { x: number; y: number; lift: number; roll: number }[] = [];
   /** 還沒撞完就又點了一下，撞完馬上再來 */
   let again = false;
-  /** 從中間往左右幾格還看得到人；直的螢幕只看得到中間兩格多 */
-  let reach = 2.4;
   let speed = 0;
   /** 主角還有多少圈沒翻完 */
   let spin = 0;
@@ -68,7 +68,12 @@ export function mount(box: HTMLElement): Room {
   };
   const crash = () => {
     effects = [...boom(MIDDLE), word('砰！', MIDDLE, '#ff5a2a', 92, 1), ...people.slice(0, 4).map((b) => stars(b.pos))];
-    throwTo = people.slice(0, 4).map((b, i) => ({ x: clamp(CAST[i].at[0] + (CAST[i].at[0] < 2.5 ? -0.25 : 0.25), 2.5 - reach, 2.5 + reach), y: CAST[i].at[1], roll: (CAST[i].at[0] < 2.5 ? -1 : 1) * (Math.PI * 2 + Math.PI / 2) }));
+    throwTo = CAST.slice(0, 4).map(({ at: [x, y] }) => {
+      const side = x < 2.5 ? -1 : 1;
+      const f = foot(l, { x: 2.5, y });
+      const reach = (l.width / 2 - TALL * l.unit * f.scale) / (foot(l, { x: 3.5, y }).x - f.x);
+      return { x: 2.5 + side * Math.min(Math.abs(x - 2.5) + 0.25, reach), y, roll: side * (TURN + TURN / 4) };
+    });
     shake.hit(1);
     if (!audible()) return;
     sound.thud({ freq: 58, gain: 0.6 });
@@ -82,7 +87,6 @@ export function mount(box: HTMLElement): Room {
       // 鏡頭推進戲台裡，只看得到台板：屋頂和觀眾都在畫面外
       const half = Math.max(w * 0.64, h * 0.98);
       const unit = (half * 2) / 6 / 122;
-      reach = half > w * 0.64 ? clamp((w * 1.5) / half - 0.3, 0.5, 2.4) : 2.4;
       l = {
         width: w, height: h, tall: false, short: false, cx: w / 2, back: h * 0.13, front: h * 1.1, halfBack: half * 0.84, halfFront: half,
         mouth: { left: -40, right: w + 40, top: -400, bottom: h + 300 }, pillar: 0, roof: -900, unit,

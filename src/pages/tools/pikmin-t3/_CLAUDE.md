@@ -35,8 +35,7 @@
 ## 改之前先看
 
 - `SPECIES` 的順序存在使用者的資料裡，只能往後加。菇刻意畫成菜市場的，不要靠近任天堂的造型。
-- 大字是字體子集（`Pikmin Black`），只有「下一朵，幾點冒？冒出來了種下剛打掉再記一朵」這些字。改文案要重做：
-  `pyftsubset NotoSansTC-Black.ttf --text='…' --flavor=woff2 --output-file=public/fonts/noto-black-pikmin.woff2`。
+- 大字是字體子集（`Pikmin Black`），只有「下一朵，幾點冒？冒出來了種下剛打掉再記一朵」這些字。改文案就 `npm run fonts pikmin`。
   使用者取的名字一律用系統字。數字是 Lilita One 的子集（`Fat Digits`，只有 0–9 和冒號）。
 - 種完 0.7 秒內「種下」不會變成「剛打掉」（`settle`），不然連點兩下會多一朵。
 - 地名佔位子：挖掉只清時間，地名還在。名額滿了要從「整理」刪地名，提示裡有按鈕直接過去。

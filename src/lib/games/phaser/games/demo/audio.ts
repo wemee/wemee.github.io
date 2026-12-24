@@ -107,7 +107,7 @@ export function createAudio() {
     }
     // 2 低音
     if (layers >= 2) {
-      const n = i === 0 ? 0 : i === 3 ? 1 : i === 6 ? 2 : -1;
+      const n = [0, 3, 6].indexOf(i);
       if (n >= 0) {
         sound.tone({ id: 'bass', at, freq: chord.bass[n], type: 'triangle', attack: 0.008, hold: 0.1, release: 0.18, gain: 0.42 });
         sound.tone({ id: 'bass2', at, freq: chord.bass[n], type: 'sawtooth', attack: 0.006, hold: 0.05, release: 0.12, gain: 0.09, filter: { freq: 500, to: 180 } });

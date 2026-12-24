@@ -135,6 +135,15 @@ input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
 .mood input { width: 100%; }
 .mood p { display: flex; justify-content: space-between; max-width: none; margin-top: -8px; font-size: 15px; }
 .mood output { font-weight: 700; }
+/* 只有「看心情」多一根滑桿：間距收緊，1280×800 才放得下底下那排土色和靜音鈕 */
+@media (min-width: 641px) {
+  .side:has(.mood:not([hidden])) .back { margin-bottom: 0; }
+  .side:has(.mood:not([hidden])) .algorithm { margin-bottom: 8px; }
+  .mood { margin-top: 4px; }
+  .mood p { margin-top: -10px; }
+  .side .mood:not([hidden]) + .basis { margin-top: 6px; }
+  .mood:not([hidden]) ~ .acts { margin: 8px 0; }
+}
 .sizes { display: grid; grid-template-columns: auto minmax(90px, 1fr) auto; align-items: center; gap: 4px 14px; font-size: 15px; }
 .sizes output { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .presets { display: flex; gap: 6px; }

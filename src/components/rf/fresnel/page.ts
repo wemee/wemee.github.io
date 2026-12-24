@@ -490,7 +490,7 @@ function layout() {
     place(pinch, camX(cam, PINCH_KM), y);
     // 上面放不下字（字幕、小地圖）就掛到下面；手機上只是碰到小地圖的話往右讓就好，掛下面會被推上來的山壓到
     const tight = y < (slim && !insetBox.offsetHeight ? 104 : 190);
-    const beside = tight && slim && y > 104 && bubble.hidden;
+    const beside = tight && slim && y > 104 && !!bubble.hidden;
     pinch.classList.toggle('is-beside', beside);
     pinch.classList.toggle('is-high', tight && !beside);
     // 捏得很胖的時候，字和山屋那句話搶同一塊地方：先聽他講完

@@ -4,7 +4,7 @@
 
 /* 英數字與標點自己帶一份（28 KB，preload）：漢字在任何字體裡都是一格寬，會讓一行變長變短的只有這些。
    它們從第一眼就是對的，Google 那邊的漢字晚一點換上來時，就只換字形、不會重新折行把內文推來推去。
-   要重做：Google Fonts 的 css2 網址加上 &text=，字列照下面的 unicode-range */
+   要重做：npm run fonts，要哪些字寫在 scripts/fonts/table.ts */
 @font-face {
   font-family: 'Read Marks';
   src: url('/fonts/noto-serif-tc-marks.woff2') format('woff2');

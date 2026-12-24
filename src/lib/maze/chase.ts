@@ -177,7 +177,7 @@ export class Chase {
       this.go(ways[0]);
       return true;
     }
-    const long = this.held && this.time - this.heldSince >= HOLD ? this.held : 0;
+    const long: Dir | 0 = this.held && this.time - this.heldSince >= HOLD ? this.held : 0;
     const d = [this.want, long].find((way) => way && ways.includes(way));
     this.want = 0;
     if (!d) return false;

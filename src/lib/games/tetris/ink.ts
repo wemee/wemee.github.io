@@ -10,8 +10,7 @@ export type Ctx = CanvasRenderingContext2D;
 export const INK = { paper: '#ebdfc3', sheet: '#f6eed9', black: '#1a1613', red: '#d9301a', gray: '#9a8f7a', dim: '#847863' } as const;
 
 // 兩套字都只留了用到的字（public/fonts/tetris-*.woff2，合計 60 KB，授權見 OFL-tetris.txt）。
-// 改了文案要重做：pyftsubset DelaGothicOne-Regular.ttf --text=... --flavor=woff2，
-// 標籤用 WDXLLubrifontTC-Regular.ttf。缺字會退回系統字體，tetris.test.ts 會擋下來。
+// 改了文案就 npm run fonts tetris。缺字會退回系統字體，fonts.test.ts 會擋下來。
 export const DISPLAY = "'Tetris Poster', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
 export const LABEL = "'Tetris Label', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
 const PLAIN = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";

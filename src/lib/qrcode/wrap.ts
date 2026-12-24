@@ -68,7 +68,7 @@ export function fitUrl(text: string, em: number[], { width, base, oneLine, sizes
   type Try = Fit & { bad: number };
   /** 排在前面的先比，一樣才比下一個 */
   const search = (sizes: number[], order: (t: Try) => number[]) => {
-    let best: Try | null = null;
+    let best = null as Try | null;
     for (const px of sizes) {
       for (let from = 2; from < n && em[from] * px <= width; from++) {
         if (cost[from] > 20) continue;
