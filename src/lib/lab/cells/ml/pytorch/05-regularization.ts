@@ -196,7 +196,8 @@ export default defineCell({
         ...  # 一輪一輪練，記下訓練和測試準確率
 
     torch.manual_seed(0)
-    tr_plain, te_plain = train_track(make_mlp(dropout=[[p]]))
+    model = make_mlp(dropout=[[p]])
+    tr_plain, te_plain = train_track(model)
     plt.plot(tr_plain, label="train acc")
     plt.plot(te_plain, label="test acc")
   `,

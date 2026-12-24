@@ -1,7 +1,7 @@
 import { clamp, ease, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
-import { call, num, pick, snip } from '@/lib/lab/live/params';
+import { call, num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, comet, FORWARD, show } from '@/lib/lab/pytorch/flow';
 
@@ -223,7 +223,7 @@ export default defineCell({
   `,
   params: {
     x: num(3, { min: -3, max: 3, step: 0.5, label: 'x 的值' }),
-    p: pick('2', ['2', '3'], { label: '幾次方' }),
+    p: num(2, { min: 1, max: 3, label: '幾次方' }),
     more: snip(false, { label: '再加一條路：加上 2 乘 x' }),
     back: call({ label: '執行 y.backward()，從 y 倒著算梯度' }),
   },
@@ -256,7 +256,7 @@ export default defineCell({
 
     let grip = { x: 0, y: 0, amp: 1 };
     const stage = out.canvas({ height: [270, 340], label: 'x 的晃動經過每一格運算' }, (ctx, w, h) => {
-      grip = draw(ctx, w, h, { ...out.values, p: Number(out.values.p), u, trip });
+      grip = draw(ctx, w, h, { ...out.values, u, trip });
     });
     out.loop((dt) => {
       if (!out.reduced || hand !== null) {
@@ -278,7 +278,7 @@ export default defineCell({
     });
 
     return ({ x, p, more, back }, changed) => {
-      const g = grads(x, Number(p), more);
+      const g = grads(x, p, more);
       if (!back) trip = null;
       else if (changed.includes('back')) {
         trip = 0;
