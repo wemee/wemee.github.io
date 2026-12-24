@@ -10,7 +10,7 @@ INSTALL_TORCH = '%pip install -q -U torchvision'
 INSTALL_DIFFUSERS = '%pip install -q -U diffusers transformers accelerate'
 INSTALL_CLIP = '%pip install -q -U transformers'
 
-# 迷你 U-Net：吃 (x_t, t)、預測加進去的噪聲。為 MNIST(縮到 32×32)設計。
+# 迷你 U-Net：吃 (x_t, t)、預測加進去的雜訊。為 MNIST(縮到 32×32)設計。
 UNET_SRC = '''
 import math
 import torch
@@ -92,8 +92,9 @@ class TinyUNet(nn.Module):
 DDPM_SRC = '''
 import torch
 
-T = 200                                                  # 擴散步數
-betas = torch.linspace(1e-4, 0.02, T, device=device)     # 線性 beta 排程
+T = 200                                                  # 擴散步數(論文是 1000)
+betas = torch.linspace(1e-4, 0.02, T, device=device)     # 線性 beta 排程(這組數字是給 1000 步用的)
+betas = betas * 1000 / T                                 # 步數少五倍,每步就加重五倍,走到底才是純雪花
 alphas = 1.0 - betas
 alphabars = torch.cumprod(alphas, dim=0)                  # 連乘:一步到位的關鍵
 
@@ -106,7 +107,7 @@ def q_sample(x0, t, noise):
 
 @torch.no_grad()
 def ddpm_sample(model, n=16):
-    """反向去噪:從純噪聲一步步還原,共 T 步(慢但標準)。"""
+    """反向去噪:從純雜訊一步步還原,共 T 步(慢但標準)。"""
     model.eval()
     x = torch.randn(n, 1, 32, 32, device=device)
     for i in reversed(range(T)):
@@ -129,6 +130,7 @@ def ddim_sample(model, n=16, steps=20):
         eps = model(x, t)
         ab = alphabars[i]
         x0 = (x - (1 - ab).sqrt() * eps) / ab.sqrt()         # 預測乾淨影像
+        x0 = x0.clamp(-1, 1)                                 # 像素只在 [-1, 1];ab 很小時誤差會被放大
         if j < len(seq) - 1:
             ab_next = alphabars[seq[j + 1]]
             x = ab_next.sqrt() * x0 + (1 - ab_next).sqrt() * eps
@@ -154,7 +156,7 @@ loader = DataLoader(mnist, batch_size=128, shuffle=True, num_workers=2)
 print(f"MNIST {len(mnist)} 張,縮到 32×32、正規化到 [-1,1]")
 '''
 
-# 訓練迴圈:隨機抽時間步、加噪、要模型把噪聲預測回來。
+# 訓練迴圈:隨機抽時間步、加噪、要模型把雜訊預測回來。
 TRAIN_SRC = '''
 import torch
 import torch.nn.functional as F
@@ -169,7 +171,7 @@ def train_diffusion(model, loader, epochs=5, lr=2e-4):
             x = x.to(device)
             t = torch.randint(0, T, (x.size(0),), device=device)
             noise = torch.randn_like(x)
-            pred = model(q_sample(x, t, noise), t)        # 預測加進去的噪聲
+            pred = model(q_sample(x, t, noise), t)        # 預測加進去的雜訊
             loss = F.mse_loss(pred, noise)
             opt.zero_grad(); loss.backward(); opt.step()
             total += loss.item(); nb += 1

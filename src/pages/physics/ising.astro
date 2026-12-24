@@ -490,7 +490,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   const axis = Array.from({ length: HEATING.points }, (_, i) => HEATING.from + ((HEATING.to - HEATING.from) * i) / (HEATING.points - 1));
   crt.draw((beam) => {
     const at: [number, number] = [model.t, model.majority];
-    if (before && !heating) beam.segment(...before, ...at, { width: 1.6, alpha: 0.8 });
+    // 離開畫面時這裡是停的，回來的第一點和上一點可能差很遠：太遠就不連，不然會多一條斜線，像在提示答案
+    if (before && !heating && Math.abs(at[0] - before[0]) < 0.5) beam.segment(...before, ...at, { width: 1.6, alpha: 0.8 });
     before = at;
   });
   crt.overlay((beam) => {
