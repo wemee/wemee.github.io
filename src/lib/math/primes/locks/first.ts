@@ -12,8 +12,8 @@ import { clock, doubling, lockOf, makeLock, rough, say, timeMultiply, type Lock,
 const SIZES = [12, 18, 24, 30, 36, 42, 48, 54];
 /** 最多拆這麼久，不要把別人的電池吃光 */
 const CAP = 60_000;
-/** 沒人碰的時候自己演到這一把，拆不動就停下來等人 */
-const SHOW_TO = 48, SHOW_CAP = 8_000;
+/** 沒人碰的時候自己一把一把加大，有一把拆超過這麼久就停下來等人 */
+const SHOW_CAP = 8_000;
 /** 打開的鎖連鎖環一共多高，是鎖身寬的幾倍 */
 const TALL = BODY + HOOP + 0.16;
 
@@ -92,8 +92,9 @@ export function first(root: HTMLElement) {
       sparks.burst({ x: hero().x, y: hero().hole, count: 26, speed: [120, 380], life: [0.4, 0.9], size: [3, 7], gravity: 700, color: [NIGHT.yellow, NIGHT.cream] });
       sound.thud({ freq: 110 });
       sound.chord(['G4', 'C5', 'E5'], { strum: 0.05 });
-      const each = doubling(runs);
-      tell(`${mine.digits} 位，${say(ms)}拆開，比乘起來久了 ${rough(ms / multiply)}倍。${each && !show ? `照這台電腦量到的，大約每多 ${each.toFixed(1)} 位，時間就翻倍。` : ''}`);
+      const each = doubling(runs), smaller = hung.get(at - 1);
+      const lucky = !!smaller && smaller > ms;
+      tell(`${mine.digits} 位，${say(ms)}拆開，比乘起來久了 ${rough(ms / multiply)}倍。${show ? '' : lucky ? '竟然比小一號的還快。硬拆就是一直碰運氣，多拆幾把就看得出趨勢。' : each ? `照這台電腦量到的，大約每多 ${each.toFixed(1)} 位，時間就翻倍。` : ''}`);
       face();
     });
     face();
@@ -136,7 +137,8 @@ export function first(root: HTMLElement) {
   sizes.forEach((b, i) => b.addEventListener('click', () => { take(); make(i); }));
 
   const size = () => {
-    const most = Math.min(room.w * 0.5, (floor - beam - 60) / (BODY + HOOP), 270);
+    // 頂到天花板那排小鎖的標籤就停，時間要看得到
+    const most = Math.min(room.w * 0.5, (floor - beam - 100 - small * TALL) / (BODY + HOOP), 270);
     return most * lerp(0.62, 1, at / (SIZES.length - 1));
   };
   const hero = () => {
@@ -161,7 +163,7 @@ export function first(root: HTMLElement) {
       waited += dt;
       if (show && !job) {
         if (state === 'closed' && waited > 0.7) start();
-        else if (state === 'open' && waited > 0.75) SIZES[at]! >= SHOW_TO ? giveUp('真的鎖常用 617 位。換你做一把。') : make(at + 1);
+        else if (state === 'open' && waited > 0.75) at === SIZES.length - 1 ? giveUp('真的鎖常用 617 位。換你做一把。') : make(at + 1);
       }
       if (job && job.tries > tried) {
         tried = job.tries;

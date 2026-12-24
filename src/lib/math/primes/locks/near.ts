@@ -105,7 +105,8 @@ export function near(root: HTMLElement) {
       lock(g, w / 2, under, s, { metal: found ? 'brass' : 'steel', open: ease.outBack(open), digits: String(good ? GOOD : NEAR) });
       if (at < 1) {
         box(g, x(0) - 3, floor - 74 * u, 6, 74 * u, NIGHT.steel);
-        box(g, x(0) - 23, floor - 102 * u, 46, 34 * u, NIGHT.cream);
+        const plate = Math.min(46, gap * 0.8);
+        box(g, x(0) - plate / 2, floor - 102 * u, plate, 34 * u, NIGHT.cream);
         text(g, '√', x(0), floor - 84 * u, 24 * u, NIGHT.ink);
       }
       for (let i = Math.max(1, Math.floor(at)); i <= at + 12; i++) {
