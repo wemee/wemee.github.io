@@ -47,7 +47,7 @@ import Tex from '@/components/math/Tex.astro';
   <Sheet slot="more" id="tack" margin="right" title="圖釘丟下去，針會朝上嗎？">
     <Fragment slot="stage">
       <button type="button" id="toss" aria-label="丟圖釘，按住會一直丟"></button>
-      <button type="button" id="tack-wipe" class="math-btn" hidden>擦掉重丟</button>
+      <button type="button" id="tack-wipe" class="math-btn" hidden aria-label="擦掉重丟"><span>擦掉</span>重丟</button>
     </Fragment>
     <Note>沒人知道，所以找了兩百個人來猜，每個人站在自己的答案上。點圖釘丟一次，猜得離譜的人就會改口。按住可以一直丟。</Note>
     <Note id="leave" hint="丟一次，看誰改口">
@@ -88,6 +88,7 @@ import Tex from '@/components/math/Tex.astro';
   @media (max-width: 860px) {
     .crowd-tools { right: 14px; }
     :global(#stage .stage-stamp) { right: 34%; }
+    #tack-wipe span { display: none; }
   }
   /* 圖釘畫在紙上，按鈕只負責被按，位置由程式擺 */
   #toss { position: absolute; border: 0; border-radius: 14px; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
