@@ -28,6 +28,8 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
   let job: Crack | null = null;
   let digits = 36;
   let own = false;
+  /** 什麼時候讀到信的。連點「硬拆」的那一下不能把信收掉 */
+  let readAt = 0;
   /** 紙條：0 在外面，1 整張塞進鎖裡 */
   let inside = 0, open = 1, tried = 0;
   let floor = 0;
@@ -64,12 +66,13 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
   function put() {
     const found = mailIn(words.value);
     if (found !== undefined) return receive(found);
-    note = [...(words.value.trim() || SAMPLE)].slice(0, LONGEST).join('');
+    const whole = [...(words.value.trim() || SAMPLE)];
+    note = whole.slice(0, LONGEST).join('');
     const { n } = lockNow();
     out.value = `${location.origin}${location.pathname}#m=${pack({ n, blocks: seal(note, n) })}`;
     if (room.calm) { inside = 1; open = 0; }
     const ms = bench.timeOf(digits);
-    to('sealed', `鎖好了。朋友打開連結，得自己把這 ${digits} 位拆開才讀得到${ms ? `，你這台大約要 ${say(ms)}` : ''}。`);
+    to('sealed', `${whole.length > LONGEST ? `紙條只寫得下前 ${LONGEST} 個字，鎖好了` : '鎖好了'}。朋友打開連結，得自己把這 ${digits} 位拆開才讀得到${ms ? `，你這台大約要 ${say(ms)}` : ''}。`);
   }
 
   /** 收到一封信。null 是連結壞了 */
@@ -95,6 +98,7 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
       const said = keys && unseal(blocks, ...keys);
       if (!said) return to('broken', '鎖拆開了，裡面的字卻是壞的。請對方再傳一次。');
       note = said;
+      readAt = performance.now();
       shake.hit(0.6);
       const c = hero();
       sparks.burst({ x: c.x, y: c.top, count: 26, speed: [120, 380], life: [0.4, 0.9], size: [3, 7], gravity: 700, color: [NIGHT.yellow, NIGHT.cream] });
@@ -105,12 +109,14 @@ export function letter(root: HTMLElement, bench: ReturnType<typeof first>) {
   }
 
   main.addEventListener('click', async () => {
+    if (state === 'read' && performance.now() - readAt < 900) return;
     if (state === 'write') put();
     else if (state === 'got') pry();
     else if (state === 'cracking') { job?.stop(); job = null; to('got', '先放過它。想到再來拆。'); }
     else if (state === 'read' || state === 'broken') { digits = Math.min(digits, 36); write(); words.focus({ preventScroll: true }); }
     else {
       const how = await share({ text: '我寄了一句話給你，鎖起來了，沒有鑰匙，你自己拆。', url: out.value });
+      if (state !== 'sealed') return; // 分享面板關掉之前又按了別的
       if (how === 'copied') tell('連結複製好了，貼給朋友就行。');
       if (how === 'failed') { out.focus(); out.select(); tell('這個瀏覽器不讓我複製，連結在下面，麻煩自己來。'); }
     }

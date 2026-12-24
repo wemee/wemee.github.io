@@ -11,9 +11,12 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
   description="自己挑兩個質數做一把鎖，看電腦硬拆要多久。寄一句鎖起來的話給朋友，再去看兩種大得嚇人、卻一秒就開的爛鎖。"
   lean
 >
-  {/* 別人寄來的信放在網址 # 後面。搶在統計程式載入之前把它從網址拿掉，改記在這筆瀏覽紀錄裡，才真的哪裡都不會送 */}
+  {/* 別人寄來的信放在網址 # 後面。搶在統計程式載入之前把它從網址拿掉，改記在這筆瀏覽紀錄裡，才真的哪裡都不會送。
+      同一頁再換一條連結時，統計程式也會來看網址，所以 popstate 要比它早登記，而且用原版的 replaceState，不經過它包的那層 */}
   <script slot="head" is:inline>
-    if (/^#m=/.test(location.hash)) history.replaceState({ mail: location.hash }, '', location.pathname + location.search);
+    const hide = () => { if (/^#m=/.test(location.hash)) History.prototype.replaceState.call(history, { mail: location.hash }, '', location.pathname + location.search); };
+    hide();
+    addEventListener('popstate', hide);
     window.gtag && gtag('set', { page_location: location.origin + location.pathname });
   </script>
 

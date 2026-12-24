@@ -22,6 +22,8 @@ export function near(root: HTMLElement) {
   let tried = 0, pos = 0, before = 0, idle = 0;
   let found: [string, string] | null = null;
   let open = 0, floor = 0, same = 0;
+  /** 開鎖之後過了幾秒。一路連點過來的人，手停下來之前不要把鎖收走 */
+  let since = 0;
   /** 好好挑的那把：用跑的，跑了幾秒 */
   let run = -1;
 
@@ -35,7 +37,7 @@ export function near(root: HTMLElement) {
     walker = fermat(good ? GOOD : NEAR);
     tried = pos = before = 0;
     found = null;
-    open = 0;
+    open = since = 0;
     run = -1;
     tell(good ? '這把的兩個質數是分開隨便挑的，隔得很遠。跑跑看，看燈在哪裡。' : '這把也是 617 位。從平方根開始，走一格試一次，燈亮就中了。');
     face();
@@ -67,7 +69,7 @@ export function near(root: HTMLElement) {
 
   step.addEventListener('click', () => {
     room.touched = true;
-    if (found) return reset(false);
+    if (found) { if (since > 0.8) reset(false); return; }
     if (!good) return walk();
     if (run >= 0) return stop();
     run = 0;
@@ -89,7 +91,7 @@ export function near(root: HTMLElement) {
         sound.tone({ freq: 140 + (Math.floor(run * 12) % 2) * 30, type: 'triangle', release: 0.04, gain: 0.08, id: 'run', gap: 80 });
         if (run > RUN) stop();
       } else pos = room.calm ? tried : pos + clamp(tried - pos, -9 * dt, 9 * dt);
-      if (found && pos > tried - 0.2) open = grow(open, dt, 0.3, room.calm);
+      if (found && pos > tried - 0.2) { open = grow(open, dt, 0.3, room.calm); since += dt; }
       if (!room.touched && !room.calm && !good && tried < SHOW_TO) {
         idle += dt;
         if (idle > 0.75) { idle = 0; walk(); }

@@ -46,6 +46,8 @@ describe('寄一句話', () => {
     expect(mailIn('#m=')).toBeNull();
     expect(mailIn('#m=<script>')).toBeNull();
     expect(mailIn('今天天氣不錯')).toBeUndefined();
+    // 從聊天室整段複製，連結後面會黏著中文標點
+    expect(mailIn(`看這個：https://wemee.github.io/#m=${code}。快拆！`)?.n).toBe(n);
   });
   it('用錯質數打不開', () => {
     const { n } = makeLock(36);
@@ -55,6 +57,8 @@ describe('寄一句話', () => {
   it('拿掉看不見的控制字元', () => {
     const { n, p, q } = makeLock(36);
     expect(unseal(seal('a\u202eb\nc', n), p, q)).toBe('abc');
+    // 靠看不見的字黏起來的表情符號不能散掉
+    expect(unseal(seal('👩\u200d🍳', n), p, q)).toBe('👩\u200d🍳');
   });
 });
 

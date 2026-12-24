@@ -45,7 +45,8 @@ export function wall(root: HTMLElement) {
     all.textContent = '再鎖回去';
     face();
   };
-  const reset = () => { opened = null; open = 0; picked = []; match = null; sweep = -1; all.textContent = '全部比一遍'; tell('挑兩把來比。或是全部比一遍，一共 66 對。'); face(); };
+  const invite = () => tell('挑兩把來比。或是全部比一遍，一共 66 對。');
+  const reset = () => { opened = null; open = 0; picked = []; match = null; sweep = -1; all.textContent = '全部比一遍'; invite(); face(); };
 
   function compare(a: number, b: number) {
     const { common, left } = divide(WALL[a]!, WALL[b]!);
@@ -71,6 +72,7 @@ export function wall(root: HTMLElement) {
     face();
     if (picked.length === 2) compare(picked[0]!, picked[1]!);
     else if (picked.length) tell(`${i + 1} 號，617 位。這麼大的鎖，還沒有人公開拆開過。再挑一把。`);
+    else invite();
   }));
   all.addEventListener('click', () => {
     room.touched = true;

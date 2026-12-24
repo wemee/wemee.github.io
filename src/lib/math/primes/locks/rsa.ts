@@ -107,8 +107,8 @@ export function unseal(blocks: readonly bigint[], p: bigint, q: bigint): string 
   if (!length || length >= bytes.length) return null;
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes.slice(1, length + 1)));
-    // 別人可以亂做連結：看不見的控制字元（換方向、換行）一律拿掉
-    return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '') || null;
+    // 別人可以亂做連結：看不見的控制字元（換方向、換行）一律拿掉。U+200D 留著，廚師、一家人這種表情符號靠它黏在一起
+    return text.replace(/(?!\u200d)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '') || null;
   } catch {
     return null;
   }
@@ -154,7 +154,8 @@ export function unpack(code: string): Mail | null {
 
 /** 整條網址、只有 # 後面那段都收。沒有信就回 undefined，有信但壞了回 null */
 export function mailIn(text: string): Mail | null | undefined {
-  const found = /#m=([^\s]*)/.exec(text);
+  // 只拿連結會用到的字，後面黏著句號或「快拆」也認得出來
+  const found = /#m=([\w-]*)/.exec(text);
   return found ? unpack(found[1]!) : undefined;
 }
 
