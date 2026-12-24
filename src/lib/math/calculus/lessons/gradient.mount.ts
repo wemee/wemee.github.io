@@ -1,6 +1,6 @@
 /** 第 6 課的接線：霧裡伸腳試、散霧、丟斗笠、調步子、撒一把人。地形在 gradient.ts，畫在 gradient.draw.ts */
 import { clamp, createRng, damp, debug, ease, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
+import { YELLOW, createPaper, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
 import { ETA, MOST, MOUTH, NOSE, REST, START, STARTS, contour, descend, fell, flatNear, grad, height, inPlace, levelReach, levelStep, onBed, placeOf, slide, slopeAlong, steep, stuck, verdict, type Flat, type Place } from './gradient';
 import * as D from './gradient.draw';
 
@@ -43,6 +43,7 @@ export function mountGradient(stage: HTMLElement): void {
   /** 地圖上：照規則走 */
   let path: Pt[] = [];
   let walking = false;
+  /** 這一趟從哪裡出發，霧裡、地圖上都算 */
   let from: Pt = START;
   let eta = 0.03;
   let line: { h: number; k: number; hold: number } | null = null;
@@ -152,16 +153,18 @@ export function mountGradient(stage: HTMLElement): void {
     D.drawFog(p, fog);
     if (phase === 'fog') blow(p);
 
-    const lit = litPart();
     if (phase === 'fog' && !hop) D.drawRing(p, pos, slopes);
-    arrows(p, lit);
-    if (foot) D.drawLeg(p, pos, foot, shoe(p), hat.held);
+    const t = term(p);
+    arrows(p, t);
+    // 示範伸出來的腳，公式要講話的時候先收起來
+    const out = t && !started ? null : foot;
+    if (out) D.drawLeg(p, pos, out, shoe(p), { fill: hat.held ? YELLOW : undefined });
     const up = hop ? Math.sin(Math.PI * Math.min(hop.t / hop.ms, 1)) * 0.5 : phase === 'map' && hat.held && !walking ? 0.7 : 0;
     const pulse = started ? 0 : 0.05 * Math.sin(clock * 3.6);
     D.drawHat(p, pos, hatSize(p) * (1 + 0.12 * up + pulse), 0.1, up);
-    if (foot) toe(p, foot);
+    if (out) toe(p, out);
     words(p);
-    if (phase === 'map') D.drawStride(p, { ...slip(), foot: strideX(), text: `一步 η＝${num(eta, eta < 0.1 ? 3 : 2)}`, lit: lit === 'eta' });
+    if (phase === 'map') D.drawStride(p, { ...slip(), foot: strideX(), text: `一步 η＝${num(eta, eta < 0.1 ? 3 : 2)}`, lit: litPart() === 'eta' });
   }
 
   /** 圈圈外面寫著這個方向是上坡還是下坡。手機兩旁沒位置，固定寫在上面，手指也擋不到 */
@@ -177,23 +180,70 @@ export function mountGradient(stage: HTMLElement): void {
     p.text(text, p.inv([x + c * r, y - s * r]), { pen: flat ? 'pencil' : v > 0 ? 'red' : 'ink', size, align: Math.abs(c) < 0.35 ? 'center' : c > 0 ? 'left' : 'right' });
   }
 
-  /** 梯度與兩個偏導的箭頭：霧裡量完一圈、公式亮著、地圖上拿著斗笠的時候 */
-  function arrows(p: Paper, lit: string | null): void {
-    if (hop || walking) return;
-    const [fx, fy] = grad(pos);
-    const l = Math.hypot(fx, fy);
-    if (l < 0.02 || (phase === 'map' && l <= REST)) return;
-    // 箭頭從斗笠邊緣算起，平緩的地方才看得到；越陡越長
-    const rim = hatSize(p) / p.ux;
-    const long = rim * 1.15 + (phase === 'fog' ? 0.62 : 1.5) * Math.tanh(l * 0.9);
-    const [ux, uy] = [(fx / l) * long, (fy / l) * long];
-    const show = (phase === 'fog' && filled) || (phase === 'map' && (hat.held || !!line));
-    const both = lit === 'grad' || lit === 'fx' || lit === 'fy';
-    if (both) {
-      p.arrow(pos, [pos[0] + ux, pos[1]], { pen: 'ink', part: 'fx', width: 3.4 });
-      p.arrow(pos, [pos[0], pos[1] + uy], { pen: 'ink', part: 'fy', width: 3.4 });
+  /**
+   * 公式亮著的那一項，圖上是哪裡：往右、往上就伸那隻腳去量，梯度就是那枝箭頭。
+   * 腳伸多長、箭頭最短多長都和坡度無關，再平緩的地方點了也看得到，方向也不會錯。
+   * 走到平的地方梯度是 0，沒有箭頭可以看，就畫在這趟出發的地方。
+   */
+  interface Term {
+    part: string;
+    at: Pt;
+    /** 腳尖或箭頭尖。平的地方畫不出箭頭，就是 null */
+    to: Pt | null;
+    /** 畫在出發的地方，不是現在站的地方 */
+    away: boolean;
+    text: string;
+  }
+  const DIRS: Record<string, [t: number, name: string]> = { fx: [0, '往右走'], fy: [Math.PI / 2, '往上走'] };
+  function term(p: Paper): Term | null {
+    const part = litPart();
+    if (!part || phase === 'lift' || sliding || (hop && !walking)) return null;
+    const left = walking || (phase === 'map' && steep(pos) <= REST && steep(from) > REST);
+    if (part === 'grad') {
+      const at = left ? from : pos;
+      const [fx, fy] = grad(at);
+      const to = steep(at) <= REST ? null : tip(p, at);
+      return { part, at, to, away: left, text: to && !(foot && started) ? `${left ? '起點的' : ''}梯度 (${num(fx)}, ${num(fy)})` : '' };
     }
-    if (show || both) p.arrow(pos, [pos[0] + ux, pos[1] + uy], { pen: 'red', part: 'grad', width: small() ? 4 : 5 });
+    if (foot && started) return null;
+    const reach = (at: Pt, t: number): Pt => {
+      const [x, y] = p.px(at);
+      const [c, s] = [Math.cos(t), Math.sin(t)];
+      // 站在紙邊就伸短一點，整隻鞋子都要在紙上
+      const edge = Math.min(c > 0.01 ? (p.w - margin - x) / c : Infinity, s > 0.01 ? y / s : Infinity) - shoe(p) * 0.7;
+      const long = Math.min(Math.max(REACH * p.ux, hatSize(p) + 3 * shoe(p)), Math.max(edge, hatSize(p) + shoe(p)));
+      return p.inv([x + long * c, y - long * s]);
+    };
+    if (part in DIRS) {
+      const [t, name] = DIRS[part];
+      // 起點伸出去的腳會被斗笠蓋住（才走一兩步，或剛好往那邊走），就在他站的地方量
+      const away = left && (walking || [0, 0.25, 0.5, 0.75, 1].every((k) => far(mix(from, reach(from, t), k), pos) * p.ux > 1.5 * hatSize(p)));
+      const at = away ? from : pos;
+      const v = slopeAlong(at, t);
+      return { part, at, to: reach(at, t), away, text: `${away ? '起點' : ''}${name}${Math.abs(v) < 0.02 ? '是平的' : ` 1，${v > 0 ? '高' : '低'} ${num(Math.abs(v))}`}` };
+    }
+    // 霧裡還沒有步子的紙條，一步多大就是腳伸多遠
+    if (part === 'eta' && phase === 'fog') return { part, at: pos, to: reach(pos, Math.atan2(grad(pos)[1], grad(pos)[0]) + Math.PI), away: false, text: '一步多大，霧裡用腳決定' };
+    return null;
+  }
+
+  /** 梯度的箭頭畫到哪：從斗笠邊緣算起，越陡越長 */
+  function tip(p: Paper, at: Pt): Pt {
+    const [fx, fy] = grad(at);
+    const l = Math.hypot(fx, fy);
+    const long = (hatSize(p) + 22) / p.ux + (phase === 'fog' ? 0.62 : 1.5) * Math.tanh(l * 0.9);
+    return [at[0] + (fx / l) * long, at[1] + (fy / l) * long];
+  }
+
+  function arrows(p: Paper, t: Term | null): void {
+    const width = small() ? 4 : 5;
+    if (t?.away) D.drawStart(p, t.at, hatSize(p) * 0.8);
+    // 霧裡量完一圈、地圖上拿著斗笠的時候，本來就有箭頭；公式在講別的項就讓它淡一點
+    const own = !hop && !walking && steep(pos) > (phase === 'fog' ? 0.02 : REST) && ((phase === 'fog' && filled) || (phase === 'map' && (hat.held || !!line)));
+    if (own && t?.part !== 'grad') p.arrow(pos, tip(p, pos), { pen: 'red', part: 'grad', width, alpha: t ? 0.3 : 1 });
+    if (!t?.to) return;
+    if (t.part === 'grad') p.arrow(t.at, t.to, { pen: 'red', part: 'grad', width });
+    else D.drawLeg(p, t.at, t.to, shoe(p), { fill: YELLOW, part: t.part });
   }
 
   /** 風聲從嘴巴那邊吹過來 */
@@ -214,8 +264,7 @@ export function mountGradient(stage: HTMLElement): void {
   const wordSize = () => (small() ? 19 : 24);
   /** 不能被字壓到的：斗笠、角落的鈕和紙條、靜音鈕、蓋上去的章 */
   function solid(p: Paper): D.Rect[] {
-    const [x, y] = p.px(pos);
-    const all = [D.square(x, y, hatSize(p)), tools, { x: 8, y: 8, w: 52, h: 52 }];
+    const all = [D.square(...p.px(walking ? from : pos), hatSize(p)), tools, { x: 8, y: 8, w: 52, h: 52 }];
     if (phase === 'map') all.push(slip());
     const stamp = stage.querySelector<HTMLElement>('.stage-stamp:not(.away)');
     if (stamp) all.push({ x: stamp.offsetLeft, y: stamp.offsetTop, w: stamp.offsetWidth, h: stamp.offsetHeight });
@@ -226,6 +275,8 @@ export function mountGradient(stage: HTMLElement): void {
   function labels(p: Paper): { text: string; box: D.Rect }[] {
     const out: { text: string; box: D.Rect }[] = [];
     const taken = solid(p);
+    const t = term(p);
+    if (t?.to) for (const k of [0, 0.25, 0.5, 0.75, 1]) taken.push(D.square(...p.px(mix(t.at, t.to, k)), k ? 11 : hatSize(p) * 0.8));
     const page = { x: 6, y: 6, w: p.w - margin - 12, h: p.h - 12 };
     const soft = phase === 'map' ? D.features(p) : [];
     const say = (text: string, at: Pt, gap: number) => {
@@ -234,8 +285,12 @@ export function mountGradient(stage: HTMLElement): void {
       out.push({ text, box });
     };
     const rim = hatSize(p) + 5;
-    if (tag && !hop) say(tag.text, tag.at, rim);
-    if (phase === 'map' && !tag && !hop && ['grad', 'fx', 'fy'].includes(litPart() ?? '') && steep(pos) <= REST) say('這裡是平的，梯度是 0', pos, rim);
+    // 站在平的地方點公式：斗笠旁邊那句先換成這一項是多少
+    const left = num(steep(pos));
+    const zero = !t || hop || steep(pos) > REST ? '' : t.part === 'grad' ? (left === '0' ? '平的，梯度是 0' : `梯度只剩 ${left}`) : t.away ? `這裡${DIRS[t.part][1]}是平的` : '';
+    if (t?.text) say(t.text, t.to ?? t.at, !t.to ? rim : t.part === 'grad' ? 12 : shoe(p) * 0.6 + 8);
+    if (zero) say(zero, pos, rim);
+    else if (tag && !hop) say(tag.text, tag.at, rim);
     if (showMouth && phase === 'map') say('最低的在這裡', MOUTH, 0.74 * p.uy);
     for (const c of count) say(c.text, c.at, c.gap + 5);
     return out;
@@ -370,7 +425,9 @@ export function mountGradient(stage: HTMLElement): void {
   function measured(): void {
     if (filled) return;
     const known = slopes.flatMap((v, i) => (Number.isNaN(v) ? [] : [i]));
-    const enough = revealed('ring') ? known.some((i) => known.includes((i + D.BINS / 4) % D.BINS)) : known.length > D.BINS * 0.8;
+    // 兩個方向只要不在同一條線上就算得出來，不必剛好差 90 度
+    const apart = (i: number, j: number) => Math.abs(i - j) % (D.BINS / 2);
+    const enough = revealed('ring') ? known.some((i) => known.some((j) => apart(i, j) >= D.BINS / 6 && apart(i, j) <= D.BINS / 3)) : known.length > D.BINS * 0.8;
     if (!enough) return;
     filled = true;
     const first = !revealed('ring');
@@ -385,6 +442,25 @@ export function mountGradient(stage: HTMLElement): void {
     sheet.play(() => fill());
     sfx.scratch(1);
     reveal(first ? 'ring' : 'two');
+  }
+
+  /** 繞過一圈、又直直踩了兩步的人：第二步站定，他自己往右、往上各量一下給你看 */
+  let straight = 0;
+  function measureTwo(): void {
+    if (phase !== 'fog' || sliding || bottom || tag || !revealed('ring') || revealed('two') || ++straight < 2) return;
+    let t = 0;
+    let done = 0;
+    sheet.play((dt) => {
+      // 手來了就讓給他
+      if ('held' in hat.el.dataset || hop || sliding || phase !== 'fog') return false;
+      t += dt;
+      foot = null;
+      const turn = t < 0.8 ? 0 : t > 0.95 && t < 1.75 ? 1 : -1;
+      if (t >= 1.75) return false;
+      if (turn < 0) return;
+      if (turn >= done) [aim, done] = [NaN, turn + 1];
+      feel([pos[0] + 0.5 * (1 - turn), pos[1] + 0.5 * turn]);
+    });
   }
 
   function clearRing(): void {
@@ -418,6 +494,7 @@ export function mountGradient(stage: HTMLElement): void {
       if (level === 3 && !still) later = window.setTimeout(arrive, 1500);
       else arrive();
       if (over >= 2 && !sliding && !bottom) tag = { text: '一步太大，跨過頭了。腳伸短一點', at: to };
+      measureTwo();
     });
   }
 
@@ -492,6 +569,8 @@ export function mountGradient(stage: HTMLElement): void {
         document.querySelector('[data-fell]')!.textContent = fell(place);
         reveal('fog');
       }
+      // 霧裡才做得到的事，散了就不用再等他做
+      if (revealed('ring')) reveal('two');
       sync();
     });
     sync();
@@ -502,7 +581,7 @@ export function mountGradient(stage: HTMLElement): void {
     wipe();
     phase = 'fog';
     pos = STARTS[round % STARTS.length];
-    [seen, bottom, level, last, over] = [[], false, 0, null, 0];
+    [seen, bottom, level, last, over, from] = [[], false, 0, null, 0, pos];
     clearRing();
     fog.r = 1.45;
     hat.put(pos);
@@ -761,7 +840,12 @@ export function mountGradient(stage: HTMLElement): void {
 
   // 示範：伸腳繞一圈，往最低的方向踩一步，再一次
   let lap = -1;
-  sheet.attract((t) => {
+  /** 演到第幾秒、上一次叫到這裡是第幾秒。有人在看公式的時候先停著 */
+  let [t, was] = [0, 0];
+  sheet.attract((all) => {
+    if (!litPart()) t += all - was;
+    was = all;
+    if (litPart() && !still) return;
     const T = 10.4;
     const now = Math.floor(t / T);
     if (now !== lap) {
@@ -804,7 +888,7 @@ export function mountGradient(stage: HTMLElement): void {
     /** 霧裡換一個地方站 */
     stand: (x: number, y: number) => {
       sheet.touch();
-      pos = [x, y];
+      pos = from = [x, y];
       hat.put(pos);
       clearRing();
     },

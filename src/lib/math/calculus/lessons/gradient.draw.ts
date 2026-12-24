@@ -1,5 +1,5 @@
 /** 第 6 課的畫：全部用短短的鉛筆線刻出來的地形，每一筆都沿著那裡最陡的方向，越陡越粗。 */
-import { PAPER, PENS, YELLOW, brush, noise, write, type Pt } from '../../paper/pen';
+import { PAPER, PENS, YELLOW, marker, noise, write, type Pt } from '../../paper/pen';
 import type { Plot } from '../../paper/plot';
 import { GUTTER, height, land } from './gradient';
 
@@ -316,12 +316,32 @@ export function drawPrints(p: Plot, path: readonly Pt[], size: number): void {
   marks.forEach(([x, y, turn, s], i) => drawShoe(p.g, x, y, turn, size, s, { line: PAPER, alpha: Math.max(1 - (marks.length - 1 - i) * 0.02, 0.6) }));
 }
 
-/** 伸出去試的那隻腳 */
-export function drawLeg(p: Plot, from: Pt, to: Pt, size: number, held = false): void {
+/** 伸出去試的那隻腳。給 part 就是公式裡的那一項 */
+export function drawLeg(p: Plot, from: Pt, to: Pt, size: number, o: { fill?: string; part?: string } = {}): void {
   const [a, b] = [p.px(from), p.px(to)];
   const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  brush(p.g, [a, b], 'ink', { width: size * 0.34, seed: 71 });
-  drawShoe(p.g, b[0], b[1], turn, size * 1.15, 1, { fill: held ? YELLOW : PAPER, line: INK });
+  const width = size * 0.34;
+  if (o.part && p.lit === o.part) marker(p.g, [a, b], width + 14);
+  p.ink([a, b], { part: o.part, width, seed: 71 });
+  drawShoe(p.g, b[0], b[1], turn, size * 1.15, 1, { fill: o.fill ?? PAPER, line: INK });
+}
+
+/** 這趟從哪裡出發：斗笠留在地上的印子 */
+export function drawStart(p: Plot, at: Pt, r: number): void {
+  const { g } = p;
+  const [x, y] = p.px(at);
+  g.save();
+  g.fillStyle = PAPER;
+  g.strokeStyle = INK;
+  g.lineWidth = Math.max(r * 0.12, 1.8);
+  g.beginPath();
+  g.arc(x, y, r, 0, 7);
+  g.globalAlpha = 0.9;
+  g.fill();
+  g.globalAlpha = 1;
+  g.setLineDash([4, 4]);
+  g.stroke();
+  g.restore();
 }
 
 /* ------------------------------------------------ 腳邊的一圈：每個方向多陡 */
@@ -456,12 +476,12 @@ export const features = (p: Plot): Rect[] =>
 export function findRoom({ w, h }: { w: number; h: number }, [x, y]: Pt, gap: number, page: Rect, taken: readonly Rect[], soft: readonly Rect[]): Rect {
   const fit = (v: number, lo: number, hi: number) => Math.max(Math.min(v, hi), lo);
   let [best, least]: [Rect | undefined, number] = [undefined, Infinity];
-  for (let more = 0; more <= 48; more += 8)
+  for (let more = 0; more <= 96; more += 8)
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const far = gap + more;
       const r = { x: fit(x + dx * (far + w / 2) - w / 2, page.x, page.x + page.w - w), y: fit(y + dy * (far + h / 2) - h / 2, page.y, page.y + page.h - h), w, h };
       const sum = (all: readonly Rect[]) => all.reduce((n, t) => n + overlap(r, t), 0);
-      const cost = sum(taken) * 1000 + sum(soft) + more * 12;
+      const cost = sum(taken) * 1000 + sum(soft) + more * 24;
       if (cost < least) [best, least] = [r, cost];
     }
   return best!;

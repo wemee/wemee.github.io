@@ -22,7 +22,7 @@ import Tex from '@/components/math/Tex.astro';
     <p>最陡的上坡只有一個方向，轉到正後面就是最陡的下坡，往兩旁轉 90 度，不上也不下。</p>
     <p>那個最陡的上坡方向叫<b data-part="grad">梯度</b>，坡越陡箭頭越長。</p>
   </Note>
-  <Note id="two" hint="踩過去，再試一次">
+  <Note id="two" hint="再伸一次腳，往右、往上各量一下">
     其實不用繞一整圈。量<b data-part="fx">往右</b>多陡、<b data-part="fy">往上</b>多陡，兩個數字就夠，其他方向全部算得出來。
   </Note>
   <Formula
@@ -44,7 +44,7 @@ import Tex from '@/components/math/Tex.astro';
   </Note>
   <Formula
     tex={String.raw`\text{新} = \text{舊} - \p{eta}{\eta}\,\p{grad}{\nabla f}`}
-    parts={{ eta: '一步多大。右下角的鞋子可以拉', grad: '最陡的上坡。前面有負號，所以往下走' }}
+    parts={{ eta: '一步多大。霧散了，右下角的鞋子可以拉', grad: '最陡的上坡。前面有負號，所以往下走' }}
     say="新的位置等於舊的位置減 η 乘梯度"
     idle="點 η，看它是哪裡"
   />

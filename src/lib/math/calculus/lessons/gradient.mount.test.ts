@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pt } from '../../paper/pen';
 import type { Rect } from './gradient.draw';
-import { NOSE, inPlace, placeOf, type Place } from './gradient';
+import { NOSE, STARTS, grad, inPlace, placeOf, type Place } from './gradient';
 
 // jsdom 沒有 canvas、沒有版面：量字就當一個字一格寬
 let screen = { w: 1280, h: 748, margin: 371 };
@@ -34,17 +34,19 @@ HTMLElement.prototype.getBoundingClientRect = function () {
 // 只驗接線和版面，畫的東西全部跳過，才跑得快
 vi.mock('./gradient.draw', async (load) => {
   const real = await load<typeof import('./gradient.draw')>();
-  const skip = Object.keys(real).filter((k) => k.startsWith('draw')).map((k) => [k, () => {}]);
+  const skip = Object.keys(real).filter((k) => k.startsWith('draw') && k !== 'drawLeg').map((k) => [k, () => {}]);
   return { ...real, ...Object.fromEntries(skip), hatchAll: () => [] };
 });
 
 interface Work {
-  paper: { px(at: Pt): Pt };
+  paper: { px(at: Pt): Pt; hits: { part: string; points: Pt[] }[] };
   drop(x: number, y: number, eta?: number): void;
   stand(x: number, y: number): void;
   readonly state: { phase: string; pos: Pt; tag: string; down: number; scale: number; labels: { text: string; box: Rect }[]; hat: Rect; panels: Rect[] };
 }
-const { mountGradient } = await import('./gradient.mount');
+let { mountGradient } = await import('./gradient.mount');
+let { linkParts } = await import('../../paper');
+let unlink = () => {};
 const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const work = () => (window as unknown as { __work: Work }).__work;
 const st = () => work().state;
@@ -60,11 +62,11 @@ const pull = (t: number, far: number) => {
   fire('pointerup', [x + far * scale * Math.cos(t), y - far * scale * Math.sin(t)]);
 };
 /** 每一步都往最陡的下坡踩，走到底 */
-const downhill = async (far: number) => {
+const downhill = async (far: number, wait = 0.7) => {
   let n = 0;
   for (; !st().tag.includes('到底了') && n < 20; n++) {
     pull(st().down, far);
-    await run(0.7);
+    await run(wait);
   }
   return n;
 };
@@ -73,7 +75,8 @@ function open(size: typeof screen, reduced: boolean): void {
   [screen, still] = [size, reduced];
   document.body.innerHTML = `
     <div data-sheet><div id="stage" data-stage><div class="stage-tools"><button data-crowd hidden></button><button data-fog></button></div></div>
-    <aside data-margin><p data-fell>還沒寫</p></aside></div>
+    <aside data-margin><p data-fell>還沒寫</p><div data-note="ring"></div><div data-note="two"></div>
+      <figure>${['grad', 'fx', 'fy', 'eta'].map((p) => `<span data-part="${p}" role="button"></span>`).join('')}</figure></aside></div>
     <section data-quiz="calculus-gradient"><ol>${'<li data-goal><span class="sr"></span></li>'.repeat(3)}</ol><p class="quiz-say"></p></section>`;
   mountGradient($('#stage'));
 }
@@ -81,11 +84,12 @@ const DESK = { w: 1280, h: 748, margin: 371 };
 const PHONE = { w: 390, h: 473, margin: 0 };
 
 beforeEach(() => {
+  unlink = linkParts();
   history.replaceState(null, '', '?debug');
   localStorage.clear();
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => (unlink(), vi.useRealTimers()));
 
 describe('一輪一輪玩', () => {
   it('連玩五輪都走得到底、霧都會散，筆記寫的是這一輪掉在哪', async () => {
@@ -205,5 +209,143 @@ describe('放手讓他走', () => {
     expect(st().tag).toBe('嘴巴，全臉最低');
     expect(red()).toBe('');
     expect([...document.querySelectorAll('[data-goal]')].map((g) => g.classList.contains('done'))).toEqual([false, false, true]);
+  });
+});
+
+describe('點公式裡的任何一項，看圖上是哪裡', () => {
+  const inside = ([x, y]: Pt, r: Rect) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+  /**
+   * 點一下公式的 part，回傳圖上那一筆：從哪裡、到哪裡、露在斗笠和面板外面的有多長（px），還有旁邊寫的字。
+   * 看完再點一下關掉。
+   */
+  const click = async (part: string, size: typeof screen) => {
+    const el = $(`figure [data-part="${part}"]`);
+    el.click();
+    await run(0.04);
+    const { hat, panels, labels } = st();
+    const [cx, cy, r] = [hat.x + hat.w / 2, hat.y + hat.h / 2, hat.w / 2];
+    const hits = work().paper.hits.filter((h) => h.part === part);
+    let seen = 0;
+    for (const { points: [a, b] } of hits) {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+      for (let i = 0; i < n; i++) {
+        const q: Pt = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n];
+        const hidden = Math.hypot(q[0] - cx, q[1] - cy) < r || q[0] < 0 || q[1] < 0 || q[0] > size.w - size.margin || q[1] > size.h || [...panels, ...labels.map((l) => l.box)].some((p) => inside(q, p));
+        if (!hidden) seen++;
+      }
+    }
+    el.click();
+    await run(0.02);
+    const [a, b] = hits[0]?.points ?? [];
+    return { n: hits.length, seen, turn: a && Math.atan2(a[1] - b[1], b[0] - a[0]), texts: labels.map((l) => l.text), boxes: [hat, ...labels.map((l) => l.box)] };
+  };
+  const same = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.01;
+  const uphill = (at: Pt) => Math.atan2(grad(at)[1], grad(at)[0]);
+
+  for (const [name, size] of [['桌機', DESK], ['手機', PHONE]] as const)
+    it(`${name}：四個起點、霧散之後，每一項都看得到、方向都對、旁邊寫著多少`, async () => {
+      open(size, true);
+      for (const [round, start] of STARTS.entries()) {
+        if (!round) work().stand(...start);
+        const check = async (when: string) => {
+          for (const [part, turn, says] of [['fx', 0, '往右走'], ['fy', Math.PI / 2, '往上走'], ['grad', uphill(start), '梯度 (']] as const) {
+            const { n, seen, turn: drawn, texts } = await click(part, size);
+            const what = `第 ${round + 1} 輪${when} ${part}`;
+            expect(n, what).toBe(1);
+            expect(seen, what).toBeGreaterThan(18);
+            expect(same(drawn, turn), what).toBe(true);
+            expect(texts.join('｜'), what).toContain(says);
+          }
+        };
+        await check('出發');
+        await downhill(0.5, 0.05);
+        await run(1.7);
+        expect(st().phase).toBe('map');
+        await check('霧散後');
+        expect((await click('grad', size)).texts.join('｜')).toMatch(/平的，梯度是 0|梯度只剩 0/);
+        expect(st().labels.map((l) => l.text)).toContain(st().tag);
+        $<HTMLButtonElement>('[data-fog]').click();
+        await run(0.1);
+      }
+    });
+
+  it('放手讓他走，停在哪裡都有回應；字不互相壓', async () => {
+    open(PHONE, true);
+    $<HTMLButtonElement>('[data-fog]').click();
+    await run(0.1);
+    const meet = (a: Rect, b: Rect) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+    for (const [x, y, eta, stays] of [[2.4, -1.6, 0.03], [0, 2.79, 0.03, true], [0.1, -0.75, 0.13], [-2.4, 3.4, 0.03], [3.4, 0.2, 0.1, true], [0.1, -0.75, 0.5], [3.6, -1.2, 0.03]] as const) {
+      work().drop(x, y, eta);
+      for (const part of ['fx', 'fy', 'grad']) {
+        const { seen, texts, boxes } = await click(part, PHONE);
+        const what = `${x}, ${y} → ${st().tag} ${part}`;
+        // 放在平的地方就原地不動，梯度是 0，沒有箭頭，只有字
+        if (part === 'grad' && stays) expect(texts.join(), what).toContain('梯度是 0');
+        else expect(seen, what).toBeGreaterThan(18);
+        expect(boxes.some((a, i) => boxes.slice(i + 1).some((b) => meet(a, b))), what).toBe(false);
+      }
+    }
+  });
+
+  it('示範還在演、還沒碰過斗笠就去點公式，也看得到；霧裡點 η 會伸腳', async () => {
+    open(DESK, false);
+    for (const wait of [1, 2.2, 0.6, 3]) {
+      await run(wait);
+      for (const part of ['fx', 'fy', 'grad', 'eta']) expect((await click(part, DESK)).seen, part).toBeGreaterThan(18);
+    }
+  });
+});
+
+describe('「兩個數字就夠」那則筆記', () => {
+  // 哪些筆記寫出來了記在模組裡，每一題重新載入
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ mountGradient } = await import('./gradient.mount'));
+    ({ linkParts } = await import('../../paper'));
+  });
+  const shown = (id: string) => $(`[data-note="${id}"]`).classList.contains('shown');
+  /** 抓著斗笠繞一圈再縮回來 */
+  const circle = async (from: number, to: number) => {
+    const { pos, scale } = st();
+    const [x, y] = work().paper.px(pos);
+    fire('pointerdown', [x, y]);
+    for (let i = 0; i <= 40; i++) {
+      const t = from + ((to - from) * i) / 40;
+      fire('pointermove', [x + 0.5 * scale * Math.cos(t), y - 0.5 * scale * Math.sin(t)]);
+    }
+    fire('pointermove', [x, y]);
+    fire('pointerup', [x, y]);
+    await run(1);
+  };
+
+  for (const reduced of [false, true])
+    it(`繞完一圈之後直直往下坡踩，兩步就會出現${reduced ? '（減少動態效果）' : ''}`, async () => {
+      open(DESK, reduced);
+      await circle(0, 6.3);
+      expect([shown('ring'), shown('two')]).toEqual([true, false]);
+      for (let i = 0; i < 2; i++) {
+        pull(st().down, 0.35);
+        await run(0.5);
+      }
+      await run(1.4);
+      expect(shown('two')).toBe(true);
+    });
+
+  it('照提示做：再伸一次腳，往右、往上各量一下，不必剛好 90 度', async () => {
+    open(DESK, false);
+    await circle(0, 6.3);
+    pull(st().down, 0.35);
+    await run(0.6);
+    expect(shown('two')).toBe(false);
+    await circle(0.12, 1.4);
+    expect(shown('two')).toBe(true);
+  });
+
+  it('繞過一圈就把霧吹散，也不會永遠空著', async () => {
+    open(DESK, false);
+    await circle(0, 6.3);
+    $<HTMLButtonElement>('[data-fog]').click();
+    await run(4);
+    expect(shown('two')).toBe(true);
   });
 });
