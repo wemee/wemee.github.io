@@ -115,8 +115,8 @@ export function layout(w: number, h: number, tallest: number) {
   const base = h - 44;
   const wide = Math.min(col * 0.42, 34);
   // 一對骰子原本是正方形兩個並排，疊不下了就一起縮
-  // 手機上面要留位置給「7 有 6 種丟法」
-  const size = Math.min(wide, (base - (w < 600 ? 104 : 34)) / Math.max(tallest, 1));
+  // 上面要留位置給「7 有 6 種丟法」，手機的字離山更近，連那幾對骰子也要讓
+  const size = Math.min(wide, (base - (w < 600 ? 104 : 68)) / Math.max(tallest, 1));
   return {
     col,
     base,
