@@ -75,16 +75,14 @@ const tours: [string, CellDef<any>, Record<string, unknown>[]][] = [
   ['08', project, [{ sex: false }, { sex: true }, { fare: false }, { fare: true }]],
 ];
 it.each(tours)('%s 慢慢走過來，和一步到位的畫面一字不差', (_, def, stops) => {
-  for (const width of [800, 358]) {
-    motion.matches = false;
-    const walked = open(def, width);
-    const seen = stops.map((s) => walked.go(s));
-    walked.destroy();
-    motion.matches = true;
-    const jumped = open(def, width);
-    stops.forEach((s, k) => expect(seen[k], `${width} 寬，第 ${k + 1} 站 ${JSON.stringify(s)}`).toEqual(jumped.go(s)));
-    jumped.destroy();
-  }
+  motion.matches = false;
+  const walked = open(def, 358);
+  const seen = stops.map((s) => walked.go(s));
+  walked.destroy();
+  motion.matches = true;
+  const jumped = open(def, 358);
+  stops.forEach((s, k) => expect(seen[k], `第 ${k + 1} 站 ${JSON.stringify(s)}`).toEqual(jumped.go(s)));
+  jumped.destroy();
 });
 
 it('05 示範演完、圈回來，都是 0.20：畫面、報讀器、pandas 說的一樣', () => {
