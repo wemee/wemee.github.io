@@ -2,10 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { typeset } from './html';
+import { workByPath } from '@/data/works';
 import { countWords, minutesOf } from './minutes';
+import { MOVED_ARTICLES } from './moved.mjs';
 import { breakable, chunks, headingHtml, phraseHtml, phrases, splitTitle } from './title';
 import { TOPICS, topicsOf } from './topics';
-import { cn, inReadingOrder, volumeOf, volumes } from './volumes';
+import { inReadingOrder, volumeOf, volumes } from './volumes';
 
 const DIR = path.resolve(__dirname, '../../content/blog');
 const posts = readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => {
@@ -14,9 +16,12 @@ const posts = readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => {
     slug: f.replace(/\.md$/, ''),
     title: JSON.parse(/^title: (.*)$/m.exec(front!)![1]!) as string,
     tags: JSON.parse(/^tags: (.*)$/m.exec(front!)![1]!) as string[],
+    pubDate: /^pubDate: (.*)$/m.exec(front!)![1]!,
+    updatedDate: /^updatedDate: (.*)$/m.exec(front!)?.[1],
     body: body!,
   };
 });
+const has = (slug: string) => posts.some((p) => p.slug === slug);
 
 describe('標題', () => {
   it('拆開之後接回去一字不差', () => {
@@ -49,7 +54,7 @@ describe('大字的換行', () => {
     })));
 
   it('拿掉標籤就是原文，屬性不碰', () => {
-    expect(headings.length).toBeGreaterThan(250);
+    expect(headings.length).toBeGreaterThan(posts.length);
     for (const { html, slug } of headings) expect(plain(headingHtml(html)), slug).toBe(html);
     for (const { title } of posts) for (const f of [breakable, phraseHtml]) expect(plain(f(title)).replaceAll('&amp;', '&')).toBe(title);
     expect(typeset('<h2 id="參考資料與延伸閱讀">參考資料</h2>', () => undefined)).toBe('<h2 id="參考資料與延伸閱讀"><span>參考<wbr>資料</span></h2>');
@@ -85,16 +90,30 @@ describe('卷', () => {
   it('每一篇都存在，而且只屬於一卷', () => {
     const slugs = volumes.flatMap((v) => v.slugs);
     expect(new Set(slugs).size).toBe(slugs.length);
-    expect(slugs.filter((s) => !posts.some((p) => p.slug === s))).toEqual([]);
-    expect(volumeOf('astro-migration')).toBeUndefined();
+    expect(slugs.filter((s) => !has(s))).toEqual([]);
+    for (const v of volumes) {
+      expect(v.slugs.length, `${v.title} 只有一本，站不成一排`).toBeGreaterThan(1);
+      for (const slug of v.slugs) expect(volumeOf(slug)).toBe(v);
+    }
+    expect(volumeOf('不入卷的文章')).toBeUndefined();
   });
 
-  it('標題自己寫了第幾篇的，順序要對得上', () => {
+  it('標題自己寫了第幾篇的，順序要對得上；有編號的卷，號碼也要一樣', () => {
+    /** 「做一款《狼煙》(下):」是《狼煙》那個系列的第 2 篇 */
+    const marked = (title: string) => {
+      const { lead } = splitTitle(title);
+      const m = /[(（](.)[)）][：:]$|Part (\d+)/.exec(lead);
+      return m ? { series: lead.replace(m[0], ''), no: Number(m[2]) || '一二三四五六七八九十'.indexOf(m[1]!) + 1 || '上下'.indexOf(m[1]!) + 1 } : undefined;
+    };
+    expect(['跟 AI Agent 一起寫程式(四):怎麼收尾', '[AI 演進史 Part 3] 語言與代理', '狼煙（下）：打擊感', '沒有寫第幾篇'].map((s) => marked(s)?.no)).toEqual([4, 3, 2, undefined]);
     for (const v of volumes) {
+      const seen = new Map<string, number>();
       v.slugs.forEach((slug, i) => {
-        const { lead } = splitTitle(posts.find((p) => p.slug === slug)!.title);
-        const marks = [cn(i + 1), `Part ${i + 1}`, '上下'[i]!];
-        if (lead) expect(marks.some((m) => lead.includes(m)), slug).toBe(true);
+        const mark = marked(posts.find((p) => p.slug === slug)!.title);
+        if (!mark) return;
+        expect(mark.no, `${v.title}：${slug}`).toBeGreaterThan(seen.get(mark.series) ?? 0);
+        if (v.numbered) expect(mark.no, slug).toBe(i + 1);
+        seen.set(mark.series, mark.no);
       });
     }
   });
@@ -104,14 +123,38 @@ describe('翻到下一篇', () => {
   // 只看順序：檔名排序就當作日期排序，卷裡的篇章刻意打散
   const order = inReadingOrder(posts.map((p) => ({ id: p.slug })).reverse()).map((p) => p.id);
 
-  it('41 篇各出現一次', () => {
+  it('每一篇各出現一次', () => {
     expect(order).toHaveLength(posts.length);
     expect(new Set(order).size).toBe(posts.length);
   });
 
-  it('同一卷後面還有的，下一篇就是它；整理時歸在一起的卷也一樣', () => {
+  it('同一卷後面還有的，下一篇就是它；沒有編號的卷也一樣', () => {
+    expect(new Set(volumes.map((v) => v.numbered)).size, '兩種卷都要測到').toBe(2);
     for (const { slugs } of volumes) slugs.forEach((slug, i) => i && expect(order[order.indexOf(slugs[i - 1]!) + 1]).toBe(slug));
-    expect(order[order.indexOf('stairs-ai-failure') + 1]).toBe('stairs-rl-success');
+  });
+});
+
+describe('併掉的文章', () => {
+  const moved = Object.entries(MOVED_ARTICLES);
+
+  it('舊檔不在了，目的地真的在，一次就到', () => {
+    for (const [slug, to] of moved) {
+      expect(has(slug), slug).toBe(false);
+      const article = /^\/blog\/([^/]+)\/$/.exec(to)?.[1];
+      expect(article ? has(article) : !!workByPath(to), `${slug} → ${to}`).toBe(true);
+    }
+  });
+
+  it('文章裡沒有人還連著舊網址', () => {
+    const links = posts.flatMap((p) => [...p.body.matchAll(/\/blog\/([\w-]+)/g)].map(([, slug]) => `${p.slug} → ${slug}`));
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((l) => l.split(' → ')[1]! in MOVED_ARTICLES)).toEqual([]);
+  });
+});
+
+describe('改寫的日期', () => {
+  it('不會比發表的日期早', () => {
+    for (const p of posts) if (p.updatedDate) expect(p.updatedDate >= p.pubDate, p.slug).toBe(true);
   });
 });
 

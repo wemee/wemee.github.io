@@ -1,245 +1,755 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
+/**
+ * 易辛模型：一台目鏡特別大的顯微鏡，手指是熱的。
+ * 物理在 ising.ts，目鏡裡的畫面在 ising-lens.ts，這裡是機殼的排法、玩法與聲音。
+ */
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import '@/styles/physics.css';
+import PhysicsLayout from '@/layouts/PhysicsLayout.astro';
+import Bet from '@/components/physics/Bet.astro';
+import Instrument from '@/components/physics/Instrument.astro';
+import Knob from '@/components/physics/Knob.astro';
+import PushButton from '@/components/physics/PushButton.astro';
+import Scope from '@/components/physics/Scope.astro';
+import Toggle from '@/components/physics/Toggle.astro';
+import { HEATING, T_CRITICAL } from '@/lib/physics/lessons/ising';
 
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const tex = (s: string, display = false) => katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+
+// 溫度計貼在螢幕下面，兩邊的左右位置對得起來
+const along = (t: number) => ((t - HEATING.from) / (HEATING.to - HEATING.from)) * 100;
+const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
 ---
-<MathLessonLayout
-  section="physics"
-  slug="ising"
-  currentPage="physics"
-  seoTitle="二維 Ising 模型與相變 · 用 MCMC 看見質變的那一刻"
-  seoDescription="96×96 的自旋格子，Metropolis 取樣。拉溫度滑桿越過 T_c ≈ 2.269，畫面從雜訊突然結晶成大塊磁區 — 相變是滑桿一格之差，看得見的質變。"
+<PhysicsLayout
+  workId="physics-ising"
+  title="二維 Ising 模型與相變 · 用 MCMC 看見質變的那一刻"
+  description="128×128 的自旋格子，Metropolis 取樣。手指按下去是熱的，放開它自己癒合；慢慢加熱越過 T_c ≈ 2.269，站同一邊的整片在一小段溫度裡垮成雜訊。"
+  odd="沒人喊口令，整片卻倒向同一邊。"
+  same={[
+    { id: 'probstat-markov', why: '每一格要不要翻，只看現在的隔壁，不管以前。一直翻下去，就會走到該有的樣子。' },
+    { id: 'probstat-entropy', why: '冷的時候聽能量的，熱的時候聽亂度的。中間有一個溫度，兩邊剛好打平。' },
+  ]}
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">
-    每一格只想跟鄰居一樣，溫度只想把一切打亂。這兩件事拉鋸的結果，不是「慢慢變」— 是在某個溫度<strong class="text-base-200">突然</strong>換了一種樣子。
-  </p>
+  <Instrument class="scope" style="--case:#56685a">
+    <div class="layout">
+      <svg class="defs" aria-hidden="true">
+        <symbol id="is-needle" viewBox="-13 -13 26 26">
+          <circle r="12" fill="currentColor" stroke="#26261f" stroke-width="2" />
+          <path d="M-3.4 0L0 -9.6L3.4 0Z" fill="#d42b1a" /><path d="M-3.4 0L0 9.6L3.4 0Z" fill="#f7f2e4" />
+          <path d="M0 -9.6L3.4 0L0 9.6L-3.4 0Z" fill="none" stroke="#211a18" stroke-width="1.1" />
+        </symbol>
+      </svg>
+      <div class="eye"><div class="lens">
+        <svg class="knurl" viewBox="-300 -300 600 600" aria-hidden="true">
+          <circle cx="4" cy="9" r="297" fill="rgb(0 0 0 / .28)" />
+          <circle r="297" fill="#35342b" />
+          {Array.from({ length: 120 }, (_, i) => <path d="M0 -296V-279" transform={`rotate(${i * 3})`} stroke="#0e0d0a" stroke-width="7" />)}
+          <circle r="279" fill="#24231c" />
+          <path d="M-262 -80A274 274 0 0 1 30 -272.4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="6" stroke-linecap="round" />
+          <circle r="267" fill="#0a0806" />
+        </svg>
+        <div class="slide near" id="is-slide" tabindex="0" role="application" aria-label="目鏡：每一點是一根小磁針，奶油色朝上、紫色朝下。按住就是加熱。用方向鍵移動、空白鍵加熱"></div>
+        <p class="tip" id="is-tip"><span class="ph-tape black">一根一根小磁針，只看隔壁</span></p>
+      </div></div>
+      <p class="what ph-engraved"><svg class="needle" aria-hidden="true"><use href="#is-needle" /></svg><svg class="needle plum" aria-hidden="true"><use href="#is-needle" /></svg><span>每一點是一根小磁針，只看隔壁四根</span></p>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2">
-      <canvas id="ising-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 58vh; min-height: 380px;"></canvas>
-      <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <span class="phy-chip"><span class="dot" style="background: rgb(203,75,22)"></span>自旋向上 s = +1</span>
-        <span class="phy-chip"><span class="dot" style="background: rgb(22,82,120)"></span>自旋向下 s = −1</span>
-        <span class="phy-chip">週期性邊界（上接下、左接右）</span>
-      </div>
-    </div>
-
-    <div class="space-y-4">
-      <div class="phy-panel">
-        <div class="head">🌡️ 溫度</div>
-        <div class="body space-y-3">
-          <div>
-            <div class="phy-label"><span>T（以 J/k_B 為單位）</span><span class="val" id="is-temp">2.60</span></div>
-            <input id="is-temp-slider" type="range" min="0.5" max="4" step="0.005" value="2.6" class="phy-slider" />
-            <p class="text-xs text-base-500 mt-1">臨界溫度 T_c ≈ 2.269（Onsager 精確解）</p>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="is-tc" class="phy-btn" type="button">跳到 T_c</button>
-            <button id="is-toggle" class="phy-btn primary" type="button">⏸ 暫停</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="phy-panel">
-        <div class="head">📊 即時量測</div>
-        <div class="body grid grid-cols-2 gap-2">
-          <div class="phy-tile"><span class="label">磁化 |M|</span><span class="value accent-orange" id="is-mag">—</span></div>
-          <div class="phy-tile"><span class="label">能量 E/N</span><span class="value accent-cyan" id="is-energy">—</span></div>
-          <div class="phy-tile"><span class="label">接受率</span><span class="value accent-yellow" id="is-accept">—</span></div>
-          <div class="phy-tile"><span class="label">已掃描</span><span class="value" id="is-sweeps">—</span></div>
-        </div>
-      </div>
-
-      <div class="phy-panel">
-        <div class="head">🧪 實驗</div>
-        <div class="body space-y-2">
-          <button id="is-auto" class="phy-btn primary w-full" type="button">▶ 自動掃描溫度（建立曲線）</button>
-          <p class="text-xs text-base-500 leading-relaxed">
-            從 T = 3.6 一路降到 1.2，每個溫度<strong class="text-base-300">先跑 60 次掃描讓它平衡</strong>，
-            再取 80 次的平均。沒平衡就讀數，是做出一張會騙人的相變圖最快的方法。
-          </p>
-          <div id="is-sweep-status" class="text-xs text-accent-cyan font-mono hidden">—</div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button id="is-record" class="phy-btn" type="button">📍 記錄此點</button>
-            <button id="is-clear" class="phy-btn" type="button">🗑️ 清除曲線</button>
+      <div class="side">
+        <div class="graph">
+          <div class="zoom"><Toggle id="is-zoom" label="物鏡" on="高倍" off="低倍" size={50} checked /></div>
+          <Scope id="is-crt" label="溫度與站同一邊的比例" ratio="auto" class="crt" />
+          <div class="thermo" aria-hidden="true">
+            <i class="bulb"></i>
+            <div class="tube"><i id="is-mercury"></i></div>
+            <div class="ticks">
+              {ticks.map((t) => <i class:list={{ half: Math.round(t * 10) % 5 === 0 }} style={`left:${along(t)}%`}>{Math.round(t * 10) % 5 === 0 && <span class="ph-num">{t.toFixed(1)}</span>}</i>)}
+              <b class="critical" id="is-critical" style={`left:${along(T_CRITICAL)}%`} hidden><span class="ph-num">2.27</span></b>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="phy-panel">
-        <div class="head">♻️ 初始狀態</div>
-        <div class="body grid grid-cols-2 gap-2">
-          <button id="is-random" class="phy-btn" type="button">🎲 隨機（T = ∞）</button>
-          <button id="is-align" class="phy-btn" type="button">⬆️ 全部向上（T = 0）</button>
-        </div>
-      </div>
+        <Bet id="is-bet" class="heat" ask="慢慢加熱，還剩幾成站同一邊？" how="左邊冷、右邊熱。在螢幕上畫一條線。" go="加熱">
+          <Knob id="is-temp" label="溫度" min={1} max={3.5} step={0.01} value={1.5} marks={[1, 1.5, 2, 2.5, 3, 3.5]} size={80} color="red" />
+        </Bet>
 
-      <div>
-        <div class="phy-label"><span>每幀掃描次數</span><span class="val" id="is-spf">4</span></div>
-        <input id="is-spf-slider" type="range" min="1" max="20" step="1" value="4" class="phy-slider" />
+        <section class="race" aria-labelledby="is-race">
+          <h2 class="ph-engraved" id="is-race">急冷，哪一色會贏？</h2>
+          <div class="sides" role="radiogroup" aria-labelledby="is-race">
+            <button type="button" role="radio" aria-checked="false" data-side="1"><svg class="needle" aria-hidden="true"><use href="#is-needle" /></svg>押奶油</button>
+            <button type="button" role="radio" aria-checked="false" data-side="-1"><svg class="needle plum" aria-hidden="true"><use href="#is-needle" /></svg>押紫色</button>
+          </div>
+          <PushButton id="is-quench">急冷</PushButton>
+          <ol class="tally" id="is-tally" aria-label="前幾次誰贏"></ol>
+          <p class="said" id="is-said" aria-live="polite"></p>
+        </section>
       </div>
     </div>
-  </div>
+  </Instrument>
 
-  <div class="mt-6">
-    <canvas id="ising-chart" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 280px;"></canvas>
-    <p class="text-xs text-base-500 mt-2 text-center">
-      ⟨|M|⟩ 對 T — 高溫端貼著 0，低溫端衝向 1，中間那個轉折就是相變。黃色虛線是 Onsager 算出來的精確 T_c，不是我們畫上去湊的。
-    </p>
-  </div>
-
-  <!-- ─────────── Teaching ─────────── -->
-  <section class="mt-12 max-w-3xl mx-auto prose-content">
-    <h2 class="text-2xl font-bold text-base-50 mb-4">📖 一條規則，兩種世界</h2>
-
-    <div class="space-y-4 text-base-300 leading-relaxed">
-      <p>整個模型只有一條能量規則：<strong class="text-base-50">相鄰的自旋同向就比較低能量</strong>。</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`E = -J \\sum_{\\langle i,j\\rangle} s_i s_j, \\qquad s_i = \\pm 1`, true)} />
-      <p>
-        <span set:html={tex('\\langle i,j\\rangle')} /> 表示只加最近鄰的那四對。沒有磁場、沒有長程作用力、沒有別的參數 —
-        整個系統就這麼多。而它有相變。
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🚶 這裡跑的就是 MCMC</h3>
-      <p>
-        我們沒有辦法直接從波茲曼分布 <span set:html={tex('P(s) \\propto e^{-E(s)/T}')} /> 抽樣 —
-        2<sup>9216</sup> 種組態，配分函數算不出來。所以用
-        <a href="/math/probstat/markov" class="text-accent-cyan hover:underline">馬可夫鏈與 MCMC</a> 那頁的老方法：
-      </p>
-      <ol class="list-decimal list-inside space-y-1 ml-2">
-        <li>隨機挑一格，提議把它翻面</li>
-        <li>算出這一翻會讓能量變多少：<span set:html={tex('\\Delta E = 2 J s_i \\textstyle\\sum_{\\text{鄰居}} s_j')} /></li>
-        <li>如果 <span set:html={tex('\\Delta E \\le 0')} />，接受；否則以機率 <span set:html={tex('e^{-\\Delta E / T}')} /> 接受</li>
-      </ol>
-      <p>
-        一模一樣的 Metropolis 準則。差別只在那頁的目標分布是二維的高斯，這頁的目標分布活在 9216 維上。
-        <strong class="text-accent-cyan">演算法沒變，問題的規模變了</strong> — 而它照樣能跑。
-      </p>
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        小技巧：<span set:html={tex('\\Delta E')} /> 只可能是 −8J、−4J、0、4J、8J 五個值，所以
-        <span set:html={tex('e^{-\\Delta E/T}')} /> 可以查表，不用每次呼叫 <code>exp()</code>。一次掃描 9216 格，這個差別很有感。
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🔥 為什麼會有一個臨界溫度</h3>
-      <p>系統在最小化的不是能量，是<strong class="text-accent-yellow">自由能</strong>：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`F = E - T S`, true)} />
-      <p>
-        兩項在搶方向盤。<span set:html={tex('E')} /> 想要整齊（大家同向），
-        <span set:html={tex('S')} /> — 就是<a href="/math/probstat/entropy" class="text-accent-cyan hover:underline">熵那一頁</a>的熵 —
-        想要亂（組態數越多越好）。前面的係數 <span set:html={tex('T')} /> 決定誰說話比較大聲：
-      </p>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">高溫</strong>：熵項壓倒能量項 → 亂序相，⟨|M|⟩ ≈ 0，畫面像雜訊</li>
-        <li><strong class="text-base-50">低溫</strong>：能量項勝出 → 有序相，⟨|M|⟩ → 1，整片同色</li>
-        <li><strong class="text-accent-yellow">T_c</strong>：兩邊剛好打平。此時關聯長度發散，你會看到<strong class="text-base-50">所有尺度的磁區同時存在</strong> — 大塊裡有小塊，小塊裡還有更小塊</li>
-      </ul>
-      <p>
-        Onsager 在 1944 年解出了這個模型的精確解，臨界溫度是
-        <span set:html={tex('T_c = 2/\\ln(1+\\sqrt2) \\approx 2.269')} />。
-        你剛才那條用亂數跑出來的曲線，轉折就落在那條黃線上。
-      </p>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-      <ol class="list-decimal list-inside space-y-2 ml-2">
-        <li><strong class="text-accent-blue">從 T = 3.5 開始慢慢往下拉</strong>。3.0、2.8、2.5 都還是雜訊 — 然後在 2.3 附近，大塊的色斑<strong class="text-base-50">突然</strong>長出來。這就是相變，不是漸變。</li>
-        <li><strong class="text-accent-blue">停在 T_c</strong>（按「跳到 T_c」）盯個 20 秒。你會看到各種大小的磁區在翻騰，沒有一個特徵尺度 — 這叫尺度不變性，也是碎形跟臨界現象的交會處。</li>
-        <li><strong class="text-accent-blue">按「全部向上」再把 T 設在 1.5</strong>。系統幾乎不動，因為它已經在低能量狀態了。接受率會掉到很低 — MCMC 在低溫下走得很慢，這是真實的困難，不是 bug。</li>
-        <li><strong class="text-accent-blue">按「隨機」再設 T = 1.5</strong>。這次你會看到<strong class="text-base-50">磁區粗化</strong>：兩三塊大區域互相吞併，可能卡在條紋狀好一陣子。同樣的溫度、不同的起點，路徑完全不同。</li>
-        <li><strong class="text-accent-blue">跑一次「自動掃描溫度」</strong>，看那條 S 形曲線怎麼長出來，轉折點跟黃線對得多準。</li>
-        <li><strong class="text-accent-blue">看接受率</strong>：高溫接近 0.5（幾乎什麼都接受），低溫掉到個位數 %。這個數字是 MCMC 效率的體溫計。</li>
-      </ol>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🧭 誠實的但書</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">有限尺寸</strong>：96×96 不是無限大，所以曲線在 T_c 附近是圓滑的轉折而不是尖角。真正的相變只在熱力學極限下才有數學上的奇異點。</li>
-        <li><strong class="text-base-50">臨界慢化</strong>：越靠近 T_c，單格翻轉的 MCMC 收斂越慢（關聯時間發散）。所以 T_c 附近那幾個點的誤差最大 — 這是演算法的已知弱點，正經的做法會改用 Wolff 或 Swendsen–Wang 的整塊翻轉。</li>
-        <li><strong class="text-base-50">|M| 而不是 M</strong>：低溫時系統會隨機選一個方向倒過去，全上或全下機率各半。取絕對值才不會在平均時互相抵消掉。</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 這個模型的射程</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">鐵磁性</strong> — 居禮溫度以上磁鐵失去磁性，就是這條曲線</li>
-        <li><strong class="text-base-50">神經網路</strong> — Hopfield network 與 Boltzmann machine 直接搬用這個能量函式</li>
-        <li><strong class="text-base-50">影像處理</strong> — 馬可夫隨機場去雜訊，「鄰居應該相似」是同一條先驗</li>
-        <li><strong class="text-base-50">社會與流行病模型</strong> — 意見同化、傳染臨界值，數學骨架一樣</li>
-        <li><strong class="text-base-50">普適性</strong> — 完全不同的系統（磁鐵、液氣共存、合金），在臨界點附近的指數卻一模一樣。這是統計物理最漂亮的結果之一</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-      <p>
-        Chapter 1 到此結束：一頁精確解、一頁靠取樣。下一章換一個角度切入 —
-        量子力學那些「反直覺」的部分，有一大半其實只是<strong class="text-base-50">波本來就有的性質</strong>，
-        而且你在傅立葉那兩頁已經看過了。
-      </p>
+  <Fragment slot="formula">
+    <div class="pair">
+      <div set:html={tex('P(\\text{翻}) = \\min\\!\\big(1,\\; e^{-\\Delta E / T}\\big)', true)} />
+      <div set:html={tex('T_c = \\frac{2}{\\ln(1+\\sqrt2)} \\approx 2.269', true)} />
     </div>
-  </section>
+    <p>規則只有一條。每根磁針只看上下左右四根：翻過去比較合群就翻；比較不合群（要多花 ΔE 的能量）就擲骰子，越熱越敢翻。沒有誰在指揮，也沒有誰看得到整片。</p>
+    <p>格子無限大的時候，T<sub>c</sub> 是一個精確的數字，昂薩格在 1944 年算出來。磁鐵燒紅了吸不住東西，是同一種事。</p>
+    <p class="fine-print">目鏡裡是 128×128 根磁針，頭尾相接。格子不是無限大，所以懸崖的邊緣是圓的。冷下來是連續的，只是非常陡，不是跳一下。時間沒有對應到真的秒數。機器自己演的那幾場挑過，才不用等；你自己急冷，大約每三場會僵住一場。</p>
+    <p class="fine-print">僵住的時候，用燙的只能碰運氣：熱不挑邊，燙過的地方還是一半一半。磁鐵才挑邊，所以那時候手指會換成磁鐵。</p>
+  </Fragment>
+</PhysicsLayout>
 
-  <script>
-    import { IsingScene, type IsingStats, T_CRITICAL } from '@/lib/physics/IsingScene';
+<style>
+  .scope { margin-top: 24px; }
+  .layout { position: relative; display: grid; grid-template-columns: minmax(0, 562px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 clamp(26px, 3.2vw, 42px); }
+  .defs { position: absolute; width: 0; height: 0; }
+  .needle { flex: none; width: 24px; height: 24px; color: #f7d8c8; }
+  .needle.plum { color: #7d2354; transform: rotate(180deg); }
+  .scope > :global(.panel) { padding: 20px 32px 16px 18px; }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const tempEl = document.getElementById('is-temp')!;
-      const magEl = document.getElementById('is-mag')!;
-      const energyEl = document.getElementById('is-energy')!;
-      const acceptEl = document.getElementById('is-accept')!;
-      const sweepsEl = document.getElementById('is-sweeps')!;
-      const spfEl = document.getElementById('is-spf')!;
-      const statusEl = document.getElementById('is-sweep-status')!;
-      const tempSlider = document.getElementById('is-temp-slider') as HTMLInputElement;
-      const spfSlider = document.getElementById('is-spf-slider') as HTMLInputElement;
-      const toggleBtn = document.getElementById('is-toggle') as HTMLButtonElement;
-      const autoBtn = document.getElementById('is-auto') as HTMLButtonElement;
-      const tcBtn = document.getElementById('is-tc') as HTMLButtonElement;
-      const recordBtn = document.getElementById('is-record') as HTMLButtonElement;
-      const clearBtn = document.getElementById('is-clear') as HTMLButtonElement;
-      const randomBtn = document.getElementById('is-random') as HTMLButtonElement;
-      const alignBtn = document.getElementById('is-align') as HTMLButtonElement;
+  /* 目鏡比機殼大，上面凸出來一截 */
+  .eye { align-self: start; margin-top: -62px; }
+  .lens { position: relative; aspect-ratio: 1; }
+  .what { grid-area: 2 / 1; align-self: start; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 22px; font-size: 16px; }
+  .what .plum { margin-right: 4px; }
+  .knurl { display: block; width: 100%; overflow: visible; }
+  .slide {
+    position: absolute;
+    inset: 5.8%;
+    border-radius: 50%;
+    cursor: crosshair;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .slide:focus-visible { outline: 4px solid var(--ph-guess); outline-offset: -2px; }
+  .slide.near { cursor: pointer; }
+  .tip { position: absolute; left: 50%; bottom: 8.5%; transform: translateX(-50%) rotate(-1.4deg); font-size: 19px; white-space: nowrap; pointer-events: none; transition: opacity 0.4s; }
+  .tip[data-gone] { opacity: 0; }
+  .tip span { display: inline-block; }
+  .tip :global(.fresh) { animation: stick 0.22s cubic-bezier(0.3, 1.6, 0.6, 1); }
+  @keyframes stick { from { transform: scale(1.16) rotate(1.6deg); } }
+  .zoom { position: absolute; left: 0; top: 396px; }
 
-      let sweeping = false;
+  .side { grid-area: 1 / 2 / 3; display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); gap: 16px 20px; align-content: start; }
+  .graph { grid-column: 1 / -1; }
+  .crt :global(.tube) { height: 164px; }
 
-      function renderStats(s: IsingStats) {
-        tempEl.textContent = s.temperature.toFixed(3);
-        tempSlider.value = String(s.temperature);
-        magEl.textContent = Math.abs(s.magnetization).toFixed(3);
-        energyEl.textContent = s.energyPerSite.toFixed(3);
-        acceptEl.textContent = `${(s.acceptRate * 100).toFixed(1)}%`;
-        sweepsEl.textContent = s.sweeps.toLocaleString('en-US');
-        toggleBtn.textContent = s.running ? '⏸ 暫停' : '▶ 繼續';
-        toggleBtn.classList.toggle('active-yellow', !s.running);
+  /* 溫度計：玻璃管和螢幕同寬，水銀尖端就在光點正下方 */
+  .thermo { position: relative; margin: 10px clamp(10px, 1.5vw, 18px) 0; height: 46px; }
+  .bulb { position: absolute; z-index: 1; left: -22px; top: -3px; width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #ff9a86 0 12%, #d32c1a 40%, #8f1a0d); box-shadow: 0 0 0 2px #f7f3e8, 0 0 0 3px rgb(0 0 0 / 0.35); }
+  .tube { height: 19px; border-radius: 0 10px 10px 0; background: linear-gradient(#fff 0 22%, #e9e4d4 60%, #cfc8b4); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 1.5px 0 1px rgb(255 255 255 / 0.6); }
+  .tube i { display: block; width: calc(var(--t, 20) * 1%); height: 9px; transform: translateY(5px); background: linear-gradient(#ff7a62, #d32c1a 45%, #a51d0f); border-radius: 0 3px 3px 0; }
+  .ticks { position: absolute; inset: 21px 0 auto; }
+  .ticks > i { position: absolute; width: 1.5px; height: 5px; margin-left: -0.75px; background: var(--ph-ink); }
+  .ticks > .half { height: 9px; width: 2px; margin-left: -1px; }
+  .ticks span { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 700; font-style: normal; }
+  .critical { position: absolute; top: -21px; width: 2.5px; height: 32px; margin-left: -1.25px; background: var(--ph-red); }
+  .critical[hidden] { display: none; }
+  .critical span { padding: 0 5px; background: var(--ph-red); color: #fff; top: 100%; }
 
-        sweeping = s.sweepPhase !== 'idle';
-        autoBtn.textContent = sweeping ? '⏹ 停止掃描' : '▶ 自動掃描溫度（建立曲線）';
-        statusEl.classList.toggle('hidden', !sweeping);
-        if (sweeping) {
-          const phase = s.sweepPhase === 'equilibrating' ? '平衡中' : '量測中';
-          statusEl.textContent = `${phase} · 進度 ${(s.sweepProgress * 100).toFixed(0)}% · 已記錄 ${s.curvePoints} 點`;
+  .race { display: grid; gap: 11px; align-content: start; justify-items: start; padding-left: 20px; border-left: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.6); }
+  .race h2 { font-size: 16px; font-weight: 700; letter-spacing: 0.04em; }
+  .sides { display: flex; gap: 10px; }
+  .sides button { display: grid; justify-items: center; gap: 5px; min-width: 74px; padding: 9px 8px 7px; border: 0; border-radius: 5px; background: var(--ph-well); color: var(--ph-ink); font-size: 15px; font-weight: 700; box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.26), 0 1.5px 0 rgb(255 255 255 / 0.6); }
+  .sides .needle { width: 40px; height: 40px; }
+  .sides button:hover:not(:disabled) { background: var(--shell-hover); }
+  .sides [aria-checked='true'] { background: var(--ph-guess); }
+  .sides button:disabled { color: rgb(38 37 31 / 0.7); }
+  .race :global(.ph-key) { min-width: 158px; font-size: 19px; }
+  .said:empty { min-height: 0; }
+  .tally { display: flex; flex-wrap: wrap; gap: 6px; min-height: 16px; }
+  .tally :global(li) { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px #26261f; background: #f5d3c2; }
+  .tally :global(.plum) { background: #7a2151; }
+  .tally :global(.stuck) { background: linear-gradient(90deg, #f5d3c2 50%, #7a2151 50%); }
+  .said { min-height: 3.1em; font-size: 15.5px; line-height: 1.55; font-weight: 500; text-wrap: pretty; }
+  /* 怎麼下注直接寫在螢幕上，這句留給聽的人 */
+  .heat :global(.how) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .heat { position: relative; }
+  .heat :global(.stake) { flex-wrap: nowrap; gap: 10px; }
+  .side .heat :global(.go) { min-width: 74px; padding-inline: 13px; font-size: 20px; letter-spacing: 0.04em; white-space: nowrap; }
+  /* 判語蓋在問題上面，螢幕不高的時候才不用往下找 */
+  .heat[data-state='told'] :global(.ask) { display: none; }
+  .heat :global(.told) { order: -1; font-size: 15px; line-height: 1.6; padding-inline: 13px; }
+  .heat[data-state='told'] :global(.told) { padding-block: 11px 9px; margin-bottom: 4px; }
+  .side :global(.heat) { gap: 6px; }
+  .side :global(.heat .ask) { font-size: 19px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 10px 48px; align-items: center; justify-content: center; }
+  .fine-print { color: var(--ph-ink-soft); font-size: 15px; }
+
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: minmax(0, 1.4fr) minmax(290px, 1fr); }
+    .zoom { top: auto; bottom: 14px; }
+    .side { grid-template-columns: minmax(0, 1fr); }
+    .race { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 20px 0 0; border-left: 0; border-top: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); }
+    .race > :not(.sides, :global(.ph-key)) { grid-column: 1 / -1; }
+    .race :global(.ph-key) { min-width: 0; width: 100%; max-width: 260px; min-height: 64px; }
+  }
+  @media (max-width: 860px) {
+    .scope { margin-top: 0; }
+    .scope > :global(.panel) { padding: 0 0 22px; }
+    /* 目鏡黏在上緣，下面的東西從它底下捲過去：不管手在按哪一顆，都看得到裡面在發生什麼。
+       grid 的格子剛好和目鏡一樣高，黏不住，所以改直排 */
+    .layout { display: flex; flex-direction: column; gap: 14px; }
+    .eye {
+      z-index: 3;
+      align-self: stretch;
+      margin: 0;
+      padding: 12px 10px 9px;
+      border-radius: 4px 4px 0 0;
+      background: var(--ph-grain), var(--ph-putty);
+      box-shadow: 0 2px 0 rgb(0 0 0 / 0.3), 0 3.5px 0 rgb(255 255 255 / 0.5);
+    }
+    .lens { width: min(100%, 520px); margin: 0 auto; }
+    .what { align-self: center; margin: 0; gap: 6px; font-size: min(14px, 3.7vw); letter-spacing: 0; }
+    .tip { font-size: 16px; bottom: 7%; }
+    .side { gap: 18px; padding-inline: 14px; }
+    /* 押哪一色緊跟在目鏡下面，拇指按得到、眼睛也還看得到 */
+    .race { order: -1; border-top: 0; padding: 4px 0 0; box-shadow: none; }
+    .graph { position: relative; padding: 18px 0 0 62px; border-top: 2px solid rgb(0 0 0 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6); }
+    .zoom { left: 0; bottom: auto; top: 28px; }
+    /* 螢幕窄，2.27 會壓到 2.0 和 2.5，往下掛一行 */
+    .critical { height: 52px; }
+    .thermo:has(.critical:not([hidden])) { height: 64px; }
+    .crt :global(.tube) { height: 158px; }
+    .heat { justify-items: stretch; }
+  }
+  @media (max-width: 860px) and (min-height: 560px) {
+    .eye { position: sticky; top: 0; }
+    .lens { width: min(100%, 520px, 38svh); }
+  }
+  @media (max-width: 860px) and (max-height: 559px) {
+    .lens { width: min(100%, 84svh); }
+  }
+</style>
+
+<script>
+  import { bet, button, knob, scope, toggle, type Beam } from '@/lib/physics/bench';
+  import { clamp, lerp, reducedMotion } from '@/lib/kit/juice';
+  import { createLoop } from '@/lib/kit/loop';
+  import { debug } from '@/lib/kit/debug';
+  import { sound, type Voice } from '@/lib/kit/sound';
+  import { Heating, HEATING, Ising, magnetReach, Quench, readGuess, SHOWS, SIDE, type Guess } from '@/lib/physics/lessons/ising';
+  import { Lens } from '@/lib/physics/lessons/ising-lens';
+
+  const $ = <T extends Element = HTMLElement>(q: string) => document.querySelector<T>(q)!;
+  const slide = $('#is-slide');
+  const lens = new Lens(slide);
+  const still = reducedMotion();
+
+  /** 每秒掃描幾次。平常慢一點，手指燙出來的洞才看得到它一圈一圈收起來；高倍要慢到看得清楚每一根怎麼翻 */
+  const PACE = { far: 90, race: 300, end: 640, show: 400, near: 2.4 };
+  /** 直徑看得到幾格 */
+  const CELLS = { far: 124, near: () => (slide.clientWidth > 420 ? 11 : 8) };
+  const COLD = 1.5;
+
+  const model = new Ising(SHOWS[0], 'random');
+  model.t = COLD;
+
+  /** 每一格慢慢跟上，畫面才不會每秒閃幾十次，高倍時磁針也才會真的轉過去 */
+  const soft = Float32Array.from(model.spins);
+  const field = new Uint8Array(SIDE * SIDE);
+  const center = { x: SIDE / 2 + 0.5, y: SIDE / 2 + 0.5 };
+  let near = true;
+  let cells: number = CELLS.near();
+  let time = 0;
+  let owed = 0;
+
+  /** 貼在目鏡上的那條標籤帶。給 null 就撕掉 */
+  const tip = $('#is-tip');
+  let peel = Infinity;
+  const tell = (text: string | null, seconds = Infinity) => {
+    peel = seconds;
+    tip.toggleAttribute('data-gone', text === null);
+    const tape = tip.firstElementChild!;
+    if (text === null || tape.textContent === text) return;
+    tape.textContent = text;
+    tape.classList.remove('fresh');
+    void tip.offsetWidth;
+    tape.classList.add('fresh');
+  };
+
+  /** 手機上目鏡黏在上緣。把 el 捲到目鏡下面看得完整的地方，本來就看得到就不動。桌機一個畫面就裝得下 */
+  const eye = $('.eye');
+  function reveal(el: Element) {
+    if (getComputedStyle(eye).position !== 'sticky') return;
+    const lid = eye.offsetHeight + 6;
+    const { top, bottom } = el.getBoundingClientRect();
+    const below = bottom + 10 - innerHeight;
+    // 還沒黏住之前目鏡會跟著往上走，所以先看下緣，再看捲完之後上緣有沒有被蓋住
+    const by = below > 0 ? Math.min(below, top - lid) : Math.min(0, top - lid);
+    if (Math.abs(by) > 1) scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+  }
+
+  /* ---------------- 手指 ---------------- */
+
+  /** side 是 0 就是熱的；兩派僵住的時候換成磁鐵，1、-1 是要底下站哪一邊 */
+  const heat = { x: 64, y: 64, r: 13, glow: 0, side: 0 };
+  let pressing = false;
+  let hover = false;
+  let attract = true;
+  let sizzle: Voice | null = null;
+  let since = 0;
+  let last = -1;
+  /** 放開多久了 */
+  let calm = 9;
+
+  /** 按著不動，會往外散：越久越大塊 */
+  const fingertip = () => (slide.clientWidth > 420 ? 14 : 18);
+  const spread = { x: 0, y: 0, held: 0 };
+  /** 手指底下那一小塊大多站哪一邊 */
+  const under = ({ x, y }: { x: number; y: number }) => {
+    let sum = 0;
+    for (let v = -4; v <= 4; v++) for (let u = -4; u <= 4; u++) sum += model.spins[((Math.floor(y) + v) & (SIDE - 1)) * SIDE + ((Math.floor(x) + u) & (SIDE - 1))];
+    return sum >= 0 ? 1 : -1;
+  };
+  const press = (cell: { x: number; y: number }) => {
+    // 正在量的時候手指不能進去攪，曲線才是真的
+    if (heating) return tell('正在量，手先拿開', 1.8);
+    heat.r = fingertip();
+    Object.assign(heat, cell);
+    Object.assign(spread, cell, { held: 0 });
+    if (near) return void flip(cell);
+    pressing = true;
+    heat.side = race?.locked ? -under(cell) : 0;
+    if (heat.side) race!.helped = true;
+    if (attract) return;
+    sizzle ??= heat.side
+      ? sound.tone({ type: 'sawtooth', freq: 58, to: 116, glide: 2, hold: Infinity, attack: 0.08, gain: 0.09, filter: { freq: 340, q: 5 } })
+      : sound.noise({ hold: Infinity, attack: 0.06, gain: 0.11, filter: { type: 'bandpass', freq: 3600, q: 0.8 } });
+  };
+  const grow = (dt: number) => {
+    if (Math.hypot(heat.x - spread.x, heat.y - spread.y) > 7) Object.assign(spread, { x: heat.x, y: heat.y, held: 0 });
+    spread.held += dt;
+    const goal = heat.side ? magnetReach(spread.held, fingertip()) : Math.min(38, fingertip() + Math.max(0, spread.held - 0.6) * 14);
+    heat.r = lerp(heat.r, goal, 1 - Math.exp(-dt * 7));
+  };
+  const lift = () => {
+    pressing = false;
+    last = -1;
+    sizzle?.stop(0.25);
+    sizzle = null;
+  };
+  /** 高倍時手指不熱，是把那一根硬轉過去 */
+  const flip = ({ x, y }: { x: number; y: number }) => {
+    const cx = Math.floor(x) & (SIDE - 1);
+    const cy = Math.floor(y) & (SIDE - 1);
+    if (last === cy * SIDE + cx) return;
+    last = cy * SIDE + cx;
+    model.flip(cx, cy);
+    sound.click({ id: 'needle', gap: 20, freq: 1500, gain: 0.16 });
+  };
+
+  slide.addEventListener('pointerdown', (event) => {
+    if (event.button) return;
+    takeOver();
+    const cell = lens.cellAt(event, cells, center);
+    if (!cell) return;
+    if (!race?.locked) tell(null);
+    since = performance.now();
+    try {
+      slide.setPointerCapture(event.pointerId);
+    } catch {
+      // 指標已經放開，沒抓住也沒關係
+    }
+    press(cell);
+  });
+  slide.addEventListener('pointermove', (event) => {
+    hover = event.pointerType === 'mouse';
+    const cell = lens.cellAt(event, cells, center);
+    if (!cell) return void (hover = false);
+    if (last >= 0 && near) return flip(cell);
+    if (!attract) Object.assign(heat, cell);
+  });
+  slide.addEventListener('pointerleave', () => (hover = false));
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) slide.addEventListener(type, () => attract || lift());
+  // 目鏡佔滿手機的寬度。快速往上滑是要捲頁，按住一下再拖才是加熱，兩種都要能用
+  slide.addEventListener('touchmove', (event) => {
+    if ((pressing || last >= 0) && performance.now() - since > 130 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  slide.addEventListener('contextmenu', (event) => event.preventDefault());
+  slide.addEventListener('keydown', (event) => {
+    const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (!by && event.key !== ' ') return;
+    event.preventDefault();
+    takeOver();
+    hover = true;
+    if (by) {
+      const step = near ? 1 : 5;
+      const reach = cells * 0.46;
+      heat.x = clamp((near ? Math.floor(heat.x) + 0.5 : heat.x) + by[0] * step, center.x - reach, center.x + reach);
+      heat.y = clamp((near ? Math.floor(heat.y) + 0.5 : heat.y) + by[1] * step, center.y - reach, center.y + reach);
+    } else if (!event.repeat) press({ x: heat.x, y: heat.y });
+  });
+  slide.addEventListener('keyup', (event) => event.key === ' ' && lift());
+  slide.addEventListener('blur', () => { lift(); hover = false; });
+
+  /* ---------------- 沒人碰的時候，自己演 ---------------- */
+
+  /**
+   * 貼著看是一根一根磁針 → 拉遠，整片在幾秒內倒向同一邊 → 看不見的手指燙一個洞，它自己補回來 →
+   * 燒掉重來，下一場換另一色贏。
+   */
+  let act: 'near' | 'fall' | 'touch' | 'burn' = 'near';
+  let clock = 0;
+  let round = 0;
+  const spots = [[52, 80], [84, 50], [46, 48], [78, 84]];
+  const cue = (next: typeof act) => {
+    act = next;
+    clock = 0;
+  };
+  function ghost(dt: number) {
+    if (!attract) return;
+    clock += dt;
+    if (act === 'near') {
+      if (clock < 2.2) return;
+      look(false);
+      tell('這裡總共有一萬六千根');
+      cue('fall');
+    } else if (act === 'fall') {
+      if (model.majority < 0.972 && clock < 9) return;
+      tell('手指是熱的，按按看');
+      cue('touch');
+    } else if (act === 'touch') {
+      const beat = clock % 3.6;
+      if (beat > 0.8 && beat < 2) {
+        const [x, y] = spots[(round * 2 + Math.floor(clock / 3.6)) % spots.length];
+        if (!pressing) press({ x, y });
+        heat.x = x + Math.sin(clock * 2.2) * 4;
+        heat.y = y + Math.cos(clock * 1.7) * 3;
+      } else if (pressing) lift();
+      if (clock < 7.4) return;
+      show(HEATING.to);
+      cue('burn');
+    } else if (clock > 0.8) {
+      // 燒到最亂的時候每一根本來就像丟銅板，這時換成挑過的那一場，看不出接縫
+      model.reset('random', SHOWS[++round % SHOWS.length]);
+      show(COLD);
+      cue('fall');
+    }
+  }
+  /** 訪客的手碰到了，機器就不再自己演。cool 是 false：他正在轉溫度，不要跟他搶 */
+  function takeOver(cool = true) {
+    if (!attract) return;
+    attract = false;
+    lift();
+    if (near) look(false);
+    cells = CELLS.far;
+    if (act === 'burn' && cool) show(COLD);
+    tell(null);
+  }
+  /** 這一刻每秒掃描幾次 */
+  const pace = () => {
+    // 剛開場的磁針還很亂，快一點才看得到它們兩秒內跟隔壁站好
+    if (near) return attract ? 5 : PACE.near;
+    // 三秒內沒僵住的，幾乎都會自己收完：剩下的越收越快，不讓人乾等
+    if (race) return race.locked ? PACE.race : race.stuck ? PACE.end : lerp(PACE.race, PACE.end, clamp((race.sweeps - 900) / 900, 0, 1));
+    // 拉遠的時候先慢，看得到從雜訊開始長
+    if (attract && act === 'fall') return lerp(20, PACE.show, clamp(clock / 1.8, 0, 1));
+    return lerp(PACE.far, PACE.race, clamp((calm - 1.6) / 2, 0, 1));
+  };
+
+  /* ---------------- 溫度 ---------------- */
+
+  const mercury = $('#is-mercury');
+  const temp = knob('is-temp', (t) => {
+    takeOver(false);
+    endRace();
+    setTemp(t);
+  });
+  function setTemp(t: number) {
+    model.t = t;
+    mercury.style.setProperty('--t', String(((t - HEATING.from) / (HEATING.to - HEATING.from)) * 100));
+  }
+  function show(t: number) {
+    temp.value = t;
+    setTemp(t);
+  }
+  show(COLD);
+
+  const zoom = toggle('is-zoom', (on) => {
+    takeOver();
+    lift();
+    look(on);
+    tell(on ? '點一根，把它翻過去' : null, 5);
+  });
+  function look(on: boolean) {
+    near = zoom.on = on;
+    slide.classList.toggle('near', on);
+    // 對準手指最後碰的地方放大
+    center.x = on ? Math.floor(heat.x) + 0.5 : SIDE / 2;
+    center.y = on ? Math.floor(heat.y) + 0.5 : SIDE / 2;
+  }
+
+  /* ---------------- 螢幕：這一刻的溫度與多數派 ---------------- */
+
+  const crt = scope('is-crt', { x: [HEATING.from, HEATING.to], y: [0.42, 1.08], grid: [10, 4], persist: 5, label: '橫的是溫度，直的是多數派佔幾成' });
+  let heating: Heating | null = null;
+  /** 量好的整條曲線，留到下一次下注 */
+  let truth: number[] | null = null;
+  let before: [number, number] | null = null;
+  const axis = Array.from({ length: HEATING.points }, (_, i) => HEATING.from + ((HEATING.to - HEATING.from) * i) / (HEATING.points - 1));
+  crt.draw((beam) => {
+    const at: [number, number] = [model.t, model.majority];
+    // 離開畫面時這裡是停的，回來的第一點和上一點可能差很遠：太遠就不連，不然會多一條斜線，像在提示答案
+    if (before && !heating && Math.abs(at[0] - before[0]) < 0.5) beam.segment(...before, ...at, { width: 1.6, alpha: 0.8 });
+    before = at;
+  });
+  crt.overlay((beam) => {
+    const curve = truth ?? heating?.curve;
+    if (curve && curve.length > 1) {
+      beam.line(curve, { width: 3 }, axis);
+      keepClear(beam, curve);
+    }
+    beam.dot(model.t, model.majority, 5);
+    beam.text('全部站同一邊', 3.5, 1, { anchor: 'right', color: '#7fd3a5' });
+    beam.text('一半一半', 1, 0.5, { color: '#7fd3a5' });
+    if (!line.values && !curve) beam.text('用手指在這裡畫你猜的線', 2.25, 0.75, { anchor: 'center', color: '#ffb52e' });
+  });
+  /** 「我猜」兩個字只會避開 beam.text 寫過的地方。沿著量出來的線寫一串空白，它就連線也一起避開 */
+  function keepClear(beam: Beam, curve: number[]) {
+    for (let i = 1; i < curve.length; i++) {
+      const steps = Math.ceil(Math.hypot(beam.px(axis[i]) - beam.px(axis[i - 1]), beam.py(curve[i]) - beam.py(curve[i - 1])) / 9);
+      for (let k = 0; k < steps; k++) beam.text(' ', lerp(axis[i - 1], axis[i], k / steps), lerp(curve[i - 1], curve[i], k / steps), { size: 10, anchor: 'center' });
+    }
+  }
+  const line = crt.sketch({ points: HEATING.points, start: 1, onChange: () => game.arm() });
+
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const at = (curve: ArrayLike<number>, t: number) => curve[Math.round(((t - HEATING.from) / (HEATING.to - HEATING.from)) * (HEATING.points - 1))];
+  /** 加熱時的嗡嗡聲，音高是還剩幾成站同一邊 */
+  let drone: Voice | null = null;
+  const pitch = () => 98 + 588 * (model.majority - 0.5);
+  const hush = (release: number) => {
+    drone?.stop(release);
+    drone = null;
+  };
+  const VERDICT: Record<Guess, string> = {
+    short: '畫到的地方都對，只是垮掉的那一段你沒畫。',
+    steady: '你猜它再熱也撐得住。前面真的撐住了，過了 2.27 度就一次垮掉。',
+    messy: '你猜它從頭亂到尾。其實冷的時候幾乎全部站同一邊，熱過頭才散。',
+    same: '你猜冷熱都一樣。其實冷的時候幾乎全部站同一邊，過了 2.27 度就一半一半。',
+    up: '剛好相反：越熱越敢不合群，只會越來越散。',
+    climbs: '你的線有一段往上爬。可是越熱越敢不合群，散了就不會再站好。',
+    slow: '你讓它慢慢散，其實它是撐到最後才垮。',
+    shallow: '你猜到它會突然垮，只是沒猜到垮得這麼徹底。',
+    low: '你猜到它會突然垮，只是冷的時候站得比你猜的還齊。',
+    early: '形狀對了，但它沒那麼早垮。',
+    late: '形狀對了，但你讓它撐太久。',
+    right: '很準，連懸崖的位置都對。',
+  };
+  const game = bet<NonNullable<typeof line.values>, number[]>('is-bet', {
+    guess: () => line.values,
+    measure() {
+      takeOver();
+      lift();
+      endRace();
+      if (near) look(false);
+      tell(null);
+      quench.disabled = true;
+      line.locked = true;
+      freeze(true);
+      crt.wipe();
+      truth = null;
+      before = null;
+      heating = new Heating(model);
+      reveal($('.graph'));
+      return new Promise((done) => (finish = () => done(truth!)));
+    },
+    verdict(guess, real) {
+      const facts = `到 2.0 度還有 ${pct(at(real, 2))} 站同一邊，再加半度只剩 ${pct(at(real, 2.5))}。`;
+      return (guess ? VERDICT[readGuess(guess, real)] : '它一路撐著。') + facts;
+    },
+    reset() {
+      endRace();
+      truth = null;
+      line.locked = false;
+      line.clear();
+      crt.wipe();
+      before = null;
+      cool();
+    },
+    onState(state) {
+      if (state !== 'told') return;
+      freeze(false);
+      quench.disabled = false;
+      $('#is-critical').hidden = false;
+      // 紙條要半秒才吐完，吐完才知道有多長
+      setTimeout(() => {
+        // 他已經捲過去看別的了，就不要把他拉回來
+        if ($('#is-bet').getBoundingClientRect().bottom > innerHeight / 4) reveal($('#is-bet [data-told]'));
+      }, 520);
+    },
+  });
+  let finish: () => void = () => {};
+  /** 量一次要掃 7450 次，用 8 秒左右演完 */
+  const HEAT_PACE = 930;
+
+  /** 下一次下注前先冷回去，全部站好 */
+  function cool() {
+    model.reset(model.magnetization < 0 ? 'down' : 'up');
+    show(HEATING.from);
+  }
+
+  /* ---------------- 急冷：押一邊 ---------------- */
+
+  const quench = button('is-quench', startRace);
+  const said = $('#is-said');
+  const tally = $('#is-tally');
+  const picks = [...document.querySelectorAll<HTMLButtonElement>('[data-side]')];
+  let pick = 0;
+  let race: (Quench & { hot: number; touched: boolean; helped: boolean }) | null = null;
+  let won = 0;
+  let betted = 0;
+  const choose = (side: number) => {
+    pick = side;
+    for (const p of picks) p.setAttribute('aria-checked', String(+p.dataset.side! === side));
+    quench.lit = true;
+  };
+  for (const p of picks) p.addEventListener('click', () => {
+    sound.click({ freq: +p.dataset.side! > 0 ? 1500 : 1000, gain: 0.16 });
+    // 只有僵住的時候按得到，換邊押就是不等了
+    endRace();
+    choose(+p.dataset.side!);
+  });
+  const pip = (kind: string) => {
+    const li = document.createElement('li');
+    li.className = kind;
+    li.setAttribute('aria-label', kind === 'plum' ? '紫色贏' : kind === 'stuck' ? '僵住' : '奶油贏');
+    tally.append(li);
+    if (tally.childElementCount > 12) tally.firstElementChild!.remove();
+  };
+  /** 不管這一局走到哪，離開了就收乾淨：那盤已經不在了，講它的話也不能留著 */
+  function endRace() {
+    said.textContent = '';
+    if (!race) return;
+    if (race.stuck) pip('stuck');
+    race = null;
+    lift();
+    tell(null);
+    freeze(false);
+  }
+  /** 比賽中不能換邊，也不能轉溫度作弊；手指可以 */
+  function freeze(on: boolean) {
+    for (const p of picks) p.disabled = on;
+    temp.disabled = on;
+  }
+  function startRace() {
+    if (heating) return;
+    takeOver();
+    endRace();
+    if (near) look(false);
+    tell(null);
+    crt.wipe();
+    before = null;
+    model.reset('random');
+    race = Object.assign(new Quench(model), { hot: 0.55, touched: false, helped: false });
+    quench.lit = false;
+    freeze(true);
+    said.textContent = pick ? `你押${pick > 0 ? '奶油' : '紫色'}。` : '';
+    reveal($('.race'));
+    sound.noise({ attack: 0.04, hold: 0.4, release: 0.9, gain: 0.16, filter: { type: 'bandpass', freq: 5200, to: 700, q: 0.7 } });
+  }
+  function runRace(dt: number, sweeps: number) {
+    if (!race) return;
+    if (race.hot > 0) {
+      race.hot -= dt;
+      show(HEATING.to);
+      if (race.hot <= 0) show(COLD);
+      return;
+    }
+    if (pressing) race.touched = true;
+    const news = race.watch(sweeps);
+    if (news === 'locked') {
+      freeze(false);
+      lift();
+      said.textContent = '僵住了，再等也是平手。按住一色，用磁鐵切斷。';
+      tell('手指換成磁鐵了，按住一色');
+      reveal($('.race'));
+      sound.thud({ freq: 130, gain: 0.4, release: 0.3 });
+    } else if (news === 'freed') {
+      // 切斷就夠了，剩下的是它自己的事
+      lift();
+      said.textContent = race.helped ? '切斷了。邊界一彎，它就自己收。' : '自己鬆開了，看它收。';
+      tell(null);
+    } else if (news === 'won') {
+      const side = Math.sign(model.magnetization);
+      const name = side > 0 ? '奶油' : '紫色';
+      if (race.helped) said.textContent = `${name}贏。不過是你喊的口令，這局不算。`;
+      else if (pick) {
+        betted++;
+        won += +(side === pick);
+        const score = betted > 1 ? `${betted} 次中 ${won} 次。` : '';
+        said.textContent = side === pick ? `${name}贏，你押中了${race.touched ? '（手指有幫忙）' : ''}。${score}` : `${name}贏，你押錯了。${score}規矩一樣、溫度一樣，再來一次不一定。`;
+      } else said.textContent = `${name}贏。再冷一次，不一定還是它。`;
+      pip(race.helped ? 'stuck' : side > 0 ? 'cream' : 'plum');
+      sound.chord(pick && side !== pick ? ['A3', 'C4', 'E4'] : ['C4', 'E4', 'G4', 'C5'], { type: 'triangle', strum: 0.05, release: 1, gain: 0.3 });
+      race = null;
+      lift();
+      tell(null);
+      freeze(false);
+    }
+  }
+
+  /* ---------------- 每一幀 ---------------- */
+
+  let wallEnergy = model.energy;
+  const loop = createLoop({
+    // 矮的橫放手機上，目鏡可能捲出去了螢幕還在畫面裡，整台都看不到才停
+    element: $('.scope'),
+    update(dt) {
+      time += dt;
+      if ((peel -= dt) <= 0) tell(null);
+      ghost(dt);
+      calm = pressing ? 0 : calm + dt;
+      const goal = near ? CELLS.near() : CELLS.far;
+      // 開場那一次拉遠慢一點，才看得出剛剛那幾根只是其中一小撮
+      cells = still ? goal : Math.exp(lerp(Math.log(cells), Math.log(goal), 1 - Math.exp(-dt * (attract ? 2.6 : 6))));
+      if (pressing && !attract) grow(dt);
+      if (!pressing) heat.side = race?.locked && hover ? -under(heat) : heat.glow < 0.02 ? 0 : heat.side;
+      model.finger(pressing && !near ? heat : null);
+      heat.glow = lerp(heat.glow, near ? 0 : pressing ? 1 : hover ? 0.24 : 0, 1 - Math.exp(-dt * (pressing ? 26 : 9)));
+
+      if (heating) {
+        heating.run(Math.round(HEAT_PACE * dt));
+        show(Math.min(HEATING.to, model.t));
+        drone ??= sound.tone({ type: 'triangle', freq: pitch(), hold: Infinity, attack: 0.2, gain: 0.07 });
+        drone.glide(pitch(), 0.08);
+        if (heating.done) {
+          truth = heating.curve.slice();
+          heating = null;
+          hush(0.6);
+          setTimeout(() => finish(), 500);
         }
+      } else if (near) {
+        // 高倍時一幀不到一次掃描，照比例翻；低倍攢成整數次
+        if (model.sweep(pace() * dt) && !attract && Math.random() < 0.2) sound.click({ id: 'needle-self', gap: 60, freq: 1100, gain: 0.03 });
+      } else {
+        owed += pace() * dt;
+        const whole = Math.floor(owed);
+        owed -= whole;
+        for (let i = 0; i < whole; i++) model.sweep();
+        runRace(dt, whole);
       }
 
-      const scene = new IsingScene({
-        canvasId: 'ising-canvas',
-        chartCanvasId: 'ising-chart',
-        onStats: renderStats,
-      });
+      // 磁區合併時能量往下掉，掉得多就啪一聲：真的磁鐵翻面就是這種聲音（巴克豪森效應）
+      const drop = wallEnergy - model.energy;
+      wallEnergy += (model.energy - wallEnergy) * 0.25;
+      if (!attract && !near && !pressing && !heating && drop > 0.006 && Math.random() < drop * 26) sound.click({ id: 'crackle', gap: 26, freq: 700 + Math.random() * 2600, gain: 0.03 + Math.random() * 0.06, pan: Math.random() - 0.5 });
 
-      tempSlider.addEventListener('input', () => scene.setTemperature(Number(tempSlider.value)));
-      spfSlider.addEventListener('input', () => {
-        spfEl.textContent = spfSlider.value;
-        scene.setSweepsPerFrame(Number(spfSlider.value));
-      });
-      tcBtn.addEventListener('click', () => scene.setTemperature(T_CRITICAL));
-      toggleBtn.addEventListener('click', () => scene.toggle());
-      autoBtn.addEventListener('click', () => (sweeping ? scene.stopAutoSweep() : scene.startAutoSweep()));
-      recordBtn.addEventListener('click', () => scene.recordPoint());
-      clearBtn.addEventListener('click', () => scene.clearCurve());
-      randomBtn.addEventListener('click', () => scene.randomize());
-      alignBtn.addEventListener('click', () => scene.alignUp());
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+      const keep = Math.exp(-dt / (near ? 0.07 : 0.055));
+      for (let i = 0; i < soft.length; i++) soft[i] = model.spins[i] + (soft[i] - model.spins[i]) * keep;
+    },
+    render() {
+      for (let i = 0; i < soft.length; i++) field[i] = 127.5 + soft[i] * 127.5;
+      lens.draw({ field, cells, center, heat, time: still ? 0 : time });
+    },
+    onVisible(visible) {
+      if (visible) return;
+      // 迴圈停了就沒有人會去關這些聲音。加熱到一半的，回來迴圈會自己再接上
+      hush(0.2);
+      if (!attract) lift();
+    },
+  });
+  loop.start();
+  debug({ model, loop, game, zoom, crt, heat, press, lift, takeOver, startRace, choose, state: () => ({ race, attract, act, clock, cells, near, truth, majority: model.majority, t: model.t }) });
+</script>

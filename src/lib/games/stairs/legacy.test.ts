@@ -67,7 +67,7 @@ describe('頁面上寫的話要是真的', () => {
     median(Array.from({ length: 300 }, (_, i) => legacyRun(kind, model, i + 1, rng.next)));
   const result = { model: secs('model'), rules: secs('rules'), random: secs('random'), still: secs('still') };
 
-  test('練了五十萬步的 AI 沒有贏過亂按', () => expect(result.model).toBeLessThanOrEqual(result.random + 0.2));
+  test('練過的 AI 沒有贏過亂按', () => expect(result.model).toBeLessThanOrEqual(result.random + 0.2));
   test('規則 AI 最久', () => expect(result.rules).toBeGreaterThan(Math.max(result.model, result.random)));
   test('不動的最短或差不多最短', () => expect(result.still).toBeLessThanOrEqual(Math.min(result.model, result.random) + 0.2));
 });
