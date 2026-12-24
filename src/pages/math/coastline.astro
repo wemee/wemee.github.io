@@ -1,0 +1,158 @@
+---
+import MathLayout from '@/layouts/MathLayout.astro';
+import Formula from '@/components/math/Formula.astro';
+import Note from '@/components/math/Note.astro';
+import { COAST } from '@/lib/math/coastline/coast.data';
+import { report } from '@/lib/math/coastline/report';
+
+// 頁面上的數字都從資料現算，資料更新了不會有哪一句忘了改
+const { taiwan, penghu, more, D } = report();
+const km = (v: number, digits = 0) => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const ruler = (v: number) => (v >= 1 ? `${v} 公里` : `${v * 1000} 公尺`);
+const gap = (id: 'taiwan' | 'penghu') => Math.round(COAST[id].raw.length / COAST[id].raw.points);
+---
+<MathLayout
+  title="海岸線有多長：尺越短，台灣越長"
+  description="拿一支兩腳規，沿著真的台灣海岸線一步一步走一圈。把尺剪短一半再量，總長又變長了。換量澎湖，變得更多。碎形維度就是這樣量出來的。"
+  ask="同一座島，|為什麼|越量越長？"
+>
+  <Fragment slot="stage">
+    <div class="answer">
+      <p class="q"><span><span data-co="name">台灣本島</span>的海岸線長</span><span class="olds" data-co="olds" aria-hidden="true"></span></p>
+      <p class="a"><b data-co="now">&nbsp;</b>公里</p>
+      <p class="how"><span data-co="how"></span><b data-co="more"></b></p>
+      <p class="sr" data-co="said" role="status"></p>
+    </div>
+    <button type="button" class="swap" data-co="swap" aria-label="角落的小圖：換量另一座島，放大的時候是看整座島"></button>
+    <input class="ruler" data-co="range" type="range" min="-3" max="6" step="0.05" value="6" aria-label="尺長，往左變短" />
+    <div class="stage-tools">
+      <button type="button" class="math-btn zoom" data-co="out" aria-label="地圖縮小">－</button>
+      <button type="button" class="math-btn zoom" data-co="in" aria-label="地圖放大">＋</button>
+      <button type="button" class="math-btn main" data-co="cut">尺剪短一半</button>
+    </div>
+    <a class="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 貢獻者</a>
+  </Fragment>
+
+  <Note id="cut" hint="把尺剪短一半，或拉兩腳規的黃點">
+    長尺一步就跨過整個海灣，短尺只好乖乖走進去。紅斜線塗的，就是這把尺沒量到的地方。
+  </Note>
+  <Note id="again" hint="繼續剪，剪到 1 公里以下">
+    鑽進去看，每次都差不多：又有更小的海灣被一步跨過去。所以先別問海岸線多長，先問你拿多長的尺。
+  </Note>
+  <Note id="slope" hint="用三把以上的尺，看對數圖">
+    <p>這張紙往左一格，尺就剩十分之一。點快要排成一條斜線，線越斜，岸越碎，寫成一個數字就是 D。</p>
+    <p>圓的岸 D 是 1，尺再短也不會多，線會躺平。</p>
+  </Note>
+  <Note id="penghu" hint="點角落的小圖，換量澎湖">
+    一樣從 2 公里剪到 125 公尺：台灣本島多了 {more.taiwan}%，澎湖本島多了 {more.penghu}%。D 是 {D.taiwan.toFixed(2)} 對 {D.penghu.toFixed(2)}，小的那座碎得多。
+  </Note>
+  <Note id="port" hint="剪到 250 公尺">
+    尺短到這樣，兩腳規會走進漁港，沿著碼頭和防波堤繞。地圖上的岸線連人蓋的一起算，多出來的不全是大自然的功勞。
+  </Note>
+  <Formula
+    tex={String.raw`\p{L}{L} = \p{F}{F}\;\p{r}{\varepsilon}^{\,1-\p{D}{D}}`}
+    parts={{
+      L: '量到的總長',
+      F: '尺剛好 1 公里的時候，量到多長',
+      r: '一把尺多長，單位是公里',
+      D: '碎形維度，就是那條斜線有多斜。平滑的線是 1',
+    }}
+    say="L 等於 F 乘以 ε 的 1 減 D 次方"
+    idle="D 比 1 大，ε 越小 L 就越大。點一項看是哪裡"
+  />
+
+  <section slot="more" class="prose">
+    <h2>整張成績單</h2>
+    <table>
+      <thead><tr><th scope="col">尺長</th><th scope="col">台灣本島</th><th scope="col">澎湖本島</th></tr></thead>
+      <tbody>
+        {taiwan.map((t) => {
+          const p = penghu.find((r) => r.ruler === t.ruler);
+          return <tr><th scope="row">{ruler(t.ruler)}</th><td>{km(t.mean)}</td><td class:list={{ none: !p }}>{p ? km(p.mean, 1) : '尺太長'}</td></tr>;
+        })}
+      </tbody>
+    </table>
+    <p>單位是公里。換個起點走，答案會差一點，尺越長差越多，所以每一格都是從 24 個起點各走一圈的平均。你自己量的和表上差一點，是正常的。</p>
+    <p>D 也要看量的是哪一段。台灣本島從 64 公里量到 4 公里是 {D.long.toFixed(2)}，從 2 公里量到 125 公尺是 {D.taiwan.toFixed(2)}；澎湖本島從 2 公里量到 125 公尺是 {D.penghu.toFixed(2)}，但它的點排得比較彎，這個數字看看就好。</p>
+    <h2>為什麼停在 125 公尺</h2>
+    <p>因為地圖也是人描的。OpenStreetMap 在台灣本島的岸上平均 {gap('taiwan')} 公尺點一個點，澎湖本島 {gap('penghu')} 公尺，不少段還是照著衛星影像描。再剪下去，量到的是描圖的人點了幾下，不是海岸。</p>
+    <p>這個問題出名，是因為 1967 年曼德博在《Science》上問<a href="https://ui.adsabs.harvard.edu/abs/1967Sci...156..636M/abstract">英國的海岸線有多長</a>。他拿理查森量過的資料算，英國西岸的 D 是 1.25，南非只有 1.02。尺的範圍和地圖都不一樣，不能直接跟上面的排名次。</p>
+    <h2>同一招還會出現在</h2>
+    <ul>
+      <li><a href="/math/fractal/">一筆碎形</a>：海岸是風浪刻的，那邊換你畫一筆，讓它一直長成自己。</li>
+      <li><a href="/math/calculus/slope-tangent/">斜率與切線</a>：第一課的貓炸毛之後，放大幾倍都一樣毛，沒有一點量得出斜率。</li>
+      <li><a href="/math/calculus/riemann/">黎曼和</a>：那邊切得越細，答案越停得住；這裡剛好相反。</li>
+      <li><a href="/math/julia/">一張圖的地圖</a>：另一條怎麼放大都還有海灣的邊界，這次是算出來的。</li>
+    </ul>
+    <h2>資料</h2>
+    <p>海岸線是 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 貢獻者</a>的資料，以 ODbL 授權，{COAST.stamp} 下載。座標投影成 TWD97 二度分帶，台灣本島用 121° 帶、澎湖用 119° 帶；離直線不到 2 公尺的點拿掉了。旗津這類被水隔開的地方算另一座島，沒有加進本島。</p>
+  </section>
+</MathLayout>
+
+<script>
+  import { mountCoast } from '@/lib/math/coastline/mount';
+  mountCoast(document.querySelector<HTMLElement>('#stage')!);
+</script>
+
+<style>
+  /* 這一課還沒有挑戰，先不印得分格 */
+  :global(.head .score) { display: none; }
+  /* 靜音鈕放進答案欄的角落 */
+  :global(body.math #stage .mute) { top: 30px; right: 30px; }
+  /* 黃點自己畫在畫布上，墊在底下的那顆會被海蓋住 */
+  :global(#stage .paper-blob) { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* 右邊一欄：答案欄疊在對數圖上面，寬度和 draw.ts 的 layoutOf 一樣 */
+  .answer { position: absolute; z-index: 1; right: 24px; top: 24px; width: min(332px, (100% - var(--margin-w)) * 0.42); padding: 14px 18px 12px; border: 1.5px solid var(--ink); background: var(--paper); font-family: var(--hand); color: var(--ink); pointer-events: none; }
+  .q { display: grid; font-size: 23px; line-height: 1.4; }
+  .olds { display: flex; gap: 14px; height: 34px; align-items: end; font-size: 21px; line-height: 1.2; color: var(--pencil); }
+  .olds :global(s) { position: relative; text-decoration: none; }
+  .olds :global(s)::after { content: ''; position: absolute; left: -4px; right: -4px; top: 52%; height: 2.5px; border-radius: 2px; background: var(--red); rotate: -7deg; }
+  .a { display: flex; align-items: baseline; gap: 10px; font-size: 24px; }
+  .a b { flex: 1; border-bottom: 2px solid var(--ink); font: clamp(48px, 6vw, 78px)/1.12 var(--hand); font-variant-numeric: tabular-nums; text-align: center; color: var(--pencil); }
+  .a > :global(b.sure) { color: var(--red-text); }
+  .how { display: flex; flex-wrap: wrap; justify-content: space-between; min-height: 58px; margin-top: 8px; font-size: 19px; line-height: 1.5; }
+  .how b { width: 100%; font-weight: inherit; color: var(--red-text); }
+  .swap { position: absolute; z-index: 1; padding: 0; border: 0; background: none; }
+  .swap:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  /* 對數圖橫軸上的拉桿：看得到的黃點是畫布畫的，這裡只負責被抓 */
+  .ruler { position: absolute; z-index: 2; height: 44px; margin: 0; appearance: none; background: none; cursor: grab; touch-action: pan-y; }
+  .ruler:active { cursor: grabbing; }
+  .ruler::-webkit-slider-runnable-track { height: 44px; background: none; }
+  .ruler::-webkit-slider-thumb { appearance: none; width: 32px; height: 44px; background: none; }
+  .ruler::-moz-range-track { height: 44px; background: none; }
+  .ruler::-moz-range-thumb { width: 32px; height: 44px; border: 0; background: none; }
+  .ruler:focus-visible { outline: 3px solid var(--red); outline-offset: -8px; border-radius: 4px; }
+  .zoom { width: 44px; padding: 0; font-family: var(--printed); }
+  .main { min-width: 156px; font-size: 20px; }
+  .osm { position: absolute; z-index: 1; left: calc(var(--margin-w) + 28px); bottom: 8px; padding: 4px 6px; font: 13px/1.4 var(--printed); color: #46639a; }
+  .prose table { width: 100%; margin: 14px 0 18px; border-collapse: collapse; font: 20px/1.4 var(--hand); color: var(--ink); border-block: 2px solid var(--ink); }
+  .prose :is(th, td) { padding: 7px 12px; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+  .prose thead th { border-bottom: 1.5px solid var(--ink); font-family: var(--printed); font-size: 16px; }
+  .prose td { color: var(--red-text); }
+  .prose td.none { color: var(--pencil); font-size: 16px; }
+
+  @media (max-width: 860px) {
+    :global(.sheet:has(#stage)) { --stage-h: max(68svh, 480px); }
+    :global(body.math #stage .mute) { top: 4px; right: 4px; }
+    .answer { inset: 0 0 auto 0; width: auto; height: 92px; padding: 6px var(--shell-pad); border-width: 0 0 1.5px; }
+    .q { display: flex; gap: 10px; font-size: 18px; line-height: 1.5; padding-right: 40px; white-space: nowrap; }
+    .olds { gap: 10px; height: auto; font-size: 16px; line-height: 1.6; overflow: hidden; }
+    .a { position: absolute; left: var(--shell-pad); bottom: 7px; gap: 6px; font-size: 18px; }
+    .a b { min-width: 118px; font-size: 44px; line-height: 1.05; }
+    .how { position: absolute; left: calc(var(--shell-pad) + 176px); right: var(--shell-pad); bottom: 8px; display: block; min-height: 0; margin: 0; font-size: 15px; line-height: 1.45; }
+    .how b { display: block; min-height: 1.45em; }
+    .osm { left: 8px; bottom: 18px; max-width: 112px; padding: 0; font-size: 12px; line-height: 1.35; }
+    .main { min-width: 140px; font-size: 19px; }
+    .prose table { font-size: 18px; }
+  }
+  @media (max-width: 860px) and (max-height: 480px) {
+    :global(.sheet:has(#stage)) { --stage-h: 92svh; }
+    .answer { height: 70px; }
+    .olds { display: none; }
+    .q { font-size: 16px; }
+    .a { bottom: 5px; }
+    .a b { font-size: 32px; }
+    .how { left: calc(var(--shell-pad) + 190px); }
+  }
+</style>
