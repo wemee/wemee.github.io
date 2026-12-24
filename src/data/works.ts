@@ -15,7 +15,7 @@ export type Area = 'game' | 'math' | 'physics' | 'rf' | 'lab' | 'maze' | 'tool' 
 /** 主題詞表。寫成 union 是為了讓打錯字在編譯時就被抓到，不然接著玩會悄悄配不到。 */
 export type Topic =
   | '傅立葉' | '波' | '線性代數' | '幾何' | '微積分' | '機率' | '隨機' | '統計' | '數論'
-  | '力學' | '量子' | '混沌' | '無線電' | '編碼' | '網路'
+  | '力學' | '量子' | '混沌' | '碎形' | '無線電' | '編碼' | '網路'
   | 'AI' | '強化學習' | '演算法' | '影像' | '資料' | '文字' | '最佳化'
   | '策略' | '反應' | '賽局' | '破壞' | '地圖' | '時間' | '人臉' | '聲音';
 
@@ -98,6 +98,11 @@ export const works: Work[] = [
   math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波', '聲音'], blurb: '在紙上畫一圈波，用它彈小星星。', since: '2026-01', color: '#3f7fbf' }),
   math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '指個方向，三角板先碰到誰，誰就第一名。', since: '2026-01', color: '#c4473a' }),
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '幾何', '演算法'], blurb: '填數字馬上有答案。底下的地板會自己切成磚，最後那塊紅的就是最大公因數。', since: '2025-05', color: '#2b6cb8' }),
+  math({ id: 'fractal', title: '一筆碎形', href: '/math/fractal/', topics: ['碎形', '幾何'], blurb: '隨手畫一筆，每一段都換成那一筆自己，幾秒後長成海岸、雪花或閃電。', since: '2026-12', color: '#1f6f78' }),
+  math({ id: 'chaos-game', title: '骰子畫三角形', href: '/math/chaos-game/', topics: ['碎形', '機率', '隨機'], blurb: '一直擲骰子，每次往那個角走一半。亂走幾千步，地上自己長出三角形。', since: '2026-12', color: '#8a4fa3' }),
+  math({ id: 'fern', title: '四個框一株蕨', href: '/math/fern/', topics: ['碎形', '線性代數', '隨機'], blurb: '整株蕨葉只有四個框。拉歪一個，每一片葉子跟著歪。', since: '2026-12', color: '#3d7a3a' }),
+  math({ id: 'coastline', title: '海岸線有多長', href: '/math/coastline/', topics: ['碎形', '幾何', '地圖'], blurb: '拿一把尺沿著海岸量。尺剪短一半再量一次，海岸線又變長了。', since: '2026-12', color: '#2f7f9e' }),
+  math({ id: 'julia', title: '一張圖的地圖', href: '/math/julia/', topics: ['碎形', '混沌', '影像'], blurb: '手指在 Mandelbrot 上慢慢走，旁邊的圖跟著長。一越過邊界，它就碎成灰。', since: '2026-12', color: '#3a1a12' }),
 
   /* ---------------- 學・物理 ---------------- */
   physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
@@ -109,6 +114,7 @@ export const works: Work[] = [
   physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell/', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '幫兩邊寫小抄，怎麼寫都敲不到鈴。換成一對光子再試一次。', since: '2026-08', color: '#4b6cb7' }),
   physics({ id: 'nbody', title: 'N 體運動', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '三顆星追著跑同一個 8 字。伸手戳一下，看天空裂成兩個。', since: '2026-08', color: '#0b3b2e' }),
   physics({ id: 'traffic', title: '幽靈塞車', href: '/physics/traffic/', topics: ['力學', '波', '時間'], blurb: '點一台車，讓它輕踩煞車。三分鐘後它早就走了，塞車還在。', since: '2026-01', color: '#c8261a' }),
+  physics({ id: 'magnets', title: '三顆磁鐵', href: '/physics/magnets/', topics: ['碎形', '混沌', '力學'], blurb: '猜單擺最後停在哪一顆磁鐵。手歪一根頭髮，答案就換人。', since: '2026-12', color: '#3a4a5c' }),
 
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
