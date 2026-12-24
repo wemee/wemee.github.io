@@ -129,7 +129,7 @@ const at = (x: number, y: number) => `left:${(((x + 48) / FIGURE.width) * 100).t
     </div>
     <div class="tier base">
       <h3><time datetime={firstMonth}>{label(firstMonth)}</time></h3>
-      <a class="brick read" href={`/blog/${first.id}/`}><span>{first.data.title.split(/(?<=— )/).map((part) => <span>{part}</span>)}</span></a>
+      <a class="brick read" href={`/blog/${first.id}/`}><span>{first.data.title.split(/(?<=：|— )/).map((part) => <span>{part}</span>)}</span></a>
       <p class="aside">舊部落格只剩這一塊。<br />有人引用它，就讓它繼續活著。</p>
     </div>
   </section>
