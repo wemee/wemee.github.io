@@ -256,6 +256,8 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
   let rect = stage.getBoundingClientRect();
   onDrag(paper.canvas, {
     start: (p) => {
+      // 按在黃點旁邊那一下，紙已經轉交給抓點了；這裡再搶，抓點就收不到放手
+      if ('held' in grip.el.dataset) return false;
       if (p.y > strip()) return pick(p);
       rect = paper.canvas.getBoundingClientRect();
       started = false;

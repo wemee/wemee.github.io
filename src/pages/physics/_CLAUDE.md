@@ -33,7 +33,7 @@ src/
 scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 體那幾條）
 ```
 
-`src/lib/math/mathSections.ts` 的 PHYSICS 只剩 `works.test.ts` 拿來比對課的順序，頁面不用它。
+課的順序看 `src/data/works.ts` 的 `order`。
 
 ## 首頁的規矩
 
