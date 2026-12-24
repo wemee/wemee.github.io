@@ -14,6 +14,8 @@ const PRINT = "'Huninn', 'Shell Round', 'PingFang TC', 'Microsoft JhengHei', san
 /** 嘴巴的半寬、嘴角離臉中心多低，單位和 faceCurves 一樣：頭的半徑是 4 */
 const MOUTH = 1.95;
 const LOW = 2.1;
+/** 手機上「數學›」那塊招牌的右緣，px */
+const SIGN = 128;
 
 /** 嘴巴那一段最像哪條拋物線：y = a x² + bx + c 的最小平方解，x 對稱取樣所以三項各自獨立 */
 export function smile(f: (x: number) => number, half = MOUTH, n = 12): { a: number; b: number; c: number } {
@@ -105,7 +107,8 @@ export default function math(): Corner {
       g.drawImage(back!.canvas, 0, 0, w, h);
 
       const long = tall ? h : w;
-      const unit = tall ? h / 9.1 : Math.min((w - 34) / 8.7, mid / 11.4);
+      // 360 寬的手機，臉小一點才不會撞到左邊的招牌
+      const unit = tall ? h / (w < 340 ? 11.6 : w < 380 ? 10.4 : 9.1) : Math.min((w - 34) / 8.7, mid / 11.4);
       const center = tall ? 0.5 : 0.5 + 9 / w;
       const half = (MOUTH * unit) / long;
       const lift = smile((x) => m.u(center + (x / MOUTH) * half));
@@ -120,7 +123,9 @@ export default function math(): Corner {
       a = (lift.a * reach) / unit;
 
       // 臉的座標：原點在頭的中心，往上是正的，單位 unit
-      const mouthAt = mid - head.value;
+      let mouthAt = mid - head.value;
+      // 手機上線往左拉到底：頭髮快碰到招牌的時候，臉少跟一點
+      if (tall) mouthAt = Math.max(mouthAt, Math.min(SIGN + (LOW + 5.6) * unit, mouthAt + 1.1 * unit));
       g.save();
       if (tall) g.transform(0, 1, -1, 0, mouthAt - LOW * unit, h / 2);
       else g.transform(1, 0, 0, -1, center * w, mouthAt - LOW * unit);
