@@ -20,16 +20,19 @@ import {
   fresnelParameter, knifeEdgeLossDb, shannonCapacity, dbToLinear, solveLink,
   RADIO_PRESETS,
 } from '@/lib/rf/radio';
-import { LinkBudgetScene } from '@/lib/rf/LinkBudgetScene';
-import { FresnelScene } from '@/lib/rf/FresnelScene';
-import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
 import { airtimeMs, compareModes, LONGFAST, MESSAGE_BYTES, openField, reachable, simulate } from '@/lib/rf/MeshSim';
 import { hears, PEOPLE, relay, topologyOf } from '@/lib/rf/lessons/mesh';
 import { beyondLimit, bitrate, hearSentence, limitBps, MESSAGE, NEEDS, snrFromMargin, START as FAR, TREES_DB_PER_M } from '@/lib/rf/lessons/shannon';
 import { advise, COUNTS, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
 import * as echo from '@/lib/rf/lessons/multipath';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
-import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
+import { distanceKm, earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
+import { frame } from '@/lib/rf/map/view';
+import { book, SURPRISES, TOLLS_KM, tooHeavy, type GearId } from '@/lib/rf/lessons/link-budget';
+import { BANDS, cutTo, HANDS, hump, mastFor, measure as measureCut, peakGap, POLES, shareOf, shareText, TAIPEI_101_M, tallest } from '@/lib/rf/lessons/fresnel';
+import { arrange } from '@/components/rf/link-budget/labels';
+import { drawGridPaper, drawTape, drawTolls, edgeText, measurer } from '@/components/rf/link-budget/paper';
+import { close, drawScene, paperBox, tall, wide } from '@/components/rf/fresnel/scene';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -82,28 +85,22 @@ function check(label: string, ok: boolean, detail: string) {
   check('60 % clearance gives ≈ 0 dB', knifeEdgeLossDb(nu60) < 0.6, `ν = ${f(nu60, 2)} → ${f(knifeEdgeLossDb(nu60), 2)} dB`);
 }
 
-// ─────────────────────────────── link budget
+// ─────────────────────────────── 第 1 站：登山記帳本
 {
-  const s: any = new LinkBudgetScene({ canvasId: 'x' });
   for (const p of RADIO_PRESETS) {
-    s.applyPreset(p.id);
-    s.snapToMaxRange();
-    const r = s.result();
-    // snapToMaxRange clamps to the chart's 2000 km axis, so a link whose
-    // free-space range exceeds that legitimately keeps a positive margin
-    const clamped = r.maxRangeKm > 2000;
-    check(`margin is 0 at max range · ${p.id}`,
-      clamped ? r.marginDb > 0 : Math.abs(r.marginDb) < 0.01,
-      clamped
-        ? `range ${f(r.maxRangeKm, 0)} km exceeds the 2000 km axis; clamped, margin ${f(r.marginDb, 2)} dB`
-        : `margin ${f(r.marginDb, 5)} dB, range ${f(r.maxRangeKm, 2)} km`);
+    const { maxRangeKm } = solveLink(p.budget, 1, p.freqMHz);
+    const at = solveLink(p.budget, maxRangeKm, p.freqMHz);
+    check(`margin is 0 at max range · ${p.id}`, Math.abs(at.marginDb) < 0.01, `margin ${f(at.marginDb, 5)} dB, range ${f(maxRangeKm, 2)} km`);
   }
-  s.applyPreset('lora-longfast');
-  const before = s.result().maxRangeKm;
-  s.setBudgetField('txPowerDbm', s['budget'].txPowerDbm + 6);
-  const after = s.result().maxRangeKm;
-  check('+6 dB of power doubles the range', Math.abs(after / before - 2) < 0.01, `${f(before, 1)} → ${f(after, 1)} km`);
-  s.destroy();
+  const home = distanceKm(PLACES.you, PLACES.trailhead);
+  const tolls = TOLLS_KM.slice(1).map((km, i) => book(km, []).tolls - book(TOLLS_KM[i], []).tolls);
+  check('每一座收費站都收 6.02 dB', tolls.every((t) => Math.abs(t - 6.0206) < 1e-3), tolls.map((t) => f(t, 2)).join(' / '));
+  check('多 6 dB 就遠一倍', Math.abs(book(1, ['antenna']).reachKm / book(1, []).reachKm - 2) < 0.01, `${f(book(1, []).reachKm, 2)} → ${f(book(1, ['antenna']).reachKm, 2)} km`);
+  const packs: GearId[][] = [[], ['antenna'], ['amp'], ['lora'], ['antenna', 'lora'], ['amp', 'lora']];
+  check('沒有山：背得動的組合只有帶 LoRa 的走得到登山口', packs.every((g) => !tooHeavy(g) && book(home, g).left >= 0 === g.includes('lora')), packs.map((g) => f(book(home, g).left, 1)).join(' / '));
+  const wall = link(PLACES.you, PLACES.trailhead).terrainDb;
+  check('有山：LoRa 帳上剩 47，山收 55，送不到', Math.round(book(home, ['lora']).left) === 47 && Math.round(wall) === 55, `${f(book(home, ['lora']).left, 1)} − ${f(wall, 1)} dB`);
+  check('頁面上四個意外加起來比 47 多', SURPRISES.reduce((n, x) => n + x.db, 0) > book(home, ['lora']).left, `${SURPRISES.map((x) => x.db).join(' + ')} dB`);
 }
 
 // ─────────────────────────────── 天線陣列（題目本身在 src/lib/rf/lessons/antenna.test.ts）
@@ -145,30 +142,34 @@ function check(label: string, ok: boolean, detail: string) {
   check('hut: each element 0.25 ns later than the next', Math.abs(delayNs({ ...START, aim: toAim(HUT_BEARING) }) - 0.25) < 0.005, `${f(delayNs({ ...START, aim: toAim(HUT_BEARING) }), 3)} ns`);
 }
 
-// ─────────────────────────────── Fresnel scene
+// ─────────────────────────────── 第 2 站：把山切開
 {
-  const s: any = new FresnelScene({ canvasId: 'x' });
-  s.setFrequency(923); s.setLinkKm(12); s.setTxHeight(30); s.setRxHeight(30);
-  s.setObstacleFraction(0.5); s.setEarthCurvature(false);
-  s.setObstacleHeight(30); // exactly on the line of sight
-  let g = s.geometry();
-  check('obstacle on the LOS costs 6 dB', Math.abs(g.diff - 6.02) < 0.1, `h = ${f(g.h, 2)} m → ${f(g.diff, 2)} dB`);
+  // 刀鋒的教科書數字：12 km、兩端 30 m、中間一片 30 m 的刀鋒，剛好碰到視線
+  const at = (h: number, d: number, mhz = 923) => knifeEdgeLossDb(fresnelParameter(h, d, 12000 - d, mhz));
+  check('刀鋒碰到視線收 6 dB，剩四分之一', Math.abs(at(0, 6000) - 6.02) < 0.1 && shareText(at(0, 6000)) === '1/4', `${f(at(0, 6000), 2)} dB，剩 ${shareText(at(0, 6000))}`);
+  check('高過視線之後，越靠端點越慘', at(20, 6000) < at(20, 1200) && at(20, 1200) < at(20, 600), `中點 ${f(at(20, 6000), 1)}、10% ${f(at(20, 1200), 1)}、5% ${f(at(20, 600), 1)} dB`);
+  check('低於視線時反過來，中點最容易被碰到', at(-12, 6000) > at(-12, 1200), `中點 ${f(at(-12, 6000), 1)}、10% ${f(at(-12, 1200), 1)} dB`);
+  check('earth bulge at mid-span of a 50 km link ≈ 37 m', Math.abs(earthBulgeM(25, 25) - 36.8) < 0.1, `${f(earthBulgeM(25, 25), 2)} m`);
 
-  s.setObstacleHeight(30 - 0.6 * g.radius);
-  g = s.geometry();
-  check('60 % clearance is essentially free', g.diff < 0.6, `clearance ${(g.clearanceRatio * 100).toFixed(0)}% → ${f(g.diff, 2)} dB`);
-
-  s.setObstacleHeight(0);
-  s.setEarthCurvature(true);
-  s.setLinkKm(50);
-  g = s.geometry();
-  check('earth bulge at mid-span of a 50 km link ≈ 37 m', Math.abs(g.bulge - 36.76) < 0.5, `${f(g.bulge, 2)} m`);
-
-  s.setLinkKm(12); s.setObstacleHeight(80); s.setTxHeight(10); s.setRxHeight(10);
-  s.solveForClearance();
-  check('solveForClearance reaches the 60 % rule', s.geometry().clearanceRatio >= 0.6,
-    `tower raised to ${f(s['txHeightM'], 0)} m, clearance ${(s.geometry().clearanceRatio * 100).toFixed(0)}%`);
-  s.destroy();
+  const cut = cutTo(PLACES.hut);
+  const hill = hump(cut);
+  const loss = (h: number, mhz = 923) => measureCut(cut, { ...POLES, mhz, peak: { d: hill.d, u: POLES.fromM + h } });
+  check('線沒碰到山，電已經少一大半', loss(-3).clear && shareOf(loss(-3).lossDb) < 0.25, `差 3 公尺，剩 ${shareText(loss(-3).lossDb)}`);
+  const gap = BANDS.map((b) => loss(-6, b.mhz).lossDb);
+  const wall = BANDS.map((b) => loss(10, b.mhz).lossDb);
+  check('有縫：頻率越高收得越少', gap.every((x, i) => !i || x <= gap[i - 1]) && gap[0] > gap[3], gap.map((x) => f(x, 1)).join(' ≥ '));
+  check('擋住：頻率越低收得越少', wall.every((x, i) => !i || x > wall[i - 1]), wall.map((x) => f(x, 1)).join(' < '));
+  const hand = measureCut(cut, HANDS);
+  check('手拿著，擋路的是腳邊的地', hand.tight.d < 0.1 && hand.lossDb > 10, `最擠的地方在 ${f(hand.tight.d * 1000, 0)} m，收 ${f(hand.lossDb, 1)} dB`);
+  check('桿子三公尺多，地面一點都不收', mastFor(cut) > 3 && mastFor(cut) < 4, `${f(mastFor(cut), 1)} m`);
+  const low = { ...POLES, peak: hill };
+  check('一開頁，山尖離視線 31 公尺', Math.round(peakGap(cut, low, hill)) === 31, `${f(peakGap(cut, low, hill), 1)} m（最擠的地方卻在 ${f(measureCut(cut, low).tight.d * 1000, 0)} m，差 ${f(measureCut(cut, low).tight.gap, 1)} m）`);
+  const gate = cutTo(PLACES.trailhead);
+  const wallAt = tallest(gate, HANDS);
+  const along = (i: 'x' | 'y') => gate.from[i] + ((gate.to[i] - gate.from[i]) * wallAt.d) / gate.km;
+  check('往登山口擋著的是「還有一座」', Math.hypot(PLACES.another.x - along('x'), PLACES.another.y - along('y')) < 0.2, `${f(wallAt.d, 2)} km 處，高出 ${f(wallAt.over, 0)} m`);
+  const tower = mastFor(gate);
+  check('到登山口：三座 101 還差一點', tower > 3 * TAIPEI_101_M && tower < 3.3 * TAIPEI_101_M, `${f(tower, 0)} m = ${f(tower / TAIPEI_101_M, 2)} 座`);
 }
 
 // ─────────────────────────────── 多路徑（題目本身在 src/lib/rf/lessons/multipath.test.ts）
@@ -328,30 +329,37 @@ const ok = (l: string, fn: () => void) => {
   try { fn(); console.log(`  ok   ${l}`); } catch (e) { bad++; console.log(` FAIL  ${l}: ${(e as Error).message}`); }
 };
 
-ok('InverseSquareScene.draw at both ends', () => {
-  const s: any = new InverseSquareScene({ canvasId: 'x' });
-  s.setDistance(1); s.draw(); s.setDistance(64); s.draw(); s.destroy();
+const paint = () => (document.createElement('canvas') as HTMLCanvasElement).getContext('2d')!;
+/** 正常、手機、快被壓扁的畫布 */
+const SIZES: [number, number][] = [[1280, 673], [390, 540], [12, 8]];
+ok('登山記帳本的方格紙和收費站', () => {
+  for (const [w, h] of SIZES) {
+    const v = frame([PLACES.you, PLACES.trailhead], w, h);
+    const ctx = paint();
+    drawGridPaper(ctx, v);
+    drawTape(ctx, v, PLACES.you, PLACES.trailhead, 1);
+    const rings = TOLLS_KM.map((km, k) => ({ km, paid: k % 2 ? k * 0.1 : null, angle: 1 }));
+    for (const reach of [1.55, 900]) {
+      const labels = arrange({ view: v, from: PLACES.you, to: PLACES.trailhead, toward: 1, rings, reach, edgeText: edgeText(reach), pointer: ['登山口', '6.4 公里'], taken: [], people: [], width: measurer(ctx) });
+      drawTolls(ctx, v, { from: PLACES.you, rings, reach, labels, people: [] });
+    }
+  }
 });
-ok('LinkBudgetScene.draw for every preset', () => {
-  const s: any = new LinkBudgetScene({ canvasId: 'x' });
-  for (const p of RADIO_PRESETS) { s.applyPreset(p.id); s.draw(); s.snapToMaxRange(); s.draw(); }
-  s.setBudgetField('sensitivityDbm', -60); s.draw();
-  s.destroy();
+ok('山的剖面：推到底、拔到頂、三座 101', () => {
+  const hut = cutTo(PLACES.hut);
+  const gate = cutTo(PLACES.trailhead);
+  const peak = { d: hump(hut).d, u: 27 };
+  for (const [width, height] of SIZES) {
+    const base = { width, height, time: 1, share: 0.25, paper: paperBox(width, height), traces: ['LoRa', '433 MHz'].map((name) => ({ name, short: name, points: [[-20, 1], [10, 0.05]] as [number, number][] })), names: ['a', 'b'] as [string, string] };
+    for (const { mhz } of BANDS) {
+      const setup = { ...POLES, mhz, peak };
+      drawScene(paint(), { ...base, cam: wide(hut, width, height), cut: hut, setup, reading: measureCut(hut, setup), pen: 27, mark: 10 });
+    }
+    drawScene(paint(), { ...base, cam: close(width, height), cut: hut, setup: HANDS, reading: measureCut(hut, HANDS), pen: 1.5, grown: 0.4 });
+    const high = { ...HANDS, fromM: 1595 };
+    drawScene(paint(), { ...base, cam: tall(gate, width, height), cut: gate, setup: high, reading: measureCut(gate, high), pen: 1595, towers: [0, 0, 300] });
+  }
 });
-ok('FresnelScene.draw at extremes', () => {
-  const s: any = new FresnelScene({ canvasId: 'x' });
-  s.setObstacleHeight(0); s.draw();
-  s.setObstacleHeight(400); s.draw();
-  s.setLinkKm(60); s.setEarthCurvature(true); s.draw();
-  s.setObstacleFraction(0.05); s.draw();
-  s.setFrequency(50); s.draw();
-  s.destroy();
-});
-const SCENE_FACTORIES: [string, () => any][] = [
-  ['InverseSquareScene', () => new InverseSquareScene({ canvasId: 'x' })],
-  ['LinkBudgetScene', () => new LinkBudgetScene({ canvasId: 'x' })],
-  ['FresnelScene', () => new FresnelScene({ canvasId: 'x' })],
-];
 
 // ─────────────────────────────── 同一座山：六課共用的地形與鏈路（細節在 src/lib/rf/map/*.test.ts）
 console.log('\n— the mountain —');
@@ -371,31 +379,9 @@ console.log('\n— the mountain —');
   check('4/3 地球隆起，10 km 中點 1.47 m', Math.abs(earthBulgeM(5, 5) - 1.4715) < 1e-3, `${f(earthBulgeM(5, 5), 3)} m`);
 }
 
-// A collapsed canvas (display:none, a mid-flight viewport resize, a full-page
-// screenshot pass) used to make arc() throw IndexSizeError on a negative
-// radius. Canvas2DBase now skips the draw, but draw() is also reachable
-// directly, so every scene is checked at zero size too.
-console.log('\n— collapsed canvas —');
-{
-  const collapse = (s: any) => { s.width = 0; s.height = 0; };
-  const tiny = (s: any) => { s.width = 12; s.height = 8; };
-  for (const [name, make] of SCENE_FACTORIES) {
-    try {
-      const s: any = make();
-      collapse(s); s.draw();
-      tiny(s); s.draw();
-      s.destroy();
-      console.log(`  ok   ${name} survives a collapsed canvas`);
-    } catch (e) {
-      bad++;
-      console.log(` FAIL  ${name} threw at zero size: ${(e as Error).message}`);
-    }
-  }
-}
-
 console.log('');
 if (failures === 0 && bad === 0) {
-  console.log('ALL CHECKS PASSED (rf scenes)');
+  console.log('ALL CHECKS PASSED (rf)');
   process.exit(0);
 }
 console.log(`${failures} numeric check(s) failed, ${bad} draw path(s) threw`);

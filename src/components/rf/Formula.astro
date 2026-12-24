@@ -1,0 +1,20 @@
+---
+/**
+ * 一條比手機寬的公式：寬的地方寫成一行，窄的地方換成分行的寫法，不要讓人在字中間往右滑。
+ * 兩種寫法都給，一次只顯示一種（另一種螢幕閱讀器也不會念）。
+ */
+import katex from 'katex';
+interface Props {
+  wide: string[];
+  slim: string[];
+}
+const { wide, slim } = Astro.props;
+const tex = (s: string) => katex.renderToString(s, { displayMode: true, throwOnError: false });
+---
+<div class="wide" set:html={wide.map(tex).join('')} />
+<div class="slim" set:html={slim.map(tex).join('')} />
+
+<style>
+  .slim { display: none; }
+  @media (max-width: 599px) { .wide { display: none; } .slim { display: block; } }
+</style>
