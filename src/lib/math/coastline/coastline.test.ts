@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COAST } from './coast.data';
 import { decode, encode } from './codec';
+import { OUTLINE } from './outline.data';
+import { loadPlaces } from './place';
 import { lastStep, pace, poseAt, soFar, trackOf } from './pose';
 import { tm2 } from './project';
 import { report } from './report';
@@ -184,4 +186,10 @@ describe('文章裡的說法', () => {
     expect(spread(taiwan[0])).toBeGreaterThan(spread(taiwan[4]));
     expect(spread(taiwan[4])).toBeGreaterThan(spread(taiwan[9]));
   });
+});
+
+it('目錄小圖的輪廓：同樣三把尺，寫出來的公里數和這一課一開始量到的一樣', () => {
+  const { ring, start } = loadPlaces().taiwan;
+  const small = ringOf(decode(OUTLINE).map(([x, y]): Pt => [x / 20, y / 20]));
+  for (const ruler of [64, 32, 16]) expect(Math.round(walk(small, ruler).total)).toBe(Math.round(walk(ring, ruler, start).total));
 });

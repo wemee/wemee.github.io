@@ -83,7 +83,7 @@ export class Dust {
   }
 }
 
-function dots(g: CanvasRenderingContext2D, p: Plot, cloud: Cloud, corners: readonly Pt[], from: number, to: number, r: number, color = INK): void {
+export function dots(g: CanvasRenderingContext2D, p: Plot, cloud: Cloud, corners: readonly Pt[], from: number, to: number, r: number, color = INK): void {
   g.fillStyle = color;
   const px = corners.map((c) => p.px(c));
   for (let i = from; i < to; i++) {

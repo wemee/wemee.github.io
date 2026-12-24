@@ -2,7 +2,7 @@
 /**
  * 數學作業簿的封面、封底和目錄。
  * 封面那張臉是四條函數（lib/math/covers/faceCurves.ts），封底是九九乘法表，
- * 目錄的小圖是 lib/math/figures/ 裡的 22 格。課的順序與名稱都從 works.ts 來。
+ * 目錄的小圖是 lib/math/figures/ 裡的那些格。課的順序與名稱都從 works.ts 來。
  */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Fonts from '@/components/math/Fonts.astro';
@@ -12,14 +12,18 @@ import StampCount from '@/components/math/StampCount.astro';
 import { lessonsOf, workById, worksByArea } from '@/data/works';
 import '@/styles/themes/math.css';
 
-const books = ['linalg', 'calculus', 'probstat'].map((id) => ({ ...workById(id)!, lessons: lessonsOf(id) }));
+const books = ['linalg', 'calculus', 'probstat'].map((id) => workById(id)!);
 const singles = ['fourier', 'waveform', 'dot-product', 'gcdlcm'].map((id) => workById(id)!);
-const ids = worksByArea('math').filter((w) => !books.some((b) => b.id === w.id)).map((w) => w.id);
+const fractals = ['fractal', 'chaos-game', 'fern', 'coastline', 'julia'].map((id) => workById(id)!);
+/** 第六張是物理那邊的，夾一張照片在這裡 */
+const magnets = workById('magnets')!;
+/** 要蓋「甲上」的課。碎形那幾張還沒有題目，算進去的話永遠蓋不滿 */
+const ids = worksByArea('math').filter((w) => ![...books, ...fractals].includes(w)).map((w) => w.id);
 const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 ---
 <SiteShell
   title="數學作業簿：圖都可以拖的數學"
-  description="線性代數、微積分、機率統計三本作業簿共 18 課，加上傅立葉畫畫、波形合成器、向量內積和數學計算器。每一課的圖都可以直接用手拖，先玩到懂，公式最後才看。"
+  description="線性代數、微積分、機率統計三本作業簿共 18 課，加上傅立葉畫畫、波形合成器、向量內積、數學計算器，和五張放大還是差不多的碎形。每一課的圖都可以直接用手拖，先玩到懂，公式最後才看。"
   image="/works/math-og.jpg"
   bodyClass="math cover math-home"
   themeColor="#17694a"
@@ -65,7 +69,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
         <div class="vol" style={`--vol:var(--vol-${b.id})`}>
           <a class="vol-cover" href={b.href}><strong>{b.title}</strong><span>作業簿</span></a>
           <ol>
-            {b.lessons.map((l, i) => (
+            {lessonsOf(b.id).map((l, i) => (
               <li>
                 <a href={l.href} data-play>
                   <b>{i + 1}</b>
@@ -91,6 +95,25 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
           <i data-stamp-for={w.id} data-r="32"></i>
         </li>
       ))}
+    </ul>
+    <h3 id="fractals">碎形：放大再看，還是差不多</h3>
+    <ul class="loose same-again">
+      {fractals.map((w) => (
+        <li class={w.id}>
+          <a href={w.href} data-play>
+            <canvas data-figure={w.id} aria-hidden="true"></canvas>
+            <strong>{w.title}</strong>
+            <span>{w.blurb}</span>
+          </a>
+        </li>
+      ))}
+      <li class="magnets">
+        <a href={magnets.href}>
+          <img src={`/works/${magnets.id}.webp`} width="1200" height="750" alt="" loading="lazy" decoding="async" />
+          <strong>{magnets.title}</strong>
+          <span>{magnets.blurb}這一張夾在物理那本。</span>
+        </a>
+      </li>
     </ul>
     <p class="onward">這些數學拿去算真的東西會怎樣？<a href="/physics/">隔壁是物理</a>。</p>
   </section>
@@ -169,6 +192,12 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .loose a:hover { background: color-mix(in srgb, var(--mark) 60%, var(--paper)); }
   .loose canvas { mix-blend-mode: multiply; }
   .loose [data-stamp-for] { right: 8px; top: 8px; }
+  /* 碎形那六張：一樣大，三張一排，每張都歪一點點 */
+  .same-again { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; }
+  .same-again li:nth-child(3n + 1) { rotate: -0.7deg; }
+  .same-again li:nth-child(3n + 2) { rotate: 0.5deg; margin-top: 8px; }
+  .same-again li:nth-child(3n) { rotate: -0.3deg; }
+  .same-again img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3.2; object-fit: cover; }
   .onward { margin-top: 48px; font: 22px/1.6 var(--hand); }
   .onward a:hover { background: var(--mark); }
 
@@ -208,6 +237,8 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
     .loose { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
     .loose .fourier, .loose .waveform { grid-column: 1 / -1; margin: 0; }
     .loose strong { font-size: 23px; }
+    .same-again li:nth-child(n) { margin: 0; }
+    .same-again .fractal, .same-again .julia { grid-column: 1 / -1; }
   }
 </style>
 

@@ -21,7 +21,7 @@ export interface Look {
 const INK = PENS.ink.color;
 
 /** 一長串點直接描，不抖。幾萬段的時候 pen.ts 的筆太慢，這麼細也看不出手抖 */
-function trace(p: Plot, lines: readonly ArrayLike<number>[], { width = 1.3, color = INK, join = 'round' as CanvasLineJoin, multiply = false } = {}): void {
+export function trace(p: Plot, lines: readonly ArrayLike<number>[], { width = 1.3, color = INK, join = 'round' as CanvasLineJoin, multiply = false } = {}): void {
   const { g, ox, oy, ux, uy } = p;
   g.save();
   if (multiply) g.globalCompositeOperation = 'multiply';

@@ -1,5 +1,5 @@
 /**
- * 首頁八台機器會動的部分。模型在 models.ts，這裡只負責時間與畫圖；
+ * 首頁九台機器會動的部分。模型在 models.ts，這裡只負責時間與畫圖；
  * 座標和 art.ts 的外殼同一組。面板上有旋鈕的（art.ts 的 dials），轉了會叫 tune。
  */
 import { createRng } from '@/lib/kit/rng';
@@ -8,12 +8,16 @@ import { sound } from '@/lib/kit/sound';
 import { BEAM, glowDot, glowStroke, graticule, tube } from '../phosphor';
 import { SPOT, type MachineId } from './art';
 import { BELL_AT } from '@/lib/physics/lessons/bell.words';
+import { CASES } from '@/lib/physics/magnets/cases';
+import { HAIR, MAGNETS } from '@/lib/physics/magnets/pendulum';
+import { INKS } from '@/lib/physics/magnets/plate';
+import { Swing } from '@/lib/physics/magnets/swing';
 import { bellRound, FigureEight, HANDOVER, Ising, landPhoton, pushLeft, RingRoad, ROAD, shareRight, SLIT, spreadK, tunnelChance, type BellRound } from './models';
 
 type G = CanvasRenderingContext2D;
 
 export interface Screen {
-  /** 現在的主角才出聲，八台一起響會變成菜市場 */
+  /** 現在的主角才出聲，九台一起響會變成菜市場 */
   live: boolean;
   /** 開著的時候每一步叫一次 */
   update(dt: number): void;
@@ -858,6 +862,169 @@ class Stars implements Screen {
   }
 }
 
+/* ---------------- 三顆磁鐵 ---------------- */
+
+/** 黑桌面上的藍要提亮一點才看得到 */
+const PULLED = ['#ff6a48', '#ffd467', '#6db1ff'];
+
+/**
+ * 同一個地方放兩次，第二次只歪一根頭髮，停的那顆就換人（起點用課裡挑過的 CASES）。
+ * 轉「歪一點」就是自己決定歪幾根頭髮，一格一根。
+ */
+class Pendulum implements Screen {
+  live = false;
+  private spot = 0;
+  private hairs = 0;
+  private mine = false;
+  private swing!: Swing;
+  /** 上一次走的路，對照用 */
+  private last: Swing | null = null;
+  /** 被拎去放手的地方，走到幾成 */
+  private lift = 1;
+  private from = { x: 0, y: 0 };
+  private since = 0;
+
+  constructor() {
+    this.aim();
+    this.from = { x: 0, y: 0.9 };
+    this.lift = 0;
+  }
+
+  private aim() {
+    const { x, y } = CASES[this.spot];
+    this.swing = new Swing(x + this.hairs * HAIR, y);
+  }
+  private again() {
+    this.from = this.at;
+    this.last = this.swing;
+    this.aim();
+    this.lift = this.since = 0;
+  }
+  private get at() {
+    if (this.lift >= 1) return this.swing.at;
+    const t = this.lift * this.lift * (3 - 2 * this.lift);
+    const { x, y } = this.swing.start;
+    return { x: lerp(this.from.x, x, t), y: lerp(this.from.y, y, t) };
+  }
+
+  tune(_name: string, value: number) {
+    this.mine = true;
+    this.hairs = value;
+    this.again();
+  }
+
+  update(dt: number) {
+    if (this.lift < 1) {
+      this.lift = Math.min(1, this.lift + dt / 0.8);
+      return;
+    }
+    if (this.swing.tick(dt) && this.live) sound.tone({ id: 'mag', freq: [392, 523, 330][this.swing.who!], attack: 0.003, release: 0.5, gain: 0.1 });
+    if (this.swing.who === null || (this.since += dt) < 3.4) return;
+    // 自己轉過旋鈕的，就停在那裡等他轉下一格
+    if (this.mine) return;
+    if (this.hairs) {
+      this.spot = (this.spot + 1) % CASES.length;
+      this.hairs = 0;
+      this.again();
+      this.last = null;
+    } else {
+      this.hairs = 1;
+      this.again();
+    }
+  }
+
+  draw(g: G, warm: number) {
+    const { hook, table, k, tilt, lamps } = SPOT.magnets;
+    /** 桌面上的一點 → 畫面。越後面越窄 */
+    const px = (x: number, y: number) => [table.x + x * k * (1 - y * 0.024), table.y - y * k * tilt] as const;
+    const trace = (s: Swing, from: number, to: number) => {
+      g.beginPath();
+      for (let i = from; i <= to; i += 2) g.lineTo(...px(s.trail[i * 2], s.trail[i * 2 + 1]));
+      g.stroke();
+    };
+    const path = (s: Swing, alpha: number, width: number) => {
+      const n = s.trail.length / 2 - 1;
+      const cut = s.who === null ? n : Math.min(n, s.landed);
+      g.globalAlpha = alpha * (0.25 + 0.75 * warm);
+      g.lineWidth = width;
+      g.strokeStyle = '#e9e2cd';
+      trace(s, 0, cut);
+      if (s.who === null) return;
+      g.strokeStyle = PULLED[s.who];
+      trace(s, cut, Math.min(n, cut + 70));
+    };
+    g.save();
+    g.lineJoin = g.lineCap = 'round';
+    if (this.last) path(this.last, 0.3, 1.2);
+    if (this.lift >= 1) path(this.swing, 0.95, 1.9);
+
+    // 磁鐵：一塊一塊的圓餅，後面的先畫
+    const won = this.swing.who;
+    MAGNETS.forEach((m, i) => {
+      const [x, y] = px(m.x, m.y);
+      const disc = (dy: number, r: number, fill: string) => {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.ellipse(x, y + dy, r, r * tilt * 1.15, 0, 0, TAU);
+        g.fill();
+      };
+      g.globalAlpha = 1;
+      disc(3, 11, '#0a0d0c');
+      disc(0, 11, '#8d8877');
+      disc(-3.4, 11, '#f4eedd');
+      disc(-3.4, 8.4, INKS[i].light);
+    });
+
+    // 誰贏了，桌子前緣那顆燈就亮
+    for (let i = 0; i < 3; i++) {
+      const x = lamps.x + (i - 1) * lamps.gap;
+      g.globalAlpha = 1;
+      g.fillStyle = '#15140f';
+      g.beginPath();
+      g.arc(x, lamps.y, 7.5, 0, TAU);
+      g.fill();
+      g.fillStyle = INKS[i].dark;
+      g.beginPath();
+      g.arc(x, lamps.y, 5.4, 0, TAU);
+      g.fill();
+      if (won !== i || !warm) continue;
+      g.globalAlpha = warm;
+      glowDot(g, x, lamps.y, 5.4, PULLED[i], 1.7);
+    }
+
+    // 影子貼著桌面，球在上面一點
+    const { x, y } = this.at;
+    const [bx, by] = px(x, y);
+    const up = 15 + Math.sin(Math.PI * Math.min(this.lift, 1)) * (this.lift < 1 ? 10 : 0);
+    g.globalAlpha = 0.5;
+    g.fillStyle = '#000';
+    g.beginPath();
+    g.ellipse(bx, by, 9, 9 * tilt, 0, 0, TAU);
+    g.fill();
+    g.globalAlpha = 1;
+    for (const [color, width] of [['#26251f', 3], ['#efe8d3', 1.5]] as const) {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(hook.x, hook.y);
+      g.lineTo(bx, by - up - 9);
+      g.stroke();
+    }
+    for (const [dx, dy, r, fill] of [[0, 0, 10, '#23282a'], [-0.6, -0.8, 8.9, '#8e979a'], [-1.4, -1.8, 6.8, '#c8cfcf'], [-3.2, -3.8, 2.4, '#fff']] as const) {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.arc(bx + dx, by - up + dy, r, 0, TAU);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /** 兩條路都走完：前面疊在一起，後面分家 */
+  settle() {
+    for (let i = 0; i < 7200 && !(this.hairs === 1 && this.swing.who !== null && this.since > 2.5); i++) this.update(1 / 60);
+  }
+}
+
 /* ---------------- 交通 ---------------- */
 
 /** 攤平圖一格代表幾秒，圖上同時看得到幾格 */
@@ -986,6 +1153,7 @@ const MAKE: Record<MachineId, () => Screen & { settle(): void }> = {
   'physics-tunneling': () => new Wall(),
   'physics-bell': () => new Booths(),
   nbody: () => new Stars(),
+  magnets: () => new Pendulum(),
   traffic: () => new Traffic(),
 };
 

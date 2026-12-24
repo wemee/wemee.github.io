@@ -102,7 +102,7 @@ export const works: Work[] = [
   math({ id: 'chaos-game', title: '骰子畫三角形', href: '/math/chaos-game/', topics: ['碎形', '機率', '隨機'], blurb: '一直擲骰子，每次往那個角走一半。亂走幾千步，地上自己長出三角形。', since: '2026-12', color: '#8a4fa3' }),
   math({ id: 'fern', title: '四個框一株蕨', href: '/math/fern/', topics: ['碎形', '線性代數', '隨機'], blurb: '整株蕨葉只有四個框。拉歪一個，每一片葉子跟著歪。', since: '2026-12', color: '#3d7a3a' }),
   math({ id: 'coastline', title: '海岸線有多長', href: '/math/coastline/', topics: ['碎形', '幾何', '地圖'], blurb: '拿一把尺沿著海岸量。尺剪短一半再量一次，海岸線又變長了。', since: '2026-12', color: '#2f7f9e' }),
-  math({ id: 'julia', title: '一張圖的地圖', href: '/math/julia/', topics: ['碎形', '混沌', '影像'], blurb: '手指在 Mandelbrot 上慢慢走，旁邊的圖跟著長。一越過邊界，它就碎成灰。', since: '2026-12', color: '#3a1a12' }),
+  math({ id: 'julia', title: '一張圖的地圖', href: '/math/julia/', topics: ['碎形', '混沌', '影像'], blurb: '拿火柴在 Mandelbrot 上慢慢走，旁邊的圖跟著燒。一越過邊緣就裂開，碎成灰。', since: '2026-12', color: '#b5441c' }),
 
   /* ---------------- 學・物理 ---------------- */
   physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),

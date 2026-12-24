@@ -38,6 +38,7 @@ import Note from '@/components/math/Note.astro';
       <li><a href="/math/coastline/">海岸線有多長</a>：反過來，拿真的海岸去量它是幾維。</li>
       <li><a href="/math/chaos-game/">骰子畫三角形</a>：縮小版不用一份一份貼，亂擲骰子也走得出來。</li>
       <li><a href="/math/linalg/transform/">矩陣變換</a>：把整條線縮小、轉個方向，寫成矩陣就是那兩枝箭頭。</li>
+      <li><a href="/game/artillery/">彈道對決</a>：隔在中間那座山，坑坑疤疤的稜線也是一段折成兩段、再各自折下去長的，只是每次往上往下用抽的。</li>
     </ul>
   </section>
 </MathLayout>
@@ -58,8 +59,6 @@ import Note from '@/components/math/Note.astro';
   .fr-hint { position: absolute; z-index: 2; left: calc((100% + var(--fr-left, 0px)) / 2); bottom: 26px; translate: -50% 0; width: max-content; max-width: calc(100% - var(--fr-left, 0px) - 28px); padding: 0 12px; font: 24px/1.5 var(--hand); color: var(--ink); background: linear-gradient(transparent 50%, var(--mark) 50% 94%, transparent 94%); pointer-events: none; text-wrap: balance; }
   .fr-hint.teacher { background: var(--paper); color: var(--red-text); }
   .fr-tools { position: absolute; z-index: 3; right: 18px; top: 66px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  /* 這一輪還沒有挑戰題，得分欄先收起來，不然永遠是空的 */
-  body.math .sheet > .head .score { display: none; }
 
   @media (max-width: 860px) {
     .sheet:has(#stage) { --stage-h: 66svh; }

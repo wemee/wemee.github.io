@@ -97,6 +97,8 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 /* 得分欄：平常是印好的空格，拿到甲上就蓋章 */
 .score { display: grid; place-items: center; place-content: center; width: 62px; height: 62px; margin-top: 12px; border: 1px solid #7f9cc4; font: 14px/1 var(--printed); color: #46639a; }
 .score.stamped { border-color: transparent; }
+/* 這一課沒有題目就不印得分格 */
+body.math:not(:has(.quiz)) .score { display: none; }
 .sheet:not(.below) > .head .score { position: absolute; top: 18px; left: calc(var(--margin-w) - 96px); margin: 0; }
 .sheet.right > .head .score { left: auto; right: var(--shell-pad); }
 

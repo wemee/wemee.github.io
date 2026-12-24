@@ -35,7 +35,7 @@ function reaches(arg: string, id: string, rest: string): boolean {
 }
 
 describe('紙邊的筆記都會出現', () => {
-  it('22 課都掃到了', () => expect(pages).toHaveLength(22));
+  it('26 課都掃到了', () => expect(pages).toHaveLength(26));
 
   it.each(pages)('%s', (page) => {
     const code = codeOf(page);

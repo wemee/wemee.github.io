@@ -1,7 +1,7 @@
 ---
 /**
  * /physics/ 物理實驗室：剖開的兩層樓。二樓層板與實驗桌上六台課程儀器，
- * 一樓是搬不上去的兩台大機器和一扇往戶外（電波區）的門。
+ * 一樓是搬不上去的三台：兩台大機器、一座吊在樓板上的磁擺，還有一扇往戶外（電波區）的門。
  * 接線在 lib/physics/bench/room.ts，機器長相在 previews/art.ts，會動的在 previews/screens.ts。
  */
 import SiteShell from '@/layouts/SiteShell.astro';
@@ -14,7 +14,7 @@ import '@/styles/themes/physics.css';
 <SiteShell
   workId="physics"
   title="物理視覺化"
-  description="從耦合振子到貝爾不等式的 6 課互動式物理視覺化，外加電波專區 6 課與 N 體運動、幽靈塞車兩個獨立模擬器。每一頁都接回站內的數學專區：正常模態就是特徵向量、Ising 用的是 MCMC、不確定性原理就是傅立葉對偶。"
+  description="從耦合振子到貝爾不等式的 6 課互動式物理視覺化，外加電波專區 6 課與 N 體運動、三顆磁鐵、幽靈塞車三個獨立模擬器。每一頁都接回站內的數學專區：正常模態就是特徵向量、Ising 用的是 MCMC、不確定性原理就是傅立葉對偶。"
   themeColor="#d8d2c1"
 >
   <Fragment slot="head">
@@ -53,9 +53,10 @@ import '@/styles/themes/physics.css';
 
     <div class="slab"><span class="ph-tape black">樓下是搬不上來的</span></div>
 
-    <section class="floor one" aria-label="一樓，兩台大機器和往戶外的門">
+    <section class="floor one" aria-label="一樓，三台搬不上去的機器和往戶外的門">
       <ul class="ground">
         <Machine id="nbody" glow="#8fc4ff" amps={3.6} />
+        <Machine id="magnets" glow="#ffe2a0" amps={0.6} />
         <Machine id="traffic" glow="#ff9478" amps={2.9} />
         <Door />
       </ul>
@@ -110,7 +111,8 @@ import '@/styles/themes/physics.css';
 
   .slab { position: relative; padding: 12px max(var(--shell-pad), (100% - 1210 * var(--s)) / 2); background: repeating-linear-gradient(135deg, #0000 0 11px, #00000024 11px 13px), #8b8576; box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.35), inset 0 -4px 0 rgb(0 0 0 / 0.35); font-size: 17px; }
   .one { overflow: hidden; padding-top: calc(44 * var(--s)); background: linear-gradient(#93a696 0 62%, var(--ph-wall-low) 62% calc(62% + 5px), #8b9f8f calc(62% + 5px)); }
-  .ground { grid-template-columns: repeat(3, auto); padding-bottom: 26px; }
+  /* 四樣東西要站得下，所以比樓上再小一號 */
+  .ground { --u: calc(var(--s) * 0.79); grid-template-columns: repeat(4, auto); padding-bottom: 26px; }
   .ground::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 104px; background: linear-gradient(#5b5648 0 5px, #7d7664 5px); }
 
   .trip { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; background: var(--ph-black); box-shadow: 0 0 0 2px #f1ecdd, 0 10px 0 2px rgb(0 0 0 / 0.35); font-size: 20px; text-align: center; word-break: keep-all; animation: ph-drop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); }
@@ -135,6 +137,8 @@ import '@/styles/themes/physics.css';
     .shelf :global(.machine)::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 66px; background: linear-gradient(var(--ph-wood-hi) 0 9px, var(--ph-wood) 9px 59px, var(--ph-wood-lo) 59px); }
     .ground :global(.machine)::after { content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: 0; height: 66px; background: linear-gradient(#5b5648 0 5px, #7d7664 5px); }
     .one { padding-top: 0; }
+    /* 吊桿切在天花板，不要伸到上一層的標籤後面 */
+    .ground :global([data-machine='magnets']) { overflow-y: clip; }
   }
 </style>
 

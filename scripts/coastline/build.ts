@@ -5,6 +5,7 @@
  *    curl -A 'coastline-ruler/1.0' -o coast.json https://overpass-api.de/api/interpreter --data-urlencode \
  *      'data=[out:json][timeout:180];way["natural"="coastline"](21.7,119.2,25.5,122.2);out body geom;'
  * 2. npx esbuild scripts/coastline/build.ts --bundle --format=esm --platform=node --alias:@=./src --outfile=node_modules/.cache/coastline.mjs && node node_modules/.cache/coastline.mjs coast.json
+ * 3. 目錄的小圖用的是縮過的輪廓，接著跑 scripts/coastline/outline.ts。
  *
  * 一條海岸在 OSM 裡切成很多段，照節點編號頭尾相接成一圈；接不成一圈的（被下載範圍切斷的）丟掉。
  */

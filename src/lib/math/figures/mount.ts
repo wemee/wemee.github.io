@@ -7,13 +7,14 @@ import { clamp, damp, fitCanvas, reducedMotion } from '@/lib/kit';
 import { Plot } from '../paper/plot';
 import type { Pt } from '../paper/pen';
 import { calculus } from './calculus';
+import { fractals } from './fractals';
 import { linalg } from './linalg';
 import { probstat } from './probstat';
 import { singles } from './singles';
 import type { Figure } from './types';
 
-/** key 是 works.ts 的 id，figures.test.ts 會檢查 22 件都有 */
-export const FIGURES: Record<string, Figure> = { ...linalg, ...calculus, ...probstat, ...singles };
+/** key 是 works.ts 的 id，figures.test.ts 會檢查一件都沒少 */
+export const FIGURES: Record<string, Figure> = { ...linalg, ...calculus, ...probstat, ...singles, ...fractals };
 
 /** 演到第幾秒 → k。來回的那種在兩端多停一下，才看得清楚頭尾 */
 export function autoK(figure: Figure, seconds: number): number {

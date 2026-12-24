@@ -15,7 +15,7 @@ const spy = (seen: number[]) =>
   }) as CanvasRenderingContext2D;
 HTMLCanvasElement.prototype.getContext = (() => spy([])) as never;
 
-describe('22 格小圖', () => {
+describe('目錄的小圖', () => {
   const lessons = worksByArea('math').map((w) => w.id).filter((id) => !['linalg', 'calculus', 'probstat'].includes(id));
   it('每一件數學作品都有自己的小圖，沒有多的', () => {
     expect(Object.keys(FIGURES).sort()).toEqual(lessons.sort());
