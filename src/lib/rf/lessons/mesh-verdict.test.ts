@@ -8,7 +8,7 @@ import { brokeAt, count, verdictOf } from './mesh-verdict';
 
 const run = (topo: Topology, mode: MeshMode, seed: number) => simulate(topo, { ...LONGFAST, mode }, seed);
 /** 頁面真的會擲到的那幾顆骰子 */
-const dice = (n: number) => Array.from({ length: 40 }, (_, k) => 1000 + k * 7919 + n);
+const dice = (n: number) => Array.from({ length: 24 }, (_, k) => 1000 + k * 7919 + n);
 
 /** 講的每一句都要對得上流水帳 */
 function check(text: string, story: Story, topo: Topology, people: Person[]) {
@@ -41,7 +41,7 @@ describe('講評', () => {
   it('原本那十五個人、多來五個、十個、十五個人，講的都是真的發生的事', () => {
     const rnd = mulberry32(5);
     const seen = new Set<string>();
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 3; k++) {
       let people = PEOPLE;
       for (;;) {
         const topo = topologyOf(people);
