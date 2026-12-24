@@ -1097,9 +1097,11 @@ export function start(): void {
       if (el.dataset.view) go(el.dataset.view as View);
     });
     // 手機上格子和答案早就捲過去了，帶你回去看；桌機的圖黏著，捲過頭才拉回來一點。題目旁邊的那幾顆不用，圖一直在
-    const over = panel.getBoundingClientRect().top;
+    // 直拿的手機，算式的上半會先捲走；其他時候圖就停在 stage 的 top（頂欄下面）
+    const phone = getComputedStyle(sheet).display === 'flex';
+    const over = panel.getBoundingClientRect().top - (phone ? 0 : parseFloat(getComputedStyle(stage).top) || 0);
     if (over >= 0 || !el.closest('.tries')) return;
-    const by = stage.clientWidth > 860 ? over : sheet.querySelector('.head')!.getBoundingClientRect().bottom;
+    const by = !phone ? over : sheet.querySelector('.head')!.getBoundingClientRect().bottom;
     window.scrollBy({ top: by, behavior: calm ? 'auto' : 'smooth' });
   });
   const screenTry = document.querySelector<HTMLElement>('[data-screen]');

@@ -82,10 +82,6 @@ import Tex from '@/components/math/Tex.astro';
 </MathLayout>
 
 <style>
-  /* 橫拿的手機：紙再矮也要放得下人群、隊伍和尺，不夠就比畫面高一點 */
-  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
-  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
-  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
   .crowd-tools { bottom: auto; right: 40px; }
   :global(.formula.m .formula-tex) { font-size: 16px; }
   /* 章蓋在人群上，排隊的人和百分比要一直看得到 */

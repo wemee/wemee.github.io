@@ -98,10 +98,6 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   .table button[data-done] .ans::before { display: none; }
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
-  /* 小一點的手機：圖再矮就看不出水位的起伏了 */
-  @media (max-width: 860px) and (min-height: 481px) {
-    :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
-  }
   @media (max-width: 860px) {
     :global(#stage) { --stamp-right: 84px; --stamp-bottom: 28%; }
     .said { left: 62px; max-width: calc(100% - 380px); font-size: 17px; }

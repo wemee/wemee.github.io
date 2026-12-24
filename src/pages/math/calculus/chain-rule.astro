@@ -85,7 +85,7 @@ import Tex from '@/components/math/Tex.astro';
     :global(#weave) { --stamp-size: 112px; }
   }
   /* 和 chain-rule.mount.ts 換成直的排法同一個寬度：上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
-  @media (max-width: 699px) {
+  @media (max-width: 699px), (max-width: 860px) and (max-height: 480px) {
     .read { left: 0; right: 0; top: auto; bottom: 4px; justify-content: center; gap: 12px; font-size: 34px; text-align: center; }
     .read small { font-size: 15px; }
   }

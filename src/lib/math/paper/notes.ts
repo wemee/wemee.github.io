@@ -173,7 +173,7 @@ export function showQuiz(stage: HTMLElement): void {
   const { bottom } = quiz.querySelector('.quiz-say')!.getBoundingClientRect();
   if (top >= free - 2 && bottom <= innerHeight) return;
   // 捲過這張紙的盡頭，圖會被推出畫面
-  const most = sheet.getBoundingClientRect().bottom - stage.offsetHeight;
+  const most = sheet.getBoundingClientRect().bottom - stage.offsetHeight - (parseFloat(getComputedStyle(stage).top) || 0);
   scrollBy({ top: Math.min(top - (phone ? free : innerHeight * 0.25), most), behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 

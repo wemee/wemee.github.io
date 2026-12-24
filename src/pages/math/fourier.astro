@@ -97,7 +97,8 @@ import Sheet from '@/components/math/Sheet.astro';
   }
   /* 手機橫拿：畫在中間，字放左邊，按鈕放右上 */
   @media (max-width: 860px) and (max-height: 480px) {
-    .fx-hint, [data-tools] > .fx-hint { left: 14px; bottom: 88px; translate: none; max-width: 32%; font-size: 19px; }
+    .sheet:has(#stage) { --stage-h: max(86svh, 330px); }
+    .fx-hint, [data-tools] > .fx-hint { left: 14px; bottom: 88px; translate: none; max-width: 45%; font-size: 19px; }
     .fx-tools { left: auto; right: 56px; top: 6px; bottom: auto; flex-direction: column; }
     .fx-tools .math-btn { flex: none; padding-inline: 14px; }
     /* 右邊有按鈕、矮又窄，章縮小擠在畫和按鈕中間 */

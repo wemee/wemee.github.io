@@ -86,10 +86,6 @@ import Tex from '@/components/math/Tex.astro';
   .keep { white-space: nowrap; }
   /* 左上角要寫「跟最好的比幾 %」，靜音鈕讓到右邊 */
   @media (min-width: 861px) { :global(.sheet.right .mute) { left: auto; right: calc(var(--margin-w) + 12px); } }
-  /* 橫拿的手機：紙再矮也要看得到整頂帳篷和洞 */
-  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
-  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
-  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
   .go { background: var(--mark); }
   @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
   /* 甲上蓋在天空那一角，底下的紅色和總長要看得到 */

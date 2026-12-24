@@ -81,7 +81,7 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
 <style>
   /* 圖很寬，筆記在底下：把圖黏在頂端，看筆記的時候還看得到鯨魚 */
   @media (min-width: 861px) {
-    :global(.sheet.below > .stage) { position: sticky; top: 0; z-index: 2; }
+    :global(.sheet.below > .stage) { position: sticky; z-index: 2; }
     :global(.sheet.below) { --stage-h: clamp(380px, min(66svh, 100svh - 230px), 720px); }
   }
   /* 一行一條白紙貼在圖上：色紙貼得再高，數字也壓在乾淨的底上，又不會蓋掉整塊圖 */
@@ -135,10 +135,6 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   @media (max-width: 1000px) {
     .gap b { font-size: 42px; }
     .ledger, .ledger :global(i) { font-size: 16px; }
-  }
-  /* 小一點的手機：圖再矮，色紙就看不清楚了 */
-  @media (max-width: 860px) and (min-height: 481px) {
-    :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
   }
   @media (max-width: 860px) {
     :global(#stage) { --stamp-right: 31%; --stamp-bottom: 35%; }
