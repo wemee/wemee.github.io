@@ -164,7 +164,7 @@
 /* 換張的時候，舊的那張：抄下剛剛看得到的那一段，--cut 是紙頭捲到上面多遠（負的）。
    撕下來的蓋在新的一張上面，抽別張上來的時候壓在底下 */
 .was { position: absolute; z-index: 0; inset: 52px 0 auto; pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 -1px 0 var(--edge)) drop-shadow(6px 8px 0 var(--cast)); }
-.was.torn { z-index: 2; }
+.was[data-torn] { z-index: 2; }
 .leaf { position: relative; overflow: hidden; -webkit-mask: var(--teeth); mask: var(--teeth); }
 .leaf > .head { margin-top: var(--cut); }
 .leaf > .folds { top: var(--cut); }

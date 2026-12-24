@@ -611,7 +611,7 @@ export function openDesk(): void {
    */
   function slideAway(was: HTMLElement | null, id: string, torn: boolean) {
     if (!was) return;
-    was.classList.toggle('torn', torn);
+    was.toggleAttribute('data-torn', torn);
     const duration = torn ? 560 : 360;
     const move = (end: string, offset = 1) =>
       was.animate(
