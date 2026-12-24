@@ -110,7 +110,9 @@ const juice = 'src/lib/games/phaser/games/demo';
 const articles = () => readdirSync('src/content/blog').filter((f) => f.endsWith('.md')).map((f) => /^title:(.*)$/m.exec(read(`src/content/blog/${f}`))![1]).join('');
 /** 首屏：開場的字、牆後的門牌、樓下那行大字 */
 const homeFirst = () => `${DIGITS} ${han(code(`${home}/Opening.astro`, 'src/lib/home/stage.ts'))}${TRIOS.flat().map((t) => title(t.id)).join('')}${han(pick(`${home}/Rooms.astro`, /<h2[^>]*>(.*?)<\/h2>/g))}`;
-const doorplates = (face: string) => ROOMS.filter((r) => r.face === face).map((r) => title(r.id)).join('');
+/** 一套門牌字：用它的那幾戶的名字，加上拿它在房間裡畫字的那幾間的程式 */
+const doorplates = (face: string, family: string) => ROOMS.filter((r) => r.face === face).map((r) => title(r.id)).join('')
+  + readdirSync(`${home}/rooms`).filter((f) => read(`${home}/rooms/${f}`).includes(family)).map((f) => han(code(`${home}/rooms/${f}`))).join('');
 
 /** 使用者自己打、常常寫在停車場地上的字。這份不在原始碼裡，只能列 */
 const ON_THE_GROUND = '樓層區號柱車位格地下室頂平面前後左右上中下旁邊對面門口路巷弄街段橋樹燈桿電線梯手扶入出收費亭停場機汽身障婦幼親子充電藍綠紅黃橘橙紫粉白黑灰棕咖啡金銀東西南北第一二三四五六七八九十百千根個棟館廳超商全聯家樂福便利店加油站學校醫院公園捷運高鐵火車廟市靠近最裡外側轉角牆週日一二三四五六昨今天，。、？！：；（）「」｜…';
@@ -144,12 +146,12 @@ export const FONTS: Font[] = [
   },
   {
     out: 'public/works/home/home-black.woff2', from: 'notoBlack', licence: 'public/works/home/OFL.txt',
-    text: () => DIGITS + doorplates('black') + han(code(...['collision', 'tetris', 'tactics'].map((id) => `${home}/rooms/${id}.ts`))),
+    text: () => DIGITS + doorplates('black', 'Home Black'),
   },
-  { out: 'public/works/home/home-hand.woff2', from: 'iansui', licence: 'public/works/home/OFL.txt', text: () => doorplates('hand') },
-  { out: 'public/works/home/home-brush.woff2', from: 'yujiBoku', licence: 'public/works/home/OFL.txt', text: () => doorplates('brush') },
-  { out: 'public/works/home/home-serif.woff2', from: 'serifBlack', licence: 'public/works/home/OFL.txt', text: () => DIGITS + doorplates('serif') },
-  { out: 'public/works/home/home-fat.woff2', from: 'dela', licence: 'public/works/home/OFL.txt', text: () => doorplates('fat') },
+  { out: 'public/works/home/home-hand.woff2', from: 'iansui', licence: 'public/works/home/OFL.txt', text: () => doorplates('hand', 'Home Hand') },
+  { out: 'public/works/home/home-brush.woff2', from: 'yujiBoku', licence: 'public/works/home/OFL.txt', text: () => doorplates('brush', 'Home Brush') },
+  { out: 'public/works/home/home-serif.woff2', from: 'serifBlack', licence: 'public/works/home/OFL.txt', text: () => DIGITS + doorplates('serif', 'Home Serif') },
+  { out: 'public/works/home/home-fat.woff2', from: 'dela', licence: 'public/works/home/OFL.txt', text: () => doorplates('fat', 'Home Fat') },
 
   /* 學、讀 */
   { out: 'public/fonts/noto-black-learn.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt', text: () => pick('src/pages/learn/index.astro', /area: 'lab', name: '([^']+)'/g) },
