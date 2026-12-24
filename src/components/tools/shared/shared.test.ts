@@ -39,7 +39,7 @@ describe('createIntake', () => {
     accept: 'image/*',
     onFiles: (files: File[], from: string) => got.push([from, files.map((f) => f.name)]),
     onText: (text: string, from: string) => got.push([`${from} 文字`, text]),
-    onReject: (files: File[]) => got.push(['拒絕', files.map((f) => f.name)]),
+    onReject: (files: File[], some: boolean) => got.push([some ? '跳過' : '拒絕', files.map((f) => f.name)]),
     onDrag: (h: Hover | null) => hovers.push(h),
   };
   beforeEach(() => {
@@ -51,14 +51,14 @@ describe('createIntake', () => {
   const png = file('a.png', 'image/png');
   const png2 = file('b.png', 'image/png');
 
-  it('拖放：預設只拿第一個，multiple 全拿，不收的不混進來', () => {
+  it('拖放：預設只拿第一個，multiple 全拿，不收的不混進來，但會說一聲', () => {
     intake = createIntake(options);
     fire('drop', document.body, transfer([png, png2]));
     intake.destroy();
     intake = createIntake({ ...options, multiple: true });
     fire('drop', document.body, transfer([png, file('x.pdf'), png2]));
     fire('drop', document.body, transfer([file('x.pdf')]));
-    expect(got).toEqual([['drop', ['a.png']], ['drop', ['a.png', 'b.png']], ['拒絕', ['x.pdf']]]);
+    expect(got).toEqual([['drop', ['a.png']], ['drop', ['a.png', 'b.png']], ['跳過', ['x.pdf']], ['拒絕', ['x.pdf']]]);
   });
 
   it('掉在放置區外面：不收，但也不讓瀏覽器把它打開', () => {

@@ -1,5 +1,5 @@
 /**
- * Numeric regression checks for the /physics/ scenes.
+ * Numeric regression checks for the /physics/ lessons.
  *
  *   npm run check:physics
  *
@@ -16,13 +16,13 @@
  *   - the barrier is 1% of the box width, so "watch ψ decay inside the wall"
  *     was invisible until a magnified panel was added
  *
- * Redesigned lessons keep their physics in src/lib/physics/lessons/ with no DOM at
- * all, and are checked in a file of their own next to this one (tunneling, ising).
- * The rest are still Canvas2DBase subclasses, so a tiny DOM stub (domstub.ts) lets
- * the *real* classes run under Node — no logic is duplicated here. TypeScript's
- * `private` is compile-time only, so the checks reach into internals via
- * bracket access on an `any`; that is deliberate, and keeps the production
- * classes free of test-only escape hatches.
+ * Every lesson keeps its physics in src/lib/physics/lessons/ as plain functions and
+ * classes with no DOM, and the pages draw what they return, so checking those modules
+ * is checking what the visitor sees — no logic is duplicated here. Bigger ones live in
+ * a file of their own next to this one (nbody, ising, tunneling).
+ *
+ * The last two checks run real canvas painters with extreme inputs. domstub.ts gives
+ * them a 2D context that swallows every call; it is shared with scripts/rf-check.
  */
 import { installDomStub } from './domstub';
 installDomStub();
@@ -288,7 +288,7 @@ ok('film drawing, empty and exposed', () => {
 
 console.log('');
 if (failures === 0 && bad === 0) {
-  console.log(`ALL CHECKS PASSED (${'physics scenes'})`);
+  console.log('ALL CHECKS PASSED (physics)');
   process.exit(0);
 }
 console.log(`${failures} numeric check(s) failed, ${bad} draw path(s) threw`);

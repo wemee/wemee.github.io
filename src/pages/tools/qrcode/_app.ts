@@ -343,7 +343,7 @@ const hide = (name: string, hidden: boolean) => {
 };
 
 /** 剛剛發生的事：沒開成、存好了。留到使用者做下一個動作為止，重掃和示範都不能洗掉它 */
-let told: { text: string; at: 'do' | 'read' } | null = null;
+let told: { text: string; at: 'do' | 'read'; keep?: boolean } | null = null;
 /** 寫在他剛按的那顆按鈕旁邊 */
 function tell(text: string, at: 'do' | 'read' = 'do') {
   told = { text, at };
@@ -509,9 +509,12 @@ function fitText() {
     };
     const sizes = [1, 0.85, 0.72, 0.62, 0.53].map((k) => Math.max(16, Math.round(base * k)));
     if (sizes.at(-1)! > 22) sizes.push(22, 18);
-    const width = narrow ? full : full - 72;
+    // 只差一兩個字就會多一行的，用到箭頭那麼寬、或縮一級字，排成一行：中文的詞才不會被切開
+    const single = text.includes('\n') ? undefined : sizes.slice(0, 2).find((px) => measure(px, text) * 1.01 <= full);
+    const width = narrow || single ? full : full - 72;
     const small = Math.round(base * 0.53);
     size =
+      single ??
       sizes.find((px) => {
         const lines = text.split('\n').map((line) => Math.max(1, Math.ceil((measure(px, line) * 1.03) / width)));
         // 句子裡夾著長網址，能少切一次是一次
@@ -826,7 +829,10 @@ const intake = createIntake({
     fill(text.trim());
     changed();
   },
-  onReject: () => tell('這個不是圖片，讀不了。'),
+  onReject: (_, some) => {
+    tell(some ? '不是圖片的沒有讀。' : '這個不是圖片，讀不了。');
+    told!.keep = some; // 圖還在開，讀到字的時候要留著
+  },
   onDrag: (h) => {
     if (!dragging === !h) return;
     dragging = h && { text: h.text };
@@ -863,7 +869,7 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
   if (!calm) pop.kick(1.2);
   sound.thud({ freq: 150 });
   search = 'busy';
-  told = null;
+  if (!told?.keep) told = null;
   refresh();
   lookHere();
   const mine = photo;
@@ -940,16 +946,19 @@ let opening = false;
 async function startCamera() {
   if (opening) return; // 連按兩下會開兩次，第一次的燈就關不掉了
   act();
-  if (mode !== 'make') actions.close();
   tell('正在開相機…', 'read');
   opening = true;
+  let opened: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } });
+    opened = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } });
   } catch {
     return tell(navigator.mediaDevices ? '相機沒開成。到瀏覽器設定允許相機，或改用「選圖片讀」。' : '這個瀏覽器不給用相機，改用「選圖片讀」。', 'read');
   } finally {
     opening = false;
   }
+  // 真的開了才收掉圖；沒開成的話，剛讀到的網址還要留著
+  if (mode !== 'make') actions.close();
+  stream = opened;
   told = null;
   setAside();
   mode = 'camera';

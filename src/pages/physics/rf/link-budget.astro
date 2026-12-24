@@ -31,7 +31,7 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   title="路徑損耗與鏈路預算"
   description="拿著無線電往外走，每遠一倍就扣 6 dB。把發射功率、天線、接收靈敏度記成一本帳，背包剩一公斤，看你怎麼把錢花到登山口。"
   heading={'走一路，\n花一路'}
-  glyphs="登山口公里尺，錢花光"
+  glyphs="登山口公里尺，錢花光已未送達透支夠"
   math
 >
   <link slot="head" rel="stylesheet" href={hand} />
@@ -107,7 +107,7 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   <Adjoining slot="sheets" here="走一路，花一路" sheets={[
     { href: '/physics/rf/', title: '整張地圖', note: '六站在同一座山上' },
     { href: '/physics/rf/fresnel/', title: '菲涅耳區與刀鋒繞射', note: '那座山到底收了什麼錢' },
-    { href: '/physics/rf/shannon/', title: '香農容量極限', note: '耳朵能尖到什麼程度' },
+    { href: '/physics/rf/shannon/', title: '夏農極限', note: '耳朵能尖到什麼程度' },
     { href: '/blog/lora-meshtastic-intro/', title: 'LoRa 與 Meshtastic 入門', note: '那片小板子是什麼、怎麼買' },
     { href: '/physics/rf/antenna/', title: '天線陣列與波束成形', note: '那 6 dB 的天線怎麼來的' },
   ]} />
@@ -137,8 +137,6 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   .rf-mark.tag-left .rf-tag { left: auto; right: calc(var(--size) * 0.36); }
   .rf-mark.is-hushed .rf-tag { visibility: hidden; }
   .rf-mark.is-deaf .rf-tag { background: #b3261e; }
-  /* 留在稜線的無線電和留守人拿不起來：站在他們後面的人要抓得到 */
-  div.rf-mark { pointer-events: none; }
   /* 底圖回來之後，登山口左邊印著「沙沙林」：標籤舉高一點，不要壓到 */
   @media (min-width: 600px) { #map:not(.no-hills) .rf-mark.is-deaf .rf-tag { bottom: calc(var(--size) * 0.8); } }
   /* 靠近登山口就吸過去；錢夠走到的時候，留守人站起來揮手 */
@@ -148,10 +146,11 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   @media (prefers-reduced-motion: reduce) { .rf-mark.is-hopping { transition: none; } .rf-mark.is-keeper.is-calling .rf-icon { animation: none; } }
   /* 背不動 */
   .rf-mark.is-flat .rf-icon, .rf-mark.is-flat.is-held .rf-icon { transform: rotate(-84deg) translate(4px, -8px); }
-  /* 布條掛到右上角圖例的位置：路的兩頭和中間那個叉都要看得到 */
+  /* 布條掛到右上角圖例的位置：路的兩頭和中間那個叉都要看得到。收起來之後，門剛好塞在圖例和背包中間 */
   @media (min-width: 1200px), (min-width: 860px) and (min-aspect-ratio: 6/5) {
-    .rf-stage:has(#rf-finish:not([hidden])) .rf-margin { visibility: hidden; }
-    .rf-stage > .rf-finish { left: auto; right: 30px; bottom: 392px; width: 284px; margin: 0; grid-template-columns: 78px 1fr; padding: 14px 14px 16px 4px; }
+    .rf-stage:has(#rf-finish:not([hidden], .is-tucked)) .rf-margin { visibility: hidden; }
+    .rf-stage > .rf-finish { left: auto; right: 30px; bottom: 392px; margin: 0; }
+    .rf-stage > .rf-finish:not(.is-tucked) { width: 284px; grid-template-columns: 78px 1fr; padding: 14px 14px 16px 4px; }
     .rf-finish canvas { width: 88px; height: 200px; margin: -34px 0 -6px; }
     .rf-finish .line { font-size: 16px; line-height: 1.55; }
     .rf-finish .rf-key { padding: 8px 12px; font-size: 15px; }
@@ -174,8 +173,6 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   }
   /* 門排成兩行，窄一點：小手機上人就站在它右邊，太寬的話鏡頭會為了讓開而縮小 */
   @media (max-width: 599px) { #rf-finish.is-tucked .rf-key { max-width: 138px; padding: 5px 6px; font-size: 14px; } }
-  /* 只在「下一課：」後面斷行，課名不要被切成「菲涅耳／區」 */
-  #rf-finish .rf-key { word-break: keep-all; }
   .rf-margin i.toll { height: 13px; background: radial-gradient(circle at 0 50%, transparent 11px, var(--rf-ink) 11.5px 12.6px, transparent 13px 24px, var(--rf-ink) 24.5px 25.6px, transparent 26px 50px, var(--rf-ink) 50.5px 51.6px, transparent 52px); }
 </style>
 

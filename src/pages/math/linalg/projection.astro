@@ -1,274 +1,97 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/linalg.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
-
-const PLANE_PRESETS = [
-  { id: 'xy', label: 'X-Y 平面', hint: '法向量 = (0, 0, 1) — 投影到水平面，把 Z 變 0', normal: [0, 0, 1] },
-  { id: 'xz', label: 'X-Z 平面', hint: '法向量 = (0, 1, 0) — 把 Y 變 0（地板）', normal: [0, 1, 0] },
-  { id: 'yz', label: 'Y-Z 平面', hint: '法向量 = (1, 0, 0) — 把 X 變 0', normal: [1, 0, 0] },
-  { id: 'tilted', label: '斜面', hint: '法向量 = (1, 1, 1) — 跟三軸都不平行的平面', normal: [1, 1, 1] },
-];
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="linalg"
-  slug="projection"
-  seoTitle="投影 (Projection)"
-  seoDescription="把一個向量「壓」到一條線或一個平面上 — 線性回歸與 PCA 的幾何基礎。"
+<MathLayout
+  title="投影：最近的地方，為什麼剛好是直角"
+  description="一把尺、一根圖釘、一條橡皮筋。放手，它自己滑到最近的地方，三角板剛好卡得進去。再把橡皮筋拴上十三個點，看懂最小平方和線性迴歸其實是同一個影子。"
+  ask="尺上哪一點，離圖釘最近？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">在牆上拉一個影子。投影就是找「最接近的影子」— 線性回歸與壓縮演算法的幾何核心。</p>
+  <Note>迴紋針夾在尺上，只能滑左滑右。把它拉開，放手。</Note>
+  <Note id="let" hint="拉開迴紋針，放手">它一定停在三角板卡得進去的地方。歪著拉的橡皮筋都是斜邊，斜邊一定比較長，所以最近的那點，剛好是<b data-part="90">直角</b>。</Note>
+  <Note id="pin" hint="把圖釘搬到別的地方">搬去哪裡都一樣。光從尺的正上方照下來，箭頭落在尺上的<b data-part="s">影子</b>就叫投影；影子搆不到的那一段，<b data-part="r">橡皮筋</b>，叫誤差。</Note>
+  <Note id="ruler" hint="抓住尺尾巴的洞，轉一轉">尺是一條規定：答案只准待在這條線上。規定換了，最近的答案也跟著換。</Note>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- 左：3D 視覺化 -->
-      <div class="lg:col-span-2">
-        <div id="scene-container" class="rounded-lg border border-base-600 bg-base-900 overflow-hidden shadow-lg" style="height: 60vh; min-height: 420px;"></div>
+  <Formula
+    tex={String.raw`\p{s}{\hat v}=\frac{\p{a}{a}\cdot\p{v}{v}}{\p{a}{a}\cdot\p{a}{a}}\,\p{a}{a}`}
+    parts={{ s: '影子', a: '沿著尺的箭頭，多長都可以，下面會除掉', v: '原點到圖釘的箭頭' }}
+    say="v 的投影等於 a 內積 v 除以 a 內積 a，再乘上 a"
+  />
+  <Formula
+    size="m"
+    tex={String.raw`\p{a}{a}\cdot(\p{v}{v}-\p{s}{\hat v})=\p{90}{0}`}
+    parts={{ 90: '內積是 0，就是垂直' }}
+    say="a 內積 v 減投影等於 0"
+    idle="三角板卡進去，寫成算式就是這樣"
+  />
 
-        <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div class="flex items-center gap-2 px-3 py-2 rounded bg-base-800 border border-base-600">
-            <span class="w-3 h-3 rounded" style="background:#ff9800"></span> 原向量 v
-          </div>
-          <div class="flex items-center gap-2 px-3 py-2 rounded bg-base-800 border border-base-600">
-            <span class="w-3 h-3 rounded" style="background:#00e5ff"></span> 投影 Pv
-          </div>
-          <div class="flex items-center gap-2 px-3 py-2 rounded bg-base-800 border border-base-600">
-            <span class="w-3 h-3 rounded" style="background:#ff5252"></span> 殘差 (v − Pv)
-          </div>
-          <div class="flex items-center gap-2 px-3 py-2 rounded bg-base-800 border border-base-600">
-            <span class="w-3 h-3 rounded opacity-40" style="background:#4dd0e1"></span> 目標子空間
-          </div>
-        </div>
-      </div>
+  <Challenge goals={['橡皮筋斷了，用三角板找出最近的地方', '讓箭頭的影子剛好是 0', '找出三根不同的圖釘，影子一模一樣']}>
+    <button class="math-btn start" data-do="start">老師，出題</button>
+  </Challenge>
+  <Note id="same" hint="第三題做出來再看">排在同一條垂直線上的，影子都一樣。所以只看影子，猜不回去是誰。</Note>
 
-      <!-- 右：控制 -->
-      <div class="space-y-4">
-        <!-- 模式 -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🎯 投影到
-          </div>
-          <div class="p-3 grid grid-cols-2 gap-2">
-            <button id="mode-plane" class="px-3 py-2 text-sm rounded bg-accent-blue/30 border border-accent-blue text-base-50 transition">平面 (2D)</button>
-            <button id="mode-line" class="px-3 py-2 text-sm rounded bg-base-700 hover:bg-base-600 border border-base-600 text-base-100 transition">直線 (1D)</button>
-          </div>
-        </div>
+  <Sheet slot="more" id="act2" margin="right" title="十三個點，想用一枝鉛筆穿過去">
+    <div slot="stage" class="stage-tools"><button class="math-btn" data-do="rub">擦到剩三個點</button></div>
+    <Note>穿不過去，只好每個點拴一條橡皮筋，只准直直地拉。扳歪鉛筆的一頭，放手。</Note>
+    <Note id="fit" hint="扳歪鉛筆，放手">十三條橡皮筋吵完架，停在總能量最少的地方。拉長兩倍，存的能量變四倍，所以<b data-part="r">總帳</b>是每一條的長度先平方再加起來。讓它最小的那條線，叫最小平方線，試算表裡的「趨勢線」就是它。</Note>
+    <Note id="odd" hint="抓住那個黃色的點，往下拖到底">一個點鬧起來，整枝鉛筆都被拖過去。長度要平方，所以離得最遠的人講話最大聲。</Note>
+    <Note id="three" hint="按「擦到剩三個點」">三個點的高度，可以看成空間裡<b data-part="y">一個點</b>的三個座標。左邊三條橡皮筋搬到右邊，頭尾接起來，兩端剛好就是<b data-part="r">那一條</b>。</Note>
+    <Note id="plane" hint="拖平面上的黃點，放手">鉛筆不管怎麼擺，都只能在<b data-part="A">這張平面</b>上走。最好的那枝鉛筆，就是懸空那個點的<b data-part="q">影子</b>。又是橡皮筋，又是<b data-part="90">直角</b>，跟第一張紙是同一件事。</Note>
+    <Formula
+      tex={String.raw`\p{q}{\hat y}=\p{A}{A}(\p{A}{A}^{\top}\p{A}{A})^{-1}\p{A}{A}^{\top}\p{y}{y}`}
+      parts={{ q: '影子：鉛筆在三個點那裡的高度', A: '兩欄，一欄全是 1，一欄是 x。所有鉛筆湊成的那張平面', y: '三個點的高度，懸空的那個點' }}
+      say="y hat 等於 A 乘 A 轉置 A 的反矩陣，乘 A 轉置，再乘 y"
+      idle="長得很兇，其實只是「影子」兩個字"
+    />
+    <Formula
+      size="m"
+      tex={String.raw`\p{A}{A}^{\top}(\p{y}{y}-\p{q}{\hat y})=\p{90}{0}`}
+      parts={{ 90: '橡皮筋和平面上兩個方向都垂直' }}
+      say="A 轉置乘 y 減 y hat 等於 0"
+      idle="和第一張紙的式子對照一下，尺換成平面而已"
+    />
+  </Sheet>
 
-        <!-- 法向量/方向 preset -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm">
-            🧭 <span id="vec-input-label">法向量 n</span>
-          </div>
-          <div class="p-3">
-            <div class="grid grid-cols-4 gap-2 mb-3">
-              {PLANE_PRESETS.map((p) => (
-                <button data-preset={p.id} class="px-1 py-1 text-[10px] rounded bg-base-700 hover:bg-accent-cyan/30 border border-base-600 text-base-100 transition truncate" title={p.hint} data-normal={JSON.stringify(p.normal)}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <div>
-                <div class="text-xs text-base-400 text-center mb-1">X</div>
-                <input type="number" id="n-x" value="0" step="0.1" class="m-input">
-              </div>
-              <div>
-                <div class="text-xs text-base-400 text-center mb-1">Y</div>
-                <input type="number" id="n-y" value="1" step="0.1" class="m-input">
-              </div>
-              <div>
-                <div class="text-xs text-base-400 text-center mb-1">Z</div>
-                <input type="number" id="n-z" value="0" step="0.1" class="m-input">
-              </div>
-            </div>
-            <p id="hint-line" class="text-xs text-base-400 mt-2 italic min-h-[1.5em]">平面模式：n 是平面的法向量 — 平面垂直於這個方向。</p>
-          </div>
-        </div>
+  <section slot="more" class="prose">
+    <h2>量的是直的，不是斜的</h2>
+    <p>趨勢線的誤差是上下的距離：x 當作準的，只有 y 會錯。如果兩邊都可能錯，就該量點到線的垂直距離，那條線叫主成分，在<a href="/math/linalg/svd/">奇異值分解</a>那一課。圖上的橡皮筋不和鉛筆垂直，垂直的是空間裡那一條，不要搞混。</p>
+    <h2>壓兩次和壓一次一樣</h2>
+    <p>影子已經躺在尺上了，再照一次也不會更扁：<Tex t={String.raw`P^2=P`} />。寫成矩陣，投影到尺上是 <Tex t={String.raw`P=\dfrac{aa^{\top}}{a^{\top}a}`} />；投影到平面上，就把沿著法線 <Tex t={String.raw`n`} /> 的那一份扣掉：<Tex t={String.raw`P=I-\dfrac{nn^{\top}}{n^{\top}n}`} />。</p>
+    <p>影子也可以斜斜地照。傍晚的影子拖得很長，那也是投影，照兩次還是一樣，只是它不再是最近的點。最近的那一種，影子和誤差互相垂直，矩陣左右對稱：<Tex t={String.raw`P^{\top}=P`} />。這一課畫的都是它。</p>
+    <h2>找不到答案，就找影子</h2>
+    <p>十三個點要用一條線穿過去，等於十三條方程式只有兩個未知數，通常無解。硬要答案，就把目標壓到「做得到的地方」上，拿影子當答案。只要 A 的兩欄不是同一個方向，<Tex t={String.raw`A^{\top}A`} /> 就有反矩陣，影子只有一個。</p>
+    <p>誤差為什麼偏偏要用平方，還有另一個理由，在<a href="/math/probstat/mle/">最大似然估計</a>那一課。</p>
+  </section>
+</MathLayout>
 
-        <!-- 輸入向量 -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-yellow text-sm">
-            🏹 輸入向量 v
-          </div>
-          <div class="p-3 grid grid-cols-3 gap-2">
-            <div>
-              <div class="text-xs text-base-400 text-center mb-1">X</div>
-              <input type="number" id="v-x" value="1" step="0.5" class="m-input">
-            </div>
-            <div>
-              <div class="text-xs text-base-400 text-center mb-1">Y</div>
-              <input type="number" id="v-y" value="2" step="0.5" class="m-input">
-            </div>
-            <div>
-              <div class="text-xs text-base-400 text-center mb-1">Z</div>
-              <input type="number" id="v-z" value="1.5" step="0.5" class="m-input">
-            </div>
-          </div>
-        </div>
+<style is:global>
+  .quiz .start { margin: 10px 0 4px; }
+  .stage-tools .math-btn[hidden] { display: none; }
+  /* KaTeX 的分數、直式是一層層疊起來的，空的那層會攔走滑鼠和手指。只讓有黃底線的項目接，上下疊的時候點的範圍縮小一點，不要搶到隔壁 */
+  .formula .katex { pointer-events: none; }
+  .formula .enclosing[data-part] { pointer-events: auto; }
+  .formula :is(.mfrac, .mtable) .enclosing[data-part]::after { inset: -4px -3px; }
+  /* 平面的右前角是把手，畫成弧形雙箭頭，不要黃底 */
+  .paper-grip.turner + .paper-blob { display: none; }
+  /* 左下角是座標軸，按鈕放到紙邊旁邊 */
+  #act2 .stage-tools { left: auto; right: calc(var(--margin-w) + 18px); }
+  @media (max-width: 860px) {
+    #act2 .stage-tools { right: 10px; top: 10px; bottom: auto; }
+    #stage .stage-stamp { bottom: 1%; }
+    .sheet .score canvas { margin: -13px; } /* 骨架的小章在手機會把整頁撐寬 5px */
+  }
+</style>
 
-        <!-- 結果 -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 計算結果
-          </div>
-          <div class="p-4 space-y-3 font-mono text-sm">
-            <div>
-              <div class="text-xs text-base-400 mb-1" set:html={tex('P = ')}></div>
-              <div id="proj-matrix" class="grid grid-cols-3 gap-1 text-xs"></div>
-            </div>
-            <hr class="border-base-600">
-            <div class="flex justify-between"><span class="text-base-400">|v|</span><span id="v-mag" class="text-base-50">0</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('|Pv|')}></span><span id="p-mag" class="text-accent-cyan">0</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('|v - Pv|')}></span><span id="r-mag" class="text-accent-red">0</span></div>
-            <hr class="border-base-600">
-            <div class="flex justify-between text-xs">
-              <span class="text-base-400" set:html={'正交性 ' + tex('Pv \\cdot (v - Pv)')}></span>
-              <span id="ortho" class="text-base-50">0</span>
-            </div>
-            <p class="text-xs text-base-400 italic">↑ 應該永遠是 0：投影向量與殘差互相垂直。</p>
-          </div>
-        </div>
-      </div>
-    </div>
+<script>
+  import { debug } from '@/lib/kit';
+  import { mountFit } from '@/lib/math/linalg/lessons/projectionFitMount';
+  import { mountProjection } from '@/lib/math/linalg/lessons/projectionMount';
 
-    <!-- 教學內容 -->
-    <section class="mt-12 max-w-3xl mx-auto">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 投影是什麼？</h2>
-
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>想像太陽從正上方照下來，你站在地上 — <strong class="text-base-50">影子就是你的投影</strong>。投影是「把一個向量壓到一個比它低維的空間（直線、平面）上」，而且要「壓得最接近」— 也就是<strong class="text-base-50">殘差（影子到原點的距離）要最小</strong>。</p>
-
-        <p>幾何上有個關鍵性質：<strong class="text-base-50">殘差永遠垂直於目標子空間</strong>。換句話說，<span set:html={tex('Pv')} /> 跟 <span set:html={tex('v - Pv')} /> 是直角關係（你可以在右邊看到正交性數值永遠是 0）。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📏 兩種投影公式</h3>
-
-        <p><strong class="text-accent-cyan">投影到一條直線</strong>（方向為單位向量 <span set:html={tex('\\hat{a}')} />）：</p>
-        <div class="my-4 flex justify-center" set:html={tex("P = \\hat{a}\\hat{a}^\\top, \\quad Pv = (\\hat{a}^\\top v)\\hat{a}", true)} />
-        <p>意思是：「v 在 <span set:html={tex('\\hat{a}')} /> 方向上的長度」乘以「<span set:html={tex('\\hat{a}')} /> 本身」。</p>
-
-        <p class="mt-4"><strong class="text-accent-cyan">投影到一個平面</strong>（法向量為單位向量 <span set:html={tex('\\hat{n}')} />）：</p>
-        <div class="my-4 flex justify-center" set:html={tex("P = I - \\hat{n}\\hat{n}^\\top, \\quad Pv = v - (\\hat{n}^\\top v)\\hat{n}", true)} />
-        <p>意思是：「把 v 沿著 <span set:html={tex('\\hat{n}')} /> 方向那個分量扣掉」 — 剩下的就是躺在平面上的部分。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 投影矩陣的兩個招牌性質</h3>
-        <ul class="list-disc list-inside space-y-2 ml-2">
-          <li><strong class="text-base-50">冪等</strong>（idempotent）：<span set:html={tex('P^2 = P')} /> — 把影子再投影一次還是同一個影子。投影過的東西已經在子空間裡了。</li>
-          <li><strong class="text-base-50">對稱</strong>：<span set:html={tex('P^\\top = P')} /> — 正交投影才有這性質。如果 <span set:html={tex('P^\\top \\ne P')} /> 那叫做「斜投影」，不一定最短距離。</li>
-        </ul>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>預設模式：投影到 <strong>X-Z 平面</strong>。看右邊的 <span set:html={tex('P')} /> 矩陣，注意 Y 那一列被清成 0 了 — 投影後 Y 分量永遠是 0。</li>
-          <li>把 v 改成 <code class="text-accent-cyan">(0, 5, 0)</code>（純 Y 方向）→ 投影完全變 0！因為 v 完全垂直於目標平面，影子是「一個點」（原點）。</li>
-          <li>切換到 <strong>直線模式</strong>，方向設 (1, 1, 0) → 投影是 v 在那條斜線上的影子。注意 <span set:html={tex('P')} /> 矩陣現在每個 cell 都長得像 <span set:html={tex('\\hat{a}_i \\hat{a}_j')} />。</li>
-          <li>觀察 <strong>正交性</strong> 那一行 — 不管你怎麼改 v 跟 n，永遠都是 0。這是投影的數學保證。</li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 投影 = 線性回歸</h3>
-        <p>當你在 Excel 點「加入趨勢線」，背後的數學就是<strong class="text-base-50">把資料投影到一條直線</strong>。給定一堆 <span set:html={tex('(x_i, y_i)')} /> 資料點，要找一條 <span set:html={tex('y = mx + b')} /> 最接近所有點 — 這就是把目標向量 <span set:html={tex('y')} /> 投影到「<span set:html={tex('X')} /> 的 column space」。一般公式：</p>
-        <div class="my-4 flex justify-center" set:html={tex("P = X(X^\\top X)^{-1} X^\\top", true)} />
-        <p>看到這個公式不要慌 — 它就是上面平面/直線公式的一般化。<span set:html={tex('(X^\\top X)^{-1}')} /> 是用來「歸一化」<span set:html={tex('X')} /> 的多欄（如果欄之間不正交），<span set:html={tex('X X^\\top')} /> 那部分跟前面 <span set:html={tex('\\hat{a}\\hat{a}^\\top')} /> 同樣是「在 column space 內」。</p>
-
-      </div>
-    </section>
-
-
-  <script>
-    import { ProjectionScene, type Vector3 } from '@/lib/math/linalg/ProjectionScene';
-    import { formatNumber } from '@/lib/math/linalg/MatrixMath';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const projMatrixEl = document.getElementById('proj-matrix')!;
-      const cells: HTMLDivElement[][] = [];
-      for (let i = 0; i < 3; i++) {
-        const row: HTMLDivElement[] = [];
-        for (let j = 0; j < 3; j++) {
-          const cell = document.createElement('div');
-          cell.className = 'p-cell';
-          cell.textContent = i === j ? '1' : '0';
-          projMatrixEl.appendChild(cell);
-          row.push(cell);
-        }
-        cells.push(row);
-      }
-
-      const vMagEl = document.getElementById('v-mag')!;
-      const pMagEl = document.getElementById('p-mag')!;
-      const rMagEl = document.getElementById('r-mag')!;
-      const orthoEl = document.getElementById('ortho')!;
-
-      const scene = new ProjectionScene({
-        containerId: 'scene-container',
-        onUpdate: ({ projectionMatrix, vMag, pMag, rMag, orthogonality }) => {
-          for (let i = 0; i < 3; i++) {
-            for (let j = 0; j < 3; j++) {
-              cells[i][j].textContent = formatNumber(projectionMatrix[i][j], 3);
-            }
-          }
-          vMagEl.textContent = vMag.toFixed(3);
-          pMagEl.textContent = pMag.toFixed(3);
-          rMagEl.textContent = rMag.toFixed(3);
-          orthoEl.textContent = Math.abs(orthogonality) < 1e-9 ? '0' : orthogonality.toExponential(2);
-        },
-      });
-
-      const nx = document.getElementById('n-x') as HTMLInputElement;
-      const ny = document.getElementById('n-y') as HTMLInputElement;
-      const nz = document.getElementById('n-z') as HTMLInputElement;
-      const vx = document.getElementById('v-x') as HTMLInputElement;
-      const vy = document.getElementById('v-y') as HTMLInputElement;
-      const vz = document.getElementById('v-z') as HTMLInputElement;
-      const hintLine = document.getElementById('hint-line')!;
-      const vecInputLabel = document.getElementById('vec-input-label')!;
-
-      const readNormal = (): Vector3 => [
-        parseFloat(nx.value) || 0,
-        parseFloat(ny.value) || 0,
-        parseFloat(nz.value) || 0,
-      ];
-      const readVector = (): Vector3 => [
-        parseFloat(vx.value) || 0,
-        parseFloat(vy.value) || 0,
-        parseFloat(vz.value) || 0,
-      ];
-
-      [nx, ny, nz].forEach((el) => el.addEventListener('input', () => scene.setNormal(readNormal())));
-      [vx, vy, vz].forEach((el) => el.addEventListener('input', () => scene.setVector(readVector())));
-
-      // Presets
-      document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const n: number[] = JSON.parse(btn.dataset.normal!);
-          nx.value = String(n[0]);
-          ny.value = String(n[1]);
-          nz.value = String(n[2]);
-          scene.setNormal([n[0], n[1], n[2]]);
-          hintLine.textContent = btn.title;
-        });
-      });
-
-      // Mode toggle
-      const modePlane = document.getElementById('mode-plane')!;
-      const modeLine = document.getElementById('mode-line')!;
-      let mode: 'plane' | 'line' = 'plane';
-      const setMode = (m: 'plane' | 'line') => {
-        mode = m;
-        scene.setMode(m);
-        const activeCls = 'bg-accent-blue/30 border-accent-blue text-base-50';
-        const inactiveCls = 'bg-base-700 hover:bg-base-600 border-base-600 text-base-100';
-        modePlane.className = 'px-3 py-2 text-sm rounded border transition ' + (m === 'plane' ? activeCls : inactiveCls);
-        modeLine.className = 'px-3 py-2 text-sm rounded border transition ' + (m === 'line' ? activeCls : inactiveCls);
-        vecInputLabel.textContent = m === 'plane' ? '法向量 n' : '直線方向 a';
-        hintLine.textContent = m === 'plane'
-          ? '平面模式：n 是平面的法向量 — 平面垂直於這個方向。'
-          : '直線模式：a 是直線的方向向量 — 影子會落在這條線上。';
-      };
-      modePlane.addEventListener('click', () => setMode('plane'));
-      modeLine.addEventListener('click', () => setMode('line'));
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  const first = mountProjection(document.querySelector<HTMLElement>('#stage')!);
+  const second = mountFit(document.querySelector<HTMLElement>('#act2')!);
+  debug({ first, second });
+</script>

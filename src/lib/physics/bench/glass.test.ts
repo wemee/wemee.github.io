@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curveLabelSpot, fits, flagSpot, hits, INSET, keepInside, type Box, type Glass } from './glass';
+import { curveLabelSpot, fits, flagSpot, hits, INSET, keepInside, lineBoxes, type Box, type Glass } from './glass';
 
 const GLASSES: [string, Glass][] = [
   ['桌機圓螢幕', { w: 225, h: 225, round: true }],
@@ -81,5 +81,43 @@ describe('曲線的名字', () => {
     const box = curveLabelSpot(glass, ys, 28, 16, { from: 60, to: 90 });
     expect(box.x + box.w / 2).toBeGreaterThan(glass.w * 0.6);
     expect(box.x + box.w / 2).toBeLessThan(glass.w * 0.96);
+  });
+});
+
+describe('量出來的線也要躲開', () => {
+  const glass: Glass = { w: 460, h: 164, round: false };
+  /** 易辛那條：前面平的，中間一次垮掉 */
+  const cliff = Array.from({ length: 51 }, (_, i) => 20 + 110 / (1 + Math.exp((25.4 - i) * 2.4)));
+  const across = cliff.map((_, i) => (i / 50) * glass.w);
+  /** 線上每一點離最近的一塊多遠 */
+  const farthest = (xs: number[], ys: number[]) => {
+    const boxes = lineBoxes(glass, xs, ys);
+    let most = 0;
+    for (let i = 1; i < xs.length; i++) for (let t = 0; t <= 1; t += 0.1) {
+      const [x, y] = [xs[i - 1] + (xs[i] - xs[i - 1]) * t, ys[i - 1] + (ys[i] - ys[i - 1]) * t];
+      most = Math.max(most, Math.min(...boxes.map((b) => Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y))));
+    }
+    return most;
+  };
+
+  it('懸崖那一段也沒有漏洞；點給得再密，記下來的塊數也差不多', () => {
+    expect(farthest(across, cliff)).toBeLessThan(9.1);
+    const many = Array.from({ length: 2001 }, (_, i) => (i / 2000) * glass.w);
+    expect(farthest(many, many.map(() => 50))).toBeLessThan(9.1);
+    expect(lineBoxes(glass, many, many.map(() => 50)).length).toBeLessThan(60);
+  });
+
+  it('跑出螢幕的、算不出來的那一段不記，後面照樣記', () => {
+    const boxes = lineBoxes(glass, [0, 100, 200, 300, 400], [50, 50, NaN, 50, 50]);
+    expect(boxes.some((b) => b.x > 290)).toBe(true);
+    expect(lineBoxes(glass, [0, glass.w], [-20, -20])).toEqual([]);
+  });
+
+  it('「我猜」不會壓在量出來的線上', () => {
+    const measured = lineBoxes(glass, across, cliff);
+    for (const lift of [-8, 0, 12, 30]) {
+      const guess = cliff.map((y) => y + lift);
+      expect(hits(curveLabelSpot(glass, guess, 32, 20, { avoid: measured }), measured, 0)).toBe(false);
+    }
   });
 });

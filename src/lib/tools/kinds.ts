@@ -2,6 +2,8 @@
  * 「這個東西，誰會處理？」洞洞板用這張表決定哪些工具亮起來，順序就是推薦順序。
  * 工具多會了一種格式，改這裡，牆就知道了。
  */
+import { isValidTaxId } from '@/lib/testdata/taxId';
+
 export type Kind = 'image' | 'heic' | 'tiff' | 'svg' | 'text' | 'url' | 'number' | 'other';
 
 export interface Taker {
@@ -32,12 +34,20 @@ export function kindOf({ name = '', type = '' }: { name?: string; type?: string 
   return 'other';
 }
 
-/** 貼上來的文字是網址、號碼（卡號、身分證字號），還是一段話 */
+/** 20261224 這種。前後兩百年以內才像日期 */
+function looksLikeDate(t: string): boolean {
+  const [y, m, d] = [Number(t.slice(0, 4)), Number(t.slice(4, 6)), Number(t.slice(6))];
+  return y >= 1900 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate();
+}
+
+/** 貼上來的文字是網址、號碼（卡號、身分證字號、統編），還是一段話 */
 export function kindOfText(text: string): Kind {
   const t = text.trim();
   if (/^(https?:\/\/|www\.)\S+$/i.test(t)) return 'url';
   if (/^[\d -]+$/.test(t) && /^\d{12,19}$/.test(t.replace(/[ -]/g, ''))) return 'number';
-  if (/^[A-Z][12]\d{8}$/i.test(t)) return 'number';
+  if (/^[A-Z][1289]\d{8}$/i.test(t)) return 'number'; // 8、9 是新式居留證
+  // 8 個數字什麼都可能是：檢查碼過了、又不像日期，才當作統編
+  if (isValidTaxId(t) && !looksLikeDate(t)) return 'number';
   return 'text';
 }
 
@@ -68,7 +78,7 @@ export function whoTakes(kind: Kind, { qr, scribble, length = 0 }: Hint = {}): T
     case 'svg':
       return [{ id: 'image-lab', does: '轉成 PNG' }];
     case 'text': {
-      const list = [{ id: 'notepad', does: '開成一張新的筆記' }];
+      const list = [{ id: 'notepad', does: '開成一張新的筆記' }, { id: 'todo', does: '一行變一件事' }];
       if (length > 0 && length <= 300) list.push(makeQr);
       return list;
     }

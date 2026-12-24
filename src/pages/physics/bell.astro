@@ -3,6 +3,7 @@
 import katex from 'katex';
 import PhysicsLayout from '@/layouts/PhysicsLayout.astro';
 import Instrument from '@/components/physics/Instrument.astro';
+import Num from '@/components/physics/Num.astro';
 import Phrases from '@/components/physics/Phrases.astro';
 import PushButton from '@/components/physics/PushButton.astro';
 import Toggle from '@/components/physics/Toggle.astro';
@@ -138,7 +139,7 @@ const marks = [
         <p class="ask" data-for="photon"><span class="ph-tape black"><Phrases text="小抄收走，換一對光子。" /></span></p>
         <p class="how" data-for="sheet">兩間隔開，誰也不知道對面亮什麼燈。<strong>兩盞都紅，要答不一樣</strong>；其他都要答一樣。</p>
         <p class="how why" data-for="photon">燈決定偏振片轉幾度，光子過得去是圈，被擋下是叉。</p>
-        <p class="how" data-for="photon">圓盤可以自己轉，算出來是 <b class="ph-num" id="bl-calc">85.4%</b>。</p>
+        <p class="how" data-for="photon">圓盤可以自己轉，算出來是 <b class="ph-num" id="bl-calc"><Num text="85.4%" /></b>。</p>
       </div>
       <div class="keys" id="bl-keys">
         <PushButton id="bl-go" kind="go">開考</PushButton>
@@ -267,8 +268,6 @@ const marks = [
   .tower { grid-area: tower; position: relative; display: grid; grid-template: 92px 1fr auto / minmax(0, 1fr); justify-items: center; margin-top: -8px; }
   .bell { position: relative; width: 150px; transform-origin: 50% 0; }
   .bell svg { position: relative; }
-  /* 光芒和燈暈會照到上面去，字要浮在光的前面 */
-  :global(header .odd), :global(header .plate) { position: relative; z-index: 1; }
   .rays { position: absolute; z-index: -1; left: 50%; top: 58%; width: 780px; height: 380px; margin: -190px -390px; background: repeating-conic-gradient(#ffcf3f 0 6deg, transparent 6deg 15deg); -webkit-mask: radial-gradient(closest-side, transparent 24%, #000 25% 52%, transparent); mask: radial-gradient(closest-side, transparent 24%, #000 25% 52%, transparent); opacity: 0; }
   .mast { position: relative; width: 100%; background: #26251f; padding: 0 9px; box-shadow: inset 3px 0 0 #55524a; }
   /* 刻度讓開半個砝碼：砝碼的正中央對到哪條線，就是考幾分 */
@@ -381,7 +380,7 @@ const marks = [
     .keys { justify-content: space-between; gap: 8px; padding: 2px 0 0; }
     .keys :global(.ph-toggle > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .keys :global(.ph-toggle svg) { height: 44px; }
-    .keys :global(.ph-key) { padding-inline: 14px; white-space: nowrap; }
+    .keys :global(.ph-key) { padding-inline: 14px; }
     .keys :global(.go) { padding-inline: 24px; }
     .told { min-height: 96px; }
     .eq { font-size: min(0.84em, calc((100vw - 80px) * 0.046)); }

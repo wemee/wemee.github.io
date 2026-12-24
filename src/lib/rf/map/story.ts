@@ -15,7 +15,7 @@ export interface Lesson {
   place: PlaceId;
   /** 訊息在這裡為什麼送不出去 */
   reason: string;
-  /** 解開之後（蓋布條時說的話） */
+  /** 解開之後（蓋布條時說的話）。每個人過關的方法和數字不一樣，那些由課程自己接在前面 */
   solved: string;
   /** 無線電裡那個人說的一句話，和它的讀音（合成咕噥聲用，數字是聲調，0 是輕聲） */
   says: string;
@@ -36,7 +36,7 @@ export const LESSONS: Lesson[] = [
   lesson('link-budget', {
     place: 'you',
     reason: '不知道喊得夠不夠大聲',
-    solved: '帳上還剩四十幾 dB，錢夠。可是還是沒送到——中間有山。',
+    solved: '錢夠。可是還是沒送到——中間有山。',
     says: '電就這麼多，走一路花一路。算給你看。',
     sound: 'dian4 jiu4 zhe4 me0 duo1 , zou3 yi2 lu4 hua1 yi2 lu4 . suan4 gei3 ni3 kan4',
     pitch: 118,
@@ -63,7 +63,7 @@ export const LESSONS: Lesson[] = [
   lesson('multipath', {
     place: 'cliff',
     reason: '剛好站在回音互相抵消的洞裡',
-    solved: '挪一個拳頭，通了。訊息到回音壁。',
+    solved: '離開那個洞，就通了。訊息到回音壁。',
     says: '你往旁邊站兩步……對，就那裡，不要動！',
     sound: 'ni3 wang3 pang2 bian1 zhan4 liang3 bu4 . . dui4 , jiu4 na4 li3 , bu2 yao4 dong4',
     pitch: 190,

@@ -24,7 +24,6 @@ OUT_DIR_PT = ROOT / "public" / "lab" / "ml" / "pytorch"
 OUT_DIR_LLM = ROOT / "public" / "lab" / "llm" / "from-scratch"
 OUT_DIR_AGENT = ROOT / "public" / "lab" / "agent" / "from-scratch"
 OUT_DIR_RL = ROOT / "public" / "lab" / "rl" / "from-scratch"
-OUT_DIR_CV = ROOT / "public" / "lab" / "cv" / "deep-vision"
 OUT_DIR_DS = ROOT / "public" / "lab" / "ds" / "data-analysis"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR_ML.mkdir(parents=True, exist_ok=True)
@@ -33,7 +32,6 @@ OUT_DIR_PT.mkdir(parents=True, exist_ok=True)
 OUT_DIR_LLM.mkdir(parents=True, exist_ok=True)
 OUT_DIR_AGENT.mkdir(parents=True, exist_ok=True)
 OUT_DIR_RL.mkdir(parents=True, exist_ok=True)
-OUT_DIR_CV.mkdir(parents=True, exist_ok=True)
 OUT_DIR_DS.mkdir(parents=True, exist_ok=True)
 
 # 重用 notebook 執行時下載的資料集（絕對路徑，不受 cwd 影響）
@@ -515,23 +513,32 @@ def boost_05_tuning() -> None:
 
 
 def boost_06_lightgbm() -> None:
-    """XGBoost vs LightGBM 訓練時間對比。"""
-    import time
-
+    """同樣的葉子數，leaf-wise 與 level-wise 各剩多少錯。"""
     from lightgbm import LGBMClassifier
     from sklearn.datasets import make_classification
+    from sklearn.model_selection import train_test_split
     from xgboost import XGBClassifier
 
-    X, y = make_classification(n_samples=40000, n_features=50, n_informative=15, random_state=42)
-    times = {}
-    for name, m in [("XGBoost", XGBClassifier(n_estimators=300, max_depth=6, eval_metric="logloss", random_state=42)),
-                    ("LightGBM", LGBMClassifier(n_estimators=300, max_depth=6, verbose=-1, random_state=42))]:
-        t = time.perf_counter(); m.fit(X, y); times[name] = time.perf_counter() - t
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    bars = ax.bar(list(times), list(times.values()), color=["tab:purple", "tab:green"])
-    ax.bar_label(bars, fmt="%.2f s", fontsize=13)
-    ax.set_ylabel("training time (s)")
-    ax.set_title("XGBoost vs LightGBM: training speed", fontsize=17, fontweight="bold")
+    leaves = [2, 4, 6, 8, 12, 16, 24, 32]
+    fig, axes = plt.subplots(1, 2, figsize=FIGSIZE, sharey=True, constrained_layout=True)
+    for ax, informative in zip(axes, (2, 15)):
+        X, y = make_classification(n_samples=40000, n_features=50, n_informative=informative, random_state=42)
+        X, _, y, _ = train_test_split(X, y, test_size=0.2, random_state=42)
+
+        def left(leaf):
+            groups = [y[leaf == v] for v in np.unique(leaf)]
+            return 100 * sum(len(g) * g.mean() * (1 - g.mean()) for g in groups) / (len(y) * y.mean() * (1 - y.mean()))
+
+        level = [left(XGBClassifier(n_estimators=1, max_leaves=k, max_depth=0, grow_policy="depthwise").fit(X, y).apply(X).ravel()) for k in leaves]
+        leaf = [left(np.ravel(LGBMClassifier(n_estimators=1, num_leaves=k, verbose=-1).fit(X, y).predict(X, pred_leaf=True))) for k in leaves]
+        ax.plot(leaves, level, "o-", color="tab:purple", lw=2.4, label="level-wise (XGBoost)")
+        ax.plot(leaves, leaf, "o-", color="tab:green", lw=2.4, label="leaf-wise (LightGBM)")
+        ax.set_title(f"{informative} of 50 features matter", fontsize=13)
+        ax.set_xlabel("leaves in one tree")
+    axes[0].set_ylabel("error left (%)")
+    axes[0].set_ylim(0, 100)
+    axes[0].legend(fontsize=12)
+    fig.suptitle("Same number of leaves, two ways to grow", fontsize=17, fontweight="bold")
     save(fig, "06-lightgbm", OUT_DIR_BOOST)
 
 
@@ -1069,210 +1076,6 @@ def _ablank(figsize=FIGSIZE):
     return fig, ax
 
 
-def agent_01_what_is_agent() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.8, "模型的極限，就是工具的起點", ha="center",
-            fontsize=20, fontweight="bold", color=_AC["gray"])
-    # 左：背過的答得出來
-    _abox(ax, 2.6, 4.2, 3.6, 0.9, "問：2 的 10 次方？", _AC["blue"], fs=14)
-    _aarrow(ax, (2.6, 3.7), (2.6, 3.0), _AC["green"])
-    _abox(ax, 2.6, 2.5, 3.6, 0.9, "1024 √", _AC["green"], fs=15)
-    ax.text(2.6, 1.7, "背過 → 答得出來", ha="center", fontsize=13, color=_AC["green"])
-    # 右：碰不到的世界只能瞎掰
-    _abox(ax, 7.4, 4.2, 3.6, 0.9, "問：現在幾點？", _AC["blue"], fs=14)
-    _aarrow(ax, (7.4, 3.7), (7.4, 3.0), _AC["red"])
-    _abox(ax, 7.4, 2.5, 3.6, 0.9, "瞎掰一個時間 ×", _AC["red"], fs=15)
-    ax.text(7.4, 1.7, "沒有時鐘 → 需要工具", ha="center", fontsize=13, color=_AC["red"])
-    ax.text(5, 0.6, "Agent = LLM（推理引擎）＋ 工具 ＋ 迴圈",
-            ha="center", fontsize=15, fontweight="bold", color=_AC["violet"])
-    save(fig, "01-what-is-agent", OUT_DIR_AGENT)
-
-
-def agent_02_tool_calling() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.8, "Tool Calling 的本質：結構化文字 ＋ 你寫的解析器",
-            ha="center", fontsize=17, fontweight="bold", color=_AC["gray"])
-    steps = [
-        (1.5, "① 描述工具\n(system prompt)", _AC["gray"]),
-        (3.7, "② 模型吐\nAction 文字", _AC["blue"]),
-        (6.0, "③ 我們解析\n＋執行 Python", _AC["green"]),
-        (8.4, "④ 結果餵回\n→ 最終答案", _AC["violet"]),
-    ]
-    for x, t, c in steps:
-        _abox(ax, x, 3.4, 1.9, 1.3, t, c, fs=12.5)
-    for x0, x1 in [(2.45, 2.75), (4.65, 4.95), (6.95, 7.35)]:
-        _aarrow(ax, (x0, 3.4), (x1, 3.4))
-    ax.text(5, 1.6, "模型永遠只是吐文字；真正碰到時鐘、碰到世界的，是步驟 ③ 你寫的 Python。",
-            ha="center", fontsize=13.5, color=_AC["red"])
-    save(fig, "02-tool-calling", OUT_DIR_AGENT)
-
-
-def agent_03_react_loop() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.9, "ReAct 迴圈：Thought → Action → Observation", ha="center",
-            fontsize=17, fontweight="bold", color=_AC["gray"])
-    rows = [
-        ("Thought：我得先知道現在幾點", _AC["yellow"]),
-        ("Action：get_current_time()", _AC["blue"]),
-        ("Observation：14:00", _AC["cyan"]),
-        ("Thought：算到 15:00 的差", _AC["yellow"]),
-        ("Action：calculator(\"15-14\")", _AC["blue"]),
-        ("Observation：1", _AC["cyan"]),
-        ("Final Answer：還有 1 小時", _AC["green"]),
-    ]
-    y = 5.1
-    for i, (t, c) in enumerate(rows):
-        _abox(ax, 5, y, 6.6, 0.62, t, c, fs=13)
-        if i < len(rows) - 1:
-            _aarrow(ax, (5, y - 0.31), (5, y - 0.55))
-        y -= 0.74
-    save(fig, "03-react-loop", OUT_DIR_AGENT)
-
-
-def agent_04_tool_routing() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "工具路由：模型自己選，registry 對應到函式",
-            ha="center", fontsize=17, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 2.1, 3.1, 2.4, 1.1, "模型\n(選哪支)", _AC["violet"], fs=14)
-    tools = [
-        (5.1, "calculator", _AC["green"]),
-        (4.1, "get_time", _AC["green"]),
-        (3.1, "word_count", _AC["green"]),
-        (1.9, "search", _AC["green"]),
-        (0.8, "不存在的工具 ×", _AC["red"]),
-    ]
-    for y, name, c in tools:
-        _aarrow(ax, (3.35, 3.1), (6.4, y), c if c == _AC["red"] else _AC["gray"])
-        _abox(ax, 7.7, y, 3.1, 0.62, name, c, fs=12.5)
-    ax.text(7.7, 0.05, "錯誤也是 Observation → 模型自我修正",
-            ha="center", fontsize=12, color=_AC["red"])
-    save(fig, "04-tool-routing", OUT_DIR_AGENT)
-
-
-def agent_05_memory() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "記憶與 context 管理：太長就摘要，騰出空間",
-            ha="center", fontsize=17, fontweight="bold", color=_AC["gray"])
-    # context 軌道
-    from matplotlib.patches import Rectangle
-
-    ax.add_patch(Rectangle((0.6, 2.6), 8.0, 1.2, fc="#eee8d5", ec=_AC["gray"], lw=1.5, zorder=1))
-    ax.text(8.9, 3.2, "context\n上限", ha="center", va="center",
-            fontsize=12, color=_AC["red"], fontweight="bold")
-    ax.plot([8.62, 8.62], [2.55, 3.85], color=_AC["red"], lw=3, zorder=2)
-    # 摘要塊 + 逐字對話塊
-    _abox(ax, 1.6, 3.2, 1.6, 0.9, "摘要\n(舊對話)", _AC["violet"], fs=12)
-    for i, x in enumerate([3.2, 4.4, 5.6, 6.8, 7.9]):
-        _abox(ax, x, 3.2, 1.0, 0.8, f"回合\n{i+1}", _AC["blue"], fs=11)
-    _aarrow(ax, (4.0, 1.9), (1.9, 2.7), _AC["violet"])
-    ax.text(5.0, 1.6, "舊的逐字對話 → 壓縮成一塊摘要 → 新對話繼續進來",
-            ha="center", fontsize=13.5, color=_AC["violet"])
-    save(fig, "05-memory", OUT_DIR_AGENT)
-
-
-def agent_06_rag() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "RAG：先檢索、再 grounding", ha="center",
-            fontsize=18, fontweight="bold", color=_AC["gray"])
-    # 左：沒 RAG
-    ax.text(2.5, 5.0, "沒有 RAG", ha="center", fontsize=14, fontweight="bold", color=_AC["red"])
-    _abox(ax, 2.5, 4.1, 3.4, 0.8, "玉山多高？", _AC["blue"], fs=13)
-    _aarrow(ax, (2.5, 3.65), (2.5, 3.05), _AC["red"])
-    _abox(ax, 2.5, 2.55, 3.4, 0.85, "自信地瞎掰 ×", _AC["red"], fs=13)
-    # 右：有 RAG
-    ax.text(7.5, 5.0, "有 RAG", ha="center", fontsize=14, fontweight="bold", color=_AC["green"])
-    _abox(ax, 7.5, 4.1, 3.4, 0.8, "玉山多高？", _AC["blue"], fs=13)
-    _aarrow(ax, (7.5, 3.65), (7.5, 3.25), _AC["cyan"])
-    _abox(ax, 7.5, 2.95, 3.4, 0.5, "檢索 2 張卡片", _AC["cyan"], fs=11.5)
-    _aarrow(ax, (7.5, 2.68), (7.5, 2.28), _AC["green"])
-    _abox(ax, 7.5, 1.95, 3.4, 0.7, "3952 公尺 √ [1]", _AC["green"], fs=13)
-    ax.text(5, 0.7, "同一顆模型、同一個問題，差別只在「答之前有沒有先查」。",
-            ha="center", fontsize=13.5, color=_AC["gray"])
-    save(fig, "06-rag", OUT_DIR_AGENT)
-
-
-def agent_07_multi_agent() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "多代理：planner 拆 · executor 做 · orchestrator 合",
-            ha="center", fontsize=16.5, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 5, 4.9, 5.0, 0.8, "複雜任務", _AC["violet"], fs=14)
-    xs = [2.2, 5.0, 7.8]
-    for i, x in enumerate(xs, 1):
-        _aarrow(ax, (5, 4.5), (x, 3.75))
-        _abox(ax, x, 3.4, 2.2, 0.75, f"步驟 {i}\n(planner)", _AC["yellow"], fs=12)
-        _aarrow(ax, (x, 3.0), (x, 2.45))
-        _abox(ax, x, 2.1, 2.2, 0.75, "executor\n(ReAct)", _AC["blue"], fs=12)
-        _aarrow(ax, (x, 1.7), (5, 1.15))
-    _abox(ax, 5, 0.8, 5.0, 0.75, "彙整 → 最終答案", _AC["green"], fs=14)
-    save(fig, "07-multi-agent", OUT_DIR_AGENT)
-
-
-def agent_08_project() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "完整 agent：所有零件，由 ReAct 迴圈串起來轉動",
-            ha="center", fontsize=16.5, fontweight="bold", color=_AC["gray"])
-    import numpy as np
-    from matplotlib.patches import Circle
-
-    cx, cy = 5, 3.1
-    ax.add_patch(Circle((cx, cy), 1.85, fc="none", ec=_AC["cyan"], lw=2.2, ls="--", zorder=1))
-    ax.text(cx + 1.55, cy + 1.35, "ReAct 迴圈", fontsize=12, color=_AC["cyan"], fontweight="bold")
-    _abox(ax, cx, cy, 2.0, 1.0, "LLM\n引擎", _AC["violet"], fs=14)
-    parts = [
-        (90, "記憶", _AC["blue"]),
-        (162, "工具箱", _AC["green"]),
-        (234, "RAG\n知識庫", _AC["yellow"]),
-        (306, "規劃器", _AC["red"]),
-    ]
-    for ang, name, c in parts:
-        a = np.deg2rad(ang)
-        x, y = cx + 2.9 * np.cos(a), cy + 1.95 * np.sin(a)
-        _abox(ax, x, y, 1.7, 0.75, name, c, fs=12.5)
-        _aarrow(ax, (cx + 1.0 * np.cos(a), cy + 0.55 * np.sin(a)),
-                (x - 0.55 * np.cos(a), y - 0.4 * np.sin(a)), style="<|-|>", lw=1.8)
-    save(fig, "08-project", OUT_DIR_AGENT)
-
-
-# ── rl 軌道：都是真的跑出來的結果，不是示意圖 ──
-# 03、05、08 會實際訓練，要幾分鐘；04 讀 gen_rl_nets.py 訓練時存下來的紀錄。
-
-def _rl_run(slug: str, until: str, swap: tuple[str, str] = ("", "")) -> dict:
-    """把 notebook 的程式從頭跑一遍，回傳所有變數。until：跑完含有這段字的那一格就停；swap：換掉一段字再跑。"""
-    import json
-    import random
-
-    import torch
-
-    random.seed(1), np.random.seed(1), torch.manual_seed(1)
-    cells = json.loads((ROOT / f"notebooks/rl/from-scratch/{slug}.ipynb").read_text())["cells"]
-    ns: dict = {}
-    for cell in cells:
-        src = "".join(cell["source"])
-        if cell["cell_type"] == "code" and not src.lstrip().startswith("%"):
-            exec(src.replace("plt.show()", "plt.close()").replace(*swap), ns)
-        if until in src:
-            break
-    return ns
-
-
-def _rl_axes(title: str, xlabel: str, ylabel: str):
-    _set_cjk()
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    ax.set_title(title, fontsize=22, fontweight="bold", color="#073642", loc="left", pad=18)
-    ax.set_xlabel(xlabel, fontsize=16, color="#475b62")
-    ax.set_ylabel(ylabel, fontsize=16, color="#475b62")
-    ax.tick_params(labelsize=14, colors="#475b62")
-    ax.spines[["top", "right"]].set_visible(False)
-    return fig, ax
-
 
 def rl_01_worldview() -> None:
     import gymnasium as gym
@@ -1416,187 +1219,6 @@ def rl_08_project() -> None:
     ax.set_ylim(-42, 60)
     ax.tick_params(axis="x", labelsize=18)
     save(fig, "08-project", OUT_DIR_RL)
-
-
-# ── cv 軌道：電腦視覺概念圖（繁中；避用 emoji/罕見字，缺字改純文字）──
-
-def cv_01_images_as_tensors() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "影像 = [C, H, W] 張量", ha="center",
-            fontsize=20, fontweight="bold", color=_AC["gray"])
-    for k, (c, name) in enumerate([("#dc322f", "R"), ("#859900", "G"), ("#268bd2", "B")]):
-        ox, oy = 1.4 + k * 0.4, 2.5 + k * 0.4
-        ax.add_patch(Rectangle((ox, oy), 1.9, 1.9, fc=c, ec="white", lw=2,
-                               alpha=0.9, zorder=2 + k))
-        ax.text(ox + 0.28, oy + 1.55, name, color="white", fontsize=15,
-                fontweight="bold", zorder=10)
-    _aarrow(ax, (4.3, 3.4), (5.6, 3.4))
-    _abox(ax, 7.0, 3.4, 2.4, 1.0, "張量\n(3, H, W)", _AC["violet"], fs=15)
-    ax.text(5, 1.15, "RGB 三通道 × 高 × 寬,每格一個像素值", ha="center",
-            fontsize=14, fontweight="bold", color=_AC["cyan"])
-    save(fig, "01-images-as-tensors", OUT_DIR_CV)
-
-
-def cv_02_cnn_cifar() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "CNN：卷積區塊一路濃縮特徵", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    blocks = [
-        (1.3, 1.5, "影像\n32²", _AC["blue"]),
-        (3.1, 1.25, "conv\n16²", _AC["green"]),
-        (4.8, 1.0, "conv\n8²", _AC["green"]),
-        (6.3, 0.78, "conv\n4²", _AC["green"]),
-        (8.4, 1.3, "分類\n10 類", _AC["violet"]),
-    ]
-    xs = [b[0] for b in blocks]
-    for (x, h, t, c) in blocks:
-        _abox(ax, x, 3.1, 1.25, h, t, c, fs=12)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 0.65, 3.1), (x1 - 0.65, 3.1))
-    ax.text(5.0, 1.5, "每個區塊:Conv → BatchNorm → ReLU → MaxPool", ha="center",
-            fontsize=12.5, color=_AC["cyan"])
-    ax.text(5, 0.7, "尺寸越縮越小,語意越來越濃", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
-    save(fig, "02-cnn-cifar", OUT_DIR_CV)
-
-
-def cv_03_transfer_learning() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "遷移學習：凍結 backbone，只換新頭", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 凍結的 backbone（灰、上鎖）
-    ax.add_patch(Rectangle((1.0, 2.4), 5.4, 1.5, fc="#073642", ec=_AC["gray"],
-                           lw=2, zorder=2))
-    ax.text(3.7, 3.4, "ImageNet 預訓練 backbone", ha="center", va="center",
-            color="#93a1a1", fontsize=14, fontweight="bold", zorder=3)
-    ax.text(3.7, 2.75, "(凍結 · 不訓練)", ha="center", va="center",
-            color=_AC["blue"], fontsize=12, zorder=3)
-    _aarrow(ax, (6.5, 3.15), (7.3, 3.15))
-    _abox(ax, 8.4, 3.15, 2.2, 1.5, "新分類頭\n(只訓練這個)", _AC["green"], fs=13)
-    ax.text(5, 1.3, "借用通用視覺特徵 → 只教它「你的類別叫什麼」", ha="center",
-            fontsize=13.5, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.6, "又快又準、又省資料——業界做分類的預設起手式", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
-    save(fig, "03-transfer-learning", OUT_DIR_CV)
-
-
-def cv_04_data_augmentation() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "資料增強：同一張圖的隨機變體", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    _abox(ax, 2.0, 3.2, 2.1, 1.3, "原圖\n(一隻貓)", _AC["violet"], fs=14)
-    variants = [
-        (4.7, "隨機裁切", _AC["green"]),
-        (3.6, "水平翻轉", _AC["blue"]),
-        (2.4, "調亮度/對比", _AC["yellow"]),
-        (1.3, "顏色抖動", _AC["cyan"]),
-    ]
-    for y, t, c in variants:
-        _aarrow(ax, (3.1, 3.2), (6.3, y), _AC["gray"])
-        _abox(ax, 7.8, y, 3.0, 0.7, t, c, fs=12.5)
-    ax.text(5, 0.55, "每個 epoch 看到不同變體 → 被迫學穩健特徵,而非背圖", ha="center",
-            fontsize=13, fontweight="bold", color=_AC["red"])
-    save(fig, "04-data-augmentation", OUT_DIR_CV)
-
-
-def cv_05_object_detection() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "物件偵測：是什麼 ＋ 在哪裡", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 場景框
-    ax.add_patch(Rectangle((2.4, 1.1), 5.2, 3.5, fc="#073642", ec=_AC["gray"],
-                           lw=1.5, zorder=1))
-    # 幾個偵測框
-    boxes = [
-        (3.0, 1.5, 1.6, 1.2, "person 0.94", _AC["green"]),
-        (5.0, 2.4, 2.2, 1.5, "bus 0.88", _AC["yellow"]),
-        (3.2, 3.2, 1.3, 0.9, "car 0.71", _AC["cyan"]),
-    ]
-    for (x, y, w, h, lab, c) in boxes:
-        ax.add_patch(Rectangle((x, y), w, h, fc="none", ec=c, lw=2.5, zorder=3))
-        ax.text(x, y + h + 0.04, lab, color=c, fontsize=11, fontweight="bold", zorder=4)
-    ax.text(5, 0.55, "每個物件:邊界框 ＋ 類別 ＋ 信心分數", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
-    save(fig, "05-object-detection", OUT_DIR_CV)
-
-
-def cv_06_segmentation() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle, Circle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "定位精細度：標籤 → 框 → 像素輪廓", ha="center",
-            fontsize=18.5, fontweight="bold", color=_AC["gray"])
-    panels = [(1.9, "分類", _AC["blue"]), (5.0, "偵測", _AC["yellow"]), (8.1, "分割", _AC["green"])]
-    for (cx, title, c) in panels:
-        ax.add_patch(Rectangle((cx - 1.3, 1.6), 2.6, 2.6, fc="#073642",
-                               ec=_AC["gray"], lw=1.4, zorder=1))
-        ax.text(cx, 4.55, title, ha="center", fontsize=14, color=c, fontweight="bold")
-    # 分類:整片一個標籤
-    ax.text(1.9, 2.9, "cat", ha="center", va="center", color=_AC["blue"],
-            fontsize=15, fontweight="bold", zorder=3)
-    # 偵測:一個框
-    ax.add_patch(Rectangle((4.3, 2.1), 1.5, 1.6, fc="none", ec=_AC["yellow"], lw=2.5, zorder=3))
-    # 分割:像素輪廓（用圓近似貓的輪廓）
-    ax.add_patch(Circle((8.1, 2.9), 0.95, fc=_AC["green"], ec="none", alpha=0.55, zorder=3))
-    ax.add_patch(Circle((8.1, 3.6), 0.5, fc=_AC["green"], ec="none", alpha=0.55, zorder=3))
-    ax.text(5, 0.6, "語意分割(同類合一)　vs　實例分割(同類分個體)", ha="center",
-            fontsize=13.5, fontweight="bold", color=_AC["red"])
-    save(fig, "06-segmentation", OUT_DIR_CV)
-
-
-def cv_07_grad_cam() -> None:
-    _set_cjk()
-    from matplotlib.patches import Rectangle, Circle
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "Grad-CAM：模型到底在看哪裡?", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    # 左：原圖
-    ax.add_patch(Rectangle((1.2, 1.7), 3.0, 2.6, fc="#073642", ec=_AC["gray"], lw=1.4, zorder=1))
-    ax.text(2.7, 4.05, "原圖", ha="center", fontsize=13, color=_AC["gray"])
-    ax.text(2.7, 2.9, "狗", ha="center", va="center", color="#93a1a1",
-            fontsize=16, fontweight="bold", zorder=2)
-    _aarrow(ax, (4.4, 3.0), (5.5, 3.0))
-    # 右：熱力圖
-    ax.add_patch(Rectangle((5.8, 1.7), 3.0, 2.6, fc="#073642", ec=_AC["gray"], lw=1.4, zorder=1))
-    ax.text(7.3, 4.05, "Grad-CAM 熱力圖", ha="center", fontsize=13, color=_AC["gray"])
-    for r, a in [(0.95, 0.25), (0.62, 0.45), (0.32, 0.85)]:
-        ax.add_patch(Circle((7.0, 2.85), r, fc=_AC["red"], ec="none", alpha=a, zorder=2))
-    ax.text(7.0, 2.85, "看這裡", ha="center", va="center", color="white",
-            fontsize=11, fontweight="bold", zorder=3)
-    ax.text(5, 0.6, "紅 = 對這個預測貢獻最大的區域(看對地方,還是靠背景瞎猜?)",
-            ha="center", fontsize=12.5, fontweight="bold", color=_AC["cyan"])
-    save(fig, "07-grad-cam", OUT_DIR_CV)
-
-
-def cv_08_project() -> None:
-    _set_cjk()
-    fig, ax = _ablank()
-    ax.text(5, 5.85, "端到端：從 Colab 訓練到瀏覽器", ha="center",
-            fontsize=19, fontweight="bold", color=_AC["gray"])
-    steps = [
-        ("影像資料\n+ 增強", _AC["blue"]),
-        ("遷移學習\n訓練(Colab)", _AC["green"]),
-        ("匯出\nONNX / TF.js", _AC["yellow"]),
-        ("瀏覽器\n即時推論", _AC["violet"]),
-    ]
-    xs = [1.7, 4.0, 6.3, 8.6]
-    for (x, (t, c)) in zip(xs, steps):
-        _abox(ax, x, 3.3, 2.0, 1.3, t, c, fs=12.5)
-    for x0, x1 in zip(xs, xs[1:]):
-        _aarrow(ax, (x0 + 1.05, 3.3), (x1 - 1.05, 3.3))
-    ax.text(5, 1.4, "本站 MNIST 手寫辨識就是這樣搬上瀏覽器:不上傳、零延遲", ha="center",
-            fontsize=13, color=_AC["cyan"], fontweight="bold")
-    ax.text(5, 0.6, "會用預訓練模型、懂遷移學習、能解釋與部署", ha="center",
-            fontsize=14, fontweight="bold", color=_AC["red"])
-    save(fig, "08-project", OUT_DIR_CV)
 
 
 # ── ds 軌道：資料科學概念圖（繁中；用真實 Titanic 數字增加說服力）──

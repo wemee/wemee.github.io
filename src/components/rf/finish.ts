@@ -1,55 +1,63 @@
 /**
  * 一課解開了：綁一條「到此一通」、訊息往下走一段、給下一課的門。
- *   import { finish } from '@/components/rf/finish';
- *   finish('fresnel');                       // 文字用 story.ts 的 solved
- *   finish('fresnel', '桿子拔到 8 公尺就過了。');   // 或自己講一句，會接在前面
+ *   import { finish, tuck } from '@/components/rf/finish';
+ *   finish('fresnel');                                     // 文字用 story.ts 的 solved
+ *   finish('fresnel', '桿子拔到 8 公尺就過了。');              // 自己講一句，接在 solved 前面
+ *   finish('fresnel', '沒有桿子也過了。', { whole: true });   // 整句換掉
+ *   finish('fresnel', '', { scroll: false });              // 不要把布條捲進畫面
+ *   tuck();                                                // 收到只剩下一課的門
  * RfLayout 已經放好要用的面板。重複呼叫沒關係，布條會再甩一次。
- * 直排時面板疊在地圖下緣，接著玩（或按叉叉）就收到只剩下一課的門。
+ * 碰到控制項（或按叉叉）就算接著玩，面板自己會收起來，之後不會再彈出來。
  */
 import { reducedMotion } from '@/lib/kit/juice';
 import { sound } from '@/lib/kit/sound';
 import { PLACES } from '@/lib/rf/map/places';
 import { drawRibbon, RIBBON_COLORS } from '@/lib/rf/map/ribbon';
-import { lessonOf, LESSONS, type LessonSlug } from '@/lib/rf/map/story';
+import { lessonOf, LESSONS, neighbours, type LessonSlug } from '@/lib/rf/map/story';
 import { trek } from '@/lib/rf/map/trek';
 
 /** 看得到布條的最短時間：連按發話鍵的人，面板不要一出來就收掉 */
 const LINGER = 1500;
 let untie: (() => void) | undefined;
+const panel = () => document.querySelector<HTMLElement>('#rf-finish');
 
-export function finish(slug: LessonSlug, line = ''): void {
+export function finish(slug: LessonSlug, line = '', { whole = false, scroll = true } = {}): void {
   trek.finish(slug);
-  const box = document.querySelector<HTMLElement>('#rf-finish');
+  const box = panel();
   if (!box) return;
-  const lesson = lessonOf(slug);
-  box.querySelector('.line')!.textContent = [line, lesson.solved].filter(Boolean).join('');
+  box.querySelector('.line')!.textContent = whole ? line : line + lessonOf(slug).solved;
+  // 首頁要六課都解開才演得出那一段，還沒走完就不要先答應
+  if (!neighbours(slug).next && trek.streak === LESSONS.length) box.querySelector('.rf-key')!.textContent = '回整張地圖，看訊息走完全程';
   const first = box.hidden;
   box.hidden = false;
   untie?.();
   untie = tie(box.querySelector('canvas')!, slug);
   if (!first) return;
   tuckable(box);
-  box.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  if (scroll) box.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
-/** 收起來的樣子只有直排才有（RfLayout 的 .is-tucked），攤開時面板不擋路，掛著這個 class 也沒差 */
+/** 收到只剩下一課的門。布條還沒掛出來的時候叫，什麼都不會發生 */
+export function tuck(): void {
+  const box = panel();
+  if (box && !box.hidden) box.classList.add('is-tucked');
+}
+
 function tuckable(box: HTMLElement) {
   const shown = performance.now();
-  const abort = new AbortController();
-  const tuck = () => {
-    box.classList.add('is-tucked');
-    abort.abort();
-  };
   box.querySelector('.tuck')!.addEventListener('click', () => {
     tuck();
     // 叉叉不見了，焦點交給留下來的那顆
     box.querySelector<HTMLElement>('.rf-key')!.focus({ preventScroll: true });
-  }, { signal: abort.signal });
+  });
   // 捲頁滑過地圖不算接著玩，要碰到控制項才算
-  box.closest('.rf-stage')?.addEventListener('pointerdown', (e) => {
-    const target = e.target as Element;
-    if (!box.contains(target) && target.closest('button, a, [role=slider], input, select') && performance.now() - shown > LINGER) tuck();
-  }, { signal: abort.signal });
+  const play = ({ target }: Event) => {
+    const el = target as Element;
+    if (!box.contains(el) && el.closest('button, a, [role=slider], input, select') && performance.now() - shown > LINGER) tuck();
+  };
+  const stage = box.closest('.rf-stage');
+  stage?.addEventListener('pointerdown', play);
+  stage?.addEventListener('keydown', (e) => (e as KeyboardEvent).key.startsWith('Arrow') && play(e));
 }
 
 /** 在一張 canvas 上綁布條並一直飄；離開畫面就停 */
@@ -70,7 +78,7 @@ export function tie(canvas: HTMLCanvasElement, slug: LessonSlug, { fly = true } 
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w) {
-      // 收起來了，等再看得到
+      // 收起來了，零寬畫不了。等再看得到
       raf = seen ? requestAnimationFrame(draw) : 0;
       return;
     }

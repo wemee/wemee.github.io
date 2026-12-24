@@ -68,6 +68,8 @@ const patch = $<HTMLElement>('#patch');
 let fall = 0;
 const map = createMap($('#map'), {
   see: [PLACES.hut, PLACES.cliff],
+  // 底下多印一截，往回音壁飛的時候才不會露出紙的下緣
+  pad: { bottom: 70 },
   draw(ctx, view) {
     const [x0, y0, x1, y1] = [toX(view, PLACES.hut.x), toY(view, PLACES.hut.y), toX(view, PLACES.cliff.x), toY(view, PLACES.cliff.y)];
     const t = ease.inOutQuad(Math.min(1, fall / 1.1));
@@ -84,8 +86,9 @@ const map = createMap($('#map'), {
   tick(dt) {
     const before = fall;
     fall += dt;
-    if (before < 0.5 && fall >= 0.5) map.look([PLACES.cliff], { ms: 1300, maxScale: 60000 });
-    if (fall > 1.55) land();
+    if (before < 0.5 && fall >= 0.5) map.look([PLACES.cliff], { ms: 1100, maxScale: map.view.scale * 7 });
+    // 飛的時候只是把印好的底圖拉大，再近就糊成色塊。還看得出是地圖的時候，草地就要接手
+    if (fall > 1.05) land();
   },
 });
 map.marker({ at: PLACES.hut, icon: 'hut', label: '一格山屋' }).el.classList.add('is-lit');
@@ -93,7 +96,7 @@ map.marker({ at: PLACES.cliff, icon: 'hiker', label: '回音壁', size: 48 });
 function land() {
   if (patch.classList.contains('is-here')) return;
   patch.classList.add('is-here');
-  setTimeout(() => map.loop.pause(), 700);
+  setTimeout(() => map.loop.pause(), 800);
 }
 if (still) land();
 
@@ -276,13 +279,14 @@ onDrag(grip, {
     grip.classList.add('is-held');
   },
   move(p) {
+    if (run.dead) return;
     const at = toMetres(p.event);
     target = keep({ x: at.x + off.x, y: at.y + off.y });
   },
   end() {
     held = false;
     grip.classList.remove('is-held');
-    if (stage === 'walk' && !run.on) rest = openTo ? 0 : run.dead ? 0.5 : 1;
+    if (stage === 'walk' && !run.on) rest = run.dead ? 0.5 : openTo ? 0 : 1;
     speak();
   },
 });
@@ -292,6 +296,7 @@ grip.addEventListener('keydown', (e) => {
   if (!d) return;
   e.preventDefault();
   take();
+  if (run.dead) return;
   homing = false;
   const from = target ?? tip;
   target = keep({ x: from.x + d[0], y: from.y + d[1] });
@@ -299,6 +304,7 @@ grip.addEventListener('keydown', (e) => {
 patch.addEventListener('click', (e) => {
   if ((e.target as Element).closest('button')) return;
   take();
+  if (run.dead) return;
   homing = false;
   target = keep(toMetres(e));
 });
@@ -311,11 +317,11 @@ function walk(dt: number) {
   if (far < 0.0005) {
     target = null;
     if (homing) arriveHome();
-    else if (stage === 'walk' && !held && !run.on && !openTo) rest = run.dead ? 0.5 : 1.2;
+    else if (stage === 'walk' && !held && !run.on && !openTo) rest = 1.2;
     return;
   }
-  const next = { x: tip.x + ((target.x - tip.x) / far) * step, y: tip.y + ((target.y - tip.y) / far) * step };
-  if (stage === 'walk' && !homing) judge(next);
+  let next = { x: tip.x + ((target.x - tip.x) / far) * step, y: tip.y + ((target.y - tip.y) / far) * step };
+  if (stage === 'walk' && !homing) next = judge(next);
   turn = lean(turn, tip, next);
   walked += step;
   if (!homing) {
@@ -329,7 +335,8 @@ function walk(dt: number) {
 }
 
 // ───────── 從黃旗走到綠旗 ─────────
-function judge(next: Spot) {
+/** 回傳真的走到哪：斷了就停在洞裡，不會繼續往前 */
+function judge(next: Spot): Spot {
   const kind = pair ? 'two' : 'one';
   if (!run.on && !run.dead && dist(tip, FLAGS.from) <= CIRCLE && dist(next, FLAGS.from) > CIRCLE) {
     Object.assign(run, { on: true, carry: 0, words: 0 });
@@ -337,7 +344,7 @@ function judge(next: Spot) {
     tries[kind]++;
     score();
   }
-  if (!run.on) return;
+  if (!run.on) return next;
   const { broke, carry } = stroll(loud, tip, next, run.carry);
   run.carry = carry;
   if (broke) {
@@ -347,16 +354,18 @@ function judge(next: Spot) {
     if (breaks.length > 8) breaks.shift();
     jolt = 1;
     air.lost();
-    say('斷在這個洞裡。放手，回黃旗再來。', true);
+    say(held ? '斷在這個洞裡。放手，回黃旗再來。' : '斷在這個洞裡。回黃旗再來。', true);
     bubble.textContent = '沙沙沙';
-    return;
+    target = null;
+    if (!held) rest = 1.5;
+    return broke;
   }
   const words = Math.floor((1 - dist(next, FLAGS.to) / dist(FLAGS.from, FLAGS.to)) * WORD_COUNT);
   if (words > run.words) {
     run.words = words;
     sound.tone({ freq: 660, release: 0.05, gain: 0.05, type: 'triangle', id: 'word' });
   }
-  if (dist(next, FLAGS.to) > CIRCLE) return;
+  if (dist(next, FLAGS.to) > CIRCLE) return next;
   run.on = false;
   run.words = WORD_COUNT;
   won[kind] ||= tries[kind];
@@ -366,6 +375,7 @@ function judge(next: Spot) {
   score();
   say(pair ? '走到了。一支掉進洞裡的時候，另一支還在。' : `第 ${tries.one} 次，走到了。換兩支天線試試。`, true);
   hold = 4;
+  return next;
 }
 function goHome() {
   Object.assign(run, { on: false, dead: false, carry: 0, words: 0 });
@@ -479,7 +489,7 @@ function chat(margin: number, ears: ReturnType<typeof hear>): string {
   }
   if (openTo) return countLine();
   if (homing) return '走回黃旗。';
-  if (run.dead) return '斷了。放手，回黃旗再來。';
+  if (run.dead) return held ? '斷了。放手，回黃旗再來。' : '斷了。回黃旗再來。';
   if (!run.on) return dist(tip, FLAGS.from) <= CIRCLE ? '從黃旗走到綠旗，一路不能斷。' : '先探路也可以。要從黃旗出發才算。';
   const lost = ears.amps.findIndex((a) => a < HOLE);
   if (pair && margin >= 0 && lost >= 0) return `${HANDS[lost]}那支掉進洞裡，${HANDS[ears.best]}那支還在。`;
@@ -558,9 +568,9 @@ function solve() {
   air.arrived();
   bubble.textContent = message.text;
   say('整句都聽到了！', true);
-  finish('multipath', `才 ${Math.round(moved)} 公分。`);
-  // 布條上那句「挪一個拳頭」對沒挪的人不成立
-  if (moved < 2) $('#rf-finish .line').textContent = '一步都沒走，換個頻率就通了。訊息到回音壁。';
+  // 沒挪的人是轉頻率過關的
+  if (moved < 2) finish('multipath', '一步都沒走，換個頻率就通了。訊息到回音壁。', { whole: true });
+  else finish('multipath', `才 ${Math.round(moved)} 公分。`);
   keys.forEach((k, i) => setTimeout(() => ((k.disabled = false), sound.click({ freq: 1200 + i * 300 })), 1500 + i * 160));
   score();
   scoreboard.hidden = true;

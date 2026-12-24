@@ -10,7 +10,7 @@
 | `sample.webp`、`sample.ts` | 範例照：自己寫 shader 算的風景，載入後加雜訊存成好幾 MB 的 JPG，讓數字是真的 |
 | `src/lib/imagelab/` | 機房，在 worker 裡跑：解碼、裁轉縮、試壓、減色 PNG、讀 EXIF、ZIP |
 
-`SmartEditor.tsx`、`iphone-cropper.css`、`index.ts` 和 `src/lib/image.ts` 是舊版，只剩證件照在用；證件照換掉就能整批刪。
+舊版的 `src/lib/image.ts` 還留著：證件照和手寫數字用它的 `decodeFile` 開 HEIC、TIFF。
 
 ## 怎麼決定壓到多小
 

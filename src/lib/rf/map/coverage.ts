@@ -90,7 +90,7 @@ export function coverage(from: Spot, options: CoverageOptions = {}): Coverage {
             nu = Math.max(nu, nuOf(ground[hull[k]] - start - line * p, p, d - p));
           }
         }
-        margin[a * rings + ring] = free[ring] + gain - (nu > -0.7 ? terrainLossDb(nu, d) : 0);
+        margin[a * rings + ring] = free[ring] + gain - terrainLossDb(nu, d);
       }
       horizon = Math.max(horizon, (ground[i] - start) / d);
       while (size > 1) {

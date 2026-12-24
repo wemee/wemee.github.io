@@ -57,6 +57,8 @@ body { background: var(--ph-putty); }
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
 }
 .ph-num { font-family: var(--ph-num); font-variant-numeric: tabular-nums; }
+/* 等寬字的小數點佔一整格，太空了。點由 bench/numeral.ts 包起來 */
+.ph-dot { margin: 0 -0.17em 0 -0.05em; }
 
 /* 打字標籤帶：這一區說人話的地方。字是從背面壓凸的，所以邊緣發白 */
 .ph-tape {
@@ -109,5 +111,6 @@ body { background: var(--ph-putty); }
 .ph-link { color: inherit; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
 .ph-link:hover { background: var(--shell-hover); color: var(--shell-hover-ink); box-shadow: 0 0 0 5px var(--shell-hover); }
 
-/* 長公式在手機上自己捲，不撐破版面 */
-.katex-display { margin: 0; overflow: auto hidden; }
+/* 長公式在手機上自己捲，不撐破版面。會捲的框會切掉超出去的東西，\underbrace 底下的中文比 KaTeX 算的高：
+   往下多留 0.7em，再用負的 margin 還回去，別的式子不會跟著往下移 */
+.katex-display { margin: 0 0 -0.7em; padding-bottom: 0.7em; overflow: auto hidden; }

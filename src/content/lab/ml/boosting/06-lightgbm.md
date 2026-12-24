@@ -1,6 +1,6 @@
 ---
 title: "LightGBM 與 CatBoost"
-description: "XGBoost 不是唯一。LightGBM（微軟）以速度著稱，CatBoost（Yandex）擅長類別特徵。比較它們，知道何時用哪個。"
+description: "LightGBM 和 XGBoost 都是梯度提升，預設的長樹方式不一樣：一個專挑最賺的葉子切，一個一層一層切。自己切七刀，看看差在哪。"
 track: ml
 module: boosting
 order: 6
@@ -10,27 +10,33 @@ difficulty: 進階
 tags: [lightgbm, catboost, xgboost, benchmark]
 ---
 
-XGBoost 不是 boosting 的唯一選擇。**LightGBM**(微軟)以速度著稱,**CatBoost**(Yandex)擅長類別特徵。三者 API 都跟 sklearn 一致,可以互換試。
+一樣八片葉子，一層一層切剩 21.9% 的錯，每次都挑最賺的那片切只剩 19.3%。代價是樹長歪了：有的葉子兩刀就停，有的切到第四層。
 
-## 這堂課你會學到
+這兩種長法有名字：
 
-- 用 `LGBMClassifier` 訓練,體會它的速度
-- 理解 LightGBM 的 leaf-wise 生長與 XGBoost 的差異
-- 知道 CatBoost 的定位
+- **level-wise**：這一層都切完，才往下一層。XGBoost 預設這樣長。
+- **leaf-wise**：看所有的葉子，哪一片切下去錯會少最多，就切哪一片。LightGBM 這樣長。
 
-## level-wise vs leaf-wise
+## 什麼時候沒差
 
-預覽圖是速度對決:同樣的資料與樹數,LightGBM 通常明顯更快、準確率相近——資料越大差距越明顯。差別在樹怎麼長:
+把 `n_informative` 從 2 換成 15，兩種長法就幾乎一樣了。有用的欄位只有兩個的時候，難分的人集中在少數幾片葉子，挑著切很划算；有用的欄位很多，每片葉子都差不多難，先切誰都一樣。
 
-- **XGBoost(level-wise)**:一層一層長,整棵樹平衡。
-- **LightGBM(leaf-wise)**:每次挑「最能降低 loss 的那片葉子」往下長,成長更有效率 → 更快、常更準,但小資料較容易過擬合(用 `num_leaves`、`min_child_samples` 控制)。
+notebook 用的就是 15 那一份：四萬筆、五十個欄位，各種 300 棵樹。跑出來 XGBoost 1.97 秒、準確率 0.977，LightGBM 2.09 秒、準確率 0.976，兩邊差不多。
 
-**CatBoost** 的招牌則是原生處理類別特徵——不用自己做 One-Hot,丟字串欄位進去就行。
+LightGBM 剛出來的時候快很多，靠的是先把數值分箱再找切點。後來 XGBoost 也加了同樣的做法，2.0 版起是預設。現在誰比較快，要看你的資料和電腦，把兩個都跑一次最準。
 
-| 情境 | 建議 |
+## 換過去要注意的參數
+
+| XGBoost | LightGBM |
 | --- | --- |
-| 通用、生態最成熟 | XGBoost |
-| 資料大、要快 | LightGBM |
-| 很多類別特徵 | CatBoost |
+| `max_depth`<br>樹最多幾層，預設 6 | `num_leaves`<br>葉子最多幾片，預設 31 |
+| `min_child_weight`<br>葉子的份量（H）至少要多少，預設 1 | `min_child_samples`<br>葉子裡至少要幾個人，預設 20 |
+| `grow_policy`<br>改成 `lossguide` 就一樣挑著切 | 不用設，本來就挑著切 |
 
-> 👉 在 Colab 裡把資料量加到 20 萬筆,看 XGBoost 與 LightGBM 的時間差距變多大。
+leaf-wise 會一直往同一個地方鑽，資料少的時候容易替幾個人長出一條很深的路。用 LightGBM 先顧 `num_leaves`，資料小就調低。
+
+## CatBoost 在哪裡
+
+第三個常見的套件是 **CatBoost**，專長是類別欄位。城市、職業這種文字欄位可以直接丟進去，不用先做 One-Hot。它預設長的樹又是另一種：同一層的每一片葉子都用同一個條件切。notebook 沒有裝它，Colab 上 `pip install catboost` 就能試。
+
+三個套件的用法都是 `fit` 和 `predict`，換一個試試看的成本很低。
