@@ -33,6 +33,7 @@ import { DoubleSlitScene } from '@/lib/physics/DoubleSlitScene';
 import { CoupledOscillatorScene } from '@/lib/physics/CoupledOscillatorScene';
 import { ResonanceScene } from '@/lib/physics/ResonanceScene';
 import { fft, ifft, fftFreqs } from '@/lib/physics/fft';
+import { checkNbody } from './nbody';
 
 const f = (x: number, n = 4) => x.toFixed(n);
 let failures = 0;
@@ -40,6 +41,9 @@ function check(label: string, ok: boolean, detail: string) {
   if (!ok) failures++;
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label.padEnd(46)} ${detail}`);
 }
+
+// ─────────────────────────────── N-body
+checkNbody(check);
 
 // ─────────────────────────────── FFT round-trip
 {

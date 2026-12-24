@@ -35,13 +35,13 @@ export function onReveal(id: string, fn: () => void): void {
 
 export interface Quiz {
   readonly passed: boolean;
-  /** 第 i 題（從 0 數）打紅勾；全部打勾就自動 pass()。false 是擦掉 */
+  /** 第 i 題（從 0 數）打紅勾，順便擦掉紅筆的話（已經打勾的再做到一次也會擦）；全部打勾就自動 pass()。false 是擦掉紅勾 */
   check(i: number, on?: boolean): void;
-  /** 老師在旁邊用紅筆寫一句：「差一點，還差 0.3」。給空字串就擦掉 */
+  /** 老師在旁邊用紅筆寫一句：「差一點，還差 0.3」。給空字串就擦掉。蓋了甲上之後不再寫字，直到 reset() */
   say(text: string): void;
   /** 蓋「甲上」，記進作業簿 */
   pass(): void;
-  /** 再玩一次：擦掉紅勾與印章（記錄不會消失） */
+  /** 再玩一次：擦掉紅勾、紅筆的話與印章（記錄不會消失） */
   reset(): void;
 }
 
@@ -60,7 +60,10 @@ export function quiz(): Quiz {
     },
     check(i, on = true) {
       const goal = goals[i];
-      if (!goal || goal.classList.contains('done') === on) return;
+      if (!goal) return;
+      // 做到了，上一次的「還沒，再推」就過期了
+      if (on) api.say('');
+      if (goal.classList.contains('done') === on) return;
       goal.classList.toggle('done', on);
       goal.querySelector('.sr')!.textContent = on ? '（做到了）' : '';
       if (!on) return;
@@ -68,6 +71,8 @@ export function quiz(): Quiz {
       else tick();
     },
     say(text) {
+      // 每一課都是「沒做到就 say」，過關後繼續玩也會叫到；章都蓋了就別再挑剔
+      if (passed) text = '';
       if (note.textContent !== text) note.textContent = text;
     },
     pass() {
@@ -80,6 +85,7 @@ export function quiz(): Quiz {
     },
     reset() {
       passed = false;
+      api.say('');
       el.classList.remove('passed');
       goals.forEach((g, i) => api.check(i, false));
       document.querySelectorAll('.stage-stamp').forEach((s) => s.remove());

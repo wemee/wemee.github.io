@@ -1,27 +1,132 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import QRCodeTool from './_QRCodeTool';
+/**
+ * QR Code。左邊是字、右邊是碼，兩邊都能放東西：打字就產生，丟圖就讀出來。
+ * 規則在 src/lib/qrcode/（產生、算損傷、讀），畫面在 _scene.ts，互動在 _app.ts。
+ */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_qrcode.css';
+
+const faq = [
+  {
+    q: '做出來的 QR Code 會過期嗎？',
+    a: '不會。內容直接寫在格子裡，沒有經過任何人的轉址服務，也沒有掃描次數限制。只要那個網址還在，它就能用。',
+  },
+  {
+    q: '可以放中文嗎？',
+    a: '可以，用 UTF-8 編碼，iPhone 和 Android 的相機都讀得到。最多大約 980 個中文字，不過字越多格子越密，印小了就不好掃，能放網址就放網址。',
+  },
+  {
+    q: '為什麼我印出來的掃不到？',
+    a: '最常見的是白邊被裁掉。四周至少要留 4 格白，貼到深色背景上尤其重要；從這裡下載的 PNG 和 SVG 都已經含白邊。其他原因：印太小、反光、把黑白顛倒，或是顏色太淺。',
+  },
+  {
+    q: '圖片會上傳嗎？',
+    a: '不會。產生、讀圖、相機畫面都在你的瀏覽器裡處理，沒有伺服器在另一頭。相機掃到或你按關掉就會停。',
+  },
+  {
+    q: '掃到網址會自動打開嗎？',
+    a: '不會。先把完整網址寫出來給你看，看清楚網域再自己決定要不要開。路邊貼的 QR Code 被人蓋上另一張，是真的會發生的事。',
+  },
+  {
+    q: '這裡說掃得到，手機就一定掃得到嗎？',
+    a: '大致上是。每塗一筆，這一頁都用 jsQR 這個解碼程式重新讀一次；手機用的是別家的程式，快壞掉的時候答案可能不同。正式要印的，請用手機實際掃過再印。',
+  },
+];
 ---
-<BaseLayout currentPage="tools"
-  title="QR Code 工具"
-  description="QR Code 解碼與產生工具。上傳圖片解析 QR Code，或輸入文字產生 QR Code。純瀏覽器處理，資料不上傳伺服器。"
+<ToolLayout
+  workId="qrcode"
+  title="QR Code 工具：線上產生與掃描解碼"
+  heading="QR Code 工具"
+  description="免費線上 QR Code 產生器與解碼器。打字或貼上網址就產生，支援中文與 Wi-Fi，可下載 PNG、SVG；上傳圖片、貼上截圖或開相機就能解析。純瀏覽器處理，資料不上傳伺服器。"
+  faq={faq}
+  promise="圖片和文字都不會離開你的瀏覽器。產生、掃描、相機畫面全在這一頁裡處理，沒有上傳這一步。"
 >
+  <div class="qr" id="qr" data-mode="make">
+    <section class="words" aria-label="內容">
+      <div class="kinds" role="group" aria-label="要做哪一種">
+        <button type="button" data-kind="text" aria-pressed="true">網址、文字</button>
+        <button type="button" data-kind="wifi" aria-pressed="false">Wi-Fi</button>
+      </div>
+      <div class="field" data-for="text">
+        <label class="sr" for="qr-text">QR Code 的內容</label>
+        <textarea id="qr-text" rows="2" placeholder={"貼上網址，\n或直接打字"} spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </div>
+      <div class="field wifi" data-for="wifi" hidden>
+        <label>網路名稱<input id="qr-ssid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label>密碼<input id="qr-pass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="沒有就空著" /></label>
+      </div>
+      <div class="flow" aria-hidden="true"></div>
+    </section>
 
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">📱 QR Code 工具</h1>
-
-    <!-- 功能說明 -->
-    <div class="bg-accent-cyan/20 border border-accent-cyan rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-cyan mb-1">🔒 所有處理都在瀏覽器完成</h5>
-      <p class="text-base-400 mb-0">
-        你的圖片和文字<strong class="text-base-50">不會上傳到任何伺服器</strong>，放心使用。
-      </p>
+    <div class="do">
+      <button type="button" class="big" data-do="paste">貼上</button>
+      <a class="big" data-do="open" target="_blank" rel="noopener noreferrer" hidden></a>
+      <button type="button" class="big" data-do="copy-text" hidden><span data-copy-label>複製文字</span></button>
+      <button type="button" class="big" data-do="png" hidden>下載 PNG</button>
+      <button type="button" data-do="share" hidden>分享</button>
+      <button type="button" data-do="svg" hidden>SVG</button>
+      <button type="button" data-do="copy-image" hidden><span data-copy-label>複製圖片</span></button>
+      <button type="button" data-do="graffiti" hidden>連塗鴉一起存</button>
+      <button type="button" data-do="remake" hidden>重做一張乾淨的</button>
+      <p class="note" role="status"></p>
     </div>
 
-    <!-- React Component -->
-    <QRCodeTool client:load />
-  </div>
-</BaseLayout>
+    <div class="read">
+      <strong>想讀別人的碼？</strong>
+      <button type="button" data-do="camera">開相機掃</button>
+      <button type="button" data-do="pick">選圖片讀</button>
+      <span class="hint" role="status">或直接拖進來、貼上截圖。</span>
+    </div>
 
-<script is:inline src="/tools/qrcode/jsQR.min.js"></script>
-<script is:inline src="/tools/qrcode/qrcode-generator.min.js"></script>
+    <div class="spot"></div>
+
+    <div class="under">
+      <p class="chip"><span></span></p>
+      <p class="why"></p>
+    </div>
+
+    <fieldset class="gauge">
+      <legend>容錯</legend>
+      <div class="tube" aria-hidden="true"><i class="fill"></i><b class="best" hidden>紀錄</b></div>
+      <label data-level="H"><input type="radio" name="qr-level" value="H" /><span><b>H</b> <i></i></span></label>
+      <label data-level="Q"><input type="radio" name="qr-level" value="Q" /><span><b>Q</b> <i></i></span></label>
+      <label data-level="M"><input type="radio" name="qr-level" value="M" checked /><span><b>M</b> <i></i></span></label>
+      <label data-level="L"><input type="radio" name="qr-level" value="L" /><span><b>L</b> <i></i></span></label>
+      <output class="hurt" aria-hidden="true"></output>
+    </fieldset>
+
+    <div class="tidy">
+      <button type="button" data-do="undo" hidden>退一筆</button>
+      <button type="button" data-do="wipe" hidden>擦乾淨</button>
+      <button type="button" data-do="close" hidden>拿掉這張</button>
+      <button type="button" class="mute" aria-label="靜音">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" /><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+      </button>
+    </div>
+
+    <canvas class="scene" aria-hidden="true"></canvas>
+    <div class="pad" tabindex="0" role="application" aria-label="貼紙。空白鍵塗一筆，Z 退一筆，Delete 擦乾淨"></div>
+    <video playsinline muted hidden></video>
+  </div>
+
+  <Fragment slot="about">
+    <h2>產生 QR Code</h2>
+    <p>貼上網址或打字，QR Code 邊打邊變，沒有「產生」要按。PNG 至少 1024 像素、已經含白邊；要印成海報或店面貼紙，下載 SVG，放多大邊緣都是利的。切到 Wi-Fi 那一格，填名稱和密碼，客人掃了就直接連線。</p>
+    <h2>掃描、解碼 QR Code</h2>
+    <p>截圖直接貼上，照片拖進來，或開相機對著它。圖裡面有好幾個也會一起找出來。讀到網址會先列出完整網址；讀到 Wi-Fi 會拆成名稱和密碼。</p>
+    <h2>容錯率 L、M、Q、H 是什麼</h2>
+    <p>QR Code 除了內容，還多塞了一份用來補的資料，叫里德—所羅門碼（Reed–Solomon），光碟刮傷了還能播也是靠它。塞得越多，壞得越多還救得回來，代價是格子變密：</p>
+    <ul>
+      <li>L 大約補得回 7%，格子最少，最好掃。</li>
+      <li>M 大約 15%，一般用途就選它。</li>
+      <li>Q 大約 25%，會磨會髒的地方，例如機台、倉庫。</li>
+      <li>H 大約 30%，中間要蓋一個小標誌的時候。</li>
+    </ul>
+    <p>實際補得回多少要看大小，上面那條量尺算的是你眼前這一張。量尺數的是「壞掉的字碼」，8 格一組，一組裡壞一格就整組算壞，所以會漲得比你塗掉的面積快一點。只要還掃得到，上面的數字就是解碼器這一次真的補回來的，不是估的。塗在白格上幾乎不算，漆和紙在掃描器眼裡差不多亮。</p>
+    <p>三個角的大方塊不在保固範圍內。掃描器先找到它們，才知道碼在哪、朝哪邊，蓋掉一個就整張找不到了。</p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import './_app';
+</script>
