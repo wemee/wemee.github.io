@@ -6,7 +6,7 @@ import { chainOf, type Chain } from './circles';
 import { DOODLES, fitInto } from './doodles';
 import { countAt, drawShow, drawStrokes, edgeAt, rowOf, type Row } from './draw';
 import { decode, encode, received, refit, sent } from './link';
-import { drawn, lengthOf, loopOf } from './path';
+import { drawn, lengthOf, loopOf, runs } from './path';
 import { Show, guessLaps, lapsOf, remark } from './show';
 
 /** 紙上現在這張圖 */
@@ -87,9 +87,11 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     const margin = shape !== 'wide' ? null : stage.closest('[data-sheet]')?.querySelector('[data-margin]');
     const x = margin ? margin.getBoundingClientRect().right - stage.getBoundingClientRect().left : 0;
     if (box.w === p.w && box.h === p.h && box.x === x) return;
+    const turned = shape !== box.shape;
     Object.assign(box, { x, w: p.w, h: p.h, shape });
     stage.style.setProperty('--fx-left', `${x}px`);
     if (sheet) sheet.row = null;
+    if (sheet && turned) again(sheet);
   }
 
   function rowFor(s: Sheet): Row {
@@ -194,6 +196,16 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     paper.redraw();
   }
 
+  /** 手機轉了方向：同一張圖重新放進這張紙，不然會跑出去 */
+  function again({ by, show }: Sheet): void {
+    const chain = refit(show.chain, ROOM[box.shape]);
+    const { points, down } = chain.loop;
+    const old = drawings;
+    put(by, runs(down).map(([a, b]) => points.slice(a, b + 1)), chain);
+    if (by !== 'demo') sheet?.show.finish();
+    drawings = old;
+  }
+
   /** 不要動畫的人：一次走到定位 */
   function settle(): void {
     for (let i = 0; i < 60; i++) sheet?.show.step(1 / 60);
@@ -246,6 +258,8 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
   /* ------------------------------------------------ 你畫 */
 
   let started = false;
+  /** 上一筆什麼時候放手的 */
+  let lifted = 0;
   let rect = stage.getBoundingClientRect();
   onDrag(paper.canvas, {
     start: (p) => {
@@ -280,8 +294,9 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     demo = null;
     paper.touch();
     sfx.tap();
-    // 還在打草稿就是還沒寫完，接著加；描完了才是新的一張
-    if (sheet?.by !== 'you' || sheet.show.phase === 'done') {
+    // 還在打草稿就是還沒寫完，接著加；描完了才是新的一張。不要動畫的人一放手就描完，改看隔了多久
+    const more = sheet?.by === 'you' && (sheet.show.phase !== 'done' || (still && performance.now() - lifted < 1800));
+    if (!more) {
       leave();
       strokes = [];
     } else {
@@ -295,10 +310,10 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
 
   /** 交給圓。等一下下再動，因為你可能還在寫下一筆 */
   function hand(): void {
+    lifted = performance.now();
     put('you', strokes.slice(), chainOf(loopOf(strokes)), strokes.length > 1 ? 1.1 : 0.75);
-    if (still) return;
-    say('還沒畫完就繼續，我等你');
     show(button.wipe);
+    if (!still) say('還沒畫完就繼續，我等你');
   }
 
   /* ------------------------------------------------ 點一個圓 */
