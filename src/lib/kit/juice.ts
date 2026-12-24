@@ -11,6 +11,16 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const damp = (from: number, to: number, rate: number, dt: number) =>
   lerp(from, to, 1 - Math.exp(-rate * dt));
 
+/**
+ * 追上目標，差不到 close 就直接站上去。damp 永遠差一點點，停在那裡的話圖上的數字就是錯的：
+ * 0.2034 停在 0.2054 會印成 0.21，停在 0.998 的橫軸會少掉 1.0 那個刻度。
+ * 印得出來的值都用這個，迴圈用 === 判斷到了沒。
+ */
+export function chase(from: number, to: number, rate: number, dt: number, close: number): number {
+  const next = damp(from, to, rate, dt);
+  return Math.abs(next - to) < close ? to : next;
+}
+
 let motionQuery: MediaQueryList | undefined;
 /** 使用者在系統開了「減少動態效果」 */
 export function reducedMotion(): boolean {

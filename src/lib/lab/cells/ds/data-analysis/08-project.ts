@@ -1,5 +1,6 @@
 import { INK } from '@/lib/lab/colors';
-import { actor, chase, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { chase } from '@/lib/kit';
+import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
