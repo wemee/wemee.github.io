@@ -124,7 +124,7 @@ export function mountTurn(stage: HTMLElement) {
       const size = small() ? 19 : 27;
       const [dx, dy] = [(q[1] / long) * AHEAD, (q[0] / long) * AHEAD];
       const off = 8 + Math.abs(dx) * size + Math.abs(dy) * size * 0.5;
-      const [x, y] = to([q[0] * 0.42, q[1] * 0.42]);
+      const [x, y] = to([q[0] * 0.36, q[1] * 0.36]);
       write(g, `×${long.toFixed(1)}`, x + dx * off, y + dy * off, { pen: 'red', size, align: 'center' });
     });
     if (found && on && !at) reds.forEach((q) => {
