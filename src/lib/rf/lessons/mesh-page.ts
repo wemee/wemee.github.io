@@ -118,7 +118,8 @@ function step(ms: number) {
     }
   }
   for (const h of hushed) {
-    if (h.at <= from || h.at > now) continue;
+    // 留守人是收信的，不算誰閉嘴
+    if (h.at <= from || h.at > now || h.node === goal()) continue;
     quiet.add(h.node);
     puffs.set(h.node, { text: '噓', at: clock });
   }
