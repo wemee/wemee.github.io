@@ -289,6 +289,12 @@ const brass = [
 
   /** 紙上寫的是「彈簧沒綁」：綁回去就要收掉 */
   let untied = false;
+  /**
+   * 把機器和判語帶進畫面。會讓機器動的鍵都要叫它：手機上機器可能在畫面外，看不到就等於沒反應（而且畫面外是停著的）。
+   * 面板在機器旁邊的時候只要看得到字就好，底下是空的：
+   * 為了空白捲個二十 px，滑鼠底下會換成別的押注鍵，看起來像押錯了。
+   */
+  const watch = () => bringIntoView(stage, window.innerWidth > 940 ? (next.hidden ? told : next) : left);
   const say = (text: string, then?: { text: string; run: () => void }) => {
     untied = false;
     told.hidden = true;
@@ -302,11 +308,8 @@ const brass = [
       next.onclick = then.run;
     }
     // 正在看機器的人才跟著捲；捲下去讀銘牌的不要拉回來
-    if (text && played && stage.getBoundingClientRect().top >= 0) bringIntoView(stage, left);
+    if (text && played && stage.getBoundingClientRect().top >= 0) watch();
   };
-
-  /** 按了會讓機器動的鍵：先把機器帶回畫面裡。手機上它可能在上面，看不到就等於沒反應（而且畫面外是停著的） */
-  const watch = () => bringIntoView(stage, left);
 
   /* ---------------- 規矩 ---------------- */
 
