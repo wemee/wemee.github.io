@@ -22,12 +22,39 @@ function half({ data, width, height }: Pixels) {
   return { y, cb, cr, w, h };
 }
 
+const seeThrough = ({ data }: Pixels) => {
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return true;
+  return false;
+};
+/** 墊一張灰階底，得到眼睛真的看到的顏色 */
+function onto({ data, width, height }: Pixels, paper: number): Pixels {
+  const out = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const k = data[i + 3] / 255, rest = paper * (1 - k);
+    out[i] = data[i] * k + rest;
+    out[i + 1] = data[i + 1] * k + rest;
+    out[i + 2] = data[i + 2] * k + rest;
+    out[i + 3] = 255;
+  }
+  return { data: out, width, height };
+}
+
+/**
+ * 有透明的圖要墊了底才比：幾乎全透明的像素，顏色差再多也看不見。
+ * 白底、黑底各比一次取較差的，不然白色的 logo 墊在白底上會整個消失，怎麼壓都說沒事。
+ */
+export function damage(before: Pixels, after: Pixels): number {
+  if (!seeThrough(before)) return harm(before, after);
+  const papers = seeThrough(after) ? [255, 0] : [255];
+  return Math.max(...papers.map((paper) => harm(onto(before, paper), onto(after, paper))));
+}
+
 /**
  * 兩件事都要顧，而且都看最差的那一成，不看平均——糊掉一塊就看得到了：
  * - 紋理還在不在：小格的結構相似度（SSIM）。
  * - 天空有沒有裂成一塊一塊：平滑的地方 SSIM 幾乎不扣分，所以另外看每一小格的亮度和顏色偏了多少。
  */
-export function damage(before: Pixels, after: Pixels): number {
+function harm(before: Pixels, after: Pixels): number {
   const a = half(before), b = half(after);
   const N = 8;
   const loss: number[] = [];

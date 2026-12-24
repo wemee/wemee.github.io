@@ -285,8 +285,8 @@
   .lab.batch .belt { margin-top: 26px; }
   .lab .crate .zip { display: none; }
 }
-/* iPhone SE 這種矮的：什麼都小一號，第一個畫面就按得到「選你的圖」 */
-@media (max-width: 820px) and (max-height: 700px) {
+/* 不到 800 高的手機（網址列還開著時很常見）：什麼都小一號，第一個畫面就按得到「選你的圖」 */
+@media (max-width: 820px) and (max-height: 799px) {
   .lab { grid-template-rows: minmax(190px, 1fr) auto 138px auto auto auto; padding-bottom: 10px; }
   .lab.tall { grid-template-rows: minmax(224px, 1fr) auto 138px auto auto auto; }
   .lab.tall .tabs { gap: 0; }

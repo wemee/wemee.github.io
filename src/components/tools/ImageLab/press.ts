@@ -38,12 +38,9 @@ const SPINE = 318;
 const ARM_TOP = 204;
 
 const BACK = 64; // 夾子背的寬度，刻度刻在上面
-/**
- * 整支夾子佔的範圍（直立時）。躺在手機上時不留把手完全拉開的位置，
- * 讓它暫時伸出螢幕，換夾口大一點、拇指比較好對。
- */
+/** 整支夾子佔的範圍（直立時）。夾口全開時把手也要留在畫面內，那是最想讓人去抓的地方 */
 const box = (lying: boolean) => {
-  const y = ANVIL - FULL * (lying ? 0.62 : MAX_GAP) - ROD - 20;
+  const y = ANVIL - FULL * MAX_GAP - ROD - 20;
   return { x: lying ? 6 : 0, y, w: SPINE + BACK + (lying ? 4 : 18), h: 664 - y };
 };
 
