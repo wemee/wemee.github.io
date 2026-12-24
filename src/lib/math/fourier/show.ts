@@ -12,8 +12,7 @@ export interface Lap {
 }
 
 /** 前面快快帶過，最後一圈慢慢看。brief 給已經看過一次的人，草稿少打幾圈 */
-export function lapsOf(chain: Chain, brief = false): Lap[] {
-  const last = same(chain);
+export function lapsOf(chain: Chain, brief = false, last = same(chain)): Lap[] {
   const all = (brief ? [1, 2, 4, 9, 24] : [1, 2, 3, 5, 9, 16, 30]).filter((k) => k < last * 0.75);
   // 已經夠像了還一圈一圈描，看起來都一樣，直接換墨水
   const enough = all.findIndex((k) => k >= needed(chain));
@@ -149,7 +148,9 @@ export function remark(show: Show): string {
   const k = Math.round(show.k);
   if (show.last && show.phase !== 'done') return '最後一圈，換墨水';
   // 圓有上限，太亂的畫描到最後還是差一點，不能說一模一樣
-  if (k >= show.full) return show.chain.worst[show.full] <= SAME ? '一模一樣' : '幾乎一樣';
+  // （動畫圖放大過，誤差的格數跟著變大，所以沒用到上限就算一模一樣）
+  const { worst } = show.chain;
+  if (k >= show.full) return show.full < worst.length - 1 || worst[show.full] <= SAME ? '一模一樣' : '幾乎一樣';
   if (!k) return '沒有圓了';
   const off = show.chain.wrong[k] / show.chain.size;
   if (k >= show.need) return '夠像了';

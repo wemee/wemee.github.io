@@ -406,7 +406,7 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     const { signal } = making;
     try {
       const { film } = await import('./film');
-      const blob = await film(sheet.show.chain, { signal, tell: (k) => (button.film.textContent = `正在描 ${Math.round(k * 100)}%`) });
+      const blob = await film(sheet.show.chain, { full: sheet.show.full, signal, tell: (k) => (button.film.textContent = `正在描 ${Math.round(k * 100)}%`) });
       ready = new File([blob], 'fourier.gif', { type: 'image/gif' });
       // 手機要在「點下去」的當下才准開分享面板，所以多點一次
       if (mouse) return deliver(ready);

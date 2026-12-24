@@ -1,7 +1,7 @@
 /** 把打草稿的過程存成一張會動的圖。每一格都重畫一次，不是錄螢幕，所以慢的手機存出來也一樣順 */
 import { PAPER, write } from '../paper/pen';
 import { Plot } from '../paper/plot';
-import type { Chain } from './circles';
+import { same, type Chain } from './circles';
 import { drawShow, rowOf } from './draw';
 import { createGif, paletteOf } from './gif';
 import { refit } from './link';
@@ -15,10 +15,10 @@ const HOLD = 1600;
 const VIEW = { x: [-7.5, 7.5], y: [-7.5, 7.5] } as const;
 const ROOM = { x: [-5.6, 5.6], y: [-5.1, 5.1] } as const;
 
-/** 存檔用的那一份：放大到剛好、節奏快一點 */
-export function reel(chain: Chain): Show {
+/** 存檔用的那一份：放大到剛好、節奏快一點。full 是頁面上寫的圓數，放大之後不要重算，兩邊才會一樣 */
+export function reel(chain: Chain, full = same(chain)): Show {
   const fit = refit(chain, ROOM);
-  const laps = lapsOf(fit).map((l, i, all) => ({ k: l.k, seconds: i < all.length - 1 ? l.seconds * 0.6 : Math.min(l.seconds, 3.2) }));
+  const laps = lapsOf(fit, false, full).map((l, i, all) => ({ k: l.k, seconds: i < all.length - 1 ? l.seconds * 0.6 : Math.min(l.seconds, 3.2) }));
   return new Show(fit, laps, 0);
 }
 
@@ -36,7 +36,7 @@ export function drawReel(g: CanvasRenderingContext2D, show: Show, side = SIDE): 
 }
 
 /** 做到一半可以放棄（signal）；tell 收到 0～1 的進度 */
-export async function film(chain: Chain, { tell, signal }: { tell?(done: number): void; signal?: AbortSignal } = {}): Promise<Blob> {
+export async function film(chain: Chain, { full, tell, signal }: { full?: number; tell?(done: number): void; signal?: AbortSignal } = {}): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -46,7 +46,7 @@ export async function film(chain: Chain, { tell, signal }: { tell?(done: number)
   };
 
   // 先跑一趟，挑幾格來決定要用哪些顏色
-  const scout = reel(chain);
+  const scout = reel(chain, full);
   const samples: Uint8ClampedArray[] = [];
   let frames = 0;
   while (scout.phase !== 'done') {
@@ -56,7 +56,7 @@ export async function film(chain: Chain, { tell, signal }: { tell?(done: number)
   samples.push(shoot(scout));
   const gif = createGif(SIDE, SIDE, paletteOf(samples));
 
-  const show = reel(chain);
+  const show = reel(chain, full);
   for (let i = 0; i < frames; i++) {
     show.step(FRAME);
     // 筆剛好走完一圈的那一格，手臂停在收筆的地方

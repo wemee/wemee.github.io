@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../paper/pen';
 import { chainOf, same } from './circles';
+import { reel } from './film';
 import { createGif, paletteOf } from './gif';
 import { decode, encode, received, refit, sent } from './link';
 import { loopOf, runs, sizeOf } from './path';
+import { remark } from './show';
 
 const heart: Pt[] = Array.from({ length: 200 }, (_, i) => {
   const t = (i / 199) * 2 * Math.PI;
@@ -117,6 +119,16 @@ function play(bytes: Uint8Array): { frames: Uint8Array[]; delays: number[] } {
 }
 
 describe('GIF', () => {
+  it('圓數和頁面上寫的一樣，放大之後也不重算', () => {
+    for (const strokes of [[heart], [heart.map(([x, y]): Pt => [x / 4, y / 4])], word]) {
+      const chain = chainOf(loopOf(strokes));
+      const show = reel(chain);
+      expect(show.full).toBe(same(chain));
+      while (show.phase !== 'done') show.step(0.05);
+      expect(remark(show)).toBe('一模一樣');
+    }
+  });
+
   it('編完再解開，每一張都和原來的一樣（含只存變動的那一塊）', () => {
     const [w, h] = [70, 40];
     const inks: [number, number, number][] = [[252, 252, 252], [28, 60, 108], [228, 52, 28], [204, 220, 236]];
