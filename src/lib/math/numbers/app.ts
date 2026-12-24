@@ -14,7 +14,7 @@ import { createJobs, type Job } from './jobs';
 import { product, readNumbers, wantsNext } from './parse';
 import { isPrime, nextPrime } from './prime';
 import { drawSamples } from './samples';
-import { answerHTML, answersMany, answersOne, cellHTML, divisorsHTML, euclidHTML, isPrimeJob, ladderHTML, ladderSums, sizeOf } from './view';
+import { answerHTML, answersMany, answersOne, cellHTML, divisorsHTML, euclidHTML, isPrimeJob, ladderHTML, ladderSums, sharesHTML, sizeOf } from './view';
 
 type View = 'floor' | 'stack' | 'dots' | 'ladder';
 
@@ -26,7 +26,9 @@ const $ = <T extends HTMLElement>(s: string, root: ParentNode = document) => roo
 export function start(): void {
   const stage = $('#stage');
   const panel = $('.calc');
+  const blanks = $('.calc-in');
   const cells = $('.cells');
+  const tally = $('.tally');
   const answers = $('.answers');
   const say = $('.calc-say');
   const work = $('#work');
@@ -175,7 +177,8 @@ export function start(): void {
       paper.text('左下角圈起來的那一點，就是一塊地板', mid, { align: 'center', size: size * 0.8, dy: size * 1.1, pen: 'pencil' });
       return;
     }
-    drawStack(paper, f, { steps, at: show.at, square: show.square, tiles });
+    const counting = paper.lit === 'm';
+    drawStack(paper, f, { steps, at: show.at, square: show.square, tiles, count: counting });
     const [m, n] = steps[Math.min(Math.round(show.at), steps.length - 1)];
     const now = stackSize(f, steps, show.at);
     const end = show.at >= steps.length - 1;
@@ -191,16 +194,19 @@ export function start(): void {
     };
     if (paper.lit === 'l') mark([0, 0], [whole, 0]);
     if (paper.lit === 'a') mark([0, 0], [f.w, 0]);
-    if (paper.lit === 'm') {
+    if (counting) {
+      const [tw, th] = [f.w * paper.ux, f.h * paper.uy];
+      const size = Math.min(th * 0.62, tw / (String(m).length * 0.62), 58);
       for (let i = 0; i < m; i++) {
         const [x, y] = paper.px([i * f.w, f.h]);
         g.save();
-        g.globalAlpha = 0.45;
         g.globalCompositeOperation = 'multiply';
+        g.globalAlpha = 0.8;
         g.fillStyle = '#ffc61a';
-        g.fillRect(x + 1, y + 1, f.w * paper.ux - 2, f.h * paper.uy - 2);
+        g.fillRect(x, y, tw, th);
         g.restore();
-        if (f.w * paper.ux > 22) write(g, String(i + 1), x + (f.w * paper.ux) / 2, y + (f.h * paper.uy) / 2, { size: Math.min(f.h * paper.uy * 0.7, 26), align: 'center', pen: 'red' });
+        if (i) paper.line([i * f.w, 0], [i * f.w, f.h], { width: Math.min(tw / 14, 2.2), seed: 40 + i });
+        if (size > 11) write(g, String(i + 1), x + tw / 2, y + th / 2, { size, align: 'center', color: '#a8190b' });
       }
     }
     if (paper.lit === 'g') {
@@ -597,6 +603,7 @@ export function start(): void {
   const jobs = createJobs((job) => {
     if (!list.includes(job)) return;
     writeAnswers();
+    if (view === 'ladder') writeLadder();
     if (view === 'dots' && list[which] === job) {
       lookAt();
       writeWork();
@@ -618,8 +625,17 @@ export function start(): void {
       if (i >= cells.children.length) cells.insertAdjacentHTML('beforeend', cellHTML(v, i));
       setCell(i, v);
     });
-    cells.dataset.many = String(values.length > 6);
+    const many = values.length > (stage.clientWidth > 860 ? 6 : 4);
+    cells.dataset.many = String(many);
+    tally.textContent = many ? `共 ${values.length} 個` : '';
   }
+
+  /** 填空格太多就在自己那一塊裡捲，答案才不會被擠出去。還有沒看到的，邊邊就淡掉 */
+  function fade() {
+    const { scrollTop, scrollHeight, clientHeight } = blanks;
+    blanks.dataset.more = `${scrollTop > 6 ? 'up ' : ''}${scrollHeight - clientHeight - scrollTop > 6 ? 'down' : ''}`;
+  }
+  blanks.addEventListener('scroll', fade, { passive: true });
 
   /** 空格 → ns。有一格看不懂就不算，不然會給出一個看起來很對的錯答案 */
   let broken = '';
@@ -718,6 +734,7 @@ export function start(): void {
     });
     writeSay();
     press();
+    fade();
   }
 
   /** 現在說的是哪一句。同一句只換裡面的數字，旁邊的按鈕不重做，才不會按到一半不見 */
@@ -765,7 +782,7 @@ export function start(): void {
       b.setAttribute('aria-pressed', String(on));
     }
     for (const [i, b] of [...cells.querySelectorAll('.parts')].entries()) b.setAttribute('aria-pressed', String(view === 'dots' && which === i && ns.length > 1));
-    big.dataset.part = part;
+    big.dataset.partNow = part;
   }
 
   /* ---------------------------------------------- 紙邊：算給你看 */
@@ -803,16 +820,48 @@ export function start(): void {
     refresh();
   });
 
-  /** 三個數以上：短除法大大寫在紙上，一行一行寫 */
+  /** 三個數以上：短除法大大寫在紙上，一行一行寫。寫不下就換成質因數 */
   let wrote = '';
+  let drawn = '';
   function writeLadder() {
-    const key = ns.join();
-    if (key === wrote) return;
-    wrote = key;
-    if (ns.some((n) => !n) || ns.length > 12 || ns.some((n) => String(n).length > 24)) {
-      big.innerHTML = `<p class="none">${ns.some((n) => !n) ? '有 0 就不能用短除法了。' : '這麼多，短除法寫不下；答案是對的。'}</p>`;
+    // 答案那一塊多高、紙剩多少，先擺好才量得準
+    stage.style.setProperty('--calc-h', `${panel.offsetHeight}px`);
+    const now = ns.join();
+    const key = [now, list.map((j) => j.state), stage.clientWidth, stage.clientHeight - panel.offsetHeight].join('|');
+    if (key === drawn) return;
+    // 同一組數字，只是紙變大變小：不用從頭再寫一次
+    const still = now === wrote && !big.querySelector('.none');
+    big.classList.toggle('still', still);
+    [drawn, wrote] = [key, now];
+    const fits = () => big.scrollHeight <= big.clientHeight + 1 && big.scrollWidth <= big.clientWidth + 1;
+    sheet.dataset.how = 'ladder';
+    if (ns.some((n) => !n)) {
+      big.innerHTML = '<p class="none">有 0 就不能用短除法了。</p>';
       return;
     }
+    if (ns.length <= 12 && ns.every((n) => String(n).length <= 24)) {
+      layLadder(now, still);
+      if (fits()) return;
+    }
+    sheet.dataset.how = 'shares';
+    if (list.some((j) => j.state !== 'done')) {
+      big.innerHTML = `<p class="none">${list.some((j) => j.state === 'stopped') ? '有的數沒拆完，算式寫不出來。' : '短除法寫不下。等每個數都拆成質因數，再寫給你看。'}<br />上面的答案不用拆就算得出來，不用等。</p>`;
+      return;
+    }
+    // 紙小就少寫幾個質數
+    for (let most = 40; ; most = Math.floor(most * 0.8)) {
+      big.innerHTML = sharesHTML(ns, list.map((j) => j.factors), most);
+      if (most < 4 || fits()) break;
+    }
+    if (!still) for (let i = 0; i < 4; i++) setTimeout(() => wrote === now && view === 'ladder' && sfx.scratch(0.8), i * 260);
+  }
+  // 手寫字比較晚才載到，寬度會差一點
+  void document.fonts.ready.then(() => {
+    drawn = '';
+    if (view === 'ladder') writeLadder();
+  });
+
+  function layLadder(now: string, still: boolean) {
     const sum = ladderSums(ns);
     big.innerHTML = `${ladderHTML(ns)}<p class="sum"><span data-sum="common">大家都除得盡的：${gcdAll(ns) === 1n ? '沒有，就是 1' : sum.common}</span><span data-sum="all">整個 L：${sum.all}</span></p>`;
     const chars = Math.max(...ns.map((n) => String(n).length));
@@ -821,7 +870,7 @@ export function start(): void {
     big.style.setProperty('--rows', String(rows.length + 1.8));
     rows.forEach((tr, i) => {
       tr.style.animationDelay = `${i * 0.32}s`;
-      setTimeout(() => wrote === key && view === 'ladder' && sfx.scratch(1), i * 320);
+      if (!still) setTimeout(() => wrote === now && view === 'ladder' && sfx.scratch(1), i * 320);
     });
   }
 
@@ -1035,6 +1084,8 @@ export function start(): void {
     const phone = stage.clientWidth <= 860;
     paper.pad = phone ? { left: 40, right: 26, bottom: 46, top: h + 14 } : { left: 58, right: 52, bottom: 56, top: h + 22 };
     if (view === 'dots') lookAt();
+    if (view === 'ladder') writeLadder();
+    fade();
     paper.refit();
     wake();
   };

@@ -13,7 +13,7 @@ import { answerHTML, answersMany, cellHTML } from '@/lib/math/numbers/view';
 const first = [1920n, 1080n];
 
 const tries: { n: string; show: string; why: string; view?: string }[] = [
-  { n: '360', show: '360', why: '24 個因數，怎麼分都剛好' },
+  { n: '360', show: '360', why: '24 個因數，特別好分' },
   { n: '97', show: '97', why: '質數，分不了堆' },
   { n: '13 17', show: '13 和 17', why: '十三年蟬和十七年蟬，每 221 年才一起出土一次', view: 'stack' },
   { n: '12 18 30', show: '12、18、30', why: '三個數，看短除法' },
@@ -30,8 +30,8 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
       <div class="calc-in" role="group" aria-label="要算的數">
         <div class="cells" set:html={first.map((n, i) => cellHTML(String(n), i)).join('')} />
         <button type="button" class="more" aria-label="再加一個數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" /></svg></button>
-        <button type="button" class="wipe">擦掉</button>
       </div>
+      <div class="calc-tools"><button type="button" class="wipe">擦掉</button><span class="tally"></span></div>
       <div class="answers" aria-live="polite" data-count="2" set:html={answersMany(first).map(answerHTML).join('')} />
       <p class="calc-say" role="status"></p>
     </div>
@@ -45,7 +45,9 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   <Note id="cut" hint="等地板切完">每次都切最大的正方形，切到沒有剩。最後那種紅磚，一定可以剛好鋪滿整塊地板——它的邊長就是<b data-part="g">最大公因數</b>。拉右上角換一塊地板試試，差一格就全毀。</Note>
   <Note id="square" hint="按一下「最小公倍數」">反過來，整塊地板往右排、往上疊。右上角一直繞著對角線走，第一次剛好踩到，就是最小的正方形：邊長是最小公倍數。</Note>
   </div>
-  <div class="for-many note shown"><p class="note-ink">短除法：左邊寫一個除得盡的質數，底下寫除完剩多少。大家都除得盡的，乘起來是<b>最大公因數</b>。只剩兩個除得盡也繼續除，除不盡的照抄；一路乘到最底下那排，就是<b>最小公倍數</b>。</p></div>
+  <div class="for-many">
+  <Note><p class="by-ladder">短除法：左邊寫一個除得盡的質數，底下寫除出來的數。大家都除得盡的，乘起來是<b>最大公因數</b>。只剩兩個除得盡也繼續除，除不盡的照抄；一路乘到最底下那排，就是<b>最小公倍數</b>。</p><p class="by-shares">數字太多，短除法寫不下，換個寫法：每個數先拆成質因數。大家都有的那幾份，乘起來是<b>最大公因數</b>；每個質數挑份數最多的那一個，乘起來是<b>最小公倍數</b>。</p></Note>
+  </div>
   <Note id="dots" hint="填一個數，或按數字底下的質因數">每個數都有長相：照質因數一堆一堆排。質數分不了堆，只能圍成一圈。左右拉那把尺，聽聽看質數什麼時候出現。</Note>
 
   <div class="for-two">
@@ -61,7 +63,7 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
     <p>拉右上角，或直接改數字。</p>
     <p class="start"><button type="button" class="math-btn" data-try="20 12">換一塊 20 × 12 的地板</button></p>
   </Challenge>
-  <Note id="fib" hint="第二題過關再說">13、21、34 是費氏數列，前兩個加起來就是下一個。每次都只切得下一塊，剩下的又最多，所以最難切完。再大一號是 <button type="button" class="link" data-try="89 55">89 × 55</button>。</Note>
+  <Note id="fib" hint="第二題過關再說">13、21、34 是費氏數列，前兩個加起來就是下一個。除了最後，每次都只切得下一塊，磚縮得最慢，所以最難切完。再大一號是 <button type="button" class="link" data-try="55 34">55 × 34</button>，切得出 8 種。</Note>
 
   <section class="tries">
     <h2>不知道要填什麼？</h2>
@@ -79,10 +81,15 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
 
 <style is:global>
   /* ------------------------------------------------ 上面那一區：填空格與答案 */
-  .calc { position: absolute; z-index: 3; top: 0; left: var(--margin-w); right: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 44px; padding: 20px 68px 8px 34px; max-height: 58%; overflow: auto; scrollbar-width: thin; pointer-events: none; color: var(--ink); }
+  /* 只有填空格那一塊會捲。貼再多數，答案都留在看得到的地方 */
+  .calc { position: absolute; z-index: 3; top: 0; left: var(--margin-w); right: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 16px 68px 8px 30px; pointer-events: none; color: var(--ink); }
   .calc > * { pointer-events: auto; }
-  .calc-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; max-width: 100%; }
-  .cells { display: flex; flex-wrap: wrap; gap: 6px 18px; min-width: 0; max-width: 100%; }
+  /* 上下左右留 4px，鍵盤的焦點框才不會被切掉 */
+  .calc-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 18px; max-width: 100%; max-height: clamp(168px, 33svh, 300px); padding: 4px; overflow: hidden auto; scrollbar-width: thin; scroll-padding-block: 30px; --up: 0px; --down: 0px; }
+  .calc-in[data-more~='up'] { --up: 34px; }
+  .calc-in[data-more~='down'] { --down: 34px; }
+  .calc-in:is([data-more~='up'], [data-more~='down']) { mask: linear-gradient(transparent, #000 var(--up) calc(100% - var(--down)), transparent); }
+  .cells { display: contents; }
   .cell { min-width: 0; max-width: 100%; }
 
   /* 格子跟著字變寬：::after 放一份一樣的字撐開，input 蓋在上面 */
@@ -104,10 +111,13 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
 
   .more { display: grid; place-items: center; width: 44px; height: 54px; padding: 0; border: 0; border-bottom: 2.5px dashed #7f9cc4; background: none; color: #46639a; }
   .more svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .calc-tools { display: flex; align-items: center; gap: 0 8px; padding-top: 4px; }
+  .tally { font: 18px/1 var(--hand); color: var(--pencil); white-space: nowrap; }
+  .tally:empty { display: none; }
   .wipe { height: 54px; padding: 0 10px; border: 0; background: none; font: 18px/1 var(--hand); color: var(--pencil); }
 
   /* 答案：紅筆寫的 */
-  .answers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 30px; min-width: 0; max-width: 100%; }
+  .answers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 30px; min-width: 0; max-width: calc(100% - 34px); margin: 4px 0 0 34px; }
   .answers:empty { display: none; }
   .ans { position: relative; display: grid; min-width: 134px; grid-template-columns: minmax(0, auto) auto; align-content: start; align-items: end; justify-content: start; max-width: 100%; }
   .ans-go { display: grid; min-width: 0; padding: 2px 10px 3px; border: 0; background: none; text-align: left; color: var(--red-text); font: inherit; }
@@ -118,7 +128,7 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .ans-go b[data-size='s'] { font-size: 21px; line-height: 1.45; }
   .ans-go b[data-size='xs'] { font-size: 17px; line-height: 1.5; max-height: 7.6em; overflow: auto; }
   .ans-go sup { font-size: 0.58em; vertical-align: super; line-height: 0; }
-  .ans-go .rest { font-size: 0.62em; color: var(--pencil); }
+  .ans-go .rest { font-size: max(0.62em, 15px); color: var(--pencil); }
   /* 現在圖上畫的就是它：螢光筆 */
   button.ans-go[aria-pressed='true'] b { box-shadow: inset 0 -0.46em color-mix(in srgb, var(--mark) 78%, transparent); justify-self: start; }
   /* 折成好幾行的，底下那一條只會畫在最後一行，乾脆整塊塗 */
@@ -134,9 +144,9 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .copy.done span { opacity: 1; }
   .stop { min-height: 44px; margin-left: 6px; padding: 4px 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); font: 18px/1.4 var(--hand); color: var(--ink); }
 
-  /* 紙邊只留跟現在有關的 */
-  .for-many, [data-count='many'] .for-two, [data-count='one'] .for-two { display: none; }
-  [data-count='many'] .for-many { display: grid; }
+  /* 紙邊只留跟現在有關的。正式站的 math.css 比這一頁晚載入，一樣重的選擇器會輸給它，所以要多寫一層 .sheet */
+  .sheet:not([data-count='many']) .for-many, .sheet:is([data-count='many'], [data-count='one']) .for-two { display: none; }
+  .sheet:not([data-how='shares']) .by-shares, .sheet[data-how='shares'] .by-ladder { display: none; }
 
   .stage canvas, .work { transition: opacity 0.25s; }
   .stale .stage canvas, .stale .work { opacity: 0.25; }
@@ -156,17 +166,33 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .ladder tr:not(.last) td { border-bottom: 2.2px solid var(--ink); }
   .ladder tr:not(.last) td:nth-child(2) { border-left: 2.2px solid var(--ink); border-bottom-left-radius: 0.3em; }
   .ladder .common th { color: var(--red-text); }
-  [data-part-now='common'] .common th, [data-part-now='all'] th:not(:empty), [data-part-now='all'] .last td,
-  [data-part='common'] .common th, [data-part='all'] th:not(:empty), [data-part='all'] .last td { background: linear-gradient(transparent 12%, color-mix(in srgb, var(--mark) 72%, transparent) 12% 90%, transparent 90%); }
+  [data-part-now='common'] .common th, [data-part-now='all'] th:not(:empty), [data-part-now='all'] .last td { background: linear-gradient(transparent 12%, color-mix(in srgb, var(--mark) 72%, transparent) 12% 90%, transparent 90%); }
 
-  .big-ladder { position: absolute; z-index: 1; left: var(--margin-w); right: 0; top: var(--calc-h, 130px); bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em; padding: 8px 24px 28px; container-type: size; cursor: default; }
+  .big-ladder { position: absolute; z-index: 1; left: var(--margin-w); right: 0; top: var(--calc-h, 130px); bottom: 0; display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 0.5em; padding: 8px 24px 28px; container-type: size; overflow: hidden; }
   .big-ladder[hidden] { display: none; }
   .big-ladder .ladder { font-size: clamp(20px, min(100cqw / (var(--chars, 12) * 0.6), 74cqh / (var(--rows, 5) * 1.3)), 64px); line-height: 1.18; }
   .big-ladder tr { animation: ink-in 0.5s ease-out both; mask: linear-gradient(115deg, #000 42%, transparent 58%) 0 0 / 260% 260% no-repeat; }
   .big-ladder .sum { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 36px; font: 23px/1.5 var(--hand); color: var(--red-text); text-align: center; }
   .big-ladder .sum span { padding: 0 6px; }
-  .big-ladder[data-part='common'] [data-sum='common'], .big-ladder[data-part='all'] [data-sum='all'] { box-shadow: inset 0 -0.5em color-mix(in srgb, var(--mark) 72%, transparent); }
+  .big-ladder[data-part-now='common'] span[data-sum='common'], .big-ladder[data-part-now='all'] span[data-sum='all'] { box-shadow: inset 0 -0.5em color-mix(in srgb, var(--mark) 72%, transparent); }
+  .big-ladder.still * { animation: none; mask: none; }
+
+  /* 太多個，短除法寫不下：兩條質因數的算式 */
+  .shares { display: grid; gap: clamp(8px, 4cqh, 26px); width: 100%; max-width: 860px; font-family: var(--hand); }
+  .shares .row > p:first-child { font-size: 20px; line-height: 1.5; color: var(--pencil); }
+  .shares .row > p:first-child b { margin-right: 12px; padding: 0 4px; font-weight: 400; color: var(--red-text); }
+  .big-ladder[data-part-now='common'] .row[data-sum='common'] > p:first-child b, .big-ladder[data-part-now='all'] .row[data-sum='all'] > p:first-child b { box-shadow: inset 0 -0.5em color-mix(in srgb, var(--mark) 72%, transparent); }
+  .terms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; margin-top: 2px; font-size: 34px; line-height: 1.25; animation: ink-in 1.1s ease-out both; mask: linear-gradient(115deg, #000 42%, transparent 58%) 0 0 / 260% 260% no-repeat; }
+  .row + .row .terms { animation-delay: 0.45s; }
+  .terms i { font-style: normal; font-size: 0.62em; color: var(--pencil); }
+  .term { display: grid; justify-items: center; max-width: 100%; }
+  .term b { font-weight: 400; overflow-wrap: anywhere; }
+  .term sup { font-size: 0.55em; line-height: 0; }
+  .term small { font-size: 16px; line-height: 1.35; color: var(--pencil); white-space: nowrap; }
   .big-ladder .none { font: 22px/1.6 var(--hand); color: var(--pencil); }
+
+  /* ------------------------------------------------ 公式：gcd 包在括號裡，外層那圈看不見的觸控範圍會蓋住它 */
+  .formula .enclosing .enclosing { z-index: 1; }
 
   /* ------------------------------------------------ 紙邊 */
   .work { margin-top: 8px; font: 20px/1.6 var(--hand); color: var(--ink); }
@@ -210,17 +236,17 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   @media (max-width: 860px) {
     .sheet > .stage { height: calc(var(--calc-h, 236px) + 44svh); top: calc(var(--calc-h, 236px) * -1); }
     .sheet > .head .ask { font-size: 19px; }
-    .calc { left: 0; gap: 4px 0; padding: 10px 14px 6px; max-height: none; }
-    .calc-in { width: 100%; min-height: 96px; padding-right: 62px; gap: 4px 6px; }
-    .cells { gap: 4px 12px; }
+    .calc { left: 0; gap: 4px 0; padding: 6px 10px 6px; }
+    .calc-in { width: 100%; min-height: 104px; max-height: clamp(150px, 25svh, 220px); padding-right: 66px; gap: 4px 12px; }
     .blank { font-size: 38px; min-width: 76px; }
     .cell[data-size='l'] .blank { font-size: 28px; line-height: 1.66; }
     .cell[data-size='m'] .blank { font-size: 21px; line-height: 2.2; }
     .cell[data-size='s'] .blank { font-size: 16px; line-height: 2.9; }
     .parts { padding: 6px; min-height: 44px; margin-top: 0; font-size: 17px; }
     .more { width: 44px; height: 47px; }
-    .wipe { position: absolute; right: 8px; top: 56px; height: 44px; }
-    .answers { width: 100%; gap: 2px 12px; }
+    .calc-tools { position: absolute; right: 8px; top: 56px; display: grid; justify-items: center; gap: 2px; padding: 0; }
+    .wipe { height: 44px; }
+    .answers { width: 100%; max-width: 100%; gap: 2px 12px; margin: 0; }
     .ans-go { padding: 2px 6px; }
     .ans-go b { font-size: 36px; }
     .ans-go b[data-size='l'] { font-size: 28px; }
@@ -229,11 +255,14 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
     .dial, .big-ladder { left: 0; }
     .big-ladder { padding: 4px 10px 14px; }
     .big-ladder .sum { font-size: 18px; gap: 0 18px; }
+    .shares .row > p:first-child { font-size: 17px; }
+    .terms { font-size: 25px; gap: 2px 6px; }
+    .term small { font-size: 15px; }
   }
   @media (max-width: 860px) and (max-height: 480px) {
     .sheet > .stage { height: calc(var(--calc-h, 236px) + 84svh); top: auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .big-ladder tr { animation: none; mask: none; }
+    .big-ladder tr, .terms { animation: none; mask: none; }
   }
 </style>

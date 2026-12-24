@@ -96,6 +96,38 @@ export function ladder(ns: readonly bigint[], most = 9): Ladder {
   }
 }
 
+/** 一個質數，在這群數裡最少有幾份、最多有幾份、最多的是第幾個數 */
+export interface Share {
+  prime: bigint;
+  least: number;
+  most: number;
+  by: number;
+}
+
+/**
+ * 不用短除法的另一種寫法，數字再多都寫得下：每個數先拆成質因數，
+ * 大家都有的那幾份乘起來是最大公因數，每個質數挑份數最多的乘起來是最小公倍數。
+ */
+export function shares(all: readonly (readonly Factor[])[]): Share[] {
+  const found = new Map<bigint, { seen: number; share: Share }>();
+  all.forEach((factors, i) => {
+    for (const { prime, power } of factors) {
+      const old = found.get(prime);
+      if (!old) {
+        found.set(prime, { seen: 1, share: { prime, least: power, most: power, by: i } });
+        continue;
+      }
+      old.seen++;
+      old.share.least = Math.min(old.share.least, power);
+      if (power > old.share.most) Object.assign(old.share, { most: power, by: i });
+    }
+  });
+  // 只要有一個數沒有這個質數，大家都有的就是零份
+  return [...found.values()]
+    .map(({ seen, share }) => (seen < all.length ? { ...share, least: 0 } : share))
+    .sort((a, b) => (a.prime < b.prime ? -1 : 1));
+}
+
 /** 因數有幾個 */
 export const countDivisors = (factors: readonly Factor[]): bigint => factors.reduce((n, f) => n * BigInt(f.power + 1), 1n);
 

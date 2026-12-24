@@ -96,6 +96,8 @@ export interface FloorState {
   wave?: number;
   /** 磚要不要能和輾轉相除的那一行互相點亮（part 叫 s0、s1……） */
   link?: boolean;
+  /** 磚上不寫邊長 */
+  bare?: boolean;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -140,7 +142,7 @@ function brick(g: Ctx, x: number, y: number, w: number, h: number, color: string
   g.restore();
 }
 
-export function drawFloor(p: Plot, f: Floor, { cut = Infinity, wave = 0, link = false }: FloorState = {}): void {
+export function drawFloor(p: Plot, f: Floor, { cut = Infinity, wave = 0, link = false, bare = false }: FloorState = {}): void {
   const { g } = p;
   const k = p.ux;
   // 公式裡的 g 就是最後那種磚
@@ -174,7 +176,7 @@ export function drawFloor(p: Plot, f: Floor, { cut = Infinity, wave = 0, link = 
       p.poly([[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]], { color: strip.color, width: Math.min(2.6, Math.max(side / 26, 1)), seed });
       const size = Math.min(side * 0.34, 60);
       // 小於這個就看不清楚了，不如不寫
-      if (!many && size > 12.5 && strip.label.length * size * 0.56 < side * 0.92)
+      if (!bare && !many && size > 12.5 && strip.label.length * size * 0.56 < side * 0.92)
         labels.push(() => write(g, strip.label, sx + side / 2, sy + side / 2, { size, align: 'center', color: strip.color, alpha: dim * Math.min((part - 0.35) * 2, 1) }));
     }
     g.restore();
@@ -258,6 +260,8 @@ export interface StackState {
   square: number;
   /** 花磚的圖，用 createTiles() 做一個，重複使用 */
   tiles: Tiles;
+  /** 要數橫的有幾塊：最底下那一排換成淺色、不寫邊長，留位置給 1、2、3 */
+  count?: boolean;
 }
 
 /** 走到第 at 步的時候，排出來的長方形有多大（圖上的單位） */
@@ -271,7 +275,7 @@ export function stackSize(f: Floor, steps: readonly [number, number][], at: numb
 
 export interface Tiles {
   /** 把 m × n 塊地板鋪在 (x, y) 為左上角、每塊 w × h px 的地方 */
-  lay(g: Ctx, f: Floor, x: number, y: number, w: number, h: number, m: number, n: number): void;
+  lay(g: Ctx, f: Floor, x: number, y: number, w: number, h: number, m: number, n: number, bare?: boolean): void;
 }
 
 /** 整塊地板先畫在小畫布上，再一排、一片地蓋出去：幾千塊也只要畫幾十次 */
@@ -279,7 +283,7 @@ export function createTiles(make: () => HTMLCanvasElement = () => document.creat
   const one = make();
   const row = make();
   return {
-    lay(g, f, x, y, w, h, m, n) {
+    lay(g, f, x, y, w, h, m, n, bare = false) {
       if (w < 0.3 || h < 0.3) return;
       const [pw, ph] = [Math.max(Math.round(w * dpr), 1), Math.max(Math.round(h * dpr), 1)];
       const p1 = one.getContext('2d')!;
@@ -292,7 +296,7 @@ export function createTiles(make: () => HTMLCanvasElement = () => document.creat
       plot.uy = h / f.h;
       plot.oy = h;
       [plot.w, plot.h] = [w, h];
-      drawFloor(plot, f);
+      drawFloor(plot, f, { bare });
       p1.globalAlpha = Math.min(Math.max(w / 40, 0.18), 0.75);
       p1.strokeStyle = PENS.ink.color;
       p1.lineWidth = Math.min(Math.max(w / 60, 0.7), 2);
@@ -307,7 +311,7 @@ export function createTiles(make: () => HTMLCanvasElement = () => document.creat
   };
 }
 
-export function drawStack(p: Plot, f: Floor, { steps, at, square, tiles }: StackState): void {
+export function drawStack(p: Plot, f: Floor, { steps, at, square, tiles, count = false }: StackState): void {
   const { g } = p;
   const i = Math.min(Math.floor(at), steps.length - 1);
   const [m, n] = steps[i];
@@ -323,7 +327,12 @@ export function drawStack(p: Plot, f: Floor, { steps, at, square, tiles }: Stack
   g.clip();
   const [mm, nn] = [w > m * f.w ? m + 1 : m, h > n * f.h ? n + 1 : n];
   const [, bottom] = p.px([0, 0]);
-  tiles.lay(g, f, x, bottom - nn * ch, cw, ch, mm, nn);
+  if (nn > 1 || !count) tiles.lay(g, f, x, bottom - nn * ch, cw, ch, mm, count ? nn - 1 : nn);
+  if (count) {
+    g.globalAlpha = 0.24;
+    tiles.lay(g, f, x, bottom - ch, cw, ch, mm, 1, true);
+    g.globalAlpha = 1;
+  }
   g.restore();
 
   // 對角線，和右上角走過的路

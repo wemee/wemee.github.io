@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countDivisors, divisors, euclid, gcd, gcdAll, ladder, lcm, lcmAll } from './arith';
+import { countDivisors, divisors, euclid, gcd, gcdAll, ladder, lcm, lcmAll, shares } from './arith';
 import { factor } from './prime';
 
 /** 照定義一個一個試，拿來對答案 */
@@ -82,6 +82,29 @@ describe('短除法', () => {
     check([p * 4n, p * 6n, p * 9n]);
     check([p * p, p, 7n]);
     check([p * p * 5n, p, p * p * p, 35n]);
+  });
+});
+
+describe('每個質數誰有幾份', () => {
+  const check = (ns: bigint[]) => {
+    const list = shares(ns.map((n) => factor(n)));
+    expect(list.reduce((p, s) => p * s.prime ** BigInt(s.least), 1n)).toBe(gcdAll(ns));
+    expect(list.reduce((p, s) => p * s.prime ** BigInt(s.most), 1n)).toBe(lcmAll(ns));
+    // 說是誰出的，就真的是它：剛好除得盡那麼多份
+    for (const s of list) {
+      const whole = s.prime ** BigInt(s.most);
+      expect(ns[s.by] % whole === 0n && ns[s.by] % (whole * s.prime) !== 0n).toBe(true);
+    }
+    return list;
+  };
+  it('最少的乘起來是最大公因數，最多的乘起來是最小公倍數', () => {
+    for (let a = 1n; a <= 9n; a++) for (let b = 1n; b <= 9n; b++) for (let c = b; c <= 9n; c++) check([a, b, c]);
+    check(Array.from({ length: 60 }, (_, i) => BigInt(i + 1) * 123456n));
+  });
+  it('貼 12、24⋯⋯360 三十個：2 出最多的是 192', () => {
+    const list = check(Array.from({ length: 30 }, (_, i) => BigInt(i + 1) * 12n));
+    expect(list[0]).toEqual({ prime: 2n, least: 2, most: 6, by: 15 });
+    expect(list.filter((s) => s.least).map((s) => Number(s.prime))).toEqual([2, 3]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersMany, answersOne, digits, divisorsHTML, ladderSums } from './view';
+import { answersMany, answersOne, digits, divisorsHTML, ladderSums, sharesHTML } from './view';
 import type { Job } from './jobs';
 import { factor } from './prime';
 
@@ -34,6 +34,17 @@ describe('答案怎麼寫', () => {
     expect(split.copy).toBeUndefined();
     expect(split.busy).toBe(true);
     expect(text(split.value)).toContain('還有 41 位數沒拆開');
+  });
+  it('答案長到要捲的時候，說有幾位', () => {
+    const [g, l] = answersMany([10n ** 30n, 10n ** 30n * 7n, 10n ** 30n + 1n]);
+    expect([g.small, l.small]).toEqual(['沒有大家都有的質因數', '61 位數']);
+  });
+  it('太多個數就寫成質因數的算式；寫不下的質數只說還有幾個', () => {
+    const ns = [12n, 24n, 36n, 1234567890n];
+    const say = (most?: number) => text(sharesHTML(ns, ns.map((n) => factor(n)), most));
+    expect(say()).toContain('大家都有的2×3');
+    expect(say()).toContain('誰最多就用誰的2324 的×3236 的×5第 4 個的×3607第 4 個的×3803第 4 個的');
+    expect(say(2)).toContain('× ⋯ 還有 3 個質數');
   });
   it('短除法底下兩行，和因數清單', () => {
     expect(ladderSums([12n, 18n, 30n])).toEqual({ common: '2 × 3 = 6', all: '2 × 3 × 2 × 3 × 5 = 180' });

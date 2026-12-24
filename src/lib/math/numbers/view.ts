@@ -1,6 +1,7 @@
 /** 頁面上會跟著數字變的 HTML。建置時（gcdlcm.astro）和瀏覽器裡（app.ts）用同一份，第一眼就有答案 */
-import { abs, countDivisors, divisors, euclid, gcdAll, ladder, lcmAll } from './arith';
+import { abs, countDivisors, divisors, euclid, gcdAll, ladder, lcmAll, shares } from './arith';
 import type { Job } from './jobs';
+import type { Factor } from './prime';
 
 /** 三位一撇。撇是用 CSS 畫的，選起來複製才會是乾淨的數字；也讓很長的數字有地方可以折行 */
 export function digits(n: bigint | string): string {
@@ -18,6 +19,9 @@ export const sizeOf = (text: string): 'xl' | 'l' | 'm' | 's' | 'xs' => {
   const n = text.length;
   return n <= 7 ? 'xl' : n <= 12 ? 'l' : n <= 22 ? 'm' : n <= 48 ? 's' : 'xs';
 };
+
+/** 長到要在框框裡捲的時候，先說有幾位 */
+const howLong = (n: bigint): string | undefined => (sizeOf(String(n)) === 'xs' ? `${String(n).length} 位數` : undefined);
 
 export const cellHTML = (value: string, i: number): string => `
 <div class="cell" data-size="${sizeOf(value)}">
@@ -75,10 +79,10 @@ export function answersMany(ns: readonly bigint[]): Answer[] {
   const small = zeros === ns.length ? '每個數都整除 0，沒有最大的，習慣上寫 0'
     : zeros ? '什麼數都整除 0，所以 0 不影響'
     : g === 1n ? (two ? '互質：沒有共同的質因數' : '沒有大家都有的質因數')
-    : ratio && ratio.length < 24 ? `約分之後 ${ratio}` : undefined;
+    : ratio && ratio.length < 24 ? `約分之後 ${ratio}` : howLong(g);
   return [
     { label: '最大公因數', value: digits(g), copy: String(g), view: two ? 'floor' : 'common', small },
-    { label: '最小公倍數', value: digits(l), copy: String(l), view: two ? 'stack' : 'all', small: zeros ? '0 的倍數只有 0' : undefined },
+    { label: '最小公倍數', value: digits(l), copy: String(l), view: two ? 'stack' : 'all', small: zeros ? '0 的倍數只有 0' : howLong(l) },
   ];
 }
 
@@ -109,6 +113,21 @@ export function ladderSums(ns: readonly bigint[]): { common: string; all: string
   const all = [...rows.map((r) => r.by), ...last].filter((n) => n !== 1n);
   const say = (list: bigint[], total: bigint) => (list.length > 1 ? `${list.join(' × ')} = ${total}` : String(total));
   return { common: say(common, gcdAll(ns)), all: say(all, lcmAll(ns)) };
+}
+
+/**
+ * 數字太多、短除法寫不下的時候：兩條質因數的算式，公倍數的每一項底下寫是誰出的。
+ * most：公倍數最多列幾個質數，後面的只說還有幾個
+ */
+export function sharesHTML(ns: readonly bigint[], all: readonly (readonly Factor[])[], most = 40): string {
+  const list = shares(all);
+  const term = (prime: bigint, power: number, who = '') => `<span class="term"><b>${prime}${power > 1 ? `<sup>${power}</sup>` : ''}</b>${who && `<small>${who}的</small>`}</span>`;
+  const row = (sum: string, title: string, how: string, terms: string[], none: string, more = 0) =>
+    `<div class="row" data-sum="${sum}"><p><b>${title}</b>${how}</p><p class="terms">${terms.length ? terms.join('<i>×</i>') : `<span class="term"><b>${none}</b></span>`}${more ? `<i>× ⋯ 還有 ${more} 個質數</i>` : ''}</p></div>`;
+  const who = (i: number) => (String(abs(ns[i])).length > 9 ? `第 ${i + 1} 個` : `${abs(ns[i])} `);
+  const common = list.filter((s) => s.least);
+  return `<div class="shares">${row('common', '最大公因數', '大家都有的', common.slice(0, most).map((s) => term(s.prime, s.least)), '1', Math.max(common.length - most, 0))}${row(
+    'all', '最小公倍數', '每個質數，誰最多就用誰的', list.slice(0, most).map((s) => term(s.prime, s.most, who(s.by))), '1', Math.max(list.length - most, 0))}</div>`;
 }
 
 /** 輾轉相除的每一行。data-part 和圖上那一種磚同名，滑過去就一起亮 */

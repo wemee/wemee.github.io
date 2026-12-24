@@ -24,6 +24,13 @@ describe('切地板', () => {
     expect([f.tile, f.across, f.up]).toEqual([120, 16, 9]);
     expect(f.strips.map((s) => [s.label, s.q])).toEqual([['1080', 1], ['840', 1], ['240', 3], ['120', 2]]);
   });
+  it('費氏數列那兩塊：34 × 21 切 7 種，再大一號 55 × 34 切 8 種，除了最後每次都只切一塊', () => {
+    for (const [a, b, kinds] of [[34n, 21n, 7], [55n, 34n, 8]] as const) {
+      const { strips } = floorOf(a, b);
+      expect(strips).toHaveLength(kinds);
+      expect(strips.map((s) => s.q)).toEqual([...Array(kinds - 1).fill(1), 2]);
+    }
+  });
   it('幾百位的數也有正常的座標', () => {
     const f = floorOf(10n ** 400n * 3n, 10n ** 400n * 2n + 1n);
     expect(f.exact).toBe(false);
