@@ -1,363 +1,108 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+import MathLayout from '@/layouts/MathLayout.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Formula from '@/components/math/Formula.astro';
+import Note from '@/components/math/Note.astro';
+import Sheet from '@/components/math/Sheet.astro';
 ---
-<BaseLayout currentPage="math" title="傅立葉畫畫"
-  description="用滑鼠隨手畫一個圖形，看一串旋轉的圓圈(本輪)如何把它一筆重繪出來。傅立葉級數的互動式視覺化，直觀理解「任何波形都能拆成正弦波疊加」這件事。"
+<MathLayout
+  title="傅立葉畫畫：你畫一筆，圓圈描一次"
+  description="在格子紙上隨便畫一筆，或寫自己的名字。放手之後，一串只會轉圈的圓照著描：1 個圓、2 個圓、5 個圓，看它從亂畫變成你的畫。可以存成動畫圖，或寄給朋友猜。"
+  ask="只會轉圈的圓，描得出你的畫嗎？"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-center text-3xl font-bold text-base-50 mb-2">🎨 傅立葉畫畫</h1>
-    <p class="text-center text-base-400 mb-6">在左側畫布上畫一個圖形，看旋轉的圓圈如何重繪它！</p>
-    
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- 繪圖區 -->
-      <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-        <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 flex items-center justify-between">
-          <span class="text-base-50">🖌️ 繪圖區</span>
-          <button id="clearBtn" class="px-3 py-1 rounded border border-accent-red text-accent-red hover:bg-accent-red/10 text-sm transition">清除</button>
-        </div>
-        <div class="p-2">
-          <canvas id="drawCanvas" width="500" height="400" class="w-full border border-base-600 rounded cursor-crosshair" style="touch-action: none; aspect-ratio: 5 / 4; height: auto;"></canvas>
-        </div>
-      </div>
-      
-      <!-- 動畫區 -->
-      <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-        <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 flex items-center justify-between">
-          <span class="text-base-50">🔄 傅立葉動畫</span>
-          <div class="flex gap-2">
-            <button id="playBtn" class="px-3 py-1 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 text-sm transition disabled:opacity-50" disabled>播放</button>
-            <button id="pauseBtn" class="px-3 py-1 rounded border border-base-600 text-base-400 hover:bg-base-600 text-sm transition disabled:opacity-50" disabled>暫停</button>
-          </div>
-        </div>
-        <div class="p-2">
-          <canvas id="animCanvas" width="500" height="400" class="w-full border border-base-600 rounded" style="aspect-ratio: 5 / 4; height: auto;"></canvas>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <p class="fx-hint" data-fx="hint" role="status">在這張紙上畫一筆</p>
+    <p class="fx-label" data-fx="label" hidden></p>
+    <div class="fx-tools">
+      <button class="math-btn" type="button" data-fx="know" hidden>我知道了</button>
+      <button class="math-btn" type="button" data-fx="film" hidden>存成動畫圖</button>
+      <button class="math-btn" type="button" data-fx="send" hidden>寄給朋友猜</button>
+      <button class="math-btn" type="button" data-fx="wipe" hidden>擦掉</button>
     </div>
-    
-    <!-- 控制項 -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-      <div class="rounded-lg border border-base-600 bg-base-800 p-4">
-        <label for="circleCount" class="block text-base-50 mb-2">圓圈數量: <span id="circleCountValue" class="text-accent-blue">50</span></label>
-        <input type="range" id="circleCount" min="1" max="200" value="50" class="w-full">
-        <small class="text-base-600">圓圈越多，還原度越高，但動畫越複雜</small>
-      </div>
-      <div class="rounded-lg border border-base-600 bg-base-800 p-4">
-        <label for="speedControl" class="block text-base-50 mb-2">動畫速度: <span id="speedValue" class="text-accent-blue">1x</span></label>
-        <input type="range" id="speedControl" min="0.1" max="3" step="0.1" value="1" class="w-full">
-      </div>
-    </div>
-    
-    <div class="text-center mt-6">
-      <a href="/math/" class="px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition">← 返回數學工具</a>
-    </div>
-  </div>
-</BaseLayout>
+  </Fragment>
+
+  <Note id="drawn" hint="畫一筆，放手。寫名字也可以，好幾筆都行">第 1 個圓先抓個大概，後面每一個都只修前面剩下的歪。</Note>
+  <Note id="pulled" hint="抓黃點，把圓收到剩 5 個">圓愈少，愈像馬鈴薯。大圓管輪廓，尖角和手抖都靠後面那一長串小圓。</Note>
+  <Note id="picked" hint="點一個排隊的圓">每個圓都一樣笨：大小不變，速度不變，只會轉。藍的逆時針，紅的順時針。</Note>
+  <Formula
+    tex={String.raw`\p{pen}{z(t)} = \p{center}{c_0} + \p{sum}{\sum_{k}} \p{size}{c_k}\, e^{2\pi i \p{speed}{k} t}`}
+    parts={{
+      pen: '筆尖現在在哪裡',
+      center: '整張圖的重心，手臂從這裡長出來',
+      sum: '一個圓接在另一個的邊上，全部接起來',
+      size: '這個圓多大、從哪個角度開始轉',
+      speed: '描完一次的時間裡轉幾圈，負的是順時針',
+    }}
+    say="z(t) 等於 c0 加上每一個圓 ck 乘以 e 的 2πi k t 次方，全部加起來"
+  />
+  <Challenge goals={['畫一張 1 個圓就夠像的', '再一張，剛好要 2 個', '最後一張，30 個都不夠']}>
+    數字在你描完的那排圓下面，紅筆寫的。
+  </Challenge>
+
+  <Sheet slot="more" id="wind" margin="right" title="它怎麼知道要用哪些圓？">
+    <Note>描的時候，讓紙也跟著轉。大部分的轉法只會把你的畫繞成一團毛線，重心還是在中間。</Note>
+    <Note id="found" hint="拖黃點，找重心跑最遠的那一格">跑出去了。紙轉的速度剛好抵掉某一個圓，它就停住不動；其他的還在繞，繞整數圈的平均是 0。紅點離中心多遠，那個圓的半徑就多大。</Note>
+    <Formula
+      tex={String.raw`\p{mean}{c_k} = \p{mean}{\frac{1}{N}\sum_{n}}\, \p{points}{z_n}\, \p{turn}{e^{-2\pi i\, k\, n/N}}`}
+      parts={{
+        mean: '所有點加起來除以點數，就是重心',
+        points: '描一圈的路上取 N 個點，抬筆飛過去的也算',
+        turn: '紙往反方向轉，描完剛好 k 圈',
+      }}
+      say="ck 等於 N 分之 1 乘以每一點 zn 乘以 e 的負 2πi k n 除以 N 次方，全部加起來"
+    />
+    <Note>每一格都轉轉看，重心記下來由大到小排好，就是上面那一排圓。</Note>
+  </Sheet>
+
+  <section slot="more" class="prose">
+    <h2>同一招還會出現在</h2>
+    <ul>
+      <li><a href="/math/waveform/">波形合成器</a>：只看筆尖的高度，一個圓就是一個純音，整串圓就是音色。</li>
+      <li><a href="/math/calculus/taylor/">泰勒展開</a>：一樣是拆成一塊一塊，但它只盯著一個點，離遠了就不管。</li>
+      <li><a href="/physics/rf/antenna/">天線陣列</a>：幾根天線的波加在一起，往哪邊強，算法和這裡一樣。</li>
+      <li><a href="/physics/uncertainty/">不確定性原理</a>：愈尖的形狀要愈多圓，搬到量子力學就是測不準。</li>
+    </ul>
+  </section>
+</MathLayout>
 
 <script>
-  interface Complex {
-    re: number;
-    im: number;
-  }
+  import { mountDrawing } from '@/lib/math/fourier/mount';
+  import { mountWind } from '@/lib/math/fourier/windMount';
 
-  interface FourierCoeff {
-    freq: number;
-    amp: number;
-    phase: number;
-  }
-
-  // === 全域變數 ===
-  const drawCanvas = document.getElementById('drawCanvas') as HTMLCanvasElement;
-  const animCanvas = document.getElementById('animCanvas') as HTMLCanvasElement;
-  const drawCtx = drawCanvas.getContext('2d')!;
-  const animCtx = animCanvas.getContext('2d')!;
-  
-  let path: Complex[] = [];
-  let isDrawing = false;
-  // Touch identifier of the finger that started the stroke. Locks input to
-  // that finger so a second touch landing on the canvas mid-stroke can't
-  // hijack getPos. Null while drawing with a mouse.
-  let activeTouchId: number | null = null;
-  let coefficients: FourierCoeff[] = [];
-  let animationId: number | null = null;
-  let time = 0;
-  let drawnPath: Complex[] = [];
-  let speed = 1;
-  let circleCount = 50;
-
-  function findActiveTouch(list: TouchList): Touch | null {
-    if (activeTouchId === null) return null;
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].identifier === activeTouchId) return list[i];
-    }
-    return null;
-  }
-
-  // === 繪圖功能 ===
-  function getPos(e: MouseEvent | Touch): Complex {
-    const rect = drawCanvas.getBoundingClientRect();
-    const scaleX = drawCanvas.width / rect.width;
-    const scaleY = drawCanvas.height / rect.height;
-    return {
-      re: (e.clientX - rect.left) * scaleX - drawCanvas.width / 2,
-      im: (e.clientY - rect.top) * scaleY - drawCanvas.height / 2
-    };
-  }
-
-  function startDraw(e: MouseEvent | TouchEvent) {
-    // Already stroking? Don't start a second one (e.g. second finger lands).
-    if (isDrawing) {
-      if (e instanceof TouchEvent) e.preventDefault();
-      return;
-    }
-    let pointer: MouseEvent | Touch | null = null;
-    if (e instanceof MouseEvent) {
-      pointer = e;
-      activeTouchId = null;
-    } else {
-      const touch = e.changedTouches[0];
-      if (!touch) return;
-      activeTouchId = touch.identifier;
-      pointer = touch;
-      e.preventDefault();
-    }
-    isDrawing = true;
-    path = [];
-    drawnPath = [];
-    stopAnimation();
-    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
-    path.push(getPos(pointer));
-  }
-
-  function draw(e: MouseEvent | TouchEvent) {
-    if (!isDrawing) return;
-    e.preventDefault();
-
-    let pointer: MouseEvent | Touch | null = null;
-    if (e instanceof MouseEvent) {
-      pointer = e;
-    } else {
-      pointer = findActiveTouch(e.touches);
-      if (!pointer) return;
-    }
-    const pos = getPos(pointer);
-    path.push(pos);
-    
-    // 繪製路徑
-    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
-    drawCtx.save();
-    drawCtx.translate(drawCanvas.width / 2, drawCanvas.height / 2);
-    drawCtx.beginPath();
-    drawCtx.strokeStyle = '#2aa198';
-    drawCtx.lineWidth = 2;
-    path.forEach((p, i) => {
-      if (i === 0) drawCtx.moveTo(p.re, p.im);
-      else drawCtx.lineTo(p.re, p.im);
-    });
-    drawCtx.stroke();
-    drawCtx.restore();
-  }
-
-  function endDraw(e?: MouseEvent | TouchEvent) {
-    if (!isDrawing) return;
-    // For touch, only end when the tracked finger lifts. Releasing some
-    // other concurrent finger shouldn't finalize the stroke.
-    if (e instanceof TouchEvent && activeTouchId !== null) {
-      let ourLift = false;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === activeTouchId) {
-          ourLift = true;
-          break;
-        }
-      }
-      if (!ourLift) return;
-    }
-    isDrawing = false;
-    activeTouchId = null;
-
-    if (path.length > 10) {
-      computeFourier();
-      (document.getElementById('playBtn') as HTMLButtonElement).disabled = false;
-    }
-  }
-
-  // === 傅立葉轉換 (DFT) ===
-  function dft(x: Complex[]): FourierCoeff[] {
-    const N = x.length;
-    const X: FourierCoeff[] = [];
-    
-    for (let k = 0; k < N; k++) {
-      let sumRe = 0;
-      let sumIm = 0;
-      
-      for (let n = 0; n < N; n++) {
-        const phi = (2 * Math.PI * k * n) / N;
-        sumRe += x[n].re * Math.cos(phi) + x[n].im * Math.sin(phi);
-        sumIm += x[n].im * Math.cos(phi) - x[n].re * Math.sin(phi);
-      }
-      
-      sumRe /= N;
-      sumIm /= N;
-      
-      X.push({
-        freq: k,
-        amp: Math.sqrt(sumRe * sumRe + sumIm * sumIm),
-        phase: Math.atan2(sumIm, sumRe)
-      });
-    }
-    
-    return X.sort((a, b) => b.amp - a.amp);
-  }
-
-  function computeFourier() {
-    coefficients = dft(path);
-    time = 0;
-    drawnPath = [];
-  }
-
-  // === 動畫 ===
-  function drawEpicycles(x: number, y: number, rotation: number, fourier: FourierCoeff[], count: number): Complex {
-    const limitedFourier = fourier.slice(0, count);
-    
-    for (const f of limitedFourier) {
-      const prevX = x;
-      const prevY = y;
-      const radius = f.amp;
-      
-      x += radius * Math.cos(f.freq * time + f.phase + rotation);
-      y += radius * Math.sin(f.freq * time + f.phase + rotation);
-      
-      // 畫圓圈
-      animCtx.strokeStyle = 'rgba(147, 161, 161, 0.3)';
-      animCtx.lineWidth = 1;
-      animCtx.beginPath();
-      animCtx.arc(prevX, prevY, radius, 0, 2 * Math.PI);
-      animCtx.stroke();
-      
-      // 畫半徑線
-      animCtx.strokeStyle = 'rgba(147, 161, 161, 0.5)';
-      animCtx.beginPath();
-      animCtx.moveTo(prevX, prevY);
-      animCtx.lineTo(x, y);
-      animCtx.stroke();
-    }
-    
-    return { re: x, im: y };
-  }
-
-  function animate() {
-    animCtx.fillStyle = '#002b36';
-    animCtx.fillRect(0, 0, animCanvas.width, animCanvas.height);
-    animCtx.save();
-    animCtx.translate(animCanvas.width / 2, animCanvas.height / 2);
-    
-    const result = drawEpicycles(0, 0, 0, coefficients, circleCount);
-    drawnPath.unshift(result);
-    
-    // 限制路徑長度
-    if (drawnPath.length > path.length) {
-      drawnPath.pop();
-    }
-    
-    // 畫出重建的路徑
-    animCtx.beginPath();
-    animCtx.strokeStyle = '#dc322f';
-    animCtx.lineWidth = 2;
-    drawnPath.forEach((p, i) => {
-      if (i === 0) animCtx.moveTo(p.re, p.im);
-      else animCtx.lineTo(p.re, p.im);
-    });
-    animCtx.stroke();
-    
-    // 畫出筆尖
-    animCtx.fillStyle = '#dc322f';
-    animCtx.beginPath();
-    animCtx.arc(result.re, result.im, 4, 0, 2 * Math.PI);
-    animCtx.fill();
-    
-    animCtx.restore();
-    
-    const dt = (2 * Math.PI) / path.length;
-    time += dt * speed;
-    
-    if (time < 2 * Math.PI) {
-      animationId = requestAnimationFrame(animate);
-    } else {
-      time = 0;
-      animationId = requestAnimationFrame(animate); // 循環播放
-    }
-  }
-
-  // Use HTMLButtonElement.disabled (boolean) rather than setAttribute with
-  // the string 'true' — the latter works (any non-empty value disables) but
-  // is sloppy and confuses tooling/screen-readers.
-  function setDisabled(id: string, disabled: boolean) {
-    const btn = document.getElementById(id) as HTMLButtonElement | null;
-    if (btn) btn.disabled = disabled;
-  }
-
-  function startAnimation() {
-    if (coefficients.length === 0) return;
-    time = 0;
-    drawnPath = [];
-    animate();
-    setDisabled('playBtn', true);
-    setDisabled('pauseBtn', false);
-  }
-
-  function stopAnimation() {
-    if (animationId) {
-      cancelAnimationFrame(animationId);
-      animationId = null;
-    }
-    setDisabled('playBtn', false);
-    setDisabled('pauseBtn', true);
-  }
-
-  function clearAll() {
-    stopAnimation();
-    path = [];
-    coefficients = [];
-    drawnPath = [];
-    time = 0;
-    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
-    animCtx.fillStyle = '#002b36';
-    animCtx.fillRect(0, 0, animCanvas.width, animCanvas.height);
-    setDisabled('playBtn', true);
-  }
-
-  // === 事件綁定 ===
-  drawCanvas.addEventListener('mousedown', startDraw);
-  drawCanvas.addEventListener('mousemove', draw);
-  drawCanvas.addEventListener('mouseup', endDraw);
-  drawCanvas.addEventListener('mouseleave', endDraw);
-  
-  drawCanvas.addEventListener('touchstart', startDraw, { passive: false });
-  drawCanvas.addEventListener('touchmove', draw, { passive: false });
-  drawCanvas.addEventListener('touchend', endDraw);
-  drawCanvas.addEventListener('touchcancel', endDraw);
-
-  document.getElementById('clearBtn')!.addEventListener('click', clearAll);
-  document.getElementById('playBtn')!.addEventListener('click', startAnimation);
-  document.getElementById('pauseBtn')!.addEventListener('click', stopAnimation);
-
-  document.getElementById('circleCount')!.addEventListener('input', (e) => {
-    circleCount = parseInt((e.target as HTMLInputElement).value);
-    document.getElementById('circleCountValue')!.textContent = circleCount.toString();
+  // 第二張紙用的是第一張紙上現在那張圖
+  let next: ReturnType<typeof mountWind> | null = null;
+  mountDrawing(document.querySelector<HTMLElement>('#stage')!, (chain, by) => {
+    if (next) next(chain, by === 'demo');
+    else next = mountWind(document.querySelector<HTMLElement>('#wind')!, chain);
   });
-
-  document.getElementById('speedControl')!.addEventListener('input', (e) => {
-    speed = parseFloat((e.target as HTMLInputElement).value);
-    document.getElementById('speedValue')!.textContent = speed.toFixed(1) + 'x';
-  });
-
-  // 初始化動畫畫布背景
-  animCtx.fillStyle = '#002b36';
-  animCtx.fillRect(0, 0, animCanvas.width, animCanvas.height);
 </script>
 
-<style>
-  canvas {
-    background: #002b36;
+<style is:global>
+  /* 說明與按鈕都疊在圖上；--fx-left 是桌機的紙邊蓋住多寬，由程式量 */
+  .fx-hint { position: absolute; z-index: 2; left: calc((100% + var(--fx-left, 0px)) / 2); bottom: 103px; translate: -50% 0; width: max-content; padding: 0 12px; font: 24px/1.5 var(--hand); color: var(--ink); background: linear-gradient(transparent 50%, var(--mark) 50% 94%, transparent 94%); pointer-events: none; }
+  .fx-label { position: absolute; z-index: 2; translate: -50% -100%; width: max-content; padding: 1px 10px; font: 19px/1.5 var(--hand); color: var(--ink); background: var(--mark); pointer-events: none; }
+  /* 點了一個圓，那張小標籤會蓋在同一條上，說明先收起來 */
+  .stage:has(.fx-label:not([hidden])) > .fx-hint { visibility: hidden; }
+  .fx-tools { position: absolute; z-index: 3; right: 64px; top: 12px; display: flex; gap: 8px; }
+  /* 甲上蓋在畫的旁邊，不要蓋到那排圓和按鈕 */
+  #stage .stage-stamp { bottom: 27%; }
+  /* 小筆電的紙邊窄一點，第二條公式的 /N 會被切掉 */
+  @media (min-width: 861px) and (max-width: 1220px) { .sheet .formula-tex { font-size: 19px; } }
+  @media (max-width: 860px) {
+    .sheet:has(#stage) { --stage-h: 66svh; }
+    .fx-hint { bottom: 12px; font-size: 21px; }
+    [data-tools] > .fx-hint { bottom: 126px; font-size: 19px; }
+    #stage .stage-stamp { bottom: 156px; }
+    .fx-label { font-size: 17px; }
+    .fx-tools { left: 10px; right: 10px; top: auto; bottom: 6px; justify-content: center; }
+    .fx-tools .math-btn { flex: 1; max-width: 160px; padding-inline: 4px; font-size: min(18px, 4.6vw); white-space: nowrap; }
+  }
+  /* 手機橫拿：畫在中間，字放左邊，按鈕放右上 */
+  @media (max-width: 860px) and (max-height: 480px) {
+    .fx-hint, [data-tools] > .fx-hint { left: 14px; bottom: 88px; translate: none; max-width: 32%; font-size: 19px; }
+    .fx-tools { left: auto; right: 56px; top: 6px; bottom: auto; flex-direction: column; }
+    .fx-tools .math-btn { flex: none; padding-inline: 14px; }
+    /* 右邊有按鈕、矮又窄，章縮小擠在畫和按鈕中間 */
+    #stage .stage-stamp { right: 153px; bottom: 44px; scale: 0.62; }
   }
 </style>

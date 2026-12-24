@@ -330,6 +330,7 @@ export function mount(root: HTMLElement) {
     note.classList.remove('fade');
   };
   const label = (text: string) => (askLabel.textContent = text);
+  const doneLabel = () => (board.offsetWidth < 365 ? SAY.doneShort : SAY.done);
 
   /** 收掉鉛筆畫的東西（你寫的字和劃掉的候選留著） */
   function wipe() {
@@ -655,7 +656,7 @@ export function mount(root: HTMLElement) {
     renderSlip();
     hop(cells.map((_, c) => c), cell);
     noise.row();
-    label(SAY.done);
+    label(doneLabel());
     later(extra, reducedMotion() ? 0 : 900);
   }
 
@@ -672,6 +673,9 @@ export function mount(root: HTMLElement) {
 
   const extra = () => {
     printed = performance.now();
+    // 矮的螢幕要捲到數字鍵才寫得完，號外是落在盤面上的
+    const { top, bottom } = board.getBoundingClientRect();
+    if (top < 0 || bottom > innerHeight) board.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     showExtra($('extra'), board, {
       game, date: game.date ?? today, dish: DISHES[game.level],
       again: () => printing() || serve(order(game.level)),
@@ -716,7 +720,7 @@ export function mount(root: HTMLElement) {
     root.classList.remove('talk', 'calm');
     clearNote();
     $('extra').hidden = true;
-    label(game.done ? SAY.done : SAY.idle);
+    label(game.done ? doneLabel() : SAY.idle);
     render();
     renderPaper();
     renderSlip();

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aim, count, inDanger, open, pathTo, perform, reach, region, tryMove, walk, type Card, type Dir, type Kind, type Pos, type Scene, type State } from './core';
 import { TOUR, WEEK, mirror, pack, unpack } from './generator';
 import { DAILY, TOUR_POOL } from './pool';
-import { WARMUPS, daily, newRun, offers, oldBest, store, tour, warmup, winDaily } from './program';
+import { WARMUPS, daily, newRun, offers, oldBest, store, streakOn, tour, warmup, winDaily } from './program';
 import { brute, greedy, hint, solve } from './solver';
 import { numeral, playName, remark } from './words';
 
@@ -250,5 +250,7 @@ describe('存檔', () => {
     expect([s.days, s.streak]).toEqual([2, 2]);
     expect(winDaily(s, '2027-01-01')).toBe(s);
     expect(winDaily(s, '2027-01-05')).toMatchObject({ days: 3, streak: 1 });
+    // 昨天演完、今天還沒演不算斷；隔了一天就不能再說連續
+    expect(['2027-01-01', '2027-01-02', '2027-01-03'].map((d) => streakOn(s, d))).toEqual([2, 2, 0]);
   });
 });

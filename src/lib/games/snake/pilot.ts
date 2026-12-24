@@ -54,7 +54,12 @@ export class Pilot {
   /** 每一步都要重新問一次；null 是沒救了 */
   plan(board: Board): Plan | null {
     const body = board.body();
-    if (!this.follow(body) && !this.adopt(body)) {
+    const looped = this.follow(body) || this.adopt(body);
+    if (!looped || this.loop.length < CELLS) {
+      const last = this.finish(board, body);
+      if (last) return { kind: 'cycle', path: last, beyond: [], sure: true };
+    }
+    if (!looped) {
       const path = this.squeeze(board, body);
       if (!path) return null;
       const beyond = body.slice(1, body.indexOf(path[path.length - 1])).reverse();
@@ -62,8 +67,6 @@ export class Pilot {
     }
     this.alley = [];
     if (this.loop.length < CELLS) {
-      const last = this.finish(board, body);
-      if (last) return { kind: 'cycle', path: last, beyond: [], sure: true };
       this.complete(body);
       this.flip(board.food, body.length);
     }
@@ -145,9 +148,13 @@ export class Pilot {
     }
   }
 
-  /** 只剩兩塊相鄰的磚：先吃有水果的，下一顆只能長在另一塊，踩上去就滿了，不必管迴路 */
+  /**
+   * 只剩一塊、水果就在嘴邊：踩上去就滿了，不必管迴路。
+   * 只剩兩塊相鄰的磚：先吃有水果的，下一顆只能長在另一塊。
+   */
   private finish(board: Board, body: number[]): number[] | null {
-    if (body.length !== CELLS - 2 || !adjacent(body[0], board.food)) return null;
+    if (body.length < CELLS - 2 || !adjacent(body[0], board.food)) return null;
+    if (body.length === CELLS - 1) return [board.food];
     const last = NEIGHBORS[board.food].find((n) => !body.includes(n));
     return last === undefined ? null : [board.food, last];
   }
