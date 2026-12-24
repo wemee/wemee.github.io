@@ -6,7 +6,7 @@ import { angle, bars, flakes, layout as layout02, ROUND, SEEN, stepAt, visible }
 import { ALPHABARS as COARSE, guess, START } from '../cells/diffusion/from-scratch/03-denoising-unet';
 import { logits } from '../cells/diffusion/from-scratch/05-text-conditioning';
 import { src, STYLE, WHERE, WHO } from '../cells/diffusion/from-scratch/06-stable-diffusion';
-import { SMILE, img2img, layout as layout07, rasterize } from '../cells/diffusion/from-scratch/07-control';
+import { SMILE, img2img, layout as layout07, left as draftLeft, rasterize } from '../cells/diffusion/from-scratch/07-control';
 import { digitsOf, layout as layout08, seedOf, STEPS } from '../cells/diffusion/from-scratch/08-project';
 import { softmax } from '../torch';
 import { loadConv3 } from './conv3';
@@ -224,6 +224,10 @@ describe('07 img2img', () => {
 
   it('strength 就是走最後幾成的步數', () => {
     for (const s of [0.1, 0.3, 0.6, 1]) expect(img2img(net, init, snow('n'), 8, s).steps).toBe(Math.round(s * 10));
+  });
+
+  it('0.4 還留得住草稿，0.7 起剩不到一成：那句話就是照這個說的', () => {
+    expect([0.4, 0.7, 0.9].map((s) => pct(draftLeft(s)))).toEqual(['43%', '8.5%', '1.6%']);
   });
 
   it('改一點點還是原來那張；全改就跟草稿無關', () => {

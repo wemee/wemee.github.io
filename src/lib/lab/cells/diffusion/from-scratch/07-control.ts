@@ -1,6 +1,6 @@
 import { createLoop } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
-import { frame, picture, qSample, snow } from '@/lib/lab/denoise/paint';
+import { frame, pct, picture, qSample, snow } from '@/lib/lab/denoise/paint';
 import { ready } from '@/lib/lab/denoise/ready';
 import { ALPHABARS, walk, type Walk } from '@/lib/lab/denoise/sample';
 import { loadUNet, PIXELS, SIZE, type UNet } from '@/lib/lab/denoise/unet';
@@ -42,10 +42,15 @@ export function rasterize(strokes: Stroke[]): Float32Array {
   return near.map((d) => Math.max(-1, Math.min(1, 2 * (2.1 - d) - 1)));
 }
 
+/** 從第幾步開始往回走（0～999） */
+const entry = (strength: number) => Math.round(999 * strength);
+/** 蓋上雜訊之後，草稿還剩幾成 */
+export const left = (strength: number) => Math.sqrt(ALPHABARS[entry(strength)]);
+
 /** diffusers 的 img2img：總共 steps 步，只走最後 steps × strength 步 */
 export function img2img(net: UNet, init: Float32Array, noise: Float32Array, digit: number, strength: number): Walk {
   const steps = Math.round(STEPS * strength);
-  const from = Math.round(999 * strength);
+  const from = entry(strength);
   return walk(net, qSample(init, ALPHABARS[from], noise), { steps, from, digit });
 }
 
@@ -157,6 +162,7 @@ export default defineCell({
         view.mine = false;
         main = job = null;
         stale = false;
+        stage.label = '畫板是空的';
         stage.draw();
         out.say(null);
       },
@@ -177,7 +183,7 @@ export default defineCell({
     const restart = (soft = false) => {
       const { digit, strength } = out.values;
       view.strength = strength;
-      view.noisy = qSample(view.init, ALPHABARS[Math.round(999 * strength)], noise);
+      view.noisy = qSample(view.init, ALPHABARS[entry(strength)], noise);
       if (soft && main && !main.done) stale = true;
       else if (net) {
         main = img2img(net, view.init, noise, Number(digit), strength);
@@ -216,7 +222,7 @@ export default defineCell({
       end() {
         pen = null;
         const { strength, digit } = out.values;
-        if (strength > 0.35 && strength < 0.95) out.say(`右邊是它改的。還不像 \`${digit}\`，就把 \`strength\` 往右拖。`);
+        if (strength > 0.35 && strength < 0.65) out.say(`右邊是它改的。還不像 \`${digit}\`，就把 \`strength\` 往右拖。`);
         else tell([]);
       },
     });
@@ -263,6 +269,7 @@ export default defineCell({
       if (!strokes.length) out.say(strength < 0.25 ? '紙是空的，雜訊又太薄，它沒東西可以改。把 `strength` 往右拖。' : `你什麼都沒畫，它還是寫得出 \`${digit}\`：看著雪花，它自己畫。`);
       else if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
       else if (strength <= 0.35) out.say(`只動了最後幾步，幾乎還是你畫的，看不太出是 \`${digit}\`。`);
+      else if (strength >= 0.65) out.say(`草稿只剩 ${pct(left(strength))}，右邊幾乎是它自己寫的 \`${digit}\`。往左拖，把你的筆畫找回來。`);
       else if (changed.includes('digit')) out.say(`同一張草稿，叫它當 \`${digit}\`，它就往 \`${digit}\` 修。`);
       else if (changed.includes('again') && again > 0) out.say('草稿沒變，換一片雜訊，修出來又不一樣。');
       else if (changed.includes('strength')) out.say('大的形狀聽你的，筆畫聽它的。再往旁邊一格，天平就倒了。');
