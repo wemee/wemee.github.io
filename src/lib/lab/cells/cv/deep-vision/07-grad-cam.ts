@@ -40,6 +40,7 @@ export function parseTable(buffer: ArrayBuffer): Table {
     cam: (s, a) => Float32Array.from(c.subarray((s * ASK.length + a) * 49, (s * ASK.length + a + 1) * 49), (v) => v / 255),
   };
 }
+const percent = (p: number) => (p < 0.0005 ? '<0.1%' : `${(p * 100).toFixed(p < 0.0995 ? 1 : 0)}%`);
 /** 便利貼左上角 → 第幾種貼法。0 是沒貼 */
 export const stateOf = (row: number, col: number) => 1 + Math.round(row / STEP) * SLOTS + Math.round(col / STEP);
 
@@ -128,7 +129,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.textAlign = 'right';
     ctx.font = `${big ? '700 ' : ''}${wide ? (big ? 24 : 17) : 13}px ${MONO}`;
     ctx.fillStyle = big ? INK.white : INK.dim;
-    ctx.fillText(`${(p * 100).toFixed(p < 0.0995 ? 1 : 0)}%`, w, base);
+    ctx.fillText(percent(p), w, base);
     const bar = wide ? 12 : 9;
     ctx.fillStyle = INK.raise;
     ctx.fillRect(x, base + 9, room, bar);
@@ -186,7 +187,10 @@ export default defineCell({
       }
       n.lift = ease(n.lift, held ? 1 : 0, 16);
       gap = Math.max(gap, Math.abs(n.x - out.values.col) / 50, Math.abs(n.y - out.values.row) / 50, held ? 0 : n.lift);
-      if (gap < 0.004) return false;
+      if (gap < 0.004) {
+        [view.cam, view.prob] = [target.cam.slice(), target.prob];
+        return false;
+      }
     });
 
     const inside = (p: { x: number; y: number }) => {
@@ -230,7 +234,7 @@ export default defineCell({
       view.ask = ASK.indexOf(ask as Ask);
       target = { cam: table.cam(s, view.ask), prob: table.prob(s) };
       const best = target.prob.indexOf(Math.max(...target.prob));
-      const pct = (i: number) => `${(target.prob[i] * 100).toFixed(target.prob[i] < 0.0995 ? 1 : 0)}%`;
+      const pct = (i: number) => percent(target.prob[i]);
       stage.label = `便利貼貼在 (${col}, ${row})，第一名是${CLASSES[best].zh} ${pct(best)}；熱區是它覺得像${CLASSES.find((c) => c.en === ask)!.zh}的地方`;
       const covers = col > 70 && col < 150 && row > 45 && row < 120;
       if (best === 1 || best === 3) out.say(`狗一遮住，它馬上改口說${CLASSES[best].zh}，${pct(best)}。`);

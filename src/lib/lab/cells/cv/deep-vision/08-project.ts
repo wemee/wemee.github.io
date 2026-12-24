@@ -199,7 +199,10 @@ export default defineCell({
         gap = Math.max(gap, Math.abs(now - target[i]));
         return now;
       });
-      if (gap < 0.002 && !video) return false;
+      if (gap < 0.002 && !video) {
+        view.probs = target;
+        return false;
+      }
     });
 
     let grab: { x: number; y: number } | null = null;
