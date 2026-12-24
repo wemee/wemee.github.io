@@ -39,6 +39,8 @@ const TIMES = [[1, '1 次'], [2, '2 次'], [3, '3 次'], [4, '更多']] as const
   .times { display: flex; align-items: center; gap: 8px; }
   .rest[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
   .only { margin-right: 4px; }
+  /* 滑鼠還停在「剩下的一起去」的位置，這排一出現就會蓋到其中一顆。整顆變黃會像已經選了 */
+  @media (hover: hover) { .times .key:not([aria-pressed='true']):hover { background: var(--ink); color: var(--yellow); } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 1100px) { p { min-height: 48px; line-height: 24px; } }
   @media (max-width: 640px) {
@@ -51,5 +53,11 @@ const TIMES = [[1, '1 次'], [2, '2 次'], [3, '3 次'], [4, '更多']] as const
     .row > .key { flex: 1; padding: 0 6px; }
     .times { flex: 3.4; }
     .times .key { flex: 1; min-width: 44px; padding: 0; }
+  }
+  /* 60 有十二個人碰過，窄手機要再擠一點，後面的「12 次」才不會被切掉 */
+  @media (max-width: 380px) {
+    .shown { gap: 5px; }
+    .chips { gap: 1px; }
+    .chips :global(i) { min-width: 16px; padding: 0 2px; font-size: 13px; }
   }
 </style>

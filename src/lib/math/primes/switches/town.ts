@@ -22,9 +22,9 @@ export interface Town {
   num: number;
 }
 
-/** 小鎮放在 top 到 bottom 之間。窄螢幕一層 10 盞，寬螢幕一層 20 盞 */
+/** 小鎮放在 top 到 bottom 之間。窄螢幕一層 10 盞，寬螢幕一層 20 盞。手機橫著拿很矮，也要排 20 盞，不然燈會被壓扁 */
 export function plan(scene: Scene, top: number, bottom: number): Town {
-  const cols = scene.w < 900 ? 10 : 20;
+  const cols = scene.w >= 900 || (scene.w >= 700 && bottom - top < 480) ? 20 : 10;
   const rows = LAMPS / cols;
   const margin = scene.w < 900 ? 10 : 40;
   const step = Math.min((scene.w - margin * 2) / cols, 72);

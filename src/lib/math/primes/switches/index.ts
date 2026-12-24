@@ -164,7 +164,7 @@ export const make: MakePlay = (stage, panel) => {
     }
     if (trips[0]?.crowd) return `剩下 ${trips.length} 個一起上路。`;
     // \u2060 是不准在這裡換行，不然 100 會自己掉到下一行
-    if (done()) return MORE[only] || `${bet ? (on[bet] ? `${bet} 被你押中了。` : `你押的 ${bet} 暗了。`) : ''}還亮著的是 1、4、9…\u2060100，一盞質數都沒有，那質數被碰過幾次？`;
+    if (done()) return MORE[only] || `${bet ? (on[bet] ? `${bet} 被你押中了。` : `你押的 ${bet} 暗了。`) : ''}亮的是 1、4、9…\u2060100，一盞質數都沒有。質數被碰過幾次？`;
     if (trips.length || sent < 3) {
       if (k === 1) return '1 號每一盞都碰，全亮了。';
       return `${k} 號只碰 ${list(k!)}${k === 2 ? '，亮的關掉。' : '，亮的關掉，暗的打開。'}`;
