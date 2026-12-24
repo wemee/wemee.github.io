@@ -15,6 +15,7 @@ const posts = readdirSync(DIR).filter((f) => f.endsWith('.md')).map((f) => {
   return {
     slug: f.replace(/\.md$/, ''),
     title: JSON.parse(/^title: (.*)$/m.exec(front!)![1]!) as string,
+    author: JSON.parse(/^author: (.*)$/m.exec(front!)![1]!) as string,
     tags: JSON.parse(/^tags: (.*)$/m.exec(front!)![1]!) as string[],
     pubDate: /^pubDate: (.*)$/m.exec(front!)![1]!,
     updatedDate: /^updatedDate: (.*)$/m.exec(front!)?.[1],
@@ -154,6 +155,18 @@ describe('併掉的文章', () => {
     const links = posts.flatMap((p) => [...p.body.matchAll(/\/blog\/([\w-]+)/g)].map(([, slug]) => `${p.slug} → ${slug}`));
     expect(links.length).toBeGreaterThan(0);
     expect(links.filter((l) => l.split(' → ')[1]! in MOVED_ARTICLES)).toEqual([]);
+  });
+});
+
+describe('署名', () => {
+  it('只有這三種寫法。目錄靠它判斷要不要印「Claude 寫的」', () => {
+    expect([...new Set(posts.map((p) => p.author))].filter((a) => !['wemee', 'wemee (with AI assistant)', 'Claude'].includes(a))).toEqual([]);
+  });
+
+  it('Claude 寫的，第一段就說自己是誰', () => {
+    const mine = posts.filter((p) => p.author === 'Claude');
+    expect(mine.length).toBeGreaterThan(0);
+    for (const p of mine) expect(p.body.trim().split('\n\n')[0], p.slug).toMatch(/我是 Claude/);
   });
 });
 
