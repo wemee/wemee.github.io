@@ -2,7 +2,7 @@
 /**
  * 三顆磁鐵：先押單擺停在哪一顆，再歪一根頭髮放一次，然後每個地方都放一次，長出一張圖。
  * 它不在六課裡面，所以沒用 PhysicsLayout（那個要有編號和上一台、下一台），只借物理區的主題。
- * 物理在 src/lib/physics/magnets/pendulum.ts，流程在 show.ts，畫面在 draw.ts，接線在 stage.ts。
+ * 物理在 src/lib/physics/magnets/pendulum.ts，流程在 show.ts，畫面在 draw.ts，聲音在 hum.ts，接線在 stage.ts。
  */
 import katex from 'katex';
 import SiteShell from '@/layouts/SiteShell.astro';
@@ -37,6 +37,7 @@ const same = [
     <header>
       <h1 class="plate">三顆磁鐵</h1>
       <p class="odd"><span class="ph-tape"><Phrases text="三顆一樣強，它到底停在誰上面？" /></span></p>
+      <button type="button" class="mute" id="ph-mute"><span class="ph-lamp-dot" aria-hidden="true"></span>聲音</button>
     </header>
 
     <section class="bench ph-plate" id="mg-bench" data-phase="bet" aria-label="三顆磁鐵上面的單擺">
@@ -129,6 +130,12 @@ const same = [
   header { display: flex; align-items: center; gap: 10px 26px; max-width: 1240px; margin: 0 auto; padding: 16px 0 18px; }
   .plate { padding: 9px 18px 10px; background: var(--ph-black); color: #f1ecdd; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; box-shadow: inset 0 0 0 1.5px #f1ecdd55, 0 2px 0 rgb(0 0 0 / 0.3); }
   .odd { font-size: clamp(20px, 2.2vw, 28px); transform: rotate(-0.5deg); }
+  /* 和 PhysicsLayout 的靜音鈕同一顆 */
+  .mute { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-left: auto; padding: 0 6px; border: 0; background: none; font-size: 15px; white-space: nowrap; }
+  .ph-lamp-dot { width: 13px; height: 13px; border-radius: 50%; background: #3dd67c; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55), 0 0 11px 1px #3dd67c; }
+  .mute[aria-pressed='true'] .ph-lamp-dot { background: #2b3a31; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55); }
+  .mute[aria-pressed='true'] { text-decoration: line-through; }
+  .mute:hover { background: var(--shell-hover); }
   .room::after {
     content: '';
     display: block;
@@ -270,9 +277,16 @@ const same = [
     .odds li { grid-template-columns: 6.6em minmax(0, 1fr) 3.6em; gap: 8px; }
     .same strong { flex-basis: 100%; }
   }
+  /* 標籤自己一行，靜音鈕和銘牌同一行 */
+  @media (max-width: 540px) {
+    .odd { order: 1; }
+    .mute { margin-block: -5px; }
+  }
 </style>
 
 <script>
+  import { mountMuteButton } from '@/lib/kit/sound';
   import { openMagnets } from '@/lib/physics/magnets/stage';
+  mountMuteButton(document.querySelector<HTMLButtonElement>('#ph-mute')!);
   openMagnets();
 </script>

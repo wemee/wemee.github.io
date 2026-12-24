@@ -5,6 +5,7 @@ import { phrases } from '@/lib/physics/bench/phrases';
 import { createCrew } from './crew';
 import { boardOf, drawBoard, drawLens, toPx, toWorld, type Path } from './draw';
 import { compute, type Field } from './field';
+import { createHum } from './hum';
 import { SPAN } from './pendulum';
 import { Plate } from './plate';
 import { Show } from './show';
@@ -171,7 +172,15 @@ export function openMagnets() {
     show.dropInLens({ x: x + (dx * span) / 2, y: y - (dy * span) / 2 });
   });
 
-  const loop = createLoop({ element: bench, update: (dt) => show.tick(dt), render });
+  const hum = createHum();
+  const loop = createLoop({
+    element: bench,
+    update(dt) {
+      show.tick(dt);
+      hum(show, dt);
+    },
+    render,
+  });
   loop.start();
   debug({ show, loop });
 }
