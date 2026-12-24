@@ -1,0 +1,1052 @@
+/**
+ * 數學計算器的接線：填空格 → 答案 → 那張圖。規則都在 arith、prime、parse，畫法在 floor、dots，這裡只有互動。
+ *
+ * 畫面上有四種圖，由「現在幾個數、點了哪個答案」決定：
+ *   floor  兩個數：切正方形（最大公因數）　stack 兩個數：排成正方形（最小公倍數）
+ *   dots   看其中一個數的長相　　　　　　ladder 三個數以上：短除法
+ */
+import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
+import { brush, createPaper, light, niceStep, onLight, quiz, reveal, sfx, write, type Pt } from '@/lib/math/paper';
+import { abs, euclid, gcdAll, lcmAll } from './arith';
+import { Swarm, arrange, cellOf, drawNest, drawRuler, lookOf, widthOf, type Look } from './dots';
+import { createTiles, drawFloor, drawStack, floorOf, stackOf, stackSize, type Floor, type Strip } from './floor';
+import { createJobs, type Job } from './jobs';
+import { product, readNumbers, wantsNext } from './parse';
+import { isPrime, nextPrime } from './prime';
+import { answerHTML, answersMany, answersOne, cellHTML, divisorsHTML, euclidHTML, isPrimeJob, ladderHTML, ladderSums, sizeOf } from './view';
+
+type View = 'floor' | 'stack' | 'dots' | 'ladder';
+
+const MOST = 60;
+/** 尺和點只給這麼大以內的數拉著玩 */
+const RULER = 10n ** 9n;
+const $ = <T extends HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s)!;
+
+export function start(): void {
+  const stage = $('#stage');
+  const panel = $('.calc');
+  const cells = $('.cells');
+  const answers = $('.answers');
+  const say = $('.calc-say');
+  const work = $('#work');
+  const big = $('.big-ladder');
+  const dial = $('.dial');
+  const sheet = stage.closest<HTMLElement>('[data-sheet]')!;
+  const test = quiz();
+  const calm = reducedMotion();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const tiles = createTiles(undefined, dpr);
+  const swarm = new Swarm();
+
+  let ns: bigint[] = [1920n, 1080n];
+  let list: Job[] = [];
+  let view: View = 'floor';
+  /** dots 正在看第幾個數 */
+  let which = 0;
+  /** ladder 亮的是哪一排 */
+  let part: 'common' | 'all' = 'common';
+
+  /* ============================================== 圖 */
+
+  let floor: Floor | null = null;
+  /** 直的比較長、紙又是橫的：把地板放倒，才不會剩一條細細的 */
+  let turn = false;
+  let steps: [number, number][] | null = null;
+  let look: Look | null = null;
+  const show = { cut: 0, wave: 0, at: 0, square: 0, t: 0, idle: 0, done: false };
+  const cam = { w: 1920, h: 1080 };
+  const goal = { w: 1920, h: 1080 };
+  let running = false;
+  /** 方向鍵一次一格；用手拖的時候跳大一點，才拉得到整數 */
+  let snap = 1;
+
+  const paper = createPaper(stage, {
+    label: '一塊長方形地板，用正方形一塊一塊切開，最小的那塊是紅色的，邊長就是最大公因數',
+    view: { x: [0, 1920], y: [0, 1080] },
+    pad: { left: 58, right: 46, bottom: 58, top: 200 },
+    draw(p) {
+      if (view === 'floor' && floor) {
+        p.grid('square');
+        drawFloor(p, floor, { cut: show.cut, wave: show.wave, link: show.cut >= floor.beats });
+        floorLabels(floor);
+        hint(floor);
+      } else if (view === 'stack' && floor) {
+        p.grid('square');
+        stackScene(floor);
+      } else {
+        plainGrid();
+        if (view === 'dots' && !ns.length) emptyScene();
+        else if (view === 'dots') dotsScene();
+      }
+    },
+  });
+  const g = paper.g;
+
+  /** 沒有座標的圖，格子就固定大小 */
+  function plainGrid() {
+    g.save();
+    g.strokeStyle = '#cfdcee';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = 0.5; x < paper.w; x += 32) (g.moveTo(x, 0), g.lineTo(x, paper.h));
+    for (let y = 0.5; y < paper.h; y += 32) (g.moveTo(0, y), g.lineTo(paper.w, y));
+    g.stroke();
+    g.restore();
+  }
+
+  /** 沿著地板的下邊、左邊寫字 */
+  function edge(text: string, side: 'bottom' | 'left', len: number, red: boolean, alpha = 1) {
+    const phone = paper.w < 600;
+    const size = Math.min(phone ? 17 : 21, 900 / text.length);
+    const pen = red ? 'red' : 'pencil';
+    if (side === 'bottom') paper.text(text, [len / 2, 0], { dy: phone ? 19 : 24, align: 'center', size, pen, alpha });
+    else paper.text(text, [0, len / 2], { dx: phone ? -17 : -24, rotate: -Math.PI / 2, align: 'center', size, pen, alpha });
+  }
+
+  function floorLabels(f: Floor) {
+    const [w, h] = sides();
+    const tile = gcdAll([w, h]);
+    const k = clamp(show.wave * 1.6 - 0.6, 0, 1);
+    if (k < 1) {
+      edge(String(w), 'bottom', f.w, false, 1 - k);
+      edge(String(h), 'left', f.h, false, 1 - k);
+    }
+    if (k > 0) {
+      edge(`${w} = ${tile} × ${w / tile}`, 'bottom', f.w, true, k);
+      edge(f.h * paper.uy > 150 ? `${h} = ${tile} × ${h / tile}` : String(h), 'left', f.h, true, k);
+    }
+  }
+
+  /** 還沒拉過角的人，鉛筆在旁邊寫一句 */
+  function hint(f: Floor) {
+    if (pulledOnce || grip.el.hidden || show.wave < 1) return;
+    const [x, y] = paper.px([f.w, f.h]);
+    const phone = paper.w < 600;
+    write(g, '拉這個角，換一塊地板', x - (phone ? 34 : 46), y - (phone ? 20 : 26), { pen: 'pencil', size: phone ? 17 : 19, align: 'right' });
+    brush(g, [[x - (phone ? 30 : 41), y - (phone ? 21 : 27)], [x - 27, y - 21], [x - 17, y - 11]], 'pencil', { seed: 4 });
+    brush(g, [[x - 26, y - 12], [x - 17, y - 11], [x - 18, y - 21]], 'pencil', { seed: 5 });
+  }
+
+  function stackScene(f: Floor) {
+    const [w, h] = sides();
+    const total = lcmAll([w, h]);
+    if (!steps) {
+      // 要排幾萬塊：畫不了花磚，就畫一塊給你看它有多小
+      const L = Math.max(cam.w, cam.h);
+      const [m, n] = [Number(total / w), Number(total / h)];
+      const [x, y] = paper.px([0, L]);
+      g.fillStyle = '#2b6cb8';
+      g.save();
+      g.globalAlpha = 0.16;
+      g.fillRect(x, y, L * paper.ux, L * paper.uy);
+      g.restore();
+      paper.poly([[0, 0], [L, 0], [L, L], [0, L]], { pen: 'red', width: 4 });
+      paper.line([0, 0], [L, L], { pen: 'pencil', dash: [9, 7] });
+      const [sw, sh] = [(L * paper.ux) / m, (L * paper.uy) / n];
+      const [ox, oy] = paper.px([0, 0]);
+      g.fillStyle = '#e2321f';
+      g.fillRect(ox, oy - Math.max(sh, 3), Math.max(sw, 3), Math.max(sh, 3));
+      const mid: Pt = [L / 2, L / 2];
+      const size = paper.w < 600 ? 17 : 24;
+      paper.text(`橫的 ${total / w} 塊、直的 ${total / h} 塊`, mid, { align: 'center', size, dy: -20 });
+      paper.text('左下角那一點紅，就是一塊地板', mid, { align: 'center', size: size * 0.86, dy: 18, pen: 'red' });
+      return;
+    }
+    drawStack(paper, f, { steps, at: show.at, square: show.square, tiles });
+    const [m, n] = steps[Math.min(Math.round(show.at), steps.length - 1)];
+    const now = stackSize(f, steps, show.at);
+    const end = show.at >= steps.length - 1;
+    edge(`${w} × ${m} = ${w * BigInt(m)}`, 'bottom', now.w, end);
+    edge(`${h} × ${n} = ${h * BigInt(n)}`, 'left', now.h, end);
+    // 公式點亮的那幾段
+    const whole = f.w * steps[steps.length - 1][0];
+    paper.hits.push({ part: 'a', area: false, points: [paper.px([0, 0]), paper.px([f.w, 0])] });
+    const mark = (from: Pt, to: Pt) => {
+      paper.line(from, to, { color: '#ffc61a', width: 13, seed: 9 });
+      paper.line(from, to, { pen: 'red', width: 4, seed: 9 });
+    };
+    if (paper.lit === 'l') mark([0, 0], [whole, 0]);
+    if (paper.lit === 'a') mark([0, 0], [f.w, 0]);
+    if (paper.lit === 'm') {
+      for (let i = 0; i < m; i++) {
+        const [x, y] = paper.px([i * f.w, f.h]);
+        g.save();
+        g.globalAlpha = 0.45;
+        g.globalCompositeOperation = 'multiply';
+        g.fillStyle = '#ffc61a';
+        g.fillRect(x + 1, y + 1, f.w * paper.ux - 2, f.h * paper.uy - 2);
+        g.restore();
+        if (f.w * paper.ux > 22) write(g, String(i + 1), x + (f.w * paper.ux) / 2, y + (f.h * paper.uy) / 2, { size: Math.min(f.h * paper.uy * 0.7, 26), align: 'center', pen: 'red' });
+      }
+    }
+    if (paper.lit === 'g') {
+      const s = f.tile;
+      paper.poly([[f.w - s, f.h - s], [f.w, f.h - s], [f.w, f.h], [f.w - s, f.h]], { pen: 'red', width: 4, part: 'g' });
+    }
+  }
+
+  /** 尺上面、答案下面，那塊可以畫圖的地方 */
+  function free(ruler: boolean) {
+    const left = sheet.querySelector('[data-margin]')!.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    const x = left.width < box.width * 0.6 ? left.right - box.left : 0;
+    const top = panel.offsetHeight + 14;
+    const edge = paper.w < 600 ? 14 : 36;
+    return { x: x + edge, y: top, w: paper.w - x - edge * 2, h: Math.max(paper.h - top - (ruler ? 96 : 58), 60), left: x };
+  }
+
+  let rulerAt = 0;
+  const primes = new Map<number, boolean>();
+  const primeAt = (n: number) => {
+    let known = primes.get(n);
+    if (known === undefined) primes.set(n, (known = isPrime(BigInt(n)) !== 'no'));
+    return known;
+  };
+
+  /** 都擦掉了：紙上畫三個小圖，告訴你填幾個會變成什麼 */
+  const sample = { floor: floorOf(5n, 3n), dots: new Swarm() };
+  function emptyScene() {
+    const box = free(false);
+    const phone = paper.w < 600;
+    const step = Math.min(box.w / 3, 290);
+    const s = Math.min(step * 0.62, box.h * 0.5, 170);
+    const y = box.y + box.h * 0.42;
+    const at = (i: number) => box.x + box.w / 2 + (i - 1) * step;
+    const caption = (text: string, x: number) => write(g, text, x, y + s * 0.5 + (phone ? 26 : 38), { size: phone ? 17 : 22, align: 'center', pen: 'pencil' });
+    sample.dots.aim(arrange([2, 3]), { x: at(0) - s / 2, y: y - s / 2, w: s, h: s });
+    sample.dots.step(1);
+    sample.dots.draw(g, false, dpr);
+    caption('一個數', at(0));
+    tiles.lay(g, sample.floor, at(1) - s / 2, y - s * 0.3, s, s * 0.6, 1, 1);
+    caption('兩個數', at(1));
+    const u = s / 4.2;
+    const x0 = at(2) - u * 1.1;
+    brush(g, [[x0, y - u * 1.15], [x0, y - u * 0.05], [x0 + u * 3, y - u * 0.05]], 'ink', { seed: 3 });
+    write(g, '2', x0 - u * 0.5, y - u * 0.6, { size: u, align: 'center', pen: 'red' });
+    [['4', '6', '8'], ['2', '3', '4']].forEach((row, j) => row.forEach((d, i) => write(g, d, x0 + u * (0.55 + i), y - u * 0.6 + j * u * 1.15, { size: u, align: 'center' })));
+    caption('三個以上', at(2));
+  }
+
+  /** 大到拆不開的合數：還不知道它長什麼樣子。每多試一條曲線，虛線就轉一點 */
+  function unknownScene(job: Job, box: { x: number; y: number; w: number; h: number }) {
+    const r = Math.min(box.w, box.h) * 0.4;
+    const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+    g.save();
+    g.strokeStyle = '#59616f';
+    g.lineWidth = 2;
+    g.setLineDash([12, 10]);
+    g.lineDashOffset = -job.curves * 4;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, 7);
+    g.stroke();
+    g.restore();
+    const size = Math.min(r * 0.2, 30);
+    write(g, `${String(job.n).length} 位數`, cx, cy - size * 0.7, { size, align: 'center', pen: 'pencil' });
+    write(g, job.state === 'stopped' ? '沒拆完' : '還不知道長怎樣', cx, cy + size * 0.7, { size: size * 0.8, align: 'center', pen: 'pencil' });
+  }
+
+  function dotsScene() {
+    const n = abs(ns[which] ?? 0n);
+    const job = list[which];
+    if (!n) return write(g, '0 個點，什麼都沒有', paper.w / 2 + free(false).left / 2, paper.h * 0.6, { size: 24, align: 'center', pen: 'pencil' });
+    if (!look || !job) return;
+    const ruled = n <= RULER;
+    const box = free(ruled);
+    if (!look.rings.length && job.rest === job.n && job.rest > 1n && !look.ring) return unknownScene(job, box);
+    const prime = isPrimeJob(job);
+    const label = (text: string, x: number, y: number, size: number, color: string) => write(g, text, x, y, { size, color, align: 'center' });
+    if (look.nest.length) drawNest(g, look.nest, box, label);
+    else swarm.draw(g, prime, dpr);
+    const cx = box.left + (paper.w - box.left) / 2;
+    if (look.ring && !look.nest.length) {
+      const long = String(look.ring).length;
+      const text = long > 26 ? `${long} 位數那麼多` : String(look.ring);
+      for (let i = 0; i < Math.min(swarm.x.length, 12); i++) {
+        const size = Math.min((swarm.r * 1.6) / widthOf(text), 40);
+        if (size < 11) break;
+        write(g, text, swarm.x[i], swarm.y[i] - size * 0.35, { size, align: 'center', pen: prime ? 'red' : 'ink' });
+        if (size > 16) write(g, '個點，擠成一條線了', swarm.x[i], swarm.y[i] + size * 0.8, { size: Math.min(size * 0.6, 20), align: 'center', pen: prime ? 'red' : 'ink' });
+      }
+    }
+    const y = paper.h - (ruled ? 62 : 26);
+    if (!ruled) {
+      if (look.each > 1n && !look.ring && !look.nest.length && swarm.x.length > 1) {
+        const each = String(look.each);
+        write(g, `一個點代表 ${each.length > 20 ? `一個 ${each.length} 位數` : each}`, cx, y, { size: paper.w < 600 ? 17 : 20, align: 'center', pen: 'pencil' });
+      }
+      return;
+    }
+    const text = String(n);
+    const size = paper.w < 600 ? 32 : 38;
+    const wide = text.length * size * 0.56;
+    // 黃色的意思是可以抓
+    g.save();
+    g.fillStyle = '#ffc61a';
+    g.beginPath();
+    g.roundRect(cx - wide / 2 - 12, y + 6, wide + 24, size + 8, 9);
+    g.fill();
+    g.restore();
+    drawRuler(g, { at: rulerAt, cell: cellOf(Number(n)), isPrime: primeAt, clear: wide + 24 }, box.left + 10, paper.w - 10, cx, y, (s, x, ty, o) => write(g, s, x, ty, { ...o, align: 'center' }));
+    write(g, text, cx, y + size / 2 + 11, { size, align: 'center', color: prime ? '#a8190b' : '#1f3a6e', halo: false });
+    if (look.each > 1n && !look.ring && !look.nest.length) write(g, `一個點代表 ${look.each}`, cx, y - 34, { size: 16, align: 'center', pen: 'pencil' });
+  }
+
+  /* ---------------------------------------------- 時間 */
+
+  /** 弦長越短聲音越高。紅磚的音剛好是每一種磚共同的泛音；太高就降八度 */
+  const pitch = (s: number, f: Floor) => {
+    let hz = (118 * Math.max(f.w, f.h)) / s;
+    while (hz > 1250) hz /= 2;
+    return hz;
+  };
+  const pluck = (strip: Strip, f: Floor, last = false) => {
+    sound.pluck(pitch(strip.s, f), { gain: last ? 0.34 : 0.24, release: last ? 1.4 : 0.8 });
+    sfx.scratch(0.7);
+  };
+
+  function tick(dt: number): boolean {
+    let busy = false;
+    // 鏡頭用對數走，放大和縮小看起來一樣快
+    const k = 1 - Math.exp(-dt * 7);
+    for (const key of ['w', 'h'] as const) {
+      const d = Math.log(goal[key] / cam[key]);
+      if (Math.abs(d) < 0.0008) cam[key] = goal[key];
+      else {
+        cam[key] *= Math.exp(d * k);
+        busy = true;
+      }
+    }
+    if (view === 'floor' && floor) busy = tickFloor(floor, dt) || busy;
+    if (view === 'stack' && floor) busy = tickStack(floor, dt) || busy;
+    if (view === 'floor' || view === 'stack') frame();
+    if (view === 'dots') {
+      busy = swarm.step(calm ? 1 : 1 - Math.exp(-dt * 9)) || busy;
+      const n = Number(ns[which] ?? 0n);
+      const d = Math.abs(n) - rulerAt;
+      if (Math.abs(d) < 0.01) rulerAt = Math.abs(n);
+      else {
+        rulerAt = Math.abs(d) > 40 ? Math.abs(n) - Math.sign(d) * 12 : rulerAt + d * (1 - Math.exp(-dt * 14));
+        busy = true;
+      }
+    }
+    if (busy || paper.touched) return busy;
+    // 還沒有人碰：兩張圖輪流演。滑鼠停在抓點旁邊就先等著
+    if (show.done && !grip.el.matches('[data-near], :focus')) show.idle += dt;
+    if (show.idle > 2.6) go(view === 'floor' ? 'stack' : 'floor');
+    return true;
+  }
+
+  function tickFloor(f: Floor, dt: number): boolean {
+    if (grip.held) stretch(f, dt);
+    if (show.cut < f.beats) {
+      const from = show.cut;
+      // 刀數越多切越快，總共大約兩秒
+      show.cut = Math.min(from + dt * Math.max(f.beats / 2.6, 2.6), f.beats);
+      for (const s of f.strips)
+        for (let i = 0; i < s.beats; i++) {
+          const at = s.from + i;
+          if (from <= at && show.cut > at) pluck(s, f, s === f.strips[f.strips.length - 1]);
+        }
+      show.t = 0;
+      return true;
+    }
+    if (f.exact && grip.el.hidden) grip.show(true);
+    if (show.wave < 1) {
+      show.t += dt;
+      if (show.t < 0.45) return true;
+      const before = show.wave;
+      show.wave = Math.min((show.t - 0.45) / 1.15, 1);
+      if (!before && f.tile * paper.ux >= 5) for (let i = 0; i < 5; i++) sound.pluck(pitch(f.tile, f) * [1, 1.25, 1.5, 2, 2.5][i], { delay: i * 0.17, gain: 0.16, release: 0.7 });
+      if (show.wave < 1) return true;
+      reveal('cut');
+    }
+    show.done = true;
+    return grip.held;
+  }
+
+  function tickStack(f: Floor, dt: number): boolean {
+    if (!steps) {
+      show.done = true;
+      reveal('square');
+      return false;
+    }
+    const last = steps.length - 1;
+    if (show.at < last) {
+      show.t += dt;
+      if (show.t < 0.5) return true;
+      const T = clamp(0.9 + last * 0.14, 1, 4.6);
+      const before = Math.floor(show.at);
+      show.at = Math.min(last * ease.inOutQuad(Math.min((show.t - 0.5) / T, 1)), last);
+      const now = Math.min(Math.floor(show.at + 1e-6), last);
+      if (now > before) {
+        // 橫的一個音、直的一個音，兩個節拍第一次同時落下就是最小公倍數
+        const right = steps[now][0] > steps[before][0];
+        sound.pluck(pitch(right ? f.w : f.h, f) * 2, { gain: 0.2, release: 0.5, pan: right ? 0.4 : -0.4, gap: 34, id: right ? 'x' : 'y' });
+      }
+      aim();
+      if (show.at === last) {
+        show.t = 0;
+        sfx.snap();
+        sound.chord([pitch(f.w, f) * 2, pitch(f.h, f) * 2, pitch(f.tile, f)], { gain: 0.25, release: 0.9, type: 'triangle' });
+      }
+      return true;
+    }
+    if (show.square < 1) {
+      show.square = Math.min(show.square + dt / 0.75, 1);
+      return true;
+    }
+    show.done = true;
+    reveal('square');
+    return false;
+  }
+
+  function wake() {
+    show.idle = 0;
+    if (running) return;
+    running = true;
+    paper.play((dt) => {
+      if (tick(dt)) return;
+      running = false;
+      return false;
+    });
+  }
+
+  /** 鏡頭要看多大 */
+  function aim() {
+    if (!floor) return;
+    if (view === 'floor') Object.assign(goal, { w: floor.w, h: floor.h });
+    if (view === 'stack') {
+      const last = steps ? stackSize(floor, steps, Math.min(show.at + 0.6, steps.length - 1)) : { w: floor.w, h: floor.h };
+      const side = Math.max(last.w, last.h);
+      Object.assign(goal, { w: side, h: side });
+    }
+  }
+  const frame = () => paper.look({ x: [0, cam.w], y: [0, cam.h] });
+
+  /** 換一張圖，從頭演一次 */
+  function go(next: View, { quick = false } = {}) {
+    view = next;
+    Object.assign(show, { cut: 0, wave: 0, at: 0, square: 0, t: 0, idle: 0, done: false });
+    // 地板還沒切完，角上先不要有東西可以抓
+    grip.show(false);
+    dial.hidden = view !== 'dots' || abs(ns[which] ?? 0n) > RULER || !ns[which];
+    big.hidden = view !== 'ladder';
+    if (view === 'dots') lookAt();
+    aim();
+    if (view === 'floor' && (quick || calm)) show.cut = Infinity;
+    if (calm) {
+      grip.show(view === 'floor' && !!floor?.exact);
+      Object.assign(show, { wave: 1, square: 1, at: steps ? steps.length - 1 : 0, done: true });
+      aim();
+      Object.assign(cam, goal);
+      reveal(view === 'stack' ? 'square' : 'cut');
+    }
+    if (view === 'ladder') writeLadder();
+    press();
+    writeWork();
+    wake();
+    paper.redraw();
+  }
+
+  /* ---------------------------------------------- 拉地板的角 */
+
+  /** 圖上橫的、直的各是哪個數 */
+  const sides = (): [bigint, bigint] => {
+    const [a, b] = ns.map(abs);
+    return turn ? [b, a] : [a, b];
+  };
+
+  /** 現在這張紙放得下多大（圖上的單位） */
+  const room = (): Pt => paper.inv([paper.w - 26, panel.offsetHeight + 22]);
+
+  /** 手指現在在紙上哪裡（px），和抓到角的時候差多少。紙會拉遠，所以要從手的位置換算，不能累加 */
+  let hand: Pt = [0, 0];
+  let off: Pt = [0, 0];
+  const track = (e: PointerEvent) => {
+    const box = stage.getBoundingClientRect();
+    hand = [e.clientX - box.left, e.clientY - box.top];
+  };
+  window.addEventListener('pointerdown', track, true);
+  window.addEventListener('pointermove', track, true);
+
+  const grip = paper.grip({
+    at: [1920, 1080],
+    label: '地板的右上角',
+    step: 1,
+    sound: false,
+    say: () => (ns.length === 2 ? `${sides()[0]} 乘 ${sides()[1]}，最大公因數 ${gcdAll(ns)}` : ''),
+    lock: (at) => {
+      const dragging = snap !== 1;
+      const [x, y] = dragging ? paper.inv([hand[0] + off[0], hand[1] + off[1]]) : at;
+      const [mx, my] = dragging ? room() : [1e6, 1e6];
+      const s = Math.abs(snap);
+      return [clamp(Math.round(x / s), 1, Math.max(Math.floor(mx / s), 1)) * s, clamp(Math.round(y / s), 1, Math.max(Math.floor(my / s), 1)) * s];
+    },
+    start: () => {
+      pulledOnce = true;
+      // 負的 1 也是一格一格，只是要受紙的大小限制（方向鍵不用）
+      snap = niceStep(paper.ux, 6);
+      if (snap <= 1) snap = -1;
+      const [gx, gy] = paper.px(grip.at);
+      off = Math.hypot(gx - hand[0], gy - hand[1]) < 40 ? [gx - hand[0], gy - hand[1]] : [0, 0];
+      Object.assign(goal, cam);
+      wake();
+    },
+    move: ([x, y]) => pull(x, y),
+    end: () => {
+      snap = 1;
+      remember();
+      show.wave = 0;
+      show.t = 0.2;
+      show.done = false;
+      aim();
+      wake();
+      judge();
+    },
+  });
+
+  /** 拉到紙邊還不放手：把紙拉遠，地板就一直變大 */
+  function stretch(f: Floor, dt: number) {
+    if (snap === 1 || Math.max(f.w, f.h) > 9e5) return;
+    // 越往外推越快，停在邊邊就慢慢長，才停得準
+    const over = Math.max(hand[0] + off[0] - (paper.w - 34), panel.offsetHeight + 30 - hand[1] - off[1]);
+    if (over <= 0) return;
+    const k = Math.exp(dt * clamp(0.1 + over / 60, 0.1, 0.9));
+    cam.w *= k;
+    cam.h *= k;
+    Object.assign(goal, cam);
+    frame();
+    const before = grip.at;
+    grip.put(before);
+    if (grip.at[0] !== before[0] || grip.at[1] !== before[1]) pull(...grip.at);
+  }
+
+  let pulledOnce = false;
+  let heard = 0n;
+  function pull(x: number, y: number) {
+    if (broken) return;
+    const [w, h] = [BigInt(Math.round(x)), BigInt(Math.round(y))];
+    ns = turn ? [h, w] : [w, h];
+    floor = floorOf(w, h);
+    steps = stackOf(w, h);
+    Object.assign(show, { cut: Infinity, wave: 1, done: true });
+    const tile = gcdAll(ns);
+    if (tile !== heard) {
+      heard = tile;
+      // 紅磚越大越響：拉到剛好的地方，耳朵先知道
+      sound.pluck(pitch(floor.tile, floor), { gain: clamp((floor.tile / Math.min(floor.w, floor.h)) * 0.5, 0.05, 0.3), release: 0.5, gap: 60, id: 'tile' });
+    }
+    fillCells(ns.map(String));
+    list = jobs.want(ns);
+    writeAnswers();
+    writeWork();
+  }
+
+  /* ---------------------------------------------- 尺 */
+
+  let pulled = 0;
+  onDrag(dial, {
+    start: () => {
+      pulled = 0;
+      paper.touch();
+      dial.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    },
+    move: (p) => {
+      pulled -= p.dx / cellOf(Number(abs(ns[which])));
+      const by = Math.trunc(pulled);
+      if (!by) return;
+      pulled -= by;
+      hop(by);
+    },
+  });
+  dial.addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 10, PageDown: -10 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    hop(e.shiftKey && Math.abs(by) === 1 ? by * 10 : by);
+  });
+
+  /** 換成隔壁的數 */
+  function hop(by: number) {
+    if (broken) return;
+    paper.touch();
+    const next = Math.max(Number(abs(ns[which])) + by, 1);
+    const n = BigInt(next);
+    if (n === ns[which]) return;
+    ns[which] = n;
+    setCell(which, String(n));
+    if (primeAt(next)) sound.pluck(330 + (next % 12) * 28, { gain: 0.3, release: 0.9, id: 'prime', gap: 50 });
+    else sound.noise({ release: 0.02, gain: 0.07, filter: { type: 'bandpass', freq: 2100, q: 2 }, id: 'tickoff', gap: 24 });
+    refresh();
+    reveal('dots');
+  }
+
+  function lookAt() {
+    const job = list[which];
+    look = job && ns[which] ? lookOf(job.factors, job.rest) : null;
+    if (!look) return;
+    const box = free(abs(ns[which]) <= RULER);
+    swarm.aim(arrange(look.rings), box, !!look.ring);
+    const n = abs(ns[which]);
+    dial.setAttribute('aria-valuenow', String(n));
+    dial.setAttribute('aria-valuetext', `${n}，${isPrimeJob(job) ? '質數' : product(job.factors)}`);
+  }
+
+  /* ============================================== 填空格與答案 */
+
+  const jobs = createJobs((job) => {
+    if (!list.includes(job)) return;
+    writeAnswers();
+    if (view === 'dots' && list[which] === job) {
+      lookAt();
+      writeWork();
+      wake();
+    }
+  });
+
+  const inputs = () => [...cells.querySelectorAll<HTMLInputElement>('input')];
+  function setCell(i: number, value: string) {
+    const input = inputs()[i];
+    if (!input) return;
+    if (input.value !== value) input.value = value;
+    (input.closest('.blank') as HTMLElement).dataset.v = value;
+    (input.closest('.cell') as HTMLElement).dataset.size = sizeOf(value);
+  }
+  function fillCells(values: string[]) {
+    while (cells.children.length > values.length) cells.lastElementChild!.remove();
+    values.forEach((v, i) => {
+      if (i >= cells.children.length) cells.insertAdjacentHTML('beforeend', cellHTML(v, i));
+      setCell(i, v);
+    });
+    cells.dataset.many = String(values.length > 6);
+  }
+
+  /** 空格 → ns。有一格看不懂就不算，不然會給出一個看起來很對的錯答案 */
+  let broken = '';
+  /** '1,920' 讀成一個數了，但也可能是 1 和 920：另一種讀法、整排應該換成什麼 */
+  let other: { one: bigint; many: bigint[]; all: string[] } | null = null;
+  let tooMany = false;
+  function read(): boolean {
+    broken = '';
+    const out: bigint[] = [];
+    for (const input of inputs()) {
+      const r = readNumbers(input.value);
+      const bad = r.bad.length > 0 || r.numbers.length > 1;
+      input.toggleAttribute('aria-invalid', bad);
+      input.closest('.cell')!.classList.toggle('bad', bad);
+      if (bad) broken = r.bad[0] ?? input.value;
+      out.push(...r.numbers.slice(0, 1));
+    }
+    if (broken) return false;
+    ns = out;
+    return true;
+  }
+
+  /** 數字變了，整頁跟著變。多一個、少一個數，就從那個情況的第一張圖開始看 */
+  let count = 0;
+  function refresh({ fresh = false } = {}) {
+    if (ns.length !== count) fresh = true;
+    count = ns.length;
+    sheet.dataset.count = count === 2 ? 'two' : count > 2 ? 'many' : 'one';
+    list = jobs.want(ns);
+    writeAnswers();
+    if (paper.touched) remember();
+    const two = ns.length === 2 && ns.every((n) => n);
+    if (two) {
+      const [a, b] = ns.map(abs);
+      const wide = stage.clientWidth > 860;
+      turn = wide && Number((b * 100n) / a) > 140;
+      floor = floorOf(...sides());
+      steps = stackOf(...sides());
+      if (floor.exact) grip.at = [floor.w, floor.h];
+    } else floor = steps = null;
+    const views: View[] = two ? ['floor', 'stack', 'dots'] : ns.length > 2 ? ['ladder', 'dots'] : ['dots'];
+    which = Math.min(which, Math.max(ns.length - 1, 0));
+    if (!fresh && view === 'dots' && views.includes('dots')) {
+      lookAt();
+      dial.hidden = !ns[which] || abs(ns[which]) > RULER;
+      writeWork();
+      return wake();
+    }
+    const next = fresh || !views.includes(view) ? views[0] : view;
+    if (next !== 'dots' && floor) {
+      aim();
+      // 數字整個換掉，鏡頭直接跳過去；從上一塊慢慢拉會看到一片空白
+      const f: Floor = floor;
+      Object.assign(cam, next === 'stack' ? { w: Math.max(f.w, f.h), h: Math.max(f.w, f.h) } : { w: f.w, h: f.h });
+    }
+    go(next);
+  }
+
+  /** 網址記住數字，貼給別人打開就是同一題 */
+  let later = 0;
+  function remember() {
+    clearTimeout(later);
+    later = window.setTimeout(() => history.replaceState(history.state, '', ns.length ? `#${ns.join(',')}` : location.pathname + location.search), 300);
+  }
+
+  function writeAnswers() {
+    // 看不懂的時候圖先留著，淡掉就好
+    sheet.classList.toggle('stale', broken !== '');
+    let made = '';
+    if (broken) made = '';
+    else if (ns.length === 1) made = answersOne(ns[0], list[0]).map(answerHTML).join('');
+    else if (ns.length > 1) made = answersMany(ns).map(answerHTML).join('');
+    if (answers.innerHTML !== made) {
+      const focus = (document.activeElement as HTMLElement | null)?.dataset?.view;
+      answers.innerHTML = made;
+      if (focus) answers.querySelector<HTMLElement>(`[data-view="${focus}"]`)?.focus({ preventScroll: true });
+    }
+    answers.dataset.count = String(ns.length);
+    [...cells.children].forEach((cell, i) => {
+      const button = cell.querySelector<HTMLElement>('.parts')!;
+      const job = list[i];
+      const n = ns[i];
+      button.hidden = ns.length < 2 || broken !== '' || n === undefined || abs(n) < 2n;
+      if (button.hidden || !job) return;
+      const text = isPrimeJob(job) ? '質數' : job.state === 'done' ? (n < 0n ? '−1 × ' : '') + product(job.factors) : job.state === 'stopped' ? '沒拆完' : '還在拆⋯';
+      if (button.textContent !== text) button.textContent = text;
+      button.classList.toggle('prime', isPrimeJob(job) && n > 0n);
+      button.setAttribute('aria-label', `${n} ${isPrimeJob(job) ? '是質數' : `等於 ${text}`}，看它的長相`);
+      button.setAttribute('aria-pressed', String(view === 'dots' && which === i));
+    });
+    writeSay();
+    press();
+  }
+
+  /** 現在說的是哪一句。同一句只換裡面的數字，旁邊的按鈕不重做，才不會按到一半不見 */
+  let saying = '';
+  function writeSay() {
+    const busy = list.find((j) => j.state === 'running' && j.curves > 0);
+    const stopped = !busy && list.some((j) => j.state === 'stopped');
+    const kind = broken ? `bad ${broken}` : other ? `other ${other.one}` : tooMany ? 'many' : !ns.length ? 'empty' : busy ? `busy ${busy.rest} ${ns.length}` : stopped ? 'stopped' : '';
+    if (kind !== saying) {
+      saying = kind;
+      say.textContent = broken ? `「${broken.length > 24 ? `${broken.slice(0, 24)}⋯` : broken}」看不懂，這裡只收整數。`
+        : other ? `我讀成一個數 ${other.one}。`
+        : tooMany ? `太多了，只收前 ${MOST} 個。`
+        : !ns.length ? '填一個數進來。'
+        : busy ? `剩下一塊 ${String(busy.rest).length} 位數的還沒拆開`
+        : stopped ? '有一塊沒拆完。' : '';
+      if (broken) return;
+      if (other) {
+        const { many, all } = other;
+        say.append(button(`其實是 ${many.length} 個數：${many.join('、')}`, () => load(all)));
+      } else if (busy) {
+        const tried = document.createElement('span');
+        // 一直在變，不要唸出來
+        tried.setAttribute('aria-hidden', 'true');
+        say.append(tried);
+        if (ns.length > 1) say.append(button('不等了', () => jobs.stop(busy)));
+      } else if (stopped) say.append(button('再拆一次', () => list.filter((j) => j.state === 'stopped').forEach(jobs.retry)));
+    }
+    if (busy && kind.startsWith('busy')) say.querySelector('span')!.textContent = `，已經試了 ${busy.curves} 條橢圓曲線。你可以先去做別的。`;
+  }
+  function button(text: string, act: () => void): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link';
+    b.textContent = text;
+    b.onclick = act;
+    return b;
+  }
+
+  /** 哪一個答案現在是主角 */
+  function press() {
+    for (const b of answers.querySelectorAll<HTMLElement>('.ans-go[data-view]')) {
+      const v = b.dataset.view!;
+      const on = v === view || (view === 'ladder' && v === part);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    for (const [i, b] of [...cells.querySelectorAll('.parts')].entries()) b.setAttribute('aria-pressed', String(view === 'dots' && which === i && ns.length > 1));
+    big.dataset.part = part;
+  }
+
+  /* ---------------------------------------------- 紙邊：算給你看 */
+
+  function writeWork() {
+    let html = '';
+    const n = ns[which];
+    const job = list[which];
+    if (view === 'dots' && job && n) {
+      const m = abs(n);
+      if (job.state === 'done') html += divisorsHTML(job);
+      if (m < 10n ** 15n) {
+        const [before, after] = [nextPrime(m, -1n), nextPrime(m)];
+        html += `<p class="hops">隔壁的質數：${[before, after].filter((p) => p !== null).map((p) => `<button type="button" class="math-btn" data-hop="${p}">${p}</button>`).join('')}</p>`;
+      }
+    } else if (ns.length === 2 && ns.every((v) => v) && String(ns[0]).length + String(ns[1]).length < 60) {
+      const small = ns.every((v) => String(v).length < 9);
+      html += `<h2>一直切正方形<small>輾轉相除法</small></h2>${euclidHTML(ns[0], ns[1])}`;
+      if (small) {
+        const sum = ladderSums(ns);
+        html += `<h2>學校教的寫法<small>短除法</small></h2><div class="small-ladder" data-part-now="${view === 'stack' ? 'all' : 'common'}">${ladderHTML(ns)}</div><p class="sum">${view === 'stack' ? sum.all : sum.common}</p>`;
+      }
+    }
+    if (work.innerHTML !== html) work.innerHTML = html;
+    work.hidden = !html;
+  }
+  work.addEventListener('click', (e) => {
+    const hopTo = (e.target as HTMLElement).closest<HTMLElement>('[data-hop]')?.dataset.hop;
+    if (!hopTo) return;
+    ns[which] = BigInt(hopTo);
+    setCell(which, hopTo);
+    sound.pluck(440, { gain: 0.3 });
+    refresh();
+  });
+
+  /** 三個數以上：短除法大大寫在紙上，一行一行寫 */
+  let wrote = '';
+  function writeLadder() {
+    const key = ns.join();
+    if (key === wrote) return;
+    wrote = key;
+    if (ns.some((n) => !n) || ns.length > 12 || ns.some((n) => String(n).length > 24)) {
+      big.innerHTML = `<p class="none">${ns.some((n) => !n) ? '有 0 就不能用短除法了。' : '這麼多，短除法寫不下；答案是對的。'}</p>`;
+      return;
+    }
+    const sum = ladderSums(ns);
+    big.innerHTML = `${ladderHTML(ns)}<p class="sum"><span data-sum="common">大家都除得盡的：${gcdAll(ns) === 1n ? '沒有，就是 1' : sum.common}</span><span data-sum="all">整個 L：${sum.all}</span></p>`;
+    const chars = Math.max(...ns.map((n) => String(n).length));
+    big.style.setProperty('--chars', String((chars + 1.6) * ns.length + 3));
+    const rows = [...big.querySelectorAll<HTMLElement>('tr')];
+    big.style.setProperty('--rows', String(rows.length + 1.8));
+    rows.forEach((tr, i) => {
+      tr.style.animationDelay = `${i * 0.32}s`;
+      setTimeout(() => wrote === key && view === 'ladder' && sfx.scratch(1), i * 320);
+    });
+  }
+
+  /* ---------------------------------------------- 操作 */
+
+  /** 整組換掉 */
+  function load(values: string[], { fresh = true } = {}) {
+    other = null;
+    tooMany = false;
+    fillCells(values.length ? values : ['']);
+    if (read()) refresh({ fresh });
+    else writeAnswers();
+    judge();
+  }
+
+  /** 打在這一格的東西，可能其實是好幾個數 */
+  function typed(input: HTMLInputElement, pasted: boolean) {
+    const at = inputs().indexOf(input);
+    const text = input.value;
+    const r = readNumbers(text);
+    other = null;
+    tooMany = false;
+    const next = wantsNext(text);
+    if ((r.numbers.length > 1 && !r.bad.length) || (next && r.numbers.length === 1 && !r.bad.length) || (pasted && r.other)) {
+      const all = inputs().map((el) => el.value);
+      const here = r.numbers.map(String);
+      // 打到空白、逗號就換到下一格，那一格本來的數等著被蓋掉；一次貼一串，就從這格開始整個換掉
+      if (here.length > 1) all.splice(at, all.length, ...here);
+      else all[at] = here[0];
+      if (next && all.length <= at + here.length) all.push('');
+      const kept = all.slice(0, MOST);
+      if (pasted && r.other) other = { one: r.numbers[0], many: r.other, all: [...kept.slice(0, at), ...r.other.map(String)] };
+      fillCells(kept);
+      const to = Math.min(at + (next ? here.length : here.length - 1), kept.length - 1);
+      const el = inputs()[to];
+      el.focus();
+      if (el.value && next) el.select();
+      tooMany = all.length > MOST;
+    } else setCell(at, text);
+    if (read()) {
+      if (view === 'dots' && at < ns.length) which = at;
+      refresh();
+    } else writeAnswers();
+    judge();
+  }
+
+  function more(at = cells.children.length): void {
+    const all = inputs().map((el) => el.value);
+    if (all.length >= MOST) return;
+    if (all[at] !== '') all.splice(at, 0, '');
+    fillCells(all);
+    inputs()[at].focus();
+  }
+
+  cells.addEventListener('input', (e) => {
+    if ((e as InputEvent).isComposing) return;
+    typed(e.target as HTMLInputElement, (e as InputEvent).inputType === 'insertFromPaste');
+  });
+  cells.addEventListener('compositionend', (e) => typed(e.target as HTMLInputElement, false));
+  cells.addEventListener('paste', (e) => {
+    // input 會把換行吃掉，兩個數就黏在一起了
+    const text = e.clipboardData?.getData('text') ?? '';
+    if (!/[\n\t]/.test(text)) return;
+    e.preventDefault();
+    const input = e.target as HTMLInputElement;
+    const value = input.value.slice(0, input.selectionStart ?? 0) + text.replace(/\s+/g, ' ').trim() + input.value.slice(input.selectionEnd ?? 0);
+    input.value = value;
+    typed(input, true);
+  });
+  cells.addEventListener('keydown', (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.tagName !== 'INPUT' || e.isComposing) return;
+    const at = inputs().indexOf(input);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (at < inputs().length - 1) inputs()[at + 1].select();
+      else input.blur();
+    }
+    if (e.key === 'Backspace' && !input.value && inputs().length > 1) {
+      e.preventDefault();
+      const all = inputs().map((el) => el.value);
+      all.splice(at, 1);
+      fillCells(all);
+      const el = inputs()[Math.max(at - 1, 0)];
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      if (read()) refresh({ fresh: true });
+    }
+  });
+  cells.addEventListener('focusin', (e) => {
+    if ((e.target as HTMLElement).tagName === 'INPUT') (e.target as HTMLInputElement).select();
+  });
+  // 離開的時候把 2^67-1 換成算好的數字，空著沒用的格子收掉
+  cells.addEventListener('focusout', (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.tagName !== 'INPUT') return;
+    const r = readNumbers(input.value);
+    if (r.numbers.length === 1 && !r.bad.length) setCell(inputs().indexOf(input), String(r.numbers[0]));
+    setTimeout(() => {
+      if (cells.contains(document.activeElement)) return;
+      const all = inputs().map((el) => el.value.trim());
+      const kept = all.filter(Boolean);
+      if (kept.length && kept.length < all.length) fillCells(kept);
+    }, 120);
+  });
+  cells.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('.parts');
+    if (!b) return;
+    which = [...cells.querySelectorAll('.parts')].indexOf(b);
+    rulerAt = Number(abs(ns[which]) > RULER ? 0n : abs(ns[which]));
+    go('dots');
+    reveal('dots');
+  });
+
+  $('.more').addEventListener('click', () => {
+    const empty = inputs().findIndex((el) => !el.value);
+    if (empty >= 0) inputs()[empty].focus();
+    else more();
+  });
+  $('.wipe').addEventListener('click', () => {
+    other = null;
+    tooMany = false;
+    fillCells(['']);
+    ns = [];
+    broken = '';
+    refresh({ fresh: true });
+    inputs()[0].focus();
+  });
+
+  answers.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const copy = target.closest<HTMLElement>('.copy');
+    if (copy) {
+      try {
+        await navigator.clipboard.writeText(copy.dataset.copy!);
+        copy.classList.add('done');
+        sfx.tick();
+        setTimeout(() => copy.classList.remove('done'), 1300);
+      } catch {
+        saying = 'copy';
+        say.textContent = '瀏覽器不讓我複製，請自己選起來。';
+      }
+      return;
+    }
+    if (target.closest('.stop')) {
+      const i = Number(target.closest<HTMLElement>('.ans')!.dataset.i) && ns.length > 1 ? which : 0;
+      if (list[i]) jobs.stop(list[i]);
+      return;
+    }
+    const v = target.closest<HTMLElement>('.ans-go')?.dataset.view;
+    if (!v) return;
+    sfx.tap();
+    if (v === 'floor' || v === 'stack') {
+      if (floor) go(v);
+    } else {
+      part = v as typeof part;
+      if (view !== 'ladder') go('ladder');
+      press();
+    }
+  });
+  // 碰到上面任何地方，就換你了
+  for (const type of ['pointerdown', 'focusin'] as const) panel.addEventListener(type, () => paper.touch());
+
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-try]');
+    if (!el) return;
+    paper.touch();
+    load(el.dataset.try!.split(' '));
+    if (el.dataset.view) go(el.dataset.view as View);
+    // 手機上圖可能已經捲過去了
+    const top = panel.getBoundingClientRect().top;
+    if (top < 0) window.scrollBy({ top: top - 70, behavior: calm ? 'auto' : 'smooth' });
+  });
+  const screenTry = document.querySelector<HTMLElement>('[data-screen]');
+  if (screenTry) {
+    const px = [Math.max(screen.width, screen.height), Math.min(screen.width, screen.height)].map((v) => Math.round(v * (window.devicePixelRatio || 1)));
+    screenTry.dataset.try = px.join(' ');
+    screenTry.querySelector('b')!.textContent = px.join(' × ');
+  }
+
+  // 公式的每一項都在「排成正方形」那張圖上；點了就換過去
+  onLight((p) => {
+    if (!p || !floor || view === 'stack' || !['l', 'a', 'm'].includes(p)) return;
+    paper.touch();
+    go('stack');
+  });
+
+  /* ---------------------------------------------- 換你 */
+
+  function judge() {
+    if (ns.length !== 2 || broken || !ns.every((n) => n > 0n)) return;
+    const [a, b] = ns[0] > ns[1] ? ns : [ns[1], ns[0]];
+    const tile = gcdAll(ns);
+    const kinds = euclid(a, b).length;
+    if (tile === 7n && a % b) test.check(0);
+    if (a <= 40n && kinds === 7) {
+      test.check(1);
+      reveal('fib');
+      return;
+    }
+    if (a > 60n) return;
+    if (a <= 40n && kinds === 6) test.say(`${a} × ${b} 切出 6 種，只差一種`);
+    else test.say(`${a} × ${b}：紅磚 ${tile}，切出 ${kinds} 種`);
+  }
+
+  /* ---------------------------------------------- 開場 */
+
+  // 上面那一區多高，圖就往下讓多少；手機的紙也跟著變高
+  const fit = () => {
+    const h = panel.offsetHeight;
+    stage.style.setProperty('--calc-h', `${h}px`);
+    const phone = stage.clientWidth <= 860;
+    paper.pad = phone ? { left: 40, right: 26, bottom: 46, top: h + 14 } : { left: 58, right: 52, bottom: 56, top: h + 22 };
+    if (view === 'dots') lookAt();
+    paper.refit();
+    wake();
+  };
+  new ResizeObserver(fit).observe(panel);
+  new ResizeObserver(fit).observe(stage);
+
+  function fromHash(): boolean {
+    const text = decodeURIComponent(location.hash.slice(1));
+    if (!/^-?\d/.test(text)) return false;
+    paper.touch();
+    load(readNumbers(text.replace(/,/g, ' ')).numbers.slice(0, MOST).map(String));
+    return true;
+  }
+  window.addEventListener('hashchange', fromHash);
+  light(null);
+  if (!fromHash()) {
+    read();
+    refresh({ fresh: true });
+  }
+
+  debug({ paper, show, load, go, get ns() { return ns; }, get list() { return list; }, get view() { return view; }, cam, goal, grip });
+}

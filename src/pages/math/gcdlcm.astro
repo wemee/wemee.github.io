@@ -1,311 +1,235 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 數學計算器。先是工具：填一個數就檢查質數、分解質因數，填兩個以上就找最大公因數、最小公倍數，沒有「計算」按鈕。
+ * 底下那張圖跟著答案走：地板往裡切是公因數，往外排是公倍數。接線在 lib/math/numbers/app.ts。
+ */
+import MathLayout from '@/layouts/MathLayout.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import { answerHTML, answersMany, cellHTML } from '@/lib/math/numbers/view';
+
+// 影片畫面的大小。先算好寫進 HTML，程式還沒載完就已經有答案
+const first = [1920n, 1080n];
+
+const tries: { n: string; show: string; why: string; view?: string }[] = [
+  { n: '360', show: '360', why: '24 個因數，怎麼分都剛好' },
+  { n: '97', show: '97', why: '質數，分不了堆' },
+  { n: '13 17', show: '13 和 17', why: '十三年蟬和十七年蟬，每 221 年才一起出土一次', view: 'stack' },
+  { n: '12 18 30', show: '12、18、30', why: '三個數，看短除法' },
+  { n: '2^67-1', show: '2⁶⁷ − 1', why: '1903 年 Cole 上台，一句話沒說，把它的兩個質因數乘給大家看' },
+];
 ---
-<BaseLayout currentPage="math"
-  title="數學計算工具 (GCD/LCM/質數)" 
-  description="免費的線上數學計算工具，包含：質數檢查、質因數分解、最大公因數 (GCD) 計算、最小公倍數 (LCM) 計算。即時計算，支援大數運算。"
+<MathLayout
+  title="數學計算器：最大公因數、最小公倍數、質因數分解、質數檢查"
+  description="填一個數，馬上檢查是不是質數、做質因數分解、列出全部因數；填兩個以上，馬上算最大公因數（GCD）和最小公倍數（LCM），附短除法與輾轉相除法。幾十位的大數也可以。"
+  ask="填一個，拆成質數。填兩個以上，找公因數和公倍數。"
 >
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-center text-3xl font-bold text-base-50 mb-6">🧮 數學計算工具</h1>
-    
-    <!-- 質數檢查 -->
-    <section class="rounded-lg border border-base-600 bg-base-800 mb-4 overflow-hidden">
-      <div class="px-4 py-3 bg-base-600/30 border-b border-base-600">
-        <h2 class="text-lg font-semibold text-base-50">質數檢查</h2>
+  <Fragment slot="stage">
+    <div class="calc">
+      <div class="calc-in" role="group" aria-label="要算的數">
+        <div class="cells" set:html={first.map((n, i) => cellHTML(String(n), i)).join('')} />
+        <button type="button" class="more" aria-label="再加一個數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" /></svg></button>
+        <button type="button" class="wipe">擦掉</button>
       </div>
-      <div class="p-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div class="md:col-span-3">
-            <label for="primeInput" class="block text-sm text-base-400 mb-1">輸入數字</label>
-            <input type="text" id="primeInput" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="輸入一個整數">
-          </div>
-          <div>
-            <button id="primeButton" class="w-full px-4 py-2 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition">檢查</button>
-          </div>
-        </div>
-        <div id="primeResult" class="mt-3"></div>
-      </div>
-    </section>
-
-    <!-- 質因數分解 -->
-    <section class="rounded-lg border border-base-600 bg-base-800 mb-4 overflow-hidden">
-      <div class="px-4 py-3 bg-base-600/30 border-b border-base-600">
-        <h2 class="text-lg font-semibold text-base-50">質因數分解</h2>
-      </div>
-      <div class="p-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div class="md:col-span-3">
-            <label for="factorInput" class="block text-sm text-base-400 mb-1">輸入數字</label>
-            <input type="text" id="factorInput" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="輸入一個大於 1 的整數">
-          </div>
-          <div>
-            <button id="factorButton" class="w-full px-4 py-2 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition">分解</button>
-          </div>
-        </div>
-        <div id="factorResult" class="mt-3"></div>
-      </div>
-    </section>
-
-    <!-- 最大公因數 -->
-    <section class="rounded-lg border border-base-600 bg-base-800 mb-4 overflow-hidden">
-      <div class="px-4 py-3 bg-base-600/30 border-b border-base-600">
-        <h2 class="text-lg font-semibold text-base-50">最大公因數 (GCD)</h2>
-      </div>
-      <div class="p-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-          <div>
-            <label for="gcdInput1" class="block text-sm text-base-400 mb-1">第一個數字</label>
-            <input type="text" id="gcdInput1" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="整數">
-          </div>
-          <div>
-            <label for="gcdInput2" class="block text-sm text-base-400 mb-1">第二個數字</label>
-            <input type="text" id="gcdInput2" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="整數">
-          </div>
-          <div>
-            <button id="gcdButton" class="w-full px-4 py-2 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition">計算 GCD</button>
-          </div>
-        </div>
-        <div id="gcdResult" class="mt-3"></div>
-      </div>
-    </section>
-
-    <!-- 最小公倍數 -->
-    <section class="rounded-lg border border-base-600 bg-base-800 mb-4 overflow-hidden">
-      <div class="px-4 py-3 bg-base-600/30 border-b border-base-600">
-        <h2 class="text-lg font-semibold text-base-50">最小公倍數 (LCM)</h2>
-      </div>
-      <div class="p-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-          <div>
-            <label for="lcmInput1" class="block text-sm text-base-400 mb-1">第一個數字</label>
-            <input type="text" id="lcmInput1" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="整數">
-          </div>
-          <div>
-            <label for="lcmInput2" class="block text-sm text-base-400 mb-1">第二個數字</label>
-            <input type="text" id="lcmInput2" class="w-full px-3 py-2 bg-base-900 border border-base-600 rounded text-base-50 focus:border-accent-blue focus:outline-none" placeholder="整數">
-          </div>
-          <div>
-            <button id="lcmButton" class="w-full px-4 py-2 rounded bg-accent-blue hover:bg-accent-blue/80 text-base-50 font-medium transition">計算 LCM</button>
-          </div>
-        </div>
-        <div id="lcmResult" class="mt-3"></div>
-      </div>
-    </section>
-
-    <div class="text-center mt-6">
-      <a href="/math/" class="px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition">← 返回數學工具</a>
+      <div class="answers" aria-live="polite" data-count="2" set:html={answersMany(first).map(answerHTML).join('')} />
+      <p class="calc-say" role="status"></p>
     </div>
+    <div class="big-ladder" hidden></div>
+    <div class="dial" role="slider" tabindex="0" aria-label="左右拉，換隔壁的數" aria-valuemin="1" hidden></div>
+  </Fragment>
+
+  <div id="work" class="work"></div>
+
+  <div class="for-two">
+  <Note id="cut" hint="等地板切完">每次都切最大的正方形，切到沒有剩。最後那種紅磚，一定可以剛好鋪滿整塊地板——它的邊長就是<b data-part="g">最大公因數</b>。拉右上角換一塊地板試試，差一格就全毀。</Note>
+  <Note id="square" hint="按一下「最小公倍數」">反過來，整塊地板往右排、往上疊。右上角一直繞著對角線走，第一次剛好踩到，就是最小的正方形：邊長是最小公倍數。</Note>
   </div>
-</BaseLayout>
+  <div class="for-many note shown"><p class="note-ink">短除法：左邊寫一個除得盡的質數，底下寫除完剩多少。大家都除得盡的，乘起來是<b>最大公因數</b>。只剩兩個除得盡也繼續除，除不盡的照抄；一路乘到最底下那排，就是<b>最小公倍數</b>。</p></div>
+  <Note id="dots" hint="按數字底下的質因數">每個數都有長相：照質因數一堆一堆排。質數分不了堆，只能圍成一圈。左右拉那把尺，聽聽看質數什麼時候出現。</Note>
+
+  <div class="for-two">
+  <Formula
+    tex={String.raw`\p{l}{\mathrm{lcm}} = \p{a}{a} \times \p{m}{(b \div \p{g}{\gcd})}`}
+    parts={{ l: '大正方形的邊長，最小公倍數', a: '一塊地板的寬', m: '橫的要排幾塊', g: '紅磚的邊長，最大公因數' }}
+    say="最小公倍數等於 a 乘以，b 除以最大公因數"
+    idle="只對兩個數成立。點每一項，看圖上是哪裡"
+  />
+  </div>
+
+  <Challenge goals={['紅磚剛好是 7，而且兩邊不能互相整除', '兩邊都不超過 40，切出 7 種大小的磚']}>
+    <p>拉右上角，或直接改數字。</p>
+    <p class="start"><button type="button" class="math-btn" data-try="20 12">換一塊 20 × 12 的地板</button></p>
+  </Challenge>
+  <Note id="fib" hint="第二題過關再說">13、21、34 是費氏數列，前兩個加起來就是下一個。每次都只切得下一塊，剩下的又最多，所以最難切完。再大一號是 <button type="button" class="link" data-try="89 55">89 × 55</button>。</Note>
+
+  <section class="tries">
+    <h2>不知道要填什麼？</h2>
+    <ul>
+      {tries.map((t) => <li><button type="button" data-try={t.n} data-view={t.view}><b>{t.show}</b><span>{t.why}</span></button></li>)}
+      <li><button type="button" data-try="1920 1080" data-screen><b>1920 × 1080</b><span>你現在這個螢幕，幾比幾？</span></button></li>
+    </ul>
+  </section>
+</MathLayout>
 
 <script>
-  // === 工具函數 ===
-  function parseBigInt(value: string): bigint | null {
-    try {
-      const trimmed = value.trim();
-      if (!/^-?\d+$/.test(trimmed)) return null;
-      return BigInt(trimmed);
-    } catch {
-      return null;
-    }
-  }
-
-  function showResult(elementId: string, message: string, isError = false) {
-    const el = document.getElementById(elementId);
-    if (el) {
-      const bgClass = isError ? 'bg-accent-red/20 border-accent-red text-accent-red' : 'bg-accent-green/20 border-accent-green text-accent-green';
-      el.innerHTML = `<div class="p-3 rounded border ${bgClass}">${message}</div>`;
-    }
-  }
-
-  function appendResult(elementId: string, message: string) {
-    const el = document.getElementById(elementId);
-    if (el) {
-      el.innerHTML += `<div class="text-sm text-base-600">${message}</div>`;
-    }
-  }
-
-  // === 質數相關 ===
-  let primes: bigint[] = [2n, 3n, 5n, 7n, 11n, 13n];
-
-  // Integer sqrt via Newton's method. Math.sqrt(Number(n)) loses precision
-  // when n exceeds Number.MAX_SAFE_INTEGER (2^53), which made the original
-  // sqrt cutoff unsafe for very large primes (could return wrong sqrt,
-  // either missing a factor or stopping search too early).
-  function bigintSqrt(n: bigint): bigint {
-    if (n < 0n) throw new Error('bigintSqrt of negative');
-    if (n < 2n) return n;
-    let x = n;
-    let y = (x + 1n) / 2n;
-    while (y < x) {
-      x = y;
-      y = (x + n / x) / 2n;
-    }
-    return x;
-  }
-
-  function addNewPrime(): bigint {
-    let candidate = primes[primes.length - 1] + 2n;
-    while (!isPrimeQuick(candidate)) {
-      candidate += 2n;
-    }
-    primes.push(candidate);
-    return candidate;
-  }
-
-  function isPrimeQuick(num: bigint): boolean {
-    if (num <= 1n) return false;
-    if (num <= 3n) return true;
-    if (num % 2n === 0n) return false;
-
-    const sqrtNum = bigintSqrt(num);
-    for (const p of primes) {
-      if (p > sqrtNum) return true;
-      if (num % p === 0n) return false;
-    }
-    return true;
-  }
-
-  function isPrime(num: bigint): boolean {
-    if (num <= 1n) return false;
-    if (num <= 3n) return true;
-    if (num % 2n === 0n) return false;
-
-    const sqrtNum = bigintSqrt(num);
-
-    for (const p of primes) {
-      if (p > sqrtNum) return true;
-      if (num % p === 0n) return false;
-    }
-
-    let p = addNewPrime();
-    while (p <= sqrtNum) {
-      if (num % p === 0n) return false;
-      p = addNewPrime();
-    }
-    return true;
-  }
-
-  // === 質數檢查 ===
-  function checkPrime() {
-    const input = (document.getElementById('primeInput') as HTMLInputElement).value;
-    const num = parseBigInt(input);
-
-    if (num === null) {
-      showResult('primeResult', '請輸入有效的整數', true);
-      return;
-    }
-
-    if (isPrime(num)) {
-      showResult('primeResult', `${num} 是質數 ✓`);
-    } else {
-      showResult('primeResult', `${num} 不是質數 ✗`);
-    }
-  }
-
-  // === 質因數分解 ===
-  function factorize() {
-    const input = (document.getElementById('factorInput') as HTMLInputElement).value;
-    let num = parseBigInt(input);
-
-    if (num === null || num <= 1n) {
-      showResult('factorResult', '請輸入大於 1 的整數', true);
-      return;
-    }
-
-    const factors: bigint[] = [];
-    const original = num;
-
-    while (num % 2n === 0n) {
-      factors.push(2n);
-      num /= 2n;
-    }
-
-    let divisor = 3n;
-    while (divisor * divisor <= num) {
-      while (num % divisor === 0n) {
-        factors.push(divisor);
-        num /= divisor;
-      }
-      divisor += 2n;
-    }
-
-    if (num > 1n) {
-      factors.push(num);
-    }
-
-    if (factors.length === 1) {
-      showResult('factorResult', `${original} 是質數`);
-    } else {
-      showResult('factorResult', `${original} = ${factors.join(' × ')}`);
-    }
-  }
-
-  // === GCD / LCM ===
-  function gcd(a: bigint, b: bigint): bigint {
-    a = a < 0n ? -a : a;
-    b = b < 0n ? -b : b;
-    return b === 0n ? a : gcd(b, a % b);
-  }
-
-  function lcm(a: bigint, b: bigint): bigint {
-    return (a * b) / gcd(a, b);
-  }
-
-  function calculateGCD() {
-    const input1 = (document.getElementById('gcdInput1') as HTMLInputElement).value;
-    const input2 = (document.getElementById('gcdInput2') as HTMLInputElement).value;
-    const num1 = parseBigInt(input1);
-    const num2 = parseBigInt(input2);
-
-    if (num1 === null || num2 === null || num1 <= 0n || num2 <= 0n) {
-      showResult('gcdResult', '請輸入兩個大於 0 的整數', true);
-      return;
-    }
-
-    const result = gcd(num1, num2);
-    showResult('gcdResult', `GCD(${num1}, ${num2}) = ${result}`);
-  }
-
-  function calculateLCM() {
-    const input1 = (document.getElementById('lcmInput1') as HTMLInputElement).value;
-    const input2 = (document.getElementById('lcmInput2') as HTMLInputElement).value;
-    const num1 = parseBigInt(input1);
-    const num2 = parseBigInt(input2);
-
-    if (num1 === null || num2 === null || num1 <= 0n || num2 <= 0n) {
-      showResult('lcmResult', '請輸入兩個大於 0 的整數', true);
-      return;
-    }
-
-    const result = lcm(num1, num2);
-    showResult('lcmResult', `LCM(${num1}, ${num2}) = ${result}`);
-  }
-
-  // === 事件綁定 ===
-  document.getElementById('primeButton')?.addEventListener('click', checkPrime);
-  document.getElementById('factorButton')?.addEventListener('click', factorize);
-  document.getElementById('gcdButton')?.addEventListener('click', calculateGCD);
-  document.getElementById('lcmButton')?.addEventListener('click', calculateLCM);
-
-  // Enter 鍵支援
-  document.getElementById('primeInput')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') checkPrime();
-  });
-  document.getElementById('factorInput')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') factorize();
-  });
-  // Enter triggers calculation from either input box for consistency.
-  document.getElementById('gcdInput1')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') calculateGCD();
-  });
-  document.getElementById('gcdInput2')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') calculateGCD();
-  });
-  document.getElementById('lcmInput1')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') calculateLCM();
-  });
-  document.getElementById('lcmInput2')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') calculateLCM();
-  });
+  import { start } from '@/lib/math/numbers/app';
+  start();
 </script>
+
+<style is:global>
+  /* ------------------------------------------------ 上面那一區：填空格與答案 */
+  .calc { position: absolute; z-index: 3; top: 0; left: var(--margin-w); right: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 44px; padding: 20px 68px 8px 34px; max-height: 58%; overflow: auto; scrollbar-width: thin; pointer-events: none; color: var(--ink); }
+  .calc > * { pointer-events: auto; }
+  .calc-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; max-width: 100%; }
+  .cells { display: flex; flex-wrap: wrap; gap: 6px 18px; min-width: 0; max-width: 100%; }
+  .cell { min-width: 0; max-width: 100%; }
+
+  /* 格子跟著字變寬：::after 放一份一樣的字撐開，input 蓋在上面 */
+  .blank { display: inline-grid; max-width: 100%; min-width: 84px; font: 44px/1.22 var(--hand); border-bottom: 2.5px solid var(--ink); cursor: text; }
+  .blank::after { content: attr(data-v); grid-area: 1 / 1; visibility: hidden; padding: 0 8px; white-space: pre; overflow: hidden; }
+  .blank input { grid-area: 1 / 1; width: 0; min-width: 100%; padding: 0 6px; border: 0; background: none; font: inherit; color: inherit; text-align: center; outline: none; }
+  .blank:hover { border-color: #46639a; background: color-mix(in srgb, var(--mark) 22%, transparent); }
+  .blank:focus-within { background: color-mix(in srgb, var(--mark) 34%, transparent); box-shadow: 0 2.5px 0 var(--ink); }
+  .cell[data-size='l'] .blank { font-size: 34px; line-height: 1.58; }
+  .cell[data-size='m'] .blank { font-size: 26px; line-height: 2.06; }
+  .cell[data-size='s'] .blank { font-size: 20px; line-height: 2.68; }
+  .cell[data-size='xs'] .blank { font-size: 16px; line-height: 3.35; }
+  .cells[data-many='true'] .blank { font-size: 24px; line-height: 1.8; min-width: 56px; }
+  .cell.bad .blank { border-color: var(--red); border-bottom-style: dashed; color: var(--red-text); }
+
+  .parts { display: block; min-height: 32px; max-width: 100%; margin-top: 2px; padding: 2px 8px; border: 0; background: none; font: 18px/1.5 var(--hand); color: var(--ink); text-align: left; overflow-wrap: anywhere; text-decoration: underline dotted 1.5px #7f9cc4; text-underline-offset: 6px; }
+  .parts[hidden] { display: none; }
+  .parts.prime { color: var(--red-text); }
+  .parts:hover, .parts[aria-pressed='true'] { background: var(--mark); color: var(--ink); text-decoration-color: transparent; }
+
+  .more { display: grid; place-items: center; width: 44px; height: 54px; padding: 0; border: 0; border-bottom: 2.5px dashed #7f9cc4; background: none; color: #46639a; }
+  .more svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .wipe { height: 54px; padding: 0 10px; border: 0; background: none; font: 18px/1 var(--hand); color: var(--pencil); }
+  .more:hover, .wipe:hover { background: var(--mark); color: var(--ink); }
+
+  /* 答案：紅筆寫的 */
+  .answers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 30px; min-width: 0; max-width: 100%; }
+  .answers:empty { display: none; }
+  .ans { position: relative; display: grid; min-width: 134px; grid-template-columns: minmax(0, auto) auto; align-content: start; align-items: end; justify-content: start; max-width: 100%; }
+  .ans-go { display: grid; min-width: 0; padding: 2px 10px 3px; border: 0; background: none; text-align: left; color: var(--red-text); font: inherit; }
+  .ans-go small { font: 15px/1.5 var(--printed); color: #46639a; }
+  .ans-go b { font: 400 42px/1.12 var(--hand); overflow-wrap: anywhere; }
+  .ans-go b[data-size='l'] { font-size: 34px; }
+  .ans-go b[data-size='m'] { font-size: 26px; line-height: 1.35; }
+  .ans-go b[data-size='s'] { font-size: 21px; line-height: 1.45; }
+  .ans-go b[data-size='xs'] { font-size: 17px; line-height: 1.5; max-height: 7.6em; overflow: auto; }
+  .ans-go sup { font-size: 0.58em; vertical-align: super; line-height: 0; }
+  .ans-go .rest { font-size: 0.62em; color: var(--pencil); }
+  button.ans-go:hover { background: color-mix(in srgb, var(--mark) 40%, transparent); }
+  /* 現在圖上畫的就是它：螢光筆 */
+  button.ans-go[aria-pressed='true'] b { box-shadow: inset 0 -0.46em color-mix(in srgb, var(--mark) 78%, transparent); justify-self: start; }
+  .ans > p { grid-column: 1 / -1; max-width: 26em; padding: 0 10px; font: 17px/1.5 var(--hand); color: var(--pencil); }
+  .k { font-style: normal; }
+  .k::after { content: ','; }
+
+  /* 站在標籤旁邊（標籤都是五個字），數字多長都不會被擠走 */
+  .copy { position: absolute; left: 86px; top: -9px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #46639a; }
+  .copy svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .copy:hover { background: var(--mark); color: var(--ink); }
+  .copy span { position: absolute; inset: 0; display: grid; place-items: center; font: 17px/1 var(--hand); color: var(--red-text); background: var(--paper); opacity: 0; }
+  .copy.done span { opacity: 1; }
+  .stop { min-height: 44px; margin-left: 6px; padding: 4px 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); font: 18px/1.4 var(--hand); color: var(--ink); }
+  .stop:hover { background: var(--mark); }
+
+  /* 紙邊只留跟現在有關的 */
+  .for-many, [data-count='many'] .for-two, [data-count='one'] .for-two { display: none; }
+  [data-count='many'] .for-many { display: grid; }
+
+  .stage canvas, .work { transition: opacity 0.25s; }
+  .stale .stage canvas, .stale .work { opacity: 0.25; }
+
+  .calc-say { flex-basis: 100%; font: 18px/1.55 var(--hand); color: var(--pencil); }
+  .calc-say:empty { display: none; }
+  .link { padding: 6px 4px; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+  .link:hover { background: var(--mark); }
+
+  /* ------------------------------------------------ 尺：畫在畫布上，這裡只是可以抓的範圍 */
+  .dial { position: absolute; z-index: 2; left: var(--margin-w); right: 0; bottom: 0; height: 92px; cursor: ew-resize; touch-action: none; }
+  .dial:focus-visible { outline: 3px solid var(--ink); outline-offset: -4px; }
+
+  /* ------------------------------------------------ 短除法 */
+  .ladder { border-collapse: separate; border-spacing: 0; font-family: var(--hand); color: var(--ink); }
+  .ladder th { padding: 0 0.42em 0 0.2em; font-weight: 400; text-align: right; }
+  .ladder td { padding: 0.06em 0.42em 0.1em; text-align: right; }
+  .ladder tr:not(.last) td { border-bottom: 2.2px solid var(--ink); }
+  .ladder tr:not(.last) td:nth-child(2) { border-left: 2.2px solid var(--ink); border-bottom-left-radius: 0.3em; }
+  .ladder .common th { color: var(--red-text); }
+  [data-part-now='common'] .common th, [data-part-now='all'] th:not(:empty), [data-part-now='all'] .last td,
+  [data-part='common'] .common th, [data-part='all'] th:not(:empty), [data-part='all'] .last td { background: linear-gradient(transparent 12%, color-mix(in srgb, var(--mark) 72%, transparent) 12% 90%, transparent 90%); }
+
+  .big-ladder { position: absolute; z-index: 1; left: var(--margin-w); right: 0; top: var(--calc-h, 130px); bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em; padding: 8px 24px 28px; container-type: size; cursor: default; }
+  .big-ladder[hidden] { display: none; }
+  .big-ladder .ladder { font-size: clamp(20px, min(100cqw / (var(--chars, 12) * 0.6), 74cqh / (var(--rows, 5) * 1.3)), 64px); line-height: 1.18; }
+  .big-ladder tr { animation: ink-in 0.5s ease-out both; mask: linear-gradient(115deg, #000 42%, transparent 58%) 0 0 / 260% 260% no-repeat; }
+  .big-ladder .sum { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 36px; font: 23px/1.5 var(--hand); color: var(--red-text); text-align: center; }
+  .big-ladder .sum span { padding: 0 6px; }
+  .big-ladder[data-part='common'] [data-sum='common'], .big-ladder[data-part='all'] [data-sum='all'] { box-shadow: inset 0 -0.5em color-mix(in srgb, var(--mark) 72%, transparent); }
+  .big-ladder .none { font: 22px/1.6 var(--hand); color: var(--pencil); }
+
+  /* ------------------------------------------------ 紙邊 */
+  .work { margin-top: 8px; font: 20px/1.6 var(--hand); color: var(--ink); }
+  .work h2 { margin-top: 18px; font: 400 22px/1.5 var(--hand); }
+  .work h2:first-child { margin-top: 0; }
+  .work h2 small { margin-left: 10px; font: 15px/1.5 var(--printed); color: #46639a; }
+  .euclid { margin-top: 2px; }
+  .euclid li { min-height: 34px; padding: 1px 6px; margin-left: -6px; font-size: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .euclid li[data-part] { cursor: pointer; }
+  .euclid li.lit { background: var(--mark); }
+  .euclid b { font-weight: 400; box-shadow: inset 0 -0.42em color-mix(in srgb, var(--mark) 45%, transparent); }
+  .euclid .end b { color: var(--red-text); }
+  .euclid .lit b { box-shadow: none; }
+  .euclid .skip { color: var(--pencil); font-size: 18px; }
+  .small-ladder { margin-top: 4px; overflow-x: auto; font-size: 22px; line-height: 1.4; }
+  .work .sum { font-size: 18px; color: var(--red-text); overflow-wrap: anywhere; }
+  .divisors { overflow-wrap: anywhere; }
+  .divisors span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+  .hops { margin-top: 10px; }
+  .hops .math-btn { margin: 0 8px 6px 0; }
+  .quiz .start { margin: 8px 0 4px; }
+
+  .tries { margin-top: 40px; padding-top: 14px; border-top: 1px solid #7f9cc4; }
+  .tries h2 { font: 400 24px/1.5 var(--hand); color: var(--ink); }
+  .tries button { display: grid; width: calc(100% + 16px); min-height: 44px; margin-left: -8px; padding: 7px 8px; border: 0; background: none; text-align: left; font: 18px/1.5 var(--hand); color: var(--pencil); }
+  .tries b { font-weight: 400; font-size: 22px; color: var(--ink); }
+  .tries button:hover, .tries button:hover b { background: var(--mark); color: var(--ink); }
+
+  .calc :focus-visible, .tries button:focus-visible, .euclid li:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+  .calc .blank input:focus-visible { outline: none; }
+
+  /* ------------------------------------------------ 手機：紙往上捲，數字先走，圖黏著 */
+  @media (max-width: 860px) {
+    .sheet > .stage { height: calc(var(--calc-h, 236px) + 44svh); top: calc(var(--calc-h, 236px) * -1); }
+    .sheet > .head .ask { font-size: 19px; }
+    .calc { left: 0; gap: 4px 0; padding: 10px 14px 6px; max-height: none; }
+    .calc-in { width: 100%; padding-right: 40px; gap: 4px 6px; }
+    .cells { gap: 4px 12px; }
+    .blank { font-size: 38px; min-width: 76px; }
+    .cell[data-size='l'] .blank { font-size: 28px; line-height: 1.66; }
+    .cell[data-size='m'] .blank { font-size: 21px; line-height: 2.2; }
+    .cell[data-size='s'] .blank { font-size: 16px; line-height: 2.9; }
+    .parts { padding: 4px 6px; min-height: 36px; font-size: 17px; }
+    .more { width: 44px; height: 47px; }
+    .wipe { position: absolute; right: 8px; top: 56px; height: 44px; }
+    .answers { width: 100%; gap: 2px 12px; }
+    .ans-go { padding: 2px 6px; }
+    .ans-go b { font-size: 36px; }
+    .ans-go b[data-size='l'] { font-size: 28px; }
+    .ans-go b[data-size='m'] { font-size: 22px; }
+    .ans-go b[data-size='s'] { font-size: 18px; }
+    .dial, .big-ladder { left: 0; }
+    .big-ladder { padding: 4px 10px 14px; }
+    .big-ladder .sum { font-size: 18px; gap: 0 18px; }
+  }
+  @media (max-width: 860px) and (max-height: 480px) {
+    .sheet > .stage { height: calc(var(--calc-h, 236px) + 84svh); top: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .big-ladder tr { animation: none; mask: none; }
+  }
+</style>
