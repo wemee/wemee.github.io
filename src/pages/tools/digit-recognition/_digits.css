@@ -1,4 +1,8 @@
-/* 白牆、一面黑板。大小全部從 --s（寫字那格的邊長）長出來 */
+/* 白牆、一面黑板。大小全部從 --s（寫字那格的邊長）長出來。
+   三種擺法，_app.ts 讀 --shape 來畫木框：
+     wide  三片板子併排，數字站在上緣
+     tall  直的手機：上面寫字，下面吊一塊小的
+     flat  橫的手機：左邊整片寫字，數字站在右邊那塊矮的上面 */
 
 /* 數字喊話用的粗黑體：Noto Sans TC 900，只留 SHOUT_TEXT 那幾十個字（SIL OFL）。
    一定要用自己的名字，全站內文的字型堆疊裡就有 Noto Sans TC，同名的話內文會夾雜粗體字。 */
@@ -10,6 +14,7 @@
 }
 
 .dr {
+  --shape: wide;
   --slate: #24362f;
   --chalk: #f6f4ea;
   --chalk-dim: #b9c4b9;
@@ -20,6 +25,8 @@
   --frame: 18px;
   --ledge: 50px;
   --side: calc(var(--s) * 1.02);
+  /* 左右兩片的留白 */
+  --pad: clamp(13px, calc((var(--s) - 230px) * .16), 26px);
   position: relative;
   display: grid;
   grid-template-rows: minmax(190px, 1fr) auto;
@@ -49,34 +56,40 @@
   font-family: var(--hand);
 }
 /* 影子和粉筆溝會超出木框，畫布四邊多留 14px */
-.wood { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); }
+.wood { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); pointer-events: none; }
 .board > :not(.wood) { position: relative; }
 
-.ask { grid-area: ask; padding: calc(var(--s) * .036) 26px 0; font-size: max(22px, calc(var(--s) * .112 - max(0px, 312px - var(--s)) * .2)); line-height: 1.24; }
+.ask { grid-area: ask; padding: calc(var(--s) * .036) var(--pad) 0; font-size: calc(var(--s) * .112); line-height: 1.24; }
 .ask span { display: block; }
-.act { grid-area: act; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * .02); padding: calc(var(--s) * .017) 26px 0; }
-.note { font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; text-wrap: balance; }
+.dr .count { display: none; }
+.act { grid-area: act; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--s) * .02); padding: calc(var(--s) * .017) var(--pad) 0; }
+.note { font-size: max(15px, calc(var(--s) * .0455)); line-height: 1.5; color: var(--chalk-dim); min-height: 1.5em; white-space: pre-line; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 .note.hot { color: var(--chalk); }
-.dr .claim {
-  min-height: max(44px, calc(var(--s) * .116)); padding: 2px 20px 5px; border: 0; background: var(--brand-yellow); color: var(--brand-ink);
-  font: 700 max(21px, calc(var(--s) * .058))/1.3 var(--hand); box-shadow: 4px 4px 0 rgb(0 0 0 / .4);
+.picks { display: flex; gap: calc(var(--s) * .026); }
+.dr .picks button {
+  min-height: max(44px, calc(var(--s) * .116)); padding: 2px calc(var(--s) * .045) 5px; border: 0; white-space: nowrap;
+  font: 700 clamp(18px, calc(var(--s) * .058), 34px)/1.3 var(--hand);
 }
-.dr .claim:not([hidden]) { animation: pop .38s cubic-bezier(.2, 1.8, .4, 1); }
-.dr .claim:hover { background: #fff; }
-.dr .claim:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgb(0 0 0 / .4); }
+.dr .claim { background: var(--brand-yellow); color: var(--brand-ink); box-shadow: 4px 4px 0 rgb(0 0 0 / .4); }
+.dr .other { background: var(--slate); box-shadow: inset 0 0 0 2px var(--chalk); }
+.dr .picks button:not([hidden]) { animation: pop .38s cubic-bezier(.2, 1.8, .4, 1); }
+.dr .picks button:active { transform: translate(3px, 3px); }
+.dr .claim:active { box-shadow: 1px 1px 0 rgb(0 0 0 / .4); }
+.board .act :focus-visible, .board .prize :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes pop { from { transform: scale(.6) rotate(-4deg); } }
 
-.book { grid-area: book; padding: 0 24px calc(var(--s) * .042) 26px; }
+.book { grid-area: book; padding: 0 var(--pad) calc(var(--s) * .042); }
 .board h2 { font-size: max(15px, calc(var(--s) * .0455)); font-weight: 700; line-height: 1.4; }
 .book h2 { display: flex; align-items: baseline; gap: 8px; }
 .book .tally { color: var(--brand-yellow); }
+.bump { animation: bump .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes bump { 35% { transform: scale(1.7) rotate(-6deg); } }
+.tally, .count b { display: inline-block; }
 .dr .poster { margin: -12px -8px -8px auto; min-height: 44px; padding: 0 8px; border: 0; background: none; font: 700 max(15px, calc(var(--s) * .043))/1 var(--hand); text-decoration: underline; text-underline-offset: 5px; }
-.dr .poster:hover { background: var(--brand-yellow); color: var(--brand-ink); }
 .book ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 6px; }
 .book li { display: contents; }
-.book li button { position: relative; padding: 0; border: 1.5px solid rgb(246 244 234 / .34); background: rgb(0 0 0 / .13); height: calc(var(--s) * .141); }
+.book li button { position: relative; padding: 0; border: 1.5px solid rgb(246 244 234 / .34); background: rgb(0 0 0 / .13); height: max(44px, calc(var(--s) * .141)); }
 .book li canvas { width: 100%; height: 100%; }
-.book li button:hover { border-color: var(--chalk); background: rgb(0 0 0 / .3); }
 .book li button[aria-pressed='true'] { border: 3px solid var(--brand-yellow); }
 
 .slate { grid-area: slate; touch-action: none; outline-offset: -6px; }
@@ -89,6 +102,20 @@
 }
 @keyframes nudge { to { transform: translate(-3px, -4px) rotate(-2deg); } }
 
+/* 十個都騙到：數字把錯題本那張圖遞到寫字的地方 */
+.prize {
+  grid-area: slate; place-self: start center; margin-top: calc(var(--s) * .075); width: calc(var(--s) * .66);
+  display: grid; justify-items: center; animation: hand-over .7s cubic-bezier(.2, 1.35, .4, 1);
+}
+.prize[hidden] { display: none; }
+.prize canvas { width: 100%; aspect-ratio: 4 / 5; box-shadow: 7px 8px 0 rgb(0 0 0 / .38); }
+.dr .prize button {
+  min-height: 50px; margin-top: -34px; padding: 3px 24px 7px; border: 0; background: var(--brand-yellow); color: var(--brand-ink); white-space: nowrap;
+  font: 700 clamp(21px, calc(var(--s) * .066), 38px)/1.3 var(--hand); box-shadow: 5px 5px 0 rgb(0 0 0 / .45);
+}
+.dr .prize button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgb(0 0 0 / .45); }
+@keyframes hand-over { from { transform: translateY(-70%) rotate(-5deg); opacity: 0; } }
+
 .sight { grid-area: sight; display: flex; flex-direction: column; align-items: center; padding: calc(var(--s) * .042) 24px 0; }
 .sight h2, .why { width: calc(var(--s) * .7); }
 .sight h2 small { margin-left: 4px; font-size: .88em; color: var(--chalk-dim); }
@@ -98,13 +125,11 @@
 /* 粉筆溝上的東西 */
 .ledge { position: absolute !important; left: var(--frame); right: var(--frame); bottom: 0; height: var(--ledge); display: flex; align-items: center; justify-content: center; gap: 6px; font-family: var(--shell-sans); }
 .dr .ledge button { height: 44px; min-width: 44px; padding: 0 14px; border: 0; background: none; color: var(--brand-ink); font-size: 16px; font-weight: 700; white-space: nowrap; }
-.dr .ledge button:hover:not(:disabled) { background: var(--brand-yellow); }
 .dr .ledge button:disabled { color: #6b4a22; cursor: default; }
 .board .ledge :focus-visible { outline: 3px solid var(--brand-ink); outline-offset: -3px; }
 .dr .ledge .wipe {
   position: relative; width: 128px; padding: 0; margin-top: -24px; background: none; color: #fff; font-size: 17px; letter-spacing: .1em; transition: transform .12s;
 }
-.dr .ledge .wipe:hover { background: none; transform: translateY(-4px) rotate(-1.5deg); }
 .dr .ledge .wipe:active { transform: translateY(1px); }
 .wipe i { position: absolute; inset: 0; background: linear-gradient(var(--brand-ink) 66%, var(--brand-yellow) 66% 76%, #d8d4c6 76%); border-radius: 5px 5px 1px 1px; box-shadow: 4px 4px 0 rgb(74 42 12 / .35); }
 .wipe span { position: relative; top: -7px; }
@@ -124,44 +149,100 @@
 .say.mad { color: var(--brand-red); }
 .beg { font-size: 19px; }
 
-@media (max-width: 899px) {
+/* 觸控點過之後 hover 會黏住，只給真的有滑鼠的 */
+@media (hover: hover) {
+  .dr .claim:hover, .dr .prize button:hover { background: #fff; }
+  .dr .other:hover, .dr .count:hover { background: var(--chalk); color: var(--brand-ink); }
+  .dr .poster:hover, .dr .ledge button:hover:not(:disabled) { background: var(--brand-yellow); color: var(--brand-ink); }
+  .book li button:hover { border-color: var(--chalk); background: rgb(0 0 0 / .3); }
+  .dr .ledge .wipe:hover:not(:disabled) { background: none; color: #fff; transform: translateY(-4px) rotate(-1.5deg); }
+}
+
+/* 小一點的電腦和橫放的平板：題目排成一行，錯題本才不會被擠到 */
+@media (max-width: 1130px), (max-height: 730px) {
+  .ask { font-size: min(27px, calc((var(--side) - var(--pad) * 2) / 10.6)); line-height: 1.5; }
+  .ask span { display: inline; }
+}
+
+@media (max-width: 899px), (orientation: landscape) and (max-height: 540px) {
   .dr {
+    --shape: tall;
     --frame: 11px;
     --ledge: 52px;
+    --pad: 12px;
     /* 寫字、按鈕、粉筆溝要一起在第一屏裡；高的手機再把下面那塊板露一截出來 */
-    --s: min(100vw - var(--frame) * 2, max(min(340px, var(--stage) - 272px), (var(--stage) - 281px) / 1.31));
-    --side: var(--s);
-    grid-template-rows: clamp(108px, calc(var(--stage) - var(--s) - 262px), 230px) auto;
+    --s: min(100vw - var(--frame) * 2, max(220px, min(340px, var(--stage) - 263px), (var(--stage) - 283px) / 1.31));
+    --w: min(100vw - var(--frame) * 2, max(var(--s), 420px));
+    grid-template-rows: clamp(100px, calc(var(--stage) - var(--s) - 264px), 230px) auto;
     min-height: 0;
     padding-bottom: 24px;
   }
   .board {
-    grid-template: 'ask' 42px 'slate' var(--s) 'act' 58px 'ledge' var(--ledge) '.' 32px 'sight' auto 'book' auto / var(--s);
-    width: calc(var(--s) + var(--frame) * 2); height: auto; padding: var(--frame);
+    grid-template: 'ask' 40px 'slate' var(--s) 'act' 60px 'ledge' var(--ledge) '.' 32px 'sight' auto 'book' auto / var(--w);
+    width: calc(var(--w) + var(--frame) * 2); height: auto; padding: var(--frame);
   }
-  .ask { padding: 5px 12px 0; font-size: 24px; line-height: 1.4; }
+  .slate { width: var(--s); justify-self: center; }
+  .ask { padding: 0 var(--pad); font-size: min(24px, 6.3vw); line-height: 42px; white-space: nowrap; }
   .ask span { display: inline; }
-  .act { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 4px 12px; }
-  .note { font-size: 17px; line-height: 1.35; }
+  .dr .count {
+    grid-area: ask; justify-self: end; align-self: center; display: block; min-width: 58px; height: 44px; margin: -2px 0; padding: 2px 8px 0; border: 0; background: none;
+    font: 700 13px/1.2 var(--hand); color: var(--chalk-dim);
+  }
+  .count b { display: block; font-size: 20px; line-height: 1.05; color: var(--brand-yellow); }
+  /* 下面留空給板擦的上半截 */
+  .act { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 8px var(--pad); }
+  .note { font-size: 17px; line-height: 1.35; min-width: 0; }
+  .picks { flex: none; gap: 8px; }
+  .dr .picks button { min-height: 44px; padding: 3px 11px 5px; font-size: 18px; }
   .board h2 { font-size: 18px; }
   .dr .poster { font-size: 17px; }
-  .dr .claim { flex: none; min-height: 44px; padding: 3px 14px 5px; font-size: 20px; }
   .ledge { grid-area: ledge; position: relative !important; left: 0; right: 0; }
   .ledge .wipe { margin-left: 2px; }
   .dr .ledge button { padding: 0 8px; }
-  .dr .ledge .wipe { padding: 0; }
-  .sight { display: grid; grid-template-columns: 140px 1fr; gap: 0 14px; padding: 10px 12px 0; }
+  .dr .ledge .wipe { padding: 0; margin-top: -14px; }
+  .sight { display: grid; grid-template-columns: 140px 1fr; gap: 0 14px; padding: 10px var(--pad) 0; }
   .sight h2, .why { width: auto; }
   .sight h2 { align-self: end; }
   .sight h2 small { display: block; margin: 0; }
   .sight canvas { grid-row: 1 / 3; grid-column: 1; width: 140px; height: 140px; margin: 0; }
   .why { align-self: start; margin-top: 4px; font-size: 16px; }
-  .book { padding: 16px 12px 14px; }
+  .book { padding: 16px var(--pad) 14px; }
   .book li button { height: auto; aspect-ratio: 1; }
   .say { font-size: 25px; }
   .beg { font-size: 15px; }
   .say, .beg { -webkit-text-stroke-width: 6px; }
 }
+@media (max-width: 379px) {
+  .note { font-size: 16px; }
+  .dr .picks button { padding: 3px 9px 5px; }
+}
+@media (max-width: 349px) {
+  .picks { gap: 6px; }
+  .dr .picks button { padding: 3px 6px 5px; font-size: 16px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px), (max-width: 899px) and (min-aspect-ratio: 5 / 4) {
+  .dr {
+    --shape: flat;
+    --frame: 10px;
+    --ledge: 46px;
+    --s: clamp(200px, min(var(--stage) - 36px, 100vw * .42), 460px);
+    --w: min(100vw - var(--s) - 48px, 620px);
+    grid-template: 'slate perch' calc(var(--s) - 132px) 'slate ask' 38px 'slate act' 58px 'slate ledge' var(--ledge) '. .' 30px 'sight book' auto / var(--s) var(--w);
+    column-gap: 10px;
+    padding: 16px 0 24px;
+  }
+  /* 板子拆開，寫字、題目、數字才能各自去自己的格子；--s - 132px + 38 + 58 + 46 剛好比寫字那格多一條木框 */
+  .board { display: contents; }
+  .wood { inset: 0; width: 100%; height: 100%; }
+  .perch { grid-area: perch; padding: 0 0 10px; }
+  .slate { align-self: start; height: var(--s); }
+  .ask { font-size: 23px; line-height: 40px; }
+  .sight { padding: 6px 8px 8px; }
+  .book { padding: 4px 8px 8px; }
+  .book li button { height: 52px; aspect-ratio: auto; }
+  .dr .ledge .wipe { width: 108px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .yours, .dr .claim:not([hidden]) { animation: none; }
+  .yours, .prize, .bump, .dr .picks button:not([hidden]) { animation: none; }
 }

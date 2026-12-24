@@ -4,7 +4,7 @@
  */
 import { BOARD, ink, look, toBoard, type Sight, type Stroke } from './ink';
 import { SIDE, type Net } from './net';
-import { rank } from './words';
+import { percent, rank } from './words';
 
 export interface Hint {
   /** 補完之後替誰拉到票 */
@@ -110,5 +110,6 @@ export function* suggest(net: Net, board: Ctx, scratch: Ctx, small: Ctx, to: num
       break;
     }
   }
-  return best && best.sure > odds[best.to] ? best : null;
+  // 補完還是 0% 就別伸手了
+  return best && best.sure > odds[best.to] && percent(best.sure) !== '0%' ? best : null;
 }

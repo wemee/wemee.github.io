@@ -32,6 +32,15 @@ export function keep(book: Book, target: number, entry: Catch): { book: Book; be
   return { book: kept ? { ...book, [target]: entry } : book, before, kept };
 }
 
+/** 收錯了，把那一格清掉 */
+export function drop(book: Book, n: number): Book {
+  const { [n]: _, ...rest } = book;
+  return rest;
+}
+
+/** 錯得最肯定的那一格 */
+export const worst = (book: Book) => ORDER.filter((n) => book[n]).sort((a, b) => book[b]!.sure - book[a]!.sure)[0];
+
 export const pack = (pixels: ArrayLike<number>) => Array.from(pixels, (v) => Math.round(v * 35).toString(36)).join('');
 export const unpack = (seen: string) => Float32Array.from(seen, (c) => parseInt(c, 36) / 35);
 

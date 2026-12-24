@@ -1,5 +1,5 @@
 /** 錯題本存成一張圖：一塊黑板、十格，上緣是十個數字，錯得最肯定的那個還在喊 */
-import { count, ORDER, unpack, type Book } from '@/lib/digits/book';
+import { count, unpack, worst as worstOf, type Book } from '@/lib/digits/book';
 import { percent, shout, truth } from '@/lib/digits/words';
 import { drawBoard } from './_board';
 import { CHALK, drawSight, drawTiny, type Grain, type Make } from './_chalk';
@@ -18,7 +18,7 @@ export function drawPoster(ctx: CanvasRenderingContext2D, book: Book, hand: stri
   drawBoard(ctx, { board, frame, ledge, slate: null, seams: [] });
 
   const stand = { floor: board.y + 3, left: board.x + frame, slot: (board.w - frame * 2) / 10, fat: 1.1, squat: 92, tall: 218 };
-  const worst = ORDER.filter((n) => book[n]).sort((a, b) => book[b]!.sure - book[a]!.sure)[0];
+  const worst = worstOf(book);
   const loud = book[worst]!;
   for (const m of createCrew()) {
     const got = book[m.digit];

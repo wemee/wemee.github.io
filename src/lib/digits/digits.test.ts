@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
-import { count, keep, nextTarget, ORDER, pack, readBook, unpack, type Book, type Catch } from './book';
+import { count, drop, keep, nextTarget, ORDER, pack, readBook, unpack, worst, type Book, type Catch } from './book';
 import { fakeContext } from './fakeCanvas';
 import { HAND, write } from './fixtures/hand';
 import answers from './fixtures/tfjs-4.17.0.json';
@@ -8,6 +8,7 @@ import { suggest } from './hint';
 import { BOARD, frame, ink, look, thickness, wipe, type Stroke } from './ink';
 import { createNet, PIXELS } from './net';
 import { lift } from './photo';
+import { plan, reach, reachOver, touches, trim, WRIST } from './reach';
 import * as words from './words';
 
 const manifest = JSON.parse(readFileSync('public/models/mnist/model.json', 'utf8'));
@@ -106,6 +107,54 @@ test('提示說會變幾成，照著補就是幾成', () => {
   }
 });
 
+test('補了還是 0% 就說沒希望，不要伸手', () => {
+  guess(write(HAND[4], 180));
+  for (let to = 0; to < 10; to++) {
+    const job = suggest(net, board, scratch, small, to);
+    let step = job.next();
+    while (!step.done) step = job.next();
+    if (step.value) expect(words.percent(step.value.sure)).not.toBe('0%');
+  }
+});
+
+describe('手臂', () => {
+  const size = 23;
+  /** 手機上題目那個數字和右邊的 1/10 */
+  const number = { x: 90, y: 180, w: 16, h: 28 };
+  const tally = { x: 326, y: 178, w: 46, h: 34 };
+  test('十個數字伸到黑板哪裡，都不蓋住題目的數字；指頭來回比也不會換邊', () => {
+    let straight = 0;
+    const tight = [0, 0]; // 要補的地方緊貼在題目底下：幾種、蓋到幾種
+    for (let n = 0; n < 10; n++)
+      for (let bx = 40; bx <= 340; bx += 20)
+        for (const by of [232, 252, 280, 330, 400, 480, 560]) {
+          const ax = 11 + 36.8 * (n + 0.5);
+          const ends: [number, number][] = [[bx, by], [bx + 15, by], [bx + 30, by]];
+          const detour = plan(ax, 150, ends, size, [number, tally]);
+          const covers = (area: typeof number) => ends.some(([x, y]) => touches(reach(ax, 150, x, y, size, detour).curve, area, size * 0.36));
+          if (touches(reach(ax, 150, bx, by, size).curve, number, size * 0.36)) straight++;
+          if (by >= 280) {
+            expect([covers(number), covers(tally)], `${n} 伸到 ${bx},${by}`).toEqual([false, false]);
+            const [x, y] = reach(ax, 150, bx, by, size, detour).curve.slice(-2);
+            expect(Math.hypot(x - bx, y - by)).toBeCloseTo(size * WRIST);
+          } else {
+            tight[0]++;
+            if (covers(number)) tight[1]++;
+          }
+        }
+    expect(straight).toBeGreaterThan(50); // 不繞的話真的會蓋到
+    expect(tight[1] / tight[0]).toBeLessThan(0.05);
+  });
+  test('從背後伸過去的那種，過了大家才彎下來；手沿著路伸出去', () => {
+    const { curve } = reachOver(700, 150, 120, 260, size, 90, 330);
+    const points = trim(curve);
+    for (let i = 0; i < points.length; i += 2) if (points[i] < 660 && points[i] > 331) expect(points[i + 1]).toBeCloseTo(90);
+    expect(points.slice(-2)).toEqual([120, 260 - size * 1.8]);
+    expect(trim(curve, 0).slice(-2)).toEqual([700, 150]);
+    expect(trim(curve, 0.5).at(-1)).toBeCloseTo(90);
+  });
+});
+
 describe('錯題本', () => {
   const entry = (said: number, sure: number): Catch => ({ said, sure, ink: [[1, 2, 3, 4]], seen: '0'.repeat(784) });
   test('只留它最肯定的那一次', () => {
@@ -113,6 +162,13 @@ describe('錯題本', () => {
     expect(first).toMatchObject({ kept: true, before: undefined });
     expect(keep(first.book, 4, entry(6, 0.4))).toMatchObject({ kept: false, book: first.book });
     expect(keep(first.book, 4, entry(6, 0.9)).book[4]).toMatchObject({ said: 6, sure: 0.9 });
+  });
+  test('收錯了拿得掉，別格不動', () => {
+    const book: Book = { 4: entry(7, 0.97), 0: entry(9, 0.5) };
+    expect(drop(book, 4)).toEqual({ 0: book[0] });
+    expect(drop(book, 8)).toEqual(book);
+    expect(keep(drop(book, 4), 4, entry(5, 0.77))).toMatchObject({ kept: true, before: undefined });
+    expect(worst(book)).toBe(4);
   });
   test('下一題是還沒騙到的，十題走完才重來', () => {
     let book: Book = {};
@@ -166,8 +222,8 @@ describe('說的話', () => {
   });
   test('粉筆字型下載的字夠用', () => {
     const lines = [
-      ...Object.values(words.LINES), ...words.ask(1, true), ...words.ask(1, false), words.knew(3), words.fell(9, 4), words.bribe(9, 0.83, true),
-      words.bribe(9, 0.2, false), words.hopeless(2), words.caught(9, 0.9), words.better(0.5, 0.9), words.same(0.9),
+      ...Object.values(words.LINES).flat(), ...words.ask(1, true), ...words.ask(1, false), words.knew(3), words.fell(9), words.turned(9), words.agree(9), words.kept(9, 0.9), words.worst(6, 5, 0.99), words.worst(6, 5, 0.99, true),
+      ...[true, false].flatMap((brief) => [words.bribe(9, 0.83, true, brief), words.bribe(9, 0.2, false, brief), words.hopeless(2, brief)]), words.caught(9, 0.9), words.better(0.5, 0.9), words.same(0.9),
       ...[60, 180, 280].map((size) => words.why(look((guess(write(HAND[4], size)), board), small)!.crop, write(HAND[4], size), odds(4, 0.9))),
       words.why(null, [], null), words.why({ x: 0, y: 0, size: 180, ink: { x: 20, y: 20, w: 140, h: 140 } }, [], Array(10).fill(0.1)),
     ];

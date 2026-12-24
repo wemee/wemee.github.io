@@ -56,15 +56,24 @@ const font = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&d
       <canvas class="wood" aria-hidden="true"></canvas>
 
       <p class="ask"><span>{askFirst}</span><span>{askThen}</span></p>
+      <button type="button" class="count" aria-label="看它的錯題本">{LINES.bookShort}<b>0/10</b></button>
 
       <div class="slate" tabindex="0" role="application" aria-label="黑板。用滑鼠或手指寫；鍵盤用方向鍵移動粉筆，空白鍵下筆、提筆，Z 退一筆，Delete 擦掉">
         <canvas class="chalk"></canvas>
         <span class="yours" hidden>{LINES.yours}</span>
       </div>
 
+      <div class="prize" hidden>
+        <canvas aria-hidden="true"></canvas>
+        <button type="button">{LINES.poster}</button>
+      </div>
+
       <div class="act">
         <p class="note" role="status">{LINES.loading}</p>
-        <button type="button" class="claim" hidden></button>
+        <div class="picks">
+          <button type="button" class="claim" hidden></button>
+          <button type="button" class="other" hidden></button>
+        </div>
       </div>
 
       <section class="book" aria-label={LINES.book}>
@@ -98,7 +107,7 @@ const font = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&d
 
   <Fragment slot="about">
     <h2>怎麼玩</h2>
-    <p>在黑板上寫一個 0 到 9，不用按任何按鈕，十個數字會邊看邊搶答，越有把握的站得越高。它認對了，就換你想辦法：補一撇、寫歪、寫很大、在旁邊點一點，只要人看得出來、它卻喊錯，就收進錯題本。沒靈感的話停筆等一下，會有數字伸手告訴你補哪裡；點上面任何一個，它也會幫自己拉票。</p>
+    <p>在黑板上寫一個 0 到 9，不用按任何按鈕，十個數字會邊看邊搶答，越有把握的站得越高。它認對了，就換你想辦法：補一撇、寫歪、寫很大、在旁邊點一點，只要人看得出來、它卻喊錯，就收進錯題本。不想照題目寫也行，按「對，是 7」這種按鈕，題目就換成你寫的。沒靈感的話停筆等一下，會有數字伸手告訴你補哪裡；點上面任何一個，它也會幫自己拉票。</p>
     <h2>AI 怎麼辨識手寫數字</h2>
     <p>這是一個卷積神經網路（CNN）：兩層卷積、兩層全連接，十萬五千多個參數，用 MNIST 手寫數字資料集訓練。你每寫一筆，它做三件事：</p>
     <ol>

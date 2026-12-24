@@ -1,4 +1,5 @@
 /** 黑板、木框、粉筆溝，還有上面會動的小東西：手臂、粉筆、板擦。純繪圖 */
+import { trim, WRIST, type Reach } from '@/lib/digits/reach';
 import { createRng } from '@/lib/kit';
 import { INK, YELLOW } from './_crew';
 import { CHALK } from './_chalk';
@@ -131,26 +132,30 @@ function corners(ctx: Ctx, slate: Rect) {
   ctx.globalAlpha = 1;
 }
 
-/** 橡皮手臂：從 (ax, ay) 垂下來，指著 (bx, by) */
-export function drawArm(ctx: Ctx, ax: number, ay: number, bx: number, by: number, size: number) {
-  const drop = Math.abs(by - ay);
-  const curve = () => {
+/**
+ * 橡皮手臂，照著 reach() 給的路走，grown 是伸出去多少（0–1）。
+ * 平常是一根食指往下指；grip 是抓著東西，不伸指頭。
+ */
+export function drawArm(ctx: Ctx, { curve, tilt }: Reach, size: number, grown = 1, grip = false) {
+  const points = trim(curve, grown);
+  const line = () => {
     ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.bezierCurveTo(ax, ay + drop * 0.55, bx - (bx - ax) * 0.06, by - drop * 0.4 - size * 1.6, bx, by - size * 1.8);
+    for (let i = 0; i < points.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](points[i], points[i + 1]);
+    ctx.stroke();
   };
   ctx.lineCap = ctx.lineJoin = 'round';
-  curve();
   ctx.strokeStyle = INK;
   ctx.lineWidth = size * 0.72;
-  ctx.stroke();
-  curve();
+  line();
   ctx.strokeStyle = YELLOW;
   ctx.lineWidth = size * 0.42;
-  ctx.stroke();
+  line();
   // 手：袖口、拳頭、一根食指往下指
+  const [x, y] = points.slice(-2);
   ctx.save();
-  ctx.translate(bx, by);
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  ctx.translate(0, size * WRIST);
   ctx.fillStyle = '#fff';
   ctx.strokeStyle = INK;
   ctx.lineWidth = size * 0.14;
@@ -162,9 +167,12 @@ export function drawArm(ctx: Ctx, ax: number, ay: number, bx: number, by: number
   };
   part(0.3, -1.42, 0.34, 0.6, 0.17); // 大拇指
   part(-0.52, -1.72, 1, 1.02, 0.4);
-  part(-0.42, -1.1, 0.42, 1.12, 0.21); // 食指
-  part(-0.02, -1.05, 0.27, 0.42, 0.13);
-  part(0.22, -1.08, 0.25, 0.38, 0.12);
+  if (grip) for (const i of [0, 1, 2]) part(-0.46 + i * 0.3, -1.12, 0.29, 0.5, 0.13);
+  else {
+    part(-0.42, -1.1, 0.42, 1.12, 0.21); // 食指
+    part(-0.02, -1.05, 0.27, 0.42, 0.13);
+    part(0.22, -1.08, 0.25, 0.38, 0.12);
+  }
   part(-0.42, -1.92, 0.84, 0.32, 0.12); // 袖口
   ctx.restore();
 }
