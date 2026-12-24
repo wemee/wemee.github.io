@@ -32,6 +32,7 @@ import { DoubleSlitScene } from '@/lib/physics/DoubleSlitScene';
 import { fft, ifft, fftFreqs } from '@/lib/physics/fft';
 import { createRng } from '@/lib/kit/rng';
 import { Coupled, handover, omegas, turned, type Params, type Pair } from '@/lib/physics/lessons/coupled-oscillator';
+import { Bench } from '@/lib/physics/lessons/coupled-oscillator.bench';
 import { allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, toS, type Angles, type Player } from '@/lib/physics/lessons/bell';
 
 const f = (x: number, n = 4) => x.toFixed(n);
@@ -106,6 +107,16 @@ function check(label: string, ok: boolean, detail: string) {
       turned(body.x, Math.PI / 4).forEach((q, i) => (off = Math.max(off, Math.abs(q - q0[i] * Math.cos(w[i] * n * 0.1)))));
     }
   }
+  // turning the spring mid-swing used to leave the old red line up, and the page said "全部" at 42%
+  let least = 1, lines = 0;
+  for (const kc of [0.6, 1.2, 1.8, 2.4, 3]) for (const when of [0.5, 1.5, 3, 6, 10]) {
+    const b = new Bench({ line: (times) => { if (times === 1) { lines++; least = Math.min(least, b.sim.share); } } });
+    b.release();
+    for (let t = 0; t < when; t += 1 / 60) b.update(1 / 60);
+    b.kc = kc;
+    for (let t = 0; t < b.handover + 1.5; t += 1 / 60) b.update(1 / 60);
+  }
+  check('red line is true after any spring change', lines >= 25 && least > 0.93, `${lines} lines, least share handed over = ${f(least, 3)}`);
   check('a 45° turn leaves two pure cosines', off < 1e-10, `max deviation = ${off.toExponential(1)}`);
 }
 
@@ -179,6 +190,11 @@ function check(label: string, ok: boolean, detail: string) {
 
   const h = play({ kind: 'hidden', angles: BEST });
   check('local hidden-variable model stays ≤ 2', h.S <= 2 + 4 * h.sigma, `S = ${f(h.S, 3)} ± ${f(h.sigma, 3)}`);
+  check('…and not one exam of it goes over 75%', h.e.rate <= 0.75, `${f(h.e.rate * 100, 3)}%`);
+  // blanks are filled by coin flips before the exam, so luck cannot carry a sheet past the bound either
+  let lucky = 0;
+  for (let n = 0; n < 4000; n++) lucky = Math.max(lucky, new Exam({ kind: 'sheet', sheet: { a: [0, n % 2 ? null : 0], b: [n % 3 ? 0 : null, null] } }, rng).finish().rate);
+  check('no blank sheet ever beats 75%', lucky === 0.75, `best of 4000 exams = ${f(lucky * 100, 1)}%`);
   const best = play({ kind: 'sheet', sheet: { a: [0, 0], b: [0, 0] } });
   check('optimal classical strategy saturates at 2', Math.abs(best.S - 2) < 1e-9, `S = ${f(best.S, 6)}`);
 

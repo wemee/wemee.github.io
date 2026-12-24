@@ -7,15 +7,13 @@ import { reducedMotion } from '@/lib/kit/juice';
 import { createLoop } from '@/lib/kit/loop';
 import { sound } from '@/lib/kit/sound';
 import { bringIntoView } from './in-view';
-import { allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, toS, type Angles, type Round, type Say, type Sheet } from './bell';
+import { allSheets, BEST, chances, Exam, grade, mean, toS, type Angles, type Round, type Say, type Sheet } from './bell';
+import { BELL_AT, blankWords, pct, photonWords } from './bell.words';
 
-/** 塔畫到 80%，鈴就掛在那裡：小抄差一口氣，光子撞得到 */
-export const BELL_AT = 0.8;
 const SIDES = ['a', 'b'] as const;
 const NAMES = { a: '甲', b: '乙' };
 const LAMPS = ['藍', '紅'];
 const QUESTION = ['都藍', '甲藍乙紅', '甲紅乙藍', '都紅'];
-const pct = (rate: number, digits = 1) => `${(rate * 100).toFixed(digits)}%`;
 
 /**
  * 考試的節奏：前三題慢慢來，看得懂在幹嘛；之後愈考愈快。
@@ -195,7 +193,8 @@ export function mountBell(hall: HTMLElement) {
   let stage: 'exam' | 'hush' | 'none' = 'none';
 
   const start = (each = 100, showSlow = false) => {
-    exam = new Exam(mode === 'photon' ? { kind: 'photon', angles } : { kind: 'sheet', sheet }, rng, each);
+    // 記下這一場帶的是什麼：砝碼還在飛的時候就去改小抄、轉圓盤的，評語要講剛考完的那一張
+    exam = new Exam(mode === 'photon' ? { kind: 'photon', angles: { a: [...angles.a], b: [...angles.b] } } : { kind: 'sheet', sheet: { a: [...sheet.a], b: [...sheet.b] } }, rng, each);
     slow = showSlow;
     card = null;
     part = 0;
@@ -282,24 +281,17 @@ export function mountBell(hall: HTMLElement) {
 
   const verdict = (e: Exam) => {
     $('s').textContent = `S = ${toS(e.rate).toFixed(2)}（答對 ${pct(e.rate)}）`;
-    if (mode === 'photon') {
+    if (e.player.kind !== 'sheet') {
       photonTries++;
-      const best = mean(chances(angles));
-      const top = best > QUANTUM_LIMIT - 0.002;
-      const hit = e.rate >= BELL_AT;
-      if (hit && !photonRang) say(`${pct(e.rate)}，鈴響了。四題都有對有錯，沒有哪一題整題送掉。沒有小抄寫得出這種成績。`);
-      else if (hit && top) say(`${pct(e.rate)}。轉到頂了，算出來就是 ${pct(best)}。光子也有它的天花板，再怎麼轉都不會更高。`);
-      else if (hit) say(`${pct(e.rate)}，照樣敲得到。這樣轉算出來是 ${pct(best)}，還沒到頂。`);
-      else if (best >= BELL_AT) say(`${pct(e.rate)}，手氣差了點。這樣轉，算出來該有 ${pct(best)}，再考一次。`);
-      else if (e.rate > 0.75) say(`${pct(e.rate)}，贏過最好的小抄，可是還敲不到鈴。再轉轉看。`);
-      else say(`${pct(e.rate)}。光子還是同一種，只是角度挑得不好，看起來就跟帶小抄的沒兩樣。`);
-      photonRang ||= hit;
+      say(photonWords(e.rate, e.rates, mean(chances(e.player.angles)), !photonRang));
+      photonRang ||= e.rate >= BELL_AT;
       return;
     }
     tries++;
-    const blank = [...sheet.a, ...sheet.b].filter((v) => v === null).length;
-    if (blank) return say(`${pct(e.rate)}。還有 ${blank} 格沒寫，沒寫的只能用猜的。寫滿再考一次。`);
-    const marks = grade(sheet);
+    const used = e.player.sheet;
+    const blank = [...used.a, ...used.b].filter((v) => v === null).length;
+    if (blank) return say(blankWords(e.rate, blank));
+    const marks = grade(used);
     const wrong = marks.indexOf(false);
     if (marks.filter(Boolean).length === 1) {
       broken = -1;
@@ -367,6 +359,7 @@ export function mountBell(hall: HTMLElement) {
   const wake = () => {
     if (!idle) return;
     idle = false;
+    delete hall.dataset.idle;
     turnNo++;
     stage = 'none';
     shoot = null;

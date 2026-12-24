@@ -29,7 +29,7 @@ const marks = [
   ]}
   math
 >
-  <div class="hall" id="bl-hall" data-mode="sheet">
+  <div class="hall" id="bl-hall" data-mode="sheet" data-idle>
     <div class="arena">
       <div class="pipe" aria-hidden="true"><i data-photon></i><i data-photon></i></div>
 
@@ -214,6 +214,14 @@ const marks = [
   .cell path { visibility: hidden; }
   .cell:not([data-v]) .q, .cell[data-v='0'] .o, .cell[data-v='1'] .x { visibility: visible; stroke-dasharray: 100; animation: write 0.22s; }
   .cell .q { stroke: #a8291a; }
+  /* 還沒人動過手：問號輪流點頭，看得出是可以點的 */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-idle] .cell:not([data-v]) .q { transform-box: fill-box; transform-origin: 50% 100%; animation: nod 3.6s calc(var(--nth, 0) * 0.9s) ease-in-out infinite; }
+  }
+  [data-cell='1'] { --nth: 1; }
+  .b [data-cell='0'] { --nth: 2; }
+  .b [data-cell='1'] { --nth: 3; }
+  @keyframes nod { 0%, 26%, 100% { rotate: 0deg; scale: 1; } 7% { rotate: -13deg; scale: 1.2; } 15% { rotate: 10deg; scale: 1.12; } }
   .cell:hover { background: rgb(255 198 26 / 0.55); }
   @keyframes write { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
   [data-mode='photon'] .a .note { transform: translate(-60px, 90px) rotate(-50deg); opacity: 0; visibility: hidden; transition: transform 0.45s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.1s 0.35s, visibility 0s 0.45s; }
@@ -349,8 +357,9 @@ const marks = [
     .pips { display: grid; grid-template-columns: repeat(4, 5px); justify-content: center; width: calc(50% - 17px); gap: 2px; transform: translateY(-50%); }
     .pips :global(i) { width: 5px; height: 5px; }
     .base { padding: 8px 6px 6px; }
-    .nixie { font-size: 26px; padding: 5px 3px 4px; gap: 1px; }
-    .nixie small { font-size: 14px; margin-left: 2px; }
+    /* 管子的字跟著塔的寬度縮，才會正正地待在中間 */
+    .nixie { font-size: clamp(17px, 5.7vw, 34px); padding: 6px 3px 5px; gap: 1px; }
+    .nixie small { font-size: 0.54em; margin-left: 1px; }
     .pipe { position: relative; grid-area: 2 / 3 / 3 / 11; inset: auto; height: 9px; }
     .pipe i { width: 14px; height: 14px; margin: -7px; }
     .card, .card[data-q='0'], .card[data-q='2'] { align-self: stretch; margin: 0; padding: 13px 2px 6px; gap: 3px; }
@@ -361,24 +370,23 @@ const marks = [
     .want b { margin: 0; }
     .bar { height: 10px; }
     .got { font-size: 17px; }
-    /* 判語緊跟在按鍵後面，考完一眼就看得到；規則說明排到最後 */
-    .hall :global(.console .panel) { display: flex; flex-direction: column; align-items: stretch; gap: 11px; padding: 17px 14px 16px; }
+    /* 規則、按鍵、判語，照用到的順序排；左右各讓 24px 給四顆螺絲 */
+    .hall :global(.console .panel) { display: flex; flex-direction: column; align-items: stretch; gap: 11px; padding: 17px 24px 26px; }
     .say { display: contents; }
     .ask { font-size: 18px; }
-    .keys { order: 1; justify-content: space-between; gap: 10px; padding: 0; }
+    .how { line-height: 1.6; }
+    .keys { justify-content: space-between; gap: 8px; padding: 2px 0 0; }
     .keys :global(.ph-toggle > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .keys :global(.ph-toggle svg) { height: 44px; }
     .keys :global(.ph-key) { padding-inline: 14px; }
     .keys :global(.go) { padding-inline: 24px; }
-    .told { order: 2; min-height: 96px; }
-    .how { order: 3; }
+    .told { min-height: 96px; }
     .eq { font-size: 0.84em; }
   }
   @media (max-width: 375px) {
     h2 { font-size: 16px; }
     .says { gap: 2px; }
     .bulb { width: 27px; height: 27px; }
-    .nixie { font-size: 22px; }
     .cell { gap: 4px; }
     .want { font-size: 12.5px; }
   }

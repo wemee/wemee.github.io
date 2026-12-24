@@ -11,10 +11,15 @@ import type { Rng } from '@/lib/kit/rng';
 export type Lamp = 0 | 1;
 /** 0 圈、1 叉 */
 export type Say = 0 | 1;
-/** 看到藍答什麼、看到紅答什麼；null 是還沒寫，到時候用猜的 */
+/** 看到藍答什麼、看到紅答什麼；null 是還沒寫，考前丟銅板填 */
 export interface Sheet {
   a: [Say | null, Say | null];
   b: [Say | null, Say | null];
+}
+/** 寫滿的 */
+export interface Paper {
+  a: [Say, Say];
+  b: [Say, Say];
 }
 /** 看到藍、看到紅時偏振片各轉到幾度 */
 export interface Angles {
@@ -63,17 +68,20 @@ export type Player =
   /** 每一對光子出發時就帶著同一個偏振方向，各自照自己的偏振片回答。聽起來很合理，也是一種小抄 */
   | { kind: 'hidden'; angles: Angles };
 
-/** 這一題兩邊各答什麼。小抄與 hidden 的每一邊都只用到自己的燈，這就是「隔開」的意思 */
-export function answer(player: Player, a: Lamp, b: Lamp, rng: Rng): [Say, Say] {
-  const coin = () => (rng.chance(0.5) ? 1 : 0) as Say;
-  if (player.kind === 'sheet') return [player.sheet.a[a] ?? coin(), player.sheet.b[b] ?? coin()];
-  const [alpha, beta] = [player.angles.a[a], player.angles.b[b]];
-  if (player.kind === 'photon') {
-    const first = coin();
-    return [first, rng.chance(agree(alpha, beta)) ? first : ((1 - first) as Say)];
+const coin = (rng: Rng) => (rng.chance(0.5) ? 1 : 0) as Say;
+
+/**
+ * 出發前就寫好的那張：小抄的空格丟銅板填滿，hidden 照這一對的偏振方向先寫出四個答案。
+ * 之後每一邊只看自己的燈查這張紙，查不到對面，這就是「隔開」的意思。
+ */
+function writeUp(player: Exclude<Player, { kind: 'photon' }>, rng: Rng): Paper {
+  if (player.kind === 'sheet') {
+    const fill = (row: Sheet['a']) => row.map((say) => say ?? coin(rng)) as [Say, Say];
+    return { a: fill(player.sheet.a), b: fill(player.sheet.b) };
   }
   const lambda = rng.next() * 180;
-  return [alpha, beta].map((angle) => (Math.cos(2 * rad(angle - lambda)) >= 0 ? 0 : 1)) as [Say, Say];
+  const read = (row: [number, number]) => row.map((angle) => (Math.cos(2 * rad(angle - lambda)) >= 0 ? 0 : 1)) as [Say, Say];
+  return { a: read(player.angles.a), b: read(player.angles.b) };
 }
 
 export interface Round {
@@ -86,8 +94,10 @@ export interface Round {
 }
 
 /**
- * 一場考試。四種題目各 each 題，順序洗亂：兩邊都不知道對面亮什麼燈，
- * 而寫滿的小抄考出來剛好就是 75 或 25，不會因為手氣多幾分少幾分。
+ * 一場考試。四種題目各 each 題，順序洗亂，兩邊都不知道對面亮什麼燈。
+ *
+ * 帶小抄的一共帶 each 張，每張四種題目各用一次。一張寫滿的紙四題最多對三題，
+ * 所以整場加起來也不會超過 75%：不是「平均」不會，是每一場都不會，手氣再好也一樣。
  */
 export class Exam {
   readonly total: number;
@@ -97,10 +107,12 @@ export class Exam {
   readonly circles: [number, number] = [0, 0];
   last: Round | null = null;
   private deck: number[];
+  private papers: Paper[] | null;
 
   constructor(readonly player: Player, private rng: Rng, each = 100) {
     this.total = each * 4;
     this.deck = rng.shuffle(Array.from({ length: this.total }, (_, i) => i % 4));
+    this.papers = player.kind === 'photon' ? null : Array.from({ length: each }, () => writeUp(player, rng));
   }
 
   get done() {
@@ -120,13 +132,23 @@ export class Exam {
   next(): Round {
     const q = this.deck[this.done];
     const [a, b] = QUESTIONS[q];
-    const says = answer(this.player, a, b, this.rng);
+    const says = this.papers ? this.look(this.papers[this.asked[q]], a, b) : this.measure(a, b);
     const win = (says[0] === says[1]) === wantsSame(a, b);
     this.asked[q]++;
     this.wins[q] += +win;
     says.forEach((say, i) => (this.circles[i] += say ? 0 : 1));
     return (this.last = { a, b, says, win, q });
   }
+  private look(paper: Paper, a: Lamp, b: Lamp): [Say, Say] {
+    return [paper.a[a], paper.b[b]];
+  }
+  /** 光子沒有紙可以查：先量到的那邊一半一半，兩邊一不一樣看兩片偏振片差幾度 */
+  private measure(a: Lamp, b: Lamp): [Say, Say] {
+    const { angles } = this.player as Extract<Player, { kind: 'photon' }>;
+    const first = coin(this.rng);
+    return [first, this.rng.chance(agree(angles.a[a], angles.b[b])) ? first : ((1 - first) as Say)];
+  }
+
   finish() {
     while (!this.over) this.next();
     return this;

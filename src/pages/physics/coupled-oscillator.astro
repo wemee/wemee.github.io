@@ -54,7 +54,7 @@ const brass = [
         <PushButton id="co-go" kind="go">放手</PushButton>
       </div>
       <div class="play" data-for="turn">
-        <p class="how">紙上兩條線忽胖忽瘦。轉這顆，轉到兩條都不胖不瘦。</p>
+        <p class="how">轉到兩條線都不胖不瘦。</p>
         <Knob id="co-angle" label="換個角度記" min={0} max={90} step={1} value={0} unit="度" marks={[0, 30, 60, 90]} color="blue" size={70} />
         <PushButton id="co-mess">再亂拉一次</PushButton>
       </div>
@@ -71,12 +71,13 @@ const brass = [
             {b.balls.map((x) => <circle cx={x} cy="20" r="11" fill="var(--c)" />)}
             <path d={b.arrows} />
           </svg>
-          <strong>{b.name}</strong><span class="ph-num" data-tempo></span>
+          <strong>{b.name}</strong><span class="tempo"><b class="ph-num" data-tempo></b> 次／秒</span>
           <em>這裡還空著</em>
         </button>
       ))}
       <Instrument skin="red" class="spring">
-        <Knob id="co-spring" label="彈簧" min={0} max={3} step={0.1} value={1.2} unit="N/m" marks={[{ at: 0, text: '沒綁' }, 1, 2, { at: 3, text: '緊' }]} size={84} />
+        {/* 一段一段的：再鬆下去要等一分多鐘才換得完手，不如直接拆掉 */}
+        <Knob id="co-spring" label="彈簧" min={0} max={3} step={0.6} value={1.2} unit="N/m" marks={[{ at: 0, text: '沒綁' }, 0.6, 1.2, 1.8, 2.4, { at: 3, text: '緊' }]} size={84} />
         <p class="ph-engraved swap">全部換手要<b class="ph-num" id="co-swap"></b></p>
       </Instrument>
     </div>
@@ -85,9 +86,15 @@ const brass = [
   <Fragment slot="formula">
     <div class="eq" set:html={tex(String.raw`m\begin{pmatrix}\ddot x_{\text{紅}}\\ \ddot x_{\text{藍}}\end{pmatrix}=-\begin{pmatrix}k+k_c & -k_c\\ -k_c & k+k_c\end{pmatrix}\begin{pmatrix}x_{\text{紅}}\\ x_{\text{藍}}\end{pmatrix}`, true)} />
     <p>斜對角那兩個 <Fragment set:html={tex('-k_c')} /> 就是中間的彈簧。有它們在，紅的要看藍的臉色，藍的也要看紅的。你剛剛把角度轉到 45 度，它們就不見了：</p>
-    <div class="eq" set:html={tex(String.raw`\begin{pmatrix}k & 0\\ 0 & k+2k_c\end{pmatrix}\qquad \omega_{\text{一起}}=\sqrt{\frac{k}{m}}\qquad \omega_{\text{對著}}=\sqrt{\frac{k+2k_c}{m}}`, true)} />
+    <div class="eq row">
+      {[
+        String.raw`\begin{pmatrix}k & 0\\ 0 & k+2k_c\end{pmatrix}`,
+        String.raw`\omega_{\text{一起}}=\sqrt{\frac{k}{m}}`,
+        String.raw`\omega_{\text{對著}}=\sqrt{\frac{k+2k_c}{m}}`,
+      ].map((s) => <div set:html={tex(s, true)} />)}
+    </div>
     <p>怎麼拉，是<strong>特徵向量</strong>：<Fragment set:html={tex('(1,1)')} /> 和 <Fragment set:html={tex('(1,-1)')} />。晃多快，是<strong>特徵值</strong>開根號。一起走的那個裡面沒有 <Fragment set:html={tex('k_c')} />，因為彈簧從頭到尾沒被拉長過。回去把彈簧轉到最緊，看哪一塊銅牌的數字不理你。</p>
-    <p>亂拉一通，就是兩種混在一起，各晃各的。一個快一點、一個慢一點，等到剛好差半圈，力氣就全部換邊：<Fragment set:html={tex(String.raw`\pi/(\omega_{\text{對著}}-\omega_{\text{一起}})`)} />。</p>
+    <p>亂拉一通，就是兩種混在一起，各晃各的。一個快一點、一個慢一點，等到剛好差半圈，力氣就全部換邊，要 <Fragment set:html={tex(String.raw`\pi/(\omega_{\text{對著}}-\omega_{\text{一起}})`)} /> 秒。</p>
     <p class="fine">這台沒有摩擦，所以會一直偷來偷去。軌道只做到 12 公分，因為擺拉得太開就不照這條式子走了。彈簧裡那份力氣算誰的？錶上算一人一半，這是說好的，不是規定。</p>
   </Fragment>
 </PhysicsLayout>
@@ -115,9 +122,10 @@ const brass = [
   .grip { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; outline: none; }
 
   .bench :global(.desk) { flex: 1; }
-  .bench :global(.panel) { padding: 28px 18px 14px; }
+  /* 四顆螺絲佔掉左右各 24px，內容從那裡面開始排，不管多高都不會被螺絲壓到 */
+  .bench :global(.panel) { padding: 28px 24px 26px; }
   .bench :global(.desk .panel) { height: 100%; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 14px; background: #26251f; border: 3px solid #26251f; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 12px; background: #26251f; border: 3px solid #26251f; }
   .steps button { min-height: 44px; padding: 0; border: 0; background: var(--ph-well); color: var(--ph-ink); font: 700 17px var(--shell-sans); }
   .steps i { margin-right: 5px; font-size: 13px; font-style: normal; opacity: 0.75; }
   .steps button[aria-pressed='true'] { background: #26251f; color: #ffe9b8; }
@@ -148,7 +156,7 @@ const brass = [
 
   /* 判語：從槽裡吐出來的一截紙 */
   .told {
-    margin-top: 18px; padding: 12px 12px 10px;
+    margin-top: 14px; padding: 11px 11px 9px;
     background: linear-gradient(rgb(0 0 0 / 0.26), transparent 6px), var(--ph-paper);
     font-size: 15.5px; line-height: 1.55; text-wrap: pretty;
     box-shadow: 0 -3px 0 #1b1a15, 0 2px 0 rgb(0 0 0 / 0.2);
@@ -178,13 +186,14 @@ const brass = [
   .brass path { fill: none; stroke: #33230a; stroke-width: 3.4; }
   #co-together { --c: #1c6a4c; }
   #co-apart { --c: #a34e06; }
-  .brass strong { font-size: 18px; letter-spacing: 0.08em; }
-  .brass span { font-size: 14px; font-weight: 700; }
+  .brass strong { font-size: 18px; letter-spacing: 0.08em; white-space: nowrap; }
+  .tempo { font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .tempo b { font-size: 15px; }
   .brass em { display: none; }
   .brass:enabled:hover { background: var(--shell-hover); }
   .brass:enabled:active { transform: translateY(2px); }
   .brass:disabled { background: none; box-shadow: none; outline: 2px dashed rgb(38 37 31 / 0.55); outline-offset: -2px; place-items: center; }
-  .brass:disabled :is(svg, strong, span) { display: none; }
+  .brass:disabled :is(svg, strong, .tempo) { display: none; }
   .brass:disabled em { display: block; grid-column: 1 / -1; color: var(--ph-ink); font-style: normal; font-size: 15px; }
   .brass.fresh { animation: nail 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
   @keyframes nail { from { transform: scale(1.35) rotate(-3deg); opacity: 0; } 55% { opacity: 1; } }
@@ -196,6 +205,8 @@ const brass = [
   p :global(.katex) { display: inline-block; }
   .eq { overflow: auto hidden; }
   .eq :global(.katex) { font-size: 1.15em; }
+  /* 一行放不下就往下排，不要叫人橫著滑 */
+  .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 44px; }
   .fine { color: var(--ph-ink-soft); font-size: 15px; }
 
   @media (max-width: 1130px) {
@@ -211,21 +222,29 @@ const brass = [
     .ask { font-size: 18px; text-align: center; }
     .ask .ph-tape { line-height: 1.95; letter-spacing: 0.03em; }
     .stage { height: 424px; width: auto; margin-inline: calc(var(--shell-pad) * -0.4); }
-    .bench :global(.panel), .bench :global(.desk .panel) { min-height: 0; padding: 24px 14px 18px; }
-    .picks { grid-template-columns: 1fr 1.35fr 1fr; gap: 9px; }
-    .pick { justify-content: center; gap: 7px; min-height: 54px; padding: 6px 4px; font-size: 16px; letter-spacing: 0.02em; }
+    .bench :global(.panel), .bench :global(.desk .panel) { min-height: 0; padding: 22px 24px 28px; }
+    .picks { grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
+    .pick { justify-content: center; gap: 6px; min-height: 54px; padding: 6px 2px; font-size: 16px; letter-spacing: 0; }
     .pick i { width: 17px; height: 17px; }
     .steps { margin: 16px 0 0; }
     .bench :global(.desk .panel) { display: flex; flex-direction: column; }
     .steps { order: 9; }
     .bench .play[data-for='turn'] { grid-template-columns: 1fr auto !important; justify-items: start; align-items: center; }
     .play[data-for='turn'] .how { grid-column: 1 / -1; }
+
+    /* 彈簧排在銅牌前面、攤平成一條：轉的時候上面那兩顆球還在畫面裡 */
     .shelf { grid-template-columns: 1fr 1fr; gap: 12px; }
-    .shelf :global(.spring) { grid-column: 1 / -1; }
-    .brass { padding: 13px 14px 11px; }
+    .shelf :global(.spring) { grid-column: 1 / -1; order: -1; }
+    .bench :global(.spring .panel) { grid-template-columns: auto 1fr; grid-template-rows: 1fr auto auto 1fr; align-items: center; justify-items: start; gap: 6px 22px; padding: 14px 24px 12px 26px; }
+    .bench :global(.spring .ph-knob) { display: contents; }
+    .bench :global(.spring .dial) { grid-area: 1 / 1 / 5 / 2; }
+    .bench :global(.spring .name) { grid-area: 1 / 2; align-self: end; }
+    .bench :global(.spring output) { grid-area: 2 / 2; }
+    .swap { grid-area: 3 / 2; justify-content: flex-start; }
+
+    /* 名字和快慢各佔一行，獎牌上的字才不會折斷 */
+    .brass { grid-template-columns: 1fr; justify-items: center; gap: 3px; padding: 14px 12px 13px; }
     .brass svg { width: 124px; height: 34px; }
-    .bench :global(.spring .panel) { grid-template-columns: auto 1fr; align-items: center; gap: 18px; }
-    .swap { justify-content: flex-start; }
   }
   @media (prefers-reduced-motion: reduce) { .told, .brass.fresh { animation: none; } }
 </style>
@@ -242,6 +261,7 @@ const brass = [
   import { bringIntoView } from '@/lib/physics/lessons/in-view';
   import { Bench, type Act, type Mode } from '@/lib/physics/lessons/coupled-oscillator.bench';
   import { drawBench, stageOf, touching } from '@/lib/physics/lessons/coupled-oscillator.draw';
+  import { betWords, lostWords, noLineWords, type Pick } from '@/lib/physics/lessons/coupled-oscillator.words';
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(`co-${id}`) as T;
   const root = $('bench');
@@ -255,7 +275,10 @@ const brass = [
 
   /* ---------------- 說話 ---------------- */
 
-  const say = (text: string, then?: { text: string; go: Act }) => {
+  /** 紙上寫的是「彈簧沒綁」：綁回去就要收掉 */
+  let untied = false;
+  const say = (text: string, then?: { text: string; run: () => void }) => {
+    untied = false;
     told.hidden = true;
     // 重新吐一次紙
     void told.offsetWidth;
@@ -264,7 +287,7 @@ const brass = [
     next.hidden = !then;
     if (then) {
       next.textContent = then.text;
-      next.onclick = () => go(then.go);
+      next.onclick = then.run;
     }
     // 正在看機器的人才跟著捲；捲下去讀銘牌的不要拉回來
     if (text && played && stage.getBoundingClientRect().top >= 0) bringIntoView(stage, left);
@@ -272,7 +295,11 @@ const brass = [
 
   /* ---------------- 規矩 ---------------- */
 
-  let pick: string | null = null;
+  let pick: Pick | null = null;
+  const choose = (which: Pick | null) => {
+    pick = which;
+    picks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === which)));
+  };
   let slow = 0;
   /** 開門前先讓機器空轉，紙上才會有上一個人留下的線；這段不出聲也不說話 */
   let open = false;
@@ -287,28 +314,20 @@ const brass = [
       sound.tone({ id: 'bell2', freq: 4150, release: 0.7, gain: 0.05 });
       if (bench.act !== 'bet' || times > 1) return;
       slow = reducedMotion() ? 0 : 1.7;
-      const all = Math.abs(bench.from[0]) > Math.abs(bench.from[1]) ? '紅的停了，力氣全在藍的身上。' : '藍的停了，力氣全在紅的身上。';
-      say(
-        pick === 'blue' ? `猜對了。而且不是大部分，是全部：${all}`
-          : pick === 'half' ? `不是一人一半。${all}`
-            : pick === 'red' ? `早就不是它了。${all}`
-              : all,
-        { text: '下一題：不給偷', go: 'find' },
-      );
-      picks.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-      pick = null;
+      say(betWords(pick, bench.sim.share), { text: '下一題：不給偷', run: () => go('find') });
+      choose(null);
     },
     lost(moved, early) {
       sound.sweep(330, 150, 0.35, { type: 'triangle', gain: 0.16 });
       bench.stamp(early ? '被偷了' : '差一點', false);
-      const [a, b] = bench.from.map(Math.abs);
-      const tip = Math.min(a, b) < 0.08 ? '只拉一顆一定會被偷，另一顆也拉拉看。'
-        : Math.abs(a - b) > 0.12 ? '兩顆拉得不一樣遠，多的就會一直往少的那邊流。'
-          : '只差一點點了。';
-      say(early ? `還沒撐到紅線，就被偷走三成。${tip}` : `撐到最後，還是溜走 ${Math.round(moved * 100)}%。${tip}`);
+      say(lostWords(moved, early, bench.from));
     },
     tooSmall() {
       say('先把球拉開一點，這樣沒有力氣可以偷。');
+    },
+    noLine(why) {
+      say(noLineWords(why, bench.act), why === 'untied' ? { text: '把彈簧綁回去', run: tie } : undefined);
+      untied = why === 'untied';
     },
     found(mode, first) {
       sound.thud({ freq: 120, gain: 0.6, release: 0.16 });
@@ -321,7 +340,7 @@ const brass = [
           : all ? '就這兩種，沒有第三種。別的拉法，都是這兩種混在一起。'
             : mode === 'together' ? '一起走，中間的彈簧從頭到尾沒被拉長，當然偷不到。還有一種，再找。'
               : '對著走，彈簧忙得要命，可是兩邊一樣忙，誰也沒賺到。還有一種，再找。',
-        all ? { text: '下一題：把它們拆開', go: 'turn' } : undefined,
+        all ? { text: '下一題：把它們拆開', run: () => go('turn') } : undefined,
       );
     },
     aimed() {
@@ -341,11 +360,12 @@ const brass = [
   const go = (act: Act) => {
     root.dataset.act = act;
     root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.go === act)));
-    picks.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    pick = null;
+    choose(null);
     slow = 0;
     say('');
     angle.value = 0;
+    // 沒綁彈簧的話哪一題都不用玩了，換題就順手綁好
+    if (!spring.value) turnSpring(TIED);
     bench.go(act);
     // 跳著玩的人沒找過銅牌，第三題用得到，先掛上去
     if (act === 'turn') for (const mode of ['together', 'apart'] as const) if ($<HTMLButtonElement>(mode).disabled) hang(mode, false);
@@ -361,10 +381,9 @@ const brass = [
       touched();
       say('');
       slow = 0;
-      pick = b.dataset.pick!;
-      picks.forEach((other) => other.setAttribute('aria-pressed', String(other === b)));
+      choose(b.dataset.pick as Pick);
       sound.click({ freq: 1500 });
-      if (bench.running || bench.from[1] !== 0) bench.clamp([-1, 0], true);
+      if (bench.running || bench.from[0] !== -1 || bench.from[1] !== 0) bench.clamp([-1, 0], true);
       else bench.release();
     });
   }
@@ -385,6 +404,7 @@ const brass = [
     $(mode).addEventListener('click', () => {
       touched();
       sound.click({ freq: 700 });
+      choose(null);
       bench.replay(mode);
     });
   }
@@ -395,16 +415,29 @@ const brass = [
   });
   const showSpring = () => {
     const p = pendulums(spring.value);
-    const [a, b] = omegas(p).map((w) => `${(w / (2 * Math.PI)).toFixed(2)} 次／秒`);
+    const [a, b] = omegas(p).map((w) => (w / (2 * Math.PI)).toFixed(2));
     $('together').querySelector('[data-tempo]')!.textContent = a;
     $('apart').querySelector('[data-tempo]')!.textContent = b;
     $('swap').textContent = spring.value ? `${(Math.PI / (omegas(p)[1] - omegas(p)[0])).toFixed(1)} 秒` : '永遠不會';
   };
+  const TIED = 1.2;
   const spring = knob('co-spring', (kc) => {
     touched();
+    slow = 0;
+    if (untied && kc) say('');
     bench.kc = kc;
     showSpring();
   });
+  const turnSpring = (kc: number) => {
+    spring.value = bench.kc = kc;
+    showSpring();
+  };
+  const tie = () => {
+    touched();
+    sound.thud({ freq: 240, gain: 0.4, release: 0.08 });
+    say('');
+    turnSpring(TIED);
+  };
   showSpring();
 
   /* ---------------- 畫面 ---------------- */
@@ -473,16 +506,22 @@ const brass = [
     el.setAttribute('aria-valuenow', String(cm));
     el.setAttribute('aria-valuetext', cm ? `${cm < 0 ? '左邊' : '右邊'} ${Math.abs(cm)} 公分` : '正中間');
   };
+  const grab = (i: 0 | 1) => {
+    touched();
+    slow = 0;
+    bench.grab(i);
+    if (!pick) return;
+    choose(null);
+    say('你伸手了，這次不算。再押一次。');
+  };
   let last = 0;
   onDrag(view.canvas, {
     point: view.point,
     start(p) {
       const i = near(p);
       if (i === null) return false;
-      touched();
-      slow = 0;
       held = i;
-      bench.grab(i);
+      grab(i);
       flick = 0;
       last = performance.now();
       sound.click({ freq: 520, gain: 0.16 });
@@ -498,7 +537,6 @@ const brass = [
       if (held === null) return;
       // 停住再放就是輕輕放，不算甩
       bench.drop(held, performance.now() - last > 60 ? 0 : flick);
-      if (bench.act === 'bet') pick = null;
       held = null;
     },
   });
@@ -521,7 +559,7 @@ const brass = [
       touched();
       if (!step) return bench.running ? bench.clamp() : bench.release();
       if (bench.running) bench.clamp();
-      bench.grab(i);
+      grab(i);
       pull(i, bench.sim.x[i] + step / 12);
     });
   });

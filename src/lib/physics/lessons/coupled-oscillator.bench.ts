@@ -2,17 +2,21 @@
  * 雙筆記錄器的規矩：誰抓著球、紙走多遠、紅線什麼時候到、算不算數。不碰畫面，時間都從 update(dt) 進來。
  * 位置的單位是「一格軌道」：1 就是拉到底（12 公分）。
  */
-import { Coupled, handover, pendulums, type Pair } from './coupled-oscillator';
+import { Coupled, handover, omegas, pendulums, type Pair } from './coupled-oscillator';
 
 /** 押、找、轉 */
 export type Act = 'bet' | 'find' | 'turn';
 export type Mode = 'together' | 'apart';
+/** 這一次為什麼沒有紅線可以等：彈簧沒綁、兩顆都拉了、拉得太近 */
+export type NoLine = 'untied' | 'both' | 'near';
 /** 找到了：指針從頭到尾偏不到這麼多（0～1）。差一格半格的手抖要放過 */
 export const STILL = 0.12;
 /** 傳出去這麼多就不用等了，直接算被偷 */
 export const STOLEN = 0.3;
 /** 力氣拉得太小看不出來 */
 export const ENOUGH = 0.35;
+/** 另一顆偏不到這麼多，就算只拉了一顆 */
+const ONE = 0.04;
 /** 轉到這麼近就算對準 45 度（弧度） */
 export const AIMED = Math.PI / 180;
 
@@ -36,6 +40,8 @@ export interface BenchEvents {
   /** 撐到最後但還是傳了一點，或半路就被偷走。moved 是傳了幾成 */
   lost?(moved: number, early: boolean): void;
   tooSmall?(): void;
+  /** 放了手，但這一次沒有紅線會下來。不說一聲，人就會一直等 */
+  noLine?(why: NoLine): void;
   /** 轉對角度，而且停在那裡 */
   aimed?(): void;
 }
@@ -43,6 +49,10 @@ export interface BenchEvents {
 /** 記錄紙留幾秒，夠長的紙還沒走出畫面就好 */
 const KEEP = 40;
 const RESET = 0.35;
+/** 彈簧停下來不轉了，過這麼久才照原來的拉法重放 */
+const SETTLE = 0.45;
+/** 一個印章在紙上佔幾秒，再近就會疊在一起 */
+const STAMP = 2.6;
 
 export class Bench {
   sim = new Coupled(pendulums(1.2));
@@ -66,6 +76,10 @@ export class Bench {
   private back = 1;
   /** 一回到夾子上就放手 */
   private armed = false;
+  /** 換了彈簧，還有幾秒重放；0 是沒有要重放 */
+  private wait = 0;
+  /** 這次只是晃著看，不算數，中途換彈簧也不必重來 */
+  private free = false;
   private times = 0;
   private start: Pair = [0, 0];
   private steady = 0;
@@ -82,8 +96,15 @@ export class Bench {
   }
   set kc(kc: number) {
     this.sim.p = pendulums(kc);
-    // 還沒放手就換彈簧，紅線跟著搬；已經在走的就照原來的算完
+    if (this.act !== 'turn' && this.running && !this.free) {
+      // 紅線是照放手那一刻的彈簧印的，中途換彈簧它就不準了：收回來，用新的彈簧重放
+      this.clamp();
+      this.wait = SETTLE;
+      return;
+    }
+    if (this.wait) this.wait = SETTLE;
     if (!this.running) this.aim();
+    if (this.act === 'turn' && !kc) this.on.noLine?.('untied');
   }
   get handover() {
     return handover(this.sim.p);
@@ -98,6 +119,8 @@ export class Bench {
   /** 兩顆都收回夾子上。andGo：一就位就放手 */
   clamp(from: Pair = this.from, andGo = false) {
     this.armed = andGo;
+    this.wait = 0;
+    this.free = false;
     this.from = [...from];
     this.start = [...this.sim.x];
     this.sim.held = [true, true];
@@ -113,64 +136,78 @@ export class Bench {
     this.left = null;
     const time = this.handover;
     const [a, b] = this.from.map(Math.abs).sort((x, y) => x - y);
-    const wants = this.act === 'bet' ? a < 0.04 && b >= ENOUGH : this.act === 'find';
-    if (!wants || !Number.isFinite(time)) return;
+    const wants = this.act === 'bet' ? a < ONE && b >= ENOUGH : this.act === 'find';
+    if (this.free || !wants || !Number.isFinite(time)) return;
     this.left = time;
     this.marks.push({ s: this.s + time, kind: 'line', text: this.act === 'find' ? '撐到這條線' : '到這條線，誰在晃？' });
   }
 
   release() {
     if (this.running) return;
-    this.finishBack();
+    // 還在收回去的路上，一就位就放
+    if (this.back < 1) {
+      this.armed = true;
+      return;
+    }
     if (this.act === 'find' && Math.max(...this.from.map(Math.abs)) < ENOUGH) return this.on.tooSmall?.();
     this.sim.held = [false, false];
     this.run();
     this.on.release?.();
+    if (this.free || this.left !== null) return;
+    if (!this.kc) this.on.noLine?.('untied');
+    else if (this.act === 'bet') this.on.noLine?.(Math.min(...this.from.map(Math.abs)) < ONE ? 'near' : 'both');
   }
 
   private run() {
     this.running = true;
     this.armed = false;
+    this.wait = 0;
     this.times = 0;
     this.done = false;
     this.low = this.high = this.sim.share;
   }
 
-  /** 手指抓住一顆。找的時候兩顆都停下來等你擺，其他時候另一顆繼續晃 */
+  /** 手指抓住一顆：它就停在手指底下。找的時候另一顆自己收回去等你擺，其他時候另一顆繼續晃 */
   grab(i: 0 | 1) {
     if (this.act === 'find' && this.running) this.clamp();
-    this.finishBack();
+    if (this.running) {
+      // 手伸進來就不是原來那一次了，紅線不能再算數
+      this.free = true;
+      this.left = null;
+      this.marks = this.marks.filter((m) => m.s <= this.s);
+    } else {
+      this.armed = this.free = false;
+      this.wait = 0;
+      this.hold(i, this.sim.x[i]);
+      this.aim();
+    }
     this.sim.held[i] = true;
     this.sim.v[i] = 0;
-    if (this.running) this.left = null;
   }
 
   drag(i: 0 | 1, x: number) {
-    this.sim.x[i] = Math.max(-1, Math.min(1, x));
-    if (!this.running) {
-      this.from[i] = this.sim.x[i];
-      if (this.act !== 'find') this.aim();
-    }
+    this.hold(i, Math.max(-1, Math.min(1, x)));
+    if (!this.running && this.act !== 'find') this.aim();
     // 在同一個位置上橫著拖：紙沒動，筆還是會畫出一條橫線
     this.write();
+  }
+
+  /** 還沒放手的時候，手指擺在哪就從哪裡開始；另一顆可能還在收回去的路上，兩個互不影響 */
+  private hold(i: 0 | 1, x: number) {
+    this.sim.x[i] = x;
+    if (!this.running) this.from[i] = this.start[i] = x;
   }
 
   /** 手指離開。speed 是甩出去的速度（軌道格／秒） */
   drop(i: 0 | 1, speed = 0) {
     if (this.act === 'find') return;
-    this.sim.v[i] = Math.max(-5, Math.min(5, speed));
+    // 甩得再用力，也不會超出軌道
+    const most = omegas(this.sim.p)[0] * Math.sqrt(1 - Math.min(1, this.sim.x[i] ** 2));
+    this.sim.v[i] = Math.max(-most, Math.min(most, speed));
     if (this.running) {
       this.sim.held[i] = false;
       this.low = this.high = this.sim.share;
-      this.marks = this.marks.filter((m) => m.s <= this.s);
     } else this.release();
-  }
-
-  private finishBack() {
-    if (this.back >= 1) return;
-    this.back = 1;
-    this.sim.x = [...this.from];
-    this.write();
   }
 
   private write() {
@@ -178,9 +215,10 @@ export class Bench {
     if (this.ink.length > 2 && this.ink[0].s < this.s - KEEP) this.ink.splice(0, 60);
   }
 
+  /** 紙還沒走遠，再蓋就會蓋在上一個印章上：舊的讓給新的 */
   stamp(text: string, good: boolean) {
+    this.marks = this.marks.filter((m) => m.s > this.s - KEEP && !(m.kind === 'stamp' && m.s > this.s - STAMP));
     this.marks.push({ s: this.s, kind: 'stamp', text, good });
-    this.marks = this.marks.filter((m) => m.s > this.s - KEEP);
   }
 
   update(dt: number) {
@@ -192,7 +230,10 @@ export class Bench {
       if (this.back === 1 && this.armed) this.release();
       return;
     }
-    if (!this.running) return;
+    if (!this.running) {
+      if (this.wait > 0 && (this.wait -= dt) <= 0) this.release();
+      return;
+    }
     this.sim.step(dt);
     this.s += dt;
     this.write();
@@ -201,8 +242,10 @@ export class Bench {
 
     if (this.act === 'turn') {
       const off = Math.abs(this.angle - Math.PI / 4);
-      this.steady = off <= AIMED + 1e-9 ? this.steady + dt : 0;
-      if (this.steady > 0.5 && !this.done) {
+      // 沒綁彈簧時兩種一樣快，轉幾度都不胖不瘦，對準了也不算本事
+      this.steady = off <= AIMED + 1e-9 && this.kc ? this.steady + dt : 0;
+      const clear = !this.marks.some((m) => m.kind === 'stamp' && m.s > this.s - STAMP);
+      if (this.steady > 0.5 && clear && !this.done) {
         this.done = true;
         this.on.aimed?.();
       }
@@ -250,7 +293,7 @@ export class Bench {
   /** 牆上那兩塊銅牌：直接照那種推法放一次 */
   replay(mode: Mode) {
     this.clamp(mode === 'together' ? [0.8, 0.8] : [-0.8, 0.8], true);
-    this.marks = this.marks.filter((m) => m.s <= this.s);
-    this.left = null;
+    this.free = true;
+    this.aim();
   }
 }

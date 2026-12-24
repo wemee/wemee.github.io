@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
-import { agree, allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, SHEET_LIMIT, toS, type Angles, type Player } from './bell';
+import { agree, allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, SHEET_LIMIT, toS, type Angles, type Player, type Say, type Sheet } from './bell';
+import { BELL_AT, blankWords, photonWords } from './bell.words';
 
 const exam = (player: Player, each = 100, seed = 7) => new Exam(player, createRng(seed), each).finish();
 
@@ -20,15 +21,32 @@ describe('小抄', () => {
     }
   });
 
-  it('沒寫的格子用猜的，不會比寫滿更好；全空白就是五成', () => {
-    expect(exam({ kind: 'sheet', sheet: { a: [null, null], b: [null, null] } }, 5000).rate).toBeCloseTo(0.5, 1);
-    const half = exam({ kind: 'sheet', sheet: { a: [0, 0], b: [0, null] } }, 5000).rate;
-    expect(half).toBeGreaterThan(0.6);
-    expect(half).toBeLessThan(SHEET_LIMIT);
+  it('留空白也一樣：不管空哪幾格、手氣多好，沒有一場超過 75', () => {
+    const rng = createRng(3);
+    const cell = [0, 1, null] as (Say | null)[];
+    const all: Sheet[] = cell.flatMap((p) => cell.flatMap((q) => cell.flatMap((r) => cell.map((s): Sheet => ({ a: [p, q], b: [r, s] })))));
+    expect(all).toHaveLength(81);
+    let top = 0;
+    for (const sheet of all) for (let n = 0; n < 60; n++) top = Math.max(top, new Exam({ kind: 'sheet', sheet }, rng, n % 2 ? 100 : 10).finish().rate);
+    expect(top).toBe(SHEET_LIMIT);
+  });
+
+  it('空的那格是真的在丟銅板：全空白五成上下，單看一邊也是一半圈一半叉', () => {
+    const e = exam({ kind: 'sheet', sheet: { a: [null, null], b: [null, null] } }, 20_000);
+    expect(e.rate).toBeCloseTo(0.5, 1.7);
+    for (const n of e.circles) expect(n / e.total).toBeCloseTo(0.5, 1.7);
+    // 只空一格：抽到哪一張都是一題整題全錯，所以剛好 75
+    const one = exam({ kind: 'sheet', sheet: { a: [0, 0], b: [0, null] } });
+    expect(one.rate).toBe(SHEET_LIMIT);
+    expect(one.rates[0]).toBe(1);
+    expect(one.rates[1]).toBeGreaterThan(0.3);
+    expect(one.rates[1]).toBeLessThan(0.7);
   });
 
   it('每一對光子都帶著講好的方向出發，還是一種小抄：最多 75', () => {
-    expect(exam({ kind: 'hidden', angles: BEST }, 50_000).rate).toBeLessThan(SHEET_LIMIT + 0.005);
+    const e = exam({ kind: 'hidden', angles: BEST }, 20_000);
+    expect(e.rate).toBeLessThanOrEqual(SHEET_LIMIT);
+    expect(e.rate).toBeGreaterThan(0.74);
   });
 });
 
@@ -75,5 +93,33 @@ describe('光子', () => {
     let rang = 0;
     for (let i = 0; i < 400; i++) rang += +(new Exam({ kind: 'photon', angles: BEST }, rng).finish().rate > 0.8);
     expect(rang / 400).toBeGreaterThan(0.995);
+  });
+});
+
+describe('考完講的話', () => {
+  const some = [0.8, 0.8, 0.8, 0.8];
+
+  it('空白的小抄會講明是丟銅板填的', () => {
+    expect(blankWords(0.75, 1)).toContain('丟銅板');
+    expect(blankWords(0.52, 4)).toContain('4 格');
+  });
+
+  it('評語看算出來該有多少，不看這一場的手氣', () => {
+    // 轉得不好，手氣好到 76：不能說它贏了小抄
+    expect(photonWords(0.76, some, 0.75, false)).toContain('沒贏過最好的小抄');
+    // 轉得夠好，手氣差到 74：不能說它跟小抄一樣
+    expect(photonWords(0.74, some, 0.78, false)).toContain('贏過最好的小抄');
+    expect(photonWords(0.81, some, 0.78, false)).toContain('這一下是手氣');
+    expect(photonWords(0.79, some, 0.84, false)).toContain('手氣差了點');
+    expect(photonWords(0.86, some, QUANTUM_LIMIT, false)).toContain('天花板');
+  });
+
+  it('鈴第一次響：有一題全對的時候，不會說四題都有對有錯', () => {
+    expect(photonWords(0.85, some, QUANTUM_LIMIT, true)).toContain('四題都有對有錯');
+    const odd: Angles = { a: [0, 30], b: [0, -30] };
+    const e = exam({ kind: 'photon', angles: odd }, 100, 2);
+    expect(mean(chances(odd))).toBeGreaterThan(BELL_AT);
+    expect(e.rates[0]).toBe(1);
+    expect(photonWords(BELL_AT, e.rates, mean(chances(odd)), true)).not.toContain('四題都有對有錯');
   });
 });
