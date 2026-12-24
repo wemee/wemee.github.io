@@ -37,7 +37,9 @@
    - 畫面直接用那件作品的繪圖程式，不要另外畫一套，不然作品一改版這裡就走樣。
    - `paper()` 的迴圈離開畫面會自己停。WebGL 要自己開 canvas，`destroy` 時把 context 還掉（`nbody.ts` 的 `lose`）。
    - 沒人碰也要會自己動，碰了要馬上有反應：**自己在演的時候也一樣**，演到一半被點就換手或重來，不可以把那一下丟掉。
-     有輪流、有等待的規則寫成沒有畫面的類別放 `src/lib/home/`，用測試在隨機時間點各點一次（`duel.ts`、`stir.ts`）。
+     有輪流、有等待的規則寫成沒有畫面的類別放 `src/lib/home/`，用測試在隨機時間點各點一次（`duel.ts`、`stir.ts`、`turncoat.ts`、`nap.ts`、`holler.ts`）。
+   - 畫面上講的事要和那件作品一樣：黑板那間補哪一筆會改口、地圖上誰聽不到，測試都拿真的模型和地形對過。那邊改了，這裡的測試會叫。
+   - 一格要畫幾百筆的東西（貓毛、地圖）先烤成一張圖，變了才重畫；第一次要算很久的拆開做（`rf.ts`）。
    - 出聲前先問 `audible()`（`src/lib/home/hush.ts`）：首頁沒按過喇叭的人聽不到任何聲音。
    - 直的滑動留給捲頁，不要在房間裡擋掉。
    - 不要 import 那件作品的整頁程式：會把整包引擎一起帶進首頁。
@@ -63,6 +65,8 @@
 - `home-round-1`：Huninn，開場、牆後的門牌和樓下那行大字，頁面會先載。
 - `home-round-2`：Huninn，其餘的字（門牌、全部作品、每一篇文章的標題）。
 - `home-black`／`hand`／`brush`／`serif`／`fat`：思源黑體 900、芫荽、Yuji Boku、思源宋體 900、Dela Gothic One，各只有門牌標題和房間裡會畫到的那幾個字。
+- `home-map`：朱古力黑體，地圖那間的地名（`src/lib/rf/map/places.ts`）。
+- 作品的繪圖程式會用自己的字體名畫字，所以 `home-hand` 另外掛名 `Iansui`、`home-map` 掛名 `Chocolate Classical Sans`。鏡框上的 0、1、×、千、萬也要在 `home-hand` 裡。
 
 房間裡新畫的字從哪裡抓，寫在 `scripts/fonts/table.ts`；兩份圓體的 `unicode-range` 會一起改好。
-五套都是 SIL OFL 1.1，授權文字在 `public/works/home/OFL.txt`。
+都是 SIL OFL 1.1，授權文字在 `public/works/home/OFL.txt`。

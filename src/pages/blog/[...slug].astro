@@ -9,7 +9,7 @@ import Margin from '@/components/read/Margin.astro';
 import Shelf from '@/components/read/Shelf.astro';
 import ReadLayout from '@/layouts/ReadLayout.astro';
 import { minutes, pages, titleOf } from '@/lib/blog/book';
-import { holdPlace, typeset, type Size } from '@/lib/blog/html';
+import { firstImage, holdPlace, typeset, type Size } from '@/lib/blog/html';
 import { breakable, phraseHtml, widthOf } from '@/lib/blog/title';
 import { cn, volumeOf } from '@/lib/blog/volumes';
 import { formatDate } from '@/lib/utils';
@@ -50,7 +50,7 @@ const ordered = volume ? volume.slugs.map((slug) => volumePosts.find((p) => p.id
 const no = volume?.numbered ? volume.slugs.indexOf(post.id) + 1 : 0;
 
 /* 封面縮成書名頁的一張小版畫：public/images/blog/print/ 是同一張圖轉成單色的 480px 版 */
-const cover = post.data.image;
+const cover = post.data.image === firstImage(source) ? undefined : post.data.image;
 const print = `/images/blog/print/${post.id}.webp`;
 const plate = cover && existsSync(inPublic(print)) ? { src: print, ...(await imageMetadata(await readFile(inPublic(print)), print)) } : undefined;
 

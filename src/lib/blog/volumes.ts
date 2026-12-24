@@ -19,11 +19,15 @@ export const volumes: Volume[] = [
   },
   {
     id: 'agent', title: '跟 AI Agent 一起寫程式', color: '#f0b400', numbered: false,
-    slugs: ['collaborating-with-ai-3-guiding', 'collaborating-with-ai-5-trust', 'collaborating-with-ai-7-casestudy'],
+    slugs: ['collaborating-with-ai-3-guiding', 'collaborating-with-ai-5-trust', 'collaborating-with-ai-7-casestudy', 'nineteen-identical-notes'],
   },
   {
     id: 'teach', title: '教電腦自己來', color: '#9dba6d', numbered: false,
-    slugs: ['breakout-ai', 'stairs-rl-success', 'snake-rl-evolution-zen', 'mnist-browser-ml'],
+    slugs: ['breakout-ai', 'stairs-rl-success', 'snake-rl-evolution-zen', 'tetris-ai-learns-to-wait', 'mnist-browser-ml'],
+  },
+  {
+    id: 'textbook', title: '翻教材翻出來的', color: '#2f6b58', numbered: false,
+    slugs: ['drop-duplicates-116-people', 'tiny-gpt-memorized-tang-poems', 'the-clock-says-42'],
   },
   {
     id: 'medium', title: '做中型遊戲學到的事', color: '#a83a26', numbered: false,
@@ -38,12 +42,16 @@ export const volumes: Volume[] = [
     slugs: ['lora-meshtastic-intro', 'meshtastic-broadcast-storm'],
   },
   {
+    id: 'oracle', title: '神諭', color: '#35506e', numbered: false,
+    slugs: ['oracle-face-rig', 'fair-moon-blocks'],
+  },
+  {
     id: 'typing', title: '打字、貼上、存檔', color: '#d9c27e', numbered: false,
     slugs: ['notepad-contenteditable-clipboard', 'notepad-indexeddb-races', 'todo-localstorage'],
   },
   {
     id: 'silent', title: '沒有紅字的錯', color: '#b9bfc6', numbered: false,
-    slugs: ['astro-migration', 'qrcode-tabs-paste', 'image-lab-heic-tiff', 'id-photo-cm-dpi'],
+    slugs: ['astro-migration', 'qrcode-tabs-paste', 'image-lab-heic-tiff', 'id-photo-cm-dpi', 'taiwan-id-check-digit-holes'],
   },
   {
     id: 'delegate', title: '交給代理人', color: '#a593c8', numbered: false,

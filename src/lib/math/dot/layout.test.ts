@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../paper/pen';
 import { Plot } from '../paper/plot';
-import { BLOB, OPENING, POP, SHORT, boxOf, castOf, handleAt, intoBox, intoDisc, isSmall, longest, platesOf, roomy, slotOf, sumBox, tagsOf, tastePad, tasteView, titleBox, type Box, type TasteState } from './layout';
+import { BLOB, OPENING, POP, SHORT, axisWords, boxOf, castOf, handleAt, intoBox, intoDisc, isSmall, longest, platesOf, roomy, slotOf, sumBox, tagsOf, tastePad, tasteView, titleBox, type Box, type TasteState } from './layout';
 import { ARM, FIXED } from './same';
 import { samePad, sameView } from './sameDraw';
 import { createSeats } from './seats';
@@ -73,7 +73,7 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
     }
   });
 
-  it('轉一圈：把手抓得到、不在按鈕底下，名次和名字不和算式、標題、按鈕、黃點疊在一起', () => {
+  it('轉一圈：把手抓得到、不在按鈕底下，名次和名字不和算式、標題、按鈕、黃點、軸上的字疊在一起', () => {
     none((bad) => {
       const words = [tool, sumBox(p, left), titleBox(p, left)];
       for (const [s, spot] of turning(p, buttons, left, [SHORT, 9])) {
@@ -86,6 +86,10 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
         if (intoDisc(sumBox(p, left), at, BLOB) >= BLOB) bad(`把手蓋住算式 ${spot}`);
 
         const { rank, name } = s.tags![s.focus];
+        const axes = axisWords(p).map(boxOf);
+        s.tags!.forEach(({ name }, i) => {
+          if (name && axes.some((b) => intoBox(boxOf(name), b) >= 3)) bad(`${FOODS[i].name} 疊到軸上的字 ${spot}`);
+        });
         if (rank!.text !== '1') bad(`不是第一名 ${spot}`);
         for (const label of [rank!, name!]) {
           const b = boxOf(label);

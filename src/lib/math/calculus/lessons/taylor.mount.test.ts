@@ -109,6 +109,16 @@ describe.each([['桌機', { w: 1280, h: 748, margin: 371 }], ['手機', { w: 390
     expect(frame.texts.filter((t) => t.includes('R'))).toEqual([]);
   });
 
+  it.each([['hill', -0.76, 13], ['hill', 0.3, 13], ['flat', 0.8, 9], ['flat', -0.4, 9]] as const)('%s 掛在 %f，兩邊再擠，R 的數字也寫得出來', async (id, a, n) => {
+    work().climb(id);
+    work().setN(1);
+    await run(0.04);
+    work().setN(n);
+    work().moveTo(a);
+    work().turn(0);
+    expect((await clickR()).texts).toContain(`R＝${id === 'hill' ? Math.hypot(a, 1).toFixed(2) : Math.abs(a)}`);
+  });
+
   it('示範還在演、樹枝正在換、紙轉到一半，點下去也有', async () => {
     expect((await clickR()).texts).toEqual(['沒有柱子，R 無限大']);
     work().climb('hill');

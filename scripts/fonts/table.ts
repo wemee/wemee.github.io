@@ -13,6 +13,7 @@ import { SHOUT_TEXT } from '@/lib/digits/words';
 import { SWITCHES } from '@/lib/games/phaser/games/demo/switches';
 import { THEMES } from '@/lib/games/pachinko/draw/theme';
 import { TRIOS } from '@/lib/home/trios';
+import { PLACES } from '@/lib/rf/map/places';
 import { RESULTS } from '@/lib/oracle/mind';
 import { BRAND_IDS, CARD_BRANDS } from '@/lib/testdata/creditCard';
 import { NAMES, NASTY_NAMES } from '@/lib/testdata/people';
@@ -38,6 +39,7 @@ export const SOURCES = {
   rocknroll: google('rocknrollone/v17/kmK7ZqspGAfCeUiW6FFlmEC9guU', '59fa658021ac3a7e02b050c9c58dc0507add25a31e4e5699f40eb72d22925bce'),
   lubrifont: google('wdxllubrifonttc/v7/nKKN-H4mPq1yJurnWXfJE8svQHonWc_-', '08ac77cef26e2b7e15c691c8512359277bccaea20001f72b01d339412e780d4b'),
   wenkaiBold: google('lxgwwenkaitc/v11/w8gAH20td8wNsI3f40DmtXZb4_M2Avkp', '92a4378a954f8f0dcda665415a2be35026ca51e613ea012ee11bed439dbb2038'),
+  chocolate: google('chocolateclassicalsans/v17/nuFqD-PLTZX4XIgT-P2ToCDudWHHflqUpTpfjWdDPA', 'a11038037ce77c8b238fdac17dfc85da43fa594ee4e81904f09968a4d39a4c64'),
   notoBlack: google('notosanstc/v40/-nFuOG829Oofr2wohFbTp9ifNAn722rq0MXz7wm1_Co', 'be5212f485e78febd893acdd720573a086f9f2d53c8ecdf1b7664322d1e93e6e'),
   serifBlack: google('notoseriftc/v37/XLYzIZb5bJNDGYxLBibeHZ0BnHwmuanx8cUaGX_zN-pD', '5185750b53ce65f815389d38b3d2b6b575ac33b6925b75026f38e56ba16864f6'),
   serif: github('8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5', 'notoseriftc/NotoSerifTC%5Bwght%5D.ttf', '0077e18f57c6908f4a000969880940bdb0dad057c0e8d98b49dc364c3d1b09c6'),
@@ -146,9 +148,14 @@ export const FONTS: Font[] = [
   },
   {
     out: 'public/works/home/home-black.woff2', from: 'notoBlack', licence: 'public/works/home/OFL.txt',
-    text: () => DIGITS + doorplates('black', 'Home Black'),
+    text: () => `${DIGITS}%${doorplates('black', 'Home Black')}${han(code('src/lib/home/turncoat.ts'))}`,
   },
-  { out: 'public/works/home/home-hand.woff2', from: 'iansui', licence: 'public/works/home/OFL.txt', text: () => doorplates('hand', 'Home Hand') },
+  {
+    // 貓的鏡框上刻的倍數也用它
+    out: 'public/works/home/home-hand.woff2', from: 'iansui', licence: 'public/works/home/OFL.txt',
+    text: () => doorplates('hand', 'Home Hand') + pick('src/lib/math/calculus/lessons/slope-tangent.draw.ts', /const LABELS = \['(.*)'\];/g).replace(/[', ]/g, ''),
+  },
+  { out: 'public/works/home/home-map.woff2', from: 'chocolate', licence: 'public/works/home/OFL.txt', text: () => Object.values(PLACES).map((p) => p.name).join('') },
   { out: 'public/works/home/home-brush.woff2', from: 'yujiBoku', licence: 'public/works/home/OFL.txt', text: () => doorplates('brush', 'Home Brush') },
   { out: 'public/works/home/home-serif.woff2', from: 'serifBlack', licence: 'public/works/home/OFL.txt', text: () => DIGITS + doorplates('serif', 'Home Serif') },
   { out: 'public/works/home/home-fat.woff2', from: 'dela', licence: 'public/works/home/OFL.txt', text: () => doorplates('fat', 'Home Fat') },
