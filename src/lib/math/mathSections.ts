@@ -184,7 +184,7 @@ const RF: MathSection = {
   ],
   supplements: {
     'link-budget': [
-      { label: '📻 LoRa 與 Meshtastic 入門', description: '這頁算出來的距離，那篇在講它能拿來做什麼', href: '/blog/lora-meshtastic-intro/' },
+      { label: '📻 稜線上沒訊號，怎麼把一句「我沒事」送下山', description: '這頁算出來的距離，那篇在講它能拿來做什麼', href: '/blog/lora-meshtastic-intro/' },
     ],
     antenna: [
       { label: '🎨 傅立葉畫畫', description: '陣列因子就是激發分布的傅立葉變換', href: '/math/fourier/' },
@@ -202,7 +202,7 @@ const RF: MathSection = {
     ],
     mesh: [
       { label: '🌪️ 當年我們拼命避免廣播風暴，Meshtastic 卻選擇擁抱它', description: '這個模擬器就是那篇文章的可操作版本', href: '/blog/meshtastic-broadcast-storm/' },
-      { label: '📻 LoRa 與 Meshtastic 入門', description: '沒碰過 Meshtastic 的話先看這篇', href: '/blog/lora-meshtastic-intro/' },
+      { label: '📻 稜線上沒訊號，怎麼把一句「我沒事」送下山', description: '沒碰過 Meshtastic 的話先看這篇', href: '/blog/lora-meshtastic-intro/' },
     ],
   },
 };
