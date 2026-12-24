@@ -1,5 +1,7 @@
 import { PAPER, PENS, type Pt } from '../paper/pen';
-import { num, type Plot } from '../paper/plot';
+import { num } from '../paper/plot';
+import { Train } from '../calculus/lessons/chain-rule';
+import { hubs, turns } from '../calculus/lessons/chain-rule.draw';
 import type { Figure } from './types';
 import { drawDuck, WATER } from '../calculus/lessons/ftc.draw';
 import { even, LENGTH, strips, whale } from '../calculus/lessons/riemann';
@@ -35,37 +37,27 @@ const slope: Figure = {
   },
 };
 
-/** 咬在一起的齒輪：第一個轉 1 圈，最後一個轉 4 圈 */
-function gear(p: Plot, c: Pt, teeth: number, turn: number, color: 'ink' | 'red' | 'pencil', seed: number): void {
-  const r = teeth * 0.062;
-  const pts: Pt[] = [];
-  for (let i = 0; i < teeth; i++) {
-    for (const [q, d] of [[-0.3, -0.09], [-0.16, 0.09], [0.16, 0.09], [0.3, -0.09]]) {
-      const t = turn + ((i + q) / teeth) * 2 * Math.PI;
-      pts.push([c[0] + Math.cos(t) * (r + d), c[1] + Math.sin(t) * (r + d)]);
-    }
-  }
-  p.curve([...pts, pts[0]], { pen: color, width: 2.4, wobble: 0.4, seed });
-  p.circle(c, 0.1, { pen: color, width: 2, seed });
-  p.line([c[0] + Math.cos(turn) * 0.16, c[1] + Math.sin(turn) * 0.16], [c[0] + Math.cos(turn) * (r - 0.16), c[1] + Math.sin(turn) * (r - 0.16)], { pen: color, width: 4, seed });
-}
+let train: Train | undefined;
+/** 歪的齒輪照樣咬得住：第一顆轉 1 圈，最後一顆剛好轉 6 圈 */
 const chain: Figure = {
-  view: { x: [-1.7, 3.85], y: [-1.7, 1.7] },
-  seconds: 9,
+  view: { x: [-2.05, 4.75], y: [-2.25, 2.25] },
+  seconds: 11,
   draw(p, k) {
-    const t = k * 2 * Math.PI;
-    const [a, b, c] = [24, 12, 6];
-    const u = 0.062;
-    const ab = (a + b) * u;
-    const bc = (b + c) * u;
-    gear(p, [0, 0], a, -t, 'ink', 11);
-    // 半個齒的相位差，齒才會咬進齒縫
-    gear(p, [ab, 0], b, t * (a / b) + Math.PI * (1 + 1 / b), 'pencil', 12);
-    gear(p, [ab + bc, 0], c, -t * (a / c) + Math.PI, 'red', 13);
-    const size = p.w < 220 ? 15 : 23;
-    p.text('×2', [ab / 2 + 0.75, 1.15], { pen: 'pencil', size, align: 'center' });
-    p.text('×2', [ab + bc / 2 + 0.2, 1.15], { pen: 'pencil', size, align: 'center' });
-    p.text('×4', [ab + bc, -0.95], { pen: 'red', size: size * 1.2, align: 'center' });
+    train ??= new Train(0.17, Math.PI, 0.32, [36, 18, 6]);
+    const m = train.at(train.yOfX(k * 2 * Math.PI));
+    const at = hubs(train);
+    const by = turns(m);
+    const pens = ['ink', 'pencil', 'red'] as const;
+    for (const [i, outline] of train.outline.entries()) {
+      const [cx, cy] = [at[i][0] - at[0][0], at[i][1]];
+      const [c, s] = [Math.cos(by[i]), Math.sin(by[i])];
+      const spot = (r: number): Pt => [cx - s * r, cy + c * r];
+      p.curve(outline.map(([x, y]): Pt => [cx + x * c - y * s, cy + x * s + y * c]), { pen: pens[i], width: 2.4, wobble: 0.3, seed: 11 + i });
+      p.circle([cx, cy], 0.14, { pen: pens[i], width: 2, seed: 14 + i });
+      p.line(spot(0.2), spot([1.45, 0.62, 0.8][i]), { pen: pens[i], width: 4, seed: 17 + i });
+    }
+    const size = p.w < 220 ? 18 : 30;
+    p.text(`×${(m.fy * m.gz).toFixed(1)}`, [4.7, -1.7], { pen: 'red', size, align: 'right' });
   },
 };
 
