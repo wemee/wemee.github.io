@@ -103,7 +103,7 @@ export function* suggest(net: Net, board: Ctx, scratch: Ctx, small: Ctx, to: num
     for (const stroke of [[...at(0), ...at(0.65)], [...at(0.35), ...at(1)]]) {
       const hint = attempt(stroke);
       yield;
-      if (!hint.flips || hint.to !== best!.to || hint.sure < 0.75) continue;
+      if (!hint.flips || hint.to !== best!.to || hint.sure < 0.85) continue;
       best = hint;
       again = true;
       break;

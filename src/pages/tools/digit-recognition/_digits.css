@@ -1,4 +1,14 @@
 /* 白牆、一面黑板。大小全部從 --s（寫字那格的邊長）長出來 */
+
+/* 數字喊話用的粗黑體：Noto Sans TC 900，只留 SHOUT_TEXT 那幾十個字（SIL OFL）。
+   一定要用自己的名字，全站內文的字型堆疊裡就有 Noto Sans TC，同名的話內文會夾雜粗體字。 */
+@font-face {
+  font-family: 'Digit Shout';
+  src: url('./_shout.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+
 .dr {
   --slate: #24362f;
   --chalk: #f6f4ea;
@@ -106,7 +116,7 @@
 
 .actors { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .say, .beg {
-  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-family: 'Noto Sans TC', var(--shell-sans); font-weight: 900; line-height: 1.15; color: var(--brand-ink);
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-family: 'Digit Shout', var(--shell-sans); font-weight: 900; line-height: 1.15; color: var(--brand-ink);
   paint-order: stroke; -webkit-text-stroke: 9px #fff; will-change: transform;
 }
 .say { font-size: clamp(30px, calc(var(--s) * .105), 60px); }

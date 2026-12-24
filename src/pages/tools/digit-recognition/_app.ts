@@ -644,13 +644,13 @@ function paintActors() {
   for (const m of crew) {
     if (m.reach < 0.02 || !(beg?.to === m.digit)) continue;
     const [ax, ay, bx, by] = beg!.stroke;
-    // 指頭沿著要補的那一筆來回比
+    // 指頭沿著要補的那一筆來回比，停在它的上緣，不要把它蓋住
     const t = calm ? 1 : 0.5 - 0.5 * Math.cos((time - beg!.at) * 3.4);
     const goal = unit(ax + (bx - ax) * t, ay + (by - ay) * t);
     const h = heightOf(stand, m);
     const from = { x: centerOf(stand, m.digit) + (m.digit < 5 ? 1 : -1) * stand.slot * 0.1, y: stand.floor - h * 0.42 };
     const e = m.reach;
-    drawArm(ctx, from.x, from.y, from.x + (goal.x - from.x) * e, from.y + (goal.y - from.y) * e, clamp(slate.w * 0.062, 19, 32));
+    drawArm(ctx, from.x, from.y, from.x + (goal.x - from.x) * e, from.y + (goal.y - (STROKE_WIDTH / BOARD) * slate.w * 0.4 - from.y) * e, clamp(slate.w * 0.062, 19, 32));
   }
 
   dust.each((p, t) => {
@@ -836,7 +836,7 @@ for (const button of root.querySelectorAll<HTMLButtonElement>('[data-slot]'))
     if (innerWidth < 900) root.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
   });
 $('.poster').addEventListener('click', async () => {
-  await Promise.allSettled([document.fonts.load('700 40px "LXGW WenKai TC"', say.CHALK_TEXT), document.fonts.load('900 40px "Noto Sans TC"', say.SHOUT_TEXT)]);
+  await Promise.allSettled([document.fonts.load('700 40px "LXGW WenKai TC"', say.CHALK_TEXT), document.fonts.load('900 40px "Digit Shout"', say.SHOUT_TEXT)]);
   const canvas = make(1080, 1350);
   drawPoster(canvas.getContext('2d')!, book, getComputedStyle(root).getPropertyValue('--hand'), make, grains);
   await shareCanvas(canvas, { name: 'digits.png', text: `我騙過 AI ${count(book)} 個數字`, url: location.href });

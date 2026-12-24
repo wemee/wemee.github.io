@@ -4,7 +4,7 @@
  * 網路、前處理、提示、錯題本在 src/lib/digits/（純邏輯），畫面在 _crew／_board／_chalk，互動在 _app.ts。
  */
 import ToolLayout from '@/layouts/ToolLayout.astro';
-import { ask, CHALK_TEXT, LINES, SHOUT_TEXT } from '@/lib/digits/words';
+import { ask, CHALK_TEXT, LINES } from '@/lib/digits/words';
 import './_digits.css';
 
 const faq = [
@@ -32,7 +32,6 @@ const faq = [
 
 const [askFirst, askThen] = ask(4, false);
 const font = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap&text=${encodeURIComponent(CHALK_TEXT)}`;
-const loud = `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&display=swap&text=${encodeURIComponent(SHOUT_TEXT)}`;
 ---
 <ToolLayout
   workId="digit-recognition"
@@ -45,7 +44,6 @@ const loud = `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@900&dis
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href={font} />
-    <link rel="stylesheet" href={loud} />
     <link rel="preload" as="fetch" href="/models/mnist/group1-shard1of1.bin" crossorigin="anonymous" />
   </Fragment>
 

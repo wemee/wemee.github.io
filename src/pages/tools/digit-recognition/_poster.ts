@@ -34,9 +34,9 @@ export function drawPoster(ctx: CanvasRenderingContext2D, book: Book, hand: stri
   const mouth = centerOf(stand, loud.said) + (right ? 50 : -50);
   ctx.fillStyle = INK;
   ctx.textAlign = right ? 'left' : 'right';
-  ctx.font = `900 58px 'Noto Sans TC', sans-serif`;
+  ctx.font = `900 58px 'Digit Shout', sans-serif`;
   ctx.fillText(shout(Array.from({ length: 10 }, (_, n) => (n === loud.said ? loud.sure : n === worst ? 1e-6 : 0))), mouth, 108);
-  ctx.font = `900 28px 'Noto Sans TC', sans-serif`;
+  ctx.font = `900 28px 'Digit Shout', sans-serif`;
   ctx.fillText(truth(loud.sure, worst), mouth, 152);
 
   // 粉筆寫的東西先畫在另一張，再用顆粒咬過
