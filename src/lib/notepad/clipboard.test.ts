@@ -5,6 +5,8 @@ import {
     sanitizeFragmentToHtml,
     sanitizePastedHtml,
     findSoleImage,
+    pasteAs,
+    safeFragment,
 } from './clipboard';
 
 // Build a DocumentFragment from an HTML string. <template>.content is itself
@@ -268,4 +270,49 @@ describe('findSoleImage', () => {
         findSoleImage(f);
         expect(f.childNodes.length).toBeGreaterThan(0);
     });
+});
+
+describe('會跑的東西一律拿掉', () => {
+    const html = (h: string) => {
+        const div = document.createElement('div');
+        div.append(safeFragment(h));
+        return div.innerHTML;
+    };
+
+    it('事件屬性、script、iframe、javascript: 都不留', () => {
+        expect(html('<img src="x" onerror="alert(1)">')).toBe('<img src="x">');
+        expect(html('<script>alert(1)</script><iframe src="//a"></iframe>好')).toBe('好');
+        expect(html('<a href=" java\nscript:alert(1)">按</a>')).toBe('<a>按</a>');
+    });
+    it('SVG 動畫不能事後把連結換成 javascript:', () => {
+        for (const tag of ['animate', 'set', 'animateTransform', 'animateMotion']) {
+            const out = html(`<svg><a href="https://a.tw/"><${tag} attributeName="href" values="javascript:alert(1)" to="javascript:alert(1)"></${tag}><text y="20">x</text></a></svg>`);
+            expect(out).toBe('<svg><a href="https://a.tw/"><text y="20">x</text></a></svg>');
+        }
+    });
+    it('舊筆記的樣式、圖片、連結照舊', () => {
+        const old = '<div style="color:red">a</div><img src="data:image/png;base64,X"><a href="https://a.tw/">b</a>';
+        expect(html(old)).toBe(old);
+    });
+});
+
+describe('Google 文件', () => {
+    it('整包的 <b font-weight:normal> 拆掉，真的粗體留著', () => {
+        const out = sanitizePastedHtml(
+            '<b style="font-weight:normal;" id="docs-internal-guid-1"><p><span style="font-weight:400">一般</span><span style="font-weight:700">重點</span></p></b>'
+        );
+        expect(out).toBe('<p><span>一般</span><span><b>重點</b></span></p>');
+    });
+});
+
+describe('pasteAs — 剪貼簿同時有好幾份時挑哪一份', () => {
+    it('截圖是圖', () => expect(pasteAs('', '', 1)).toBe('images'));
+    it('網頁「複製圖片」用檔案，不用連到別人網站的網址', () => {
+        expect(pasteAs('<meta charset="utf-8"><img src="https://a.tw/1.png">', '', 1)).toBe('images');
+    });
+    it('Excel 附的那張圖不要，要字', () => {
+        expect(pasteAs('<table><tr><td>米</td></tr></table>', '米', 1)).toBe('html');
+    });
+    it('只有文字就是文字', () => expect(pasteAs('', 'a', 0)).toBe('text'));
+    it('空的什麼都不做', () => expect(pasteAs('', '', 0)).toBeNull());
 });

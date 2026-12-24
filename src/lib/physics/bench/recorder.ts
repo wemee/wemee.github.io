@@ -1,6 +1,7 @@
 /** 記錄紙：一行一行印，新的在最下面；訪客往回捲著看時不會被拉走。畫面在 Recorder.astro。 */
 import { sound } from '@/lib/kit/sound';
 import { find } from './dom';
+import { writeNumber } from './numeral';
 
 export interface Recorder {
   /** 印一行數字：左邊是條件，右邊（粗體）是量到的 */
@@ -27,7 +28,11 @@ export function recorder(target: string | HTMLElement): Recorder {
     if (following) el.scrollTop = el.scrollHeight;
     sound.noise({ id: 'ph-print', gap: 70, release: 0.05, hold: 0.03, gain: 0.05, filter: { type: 'bandpass', freq: 3400, q: 3 } });
   };
-  const span = (text: string, tag = 'span') => Object.assign(document.createElement(tag), { textContent: text });
+  const span = (text: string, tag = 'span') => {
+    const el = document.createElement(tag);
+    writeNumber(el, text);
+    return el;
+  };
 
   return {
     print: (left, right) => feed('', span(left), ...(right === undefined ? [] : [span(right, 'b')])),

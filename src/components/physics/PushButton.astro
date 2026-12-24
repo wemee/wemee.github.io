@@ -32,12 +32,14 @@ const { id, kind = 'key', lit = false, disabled = false, class: className } = As
     color: var(--text);
     font: 700 16px/1.3 var(--shell-sans);
     letter-spacing: 0.06em;
+    white-space: nowrap;
     box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.65), 0 var(--lift) 0 var(--side), 0 calc(var(--lift) + 2px) 0 1px rgb(0 0 0 / 0.36);
     touch-action: manipulation;
     transition: transform 0.05s, box-shadow 0.05s;
     -webkit-tap-highlight-color: transparent;
   }
-  .ph-key:hover:not(:disabled) { --face: var(--shell-hover); --side: #a87f00; --text: var(--shell-hover-ink); }
+  /* 手指點過之後 :hover 會一直黏著，按鍵會停在黃色 */
+  @media (hover: hover) { .ph-key:hover:not(:disabled) { --face: var(--shell-hover); --side: #a87f00; --text: var(--shell-hover-ink); } }
   .ph-key:active:not(:disabled) {
     transform: translateY(calc(var(--lift) - 1px));
     box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--side), 0 3px 0 1px rgb(0 0 0 / 0.36);

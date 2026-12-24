@@ -1,214 +1,86 @@
 ---
-title: "省錢證件照開發筆記：cm、DPI 跟一個元件的兩種角色"
+title: "拿去超商印，2 吋照片會小一號"
 pubDate: 2026-05-27
-description: "公制尺寸到像素的換算、Math.floor 排版置中、刻意保留的重複程式碼，跟一個 cropper 元件怎麼透過 outputMode 同時服務「下載」跟「丟回父元件」兩種完全不同的工具。"
+updatedDate: 2026-12-24
+description: "3.5×4.5 公分的照片排滿一張 4×6，拿去 ibon 印，剪下來最多只有 3.41×4.38，因為機器會把整張圖縮進印得到的範圍。解法是在相紙邊上印一把尺，剪之前先量。"
 author: "wemee (with AI assistant)"
-tags: ["id-photo", "canvas", "dpi", "react", "component-reuse"]
+tags: ["id-photo", "canvas", "dpi", "debugging"]
 related: ["/tools/id-photo/"]
 ---
 
-## 前言
+把 3.5×4.5 公分的大頭照排滿一張 4×6，拿去 7-11 的 ibon 印，剪下來最多只有 3.41×4.38。印的時候，機器把整張圖縮小了。
 
-實體照相館洗一組大頭照大概要 100–300 塊。但超商列印一張 4x6 只要 6–10 塊——而一張 4x6 可以塞 8 張 2 吋大頭照。
+這兩個數字是算出來的，沒有真的印一張來量。根據是 [ibon 官網的列印說明](https://www.ibon.com.tw/mobile/printscan.aspx)裡的兩行（2026 年 12 月 24 日查）：
 
-差距就是這個工具的存在理由：在瀏覽器內幫你裁好、排好，丟到超商照片機印一張 4x6，搞定。沒有照相館、沒有 App、沒有伺服器。
+> 圖片會依選擇的圖檔等比縮放至可列印邊界為止，單次最多可列印 10 份。
+>
+> 尺寸：10cm x 14.8cm
 
-技術上沒有特別新穎，但有兩個值得記的點：**從 cm 到像素的換算**，跟**一個 cropper 元件怎麼被兩種工具共用**。
+名字叫 4x6，紙卻比 4×6 吋小一點。[省錢證件照](/tools/id-photo/)的舊版（2026 年 1 月到 12 月）照 15.2×10.2 公分排版，要放進 14.8×10 的紙，寬得縮成 97.4%，高得縮成 98.0%，等比縮放只能照小的那個。3.5×4.5 乘上 97.4%，就是 3.41×4.38。
 
-## 動機與商業常識
+說「最多」，是因為這樣算等於假設整張紙都印得到。可列印邊界離紙邊多遠，官網沒寫。如果四邊各有 4 公釐印不到，就會縮成 90.2%，剪下來剩 3.16×4.06。
 
-工具最上面有這段文案：
+同一頁也寫了「本產品為特殊雷射列印，不適用於護照等證件申辦」。下面的辦法只救得了尺寸，救不了紙。護照要[光面相紙](https://www.boca.gov.tw/cp-16-4123-c2932-1.html)，身分證要[薄光面紙](https://www.ris.gov.tw/documents/html/5/3/187.html)，駕照也[寫明要光面](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040013)，這幾種請拿檔案去印得出光面相紙的沖印店。其他用途，先問收件的人收不收雷射印的厚紙。
 
-> 一張 4x6 可以印 8 張 2 吋大頭照，花費不到 10 塊錢。
+## 舊版連尺寸都寫錯
 
-這不是技術問題，是「為什麼這個工具該存在」的核心。如果使用者不知道「自己排版去超商印」這條路，工具寫得再漂亮也沒人用。
+機器還沒動手，舊版自己就先錯了。三種照片只有 2 吋是對的：
 
-工具的第一張卡片不是上傳區，是這段告訴使用者：你可以省錢。
+| 公分 | 舊版 | 現在 | 根據 |
+|---|---|---|---|
+| 2 吋 | 3.5×4.5 | 3.5×4.5 | [戶政司](https://www.ris.gov.tw/documents/html/5/3/187.html)、[外交部](https://www.boca.gov.tw/cp-16-4123-c2932-1.html)的規定 |
+| 1 吋 | 2.5×3.0 | 2.8×3.5 | 通用尺寸，見 [104 的整理](https://blog.104.com.tw/national-id-card-and-license-photo-specifications/) |
+| 2 吋半身 | 3.5×5.0 | 4.2×4.7 | 通用尺寸，同上 |
 
-技術文章我通常不寫 UX——但這次例外：**工具的存在意義要先被理解，技術才有舞台**。
+2.5×3.0 和 3.5×5.0 從第一版就寫在程式裡，旁邊沒有出處，提交紀錄裡也沒有。
 
-## cm 到像素：印刷品最不直覺的單位轉換
+1 吋難查，連考駕照的法規都不寫公分。[道路交通安全規則](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040013)第 63 條要的是「一吋光面素色背景脫帽五官清晰正面半身彩色相片三張」，一吋是幾公分，條文沒說。現在工具裡的每種用途都標了根據，官方沒寫公分的，就直接說這是通用尺寸。
 
-證件照尺寸都用公制：
+## A4 還少印了六張
 
-```typescript
-const PHOTO_SIZES = {
-    '2inch':      { width: 3.5, height: 4.5, name: '2吋 (身分證/護照)' },
-    '1inch':      { width: 2.5, height: 3.0, name: '1吋 (駕照/執照)' },
-    '2inch-half': { width: 3.5, height: 5.0, name: '2吋半身 (履歷)' },
-} as const;
+舊版的 1 吋照片排滿一張 A4 是 60 張，其實放得下 66 張。一排放得下幾張，它是這樣算的：
+
+```ts
+const cols = Math.floor(paper.width / (photo.width + gap));
 ```
 
-順帶一提：**台灣的「2 吋照片」實際尺寸是 3.5cm × 4.5cm**，不是 5.08cm × 5.08cm（真正的 2 inch）。這是日治時期沿用下來的便宜稱呼，跟英制單位的 2 inch 沒關係。用「2 吋」這個習慣詞做標籤，內部用公制計算才對。
+紙寬 29.7，照片 2.5，縫 0.2，29.7 ÷ 2.7 剛好是 11。JavaScript 算出來是 10.999999999999998，`Math.floor` 一刀砍成 10。一排少一張，A4 有六排，就少了六張。
 
-紙張也一樣：
+這條公式本來就多扣了一道縫：11 張照片中間只有 10 道，最後一張的右邊不用留。把那道縫加回紙寬，29.9 ÷ 2.7 是 11.07，尾數再怎麼飄都是 11。現在 1 吋是 2.8×3.5，A4 排 45 張。
 
-```typescript
-const PAPER_SIZES = {
-    '4x6': { width: 15.2, height: 10.2, name: '4×6 (超商沖印)' },
-    'a4':  { width: 29.7, height: 21.0, name: 'A4 (家用印表機)' },
-} as const;
-```
+## 在相紙邊上印一把尺
 
-但畫到 canvas 要的是像素。中間透過 DPI 換算：
+可列印邊界查不到，就讓印出來的紙自己說。現在[省錢證件照](/tools/id-photo/)排好的每張相紙，下緣都有一把 10 公分的尺，跟照片畫在同一張圖上，照片縮多少，尺就縮多少。官網說是等比縮放，所以量一個方向就夠了。
 
-```typescript
-const DPI = 300;
-const CM_TO_INCH = 0.393701;
+照片對好以後，相紙選「7-11 ibon」，按「存下相紙」，先去印一張。印好先不要剪，拿真的尺去比。量到 10 公分，直接剪。量到 9.6，就回工具裡把 10.0 改成 9.6，再存一次，它會把下一張先放大：
 
-function cmToPixels(cm: number): number {
-    return Math.round(cm * CM_TO_INCH * DPI);
-}
-```
+```ts
+/** 相紙邊上那把尺的長度，公釐 */
+export const RULER = 100;
+/** 量出來差太多多半是看錯刻度，不是印表機的問題 */
+export const MEASURED: readonly [number, number] = [80, 120];
 
-300 DPI 是印刷標準。低於 300 印出來會看到顆粒，超過 300 對輸出沒有實質好處（人眼極限大約落在這附近）。一張 4x6 換算下來是 1800 × 1200 pixels——這就是下載的全解析度檔的大小。
-
-## 排版演算法：簡單到不像演算法
-
-```typescript
-const calculateLayout = useCallback((): LayoutInfo => {
-    const photo = PHOTO_SIZES[photoSize];
-    const paper = PAPER_SIZES[paperSize];
-    const gap = 0.2;  // cm
-
-    const cols = Math.floor(paper.width / (photo.width + gap));
-    const rows = Math.floor(paper.height / (photo.height + gap));
-
-    return {
-        cols, rows, total: cols * rows,
-        photoWidth: cmToPixels(photo.width),
-        photoHeight: cmToPixels(photo.height),
-        paperWidth: cmToPixels(paper.width),
-        paperHeight: cmToPixels(paper.height),
-        gapPixels: cmToPixels(gap),
-    };
-}, [photoSize, paperSize]);
-```
-
-`gap = 0.2cm` 是裁切時剪刀的容錯，不是視覺間距。實際剪下來每張照片邊緣會有 1mm 的白邊，這個 gap 是給你「下刀的空間」。
-
-`Math.floor` 是關鍵：寧可少印一張，也不要超出紙張邊緣。例如 4×6 紙塞 2 吋照片，計算是 `floor(15.2 / 3.7) = 4` 欄、`floor(10.2 / 4.7) = 2` 列——剛好 8 張。改紙張或改照片尺寸這個演算法都一樣，不用特例。
-
-置中靠的也是這個：
-
-```typescript
-const totalPhotosWidth =
-    layout.cols * layout.photoWidth + (layout.cols - 1) * layout.gapPixels;
-const totalPhotosHeight =
-    layout.rows * layout.photoHeight + (layout.rows - 1) * layout.gapPixels;
-const startX = (layout.paperWidth - totalPhotosWidth) / 2;
-const startY = (layout.paperHeight - totalPhotosHeight) / 2;
-```
-
-把所有照片寬度加總（包含中間的 gap、但不算最外圈），紙張寬度減掉，除以 2 就是左邊距。沒有特殊規則，國小數學。
-
-## 預覽用 0.3x、下載用全解析度——同樣的繪圖邏輯為什麼寫兩次
-
-`LayoutEngine.tsx` 裡面有兩個幾乎一模一樣的函式：`drawPreview()` 跟 `handleDownload()`。一個畫小張預覽、一個畫全尺寸下載檔。
-
-```typescript
-// drawPreview()
-const scale = 0.3;
-canvas.width = layout.paperWidth * scale;
-canvas.height = layout.paperHeight * scale;
-ctx.drawImage(
-    img,
-    x * scale, y * scale,
-    layout.photoWidth * scale, layout.photoHeight * scale,
-);
-```
-
-```typescript
-// handleDownload()
-canvas.width = layout.paperWidth;
-canvas.height = layout.paperHeight;
-ctx.drawImage(img, x, y, layout.photoWidth, layout.photoHeight);
-```
-
-第一眼看到會手癢：明明就一個 `scale` 參數的差別，為什麼不抽函式？
-
-理由是這兩個用途完全不同：
-
-- **預覽**：每次設定變動都重畫。小張、快、低品質可接受。
-- **下載**：使用者按下載才執行一次。大張、可以慢一點、JPEG 0.95 品質、要走 `canvas.toBlob` → 觸發瀏覽器下載。
-
-如果抽成 `drawLayout(canvas, scale, options)`，要傳一堆「是否要 cut lines、是否要白底、是否要 toBlob、品質參數」進去——抽象成本比保留兩段重複還高。
-
-這是個經典的 DRY 取捨。**重複 60 行程式碼有時候比一個 50 行的萬用函式更好讀**。等到第三個地方要用同一段邏輯、且行為一致，再抽。
-
-## SmartEditor 跨工具復用
-
-這個工具沒有自己的 cropper——它用的是「圖片處理工廠」的 `SmartEditor` 元件。但兩個工具的需求差異很大：
-
-| 需求 | 圖片處理工廠 | 證件照工具 |
-|------|------------|----------|
-| 裁切比例 | 自由 / 16:9 / 4:3 / 1:1 | 2 吋 / 1 吋 / 2 吋半身（公制） |
-| 輸出大小設定 | 顯示 | 隱藏 |
-| 格式 / 品質設定 | 顯示 | 隱藏 |
-| 完成後行為 | 觸發下載 | 把 Blob 丟回父元件做排版 |
-| 主題色 | blue | green |
-
-我選擇讓 `SmartEditor` 透過 props 暴露這些差異：
-
-```tsx
-<SmartEditor
-    aspectPresets={ID_PHOTO_PRESETS}       // 2 吋 / 1 吋 / 2 吋半身
-    defaultAspect={getAspectForPhotoSize(photoSize)}
-    showOutputSettings={false}              // 不顯示大小/格式/品質面板
-    outputMode="callback"                   // 不下載，丟回父元件
-    onCropReady={handleCropReady}           // 父元件接收 Blob
-    accentColor="green"                     // 主題色
-    exportButtonText="✂️ 確認裁切並生成排版"
-/>
-```
-
-兩個 props 設計上的取捨：
-
-**`outputMode='callback'` vs `'download'`**：這是元件最大的分歧點。圖片處理工廠的完成行為是「下載」，證件照工具是「把裁好的圖丟給 `LayoutEngine` 接著畫排版」。兩種行為的分歧很深——下載要 `toBlob`、要建 `<a download>`、要清 URL；callback 只要 `onCropReady(blob, dims)`。
-
-我沒選「永遠 callback、讓父元件自己決定要不要下載」。理由：圖片處理工廠是 80% 的使用情境，把「下載」當特例會讓常見路徑變麻煩。`outputMode` 就是這個分歧點的閥。
-
-**`showOutputSettings`**：證件照工具的輸出大小是「2 吋 ⇒ 3.5cm × 4.5cm × 300dpi = 413 × 531」，由排版演算法決定，沒有使用者選擇空間。所以這個面板要藏掉。
-
-整體原則：**讓元件「能被當子元件」**，不是把所有複雜度都灌進 props。如果哪天 `SmartEditor` 的 props 超過 10 個，就是該拆兩個元件的訊號。
-
-## 為什麼選 4x6 跟 A4 兩種紙就夠
-
-```typescript
-const PAPER_SIZES = {
-    '4x6': { width: 15.2, height: 10.2, name: '4×6 (超商沖印)' },
-    'a4':  { width: 29.7, height: 21.0, name: 'A4 (家用印表機)' },
+export const calibrate = (measured: number): number => {
+  const mm = Number.isFinite(measured) ? Math.min(MEASURED[1], Math.max(MEASURED[0], measured)) : RULER;
+  return RULER / mm;
 };
 ```
 
-- **4x6**：台灣超商照片機的標配尺寸，每張 6–10 元。
-- **A4**：自己家有印表機的人用。
+100 ÷ 96 是 1.042 倍，檔案裡的照片變成 3.65×4.69，機器縮完剛好回到 3.5×4.5。白印的那一張，ibon 收 6 元。
 
-沒做的常見尺寸：
+選 ibon 的時候，檔案是照 14×9.2 公分排的。這是估的，就是 10×14.8 的紙四邊各扣 4 公釐。估得準，尺量起來就是 10；要是整張紙其實都印得到，尺會量到 10.6，照樣填回去。這把尺連刻度要佔 7 公釐，ibon 那張 2 吋因此從 8 張變成 6 張。真的量到 9.6 的話，放大之後只排得下 4 張。
 
-- **5x7、3x5**：超商有但比 4x6 貴、能塞的張數又少，性價比輸 4x6。
-- **明信片**：證件照不會印在明信片上，需求不存在。
+## 檔頭裡的 DPI 也要自己寫
 
-夠用就好。紙張清單長度跟使用率成反比——多一個選項就多一份決策疲勞。
+自己在家印，還有另一個數字會讓照片變大變小。Chrome 的 `canvas.toBlob` 存出來的 JPEG，檔頭有放 DPI 的位置，但負責編碼的 [Skia](https://github.com/google/skia/blob/main/src/encode/SkJpegEncoderImpl.cpp) 沒有去填，留著 [JPEG 函式庫的預設值](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/src/jcparam.c)：單位不明，1 比 1。同樣是 1800 像素寬，當成 300 DPI 是 15.24 公分，當成 72 就是 63.5 公分，全看打開它的軟體怎麼猜。
 
-## 沒做、刻意不做
+所以存檔之前要自己補上，改檔頭的 5 個位元組，影像不動：
 
-- **背景去除 / 換背景**：證件照的背景規範（白、藍、紅）超出 canvas 工具的能力範圍，要走 AI 模型。等真的需要再做。
-- **臉部對齊輔助**：放大鏡加引導線是 nice-to-have。目前依賴使用者自己對齊。
-- **批次處理**：多張照片排不同人——這個情境太少見。
+```ts
+// 前面已經確認過檔頭是 JFIF
+const density = [(dpi >> 8) & 255, dpi & 255];
+const out = jpeg.slice();
+out.set([1, ...density, ...density], 13); // 1＝每英吋
+```
 
-## 收尾
-
-這個工具沒有炫技的地方，只是一份**對印刷常識的程式化**：
-
-- 公制是輸入，DPI 是輸出，中間用一個常數連起來
-- 排版是 nested loop 加置中，沒有特殊情況
-- 元件透過 props 復用，不需要繼承或 HOC
-
-最有「為什麼這樣寫」價值的反而是那段刻意保留的重複程式碼。下次再多一個「我需要把這個 layout 印到 5x7」的工具，我可能就會抽出來；但今天不會。
-
-工具本身在 [/tools/id-photo/](/tools/id-photo/)。
-
----
-
-*本文由 AI 協助撰寫，記錄真實開發過程。*
+這對 ibon 沒有用。照官網的說法，它一律縮放到邊界，不管檔案說自己多大。在家選「實際大小」列印才用得到，印完一樣先量那把尺。

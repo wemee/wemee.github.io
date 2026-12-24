@@ -1,238 +1,643 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
+/**
+ * 量子穿隧：一道有貓門的鉛牆。舞台（球、門、鈴、翻牌、三扇玻璃）在 tunneling-stage.ts，
+ * 物理在 tunneling.ts，這裡是機殼的排法和接線。
+ */
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import '@/styles/physics.css';
+import PhysicsLayout from '@/layouts/PhysicsLayout.astro';
+import Bet from '@/components/physics/Bet.astro';
+import Instrument from '@/components/physics/Instrument.astro';
+import Knob from '@/components/physics/Knob.astro';
+import PushButton from '@/components/physics/PushButton.astro';
+import Toggle from '@/components/physics/Toggle.astro';
 
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const tex = (s: string, display = false) => katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+
+// 半對數紙：橫的是幾片牆，直的每一大格差十倍
+const PAPER = { w: 268, h: 194, left: 48, top: 12, step: 35.5, decade: 28, decades: 5 };
+const px = (n: number) => PAPER.left + n * PAPER.step - 14;
+const py = (log: number) => PAPER.top - log * PAPER.decade;
+const right = PAPER.w - 8;
 ---
-<MathLessonLayout
-  section="physics"
-  slug="tunneling"
-  currentPage="physics"
-  seoTitle="量子穿隧 · 用 split-step FFT 真的解含時薛丁格方程"
-  seoDescription="能量低於障礙，波包照樣有一部分穿過去。split-step 傅立葉法即時積分薛丁格方程，反射率與穿透率是量出來的，並與課本的平面波公式並排比對。"
+<PhysicsLayout
+  workId="physics-tunneling"
+  title="量子穿隧 · 用 split-step FFT 真的解含時薛丁格方程"
+  description="能量低於障礙，波包照樣有一部分穿過去。split-step 傅立葉法即時積分薛丁格方程，反射率與穿透率是量出來的，並與課本的平面波公式並排比對。"
+  odd="門沒開，它已經在另一邊了。"
+  same={[{ id: 'physics-uncertainty', why: '丟出去的不是一顆球，是一團波。波有多寬、能量有多準，兩邊只能顧一邊。' }]}
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">
-    古典力學說：能量不夠就是過不去，機率是 0。這一頁把方程真的積出來 —— 波包撞上牆，一部分彈回來，一部分<strong class="text-base-200">出現在牆的另一邊</strong>。
-  </p>
-
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2">
-      <canvas id="tn-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 60vh; min-height: 420px;"></canvas>
-      <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <span class="phy-chip"><span class="dot" style="background: #2aa198"></span>|ψ(x)|² 機率密度</span>
-        <span class="phy-chip"><span class="dot" style="background: #268bd2"></span>Re ψ</span>
-        <span class="phy-chip"><span class="dot" style="background: #b58900"></span>位能障礙 V₀</span>
-        <span class="phy-chip"><span class="dot" style="background: #dc322f"></span>波包能量 E</span>
-        <span class="phy-chip">兩側灰區 = 吸收邊界</span>
-        <span class="phy-chip">下方面板 = 障礙區放大</span>
+  <div class="stage" id="tn-stage">
+    <Instrument class="cab">
+      <div class="count">
+        <div class="digits" data-spot="hits"></div>
+        <p class="ph-engraved">撞了幾顆</p>
       </div>
-    </div>
-
-    <div class="space-y-4">
-      <div class="phy-panel">
-        <div class="head">🎴 情境</div>
-        <div class="body grid grid-cols-1 gap-2">
-          <button data-preset="tunnel" class="phy-btn text-left active">E &lt; V₀ — 古典禁區，照樣穿</button>
-          <button data-preset="at-threshold" class="phy-btn text-left">E ≈ V₀ — 沒有「剛好過關」這回事</button>
-          <button data-preset="resonance" class="phy-btn text-left">共振穿透 — 障礙幾乎變透明</button>
-          <button data-preset="thin-barrier" class="phy-btn text-left">又高又薄 — 厚度比高度重要</button>
-        </div>
+      <div class="pane" data-spot="left"></div>
+    </Instrument>
+    <div class="rack" data-spot="rack"><div data-spot="inside"></div></div>
+    <Instrument class="cab far">
+      <div class="count">
+        <p class="ph-engraved">跑到這邊幾顆</p>
+        <div class="digits" data-spot="passes"></div>
       </div>
-
-      <div class="phy-panel">
-        <div class="head">📊 量到的結果</div>
-        <div class="body space-y-2">
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">反射 R</span><span class="value accent-orange" id="tn-r">—</span></div>
-            <div class="phy-tile"><span class="label">穿透 T</span><span class="value accent-green" id="tn-t">—</span></div>
-          </div>
-          <div class="h-4 rounded overflow-hidden flex bg-base-900">
-            <div id="tn-bar-r" class="h-full" style="width: 0%; background: #cb4b16"></div>
-            <div id="tn-bar-in" class="h-full" style="width: 0%; background: #586e75"></div>
-            <div id="tn-bar-t" class="h-full" style="width: 0%; background: #859900"></div>
-          </div>
-          <div class="phy-tile">
-            <span class="label">課本公式（單一能量 E 的平面波）</span>
-            <span class="value accent-yellow" id="tn-analytic">—</span>
-          </div>
-          <p class="text-xs text-base-500 leading-relaxed">
-            兩個數字<strong class="text-base-300">不會完全一樣</strong>，而且這是對的 —— 波包不是單一能量，
-            它有 ΔE 的寬度（<a href="/physics/uncertainty" class="text-accent-cyan hover:underline">上一頁</a>），
-            量到的是 T(E) 對整個能量分布的加權平均。
-          </p>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">E ± ΔE</span><span class="value accent-cyan" id="tn-energy">—</span></div>
-            <div class="phy-tile"><span class="label">機率總和</span><span class="value" id="tn-norm">—</span></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="phy-panel">
-        <div class="head">🎛️ 參數（改動即重置）</div>
-        <div class="body space-y-3">
-          <div>
-            <div class="phy-label"><span>障礙高度 V₀</span><span class="val" id="tn-v0">4.00</span></div>
-            <input id="tn-v0-slider" type="range" min="0" max="10" step="0.05" value="4" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>障礙寬度 w</span><span class="val" id="tn-w">1.60</span></div>
-            <input id="tn-w-slider" type="range" min="0.2" max="6" step="0.05" value="1.6" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>入射動量 k₀</span><span class="val" id="tn-k0">2.20</span></div>
-            <input id="tn-k0-slider" type="range" min="0.5" max="4" step="0.01" value="2.2" class="phy-slider" />
-          </div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button id="tn-toggle" class="phy-btn primary" type="button">⏸ 暫停</button>
-            <button id="tn-reset" class="phy-btn" type="button">↻ 重新發射</button>
-          </div>
-        </div>
-      </div>
-    </div>
+      <div class="pane" data-spot="right"></div>
+    </Instrument>
+    <canvas id="tn-canvas" role="img" aria-label="左邊的發射器把電子一顆一顆丟向中間的鉛牆，牆上每片板子都有一扇小門。大部分彈回來，偶爾有一顆出現在牆的右邊，滾過去敲到鈴。"></canvas>
   </div>
 
-  <!-- ─────────── Teaching ─────────── -->
-  <section class="mt-12 max-w-3xl mx-auto prose-content">
-    <h2 class="text-2xl font-bold text-base-50 mb-4">📖 這頁真的在解方程</h2>
+  <div class="bench">
+    <Instrument skin="black" feet={false} class="desk">
+      <div class="layout">
+        <div class="fire">
+          <PushButton id="tn-less">抽一片</PushButton>
+          <PushButton id="tn-more">塞一片</PushButton>
+          <button type="button" class="throw" id="tn-throw"><strong>丟</strong><span>按住連丟，越按越快</span></button>
+          <Toggle id="tn-kind" label="丟什麼" on="電子" off="鋼珠" checked size={44} class="kind" />
+        </div>
+        <Bet id="tn-bet" ask="牆加厚一倍，一百顆會過幾顆？" how="兩片牆過了 11 顆，就是盤子裡這些。用手指把你猜的塗出來。" go="丟一百顆" over="how" overSmall="ask">
+          <div class="tray" id="tn-tray" role="slider" tabindex="0" aria-label="我猜過幾顆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              {Array.from({ length: 100 }, (_, i) => <g transform={`translate(${10 + (i % 10) * 20} ${190 - Math.floor(i / 10) * 20})`}><circle class="pit" r="7.6" /><circle class="mark" r="8.4" /><g class="egg"><circle r="7.2" /><circle class="shine" cx="-2.4" cy="-2.6" r="1.9" /></g></g>)}
+            </svg>
+            <output class="ph-num" id="tn-guess"></output>
+          </div>
+        </Bet>
+        <Knob id="tn-energy" class="force" label="力氣" min={0.5} max={9} step={0.1} value={2} unit="eV" marks={[1, 3, { at: 5, text: '推得開' }, 7, 9]} size={80} color="blue" />
+      </div>
+    </Instrument>
 
-    <div class="space-y-4 text-base-300 leading-relaxed">
-      <p>前一頁是從已知分布抽樣，這一頁不是。這裡逐步積分的是含時薛丁格方程（取 ħ = m = 1）：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`i\\frac{\\partial \\psi}{\\partial t} = \\Big(-\\tfrac12 \\frac{\\partial^2}{\\partial x^2} + V(x)\\Big)\\psi`, true)} />
+    <figure class="sheet">
+      <svg viewBox={`0 0 ${PAPER.w} ${PAPER.h}`} role="img" aria-labelledby="tn-sheet">
+        {Array.from({ length: PAPER.decades }, (_, d) => Array.from({ length: 8 }, (_, k) => <line class="fine" x1={PAPER.left} x2={right} y1={py(-d - 1 + Math.log10(k + 2))} y2={py(-d - 1 + Math.log10(k + 2))} />))}
+        {Array.from({ length: PAPER.decades + 1 }, (_, d) => <><line class="bold" x1={PAPER.left} x2={right} y1={py(-d)} y2={py(-d)} /><text x={PAPER.left - 6} y={py(-d)} class="y">{d < 3 ? ['100', '10', '1'][d] : <>0<tspan dx="-0.05em">.</tspan><tspan dx="-0.17em">{'1'.padStart(d - 2, '0')}</tspan></>}</text></>)}
+        {Array.from({ length: 6 }, (_, i) => <><line class="bold thin" x1={px(i + 1)} x2={px(i + 1)} y1={py(0)} y2={py(-PAPER.decades)} /><text x={px(i + 1)} y={py(-PAPER.decades) + 13} class="x">{i + 1}</text></>)}
+        <text x={right} y={PAPER.h - 8} class="cap">牆有幾片</text>
+        {/* 左下角永遠沒有點：片數少的時候不會過得那麼少 */}
+        <text x={PAPER.left + 8} y={py(-4.35)} class="cap say" id="tn-sheet">每丟一百顆，過幾顆</text>
+        <g id="tn-ink" data-x0={px(0)} data-step={PAPER.step} data-y0={PAPER.top} data-decade={PAPER.decade}></g>
+      </svg>
+      <p id="tn-jot"></p>
+    </figure>
+  </div>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">✂️ split-step：把難的一分為二</h3>
-      <p>
-        動能項在<strong class="text-base-50">動量空間</strong>是對角的（微分變成乘 <span set:html={tex('ik')} />），
-        位能項在<strong class="text-base-50">位置空間</strong>是對角的。兩個都容易，只是不在同一個空間。
-        於是就在兩個空間之間跳（Strang 分裂）：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\psi \\leftarrow e^{-iV\\,dt/2}\\;\\mathcal{F}^{-1}\\Big[e^{-ik^2 dt/2}\\;\\mathcal{F}\\big[e^{-iV\\,dt/2}\\psi\\big]\\Big]`, true)} />
-      <p>
-        每一步就是兩次逐點相乘加兩次 FFT。這個方法<strong class="text-accent-green">天生是么正的</strong> —
-        每個因子的模都是 1，所以機率不會憑空增減。右邊那個「機率總和」永遠是 1.000，
-        而且不是靠事後歸一化硬拉回來的。
-      </p>
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        兩側灰色區域是<strong class="text-base-200">吸收邊界</strong>。FFT 讓格子變成週期性的，跑出右邊的波會從左邊繞回來、
-        污染反射率的量測。所以邊緣有一個平滑的海綿把它吸掉，而<strong class="text-base-200">吸走的機率會記在正確的那一邊</strong>，
-        R + T 才會加回 1。
-      </p>
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🧱 為什麼過得去</h3>
-      <p>
-        在障礙裡，能量低於位能，於是 <span set:html={tex('k^2 = 2(E - V_0) < 0')} /> —— 波數變成虛數。
-        波不再震盪，改成<strong class="text-base-50">指數衰減</strong>：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`\\psi(x) \\sim e^{-\\kappa x}, \\qquad \\kappa = \\sqrt{2(V_0 - E)}`, true)} />
-      <p>
-        關鍵是：指數衰減<strong class="text-accent-yellow">不會變成 0</strong>。只要牆是有限厚，另一邊就還剩一點振幅，
-        接回去就是一個往右跑的波。穿透率大致像
-        <span set:html={tex('T \\sim e^{-2\\kappa w}')} /> —— 對<strong class="text-base-50">寬度</strong>是指數敏感，
-        對高度只是根號裡的差。所以「又高又薄」那個預設會比你直覺的好穿很多。
-      </p>
-      <p>完整的矩形障礙公式（右邊面板拿來比對的就是它）：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`T = \\Big[1 + \\frac{V_0^2 \\sinh^2(\\kappa w)}{4E(V_0-E)}\\Big]^{-1} \\quad (E < V_0)`, true)} />
-
-      <h3 class="text-lg font-bold text-base-50 mt-6">🎯 反過來也怪：能量夠了也可能被彈回</h3>
-      <p>
-        古典直覺說 E &gt; V₀ 就一定過。錯。障礙的兩個邊界各自會反射一次，兩個反射波會干涉 —
-        大多數情況它們部分相消、部分相長，結果 T &lt; 1。而當
-        <span set:html={tex("k'w = n\\pi")} />（<span set:html={tex("k' = \\sqrt{2(E-V_0)}")} />）時，
-        兩個反射剛好完全抵消，<strong class="text-accent-green">T = 1，障礙變成完全透明</strong>。
-      </p>
-      <p>
-        這叫<strong class="text-base-50">共振穿透</strong>，和光學上的抗反射鍍膜是同一個機制。
-        「共振穿透」那個預設就設在 n = 1 上。
-      </p>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-      <ol class="list-decimal list-inside space-y-2 ml-2">
-        <li><strong class="text-accent-blue">預設「E &lt; V₀」跑完一次</strong>。紅線（E）明顯在黃色障礙下面，可是右邊還是分到了機率。看綠色那段長條。</li>
-        <li><strong class="text-accent-blue">盯著下方的「障礙區放大」面板</strong>（可以按暫停）。障礙只佔主畫面寬度的 1%，所以牆內發生什麼事必須放大才看得到：在牆內 ψ 不震盪，是一條往下掉的<strong class="text-base-50">指數曲線</strong>。注意那個面板是<strong class="text-base-300">依自己視窗縮放</strong>的，右上角會誠實告訴你這裡的峰值只有全域的百分之幾。</li>
-        <li><strong class="text-accent-blue">把寬度 w 從 1.6 拉到 3.2</strong>。T 掉一個數量級以上。再拉回 0.8，T 暴增。<strong class="text-base-50">指數敏感就是這個意思</strong>。</li>
-        <li><strong class="text-accent-blue">試「共振穿透」</strong>。E 在 V₀ 上方，T ≈ 0.96 — 障礙幾乎透明。把 w 從 2.0 拉到 2.5，T 掉到 0.87；拉到 3.0 剩 0.84。離開 k′w = π 的條件就開始漏。</li>
-        <li><strong class="text-accent-blue">為什麼共振那組用比較矮、比較薄的障礙？</strong> 因為又高又寬的障礙，共振峰在能量軸上會變得很<strong class="text-base-50">窄</strong> — 窄到比波包自己的 ΔE 還窄。那時候量到的 T 是共振被「抹平」之後的平均（大約 0.67），完全看不出透明。試試看：手動把 V₀ 和 w 都設到 3，分析值仍然是 1.000，模擬值卻只有 0.67。<strong class="text-accent-yellow">上一頁的能量寬度，在這裡直接決定了你看不看得見一個現象。</strong></li>
-        <li><strong class="text-accent-blue">試「E ≈ V₀」</strong>。古典預期是「剛好過」，實際上 T 只有 0.6 左右。門檻在量子裡是模糊的。</li>
-        <li><strong class="text-accent-blue">比較兩個 T</strong>。E 遠離 V₀ 時兩者很接近；E 貼近 V₀ 時差距最大 — 因為 T(E) 在那裡變化最陡，波包的能量寬度就被放大成了偏差。</li>
-      </ol>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 穿隧不是實驗室裡的花招</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">太陽在發光</strong> — 核心溫度其實不足以讓質子越過庫倫障壁，融合幾乎全靠穿隧。沒有穿隧就沒有陽光</li>
-        <li><strong class="text-base-50">α 衰變</strong> — Gamow 在 1928 年用穿隧解釋半衰期跨 20 個數量級，是量子力學最早的量化勝利之一</li>
-        <li><strong class="text-base-50">掃描穿隧顯微鏡 (STM)</strong> — 靠穿隧電流對距離的指數敏感，量到原子級的高低差</li>
-        <li><strong class="text-base-50">快閃記憶體</strong> — 寫入與抹除就是讓電子穿過氧化層。你手機裡每一格 bit 都在用</li>
-        <li><strong class="text-base-50">晶片微縮的物理牆</strong> — 閘極氧化層薄到幾個原子時，漏電流（穿隧）就擋不住了</li>
-        <li><strong class="text-base-50">酵素催化</strong> — 質子與電子的穿隧在部分生化反應速率中扮演實質角色</li>
-      </ul>
-
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-      <p>
-        到這裡為止，所有奇怪的事都還可以說成「因為它是波」。最後一頁不行 ——
-        那裡要處理的是<strong class="text-base-50">關聯</strong>：兩個分隔遙遠的測量結果，強相關到任何
-        「出發前就決定好答案」的模型都追不上。而且你可以自己跑實驗把它測出來。
-      </p>
+  <Fragment slot="formula">
+    <div class="pair">
+      <div set:html={tex('T \\approx e^{-2\\kappa w}', true)} />
+      <div set:html={tex('\\kappa = \\frac{\\sqrt{2m\\,(V-E)}}{\\hbar}', true)} />
     </div>
-  </section>
+    <p>T 是過得去的機會，w 是牆厚。力氣 E 不夠推開門（V）的時候，波在牆裡不再上下起伏，只會一路變矮，可是矮不到零。牆厚放在指數上，所以多 0.1 奈米不是少一點，是只剩六分之一。</p>
+    <p>掃描穿隧顯微鏡就靠這個摸出一顆一顆原子：針尖離表面遠了 0.1 奈米，電流就掉好幾倍。</p>
+    <p class="fine-print">一片鉛板代表 0.1 奈米。玻璃裡的線是同一顆電子的薛丁格方程，當場算的；線的高度平方才是機會。過去的那顆力氣沒有變少，也沒有切成兩半，不是整顆在左邊，就是整顆在右邊。</p>
+  </Fragment>
+</PhysicsLayout>
 
-  <script>
-    import { TunnelingScene, type TunnelStats, type TunnelPresetId } from '@/lib/physics/TunnelingScene';
+<style>
+  .stage {
+    --deck: 86px;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 212px) minmax(0, 1fr);
+    padding-top: var(--deck);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  canvas { position: absolute; z-index: 2; left: 0; top: -80px; width: 100%; height: calc(100% + 80px); pointer-events: none; }
+  .rack { position: relative; margin-top: calc(var(--deck) * -1); cursor: pointer; }
+  /* 三扇玻璃連成一條，波才接得起來 */
+  .rack div, .pane { height: 80px; }
+  .rack div { position: absolute; inset: auto 0 41px; }
+  .cab { border-radius: 7px; }
+  .cab :global(.panel) { display: grid; gap: 14px; padding: 20px 0 18px 30px; }
+  .far :global(.panel) { padding: 20px 30px 18px 0; }
+  .count { display: flex; align-items: flex-end; gap: 18px; }
+  .far .count { justify-content: flex-end; }
+  .digits { flex: 0 1 310px; height: 86px; }
+  .count p { flex: none; display: grid; gap: 6px; padding-bottom: 6px; font-size: 15px; line-height: 1.4; white-space: nowrap; }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const rEl = document.getElementById('tn-r')!;
-      const tEl = document.getElementById('tn-t')!;
-      const analyticEl = document.getElementById('tn-analytic')!;
-      const energyEl = document.getElementById('tn-energy')!;
-      const normEl = document.getElementById('tn-norm')!;
-      const v0El = document.getElementById('tn-v0')!;
-      const wEl = document.getElementById('tn-w')!;
-      const k0El = document.getElementById('tn-k0')!;
-      const barR = document.getElementById('tn-bar-r') as HTMLDivElement;
-      const barIn = document.getElementById('tn-bar-in') as HTMLDivElement;
-      const barT = document.getElementById('tn-bar-t') as HTMLDivElement;
-      const toggleBtn = document.getElementById('tn-toggle') as HTMLButtonElement;
-      const resetBtn = document.getElementById('tn-reset') as HTMLButtonElement;
-      const v0Slider = document.getElementById('tn-v0-slider') as HTMLInputElement;
-      const wSlider = document.getElementById('tn-w-slider') as HTMLInputElement;
-      const k0Slider = document.getElementById('tn-k0-slider') as HTMLInputElement;
-      const presetBtns = document.querySelectorAll<HTMLButtonElement>('[data-preset]');
+  .bench { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 26px; align-items: start; margin-top: -8px; }
+  .layout { display: grid; grid-template-columns: 184px minmax(0, 1fr) auto; gap: 20px 24px; align-items: start; }
+  .desk :global(.panel) { padding: 22px 26px 14px 30px; }
+  .force { margin-top: -6px; }
+  /* 蛋盤在右邊，問題、按鍵、判語在左邊疊成一直排，整台才擠得進一個畫面 */
+  .layout :global(.ph-bet) { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; gap: 9px 22px; }
+  .layout :global(.ph-bet .ask) { font-size: 19px; }
+  .layout :global(.ph-bet .stake) { display: contents; }
+  .layout :global(.ph-bet .acts) { grid-area: 3 / 1; flex-direction: row; align-items: center; }
+  .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-column: 1; }
+  .layout :global(.ph-bet .told) { font-size: 15px; line-height: 1.5; padding-inline: 13px; }
+  .layout :global(.ph-bet[data-state='told'] .told) { padding-block: 9px 7px; }
+  .fire { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+  .fire > :global(.kind) { grid-area: 2 / 2; justify-self: end; }
+  .fire :global(.ph-key) { padding-inline: 8px; }
+  .throw {
+    --face: #f1ead8;
+    --lift: 9px;
+    grid-area: 2 / 1 / auto / span 2;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    width: 122px;
+    padding: 0 8px;
+    gap: 2px;
+    min-height: 106px;
+    margin-bottom: var(--lift);
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(rgb(255 255 255 / 0.5), transparent 24%), var(--face);
+    color: var(--ph-ink);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.8), 0 var(--lift) 0 #9d9682, 0 calc(var(--lift) + 3px) 0 1px rgb(0 0 0 / 0.4);
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.05s, box-shadow 0.05s;
+  }
+  .throw strong { font: 700 44px/1.1 var(--ph-tape); }
+  .throw span { font-size: 13px; line-height: 1.4; text-wrap: balance; }
+  .throw:hover { --face: var(--shell-hover); color: var(--shell-hover-ink); }
+  .throw:disabled { --face: #f1ead8; color: rgb(38 37 31 / 0.62); cursor: default; }
+  .throw[data-held] { transform: translateY(calc(var(--lift) - 1px)); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.5), 0 1px 0 #9d9682, 0 4px 0 1px rgb(0 0 0 / 0.4); }
 
-      function renderStats(s: TunnelStats) {
-        rEl.textContent = s.reflection.toFixed(4);
-        tEl.textContent = s.transmission.toFixed(4);
-        analyticEl.textContent = `T = ${s.analyticT.toFixed(4)}`;
-        energyEl.textContent = `${s.energy.toFixed(2)} ± ${s.energySpread.toFixed(2)}`;
-        normEl.textContent = s.norm.toFixed(4);
-        barR.style.width = `${s.reflection * 100}%`;
-        barIn.style.width = `${s.inside * 100}%`;
-        barT.style.width = `${s.transmission * 100}%`;
+  .tray { position: relative; scroll-margin-block: 16px; grid-area: 1 / 2 / 4; align-self: start; width: 162px; touch-action: none; cursor: crosshair; background: #37352c; border-radius: 6px; padding: 5px; box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.45), 0 1.5px 0 rgb(255 255 255 / 0.6); }
+  .tray svg { display: block; width: 100%; }
+  .tray output { position: absolute; right: 7px; top: 5px; color: var(--ph-guess); font-size: 26px; font-weight: 700; line-height: 1; text-shadow: 0 0 5px #37352c, 0 0 5px #37352c, 0 0 5px #37352c; pointer-events: none; }
+  .pit { fill: #211f19; stroke: #57534433; }
+  .mark { fill: rgb(255 181 46 / 0.2); stroke: var(--ph-guess); stroke-width: 2.4; opacity: 0; }
+  .tray :global([data-mark]) .mark { opacity: 1; }
+  .egg { opacity: 0; fill: #2fd07a; }
+  .shine { fill: #eafff2; }
+  .tray :global([data-egg]) .egg { opacity: 1; animation: drop 0.28s cubic-bezier(0.3, 1.5, 0.6, 1); }
+  @keyframes drop { from { transform: translateY(-26px) scale(1.25); opacity: 0; } }
 
-        v0El.textContent = s.barrierHeight.toFixed(2);
-        wEl.textContent = s.barrierWidth.toFixed(2);
-        k0El.textContent = s.k0.toFixed(2);
-        v0Slider.value = String(s.barrierHeight);
-        wSlider.value = String(s.barrierWidth);
-        k0Slider.value = String(s.k0);
+  .sheet {
+    position: relative;
+    margin: 0;
+    padding: 16px 12px 12px;
+    background: var(--ph-paper);
+    color: #2a2720;
+    transform: rotate(0.7deg);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.3), 2px 4px 0 rgb(0 0 0 / 0.14);
+  }
+  /* 板夾 */
+  .sheet::before { content: ''; position: absolute; top: -13px; left: 50%; width: 92px; height: 22px; margin-left: -46px; border-radius: 5px 5px 2px 2px; background: linear-gradient(#e9e5d8, #98927f); box-shadow: inset 0 1.5px 0 #fff, 0 2px 0 rgb(0 0 0 / 0.35); }
+  .sheet svg { display: block; width: 100%; overflow: visible; }
+  .sheet line { stroke: #c9764f; stroke-width: 0.5; opacity: 0.42; }
+  .sheet .bold { stroke-width: 1; opacity: 0.8; }
+  .sheet .thin { opacity: 0.45; }
+  .sheet text { fill: #7a3f22; font: 700 10.5px var(--ph-num); }
+  .sheet .y { text-anchor: end; dominant-baseline: central; }
+  .sheet .x { text-anchor: middle; font-size: 12px; }
+  .sheet .cap { text-anchor: end; font: 500 12px var(--shell-sans); }
+  .sheet .say { text-anchor: start; font-weight: 700; paint-order: stroke; stroke: var(--ph-paper); stroke-width: 5px; stroke-linejoin: round; }
+  .sheet p { min-height: 3.1em; margin: 4px 4px 0; font-size: 14.5px; line-height: 1.55; font-weight: 500; }
+  .sheet :global(.pt) { fill: #1f4f8c; }
+  .sheet :global(.bar) { stroke: #1f4f8c; stroke-width: 1.6; opacity: 1; }
+  .sheet :global(.none) { fill: var(--ph-paper); stroke: #1f4f8c; stroke-width: 1.6; }
+  .sheet :global(.rule) { stroke: var(--ph-red); stroke-width: 1.8; opacity: 1; }
+  .pair { display: flex; flex-wrap: wrap; gap: 10px 48px; align-items: center; justify-content: center; }
+  .fine-print { color: var(--ph-ink-soft); font-size: 15px; }
 
-        toggleBtn.textContent = s.running ? '⏸ 暫停' : '▶ 播放';
-        toggleBtn.classList.toggle('active-yellow', !s.running);
-        presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.preset === s.preset));
+  @media (max-width: 1120px) {
+    .bench { grid-template-columns: minmax(0, 1fr); }
+    .stage { grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr); }
+    .count { gap: 12px; padding: 0 8px; }
+    .count p { font-size: 14px; }
+    .layout { column-gap: 16px; }
+    .layout :global(.ph-bet) { column-gap: 14px; }
+    .layout :global(.ph-bet .ask) { font-size: 17px; }
+    .sheet { justify-self: center; width: min(100%, 420px); }
+  }
+  @media (max-width: 860px) {
+    .stage { --deck: 74px; grid-template-columns: minmax(0, 1fr) 102px minmax(0, 1fr); }
+    .cab { padding: 6px; }
+    .cab :global(.panel) { gap: 10px; padding: 12px 0 14px 8px; }
+    .far :global(.panel) { padding: 12px 8px 14px 0; }
+    .cab :global(.ph-screw) { display: none; }
+    .count, .far .count { padding: 0; flex-direction: column; align-items: stretch; gap: 6px; }
+    .far .count { flex-direction: column-reverse; }
+    .digits { flex: none; width: calc(100% - 8px); height: 50px; }
+    .far .digits { margin-left: 8px; }
+    .count p { grid-auto-flow: column; justify-content: space-between; padding: 0 8px 0 0; font-size: 13px; letter-spacing: 0.02em; }
+    .far .count p { padding: 0 0 0 8px; }
+    .rack div, .pane { height: 84px; }
+    .rack div { bottom: 34px; }
+    .desk :global(.panel) { padding: 20px 16px 22px; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    /* 「丟」放在右手拇指下面，抽和塞疊在左邊 */
+    .fire { grid-template-columns: 84px auto minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+    .fire > :global(#tn-more) { grid-area: 2 / 1; }
+    .fire > :global(.kind) { grid-area: 1 / 2 / 3; }
+    .throw { grid-area: 1 / 3 / 3; width: 100%; max-width: 260px; min-height: 118px; align-self: stretch; }
+    .layout :global(.ph-bet) { grid-template-rows: none; }
+    /* 判語印在問題原本的位置（overSmall）：緊跟著舞台，矮的手機也看得到整段，蛋盤也不會跳 */
+    .layout :global(.ph-bet .ask), .layout :global(.ph-bet .how), .layout :global(.ph-bet .told) { grid-column: 1 / -1; }
+    .layout :global(.ph-bet .acts) { grid-area: auto; flex-direction: column; align-items: flex-start; align-self: center; }
+    /* 按鍵那一欄寫死，字換了蛋盤才不會跟著變大 */
+    .layout :global(.ph-bet) { grid-template-columns: minmax(0, 250px) 110px; }
+    .layout :global(.ph-bet .ask) { font-size: 18px; }
+    .layout :global(.ph-bet .go) { width: 100%; padding-inline: 8px; font-size: 19px; letter-spacing: 0.04em; }
+    .tray { grid-area: auto; width: 100%; }
+  }
+</style>
+
+<script>
+  import { bet, button, knob, toggle } from '@/lib/physics/bench';
+  import { onDrag } from '@/lib/kit/input';
+  import { clamp, reducedMotion } from '@/lib/kit/juice';
+  import { createLoop } from '@/lib/kit/loop';
+  import { createRng } from '@/lib/kit/rng';
+  import { debug } from '@/lib/kit/debug';
+  import { sound } from '@/lib/kit/sound';
+  import { fitCanvas } from '@/lib/kit/canvas';
+  import { Stage, type Spots } from '@/lib/physics/lessons/tunneling-stage';
+  import { chance, fitDecay, MAX_PLATES, packetChance, steelExponent, steelPasses, WALL, type Tally } from '@/lib/physics/lessons/tunneling';
+
+  const $ = <T extends Element = HTMLElement>(q: string) => document.querySelector<T>(q)!;
+  const box = $('#tn-stage');
+  /** canvas 比舞台高出這麼多，鉛板才是從上面掉進來的 */
+  const ABOVE = 80;
+
+  /* ---------------- 舞台 ---------------- */
+
+  const stage = new Stage({
+    hit({ kind, pass }) {
+      const soft = clamp(1.4 / Math.sqrt(rate), 0.25, 1);
+      if (kind === 'steel' && pass) for (let i = 0; i < stage.plates; i++) sound.click({ id: `flap${i}`, freq: 1300 - i * 90, gain: 0.2 * soft, delay: i * 0.035, pan: -0.1 });
+      else if (!pass) {
+        sound.thud({ id: 'hit', gap: 34, freq: kind === 'steel' ? 210 : 118, gain: 0.42 * soft, release: 0.1, pan: -0.25 });
+        sound.click({ id: 'rattle', gap: 34, freq: kind === 'steel' ? 2600 : 760, gain: 0.1 * soft, delay: 0.03, pan: -0.2 });
       }
+    },
+    bell() {
+      // 櫃台鈴：兩個不成整數倍的高音，尾巴長
+      sound.tone({ id: 'bell', gap: 80, freq: 2093, release: 1.1, gain: 0.17, pan: 0.5 });
+      sound.tone({ id: 'bell2', gap: 80, freq: 5525, release: 0.35, gain: 0.05, pan: 0.5 });
+    },
+    plate(placed) {
+      if (placed) {
+        sound.thud({ id: 'plate', gap: 20, freq: 92, gain: 0.55, release: 0.16 });
+        sound.tone({ id: 'plate2', gap: 20, type: 'triangle', freq: 412, to: 396, release: 0.34, gain: 0.09 });
+        sound.tone({ id: 'plate3', gap: 20, freq: 1130, release: 0.16, gain: 0.05 });
+      } else sound.noise({ id: 'pull', gap: 20, release: 0.18, gain: 0.16, filter: { type: 'bandpass', freq: 900, to: 2600, q: 2 } });
+    },
+  });
+  const view = fitCanvas($<HTMLCanvasElement>('#tn-canvas'), { onResize: () => { measure(); loop.step(0); } });
+  function measure() {
+    const home = box.getBoundingClientRect();
+    const spot = (name: string) => {
+      const r = $(`[data-spot="${name}"]`).getBoundingClientRect();
+      return { x: r.left - home.left, y: r.top - home.top, w: r.width, h: r.height };
+    };
+    const rack = spot('rack');
+    stage.layout({
+      w: home.width, h: home.height, deck: parseFloat(getComputedStyle(box).paddingTop), rack,
+      hits: spot('hits'), passes: spot('passes'), left: spot('left'), inside: spot('inside'), right: spot('right'),
+    } satisfies Spots);
+  }
+  measure();
 
-      const scene = new TunnelingScene({ canvasId: 'tn-canvas', onStats: renderStats });
+  /* ---------------- 誰會過 ---------------- */
 
-      presetBtns.forEach((btn) => {
-        btn.addEventListener('click', () => scene.applyPreset(btn.dataset.preset as TunnelPresetId));
-      });
-      v0Slider.addEventListener('input', () => scene.setV0(Number(v0Slider.value)));
-      wSlider.addEventListener('input', () => scene.setBarrierWidth(Number(wSlider.value)));
-      k0Slider.addEventListener('input', () => scene.setK0(Number(k0Slider.value)));
-      toggleBtn.addEventListener('click', () => scene.toggle());
-      resetBtn.addEventListener('click', () => scene.reset());
+  /** 種子挑過：第四顆就會過，不必讓人等。機率沒有動手腳，後面照樣是一百顆過十顆左右 */
+  const rng = createRng(153);
+  const passes = () => (stage.kind === 'steel' ? steelPasses(stage.energy) : rng.chance(packetChance(stage.energy, stage.plates)));
 
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  /** 每種設定各記各的帳：同樣的東西、同樣的力氣畫在同一張紙上 */
+  const books = new Map<string, Map<number, Tally>>();
+  const book = () => {
+    const key = `${stage.kind}:${stage.energy.toFixed(1)}`;
+    if (!books.has(key)) books.set(key, new Map());
+    return books.get(key)!;
+  };
+  const record = (tally: Tally, thrown: number, through: number) => {
+    tally.thrown += thrown;
+    tally.through += through;
+    stale = true;
+  };
+  /** 現在這種牆的那一筆帳 */
+  const page = () => {
+    if (!book().has(stage.plates)) book().set(stage.plates, { thrown: 0, through: 0 });
+    return book().get(stage.plates)!;
+  };
+  function shoot() {
+    const pass = passes();
+    const tally = page();
+    stage.toss(pass, 1, () => record(tally, 1, +pass));
+  }
+
+  /* ---------------- 按住連丟 ---------------- */
+
+  const key = $<HTMLButtonElement>('#tn-throw');
+  /** 一秒幾顆 */
+  let rate = 1;
+  let held = -1;
+  let owed = 0;
+  let drone: ReturnType<typeof sound.tone> | null = null;
+  const press = () => {
+    if (held >= 0 || game.state === 'running') return;
+    attract = false;
+    held = 0;
+    owed = 0;
+    key.dataset.held = '';
+    shoot();
+  };
+  const release = () => {
+    held = -1;
+    rate = 1;
+    delete key.dataset.held;
+    stage.pace = '';
+    drone?.stop(0.12);
+    drone = null;
+  };
+  key.addEventListener('pointerdown', (event) => {
+    if (event.button) return;
+    key.setPointerCapture(event.pointerId);
+    press();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'] as const) key.addEventListener(type, release);
+  key.addEventListener('contextmenu', (event) => event.preventDefault());
+  key.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) press();
+  });
+  key.addEventListener('keyup', release);
+
+  /** 沒人碰的時候機器自己丟 */
+  let attract = true;
+  let wait = 0.5;
+
+  function keepThrowing(dt: number) {
+    if (attract) {
+      if ((wait -= dt) <= 0) {
+        wait = 1.25;
+        shoot();
+      }
+      return;
+    }
+    if (held < 0) return;
+    held += dt;
+    if (held < 0.4) return;
+    // 每多按一秒快 2.3 倍，八秒到頂
+    rate = Math.min(3000, 4 * 2.3 ** (held - 0.4));
+    stage.pace = `每秒 ${Math.round(rate).toLocaleString('zh-TW')} 顆`;
+    drone ??= sound.tone({ type: 'sawtooth', freq: 42, hold: Infinity, attack: 0.3, gain: 0.05, filter: { freq: 420, q: 2 }, pan: -0.2 });
+    drone.glide(42 * (rate / 4) ** 0.36, 0.1);
+    owed += rate * dt;
+    const tally = page();
+    let bulk = 0;
+    let lucky = 0;
+    for (; owed >= 1; owed--) {
+      // 每一顆都真的抽籤；球太多畫不下的，直接記帳
+      const pass = passes();
+      if (stage.shoot(pass, clamp(rate / 5, 1, 3), () => record(tally, 1, +pass))) continue;
+      bulk++;
+      lucky += +pass;
+    }
+    if (!bulk) return;
+    stage.book(bulk, lucky);
+    record(tally, bulk, lucky);
+  }
+
+  /* ---------------- 牆 ---------------- */
+
+  const less = button('tn-less', () => setPlates(stage.plates - 1));
+  const more = button('tn-more', () => setPlates(stage.plates + 1));
+  function setPlates(n: number) {
+    attract = false;
+    stage.plates = n;
+    retune();
+  }
+  $('.rack').addEventListener('click', (event) => {
+    if (game.state === 'running') return;
+    const r = $('.rack').getBoundingClientRect();
+    const slot = Math.floor(((event.clientX - r.left) / r.width) * MAX_PLATES) + 1;
+    setPlates(slot === stage.plates ? slot - 1 : slot);
+  });
+  /** 換了牆、力氣或丟的東西之後，該跟著變的 */
+  function retune() {
+    stage.retune();
+    less.disabled = stage.plates <= 1;
+    more.disabled = stage.plates >= MAX_PLATES;
+    const height = Math.sqrt(chance(stage.energy, stage.plates));
+    stage.gain = stage.kind === 'steel' ? 1 : 10 ** Math.max(0, Math.floor(-Math.log10(height) + 1e-9));
+    remark = null;
+    stale = true;
+  }
+
+  const energy = knob('tn-energy', (v) => {
+    attract = false;
+    stage.energy = v;
+    retune();
+  });
+  const kind = toggle('tn-kind', (on) => {
+    attract = false;
+    stage.kind = on ? 'electron' : 'steel';
+    retune();
+  });
+
+  /* ---------------- 紙 ---------------- */
+
+  const ink = $<SVGGElement>('#tn-ink');
+  const jot = $('#tn-jot');
+  const { x0, step, y0, decade } = ink.dataset as Record<string, string>;
+  let stale = true;
+  /** 寫在紙下面、等一下會被數字蓋掉的話 */
+  let remark: string | null = null;
+  function drawSheet() {
+    if (!stale) return;
+    stale = false;
+    const x = (n: number) => +x0 + n * +step;
+    const y = (p: number) => +y0 - Math.max(-5, Math.log10(p)) * +decade;
+    const parts: string[] = [];
+    const fit = stage.kind === 'electron' && stage.energy < WALL ? fitDecay(book()) : null;
+    if (fit) parts.push(`<line class="rule" x1="${x(0.7)}" y1="${y(Math.min(1, fit.at(0.7)))}" x2="${x(6.3)}" y2="${y(fit.at(6.3))}"/>`);
+    for (const [n, { thrown, through }] of book()) {
+      if (!thrown) continue;
+      if (!through) {
+        // 還沒等到：只知道比這裡低
+        const at = y(1 / thrown);
+        parts.push(`<circle class="none" cx="${x(n)}" cy="${at}" r="4.4"/><path class="none" d="M${x(n)} ${at + 5}v11m-4 -5l4 5l4 -5"/>`);
+        continue;
+      }
+      const p = through / thrown;
+      const err = 1 / Math.sqrt(through);
+      parts.push(`<line class="bar" x1="${x(n)}" x2="${x(n)}" y1="${y(Math.min(1, p * (1 + err)))}" y2="${y(p * Math.max(0.12, 1 - err))}"/><circle class="pt" cx="${x(n)}" cy="${y(p)}" r="4.8"/>`);
+    }
+    ink.innerHTML = parts.join('');
+    const here = book().get(stage.plates);
+    const count = here?.thrown ? `${stage.plates} 片牆，丟 ${here.thrown.toLocaleString('zh-TW')} 顆，過 ${here.through.toLocaleString('zh-TW')} 顆。` : `${stage.plates} 片牆，還沒丟。`;
+    jot.textContent = remark ?? count + (fit ? `排成一直線：每多一片，剩 ${fit.factor.toFixed(1)} 分之一。` : aside());
+  }
+  function aside(): string {
+    if (stage.kind === 'steel') return steelPasses(stage.energy) ? '推得開，每顆都過。' : `鋼珠也不是絕對過不去，只是大約要丟 1 後面 ${(steelExponent() / 1e28).toFixed(0)}×10²⁸ 個零那麼多次。`;
+    if (stage.energy <= WALL) return '';
+    return packetChance(stage.energy, stage.plates) > 0.96 ? '剛好是這個力氣，牆像不存在。' : '推得開門了，還是有些自己彈回來。';
+  }
+
+  /* ---------------- 蛋盤：一百格，猜的塗橘圈，過的掉進來 ---------------- */
+
+  const tray = $('#tn-tray');
+  const pits = [...tray.querySelectorAll<SVGGElement>('svg > g')];
+  const said = $<HTMLOutputElement>('#tn-guess');
+  let guess: number | null = null;
+  let locked = false;
+  const mark = (n: number | null) => {
+    guess = n;
+    pits.forEach((pit, i) => pit.toggleAttribute('data-mark', n !== null && i < n));
+    said.textContent = n === null ? '' : String(n);
+    tray.setAttribute('aria-valuenow', String(n ?? 0));
+  };
+  const fill = (n: number) => pits.forEach((pit, i) => pit.toggleAttribute('data-egg', i < n));
+  const guessAt = (p: { x: number; y: number }) => {
+    // 直的一格差十顆，橫的一格差一顆；拉到盤子下面就是 0
+    const cell = tray.clientWidth / 10;
+    const row = Math.floor((tray.clientHeight - p.y) / cell);
+    if (row < 0) return 0;
+    return clamp(Math.min(9, row) * 10 + clamp(Math.floor(p.x / cell), 0, 9) + 1, 0, 100);
+  };
+  const say = (n: number) => {
+    if (n !== guess) sound.click({ id: 'egg', gap: 30, freq: 700 + n * 9, gain: 0.08 });
+    mark(n);
+    game.arm();
+  };
+  onDrag(tray, {
+    start(p) {
+      if (locked) return false;
+      attract = false;
+      fill(0);
+      say(guessAt(p));
+    },
+    move: (p) => say(guessAt(p)),
+  });
+  tray.addEventListener('keydown', (event) => {
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 10, ArrowDown: -10 }[event.key];
+    if (!by || locked) return;
+    event.preventDefault();
+    fill(0);
+    say(clamp((guess ?? 0) + by, 0, 100));
+  });
+
+  /* ---------------- 下注 ---------------- */
+
+  const ROUNDS = [
+    {
+      plates: 4, energy: 2,
+      ask: '牆加厚一倍，一百顆會過幾顆？', how: '',
+      verdict: (g: number | null, n: number) =>
+        g !== null && g <= 2 ? `過了 ${n} 顆，你猜對了。平均三百顆才過一顆，按住「丟」等下一聲叮。`
+        : `${g === null ? '' : `你猜 ${g} 顆，`}過了 ${n} 顆。不是少一半，是平均三百顆才過一顆。按住「丟」等下一聲叮。`,
+    },
+    {
+      plates: 4, energy: 5.5,
+      ask: '力氣夠推開門了，一百顆會過幾顆？', how: '力氣轉到 5.5，還是四片牆。換成鋼珠的話，一百顆全過。',
+      verdict: (g: number | null, n: number) =>
+        `${g === null ? '' : `你猜 ${g} 顆，`}過了 ${n} 顆${g !== null && Math.abs(g - n) <= 5 ? '，很準' : ''}。門推得開，它還是自己彈回來：牆的前後兩面都會反射一點波，疊起來就擋掉一大半。`,
+    },
+  ];
+  let round = 0;
+  const game = bet<number, number>('tn-bet', {
+    guess: () => guess,
+    async measure() {
+      attract = false;
+      release();
+      locked = true;
+      fill(0);
+      const { plates, energy: e } = ROUNDS[round];
+      frame(tray);
+      stage.kind = 'electron';
+      kind.on = true;
+      energy.value = stage.energy = e;
+      stage.plates = plates;
+      stage.retune();
+      retune();
+      lock(true);
+      // 籤先抽好，再演給人看。演出萬一出錯，答案還在：照樣講結果、照樣解鎖，不會整台卡在「…」
+      const draws = Array.from({ length: 100 }, passes);
+      const through = draws.filter(Boolean).length;
+      const tally = page();
+      let landed = 0;
+      try {
+        await stage.rest(0.7);
+        await stage.volley(draws, {
+          rate: (r) => (rate = r),
+          land(pass) {
+            record(tally, 1, +pass);
+            if (pass) fill(++landed);
+          },
+        });
+        await stage.rest(0.4);
+      } catch (error) {
+        console.error('一百顆沒演完', error);
+      }
+      fill(through);
+      rate = 1;
+      return through;
+    },
+    verdict: (g, n) => ROUNDS[round].verdict(g, n),
+    reset() {
+      locked = false;
+      round = (round + 1) % ROUNDS.length;
+      fill(0);
+      mark(null);
+      ask();
+    },
+    onState(state) {
+      if (state !== 'told') return;
+      lock(false);
+      retune();
+      // 紙條要半秒才吐完，吐完才知道有多長
+      setTimeout(() => {
+        // 他已經捲過去看別的了，就不要把他拉回來
+        if ($('#tn-bet').getBoundingClientRect().bottom > innerHeight / 4) frame($('#tn-bet [data-told]'));
+      }, 520);
+    },
+  });
+  /** 量的時候整台都不能動，不然別的球、別的牆會混進這一百顆 */
+  function lock(on: boolean) {
+    for (const c of [less, more, energy, key, kind]) c.disabled = on;
+  }
+  /** 手機上按鍵在舞台下面一整個畫面。捲到從舞台頂端到 el 底下都看得到；裝不下就先顧舞台，頂多切掉鉛板的提把 */
+  function frame(el: Element) {
+    const { top } = box.getBoundingClientRect();
+    const over = el.getBoundingClientRect().bottom + 12 - innerHeight;
+    const by = over > top ? Math.min(over, top + 40) : clamp(0, over, top);
+    if (Math.abs(by) > 1) scrollBy({ top: by, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+  function ask() {
+    const { ask, how } = ROUNDS[round];
+    game.pose(ask, how || `兩片牆的時候過了 ${first} 顆。用手指把你猜的塗出來。`);
+  }
+
+  /* ---------------- 開場：上一個人已經丟了一百顆 ---------------- */
+
+  let first = 0;
+  for (let i = 0; i < 100; i++) first += +passes();
+  stage.hits = 100;
+  stage.passes = first;
+  record(page(), 100, first);
+  fill(first);
+  retune();
+
+  const loop = createLoop({
+    // 紙和舞台一起算：手機上舞台捲出去了，紙還在畫面裡
+    element: box.parentElement!,
+    update(dt) {
+      keepThrowing(dt);
+      stage.update(dt);
+    },
+    render() {
+      const { ctx } = view;
+      view.clear();
+      ctx.save();
+      ctx.translate(0, ABOVE);
+      stage.draw(ctx);
+      ctx.restore();
+      drawSheet();
+    },
+    onVisible: (visible) => visible || release(),
+  });
+  document.fonts?.ready.then(measure);
+  loop.start();
+  debug({ stage, loop, game, books, setPlates, mark: say, energy, setAttract: (on: boolean) => (attract = on) });
+</script>

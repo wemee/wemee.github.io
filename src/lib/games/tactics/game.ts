@@ -140,7 +140,8 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
     if (world.focus !== null) {
       const { kind, mute, encore } = state.actors[world.focus];
       const last = remarks[world.focus];
-      hooks.caption(last ? `剛才${last}。` : mute ? '忘詞了，這場不演。' : `${CAST[kind].does}${encore ? '，連演兩次' : ''}。`, CAST[kind].name);
+      const does = mute ? '忘詞了，這場不演。' : `${CAST[kind].does}${encore ? '，連演兩次' : ''}。`;
+      hooks.caption(last && !mute ? `剛才${last}。${does}` : does, CAST[kind].name);
       return;
     }
     const moved = past.length > 0;
@@ -565,7 +566,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
         }
         if (phase === 'show') settleNow();
         if (key in hands) nudge(hands[key]);
-        else if (key === 'gong') onGong();
+        else if (key === 'gong') strikeNow();
         else if (key === 'undo') undo();
         else if (key === 'restart') restart();
         else if (key === 'hint') prompt();
@@ -597,6 +598,14 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
 
   /** 鑼有兩個用途：開演，以及謝幕之後的下一幕 */
   let onGong = gong;
+  function strikeNow(): void {
+    // 還在謝幕就急著敲：謝幕快轉完。暖場沒有結算要看，直接下一幕
+    if (phase === 'won' && show.busy) {
+      for (let i = 0; i < 600 && show.busy; i++) show.update(1 / 30);
+      if (episode.mode !== 'warm') return;
+    }
+    onGong();
+  }
 
   // ── 沒人動的時候 ──
 
@@ -732,7 +741,7 @@ export function createGame(box: HTMLElement, hooks: Hooks, fonts: World['fonts']
     undo, restart, prompt, focus,
     choose,
     gong: () => {
-      if (!wake()) onGong();
+      if (!wake()) strikeNow();
     },
     /** 謝幕後的鑼要做什麼；給 null 就回到開演 */
     setGong: (fn: (() => void) | null) => (onGong = fn ?? gong),

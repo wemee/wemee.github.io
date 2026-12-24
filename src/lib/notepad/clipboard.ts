@@ -1,10 +1,12 @@
 // Clipboard sanitization helpers for the quick notepad.
 //
-// Split out from _NotepadApp.tsx so the pure logic is testable without a
-// React runtime. The two browser-only helpers (reencodeAsPng,
-// writeImageToClipboard) are still exported here for colocation, but they
-// require a real browser environment (createImageBitmap / canvas /
-// ClipboardItem) and are exercised by manual QA, not unit tests.
+// Pure logic lives here so it is testable without the page. The two
+// browser-only helpers (reencodeAsPng, writeImageToClipboard) are still
+// exported here for colocation, but they require a real browser environment
+// (createImageBitmap / canvas / ClipboardItem) and are exercised by manual QA,
+// not unit tests.
+
+import { isBlank, parse, textOf } from './note';
 
 // LocalStorage key for the copy-with-styles toggle.
 export const KEEP_STYLES_KEY = 'wemee-notepad-keep-styles';
@@ -62,30 +64,89 @@ export function sanitizeFragmentToHtml(
     return container.innerHTML;
 }
 
+// Tags that run, load or submit something. None of them belong in a note.
+// SVG 動畫也算：<animate attributeName="href" values="javascript:…"> 可以在事後把乾淨的連結換掉。
+const ACTIVE = 'script, style, link, meta, base, title, iframe, frame, object, embed, applet, form > button, noscript, template, animate, set, animateTransform, animateMotion';
+
+// Remove everything that could run code when the HTML goes into the page.
+// Used for pasted HTML, imported files and notes read back from IndexedDB
+// (older versions stored pastes without this check).
+export function stripActive(root: ParentNode): void {
+    root.querySelectorAll(ACTIVE).forEach((el) => el.remove());
+    root.querySelectorAll('*').forEach((el) => {
+        for (const { name, value } of [...el.attributes]) {
+            const url = /^(href|src|action|formaction|xlink:href)$/i.test(name) && value.replace(/[\s\u0000-\u001f]/g, '');
+            if (/^on|^srcdoc$|^contenteditable$/i.test(name) || (url && /^(javascript|vbscript|data:text)/i.test(url))) {
+                el.removeAttribute(name);
+            }
+        }
+    });
+}
+
+// A note's stored HTML, ready to go on the paper. Parsed in a <template>, so
+// nothing loads or runs before it has been checked.
+export function safeFragment(html: string): DocumentFragment {
+    const fragment = parse(html);
+    stripActive(fragment);
+    return fragment;
+}
+
+// Google Docs wraps the whole clipboard in <b style="font-weight:normal"> and
+// marks real bold with styled spans. Dropping styles without this step turns
+// everything bold and loses the parts that were.
+function keepEmphasis(root: ParentNode): void {
+    root.querySelectorAll<HTMLElement>('b, strong').forEach((el) => {
+        if (/^(normal|[1-4]00)$/.test(el.style.fontWeight)) el.replaceWith(...el.childNodes);
+    });
+    root.querySelectorAll<HTMLElement>('span').forEach((el) => {
+        const { fontWeight, fontStyle } = el.style;
+        for (const tag of [/^(bold|bolder|[6-9]00)$/.test(fontWeight) && 'b', fontStyle === 'italic' && 'i']) {
+            if (!tag) continue;
+            const wrap = document.createElement(tag);
+            wrap.append(...el.childNodes);
+            el.append(wrap);
+        }
+    });
+}
+
 // Sanitize an HTML string coming from an external clipboard before we
 // insert it into the editor. External sources (Google Sheets, Word, web
 // pages) ship inline `color` / `background` / `font` declarations sized
-// for *their* surface — black text on white. The notepad runs a dark
-// theme, so honoring those styles makes pasted text invisible. We always
-// strip presentation, regardless of the keep-styles copy toggle.
+// for *their* surface. On yellow ruled paper those break both the look and
+// the line grid, so we always strip presentation, regardless of the
+// keep-styles copy toggle.
 //
 // What survives: semantic tags (<p>, <br>, <strong>, <em>, <ul>, <li>,
 // <table>, <img>, …) and structural attributes like <img src>.
-// What gets dropped: every <style>/<link>/<script>/<meta> node, every
-// inline `style` attribute, every `class` attribute.
+// What gets dropped: active content, comments, every inline `style`
+// attribute, every `class` and `id`.
 export function sanitizePastedHtml(html: string): string {
-    const container = document.createElement('div');
-    container.innerHTML = html;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const root = template.content;
 
-    container
-        .querySelectorAll('style, link, script, meta')
-        .forEach((el) => el.remove());
+    stripActive(root);
+    keepEmphasis(root);
+    root.querySelectorAll<HTMLElement>('*').forEach((el) => {
+        stripAllStyling(el);
+        el.removeAttribute('id');
+        for (const old of ['bgcolor', 'color', 'face', 'align', 'valign']) el.removeAttribute(old);
+    });
+    const comments = document.createNodeIterator(root, 128 /* SHOW_COMMENT */);
+    for (let node = comments.nextNode(); node; node = comments.nextNode()) (node as Comment).remove();
 
-    container
-        .querySelectorAll<HTMLElement>('*')
-        .forEach((el) => stripAllStyling(el));
+    return template.innerHTML;
+}
 
-    return container.innerHTML;
+// What to insert when the clipboard offers several versions of one thing.
+// Excel and Word add a rendered picture of the text — the words win. "Copy
+// image" in a browser adds an <img> pointing at the original site — the file
+// wins, because a link to someone else's server is gone when we're offline.
+export function pasteAs(html: string, text: string, images: number): 'images' | 'html' | 'text' | null {
+    const words = !!html && !!textOf(html).trim();
+    if (images && !words) return 'images';
+    if (html && !isBlank(html)) return 'html';
+    return text ? 'text' : null;
 }
 
 // Returns the `<img>` if the fragment is essentially just one image (no

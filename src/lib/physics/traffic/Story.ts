@@ -14,8 +14,8 @@ import type { SignColor, SignLine } from './Sign';
  */
 export type Phase = 'calm' | 'spreading' | 'jammed' | 'faded' | 'driving' | 'flat';
 
-/** 這場塞車怎麼來的：你點的、自駕車開太快、自駕車慢到擋路、自駕車收工後自己長回來 */
-export type Cause = 'tap' | 'greedy' | 'block' | 'recall';
+/** 這場塞車怎麼來的：你點的、自駕車開太快、自駕車慢到擋路、自駕車收工後自己長回來、散了又自己塞回來 */
+export type Cause = 'tap' | 'greedy' | 'block' | 'recall' | 'again';
 
 export interface Speech {
   lines: SignLine[];
@@ -30,8 +30,8 @@ const FLAT = 1.5 / KMH;
 /** 到這個台數為止，只踩一腳留不下塞車；連踩好幾腳的話，16 台也塞得起來（RingCore.test.ts） */
 const ROOMY = 17;
 
-/** 塞著的時候，自駕車開超過順暢車速的這個比例就會撞進車陣（19～26 台都試過） */
-const TOO_FAST = 0.64;
+/** 塞著的時候，自駕車開超過順暢車速的這個比例，開再久都熨不平（20～25 台、每 0.5 km/h 都試過）。不到的話撞進車陣也只是一時 */
+const TOO_FAST = 0.67;
 
 const line = (text: string, color: SignColor): SignLine => ({ text, color });
 const two = (a: string, ac: SignColor, b: string, bc: SignColor): SignLine[] => [line(a, ac), line(b, bc)];
@@ -194,7 +194,8 @@ export class Story {
     const { phase, flatFor } = this;
     const cruising = !!steady && steady.speed >= SLOW;
     if ((phase === 'spreading' || phase === 'faded') && this.slowFor > 3) {
-      if (!this.origin) this.begin('recall');
+      // 說過「散了」之後才又塞起來的。可能從頭到尾沒派過自駕車，不能說是它收工害的
+      if (!this.origin) this.begin('again');
       this.jamMean = s.mean;
       this.enter('jammed');
     } else if (phase === 'spreading' || phase === 'jammed') {
@@ -341,6 +342,8 @@ export class Story {
     if (phase === 'driving') return this.driving();
     if (phase === 'flat') return this.flat();
     if (phase === 'faded') {
+      const { max, min } = core.snapshot();
+      if (max - min > FLAT) return { lines: two('又有點晃', 'amber', '看它散不散', 'amber') };
       if (this.faded === 'held') return { lines: two('還是平的', 'green', '沒再塞回來', 'amber') };
       return { lines: two('自己散了', 'green', this.faded === 'roomy' ? `${core.cars.length}台不夠擠` : '這次沒塞起來', 'amber') };
     }
@@ -413,6 +416,8 @@ export class Story {
     switch (this.origin?.cause) {
       case 'greedy': return two('你開太快', 'amber', '才塞回來的', 'red');
       case 'block': return two('你剛剛擋路', 'amber', '才塞成這樣', 'red');
+      case 'again':
+        return this.taps ? two('本來散了', 'amber', '又塞回來了', 'red') : two('這次你沒踩', 'amber', '它自己長回來', 'red');
       case 'recall':
         return this.taps ? two('收工沒多久', 'amber', '就塞回來了', 'red') : two('這次你沒踩', 'amber', '它自己長回來', 'red');
       default: return this.taps > 1 ? two(`你踩了${this.taps}腳`, 'amber', '都算你的', 'amber') : null;
@@ -503,6 +508,7 @@ export class Story {
       greedy: '塞回來之後',
       block: '你擋路之後',
       recall: '自駕車收工',
+      again: '又塞回來之後',
     };
     const t = Math.max(0, core.time - origin.at);
     return {

@@ -1,55 +1,54 @@
 ---
-title: "【太可怕了】Clawdbot 橫空出世！不用月費、資料絕不外洩、還會主動找你聊天？"
-description: "Clawdbot 被吹捧成「明天就能讓你躺著登月」的神器，但這真的是事實嗎？讓我們戳破這個美夢，正視 AI 發展中的現實與技術限制。"
+title: "它整晚都在問：天亮了沒"
 pubDate: 2026-01-27
-tags: ["AI", "Clawdbot", "Technology", "Hype"]
-image: "/images/blog/clawdbot-hype-vs-reality.webp"
+updatedDate: 2026-12-24
+description: "一個 AI 助理半夜醒來約 25 次，每次花 0.75 美元，只為了看有沒有事要做。一月那篇潑冷水的舊文猜中了帳單，猜錯了原因，還漏掉更危險的兩件事。"
+author: "wemee (with AI assistant)"
+tags: ["AI", "AI Agent", "Clawdbot"]
 ---
 
-## **（內容農場模式 ON）**
+一月底的某個午夜，有人在 Anthropic 的 API 帳戶裡存了 20 美元，然後去睡覺。[醒來時餘額是 0](https://x.com/BenjaminDEKR/status/2017644773356548532)。
 
-你還在傻傻每個月付 20 美金給 OpenAI 嗎？你還在擔心把公司機密丟給雲端 AI 會被告嗎？快醒醒！現在科技圈已經炸鍋了！一款名為 **Clawdbot** 的神秘 AI 正在席捲全球開發者社群，所有人都瘋了！
+他的 AI 助理 OpenClaw 整晚每半小時醒來一次，把約 12 萬 token 的對話紀錄整份送給 Claude Opus，看有沒有事要做。照他的說法，它等於一直在問「天亮了沒」，然後得到「還沒，還是晚上」。問一次約 0.75 美元，問了約 25 次，[光這一項就是 18.75 美元](https://www.notebookcheck.net/Free-to-use-AI-tool-can-burn-through-hundreds-of-Dollars-per-day-OpenClaw-has-absurdly-high-token-use.1219925.0.html)。
 
-為什麼？因為它 **完全運行在你自己的電腦上**！沒錯，它就住在你的 Mac Mini 裡，它是你私人的、專屬的、絕對聽話的數位管家。而且最可怕的是—— **它有記憶！它活著！**
+這個功能叫心跳（heartbeat）。[一月那一版的文件](https://github.com/openclaw/openclaw/blob/v2026.1.24/docs/gateway/heartbeat.md)寫著：預設就開，用 API key 的話每 30 分鐘一次；沒事就回一句 `HEARTBEAT_OK`，而這句話預設不會傳給你。所以它整晚沒有吵他，只留下帳單。
 
-不同於那些你問一句它回一句的死板機器人，Clawdbot 擁有 **「長期記憶」**，它記得你上週說過想吃什麼，記得你昨天未完成的專案。更驚悚的是，它具備 **「主動性」 (Proactivity)**！如果天氣不好，它會主動傳 LINE 或 Telegram 提醒你帶傘；如果你忘記回老闆郵件，它會主動敲你說：「欸，這封信很重要，要不要我幫你回？」
+## 舊文說過早上會看到帳單
 
-這不是科幻電影，這是已經發生的現實！它能操控你的瀏覽器、幫你讀寫檔案、甚至幫你寫程式碼然後自己執行！想像一下，當你在睡覺時，Clawdbot 正在你的電腦上幫你整理資料、回復客戶、分析股市。這哪裡是 AI 助理？這根本是一個 **如果不小心就會取代你工作的超級員工**！
+這一頁最早是 2026 年 1 月 27 日貼的，當時 OpenClaw 還叫 Clawdbot。[就在那天](https://laravel-news.com/clawdbot-rebrands-to-moltbot-after-trademark-request-from-anthropic)，因為 Anthropic 提出商標疑慮，它改名 Moltbot，[兩天後又改成 OpenClaw](https://openclaw.ai/blog/introducing-openclaw)。
 
-網路上已經傳瘋了：「這東西根本是 Jarvis 原型」、「OpenAI 瑟瑟發抖」、「生產力提升 1000%」。你還不趕快去下載？晚了就來不及了，這就是通往財富自由的秘密武器啊！
+那篇的前半是戲仿，學內容農場的口氣：
 
----
+> 你還在傻傻每個月付 20 美金給 OpenAI 嗎？……快醒醒！……它有記憶！它活著！……想像一下，當你在睡覺時，Clawdbot 正在你的電腦上幫你整理資料……
 
-## **（現實與技術層面戳破模式，請正視問題）**
+四天後，就有人一個晚上付掉了 20 美元。
 
-好，冷水潑下來，我們回到地球。
+後半是潑冷水，有一句說中了：「你早上醒來發現不是工作做完了，而是信用卡刷爆了。」原因卻猜錯了。它以為錢會花在 AI 賣力工作的時候，例如查一張機票，在背景反覆想上幾十輪。它也提到這種工具要不斷輪詢（polling），但只擔心吃記憶體，沒想到輪詢一次就付一次模型的錢，閒著也付。
 
-剛才那些讓人看了腎上腺素飆升的內容，就是標準的「技術焦慮製造機」。Clawdbot 確實是一個有趣的開源專案（Open Source Project），但把它吹捧成「明天就能讓你躺著登月」的神器，不僅誤導大眾，還掩蓋了 AI 發展中真正的技術限制與成本問題。
+隱私倒是說對了。只要接的是雲端模型，「資料絕不外洩」就不成立。那一夜每半小時送出去一次的 12 萬 token，就是他的對話紀錄。
 
-讓我們把這個「美夢」拆解開來，看看裡面到底裝了什麼：
+## 裝起來很容易，出事也是
 
-### 1. 所謂的「免費」與「在地端」，其實還是要付過路費
-內容農場最愛說「Running Locally（在地運行）」等於「免費」且「隱私無敵」。但 Clawdbot 這類工具的架構，通常是作為一個「代理層（Agent Gateway）」。
-是的，程式邏輯是在你的電腦跑，資料庫也在你電腦裡，但它的 **大腦**（負責理解語意、生成文字的部分）通常還是得透過 API 連線到 Anthropic (Claude) 或 OpenAI (GPT)。
+舊文還說，要用它得先裝 Python/Node.js、設定 Docker。只有 Node.js 說對了，而且[安裝程式會幫你裝](https://github.com/openclaw/openclaw/blob/v2026.1.24/docs/install/installer.md)。[當時的安裝頁](https://github.com/openclaw/openclaw/blob/v2026.1.24/docs/install/index.md)只要一行指令，系統需求列的是 Node 22 以上和作業系統，沒有 Python，也沒有 Docker。改名 OpenClaw 那天，它在 GitHub 上已經超過十萬顆星。
 
-*   **成本陷阱：** 只要它在運作，你的 API 費用就在燃燒。特別是這種「Agentic AI（代理式 AI）」，它為了完成一個任務（例如：幫我查機票），可能會在背景進行數十次的自我對話與思考循環（Loop）。一個不小心，你早上醒來發現不是工作做完了，而是信用卡刷爆了。
-*   **隱私假象：** 只要用到了雲端 API，你的對話內容依然會被傳送到 AI 廠商的伺服器進行推論。除非你真的在家裡跑一個 70B 參數以上的本地模型（這需要極其昂貴的顯卡），否則所謂的「完全隱私」只是行銷話術。
+真正該擔心的兩件事，舊文一個字都沒提。
 
-### 2. 「主動性」與「長期記憶」的技術代價
-「它會主動找你說話」聽起來很酷，但在工程實作上，這意味著它需要一個全天候運行的監聽服務（Daemon），不斷地輪詢（Polling）你的狀態或觸發條件。
+一件是點個連結就可能被接管。漏洞編號 [CVE-2026-25253](https://nvd.nist.gov/vuln/detail/CVE-2026-25253)，嚴重程度 8.8 分，滿分 10 分。你點開惡意網頁，瀏覽器就把控制 OpenClaw 的 token 交了出去。[發現者示範](https://depthfirst.com/post/1-click-rce-to-steal-your-moltbot-data-and-keys)拿到 token 之後，先把「執行前問你」關掉，再在你的電腦上跑任意指令。只開在自己電腦上也躲不掉，因為連線是你的瀏覽器發出去的。舊文貼出那天，能裝到的最新版還帶著這個洞，三天後的 2026.1.29 版才補上。
 
-*   **資源消耗：** 這東西就像一個吃記憶體的怪獸，如果你用的是幾年前的舊電腦，光是跑環境就能讓你卡頓。
-*   **誤判干擾：** 目前的 AI 對於「何時該打擾人類」的判斷力仍然很弱。你以為它是 Jarvis，現實中它可能像是那個一直傳長輩圖的遠房親戚，在你開會時跳出來問你要不要訂午餐。
+另一件在技能市集 ClawHub。資安公司 Koi 在 2 月 1 日公布，他們[檢查了上面全部 2,857 個技能](https://www.paloaltonetworks.com/blog/security-operations/clawhavoc-ai-agent-skills-poisoning/)，341 個是惡意的，大約每八個就有一個。常見的手法是在說明裡寫一段「先決條件」，要你先裝另一個東西，而那個東西會偷密碼。到 2 月 16 日，市集長到一萬多個技能，惡意的變成 824 個。
 
-### 3. 設定門檻極高，並非「人人可用」
-這類開源專案目前大多處於「極客玩具（Geek's Toy）」階段。你要用它？請先打開終端機（Terminal），安裝 Python/Node.js 環境，配置 Docker，申請 API Key，處理環境變數，甚至要自己 Debug 依賴套件的衝突。
-對於一般使用者來說，這不是「下載安裝」就能用的東西，而是一場充滿報錯訊息的惡夢。
+## 十二月，預設終於關了
 
-### 4. 雞皮蒜毛被吹成登月計畫
-這正是目前 AI 圈最大的問題。開發者做出了一個「能透過 API 讀寫本地檔案」的功能（這在程式界其實是幾十年的舊技術，只是加上了 LLM 介面），就被過度解讀成「AI 擁有自主意識操控電腦」。
-這就像是有人把掃地機器人貼上兩顆眼睛，然後媒體就報導「機器人擁有人類視覺」一樣荒謬。
+付掉 20 美元的那個人當天就改了設定，說心跳的花費[降到原本的兩百到四百分之一](https://x.com/BenjaminDEKR/status/2017660150463582282)。
 
-## **結論：**
-Clawdbot 這類工具展示了「Agentic Workflow（代理工作流）」的未來潛力，這確實是技術的進步方向。但在 AI 的容錯率、推論成本和使用體驗達到甜蜜點之前，這些工具更適合作為 **工程師的實驗場**，而不是普通人的救世主。
+官方花了十個月。12 月 2 日發布的 2026.12.1 版，[新安裝的定時檢查才改成預設關閉](https://github.com/openclaw/openclaw/pull/202671)，理由是使用者沒叫它盯任何東西，它也會每 30 分鐘花掉他們的額度。從舊版升級上來的不會跟著關；[有人提議一次全關、再問每個人要不要打開](https://github.com/openclaw/openclaw/issues/225460)，到 12 月 24 日還沒定案。
 
-別被那些「財富自由」、「取代人類」的標題騙了。AI 是工具，而在你學會如何精準地揮舞這把錘子之前，它更有可能先砸到你自己的腳（或是荷包）。
+已經裝了的人，可以先做這幾件事：
+
+- 用 `openclaw update` 更新，它會順便把舊的心跳[轉成定時工作](https://docs.openclaw.ai/gateway/heartbeat)；自己用 npm 重裝的，要補跑 `openclaw doctor --fix`。版本還停在七月以前的，先看[官方的升級說明](https://docs.openclaw.ai/install/updating#upgrading-very-old-versions)，有些舊資料要先升到 2026.9.5 才搬得過來。
+- 跑 `openclaw automations list --all`，找出每 30 分鐘跑一次的那一項，新安裝的叫 Proactive check。用不到就 `openclaw automations disable <job-id>`。要留著，就限定白天才跑：`openclaw automations edit <job-id> --active-hours-start 08:00 --active-hours-end 23:00`。想再省，[同一個指令加 `--model`](https://docs.openclaw.ai/cli/cron#models) 可以換便宜的模型，但別挑太小的，[官方提醒](https://docs.openclaw.ai/gateway/security/prompt-injection)小模型容易被騙。
+- 在模型供應商的後台設花費上限。那個人只賠 20 美元，是因為帳戶裡只有 20 美元。
+- 裝技能之前先讀過原始碼，看到要你「先裝這個」就停。[官方文件](https://docs.openclaw.ai/tools/skills)也說，第三方技能要當成不可信的程式碼。
+- 不要一開始就給全部權限。把 `tools.exec.mode` 設成 [`ask`](https://docs.openclaw.ai/tools/permission-modes)，沒核准過的指令會先問你。沙盒[預設是關的](https://docs.openclaw.ai/gateway/security/prompt-injection)，指令會直接在你的電腦上跑。
+
+想知道為什麼連「沒事」都這麼貴，可以自己刻一個 agent。[AI Agent 八堂課](/lab/agent/)不用框架，第五課寫記憶的時候，你會看到對話越疊越長，而且每問一次都要整份帶上。模型跑在免費的 Colab 上，不用 API key，寫錯了也不會收到帳單。
