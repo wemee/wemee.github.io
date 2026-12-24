@@ -2,7 +2,7 @@
 import { ease, lerp } from '@/lib/kit/juice';
 import { PAPER, YELLOW, shade, write, type Pt as Px } from '../paper/pen';
 import type { Plot } from '../paper/plot';
-import { cell, spot, tally, toward, weigh, type Corner, type Pt, type Weights } from './chaos';
+import { cell, spot, tally, toward, verdict, weigh, type Corner, type Pt, type Weights } from './chaos';
 import { INK, RED, drawFaces } from './die';
 import { TRIANGLE, holeOf } from './draw';
 
@@ -53,7 +53,7 @@ export function room(x0: number, x1: number, h: number, under: number): Room {
   const top = narrow ? 74 : 84;
   const play = Math.min(w - (narrow ? 104 : 200), (h - top - under - 44) / TALL);
   // 比的時候：下面留給字和山
-  const say = narrow ? 62 : 44;
+  const say = narrow ? 62 : w < 800 ? 76 : 44;
   const hill = Math.max(Math.min(h * 0.26, 190), narrow ? 116 : 126);
   const label = narrow ? 52 : 58;
   const head = narrow ? 20 : 34;
@@ -63,7 +63,7 @@ export function room(x0: number, x1: number, h: number, under: number): Room {
     play: { x: mid, y: top, size: play },
     mine: { x: x0 + w * 0.25, y: head, size },
     theirs: { x: x0 + w * 0.75, y: head, size },
-    say: { x: mid, y: base + label, w: Math.min(w - 28, 760) },
+    say: { x: mid, y: base + label, w: Math.min(w - 28, 860) },
     hill: { x: x0 + (narrow ? 16 : w * 0.08), y: base + label + say, w: w - (narrow ? 32 : w * 0.16), h: hill },
     narrow,
   };
@@ -184,11 +184,11 @@ function drawHill(p: Plot, r: Room, s: Human): void {
   const most = Math.max(...heap.values());
   const foot = y + h - 40;
   const high = h - 40 - 30;
-  // 跟你一樣少（一樣多）的那一邊塗紅
-  const few = s.real.filter((v) => v <= s.score).length <= s.real.filter((v) => v >= s.score).length;
+  // 跟你一樣少（一樣多）的那一邊塗紅；分不出來的時候沒有哪一邊好指
+  const { side } = verdict(s.score, s.real);
   for (const [v, n] of heap) {
     const tall = (n / most) * high * ease.outCubic(Math.min(s.hill * 1.4, 1));
-    const tail = few ? v <= s.score : v >= s.score;
+    const tail = side === 'few' ? v <= s.score : side === 'many' && v >= s.score;
     const box: Px[] = [[at(v) - col * 0.42, foot], [at(v) - col * 0.42, foot - tall], [at(v) + col * 0.42, foot - tall], [at(v) + col * 0.42, foot]];
     shade(g, box, tail ? RED : INK, { seed: v, base: 0.2 });
   }

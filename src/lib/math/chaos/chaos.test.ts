@@ -4,6 +4,7 @@ import {
   Cloud, ENOUGH, PRESSES, cell, cornerOf, dice, facesOf, locate, paths, remark, repeats, roll, rounds, spot, tally, toward, verdict, weigh,
   type Corner, type Pt, type Weights,
 } from './chaos';
+import { textWidth } from '../paper/plot';
 import { shownFace } from './die';
 import { SQUARE, TRIANGLE } from './draw';
 import { room } from './humanDraw';
@@ -199,7 +200,11 @@ describe('紙上的話與版面', () => {
   it('有洞才說有洞，四個角填滿的時候不說', () => {
     expect(remark(3000, { sides: 3, noRepeat: false })).toContain('洞');
     expect(remark(3000, { sides: 4, noRepeat: false })).toContain('塗滿');
-    expect(remark(3000, { sides: 4, noRepeat: false }, false)).not.toMatch(/^塗滿/);
+    expect(remark(3000, { sides: 4, noRepeat: false }, false)).not.toContain('塗滿');
+    // 手機一行 8 個字，四個角的時候只放得下兩行
+    for (let n = 0; n <= 13000; n += n < 100 ? 1 : 50)
+      for (const noRepeat of [false, true]) for (const square of [false, true])
+        expect(textWidth(remark(n, { sides: 4, noRepeat }, square), 16.5)).toBeLessThan(136 * 2 - 16.5);
   });
   it('第二張紙的每一塊由上往下排，不互相壓到，也不壓到按鈕', () => {
     for (const [w, h] of [[909, 748], [1040, 848], [704, 716], [390, 490], [360, 440], [375, 440], [515, 460]]) {

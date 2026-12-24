@@ -1,6 +1,6 @@
 /** 第一張紙的接線：骰子、紅點、拖角、點小三角。規則在 chaos.ts，畫法在 draw.ts、die.ts */
 import { clamp, createRng, damp, ease, fitCanvas, lerp, reducedMotion } from '@/lib/kit';
-import { createPaper, reveal, type Grip } from '@/lib/math/paper';
+import { createPaper, reveal, revealed, type Grip } from '@/lib/math/paper';
 import { onHoldButton } from '../covers/press';
 import { Cloud, FULL, locate, remark, roll, spot, toward, weigh, type Path, type Pt, type Rules, type Weights } from './chaos';
 import { drawRolling, type DieState } from './die';
@@ -54,6 +54,8 @@ export function mountChaos() {
   let owed = 0;
   let rate = 0;
   let clock = 0;
+  /** 圖已經看得出來，手停了幾秒 */
+  let idle = 0;
   /** 示範演完，歇多久了 */
   let rest = 0;
   /** 這張紙上的點是不是訪客自己擲的 */
@@ -65,7 +67,7 @@ export function mountChaos() {
     grid: 'dots',
     view: { x: [-5, 5], y: [0, 8.66] },
     // 標了點數的小骰子要放得下；手機的骰子和按鈕在最下面一排
-    pad: () => (upright.matches ? { top: 44, bottom: 122, left: 28, right: 28 } : { top: 46, bottom: 92, left: 66, right: 66 }),
+    pad: () => (upright.matches ? { top: 44, bottom: 122, left: 28, right: 28 } : { top: 46, bottom: 92, left: 84, right: 84 }),
     label: '三個角和一個紅點。每擲一次骰子，紅點往擲到的那個角走一半，留下一點；幾千次之後，點排成一個有很多洞的三角形',
     pins: () => false,
     draw(p) {
@@ -161,6 +163,7 @@ export function mountChaos() {
     clock += dt;
     if (holding) held += dt;
     rate = pace();
+    idle = own && rules.sides === 3 && cloud.count >= SHOWS && !holding && !hop ? idle + dt : 0;
 
     if (hop) {
       hop.t = Math.min(hop.t + dt / hop.seconds, 1);
@@ -223,17 +226,24 @@ export function mountChaos() {
 
   /* -------------------------------------------- 紙上的字 */
 
+  /** 圖跑出來、手也停了：下一件可以試的事。做過就不再提 */
+  function nudge(): string {
+    if (!revealed('cell')) return '點圖上的小三角看看。';
+    if (!revealed('start')) return '把紅點拖進洞裡，再擲幾下。';
+    return remark(cloud.count, rules, square);
+  }
+
   let said = '';
   function label(): void {
     const n = cloud.count.toLocaleString('en-US');
     if (countEl.textContent !== n) countEl.textContent = n;
     const text = ghost
-      ? '照這個順序擲三次，整張圖就縮進這裡，不管原本在哪。'
+      ? '擲這三次，整張圖就縮進這裡。'
       : pick?.hole
         ? '沒有一種擲法走得進這個洞，除非從洞裡出發。'
         : pick
           ? '落在這一塊的點，最後三次擲的是：'
-          : remark(cloud.count, rules, square);
+          : idle > 1.8 ? nudge() : remark(cloud.count, rules, square);
     if (text !== said) sayEl.textContent = said = text;
     const hint = !own ? '換你擲\n點一下，或按住' : cloud.count < SHOWS ? '按住，越擲越快' : '';
     if (hintEl.textContent !== hint) hintEl.textContent = hint;

@@ -171,24 +171,25 @@ export function verdict(mine: number, real: readonly number[]): Verdict {
   const word = side === 'few' ? '少' : '多';
   const all = `真骰子擲了 ${total.toLocaleString('en-US')} 輪`;
   if (as === 0) return { side, as, text: `${all}，沒有一輪這麼${word}。${side === 'few' ? '骰子不怕重複，你這次有點怕。' : '是故意的嗎？'}` };
-  if (as <= total * 0.025) return { side, as, text: `${all}，只有 ${as} 輪這麼${word}。不能說骰子不會這樣，只能說很少。` };
+  if (as <= total * 0.025) return { side, as, text: `${all}，只有 ${as} 輪這麼${word}。骰子也會這樣，只是很少。` };
   if (as <= total * 0.15) return { side, as, text: `${all}，有 ${as} 輪這麼${word}。有點偏，也可能只是運氣。` };
-  return { side: 'same', as, text: `${all}，跟你差不多的一大堆。光看這一項，分不出你和骰子。` };
+  return { side: 'same', as, text: `${all}，跟你差不多的一大堆。這一項分不出你和骰子。` };
 }
 
 /* ------------------------------------------------ 紙上的話 */
 
-/** 只講這時候畫面上看得到的事 */
+/** 只講這時候畫面上看得到的事。四個角的時候字的正下方就是左上角，手機上不能超過兩行 */
 export function remark(n: number, { sides, noRepeat }: Rules, square = true): string {
   if (n === 0) return sides === 3 ? '還沒擲。紅點在等骰子。' : '四個角。擲到 5、6 不算，重擲。';
+  if (n >= FULL) return '紙滿了。再擲就換一張。';
   if (n < 12) return '東跳西跳，什麼都看不出來。';
-  if (n < 80) return '還是很亂。按住骰子，會越擲越快。';
-  if (n >= FULL) return `${FULL.toLocaleString('en-US')} 次，紙滿了。再擲就換一張。`;
-  if (sides === 4 && !noRepeat) {
-    if (n < 2500) return '四個角。猜猜看會長出什麼。';
-    return square ? '塗滿了，什麼都沒有。' : '搬歪了才有深有淺，擺成正方形就全部塗滿。';
+  if (n < 80) return '還是很亂。按住骰子。';
+  if (sides === 4) {
+    if (n < 1200) return '四個角。猜會長出什麼。';
+    if (noRepeat) return '只多一條規則，圖就回來了。';
+    return square ? '塗滿了，什麼都沒有。' : '搬歪了，有深有淺。';
   }
   if (n < 500) return '好像有些地方一直沒有點？';
-  if (n < 2500) return sides === 3 ? '中間空了一塊，旁邊三塊中間也各空一塊。' : '只多了一條規則，洞就出來了。';
-  return sides === 3 ? '沒有人叫它留洞，骰子也不知道自己在畫什麼。' : '一樣的骰子、一樣的四個角，只是不准連續去同一個。';
+  if (n < 2500) return '中間空了一塊，旁邊三塊中間也各空一塊。';
+  return '沒有人叫它留洞，骰子也不知道自己在畫什麼。';
 }

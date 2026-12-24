@@ -110,7 +110,8 @@ import Sheet from '@/components/math/Sheet.astro';
   }
   /* 手機直拿：骰子和按鈕在最下面一排，拇指按著不擋圖 */
   @media (max-width: 860px) and (min-height: 481px) {
-    .sheet:has(#stage), .sheet:has(#human) { --stage-h: max(58svh, 440px); }
+    .sheet:has(#stage) { --stage-h: max(58svh, 400px); }
+    .sheet:has(#human) { --stage-h: max(58svh, 440px); }
     .cg-die { top: auto; bottom: 2px; left: 8px; right: auto; display: flex; align-items: center; width: auto; text-align: left; }
     #die { flex: none; width: 96px; height: 108px; margin: 0; }
     #hint { width: 180px; font-size: 19px; }
@@ -121,9 +122,9 @@ import Sheet from '@/components/math/Sheet.astro';
   /* 手機橫拿：圖很矮，骰子縮小留在右上 */
   @media (max-width: 860px) and (max-height: 480px) {
     .sheet:has(#human) { --stage-h: 460px; }
-    .cg-die { top: 44px; right: 4px; width: 96px; }
+    .cg-die { top: 40px; right: 2px; width: 118px; }
     #die { width: 92px; height: 100px; }
-    #hint { font-size: 16px; }
+    #hint { font-size: 16px; line-height: 1.35; }
   }
   @media (prefers-reduced-motion: reduce) { .stage:not([data-own]) #die { animation: none; } }
 </style>

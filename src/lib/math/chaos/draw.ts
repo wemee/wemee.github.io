@@ -206,10 +206,9 @@ export function drawField(p: Plot, dust: Dust, s: Field, narrow: boolean): void 
     p.dot(c, { r: 7, seed: 90 + i });
     const size = narrow ? 17 : 22;
     const out = size * 1.5 + 8;
-    const top = i === 0 || i === 3;
     const left = rules.sides === 3 ? i === 1 : i < 2;
     const [dx, dy] =
-      rules.sides === 4 ? [0, top ? -out * 0.85 : out * 0.85]
+      rules.sides === 4 ? [(left ? -1 : 1) * (size * 0.5 + 24), 0]
       : i === 0 ? [size * 1.1 + 22, narrow ? 0 : -4]
       : narrow ? [0, out * 0.85] : [(left ? -1 : 1) * (size + 24), 0];
     drawFaces(g, facesOf(i, rules.sides), x + dx, y + dy, size, { lit: s.lit === i });
