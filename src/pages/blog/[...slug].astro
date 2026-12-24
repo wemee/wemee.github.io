@@ -1,323 +1,164 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getCollection, render } from 'astro:content';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { render } from 'astro:content';
+import { imageMetadata } from 'astro/assets/utils';
+import Afterword from '@/components/read/Afterword.astro';
+import Margin from '@/components/read/Margin.astro';
+import Shelf from '@/components/read/Shelf.astro';
+import ReadLayout from '@/layouts/ReadLayout.astro';
+import { minutes, pages, titleOf } from '@/lib/blog/book';
+import { holdPlace, typeset, type Size } from '@/lib/blog/html';
+import { breakable, phraseHtml, widthOf } from '@/lib/blog/title';
+import { cn, volumeOf } from '@/lib/blog/volumes';
 import { formatDate } from '@/lib/utils';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map((post) => ({
+  const posts = await pages();
+  return posts.map((post, i) => ({
     params: { slug: post.id },
-    props: { post },
+    props: { post, prev: posts[i - 1], next: posts[i + 1], volumePosts: posts.filter((p) => volumeOf(p.id) && volumeOf(p.id) === volumeOf(post.id)) },
   }));
 }
 
-const { post } = Astro.props;
-const { Content } = await render(post);
+const { post, prev, next, volumePosts } = Astro.props;
+const { headings } = await render(post);
+const updated = post.data.updatedDate;
+const source = post.rendered!.html;
 
-const artifactLabels: Record<string, string> = {
-  '/game/snake/': '🐍 貪吃蛇',
-  '/game/stairs/': '🏃 下樓梯',
-  '/game/breakout/': '🧱 打磚塊',
-  '/game/collision/': '⚪ 基礎碰撞 (Phaser)',
-  '/game/phaser-demo/': '🎮 Phaser Demo',
-  '/game/pachinko': '🎰 柏青哥模擬器',
-  '/physics/traffic/': '🚗 交通流體力學',
-  '/tools/digit-recognition/': '✏️ 手寫數字辨識',
-};
+/* 圖片先量好尺寸，載入時版面才不會跳 */
+const inPublic = (src: string) => path.join(process.cwd(), 'public', src);
+const sizes = new Map<string, Size>();
+for (const [, src] of source.matchAll(/<img [^>]*src="(\/[^"]*)"/g)) {
+  if (existsSync(inPublic(src!))) sizes.set(src!, await imageMetadata(await readFile(inPublic(src!)), src));
+}
+const html = typeset(source, (src) => sizes.get(src));
 
-const related: string[] = post.data.related ?? [];
+const { lead, main, colon, sub } = titleOf(post);
+/* 自己接成一串：模板裡的換行會在各段之間多出空白，複製標題時就跟原來不一樣了 */
+const title = [
+  lead && `<span class="lead">${breakable(lead)}</span>`,
+  `<span class="main">${phraseHtml(main)}</span>`,
+  colon && `<span class="sr">${colon}</span>`,
+  sub && `<span class="sub">${phraseHtml(sub)}</span>`,
+].join('');
+const size = widthOf(main) > 20 ? 's' : widthOf(main) > 12 ? 'm' : 'l';
+
+const volume = volumeOf(post.id);
+const ordered = volume ? volume.slugs.map((slug) => volumePosts.find((p) => p.id === slug)!) : [];
+const no = volume?.numbered ? volume.slugs.indexOf(post.id) + 1 : 0;
+
+/* 封面縮成書名頁的一張小版畫：public/images/blog/print/ 是同一張圖轉成單色的 480px 版 */
+const cover = post.data.image;
+const print = `/images/blog/print/${post.id}.webp`;
+const plate = cover && existsSync(inPublic(print)) ? { src: print, ...(await imageMetadata(await readFile(inPublic(print)), print)) } : undefined;
+
+/* 章節只列大標；大標不到四個的文章，把小標也列出來 */
+const chapters = headings.filter((h) => h.depth === 2);
+const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapters;
 ---
-<BaseLayout currentPage="blog"
+<ReadLayout
   title={post.data.title}
   description={post.data.description}
   image={post.data.image}
   articleDate={post.data.pubDate}
+  articleUpdated={post.data.updatedDate}
   articleAuthor={post.data.author}
   articleTags={post.data.tags}
+  math={source.includes('class="katex')}
 >
-  <article class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-    <header class="mb-6">
-      <h1 class="text-3xl font-bold text-base-50 mb-2">{post.data.title}</h1>
-      <p class="text-base-600 mb-3">
-        {formatDate(post.data.pubDate)} · {post.data.author}
-      </p>
-      <div class="flex flex-wrap gap-1 mb-4">
-        {post.data.tags.map((tag: string) => (
-          <span class="inline-block px-2 py-0.5 text-xs rounded bg-base-600 text-base-400">
-            {tag}
-          </span>
-        ))}
-      </div>
-      
-      {post.data.image && (
-        <div class="my-6">
-          <img
-            src={post.data.image}
-            alt={post.data.title}
-            class="w-full max-h-[500px] object-cover rounded-lg shadow-sm"
-          />
+  <article class="page" data-article={post.id}>
+    <Margin slug={post.id} headings={toc} />
+
+    <header>
+      <h1 class={`size-${size}`} set:html={title} />
+      {(volume || plate) && (
+        <div class="art">
+          {plate && <a class="plate print" href={cover} data-zoom aria-label="封面圖，點開看原圖"><img data-pagefind-ignore src={plate.src} width={plate.width} height={plate.height} style={holdPlace(plate)} alt="" /></a>}
+          {volume && <Shelf volume={volume} posts={ordered} current={post.id} />}
         </div>
       )}
-
-      {related.length > 0 && (
-        <aside class="mb-6 rounded-lg border border-accent-cyan/40 bg-accent-cyan/5 px-4 py-3">
-          <p class="text-sm text-base-400 mb-2">🧪 這篇文章對應的互動作品</p>
-          <div class="flex flex-wrap gap-2">
-            {related.map((path) => (
-              <a
-                href={path}
-                class="inline-flex items-center px-3 py-1.5 text-sm rounded border border-accent-cyan text-accent-cyan hover:bg-accent-cyan hover:text-base-50 transition no-underline"
-              >
-                {artifactLabels[path] ?? path}<span class="ml-1">→</span>
-              </a>
-            ))}
-          </div>
-        </aside>
-      )}
-
-      <hr class="border-base-600" />
+      <p class="meta">
+        <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{formatDate(post.data.pubDate)}</time>
+        {updated && <span>改寫於 <time datetime={updated.toISOString().slice(0, 10)}>{formatDate(updated)}</time></span>}
+        <span>約 {minutes(post)} 分鐘</span>
+        {no > 0 && <span>第{cn(no)}篇，共{cn(volume!.slugs.length)}篇</span>}
+        <span>{post.data.author}</span>
+      </p>
     </header>
-    
-    <div class="blog-content text-base-400">
-      <Content />
+
+    <div class="text">
+      <div class="prose" set:html={html} />
+      <Afterword post={post} prev={prev} next={next} />
     </div>
-    
-    <footer class="mt-10 pt-6 border-t border-base-600">
-      <a href="/blog/" class="inline-block px-4 py-2 rounded border border-base-600 text-base-400 hover:bg-base-600 transition">
-        ← 返回文章列表
-      </a>
-    </footer>
   </article>
-</BaseLayout>
+</ReadLayout>
+
+<script>
+  import { openBook } from '@/lib/blog/reader';
+  openBook(document.querySelector<HTMLElement>('.page')!);
+</script>
 
 <style>
-  .blog-content :global(h2) {
-    margin-top: 2rem;
-    margin-bottom: 1rem;
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure)) minmax(0, 1fr);
+    padding: 0 var(--edge) 88px;
+  }
+  .page :global(.margin) { grid-column: 1; grid-row: 1 / span 2; }
+  header { grid-column: 2; margin-right: calc(var(--bleed) * -1); padding-top: 56px; }
+  .text { grid-column: 2; margin-top: 46px; }
+
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 44px; align-items: end; }
+  h1 { padding-bottom: 26px; font-weight: 900; line-height: 1.24; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+  h1 :global(:is(.main, .sub) > span) { display: inline-block; max-width: 100%; white-space: pre-wrap; }
+  h1 :global(.lead) { display: block; margin-bottom: 8px; font-size: 20px; font-weight: 500; line-height: 1.5; }
+  h1 :global(.main) { display: block; letter-spacing: -0.005em; }
+  .size-l :global(.main) { font-size: clamp(38px, 11.4vw, 60px); }
+  .size-m :global(.main) { font-size: clamp(33px, 9.2vw, 48px); line-height: 1.3; }
+  .size-s :global(.main) { font-size: clamp(27px, 7.5vw, 44px); line-height: 1.34; }
+  h1 :global(.sub) { display: block; margin-top: 14px; font-size: 24px; font-weight: 400; line-height: 1.5; }
+
+  .art { display: flex; align-items: flex-end; gap: 14px; }
+  .print { display: block; cursor: zoom-in; }
+  /* 版畫的寬由最大寬、最大高和比例算出來，不等圖片載入 */
+  .print { --most-w: 270px; --most-h: 232px; }
+  .art:has(:global(.shelf)) .print { --most-h: 176px; }
+  .print img { width: min(var(--w), var(--most-w), var(--most-h) * var(--r)); height: auto; aspect-ratio: var(--r); mix-blend-mode: multiply; }
+  .print:hover img { outline: 6px solid var(--mark); outline-offset: -6px; mix-blend-mode: normal; }
+
+  /* 書與版畫站在這條線上 */
+  .meta {
+    position: relative;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.6em;
+    padding-top: 12px;
+    border-top: 2px solid var(--ink);
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--soft);
   }
 
-  .blog-content :global(h3) {
-    margin-top: 1.5rem;
-    margin-bottom: 0.75rem;
-  }
+  @media (prefers-color-scheme: dark) { .print img { mix-blend-mode: normal; opacity: 0.88; } }
 
-  /* Fenced code blocks: Shiki ships github-dark inline styles on <pre> and the
-     child <span>s. We only add layout (padding/rounding/scroll); never touch
-     background or text colour, or we end up with the legacy `#f4f4f4` bug that
-     made every <pre> a near-white slab on the dark site. */
-  .blog-content :global(pre) {
-    padding: 1rem;
-    border-radius: 0.5rem;
-    overflow-x: auto;
-    margin: 1rem 0;
+  @media (max-width: 1199px) {
+    .page { padding-bottom: 40px; }
+    header { grid-template-columns: minmax(0, 1fr); padding-top: 34px; }
+    .art { margin-top: 4px; }
   }
-
-  /* Inline <code>: not touched by Shiki. Use the site's darkest surface so it
-     reads as a chip rather than a flash of white. */
-  .blog-content :global(code) {
-    background: var(--color-base-900);
-    color: var(--color-base-50);
-    padding: 0.15rem 0.4rem;
-    border-radius: 0.25rem;
-    font-size: 0.9em;
-    border: 1px solid var(--color-base-600);
+  @media (max-width: 860px) {
+    h1 :global(.lead) { font-size: 17px; }
+    h1 :global(.sub) { font-size: 20px; margin-top: 10px; }
+    .print { --most-w: 58vw; --most-h: 190px; }
+    .art:has(:global(.shelf)) .print { --most-w: 45vw; --most-h: 168px; }
+    .meta { font-size: 15px; gap: 0 1.2em; }
+    .text { margin-top: 40px; }
   }
-
-  /* Reset our inline-code styling for <code> *inside* <pre> so Shiki's own
-     theme colours show through. */
-  .blog-content :global(pre code) {
-    background: transparent;
-    color: inherit;
-    border: none;
-    padding: 0;
-    font-size: inherit;
-  }
-
-  .blog-content :global(blockquote) {
-    border-left: 4px solid var(--color-accent-cyan);
-    padding: 0.5rem 1rem;
-    margin: 1rem 0;
-    color: var(--color-base-400);
-    background: var(--color-base-800);
-    border-radius: 0.25rem;
-  }
-
-  .blog-content :global(ul), .blog-content :global(ol) {
-    padding-left: 1.5rem;
-  }
-
-  .blog-content :global(img) {
-    max-width: 100%;
-    height: auto;
-    border-radius: 0.5rem;
-    margin: 1rem 0;
-  }
-
-  /* ------------------------------------------------------------------
-     `.mesh-*` — inline SVG figures for the LoRa / Meshtastic posts.
-     Every selector below is prefixed so it can never leak onto ordinary
-     prose elements (see the <pre> note above for why that matters).
-     Animations are CSS-only: they run a few cycles and settle on their
-     final state, and collapse to that final state under reduced motion.
-     ------------------------------------------------------------------ */
-  .blog-content :global(.mesh-fig) {
-    margin: 1.75rem 0;
-    padding: 1rem 0.75rem 0.75rem;
-    border: 1px solid var(--color-base-600);
-    border-radius: 0.5rem;
-    background: var(--color-base-800);
-  }
-
-  .blog-content :global(.mesh-fig svg) {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
-  .blog-content :global(.mesh-fig figcaption) {
-    margin-top: 0.75rem;
-    font-size: 0.8125rem;
-    line-height: 1.6;
-    text-align: center;
-    color: var(--color-base-500);
-  }
-
-  /* Shared SVG primitives */
-  .blog-content :global(.mesh-fig text) {
-    fill: var(--color-base-300);
-    font-size: 12px;
-    font-family: inherit;
-  }
-  .blog-content :global(.mesh-fig .t-sm) { font-size: 10px; fill: var(--color-base-500); }
-
-  /* Narrow screens shrink the SVG to ~300px, which would drop these labels to
-     7px on screen. Bump the user-unit size so they hold up on a phone —
-     verified against every figure's viewBox for clipping at this size. */
-  @media (max-width: 640px) {
-    .blog-content :global(.mesh-fig text) { font-size: 14px; }
-    .blog-content :global(.mesh-fig .t-sm) { font-size: 12px; }
-  }
-  .blog-content :global(.mesh-fig .t-hi) { fill: var(--color-base-50); font-weight: 600; }
-  .blog-content :global(.mesh-fig .t-cy) { fill: var(--color-accent-cyan); }
-  .blog-content :global(.mesh-fig .t-rd) { fill: var(--color-accent-red); }
-  .blog-content :global(.mesh-fig .t-yl) { fill: var(--color-accent-yellow); }
-  .blog-content :global(.mesh-fig .node) {
-    fill: var(--color-base-900);
-    stroke: var(--color-base-500);
-    stroke-width: 1.5;
-  }
-  .blog-content :global(.mesh-fig .node-on) {
-    fill: var(--color-base-900);
-    stroke: var(--color-accent-cyan);
-    stroke-width: 2;
-  }
-  .blog-content :global(.mesh-fig .link) {
-    stroke: var(--color-base-600);
-    stroke-width: 1.5;
-    fill: none;
-  }
-  .blog-content :global(.mesh-fig .link-dash) {
-    stroke: var(--color-base-600);
-    stroke-width: 1.5;
-    stroke-dasharray: 4 4;
-    fill: none;
-  }
-  .blog-content :global(.mesh-fig .link-cy) {
-    stroke: var(--color-accent-cyan);
-    stroke-width: 2;
-    fill: none;
-  }
-  .blog-content :global(.mesh-fig .box) {
-    fill: var(--color-base-900);
-    stroke: var(--color-base-600);
-    stroke-width: 1;
-  }
-
-  /* --- Animation A: multi-hop relay (intro post) --- */
-  .blog-content :global(.mesh-packet) {
-    animation: mesh-travel 6s ease-in-out 3 forwards;
-    fill: var(--color-accent-yellow);
-  }
-  @keyframes mesh-travel {
-    0%, 3%    { transform: translateX(0);     opacity: 0; }
-    6%, 18%   { transform: translateX(0);     opacity: 1; }
-    30%, 40%  { transform: translateX(76px);  opacity: 1; }
-    52%, 62%  { transform: translateX(152px); opacity: 1; }
-    74%, 84%  { transform: translateX(228px); opacity: 1; }
-    96%, 100% { transform: translateX(304px); opacity: 1; }
-  }
-
-  .blog-content :global(.mesh-ping) {
-    transform-box: fill-box;
-    transform-origin: center;
-    fill: none;
-    stroke: var(--color-accent-yellow);
-    stroke-width: 1.5;
-    opacity: 0;
-    animation: mesh-ping 6s ease-out 3 both;
-    animation-delay: var(--d, 0s);
-  }
-  @keyframes mesh-ping {
-    0%   { opacity: 0;   transform: scale(0.7); }
-    8%   { opacity: 0.9; transform: scale(1); }
-    24%  { opacity: 0;   transform: scale(2.1); }
-    100% { opacity: 0;   transform: scale(2.1); }
-  }
-
-  /* --- Animations B & C: airtime occupancy bars --- */
-  .blog-content :global(.mesh-bar) {
-    transform-box: fill-box;
-    transform-origin: left center;
-    animation-duration: var(--dur, 5s);
-    animation-timing-function: linear;
-    animation-iteration-count: 3;
-    animation-fill-mode: forwards;
-  }
-  .blog-content :global(.mesh-bar-lora) {
-    fill: var(--color-accent-cyan);
-    animation-name: mesh-grow-lora;
-  }
-  @keyframes mesh-grow-lora {
-    0%        { transform: scaleX(0); }
-    88%, 100% { transform: scaleX(1); }
-  }
-
-  .blog-content :global(.mesh-bar-a) {
-    fill: var(--color-accent-cyan);
-    animation-name: mesh-grow-a;
-  }
-  @keyframes mesh-grow-a {
-    0%        { transform: scaleX(0); }
-    52%, 100% { transform: scaleX(1); }
-  }
-
-  .blog-content :global(.mesh-bar-c) {
-    fill: var(--color-accent-violet);
-    animation-name: mesh-grow-c;
-  }
-  @keyframes mesh-grow-c {
-    0%, 18%   { transform: scaleX(0); }
-    70%, 100% { transform: scaleX(1); }
-  }
-
-  .blog-content :global(.mesh-crash) {
-    opacity: 0;
-    animation: mesh-crash 5s linear 3 forwards;
-  }
-  @keyframes mesh-crash {
-    0%, 18%   { opacity: 0; }
-    24%, 100% { opacity: 1; }
-  }
-
-  /* Reduced motion: skip the motion, keep the conclusion on screen. */
-  @media (prefers-reduced-motion: reduce) {
-    .blog-content :global(.mesh-packet) {
-      animation: none;
-      transform: translateX(304px);
-      opacity: 1;
-    }
-    .blog-content :global(.mesh-ping) { animation: none; opacity: 0; }
-    .blog-content :global(.mesh-bar) { animation: none; transform: scaleX(1); }
-    .blog-content :global(.mesh-crash) { animation: none; opacity: 1; }
+  @media print {
+    .page { display: block; padding: 0; }
+    .print { --most-h: 60mm; }
   }
 </style>

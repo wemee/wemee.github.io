@@ -1,0 +1,64 @@
+---
+/**
+ * 機殼：外面是皺紋漆的機櫃，裡面是一塊鎖了四顆螺絲的烤漆面板。
+ * 面板裡怎麼排完全由每一課自己決定，放一個自己的 grid 進來就好。
+ *   <Instrument skin="blue" feet><div class="layout">…</div></Instrument>
+ */
+interface Props {
+  skin?: 'blue' | 'black' | 'putty' | 'red';
+  /** 有腳就是站在桌上的，沒有腳可以往下再接一段 */
+  feet?: boolean;
+  /** 兩側的把手 */
+  handles?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { skin = 'blue', feet = true, handles = false, class: className, ...rest } = Astro.props;
+---
+<section class:list={['ph-instrument', skin, { feet, handles }, className]} {...rest}>
+  <div class="panel ph-plate">
+    <i class="ph-screw" style="top:9px;left:9px;--turn:18deg"></i>
+    <i class="ph-screw" style="top:9px;right:9px;--turn:71deg"></i>
+    <i class="ph-screw" style="bottom:10px;left:9px;--turn:132deg"></i>
+    <i class="ph-screw" style="bottom:10px;right:9px;--turn:44deg"></i>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .ph-instrument {
+    --case: var(--ph-blue);
+    position: relative;
+    padding: 13px;
+    border-radius: 11px 11px 7px 7px;
+    background: var(--ph-crackle), linear-gradient(rgb(255 255 255 / 0.16), transparent 14px), var(--case);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.28), inset 0 -4px 0 rgb(0 0 0 / 0.3), inset -3px 0 0 rgb(0 0 0 / 0.16);
+  }
+  .black { --case: #2d2c25; }
+  .putty { --case: #b4ad99; }
+  .red { --case: #8f2a1c; }
+  .panel { position: relative; padding: 30px clamp(16px, 2.6vw, 34px) 26px; border-radius: 4px; outline: 2px solid rgb(0 0 0 / 0.42); }
+  .feet { margin-bottom: 11px; }
+  .feet::before, .feet::after { content: ''; position: absolute; top: 100%; width: 74px; height: 11px; background: #1a1914; border-radius: 0 0 4px 4px; }
+  .feet::before { left: 7%; }
+  .feet::after { right: 7%; }
+  .handles { padding-inline: 38px; }
+  .handles .panel::before, .handles .panel::after {
+    content: '';
+    position: absolute;
+    top: 20%;
+    bottom: 20%;
+    width: 13px;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #8c887c, #f7f4ea 34%, #a19c8d 62%, #5e5a4f);
+    box-shadow: 0 5px 0 rgb(0 0 0 / 0.26);
+  }
+  .handles .panel::before { left: -28px; }
+  .handles .panel::after { right: -28px; }
+  @media (max-width: 720px) {
+    .ph-instrument { padding: 8px; }
+    .panel { padding: 26px 14px 22px; }
+    .handles { padding-inline: 8px; }
+    .handles .panel::before, .handles .panel::after { display: none; }
+  }
+</style>

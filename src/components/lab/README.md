@@ -43,6 +43,13 @@ export default defineCell({
 ```
 
 `run` 掛上去時叫一次，把畫面搭好；它回傳的函式每次有值改變就會被叫。值一變畫面自動重畫，不必自己叫 `draw`。
+它收到兩個東西 `(values, changed)`。**`changed` 是這次有哪些名字的值變了**（跟上一次跑比）：
+
+- 剛掛上那次是全部的名字，之後通常只有正在動的那一個；從圖上一次 `out.set` 兩個，或同一瞬間改了兩個，就會有兩個。
+- 按「復原」時，是真的被改回預設值的那幾個，沒動過的不會在裡面。這時 `out.say` 給什麼都會先顯示邀請句，等人再碰一次才算數，不用自己處理。
+- `call` 復原後值會回到 0，名字也在 `changed` 裡。所以「按了一下」要看 `changed.includes('step') && step > 0`，不要只看名字。
+- 適合拿來決定要不要重算很貴的東西、或挑哪一句話。結論能只看 `values` 就只看 `values`，這樣同一個畫面永遠是同一句話。
+
 檔案在建置時也會被載入，所以 **`run` 以外的地方不能碰 `document`、`window`**。
 
 ## 程式碼怎麼標
@@ -74,7 +81,7 @@ F.[[act]](x)                     pick('relu', ['relu', 'tanh'], { label })  兩�
 |---|---|
 | `out.canvas({ height, label }, draw)` | 回傳 `stage`。`height: [最矮, 最高]` 會自己長到第一屏的底，一般用這個；長寬比要固定才給 px，手機要另外想就給 `(width) => …` |
 | `stage.drag({ start, move, end })` | 在圖上拖。`start` 回傳 `false` 代表沒抓到，手機就照常捲頁 |
-| `stage.hover(fn)`、`stage.tap(fn)` | 座標是畫布上的 CSS px，離開時 hover 收到 `null` |
+| `stage.hover(fn)`、`stage.tap(fn)` | 座標是畫布上的 CSS px。滑鼠離開時 hover 收到 `null`；手機點一下也會收到座標，手指放開 1 秒後收到 `null`（要一直留著就忽略 `null`） |
 | `out.set('lr', 0.3)` | 從圖改回程式碼。圖上能直接拖的東西，優先這樣做 |
 | `out.light('lr')` | 滑到圖的某部分時，讓對應的程式碼亮起來 |
 | `out.svg()`、`out.print()`、`out.table()` | SVG、`print()` 的字、DataFrame 長相的表格 |

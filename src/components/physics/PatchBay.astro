@@ -1,0 +1,52 @@
+---
+/** 上一台／下一台：一排插孔，線已經插在你坐的這台上。順序來自 works.ts。 */
+import { lessonsOf, workById, type Work } from '@/data/works';
+
+interface Props {
+  work: Work;
+}
+const { work } = Astro.props;
+const row = lessonsOf(work.series!);
+const here = row.findIndex((w) => w.id === work.id);
+const home = workById(work.series!)!;
+const before = row[here - 1];
+const after = row[here + 1];
+---
+<nav class="patch" aria-label="其他儀器">
+  <a class="end prev" href={(before ?? home).href}>
+    <span class="jack" aria-hidden="true"></span>
+    <span class="who"><small>{before ? `上一台　${before.order}` : '回實驗桌'}</small><strong>{before ? before.title : home.title}</strong></span>
+  </a>
+  <span class="cord" aria-hidden="true"><svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M0 0C56 50 144 50 200 0" /></svg></span>
+  <span class="here"><span class="jack plugged" aria-hidden="true"></span><span class="ph-engraved">你在第 {work.order} 台</span></span>
+  <span class="cord" aria-hidden="true"><svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M0 0C56 50 144 50 200 0" /></svg></span>
+  <a class="end next" href={(after ?? home).href}>
+    <span class="jack" aria-hidden="true"></span>
+    <span class="who"><small>{after ? `下一台　${after.order}` : '六台都看完了'}</small><strong>{after ? after.title : '回實驗桌'}</strong></span>
+  </a>
+</nav>
+
+<style>
+  .patch { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(40px, 1fr) auto minmax(40px, 1fr) minmax(0, 1.5fr); align-items: center; padding: 24px 22px 18px; background: var(--ph-black); color: #ece7d9; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.14), 0 4px 0 #0f0e0b; }
+  .end { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px; text-decoration: none; border-radius: 4px; }
+  .prev { flex-direction: row-reverse; justify-content: flex-start; text-align: right; }
+  .end:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+  small { display: block; font-size: 13px; opacity: 0.85; letter-spacing: 0.06em; }
+  strong { display: block; font-size: 18px; line-height: 1.4; text-wrap: balance; }
+  .jack { flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #060604 0 7px, #d9d3c2 7.6px 10px, #7b766a 10.6px 15px, #35332b 15.6px); }
+  .plugged { background: radial-gradient(circle, #f2563f 0 5px, #b3220f 5.6px 12px, #7b766a 12.6px 15px, #35332b 15.6px); }
+  .here { position: relative; display: grid; justify-items: center; }
+  .here .ph-engraved { position: absolute; bottom: calc(100% + 2px); color: inherit; text-shadow: none; white-space: nowrap; }
+  .cord { align-self: center; z-index: 1; height: 56px; margin: -8px -17px; transform: translateY(28px); pointer-events: none; }
+  .prev + .cord { margin-left: -25px; }
+  .cord:has(+ .next) { margin-right: -25px; }
+  .cord svg { width: 100%; height: 100%; overflow: visible; }
+  .cord path { fill: none; stroke: #b3220f; stroke-width: 5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  @media (max-width: 720px) {
+    .patch { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 14px; }
+    .cord, .here { display: none; }
+    .prev { flex-direction: row; text-align: left; }
+    .prev, .next { padding: 10px 4px; }
+    .prev { border-bottom: 1px solid #56524599; border-radius: 0; }
+  }
+</style>

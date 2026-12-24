@@ -54,21 +54,23 @@ describe('matplotlib 的字', () => {
   it('怎麼切、多大張、手機或桌機，印出來的字都不會疊在一起', () => {
     let shown = 0;
     const wrong: string[] = [];
-    for (const [w, h] of [[358, 233], [848, 360], [600, 367]]) {
-      for (const fig of [{ w: 9, h: 3.5 }, { w: 5, h: 2.5 }, { w: 12, h: 5 }]) {
+    for (const [w, h] of [[358, 233], [288, 194], [848, 360], [848, 300], [600, 360]]) {
+      for (const fig of [{ w: 9, h: 3.5 }, { w: 5, h: 2.5 }, { w: 10.5, h: 2.5 }, { w: 12, h: 2.5 }, { w: 12, h: 5 }]) {
         for (let rows = 1; rows <= 3; rows++) {
           for (let cols = 1; cols <= 5; cols++) {
-            const sub = margins(paper(w, h, fig), rows);
+            const sub = margins(paper(w, h, { fig, rows }), rows);
             const boxes = Array.from({ length: rows * cols }, (_, k) => cellBox(rows, cols, k, sub));
             for (const at of [0, boxes.length >> 1, boxes.length - 1]) {
-              const p = arrange(w, h, { fig, boxes, plotAt: at, titleAt: at, title: 'sin(x)', hot: null }, measure);
+              const p = arrange(w, h, { fig, rows, boxes, plotAt: at, titleAt: at, title: 'sin(x)', hot: null }, measure);
               const ticks = p.ticks.map((t) => t.word);
+              if (p.h > h - 28) wrong.push(`${rows}×${cols} ${fig.w}×${fig.h} 寬 ${w}：紙超出畫布`);
+              for (const f of p.frames) if (f[3] < 14) wrong.push(`${rows}×${cols} ${fig.w}×${fig.h} 寬 ${w}：格子只剩 ${f[3]}px 高`);
               const words = [p.suptitle, ...(p.title ? [p.title] : []), ...ticks];
               const where = `${rows}×${cols} 第 ${at} 格 ${fig.w}×${fig.h} 寬 ${w}`;
               const boxed = words.map((word) => [word.text, rectOf(word)] as const);
               boxed.forEach(([a, x], i) => {
                 for (const [b, y] of boxed.slice(i + 1)) if (overlap(x, y)) wrong.push(`${where}：${a} 疊到 ${b}`);
-                if (i >= words.length - ticks.length && p.frames.some((f) => overlap(x, f))) wrong.push(`${where}：刻度 ${a} 壓到框`);
+                if (p.frames.some((f) => overlap(x, f))) wrong.push(`${where}：${a} 壓到框`);
               });
               shown += ticks.length;
             }
@@ -81,8 +83,8 @@ describe('matplotlib 的字', () => {
   });
   it('預設的一列兩欄，刻度全部都在', () => {
     const fig = { w: 9, h: 3.5 };
-    const boxes = [0, 1].map((k) => cellBox(1, 2, k, margins(paper(848, 360, fig), 1)));
-    const { ticks } = arrange(848, 360, { fig, boxes, plotAt: 0, titleAt: 0, title: 'sin(x)', hot: null }, measure);
+    const boxes = [0, 1].map((k) => cellBox(1, 2, k, margins(paper(848, 360, { fig, rows: 1 }), 1)));
+    const { ticks } = arrange(848, 360, { fig, rows: 1, boxes, plotAt: 0, titleAt: 0, title: 'sin(x)', hot: null }, measure);
     expect(ticks.map((t) => t.word.text)).toEqual(['−1', '0', '1', '0', '2', '4', '6', '0.0', '0.5', '1.0', '0.0', '0.5', '1.0']);
   });
 });

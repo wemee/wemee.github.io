@@ -1,0 +1,53 @@
+---
+/**
+ * 按鍵，裡面有燈。接線：button('id', () => …)。
+ *   <PushButton id="fire">發射一顆</PushButton>
+ *   <PushButton id="go" kind="go">量</PushButton>      go 是紅色大顆的，一台儀器最多一顆
+ */
+interface Props {
+  id: string;
+  kind?: 'key' | 'go';
+  lit?: boolean;
+  disabled?: boolean;
+  class?: string;
+}
+const { id, kind = 'key', lit = false, disabled = false, class: className } = Astro.props;
+---
+<button type="button" id={id} class:list={['ph-key', kind, className]} data-lit={lit ? '' : undefined} disabled={disabled}><span data-text><slot /></span></button>
+
+<style>
+  .ph-key {
+    --face: #ebe5d5;
+    --side: #9d9682;
+    --text: var(--ph-ink);
+    --lift: 5px;
+    position: relative;
+    min-width: 48px;
+    min-height: 44px;
+    margin-bottom: var(--lift);
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 5px;
+    background: linear-gradient(rgb(255 255 255 / 0.4), transparent 30%), var(--face);
+    color: var(--text);
+    font: 700 16px/1.3 var(--shell-sans);
+    letter-spacing: 0.06em;
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.65), 0 var(--lift) 0 var(--side), 0 calc(var(--lift) + 2px) 0 1px rgb(0 0 0 / 0.36);
+    touch-action: manipulation;
+    transition: transform 0.05s, box-shadow 0.05s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ph-key:hover:not(:disabled) { --face: var(--shell-hover); --side: #a87f00; --text: var(--shell-hover-ink); }
+  .ph-key:active:not(:disabled) {
+    transform: translateY(calc(var(--lift) - 1px));
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--side), 0 3px 0 1px rgb(0 0 0 / 0.36);
+  }
+  .ph-key[data-lit] { --face: #ffd35a; --side: #a87c14; }
+  .ph-key:disabled { cursor: default; color: rgb(38 37 31 / 0.62); }
+
+  .go { --face: #c92a18; --side: #6f150b; --text: #fff; --lift: 7px; min-height: 58px; padding: 8px 28px; border-radius: 9px; font-size: 22px; letter-spacing: 0.14em; text-indent: 0.14em; background: linear-gradient(rgb(255 255 255 / 0.3), transparent 26%), var(--face); }
+  .go[data-lit] { --face: #f03a22; --side: #8b1a0d; --text: #fff; animation: ph-ready 1.1s ease-in-out infinite alternate; }
+  .go:disabled { --face: #9b7468; --side: #5f463f; color: #f5ece3; }
+  @keyframes ph-ready { to { filter: brightness(1.2); } }
+  @media (prefers-reduced-motion: reduce) { .ph-key { transition: none; animation: none !important; } }
+</style>
