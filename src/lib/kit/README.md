@@ -198,6 +198,7 @@ button.onclick = async () => {
   if (result === 'copied') hint.textContent = '已複製';
 };
 await shareCanvas(canvas, { text: '我活了 312 層', name: 'stairs.png' }); // 手機開分享面板；用滑鼠的、不能分享圖片的直接下載
+await shareFile(new File([gif], 'fourier.gif', { type: 'image/gif' }), { text: '圓圈照著描的' }); // 已經做好的檔案（GIF、CSV……），規則同上
 ```
 
 一定要在點擊的處理函式裡呼叫。結果是 `cancelled` 時什麼都不要做。

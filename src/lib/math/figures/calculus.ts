@@ -14,7 +14,7 @@ const hill = (x: number) => 0.9 * Math.sin(1.15 * x + 0.4) + 0.28 * Math.sin(2.7
 
 /** 再彎的線，放大夠多都是直的 */
 const slope: Figure = {
-  view: { x: [-3, 3], y: [-1.95, 2.5] },
+  view: { x: [-3, 3], y: [-1.95, 2.9] },
   seconds: 7,
   draw(p, k) {
     const x0 = -2 + 4.1 * k;

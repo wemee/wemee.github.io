@@ -6,7 +6,7 @@ import { drawGiraffe } from '../linalg/lessons/giraffe';
 import { after } from '../linalg/lessons/mat';
 import { drawFace, FACE } from './face';
 import type { Pt } from '../paper/pen';
-import { num, type Plot } from '../paper/plot';
+import { num, textWidth, type Plot } from '../paper/plot';
 import { layers, project, type Mat2, mul, rot } from './maths';
 import type { Figure } from './types';
 
@@ -104,12 +104,13 @@ const basis: Figure = {
     p.arrow([0, 0], at, { pen: 'red', width: 3 });
     p.arrow([0, 0], b2, { pen: 'red', width: 3 });
     drawCandy(p.g, ...p.px(v), p.w < 220 ? 7 : 10);
-    // 小格放不下寫在右邊的，改成一組在點的上面、一組在下面
-    const small = p.w < 220;
-    const size = small ? 15 : 21;
+    const say = `(${num(hers[0], 1)}, ${num(hers[1], 1)})`;
+    const size = p.w < 220 ? 15 : 21;
+    // 右邊寫不下的，改成一組在糖的上面、一組在下面。看最寬的時候，才不會寫一寫跳過去
+    const small = p.px(v)[0] + 25 + textWidth('(−8.8, −8.8)', size) > p.w;
     const where = small ? ({ align: 'center', dy: 21, size } as const) : ({ dx: 25, dy: size * 0.75, size } as const);
     p.text('(3, 2)', v, { ...where, dy: -where.dy });
-    p.text(`(${num(hers[0], 1)}, ${num(hers[1], 1)})`, v, { ...where, pen: 'red' });
+    p.text(say, v, { ...where, pen: 'red' });
   },
 };
 

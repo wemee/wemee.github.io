@@ -1,5 +1,5 @@
 /** 第一張紙：在上面畫，放手換圓描；下緣那一排圓的黃點決定用幾個。 */
-import { debug, onDrag, reducedMotion, share, sound } from '@/lib/kit';
+import { debug, onDrag, reducedMotion, share, shareFile, sound } from '@/lib/kit';
 import { createPaper, onLight, quiz, reveal, sfx, type Grip, type Paper } from '../paper';
 import type { Pt } from '../paper/pen';
 import { chainOf, type Chain } from './circles';
@@ -402,17 +402,8 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     }
   });
   async function deliver(file: File): Promise<void> {
-    // 不能分享檔案的瀏覽器，share 會改去複製文字，這裡不需要
-    if (!mouse && navigator.canShare?.({ files: [file] })) {
-      const result = await share({ text: '圓圈照著描的', files: [file] });
-      if (result === 'shared' || result === 'cancelled') return;
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-    button.film.textContent = filmLabel;
+    const result = await shareFile(file, { text: '圓圈照著描的' });
+    if (result === 'downloaded') button.film.textContent = filmLabel;
   }
   /** 換了一張，之前那張動畫圖就不算數 */
   function forget(): void {

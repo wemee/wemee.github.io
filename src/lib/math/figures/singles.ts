@@ -1,8 +1,9 @@
+import type { FoodId } from '../dot/taste';
+import { drawDish, PLASTIC } from '../dot/tasteDraw';
 import { PENS, type Pt } from '../paper/pen';
-import { num } from '../paper/plot';
 import { pencil } from '../waveform/draw';
 import { FACE } from './face';
-import { project, squares } from './maths';
+import { rot, squares } from './maths';
 import type { Figure } from './types';
 
 /* 傅立葉：頭髮＋下巴剛好是一筆畫得完的圈 */
@@ -84,22 +85,56 @@ const waveform: Figure = {
   },
 };
 
-/** 兩枝箭頭有多像 */
+/** 一桌小吃：箭頭指個方向，三角板從外面推進來，先碰到誰誰就第一名 */
+const MENU: readonly [FoodId, Pt][] = [
+  ['tanghulu', [-3.5, 0.5]], ['boba', [-2.3, 2.6]], ['oyster', [0, 1.9]], ['tofu', [2.3, 2.7]],
+  ['chicken', [3.5, 0.7]], ['egg', [1.7, -1.1]], ['melon', [-1.6, -1.2]],
+];
+const PLATE = 0.66;
 const dot: Figure = {
-  view: { x: [-2.2, 3.4], y: [-0.9, 2.6] },
-  seconds: 6,
-  rest: (k) => [2.3 * Math.cos(0.3 + 2 * k), 2.3 * Math.sin(0.3 + 2 * k)],
+  view: { x: [-4.7, 4.7], y: [-2, 3.9] },
+  seconds: 8,
+  rest: (k) => rot([1.7, 0], 0.1 + 2.7 * k),
   draw(p, _k, at) {
     p.grid('square');
-    const b: Pt = [2.9, 0];
-    const s = project(at, b);
-    p.line(at, s, { pen: 'pencil', dash: [6, 6] });
-    p.arrow([0, 0], b, { width: 3.2 });
-    p.line([0, 0], s, { pen: 'red', width: 8, alpha: 0.75 });
-    p.arrow([0, 0], at, { pen: 'red', width: 3.2 });
-    p.angle([0, 0], b, at, { pen: 'pencil', r: 24 });
-    const size = p.w < 220 ? 17 : 26;
-    p.text(num(at[0] * b[0] + at[1] * b[1], 1), [0.4, -0.5], { pen: 'red', size });
+    const t = Math.atan2(at[1], at[0]);
+    const go = (a: number, b: number): Pt => rot([a, b], t);
+    const cast = ([x, y]: Pt) => x * Math.cos(t) + y * Math.sin(t);
+    const first = MENU.reduce((a, b) => (cast(b[1]) > cast(a[1]) ? b : a));
+    // 最外面的那一盤換人的瞬間，兩盤一樣遠，所以板子不會跳
+    const far = cast(first[1]);
+    const r = PLATE * p.ux;
+    for (const [id, spot] of MENU) if (id !== first[0]) drawDish(p, id, p.px(spot), r);
+    p.line([0, 0], go(far, 0), { pen: 'red', width: r * 0.55, alpha: 0.32, wobble: 0.2, taper: 0, seed: 4 });
+    p.line(first[1], go(far, 0), { pen: 'red', dash: [5, 4], width: 1.6, seed: 5 });
+    drawDish(p, first[0], p.px(first[1]), r, 1.2);
+    p.circle(first[1], PLATE * 1.24, { pen: 'red', width: 2.4, seed: 6 });
+    const { g } = p;
+    const [edge, half, band] = [far + PLATE * 1.24, 4.2, 0.85];
+    const inner = half - band * (1 + Math.SQRT2);
+    const shape = (x: number, h: number) => [go(x, h), go(x + h, 0), go(x, -h)].forEach((v, i) => (i ? g.lineTo(...p.px(v)) : g.moveTo(...p.px(v))));
+    g.save();
+    g.lineJoin = 'round';
+    g.fillStyle = g.strokeStyle = PLASTIC;
+    g.beginPath();
+    shape(edge, half);
+    g.closePath();
+    shape(edge + band, inner);
+    g.closePath();
+    g.globalAlpha = 0.24;
+    g.fill('evenodd');
+    g.globalAlpha = 0.85;
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.beginPath();
+    for (let i = -7; i <= 7; i++) {
+      g.moveTo(...p.px(go(edge, i / 2)));
+      g.lineTo(...p.px(go(edge + (i % 2 ? 0.2 : 0.34), i / 2)));
+    }
+    g.lineWidth = 1;
+    g.stroke();
+    g.restore();
+    p.arrow([0, 0], go(1.7, 0), { width: 3.4, head: 11, seed: 7 });
   },
 };
 

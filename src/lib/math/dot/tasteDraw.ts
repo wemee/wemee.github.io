@@ -7,7 +7,7 @@ import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow
 
 /* ------------------------------------------------ 三角板 */
 
-const PLASTIC = '#3f86b8';
+export const PLASTIC = '#3f86b8';
 const PRINT = '#2b5f88';
 
 function drawBoard(p: Plot, s: TasteState): void {
