@@ -112,12 +112,12 @@ export const works: Work[] = [
 
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
-  rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '把發射功率一路花掉，看剩下的夠不夠對方聽見。', since: '2026-08', color: '#c9571f' }),
-  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 2, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山頭往上推一點，明明還看得到對面，訊號卻少了一截。', since: '2026-08', color: '#7c6a2c' }),
-  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 3, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '排幾根天線、調一調時間差，把電波擠成一束。', since: '2026-08', color: '#d98324' }),
-  rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath/', series: 'rf', order: 4, topics: ['無線電', '機率', '隨機'], blurb: '往旁邊挪半個波長，看訊號整個不見。', since: '2026-08', color: '#a85c32' }),
-  rf({ id: 'rf-shannon', title: '香農容量極限', href: '/physics/rf/shannon/', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '拿四種真的無線電去撞同一條天花板，誰都過不去。', since: '2026-08', color: '#b0472a' }),
-  rf({ id: 'rf-mesh', title: '多跳網路與廣播抑制', href: '/physics/rf/mesh/', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '叫一群節點互相傳話，比比看哪種規矩最不吵。', since: '2026-08', color: '#4f7a3a' }),
+  rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '拖著無線電往山下走，每遠一倍就扣 6 dB。背包剩一公斤，看你怎麼把錢花到登山口。', since: '2026-08', color: '#e8590c' }),
+  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 2, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山從側面切開，中間那座往上推。線還沒碰到，電已經剩四分之一。', since: '2026-08', color: '#1c3345' }),
+  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 3, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '八根天線一根都沒動，只是一根比一根晚喊，電波就轉到山屋去了。', since: '2026-08', color: '#d98324' }),
+  rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath/', series: 'rf', order: 4, topics: ['無線電', '波', '機率', '隨機'], blurb: '訊號明明到了，你卻聽不到。往旁邊挪一個拳頭試試。', since: '2026-08', color: '#a85c32' }),
+  rf({ id: 'rf-shannon', title: '夏農極限', href: '/physics/rf/shannon/', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '他的聲音比雜訊小 48 倍，把斜線拖直就聽得到。', since: '2026-08', color: '#b0472a' }),
+  rf({ id: 'rf-mesh', title: 'Mesh 網路', href: '/physics/rf/mesh/', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '一個人喊不到山下，叫路上的人一棒一棒幫你傳。', since: '2026-08', color: '#4f7a3a' }),
 
   /* ---------------- 學・程式實驗室（課程本身由 content collection 產生） ---------------- */
   lab({ id: 'lab', title: '程式實驗室', href: '/lab/', topics: ['資料', 'AI', '演算法'], blurb: '黃色的程式碼都能改，改了馬上重算。從畫第一條線，一路學到自己刻 GPT。', since: '2026-05', color: '#073642' }),

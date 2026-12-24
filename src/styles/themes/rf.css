@@ -44,6 +44,8 @@
 /* 手指夠粗也按得到：不管圖示多小，可碰的範圍至少 52px */
 .rf-mark::before { content: ''; position: absolute; left: 50%; bottom: -14px; width: max(52px, var(--size)); height: calc(var(--size) + 24px); translate: -50% 0; border-radius: 40%; }
 .rf-mark .rf-icon { position: absolute; left: 0; bottom: -3px; width: auto; height: var(--size); max-width: none; aspect-ratio: 48 / 60; translate: -50% 0; transform-origin: 50% 96%; transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); overflow: visible; }
+/* 只是擺著看的（不能拖也不能按）不要擋在別人前面 */
+div.rf-mark { pointer-events: none; }
 .rf-mark.can-drag { cursor: grab; touch-action: none; }
 .rf-mark.can-drag:hover .rf-icon { transform: scale(1.1); }
 .rf-mark.is-held { cursor: grabbing; }
