@@ -1,0 +1,145 @@
+---
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_pikmin.css';
+
+const faq = [
+  { q: '為什麼要加 5 分鐘？', a: '遊戲裡的蘑菇被打掉以後，同一個地方 5 分鐘後會長出新的。所以新菇出現的時刻，就是遊戲上寫的剩餘時間，再加 5 分鐘。這個工具幫你加好，你只要照抄遊戲上的數字。' },
+  { q: '有人加入戰鬥，剩餘時間變短了怎麼辦？', a: '點那朵菇，按「重新對時」，把現在看到的數字再打一次，打錯了可以改回去。差一兩秒就用 −1 秒、＋1 秒慢慢調。' },
+  { q: '螢幕關掉還會提醒我嗎？', a: '不會。螢幕一關，手機就讓網頁睡著了，iPhone 尤其是。怕錯過有兩個辦法：打開「盯著」讓螢幕不要暗，或按「加到行事曆」，由手機的行事曆在 1 分鐘前叫你。' },
+  { q: '怎麼用截圖？', a: '看到菇就先截圖，走你的路，坐下來再一次選好幾張。工具會讀出每張截圖是幾點截的，從那一刻開始算，所以晚點打也不會不準。要是截圖沒寫時間，它會直接跟你說。圖只在你的瀏覽器裡看，不會上傳。' },
+  { q: '記過的地方會留著嗎？', a: '會。名字和時間都存在這個瀏覽器裡，最多 12 個地方，重新整理、跨過半夜都還在。同一個地方下一輪不用再打名字，點它就種下去。用不到的按「整理」刪掉，也可以在那裡改名字。舊版存的資料也會自動搬過來。' },
+];
+const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+---
+<ToolLayout
+  workId="pikmin-t3"
+  title="皮克敏搶菇計時器：蘑菇重生時間，12 朵一起倒數"
+  description="照抄 Pikmin Bloom 蘑菇的剩餘時間，自動加上 5 分鐘，告訴你新的蘑菇幾點幾分幾秒冒出來。12 個地方一起倒數，最後一分鐘叫你，可以傳給朋友、加到行事曆。"
+  promise="名字、時間、截圖都只在你的瀏覽器裡，沒有上傳這一步。"
+  faq={faq}
+>
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/fat-digits.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/noto-black-pikmin.woff2" as="font" type="font/woff2" crossorigin />
+    {/* 朋友傳來的地名在 # 後面。GA 的程式是晚一點才載的，先收起來，它就看不到 */}
+    <script is:inline>
+      if (location.hash.startsWith('#k=')) {
+        window.__pikminGift = location.hash;
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+    </script>
+  </Fragment>
+
+  <div class="pk" data-pk>
+    <section class="pk-world" aria-label="土裡的菇">
+      <canvas aria-hidden="true"></canvas>
+
+      <div class="pk-sky">
+        <div class="pk-top">
+          <p class="pk-name"><b hidden>示範</b><span></span></p>
+          <div class="pk-tools">
+            <button type="button" class="pk-watch" aria-pressed="false">
+              <svg viewBox="0 0 32 20" aria-hidden="true"><g class="shut"><path d="M3 8q5 6 10 0M19 8q5 6 10 0" /></g><g class="open"><circle cx="8" cy="9" r="5" /><circle cx="24" cy="9" r="5" /></g></svg>
+              <span>盯著</span>
+            </button>
+            <button type="button" class="pk-mute">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M3 9h4l6-5v16l-6-5H3z" /><path class="on" d="M16.5 8.5q3 3.5 0 7M19.5 6q5 6 0 12" /><path class="off" d="M17 9l5 6M22 9l-5 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <p class="pk-headline">下一朵，<br />幾點冒？</p>
+        <p class="pk-digits" role="timer" hidden></p>
+        <p class="pk-when"></p>
+        <p class="pk-also" hidden></p>
+      </div>
+
+      <ul class="pk-labels"></ul>
+      <p class="pk-below" hidden></p>
+      <div class="pk-dock">
+        <div class="pk-toast" role="status" hidden><span></span><button type="button"></button></div>
+        <div class="pk-hint" hidden>
+          <p>鎖螢幕我就睡著了。怕錯過：</p>
+          <button type="button" data-hint="watch">讓螢幕亮著</button>
+          <button type="button" data-hint="calendar">加到行事曆</button>
+          <button type="button" data-hint="close" aria-label="知道了">×</button>
+        </div>
+        <button type="button" class="pk-more">再記一朵</button>
+      </div>
+    </section>
+
+    <section class="pk-pad" aria-label="記一朵菇">
+      <div class="pk-shot" hidden>
+        <div class="pk-shot-view" tabindex="0" aria-label="截圖，可以上下拖"><img alt="你的截圖" /></div>
+        <p></p>
+      </div>
+
+      <div class="pk-entry">
+        <div class="pk-ask">
+          <p>遊戲裡寫還剩</p>
+          <button type="button" class="pk-pick">用截圖</button>
+          <button type="button" class="pk-cancel" data-key="cancel">不改了</button>
+          <button type="button" class="pk-close" aria-label="收起來">×</button>
+        </div>
+        <p class="pk-read" aria-live="off"></p>
+        <p class="pk-sum"></p>
+        <div class="pk-places" hidden>
+          <div class="pk-chips"></div>
+          <button type="button" class="pk-tidy-key">整理</button>
+        </div>
+        <div class="pk-keys">
+          {keys.map((k) => <button type="button" data-key={k}>{k}</button>)}
+          <button type="button" data-key="back" aria-label="刪一格"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M11 3h18v18H11L2 12z" /><path d="M16 8l8 8M24 8l-8 8" /></svg></button>
+          <button type="button" data-key="0">0</button>
+          <button type="button" data-key="plant" class="pk-plant">種下</button>
+        </div>
+      </div>
+
+      <div class="pk-tidy" hidden>
+        <div class="pk-ask">
+          <p>記過的地方</p>
+          <button type="button" class="pk-close">好了</button>
+        </div>
+        <ul></ul>
+      </div>
+
+      <div class="pk-detail" hidden>
+        <div class="pk-ask">
+          <input type="text" class="pk-title" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="地點" />
+          <button type="button" class="pk-close" aria-label="收起來">×</button>
+        </div>
+        <p class="pk-read"></p>
+        <p class="pk-sum"></p>
+        <div class="pk-nudge">
+          <button type="button" data-nudge="-1">−1 秒</button>
+          <button type="button" data-nudge="1">＋1 秒</button>
+        </div>
+        <div class="pk-kinds" role="radiogroup" aria-label="換一種菇"></div>
+        <div class="pk-acts">
+          <button type="button" data-act="again">重新對時</button>
+          <button type="button" data-act="share">傳給朋友</button>
+          <button type="button" data-act="calendar">加到行事曆</button>
+          <button type="button" data-act="dig">挖掉</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <Fragment slot="about">
+    <h2>這是做什麼用的</h2>
+    <p>玩 Pikmin Bloom（皮克敏）打蘑菇，一朵被打掉，同一個地方 5 分鐘後會長出新的。想搶到第一批，就得在那一刻站在旁邊。麻煩的是附近不只一朵，每朵剩餘時間都不一樣，用腦袋記到第三朵就開始打架。</p>
+    <p>這個計時器幫你記。照抄遊戲上的剩餘時間，它加上 5 分鐘，算出新的菇幾點幾分幾秒冒出來。菇埋得多深，就是還要等多久，左邊的刻度對得起來；最上面那朵，就是下一朵。</p>
+
+    <h2>怎麼用</h2>
+    <ol>
+      <li>看遊戲上蘑菇的剩餘時間，直接打數字：<strong>1:23:45</strong> 就按 1 2 3 4 5。時間從你按第一個數字開始算，慢慢打沒關係。</li>
+      <li>按「種下」。以前記過的地方會排在數字上面，直接點地名就種在那裡。</li>
+      <li>最後一分鐘天空會變黃，它會從土裡敲門。冒出來就去搶，搶到了把它拔掉。</li>
+    </ol>
+    <p>剛剛親眼看到它被打掉？什麼都不用打，按「剛打掉」，直接倒數 5 分鐘。</p>
+    <p>菇是菜市場的十二種，跟遊戲裡的種類沒有關係，只是讓你一眼分得出誰是誰。這是玩家自己做的小工具，和任天堂、遊戲的營運公司都沒有關係。</p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import './_app';
+</script>
