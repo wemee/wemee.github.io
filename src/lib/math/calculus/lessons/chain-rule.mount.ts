@@ -29,16 +29,19 @@ export function mountTrain(stage: HTMLElement) {
   const pullDir = () => (lobe === null ? lobeAt(train, y) : y + lobe);
   const resting = () => Math.abs(v) < 0.02 && !crank.held;
 
+  const pad = { bottom: layout.bottom };
   const paper = createPaper(stage, {
     label: '三顆咬在一起的齒輪，一顆比一顆小。搖第一顆，第二顆轉兩倍快，第三顆轉六倍快',
     view: ({ w }) => {
       const next = w < 700 ? NARROW : WIDE;
       if (next !== layout) {
         layout = next;
+        pad.bottom = layout.bottom;
         setBend(train.bend);
       }
       return layout.view;
     },
+    pad,
     draw(p) {
       const still = resting();
       drawTrain(p, train, y, { slices: 1, pull: still ? pullDir() : undefined });
@@ -48,7 +51,7 @@ export function mountTrain(stage: HTMLElement) {
       if (pull.el.hidden === still) pull.show(still);
 
       const { left, top, size, gap } = tallyAt(p, layout);
-      p.text('轉了幾圈', p.inv([left, top - gap * 0.62]), { pen: 'pencil', size: Math.max(size * 0.63, 16) });
+      p.text('轉了幾圈', p.inv([left, top - Math.max(gap * 0.62, 15)]), { pen: 'pencil', size: Math.max(size * 0.63, 16) });
       turned().forEach((n, i) => drawTally(p, [left, top + i * gap], size, n, (['ink', 'pencil', 'red'] as const)[i]));
     },
   });

@@ -16,10 +16,12 @@ export interface Layout {
   a: number;
   b: number;
   view: View;
+  /** 圖的下面留多少 px：窄的紙算式寫在那裡 */
+  bottom: number;
 }
 const deg = Math.PI / 180;
-export const WIDE: Layout = { a: 205 * deg, b: 34 * deg, view: { x: [-5.15, 2.45], y: [-3.75, 2.1] } };
-export const NARROW: Layout = { a: 236 * deg, b: 62 * deg, view: { x: [-3.85, 1.75], y: [-5.35, 2.3] } };
+export const WIDE: Layout = { a: 205 * deg, b: 34 * deg, view: { x: [-5.15, 2.45], y: [-3.75, 2.1] }, bottom: 24 };
+export const NARROW: Layout = { a: 236 * deg, b: 62 * deg, view: { x: [-3.85, 1.75], y: [-4.8, 2.3] }, bottom: 66 };
 
 const PEN: readonly PenName[] = ['ink', 'pencil', 'red'];
 const PARTS = ['dx', 'dy', 'dz'];
@@ -94,8 +96,9 @@ export function drawTrain(p: Plot, t: Train, y: number, look: TrainLook): void {
       p.poly([at[i], ...arc], { fill: PEN[i === 1 ? 0 : i], stroke: false, part: PARTS[i], alpha: 1.5 * look.slices, seed: 30 + i });
       p.line(at[i], arc[0], { pen: PEN[i], width: 2, alpha: look.slices, seed: 33 + i });
       p.line(at[i], arc[n], { pen: PEN[i], width: 2, alpha: look.slices, seed: 36 + i });
-      const tag = [polar(at[0], from - size - 0.16, 1.32), polar(at[1], from - 0.42, 0.62), polar(at[2], from - size / 2, 1.22)][i];
-      p.text(`${num((size / TAU) * 360, 0)}°`, tag, { pen: PEN[i], size: i === 2 ? 24 : 20, align: 'center', alpha: look.slices });
+      // 紙小的時候齒輪縮了字沒縮：第三個字要在紅箭頭外面
+      const tag = [polar(at[0], from - size - 0.16, 1.32), polar(at[1], from - 0.42, 0.62), polar(at[2], from - size / 2, Math.max(1.22, 0.98 + 18 / p.ux))][i];
+      p.text(`${num((size / TAU) * 360, 0)}°`, tag, { pen: PEN[i], size: i === 2 && p.ux > 40 ? 24 : 20, align: 'center', alpha: look.slices });
     }
   }
 

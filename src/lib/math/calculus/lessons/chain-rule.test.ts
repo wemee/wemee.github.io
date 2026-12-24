@@ -105,12 +105,12 @@ describe('齒', () => {
 
 describe('正字記號', () => {
   // [紙寬, 紙高, 紙邊蓋住多寬]：手機、平板直拿、平板橫拿、桌機
-  it.each([[320, 318, 0], [360, 358, 0], [390, 472, 0], [700, 560, 0], [768, 573, 0], [861, 649, 320], [900, 649, 320], [1024, 717, 320], [1280, 748, 371], [1920, 1028, 400]])('紙寬 %i：六個正寫滿了也不會疊到齒輪，也不會寫出紙外', (w, h, covered) => {
+  it.each([[320, 318, 0], [375, 310, 0], [360, 358, 0], [390, 472, 0], [700, 560, 0], [768, 573, 0], [861, 649, 320], [900, 649, 320], [1024, 717, 320], [1280, 748, 371], [1920, 1028, 400]])('紙寬 %i：六個正寫滿了也不會疊到齒輪，也不會寫出紙外', (w, h, covered) => {
     const layout = w < 700 ? NARROW : WIDE;
-    const p = new Plot(null as never).fit(w, h, layout.view, { top: 24, bottom: 24, left: 24, right: 24 + covered });
+    const p = new Plot(null as never).fit(w, h, layout.view, { top: 24, bottom: layout.bottom, left: 24, right: 24 + covered });
     p.covered = covered;
     const { left, top, size, gap } = tallyAt(p, layout);
-    const box = { l: left, t: top - gap, r: left + TALLY_WIDE * size, b: top + 2 * gap + size };
+    const box = { l: left, t: top - Math.max(gap, 23), r: left + TALLY_WIDE * size, b: top + 2 * gap + size };
     expect(box.r).toBeLessThan(w - covered);
     expect(box.b).toBeLessThan(h);
     for (const t of trains.filter((t) => t.a === layout.a)) for (const [i, at] of hubs(t).entries()) {
@@ -118,6 +118,8 @@ describe('正字記號', () => {
       const reach = Math.max(...t.outline[i].map(([x, y]) => Math.hypot(x, y))) * p.ux;
       const [nx, ny] = [Math.min(Math.max(cx, box.l), box.r), Math.min(Math.max(cy, box.t), box.b)];
       expect(Math.hypot(nx - cx, ny - cy)).toBeGreaterThan(reach + 4);
+      // 窄的紙，算式寫在圖的最下面 58px
+      expect(cy + reach).toBeLessThan(h - (layout === NARROW ? 58 : 0));
     }
   });
 });
