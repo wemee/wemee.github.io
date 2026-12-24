@@ -173,7 +173,7 @@
 .foot [data-puzzled] { background: var(--yellow); }
 
 /* 叫號 */
-.call { position: absolute; right: 26px; top: 26px; display: grid; justify-items: end; gap: 10px; }
+.call { position: absolute; right: 26px; top: 26px; z-index: 4; display: grid; justify-items: end; gap: 10px; } /* 掃描時舊的那張紙（3）不能蓋掉按鈕 */
 .count { font: 16px/1 var(--kai); }
 .count b { font: 700 16px/1 var(--num); }
 .next {
