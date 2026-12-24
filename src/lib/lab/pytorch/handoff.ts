@@ -4,6 +4,7 @@
 import type { Out } from '../live/out';
 
 const cellOf = (out: Out<any>) => out.el.closest<HTMLElement>('.cell');
+const resetOf = (out: Out<any>) => cellOf(out)?.querySelector<HTMLButtonElement>('[data-reset]');
 
 /** 有人碰過這一格了沒 */
 export const touched = (out: Out<any>) => 'touched' in (cellOf(out)?.dataset ?? {});
@@ -15,18 +16,20 @@ export const touched = (out: Out<any>) => 'touched' in (cellOf(out)?.dataset ?? 
  * 等於替他先按一次「復原」，所以不必列示範動過誰（列名單就會漏），也不算執行過一次。
  */
 export function giveBack(out: Out<any>) {
-  const cell = cellOf(out);
   let first = true;
   const undo = () => {
     // 示範還沒動到東西的時候，復原鈕是關著的，按了也沒事
-    if (first) cell?.querySelector<HTMLButtonElement>('[data-reset]')?.click();
+    if (first) resetOf(out)?.click();
     first = false;
   };
   // 等 mount 把自己的監聽掛好再掛：它先叫停示範，這裡放回去，最後才輪到這一下
   queueMicrotask(() => {
-    for (const type of ['pointerdown', 'keydown'] as const) cell?.addEventListener(type, undo, { capture: true, signal: out.signal });
+    for (const type of ['pointerdown', 'keydown'] as const) cellOf(out)?.addEventListener(type, undo, { capture: true, signal: out.signal });
   });
 }
+
+/** 按「復原」時，在圖上動過的東西也要一起放回去；共用的那顆只管程式碼上的值 */
+export const onReset = (out: Out<any>, fn: () => void) => resetOf(out)?.addEventListener('click', fn, { signal: out.signal });
 
 /**
  * 直接在圖上動手（剪衣服、寫字）也算執行一次：In [ ] 跳號，側欄記下來。

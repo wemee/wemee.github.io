@@ -44,6 +44,8 @@ describe('示範演到一半就有人動手', () => {
       onRun,
       out: () => handle,
       wait: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+      label: () => root.querySelector('canvas')!.getAttribute('aria-label')!,
+      reset: () => root.querySelector<HTMLButtonElement>('[data-reset]')!.click(),
       say: () => root.querySelector('[data-say]')!.textContent!,
       touch: () => send(root, 'pointerdown'),
       click: (name: string) => (send(slot(name), 'pointerdown'), slot(name).click()),
@@ -147,6 +149,22 @@ describe('示範演到一半就有人動手', () => {
     click('load');
     await wait(50);
     expect(say()).toContain('從套頭衫變成 T 恤。這件你騙出 1 種別的答案');
+    end();
+  });
+  it('08：剪過以後按復原，衣服也要變回沒剪過的', async () => {
+    const { wait, say, label, click, stroke, reset, end } = mount(capstoneCell);
+    const invite = say();
+    await wait(50);
+    const whole = label();
+    expect(whole).toContain('套頭衫');
+    for (const u of [0.12, 0.88]) stroke([u * 300, 105], [u * 300, 294]);
+    click('load');
+    await wait(50);
+    expect(label()).not.toBe(whole);
+    reset();
+    await wait(50);
+    expect(label()).toBe(whole);
+    expect(say()).toBe(invite);
     end();
   });
   it('剪一刀、寫一個字算執行一次，程式碼上的值不變', async () => {

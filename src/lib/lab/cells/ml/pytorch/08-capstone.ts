@@ -4,7 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
-import { attract, countRun, touched } from '@/lib/lab/pytorch/handoff';
+import { attract, countRun, onReset, touched } from '@/lib/lab/pytorch/handoff';
 import { cnn, unpack, type Tensor } from '@/lib/lab/pytorch/nets';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
@@ -232,7 +232,7 @@ export default defineCell({
       if (!out.values.load) {
         return out.say(
           view.touched
-            ? '裡面全是亂數，怎麼剪都一樣。先把 `load_state_dict` 那行點回來。'
+            ? '裡面全是亂數，怎麼剪都是一成左右。先把 `load_state_dict` 那行點回來。'
             : '同樣的網路，裡面全是亂數，每一類都猜一成。學到的東西全在那個檔案裡。',
         );
       }
@@ -327,6 +327,7 @@ export default defineCell({
     stage.tap((p) => {
       if (shop && view.touched && again(p.x, p.y)) wear(out.values.i);
     });
+    onReset(out, () => shop && wear(out.values.i));
 
     return async ({ i }, changed) => {
       await ready;
