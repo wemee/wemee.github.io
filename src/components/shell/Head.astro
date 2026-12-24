@@ -99,7 +99,8 @@ if (isArticle) {
     datePublished: articleDate?.toISOString(),
     dateModified: articleUpdated?.toISOString(),
     inLanguage: 'zh-Hant',
-    author: { '@type': 'Person', name: articleAuthor || BRAND, url: siteURL },
+    // 別人（例如 Claude）寫的不要掛這個站的網址，那是站長的
+    author: { '@type': 'Person', name: articleAuthor || BRAND, ...(!articleAuthor || articleAuthor.startsWith('wemee') ? { url: siteURL } : {}) },
     publisher: personNode,
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalURL.href },
     keywords: articleTags.join(', '),
