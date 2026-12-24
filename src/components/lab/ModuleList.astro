@@ -1,0 +1,124 @@
+---
+/** 一個模組的八堂課，由上往下。軌道頁與模組頁共用。 */
+import type { LabModule, LabTrack } from '@/data/labTracks';
+import { getLessons, lessonFile, lessonHref, onPaper } from '@/lib/lab';
+import { hasCell, loadCell } from '@/lib/lab/cells';
+import { loadThumb } from '@/lib/lab/thumbs';
+import Scene from './Scene.astro';
+
+interface Props {
+  track: LabTrack;
+  module: LabModule;
+  /** 標題要不要自己印（ml 軌道頁有三個模組，用 h2） */
+  heading?: boolean;
+}
+const { track, module, heading = false } = Astro.props;
+const id = `${track.id}/${module.id}`;
+const thumb = await loadThumb(id);
+const lessons = await Promise.all(
+  (await getLessons(track.id, module.id)).map(async (l) => ({ ...l, live: hasCell(l.id), leaves: (await loadCell(l.id))?.leaves })),
+);
+const Name = heading ? 'h3' : 'h2';
+---
+{heading && (
+  <header class="mod-head">
+    <div>
+      <h2><a href={`/lab/${id}/`}>{module.title}</a></h2>
+      <p>{module.description}</p>
+    </div>
+    {thumb && <a href={`/lab/${id}/`} class="mod-scene" tabindex="-1" aria-hidden="true"><Scene {id} alt="" /></a>}
+  </header>
+)}
+<ol class="list">
+  {lessons.map((l, i) => (
+    <li>
+      <a class="row" href={lessonHref(l.id)}>
+        <span class="run" data-run={l.id} aria-label="還沒執行過">[ ]</span>
+        <span class="words">
+          {i > 0 && lessons[i - 1].leaves && <span class="left-over">{lessons[i - 1].leaves}</span>}
+          <span class="file">{lessonFile(l.id)}.ipynb</span>
+          <Name>{l.data.title}</Name>
+          <span class="desc">{l.data.description}</span>
+        </span>
+        <span class:list={['shot', { paper: !l.live && onPaper(l.id) }]} data-thumb={l.live ? l.id : undefined} aria-hidden="true">
+          {l.data.preview && <img src={l.data.preview} alt="" width="894" height="564" loading="lazy" decoding="async" />}
+        </span>
+      </a>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .mod-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 32px; align-items: end; margin-top: 72px; padding-bottom: 20px; border-bottom: 2px solid var(--line); }
+  .mod-head h2 { font-size: 32px; font-weight: 900; color: var(--white); }
+  .mod-head h2 a { text-decoration: none; }
+  .mod-head h2 a:hover { background: var(--touch); color: var(--well); }
+  .mod-head p { margin-top: 10px; max-width: 34em; color: var(--text); text-wrap: pretty; }
+  .mod-scene :global(.scene) { aspect-ratio: 2; }
+
+  .row { display: grid; grid-template-columns: 88px minmax(0, 1fr) minmax(0, 330px); gap: 0 28px; align-items: start; padding: 24px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+  .row > .run { font-size: 18px; line-height: 21px; color: var(--dim); }
+  .row > .run[data-n] { color: var(--green); font-weight: 700; }
+  .words > * { display: block; }
+  .file { font: 13px/1.6 var(--mono); color: var(--dim); }
+  .row :is(h2, h3) { margin: 6px 0 8px; font-size: 23px; font-weight: 700; line-height: 1.4; color: var(--white); text-wrap: balance; }
+  .desc { max-width: 34em; font-size: 15px; line-height: 1.75; color: #c3c8bd; text-wrap: pretty; }
+  .left-over { margin-bottom: 12px; font-size: 15px; color: var(--cyan); }
+  .left-over::before { content: '# '; font-family: var(--mono); }
+  .row .shot { aspect-ratio: 894 / 564; }
+  .row:hover :is(h2, h3) { background: linear-gradient(var(--touch), var(--touch)) 0 100% / 100% 3px no-repeat; }
+  .row:hover .file { color: var(--touch); }
+  .shot :global(.live) { position: absolute; left: 0; top: 50%; width: 760px; transform-origin: 0 50%; pointer-events: none; }
+
+  @media (max-width: 719px) {
+    .mod-head { grid-template-columns: 1fr; margin-top: 48px; }
+    .row { grid-template-columns: 52px minmax(0, 1fr); gap: 0 8px; padding: 20px 0; }
+    .row .shot { grid-column: 1 / -1; margin-top: 16px; aspect-ratio: 1.8; }
+    .row > .run { font-size: 15px; }
+    .row :is(h2, h3) { font-size: 20px; }
+  }
+</style>
+
+<script>
+  import { loadCell } from '@/lib/lab/cells';
+  import { mountCell, type LiveCell } from '@/lib/lab/live/mount';
+  import { reducedMotion } from '@/lib/kit';
+
+  // 有互動格的課，縮圖就是它的 Out：真的掛起來，縮小，指到就自己演一次
+  const WIDTH = 760;
+  const hover = matchMedia('(hover: hover)').matches;
+  for (const box of document.querySelectorAll<HTMLElement>('[data-thumb]')) {
+    let cell: LiveCell | undefined;
+    const mount = async () => {
+      const def = await loadCell(box.dataset.thumb!);
+      if (!def) return;
+      const live = document.createElement('div');
+      live.className = 'live';
+      live.innerHTML = '<div class="out-body" data-out></div>';
+      box.append(live);
+      box.querySelector('img')?.remove();
+      const fit = () => (live.style.transform = `translateY(-50%) scale(${box.clientWidth / WIDTH})`);
+      new ResizeObserver(fit).observe(box);
+      fit();
+      cell = mountCell(live, def, { thumb: true });
+    };
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        void mount();
+      },
+      { rootMargin: '200px' },
+    );
+    near.observe(box);
+
+    if (reducedMotion()) continue;
+    const row = box.closest('a')!;
+    if (hover) {
+      row.addEventListener('pointerenter', () => void cell?.demo());
+      row.addEventListener('focus', () => void cell?.demo());
+    } else {
+      new IntersectionObserver(([entry]) => entry.isIntersecting && void cell?.demo(), { rootMargin: '-35% 0px' }).observe(box);
+    }
+  }
+</script>

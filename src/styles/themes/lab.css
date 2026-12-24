@@ -1,0 +1,327 @@
+/* 學・程式實驗室：深夜沒關的 notebook。
+   規矩只有一條：黃色（--touch）＝你可以動的地方，別的東西不准用黃色。
+   其他顏色是 Solarized 的色相，亮度調到在底色上至少 4.5:1（數值同 src/lib/lab/colors.ts）。 */
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+body.lab {
+  --bg: #002b36;
+  --well: #00212b;
+  --raise: #073642;
+  --line: #1d4b57;
+  --faint: #587a84;
+  /* 最暗還讀得到的字 */
+  --mute: #7f979d;
+  --dim: #93a1a1;
+  --text: #eee8d5;
+  --white: #fdf6e3;
+  --touch: #ffc61a;
+  --red: #f0625e;
+  --orange: #ed7a45;
+  --green: #a3b51e;
+  --cyan: #3db8ae;
+  --blue: #4aa3e4;
+  --violet: #9a9eec;
+  --magenta: #ea6aa8;
+
+  --shell-bg: var(--bg);
+  --shell-ink: var(--text);
+  --shell-accent: var(--touch);
+  --shell-line: var(--line);
+  --shell-foot-bg: #001a22;
+  --shell-foot-ink: var(--text);
+
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', monospace;
+  /* 左邊放 In [3]: 的那一欄 */
+  --prompt: 104px;
+  --pad: clamp(16px, 3vw, 44px);
+  color-scheme: dark;
+}
+.lab .sh-bar { --shell-bg: var(--well); }
+.lab :is(h1, h2, h3, .ask) { word-break: keep-all; overflow-wrap: anywhere; text-spacing-trim: trim-start; } /* 標題只在標點和空格換行 */
+.lab ::selection { background: #1d5a68; color: var(--white); }
+
+/* 下面很多東西自己設了 display，會蓋掉瀏覽器給 hidden 的預設 */
+.lab [hidden] { display: none !important; }
+
+/* ---------------- 版面：左邊檔案，右邊紙 ---------------- */
+
+.desk { position: relative; display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; }
+.sheet { min-width: 0; padding: 0 var(--pad) 72px; }
+.sheet.wide { max-width: 1280px; margin: 0 auto; }
+
+.path { display: flex; align-items: center; gap: 4px; min-height: 52px; font: 14px/1.4 var(--mono); color: var(--dim); }
+.path nav { margin-right: auto; min-width: 0; }
+.path ol { display: flex; flex-wrap: wrap; }
+.path li + li::before { content: '/'; margin: 0 7px; color: var(--faint); }
+.path li a { display: inline-block; padding: 10px 0; text-decoration: none; }
+.path li a:hover { color: var(--touch); }
+.path li[aria-current] { padding: 10px 0; color: var(--text); overflow-wrap: anywhere; }
+
+/* ---------------- 檔案總管 ---------------- */
+
+.files { position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain; padding: 18px 0 48px; background: var(--well); font: 13px/1.4 var(--mono); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.files a { display: flex; align-items: center; min-height: 36px; padding: 0 14px 0 20px; color: var(--dim); text-decoration: none; }
+.files a:hover { color: var(--touch); }
+.files .dir { gap: 8px; }
+.files .dir b { color: var(--text); font-weight: 600; }
+.files .dir:hover b { color: inherit; }
+.files .dir span { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.files .sub .dir { padding-left: 36px; }
+.files .nb { gap: 8px; min-height: 32px; padding-left: 36px; white-space: nowrap; }
+.files .sub .nb { padding-left: 52px; }
+.files .nb.on { background: var(--bg); color: var(--white); box-shadow: inset 3px 0 var(--dim); }
+.files .run { flex: none; width: 4ch; font-size: 12px; }
+.run { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--mute); white-space: pre; }
+.run[data-n] { color: var(--green); }
+.files-toggle { display: none; }
+
+/* ---------------- 一格 ---------------- */
+
+.cell { position: relative; }
+.cell-in, .cell-out { display: grid; grid-template-columns: var(--prompt) minmax(0, 1fr); }
+.prompt { font: 14px/28px var(--mono); white-space: pre; user-select: none; }
+.cell-in .prompt { color: var(--green); }
+.cell-out .prompt { color: var(--orange); }
+.cell-out { margin-top: 12px; }
+.prompt b { font-weight: 700; }
+
+/* 橫的手勢歸程式碼，直的歸捲頁。四周多收 14px：第一行上面、最後一行下面也要點得到 */
+.code { position: relative; margin: -14px; padding: 14px; font: 500 18px/28px var(--mono); color: var(--text); tab-size: 4; font-variant-ligatures: none; touch-action: pan-y pinch-zoom; }
+.big .code { font-size: clamp(16px, 2.05vw, 26px); line-height: 1.55; }
+.big .cell-in .prompt { line-height: 40px; }
+/* 太長就折行，折下來的那段多縮兩格 */
+.ln { display: block; padding-left: calc((var(--i) + 2) * 1ch); text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1em; }
+.ln > * { text-indent: 0; }
+.ln.blank { min-height: 0; line-height: 0.7; }
+.t-com { color: var(--mute); font-weight: 400; }
+.gap { display: inline-block; width: calc(var(--g) * 1ch); }
+.tail { display: inline-block; max-width: 100%; }
+.t-str { color: var(--cyan); }
+.t-num { color: var(--magenta); }
+.t-kw { color: var(--green); }
+.t-fn { color: var(--blue); }
+.t-cls { color: var(--violet); }
+.t-op { color: var(--dim); }
+
+/* 可以動的地方 */
+.slot { position: relative; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--touch); font: inherit; font-weight: 700; line-height: inherit; white-space: pre; }
+.slot.num, .slot.flag, .slot.pick, .slot.text { display: inline-block; min-width: 1ch; text-align: left; background: linear-gradient(90deg, var(--touch) 60%, transparent 0) 0 calc(100% - 2px) / 7px 2px repeat-x; }
+.slot.num { cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.slot.flag, .slot.pick, .slot.call { cursor: pointer; }
+/* 兩頭尖的：可以往左、可以往右 */
+.slot.num { isolation: isolate; }
+.slot.num::after { content: ''; position: absolute; z-index: -1; inset: 0 -7px; background: var(--touch); clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); opacity: 0; }
+/* data-near 是 mount.ts 給的：滑鼠現在按下去會算它的。觸控範圍在 live/hit.ts，不在這裡 */
+.slot:is([data-near], [data-lit], [data-held]):not(.sw), .slot.text:has(:is([data-near], [data-lit])), .code:not([data-hand]) .slot.num:focus-visible { background: var(--touch); color: var(--well); }
+.slot.num:is([data-near], [data-lit], [data-held])::after, .code:not([data-hand]) .slot.num:focus-visible::after { opacity: 1; }
+.slot:focus-visible, .slot:has(input:focus-visible) { outline: 2px solid var(--touch); outline-offset: 3px; }
+.slot.num:focus-visible, .code[data-hand] .slot:focus-visible { outline-color: transparent; }
+.cell[data-grabbing] { cursor: ew-resize; user-select: none; }
+
+/* 可以打字的字串：同一格裡疊一份看不見的字，把寬度撐開 */
+.slot.text { display: inline-grid; vertical-align: baseline; }
+.slot.text::after { content: attr(data-value) '\200b'; visibility: hidden; grid-area: 1 / 1; white-space: pre; }
+/* 多兩像素給游標，不然打到最後一個字會往左捲 */
+.slot.text input { grid-area: 1 / 1; width: calc(100% + 2px); min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; outline: 0; }
+
+/* 可以拿掉的一段：點方塊或整段字都算 */
+.snip { background: linear-gradient(90deg, var(--touch) 60%, transparent 0) 0 100% / 7px 2px repeat-x; cursor: pointer; }
+.sw { display: inline-block; width: 1.3ch; height: 0.72em; margin-right: 0.7ch; vertical-align: -0.02em; background: var(--touch); box-shadow: inset 0 0 0 2px var(--touch); cursor: pointer; }
+.snip[data-off] .sw { background: none; }
+.snip:has(.sw:is([data-near], [data-lit])) { background-color: rgb(255 198 26 / 0.16); }
+/* 拿掉的一段整段變灰，不用透明度：這裡是要人再點回來的地方，得讀得到 */
+.snip[data-off] .snip-code { color: var(--mute); text-decoration: line-through 1px; text-decoration-color: var(--red); }
+.snip[data-off] :where(.snip-code *) { color: inherit; }
+.snip[data-off]:has(.sw:is([data-near], [data-lit])) .snip-code { color: var(--text); }
+
+.slot.call { padding: 0 0.6ch 0 0.4ch; box-shadow: inset 0 0 0 2px var(--touch); }
+.slot.call > * { color: inherit; }
+.slot.call i { display: inline-block; margin-right: 0.6ch; border: solid transparent; border-width: 0.3em 0 0.3em 0.5em; border-left-color: currentColor; }
+
+/* 沒人碰的時候，底線自己亮一下 */
+@media (prefers-reduced-motion: no-preference) {
+  .cell[data-ready]:not([data-touched], [data-replay]) .slot.num { animation: lab-hint 4.5s 6s infinite; }
+}
+@keyframes lab-hint { 0%, 12%, 100% { translate: 0; } 3%, 9% { translate: 3px 0; } 6% { translate: -3px 0; } }
+
+/* 刻度與選單。刻度只給看，手指和滑鼠都穿過去 */
+.rail { position: absolute; z-index: 6; display: flex; align-items: center; gap: 16px; width: min(260px, calc(100vw - 24px)); height: 34px; padding: 0 18px 0 12px; background: var(--touch); color: var(--well); font: 800 18px/1 var(--mono); white-space: nowrap; pointer-events: none; }
+.rail[data-beside] { padding-left: 18px; }
+.rail[data-beside] b { display: none; }
+.track { position: relative; flex: 1; align-self: stretch; }
+.track::before { content: ''; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: currentColor; }
+.track i { position: absolute; top: 50%; width: 10px; height: 18px; translate: -50% -50%; background: currentColor; }
+.menu { position: absolute; z-index: 6; margin: 0; padding: 4px; background: var(--touch); color: var(--well); font: 600 16px/1.4 var(--mono); white-space: nowrap; }
+.menu li { padding: 10px 14px; cursor: pointer; }
+.menu li:hover, .menu li[aria-selected='true'] { background: var(--well); color: var(--touch); }
+
+/* 示範用的假游標 */
+.ghost { position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none; opacity: 0; transition: opacity 0.3s, translate 0.5s cubic-bezier(0.3, 0, 0.2, 1); filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
+.ghost svg { max-width: none; transform-origin: 5px 3px; transition: scale 0.15s; }
+.ghost[data-on] { opacity: 1; }
+.ghost[data-down] { transition: opacity 0.3s; }
+.ghost[data-down] svg { scale: 0.82; }
+
+@media (pointer: coarse) {
+  .code { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* 1, 2 這種只有一個字寬的數字：撐開，兩個中心才離得夠遠 */
+  .slot.num { min-width: 28px; text-align: center; }
+  /* 點到誰是 hit.ts 算的；這層只是讓元素本身也有一個手指大，輔助工具才量得到 */
+  .slot:is(.num, .flag, .pick, .call)::before { content: ''; position: absolute; inset: -9px -8px; }
+  /* 上下兩行都有數字，行距拉到一個手指寬 */
+  .ln:has(> .num) + .ln:has(> .num) { padding-top: calc(44px - 1lh); }
+  .rail { height: 44px; font-size: 22px; }
+  /* 沒有滑鼠游標，示範的是手指 */
+  .ghost { margin: -20px 0 0 -20px; }
+  .ghost svg { display: none; }
+  .ghost::before { content: ''; display: block; width: 40px; height: 40px; border-radius: 50%; background: rgb(255 255 255 / 0.35); border: 2px solid #fff; transition: scale 0.15s; }
+  .ghost[data-down]::before { scale: 0.75; }
+}
+
+/* 執行 */
+.cell .busy { display: none; }
+.cell[data-busy] .busy { display: inline; }
+.cell[data-busy] [data-count] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cell[data-ran] .prompt [data-count] { display: inline-block; animation: lab-ran 0.45s; }
+}
+@keyframes lab-ran { from { background: currentColor; translate: 0 -5px; } }
+
+/* In 那一欄：提示字元底下放兩顆小按鈕，不佔程式碼與 Out 中間的高度。
+   .code 的觸控範圍往外多 14px，會疊到這裡：按鈕在上面，其餘的地方讓給它 */
+.side { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+.side button { pointer-events: auto; min-height: 32px; padding: 0; border: 0; background: none; color: var(--mute); font: 13px/1 var(--mono); }
+.side button:hover { color: var(--touch); }
+.side button:disabled { visibility: hidden; }
+.side [data-reset] { color: var(--text); text-decoration: underline 1px; text-underline-offset: 4px; }
+[data-mute]::before { content: '聲音：開'; }
+[data-mute][aria-pressed='true']::before { content: '聲音：關'; }
+
+/* Out */
+.out-wrap, .out-body { position: relative; min-width: 0; }
+.out-canvas { position: relative; width: 100%; }
+.out-canvas + *, .out-text + *, .out-table + * { margin-top: 16px; }
+.out-body[data-failed] { opacity: 0.05; }
+.out-text { margin: 0; font: 16px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.out-table { overflow-x: auto; }
+.out-table table { border-collapse: collapse; font: 14px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+.out-table :is(th, td) { padding: 5px 14px; text-align: right; font-weight: 400; }
+.out-table thead th { border-bottom: 1px solid var(--faint); color: var(--dim); }
+.out-table tbody th { color: var(--dim); }
+.out-table tbody tr:nth-child(odd) { background: var(--well); }
+.out-table td[data-mark] { background: var(--cyan); color: var(--well); font-weight: 700; }
+.trace { position: absolute; inset: 0 0 auto; z-index: 2; margin: 0; padding: 4px 0 4px 18px; border-left: 4px solid var(--red); font: 15px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.trace b { color: var(--red); }
+.trace b:first-child { margin-right: 3ch; }
+.trace span { color: var(--dim); }
+.trace i { color: var(--green); font-style: normal; }
+
+/* 程式碼與圖中間的那一句：先是邀請，有發現才換成結論。位置先留好，換句子時圖不會跳 */
+.say { min-height: 28px; margin: 0 0 10px; font-size: 17px; line-height: 28px; color: var(--dim); text-wrap: pretty; }
+.say code { color: var(--cyan); font: 0.94em var(--mono); }
+.say[data-on] { color: var(--white); font-weight: 700; }
+.say[data-on] code { font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .say[data-on] { animation: lab-found 0.3s; } }
+@keyframes lab-found { from { opacity: 0; translate: 0 5px; } }
+/* 旁邊有檔案總管的小筆電：太長的註解會折行，把圖推出第一屏，收起來 */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .cell:not(.big) :is(.gap, .tail).far { display: none; }
+  .cell:not(.big) .gap { width: 2ch; }
+}
+.note { max-width: 58em; margin-top: 14px; font-size: 13px; line-height: 1.75; color: var(--dim); }
+
+/* ---------------- 課文 ---------------- */
+
+.md { max-width: 41em; font-size: 17px; line-height: 1.95; color: #d9d6c6; text-wrap: pretty; overflow-wrap: break-word; }
+.md > * + * { margin-top: 1.25em; }
+.md h2 { margin-top: 2.6em; font-size: 26px; font-weight: 800; line-height: 1.4; color: var(--white); }
+.md h2::before { content: '## '; color: var(--faint); font: 500 0.8em var(--mono); }
+.md h3 { margin-top: 2em; font-size: 20px; font-weight: 700; color: var(--white); }
+.md h3::before { content: '### '; color: var(--faint); font: 500 0.8em var(--mono); }
+.md strong { font-weight: 700; color: var(--white); }
+.md a { color: var(--blue); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.md a:hover { background: var(--touch); color: var(--well); text-decoration: none; }
+.md :is(ul, ol) { padding-left: 1.6em; }
+.md ul > li { list-style: '–  '; }
+.md ol { list-style: decimal; }
+.md li::marker { color: var(--faint); font-family: var(--mono); }
+.md li + li { margin-top: 0.5em; }
+.md :not(pre) > code { padding: 0.1em 0.35em; background: var(--raise); color: var(--cyan); font: 0.88em var(--mono); overflow-wrap: anywhere; }
+.md strong > code { color: var(--white); }
+.md blockquote { padding: 2px 0 2px 20px; border-left: 3px solid var(--faint); color: var(--dim); }
+.md blockquote strong { color: var(--text); }
+.md :is(img, .katex-display) { max-width: 100%; }
+.md .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+.md table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 15px; line-height: 1.7; }
+.md :is(th, td) { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 7em; }
+.md th { color: var(--white); border-bottom-color: var(--faint); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 3em 0; }
+
+/* 程式碼區塊往左突出去一點，讓字對齊內文；Shiki 的 github-dark 換成這一區的顏色 */
+.md pre, .dump pre { margin-left: -20px; padding: 18px 20px; overflow-x: auto; background: var(--well) !important; font: 15px/1.8 var(--mono); font-variant-ligatures: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+:is(.md, .dump) pre code { font: inherit; }
+.md pre span[style*='#6A737D' i] { color: #7f979d !important; }
+.md pre span[style*='#F97583' i] { color: var(--green) !important; }
+.md pre span[style*='#B392F0' i] { color: var(--blue) !important; }
+.md pre span[style*='#79B8FF' i] { color: var(--magenta) !important; }
+.md pre span[style*='#9ECBFF' i] { color: var(--cyan) !important; }
+.md pre span[style*='#FFAB70' i] { color: var(--orange) !important; }
+
+/* ---------------- 預覽圖：白底的圖翻成深色，python 那一軌留白紙 ---------------- */
+
+.shot { position: relative; overflow: hidden; background: var(--well); }
+.shot img { width: 100%; height: 100%; object-fit: contain; filter: invert(1) hue-rotate(180deg) contrast(0.94); mix-blend-mode: screen; }
+.shot.paper { background: #fff; }
+.shot.paper img { filter: none; mix-blend-mode: normal; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; min-height: 44px; padding: 0 16px; background: var(--raise); color: var(--text); font: 600 14px/1 var(--mono); text-decoration: none; white-space: nowrap; }
+.btn.main { background: var(--text); color: var(--well); }
+.btn:hover { background: var(--touch); color: var(--well); }
+
+/* ---------------- 手機 ---------------- */
+
+@media (max-width: 1023px) {
+  .desk { display: block; }
+  .files-toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 var(--pad); border: 0; border-bottom: 1px solid var(--line); background: var(--well); color: var(--text); font: 13px/1.3 var(--mono); text-align: left; }
+  .files-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+  .files-toggle::after { content: ''; flex: none; margin-left: auto; border: solid transparent; border-width: 6px 5px 0; border-top-color: var(--dim); }
+  .files-toggle[aria-expanded='true']::after { rotate: 180deg; }
+  .files { position: static; height: auto; padding: 8px 0 20px; }
+  .files:not([data-open]) { display: none; }
+  .files a, .files .nb { min-height: 44px; }
+  /* 路徑和 Colab 併成同一條，不多佔一行 */
+  .path { position: absolute; top: 0; right: 0; min-height: 0; }
+  .path nav { display: none; }
+  .path .btn { min-height: 48px; }
+  .desk:has(.path .btn) .files-toggle { width: calc(100% - 84px); }
+  .long { display: none; }
+}
+@media (max-width: 719px) {
+  body.lab { --prompt: 0px; }
+  .cell-in, .cell-out { display: block; }
+  .side { flex-direction: row; align-items: center; gap: 4px; margin: -6px -12px 0 0; }
+  .side button { min-width: 44px; min-height: 44px; padding: 0 12px; }
+  .side .prompt { margin-right: auto; }
+  .big .cell-in .prompt { line-height: 28px; }
+  .cell-out { margin-top: 8px; }
+  /* Out[3]: 後面直接接那句話，不要自己佔一行 */
+  .cell-out > .prompt { float: left; margin-right: 10px; line-height: 26px; }
+  .say { min-height: 52px; margin-bottom: 8px; font-size: 16px; line-height: 26px; }
+  .out-wrap { clear: both; }
+  .gap { width: 1ch; }
+  .gap.far, .tail.far { display: none; }
+  .snip.whole { display: inline-block; white-space: nowrap; }
+  .code, .big .code { font-size: 15px; line-height: 27px; }
+  /* 小於 16px 的輸入框，iPhone 一點就會把整頁放大 */
+  .slot.text input { font-size: 16px; }
+  .md { font-size: 17px; line-height: 1.9; }
+  .md h2 { font-size: 23px; }
+  .md pre, .dump pre { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); font-size: 14px; }
+}

@@ -26,6 +26,9 @@ jobs:
       - name: Run tests
         run: npx vitest run
 
+      - name: Run simulation tests
+        run: npm run test:sim -- --passWithNoTests
+
       - name: Build site
         run: npm run build
 

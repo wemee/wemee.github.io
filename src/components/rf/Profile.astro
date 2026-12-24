@@ -1,0 +1,19 @@
+---
+/**
+ * 剖面圖的畫布，由 profile.ts 的 mountProfile() 畫。寬跟著容器，高度自己給：
+ *   <Profile id="slice" label="從稜線到山屋的剖面" height="150px" />
+ */
+interface Props {
+  id?: string;
+  /** 念給螢幕閱讀器聽的說明；旁邊的文字已經講了就不給 */
+  label?: string;
+  height?: string;
+  class?: string;
+}
+const { id, label, height = '148px', class: extra } = Astro.props;
+---
+<canvas class:list={['rf-profile', extra]} id={id} style={`--h:${height}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}></canvas>
+
+<style is:global>
+  .rf-profile { display: block; width: 100%; height: var(--h); }
+</style>

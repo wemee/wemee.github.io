@@ -35,16 +35,15 @@ src/lib/
 │   └── GameCore.ts              # 所有遊戲的基類
 │
 ├── games/                       # 各遊戲實作
-│   ├── StairsGameCore.ts        # 純邏輯（繼承 GameCore）
-│   └── StairsGame.ts            # 渲染層（使用 Core）
+│   ├── StairsGameCore.ts        # 訓練用的舊規則（繼承 GameCore），和模型綁在一起，不能改
+│   └── stairs/StairwellCore.ts  # 現在頁面上玩的規則，和模型無關
 │
 └── ai/
     ├── core/                    # AI 核心抽象
-    │   ├── Agent.ts             # AI 代理基類
-    │   └── TFJSAgent.ts         # TF.js 專用基類
+    │   └── Agent.ts             # AI 代理基類（TetrisAgent、ArtilleryAgent 用）
     │
     └── agents/                  # 各遊戲 AI
-        └── StairsAgent.ts       # Stairs 推理（繼承 TFJSAgent）
+        └── StairsWeightsAgent.ts  # 下樓梯推論：讀 JSON 權重，純 JS 算，不載 TF.js
 ```
 
 ## 🚀 使用方式
@@ -93,17 +92,18 @@ trainer.export(Path('../../public/models/'))
 #### 3. 建立前端 AI Agent
 
 ```typescript
-// src/lib/ai/agents/MyGameAgent.ts
-import { TFJSAgent } from '../core/TFJSAgent';
+// src/lib/ai/agents/MyGameAgent.ts，寫法照 StairsWeightsAgent.ts
 import type { MyGameState, Action } from '@/lib/games/MyGameCore';
 
-export class MyGameAgent extends TFJSAgent<MyGameState, Action> {
-  protected observationToTensor(state: MyGameState): any {
-    // 轉換狀態為 Tensor
+export class MyGameAgent {
+  constructor(private path = '/models/mygame/model_weights.json') {}
+
+  async load(): Promise<void> {
+    // fetch JSON 權重。小網路自己做矩陣乘法就好，不必載入整包 TF.js
   }
 
-  protected async tensorToAction(tensor: any): Promise<PredictionResult<Action>> {
-    // 將模型輸出轉為動作
+  predict(state: MyGameState): Action {
+    // 狀態轉成和 Python 環境 _get_obs() 完全一致的向量，過一次網路，取機率最高的動作
   }
 }
 ```
@@ -113,12 +113,11 @@ export class MyGameAgent extends TFJSAgent<MyGameState, Action> {
 ```typescript
 import { MyGameAgent } from '@/lib/ai/agents/MyGameAgent';
 
-const agent = new MyGameAgent({ modelPath: '/models/mygame/model.json' });
+const agent = new MyGameAgent();
 await agent.load();
 
 // 遊戲循環中
-const { action } = await agent.predict(gameCore.getState());
-gameCore.step(action);
+gameCore.step(agent.predict(gameCore.getState()));
 ```
 
 ## 📦 依賴安裝
@@ -146,9 +145,7 @@ cd stairs-rl && python train.py
 ```
 
 ### JavaScript (前端)
-```bash
-# TF.js 已透過 CDN 載入，無需額外安裝
-```
+下樓梯和貪吃蛇讀 JSON 權重、用純 JS 推論，不需要額外安裝。只有手寫辨識用 TF.js，由該頁從 CDN 載入。
 
 ## 🔧 專業調整
 
@@ -156,19 +153,7 @@ cd stairs-rl && python train.py
 - 使用 PyMiniRacer 執行相同的 JS 程式碼
 - 確保 V8 引擎計算結果與瀏覽器完全一致
 
-### 2. 模型快取
-- LocalStorage 快取已載入的模型
-- 7 天有效期，自動更新
-
-### 3. 記憶體管理
-- Tensor 使用後立即 dispose()
-- Agent 提供 destroy() 方法清理資源
-
-### 4. 效能優化
-- WebGL 後端加速（可選）
-- 模型預熱（warmup）避免首次推理慢
-
-### 5. 錯誤處理
+### 2. 錯誤處理
 - 明確的錯誤訊息
 - Graceful degradation
 
@@ -179,7 +164,7 @@ cd stairs-rl && python train.py
 2. 建立渲染層使用 Core
 3. 建立 Python Gymnasium 環境
 4. 繼承 `BaseRLTrainer` 實作訓練
-5. 繼承 `TFJSAgent` 實作前端推理
+5. 照 `StairsWeightsAgent` 寫前端推論，並用固定種子的軌跡測試守住（見 `src/lib/ai/aiContract.test.ts`）
 
 ### 新增 AI 類型
 1. 繼承 `Agent` 基類

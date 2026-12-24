@@ -1,0 +1,39 @@
+---
+/** 八個小格：走過的有執行編號。滑過去，旁邊那行字換成課名。 */
+import type { LabLesson } from '@/lib/lab';
+import { lessonHref } from '@/lib/lab';
+
+const { lessons } = Astro.props as { lessons: LabLesson[] };
+---
+<ol class="runs" data-pagefind-ignore>
+  {lessons.map((l) => (
+    <li>
+      <a href={lessonHref(l.id)} data-title={`${String(l.data.order).padStart(2, '0')}　${l.data.title}`}>
+        <span class="run" data-run={l.id} aria-hidden="true">[ ]</span><span class="sr">{l.data.title}</span>
+      </a>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .runs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  a { display: grid; place-items: center; height: 44px; font-size: 14px; text-decoration: none; }
+  .run { color: var(--dim); }
+  .run[data-n] { color: var(--green); font-weight: 700; }
+  a:hover { background: var(--touch); }
+  a:hover .run { color: var(--well); }
+</style>
+
+<script>
+  for (const list of document.querySelectorAll('.runs')) {
+    const line = list.parentElement!.querySelector<HTMLElement>('[data-line]');
+    if (!line) continue;
+    const before = line.textContent;
+    const show = (e: Event) => (line.textContent = (e.target as HTMLElement).closest('a')?.dataset.title ?? before);
+    const back = () => (line.textContent = before);
+    list.addEventListener('pointerover', (e) => (e as PointerEvent).pointerType === 'mouse' && show(e));
+    list.addEventListener('pointerleave', back);
+    list.addEventListener('focusin', show);
+    list.addEventListener('focusout', back);
+  }
+</script>

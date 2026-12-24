@@ -1,135 +1,157 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 微積分作業簿的封面。整張是一座山（lib/math/covers/flat*.ts），按住就一直放大。
+ * 標題也印在那張 canvas 上：被山切到的地方換色。六課從 works.ts 來。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
+import NameLabel from '@/components/math/NameLabel.astro';
+import StampCount from '@/components/math/StampCount.astro';
+import { lessonsOf } from '@/data/works';
+import '@/styles/themes/math.css';
 
-const colorMap: Record<string, { bg: string; hover: string; border: string }> = {
-  primary: { bg: 'bg-accent-blue', hover: 'hover:bg-accent-blue/80', border: 'border-accent-blue' },
-  success: { bg: 'bg-accent-green', hover: 'hover:bg-accent-green/80', border: 'border-accent-green' },
-  info: { bg: 'bg-accent-cyan', hover: 'hover:bg-accent-cyan/80', border: 'border-accent-cyan' },
-  warning: { bg: 'bg-accent-yellow', hover: 'hover:bg-accent-yellow/80', border: 'border-accent-yellow' },
-  danger: { bg: 'bg-accent-red', hover: 'hover:bg-accent-red/80', border: 'border-accent-red' },
-};
-
-interface Tool {
-  title: string;
-  description: string;
-  href: string;
-  color: string;
-  ready: boolean;
-  chapter: string;
-}
-
-const tools: Tool[] = [
-  {
-    title: '📈 導數即斜率',
-    description: '導數到底在「測量」什麼？拖滑桿讓割線縮成切線 — 親眼看極限怎麼發生。',
-    href: '/math/calculus/slope-tangent',
-    color: 'primary',
-    ready: true,
-    chapter: 'Chapter 1 · 導數',
-  },
-  {
-    title: '🔗 鏈式法則',
-    description: '函式合成的微分：(g∘f)′(x) = g′(f(x))·f′(x) — 用兩條曲線並排看「斜率怎麼接力」。',
-    href: '/math/calculus/chain-rule',
-    color: 'primary',
-    ready: true,
-    chapter: 'Chapter 1 · 導數',
-  },
-  {
-    title: '📊 黎曼和',
-    description: '把曲線下的面積切成 n 個矩形 — 看看 n 多大時，矩形總和才會逼近真值。',
-    href: '/math/calculus/riemann',
-    color: 'success',
-    ready: true,
-    chapter: 'Chapter 2 · 積分',
-  },
-  {
-    title: '🔄 微積分基本定理',
-    description: '導數和積分是「互逆」的：上下兩個圖一起動，看面積累積函式 F(x) 的高度，等於 f(x) 的塗色面積。',
-    href: '/math/calculus/ftc',
-    color: 'success',
-    ready: true,
-    chapter: 'Chapter 2 · 積分',
-  },
-  {
-    title: '🎯 泰勒展開',
-    description: '任何（夠平滑的）函式都可以用多項式逼近。拖展開中心、加項數，看逼近半徑怎麼擴張。',
-    href: '/math/calculus/taylor',
-    color: 'warning',
-    ready: true,
-    chapter: 'Chapter 3 · 應用',
-  },
-  {
-    title: '🧭 梯度與方向導數',
-    description: '多變數函式：把 f(x,y) 畫成 3D 曲面，看梯度向量指向「最陡上升方向」。連結到機器學習的梯度下降。',
-    href: '/math/calculus/gradient',
-    color: 'danger',
-    ready: true,
-    chapter: 'Chapter 3 · 應用',
-  },
-];
+const lessons = lessonsOf('calculus');
 ---
-<BaseLayout
-  currentPage="math"
-  title="微積分視覺化"
-  description="從導數到梯度 — 用互動式視覺化建立微積分直覺。承接 linalg 子站的教學風格。"
+<SiteShell
+  title="微積分作業簿：一直放大就懂了"
+  description="微積分六課：導數、鏈式法則、黎曼和、微積分基本定理、泰勒展開、梯度。把曲線放大、切條、推著走，斜率和面積怎麼接起來，用手拖就看得到。"
+  workId="calculus"
+  bodyClass="math cover calculus-home"
+  themeColor="#9d2f24"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 mb-16">
-    <header class="text-center mb-10">
-      <p class="text-base-400 text-sm tracking-widest uppercase mb-2">微積分專區</p>
-      <h1 class="text-3xl md:text-4xl font-bold text-base-50 mb-3">微積分 · 動手玩版本</h1>
-      <p class="text-base-400 max-w-2xl mx-auto">
-        從導數到梯度 — 不背公式、不算 ε–δ。每個概念都先用一個可拖動的圖建直覺，再上符號。
-      </p>
+  <Fonts slot="head" />
+
+  <section class="hill" data-stage>
+    <h1 class="sr">微積分</h1>
+    <p class="sr">再彎的線，一直放大會變成什麼？會變成平的。站在上面的人這樣說，他腳邊的螞蟻也這樣說。</p>
+    <button type="button" class="hold" aria-label="按住放大，左右鍵移動">按住<br />放大</button>
+    <p class="sr" role="status"></p>
+    <Mute />
+  </section>
+
+  <section class="toc" id="toc">
+    <header>
+      <h2>去程和回程</h2>
+      <p>往下切到夠細，曲線就變成一小段一小段的直線，這是微分。把那些小段一片一片加回來，這是積分。兩件事走的是同一條路。</p>
+      <StampCount ids={lessons.map((l) => l.id)} />
     </header>
-
-    <section class="rounded-lg border border-base-600 bg-base-800/60 p-6 mb-10">
-      <h2 class="text-lg font-bold text-accent-blue mb-3">📍 為什麼學這個？</h2>
-      <div class="grid md:grid-cols-2 gap-4 text-base-300 text-sm leading-relaxed">
-        <div>
-          <p class="mb-2"><span class="text-base-50 font-semibold">機器學習</span> — 梯度下降、反向傳播都是「微積分基本定理 + 鏈式法則」</p>
-          <p class="mb-2"><span class="text-base-50 font-semibold">圖學 / 物理</span> — 速度、加速度、曲率，全是導數的不同包裝</p>
-          <p><span class="text-base-50 font-semibold">數值方法</span> — 黎曼和是所有數值積分的起點</p>
-        </div>
-        <div>
-          <p class="mb-2"><span class="text-base-50 font-semibold">訊號處理</span> — Fourier 級數 = 函式空間的「泰勒展開」</p>
-          <p class="mb-2"><span class="text-base-50 font-semibold">最佳化</span> — Newton 法、共軛梯度都依賴二階導數的直覺</p>
-          <p><span class="text-base-50 font-semibold">統計</span> — 累積分布函式 = 機率密度函式的積分</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {tools.map((tool) => {
-        const colors = colorMap[tool.color];
-        return (
-          <div class={`flex flex-col rounded-lg border ${colors.border} bg-base-800 h-full`}>
-            <div class="p-5 flex-1">
-              <p class="text-xs text-base-400 mb-1">{tool.chapter}</p>
-              <h5 class="text-lg font-semibold text-base-50 mb-2">{tool.title}</h5>
-              <p class="text-base-400 text-sm">{tool.description}</p>
-            </div>
-            <div class="px-5 pb-5">
-              {tool.ready ? (
-                <a
-                  href={tool.href}
-                  class={`block text-center px-4 py-2 rounded ${colors.bg} ${colors.hover} text-base-50 font-medium transition`}
-                >
-                  開始學習 →
-                </a>
-              ) : (
-                <span class="block text-center px-4 py-2 rounded border border-base-600 text-base-500 cursor-not-allowed">
-                  籌備中
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })}
+    <div class="road">
+      <ol>
+        {lessons.map((l, i) => (
+          <li>
+            <a href={l.href} data-play>
+              <canvas data-figure={l.id} aria-hidden="true"></canvas>
+              <span class="t"><b>{i + 1}</b><strong>{l.title}</strong><span>{l.blurb}</span></span>
+            </a>
+            <i data-stamp-for={l.id} data-r="38"></i>
+          </li>
+        ))}
+      </ol>
+      <p class="turn1" aria-hidden="true">回頭，加回來</p>
+      <p class="turn2" aria-hidden="true">再出發</p>
     </div>
+    <div class="tail">
+      <div class="name"><NameLabel /></div>
+      <div>
+        <p>學這個要幹嘛？導航知道你現在開多快，是把位置微分；訓練模型是在上百萬個方向的山坡上往下走，每一步都靠梯度；聲音和影像要壓縮，也得先知道一條曲線可以拿什麼東西拼出來。</p>
+        <p>想看影片的話，<a href="https://www.3blue1brown.com/topics/calculus" target="_blank" rel="noopener">3Blue1Brown 有一整套微積分</a>。</p>
+        <p>另外兩本：<a href="/math/linalg/">線性代數</a>、<a href="/math/probstat/">機率統計</a>。</p>
+      </div>
+    </div>
+  </section>
+</SiteShell>
 
-    <section class="mt-12 text-center text-base-400 text-sm">
-      <p>對標 <a href="https://www.3blue1brown.com/topics/calculus" class="text-accent-blue hover:underline" target="_blank" rel="noopener">3Blue1Brown · Essence of Calculus</a> — 看影片建直覺，回這裡動手玩。</p>
-    </section>
-  </div>
-</BaseLayout>
+<style>
+  .hill { position: relative; height: max(calc(100svh - var(--shell-bar-h)), 560px); overflow: hidden; background: var(--cover); cursor: zoom-in; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hold { position: absolute; right: var(--shell-pad); bottom: 34px; width: 116px; height: 116px; border: 0; border-radius: 50%; background: var(--mark); color: #4a1510; font: 27px/1.15 var(--hand); cursor: pointer; touch-action: none; transition: scale 0.16s; }
+  .hold:hover { scale: 1.05; }
+  .hold[data-held] { scale: 0.88; }
+  .hold:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+
+  .toc { padding: 66px 0 76px; background: var(--paper); overflow: hidden; }
+  header { display: grid; grid-template-columns: auto minmax(0, 34em); gap: 6px 64px; align-items: end; padding: 0 var(--shell-pad); }
+  h2 { font: 400 60px/1.1 var(--hand); }
+  header p { font: 17px/1.85 var(--shell-sans); text-wrap: pretty; }
+  header > :global(.stamp-count) { grid-column: 2; }
+
+  /* 一條路走三趟：第一列往右切細，第二列回頭加回來，第三列再出發。
+     圖站在路上，課名寫在路的下面。每一列一樣高，彎道才接得起來 */
+  .road { --fig: clamp(210px, 20vw, 300px); --row: calc(var(--fig) + 190px); --pave: 34px; position: relative; margin-top: 26px; }
+  .road::before, .road::after { content: ''; position: absolute; width: 104px; height: calc(var(--row) + var(--pave)); border: var(--pave) solid var(--cover); }
+  .road::before { top: var(--fig); right: 26px; border-left: 0; border-radius: 0 104px 104px 0; }
+  .road::after { top: calc(var(--fig) + var(--row)); left: 26px; border-right: 0; border-radius: 104px 0 0 104px; }
+  ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--row); }
+  li { position: relative; }
+  /* 回程那一列從右邊開始 */
+  li:nth-child(4) { grid-area: 2 / 1; }
+  li:nth-child(3) { grid-area: 2 / 2; }
+  li::before { content: ''; position: absolute; top: var(--fig); left: 0; right: 0; height: var(--pave); background: repeating-linear-gradient(90deg, var(--stock) 0 20px, transparent 20px 44px) 0 50% / 100% 3px no-repeat, var(--cover); }
+  li:nth-child(3)::before, li:nth-child(2)::before { right: 130px; }
+  li:nth-child(4)::before, li:nth-child(5)::before { left: 130px; }
+  li a { position: relative; display: block; height: 100%; margin: 0 130px; text-decoration: none; color: var(--ink); }
+  canvas { display: block; width: 100%; height: var(--fig); }
+  .t { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 0 14px; }
+  .t b { position: relative; z-index: 1; display: grid; place-items: center; width: 50px; height: 50px; margin: -8px 0 0 -3px; border: 3px solid var(--cover); border-radius: 50%; background: var(--stock); color: var(--cover); font: 400 25px/1 var(--printed); }
+  .t strong, .t > span { grid-column: 2; justify-self: start; }
+  .t strong { grid-row: 2; margin-top: 2px; font: 400 32px/1.25 var(--hand); }
+  .t > span { grid-row: 3; font: 15.5px/1.75 var(--shell-sans); }
+  li a:hover .t b { background: var(--mark); }
+  li a:hover .t strong, li a:hover .t > span { background: var(--mark); box-shadow: 0 0 0 5px var(--mark); }
+  /* 課名右邊留一塊給章 */
+  .t > span { margin-right: 92px; }
+  [data-stamp-for] { position: absolute; right: 126px; top: calc(var(--fig) + var(--pave) + 8px); pointer-events: none; }
+  .turn1, .turn2 { position: absolute; writing-mode: vertical-rl; font: 22px/1 var(--hand); letter-spacing: 0.08em; color: var(--red-text); }
+  .turn1 { top: calc(var(--fig) + var(--row) / 2 + var(--pave) / 2); right: 78px; translate: 0 -50%; }
+  .turn2 { top: calc(var(--fig) + var(--row) * 1.5 + var(--pave) / 2); left: 78px; translate: 0 -50%; }
+
+  .tail { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 40em); gap: 24px 64px; align-items: start; padding: 64px var(--shell-pad) 0; }
+  .name { background: var(--cover); padding: 18px; }
+  .tail p { font: 16.5px/1.95 var(--shell-sans); text-wrap: pretty; }
+  .tail p + p { margin-top: 12px; }
+
+  @media (max-width: 1100px) {
+    li a { margin: 0 92px; }
+    .t strong { font-size: 26px; }
+    .t > span { margin-right: 56px; }
+    [data-stamp-for] { right: 62px; }
+    .turn1 { right: 70px; }
+    .turn2 { left: 64px; }
+  }
+  @media (max-width: 860px) {
+    .hill { height: calc(100svh - var(--shell-bar-h) - 28px); }
+    .hold { right: 16px; bottom: 18px; width: 92px; height: 92px; font-size: 22px; }
+    .toc { padding: 38px 0 44px; }
+    header { display: block; }
+    h2 { font-size: 46px; margin-bottom: 8px; }
+    header p { font-size: 16px; }
+    /* 手機：路變成左邊一條直的，課一站一站往下 */
+    .road { margin-top: 18px; }
+    .road::after, .turn1, .turn2 { display: none; }
+    .road::before { inset: 0 auto 0 16px; width: 26px; height: auto; border: 0; border-radius: 0; background: repeating-linear-gradient(var(--stock) 0 16px, transparent 16px 34px) 50% 0 / 3px 100% no-repeat, var(--cover); }
+    ol { display: block; }
+    li::before { content: none; }
+    li { padding-bottom: 26px; }
+    li a { margin: 0 16px 0 0; }
+    canvas { width: calc(100% - 58px); height: auto; margin-left: 58px; aspect-ratio: 1.75; }
+    .t { grid-template-columns: 48px minmax(0, 1fr); gap: 0 12px; padding-left: 6px; }
+    .t b { grid-row: 1 / 3; width: 46px; height: 46px; margin: 0; font-size: 22px; }
+    .t strong { grid-row: 1; font-size: 28px; }
+    .t > span { grid-row: 2; margin-right: 80px; }
+    [data-stamp-for] { right: 8px; top: auto; bottom: 20px; }
+    .tail { grid-template-columns: 1fr; padding: 30px 16px 0; }
+  }
+</style>
+
+<script>
+  import { debug } from '@/lib/kit';
+  import { setupPage } from '@/lib/math/paper';
+  import { mountFigures } from '@/lib/math/figures';
+  import { mountFlat } from '@/lib/math/covers/flatMount';
+
+  setupPage();
+  const hill = document.querySelector<HTMLElement>('.hill')!;
+  debug(mountFlat(hill, hill.querySelector('.hold')!, hill.querySelector('[role="status"]')!));
+  mountFigures();
+</script>

@@ -1,0 +1,95 @@
+---
+/**
+ * 程式實驗室的骨架：外殼、字體、左邊的檔案總管、上面的路徑。
+ * files={false} 就不放檔案總管（首頁用）。
+ */
+import '@/styles/themes/lab.css';
+import SiteShell from './SiteShell.astro';
+import Files from '@/components/lab/Files.astro';
+import { tracks } from '@/data/labTracks';
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  /** 軌道 id；留言、接著玩、分享圖都跟著它 */
+  track?: string;
+  module?: string;
+  /** 課程的 collection id */
+  lesson?: string;
+  files?: boolean;
+  math?: boolean;
+  jsonLd?: object;
+}
+const { title, description, image, track, module, lesson, files = true, math, jsonLd } = Astro.props;
+
+// 只有一個模組的軌道，路徑上不必多一層
+const single = track && tracks.find((t) => t.id === track)?.modules.length === 1;
+const crumbs = [
+  { label: 'lab', href: '/lab/' },
+  track && { label: track, href: `/lab/${track}/` },
+  module && { label: module, href: `/lab/${track}/${module}/` },
+  lesson && { label: `${lesson.split('/').at(-1)}.ipynb`, href: `/lab/${lesson}/` },
+].filter((c) => !!c);
+---
+<SiteShell {title} {description} {image} {math} {jsonLd} workId={track ? `lab-${track}` : 'lab'} bodyClass="lab" themeColor="#00212b">
+  <Fragment slot="head">
+    <link rel="preload" href="/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" />
+  </Fragment>
+  {files ? (
+    <div class="desk">
+      <Files {track} {module} {lesson} here={crumbs.map((c) => c.label).join('/')} />
+      <div class="sheet">
+        <div class="path" data-pagefind-ignore>
+          <nav aria-label="麵包屑">
+            <ol>
+              {crumbs.map((c, i) => (
+                <li aria-current={i === crumbs.length - 1 ? 'page' : undefined} class:list={{ solo: single }}>
+                  {i === crumbs.length - 1 ? c.label : <a href={c.href}>{c.label}</a>}
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <slot name="actions" />
+        </div>
+        <slot />
+      </div>
+    </div>
+  ) : (
+    <slot />
+  )}
+</SiteShell>
+
+<script>
+  import { runsOf } from '@/lib/lab/live/runs';
+
+  // 走過的課填上執行編號：[ ] → [3]
+  const mark = () => {
+    const runs = runsOf();
+    document.querySelectorAll<HTMLElement>('[data-run]').forEach((el) => {
+      const n = runs[el.dataset.run!];
+      if (!n) return;
+      el.dataset.n = '';
+      el.textContent = `[${n}]`;
+      el.setAttribute('aria-label', `執行過，第 ${n} 號`);
+    });
+    document.querySelectorAll<HTMLElement>('[data-done]').forEach((el) => {
+      const done = Object.keys(runs).filter((id) => id.startsWith(`${el.dataset.done}/`)).length;
+      if (done) el.textContent = `${done}/${el.dataset.of}`;
+    });
+  };
+  mark();
+  window.addEventListener('lab:run', mark);
+  // 從課程頁按上一頁回來時，瀏覽器給的是舊畫面
+  window.addEventListener('pageshow', (e) => e.persisted && mark());
+
+  const toggle = document.querySelector<HTMLButtonElement>('.files-toggle');
+  toggle?.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    document.querySelector('.files')!.toggleAttribute('data-open', open);
+  });
+</script>

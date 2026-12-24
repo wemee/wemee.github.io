@@ -7,7 +7,15 @@
 export const FIELD = {
     width: 960,
     height: 540,
+    /** 左右各留多寬給打過頭的砲彈落地；超過才算飛不見 */
+    margin: 260,
 } as const;
+
+/** 畫面上寫的「公尺」。直接命中約 9 公尺內、爆炸波及 55 公尺 */
+export const METRES_PER_UNIT = 0.5;
+
+/** 爆炸聲傳得多快（單位／秒）。照 340 公尺／秒算，隔著整座山要一秒多才聽得到 */
+export const SPEED_OF_SOUND = 340 / METRES_PER_UNIT;
 
 export const PHYSICS = {
     /** 重力加速度 px/s² */
@@ -94,9 +102,9 @@ export const TERRAIN = {
 /**
  * 關卡成長曲線。
  *
- * 血量與命中率兩條軸刻意都放得很緩：實測 AI 大約 8～9 發打死玩家，
- * 玩家扣掉試炮只剩約 7 發可用，兩條軸只要有一條走太快，
- * 很快就會進入「算術上打不完」的死局。
+ * 難度主要靠對手變準，血量只放緩緩的 5%：第 1 關牠要 10 發左右才打得倒你，
+ * 第 10 關剩 7 發。血量走太快的話很快就會「算術上打不完」。
+ * 數字由 balance.sim.test.ts 的模擬守著。
  */
 export const STAGE = {
     /** 第一關的敵方血量 */
@@ -104,20 +112,24 @@ export const STAGE = {
     /** 每過一關敵方血量的倍率 */
     enemyHpGrowth: 1.05,
     /** 每過一關 AI 誤差的衰減率（越小越快變準） */
-    sigmaDecay: 0.97,
+    sigmaDecay: 0.955,
     /** 誤差下限，避免後期 AI 變成百發百中 */
-    minAngleSigma: 3,
-    minPowerSigma: 7,
+    minAngleSigma: 2.6,
+    minPowerSigma: 5.6,
 } as const;
 
 /** AI 瞄準誤差（第一關的起始值，之後每關遞減） */
 export const AI = {
-    angleSigma: 5,
-    powerSigma: 11,
+    angleSigma: 4,
+    powerSigma: 8.6,
     /** 粗掃描步長 */
     coarseAngleStep: 5,
     coarsePowerStep: 5,
     /** 細掃描範圍與步長 */
     refineSpan: 4,
     refineStep: 1,
+    /** 45 度附近、隔著一整個戰場時，力道每多 1 落點遠多少單位（約 10 公尺） */
+    unitsPerPower: 19.5,
+    /** 挑解的時候，力道少這麼多還不會撞山才算穩 */
+    clearance: 6,
 } as const;

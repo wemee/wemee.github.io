@@ -1,15 +1,16 @@
 # 翻新時不能弄壞的契約
 
-- 對照版本：`/Users/isaac/Documents/workspace/.wemee-redesign/baseline`（唯讀）。下面的 `檔案:行號` 都相對這個目錄。
+- 對照版本：`/Users/isaac/Documents/workspace/.wemee-redesign/baseline`（唯讀）。下面的 `檔案:行號` 都相對這個目錄，是翻新前的位置。
+- 已經翻新的部分改寫成現在的程式碼，路徑相對 repo 根目錄，不寫行號：全站外殼、數獨、下樓梯、打磚塊、推演、俄羅斯方塊、迷宮、部落格。其他作品翻新後，請把自己那幾行改對。
 - 每段可以單獨看。先看「速查」找到自己的段落。
 - 標「實測」的是跑過實際程式碼、build 產物或正式站得到的；標「讀碼」的只看過原始碼。
-- 附件在 `/Users/isaac/Documents/workspace/.wemee-redesign/briefs/invariants-tools/`：`aiContract.test.ts`（AI 模型契約測試，已在 lane1 跑過，7 個全過，可直接複製到 `src/lib/ai/`）、`bench.ts`（AI 基準分數）。
+- 附件在 `/Users/isaac/Documents/workspace/.wemee-redesign/briefs/invariants-tools/`：`bench.ts`（AI 基準分數）。AI 模型契約測試已經放進 repo：`src/lib/ai/aiContract.test.ts`。
 
 ## 速查
 
 | 你在做 | 必看 |
 |---|---|
-| 新外殼 SiteShell | 3、4、5、6、9 |
+| 外殼 SiteShell | 3、4、5、6、9 |
 | 遊戲 | 1、2、3、6（按鍵衝突）、8 |
 | 工具 | 1、2（手寫辨識）、7 |
 | 數學、物理、電波 | 3、7（KaTeX）、8、9 |
@@ -19,13 +20,13 @@
 最容易踩到的十件事：
 
 1. 不可呼叫 `localStorage.clear()`，也不要用 `office-` 開頭的 key：同網域的 office-smash 也存在這裡。
-2. 下樓梯、貪吃蛇換規則時另開新的 Core 檔，舊 Core 和模型綁在一起。
+2. 貪吃蛇換規則時另開新的 Core 檔，舊 Core 和模型綁在一起。下樓梯已經這樣分開了（2.2）。
 3. 手寫辨識的畫布底色，紅色通道必須是 0。換成白紙底，辨識會壞。
-4. 留言 key 是「帶尾斜線的網址」。dev 不會自動補，新殼要自己補。
-5. 新殼沒放 `data-pagefind-body`，那一頁就搜不到，而且不會有錯誤訊息。
+4. 留言 key 是「帶尾斜線的網址」，搬網址等於留言消失。
+5. 沒走 SiteShell 的頁沒有 `data-pagefind-body`，搜不到，而且不會有錯誤訊息。
 6. WebSite JSON-LD 只能放首頁，品牌詞三處要一致。
 7. 作品頁必須是 `src/pages/` 底下的靜態檔，改成動態路由或放進 `public/` 會讓 prebuild 失敗。
-8. 部落格內文直接用了 `--color-base-*`、`--color-accent-*` 和 `.mesh-*`，新主題要繼續提供。
+8. 部落格內文直接用了 `--color-base-*`、`--color-accent-*` 和 `.mesh-*`，現在由 `src/styles/themes/read.css` 提供，不要刪。
 9. `scripts/physics-check`、`scripts/rf-check` 會直接讀 scene 的 private 成員，改名就會壞。
 10. `global.css` 後半是未分層規則，永遠贏過 Tailwind utilities。拿掉後，還沒翻新的舊頁間距會變。
 
@@ -92,20 +93,41 @@
 |---|---|---|---|
 | `wemee-notepad-keep-styles` | `"true"`／`"false"`，預設 true | 定義 `src/lib/notepad/clipboard.ts:10`；讀寫 `_NotepadApp.tsx:129,135` | 頁面一掛載就會寫 |
 | `wemee:comment-nick` | 純字串 | `src/components/comments/Comments.tsx:8,29,51` | 送出成功才寫 |
-| `tetrisHighScore` | 整數字串 | `src/pages/game/tetris.astro:513,516` | AI 局也會寫 |
-| `tetrisMuted` | `"1"`／`"0"` | `src/pages/game/tetris.astro:520,523` | |
-| `stairsHighScore` | 整數字串 | `src/lib/games/StairsGame.ts:76,453` | AI 局也會寫；換計分方式就不能共用同一個 key |
+| `tetrisHighScore` | 整數字串 | 現在：`src/lib/games/tetris/records.ts` | 舊版最高分（AI 局也算在內），現在只讀不寫 |
+| `tetrisMuted` | `"1"`／`"0"` | 現在：同上 | 只讀不寫。還沒有 `wemee:sound` 的人，照這個決定要不要靜音 |
+| `stairsHighScore` | 整數字串 | 現在：`src/lib/games/stairs/page.ts` | 舊版分數，現在只讀不寫，另外顯示 |
 | `artilleryBestStage` | 整數字串，最遠過到第幾關 | `src/pages/game/artillery.astro:276-277,325` | 過關才寫 |
 | `wemee.tower-defense.bestWave` | 整數字串 | `src/lib/games/phaser/games/towerdefense/config.ts:54`；`scenes/GameScene.ts:528,538` | |
-| `wemee.tactics.bestDepth` | 整數字串 | `src/lib/games/phaser/games/tactics/config.ts:60`；`scenes/GameScene.ts:166,175` | |
+| `wemee.tactics.bestDepth` | 整數字串 | 現在：`src/lib/games/tactics/program.ts` 的 `oldBest()` | 舊版打到第幾層，現在只讀不寫，拿來展示 |
 
 如果新版計分或規則變了，用新 key 存新成績，舊 key 留著不動。
 
+#### 翻新後新增的 key
+
+標「版本」的用 `src/lib/kit/store.ts` 的 `createStore`，存成 `{"v":版本,"data":…}`。改格式要加版本號並寫 `migrate`，不然舊資料會被當成壞的（原文會備份到 `<key>:broken`）。
+
+| key | 版本 | 內容 | 位置 |
+|---|---|---|---|
+| `wemee:sound` | — | `{"muted":false,"volume":0.8}`，全站共用 | `src/lib/kit/sound.ts` |
+| `wemee:sudoku` | 1 | `{ current, games, results }`：寫到一半的留 30 局、寫完的留最近幾局、成績 400 筆。`/game/sudoku/` 和 `/sudoku/` 共用 | `src/lib/sudoku/game.ts` |
+| `stairsDeepest` | — | 整數，最遠踩到第幾塊踏板 | `src/lib/games/stairs/page.ts` |
+| `breakout` | 1 | `{ weeks, hours, words, trip }`：過完幾週、週末最多留幾小時、自己打的字各花幾秒（40 個）、這一週打到哪。`trip` 是後來加的，讀的時候一律過 `readTrip` | `src/lib/games/BreakoutGame.ts`、`breakout/week.ts` |
+| `wemee:tactics` | 1 | `{ warm, daily, days, streak, lastWon, run, best }` | `src/lib/games/tactics/program.ts` |
+| `wemee.tetris` | 1 | `{ difficulty, wins, losses, solo, learned }` | `src/lib/games/tetris/records.ts` |
+| `wemee.tetris.soloBest` | — | 整數，一個人玩的最高分 | 同上 |
+| `wemee:read` | — | `{ [文章 slug]: [讀到最遠的比例 0–1, 那一節的 id] }` | `src/lib/blog/progress.ts` |
+| `wemee:read:code` | — | `"open"`：長程式碼不要收 | `src/lib/blog/reader.ts`、`src/layouts/ReadLayout.astro` |
+| `wemee:lab:runs` | 1 | `{ n, at: { 課程 id: 編號 } }` | `src/lib/lab/live/runs.ts` |
+| `wemee:rf:trek` | 1 | `{ done, pack }`：電波課走到哪、帶著什麼 | `src/lib/rf/map/trek.ts` |
+| `wemee:tools:recent` | — | `{ [工具 id]: 毫秒 }` | `src/lib/tools/recent.ts` |
+
+只活一下子的：sessionStorage `wemee:read:turn`（翻頁方向）、`wemee:tools:handoff`（交接檔案的鑰匙），以及 IndexedDB `wemee-tools-handoff`（交接的檔案，領到就刪，5 分鐘過期）。
+
 ### 1.3 沒有存任何東西的（讀碼）
 
-- `/maze/`（配色主題只在記憶體）、兩個數獨頁（`src/store/gameStore.ts` 沒有 persist）、snake（沒有最高分）、warfront、breakout、pachinko、collision、phaser-demo、oracle、lab、id-photo、image-lab、qrcode、test-data、digit-recognition。
-- 沒有 `theme` key、沒有 sessionStorage、自家程式沒有寫 cookie。
-- `stairs-rl-weights-v1`、`stairs-ai-model-v1`、`tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts:89,113` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
+- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、id-photo、image-lab、qrcode、test-data、digit-recognition。
+- 沒有 `theme` key（部落格的深色跟著系統），自家程式沒有寫 cookie。
+- `tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
 
 ### 1.4 同網域的鄰居
 
@@ -120,23 +142,25 @@
 
 | 遊戲 | 不可改的檔案 |
 |---|---|
-| 下樓梯 | `src/lib/games/StairsGameCore.ts`、`src/lib/games/core/GameCore.ts`、`src/lib/games/core/ScoringStrategy.ts`、`src/lib/ai/agents/StairsWeightsAgent.ts`、`src/lib/ai/core/TFJSAgent.ts`、`src/lib/ai/core/Agent.ts`、`public/models/stairs/model_weights.json`、`ml-training/stairs-rl/`、`package.json` 的 `build:rl-core` |
+| 下樓梯 | `src/lib/games/StairsGameCore.ts`、`src/lib/games/core/GameCore.ts`、`src/lib/games/core/ScoringStrategy.ts`、`src/lib/ai/agents/StairsWeightsAgent.ts` 的輸入與網路、`src/lib/games/stairs/fixtures/old-version.json`、`public/models/stairs/model_weights.json`、`ml-training/stairs-rl/`、`package.json` 的 `build:rl-core` |
 | 貪吃蛇 | `src/lib/games/SnakeGameCore.ts`、`src/lib/games/SnakeAI.ts`、`public/models/snake/snake_lidar_weights.json`、`ml-training/environments/`、`ml-training/snake-rl/` |
 | 手寫辨識 | `public/models/mnist/model.json`、`public/models/mnist/group1-shard1of1.bin`、`_DigitRecognition.tsx:102-164` 的前處理數字、`ml-training/mnist/` |
 
-- 想加新玩法：另開新 Core 檔（例如 `StairsPlusCore.ts`），舊 Core 留給「看 AI 玩」模式。
+- 想加新玩法：另開新 Core 檔，舊 Core 留給「看 AI 玩」模式。下樓梯就是這樣：玩家玩的規則是 `src/lib/games/stairs/StairwellCore.ts`，和模型無關，可以改。
 - 只改畫面、動畫、音效、輸入方式，不碰 Core，是安全的。
-- 把 `invariants-tools/aiContract.test.ts` 放進 `src/lib/ai/`，就能守住模型檔 SHA-256、下樓梯 60 步軌跡、貪吃蛇 28 維特徵。
+- `src/lib/ai/aiContract.test.ts` 守著模型檔 SHA-256、下樓梯 60 步軌跡、貪吃蛇 28 維特徵；`src/lib/games/stairs/legacy.test.ts` 拿舊版跑出來的紀錄逐步比對舊規則與推論結果。
 
 ### 2.2 下樓梯（PPO）
 
-**載入**：`src/pages/game/stairs.astro:52,70-75` 建立 `StairsWeightsAgent`，需要全域 `window.tf`（`:11`，TF.js 4.22.0）。
+舊規則與模型現在只用在兩個地方：`/game/stairs/#ai` 的四台監視器（`src/lib/games/stairs/monitors.ts`、`legacy.ts`），以及 `ml-training/stairs-rl/` 的訓練。
+
+**載入**：`StairsWeightsAgent` 讀 `/models/stairs/model_weights.json`，用純 JS 推論，不需要 TF.js。
 
 **網路**：54 → 64 tanh → 64 tanh → 3 softmax。權重 key 是 `weights.policy_layer1`、`policy_layer2`、`action_logits`，kernel 排列為 [輸入][輸出]。
 
-**輸出**：取最大值，順序 `left`、`right`、`none`（`StairsWeightsAgent.ts:42`）。
+**輸出**：取最大值，順序 `left`、`right`、`none`。
 
-**輸入 54 維**（`StairsWeightsAgent.ts:202-235`，必須和 `ml-training/stairs-rl/stairs_env.py:96-131` 一致）：
+**輸入 54 維**（`StairsWeightsAgent.ts` 的 `observationToTensor`，必須和 `ml-training/stairs-rl/stairs_env.py:96-131` 一致）：
 
 | 索引 | 內容 |
 |---|---|
@@ -176,7 +200,7 @@
 
 | 玩家 | 平均分數 | 局數 |
 |---|---|---|
-| 規則 AI（`StairsGame.ts:188-353`） | 70.8（中位數 67，42–125） | 100 |
+| 規則 AI（現在在 `src/lib/games/stairs/legacy.ts` 的 `createRules`） | 70.8（中位數 67，42–125） | 100 |
 | 強化學習 AI | 42.0，約 201 步 | 200 |
 | 隨機亂按 | 41–43 | 200 |
 | 完全不按 | 約 34.5 | 200 |
@@ -190,9 +214,7 @@
 ```
 
 **其他**
-- `StairsGame.gameLoop`（`StairsGame.ts:528-531`）每個 animation frame 走一步，120Hz 螢幕會快一倍。新版改成固定 60Hz 步進，不影響模型。
-- 規則 AI 自己複製了一份常數（`StairsGame.ts:51-53`），改 Core 時它不會跟著變。
-- `src/lib/ai/agents/StairsAgent.ts` 是沒人用的舊版，指向不存在的模型檔。
+- 規則 AI 自己複製了一份常數（重力、速度、畫布大小），改舊 Core 時它不會跟著變。
 - `ml-training/stairs-rl/deploy.py` 不加 `--skip-git` 會自動 git commit，不要隨手執行。
 
 ### 2.3 貪吃蛇（DQN）
@@ -231,7 +253,7 @@
 | 15×15 | 28.6 | 33 |
 | 20×20 | 8.0 | 95 |
 
-- AI 模式的地圖不要超過 12×12。文章 `snake-rl-architecture.md:146` 說 32×32 也能用，和 20×20 的實測不符；內文不改，但新頁面不要照抄這句。
+- AI 模式的地圖不要超過 12×12。有一篇已經併掉的舊文說 32×32 也能用，和 20×20 的實測不符，不要再抄。
 - `snake_weights.json`（11 維舊模型，`Compact11Extractor`）目前沒有頁面在用，平均蛇長 16.2。
 
 ### 2.4 手寫辨識（CNN）
@@ -258,21 +280,21 @@
 
 ### 2.5 沒有模型檔的 AI
 
-- 俄羅斯方塊：`src/lib/ai/agents/TetrisAgent.ts` 依賴 `TetrisCore.ts` 的 `SHAPES`（:72）、`TYPE_INDEX`（:68）和 observation 型別。改旋轉或方塊定義要重新確認 AI。
+- 俄羅斯方塊：`src/lib/ai/agents/TetrisAgent.ts` 依賴 `src/lib/games/TetrisCore.ts` 的 `CELLS`、`HIDDEN`、`kindOf` 和 observation 型別。改旋轉或方塊定義要重新確認 AI（`src/lib/games/tetris/tetris.test.ts`）。
 - 彈道對決：`src/lib/ai/agents/ArtilleryAgent.ts` 依賴 `ArtilleryCore.simulate` 和 `artillery/config`，有測試守著（見第 8 段）。
-- 打磚塊：AI 寫在 `src/lib/games/BreakoutGame.ts` 裡面。
+- 打磚塊：`src/lib/games/breakout/ai.ts`，用 `BreakoutCore` 自己把球飛完，再試九種接法。規則要維持確定性（同樣的輸入永遠同樣的結果），不然它會算錯。
 
 ---
 
 ## 3. 網址
 
-216 條，清單在 `/Users/isaac/Documents/workspace/.wemee-redesign/briefs/baseline-routes.txt`。每一條都要繼續存在。
+翻新前有 216 條，清單在 `scripts/baseline-routes.txt`。每一條都要繼續存在，`npm run check:site` 會查。
 
 ### 3.1 分類
 
 | 類別 | 數量 | 來源 |
 |---|---|---|
-| 部落格 | 42 | 41 篇＋列表 |
+| 部落格 | 42 | 41 篇＋列表；其中 10 篇後來併掉，舊網址是轉址頁 |
 | 程式實驗室 | 99 | 80 課＋10 模組＋8 軌＋首頁 |
 | 數學 | 28 | 26 頁＋2 個轉址 |
 | 物理 | 16 | 含電波 7 頁、`/physics/nbody/`、`/physics/traffic/` |
@@ -288,6 +310,7 @@
 | `/tools/memo/` | `/tools/todo/` | `src/pages/tools/memo/index.astro` |
 | `/math/nbody/` | `/physics/nbody` | `astro.config.mjs:42-54` |
 | `/math/traffic/` | `/physics/traffic` | 同上 |
+| 併掉的 10 篇文章 `/blog/…/` | 承接的那一篇 | `src/lib/blog/moved.mjs`，`astro.config.mjs` 讀它；`blog.test.ts` 查目的地在不在、內文還有沒有人連舊網址 |
 
 GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex。理由寫在 `astro.config.mjs:42-45`：舊網址已被索引，也散在站外。
 
@@ -295,11 +318,12 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - build 輸出 `x/index.html`。正式站實測：不帶斜線會 301 到帶斜線。
 - canonical、留言 key、RSS guid、sitemap 都是帶斜線的形式。站內新連結一律寫帶斜線的，少一次轉址。
-- dev 時 `/maze`、`/tools/pikmin-t3` 不帶斜線會 404，屬正常；帶斜線靠 `astro.config.mjs:20-40` 的 dev 專用 middleware。
+- dev 時 `/tools/pikmin-t3` 不帶斜線會 404，屬正常；帶斜線靠 `astro.config.mjs` 的 dev 專用 middleware（只剩這一頁還在 `public/`）。
 
 ### 3.4 查詢參數與錨點
 
-- `/blog/?tag=標籤名`：標籤篩選可分享（`src/pages/blog/index.astro:132-136,162`）。新列表要繼續讀 `tag`。
+- `/blog/?tag=標籤名`：標籤篩選可分享，不分大小寫；`/blog/?topic=主題` 是翻新後加的。都在 `src/lib/blog/contents.ts`。
+- `/game/stairs/#ai`（監視器）、`/game/stairs/?no=門牌`（同一棟樓）、`/game/breakout/?t=字&s=秒`（傳給朋友的牆）：分享出去的連結會帶。
 - `/lab/#foundations`、`/lab/#ml-core`、`/lab/#deep-applications`：`/lab/` 自己在用。
 - 文章標題的 id 由 remark 自動產生，外部可能有深連結。`astro.config.mjs:67-74` 的 markdown 處理器不要換。
 
@@ -307,7 +331,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - `src/pages` 和 `public` 都不可建立 `/yaya/`、`/fishbanks/`、`/office-smash/`，那是別的 repo 的 GitHub Pages。
 - yaya、fishbanks 是別人的作品，本站不可連過去；office-smash 可以連。
-- 不可搬：`/images/blog/**`（文章圖）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
+- 不可搬：`/images/blog/**`（文章圖；文章併掉後沒人引用的已經刪了，`snake-rl-architecture.png` 刻意留著）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
 - `notebooks/**`：`src/lib/lab.ts` 產生的 Colab 連結指向 GitHub `main` 分支的 `notebooks/<檔名>`，80 本都不可改名或搬動。
 
 ### 3.6 連結檢查器的限制
@@ -325,10 +349,10 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `/game/tower-defense` | tower-defense-dev-notes |
 | `/game/tactics` | tactics-roguelike-dev-notes |
 | `/game/warfront` | warfront-dev-notes-1-design、warfront-dev-notes-2-feel |
-| `/game/snake/` | snake-rl-architecture、snake-rl-evolution-zen |
-| `/game/stairs/` | stairs-rl-success、stairs-ai-failure |
+| `/game/snake/` | snake-rl-evolution-zen |
+| `/game/stairs/` | stairs-rl-success |
 | `/game/pachinko` | pachinko-state-machine |
-| `/game/collision/`、`/game/phaser-demo/` | phaser-tech-selection、phaser-physics-gotcha、phaser-architecture |
+| `/game/collision/`、`/game/phaser-demo/` | phaser-tech-selection、phaser-physics-gotcha |
 | `/tools/digit-recognition/` | mnist-browser-ml |
 | `/tools/notepad/` | notepad-contenteditable-clipboard、notepad-indexeddb-races |
 | `/tools/todo/` | todo-localstorage |
@@ -338,13 +362,13 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `/oracle` | oracle-face-rig |
 | `/physics/traffic/` | traffic-flow-simulation |
 
-- 按鈕文字的對照表在 `src/pages/blog/[...slug].astro:17`，新增作品時要補。
-- 反方向的「相關筆記」是 `src/components/RelatedNotes.astro`，用同一份 frontmatter 反查。
+- 文末那塊作品由 `src/components/read/Afterword.astro` 用網址去 `src/data/works.ts` 查，不必另外維護對照表。
+- 反方向的「做的時候寫下來的」是 `src/components/shell/Notes.astro`，用同一份 frontmatter 反查。
 - 沒有文章的作品：artillery、tetris、兩個 sudoku、maze、parking、test-data、pikmin-t3、所有數學課。
 
 ### 3.8 文章內文直接連到作品的位置
 
-檔案都在 `src/content/blog/`。內文不可改，所以網址和文中提到的功能都要還在。
+檔案都在 `src/content/blog/`。內文從 2026-12-24 起可以改（規則在 articles.md），但網址不可失效；作品拿掉文章提過的功能時，要同時改文章。
 
 | 文章 | 行 |
 |---|---|
@@ -352,7 +376,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | tactics-roguelike-dev-notes | 21 |
 | warfront-dev-notes-1-design | 15 |
 | pachinko-state-machine | 10 |
-| snake-rl-architecture、snake-rl-evolution-zen | 152、88 |
+| snake-rl-evolution-zen | 88 |
 | stairs-rl-success | 18、452 |
 | phaser-physics-gotcha | 181 |
 | mnist-browser-ml | 154 |
@@ -360,20 +384,21 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | todo-localstorage、id-photo-cm-dpi、qrcode-tabs-paste、image-lab-heic-tiff | 131、210、245、277 |
 | oracle-face-rig | 14 |
 | traffic-flow-simulation | 188 |
-| collaborating-with-ai-1、collaborating-with-ai-7 | 19；19、90（連 `/lab`） |
+| collaborating-with-ai-7 | 19、90（連 `/lab`） |
 
-文章描述過、最好保留的特色：貪吃蛇的飢餓條、下樓梯的規則 AI 與強化學習 AI 兩種模式、記事本「複製時保留格式」切換。
+文章描述過、最好保留的特色：貪吃蛇的飢餓條、記事本「複製時保留格式」切換。下樓梯的規則 AI 與強化學習 AI 現在都在 `/game/stairs/#ai` 的監視器裡；`stairs-rl-success` 第 452 行還請讀者點「強化學習 AI」按鈕，那顆按鈕已經沒了，要改內文得使用者決定。
 
 ### 3.9 課程互連
 
-- 順序、補充閱讀的來源：`src/lib/math/mathSections.ts:210` 的 `MATH_SECTIONS`；外殼是 `src/layouts/MathLessonLayout.astro`。改版時從這裡讀，不要另抄一份。
+- 還沒翻新的課：順序、補充閱讀來自 `src/lib/math/mathSections.ts` 的 `MATH_SECTIONS`，外殼是 `src/layouts/MathLessonLayout.astro`。順序必須和 `src/data/works.ts` 的 `order` 相同，`works.test.ts` 守著。
+- 翻新後的物理課看 `works.ts` 的 `order`，電波課看 `src/lib/rf/map/story.ts`（先發現山擋著，才把天線對準山屋）。
 - 跨區連結：不確定性、穿隧、雙狹縫 ↔ 傅立葉、波形；耦合振子 → 特徵值；Ising → 馬可夫鏈、熵；Bell → 機率分布、熵、大數法則；電波的 shannon → 熵，multipath → 機率分布、大數法則，antenna → 傅立葉、不確定性；梯度 → 內積；泰勒 → 傅立葉。
 
 ---
 
 ## 4. SEO
 
-來源是 `src/layouts/BaseLayout.astro`。新外殼要逐項輸出同樣的東西。
+現在全站只有一份：`src/components/shell/Head.astro`，由 SiteShell 帶進每一頁。下表的行號是舊版 `BaseLayout.astro`，規則不變。`npm run check:site` 會逐頁檢查 title、description、canonical、og:image、h1。
 
 ### 4.1 每頁都要有
 
@@ -386,17 +411,17 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `<title>` | 已含「挫屎勇」就不加，否則 `頁名 \| 挫屎勇` | 52-53、76 |
 | meta title、description | | 77-78 |
 | Open Graph | type（有 `articleDate` 才是 article）、url、title、description、image（絕對網址，預設 `/images/og-default.png`）、locale `zh_TW`、site_name | 81-87 |
-| 文章專用 OG | published_time、author、每個 tag 一條 | 88-96 |
+| 文章專用 OG | published_time、有 `updatedDate` 才有的 modified_time、author、每個 tag 一條 | 88-96 |
 | Twitter | `summary_large_image` 加 url、title、description、image | 99-103 |
-| GA4 | `G-L980F1NV6M` | 106-113 |
+| GA4 | `G-L980F1NV6M`，只在正式網域載入 | 106-113 |
 | Google 驗證碼 | `R4S40Rh0laFxWlBMFmr6nNqvc2QUowCa-EonPkLfis4` | 119 |
 
 - 各頁現有的 `title` 和 `description` 是搜尋結果上的文字，翻新時照抄，除非內容真的變了。
-- `src/content/blog/snake-rl-architecture.md`、`snake-rl-evolution-zen.md` 用了 `heroImage`，但 schema 沒有這個欄位，所以它們的 OG 圖其實是預設圖。
+- `src/content/blog/snake-rl-evolution-zen.md` 用了 `heroImage`，但 schema 沒有這個欄位，所以它的 OG 圖其實是預設圖。
 
 ### 4.2 品牌詞三處要一致
 
-`BaseLayout.astro:33-39` 的註解：Google 的 site name 由網域層級推導，`wemee.github.io` 是 github.io 的子網域，訊號不夠明確時會顯示成「GitHub Pages documentation」。所以這三處都必須是「挫屎勇」：
+理由寫在 `Head.astro` 的註解：Google 的 site name 由網域層級推導，`wemee.github.io` 是 github.io 的子網域，訊號不夠明確時會顯示成「GitHub Pages documentation」。所以這三處都必須是「挫屎勇」：
 1. 每頁的 `og:site_name`
 2. 首頁 WebSite JSON-LD 的 `name`
 3. 首頁 `<title>` 的品牌詞
@@ -405,39 +430,37 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - **首頁**（`:124-141`）：`@graph` 含 WebSite（`@id` 為 `https://wemee.github.io/#website`，alternateName `["wemee","挫屎勇的個人網站"]`，inLanguage `zh-Hant`）和 Person（`@id` 為 `https://wemee.github.io/#person`，image `/images/avatar.webp`，sameAs GitHub 與 Threads）。
 - **WebSite 只放首頁**：註解說明 Google 規範如此，散到全站會讓 site name 訊號失效。
-- **文章**（`:142-163`）：BlogPosting。headline 用沒加品牌詞的原標題；publisher 是同一個 Person；keywords 是標籤用逗號串起來。
-- 其他頁不輸出，全站也沒有別的頁自己寫 JSON-LD。
+- **文章**（`:142-163`）：BlogPosting。headline 用沒加品牌詞的原標題；publisher 是同一個 Person；keywords 是標籤用逗號串起來；frontmatter 有 `updatedDate` 就輸出 `dateModified`，沒有就不寫。RSS 只看 `pubDate`，改寫不會讓訂閱者以為是新文章。
+- 其他頁要加就用 SiteShell 的 `jsonLd`。`ToolLayout` 會把問答輸出成 FAQPage。
 
-### 4.4 不走 BaseLayout 的頁
+### 4.4 不走 SiteShell 的頁
 
 | 頁 | 狀況 |
 |---|---|
-| `/sudoku/` | `src/layouts/SudokuAppLayout.astro` 自己一套 meta；沒有 GA、RSS、驗證碼、留言、搜尋；`user-scalable=no` 會擋縮放 |
-| `/maze/` | 單檔 HTML，自己有 GA（`public/maze/index.html:359-365`），`lang="zh-TW"` |
-| `/tools/pikmin-t3/` | 單檔 HTML，沒有 GA，`lang="zh"` |
-| 4 個轉址頁、Google 驗證檔 | 不需要 |
+| `/sudoku/` | 外帶版數獨：只有題目。直接用 `Head.astro`，SEO 與 GA 都有，沒有細條、留言、搜尋 |
+| `/tools/pikmin-t3/` | `public/` 裡的單檔 HTML，沒有 description、canonical、og:image、GA，`lang="zh"`。`check-site.mjs` 的 LEGACY 只剩它 |
+| 轉址頁、Google 驗證檔 | 不需要 |
 
-把 maze、pikmin 搬進 `src/pages` 後，會自動進 sitemap、多出留言和搜尋，這是好事，但 maze 的 GA 要記得只留一份。
+迷宮已經搬進 `src/pages/maze/index.astro` 走 SiteShell，GA、留言、搜尋都跟別頁一樣。把 pikmin 也搬進 `src/pages` 之後，記得拿掉 LEGACY 那一行和 `astro.config.mjs` 的 dev middleware。
 
 ### 4.5 摘要排除 `data-nosnippet`
 
-全站樣板文字、別頁的標題、訪客留言都加了這個屬性，因為頁尾和相關筆記曾被 Google 抓去當搜尋摘要（理由寫在各檔的註解）。它只擋摘要，不擋索引。新外殼的對應區塊都要保留：
-- 導覽列 `src/components/Navbar.astro:121`
-- 頁尾 `src/components/Footer.astro:6`
-- 相關筆記 `src/components/RelatedNotes.astro:26`
-- 搜尋面板 `src/components/SearchPalette.astro:11`
-- 留言 `src/components/comments/Comments.tsx:67`
+全站樣板文字、別頁的標題、訪客留言都加了這個屬性，因為頁尾和相關筆記曾被 Google 抓去當搜尋摘要（理由寫在各檔的註解）。它只擋摘要，不擋索引。這些地方都要保留：
+- `src/components/shell/` 的細條 `Bar`、頁尾 `Foot`、相關筆記 `Notes`、接著玩 `NextDoors`、搜尋面板 `Search`
+- `src/layouts/SiteShell.astro` 的「跳到內容」
+- 留言 `src/components/comments/Comments.tsx`
+- 部落格的頁邊 `src/components/read/Margin.astro` 與文末 `Afterword.astro`、程式實驗室的檔案總管 `src/components/lab/Files.astro`
 
 ### 4.6 sitemap、RSS、robots
 
-- **sitemap**：210 條（實測）。`astro.config.mjs:56-63` 濾掉三個轉址頁；`public/` 的 HTML 本來就不會進。`/tools/memo/` 是 noindex 卻還在 sitemap 裡，是舊瑕疵，可以順手濾掉。
+- **sitemap**：201 條（實測）。`astro.config.mjs` 濾掉所有轉址頁；`public/` 的 HTML 本來就不會進，所以沒有 pikmin-t3。
 - **RSS**：`src/pages/rss.xml.ts`。連結帶尾斜線，guid 等於連結。改網址格式，訂閱者會把舊文章全部看成新的。
 - **robots.txt**：`Disallow: /fishbanks/` 要保留，整個網域只有這一份 robots，fishbanks 雖然搬走了仍靠它。
 - `public/google42ba88b2771e78a2.html`：Search Console 驗證檔，內容和檔名都不可動。
 
 ### 4.7 GA4
 
-- REDESIGN.md 的新規則：只在正式網域載入。舊版在 localhost 也會載入，測試舊頁時要擋掉 `googletagmanager.com`。
+- 只在正式網域載入（`Head.astro`）。對照版在 localhost 也會載入，測試舊頁時要擋掉 `googletagmanager.com`。
 - 除了 `config` 沒有自訂事件（讀碼），不用搬事件。
 
 ---
@@ -446,20 +469,20 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 5.1 元件怎麼用
 
-- `<Comments page={Astro.url.pathname} client:visible />`（`BaseLayout.astro:173`）。唯一的 prop 是 `page: string`。
-- BaseLayout 有 `comments` prop，預設 true，目前沒有任何頁傳 false。
-- 沒有留言的 8 頁都是因為不走 BaseLayout：`/maze/`、`/sudoku/`、`/tools/pikmin-t3/`、`/tools/memo/`、`/html-css-/`、`/math/nbody/`、`/math/traffic/`、Google 驗證檔。
+- `<Comments page={Astro.url.pathname} client:visible />`，在 `src/layouts/SiteShell.astro`。唯一的 prop 是 `page: string`。
+- SiteShell 有 `comments` prop，預設 true，只有 `/tools/` 傳 false。
+- 其他沒有留言的頁都是因為不走 SiteShell：`/sudoku/`、`/tools/pikmin-t3/`、4 個轉址頁、Google 驗證檔。
 
 ### 5.2 page key
 
 - 正式站的 key 一律是帶尾斜線的路徑，例如 `/tools/parking/`。
 - **dev 和 build 不一致（實測）**：dev 照請求網址，開 `/about` 就是 `/about`；build 一定是 `/about/`。
-- Worker 用 `WHERE page = ?` 精確比對，不會自動正規化（`workers/comments/src/index.ts`）。新外殼要自己補尾斜線。
+- Worker 用 `WHERE page = ?` 精確比對，不會自動正規化（`workers/comments/src/index.ts`）。dev 只能讀不能送，所以影響只有「網址沒帶斜線時讀不到留言」。
 - 搬網址等於留言消失。目前正式資料庫有留言的只有 `/`（2 則）和 `/tools/parking/`（1 則），這兩頁的 key 絕對不能變。
 
 ### 5.3 API
 
-- 位址在 `src/config/comments.ts`，呼叫在 `src/components/comments/useComments.ts:36,60-63`。
+- 位址在 `src/config/comments.ts`，呼叫在 `src/components/comments/useComments.ts`。
 
 | 動作 | 內容 |
 |---|---|
@@ -467,47 +490,47 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `POST /api/comments` | 送 `{ page, nick, content, link, turnstileToken }`；成功 201 回 `{ comment }`，失敗回 `{ error }` |
 
 - 上限：暱稱 50、內容 2000、連結 200、page 300 字；同一 IP 15 秒一則。
-- CORS 只放行 `https://wemee.github.io` 和 `http://localhost:4321`、`4322`、`3000`。用 `127.0.0.1:44xx` 測試會看到 CORS 錯誤，屬正常，不是壞掉。
+- CORS 只放行 `https://wemee.github.io` 和 `http://localhost:4321`、`4322`、`3000`。本機的 dev 與 preview 改走同源的 `/api/comments`，由 `astro.config.mjs` 代轉，而且只轉 GET。
 - Turnstile（`src/components/comments/Turnstile.tsx:23`）的 site key 只認 wemee.github.io 和 localhost。它跟著系統明暗（`theme: 'auto'`），深色頁面可能出現淺色方塊。
-- **測試不可以送出真的留言。** REDESIGN.md 規定非正式網域不能送，新外殼要擋住。
+- **測試不可以送出真的留言。** 非正式網域由 `canSendComments()` 擋住（按鈕與送出函式各擋一次）。
 
 ### 5.4 樣式
 
-`comments.css` 用 `--color-base-*`。新外殼要換成新變數，或繼續提供舊變數。
+`comments.css` 只用外殼的 `--shell-*`、`--s-*`，各區換色時會跟著變。
 
 ---
 
 ## 6. 搜尋
 
-來源是 `src/components/SearchPalette.astro`，索引由 Pagefind 在 build 後產生。
+來源是 `src/components/shell/Search.astro`，索引由 Pagefind 在 build 後產生。還沒打字時列 `works.ts` 的目錄（專區裡的單課不列），打字後作品清單與全文索引一起找。
 
 ### 6.1 開關方式
 
-- ⌘K／Ctrl+K：切換（`:415`）。
-- `/`：面板關著、而且焦點不在輸入框時才開（`:418`）。
-- 任何帶 `data-search-trigger` 的元素，點了就開（`:398`）。載入時一次綁定，之後才插入的元素無效。
+- ⌘K／Ctrl+K：切換。
+- `/`：面板關著、而且焦點不在輸入框時才開。
+- 任何帶 `data-search-trigger` 的元素，點了就開，之後才插入的也有效。
 - 沒有對外的自訂事件或全域函式。
-- 面板裡：Esc 或點背景關閉、上下鍵選、Enter 前往。開啟時鎖住 body 捲動，關閉時還原焦點。
-- **和遊戲的衝突**：遊戲與首頁打磚塊的鍵盤監聽不要吃掉 ⌘K 和 `/`；搜尋面板開著時，方向鍵、空白鍵、Enter 不要傳進遊戲。
+- 面板是 `<dialog>`：Esc 或點背景關閉、上下鍵選、Enter 前往。
+- **和遊戲的衝突**：⌘K 和 `/` 在 window 的 capture 階段攔，排在遊戲前面；面板裡的按鍵不會傳出去。遊戲只要不在 capture 階段吃掉這兩個鍵就沒事。
 
 ### 6.2 索引範圍
 
-- 內容要包在 `data-pagefind-body`，並帶 `data-pagefind-meta="title:<不含品牌詞的標題>"`（`BaseLayout.astro:167-172`，用 `display: contents`，不影響排版）。
+- 內容要包在 `data-pagefind-body`，並帶 `data-pagefind-meta="title:<不含品牌詞的標題>"`。SiteShell 已經加在 `<main>` 上。不想被搜到的區塊加 `data-pagefind-ignore`。
 - 只要全站有一頁用了 `data-pagefind-body`，其他沒加的頁就全部不進索引，而且不會報錯。
-- 舊版索引 208 頁（實測，`dist/pagefind/pagefind-entry.json`）。換殼後頁數變少就是漏了。
-- 不在索引裡的：maze、pikmin-t3、`/sudoku/`、轉址頁、Google 驗證檔。
+- 現在索引 210 頁（實測，`dist/pagefind/pagefind-entry.json`；舊版 208）。頁數變少就是漏了。
+- 不在索引裡的：pikmin-t3、`/sudoku/`、轉址頁、Google 驗證檔。
 - `pagefind.yml` 排除 `.katex`，因為 KaTeX 留下的原始 LaTeX 會變成雜訊。
 
 ### 6.3 建置
 
 - `npm run build` 是 `astro build && pagefind`，少了後半段搜尋就會壞。
-- 執行時動態載入 `/pagefind/pagefind.js`（`:284-285`），`astro.config.mjs:81-87` 的 rollup external 要保留。
+- 打開面板時才動態載入 `/pagefind/pagefind.js`。
 - dev 沒有索引，會顯示提示，屬正常。要測搜尋請 build 後用 preview。
-- 延遲 160 毫秒、最多 8 筆（`:246-247`）。
+- 延遲 120 毫秒；作品最多 12 筆，全文最多 10 筆。
 
 ### 6.4 分組
 
-- `:237-267` 依網址第一段分組。舊缺漏：physics、oracle、sudoku 會落到「其他」；maze 被歸到遊戲，新決定是歸「學」。
+- 依入口分成玩、學、用、讀、我，由 `works.ts` 的 `door` 與 `doorOfPath` 決定。迷宮歸「學」。
 
 ---
 
@@ -515,12 +538,10 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 | 資源 | 用在哪 | 限制 |
 |---|---|---|
-| Google Analytics | BaseLayout、maze | 見 4.7 |
-| KaTeX CSS 0.16.9（jsdelivr，含 SRI） | 所有 BaseLayout 頁（`BaseLayout.astro:118`） | 見下方 |
-| Google Fonts「Rye」 | 全站，`src/styles/global.css:1` | 只有舊品牌字用到 |
-| Google Fonts「Inter」 | 只有 `SudokuAppLayout.astro:42` | 其他頁宣告了 Inter 卻沒載入，實際是系統無襯線字 |
-| TF.js 4.22.0 | `src/pages/game/stairs.astro:11` | 程式只認 `window.tf` |
-| TF.js 4.17.0 | `src/pages/tools/digit-recognition/index.astro:63` | 同上 |
+| Google Analytics | `Head.astro` | 見 4.7 |
+| KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
+| Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新 |
+| TF.js 4.17.0 | `src/pages/tools/digit-recognition/index.astro:63` | 程式只認 `window.tf`。全站只剩這一頁用 TF.js |
 | CARTO 深色圖磚 | `src/pages/tools/parking/_ParkingMap.tsx:15` | 見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |
@@ -528,8 +549,8 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 **KaTeX**
 - 30 頁自己 import npm 版的 CSS（0.16.47）：線代 6、微積分 6、機率統計 6、物理 6 課、電波 6 課。
-- 只靠 CDN 那份的是三篇文章：breakout-ai、phaser-physics-gotcha、traffic-flow-simulation。
-- HTML 由 0.16.47 產生，CSS 卻是 0.16.9，版本不一致。新外殼改用 npm 版比較好，但要記得這三篇文章也要載到。
+- 只靠 CDN 那份的是三篇文章：breakout-ai、phaser-physics-gotcha、traffic-flow-simulation。文章頁看到內容有公式才會載入。
+- HTML 由 0.16.47 產生，CSS 卻是 0.16.9，版本不一致。改用 npm 版比較好，但要記得這三篇文章也要載到。
 
 **CARTO 圖磚**
 - key 寫在原始碼裡，是公開的，鎖 referer。實測：referer 是 `https://wemee.github.io/` 時 200；localhost 或沒有 referer 時 403。本機看不到地圖屬正常。
@@ -543,34 +564,33 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - `heic-to`、`utif` 是動態載入（`src/lib/image.ts:43,50`），不要改成靜態 import，會讓頁面變很肥。
 
 **「資料不上傳」的承諾**
-- 寫在頁尾（`Footer.astro:10`）、首頁和各工具頁。工具頁唯一的 fetch 是 `src/lib/notepad/clipboard.ts:133`，讀的是圖片本身。翻新不可加入會上傳使用者內容的東西。
+- 寫在工具頁的頁尾（`shell/Foot.astro`）、`ToolLayout` 的承諾、首頁和各工具頁。工具頁唯一的 fetch 是 `src/lib/notepad/clipboard.ts:133`，讀的是圖片本身。翻新不可加入會上傳使用者內容的東西。
 - 手寫辨識頁寫「不需網路」，但 TF.js 來自 CDN，嚴格說不成立。改成 npm 版或改文案都可以。
 
 ---
 
 ## 8. 測試
 
-四支在 lane1 實跑，全部通過，跑完工作目錄乾淨。
-
-| 指令 | 結果 |
+| 指令 | 查什麼 |
 |---|---|
-| `npm run test` | 4 檔、115 個測試通過 |
-| `npm run check:physics` | 全部通過 |
-| `npm run check:rf` | 全部通過 |
-| `npm run check:links` | 41 篇、25 個 related 連結通過 |
+| `npm run test` | `*.test.ts`，每檔 2 秒內 |
+| `npm run test:sim` | `*.sim.test.ts`，平衡與統計模擬，每檔 60 秒內 |
+| `npm run check:physics`、`npm run check:rf` | 物理與電波的數值 |
+| `npm run check:links` | 文章的 related 連結，build 前自動跑 |
+| `npm run check:site` | build 之後整站檢查：舊網址、SEO、連結、簡體字、作品圖 |
 
 原則：可以搬檔案、改匯入路徑，**不可以放寬數值斷言**。
 
 ### 8.1 `npm run test`
 
-設定在 `vitest.config.ts`：jsdom、只收 `src/**/*.test.ts`（不含 `.tsx`）、別名 `@`。
+設定在 `vitest.config.ts`：jsdom、只收 `src/**/*.test.ts`（不含 `.tsx`）、別名 `@`。翻新後的作品測試都放在程式碼旁邊，下表只列翻新前就有的。
 
 | 測試檔 | 依賴的檔案 | 守什麼 |
 |---|---|---|
 | `src/lib/face/geometry.test.ts` | `geometry.ts`、`emotions.ts` | 13 個表情參數、每種表情都畫得出來 |
 | `src/lib/parking/geo.test.ts` | `geo.ts` | 停車紀錄解析、上限、座標格式 |
 | `src/lib/notepad/clipboard.test.ts` | `clipboard.ts` | 貼上清理、複製格式 |
-| `src/lib/games/artillery/ArtilleryCore.test.ts` | `artillery/` 的 Core、config、stage、terrain、random，加 `ArtilleryAgent.ts` | 彈道、傷害、回合、AI 命中率區間、關卡成長、震退 |
+| `src/lib/games/artillery/ArtilleryCore.test.ts` | `artillery/` 的 Core、config、stage、terrain、random，加 `ArtilleryAgent.ts` | 彈道、傷害、回合、關卡成長、震退；AI 命中率區間在 `ArtilleryCore.sim.test.ts` |
 
 ### 8.2 `npm run check:physics`
 
@@ -614,7 +634,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.5 沒有測試守著的
 
-所有數學 scene、N 體、交通流、下樓梯、貪吃蛇、俄羅斯方塊、塔防、戰術、狼煙、兩個數獨。改這些的邏輯要自己補測試或實際玩過。
+所有數學 scene、N 體、交通流、貪吃蛇的規則、塔防、狼煙。改這些的邏輯要自己補測試或實際玩過。
 
 ---
 
@@ -637,20 +657,20 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 | `.container`（:342）、`.shadow-sm`、`.gap-*`、`.text-center` | 同名但數值不同 |
 | `.katex-display`（:731） | 長公式橫向捲動，**新主題要帶走**，否則手機會撐破版面 |
 
-新頁如果同時載入 `global.css`，也會被這些規則影響。新外殼應該完全不載入它。
+新頁如果同時載入 `global.css`，也會被這些規則影響。走 SiteShell 的頁不要載入它。
 
 ### 9.3 顏色變數
 
-- `base-*`、`accent-*`、`sudoku-*` 出現在 103 個檔案、2422 行，最多的是狼煙、換底、影像工具、N 體。
+- `base-*`、`accent-*` 在翻新前出現在 103 個檔案、2422 行，最多的是狼煙、換底、影像工具、N 體。只有還沒翻新的頁和文章內文需要。
 - `base-200` 沒有定義，用了等於沒寫，出現在 18 個檔案。翻新時會看到「本來就沒效果」的 class，不用還原。
 - 程式碼裡也有直接寫死的 Solarized 色碼，約 32 個檔案，主要是 canvas 繪圖。換主題只改 CSS 變數不會影響它們。
 
-### 9.4 文章內文依賴的樣式（內文不可改，所以一定要提供）
+### 9.4 文章內文依賴的樣式（文章還在用就要提供）
 
 - `lora-meshtastic-intro.md:140,143,146` 用 accent red、yellow、cyan。
 - `meshtastic-broadcast-storm.md:137,138,142,188,198,199,235,264,265` 用 base-900 和 accent。
-- 閱讀主題必須定義：`--color-base-50、300、400、500、600、800、900`，`--color-accent-red、yellow、cyan、violet`。
-- `src/pages/blog/[...slug].astro` 的 `.mesh-*` 整組樣式（:163 起，含動畫和減少動態的規則）要一起搬：`mesh-fig`、`mesh-packet`、`mesh-ping`、`mesh-bar`（及 `-lora`、`-a`、`-c`）、`mesh-crash`，還有裡面的 `t-sm`、`t-hi`、`t-cy`、`t-rd`、`t-yl`、`node`、`node-on`、`link`、`link-cy`、`link-dash`、`box`。
+- `src/styles/themes/read.css` 的 `.prose .mesh-fig` 定義了它們要的 `--color-base-50、300、400、500、600、800、900` 和 `--color-accent-red、yellow、cyan、violet`，深色模式另有一組。
+- 同一個檔案裡的 `.mesh-*` 整組樣式（含動畫和減少動態的規則）也不能少：`mesh-fig`、`mesh-packet`、`mesh-ping`、`mesh-bar`（及 `-lora`、`-a`、`-c`）、`mesh-crash`，還有裡面的 `t-sm`、`t-hi`、`t-cy`、`t-rd`、`t-yl`、`node`、`node-on`、`link`、`link-cy`、`link-dash`、`box`。
 - 程式碼區塊是 Shiki github-dark 的行內色，不要替 `pre` 設背景，以前因此出現過白底白字。
 
 ### 9.5 其他共用樣式
@@ -661,17 +681,13 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 | `src/styles/linalg.css`（`.vec-input`、`.m-input`、`.p-cell` 等） | 線代 6 頁 |
 | `src/styles/probstat.css`（`.ps-*`） | 機率統計 7 頁 |
 | `src/styles/physics.css`（`.phy-*`） | 物理首頁、6 課、N 體、交通、電波 7 頁 |
-| `src/styles/game-common.css` | 打磚塊、下樓梯 |
+| `src/styles/game-common.css` | 沒有人用了，可以刪 |
 | `src/styles/pachinko.css` | 柏青哥 |
 | `src/components/ui/index.ts` | 按鈕、輸入框、卡片的共用 class 字串，加 Modal、Tabs |
 
-- Bootstrap 的 class 只剩 `src/components/face/OracleDemo.tsx`（`btn` 系列）和 `src/pages/game/sudoku/index.astro`（`container mt-5`）在用。
-- 程式實驗室的 `prose prose-invert` 沒有效果，因為沒裝 typography plugin。
-- `SudokuAppLayout.astro` 的 `* { margin: 0; padding: 0 }` 會蓋掉 Tailwind 間距，是舊 bug。
+- Bootstrap 的 class 只剩 `src/components/face/OracleDemo.tsx`（`btn` 系列）在用。
 
 ### 9.6 遊戲類別綁死的元素 id
 
-`StairsGame.ts`、`BreakoutGame.ts` 直接用 id 抓元素，重寫頁面時少一個就會壞：
-- 共用：`gameCanvas`、`startBtn`、`aiStartBtn`、`restartBtn`、`scoreDisplay`、`finalScore`、`aiIndicator`。
-- 下樓梯另外要 `highScore`，頁面自己的 script 還要 `rlAiStartBtn`、`rlAiLoadingInfo`（`stairs.astro:60-61`）；打磚塊另外要 `nextLevelBtn`、`livesDisplay`、`levelDisplay`、`winScore`。
-- 顯示與隱藏靠 `.hidden` class（`src/lib/games/GameUtils.ts` 的 `showOverlay`、`hideOverlay`），新主題要有這個 class。
+- 下樓梯、打磚塊翻新後改用自己頁面上的 `data-*` 屬性找元素（`StairsGame.ts`、`stairs/page.ts`、`BreakoutGame.ts`），舊的 `gameCanvas`、`startBtn`、`aiStartBtn` 那一組 id 已經沒有了。
+- `src/lib/games/GameUtils.ts` 只剩彈道對決在用（粒子）。

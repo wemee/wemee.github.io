@@ -1,0 +1,66 @@
+---
+/** 檔案總管。手機上收成一條路徑，點開才展開。 */
+import { tracks } from '@/data/labTracks';
+import { getLessons, lessonFile, lessonHref } from '@/lib/lab';
+
+interface Props {
+  track?: string;
+  module?: string;
+  lesson?: string;
+  here: string;
+}
+const { track, module, lesson, here } = Astro.props;
+
+const tree = await Promise.all(
+  tracks.map(async (t) => ({
+    ...t,
+    modules: await Promise.all(t.modules.map(async (m) => ({ ...m, lessons: await getLessons(t.id, m.id) }))),
+  })),
+);
+// 只有一個模組的軌道：點資料夾直接進去，不用再開一層
+const open = (t: string, m: string, only: boolean) => t === track && (m === module || (only && !module));
+---
+<button type="button" class="files-toggle" aria-expanded="false" aria-controls="lab-files" data-pagefind-ignore>
+  <span dir="ltr">{here}</span>
+</button>
+<nav class="files" id="lab-files" aria-label="所有課程" data-pagefind-ignore data-nosnippet>
+  <a class="dir" href="/lab/"><b>lab/</b></a>
+  <ul>
+    {tree.map((t) => {
+      const only = t.modules.length === 1;
+      const count = t.modules.reduce((n, m) => n + m.lessons.length, 0);
+      return (
+        <li>
+          <a class="dir" href={`/lab/${t.id}/`} title={t.title}>
+            <b>{t.id}/</b>{t.title.toLowerCase() === t.id ? t.modules[0].short : t.title}<span data-done={t.id} data-of={count}>{count}</span>
+          </a>
+          {t.modules.map((m) => {
+            const shown = open(t.id, m.id, only);
+            if (only && !shown) return null;
+            if (!only && t.id !== track) return null;
+            return (
+              <div class:list={{ sub: !only }}>
+                {!only && (
+                  <a class="dir" href={`/lab/${t.id}/${m.id}/`} title={m.title}>
+                    <b>{m.id}/</b><span data-done={`${t.id}/${m.id}`} data-of={m.lessons.length}>{m.lessons.length}</span>
+                  </a>
+                )}
+                {shown && (
+                  <ol>
+                    {m.lessons.map((l) => (
+                      <li>
+                        <a class:list={['nb', { on: l.id === lesson }]} href={lessonHref(l.id)} title={l.data.title} aria-current={l.id === lesson ? 'page' : undefined}>
+                          <span class="run" data-run={l.id} aria-label="還沒執行過">[ ]</span>{lessonFile(l.id)}<span class="sr">：{l.data.title}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            );
+          })}
+        </li>
+      );
+    })}
+  </ul>
+</nav>

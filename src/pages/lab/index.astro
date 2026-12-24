@@ -1,94 +1,140 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import TrackCard from '@/components/lab/TrackCard.astro';
-import { tracks, learningStages, getTrack } from '@/data/labTracks';
 import { getCollection } from 'astro:content';
+import LabLayout from '@/layouts/LabLayout.astro';
+import LiveCell from '@/components/lab/LiveCell.astro';
+import Runs from '@/components/lab/Runs.astro';
+import Scene from '@/components/lab/Scene.astro';
+import { getModule, getTrack, learningStages, tracks } from '@/data/labTracks';
+import { getLessons } from '@/lib/lab';
+import home from '@/lib/lab/home';
+import { loadThumb } from '@/lib/lab/thumbs';
 
-const lessons = await getCollection('lab');
-const lessonCount = lessons.filter((l) => !l.data.draft).length;
-const moduleCount = tracks.reduce((n, t) => n + t.modules.length, 0);
-const trackCount = tracks.length;
+const count = (await getCollection('lab')).filter((l) => !l.data.draft).length;
 
-// 每一站的強調樣式。用完整 class 字串（Tailwind 掃不到動態拼接的 class）。
-const stageStyles: Record<string, { step: string; border: string; pillHover: string }> = {
-  foundations: { step: 'text-accent-cyan', border: 'border-accent-cyan', pillHover: 'hover:border-accent-cyan' },
-  'ml-core': { step: 'text-accent-green', border: 'border-accent-green', pillHover: 'hover:border-accent-green' },
-  'deep-applications': { step: 'text-accent-red', border: 'border-accent-red', pillHover: 'hover:border-accent-red' },
+/** 一排的長寬比加起來，高度才會一樣；倒立擺和擴散天生就是長的，自己一排 */
+const ROWS: Record<string, string[][]> = {
+  foundations: [['python/matplotlib', 'ds/data-analysis']],
+  'ml-core': [['ml/scikit-learn', 'ml/boosting', 'ml/pytorch'], ['rl/from-scratch']],
+  'deep-applications': [['cv/deep-vision', 'llm/from-scratch', 'agent/from-scratch'], ['diffusion/from-scratch']],
 };
-const fallbackStyle = stageStyles.foundations;
+const missing = tracks.flatMap((t) => t.modules.map((m) => `${t.id}/${m.id}`)).filter((id) => !Object.values(ROWS).flat(2).includes(id));
+if (missing.length) throw new Error(`/lab/ 首頁少排了模組：${missing.join('、')}`);
+
+const stages = await Promise.all(
+  learningStages.map(async (stage) => ({
+    ...stage,
+    rows: await Promise.all(
+      ROWS[stage.id].map((row) =>
+        Promise.all(
+          row.map(async (id) => {
+            const [t, m] = id.split('/');
+            const track = getTrack(t)!;
+            const module = getModule(t, m)!;
+            const pre = track.prereq && getModule(...(track.prereq.split('/') as [string, string]));
+            return { id, track, module, pre, lessons: await getLessons(t, m), thumb: (await loadThumb(id))! };
+          }),
+        ),
+      ),
+    ),
+  })),
+);
 ---
-
-<BaseLayout
+<LabLayout
   title="程式實驗室"
-  description="動手學程式與 AI——8 條學習軌道、80 堂課，每堂都附一個可在 Google Colab 直接執行的 notebook。從畫圖、看懂資料，一路到大型語言模型、AI Agent 與生成式影像。"
-  currentPage="lab"
+  description={`網頁上的程式碼可以直接改，改了馬上重算。${tracks.length} 條軌道、${count} 堂課，從畫第一條線、看懂資料，到自己刻一個迷你 GPT、AI Agent 與擴散模型；每堂都附一本能在 Google Colab 執行的 notebook。`}
+  image="/works/lab-og.jpg"
+  files={false}
 >
-  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-    <!-- Hero -->
-    <div class="mb-10 text-center">
-      <h1 class="mb-3 text-4xl font-bold text-base-50">🧪 程式實驗室</h1>
-      <p class="mx-auto max-w-2xl text-lg text-base-300">
-        動手學程式與 AI。每堂課都附一個可在 <span class="text-accent-yellow">Google Colab</span> 直接執行的 notebook——看得到、改得動、跑得起來。
-      </p>
-      <div class="mt-6 flex items-center justify-center gap-4 text-sm text-base-400 sm:gap-5">
-        <span><strong class="text-xl font-bold text-base-100">{trackCount}</strong> 軌道</span>
-        <span class="text-base-600">·</span>
-        <span><strong class="text-xl font-bold text-base-100">{moduleCount}</strong> 模組</span>
-        <span class="text-base-600">·</span>
-        <span><strong class="text-xl font-bold text-base-100">{lessonCount}</strong> 堂課</span>
-      </div>
-    </div>
+  <div class="sheet wide">
+    <header class="top">
+      <h1>程式實驗室</h1>
+      <p>這一頁的程式碼是活的。<b>黃色</b>的地方都能改，改了馬上重算。</p>
+    </header>
 
-    <!-- 學習地圖：建議路徑 -->
-    <div class="mb-14 rounded-2xl border border-base-700 bg-base-800/50 p-6 sm:p-8">
-      <h2 class="text-lg font-semibold text-base-100">不知道從哪開始？跟著這條路走</h2>
-      <p class="mt-2 text-sm leading-relaxed text-base-400">
-        照「基礎 → 核心 → 應用」三站循序漸進。零基礎就從<span class="text-accent-cyan">第一站</span>開始；卡片上的「建議先學」會告訴你進階軌道的前置課程。
-      </p>
-      <div class="mt-5 flex flex-wrap items-center gap-2 text-sm">
-        {
-          learningStages.map((stage, i) => (
-            <Fragment>
-              {i > 0 && <span class="text-base-600">→</span>}
-              <a
-                href={`#${stage.id}`}
-                class={`rounded-full border border-base-700 bg-base-900/40 px-3 py-1 text-base-200 transition hover:text-base-50 ${(stageStyles[stage.id] ?? fallbackStyle).pillHover}`}
-              >
-                {stage.title}
-              </a>
-            </Fragment>
-          ))
-        }
-      </div>
-    </div>
+    <LiveCell id="home" def={home} big replay />
+    <p class="more"><a href="/lab/ml/boosting/01-ensembles/">把投票的人換成樹，就是隨機森林</a></p>
 
-    <!-- 各學習階段 -->
-    {
-      learningStages.map((stage) => {
-        const s = stageStyles[stage.id] ?? fallbackStyle;
-        return (
-          <section id={stage.id} class="mb-16 scroll-mt-24">
-            <div class={`border-l-2 pl-4 ${s.border}`}>
-              <span class={`font-mono text-sm ${s.step}`}>{stage.step}</span>
-              <h2 class="text-2xl font-bold text-base-50">{stage.title}</h2>
-              <p class="mt-1 text-sm text-base-400">{stage.subtitle}</p>
-            </div>
-            <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {stage.trackIds.map((id) => {
-                const track = getTrack(id);
-                return track ? <TrackCard track={track} /> : null;
-              })}
-            </div>
-          </section>
-        );
-      })
-    }
+    {stages.map((stage, i) => (
+      <section class="stage" id={stage.id}>
+        <div class="cell-in">
+          <div class="prompt" aria-hidden="true">In [{i + 2}]:</div>
+          <div class="call">
+            <h2><span aria-hidden="true"><span class="t-fn">run_all</span>(<span class="t-str">"</span></span><span class="t-str">{stage.title}</span><span aria-hidden="true"><span class="t-str">"</span>)</span></h2>
+            <p>{stage.subtitle}</p>
+          </div>
+        </div>
+        {stage.rows.map((row) => (
+          <div class:list={['row', { solo: row.length === 1 }]}>
+            {row.map(({ id, module, track, pre, lessons, thumb }) => (
+              <article style={`--r:${thumb.ratio}`}>
+                <a class="pic" href={`/lab/${id}/`} tabindex="-1" aria-hidden="true"><Scene {id} alt={thumb.alt} /></a>
+                <div class="cap">
+                  <h3><a href={`/lab/${id}/`}>{module.title}</a></h3>
+                  <p data-line>{module.description}</p>
+                  <Runs {lessons} />
+                  {pre && track.prereq !== id && <p class="pre">建議先看 <a href={`/lab/${track.prereq}/`}>{pre.title}</a></p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        ))}
+      </section>
+    ))}
 
-    <!-- 收尾 -->
-    <div class="rounded-2xl border border-base-700 bg-base-800/50 p-6 text-center sm:p-8">
-      <p class="text-sm leading-relaxed text-base-400">
-        每堂課的 notebook 都存在 <a href="https://github.com/wemee/wemee.github.io/tree/main/notebooks" class="text-accent-yellow underline-offset-2 hover:underline">GitHub repo</a> 裡，點課程頁的「Open in Colab」即可在免費的雲端 GPU 上一鍵執行。看得到原始碼、改得動、跑得起來——這才叫動手學。
-      </p>
-    </div>
+    <p class="end">{count} 本 notebook 都放在 <a href="https://github.com/wemee/wemee.github.io/tree/main/notebooks" target="_blank" rel="noopener">GitHub</a>，每堂課都有一顆按鈕，在 Colab 打開就能跑。</p>
   </div>
-</BaseLayout>
+</LabLayout>
+
+<style>
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 32px; padding: 34px 0 30px var(--prompt); }
+  h1 { font-size: clamp(40px, 5.4vw, 68px); font-weight: 900; line-height: 1.15; letter-spacing: 0.02em; color: var(--white); }
+  .top p { font-size: 18px; }
+  .top b { color: var(--touch); font-weight: 700; border-bottom: 2px dashed; }
+  .more { margin: 4px 0 0 var(--prompt); }
+  .more a, .end a { color: var(--blue); text-underline-offset: 5px; }
+  .more a { display: inline-block; padding: 10px 0; }
+  .more a:hover, .end a:hover { background: var(--touch); color: var(--well); text-decoration: none; }
+
+  .stage { margin-top: 92px; scroll-margin-top: 24px; }
+  .stage .prompt { font-size: 14px; line-height: 44px; }
+  .call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 24px; }
+  h2 { font: 700 clamp(22px, 2.5vw, 30px)/44px var(--mono); color: var(--dim); }
+  .call p { color: var(--dim); }
+
+  /* 每張圖的寬照長寬比分，一排就剛好一樣高 */
+  .row { display: flex; gap: 28px; margin-top: 28px; }
+  .row + .row { margin-top: 44px; }
+  article { flex: var(--r) 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .pic { display: block; }
+  .pic :global(.scene) { aspect-ratio: var(--r); }
+  .pic:hover { outline: 4px solid var(--touch); outline-offset: 0; }
+  .cap { padding-top: 14px; }
+  h3 { font-size: 21px; font-weight: 700; color: var(--white); }
+  h3 a { display: block; margin: -8px 0; padding: 8px 0; text-decoration: none; }
+  h3 a:hover { color: var(--touch); }
+  [data-line] { min-height: 3.4em; margin: 6px 0 8px; font-size: 15px; line-height: 1.7; color: #c3c8bd; text-wrap: pretty; }
+  .cap :global(.runs) { margin: 0 -4px; border-block: 1px solid var(--line); }
+  .pre { margin-top: 2px; font-size: 13px; color: var(--dim); }
+  .pre a { display: inline-block; padding: 12px 0; text-underline-offset: 3px; }
+  .pre a:hover { color: var(--touch); }
+  .solo .cap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 0 40px; align-items: start; }
+  .solo .cap > * { grid-column: 1; }
+  .solo .cap :global(.runs) { grid-column: 2; grid-row: 1 / span 2; }
+  .solo [data-line] { min-height: 0; }
+  .end { margin: 96px 0 0; max-width: 40em; color: var(--dim); }
+
+  @media (max-width: 860px) {
+    .row { flex-direction: column; gap: 44px; }
+    article { flex: none; }
+    .pic :global(.scene) { aspect-ratio: min(var(--r), 1.6); }
+    .pic { margin-inline: calc(var(--pad) * -1); }
+    .solo .cap { display: block; }
+    [data-line] { min-height: 0; }
+    .stage { margin-top: 72px; }
+  }
+  @media (max-width: 719px) {
+    h2 { font-size: 19px; }
+    .top { padding: 22px 0 18px; }
+    .top p { font-size: 16px; }
+  }
+</style>
