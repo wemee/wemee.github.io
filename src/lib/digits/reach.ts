@@ -1,3 +1,5 @@
+import { clamp } from '@/lib/kit';
+
 /** 橡皮手臂怎麼走：從數字身上伸到要補的那一筆，遇到不能蓋住的字就繞開。純幾何 */
 export interface Area {
   x: number;
@@ -23,6 +25,8 @@ export interface Detour {
   sideways?: boolean;
 }
 
+/** 手臂離螢幕邊緣至少這麼多 px */
+export const EDGE = 3;
 /** 手腕離指尖多遠，單位是手的大小 */
 export const WRIST = 1.8;
 
@@ -45,8 +49,11 @@ export function reach(ax: number, ay: number, bx: number, by: number, size: numb
   return { curve, tilt };
 }
 
-/** 從 (ax, ay) 伸到 targets 的每一個點，手和手臂都不蓋到 keepOut。直直指下去不行，就歪著手從旁邊來 */
-export function plan(ax: number, ay: number, targets: [number, number][], size: number, keepOut: Area[]): Detour {
+/**
+ * 從 (ax, ay) 伸到 targets 的每一個點，手和手臂都不蓋到 keepOut，也不跑出畫面（寬 0 到 width）。
+ * 直直指下去不行，就歪著手從旁邊來
+ */
+export function plan(ax: number, ay: number, targets: [number, number][], size: number, keepOut: Area[], width: number): Detour {
   const margin = size * 0.36;
   const covers = (area: Area, detour: Detour, extra: number) =>
     targets.some(([bx, by]) => {
@@ -55,6 +62,7 @@ export function plan(ax: number, ay: number, targets: [number, number][], size: 
       const hand = [0, 0.25, 0.5, 0.75].flatMap((t) => [bx + (x - bx) * t, by + (y - by) * t]);
       return touches(curve, area, margin + extra) || inside(hand, area, size * 0.45);
     });
+  const leaves = (detour: Detour) => targets.some(([bx, by]) => strays(reach(ax, ay, bx, by, size, detour).curve, width, margin + EDGE));
   let best: Detour = { tilt: 0, turns: [] };
   let fewest = Infinity;
   const tilts = [0, 0.6, -0.6, 1, -1, 1.4, -1.4, 1.8, -1.8];
@@ -68,10 +76,10 @@ export function plan(ax: number, ay: number, targets: [number, number][], size: 
       const cost = (x: number) => Math.abs(x - ax) + Math.abs(x - targets[0][0]);
       let fits = false;
       for (let more = 4; more < 60 && !fits; more += 3)
-        fits = [area.x - margin - more, area.x + area.w + margin + more].sort((a, b) => cost(a) - cost(b)).some((x) => ((turn.x = x), !covers(area, bent, 3)));
+        fits = [area.x - margin - more, area.x + area.w + margin + more].sort((a, b) => cost(a) - cost(b)).some((x) => ((turn.x = x), !covers(area, bent, 3) && !leaves(bent)));
       if (fits) detour.turns = bent.turns;
     }
-    const left = keepOut.filter((area) => covers(area, detour, 0)).length;
+    const left = keepOut.filter((area) => covers(area, detour, 0)).length + (leaves(detour) ? 1 : 0);
     if (left < fewest) [best, fewest] = [detour, left];
     if (!left) break;
   }
@@ -91,6 +99,37 @@ export function reachOver(ax: number, ay: number, bx: number, by: number, size: 
     ax, level, ax, level, ax - corner, level,
     ax - corner, level, gate, level, gate, level,
     gate - bend, level, ex + right * far, ey - down * far, ex, ey,
+  ];
+  return { curve, tilt };
+}
+
+/**
+ * 數字站在寫字那格外面的時候：手臂先貼著黑板上緣（高度 level）滑過去，到了那格的邊 edge 才彎下來，
+ * 兩旁的標題才不會被它橫過去。ends 是指頭來回比的那幾個點，歪多少一次決定好，手才不會邊比邊轉。
+ */
+export function reachAlong(ax: number, ay: number, bx: number, by: number, size: number, level: number, edge: number, ends: [number, number][] = [[bx, by]]): Reach {
+  const way = edge < ax ? -1 : 1;
+  const hand = size * WRIST;
+  // 太貼近上緣就把手放平，從旁邊指；但太貼近這一邊的話，放平會伸到隔壁板子的字上
+  const room = Math.min(...ends.map(([, y]) => y)) - level;
+  const near = Math.min(...ends.map(([x]) => way * (x - edge)));
+  const flat = Math.acos(clamp(room / hand - 0.3, 0, 1));
+  const lean = Math.min(flat, Math.asin(clamp(near / hand, 0, 1)));
+  const tilt = -way * lean;
+  const down = Math.cos(lean);
+  const ex = bx + Math.sin(tilt) * hand;
+  const ey = by - down * hand;
+  // 要補的地方緊貼著邊，就提早一點點開始彎。再早就碰到隔壁的字了
+  const gate = edge - way * clamp(size * 1.6 - way * (ex - edge), 0, size * 0.5);
+  const across = Math.abs(ex - gate);
+  const corner = way * Math.min(Math.abs(gate - ax), size * 1.9);
+  // 再高就會先拱起來，再折下去
+  const far = Math.min(Math.hypot(across, ey - level) * 0.42, Math.max(0, ey - level) / Math.max(down, 0.01));
+  const curve = [
+    ax, ay,
+    ax, ay + (level - ay) * 0.75, ax + corner * 0.3, level, ax + corner, level,
+    ax + corner, level, gate, level, gate, level,
+    gate + way * across * 0.62, level, ex + Math.sin(tilt) * far, ey - down * far, ex, ey,
   ];
   return { curve, tilt };
 }
@@ -125,6 +164,8 @@ export function trim(curve: Curve, part = 1, steps = 22): number[] {
   return points;
 }
 
+/** 有沒有哪一段離左右邊緣不到 margin */
+export const strays = (curve: Curve, width: number, margin: number) => trim(curve).some((v, i) => i % 2 === 0 && (v < margin || v > width - margin));
 export const touches = (curve: Curve, area: Area, margin: number) => inside(trim(curve), area, margin);
 function inside(points: number[], { x, y, w, h }: Area, margin: number): boolean {
   for (let i = 0; i < points.length; i += 2)

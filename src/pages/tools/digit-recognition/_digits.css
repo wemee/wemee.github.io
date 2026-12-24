@@ -120,8 +120,9 @@
 .sight { grid-area: sight; display: flex; flex-direction: column; align-items: center; padding: calc(var(--s) * .042) 24px 0; }
 .sight h2, .why { width: calc(var(--s) * .7); }
 .sight h2 small { margin-left: 4px; font-size: .88em; color: var(--chalk-dim); }
-.sight canvas { width: calc(var(--s) * .7); height: calc(var(--s) * .7); margin-top: 6px; }
-.why { margin-top: calc(var(--s) * .02); font-size: max(14px, calc(var(--s) * .043)); line-height: 1.4; color: var(--chalk-dim); text-wrap: pretty; }
+/* 板子小的時候縮一點，下面那兩行才不會貼到粉筆溝 */
+.sight canvas { --side: min(var(--s) * .7, var(--s) - 90px); width: var(--side); height: var(--side); margin-top: 6px; }
+.why { margin-top: calc(var(--s) * .02); font-size: max(14px, calc(var(--s) * .043)); line-height: 1.4; color: var(--chalk-dim); text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 粉筆溝上的東西 */
 .ledge { position: absolute !important; left: var(--frame); right: var(--frame); bottom: 0; height: var(--ledge); display: flex; align-items: center; justify-content: center; gap: 6px; font-family: var(--shell-sans); }
@@ -146,7 +147,10 @@
   paint-order: stroke; -webkit-text-stroke: 9px #fff; will-change: transform;
 }
 .say { font-size: clamp(30px, calc(var(--s) * .105), 60px); }
-.say small { display: block; font-size: .5em; font-variant-numeric: tabular-nums; }
+.say small { display: block; width: fit-content; font-size: .5em; font-variant-numeric: tabular-nums; }
+/* 站在頭的左邊，靠右對齊 */
+.say.left { text-align: right; }
+.say.left small { margin-left: auto; }
 .say.mad { color: var(--brand-red); }
 .beg { font-size: 19px; }
 
@@ -161,7 +165,7 @@
 
 /* 小一點的電腦和橫放的平板：題目排成一行，錯題本才不會被擠到 */
 @media (max-width: 1130px), (max-height: 730px) {
-  .ask { font-size: min(27px, calc((var(--side) - var(--pad) * 2) / 10.6)); line-height: 1.5; }
+  .ask { font-size: min(27px, calc((var(--side) - var(--pad) * 2) / 11.4)); line-height: 1.5; white-space: nowrap; }
   .ask span { display: inline; }
 }
 
@@ -206,18 +210,21 @@
   .sight h2 { align-self: end; }
   .sight h2 small { display: block; margin: 0; }
   .sight canvas { grid-row: 1 / 3; grid-column: 1; width: 140px; height: 140px; margin: 0; }
-  .why { align-self: start; margin-top: 4px; font-size: 16px; }
+  .why { align-self: start; margin-top: 4px; font-size: 16px; text-wrap: pretty; word-break: normal; }
   .book { padding: 16px var(--pad) 14px; }
   .book li button { height: auto; aspect-ratio: 1; }
   .say { font-size: 25px; }
   .beg { font-size: 15px; }
   .say, .beg { -webkit-text-stroke-width: 6px; }
 }
-@media (max-width: 379px) {
+/* 小手機；橫放時按鈕那一欄只有半個螢幕，也算小 */
+@media (max-width: 379px), (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
   .note { font-size: 16px; }
   .dr .picks button { padding: 3px 9px 5px; }
 }
-@media (max-width: 349px) {
+@media (max-width: 349px), (orientation: landscape) and (max-height: 540px) and (max-width: 620px) {
+  .ask { font-size: 6vw; }
+  .note { font-size: 15px; }
   .picks { gap: 6px; }
   .dr .picks button { padding: 3px 6px 5px; font-size: 16px; }
 }
@@ -238,7 +245,7 @@
   .wood { inset: 0; width: 100%; height: 100%; }
   .perch { grid-area: perch; padding: 0 0 10px; }
   .slate { align-self: start; height: var(--s); }
-  .ask { font-size: 23px; line-height: 40px; }
+  .ask { font-size: min(23px, calc((var(--w) - 96px) / 11.2)); line-height: 40px; }
   .sight { padding: 6px 8px 8px; }
   .book { padding: 4px 8px 8px; }
   .book li button { height: 52px; aspect-ratio: auto; }

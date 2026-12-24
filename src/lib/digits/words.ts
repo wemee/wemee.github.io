@@ -27,10 +27,10 @@ export function why(crop: Crop | null, strokes: Stroke[], odds: ArrayLike<number
   if (crop.ink.w <= STROKE_WIDTH + 2 && crop.ink.h <= STROKE_WIDTH + 2) return '一個點，放大就變成一團。';
   if (strays(strokes, crop)) return '旁邊那一點也算進去，為了塞下它，整個字縮小了。';
   if (crop.ink.w > crop.ink.h * 1.5) return '寫太寬，為了塞進去，整個字縮小了。';
-  if (thick >= 2.6) return `寫得小，它會先放大，線變成 ${cells(thick)} 格粗，洞都糊掉了。`;
-  if (thick <= 1.25) return `寫得大，縮下去線只剩 ${cells(thick)} 格，快看不見了。`;
-  if (odds[rank(odds)[0]] < 0.5) return '沒有一個過半。它不能說「不知道」，只好挑一個。';
-  return `線有 ${cells(thick)} 格粗。筆順、你是誰，它都不知道。`;
+  if (thick >= 2.6) return `寫得小，它會先放大，線粗到 ${cells(thick)} 格，洞都糊了。`;
+  if (thick <= 1.25) return `寫得大，縮完只剩 ${cells(thick)} 格，快看不見了。`;
+  if (odds[rank(odds)[0]] < 0.5) return '沒有一個過半，只好挑一個。它不能說「不知道」。';
+  return `線有 ${cells(thick)} 格粗。筆順和你是誰，它都不知道。`;
 }
 
 /** 有沒有一筆離大家很遠、又很小（故意點在角落那種） */
@@ -86,28 +86,28 @@ export const knew = (n: number) => `它認得這個 ${n}。`;
 /** 不是照題目寫的人也很多，所以用問的 */
 export const fell = (said: number) => `它說 ${said}。你寫的是？`;
 /** 剛剛還認得，補了一筆就不認得了 */
-export const turned = (said: number) => `它改口說 ${said} 了！`;
+export const turned = (said: number) => `它改口了，說 ${said}！`;
 export const agree = (n: number) => `對，是 ${n}`;
 /** brief：旁邊有按鈕，位置很小 */
 export const bribe = (n: number, sure: number, flips: boolean, brief = false) => {
-  if (brief) return flips ? `補一筆，它改說 ${n}。` : '先補這一筆。';
-  return flips ? `照著補，它會改口說 ${n}，${percent(sure)}。` : `照著補，${n} 會多一點把握，到 ${percent(sure)}。`;
+  if (brief) return flips ? `補一筆，它改說 ${n}。` : '先補這筆。';
+  return flips ? `照著補，它會改口說 ${n}，${percent(sure)}。` : `照著補，${n} 會漲到 ${percent(sure)}。`;
 };
 export const hopeless = (n: number, brief = false) => (brief ? `${n} 沒希望。` : `${n} 自己也覺得沒希望。`);
-export const copied = (n: number) => `照片抄過來了。不是 ${n}？到錯題本點對的那格。`;
+export const copied = (n: number) => `照片抄過來了。\n不是 ${n}？到錯題本點對的那格。`;
 export const caught = (said: number, sure: number) => `收進錯題本：它說 ${said}，${percent(sure)}。`;
-export const better = (before: number, now: number) => `上次 ${percent(before)}，這次 ${percent(now)}，錯得更肯定了。`;
+export const better = (before: number, now: number, brief = false) => `上次 ${percent(before)}，這次 ${percent(now)}${brief ? '！' : '，更離譜。'}`;
 /** 存圖上面喊錯的那個，底下補一句 */
 export const truth = (sure: number, n: number) => `${percent(sure)}。其實是 ${n}。`;
 export const kept = (said: number, sure: number) => `這格它說 ${said}，${percent(sure)}。`;
 export const worst = (n: number, said: number, sure: number, brief = false) =>
-  brief ? `最離譜：${n} 說成 ${said}，${percent(sure)}。` : `最離譜的是 ${n}，它 ${percent(sure)} 肯定說 ${said}。`;
+  brief ? `最離譜：${n} 說成 ${said}，${percent(sure)}。` : `最離譜的是 ${n}，它 ${percent(sure)} 說 ${said}。`;
 export const same = (before: number) => `上次它有 ${percent(before)}，那次比較丟臉，留著。`;
 
-const samples = [ask(0, false), ask(0, true), knew(0), fell(0), turned(0), agree(0), kept(0, 1), worst(0, 0, 1), worst(0, 0, 1, true), caught(0, 1), copied(0), better(0, 1), same(0),
+const samples = [ask(0, false), ask(0, true), knew(0), fell(0), turned(0), agree(0), kept(0, 1), worst(0, 0, 1), worst(0, 0, 1, true), caught(0, 1), copied(0), better(0, 1), better(0, 1, true), same(0),
   ...[true, false].flatMap((brief) => [bribe(0, 0.5, true, brief), bribe(0, 0.5, false, brief), hopeless(0, brief)])].flat();
 /** 數字嘴裡喊的，用粗黑體 */
 export const SHOUT_TEXT = [...new Set(`0123456789%！。，？……一定是吧還好啦其實${LINES.mine}${LINES.here}${LINES.start}${LINES.surrender}`)].join('');
 /** why() 會說的每一句 */
-const reasons = '你寫的字會先縮成這麼小，它才看得到。一個點，放大就變成一團。旁邊那一點也算進去，為了塞下它，整個字縮小了。寫太寬，為了塞進去，整個字縮小了。寫得小，它會先放大，線變成格粗，洞都糊掉了。寫得大，縮下去線只剩格，快看不見了。沒有一個過半。它不能說「不知道」，只好挑一個。線有格粗。筆順、你是誰，它都不知道。我寫它說';
-export const CHALK_TEXT = [...new Set([...Object.values(LINES).flat(), ...samples, reasons, '0123456789.%×，。！？'].join(''))].join('');
+const reasons = '你寫的字會先縮成這麼小，它才看得到。一個點，放大就變成一團。旁邊那一點也算進去，為了塞下它，整個字縮小了。寫太寬，為了塞進去，整個字縮小了。寫得小，它會先放大，線粗到格，洞都糊了。寫得大，縮完只剩格，快看不見了。沒有一個過半，只好挑一個。它不能說「不知道」。線有格粗。筆順和你是誰，它都不知道。我寫它說';
+export const CHALK_TEXT = [...new Set([...Object.values(LINES).flat(), ...samples, reasons, '0123456789.%×，。！？\u00a0'].join('').replaceAll('\n', ''))].join('');

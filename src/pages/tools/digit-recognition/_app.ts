@@ -7,7 +7,7 @@ import { BOARD, ink, look, STROKE_WIDTH, wipe, type Sight, type Stroke } from '@
 import { loadNet, type Net } from '@/lib/digits/net';
 import { polylines, resample } from '@/lib/digits/path';
 import { copyOut, lift, type Lifted } from '@/lib/digits/photo';
-import { plan, reach, reachOver, type Detour, type Reach } from '@/lib/digits/reach';
+import { plan, reach, reachAlong, reachOver, type Detour, type Reach } from '@/lib/digits/reach';
 import * as say from '@/lib/digits/words';
 import { drawArm, drawBoard, drawEraser, drawGhost, drawStick, type Rect } from './_board';
 import { createChalk, createGrain, drawSight, drawTiny, type Chalk } from './_chalk';
@@ -81,7 +81,7 @@ let ratio = 1;
 let frameTop = 18;
 /** 擺法：wide、tall、flat，由 _digits.css 決定 */
 let shape = 'wide';
-/** 手臂不能蓋住的：題目裡的數字、進度、問你的那兩顆按鈕 */
+/** 手機上手臂不能蓋住的：題目裡的數字、進度、問你的那兩顆按鈕 */
 let keepOut: Rect[] = [];
 let plain = 'sans-serif';
 const actors = fitCanvas($<HTMLCanvasElement>('.actors'), { onResize: () => { layout(); loop.step(0); } });
@@ -248,7 +248,10 @@ const countEl = $<HTMLButtonElement>('.count');
 const tallyEl = $('.tally');
 const prizeEl = $('.prize');
 const askSpans = root.querySelectorAll<HTMLElement>('.ask span');
-function note(text: string, hot = false) {
+/** 數字和前後的字黏在一起，放不下的時候才會斷在標點後面，不會拆成「不是／5？」 */
+const glue = (text: string) => text.replaceAll(' ', '\u00a0');
+function note(line: string, hot = false) {
+  const text = glue(line);
   if (noteEl.textContent !== text) noteEl.textContent = text;
   noteEl.classList.toggle('hot', hot);
 }
@@ -273,6 +276,9 @@ const enough = () => !!sight && Math.max(sight.crop.ink.w, sight.crop.ink.h) > 6
 /** 它喊的不是這一題，要問你到底寫了什麼 */
 const asking = () => !demo && !posed && !shock && !pen && !!odds && enough() && lead !== target;
 
+/** 旁邊有兩顆按鈕的時候位置很小，話要說短一點 */
+const brief = () => shape !== 'wide' && asking();
+
 /** 停筆之後：它認對還是認錯 */
 function judge() {
   choices();
@@ -281,11 +287,11 @@ function judge() {
   if (!net) note(absent, absent === say.LINES.broken);
   else if (!sight) note(picked >= 0 && book[picked] ? say.kept(book[picked]!.said, book[picked]!.sure) : count(book) === 10 ? say.LINES.all : say.LINES.empty);
   else if (!enough()) note(say.LINES.small);
+  // 手還指著：題目換了也繼續講照著補會怎樣
+  else if (beg) note(say.bribe(beg.to, beg.sure, beg.flips, brief()), true);
   else if (asking()) note(known ? say.turned(lead) : say.fell(lead), true);
-  else if (lead === target) {
-    known = true;
-    note(say.knew(target), true);
-  }
+  else if (lead === target) note(say.knew(target), true);
+  if (lead === target && enough()) known = true;
 }
 
 /** 黃色那顆永遠是「這明明是 4」；旁邊那顆看情況：不是照題目寫的、收錯了、想拿掉一格 */
@@ -470,7 +476,7 @@ function claim() {
   crew[said].shame = shock.left;
   crew[target].height.target = 0.9;
   crew[said].height.target = -0.35;
-  note(!result.before ? say.caught(said, sure) : result.kept ? say.better(result.before.sure, sure) : say.same(result.before.sure), true);
+  note(!result.before ? say.caught(said, sure) : result.kept ? say.better(result.before.sure, sure, shape !== 'wide') : say.same(result.before.sure), true);
   // 蓋章、下面那個數字跳起來罵、另一個縮下去
   sound.thud({ freq: 90, gain: 0.5 });
   sound.chord(['G4', 'B4', 'D5', 'G5'], { strum: 0.07, gain: 0.16, delay: 0.08 });
@@ -601,16 +607,15 @@ function hushBeg() {
 }
 function answer(hint: Hint | null, to: number | null) {
   thinking = null;
-  const brief = shape !== 'wide' && asking();
   if (!hint) {
-    if (to !== null) note(say.hopeless(to, brief), true);
+    if (to !== null) note(say.hopeless(to, brief()), true);
     return;
   }
   beg = { ...hint, at: time };
   voice(hint.to, 0.7);
   crew[hint.to].height.kick(3);
   measure();
-  if (!demo) note(say.bribe(hint.to, hint.sure, hint.flips, brief), true);
+  if (!demo) note(say.bribe(hint.to, hint.sure, hint.flips, brief()), true);
 }
 
 /* ---- 每次重算 ---- */
@@ -639,7 +644,7 @@ let talker = -1;
 
 /** 把新的機率交給十個數字 */
 function hear() {
-  $('.why').textContent = say.why(sight?.crop ?? null, strokes, odds);
+  $('.why').textContent = glue(say.why(sight?.crop ?? null, strokes, odds));
   if (shock || finale) return;
   const top = odds ? say.rank(odds)[0] : -1;
   for (const m of crew) {
@@ -906,6 +911,7 @@ function paintActors() {
     drawEraser(ctx, p.x, p.y, slate.w * 0.34, Math.sin(rubbing.t * 14) * 0.12);
   } else if (tip.shown) drawStick(ctx, nib.x, nib.y, slate.w * 0.21, tip.down || !!pen);
 
+  begEl.textContent = beg && !pen ? (beg.flips ? say.LINES.here : say.LINES.start) : '';
   placeSay();
   placeBeg();
 }
@@ -916,8 +922,14 @@ function route(m: (typeof crew)[number], x: number, y: number, ends: [number, nu
   const cx = centerOf(stand, m.digit);
   if (shape === 'flat') return reachOver(cx, stand.floor - stand.squat * 0.5, x, y, size, overhead(), stand.left - frameTop * 0.5, tilt);
   const ax = cx + (m.digit < 5 ? 1 : -1) * stand.slot * 0.1;
-  const detour = (detours[m.digit] ??= plan(ax, stand.floor - stand.squat * 0.42, ends, size, keepOut));
-  return reach(ax, stand.floor - heightOf(stand, m) * 0.42, x, y, size, detour);
+  const ay = stand.floor - heightOf(stand, m) * 0.42;
+  if (shape === 'wide') {
+    // 兩旁的板子上都是字：站在那邊的沿著黑板上緣滑過來，不從上面橫過去
+    const edge = ax < slate.x ? slate.x : ax > slate.x + slate.w ? slate.x + slate.w : null;
+    return edge === null ? reach(ax, ay, x, y, size) : reachAlong(ax, ay, x, y, size, slate.y + size * 0.25, edge, ends);
+  }
+  const detour = (detours[m.digit] ??= plan(ax, stand.floor - stand.squat * 0.42, ends, size, keepOut, root.clientWidth));
+  return reach(ax, ay, x, y, size, detour);
 }
 /** 橫放時手臂從大家頭頂上這個高度過去 */
 const overhead = () => stand.floor - stand.squat * 1.28;
@@ -965,11 +977,12 @@ const putAt = (el: HTMLElement, x: number, y: number) => {
   el.style.opacity = '1';
   el.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(2, y).toFixed(1)}px)`;
 };
-/** 大喊的那句現在在哪裡，「補這裡」要讓開 */
-let sayBox: Rect | null = null;
+/** 大喊的那句和下面小小的把握現在在哪裡，「補這裡」要讓開 */
+let sayBoxes: Rect[] = [];
 /** 話放在頭的旁邊，底下有別人站得比較高就往上讓 */
 function placeSay() {
-  sayBox = null;
+  sayBoxes = [];
+  sayMore.style.visibility = '';
   if (talker < 0 || !sayEl.textContent) return void (sayEl.style.opacity = '0');
   const m = crew[talker];
   const w = sayEl.offsetWidth;
@@ -987,32 +1000,49 @@ function placeSay() {
   if (spots.length) {
     x = spots.reduce((a, b) => (clear(b) > clear(a) + 14 ? b : a));
     y = clear(x);
-    sayEl.style.textAlign = x < cx ? 'right' : 'left';
+    sayEl.classList.toggle('left', x < cx);
   }
-  sayBox = { x, y: Math.max(2, y), w, h };
+  const low = sayMore.offsetHeight;
+  // 矮的手機上，大家頭頂到這句話中間要留一行給「補這裡」
+  if (beg && !pen) {
+    const under = shape === 'flat' ? overhead() - handSize() * 0.4 : stand.floor - settled(crew[beg.to]);
+    y = Math.min(y, under - begEl.offsetHeight - 3 - (h - low));
+  }
+  y = Math.max(2, y);
+  const short = sayMore.offsetWidth;
+  sayBoxes = [
+    { x, y, w, h: h - low },
+    { x: sayEl.classList.contains('left') ? x + w - short : x, y: y + h - low, w: short, h: low },
+  ];
   putAt(sayEl, x, y);
 }
 
+/** 那個數字站定之後多高。不用現在的高度，字才不會跟著彈簧抖 */
+const settled = (m: (typeof crew)[number]) => Math.max(stand.squat * 0.4, stand.squat + (stand.tall - stand.squat) * m.height.target) + 5;
+
 /** 「補這裡！」放在頭頂，旁邊有人站得高或正在大喊就挪開 */
 function placeBeg() {
-  begEl.textContent = beg && !pen ? (beg.flips ? say.LINES.here : say.LINES.start) : '';
   if (!beg || !begEl.textContent) return void (begEl.style.opacity = '0');
   const w = begEl.offsetWidth;
   const h = begEl.offsetHeight;
-  // 用大家要站到的高度來算，不是現在的，字才不會跟著彈簧抖
-  const still = (o: (typeof crew)[number]) => Math.max(stand.squat * 0.4, stand.squat + (stand.tall - stand.squat) * o.height.target) + 5;
   const half = stand.slot * 0.31 * stand.fat + 3;
-  const blocks: Rect[] = crew.filter((o) => o.digit !== beg!.to).map((o) => ({ x: centerOf(stand, o.digit) - half, y: stand.floor - still(o), w: half * 2, h: still(o) }));
-  if (sayBox) blocks.push(sayBox);
+  const blocks: Rect[] = crew.filter((o) => o.digit !== beg!.to).map((o) => ({ x: centerOf(stand, o.digit) - half, y: stand.floor - settled(o), w: half * 2, h: settled(o) }));
   const cx = centerOf(stand, beg.to);
   if (shape === 'flat') blocks.push({ x: stand.left, y: overhead() - handSize() * 0.4, w: cx - stand.left + handSize() * 0.6, h: handSize() * 0.8 });
-  const free = (x: number, y: number) => blocks.every((b) => x + w < b.x || x > b.x + b.w || y + h < b.y || y > b.y + b.h);
-  const top = stand.floor - still(crew[beg.to]) - h - 1;
-  for (let up = 0; top - up > 2; up += 5)
-    for (let shift = 0; shift <= w / 2 + stand.slot * 0.3; shift += 4)
-      for (const x of [cx - w / 2 + shift, cx - w / 2 - shift])
-        if (x > 4 && x + w < root.clientWidth - 4 && free(x, top - up)) return putAt(begEl, x, top - up);
-  putAt(begEl, clamp(cx - w / 2, 4, root.clientWidth - w - 4), top);
+  const top = stand.floor - settled(crew[beg.to]) - h - 1;
+  const find = (avoid: Rect[]) => {
+    const free = (x: number, y: number) => avoid.every((b) => x + w < b.x || x > b.x + b.w || y + h < b.y || y > b.y + b.h);
+    for (let up = 0; top - up > 2; up += 3)
+      for (let shift = 0; shift <= w / 2 + stand.slot * 0.3; shift += 4)
+        for (const x of [cx - w / 2 + shift, cx - w / 2 - shift]) if (x > 4 && x + w < root.clientWidth - 4 && free(x, top - up)) return [x, top - up] as const;
+  };
+  let spot = find([...blocks, ...sayBoxes]);
+  if (!spot && sayBoxes.length) {
+    // 真的擠不下，把握那個小字先收起來
+    sayMore.style.visibility = 'hidden';
+    spot = find([...blocks, sayBoxes[0]]);
+  }
+  putAt(begEl, ...(spot ?? ([clamp(cx - w / 2, 4, root.clientWidth - w - 4), top] as const)));
 }
 
 /* ---- 手 ---- */
@@ -1208,7 +1238,7 @@ loadNet().then(
 
 debug({
   loop, crew, claim, suggest: ponder,
-  get state() { return { lead, odds: odds && [...odds], target, book, demo: !!demo, beg, note: noteEl.textContent, finale, keepOut, detours, sight: sight && [...sight.pixels], strokes }; },
+  get state() { return { lead, odds: odds && [...odds], target, book, demo: !!demo, beg, note: noteEl.textContent, finale, keepOut, detours, stand, slate, sight: sight && [...sight.pixels], strokes }; },
   /** 直接寫：[[x, y, x, y, …], …]，黑板座標 0–280 */
   draw(list: Stroke[]) { takeOver(); clearAll(false); strokes = list; rewrite(); rethink(); },
 });

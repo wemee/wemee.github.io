@@ -8,7 +8,7 @@ import { suggest } from './hint';
 import { BOARD, frame, ink, look, thickness, wipe, type Stroke } from './ink';
 import { createNet, PIXELS } from './net';
 import { lift } from './photo';
-import { plan, reach, reachOver, touches, trim, WRIST } from './reach';
+import { EDGE, plan, reach, reachAlong, reachOver, strays, touches, trim, WRIST } from './reach';
 import * as words from './words';
 
 const manifest = JSON.parse(readFileSync('public/models/mnist/model.json', 'utf8'));
@@ -122,7 +122,7 @@ describe('手臂', () => {
   /** 手機上題目那個數字和右邊的 1/10 */
   const number = { x: 90, y: 180, w: 16, h: 28 };
   const tally = { x: 326, y: 178, w: 46, h: 34 };
-  test('十個數字伸到黑板哪裡，都不蓋住題目的數字；指頭來回比也不會換邊', () => {
+  test('十個數字伸到黑板哪裡，都不蓋住題目的數字、不跑出螢幕；指頭來回比也不會換邊', () => {
     let straight = 0;
     const tight = [0, 0]; // 要補的地方緊貼在題目底下：幾種、蓋到幾種
     for (let n = 0; n < 10; n++)
@@ -130,7 +130,8 @@ describe('手臂', () => {
         for (const by of [232, 252, 280, 330, 400, 480, 560]) {
           const ax = 11 + 36.8 * (n + 0.5);
           const ends: [number, number][] = [[bx, by], [bx + 15, by], [bx + 30, by]];
-          const detour = plan(ax, 150, ends, size, [number, tally]);
+          const detour = plan(ax, 150, ends, size, [number, tally], 390);
+          for (const [x, y] of ends) expect(strays(reach(ax, 150, x, y, size, detour).curve, 390, size * 0.36 + EDGE), `${n} 伸到 ${x},${y} 出界`).toBe(false);
           const covers = (area: typeof number) => ends.some(([x, y]) => touches(reach(ax, 150, x, y, size, detour).curve, area, size * 0.36));
           if (touches(reach(ax, 150, bx, by, size).curve, number, size * 0.36)) straight++;
           if (by >= 280) {
@@ -144,6 +145,28 @@ describe('手臂', () => {
         }
     expect(straight).toBeGreaterThan(50); // 不繞的話真的會蓋到
     expect(tight[1] / tight[0]).toBeLessThan(0.05);
+  });
+  test.each([271, 396, 620])('桌機：站在兩旁的沿著黑板上緣滑過去，不橫過標題（寫字那格 %i px）', (s) => {
+    // 原點是寫字那格的左上角，比例照 _digits.css
+    const thumb = Math.min(32, Math.max(19, s * 0.062));
+    const level = thumb * 0.25;
+    const title = { x: s * 1.16, y: s * 0.052, w: s * 0.7, h: s * 0.8 };
+    const task = { x: -s * 0.97, y: s * 0.052, w: s < 360 ? s * 0.92 : s * 0.56, h: s * 0.9 }; // 小的時候題目排成一行，會寫到底
+    let over = 0; // 直接伸過去會橫過標題的有幾種
+    for (const n of [0, 1, 2, 7, 8, 9])
+      for (let bx = 0.05; bx <= 0.95; bx += 0.05)
+        for (let by = 0.03; by <= 0.95; by += 0.04) {
+          const ax = s * (0.304 * (n + 0.5) - 1.02);
+          const [x, y] = [bx * s, by * s];
+          const { curve, tilt } = reachAlong(ax, -18 - s * 0.1, x, y, thumb, level, n < 5 ? 0 : s);
+          const covers = [title, task].map((area) => touches(curve, area, thumb * 0.36));
+          expect(covers, `${n} 伸到 ${bx.toFixed(2)},${by.toFixed(2)}`).toEqual([false, false]);
+          const [wx, wy] = curve.slice(-2);
+          expect(wx - x).toBeCloseTo(Math.sin(tilt) * thumb * WRIST);
+          expect(Math.hypot(wx - x, wy - y)).toBeCloseTo(thumb * WRIST);
+          if (touches(reach(ax, -18 - s * 0.1, x, y, thumb).curve, title, thumb * 0.36)) over++;
+        }
+    expect(over).toBeGreaterThan(100);
   });
   test('從背後伸過去的那種，過了大家才彎下來；手沿著路伸出去', () => {
     const { curve } = reachOver(700, 150, 120, 260, size, 90, 330);
@@ -220,14 +243,17 @@ describe('說的話', () => {
     expect(reason([...write(HAND[1], 110), [250, 250]])[0]).toContain('旁邊那一點');
     expect(reason([[140, 140]])[0]).toContain('一個點');
   });
+  test('照片那句斷在句號後面', () => {
+    expect(words.copied(5)).toBe('照片抄過來了。\n不是 5？到錯題本點對的那格。');
+  });
   test('粉筆字型下載的字夠用', () => {
     const lines = [
       ...Object.values(words.LINES).flat(), ...words.ask(1, true), ...words.ask(1, false), words.knew(3), words.fell(9), words.turned(9), words.agree(9), words.kept(9, 0.9), words.worst(6, 5, 0.99), words.worst(6, 5, 0.99, true),
-      ...[true, false].flatMap((brief) => [words.bribe(9, 0.83, true, brief), words.bribe(9, 0.2, false, brief), words.hopeless(2, brief)]), words.caught(9, 0.9), words.better(0.5, 0.9), words.same(0.9),
+      ...[true, false].flatMap((brief) => [words.bribe(9, 0.83, true, brief), words.bribe(9, 0.2, false, brief), words.hopeless(2, brief)]), words.caught(9, 0.9), words.better(0.5, 0.9), words.better(0.5, 0.9, true), words.same(0.9),
       ...[60, 180, 280].map((size) => words.why(look((guess(write(HAND[4], size)), board), small)!.crop, write(HAND[4], size), odds(4, 0.9))),
       words.why(null, [], null), words.why({ x: 0, y: 0, size: 180, ink: { x: 20, y: 20, w: 140, h: 140 } }, [], Array(10).fill(0.1)),
     ];
-    for (const c of lines.join('')) if (c !== ' ') expect(words.CHALK_TEXT).toContain(c);
+    for (const c of lines.join('')) if (!/\s/.test(c)) expect(words.CHALK_TEXT).toContain(c);
     for (const p of [1, 0.9, 0.7, 0.5, 0.2]) for (const c of words.shout(odds(4, p, 9))) if (c !== ' ') expect(words.SHOUT_TEXT).toContain(c);
     // 喊話的字型檔只有這些字。這行紅了就要重抓 _shout.woff2（Google Fonts，Noto Sans TC 900，text= 帶 SHOUT_TEXT）
     expect(words.SHOUT_TEXT).toBe('0123456789%！。，？…一定是吧還好啦其實那我補這裡先');
