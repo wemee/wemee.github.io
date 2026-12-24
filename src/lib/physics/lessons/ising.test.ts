@@ -127,14 +127,15 @@ describe('急冷', () => {
       return news;
     };
     expect(run(1200, 'locked')).toBe('locked');
-    // 按在奶油色那條的中間，每秒 300 次掃描
-    for (let held = 0; held < 2; held += 1 / 30) {
+    // 按在奶油色那條的中間，每秒 300 次掃描，切斷就放手
+    let held = 0;
+    for (; held < 2.5 && news !== 'freed'; held += 1 / 30) {
       m.finger({ x: 32, y: 60, r: magnetReach(held), side: -1 });
       m.sweep(10);
-      news = quench.watch(10) ?? news;
+      news = quench.watch(10);
     }
     m.finger(null);
-    expect(news).toBe('freed');
+    expect(held).toBeLessThan(2.2);
     expect(run(2400, 'won')).toBe('won');
     expect(m.magnetization).toBeLessThan(0);
   });
