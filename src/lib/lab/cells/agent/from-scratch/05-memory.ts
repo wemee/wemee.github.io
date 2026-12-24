@@ -5,7 +5,6 @@ import TAPE from '@/lib/lab/agent/scroll.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 interface Tape {
   /** 聊過的話，一來一往 */

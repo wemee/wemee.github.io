@@ -32,6 +32,8 @@ export interface View {
   title: string;
   /** 指著哪一格 */
   hot: number | null;
+  /** 正抓著紙角：紙放不下會整張縮小，這時讓它靠著紙角縮，把手才不會從手指底下跑掉（px） */
+  slide?: { x: number; y: number };
   /** 標題正從哪裡飛過來：起點（紙上的中心點與基線）和走了多少 0～1 */
   fly?: { x: number; y: number; t: number } | null;
 }
@@ -40,7 +42,7 @@ export interface View {
 const roomy = (w: number) => ((w < 640 ? 1 : 0.9) * (w - 8)) / 9;
 
 /** 紙在工作檯上的位置。scale 是一英吋幾 px，pt 是 10pt 的字印多大 */
-export function paper(w: number, h: number, { fig, rows }: Pick<View, 'fig' | 'rows'>) {
+export function paper(w: number, h: number, { fig, rows, slide = { x: 0, y: 0 } }: Pick<View, 'fig' | 'rows' | 'slide'>) {
   // 紙拉大到放不下，就整張縮小，跟 notebook 一樣
   const scale = Math.min(roomy(w), (w - 8) / fig.w, (h - 34) / fig.h);
   // 紙至少要幾個字高：上下邊界 5.6，每一格 1.6，列距是格子的 1.2 倍（margins 的上限）
@@ -49,7 +51,7 @@ export function paper(w: number, h: number, { fig, rows }: Pick<View, 'fig' | 'r
   const pt = Math.min(Math.max(clamp(w / 30, 10, 12), scale * 0.17), (h - 34) / lines);
   // 字有下限，紙就不能無限扁。到了下限還是讓它隨英吋數長一點，不然拖紙的高度會像壞掉
   const least = pt * lines + (fig.h - 2.5) * scale * 0.4;
-  return { scale, x: 0, y: 0, w: fig.w * scale, h: Math.max(fig.h * scale, Math.min(least, h - 34)), pt };
+  return { scale, ...slide, w: fig.w * scale, h: Math.max(fig.h * scale, Math.min(least, h - 34)), pt };
 }
 
 /** 畫布的高度 [最矮, 最高]：剛好放得下開場那張紙和底下的尺寸，再高只是留白 */
@@ -319,6 +321,10 @@ export default defineCell({
       },
     );
 
+    /** 抓著紙角：從幾英吋開始，往外拉一英吋要幾 px */
+    let from = { w: 0, h: 0, x: 1, y: 1, scale: 1 };
+    let held = false;
+
     out.loop((dt) => {
       const { rows, cols, w, h } = out.values;
       const k = out.reduced ? 1e3 : 18;
@@ -330,6 +336,13 @@ export default defineCell({
       view.fig.w = go(view.fig.w, w);
       view.fig.h = go(view.fig.h, h);
       view.rows = go(view.rows, rows);
+      if (view.slide) {
+        const now = paper(stage.width, stage.height, { fig: view.fig, rows: view.rows });
+        const { x, y } = view.slide;
+        const to = (size: number, small: number, room: number) => (held ? clamp(size * from.scale - small, 0, Math.max(0, room - small)) : 0);
+        view.slide = { x: go(x, to(view.fig.w, now.w, stage.width - 8)), y: go(y, to(view.fig.h, now.h, stage.height - 34)) };
+        if (!held && view.slide.x < 0.5 && view.slide.y < 0.5) view.slide = undefined;
+      }
       const sub = margins(paper(stage.width, stage.height, { fig: { w, h }, rows }), rows);
       view.boxes.forEach((box, i) => {
         const to = cellBox(rows, cols, i, sub);
@@ -353,8 +366,6 @@ export default defineCell({
       const at = paper(stage.width, stage.height, view);
       return Math.hypot(p.x - at.x - at.w, p.y - at.y - at.h) < 30;
     };
-    /** 抓著紙角：從幾英吋開始，往外拉一英吋要幾 px */
-    let from = { w: 0, h: 0, x: 1, y: 1, scale: 1 };
     stage.drag({
       start: (p) => {
         const { scale } = paper(stage.width, stage.height, view);
@@ -363,8 +374,11 @@ export default defineCell({
         // 紙角離螢幕邊緣不遠：剩下的路壓縮一下，不然永遠拉不到最大
         const pace = (left: number, room: number) => clamp((room - 10) / Math.max(left, 0.5), 8, scale);
         from = { w, h, scale, x: pace(12 - w, document.documentElement.clientWidth - clientX), y: pace(5 - h, innerHeight - clientY) };
-        return onCorner(p);
+        held = onCorner(p);
+        if (held) view.slide ??= { x: 0, y: 0 };
+        return held;
       },
+      end: () => (held = false),
       move: (p) => {
         const [dx, dy] = [p.x - p.startX, p.y - p.startY];
         out.set('w', from.w + dx / (dx > 0 ? from.x : from.scale));

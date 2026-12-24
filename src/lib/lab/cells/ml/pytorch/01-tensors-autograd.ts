@@ -4,7 +4,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { call, num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, comet, FORWARD, show } from '@/lib/lab/pytorch/flow';
-import { giveBack } from '@/lib/lab/pytorch/handoff';
 
 /** y = x ** p（＋ 2 * x）在 x 這一點，每一關各把晃動放大幾倍 */
 export function grads(x: number, p: number, more: boolean) {
@@ -238,7 +237,6 @@ export default defineCell({
   leaves: '一個 x 會算了。那幾千個數字疊在一起，能拿來做什麼？',
 
   run(out) {
-    giveBack(out);
     let trip: number | null = null;
     // 記下 x 最近兩秒怎麼晃的，管子裡每一點看到的是比較早的那一刻
     const RATE = 120;

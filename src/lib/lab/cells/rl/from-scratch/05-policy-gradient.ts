@@ -5,7 +5,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { call, num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { penguin } from '@/lib/lab/rl/penguin';
-import { undoDemo } from '@/lib/lab/rl/play';
 import { diary, perform, probs, reinforce, remark, TRICKS } from '@/lib/lab/rl/tricks';
 
 export interface View {
@@ -216,7 +215,6 @@ export default defineCell({
       book = diary();
     };
     pull();
-    undoDemo(out, forget); // 示範按的那幾下不算你的
 
     const judge = (r: 1 | -1) => {
       // 還沒做完的不算：只有已經做出來的動作拿得到分數
@@ -274,10 +272,9 @@ export default defineCell({
     let last = { yes: 0, no: 0 };
     return (v, changed) => {
       if (v.yes < last.yes || v.no < last.no) {
-        // 復原：分數全部收回來
+        // 復原，或示範演到一半有人來按：分數全部收回來。動作不換，他要誇的是眼前這一個
         forget();
         out.say(null);
-        pull();
       } else if (v.yes > last.yes) judge(1);
       else if (v.no > last.no) judge(-1);
       last = { yes: v.yes, no: v.no };

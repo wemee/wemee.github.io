@@ -116,19 +116,6 @@ export function steer(out: Out<any>, stage: Stage, take: () => void, { press, mi
   return hand;
 }
 
-/**
- * 示範演到一半有人來碰，外殼會停在示範到的值。拖數字的從那裡接著拖就好，但點一下就反過來的字會整個相反：
- * 示範剛把 PPO 點成 DQN，照邀請句再點一下，又回到 PPO。所以在外殼接手以前，先把示範改的收回來。
- */
-export function undoDemo(out: Out<any>, undo: () => void) {
-  const root = out.el.closest('section');
-  if (out.thumb || !root) return;
-  // run() 比外殼的 takeOver 早註冊，同一個元素上就先輪到這裡
-  for (const type of ['pointerdown', 'keydown'] as const) {
-    root.addEventListener(type, () => 'touched' in root.dataset || undo(), { signal: out.signal, capture: true });
-  }
-}
-
 /** 選單選到「你」之後，把鍵盤焦點交給圖，方向鍵才不會又去改選單 */
 export const handOver = (out: Out<any>, stage: Stage) => {
   if (!out.thumb && document.activeElement?.closest('.code')) stage.canvas.focus({ preventScroll: true });

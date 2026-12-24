@@ -1,9 +1,9 @@
 import { INK } from '@/lib/lab/colors';
-import { actor, chase, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { chase } from '@/lib/kit';
+import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { describe, MEDIAN_AGE, PEOPLE, rate, who, type Passenger } from '@/lib/lab/titanic';
 
 /** 一群每一欄都一樣的人。pandas 留第一個，其他的算重複 */
@@ -169,7 +169,6 @@ export default defineCell({
   leaves: '人都留下來了。那麼，誰比較容易活下來？',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, groups: [], filled: true, dropped: false, gone: new Set(), shown: { rate: 0, rows: 0 }, lines: [], pick: null, hot: -1 };
     let goal = { rate: rate(PEOPLE), rows: PEOPLE.length };

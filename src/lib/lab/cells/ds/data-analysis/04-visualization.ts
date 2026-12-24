@@ -1,9 +1,9 @@
 import { INK } from '@/lib/lab/colors';
-import { actor, chase, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { chase } from '@/lib/kit';
+import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { axes, SANS, ticks, type Axes, type Box, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { CLASSES, describe, PEOPLE, rate, TOWNS, type Passenger } from '@/lib/lab/titanic';
 
 /** seaborn 畫類別的順序：class 是有順序的類別，其他照資料裡第一次出現的先後 */
@@ -129,16 +129,18 @@ export function draw(ctx: Ctx, w: number, h: number, v: View): { left: Axes; rig
   });
   ctx.restore();
 
-  // 左邊的框和右邊的圖之間，拉兩條線
+  // 左邊的框和右邊的圖之間，拉兩條線。線尾貼著刻度會像負號（「−1.0」），所以手機上短一點、上下連成一個框；再窄就不畫
   ctx.strokeStyle = INK.faint;
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 4]);
   ctx.beginPath();
-  ctx.moveTo(lx + lw + 15, left.py(high));
-  ctx.lineTo(rx - (wide ? 40 : 30), ry);
-  ctx.moveTo(lx + lw + 15, left.py(low));
-  ctx.lineTo(rx - (wide ? 40 : 30), ry + rh);
-  ctx.stroke();
+  const [knob, reach] = [lx + lw + 15, rx - (wide ? 40 : 37)];
+  ctx.moveTo(knob, left.py(high));
+  ctx.lineTo(reach, ry);
+  if (wide) ctx.moveTo(reach, ry + rh);
+  else ctx.lineTo(reach, ry + rh);
+  ctx.lineTo(knob, left.py(low));
+  if (reach > knob) ctx.stroke();
   ctx.setLineDash([]);
 
   // 可以直接拖的上下兩條邊
@@ -206,7 +208,6 @@ export default defineCell({
   leaves: '圖會看了。可是有些規律藏在兩個欄位中間，要自己算一欄出來才看得到。',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, by: 'class', bars: bars('class'), low: 0, high: 1, pick: null };
     let size = '';

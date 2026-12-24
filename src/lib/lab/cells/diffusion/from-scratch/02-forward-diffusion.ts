@@ -41,9 +41,12 @@ export interface View {
   alphabars: Float64Array;
 }
 
+/** 這麼寬就橫著排。1024 寬的筆電，Out 只有 607 */
+const WIDE = 560;
+
 /** 兩張一樣大的雪花，和右邊那條弧。(ox, oy) 是圓心：往右是原圖，往上是純雜訊 */
 export function layout(w: number, h: number) {
-  if (w >= 620) {
+  if (w >= WIDE) {
     const end = 52;
     const r = Math.min(h - 110, w * 0.235);
     const ox = w - r - end - 12;
@@ -178,7 +181,7 @@ export default defineCell({
 
   run(out) {
     let view: View | null = null;
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [270, 312] : [272, 306]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= WIDE ? [270, 312] : [272, 306]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
       if (view) draw(ctx, w, h, view);
     });
 

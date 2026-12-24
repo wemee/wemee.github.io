@@ -8,7 +8,6 @@ import { merge, parseMasks, SEG_NAMES } from './masks';
 import { iou, nms } from './nms';
 import { REJECTED } from './rejected';
 import { normalize, shrink, SmallNet, ZH } from './smallnet';
-import { talker, touched } from './talk';
 import { createRng } from '@/lib/kit';
 import type { CellDef } from '../live/cell';
 import { defaults, stopOf } from '../live/params';
@@ -262,38 +261,6 @@ describe('06 堂：抱出來的東西不會整片躲到說明字後面', () => {
       });
     }
   }
-});
-
-describe('示範到一半被接手', () => {
-  const setup = () => {
-    const cell = document.createElement('section');
-    cell.className = 'cell';
-    const el = cell.appendChild(document.createElement('div'));
-    const out = { el, values: { depth: 1 }, say: vi.fn(), signal: new AbortController().signal };
-    return { cell, out, say: talker(out as any) };
-  };
-  it('值停在半路：一碰就把那句發現補上，只補一次', () => {
-    const { cell, out, say } = setup();
-    out.values = { depth: 3 };
-    say('九張全是狗');
-    out.say.mockClear();
-    cell.dispatchEvent(new Event('pointerdown'));
-    cell.dispatchEvent(new Event('pointerdown'));
-    expect(out.say.mock.calls).toEqual([['九張全是狗']]);
-  });
-  it('還沒示範、或示範完回到原位：邀請句留著', () => {
-    const { cell, out, say } = setup();
-    say('它框了人和機車');
-    out.say.mockClear();
-    cell.dispatchEvent(new Event('pointerdown'));
-    expect(out.say).not.toHaveBeenCalled();
-  });
-  it('示範不算碰過', () => {
-    const { cell, out } = setup();
-    expect(touched(out)).toBe(false);
-    cell.dataset.touched = '';
-    expect(touched(out)).toBe(true);
-  });
 });
 
 describe('手機：選單裡的每個選項都放得進一行', () => {

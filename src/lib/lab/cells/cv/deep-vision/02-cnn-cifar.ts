@@ -3,7 +3,6 @@ import { INK } from '@/lib/lab/colors';
 import { once, ready } from '@/lib/lab/cv/photo';
 import { LIKES } from '@/lib/lab/cv/neurons';
 import { ZH } from '@/lib/lab/cv/smallnet';
-import { talker } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -144,7 +143,6 @@ export default defineCell({
   leaves: '這面牆花了五萬張照片才練出來。如果你手上每類只有幾張呢？',
 
   run(out) {
-    const say = talker(out);
     const view: View = { walls: null, depth: 1, from: 1, fresh: 1, channel: 13, hot: -1 };
     const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(460, w * 0.52)] : [250, w * 0.8]), label: '三十顆神經元最興奮的小圖' }, (ctx, w, h) => draw(ctx, w, h, view));
 
@@ -184,11 +182,11 @@ export default defineCell({
       view.channel = neuron;
       const { cls, count } = favourite(depth, neuron);
       stage.label = `第 ${depth} 段的 ${SHOWN} 顆神經元，第 ${neuron} 顆最興奮的九張裡有 ${count} 張是${ZH[cls]}`;
-      if (changed.length > 1) say(null);
-      else if (changed.includes('neuron') && count >= 7) say(`九張有 ${count} 張是${ZH[cls]}。沒人指派過，它自己長成這樣。`);
-      else if (depth === 1) say('第 1 段只看得到一小塊，它們在找顏色和邊。');
-      else if (depth === 2) say('第 2 段開始有零件：輪子、眼睛、一條水平線。');
-      else say(neuron === 13 ? '九張全是狗。沒人指派過它，是它自己長成狗偵測器。' : `第 3 段，${experts(3)} 顆認得出整樣東西。在牆上換一顆看看。`);
+      if (changed.length > 1) out.say(null);
+      else if (changed.includes('neuron') && count >= 7) out.say(`九張有 ${count} 張是${ZH[cls]}。沒人指派過，它自己長成這樣。`);
+      else if (depth === 1) out.say('第 1 段只看得到一小塊，它們在找顏色和邊。');
+      else if (depth === 2) out.say('第 2 段開始有零件：輪子、眼睛、一條水平線。');
+      else out.say(neuron === 13 ? '九張全是狗。沒人指派過它，是它自己長成狗偵測器。' : `第 3 段，${experts(3)} 顆認得出整樣東西。在牆上換一顆看看。`);
     };
   },
 });

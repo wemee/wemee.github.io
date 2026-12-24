@@ -4,7 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
-import { beforeGiveBack, giveBack } from '@/lib/lab/pytorch/handoff';
+import { onPress } from '@/lib/lab/pytorch/handoff';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
 /** 牆上的照片：CIFAR-10 測試集裡各 48 張馬和船，順序打散 */
@@ -263,7 +263,6 @@ export default defineCell({
   leaves: '模型練好了，可是它還關在 notebook 裡。怎麼把它帶出去？',
 
   run(out) {
-    giveBack(out);
     let wall: Wall | null = null;
     let photos: ImageBitmap | null = null;
     let loud = false;
@@ -297,7 +296,7 @@ export default defineCell({
       stage.canvas.style.cursor = view.hover === null ? '' : 'pointer';
     });
     let pressed: number | null = null;
-    beforeGiveBack(out, (e) => {
+    onPress(out, (e) => {
       const { left, top, width } = stage.canvas.getBoundingClientRect();
       const zoom = stage.width / width;
       pressed = e.target === stage.canvas ? at((e.clientX - left) * zoom, (e.clientY - top) * zoom) : null;

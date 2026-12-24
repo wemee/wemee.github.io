@@ -6,7 +6,7 @@ import { axes, SANS, type Ctx } from '@/lib/lab/plot';
 import { coast, trace } from '@/lib/lab/sklearn/coast';
 import { IRIS } from '@/lib/lab/sklearn/data';
 import { knn, score } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, keepIn, mark, TINT, wide } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, mark, TINT, wide } from '@/lib/lab/sklearn/plane';
 
 const X_train = IRIS.train.map((i) => IRIS.sepal[i]);
 const y_train = IRIS.train.map((i) => IRIS.y[i]);
@@ -256,7 +256,6 @@ export default defineCell({
   leaves: '分得出是哪一種了。如果要猜的不是種類，是一個數字呢？',
 
   run(out) {
-    keepIn(out);
     const chart = createChart();
     const view: View = { ...out.values, hot: null, stolen: 0 };
     let ax: ReturnType<typeof chart.draw> | undefined;

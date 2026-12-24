@@ -130,8 +130,6 @@ export default defineCell({
     let net: UNet | null = null;
     let strokes: Stroke[] = SMILE;
     let sample = true;
-    /** 訪客自己選過數字了（示範換的不算） */
-    let picked = false;
     let pen: Stroke | null = null;
     let noise = snow('ink1');
     const blank = new Float32Array(PIXELS).fill(-1);
@@ -207,8 +205,6 @@ export default defineCell({
         if (p.x > size + 6 || p.y > size + 6) return false;
         if (sample) strokes = [];
         sample = false;
-        // 示範到一半就下筆：數字換回標題問的那個
-        if (!picked) out.set('digit', '6');
         view.mine = true;
         pen = [[(p.x / size) * SIZE, (p.y / size) * SIZE]];
         strokes = [...strokes, pen];
@@ -283,7 +279,6 @@ export default defineCell({
     return async ({ digit, strength, again }, changed) => {
       net ??= await ready(out, loadUNet());
       if (!net) return;
-      if (changed.includes('digit') && out.el.closest('[data-touched]')) picked = true;
       if (changed.includes('again')) noise = snow(`ink${again + 1}`);
       if (changed.includes('again') || changed.includes('digit')) view.strip.fill(null);
       stage.label = `你的草稿往 ${digit} 改，strength ${strength}`;

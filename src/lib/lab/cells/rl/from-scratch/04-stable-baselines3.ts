@@ -6,7 +6,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { loadNets, type PoleNet } from '@/lib/lab/rl/nets';
-import { undoDemo } from '@/lib/lab/rl/play';
 import { between, carAt, drawPole, REACH, toppled } from '@/lib/lab/rl/pole';
 
 /** 存檔的步數。PPO 一次收 2,048 步，所以寫 30_000 其實會練到 30,720 */
@@ -166,8 +165,6 @@ export default defineCell({
     let owed = 0;
     let rest = 0;
     const stage = out.canvas({ height: (w) => (w < 480 ? [260, 340] : [280, 400]), label: '二十隻企鵝' }, (ctx, w, h) => draw(ctx, w, h, view));
-
-    undoDemo(out, () => out.set('algo', 'PPO'));
 
     const reset = () => {
       view.crew = view.crew.map(mate);

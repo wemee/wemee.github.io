@@ -4,7 +4,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { cut, facets, height, type Facet } from '@/lib/lab/pytorch/facets';
-import { giveBack } from '@/lib/lab/pytorch/handoff';
 import { Mlp } from '@/lib/lab/pytorch/mlp';
 import { MOONS, MOON_Y } from '@/lib/lab/pytorch/moons';
 
@@ -171,7 +170,6 @@ export default defineCell({
   leaves: '它為什麼剛好摺在對的地方？是誰教它的？',
 
   run(out) {
-    giveBack(out);
     let net = new Mlp([2, 16, 16, 2], seedOf(16));
     let epoch = 0;
     let turn = 0.38;

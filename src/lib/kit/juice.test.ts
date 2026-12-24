@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  createCounter, createHitStop, createParticles, createShake, createSpring, damp, ease, lerp,
+  chase, createCounter, createHitStop, createParticles, createShake, createSpring, damp, ease, lerp,
 } from './juice';
 
 const motion = { matches: false };
@@ -26,6 +26,15 @@ describe('ease 與插值', () => {
     for (let i = 0; i < 144; i++) b = damp(b, 10, 4, 1 / 144);
     expect(a).toBeCloseTo(b, 6);
     expect(lerp(2, 4, 0.5)).toBe(3);
+  });
+
+  it('chase 會真的走到：印得出來的數字不能停在差一點點的地方', () => {
+    let v = 0;
+    let frames = 0;
+    while (v !== 0.2034 && frames < 600) (v = chase(v, 0.2034, 12, 1 / 60, 0.0005)), frames++;
+    expect(v).toBe(0.2034);
+    expect(frames).toBeLessThan(60);
+    expect(chase(0, 10, 4, 1 / 60, 0.1)).toBe(damp(0, 10, 4, 1 / 60)); // 還遠的時候跟 damp 一樣
   });
 });
 

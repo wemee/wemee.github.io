@@ -6,7 +6,6 @@ import { misread, parseAction, taipeiTime } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, text } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 const FIRST = 'Action: get_current_time';
 const REAL = 'TOOLS[name](**args)';

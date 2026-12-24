@@ -99,6 +99,8 @@ body.lab {
 /* 太長就折行，折下來的那段多縮兩格 */
 .ln { display: block; padding-left: calc((var(--i) + 2) * 1ch); text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1em; }
 .ln > * { text-indent: 0; }
+/* 黏在一起的一塊字（render.ts 的 fold）：整塊換行，比一行還長才在裡面折 */
+.keep, .snip.whole { display: inline-block; max-width: 100%; }
 .ln.blank { min-height: 0; line-height: 0.7; }
 .t-com { color: var(--mute); font-weight: 400; }
 .gap { display: inline-block; width: calc(var(--g) * 1ch); }
@@ -142,7 +144,7 @@ body.lab {
 .snip[data-off]:has(.sw:is([data-near], [data-lit])) .snip-code { color: var(--text); }
 
 .slot.call { padding: 0 0.6ch 0 0.4ch; box-shadow: inset 0 0 0 2px var(--touch); }
-.slot.call > * { color: inherit; }
+.slot.call * { color: inherit; }
 .slot.call i { display: inline-block; margin-right: 0.6ch; border: solid transparent; border-width: 0.3em 0 0.3em 0.5em; border-left-color: currentColor; }
 
 /* 沒人碰的時候，底線自己亮一下 */
@@ -153,12 +155,12 @@ body.lab {
 
 /* 刻度與選單。刻度只給看，手指和滑鼠都穿過去 */
 .rail { position: absolute; z-index: 6; display: flex; align-items: center; gap: 16px; width: min(260px, calc(100vw - 24px)); height: 34px; padding: 0 18px 0 12px; background: var(--touch); color: var(--well); font: 800 18px/1 var(--mono); white-space: nowrap; pointer-events: none; }
-.rail[data-beside] { padding-left: 18px; }
+.rail[data-beside] { padding-left: 18px; height: 28px; }
 .rail[data-beside] b { display: none; }
 .track { position: relative; flex: 1; align-self: stretch; }
 .track::before { content: ''; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: currentColor; }
 .track i { position: absolute; top: 50%; width: 10px; height: 18px; translate: -50% -50%; background: currentColor; }
-.menu { position: absolute; z-index: 6; margin: 0; padding: 4px; background: var(--touch); color: var(--well); font: 600 16px/1.4 var(--mono); white-space: nowrap; }
+.menu { position: absolute; z-index: 6; margin: 0; padding: 4px; background: var(--touch); color: var(--well); font: 600 16px/1.4 var(--mono); width: max-content; max-width: calc(100vw - 16px); overflow-wrap: anywhere; }
 .menu li { padding: 10px 14px; cursor: pointer; }
 .menu li:hover, .menu li[aria-selected='true'] { background: var(--well); color: var(--touch); }
 
@@ -171,12 +173,12 @@ body.lab {
 
 @media (pointer: coarse) {
   .code { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  /* 1, 2 這種只有一個字寬的數字：撐開，兩個中心才離得夠遠 */
-  .slot.num { min-width: 28px; text-align: center; }
+  /* 1, 2 這種只有一個字寬的：撐開，兩個中心才離得夠遠 */
+  .slot:is(.num, .pick) { min-width: 28px; text-align: center; }
   /* 點到誰是 hit.ts 算的；這層只是讓元素本身也有一個手指大，輔助工具才量得到 */
   .slot:is(.num, .flag, .pick, .call)::before { content: ''; position: absolute; inset: -9px -8px; }
   /* 上下兩行都有數字，行距拉到一個手指寬 */
-  .ln:has(> .num) + .ln:has(> .num) { padding-top: calc(44px - 1lh); }
+  .ln:has(> .num, > .keep > .num) + .ln:has(> .num, > .keep > .num) { padding-top: calc(44px - 1lh); }
   .rail { height: 44px; font-size: 22px; }
   /* 沒有滑鼠游標，示範的是手指 */
   .ghost { margin: -20px 0 0 -20px; }
@@ -260,7 +262,9 @@ body.lab {
 .md :is(img, .katex-display) { max-width: 100%; }
 .md .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
 .md table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 15px; line-height: 1.7; }
-.md :is(th, td) { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 7em; }
+.md :is(th, td) { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 5em; }
+/* 函式名稱不從中間切斷，表格放不下就橫著捲 */
+.md :is(th, td) code { overflow-wrap: normal; }
 .md th { color: var(--white); border-bottom-color: var(--faint); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 3em 0; }
 
@@ -316,11 +320,14 @@ body.lab {
   .say { min-height: 52px; margin-bottom: 8px; font-size: 16px; line-height: 26px; }
   .out-wrap { clear: both; }
   .gap { width: 1ch; }
+  /* 前面的黃色方塊和那行字同一行，窄手機寧可多吃一點邊 */
+  .snip.whole { width: max-content; max-width: calc(100% + 2ch + 16px); }
   .gap.far, .tail.far { display: none; }
-  .snip.whole { display: inline-block; white-space: nowrap; }
   .code, .big .code { font-size: 15px; line-height: 27px; }
-  /* 小於 16px 的輸入框，iPhone 一點就會把整頁放大 */
-  .slot.text input { font-size: 16px; }
+  /* 小於 16px 的輸入框，iPhone 一點就會把整頁放大。設在外層：撐寬度的那份字要一樣大 */
+  .slot.text { font-size: 16px; }
+  /* 選到很長的選項，那一行要折，不能把整頁撐寬 */
+  .slot.pick { white-space: pre-wrap; }
   .md { font-size: 17px; line-height: 1.9; }
   .md h2 { font-size: 23px; }
   .md pre, .dump pre { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); font-size: 14px; }

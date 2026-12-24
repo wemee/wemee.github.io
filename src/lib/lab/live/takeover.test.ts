@@ -1,16 +1,15 @@
-/** 示範演到一半被碰：結果要和「打開就照邀請句做」一樣。另外兩件：折行、跟順序有關的那幾句話。都用真的課來測 */
+/** 示範演到一半被碰：結果要和「打開就照邀請句做」一樣。另外還有跟順序有關的那幾句話。都用真的課來測 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CellDef } from './live/cell';
-import { cellRoot, fakeDom, layOut } from './live/fakeDom';
-import { mountCell } from './live/mount';
-import { renderCode, sentence } from './live/render';
-import { wrapWell } from './steady';
-import cleaning from './cells/ds/data-analysis/02-data-cleaning';
-import eda from './cells/ds/data-analysis/03-eda';
-import features from './cells/ds/data-analysis/05-feature-engineering';
-import testing from './cells/ds/data-analysis/06-statistical-testing';
-import model from './cells/ds/data-analysis/07-analysis-to-model';
-import project from './cells/ds/data-analysis/08-project';
+import type { CellDef } from './cell';
+import { cellRoot, fakeDom, layOut } from './fakeDom';
+import { mountCell } from './mount';
+import { renderCode, sentence } from './render';
+import cleaning from '../cells/ds/data-analysis/02-data-cleaning';
+import eda from '../cells/ds/data-analysis/03-eda';
+import features from '../cells/ds/data-analysis/05-feature-engineering';
+import testing from '../cells/ds/data-analysis/06-statistical-testing';
+import model from '../cells/ds/data-analysis/07-analysis-to-model';
+import project from '../cells/ds/data-analysis/08-project';
 
 fakeDom();
 
@@ -119,27 +118,5 @@ describe('示範途中接手', () => {
     it.tap('fare');
     expect(it.cell.values).toMatchObject({ sex: false, fare: false });
     it.cell.destroy();
-  });
-});
-
-describe('折行', () => {
-  const lines = (def: CellDef<any>) => {
-    const code = document.createElement('div');
-    code.innerHTML = renderCode(def.code, def.params);
-    const before = code.textContent;
-    wrapWell(code);
-    expect(code.textContent).toBe(before);
-    code.querySelectorAll('wbr').forEach((el) => el.replaceWith('|'));
-    return code;
-  };
-  it('一長串的呼叫，在左括號後面和 .method 前面可以折', () => {
-    expect(lines(cleaning).textContent).toContain('clean["age"]|.fillna(|clean["age"]|.median())');
-    expect(lines(project).textContent).toContain('RandomForestClassifier(|n_estimators=200');
-  });
-  it('數字跟著它的名字，黃色方塊跟著它的字', () => {
-    const together = (def: CellDef<any>) => [...lines(def).querySelectorAll('.slot:not(.sw)')].map((el) => el.parentElement!.textContent);
-    expect(together(model)).toEqual(['pclass=3,', 'sex=0,', 'age=28,', 'fare=8,', 'family_size=1)']);
-    expect(together(eda)).toEqual(['index="sex",']);
-    expect(lines(eda).querySelector<HTMLElement>('.snip')!.style.whiteSpace).toBe('nowrap');
   });
 });

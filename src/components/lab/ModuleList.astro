@@ -40,7 +40,7 @@ const Name = heading ? 'h3' : 'h2';
           <Name>{l.data.title}</Name>
           <span class="desc">{l.data.description}</span>
         </span>
-        <span class:list={['shot', { paper: !l.live && onPaper(l.id) }]} data-thumb={l.live ? l.id : undefined} aria-hidden="true">
+        <span class:list={['shot', { paper: onPaper(l.id) }]} data-thumb={l.live ? l.id : undefined} aria-hidden="true">
           {l.data.preview && <img src={l.data.preview} alt="" width="894" height="564" loading="lazy" decoding="async" />}
         </span>
       </a>
@@ -68,7 +68,7 @@ const Name = heading ? 'h3' : 'h2';
   .row .shot { aspect-ratio: 894 / 564; }
   .row:hover :is(h2, h3) { background: linear-gradient(var(--touch), var(--touch)) 0 100% / 100% 3px no-repeat; }
   .row:hover .file { color: var(--touch); }
-  .shot :global(.live) { position: absolute; left: 0; top: 50%; width: 760px; transform-origin: 0 50%; pointer-events: none; }
+  .shot :global(.live) { position: absolute; left: 50%; top: 50%; width: 760px; translate: -50% -50%; pointer-events: none; }
 
   @media (max-width: 719px) {
     .mod-head { grid-template-columns: 1fr; margin-top: 48px; }
@@ -97,10 +97,14 @@ const Name = heading ? 'h3' : 'h2';
       live.innerHTML = '<div class="out-body" data-out></div>';
       box.append(live);
       box.querySelector('img')?.remove();
-      const fit = () => (live.style.transform = `translateY(-50%) scale(${box.clientWidth / WIDTH})`);
-      new ResizeObserver(fit).observe(box);
-      fit();
+      box.classList.remove('paper'); // 白紙是給預覽圖的
+      // 有的 Out 比較高，手機的框比較扁：寬高都要放得下，不然上下會被切掉
+      const fit = () => (live.style.scale = String(Math.min(box.clientWidth / WIDTH, box.clientHeight / (live.offsetHeight || 1))));
       cell = mountCell(live, def, { thumb: true });
+      const sizes = new ResizeObserver(fit);
+      sizes.observe(box);
+      sizes.observe(live);
+      fit();
     };
     const near = new IntersectionObserver(
       ([entry]) => {

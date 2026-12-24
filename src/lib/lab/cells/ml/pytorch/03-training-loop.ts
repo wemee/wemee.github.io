@@ -5,7 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, FORWARD } from '@/lib/lab/pytorch/flow';
 import { GOOD } from '@/lib/lab/pytorch/good';
-import { giveBack, touched } from '@/lib/lab/pytorch/handoff';
+import { touched } from '@/lib/lab/pytorch/handoff';
 import { Mlp } from '@/lib/lab/pytorch/mlp';
 import { MOONS, MOON_Y } from '@/lib/lab/pytorch/moons';
 
@@ -279,7 +279,6 @@ export default defineCell({
   leaves: '點分得開了，那圖片呢？網路眼裡的一張圖長什麼樣子？',
 
   run(out) {
-    giveBack(out);
     let it = loop(out.values);
     let phase = 0;
     let accuracy = 0.5;

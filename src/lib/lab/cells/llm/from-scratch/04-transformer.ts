@@ -5,7 +5,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { backward, crossEntropy, forward, initGPT, type GPT } from '@/lib/lab/minigpt';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 const T = 5;
 const C = 128;

@@ -76,7 +76,6 @@ export function draw(ctx: Ctx, w: number, h: number, glyphs: Glyph[][], margin: 
 
 const STYLE = `
 /* 手機的輸入框是 16px，旁邊撐寬度的字是 15px，八個數字會少一截 */
-@media (max-width: 719px) { .code .slot.text { font-size: 16px; } }
 .take { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
 .take button { min-height: 44px; padding: 0 16px; border: 0; background: ${INK.raise}; color: ${INK.text}; font: 15px ${SANS}; cursor: pointer; }
 .take button:focus-visible { outline: 3px solid ${INK.touch}; outline-offset: 2px; }
