@@ -110,16 +110,21 @@ export interface CourtOptions {
   turn?: number;
 }
 
+/** 翅膀舉高時，身體中間到翅膀尖是身高的幾倍 */
+const WINGS = 0.56;
+
 export function drawCourt(ctx: Ctx, [x0, y0, w, h]: Box, m: Match, { eyes, dark, basket = INK.dim, pose, turn = 0 }: CourtOptions = {}) {
   const n = m.grid;
-  const cw = w / n;
   const floor = y0 + h - Math.max(8, h * 0.035);
-  const size = Math.min(cw * 1.3, h * 0.27);
+  const size = Math.min((w / n) * 1.3, h * 0.27);
+  // 翅膀舉起來比一格寬：兩邊留一點，站在最左、最右那一格才不會被切掉
+  const side = Math.max(0, (size * WINGS - w / n / 2) / (1 - 1 / n));
+  const cw = (w - side * 2) / n;
   const rim = floor - size * 1.17;
   const r = Math.min(cw * 0.27, h * 0.052);
   const top = y0 + r + 10;
   const rowH = (rim - r * 0.6 - top) / (n - 1);
-  const px = (c: number) => x0 + (c + 0.5) * cw;
+  const px = (c: number) => x0 + side + (c + 0.5) * cw;
   const py = (row: number) => rim - r * 0.6 - row * rowH;
 
   ctx.fillStyle = INK.well;
@@ -136,7 +141,8 @@ export function drawCourt(ctx: Ctx, [x0, y0, w, h]: Box, m: Match, { eyes, dark,
   ctx.clip();
   for (let c = 0; c < n; c += 2) {
     ctx.fillStyle = '#06303c';
-    ctx.fillRect(x0 + c * cw, y0, cw, h);
+    const [a, b] = [c ? px(c - 0.5) : x0, c < n - 1 ? px(c + 0.5) : x0 + w];
+    ctx.fillRect(a, y0, b - a, h);
   }
   ctx.fillStyle = '#0f4a57';
   ctx.fillRect(x0, floor, w, y0 + h - floor);
