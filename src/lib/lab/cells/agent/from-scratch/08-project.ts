@@ -252,7 +252,9 @@ export default defineCell({
       if (changed.length === 1 && changed[0] === 'open') return;
       const full = points(v.model, true, true);
       const rare = sit(v.model, true, true).filter((r) => r.steps.length).length <= TOTAL / 4;
-      if (!full) out.say(`${score} 分。${v.calc ? '計算機算對了，它也' : '它還是'}不會照格式交卷。`);
+      const given = view.rows.filter((r) => r.answer !== null).length;
+      if (!full && given) out.say(`${score} 分。十題只交了 ${given} 題，還都答錯。`);
+      else if (!full) out.say(`${score} 分。${v.calc ? '計算機算對了，它也' : '它還是'}不會照格式交卷。`);
       else if (v.search && v.calc) out.say(v.model === MODELS[1] ? null : `程式一行都沒改，只換了模型：${score} 分。`);
       else if (!v.search && !v.calc) out.say(rare ? `兩支工具都收走，還有 ${score} 分。它本來就很少用。` : `兩支工具都收走，剩 ${score} 分。那 ${full} 分全靠工具。`);
       else if (score > full) out.say(`${v.calc ? '不能查資料' : '不給計算機'}，反而多了 ${score - full} 分。只差一題，可能是運氣。`);

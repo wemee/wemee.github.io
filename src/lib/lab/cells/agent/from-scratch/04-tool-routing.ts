@@ -202,7 +202,7 @@ export default defineCell({
   run(out) {
     const make = ({ calc, wc }: { calc: string; wc: string }): View => ({ lines: connect(calc, wc), desc: ['回傳現在台北時間，無參數。', calc, wc], plugged: 99 });
     let view = make(out.values);
-    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 330] : [290, 340]), label: '電話總機' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [262, 330] : [290, 340]), label: '電話總機' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       const n = view.lines.length;
       if (view.plugged >= n) return false;
@@ -226,7 +226,8 @@ export default defineCell({
       if (!bad) out.say(v.calc === DESC[0] && v.wc === DESC[1] ? null : '說明亂寫，這幾題還是答對了。換別張名牌試試。');
       else {
         const lost = bad === view.lines.length ? `${bad} 題全錯` : `${view.lines.length} 題錯了 ${bad} 題`;
-        out.say(clock ? `打不通，它改問時鐘交差。${lost}。` : `工具的程式一行都沒動，只改了名牌，${lost}。`);
+        // 手機上要一行寫完：這時程式碼會多折一行，再多一行圖就掉出第一屏
+        out.say(clock ? `它改問時鐘交差，${lost}。` : `只換了名牌，${lost}。`);
       }
     };
   },

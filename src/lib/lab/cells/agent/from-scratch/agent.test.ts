@@ -276,6 +276,11 @@ describe('08 考卷', () => {
     expect(EXAM.models.map((m) => points(m, false, false))).toEqual([0, 30, 0]);
     expect(points('1.5B', true, false)).toBe(50);
   });
+  it('0.5B 怎麼關工具都是 0 分，可是交了幾題不一樣：那句話要分開說', () => {
+    const given = (search: boolean, calc: boolean) => sit('0.5B', search, calc).filter((r) => r.answer !== null).length;
+    for (const [s, c] of [[true, true], [true, false], [false, true], [false, false]]) expect(points('0.5B', s, c)).toBe(0);
+    expect([given(true, true), given(false, false)]).toEqual([0, 3]);
+  });
   it('課文說的：1.5B 只有兩題用工具，3B 題題都用；3B 那四題是步數用完', () => {
     const used = (m: string) => sit(m, true, true).filter((r) => r.steps.length).length;
     expect([used('1.5B'), used('3B')]).toEqual([2, 10]);
