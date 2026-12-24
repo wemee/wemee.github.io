@@ -80,7 +80,8 @@ export async function mountFlip(canvas: HTMLCanvasElement): Promise<Flip> {
     if (now - before < 40) return;
     before = now;
     if (play) {
-      const f = Math.floor((now - play.at) / 28);
+      // 影格的時間可能比按下去那一刻還早一點點
+      const f = Math.max(0, Math.floor((now - play.at) / 28));
       if (f < n) return paint(doodle, f, variant);
       play = undefined;
       shown = target;
@@ -141,7 +142,7 @@ export async function mountLoop(
     if (!current) return;
     const n = current.doodle.n(current.variant);
     // 演完在最後一格停一下再重來
-    const f = Math.min(Math.floor(((now - start) / 1000) * fps) % (n + fps), n - 1);
+    const f = Math.max(0, Math.min(Math.floor(((now - start) / 1000) * fps) % (n + fps), n - 1));
     if (f !== drawn) paint(current.doodle, (drawn = f), current.variant);
   };
   const run = () => {
