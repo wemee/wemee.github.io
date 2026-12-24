@@ -284,6 +284,12 @@ describe('會跑的東西一律拿掉', () => {
         expect(html('<script>alert(1)</script><iframe src="//a"></iframe>好')).toBe('好');
         expect(html('<a href=" java\nscript:alert(1)">按</a>')).toBe('<a>按</a>');
     });
+    it('SVG 動畫不能事後把連結換成 javascript:', () => {
+        for (const tag of ['animate', 'set', 'animateTransform', 'animateMotion']) {
+            const out = html(`<svg><a href="https://a.tw/"><${tag} attributeName="href" values="javascript:alert(1)" to="javascript:alert(1)"></${tag}><text y="20">x</text></a></svg>`);
+            expect(out).toBe('<svg><a href="https://a.tw/"><text y="20">x</text></a></svg>');
+        }
+    });
     it('舊筆記的樣式、圖片、連結照舊', () => {
         const old = '<div style="color:red">a</div><img src="data:image/png;base64,X"><a href="https://a.tw/">b</a>';
         expect(html(old)).toBe(old);
