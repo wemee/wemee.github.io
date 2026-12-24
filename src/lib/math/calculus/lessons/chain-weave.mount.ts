@@ -70,10 +70,10 @@ export function mountWeave(stage: HTMLElement) {
     at: [look.x, 2],
     label: 'x 尺上的一小段，左右推',
     step: STEP,
-    lock: ([x]) => {
+    lock: ([x], by) => {
       const u = clamp(x, ...span(look.f, look.g));
       // 拖的時候吸 7px；方向鍵只吸半步多一點，不然下一步又被吸回來，永遠走不過去
-      const reach = stage.querySelector('.paper-grip[data-held]') ? 7 / paper.ux : STEP * 0.52;
+      const reach = by === 'drag' ? 7 / paper.ux : STEP * 0.52;
       const near = halts.find((s) => Math.abs(s.x - u) < reach);
       return [near?.x ?? u, 2];
     },

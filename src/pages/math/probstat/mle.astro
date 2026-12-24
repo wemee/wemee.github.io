@@ -95,10 +95,6 @@ import Tex from '@/components/math/Tex.astro';
   @media (max-width: 860px) { .stage-tools.stage-tools { right: auto; left: 10px; } }
   /* 腳印挨得很近，黃色圓底縮小一點才分得開 */
   :global(.paper-grip[data-part='foot'] + .paper-blob) { width: calc(24px * var(--far, 1)); height: calc(24px * var(--far, 1)); left: calc(-12px * var(--far, 1)); top: calc(-12px * var(--far, 1)); }
-  /* 預設 48px 的按鈕會蓋到隔壁的腳印，縮成一個腳印寬；按偏了紙會挑最近的那一個 */
-  :global(.paper-grip[data-part='foot']) { width: var(--foot, 40px); left: calc(var(--foot, 40px) / -2); }
-  /* 按在紙上由紙轉交的抓點，瀏覽器會當成鍵盤選到的，畫一個大紅圈 */
-  :global([data-by='hand'] .paper-grip) { outline: none; }
   /* 這課的關鍵詞是「概似」，不能從中間斷開：縮到一行放得下 */
   :global(.head h1) { white-space: nowrap; }
   @media (min-width: 861px) { :global(.head h1) { font-size: clamp(34px, 3.5vw, 50px); } }

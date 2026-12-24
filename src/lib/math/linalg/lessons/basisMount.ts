@@ -1,6 +1,6 @@
 /** 換基底的接線：戳洞、蓋描圖紙、拉她的箭頭，還有三題 */
 import { clamp, createParticles, createSpring, damp, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, pin, quiz, reveal, sfx } from '../../paper';
+import { createPaper, quiz, reveal, sfx } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { ASK, comb, isFlat, isSquare, lined, MINE, ROW, sameSpot, settle, SLIPS, snap, START, TELL, toHers, toMine, type Basis, type Slip } from './basis';
 import { drawBoard, type Hole } from './basisDraw';
@@ -90,6 +90,8 @@ export function mountBasis(stage: HTMLElement) {
     view: ({ w }) => (w < 600 ? SLIM : WIDE),
     pad: small() ? { top: 12, right: 8, bottom: 12, left: 8 } : { top: 20, right: 20, bottom: 20, left: 24 },
     label: '方格紙上貼著一張紙條，寫著糖在哪裡。上面可以蓋一張描圖紙，印著另一種斜斜的格子',
+    // 戳洞的時候，點到她走的路不是要看那條路
+    pins: () => !poking(),
     draw(p) {
       drawBoard(p, {
         basis, holes, ring,
@@ -380,8 +382,6 @@ export function mountBasis(stage: HTMLElement) {
     if (performance.now() - pokedAt < 400) return;
     paper.touch();
     if (!poking()) return;
-    // 點在她走的路上，骨架會順手把那條路釘亮；這一下是要戳洞，不是要看路
-    pin(null);
     poke(spot(e));
   });
 

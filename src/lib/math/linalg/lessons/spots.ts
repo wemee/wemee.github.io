@@ -35,8 +35,7 @@ export interface Block {
 /** 上一個位置只要不比別人差這麼多，就留在原地 */
 const STAY = 6;
 
-/** 手寫字體的字寬：漢字一格，數字 0.6，標點和空白 0.35 */
-export const width = (text: string, size: number) => [...text].reduce((sum, c) => sum + (c > '\u2e80' ? 1 : /\d/.test(c) ? 0.6 : 0.35), 0) * size;
+export { textWidth as width } from '../../paper/plot';
 
 export const around = ([x, y]: Pt, w: number, h = w): Box => [x - w, y - h, x + w, y + h];
 /** 兩塊重疊的面積 */

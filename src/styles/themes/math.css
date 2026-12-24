@@ -117,11 +117,13 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
 
 .paper-grip { position: absolute; z-index: 2; left: -24px; top: -24px; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; }
 .paper-grip[data-held] { cursor: grabbing; }
+/* 按在旁邊、由紙轉交的，不是鍵盤選到的，不要畫焦點框 */
+.paper-grip[data-hand] { outline: none; }
 .paper-grip[hidden], .paper-grip[hidden] + .paper-blob { display: none; }
 /* 看得到的黃色圓底，墊在畫布底下 */
 [data-stage] { isolation: isolate; }
 .paper-blob { position: absolute; z-index: -1; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: var(--mark); pointer-events: none; transition: scale 0.15s; }
-.paper-grip:is(:hover, .lit, [data-near]) + .paper-blob { scale: 1.3; }
+.paper-grip:is(.lit, [data-near]) + .paper-blob { scale: 1.3; }
 .paper-grip[data-held] + .paper-blob { scale: 1.5; }
 /* 還沒有人碰過：輕輕呼吸，告訴你這裡可以抓 */
 [data-stage]:not([data-touched]) .paper-grip:not([data-near]) + .paper-blob { animation: grip-breathe 1.8s ease-in-out infinite; }

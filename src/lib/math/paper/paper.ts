@@ -18,11 +18,16 @@ export interface PaperOptions {
   view: View | ((size: { w: number; h: number }) => View);
   draw(p: Paper): void;
   grid?: Grid;
-  /** 除了自動避開紙邊筆記以外，再留多少 px */
-  pad?: Pad;
+  /** 除了自動避開紙邊筆記以外，再留多少 px。桌機、手機要留的不一樣就給函式，紙的大小一變就會重問 */
+  pad?: Pad | ((size: { w: number; h: number }) => Pad);
   /** 給看不到圖的人：這張圖畫的是什麼 */
   label?: string;
+  /** 點圖上標了 part 的東西，公式會一直亮著。點下去另有意思（戳洞、下筆）的時候回傳 false，就不釘、釘著的也放掉 */
+  pins?(): boolean;
 }
+
+/** 這一次是手在拖、按方向鍵，還是程式自己叫 put（剛建立的時候也算） */
+export type By = 'drag' | 'key' | 'put';
 
 export interface GripOptions {
   at: Pt;
@@ -32,10 +37,17 @@ export interface GripOptions {
   move?(at: Pt, grip: Grip): void;
   start?(grip: Grip): void;
   end?(at: Pt, grip: Grip): void;
-  /** 限制能去哪裡：吸到格子、卡在曲線上、夾在範圍內。建立當下就會叫一次，只能用傳進來的 at */
-  lock?(at: Pt): Pt;
-  /** 方向鍵一次走多少（數學單位），按住 Shift 是十倍 */
-  step?: number;
+  /**
+   * 限制能去哪裡：吸到格子、卡在曲線上、夾在範圍內。建立當下就會叫一次，只能用傳進來的 at。
+   * 會吸住的地方要看 by：方向鍵一步走不出吸力的範圍，就永遠卡在那裡
+   */
+  lock?(at: Pt, by: By): Pt;
+  /**
+   * 方向鍵一次走多少（數學單位），按住 Shift 是十倍。
+   * 不是「走一段距離」的（一次一個圓、順著圓轉、一次一塊布）給函式：dir 是 [±1, 0] 或 [0, ±1]，
+   * Home、End 是 [∓∞, 0]，big 是有沒有按 Shift。回傳要去的地方；自己處理完了就不用回傳，move、end 也不會叫
+   */
+  step?: number | ((dir: Pt, big: boolean, grip: Grip) => Pt | void);
   /** 拖著的時候，圖和公式裡這個部分跟著亮 */
   part?: string;
   /** 報讀的數值；預設是座標 */
@@ -94,7 +106,7 @@ export class Paper extends Plot {
   readonly canvas: HTMLCanvasElement;
   /** 有沒有人碰過這張紙 */
   touched = false;
-  /** 自動避開紙邊筆記之外，額外的留白；改了要 refit() */
+  /** 自動避開紙邊筆記之外，額外的留白；改了要 refit()。一開始給函式的，這裡是最近一次問到的 */
   pad: Pad;
   private readonly opt: PaperOptions;
   private readonly sheet: ReturnType<typeof fitCanvas>;
@@ -119,7 +131,7 @@ export class Paper extends Plot {
     super(sheet.ctx);
     this.el = el;
     this.opt = options;
-    this.pad = options.pad ?? {};
+    this.pad = typeof options.pad === 'function' ? {} : (options.pad ?? {});
     this.sheet = sheet;
     this.canvas = sheet.canvas;
     this.canvas.setAttribute('role', 'img');
@@ -159,8 +171,10 @@ export class Paper extends Plot {
     const { width: w, height: h } = this.sheet;
     const view = typeof this.opt.view === 'function' ? this.opt.view({ w, h }) : this.opt.view;
     const side = marginOf(this.el);
+    if (typeof this.opt.pad === 'function') this.pad = this.opt.pad({ w, h });
     const { top = 24, right = 24, bottom = 24, left = 24 } = this.pad;
     this.covered = side.right;
+    this.coveredLeft = side.left;
     this.fit(w, h, view, { top, bottom, left: left + side.left, right: right + side.right });
   }
 
@@ -278,7 +292,7 @@ export class Paper extends Plot {
    */
   grip(o: GripOptions): Grip {
     const lock = o.lock ?? ((p: Pt) => p);
-    const step = o.step ?? 0.1;
+    const { step = 0.1 } = o;
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'paper-grip';
@@ -294,13 +308,13 @@ export class Paper extends Plot {
     let held = false;
     const say = o.say ?? (([x, y]: Pt) => `${num(x)}, ${num(y)}`);
     const grip: Grip = {
-      at: lock(o.at),
+      at: lock(o.at, 'put'),
       el,
       get held() {
         return held;
       },
       put: (at) => {
-        grip.at = lock(at);
+        grip.at = lock(at, 'put');
         this.redraw();
       },
       show: (visible) => {
@@ -313,8 +327,8 @@ export class Paper extends Plot {
         this.grips.splice(this.grips.findIndex((g) => g.grip === grip), 1);
       },
     };
-    const moved = (at: Pt) => {
-      grip.at = lock(at);
+    const moved = (at: Pt, by: By) => {
+      grip.at = lock(at, by);
       o.move?.(grip.at, grip);
       this.redraw();
     };
@@ -333,12 +347,12 @@ export class Paper extends Plot {
         o.start?.(grip);
         // 按下去的時候點已經跑掉了（或在紙外）：讓它回到手底下，不要隔空拖
         const [x, y] = this.px(grip.at);
-        if (Math.hypot(p.x - x, p.y - y) > REACH) moved((raw = this.inv([p.x, p.y])));
+        if (Math.hypot(p.x - x, p.y - y) > REACH) moved((raw = this.inv([p.x, p.y])), 'drag');
       },
       move: (p) => {
         raw = [raw[0] + p.dx / this.ux, raw[1] - p.dy / this.uy];
         if (o.sound !== false) scratch(Math.hypot(p.dx, p.dy) / 14);
-        moved(raw);
+        moved(raw, 'drag');
       },
       end: () => {
         held = false;
@@ -348,16 +362,26 @@ export class Paper extends Plot {
       },
     });
     el.addEventListener('keydown', (e) => {
-      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      delete el.dataset.hand;
+      const ends = typeof step === 'function' && { Home: [-Infinity, 0], End: [Infinity, 0] }[e.key];
+      const dir = ends || { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
       if (!dir) return;
       e.preventDefault();
       this.touch();
       held = true;
-      const d = step * (e.shiftKey ? 10 : 1);
-      moved([round(grip.at[0] + dir[0] * d), round(grip.at[1] + dir[1] * d)]);
+      const [dx, dy] = dir;
+      let to: Pt | void;
+      if (typeof step === 'function') to = step([dx, dy], e.shiftKey, grip);
+      else {
+        const d = step * (e.shiftKey ? 10 : 1);
+        to = [round(grip.at[0] + dx * d), round(grip.at[1] + dy * d)];
+      }
+      if (!to) return;
+      moved(to, 'key');
       o.end?.(grip.at, grip);
     });
     el.addEventListener('blur', () => {
+      delete el.dataset.hand;
       if (!('held' in el.dataset)) held = false;
     });
 
@@ -416,16 +440,31 @@ export class Paper extends Plot {
 
     // 沒按準、或點剛好跑掉：轉交給最近的抓點，之後的移動就由它接手
     let handed = false;
-    this.canvas.addEventListener('pointerdown', (e) => {
-      const grip = e.button ? null : this.near(at(e), REACH);
-      handed = !!grip;
-      if (!grip) return;
-      grip.el.dispatchEvent(new PointerEvent('pointerdown', e));
-      grip.el.focus({ preventScroll: true });
-    }, { signal });
+    const hand = (e: PointerEvent, to: Grip | null) => {
+      if (to) to.el.dispatchEvent(new PointerEvent('pointerdown', e));
+      // 轉交的那一下自己也會經過下面的 capture，所以最後才記
+      handed = !!to;
+      if (!to) return;
+      // 程式叫的 focus，瀏覽器會當成鍵盤選到的，畫一個大紅圈。標起來，等真的按鍵盤才畫
+      to.el.dataset.hand = '';
+      to.el.focus({ preventScroll: true });
+    };
+    this.canvas.addEventListener('pointerdown', (e) => hand(e, e.button ? null : this.near(at(e), REACH)), { signal });
+    // 抓點挨得很近的時候，48px 的按鈕會蓋到隔壁：按到的是上面那一顆，但離手最近的才算
+    this.el.addEventListener('pointerdown', (e) => {
+      const over = this.grips.find(({ grip }) => grip.el === e.target);
+      if (!over) return;
+      const near = e.button ? null : this.near(at(e), REACH);
+      if (!near || near === over.grip) return void (handed = false);
+      e.stopPropagation();
+      hand(e, near);
+    }, { signal, capture: true });
     // 手機不要捲頁；滑鼠不要把焦點搶回來
     for (const type of ['touchstart', 'mousedown'] as const)
-      this.canvas.addEventListener(type, (e) => handed && e.cancelable && e.preventDefault(), { signal, passive: false });
+      this.el.addEventListener(type, (e) => {
+        const mine = e.target === this.canvas || this.grips.some(({ grip }) => grip.el === e.target);
+        if (handed && mine && e.cancelable) e.preventDefault();
+      }, { signal, passive: false, capture: true });
 
     this.canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || e.buttons) return;
@@ -436,6 +475,7 @@ export class Paper extends Plot {
     this.canvas.addEventListener('pointerleave', () => light(null), { signal });
     this.canvas.addEventListener('click', (e) => {
       this.touch();
+      if (this.opt.pins?.() === false) return pin(null);
       const part = this.hit(at(e), 20);
       if (part) pin(part);
       else if (this.lit) pin(this.lit);
