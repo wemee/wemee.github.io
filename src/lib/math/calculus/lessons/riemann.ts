@@ -110,6 +110,27 @@ export function snip(cuts: number[], x: number, room = 0.04): number[] {
   return [...cuts, x].sort((p, q) => p - q);
 }
 
+/**
+ * 手點在 x，這一刀要剪在哪裡。太靠近舊刀口就往那張紙的裡面挪一點，所以點哪裡都剪得開；
+ * 紙已經窄得剪不下去是 null。room 是離舊刀口至少多遠。
+ */
+export function aim(cuts: number[], x: number, room: number): number | null {
+  const edges = [0, ...cuts, LENGTH];
+  const i = Math.min(Math.max(edges.filter((e) => e <= x).length - 1, 0), cuts.length);
+  const [a, b] = [edges[i], edges[i + 1]];
+  if (b - a < room * 0.8) return null;
+  const gap = Math.min(room, (b - a) / 3);
+  return Math.min(Math.max(x, a + gap), b - gap);
+}
+
+/** 把第 i 道刀口拖到 x。撞上隔壁那一道（或鯨魚的頭尾），兩張就黏回一張 */
+export function slideSeam(cuts: number[], i: number, x: number, room: number): number[] {
+  const [lo, hi] = [cuts[i - 1] ?? 0, cuts[i + 1] ?? LENGTH];
+  const near = Math.min(room, (hi - lo) / 6);
+  if (x <= lo + near || x >= hi - near) return cuts.filter((_, k) => k !== i);
+  return cuts.map((c, k) => (k === i ? x : c));
+}
+
 /* ------------------------------------------------ 老師看一眼 */
 
 /** 挑戰一：只准用這麼多張，貼錯的（多貼＋沒貼到）不能超過這麼多格 */

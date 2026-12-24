@@ -317,10 +317,10 @@ function steep(p: Plot, r: Rig, tank: Tank): void {
   }
   if (r.small) return;
   write(p.g, '1 秒', x + r.second * (f < 0 ? 0.66 : 0.5), y + (f < 0 ? -14 : 15), { pen: 'pencil', size: 17, align: 'center' });
-  // 兩條紅線一樣長，數字也寫同一個。紅線比字還矮的時候，字會壓在曲線上，就先不寫
-  if (Math.abs(f) < (asked ? 0.05 : 0.4)) return;
+  // 兩條紅線一樣長，數字也寫同一個，都寫在右邊還沒畫到的白紙上（放水的時候再讓開筆桿）。紅線比字還矮就先不寫
+  if (Math.abs(f) < (asked ? 0.05 : 0.5)) return;
   const text = num(Math.abs(f), 1);
-  write(p.g, text, x - 12, r.zero - rise / 2, { pen: 'red', size: 22, align: 'right' });
+  write(p.g, text, x + (f < 0 ? 46 : 12), r.zero - rise / 2, { pen: 'red', size: 22 });
   write(p.g, text, x + r.second + 10, y - rise / 2, { pen: 'red', size: 22 });
 }
 

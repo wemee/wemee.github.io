@@ -53,11 +53,25 @@ describe('不管抓哪一個，兩條線永遠互為微分和積分', () => {
     expect(Math.abs(warm().flow)).toBeGreaterThan(0.4);
     expect(warm().time).toBeGreaterThan(5);
   });
-  it('沒人碰的時候，自己演十分鐘也不會滿、不會乾', () => {
-    const t = new Tank(2.4);
-    for (let i = 0; i < 600 / DT; i++) t.valve(idle(i * DT));
-    expect(Math.min(...t.F)).toBeGreaterThan(0.6);
-    expect(Math.max(...t.F)).toBeLessThan(CAP - 0.6);
+  it('沒人碰的時候自己演十分鐘，不會乾；不管哪一刻接手，往上推到底都順順漲兩秒以上', () => {
+    const t = warm();
+    const from = t.f.length;
+    while (t.time < 600) t.valve(idle(t.time));
+    expect(Math.min(...t.F.slice(from))).toBeGreaterThan(0.5);
+    // 手推到底要 0.2 秒左右，這段也在漲。水龍頭從手上掉下來之前，都算順順漲
+    let shortest = Infinity;
+    for (let i = from; i < t.f.length; i += 20) {
+      const mine = new Tank(t.F[i + 1]);
+      let hand = t.f[i];
+      let full = 0;
+      while (mine.flow >= hand - 1e-9 || full === 0) {
+        hand = Math.min(hand + 8 * DT, FLOW);
+        mine.valve(hand);
+        if (hand === FLOW) full += DT;
+      }
+      shortest = Math.min(shortest, full);
+    }
+    expect(shortest).toBeGreaterThan(2);
   });
 });
 

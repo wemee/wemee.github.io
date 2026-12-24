@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
-import { CLOSE, FEW, LENGTH, MANY, NEAT, TRUTH, areaTo, bill, even, halve, review, scraps, snip, strips, whale } from './riemann';
+import { CLOSE, FEW, LENGTH, MANY, NEAT, TRUTH, aim, areaTo, bill, even, halve, review, scraps, slideSeam, snip, strips, whale } from './riemann';
 import { GOAL, RULES, TRACKS, estimate, places } from './riemann-race';
 
 const paste = (cuts: number[], pin: number) => bill(strips({ cuts, pin }));
@@ -36,6 +36,30 @@ describe('剪', () => {
     expect(snip([3, 9], 6, 0.1)).toEqual([3, 6, 9]);
     const cuts = [3, 9];
     expect(snip(cuts, 3.05, 0.1)).toBe(cuts);
+  });
+  // 手機的鯨魚 363 px 寬，桌機 1147
+  it.each([[363, 32], [1147, 64]])('鯨魚寬 %d px：%d 張以內，點哪一個 px 都剪得開', (wide, most) => {
+    const ux = wide / LENGTH;
+    for (const cuts of [[], [1.2, 2.2, 3.4, 9], ...[2, 4, 8, 16, 32, 64].filter((n) => n <= most).map(even)]) {
+      for (let px = 0; px <= wide; px += 3) {
+        const at = aim(cuts, px / ux, 10 / ux);
+        if (at === null) throw new Error(`${cuts.length + 1} 張，點 ${px} px 剪不開`);
+        // 落在手指旁邊，而且兩張都看得見
+        expect(Math.abs(at * ux - px)).toBeLessThanOrEqual(10.01);
+        const edges = [0, ...cuts, LENGTH];
+        expect(Math.min(...edges.map((c) => Math.abs(c - at))) * ux).toBeGreaterThan(3.5);
+        expect(snip(cuts, at, 0)).toHaveLength(cuts.length + 1);
+      }
+    }
+  });
+  it('窄到不能再剪就說不行', () => expect(aim(even(64), 5, 10 / 30)).toBeNull());
+  it('拖刀口：搬過去；拖到撞上隔壁或鯨魚的頭尾，兩張黏回一張', () => {
+    const cuts = [3, 6, 9];
+    expect(slideSeam(cuts, 1, 7, 0.2)).toEqual([3, 7, 9]);
+    for (const x of [8.9, 9, 11]) expect(slideSeam(cuts, 1, x, 0.2)).toEqual([3, 9]);
+    expect(slideSeam(cuts, 0, 0.1, 0.2)).toEqual([6, 9]);
+    expect(slideSeam(cuts, 2, LENGTH, 0.2)).toEqual([3, 6]);
+    expect(cuts).toEqual([3, 6, 9]);
   });
 });
 

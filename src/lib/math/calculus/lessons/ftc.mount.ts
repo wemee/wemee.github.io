@@ -6,13 +6,16 @@ import { drawFtc, poseOf, rigOf, yOf, type FtcLook, type Rig } from './ftc.draw'
 
 type Voice = ReturnType<typeof sound.noise>;
 
-/** 沒人碰的時候水龍頭自己開開關關：不會滿也不會空 */
-export const idle = (t: number): number => 1.05 * Math.sin(1.05 * t) + 0.45 * Math.sin(2.35 * t + 0.4);
+/**
+ * 沒人碰的時候水龍頭自己開開關關。水只在缸底附近上下：不管手什麼時候接過去，
+ * 往上推到底都還有兩秒以上可以漲（ftc.test.ts 守著），不會才剛抓住就滿了。
+ */
+export const idle = (t: number): number => 0.92 * Math.sin(1.7 * t) + 0.35 * Math.sin(2.5 * t + 0.3);
 
 /** 先跑過幾秒：打開頁面、回到「隨便玩」的時候，紙上就有畫好的線，水龍頭也正開著 */
-const HEAD = 7.4;
+const HEAD = 8;
 export function warm(): Tank {
-  const tank = new Tank(2.4);
+  const tank = new Tank(0.6);
   while (tank.time < HEAD) tank.valve(idle(tank.time));
   return tank;
 }
@@ -45,12 +48,12 @@ export function mountFtc(stage: HTMLElement) {
 
   /** 手抓在鴨子身上，不是水線上 */
   const belly = () => (r.small ? 8 : 12);
-  /** 是不是用手指／滑鼠按著的。用鍵盤的人沒有「按住」，要按空白鍵才停 */
-  let pressed = false;
   let going = false;
   /** 水龍頭開過、又關上之後過了幾秒 */
   let closed = 0;
   let opened = false;
+  /** 手一直往上推，可是缸已經滿了多久 */
+  let brim = 0;
   const used = { valve: 0, duck: 0 };
 
   function tick(dt: number): boolean {
@@ -83,19 +86,26 @@ export function mountFtc(stage: HTMLElement) {
       return false;
     });
   }
-  const letGo = () => {
-    pressed = false;
-    if (!driver) return;
+  /**
+   * who 放手了。換手的時候，瀏覽器會先讓新的抓住、再告訴舊的「焦點走了」，
+   * 所以只有正在帶的那一個說放手才算數。
+   */
+  const letGo = (who = driver) => {
+    if (!driver || who !== driver) return;
     driver = null;
-    if (!look.graded) tell('手放開，時間就停。再抓住接著跑');
+    const [other, name] = who === 'valve' ? [used.duck, '鴨子'] : [used.valve, '把手'];
+    // 這一邊看懂了、另一邊還沒碰過，就叫他換手
+    tell(`手放開，時間就停。${!look.exam && !other && used[who] > 1.6 ? `換抓${name}看看` : '再抓住接著跑'}`);
     paper.redraw();
   };
 
   /** 滿了、空了，水龍頭自己關 */
   function full(): void {
     const { level } = look.tank;
-    if (level > CAP - 0.06 && want > 0.2 && driver === 'valve') tell('滿了，自己關起來。馬桶水箱也是這樣');
-    else if (level < 0.06 && want < -0.2 && driver === 'valve') tell('沒水可以放了');
+    const top = level > CAP - 0.06 && want > 0.2 && driver === 'valve';
+    brim = top ? brim + DT : 0;
+    if (top) tell(brim < 2 ? '滿了，自己關起來。馬桶水箱也是這樣' : '滿了就推不上去。往下推，放掉一點');
+    else if (level < 0.06 && want < -0.2 && driver === 'valve') tell('沒水可以放了，往上推');
     else if (driver === 'duck' && Math.abs(look.tank.flow) >= FLOW - 0.01) tell('鴨子跑太快，水龍頭開到底也跟不上');
     else tell('');
   }
@@ -152,7 +162,6 @@ export function mountFtc(stage: HTMLElement) {
     start() {
       // 考完的那隻手要先放開，再按一次才是重考
       if (look.graded) enter(look.exam);
-      pressed = true;
       want = look.tank.flow;
       sound.click({ freq: 700, gain: 0.16 });
       grab('valve');
@@ -162,7 +171,7 @@ export function mountFtc(stage: HTMLElement) {
       // 靠近「關」就卡一下，不然手很難剛好停在 0
       if (Math.abs(want) < 0.07) want = 0;
     },
-    end: () => pressed && letGo(),
+    end: () => letGo('valve'),
     say: reading,
   });
   const duck = paper.grip({
@@ -171,7 +180,6 @@ export function mountFtc(stage: HTMLElement) {
     sound: false,
     start() {
       if (look.graded) enter(look.exam);
-      pressed = true;
       want = look.tank.level;
       quack();
       grab('duck');
@@ -179,14 +187,14 @@ export function mountFtc(stage: HTMLElement) {
     move(at) {
       want = Math.min(Math.max(levelAt(at[1]), 0), CAP);
     },
-    end: () => pressed && letGo(),
+    end: () => letGo('duck'),
     say: reading,
   });
   for (const g of [valve, duck]) {
-    g.el.classList.add('bare');
-    g.el.addEventListener('blur', letGo);
-    // 用鍵盤玩的人：方向鍵一格一格推，時間自己走；空白鍵停一下、再走
     const who: Driver = g === valve ? 'valve' : 'duck';
+    g.el.classList.add('bare');
+    g.el.addEventListener('blur', () => letGo(who));
+    // 用鍵盤玩的人：方向鍵一格一格推，時間自己走；空白鍵停一下、再走
     const [low, high, notch] = g === valve ? [-FLOW, FLOW, 0.2] : [0, CAP, 0.3];
     g.el.addEventListener('keydown', (e) => {
       const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, ' ': 0, Enter: 0 }[e.key];
