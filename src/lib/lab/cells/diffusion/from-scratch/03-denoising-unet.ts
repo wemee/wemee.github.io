@@ -1,7 +1,7 @@
 import { INK } from '@/lib/lab/colors';
 import { loadMnist, type Digit } from '@/lib/lab/denoise/digits';
 import LOSS from '@/lib/lab/denoise/loss.json';
-import { frame, hiss, picture, qSample, snow } from '@/lib/lab/denoise/paint';
+import { alike, frame, hiss, pct, picture, qSample, snow } from '@/lib/lab/denoise/paint';
 import { ready } from '@/lib/lab/denoise/ready';
 import { loadUNet, type UNet } from '@/lib/lab/denoise/unet';
 import { schedule } from '@/lib/lab/diffusion';
@@ -9,8 +9,11 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { call, num, pick } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
-export const ALPHABARS = schedule(200);
-const TOP = 0.25;
+/** notebook 的那三行：linspace(1e-4, 0.02, 200) 再乘 1000 / T，走到底才真的只剩雪花 */
+export const ALPHABARS = schedule(200, (1e-4 * 1000) / 200, (0.02 * 1000) / 200);
+/** 原圖剩 34%。再往右，模型就開始看不出是誰了 */
+export const START = 90;
+const TOP = 0.2;
 
 export interface Guess {
   t: number;
@@ -20,6 +23,9 @@ export interface Guess {
   x0: Float32Array;
   loss: number;
 }
+
+/** 走到底時 loss 只有萬分之一，三位小數會變成 0 */
+const short = (loss: number) => loss.toFixed(loss < 0.0095 ? 4 : 3);
 
 /** 看一眼、猜一次。input 通常是 q_sample(x, t, noise)，也可以整張都是雜訊 */
 export function guess(net: UNet, input: Float32Array, noise: ArrayLike<number>, t: number): Guess {
@@ -31,16 +37,6 @@ export function guess(net: UNet, input: Float32Array, noise: ArrayLike<number>, 
     return (v - Math.sqrt(1 - ab) * pred[i]) / Math.sqrt(ab);
   });
   return { t, input, x0, loss: sum / input.length };
-}
-
-/** 兩張圖有多像：-1～1，1 是一樣。0.8 以上，看起來就是同一個字 */
-export function alike(a: ArrayLike<number>, b: ArrayLike<number>): number {
-  const n = a.length;
-  let [ma, mb] = [0, 0];
-  for (let i = 0; i < n; i++) (ma += a[i] / n), (mb += b[i] / n);
-  let [ab, aa, bb] = [0, 0, 0];
-  for (let i = 0; i < n; i++) (ab += (a[i] - ma) * (b[i] - mb)), (aa += (a[i] - ma) ** 2), (bb += (b[i] - mb) ** 2);
-  return ab / Math.sqrt(aa * bb);
 }
 
 export interface View {
@@ -108,14 +104,14 @@ export function draw(ctx: Ctx, w: number, h: number, { now, truth }: View) {
     ctx.fillText('loss', small.x + small.size + 14, small.y + 50);
     ctx.font = `700 24px ${MONO}`;
     ctx.fillStyle = INK.orange;
-    ctx.fillText(now.loss.toFixed(3), small.x + small.size + 14, small.y + 77);
+    ctx.fillText(short(now.loss), small.x + small.size + 14, small.y + 77);
   } else {
     ctx.fillStyle = INK.dim;
     ctx.fillText('原圖', small.x, small.y + small.size + 17);
     ctx.textAlign = 'right';
     ctx.font = `700 14px ${MONO}`;
     ctx.fillStyle = INK.orange;
-    ctx.fillText(`loss ${now.loss.toFixed(3)}`, w, plot[1] - 2);
+    ctx.fillText(`loss ${short(now.loss)}`, w, plot[1] - 2);
   }
 
   const ax = axes(ctx, { box: plot, x: [0, 199], y: [0, TOP], xlabel: 't', xticks: [0, 50, 100, 150, 199], yticks: [0, 0.1, 0.2], size: wide ? 13 : 12 });
@@ -141,13 +137,13 @@ export default defineCell({
   `,
   params: {
     i: num(12, { min: 0, max: 99, label: '第幾張圖' }),
-    t: num(199, { min: 0, max: 199, label: '加到第幾步' }),
+    t: num(START, { min: 0, max: 199, label: '加到第幾步' }),
     again: call({ label: '重抽雜訊' }),
     seen: pick('q_sample(x, t, noise)', ['q_sample(x, t, noise)', 'noise'], { label: '給模型看什麼' }),
   },
   height: 340,
   demo: [{ set: 'i', to: 25, ms: 1500, hold: 1200 }],
-  note: '模型是 notebook 那個 TinyUNet 的瘦身版（11 萬 6 千個參數），先訓練好，在你的瀏覽器裡跑。橘線是它在 1000 張測試圖上每個 t 的平均 loss，黃點是現在這一張。',
+  note: '加噪的排程跟 notebook 一樣，走到 199 原圖只剩 0.6%。模型是 notebook 那個 TinyUNet 的瘦身版（11 萬 6 千個參數），先訓練好，在你的瀏覽器裡跑。橘線是它在 1000 張測試圖上每個 t 的平均 loss，黃點是現在這一張。',
   leaves: '純雜訊它也猜得出東西，可惜糊糊的。讓它一點一點猜回去，會變清楚嗎？',
 
   run(out) {
@@ -189,10 +185,13 @@ export default defineCell({
       view = { now, truth: real ? digits[i].x : null };
       stage.draw();
       if (changed.length < 4) hiss(real ? 1 - ALPHABARS[t] : 1);
-      stage.label = `${real ? `加到第 ${t} 步的 ${digits[i].label}` : '一整片雜訊'}，和模型一次猜出來的樣子，loss ${now.loss.toFixed(3)}`;
-      if (!real && t < 120) out.say('給它全是雜訊的圖，卻騙它只加到這裡，它就猜壞了。`t` 要說實話。');
-      else if (!real) out.say('底下什麼都沒有，它還是看到了筆畫。生成就是從這裡開始的。');
-      else if (t <= 12) out.say('雜訊淡到快看不見，反而最難猜，所以 `loss` 最高。');
+      stage.label = `${real ? `加到第 ${t} 步的 ${digits[i].label}` : '一整片雜訊'}，和模型一次猜出來的樣子，loss ${short(now.loss)}`;
+      if (!real && t < 50) out.say('給它全是雜訊的圖，卻騙它只加到這裡，它就猜壞了。`t` 要說實話。');
+      else if (!real && t < 135) out.say(`底下什麼都沒有。你說只加到第 ${t} 步，它就硬是看出筆畫來。`);
+      else if (!real) out.say('你老實說幾乎全是雜訊，它就只敢猜一團。一步一步問，字才長得出來。');
+      else if (t <= 4) out.say('雜訊淡到快看不見，反而最難猜，所以 `loss` 最高。');
+      else if (t >= 160) out.say(`原圖只剩 ${pct(Math.sqrt(ALPHABARS[t]))}，看一眼不可能猜到。\`loss\` 卻快要歸零了。`);
+      else if (t >= 115) out.say('它認不出來了，只好把可能的數字全部平均，糊成一團。');
       else if (changed.includes('t')) out.say('雪花越濃，`loss` 越低：整張幾乎都是雜訊，當然好猜。圖卻越來越糊。');
       else if (changed.includes('i')) {
         const sure = alike(now.x0, digits[i].x);

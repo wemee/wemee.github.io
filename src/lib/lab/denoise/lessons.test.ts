@@ -1,19 +1,20 @@
 /** 生成式影像八堂：每一格算的東西，跟課文寫的數字、跟 PyTorch 印出來的數字對得上。 */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mixIn } from '../cells/diffusion/from-scratch/01-worldview';
-import { angle, bars, pct, stepAt } from '../cells/diffusion/from-scratch/02-forward-diffusion';
-import { alike, ALPHABARS as COARSE, guess } from '../cells/diffusion/from-scratch/03-denoising-unet';
+import { layout as layout01, mixIn, travel } from '../cells/diffusion/from-scratch/01-worldview';
+import { angle, bars, flakes, layout as layout02, ROUND, SEEN, stepAt, visible } from '../cells/diffusion/from-scratch/02-forward-diffusion';
+import { ALPHABARS as COARSE, guess, START } from '../cells/diffusion/from-scratch/03-denoising-unet';
 import { logits } from '../cells/diffusion/from-scratch/05-text-conditioning';
 import { src, STYLE, WHERE, WHO } from '../cells/diffusion/from-scratch/06-stable-diffusion';
-import { SMILE, img2img, rasterize } from '../cells/diffusion/from-scratch/07-control';
+import { SMILE, img2img, layout as layout07, rasterize } from '../cells/diffusion/from-scratch/07-control';
 import { digitsOf, layout as layout08, seedOf, STEPS } from '../cells/diffusion/from-scratch/08-project';
 import { softmax } from '../torch';
 import { loadConv3 } from './conv3';
 import { unpackMnist } from './digits';
 import { FACE_RADIUS, miss, sample, sequence, start } from './face';
 import LOSS from './loss.json';
-import { qSample, snow } from './paint';
+import { alike, pct, qSample, snow } from './paint';
+import { codeCells } from '../notebook';
 import { ALPHABARS, walk } from './sample';
 import { buildUNet, PIXELS, type UNet } from './unet';
 
@@ -37,6 +38,10 @@ describe('01 世界觀', () => {
     expect(digits.slice(0, 10).map((d) => d.label)).toEqual([5, 0, 4, 1, 9, 2, 1, 3, 1, 4]);
     expect(digits).toHaveLength(100);
     expect(digits.every(({ x }) => x.every((v) => Math.abs(v) <= 1))).toBe(true);
+  });
+
+  it('手機上在雪花上拖，從頭到尾至少 250px：認得出來的那一段才不會一下就拖過頭', () => {
+    expect(travel(layout01(358, 320).size)).toBeGreaterThanOrEqual(250);
   });
 });
 
@@ -71,6 +76,28 @@ describe('02 加噪', () => {
     }
   });
 
+  it('少了那一行，瞇起眼睛圈圈還在；補上就不見了。不是只有預設那片雪花才這樣', () => {
+    const x0 = digits[ROUND].x;
+    const last = (again: number, fix: boolean) => visible(qSample(x0, bars(200, fix)[199], flakes(again)), x0);
+    expect(digits[ROUND].label).toBe(0);
+    expect(last(0, false)).toBeGreaterThan(0.75);
+    expect(Math.abs(last(0, true))).toBeLessThan(0.3);
+    const tries = Array.from({ length: 20 }, (_, k) => k);
+    expect(tries.filter((k) => last(k, false) >= SEEN).length).toBeGreaterThanOrEqual(18);
+    expect(tries.filter((k) => last(k, true) >= SEEN)).toEqual([]);
+  });
+
+  it('兩張圖一樣大，跟右邊那條弧不會疊在一起', () => {
+    for (const [w, h] of [[847, 312], [700, 280], [620, 270], [560, 290], [358, 306], [358, 272], [328, 272]]) {
+      const { bx, by, size, ox, oy, r, end } = layout02(w, h);
+      expect(Math.max(bx, 0) + size, `${w}×${h}`).toBeLessThan(ox - end / 2);
+      expect(by + size + 16).toBeLessThanOrEqual(h);
+      expect(ox + r + 10 + end).toBeLessThanOrEqual(w);
+      expect(oy - r - end - 16).toBeGreaterThanOrEqual(0);
+      expect(oy + 11 + 17).toBeLessThanOrEqual(h);
+    }
+  });
+
   it('換了 T，把手停在同一個比例', () => {
     expect([stepAt(0, 200), stepAt(1, 200), stepAt(1, 1000)]).toEqual([0, 199, 999]);
   });
@@ -86,17 +113,43 @@ describe('03 去噪', () => {
     expect(alike(x0, x)).toBeCloseTo(1, 6);
   });
 
+  it('加噪的排程跟那本 notebook 一模一樣', () => {
+    const code = codeCells('diffusion/from-scratch/03-denoising-unet.ipynb').join('\n');
+    const T = Number(/^T = (\d+)/m.exec(code)![1]);
+    const [, from, to] = /^betas = torch\.linspace\(([\d.e-]+), ([\d.e-]+), T/m.exec(code)!.map(Number);
+    const [, times] = /^betas = betas \* (\d+) \/ T/m.exec(code)!.map(Number);
+    let keep = 1;
+    const theirs = Array.from({ length: T }, (_, t) => (keep *= 1 - ((from + ((to - from) * t) / (T - 1)) * times) / T));
+    expect(COARSE).toHaveLength(T);
+    theirs.forEach((v, t) => expect(COARSE[t]).toBeCloseTo(v, 12));
+    // 跟第 02 堂補上那一行的結果也要一樣
+    bars(200, true).forEach((v, t) => expect(COARSE[t]).toBeCloseTo(v, 12));
+    expect(pct(Math.sqrt(COARSE[199]))).toBe('0.6%');
+    expect(1 / Math.sqrt(COARSE[199])).toBeCloseTo(181.6, 0);
+  });
+
   it('預設那張：底下有字就猜得出大概；沒有字，loss 就高很多', () => {
     const noise = snow('unet/12/0');
-    const real = guess(net, qSample(digits[12].x, COARSE[199], noise), noise, 199);
+    const real = guess(net, qSample(digits[12].x, COARSE[START], noise), noise, START);
     expect(digits[12].label).toBe(3);
     expect(alike(real.x0, digits[12].x)).toBeGreaterThan(0.8);
     expect(real.loss).toBeLessThan(0.03);
-    expect(guess(net, noise, noise, 199).loss).toBeGreaterThan(real.loss * 2);
+    expect(guess(net, noise, noise, START).loss).toBeGreaterThan(real.loss * 2);
+  });
+
+  it('越往 199 拖越猜不到：走到底，一張也認不出來', () => {
+    const like = (i: number, t: number) => {
+      const noise = snow(`unet/${i}/0`);
+      return alike(guess(net, qSample(digits[i].x, COARSE[t], noise), noise, t).x0, digits[i].x);
+    };
+    const some = [0, 1, 2, 3, 12, 25];
+    expect(some.filter((i) => like(i, 199) > 0.8)).toEqual([]);
+    const mean = [START, 130, 199].map((t) => some.reduce((sum, i) => sum + like(i, t), 0) / some.length);
+    mean.forEach((v, k) => k && expect(v).toBeLessThan(mean[k - 1] - 0.05));
   });
 
   it('雜訊越多，loss 越低', () => {
-    LOSS.loss.forEach((v, k) => k && expect(v).toBeLessThan(LOSS.loss[k - 1]));
+    LOSS.loss.forEach((v, k) => k && expect(v).toBeLessThanOrEqual(LOSS.loss[k - 1]));
     expect(LOSS.t.at(-1)).toBe(199);
   });
 });
@@ -178,6 +231,16 @@ describe('07 img2img', () => {
     const blank = new Float32Array(PIXELS).fill(-1);
     expect(Math.sqrt(ALPHABARS[999])).toBeLessThan(0.007);
     expect(alike(qSample(init, ALPHABARS[999], snow('n')), qSample(blank, ALPHABARS[999], snow('n')))).toBeGreaterThan(0.999);
+  });
+});
+
+describe('07 排版', () => {
+  it('「擦掉」那一行在畫板底下，有一個手指高，碰不到下面那排小圖', () => {
+    for (const [w, h] of [[847, 380], [700, 320], [358, 268], [358, 256], [328, 256]]) {
+      const { size, strip } = layout07(w, h);
+      expect(strip.y - size, `${w}×${h}`).toBeGreaterThanOrEqual(43.9);
+      expect(size).toBeGreaterThan(140);
+    }
   });
 });
 

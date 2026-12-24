@@ -75,6 +75,8 @@ export function draw(ctx: Ctx, w: number, h: number, glyphs: Glyph[][], margin: 
 }
 
 const STYLE = `
+/* 手機的輸入框是 16px，旁邊撐寬度的字是 15px，八個數字會少一截 */
+@media (max-width: 719px) { .code .slot.text { font-size: 16px; } }
 .take { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
 .take button { min-height: 44px; padding: 0 16px; border: 0; background: ${INK.raise}; color: ${INK.text}; font: 15px ${SANS}; cursor: pointer; }
 .take button:focus-visible { outline: 3px solid ${INK.touch}; outline-offset: 2px; }
@@ -100,7 +102,11 @@ export default defineCell({
     n: num(2, { min: 1, max: 6, label: '寫幾張' }),
   },
   height: 300,
-  demo: [{ set: 'seed', to: 25, ms: 900, hold: 2200 }],
+  demo: [
+    { set: 'prompt', to: '20', hold: 60 },
+    { set: 'prompt', to: '200', hold: 60 },
+    { set: 'prompt', to: '2008', hold: 2200 },
+  ],
   note: 'pipe 是第 03 堂那種小模型，11 萬 6 千個參數，整個在你的瀏覽器裡跑，只會寫 0 到 9。notebook 用的是 sd-turbo，可以吃一整句話。',
 
   run(out) {

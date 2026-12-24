@@ -1,12 +1,12 @@
-import { clamp } from '@/lib/kit';
-import { INK } from '@/lib/lab/colors';
+import { INK, rampRGB } from '@/lib/lab/colors';
 import { loadMnist } from '@/lib/lab/denoise/digits';
-import { frame, hiss, picture, qSample, snow, squint } from '@/lib/lab/denoise/paint';
+import { alike, frame, hiss, pct, picture, qSample, snow, squint } from '@/lib/lab/denoise/paint';
 import { ready } from '@/lib/lab/denoise/ready';
+import { SIZE } from '@/lib/lab/denoise/unet';
 import { schedule } from '@/lib/lab/diffusion';
 import { defineCell } from '@/lib/lab/live/cell';
 import { call, num, snip } from '@/lib/lab/live/params';
-import { MONO, type Ctx } from '@/lib/lab/plot';
+import { bitmap, MONO, type Ctx } from '@/lib/lab/plot';
 
 /** 位置 0～1 → 第幾步。T 換了，還是停在同一個比例的地方 */
 export const stepAt = (at: number, T: number) => Math.round(at * (T - 1));
@@ -16,14 +16,22 @@ export const angle = (ab: number) => Math.acos(Math.sqrt(ab));
 /** 論文是 T = 1000、每步 1e-4 → 0.02。步數少了幾倍，fix 就把每一步加重幾倍 */
 export const bars = (T: number, fix: boolean) => schedule(T, fix ? 0.1 / T : 1e-4, fix ? 20 / T : 0.02);
 
-export const pct = (v: number) => `${v < 0.1 ? (v * 100).toFixed(1) : Math.round(v * 100)}%`;
-
 /** 平均過的圖對比會變淡，拉回一樣的明暗才好比較 */
 export function contrast(values: Float32Array): Float32Array {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length) || 1;
   return values.map((v) => ((v - mean) / sd) * 0.6 - 0.35);
 }
+
+/** 又粗又圓的 0：瞇著眼最看得出來的一張 */
+export const ROUND = 56;
+/** 第幾次重抽 → 哪一片雪花。第一片挑過，後面的抽到什麼算什麼 */
+export const flakes = (again: number) => snow(`x${again + 20}`);
+
+/** 瞇起眼睛之後，跟瞇著看原圖有多像 */
+export const visible = (xt: ArrayLike<number>, x0: ArrayLike<number>) => alike(squint(xt), squint(x0));
+/** 低於這個，人就看不出圈圈了 */
+export const SEEN = 0.66;
 
 export interface View {
   T: number;
@@ -33,38 +41,46 @@ export interface View {
   alphabars: Float64Array;
 }
 
-/** (ox, oy) 是圓心：往右是原圖，往上是純雜訊 */
+/** 兩張一樣大的雪花，和右邊那條弧。(ox, oy) 是圓心：往右是原圖，往上是純雜訊 */
 export function layout(w: number, h: number) {
   if (w >= 620) {
-    const size = Math.min(h - 26, w * 0.36);
     const end = 52;
-    const r = Math.min(h - 104, w * 0.32);
+    const r = Math.min(h - 110, w * 0.235);
     const ox = w - r - end - 12;
-    const blur = Math.min(size * 0.74, ox - size - 128);
-    return { wide: true, size, blur, bx: size + 28, by: size - blur, r, ox, oy: h - 34, end };
+    const size = Math.min(h - 26, (ox - end / 2 - 24 - 30) / 2);
+    return { wide: true, size, bx: size + 24, by: 0, r, ox, oy: r + end + 24, end };
   }
-  const size = Math.min(h - 130, w * 0.41);
+  // 手機：兩張疊起來。弧上面那張雜訊的小圖有一半在圓心左邊，要讓出來
   const end = 36;
-  const r = Math.min(h - 100, w - size - end - 40);
-  return { wide: false, size, blur: h - size - 48, bx: 0, by: size + 24, r, ox: w - r - end - 8, oy: h - 46, end };
+  const size = (h - 42) / 2;
+  const r = Math.min(h - 100, w - size - end * 1.5 - 20);
+  return { wide: false, size, bx: 0, by: size + 21, r, ox: w - r - end - 11, oy: (h + r + end - 14) / 2, end };
+}
+
+/** 模糊的圖放大時要跟著糊，一格一格的反而看不出形狀 */
+function soft(ctx: Ctx, values: ArrayLike<number>, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(bitmap(SIZE, SIZE, (r, c) => rampRGB('dusk', (values[r * SIZE + c] + 1) / 2)), x, y, size, size);
+  ctx.restore();
 }
 
 export function draw(ctx: Ctx, w: number, h: number, { T, t, x0, noise, alphabars }: View) {
-  const { wide, size, blur, bx, by, r, ox, oy, end } = layout(w, h);
+  const { wide, size, bx, by, r, ox, oy, end } = layout(w, h);
   const [keep, add] = [Math.sqrt(alphabars[t]), Math.sqrt(1 - alphabars[t])];
   const xt = qSample(x0, alphabars[t], noise);
   const spot = (ab: number): [number, number] => [ox + Math.sqrt(ab) * r, oy - Math.sqrt(1 - ab) * r];
 
   picture(ctx, xt, 0, 0, size);
   frame(ctx, 0, 0, size);
-  picture(ctx, contrast(squint(xt)), bx, by, blur);
-  frame(ctx, bx, by, blur);
+  soft(ctx, contrast(squint(xt)), bx, by, size);
+  frame(ctx, bx, by, size);
   ctx.font = `${wide ? 14 : 13}px ${MONO}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = INK.dim;
-  ctx.fillText(`xt，t = ${t}`, 0, size + 17);
-  ctx.fillText('瞇起眼睛', bx, by + blur + 17);
+  ctx.fillText(`xt，t = ${t}`, 0, size + 16);
+  ctx.fillText('瞇起眼睛', bx, by + size + 16);
 
   ctx.strokeStyle = INK.faint;
   ctx.lineWidth = 1;
@@ -113,8 +129,9 @@ export function draw(ctx: Ctx, w: number, h: number, { T, t, x0, noise, alphabar
 
   picture(ctx, x0, ox + r + 10, oy - end + 4, end);
   frame(ctx, ox + r + 10, oy - end + 4, end);
-  picture(ctx, noise, ox - end / 2, oy - r - end - 16, end);
-  frame(ctx, ox - end / 2, oy - r - end - 16, end);
+  const top = oy - r - end - 16;
+  picture(ctx, noise, ox - end / 2, top, end);
+  frame(ctx, ox - end / 2, top, end);
 
   ctx.fillStyle = INK.touch;
   ctx.beginPath();
@@ -124,16 +141,15 @@ export function draw(ctx: Ctx, w: number, h: number, { T, t, x0, noise, alphabar
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  // 兩個百分比各自跟著自己那條影子的盡頭：雜訊在小圖旁邊，原圖在圓心底下
   ctx.font = `700 ${wide ? 17 : 14}px ${MONO}`;
+  ctx.textAlign = 'left';
   ctx.fillStyle = INK.white;
   ctx.textBaseline = 'top';
   ctx.fillText(`原圖 ${pct(keep)}`, ox, oy + 11);
   ctx.fillStyle = INK.violet;
-  ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  const tall = clamp((oy + y) / 2, oy - r + 14, oy - 14);
-  ctx.fillText('雜訊', ox - 13, tall - 10);
-  ctx.fillText(pct(add), ox - 13, tall + 10);
+  ctx.fillText(`雜訊 ${pct(add)}`, ox + end / 2 + 10, top + end / 2);
 }
 
 export default defineCell({
@@ -155,14 +171,14 @@ export default defineCell({
     at: num(0.5, { min: 0, max: 1, step: 0.005, label: '現在是第幾步', show: (v, all) => String(stepAt(v, all.T)) }),
     again: call({ label: '重抽雜訊' }),
   },
-  height: 320,
+  height: 310,
   demo: [{ set: 'at', to: 1, ms: 1500, hold: 1600 }],
-  note: '「瞇起眼睛」是把每個像素跟旁邊的平均，再把對比拉開。兩個百分比是 ab.sqrt() 和 (1 - ab).sqrt()：加起來不是 100%，平方加起來才是 1，所以每一步都落在圓上。',
+  note: 'x0 是 MNIST 的第 56 張，一個又粗又圓的 0。「瞇起眼睛」是把每個像素跟旁邊的平均，再把對比拉開。兩個百分比是 ab.sqrt() 和 (1 - ab).sqrt()：加起來不是 100%，平方加起來才是 1，所以每一步都落在圓上。',
   leaves: 'x_t 要幾張有幾張了。那誰來看著它，把雜訊猜回去？',
 
   run(out) {
     let view: View | null = null;
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [280, 360] : [268, 310]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [270, 312] : [272, 306]), label: '加了雜訊的數字，和它在四分之一圓上的位置' }, (ctx, w, h) => {
       if (view) draw(ctx, w, h, view);
     });
 
@@ -196,7 +212,7 @@ export default defineCell({
       const digits = await ready(out, loadMnist());
       if (!digits) return;
       const t = stepAt(at, T);
-      view = { T, t, x0: digits[1].x, noise: snow(`x${again}`), alphabars: bars(T, fix) };
+      view = { T, t, x0: digits[ROUND].x, noise: flakes(again), alphabars: bars(T, fix) };
       stage.draw();
       const [keep, add] = [Math.sqrt(view.alphabars[t]), Math.sqrt(1 - view.alphabars[t])];
       stage.label = `第 ${t} 步：原圖 ${pct(keep)}，雜訊 ${pct(add)}`;
@@ -204,6 +220,7 @@ export default defineCell({
       if (at > 0.97) {
         const left = pct(keep);
         if (keep < 0.02) out.say(fix && T < 1000 ? `一樣 ${T} 步，每步加重 ${1000 / T} 倍，走到底只剩 ${left}。圈圈真的不見了。` : `T = ${T}，走到底只剩 ${left}。這次瞇著眼也找不到了。`);
+        else if (T <= 200 && visible(qSample(view.x0, view.alphabars[t], view.noise), view.x0) < SEEN) out.say(`原圖還剩 ${left}，只是這片雪花剛好蓋住圈圈。換一片再看。`);
         else if (T <= 200) out.say(`最後一步了，原圖還剩 ${left}，圈圈還在。點 \`betas * 1000 / T\` 那行試試。`);
         else out.say(`T = ${T}，走到底還剩 ${left}，快要看不見了。`);
       } else if (changed.includes('again') && again > 0) out.say('雜訊整片換掉，弧上的位置沒動。混多少只看第幾步。');

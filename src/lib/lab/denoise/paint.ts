@@ -56,6 +56,19 @@ export function squint(values: ArrayLike<number>, sigma = 2, n = SIZE): Float32A
   return blur(blur(values, 1, n), n, 1);
 }
 
+/** 0.36 → 36%，0.0055 → 0.6% */
+export const pct = (v: number) => `${v < 0.1 ? (v * 100).toFixed(1) : Math.round(v * 100)}%`;
+
+/** 兩張圖有多像：-1～1，1 是一樣。0.8 以上，看起來就是同一個字 */
+export function alike(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  const n = a.length;
+  let [ma, mb] = [0, 0];
+  for (let i = 0; i < n; i++) (ma += a[i] / n), (mb += b[i] / n);
+  let [ab, aa, bb] = [0, 0, 0];
+  for (let i = 0; i < n; i++) (ab += (a[i] - ma) * (b[i] - mb)), (aa += (a[i] - ma) ** 2), (bb += (b[i] - mb) ** 2);
+  return ab / Math.sqrt(aa * bb);
+}
+
 /** 雜訊佔多少，嘶嘶聲就多大 */
 export const hiss = (share: number) =>
   sound.noise({ attack: 0.02, hold: 0.04, release: 0.16, gain: 0.05 * share * share, filter: { type: 'bandpass', freq: 2600 + 2400 * share, q: 0.5 }, id: 'snow', gap: 60 });

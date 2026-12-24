@@ -1,3 +1,4 @@
+import { createLoop } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { frame, picture, qSample, snow } from '@/lib/lab/denoise/paint';
 import { ready } from '@/lib/lab/denoise/ready';
@@ -9,6 +10,9 @@ import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
 const STEPS = 10;
 const STRENGTHS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+
+/** 「擦掉」要有一個手指高 */
+const ROW = 44;
 
 type Stroke = [number, number][];
 
@@ -50,7 +54,8 @@ export function layout(w: number, h: number) {
   const gap = wide ? 40 : 14;
   const boards = wide ? 3 : 2;
   const tile = Math.min((w - 9 * 4) / 10, wide ? 62 : 34);
-  const size = Math.min((w - gap * (boards - 1)) / boards, h - tile - (wide ? 58 : 52));
+  // 圖底下那一行 ROW 高：左邊是標籤，畫板那格的右邊是「擦掉」，不佔畫板
+  const size = Math.min((w - gap * (boards - 1)) / boards, h - tile - ROW - (wide ? 20 : 18));
   return { wide, size, noisy: size + gap, out: (boards - 1) * (size + gap), strip: { y: h - tile - (wide ? 20 : 18), tile, step: wide ? Math.min((w - tile) / 9, tile + 24) : (w - tile) / 9 } };
 }
 
@@ -60,6 +65,8 @@ export interface View {
   out: Float32Array;
   strength: number;
   strip: (Float32Array | null)[];
+  /** 左邊那張是他自己畫的，不是一開始放的笑臉 */
+  mine: boolean;
 }
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
@@ -71,9 +78,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillStyle = color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(label, x, size + 19);
+    ctx.fillText(label, x, size + (wide ? 27 : 26));
   };
-  put(v.init, 0, '你畫的（在這裡畫）', INK.text, INK.touch);
+  put(v.init, 0, v.mine ? '你畫的' : '在這裡畫', INK.text, INK.touch);
   if (wide) put(v.noisy, noisy, `先加雜訊，加到 ${Math.round(v.strength * 100)}% 的地方`);
   put(v.out, out, wide ? '再從那裡去噪回來' : '去噪回來', INK.cyan, INK.cyan);
 
@@ -90,9 +97,10 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 }
 
 const CLEAR = `
-.redraw { position: absolute; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: ${INK.text}; font: 15px ${SANS}; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.redraw { position: absolute; translate: -100% 0; height: ${ROW}px; padding: 0 0 0 20px; border: 0; background: none; color: ${INK.text}; font: 15px ${SANS}; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.redraw:disabled { visibility: hidden; }
 .redraw:focus-visible { outline: 3px solid ${INK.touch}; }
-@media (hover: hover) { .redraw:hover { background: ${INK.touch}; color: ${INK.well}; } }`;
+@media (hover: hover) { .redraw:hover { color: ${INK.touch}; } }`;
 
 export default defineCell({
   ask: '隨手畫一張，它能改成 6 嗎？',
@@ -109,7 +117,7 @@ export default defineCell({
     strength: num(0.4, { min: 0.1, max: 1, step: 0.1, label: '改多少' }),
   },
   height: 380,
-  demo: [{ set: 'strength', to: 0.7, ms: 1300, hold: 1300 }],
+  demo: [{ set: 'digit', to: '3', hold: 2200 }],
   note: 'pipe 換成第 03 堂那種只會畫數字的小模型，整個在你的瀏覽器裡跑，所以咒語只能是 0 到 9。strength 的意思跟 Stable Diffusion 一樣：10 步裡只走最後那幾步。',
   leaves: '你的草稿它看得懂了。怎麼包成一個工具，讓別人也能用？',
 
@@ -120,7 +128,7 @@ export default defineCell({
     let pen: Stroke | null = null;
     let noise = snow('ink1');
     const blank = new Float32Array(PIXELS).fill(-1);
-    const view: View = { init: rasterize(strokes), noisy: blank, out: blank, strength: out.values.strength, strip: STRENGTHS.map(() => null) };
+    const view: View = { init: rasterize(strokes), noisy: blank, out: blank, strength: out.values.strength, strip: STRENGTHS.map(() => null), mine: false };
 
     /** 正在算的那一條；自己的算完，再補下面那一排 */
     let job: { walk: Walk; slot: number } | null = null;
@@ -128,10 +136,11 @@ export default defineCell({
     let stale = false;
     const key = (s: number) => STRENGTHS.findIndex((v) => Math.abs(v - s) < 0.03);
 
-    const stage = out.canvas({ height: (w) => (w >= 620 ? [320, (w - 80) / 3 + 130] : [250, (w - 14) / 2 + 88]), label: '左邊是你畫的，右邊是它改的' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 620 ? [320, (w - 80) / 3 + ROW + 82] : [256, (w - 14) / 2 + ROW + 52]), label: '左邊是你畫的，右邊是它改的' }, (ctx, w, h) => {
       draw(ctx, w, h, view);
       const { size } = layout(w, h);
-      Object.assign(clear.style, { left: `${size - 64}px`, top: '0px' });
+      Object.assign(clear.style, { left: `${size}px`, top: `${size}px` });
+      clear.disabled = !strokes.length;
     });
 
     const clear = document.createElement('button');
@@ -143,7 +152,13 @@ export default defineCell({
       () => {
         strokes = [];
         sample = false;
-        redraw();
+        view.init = view.noisy = view.out = blank;
+        view.strip.fill(null);
+        view.mine = false;
+        main = job = null;
+        stale = false;
+        stage.draw();
+        out.say(null);
       },
       { signal: out.signal },
     );
@@ -169,11 +184,8 @@ export default defineCell({
         job = null;
         stale = false;
       }
-      nudge();
+      loop.start();
     };
-
-    // 迴圈睡著之後，畫布上的拖曳會叫醒它；按「擦掉」不會，借一次重畫
-    let nudge = () => stage.draw();
 
     stage.drag({
       start(p) {
@@ -183,9 +195,11 @@ export default defineCell({
           if (STRENGTHS[i]) out.set('strength', STRENGTHS[i]);
           return false;
         }
-        if (p.x > size || p.y > size) return false;
+        // 從框線上起筆也算，手指沒那麼準
+        if (p.x > size + 6 || p.y > size + 6) return false;
         if (sample) strokes = [];
         sample = false;
+        view.mine = true;
         pen = [[(p.x / size) * SIZE, (p.y / size) * SIZE]];
         strokes = [...strokes, pen];
         redraw();
@@ -211,8 +225,9 @@ export default defineCell({
       stage.canvas.style.cursor = p && p.x < size && p.y < size ? 'crosshair' : '';
     });
 
-    out.loop(() => {
-      if (!net || !main) return;
+    /** 算一小段。回傳 false 就是全部算完了 */
+    const work = (): void | false => {
+      if (!net || !main) return false;
       for (const from = performance.now(); performance.now() - from < 10; ) {
         if (!main.done) {
           main.step();
@@ -234,11 +249,19 @@ export default defineCell({
         }
         job.walk.step();
       }
+    };
+    // 不用 out.loop：那個只有值變了、碰了畫布才會醒，這裡每次重算都要自己叫醒它
+    const loop = createLoop({
+      element: out.el,
+      update: () => void (work() === false && loop.pause()),
+      render: () => stage.draw(),
     });
+    out.signal.addEventListener('abort', () => loop.destroy());
 
     const tell = (changed: string[]) => {
       const { digit, strength, again } = out.values;
-      if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
+      if (!strokes.length) out.say(strength < 0.25 ? '紙是空的，雜訊又太薄，它沒東西可以改。把 `strength` 往右拖。' : `你什麼都沒畫，它還是寫得出 \`${digit}\`：看著雪花，它自己畫。`);
+      else if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
       else if (strength <= 0.35) out.say(`只動了最後幾步，幾乎還是你畫的，看不太出是 \`${digit}\`。`);
       else if (changed.includes('digit')) out.say(`同一張草稿，叫它當 \`${digit}\`，它就往 \`${digit}\` 修。`);
       else if (changed.includes('again') && again > 0) out.say('草稿沒變，換一片雜訊，修出來又不一樣。');

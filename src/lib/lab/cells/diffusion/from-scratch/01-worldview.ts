@@ -1,4 +1,4 @@
-import { ease, sound } from '@/lib/kit';
+import { clamp, ease, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { loadMnist, type Digit } from '@/lib/lab/denoise/digits';
 import { frame, hiss, picture, snow } from '@/lib/lab/denoise/paint';
@@ -20,7 +20,7 @@ export interface Found {
 
 export function layout(w: number, h: number) {
   if (w >= 620) {
-    const size = Math.min(h, w * 0.47);
+    const size = Math.min(h - 11, w * 0.47); // 下緣留給把手
     const x = size + 40;
     return { wide: true, size, pad: { x, y: 34, w: Math.min(w - x, 460), h: 150 }, trail: { x, y: h - 98, tile: 72, gap: 14 } };
   }
@@ -28,10 +28,31 @@ export function layout(w: number, h: number) {
   return { wide: false, size, pad: { x: size + 14, y: 0, w: w - size - 14, h: 212 }, trail: { x: 0, y: h - 70, tile: 48, gap: 12 } };
 }
 
-export function draw(ctx: Ctx, w: number, h: number, image: Float32Array, found: Found[]) {
+/** 在雪花上要拖多遠，才會從 100% 走到 0。手機的圖太小，一比一會太敏感 */
+export const travel = (size: number) => Math.max(260, size);
+
+/** 圖的下緣當滑軌：黃的把手停在雜訊佔的那個比例，左右各一個箭頭 */
+function grip(ctx: Ctx, size: number, s: number) {
+  const [gw, gh] = [34, 20];
+  const x = clamp(s * size, gw / 2, size - gw / 2);
+  ctx.fillStyle = INK.touch;
+  ctx.fillRect(0, size - 2, x, 4);
+  ctx.fillRect(x - gw / 2, size - gh / 2, gw, gh);
+  ctx.fillStyle = INK.well;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x + side * 12, size);
+    ctx.lineTo(x + side * 5, size - 5);
+    ctx.lineTo(x + side * 5, size + 5);
+    ctx.fill();
+  }
+}
+
+export function draw(ctx: Ctx, w: number, h: number, image: Float32Array, found: Found[], s: number) {
   const { wide, size, pad, trail } = layout(w, h);
   picture(ctx, image, 0, 0, size);
   frame(ctx, 0, 0, size);
+  grip(ctx, size, s);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   if (wide) {
@@ -74,7 +95,7 @@ const STYLE = `
 
 export default defineCell({
   ask: '滿天雪花裡，藏了哪個數字？',
-  invite: '把 `s` 慢慢往左拖，一認出來就按那個數字。',
+  invite: '在雪花上慢慢往左拖，一認出來就按那個數字。',
   code: `
     x0, label = mnist[[[i]]]  # 先不告訴你是幾
 
@@ -113,7 +134,7 @@ export default defineCell({
     const stage = out.canvas({ height: (w) => (w >= 620 ? [340, 440] : [300, 330]), label: '一片雪花，底下藏著一個手寫數字' }, (ctx, w, h) => {
       if (!digits.length) return;
       ctx.translate(shake ? Math.sin(shake * 60) * shake * 24 : 0, 0);
-      draw(ctx, w, h, image, found);
+      draw(ctx, w, h, image, found, out.values.s);
       if (out.thumb) return;
       const { wide, pad } = layout(w, h);
       Object.assign(keys.style, { left: `${pad.x}px`, top: `${pad.y}px`, width: `${pad.w}px`, gridTemplateColumns: `repeat(${wide ? 5 : 3}, 1fr)`, gridAutoRows: wide ? '64px' : '46px', gap: wide ? '8px' : '6px' });
@@ -122,6 +143,29 @@ export default defineCell({
       next.style.gridColumn = wide ? '1 / -1' : 'span 2';
       next.style.order = '10';
       next.style.fontSize = wide ? '17px' : '15px';
+    });
+
+    // 直接把雪花撥開。程式碼裡的 s 靠在螢幕左緣，手機上拖沒幾步就到底
+    let from = 0;
+    const onSnow = (p: { x: number; y: number }) => {
+      const { size } = layout(stage.width, stage.height);
+      return p.x <= size && p.y <= size + 12;
+    };
+    stage.drag({
+      start(p) {
+        if (!digits.length || !onSnow(p)) return false;
+        from = out.values.s;
+        return true;
+      },
+      move(p) {
+        const { size } = layout(stage.width, stage.height);
+        out.set('s', from + (p.x - p.startX) / travel(size));
+      },
+    });
+    stage.hover((p) => {
+      const on = !!p && onSnow(p);
+      stage.canvas.style.cursor = on ? 'ew-resize' : '';
+      out.light(on ? 's' : null);
     });
 
     const keys = document.createElement('div');
@@ -178,7 +222,7 @@ export default defineCell({
         sound.thud({ gain: 0.25 });
         refresh();
         play();
-        return out.say(`不是 \`${n}\`。把 \`s\` 再往左拖一點。`);
+        return out.say(`不是 \`${n}\`。雪花再往左拖一點。`);
       }
       solved = true;
       found.push({ image: mixIn(digits[i].x, noise, s), label: n, s });

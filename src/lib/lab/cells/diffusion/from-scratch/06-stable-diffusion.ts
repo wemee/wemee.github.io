@@ -108,7 +108,7 @@ export default defineCell({
     plt.imshow(image); plt.axis("off")
   `,
   params: {
-    seed: pick('1', ['0', '1'], { label: '種子' }),
+    seed: pick('0', ['0', '1'], { label: '種子' }),
     who: pick('a corgi', WHO, { label: '主角' }),
     where: pick('on a beach', WHERE, { label: '地點' }),
     style: pick('photorealistic', STYLE, { label: '畫法' }),
@@ -198,9 +198,9 @@ export default defineCell({
       stage.label = `${prompt}，種子 ${p.seed}${latent ? '，還沒解碼的底稿' : ''}`;
       if (latent) out.say('它真正畫的是 4 張 64×64 的小底稿，放大成照片是 VAE 的工作。');
       else if (changed.includes('seed') && !changed.includes('who')) out.say('話一個字都沒改，雜訊換了，構圖就整個換了。');
-      else if (view.axis === 'who') out.say(p.who === 'a corgi' && moved.length !== 1 ? null : '主角換了，站的地方跟背後的景大致還在。構圖是那團雜訊決定的。');
+      else if (view.axis === 'who') out.say(p.who === 'a corgi' && moved.length !== 1 ? null : '主角換了，還是站在差不多的地方。構圖大半是那團雜訊決定的。');
       else if (view.axis === 'where') out.say('背景整個換掉，主角還待在差不多的地方。它們來自同一團雜訊。');
-      else out.say('畫法換了，構圖留著。雜訊管位置，字管內容。');
+      else out.say('畫法換了，構圖大致留著。雜訊管位置，字管內容。');
     };
   },
 });
