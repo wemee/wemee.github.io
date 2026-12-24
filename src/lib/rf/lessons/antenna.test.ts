@@ -17,6 +17,9 @@ describe('一排天線', () => {
   it('N 根半波長的指向性就是 N；根數加倍，寬度減半', () => {
     for (const n of [2, 4, 8, 16]) expect(measure(row({ n })).peakDb).toBeCloseTo(10 * Math.log10(n), 2);
     expect(measure(row({ n: 16 })).widthDeg! / measure(row({ n: 8 })).widthDeg!).toBeCloseTo(0.5, 1);
+    // 兩根隔半個波長，半功率寬度剛好 60 度；八根是 12.8 度
+    expect(measure(row({ n: 2 })).widthDeg!).toBeCloseTo(60, 2);
+    expect(measure(row({ n: 8 })).widthDeg!).toBeCloseTo(12.8, 1);
   });
   it('往東轉 27 度，每根晚 0.25 奈秒', () => {
     expect(delayNs(row({ aim: hut }))).toBeCloseTo(0.25, 2);

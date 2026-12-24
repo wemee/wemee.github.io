@@ -85,7 +85,11 @@ export function measure(row: Row): { peakDb: number; widthDeg: number | null; si
     for (let i = main; i >= 0 && i < list.length; i += way) if (stop(i)) return i;
     return null;
   };
-  const half = [-1, 1].map((way) => edge(way as 1 | -1, (i) => list[i] <= peak * Math.SQRT1_2));
+  // 掉到一半功率的地方落在兩格中間，要內插，不然寬度會多出 0.1 度
+  const half = [-1, 1].map((way) => {
+    const i = edge(way as 1 | -1, (j) => list[j] <= peak * Math.SQRT1_2);
+    return i === null ? null : i - way * ((peak * Math.SQRT1_2 - list[i]) / (list[i - way] - list[i]));
+  });
   /** 從主瓣往外走，走到不再變暗的地方就是第一條暗縫 */
   const dip = [-1, 1].map((way) => edge(way as 1 | -1, (i) => list[i + way] !== undefined && list[i + way] > list[i]));
   let side = 0;
