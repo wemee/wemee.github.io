@@ -46,7 +46,7 @@ import Sheet from '@/components/math/Sheet.astro';
       tex={String.raw`\p{mean}{c_k} = \p{mean}{\frac{1}{N}\sum_{n}}\, \p{points}{z_n}\, \p{turn}{e^{-2\pi i\, k\, n/N}}`}
       parts={{
         mean: '所有點加起來除以點數，就是重心',
-        points: '你畫的那一筆，等距離取 N 個點',
+        points: '描一圈的路上取 N 個點，抬筆飛過去的也算',
         turn: '紙往反方向轉，描完剛好 k 圈',
       }}
       say="ck 等於 N 分之 1 乘以每一點 zn 乘以 e 的負 2πi k n 除以 N 次方，全部加起來"
