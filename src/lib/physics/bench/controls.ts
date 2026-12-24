@@ -1,7 +1,7 @@
 /**
  * 旋鈕、撥桿、按鈕、指示燈的接線。畫面在 src/components/physics/ 的同名零件。
  *   const gap = knob('gap', (v) => rebuild(v));      gap.value;  gap.value = 0.3（不會觸發 callback）
- *   const power = toggle('power', (on) => …);        power.on = true
+ *   const power = toggle('power', (on) => …);        power.on = true;  power.disabled = true
  *   const go = button('go', () => …);                go.lit = true;  go.disabled = true
  *   const ok = lamp('ok');                            ok.on = true;  ok.blink()
  */
@@ -142,6 +142,7 @@ export interface Toggle {
   /** 設值只動畫面，不會呼叫 callback */
   on: boolean;
   readonly el: HTMLButtonElement;
+  disabled: boolean;
 }
 
 /** 撥桿的兩段聲音：彈簧過中點的「喀」，接點撞上去的「噠」 */
@@ -165,6 +166,12 @@ export function toggle(target: string | HTMLButtonElement, onFlip?: (on: boolean
     },
     set on(on) {
       set(on);
+    },
+    get disabled() {
+      return el.disabled;
+    },
+    set disabled(off) {
+      el.disabled = off;
     },
   };
   return api;

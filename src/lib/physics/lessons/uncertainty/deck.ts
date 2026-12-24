@@ -3,7 +3,7 @@
  * 畫面在 pages/physics/uncertainty.astro 與 components/physics/uncertainty/。
  */
 import { clamp, createLoop, createRng, damp, debug, fitCanvas, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { BEAM, GUESS, bet, button, scope, toggle, type Beam } from '@/lib/physics/bench';
+import { BEAM, GUESS, bet, button, createRests, scope, toggle, writeNumber, type Beam } from '@/lib/physics/bench';
 import { EarTest, need, RUNGS, verdict } from './ear';
 import { nameOf } from './keys';
 import { claimed, hzOf, NM_PER_MS, overlap, samples, shapeOf, speedOf, type Cut } from './packet';
@@ -17,12 +17,14 @@ const SHORT = 2.4;
 const A4: [number, number] = [69, 70];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 export function deck() {
   const root = $('un');
   const still = reducedMotion();
   const rng = createRng();
+  const rests = createRests();
+  /** 考試裡的停頓。捲走的時候帶子停、聲音停，題目也要跟著停 */
+  const wait = (ms: number) => rests.rest(ms / 1000);
   const shapes = { slant: shapeOf('slant'), square: shapeOf('square'), double: shapeOf('double') };
 
   let cut: Cut = 'slant';
@@ -151,12 +153,8 @@ export function deck() {
   const blur = $('un-blur');
   const meter = $('un-meter');
   const ladder = $('un-ladder');
-  /** 小數點包一層，等寬字的點太空，樣式裡收窄 */
-  const write = (el: HTMLElement, v: number) => {
-    // 兩個數字乘起來就是下限，0.24 奈米不能只寫 0.2
-    const text = v.toFixed(v < 1 ? 2 : v < 10 ? 1 : 0);
-    if (el.textContent !== text) el.innerHTML = text.replace('.', '<b>.</b>');
-  };
+  // 兩個數字乘起來就是下限，0.24 奈米不能只寫 0.2
+  const write = (el: HTMLElement, v: number) => writeNumber(el, v.toFixed(v < 1 ? 2 : v < 10 ? 1 : 0));
   const show = () => {
     const shape = shapes[cut];
     const half = (ms / 2 / WINDOW) * 100;
@@ -468,6 +466,7 @@ export function deck() {
     element: root,
     update(dt) {
       clock += dt;
+      rests.tick(dt);
       if (idle) {
         // 一輪 8 秒：長 → 短 → 長，短的那頭多停一下
         const c = 0.5 - 0.5 * Math.cos((clock / 8) * Math.PI * 2);

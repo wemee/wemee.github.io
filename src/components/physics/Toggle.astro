@@ -57,6 +57,7 @@ const { id, label, on = '開', off = '關', checked = false, size = 58, bare = f
   /* 上下翻面會先壓扁再彈出來，看起來就是撥桿越過中點 */
   .bat { transform: scaleY(-1); transition: transform 0.11s cubic-bezier(0.5, 0, 0.3, 1.5); }
   [aria-checked='true'] .bat { transform: scaleY(1); }
-  button:hover .bat path:first-child { fill: var(--shell-hover); }
+  button:disabled { cursor: default; opacity: 0.5; }
+  @media (hover: hover) { button:hover:not(:disabled) .bat path:first-child { fill: var(--shell-hover); } }
   @media (prefers-reduced-motion: reduce) { .bat { transition: none; } }
 </style>
