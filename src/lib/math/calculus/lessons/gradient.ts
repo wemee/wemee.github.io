@@ -127,6 +127,8 @@ export const NOSE = FLATS.find((f) => f.name === '鼻尖')!.at;
 export const MOUTH = FLATS.find((f) => f.name === '嘴巴')!.at;
 /** 霧裡從這裡出發：額頭上，一路往下坡會走進眼窩 */
 export const START: Pt = [-0.42, 2.5];
+/** 每次起霧換一個地方出發，都在斜坡上 */
+export const STARTS: readonly Pt[] = [START, [1.3, -1.6], [2.7, 2.6], [-2.85, -2.5]];
 
 /** 規則走的一步：往下坡走，越陡走越遠 */
 export const descend = ([x, y]: Pt, eta: number): Pt => {
@@ -150,6 +152,30 @@ export function placeOf(at: Pt): Place {
   if (steep(at) > REST * 2) return '';
   for (const f of FLATS) if (f.kind === 'pit' && Math.hypot(f.at[0] - at[0], f.at[1] - at[1]) < 0.3) return f.name as Place;
   return (at[0] / 3.9) ** 2 + ((at[1] + 0.15) / 4.95) ** 2 > 1 ? '枕頭' : '';
+}
+
+/** 平走一步：照腳下的平方向直直踩出去，地會彎，會差一點點，落地前拉回一樣高的地方 */
+export function levelStep(from: Pt, to: Pt): Pt {
+  const h = height(from);
+  let at = to;
+  for (let i = 0; i < 6; i++) {
+    const [fx, fy] = grad(at);
+    const l = fx * fx + fy * fy;
+    if (l < 1e-4) return to;
+    const k = (height(at) - h) / l;
+    at = [at[0] - k * fx, at[1] - k * fy];
+  }
+  return Math.hypot(at[0] - to[0], at[1] - to[1]) < 0.3 ? at : to;
+}
+
+/** 往平的方向 t 伸腳最遠伸多遠：等高線轉得急的地方，伸太遠就不在同一條線上了 */
+export function levelReach(from: Pt, t: number, most: number): number {
+  for (let d = most; d > 0.2; d *= 0.9) {
+    const to: Pt = [from[0] + d * Math.cos(t), from[1] + d * Math.sin(t)];
+    const at = levelStep(from, to);
+    if (at !== to && Math.hypot(at[0] - to[0], at[1] - to[1]) < 0.14) return d;
+  }
+  return Math.min(most, 0.2);
 }
 
 /** 離谷底只剩一小段路就會自己滑下去。回傳滑下去的路，還太遠就是 null */

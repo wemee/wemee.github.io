@@ -55,8 +55,8 @@ import Tex from '@/components/math/Tex.astro';
     <p>規矩都一樣，從哪裡出發，就決定你卡在哪裡。</p>
     <p>鉛筆線的每一筆，畫的就是他們往下走的方向。這張臉整張都是梯度。</p>
   </Note>
-  <Challenge goals={['起霧的時候，平平地走三步，不上也不下', '找一個平的地方放他，但不是谷底', '從鼻頭出發，走進嘴巴']}>
-    第一題要「再起霧」。步子多大你決定。
+  <Challenge goals={['在霧裡平平地走三步，不上也不下', '找一個平的地方放他，但不是谷底', '從鼻頭出發，走進嘴巴']}>
+    第一題要在霧裡做。步子多大，你決定。
   </Challenge>
   <Note id="flat" hint="第二題做到了再說">
     山頂是平的，鼻樑上面那個凹下去的地方也是平的。梯度等於 0 只代表腳下是平的，不代表到底了。
@@ -77,7 +77,11 @@ import Tex from '@/components/math/Tex.astro';
 <style>
   :global(#stage) { background: var(--paper); }
   .stage-tools { flex-wrap: nowrap; }
+  /* 分數比一行字高，黃色要連分母一起包 */
+  :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.3em 0.35em; }
   @media (max-width: 860px) {
+    /* 蓋上去的章比格子大，會把整頁撐寬 5px */
+    :global(.score canvas) { margin: -13px; }
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }
   }

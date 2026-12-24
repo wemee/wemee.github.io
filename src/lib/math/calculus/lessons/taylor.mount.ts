@@ -190,13 +190,14 @@ export function mountTaylor(stage: HTMLElement): void {
   const sloth = sheet.grip({
     at: [0, 0],
     label: '樹懶的肚子，也就是展開的中心 a',
-    step: 0.05,
+    step: 0.1,
     lock: ([x]) => {
       const squash = Math.cos(PSI * tilt);
       let q = clamp(x / squash, -edge(), edge());
       // 波頂、波底、過零的地方有一點黏，數字才會剛剛好
       const near = branch.id === 'wave' ? Math.round(q / CREST) * CREST : Math.round(q);
-      if (Math.abs(q - near) * sheet.ux < 7) q = near;
+      // 方向鍵一格 0.1，黏的範圍要比它小，不然永遠走不開
+      if (Math.abs(q - near) < Math.min(7 / sheet.ux, 0.08)) q = near;
       return [q * squash, sheet.inv(place(sheet, tilt, q, f(q)))[1] - drop()];
     },
     say: () => `a 等於 ${num(a)}，貼紙念起來是 ${coef.slice(0, 4).map((_, k) => short(derivative(coef, k))).join('、')}`,

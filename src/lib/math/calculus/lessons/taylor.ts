@@ -44,7 +44,11 @@ const hill: Branch = {
   series(a, n) {
     const rho = Math.hypot(a, 1);
     const theta = Math.atan2(1, a);
-    return Array.from({ length: n + 1 }, (_, k) => ((k % 2 ? -1 : 1) * Math.sin((k + 1) * theta)) / rho ** (k + 1));
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const s = Math.sin((k + 1) * theta);
+      // 該是 0 的地方會剩 1e-15，乘上 21! 就變成好幾萬
+      return Math.abs(s) < 1e-13 * (k + 1) ? 0 : ((k % 2 ? -1 : 1) * s) / rho ** (k + 1);
+    });
   },
   // 取大小：|1/(1+z²)|
   land: (x, y) => 1 / Math.hypot(1 + x * x - y * y, 2 * x * y),

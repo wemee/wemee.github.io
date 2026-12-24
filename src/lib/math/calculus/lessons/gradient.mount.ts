@@ -1,7 +1,7 @@
 /** 第 6 課的接線：霧裡伸腳試、散霧、丟斗笠、調步子、撒一把人。地形在 gradient.ts，畫在 gradient.draw.ts */
 import { clamp, createRng, damp, debug, ease, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
-import { FLATS, MOUTH, NOSE, REST, START, contour, descend, grad, height, placeOf, slide, slopeAlong, steep, type Place } from './gradient';
+import { FLATS, MOUTH, NOSE, REST, START, STARTS, contour, descend, grad, height, levelReach, levelStep, placeOf, slide, slopeAlong, steep, type Place } from './gradient';
 import * as D from './gradient.draw';
 
 /** 一步最多跨多遠；比這短就當作腳縮回來 */
@@ -10,8 +10,6 @@ const TINY = 0.13;
 /** 自己走最多走幾步 */
 const MOST = 240;
 const ETA = { min: 0.01, max: 0.5 };
-/** 每次起霧換一個地方出發，都在斜坡上 */
-const STARTS: readonly Pt[] = [START, [1.3, -1.6], [2.7, 2.6], [-2.85, -2.5]];
 
 const far = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const mix = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -153,7 +151,7 @@ export function mountGradient(stage: HTMLElement): void {
     if (hop || walking) return;
     const [fx, fy] = grad(pos);
     const l = Math.hypot(fx, fy);
-    if (l < 0.02) return;
+    if (l < 0.02 || (phase === 'map' && l <= REST)) return;
     // 箭頭從斗笠邊緣算起，平緩的地方才看得到；越陡越長
     const rim = hatSize(p) / p.ux;
     const long = rim * 1.15 + (phase === 'fog' ? 0.62 : 1.5) * Math.tanh(l * 0.9);
@@ -192,6 +190,7 @@ export function mountGradient(stage: HTMLElement): void {
     const under = hatSize(p) + size;
     for (const c of count) say(c.text, c.at, c.gap + size);
     if (showMouth && phase === 'map') say('最低的在這裡', MOUTH, 0.95 * p.uy);
+    if (phase === 'map' && !tag && !hop && ['grad', 'fx', 'fy'].includes(litPart() ?? '') && steep(pos) <= REST) say('這裡是平的，梯度是 0', pos, -under);
     // 鼻子附近往上寫，才不會蓋住鼻孔和嘴巴
     if (tag && !hop) say(tag.text, tag.at, phase === 'map' && tag.at[1] > -1 && tag.at[1] < 0 ? -under : under);
   }
@@ -219,24 +218,20 @@ export function mountGradient(stage: HTMLElement): void {
     return [clamp(x, b.x[0], b.x[1]), clamp(y, b.y[0], b.y[1])];
   };
   /** 平的地方有一點黏，才放得準 */
-  const sticky = (at: Pt): Pt => FLATS.find((f) => far(f.at, at) * sheet.ux < 8)?.at ?? at;
-  /** 伸腳：離平走的方向不到幾度，就剛好踩在一樣高的地方 */
+  const sticky = (at: Pt): Pt => FLATS.find((f) => far(f.at, at) * sheet.ux < 10)?.at ?? at;
+  /** 伸腳：離平走的方向不到幾度，就剛好擺在平的方向上 */
   function reachOut(at: Pt): Pt {
-    const d = Math.min(far(pos, at), REACH);
+    let d = Math.min(far(pos, at), REACH);
     if (d < 1e-6) return pos;
-    const t = Math.atan2(at[1] - pos[1], at[0] - pos[0]);
-    const put = (a: number): Pt => [pos[0] + d * Math.cos(a), pos[1] + d * Math.sin(a)];
-    if (d < TINY || steep(pos) < 0.12) return put(t);
-    const h = height(pos);
-    let [lo, hi] = [t - 0.1, t + 0.1];
-    const up = height(put(lo)) - h;
-    if (up * (height(put(hi)) - h) > 0) return put(t);
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      if ((height(put(mid)) - h) * up > 0) lo = mid;
-      else hi = mid;
+    let t = Math.atan2(at[1] - pos[1], at[0] - pos[0]);
+    if (d > TINY && steep(pos) > 0.1) {
+      const [fx, fy] = grad(pos);
+      const level = Math.atan2(fx, -fy);
+      const off = Math.atan2(Math.sin(t - level), Math.cos(t - level));
+      const side = Math.abs(off) < 0.1 ? 0 : Math.abs(off) > Math.PI - 0.1 ? Math.PI : NaN;
+      if (!Number.isNaN(side)) d = levelReach(pos, (t = level + side), d);
     }
-    return put(lo);
+    return [pos[0] + d * Math.cos(t), pos[1] + d * Math.sin(t)];
   }
 
   let started = false;
@@ -340,23 +335,26 @@ export function mountGradient(stage: HTMLElement): void {
     aim = NaN;
   }
 
-  function step(to: Pt): void {
-    const [h0, d, g] = [height(pos), far(pos, to), steep(pos)];
+  function step(aimed: Pt): void {
+    const g = steep(pos);
+    const v = slopeAlong(pos, Math.atan2(aimed[1] - pos[1], aimed[0] - pos[0]));
+    const flat = Math.abs(v) < 0.12 * g;
+    const to = flat && g > 0.1 ? levelStep(pos, aimed) : aimed;
     clearRing();
     seen.push(pos);
     if (seen.length > 7) seen.shift();
     path.push(...(path.length ? [] : [pos]));
     leap(to, 260, () => {
       path.push(to);
-      const up = height(to) - h0;
-      const flat = g > 0.2 && Math.abs(up) < 0.1 * g * d;
-      level = flat ? level + 1 : 0;
+      level = flat && g > 0.1 ? level + 1 : 0;
       if (level >= 3) {
         line = { h: height(to), k: 1, hold: 3.5 };
         test.check(0);
       } else if (level) test.say(`平走 ${level} 步，再 ${3 - level} 步`);
-      else test.say('');
-      arrive();
+      else test.say(round && g <= 0.1 ? '這裡到處都平，先去陡一點的地方' : '');
+      // 三步走完先讓他看一眼那條線，再決定要不要滑下去
+      if (level === 3 && !still) later = window.setTimeout(arrive, 1500);
+      else arrive();
     });
   }
 

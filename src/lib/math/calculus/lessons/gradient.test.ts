@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../../kit/rng';
 import type { Pt } from '../../paper/pen';
-import { FLATS, MOUTH, NOSE, REST, START, bend, contour, descend, grad, height, kindOf, placeOf, slide, slopeAlong, steep, walk } from './gradient';
+import { FLATS, MOUTH, NOSE, REST, START, STARTS, bend, contour, descend, grad, height, kindOf, levelReach, levelStep, placeOf, slide, slopeAlong, steep, walk } from './gradient';
 
 /** 臉上到處撒點，不要只測幾個好看的地方 */
 const spots: Pt[] = [];
@@ -139,5 +139,25 @@ describe('照規則走', () => {
     expect(steep(MOUTH)).toBeLessThan(REST);
     expect(placeOf(MOUTH)).toBe('嘴巴');
     expect(placeOf(NOSE)).toBe('');
+  });
+
+  it('每次起霧的地方，都有辦法平走三步：一樣高、不會先滑進坑裡', () => {
+    /** 每一步盡量伸到 most 那麼遠，往 side 那邊平走三步 */
+    const walkable = (from: Pt, side: number, most: number) => {
+      let p = from;
+      for (let i = 0; i < 3; i++) {
+        const [fx, fy] = grad(p);
+        const t = Math.atan2(fx * side, -fy * side);
+        if (steep(p) <= 0.1 || (i && slide(p))) return false;
+        const d = levelReach(p, t, most);
+        const to: Pt = [p[0] + d * Math.cos(t), p[1] + d * Math.sin(t)];
+        p = levelStep(p, to);
+        expect(d).toBeGreaterThan(0.2);
+        expect(Math.hypot(p[0] - to[0], p[1] - to[1])).toBeLessThan(0.14);
+        expect(height(p)).toBeCloseTo(height(from), 2);
+      }
+      return true;
+    };
+    for (const from of STARTS) expect(walkable(from, 1, 0.6) || walkable(from, -1, 0.6), `${from}`).toBe(true);
   });
 });

@@ -104,6 +104,11 @@ describe('兩顆果子', () => {
 });
 
 describe('貼紙上的數字', () => {
+  it('小山掛在 0：單數張一定剛好是 0，乘上階乘也不會跑出雜訊', () => {
+    const c = hill.series(0, MOST);
+    for (let k = 1; k <= MOST; k += 2) expect(derivative(c, k)).toBe(0);
+    for (let k = 0; k <= MOST; k += 2) expect(c[k]).toBeCloseTo((-1) ** (k / 2), 9);
+  });
   it.each([[0, '0'], [-1, '−1'], [0.5, '0.5'], [-0.125, '−0.13'], [24, '24'], [-720, '−720'], [40320, '4萬'], [-3628800, '−363萬'], [479001600, '4.8億'], [1e30, '爆掉'], [-1e30, '負爆']] as const)('%f 寫成 %s', (v, s) => {
     expect(short(v)).toBe(s);
   });

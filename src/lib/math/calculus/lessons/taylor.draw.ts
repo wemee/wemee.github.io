@@ -465,11 +465,14 @@ export function drawStickers(p: Plot, all: readonly Sticker[], x0: number, x1: n
       x = left + w / 2;
       left += w + GAP;
     }
-    const [r, s] = [(i < open ? size : w) / 2, size / 2];
+    // 公式點到的那張壓在堆裡，就抽出來舉高給你看
+    const pulled = i < open && !!part && p.lit === part;
+    const [r, s] = [(i < open && !pulled ? size : w) / 2, size / 2];
+    if (pulled) x = Math.max(x, x0 + r);
     if (part) p.hits.push({ part, points: [[x - r, y - s], [x + r, y - s], [x + r, y + s], [x - r, y + s]], area: true });
     g.save();
     g.globalAlpha = Math.min(k * 2, 1);
-    g.translate(x, y);
+    g.translate(x, pulled ? y - size * 1.2 : y);
     g.rotate(noise(i * 1.7, 3) * 0.09);
     g.scale(1 + (1 - k) * 0.9, 1 + (1 - k) * 0.9);
     const fold = s * 0.45;
@@ -491,7 +494,8 @@ export function drawStickers(p: Plot, all: readonly Sticker[], x0: number, x1: n
     g.lineTo(r - fold, s - fold);
     g.lineTo(r - fold, s);
     g.stroke();
-    if (i >= open || (i === open - 1 && w <= size)) write(g, text, 0, -1, { size: font, align: 'center', halo: false });
+    // 疊起來那堆只有最上面一張看得到，字太長就只寫刪節號
+    if (i >= open - 1 || pulled) write(g, i >= open || pulled || w <= size ? text : '…', 0, -1, { size: font, align: 'center', halo: false });
     g.restore();
   });
 }
