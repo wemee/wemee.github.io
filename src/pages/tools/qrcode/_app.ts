@@ -1,10 +1,11 @@
 import { copyButton, createIntake, download, say } from '@/components/tools/shared';
 import { clamp, createLoop, createSpring, damp, debug, ease, fitCanvas, lerp, mountMuteButton, onDrag, read, reducedMotion, shareCanvas, sound, write, type Voice } from '@/lib/kit';
 import { contentOf, wifiText } from '@/lib/qrcode/content';
-import { capacity, damage, type Damage } from '@/lib/qrcode/damage';
+import { blinded, capacity, damage, narrowDown, settle, type Damage } from '@/lib/qrcode/damage';
 import { encode, LEVELS, QUIET, type Level, type Qr } from '@/lib/qrcode/encode';
 import { toCanvas, toSvg } from '@/lib/qrcode/output';
 import type { Found } from '@/lib/qrcode/read';
+import { fitUrl, isUrlLike } from '@/lib/qrcode/wrap';
 import { around, draw, drawCode, drawStroke, fitPhoto, fold, INK, RED, SPILL, toSticker, toWall, trace, YELLOW, type Photo, type Place, type Point, type Quad, type Scene } from './_scene';
 import { DEMO } from './_demo';
 import { scanPhoto, scanSticker } from './_scanner';
@@ -19,6 +20,8 @@ const pass = $<HTMLInputElement>('#qr-pass');
 const chip = $('.chip');
 const why = $('.why');
 const note = $('.note');
+const hint = $('.hint');
+const HINT = hint.textContent!;
 const gauge = $('.gauge');
 const spot = $('.spot');
 const pad = $('.pad');
@@ -47,6 +50,8 @@ let peel = { ...REST };
 let health: Damage = { hurt: 0, limit: 0, left: Infinity, eyes: [0, 0, 0] };
 /** 真的掃過的結果。null 是還沒掃 */
 let alive: boolean | null = null;
+/** 掛掉之後，拉到哪一級救得回來，也是真的掃過才說。null 是都試過了沒救，undefined 是還沒試完 */
+let rescue: Level | null | undefined;
 
 const typed = () => (kind === 'wifi' ? (ssid.value.trim() ? wifiText({ name: ssid.value.trim(), password: pass.value }) : '') : input.value.trim());
 const peeled = () => Math.hypot(peel.x - REST.x, peel.y - REST.y) > 0.01;
@@ -77,6 +82,8 @@ function arrange() {
   fitText();
   // 摸得到的範圍只比貼紙大一點，旁邊留給捲動
   const edge = wide ? 34 : 8;
+  pad.style.setProperty('--edge', `${edge}px`);
+  pad.style.setProperty('--tilt', `${place.angle}rad`);
   Object.assign(pad.style, { left: `${r.left - box.left - edge}px`, top: `${r.top - box.top - edge}px`, width: `${r.width + edge * 2}px`, height: `${r.height + edge * 2}px` });
   const ratio = Math.min(devicePixelRatio || 1, 2);
   paint.width = paint.height = Math.round(place.side * (1 + SPILL * 2) * ratio);
@@ -122,6 +129,7 @@ function show() {
     reprint = { start: performance.now(), before: qr ?? null };
     qr = fits;
     alive = null;
+    rescue = undefined;
     rescan();
   }
   paintGauge();
@@ -182,59 +190,85 @@ function cover(ctx: CanvasRenderingContext2D, side: number, wall: string, back: 
   }
 }
 
-function measure(): Record<Level, Damage | null> {
+/** 只看有沒有蓋到，還沒問過解碼器 */
+function guess(sheet: Qr): Damage {
   maskCtx.clearRect(0, 0, 256, 256);
   cover(maskCtx, 256, '#000', '#000');
   const { data } = maskCtx.getImageData(0, 0, 256, 256);
-  const covered = (u: number, v: number) => data[(Math.floor(v * 256) * 256 + Math.floor(u * 256)) * 4 + 3] > 127;
-  const each = (l: Level) => sheets[l] && damage(sheets[l], covered);
-  return { L: each('L'), M: each('M'), Q: each('Q'), H: each('H') };
+  return damage(sheet, (u, v) => data[(Math.floor(v * 256) * 256 + Math.floor(u * 256)) * 4 + 3] > 127);
 }
-let all: Record<Level, Damage | null>;
 
-async function scan() {
-  wantScan = false;
-  all = measure();
-  health = all[qr.level]!;
-  paintGauge();
-
-  const full = qr.size + QUIET * 2;
+/** 把這一張連漆帶撕的樣子畫出來，真的拿去讀 */
+function ask(sheet: Qr) {
+  const full = sheet.size + QUIET * 2;
   const px = clamp(Math.floor(640 / full), 3, 12);
   const side = full * px;
   scanCanvas.width = scanCanvas.height = side;
-  drawCode(scanCtx, qr, px);
+  drawCode(scanCtx, sheet, px);
   scanCtx.globalCompositeOperation = 'destination-over';
   scanCtx.fillStyle = '#fff';
   scanCtx.fillRect(0, 0, side, side);
   scanCtx.globalCompositeOperation = 'source-over';
   cover(scanCtx, side, '#fff', '#dddce5');
-  const at = (QUIET + qr.size - 9) * px;
+  const at = (QUIET + sheet.size - 9) * px;
+  return scanSticker(scanCtx.getImageData(0, 0, side, side), sheet.version > 1 ? { x: at, y: at, px } : undefined);
+}
 
+async function scan() {
+  wantScan = false;
   scanning = true;
   const sheet = qr;
   const expected = source;
+  const before = guess(sheet);
   try {
-    const text = await scanSticker(scanCtx.getImageData(0, 0, side, side), qr.version > 1 ? { x: at, y: at, px } : undefined);
+    const { text, fixed } = await ask(sheet);
     root.classList.remove('no-scan');
-    if (sheet === qr) judge(text === expected); // 等答案的時候換了一張，這個答案就不算
+    // 等答案的時候換了一張，這個答案就不算
+    if (sheet === qr) {
+      const ok = text === expected;
+      health = settle(before, sheet, ok, fixed);
+      judge(ok);
+      if (!ok) await findRescue(sheet, expected);
+    }
   } catch {
-    // 解碼程式載不到（離線）：碼還是能下載，只是沒辦法當場驗
+    // 解碼程式載不到（離線）：碼還是能下載，只是沒辦法當場驗，量尺用估的
     root.classList.add('no-scan');
+    alive = null;
+    health = before;
+    paintGauge();
     refresh();
   }
   scanning = false;
 }
 
+/** 掛了：同一片塗鴉，從低到高換每一級真的讀讀看。手一動就停，留給下一次 */
+async function findRescue(sheet: Qr, expected: string) {
+  if (blinded(health) || health.hurt <= health.limit) return; // 眼睛被蓋住，換哪一級都一樣
+  const tried: Parameters<typeof narrowDown>[1] = [];
+  for (const level of LEVELS.slice(LEVELS.indexOf(sheet.level) + 1)) {
+    const higher = sheets[level];
+    if (!higher) continue;
+    const { text } = await ask(higher);
+    if (wantScan || sheet !== qr) return;
+    tried.push({ qr: higher, alive: text === expected });
+    if (text === expected) break;
+  }
+  rescue = tried.at(-1)?.alive ? tried.at(-1)!.qr.level : null;
+  health = narrowDown(health, tried);
+  paintGauge();
+  refresh();
+}
+
 function judge(ok: boolean) {
   const before = alive;
   alive = ok;
-  if (ok && !demo.on && health.hurt > best && health.hurt <= health.limit) {
+  rescue = undefined;
+  if (ok && !demo.on && health.hurt > best) {
     best = health.hurt;
     broke = true;
     write('wemee:qrcode', { best: Math.round(best * 1000) / 1000 });
-    paintGauge();
   }
-  if (before !== ok) paintGauge();
+  paintGauge();
   if (before !== null && before !== ok) {
     if (ok) {
       sound.tone({ freq: 2050, type: 'square', hold: 0.06, release: 0.03, gain: 0.05 });
@@ -269,8 +303,7 @@ function paintGauge() {
   }
   const fill = clamp(health.hurt / TOP, 0, 1);
   gauge.style.setProperty('--fill', String(fill));
-  // 剛好踩在線上時，差一格就會和真的掃描結果對不上，以掃描結果為準
-  gauge.dataset.over = String(health.hurt > health.limit || (alive === false && health.left <= 1));
+  gauge.dataset.over = String(health.hurt > health.limit);
   $('.hurt').textContent = health.hurt > 0.004 ? `壞 ${percent(Math.min(health.hurt, 0.99))}` : '';
   const flag = $('.best');
   flag.hidden = best < 0.03;
@@ -284,7 +317,7 @@ function setLevel(level: Level) {
   show();
 }
 $('.gauge').addEventListener('change', (e) => {
-  handOver(true);
+  act(true);
   setLevel((e.target as HTMLInputElement).value as Level);
 });
 /** 直接抓著線拖。停在最近的一級 */
@@ -297,7 +330,7 @@ const nearest = (p: Point, box: DOMRect) => {
 onDrag(gauge, {
   point: (e) => ({ x: e.clientX, y: e.clientY }),
   start(p) {
-    handOver(true);
+    act(true);
     setLevel(nearest(p, gauge.getBoundingClientRect()));
   },
   move: (p) => setLevel(nearest(p, gauge.getBoundingClientRect())),
@@ -308,6 +341,24 @@ onDrag(gauge, {
 const hide = (name: string, hidden: boolean) => {
   button(name).hidden = hidden;
 };
+
+/** 剛剛發生的事：沒開成、存好了。留到使用者做下一個動作為止，重掃和示範都不能洗掉它 */
+let told: { text: string; at: 'do' | 'read' } | null = null;
+/** 寫在他剛按的那顆按鈕旁邊 */
+function tell(text: string, at: 'do' | 'read' = 'do') {
+  told = { text, at };
+  refresh();
+}
+function hush() {
+  if (!told) return;
+  told = null;
+  refresh();
+}
+/** 使用者動手了。keep 是漆留著 */
+function act(keep = false) {
+  hush();
+  handOver(keep);
+}
 
 function refresh() {
   dirty = true;
@@ -340,31 +391,59 @@ function refresh() {
   }
   $('[data-do="copy-text"] [data-copy-label]').textContent = content.kind === 'url' ? '複製網址' : kind === 'wifi' ? '複製密碼' : '複製文字';
 
-  if (tooLong) setNote('中文大約 980 個字是極限。');
-  else if (making && text) setNote(`${qr.size}×${qr.size} 格${qr.level !== wanted ? `，太長了，容錯先降到 ${qr.level}` : qr.version > 15 ? '，很密，別印太小' : ''}`);
-  else if (making) setNote('');
+  put(note, told?.at === 'do', !making ? '' : tooLong ? '中文大約 980 個字是極限。' : text ? sizeNote() : '');
+  put(hint, told?.at === 'read', HINT);
 
-  if (making) {
-    const state = alive === false ? 'lost' : 'locked';
-    chip.dataset.state = tooLong ? 'lost' : state;
-    chip.firstElementChild!.textContent = tooLong ? '裝不下' : alive === false ? '掃不到了' : contentOf(source).kind === 'wifi' ? `Wi-Fi：${ssid.value.trim()}` : source.replace(/^https?:\/\//, '').slice(0, 80);
-    why.textContent = tooLong ? '刪短一點，或把內容放上網頁，改放網址。' : root.classList.contains('no-scan') ? '解碼程式沒載到，現在沒辦法替你驗。碼一樣能下載。' : reason();
-  }
+  const { state, label, more } = tag();
+  chip.dataset.state = state;
+  chip.firstElementChild!.textContent = label;
+  why.textContent = more;
 }
 
-const setNote = (text: string) => {
-  if (note.textContent !== text) note.textContent = text;
-};
+/** 有新消息就寫新消息，沒有就寫平常的 */
+function put(line: HTMLElement, news: boolean, usual: string) {
+  const text = news ? told!.text : usual;
+  line.classList.toggle('news', news);
+  if (line.textContent !== text) line.textContent = text;
+}
+const sizeNote = () => `${qr.size}×${qr.size} 格${qr.level !== wanted ? `，太長了，容錯先降到 ${qr.level}` : qr.version > 15 ? '，很密，別印太小' : ''}`;
+
+/** 正拖著東西在視窗上面 */
+let dragging: { text: boolean } | null = null;
+/** 照片讀到哪了：正在找、找完了、解碼程式沒載到 */
+let search: 'busy' | 'done' | 'broken' = 'done';
+
+/** 碼下面那張籤：現在是什麼狀況就寫什麼，一律從這裡算出來 */
+function tag(): { state: 'locked' | 'lost' | 'busy'; label: string; more: string } {
+  if (dragging) return { state: 'busy', label: dragging.text ? '放手就變成碼' : '放手就讀', more: '' };
+  if (mode === 'camera') return { state: 'busy', label: '對準 QR Code', more: '畫面只在這一頁裡看，不會傳出去。' };
+  if (mode === 'photo') {
+    if (search === 'busy') return { state: 'busy', label: '找找看…', more: '' };
+    if (search === 'broken') return { state: 'lost', label: '讀不了', more: '解碼程式沒載下來，連上網路再試一次。' };
+    if (picked < 0) return { state: 'lost', label: '沒讀到', more: '圖裡找不到完整的 QR Code。拍正一點、四周留一點白再試。' };
+    const content = contentOf(found[picked].text);
+    return {
+      state: 'locked',
+      label: content.kind === 'url' ? content.host : content.kind === 'wifi' ? `Wi-Fi：${content.name}` : '讀到了',
+      more: found.length > 1 ? `一共 ${found.length} 個，點圖上的框換一個。` : content.kind === 'url' ? '先看清楚網址，再決定要不要開。' : '',
+    };
+  }
+  if (root.classList.contains('too-long')) return { state: 'lost', label: '裝不下', more: '刪短一點，或把內容放上網頁，改放網址。' };
+  return {
+    state: alive === false ? 'lost' : 'locked',
+    label: alive === false ? '掃不到了' : contentOf(source).kind === 'wifi' ? `Wi-Fi：${ssid.value.trim()}` : source.replace(/^https?:\/\//, '').slice(0, 80),
+    more: root.classList.contains('no-scan') ? '解碼程式沒載到，現在沒辦法替你驗。碼一樣能下載。' : reason(),
+  };
+}
 
 function reason(): string {
   const { hurt, limit, left, eyes } = health;
   if (alive === false) {
-    if (Math.max(...eyes) > 0.1 && hurt <= limit) return '三個角是它的眼睛，蓋到就瞎了。';
-    const cheer = broke ? `撐到 ${percent(best)}，新紀錄。` : '壞太多，補不回來。';
-    const rescue = LEVELS.slice(LEVELS.indexOf(qr.level) + 1).find((l) => all[l] && all[l]!.hurt <= all[l]!.limit && Math.max(...all[l]!.eyes) < 0.1);
-    if (rescue) return `${cheer}容錯拉到 ${rescue} 就活了。`;
-    if (hurt <= limit) return '這樣塗，掃描器找不到它了。';
-    return broke ? `${cheer}這下誰都救不了。` : '壞太多，拉到哪一級都救不了。';
+    if (blinded(health) || hurt <= limit) return Math.max(...eyes) > 0 ? '三個角是它的眼睛，蓋到就瞎了。' : '這樣塗，掃描器找不到它了。';
+    const cheer = broke ? `撐到 ${percent(best)}，新紀錄。` : '';
+    if (rescue) return `${cheer || '壞太多，補不回來。'}容錯拉到 ${rescue} 就活了。`;
+    if (rescue === null) return cheer ? `${cheer}這下誰都救不了。` : '壞太多，拉到哪一級都救不了。';
+    return cheer || '壞太多，補不回來。';
   }
   if (!touched()) return demo.on || !fine ? '塗花它，看它什麼時候才掃不到。' : '拿筆塗花它，或從右下角撕開。';
   if (hurt === 0) return '塗在白格上不算。';
@@ -397,30 +476,58 @@ function drop() {
 /* ==== 字變大變小、kind 切換 ==== */
 
 const ruler = document.createElement('canvas').getContext('2d')!;
-/** 字盡量大：網址要能一行寫完，寫不下才縮；真的很長就縮到最小再捲 */
+/** 字盡量大。網址照 wrap.ts 的排法，其他的放不下就一級一級縮，縮到最小再捲 */
 function fitText() {
   const text = input.value || input.placeholder;
-  const width = input.clientWidth;
-  if (!width) return; // Wi-Fi 那一格開著，這裡量不到
+  const full = input.clientWidth;
+  if (!full) return; // Wi-Fi 那一格開著，這裡量不到
   const style = getComputedStyle(input);
-  const measure = (size: number, line: string) => {
-    ruler.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
-    return ruler.measureText(line).width;
-  };
+  const fontAt = (size: number) => `${style.fontWeight} ${size}px ${style.fontFamily}`;
   const base = narrow ? 30 : clamp(innerWidth * 0.042, 40, 84);
   root.style.setProperty('--type', `${base}px`);
   const room = base * 2.6;
-  const sizes = [1, 0.85, 0.72, 0.62, 0.53].map((k) => Math.max(16, Math.round(base * k)));
-  const small = sizes.at(-1)!;
-  if (small > 22) sizes.push(22, 18);
-  const size =
-    sizes.find((px) => {
-      const lines = text.split('\n').map((line) => Math.max(1, Math.ceil((measure(px, line) * 1.03) / width)));
-      const wrapsWord = lines.some((n) => n > 1) && /[!-~]{12,}/.test(text);
-      return lines.reduce((x, y) => x + y, 0) * px * 1.24 <= room && (!wrapsWord || px <= small);
-    }) ?? sizes.at(-1)!;
-  input.style.fontSize = `${size}px`;
-  input.style.lineHeight = size <= 22 ? '1.45' : '1.24';
+  const url = text.trim();
+  let size: number;
+  let left = 0;
+  let right = 0;
+
+  if (isUrlLike(url)) {
+    ruler.font = fontAt(100);
+    // CSS 的字距縮了 0.01em
+    const em = Array.from({ length: url.length + 1 }, (_, i) => ruler.measureText(url.slice(0, i)).width / 100 - i * 0.01);
+    const fit = (width: number) => fitUrl(url, em, narrow ? { width, base, oneLine: 17, sizes: [20, 18] } : { width, base, oneLine: 18, sizes: [22, 20, 18] });
+    let best = fit(full);
+    // 行數多到會長到筆的旁邊，就讓開
+    if (!narrow && best.starts.length * best.px * 1.45 > room) best = fit(full - 72);
+    size = best.px;
+    left = best.indent;
+    right = full - best.width;
+  } else {
+    const measure = (px: number, line: string) => {
+      ruler.font = fontAt(px);
+      return ruler.measureText(line).width;
+    };
+    const sizes = [1, 0.85, 0.72, 0.62, 0.53].map((k) => Math.max(16, Math.round(base * k)));
+    if (sizes.at(-1)! > 22) sizes.push(22, 18);
+    const width = narrow ? full : full - 72;
+    const small = Math.round(base * 0.53);
+    size =
+      sizes.find((px) => {
+        const lines = text.split('\n').map((line) => Math.max(1, Math.ceil((measure(px, line) * 1.03) / width)));
+        // 句子裡夾著長網址，能少切一次是一次
+        const cutsWord = lines.some((n) => n > 1) && /[!-~]{12,}/.test(text);
+        return lines.reduce((a, b) => a + b, 0) * px * 1.24 <= room && (!cutsWord || px <= small);
+      }) ?? sizes.at(-1)!;
+    right = full - width;
+  }
+  Object.assign(input.style, {
+    fontSize: `${size}px`,
+    lineHeight: size <= 22 ? '1.45' : '1.24',
+    lineBreak: isUrlLike(url) ? 'anywhere' : '',
+    paddingLeft: `${left}px`,
+    paddingRight: `${right}px`,
+    textIndent: `${-left}px`,
+  });
   input.rows = input.value ? 1 : narrow ? 1 : 2;
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
@@ -437,7 +544,7 @@ let later = 0;
 function changed() {
   if (mode !== 'make') leavePhoto();
   draft = null;
-  handOver();
+  act();
   clean();
   const text = typed();
   clearTimeout(later);
@@ -544,8 +651,8 @@ let peeling: Point | null = null;
 onDrag(pad, {
   point: wallPoint,
   start(p) {
+    act();
     if (mode !== 'make') return pick(p);
-    handOver();
     const s = toSticker(place, p.x, p.y);
     if (onCorner(s)) {
       peeling = { x: peel.x - s.x, y: peel.y - s.y };
@@ -639,7 +746,7 @@ pad.addEventListener('keydown', (e) => {
   const undoing = e.key.toLowerCase() === 'z';
   if (e.key !== ' ' && !undoing && e.key !== 'Delete' && e.key !== 'Backspace') return;
   e.preventDefault();
-  handOver();
+  act();
   if (e.key === ' ') scribble();
   else if (undoing) undo();
   else wipe();
@@ -719,27 +826,23 @@ const intake = createIntake({
     fill(text.trim());
     changed();
   },
-  onReject: () => setNote('這個不是圖片，讀不了。'),
+  onReject: () => tell('這個不是圖片，讀不了。'),
   onDrag: (h) => {
-    if (root.classList.toggle('dragging', !!h)) {
-      chip.dataset.state = 'busy';
-      chip.firstElementChild!.textContent = h!.text ? '放手就變成碼' : '放手就讀';
-      why.textContent = '';
-      dirty = true;
-    } else {
-      refresh();
-    }
+    if (!dragging === !h) return;
+    dragging = h && { text: h.text };
+    root.classList.toggle('dragging', !!h);
+    refresh();
   },
 });
 
 async function openFile(file: Blob) {
-  handOver();
+  act();
   if (mode === 'camera') leavePhoto();
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    setNote('瀏覽器打不開這張圖，多半是 HEIC。先截一張圖再貼上來就行。');
+    tell('瀏覽器打不開這張圖，多半是 HEIC。先截一張圖再貼上來就行。');
     return;
   }
   await readFrom({ image: bitmap, width: bitmap.width, height: bitmap.height, live: false }, bitmap);
@@ -759,10 +862,8 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
   shown = performance.now();
   if (!calm) pop.kick(1.2);
   sound.thud({ freq: 150 });
-  chip.dataset.state = 'busy';
-  chip.firstElementChild!.textContent = '找找看…';
-  why.textContent = '';
-  setNote('');
+  search = 'busy';
+  told = null;
   refresh();
   lookHere();
   const mine = photo;
@@ -772,11 +873,10 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
     found = list;
   } catch {
     if (photo !== mine) return;
-    chip.dataset.state = 'lost';
-    chip.firstElementChild!.textContent = '讀不了';
-    why.textContent = '解碼程式沒載下來，連上網路再試一次。';
-    return;
+    search = 'broken';
+    return refresh();
   }
+  search = 'done';
   shown = performance.now();
   if (found.length) {
     sound.tone({ freq: 2050, type: 'square', hold: 0.08, release: 0.03, gain: 0.05 });
@@ -784,9 +884,6 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
     return;
   }
   sound.tone({ freq: 240, to: 90, type: 'triangle', release: 0.24, gain: 0.3 });
-  chip.dataset.state = 'lost';
-  chip.firstElementChild!.textContent = '沒讀到';
-  why.textContent = '圖裡找不到完整的 QR Code。拍正一點、四周留一點白再試。';
   say('沒讀到 QR Code');
   refresh();
 }
@@ -794,10 +891,6 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
 function choose(i: number) {
   picked = i;
   fill(found[i].text);
-  const content = contentOf(found[i].text);
-  chip.dataset.state = 'locked';
-  chip.firstElementChild!.textContent = content.kind === 'url' ? content.host : content.kind === 'wifi' ? `Wi-Fi：${content.name}` : '讀到了';
-  why.textContent = found.length > 1 ? `一共 ${found.length} 個，點圖上的框換一個。` : content.kind === 'url' ? '先看清楚網址，再決定要不要開。' : '';
   say(`讀到了：${found[i].text}`);
   refresh();
 }
@@ -842,25 +935,27 @@ function leavePhoto() {
 
 let stream: MediaStream | null = null;
 let looking = 0;
+let opening = false;
 
 async function startCamera() {
-  handOver();
+  if (opening) return; // 連按兩下會開兩次，第一次的燈就關不掉了
+  act();
   if (mode !== 'make') actions.close();
-  setNote('');
+  tell('正在開相機…', 'read');
+  opening = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } } });
   } catch {
-    setNote(navigator.mediaDevices ? '相機沒開成。到瀏覽器設定允許相機，或改用「選圖片讀」。' : '這個瀏覽器不給用相機，改用「選圖片讀」。');
-    return;
+    return tell(navigator.mediaDevices ? '相機沒開成。到瀏覽器設定允許相機，或改用「選圖片讀」。' : '這個瀏覽器不給用相機，改用「選圖片讀」。', 'read');
+  } finally {
+    opening = false;
   }
+  told = null;
   setAside();
   mode = 'camera';
   picked = -1;
   video.srcObject = stream;
   await video.play().catch(() => {});
-  chip.dataset.state = 'busy';
-  chip.firstElementChild!.textContent = '對準 QR Code';
-  why.textContent = '畫面只在這一頁裡看，不會傳出去。';
   refresh();
   lookHere();
   void look(++looking);
@@ -920,6 +1015,7 @@ function graffiti() {
 
 const actions = {
   async paste() {
+    handOver();
     try {
       const items = await navigator.clipboard.read();
       for (const item of items) {
@@ -927,28 +1023,29 @@ const actions = {
         if (image) return await openFile(await item.getType(image));
       }
       const text = (await navigator.clipboard.readText()).trim();
-      if (!text) return setNote('剪貼簿是空的。');
+      if (!text) return tell('剪貼簿是空的。');
       fill(text);
       changed();
     } catch {
-      input.focus();
-      setNote(fine ? '瀏覽器不給讀剪貼簿，按 ⌘V 或 Ctrl+V 貼上。' : '瀏覽器不給讀剪貼簿，長按輸入框貼上。');
+      // 手機一聚焦就跳出鍵盤、捲到最上面，訊息反而看不到
+      if (fine) input.focus();
+      tell(fine ? '瀏覽器不給讀剪貼簿，按 ⌘V 或 Ctrl+V 貼上。' : '瀏覽器不給讀剪貼簿，長按最上面的輸入框貼上。');
     }
   },
   async png() {
     download(await png(toCanvas(qr)), `${outName()}.png`);
-    setNote('存好了，已經含白邊。');
+    tell('存好了，已經含白邊。');
   },
   svg() {
     download(new Blob([toSvg(qr)], { type: 'image/svg+xml' }), `${outName()}.svg`);
-    setNote('存好了，放多大都是利的。');
+    tell('存好了，放多大都是利的。');
   },
   async share() {
     await shareCanvas(toCanvas(qr), { text: '', name: `${outName()}.png` });
   },
   async graffiti() {
     download(await png(graffiti()), `${outName()}-塗鴉.png`);
-    setNote('存好了。要印之前拿手機掃一次。');
+    tell('存好了。要印之前拿手機掃一次。');
   },
   camera: startCamera,
   pick: () => intake.pick(),
@@ -966,9 +1063,15 @@ const actions = {
   undo,
   wipe,
 };
-for (const [name, run] of Object.entries(actions) as [string, () => unknown][]) button(name).addEventListener('click', () => void run());
+for (const [name, run] of Object.entries(actions) as [string, () => unknown][]) {
+  button(name).addEventListener('click', () => {
+    hush();
+    void run();
+  });
+}
 copyButton(button('copy-text'), () => (kind === 'wifi' ? pass.value : input.value));
 copyButton(button('copy-image'), () => png(toCanvas(qr)));
+for (const name of ['copy-text', 'copy-image']) button(name).addEventListener('click', hush);
 mountMuteButton($<HTMLButtonElement>('.mute'));
 
 /* ==== 每一格 ==== */
@@ -1041,12 +1144,12 @@ function finders(now: number): Scene['finders'] {
   if (mode === 'make') {
     const shake = nervous() ? Math.sin(clock * 47) * 1.8 : 0;
     const lost = 1 - lock.value;
-    // 找不到的時候框會散開、飄來飄去
+    // 找不到的時候框會散開、飄來飄去。只往上和兩旁飄，下面是籤，不能壓到字
     const drift = calm ? 0 : lost * side * 0.012;
-    const gap = side * lerp(0.052, 0.026, lock.value);
+    const gap = side * lerp(0.046, 0.026, lock.value);
     const quad = around(place, gap).map((p) => ({
       x: p.x + shake + Math.sin(clock * 2.3) * drift,
-      y: p.y + Math.cos(clock * 1.7) * drift,
+      y: p.y + (Math.cos(clock * 1.7) - 1) * drift,
     })) as Quad;
     return [{ quad, color: alive === false ? RED : INK, width: thick }];
   }
@@ -1095,6 +1198,7 @@ new ResizeObserver(() => arrange()).observe(spot);
 new ResizeObserver(() => root.classList.toggle('tall', $('.flow').offsetTop > spot.offsetTop + place.side * 0.42)).observe($('.words'));
 Object.assign(pen, penRest);
 fitText();
+document.fonts?.addEventListener('loadingdone', fitText); // 換了字型，寬度就不一樣
 if (fine) input.focus({ preventScroll: true });
 // 上一頁回來時瀏覽器會把字填回去
 if (typed()) build(typed());
