@@ -1,281 +1,100 @@
 ---
-title: "圖片處理工廠開發筆記：HEIC、TIFF、iPhone 風格 cropper 跟 Tailwind 的 JIT"
+title: "照片打開變成螢光綠，程式卻說它成功了"
 pubDate: 2026-05-27
-description: "在瀏覽器內解 HEIC 跟 TIFF、用 dynamic import 把解碼器擋在主 bundle 外、iOS Safari 的 file.type 空字串、cropperjs 預設樣式為什麼不能用，跟 Tailwind JIT 對動態 class 的硬性要求。"
+updatedDate: 2026-12-24
+description: "一張 TIFF 打開之後，紅屋頂變成螢光綠，沒有任何錯誤訊息。拿 118 種存法去試，有 44 種解錯了也不說。現在顏色自己換，不認得的存法就直接說不會。"
 author: "wemee (with AI assistant)"
-tags: ["image-lab", "heic", "tiff", "tailwind", "cropper", "react"]
+tags: ["image-lab", "heic", "tiff", "debugging"]
 related: ["/tools/image-lab/"]
 ---
 
-## 前言
+下面兩邊是同一個檔案。左邊是它本來的樣子，右邊是[圖片處理工廠](/tools/image-lab/)翻新前會打開的樣子：紅屋頂變成螢光綠，天空變成粉紅。沒有錯誤訊息，長寬也都對。
 
-「我這張照片太大了，IG / 表單 / 學校系統說不能上傳」——這是壓圖工具長期存在的理由。市場上一堆這種工具，但他們普遍有兩個問題：上傳到對方伺服器（隱私），跑不動 iPhone 拍的 HEIC（格式）。
+![左右兩張湖邊小木屋。左邊是紅屋頂、藍天、雪山；右邊的屋頂和樹是螢光綠，天空、雪山、湖面都是粉紅](/images/blog/image-lab-heic-tiff/green-cabin.webp)
 
-這個工具反過來：純瀏覽器、支援 HEIC 跟 TIFF、輸入輸出格式不設限。實作上最有故事的是「怎麼讓瀏覽器解 iPhone 預設格式」、「cropper 的 iPhone 風格客製化」，跟一個 Tailwind 的微妙陷阱。
+檔案沒有壞，拿 macOS 內建的 `sips` 轉檔，出來就是左邊那張。它是一張 TIFF，這個工具從 2026 年 5 月 27 日開始收 TIFF，到 12 月 24 日翻新才改好。
 
-## HEIC 跟 TIFF 為什麼瀏覽器不支援
+## 紅色怎麼變成綠色
 
-- **HEIC**：iPhone 從 iOS 11 開始的預設格式。**只有 Safari 原生支援**，其他瀏覽器（Chrome、Firefox、Edge）一概看不見。
-- **TIFF**：印刷、掃描器、舊系統還在用的格式。**任何瀏覽器都不原生支援**。
+TIFF 是個箱子，裡面裝什麼都行，也可以塞一張 JPEG 進去。JPEG 通常不直接存紅、綠、藍，存的是一個亮度加兩個色差（YCbCr），打開的時候再換算回來。可是直接存紅綠藍也合規格，拿 Pillow 和 ImageMagick 各存一張 JPEG 壓縮的 TIFF，兩個都是這樣。裝的是哪一種，[規格](https://libtiff.gitlab.io/libtiff/specification/technote2.html)說要寫在箱子外面的標籤上，這張寫的是 RGB。
 
-但 iPhone 使用者貼上 HEIC、設計師上傳 TIFF 是真實情境。不能直接擋掉。
+翻新前用的解碼器是 UTIF 3.1.0，它解 JPEG 的時候沒照那張標籤做。JPEG 裡每一點有三個數字，它就當成 YCbCr，多換算了一次：
 
-解法：動態載入 JS 解碼器，在瀏覽器內把這兩個格式轉成原生可讀的格式：
+| 本來的 RGB | 多換算一次 |
+|---|---|
+| 黑 (0, 0, 0) | 深綠 (0, 135, 0) |
+| 白 (255, 255, 255) | 粉紅 (255, 121, 255) |
+| 紅 (200, 20, 10) | 螢光綠 (35, 255, 9) |
 
-```typescript
-// src/lib/image.ts
-export async function decodeFile(file: File): Promise<File> {
-    const kind = detectNonNativeFormat(file);
-    if (!kind) return file;
+單獨一張 JPEG 這樣猜，通常是對的。猜錯的時候也沒有東西會攔它：三個 0 到 255 的數字，換完還是三個 0 到 255 的數字，每一步都算得出來。
 
-    if (kind === 'heic') {
-        const { heicTo } = await import('heic-to');
-        const blob = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 });
-        const newName = file.name.replace(/\.(heic|heif)$/i, '.jpg');
-        return new File([blob], newName || 'image.jpg', { type: 'image/jpeg' });
-    }
+## 118 種存法，44 種錯了不說
 
-    // TIFF：UTIF 是 CommonJS，要從 default 拿
-    const UTIF = (await import('utif')).default;
-    const buf = await file.arrayBuffer();
-    const ifds = UTIF.decode(buf);
-    if (!ifds.length) throw new Error('TIFF 檔案沒有可解析的頁面');
-    const page = ifds[0];
-    UTIF.decodeImage(buf, page);
-    const rgba = UTIF.toRGBA8(page);
+同一間小木屋，換兩種存法，UTIF 3.1.0 打開是這樣：
 
-    const canvas = document.createElement('canvas');
-    canvas.width = page.width;
-    canvas.height = page.height;
-    const ctx = canvas.getContext('2d')!;
-    const imageData = new ImageData(
-        new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength),
-        page.width, page.height,
-    );
-    ctx.putImageData(imageData, 0, 0);
-    // ...toBlob 成 PNG、包成 File 回傳
+![左邊的圖變成兩間縮扁的灰色小木屋，右邊三分之一全黑；右邊的圖切成五條直欄，整片都是彩色橫紋](/images/blog/image-lab-heic-tiff/planar-and-tiled.webp)
+
+左邊那張把紅、綠、藍分成三份存。右邊那張切成 256×256 的磚，每一點只記和左邊那點差多少。畫面上一樣沒有錯誤訊息。左邊那種，UTIF 其實有在瀏覽器的 console 印一行 `PlanarConfiguration 2 should not be used!`，印完照樣把圖交出來。
+
+後來拿一張照片存成 118 種 TIFF：黑白、灰階、16 位元、CMYK，各種壓縮，分份的、切磚的，再混幾種本來就不打算支援的。照舊版的做法整份交給 UTIF，打開之後一點一點跟原圖比：
+
+| | 對 | 錯了不說 | 沒交出圖 |
+|---|---|---|---|
+| UTIF 3.1.0（npm） | 73 | 44 | 1 |
+| UTIF（GitHub，2026 年 11 月） | 87 | 23 | 8 |
+| 現在的工具 | 111 | 0 | 7 |
+
+有超過 1% 的點，色差大於 24（最大是 255），或是長寬不對，就算錯。跑了 8 秒還沒跑完，算沒交出圖，GitHub 那份沒交出的 8 種裡，有 7 種是這樣。這 118 種專挑刁的，比例不代表平常會碰到多少。
+
+會有中間那列，是因為 npm 上的 `utif` 停在 2019 年 6 月，沒有標成 deprecated，安裝時不會提醒。這個顏色錯 [2018 年就有人回報](https://github.com/photopea/UTIF.js/issues/42)，中間修過一次沒修完，GitHub 上的原始碼到 [2026 年 2 月](https://github.com/photopea/UTIF.js/pull/141)才修好。
+
+換成 GitHub 那份，小木屋的三張都會對。可是還有 23 種錯了不說，像 ZSTD 壓縮的，兩份都是在 console 印一行，然後交出一張全黑的圖。
+
+## 不認得就說不會
+
+所以現在只借 UTIF 讀標籤和解壓縮，圖一次只給它一塊。怎麼切塊、怎麼拼回去、顏色怎麼換，都自己照標籤做。JPEG 裡有個 Adobe 標記可以寫要不要換算，解開之前先替它補一個，照箱子外面寫的填。
+
+動手之前先確認存法認得，不認得就停：
+
+```ts
+const CAN = [1, 3, 4, 5, OLD_JPEG, JPEG, 8, 32946, 32773]; // 不壓、傳真 G3／G4、LZW、JPEG、ZIP（新舊兩個編號）、PackBits
+// …
+if (!CAN.includes(zip)) throw new Unsupported('壓縮方式');
+if (list(T.sampleFormat)?.some((f) => f !== 1 && f !== 4)) throw new Unsupported('浮點數的顏色');
+// …
+if (photo === YCC && (planar || (zip !== JPEG && zip !== OLD_JPEG))) throw new Unsupported('YCbCr 的存法');
+// …
+if (!colors || samples < colors || (photo === PALETTE && bits > 8)) throw new Unsupported('顏色的存法');
+```
+
+ZSTD 那張現在會看到一句話：「這種 TIFF 我不會開（壓縮方式比較特別）。先另存成一般的 TIFF 或 PNG 再丟進來」。118 種裡沒交出圖的 7 種，6 種是這樣，另一種是故意弄壞的檔案。
+
+這 118 種就是修的時候拿來對答案的，一種都沒解錯，本來就是應該的。清單以外的存法，還是可能有錯。
+
+很多頁的 TIFF 也一樣。以前只開第一頁，後面的不提，這篇的舊版還把「靜默忽略」寫成刻意的設計。現在畫面上會寫「這份 TIFF 有 3 頁，只處理第 1 頁」。
+
+## 檔名也不能信
+
+把 `.jpg` 改名成 `.heic`，裡面還是一張普通的 JPEG。舊版只看檔名和瀏覽器報的類型，看到 `.heic` 就送進 HEIC 解碼器，解碼器在裡面找不到 HEIC，畫面就說「解碼失敗」。這次有說，只是說錯了，那張照片好好的。
+
+現在看檔案最前面幾個位元組：
+
+```ts
+if (head[0] === 0xff && head[1] === 0xd8) return 'jpeg';
+// … PNG、GIF、WebP、BMP、ICO 也是這樣認
+if (['II*\0', 'MM\0*'].includes(ascii(head, 0, 4))) return 'tiff';
+if (ascii(head, 4, 8) === 'ftyp') {
+  // mif1 是共用的外殼，裡面到底是 AV1 還是 HEVC 要看相容清單
+  const brands = ascii(head, 8, Math.min(head.length, 64));
+  if (/avi[fs]/.test(brands)) return 'avif';
+  if (/hei[cxms]|hev[cxms]|mif1|msf1/.test(brands)) return 'heic';
 }
 ```
 
-兩個關鍵：
+## 3.2 MB 的解碼器，差點人人都下載
 
-- **`await import(...)`**：dynamic import。沒有 HEIC / TIFF 進來時，這兩個解碼器（heic-to 大約 800 KB、utif 大約 100 KB）不會被打進主 bundle。其他工具頁面的首屏完全感受不到它們的存在。
-- **轉成 File 物件回傳**：下游的 `URL.createObjectURL`、Image element、cropper 全部都認 File / Blob，所以解碼之後接的人不知道也不關心這檔案原本是 HEIC。
+真的是 HEIC 的，Safari 從 17 起[自己會開](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/)，Chrome、Edge、Firefox 到 2026 年 12 月[都還不會](https://caniuse.com/heif)，要另外下載解碼器：3.2 MB，傳輸時壓成 0.8 MB。TIFF 也是[只有 Safari 會開](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)，這篇的舊版說沒有任何瀏覽器支援，寫錯了。
 
-格式選擇也有取捨：
+這麼大的東西要碰到才載，所以寫成 `await import('heic-to')`。翻新的第一版也這樣寫，只是寫在 worker 裡。[Vite 預設](https://vite.dev/config/worker-options)把 worker 打包成一整個檔（`iife`），沒辦法晚點再載，動態 import 的東西就直接塞進去了。打包出來的 worker 有 3,327,195 位元組，一進頁面就下載，連只想縮一張 JPG 的人也要。
 
-- **HEIC → JPEG，品質 0.92**：HEIC 通常是手機拍的人像，JPEG 是好的中介格式。0.92 是「肉眼幾乎看不出差異」的甜點。
-- **TIFF → PNG**：TIFF 常見的用途是有 alpha channel 的素材，PNG 是無損保留的安全選項。
-
-## iOS Safari 的「file.type 是空字串」
-
-第一版的偵測寫法只看 MIME：
-
-```typescript
-// 反例
-if (file.type === 'image/heic') return 'heic';
-```
-
-實測：iOS Safari **偶爾**把 HEIC 的 `file.type` 回傳空字串。不是每次、不是所有版本，但會發生。發生時就是「使用者上傳了 HEIC、被當成未知格式擋掉」。
-
-修法：副檔名 fallback。
-
-```typescript
-function detectNonNativeFormat(file: File): 'heic' | 'tiff' | null {
-    const name = file.name.toLowerCase();
-    const type = file.type.toLowerCase();
-
-    if (type === 'image/heic' || type === 'image/heif'
-        || name.endsWith('.heic') || name.endsWith('.heif')) {
-        return 'heic';
-    }
-    if (type === 'image/tiff' || type === 'image/x-tiff'
-        || name.endsWith('.tif') || name.endsWith('.tiff')) {
-        return 'tiff';
-    }
-    return null;
-}
-```
-
-MIME 或副檔名**任一**命中就算。
-
-這個經驗推廣到所有「依賴 MIME」的程式碼：**MIME 是 hint，不是真相**。副檔名同樣不可信，但兩個都查至少能擋掉一邊單獨失效的情況。
-
-## TIFF 只解第一頁
-
-TIFF 是個可以包多頁的容器格式——掃描器產出的多頁文件、CMYK 印刷檔都可能是 multi-page TIFF。但這個工具不是 PDF reader：
-
-```typescript
-const ifds = UTIF.decode(buf);
-if (!ifds.length) {
-    throw new Error('TIFF 檔案沒有可解析的頁面');
-}
-const page = ifds[0];  // 只解第一頁
-UTIF.decodeImage(buf, page);
-```
-
-刻意只解 `ifds[0]`。multi-page TIFF 的後續頁面靜默忽略。
-
-理由：
-
-- 90% 的 TIFF 是單頁
-- 處理多頁要 UI 出現「選擇頁面」的步驟，但這個工具的設計是「上傳 → 裁切 → 下載」三步走
-- 沒人為了 multi-page 抱怨過
-
-寫程式碼有時候是寫「我刻意不做的事」。
-
-## iPhone 風格 cropper：為什麼不用 cropperjs 預設樣式
-
-cropper 用的是 `react-cropper`（包了 cropperjs 的 React wrapper）。但 cropperjs 的預設樣式很 90 年代風：粗虛線、引導線、四個角的拉桿手把、強制顯示縮放級別。在現代 UI 裡看起來像補丁。
-
-iPhone 內建照片 App 的裁切體驗——黑底、四個角的細白線、拖曳區清晰——是大家最熟悉的標準。所以 `iphone-cropper.css` 重寫整個樣式：
-
-```css
-/* iphone-cropper.css 節錄 */
-.cropper-view-box {
-    outline: none;
-    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);  /* 蓋住 view-box 以外的區域 */
-}
-
-.cropper-line {
-    background-color: transparent;  /* 拿掉預設的中間引導線 */
-}
-
-.cropper-point {
-    background-color: transparent;
-    border-color: #FFFFFF;
-    width: 16px;
-    height: 16px;
-}
-```
-
-整份 CSS 有 488 行——但這篇文章不會把它全展開。理由是這種「蓋預設樣式」的 CSS 沒什麼複用價值：每個 lib 的 class 名稱不一樣、每個視覺風格的微調都不一樣。
-
-值得記的原則只有一條：**第三方 UI 元件的 CSS，蓋預設值比寫新樣式重要**。先把預設的醜東西全壓平，再決定要加什麼上去——而不是一邊加新樣式一邊跟預設樣式打架。
-
-## Tailwind JIT 的 dynamic class 陷阱
-
-這個是讓我卡最久的點。
-
-`SmartEditor` 被多個工具復用，需要主題色可設定：blue（圖片處理）、green（證件照）、cyan（其他）。第一版我寫得很直覺：
-
-```tsx
-// 反例
-function SmartEditor({ accentColor = 'blue' }) {
-    return (
-        <button className={`bg-accent-${accentColor} hover:bg-accent-${accentColor}/80`}>
-            ...
-        </button>
-    );
-}
-```
-
-跑起來：按鈕沒有顏色、`hover` 也沒效果。打開 DevTools 看 class 名稱：`bg-accent-green` 是有的——但 generated CSS 裡**根本沒有這條規則**。
-
-原因：**Tailwind JIT 是靜態掃描 source code 來決定要產生哪些 CSS**。`bg-accent-${color}` 這種動態拼接的字串，JIT 看到的是 `bg-accent-` 跟 `${color}`，不會知道實際組合出的字串長什麼樣。所以對應的 CSS 規則一條都不會被產生。
-
-這是 JIT 的固有限制，不是 bug。修法是把所有可能的組合**完整字面字串**寫死：
-
-```typescript
-const accentClasses = {
-    green: {
-        bg: 'bg-accent-green',
-        bgSubtle: 'bg-accent-green/10',
-        hover: 'hover:bg-accent-green/80',
-        border: 'border-accent-green',
-        hoverBorder: 'hover:border-accent-green',
-        focusBorder: 'focus:border-accent-green',
-        text: 'text-accent-green',
-    },
-    blue: { /* 同上但是 blue */ },
-    cyan: { /* 同上但是 cyan */ },
-};
-const accent = accentClasses[accentColor];
-
-// 用：
-<button className={`${accent.bg} ${accent.hover}`}>
-```
-
-每個變體都是完整字面字串、JIT 掃得到、CSS 才會被產生。
-
-教訓：**Tailwind 的動態 class 必須在 source code 裡看得到完整字串**。`hover:${color}` / `text-${size}` / `bg-[#${hex}]` 全部都會失效。寫起來很囉嗦，但這是 JIT 的代價，換到的是 bundle size 縮小一個量級。
-
-## JPEG 沒有 alpha → 導出前先填白底
-
-PNG 跟 WebP 支援透明，JPEG 不支援。把透明 PNG 用 JPEG 編碼，alpha 通道會變黑——不是白、是**黑**。這是 canvas 的預設行為。
-
-修法是導出 JPEG 前先把 alpha 攤平到白底：
-
-```typescript
-if (finalFormat === 'jpeg') {
-    targetCanvas = document.createElement('canvas');
-    targetCanvas.width = canvas.width;
-    targetCanvas.height = canvas.height;
-    const ctx = targetCanvas.getContext('2d')!;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);  // 先填白底
-    ctx.drawImage(canvas, 0, 0);                       // 再畫上原圖
-}
-```
-
-不能在原本的 canvas 上加白底——cropper 可能會重用這個 canvas。建一個新的 canvas、白底打底、把原圖蓋上去，再 `toBlob` 成 JPEG。
-
-WebP 跟 PNG 不走這條路，因為它們支援 alpha。
-
-## 輸出大小估算的 300ms debounce
-
-工具會即時顯示「預估輸出檔案大小」，讓使用者拖品質滑桿時可以看到變化。實作很直覺：每次設定變動就 `canvas.toBlob` 一次、量大小。
-
-問題：滑桿是連續事件。一次從 100 拖到 50，可能觸發 50 次 `toBlob`——這個操作會跑 JPEG 編碼，1500×1000 的圖大概要 30–80ms。50 次連在一起 CPU 整個熔。
-
-修法是 debounce：
-
-```typescript
-useEffect(() => {
-    if (!cropperRef.current?.cropper || !outputDimensions) return;
-
-    const timer = setTimeout(async () => {
-        const cropper = cropperRef.current?.cropper;
-        if (!cropper) return;
-
-        const canvas = cropper.getCroppedCanvas({
-            width: outputDimensions.width,
-            height: outputDimensions.height,
-        });
-
-        const blob = await new Promise<Blob | null>((resolve) => {
-            canvas.toBlob(resolve, `image/${finalFormat}`, outputQuality / 100);
-        });
-        if (blob) setEstimatedSize(formatFileSize(blob.size));
-    }, 300);
-
-    return () => clearTimeout(timer);
-}, [outputDimensions, outputFormat, outputQuality, image]);
-```
-
-300ms 是「人類停手」的 sweet spot。比 100ms 短就還是會被連續觸發、比 500ms 長使用者感覺工具反應慢。
-
-順帶一提：這個 `useEffect` 的 cleanup 會 `clearTimeout`。等於每次 deps 變動就重置計時器——這就是 debounce 模式在 hooks 裡的標準寫法，不需要外加 lib。
-
-## 沒做、刻意不做
-
-- **旋轉**：cropperjs 提供 `rotate(90)`，但旋轉之後 crop box 的 aspect ratio 處理會變麻煩，UX 設計沒做好。目前 source 裡有 `TODO: Rotate Button` 的註解。
-- **濾鏡 / 調色**：超出「壓圖工具」的範圍。
-- **批次處理**：一次處理多張圖。沒人要過。
-- **RAW 解碼**：解 .CR2 / .NEF / .ARW 要的 lib 動輒幾 MB，又只服務一小撮人。
-
-## 收尾
-
-這個工具最有故事的部分：
-
-- **HEIC / TIFF 動態解碼**：dynamic import 加 MIME 跟副檔名雙重判斷，把不原生支援的格式打進主流路徑
-- **Tailwind JIT 的字面要求**：dynamic class 必須是 source code 裡的完整字串
-- **JPEG 攤平 alpha**：一行 `fillRect` 阻擋一個典型的「黑底 JPEG」bug
-
-剩下的（cropper iPhone 化、debounce 估算、HEIC 0.92 品質）是按需求接上去的決定。**這個工具沒有「漂亮的演算法」，全是「碰到的問題的對應補丁」——一個務實工具該有的樣子**。
-
-工具本身在 [/tools/image-lab/](/tools/image-lab/)。
-
----
-
-*本文由 AI 協助撰寫，記錄真實開發過程。*
+這件事在畫面上看不出來，要去看打包出來的檔案多大才知道。那一版沒有上線。現在 HEIC 的解碼器由頁面載，TIFF 的放在另一個 worker，原本那個剩 16,017 位元組。只把 `worker.format` 改成 `es` 也拆得開，量起來是 17,606。

@@ -1,0 +1,275 @@
+@font-face { font-family: 'Fat Digits'; src: url('/fonts/fat-digits.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Pikmin Black'; src: url('/fonts/noto-black-pikmin.woff2') format('woff2'); font-display: swap; }
+
+.pk {
+  --ink: #1c1a2b;
+  --yellow: #ffc61a;
+  --red: #c42614;
+  --cream: #fff3dd;
+  --fat: 'Fat Digits', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --black: 'Pikmin Black', 'Noto Sans TC', 'PingFang TC', sans-serif;
+  --stage: calc(100svh - var(--shell-bar-h));
+  position: relative;
+  display: grid;
+  min-height: max(var(--stage), 480px);
+  /* 用 clip 不用 hidden：hidden 會讓裡面的 sticky 失效 */
+  overflow: clip;
+  /* 面板換內容時高度會變，不關掉的話瀏覽器會「幫忙」把整頁捲走 */
+  overflow-anchor: none;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.pk button { font-weight: 800; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pk :focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.pk svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.pk [hidden] { display: none !important; }
+
+/* ── 天空與土 ── */
+.pk-world { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; min-width: 0; background: #fff; transition: background-color .25s; }
+.pk-world[data-sky='hot'], .pk-world[data-sky='out'] { background: var(--yellow); }
+.pk-world canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.pk-sky { position: absolute; inset: 0 0 auto; padding: 8px 12px 0 16px; pointer-events: none; }
+.pk-top { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pk-name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: 22px; font-weight: 800; line-height: 1.3; }
+.pk-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-name b { flex: none; padding: 1px 8px; background: var(--ink); color: #fff; font-size: 14px; }
+.pk-tools { display: flex; flex: none; margin-right: -6px; pointer-events: auto; }
+.pk-tools button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 6px; background: none; border: 0; font-size: 15px; }
+.pk-tools svg { width: 24px; }
+.pk-watch svg { width: 28px; }
+.pk-watch .open { fill: var(--ink); stroke: none; }
+.pk-watch:not([aria-pressed='true']) .open, .pk-watch[aria-pressed='true'] .shut { display: none; }
+.pk-watch span { border-bottom: 3px solid transparent; line-height: 1.3; }
+.pk-watch[aria-pressed='true'] span { border-color: var(--ink); }
+.pk-mute .solid { fill: currentColor; }
+.pk-mute[aria-pressed='true'] .on, .pk-mute:not([aria-pressed='true']) .off { display: none; }
+
+.pk-headline { font: 900 clamp(46px, 13.6vw, 62px)/1.16 var(--black); letter-spacing: .01em; }
+.pk-digits { font: 400 var(--digit, 120px)/.74 var(--fat); margin: 10px 0 0 -.03em; white-space: nowrap; }
+.pk-digits.is-word { font: 900 clamp(44px, 13.6vw, 62px)/1.1 var(--black); margin: 0; }
+.pk-when { margin-top: 14px; font-size: 18px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.is-word + .pk-when { margin-top: 2px; }
+.pk-headline + .pk-digits[hidden] + .pk-when:empty { display: none; }
+.pk-digits, .pk-when, .pk-also { width: fit-content; }
+.pk-also { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
+/* 開著鍵盤又有人站在地上：位子留給菇 */
+.is-crowded .pk-when { display: none; }
+/* 小手機開著鍵盤，或在看截圖：天空只剩一條，一行講完 */
+.is-squat .pk-sky { padding-top: 2px; }
+.is-squat .pk-headline, .is-squat .pk-digits.is-word { font-size: min(11.2vw, 62px); white-space: nowrap; }
+.is-squat .pk-digits { margin-top: 5px; }
+.is-squat .pk-digits.is-word { margin-top: 0; }
+.is-squat .pk-when { margin-top: 9px; font-size: 15px; }
+.is-squat .is-word + .pk-when { margin-top: 0; }
+/* 下一朵也快了，那句比較要緊 */
+.is-squat .pk-when:has(+ .pk-also:not([hidden])) { display: none; }
+.is-squat .pk-headline br, .is-tight .pk-when { display: none; }
+
+.pk-labels { position: absolute; inset: 0; pointer-events: none; }
+.pk-labels button {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  min-height: 44px; padding: 0; border: 0; background: none; color: var(--cream); text-align: left; pointer-events: auto; will-change: transform;
+}
+.pk-labels .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--name, 15px); font-weight: 700; line-height: 1.3; }
+.pk-labels .left { font: 400 var(--num, 27px)/1 var(--fat); letter-spacing: .01em; }
+.pk-labels .is-next .left { color: var(--yellow); font-size: var(--lead, 31px); }
+.pk-labels .is-next.is-long .left { font-size: var(--num, 27px); line-height: calc(var(--lead, 31px)); }
+.pk-labels .is-picked .name { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
+.pk-labels .name, .pk-labels .left { transition: opacity .2s; }
+.pk-labels .is-quiet span, .pk-labels .is-tight:not(:focus-visible) span { opacity: 0; transition: none; }
+.pk-labels button:focus-visible { outline-color: var(--yellow); outline-offset: 0; }
+.pk-labels .is-below { visibility: hidden; }
+/* 冒出來的和正在頂地面的：字在腳底下 */
+.pk-labels .is-under { align-items: center; justify-content: flex-end; text-align: center; }
+.pk-labels .is-under .name { font-size: 14px; line-height: 1.25; }
+.pk-labels .is-under .left { font-size: 21px; }
+.pk-labels .is-out { touch-action: none; cursor: grab; }
+.pk-labels .is-out .left { font: 700 13px/1.3 var(--shell-sans); white-space: nowrap; }
+.pk-below { position: absolute; right: 12px; color: var(--cream); font-size: 13px; font-weight: 700; line-height: 1.4; }
+
+.pk-dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
+.pk .pk-more { display: block; width: 100%; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border: 0; background: var(--yellow); font: 900 22px/1 var(--black); }
+.pk-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px; background: #fff; font-weight: 700; line-height: 1.45; animation: pk-up .2s ease-out; }
+.pk-toast button { flex: none; min-height: 44px; padding: 0 16px; border: 0; background: var(--ink); color: #fff; }
+.pk-toast button:empty { display: none; }
+.pk-hint { display: grid; grid-template-columns: 1fr 1fr; background: #fff; animation: pk-up .25s ease-out; }
+.pk-hint p { grid-column: 1 / -1; padding: 12px 56px 10px 16px; font-weight: 700; line-height: 1.5; }
+.pk-hint button { min-height: 48px; border: 0; border-top: 3px solid var(--ink); background: #fff; }
+.pk-hint button + button { border-left: 3px solid var(--ink); }
+.pk-hint [data-hint='close'] { position: absolute; right: 0; width: 48px; border: 0; font-size: 26px; line-height: 1; background: none; }
+.pk-pad > .pk-toast { position: absolute; inset: auto 0 calc(100% + 5px); border-top: 5px solid var(--ink); }
+@keyframes pk-up { from { transform: translateY(100%); } }
+
+/* ── 鍵盤 ── */
+.pk-pad { grid-area: 1 / 1; align-self: end; position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; background: #fff; border-top: 5px solid var(--ink); transition: transform .26s cubic-bezier(.2, .9, .3, 1), visibility 0s; padding-bottom: env(safe-area-inset-bottom); min-width: 0; }
+.pk:not(.is-open) .pk-pad { transform: translateY(110%); visibility: hidden; transition: transform .2s ease-in, visibility 0s .2s; }
+.pk-ask { display: flex; align-items: center; min-height: 48px; padding-left: 16px; }
+.pk-ask p { flex: 1; font-size: 18px; font-weight: 800; }
+.pk-ask p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-ask button { flex: none; min-width: 48px; height: 48px; padding: 0 12px; border: 0; background: none; }
+.pk-pick { text-decoration: underline 3px var(--yellow); text-underline-offset: 6px; }
+.pk .pk-close { font-size: 28px; line-height: 1; font-weight: 500; }
+/* 正在改哪一朵，從頭到尾都寫在最上面 */
+.pk .pk-cancel { display: none; background: #fff; color: var(--ink); }
+.is-retime .pk-entry .pk-ask { background: var(--ink); color: #fff; }
+.pk.is-retime .pk-cancel { display: block; }
+.pk.is-retime .pk-entry .pk-close { display: none; }
+.pk-read { padding: 4px 16px 0; font: 400 clamp(64px, 19vw, 80px)/.8 var(--fat); white-space: nowrap; }
+.pk-read i { font-style: normal; color: #c9c6d2; }
+.pk-read .caret { display: inline-block; width: 5px; height: .7em; margin-left: 6px; background: var(--ink); vertical-align: baseline; animation: pk-blink 1.1s steps(1) infinite; }
+@keyframes pk-blink { 50% { opacity: 0; } }
+.pk-sum { min-height: 30px; padding: 6px 16px 8px; font-size: 16px; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.pk-sum mark { padding: 0 5px; background: var(--yellow); color: inherit; font-weight: 800; }
+.pk-sum.is-warning { color: var(--red); }
+
+.pk-places { display: flex; border-top: 3px solid var(--ink); }
+.pk-chips { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pk-places button { flex: none; max-width: 9em; min-height: 46px; padding: 0 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; border-right: 3px solid var(--ink); background: #fff; }
+.pk-places.is-ready button { background: #ffe9a8; }
+.pk-places .pk-tidy-key, .pk-places.is-ready .pk-tidy-key { border: 0; border-left: 3px solid var(--ink); background: #fff; text-decoration: underline 3px var(--yellow); text-underline-offset: 5px; }
+
+/* ── 整理地名 ── */
+.pk .pk-tidy .pk-close { font-size: 17px; font-weight: 800; }
+.pk-tidy ul { display: grid; gap: 3px; max-height: 46svh; padding-top: 3px; overflow-y: auto; overscroll-behavior: contain; background: var(--ink); }
+.pk-tidy li { display: flex; gap: 3px; }
+.pk-tidy input { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; border-radius: 0; background: #fff; font-size: 18px; font-weight: 700; }
+.pk .pk-tidy input:focus-visible { outline: 0; box-shadow: inset 0 -4px var(--yellow); }
+.pk-tidy li button { flex: none; width: 76px; border: 0; background: #fff; }
+
+.pk-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: clamp(44px, 6.9svh, 60px); gap: 3px; padding-top: 3px; background: var(--ink); }
+.pk-keys button { display: grid; place-items: center; border: 0; background: #fff; font: 400 32px/1 var(--fat); transition: background-color .25s; }
+.pk-keys svg { width: 34px; }
+.pk-keys button:active, .pk-keys .is-down { background: var(--yellow); transition: none; }
+.pk .pk-keys .pk-plant { font: 900 22px/1 var(--black); }
+.pk-plant.is-ready { background: var(--yellow); }
+.pk .pk-plant.is-ready:active, .pk .pk-plant.is-ready.is-down { background: var(--ink); color: #fff; }
+
+/* ── 一朵菇的細節 ── */
+.pk-title { flex: 1; min-width: 0; height: 48px; border: 0; background: none; font-size: 24px; font-weight: 800; }
+.pk-title::placeholder { color: #6e6a7c; opacity: 1; }
+.pk .pk-title:focus-visible { outline: 0; box-shadow: inset 0 -4px var(--yellow); }
+.pk-nudge, .pk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding-top: 3px; background: var(--ink); }
+.pk-nudge button, .pk-acts button { min-height: 52px; border: 0; background: #fff; font-size: 17px; }
+.pk-nudge button:active, .pk-acts button:active { background: var(--yellow); }
+.pk-kinds { display: flex; overflow-x: auto; border-top: 3px solid var(--ink); scrollbar-width: none; }
+.pk-kinds button { flex: none; width: 66px; padding: 6px 0 4px; border: 0; background: #fff; font-size: 13px; line-height: 1.4; }
+.pk-kinds canvas { display: block; width: 56px; height: 56px; margin: auto; }
+.pk-kinds [aria-checked='true'] { background: var(--yellow); }
+
+/* ── 截圖 ── */
+.pk-shot-view { height: clamp(110px, 40svh - 90px, 260px); overflow-y: auto; overscroll-behavior: contain; background: var(--ink); }
+.pk-shot-view img { width: 100%; }
+.pk-shot p { padding: 8px 16px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) {
+  .pk-keys button:hover, .pk-places button:hover, .pk-nudge button:hover, .pk-acts button:hover, .pk-kinds button:hover, .pk-hint button:hover, .pk-ask button:hover, .pk-tidy li button:hover { background: var(--yellow); }
+  .pk .pk-plant.is-ready:hover, .pk-toast button:hover { background: var(--ink); color: #fff; }
+  .pk-toast button:hover { background: var(--yellow); color: var(--ink); }
+  .pk-tools button:hover { background: var(--yellow); }
+  [data-sky='hot'] .pk-tools button:hover, [data-sky='out'] .pk-tools button:hover { background: #fff; }
+  .pk-labels button:hover .name { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
+}
+
+/* ── 直著拿的手機：大數字和按鈕排同一行，省下來的高度給土。
+   高度只看 svh：Safari 的網址列一捲就收，用 @media 的高度分兩種排法，鍵盤會跟著跳 ── */
+@media (max-width: 619.98px), (max-width: 859.98px) and (min-height: 480.02px) {
+  .pk-entry, .pk-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .pk-entry > *, .pk-detail > * { grid-column: 1 / -1; min-width: 0; }
+  .pk-entry .pk-read, .pk-detail .pk-read { grid-column: 1; align-self: end; padding: 9px 0 0 16px; font-size: min((100vw - 142px) / 4.16, 9svh, 72px); }
+  .pk:not(.is-retime) .pk-entry .pk-ask { grid-area: 1 / 2; min-height: 0; padding: 0; }
+  .pk:not(.is-retime) .pk-entry .pk-ask p { display: none; }
+  .pk-sum { padding: 4px 16px 7px; }
+  .pk-detail .pk-read { grid-row: 2; }
+  .pk-detail .pk-nudge { grid-area: 2 / 2; gap: 0; padding: 0; background: none; }
+  .pk-detail .pk-nudge button { min-width: 62px; min-height: 48px; padding: 0; text-decoration: underline 3px var(--yellow); text-underline-offset: 6px; }
+  .pk-acts button { min-height: clamp(44px, 7.8svh, 52px); }
+}
+
+/* ── 寬螢幕：土鋪滿左邊，鍵盤固定在右邊。條件改了，_app.ts 的 wideScreen、lowScreen 也要改 ── */
+@media (min-width: 860px), (min-width: 620px) and (max-height: 480px) {
+  .pk { grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px); min-height: max(var(--stage), 620px); }
+  .pk-sky { padding: 20px 28px 0 40px; }
+  .pk-name { font-size: 30px; }
+  .pk-name b { font-size: 16px; }
+  .pk-tools { margin-right: -12px; }
+  .pk-tools button { padding: 0 12px; font-size: 16px; }
+  .pk-headline { margin-top: 18px; font-size: clamp(58px, 7.5vw, 132px); }
+  .pk-headline br { display: none; }
+  .pk-digits { margin-top: 16px; }
+  .pk-digits.is-word { font-size: clamp(76px, 8vw, 128px); margin-top: -6px; }
+  .pk-when { margin-top: 22px; font-size: 24px; }
+  .pk-also { max-width: 480px; font-size: 24px; }
+  .pk-labels .is-under .name { font-size: 15px; }
+  .pk-labels .is-under .left { font-size: 25px; }
+  .pk-labels .is-out .left { font-size: 14px; }
+  .pk-below { right: 24px; font-size: 14px; }
+  .pk .pk-more, .pk-pad .pk-entry .pk-close { display: none; }
+  /* 提示貼在最底下一整條，土會往上讓，不蓋到菇 */
+  .pk-toast { min-height: 60px; padding: 6px 12px 6px 40px; border-top: 5px solid var(--ink); font-size: 17px; }
+  .pk-hint { grid-template-columns: 1fr auto auto 60px; border-top: 5px solid var(--ink); font-size: 17px; }
+  .pk-hint p { grid-column: auto; align-self: center; padding: 0 0 0 40px; }
+  .pk-hint button { min-height: 56px; padding: 0 22px; border-top: 0; border-left: 3px solid var(--ink); }
+  .pk-hint [data-hint='close'] { position: static; width: auto; padding: 0; border-left: 3px solid var(--ink); }
+
+  .pk .pk-pad { grid-area: 1 / 2; align-self: stretch; position: relative; border: 0; border-left: 5px solid var(--ink); transform: none; visibility: visible; }
+  .pk-tidy ul { max-height: calc(max(var(--stage), 620px) - 64px); }
+  .pk-tidy input { height: 58px; padding: 0 24px; font-size: 20px; }
+  .pk-entry, .pk-detail { flex: 1; display: flex; flex-direction: column; }
+  .pk-ask { min-height: 64px; padding-left: 24px; padding-right: 12px; }
+  .pk-ask p { font-size: 22px; }
+  .pk-read { padding: 14px 24px 0; font-size: clamp(66px, 6.5vw, 100px); }
+  .pk-sum { min-height: 74px; padding: 14px 24px; font-size: 18px; }
+  .pk-keys { flex: 1; grid-auto-rows: minmax(56px, 1fr); }
+  .pk-keys button { font-size: 40px; }
+  .pk .pk-keys .pk-plant { font-size: 28px; }
+  .pk-places button { min-height: 54px; }
+  /* 滑鼠不好橫捲，改成換行；縫隙透出底色就是格線 */
+  .pk-chips { flex-wrap: wrap; gap: 3px; max-height: min(198px, 25svh); overflow-y: auto; background: var(--ink); }
+  .pk-chips button { flex: 1 0 auto; max-width: 100%; border: 0; }
+  .pk-title { font-size: 28px; }
+  .pk-kinds { display: grid; grid-template-columns: repeat(4, 1fr); flex: 1; overflow: visible; }
+  .pk-kinds button { width: auto; padding: 10px 0; font-size: 14px; }
+  .pk-kinds canvas { width: 64px; height: 64px; }
+  .pk-nudge button, .pk-acts button { min-height: 60px; }
+}
+/* 手機橫著拿：一樣兩欄，全部壓扁 */
+@media (min-width: 620px) and (max-height: 480px) {
+  .pk { grid-template-columns: minmax(0, 1fr) 340px; min-height: max(var(--stage), 290px); }
+  .pk-sky { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 16px; padding: 4px 12px 0 16px; }
+  .pk-top { flex: 1 0 100%; }
+  .pk-name { font-size: 22px; }
+  .pk-digits { margin-top: 6px; }
+  .pk-headline { margin-top: 4px; font-size: 52px; }
+  .pk-digits.is-word { margin: 0; font-size: 52px; }
+  .pk-when, .is-word + .pk-when { margin: 0 0 6px; font-size: 15px; }
+  .pk-also { max-width: 200px; margin-bottom: 6px; font-size: 15px; }
+  .pk-toast { min-height: 48px; padding: 4px 8px 4px 16px; border-top-width: 3px; font-size: 15px; }
+  .pk-hint { border-top-width: 3px; font-size: 15px; }
+  .pk-hint p { padding-left: 16px; }
+  .pk-hint button { min-height: 46px; padding: 0 12px; }
+  .pk-tidy ul { max-height: calc(max(var(--stage), 290px) - 44px); }
+  .pk-tidy input { height: 46px; }
+  .pk-ask { min-height: 44px; padding-left: 16px; }
+  .pk-ask p { font-size: 18px; }
+  .pk-ask button { height: 44px; }
+  .pk-read { padding: 2px 16px 0; font-size: 60px; }
+  .pk-sum { min-height: 26px; padding: 2px 16px 5px; font-size: 15px; }
+  .pk-chips { flex-wrap: nowrap; overflow-x: auto; }
+  .pk-places button { min-height: 40px; }
+  .pk-keys { grid-auto-rows: minmax(36px, 1fr); }
+  .pk-keys button { font-size: 28px; }
+  .pk .pk-keys .pk-plant { font-size: 20px; }
+  .pk-title { height: 44px; font-size: 22px; }
+  .pk-kinds { display: flex; flex: 1; align-items: stretch; overflow-x: auto; }
+  .pk-kinds button { width: 58px; padding: 4px 0; font-size: 12px; }
+  .pk-kinds canvas { width: 42px; height: 42px; }
+  .pk-nudge button, .pk-acts button { min-height: 44px; font-size: 16px; }
+  .pk-shot-view { height: 110px; }
+  .pk-shot p { padding: 4px 16px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk *, .pk { animation: none !important; transition: none !important; }
+}
