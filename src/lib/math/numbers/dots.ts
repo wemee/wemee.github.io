@@ -279,6 +279,8 @@ export const cellOf = (n: number): number => Math.max(27, String(n + 20).length 
 
 /** 一把可以左右拉的尺，指針固定在 cx。質數寫紅的 */
 export function drawRuler(g: CanvasRenderingContext2D, { at, cell, isPrime, clear }: Ruler, x0: number, x1: number, cx: number, y: number, write: (text: string, x: number, y: number, o: { size: number; color: string; alpha: number }) => void): void {
+  // 大到加 1 也不會變的數，下面的迴圈會走不完
+  if (!(Math.abs(at) < Number.MAX_SAFE_INTEGER / 2)) return;
   g.save();
   g.beginPath();
   g.rect(x0, y - 60, x1 - x0, 130);

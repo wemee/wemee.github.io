@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, lookOf } from './dots';
+import { arrange, drawRuler, lookOf } from './dots';
 import { factor } from './prime';
 
 const look = (n: bigint) => lookOf(factor(n));
@@ -43,5 +43,16 @@ describe('一個數的長相', () => {
       expect(Math.max(...xs) + 1).toBeCloseTo(half[0], 9);
       expect(-Math.min(...ys) + 1).toBeCloseTo(half[1], 9);
     }
+  });
+  it('尺停在幾十位的數上也畫得完：那麼大的數加 1 還是自己，迴圈會走不出來', () => {
+    const g = new Proxy({}, { get: () => () => {}, set: () => true }) as CanvasRenderingContext2D;
+    const seen: string[] = [];
+    const draw = (at: number) => drawRuler(g, { at, cell: 30, isPrime: () => false, clear: 60 }, 0, 900, 450, 500, (text) => void seen.push(text));
+    draw(1e38);
+    draw(NaN);
+    expect(seen).toEqual([]);
+    draw(360);
+    expect(seen).toContain('365');
+    expect(seen).not.toContain('360'); // 指針底下那個大字另外寫
   });
 });

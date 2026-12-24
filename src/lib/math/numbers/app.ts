@@ -315,11 +315,11 @@ export function start(): void {
     if (view === 'floor' || view === 'stack') frame();
     if (view === 'dots') {
       busy = swarm.step(calm ? 1 : 1 - Math.exp(-dt * 9)) || busy;
-      const n = Number(ns[which] ?? 0n);
-      const d = Math.abs(n) - rulerAt;
-      if (Math.abs(d) < 0.01) rulerAt = Math.abs(n);
+      const n = abs(ns[which] ?? 0n);
+      const d = n <= RULER ? Number(n) - rulerAt : 0;
+      if (Math.abs(d) < 0.01) rulerAt += d;
       else {
-        rulerAt = Math.abs(d) > 40 ? Math.abs(n) - Math.sign(d) * 12 : rulerAt + d * (1 - Math.exp(-dt * 14));
+        rulerAt += d * (1 - Math.exp(-dt * 14));
         busy = true;
       }
     }
@@ -583,6 +583,9 @@ export function start(): void {
     look = job && ns[which] ? lookOf(job.factors, job.rest) : null;
     if (!look) return;
     const box = free(abs(ns[which]) <= RULER);
+    // 跳很遠就直接到旁邊再滑過去。要在畫之前換好：上一個數可能有幾十位，尺從那裡畫起會畫不完
+    const to = abs(ns[which]) <= RULER ? Number(abs(ns[which])) : 0;
+    if (Math.abs(to - rulerAt) > 40) rulerAt = Math.max(to - Math.sign(to - rulerAt) * 12, 0);
     swarm.aim(arrange(look.rings), box, !!look.ring);
     const n = abs(ns[which]);
     dial.setAttribute('aria-valuenow', String(n));
