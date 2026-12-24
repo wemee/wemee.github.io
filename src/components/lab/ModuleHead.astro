@@ -1,0 +1,41 @@
+---
+/** 軌道頁與模組頁的開頭：名字、一句話、正在算的現場。 */
+import { getModule, type LabTrack } from '@/data/labTracks';
+import { loadThumb } from '@/lib/lab/thumbs';
+import Scene from './Scene.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  track: LabTrack;
+  /** 右邊放哪個模組的現場；不給就不放 */
+  scene?: string;
+}
+const { title, description, track, scene } = Astro.props;
+const thumb = scene ? await loadThumb(scene) : undefined;
+const [preTrack, preModule] = track.prereq?.split('/') ?? [];
+const pre = preTrack && getModule(preTrack, preModule);
+---
+<header class:list={['head', { has: !!thumb }]}>
+  <div>
+    <h1>{title}</h1>
+    <p>{description}</p>
+    {pre && <p class="pre">先看過 <a href={`/lab/${track.prereq}/`}>{pre.title}</a> 會比較順。</p>}
+  </div>
+  {thumb && <Scene id={scene!} alt={thumb.alt} />}
+</header>
+
+<style>
+  .head { display: grid; gap: 28px 48px; align-items: center; padding: 20px 0 36px; border-bottom: 2px solid var(--line); }
+  .has { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+  h1 { font-size: clamp(32px, 3.4vw, 50px); font-weight: 900; line-height: 1.2; color: var(--white); text-wrap: balance; }
+  p { max-width: 30em; margin-top: 16px; font-size: 18px; line-height: 1.8; text-wrap: pretty; }
+  .pre { font-size: 15px; color: var(--dim); }
+  .pre a { display: inline-block; padding: 8px 0; color: var(--blue); text-underline-offset: 4px; }
+  .pre a:hover { background: var(--touch); color: var(--well); }
+  .head :global(.scene) { aspect-ratio: 1.6; }
+  @media (max-width: 860px) {
+    .has { grid-template-columns: 1fr; }
+    p { font-size: 17px; }
+  }
+</style>

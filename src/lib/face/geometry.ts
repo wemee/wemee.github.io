@@ -5,7 +5,7 @@
  *  1. 補間:lerpParams + easing,讓情緒之間平滑過渡。
  *  2. 幾何:把 FaceParams 翻成可直接畫的 SVG 路徑與座標。
  *
- * 座標系統對應 StatueFace.tsx 的 viewBox="0 0 400 480"。
+ * 座標系統是 viewBox="0 0 400 480"(y 往下)。頁尾的骨架小圖直接用 path,石像浮雕用 *Shape 的數字。
  */
 
 import type { FaceParams } from './emotions';
@@ -61,11 +61,24 @@ const round = (n: number): number => Math.round(n * 100) / 100;
 
 // ── 眼睛 ──────────────────────────────────────────────────
 
-/** 單眼閉合路徑(杏仁形,上下兩條二次曲線)。 */
-export function eyePath(side: Side, p: FaceParams): string {
+/**
+ * 一段「左右端點固定、上下兩條二次曲線」圍成的形狀:眼睛與嘴巴都是它。
+ * 控制點的 x 永遠在正中間,所以 y 是 x 的函數;SVG 路徑與石像的 shader 用同一組數字。
+ */
+export interface LensShape {
+  cx: number;
+  halfW: number;
+  leftY: number;
+  rightY: number;
+  /** 上緣、下緣控制點的 y */
+  topY: number;
+  bottomY: number;
+}
+
+/** 單眼輪廓(杏仁形)。 */
+export function eyeShape(side: Side, p: FaceParams): LensShape {
   const cx = side === 'left' ? LAYOUT.leftEyeX : LAYOUT.rightEyeX;
   const cy = LAYOUT.eyeY;
-  const hw = LAYOUT.eyeHalfW;
 
   // 不對稱:左眼瞇起(疑)
   let op = p.eyeOpenness;
@@ -79,19 +92,29 @@ export function eyePath(side: Side, p: FaceParams): string {
   const lowerShift = -p.eyeCurve * 20;
 
   // 外眼角下垂(哀)/上提(喜)
-  const outerDy = -p.eyeCurve * 8;
-  const innerX = side === 'left' ? cx + hw : cx - hw;
-  const outerX = side === 'left' ? cx - hw : cx + hw;
-  const innerY = cy;
-  const outerY = cy + outerDy;
+  const outerY = cy - p.eyeCurve * 8;
 
-  const topCtrlY = cy - lidH + upperShift;
-  const botCtrlY = cy + lidH * 0.85 + lowerShift;
+  return {
+    cx,
+    halfW: LAYOUT.eyeHalfW,
+    leftY: side === 'left' ? outerY : cy,
+    rightY: side === 'left' ? cy : outerY,
+    topY: cy - lidH + upperShift,
+    bottomY: cy + lidH * 0.85 + lowerShift,
+  };
+}
 
+/** 單眼閉合路徑。 */
+export function eyePath(side: Side, p: FaceParams): string {
+  const s = eyeShape(side, p);
+  const dir = side === 'left' ? 1 : -1; // 從外眼角畫到內眼角
+  const [outerY, innerY] = side === 'left' ? [s.leftY, s.rightY] : [s.rightY, s.leftY];
+  const outerX = s.cx - dir * s.halfW;
+  const innerX = s.cx + dir * s.halfW;
   return (
     `M ${round(outerX)},${round(outerY)} ` +
-    `Q ${round(cx)},${round(topCtrlY)} ${round(innerX)},${round(innerY)} ` +
-    `Q ${round(cx)},${round(botCtrlY)} ${round(outerX)},${round(outerY)} Z`
+    `Q ${round(s.cx)},${round(s.topY)} ${round(innerX)},${round(innerY)} ` +
+    `Q ${round(s.cx)},${round(s.bottomY)} ${round(outerX)},${round(outerY)} Z`
   );
 }
 
@@ -117,53 +140,70 @@ export const pupilOpacity = (p: FaceParams): number =>
 
 // ── 眉毛 ──────────────────────────────────────────────────
 
-/** 單側眉毛(略帶弧度的粗線 path)。 */
-export function browPath(side: Side, p: FaceParams): string {
+export interface BrowShape {
+  outerX: number;
+  outerY: number;
+  innerX: number;
+  innerY: number;
+  /** 控制點的 y(x 在正中間) */
+  midY: number;
+}
+
+/** 單側眉毛的骨架(一條略向上拱的曲線)。 */
+export function browShape(side: Side, p: FaceParams): BrowShape {
   const eyeX = side === 'left' ? LAYOUT.leftEyeX : LAYOUT.rightEyeX;
   const innerX = side === 'left' ? eyeX + 30 : eyeX - 30;
   const outerX = side === 'left' ? eyeX - 40 : eyeX + 40;
 
   const raise = -p.browRaise * 22; // 整體抬高(負 y)
-  let yInner = LAYOUT.browBaseY + raise + p.browInner * 20;
-  let yOuter = LAYOUT.browBaseY + raise + p.browOuter * 20;
+  let innerY = LAYOUT.browBaseY + raise + p.browInner * 20;
+  let outerY = LAYOUT.browBaseY + raise + p.browOuter * 20;
 
   // 不對稱:右眉額外挑高(疑)
   if (side === 'right') {
-    yInner -= p.asymmetry * 22;
-    yOuter -= p.asymmetry * 16;
+    innerY -= p.asymmetry * 22;
+    outerY -= p.asymmetry * 16;
   }
 
-  const midX = (innerX + outerX) / 2;
-  const midY = Math.min(yInner, yOuter) - 6; // 略向上拱
+  return { outerX, outerY, innerX, innerY, midY: Math.min(innerY, outerY) - 6 };
+}
 
+/** 單側眉毛(略帶弧度的粗線 path)。 */
+export function browPath(side: Side, p: FaceParams): string {
+  const b = browShape(side, p);
+  const midX = (b.innerX + b.outerX) / 2;
   return (
-    `M ${round(outerX)},${round(yOuter)} ` +
-    `Q ${round(midX)},${round(midY)} ${round(innerX)},${round(yInner)}`
+    `M ${round(b.outerX)},${round(b.outerY)} ` +
+    `Q ${round(midX)},${round(b.midY)} ${round(b.innerX)},${round(b.innerY)}`
   );
 }
 
 // ── 嘴巴 ──────────────────────────────────────────────────
 
-/** 嘴巴閉合路徑(上下唇兩條曲線圍成)。 */
-export function mouthPath(p: FaceParams): string {
-  const cx = LAYOUT.centerX;
+/** 嘴巴輪廓(上下唇兩條曲線圍成)。 */
+export function mouthShape(p: FaceParams): LensShape {
   const cy = LAYOUT.mouthY;
-  const hw = LAYOUT.mouthHalfW;
-
   const cornerDy = -p.mouthCurve * 22; // 笑→嘴角上提(負 y)
   const open = clamp(p.mouthOpen, 0, 1);
+  return {
+    cx: LAYOUT.centerX,
+    halfW: LAYOUT.mouthHalfW,
+    leftY: cy + cornerDy,
+    rightY: cy + cornerDy,
+    topY: cy - 4 - open * 6 + cornerDy * 0.5,
+    bottomY: cy + 6 + open * 48 + cornerDy * 0.5,
+  };
+}
 
-  const lx = cx - hw;
-  const rx = cx + hw;
-  const ly = cy + cornerDy;
-
-  const topCtrlY = cy - 4 - open * 6 + cornerDy * 0.5;
-  const botCtrlY = cy + 6 + open * 48 + cornerDy * 0.5;
-
+/** 嘴巴閉合路徑。 */
+export function mouthPath(p: FaceParams): string {
+  const m = mouthShape(p);
+  const lx = m.cx - m.halfW;
+  const rx = m.cx + m.halfW;
   return (
-    `M ${round(lx)},${round(ly)} ` +
-    `Q ${round(cx)},${round(topCtrlY)} ${round(rx)},${round(ly)} ` +
-    `Q ${round(cx)},${round(botCtrlY)} ${round(lx)},${round(ly)} Z`
+    `M ${round(lx)},${round(m.leftY)} ` +
+    `Q ${round(m.cx)},${round(m.topY)} ${round(rx)},${round(m.rightY)} ` +
+    `Q ${round(m.cx)},${round(m.bottomY)} ${round(lx)},${round(m.leftY)} Z`
   );
 }
 

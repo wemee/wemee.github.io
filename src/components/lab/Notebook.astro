@@ -1,0 +1,62 @@
+---
+/** 整本 notebook 的程式碼，建置時直接從 .ipynb 讀，收著，想看再打開。 */
+import { colabUrl, githubUrl } from '@/lib/lab';
+import { highlight } from '@/lib/lab/live/render';
+import { codeCells } from '@/lib/lab/notebook';
+
+interface Props {
+  notebook: string;
+  title: string;
+  /** 上面有互動格 */
+  live: boolean;
+  /** 第一屏已經放了預覽圖就不要再給 */
+  preview?: string;
+  paper?: boolean;
+}
+const { notebook, title, live, preview, paper } = Astro.props;
+const cells = codeCells(notebook);
+const lines = cells.reduce((n, c) => n + c.split('\n').length, 0);
+---
+<section class="nb-all">
+  <div class:list={['go', { pic: preview }]}>
+    {preview && <div class:list={['shot', { paper }]}><img src={preview} alt={`「${title}」這本 notebook 跑出來的圖`} width="894" height="564" loading="lazy" decoding="async" /></div>}
+    <div>
+      <h2>整本 notebook</h2>
+      <p>{live && '上面那格只拿了幾行。'}整本 {cells.length} 格、{lines} 行，在 Colab 打開就能跑，改壞了也不會動到原檔。</p>
+      <div class="btns" data-pagefind-ignore>
+        <a class="btn main" href={colabUrl(notebook)} target="_blank" rel="noopener" data-colab>在 Colab 打開整本</a>
+        <a class="btn" href={githubUrl(notebook)} target="_blank" rel="noopener">在 GitHub 看</a>
+      </div>
+    </div>
+  </div>
+  <details class="dump" data-pagefind-ignore>
+    <summary>不想開 Colab，先在這裡看程式碼</summary>
+    {cells.map((code, i) => (
+      <div class="cell-in">
+        <div class="prompt" aria-hidden="true">In [{i + 1}]:</div>
+        <pre><code set:html={highlight(code)} /></pre>
+      </div>
+    ))}
+  </details>
+</section>
+
+<style>
+  .nb-all { margin-top: 56px; padding-top: 30px; border-top: 2px solid var(--line); }
+  .pic { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+  .shot { aspect-ratio: 894 / 564; }
+  h2 { font-size: 22px; font-weight: 700; color: var(--white); }
+  p { max-width: 36em; margin: 8px 0 18px; text-wrap: pretty; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  details { margin-top: 18px; }
+  summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--dim); font: 14px/1.4 var(--mono); cursor: pointer; }
+  summary::before { content: '▸'; width: 2ch; }
+  details[open] summary::before { content: '▾'; }
+  summary:hover { color: var(--touch); }
+  summary::-webkit-details-marker { display: none; }
+  .cell-in { margin-top: 14px; }
+  pre { margin-left: 0 !important; }
+  @media (max-width: 719px) {
+    .btn { flex: 1; }
+    .pic { grid-template-columns: 1fr; gap: 20px; }
+  }
+</style>

@@ -1,31 +1,26 @@
-// 程式實驗室的「軌道 / 模組」中介資料。
-// 軌道刻意泛用——可以是語言 (python) 也可以是技術 (web、git、llm…)。
+// 程式實驗室的「軌道 / 模組」。
 // 課程本身放在 content collection (src/content/lab)，靠 track / module id 對應回這裡。
 
 export interface LabModule {
   id: string;
   title: string;
-  icon: string;
+  /** 兩個字左右，擠在小地方用 */
+  short: string;
   description: string;
-  /** colorMap 的 key，見 src/lib/lab.ts */
-  color: string;
 }
 
 export interface LabTrack {
   id: string;
   title: string;
-  icon: string;
   description: string;
-  color: string;
   modules: LabModule[];
-  /** 建議先學的軌道（顯示在卡片上的相依提示），沒有就是零基礎可上手 */
+  /** 建議先學的模組（`<track>/<module>`），沒有就是零基礎可上手 */
   prereq?: string;
 }
 
-/** 學習階段：把軌道分成「基礎 → 核心 → 應用」三站，給 /lab 首頁當學習地圖 */
+/** 三站：首頁照這個順序排，id 是錨點（/lab/#ml-core），站內外都有連結，不能改 */
 export interface LearningStage {
   id: string;
-  step: string;
   title: string;
   subtitle: string;
   trackIds: string[];
@@ -35,181 +30,133 @@ export const tracks: LabTrack[] = [
   {
     id: 'python',
     title: 'Python',
-    icon: '🐍',
-    description: '從資料視覺化到資料科學——用真正的 Python 環境動手學',
-    color: 'info',
+    description: '從第一條線畫到會動的圖。matplotlib 為什麼老是畫錯地方，第一堂就講清楚。',
     modules: [
       {
         id: 'matplotlib',
         title: 'matplotlib 資料視覺化',
-        icon: '📊',
-        description: '從第一張圖到出版級圖表——畫線、配色、子圖、座標軸與中文字型',
-        color: 'info',
+        short: '畫圖',
+        description: '從第一條線到能放進報告的圖：線、子圖、座標軸、中文字型、動畫。',
       },
     ],
   },
   {
     id: 'ds',
     title: '資料科學',
-    icon: '📈',
-    description: '從真實資料集出發——清理、探索、視覺化說故事、特徵工程、統計檢定，到接上模型做出結論',
-    color: 'warning',
+    description: '同一份鐵達尼號名單，八堂課問到底：誰活下來了，憑什麼這樣說。',
     modules: [
       {
         id: 'data-analysis',
         title: '資料分析實戰',
-        icon: '🔍',
-        description: '用 pandas 清理真實資料、EDA 找洞見、seaborn 說故事、特徵工程與統計檢定，最後接 sklearn 做完整分析',
-        color: 'warning',
+        short: '資料分析',
+        description: '清資料、找規律、畫圖、做特徵、跑檢定，最後接上模型，寫成一份講得出結論的報告。',
       },
     ],
   },
   {
     id: 'ml',
     title: '機器學習',
-    icon: '🤖',
-    description: '用 scikit-learn 動手做監督式與非監督式學習——從第一個分類器到完整實戰流程',
-    color: 'success',
+    description: '三個模組、24 堂課。先用現成的，再看一群樹怎麼接力，最後自己搭神經網路。',
     modules: [
       {
         id: 'scikit-learn',
         title: 'scikit-learn 入門',
-        icon: '🧠',
-        description: '統一的 fit/predict 節奏、分類與迴歸、Pipeline、模型評估、樹模型到端到端實戰',
-        color: 'success',
+        short: '第一個模型',
+        description: '幾十種模型，用法都一樣：fit、predict。八堂課從第一個分類器走到完整流程。',
       },
       {
         id: 'boosting',
         title: '梯度提升與集成學習',
-        icon: '🌲',
-        description: 'XGBoost、LightGBM、early stopping、調參與 SHAP 解釋——表格資料競賽的王者',
-        color: 'success',
+        short: '一群樹',
+        description: '一棵樹會背答案，一百棵會互相糾正。XGBoost、LightGBM、early stopping，還有怎麼問它「為什麼」。',
       },
       {
         id: 'pytorch',
         title: '深度學習入門（PyTorch）',
-        icon: '🔥',
-        description: '從 tensor、autograd 到 CNN、遷移學習與部署——親手搭神經網路，借 Colab 免費 GPU',
-        color: 'success',
+        short: '神經網路',
+        description: '從一個會自己算梯度的數字開始，搭到能看圖、能存檔、能上線的網路。',
       },
     ],
   },
   {
     id: 'rl',
-    prereq: '建議先學 機器學習 · PyTorch',
+    prereq: 'ml/pytorch',
     title: '強化學習',
-    icon: '🎮',
-    description: '讓 agent 在環境裡試錯學習——手刻 Q-learning、DQN、策略梯度，再用 stable-baselines3 加速，最後訓練它玩一個自製小遊戲',
-    color: 'primary',
+    description: '沒有標準答案，只有分數。手刻 Q-learning、DQN、策略梯度，教一個程式從一直輸玩到會贏。',
     modules: [
       {
         id: 'from-scratch',
         title: '手刻強化學習',
-        icon: '🕹️',
-        description: '從 Q-table 到 DQN 與策略梯度全部親手刻，理解每一步；再借 stable-baselines3 加速，最後訓練 agent 玩自製接水果遊戲',
-        color: 'primary',
+        short: '試錯',
+        description: '一張表、一個網路、一個策略，三種學法都自己寫一遍，最後訓練它玩你做的接水果。',
       },
     ],
   },
   {
     id: 'cv',
-    prereq: '建議先學 機器學習 · PyTorch',
+    prereq: 'ml/pytorch',
     title: '電腦視覺',
-    icon: '📷',
-    description: '讓機器看懂影像——從影像張量、CNN，到遷移學習、物件偵測、影像分割與 Grad-CAM 可解釋性',
-    color: 'info',
+    description: '圖片在電腦眼裡是一疊數字。從這裡開始，教它認東西、框東西，再問它到底在看哪裡。',
     modules: [
       {
         id: 'deep-vision',
         title: '深度電腦視覺',
-        icon: '👁️',
-        description: '假設你已會 CNN 基礎，直接做視覺進階主題：遷移學習、資料增強、YOLO 物件偵測、影像分割、Grad-CAM',
-        color: 'info',
+        short: '看圖',
+        description: 'CNN、遷移學習、資料增強、YOLO、影像分割，最後用 Grad-CAM 拆開來看它看哪裡。',
       },
     ],
   },
   {
     id: 'llm',
-    prereq: '建議先學 機器學習 · PyTorch',
+    prereq: 'ml/pytorch',
     title: '大型語言模型',
-    icon: '💬',
-    description: '從零親手打造一個迷你 GPT——徹底搞懂 LLM 內部到底發生什麼事',
-    color: 'warning',
+    description: '用 25 首唐詩，從斷詞開始刻一個迷你 GPT。很小、很笨，但每個零件都看得到。',
     modules: [
       {
         id: 'from-scratch',
         title: '從零打造迷你 GPT',
-        icon: '🛠️',
-        description: 'tokenization、自注意力、Transformer、訓練、KV cache，到 SFT 與 DPO 對齊',
-        color: 'warning',
+        short: '迷你 GPT',
+        description: '斷詞、接下一個字、注意力、Transformer、訓練、KV cache，再教它聽話。',
       },
     ],
   },
   {
     id: 'agent',
-    prereq: '建議先學 大型語言模型',
+    prereq: 'llm/from-scratch',
     title: 'AI Agent',
-    icon: '🦾',
-    description: '讓 LLM 不只會說話，還會用工具、做事情——手刻 ReAct 迴圈，跑在免費 Colab 的本地 Qwen 上',
-    color: 'danger',
+    description: '語言模型不會看時鐘、不會算數。給它工具和一個迴圈，它就會自己去查。不用任何框架。',
     modules: [
       {
         id: 'from-scratch',
         title: '手刻 AI Agent',
-        icon: '🔁',
-        description: '從 tool calling、ReAct 迴圈、記憶，到 RAG 與多代理協作——零框架，全部親手刻',
-        color: 'danger',
+        short: '用工具',
+        description: '工具呼叫、ReAct 迴圈、記憶、查資料、分工。全部自己寫，跑在免費 Colab 的 Qwen 上。',
       },
     ],
   },
   {
     id: 'diffusion',
-    prereq: '建議先學 機器學習 · PyTorch',
+    prereq: 'ml/pytorch',
     title: '生成式影像',
-    icon: '🎨',
-    description: '讓 AI 畫圖——手刻迷你擴散模型徹底搞懂加噪/去噪原理，再用 diffusers 跑 Stable Diffusion 文字生圖',
-    color: 'primary',
+    description: '先把圖弄成雪花，再教模型倒著走回來。會倒著走，就會畫圖。',
     modules: [
       {
         id: 'from-scratch',
         title: '擴散模型生成影像',
-        icon: '🌫️',
-        description: '手刻 forward/reverse diffusion 在 MNIST 上生成數字，再用 diffusers 玩 Stable Diffusion 文生圖、img2img 與 LoRA',
-        color: 'primary',
+        short: '從雜訊畫圖',
+        description: '自己刻一個會寫數字的擴散模型，搞懂了再換 Stable Diffusion 上場。',
       },
     ],
   },
 ];
 
-// 學習地圖：把 8 條軌道分成「基礎 → 核心 → 應用」三站，給 /lab 首頁當建議路徑。
 export const learningStages: LearningStage[] = [
-  {
-    id: 'foundations',
-    step: '第一站',
-    title: '打好基礎',
-    subtitle: '不用先懂 AI——從畫圖、看懂資料開始,零基礎可上手',
-    trackIds: ['python', 'ds'],
-  },
-  {
-    id: 'ml-core',
-    step: '第二站',
-    title: '機器學習核心',
-    subtitle: '從第一個分類器,到會在環境裡試錯學習的 agent',
-    trackIds: ['ml', 'rl'],
-  },
-  {
-    id: 'deep-applications',
-    step: '第三站',
-    title: '深度學習與生成式 AI',
-    subtitle: '影像、語言、agent、生圖——當代 AI 的四大應用',
-    trackIds: ['cv', 'llm', 'agent', 'diffusion'],
-  },
+  { id: 'foundations', title: '打好基礎', subtitle: '沒寫過 AI 也沒關係，先把圖畫出來、把資料看懂', trackIds: ['python', 'ds'] },
+  { id: 'ml-core', title: '機器學習核心', subtitle: '從第一個會分類的模型，到自己學會站穩的桿子', trackIds: ['ml', 'rl'] },
+  { id: 'deep-applications', title: '深度學習與生成式 AI', subtitle: '看圖、寫字、用工具、畫畫', trackIds: ['cv', 'llm', 'agent', 'diffusion'] },
 ];
 
-export const getTrack = (id: string): LabTrack | undefined =>
-  tracks.find((t) => t.id === id);
+export const getTrack = (id: string): LabTrack | undefined => tracks.find((t) => t.id === id);
 
-export const getModule = (
-  trackId: string,
-  moduleId: string
-): LabModule | undefined => getTrack(trackId)?.modules.find((m) => m.id === moduleId);
+export const getModule = (trackId: string, moduleId: string): LabModule | undefined =>
+  getTrack(trackId)?.modules.find((m) => m.id === moduleId);

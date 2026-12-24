@@ -1,0 +1,115 @@
+---
+/** 步程表：沿著山徑的高度剖面，六站各卡住一次，一站一課 */
+import { tint } from '@/lib/rf/map/basemap';
+import { elevation, formatHours } from '@/lib/rf/map/elevation';
+import { PLACES } from '@/lib/rf/map/places';
+import { LESSONS } from '@/lib/rf/map/story';
+
+const { points, stations, km } = elevation();
+const W = 1200;
+const H = 210;
+const x = (d: number) => 30 + (d / km) * (W - 60);
+const y = (m: number) => 16 + ((2820 - m) / 1800) * (H - 40);
+const line = (list: typeof points) => list.map((p, i) => `${i ? 'L' : 'M'}${x(p.km).toFixed(1)} ${y(p.m).toFixed(1)}`).join('');
+const legs = stations.slice(1).map((s, i) => line(points.filter((p) => p.km >= stations[i].km - 0.001 && p.km <= s.km + 0.001)));
+const stops = Array.from({ length: 7 }, (_, i) => 2820 - i * 300).map((m) => ({ at: (y(m) / H) * 100, color: `rgb(${tint(m).map(Math.round).join(',')})` }));
+/** 每一欄的中線 */
+const column = (i: number) => ((i + 0.5) / LESSONS.length) * W;
+---
+<section class="itinerary" aria-labelledby="itinerary-title">
+  <header>
+    <h2 id="itinerary-title">步程表</h2>
+    <p>從稜線走到登山口 {km.toFixed(1)} 公里，{formatHours(stations.reduce((sum, s) => sum + s.hours, 0))}。電波走直線不用 0.00003 秒，可是一路上會卡住六次。一站一課，順著走最好懂，跳著看也行。</p>
+  </header>
+  <svg class="cut" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+    <defs><linearGradient id="cut-tint" x1="0" y1="0" x2="0" y2={H} gradientUnits="userSpaceOnUse">{stops.map((s) => <stop offset={`${s.at}%`} stop-color={s.color} />)}</linearGradient></defs>
+    {[1200, 1600, 2000, 2400, 2800].map((m) => <g><path class="level" d={`M0 ${y(m)}H${W}`} /><text x={W} y={y(m) - 4} text-anchor="end">{m}</text></g>)}
+    <path d={`${line(points)}L${x(km)} ${H}L${x(0)} ${H}Z`} fill="url(#cut-tint)" />
+    <path class="walk" d={line(points)} />
+    {legs.map((d) => <path class="sent" d={d} />)}
+    {stations.map((s, i) => <g><path class="lead" d={`M${x(s.km)} ${y(s.m)}V${H - 22}L${column(i)} ${H}`} /><circle cx={x(s.km)} cy={y(s.m)} r="5" /></g>)}
+  </svg>
+  <ol>
+    {LESSONS.map((l, i) => (
+      <li data-stop={l.slug}>
+        {i > 0 && <p class="walked">走 {formatHours(stations[i].hours)}</p>}
+        <a href={l.work.href}>
+          <span class="place"><b>{i + 1}</b>{PLACES[l.place].name}<i>{stations[i].m} m</i></span>
+          <strong>{l.reason}</strong>
+          <span class="title">{l.work.title}</span>
+        </a>
+        <canvas aria-hidden="true" hidden></canvas>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  .itinerary { padding: 56px var(--shell-pad) 60px; background: var(--rf-sheet); }
+  header { display: grid; grid-template-columns: 200px minmax(0, 640px); gap: 12px clamp(24px, 5vw, 72px); margin-bottom: 26px; }
+  h2 { font: 400 26px/1.35 var(--rf-map-font); }
+  header p { font-size: 17px; line-height: 1.8; text-wrap: pretty; }
+  .cut { width: 100%; height: auto; overflow: visible; }
+  .cut text { font: 11px var(--rf-mono); fill: var(--rf-contour); }
+  .level { stroke: #d8cba9; stroke-width: 1; }
+  .walk { fill: none; stroke: var(--rf-ink); stroke-width: 2; }
+  .sent { fill: none; stroke: var(--rf-signal); stroke-width: 5; stroke-linecap: round; opacity: 0; }
+  .sent.is-done { opacity: 1; }
+  .lead { fill: none; stroke: var(--rf-ink); stroke-width: 1; stroke-dasharray: 2 4; }
+  circle { fill: var(--rf-sheet); stroke: var(--rf-ink); stroke-width: 2; }
+  ol { display: grid; grid-template-columns: repeat(6, 1fr); border-top: 1.5px solid var(--rf-ink); }
+  li { position: relative; display: grid; }
+  li + li { border-left: 1px solid var(--rf-line); }
+  li a { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 16px 14px 18px; text-decoration: none; }
+  li a:hover { background: #ffc61a; color: #1c1a2b; }
+  .place { display: flex; align-items: center; gap: 7px; font: 15px/1.3 var(--rf-map-font); }
+  .place b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--rf-ink); color: var(--rf-sheet); font: 700 13px/1 var(--rf-mono); }
+  .place i { margin-left: auto; font: 500 12px/1 var(--rf-mono); }
+  strong { font: 400 21px/1.45 var(--rf-map-font); text-wrap: balance; }
+  .title { font-size: 14px; line-height: 1.5; text-decoration: underline; text-underline-offset: 4px; }
+  .walked { position: absolute; left: 0; top: -11px; translate: -50% 0; padding: 0 6px; background: var(--rf-sheet); font: 500 12px/20px var(--rf-text); color: var(--rf-soft); white-space: nowrap; }
+  /* 布條掛在欄位下面，要多留一點地方讓它垂 */
+  .has-ribbons ol { margin-bottom: 132px; }
+  canvas { position: absolute; left: 6px; top: calc(100% - 16px); width: 96px; height: 184px; pointer-events: none; }
+  canvas[hidden] { display: none; }
+
+  @media (max-width: 859px) {
+    .itinerary { padding-block: 36px 40px; }
+    header { display: block; margin-bottom: 18px; }
+    h2 { margin-bottom: 8px; font-size: 24px; }
+    .cut { width: 100%; }
+    .cut text { font-size: 22px; }
+    .lead { display: none; }
+    circle { r: 9px; stroke-width: 4px; }
+    .walk { stroke-width: 4px; }
+    .sent { stroke-width: 9px; }
+    /* 手機是一條往下走的路 */
+    ol { display: block; margin-left: 11px; border-top: 0; border-left: 2px dashed var(--rf-ink); }
+    li + li { border-left: 0; }
+    li a { padding: 12px 0 14px 26px; gap: 4px; }
+    .place b { position: absolute; left: -13px; }
+    .place { font-size: 15px; }
+    strong { font-size: 22px; }
+    .walked { position: static; translate: none; display: block; margin-left: 26px; padding: 0; background: none; font-size: 13px; }
+    .place i { margin-left: 6px; }
+    .has-ribbons ol { margin-bottom: 0; }
+    .has-ribbons li a { padding-right: 76px; }
+    canvas { left: auto; right: 0; top: 2px; width: 72px; height: 150px; }
+  }
+</style>
+
+<script>
+  import { tie } from '../finish';
+  import { LESSONS } from '@/lib/rf/map/story';
+  import { trek } from '@/lib/rf/map/trek';
+
+  const root = document.querySelector('.itinerary')!;
+  root.querySelectorAll('.sent').forEach((leg, i) => leg.classList.toggle('is-done', i < trek.legs));
+  for (const { slug } of LESSONS) {
+    if (!trek.done(slug)) continue;
+    root.classList.add('has-ribbons');
+    const canvas = root.querySelector<HTMLCanvasElement>(`[data-stop='${slug}'] canvas`)!;
+    canvas.hidden = false;
+    tie(canvas, slug, { fly: false });
+  }
+</script>
