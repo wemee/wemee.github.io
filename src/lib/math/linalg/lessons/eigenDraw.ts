@@ -6,6 +6,9 @@ import { BINS, apply, split, unit, type Clock, type Kind, type Seen } from './ei
 type Ctx = CanvasRenderingContext2D;
 const INK = PENS.ink.color;
 
+/** 手機直拿或橫拿：字和線細一點，邊界留少一點 */
+export const compact = (w: number, h: number): boolean => w < 620 || h < 440;
+
 export interface Face {
   x: number;
   y: number;
@@ -279,7 +282,7 @@ export function drawScene(p: Plot, s: Scene): void {
   const { g } = p;
   const { m, lines } = s.clock;
   const o = p.px([0, 0]);
-  const small = p.w < 620;
+  const small = compact(p.w, p.h);
   const v = unit(s.t);
   const red = apply(m, v);
 
@@ -339,10 +342,25 @@ export function drawScene(p: Plot, s: Scene): void {
     p.text(`×${num(l.k)}`, [e[0] * d, e[1] * d], { pen: 'red', size: size * bump, align: 'center', part: 'k', dx, dy });
   });
 
-  if (s.remark) write(g, s.remark, p.w - (small ? 12 : 20), p.h - (small ? 84 : 92), { size: small ? 19 : 25, align: 'right', pen: 'red' });
+  if (s.remark) {
+    // 手機上寫成一長條會壓到鐘，照標點拆成幾行
+    const lines = small ? fold(s.remark, 9) : [s.remark];
+    lines.forEach((line, n) => write(g, line, p.w - (small ? 12 : 20), p.h - (small ? 82 : 92) - (lines.length - 1 - n) * 23, { size: small ? 19 : 25, align: 'right', pen: 'red' }));
+  }
 
   const size = small ? 16 : 23;
   sum(g, s.left + (small ? 14 : 30), small ? 32 : 54, size, m, v, red, p.lit);
+}
+
+/** 只在標點後面換行，一行盡量不超過 max 個字 */
+export function fold(text: string, max: number): string[] {
+  const lines = [''];
+  for (const part of text.match(/[^，。？]*[，。？]*/g)!) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + part.length > max) lines.push(part);
+    else lines[lines.length - 1] = last + part;
+  }
+  return lines;
 }
 
 /** 轉過的地方留下痕跡：紅針尖端走過的路，和一根根從藍尖端拉到紅尖端的鉛筆線 */
@@ -351,7 +369,7 @@ export function strings(p: Plot, m: Clock['m'], seen: Seen, at: (q: Pt) => Pt): 
   const step = (2 * Math.PI) / BINS;
   g.save();
   g.strokeStyle = PENS.pencil.color;
-  g.lineWidth = p.w < 620 ? 0.8 : 1;
+  g.lineWidth = compact(p.w, p.h) ? 0.8 : 1;
   g.globalAlpha = 0.5;
   g.beginPath();
   for (let i = 0; i < BINS; i += 2) {

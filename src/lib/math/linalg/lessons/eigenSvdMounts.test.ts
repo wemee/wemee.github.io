@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasStamp } from '../../paper';
 import { slant } from './eigen';
+import { fold } from './eigenDraw';
 
 const photo = Uint8ClampedArray.from({ length: 96 * 96 * 4 }, (_, n) => {
   const [i, j] = [Math.floor(n / 384), (n >> 2) % 96];
@@ -69,6 +70,19 @@ describe('特徵向量：整頁接得起來', () => {
     expect(shelf.map((b) => b.dataset.count)).toEqual(['2', '2', '1', '0']);
     for (const id of ['turn', 'first', 'both', 'back', 'one', 'none']) expect(shown(id)).toBe(true);
     expect(hasStamp('linalg-eigen')).toBe(true);
+    // 蓋了章還能繼續撥：手一動、一換鐘，圖上那顆就收
+    const stamps = () => document.querySelectorAll('.stage-stamp').length;
+    expect(stamps()).toBe(1);
+    key(w.tip.el, 'ArrowLeft');
+    expect(stamps()).toBe(0);
+    document.querySelector('#stage')!.append(Object.assign(document.createElement('canvas'), { className: 'stage-stamp' }));
+    shelf[0].click();
+    expect(stamps()).toBe(0);
+  });
+  it('紅筆的話在手機上照標點換行', () => {
+    expect(fold('對，就兩條。換咕咕鐘。', 9)).toEqual(['對，就兩條。', '換咕咕鐘。']);
+    expect(fold('還有沒轉過的地方，鉛筆線空著的那邊。', 9)).toEqual(['還有沒轉過的地方，', '鉛筆線空著的那邊。']);
+    expect(fold('還沒轉幾步就交卷？', 9)).toEqual(['還沒轉幾步就交卷？']);
   });
   /** 躺在 ×3 那條線旁邊 15 度內的有幾個 */
   const lying = (wall: number[]) => wall.filter((t) => Math.abs(slant(t, Math.PI / 4)) < Math.PI / 12).length;

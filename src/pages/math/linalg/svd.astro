@@ -72,22 +72,30 @@ import Tex from '@/components/math/Tex.astro';
 <style is:global>
   /* 黃點畫在圖上，紙底下那塊用不到 */
   #stage .paper-blob, #act2 .paper-blob { display: none; }
-  #stage .stage-tools { left: var(--tool-x); right: auto; top: var(--tool-y); bottom: auto; flex-direction: column; align-items: stretch; width: 172px; }
+  /* 按鈕、印章放哪都是 plan()、aimStamp() 算的 */
+  #stage .stage-tools { left: var(--tool-x); right: auto; top: var(--tool-y); bottom: auto; flex-flow: column; align-items: stretch; width: var(--tool-w); }
   #stage .stage-tools[hidden] { display: none; }
   /* 右邊那欄放不下就排到最下面一列 */
-  #stage.tools-row .stage-tools { left: 18px; right: calc(var(--margin-w) + 18px); top: auto; bottom: 14px; width: auto; flex-direction: row; }
+  #stage.tools-row .stage-tools { flex-flow: row; }
   #stage.tools-row .stage-tools .math-btn { flex: 1; padding-inline: 0; }
+  #stage.snug .stage-tools .math-btn { font-size: 16px; }
   #stage .go { background: var(--ink); color: var(--paper); }
   #stage .go:hover { background: var(--mark); color: var(--ink); }
+  /* 手機點完 hover 會黏著，看起來像還沒按完 */
+  @media (hover: none) {
+    #stage .math-btn:not(.go):hover { background: var(--paper); }
+    #stage .go:hover { background: var(--ink); color: var(--paper); }
+  }
+  /* 圖貼著左邊的時候，靜音鈕換到右邊 */
+  #stage.tight .mute { left: auto; right: calc(var(--margin-w) + 6px); }
   #stage.board canvas { cursor: crosshair; }
-  /* 印章蓋在格子紙最空的那個角，位置由 aimStamp() 算 */
-  #stage .stage-stamp { left: var(--stamp-x); right: auto; top: var(--stamp-y); bottom: auto; }
+  /* 印章蓋在格子紙最空的那個角。大小原本寫在 style 裡 */
+  #stage .stage-stamp { left: var(--stamp-x); right: auto; top: var(--stamp-y); bottom: auto; width: var(--stamp-w) !important; height: var(--stamp-w) !important; }
   .tally { display: block; color: var(--red-text); }
   .tally:not(:empty)::before { content: '你認出來的時候：'; }
   .paper-btn { display: block; margin-top: 12px; }
   @media (max-width: 860px) {
-    #stage.tools-row .stage-tools { left: 10px; right: 10px; bottom: 10px; }
-    #stage .mute { left: auto; right: 6px; }
+    #stage .mute, #stage.tight .mute { left: auto; right: 6px; }
   }
 </style>
 

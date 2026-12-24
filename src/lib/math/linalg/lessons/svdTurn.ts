@@ -3,7 +3,7 @@ import { clamp, reducedMotion } from '@/lib/kit';
 import { createPaper, num, PENS, pin as pinPart, reveal, revealed, sfx, YELLOW, type Paper } from '../../paper';
 import { brush, write, type Pt } from '../../paper/pen';
 import { angle, apply, CLOCKS, REACH, settle, turn, unit, unseen, visit } from './eigen';
-import { drawCase, drawDial, drawHand, drawHub, drawSpring, strings } from './eigenDraw';
+import { compact, drawCase, drawDial, drawHand, drawHub, drawSpring, strings } from './eigenDraw';
 import { chime, cog } from './eigenSound';
 import { crossed, steps, walk } from './svd';
 
@@ -13,6 +13,14 @@ const S = steps(m);
 /** 十字有四根，每轉 90 度就是同一個十字 */
 const HITS = [0, 1].map((n) => ({ t: (((S.v + n * HALF) % Math.PI) + Math.PI) % Math.PI, k: S.s[n] }));
 const NAMES = ['轉', '拉', '再轉'];
+/** 最後一步往哪邊轉：1 是逆時針 */
+const AHEAD = Math.sin(S.u) >= 0 ? 1 : -1;
+/** 下面那條軌道：圓球多大（按住會變大）、字多大、字的中心在線上面多高。圓球拉到哪都不能碰到字 */
+export function railSize(small: boolean): { ball: number; held: number; size: number; lift: number } {
+  const [ball, size] = small ? [15, 21] : [18, 28];
+  const held = ball * 1.25;
+  return { ball, held, size, lift: held + size * 0.6 + 4 };
+}
 /** 卡住之後要多轉這麼多才鬆開（約 6 度），手快的人也感覺得到有東西 */
 const LOOSE = 0.11;
 /** 卡著這麼多毫秒才算停在上面；一口氣掃過去不算找到 */
@@ -31,19 +39,20 @@ export function mountTurn(stage: HTMLElement) {
 
   const paper = createPaper(stage, {
     grid: 'square',
-    view: { x: [-2.45, 2.45], y: [-1.95, 2.05] },
+    // 橫拿的手機很矮，上下留到剛好就好
+    view: ({ h }) => ({ x: [-2.45, 2.45], y: h < 440 ? [-1.5, 1.75] : [-1.95, 2.05] }),
     pad: pads(),
     label: '方鐘上兩根互相垂直的藍針，和兩根由矩陣決定的紅針。轉到某個角度，兩根紅針也會互相垂直',
     draw,
   });
   function pads() {
-    const small = stage.clientWidth < 620;
-    return { top: small ? 28 : 16, right: 10, left: 10, bottom: small ? 84 : 112 };
+    const tight = compact(stage.clientWidth, stage.clientHeight);
+    return { top: tight ? 28 : 16, right: 10, left: 10, bottom: tight ? 90 : 112 };
   }
 
   /* ---------------------------------------------- 畫 */
 
-  const small = () => paper.w < 620;
+  const small = () => compact(paper.w, paper.h);
   /** 紙邊以外那塊的左右界線 */
   function room(): [number, number] {
     const margin = stage.closest('[data-sheet]')?.querySelector('[data-margin]')?.getBoundingClientRect();
@@ -109,19 +118,30 @@ export function mountTurn(stage: HTMLElement) {
       write(g, text, left + (small() ? 14 : 30), small() ? 26 : 44, { size, pen: 'red' });
       if (on) corner(p, reds, small() ? 13 : 20);
     }
-    if (found && (on || at)) {
-      const ends = at ? cross.map((v) => apply(M, v)) : reds;
-      if (!at || at > 1.6) ends.forEach((q, n) => {
-        const tip = to(q);
-        const k = Math.hypot(...q);
-        const px = small() ? 20 : 34;
-        const x = tip[0] + (q[0] / k) * px;
-        const y = tip[1] - (q[1] / k) * px;
-        // 手機上尖端就在紙的邊邊，改寫在尖端上面
-        const edge = small() && (x < 26 || x > p.w - 26);
-        write(g, `×${num(Math.hypot(...reds[n]))}`, edge ? tip[0] + (x < 26 ? 14 : -14) : x, edge ? tip[1] - 24 : y, { pen: 'red', size: small() ? 19 : 27, align: 'center' });
-      });
-    }
+    // 拉的時候倍數寫在藍針旁邊，跟著長。寫在轉走的那一側，才不會壓到底下的紅針
+    if (at > 1) cross.map((v) => apply(M, v)).forEach((q) => {
+      const long = Math.hypot(...q);
+      const size = small() ? 19 : 27;
+      const [dx, dy] = [(q[1] / long) * AHEAD, (q[0] / long) * AHEAD];
+      const off = 8 + Math.abs(dx) * size + Math.abs(dy) * size * 0.5;
+      const [x, y] = to([q[0] * 0.42, q[1] * 0.42]);
+      write(g, `×${long.toFixed(1)}`, x + dx * off, y + dy * off, { pen: 'red', size, align: 'center' });
+    });
+    if (found && on && !at) reds.forEach((q) => {
+      const tip = to(q);
+      const k = Math.hypot(...q);
+      const size = small() ? 19 : 27;
+      const half = size * 1.15;
+      let x = tip[0] + (q[0] / k) * size * 1.2;
+      let y = tip[1] - (q[1] / k) * size * 1.2;
+      // 讓開鐘頂上的提把
+      const wide = p.ux * 0.56 + half;
+      if (Math.abs(y - (o[1] - p.ux * 1.45)) < p.ux * 0.32 && Math.abs(x - o[0]) < wide) x = o[0] + (x < o[0] ? -wide : wide);
+      // 尖端就在紙的邊邊、寫不下，改寫在尖端上面
+      const inside = clamp(x, left + half + 4, p.w - half - 4);
+      if (inside !== x) [x, y] = [inside, tip[1] - size * 1.25];
+      write(g, `×${num(k)}`, x, y, { pen: 'red', size, align: 'center' });
+    });
     if (found) rail(p);
   }
 
@@ -144,6 +164,7 @@ export function mountTurn(stage: HTMLElement) {
   function rail(p: Paper): void {
     const { g } = p;
     const { x0, x1, y } = track();
+    const { ball, held, size, lift } = railSize(small());
     g.save();
     g.globalAlpha = fade;
     brush(g, [[x0, y], [x1, y]], 'ink', { width: 2.4, seed: 21 });
@@ -154,18 +175,17 @@ export function mountTurn(stage: HTMLElement) {
       const here = at > n && at <= n + 1;
       const part = 'VSU'[n];
       const mid = x + (x1 - x0) / 6;
-      const size = small() ? 21 : 28;
       if (p.lit === part) {
         g.fillStyle = YELLOW;
-        g.fillRect(mid - size * 1.2, y - size * 1.55, size * 2.4, size * 1.2);
+        g.fillRect(mid - size * 1.2, y - lift - size * 0.6, size * 2.4, size * 1.2);
       }
-      write(g, NAMES[n], mid, y - size * 0.92, { size, align: 'center', color: here || p.lit === part ? PENS.ink.color : '#5c6270', halo: p.lit === part ? false : undefined });
-      p.hits.push({ part, points: [[x + 14, y - size], [x + (x1 - x0) / 3 - 14, y - size]], area: false });
+      write(g, NAMES[n], mid, y - lift, { size, align: 'center', color: here || p.lit === part ? PENS.ink.color : '#5c6270', halo: p.lit === part ? false : undefined });
+      p.hits.push({ part, points: [[x + 14, y - lift], [x + (x1 - x0) / 3 - 14, y - lift]], area: false });
     }
     const x = p.px(slide.at)[0];
     g.fillStyle = YELLOW;
     g.beginPath();
-    g.arc(x, y, (small() ? 15 : 18) * (slide.held ? 1.25 : at ? 1 : 1.1 + 0.16 * Math.sin(performance.now() / 290)), 0, 7);
+    g.arc(x, y, slide.held ? held : at ? ball : ball * (1.09 + 0.16 * Math.sin(performance.now() / 290)), 0, 7);
     g.fill();
     g.fillStyle = PENS.ink.color;
     g.beginPath();

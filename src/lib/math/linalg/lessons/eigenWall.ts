@@ -3,7 +3,7 @@ import { createRng, ease, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, reveal, type Paper } from '../../paper';
 import { PENS, YELLOW, type Pt } from '../../paper/pen';
 import { apply, chase, CLOCKS, slant, turn, unit, type Clock } from './eigen';
-import { drawCase, drawHand, drawSpring } from './eigenDraw';
+import { compact, drawCase, drawHand, drawSpring } from './eigenDraw';
 import { chime, tock } from './eigenSound';
 
 export interface Watch {
@@ -72,7 +72,7 @@ export function mountWall(stage: HTMLElement) {
     const { width: w, height: h } = stage.getBoundingClientRect();
     const side = stage.closest('[data-sheet]')?.querySelector('[data-margin]')?.getBoundingClientRect();
     const free = side && side.width < w * 0.6 ? w - side.width : w;
-    const small = w < 620;
+    const small = compact(w, h);
     const [want, foot] = small ? [70, 64] : [98, 76];
     const cols = Math.max(Math.floor((free - 20) / want), 3);
     const cell = (free - (small ? 12 : 36)) / cols;
@@ -135,7 +135,7 @@ export function mountWall(stage: HTMLElement) {
       drawHand(g, c, to(blue, r * 0.9), { width: 3 });
     });
     if (!count) return;
-    const small = p.w < 620;
+    const small = compact(p.w, p.h);
     const at = p.h - (small ? 33 : 42);
     const x = small ? 14 : 28;
     p.text(p.w < 380 ? `${count} 次` : `追了 ${count} 次`, p.inv([x, at]), { pen: 'red', size: small ? 20 : 26 });

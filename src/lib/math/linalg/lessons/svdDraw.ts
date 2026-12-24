@@ -144,10 +144,14 @@ export interface Rope {
 }
 export interface Layout {
   small: boolean;
+  /** 手機橫拿：圖吃滿整個高度，布、繩子、按鈕都到右半邊 */
+  side: boolean;
   /** 大圖 */
   art: Box;
   /** 右邊那塊放大的布 */
   one: Box;
+  /** 「第幾塊」那三行寫在哪、最多可以寫多寬 */
+  words: { x: number; y: number; w: number };
   /** most：第一塊布最大可以多寬 */
   rope: { x0: number; x1: number; y: number; sag: number; most: number };
   /** 三顆按鈕：疊在右邊那欄的字下面，或（row）在最下面排成一列 */
@@ -163,15 +167,25 @@ const WORDS = 118;
 const UNDER = 138;
 const STACK = { w: 172, h: 148 };
 
+/** 橫拿的時候右半邊至少要這麼寬，三顆按鈕才排得下 */
+const HALF = 300;
+
 /** 紙邊以外、從 0 到 w 這塊地方怎麼擺 */
 export function plan(w: number, h: number): Layout {
+  // 又寬又矮的紙疊不下「圖、繩子、按鈕」三層，左右各一半圖比較大
+  if (h < 540 && w > h * 1.3 && w - HALF - 48 > h - 178) return beside(w, h);
   const small = w < 620;
   if (small) {
-    const size = Math.min(w * 0.72, h - 178);
+    const size = Math.min(w * 0.72, w - 98, h - 178);
     const art = { x: 14, y: 12, w: size, h: size };
     const x = art.x + size + 24;
-    const one = Math.min(w - x - 10, 92, size * 0.34);
-    return { small, art, one: { x, y: size < 240 ? 62 : 74, w: one, h: one }, rope: { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5, most: 56 }, tools: { x: 10, y: h - 54, w: w - 20, h: 44 }, row: true };
+    const y = size < 240 ? 62 : 74;
+    const rope = { x0: 10, x1: w - 10, y: art.y + size + 26, sag: 5, most: 56 };
+    // 字寫在布下面或右邊，布各可以多大。矮的手機下面就是夾子，只能寫右邊
+    const [under, right] = [rope.y - 32 - y - 81, w - x - 88];
+    const one = Math.min(w - x - 10, 92, size * 0.34, Math.max(under, right));
+    const words = under >= one ? { x: x - 8, y: y + one + 24, w: w - x } : { x: x + one + 12, y: y + 8, w: 66 };
+    return { small, side: false, art, one: { x, y, w: one, h: one }, words, rope, tools: { x: 10, y: h - 54, w: w - 20, h: 44 }, row: true };
   }
   // 右邊那欄要放得下按鈕和「目前記了幾個數字」；左邊要讓開靜音鈕
   const size = Math.min(h - 220, w * 0.6, w - 336);
@@ -186,11 +200,35 @@ export function plan(w: number, h: number): Layout {
   const right = x + size + 62;
   return {
     small,
+    side: false,
     art,
     one: { x: right, y: top, w: one, h: one },
+    words: { x: right, y: top + one + 40, w: w - right - 10 },
     rope: { x0: 26, x1: w - 26, y, sag: 9, most: clamp(h - y - (row ? 84 : 22), 40, 100) },
     tools: row ? { x: 18, y: h - 58, w: w - 36, h: 44 } : { x: right, y: top + one + UNDER, ...STACK },
     row,
+  };
+}
+
+function beside(w: number, h: number): Layout {
+  const size = Math.min(h - 24, w - HALF - 48);
+  const art = { x: 14, y: Math.max((h - size) / 2, 12), w: size, h: size };
+  const x0 = art.x + size + 24;
+  const x1 = w - 10;
+  const tools = { x: x0, y: h - 54, w: x1 - x0, h: 44 };
+  // 從下往上排：按鈕、掛在繩子上的布、夾子，剩下的高度給放大的那塊
+  const most = clamp(h * 0.17, 36, 70);
+  const y = tools.y - most - 24;
+  const one = Math.min(y - CLIP_UP - AIR - 24, (x1 - x0) * 0.4, 150);
+  return {
+    small: true,
+    side: true,
+    art,
+    one: { x: x0 + 12, y: 24, w: one, h: one },
+    words: { x: x0 + 12 + one + 18, y: 38, w: x1 - x0 - one - 30 },
+    rope: { x0: x0 + 4, x1: x1 - 4, y, sag: 5, most },
+    tools,
+    row: true,
   };
 }
 
@@ -312,7 +350,8 @@ export function drawScene(p: Plot, s: Scene): void {
   }
   if (s.board && !total) write(g, '在格子上畫', art.x + art.w / 2, art.y + art.h / 2, { size: small ? 22 : 30, align: 'center', pen: 'pencil', halo: '#ffffff' });
   if (s.caption) {
-    const size = small ? 21 : 32;
+    // 十二個字的那句在小一點的圖上會比圖還寬
+    const size = Math.min(small ? 21 : 32, art.w / ([...s.caption].length + 1.4));
     label(g, s.caption, art.x + art.w / 2, total ? art.y + art.h - size * 1.3 : art.y + art.h / 2, size);
   }
 
@@ -339,29 +378,37 @@ export function drawScene(p: Plot, s: Scene): void {
     edge(g, left, 1.4, 34);
     stretch(g, c.v, top);
     edge(g, top, 1.4, 38);
-    const size = small ? 17 : 25;
-    let y = cloth.y + cloth.h + (small ? 24 : 40);
-    write(g, `第 ${which + 1} 塊`, cloth.x + (small ? -8 : 0), y, { size, halo: false });
-    if (!s.board) {
-      const [a, b] = [cost(s.k, layers.rows, layers.cols), layers.rows * layers.cols];
-      if (small) {
-        const left = cloth.x - 8;
-        write(g, '記了', left, (y += 27), { size: 15, pen: 'pencil', halo: false });
-        write(g, String(a), left, (y += 20), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
+    const [c1, c2] = [cost(s.k, layers.rows, layers.cols), layers.rows * layers.cols];
+    const { words } = l;
+    let y = words.y;
+    if (small && !l.side) {
+      write(g, `第 ${which + 1} 塊`, words.x, y, { size: 17, halo: false });
+      if (s.board) {
+        write(g, `共 ${total}`, words.x, (y += 28), { size: 21, pen: 'red', halo: false });
+        if (y + 61 < l.rope.y - 24) ['點黑的格', '就擦掉'].forEach((line, i) => write(g, line, words.x, y + 32 + i * 21, { size: 16, pen: 'pencil', halo: false }));
+      } else {
+        write(g, '記了', words.x, (y += 27), { size: 15, pen: 'pencil', halo: false });
+        write(g, String(c1), words.x, (y += 20), { size: 20, pen: c1 > c2 ? 'red' : 'ink', halo: false });
         // 很矮的手機放不下，下面就是曬衣繩了
         if (y + 87 < l.rope.y) {
-          write(g, '原圖', left, (y += 26), { size: 15, pen: 'pencil', halo: false });
-          write(g, String(b), left, (y += 20), { size: 20, pen: 'pencil', halo: false });
+          write(g, '原圖', words.x, (y += 26), { size: 15, pen: 'pencil', halo: false });
+          write(g, String(c2), words.x, (y += 20), { size: 20, pen: 'pencil', halo: false });
         }
-      } else {
-        write(g, `目前記了 ${a} 個數字`, cloth.x, (y += 36), { size: 20, pen: a > b ? 'red' : 'ink', halo: false });
-        write(g, `原圖要 ${b} 個`, cloth.x, (y += 29), { size: 20, pen: 'pencil', halo: false });
       }
     } else {
-      const left = cloth.x + (small ? -8 : 0);
-      write(g, small ? `共 ${total}` : `這張圖要 ${total} 塊`, left, (y += small ? 28 : 36), { size: small ? 21 : 25, pen: 'red', halo: false });
-      const hint = small ? ['點黑的格', '就擦掉'] : ['點一下黑的就擦掉'];
-      hint.forEach((words, i) => write(g, words, left, y + (small ? 32 : 33) + i * 21, { size: small ? 16 : 20, pen: 'pencil', halo: false }));
+      // 橫拿的手機寬度不一定夠，不夠就寫短的
+      const wide = !l.side || words.w > 214;
+      const [big, tight] = wide ? [25, 36] : [20, 26];
+      // 再矮一點就寫不到第三行，那裡是夾子的地方
+      const third = !l.side || y + tight * 2 + 10 < l.rope.y - CLIP_UP;
+      write(g, `第 ${which + 1} 塊`, words.x, y, { size: big, halo: false });
+      if (s.board) {
+        write(g, `這張圖要 ${total} 塊`, words.x, (y += tight), { size: big, pen: 'red', halo: false });
+        if (third) write(g, '點一下黑的就擦掉', words.x, y + tight - 3, { size: Math.min(big, 20) - (wide ? 0 : 3), pen: 'pencil', halo: false });
+      } else {
+        write(g, wide ? `目前記了 ${c1} 個數字` : `記了 ${c1}`, words.x, (y += tight), { size: 20, pen: c1 > c2 ? 'red' : 'ink', halo: false });
+        if (third) write(g, wide ? `原圖要 ${c2} 個` : `原圖 ${c2}`, words.x, y + Math.min(tight, 29), { size: 20, pen: 'pencil', halo: false });
+      }
     }
   }
 

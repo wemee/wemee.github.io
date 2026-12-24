@@ -1,6 +1,7 @@
 /** 奇異值分解第一張紙的接線：拉夾子疊布、猜圖、自己的照片、自己畫 */
 import { clamp, damp, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper, type Pt } from '../../paper';
+import { stampSize, unstamp } from './passStamp';
 import { GRID, lay, stack, svd, twins, type Layers } from './svd';
 import { drawScene, hang, plan, ropeAt, weave, type Cloth, type Flight, type Layout, type Rope } from './svdDraw';
 import brave from './svdPics/brave.webp?url';
@@ -112,16 +113,19 @@ export function mountSvd(stage: HTMLElement) {
     l = plan(w, h);
     rope = hang(l, layers.s);
     stage.classList.toggle('tools-row', l.row);
+    // 圖貼著左邊，靜音鈕就換到右邊
+    stage.classList.toggle('tight', l.small);
+    stage.classList.toggle('snug', l.row && l.tools.w < 330);
     stage.style.setProperty('--tool-x', `${l.tools.x}px`);
     stage.style.setProperty('--tool-y', `${l.tools.y}px`);
+    stage.style.setProperty('--tool-w', `${l.tools.w}px`);
     aimStamp();
     pinTo(k);
   }
   /** 甲上蓋在格子紙最空的那個角，不要蓋到畫好的東西 */
   function aimStamp(): void {
     if (!board) return;
-    // 和 thump() 蓋的那顆一樣大
-    const size = Math.ceil(Math.min(stage.clientWidth * 0.16, 84) * 2.4);
+    const size = Math.min(stampSize(stage.clientWidth), l.art.w * 0.53);
     const n = Math.min(Math.ceil((size / l.art.w) * GRID), GRID);
     const inked = ([right, low]: number[]) => {
       let sum = 0;
@@ -131,9 +135,8 @@ export function mountSvd(stage: HTMLElement) {
     const [right, low] = [[1, 1], [0, 1], [1, 0], [0, 0]].reduce((a, b) => (inked(b) < inked(a) ? b : a));
     stage.style.setProperty('--stamp-x', `${l.art.x + right * (l.art.w - size)}px`);
     stage.style.setProperty('--stamp-y', `${l.art.y + low * (l.art.h - size)}px`);
+    stage.style.setProperty('--stamp-w', `${size}px`);
   }
-  /** 章看過就收，右上角得分欄還有一顆 */
-  const unstamp = () => stage.querySelectorAll('.stage-stamp').forEach((el) => el.remove());
   function grab(): number {
     const base = l.small ? 17 : 21;
     if (!paper.touched) return base * (1.08 + 0.2 * Math.sin(performance.now() / 290));
@@ -160,7 +163,7 @@ export function mountSvd(stage: HTMLElement) {
     const x = paper.px(at)[0];
     const best = rope.stops.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), rope.stops[0]);
     if (!best) return;
-    unstamp();
+    unstamp(stage);
     // 夾子經過的布跟著晃
     rope.hangs.forEach((h, i) => {
       if (Math.abs(h.x + h.w / 2 - x) < h.w / 2 + 12) sway[i] = clamp((sway[i] ?? 0) + (x - pull) * -0.012, -0.5, 0.5);
@@ -182,7 +185,7 @@ export function mountSvd(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
-    unstamp();
+    unstamp(stage);
     const at = rope.stops.findIndex((s) => s.k === k);
     setK(rope.stops[clamp(at + dir * (e.shiftKey ? 5 : 1), 0, rope.stops.length - 1)].k);
     pinTo(k);
@@ -273,7 +276,7 @@ export function mountSvd(stage: HTMLElement) {
 
   function show(a: Float64Array, n: number, first: number, who: Title | null = null): void {
     ticket++;
-    unstamp();
+    unstamp(stage);
     wipe.clear();
     title = who;
     if (side === GRID && n !== GRID) sketch = source;

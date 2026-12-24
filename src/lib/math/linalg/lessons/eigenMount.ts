@@ -3,8 +3,9 @@ import { ease, onDrag, reducedMotion } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { angle, apply, CLOCKS, covered, judge, settle, slant, swept, turn, unit, unseen, visit, type Seen } from './eigen';
-import { drawCase, drawHand, drawScene, drawSpring } from './eigenDraw';
+import { compact, drawCase, drawHand, drawScene, drawSpring } from './eigenDraw';
 import { chime, cog, land } from './eigenSound';
+import { stampSpot, unstamp } from './passStamp';
 
 interface Record {
   t: number;
@@ -49,13 +50,17 @@ export function mountEigen(stage: HTMLElement) {
     draw: (p) => drawScene(p, { clock: CLOCKS[pick], t: now().t, seen: now().seen, found: now().found, ring, time, land: landed, left: edge(), latest, pop, grab: grab(), remark }),
   });
 
+  function small(): boolean {
+    return compact(stage.clientWidth, stage.clientHeight);
+  }
   function pads() {
-    const small = stage.clientWidth < 620;
-    return small ? { top: 34, right: 6, left: 6, bottom: 70 } : { top: 10, right: 10, left: 10, bottom: 104 };
+    // 手機橫拿：架子和按鈕都在兩邊，鐘可以從頂到底
+    if (small() && stage.clientWidth > stage.clientHeight * 1.5) return { top: 8, right: 6, left: 6, bottom: 8 };
+    return small() ? { top: 34, right: 6, left: 6, bottom: 70 } : { top: 10, right: 10, left: 10, bottom: 104 };
   }
   /** 沒人碰的時候黃點輕輕呼吸，告訴你這裡可以抓 */
   function grab(): number {
-    const base = stage.clientWidth < 620 ? 13 : 16;
+    const base = small() ? 13 : 16;
     if (!paper.touched) return base * (1.12 + 0.24 * Math.sin(performance.now() / 290));
     return base * (tip.held ? 1.45 : tip.el.hasAttribute('data-near') ? 1.25 : 1);
   }
@@ -68,7 +73,27 @@ export function mountEigen(stage: HTMLElement) {
     paper.pad = pads();
     paper.refit();
     shelfDraw();
+    aimStamp();
   });
+
+  /** 甲上蓋在鐘旁邊的空地，不然下一步就看不到針 */
+  function aimStamp(): void {
+    const narrow = stage.clientWidth < 861;
+    const spot = stampSpot({
+      w: paper.w,
+      h: paper.h,
+      left: edge(),
+      // 架子上還有紅筆寫的條數
+      shelf: narrow ? 82 : 116,
+      button: narrow ? 62 : 68,
+      o: paper.px([0, 0]),
+      r: paper.ux,
+      red: paper.px(apply(CLOCKS[pick].m, unit(now().t))),
+    });
+    stage.style.setProperty('--stamp-x', `${spot.x}px`);
+    stage.style.setProperty('--stamp-y', `${spot.y}px`);
+    stage.style.setProperty('--stamp-w', `${spot.size}px`);
+  }
 
   /* ---------------------------------------------- 撥針 */
 
@@ -139,6 +164,7 @@ export function mountEigen(stage: HTMLElement) {
     },
   });
   function follow(at: Pt): void {
+    unstamp(stage);
     go(angle(at));
     if (remark) say('');
     reveal('turn');
@@ -170,6 +196,7 @@ export function mountEigen(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
+    unstamp(stage);
     go(now().t + dir * STEP * (e.shiftKey ? 3 : 1));
     tip.put(unit(now().t));
     reveal('turn');
@@ -179,6 +206,7 @@ export function mountEigen(stage: HTMLElement) {
 
   async function choose(n: number): Promise<void> {
     paper.touch();
+    unstamp(stage);
     if (n === pick) return;
     pick = n;
     shelf[n].removeAttribute('data-next');
@@ -238,6 +266,7 @@ export function mountEigen(stage: HTMLElement) {
     }
     rec.right = true;
     answer(pick, c.lines.length);
+    aimStamp();
     test.check(pick);
     if (pick === 3) reveal('none');
     if (pick === 2) reveal('one');
