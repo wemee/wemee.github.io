@@ -3,7 +3,7 @@ import { BEDS, emptyBeds, freeBed, freeKind, KEY, LINGER, readBeds, writeBeds } 
 import { calendar, fromHash, popsOf, toHash } from './carry';
 import { LAYERS } from './ground';
 import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Room } from './layout';
-import { heightOf, SPECIES } from './mushrooms';
+import { halfOf, heightOf, SPECIES } from './mushrooms';
 import { timeInBytes, timeInName, timeOfShot } from './shot';
 import { clock, countdown, digitsFrom, EXTRA, left, parseDigits, popAt, spoken } from './time';
 
@@ -415,6 +415,24 @@ describe('誰站在哪裡', () => {
         expect(spot.tall, screen).toBeLessThan(plan.row);
         expect(spot.x - spot.half).toBeGreaterThan(0);
         expect(spot.x + spot.half).toBeLessThan(screens[screen].width!);
+      }
+    }
+  });
+
+  test('剛冒的那朵再大，頭也不會蓋到「冒出來了」', () => {
+    for (const screen of Object.keys(screens)) {
+      for (let kind = 0; kind < 12; kind++) {
+        for (const others of [[], [-90], [-90, -200], [4]]) {
+          const r = room(screen, { stars: [0] });
+          if (r.wide) r.words = { right: 460, bottom: 240 };
+          const plan = layout([{ id: 0, kind, left: -1 }, ...others.map((left, i) => ({ id: i + 1, kind: 0, left })), { id: 9, kind: 1, left: 900 }], r);
+          const spot = plan.spots.get(0)!;
+          for (const size of [spot.size, spot.hero]) {
+            const beside = spot.x - (halfOf(kind, 1) * size) / 100 >= r.words.right;
+            // 天空很矮的時候，至少要跟旁邊站著的一樣大，才看得出是誰
+            if (!beside && size > (r.wide ? 113 : 60)) expect(plan.ground - (heightOf(kind, 1) * size) / 100, `${screen} ${SPECIES[kind].name}`).toBeGreaterThanOrEqual(r.words.bottom);
+          }
+        }
       }
     }
   });

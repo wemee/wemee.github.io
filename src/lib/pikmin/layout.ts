@@ -83,6 +83,8 @@ export interface Plan {
   type: Type;
   /** 有幾朵太深看不到 */
   below: number;
+  /** 右下角有沒有空位寫「下面還有幾朵」 */
+  note: boolean;
   spots: Map<number, Spot>;
 }
 
@@ -186,8 +188,10 @@ export function layout(guests: Guest[], room: Room): Plan {
     // 衝出來的時候，字在旁邊就儘管大；頭上有字就到字底下為止，旁邊有人就不要壓到
     const alone = Math.min(ground * 0.82, wide ? 300 : 152);
     const full = surface.length > 1 ? Math.min(alone, s.size * k * 1.25) : alone;
-    const hero = x - (halfOf(s.g.kind, 1) * full) / 100 > words.right ? full : Math.min(full, Math.max(ground - words.bottom - 8, s.size * k));
-    spots.set(s.g.id, { zone: s.zone, x, y: s.y, size: s.size * k, tall: s.tall * k, half: s.half * k, hero, label: s.label, text: x, room: w - 4 });
+    const head = ((ground - words.bottom - 8) * 100) / heightOf(s.g.kind, 1);
+    const clear = (size: number) => (x - (halfOf(s.g.kind, 1) * size) / 100 > words.right ? size : Math.min(size, Math.max(head, stander * k)));
+    const now = s.zone === 'stand' ? clear(s.size * k) / s.size : k;
+    spots.set(s.g.id, { zone: s.zone, x, y: s.y, size: s.size * now, tall: s.tall * now, half: s.half * now, hero: clear(full), label: s.label, text: x, room: w - 4 });
     walls.push({ from: x - w / 2, to: x + w / 2, bottom: s.bottom });
   }
 
@@ -309,5 +313,5 @@ export function layout(guests: Guest[], room: Room): Plan {
     spots.set(g.id, { zone: 'below', x, y: Math.max(scale(g.left), limit + tall / 2 + 14), size, tall, half: tall / 2, hero: 0, label: 'none', text: x, room: 80, column });
   });
 
-  return { ground, row, lines: LAYERS.map(({ at }) => scale(at)), limit, type: { name: d.name, num: d.num, lead: d.lead }, below: soil.length - rows.length, spots };
+  return { ground, row, lines: LAYERS.map(({ at }) => scale(at)), limit, type: { name: d.name, num: d.num, lead: d.lead }, below: soil.length - rows.length, note: limit - 24 > Math.max(ground + 8, ...walls.filter((wall) => wall.to > width - 110).map((wall) => wall.bottom)), spots };
 }

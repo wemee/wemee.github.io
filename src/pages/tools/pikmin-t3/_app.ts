@@ -110,6 +110,8 @@ function demoItems(): Guest[] {
   if (t > SCRIPT.plant && !demo.planted) {
     demo.planted = true;
     press('plant');
+    settle();
+    paintEntry();
     stage.dropIn(DEMO_ID + 10 + demo.round);
   }
   const gone = DEMO_FIRST - demoLeft(t);
@@ -208,7 +210,7 @@ const placeLabels: StageOptions['place'] = (placed, plan) => {
   labels.style.setProperty('--name', `${plan.type.name}px`);
   labels.style.setProperty('--num', `${plan.type.num}px`);
   labels.style.setProperty('--lead', `${plan.type.lead}px`);
-  below.hidden = !plan.below || !!demo;
+  below.hidden = !plan.below || !plan.note || !!demo;
   setText(below, `下面還有 ${plan.below} 朵`);
   below.style.top = `${plan.limit - 22}px`;
 

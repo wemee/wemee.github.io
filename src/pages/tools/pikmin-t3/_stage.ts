@@ -4,7 +4,7 @@
  */
 import { clamp, createLoop, createParticles, createShake, createSpring, damp, fitCanvas, lerp, reducedMotion } from '@/lib/kit';
 import { drawScene, LAYERS, noise, surfaceAt, type Bump, type Land, type Sprite } from '@/lib/pikmin/ground';
-import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Room, type Spot, type Type } from '@/lib/pikmin/layout';
+import { deepestFor, depthOf, layout, opennessOf, type Guest, type Plan, type Room, type Spot } from '@/lib/pikmin/layout';
 import { heightOf, type Face } from '@/lib/pikmin/mushrooms';
 import { HOT } from '@/lib/pikmin/time';
 
@@ -34,7 +34,7 @@ export interface Placed {
 
 export interface StageOptions {
   read(): View;
-  place(placed: Placed[], plan: { type: Type; below: number; limit: number }): void;
+  place(placed: Placed[], plan: Pick<Plan, 'type' | 'below' | 'note' | 'limit'>): void;
   /** 砸到地上，準備往下鑽 */
   onLand(depth: number, seconds: number): void;
   onBurst(id: number): void;
