@@ -240,7 +240,7 @@ export default defineCell({
     let plan = view.cuts;
     let mine: number[] = [];
     let beat = 0;
-    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 410] : [300, 380]), label: '一棵樹往上長' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 410] : [284, 380]), label: '一棵樹往上長' }, (ctx, w, h) => {
       if (!view.at.size) view.at = layout(w, h, view);
       draw(ctx, w, h, view);
     });

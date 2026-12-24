@@ -95,11 +95,11 @@ export interface View {
 /** 學得慢就要看遠一點，耐心多也要留位子給它白走的那一段 */
 export const spanFor = (lr: number, patience: number) => clamp(Math.max(30 / lr, 14 / lr + patience * 1.2), 60, enough(lr) - 1);
 
-/** 谷底附近放大來看，上面的懸崖壓縮。回傳 0（底）～1（頂） */
+/** 谷底附近放大來看，上面的懸崖壓縮。回傳 0（底）～0.8（崖頂），上面留給站在崖頂的樹人 */
 const ZOOM = 0.036;
 export const lift = (v: number, low: number) => {
   const d = (v - low) / ZOOM;
-  return d <= 1 ? 0.13 + d * 0.5 : 0.63 + 0.37 * (1 - Math.exp(-(d - 1) / 3.2));
+  return d <= 1 ? 0.13 + d * 0.47 : 0.6 + 0.2 * (1 - Math.exp(-(d - 1) / 2.4));
 };
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
@@ -304,7 +304,7 @@ export default defineCell({
     const still = out.thumb || out.reduced;
     const { lr, depth, rounds } = out.values;
     const view: View = { c: valley(lr, depth).reach(8), low: 0, patience: rounds, best: 0, stop: 0, span: spanFor(lr, rounds), pos: 0, phase: 'out', fog: 1 };
-    const stage = out.canvas({ height: [280, 370], label: '驗證誤差是一座山谷' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [290, 370] : [260, 350]), label: '驗證誤差是一座山谷' }, (ctx, w, h) => draw(ctx, w, h, view));
     let wantSpan = view.span;
     let steps = 0;
     let told = true;
