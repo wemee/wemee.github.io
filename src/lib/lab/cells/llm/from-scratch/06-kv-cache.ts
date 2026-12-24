@@ -57,10 +57,19 @@ export interface View {
   job: Pick<Job, 'cache' | 'row' | 'col' | 'read' | 'ms'>;
   /** 另一種寫法跑同樣的 n 花了多久，拿來比 */
   other: { read: number; ms: number } | null;
+  /** 還沒有模型可以算的時候，圖上寫什麼。null 就是載好了 */
+  wait: string | null;
 }
 
-export function draw(ctx: Ctx, w: number, h: number, { text, n, job, other }: View) {
+export function draw(ctx: Ctx, w: number, h: number, { text, n, job, other, wait }: View) {
   const narrow = w < 600;
+  if (wait !== null) {
+    ctx.font = `${narrow ? 16 : 24}px ${SANS}`;
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = INK.text;
+    wait.split('\n').forEach((line, i) => ctx.fillText(line, 0, 4 + i * (narrow ? 26 : 38)));
+    return;
+  }
   const ch = (h - 4) / n;
   // 字扁一點沒關係，三角形要撐滿整張圖，右上角剛好空下來放數字
   const cw = Math.min((w - 2) / n, ch * (narrow ? 1.25 : 2.3));
@@ -150,7 +159,7 @@ export default defineCell({
     const past = new Map<string, { read: number; ms: number; text: string }>();
     let finish: (() => void) | null = null;
     const key = (cache: boolean) => `${cache}/${n}`;
-    const view: View = { text: [START], n, job, other: null };
+    const view: View = { text: [START], n, job, other: null, wait: '' };
     const stage = out.canvas({ height: (w) => (w < 600 ? [270, 320] : [280, 340]), label: '每一輪讀了哪些字' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const report = () => {
@@ -169,9 +178,8 @@ export default defineCell({
       view.job = job;
       view.other = past.get(key(!job.cache)) ?? null;
     };
-    out.loop(() => {
-      if (!brain) return false;
-      const done = advance(job, brain, n, out.thumb ? 4 : 11, () => performance.now());
+    const work = (model: ReturnType<typeof session>) => {
+      const done = advance(job, model, n, out.thumb ? 4 : 11, () => performance.now());
       sync();
       if (!done) return;
       past.set(key(job.cache), { read: job.read, ms: job.ms, text: view.text.slice(0, n + 1).join('') });
@@ -179,14 +187,30 @@ export default defineCell({
       finish?.();
       finish = null;
       return false;
-    });
+    };
+    // 平常一下就載好，什麼都不用說；等久了才講一聲
+    const slow = setTimeout(() => {
+      view.wait = '下載模型中…（55 KB）';
+      stage.draw();
+    }, 400);
+    out.signal.addEventListener('abort', () => clearTimeout(slow));
 
     return async ({ cache, n: want }) => {
       if (!brain) {
         const gpt = await loadPoet(3000).catch(() => null);
         if (out.signal.aborted) return;
-        if (!gpt) return out.say('模型檔沒有下載成功，重新整理再試一次。');
-        brain ??= session(gpt);
+        clearTimeout(slow);
+        if (!gpt) {
+          view.wait = '模型檔沒有下載成功，\n重新整理再試一次。';
+          stage.label = view.wait.replace('\n', '');
+          return out.say(null);
+        }
+        view.wait = null;
+        if (!brain) {
+          const model = (brain = session(gpt));
+          // 有模型了才開始轉。先轉的話，它一看沒東西可算就睡著，而叫醒它的正是「算完了」，兩邊會互相等
+          out.loop(() => work(model));
+        }
       }
       const shrink = want < job.row - 1;
       n = want;

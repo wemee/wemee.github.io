@@ -5,6 +5,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import type { GPT } from '@/lib/lab/minigpt';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 /** notebook 的 8 組偏好配對 */
 export const JUDGED = [[2, 3], [4, 1], [5, 5], [7, 2], [6, 3], [1, 8], [3, 3], [9, 0]] as const;
@@ -228,10 +229,10 @@ export default defineCell({
       out.say(view.step < want ? '正在訓練。盯著框起來的 8 題，看它聽不聽你的。' : verdict(order, beta, view.step, view.exam));
     };
 
-    out.loop((dt) => {
+    const work = (dt: number) => {
+      if (!job) return;
       let busy = false;
       view.flash.forEach((f, i) => f > 0 && ((view.flash[i] = Math.max(0, f - dt * 3)), (busy = true)));
-      if (!job) return false;
       const goal = want / EVERY;
       const begin = performance.now();
       while (job.exams.length <= goal && performance.now() - begin < (out.thumb ? 4 : 11)) chew(job);
@@ -240,12 +241,17 @@ export default defineCell({
       if (got < goal) return;
       if (finish) (report(), finish(), (finish = null));
       if (!busy) return false;
-    });
+    };
 
     return async ({ order, beta, steps }) => {
-      gpt ??= (await loadAdder().catch(() => null)) ?? undefined;
-      if (out.signal.aborted) return;
-      if (!gpt) return out.say('模型檔沒有下載成功，重新整理再試一次。');
+      if (!gpt) {
+        const got = await loadAdder().catch(() => null);
+        if (out.signal.aborted) return;
+        if (!got) return out.say('模型檔沒有下載成功，重新整理再試一次。');
+        // 有模型了才開始轉。先轉的話，它一看沒東西可算就睡著，而叫醒它的正是「算完了」，兩邊會互相等
+        if (!gpt) out.loop(work);
+        gpt = got;
+      }
       const now = out.values;
       if (now.order !== order || now.beta !== beta || now.steps !== steps) return;
       const key = `${order}/${beta}`;
