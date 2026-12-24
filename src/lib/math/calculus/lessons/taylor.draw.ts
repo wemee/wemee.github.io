@@ -498,18 +498,24 @@ export function drawRadius(p: Plot, s: Sloth, o: { small: boolean; margin: numbe
     // 從黃肚皮的邊邊開始畫，才不會蓋掉上面的 a
     const k = Math.min((17 * s.size) / Math.hypot(pillar[0] - x, pillar[1] - y), 1);
     p.ink([[x + (pillar[0] - x) * k, y + (pillar[1] - y) * k], pillar], { pen: 'red', width: 4, seed: 32, part: 'R' });
-    tag(pillar[0] + size * 2, pillar[1] - size * 2);
+    // 寫在柱子的另一邊，不要壓到牠的臉
+    tag(pillar[0] + (pillar[0] < x ? -1 : 1) * (w / 2 + 10), pillar[1] - size * 2);
   } else {
     // 小山底下是空的；最後那根底下掛著牠自己，字寫上面
     say(o.turnable ? '柱子在紙的後面，抓黃點往下拉' : '貼到最後，手就停在這兩條線', branch.id === 'hill' ? floor(a)[1] + (o.small ? 114 : 150) : top);
+    let told = false;
     for (const dir of [-1, 1]) {
       const [x, y] = floor(a + dir * R);
       p.ink([[x, y + 34], place(p, tilt, a + dir * R, 1.4)], { pen: 'red', dash: [9, 7], width: 2.4, seed: 34 + dir });
       // 寫在肚子和線的中間；線跑出畫面，就寫在看得到的那一段中間
       const body = floor(a)[0] + dir * 52 * s.size;
       const end = clamp(x, o.margin + 8, p.w - 8);
-      if ((end - body) * dir > w) tag((body + end) / 2, y + 44);
+      if ((end - body) * dir <= w) continue;
+      tag((body + end) / 2, y + 44);
+      told = true;
     }
+    // 兩邊都擠不下，就寫在腳底下
+    if (!told) tag(floor(a)[0], place(p, tilt, a, branch.f(a))[1] + 150 * s.size + size * 0.65 + 6);
   }
 }
 
