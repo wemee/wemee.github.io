@@ -542,6 +542,8 @@ export function mountWhale(stage: HTMLElement) {
     past = [];
     tell('');
     show();
+    // 示範的剪刀可能正走到一半
+    park();
   });
   desk.addEventListener('click', (e) => {
     // 點公式亮起來的東西，再點圖就熄掉
