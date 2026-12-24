@@ -80,7 +80,9 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
   const ts = narrow ? 13 : many ? 15 : 17;
   const cs = narrow ? 15 : many ? 18 : 22;
   const os = narrow ? 24 : many ? 28 : 42;
-  const gap = narrow ? 12 : 18;
+  // 小筆電的第一屏只剩不到 260px，間距和答案都收緊一點，想法那幾行才留得住
+  const tight = !narrow && h < 280;
+  const gap = narrow ? 12 : tight ? 14 : 18;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
 
@@ -100,7 +102,7 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
   ctx.font = `${ts}px ${SANS}`;
   const wrapped = turns.map((t) => t.thoughts.map((x) => wrap(ctx, x, left)));
   const stop = answer === null ? (narrow ? 34 : 46) : 0;
-  const finalH = narrow ? 50 : 82;
+  const finalH = narrow ? 50 : tight ? 60 : 82;
   const heights = (most: number) =>
     turns.map((t, i) => {
       const lines = wrapped[i].reduce((n, l) => n + Math.min(l.length, most), 0);
@@ -129,7 +131,16 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
     ctx.globalAlpha = Math.min(1, mine * 3);
     let callY = 0;
     let callX = 0;
+    const faked = () => {
+      // 這一行該是綠的，在右邊；它自己在左邊寫好了
+      const f = fit(ctx, `Observation: ${t.fake}`, left, { size: cs, min: 11, lines: 1, font: (s) => `700 ${s}px ${MONO}` });
+      ctx.fillStyle = WHO.wrong;
+      ctx.fillText(f.lines[0], gutter, y + cs * 0.7);
+      y += cs * 1.4;
+    };
     t.thoughts.forEach((_, k) => {
+      // 它編的結果緊接在最後一個動作後面，再來才是它看著假結果說的話
+      if (t.fake && k === t.calls.length) faked();
       ctx.font = `${ts}px ${SANS}`;
       ctx.fillStyle = mix(WHO.model, INK.bg, 0.12);
       wrapped[i][k].slice(0, most).forEach((l, n) => {
@@ -146,13 +157,7 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
       callY = y + cs * 0.75;
       y += cs * 1.5;
     });
-    if (t.fake) {
-      // 這一行該是綠的，在右邊；它自己在左邊寫好了
-      const f = fit(ctx, `Observation: ${t.fake}`, left, { size: cs, min: 11, lines: 1, font: (s) => `700 ${s}px ${MONO}` });
-      ctx.fillStyle = WHO.wrong;
-      ctx.fillText(f.lines[0], gutter, y + cs * 0.7);
-      y += cs * 1.4;
-    }
+    if (t.fake && t.thoughts.length <= t.calls.length) faked();
     ctx.restore();
     // 左邊的線：從上一輪接下來，走到這一輪寫完的地方
     const until = t.final !== null ? y + finalH / 2 : callY;
@@ -164,7 +169,7 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
       const good = right(t.final, truth);
       ctx.save();
       ctx.globalAlpha = clamp(mine * 2 - 0.6, 0, 1);
-      const f = fit(ctx, t.final, left, { size: narrow ? 36 : 64, min: 17, lines: 1, font: (s) => `900 ${s}px ${SANS}` });
+      const f = fit(ctx, t.final, left, { size: narrow ? 36 : tight ? 48 : 64, min: 17, lines: 1, font: (s) => `900 ${s}px ${SANS}` });
       const cy = y + finalH / 2;
       ctx.fillStyle = good ? WHO.model : WHO.wrong;
       ctx.fillText(f.lines[0], gutter, cy + 2);
@@ -174,7 +179,9 @@ export function draw(ctx: Ctx, w: number, h: number, { turns, answer, truth, bea
       ctx.fillText(good ? '對' : '錯', ox, cy - (narrow ? 10 : 15));
       ctx.fillStyle = INK.dim;
       ctx.font = `${narrow ? 12 : 16}px ${MONO}`;
-      ctx.fillText(narrow ? `= ${short(calculator(truth))}` : `${truth} = ${short(calculator(truth))}`, ox, cy + (narrow ? 10 : 15));
+      const value = `= ${short(calculator(truth))}`;
+      const whole = `${truth} ${value}`;
+      ctx.fillText(narrow || ctx.measureText(whole).width > w - ox - 4 ? value : whole, ox, cy + (narrow ? 10 : 15));
       ctx.restore();
       if (t.calls.length && callY) {
         ctx.font = `700 ${narrow ? 13 : 18}px ${SANS}`;
@@ -227,10 +234,10 @@ export default defineCell({
   ask: '不攔它，它會演到哪裡？',
   invite: '點掉 `reply = one_step(reply)`，看右邊還剩什麼。',
   code: `
-    q = "[[q]]"  # 已經寫在 messages 最後一則
+    q = "[[q]]"
 
     for step in range(1, [[max]] + 1):
-        reply = chat(messages)
+        reply = chat(messages)  # q 寫在最後一則
         [[cut|reply = one_step(reply)]]  # 只收一個動作，後面不算
         if "Final Answer:" in reply:
             return reply.split("Final Answer:")[-1].strip()
@@ -254,7 +261,7 @@ export default defineCell({
       return { ...runReact(tape, cut, max), truth: tape.truth, beat: 99 };
     };
     let view = make(out.values);
-    const stage = out.canvas({ height: (w) => (w < 600 ? [262, 340] : [270, 340]), label: '模型和電腦一來一往' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [262, 340] : [246, 340]), label: '模型和電腦一來一往' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       const end = view.turns.length * 2;
