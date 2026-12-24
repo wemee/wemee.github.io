@@ -229,7 +229,7 @@ export default defineCell({
       if (r > 0) sound.chord(['C5', 'G5'], { strum: 0.05, gain: 0.06 });
       else sound.tone({ freq: 190, to: 130, type: 'triangle', release: 0.14, gain: 0.08 });
 
-      out.say(remark(book, done, r, before, after));
+      out.say(remark(book, { done, reward: r, lr: out.values.lr, before, after }));
       describe();
     };
 

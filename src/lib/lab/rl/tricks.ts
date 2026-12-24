@@ -21,54 +21,87 @@ export function reinforce(theta: readonly number[], done: readonly number[], rew
   return theta.map((v, k) => v + lr * reward * done.reduce((g, a) => g + (a === k ? 1 : 0) - p[k], 0));
 }
 
+/** 光按「不要」要幾下，才會把第 k 個動作從現在壓到 goal 以下 */
+export function scoldings(now: readonly number[], k: number, goal: number, lr: number): number {
+  let theta = now.map(Math.log);
+  let n = 0;
+  for (; n < 999 && probs(theta)[k] > goal; n++) theta = reinforce(theta, [k], -1, lr);
+  return n;
+}
+
 /** 你一路上是怎麼按的。重來就換一本新的 */
 export interface Diary {
   given: number;
   /** 誇過哪幾種 */
   liked: Set<number>;
-  /** 已經養成只會做 k：養成時按了幾下、那時幾成、之後想改掉又按了幾下 */
-  hooked: { k: number; taught: number; top: number; undo: number } | null;
+  /** 已經養成只會做 k：養成時按了幾下、那時幾成；之後想改掉又按了幾下，其中幾下是連別的動作也說不要 */
+  hooked: { k: number; taught: number; top: number; undo: number; others: number } | null;
 }
 export const diary = (): Diary => ({ given: 0, liked: new Set(), hooked: null });
+
+/** 按一下：剛做了哪幾個、給幾分、按之前與之後的機率 */
+export interface Press {
+  done: readonly number[];
+  reward: number;
+  lr: number;
+  before: readonly number[];
+  after: readonly number[];
+}
 
 /** 超過這個機率，就算「只會做這個」 */
 export const HOOKED = 0.92;
 const pct = (p: number) => `${p > 0.8 ? (p * 100).toFixed(1) : Math.round(p * 100)}%`;
+/** 升還是掉只看數字，不從「按了哪一顆」猜：按「不要」也可能讓它升上去 */
+const shift = (from: number, to: number, only = '') => {
+  const [a, b] = [pct(from), pct(to)];
+  if (parseFloat(a) === parseFloat(b)) return `還是 ${b}`;
+  return to > from ? `從 ${a} 升到 ${b}` : `從 ${a} ${only}掉到 ${b}`;
+};
 
-/** 記下這一下（done 是剛做的動作，before → after 是機率），回傳圖下面那句話 */
-export function remark(d: Diary, done: readonly number[], reward: number, before: readonly number[], after: readonly number[]): string {
+/** 記下這一下，回傳圖上面那句話。手機只留了兩行，一句最多 34 個字寬 */
+export function remark(d: Diary, { done, reward, lr, before, after }: Press): string {
   d.given++;
   if (reward > 0) done.forEach((a) => d.liked.add(a));
-  const top = after.indexOf(Math.max(...after));
-  const name = TRICKS[top];
+  const act = TRICKS[done[0]];
   const h = d.hooked;
 
   if (h) {
     const its = TRICKS[h.k];
-    if (reward > 0 && done.includes(h.k)) {
-      if (after[h.k] < 0.9) return `又誇${its}？它回到 ${pct(after[h.k])} 了。`;
-      Object.assign(h, { top: after[h.k], undo: 0 });
-      return `${its} ${pct(h.top)}。它幾乎只會這個了，改按「不要」看救不救得回來。`;
+    const [was, now] = [before[h.k], after[h.k]];
+    const other = done.some((a) => a !== h.k);
+    if (reward > 0 && !other && done.length === 1) {
+      if (now < 0.9) return `又誇${its}？它回到 ${pct(now)} 了。`;
+      Object.assign(h, { top: now, undo: 0, others: 0 });
+      return `又誇${its}，${pct(now)} 了。想改掉：${its}就「不要」，別的都誇。`;
     }
     h.undo++;
-    if (after[h.k] < 0.5) {
+    if (reward < 0 && other) h.others++;
+    if (now < 0.5) {
       const { taught, undo } = h;
       Object.assign(d, diary());
       return `救回來了！教會它${its}按了 ${taught} 下，改掉花了 ${undo} 下。`;
     }
-    if (!done.includes(h.k)) {
-      if (reward < 0) return `連${TRICKS[done[0]]}你也說不要？那就只剩${its}了。`;
-      if (before[h.k] > 0.8) return `難得做${TRICKS[done[0]]}，你誇對了：${its}掉到 ${pct(after[h.k])}，一下抵好幾下「不要」。`;
-    }
-    if (h.top - after[h.k] < 0.05) return `按了 ${h.undo} 下，${pct(h.top)} 才掉到 ${pct(after[h.k])}。它太確定了，很難推動。`;
-    return `第 ${h.undo} 下，${pct(h.top)} 掉到 ${pct(after[h.k])}。鬆動了，再按。`;
+    if (done.length > 1) return `${done.length} 個動作一起算，${its}${shift(was, now)}。`;
+    if (other && reward < 0) return `連${act}你也說不要？${its}${shift(was, now)}。下次誇它。`;
+    if (other && was > 0.8) return `難得${act}，誇對了：${its}${shift(was, now)}，抵 ${scoldings(before, h.k, now, lr)} 下「不要」。`;
+    if (h.top - now >= 0.05) return `第 ${h.undo} 下，${its}${shift(h.top, now)}。鬆動了，再按。`;
+    const slow = `按了 ${h.undo} 下，`;
+    if (!h.others) return `${slow}${its}${shift(h.top, now, '才')}。它太確定了，很難推動。`;
+    if (parseFloat(pct(now)) > parseFloat(pct(h.top))) return `${slow}反而${shift(h.top, now)}：連別的也說不要，就推回來了。`;
+    return `${slow}${shift(h.top, now, '才')}。連別的也說不要，前面就白按了。`;
   }
+
+  const top = after.indexOf(Math.max(...after));
+  const name = TRICKS[top];
   if (after[top] > HOOKED) {
-    d.hooked = { k: top, taught: d.given, top: after[top], undo: 0 };
-    return `${d.given} 下，它幾乎只會${name}了。現在改按「不要」，看救不救得回來。`;
+    d.hooked = { k: top, taught: d.given, top: after[top], undo: 0, others: 0 };
+    return `${d.given} 下，它幾乎只會${name}了。換你救它：${name}就「不要」，別的都誇。`;
   }
   if (done.length > 1) return `${done.length} 個動作只有一個分數，它分不出你在說哪一個，所以全部一起改。`;
-  if (d.given <= 3) return `${TRICKS[done[0]]}的機率 ${pct(before[done[0]])} → ${pct(after[done[0]])}，其他三個一起${reward > 0 ? '讓位' : '變多'}。`;
+  if (d.given <= 3) {
+    const rest = after.every((p, k) => k === done[0] || (reward > 0 ? p < before[k] : p > before[k]));
+    return `${act}的機率 ${pct(before[done[0]])} → ${pct(after[done[0]])}${rest ? `，其他三個一起${reward > 0 ? '讓位' : '變多'}` : ''}。`;
+  }
   if (!d.liked.size) return '只按「不要」，它不知道你要什麼。挑一個動作誇它。';
   if (d.liked.size > 1) {
     return after[top] < 0.6
@@ -76,8 +109,9 @@ export function remark(d: Diary, done: readonly number[], reward: number, before
       : `你誇了 ${d.liked.size} 種，誰贏看運氣，這次是${name} ${pct(after[top])}。只誇一種試試。`;
   }
   const [pet] = d.liked;
+  if (reward < 0 && done[0] === pet) return `剛才誇${act}，現在又不要？它${shift(before[pet], after[pet])}。`;
   if (after[pet] < 0.6) return `只誇${TRICKS[pet]}，按了 ${d.given} 下，現在 ${pct(after[pet])}。再來。`;
-  if (after[pet] < 0.8 || !done.includes(pet)) return `${TRICKS[pet]} ${pct(after[pet])} 了。它不懂你要什麼，只是照分數推。`;
+  if (after[pet] < 0.8 || done[0] !== pet) return `${TRICKS[pet]} ${pct(after[pet])} 了。它不懂你要什麼，只是照分數推。`;
   return `${TRICKS[pet]} ${pct(before[pet])} → ${pct(after[pet])}。它越確定，一下推得越少。再按幾下。`;
 }
 

@@ -21,6 +21,19 @@ export interface PoleLook {
   bare?: boolean;
 }
 
+/** 桿子倒平時，從車子中間往旁邊伸多遠（公尺，含半根桿子的粗細） */
+export const REACH = 1.04;
+
+/**
+ * 車子在 x 公尺時，畫在離中間幾 px 的地方。half 是中間到邊緣幾 px，rate 是中間那一段照幾成的比例走。
+ * 越靠近邊緣，鏡頭跟得越緊，車子、企鵝和倒下的桿子才不會被切掉。
+ *   cx: middle + carAt(x, u, half) - x * u      // drawPole 的 cx 是軌道中心
+ */
+export function carAt(x: number, u: number, half: number, rate = 1): number {
+  const most = half - REACH * u;
+  return most * Math.tanh((x * u * rate) / most);
+}
+
 export const between = (a: Pole, b: Pole, t: number) => a.map((v, i) => v + (b[i] - v) * t) as Pole;
 
 export function drawPole(ctx: Ctx, s: Pole, { cx, floor, u, pose, cart = INK.dim, pole = INK.orange, push = 0, pushColor = INK.orange, bare }: PoleLook) {

@@ -6,7 +6,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, type Ctx } from '@/lib/lab/plot';
 import { handOver, steer } from '@/lib/lab/rl/play';
-import { between, drawPole, toppled } from '@/lib/lab/rl/pole';
+import { between, carAt, drawPole, toppled } from '@/lib/lab/rl/pole';
 
 const FULL = 500;
 const WHO = ['random', 'angle', 'both', 'you'] as const;
@@ -69,9 +69,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   /* 平衡台 */
   // 窄的時候放大，鏡頭跟著車走一半，不然企鵝只剩一點點
   const u = wide ? Math.min((w - side) / 5.25, (stageH - 12) / 1.72) : Math.min(w / 3.3, (stageH - 52) / 1.72);
-  const cx = (w - side) / 2 - (wide ? 0 : v.state[0] * u * 0.5);
+  const half = (w - side) / 2;
+  const cx = half + carAt(v.state[0], u, half, wide ? 1 : 0.5) - v.state[0] * u;
   const floor = stageH - 14;
   const angle = fell && v.steps < FULL ? toppled(v.state[2], v.fell) : v.state[2];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, half * 2, stageH + 4);
+  ctx.clip(); // 軌道比舞台長，別伸到右邊那排數字底下
   drawPole(ctx, [v.state[0], v.state[1], angle, v.state[3]], {
     cx,
     floor,
@@ -87,6 +92,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       look: 0.6,
     },
   });
+  ctx.restore();
 
   /* 撐了幾步 */
   ctx.textBaseline = 'alphabetic';

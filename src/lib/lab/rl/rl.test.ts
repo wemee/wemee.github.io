@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createRng } from '@/lib/kit/rng';
+import { createRng, type Rng } from '@/lib/kit/rng';
 import { trial } from '../cells/rl/from-scratch/01-worldview';
 import lakeCell, { album, SEED, STOPS, stray, verdict as lakeSays } from '../cells/rl/from-scratch/02-q-learning';
 import { verdict as tableSays } from '../cells/rl/from-scratch/03-dqn';
-import { SCORES, STOPS as SAVED } from '../cells/rl/from-scratch/04-stable-baselines3';
+import { SCORES, seatAt, seats, STOPS as SAVED } from '../cells/rl/from-scratch/04-stable-baselines3';
 import { BONUS, compare } from '../cells/rl/from-scratch/06-reward-shaping';
 import { BINS, learnTable, TYPICAL } from './bins';
 import { act, catchRate, policyFor, resetCatch, stepCatch, type Eyes } from './catch';
@@ -12,8 +12,9 @@ import { Match } from './court';
 import { shaping, stepCar, type Car } from './hill';
 import { argmax, GOAL, learn, move, outcomes, value, winRate } from './lake';
 import { NUMBERS, readNets } from './nets';
+import { carAt, REACH } from './pole';
 import { Net, softmax } from './ppo';
-import { diary, HOOKED, probs, reinforce, remark, TRICKS } from './tricks';
+import { diary, HOOKED, probs, reinforce, remark, TRICKS, type Press } from './tricks';
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b) / xs.length;
 
@@ -145,6 +146,25 @@ describe('03、04 存下來的網路', () => {
   });
 });
 
+describe('01、03、04 的鏡頭', () => {
+  it('車子開到軌道盡頭再往外倒，桿子也還在畫面裡；中間那一段幾乎照實走', () => {
+    for (const [half, u, rate] of [[374, 142, 1], [179, 101, 0.5], [155, 94, 0.5], [115, 65, 0.5]]) {
+      for (const x of [-2.7, -2.4, 2.4, 2.7]) expect(Math.abs(carAt(x, u, half, rate)) + REACH * u).toBeLessThan(half);
+      expect(carAt(0.2, u, half, rate) / (0.2 * u * rate)).toBeGreaterThan(0.95);
+    }
+  });
+  it('04：二十隻都看得到完整的身體和桿子，多寬的螢幕都一樣', () => {
+    for (let w = 300; w <= 1100; w += 20) {
+      for (const h of [260, 300, 340, 400]) {
+        const { u, fw, spots } = seats(w, h);
+        expect(spots).toHaveLength(20);
+        expect(Math.min(...spots.map((s) => seatAt(s, -2.7, u))) - REACH * u).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...spots.map((s) => seatAt(s, 2.7, u))) + REACH * u).toBeLessThanOrEqual(fw);
+      }
+    }
+  });
+});
+
 describe('05 策略梯度', () => {
   it('和 −Σ log π(a)·r 的數值微分一樣', () => {
     const theta = [0.3, -0.7, 1.1, 0.2];
@@ -167,72 +187,145 @@ describe('05 策略梯度', () => {
     expect(0.25 - probs(reinforce([0, 0, 0, 0], [1], -1, 0.6))[1]).toBeGreaterThan(0.08);
   });
 
-  /** 照一種按法玩到 stop 說停為止，回傳按了幾下和每一句話 */
-  const play = (seed: number, taste: (k: number) => 1 | -1, stop: (p: number[]) => boolean, from = [0, 0, 0, 0], book = diary()) => {
-    const rng = createRng(seed);
+  type Taste = (k: number) => 1 | -1 | 0;
+  /** 動作照機率抽，照一種按法（0 是不按）玩到 stop 說停為止；回傳按過的每一下 */
+  const play = (rng: Rng, taste: Taste, stop: (p: number[]) => boolean, { from = [0, 0, 0, 0], book = diary(), most = 60 } = {}) => {
     const said: string[] = [];
     let theta = from;
-    while (!stop(probs(theta)) && said.length < 200) {
+    while (!stop(probs(theta)) && said.length < most) {
       const before = probs(theta);
       let u = rng.next();
-      const k = Math.max(0, before.findIndex((q) => (u -= q) < 0));
-      theta = reinforce(theta, [k], taste(k), 0.6);
-      said.push(remark(book, [k], taste(k), before, probs(theta)));
+      const done = [Math.max(0, before.findIndex((q) => (u -= q) < 0))];
+      const reward = taste(done[0]);
+      if (!reward) continue;
+      theta = reinforce(theta, done, reward, 0.6);
+      said.push(remark(book, { done, reward, lr: 0.6, before, after: probs(theta) }));
     }
     return { said, theta, book };
   };
-  const middle = (xs: number[]) => xs.sort((a, b) => a - b)[xs.length >> 1];
-  const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
-  const onlySpin = (k: number) => (k === 1 ? 1 : -1);
+  const at = (xs: number[], part: number) => xs.sort((a, b) => a - b)[Math.floor(xs.length * part)];
+  const middle = (xs: number[]) => at(xs, 0.5);
+  const seeds = Array.from({ length: 400 }, (_, i) => i + 1);
+  const onlySpin: Taste = (k) => (k === 1 ? 1 : -1);
+  const hooked = (p: number[]) => p[1] > HOOKED;
 
   it('照邀請句按（只誇一種、其他都不要），十幾下就只會做那一種；全部都誇就到不了', () => {
-    const runs = seeds.map((s) => play(s, onlySpin, (p) => p[1] > HOOKED));
-    const presses = runs.map((r) => r.said.length).sort((a, b) => a - b);
-    expect(presses[seeds.length * 0.1]).toBeGreaterThanOrEqual(10);
-    expect(presses[seeds.length * 0.9]).toBeLessThanOrEqual(19);
+    const runs = seeds.map((s) => play(createRng(s), onlySpin, hooked));
+    const presses = runs.map((r) => r.said.length);
+    expect(at(presses, 0.1)).toBeGreaterThanOrEqual(10);
+    expect(at(presses, 0.9)).toBeLessThanOrEqual(19);
     for (const r of runs) expect(r.said.at(-1)).toContain(`${r.said.length} 下，它幾乎只會轉圈了`);
-    const spoiled = seeds.map((s) => {
-      let n = 0;
-      return play(s, () => 1, () => n++ >= 14);
-    });
+    const spoiled = seeds.map((s) => play(createRng(s), () => 1, () => false, { most: 15 }));
     expect(middle(spoiled.map((r) => Math.max(...probs(r.theta))))).toBeLessThan(0.7);
     expect(spoiled.filter((r) => /只誇一種試試/.test(r.said.at(-1)!)).length).toBeGreaterThan(seeds.length * 0.8);
   });
-  it('課文說的後悔：前六下只掉三四個百分點，快二十下才掉回一半，救回來會說', () => {
-    const drops: number[] = [];
-    const cost = seeds.map((s) => {
-      const taught = play(s, onlySpin, (p) => p[1] > HOOKED);
-      let theta = taught.theta;
-      for (let i = 0; i < 6; i++) theta = reinforce(theta, [1], -1, 0.6);
-      drops.push(probs(taught.theta)[1] - probs(theta)[1]);
-      let n = 0;
-      let last = '';
-      for (theta = taught.theta; probs(theta)[1] >= 0.5; n++) {
-        const before = probs(theta);
-        theta = reinforce(theta, [1], -1, 0.6);
-        last = remark(taught.book, [1], -1, before, probs(theta));
-      }
-      expect(last).toBe(`救回來了！教會它${TRICKS[1]}按了 ${taught.said.length} 下，改掉花了 ${n} 下。`);
-      return n;
+
+  it('課文說的三種後悔：只罰它快二十下、罰它又誇別的十幾下、什麼都罰等於沒按', () => {
+    const regret = (taste: Taste, most: number) =>
+      seeds.map((s) => {
+        const rng = createRng(s);
+        const { theta, book, said: taught } = play(rng, onlySpin, hooked);
+        const { said, theta: end } = play(rng, taste, (p) => p[1] < 0.5, { from: theta, book, most });
+        const saved = probs(end)[1] < 0.5;
+        if (saved) expect(said.at(-1)).toBe(`救回來了！教會它轉圈按了 ${taught.length} 下，改掉花了 ${said.length} 下。`);
+        return { n: said.length, saved, p: probs(end)[1] };
+      });
+    const n = (runs: { n: number }[]) => middle(runs.map((r) => r.n));
+    expect(n(regret((k) => (k === 1 ? -1 : 0), 60))).toBe(18);
+    expect(n(regret((k) => (k === 1 ? -1 : 1), 60))).toBe(13);
+    const blunt = regret(() => -1, 20);
+    expect(blunt.filter((r) => r.saved).length).toBeLessThan(seeds.length * 0.05);
+    expect(middle(blunt.map((r) => r.p))).toBeGreaterThan(HOOKED);
+  });
+  it('每個動作都給一樣的分數，平均起來一點都不會推', () => {
+    const theta = [2.4, -0.3, 0.1, -0.6];
+    const p = probs(theta);
+    const push = theta.map((_, k) => p.reduce((sum, chance, a) => sum + chance * (reinforce(theta, [a], -1, 0.6)[k] - theta[k]), 0));
+    for (const v of push) expect(v).toBeCloseTo(0, 12);
+  });
+  it('光按「不要」，前六下只掉三四個百分點', () => {
+    const drops = seeds.map((s) => {
+      const { theta } = play(createRng(s), onlySpin, hooked);
+      let now = theta;
+      for (let i = 0; i < 6; i++) now = reinforce(now, [1], -1, 0.6);
+      return probs(theta)[1] - probs(now)[1];
     });
     expect(middle(drops)).toBeGreaterThan(0.03);
     expect(middle(drops)).toBeLessThan(0.045);
-    expect(middle(cost)).toBeGreaterThanOrEqual(16);
-    expect(middle(cost)).toBeLessThanOrEqual(20);
   });
-  it('養成之後誇別的一下，抵得過好幾下「不要」', () => {
-    const { theta, book } = play(3, onlySpin, (p) => p[1] > HOOKED);
-    const before = probs(theta);
-    const praised = probs(reinforce(theta, [0], 1, 0.6));
-    const refused = probs(reinforce(theta, [1], -1, 0.6));
-    expect(before[1] - praised[1]).toBeGreaterThan(5 * (before[1] - refused[1]));
-    expect(remark(book, [0], 1, before, praised)).toContain('一下抵好幾下「不要」');
+
+  /** 一句話裡說到的方向和數字，跟真的機率對答案；手機上也不能超過兩行 */
+  const lies = (text: string, { done, reward, lr, before, after }: Press): string | undefined => {
+    const [, a, way, b] = /從 ([\d.]+)% (?:才)?(升到|掉到) ([\d.]+)%/.exec(text) ?? [];
+    if (a && (way === '升到' ? +b <= +a : +b >= +a)) return '方向和數字相反';
+    if (/反而/.test(text) !== /反而從 [\d.]+% 升到/.test(text)) return '沒有升卻說反而';
+    const others = after.map((p, k) => (done.includes(k) ? null : p - before[k])).filter((d) => d !== null);
+    if (/一起讓位/.test(text) && others.some((d) => d >= 0)) return '說讓位，其實有人變多';
+    if (/一起變多/.test(text) && others.some((d) => d <= 0)) return '說變多，其實有人變少';
+    const [, from, to] = /([\d.]+)% → ([\d.]+)%/.exec(text) ?? [];
+    if (from && (reward > 0 ? +to < +from : +to > +from)) return '誇了卻變少，或罰了卻變多';
+    const worth = Number(/抵 (\d+) 下/.exec(text)?.[1] ?? 0);
+    if (worth) {
+      const k = before.indexOf(Math.max(...before));
+      let now = before.map(Math.log);
+      for (let i = 1; i < worth; i++) now = reinforce(now, [k], -1, lr);
+      if (worth < 2 || probs(now)[k] <= after[k] || probs(reinforce(now, [k], -1, lr))[k] > after[k]) return '抵幾下算錯了';
+    }
+    // 思源黑體粗體：空白 0.25 個字寬、數字 0.58、% 0.95
+    if ([...text].reduce((n, c) => n + (c === ' ' ? 0.25 : c === '%' ? 0.95 : c < '\u2000' ? 0.58 : 1), 0) > 34) return '太長，手機上會變三行';
+    const last = [...text.matchAll(/([\d.]+)%/g)].at(-1)?.[1];
+    if (last && !after.some((p) => Math.abs(p * 100 - +last) <= 0.501)) return '最後那個數字不是現在的機率';
+  };
+  it('怎麼亂按都一樣：每一句話的方向和數字都是真的', () => {
+    const kinds = new Set<string>();
+    for (const seed of seeds) {
+      const rng = createRng(seed);
+      const lr = rng.pick([0.1, 0.2, 0.4, 0.6, 0.6, 0.6, 1, 2]);
+      const steps = rng.pick([1, 1, 1, 2, 3, 4]);
+      const book = diary();
+      let theta = [0, 0, 0, 0];
+      let pet = 1;
+      let kind = [0.95, 0.05]; // 誇它、誇別的，各有幾成機會
+      for (let i = 0; i < 80; i++) {
+        if (rng.next() < 0.04) [pet, kind] = [rng.int(0, 3), [rng.next(), rng.next()]];
+        const before = probs(theta);
+        const done = Array.from({ length: steps }, () => {
+          let u = rng.next();
+          return Math.max(0, before.findIndex((q) => (u -= q) < 0));
+        });
+        const reward = rng.next() < kind[done.includes(pet) ? 0 : 1] ? 1 : -1;
+        theta = reinforce(theta, done, reward, lr);
+        const press = { done, reward, lr, before, after: probs(theta) };
+        const text = remark(book, press);
+        const lie = lies(text, press);
+        if (lie) expect.fail(`${lie}：「${text}」${JSON.stringify(press)}`);
+        kinds.add(text.replace(/[\d.]+/g, '#').replace(new RegExp(TRICKS.join('|'), 'g'), '某'));
+      }
+    }
+    // 真的每一種話都說過，不是只測到前面幾句
+    for (const part of ['一起讓位', '一起變多', '互相搶', '現在又不要', '幾乎只會', '救回來了', '又誇', '下次誇它', '抵 # 下', '鬆動了', '很難推動', '反而從', '前面就白按了', '一起算'])
+      expect([...kinds].some((k) => k.includes(part)), part).toBe(true);
+  });
+
+  it('課文說的：養成之後第一次誇別的，抵得過七到十下「不要」', () => {
+    const first = (scold: 0 | -1) =>
+      middle(
+        seeds.map((s) => {
+          const rng = createRng(s);
+          const { theta, book } = play(rng, onlySpin, hooked);
+          let praised = false;
+          const { said } = play(rng, (k) => (k === 1 ? scold : ((praised = true), 1)), () => praised, { from: theta, book });
+          return Number(/抵 (\d+) 下「不要」/.exec(said.at(-1)!)?.[1] ?? 0);
+        }),
+      );
+    expect(first(-1)).toBeGreaterThanOrEqual(7);
+    expect(first(0)).toBeLessThanOrEqual(10);
   });
   it('按「不要」時，其他三個是變多，不是讓位', () => {
     const before = [0.25, 0.25, 0.25, 0.25];
     const after = probs(reinforce([0, 0, 0, 0], [2], -1, 0.6));
     expect(after[0]).toBeGreaterThan(before[0]);
-    expect(remark(diary(), [2], -1, before, after)).toBe('趴下的機率 25% → 15%，其他三個一起變多。');
+    expect(remark(diary(), { done: [2], reward: -1, lr: 0.6, before, after })).toBe('趴下的機率 25% → 15%，其他三個一起變多。');
   });
 });
 

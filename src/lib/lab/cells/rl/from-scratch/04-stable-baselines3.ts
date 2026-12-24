@@ -7,7 +7,7 @@ import { num, pick } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { loadNets, type PoleNet } from '@/lib/lab/rl/nets';
 import { undoDemo } from '@/lib/lab/rl/play';
-import { between, drawPole, toppled } from '@/lib/lab/rl/pole';
+import { between, carAt, drawPole, REACH, toppled } from '@/lib/lab/rl/pole';
 
 /** 存檔的步數。PPO 一次收 2,048 步，所以寫 30_000 其實會練到 30,720 */
 export const STOPS = [0, 2000, 4000, 8000, 12000, 16000, 20000, 30000, 40000, 50000, 60000];
@@ -41,39 +41,48 @@ export interface View {
   steps: number;
 }
 
-export function draw(ctx: Ctx, w: number, h: number, v: View) {
+/** 每隻車子離自己的位子最多幾公尺；兩個位子至少、至多隔幾公尺 */
+const ROAM = 0.25;
+const GAP = [0.86, 1.2];
+
+/** 二十個位子：u 是一公尺幾 px。靠邊的那隻往外倒，桿子也要放得下 */
+export function seats(w: number, h: number) {
   const wide = w >= 720;
-  const small = w < 480;
-  const side = wide ? 262 : 0;
+  const fw = w - (wide ? 268 : 0);
   const top = wide ? 0 : 56;
-  const [fw, fh] = [w - side, h - top];
-  const [u, rows] = ROWS.map((r) => [Math.min(fw / r[0] / 0.9, fh / (r.length * 1.66)), r] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
-  const cw = fw / rows[0];
+  const edge = ROAM + REACH;
+  const [u, rows] = ROWS.map((r) => [Math.min(fw / ((r[0] - 1) * GAP[0] + 2 * edge), (h - top) / (r.length * 1.66)), r] as const).reduce((a, b) => (b[0] > a[0] ? b : a));
+  const gap = Math.min(GAP[1] * u, (fw - 2 * edge * u) / (rows[0] - 1));
   const back = top + u * 1.68;
   const front = h - 5;
+  const spots = rows.flatMap((n, r) =>
+    Array.from({ length: n }, (_, c) => ({ x: fw / 2 + (c - (n - 1) / 2) * gap, y: back + ((front - back) * r) / (rows.length - 1) })),
+  );
+  return { wide, fw, u, spots };
+}
+/** 坐在 spot 的那隻，車子中間畫在哪裡 */
+export const seatAt = (spot: { x: number }, x: number, u: number) => spot.x + carAt(x, u, (ROAM + REACH) * u, 0.18);
+
+export function draw(ctx: Ctx, w: number, h: number, v: View) {
+  const small = w < 480;
+  const { wide, fw, u, spots } = seats(w, h);
   const up = v.crew.filter((m) => m.fell < 0 || m.steps >= FULL).length;
 
-  let next = 0;
-  rows.forEach((n, r) => {
-    const y = back + ((front - back) * r) / (rows.length - 1);
-    ctx.fillStyle = INK.line;
-    ctx.fillRect(0, y, fw - (wide ? 6 : 0), 2);
-    for (let c = 0; c < n; c++) {
-      const m = v.crew[next++];
-      const x = (fw - n * cw) / 2 + (c + 0.5) * cw;
-      const done = m.steps >= FULL;
-      const down = m.fell >= 0 && !done;
-      const angle = down ? toppled(m.state[2], m.fell) : m.state[2];
-      drawPole(ctx, [m.state[0], m.state[1], angle, m.state[3]], {
-        cx: x - m.state[0] * u * 0.82,
-        floor: y,
-        u,
-        bare: true,
-        cart: down ? INK.faint : INK.dim,
-        pole: down ? INK.red : HUE[v.algo],
-        pose: { turn: down ? 0 : m.turn, wings: down ? 0.15 : done ? 1.5 : [0.9 - angle * 3, 0.9 + angle * 3], eyes: down ? 'dizzy' : done ? 'happy' : 'open', look: 0.6 },
-      });
-    }
+  ctx.fillStyle = INK.line;
+  for (const y of new Set(spots.map((s) => s.y))) ctx.fillRect(0, y, fw, 2);
+  v.crew.forEach((m, i) => {
+    const done = m.steps >= FULL;
+    const down = m.fell >= 0 && !done;
+    const angle = down ? toppled(m.state[2], m.fell) : m.state[2];
+    drawPole(ctx, [m.state[0], m.state[1], angle, m.state[3]], {
+      cx: seatAt(spots[i], m.state[0], u) - m.state[0] * u,
+      floor: spots[i].y,
+      u,
+      bare: true,
+      cart: down ? INK.faint : INK.dim,
+      pole: down ? INK.red : HUE[v.algo],
+      pose: { turn: down ? 0 : m.turn, wings: down ? 0.15 : done ? 1.5 : [0.9 - angle * 3, 0.9 + angle * 3], eyes: down ? 'dizzy' : done ? 'happy' : 'open', look: 0.6 },
+    });
   });
 
   ctx.textBaseline = 'alphabetic';
@@ -99,7 +108,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     return;
   }
 
-  const x = fw + 24;
+  const x = fw + 30;
   ctx.fillStyle = up ? INK.white : INK.red;
   ctx.font = `800 56px ${MONO}`;
   ctx.fillText(String(up), x, 48);

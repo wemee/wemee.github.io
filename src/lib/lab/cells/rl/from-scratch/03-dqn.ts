@@ -7,7 +7,7 @@ import { num, pick } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
 import { BINS, greedy, learnTable, TYPICAL, type Table } from '@/lib/lab/rl/bins';
 import { loadNets, NUMBERS, type PoleNet } from '@/lib/lab/rl/nets';
-import { between, drawPole, toppled } from '@/lib/lab/rl/pole';
+import { between, carAt, drawPole, toppled } from '@/lib/lab/rl/pole';
 
 /** 表練的是第 1 號種子，跟 100 次的平均差不多 */
 const SEED = 1;
@@ -108,7 +108,6 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const [sx, sy, sw, sh] = stage;
   // 台子窄，鏡頭跟著車走一半
   const u = Math.min(sw / 3.3, sh / 1.72);
-  const pan = v.state[0] * u * 0.5;
   ctx.save();
   ctx.beginPath();
   ctx.rect(sx - 4, sy, sw + 8, sh + 2);
@@ -116,7 +115,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const down = v.fell >= 0;
   const angle = down && v.steps < FULL ? toppled(v.state[2], v.fell) : v.state[2];
   drawPole(ctx, [v.state[0], v.state[1], angle, v.state[3]], {
-    cx: sx + sw / 2 - pan,
+    cx: sx + sw / 2 + carAt(v.state[0], u, sw / 2, 0.5) - v.state[0] * u,
     floor: sy + sh - 8,
     u,
     pole: down && v.steps < FULL ? INK.red : INK.orange,
