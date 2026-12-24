@@ -1,9 +1,11 @@
 /** 投影第二幕的畫面：一枝拴滿橡皮筋的長鉛筆；右邊那張在空中的平面。純畫圖 */
 import { lerp } from '@/lib/kit';
-import { PENS, YELLOW, type Pt } from '../../paper/pen';
+import { marker, PENS, write, YELLOW, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
 import { drawBand, drawPin } from './projectionDraw';
-import { best, heightAt, LIFT, onPlane, see, TILT, UP, type Camera, type Rod, type Vec3 } from './projectionFit';
+import { best, dot3, heightAt, LIFT, onPlane, see, TILT, UP, type Camera, type Rod, type Vec3 } from './projectionFit';
+import { chartBlocks, cornersOf, edgesFor, edgesNow, handleArc, handleBlocks, heightAway, list, middle, shadowOf, spaceWords, TINY, type Edges, type Keep } from './projectionSpace';
+import { NEVER, type Box } from './spots';
 
 export interface Fit {
   dots: readonly Pt[];
@@ -31,14 +33,13 @@ export interface Fit {
   grab: number;
   /** 轉平面的把手：0 沒有，1 在，2 手在上面 */
   handle: 0 | 1 | 2;
+  /** 右邊的字上一格寫在哪 */
+  keep: Keep;
+  /** 疊在紙上的按鈕（px），字不要寫到底下去 */
+  taken: readonly Box[];
 }
 
 const INK = PENS.ink.color;
-/** 平面畫出來的範圍：中間高度、斜率。真的平面沒有邊 */
-export const [M0, M1, K1] = [0.5, 5.5, 2];
-/** 右前角離中心多遠、在哪個方向（沿著平面量） */
-export const REACH = Math.hypot((M1 - 3) * Math.sqrt(3), K1 * Math.SQRT2);
-export const LEAN = Math.atan2(-K1 * Math.SQRT2, (M1 - 3) * Math.sqrt(3));
 
 /** 一枝六角鉛筆，從 a 躺到 b；筆芯剛好在 a、b 連成的線上 */
 function drawPencil(p: Plot, a: Pt, b: Pt): void {
@@ -130,7 +131,8 @@ function drawLoop(p: Plot, at: Pt, wide: number): void {
 function drawBill(p: Plot, f: Fit): void {
   const small = p.w < 600;
   const [x, y] = [f.left + (small ? 14 : 70), small ? 28 : 44];
-  const long = small ? Math.min(p.w * 0.5, 190) : 300;
+  // 手機三個點的時候，上面那張圖就在旁邊
+  const long = small ? lerp(Math.min(p.w * 0.5, 190), 112, f.space) : 300;
   const { g } = p;
   p.text(`總帳 ${num(f.bill, 1)}`, p.inv([x, y]), { pen: 'red', size: small ? 23 : 32, part: 'r' });
   const top = y + (small ? 21 : 30);
@@ -155,7 +157,7 @@ const mix = (a: Pt, b: Pt, t: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[
 
 /** 三條誤差依序沿著三個軸走：從影子走到懸空的那個點 */
 export function legs(dots: readonly Pt[], r: Rod): Vec3[] {
-  const q = dots.map(([x]) => heightAt(r, x));
+  const q = [...shadowOf(dots, r)];
   const out: Vec3[] = [[q[0], q[1], q[2]]];
   dots.forEach(([, y], i) => {
     q[i] = y;
@@ -164,15 +166,22 @@ export function legs(dots: readonly Pt[], r: Rod): Vec3[] {
   return out;
 }
 
+/** 線段在平面上面（side 是 1）或下面（−1）的那一截；都在另一邊就沒有 */
+export function part(a: Vec3, b: Vec3, side: 1 | -1): [Vec3, Vec3] | null {
+  const [h, k] = [dot3(a, UP) * side, dot3(b, UP) * side];
+  // 整條躺在平面上的算上面
+  if (h <= 1e-9 && k <= 1e-9) return side === 1 && h > -1e-9 && k > -1e-9 ? [a, b] : null;
+  if (h >= -1e-9 && k >= -1e-9) return [a, b];
+  const t = h / (h - k);
+  const cut = a.map((v, i) => lerp(v, b[i], t)) as unknown as Vec3;
+  return h > 0 ? [a, cut] : [cut, b];
+}
+
 /** 右前角外面的弧形雙箭頭：抓這裡是轉平面，不是搬點。黃色只留給可以搬的點 */
-function drawHandle(p: Plot, f: Fit): void {
+function drawHandle(p: Plot, f: Fit, edges: Edges): void {
   if (!f.handle) return;
   const on = f.handle === 2;
-  const r = REACH * 1.1;
-  const arc = Array.from({ length: 13 }, (_, i) => {
-    const t = LEAN + (i / 6 - 1) * 0.24;
-    return p.px(see(f.cam, onPlane(3 + (r * Math.cos(t)) / Math.sqrt(3), (r * Math.sin(t)) / Math.SQRT2)));
-  });
+  const arc = handleArc(edges, 12).map((q) => p.px(see(f.cam, q)));
   const o = { pen: 'ink', width: on ? 4 : 2.8 } as const;
   p.ink(arc, { ...o, seed: 741, taper: 0 });
   const wing = p.w < 600 ? 9 : 12;
@@ -182,40 +191,102 @@ function drawHandle(p: Plot, f: Fit): void {
   }
 }
 
+/** 隔著平面那張紙看，剩多少顏色 */
+const VEIL = 0.6;
+
 function drawSpace(p: Plot, f: Fit): void {
   const { g } = p;
-  const { cam } = f;
-  const on = (m: number, k: number) => see(cam, onPlane(m, k));
+  const { cam, dots } = f;
+  const three = dots.length === 3;
   const small = p.w < 600;
+  const edges = three ? edgesNow(dots, f.rod) : edgesFor([]);
+  const rim = cornersOf(edges).map((q) => see(cam, q));
+  const corners = rim.map((c) => p.px(c));
+  const paper = () => {
+    g.beginPath();
+    corners.forEach((c) => g.lineTo(...c));
+    g.closePath();
+  };
+  const path = three ? legs(dots, f.rod) : [];
+  const [foot, , , y] = path;
+  const whole = Math.min(Math.max(f.flight * 4 - 3, 0), 1);
+  /** 第 i 條飛到了沒 */
+  const landed = (i: number) => Math.min(Math.max(f.flight * 1.7 - i * 0.35, 0), 1);
+
+  /** 平面上面、或下面的東西 */
+  const things = (side: 1 | -1) => {
+    if (!three) return;
+    dots.forEach((_, i) => {
+      const seg = landed(i) >= 1 && part(path[i], path[i + 1], side);
+      if (seg) p.line(see(cam, seg[0]), see(cam, seg[1]), { pen: 'red', width: 3.2, seed: 760 + i, taper: 0 });
+    });
+    const mine = (dot3(y, UP) >= 0 ? 1 : -1) === side;
+    if (!mine) return;
+    if (whole > 0) {
+      g.save();
+      g.globalAlpha *= whole;
+      drawBand(p, see(cam, y), see(cam, foot), f.hum, 0, { wide: 0.7, part: 'r' });
+      g.restore();
+    }
+    drawPin(p, see(cam, y), { r: small ? 8 : 10 });
+  };
+  /** 直角記號。在平面底下也畫在紙面上（淡一點），不然隔著紙幾乎看不到 */
+  const square = () => {
+    if (whole <= 0 || f.still <= 0.5 || Math.hypot(...foot.map((v, i) => v - y[i])) <= 0.4) return;
+    const side = Math.sign(dot3(y, UP)) || 1;
+    // 兩個方向都是直角，才算真的垂直於整張平面
+    g.save();
+    g.globalAlpha *= whole * (f.still - 0.5) * 2 * (side > 0 ? 1 : 0.6);
+    const s = 0.42;
+    for (const [along, seed] of [[LIFT, 71], [TILT, 74]] as const) {
+      const l = Math.hypot(...along);
+      const step = (t: number, h: number): Pt => see(cam, foot.map((v, i) => v + (along[i] / l) * t * s + (side * UP[i] * h * s) / Math.sqrt(6)) as unknown as Vec3);
+      p.curve([step(1, 0), step(1, 1), step(0, 1)], { pen: 'red', width: 2.2, seed, part: '90' });
+    }
+    g.restore();
+  };
+
   g.save();
   g.globalAlpha *= f.space;
-  const corners = ([[M0, -K1], [M1, -K1], [M1, K1], [M0, K1]] as const).map(([m, k]) => p.px(on(m, k)));
   // 影子底下那張紙
   g.save();
   g.translate(0, 9);
   g.fillStyle = 'rgba(31, 58, 110, 0.10)';
-  g.beginPath();
-  corners.forEach((c) => g.lineTo(...c));
+  paper();
   g.fill();
   g.restore();
   g.fillStyle = '#fbfcfe';
-  g.beginPath();
-  corners.forEach((c) => g.lineTo(...c));
+  paper();
   g.fill();
-  p.fillPx(corners, 'ink', { part: 'A', seed: 3, alpha: 0.22 });
-  for (let m = Math.ceil(M0); m < M1; m++) p.line(on(m, -K1), on(m, K1), { pen: 'print', width: 1, seed: 700 + m });
-  for (let k = 1 - K1; k < K1; k++) p.line(on(M0, k), on(M1, k), { pen: 'print', width: 1, seed: 720 + k });
-  p.poly(([[M0, -K1], [M1, -K1], [M1, K1], [M0, K1]] as const).map(([m, k]) => on(m, k)), { width: 2, seed: 730 });
+  // 在平面底下的：露在紙邊外面的照畫，被紙蓋住的隔著紙看
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, p.w, p.h);
+  corners.forEach((c, i) => (i ? g.lineTo(...c) : g.moveTo(...c)));
+  g.closePath();
+  g.clip('evenodd');
+  things(-1);
+  g.restore();
+  g.save();
+  paper();
+  g.clip();
+  things(-1);
+  g.fillStyle = `rgba(251, 252, 254, ${VEIL})`;
+  paper();
+  g.fill();
+  g.restore();
 
-  drawHandle(p, f);
-  if (f.dots.length !== 3) return g.restore();
-  const path = legs(f.dots, f.rod);
-  const foot = path[0];
-  const y = path[3];
-  const seat = best(f.dots, f.rod.x);
-  const under: Vec3 = legs(f.dots, { x: f.rod.x, y: seat, v: [0, 0] })[0];
-  // 正下方的影子：鉛筆還沒擺好的時候，它也一直在那裡
-  const [sx, sy] = p.px(see(cam, under));
+  p.fillPx(corners, 'ink', { part: 'A', seed: 3, alpha: 0.22 });
+  const on = (m: number, k: number) => see(cam, onPlane(m, k));
+  const [m0, m1, k0, k1] = edges;
+  for (let m = Math.ceil(m0); m < m1; m++) p.line(on(m, k0), on(m, k1), { pen: 'print', width: 1, seed: 700 + m });
+  for (let k = Math.floor(k0) + 1; k < k1; k++) p.line(on(m0, k), on(m1, k), { pen: 'print', width: 1, seed: 720 + k });
+  p.poly(rim, { width: 2, seed: 730 });
+  drawHandle(p, f, edges);
+  if (!three) return g.restore();
+
+  // 最好的那枝鉛筆在哪：鉛筆還沒擺好的時候，它也一直在那裡
+  const [sx, sy] = p.px(see(cam, shadowOf(dots, { x: f.rod.x, y: best(dots, f.rod.x), v: [0, 0] })));
   g.save();
   g.fillStyle = 'rgba(31, 58, 110, 0.3)';
   g.beginPath();
@@ -223,6 +294,7 @@ function drawSpace(p: Plot, f: Fit): void {
   g.fill();
   g.restore();
 
+  square();
   if (f.grab) {
     const [x, y] = p.px(see(cam, foot));
     g.fillStyle = YELLOW;
@@ -232,46 +304,38 @@ function drawSpace(p: Plot, f: Fit): void {
   }
 
   // 三條橡皮筋從左邊飛過來，頭尾相接
-  const k = f.flight;
-  if (k > 0) {
-    f.dots.forEach(([x, high], i) => {
-      const [a0, b0]: Pt[] = [[x, heightAt(f.rod, x)], [x, high]];
-      const [a1, b1] = [see(cam, path[i]), see(cam, path[i + 1])];
-      const t = Math.min(Math.max(k * 1.7 - i * 0.35, 0), 1);
-      const e = t * t * (3 - 2 * t);
-      if (t > 0) p.line(mix(a0, a1, e), mix(b0, b1, e), { pen: 'red', width: lerp(5, 3.2, e), seed: 760 + i, taper: 0 });
-      if (t < 1) return;
-      // 圈號寫在折線的外側，不要壓到中間那條
-      const mid: Pt = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2];
-      const axis = mix(see(cam, foot), see(cam, y), i === 0 ? 0.15 : i === 1 ? 0.5 : 0.95);
-      const out = Math.sign(mid[0] - axis[0]) || 1;
-      p.text('①②③'[i], mid, { pen: 'red', size: small ? 17 : 21, align: 'center', dx: out * (small ? 13 : 17), dy: i === 2 ? -8 : 4 });
-    });
-  }
-  const whole = Math.min(Math.max(k * 4 - 3, 0), 1);
-  if (whole > 0) {
-    g.save();
-    g.globalAlpha *= whole;
-    drawBand(p, see(cam, y), see(cam, foot), f.hum, 0, { wide: 0.7, part: 'r' });
-    if (f.still > 0.5 && Math.hypot(...foot.map((v, i) => v - y[i])) > 0.4) {
-      // 兩個方向都是直角，才算真的垂直於整張平面
-      g.globalAlpha *= (f.still - 0.5) * 2;
-      const s = 0.42;
-      for (const [along, seed] of [[LIFT, 71], [TILT, 74]] as const) {
-        const l = Math.hypot(...along);
-        const step = (t: number, h: number): Pt => see(cam, foot.map((v, i) => v + (along[i] / l) * t * s + (Math.sign(y[1] - foot[1]) * UP[i] * h * s) / Math.sqrt(6)) as unknown as Vec3);
-        p.curve([step(1, 0), step(1, 1), step(0, 1)], { pen: 'red', width: 2.2, seed, part: '90' });
-      }
-    }
-    g.restore();
-  }
-  const size = small ? 16 : 21;
+  dots.forEach(([x, high], i) => {
+    const t = landed(i);
+    if (t <= 0 || t >= 1) return;
+    const e = t * t * (3 - 2 * t);
+    p.line(mix([x, heightAt(f.rod, x)], see(cam, path[i]), e), mix([x, high], see(cam, path[i + 1]), e), { pen: 'red', width: lerp(5, 3.2, e), seed: 760 + i, taper: 0 });
+  });
   // 黃底已經在了，再疊一層螢光筆會變成橘色
   p.dot(see(cam, foot), { r: small ? 6 : 7.5, part: f.grab ? undefined : 'q', seed: 751 });
-  drawPin(p, see(cam, y), { r: small ? 8 : 10 });
-  const list = (q: Vec3) => `(${q.map((v) => num(v, 1)).join(', ')})`;
-  p.text(list(y), see(cam, y), { size, align: 'center', dy: -(small ? 21 : 27), part: 'y' });
-  p.text(list(foot), see(cam, foot), { size, align: 'center', dy: small ? 26 : 32, part: 'q' });
+  things(1);
+
+  const words = spaceWords(
+    p,
+    {
+      y: p.px(see(cam, y)),
+      q: p.px(see(cam, foot)),
+      legs: dots.map((_, i) => [p.px(see(cam, path[i])), p.px(see(cam, path[i + 1]))] as const),
+      text: [list(y), list(foot)],
+      grab: f.grab,
+      taken: [...f.taken.map((box) => ({ box, cost: NEVER })), ...chartBlocks(p, dots, f.rod), ...(f.handle ? handleBlocks(p, cam, edges) : [])],
+    },
+    f.keep,
+  );
+  Object.assign(f.keep, { y: words.y.pick, q: words.q.pick, legs: words.legs.map((l) => l?.pick ?? -1) });
+  words.legs.forEach((l, i) => l && landed(i) >= 1 && p.text('①②③'[i], p.inv([l.x, l.y]), { pen: 'red', size: small ? 17 : 21, align: 'center' }));
+  const size = small ? 16 : 21;
+  for (const [name, q, at] of [['y', y, words.y], ['q', foot, words.q]] as const) {
+    // 螢光筆只畫到字那麼長，p.text 的會多出一截，蓋到旁邊的圈號
+    const line: Pt[] = [[at.box[0] + 8, at.y], [at.box[2] - 8, at.y]];
+    p.hits.push({ part: name, points: line, area: false });
+    if (p.lit === name) marker(g, line, size * 1.1);
+    write(g, list(q), at.x, at.y, { size, align: at.align });
+  }
   g.restore();
 }
 
@@ -293,16 +357,21 @@ export function drawFit(p: Plot, f: Fit): void {
   f.dots.forEach(([x], i) => drawLoop(p, [x, heightAt(f.rod, x)], i === f.odd ? 1.2 : 1));
   for (const [i, d] of f.dots.entries()) drawPin(p, d, { r: f.odd === i || three > 0 ? 9 : small ? 5.5 : 7 });
   if (three > 0) {
+    drawSpace(p, f);
     g.save();
     g.globalAlpha *= three;
+    const slope = f.dots.length === 3 ? middle({ x: f.rod.x, y: best(f.dots, f.rod.x) })[1] : 0;
     f.dots.forEach(([x, y], i) => {
-      const above = y >= heightAt(f.rod, x);
-      p.text(num(y, 1), [x, y], { size: small ? 18 : 24, align: 'center', dy: above ? -22 : 23, part: 'y' });
-      const mid = (y + heightAt(f.rod, x)) / 2;
-      if (f.flight > 0) p.text('①②③'[i], [x, mid], { pen: 'red', size: small ? 15 : 19, dx: 9 });
+      const h = heightAt(f.rod, x);
+      const above = y >= h;
+      p.text(num(y, 1), [x, y], { size: small ? 18 : 24, align: 'center', dy: heightAway(above), part: 'y' });
+      // 點和鉛筆各佔掉一截，剩下的看得見才標
+      if (f.flight <= 0 || Math.abs(y - h) * p.uy < TINY + 8) return;
+      // 鉛筆斜斜地擋在哪一邊，圈號就寫另一邊
+      const side = above && slope > 0.3 ? -1 : !above && slope < -0.3 ? -1 : 1;
+      p.text('①②③'[i], [x, (y + h) / 2], { pen: 'red', size: small ? 15 : 19, dx: 9 * side, align: side > 0 ? 'left' : 'right' });
     });
     g.restore();
-    drawSpace(p, f);
   }
   if (f.dots.length) drawBill(p, f);
 }

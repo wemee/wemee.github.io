@@ -2,13 +2,14 @@
 import { clamp, damp, ease, lerp, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, onReveal, reveal, sfx, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
-import { num, type View } from '../../paper/plot';
+import { num } from '../../paper/plot';
 import { best, bill, DOTS, heightAt, onPlane, see, swing, THREE, unsee, type Camera, type Rod } from './projectionFit';
-import { drawFit, K1, LEAN, M0, M1, REACH } from './projectionFitDraw';
+import { drawFit } from './projectionFitDraw';
 import { twang } from './projectionMount';
+import { edgesNow, fitView, frame, freshKeep, frontCorner, M0, M1, middle, SHORT } from './projectionSpace';
+import type { Box } from './spots';
 
 const LONG = [-0.1, 9.9] as const;
-const SHORT = [0.3, 3.7] as const;
 /** 這個點可以抓著搗蛋 */
 const ODD = 9;
 
@@ -30,13 +31,29 @@ export function mountFit(stage: HTMLElement) {
   let mine: number | null = null;
   let words = '';
   let busy = false;
-  const cam: Camera = { yaw: 0.25, tip: 0.36, at: [7.1, 2.2], scale: 0.6 };
+  let home = fitView(1280, 720, 1).home;
+  const POSE = { yaw: 0.25, tip: 0.36 };
+  const cam: Camera = { ...POSE, ...home };
+  /** 平面正被抓著轉 */
+  let turning = false;
+  const keep = freshKeep();
+  /** 按鈕現在佔掉哪裡 */
+  const buttons = (): Box[] => {
+    if (rub.hidden) return [];
+    const [s, r] = [stage, rub].map((el) => el.getBoundingClientRect());
+    return [[r.left - s.left - 5, r.top - s.top - 5, r.right - s.left + 5, r.bottom - s.top + 5]];
+  };
 
   const least = () => bill(dots, { ...rod, y: best(dots, rod.x) });
 
   const paper: Paper = createPaper(stage, {
     grid: 'square',
-    view: ({ w, h }) => view(w, h),
+    view: ({ w, h }) => {
+      const { view, home: rest } = fitView(w, h, space);
+      home = rest;
+      if (!three) Object.assign(cam, home);
+      return view;
+    },
     pad: small() ? { top: 78, right: 14, bottom: 14, left: 14 } : { top: 86, right: 26, bottom: 30, left: 30 },
     label: '十三個點，每個點都用一條直直的橡皮筋拴在同一枝長鉛筆上。鉛筆停在讓誤差平方和最小的位置',
     draw(p) {
@@ -50,30 +67,21 @@ export function mountFit(stage: HTMLElement) {
         say: words,
         left: 0,
         grab: foot.el.hidden ? 0 : 'held' in foot.el.dataset ? 21 : 'near' in foot.el.dataset ? 19 : 15,
+        keep,
+        taken: buttons(),
         handle: corner.el.hidden ? 0 : 'held' in corner.el.dataset || 'near' in corner.el.dataset ? 2 : 1,
       });
     },
   });
-
-  /** 手機上點比較擠，直的方向拉長一點；三個點的時候上下分兩塊 */
-  function view(w: number, h: number): View {
-    const a: View = { x: [-0.4, 10.2], y: [-0.4, 6.1], free: w < 600 };
-    let b: View = { x: [-0.4, 10.4], y: [-0.4, 6.1] };
-    if (w < 600) {
-      const tall = 11.3;
-      const wide = (tall * (w - 28)) / (h - 92);
-      b = { x: [2.1 - wide / 2, 2.1 + wide / 2], y: [-5.6, 5.7], free: true };
-      Object.assign(cam, { at: [2.1, -3.95], scale: Math.min((wide * 0.94) / 9.6, 0.98) });
-    } else Object.assign(cam, { at: [7.1, 2.2], scale: 0.6 });
-    const mix = (u: readonly [number, number], v: readonly [number, number]) => [lerp(u[0], v[0], space), lerp(u[1], v[1], space)] as const;
-    return { x: mix(a.x, b.x), y: mix(a.y, b.y), free: a.free };
-  }
 
   /* ---------------------------------------------- 動 */
 
   let running = false;
   function wake(): void {
     settled = false;
+    run();
+  }
+  function run(): void {
     if (running) return;
     running = true;
     paper.play((dt) => {
@@ -101,14 +109,34 @@ export function mountFit(stage: HTMLElement) {
       if (paper.touched) arrive();
     }
     if (!quiet) settled = false;
-    ends.forEach((g, i) => held !== i && g.put([rod.x[i], rod.y[i]]));
-    if (three) followFoot();
+    followEnds();
+    const drifting = three && follow(dt);
     hum.t += dt;
     hum.size *= Math.exp(-dt * 4);
     if (hum.size < 0.15) hum.size = 0;
     still = damp(still, settled ? 1 : 0, settled ? 9 : 16, dt);
     if (Math.abs(still - +settled) < 0.01) still = +settled;
-    return held !== null || !settled || hum.size > 0 || still < 1;
+    return held !== null || !settled || hum.size > 0 || still < 1 || drifting;
+  }
+
+  /** 平面跟著懸空的點讓位置。回傳還沒到。手正抓著平面上的東西就先不要動，東西才不會從手底下跑掉 */
+  function follow(dt: number): boolean {
+    if (held === 'q' || turning) return false;
+    const to = frame(paper, home, cam, dots);
+    const near = (a: number, b: number) => (Math.abs(a - b) < 0.004 ? b : damp(a, b, reducedMotion() ? 1000 : 10, dt));
+    Object.assign(cam, { at: [near(cam.at[0], to.at[0]), near(cam.at[1], to.at[1])], scale: near(cam.scale, to.scale) });
+    placeCorner();
+    followFoot();
+    return cam.scale !== to.scale || cam.at[0] !== to.at[0] || cam.at[1] !== to.at[1];
+  }
+
+  /** 三個點拉得很斜的時候，鉛筆頭會伸到圖外面：那一頭就先不能抓，黃底不要留在沒有東西的地方 */
+  function followEnds(): void {
+    ends.forEach((g, i) => {
+      if (held === i) return;
+      if (three) g.show(rod.y[i] > -0.4 && rod.y[i] < 6.4);
+      g.put([rod.x[i], rod.y[i]]);
+    });
   }
 
   /** 鉛筆停下來了 */
@@ -164,7 +192,7 @@ export function mountFit(stage: HTMLElement) {
     return paper.grip({
       at: [rod.x[i], rod.y[i]],
       label: i ? '鉛筆的橡皮擦那一頭' : '鉛筆的筆尖',
-      lock: ([, y]) => [rod.x[i], clamp(y, 0, 6)],
+      lock: ([, y]) => [rod.x[i], held === i ? clamp(y, 0, 6) : y],
       say: ([, y]) => `高度 ${num(y, 1)}，總帳 ${num(bill(dots, rod), 1)}`,
       start: h.start,
       end: h.end,
@@ -192,7 +220,11 @@ export function mountFit(stage: HTMLElement) {
         wake();
       },
       end: () => {
-        if (three) return void (mine = Infinity);
+        if (three) {
+          // 放手的時候鉛筆可能早就停好了，叫它再說一次
+          mine = Infinity;
+          return wake();
+        }
         reveal('odd');
       },
     });
@@ -204,7 +236,6 @@ export function mountFit(stage: HTMLElement) {
 
   /* ---------------------------------------------- 右邊那張平面 */
 
-  const middle = (): [number, number] => [heightAt(rod, 2), heightAt(rod, 3) - heightAt(rod, 2)];
   const q = handle(() => {
     held = 'q';
     words = '';
@@ -215,9 +246,10 @@ export function mountFit(stage: HTMLElement) {
     part: 'q',
     lock: (at) => {
       const [m, k] = unsee(cam, at);
-      return see(cam, onPlane(clamp(m, M0, M1), clamp(k, -1.7, 1.7)));
+      // 手拿著的時候別把鉛筆扳出圖外；橡皮筋自己要停在哪就停在哪
+      return see(cam, held === 'q' ? onPlane(clamp(m, M0, M1), clamp(k, -1.7, 1.7)) : onPlane(m, k));
     },
-    say: () => `中間高 ${num(middle()[0], 1)}，斜率 ${num(middle()[1], 1)}`,
+    say: () => `中間高 ${num(middle(rod)[0], 1)}，斜率 ${num(middle(rod)[1], 1)}`,
     start: q.start,
     end: q.end,
     move: (at) => {
@@ -229,30 +261,42 @@ export function mountFit(stage: HTMLElement) {
       wake();
     },
   });
-  const followFoot = () => held !== 'q' && foot.put(see(cam, onPlane(...middle())));
+  const followFoot = () => held !== 'q' && foot.put(see(cam, onPlane(...middle(rod))));
 
+  const front = () => frontCorner(edgesNow(dots, rod));
   /** 抓著平面的右前角轉：角落永遠跟著手指 */
   const corner = paper.grip({
     at: [0, 0],
     label: '把手，抓著它把平面轉過來看',
+    start: () => (turning = true),
+    end: () => {
+      turning = false;
+      run();
+    },
     lock: ([x, y]) => {
-      const across = clamp((x - cam.at[0]) / cam.scale / REACH, -0.35, 0.97);
+      const far = front().reach * cam.scale;
+      const across = clamp((x - cam.at[0]) / far, -0.35, 0.97);
       const turn = -Math.acos(across);
-      const tip = clamp((y - cam.at[1]) / cam.scale / REACH / Math.sin(turn), 0.06, 0.92);
-      return [cam.at[0] + across * REACH * cam.scale, cam.at[1] + Math.sin(turn) * REACH * cam.scale * tip];
+      const tip = clamp((y - cam.at[1]) / far / Math.sin(turn), 0.06, 0.92);
+      return [cam.at[0] + across * far, cam.at[1] + Math.sin(turn) * far * tip];
     },
     say: () => `俯角 ${num((Math.asin(cam.tip) * 180) / Math.PI, 0)} 度`,
     move: ([x, y]) => {
-      const turn = -Math.acos((x - cam.at[0]) / cam.scale / REACH);
-      cam.yaw = turn - LEAN;
-      cam.tip = (y - cam.at[1]) / cam.scale / REACH / Math.sin(turn);
+      const { reach, lean } = front();
+      const far = reach * cam.scale;
+      const turn = -Math.acos((x - cam.at[0]) / far);
+      cam.yaw = turn - lean;
+      cam.tip = (y - cam.at[1]) / far / Math.sin(turn);
       followFoot();
     },
   });
   corner.el.classList.add('turner');
   // 它不是可以搬的點，靠近的時候自己變粗，不用黃底
   for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur']) corner.el.addEventListener(type, () => paper.redraw());
-  const placeCorner = () => corner.put(see(cam, onPlane(M1, -K1)));
+  const placeCorner = () => {
+    const [, m, k] = edgesNow(dots, rod);
+    corner.put(see(cam, onPlane(m, k)));
+  };
   for (const g of [foot, corner]) g.show(false);
 
   /* ---------------------------------------------- 擦到剩三個，再變回來 */
@@ -293,7 +337,7 @@ export function mountFit(stage: HTMLElement) {
       g.put(THREE[i]);
     });
     for (const g of [...ends, foot, corner]) g.show(true);
-    ends.forEach((g, i) => g.put([rod.x[i], rod.y[i]]));
+    followEnds();
     placeCorner();
     followFoot();
     busy = false;
@@ -309,11 +353,14 @@ export function mountFit(stage: HTMLElement) {
     for (const g of [...ends, ...trio, foot, corner]) g.show(false);
     three = false;
     flight = 0;
+    // 平面淡出的時候順便轉回來，下次再擦又是開場的樣子
+    const { yaw, tip } = cam;
     dots = [];
     const y1 = best(DOTS, LONG);
     const y0 = [...rod.y];
     await paper.tween(900, (k) => {
       space = 1 - k;
+      Object.assign(cam, { yaw: lerp(yaw, POSE.yaw, k), tip: lerp(tip, POSE.tip, k) });
       Object.assign(rod, { x: [lerp(SHORT[0], LONG[0], k), lerp(SHORT[1], LONG[1], k)], y: [lerp(y0[0], y1[0], k), lerp(y0[1], y1[1], k)], v: [0, 0] });
       paper.refit();
     });
@@ -333,9 +380,7 @@ export function mountFit(stage: HTMLElement) {
   onReveal('three', () => void (!three && !busy && toThree()));
 
   new ResizeObserver(() => {
-    if (!three) return;
-    placeCorner();
-    followFoot();
+    if (three) follow(1);
   }).observe(stage);
 
   /* ---------------------------------------------- 沒人碰的時候：扳歪、放手 */
@@ -371,7 +416,7 @@ export function mountFit(stage: HTMLElement) {
   return {
     paper, ends, odd, trio, foot, corner, toThree, toMany,
     get state() {
-      return { rod: rod.y, x: rod.x, dots, bill: bill(dots, rod), least: least(), goal: best(dots, rod.x), three, busy, settled, words, cam: { ...cam } };
+      return { rod: rod.y, x: rod.x, dots, bill: bill(dots, rod), least: least(), space, goal: best(dots, rod.x), three, busy, settled, words, cam: { ...cam } };
     },
   };
 }

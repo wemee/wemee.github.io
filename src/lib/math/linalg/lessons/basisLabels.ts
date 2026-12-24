@@ -1,39 +1,12 @@
-/**
- * 換基底：紙上的字要寫在哪裡。洞、糖、手指、紅圈圈都是使用者戳出來的，位置每次不一樣，
- * 所以先列出已經被佔掉的地方，再從幾個位置裡挑最不擠的。只算位置，不畫。單位都是 px。
- */
+/** 換基底：紙上的字要寫在哪裡，要讓開使用者戳出來的洞、糖、手指、紅圈圈。只算位置，不畫。單位都是 px */
 import type { Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
 import { toMine, type Basis } from './basis';
 import type { Board } from './basisDraw';
-
-export type Box = readonly [left: number, top: number, right: number, bottom: number];
-export interface Spot {
-  /** 字從哪裡開始寫：照 align 是左緣、中間或右緣；y 是整塊的中線 */
-  x: number;
-  y: number;
-  align: 'left' | 'right' | 'center';
-  box: Box;
-  /** 第幾個候選位置 */
-  pick: number;
-}
-
-/** 壓到會看不懂的；壓到會混在一起的字；壓到只是比較亂的線 */
-const [NEVER, WORDS, LINE] = [1000, 30, 1];
-interface Block {
-  box: Box;
-  cost: number;
-}
-
-/** 手寫字體的字寬：漢字一格，數字 0.6，標點和空白 0.35 */
-export const width = (text: string, size: number) => [...text].reduce((sum, c) => sum + (c > '\u2e80' ? 1 : /\d/.test(c) ? 0.6 : 0.35), 0) * size;
+import { around, LINE, NAME, NEVER, pick, strip, width, WORDS, type Block, type Box, type Spot, type Want } from './spots';
 
 export const holeSize = (p: Plot) => Math.min(Math.max(p.ux * 0.25, 15), 24);
 export const candySize = (p: Plot) => holeSize(p) * 1.22;
-
-const around = ([x, y]: Pt, w: number, h = w): Box => [x - w, y - h, x + w, y + h];
-/** 兩塊重疊的面積 */
-export const overlap = (a: Box, b: Box) => Math.max(Math.min(a[2], b[2]) - Math.max(a[0], b[0]), 0) * Math.max(Math.min(a[3], b[3]) - Math.max(a[1], b[1]), 0);
 
 export const holeBox = (p: Plot, at: Pt): Box => around(p.px(at), holeSize(p) * 1.5);
 export const ringBox = (p: Plot, at: Pt): Box => around(p.px(at), holeSize(p) * 1.6);
@@ -69,13 +42,27 @@ export function slipShape(p: Plot, d: Pick<Board, 'small' | 'left'>) {
   return { x, y, w, h, k, box: [x - 4, y - 8, x + w * k + 8, y + h * k + 8] as Box };
 }
 
-/** b₁、b₂ 寫在箭頭尖端再往前一點 */
-export function nameAt(p: Plot, tip: Pt, small: boolean): { at: Pt; size: number } {
+/**
+ * 戳出來的東西，給小字躲的版本。洞和紅圈圈是圓的：格子點擠在一起，當成方塊算會連本來放得下的縫都放棄
+ */
+function round(p: Plot, d: Board): Block[] {
+  const hole = holeSize(p);
+  const disc = (at: Pt, r: number): Block[] => [[1, 0.55], [0.55, 1], [0.82, 0.82]].map(([a, b]) => ({ box: around(p.px(at), r * a, r * b), cost: NEVER }));
+  return [...d.holes.flatMap((v) => disc(v.at, hole * 1.5)), ...(d.ring ? disc(d.ring.at, hole * 1.55) : []), ...(d.candy ? [{ box: candyBox(p, d.candy.at), cost: NEVER }] : [])];
+}
+
+/** b₁、b₂ 寫在箭頭尖端再往前一點；那裡有洞、有手指就繞著尖端找別的地方 */
+export function nameAt(p: Plot, d: Board, tip: Pt): { at: Pt; size: number } {
   const [x, y] = p.px(tip);
   const [ox, oy] = p.px([0, 0]);
-  const r = Math.hypot(x - ox, y - oy) || 1;
-  const size = small ? 20 : 26;
-  return { at: [x + ((x - ox) / r) * size, y + ((y - oy) / r) * size * 0.95], size };
+  const ahead = Math.atan2(y - oy, x - ox);
+  const size = d.small ? 20 : 26;
+  const wants = [size, holeSize(p) * 1.5 + size * 0.6].flatMap((far, i) =>
+    [0, 0.7, -0.7, 1.3, -1.3, 2, -2].map((turn, k) => ({ x: x + Math.cos(ahead + turn) * far, y: y + Math.sin(ahead + turn) * far * 0.95, align: 'center' as const, cost: i * 3 + k })),
+  );
+  const hand = d.sayHand ? fingerBoxes(p, d.sayHand, d.small).map((box) => ({ box, cost: NEVER })) : [];
+  const spot = pick(d.moving ? [] : [...round(p, d), ...hand], page(p), size * 1.1, size * 1.1, wants);
+  return { at: [spot.x, spot.y], size };
 }
 
 /** 她走的兩段路，和寫在旁邊的「數到幾」 */
@@ -85,11 +72,36 @@ export function legs(b: Basis, says: Pt) {
     { n: says[1], step: b.b2, from: toMine(b, [says[0], 0]), part: 'y' },
   ];
 }
-export function countAt(step: Pt, s: number, small: boolean): Pt {
-  const r = Math.hypot(...step) || 1;
-  const side = small ? 13 : 18;
-  return [(-step[1] * s * side) / r, (-step[0] * s * side) / r];
+
+/** 「數到幾」寫在哪。平常在前進方向的左手邊；那邊有洞、有糖就換到路的另一側，還是不行再離遠一點 */
+export function countSpots(p: Plot, d: Board, says: Pt): { text: string; at: Pt; box: Box }[] {
+  const { small, basis } = d;
+  const [side, w, h] = small ? [13, 7, 9] : [18, 10, 12];
+  const hole = holeSize(p);
+  const blocks = round(p, d);
+  for (const tip of [basis.b1, basis.b2]) {
+    const name = nameAt(p, d, tip);
+    blocks.push({ box: around(name.at, name.size * 0.6), cost: NAME });
+  }
+  return legs(basis, says).flatMap(({ n, step, from }) => {
+    const s = Math.sign(n);
+    const r = Math.hypot(...step) || 1;
+    return Array.from({ length: Math.abs(n) }, (_, i) => {
+      // 洞就在路上，寫到整個洞的旁邊；兩邊都是洞，才寫在路上
+      const wants = [side, side * 1.4, side * 2, hole * 1.6 + w].flatMap((far) => [far, -far]).concat(0).flatMap((off, a) =>
+        [0, 0.16, -0.16, 0.3, -0.3].map((slide, b) => {
+          const [x, y] = p.px([from[0] + step[0] * s * (i + 0.5 + slide), from[1] + step[1] * s * (i + 0.5 + slide)]);
+          return { x: x - (step[1] * s * off) / r, y: y - (step[0] * s * off) / r, align: 'center' as const, cost: a * 2 + b * 3 };
+        }),
+      );
+      const { x, y, box } = pick(blocks, page(p), w * 2, h * 2, wants);
+      return { text: num((i + 1) * s), at: [x, y] as Pt, box };
+    });
+  });
 }
+
+/** 字不能寫出去的範圍 */
+const page = (p: Plot): Box => [10, 6, p.w - p.covered - 10, p.h - 6];
 
 /** 使用者戳出來的東西：字絕對不能壓到 */
 const marks = (p: Plot, d: Board): Block[] =>
@@ -100,11 +112,7 @@ function taken(p: Plot, d: Board, hers: Pt | null): Block[] {
   const { small, basis } = d;
   const out: Block[] = marks(p, d);
   const add = (cost: number, ...boxes: Box[]) => boxes.forEach((box) => out.push({ box, cost }));
-  const line = (a: Pt, b: Pt) => {
-    const [[x0, y0], [x1, y1]] = [p.px(a), p.px(b)];
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12);
-    for (let i = 0; i <= n; i++) add(LINE, around([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n], 5));
-  };
+  const line = (a: Pt, b: Pt) => out.push(...strip(p.px(a), p.px(b)));
 
   add(NEVER, ...d.taken);
   if (d.slip) add(NEVER, slipShape(p, d).box);
@@ -115,22 +123,14 @@ function taken(p: Plot, d: Board, hers: Pt | null): Block[] {
 
   if (d.arrows > 0.3) {
     for (const tip of [basis.b1, basis.b2]) {
-      const name = nameAt(p, tip, small);
-      add(WORDS, around(name.at, name.size * 0.9), around(p.px(tip), 15));
+      const name = nameAt(p, d, tip);
+      add(NAME, around(name.at, name.size * 0.6));
+      add(WORDS, around(p.px(tip), 15));
       line([0, 0], tip);
     }
     const says = d.walk?.says ?? (d.tags > 0.02 && !d.hush ? hers : null);
-    if (says)
-      for (const { n, step, from } of legs(basis, says)) {
-        const s = Math.sign(n);
-        line(from, [from[0] + step[0] * n, from[1] + step[1] * n]);
-        if (!d.walk) continue;
-        const [dx, dy] = countAt(step, s, small);
-        for (let k = 1; k <= Math.abs(n); k++) {
-          const [x, y] = p.px([from[0] + step[0] * s * (k - 0.5), from[1] + step[1] * s * (k - 0.5)]);
-          add(WORDS, around([x + dx, y + dy], small ? 10 : 13));
-        }
-      }
+    if (says) for (const { n, step, from } of legs(basis, says)) line(from, [from[0] + step[0] * n, from[1] + step[1] * n]);
+    if (d.walk) add(NAME, ...countSpots(p, d, d.walk.says).map((c) => c.box));
     if (d.tags > 0.02 && d.candy) line([d.candy.at[0], 0], d.candy.at);
   }
   return out;
@@ -141,29 +141,6 @@ function sheetTitle(p: Plot, d: Board): Box {
   const [x, y] = p.px(sheetCorners(d)[2]);
   return d.small ? [x - 98, y + 6, x, y + 38] : [x - 132, y + 16, x, y + 60];
 }
-
-/** 從頭到尾挑一個最不擠的；一樣擠就用排在前面的。x 是整塊的左緣，align 是 right 就是右緣 */
-function pick(p: Plot, blocks: readonly Block[], wide: number, high: number, wants: readonly { x: number; y: number; align?: Spot['align']; cost: number }[]): Spot {
-  const [left, right] = [10, p.w - p.covered - 10];
-  let best: Spot | null = null;
-  let least = Infinity;
-  for (const [i, { x, y, align = 'left', cost }] of wants.entries()) {
-    // 超出紙邊就推回來，推到壓住東西自然會落選
-    const x0 = Math.max(Math.min(align === 'right' ? x - wide : x, right - wide), left);
-    const mid = Math.max(Math.min(y, p.h - high / 2 - 6), high / 2 + 6);
-    const box: Box = [x0, mid - high / 2, x0 + wide, mid + high / 2];
-    let sum = cost;
-    for (const b of blocks) {
-      const area = overlap(box, b.box);
-      if (area > 0) sum += b.cost * (b.cost === NEVER ? 1 + area / 400 : 1);
-    }
-    if (sum < least) [best, least] = [{ x: { left: x0, center: x0 + wide / 2, right: x0 + wide }[align], y: mid, align, box, pick: i }, sum];
-  }
-  return best!;
-}
-
-/** 上一個位置只要不比別人差這麼多，就留在原地 */
-const STAY = 6;
 
 /** 糖旁邊「你說、她說」那一塊。said 是老師那句話已經寫在哪；stay 是上一格畫面挑了第幾個 */
 export function tagSpot(p: Plot, d: Board, hers: Pt | null, said?: Box, stay = -1): Spot & { size: number } {
@@ -176,7 +153,7 @@ export function tagSpot(p: Plot, d: Board, hers: Pt | null, said?: Box, stay = -
   const blocks = taken(p, d, hers);
   if (said) blocks.push({ box: said, cost: NEVER });
   const wants = [{ x: x + side, y, cost: 0 }, { x: x - side, y, align: 'right' as const, cost: 1 }, ...rows(x, y, wide, up, high)];
-  return { ...pick(p, blocks, wide, high, wants.map((w, i) => (i === stay ? { ...w, cost: w.cost - STAY } : w))), size };
+  return { ...pick(blocks, page(p), wide, high, wants, stay), size };
 }
 
 /** 左右都不行的時候：上面一排、下面一排，還是不行就再遠一點。越靠正中間越好 */
@@ -184,7 +161,7 @@ const rows = (x: number, y: number, wide: number, up: number, high: number) =>
   [up, up + high * 0.5, up + high].flatMap((far, i) =>
     [0, 0.25, -0.25, 0.5, -0.5].flatMap((slide) => {
       const cost = 3 + i * 4 + Math.abs(slide) * 2;
-      const from = x - wide / 2 + slide * wide;
+      const from = x + slide * wide;
       const align = 'center' as const;
       return [{ x: from, y: y - far, align, cost }, { x: from, y: y + far, align, cost: cost + 1 }];
     }),
@@ -196,17 +173,22 @@ export function saySpot(p: Plot, d: Board, size: number, under: number): Spot {
   const high = size * 1.15;
   const first = under + (d.small ? 16 : 24);
   const below = [0, 1, 2].map((i) => ({ x: d.left + 4, y: first + i * size * 1.3, cost: 60 + i }));
-  if (!d.sayBy) return pick(p, marks(p, d), wide, high, below);
+  if (!d.sayBy) return pick(marks(p, d), page(p), wide, high, below);
   const blocks = taken(p, d, null);
   // 手指會走來走去，字不能跟著跳：只避開它開口當下待著的地方，和正在講的這個地方
   if (d.sayHand) for (const at of [d.sayBy, d.sayHand]) blocks.push(...fingerBoxes(p, at, d.small).map((box) => ({ box, cost: NEVER })));
   const [x, y] = p.px(d.sayBy);
   const gap = holeSize(p) * 2.5;
   const up = holeSize(p) * 1.6 + high / 2 + 3;
-  return pick(p, blocks, wide, high, [
+  return pick(blocks, page(p), wide, high, [
     { x: x + gap, y, cost: 0 },
     { x: x - gap, y, align: 'right', cost: 1 },
     ...rows(x, y, wide, up, high),
+    // 洞戳在箭頭尖端，旁邊那格讓給 b₁、b₂，字寫到它的後面
+    ...[0, -0.7, 0.7].flatMap((k): Want[] => [
+      { x: x + gap + size * 1.3, y: y + k * high, cost: 20 },
+      { x: x - gap - size * 1.3, y: y + k * high, align: 'right', cost: 21 },
+    ]),
     ...below,
   ]);
 }

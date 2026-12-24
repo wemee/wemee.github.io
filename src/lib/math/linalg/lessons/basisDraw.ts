@@ -2,7 +2,8 @@
 import { PENS, RULE, YELLOW, noise, write, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
 import { isSquare, NIL, toHers, type Basis } from './basis';
-import { candySize, countAt, holeSize, legs, nameAt, pair, saySpot, sheetCorners, sheetHome, slipShape, tagSpot, type Box } from './basisLabels';
+import { candySize, countSpots, holeSize, legs, nameAt, pair, saySpot, sheetCorners, sheetHome, slipShape, tagSpot } from './basisLabels';
+import type { Box } from './spots';
 
 export interface Hole {
   at: Pt;
@@ -37,6 +38,8 @@ export interface Board {
   row: readonly Pt[] | null;
   /** 現在可以抓的點：描圖紙會蓋住底下的黃，要在紙上再畫一次 */
   grabs: readonly { at: Pt; r: number }[];
+  /** 她的箭頭正在動：b₁、b₂ 跟著尖端走就好，停下來再讓開洞，才不會一路閃來閃去 */
+  moving: boolean;
   /** 第二題：她的數字先不要講 */
   hush: boolean;
   /** 老師的字離上緣多遠；不給就接在紙條下面 */
@@ -378,14 +381,16 @@ function drawSlip(p: Plot, d: Board): number {
 
 /* ------------------------------------------------ 整張 */
 
-function drawName(p: Plot, i: 1 | 2, tip: Pt, small: boolean, alpha: number): void {
-  const { at: [tx, ty], size } = nameAt(p, tip, small);
+function drawName(p: Plot, i: 1 | 2, tip: Pt, d: Board): void {
+  const { at: [tx, ty], size } = nameAt(p, d, tip);
+  const alpha = d.arrows;
   write(p.g, 'b', tx - 4, ty, { pen: 'red', size, align: 'center', alpha });
   write(p.g, String(i), tx + size * 0.3, ty + size * 0.3, { pen: 'red', size: size * 0.62, align: 'center', alpha });
 }
 
 /** 她怎麼走到那裡：先沿 b1，再沿 b2。steps 是走到第幾步，走不滿一步也畫 */
-function drawWalk(p: Plot, b: Basis, says: Pt, steps: number, small: boolean, count: boolean): void {
+function drawWalk(p: Plot, d: Board, says: Pt, steps: number, count: boolean): void {
+  const { basis: b, small } = d;
   let left = steps;
   legs(b, says).forEach(({ n, step, from, part }, leg) => {
     const go = Math.min(Math.abs(n), Math.max(left, 0));
@@ -394,14 +399,9 @@ function drawWalk(p: Plot, b: Basis, says: Pt, steps: number, small: boolean, co
     const s = Math.sign(n);
     const at = (k: number): Pt => [from[0] + step[0] * s * k, from[1] + step[1] * s * k];
     p.line(from, at(go), { pen: 'red', part, width: small ? 6 : 8, alpha: 0.4, taper: 0, seed: 81 + leg });
-    for (let k = 1; k <= go + 0.001; k++) {
-      p.dot(at(k), { pen: 'red', r: small ? 4.5 : 6, seed: 85 + leg * 10 + k });
-      if (!count) continue;
-      // 數到幾，寫在前進方向的左手邊
-      const [dx, dy] = countAt(step, s, small);
-      p.text(num(k * s), at(k - 0.5), { pen: 'red', size: small ? 19 : 26, align: 'center', dx, dy });
-    }
+    for (let k = 1; k <= go + 0.001; k++) p.dot(at(k), { pen: 'red', r: small ? 4.5 : 6, seed: 85 + leg * 10 + k });
   });
+  if (count) for (const { text, at: [x, y] } of countSpots(p, d, says).slice(0, Math.floor(steps + 0.001))) write(p.g, text, x, y, { pen: 'red', size: small ? 19 : 26, align: 'center' });
 }
 
 /** 格子是方的時候，各量各的影子就好 */
@@ -433,25 +433,27 @@ export function drawBoard(p: Plot, d: Board): void {
   for (const { at, r } of d.grabs) {
     const [x, y] = p.px(at);
     g.beginPath();
-    g.arc(x, y, r, 0, 7);
+    // 剛好戳在箭頭尖端的洞會把黃底蓋掉，那就畫大一圈
+    const near = (v: Pt) => Math.hypot(v[0] - at[0], v[1] - at[1]) < 0.2;
+    g.arc(x, y, d.holes.some((h) => near(h.at)) && !(d.candy && near(d.candy.at)) ? Math.max(r, holeSize(p) * 1.5 + 5) : r, 0, 7);
     g.fill();
   }
 
   if (d.arrows > 0) {
     g.save();
     g.globalAlpha *= d.arrows;
-    if (d.walk) drawWalk(p, basis, d.walk.says, d.walk.steps, small, true);
+    if (d.walk) drawWalk(p, d, d.walk.says, d.walk.steps, true);
     if (d.tags > 0.02 && d.candy) {
       const v = d.candy.at;
       if (hers && !d.hush && isSquare(basis)) drawShadows(p, basis, v, hers);
       else p.curve([[v[0], 0], v], { pen: 'ink', width: 1.5, dash: [7, 6], seed: 77, alpha: 0.8 * d.tags });
-      if (hers && !d.hush) drawWalk(p, basis, hers, 99, small, false);
+      if (hers && !d.hush) drawWalk(p, d, hers, 99, false);
     }
     p.arrow([0, 0], basis.b1, { pen: 'red', part: 'b1', width: small ? 4 : 5, head: small ? 15 : 19 });
     p.arrow([0, 0], basis.b2, { pen: 'red', part: 'b2', width: small ? 4 : 5, head: small ? 15 : 19 });
     g.restore();
-    drawName(p, 1, basis.b1, small, d.arrows);
-    drawName(p, 2, basis.b2, small, d.arrows);
+    drawName(p, 1, basis.b1, d);
+    drawName(p, 2, basis.b2, d);
   }
   p.dot([0, 0], { r: small ? 5 : 6.5, seed: 3 });
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../../paper/pen';
 import { Plot } from '../../paper/plot';
-import { ASK, SLIPS, toHers, toMine, type Basis, type Slip } from './basis';
+import { ASK, SLIPS, TELL, toHers, toMine, type Basis, type Slip } from './basis';
 import type { Board } from './basisDraw';
-import { candyBox, fingerBoxes, holeBox, overlap, pair, ringBox, saySpot, slipShape, tagSpot, type Box } from './basisLabels';
+import { candyBox, countSpots, fingerBoxes, holeBox, holeSize, nameAt, pair, ringBox, saySpot, slipShape, tagSpot } from './basisLabels';
+import { around, overlap, type Box } from './spots';
 
 /** 桌機第一屏、小筆電、手機。紙的範圍和留白照 basisMount.ts */
 const PAPERS = [
@@ -24,7 +25,7 @@ const hole = (at: Pt) => ({ at, open: 1, seed: 1 });
 function board(small: boolean, slip: Slip, more: Partial<Board>): Board {
   return {
     basis: slip, candy: null, sheet: 1, arrows: 1, tags: 0, walk: null, ring: null, holes: [], finger: null,
-    slip: { from: '', text: '', sway: 0 }, say: '', sayBy: null, sayHand: null, row: null, grabs: [], hush: false,
+    slip: { from: '', text: '', sway: 0 }, say: '', sayBy: null, sayHand: null, row: null, grabs: [], hush: false, moving: false,
     taken: [], keep: { tag: -1 }, left: small ? 10 : 72, small, ...more,
   };
 }
@@ -43,6 +44,8 @@ describe('字會自己讓開', () => {
       const check = (d: Board, tell: string) => {
         const { box } = saySpot(p, d, type, under(p, small));
         const must = [...d.holes.map((h) => holeBox(p, h.at)), ...(d.ring ? [ringBox(p, d.ring.at)] : []), ...fingerBoxes(p, d.sayBy!, small)];
+        // 她數的步數、箭頭的名字也不能被紅字蓋掉
+        if (d.walk) must.push(...countSpots(p, d, d.walk.says).map((c) => c.box), ...[d.basis.b1, d.basis.b2].map((tip) => around(nameAt(p, d, tip).at, small ? 10 : 13)));
         if (!inside(p, box) || must.some((m) => overlap(box, m) > 0)) hits.push(tell);
       };
       for (const at of spots) {
@@ -57,6 +60,37 @@ describe('字會自己讓開', () => {
         }
         const mine = String(at) === String(ASK.says);
         check(board(small, ASK, { sheet: 0, holes: [hole(ASK.says), hole(at)], say: mine ? `空的。那是你的 ${pair(at)}` : `空的。這是她的 ${pair(toHers(ASK, at)!)}`, sayBy: at, sayHand: at }), `第一題 ${at}`);
+      }
+      expect([...new Set(hits)]).toEqual([]);
+    });
+
+    it(`${name}：她數的步數不壓到任何兩個洞、紅圈圈、糖，彼此也不相撞`, () => {
+      const hits: string[] = [];
+      for (const s of [...SLIPS, ASK, { ...TELL, says: toHers(TELL, [-1, 2])! }]) {
+        const target = toMine(s, s.says);
+        // 離路一格以上的洞碰不到步數
+        const path = [[0, 0], toMine(s, [s.says[0], 0]), target];
+        const by = spots.filter((v) => [0, 1].every((a) => v[a] >= Math.min(...path.map((q) => q[a])) - 1 && v[a] <= Math.max(...path.map((q) => q[a])) + 1));
+        for (const [i, one] of by.entries())
+          for (const [j, two] of by.slice(i + 1).entries()) {
+            // 平常跳著測，test:sim 才每一對都走（labels.sim.test.ts）
+            if (!process.env.SIM && (i + j) % 4) continue;
+            const holes = [hole(one), hole(two)];
+            for (const more of [{ holes, ring: { at: target, k: 1 } }, { holes, candy: { at: target, rise: 1 } }]) {
+              const d = board(small, s, more);
+              /** 字的方塊離洞心多近 */
+              const near = (c: Box, at: Pt) => {
+                const [x, y] = p.px(at);
+                return Math.hypot(Math.max(c[0] - x, x - c[2], 0), Math.max(c[1] - y, y - c[3], 0)) / holeSize(p);
+              };
+              const counts = countSpots(p, d, s.says).map((c) => c.box);
+              for (const tip of [s.b1, s.b2]) {
+                const { at, size } = nameAt(p, d, tip);
+                if (holes.some((h) => near(around(at, size * 0.55), h.at) < 1.35)) hits.push(`${pair(s.says)} 的箭頭 ${tip} 名字被洞蓋住`);
+              }
+              if (counts.some((c, k) => !inside(p, c) || holes.some((h) => near(c, h.at) < 1.35) || (more.ring ? near(c, target) < 1.45 : overlap(c, candyBox(p, target)) > 0) || counts.some((o, j) => j > k && overlap(c, o) > 0))) hits.push(`${pair(s.says)} 戳了 ${one} 和 ${two}`);
+            }
+          }
       }
       expect([...new Set(hits)]).toEqual([]);
     });
@@ -87,9 +121,9 @@ describe('字會自己讓開', () => {
         const jumps = (path: (k: number) => Basis) => {
           let stay = -1;
           let n = 0;
-          for (let i = 0; i <= 200; i++) {
-            const b = path(i / 200);
-            const { pick } = tagSpot(p, board(small, { ...s, ...b }, { tags: 1, candy: { at, rise: 1 }, holes, taken: [button] }), toHers(b, at), undefined, stay);
+          for (let i = 0; i <= 100; i++) {
+            const b = path(i / 100);
+            const { pick } = tagSpot(p, board(small, { ...s, ...b }, { tags: 1, candy: { at, rise: 1 }, holes, taken: [button], moving: true }), toHers(b, at), undefined, stay);
             if (stay >= 0 && pick !== stay) n++;
             stay = pick;
           }

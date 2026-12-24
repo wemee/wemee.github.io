@@ -4,7 +4,8 @@ import { createPaper, pin, quiz, reveal, sfx } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { ASK, comb, isFlat, isSquare, lined, MINE, ROW, sameSpot, settle, SLIPS, snap, START, TELL, toHers, toMine, type Basis, type Slip } from './basis';
 import { drawBoard, type Hole } from './basisDraw';
-import { pair, type Box } from './basisLabels';
+import { pair } from './basisLabels';
+import type { Box } from './spots';
 
 type Phase =
   /** 看著紙條戳第一次 */
@@ -107,6 +108,7 @@ export function mountBasis(stage: HTMLElement) {
         sayAt: !writer.hidden ? writer.offsetTop + writer.offsetHeight + 4 : undefined,
         row: row ? ROW : null,
         grabs: [one, two, sugar].filter((g) => !g.el.hidden).map((g) => ({ at: g.at, r: 'held' in g.el.dataset ? 21 : 15 })),
+        moving: wiggle >= 0 || [one, two].some((g) => 'held' in g.el.dataset),
         hush: phase === 'tell',
         left: small() ? 10 : 72,
         small: p.w < 600,
