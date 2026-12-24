@@ -5,9 +5,11 @@
 """產生「深度學習 PyTorch」互動格要的小資料，存到 public/lab/data/pytorch-*。
 
     uv run notebooks/ml/pytorch/_web_data.py             # 全部重做
-    uv run notebooks/ml/pytorch/_web_data.py cnn gpu     # 只做其中幾份
-    （cnn = 04 堂、labels = 05 堂、gpu = 06 堂、photos = 07 堂、fashion = 08 堂、
+    uv run notebooks/ml/pytorch/_web_data.py cnn labels  # 只做其中幾份
+    （cnn = 04 堂、labels = 05 堂、photos = 07 堂、fashion = 08 堂、
      previews = 04、06、07 堂課程卡的圖）
+
+06 堂的時間不在這裡量：直接抄 06-gpu.ipynb 印出來的那張表，頁面和 notebook 才會是同一次量測。
 
 資料集下載到旁邊的 data/（不進 repo）。種子固定，但不同版本的 PyTorch 或不同晶片會差一點點，
 重做之後要跟著改 src/lib/lab/cells/ml/pytorch/ 裡寫死的分數，並跑 npx vitest run src/lib/lab。
@@ -15,7 +17,6 @@
 
 import re
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -137,37 +138,6 @@ def labels():
     )
 
 
-def gpu(seconds=60):
-    """06：矩陣相乘要幾毫秒。輪流量每個大小，取最短的一次；印出來的數字抄進 06-gpu.ts"""
-    sync = torch.mps.synchronize if GPU == "mps" else torch.cuda.synchronize
-    now = time.perf_counter
-    sizes = [64, 128, 256, 512, 1024, 2048, 4000, 6000]
-    pairs = {n: (torch.randn(n, n), torch.randn(n, n)) for n in sizes}
-    moved = {n: (a.to(GPU), b.to(GPU)) for n, (a, b) in pairs.items()}
-    best = {n: {"cpu": 9e9, "gpu": 9e9, "lie": 9e9} for n in sizes}
-
-    def clock(row, key, start):
-        row[key] = min(row[key], (now() - start) * 1000)
-
-    end = now() + seconds
-    while now() < end:
-        for n in sizes:
-            (a, b), (c, d), row = pairs[n], moved[n], best[n]
-            for _ in range(max(1, min(60, int(3e9 / n**2.8)))):
-                start = now()
-                a @ b
-                clock(row, "cpu", start)
-                sync()
-                start = now()
-                e = c @ d
-                clock(row, "lie", start)  # 沒有等它算完
-                sync()
-                clock(row, "gpu", start)
-                del e
-    for n, row in best.items():
-        print(f"  {n}: {{ " + ", ".join(f"{k}: {v:.4g}" for k, v in row.items()) + " },")
-
-
 def photos():
     """07：48 匹馬、48 艘船，和 resnet18（練過的、亂數的）各抽出來的 512 個特徵"""
     weights = ResNet18_Weights.DEFAULT
@@ -254,7 +224,7 @@ def previews():
          ["Transfer learning\n(frozen ResNet)", "From scratch\n(small CNN)"], [0.636, 0.446], ["tab:green", "tab:gray"])  # fmt: skip
 
 
-JOBS = {"cnn": cnn, "labels": labels, "gpu": gpu, "photos": photos, "fashion": fashion, "previews": previews}
+JOBS = {"cnn": cnn, "labels": labels, "photos": photos, "fashion": fashion, "previews": previews}
 if __name__ == "__main__":
     for job in sys.argv[1:] or JOBS:
         print(job)

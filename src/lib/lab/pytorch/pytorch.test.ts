@@ -2,17 +2,20 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { grads } from '../cells/ml/pytorch/01-tensors-autograd';
-import { loop, run } from '../cells/ml/pytorch/03-training-loop';
+import foldCell, { far, place, ROOM, seedOf } from '../cells/ml/pytorch/02-first-network';
+import loopCell, { loop, ring, run, verdict as loopVerdict } from '../cells/ml/pytorch/03-training-loop';
 import cnnCell, { judge, readNets, reseat } from '../cells/ml/pytorch/04-cnn';
-import regCell, { readExam, result } from '../cells/ml/pytorch/05-regularization';
+import regCell, { DECAY, DROPOUT, EPOCHS, readExam, result, verdict } from '../cells/ml/pytorch/05-regularization';
+import { finish, paceOf, TIMES } from '../cells/ml/pytorch/06-gpu';
 import transferCell, { readWall, seats, sortWall } from '../cells/ml/pytorch/07-transfer-learning';
-import capstoneCell, { ask, readShop, tailor } from '../cells/ml/pytorch/08-capstone';
+import capstoneCell, { ask, readShop, SLEEVE, tailor } from '../cells/ml/pytorch/08-capstone';
 import type { CellDef } from '../live/cell';
 import { cellRoot, fakeDom } from '../live/fakeDom';
 import { mountCell } from '../live/mount';
 import { renderCode } from '../live/render';
 import { area, facets, height } from './facets';
 import { GOOD } from './good';
+import { countRun } from './handoff';
 import { Mlp } from './mlp';
 import { MOONS, MOON_Y } from './moons';
 import { conv, pool, tidy } from './nets';
@@ -93,6 +96,41 @@ describe('02 摺紙', () => {
   it('把 ReLU 全拿掉，不管幾個神經元都是一張沒有摺痕的紙', () => {
     for (const n of [2, 16, 32]) expect(facets(new Mlp([2, n, n, 2], 0, [false, false]), box)).toHaveLength(1);
   });
+  const learn = (n: number, seed: number, relu = [true, true]) => {
+    const net = new Mlp([2, n, n, 2], seed, relu);
+    for (let e = 0; e < 200; e++) {
+      net.zeroGrad();
+      net.loss(MOONS, MOON_Y);
+      net.backward();
+      net.step(0.05);
+    }
+    return net;
+  };
+  it('只有 2 個神經元：12 組初始值有 3 組沒學起來，頁面用的不是那 3 組', () => {
+    const scores = Array.from({ length: 12 }, (_, seed) => learn(2, seed).accuracy(MOONS, MOON_Y));
+    expect(scores.filter((v) => Math.abs(v - 0.5) < 0.01)).toHaveLength(3);
+    expect(scores.filter((v) => v > 0.84 && v < 0.88)).toHaveLength(9);
+    expect(scores[seedOf(2)]).toBeCloseTo(0.867, 3);
+    for (const relu of [[true, false], [false, true], [false, false]]) expect(learn(2, seedOf(2), relu).accuracy(MOONS, MOON_Y)).toBeGreaterThan(0.84);
+  });
+  it('紙轉到哪個角度，都不會碰到左邊（手機是上面）的字', () => {
+    const rect = [-1.6, -1.25, 2.6, -1.25, 2.6, 1.75, -1.6, 1.75];
+    for (const relu of [[true, true], [false, false]]) {
+      const net = learn(8, 0, relu);
+      for (let turn = -1.2; turn <= 1.5; turn += 0.45) {
+        const sheet = facets(net, rect, far(turn));
+        for (const [w, h] of [[846, 320], [620, 264], [328, 250]]) {
+          for (const rise of [0.2, 1]) {
+            const { box } = place(w, h, { sheet, turn, rise });
+            expect(box.left).toBeGreaterThanOrEqual(w >= 600 ? ROOM.left : 0);
+            expect(box.top).toBeGreaterThanOrEqual(w >= 600 ? 0 : ROOM.top);
+            expect(box.right).toBeLessThanOrEqual(w);
+            expect(box.bottom).toBeLessThanOrEqual(h);
+          }
+        }
+      }
+    }
+  });
 });
 
 describe('03 四拍', () => {
@@ -112,10 +150,27 @@ describe('03 四拍', () => {
       expect(last(it)).toBe(it.losses[0]);
     }
   });
-  it('少了 zero_grad，loss 反而衝高', () => {
+  it('少了 zero_grad，loss 反而衝高，最後 300 個點全部猜成同一類，只對一半', () => {
     const r = run({ ...all, zero: false });
     expect(Math.max(...r.losses)).toBeGreaterThan(3);
     expect(last(r)).toBeGreaterThan(r.losses[0]);
+    const z = r.net.forward(MOONS);
+    const ones = MOON_Y.reduce((n, _, i) => n + (z[i * 2 + 1] > z[i * 2] ? 1 : 0), 0);
+    expect([0, 300]).toContain(ones);
+    expect(r.net.accuracy(MOONS, MOON_Y)).toBe(0.5);
+  });
+  it('lr 小的時候少了 zero_grad 還沒事，就不能說 loss 衝高', () => {
+    const v = { ...all, zero: false, lr: 0.001 };
+    const r = run(v);
+    expect(Math.max(...r.losses)).toBeLessThan(0.7);
+    expect(loopVerdict(v, r.losses, r.net.accuracy(MOONS, MOON_Y))).not.toContain('衝到');
+  });
+  it('四顆鼓墊敲亮、變大的時候都還在畫布裡', () => {
+    for (const [w, h] of [[846, 340], [846, 250], [620, 270], [358, 290], [328, 270]]) {
+      const { cx, cy, R, edge } = ring(w, h);
+      expect(Math.min(cx, cy) - R - edge).toBeGreaterThanOrEqual(0);
+      expect(cy + R + edge).toBeLessThanOrEqual(h);
+    }
   });
 });
 
@@ -175,6 +230,40 @@ describe('05 教錯的考卷', () => {
     expect(result(exam, 0.8, 0, 40)).toMatchObject({ fooled: 15, right: 77, test: 0.691 });
     expect(result(exam, 0, 0.01, 40).fooled).toBe(80);
   });
+  it('結論叫你往哪邊拖，照做一定背得比較少（45 種設定都試）', () => {
+    let hints = 0;
+    for (const [a, p] of DROPOUT.entries()) {
+      for (const wd of DECAY) {
+        for (const [c, epochs] of EPOCHS.entries()) {
+          const now = result(exam, p, wd, epochs);
+          const words = verdict(now, { p, wd, epochs });
+          if (words.includes('`dropout` 往右')) expect(result(exam, DROPOUT[a + 1], wd, epochs).fooled, words).toBeLessThan(now.fooled);
+          if (words.includes('`epochs` 往左')) expect(result(exam, p, wd, EPOCHS[c - 1]).fooled, words).toBeLessThan(now.fooled);
+          if (words.includes('往')) hints++;
+        }
+      }
+    }
+    expect(hints).toBeGreaterThan(10);
+  });
+});
+
+describe('06 矩陣相乘要多久', () => {
+  const { cells } = JSON.parse(readFileSync('notebooks/ml/pytorch/06-gpu.ipynb', 'utf8')) as { cells: { outputs?: { text?: string[] }[] }[] };
+  const printed = cells.flatMap((c) => c.outputs ?? []).flatMap((o) => o.text ?? []).join('');
+  it('頁面上的時間就是 notebook 那一次印出來的，一個都沒換過', () => {
+    const rows = [...printed.matchAll(/^ *(\d+) \| +([\d.]+) \| +([\d.]+) \| +([\d.]+)$/gm)].map((m) => m.slice(1).map(Number));
+    expect(Object.fromEntries(rows.map(([size, cpu, gpu, lie]) => [size, { cpu, gpu, lie }]))).toEqual(TIMES);
+  });
+  it('拿掉 synchronize()，碼表停了以後至少還看得到三秒在算', () => {
+    for (const size of Object.keys(TIMES).map(Number)) {
+      const { gpu, lie } = TIMES[size];
+      const legs = paceOf(size, false);
+      expect(legs.map(([until]) => until)).toEqual([...legs.map(([until]) => until)].sort((a, b) => a - b));
+      expect(legs.at(-1)![0]).toBe(finish(size));
+      expect(legs.find(([until]) => until === gpu)![1]).toBeGreaterThanOrEqual(3);
+      expect(lie).toBeLessThan(gpu);
+    }
+  });
 });
 
 describe('08 帶走的模型', () => {
@@ -186,6 +275,19 @@ describe('08 帶走的模型', () => {
   });
   it('權重沒載進來，每一類都差不多是一成', () => {
     for (const x of shop.clothes.slice(0, 4)) expect(Math.max(...ask(shop, x, false))).toBeLessThan(0.16);
+  });
+  it('示範只剪一隻袖子，它還是說套頭衫；把另一隻也剪掉就改口', () => {
+    const x = shop.clothes[8].slice();
+    const cut = (flip: boolean) => {
+      for (let k = 0; k <= 40; k++) {
+        const [cx, cy] = SLEEVE(k / 40);
+        tailor(x, flip ? 28 - cx : cx, cy, true, 0);
+        if (!flip && k % 5 === 0) expect(best(ask(shop, x, true))).toBe(2);
+      }
+    };
+    cut(false);
+    cut(true);
+    expect([0, 6]).toContain(best(ask(shop, x, true)));
   });
   it('把套頭衫的兩隻袖子剪掉，它會改口', () => {
     const x = shop.clothes[8].slice();
@@ -252,5 +354,67 @@ describe('要下載資料的四格，每一句話手機都放得下', () => {
     vi.unstubAllGlobals();
     expect(said.size).toBeGreaterThan(1);
     for (const m of said) expect(width(m), m).toBeLessThanOrEqual(38);
+  });
+});
+
+describe('示範演到一半就有人動手', () => {
+  const mount = (def: CellDef<any>, onRun = () => 1) => {
+    fakeDom();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('requestAnimationFrame', () => 1); // 只看值，不必真的訓練
+    vi.stubGlobal('fetch', async (url: string) => {
+      const body = load(url.split('/').at(-1)!);
+      return { ok: true, arrayBuffer: async () => body, blob: async () => new Blob([]) };
+    });
+    vi.stubGlobal('createImageBitmap', async () => ({}));
+    const root = cellRoot(renderCode(def.code, def.params));
+    root.className = 'cell';
+    let handle: any;
+    const live = mountCell(root, { ...def, run: (out: any) => def.run((handle = out)) }, { onRun });
+    const click = (slot: string) => {
+      const el = root.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', pointerId: 1, clientX: -999 }));
+      el.click();
+    };
+    const end = () => (live.destroy(), vi.useRealTimers(), vi.unstubAllGlobals());
+    return { root, live, click, end, out: () => handle };
+  };
+
+  // 示範把 off 點掉以後，照邀請句去點 slot，結果要跟沒有示範的時候一樣
+  it.each([
+    ['02', foldCell, 'r1', { r1: false, r2: true }],
+    ['03', loopCell, 'zero', { zero: false }],
+    ['04', cnnCell, 'shuffle', { shuffle: true }],
+  ] as [string, CellDef<any>, string, object][])('%s：照著邀請句點，就是邀請句說的樣子', async (_, def, slot, want) => {
+    const { live, click, end } = mount(def);
+    const home = { ...live.values };
+    void live.demo();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(live.values).not.toEqual(home);
+    click(slot);
+    expect(live.values).toMatchObject(want);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(live.values).toMatchObject(want);
+    end();
+  });
+  it('07：示範換成亂數權重的時候去點照片，權重先換回練過的', async () => {
+    const { root, live, end } = mount(transferCell);
+    const home = { ...live.values };
+    void live.demo();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(live.values.weights).toBe('None');
+    root.querySelector('canvas')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+    expect(live.values).toEqual(home);
+    end();
+  });
+  it('剪一刀、寫一個字算執行一次，程式碼上的值不變', async () => {
+    const onRun = vi.fn(() => 7);
+    const { live, out, end } = mount(capstoneCell, onRun);
+    const home = { ...live.values };
+    countRun(out(), 'load');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(live.values).toEqual(home);
+    end();
   });
 });
