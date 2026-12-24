@@ -40,7 +40,7 @@
 
 #### 記事本：IndexedDB `WemeeQuickMemo`
 
-- 版本 1，object store `notes`，keyPath `id`，index `updatedAt`（非 unique）。設定在 `src/pages/tools/notepad/_NotepadApp.tsx:13-15`，建 store 在 `:27-34`。
+- 版本 1，object store `notes`，keyPath `id`，index `updatedAt`（非 unique）。設定與建 store 都在 `src/lib/notepad/shelf.ts`。新版多了兩個選填欄位 `pinned`、`creases`，舊資料沒有也能讀。
 - 一筆的格式（型別 `:18-22`）：
 
 ```json
@@ -91,7 +91,9 @@
 
 | key | 格式 | 位置 | 備註 |
 |---|---|---|---|
-| `wemee-notepad-keep-styles` | `"true"`／`"false"`，預設 true | 定義 `src/lib/notepad/clipboard.ts:10`；讀寫 `_NotepadApp.tsx:129,135` | 頁面一掛載就會寫 |
+| `wemee-notepad-keep-styles` | `"true"`／`"false"`，預設 true | `src/lib/notepad/desk.ts` | 使用者切換時才寫 |
+| `wemee:notepad:last` | 上次停在哪張、哪個字 | `src/lib/notepad/` | |
+| `wemee:notepad:draft:<id>` | 還沒寫進資料庫的草稿，寫完就刪 | `src/lib/notepad/` | |
 | `wemee:comment-nick` | 純字串 | `src/components/comments/Comments.tsx:8,29,51` | 送出成功才寫 |
 | `tetrisHighScore` | 整數字串 | 現在：`src/lib/games/tetris/records.ts` | 舊版最高分（AI 局也算在內），現在只讀不寫 |
 | `tetrisMuted` | `"1"`／`"0"` | 現在：同上 | 只讀不寫。還沒有 `wemee:sound` 的人，照這個決定要不要靜音 |
