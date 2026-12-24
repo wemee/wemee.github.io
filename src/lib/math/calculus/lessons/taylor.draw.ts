@@ -2,8 +2,9 @@
  * 第 5 課的畫：一隻樹懶掛在樹枝上，兩隻手就是泰勒多項式。
  * 只畫，不改狀態；算式在 taylor.ts。樹枝與手臂的中心線都是照公式算出來的，沒有為了好看偏移。
  */
+import { clamp } from '@/lib/kit';
 import { PAPER, PENS, YELLOW, grain, noise, resample, write, type Pt } from '../../paper/pen';
-import type { Plot } from '../../paper/plot';
+import { num, type Plot } from '../../paper/plot';
 import { LOOSE, poly, reach, type Branch } from './taylor';
 
 const INK = PENS.ink.color;
@@ -116,7 +117,8 @@ function ridge(p: Plot, s: Sloth, y: number, show: number): void {
   g.lineTo(pts[n][0], p.h + 9);
   g.fill();
   g.lineJoin = 'round';
-  // 越遠越淡
+  // 越遠越淡。公式的 R 亮著的時候，抱得到的那一塊不淡，底下再墊螢光筆
+  const lit = p.lit === 'R';
   const near = 1 - 0.45 * (y / (ROW * ROWS));
   for (const on of [false, true]) {
     g.beginPath();
@@ -125,9 +127,15 @@ function ridge(p: Plot, s: Sloth, y: number, show: number): void {
       g.moveTo(...pts[i - 1]);
       g.lineTo(...q);
     });
+    if (on && lit) {
+      g.strokeStyle = YELLOW;
+      g.lineWidth = 6;
+      g.globalAlpha = show * 0.8;
+      g.stroke();
+    }
     g.strokeStyle = on ? RED : PENS.pencil.color;
-    g.lineWidth = on ? 1.6 : 1.1;
-    g.globalAlpha = show * near * (on ? 0.95 : 0.7);
+    g.lineWidth = on ? (lit ? 1.9 : 1.6) : 1.1;
+    g.globalAlpha = show * (on ? (lit ? 1 : near * 0.95) : near * 0.7);
     g.stroke();
   }
   g.restore();
@@ -411,6 +419,7 @@ export function drawSloth(p: Plot, s: Sloth): void {
   const { g, box } = p;
   const wide = box.x[1] - box.x[0];
   drawLand(p, s);
+  if (p.lit === 'R') drawSpan(p, s);
   drawBranch(p, s, s.size);
   for (const f of s.fruits) if (!f.got) fruit(p, s, f.x, false);
   const ends = ([1, -1] as const).map((dir) => reach(s.branch, s.c, s.a, dir, LOOSE, wide * 1.1));
@@ -428,6 +437,80 @@ export function drawSloth(p: Plot, s: Sloth): void {
   body(p, place(p, s.tilt, s.a, s.branch.f(s.a)), s, s.size);
   // 果子掛在最前面，手機上才不會被頭擋住
   for (const f of s.fruits) if (f.got) fruit(p, s, f.x, true);
+}
+
+/* ------------------------------------------------ 公式的 R */
+
+/** 轉過這麼多，就看得到後面的柱子 */
+const TURNED = 0.5;
+
+const bellyAt = (p: Plot, s: Sloth, sway = s.sway): Pt => {
+  const [x, y] = place(p, s.tilt, s.a, s.branch.f(s.a));
+  return [x - Math.sin(sway) * 88 * s.size, y + Math.cos(sway) * 88 * s.size];
+};
+
+/** 最近那根柱子的腳。和肚子一樣高、和地面平行著量過去，長短才是對的。牠在晃，柱子不晃 */
+function pillarAt(p: Plot, s: Sloth): Pt {
+  const [x, y] = s.branch.poles[0];
+  const [belly, root, foot] = [bellyAt(p, s, 0), place(p, s.tilt, s.a, 0), place(p, s.tilt, x, 0, y)];
+  return [belly[0] + foot[0] - root[0], belly[1] + foot[1] - root[1]];
+}
+
+/** 墊在牠後面的：橫軸上抱得到的那一段；紙轉過來就換成柱子 */
+function drawSpan(p: Plot, s: Sloth): void {
+  const R = s.branch.radius(s.a);
+  if (s.tilt >= TURNED && R < Infinity) {
+    const [x, y] = pillarAt(p, s);
+    p.ink([[x, y], [x, 0]], { pen: 'red', width: 4, seed: 31 });
+  } else if (R) {
+    const [from, to] = [Math.max(s.a - R, p.box.x[0]), Math.min(s.a + R, p.box.x[1])];
+    p.ink([place(p, s.tilt, from, 0), place(p, s.tilt, to, 0)], { pen: 'red', width: 3, seed: 33, part: 'R' });
+  }
+}
+
+/** 公式的 R 亮著：抱得到的範圍有多大。紙轉過來就從肚子量到柱子，還沒轉就在左右兩邊畫線 */
+export function drawRadius(p: Plot, s: Sloth, o: { small: boolean; margin: number; turnable: boolean }): void {
+  if (p.lit !== 'R') return;
+  const { branch, a, tilt } = s;
+  const R = branch.radius(a);
+  const turned = tilt >= TURNED;
+  const size = o.small ? 20 : 25;
+  const say = (text: string, y: number, x = (o.margin + p.w) / 2, align: CanvasTextAlign = 'center') => p.text(text, p.inv([x, y]), { pen: 'red', size, align });
+  const top = o.small ? 100 : 108;
+  const floor = (x: number) => place(p, tilt, x, 0);
+  /** 量出來的數字。墊實心的黃，壓在地形上才讀得到 */
+  const text = `R＝${num(R)}`;
+  const w = wideOf(text) * size;
+  const tag = (x: number, y: number) => {
+    p.g.save();
+    strokePath(p.g, [[x - w / 2 + 4, y], [x + w / 2 - 4, y]], size * 1.3, YELLOW);
+    p.g.restore();
+    p.text(text, p.inv([x, y]), { size, align: 'center', halo: false });
+  };
+
+  if (R === Infinity) say('沒有柱子，R 無限大', top);
+  else if (!R) {
+    if (turned) say('柱子就在腳下，R＝0', top, pillarAt(p, s)[0] + 14, 'left');
+    else say('柱子就在腳下，R＝0', top);
+  } else if (turned) {
+    const pillar = pillarAt(p, s);
+    const [x, y] = bellyAt(p, s);
+    // 從黃肚皮的邊邊開始畫，才不會蓋掉上面的 a
+    const k = Math.min((17 * s.size) / Math.hypot(pillar[0] - x, pillar[1] - y), 1);
+    p.ink([[x + (pillar[0] - x) * k, y + (pillar[1] - y) * k], pillar], { pen: 'red', width: 4, seed: 32, part: 'R' });
+    tag(pillar[0] + size * 2, pillar[1] - size * 2);
+  } else {
+    // 小山底下是空的；最後那根底下掛著牠自己，字寫上面
+    say(o.turnable ? '柱子在紙的後面，抓黃點往下拉' : '貼到最後，手就停在這兩條線', branch.id === 'hill' ? floor(a)[1] + (o.small ? 114 : 150) : top);
+    for (const dir of [-1, 1]) {
+      const [x, y] = floor(a + dir * R);
+      p.ink([[x, y + 34], place(p, tilt, a + dir * R, 1.4)], { pen: 'red', dash: [9, 7], width: 2.4, seed: 34 + dir });
+      // 寫在肚子和線的中間；線跑出畫面，就寫在看得到的那一段中間
+      const body = floor(a)[0] + dir * 52 * s.size;
+      const end = clamp(x, o.margin + 8, p.w - 8);
+      if ((end - body) * dir > w) tag((body + end) / 2, y + 44);
+    }
+  }
 }
 
 /* ------------------------------------------------ 貼紙 */

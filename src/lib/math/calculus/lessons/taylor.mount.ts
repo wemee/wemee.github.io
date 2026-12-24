@@ -2,7 +2,7 @@
 import { clamp, damp, debug, ease, reducedMotion, sound } from '@/lib/kit';
 import { PAPER, YELLOW, createPaper, hasStamp, litPart, num, quiz, reveal, revealed, sfx, type Paper, type Pt } from '../../paper';
 import { BRANCHES, FRUITS, MOST, SNUG, derivative, holds, poly, reach, short, type Branch, type BranchId } from './taylor';
-import { PSI, drawSloth, drawStickers, place, type Sloth } from './taylor.draw';
+import { PSI, drawRadius, drawSloth, drawStickers, place, type Sloth } from './taylor.draw';
 
 const CREST = Math.PI / 2;
 /** 小山貼到第幾張，就看得出來卡住了 */
@@ -98,6 +98,7 @@ export function mountTaylor(stage: HTMLElement): void {
     termBand(p);
     drawSloth(p, s);
     if (tilt > 0.05 && branch.id !== 'wave') label(p);
+    drawRadius(p, s, { small: small(), margin, turnable: !turn.el.hidden });
     turner(p);
     const c = coef;
     const side = small() ? 34 : 46;
@@ -179,7 +180,8 @@ export function mountTaylor(stage: HTMLElement): void {
     const up = tilt > 0.5 ? -1 : 1;
     p.ink([[ex + 10, ey - 7 * up], [ex, ey], [ex + 5, ey - 13 * up]], { width: 2.4, seed: 22 });
     p.dot(turn.at, { r: 5 });
-    if (tilt < 0.05) p.text(small() ? '往下拉' : '往下拉，把紙轉過來', turn.at, { pen: 'pencil', size: small() ? 17 : 20, dy: 46, dx: 18, align: 'right' });
+    // 公式的 R 亮著的時候，下面有一句更完整的，也要讓位給 R 的數字
+    if (tilt < 0.05 && p.lit !== 'R') p.text(small() ? '往下拉' : '往下拉，把紙轉過來', turn.at, { pen: 'pencil', size: small() ? 17 : 20, dy: 46, dx: 18, align: 'right' });
   }
 
   measure();
