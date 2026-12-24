@@ -10,6 +10,11 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 專區首頁（`index.astro`）已經換成作業簿封面：按住一直丟兩顆骰子，山自己長出來（`src/lib/math/covers/dice.ts`、`diceMount.ts`）；目錄是拆開的骰子，點數是第幾課。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'probstat'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
+- **第 1、2 課已經換好**，檔案都在 `src/lib/math/probstat/lessons/`，每課分成三塊：`<slug>.ts` 純邏輯（有測試）、`<slug>Art.ts` 畫法、`<slug>Mount.ts` 接到頁面。
+  - `distributions`：五台會掉東西的機器。每一粒出生時就抽好亂數（`makeDrop`），所以拉旋鈕時整堆是滑過去，不是重抽；軸固定 0～20，不自動縮放。猜機器的題目範圍在 `makePuzzle`，`distributions.sim.test.ts` 證明只看 40 個也分得出來，改範圍要重跑 `npm run test:sim`。加一台機器：`MACHINES`、`drawMachine`／`flight`／`gripsOf`／`dialsAt`、頁面的 `[data-machine]` 筆記。整數的機器（釘板、寫錯字）每一疊最胖只佔一格的 0.66（`STOUT`），中間的縫是認出它的線索，不要加寬。猜錯的解釋寫在蓋住架子的紙條上（`#why`），手機才一定看得到。第二幕是公車站牌（`busStopMount.ts`）：叫人來是 1000 天、一天 10 個人，同一天的人運氣綁在一起，天數少了平均就停不在 10。
+  - `lln-clt`：上面亂畫一座山，下面每一排是 n 個平均的分布，用 FFT 直接算，不是模擬。挑戰的門檻寫在 `lln-cltMount.ts`，測試證明做得到。紙上寫的「像鐘幾 %」和門檻都用 `percent()`（無條件捨去），不要另外四捨五入。「幫我亂畫」給的山不算過關（`borrowed()`）。點山只抓一條紅線，不會把公式的項釘成黃的；整片山亮起來只能從公式那邊點。第二幕是連出十個正面（`coinMount.ts`）：一條線停在哪全看運氣，丟滿之後的話由 `ending()` 看結果決定；要講平均，看的是一萬條的平均。
+  - 紙邊的字（排數、像鐘幾 %、多幾個）要留多寬，一律用 `widest()` 照最長的那句量，不要寫死 px；線和漏斗用 `within()` 裁在圖裡，不可以穿過字。銅板那條線走到範圍外，`chase()` 會自己把紙放遠。
+  - 這兩課共同的規矩：**圖上會隨機跑出來的數字，旁邊的話要對每一種結果都成立**，做不到就多抽一點或看結果換說法，並寫進測試。
 
 ### 第 3、4 課（bayes、mle）
 
@@ -50,8 +55,8 @@ copy).
 
 | Slug             | Chapter | Scene class           | Notable                          |
 |------------------|---------|-----------------------|----------------------------------|
-| `distributions`  | 1       | `DistributionScene`   | 5 distributions, PMF/PDF + CDF   |
-| `lln-clt`        | 1       | `LLNCLTScene`         | Mode toggle (LLN / CLT), 4 sources |
+| `distributions`  | 1       | 見最上面那段 | 已改版 |
+| `lln-clt`        | 1       | 見最上面那段 | 已改版 |
 | `bayes`          | 2       | `lessons/bayesMount`、`tackMount` | 已改版：一千個小人；圖釘與兩百人的山 |
 | `mle`            | 2       | `lessons/mleMount`、`fitLineMount` | 已改版：帳篷與腳印；紅色正方形塞進框 |
 | `markov`         | 3       | `lessons/markovMount`、`markovRooms` | 已改版：醉漢的腳印；五個房間六十個人 |
@@ -81,9 +86,6 @@ src/
 │   │                               # samplers (Box-Muller, Knuth Poisson,
 │   │                               # inverse-transform exp); logGamma (Lanczos),
 │   │                               # erf (A&S 7.1.26); fmt() display helper.
-│   ├── DistributionScene.ts        # PMF/PDF top + CDF bottom, 5 distributions
-│   ├── LLNCLTScene.ts              # Top: source dist; Bottom: running mean (LLN)
-│   │                               # or sample-mean histogram + normal overlay (CLT)
 │   ├── lessons/                    # 改版後的課。bayes.ts、mle.ts 是規則（有測試），
 │   │                               # *Art.ts 是畫法，*Mount.ts 是接線
 └── pages/math/probstat/
@@ -114,14 +116,6 @@ Entries auto-render in the "📚 補充閱讀" box rendered by `MathPageNav`.
 ### Edit teaching content on a page
 Inside the page's `.astro`, in the `<section class="mt-12 max-w-3xl mx-auto prose-content">`
 block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
-
-### Add a new distribution to the `distributions` page
-1. Add PDF/PMF/CDF/sampler to `mathHelpers.ts`.
-2. Add `DistributionKind` literal in `DistributionScene.ts`.
-3. Add a `case` to `pdfOrPMF`, `cdf`, `xRange`, `stats`.
-4. Add to the `DISCRETE` set if applicable.
-5. Add a button + a `[data-params]` block in `distributions.astro`.
-6. Wire its sliders in the page's `<script>`.
 
 ### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
 1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
@@ -155,13 +149,6 @@ this.canvas.addEventListener('pointerdown', handler);
 // outside the canvas still routes events here.
 ```
 
-### Animation (lln-clt)
-Uses a `requestAnimationFrame` loop that calls a per-frame step
-function then `scheduleRender()`. Loops are guarded by an `isRunning` flag
-so calling `toggleRun()` / `stop()` cleanly cancels.
-
-Speed-per-frame varies by page:
-- `LLNCLTScene` — LLN scales steps with `n` (4 + n/200), CLT is 6 trials/frame
 
 ### Math
 - All entropy / KL / cross-entropy values are in **bits** (log base 2).

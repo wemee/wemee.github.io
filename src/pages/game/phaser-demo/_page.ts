@@ -51,7 +51,20 @@ export function openShop() {
   /** 上一句話之後又打中幾箱 */
   let since = 0;
   const toBill = $<HTMLButtonElement>('.to-bill');
-  const tell = (name: string, line: string, id?: SwitchId) => {
+  type Line = [name: string, line: string, id?: SwitchId];
+  /** 正在講的那個開關。教人怎麼打的是插話，講完要還給它 */
+  let subject: Line = ['', ''];
+  let handBack = 0;
+  const tell = (...line: Line) => {
+    subject = line;
+    write(...line);
+  };
+  const interject = (name: string, line: string, seconds: number) => {
+    write(name, line);
+    handBack = window.setTimeout(() => write(...subject), seconds * 1000);
+  };
+  const write = (...[name, line, id]: Line) => {
+    clearTimeout(handBack);
     trial = null;
     topic = name;
     since = 0;
@@ -370,7 +383,7 @@ export function openShop() {
       return;
     }
     if (hint === 'good') {
-      if (helped) tell('對', `就是這樣。再打中幾個，${board.count ? '下一個' : '會掉下來一個'}有顏色的${board.count ? '就來了' : ''}。`);
+      if (helped) interject('對', `就是這樣。再打中幾個，${board.count ? '下一個' : '會掉下來一個'}有顏色的${board.count ? '就來了' : ''}。`, 4);
       helped = false;
       return;
     }
@@ -384,7 +397,8 @@ export function openShop() {
       late: ['太晚了', `早一點點，碰到${spot}就可以按了。`],
       watch: ['看準', `先不要按。盯著${spot}，箱子整個掉進去的那一刻，一下就好。`],
     };
-    tell(...words[hint]);
+    // 還是抓不到的話教練會再講一次，那一句就一直留著
+    interject(...words[hint], 8);
   };
 
   /* ---------------- 還沒有人碰的時候，它自己演一遍 ---------------- */

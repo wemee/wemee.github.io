@@ -194,7 +194,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 ## 待辦與已知取捨
 
 - **`/math/nbody` 與 `/math/traffic` 已於 2026-08-24 搬進 `/physics/`**（頁面與 lib 都搬了：
-  `src/lib/physics/nbody/`、`src/lib/physics/TrafficSimulator.ts`）。舊網址在
+  `src/lib/physics/nbody/`、`src/lib/physics/traffic/`）。舊網址在
   `astro.config.mjs` 的 `MOVED_TO_PHYSICS` 留了轉址，**那兩條要長期保留** —— 舊網址已被索引，
   也散在部落格文章與站外連結裡。Astro 產生的轉址頁同時帶了 `noindex` 與 `canonical`，
   對純靜態主機來說已經是最好的做法；sitemap 用同一份 map 過濾掉它們。

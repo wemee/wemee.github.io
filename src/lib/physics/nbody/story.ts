@@ -89,7 +89,9 @@ export function story(m: Moment): Say | null {
 
   if (m.dull !== undefined) {
     if (m.dull < 0.8) return null;
-    return say('early', `甩${m.gone ? '掉' : '遠'}一顆，就不亂了。`, m.count > 2 ? '剩兩顆互繞，怎麼繞都穩。' : '剩一顆，沒人陪它亂。');
+    // 只是甩遠的還會回來，剩下兩顆也還被它拉著，過一會兒真的可能又裂開：不能說從此就穩了
+    if (!m.gone) return say('early', '甩遠一顆，暫時不亂了。', `${m.count > 2 ? '剩兩顆互繞，' : ''}它要很久才會回來。`);
+    return say('early', '甩掉一顆，就不亂了。', m.count > 2 ? '剩兩顆互繞，怎麼繞都穩。' : '剩一顆，沒人陪它亂。');
   }
   if (m.ended) {
     const { age, last } = m.ended;
