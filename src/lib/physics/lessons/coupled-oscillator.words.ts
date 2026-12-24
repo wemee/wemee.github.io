@@ -29,7 +29,7 @@ export function lostWords(moved: number, early: boolean, from: Pair): string {
 export function noLineWords(why: NoLine, act: Act): string {
   if (why === 'both') return '這一題只拉一顆，才看得出是誰偷誰。兩顆都拉的，下一題再玩。';
   if (why === 'near') return '拉得太近，沒什麼力氣可以偷。拉遠一點再放。';
-  return act === 'turn' ? '彈簧沒綁，兩條線本來就不胖不瘦，轉幾度都一樣。'
+  return act === 'turn' ? '彈簧沒綁，兩條線本來就不胖不瘦。'
     : act === 'find' ? '彈簧沒綁，誰也碰不到誰，怎麼拉都偷不到，不算數。'
       : '彈簧沒綁，誰也碰不到誰，等再久都不會換手。';
 }
