@@ -1,10 +1,11 @@
 /** 第二幕的畫面：兩枝箭頭不動，底下的圖換三張。只畫，不改狀態。 */
-import { PAPER, brush, shade, write, type Pt } from '../paper/pen';
+import { HAND, PAPER, YELLOW, brush, shade, write, type Pt } from '../paper/pen';
 import { num, type Plot, type View } from '../paper/plot';
 import { C, Crayon, TAU, flow, oval } from './crayon';
 import { ARM, FIXED, cosOf, share, shareName, tell, type Costume } from './same';
 import { FOODS, degrees, ranking } from './taste';
-import { drawDish, isSmall } from './tasteDraw';
+import { isSmall } from './layout';
+import { drawDish } from './tasteDraw';
 
 export interface SameState {
   tip: Pt;
@@ -14,8 +15,12 @@ export interface SameState {
   shown: number;
 }
 
+/** 上面留一條給話和讀數，手臂怎麼轉都不會伸進去 */
+export const samePad = (size: { w: number; h: number }) =>
+  isSmall(size) ? (size.w < 600 ? { top: 92, bottom: 58, left: 6, right: 6 } : { top: 24, bottom: 8 }) : { top: 98, bottom: 24 };
+
 export const sameView = (size: { w: number; h: number }): View =>
-  isSmall(size) ? { x: [-3.95, 5.3], y: [-3.2, 4.3] } : { x: [-4.4, 5.2], y: [-2.75, 4.95] };
+  isSmall(size) ? { x: [-4.42, 5.3], y: [-3.2, 4.65] } : { x: [-4.4, 5.2], y: [-2.75, 4.95] };
 
 const B: Pt = [FIXED[0] / ARM, FIXED[1] / ARM];
 /** 不動那枝的左手邊 */
@@ -250,7 +255,7 @@ export function drawSame(p: Plot, s: SameState): void {
   const c = cosOf(s.tip);
   const foot: Pt = [FIXED[0] * c, FIXED[1] * c];
   brush(g, [p.px(O), p.px(foot)], 'red', { width: small ? 11 : 17, alpha: 0.42, wobble: 0.4, taper: 0, seed: 40 });
-  p.line(O, foot, { part: 'p', pen: 'red', width: p.lit === 'p' ? 3 : 0.01, seed: 41 });
+  p.line(O, foot, { part: 'w', pen: 'red', width: p.lit === 'w' ? 3 : 0.01, seed: 41 });
   p.line(s.tip, foot, { pen: 'red', dash: [8, 6], width: 2.2, seed: 42 });
   if (Math.abs(c) < 0.985 && Math.abs(c) > 0.09) p.angle(foot, s.tip, O, { pen: 'red', r: small ? 11 : 15, width: 1.9, seed: 43 });
 
@@ -277,13 +282,26 @@ export function drawSame(p: Plot, s: SameState): void {
     write(g, `${Math.round(deg)}°`, x + Math.cos(mid) * dx, y - Math.sin(mid) * dy, { size: small ? 18 : 24, pen: 'pencil', align: 'center' });
   }
 
-  // 一句話
+  // 一句話。桌機寫成一排，手臂轉上來才不會蓋到
   const { big, line } = tell(s.costume, s.tip);
-  const x = small ? 14 : 30;
+  const read = `影子 ÷ 箭頭 = ${num(c)}`;
+  const mark = (part: string, x: number, y: number, wide: number, high: number) => {
+    p.hits.push({ part, points: [[x, y], [x + wide, y]], area: false });
+    if (p.lit !== part) return;
+    g.fillStyle = YELLOW;
+    g.fillRect(x - 4, y - high / 2, wide + 8, high);
+  };
+  const [x, top, size, small1, small2] = small ? [14, 28, 30, 17, 16] : [30, 52, 50, 22, 20];
+  g.font = `${size}px ${HAND}`;
+  const wide = g.measureText(big).width;
+  const [tx, lineY, readY] = small ? [x, 58, 82] : [x + wide + 24, 38, 68];
   g.save();
   g.globalAlpha = s.before === s.costume ? 1 : s.shown;
-  write(g, big, x, small ? 28 : 50, { size: small ? 30 : 50, pen: 'red' });
-  write(g, line, x, small ? 58 : 96, { size: small ? 17 : 22 });
+  mark('w', x, top, wide, size * 1.15);
+  write(g, big, x, top, { size, pen: 'red' });
+  write(g, line, tx, lineY, { size: small1 });
   g.restore();
-  write(g, `影子 ÷ 箭頭 = ${num(c)}`, x, small ? 82 : 134, { size: small ? 16 : 20, pen: 'pencil' });
+  g.font = `${small2}px ${HAND}`;
+  mark('t', tx, readY, g.measureText(read).width, small2 * 1.3);
+  write(g, read, tx, readY, { size: small2, pen: 'pencil' });
 }

@@ -1,8 +1,7 @@
 /** 第二幕的接線：轉一枝箭頭、換三張圖 */
 import { createPaper, reveal, sfx, type Paper } from '../paper';
 import { COSTUMES, FIXED, arm, cosOf, tell, type Costume } from './same';
-import { drawSame, sameView, type SameState } from './sameDraw';
-import { isSmall } from './tasteDraw';
+import { drawSame, samePad, sameView, type SameState } from './sameDraw';
 
 const START = 0.72;
 
@@ -12,7 +11,7 @@ export function mountSame(stage: HTMLElement) {
   const at = (turn: number) => arm([Math.cos(base + turn), Math.sin(base + turn)]);
   const s: SameState = { tip: at(START), costume: 'pull', before: 'pull', shown: 1 };
 
-  const padOf = () => (stage.clientWidth < 600 ? { top: 88, bottom: 58, left: 6, right: 6 } : { top: 24, bottom: isSmall({ w: stage.clientWidth, h: stage.clientHeight }) ? 8 : 24 });
+  const padOf = () => samePad({ w: stage.clientWidth, h: stage.clientHeight });
 
   const paper: Paper = createPaper(stage, {
     grid: 'square',

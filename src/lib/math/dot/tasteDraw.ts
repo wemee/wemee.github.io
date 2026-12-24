@@ -1,74 +1,19 @@
-/** 第一幕的畫面：一桌小吃、一枝箭頭、一把三角板。只畫，不改狀態。 */
+/** 第一幕的畫面：一桌小吃、一枝箭頭、一把三角板。只畫，不改狀態；東西擺哪裡在 layout.ts */
 import { HAND, YELLOW, brush, write, type PenName, type Pt } from '../paper/pen';
-import { num, type Plot, type View } from '../paper/plot';
+import { num, type Plot } from '../paper/plot';
 import { drawFood, drawPlate } from './foodArt';
-import { FOODS, RING, WATER, cosine, dot, long, placed, ranking, shadow, type FoodId } from './taste';
-
-export interface TasteState {
-  /** 我想吃的：箭頭的尖端 */
-  tip: Pt;
-  /** 0 原來的位置，1 全部拉到同一個圓上 */
-  pull: number;
-  /** 三角板推到哪：影子比它長的都碰到了（格子數） */
-  edge: number;
-  /** 正在說的那一盤 */
-  focus: number;
-  /** 每一盤現在多大，跳出來的時候大於 1 */
-  size: readonly number[];
-}
-
-/** 手機直拿，或橫拿時只剩窄窄一條：字少寫一點 */
-export const isSmall = ({ w, h }: { w: number; h: number }) => w < 600 || (w <= 860 && h < 480);
-
-export const tasteView = (size: { w: number; h: number }): View =>
-  isSmall(size) ? { x: [-5.16, 5.16], y: [-4.62, 4.62] } : { x: [-5.7, 5.7], y: [-4.75, 4.62] };
-/** 上下留給名次和算式 */
-export const tastePad = (size: { w: number; h: number }) => (isSmall(size) ? (size.w < 600 ? { top: 50, bottom: 74, left: 0, right: 0 } : { top: 14, bottom: 14, left: 0, right: 0 }) : { top: 20, bottom: 96 });
-
-/** 盤子半徑，格子數。拉到圓上時相鄰兩盤的圓心最近差 1.15 格，不能比這個的一半大 */
-export const plateOf = (p: Plot): number => (isSmall(p) ? 0.53 : 0.55);
-
-const off = ([x, y]: Pt, u: Pt, a: number, n: Pt = [0, 0], b = 0): Pt => [x + u[0] * a + n[0] * b, y + u[1] * a + n[1] * b];
-
-/** 沿著箭頭的方向與它的左手邊，px */
-function axes(tip: Pt): { u: Pt; n: Pt } {
-  const r = long(tip);
-  const u: Pt = [tip[0] / r, -tip[1] / r];
-  return { u, n: [u[1], -u[0]] };
-}
+import { BLOB, axes, axisWords, boardOf, handleAt, isSmall, off, plateOf, platesOf, tagsOf, type Label, type TasteState } from './layout';
+import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow, type FoodId } from './taste';
 
 /* ------------------------------------------------ 三角板 */
 
 const PLASTIC = '#3f86b8';
 const PRINT = '#2b5f88';
 
-const board = (p: Plot) => (isSmall(p) ? { half: 5.2 * p.ux, band: 42, side: 2.1 * p.ux, hole: 16 } : { half: 5 * p.ux, band: 52, side: 2.2 * p.ux, hole: 18 });
-
-/** 三角板的把手在哪（數學座標）。平常放在箭頭旁邊，快要跑出畫面就沿著邊滑回來，永遠抓得到 */
-export function handleAt(p: Plot, s: Pick<TasteState, 'tip' | 'edge'>): Pt {
-  const { u, n } = axes(s.tip);
-  const { band, side, hole } = board(p);
-  const on = off(p.px([0, 0]), u, (s.edge + plateOf(p)) * p.ux + (isSmall(p) ? hole + 4 : band / 2 + 3));
-  let [from, to] = [-side, side];
-  const walls: [number, number, number, number][] = [
-    [on[0], n[0], isSmall(p) ? hole : p.px([-5.7, 0])[0], p.w - hole],
-    [on[1], n[1], hole, p.h - hole],
-  ];
-  for (const [at, step, low, high] of walls) {
-    if (Math.abs(step) < 0.02) continue;
-    const ends = [(low - at) / step, (high - at) / step].sort((a, b) => a - b);
-    from = Math.max(from, ends[0]);
-    to = Math.min(to, ends[1]);
-  }
-  // 箭頭指正上方這種，沿著邊滑也滑不回來：直接往裡面挪，寧可壓到邊
-  const [x, y] = off(on, n, Math.min(from, Math.max(to, -side)));
-  return p.inv([Math.min(Math.max(x, walls[0][2]), walls[0][3]), Math.min(Math.max(y, hole), p.h - hole)]);
-}
-
 function drawBoard(p: Plot, s: TasteState): void {
   const { g } = p;
   const { u, n } = axes(s.tip);
-  const { half, band, hole } = board(p);
+  const { half, band, hole } = boardOf(p);
   const foot = off(p.px([0, 0]), u, (s.edge + plateOf(p)) * p.ux);
   const outer: Pt[] = [off(foot, u, 0, n, half), off(foot, u, half), off(foot, u, 0, n, -half)];
   // 每一邊往內縮 band：等腰直角三角形縮完還是等腰直角
@@ -170,109 +115,171 @@ export function drawDish(p: Plot, id: FoodId, [x, y]: Pt, r: number, size = 1): 
 
 /* ------------------------------------------------ 整張圖 */
 
-export function drawTaste(p: Plot, s: TasteState): void {
+const O: Pt = [0, 0];
+
+/** left：紙邊蓋掉左邊多少 px，字不要寫到那裡去 */
+export function drawTaste(p: Plot, s: TasteState, left = 0): void {
   const { g } = p;
   const small = isSmall(p);
   const r = plateOf(p) * p.ux;
   const { u } = axes(s.tip);
-  const O: Pt = [0, 0];
   const o = p.px(O);
-  const unit = long(s.tip);
-  const dir: Pt = [s.tip[0] / unit, s.tip[1] / unit];
-  const spot = FOODS.map((f) => placed(f.at, s.pull));
-  const rank = new Map<number, number>();
-  ranking(s.tip, s.pull).forEach((i, k) => {
-    if (shadow(s.tip, spot[i]) >= s.edge - 1e-6) rank.set(i, k + 1);
-  });
+  const dir: Pt = [s.tip[0] / long(s.tip), s.tip[1] / long(s.tip)];
+  const spot = placed(FOODS[s.focus].at, s.pull);
+  const plates = platesOf(p, s);
+  const tags = tagsOf(p, s, left);
 
-  drawAxes(p, s, spot[s.focus]);
+  drawAxes(p);
   if (s.pull > 0) p.circle(O, RING, { pen: 'pencil', width: 1.6, alpha: 0.7 * s.pull, dash: [7, 6], seed: 77 });
   // 箭頭的方向，往兩邊延長
   p.line([-dir[0] * 7, -dir[1] * 7], [dir[0] * 7, dir[1] * 7], { pen: 'print', dash: [3, 7], width: 1.6, seed: 31 });
 
   /* 正在說的那一盤：影子與垂直線 */
-  const cast = shadow(s.tip, spot[s.focus]);
+  const cast = shadow(s.tip, spot);
   const foot: Pt = [dir[0] * cast, dir[1] * cast];
-  const apart = long([spot[s.focus][0] - foot[0], spot[s.focus][1] - foot[1]]) * p.ux;
+  const apart = long([spot[0] - foot[0], spot[1] - foot[1]]) * p.ux;
+  /** 垂直：影子縮成一個點 */
+  const flat = s.focus !== WATER && Math.abs(cast) < 1e-6;
   if (s.focus !== WATER) {
     brush(g, [o, p.px(foot)], 'red', { width: small ? 10 : 14, alpha: 0.32, wobble: 0.4, taper: 0, seed: 40 });
     p.line(O, foot, { part: 'p', pen: 'red', width: p.lit === 'p' ? 3 : 0.01, seed: 41 });
-    p.line(spot[s.focus], foot, { pen: 'red', dash: [7, 6], width: 2, seed: 42 });
-    if (apart > r + 14 && Math.abs(cast) * p.ux > 16) p.angle(foot, spot[s.focus], O, { pen: 'red', r: small ? 10 : 13, width: 1.8, seed: 43 });
-    // 垂直：影子縮成一個點，直角就在杯子上
-    if (apart > r && Math.abs(cast) < 1e-6) p.angle(O, spot[s.focus], s.tip, { pen: 'red', r: small ? 26 : 38, width: small ? 2.4 : 3, seed: 43 });
+    p.line(spot, foot, { pen: 'red', dash: [7, 6], width: 2, seed: 42 });
+    if (apart > r + 14 && Math.abs(cast) * p.ux > 16) p.angle(foot, spot, O, { pen: 'red', r: small ? 10 : 13, width: 1.8, seed: 43 });
+    if (flat) p.angle(O, spot, s.tip, { pen: 'red', r: small ? 26 : 38, width: small ? 2.4 : 3, seed: 43, part: 'c' });
   }
 
   /* 小吃。正在說的最後畫，才不會被旁邊的蓋住 */
-  const center = (i: number): Pt => {
-    const c = p.px(spot[i]);
-    // 貼著三角板長大：盤緣一直靠在邊上，往裡面長
-    const touching = Math.abs(shadow(s.tip, spot[i]) - s.edge) < 0.02;
-    return touching && s.size[i] > 1 ? off(c, u, -(s.size[i] - 1) * r) : c;
-  };
   const others = FOODS.map((_, i) => i).filter((i) => i !== WATER && i !== s.focus);
   drawDish(p, 'water', o, r, s.size[WATER]);
-  for (const i of others) drawDish(p, FOODS[i].id, center(i), r, s.size[i]);
-  for (const i of others) drawLabel(p, s, i, center(i), rank.get(i), null);
+  for (const i of others) drawDish(p, FOODS[i].id, plates[i].at, r, s.size[i]);
+  for (const i of others) drawTag(p, tags[i]);
 
   drawBoard(p, s);
+  drawAngle(p, s, flat);
 
-  p.arrow(O, s.tip, { width: small ? 4.2 : 5.4, head: small ? 15 : 20, seed: 50, part: 'a' });
   if (s.focus !== WATER) {
-    const c = center(s.focus);
-    const size = s.size[s.focus];
-    drawDish(p, FOODS[s.focus].id, c, r, size);
-    const f = p.px(foot);
-    const ring = r * size + (small ? 1.5 : 2.5);
+    const { at: c, r: size } = plates[s.focus];
+    drawDish(p, FOODS[s.focus].id, c, r, s.size[s.focus]);
+    const ring = size + (small ? 1.5 : 2.5);
     p.ink(Array.from({ length: 41 }, (_, i): Pt => [c[0] + Math.cos(-1.2 + i * 0.163) * ring, c[1] + Math.sin(-1.2 + i * 0.163) * (ring - 0.8)]), { pen: 'red', width: small ? 2.8 : 3.4, seed: 60 });
-    drawLabel(p, s, s.focus, c, rank.get(s.focus), apart > r + 14 && f[1] > c[1] + r * 0.4 ? -Math.sign(f[0] - c[0]) : 0);
   }
+
+  drawParts(p, s);
+
+  // 箭頭和黃點壓在所有盤子上面：能抓的東西永遠整顆看得到
+  const blob = ([x, y]: Pt) => {
+    g.fillStyle = YELLOW;
+    g.beginPath();
+    g.arc(x, y, BLOB, 0, 7);
+    g.fill();
+  };
+  blob(p.px(s.tip));
+  blob(p.px(handleAt(p, s)));
+  p.arrow(O, s.tip, { width: small ? 4.2 : 5.4, head: small ? 15 : 20, seed: 50, part: 'a' });
+  if (flat) p.dot(O, { pen: 'red', r: small ? 5 : 6.5, seed: 45, part: 'p' });
+  if (s.focus !== WATER) drawTag(p, tags[s.focus]);
 }
 
-function drawAxes(p: Plot, s: TasteState, at: Pt): void {
-  const small = isSmall(p);
-  const [X, top, bottom] = small ? [5, 4.75, -4.7] : [5.6, 4.8, -4.75];
-  const O: Pt = [0, 0];
-  const word = { pen: 'pencil' as PenName, size: small ? 17 : 21 };
+function drawAxes(p: Plot): void {
+  const [X, top, bottom] = isSmall(p) ? [5, 4.75, -4.7] : [5.6, 4.8, -4.75];
   p.line([-X, 0], [X, 0], { pen: 'pencil', seed: 901, width: 1.5, alpha: 0.7 });
   p.line([0, bottom], [0, top], { pen: 'pencil', seed: 902, width: 1.5, alpha: 0.7 });
-  p.text('甜', [-X, 0], { ...word, dy: small ? 14 : -15 });
-  p.text('鹹', [X, 0], { ...word, dy: small ? 14 : -15, align: 'right' });
-  p.text('重口味', [0, top], { ...word, dx: -9, dy: 5, align: 'right' });
-  p.text('清爽', [0, bottom], { ...word, dx: 9, dy: -5 });
-  // 公式點到「鹹對鹹」「重對重」：兩枝箭頭各自在那條軸上有多長
+  for (const w of axisWords(p)) put(p, w, 'pencil');
+}
+
+const put = (p: Plot, { text, x, y, size }: Label, pen: PenName) => write(p.g, text, x, y, { pen, size, align: 'center' });
+
+function drawTag(p: Plot, { rank, name }: { rank?: Label; name?: Label }): void {
+  if (name) put(p, name, 'ink');
+  if (rank) put(p, rank, 'red');
+}
+
+/* ------------------------------------------------ 公式點到哪一項，圖上就指給你看 */
+
+function drawParts(p: Plot, s: TasteState): void {
+  const { lit } = p;
+  const small = isSmall(p);
+  const { at } = FOODS[s.focus];
+  const size = small ? 17 : 21;
+  // 公式裡的 b 是它原來站的地方。拉到圓上以後，用虛線圈出那個位置
+  if (s.pull > 0 && s.focus !== WATER && (lit === 'x' || lit === 'y' || lit === 'b')) p.circle(at, plateOf(p), { pen: 'red', width: 1.8, dash: [5, 5], seed: 74 });
+
+  // 鹹對鹹、重對重：兩枝箭頭各自在那條軸上有多長
   for (const [part, i] of [['x', 0], ['y', 1]] as const) {
-    if (p.lit !== part || s.pull > 0) continue;
+    if (lit !== part) continue;
     const on = (v: Pt): Pt => (i ? [0, v[1]] : [v[0], 0]);
     const nudge = 7 / p.ux;
     const shift = ([x, y]: Pt, d: number): Pt => (i ? [x + d, y] : [x, y + d]);
-    p.line(s.tip, on(s.tip), { pen: 'ink', dash: [5, 5], width: 1.8, seed: 70 });
-    p.line(at, on(at), { pen: 'red', dash: [5, 5], width: 1.8, seed: 71 });
-    p.line(shift(O, nudge), shift(on(s.tip), nudge), { pen: 'ink', width: 7, seed: 72 });
-    p.line(shift(O, -nudge), shift(on(at), -nudge), { pen: 'red', width: 7, seed: 73 });
+    for (const [v, pen, side] of [[s.tip, 'ink', 1], [at, 'red', -1]] as const) {
+      p.line(v, on(v), { pen, dash: [5, 5], width: 1.8, seed: 71 + side });
+      p.line(shift(O, side * nudge), shift(on(v), side * nudge), { pen, width: 7, seed: 74 + side });
+      // 數字接在長條的尾巴後面，才不會寫到箭頭上
+      const way = Math.sign(v[i]) || 1;
+      p.text(num(v[i]), on(v), { pen, size, align: i ? (side > 0 ? 'left' : 'right') : way > 0 ? 'left' : 'right', dx: i ? side * 4 : way * 6, dy: i ? -way * size * 0.7 : -side * 11 });
+    }
+  }
+
+  // 它離中間多遠
+  if (lit === 'b') {
+    const far = long(at);
+    if (far) p.arrow(O, at, { part: 'b', pen: 'red', width: 3.4, head: small ? 13 : 17, seed: 76 });
+    else p.dot(O, { part: 'b', pen: 'red', r: 5, seed: 76 });
+    const [x, y] = p.px([at[0] / 2, at[1] / 2]);
+    // 寫在離我的箭頭遠的那一邊
+    const { n } = axes(far ? at : [1, 0]);
+    const away = at[0] * s.tip[1] - at[1] * s.tip[0] > 0 ? -size : size;
+    write(p.g, num(far), x + (far ? n[0] * away : 0), y + (far ? n[1] * away : size * 1.6), { pen: 'red', size, align: 'center' });
   }
 }
 
-/** 名字與名次。原來的位置寫在盤子下面，拉到圓上以後寫在圓的外側。lean 有給就是正在說的那一盤，往旁邊讓開垂直線 */
-function drawLabel(p: Plot, s: TasteState, i: number, [x, y]: Pt, rank: number | undefined, lean: number | null): void {
-  const { g } = p;
+/** 箭頭和那一盤夾幾度。站到圓上以後只剩方向可以比，所以一直畫著 */
+function drawAngle(p: Plot, s: TasteState, flat: boolean): void {
+  const { lit } = p;
   const small = isSmall(p);
-  const r = plateOf(p) * p.ux * s.size[i];
-  const wall = (v: number, w: number) => Math.min(Math.max(v, w + 3), p.w - w - 3);
-  const { name, at } = FOODS[i];
-  const k = s.pull;
-  const [dx, dy] = [at[0] / long(at), -at[1] / long(at)];
-  if (rank) {
-    const [ox, oy] = [-r * 0.98, -r * 0.74];
-    const inside = r + (small ? 9 : 13);
-    write(g, String(rank), wall(x + ox * (1 - k) - dx * inside * k, 6), y + oy * (1 - k) - dy * inside * k, { pen: 'red', size: small ? 21 : 27, align: 'center' });
+  const { at } = FOODS[s.focus];
+  const size = small ? 17 : 21;
+  const round = s.pull >= 1;
+  if (lit !== 'c' && (!round || lit === 'x' || lit === 'y' || lit === 'b')) return;
+  if (s.focus === WATER) {
+    if (lit === 'c') chip(p, '沒有方向', p.px(O)[0], p.px(O)[1] - size * 1.6, size, true);
+    return;
   }
-  // 手機的盤子擠，名字只寫正在說的那一盤，其他的看左上角
-  if (small && lean === null) return;
-  const size = small ? 15 : lean === null ? 16 : 21;
-  const wide = ([...name].length * size) / 2;
-  const aside = (lean ?? 0) * (wide * 0.75);
-  write(g, name, wall(x + aside * (1 - k) + dx * (r + wide + 5) * k, wide), y + (r + size * 0.72) * (1 - k) + dy * (r + size * 0.8) * k, { size, align: 'center' });
+  const deg = degrees(s.tip, at);
+  if (deg < 2 && lit !== 'c') return;
+  const R = small ? 32 : 50;
+  const [x, y] = p.px(O);
+  const from = Math.atan2(-s.tip[1], s.tip[0]);
+  let turn = Math.atan2(-at[1], at[0]) - from;
+  turn = ((turn + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  p.line(O, placed(at, s.pull), { pen: 'red', dash: [3, 6], width: 1.6, seed: 78 });
+  if (lit === 'c') {
+    p.g.save();
+    p.g.globalCompositeOperation = 'multiply';
+    p.g.fillStyle = YELLOW;
+    p.g.beginPath();
+    p.g.moveTo(x, y);
+    p.g.arc(x, y, R * 1.35, from, from + turn, turn < 0);
+    p.g.fill();
+    p.g.restore();
+  }
+  if (!flat) p.angle(O, s.tip, at, { pen: 'red', r: R, width: 2.2, seed: 44, part: lit === 'c' ? undefined : 'c' });
+  if (lit === 'c') p.hits.push({ part: 'c', points: [[x, y], [x + Math.cos(from + turn / 2) * R, y + Math.sin(from + turn / 2) * R]], area: false });
+  // 角度太小寫不進去，就寫到那一盤的另一邊
+  const room = (size * 0.95) / Math.sin(Math.min(Math.abs(turn) / 2, Math.PI / 2));
+  const tight = room > R * 2;
+  const t = tight ? from + turn + Math.sign(turn || 1) * 0.42 : from + turn / 2;
+  const d = tight ? R + size : Math.max(R + size * 0.95, room);
+  chip(p, `${Math.round(deg)}°`, x + Math.cos(t) * d, y + Math.sin(t) * d, size, lit === 'c' && tight);
+}
+
+/** 圖上的小註解，被點到的時候底下墊黃色 */
+function chip(p: Plot, text: string, x: number, y: number, size: number, on: boolean): void {
+  if (on) {
+    const w = [...text].reduce((sum, c) => sum + (c.charCodeAt(0) > 0x2e80 ? size : size * 0.6), 0) + 8;
+    p.g.fillStyle = YELLOW;
+    p.g.fillRect(x - w / 2, y - size * 0.62, w, size * 1.24);
+  }
+  write(p.g, text, x, y, { size, pen: on ? 'ink' : 'red', align: 'center', halo: on ? false : undefined });
 }
 
 /* ------------------------------------------------ 名次與算式 */
@@ -333,9 +340,14 @@ export function drawSum(p: Plot, s: TasteState, left: number): void {
   };
   rows.forEach((row, line) => {
     let x = small ? 14 : left + 30;
-    const y = small ? p.h - 58 + line * 34 : p.h - 52;
+    const y = small ? p.h - 64 + line * 38 : p.h - 52;
+    // 右邊有按鈕的那一行，寫不下就整行縮小一點
+    const [high, low] = small ? [y - 10, y + 12] : [y - 18, y + 38];
+    const end = Math.min(p.w - 6, ...s.buttons.filter((b) => b.y < low && b.y + b.h > high).map((b) => b.x - 8));
+    const need = row.reduce((sum, w) => sum + width(w) + gap, -gap);
+    const k = Math.min((end - x) / need, 1);
     for (const w of row) {
-      const wide = width(w);
+      const wide = width(w) * k;
       if (w.part) {
         const box: Pt[] = [[x, y], [x + wide, y]];
         p.hits.push({ part: w.part, points: box, area: false });
@@ -344,9 +356,9 @@ export function drawSum(p: Plot, s: TasteState, left: number): void {
           g.fillRect(x - 3, y - base * 0.6, wide + 6, base * 1.2);
         }
       }
-      write(g, w.text, x, y, { size: base * (w.size ?? 1), pen: w.pen ?? (w.part ? 'ink' : 'pencil') });
+      write(g, w.text, x, y, { size: base * k * (w.size ?? 1), pen: w.pen ?? (w.part ? 'ink' : 'pencil') });
       if (w.cap && !small) write(g, w.cap, x + wide / 2, y + 30, { size: 16, pen: 'pencil', align: 'center' });
-      x += wide + gap;
+      x += wide + gap * k;
     }
   });
 }

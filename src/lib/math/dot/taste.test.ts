@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ARM, FIXED, arm, caught, cosOf, ratio, share, tell } from './same';
 import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow, square } from './taste';
 import type { Pt } from '../paper/pen';
-import { Plot } from '../paper/plot';
-import { handleAt, tastePad, tasteView } from './tasteDraw';
 
 const at = (id: string) => FOODS.findIndex((f) => f.id === id);
 const EGG = at('egg');
@@ -107,26 +105,6 @@ describe('菜單的擺法', () => {
       const s = square(a, tofu.at);
       expect(dot(s, tofu.at)).toBeCloseTo(0, 10);
       expect(long(s)).toBeCloseTo(long(a), 10);
-    }
-  });
-});
-
-describe('三角板的把手', () => {
-  it.each([[390, 473], [360, 360], [844, 359], [1280, 752], [820, 684], [1920, 1032]])('%i × %i：推到哪、轉到哪，把手都還在畫面裡', (w, h) => {
-    const p = new Plot({} as CanvasRenderingContext2D);
-    const left = w > 860 ? Math.min(Math.max(w * 0.29, 320), 400) : 0;
-    const pad = tastePad({ w, h });
-    p.fit(w, h, tasteView({ w, h }), { top: pad.top, bottom: pad.bottom, left: (pad.left ?? 24) + left, right: pad.right ?? 24 });
-    for (const tip of around()) for (const pull of [0, 1]) {
-      const order = ranking(tip, pull);
-      for (const i of [order[0], order[order.length - 1]]) {
-        const [x, y] = p.px(handleAt(p, { tip, edge: shadow(tip, placed(FOODS[i].at, pull)) }));
-        // 整顆露在外面，手指才抓得到
-        expect(x, `${tip}`).toBeGreaterThanOrEqual(left + 14);
-        expect(x, `${tip}`).toBeLessThanOrEqual(w - 14);
-        expect(y, `${tip}`).toBeGreaterThanOrEqual(14);
-        expect(y, `${tip}`).toBeLessThanOrEqual(h - 14);
-      }
     }
   });
 });

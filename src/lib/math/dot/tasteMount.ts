@@ -1,14 +1,13 @@
 /** 第一幕的接線：拖箭頭、推三角板、拉到一樣遠、三題挑戰。規則在 taste.ts，畫面在 tasteDraw.ts */
 import { createSpring, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Grip, type Paper, type Pt } from '../paper';
+import { POP, SHORT, handleAt, longest, plateOf, slotOf, tastePad, tasteView, type Box, type TasteState } from './layout';
 import { FOODS, WATER, degrees, long, placed, ranking, shadow, square } from './taste';
-import { drawSum, drawTaste, drawTitle, handleAt, plateOf, tastePad, tasteView, type TasteState } from './tasteDraw';
+import { drawSum, drawTaste, drawTitle } from './tasteDraw';
 
 const at = (id: string) => FOODS.findIndex((f) => f.id === id);
 const TOFU = at('tofu');
 const EGG = at('egg');
-const SHORT = 1.2;
-const LONG = 3.3;
 /** 名次越後面音越低，推進去像音樂盒 */
 const NOTES = ['E6', 'D6', 'B5', 'A5', 'G5', 'E5', 'D5', 'B4', 'A4', 'G4', 'E4', 'D4', 'B3', 'A3', 'G3', 'E3'];
 
@@ -22,7 +21,7 @@ export function mountTaste(stage: HTMLElement) {
   const test = quiz();
   const button = stage.querySelector<HTMLButtonElement>('[data-do="ring"]')!;
   const springs = FOODS.map(() => createSpring({ value: 1, hz: 4.2, damping: 0.42 }));
-  const s: TasteState = { tip: [2.3, 1.6], pull: 0, edge: 0, focus: TOFU, size: springs.map((x) => x.value) };
+  const s: TasteState = { tip: [2.3, 1.6], pull: 0, edge: 0, focus: TOFU, size: springs.map((x) => x.value), buttons: [], grab: null };
   /** 三角板頂著第幾名 */
   let depth = 1;
   /** 正被手推著：邊在哪由手決定，不吸到盤子上 */
@@ -31,6 +30,8 @@ export function mountTaste(stage: HTMLElement) {
   let picked: number | null = null;
   /** 那一盤的題目做完了，下次抓箭頭就放掉它 */
   let done = false;
+  /** 箭頭剛好和臭豆腐垂直 */
+  let flat = false;
   let tossing: (() => void) | null = null;
   let first = -1;
   /** 三角板離該在的地方還差多少，抓箭頭時從深處退回來用 */
@@ -45,8 +46,8 @@ export function mountTaste(stage: HTMLElement) {
     pad: tastePad(room()),
     label: '一張口味地圖：橫的是甜到鹹，直的是清爽到重口味，十五盤小吃散在上面，正中間是一杯白開水。一枝箭頭從白開水出發，一把三角板垂直頂著它',
     draw(p) {
-      drawTaste(p, s);
       const left = leftOf();
+      drawTaste(p, s, left);
       drawTitle(p, s, left);
       drawSum(p, s, left);
     },
@@ -58,6 +59,16 @@ export function mountTaste(stage: HTMLElement) {
     return margin && margin.width < own.width * 0.6 ? margin.right - own.left : 0;
   };
 
+  /** 疊在圖上的按鈕在哪。還沒出現的也算，免得它一出現大家才跳開 */
+  const survey = () => {
+    const own = stage.getBoundingClientRect();
+    s.buttons = [...stage.querySelectorAll('button:not(.paper-grip)')].map((el): Box => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return { x: left - own.left, y: top - own.top, w: width, h: height };
+    });
+  };
+  survey();
+
   /* ---------------------------------------------- 彈一下 */
 
   const wake = () => {
@@ -65,7 +76,7 @@ export function mountTaste(stage: HTMLElement) {
     tossing = paper.play((dt) => {
       let busy = false;
       springs.forEach((spring, i) => {
-        spring.target = i === s.focus && i !== WATER ? 1.25 : 1;
+        spring.target = i === s.focus && i !== WATER ? POP : 1;
         spring.update(dt);
         if (Math.abs(spring.value - spring.target) > 0.002 || Math.abs(spring.velocity) > 0.02) busy = true;
         else spring.value = spring.target;
@@ -83,17 +94,22 @@ export function mountTaste(stage: HTMLElement) {
 
   /* ---------------------------------------------- 三角板跟上來 */
 
+  const square90 = () => paper.touched && Math.abs(degrees(s.tip, FOODS[TOFU].at) - 90) < 0.01;
+
   /** 箭頭或盤子動了：三角板沿著箭頭滑，頂住第 depth 名 */
   function settle(): void {
     const order = ranking(s.tip, s.pull);
     depth = Math.min(Math.max(depth, 1), order.length);
     const now = order[depth - 1];
     if (!pushing) s.edge = reach(now) + behind;
-    s.focus = picked ?? now;
-    if (now !== first) {
+    // 剛好垂直就改說臭豆腐：影子縮成一點、0 分，這時候才看得到
+    const was = flat;
+    flat = depth === 1 && !pushing && square90();
+    s.focus = picked ?? (flat ? TOFU : now);
+    if (now !== first || flat !== was) {
       first = now;
       if (paper.touched) sfx.snap();
-      hop(now);
+      hop(flat ? s.focus : now);
     }
     handle.put(handleAt(paper, s));
     paper.redraw();
@@ -125,6 +141,7 @@ export function mountTaste(stage: HTMLElement) {
   /** 放手：退回去，剛好頂著最後碰到的那一盤 */
   function release(): void {
     pushing = false;
+    s.grab = null;
     const from = s.edge;
     const to = reach(ranking(s.tip, s.pull)[depth - 1]);
     if (Math.abs(from - to) > 0.02) sfx.snap();
@@ -150,8 +167,15 @@ export function mountTaste(stage: HTMLElement) {
 
   /* ---------------------------------------------- 箭頭 */
 
-  let size = long(s.tip);
+  /** 手拉出來的長度。站到圓上時箭頭先縮進圓裡，放回原位再長回來 */
+  let wish = long(s.tip);
+  let size = wish;
   let held = false;
+  const stretch = () => {
+    const k = wish / long(s.tip);
+    tip.put([s.tip[0] * k, s.tip[1] * k]);
+    s.tip = tip.at;
+  };
   const tip = paper.grip({
     at: s.tip,
     label: '箭頭的尖端：我現在想吃的',
@@ -159,14 +183,14 @@ export function mountTaste(stage: HTMLElement) {
     step: 0.1,
     lock: ([x, y]) => {
       const r = Math.hypot(x, y) || 1;
-      const k = Math.min(Math.max(r, SHORT), LONG) / r;
+      const k = Math.min(Math.max(r, SHORT), longest(paper, s.pull)) / r;
       const p: Pt = [x * k, y * k];
       if (!paper.touched) return p;
       // 快要和臭豆腐垂直的時候，三角板會卡一下。方向鍵一步很小，卡太緊會走不出來
       const tofu = FOODS[TOFU].at;
       return Math.abs(degrees(p, tofu) - 90) < (held ? 2.2 : 0.8) ? square(p, tofu) : p;
     },
-    say: () => `第一名${FOODS[ranking(s.tip, s.pull)[0]].name}`,
+    say: () => `第一名${FOODS[ranking(s.tip, s.pull)[0]].name}${flat ? '，和臭豆腐垂直，臭豆腐 0 分' : ''}`,
     start: () => {
       held = true;
       size = long(s.tip);
@@ -181,10 +205,11 @@ export function mountTaste(stage: HTMLElement) {
       if (!held) retreat();
       if (Math.abs(degrees(p, FOODS[TOFU].at) - 90) > 0.01) tip.put([round(p[0]), round(p[1])]);
       s.tip = tip.at;
+      wish = long(s.tip);
       settle();
       reveal('first');
       button.hidden = false;
-      const now = long(s.tip);
+      const now = wish;
       if (Math.max(now / size, size / now) > 1.35) reveal('long');
       held = false;
       judge();
@@ -193,8 +218,16 @@ export function mountTaste(stage: HTMLElement) {
 
   /* ---------------------------------------------- 三角板 */
 
+  /** 抓起來的那一刻，邊和手各在哪 */
+  let from: { edge: number; at: Pt } = { edge: 0, at: [0, 0] };
   /** 手的位置 → 邊推到哪 */
-  const edgeOf = (p: Pt) => s.edge + shadow(s.tip, p) - shadow(s.tip, handleAt(paper, s));
+  const edgeOf = (p: Pt) => from.edge + shadow(s.tip, p) - shadow(s.tip, from.at);
+  const grab = () => {
+    pushing = true;
+    behind = 0;
+    from = { edge: s.edge, at: handle.at };
+    s.grab = slotOf(paper, s, handle.at);
+  };
   let byHand = false;
   const handle: Grip = paper.grip({
     at: handleAt(paper, s),
@@ -203,8 +236,8 @@ export function mountTaste(stage: HTMLElement) {
     step: 0.4,
     say: () => `碰到第 ${depth} 名，${FOODS[s.focus].name}`,
     start: () => {
-      byHand = pushing = true;
-      behind = 0;
+      byHand = true;
+      grab();
       picked = null;
       sfx.tap();
     },
@@ -216,7 +249,8 @@ export function mountTaste(stage: HTMLElement) {
       }
       // 方向鍵：往裡一下就多碰一盤
       const order = ranking(s.tip, s.pull);
-      const next = Math.min(Math.max(depth + (edgeOf(p) < s.edge ? 1 : -1), 1), order.length);
+      const inward = shadow(s.tip, p) < shadow(s.tip, handleAt(paper, s));
+      const next = Math.min(Math.max(depth + (inward ? 1 : -1), 1), order.length);
       push(reach(order[next - 1]));
       handle.at = handleAt(paper, s);
     },
@@ -266,7 +300,7 @@ export function mountTaste(stage: HTMLElement) {
       // 等腰直角三角形：離邊越遠越窄
       if (out < 0 || out + aside > 5) return false;
       paper.touch();
-      pushing = true;
+      grab();
       slid = 0;
     },
     move: ({ dx, dy }) => {
@@ -279,6 +313,7 @@ export function mountTaste(stage: HTMLElement) {
       caughtAt = performance.now();
       if (slid < 6) {
         pushing = false;
+        s.grab = null;
         const i = dish(x, y);
         if (i !== null) return pick(i);
         return settle();
@@ -310,12 +345,14 @@ export function mountTaste(stage: HTMLElement) {
     picked = null;
     depth = 1;
     button.textContent = on ? '放回原位' : '拉到一樣遠';
+    survey();
     paper.touch();
     const from = s.pull;
     sound.sweep(on ? 260 : 620, on ? 620 : 260, 0.45, { gain: 0.08 });
     void paper.tween(780, (k) => {
       if (ring !== on) return;
       s.pull = from + ((on ? 1 : 0) - from) * k;
+      stretch();
       settle();
     }).then(() => {
       if (ring !== on) return;
@@ -332,10 +369,16 @@ export function mountTaste(stage: HTMLElement) {
     const order = ranking(s.tip, s.pull);
     const facing = degrees(s.tip, FOODS[EGG].at);
     if (order[0] === TOFU) test.check(0);
-    if (Math.abs(degrees(s.tip, FOODS[TOFU].at) - 90) < 0.01) {
-      test.check(1);
-      sfx.snap();
+    if (square90()) {
+      // 正在看別盤也換過來：打勾的時候，圖上一定要有那個 0
+      if (s.focus !== TOFU) {
+        picked = TOFU;
+        settle();
+        hop(TOFU);
+      }
+      picked = TOFU;
       done = true;
+      test.check(1);
     }
     if (order[0] === EGG) return test.check(2);
     if (facing < 14 && s.pull < 0.5) {
@@ -347,7 +390,7 @@ export function mountTaste(stage: HTMLElement) {
   // 沒人碰的時候自己轉，三角板就沿著整堆小吃滾
   paper.attract((t) => {
     const a = 0.98 - t * 0.42;
-    s.tip = [Math.cos(a) * 2.7, Math.sin(a) * 2.7];
+    s.tip = [Math.cos(a) * wish, Math.sin(a) * wish];
     tip.put(s.tip);
     s.tip = tip.at;
     settle();
@@ -356,14 +399,19 @@ export function mountTaste(stage: HTMLElement) {
   paper.onTouch(() => {
     tip.put([round(s.tip[0]), round(s.tip[1])]);
     s.tip = tip.at;
+    wish = long(s.tip);
     settle();
   });
 
   addEventListener('resize', () => {
     paper.pad = tastePad(room());
     paper.refit();
+    survey();
+    stretch();
     settle();
   });
+  // 手寫字體後來才載好，按鈕會變寬
+  void document.fonts?.ready.then(survey);
 
   return {
     paper,
@@ -372,6 +420,7 @@ export function mountTaste(stage: HTMLElement) {
       paper.touch();
       tip.put([x, y]);
       s.tip = tip.at;
+      wish = long(s.tip);
       settle();
       judge();
     },

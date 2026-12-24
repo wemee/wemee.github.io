@@ -8,7 +8,7 @@ import Tex from '@/components/math/Tex.astro';
 import { COSTUMES } from '@/lib/math/dot/same';
 ---
 <MathLayout
-  title="向量內積：先碰到誰，誰就最像"
+  title="向量內積：先碰到誰，誰就第一名"
   description="十五盤小吃散在方格紙上，箭頭指向你想吃的，一把三角板推過去，先碰到誰誰第一名。一次看懂內積、投影、餘弦相似度，和它為什麼可以拿來推薦東西。"
   ask="吃什麼？指個方向，三角板幫你選。"
 >
@@ -21,7 +21,7 @@ import { COSTUMES } from '@/lib/math/dot/same';
     <p>碰到的順序就是名次，一盤都不用算。</p>
     <p>白開水永遠 0 分。推過它，後面全是負的：不是難吃，是跟你今天想吃的反方向。</p>
   </Note>
-  <Note id="long" hint="把箭頭拉長，或縮短">你越餓，大家的分數一起變大，名次一個都沒換。</Note>
+  <Note id="long" hint="把箭頭拉長，或縮短">你越餓，正的更正，負的更負，名次一個都沒換。</Note>
 
   <Note id="ring" hint="按「拉到一樣遠」">
     <p>大家站到同一個圓上，遠近不算了，只比方向。這時候的分數叫餘弦相似度：正對著是 1，垂直是 0，背對是 −1。</p>
@@ -37,7 +37,7 @@ import { COSTUMES } from '@/lib/math/dot/same';
   <Formula
     size="m"
     tex={String.raw`\p{c}{\cos\theta}=\frac{\p{s}{\vec a\cdot\vec b}}{\p{a}{|\vec a|}\,\p{b}{|\vec b|}}`}
-    parts={{ c: '餘弦相似度：只剩方向', s: '原來的分數', a: '除掉你有多餓', b: '再除掉它離中間有多遠' }}
+    parts={{ c: '餘弦相似度：箭頭和它夾幾度，只看方向', s: '原來的分數', a: '除掉你有多餓', b: '再除掉它離中間有多遠' }}
     say="cos theta 等於 a 內積 b，除以 a 的長度乘 b 的長度"
     idle="長度除乾淨，剩下的就是方向"
   />
@@ -72,7 +72,10 @@ import { COSTUMES } from '@/lib/math/dot/same';
 </MathLayout>
 
 <style is:global>
-  #stage .stage-tools .math-btn[hidden] { display: none; }
+  /* 還沒出現也先佔好位置，三角板的把手才知道要讓開 */
+  #stage .stage-tools .math-btn[hidden] { display: block; visibility: hidden; }
+  /* 得分欄的章比框大，置中才不會只往右邊凸，把手機的頁面撐寬 */
+  .head .score { place-content: center; }
   /* 整張紙都是小吃，沒有空位蓋章：蓋一下就收走，得分欄那顆會留著 */
   #stage .stage-stamp { right: auto; left: calc(var(--margin-w) + 4%); bottom: 17%; animation: stamp-down 0.42s cubic-bezier(0.3, 0, 0.7, 1) both, stamp-off 0.6s 2.6s forwards; }
   @keyframes stamp-off { to { opacity: 0; } }
@@ -85,6 +88,8 @@ import { COSTUMES } from '@/lib/math/dot/same';
     #stage, #same { --stage-h: 58svh; }
     #stage .stage-stamp { left: 5%; bottom: 20%; }
   }
+  /* 又窄又矮的手機：紙再高一點，十五盤才站得開 */
+  @media (max-width: 480px) { #stage, #same { --stage-h: max(58svh, 112vw); } }
   /* 手機橫拿：整個螢幕都給圖 */
   @media (max-width: 860px) and (max-height: 480px) { #stage, #same { --stage-h: 92svh; } }
   @media (prefers-reduced-motion: reduce) { #stage .stage-stamp { animation: stamp-off 0s 3s forwards; } }
