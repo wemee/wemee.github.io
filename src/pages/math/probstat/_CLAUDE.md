@@ -141,13 +141,11 @@ The MLE scene also uses `cursor: grab/grabbing` for affordance.
 Both scenes share the same canvas dimensions (set via CSS `height`), and
 both extend `Canvas2DBase` (DPR + ResizeObserver each).
 
-### Animation (lln-clt, markov)
-Both use a `requestAnimationFrame` loop that calls a per-frame step
-function then `scheduleRender()`. Loops are guarded by an `isRunning` flag
+### Animation (markov)
+Uses a `requestAnimationFrame` loop that calls a per-frame step
+function then `scheduleRender()`. The loop is guarded by an `isRunning` flag
 so calling `toggleRun()` / `stop()` cleanly cancels.
 
-Speed-per-frame varies by page:
-- `LLNCLTScene` — LLN scales steps with `n` (4 + n/200), CLT is 6 trials/frame
 - `MarkovScene` — exposes a slider (1–50 steps/frame); default 4
 
 ### Math
