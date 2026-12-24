@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import {
-  bellRound, FigureEight, HANDOVER, Ising, landPhoton, pushLeft, RingRoad, SLIT, slitIntensity, spreadK, tunnelChance,
+  bellRound, FigureEight, HANDOVER, Ising, landPhoton, pushLeft, RingRoad, shareRight, SLIT, slitIntensity, spreadK, tunnelChance,
 } from './models';
 
 describe('首頁預覽跑的是真的物理', () => {
@@ -20,6 +20,8 @@ describe('首頁預覽跑的是真的物理', () => {
     expect(left).toBeLessThan(0.16);
     expect(right).toBeGreaterThan(0.99);
     expect(swing(HANDOVER * 2)[0]).toBeGreaterThan(0.99);
+    // 錶針跟著擺走
+    expect([0, 0.5, 1, 2].map((n) => shareRight(HANDOVER * n))).toEqual([0, 0.5, 1, 0].map((v) => expect.closeTo(v, 9)));
   });
 
   it('易辛：低溫從全對齊開始，磁化貼著 Onsager 精確解；高溫散掉', () => {
@@ -62,10 +64,11 @@ describe('首頁預覽跑的是真的物理', () => {
     }
   });
 
-  it('雙狹縫：落點照強度分布，暗紋真的暗，條紋間距是 λL/d', () => {
+  it('雙狹縫：和課裡一樣是 500 nm 的綠光；落點照強度分布，暗紋真的暗，條紋間距是 λL/d', () => {
     const rng = createRng(11);
     const gap = (SLIT.wavelength * SLIT.distance) / SLIT.separation;
-    expect(gap * 1000).toBeCloseTo(3.93, 2);
+    expect(SLIT.wavelength).toBeCloseTo(500e-9, 12);
+    expect(gap * 1000).toBeCloseTo(4, 9);
     let bright = 0;
     let dark = 0;
     for (let i = 0; i < 40000; i++) {

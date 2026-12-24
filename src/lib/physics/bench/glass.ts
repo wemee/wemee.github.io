@@ -70,6 +70,24 @@ export function keepInside(glass: Glass, box: Box): Box {
   return at(inside);
 }
 
+/** 一條線占掉的地方：沿著線每 step px 記一小塊，跟字放在一起避讓。xs、ys 是螢幕上的位置 */
+export function lineBoxes({ w: W, h: H }: Glass, xs: ArrayLike<number>, ys: ArrayLike<number>, step = 9): Box[] {
+  const out: Box[] = [];
+  /** 再走多遠放下一塊 */
+  let left = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const [dx, dy] = [xs[i] - xs[i - 1], ys[i] - ys[i - 1]];
+    const length = Math.hypot(dx, dy);
+    if (!(length > 0)) continue;
+    for (; left < length; left += step) {
+      const [x, y] = [xs[i - 1] + (dx * left) / length, ys[i - 1] + (dy * left) / length];
+      if (x >= 0 && x <= W && y >= 0 && y <= H) out.push({ x: x - 3, y: y - 6, w: 6, h: 12 });
+    }
+    left -= length;
+  }
+  return out;
+}
+
 /**
  * 旗子：旗面貼著旗桿，沿著桿子往下滑到看得完整的高度；桿子太靠邊時旗面自己往裡讓。
  * avoid 是螢幕上已經有的字，會再往下滑到不蓋住它們的地方。

@@ -100,13 +100,13 @@ export const works: Work[] = [
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
 
   /* ---------------- 學・物理 ---------------- */
-  physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆彈簧球一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
-  physics({ id: 'physics-coupled-oscillator', title: '耦合振子與正常模態', href: '/physics/coupled-oscillator/', series: 'physics', order: 1, topics: ['力學', '線性代數', '波'], blurb: '推一下左邊那顆，看力氣自己跑到右邊去。', since: '2026-08', color: '#2f8f6b' }),
-  physics({ id: 'physics-ising', title: '二維 Ising 與相變', href: '/physics/ising/', series: 'physics', order: 2, topics: ['隨機', '機率', '演算法'], blurb: '慢慢降溫，等一整片雜訊突然站好隊。', since: '2026-08', color: '#3c6e8f' }),
-  physics({ id: 'physics-uncertainty', title: '不確定性原理', href: '/physics/uncertainty/', series: 'physics', order: 3, topics: ['量子', '傅立葉', '波'], blurb: '把波捏窄，看另一邊怎麼樣都會胖起來。', since: '2026-08', color: '#1a9b8c' }),
-  physics({ id: 'physics-double-slit', title: '雙狹縫與單光子', href: '/physics/double-slit/', series: 'physics', order: 4, topics: ['量子', '波', '隨機'], blurb: '一顆一顆打光子，打到條紋自己長出來。', since: '2026-08', color: '#7fae2e' }),
-  physics({ id: 'physics-tunneling', title: '量子穿隧', href: '/physics/tunneling/', series: 'physics', order: 5, topics: ['量子', '波', '傅立葉'], blurb: '拿波去撞一道過不去的牆，量量看漏了多少過去。', since: '2026-08', color: '#2c7d55' }),
-  physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell/', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '自己轉偵測器的角度，把「答案早就決定好了」這個想法打破。', since: '2026-08', color: '#4b6cb7' }),
+  physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
+  physics({ id: 'physics-coupled-oscillator', title: '耦合振子與正常模態', href: '/physics/coupled-oscillator/', series: 'physics', order: 1, topics: ['力學', '線性代數', '波'], blurb: '只拉紅的那顆，看力氣怎麼全部跑到藍的身上。', since: '2026-08', color: '#2f8f6b' }),
+  physics({ id: 'physics-ising', title: '二維 Ising 與相變', href: '/physics/ising/', series: 'physics', order: 2, topics: ['隨機', '機率', '演算法'], blurb: '手指是熱的，按下去燙出一個洞。再慢慢加熱，看整片撐到哪一度才垮。', since: '2026-08', color: '#7a2151' }),
+  physics({ id: 'physics-uncertainty', title: '不確定性原理', href: '/physics/uncertainty/', series: 'physics', order: 3, topics: ['量子', '傅立葉', '波', '聲音'], blurb: '把一個音越剪越短，剪到鋼琴上十個鍵都說是自己。', since: '2026-08', color: '#3f6478' }),
+  physics({ id: 'physics-double-slit', title: '雙狹縫與單光子', href: '/physics/double-slit/', series: 'physics', order: 4, topics: ['量子', '波', '隨機'], blurb: '先拿蠟筆押哪裡會亮，再一顆一顆打，看你押中幾條。', since: '2026-08', color: '#b3261a' }),
+  physics({ id: 'physics-tunneling', title: '量子穿隧', href: '/physics/tunneling/', series: 'physics', order: 5, topics: ['量子', '波', '機率'], blurb: '往鉛牆丟電子。門沒開，它偶爾已經在另一邊了，等下一聲叮。', since: '2026-08', color: '#6c9bb5' }),
+  physics({ id: 'physics-bell', title: '貝爾不等式', href: '/physics/bell/', series: 'physics', order: 6, topics: ['量子', '機率', '統計'], blurb: '幫兩邊寫小抄，怎麼寫都敲不到鈴。換成一對光子再試一次。', since: '2026-08', color: '#4b6cb7' }),
   physics({ id: 'nbody', title: 'N 體運動', href: '/physics/nbody/', topics: ['力學', '混沌', '微積分'], blurb: '三顆星追著跑同一個 8 字。伸手戳一下，看天空裂成兩個。', since: '2026-08', color: '#0b3b2e' }),
   physics({ id: 'traffic', title: '幽靈塞車', href: '/physics/traffic/', topics: ['力學', '波', '時間'], blurb: '點一台車，讓它輕踩煞車。三分鐘後它早就走了，塞車還在。', since: '2026-01', color: '#c8261a' }),
 

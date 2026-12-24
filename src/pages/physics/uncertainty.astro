@@ -149,8 +149,6 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .readout { display: grid; justify-items: center; gap: 5px; }
   .readout p { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 150px; padding: 4px 12px 7px; background: #15140f; color: #ffcf6e; font-size: 34px; font-weight: 700; line-height: 1.15; box-shadow: inset 0 2.5px 0 #000, 0 1.5px 0 rgb(255 255 255 / 0.6); white-space: nowrap; }
   .readout i { font-style: normal; font-size: 0.7em; opacity: 0.85; }
-  /* 等寬字的小數點佔一整格，太空了 */
-  .readout :global(b) { margin: 0 -0.17em 0 -0.05em; font: inherit; }
   .readout small { font: 500 14px/1 var(--shell-sans); opacity: 0.9; }
 
   .splice { grid-area: tape; position: relative; padding: 32px 0 30px; }
@@ -192,7 +190,7 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .cuts { display: grid; gap: 14px; justify-items: start; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .cuts .row { flex-wrap: nowrap; gap: 4px; }
-  .cuts .row :global(.ph-key) { padding-inline: 13px; font-size: 15px; white-space: nowrap; }
+  .cuts .row :global(.ph-key) { padding-inline: 13px; font-size: 15px; }
   .why { display: none; min-height: 3.3em; font-size: 15px; line-height: 1.65; }
   #un[data-cut='slant'] .why.slant, #un[data-cut='square'] .why.square, #un[data-cut='double'] .why.double { display: block; }
 
@@ -214,7 +212,7 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; justify-items: stretch; }
   .window :global(canvas) { scroll-margin: 64px 0 90px; }
   .window { grid-column: 1 / -1; height: 108px; margin-bottom: 6px; background: #04130e; box-shadow: 0 0 0 4px #1f1e18, 0 5.5px 0 rgb(255 255 255 / 0.5); }
-  .pad :global(.ph-key) { min-height: 50px; padding-inline: 8px; white-space: nowrap; }
+  .pad :global(.ph-key) { min-height: 50px; padding-inline: 8px; }
   #un[data-testing] .pad :global(.ph-key:not(:disabled)) { --face: #ffd35a; --side: #a87c14; }
   .again, .unmute { min-height: 44px; border: 0; background: none; font-size: 15px; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
   .again:disabled { opacity: 0.62; text-decoration: none; }
