@@ -182,7 +182,9 @@
 }
 /* 蓋到上面那幾件的時候才有底色和線。沒蓋到就透明，翹起來的紙角才不會被切掉 */
 .todo:not([data-over]) .write { background: none; }
-.todo[data-over] .write { box-shadow: 0 -2px 0 var(--brand-ink); }
+/* 往下多補 3px：高度有小數，黏在底的時候瀏覽器會少畫 1px，下一件的字頭會露出來 */
+.todo[data-over] .write { box-shadow: 0 3px 0 var(--paper); }
+.todo[data-over] .write::before { content: ''; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--brand-ink); }
 /* 正在改一件事：那張紙自己變長，輸入列不要跟來蓋住下一件 */
 .todo.editing .write { position: relative; bottom: auto; }
 .todo textarea {
@@ -316,6 +318,13 @@
   font: 400 22px/1.45 var(--hand);
 }
 .todo .word[hidden] { display: none; }
+/* 桌面捲上去一截的時候：整條貼在螢幕上，寬一點、矮一點，不碰到針尖 */
+@media (min-width: 900px) {
+  .todo .word.docked { position: fixed; inset: 12px var(--right) auto auto; display: flex; align-items: center; gap: 6px; width: calc(260px + clamp(28px, 6vw, 110px) - 40px); min-height: 60px; padding: 6px 10px 6px 16px; font-size: 20px; line-height: 1.36; }
+  .todo .word.docked.low { inset: auto var(--right) 16px auto; }
+  .todo .word.docked span { padding: 4px 0; }
+  .todo .word.docked button { flex: none; margin: 0 0 0 auto; }
+}
 .todo .word:not([hidden]) { animation: todo-word .22s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes todo-word { from { translate: 0 -10px; opacity: 0; } }
 .todo .word span { display: block; min-width: 0; padding-bottom: 8px; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }

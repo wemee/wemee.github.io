@@ -169,18 +169,25 @@ export function openTodo(root: HTMLElement): void {
   /* ── 誰讓誰：輸入列、提示條、針 ───────────────────────────────── */
 
   /**
-   * 輸入列蓋到清單就畫一條線。手機的提示條放在針的左邊那塊桌面；
-   * 清單太長看不到桌面時才貼在螢幕底，輸入列往上讓一格，兩個都按得到。
+   * 輸入列蓋到清單就畫一條線。提示條平常放在桌面上：桌機在針的上面，手機在針的左邊。
+   * 桌面捲到看不全了就改貼在螢幕上，整條都要看得到：
+   * 手機貼螢幕底，輸入列往上讓一格；桌機貼右上，針尖頂到上面來的話改貼右下。
    */
   function settle(): void {
-    let docked = !toast.hidden && narrow.matches;
-    toast.classList.remove('docked');
-    if (docked) {
-      const top = toast.offsetParent!.getBoundingClientRect().top + toast.offsetTop;
+    let docked = false;
+    toast.classList.remove('docked', 'low');
+    if (!toast.hidden) {
+      const desk = toast.offsetParent!.getBoundingClientRect();
+      const top = desk.top + toast.offsetTop;
       docked = top < 0 || top + toast.offsetHeight > innerHeight;
       toast.classList.toggle('docked', docked);
+      if (docked && !narrow.matches) {
+        toast.style.setProperty('--right', `${document.documentElement.clientWidth - desk.right}px`);
+        const art = spike.querySelector('svg')!.getBoundingClientRect();
+        toast.classList.toggle('low', toast.offsetTop + toast.offsetHeight + 8 > art.top + art.height * Number(spike.dataset.tip));
+      }
     }
-    root.style.setProperty('--dock', docked ? `${toast.offsetHeight}px` : '0px');
+    root.style.setProperty('--dock', docked && narrow.matches ? `${toast.offsetHeight}px` : '0px');
     root.toggleAttribute('data-over', list.getBoundingClientRect().bottom > writing.getBoundingClientRect().top + 1);
   }
   const behavior = calm ? 'auto' : 'smooth';
@@ -210,10 +217,17 @@ export function openTodo(root: HTMLElement): void {
     return box;
   };
 
+  /**
+   * 手指很粗，手機會把這一下讓給附近「有人在聽」的東西。字自己不聽的話，
+   * 點在句尾會被旁邊的 × 吸過去，那件就不見了。真正的處理在 list 的 click。
+   */
+  const tappable = (el: HTMLElement) => el.addEventListener('click', () => {});
+
   const bitFor = (key: string, text: string, done: boolean, sub = false): Bit => {
     const line = h('div', sub ? 'line' : 'line title');
     const span = h('span', '', text);
     line.append(span);
+    tappable(line);
     return { key, sub, done, box: boxFor(text), line, text: span, em: 16, lines: [], ink: 1, wipe: 0, run: 0 };
   };
 
@@ -236,7 +250,11 @@ export function openTodo(root: HTMLElement): void {
       });
       row.el.append(subs);
     }
-    if (todo.notes.trim()) row.el.append(h('p', 'notes', todo.notes.trim()));
+    if (todo.notes.trim()) {
+      const notes = h('p', 'notes', todo.notes.trim());
+      tappable(notes);
+      row.el.append(notes);
+    }
     row.el.append(row.over);
   }
 
@@ -511,9 +529,12 @@ export function openTodo(root: HTMLElement): void {
     sure: boolean;
   }
   let swipe: Swipe | null = null;
+  /** 手上這一下是在劃，之後跟來的 click 不算點 */
+  let dragged = false;
 
   list.addEventListener('pointerdown', (e) => {
     if (swipe || e.button !== 0) return;
+    dragged = false;
     // 從方格那邊、從字的右邊空白開始劃都算，不必對準第一個字
     const hit = find(e.target as Element, e.clientY);
     if (!hit || !hit.bit.lines.length) return;
@@ -526,6 +547,8 @@ export function openTodo(root: HTMLElement): void {
     if (!swipe.on) {
       const [dx, dy] = [Math.abs(e.clientX - from[0]), Math.abs(e.clientY - from[1])];
       if (Math.hypot(dx, dy) < 6) return;
+      // 手指歪一點還算不算點，瀏覽器比較清楚：不算的話它就不會送 click
+      dragged = e.pointerType !== 'touch';
       if (dy > dx * 1.6) return void (swipe = null); // 往下拖不是在劃
       swipe.on = true;
       hintOff();
@@ -582,14 +605,11 @@ export function openTodo(root: HTMLElement): void {
     const { row, bit, on, sure, speed } = swipe;
     swipe = null;
     root.classList.remove('inking');
-    if (!on) {
-      // 點方格是劃掉，由 click 處理；點其他地方是要改
-      if (e.type === 'pointerup' && !(e.target as Element).closest('.box')) openRow(row.id, e.target as Element);
-      return;
-    }
+    if (!on) return; // 只是點一下：等 click
     pen.up();
     const live = bit.live!;
     if (sure) {
+      dragged = true;
       // 手機第一次劃的時候聲音還沒解鎖，放手才准出聲，補一下
       if (e.pointerType !== 'mouse') setTimeout(() => pen.swipe(0.08, 0.1 + Math.min(speed / 200, 0.12)), 0);
       return setDone(row, bit, !bit.done, live.tape ? undefined : pack(live.dots, live.line, bit.lines[live.line].w / bit.em));
@@ -610,13 +630,18 @@ export function openTodo(root: HTMLElement): void {
   // iPhone 上劃到一半往下偏，頁面會跟著捲
   list.addEventListener('touchmove', (e) => swipe?.on && e.cancelable && e.preventDefault(), { passive: false });
 
+  /*
+   * 點一下的事全部等 click 才做。手機的 click 是放手之後才補上的，落在哪裡看那時候的版面：
+   * 在 pointerup 就打開的話，頁面一捲，補上的那一下就按到「刪掉這件」。
+   */
   list.addEventListener('click', (e) => {
     const target = e.target as Element;
-    if (target.closest('.cut')) return cutOff(target.closest<HTMLElement>('.row')!.dataset.id!);
-    if (!target.closest('.box')) return;
-    const row = rows.get(target.closest<HTMLElement>('.row')!.dataset.id!);
-    const bit = row?.bits.find((b) => b.box.contains(target));
-    if (!row || !bit) return;
+    const row = rows.get(target.closest<HTMLElement>('.row')?.dataset.id ?? '');
+    if (!row?.bits.length) return; // 正打開著的那件自己管
+    if (target.closest('.cut')) return void cutOff(row.id);
+    if (!target.closest('.box')) return void (dragged || openRow(row.id, target));
+    const bit = row.bits.find((b) => b.box.contains(target));
+    if (!bit) return;
     hintOff();
     setDone(row, bit, !bit.done);
   });
@@ -625,9 +650,10 @@ export function openTodo(root: HTMLElement): void {
     const row = rows.get(id);
     if (!row) return;
     const at = [...list.children].indexOf(row.el);
-    const { title } = board().todos.find((t) => t.id === id)!;
+    const todo = board().todos.find((t) => t.id === id);
+    if (!todo) return; // 連點兩下，已經刪了
     if (openId === id) closeRow(false);
-    wordCut(title, apply(remove(id)));
+    wordCut(todo.title, apply(remove(id)));
     const [bit] = row.bits;
     pen.tape(0.2);
     // 先用立可帶蓋掉再收起來，看得出是哪一件不見了
@@ -647,12 +673,25 @@ export function openTodo(root: HTMLElement): void {
   function closeRow(save = true): void {
     shut?.(save);
   }
+  /** 打開和收起來會推動整張紙。習慣連點兩下的人，第二下會落在換到那裡的東西上，那一下不算 */
+  let shifted = -Infinity;
+  let last = { x: 0, y: 0 };
+  const twice = (e: MouseEvent) => {
+    const again = e.timeStamp - shifted < 600 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30;
+    if (again && !(e.target as Element).closest('.open textarea')) {
+      e.stopPropagation();
+      e.preventDefault(); // mousedown 也擋：游標才不會跑掉
+    } else if (e.type === 'click') last = { x: e.clientX, y: e.clientY };
+  };
+  root.addEventListener('mousedown', twice, true);
+  root.addEventListener('click', twice, true);
 
   function openRow(id: string, from?: Element): void {
     if (openId === id) return;
-    closeRow();
     if (demo) return field.focus(); // 示範的字不用改
     const row = rows.get(id);
+    const was = openId && row ? row.el.getBoundingClientRect().top : null;
+    closeRow();
     const todo = store.load().todos.find((t) => t.id === id);
     if (!row || !todo) return;
     openId = id;
@@ -700,6 +739,10 @@ export function openTodo(root: HTMLElement): void {
     const tools = h('div', 'tools');
     tools.append(gone, ok);
 
+    // 點哪一格，游標就停在哪一格
+    const li = from?.closest('.subs li');
+    const cell = from?.closest('.notes') ? notes : ((li && fields[[...row.el.querySelectorAll('.subs li')].indexOf(li)]?.el) ?? title);
+
     row.bits = [];
     row.sig = '';
     for (const c of [row.under, row.over]) c.width = c.height = 0;
@@ -717,17 +760,32 @@ export function openTodo(root: HTMLElement): void {
       if (fields[i].el.value.trim()) (fields[i + 1]?.el ?? addSub('', false)).focus();
       else closeRow();
     };
-    // 點到外面就是寫好了。等放開才收：按下就收的話版面會跳，那一下會點到別的東西
+    // 點到外面就是寫好了。等 click 才收，早一步收的話版面會跳，那一下會點到別的東西。
+    // 焦點是用鍵盤移出去的才馬上收；手機放手之後才換焦點、才送 click，所以多等一下
     let pressing = false;
+    let letUp = 0;
+    const free = (ms: number) => {
+      clearTimeout(letUp);
+      letUp = window.setTimeout(() => (pressing = false), ms);
+    };
     const events = new AbortController();
     const { signal } = events;
     const outside = (e: Event) => e.target instanceof Node && e.target.isConnected && !row.el.contains(e.target);
-    document.addEventListener('pointerdown', () => (pressing = true), { signal, capture: true });
-    document.addEventListener('pointerup', () => setTimeout(() => (pressing = false)), { signal, capture: true });
-    document.addEventListener('pointercancel', () => (pressing = false), { signal, capture: true });
+    document.addEventListener('pointerdown', () => (clearTimeout(letUp), (pressing = true)), { signal, capture: true });
+    document.addEventListener('pointerup', () => free(500), { signal, capture: true });
+    document.addEventListener('pointercancel', () => free(0), { signal, capture: true });
+    document.addEventListener('click', () => free(0), { signal, capture: true });
     document.addEventListener('focusin', (e) => !pressing && outside(e) && closeRow(), { signal });
     // 打開這一行的那次點擊還沒跑完，下一輪再開始聽
     setTimeout(() => document.addEventListener('click', (e) => outside(e) && closeRow(), { signal }));
+    // 手機的鍵盤升上來會蓋掉半個螢幕：正在寫的那格要留在看得到的地方
+    const view = window.visualViewport;
+    view?.addEventListener('resize', () => {
+      const at = document.activeElement;
+      if (!at || !row.el.contains(at) || view.scale > 1.01) return;
+      const under = at.getBoundingClientRect().bottom + 16 - view.offsetTop - view.height;
+      if (under > 0) scrollBy({ top: under, behavior });
+    }, { signal });
 
     shut = (save) => {
       shut = null;
@@ -748,6 +806,7 @@ export function openTodo(root: HTMLElement): void {
         if (!same) apply(edit(id, next));
       }
       render();
+      shifted = performance.now();
     };
 
     fit();
@@ -755,10 +814,11 @@ export function openTodo(root: HTMLElement): void {
     settle();
     measure();
     for (const r of rows.values()) draw(r);
-    const wanted = from?.closest('.subs li');
-    const el = wanted ? fields[[...row.el.querySelectorAll('.subs li')].indexOf(wanted)]?.el : title;
-    (el ?? title).focus({ preventScroll: true });
-    row.el.scrollIntoView({ block: 'nearest' });
+    cell.focus({ preventScroll: true });
+    // 上面那件剛收起來的話，點的這件要留在手指底下；放不下才往上捲
+    if (was !== null) scrollBy(0, row.el.getBoundingClientRect().top - was);
+    row.el.scrollIntoView({ block: 'nearest', behavior });
+    shifted = performance.now();
   }
   const cutEmpty = (id: string, title: string) => {
     wordCut(title, apply(remove(id)));
