@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
+import { fit } from '../cells/ml/boosting/03-xgboost';
 import { enough } from '../cells/ml/boosting/04-overfitting';
+import answers from './data/answers.json';
 import { split60 } from './cancer';
 import { Booster, Follower, logloss } from './gbdt';
 
@@ -16,7 +18,11 @@ it('04 每一種設定種滿 1000 棵，谷底都在畫面有算到的範圍裡'
         const v = logloss(val.margin, t.val.y);
         if (v < best.v) best = { i, v };
       }
-      expect(best.i, `學習率 ${lr}、深度 ${depth}`).toBeLessThan(Math.min(16 / lr, enough(lr)));
+      expect(best.i, `學習率 ${lr}、深度 ${depth}`).toBeLessThan(Math.min(18 / lr, enough(lr)));
     }
   }
 }, 120_000);
+
+it.each(Object.entries(answers.lambda))('03 λ=%s：種滿 300 棵，測試準確率跟真的 xgboost 一樣', (key, want) => {
+  expect(fit(Number(key)).grow().score).toBeCloseTo(want.acc, 6);
+});

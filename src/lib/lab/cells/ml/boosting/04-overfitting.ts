@@ -11,48 +11,58 @@ import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 export const LIMIT = 1000;
 /**
  * 學得快的谷底很早就到，後面不用真的種完，不然手機上拖一格要等一下。
- * 每一種設定的谷底都在 14 ÷ 學習率之內（valley.sim.test.ts 種滿 1000 棵驗過）。
+ * 每一種設定的谷底都在 18 ÷ 學習率之內（boosting.sim.test.ts 種滿 1000 棵驗過）。
  */
 export const enough = (lr: number) => Math.min(LIMIT, Math.round(30 / lr) + 120);
 
-/** 每一棵之後的訓練與驗證 logloss。test(k) 是停在第 k 棵時的測試準確率 */
-export interface Curves {
-  train: Float64Array;
-  val: Float64Array;
-  /** 整條驗證曲線最低的地方 */
-  bottom: number;
-  test(best: number): number;
-}
 let tables: ReturnType<typeof split60> | undefined;
-const cache = new Map<string, Curves>();
-export function curves(lr: number, depth: number): Curves {
-  const key = `${lr},${depth}`;
-  let c = cache.get(key);
-  if (!c) {
-    const t = (tables ??= split60());
-    const model = new Booster(t.train, { eta: lr, depth, lambda: 1 });
-    const val = new Follower(model, t.val);
-    const size = enough(lr);
-    c = {
-      train: new Float64Array(size),
-      val: new Float64Array(size),
-      bottom: 0,
-      test(best) {
-        const few = new Follower(model, t.test);
-        few.catchUp(best + 1);
-        return accuracy(few.margin, t.test.y);
-      },
-    };
-    for (let i = 0; i < size; i++) {
-      model.step();
-      val.catchUp();
-      c.train[i] = logloss(model.margin, t.train.y);
-      c.val[i] = logloss(val.margin, t.val.y);
-      if (c.val[i] < c.val[c.bottom]) c.bottom = i;
-    }
-    cache.set(key, c);
+/** 一種設定的山谷。樹是走到哪裡才種到哪裡，所以拖起來不會卡 */
+export class Valley {
+  /** 每一棵之後的訓練與驗證 logloss */
+  readonly train: Float64Array;
+  readonly val: Float64Array;
+  /** 種好幾棵了 */
+  grown = 0;
+  /** 目前種過的裡面，驗證最低的那一棵 */
+  bottom = 0;
+  private readonly t = (tables ??= split60());
+  private readonly model: Booster;
+  private readonly check: Follower;
+
+  constructor(lr: number, depth: number) {
+    this.model = new Booster(this.t.train, { eta: lr, depth, lambda: 1 });
+    this.check = new Follower(this.model, this.t.val);
+    this.train = new Float64Array(enough(lr));
+    this.val = new Float64Array(enough(lr));
   }
-  return c;
+  get ready() {
+    return this.grown === this.val.length;
+  }
+  step() {
+    const i = this.grown++;
+    this.model.step();
+    this.check.catchUp();
+    this.train[i] = logloss(this.model.margin, this.t.train.y);
+    this.val[i] = logloss(this.check.margin, this.t.val.y);
+    if (this.val[i] < this.val[this.bottom]) this.bottom = i;
+  }
+  /** 種到第 k 棵都算好 */
+  reach(k = this.val.length - 1) {
+    while (this.grown <= Math.min(k, this.val.length - 1)) this.step();
+    return this;
+  }
+  /** 停在第 best 棵的話，測試準確率多少 */
+  test(best: number) {
+    const few = new Follower(this.reach(best).model, this.t.test);
+    few.catchUp(best + 1);
+    return accuracy(few.margin, this.t.test.y);
+  }
+}
+const cache = new Map<string, Valley>();
+export function valley(lr: number, depth: number): Valley {
+  const key = `${lr},${depth}`;
+  if (!cache.has(key)) cache.set(key, new Valley(lr, depth));
+  return cache.get(key)!;
 }
 
 /** xgboost 的規則：連續 patience 棵都沒有比最低點更低，就停，回到最低點 */
@@ -66,7 +76,9 @@ export function earlyStop(val: ArrayLike<number>, patience: number): { best: num
 }
 
 export interface View {
-  c: Curves;
+  c: Valley;
+  /** 山谷畫在多高：最低點的 logloss，平滑跟著走 */
+  low: number;
   patience: number;
   best: number;
   stop: number;
@@ -80,10 +92,9 @@ export interface View {
   fog: number;
 }
 
-/** 學得慢就要看遠一點 */
-export const spanFor = (lr: number, stop: number) => clamp(Math.max(30 / lr, stop * 1.12), 60, enough(lr) - 1);
+/** 學得慢就要看遠一點，耐心多也要留位子給它白走的那一段 */
+export const spanFor = (lr: number, patience: number) => clamp(Math.max(30 / lr, 14 / lr + patience * 1.2), 60, enough(lr) - 1);
 
-const lowest = (c: Curves) => c.val[c.bottom];
 /** 谷底附近放大來看，上面的懸崖壓縮。回傳 0（底）～1（頂） */
 const ZOOM = 0.036;
 export const lift = (v: number, low: number) => {
@@ -95,12 +106,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const wide = w >= 640;
   const foot = h - 24;
   const X = (i: number) => (i / v.span) * w;
-  const low = lowest(v.c);
-  const Y = (value: number) => foot - lift(value, low) * (foot - 8);
+  const end = v.c.grown - 1;
+  const Y = (value: number) => foot - lift(value, v.low) * (foot - 8);
   /** 地面的高度，兩棵之間用直線連 */
   const ground = (pos: number) => {
-    const i = Math.min(v.c.val.length - 1, Math.floor(pos));
-    const j = Math.min(v.c.val.length - 1, i + 1);
+    const i = Math.min(end, Math.floor(pos));
+    const j = Math.min(end, i + 1);
     return Y(v.c.val[i] + (v.c.val[j] - v.c.val[i]) * (pos - i));
   };
   const far = v.phase === 'out' ? v.pos : v.stop;
@@ -119,7 +130,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
   const ridge = (to: number) => {
     ctx.beginPath();
-    const last = Math.min(v.c.val.length - 1, Math.ceil(to));
+    const last = Math.min(end, Math.ceil(to));
     for (let i = 0; i <= last; i++) ctx.lineTo(X(i), Y(v.c.val[i]));
     return X(last);
   };
@@ -167,7 +178,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
   // 目前最低的地方插著旗子
   let best = 0;
-  const seen = Math.min(v.c.val.length - 1, Math.floor(far));
+  const seen = Math.min(end, Math.floor(far));
   for (let i = 1; i <= seen; i++) if (v.c.val[i] < v.c.val[best]) best = i;
   const flag = (i: number, color: string, text: string, tall: number) => {
     const x = X(i);
@@ -218,7 +229,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   }
 
   // 右上：數字。訓練那個永遠在掉，從來不會告訴你該停
-  const now = clamp(Math.round(v.phase === 'out' ? v.pos : v.best), 0, v.c.val.length - 1);
+  const now = clamp(Math.round(v.phase === 'out' ? v.pos : v.best), 0, end);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = INK.white;
@@ -246,7 +257,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    const last = Math.max(1, Math.min(line.length - 1, Math.floor(far)));
+    const last = Math.max(1, Math.min(end, Math.floor(far)));
     for (let i = 0; i <= last; i += last > 300 ? 3 : 1) ctx.lineTo(cx + (i / v.span) * cw, cy + ch * (1 - line[i] / topValue));
     ctx.stroke();
   }
@@ -290,63 +301,101 @@ export default defineCell({
   leaves: '停在哪，它會自己找了。可是還有一大把旋鈕，每一組都試要試到什麼時候？',
 
   run(out) {
-    const first = curves(out.values.lr, out.values.depth);
-    const start = earlyStop(first.val, out.values.rounds);
-    const view: View = { c: first, patience: out.values.rounds, ...start, span: spanFor(out.values.lr, start.stop), pos: 0, phase: 'out', fog: 1 };
-    if (out.thumb || out.reduced) Object.assign(view, { pos: start.best, phase: 'done', fog: 0 });
+    const still = out.thumb || out.reduced;
+    const { lr, depth, rounds } = out.values;
+    const view: View = { c: valley(lr, depth).reach(8), low: 0, patience: rounds, best: 0, stop: 0, span: spanFor(lr, rounds), pos: 0, phase: 'out', fog: 1 };
     const stage = out.canvas({ height: [280, 370], label: '驗證誤差是一座山谷' }, (ctx, w, h) => draw(ctx, w, h, view));
     let wantSpan = view.span;
     let steps = 0;
+    let told = true;
+
+    /** 走完了才說結論，不然還在霧裡就爆雷 */
+    const conclude = () => {
+      told = true;
+      const { c, best, stop, patience } = view;
+      const { lr } = out.values;
+      stage.label = `學習率 ${lr}、深度 ${out.values.depth}、耐心 ${patience}：停在第 ${best} 棵，真正的谷底在第 ${c.bottom} 棵`;
+      if (best !== c.bottom) out.say(`才 ${patience} 棵沒進步就回頭，停在第 ${best} 棵。真正的谷底還在第 ${c.bottom} 棵。`);
+      else if (patience >= 50) out.say(`谷底早就過了，它又多種了 ${stop - best} 棵才肯回頭。白做工，不過答案沒錯。`);
+      else if (lr < 0.1) out.say(`學習率 ${lr}，谷底遠在第 ${best} 棵。每棵只補一點，就要多種好幾倍。`);
+      else out.say(`忍過好幾個小坡，停在第 ${best} 棵，剛好是谷底。訓練誤差從頭到尾都在掉。`);
+    };
+    /** 直接跳到走完的樣子 */
+    const skip = () => {
+      Object.assign(view, earlyStop(view.c.reach().val, view.patience), { phase: 'done', fog: 0, span: wantSpan });
+      view.pos = view.best;
+      view.low = view.c.val[view.c.bottom];
+    };
 
     out.loop((dt) => {
+      const { c } = view;
+      // 每一格畫面種幾棵，一次不超過 6 毫秒
+      for (const until = performance.now() + 6; !c.ready && performance.now() < until; ) c.step();
       view.span = damp(view.span, wantSpan, 10, dt);
       if (view.phase === 'out') {
         view.fog = damp(view.fog, 1, 12, dt);
-        // 不管山多長，大概都兩秒半走完；谷底附近走慢一點才看得到它猶豫
-        const hurry = view.pos < view.best * 0.5 ? 1.9 : 0.85;
-        view.pos = Math.min(view.stop, view.pos + ((view.stop + 4) / 2.4) * hurry * dt);
+        const i = Math.floor(view.pos);
+        // 陡的地方衝下去，平的地方放慢，才看得到它在猶豫
+        const steep = i < 6 || c.val[i - 5] - c.val[i] > ZOOM * 0.12;
+        view.pos = Math.min(view.pos + (view.span / (steep ? 1.6 : 4.4)) * dt, c.grown - 1);
+        // 一格畫面可能走過好幾棵，規則還是要一棵一棵看
+        let stop = view.pos >= c.val.length - 1;
+        for (let k = i + 1; k <= view.pos; k++) {
+          if (c.val[k] < c.val[view.best]) view.best = k;
+          else if (k - view.best >= view.patience) {
+            view.pos = k;
+            stop = true;
+          }
+        }
+        view.low = damp(view.low, c.val[c.bottom], 8, dt);
         if (Math.floor(view.pos / (view.span / 26)) !== steps) {
           steps = Math.floor(view.pos / (view.span / 26));
           sound.noise({ release: 0.03, gain: 0.035, filter: { type: 'lowpass', freq: 700 }, id: 'step' });
         }
-        if (view.pos >= view.stop) {
+        if (stop) {
+          view.stop = view.pos;
           view.phase = 'back';
           sound.tone({ freq: 1500, to: 1150, type: 'sine', release: 0.22, gain: 0.07, id: 'whistle' });
         }
-      } else {
-        view.fog = damp(view.fog, 0, 4, dt);
-        if (view.phase === 'back') {
-          view.pos = Math.max(view.best, view.pos - Math.max(0.25 * view.span, (view.stop - view.best) / 0.7) * dt);
-          if (view.pos <= view.best) {
-            view.phase = 'done';
-            if (view.best === view.c.bottom) sound.chord(['C5', 'E5', 'G5'], { strum: 0.05, gain: 0.06 });
-          }
-        }
+        return;
       }
-      if (view.phase === 'done' && view.fog < 0.01 && Math.abs(view.span - wantSpan) < 0.2) return false;
+      if (view.phase === 'back') {
+        view.pos = Math.max(view.best, view.pos - Math.max(0.25 * view.span, (view.stop - view.best) / 0.7) * dt);
+        if (view.pos <= view.best) view.phase = 'done';
+      }
+      if (!c.ready) return;
+      view.fog = damp(view.fog, 0, 4, dt);
+      view.low = damp(view.low, c.val[c.bottom], 8, dt);
+      if (view.phase !== 'done') return;
+      if (!told) {
+        conclude();
+        if (view.best === c.bottom) sound.chord(['C5', 'E5', 'G5'], { strum: 0.05, gain: 0.06 });
+      }
+      if (view.fog < 0.01 && Math.abs(view.span - wantSpan) < 0.2 && Math.abs(view.low - c.val[c.bottom]) < 1e-5) return false;
     });
 
-    return ({ lr, depth, rounds }, changed) => {
-      const c = curves(lr, depth);
-      const { best, stop } = earlyStop(c.val, rounds);
-      const same = c === view.c;
-      const from = view.pos;
-      Object.assign(view, { c, patience: rounds, best, stop });
-      wantSpan = spanFor(lr, stop);
-      if (out.reduced || out.thumb) Object.assign(view, { pos: best, phase: 'done', fog: 0, span: wantSpan });
-      else {
-        // 同一座山、耐心變多：從站著的地方接著走下去；不然就從頭來
-        view.pos = same && stop >= from ? from : 0;
-        view.phase = 'out';
-        if (!same) view.span = wantSpan;
+    return (now, changed) => {
+      const first = changed.length === 3;
+      const c = valley(now.lr, now.depth).reach(8);
+      const more = c === view.c && now.rounds > view.patience;
+      wantSpan = spanFor(now.lr, now.rounds);
+      view.patience = now.rounds;
+      if (c !== view.c || first) {
+        view.c = c;
+        view.span = wantSpan;
+        view.low = c.val[c.bottom];
       }
-      stage.label = `學習率 ${lr}、深度 ${depth}、耐心 ${rounds}：停在第 ${best} 棵，真正的谷底在第 ${c.bottom} 棵`;
-      const late = stop - c.bottom;
-      if (changed.length === 3) out.say(null);
-      else if (best !== c.bottom) out.say(`才 ${rounds} 棵沒進步就回頭，停在第 ${best} 棵。真正的谷底還在第 ${c.bottom} 棵。`);
-      else if (rounds >= 50) out.say(`谷底早就過了，它又多種了 ${late} 棵才肯回頭。白做工，不過答案沒錯。`);
-      else if (changed.includes('lr')) out.say(`學習率 ${lr}：谷底在第 ${best} 棵。步子小一半，大約就要多走一倍。`);
-      else out.say(`忍過好幾個小坡，停在第 ${best} 棵，剛好是谷底。訓練誤差從頭到尾都在掉。`);
+      if (still) {
+        skip();
+        if (first) out.say(null);
+        else conclude();
+        return;
+      }
+      view.phase = 'out';
+      // 同一座山、耐心變多：從站著的地方接著走；不然就回起點
+      if (!more) Object.assign(view, { pos: 0, best: 0, stop: 0 });
+      told = first;
+      if (!first) out.say(`連續 ${now.rounds} 棵沒有更低，它就回頭。看它走到哪。`);
     };
   },
 });

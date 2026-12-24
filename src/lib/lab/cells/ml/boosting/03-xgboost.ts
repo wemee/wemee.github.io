@@ -10,36 +10,46 @@ import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
 const TINT = [INK.orange, INK.cyan];
 
-export interface Fit {
-  lambda: number;
-  /** 第一棵樹 */
-  tree: Tree;
-  leaves: Node[];
-  /** 三百棵種完的測試準確率 */
-  score: number;
-}
-const cache = new Map<number, Fit>();
+const TREES = 300;
 let tables: ReturnType<typeof split80> | undefined;
-/** 真的種 300 棵。大約 0.1 秒，種過的就記著 */
-export function fit(lambda: number): Fit {
-  let f = cache.get(lambda);
-  if (!f) {
+/** 一個 reg_lambda 的模型。第一棵樹馬上就有，其他 299 棵邊畫邊種 */
+export class Fit {
+  readonly model: Booster;
+  /** 第一棵樹，和它由左到右的葉子 */
+  readonly tree: Tree;
+  readonly leaves: Node[] = [];
+  private readonly test: Follower;
+
+  constructor(readonly lambda: number) {
     tables ??= split80();
-    const model = new Booster(tables.train, { eta: 0.1, depth: 3, lambda });
-    for (let i = 0; i < 300; i++) model.step();
-    const test = new Follower(model, tables.test);
-    test.catchUp();
-    const tree = model.trees[0];
-    const leaves: Node[] = [];
+    this.model = new Booster(tables.train, { eta: 0.1, depth: 3, lambda });
+    this.test = new Follower(this.model, tables.test);
+    this.tree = this.model.step();
     const walk = (k: number) => {
-      if (tree[k].feature < 0) return void leaves.push(tree[k]);
-      walk(tree[k].left);
-      walk(tree[k].right);
+      if (this.tree[k].feature < 0) return void this.leaves.push(this.tree[k]);
+      walk(this.tree[k].left);
+      walk(this.tree[k].right);
     };
     walk(0);
-    cache.set(lambda, (f = { lambda, tree, leaves, score: accuracy(test.margin, tables.test.y) }));
   }
-  return f;
+  get ready() {
+    return this.model.trees.length >= TREES;
+  }
+  /** 目前種到的樹，測試準確率多少 */
+  get score() {
+    this.test.catchUp();
+    return accuracy(this.test.margin, tables!.test.y);
+  }
+  /** 最多種 ms 毫秒 */
+  grow(ms = Infinity) {
+    for (const until = performance.now() + ms; !this.ready && performance.now() < until; ) this.model.step();
+    return this;
+  }
+}
+const cache = new Map<number, Fit>();
+export function fit(lambda: number): Fit {
+  if (!cache.has(lambda)) cache.set(lambda, new Fit(lambda));
+  return cache.get(lambda)!;
 }
 export const labels = () => (tables ??= split80()).train.y;
 
@@ -151,7 +161,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.fillText(side ? v.fit.score.toFixed(3) : `${Math.round(volume(lambda, few) * 100)}%`, side ? w : 0, line);
     ctx.fillStyle = INK.dim;
     ctx.font = `${wide ? 14 : 12}px ${SANS}`;
-    ctx.fillText(side ? '測試準確率' : `${few.rows.length} 個人的音量`, side ? w : 1, line + (wide ? 22 : 18));
+    const grown = v.fit.model.trees.length;
+    ctx.fillText(side ? (v.fit.ready ? '測試準確率' : `種到第 ${grown} 棵`) : `${few.rows.length} 個人的音量`, side ? w : 1, line + (wide ? 22 : 18));
   }
 
   const r = pitch * 0.4;
@@ -226,6 +237,15 @@ export default defineCell({
     const view: View = { fit: fit(1), y, people: [], shades: [], shown: [] };
     const stage = out.canvas({ height: [330, 400], label: '第一棵樹的葉子' }, (ctx, w, h) => draw(ctx, w, h, view));
 
+    const share = (l: Node) => Math.round(volume(view.fit.lambda, l) * 100);
+    const ends = () => {
+      const { leaves } = view.fit;
+      return { few: leaves.reduce((a, b) => (b.rows.length < a.rows.length ? b : a)), many: leaves.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)) };
+    };
+    const describe = () => {
+      const { few, many } = ends();
+      stage.label = `reg_lambda ${view.fit.lambda}：最少人的格子剩 ${share(few)}% 音量，最多人的剩 ${share(many)}%，測試準確率 ${view.fit.score.toFixed(3)}`;
+    };
     const goals = () => {
       const p = pots(stage.width, stage.height, view.fit);
       const people: { x: number; y: number }[] = [];
@@ -239,7 +259,11 @@ export default defineCell({
 
     out.loop((dt) => {
       const { people, shades, p } = goals();
-      let busy = false;
+      let busy = !view.fit.ready;
+      if (busy) {
+        view.fit.grow(out.reduced ? Infinity : 6);
+        if (view.fit.ready) describe();
+      }
       const move = (d: Dot, to: { x: number; y: number }) => {
         if (d.wait > 0) {
           d.wait -= dt;
@@ -274,15 +298,12 @@ export default defineCell({
 
     return ({ lambda }, changed) => {
       view.fit = fit(lambda);
-      const { leaves, score } = view.fit;
-      const few = leaves.reduce((a, b) => (b.rows.length < a.rows.length ? b : a));
-      const many = leaves.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
-      const pct = (l: Node) => Math.round(volume(lambda, l) * 100);
+      const { few, many } = ends();
       if (changed.length === 1) sound.tone({ freq: 660 - lambda * 18, to: 420 - lambda * 12, type: 'sine', attack: 0.002, release: 0.12, gain: 0.08, id: 'shade' });
-      stage.label = `reg_lambda ${lambda}：最少人的格子剩 ${pct(few)}% 音量，最多人的剩 ${pct(many)}%，測試準確率 ${score.toFixed(3)}`;
+      if (view.fit.ready) describe();
       if (lambda === 0) out.say(`沒有影子，${few.rows.length} 個人的格子也用全力喊。人越少，越可能只是碰巧。`);
-      else if (lambda >= 2) out.say(`每格多坐 ${ghosts(lambda, few)} 個影子：${few.rows.length} 人的格子剩 ${pct(few)}% 音量，${many.rows.length} 人的還有 ${pct(many)}%。`);
-      else out.say(`XGBoost 本來就在防這件事：預設的 λ，已經讓 ${few.rows.length} 人的格子只剩 ${pct(few)}%。`);
+      else if (lambda >= 2) out.say(`每格多坐 ${ghosts(lambda, few)} 個影子：${few.rows.length} 人的格子剩 ${share(few)}% 音量，${many.rows.length} 人的還有 ${share(many)}%。`);
+      else out.say(`XGBoost 本來就在防這件事：預設的 λ，已經讓 ${few.rows.length} 人的格子只剩 ${share(few)}%。`);
     };
   },
 });

@@ -3,7 +3,7 @@ import { bestOf, height, PEAK, picksOf, wins } from '../cells/ml/boosting/05-tun
 import { boost, mean } from '../cells/ml/boosting/02-gradient-boosting';
 import { FORESTS, KINDS, lonely, QUEUE, tally, TREES, TRUTH, verdict } from '../cells/ml/boosting/01-ensembles';
 import { fit, ghosts, volume } from '../cells/ml/boosting/03-xgboost';
-import { curves, earlyStop } from '../cells/ml/boosting/04-overfitting';
+import { earlyStop, valley } from '../cells/ml/boosting/04-overfitting';
 import { autoCut, leavesOf, remaining, ROOTS, type Bud } from '../cells/ml/boosting/06-lightgbm';
 import { nodesOf } from '../cells/ml/boosting/07-shap';
 import { BY_CV, CROWNS, CV_RANK, examRank, rank, TEAMS } from '../cells/ml/boosting/08-kaggle';
@@ -66,7 +66,7 @@ const flatten = (tree: Tree, eta: number, lambda: number) => {
   return out;
 };
 describe('03 手刻的 XGBoost', () => {
-  it.each(Object.entries(answers.lambda))('λ=%s：第一棵樹跟真的 xgboost 同樣的切點、葉子值，300 棵的準確率也一樣', (key, want) => {
+  it.each(Object.entries(answers.lambda))('λ=%s：第一棵樹跟真的 xgboost 同樣的切點、葉子值', (key, want) => {
     const lambda = Number(key);
     const f = fit(lambda);
     const mine = flatten(f.tree, 0.1, lambda);
@@ -77,7 +77,8 @@ describe('03 手刻的 XGBoost', () => {
       if ('leaf' in w) expect(n.leaf).toBeCloseTo(w.leaf, 4);
       else expect(n.cut).toBe(w.cut);
     });
-    expect(f.score).toBeCloseTo(want.acc, 6);
+    // 種滿 300 棵很慢，只種預設的那個；其他的在 boosting.sim.test.ts
+    if (lambda === 1) expect(f.grow().score).toBeCloseTo(want.acc, 6);
   });
   it('人少的格子被 λ 壓得比較多；影子數就是 λ ÷ p(1−p)', () => {
     const f = fit(8);
@@ -90,7 +91,7 @@ describe('03 手刻的 XGBoost', () => {
 });
 
 describe('04 early stopping', () => {
-  const c = curves(0.1, 3);
+  const c = valley(0.1, 3).reach();
   it('驗證曲線跟 xgboost 一路對得上，耐心 20 停在同一棵', () => {
     expect(off(answers.val4, c.val)).toBeLessThan(0.0001);
     const { best } = earlyStop(c.val, 20);
