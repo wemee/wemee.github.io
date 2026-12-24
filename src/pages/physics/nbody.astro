@@ -130,7 +130,7 @@ const NEAR = ridge([[0, 84], [220, 78], [480, 88], [700, 72], [850, 52], [960, 5
         <ul>
           {TARGETS.map((t) => (
             <li>
-              <button type="button" data-target={t.id} aria-current={String(t.id === 'eight')}>
+              <button type="button" data-target={t.id} aria-current={t.id === 'eight' ? 'true' : 'false'}>
                 <svg viewBox="-34 -34 68 68" aria-hidden="true">{orbit(t).map((d) => <path d={d} />)}</svg>
                 <strong>{t.name}</strong>
                 <span>{t.line}</span>

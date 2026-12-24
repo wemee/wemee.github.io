@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BORED, createRoam, LINGER, REACTION } from './roam';
 
 /** 照頁面的用法跑：逛的時候換台、記下從哪走掉 */
-function hall({ cameBack = false, busy = () => false } = {}) {
+function hall({ cameBack = false, busy = () => false }: { cameBack?: boolean; busy?: () => boolean } = {}) {
   const roam = createRoam(cameBack);
   let here = 0;
   return {

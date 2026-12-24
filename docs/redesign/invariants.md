@@ -584,6 +584,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `npm run test` | `*.test.ts`，每檔 2 秒內 |
 | `npm run test:sim` | `*.sim.test.ts`，平衡與統計模擬，每檔 60 秒內 |
 | `npm run check:physics`、`npm run check:rf` | 物理與電波的數值 |
+| `npm run check:types` | `astro check`，只列錯誤。不在 build 裡；`workers/comments` 另外跑它自己的 |
 | `npm run check:links` | 文章的 related 連結，build 前自動跑 |
 | `npm run check:site` | build 之後整站檢查：舊網址、SEO、連結、簡體字、作品圖 |
 

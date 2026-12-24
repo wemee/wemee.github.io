@@ -113,7 +113,7 @@ const wrap = (x: number, n: number) => ((x % n) + n) % n;
 export const leanOf = (row: Row): number => COLS * (row.symbol.index + row.part / row.symbol.size);
 
 /** 一排在這個拉法下的 64 欄能量，雜訊平均 1 */
-export function spectrum(row: Row, ear: Ear, out = new Float32Array(COLS)): Float32Array {
+export function spectrum(row: Row, ear: Ear, out: Float32Array = new Float32Array(COLS)): Float32Array {
   const n = row.symbol.size * COLS;
   const shift = wrap(ear.tilt * leanOf(row) + ear.slide, COLS);
   for (let k = 0; k < COLS; k++) {

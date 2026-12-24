@@ -61,7 +61,7 @@ export async function decodeFile(file: File): Promise<File> {
   canvas.height = page.height;
   const ctx = canvas.getContext('2d')!;
   const imageData = new ImageData(
-    new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength),
+    new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.byteLength),
     page.width,
     page.height
   );

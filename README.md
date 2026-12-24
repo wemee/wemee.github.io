@@ -43,7 +43,12 @@ npm run build
 |---|---|---|
 | `npm run test` | 規則、計算、版面與文案的測試 | 每次改完 |
 | `npm run test:sim` | 平衡與統計模擬，要好幾分鐘 | 改了遊戲規則或 AI |
+| `npm run check:types` | 型別（`.astro` 也看），只列錯誤 | 改了 TypeScript；不在 build 裡，要自己跑 |
+| `npm run check:physics`、`check:rf` | 物理與電波的數值 | 改了那兩區的算式 |
 | `npm run check:site` | `dist/` 裡的舊網址、SEO、站內連結與尾斜線、簡體字 | `npm run build` 之後 |
+
+- 留言的後端是另一個專案，型別在 `workers/comments` 裡跑它自己的 `npm run check:types`。
+- 程式實驗室的格子還有一支要開真的瀏覽器的檢查（`src/lib/lab/live/check-cells.mjs`），用法在 `src/components/lab/README.md`。
 
 ## 字體
 
