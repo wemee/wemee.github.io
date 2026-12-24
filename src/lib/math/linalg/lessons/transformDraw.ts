@@ -148,13 +148,25 @@ export function drawPin(p: Plot, at: Pt = [0, 0], r = 9): void {
   g.restore();
 }
 
-/** 直的一欄數字，兩邊一對手寫中括號。x、y 是中心（px） */
-export function column(p: Plot, cells: readonly number[], [x, y]: Pt, o: { pen: PenName; size: number; part?: string; alpha?: number }): void {
+/** 直的一欄數字，x、y 是中心、width 是這一欄多寬（px） */
+export function column(p: Plot, cells: readonly number[], [x, y]: Pt, width: number, o: { pen: PenName; size: number; part?: string; alpha?: number }): void {
   const { size } = o;
   const gapY = size * 1.12;
   const top = y - ((cells.length - 1) * gapY) / 2;
-  cells.forEach((v, n) => p.text(num(v), p.inv([x, top + n * gapY]), { pen: o.pen, size, align: 'center', part: o.part, alpha: o.alpha }));
+  const { lit } = p;
+  const on = !!o.part && lit === o.part;
+  if (on) {
+    // 一欄是一枝箭頭，所以整欄亮成一塊，不要一個數字一坨
+    p.g.save();
+    p.g.fillStyle = YELLOW;
+    p.g.fillRect(x - width / 2, top - size * 0.6, width, (cells.length - 1) * gapY + size * 1.2);
+    p.g.restore();
+    p.lit = null;
+  }
+  cells.forEach((v, n) => p.text(num(v), p.inv([x, top + n * gapY]), { pen: o.pen, size, align: 'center', part: o.part, alpha: o.alpha, halo: on ? false : undefined }));
+  p.lit = lit;
 }
+/** 一對手寫中括號，x、y 是中心（px） */
 export function brackets(p: Plot, [x, y]: Pt, w: number, h: number, o: { pen?: PenName; alpha?: number } = {}): void {
   const tick = Math.min(h * 0.12, 9);
   for (const s of [-1, 1]) {
@@ -164,7 +176,7 @@ export function brackets(p: Plot, [x, y]: Pt, w: number, h: number, o: { pen?: P
 }
 
 /** 一欄多寬（字級的幾倍）：放得下 −0.35 */
-const COL = 2.55;
+const COL = 2.7;
 /** 矩陣連中括號佔多大（px） */
 export const matrixSize = (cols: number, rows: number, size: number): Pt => [size * COL * cols + size * 0.3, size * 1.12 * rows + size * 0.35];
 
@@ -172,7 +184,7 @@ export const matrixSize = (cols: number, rows: number, size: number): Pt => [siz
 export function drawMatrix(p: Plot, cols: { cells: readonly number[]; pen: PenName; part?: string }[], [x, y]: Pt, size: number, alpha = 1): void {
   const colW = size * COL;
   const w = colW * cols.length;
-  cols.forEach((c, n) => column(p, c.cells, [x - w / 2 + colW * (n + 0.5), y], { ...c, size, alpha }));
+  cols.forEach((c, n) => column(p, c.cells, [x - w / 2 + colW * (n + 0.5), y], colW - size * 0.2, { ...c, size, alpha }));
   const [bw, bh] = matrixSize(cols.length, cols[0].cells.length, size);
   brackets(p, [x, y], bw, bh, { alpha });
 }
@@ -272,7 +284,7 @@ function tipLabel(p: Plot, at: Pt, cells: Pt, toward: Pt, other: Pt, pen: 'green
   const cx = clamp(x + dir[0] * far, left + w / 2 + 6, p.w - w / 2 - 6);
   const cy = clamp(y + dir[1] * far, h / 2 + 6, p.h - h / 2 - 6);
   blank(p, [cx, cy], w + 4, h + 4);
-  column(p, cells, [cx, cy], { pen, size, part });
+  column(p, cells, [cx, cy], w - 6, { pen, size, part });
   brackets(p, [cx, cy], w, h, { pen });
 }
 

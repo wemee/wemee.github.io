@@ -39,7 +39,7 @@ import Tex from '@/components/math/Tex.astro';
     idle="對調了，答案就不是同一張"
   />
 
-  <Challenge goals={['「轉」「壓」各蓋一次，對準虛線', '三顆都蓋一次，對準虛線', '找兩顆不同的章，對調了也沒差']}>
+  <Challenge goals={['「轉」「壓」各一次，對準虛線', '三顆都蓋一次，對準虛線', '兩顆不同的章，對調也沒差']}>
     <p>先在腦袋裡蓋一遍，再動手。</p>
     <button class="math-btn start" data-do="start">老師，出題</button>
   </Challenge>
@@ -62,6 +62,8 @@ import Tex from '@/components/math/Tex.astro';
   .stamp-hands button[aria-disabled='true'] { cursor: default; }
   .stamp-hands button[hidden] { display: none; }
   #stage .stage-tools { flex-direction: column; align-items: flex-start; }
+  /* 整張矩陣是一項的時候，黃線要畫在矩陣下面，不是從中間穿過去 */
+  .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   @media (max-width: 860px) {

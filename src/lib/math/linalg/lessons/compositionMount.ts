@@ -100,15 +100,15 @@ export function mountComposition(stage: HTMLElement) {
     const lit = p.lit;
     const started = tokens.length > 0 || flying.size > 0;
     if (started && !ghost && !same(shown, I)) drawGiraffe(p, I, { pen: 'pencil', alpha: 0.2, width: 1.8 });
-    if (task) OUTLINE.forEach((k, n) => p.curve(k.map((v) => act(task!.goal, v)), { pen: 'red', width: 3, dash: [9, 7], seed: 300 + n }));
     if (ghost) drawGiraffe(p, ghost.m, { pen: 'red' });
     drawGiraffe(p, shown, { pen: 'ink' });
+    if (task) OUTLINE.forEach((k, n) => p.curve(k.map((v) => act(task!.goal, v)), { pen: 'red', width: 3, dash: [9, 7], seed: 300 + n }));
     // 滑到公式的 SR、RS：不管現在蓋了什麼，都把那一隻叫出來看
     if (lit === 'SR') spotlight(p, SR, 'ink');
     if (lit === 'RS') spotlight(p, RS, 'red');
 
     drawStrip(p, L);
-    if (said) p.text(said, p.inv([L.cx, L.shelfY - (L.small ? 98 : 150)]), { pen: 'red', size: L.small ? 19 : 25, align: 'center' });
+    if (said) p.text(said, p.inv([L.cx, L.shelfY - (L.small ? 90 : 132)]), { pen: 'red', size: L.small ? 19 : 25, align: 'center' });
     if (showNumbers && !task) {
       const m = total(seq());
       drawMatrix(p, [{ cells: m[0], pen: 'ink' }, { cells: m[1], pen: 'ink' }], L.small ? [L.width - 48, 118] : [L.width - 86, L.stripY + 26], L.small ? 17 : 25);
@@ -244,7 +244,8 @@ export function mountComposition(stage: HTMLElement) {
     });
   }
 
-  const isSpent = (op: Op) => !!task && tokens.filter((t) => t.op.id === op.id).length + [...flying].filter((f) => f.op.id === op.id).length > 0;
+  /** 出題的時候每顆只准蓋一次，黏好的不准用 */
+  const isSpent = (op: Op) => !!task && (op.id.includes('+') || tokens.filter((t) => t.op.id === op.id).length + [...flying].filter((f) => f.op.id === op.id).length > 0);
 
   function thud(op: Op) {
     sound.thud({ freq: op.id === 'press' ? 58 : op.id === 'turn' ? 92 : 112, gain: 0.75 });
@@ -399,6 +400,10 @@ export function mountComposition(stage: HTMLElement) {
     return el;
   };
 
+  const onStage = (e: PointerEvent) => {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
   const SAY: Record<string, string> = { turn: '「轉」：左轉 90 度', press: '「壓」：上下壓成一半', flip: '「翻」：左右相反' };
   const shelf: Shelf[] = [];
   function addStamp(op: Op) {
@@ -408,10 +413,7 @@ export function mountComposition(stage: HTMLElement) {
     let f: { op: Op; pose: StampPose } | null = null;
     let far = 0;
     onDrag(s.button, {
-      point: (e) => {
-        const r = stage.getBoundingClientRect();
-        return { x: e.clientX - r.left, y: e.clientY - r.top };
-      },
+      point: onStage,
       start: () => {
         wakeUp(true);
         if (isSpent(op)) return false;
@@ -453,6 +455,8 @@ export function mountComposition(stage: HTMLElement) {
   const sealButtons = Array.from({ length: MAX }, (_, n) => {
     const el = button('');
     onDrag(el, {
+      // 換位子的時候按鈕自己也會搬家，座標不能跟著按鈕算
+      point: onStage,
       start: (p) => {
         wakeUp(false);
         if (tokens.length < 2 || !tokens[n] || busy()) return false;
@@ -628,5 +632,5 @@ export function mountComposition(stage: HTMLElement) {
 }
 
 function padding(stage: HTMLElement) {
-  return stage.clientWidth < 620 ? { top: 92, bottom: 104, left: 8, right: 8 } : { top: 128, bottom: 150, left: 24, right: 24 };
+  return stage.clientWidth < 620 ? { top: 92, bottom: 118, left: 8, right: 8 } : { top: 128, bottom: 174, left: 24, right: 24 };
 }

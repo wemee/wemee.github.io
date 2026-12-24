@@ -25,7 +25,7 @@ import Challenge from '@/components/math/Challenge.astro';
 
   <Formula
     size="m"
-    tex={String.raw`\p{v}{\begin{bmatrix}x'\\y'\end{bmatrix}}=\begin{bmatrix}\p{i}{a}&\p{j}{b}\\\p{i}{c}&\p{j}{d}\end{bmatrix}\begin{bmatrix}\p{x}{x}\\\p{y}{y}\end{bmatrix}=\p{x}{x}\p{i}{\begin{bmatrix}a\\c\end{bmatrix}}+\p{y}{y}\p{j}{\begin{bmatrix}b\\d\end{bmatrix}}`}
+    tex={String.raw`\begin{aligned}\p{v}{\begin{bmatrix}x'\\y'\end{bmatrix}}&=\begin{bmatrix}\p{i}{a}&\p{j}{b}\\\p{i}{c}&\p{j}{d}\end{bmatrix}\begin{bmatrix}\p{x}{x}\\\p{y}{y}\end{bmatrix}\\[10pt]&=\p{x}{x}\p{i}{\begin{bmatrix}a\\c\end{bmatrix}}+\p{y}{y}\p{j}{\begin{bmatrix}b\\d\end{bmatrix}}\end{aligned}`}
     parts={{ v: '最後停在哪裡', i: '綠箭頭的落點，一整欄', j: '紅箭頭的落點，一整欄', x: '綠的走幾步', y: '紅的走幾步' }}
     say="x 撇、y 撇，等於 a b c d 乘上 x y，等於 x 步的第一欄加上 y 步的第二欄"
   />
@@ -66,7 +66,7 @@ import Challenge from '@/components/math/Challenge.astro';
         idle="四欄，四枝箭頭"
       />
     </div>
-    <p>旋轉、縮放、推歪、鏡射都只動前三欄，搬家只動最後一欄。最下面那一列平常永遠是 0 0 0 1，要做近大遠小的透視才會去改它。</p>
+    <p>旋轉、縮放、推歪、鏡射都只動前三欄，搬家只動最後一欄。最下面那一列平常都是 0 0 0 1，要做近大遠小的透視才會去改它。</p>
     <p>體積變幾倍，看左上角 3×3 的行列式就好，搬到哪裡都不影響。</p>
   </section>
 </MathLayout>
@@ -77,6 +77,8 @@ import Challenge from '@/components/math/Challenge.astro';
   #stage .undo svg { position: absolute; inset: 2px 4px; width: calc(100% - 8px); height: calc(100% - 4px); pointer-events: none; }
   #stage .undo path { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; opacity: 0; vector-effect: non-scaling-stroke; }
   #stage .undo.dead path { opacity: 1; }
+  /* 一整欄是一項的時候，黃線要畫在下面，不是從中間穿過去 */
+  .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   .four .formula-tex { font-size: 21px; }

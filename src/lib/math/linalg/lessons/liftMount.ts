@@ -99,11 +99,11 @@ export function mountLift(stage: HTMLElement, strokes: readonly Pt[][]) {
   paper.attract((t) => {
     beat = t;
     // 先斜著看它推歪，再走到正上方看同一個動作
-    const beat = t % 11;
+    const now = t % 11;
     const smooth = (v: number) => v * v * (3 - 2 * v);
-    const ramp = (a: number, b: number) => smooth(clamp((beat - a) / (b - a), 0, 1));
+    const ramp = (a: number, b: number) => smooth(clamp((now - a) / (b - a), 0, 1));
     s.cam = 1 - ramp(3.6, 5) + ramp(9, 10.4);
-    const k = 0.5 - 0.5 * Math.cos(((beat % 5.5) / 5.5) * 2 * Math.PI);
+    const k = 0.5 - 0.5 * Math.cos(((now % 5.5) / 5.5) * 2 * Math.PI);
     s.at = [1.25 * k, -0.75 * k];
   }, 2.7);
 
