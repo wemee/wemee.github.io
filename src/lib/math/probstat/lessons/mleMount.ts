@@ -34,7 +34,8 @@ export function mountTent(): void {
   let pegs = 0;
   /** 換帳篷的時候，新的從地上彈起來 */
   let rise = 1;
-  let grabbed: { best: number; from: number } | null = null;
+  /** 正在搬哪個腳印、從哪裡開始搬。方向鍵一步一步走也算同一次 */
+  let grabbed: { i: number; best: number; from: number } | null = null;
 
   const small = () => paper.w < 600;
   const view = ({ w }: { w: number }) => {
@@ -118,7 +119,8 @@ export function mountTent(): void {
   const flag = paper.grip({
     at: [3.2, 3.6],
     label: '帳篷頂的旗子：左右搬帳篷，上下拉高或壓扁',
-    step: 0.1,
+    // 比吸住的距離大，方向鍵才走得出最好的位置
+    step: 0.2,
     part: 'pole',
     lock: ([x, y]) => {
       const to: Pt = [clamp(x, LOW, HIGH), clamp(y, 1.1, (small() ? 9 : 7.4) - camera * DOWN)];
@@ -206,9 +208,9 @@ export function mountTent(): void {
       step: 0.5,
       part: 'foot',
       lock: ([to]) => [clamp(to, LOW, HIGH), -SAND / 2],
-      start: () => (grabbed = { best: goal().at, from: feet[i] }),
+      start: () => (grabbed = { i, best: goal().at, from: feet[i] }),
       move: ([to]) => {
-        grabbed ??= { best: goal().at, from: feet[i] };
+        if (grabbed?.i !== i) grabbed = { i, best: goal().at, from: feet[i] };
         feet[i] = to;
         glued = true;
         pegged = true;
@@ -220,8 +222,8 @@ export function mountTent(): void {
         }
       },
       end: () => {
-        const was = grabbed!;
-        grabbed = null;
+        const was = grabbed;
+        if (!was) return;
         const far = Math.abs(feet[i] - was.from);
         const shift = Math.abs(goal().at - was.best);
         if (roof === 'sharp' && far >= 2 && shift < 0.05) {
@@ -244,6 +246,7 @@ export function mountTent(): void {
     roof = roof === 'round' ? 'sharp' : 'round';
     swap.textContent = roof === 'round' ? '換一頂尖的' : '換回圓的';
     rise = 0;
+    grabbed = null;
     tent = goal();
     glued = pegged = true;
     sfx.flip();
@@ -252,6 +255,7 @@ export function mountTent(): void {
   tidy.addEventListener('click', () => {
     paper.touch();
     const from = [...feet];
+    grabbed = null;
     glued = true;
     tidy.hidden = true;
     sfx.scratch(1);

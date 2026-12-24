@@ -85,11 +85,14 @@ import Tex from '@/components/math/Tex.astro';
   :global(.formula.m .formula-tex) { font-size: 16px; }
   /* 章蓋在人群上，排隊的人和百分比要一直看得到 */
   :global(#stage .stage-stamp) { bottom: 52%; right: 9%; }
-  @media (max-width: 860px) { .crowd-tools { right: 14px; } }
+  @media (max-width: 860px) {
+    .crowd-tools { right: 14px; }
+    :global(#stage .stage-stamp) { right: 34%; }
+  }
   /* 圖釘畫在紙上，按鈕只負責被按，位置由程式擺 */
   #toss { position: absolute; border: 0; border-radius: 14px; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #toss:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
-  #tack-wipe { position: absolute; z-index: 2; translate: -50% 0; }
+  #tack-wipe { position: absolute; z-index: 2; translate: -50% 0; white-space: nowrap; }
   .go { background: var(--mark); }
   @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
 </style>

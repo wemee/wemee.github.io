@@ -37,6 +37,7 @@ export function mountLine(): void {
   const total = () => squares(dots, line);
   const least = () => squares(dots, fit(dots));
 
+  let was = total();
   const ends = ENDS.map((x, i) =>
     paper.grip({
       at: [x, on(x)],
@@ -47,8 +48,12 @@ export function mountLine(): void {
         glued = false;
         line = i ? through(on(ENDS[0]), y) : through(y, on(ENDS[1]));
       },
+      start: () => (was = total()),
       end: () => {
-        if (total() < least() * 1.08 + 0.01) land();
+        // 差一點點就幫忙塞好，手機的手指粗，放寬一點。變小了才吸進去，用方向鍵往外走的時候才離得開
+        const now = total();
+        if (now < least() * (small() ? 1.3 : 1.1) && now <= was) land();
+        was = now;
       },
       say: () => `大正方形面積 ${num(total(), 1)}`,
     }),
@@ -155,7 +160,7 @@ export function mountLine(): void {
     if (found && glued) {
       const c: Pt = [mean(dots.map((d) => d[0])), mean(dots.map((d) => d[1]))];
       paper.circle(c, (s ? 9 : 13) / paper.ux, { pen: 'red', width: 2.6, seed: 8, part: 'mean' });
-      paper.text('平均', c, { pen: 'red', size: s ? 16 : 21, dx: s ? 10 : 14, dy: s ? 20 : 28, part: 'mean' });
+      paper.text('平均', c, { pen: 'red', size: s ? 16 : 21, dy: s ? -26 : -40, align: 'center', part: 'mean' });
     }
   }
 
@@ -182,5 +187,5 @@ export function mountLine(): void {
     line = through(4.6 + 2 * Math.sin(t * 0.7 + 0.6), 3.6 + 2 * Math.sin(t * 0.52 + 3.4));
   }, 0.4);
 
-  debug({ ...(window.__work as object), line: { paper, solve: land, state: () => ({ line, best: fit(dots), total: total(), least: least(), found }), move: (i: number, y: number) => { dots[i][1] = y; prints[i].put([0, y]); glued = true; } } });
+  debug(Object.assign((window.__work as object) ?? {}, { line: { paper, solve: () => solve.click(), state: () => ({ line, best: fit(dots), total: total(), least: least(), found }), move: (i: number, y: number) => { dots[i][1] = y; prints[i].put([0, y]); glued = true; } } }));
 }

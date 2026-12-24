@@ -376,7 +376,7 @@ export function mountTack(): void {
       const peak = clamp(peakOf(freeLabel), 0.02, 0.98);
       const right = peak > meanOf(ab);
       let p = peak;
-      while (betaPDF(p, a, b) > 0.55 * betaPDF(peak, a, b) && p > 0.03 && p < 0.97) p += right ? 0.01 : -0.01;
+      while (betaPDF(p, a, b) > (s ? 0.3 : 0.55) * betaPDF(peak, a, b) && p > 0.03 && p < 0.97) p += right ? 0.01 : -0.01;
       const y = axis - Math.min(betaPDF(p, a, b) * scale(), lay.room);
       line1('沒意見的人', clamp(x0 + p * w + (right ? 10 : -10), x0 + (right ? 0 : 80), x1 - (right ? (s ? 84 : 104) : 0)), y - 10, { pen: 'pencil', size: s ? 15 : 19, align: right ? 'left' : 'right' });
     }
@@ -469,5 +469,5 @@ export function mountTack(): void {
     if (tosses() >= 14) wash();
     else toss();
   });
-  debug({ ...(window.__work as object), tack: { paper, toss, state: () => ({ pencil, ink, ab: now(), mean: meanOf(now()) }), many: (n: number) => { paper.touch(); for (let i = 0; i < n; i++) ink = add(ink, rng.next() < TACK); settle(); count(); }, set: (b: Belief) => { pencil = b; settle(); } } });
+  debug(Object.assign((window.__work as object) ?? {}, { tack: { paper, toss, state: () => ({ pencil, ink, ab: now(), mean: meanOf(now()) }), many: (n: number) => { paper.touch(); for (let i = 0; i < n; i++) ink = add(ink, rng.next() < TACK); settle(); count(); }, set: (b: Belief) => { pencil = b; settle(); } } }));
 }

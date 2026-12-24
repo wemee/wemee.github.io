@@ -157,6 +157,7 @@ export function mountCrowd(): void {
 
   /** 按鈕疊在人群右下角：離排隊的人近，也不會蓋到旗子 */
   const tools = document.querySelector<HTMLElement>('.crowd-tools')!;
+  const mute = document.querySelector<HTMLElement>('#stage .mute');
 
   function relayout(): void {
     const key = `${paper.w}x${paper.h}x${paper.ox}`;
@@ -164,6 +165,8 @@ export function mountCrowd(): void {
     layKey = key;
     lay = layout();
     tools.style.top = `${lay.last - 50}px`;
+    // 手機的旗子會插到右上角，靜音鈕讓到人群下面
+    if (mute) mute.style.top = lay.s ? `${lay.facts - 14}px` : '';
     assign();
     jump();
     // 抓點的 put 會再要求重畫，等這一幀畫完
@@ -700,7 +703,9 @@ export function mountCrowd(): void {
     if (!a || !b || a.moving || b.moving || (phase !== 'sweep' && !sorted)) return;
     const k = ease.inOutCubic(clamp(me.k / 0.45, 0, 1));
     const x = lerp(a.x, b.x, k);
-    const top = lerp(a.y - a.h, b.y - b.h, k) - Math.sin(k * Math.PI) * 26 - 3;
+    const w = lay.s ? 9 : 12;
+    // 不要蓋到隊伍上面那排字
+    const top = Math.max(lerp(a.y - a.h, b.y - b.h, k) - Math.sin(k * Math.PI) * 26 - 3, lay.lineTop + w * 2.5);
     const { g } = paper;
     g.save();
     g.fillStyle = '#ffc61a';
@@ -708,7 +713,6 @@ export function mountCrowd(): void {
     g.lineWidth = 1.6;
     g.lineJoin = 'round';
     // 小牌子：一直換人站，因為沒有人知道你是哪一個
-    const w = lay.s ? 9 : 12;
     g.beginPath();
     g.moveTo(x, top);
     g.lineTo(x - w * 0.5, top - w * 0.6);
