@@ -202,7 +202,8 @@ export default defineCell({
   run(out) {
     const make = ({ calc, wc }: { calc: string; wc: string }): View => ({ lines: connect(calc, wc), desc: ['回傳現在台北時間，無參數。', calc, wc], plugged: 99 });
     let view = make(out.values);
-    const stage = out.canvas({ height: (w) => (w < 600 ? [262, 330] : [290, 340]), label: '電話總機' }, (ctx, w, h) => draw(ctx, w, h, view));
+    // 圖高只在開頁時算一次；手機把兩張說明對調，程式碼會多折一行，先把那一行的位子留下來
+    const stage = out.canvas({ height: (w) => (w < 600 ? [262, innerHeight < 880 ? 280 : 330] : [290, 340]), label: '電話總機' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       const n = view.lines.length;
       if (view.plugged >= n) return false;
