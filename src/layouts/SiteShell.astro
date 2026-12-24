@@ -23,6 +23,8 @@ interface Props extends HeadProps {
   workId?: string;
   /** 是否顯示留言區。預設開啟；全螢幕遊戲／工具頁可傳 false 關閉。 */
   comments?: boolean;
+  /** 留言掛在別的網址底下時才傳（一件作品拆成兩頁） */
+  commentsPage?: string;
   /** none：完全沒有細條，頁面要自己留一條回首頁的路 */
   bar?: 'solid' | 'overlay' | 'none';
   bodyClass?: string;
@@ -30,7 +32,7 @@ interface Props extends HeadProps {
   legacy?: boolean;
 }
 
-const { workId, comments = true, bar = 'solid', bodyClass, legacy = false, ...head } = Astro.props;
+const { workId, comments = true, commentsPage = Astro.url.pathname, bar = 'solid', bodyClass, legacy = false, ...head } = Astro.props;
 
 const work = workId ? workById(workId) : undefined;
 if (workId && !work) throw new Error(`works.ts 裡沒有 "${workId}"（${Astro.url.pathname}）`);
@@ -57,7 +59,7 @@ const indexed = { 'data-pagefind-body': true, 'data-pagefind-meta': `title:${hea
     : <main id="main" tabindex="-1" {...indexed}><slot /></main>}
   <Notes />
   {/* page 是資料庫裡留言分組的 key，改了舊留言就對不上頁面 */}
-  {comments && <Comments page={Astro.url.pathname} client:visible />}
+  {comments && <Comments page={commentsPage} client:visible />}
   {work && <NextDoors workId={work.id} />}
   <Foot door={door} />
   <Search />

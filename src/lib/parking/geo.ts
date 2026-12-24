@@ -14,14 +14,12 @@ export interface ParkingRecord {
     timestamp: number;
     /** 地上那行字，沒寫是空字串。舊版叫它備註 */
     label: string;
-    /** 幾點開走的。null＝沒按過「開走了」（最新的那筆就是還停著）；沒有這個欄位＝舊版留下的，不知道 */
-    leftAt?: number | null;
+    /** 找車時打開順手記下的，不是停車 */
+    passing?: true;
     /** 每小時幾元 */
     rate?: number;
     /** 幾分鐘跳一次錶 */
     step?: 30 | 60;
-    /** 有拍柱子，照片在 IndexedDB（photos.ts） */
-    photo?: boolean;
 }
 
 export const placeOf = (r: ParkingRecord): (Coords & { accuracy: number }) | null =>
@@ -162,6 +160,11 @@ export function googleMapsWalkUrl({ lat, lng }: Coords): string {
     return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
 }
 
+/** Google Maps 官方 URL API：站在那裡看街景 */
+export function googleStreetViewUrl({ lat, lng }: Coords): string {
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+}
+
 /** 座標文字，取到小數 6 位（約 0.1 公尺），方便複製貼上 */
 export function formatCoords({ lat, lng }: Coords): string {
     return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
@@ -182,7 +185,7 @@ export function parseRecords(raw: unknown): ParkingRecord[] {
 
     return raw.flatMap((item): ParkingRecord[] => {
         if (!item || typeof item !== 'object') return [];
-        const { leftAt, rate, step, photo, ...r } = item as Record<string, unknown>;
+        const { passing, rate, step, ...r } = item as Record<string, unknown>;
         const nowhere = r.lat === null && r.lng === null;
         const valid =
             typeof r.id === 'string' &&
@@ -192,21 +195,12 @@ export function parseRecords(raw: unknown): ParkingRecord[] {
         if (!valid) return [];
         return [{
             ...(r as unknown as ParkingRecord),
-            ...((leftAt === null || isNumber(leftAt)) && { leftAt }),
+            ...(passing === true && { passing }),
             ...(isNumber(rate) && rate > 0 && { rate }),
             ...((step === 30 || step === 60) && { step }),
-            ...(photo === true && { photo }),
         }];
     });
 }
 
-/** 舊版沒有「開走了」，它的紀錄過了這麼久就當作早就開走 */
-export const OLD_RECORD_STAYS_MS = 7 * 86_400_000;
-
-/** 現在停著的那一筆：只可能是最新的 */
-export function parkedNow(records: ParkingRecord[], now: number): ParkingRecord | null {
-    const [latest] = trimRecords(records);
-    if (!latest || typeof latest.leftAt === 'number') return null;
-    if (latest.leftAt === undefined && now - latest.timestamp > OLD_RECORD_STAYS_MS) return null;
-    return latest;
-}
+/** 車停在哪：最近一筆真的停車。records 要是新到舊 */
+export const latestCar = (records: ParkingRecord[]): ParkingRecord | null => records.find((r) => !r.passing) ?? null;

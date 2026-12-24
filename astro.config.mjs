@@ -49,10 +49,12 @@ export default defineConfig({
       // 轉址頁本身沒有內容，不該被列進 sitemap 當成可索引頁面：
       //   /html-css-/        保留給 iThome 外連的舊網址（見 src/pages/html-css-/）
       //   /tools/memo/       改名成 /tools/todo/ 之前的舊網址
+      //   /tools/parking/find/  停車記錄器的第二頁，內容是使用者自己的，noindex
       //   REDIRECTS          搬家、併掉的文章留下的 meta-refresh 轉址頁
       filter: (page) =>
         !page.includes('/html-css-/') &&
         !page.includes('/tools/memo/') &&
+        !page.includes('/tools/parking/find/') &&
         !(new URL(page).pathname.replace(/\/$/, '') in REDIRECTS),
     }),
     react(),

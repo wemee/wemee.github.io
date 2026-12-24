@@ -20,6 +20,8 @@ export interface HeadProps {
   themeColor?: string;
   /** 畫面會跟著系統變深色的區才傳，深色模式時用這個 */
   themeColorDark?: string;
+  /** 一打開就要能用的頁：不預載外殼的字體，GA4 等頁面載完才去拿 */
+  lean?: boolean;
 }
 
 const {
@@ -34,6 +36,7 @@ const {
   jsonLd,
   themeColor = '#ffc61a',
   themeColorDark,
+  lean = false,
 } = Astro.props as HeadProps;
 
 /**
@@ -153,10 +156,10 @@ const toJson = (schema: object) => JSON.stringify(schema).replace(/</g, '\\u003c
 <meta name="twitter:image" content={socialImageURL} />
 
 <meta name="google-site-verification" content="R4S40Rh0laFxWlBMFmr6nNqvc2QUowCa-EonPkLfis4" />
-<link rel="preload" href="/fonts/huninn-shell.woff2" as="font" type="font/woff2" crossorigin />
+{!lean && <link rel="preload" href="/fonts/huninn-shell.woff2" as="font" type="font/woff2" crossorigin />}
 
 <!-- GA4 只在正式網域載入：本機、預覽、CI 開頁面時一個請求都不會送出去 -->
-<script is:inline>
+<script is:inline define:vars={{ lean }}>
   if (location.hostname === 'wemee.github.io') {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { dataLayer.push(arguments); };
@@ -165,7 +168,8 @@ const toJson = (schema: object) => JSON.stringify(schema).replace(/</g, '\\u003c
     var ga = document.createElement('script');
     ga.async = true;
     ga.src = 'https://www.googletagmanager.com/gtag/js?id=G-L980F1NV6M';
-    document.head.appendChild(ga);
+    if (lean) addEventListener('load', function () { document.head.appendChild(ga); });
+    else document.head.appendChild(ga);
   }
 </script>
 

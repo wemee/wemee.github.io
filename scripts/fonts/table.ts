@@ -247,8 +247,8 @@ export const FONTS: Font[] = [
   { out: 'public/fonts/road-barlow.woff2', from: 'barlow', licence: 'public/fonts/road-barlow-OFL.txt', features: 'kern', text: () => `${ASCII}±×–` },
   {
     out: 'public/fonts/noto-black-parking.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt',
-    text: () => ON_THE_GROUND + han(code('src/pages/tools/parking/_app.ts', 'src/pages/tools/parking/_map.ts', 'src/pages/tools/parking/_plate.ts', 'src/pages/tools/parking/_spray.ts', 'src/lib/parking', 'src/lib/parking/art')
-      + pick('src/pages/tools/parking/index.astro', /(<div class="lot".*?)slot="about"/gs)),
+    text: () => ON_THE_GROUND + han(code('src/pages/tools/parking/find/_find.ts', 'src/pages/tools/parking/find/_map.ts', 'src/lib/parking', 'src/lib/parking/art')
+      + pick('src/pages/tools/parking/find/index.astro', /(<div class="find".*?)slot="about"/gs)),
   },
   { out: 'public/fonts/fat-digits.woff2', from: 'lilita', licence: 'public/fonts/fat-digits-OFL.txt', text: () => `${DIGITS}:+` },
   {

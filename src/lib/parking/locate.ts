@@ -5,8 +5,10 @@ import type { Fix } from './wayfind';
 const PER_FIX_TIMEOUT_MS = 25_000;
 /** 遲遲拿不到新座標時，可以接受多舊的快取座標 */
 const CACHED_FIX_MAX_AGE_MS = 30_000;
-/** 比這更舊就先不急著收工，等等看有沒有新的 */
-const SETTLED_MS = 10_000;
+/** 停車、熄火、拿手機大概要這麼久；比這更舊的座標是車還在開的時候量的，每一秒可能多差這麼多公尺（時速 30） */
+const SETTLED_MS = 10_000, DRIVING = 8;
+/** 暫時收不到，隔多久再試 */
+const RETRY_MS = 1000;
 /** 比這更舊的一律不收 */
 const STALE_MS = 120_000;
 
@@ -21,7 +23,11 @@ export interface SampleOptions {
   onBetter(fix: Fix): void;
   /** problem 是 null 表示有拿到座標 */
   onEnd(problem: LocateProblem | null): void;
+  /** 還沒拿到過座標，裝置說暫時收不到。還會繼續試，先讓他知道 */
+  onTrouble?(): void;
   geo?: Geolocation;
+  /** 還沒夠準的話，至少抓這麼久（毫秒） */
+  atLeast?: number;
 }
 
 /**
@@ -31,10 +37,9 @@ export interface SampleOptions {
  * 取樣時間是「最少等這麼久」而不是「最多」：冷開機拿到第一筆本來就可能要十幾秒，
  * 時間到卻還沒收到任何座標時要繼續等，不能直接判定失敗。
  */
-export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geolocation }: SampleOptions): () => void {
+export function sampleHere({ onBetter, onEnd, onTrouble, geo = globalThis.navigator?.geolocation, atLeast = SAMPLE_DURATION_MS }: SampleOptions): () => void {
   if (!geo) { onEnd('unsupported'); return () => {}; }
   let best: Fix | null = null;
-  let bestIsOld = false;
   let elapsed = false;
   let over = false;
 
@@ -42,6 +47,7 @@ export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geoloc
     over = true;
     geo.clearWatch(watch);
     clearTimeout(timer);
+    clearTimeout(retry);
   };
   const end = (problem: LocateProblem | null) => { if (!over) { stop(); onEnd(problem); } };
 
@@ -49,9 +55,11 @@ export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geoloc
     // 就算要求全新的，手機還是可能先丟出手上那一筆：開進地下室前在馬路上量的
     const age = ageOf(position);
     if (over || age > STALE_MS) return;
-    const fix = toFix(position), old = age > SETTLED_MS;
-    if (!best || (old === bestIsOld ? fix.accuracy < best.accuracy : bestIsOld)) { bestIsOld = old; onBetter((best = fix)); }
-    if (elapsed || (best.accuracy <= GOOD_ACCURACY_M && !bestIsOld)) end(null);
+    // 誤差要照實說：他看到數字夠小就會把手機收起來
+    const fix = toFix(position);
+    fix.accuracy += (Math.max(0, age - SETTLED_MS) / 1000) * DRIVING;
+    if (!best || fix.accuracy < best.accuracy) onBetter((best = fix));
+    if (elapsed || best.accuracy <= GOOD_ACCURACY_M) end(null);
   };
   let timer = setTimeout(() => {
     elapsed = true;
@@ -62,14 +70,20 @@ export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geoloc
     geo.getCurrentPosition(got, () => { /* 交給 watchPosition 的錯誤處理 */ }, {
       enableHighAccuracy: true, timeout: PER_FIX_TIMEOUT_MS, maximumAge: CACHED_FIX_MAX_AGE_MS,
     });
-  }, SAMPLE_DURATION_MS);
-  let watch = -1;
-  watch = geo.watchPosition(
-    got,
-    // 已經拿到堪用的座標時，後續的錯誤（例如逾時）就當作結束訊號
-    (error) => end(best ? null : error.code === error.PERMISSION_DENIED ? 'denied' : 'nosignal'),
-    { enableHighAccuracy: true, timeout: PER_FIX_TIMEOUT_MS, maximumAge: 0 },
-  );
+  }, atLeast);
+  let watch = -1, retry: ReturnType<typeof setTimeout> | undefined;
+  const failed = (error: GeolocationPositionError) => {
+    if (over) return;
+    if (error.code === error.PERMISSION_DENIED) return end(best ? null : 'denied');
+    if (elapsed) return end(best ? null : 'nosignal');
+    // GPS 剛醒來常常先說一次收不到，過一下就有了；有的瀏覽器報錯之後就不再送，所以重新訂一次
+    if (!best) onTrouble?.();
+    geo.clearWatch(watch);
+    clearTimeout(retry);
+    retry = setTimeout(listen, RETRY_MS);
+  };
+  const listen = () => { watch = geo.watchPosition(got, failed, { enableHighAccuracy: true, timeout: PER_FIX_TIMEOUT_MS, maximumAge: 0 }); };
+  listen();
   if (over) geo.clearWatch(watch);
   return stop;
 }
@@ -84,13 +98,4 @@ export function followMe(onFix: (fix: Fix) => void, onProblem: (problem: LocateP
     { enableHighAccuracy: true, timeout: 12_000, maximumAge: 5_000 },
   );
   return () => geo.clearWatch(watch);
-}
-
-/** 之前答應過給位置嗎。問不到（舊 Safari）就當作沒有，等使用者按了再問 */
-export async function alreadyAllowed(): Promise<boolean> {
-  try {
-    return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted';
-  } catch {
-    return false;
-  }
 }

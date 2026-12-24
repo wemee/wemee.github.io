@@ -1,0 +1,88 @@
+---
+/**
+ * 停車位置記錄器的第二頁：找車。從第一頁按「找車」進來，地圖和美術都在這裡。
+ * 網址另開一頁，第一頁才能什麼都不載。留言沿用 /tools/parking/ 的（key 不能變）。
+ */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_find.css';
+---
+<ToolLayout
+  workId="parking"
+  title="找車：上次停在哪條路、哪棟建築前面"
+  heading="找車"
+  description="打開就是上次停車的地圖：哪條路、哪棟建築前面，離你幾公尺、往哪個方向，還能看街景、用 Google 地圖走回去。旁邊是最近停過的 10 個地方。"
+  promise="停在哪只有你的瀏覽器知道。這一頁會向國土測繪中心要那附近的地圖圖磚（臺灣以外是 CARTO），除此之外沒有上傳。"
+  commentsPage="/tools/parking/"
+>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex" />
+    <link rel="preload" href="/fonts/road-barlow.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
+
+  <div class="find" id="find">
+    <p class="empty">還沒有停車紀錄。停好車的時候打開<a href="/tools/parking/">這一頁</a>，就會記下來。</p>
+
+    <div class="oops" hidden><span></span><button type="button" data-do="oops">我剛停好，算</button></div>
+
+    <section class="where" aria-label="車在哪">
+      <div class="map" hidden></div>
+      <canvas class="ground" aria-hidden="true" hidden></canvas>
+      <p class="tiles" hidden>地圖載不到，可能沒有網路。箭頭和距離還是準的。</p>
+    </section>
+
+    <section class="sign">
+      <p class="stay"></p>
+      <p class="label" hidden></p>
+      <div class="way">
+        <canvas class="arrow" aria-hidden="true" hidden></canvas>
+        <p><b class="far"></b><small class="how"></small></p>
+      </div>
+      <div class="big">
+        <button type="button" class="yes" data-do="walk" aria-pressed="false">帶我走回去</button>
+        <a class="street" target="_blank" rel="noopener noreferrer">看街景</a>
+        <a class="gwalk" target="_blank" rel="noopener noreferrer">Google 導航</a>
+      </div>
+    </section>
+
+    <section class="row" aria-label="最近停過的地方">
+      <div class="slots"></div>
+    </section>
+
+    <section class="more">
+      <div class="minor">
+        <button type="button" data-do="fee">算停車費</button>
+        <button type="button" data-do="share">傳給別人</button>
+        <button type="button" data-do="edit">寫字</button>
+        <button type="button" data-do="erase">塗掉這筆</button>
+        <a class="again" href="/tools/parking/">停到新的地方了</a>
+        <button type="button" class="mute" aria-label="靜音">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" /><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+        </button>
+      </div>
+      <form class="slip typing" hidden>
+        <label>地上要寫什麼<input type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="B2 C17、綠區 3-14、全聯對面" /></label>
+        <button type="submit">好</button>
+      </form>
+      <form class="slip feeing" hidden>
+        <label>每小時<input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="40" />元</label>
+        <label><select aria-label="多久跳一次"><option value="30">半小時</option><option value="60">一小時</option></select>跳一次</label>
+        <button type="submit">算</button>
+      </form>
+    </section>
+
+    <div class="toast" role="status" hidden><span></span><button type="button" data-do="undo">復原</button></div>
+  </div>
+
+  <Fragment slot="about">
+    <ul>
+      <li>地圖上的車就是上次停的地方，黃圈是當時的誤差範圍。人在附近的話，會連你一起框進來。</li>
+      <li>下面（電腦在右邊）是最近停過的 10 格，沒寫字的就噴上幾點停的。點一格，地圖就換過去。</li>
+      <li>按「帶我走回去」，箭頭會跟著手機轉，像倒車雷達一樣越近叫越快。指南針被磁鐵或鋼筋干擾會偏，那時候看地圖。</li>
+      <li>停車費是大概：第一個小時收整個小時，之後每半小時或每小時跳一次。免費時段、當日最高、會員折抵都沒有算，以繳費機為準。</li>
+    </ul>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import './_find';
+</script>

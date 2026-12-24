@@ -109,34 +109,3 @@ export function paintCells(ctx: Ctx, w: number, h: number, cells: Cell[], look: 
     }
   });
 }
-
-/** 輪胎壓過去的兩道痕，直的，在畫布座標 */
-export function tireTracks(ctx: Ctx, w: number, h: number, centers: number[], width: number, scale: number, across = false) {
-  const layer = canvas(w, h);
-  const g = layer.getContext('2d')!;
-  const length = across ? w : h;
-  for (const at of centers) {
-    g.save();
-    if (across) g.transform(0, 1, 1, 0, 0, 0);
-    g.translate(at - width / 2, 0);
-    const rib = width / 5;
-    for (let y = -rib; y < length + rib; y += rib * 0.92) {
-      g.fillStyle = 'rgba(20,18,26,.62)';
-      for (let i = 0; i < 5; i++) {
-        const lean = (i < 2 ? 1 : i > 2 ? -1 : 0) * rib * 0.34;
-        g.beginPath();
-        const x = i * rib, t = y + (i % 2) * rib * 0.45;
-        g.moveTo(x + rib * 0.1, t);
-        g.lineTo(x + rib * 0.88, t + lean);
-        g.lineTo(x + rib * 0.88, t + lean + rib * 0.6);
-        g.lineTo(x + rib * 0.1, t + rib * 0.6);
-        g.fill();
-      }
-    }
-    g.restore();
-  }
-  g.globalCompositeOperation = 'destination-out';
-  g.fillStyle = g.createPattern(grit(scale, 0.8), 'repeat')!;
-  g.fillRect(0, 0, w, h);
-  ctx.drawImage(layer, 0, 0);
-}

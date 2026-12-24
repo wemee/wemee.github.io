@@ -67,8 +67,8 @@
 #### 停車紀錄：localStorage `wemee_parking_records`
 
 - key 與讀寫在 `src/lib/parking/store.ts`；型別與 100 筆上限在 `src/lib/parking/geo.ts`。
-- 新版多了選填欄位 `leftAt`、`rate`、`step`、`photo`，`lat`／`lng`／`accuracy` 可以是 `null`。
-- 另外的儲存：`wemee_parking_records_broken`（讀不懂的舊內容備份）、`wemee:parking:rate`（上次的費率）、IndexedDB `wemee-parking` 的 `photos`。
+- 新版多了選填欄位 `passing`（打開是為了找車，不算停車）、`rate`、`step`，`lat`／`lng`／`accuracy` 可以是 `null`。
+- 另外的儲存：`wemee_parking_records_broken`（讀不懂的舊內容備份）、`wemee:parking:rate`（上次的費率）、`wemee:parking:auto`（用過一次，之後打開就記）、`wemee:parking:finding`（找車頁最後開著的時間）、`wemee:parking:tap`（上次點畫面的時間）。
 
 ```json
 [{ "id": "3f0c6c1e-5a55-4d5c-9b0f-0a6c1f1f2b11", "lat": 25.033012, "lng": 121.565412, "accuracy": 12, "timestamp": 1766505600000, "label": "B2 A區" }]
@@ -76,7 +76,7 @@
 
 - `lat`、`lng` 6 位小數；`accuracy` 是整數公尺；沒填備註時 `label` 是 `""`；新到舊排序。
 - `id` 通常是 uuid，舊瀏覽器會是「毫秒-亂數」，不要假設格式。
-- `parseRecords`（`geo.ts:166` 起）遇到缺欄位或型別不對的，會整筆丟掉。新增欄位若設成必填，舊紀錄會全部消失。
+- `parseRecords`（`geo.ts`）遇到缺欄位或型別不對的，會整筆丟掉。新增欄位若設成必填，舊紀錄會全部消失。
 
 #### 皮克敏計時：localStorage `t3calc`
 
@@ -551,7 +551,8 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | Google Analytics | `Head.astro` | 見 4.7 |
 | KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
 | Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新。放在 repo 裡的 woff2 由 `npm run fonts` 重切，`fonts.test.ts` 會擋漏字 |
-| CARTO 深色圖磚 | `src/pages/tools/parking/_map.ts` | 見下方 |
+| 國土測繪中心電子地圖圖磚 | `src/pages/tools/parking/find/_map.ts` | 臺灣範圍，免 key；標示要保留 |
+| CARTO 深色圖磚 | `src/pages/tools/parking/find/_map.ts` | 臺灣以外才用，見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |
 | Google Maps | 停車頁外連（`src/lib/parking/geo.ts`） | 只是連結 |

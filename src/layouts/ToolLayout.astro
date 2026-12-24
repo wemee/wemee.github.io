@@ -25,6 +25,7 @@ interface Props extends Omit<HeadProps, 'articleDate' | 'articleAuthor' | 'artic
   /** 純文字。會同時輸出成搜尋引擎看得懂的 FAQPage */
   faq?: { q: string; a: string }[];
   comments?: boolean;
+  commentsPage?: string;
   bodyClass?: string;
 }
 
