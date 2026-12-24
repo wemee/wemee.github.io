@@ -1,7 +1,9 @@
 /** 房間裡站著整棟公寓，其中一間就是這一間。沒人碰就慢慢往裡掉，點一下猛地掉一層，永遠掉不完 */
 import { lerp, reducedMotion } from '@/lib/kit/juice';
+import { sound } from '@/lib/kit/sound';
 import { buildHouse, Fall, levels, ME, type House } from '@/lib/home/droste';
 import { Bake, drawFall, type Art, type Sign } from '@/lib/home/droste.draw';
+import { audible } from '@/lib/home/hush';
 import { paintShaft } from '@/lib/home/shaft';
 import { onTap, paper, type Room } from '../room';
 import { ROOMS } from '../rooms';
@@ -98,13 +100,18 @@ export function mount(box: HTMLElement): Room {
   const inked = () => { stale = true; };
   document.fonts.addEventListener('loadingdone', inked);
 
+  const boom = () => { if (audible()) sound.thud({ freq: 74, gain: 0.36, release: 0.34, id: 'fall', gap: 180 }); };
   const drop = () => {
     shown = true;
     fall.drop();
+    boom();
   };
   onTap(box, drop);
   // 減少動態的人是點了這一間才開門的，那一下就算數
-  if (still) fall.drop();
+  if (still) {
+    fall.drop();
+    boom();
+  }
   return {
     destroy() {
       sheet.loop.destroy();
