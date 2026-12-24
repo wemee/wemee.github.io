@@ -81,7 +81,7 @@ describe('急冷到 1.5', () => {
     if (process.env.SHOW) console.log(JSON.stringify({ ...tally, latest, slowest, cuts }));
     expect(tally.up).toBeGreaterThan(1);
     expect(tally.down).toBeGreaterThan(1);
-    // 頁面上寫「大約每三場會僵住一場」：跑 48 場是 11～16 場，這裡場數少，放寬一點
+    // 頁面上寫「大約每三場會僵住一場」：跑過 48 場僵了 11 場。這裡場數少，放寬一點
     expect(tally.locked / games).toBeGreaterThan(0.15);
     expect(tally.locked / games).toBeLessThan(0.55);
     expect(tally.alone).toBeLessThanOrEqual(tally.locked * 0.2);
