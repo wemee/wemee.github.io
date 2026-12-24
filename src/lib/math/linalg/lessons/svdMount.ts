@@ -268,8 +268,13 @@ export function mountSvd(stage: HTMLElement) {
   async function picture(n: number): Promise<void> {
     which = n % PICS.length;
     const mine = which;
-    const image = await load(PICS[which].url);
+    const image = await load(PICS[which].url).catch(() => null);
     if (mine !== which || board) return;
+    if (!image) {
+      [truth, caption] = [true, '圖沒載到，按換一張'];
+      label();
+      return paper.redraw();
+    }
     title = PICS[which];
     // 減少動態效果的人看不到示範，直接給一張看得出來的
     show(sample(image, image.naturalWidth, image.naturalHeight), SIDE, reducedMotion() && !paper.touched ? 12 : 1);

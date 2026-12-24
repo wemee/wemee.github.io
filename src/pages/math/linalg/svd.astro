@@ -26,7 +26,7 @@ import Tex from '@/components/math/Tex.astro';
   <Note id="all" hint="夾子一路拉到底">全疊上去就是原圖，一格都不差。可是記的數字反而比原圖多：省，是省在<strong>不用疊完</strong>。</Note>
 
   <Formula
-    tex={String.raw`A\approx\p{l1}{\sigma_1u_1v_1^{\top}}+\cdots+\p{lk}{\sigma_ku_kv_k^{\top}}`}
+    tex={String.raw`A\approx\p{l1}{\sigma_1u_1v_1^{\top}}{+}\cdots{+}\p{lk}{\sigma_ku_kv_k^{\top}}`}
     parts={{ l1: '第一塊，最大', lk: '夾子停的那一塊' }}
     say="A 大約等於 k 塊布加起來，每一塊是 sigma 乘 u 乘 v 的轉置"
     idle="一項就是一塊布"
@@ -65,7 +65,7 @@ import Tex from '@/components/math/Tex.astro';
     <p>一堆資料一列一筆排成表，先減掉平均再拆，最大那塊的一橫排就是<a href="/math/linalg/projection/">投影那一課</a>最後提到的主成分。把「誰給哪部電影幾分」排成表，用少少幾塊布去湊已經有的分數，空格就有了猜測，推薦系統有一大類是從這個想法長出來的。</p>
     <h2>倒著走回去</h2>
     <p>三步都能倒著做：轉回來、除以倍數、再轉回來。倍數是 0 的那個方向已經壓扁，救不回來，就當作 0，這樣得到的叫偽反矩陣，<a href="/math/linalg/projection/">最小平方</a>用它一步就解完。</p>
-    <p>最大的奇異值除以最小的，叫條件數。它是 1000，代表輸入抖一點點，解出來的答案最壞會抖 1000 倍。電腦算矩陣的時候，最怕碰到這種。</p>
+    <p>最大的奇異值除以最小的，叫條件數。它是 1000，代表輸入差 0.1%，解出來的答案最壞會差到一倍。電腦算矩陣的時候，最怕碰到這種。</p>
   </section>
 </MathLayout>
 

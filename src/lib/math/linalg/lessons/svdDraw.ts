@@ -169,15 +169,14 @@ export function plan(w: number, h: number): Layout {
   }
   // 右邊那欄要放得下按鈕和「目前記了幾個數字」
   const size = Math.min(h - 214, w * 0.6, w - 322);
-  const x = Math.max((w - size - 330) / 2, 30) + 18;
+  const y = 34 + size + 42;
+  const top = h < 640 ? 60 : 74;
+  // 布盡量大塊，但是下面要留給三行字和三顆疊起來的按鈕（148 高）；真的留不出來就把按鈕改排一列
+  const one = clamp(y - top - UNDER - 150, size * 0.3, Math.min(w - size - 142, 300));
+  const row = top + one + UNDER + 150 > y + 1;
+  const x = Math.max((w - size - 62 - Math.max(one, 190)) / 2, 48);
   const art = { x, y: 34, w: size, h: size };
-  const right = art.x + size + 62;
-  const low = h < 640;
-  const one = Math.min(w - right - 30, 226, size * (low ? 0.3 : 0.38));
-  const top = low ? 60 : 74;
-  const y = art.y + size + 42;
-  // 三顆按鈕疊起來 148 高，會碰到曬衣繩就改排一列
-  const row = top + one + UNDER + 150 > y;
+  const right = x + size + 62;
   return { small, art, one: { x: right, y: top, w: one, h: one }, rope: { x0: 26, x1: w - 26, y, sag: 9, most: clamp(h - y - (row ? 80 : 22), 40, 100) }, row };
 }
 
@@ -276,10 +275,12 @@ export function drawScene(p: Plot, s: Scene): void {
     threads(g, art, small ? 4 : 6);
   } else {
     dots(g, s.now, n, art);
+    // 一口氣拉很多塊的時候，每塊都淡一點，才不會把圖蓋住
+    const fresh = s.flights.filter((f) => f.k >= 1).length;
     for (const f of s.flights) if (f.k >= 1 && f.n < total) {
       // 貼上去的那一下：看得出這塊布塗了哪裡、擦了哪裡
       g.save();
-      g.globalAlpha = Math.max(1 - (f.k - 1) * 1.6, 0) * 0.62;
+      g.globalAlpha = (Math.max(1 - (f.k - 1) * 1.6, 0) * 0.6) / fresh;
       stretch(g, at(f.n).cloth, art);
       g.restore();
     }

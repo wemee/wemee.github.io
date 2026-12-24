@@ -65,7 +65,7 @@ import { CLOCKS } from '@/lib/math/linalg/lessons/eigen';
     <h2>不轉也猜得到</h2>
     <p>兩個倍數加起來，等於矩陣左上角加右下角（叫跡）；乘起來，等於行列式。雙鈴鐘是 3 和 1：<Tex t={String.raw`3+1=2+2`} />，<Tex t={String.raw`3\times1=2\times2-1\times1`} />。有一個倍數是 0，就代表那個方向整個被壓扁，矩陣沒有反矩陣。</p>
     <h2>為什麼大家都喜歡對稱的</h2>
-    <p>左右對稱的矩陣（<Tex t={String.raw`A^{\top}=A`} />）永遠湊得齊一組互相垂直的線，倍數也一定是實數，不會有懷錶和方鐘那種事。線互相垂直，拆成兩半就只是量影子，<Tex t={String.raw`P^{-1}=P^{\top}`} />，連反矩陣都不用算。主成分用的矩陣就是對稱的。</p>
+    <p>沿著對角線對摺會重疊的矩陣（<Tex t={String.raw`A^{\top}=A`} />）永遠湊得齊一組互相垂直的線，倍數也一定是實數，不會有懷錶和方鐘那種事。線互相垂直，拆成兩半就只是量影子，<Tex t={String.raw`P^{-1}=P^{\top}`} />，連反矩陣都不用算。主成分用的矩陣就是對稱的。</p>
     <p>拆成兩半這個動作，其實是上一課的<a href="/math/linalg/change-of-basis/">換基底</a>：改用這兩條線當格子，矩陣就只剩對角線上兩個數字。那沒有線的方鐘怎麼辦？下一課的<a href="/math/linalg/svd/">奇異值分解</a>什麼矩陣都拆得開。</p>
   </section>
 </MathLayout>

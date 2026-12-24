@@ -70,8 +70,8 @@ export function drawCase(g: Ctx, o: Face): Pt {
     const tip = polar(x, y, r * 1.5, Math.PI / 2 + swing);
     line([polar(x, y, r * 1.1, Math.PI / 2), tip], 71, w);
     fill(g, arc(...tip, r * 0.075), INK);
-    // 鈴鈴鈴：兩邊各三道
-    if (ring > 0.1) for (const s of [-1, 1]) for (let n = 0; n < 3; n++) {
+    // 鈴鈴鈴：兩邊各兩道
+    if (ring > 0.1) for (const s of [-1, 1]) for (let n = 0; n < 2; n++) {
       const t = Math.PI / 2 - s * (0.36 + n * 0.3);
       const far = 1.74 + 0.1 * Math.sin(time * 60 + n * 2);
       brush(g, [polar(x, y, r * far, t), polar(x, y, r * (far + 0.2), t)], 'ink', { width: w * 1.1, seed: 170 + n, alpha: Math.min(ring * 2, 1) });
