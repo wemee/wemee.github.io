@@ -26,7 +26,8 @@ export function frameOf({ w, h, u }: Scene): Frame {
   return {
     x0: phone ? 30 : 88, right: w - (phone ? 46 : 128), band,
     top: Math.round(h - (phone ? 196 : 176) - band - 168 * lampSize(99, u)),
-    sky: phone ? 214 : Math.min(186, Math.round(h * 0.24)),
+    // 平板寬度的大數字排在標題下面（Fold.astro），星星要再讓下來一點
+    sky: phone ? 214 : w <= 1180 ? Math.round(138 + clamp(h * 0.11, 60, 104)) : Math.min(186, Math.round(h * 0.24)),
   };
 }
 

@@ -263,10 +263,11 @@ export const make: MakePlay = (stage, panel) => {
       else if (count < 24) line = `拉過 ${count} 個偶數，最少的是 ${low.n}，有 ${low.ways} 組。`;
       else line = `拉過 ${comma(count)} 個偶數了。這題源自 1742 年哥德巴赫和歐拉的通信，到現在也沒有人找到 0 組的。`;
     }
-    if (line === told) return;
-    told = line;
+    // 畫面上那句可能沒變，但換了一個數，念出來的那幾組就不一樣
+    if (list + line === told) return;
+    told = list + line;
     say.textContent = line;
-    status.textContent = list + line;
+    status.textContent = told;
   }
 
   // 減少動態效果的人直接看摺好的樣子，要自己摺再按「攤開」

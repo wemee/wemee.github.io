@@ -16,7 +16,7 @@
 
 <style>
   /* 數字的右邊釘住，拉的時候才不會左右抖 */
-  .sum { position: absolute; inset: 9% 0 auto; display: grid; grid-template-columns: 48% 1fr; align-items: end; gap: 0 16px; line-height: 1; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .sum { position: absolute; inset: 9% 0 auto; display: grid; grid-template-columns: max(48%, 640px) 1fr; align-items: end; gap: 0 16px; line-height: 1; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
   .num { justify-self: end; font-size: clamp(60px, 11vh, 104px); font-weight: 400; }
   .side { display: grid; gap: 8px; padding-bottom: 0.4em; font-size: clamp(24px, 4vh, 36px); }
   .eq { min-height: 1em; margin-left: -0.15em; color: var(--dim); }
@@ -29,6 +29,8 @@
   .pull .main { min-width: 148px; }
   .key[hidden] { display: none; }
   .aloud { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* 不夠寬的時候，五位數會壓到左邊的標題，改排到標題下面。draw.ts 的 sky 也是看這個寬度 */
+  @media (max-width: 1180px) { .sum { inset: 132px 0 auto; grid-template-columns: 48% 1fr; } }
   @media (max-width: 640px) {
     .sum { inset: 128px 0 auto; gap: 0 10px; }
     .num { font-size: 64px; }
