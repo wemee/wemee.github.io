@@ -1,1 +1,55 @@
-<div class="foot"></div>
+---
+/** 開關的面板：你站的那盞被誰碰過、現在發生什麼、派人的按鈕。接線在 lib/math/primes/switches/index.ts */
+const TIMES = [[1, '1 次'], [2, '2 次'], [3, '3 次'], [4, '更多']] as const;
+---
+<div class="foot">
+  <div class="who">
+    <span class="shown" aria-hidden="true"><span class="name"><span>第</span> <b></b> <span>盞</span></span><span class="chips"></span><span class="end"></span></span>
+    <span class="read-out sr" role="status"></span>
+  </div>
+  <p role="status"><span class="say"></span><span class="lit sr"></span></p>
+  <div class="row">
+    <button type="button" class="key go">派 1 號</button>
+    <button type="button" class="key rest">剩下的一起去</button>
+    <div class="times" role="group" aria-label="只亮被碰過幾次的" hidden>
+      <span class="only" aria-hidden="true">只亮被碰過</span>
+      {TIMES.map(([n, label]) => <button type="button" class="key" data-times={n} aria-pressed="false">{label}</button>)}
+    </div>
+    <button type="button" class="key swap" hidden>換個派法</button>
+  </div>
+</div>
+
+<style>
+  .foot { text-align: center; }
+  /* .key 自己有 display，要壓過去 */
+  .foot .row [hidden] { display: none; }
+  .who { height: 32px; line-height: 32px; visibility: hidden; white-space: nowrap; }
+  .who:global(.on) { visibility: visible; }
+  .shown { display: inline-flex; align-items: center; gap: 10px; }
+  .who:global(.ask) :is(.name, .chips) { display: none; }
+  .who b { color: var(--cream); font-weight: 400; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .name, .end, .only { color: var(--dim); }
+  .chips { display: flex; gap: 3px; }
+  /* 一個人一格，照順序：黃的是他打開的，空的是他關掉的 */
+  .chips :global(i) { min-width: 26px; padding: 0 5px; border: 1px solid var(--edge); background: var(--ink); font-style: normal; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .chips :global(.open) { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+  .chips :global(.alone) { outline: 2px solid var(--red); outline-offset: 1px; }
+  p { min-height: 30px; margin: 2px 0 8px; line-height: 30px; text-wrap: balance; }
+  .row { display: flex; justify-content: center; gap: 8px; min-height: 48px; }
+  .times { display: flex; align-items: center; gap: 8px; }
+  .rest[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
+  .only { margin-right: 4px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 1100px) { p { min-height: 48px; line-height: 24px; } }
+  @media (max-width: 640px) {
+    p { font-size: 16px; }
+    .only, .name span { display: none; }
+    .shown { gap: 7px; font-size: 15px; }
+    .chips { gap: 2px; }
+    .chips :global(i) { min-width: 18px; padding: 0 3px; font-size: 14px; }
+    .row, .times { gap: 6px; }
+    .row > .key { flex: 1; padding: 0 6px; }
+    .times { flex: 3.4; }
+    .times .key { flex: 1; min-width: 44px; padding: 0; }
+  }
+</style>
