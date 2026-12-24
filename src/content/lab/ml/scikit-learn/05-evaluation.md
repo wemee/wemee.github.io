@@ -14,6 +14,8 @@ tags: [scikit-learn, evaluation, cross-validation, confusion-matrix, roc-auc]
 
 把門檻拉低到 0.04，5 個病人全部抓到，準確率反而掉到 71%。
 
+再往左就沒有好處了。拉到底，100 個人叫回來 95 個，裡面只有 5 個有病。這跟全部說沒病一樣，等於沒篩。
+
 ## 錯有兩種
 
 那條線把 100 個人切成四格，這就是**混淆矩陣**：
@@ -28,7 +30,7 @@ tags: [scikit-learn, evaluation, cross-validation, confusion-matrix, roc-auc]
 ## 三個問法
 
 - **recall**：真的生病的人裡，抓到幾成？抓到 ÷（抓到＋漏掉）
-- **precision**：被叫回來的人裡，幾成真的有病？抓到 ÷（抓到＋嚇到）
+- **precision**：被叫回來的人裡，幾成真的有病？抓到 ÷（抓到＋嚇到）。0.04 的時候是 15%，拉到底只剩 5%。
 - **F1**：上面兩個的調和平均，有一個很低它就很低。
 
 門檻往低的地方拉，recall 只會上升或不變，precision 通常會往下掉。要停在哪裡，要問的是漏掉一個的代價，數學不會替你決定。

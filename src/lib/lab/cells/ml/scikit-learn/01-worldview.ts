@@ -15,10 +15,11 @@ const y_test = test.map((i) => y[i]);
 
 export const WHO = ['knn', 'logreg', 'tree', 'svc'] as const;
 type Who = (typeof WHO)[number];
+/** 不寫參數，手機的選單才放得下。邏輯迴歸 36 步就收斂，用不到 max_iter=1000；樹的 random_state=42 寫在 note */
 const CODE: Record<Who, string> = {
   knn: 'KNeighborsClassifier()',
-  logreg: 'LogisticRegression(max_iter=1000)',
-  tree: 'DecisionTreeClassifier(random_state=42)',
+  logreg: 'LogisticRegression()',
+  tree: 'DecisionTreeClassifier()',
   svc: 'SVC()',
 };
 const SHORT: Record<Who, string> = { knn: 'KNeighbors', logreg: 'Logistic', tree: 'Tree', svc: 'SVC' };
@@ -88,8 +89,11 @@ function flower(ctx: Ctx, cx: number, cy: number, cm: number, { x, y: wide }: { 
   ctx.restore();
 }
 
+/** 模型名、它的答案、準確率，一列要這麼寬 */
+const ROW = 236;
+
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
-  const side = wide(w) ? Math.min(270, w * 0.33) : 0;
+  const side = wide(w) ? ROW + 34 : 0;
   const foot = side ? 0 : 118;
   const ax = axes(ctx, { box: [0, 0, w - side, h - foot], x: X, y: Y, xlabel: '花瓣長 cm', ylabel: '花瓣寬 cm', yticks: [0, 1, 2] });
   const model = fitted(v.who);
@@ -124,13 +128,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     rows.forEach((r, i) => row(ctx, r, left, listTop + 6 + i * 23, side - 34, v.who));
   } else {
     const top = h - foot + 12;
-    const cm = 8;
-    flower(ctx, 52, top + 56, cm, v.flower, k);
+    // 再窄一點的手機，花畫小，右邊那張表才放得完整
+    const left = clamp(w - ROW, 88, 122);
+    flower(ctx, left * 0.43, top + 56, left / 15.3, v.flower, k);
     ctx.textAlign = 'left';
     ctx.font = `700 19px ${MONO}`;
     ctx.fillStyle = WORD[k];
-    ctx.fillText(SPECIES[k], 122, top + 15);
-    rows.forEach((r, i) => row(ctx, r, 122, top + 40 + i * 21, w - 122, v.who));
+    ctx.fillText(SPECIES[k], left, top + 15);
+    rows.forEach((r, i) => row(ctx, r, left, top + 40 + i * 21, w - left, v.who));
   }
   return ax;
 }
@@ -146,7 +151,7 @@ function row(ctx: Ctx, { who, k }: { who: Who; k: number | null }, x: number, y:
   mark(ctx, x + 97, y - 4.5, 4.5, k, null);
   ctx.fillStyle = WORD[k];
   ctx.fillText(SPECIES[k], x + 108, y);
-  if (w < 236) return;
+  if (w < ROW) return;
   ctx.textAlign = 'right';
   ctx.fillStyle = on ? INK.white : INK.dim;
   ctx.fillText(`${(accuracy(who) * 100).toFixed(1)}%`, x + w, y);
@@ -174,7 +179,7 @@ export default defineCell({
     { set: 'who', to: 'logreg', hold: 900 },
     { set: 'who', to: 'tree', hold: 900 },
   ],
-  note: '每顆網點都拿去問過模型一次：顏色是它的答案，大小是它的把握（predict_proba）。SVC 預設不給機率，所以印得一樣大。右邊的百分比是測試集 38 朵的準確率。為了畫在平面上，這裡只用花瓣的長和寬；notebook 用全部四個特徵。',
+  note: '每顆網點都拿去問過模型一次：顏色是它的答案，大小是它的把握（predict_proba）。SVC 預設不給機率，所以印得一樣大。百分比是測試集 38 朵的準確率。為了畫在平面上，這裡只用花瓣的長和寬；notebook 用全部四個特徵。決策樹遇到一樣好的兩刀會隨機挑一刀，這裡固定用 random_state=42。',
   leaves: '每個模型切出來的線都不一樣，那條線到底是怎麼來的？',
 
   run(out) {

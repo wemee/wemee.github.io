@@ -5,7 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { axes, dot, SANS, type Ctx } from '@/lib/lab/plot';
 import { CURVE } from '@/lib/lab/sklearn/data';
 import { polyfit, r2 } from '@/lib/lab/sklearn/models';
-import { wide } from '@/lib/lab/sklearn/plane';
+import { keepIn, wide } from '@/lib/lab/sklearn/plane';
 
 const at = (ids: number[]) => ({ x: ids.map((i) => CURVE.x[i]), y: ids.map((i) => CURVE.y[i]) });
 export const SEEN = at(CURVE.train);
@@ -163,6 +163,7 @@ export default defineCell({
   leaves: '管線裡多塞了一個 StandardScaler()，它到底做了什麼？',
 
   run(out) {
+    keepIn(out);
     const view = calm(out.values.degree, out.values.peek);
     const stage = out.canvas({ height: (w) => (wide(w) ? [290, 350] : [290, 380]), label: '多項式迴歸' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {

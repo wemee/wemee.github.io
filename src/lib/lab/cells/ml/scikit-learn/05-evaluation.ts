@@ -28,6 +28,8 @@ export function tally(t: number): Tally {
 
 /** 門檻越低刻度越密，因為大多數人的機率都在 0.1 以下 */
 export const TS = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.23, 0.26, 0.3, 0.4, 0.5, 0.7, 0.99];
+/** 門檻拉到這裡，病人就抓齊了；再低只會多嚇到人 */
+export const ENOUGH = Math.max(...TS.filter((t) => tally(t).caught === SICK));
 const X: [number, number] = [0.004, 1];
 const SPLIT = 0.36; // 上面那層（病人）佔多高
 
@@ -172,8 +174,12 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillStyle = INK.dim;
   ctx.fillText('準確率', x, by + 70);
 
+  // precision：往左拉到底，換這個數字很難看
+  const called = n.caught + n.scared;
+  ctx.fillText(called ? `叫回來 ${called} 人，${Math.round((n.caught / called) * 100)}% 有病` : '沒有叫任何人回來', x, by + 94);
+
   // ROC：這條線走到哪，曲線就長到哪
-  const top = by + 86;
+  const top = by + 108;
   const roc = axes(ctx, { box: [x - 16, top, side - 14, h - top], x: [-0.03, 1], y: [0, 1.05], xticks: [0, 1], yticks: [0, 1], xlabel: '嚇到幾成', ylabel: '抓到幾成' });
   const spot = (t: number) => {
     const c = tally(t);
@@ -190,6 +196,18 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.arc(roc.px(here[0]), roc.py(here[1]), 6, 0, 7);
   ctx.fill();
   return ax;
+}
+
+/** 這個門檻值不值得。兩頭都要說不行：太高一個都抓不到，太低等於沒篩 */
+export function verdict(t: number): string {
+  const n = tally(t);
+  const acc = `${Math.round(n.accuracy * 100)}%`;
+  const called = n.caught + n.scared;
+  if (n.scared > WELL * 0.9) return `幾乎全部叫回來，跟全部說沒病一樣沒用：${called} 個裡只有 ${n.caught} 個有病。`;
+  if (t < ENOUGH) return `${ENOUGH} 就抓齊了。再往左只會多嚇到人：叫回來 ${called} 個，只有 ${n.caught} 個有病。`;
+  if (n.caught === SICK) return `5 個都抓到了，代價是嚇到 ${n.scared} 個人。準確率掉到 ${acc}，卻比較有用。`;
+  if (n.caught) return `準確率掉到 ${acc}，可是抓到 ${n.caught} 個。該不該再往左，看你比較怕哪一種錯。`;
+  return n.scared ? `先嚇到 ${n.scared} 個健康的人，病人還沒抓到。再往左。` : `全部說沒病也有 ${acc}。它一個病人都沒抓到。`;
 }
 
 export default defineCell({
@@ -242,11 +260,7 @@ export default defineCell({
       view.t = v.t;
       view.been.add(v.t);
       stage.label = `門檻 ${v.t}：抓到 ${n.caught} 個病人，漏掉 ${n.missed} 個，嚇到 ${n.scared} 個健康的人，準確率 ${Math.round(n.accuracy * 100)}%`;
-      const acc = `${Math.round(n.accuracy * 100)}%`;
-      if (n.caught === SICK) out.say(`5 個都抓到了，代價是嚇到 ${n.scared} 個人。準確率掉到 ${acc}，卻比較有用。`);
-      else if (n.caught) out.say(`準確率掉到 ${acc}，可是抓到 ${n.caught} 個。該不該再往左，看你比較怕哪一種錯。`);
-      else if (changed.includes('t')) out.say(n.scared ? `先嚇到 ${n.scared} 個健康的人，病人還沒抓到。再往左。` : `全部說沒病也有 ${acc}。它一個病人都沒抓到。`);
-      else out.say(null);
+      out.say(n.caught || changed.includes('t') ? verdict(v.t) : null);
     };
   },
 });

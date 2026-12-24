@@ -235,11 +235,15 @@ export default defineCell({
       const { cv, test } = view.coins.tries[best];
       stage.label = `試了 ${v.n} 組，驗證最高 ${pct(cv)}${opened ? `，測試集 ${pct(test)}` : ''}`;
       if (opened) {
-        if (v.n < 20) out.say(`測試集 ${pct(test)}。答案是銅板丟的，本來就只有五成。`);
-        else if (test < 0.6) out.say(`${pct(cv)} 打回 ${pct(test)}。挑最高分這個動作，挑到的是運氣。`);
-        else out.say(`這批剛好也有 ${pct(test)}，還是運氣。換 \`default_rng\` 的數字，多拆幾次看看。`);
+        if (test >= 0.6) out.say(`這批剛好也有 ${pct(test)}，還是運氣。換 \`default_rng\` 的數字，多拆幾次看看。`);
+        else if (v.n < 20) out.say(`測試集 ${pct(test)}。答案是銅板丟的，本來就只有五成。`);
+        else if (cv - test < 0.08) out.say(`驗證 ${pct(cv)}，測試 ${pct(test)}，差不多都是亂猜。換 \`default_rng\` 的數字再試一批。`);
+        else out.say(`${pct(cv)} 打回 ${pct(test)}。挑最高分這個動作，挑到的是運氣。`);
       } else if (v.n >= 60) out.say(`試了 ${v.n} 組，最高 ${pct(cv)}。答案明明是亂的。按最後一行，拆封條。`);
-      else if (changed.includes('n') && v.n > 1) out.say(`試了 ${v.n} 組，最高 ${pct(cv)}。再多試幾組，還會更高。`);
+      else if (changed.includes('n') && v.n > 1) {
+        const more = view.coins.tries[view.coins.best[TRIES - 1]].cv > cv;
+        out.say(`試了 ${v.n} 組，最高 ${pct(cv)}。${more ? '再多試幾組，還會更高。' : '繼續拖，把一百組都試完。'}`);
+      }
       else if (changed.includes('seed') && changed.length === 1) out.say('換了一批銅板，重丟的，跟剛才那批沒有關係。');
       else out.say(null);
     };

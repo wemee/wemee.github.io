@@ -142,6 +142,15 @@ export function createScreen(): Screen {
   };
 }
 
+/**
+ * 沒人碰時自己示範的那根假手指，往右拖會跑到手機螢幕外面，整頁就被撐寬（02 會變成 481px）。
+ * 該擋的地方是共用的 live/mount.ts，那邊修好就可以拿掉這個。
+ */
+export function keepIn({ el }: { el: HTMLElement }) {
+  const cell = el.closest<HTMLElement>('.cell');
+  if (cell) cell.style.overflowX = 'clip';
+}
+
 /** 可以拖的把手：黃的，全站只有能動的東西是這個顏色 */
 export function grip(ctx: Ctx, x: number, y: number, r = 11, hot = false) {
   ctx.save();

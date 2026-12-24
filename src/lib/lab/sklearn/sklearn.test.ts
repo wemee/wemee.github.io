@@ -7,6 +7,7 @@ import * as c4 from '../cells/ml/scikit-learn/04-preprocessing';
 import * as c5 from '../cells/ml/scikit-learn/05-evaluation';
 import * as c6 from '../cells/ml/scikit-learn/06-unsupervised';
 import * as c7 from '../cells/ml/scikit-learn/07-trees';
+import { createRng } from '@/lib/kit';
 import answers from './answers.json';
 import { coast } from './coast';
 import { toss, TRIES } from './coin';
@@ -96,6 +97,35 @@ describe('05 門檻', () => {
   });
 });
 
+describe('那句話和畫面要說同一件事', () => {
+  it('02：騙得到的才說整塊地跟著錯，騙不到就叫人換一朵', () => {
+    const sea = c2.survey(60, 40);
+    const honest = IRIS.train.map((i) => IRIS.y[i]);
+    const was = c2.rule(sea, honest, 1);
+    const shares = honest.map((k, i) => c2.rule(sea, honest.map((v, n) => (n === i ? (k + 1) % 3 : v)), 1).filter((v, p) => v !== was[p]).length / was.length);
+    // 兩種花都很多，所以兩句話都會有人看到
+    expect(shares.filter((s) => s < 0.01).length).toBeGreaterThan(40);
+    expect(shares.filter((s) => s >= 0.01).length).toBeGreaterThan(15);
+    expect(c2.verdict(1, 0.065)).toContain('整塊地');
+    expect(c2.verdict(1, 0.002)).toContain('只騙走 0.2%');
+    expect(c2.verdict(75, 0.098)).toContain('9.8%');
+  });
+  it('04：沒換人就不提紅線，留下三個以上不說「只剩」', () => {
+    const kept = Array.from({ length: 45 }, (_, i) => c4.near(i, true).filter((n) => c4.near(i, false).includes(n)).length);
+    expect(kept[6]).toBe(5);
+    expect(c4.verdict(5)).not.toContain('紅線');
+    for (const k of kept.filter((n) => n >= 3)) expect(c4.verdict(k)).not.toContain('只剩');
+    expect(c4.verdict(kept[1])).toContain('只換掉 1 個');
+  });
+  it('05：拉到底不能說比較有用。0.04 抓齊，再低只多嚇到人', () => {
+    expect(c5.ENOUGH).toBe(0.04);
+    expect(c5.verdict(0.04)).toContain('比較有用');
+    for (const t of c5.TS.filter((v) => v < c5.ENOUGH)) expect(c5.verdict(t)).not.toContain('比較有用');
+    expect(c5.verdict(0.01)).toContain('95 個裡只有 5 個有病');
+    expect(c5.verdict(0.5)).toContain('一個病人都沒抓到');
+  });
+});
+
 describe('06 KMeans', () => {
   it('走幾步、inertia 多少，都跟 sklearn 一樣', () => {
     for (const { start, steps, inertia } of answers.kmeans) {
@@ -104,12 +134,41 @@ describe('06 KMeans', () => {
     }
     expect(answers.kmeans10).toBeCloseTo(c6.BEST, 1);
   });
-  it('預設的起點走得到最好，另一組會卡住；最好的那次也只對上 125 朵左右', () => {
+  it('預設的起點走得到最好，150 朵對上 123 朵（課文也這樣寫）；卡住的那種，用最好的配法也只有 87 朵', () => {
     const good = c6.run([48, 49, 47]);
     expect(c6.stuck(good)).toBe(false);
-    expect(c6.stuck(c6.run([9, 41, 48]))).toBe(true);
-    expect(c6.agree(good)).toBeGreaterThan(120);
-    expect(c6.agree(good)).toBeLessThan(130);
+    expect(good.agree).toBe(123);
+    const bad = c6.run([98, 18, 47]);
+    expect(c6.stuck(bad)).toBe(true);
+    expect(bad.agree).toBe(87);
+    expect([...bad.hue].sort()).toEqual([0, 1, 2]);
+  });
+  it('畫面上講的機會：左邊剛好兩個起點，五次有四次卡；隨便挑，五次一次；照提示把黃圈拖到右邊，九成會卡', () => {
+    const rng = createRng(6);
+    const some = (n: number, ok: (s: number[]) => boolean) => {
+      let [all, hit] = [0, 0];
+      while (all < n) {
+        const start = [0, 0, 0].map(() => rng.int(0, 149));
+        if (new Set(start).size < 3 || !ok(start)) continue;
+        all++;
+        hit += Number(c6.stuck(c6.run(start)));
+      }
+      return hit / n;
+    };
+    expect(Math.abs(some(400, (s) => c6.onLeft(s) === 2) - 0.8)).toBeLessThan(0.07);
+    expect(Math.abs(some(400, () => true) - 0.2)).toBeLessThan(0.07);
+    expect(some(200, (s) => c6.onLeft(s) === 1)).toBeLessThan(0.03);
+    const right = Array.from({ length: 100 }, (_, i) => c6.stuck(c6.run([48, 49, 50 + i]))).filter(Boolean);
+    expect(right.length).toBeGreaterThan(85);
+  });
+  it('說「左邊一群站了兩個叉叉」的時候，真的是兩個', () => {
+    for (const start of [[9, 41, 48], [98, 18, 47], [8, 1, 10], [48, 49, 120]]) {
+      const r = c6.run(start);
+      const labels = r.walk.labels(r.steps);
+      expect(c6.stuck(r)).toBe(true);
+      expect(new Set(labels.slice(0, 50)).size).toBe(2);
+      expect(c6.verdict(start, r, true)).toContain('左邊一群站了兩個叉叉');
+    }
   });
 });
 

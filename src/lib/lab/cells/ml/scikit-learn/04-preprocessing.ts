@@ -5,7 +5,7 @@ import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { WINE } from '@/lib/lab/sklearn/data';
 import { argmax, knn, nearest, score, type Pt } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, mark, TINT, wide, WORD } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, mark, TINT, WORD } from '@/lib/lab/sklearn/plane';
 
 const pick = <T>(ids: number[], v: T[]) => ids.map((i) => v[i]);
 /** [脯胺酸, 酒精]：一個幾百、一個十幾 */
@@ -34,6 +34,16 @@ export const guess = (ids: number[]) => {
 };
 const ACC = { true: accuracy(true), false: accuracy(false) };
 
+/** 開了標準化以後，五個鄰居留下幾個。沒換人就沒有紅線，不能提它 */
+export const verdict = (kept: number) =>
+  kept === 5
+    ? '這瓶剛好，兩種量法挑到同樣五個鄰居。換一瓶，多半就不是了。'
+    : kept >= 3
+      ? `這瓶兩種量法差不多，五個鄰居只換掉 ${5 - kept} 個。換一瓶看看。`
+      : kept
+        ? `原來的五個鄰居只剩 ${kept} 個。紅線那頭，是只看脯胺酸挑來的。`
+        : '五個鄰居全換人了。紅線那頭，是只看脯胺酸挑來的。';
+
 export interface View {
   on: boolean;
   i: number;
@@ -42,15 +52,22 @@ export interface View {
   v: number;
 }
 
+/** 圖和六瓶酒左右並排。這堂比別堂早並排：疊起來的話，那團酒在平板上只剩手掌大 */
+const beside = (w: number) => w >= 540;
+/** 六瓶酒的欄位再擠也要這麼寬 */
+const PANEL = 290;
+
 /** 兩種尺度各自把點放在哪。橫的直的永遠用同一把尺，因為 KNN 就是這樣量距離的 */
 export function layout(w: number, h: number) {
-  const big = wide(w);
-  const size = big ? h : Math.min(h - 142, w * 0.66);
-  const cloud = { cx: big ? h * 0.58 : w * 0.56, cy: size / 2, s: size / 5.1 };
+  const big = beside(w);
+  const left = big ? Math.max(w * 0.42, Math.min(h * 1.16, w - PANEL)) : 0;
+  const size = big ? Math.min(h, left / 1.16) : Math.min(h - 142, w * 0.66);
+  const cloud = { cx: big ? size * 0.58 : w * 0.56, cy: big ? h / 2 : size / 2, s: size / 5.1 };
   const rope = { cx: w / 2, cy: big ? h * 0.2 : size * 0.42, s: (w - 26) / (1680 - 278) };
   const mid = (1680 + 278) / 2;
   return {
     big,
+    left,
     size,
     rope,
     cloud,
@@ -127,7 +144,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   dot(ctx, ...me);
   grip(ctx, ...me, 11);
 
-  words(ctx, v.u, at);
+  words(ctx, h, v.u, at);
   panel(ctx, w, h, v, at, now);
   return { at, me };
 }
@@ -137,11 +154,11 @@ const span = (k: 0 | 1, d: number) => {
   return `${Math.min(...col).toFixed(d)} 到 ${Math.max(...col).toFixed(d)}`;
 };
 /** 兩軸是什麼。塌成一條線的時候，把兩邊的範圍寫出來 */
-function words(ctx: Ctx, u: number, { big, rope, cloud, size }: ReturnType<typeof layout>) {
+function words(ctx: Ctx, h: number, u: number, { big, left, rope, cloud, size }: ReturnType<typeof layout>) {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  ctx.font = `${big ? 15 : 14}px ${SANS}`;
+  ctx.font = `${left > 300 ? 15 : 14}px ${SANS}`;
   ctx.fillStyle = INK.text;
   const top = rope.cy + (big ? 58 : 44);
   const gap = big ? 25 : 22;
@@ -152,7 +169,7 @@ function words(ctx: Ctx, u: number, { big, rope, cloud, size }: ReturnType<typeo
   ctx.fillText('同一把尺量，酒精就只剩這條線的粗細。', 0, top + gap * (big ? 2.4 : 2.1));
   ctx.globalAlpha = Math.max(0, u * 5 - 4);
   ctx.textAlign = 'right';
-  ctx.fillText('脯胺酸 →', cloud.cx + size * 0.52, size - 6);
+  ctx.fillText('脯胺酸 →', cloud.cx + size * 0.52, (big ? h : size) - 6);
   ctx.textAlign = 'left';
   if (big) ctx.fillText('↑ 酒精', 0, 18);
   ctx.restore();
@@ -166,19 +183,19 @@ const dot = (ctx: Ctx, x: number, y: number) => {
 };
 
 /** 六瓶排開：你的，和它挑的五瓶。兩個欄位的數字並排，看得出它到底在比什麼 */
-function panel(ctx: Ctx, w: number, h: number, v: View, { big }: ReturnType<typeof layout>, ids: number[]) {
-  const left = big ? Math.max(h * 1.16, w * 0.42) : 0;
+function panel(ctx: Ctx, w: number, h: number, v: View, { big, left }: ReturnType<typeof layout>, ids: number[]) {
   const span = w - left;
+  const roomy = span >= 400;
   const top = big ? h * 0.33 : h - 136;
-  const label = big ? 58 : 44;
-  const own = big ? 66 : 50;
+  const label = roomy ? 58 : 44;
+  const own = roomy ? 66 : 50;
   const step = (span - label - own - 14) / 5;
   const tall = big ? Math.min(74, h * 0.23) : 46;
   const base = top + tall;
   const lines = big ? [base + 28, base + 52] : [base + 20, base + 38];
   ctx.textBaseline = 'alphabetic';
   const columns = [{ p: X_test[v.i], k: y_test[v.i], x: left + label + own / 2 }, ...ids.map((i, n) => ({ p: X_train[i], k: y_train[i], x: left + label + own + 14 + step * (n + 0.5) }))];
-  ctx.font = `${big ? 14 : 13}px ${SANS}`;
+  ctx.font = `${roomy ? 14 : 13}px ${SANS}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = INK.dim;
   ctx.fillText('酒精', left, lines[0]);
@@ -189,7 +206,7 @@ function panel(ctx: Ctx, w: number, h: number, v: View, { big }: ReturnType<type
     [p[1].toFixed(1), String(p[0])].forEach((text, row) => {
       // 跟你的那瓶差超過半個標準差，就標出來
       const off = n > 0 && Math.abs(scale(p)[1 - row] - scale(columns[0].p)[1 - row]) > 0.75;
-      ctx.font = `${n && !off ? '' : '700 '}${big ? 15 : 13}px ${MONO}`;
+      ctx.font = `${n && !off ? '' : '700 '}${roomy ? 15 : 13}px ${MONO}`;
       ctx.fillStyle = off ? INK.red : n ? INK.text : INK.white;
       ctx.fillText(text, x, lines[row]);
     });
@@ -199,12 +216,12 @@ function panel(ctx: Ctx, w: number, h: number, v: View, { big }: ReturnType<type
   const names = ['甲', '乙', '丙'];
   ctx.textAlign = 'left';
   const vote = (y: number) => {
-    const lead = big ? '最近的五瓶投票：' : '五瓶投票：';
-    ctx.font = `${big ? 15 : 14}px ${SANS}`;
+    const lead = roomy ? '最近的五瓶投票：' : '五瓶投票：';
+    ctx.font = `${roomy ? 15 : 14}px ${SANS}`;
     ctx.fillStyle = INK.dim;
     ctx.fillText(lead, left, y);
     const after = left + ctx.measureText(lead).width;
-    ctx.font = `700 ${big ? 15 : 14}px ${SANS}`;
+    ctx.font = `700 ${roomy ? 15 : 14}px ${SANS}`;
     ctx.fillStyle = WORD[said];
     ctx.fillText(`${names[said]}種`, after, y);
     ctx.fillStyle = right ? INK.green : INK.red;
@@ -215,12 +232,17 @@ function panel(ctx: Ctx, w: number, h: number, v: View, { big }: ReturnType<type
   if (big) {
     vote(base + 92);
     ctx.textAlign = 'right';
-    ctx.font = `800 54px ${SANS}`;
+    ctx.font = `800 ${roomy ? 54 : 44}px ${SANS}`;
     ctx.fillStyle = INK.white;
-    ctx.fillText(acc, w + 2, base + 122);
+    ctx.fillText(acc, w, base + 122);
     const wideAcc = ctx.measureText(acc).width;
-    ctx.font = `15px ${SANS}`;
     ctx.fillStyle = INK.dim;
+    if (!roomy) {
+      ctx.font = `13px ${SANS}`;
+      ctx.fillText('45 瓶考下來', w, base + 80);
+      return;
+    }
+    ctx.font = `15px ${SANS}`;
     ctx.fillText('45 瓶', w - wideAcc - 12, base + 98);
     ctx.fillText('考下來', w - wideAcc - 12, base + 119);
     return;
@@ -257,7 +279,7 @@ export default defineCell({
   run(out) {
     const view: View = { ...out.values, u: Number(out.values.on), v: 0 };
     let made: ReturnType<typeof draw> | undefined;
-    const stage = out.canvas({ height: (w) => (wide(w) ? [300, 350] : [330, 400]), label: '133 瓶酒' }, (ctx, w, h) => (made = draw(ctx, w, h, view)));
+    const stage = out.canvas({ height: (w) => (beside(w) ? [300, 350] : [330, 400]), label: '133 瓶酒' }, (ctx, w, h) => (made = draw(ctx, w, h, view)));
     out.loop((dt) => {
       const to = Number(view.on);
       if (out.reduced) view.u = to;
@@ -312,7 +334,7 @@ export default defineCell({
       const now = near(v.i, v.on);
       const kept = now.filter((n) => near(v.i, false).includes(n)).length;
       stage.label = `${v.on ? '標準化之後，酒散成一片' : '沒有標準化，133 瓶酒擠成一條線'}。第 ${v.i} 瓶的五個鄰居猜它是第 ${guess(now) + 1} 種`;
-      if (v.on) out.say(kept ? `原來的五個鄰居只剩 ${kept} 個。紅線那頭，是只看脯胺酸挑來的。` : '五個鄰居全換人了。紅線那頭，是只看脯胺酸挑來的。');
+      if (v.on) out.say(verdict(kept));
       else if (changed.includes('on')) out.say('又塌回一條線。在它眼裡，酒精差 1 度，就跟脯胺酸差 1 一樣。');
       else if (changed.includes('i')) out.say('鄰居的脯胺酸都差不多，酒精隨便。它只看得到橫的。');
       else out.say(null);

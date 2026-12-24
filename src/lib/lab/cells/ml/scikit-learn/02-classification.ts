@@ -6,7 +6,7 @@ import { axes, SANS, type Ctx } from '@/lib/lab/plot';
 import { coast, trace } from '@/lib/lab/sklearn/coast';
 import { IRIS } from '@/lib/lab/sklearn/data';
 import { knn, score } from '@/lib/lab/sklearn/models';
-import { css, grip, HUE, mark, TINT, wide } from '@/lib/lab/sklearn/plane';
+import { css, grip, HUE, keepIn, mark, TINT, wide } from '@/lib/lab/sklearn/plane';
 
 const X_train = IRIS.train.map((i) => IRIS.sepal[i]);
 const y_train = IRIS.train.map((i) => IRIS.y[i]);
@@ -85,10 +85,22 @@ interface Chart {
 export function createChart() {
   let sea: Sea | null = null;
   let size = '';
-  let map: Chart | null = null;
-  /** 換了標籤或 k，騙走的那塊從插旗的地方長出來 */
+  let last: Chart | null = null;
+  /** 換了標籤或 k 才重畫地圖 */
+  const redraw = ({ i, wrong, k }: Pick<View, 'i' | 'wrong' | 'k'>, sea: Sea): Chart => {
+    const { cols, rows } = sea;
+    const key = `${i}/${wrong}/${k}`;
+    if (last?.key === key) return last;
+    const now = rule(sea, wrongly(i, wrong), k);
+    const honest = rule(sea, y_train, k);
+    const taken = now.map((c, p) => Number(c !== honest[p]));
+    last = { key, land: [0, 1, 2].map((c) => coast(now, cols, rows, c)), loot: coast(taken, cols, rows, 1), share: taken.reduce((a, b) => a + b, 0) / taken.length };
+    return last;
+  };
   const chart = {
     share: 0,
+    /** 畫之前就要知道騙走多少，那句話才跟數字說同一件事。還沒量過海就沒有答案 */
+    measure: (v: Pick<View, 'i' | 'wrong' | 'k'>): number | null => (sea ? redraw(v, sea).share : null),
     draw(ctx: Ctx, w: number, h: number, v: View) {
       const side = wide(w) ? 210 : 0;
       const foot = side ? 0 : 62;
@@ -100,15 +112,9 @@ export function createChart() {
       if (size !== `${cols}/${rows}`) {
         size = `${cols}/${rows}`;
         sea = survey(cols, rows);
-        map = null;
+        last = null;
       }
-      const key = `${v.i}/${v.wrong}/${v.k}`;
-      if (map?.key !== key) {
-        const now = rule(sea!, wrongly(v.i, v.wrong), v.k);
-        const honest = rule(sea!, y_train, v.k);
-        const taken = now.map((k, p) => Number(k !== honest[p]));
-        map = { key, land: [0, 1, 2].map((k) => coast(now, cols, rows, k)), loot: coast(taken, cols, rows, 1), share: taken.reduce((a, b) => a + b, 0) / taken.length };
-      }
+      const map = redraw(v, sea!);
       chart.share = map.share;
 
       ctx.save();
@@ -212,6 +218,20 @@ export function createChart() {
   return chart;
 }
 
+/** share：這張標籤真的騙走多少平面。同一個 k，有的花騙得到、有的騙不到，不能一句話帶過 */
+export function verdict(k: number, share: number): string {
+  const lost = `${(share * 100).toFixed(1)}%`;
+  if (k === 1) {
+    if (share >= 0.01) return '只問一個鄰居，鄰居說錯，整塊地就跟著錯。';
+    if (lost === '0.0%') return '這朵旁邊擠滿了花，標籤貼錯也騙不到地。挑一朵站得開的。';
+    return `這朵旁邊擠滿了花，它管的地很小，只騙走 ${lost}。挑一朵站得開的。`;
+  }
+  if (k <= 5) return share >= 0.01 ? `問 ${k} 個，還騙得走 ${lost}。再往右拖。` : `問 ${k} 個，一個人說謊就快騙不動了。再往右拖。`;
+  if (k <= 31) return share >= 0.01 ? `問 ${k} 個還是被騙走 ${lost}：那一帶的票數本來就很接近。` : `問 ${k} 個，一張貼錯的標籤幾乎沒有用，岸也變平了。`;
+  if (share >= 0.02) return `問到 ${k} 個，票數快打平，一張錯標籤又翻掉 ${lost}，猜對的也變少。`;
+  return `問到 ${k} 個，連該有的彎都磨掉了，猜對的反而變少。`;
+}
+
 export default defineCell({
   ask: '貼錯一張標籤，騙得走多少地？',
   invite: '點別朵花，它的標籤就被貼錯。再把 `n_neighbors` 往右拖。',
@@ -236,6 +256,7 @@ export default defineCell({
   leaves: '分得出是哪一種了。如果要猜的不是種類，是一個數字呢？',
 
   run(out) {
+    keepIn(out);
     const chart = createChart();
     const view: View = { ...out.values, hot: null, stolen: 0 };
     let ax: ReturnType<typeof chart.draw> | undefined;
@@ -279,16 +300,16 @@ export default defineCell({
       out.light(view.hot === view.i ? 'i' : null);
     });
 
-    return (v, changed) => {
+    return (v) => {
       Object.assign(view, v);
       const honest = y_train[v.i] === v.wrong;
       stage.label = `k = ${v.k}，第 ${v.i} 朵花的標籤${honest ? '沒貼錯' : '貼錯'}，準確率 ${(accuracy(v.i, v.wrong, v.k) * 100).toFixed(1)}%`;
       if (v.k >= N) out.say(`${N} 朵全都問，票數永遠一樣：不管哪朵花，答案都是同一種。`);
       else if (honest) out.say('這是它本來的種類，沒有貼錯，一塊地都沒騙到。');
-      else if (v.k === 1) out.say(changed.includes('i') ? '只問一個鄰居，鄰居說錯，整塊地就跟著錯。' : null);
-      else if (v.k <= 5) out.say(`問 ${v.k} 個，一個人說謊就快騙不動了。再往右拖。`);
-      else if (v.k <= 31) out.say(`問 ${v.k} 個，一張貼錯的標籤幾乎沒有用，岸也變平了。`);
-      else out.say(`問到 ${v.k} 個，連該有的彎都磨掉了，猜對的反而變少。`);
+      else {
+        const share = chart.measure(v);
+        out.say(share === null ? null : verdict(v.k, share));
+      }
     };
   },
 });

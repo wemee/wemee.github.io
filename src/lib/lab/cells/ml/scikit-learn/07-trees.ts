@@ -57,7 +57,7 @@ const STRIP = 40;
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const big = wide(w);
-  const side = big ? Math.min(270, w * 0.33) : 0;
+  const side = big ? clamp(w * 0.37, 248, 270) : 0; // 右邊那兩個大數字並排要 220
   const foot = big ? 24 : 98;
   const pl = plane([24, STRIP + 6, w - side - STRIP - 32, h - foot - STRIP - 6], RANGE[0], RANGE[1]);
   const [bx, by, bw, bh] = pl.box;
@@ -263,18 +263,32 @@ function below(ctx: Ctx, w: number, h: number, v: View, mine: Cut, spot: Node | 
     ctx.fillText(label, x, y + 22);
   };
   if (spot) {
-    const lines = why(root, spot).slice(-3);
+    // 整條都列出來，第一刀在左上角。最深八層，超過四層就排兩欄
+    const lines = why(root, spot);
+    const rows = lines.length > 4 ? Math.ceil(lines.length / 2) : lines.length;
+    const col = Math.min(200, (w - 52) / 2);
     ctx.textAlign = 'left';
-    ctx.font = `14px ${MONO}`;
+    ctx.font = `${w < 340 ? 12 : 13}px ${MONO}`;
     lines.forEach(({ text, yes }, i) => {
+      const x = Math.floor(i / rows) * col;
+      const line = h - 5 - (rows - 1 - (i % rows)) * 19;
+      const ask = `${i + 1} ${text}`;
       ctx.fillStyle = INK.text;
-      ctx.fillText(`${text}${yes ? ' 是' : ' 否'}`, 0, h - 52 + i * 20);
+      ctx.fillText(ask, x, line);
+      ctx.fillStyle = yes ? INK.green : INK.dim;
+      ctx.fillText(yes ? '是' : '否', x + ctx.measureText(ask).width, line);
     });
     ctx.textAlign = 'right';
     ctx.font = `700 22px ${SANS}`;
     ctx.fillStyle = WORD[spot.label];
-    ctx.fillText(`${KIND[spot.label]}種`, w, h - 24);
+    ctx.fillText(`${KIND[spot.label]}種`, w, h - 5);
     return;
+  }
+  if (v.mode === 'tree') {
+    ctx.textAlign = 'right';
+    ctx.font = `13px ${SANS}`;
+    ctx.fillStyle = INK.dim;
+    ctx.fillText('點一塊，看它的理由', w, h - 80);
   }
   if (v.mode === 'you' || v.depth <= 2) {
     pair('你切完還有多雜（Gini）', fmt(impurity(TRAIN.X, TRAIN.y, mine)), 0, v.mode === 'you' ? INK.white : INK.dim);
@@ -370,7 +384,7 @@ export default defineCell({
         if (v.d >= 5) out.say(`切成 ${leaves(root).length} 塊，看過的 ${Math.round(train * 100)}%，沒看過的只剩 ${Math.round(test * 100)}%。它在背答案。`);
         else if (v.d >= 3) out.say(`切成 ${leaves(root).length} 塊了。再往右拖，盯著右邊那個數字。`);
         else if (own <= LEAST + 0.004) out.say('你切得跟它一樣好！它把每個位置都試過一遍，你用看的。');
-        else out.say(`它兩欄的每個位置都試過，最乾淨的是${FEATURE[FIRST.axis]} ${cutText(FIRST.at)}。你要用看的贏它。`);
+        else out.say(`它兩欄的每個位置都試過，最乾淨的是${FEATURE[FIRST.axis]} ${cutText(FIRST.at)}。用看的很難贏它。`);
       } else if (changed.includes('f')) out.say('換個方向切。樹也只會這兩種：直的，或橫的。');
       else if (cutting && changed.length < 4) out.say(own < 0.5 ? `剩 ${fmt(own)}，不錯。敢按 \`fit\` 跟它比了嗎？` : `剩 ${fmt(own)}，兩邊都還很雜。點 \`X_train\` 後面的 ${v.f}，可以換一欄切。`);
       else out.say(null);

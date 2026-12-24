@@ -15,19 +15,33 @@ export interface Run {
   walk: Walk;
   /** 第幾步之後就不動了 */
   steps: number;
-  /** 每個中心用哪個顏色：照最後停的位置由左到右排，跟真的品種順序剛好一樣 */
+  /** 每個中心用哪個顏色：最後那群跟哪個品種最像就用誰的，一種顏色只用一次 */
   hue: number[];
+  /** 這樣配，跟真的品種對得上幾朵。群的編號沒有意義，所以只能比最好的那種配法 */
+  agree: number;
   inertia: number[];
 }
+/** 三群配三個顏色的六種配法 */
+const MATCH = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 export function run(start: readonly number[]): Run {
   const walk = kmeans(P, start.map((i) => P[i]));
   const steps = walk.steps.length - 1;
-  const order = [0, 1, 2].sort((a, b) => walk.steps[steps][a][0] - walk.steps[steps][b][0]);
-  return { walk, steps, hue: [0, 1, 2].map((c) => order.indexOf(c)), inertia: walk.steps.map((_, k) => walk.inertia(k)) };
+  const labels = walk.labels(steps);
+  const matches = MATCH.map((hue) => ({ hue, agree: labels.filter((c, i) => hue[c] === IRIS.y[i]).length }));
+  return { walk, steps, ...matches.reduce((a, b) => (b.agree > a.agree ? b : a)), inertia: walk.steps.map((_, k) => walk.inertia(k)) };
 }
 export const stuck = (r: Run) => r.inertia[r.steps] > 150;
-/** 分群的顏色跟真的品種對得上的有幾朵 */
-export const agree = (r: Run) => r.walk.labels(r.steps).filter((c, i) => r.hue[c] === IRIS.y[i]).length;
+/** 起點有幾個在左邊那群。剛好兩個的時候，五次有四次會卡（06 的測試數過） */
+export const onLeft = (start: readonly number[]) => start.filter((i) => IRIS.y[i] === 0).length;
+
+/** 走完以後那句話。moved：剛換過起點 */
+export function verdict(start: readonly number[], r: Run, moved: boolean): string {
+  const last = r.inertia[r.steps].toFixed(0);
+  if (stuck(r)) return `卡在 ${last}。左邊一群站了兩個叉叉，右邊兩群只剩一個，誰也不想動。`;
+  if (!moved && onLeft(start) === 3) return `走到不動了，停在 ${last}。把一個黃圈拖到右邊那群，看它再走一次。`;
+  if (onLeft(start) === 2) return `運氣好，走到 ${last}。左邊剛好站兩個黃圈的時候，五次有四次會卡。`;
+  return `走到 ${last}，沒卡住。讓左邊那群剛好站兩個黃圈，再看一次。`;
+}
 
 export interface View {
   start: number[];
@@ -206,7 +220,7 @@ export default defineCell({
   },
   height: 340,
   demo: [{ set: 'steps', to: 15, ms: 3000, hold: 1200 }],
-  note: '這裡直接在 PCA 壓平的平面上分群，才看得到它怎麼走；notebook 是在四個特徵上分完再壓平。顏色只是由左到右排的，分群本身沒有名字。',
+  note: '這裡直接在 PCA 壓平的平面上分群，才看得到它怎麼走；notebook 是在四個特徵上分完再壓平。分群本身沒有名字，顏色是看它最後跟哪個品種最像，才配上去的。',
   leaves: '顏色混在一起的地方，還是要有答案才分得開。用問問題的方式切，會怎樣？',
 
   run(out) {
@@ -271,16 +285,14 @@ export default defineCell({
       goal = Math.min(v.steps, view.now.steps);
       if (moved) view.at = goal;
       const done = v.steps >= view.now.steps;
-      const last = view.now.inertia[view.now.steps];
       if (done && changed.includes('steps')) sound.pluck(stuck(view.now) ? 'A2' : 'E4', { gain: 0.14, id: 'stop' });
       stage.label = `三個中心走了 ${goal} 步，inertia ${view.now.inertia[goal].toFixed(1)}${done ? (stuck(view.now) ? '，卡住了' : '，走完了') : ''}`;
 
       if (view.truth) {
-        const right = agree(view.now);
-        out.say(stuck(view.now) ? `真的品種長這樣。它這次只對上 ${right} 朵，左邊那種被它切成兩半。` : `真的品種長這樣，150 朵對上 ${right} 朵。右邊那兩種本來就混在一起。`);
-      } else if (done && stuck(view.now)) out.say(`卡住了，停在 ${last.toFixed(0)}。每個叉叉都站在自己那群正中間，誰也不想動。`);
-      else if (done && moved) out.say(`這個起點沒事，走到 ${last.toFixed(0)}。再換一朵，大約五次會卡一次。`);
-      else if (done) out.say('走到不動了，停在 115。把一個黃圈拖到別朵花，看它再走一次。');
+        const { agree } = view.now;
+        if (!done) out.say('這是真的品種。它還沒走完，先把 `max_iter` 拖到底，再來對答案。');
+        else out.say(stuck(view.now) ? `真的品種長這樣。它這次只對上 ${agree} 朵，左邊那種被它切成兩半。` : `真的品種長這樣，150 朵對上 ${agree} 朵。右邊那兩種本來就混在一起。`);
+      } else if (done) out.say(verdict(next, view.now, moved));
       else if (changed.includes('steps')) out.say('每一步只做兩件事：花去找最近的叉叉，叉叉走到自己那群的中間。');
       else if (moved) out.say('換好起點了。把 `max_iter` 往右拖，看它走到哪裡。');
       else out.say(null);
