@@ -677,7 +677,7 @@ export function openTodo(root: HTMLElement): void {
   let shifted = -Infinity;
   let last = { x: 0, y: 0 };
   const twice = (e: MouseEvent) => {
-    const again = e.timeStamp - shifted < 600 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30;
+    const again = e.timeStamp - shifted < 900 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30;
     if (again && !(e.target as Element).closest('.open textarea')) {
       e.stopPropagation();
       e.preventDefault(); // mousedown 也擋：游標才不會跑掉
@@ -737,7 +737,8 @@ export function openTodo(root: HTMLElement): void {
     gone.addEventListener('click', () => cutOff(id));
     ok.addEventListener('click', () => closeRow());
     const tools = h('div', 'tools');
-    tools.append(gone, ok);
+    // 「寫好了」在左邊：打開後這一行可能剛好捲到手指底下，同一個位置再點一次不會變成刪掉
+    tools.append(ok, gone);
 
     // 點哪一格，游標就停在哪一格
     const li = from?.closest('.subs li');
