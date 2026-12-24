@@ -48,7 +48,7 @@ export const SETTLE = CRACK_SECONDS + 0.75;
 /** 門牌升上來之後，至少看它們這麼久才點得進去 */
 export const LOOK_FIRST = 1;
 /** 用點的在玩的人，牆倒了手還停不下來。兩下隔不到這麼久，就當作還在打球，不是要進門 */
-export const STILL_PLAYING = 0.9;
+export const STILL_PLAYING = 1.2;
 /** 「進度」：PACE 秒打光，剛開始先讓 PACE_HEAD 秒 */
 const PACE = 13;
 const PACE_HEAD = 1;

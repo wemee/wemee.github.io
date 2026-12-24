@@ -36,18 +36,31 @@
    - `box` 每次開房都是新的框，收掉時整個丟掉，掛在上面的事件不必自己拆。要量整間房用 `box.closest('.room')`。
    - 畫面直接用那件作品的繪圖程式，不要另外畫一套，不然作品一改版這裡就走樣。
    - `paper()` 的迴圈離開畫面會自己停。WebGL 要自己開 canvas，`destroy` 時把 context 還掉（`nbody.ts` 的 `lose`）。
-   - 沒人碰也要會自己動，碰了要馬上有反應。
+   - 沒人碰也要會自己動，碰了要馬上有反應：**自己在演的時候也一樣**，演到一半被點就換手或重來，不可以把那一下丟掉。
+     有輪流、有等待的規則寫成沒有畫面的類別放 `src/lib/home/`，用測試在隨機時間點各點一次（`duel.ts`、`stir.ts`）。
    - 出聲前先問 `audible()`（`src/lib/home/hush.ts`）：首頁沒按過喇叭的人聽不到任何聲音。
    - 直的滑動留給捲頁，不要在房間裡擋掉。
    - 不要 import 那件作品的整頁程式：會把整包引擎一起帶進首頁。
 
-`npx vitest run src/components/home` 會檢查：id 存在、圖有放、兩邊排得滿、每間點得到。
+`npx vitest run src/components/home src/lib/home` 會檢查：id 存在、圖有放、兩邊排得滿、每間點得到、開場打得完也收得了尾。
+
+## 開場牆後面的三戶
+
+`src/lib/home/trios.ts` 一組三戶，每拉一次鐵門換一組。那裡的圖是另外裁的窄版（`door-<id>.webp` 桌機、`door-<id>-slim.webp` 手機），
+加了一戶或換了作品的圖就跑 `node scripts/home-doors.mjs`。
+
+牆倒 → 塵埃落定、門牌升上來（`settle`）→ 至少一秒、而且手停了才點得進去（`unlock`）：用點的在玩的人才不會被帶去別頁。
+
+## 首屏
+
+沒捲動之前只載名字、球、開場的字和三張窄圖（手機約 140 KB）。樓下的圖與字體由 `data-shut` 擋著，
+露出一點點、開場的牆倒了、或鍵盤走進去才放行（`live.ts`）。加東西時別讓它在開場就載。
 
 ## 字體
 
 `fonts.css` 與 `public/works/home/*.woff2` 是只留用到的字的子集，換了文案、標題或加了房間就要重做，不然會退回系統字體：
 
-- `home-round-1`：Huninn，只有開場看得到的字，頁面會先載。
+- `home-round-1`：Huninn，開場、牆後的門牌和樓下那行大字，頁面會先載。
 - `home-round-2`：Huninn，其餘的字（門牌、全部作品、最近的文章標題）。
 - `home-black`／`hand`／`brush`／`serif`／`fat`：思源黑體 900、芫荽、Yuji Boku、思源宋體 900、Dela Gothic One，各只有門牌標題和房間裡會畫到的那幾個字。
 

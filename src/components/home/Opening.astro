@@ -64,7 +64,7 @@ const titles = Object.fromEntries(ids.map((id) => {
   .op-behind img:not([src]) { visibility: hidden; }
   .op-behind b {
     position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 10px 20px 12px; background: #1c1a2b; color: #fff;
-    font: 400 clamp(18px, 2.6cqw, 40px)/1.2 var(--home-round); translate: 0 101%; transition: translate 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+    font: 400 clamp(18px, 2.6cqw, 40px)/1.2 var(--home-round); text-wrap: balance; translate: 0 101%; transition: translate 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
   }
   .op[data-mode='down'] .op-behind b { translate: 0 0; }
   .op[data-mode='down'] a:nth-child(2) b { transition-delay: 0.09s; }
@@ -80,7 +80,7 @@ const titles = Object.fromEntries(ids.map((id) => {
 
   .op-strip { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 32px; min-height: 92px; padding: 12px var(--shell-pad) 14px; }
   .op-strip h1 { font: 400 clamp(24px, 2.6vw, 38px)/1.2 var(--home-round); }
-  .op-say { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .op-say { font-size: 17px; font-variant-numeric: tabular-nums; text-wrap: balance; }
   .op-tools { display: flex; align-items: center; justify-content: flex-end; }
   .op-tools > * { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 11px; border: 0; background: none; font: 400 17px/1 var(--home-round); text-decoration: none; justify-content: center; white-space: nowrap; }
   .op-tools > [hidden] { display: none; }
@@ -104,7 +104,7 @@ const titles = Object.fromEntries(ids.map((id) => {
     .op-tools { grid-row: 2; grid-column: 2; margin-right: -10px; }
     .op-tools > .op-again { margin-right: 0; font-size: 15px; padding: 0 12px; }
     .op-down span { display: none; }
-    .op-behind b { padding: 8px 10px 10px; font-size: clamp(15px, 4.4cqw, 28px); text-wrap: balance; }
+    .op-behind b { padding: 8px 10px 10px; font-size: clamp(15px, 4.4cqw, 28px); }
     .op-behind a { border-left-width: 6px; }
   }
   @media (min-width: 350px) and (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }

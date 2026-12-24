@@ -150,7 +150,7 @@ describe('開場', () => {
     const { settle, unlock } = ending(calm);
     expect(settle).toBeCloseTo(ready, 1);
     expect(unlock - settle).toBeGreaterThanOrEqual(LOOK_FIRST - DT);
-    expect(unlock - settle).toBeLessThan(LOOK_FIRST + 0.1);
+    expect(unlock).toBeLessThan(Math.max(settle + LOOK_FIRST, STILL_PLAYING) + 0.1);
   });
 
   it('用點的在玩的人，牆倒了手還沒停就不會被帶去別頁；停下來再點才算進門', () => {
@@ -158,6 +158,6 @@ describe('開場', () => {
     const { unlock } = ending(false, 0.55, 8);
     expect(unlock).toBeGreaterThan(8 * 0.55 + STILL_PLAYING - 0.1);
     // 停過手、看到門牌才點的，不會被當成還在打球而一直關著
-    expect(ending(false, 1.6, 6).unlock).toBeLessThan(SETTLE + LOOK_FIRST + 0.1);
+    expect(ending(false, 1.9, 6).unlock).toBeLessThan(SETTLE + LOOK_FIRST + 0.1);
   });
 });
