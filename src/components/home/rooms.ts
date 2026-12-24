@@ -24,19 +24,19 @@ export const ROOMS: RoomDef[] = [
   { id: 'nbody', side: 'left', high: 45, phone: 400, hint: '手伸進去攪一下。', bg: '#070d13', ink: '#f3ead8', face: 'hand' },
   { id: 'id-photo', side: 'right', high: 44, phone: 430, hint: '按下去，他就會擺好臉。', bg: '#efece4', ink: '#1c1a2b', face: 'black' },
   { id: 'office-smash', side: 'left', high: 44, phone: 380, hint: '哪裡不順眼，點哪裡。', bg: '#e2321f', ink: '#fff', face: 'black' },
+  { id: 'digit-recognition', side: 'right', high: 44, phone: 440, hint: '點一下，讓它改口。', bg: '#24362f', ink: '#f6f4ea', face: 'hand' },
   { id: 'sudoku', side: 'right', high: 42, phone: 440, hint: '點一格，鉛筆幫你寫。', bg: '#eae5d6', ink: '#1f1d1a', face: 'serif', plate: 'top' },
   { id: 'stairs', side: 'stairs', high: 0, phone: 0, hint: '你往下捲，他就跑。', bg: '#ffe680', ink: '#1d1829', face: 'black' },
   { id: 'artillery', side: 'left', high: 42, phone: 380, hint: '點哪裡，打哪裡。', bg: '#2a1020', ink: '#ffe9c4', face: 'serif', plate: 'side' },
   { id: 'snake', side: 'right', high: 42, phone: 440, hint: '點地板，牠就過去。', bg: '#8e3026', ink: '#ead9b2', face: 'round' },
   { id: 'phaser-demo', side: 'right', high: 40, phone: 380, hint: '把中間那條線拉過去。', bg: '#e5006e', ink: '#fff', face: 'fat' },
+  { id: 'collision', side: 'right', high: 26, phone: 260, hint: '推大的那塊，數它們撞幾下。', bg: '#d6d9d4', ink: '#22262a', face: 'black' },
   { id: 'tactics', side: 'left', high: 44, phone: 400, hint: '點一下，讓他們自己打自己。', bg: '#a81a0b', ink: '#ffe08a', face: 'brush', plate: 'top' },
   { id: 'tetris', side: 'right', high: 48, phone: 460, hint: '溝留好了，點一下叫長條來。', bg: '#ebdfc3', ink: '#1a1613', face: 'black', plate: 'top' },
   { id: 'maze', side: 'left', high: 42, phone: 400, hint: '點一下地，水從那裡灌進去。', bg: '#8f3a24', ink: '#ffe4d2', face: 'round' },
-  { id: 'collision', side: 'right', high: 26, phone: 260, hint: '推大的那塊，數它們撞幾下。', bg: '#d6d9d4', ink: '#22262a', face: 'black' },
   { id: 'traffic', side: 'left', high: 44, phone: 420, hint: '點一台車，讓它踩一下煞車。', bg: '#0b0c0f', ink: '#ffb52e', face: 'black' },
   { id: 'pachinko', side: 'right', high: 44, phone: 440, hint: '手放上去，就看穿牠了。', bg: '#a81410', ink: '#ffd75a', face: 'black' },
   { id: 'oracle', side: 'left', high: 46, phone: 440, hint: '你動，它就看你。', bg: '#14110d', ink: '#d9a441', face: 'brush' },
-  { id: 'breakout', side: 'right', high: 26, phone: 280, hint: '打一個詞，它就變成牆。', bg: '#1c1a2b', ink: '#ffc61a', face: 'round' },
 ];
 
 export interface Seat {
