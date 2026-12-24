@@ -91,7 +91,7 @@ export const works: Work[] = [
   math({ id: 'probstat-distributions', title: '機率分布動物園', href: '/math/probstat/distributions/', series: 'probstat', order: 1, topics: ['機率', '隨機'], blurb: '五種常見分布關在一起，一隻一隻改參數逗牠。', since: '2026-05', color: '#956bb0' }),
   math({ id: 'probstat-lln-clt', title: '大數法則與中央極限', href: '/math/probstat/lln-clt/', series: 'probstat', order: 2, topics: ['機率', '隨機', '統計'], blurb: '一直丟一直丟，看亂七八糟的東西自己排成鐘形。', since: '2026-05', color: '#6a5acd' }),
   math({ id: 'probstat-bayes', title: '貝氏定理', href: '/math/probstat/bayes/', series: 'probstat', order: 3, topics: ['機率', '統計', 'AI'], blurb: '先說你信多少，再看證據一筆一筆把你說服。', since: '2026-05', color: '#a1467e' }),
-  math({ id: 'probstat-mle', title: '最大似然估計', href: '/math/probstat/mle/', series: 'probstat', order: 4, topics: ['統計', '最佳化', '資料'], blurb: '抓著一個資料點往外拖，看整條線被它拐走。', since: '2026-05', color: '#486aa0' }),
+  math({ id: 'probstat-mle', title: '最大概似估計', href: '/math/probstat/mle/', series: 'probstat', order: 4, topics: ['統計', '最佳化', '資料'], blurb: '帳篷收走了，只剩七個腳印。把一個腳印往外拖，看圓帳篷被它拽走，尖帳篷一步都不動。', since: '2026-05', color: '#486aa0' }),
   math({ id: 'probstat-markov', title: '馬可夫鏈與 MCMC', href: '/math/probstat/markov/', series: 'probstat', order: 5, topics: ['機率', '隨機', '演算法'], blurb: '放一個點出去亂走，看它走出一張地形圖。', since: '2026-05', color: '#50808e' }),
   math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy/', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '把一條分布猜錯，算算要多付幾個 bit。', since: '2026-05', color: '#b5562a' }),
   math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '畫一筆，或寫自己的名字，一串只會轉圈的圓照著描一次。可以寄給朋友猜。', since: '2026-01', color: '#2456a6' }),
