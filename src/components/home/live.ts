@@ -6,6 +6,9 @@ const files = import.meta.glob<{ mount(box: HTMLElement): Room | Promise<Room> }
 /** 離多遠開始準備 */
 const NEAR = '500px 0px';
 
+/** 開房（編譯 shader、烤底圖）要幾十毫秒，挑瀏覽器有空的時候做 */
+const idle = () => new Promise<unknown>((go) => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 500 }) : setTimeout(go, 60)));
+
 export function openRooms(root: HTMLElement) {
   const boxes = [...root.querySelectorAll<HTMLElement>('[data-room]')].filter((box) => files[`./rooms/${box.dataset.room}.ts`]);
   const live = new Map<Element, { room: Room; stage: HTMLElement }>();
@@ -22,6 +25,8 @@ export function openRooms(root: HTMLElement) {
       stage.className = 'stage';
       try {
         const { mount } = await files[`./rooms/${box.dataset.room}.ts`]();
+        await idle();
+        if (!wanted.has(box)) return;
         box.append(stage);
         live.set(box, { room: await mount(stage), stage });
         await new Promise(requestAnimationFrame);
