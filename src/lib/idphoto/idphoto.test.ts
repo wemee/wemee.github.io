@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import faces from './chin.fixture.json';
 import { inspect, worst } from './check';
-import { chin, cover, cropDpi, crown, fitHead, headRange, measure, spill, toImage, toPhoto, whereTo, type Head } from './fit';
+import { chin, cover, cropDpi, crown, fitHead, headRange, measure, spill, tightSides, toImage, toPhoto, whereTo, type Head } from './fit';
 import { frameFor } from './finder-view';
 import { backdrop, findHead, judgeBackdrop, toGray, type Pixels } from './head';
 import { readJpegInfo, setJpegDpi } from './jpeg';
@@ -83,6 +83,13 @@ describe('對齊', () => {
     const v = fitHead(tight, s, box);
     expect(spill(v, s, box)).toBeLessThan(0.3);
     expect(measure(tight, v, s).head).toBeLessThanOrEqual(36);
+  });
+  it('拍太近的說得出是哪幾邊；重新對齊救得回來的不算', () => {
+    const s = specById('passport');
+    const box = { w: 1000, h: 1080 };
+    expect(tightSides({ x: 500, y: 445, length: 780, tilt: 0 }, s, box)).toEqual([]);
+    expect(tightSides({ x: 500, y: 500, length: 960, tilt: 0 }, s, box)).toContain('top');
+    expect(tightSides({ x: 180, y: 445, length: 600, tilt: 0 }, s, box)).toEqual(['left']);
   });
   it('原圖不夠大會算出真正的 DPI', () => {
     const s = specById('passport');
@@ -179,7 +186,7 @@ describe('排版', () => {
 describe('退件官', () => {
   const s = specById('passport');
   const good = { head: 34, top: 4, bottom: 7, aside: 0, tilt: 0, eyes: 24 };
-  const say = (m: Partial<typeof good>, rest = {}) => worst(inspect(s, { measure: { ...good, ...m }, spill: 0, dpi: 600, backdrop: { light: 240, tint: 4, spread: 8, plain: 0.9 }, ...rest }))?.say;
+  const say = (m: Partial<typeof good>, rest = {}) => worst(inspect(s, { measure: { ...good, ...m }, spill: 0, dpi: 600, backdrop: { light: 240, tint: 4, spread: 8, plain: 0.9, clutter: 0 }, ...rest }))?.say;
   it('都對就不囉唆', () => expect(say({})).toBeUndefined());
   it('一次講一件最要緊的', () => {
     expect(say({ head: 30 })).toBe('頭太小，才 3.0 公分。規定至少 3.2。');
@@ -187,8 +194,29 @@ describe('退件官', () => {
     expect(say({ aside: 4 })).toBe('人偏右了，往左一點。');
     expect(say({ tilt: -9 })).toBe('頭歪了 9 度。');
     expect(say({}, { spill: 2 })).toContain('白邊');
-    expect(say({}, { backdrop: { light: 150, tint: 4, spread: 8, plain: 0.9 } })).toBe('背景不夠白。');
-    expect(say({}, { backdrop: { light: 240, tint: 4, spread: 8, plain: 0.05 } })).toContain('背景有東西');
+    expect(say({}, { backdrop: { light: 150, tint: 4, spread: 8, plain: 0.9, clutter: 0 } })).toBe('背景不夠白。');
+    expect(say({}, { backdrop: { light: 240, tint: 4, spread: 8, plain: 0.05, clutter: 0 } })).toContain('背景有東西');
+  });
+  it('只超過一點點時，不會寫出「3.6 公分，最多 3.6」', () => {
+    expect(say({ head: 36.4 })).toBe('頭太大，比規定的 3.6 公分多一點點。');
+    expect(say({ head: 31.6 })).toBe('頭太小，比規定的 3.2 公分少一點點。');
+    const clash: string[] = [];
+    for (const spec of SPECS)
+      for (let head = 15; head < 45; head += 0.03) {
+        const text = inspect(spec, { measure: { ...good, head }, spill: 0, dpi: 600, backdrop: null })[0].say;
+        const [a, b] = text.match(/\d\.\d/g) ?? [];
+        if (a === b) clash.push(text);
+      }
+    expect(clash).toEqual([]);
+  });
+  it('照片拍太近就叫人換一張，說得出哪邊要空一點', () => {
+    expect(say({}, { spill: 2, tight: ['top', 'right', 'left'] })).toBe('拍太近，換張頭上和兩旁空一點的。');
+    expect(say({}, { spill: 2, tight: ['bottom'] })).toBe('拍太近，換張下巴下面空一點的。');
+  });
+  it('兩側有東西只提醒，沒規定背景的不講', () => {
+    const beside = (id: string) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop: { light: 240, tint: 4, spread: 8, plain: 0.9, clutter: 0.2 } }).find((v) => v.id === 'backdrop');
+    expect(beside('driver')).toMatchObject({ ok: false, soft: true, say: expect.stringContaining('旁邊') });
+    expect(beside('nhi')).toBeUndefined();
   });
   it('線是猜的就不會說過了，超出範圍時照樣退', () => {
     const list = (m = {}) => inspect(s, { measure: { ...good, ...m }, spill: 0, dpi: 600, backdrop: null, guessed: 'chin' });
@@ -203,7 +231,7 @@ describe('退件官', () => {
     expect(sharp(150)).toMatchObject({ ok: false, soft: false, say: expect.stringContaining('會糊') });
   });
   it('背景照每種用途自己的規定退，沒規定的不退', () => {
-    const wall = { white: { light: 240, tint: 4, spread: 8, plain: 0.9 }, grey: { light: 185, tint: 14, spread: 20, plain: 0.9 }, blue: { light: 110, tint: 80, spread: 20, plain: 0.9 }, shelf: { light: 150, tint: 30, spread: 90, plain: 0.1 } };
+    const wall = { white: { light: 240, tint: 4, spread: 8, plain: 0.9, clutter: 0 }, grey: { light: 185, tint: 14, spread: 20, plain: 0.9, clutter: 0 }, blue: { light: 110, tint: 80, spread: 20, plain: 0.9, clutter: 0 }, shelf: { light: 150, tint: 30, spread: 90, plain: 0.1, clutter: 0 } };
     const passes = (id: string) => Object.entries(wall).filter(([, backdrop]) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop }).every((v) => v.ok)).map(([name]) => name);
     for (const id of ['passport', 'id-card', 'us', 'jp-visa', 'cn']) expect(passes(id), id).toEqual(['white']);
     for (const id of ['jp-stay', 'ca']) expect(passes(id), id).toEqual(['white', 'grey']);
@@ -212,7 +240,9 @@ describe('退件官', () => {
   });
   it('露牙齒只退有規定的，看不準的不講', () => {
     const turned = (n?: number) => inspect(specById('passport'), { measure: good, spill: 0, dpi: 600, backdrop: null, turned: n }).some((v) => v.id === 'turned');
-    expect([turned(0.11), turned(0.27), turned()]).toEqual([false, true, false]);
+    expect([turned(0.11), turned(0.147), turned(0.27), turned()]).toEqual([false, true, true, false]);
+    const soft = (n: number) => inspect(specById('passport'), { measure: good, spill: 0, dpi: 600, backdrop: null, turned: n }).find((v) => v.id === 'turned')?.soft;
+    expect([soft(0.147), soft(0.27)]).toEqual([true, false]); // 稍微轉開只提醒
     const mouth = (id: string, lips: number | null) => inspect(specById(id), { measure: null, spill: 0, dpi: 600, backdrop: null, lips }).find((v) => v.id === 'mouth')?.ok;
     expect(mouth('passport', 0.08)).toBe(false);
     expect(mouth('passport', 0.005)).toBe(true);
@@ -256,11 +286,30 @@ describe('找頭', () => {
   it('背景：白的、暗的、花的分得出來', () => {
     const s = specById('passport');
     const at = { x: 120, y: 150, perMm: 5, turn: 0 };
-    const look = (p: Pixels) => judgeBackdrop(p, at, s, backdrop(p))!;
+    const look = (p: Pixels) => judgeBackdrop(p, at, s, { x: 120, y: 130, length: 120, tilt: 0 }, backdrop(p))!;
     expect(look(portrait([240, 240, 240]))).toMatchObject({ tint: 0, spread: 0 });
     expect(look(portrait([240, 240, 240])).plain).toBeGreaterThan(0.8);
     expect(look(portrait([120, 130, 150])).light).toBeLessThan(140);
     expect(look(portrait([0, 0, 0], true)).plain).toBeLessThan(0.3);
+  });
+  it('肩膀旁邊的旗子看得到，肩膀自己和垂下來的長頭髮不算', () => {
+    const s = specById('passport');
+    const head: Head = { x: 120, y: 130, length: 120, tilt: 0 };
+    const paint = (p: Pixels, color: number[], where: (x: number, y: number) => boolean) => {
+      for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) if (where(x, y)) p.data.set(color, (y * p.width + x) * 4);
+      return p;
+    };
+    const look = (p: Pixels) => judgeBackdrop(p, fitHead(head, s, { w: 240, h: 300 }), s, head)!;
+    const wall = () => portrait([90, 140, 200]);
+    expect(look(wall()).clutter).toBe(0);
+    const flag = look(paint(wall(), [170, 30, 40], (x, y) => y > 110 && y < 180 && x < 66));
+    expect(flag.plain).toBeGreaterThan(0.8); // 只看上面兩角的話是素的
+    expect(flag.clutter).toBeGreaterThan(0.06);
+    expect(look(paint(wall(), [60, 40, 30], (x, y) => y > 110 && y < 185 && Math.abs(x - 120) < 60)).clutter).toBeLessThan(0.02);
+    // 背景本來就有漸層
+    const shade = wall();
+    for (let y = 0; y < 300; y++) for (let x = 0; x < 240; x++) if (shade.data[(y * 240 + x) * 4] === 90) for (let c = 0; c < 3; c++) shade.data[(y * 240 + x) * 4 + c] -= y / 5;
+    expect(look(shade).clutter).toBeLessThan(0.02);
   });
   it('灰階尺寸對得上', () => {
     const g = toGray(portrait([255, 255, 255]));

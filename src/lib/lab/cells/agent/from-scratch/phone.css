@@ -1,0 +1,12 @@
+/*
+ * 這八格在手機上的補丁。根源在共用的 lab.css 和 live/mount.ts，那邊改好之後整個檔刪掉就好。
+ */
+@media (max-width: 719px) {
+  /* 選單不折行，選項比螢幕寬就整條衝出去：折行，整張選單留在畫面裡 */
+  [data-cell^='agent/from-scratch/'] .menu { max-width: calc(100vw - 16px); white-space: normal; overflow-wrap: anywhere; }
+  [data-cell^='agent/from-scratch/'] .slot.pick { white-space: pre-wrap; }
+  /* 打字的格子：字是 16px，量寬度的那一層卻跟著程式碼 15px，24 個字母就少 12px，最後的 e 會被切掉 */
+  [data-cell^='agent/from-scratch/'] .slot.text { font-size: 16px; }
+  /* 示範的手指往右拖時會滑出畫面，整頁跟著變寬、左右晃 */
+  .desk:has([data-cell^='agent/from-scratch/']) { overflow-x: clip; }
+}

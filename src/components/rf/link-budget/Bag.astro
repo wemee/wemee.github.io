@@ -1,0 +1,77 @@
+---
+/** 黃背包：三個口袋、一根彈簧秤。塞什麼由 page.ts 決定 */
+import { GEAR, LIMIT_G } from '@/lib/rf/lessons/link-budget';
+const LOOKS = {
+  antenna: { says: '訊號比較不往天上跑', gain: '+6', svg: '<path d="M24 58V9" stroke="#1c1a2b" stroke-width="7" stroke-linecap="round"/><path d="M24 58V9" stroke="#f4efe0" stroke-width="3" stroke-linecap="round"/><path d="M24 24v-1M24 40v-1" stroke="#1c1a2b" stroke-width="7"/><path d="M24 48 9 56M24 48l15 8M24 48v10" stroke="#1c1a2b" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="6" r="4" fill="#d9584a" stroke="#1c1a2b" stroke-width="2.2"/>' },
+  amp: { says: '100 變 400 毫瓦', gain: '+6', svg: '<path d="M6 22h36v32H6z" fill="#8b8577" stroke="#1c1a2b" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 22v-9M19 22v-9M26 22v-9M33 22v-9M38 22v-9" stroke="#1c1a2b" stroke-width="3.4"/><path d="M6 13h36" stroke="#1c1a2b" stroke-width="2.4"/><path d="m26 27-9 12h7l-3 11 10-14h-7z" fill="#ffc61a" stroke="#1c1a2b" stroke-width="2" stroke-linejoin="round"/>' },
+  lora: { says: '講很慢。一人一片', gain: '？', svg: '<path d="M33 24V7" stroke="#1c1a2b" stroke-width="5" stroke-linecap="round"/><rect x="9" y="22" width="30" height="30" rx="3" fill="#2f7a56" stroke="#1c1a2b" stroke-width="2.4"/><rect x="14" y="27" width="14" height="9" fill="#d8e6df" stroke="#1c1a2b" stroke-width="1.8"/><rect x="15" y="41" width="8" height="7" fill="#1c1a2b"/><path d="M28 42h6M28 46h6M33 29v5" stroke="#d8e6df" stroke-width="1.8"/>' },
+} as const;
+---
+<section class="bag" id="bag" aria-label="背包">
+  <span class="loop" aria-hidden="true"></span>
+  <div class="load">
+    <p><b id="grams">0</b> 克<small>／背得動 {LIMIT_G.toLocaleString('en')}</small></p>
+    <span class="beam" aria-hidden="true"><i></i></span>
+  </div>
+  <button type="button" class="mute" id="mute"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg></button>
+  {GEAR.map((g) => (
+    <button type="button" class="pocket" data-gear={g.id} aria-pressed="false">
+      <svg viewBox="0 0 48 62" fill="none" aria-hidden="true" set:html={LOOKS[g.id].svg} />
+      <b>{g.name}</b>
+      <span class="says">{LOOKS[g.id].says}</span>
+      <span class="grams">{g.grams} 克</span>
+      <em>{LOOKS[g.id].gain}</em>
+    </button>
+  ))}
+</section>
+
+<style is:global>
+  .bag {
+    --ink: #1c1a2b; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 9px 10px; width: 284px; margin-top: 26px; padding: 16px 16px 20px;
+    background: linear-gradient(90deg, transparent 38px, #e0a500 38px 50px, transparent 50px calc(100% - 50px), #e0a500 calc(100% - 50px) calc(100% - 38px), transparent calc(100% - 38px)), #ffc61a;
+    border-radius: 46px 46px 26px 26px; box-shadow: 0 0 0 4.5px var(--ink), inset 0 3px 0 rgb(255 255 255 / 0.55), inset 0 -6px 0 rgb(120 60 0 / 0.22), 11px 17px 0 3px rgb(28 26 43 / 0.22); color: var(--ink); user-select: none; -webkit-user-select: none;
+  }
+  .bag .loop { position: absolute; left: 50%; bottom: calc(100% - 3px); width: 84px; height: 26px; translate: -50% 0; border: 9px solid var(--ink); border-bottom: 0; border-radius: 22px 22px 0 0; }
+  .bag p { margin: 0; }
+  .bag .load { align-self: center; padding: 5px 12px 9px; background: #fffdf4; border-radius: 9px; box-shadow: 0 0 0 2.4px var(--ink); font: 700 15px/1.3 var(--rf-text); }
+  .bag .load b { font: 700 24px/1 var(--rf-mono); font-variant-numeric: tabular-nums; }
+  .bag .load small { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+  .bag .beam { display: block; height: 9px; margin-top: 5px; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), #fffdf4 calc(10% - 1.5px) 10%), #d9d2bd; }
+  .bag .beam i { display: block; width: calc(var(--load, 0) * 100%); max-width: 100%; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 25px, #fffdf4 25px 26.5px) 0 0 / 100% no-repeat, var(--ink); transition: width 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .bag.is-heavy .beam i { background: #b3261e; }
+  .bag.is-heavy .load b { color: #b3261e; }
+  .bag.is-heavy { animation: bag-sag 0.12s 5 alternate; }
+  @keyframes bag-sag { to { transform: translate(3px, 3px) rotate(0.8deg); } }
+  .bag .mute { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff6dc; align-self: center; }
+  .bag .mute:hover { background: #45435a; }
+  .bag .mute .off, .bag .mute[aria-pressed='true'] .loud { display: none; }
+  .bag .mute[aria-pressed='true'] .off { display: inline; }
+  .bag .pocket {
+    grid-column: 1 / -1; display: grid; grid-template: 'pic name gain' auto 'pic says grams' auto / 44px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 68px; padding: 6px 12px 6px 9px; border: 2.4px dashed rgb(28 26 43 / 0.72); border-radius: 12px; background: #f0b400; color: inherit; font: 500 13.5px/1.3 var(--rf-text); text-align: left; cursor: pointer; touch-action: manipulation;
+  }
+  .bag .pocket svg { grid-area: pic; width: 40px; height: 52px; opacity: 0.62; transition: transform 0.22s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  .bag .pocket b { grid-area: name; align-self: end; font-size: 16.5px; }
+  .bag .pocket .says { grid-area: says; align-self: start; white-space: nowrap; }
+  .bag .pocket .grams { grid-area: grams; align-self: start; justify-self: end; font-weight: 700; white-space: nowrap; }
+  .bag .pocket em { grid-area: gain; justify-self: end; align-self: end; font: 400 25px/1 Iansui, cursive; color: #1d4a86; }
+  .bag .pocket:hover { background: #ffd75e; }
+  .bag .pocket:hover svg { opacity: 1; transform: translateY(-3px); }
+  .bag .pocket[aria-pressed='true'] { border-style: solid; border-color: var(--ink); background: #fffdf4; }
+  .bag .pocket[aria-pressed='true'] svg { opacity: 1; transform: rotate(-5deg) scale(1.08); }
+  .bag :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px #fffaf0; }
+
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .bag { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 8px; width: auto; margin: 0; padding: 11px 12px 12px; border-radius: 0; background: #ffc61a; box-shadow: inset 0 3px 0 var(--ink); }
+    .bag .loop, .bag .says { display: none; }
+    .bag .load { grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; min-height: 44px; margin-right: 0; padding: 5px 10px; }
+    .bag .load p { white-space: nowrap; }
+    .bag .load b { font-size: 21px; }
+    .bag .beam { flex: 1; margin: 0; }
+    .bag .mute { justify-self: end; }
+    .bag .pocket { grid-column: auto; grid-template: 'pic gain' 1fr 'pic grams' auto 'name name' auto / 38px minmax(0, 1fr); gap: 0 4px; min-height: 92px; padding: 7px 8px 6px; }
+    .bag .pocket svg { width: 34px; height: 46px; }
+    .bag .pocket b { font-size: 14px; text-align: center; margin-top: 3px; white-space: nowrap; }
+    .bag .pocket .grams { font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bag, .bag .beam i, .bag .pocket svg { animation: none; transition: none; } }
+</style>
