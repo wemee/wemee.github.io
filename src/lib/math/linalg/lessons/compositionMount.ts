@@ -363,11 +363,11 @@ export function mountComposition(stage: HTMLElement) {
   async function grade(mine: number) {
     if (!task) return;
     if (tokens.length < task.ops.length) return test.say('');
-    const wrong = hint(task, total(seq()));
+    const wrong = hint(task, seq());
     if (wrong) {
       said = wrong.see;
       paper.redraw();
-      test.say(`${wrong.see}。${wrong.how}對調上面的印，或換一隻。`);
+      test.say(`${wrong.see}。${wrong.how}`);
       return showQuiz(stage);
     }
     test.check(step++);

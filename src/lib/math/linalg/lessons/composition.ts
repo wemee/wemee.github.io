@@ -79,8 +79,12 @@ export const TASKS: readonly Task[] = [
 ];
 
 /** 章用完了還沒對上：老師在圖上圈一句 see，在題目旁邊再講怎麼辦 */
-export function hint(task: Task, m: Mat): { see: string; how: string } | null {
+export function hint(task: Task, seq: readonly Op[]): { see: string; how: string } | null {
+  const m = total(seq);
   if (same(m, task.goal)) return null;
-  if (Math.abs(neck(m) - neck(task.goal)) > 1e-6) return { see: '脖子短了', how: '「壓」只壓上下，等牠躺平再壓。' };
-  return { see: '頭倒錯邊了', how: '脖子夠長，是順序還不對。' };
+  const extra = seq.find((op) => !task.ops.some((need) => need.id === op.id));
+  if (extra) return { see: `這題不用「${extra.name}」`, how: `換一隻，只蓋${task.ops.map((op) => `「${op.name}」`).join('')}。` };
+  const how = '對調上面的印，或換一隻。';
+  if (Math.abs(neck(m) - neck(task.goal)) > 1e-6) return { see: '脖子短了', how: `「壓」只壓上下，等牠躺平再壓。${how}` };
+  return { see: '頭倒錯邊了', how: `脖子夠長，是順序還不對。${how}` };
 }

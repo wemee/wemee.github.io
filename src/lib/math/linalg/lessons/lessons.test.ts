@@ -154,8 +154,9 @@ describe('組合：印章', () => {
       const all = orders(task.ops);
       const right = all.filter((seq) => same(total(seq), task.goal));
       expect(right).toHaveLength(1);
-      for (const seq of all) expect(hint(task, total(seq)) === null).toBe(seq === right[0]);
+      for (const seq of all) expect(hint(task, seq) === null).toBe(seq === right[0]);
     }
+    expect(hint(TASKS[0], [TURN, FLIP])!.see).toBe('這題不用「翻」');
   });
 });
 
