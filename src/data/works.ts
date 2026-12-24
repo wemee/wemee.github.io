@@ -74,7 +74,7 @@ export const works: Work[] = [
 
   /* ---------------- 學・數學 ---------------- */
   math({ id: 'linalg', title: '線性代數', href: '/math/linalg/', topics: ['線性代數', '影像', 'AI'], blurb: '六課。抓著矩陣拉，看空間被扭成什麼樣子。', since: '2026-05', color: '#1f3a6e' }),
-  math({ id: 'linalg-transform', title: '4×4 矩陣變換', href: '/math/linalg/transform/', series: 'linalg', order: 1, topics: ['線性代數', '幾何', '影像'], blurb: '改矩陣裡的一格數字，看立方體歪掉、轉走、飛出去。', since: '2026-05', color: '#2d5bb9' }),
+  math({ id: 'linalg-transform', title: '矩陣變換', href: '/math/linalg/transform/', series: 'linalg', order: 1, topics: ['線性代數', '幾何', '影像'], blurb: '拉兩枝箭頭，整張方格紙連臉一起歪掉、翻面、壓成一條線。', since: '2026-05', color: '#2d5bb9' }),
   math({ id: 'linalg-composition', title: '矩陣組合', href: '/math/linalg/composition/', series: 'linalg', order: 2, topics: ['線性代數', '幾何'], blurb: '兩個動作先後對調，看結果差多少。', since: '2026-05', color: '#4a6fa5' }),
   math({ id: 'linalg-projection', title: '投影', href: '/math/linalg/projection/', series: 'linalg', order: 3, topics: ['線性代數', '幾何', '最佳化', '統計'], blurb: '把向量壓到一條線上，找出離它最近的那一點。', since: '2026-05', color: '#6b7fb8' }),
   math({ id: 'linalg-change-of-basis', title: '換基底', href: '/math/linalg/change-of-basis/', series: 'linalg', order: 4, topics: ['線性代數', '幾何', '傅立葉'], blurb: '箭頭不動，換一把尺量，看數字怎麼全變了。', since: '2026-05', color: '#3b7ea1' }),
@@ -95,7 +95,7 @@ export const works: Work[] = [
   math({ id: 'probstat-markov', title: '馬可夫鏈與 MCMC', href: '/math/probstat/markov/', series: 'probstat', order: 5, topics: ['機率', '隨機', '演算法'], blurb: '放一個點出去亂走，看它走出一張地形圖。', since: '2026-05', color: '#50808e' }),
   math({ id: 'probstat-entropy', title: '熵與 KL 散度', href: '/math/probstat/entropy/', series: 'probstat', order: 6, topics: ['機率', '編碼', 'AI'], blurb: '把一條分布猜錯，算算要多付幾個 bit。', since: '2026-05', color: '#b5562a' }),
   math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '畫一筆，或寫自己的名字，一串只會轉圈的圓照著描一次。可以寄給朋友猜。', since: '2026-01', color: '#2456a6' }),
-  math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波'], blurb: '把幾個圓滑的波疊起來，疊出一個方的。', since: '2026-01', color: '#3f7fbf' }),
+  math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波', '聲音'], blurb: '在紙上畫一圈波，用它彈小星星。', since: '2026-01', color: '#3f7fbf' }),
   math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '拖兩支箭頭，看它們有多像。', since: '2026-01', color: '#c4473a' }),
   math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
 

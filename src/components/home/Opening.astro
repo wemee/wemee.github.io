@@ -27,7 +27,7 @@ const titles = Object.fromEntries(ids.map((id) => {
     <h1><span class="sr">挫屎勇的個人網站。</span>想不通的東西，<br />我做成可以玩的。</h1>
     <p class="op-say" role="status">打磚塊，磚就是我的名字。</p>
     <p class="op-tools">
-      <button type="button" class="op-again" hidden>拉下鐵門，再打一次</button>
+      <button type="button" class="op-again" hidden><span class="op-shut">拉下鐵門，</span>再打一次</button>
       <button type="button" class="op-pause" aria-pressed="false" aria-label="暫停">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z" /><path class="on" d="M7 4l13 8-13 8z" /></svg>
       </button>
@@ -83,10 +83,10 @@ const titles = Object.fromEntries(ids.map((id) => {
   /* 兩行時斷在標點後面，不要斷在「後／面」 */
   .op-say { font-size: 17px; font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; }
   .op-tools { display: flex; align-items: center; justify-content: flex-end; }
-  .op-tools > * { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 11px; border: 0; background: none; font: 400 17px/1 var(--home-round); text-decoration: none; justify-content: center; white-space: nowrap; }
+  .op-tools > * { display: inline-flex; align-items: center; gap: 0 8px; min-width: 44px; height: 44px; padding: 0 11px; border: 0; background: none; font: 400 17px/1 var(--home-round); text-decoration: none; justify-content: center; white-space: nowrap; }
   .op-tools > [hidden] { display: none; }
   .op-tools > :hover { background: #1c1a2b; color: #ffc61a; }
-  .op-tools > .op-again { background: #1c1a2b; color: #ffc61a; margin-right: 8px; padding: 0 18px; }
+  .op-tools > .op-again { gap: 0; background: #1c1a2b; color: #ffc61a; margin-right: 8px; padding: 0 18px; }
   .op-tools > .op-again:hover { background: #e2321f; color: #fff; }
   .op-tools > :focus-visible { outline: 3px solid #1c1a2b; outline-offset: 3px; }
   [aria-pressed='true'] .off, [aria-pressed='false'] .on { display: none; }
@@ -105,6 +105,7 @@ const titles = Object.fromEntries(ids.map((id) => {
     .op-tools { grid-row: 2; grid-column: 2; margin-right: -10px; }
     .op-tools > .op-again { margin-right: 0; font-size: 15px; padding: 0 12px; }
     .op-down span { display: none; }
+    @media (max-width: 380px) { .op-shut { display: none; } }
     .op-behind b { padding: 8px 10px 10px; font-size: clamp(15px, 4.4cqw, 28px); }
     .op-behind a { border-left-width: 6px; }
   }
