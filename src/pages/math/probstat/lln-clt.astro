@@ -36,11 +36,11 @@ import Tex from '@/components/math/Tex.astro';
     />
   </Note>
   <Note id="straight" hint="按「拉直」">
-    漏斗的寬度是 <Tex t={String.raw`\p{se}{\sigma/\sqrt{n}}`} />，抓的個數變成 4 倍，才窄一半。所以每一排放大 √n 倍，漏斗就直了，寬窄不見，只剩形狀。那個形狀就是鐘，這叫<b data-part="bell">中央極限定理</b>。
+    漏斗的寬度是 <Tex t={String.raw`\p{se}{\sigma/\sqrt{n}}`} />，抓的個數變成 4 倍，才窄一半。所以每一排放大 <Tex t={String.raw`\sqrt{n}`} /> 倍，漏斗就直了，寬窄不見，只剩形狀。那個形狀就是鐘，這叫<b data-part="bell">中央極限定理</b>。
     <Formula
       size="m"
       tex={String.raw`\p{se}{\sqrt{n}}\,(\p{xbar}{\bar X_n}-\p{mu}{\mu})\;\longrightarrow\;\p{bell}{\mathcal N(0,\sigma^2)}`}
-      parts={{ se: '放大 √n 倍，剛好抵銷漏斗變窄', xbar: '抓 n 個出來的平均', mu: '扣掉中間，大家都從 0 開始比', bell: '紅色虛線那座鐘，和你畫什麼無關' }}
+      parts={{ se: '放大根號 n 倍，剛好抵銷漏斗變窄', xbar: '抓 n 個出來的平均', mu: '扣掉中間，大家都從 0 開始比', bell: '紅色虛線那座鐘，和你畫什麼無關' }}
       say="根號 n 乘上樣本平均減 mu，會趨近平均 0、變異數 sigma 平方的常態分布"
     />
   </Note>

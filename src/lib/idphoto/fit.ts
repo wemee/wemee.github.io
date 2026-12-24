@@ -53,8 +53,9 @@ function place(head: Head, spec: Spec, size: number, top: number): View {
   return { x: c.x + down.x, y: c.y + down.y, perMm, turn: head.tilt };
 }
 
+export type Side = 'top' | 'right' | 'bottom' | 'left';
 /** 裁切框超出原圖多少公釐：上、右、下、左 */
-export function overflow(view: View, spec: Spec, image: { w: number; h: number }) {
+export function overflow(view: View, spec: Spec, image: { w: number; h: number }): Record<Side, number> {
   const out = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const [x, y] of [[0, 0], [spec.w, 0], [0, spec.h], [spec.w, spec.h]]) {
     const q = toImage(view, spec, { x, y });
@@ -87,6 +88,12 @@ export function fitHead(head: Head, spec: Spec, image: { w: number; h: number })
     }
   }
   return best;
+}
+
+/** 照片在哪幾邊拍得太近：頭擺到最好的位置，框還是會超出去 */
+export function tightSides(head: Head, spec: Spec, image: { w: number; h: number }): Side[] {
+  const out = overflow(fitHead(head, spec, image), spec, image);
+  return (['top', 'right', 'bottom', 'left'] as const).filter((side) => out[side] >= 0.3);
 }
 
 export type Move = 'back' | 'near' | 'left' | 'right' | 'down' | 'up';

@@ -30,9 +30,15 @@ function costs(text: string): number[] {
     if (i === scheme) return 0;
     if (i <= host) return text[i - 1] === '.' ? 20 : 100;
     if (/[/?&]/.test(text[i - 1])) return 0;
-    return /[=#,;:+%._-]/.test(text[i - 1]) ? 1 : 4;
+    return /[=#,;:+%._-]/.test(text[i - 1]) ? 1 : CUT;
   });
 }
+/** 一個字或一串號碼被切成兩截 */
+const CUT = 4;
+const isLess = (a: number[], b: number[]) => {
+  const i = a.findIndex((v, k) => v !== b[k]);
+  return i >= 0 && a[i] < b[i];
+};
 
 /**
  * em[i] 是前 i 個字的寬度，以字級為單位（所以比文字多一個）。
@@ -59,22 +65,33 @@ export function fitUrl(text: string, em: number[], { width, base, oneLine, sizes
   };
 
   const small = sizes.at(-1)!;
-  let best: (Fit & { bad: number }) | null = null;
-  // 幾百個字的就不找了，字小、切在哪都一樣難讀
-  for (const px of n > 400 ? [] : sizes) {
-    for (let from = 2; from < n && em[from] * px <= width; from++) {
-      if (cost[from] > 20) continue;
-      const first = Math.min(width, ((em[from] + em[from + 1]) / 2) * px);
-      for (let rest = first; rest > width * 0.4; rest -= 1) {
-        const { starts, bad } = wrap(from, rest / px);
-        if (best && (bad > best.bad || (bad === best.bad && (starts.length > best.starts.length || (starts.length === best.starts.length && first - rest >= best.indent))))) continue;
-        // 量得有一點誤差，換行的位置也不能變
-        const same = [-1.5, 1.5].every((off) => wrap(from, (rest + off) / px).starts.join() === starts.join());
-        if (same) best = { px, width: first, indent: first - rest, starts, bad };
+  type Try = Fit & { bad: number };
+  /** 排在前面的先比，一樣才比下一個 */
+  const search = (sizes: number[], order: (t: Try) => number[]) => {
+    let best: Try | null = null;
+    for (const px of sizes) {
+      for (let from = 2; from < n && em[from] * px <= width; from++) {
+        if (cost[from] > 20) continue;
+        const first = Math.min(width, ((em[from] + em[from + 1]) / 2) * px);
+        for (let rest = first; rest > width * 0.4; rest -= 1) {
+          const { starts, bad } = wrap(from, rest / px);
+          // 第一行用後面那麼寬也剛好在這裡滿，就對齊：只縮兩三 px 看起來像排歪了
+          const head = em[from] * px + 1.5 <= rest ? rest : first;
+          const next = { px, width: head, indent: head - rest, starts, bad };
+          if (best && !isLess(order(next), order(best))) continue;
+          // 量得有一點誤差，換行的位置也不能變
+          const same = [-1.5, 1.5].every((off) => wrap(from, (rest + off) / px).starts.join() === starts.join());
+          if (same) best = next;
+        }
       }
+      if (best?.bad === 0) break;
     }
-    if (best?.bad === 0) break;
-  }
+    return best;
+  };
+  // 幾百個字的就不找了，字小、切在哪都一樣難讀
+  let best = n > 400 ? null : search(sizes, (t) => [t.bad, t.starts.length, t.indent]);
+  // 反正有字會被切開，縮排就只是浪費寬度：改成行數最少，網域照樣不切
+  if (best?.starts.some((i) => cost[i] === CUT)) best = search([small], (t) => [Number(t.bad >= 100), t.starts.length, t.indent > 0 ? 1 : 0, t.bad]);
   if (!best) {
     const whole = wrap(0, width / small).starts.slice(1);
     return { px: small, width, indent: 0, starts: whole };
