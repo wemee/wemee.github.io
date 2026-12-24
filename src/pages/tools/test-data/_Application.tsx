@@ -34,7 +34,8 @@ export default function Application() {
   const [original, setOriginal] = useState<Numbers>(NOTHING);
   /** 改過之後的樣子 */
   const [now, setNow] = useState<Numbers>(NOTHING);
-  const [pasted, setPasted] = useState<Kind | null>(null);
+  /** 哪幾列是別人帶來驗的，不是這裡產生的 */
+  const [pasted, setPasted] = useState<Kind[]>([]);
   const [copies, setCopies] = useState(0);
   /** 攤開直式的有哪幾列 */
   const [open, setOpen] = useState<Kind[]>(['card']);
@@ -67,7 +68,7 @@ export default function Application() {
     setPerson(fresh);
     setOriginal(numbersOf(fresh));
     setNow(numbersOf(fresh));
-    setPasted(null);
+    setPasted([]);
     setFound(NONE_FOUND);
     setStamps({});
     setAnswers([]);
@@ -125,7 +126,7 @@ export default function Application() {
     setNow((n) => ({ ...n, [kind]: number }));
     setFound((f) => ({ ...f, [kind]: [] }));
     setStamps((s) => ({ ...s, [kind]: 0, exp: 0, cvv: 0 }));
-    setPasted((p) => (p === kind ? null : p));
+    setPasted((p) => p.filter((k) => k !== kind));
     setAnswers((a) => a.filter((k) => k !== kind));
   };
 
@@ -189,7 +190,7 @@ export default function Application() {
     setDraft('');
     setTrouble('');
     put(hit.kind, hit.number);
-    setPasted(hit.kind);
+    setPasted((p) => [...p, hit.kind]);
     unfold(hit.kind);
     setLanded((l) => ({ kind: hit.kind, times: (l?.times ?? 0) + 1 }));
     // 手機的鍵盤要收起來，不然答案在鍵盤後面
@@ -249,7 +250,7 @@ export default function Application() {
     return () => timers.forEach(clearTimeout);
   }, [person]);
   const pastedNow = useRef(false);
-  pastedNow.current = pasted !== null;
+  pastedNow.current = pasted.length > 0;
 
   /* ---- 鍵盤、聲音、驗收用 ---- */
   const nextRef = useRef(next);
@@ -319,7 +320,7 @@ export default function Application() {
         number={shown(kind)}
         original={original[kind]}
         demo={kind === 'card' && !!ghost}
-        pasted={pasted === kind}
+        pasted={pasted.includes(kind)}
         found={found[kind].length}
         answers={answers.includes(kind)}
         onAnswers={() => setAnswers(toggle(answers, kind))}
