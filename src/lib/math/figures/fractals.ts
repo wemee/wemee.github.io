@@ -27,7 +27,7 @@ const EDGE = 0.5 / Math.sqrt(3);
 const fractal: Figure = {
   view: { x: [-1.02, 1.02], y: [-0.63, 0.67] },
   seconds: 5,
-  rest: (k) => [0.05 * Math.sin(k * 5), EDGE + 0.31 * k],
+  rest: (k) => [0.05 * Math.sin(k * 5), EDGE + 0.12 + 0.19 * k],
   draw(p, _k, at) {
     p.grid('square');
     // 每一段都要比底線短，不然會越換越大。畫在三角形裡面也行，只是圖會往內縮
@@ -101,7 +101,7 @@ const fern: Figure = {
   view: { x: [-8.2, 8.2], y: [-0.5, 10.6] },
   seconds: 6,
   rest: (k) => {
-    const [x, y] = rot([TIP[0] - ROOT[0], TIP[1] - ROOT[1]], 0.1 - 0.27 * k);
+    const [x, y] = rot([TIP[0] - ROOT[0], TIP[1] - ROOT[1]], 0.05 - 0.14 * k);
     return [x + ROOT[0], y + ROOT[1]];
   },
   draw(p, _k, at) {
