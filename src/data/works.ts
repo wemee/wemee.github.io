@@ -58,14 +58,14 @@ const lab = learn('lab');
 export const works: Work[] = [
   /* ---------------- 玩 ---------------- */
   game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應', '時間'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
-  game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '拉弓瞄準，把砲彈丟過山頭。沒有風，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
+  game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '隔著一座山互轟。沒有風，差幾公尺都寫在地上，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),
   game({ id: 'warfront', title: '狼煙', href: '/game/warfront/', topics: ['策略', '賽局', '時間'], blurb: '一條戰線、兩座主堡。先攢錢還是先壓制？', since: '2026-06', color: '#8c2f1b' }),
   game({ id: 'tactics', title: '推演', href: '/game/tactics/', topics: ['策略', '賽局', '演算法'], blurb: '對手的劇本你都看過了。推一把，讓他們自己打自己。', since: '2026-05', color: '#a81a0b' }),
   game({ id: 'tower-defense', title: '防線', href: '/game/tower-defense/', topics: ['策略', '最佳化', '網路'], blurb: '沿路蓋塔，擋住一波又一波。沒有破關，只有撐多遠。', since: '2026-05', color: '#3d6b35' }),
   game({ id: 'pachinko', title: '柏青哥模擬器', href: '/game/pachinko/', topics: ['機率', '隨機', '統計'], blurb: '射珠子、等大當，順便看機台長期會收走你多少。', since: '2026-06', color: '#c2185b' }),
   { id: 'oracle', title: '神諭', href: '/oracle/', door: 'play', area: 'site', topics: ['人臉', '影像', '幾何'], blurb: '它在看你。戳它一下，它會有反應。', since: '2026-05', color: '#4fa99c' },
   game({ id: 'breakout', title: '打磚塊', href: '/game/breakout/', topics: ['反應', '破壞', 'AI'], blurb: '打上「加班」，它就變成一面磚牆，讓你親手打爛。', since: '2026-01', color: '#ffc61a' }),
-  game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '反應'], blurb: '吃到咬到自己為止，或看練過的 AI 能吃多長。', since: '2026-01', color: '#5a9e2f' }),
+  game({ id: 'snake', title: '貪吃蛇', href: '/game/snake/', topics: ['AI', '強化學習', '演算法'], blurb: '電腦把蛇養到 80 節，地板快滿了，然後說：換你。', since: '2026-01', color: '#2b4338' }),
   game({ id: 'stairs', title: '下樓梯', href: '/game/stairs/', topics: ['AI', '強化學習', '反應'], blurb: '垃圾車來了，拎著垃圾從頂樓往下衝。到了一樓，車剛開走，只好一路追到地下十八樓。', since: '2025-11', color: '#d6452f' }),
   game({ id: 'tetris', title: '俄羅斯方塊', href: '/game/tetris/', topics: ['幾何', '反應', '最佳化', '隨機', 'AI'], blurb: '你和機器拿一模一樣的方塊。留一條溝，忍到長條來，四行全部送過去。', since: '2026-04', color: '#d9301a' }),
   game({ id: 'sudoku', title: '數獨', href: '/game/sudoku/', topics: ['演算法', '數論', '最佳化'], blurb: '每天一題，印在早餐店的報紙上。卡住就點那枝紅藍鉛筆，它只圈理由，不給答案。', since: '2026-01', color: '#8fbfa9' }),
