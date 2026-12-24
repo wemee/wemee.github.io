@@ -70,7 +70,7 @@ import Tex from '@/components/math/Tex.astro';
   :global(#stage .stage-tools) { left: auto !important; right: calc(var(--margin-w) + 18px); top: 14px; bottom: auto; }
   #swap[data-ready] { background: var(--mark); }
   /* 兩題都過的時候「正」字只有六個，章蓋在它右邊的空白 */
-  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 190px) !important; bottom: 4px; }
+  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 190px) !important; bottom: 4px; width: 132px !important; height: auto !important; }
   :global(.keys button) { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
   :global(.keys button:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
 
