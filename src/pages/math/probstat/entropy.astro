@@ -1,145 +1,92 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="entropy"
-  seoTitle="熵與 KL 散度 · 機率分布之間的距離"
-  seoDescription="熵是「平均驚訝度」、KL 是「用錯分布要多付的 bits」— 兩條分布並排可動，看 cross-entropy loss 在算什麼。"
+<MathLayout
+  title="熵與 KL 散度：猜他吃了什麼，平均要問幾題"
+  description="只能問是非題，猜同學今天吃了什麼點心。圈一圈就是問一題，最聰明的問法平均要幾題，那個數字就是熵；換一個人還照舊問，多花的題數就是 KL 散度。"
+  ask="他今天吃了什麼？只能問是非題，平均要問幾題才問得出來？"
+  heading={'熵與 KL\u00a0散度'}
+  margin="right"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">資訊論的兩個基本量。熵衡量「一個分布的不確定性」、KL 衡量「兩個分布有多不同」。動手把兩個分布拉成各種樣子，看數字怎麼跑。</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <canvas id="entropy-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 60vh; min-height: 420px; touch-action: none;"></canvas>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="ps-chip"><span class="dot" style="background: rgba(38,139,210,0.85)"></span>p — 真實分布</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(220,50,47,0.85)"></span>q — 你用的近似</span>
-        </div>
-      </div>
-
-      <div class="space-y-4">
-        <!-- Presets -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🎴 預設組合
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2">
-            <button data-preset="uniform-vs-uniform" class="ps-btn text-left">兩個都均勻（KL = 0）</button>
-            <button data-preset="identical-concentrated" class="ps-btn text-left">兩個都集中、且相同</button>
-            <button data-preset="concentrated-vs-uniform" class="ps-btn text-left">p 集中、q 均勻</button>
-            <button data-preset="misaligned" class="ps-btn text-left">p、q 各偏一邊</button>
-          </div>
-        </div>
-
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 即時統計（bits）
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('H(p) =')} /><span id="hp-ro" class="ps-readout accent-blue w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('H(q) =')} /><span id="hq-ro" class="ps-readout error w-28">—</span></div>
-            <hr class="border-base-600 my-1">
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('H(p, q) =')} /><span id="ce-ro" class="ps-readout accent-yellow w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('D_{KL}(p \\| q) =')} /><span id="kl-pq-ro" class="ps-readout accent-magenta w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400" set:html={tex('D_{KL}(q \\| p) =')} /><span id="kl-qp-ro" class="ps-readout accent-magenta w-28">—</span></div>
-          </div>
-        </div>
-
-        <p class="text-xs text-base-400 leading-relaxed">
-          <strong class="text-base-200">提示：</strong>
-          KL 不是對稱的！把 q 拉到某個 p_i = 0 的位置 — KL(p||q) 不會爆，但 KL(q||p) 會。所以說「q 不能漏 p 有的地方」。
-        </p>
-      </div>
+  <Fragment slot="stage">
+    <div id="zone"></div>
+    <div class="stage-tools">
+      <button type="button" id="again" class="math-btn">擦掉重問</button>
+      <button type="button" id="swap" class="math-btn" hidden>換一個同學</button>
     </div>
+    <p id="live" class="sr" role="status"></p>
+  </Fragment>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 三個量，一個故事</h2>
+  <Note>這是他過去 16 天吃的點心，今天大概也差不多。用鉛筆圈幾樣，就是傳一張紙條問他：「是這些嗎？」</Note>
+  <Note id="first" hint="圈起幾樣點心">他答是，就走左邊；不是，走右邊。線有多粗，就是有幾天會走這邊。繼續圈，分到每一堆只剩一種。</Note>
+  <Note id="best" hint="把每一堆都分完">
+    一題平均最多砍掉一半的日子。兩邊一樣粗，這題就問得值；一邊粗一邊細，答案你早就猜到了，等於白問。所以<b data-part="p">佔一半日子的</b>值得<b data-part="len">一題</b>，佔 1/16 的值得四題。平均起來就是<b data-part="h">熵</b>：
+    <Formula
+      size="m"
+      tex={String.raw`\p{h}{H(p)} = \sum_i \p{p}{p_i}\,\p{len}{\log_2\frac{1}{p_i}}`}
+      parts={{ h: '藍色的筆畫，怎麼問都省不掉的題數', p: '這一樣佔了幾成的日子', len: '這一樣值得花幾題：1/2 是一題，1/4 是兩題，1/16 是四題' }}
+      say="H(p) 等於每一種的機率 p 乘上 log 2 的 p 分之 1，全部加起來"
+    />
+    單位叫 bit。一個 bit，就是一題兩邊一樣多的是非題。
+  </Note>
+  <Note id="swap" hint="按「換一個同學」">換了一個人，她最愛的剛好是他最少吃的。問法照舊，題目就全問錯順序了。</Note>
+  <Note id="kl" hint="看看紅色的筆畫">
+    <b data-part="kl">紅色的筆畫</b>是白問的，這就是 <b data-part="kl">KL 散度</b>。每一種問法，心裡其實都有一個人：花 1 題問的，等於相信她有一半的日子吃這個；花 4 題的，等於相信只有 1/16。那個想像叫 q。
+    <Formula
+      size="m"
+      tex={String.raw`\p{avg}{\text{平均題數}} = \p{h}{H(p)} + \p{kl}{D(p\,\|\,q)}`}
+      parts={{ avg: '照舊問，平均一天要幾題。課本叫它交叉熵 H(p, q)', h: '對她本來就省不掉的', kl: '因為把她想成別人，多花的' }}
+      say="平均題數等於 H(p) 加上 D(p 對 q)"
+    />
+    點心可以搬：抓起來放到別堆，題數馬上跟著變。
+  </Note>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <h3 class="text-lg font-bold text-base-50">🔵 熵 H(p) — 「平均驚訝度」</h3>
-        <p>對每個結果，「驚訝度」定義為 <span set:html={tex(`-\\log_2 p_i`)} />。機率越小、看到時越驚訝（罕見事件帶來大資訊）。熵就是這個驚訝度的期望值：</p>
-        <div class="my-3 flex justify-center" set:html={tex(`H(p) = -\\sum_i p_i \\log_2 p_i`, true)} />
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li>均勻分布 → H 最大（K 個結果時 H = log₂ K）</li>
-          <li>集中分布 → H 接近 0（沒什麼好驚訝的）</li>
-          <li>單位是 bits — 表示「要用幾個是非問題才能識別結果」</li>
-        </ul>
+  <Challenge goals={['16 天全部問出來，只用 30 題', '換了同學以後，問法不准改。搬點心，搬到一題都沒白問']}>
+    擦掉一題：點那張紙條就好。
+  </Challenge>
+  <Note id="match" hint="把紅色的筆畫全部搬不見" pen="red">每一種問法，剛好只配得上一個人：每張紙條的兩邊都一樣粗。不是那個人，就一定會白問。</Note>
+  <Note id="never" hint="把一份點心搬進右上角的虛線框" pen="red">你認定她絕不吃榴槤，所以題目裡沒有它。她只要吃過一次，你就永遠問不出來，KL 變成無限大。反過來沒那麼慘：你問了她從來不吃的，只是多花幾題。所以把 p、q 對調，數字通常不一樣，它不是距離。</Note>
 
-        <h3 class="text-lg font-bold text-base-50 mt-5">🔴 交叉熵 H(p, q) — 「用 q 預測的平均驚訝度」</h3>
-        <p>如果真實分布是 p、但你按 q 的機率去編碼，那每個事件的平均碼長是：</p>
-        <div class="my-3 flex justify-center" set:html={tex(`H(p, q) = -\\sum_i p_i \\log_2 q_i`, true)} />
-        <p>當 q = p，<span set:html={tex('H(p, q) = H(p)')} /> — 用對的分布、平均長度最短。當 q ≠ p、總是要付出代價。</p>
-        <p><strong class="text-accent-yellow">這就是分類任務的 cross-entropy loss</strong>：神經網路輸出 q，標籤是 one-hot 的 p，loss = H(p, q)。最小化 cross-entropy = MLE = 讓 q 盡量像 p。</p>
+  <section slot="more" class="prose">
+    <h2>這個數字用在哪裡</h2>
+    <ul>
+      <li><strong>壓縮。</strong>把「是」記成 1、「不是」記成 0，你剛剛那棵樹就是一套編碼：常出現的給短的，少見的給長的。這種最省的樹叫霍夫曼編碼，zip、JPEG、MP3 裡面都有它。熵就是壓到不能再壓的那條線。</li>
+      <li><strong>訓練 AI。</strong>分類器猜一張圖是什麼、語言模型猜下一個字，損失函數都是交叉熵：照它的想像去問，平均要幾題才問到正確答案。正確答案的熵改不了，所以把損失往下壓，壓的就是 KL。<a href="/lab/llm/">從零做一個小 GPT</a> 那門課，螢幕上一直往下掉的就是這個數字，只是用自然對數，單位叫 nat。</li>
+      <li><strong>二十個問題。</strong>每題都砍一半的話，20 題分得出 2²⁰，也就是 1,048,576 種東西。所以那個遊戲真的玩得起來，前提是你問得夠準。</li>
+      <li><strong>通訊。</strong>一個 bit 要花多少力氣才能從山上送下來，是電波區<a href="/physics/rf/shannon/">夏農極限</a>那一課的事；<a href="/physics/ising/">Ising 模型</a>裡的熵、<a href="/physics/bell/">貝爾不等式</a>算的機率，也都是同一個家族。</li>
+    </ul>
+    <h2>題目不能只問半題</h2>
+    <p>這 16 天的比例是特地挑的，剛好都是 1/2、1/4、1/8，才湊得到整整 30 題。換成亂七八糟的比例，最聰明的問法還是會比熵多一點點，因為題目不能只問半題；但一定不會多超過一題。真的想貼著熵走，就把好幾天綁在一起問。</p>
+    <p>還有一個小地方：前面說「1/2 值一題」，寫成 <Tex t={String.raw`\log_2\frac{1}{p}`} />，也有人叫它「意外的程度」。天天吃的東西，猜中了沒什麼好驚訝；一年吃一次的，猜中了會想拍桌子。熵就是平均有多意外。</p>
+  </section>
+</MathLayout>
 
-        <h3 class="text-lg font-bold text-base-50 mt-5">🟣 KL 散度 — 「多付的那部分」</h3>
-        <p>把交叉熵減去真正的熵，剩下的就是「因為用了錯誤分布而多付的 bits」：</p>
-        <div class="my-3 flex justify-center" set:html={tex(`D_{KL}(p \\| q) = H(p, q) - H(p) = \\sum_i p_i \\log_2 \\dfrac{p_i}{q_i}`, true)} />
-        <p>性質：<strong class="text-base-50">總是 ≥ 0，且 = 0 當且僅當 p = q</strong>。是「分布之間的距離」（雖然不對稱、不滿足三角不等式 — 嚴格說是 divergence 不是 distance）。</p>
+<style>
+  #zone { position: absolute; z-index: 1; inset: 0 var(--margin-w) 0 0; cursor: crosshair; }
+  :global(#stage .stage-tools) { left: auto !important; right: calc(var(--margin-w) + 18px); top: 14px; bottom: auto; }
+  #swap[data-ready] { background: var(--mark); }
+  /* 兩題都過的時候「正」字只有六個，章蓋在它右邊的空白 */
+  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 190px) !important; bottom: 4px; width: 132px !important; height: auto !important; }
+  :global(.keys button) { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+  :global(.keys button:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li><strong class="text-accent-blue">兩個都均勻</strong> — H(p) = H(q) = log₂(5) ≈ 2.32 bits、KL = 0。</li>
-          <li><strong class="text-accent-blue">把 p 的第一根拉到 0.8</strong>，q 維持均勻。看 H(p) 大幅下降（更確定），KL(p||q) 上升（你用「均勻」描述一個其實很集中的東西，要多付 bits）。</li>
-          <li><strong class="text-accent-blue">不對稱性</strong>：保持 p 集中在 bin 1，把 q 拉到集中在 bin 5。KL(p||q) 跟 KL(q||p) 都會很大、但<strong class="text-base-50">數值不一樣</strong>。</li>
-          <li><strong class="text-accent-blue">關鍵直覺</strong>：把 q 的某根（比如 q[1]）幾乎拉到 0，但 p[1] 仍然不小。KL(p||q) 會爆（用一個「不可能」的分布去解釋一個確實有的事件）。</li>
-        </ol>
+  @media (max-width: 860px) {
+    :global(#stage) { --stage-h: max(64svh, 440px) !important; }
+    #zone { inset: 0; }
+    :global(#stage .stage-tools) { right: 8px !important; top: 8px; bottom: auto !important; }
+    .stage-tools .math-btn { padding-inline: 10px; font-size: 17px; }
+    /* 樹往右下長，右上的榴槤底下是空的 */
+    :global(#stage .stage-stamp) { right: 4px !important; top: 138px; bottom: auto; width: 88px !important; height: auto !important; }
+  }
+  /* 手機橫拿：樹要有高度才長得開，紙比螢幕高，用捲的 */
+  @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 540px !important; } }
+</style>
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 為什麼這頁是 ML 的核心</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">分類 loss</strong> — softmax + cross-entropy 直接最小化 <span set:html={tex(`H(p, q)`)} /></li>
-          <li><strong class="text-base-50">VAE / Diffusion</strong> — ELBO 裡的 KL term 控制 latent 分布接近先驗的程度</li>
-          <li><strong class="text-base-50">知識蒸餾</strong> — student 學 teacher 的分布，用 KL 當 loss</li>
-          <li><strong class="text-base-50">policy gradient (RL)</strong> — PPO 的 KL constraint 防止新舊策略偏太遠</li>
-          <li><strong class="text-base-50">語言模型</strong> — perplexity = 2^(cross-entropy)，是 H(p, q) 的指數</li>
-        </ul>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-        <p>這頁是這個專區的最後一頁。如果你還想繼續往下，方向：</p>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">假設檢定、信賴區間</strong> — LLN/CLT 的工程應用</li>
-          <li><strong class="text-base-50">Bayesian inference at scale</strong> — Stan、PyMC、variational inference</li>
-          <li><strong class="text-base-50">資訊幾何</strong> — KL 散度 + Fisher information 的微分幾何視角</li>
-          <li><strong class="text-base-50">凸最佳化</strong> — MLE 求解的演算法面（梯度下降、Newton、L-BFGS）</li>
-        </ul>
-      </div>
-    </section>
-
-
-  <script>
-    import { EntropyScene, type EntropyState } from '@/lib/math/probstat/EntropyScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const hp = document.getElementById('hp-ro')!;
-      const hq = document.getElementById('hq-ro')!;
-      const ce = document.getElementById('ce-ro')!;
-      const klpq = document.getElementById('kl-pq-ro')!;
-      const klqp = document.getElementById('kl-qp-ro')!;
-
-      function renderState(s: EntropyState) {
-        hp.textContent = fmt(s.H_p, 3);
-        hq.textContent = fmt(s.H_q, 3);
-        ce.textContent = fmt(s.crossEntropy, 3);
-        klpq.textContent = fmt(s.klPQ, 3);
-        klqp.textContent = fmt(s.klQP, 3);
-      }
-
-      const scene = new EntropyScene({ canvasId: 'entropy-canvas', onUpdate: renderState });
-
-      document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
-        btn.addEventListener('click', () => scene.applyPreset(btn.dataset.preset!));
-      });
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+<script>
+  import { mountEntropy } from '@/lib/math/probstat/lessons/entropyMount';
+  mountEntropy();
+</script>

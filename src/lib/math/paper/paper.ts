@@ -455,7 +455,7 @@ export const createPaper = (target: string | HTMLElement, options: PaperOptions)
 const round = (v: number) => Number(v.toFixed(10));
 
 /** 紙邊筆記蓋住紙的左邊或右邊多少 px。手機上筆記在紙的下面，就是 0 */
-function marginOf(stage: HTMLElement): { left: number; right: number } {
+export function marginOf(stage: HTMLElement): { left: number; right: number } {
   const margin = stage.closest('[data-sheet]')?.querySelector('[data-margin]');
   if (!margin) return { left: 0, right: 0 };
   const s = stage.getBoundingClientRect();

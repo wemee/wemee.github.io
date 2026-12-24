@@ -1,0 +1,530 @@
+[
+{
+"task": "先算 128 乘以 46，再減掉 999，最後除以 7",
+"plan": [
+"計算 128 乘以 46",
+"將結果減去 999",
+"將結果除以 7"
+],
+"truth": [
+"128*46",
+"128*46-999",
+"(128*46-999)/7"
+],
+"runs": {
+"00": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128*46"
+}
+]
+],
+"result": "5888"
+},
+{
+"calls": [
+[
+"get_current_time",
+{}
+],
+[
+"calculator",
+{
+"expression": "get_current_time() - 999"
+}
+]
+],
+"result": "2026-12-24 14:05:33 - 999 = 2016-12-24 14:05:33"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "15-9"
+}
+],
+[
+"calculator",
+{
+"expression": "6/7"
+}
+]
+],
+"result": "0.8571428571428571"
+}
+],
+"final": "最終答案：0.8571428571428571"
+},
+"10": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128*46"
+}
+]
+],
+"result": "5888"
+},
+{
+"calls": [],
+"result": "5888 - 999 = 4889"
+},
+{
+"calls": [],
+"result": "4889 / 7 = 698.4285714285714"
+}
+],
+"final": "最終答案：698.4285714285714"
+},
+"11": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128 * 46 - 999 / 7"
+}
+]
+],
+"result": "5745.285714285715"
+},
+{
+"calls": [],
+"result": "5745.285714285715 - 999 = 4746.285714285715"
+},
+{
+"calls": [],
+"result": "4746.285714285715"
+}
+],
+"final": "最終答案：4746.285714285715"
+},
+"01": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128 * 46 - 999 / 7"
+}
+]
+],
+"result": "5745.285714285715"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128 * 46 - 999 / 7"
+}
+]
+],
+"result": "5745.285714285715"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "128 * 46 - 999 / 7"
+}
+]
+],
+"result": "5745.285714285715"
+}
+],
+"final": "最終答案：5745.285714285715"
+}
+}
+},
+{
+"task": "算出 37 乘以 48，再把結果除以 6",
+"plan": [
+"計算 37 乘以 48",
+"將得到的結果除以 6"
+],
+"truth": [
+"37*48",
+"37*48/6"
+],
+"runs": {
+"00": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "37*48"
+}
+]
+],
+"result": "1776"
+},
+{
+"calls": [
+[
+"get_current_time",
+{}
+],
+[
+"calculator",
+{
+"expression": "100"
+}
+],
+[
+"calculator",
+{
+"expression": "100 / 6"
+}
+]
+],
+"result": "16.666666666666668"
+}
+],
+"final": "最終答案是：16.666666666666668"
+},
+"10": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "37*48"
+}
+]
+],
+"result": "1776"
+},
+{
+"calls": [],
+"result": "1776 / 6 = 296"
+}
+],
+"final": "最終答案：296"
+},
+"11": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "37*48/6"
+}
+]
+],
+"result": "296.0"
+},
+{
+"calls": [],
+"result": "296.0 / 6 = 49.333333333333336"
+}
+],
+"final": "最終答案：49.333333333333336"
+},
+"01": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "37*48/6"
+}
+]
+],
+"result": "296.0"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "37*48/6"
+}
+]
+],
+"result": "296.0"
+}
+],
+"final": "最終答案：296.0"
+}
+}
+},
+{
+"task": "先算 1000 減 268，再除以 4",
+"plan": [
+"計算 1000 減 268",
+"將結果除以 4"
+],
+"truth": [
+"1000-268",
+"(1000-268)/4"
+],
+"runs": {
+"00": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1000-268"
+}
+]
+],
+"result": "732"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "15-9"
+}
+],
+[
+"calculator",
+{
+"expression": "6/4"
+}
+]
+],
+"result": "1.5"
+}
+],
+"final": "最終答案：1.5"
+},
+"10": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1000-268"
+}
+]
+],
+"result": "732"
+},
+{
+"calls": [],
+"result": "732 / 4 = 183"
+}
+],
+"final": "最終答案：183"
+},
+"11": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1000-268"
+}
+],
+[
+"calculator",
+{
+"expression": "732/4"
+}
+]
+],
+"result": "183.0"
+},
+{
+"calls": [],
+"result": "183.0 / 4 = 45.75"
+}
+],
+"final": "最終答案：45.75"
+},
+"01": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1000-268"
+}
+],
+[
+"calculator",
+{
+"expression": "732/4"
+}
+]
+],
+"result": "183.0"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "1000-268"
+}
+],
+[
+"calculator",
+{
+"expression": "732/4"
+}
+]
+],
+"result": "183.0"
+}
+],
+"final": "最終答案：183.0"
+}
+}
+},
+{
+"task": "把 250 加上 375，再乘以 4，最後減掉 100",
+"plan": [
+"讓 250 加上 375",
+"將結果乘以 4",
+"最後減掉 100"
+],
+"truth": [
+"250+375",
+"(250+375)*4",
+"(250+375)*4-100"
+],
+"runs": {
+"00": {
+"did": [
+{
+"calls": [],
+"result": "625"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "get_current_time() * 4"
+}
+],
+[
+"calculator",
+{
+"expression": "15 * 4"
+}
+]
+],
+"result": "60"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "100-100"
+}
+]
+],
+"result": "0"
+}
+],
+"final": "最終答案是：0"
+},
+"10": {
+"did": [
+{
+"calls": [],
+"result": "625"
+},
+{
+"calls": [],
+"result": "625 * 4 = 2500"
+},
+{
+"calls": [],
+"result": "答案是 2500。"
+}
+],
+"final": "最終答案是：2500。"
+},
+"11": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "250+375*4-100"
+}
+]
+],
+"result": "1650"
+},
+{
+"calls": [],
+"result": "1650 * 4 - 100 = 6600 - 100 = 6500"
+},
+{
+"calls": [],
+"result": "6500"
+}
+],
+"final": "最終答案：6500"
+},
+"01": {
+"did": [
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "250+375*4-100"
+}
+]
+],
+"result": "1650"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "250 + 375 * 4 - 100"
+}
+]
+],
+"result": "1650"
+},
+{
+"calls": [
+[
+"calculator",
+{
+"expression": "250+375*4-100"
+}
+]
+],
+"result": "1650"
+}
+],
+"final": "最終答案：1650"
+}
+}
+}
+]

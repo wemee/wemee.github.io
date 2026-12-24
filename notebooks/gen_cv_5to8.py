@@ -48,7 +48,7 @@ result = model("https://ultralytics.com/images/bus.jpg")[0]
 
 plt.figure(figsize=(8, 6))
 plt.imshow(result.plot()[:, :, ::-1])            # plot() 回傳 BGR,轉成 RGB 顯示
-plt.axis("off"); plt.title("YOLO 偵測結果"); plt.show()
+plt.axis("off"); plt.title("YOLO detections"); plt.show()
 '''
         ),
         md("## 3. 讀出每個框的內容\n\n偵測結果是結構化資料:類別、信心、座標,都拿得到。"),
@@ -113,7 +113,7 @@ result = seg("https://ultralytics.com/images/bus.jpg")[0]
 
 plt.figure(figsize=(8, 6))
 plt.imshow(result.plot()[:, :, ::-1])             # 每個物件疊上半透明輪廓遮罩
-plt.axis("off"); plt.title("YOLO 實例分割"); plt.show()
+plt.axis("off"); plt.title("YOLO instance segmentation"); plt.show()
 '''
         ),
         md("## 3. 遮罩其實是一堆 0/1 的張量\n\n每個物件對應一張和影像同尺寸的遮罩:屬於該物件的像素是 1、其餘是 0。"),
@@ -168,7 +168,7 @@ CNN 說「這是一隻狗」,信心 98%。但它是**看了狗的臉**才這樣�
 
 > 它利用最後一層卷積的梯度,算出影像上**哪些區域對「這個預測」貢獻最大**,畫成一張熱力圖疊在原圖上。紅的地方,就是模型「盯著看」的地方。
 
-這呼應 `ml/scikit-learn` 軌道教過的 SHAP——同樣是「打開黑盒子、解釋模型為什麼這樣判斷」。
+表格資料也有同一類的工具,叫 SHAP,在 `ml/boosting` 的第 07 課。
 """
         ),
         md("## 1. 安裝"),
@@ -214,11 +214,15 @@ from pytorch_grad_cam.utils.image import show_cam_on_image
 cam = GradCAM(model=model, target_layers=[model.layer4[-1]])
 grayscale = cam(input_tensor=x, targets=[ClassifierOutputTarget(top)])[0]
 
-rgb = np.array(img.resize((224, 224))).astype("float32") / 255.0
+# 底圖要和模型看到的同一塊:先縮再從中間切 224,不能直接壓成正方形,不然熱區會對歪
+from torchvision.transforms.functional import center_crop, resize
+
+shown = center_crop(resize(img, preprocess.resize_size), preprocess.crop_size)
+rgb = np.array(shown).astype("float32") / 255.0
 vis = show_cam_on_image(rgb, grayscale, use_rgb=True)
 
 fig, ax = plt.subplots(1, 2, figsize=(9, 4.5))
-ax[0].imshow(rgb); ax[0].set_title("原圖"); ax[0].axis("off")
+ax[0].imshow(rgb); ax[0].set_title("Input"); ax[0].axis("off")
 ax[1].imshow(vis); ax[1].set_title(f"Grad-CAM: {categories[top]}"); ax[1].axis("off")
 plt.tight_layout(); plt.show()
 '''
@@ -226,12 +230,13 @@ plt.tight_layout(); plt.show()
         md(
             "## 4. 換一個目標類別,看它改看哪裡\n\n"
             "同一張貓+狗的圖,叫它解釋「另一個類別」,熱力圖會移到對應的動物身上——"
-            "證明模型確實**分得清不同物件在圖的哪裡**。"
+            "解釋的是「哪裡像這個類別」,不是「它看到了什麼」。\n\n注意:熱力圖每次都會除以自己的最大值,機率再低的類別也會亮,要連信心一起看。"
         ),
         code(
             '''
 # 取信心第二高的類別,看熱區是否移動
 second = int(probs.argsort(descending=True)[1])
+print(f"第二名:{categories[second]}  信心 {probs[second]:.2f}")
 g2 = cam(input_tensor=x, targets=[ClassifierOutputTarget(second)])[0]
 vis2 = show_cam_on_image(rgb, g2, use_rgb=True)
 plt.figure(figsize=(4.5, 4.5))
@@ -244,7 +249,7 @@ plt.imshow(vis2); plt.title(f"Grad-CAM: {categories[second]}"); plt.axis("off");
 
 - **Grad-CAM 打開 CNN 黑盒子**:用梯度算出哪些區域對某預測貢獻最大,畫成熱力圖。
 - 能抓出「**看對地方**」還是「**靠背景瞎猜**」——除錯與建立信任的利器。
-- 與 sklearn 軌道的 **SHAP** 一脈相承:可解釋性是把模型用在真實場景的必修課。
+- 表格資料的對應工具是 **SHAP**(`ml/boosting` 第 07 課)。
 
 下一課(壓軸):把整條軌道串起來,做一個完整的影像分類專案。
 """
@@ -336,7 +341,7 @@ with torch.no_grad():
     probs = model(x).softmax(1)[0]
 top3 = probs.topk(3)
 plt.imshow(pil_img); plt.axis("off")
-plt.title("真實: " + CIFAR10_CLASSES[true_label]); plt.show()
+plt.title("label: " + CIFAR10_CLASSES[true_label]); plt.show()
 print("Top-3 預測:")
 for p, idx in zip(top3.values, top3.indices):
     print(f"  {CIFAR10_CLASSES[int(idx)]:8s} {float(p):.2%}")
@@ -360,7 +365,7 @@ print("模型已存檔。")
 本站的 **MNIST 手寫辨識**等小工具,就是把訓練好的視覺模型搬進瀏覽器即時跑:
 
 - 模型在 Python/Colab 訓練好後,**匯出成 ONNX 或 TF.js 格式**。
-- 前端用 **TensorFlow.js / onnxruntime-web** 載入,在使用者瀏覽器**本地推論**——不需要伺服器、不上傳影像、零延遲。
+- 前端用 **TensorFlow.js / onnxruntime-web** 載入,在使用者瀏覽器**本地推論**——不需要伺服器、也不用上傳影像。
 - 這跟 `rl` 軌道把 agent 權重匯出到瀏覽器是同一套思路:**Colab 訓練 → 匯出 → 前端即時推論**。
 
 ## 軌道小結
@@ -372,7 +377,7 @@ print("模型已存檔。")
 - **物件偵測 YOLO**(05)→ **影像分割**(06):從「是什麼」到「在哪裡、什麼形狀」
 - **Grad-CAM 可解釋性**(07)→ **端到端專案 + 部署**(08)
 
-**會用預訓練模型、懂遷移學習、能解釋與部署**——這正是業界電腦視覺工程師的日常工具箱。📷
+**會用預訓練模型、懂遷移學習、能解釋與部署**——這正是業界電腦視覺工程師的日常工具箱。
 """
         ),
     ]

@@ -1,168 +1,149 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/probstat.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+import MathLayout from '@/layouts/MathLayout.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
 ---
-<MathLessonLayout
-  section="probstat"
-  slug="markov"
-  seoTitle="馬可夫鏈 + MCMC · 亂走也能畫出機率密度"
-  seoDescription="2D Metropolis-Hastings 取樣器：看一個亂跳的點，怎麼花一段時間把目標分布逐步「填」出來。"
+<MathLayout
+  title="馬可夫鏈與 MCMC：醉漢亂走，走出一張地圖"
+  description="一個看不見地圖的醉漢，照 Metropolis 規則一腳一腳亂走，腳印自己把整個分布畫出來。拉開他的步子、劃掉一條規則、自己藏一張圖給他找。"
+  ask="他看不到地圖，只感覺得到腳下有多高。亂走八千步，會走出什麼？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">沒有閉式解的後驗，怎麼畫？讓一個點按 Metropolis–Hastings 規則亂跳 — 它的軌跡會在長期下符合目標分布。</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <div class="relative w-full rounded-md bg-base-900/60 border border-base-700" style="aspect-ratio: 4/3; min-height: 380px;">
-          <canvas id="markov-canvas" class="absolute inset-0 w-full h-full"></canvas>
-        </div>
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="ps-chip">熱圖：目標分布 p(x, y)</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(133,153,0,0.95)"></span>最近 200 步軌跡</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(255,255,255,0.45)"></span>累積樣本（白點）</span>
-          <span class="ps-chip"><span class="dot" style="background: rgba(220,50,47,1)"></span>目前位置</span>
-        </div>
-      </div>
-
-      <div class="space-y-4">
-        <!-- Target picker -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🎯 目標分布
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="target-list">
-            <button data-target="gaussian" class="ps-btn text-left">單峰常態</button>
-            <button data-target="bimodal" class="ps-btn text-left active">雙峰</button>
-            <button data-target="banana" class="ps-btn text-left">香蕉形 (Rosenbrock)</button>
-            <button data-target="donut" class="ps-btn text-left">甜甜圈</button>
-          </div>
-        </div>
-
-        <!-- Proposal σ -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-yellow text-sm flex justify-between">
-            <span>提議步長 <span set:html={tex('\\sigma_q')} /></span>
-            <span id="prop-ro" class="text-base-50 font-mono">0.50</span>
-          </div>
-          <div class="p-3"><input id="prop-slider" type="range" class="ps-slider" min="0.05" max="2" step="0.05" value="0.5"></div>
-        </div>
-
-        <!-- Speed -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-cyan text-sm flex justify-between">
-            <span>速度（每 frame 步數）</span>
-            <span id="speed-ro" class="text-base-50 font-mono">4</span>
-          </div>
-          <div class="p-3"><input id="speed-slider" type="range" class="ps-slider" min="1" max="50" step="1" value="4"></div>
-        </div>
-
-        <!-- Run -->
-        <div class="grid grid-cols-3 gap-2">
-          <button id="run-btn" class="ps-btn primary col-span-1">▶ 開始</button>
-          <button id="step-btn" class="ps-btn col-span-1">+1 步</button>
-          <button id="reset-btn" class="ps-btn col-span-1">↻ 重設</button>
-        </div>
-
-        <!-- Stats -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 即時統計
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between"><span class="text-base-400">總步數</span><span id="total-ro" class="ps-readout w-28">0</span></div>
-            <div class="flex justify-between"><span class="text-base-400">接受率</span><span id="acc-ro" class="ps-readout accent-yellow w-28">—</span></div>
-            <div class="flex justify-between"><span class="text-base-400">目前位置</span><span id="cur-ro" class="ps-readout accent-magenta w-28">—</span></div>
-          </div>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <div id="pad" hidden></div>
+    <div class="stage-tools">
+      <button type="button" id="slow" class="math-btn" aria-pressed="false">慢慢走</button>
+      <button type="button" id="answer" class="math-btn" aria-pressed="false">對答案</button>
+      <button type="button" id="next" class="math-btn">換一張</button>
+      <button type="button" id="hide" class="math-btn">換我藏</button>
+      <button type="button" id="erase" class="math-btn" hidden>擦掉</button>
+      <button type="button" id="done" class="math-btn" hidden>藏好了，叫他走</button>
     </div>
+  </Fragment>
 
-    <!-- Teaching -->
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 為什麼亂跳會收斂到目標分布</h2>
+  <Note>這張紙上藏了一座看不見的山。他每一步只做四件事：</Note>
+  <ol class="rules">
+    <li>隨便往一個方向伸腳，踩踩看那邊多高。</li>
+    <li>比較高，走過去。</li>
+    <li>
+      <span>比較低，賭一把。那邊只有這裡的三成高，就有三成的機會走過去。</span>
+      <button type="button" data-rule="gamble" aria-pressed="false"><span>劃掉</span><span>寫回來</span><span class="sr">第三條規則</span></button>
+    </li>
+    <li>
+      <span>沒走過去，就在原地再踩一腳。</span>
+      <button type="button" data-rule="stamp" aria-pressed="false"><span>劃掉</span><span>寫回來</span><span class="sr">第四條規則</span></button>
+    </li>
+  </ol>
+  <Note id="gamble" hint="把第三條劃掉" pen="red">他爬上最近的山頂，就再也不肯下來了。肯往低處走，才看得到別的地方。</Note>
+  <Note id="stamp" hint="把第四條劃掉" pen="red">看起來差不多？把<b>步子拉大</b>再對一次答案，粗線裡該有一半，只剩四成多。人在山頂時，伸腳多半踩到低的，本來該在原地多踩好幾下，現在全都沒算。</Note>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>很多時候我們知道一個機率密度<strong class="text-base-50">長什麼樣</strong>（用 Bayes 算出後驗），但<strong class="text-base-50">不知道怎麼從它抽樣</strong>。Beta-Binomial 那種共軛先驗很罕見，真實的後驗通常是奇形怪狀的。</p>
+  <Note id="walked" hint="等他走完，或按「對答案」">
+    沒有人告訴他圖長什麼樣子。越高的地方他待得越久，腳印就越黑，剛好照著高度的比例。這招叫 Metropolis，MCMC 這一家最早的一個。
+    <Formula
+      size="m"
+      tex={String.raw`\p{alpha}{\alpha} = \min\!\left(1,\ \frac{\p{new}{p(y)}}{\p{old}{p(x)}}\right)`}
+      parts={{ alpha: '走過去的機會。比較高就是 1，一定走', new: '伸出去那隻腳底下多高', old: '站著的那隻腳底下多高' }}
+      say="alpha 等於 1 和 p(y) 除以 p(x) 之中比較小的那個"
+      idle="點一項，他會慢下來走給你看"
+    />
+    只看兩邊的比例，所以整座山加起來有多大，他不用知道。真的要用的時候，那個總和通常根本算不出來。
+  </Note>
+  <Note id="stride" hint="拉開那兩隻鞋">步子太小，他只在原地附近磨；太大，伸腳幾乎都踩到低的，一直被退回來。平面上，大約六、七成被退回來的時候走得最有效率。</Note>
+  <Note id="drop" hint="把他拎起來，丟到最空的角落">從角落走過來的那串腳印是冤枉路，跟山長怎樣無關，只跟你把他丟在哪有關。認真算的時候會把開頭這段丟掉，叫 burn-in。</Note>
 
-        <p><strong class="text-base-50">Metropolis–Hastings (M-H)</strong> 演算法解這個問題。一個迴圈：</p>
-        <ol class="list-decimal list-inside space-y-1 ml-2">
-          <li>從目前位置 <span set:html={tex('x_t')} />，提議一個附近的新位置 <span set:html={tex(`y \\sim \\mathcal{N}(x_t,\\, \\sigma_q^2 I)`)} /></li>
-          <li>計算接受率 <span set:html={tex(`\\alpha = \\min\\!\\left(1, \\dfrac{p(y)}{p(x_t)}\\right)`)} /></li>
-          <li>以機率 α 接受新位置：<span set:html={tex(`x_{t+1} = y`)} />；否則留在原地 <span set:html={tex(`x_{t+1} = x_t`)} /></li>
-        </ol>
+  <Challenge goals={['第 2 張紙：兩千步以內，藏著的東西全部走到', '換你藏一張，讓他走完八千步還是漏掉一大塊']}>
+    他睡著，不代表他走完了。
+  </Challenge>
 
-        <p><strong class="text-base-50">為什麼這樣能對</strong>：規則設計上滿足 detailed balance — 機率密度高的地方比較容易停下，停留時間比例最終會等於目標機率比例。</p>
+  <Sheet slot="more" id="rooms" margin="right" title="為什麼走久了就會對？">
+    <Note>這次有六十個醉漢，全部從廁所出來。每個人只會做一件事：隨便挑一扇開著的門，走過去。下一步只看他現在在哪，不管他怎麼來的，這就叫<b>馬可夫鏈</b>。</Note>
+    <Note id="settle" hint="等他們散開">
+      每一間分到的人，剛好照著<b data-part="doors">它有幾扇門</b>。點一下房間，把所有人趕回那裡重來，最後還是一樣。
+      <Formula
+        size="m"
+        tex={String.raw`\p{pi}{\pi_i} = \frac{\p{doors}{d_i}}{\p{all}{\sum_j d_j}}`}
+        parts={{ pi: '走久了，這一間分到的比例', doors: '這一間有幾扇門', all: '每一間的門數加起來' }}
+        say="第 i 間的比例，等於它的門數除以所有房間門數的總和"
+      />
+    </Note>
+    <Note id="quarter" hint="開門、關門，讓廁所擠進四分之一的人">廁所兩扇門，全部八個門邊，剛好四分之一。你沒有趕誰過去，只是動了門。</Note>
+    <Note id="flow" hint="等他們散開，點一扇門旁邊的數字">
+      散開以後，每一扇門<b data-part="flow">兩邊走過去的次數</b>都差不多，數越久越像。來的和走的抵銷，比例就停在那裡不動了。山上那條「比較低要賭一把」，就是故意打折打到<b data-part="flow">兩邊一樣多</b>：
+      <Formula
+        size="m"
+        tex={String.raw`\begin{aligned} &\p{there}{p(x)\min\!\left(1,\tfrac{p(y)}{p(x)}\right)} \\[6pt] =\ &\p{here}{p(y)\min\!\left(1,\tfrac{p(x)}{p(y)}\right)} \end{aligned}`}
+        parts={{ there: '從 x 走到 y 的有這麼多', here: '從 y 走回 x 的也這麼多。兩邊都等於比較矮的那個高度' }}
+        say="p(x) 乘上走去 y 的機會，等於 p(y) 乘上走回 x 的機會"
+        idle="兩邊其實都是 p(x)、p(y) 裡比較小的那一個"
+      />
+    </Note>
+    <Note id="cut" hint="把某一間的門全部關掉" pen="red">走不通，就回不來了。這時候最後剩幾個人，要看一開始誰在哪一邊。醉漢找不到第二座山，就是這個問題。</Note>
+  </Sheet>
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>切到 <strong>單峰常態</strong>、按開始。看軌跡很快聚到峰附近，白點累積出鐘形雲。</li>
-          <li>切到 <strong>雙峰</strong>，看軌跡<strong class="text-base-50">在兩個峰之間「跳島」</strong>。如果提議步長 σ 太小、可能很久才跳一次。<strong class="text-accent-yellow">這就是 mode-collapse 問題的早期版本</strong>。</li>
-          <li>切到 <strong>香蕉形</strong>，把提議步長拉到 1.5 — 接受率會掉很多（提議跑出可行區域）。再拉到 0.2 — 接受率高但步太碎，要很久才能走完整個香蕉。<strong class="text-base-50">「step size 怎麼調」是 MCMC 的核心工程</strong>。</li>
-          <li>切到 <strong>甜甜圈</strong>，看軌跡<strong class="text-base-50">沿著高密度的環走</strong>，內部低密度區域幾乎沒人去。</li>
-        </ol>
+  <section slot="more" class="prose">
+    <h2>誰真的在這樣走</h2>
+    <ul>
+      <li><strong>貝氏推論。</strong><a href="/math/probstat/bayes/">第三課</a>那種「看到證據之後，各種可能各剩多少」，參數一多就寫不出算式，只能派人進去走。Stan 和 PyMC 預設用的 NUTS 是這個醉漢的升級版：他會感覺坡度，順著山勢滑一大段才停，很少白跑。</li>
+      <li><strong>物理。</strong><a href="/physics/ising/">Ising 模型</a>裡每一個小磁鐵要不要翻面，用的就是上面那四條規則，把「多高」換成能量而已。這套規則本來就是 1953 年為了算物質怎麼排列想出來的。</li>
+      <li><strong>網頁排名。</strong>Google 早期的 PageRank 是第二張圖放大版：一個人隨便亂點連結，走久了，他最常停在哪一頁，那一頁就重要。</li>
+    </ul>
+    <h2>怎麼知道他走夠了</h2>
+    <p>老實說沒辦法完全確定，第 2 張紙就是例子：他睡得很安穩，山只找到一半。實務上會從好幾個很遠的地方各放一個醉漢，看他們畫出來的圖一不一樣；不一樣，就是還沒走夠。相鄰的腳印也很像，八千步不等於八千個獨立的樣本，步子越小，灌水越多。</p>
+    <p>步子調多大，有一條常用的經驗：維度很高時，讓大約 23% 的步子走成；平面上大約 35%。他自己不會調，得有人在旁邊看著。</p>
+    <p>規則還有一個前提：往左和往右伸腳的機會要一樣。要是他天生偏右，比例裡就得再乘一個修正，那個完整版叫 Metropolis–Hastings。</p>
+  </section>
+</MathLayout>
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 接受率的「黃金值」</h3>
-        <p>實務上，2D-3D 的 random-walk M-H 接受率調到 <strong class="text-base-50">~25–40%</strong> 通常效果最好（Roberts–Gelman–Gilks 1997 的著名結果，高維是 0.234）。<strong class="text-base-50">太高表示步太小</strong>、樣本太相關；<strong class="text-base-50">太低表示步太大</strong>、提議常被拒絕。</p>
+<style>
+  .rules { margin: 10px 0 4px; counter-reset: rule; font: 20px/1.55 var(--hand); color: var(--ink); }
+  .rules li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: start; padding: 5px 0 5px 30px; counter-increment: rule; }
+  .rules li::before { content: counter(rule); position: absolute; left: 0; top: 6px; width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 50%; font: 15px/20px var(--printed); text-align: center; }
+  .rules li[data-now]::before { background: var(--mark); }
+  .rules li > span:first-child { text-decoration: line-through 0 transparent; }
+  .rules li:has([aria-pressed='true']) > span:first-child { text-decoration: line-through 3px var(--red); }
+  .rules button { min-width: 52px; min-height: 44px; margin: -7px -8px -7px 0; padding: 0 8px; border: 0; background: none; font: 18px/1 var(--hand); color: var(--red-text); text-decoration: underline 1px; text-underline-offset: 5px; white-space: nowrap; }
+  .rules button:hover { background: var(--mark); color: var(--ink); }
+  .rules button[aria-pressed='false'] span:nth-child(2), .rules button[aria-pressed='true'] span:nth-child(1) { display: none; }
 
-        <p>觀察右上的「接受率」— 你可以靠拉步長把它推向那個範圍。</p>
+  #pad { position: absolute; z-index: 1; inset: 0 0 92px var(--margin-w); cursor: crosshair; touch-action: none; outline: 3px dashed var(--mark); outline-offset: -8px; }
+  #pad[hidden] { display: none; }
+  #answer[data-ready], #done { background: var(--mark); }
+  #answer[data-ready] { animation: ready 1.4s ease-in-out infinite; }
+  /* 只閃底色，按鈕本身不動，才按得準 */
+  @keyframes ready { 50% { background: var(--paper); } }
+  /* 右下角要寫答案，章蓋到右上 */
+  :global(#stage .stage-stamp) { bottom: auto; top: 76px; }
 
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 在現實中</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">Bayes 後驗推論</strong> — Stan、PyMC、JAGS 都靠 MCMC 取樣後驗</li>
-          <li><strong class="text-base-50">物理模擬</strong> — 統計物理裡的 Monte Carlo（Ising model、Boltzmann distribution）</li>
-          <li><strong class="text-base-50">生成模型</strong> — Diffusion models 反向過程其實是一種 Langevin MCMC</li>
-          <li><strong class="text-base-50">HMC / NUTS</strong>（PyMC 預設）是 M-H 的升級版，用梯度引導提議方向，接受率高得多</li>
-        </ul>
-      </div>
-    </section>
+  @media (max-width: 860px) {
+    :global(#stage) { --stage-h: 62svh !important; }
+    #pad { inset: 0 0 128px 0; }
+    .stage-tools { left: 6px !important; right: 6px !important; bottom: 8px; flex-wrap: nowrap; justify-content: center; gap: 6px; }
+    .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
+    :global(#stage .stage-stamp) { right: 4px; top: 44px; width: 92px !important; height: auto !important; }
+  }
+  /* 手機橫拿：紙比螢幕高，用捲的 */
+  @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 460px !important; } }
+  @media (prefers-reduced-motion: reduce) { #answer[data-ready] { animation: none; } }
+</style>
 
+<script>
+  import { mountMarkov } from '@/lib/math/probstat/lessons/markovMount';
+  import { mountRooms } from '@/lib/math/probstat/lessons/markovRooms';
 
-  <script>
-    import { MarkovScene, type TargetKind, type MarkovState } from '@/lib/math/probstat/MarkovScene';
-    import { fmt } from '@/lib/math/probstat/mathHelpers';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const targetList = document.getElementById('target-list')!;
-      const propSlider = document.getElementById('prop-slider') as HTMLInputElement;
-      const speedSlider = document.getElementById('speed-slider') as HTMLInputElement;
-      const propRo = document.getElementById('prop-ro')!;
-      const speedRo = document.getElementById('speed-ro')!;
-      const runBtn = document.getElementById('run-btn') as HTMLButtonElement;
-      const stepBtn = document.getElementById('step-btn') as HTMLButtonElement;
-      const resetBtn = document.getElementById('reset-btn') as HTMLButtonElement;
-      const totalRo = document.getElementById('total-ro')!;
-      const accRo = document.getElementById('acc-ro')!;
-      const curRo = document.getElementById('cur-ro')!;
-
-      function renderState(s: MarkovState) {
-        targetList.querySelectorAll<HTMLButtonElement>('[data-target]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.target === s.target);
-        });
-        propRo.textContent = fmt(s.proposalSigma, 2);
-        speedRo.textContent = String(s.speedStepsPerFrame);
-        runBtn.textContent = s.isRunning ? '⏸ 暫停' : '▶ 開始';
-        runBtn.classList.toggle('active-yellow', s.isRunning);
-        totalRo.textContent = s.totalSteps.toLocaleString('en-US');
-        accRo.textContent = Number.isFinite(s.acceptRate) ? `${(s.acceptRate * 100).toFixed(1)}%` : '—';
-        curRo.textContent = `(${s.current[0].toFixed(2)}, ${s.current[1].toFixed(2)})`;
-      }
-
-      const scene = new MarkovScene({ canvasId: 'markov-canvas', onUpdate: renderState });
-
-      targetList.querySelectorAll<HTMLButtonElement>('[data-target]').forEach((btn) => {
-        btn.addEventListener('click', () => scene.setTarget(btn.dataset.target as TargetKind));
-      });
-      propSlider.addEventListener('input', () => scene.setProposalSigma(parseFloat(propSlider.value)));
-      speedSlider.addEventListener('input', () => scene.setSpeed(parseInt(speedSlider.value, 10)));
-      runBtn.addEventListener('click', () => scene.toggleRun());
-      stepBtn.addEventListener('click', () => scene.step(1));
-      resetBtn.addEventListener('click', () => scene.reset());
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+  mountMarkov();
+  mountRooms();
+</script>
+<style is:global>
+  /* 「走久了」不要從中間斷開 */
+  .sheet:has(> #rooms) > .head h2 { max-width: 6.4em; text-wrap: wrap; }
+  #rooms .door { position: absolute; z-index: 2; left: -26px; top: -26px; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: none; }
+  #rooms .door:hover { background: color-mix(in srgb, var(--mark) 45%, transparent); }
+  #rooms .room { position: absolute; z-index: 2; left: 0; top: 0; min-height: 44px; padding: 6px 12px; border: 0; background: none; font: 20px/1.4 var(--hand); color: var(--pencil); text-decoration: underline 1px; text-underline-offset: 5px; }
+  #rooms .room:hover { background: var(--mark); color: var(--ink); }
+  @media (max-width: 860px) {
+    .sheet:has(> #rooms) > .head h2 { max-width: none; }
+    #rooms { --stage-h: 64svh !important; min-height: 400px; }
+    #rooms .room { padding: 4px 10px; font-size: 18px; }
+  }
+</style>

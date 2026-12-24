@@ -27,7 +27,7 @@
 6. WebSite JSON-LD 只能放首頁，品牌詞三處要一致。
 7. 作品頁必須是 `src/pages/` 底下的靜態檔，改成動態路由或放進 `public/` 會讓 prebuild 失敗。
 8. 部落格內文直接用了 `--color-base-*`、`--color-accent-*` 和 `.mesh-*`，現在由 `src/styles/themes/read.css` 提供，不要刪。
-9. `scripts/physics-check` 會直接讀 scene 的 private 成員，改名就會壞。`scripts/rf-check` 只用匯出的函式。
+9. `scripts/physics-check` 與 `scripts/rf-check` 都只用匯出的函式，改名或改參數順序要兩邊一起改。
 10. `global.css` 後半是未分層規則，永遠贏過 Tailwind utilities。拿掉後，還沒翻新的舊頁間距會變。
 
 ---
@@ -54,17 +54,21 @@
 
 #### 待辦：localStorage `wemee_todos`
 
-- key 在 `src/pages/tools/todo/_TodoApp.tsx:18`，讀 `:30`、寫 `:40`。
+- 讀寫都在 `src/lib/todo/list.ts`。格式沒變。
+- 另外三個 key：`wemee:todo`（kit 的 `createStore`，`{ marks, slips }`：手劃的筆跡和撕下來的紙）、`wemee:todo:draft`（還沒按 Enter 的字，裸字串）、`wemee_todos:broken`（讀不懂的舊內容原文備份，第二份起後面加時間）。
+- 離線用的 service worker 在 `/tools/todo/sw.js`，scope 只有 `/tools/todo/`，快取名稱 `wemee-todo`。
 
 ```json
 [{ "id": "1766505600000", "title": "買牛奶", "completed": false, "notes": "", "subItems": [{ "text": "低脂", "completed": true }] }]
 ```
 
-- `id` 是 `Date.now().toString()`，新的在最前面。讀取時完全不驗證。新版要加驗證的話，壞資料不可以直接覆寫成空陣列。
+- `id` 是 `Date.now().toString()`，新的在最前面。讀取時會驗證；讀不懂的先備份到 `wemee_todos:broken`，不可以直接覆寫成空陣列。
 
 #### 停車紀錄：localStorage `wemee_parking_records`
 
-- key 在 `src/pages/tools/parking/_ParkingApp.tsx:20`，讀 `:50`、寫 `:70`；型別 `src/lib/parking/geo.ts:6-17`，上限 100 筆（`:33`）。
+- key 與讀寫在 `src/lib/parking/store.ts`；型別與 100 筆上限在 `src/lib/parking/geo.ts`。
+- 新版多了選填欄位 `leftAt`、`rate`、`step`、`photo`，`lat`／`lng`／`accuracy` 可以是 `null`。
+- 另外的儲存：`wemee_parking_records_broken`（讀不懂的舊內容備份）、`wemee:parking:rate`（上次的費率）、IndexedDB `wemee-parking` 的 `photos`。
 
 ```json
 [{ "id": "3f0c6c1e-5a55-4d5c-9b0f-0a6c1f1f2b11", "lat": 25.033012, "lng": 121.565412, "accuracy": 12, "timestamp": 1766505600000, "label": "B2 A區" }]
@@ -76,16 +80,17 @@
 
 #### 皮克敏計時：localStorage `t3calc`
 
-- key 在 `public/tools/pikmin-t3/index.html:178`，寫 `:215`、讀 `:220`。
+讀寫都在 `src/lib/pikmin/beds.ts`。
 
 ```json
-[{ "title": "公園", "t3": 52230 }, { "title": "", "t3": null }]
+[{ "title": "公園", "at": 1798086630000, "kind": 0, "t3": 52230 }, { "title": "", "at": null, "kind": 1, "t3": null }]
 ```
 
-- 固定 12 筆（上例只列 2 筆），順序就是畫面位置。
-- `t3` 是「當天午夜起算的秒數」＝手機顯示的剩餘秒數＋現在＋300，可能超過 86400，沒有日期。
-- 舊缺陷：剩最後 5 分鐘或跨午夜時重新整理，資料不會還原；排序後不會存檔。要修就得加日期，並替沒有日期的舊資料寫遷移。
-- 另外用到瀏覽器通知權限（`:250-256`）。
+- 固定 12 筆（上例只列 2 筆），順序就是坑的編號。
+- `at` 是冒菇的 epoch 毫秒，`kind` 是哪一種菇（0～11）。這兩欄是 2026-12 加的，舊資料沒有也要讀得到。
+- `title`、`t3` 照舊版的意思繼續寫（`t3`＝當天午夜起算的秒數），舊頁面才讀得回去。
+- `wemee:pikmin` 記操作提示看過沒；分享連結的地點在網址的 `#k=`。
+- `public/tools/pikmin-t3/sw.js`（快取名 `wemee-pikmin`）的網址不能搬。
 
 ### 1.2 偏好與最高分
 
@@ -123,13 +128,14 @@
 | `wemee:read:code` | — | `"open"`：長程式碼不要收 | `src/lib/blog/reader.ts`、`src/layouts/ReadLayout.astro` |
 | `wemee:lab:runs` | 1 | `{ n, at: { 課程 id: 編號 } }` | `src/lib/lab/live/runs.ts` |
 | `wemee:rf:trek` | 1 | `{ done, pack }`：電波課走到哪、帶著什麼 | `src/lib/rf/map/trek.ts` |
+| `wemee:id-photo` | 1 | `{ spec, paper, custom: { w, h }, measured }`：上次選的規格和相紙、自訂尺寸（公釐）、每種相紙印出來那把 10 公分的尺量到幾公釐。照片不存 | `src/components/tools/IDPhoto/booth.ts` |
 | `wemee:tools:recent` | — | `{ [工具 id]: 毫秒 }` | `src/lib/tools/recent.ts` |
 
 只活一下子的：sessionStorage `wemee:read:turn`（翻頁方向）、`wemee:tools:handoff`（交接檔案的鑰匙），以及 IndexedDB `wemee-tools-handoff`（交接的檔案，領到就刪，5 分鐘過期）。
 
 ### 1.3 沒有存任何東西的（讀碼）
 
-- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、id-photo、image-lab、test-data、digit-recognition。
+- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、image-lab、test-data、digit-recognition。
 - 沒有 `theme` key（部落格的深色跟著系統），自家程式沒有寫 cookie。
 - `tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
 
@@ -223,7 +229,7 @@
 
 ### 2.3 貪吃蛇（DQN）
 
-**載入**：`src/components/games/snake/SnakeGame.tsx:65-66`，用 `LidarExtractor` 加 `/models/snake/snake_lidar_weights.json`。純 JS 推論，不需要 TF.js。
+**載入**：`src/lib/games/snake/eyes.ts`（`WEIGHTS_URL` 與 `Net`），用 `LidarExtractor` 加 `/models/snake/snake_lidar_weights.json`。純 JS 推論，不需要 TF.js。
 
 **網路**：28 → 256 → 256 → 4，ReLU。key 是 `q_net.0/2/4.weight|bias`，weight 排列為 [輸出][輸入]（和下樓梯相反）。
 
@@ -241,9 +247,9 @@
 | 26、27 | (食物 x − 頭 x)/寬、(食物 y − 頭 y)/高 |
 
 - 目前行進方向**不在**輸入裡。模型給出反方向時，靠 `SnakeGameCore.ts:112` 忽略。新 Core 若改成「反向就死」，AI 會壞。
-- 有內部狀態：每個 tick 剛好呼叫一次 `predict`，新局要 `ai.reset()`（`SnakeGame.tsx:124`）。在 render 裡多呼叫一次，飢餓值就會錯。
+- 有內部狀態：每個 tick 剛好呼叫一次 `predict`，新局要 `ai.reset()`（`eyes.ts` 的 `Net.reset()`）。在 render 裡多呼叫一次，飢餓值就會錯。
 
-**綁定的規則**：10×10（`SnakeGame.tsx:33-34`）、起始長 3、置中、朝右、每次長 1 格、移到尾巴正要離開的那格不算撞（`SnakeGameCore.ts:180`）。
+**綁定的規則**：10×10（`snake/board.ts` 的 `SIZE`）、起始長 3、置中、朝右、每次長 1 格、移到尾巴正要離開的那格不算撞（`SnakeGameCore.ts:180`）。
 
 **訓練環境不是共用 Core**：`ml-training/environments/snake_env.py` 和 `wrappers.py` 是 Python 重寫的規則。CLAUDE.md 說的「單一來源」只對下樓梯成立；貪吃蛇改規則要兩邊一起改再重訓。
 
@@ -322,12 +328,11 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - build 輸出 `x/index.html`。正式站實測：不帶斜線會 301 到帶斜線。
 - canonical、留言 key、RSS guid、sitemap 都是帶斜線的形式。站內新連結一律寫帶斜線的，少一次轉址。
-- dev 時 `/tools/pikmin-t3` 不帶斜線會 404，屬正常；帶斜線靠 `astro.config.mjs` 的 dev 專用 middleware（只剩這一頁還在 `public/`）。
 
 ### 3.4 查詢參數與錨點
 
 - `/blog/?tag=標籤名`：標籤篩選可分享，不分大小寫；`/blog/?topic=主題` 是翻新後加的。都在 `src/lib/blog/contents.ts`。
-- `/game/stairs/#ai`（監視器）、`/game/stairs/?no=門牌`（同一棟樓）、`/game/breakout/?t=字&s=秒`（傳給朋友的牆）：分享出去的連結會帶。
+- `/game/stairs/#ai`（監視器）、`/game/stairs/?no=門牌`（同一棟樓）、`/game/breakout/?t=字&s=秒`（傳給朋友的牆）、`/game/tactics/?daily`（直接開今日戲碼）：分享出去的連結會帶。
 - `/lab/#foundations`、`/lab/#ml-core`、`/lab/#deep-applications`：`/lab/` 自己在用。
 - 文章標題的 id 由 remark 自動產生，外部可能有深連結。`astro.config.mjs:67-74` 的 markdown 處理器不要換。
 
@@ -336,6 +341,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - `src/pages` 和 `public` 都不可建立 `/yaya/`、`/fishbanks/`、`/office-smash/`，那是別的 repo 的 GitHub Pages。
 - yaya、fishbanks 是別人的作品，本站不可連過去；office-smash 可以連。
 - 不可搬：`/images/blog/**`（文章圖；文章併掉後沒人引用的已經刪了，`snake-rl-architecture.png` 刻意留著）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
+- `/tools/notepad/sw.js`：記事本離線用的 service worker。裝過的瀏覽器會回同一個網址找更新，搬走或改名，舊的就一直留在他們那裡；它也只能管 `/tools/notepad/` 底下。
 - `notebooks/**`：`src/lib/lab.ts` 產生的 Colab 連結指向 GitHub `main` 分支的 `notebooks/<檔名>`，80 本都不可改名或搬動。
 
 ### 3.6 連結檢查器的限制
@@ -442,10 +448,9 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | 頁 | 狀況 |
 |---|---|
 | `/sudoku/` | 外帶版數獨：只有題目。直接用 `Head.astro`，SEO 與 GA 都有，沒有細條、留言、搜尋 |
-| `/tools/pikmin-t3/` | `public/` 裡的單檔 HTML，沒有 description、canonical、og:image、GA，`lang="zh"`。`check-site.mjs` 的 LEGACY 只剩它 |
 | 轉址頁、Google 驗證檔 | 不需要 |
 
-迷宮已經搬進 `src/pages/maze/index.astro` 走 SiteShell，GA、留言、搜尋都跟別頁一樣。把 pikmin 也搬進 `src/pages` 之後，記得拿掉 LEGACY 那一行和 `astro.config.mjs` 的 dev middleware。
+迷宮、皮克敏計時都已經搬進 `src/pages` 走 SiteShell，GA、留言、搜尋都跟別頁一樣。
 
 ### 4.5 摘要排除 `data-nosnippet`
 
@@ -457,7 +462,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 4.6 sitemap、RSS、robots
 
-- **sitemap**：201 條（實測）。`astro.config.mjs` 濾掉所有轉址頁；`public/` 的 HTML 本來就不會進，所以沒有 pikmin-t3。
+- **sitemap**：201 條（實測）。`astro.config.mjs` 濾掉所有轉址頁；`public/` 的 HTML 本來就不會進。
 - **RSS**：`src/pages/rss.xml.ts`。連結帶尾斜線，guid 等於連結。改網址格式，訂閱者會把舊文章全部看成新的。
 - **robots.txt**：`Disallow: /fishbanks/` 要保留，整個網域只有這一份 robots，fishbanks 雖然搬走了仍靠它。
 - `public/google42ba88b2771e78a2.html`：Search Console 驗證檔，內容和檔名都不可動。
@@ -475,7 +480,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - `<Comments page={Astro.url.pathname} client:visible />`，在 `src/layouts/SiteShell.astro`。唯一的 prop 是 `page: string`。
 - SiteShell 有 `comments` prop，預設 true，只有 `/tools/` 傳 false。
-- 其他沒有留言的頁都是因為不走 SiteShell：`/sudoku/`、`/tools/pikmin-t3/`、4 個轉址頁、Google 驗證檔。
+- 其他沒有留言的頁都是因為不走 SiteShell：`/sudoku/`、4 個轉址頁、Google 驗證檔。
 
 ### 5.2 page key
 
@@ -522,7 +527,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - 內容要包在 `data-pagefind-body`，並帶 `data-pagefind-meta="title:<不含品牌詞的標題>"`。SiteShell 已經加在 `<main>` 上。不想被搜到的區塊加 `data-pagefind-ignore`。
 - 只要全站有一頁用了 `data-pagefind-body`，其他沒加的頁就全部不進索引，而且不會報錯。
 - 現在索引 210 頁（實測，`dist/pagefind/pagefind-entry.json`；舊版 208）。頁數變少就是漏了。
-- 不在索引裡的：pikmin-t3、`/sudoku/`、轉址頁、Google 驗證檔。
+- 不在索引裡的：`/sudoku/`、轉址頁、Google 驗證檔。
 - `pagefind.yml` 排除 `.katex`，因為 KaTeX 留下的原始 LaTeX 會變成雜訊。
 
 ### 6.3 建置
@@ -546,7 +551,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
 | Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新 |
 | TF.js 4.17.0 | `src/pages/tools/digit-recognition/index.astro:63` | 程式只認 `window.tf`。全站只剩這一頁用 TF.js |
-| CARTO 深色圖磚 | `src/pages/tools/parking/_ParkingMap.tsx:15` | 見下方 |
+| CARTO 深色圖磚 | `src/pages/tools/parking/_map.ts` | 見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |
 | Google Maps | 停車頁外連（`src/lib/parking/geo.ts`） | 只是連結 |
@@ -562,10 +567,10 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - 地圖上的 OpenStreetMap 和 CARTO 標示必須保留。
 
 **本地檔案**
-- `/tools/qrcode/jsQR.min.js`（QR Code 工具由 worker 載入）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
-- `/assets/games/player-sprite.png`（phaser-demo）。
-- `public/libs/cropperjs/`：站內沒有任何引用（實際用的是 npm 的 `react-cropper`）。
-- `heic-to`、`utif` 是動態載入（`src/lib/image.ts:43,50`），不要改成靜態 import，會讓頁面變很肥。
+- `/tools/qrcode/jsQR.min.js`（QR Code 工具的 worker 和洞洞板都從 `src/lib/qrcode/load.ts` 載入，載進來會先修幾個原作的錯）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
+- `/assets/games/player-sprite.png` 已移除：Phaser Demo 重做成《現打果汁》後，圖都是程式畫的，全站沒有人再用它。
+- `public/libs/cropperjs/`：站內沒有任何引用（npm 的 `react-cropper`、`cropperjs` 也已經拿掉）。
+- `heic-to`、`utif` 只在碰到 HEIC、TIFF 時才載：圖片處理工廠在 worker 裡（`src/lib/imagelab/engine.ts`、`tiff.ts`），證件照用 `src/lib/image.ts` 的 `decodeFile`。不要讓頁面的主程式直接 import，會變很肥。
 
 **「資料不上傳」的承諾**
 - 寫在工具頁的頁尾（`shell/Foot.astro`）、`ToolLayout` 的承諾、首頁和各工具頁。工具頁唯一的 fetch 是 `src/lib/notepad/clipboard.ts:133`，讀的是圖片本身。翻新不可加入會上傳使用者內容的東西。
@@ -598,20 +603,21 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.2 `npm run check:physics`
 
-`scripts/physics-check/run.ts:25-35` 從 `@/lib/physics/` 匯入八個檔。它直接讀寫下面的成員，**包含 private**：
+`scripts/physics-check/run.ts` 直接匯入六課、N 體與 `fft` 的算式（同一個資料夾的 `ising.ts`、`tunneling.ts`、`nbody.ts` 各管一課）。
+都是公開的函式與類別，沒有再碰 private。改名或改參數順序，兩邊要一起改：
 
-| 檔案 | 用到的成員 |
+| 檔案（`src/lib/physics/`） | 用到的 |
 |---|---|
-| `fft` | 匯出的函式 |
-| `CoupledOscillatorScene` | omega1、omega2、modeEnergies、localEnergies、setK、setKc、setMass、setPreset(`in-phase`、`anti-phase`、`push-one`)、t |
-| `UncertaintyScene` | deltaK、deltaX、meanK、setK0、setMode(`gaussian`、`square`、`double`)、setWidth |
-| `TunnelingScene` | analyticT、applyPreset、partition、setBarrierWidth、setV0、step、updateProb |
-| `BellScene`（含 `TSIRELSON_BOUND`） | currentS、run、setAngle、setMode(`quantum`、`hidden`、`best`)、sigmaS |
-| `DoubleSlitScene` | counts、fire、pdf、setSeparationMm、setSlitWidthMm、setWavelengthNm、setWhichPath |
-| `IsingScene`（含 `T_CRITICAL`） | alignUp、chart、clearCurve、energy、magnetization、randomize、recordPoint、setTemperature、spins、startAutoSweep、sweep；選項 chartCanvasId |
-| `ResonanceScene` | width、height、setDamping、setDriveFrequency、step |
+| `fft` | fft、ifft、fftFreqs |
+| `lessons/coupled-oscillator`、`.bench` | Coupled（x、step、share、energy、modeEnergy）、handover、omegas、turned；Bench（release、update、kc、handover、事件 `line`） |
+| `lessons/ising` | Ising、Heating、HEATING、SIDE、T_CRITICAL、exactMagnetization |
+| `lessons/uncertainty/` | `packet`：CUTS、envelope、measure、shapeOf、speedOf；`piles`：Piles、VMAX；`tape`：drawTape |
+| `lessons/double-slit/` | `optics`：Film、START、HALF、fringe、single、intensity、stripes、cropped；`sheet`：Sheet、develop |
+| `lessons/tunneling` | Packet、WALL、chance、packetChance |
+| `lessons/bell` | allSheets、grade、mean、Exam、BEST、chances、toS、QUANTUM_LIMIT |
+| `nbody/` | `Night`：DT；`NBodyCore`；`targets`：targetById |
 
-每個 scene 還要有 `draw` 和 `destroy`，並且在零尺寸畫布上不會爆。
+首頁的八台機器另外在 `src/lib/physics/bench/previews/models.ts`，由 `models.test.ts` 守著；雙狹縫那台直接用課裡的 `START`。
 
 ### 8.3 `npm run check:rf`
 
@@ -633,9 +639,9 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.4 新 scene 要能在假 DOM 裡跑
 
-- 兩支腳本用 `scripts/physics-check/domstub.ts`，只有 `getElementById`、`createElement`、`addEventListener`、`devicePixelRatio`、`ResizeObserver`、`requestAnimationFrame`。
-- **沒有** `getComputedStyle`、`matchMedia`、`querySelector`、`documentElement`、`Path2D`、`Image`。新 scene 如果從 CSS 變數讀顏色，或查 `prefers-reduced-motion`，要先判斷有沒有這個函式，或替 stub 補上。
-- 建議把物理計算抽成不碰畫面的檔案，讓腳本改匯入它，畫面就能自由重寫。
+- 兩支腳本用 `scripts/physics-check/domstub.ts`，只有 `document.createElement('canvas')` 和一個什麼都不畫的 2D context，給收 `ctx` 的畫圖函式跑。
+- **沒有** `window`、`querySelector`、`matchMedia`、`Path2D`、`Image`。會用到這些的東西不要匯進檢查。
+- 物理計算放在不碰畫面的檔案，讓腳本匯入它，畫面就能自由重寫。
 - `src/lib/math/Canvas2DBase.ts` 有 29 個 scene 繼承。它特別處理過兩件事：不把畫布寬度寫死、零尺寸時跳過繪製。重寫時要保留。
 
 ### 8.5 沒有測試守著的
@@ -686,7 +692,7 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 | `src/styles/calculus.css`（`.calc-*`） | 微積分 6 頁 |
 | `src/styles/linalg.css`（`.vec-input`、`.m-input`、`.p-cell` 等） | 線代 6 頁 |
 | `src/styles/probstat.css`（`.ps-*`） | 機率統計 7 頁 |
-| `src/styles/physics.css`（`.phy-*`） | 物理首頁、6 課、N 體、交通 |
+| `src/styles/themes/physics.css`（`--ph-*`、`.ph-*`） | 物理首頁、6 課（`PhysicsLayout`）。舊的 `src/styles/physics.css` 沒人用，已刪 |
 | `src/styles/game-common.css` | 沒有人用了，可以刪 |
 | `src/styles/pachinko.css` | 柏青哥 |
 | `src/components/ui/index.ts` | 按鈕、輸入框、卡片的共用 class 字串，加 Modal、Tabs |

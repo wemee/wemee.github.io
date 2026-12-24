@@ -1,0 +1,306 @@
+/* 停車格。地上的漆、字模、車都是 canvas；這裡是版面、按鈕和下面那排舊車位 */
+@font-face {
+  font-family: 'Road';
+  src: url('/fonts/road-barlow.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Road Han';
+  src: url('/fonts/noto-black-parking.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+
+.lot {
+  --paint: #f6f3ea;
+  --yellow: #ffc61a;
+  --ink: #1c1a2b;
+  --ground: #3a3a41;
+  --curb: 222px;
+  --asphalt: none;
+  position: relative;
+  overflow: clip;
+  background: radial-gradient(60% 420px at 78% 460px, rgba(10, 8, 18, .34), transparent), radial-gradient(70% 380px at 12% 130px, rgba(198, 194, 212, .07), transparent), var(--asphalt), var(--ground);
+  color: var(--paint);
+  font-family: 'Road', 'Road Han', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-weight: 800;
+}
+.lot [hidden] { display: none !important; }
+.lot button { padding: 0; border: 0; border-radius: 0; background: none; font-weight: inherit; touch-action: manipulation; }
+.lot :focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.lot .defs { position: absolute; }
+
+/* 第一屏：手機就是一格直的車位 */
+.bay { position: relative; height: max(calc(100svh - var(--shell-bar-h)), 540px); overflow: clip; }
+.lot[data-past] .bay { height: max(calc(100svh - var(--shell-bar-h) - 46px), 540px); }
+.bay > canvas { position: absolute; inset: 0 auto auto 0; pointer-events: none; max-width: none; }
+/* 燈光在車上面，才不會被車的影子切掉 */
+.bay > .beams { z-index: 1; opacity: 0; mix-blend-mode: screen; }
+
+.car { position: absolute; width: 0; height: 0; pointer-events: none; }
+.car canvas { position: absolute; max-width: none; }
+
+.plate { position: absolute; }
+.plate canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plate [role=spinbutton] { position: absolute; touch-action: none; cursor: ns-resize; }
+.plate :focus-visible { outline: 4px solid var(--yellow); outline-offset: -4px; }
+.plate .typed { position: absolute; display: none; cursor: text; }
+.plate[data-sheet] .typed { display: block; }
+.plate[data-sheet] [role=spinbutton] { display: none; }
+.lot:is([data-busy], [data-demo]) .plate > * { cursor: default; }
+
+.can { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+/* 噴頭在 (0,0)，罐身往右下長出去 */
+.can svg { position: absolute; max-width: none; left: 4px; top: -26px; width: 72px; height: 169px; rotate: 24deg; transform-origin: 0 16%; filter: drop-shadow(16px 26px 10px rgba(8, 6, 14, .45)); }
+.can .cone { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(246, 243, 234, .5) 45%, transparent); opacity: 0; }
+.can[data-on] .cone { opacity: 1; }
+
+/* ---- 操作的地方 ---- */
+.curb { position: absolute; inset: auto 0 0; height: var(--curb); max-width: 600px; margin-inline: auto; padding: 8px 18px 10px; }
+.panel { display: none; height: 100%; transition: opacity .15s; }
+/* 車會從按鈕底下開過去 */
+.lot[data-driving] .panel { opacity: 0; }
+.lot[data-view=plate] .panel[data-for=plate] { display: flex; flex-direction: column; }
+.lot:not([data-view=plate]) .panel:not([data-for=plate]) { display: grid; }
+.lot[data-slip] .panel, .lot:not([data-ready]) .panel { visibility: hidden; }
+
+.hint { min-height: 28px; padding: 0 2px; font-size: 17px; line-height: 28px; word-break: keep-all; overflow-wrap: anywhere; }
+.lot[data-demo] .hint::before { content: '示範'; margin-right: 10px; padding: 1px 7px; background: var(--paint); color: var(--ink); font-size: 14px; }
+.go { position: relative; flex: 1; min-height: 76px; margin-top: 6px; background: var(--yellow) !important; color: var(--ink) !important; font-size: 46px; line-height: 1; letter-spacing: .02em; text-align: left; }
+.go > span { position: relative; padding-left: 20px; }
+.go .done, .lot[data-busy] .go > span { display: none; }
+.lot[data-busy] .go > .done { display: inline; }
+.lot[data-busy] .go { background: var(--paint) !important; }
+.go:active > span { top: 2px; }
+.go .takes { display: block; margin-top: 9px; padding: 0 96px 0 21px; font-size: 15px; line-height: 1.3; letter-spacing: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.go .takes:empty { display: none; }
+.go .tin { position: absolute; right: 8px; bottom: 6px; width: 84px; height: 142px; display: grid; place-items: center; touch-action: none; cursor: grab; transform-origin: 50% 90%; rotate: 9deg; transition: rotate .2s, translate .2s; }
+.go .tin svg { width: 58px; height: 136px; filter: drop-shadow(5px 8px 5px rgba(60, 40, 0, .4)); pointer-events: none; }
+@media (hover: hover) {
+  .lot:not([data-busy]) .go:hover { background: #ffd55a !important; }
+  .go:hover .tin { rotate: 3deg; translate: 0 -5px; }
+}
+.lot[data-busy] .go .tin { visibility: hidden; }
+
+.minor { display: flex; align-items: center; gap: 0 16px; height: 44px; margin-top: 6px; padding-right: 48px; }
+.minor button, .row header button, .legend :is(a, button) { position: relative; flex: none; min-width: 44px; height: 44px; padding: 0 2px; font-size: 17px; line-height: 44px; white-space: nowrap; text-decoration: none; }
+.minor button::after, .row header button::after, .legend :is(a, button)::after { content: ''; position: absolute; inset: auto 2px 8px; height: 2px; background: currentColor; opacity: .55; }
+@media (hover: hover) { .minor button:hover, .row header button:hover, .legend :is(a, button):hover { background: var(--yellow); color: var(--ink); } }
+/* 上次寫了一長串的，留得下多少就露多少 */
+.minor .same { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.same b { margin-left: 2px; color: var(--yellow); }
+.minor:has([data-do=cancel]:not([hidden])) { gap: 0 11px; }
+.minor:has([data-do=cancel]:not([hidden])) .same b { display: none; }
+@media (hover: hover) { .minor .same:hover b { color: inherit; } }
+.mute { position: absolute; right: 14px; bottom: 10px; width: 44px; height: 44px; display: grid; place-items: center; }
+.mute svg { width: 25px; height: 25px; }
+.mute .off, .mute[aria-pressed=true] .on { display: none; }
+.mute[aria-pressed=true] .off { display: block; }
+@media (hover: hover) { .mute:hover { background: var(--yellow); color: var(--ink); } }
+
+/* 停著的時候 */
+.panel:not([data-for=plate]) { grid-template: 'time time' auto 'walk side' 1fr 'minor minor' 44px / 1fr 92px; gap: 6px 10px; }
+.time { grid-area: time; display: grid; grid-template: 'stay money' auto 'since money' auto / 1fr auto; align-items: baseline; }
+.stay { grid-area: stay; font-size: 19px; line-height: 40px; white-space: nowrap; }
+.stay b { margin-right: 4px; font-size: 44px; line-height: 40px; font-weight: 800; }
+.stay b:not(:first-child) { margin-left: 8px; }
+.stay em { font-size: 27px; font-style: normal; }
+.since { grid-area: since; min-height: 20px; font-size: 15px; line-height: 20px; }
+.money { grid-area: money; align-self: center; min-height: 44px; font-size: 19px; text-align: right; text-decoration: underline 2px; text-underline-offset: 6px; }
+.money[data-fee] { text-decoration: none; }
+.money b { font-size: 36px; line-height: 40px; font-weight: 800; }
+.money small { display: block; font-size: 15px; line-height: 20px; }
+@media (hover: hover) { .money:hover { color: var(--yellow); } }
+.walk { grid-area: walk; min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 0 14px !important; background: var(--yellow) !important; color: var(--ink); text-align: left; }
+/* 箭頭會轉，留一塊正方形給它 */
+.walk .dial { --a: 68px; display: none; flex: none; place-items: center; width: var(--a); height: var(--a); }
+.walk .arrow { width: calc(var(--a) * .7); height: var(--a); max-width: none; }
+.walk span { min-width: 0; }
+.walk b { display: block; font-size: 29px; line-height: 1.1; font-weight: 800; white-space: nowrap; }
+.walk small { display: block; margin-top: 4px; font: 800 15px/1.35 'Road', 'Road Han', 'PingFang TC', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.walk[data-near] { background: none !important; color: var(--yellow); padding: 0 2px !important; }
+.walk[data-near] b { font-size: 40px; }
+.walk[data-around] { background: none !important; color: var(--paint); padding: 0 !important; }
+.walk[data-guiding] { background: none !important; color: var(--paint); padding: 0 !important; }
+.walk[data-guiding] .dial { display: grid; }
+.walk[data-guiding] b { font-size: 40px; }
+.walk:disabled { background: none !important; color: var(--paint); padding: 0 !important; cursor: default; }
+.slab { grid-area: side; border: 4px solid var(--paint) !important; font-size: 21px; }
+@media (hover: hover) { .slab:hover { background: var(--yellow); color: var(--ink); border-color: var(--yellow) !important; } }
+.panel .minor { grid-area: minor; margin-top: 0; gap: 0 15px; }
+.lot:not([data-view=parked]) [data-do=leave],
+.lot:not([data-view=past]) :is([data-do=back], [data-do=erase]),
+.lot:not([data-view=away]) :is([data-do=again], [data-do=stay]),
+.lot[data-view=away] :is([data-do=map], [data-do=share], [data-do=photo2], [data-do=edit]),
+.lot[data-view=past] [data-do=photo2] { display: none; }
+.lot[data-view=away] .go { grid-area: walk / walk / walk / side; margin: 0; }
+
+/* 多半忘了按「開走了」：最上面多一顆，原本的按鈕一步都不動 */
+.new { display: none; }
+.lot[data-gone]:not([data-walking]) { --curb: 290px; }
+.lot[data-gone]:not([data-walking]) .new { display: block; grid-area: new; background: var(--yellow); color: var(--ink); font-size: 28px; line-height: 1.1; word-break: keep-all; }
+.lot[data-gone]:not([data-walking]) .panel:not([data-for=plate]) { grid-template-areas: 'new new' 'time time' 'walk side' 'minor minor'; grid-template-rows: 58px auto 1fr 44px; }
+.lot[data-gone]:not([data-walking]) .walk:not(:disabled, [data-guiding], [data-near]) { border: 4px solid var(--paint) !important; background: none !important; color: var(--paint); }
+/* 人在一公里外，不可能是現在才要開走 */
+.lot[data-gone=far] [data-do=leave] { display: none; }
+.lot[data-gone=far]:not([data-walking]) .walk { grid-area: walk / walk / walk / side; }
+@media (hover: hover) { .new:hover { background: #ffd55a !important; } }
+
+/* 走回去：字縮一點，箭頭變大 */
+.lot[data-walking] { --curb: 324px; }
+.lot[data-walking] .walk { grid-area: walk / walk / walk / side; gap: 18px; }
+.lot[data-walking] .walk .dial { --a: min(150px, 38vw); }
+/* 三位數的公尺也要塞得下 */
+.lot[data-walking] .walk b { font-size: min(44px, 11vw); }
+.lot[data-walking] .walk[data-near] b { font-size: 76px; }
+.lot[data-walking] .walk[data-around] b { font-size: 58px; }
+.lot[data-walking] .walk small { font-size: 17px; }
+.lot[data-walking] .slab { display: none; }
+
+.slip { position: absolute; inset: 8px 18px 10px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; padding-top: 2px; }
+.slip label { flex: 1 1 100%; font-size: 17px; }
+.slip :is(input, select) { height: 60px; border: 0; border-radius: 0; background: var(--paint); color: var(--ink); font: inherit; font-size: 28px; }
+.slip input { padding: 0 14px; }
+.slip input::placeholder { color: #6b6976; }
+.typing input { display: block; width: 100%; margin-top: 6px; }
+.typing input::placeholder { font-size: 18px; }
+.feeing label { display: flex; align-items: center; gap: 10px; flex: none; font-size: 21px; }
+.feeing input { width: 112px; }
+.feeing select { padding: 0 10px; font-size: 21px; }
+.slip button { flex: 1; min-width: 120px; height: 60px; background: var(--yellow); color: var(--ink); font-size: 26px; }
+@media (hover: hover) { .slip button:hover { background: #ffd55a; } }
+
+.toast { position: absolute; inset: auto 12px calc(var(--curb) + 8px); z-index: 4; display: flex; align-items: center; gap: 16px; max-width: 460px; margin-inline: auto; padding: 8px 8px 8px 18px; background: var(--paint); color: var(--ink); font-size: 17px; line-height: 1.4; }
+.toast[data-float] { position: fixed; inset: auto 12px calc(16px + env(safe-area-inset-bottom)); }
+.toast span { flex: 1; }
+.toast button { height: 44px; padding: 0 18px; background: var(--ink); color: var(--paint); font-size: 17px; }
+
+/* 柱子的照片：夾在雨刷下面；沒寫字的時候它就是那行大字 */
+.pillar { position: absolute; z-index: 1; padding: 4px !important; background: #fff !important; rotate: 4deg; box-shadow: 0 6px 14px rgba(8, 6, 14, .5); }
+.pillar img { width: 100%; height: 100%; object-fit: cover; }
+.pillar[data-sign] { rotate: 0deg; padding: 7px !important; }
+.pillar:hover { background: var(--yellow) !important; }
+.big { max-width: none; max-height: none; width: 100vw; height: 100dvh; margin: 0; padding: 0; border: 0; background: #0f0e16; }
+.big[open] { display: grid; place-items: center; }
+.big::backdrop { background: #0f0e16; }
+.big img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
+.big button { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); height: 52px; padding: 0 24px; background: var(--yellow); color: var(--ink); font-size: 20px; }
+
+/* ---- 地圖 ---- */
+.mapbox { position: relative; padding: 0 18px 24px; }
+.map { height: 340px; border: 6px solid var(--paint); background: #26252e; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 10px; }
+.legend .tiles { flex: 1 1 100%; font: 700 15px/1.6 'Noto Sans TC', 'PingFang TC', sans-serif; }
+.legend code { font: 700 15px/1 ui-monospace, Menlo, monospace; }
+.lot .map.leaflet-container { font: inherit; background: linear-gradient(rgba(20, 18, 28, .5), rgba(20, 18, 28, .5)), var(--asphalt), #26252e; }
+.lot .map .leaflet-control-attribution { background: rgba(28, 26, 43, .86); color: #d9d6cf; font: 11px/1.5 system-ui, sans-serif; }
+.lot .map .leaflet-control-attribution svg { display: none; }
+.lot .map .leaflet-control-attribution a { color: #fff; }
+.lot .map .leaflet-bar { border: 0; border-radius: 0; }
+.lot .map .leaflet-bar a { width: 44px; height: 44px; border-radius: 0; background: var(--paint); color: var(--ink); font-size: 24px; line-height: 44px; }
+.lot .map .leaflet-bar a:hover { background: var(--yellow); }
+.ring-label { font-size: 14px; line-height: 20px; text-align: center; }
+.ring-label span { padding: 2px 6px; background: #26252e; color: var(--paint); }
+.pin-car i { position: absolute; inset: 0; display: grid; place-items: center; background: var(--yellow); border: 4px solid var(--ink); outline: 3px solid var(--yellow); color: var(--ink); font: 800 26px/1 'Road', sans-serif; }
+.pin-car i::before { content: 'P'; }
+.pin-me i { position: absolute; inset: 0; border: 5px solid #fff; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+
+/* ---- 停過的 ---- */
+.row { position: relative; padding: 0 0 36px; }
+.row header { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 18px; }
+.row h2 { font-size: 21px; font-weight: 800; }
+.row .count { color: var(--yellow); }
+.slots { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 26px; overflow: clip; border-top: 8px solid #dedbd1; }
+.slots > i { position: relative; }
+.slots button { position: relative; min-width: 0; padding: 0 0 6px !important; text-align: center; font-size: 15px; line-height: 1.4; }
+/* 白線畫在兩格中間，最外側的切在畫面外 */
+.slots > ::before { content: ''; position: absolute; inset: 0 auto 34px 0; width: 7px; margin-left: -3.5px; background: #dedbd1; }
+.slots > :nth-child(3n)::after, .slots > :last-child::after { content: ''; position: absolute; inset: 0 0 34px auto; width: 7px; margin-right: -3.5px; background: #dedbd1; }
+.slots canvas { width: 100%; height: 132px; }
+.slots button > span { display: block; }
+.slots small { display: block; min-height: 1.4em; font-size: 13px; line-height: 1.4; }
+.slots button:is(:hover, [data-open]) { color: var(--yellow); }
+.slots button:is(:hover, [data-open]) canvas { background: rgba(255, 198, 26, .16); }
+.slots button:focus-visible { outline-offset: -5px; }
+
+/* ---- 桌機：車位轉 90 度，右邊是車道 ---- */
+@media (min-width: 900px) {
+  .bay { height: clamp(520px, calc(100svh - var(--shell-bar-h)), 900px); }
+  .lot[data-past] .bay { height: clamp(520px, calc(100svh - var(--shell-bar-h) - 206px), 900px); }
+  .curb, .lot[data-walking] .curb { inset: 0 0 0 auto; width: clamp(300px, 26vw, 470px); height: auto; margin: 0; padding: 24px 34px 24px 0; }
+  .go { margin-top: auto; }
+  .hint { font-size: 32px; line-height: 1.4; }
+  .lot[data-demo] .hint::before { display: block; width: fit-content; margin: 6px 0 12px; font-size: 17px; line-height: 1.6; }
+  .go { flex: none; height: clamp(150px, 13vw, 210px); font-size: clamp(43px, 4.1vw, 76px); }
+  .go > span { padding-left: 24px; }
+  .go .tin { right: 4px; bottom: 12px; width: 110px; height: 210px; }
+  .go .tin svg { width: 84px; height: 197px; }
+  .minor { margin-top: 14px; }
+  .minor button, .row header button, .legend :is(a, button) { font-size: 19px; }
+  /* 右邊那欄上面是空的，接在那句話底下 */
+  .minor .same { position: absolute; left: 0; top: 140px; max-width: calc(100% - 34px); height: 64px; padding: 0 18px; border: 4px solid var(--paint) !important; font-size: 23px; line-height: 56px; }
+  .minor .same::after { display: none; }
+  .minor .same b { display: inline !important; }
+  @media (hover: hover) { .minor .same:hover { border-color: var(--yellow) !important; } }
+  .mute { right: 34px; bottom: 24px; }
+  .go .takes { margin-top: 12px; padding: 0 116px 0 25px; font-size: clamp(15px, 1.3vw, 21px); }
+  .can svg { width: 126px; height: 296px; top: -46px; }
+  .can .cone { left: -80px; top: -80px; width: 160px; height: 160px; }
+
+  .panel:not([data-for=plate]) { grid-template: 'time' auto 'walk' 1fr 'minor' auto 'side' 76px / 1fr; gap: 14px; }
+  .time { grid-template: 'stay' auto 'since' auto 'money' auto / 1fr; }
+  .stay { font-size: clamp(24px, 2vw, 34px); line-height: 1; }
+  .stay b { font-size: clamp(72px, 6.4vw, 120px); line-height: .92; }
+  .stay em { font-size: clamp(32px, 2.8vw, 48px); line-height: 1.2; }
+  .since { margin-top: 6px; font-size: clamp(19px, 1.35vw, 25px); line-height: 1.5; }
+  .money { justify-self: start; margin-top: 8px; font-size: 21px; text-align: left; }
+  .money b { font-size: 44px; line-height: 48px; }
+  .money small { display: inline; margin-left: 14px; font-size: 19px; }
+  .walk { align-self: center; justify-self: stretch; padding: 22px 20px !important; }
+  .walk b { font-size: 40px; }
+  .walk small, .lot[data-walking] .walk small { font-size: clamp(17px, 1.25vw, 23px); }
+  .walk[data-guiding], .lot[data-walking] .walk { gap: 18px; }
+  .walk .dial, .lot[data-walking] .walk .dial { --a: clamp(108px, 8.8vw, 170px); }
+  .walk[data-guiding] b, .lot[data-walking] .walk[data-guiding] b { font-size: clamp(42px, 3.4vw, 64px); }
+  .walk[data-near] b, .lot[data-walking] .walk[data-near] b { font-size: 58px; }
+  .lot[data-walking] .walk { grid-area: walk; }
+  .lot[data-walking] [data-do=leave] { display: block; }
+  .panel .minor { flex-wrap: wrap; height: auto; padding: 0; gap: 0 20px; }
+  .slab { margin-right: 60px; font-size: 28px; }
+  .lot[data-gone]:not([data-walking]) .panel:not([data-for=plate]) { grid-template: 'time time' auto 'walk walk' 1fr 'minor minor' auto 'new side' 76px / 1fr 156px; gap: 14px 10px; }
+  .lot[data-gone]:not([data-walking]) .new { font-size: 25px; }
+  .lot[data-gone]:not([data-walking]) .slab { font-size: 24px; }
+  .lot[data-gone=far]:not([data-walking]) .panel:not([data-for=plate]) { grid-template-columns: 1fr 50px; }
+  .lot[data-gone=far]:not([data-walking]) .new { font-size: clamp(27px, 2.3vw, 38px); }
+  .lot[data-view=away] .go { grid-area: walk; align-self: center; height: 120px; font-size: 46px; }
+  .slip { inset: auto 34px 84px 0; }
+  .toast { inset: auto auto 40px 40px; }
+
+  .mapbox { padding: 0 34px 30px; }
+  .map { height: 420px; }
+  .row header { padding: 0 34px; }
+  .row h2 { font-size: 24px; }
+  .slots { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .slots > :nth-child(3n):not(:last-child)::after { display: none; }
+  .slots canvas { height: 116px; }
+}
+/* 平板橫放：右邊那欄窄、又不高 */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .minor button, .money { font-size: 17px; }
+  .panel .minor { gap: 0 14px; }
+  .money small { margin-left: 8px; font-size: 16px; }
+  .money b { font-size: 36px; }
+  .walk { padding: 14px 16px !important; }
+  .walk b { font-size: 36px; }
+  .lot[data-gone=long]:not([data-walking]) .new { font-size: 21px; }
+  .hint { font-size: 27px; }
+}
+@media (max-width: 359px) {
+  .minor { gap: 0 10px !important; }
+  .minor button { font-size: 15px; }
+}
+@media (max-width: 379px) {
+  .walk .dial { --a: 58px; }
+  .walk[data-guiding] b { font-size: 35px; }
+}

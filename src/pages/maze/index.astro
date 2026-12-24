@@ -39,7 +39,7 @@ const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.m
         <p><span>同一塊地，十種挖法。</span>點一格倒水，點名字走近看。</p>
         <div class="scale" role="img" aria-label="顏色越深，離倒水的地方越遠">
           <span>離倒水的地方幾步</span>
-          <div id="scale"></div>
+          <div class="ramp" id="scale"></div>
         </div>
       </header>
       {CREW.map((d) => (
@@ -82,6 +82,10 @@ const most = Object.fromEntries(LEDGER.map(({ key }) => [key, Math.max(...CREW.m
             </div>
             <input type="range" id="size" min="5" max="150" value="28" aria-label="邊長幾格" />
             <output id="size-text"></output>
+          </div>
+          <div class="scale" role="img" aria-label="顏色越深，離倒水的地方越遠">
+            <span>離倒水的地方幾步</span>
+            <div class="ramp" id="near-scale"></div>
           </div>
           <p class="facts" id="facts"></p>
         </div>

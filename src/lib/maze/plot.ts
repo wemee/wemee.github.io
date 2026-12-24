@@ -21,11 +21,25 @@ export const tide = (t: number, size: number) => ((10 * t + 11 * t * t) * size) 
 /** 顏色最深代表幾步：跟著格數走，不跟著演算法走，同樣的顏色才是同樣的步數 */
 export const deepest = (size: number) => size * size * 0.42;
 
+/** 單獨走近看一座的時候：最長的路隨邊長變長，遠比格數慢，照格數上色的話開大就一片淺。改成跟著它自己最長的路走 */
+export const ownDeepest = (maze: Maze) => Math.min(deepest(maze.w), 4 * pour(maze, pour(maze, 0).far).reach);
+
+/** 圖例上標哪幾個步數：色階是開根號的，擠在一起的跳過 */
+export function scaleMarks(deep: number): number[] {
+  const marks = [0];
+  for (const d of [10, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 9000]) {
+    if (d < deep && Math.sqrt(d / deep) - Math.sqrt(marks.at(-1)! / deep) > 0.13) marks.push(d);
+  }
+  return marks;
+}
+
 export class Plot {
   readonly patch = new Patch();
   /** 還沒開始挖之前是空的 */
   job!: Job;
   size = 0;
+  /** 走近看這一座的時候，顏色最深代表幾步 */
+  deep = 1;
   /** 電腦不放慢、一口氣挖完要幾毫秒 */
   milliseconds = 0;
   flow: Flow | null = null;
@@ -56,6 +70,7 @@ export class Plot {
     rehearsal.advance(Infinity);
     this.milliseconds = performance.now() - clock;
     this.total = rehearsal.dig.steps;
+    this.deep = ownDeepest(rehearsal.dig.maze);
     this.job = startDig(this.id, size, size, { rng: createRng(seed), newest });
     this.size = size;
     this.patch.reset(size, size);

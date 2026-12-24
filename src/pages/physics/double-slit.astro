@@ -107,14 +107,14 @@ const slots = ['both', 'watched', 'single'] as const;
 <style is:global>
   /* 暗房：這一課把整個房間的燈關掉，只留一盞紅的。桌子以下照舊 */
   .ph .sh-bar { --shell-bg: #150706; --shell-ink: #ffdccf; --shell-line: #55271d; }
-  /* .room 寫兩次是為了贏過 PhysicsLayout 的 .room：兩邊一樣重時看誰排後面，build 之後的順序和 dev 相反，暗房會變回灰綠牆 */
-  .ph .room.room {
+  /* 牆的顏色一律走 --ph-room。直接寫 background 會和 PhysicsLayout 的一樣重，build 之後的順序和 dev 相反，暗房會變回灰綠牆 */
+  .ph .room {
     --ph-ink: #ffdccf;
     --ph-ink-soft: #d9a595;
     --ph-wood-hi: #6a2c1e;
     --ph-wood: #45190f;
     --ph-wood-lo: #1f0a06;
-    background: radial-gradient(90% 560px at 80% 330px, #5a1a10, #2c0d09 52%, transparent), #170706;
+    --ph-room: radial-gradient(90% 560px at 80% 330px, #5a1a10, #2c0d09 52%, transparent), #170706;
     color: var(--ph-ink);
     /* 曬片繩兩頭一路拉到牆邊 */
     overflow-x: clip;
@@ -254,12 +254,10 @@ const slots = ['both', 'watched', 'single'] as const;
   .sum > :global(button) { flex: none; --text: #26251f; }
 
   /* ---------- 銘牌 ---------- */
-  :global(.ph .formula) { min-width: 0; }
   .plates { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 56px; }
   .plates h2, .myths h2 { font-size: 17px; }
   .tex { padding: 12px 0; font-size: 1.12em; }
   .tex.wide { padding-top: 22px; border-top: 1.5px solid var(--ph-putty-lo); }
-  .tex.wide :global(.katex-display) { padding-bottom: 0.7em; }
   .myths dl { display: grid; margin-top: 10px; }
   .myths dt { padding-top: 14px; border-top: 1.5px solid var(--ph-putty-lo); font-size: 19px; font-weight: 700; }
   .myths dd { max-width: 46em; padding: 4px 0 16px; }

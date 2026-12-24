@@ -115,7 +115,7 @@ const PROBSTAT: MathSection = {
     { slug: 'distributions', title: '機率分布動物園',     emoji: '📦', href: '/math/probstat/distributions/', chapter: 'Chapter 1' },
     { slug: 'lln-clt',       title: '大數法則與中央極限', displayTitle: '大數法則 與 中央極限定理', emoji: '🎯', href: '/math/probstat/lln-clt/',       chapter: 'Chapter 1' },
     { slug: 'bayes',         title: '貝氏定理',           emoji: '🔮', href: '/math/probstat/bayes/',         chapter: 'Chapter 2' },
-    { slug: 'mle',           title: '最大似然估計',       emoji: '📏', href: '/math/probstat/mle/',           chapter: 'Chapter 2' },
+    { slug: 'mle',           title: '最大概似估計',       emoji: '📏', href: '/math/probstat/mle/',           chapter: 'Chapter 2' },
     { slug: 'markov',        title: '馬可夫鏈與 MCMC',    emoji: '🚶', href: '/math/probstat/markov/',        chapter: 'Chapter 3' },
     { slug: 'entropy',       title: '熵與 KL 散度',       emoji: '🔥', href: '/math/probstat/entropy/',       chapter: 'Chapter 3' },
   ],
@@ -129,6 +129,7 @@ const PROBSTAT: MathSection = {
   },
 };
 
+/** 物理六課的頁面都改用 PhysicsLayout 了，順序看 works.ts。只剩 src/data/works.test.ts 拿這份比對課的順序 */
 const PHYSICS: MathSection = {
   id: 'physics',
   indexHref: '/physics/',

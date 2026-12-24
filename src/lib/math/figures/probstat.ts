@@ -1,6 +1,7 @@
-import { PENS, type Pt } from '../paper/pen';
+import { PAPER, PENS, YELLOW, type Pt } from '../paper/pen';
 import type { Plot } from '../paper/plot';
-import { convolve, gaussian, lcg } from './maths';
+import { UGLY, WIDE, average, densityAt } from '../probstat/lessons/lln-clt';
+import { lcg } from './maths';
 import type { Figure } from './types';
 
 const ROWS = 7;
@@ -46,34 +47,42 @@ const distributions: Figure = {
   },
 };
 
-const UGLY = [0.3, 0.02, 0.16, 0.0, 0.02, 0.06, 0.44];
-const SUMS = [1, 2, 3, 4, 6, 10, 18];
-const tables = SUMS.map((n) => {
-  let d = UGLY;
-  for (let i = 1; i < n; i++) d = convolve(d, UGLY);
-  const mean = d.reduce((s, v, i) => s + v * i, 0);
-  const sd = Math.sqrt(d.reduce((s, v, i) => s + v * (i - mean) ** 2, 0));
-  return { n, mean, sd, d };
-});
-/** 再醜的分布，拿很多個來平均都會變成鐘 */
+const DEPTHS = [1, 2, 4, 8, 24];
+let rows: number[][] | undefined;
+/** 一排 81 個高度，最高的地方都是 1 */
+const ridges = () =>
+  (rows ??= average(UGLY[0], DEPTHS).map((row) => Array.from({ length: 81 }, (_, i) => densityAt(row, (i / 80) * WIDE) / row.peak)));
+/** 最上面隨便一座醜山，往下掉一排就多平均幾個，掉到底是鐘 */
 const clt: Figure = {
-  view: { x: [-3.2, 3.2], y: [-0.07, 0.78], free: true },
-  seconds: 8,
+  view: { x: [-0.3, 10.3], y: [-0.25, 6.4], free: true },
+  seconds: 7,
   draw(p, k) {
-    const { n, mean, sd, d } = tables[Math.min(Math.floor(k * SUMS.length), SUMS.length - 1)];
-    const w = 1 / sd;
-    // 一開始的山太高，整張縮小一點才裝得下
-    const fit = Math.min(1, 0.6 / Math.max(...d.map((v) => v * sd)));
-    d.forEach((v, i) => {
-      const x = (i - mean) / sd;
-      const h = v * sd * fit;
-      if (h < 0.003 || Math.abs(x) > 3.3) return;
-      p.poly([[x - w / 2, 0], [x + w / 2, 0], [x + w / 2, h], [x - w / 2, h]], { fill: PENS.ink.color, width: 1.7, wobble: 0.5, seed: 20 + i });
-    });
-    p.curve((x) => gaussian(x) * fit, { pen: 'red', width: 2.6, alpha: 0.35 + 0.65 * k, dash: [9, 6], seed: 3 });
-    p.line([-3.4, 0], [3.4, 0], { pen: 'pencil', width: 2 });
-    const size = p.w < 220 ? 15 : 22;
-    p.text(`${n} 個平均`, [-3.05, 0.68], { pen: 'pencil', size });
+    const { g } = p;
+    const all = ridges();
+    const down = k * 1.12 * (all.length - 1);
+    const base = (i: number) => 4.1 - i;
+    for (let i = 0; i < all.length && i <= down + 1; i++) {
+      const f = Math.min(Math.max(down - i + 1, 0), 1);
+      if (i && !f) break;
+      const from = all[Math.max(i - 1, 0)];
+      const y = i ? base(i - 1) + (base(i) - base(i - 1)) * f : base(0);
+      const tall = i ? 1.35 : 2;
+      const line = all[i].map((v, j): Pt => [(j / 80) * WIDE, y + (from[j] + (v - from[j]) * f) * tall]);
+      const end = i === all.length - 1 && f === 1;
+      const pts = line.map((q) => p.px(q));
+      g.beginPath();
+      g.moveTo(...p.px([0, y]));
+      for (const q of pts) g.lineTo(...q);
+      g.lineTo(...p.px([WIDE, y]));
+      g.fillStyle = '#fbfcfe';
+      g.fill();
+      g.save();
+      g.globalAlpha = end ? 0.2 : 0.22;
+      g.fillStyle = end ? PENS.red.color : PENS.ink.color;
+      g.fill();
+      g.restore();
+      p.ink(pts, { pen: end ? 'red' : 'ink', width: 2.3, wobble: 0, seed: 20 + i, taper: 0 });
+    }
   },
 };
 
@@ -160,58 +169,130 @@ function foot(p: Plot, at: Pt, i: number): void {
 }
 
 const drunk = (() => {
-  const r = lcg(23);
+  const r = lcg(31);
   const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.283185 * r());
-  const land = ([x, y]: Pt) => Math.exp(-((x + 1.55) ** 2 + (y - 0.25) ** 2) / 0.75) + 0.8 * Math.exp(-((x - 1.45) ** 2 / 1.3 + (y + 0.25) ** 2 / 0.55));
-  const out: Pt[] = [[-3, -1.6]];
-  for (let i = 0; i < 1500; i++) {
+  const land = ([x, y]: Pt) => (Math.abs(y) > 1.95 ? 0 : Math.exp(-((Math.hypot(x * 0.8, y) - 1.26) ** 2) / 0.12));
+  const out: Pt[] = [[0.2, 0.1]];
+  for (let i = 0; i < 2300; i++) {
     const [x, y] = out[i];
-    const next: Pt = [x + gauss() * 0.75, y + gauss() * 0.75];
+    const next: Pt = [x + gauss() * 0.85, y + gauss() * 0.85];
     out.push(r() < land(next) / land([x, y]) ? next : [x, y]);
   }
   return out;
 })();
-/** 醉漢亂走，腳印自己畫出地形 */
+/** 醉漢的頭：領帶綁在頭上，中心在 (x, y)，r 是半徑 px */
+function tipsy({ g }: Plot, [x, y]: Pt, r: number): void {
+  const blob = (fill: string, path: () => void) => {
+    g.beginPath();
+    path();
+    g.fillStyle = fill;
+    g.fill();
+  };
+  g.save();
+  g.translate(x, y);
+  g.rotate(0.14);
+  blob(PAPER, () => g.arc(0, 0, r * 1.22, 0, 7));
+  blob(YELLOW, () => [[-0.8, -0.5], [-1.9, -0.75], [-1.75, 0.1], [-0.8, -0.1]].forEach(([a, b]) => g.lineTo(a * r, b * r)));
+  blob(PENS.ink.color, () => g.arc(0, 0, r, 0, 7));
+  blob(PAPER, () => g.arc(0, 0, r * 0.82, 0, Math.PI));
+  blob(PAPER, () => g.rect(-r * 0.82, -r * 0.2, r * 1.64, r * 0.3));
+  blob(YELLOW, () => g.rect(-r * 0.98, -r * 0.52, r * 1.96, r * 0.36));
+  blob(PENS.ink.color, () => g.rect(-r * 0.45, r * 0.05, r * 0.34, r * 0.13));
+  blob(PENS.ink.color, () => g.rect(r * 0.2, r * 0.05, r * 0.34, r * 0.13));
+  blob(PENS.red.color, () => g.arc(r * 0.06, r * 0.36, r * 0.2, 0, 7));
+  g.restore();
+}
+/** 醉漢亂走，腳印自己踩出一個圈 */
 const markov: Figure = {
-  view: { x: [-3.6, 3.6], y: [-2.1, 2.1] },
+  view: { x: [-3.1, 3.1], y: [-1.95, 1.95] },
   seconds: 10,
   loop: 'again',
   draw(p, k) {
-    const n = Math.max(Math.floor(k * k * drunk.length), 2);
+    const n = Math.max(Math.floor(k ** 1.7 * drunk.length), 2);
     const { g } = p;
     g.save();
     g.fillStyle = PENS.ink.color;
-    const r = Math.max(p.ux * 0.045, 1.3);
+    const r = Math.max(p.ux * 0.05, 1.3);
     for (let i = 0; i < n; i++) {
       const [x, y] = p.px(drunk[i]);
-      g.globalAlpha = 0.34;
+      g.globalAlpha = 0.3;
       g.beginPath();
-      g.ellipse(x, y, r * 0.8, r * 1.3, (i % 7) - 3, 0, 7);
+      g.ellipse(x, y, r * 0.7, r * 1.35, (i % 7) - 3, 0, 7);
       g.fill();
     }
     g.restore();
-    p.curve(drunk.slice(Math.max(n - 14, 0), n), { pen: 'red', width: 1.8, seed: 5 });
-    p.dot(drunk[n - 1], { pen: 'red', r: Math.max(p.ux * 0.12, 4) });
+    tipsy(p, p.px(drunk[n - 1]), Math.max(p.ux * 0.3, 9));
   },
 };
 
-/** 問是非題，一題砍一半 */
+/** 五樣點心，愛吃的天數是 8、4、2、1、1，剛好每一題都砍一半 */
+const TREATS = [8, 4, 2, 1, 1];
+function treat(p: Plot, kind: number, [x, y]: Pt, s: number): void {
+  const at = (list: number[][]): Pt[] => list.map(([a, b]) => [x + a * s, y + b * s]);
+  const box = (list: number[][], fill: string, pen: 'ink' | 'red' = 'ink') => {
+    const q = at(list);
+    p.g.beginPath();
+    q.forEach((c) => p.g.lineTo(...c));
+    p.g.fillStyle = fill;
+    p.g.fill();
+    p.ink([...q, q[0]], { pen, width: Math.max(s * 0.07, 1.4), seed: kind, wobble: 0.3 });
+  };
+  const oval = (cx: number, cy: number, rx: number, ry: number) => Array.from({ length: 16 }, (_, i) => [cx + rx * Math.cos((i / 16) * 6.2832), cy + ry * Math.sin((i / 16) * 6.2832)]);
+  if (kind === 0) {
+    box(oval(0, -0.16, 0.36, 0.3), YELLOW);
+    box([[-0.36, -0.02], [0.36, -0.02], [0.28, 0.46], [-0.28, 0.46]], PAPER);
+    p.ink(at([[0, 0.1], [0, 0.36]]), { pen: 'red', width: Math.max(s * 0.08, 1.4), seed: 1 });
+  } else if (kind === 1) {
+    p.ink(at([[0.04, -0.28], [0.16, -0.56]]), { width: Math.max(s * 0.09, 1.6), seed: 2 });
+    box([[-0.28, -0.28], [0.28, -0.28], [0.2, 0.46], [-0.2, 0.46]], PAPER);
+    for (const [a, b] of [[-0.1, 0.34], [0.09, 0.34], [0, 0.2]]) p.dot(p.inv(at([[a, b]])[0]), { r: Math.max(s * 0.07, 1.3), seed: 3 });
+  } else if (kind === 2) {
+    box([[-0.38, -0.05], [0.38, -0.05], [0.36, 0.24], [0, 0.32], [-0.36, 0.24]], YELLOW);
+    box(oval(0, -0.06, 0.38, 0.17), PAPER);
+  } else if (kind === 3) {
+    box([[-0.2, -0.26], [0.2, -0.26], [0.33, 0.34], [-0.33, 0.34]], YELLOW);
+    box([[-0.2, -0.26], [0.2, -0.26], [0.24, -0.06], [-0.24, -0.06]], PENS.ink.color);
+  } else {
+    box(oval(0, 0.04, 0.27, 0.36), '#6d7fa3');
+    p.ink(at([[-0.12, -0.12], [0.02, 0.06], [-0.05, 0.24]]), { color: PAPER, width: Math.max(s * 0.06, 1.2), seed: 5 });
+  }
+}
+/** 問是非題，一題砍一半：線有多粗，就是還剩幾天 */
 const entropy: Figure = {
-  view: { x: [-0.4, 8.4], y: [-0.7, 4.4] },
+  view: { x: [0, 8.4], y: [-0.2, 4.8] },
   seconds: 8,
   draw(p, k) {
-    const asked = Math.min(Math.floor(k * 5), 4);
-    const answer = 10;
-    for (let i = 0; i < 16; i++) {
-      const [c, r] = [i % 8, 1 - Math.floor(i / 8)];
-      const alive = i >> (4 - asked) === answer >> (4 - asked);
-      const [x, y] = [c + 0.1, r * 1.55 + 0.1];
-      const box: Pt[] = [[x, y], [x + 0.8, y], [x + 0.8, y + 1.2], [x, y + 1.2]];
-      const last = asked === 4 && alive;
-      p.poly(box, { pen: last ? 'red' : alive ? 'ink' : 'pencil', fill: alive ? (last ? PENS.red.color : PENS.ink.color) : undefined, width: alive ? 2.4 : 1.2, alpha: alive ? 1 : 0.4, wobble: 0.5, seed: i * 5 });
+    const now = k * 4.7;
+    const s = p.ux * 1.12;
+    const node = (i: number): Pt => [1.9 + i * 1.62, 4.35 - i * 1.02];
+    const leaf = (i: number): Pt => (i < 4 ? [0.75 + i * 1.72, 2.72 - i * 0.92] : [7.75, -0.04 + 0.0]);
+    const thick = (d: number) => Math.max(d * p.ux * 0.052, 1.2);
+    const branch = (a: Pt, b: Pt, d: number, grow: number) => {
+      if (grow <= 0) return;
+      const [[ax, ay], [bx, by]] = [p.px(a), p.px(b)];
+      const pts = Array.from({ length: 13 }, (_, i): Pt => {
+        const t = (i / 12) * Math.min(grow, 1);
+        return [ax + (bx - ax) * t * t * (3 - 2 * t), ay + (by - ay) * t];
+      });
+      p.ink(pts, { color: '#c3d0e6', width: thick(d), taper: 0, wobble: 0, seed: 1 });
+    };
+    let left = 16;
+    for (let i = 0; i < 4; i++) {
+      const g = now - i;
+      left -= TREATS[i];
+      branch(node(i), [leaf(i)[0], leaf(i)[1] + 0.4], TREATS[i], g * 1.6);
+      branch(node(i), i < 3 ? node(i + 1) : [leaf(4)[0], leaf(4)[1] + 0.5], left, g * 1.6);
     }
-    const size = p.w < 220 ? 17 : 26;
-    p.text(asked ? `問了 ${asked} 題` : '16 選 1', [0.1, 3.75], { pen: asked === 4 ? 'red' : 'pencil', size });
+    for (let i = 0; i < 4; i++) {
+      if (now < i) break;
+      const [x, y] = p.px(node(i));
+      p.g.fillStyle = PAPER;
+      p.g.fillRect(x - s * 0.55, y - s * 0.4, s * 1.1, s * 0.8);
+      p.poly([[node(i)[0] - 0.62, node(i)[1] - 0.44], [node(i)[0] + 0.62, node(i)[1] - 0.44], [node(i)[0] + 0.62, node(i)[1] + 0.44], [node(i)[0] - 0.62, node(i)[1] + 0.44]], { width: 1.8, seed: i * 9 });
+      treat(p, i, [x, y], s * 0.62);
+      if (now > i + 0.6) treat(p, i, p.px([leaf(i)[0], leaf(i)[1] - 0.02]), s * 0.95);
+    }
+    if (now > 3.6) treat(p, 4, p.px(leaf(4)), s * 0.95);
   },
 };
 

@@ -48,6 +48,17 @@ describe('網址排版', () => {
     expect(lines.some((l) => l.includes('www.google.com/'))).toBe(true);
   });
 
+  it('欄位很窄、一定要切字時，不縮排，行數不多於滿寬硬排', () => {
+    const url = 'https://www.google.com/maps/place/Taipei+101/@25.0339639,121.5644722,17z/data=!3m1!4b1!4m6!3m5!1s0x3442abb6da80a7ad:0xacc4d11dc963103c';
+    const box = { width: 239, base: 43, oneLine: 18, sizes: [22, 20, 18] };
+    const { px, indent, width, lines } = lay(url, box);
+    expect(lines.join('')).toBe(url);
+    expect(lines[0]).toBe('https://www.google.com/');
+    expect(indent).toBe(0);
+    expect(px).toBe(18);
+    expect(lines.length).toBeLessThanOrEqual(Math.ceil((em(url).at(-1)! * px) / width) + 1);
+  });
+
   it('量的時候差一點點，換行的位置也不變', () => {
     const url = 'https://www.example.com.tw/products/list?category=shoes&page=3&sort=price&size=27';
     const widths = em(url);

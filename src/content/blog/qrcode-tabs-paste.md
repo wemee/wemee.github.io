@@ -1,249 +1,101 @@
 ---
-title: "QR Code 工具開發筆記：兩個 lib 跟一個全域 paste listener 的陷阱"
+title: "這個 QR Code 工具，把「你好」編成了兩個符號"
 pubDate: 2026-05-27
-description: "在瀏覽器解碼跟產生 QR Code，加上一個被 Headless UI 的 Tabs 設計引發的全域 paste race condition。用 offsetParent 判斷自己是否真的可見。"
+updatedDate: 2026-12-24
+description: "打「你好」，掃出來是一個反引號加一個右大括號。產生器和解碼器在同一頁放了十一個月，沒有一個測試拿它們互相檢查。補上之後，連解碼器自己寫錯的一個數字也找了出來。"
 author: "wemee (with AI assistant)"
-tags: ["qrcode", "paste", "headlessui", "tabs", "react"]
+tags: ["qrcode", "testing", "工具"]
 related: ["/tools/qrcode/"]
 ---
 
-## 前言
+下面兩張 QR Code，打進去的都是「你好」。左邊是這個站的 [QR Code 工具](/tools/qrcode/)翻新前做的（四周的白邊是後來補的），右邊是翻新後做的。
 
-線上 QR Code 解碼跟產生的工具一抓一大把，幾乎每個都會塞滿廣告、要你登入、或偷偷把你的圖片送到後端。這個工具反過來：純瀏覽器、沒帳號、沒追蹤。
+![兩張 QR Code 並排，都是 21×21 格，光看看不出哪一張有問題](/images/blog/qrcode-tabs-paste/two-hellos.svg)
 
-實作上靠兩個現成的 lib（一個解碼、一個產生）加 React 的 Tabs 介面。一切看起來都很直覺——除了一個 paste 事件踩到的坑。
+拿手機掃掃看。右邊是「你好」，左邊是兩個符號：`` `} ``。
 
-## 兩個 lib，兩條路徑
+左邊那張沒有壞，每一格都合規格，只是裡面裝的從一開始就不是「你好」。
 
-### 解碼：jsQR + canvas
+## 每個字只留最後兩位
 
-QR Code 解碼的核心是「給我一個圖片，告訴我裡面寫了什麼」。jsQR 的 API 設計極簡——它要的是 RGBA 像素資料加寬高：
+每個字在電腦裡都有編號，「你」是 4F60，「好」是 597D。QR Code 裝的是位元組，一個位元組只放得下兩位。翻新前用的 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4，預設是這樣換的：
 
-```typescript
-const code = window.jsQR(imgData.data, imgData.width, imgData.height);
-if (code) {
-    setResult({
-        data: code.data,
-        isUrl: /^https?:\/\//i.test(code.data),
-    });
-}
+```js
+var c = s.charCodeAt(i);
+bytes.push(c & 0xff);
 ```
 
-問題是 `imgData.data` 從哪來。瀏覽器沒有「直接從 File 抽 RGBA」的 API，必須繞 canvas：
+`& 0xff` 會留下最後兩位，前面的丟掉。
 
-```typescript
-const img = new Image();
-img.onload = () => {
-    const canvas = canvasRef.current;
-    canvas.width = img.width;
-    canvas.height = img.height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0);
-    const imgData = ctx.getImageData(0, 0, img.width, img.height);
-    // ...送進 jsQR
-};
-img.src = URL.createObjectURL(file);
+| 字 | 編號 | 留下 | 讀出來 |
+|---|---|---|---|
+| 你 | 4F60 | 60 | `` ` `` |
+| 好 | 597D | 7D | `}` |
+| 測 | 6E2C | 2C | `,` |
+| 試 | 8A66 | 66 | `f` |
+| h | 0068 | 68 | `h` |
+
+這幾個字剩下的兩位剛好是印得出來的符號。「台灣」剩下 F0 和 63，湊不成字，丟回當時的解碼頁，結果是一個空白的框。
+
+表格最後一列是它躲得掉的原因。英文字母的編號前面本來就是 00，丟了也沒少什麼，所以拿網址去試，每次都對。
+
+函式庫裡其實附了正確的換法，只差一行：
+
+```js
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 ```
 
-繞 canvas 是「圖片 → 像素資料」的標準路徑。這個 canvas 不需要被使用者看見，DOM 裡用 `className="hidden"` 藏起來就好。
+產生功能是 2026 年 1 月 13 日加的，到 12 月 24 日翻新才修好。那十一個月裡，解碼器就在隔壁分頁，把「你好」那張圖丟過去就會看到 `` `} ``。
 
-### 產生：qrcode-generator + 自己畫
+## 放到深色底上，自己讀不到自己
 
-qrcode-generator 跟 jsQR 的設計哲學相反——它只給你「QR Code 的格子陣列」，畫圖部分交給你：
+舊版下載的 PNG 還有另一個問題：四周沒有白邊。預覽看起來有，那是 CSS 畫的 4 像素白框，不在檔案裡。
 
-```typescript
-const qr = window.qrcode(0, errorLevel);  // 0 = 自動選版本
-qr.addData(text);
-qr.make();
+把圖直接丟回解碼器，抓不到這個錯，單獨一張圖它照樣讀。要先貼到深色的底上。拿三種內容、四種容錯、四種大小做了 48 張，貼在黑底和這個站以前的深藍綠底上，工具用的解碼器 jsQR 一張都讀不到。補一格白邊，48 張全部讀到。
 
-const moduleCount = qr.getModuleCount();
-const cellSize = parseInt(size);
+別家的不一定會失敗，拿三張沒有白邊的給 macOS 內建的偵測，都讀得出來。掃碼的人用哪一種，做圖的人不會知道，所以照規格留：[QR Code 官網](https://www.qrcode.com/en/howto/code.html)寫的是四邊各 4 格。現在下載的 PNG 和 SVG 都含這 4 格。
 
-const canvas = document.createElement('canvas');
-canvas.width = canvas.height = moduleCount * cellSize;
-const ctx = canvas.getContext('2d')!;
+## 160 種裡，只有一種讀不到
 
-// 先白底
-ctx.fillStyle = '#FFFFFF';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
+QR Code 有 40 種大小，每種有 L、M、Q、H 四級容錯，一共 160 種。每一種都產生一張、再讀回來，159 種沒事，剩下的那一種叫 23-L：109×109 格，容錯最低。得選 L，再塞進 1004 到 1091 個小寫英文字母，或 335 到 363 個中文字，才會碰到它。
 
-// 再畫黑格
-ctx.fillStyle = '#000000';
-for (let row = 0; row < moduleCount; row++) {
-    for (let col = 0; col < moduleCount; col++) {
-        if (qr.isDark(row, col)) {
-            ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
-        }
-    }
-}
+這次錯的是解碼器。大張的 QR Code 裡散著一些小方塊，幫掃描器對位置，讀內容的時候要跳過。jsQR 有一張表，記著每種大小的小方塊在哪，[第 23 種](https://github.com/cozmo/jsQR/blob/master/src/decoder/version.ts)寫的是：
+
+```ts
+alignmentPatternCenters: [6, 30, 54, 74, 102],
 ```
 
-這種 API 設計乍看煩——明明可以一個 method 解決，為什麼要我自己跑 nested loop？但實際做起來反而有好處：cell size、間距、顏色、邊框我都可以自由控制，lib 不用提供 10 個 option 來蓋所有人的需求。
+74 應該是 78，差 4 格。它把真正的小方塊讀成內容，又把隔壁的內容當成小方塊跳過，中間那幾排格子的順序也跟著錯開。這種大小的碼，一張有 1364 個字碼（8 格一組）。三種內容、四級容錯各做一張，12 張都讀錯 130 幾個，大約一成，換別的內容也差不多。
 
-### 為什麼 lib 用 plain `<script>` 而不是 npm import
+四級容錯用的是同一張表，卻只有 L 讀不到，因為另外三級把讀錯的補回來了。字碼是分區塊補的，下面是每一級三張裡最慘的那個區塊：
 
-兩個 lib 都不是 `npm install` 進來的。看 `index.astro` 結尾：
+| 容錯 | 分成幾塊 | 最慘的一塊讀錯 | 補得回 |
+|---|---|---|---|
+| L | 9 | 17 | 15 |
+| M | 18 | 10 | 14 |
+| Q | 25 | 7 | 15 |
+| H | 30 | 8 | 15 |
 
-```astro
-<script is:inline src="/tools/qrcode/jsQR.min.js"></script>
-<script is:inline src="/tools/qrcode/qrcode-generator.min.js"></script>
+容錯是給髒汙和刮傷用的，在這裡連程式的錯也一起補了。一張乾乾淨淨的 23-M，什麼都還沒塗，14 個名額就先用掉 10 個左右。jsQR 不會說，它只回答讀到了。
+
+早就有人踩過這個錯。2022 年 9 月，jsQR 有一則 [issue](https://github.com/cozmo/jsQR/issues/229) 說某張很大的碼讀不到，別的解碼器可以；那段內容有 1040 個字，用 L 做出來正好是 23-L。到 2026 年 7 月才[有人對出 74 該是 78](https://github.com/cozmo/jsQR/issues/251)，9 月有了[修正](https://github.com/cozmo/jsQR/pull/252)，到 12 月 24 日都還沒併進去。這裡的工具先在載入 jsQR 的時候把那個數字換掉。
+
+## 現在每一種都讀回來一次
+
+翻新後的產生器是重寫的，測試裡最重要的只有一行：
+
+```ts
+for (const text of samples) expect(read(encode(text, level))).toBe(text);
 ```
 
-理由：
+`samples` 裡有網址，也有中文、韓文、emoji 和一長串數字。另一支比較慢的測試把 160 種都走一遍，除了讀回來，還拿 qrcode-generator 做同一張，把資料一格一格比。產生器和解碼器要是錯在同一個地方，讀回來照樣一模一樣，看不出來。23-L 也要靠這一步才知道該怪誰：兩個產生器做的一樣，讀不到就是解碼器的問題。
 
-- 這兩個 lib **只有 QR Code 頁會用到**。如果走 npm，Astro 不一定能正確拆出來、不被打進共用 bundle。
-- 用 `<script>` 標籤確保只在 `/tools/qrcode/` 載入；其他頁面（記事本、id-photo）的首屏不會被拖。
-- TypeScript 那邊用 `declare global { interface Window { jsQR: ...; qrcode: ...; } }` 補型別，IDE 還是有自動完成。
+容錯到底能補多少，[QR Code 工具](/tools/qrcode/)可以直接試。打開它會先自己塗一筆，M 讀不到了，換成 H，同一片塗鴉底下又讀得到。接著換你塗，每一筆它都真的重新讀一次。塗在白格上不太算數，三個角的大方塊蓋掉一個就整張找不到。
 
-代價是這兩個 JS 檔變成「我自己 vendor 進 `public/`」的靜態資源，沒有 npm 的版本管控。對快速產出工具來說這個取捨值得。
+## 更正：分頁和貼上沒有打架
 
-## Tabs 跟全域 paste listener 的衝突
+這篇文章 5 月的版本，主要在講另一件事：Headless UI 的分頁切換之後，隱藏的那頁還留著，所以在「產生」頁按貼上，躲在後面的「解碼」頁會把圖吃走。
 
-這是這篇文章想記的主菜。
+這件事不會發生。把舊的分頁元件拿來跑，切到「產生」之後，「解碼」整頁就卸載了，它的貼上監聽也一起移除，再貼一次沒有東西會響。[文件](https://headlessui.com/react/tabs)也寫著 `unmount` 預設是 `true`。舊文寫的情節自己也兜不攏：貼的是文字，那段程式卻只收圖片。
 
-工具有兩個 tab：「解碼 QR Code」跟「產生 QR Code」。我希望使用者**在任何地方** Ctrl+V 都能把剪貼簿圖片送進解碼器——焦點不一定要在上傳區。
-
-第一版很直接：
-
-```typescript
-// 反例
-useEffect(() => {
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-}, [handlePaste]);
-```
-
-實際跑起來怪事：切到「產生 QR Code」tab、輸入網址、按 Ctrl+V 想貼上文字到 textarea——textarea 的內容沒變化，但**右邊的解碼 panel 不知怎麼地出現了一張圖**。
-
-原因要看 Headless UI 的 Tabs 怎麼運作。它**保持兩個 panel 都掛載**，只是把 inactive 的那個設成 `display: none`。這個設計是為了保留 panel 的內部 state（不會在切換 tab 時把表單清空），副作用是：
-
-- 全域 `paste` 事件不知道哪個 panel 是「使用者眼前的那個」
-- 兩個 handler 都被觸發
-- inactive 的解碼 panel 在背景把圖片吃了
-
-修法是判斷自己是否真的可見：
-
-```typescript
-const rootRef = useRef<HTMLDivElement>(null);
-
-useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-        // offsetParent 在祖先有 display:none 時會是 null
-        if (!rootRef.current || rootRef.current.offsetParent === null) return;
-        handlePaste(e);
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-}, [handlePaste]);
-```
-
-`offsetParent` 是 DOM 的老朋友——它的值是「最近的有定位的祖先」，但有個特殊規則：**如果任何祖先有 `display: none`，回傳 `null`**。所以這個檢查能精準分辨「我有沒有被 Headless UI 藏起來」，不需要知道是哪個 tab active。
-
-這個技巧不限 Headless UI——任何用 `display: none` 切換可見性的 UI 框架都會踩到這種 race。Tabs、Modal stack、Accordion 都可能。
-
-## 多種輸入路徑
-
-QR Code 解碼 panel 接受三種輸入，都走同一個 `handleFile`：
-
-```typescript
-const handleFile = useCallback((file: File) => { /* ... */ }, []);
-
-// 1. 拖拉
-const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file?.type.startsWith('image/')) handleFile(file);
-}, [handleFile]);
-
-// 2. 貼上
-const handlePaste = useCallback((e: React.ClipboardEvent | ClipboardEvent) => {
-    const items = e.clipboardData?.items;
-    const item = Array.from(items).find(i => i.type.startsWith('image/'));
-    if (item) {
-        const file = item.getAsFile();
-        if (file) handleFile(file);
-    }
-}, [handleFile]);
-
-// 3. 檔案選擇器
-<input type="file" accept="image/*"
-    onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-/>
-```
-
-關鍵設計：**三種輸入都「轉成 File」之後再走同一條解碼路徑**。drag / paste / picker 之間的差異全部留在 handler 入口層，下游邏輯只認 `File`。
-
-這是個常忽略的小整潔——一個 tool 只認一種輸入是不夠用的，但維護多條解碼路徑會讓 bug 翻倍。
-
-## 容錯等級跟容量上限
-
-QR Code 有 40 個版本，每個版本對應一個尺寸加四個容錯等級（L / M / Q / H，能容忍 7% / 15% / 25% / 30% 受損）。**容錯等級越高，能塞的資料越少**。
-
-工具讓使用者選等級：
-
-```tsx
-<select value={errorLevel} onChange={...}>
-    <option value="L">L (7%)</option>
-    <option value="M">M (15%)</option>
-    <option value="Q">Q (25%)</option>
-    <option value="H">H (30%)</option>
-</select>
-```
-
-容量超標時 qrcode-generator 會 throw。我把錯誤包成人話：
-
-```typescript
-try {
-    const qr = window.qrcode(0, errorLevel);
-    qr.addData(text);
-    qr.make();
-    // ...
-} catch (e) {
-    const detail = e instanceof Error ? `（${e.message}）` : '';
-    setError(`產生失敗：內容超過容量上限${detail}。試試降低容錯等級或縮短內容`);
-}
-```
-
-`（${e.message}）` 把原始錯誤帶出來給好奇的人看，主訊息直接告訴使用者「怎麼辦」——降容錯、縮內容。
-
-實用情境：把一個很長的 URL 塞進 QR Code，預設 M 等級會爆，降到 L 通常救得回來。
-
-## URL 自動加「開啟連結」按鈕
-
-小細節但 UX 影響大。解碼結果是字串，但如果看起來像 URL，加一顆按鈕直接打開：
-
-```typescript
-setResult({
-    data: code.data,
-    isUrl: /^https?:\/\//i.test(code.data),
-});
-```
-
-```tsx
-{result.isUrl && (
-    <a href={result.data} target="_blank" rel="noopener noreferrer"
-        className={buttonStyles.success}>
-        🔗 開啟連結
-    </a>
-)}
-```
-
-正則只認 `http(s)://` 開頭。`mailto:`、`tel:`、`magnet:` 都不算——保險起見，這些走「複製文字」就好，不要主動跳協議處理器。
-
-## 沒做、刻意不做
-
-- **批次解碼**：一次餵多張圖。沒人要過。
-- **彩色 / Logo QR Code**：要做就要進入 SVG 跟 path 的世界，超出「夠用就好」的範圍。
-- **歷史紀錄**：解過的 QR Code 沒存。隱私考量。
-
-## 收尾
-
-這個工具在程式碼層面最有教育意義的是 `offsetParent === null` 那個 Tabs / paste 的 race。其他都是「兩個 lib 的合理使用加一個 canvas 的中介層」，沒有秘密。
-
-但坑就藏在那裡——只要工具長出多個 tab、又用了任何 `display: none` 切換掛載狀態的 UI 元件、又有任何全域事件 listener，就會踩到。記下來給未來的自己。
-
-工具本身在 [/tools/qrcode/](/tools/qrcode/)。
-
----
-
-*本文由 AI 協助撰寫，記錄真實開發過程。*
+那個說法最早是 5 月 23 日程式裡的一則註解，四天後寫進文章，變成了「實際跑起來怪事」。真的跑一次就會知道不對。整段撤掉。

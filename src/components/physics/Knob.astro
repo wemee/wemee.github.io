@@ -4,6 +4,8 @@
  *   <Knob id="gap" label="縫距" min={0.1} max={0.5} step={0.01} value={0.2} unit="mm" />
  */
 import { angleOf, ticksOf, type KnobRange } from '@/lib/physics/bench/dial';
+import { splitDots } from '@/lib/physics/bench/numeral';
+import Num from './Num.astro';
 
 interface Props extends KnobRange {
   id: string;
@@ -49,7 +51,7 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
         const [x1, y1] = at(angleOf(range, v), 57);
         const [x2, y2] = at(angleOf(range, v), 67);
         const [tx, ty] = at(angleOf(range, v), 79);
-        return <><line class="major" x1={x1} y1={y1} x2={x2} y2={y2} /><text x={tx} y={ty}>{text}</text></>;
+        return <><line class="major" x1={x1} y1={y1} x2={x2} y2={y2} /><text x={tx} y={ty}>{splitDots(String(text)).map((part, i) => (part === '.' ? <tspan dx="-0.05em">.</tspan> : i ? <tspan dx="-0.17em">{part}</tspan> : part))}</text></>;
       })}
     </svg>
     <div
@@ -79,7 +81,7 @@ const flutes = Array.from({ length: 96 }, (_, i) => at((i * 360) / 96, i % 4 < 2
       {under && <span class="under" aria-hidden="true">{under}</span>}
     </div>
   </div>
-  {readout && <output class="ph-num" for={id} data-out>{value.toFixed(decimals)}<i>{unit}</i></output>}
+  {readout && <output class="ph-num" for={id} data-out><span><Num text={value.toFixed(decimals)} /></span><i>{unit}</i></output>}
 </div>
 
 <style>
