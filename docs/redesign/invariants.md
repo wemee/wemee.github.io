@@ -563,7 +563,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 **本地檔案**
 - `/tools/qrcode/jsQR.min.js`（QR Code 工具由 worker 載入）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
-- `/assets/games/player-sprite.png`（phaser-demo）。
+- `/assets/games/player-sprite.png` 已移除：Phaser Demo 重做成《現打果汁》後，圖都是程式畫的，全站沒有人再用它。
 - `public/libs/cropperjs/`：站內沒有任何引用（實際用的是 npm 的 `react-cropper`）。
 - `heic-to`、`utif` 是動態載入（`src/lib/image.ts:43,50`），不要改成靜態 import，會讓頁面變很肥。
 
