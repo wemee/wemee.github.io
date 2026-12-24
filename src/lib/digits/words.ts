@@ -61,11 +61,9 @@ export const LINES = {
   yours: '換你',
   empty: '寫在中間。它們會盯著。',
   small: '寫大一點，它們看不清楚。',
-  copied: '照片裡的字抄過來了。',
   blank: '這張找不到字。白紙黑字，拍近一點。',
   cantOpen: '這張打不開，換一張。',
   all: '十個都騙到了。',
-  again: '重寫一次，看它能多肯定。',
   sight: '它看到的',
   sightNote: '28×28 格，就這樣',
   book: '它的錯題本',
@@ -74,7 +72,6 @@ export const LINES = {
   mine: '那是我！',
   here: '補這裡！',
   start: '先補這裡',
-  posterTitle: '它的錯題本',
 } as const;
 
 export const ask = (n: number, all: boolean) => (all ? [`再寫一個 ${n}，`, '要它更肯定。'] : [`寫一個 ${n}，`, '讓它認錯。']);
@@ -83,13 +80,14 @@ export const fell = (said: number, n: number) => `它說 ${said}。可是你寫�
 export const bribe = (n: number, sure: number, flips: boolean) =>
   flips ? `照著補，它會改口說 ${n}，${percent(sure)}。` : `照著補，${n} 會多一點把握，到 ${percent(sure)}。`;
 export const hopeless = (n: number) => `${n} 自己也覺得沒希望。`;
+export const copied = (n: number) => `照片抄過來了。不是 ${n}？到錯題本點對的那格。`;
 export const caught = (said: number, sure: number) => `收進錯題本：它說 ${said}，${percent(sure)}。`;
 export const better = (before: number, now: number) => `上次 ${percent(before)}，這次 ${percent(now)}，錯得更肯定了。`;
 /** 存圖上面喊錯的那個，底下補一句 */
 export const truth = (sure: number, n: number) => `${percent(sure)}。其實是 ${n}。`;
 export const same = (before: number) => `上次它有 ${percent(before)}，那次比較丟臉，留著。`;
 
-const samples = [ask(0, false), ask(0, true), knew(0), fell(0, 0), bribe(0, 0.5, true), bribe(0, 0.5, false), hopeless(0), caught(0, 1), better(0, 1), same(0)].flat();
+const samples = [ask(0, false), ask(0, true), knew(0), fell(0, 0), bribe(0, 0.5, true), bribe(0, 0.5, false), hopeless(0), caught(0, 1), copied(0), better(0, 1), same(0)].flat();
 /** 數字嘴裡喊的，用粗黑體 */
 export const SHOUT_TEXT = [...new Set(`0123456789%！。，？……一定是吧還好啦其實${LINES.mine}${LINES.here}${LINES.start}`)].join('');
 /** why() 會說的每一句 */

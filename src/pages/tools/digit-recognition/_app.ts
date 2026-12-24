@@ -193,6 +193,9 @@ function note(text: string, hot = false) {
   if (noteEl.textContent !== text) noteEl.textContent = text;
   noteEl.classList.toggle('hot', hot);
 }
+/** 模型還沒到（或到不了）時要說的話 */
+let absent: string = say.LINES.loading;
+
 function setTarget(n: number) {
   target = n;
   const [a, b] = say.ask(n, !!book[n]);
@@ -210,10 +213,11 @@ const enough = () => !!sight && Math.max(sight.crop.ink.w, sight.crop.ink.h) > 6
 /** 停筆之後：它認對還是認錯 */
 function judge() {
   if (demo || shock) return;
-  const wrong = !pen && enough() && lead !== target;
+  const wrong = !pen && !!odds && enough() && lead !== target;
   claimEl.hidden = !wrong;
   if (pen) return;
-  if (!sight) note(count(book) === 10 ? say.LINES.all : say.LINES.empty);
+  if (!net) note(absent, absent === say.LINES.broken);
+  else if (!sight) note(count(book) === 10 ? say.LINES.all : say.LINES.empty);
   else if (!enough()) note(say.LINES.small);
   else if (wrong) note(say.fell(lead, target), true);
   else note(say.knew(target), true);
@@ -276,6 +280,7 @@ function clearAll(rub: boolean) {
   }
   strokes = [];
   photo = null;
+  arrived = false;
   sight = null;
   odds = null;
   lead = -1;
@@ -380,13 +385,20 @@ function answer(hint: Hint | null, to: number | null) {
 }
 
 /* ---- 每次重算 ---- */
+/** 照片剛抄上來，還沒認過 */
+let arrived = false;
 function rethink() {
   dirty = false;
   sight = look(boardCtx, small);
   if (net && sight) odds = net.run(sight.pixels);
   paintSight();
   hear();
-  if (!pen) judge();
+  if (arrived && odds) {
+    // 帶照片來的人是想知道那是幾，不是在玩這一題：題目跟著它認出來的走
+    arrived = false;
+    setTarget(lead);
+    note(say.copied(lead), true);
+  } else if (!pen) judge();
 }
 
 const sayEl = $('.say');
@@ -867,15 +879,14 @@ async function open(file: File) {
   clearAll(false);
   if (!found) return note(say.LINES.blank, true);
   photo = found;
+  arrived = true;
   rewrite();
   rethink();
-  note(lead === target ? say.knew(target) : say.LINES.copied, true);
 }
 
 /* ---- 開始 ---- */
 layout();
 setTarget(target);
-note(say.LINES.loading);
 loop.start();
 document.fonts.load('700 20px "LXGW WenKai TC"', '0123456789').then(paintBook, () => {});
 loadNet().then(
@@ -885,7 +896,10 @@ loadNet().then(
     else if (calm) still();
     else demo = show();
   },
-  () => note(say.LINES.broken, true),
+  () => {
+    absent = say.LINES.broken;
+    judge();
+  },
 );
 
 debug({
