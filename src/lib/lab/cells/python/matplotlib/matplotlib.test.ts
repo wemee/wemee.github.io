@@ -2,15 +2,118 @@
  * 每一格算的東西，都跟真的 matplotlib／numpy／pandas／Pillow 跑出來的答案對過。
  * 標準答案是用 matplotlib 3.10.9、numpy 2.5.5、pandas 3.1.2 跑出來抄過來的。
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TAB } from '@/lib/lab/colors';
-import { gray } from './02-line-styles';
-import { boxStats, histogram, howMany, mean, scoresAt } from './03-plot-zoo';
-import { cover, HIST, parse, write } from './04-subplots';
-import { series, takeOff } from './05-axes-ticks';
-import { hasFont, LOOKS, missing } from './06-style-fonts';
-import { curve, frames, layout, pickFrame } from './07-animation';
-import { AGGS, group, NAMES, ORDERS, stack } from './08-pandas-numpy';
+import type { CellDef } from '@/lib/lab/live/cell';
+import { cellRoot, fakeDom } from '@/lib/lab/live/fakeDom';
+import { mountCell } from '@/lib/lab/live/mount';
+import type { NumParam } from '@/lib/lab/live/params';
+import { renderCode, sentence } from '@/lib/lab/live/render';
+import basics, { arrange, bench, cellBox, margins, paper } from './01-basics';
+import lineStyles, { gray } from './02-line-styles';
+import plotZoo, { boxStats, histogram, howMany, mean, scoresAt } from './03-plot-zoo';
+import subplots, { cover, HIST, parse, stacked, write } from './04-subplots';
+import axesTicks, { series, takeOff } from './05-axes-ticks';
+import styleFonts, { hasFont, LOOKS, missing } from './06-style-fonts';
+import animation, { curve, frames, layout, pickFrame } from './07-animation';
+import pandasNumpy, { AGGS, group, NAMES, ORDERS, stack } from './08-pandas-numpy';
+
+fakeDom();
+
+describe('一碰就換手：示範演到哪裡，照提示做都是同一個結論', () => {
+  const frames: FrameRequestCallback[] = [];
+  const flush = () => frames.splice(0).forEach((f) => f(performance.now()));
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    frames.length = 0;
+  });
+
+  /** 示範途中會停留的每一種樣子，數字拖過的每一格都算 */
+  const scenes = (def: CellDef<any>) => {
+    const now: Record<string, any> = {};
+    const all = [{ ...now }];
+    for (const { set, to } of def.demo!) {
+      const p = def.params[set as string];
+      const stops = p.kind === 'num' ? (p as NumParam).stops : [to];
+      const [a, b] = [stops.indexOf(now[set as string] ?? p.value), stops.indexOf(to as never)];
+      const path = a < 0 ? [to] : Array.from({ length: Math.abs(b - a) }, (_, k) => stops[a + Math.sign(b - a) * (k + 1)]);
+      for (const v of path) {
+        now[set as string] = v;
+        all.push({ ...now });
+      }
+    }
+    return all;
+  };
+  /** 從這個樣子接手，照提示改，那句話說什麼（第幾格這種數字不管） */
+  const play = (def: CellDef<any>, scene: Record<string, any>, act: [string, any][]) => {
+    const root = cellRoot(renderCode(def.code, def.params), sentence(def.invite));
+    const cell = mountCell(root, def);
+    for (const [k, v] of Object.entries(scene)) cell.set(k, v);
+    flush();
+    for (const [k, v] of act) {
+      cell.set(k, v);
+      flush();
+    }
+    const say = root.querySelector('[data-say]')!;
+    const found = [say.hasAttribute('data-on'), say.textContent];
+    root.querySelector<HTMLButtonElement>('[data-reset]')!.click();
+    flush();
+    const back = say.textContent;
+    cell.destroy();
+    return { found, back };
+  };
+
+  it.each<[string, CellDef<any>, [string, any][], RegExp]>([
+    ['01', basics, [['who', 'plt']], /^標題跑到 axes\[\d\] 去了/],
+    ['02', lineStyles, [['mode', 'L']], /^灰 100 和灰 91，圖例還在，已經沒用了/],
+    ['03', plotZoo, [['bins', 12]], /^兩座山。考 66 分的只有 8 個/],
+    ['04', subplots, [['br', '1, 1:']], /六格剛好鋪滿。$/],
+    ['05', axesTicks, [['stop', 21]], /^現在變成第 17 天，剛才的第 7 天平了/],
+    ['06', styleFonts, [['title', '陳小美'], ['font', true]], /^字回來了/],
+    ['07', animation, [['i', 100]], /^時間停了/],
+    ['08', pandasNumpy, [['agg', 'mean']], /^資料沒動，3C 變第一名/],
+  ])('%s', (_, def, act, expected) => {
+    for (const scene of scenes(def)) {
+      const { found, back } = play(def, scene, act);
+      expect(found, JSON.stringify(scene)).toEqual([true, expect.stringMatching(expected)]);
+      // 復原以後回到開場那句，不會冒出別的結論
+      expect(back, JSON.stringify(scene)).toBe(def.invite.replaceAll('`', ''));
+    }
+  });
+});
+
+describe('01 桌上那張紙', () => {
+  const measure = (text: string, size: number) => [...text].length * size * 0.636;
+  const at = (w: number, fig: { w: number; h: number }, rows: number) => paper(w, bench(w)[1], { fig, rows });
+
+  it('開場就用掉 Out 的八成五以上，底下不留一大塊空', () => {
+    for (const w of [848, 760, 640, 600, 358, 328]) {
+      const p = at(w, { w: 9, h: 3.5 }, 1);
+      expect(p.w / w, `寬 ${w}`).toBeGreaterThan(0.85);
+      expect(bench(w)[1] - p.h, `寬 ${w}`).toBeLessThan(48);
+      expect(p.pt, `寬 ${w}`).toBeGreaterThan(w < 640 ? 10.9 : 11.9);
+    }
+    expect(at(848, { w: 9, h: 3.5 }, 1).pt).toBeCloseTo(14, 0); // 跟其他七堂的字一樣大
+  });
+
+  it('紙再怎麼拉、再怎麼切，都還在畫布裡，標題也還印得出來', () => {
+    for (const w of [848, 640, 358]) {
+      for (const h of bench(w)) {
+        for (const fig of [{ w: 5, h: 2.5 }, { w: 12, h: 2.5 }, { w: 9, h: 5 }, { w: 12, h: 5 }]) {
+          for (const rows of [1, 2, 3]) {
+            const p = paper(w, h, { fig, rows });
+            expect(p.w).toBeLessThanOrEqual(w - 8 + 1e-6);
+            expect(p.h).toBeLessThanOrEqual(h - 34 + 1e-6);
+            const boxes = Array.from({ length: rows * 5 }, (_, k) => cellBox(rows, 5, k, margins(p, rows)));
+            const { title, frames } = arrange(w, h, { fig, rows, boxes, plotAt: 0, titleAt: rows * 5 - 1, title: 'sin(x)', hot: null }, measure);
+            const above = rows > 1 ? frames[rows * 5 - 6] : null;
+            if (above) expect(title!.y - title!.size * 0.76, `${w}×${h} ${JSON.stringify(fig)} ${rows} 列`).toBeGreaterThan(above[1] + above[3] - 0.5);
+          }
+        }
+      }
+    }
+  });
+});
 
 describe('02 印成黑白', () => {
   it('灰階跟 Image.convert("L") 一樣', () => {
@@ -93,6 +196,13 @@ describe('04 GridSpec 的中括號', () => {
     expect(at('0, :', '1, 0', '1, 1')).toMatchObject({ empty: 1, clash: false });
     expect(at('0, :', '1, 0', '1, 1:')).toMatchObject({ empty: 0, clash: false });
     expect(at(':, :', '1, 0', '1, 1:').clash).toBe(true);
+  });
+
+  it('間距太小時，正上方有圖才會壓到標題', () => {
+    const at = (...xs: string[]) => stacked(xs.map(parse));
+    expect(at('0, :', '1, 0', '1, 1')).toBe(true);
+    expect(at('0, 0', '0, 1', '1, 2')).toBe(false);
+    expect(at('0, 0', '0, 1', '0, 2')).toBe(false);
   });
 
   it('直方圖就是 np.histogram(np.sin(x), bins=15)', () => {

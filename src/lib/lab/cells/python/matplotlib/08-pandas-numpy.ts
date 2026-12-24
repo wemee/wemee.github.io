@@ -2,7 +2,7 @@ import { damp, ease } from '@/lib/kit';
 import { TAB } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
-import { comma, frame, marks, sheet, thumbTall, type Frame } from '@/lib/lab/mpl';
+import { comma, frame, isHome, marks, sheet, thumbTall, type Frame } from '@/lib/lab/mpl';
 import { PAPER, type Ctx } from '@/lib/lab/plot';
 import data from './data.json';
 
@@ -110,12 +110,14 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false): Fr
   ctx.globalAlpha = Math.max(0, v.intro * 3 - 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  // 手機的柱子比數字窄：不加逗號、不加粗，剛好塞進去
+  // 手機的柱子比數字窄：不加逗號、不加粗，還是太寬就縮一點
   const slim = 0.5 * col < s * 5;
-  ctx.font = `${slim ? '' : '700 '}${s}px ${PAPER}`;
   for (const b of v.bars) {
     const y = y0 + bh * (1 - b.y);
     const text = slim ? b.value.toFixed(0) : comma(b.value);
+    ctx.font = `${slim ? '' : '700 '}${s}px ${PAPER}`;
+    const over = ctx.measureText(text).width / (0.5 * col - 3);
+    if (slim && over > 1) ctx.font = `${s / over}px ${PAPER}`;
     // 柱子太矮就寫在外面
     const inside = b.y * bh > s * 2.4;
     if (inside) {
@@ -134,7 +136,7 @@ const WORD: Record<Agg, string> = { sum: '總額', mean: '平均', count: '筆�
 
 export default defineCell({
   ask: '3C 賣得最差，還是最好？',
-  invite: '點 `sum` 換成 mean，盯著橘色那一根。',
+  invite: '把 `amount` 後面的黃字換成 mean，盯著橘色那一根。',
   code: `
     big = orders[orders.amount >= [[low]]]
 
@@ -153,11 +155,12 @@ export default defineCell({
     who: pick('3C', NAMES, { label: '哪一類塗成橘色' }),
   },
   height: 330,
-  // 不要示範 mean：那是留給你自己點的
-  demo: [{ set: 'who', to: 'Food', hold: 600 }, { set: 'agg', to: 'count', hold: 1500 }],
+  // 不要示範 mean，那是留給你自己點的；也不要換橘色，提示請你盯著它
+  demo: [{ set: 'agg', to: 'max', hold: 1300 }, { set: 'agg', to: 'count', hold: 1500 }],
   note: '500 筆訂單和 notebook 同一顆種子，是假資料。柱子裡的細縫是我畫的，一條是一筆訂單；柱子上的數字也是我加的。',
 
   run(out) {
+    const home = { ...out.values };
     const read = () => {
       const { agg, low } = out.values;
       const groups = group(agg, low);
@@ -242,7 +245,7 @@ export default defineCell({
       const rank = groups.findIndex((g) => g.name === v.who);
       const mine = groups[rank];
       stage.label = `${WORD[v.agg]}由大到小：${groups.map((g) => `${g.name} ${comma(g.value)}`).join('、')}`;
-      if (changed.length > 1) return out.say(null);
+      if (isHome(v, home)) return out.say(null);
       const place = !mine ? '不見了' : rank === 0 ? '第一名' : rank === groups.length - 1 ? '最後一名' : `第 ${rank + 1} 名`;
       if (changed.includes('low') && v.agg === 'mean') out.say(`${v.low} 元以上，平均的冠軍是 ${groups[0].name}。換個門檻冠軍就換人，這種第一名別太當真。`);
       else if (changed.includes('low')) out.say(`只剩 ${v.low} 元以上的 ${groups.reduce((n, g) => n + g.n, 0)} 筆，${v.who} 是${place}。篩掉誰也是一種選擇。`);
@@ -253,8 +256,7 @@ export default defineCell({
         const fewest = !!mine && groups.every((g) => g.n >= mine.n);
         out.say(`資料沒動，${v.who} 變${place}。${fewest ? '它單數最少，但' : ''}每筆平均 ${comma(mine?.value ?? 0)}。`);
       } else if (v.agg === 'max') out.say(`只比最大的一筆，第一名是 ${groups[0].name}。一張大單就能決定名次。`);
-      else if (changed.includes('agg') || changed.includes('who')) out.say(`看總額，${v.who} 是${place}。`);
-      else out.say(null);
+      else out.say(`看總額，${v.who} 是${place}。`);
     };
   },
 });

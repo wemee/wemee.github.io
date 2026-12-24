@@ -42,4 +42,4 @@ tags: [matplotlib, scatter, bar, histogram, boxplot]
 
 能不用就不用。人眼比長度很準，比角度很差，同樣的資料換成長條圖，差一點點也看得出來。
 
-notebook 把散佈、長條、直方、箱型各畫一次，最後排在同一張紙上。
+notebook 把散佈、長條、直方、箱型各畫一次，四種資料、四張圖。

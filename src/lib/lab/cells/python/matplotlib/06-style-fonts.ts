@@ -1,7 +1,7 @@
 import { clamp, sound } from '@/lib/kit';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, snip, text } from '@/lib/lab/live/params';
-import { frame, NO_GLYPH, polyline, tofu, thumbTall, type Mark } from '@/lib/lab/mpl';
+import { frame, isHome, NO_GLYPH, polyline, tofu, thumbTall, type Mark } from '@/lib/lab/mpl';
 import { PAPER, SANS, ticks, type Ctx } from '@/lib/lab/plot';
 
 /** 從 plt.style.library 抄的，只留這張圖用得到的。沒寫的就是預設值 */
@@ -180,7 +180,7 @@ export default defineCell({
   leaves: '圖會講中文了。可是它還是不會動？',
 
   run(out) {
-    const v0 = out.values;
+    const v0 = { ...out.values };
     const ok = hasFont(v0.font, v0.style);
     const view: View = { title: v0.title, style: v0.style, from: ok, to: ok, turn: 99 };
     const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [250, 300] : [270, 340]), label: '每月銷售額' }, (ctx, w, h) => draw(ctx, w, h, view, out.thumb));
@@ -206,14 +206,15 @@ export default defineCell({
       const bad = [...v.title].filter((c) => missing(c, now)).length;
       stage.label = `${v.style} 樣式的折線圖，標題「${v.title}」有 ${bad} 個字變成方塊`;
       const cjk = NO_GLYPH.test(v.title);
-      if (v.font && !now) out.say('又變回豆腐。這套樣式自己帶字型清單，蓋掉上面那行。把那行搬進 `with` 裡就好。');
+      if (changed.length === 1 && changed[0] === 'font' && !v.font) out.say('又變回方塊。那行一拿掉，用的就是預設的 DejaVu Sans，裡面沒有中文。');
+      else if (isHome(v, v0)) out.say(null);
+      else if (v.font && !now) out.say('又變回豆腐。這套樣式自己帶字型清單，蓋掉上面那行。把那行搬進 `with` 裡就好。');
       else if (now) {
         if (bad) out.say('中文好了，表情符號還是方塊。這套字型裡一樣沒有它。');
         else if (changed.includes('style') && !changed.includes('font')) out.say(`${v.style} 沒有碰字型，中文還在。換成 \`seaborn-v0_8\` 試試。`);
         else if (changed.includes('title')) out.say(cjk ? '這套字型都有這些字。想看它出錯，貼一個表情符號進去。' : '英文本來就沒事。看軸上的字，中文也都在。');
         else out.say('字回來了。資料沒變、程式沒錯，只是換了一套有這些字的字型。');
-      } else if (changed.length > 1) out.say(null);
-      else if (changed.includes('title')) out.say(cjk ? '方塊不是亂碼。是字型在說：這個字我沒有。' : '英文沒事。預設的 DejaVu Sans 有英文，只是沒有中文。');
+      } else if (changed.includes('title')) out.say(cjk ? '方塊不是亂碼。是字型在說：這個字我沒有。' : '英文沒事。預設的 DejaVu Sans 有英文，只是沒有中文。');
       else if (changed.includes('style')) out.say('整張圖換了衣服，方塊還是方塊。樣式不會幫你找字型。');
       else out.say(null);
     };

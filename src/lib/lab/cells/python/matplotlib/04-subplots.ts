@@ -2,7 +2,7 @@ import { clamp, damp, sound } from '@/lib/kit';
 import { TAB } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { flag, text } from '@/lib/lab/live/params';
-import { frame, grip, marks, pad, polyline, sheet, thumbTall, type Mark } from '@/lib/lab/mpl';
+import { frame, grip, isHome, marks, pad, peek, polyline, sheet, thumbTall, untouched, type Mark } from '@/lib/lab/mpl';
 import { linspace, MONO, type Box, type Ctx } from '@/lib/lab/plot';
 
 export const ROWS = 2;
@@ -61,6 +61,9 @@ export function parse(src: string): Span {
   return { r0, r1, c0, c1 };
 }
 
+/** 有沒有哪張圖的正上方也是圖。間距不夠的時候，標題就會壓到它的刻度 */
+export const stacked = (spans: Span[]) => spans.some((low) => spans.some((up) => up.r1 < low.r0 && up.c0 <= low.c1 && up.c1 >= low.c0));
+
 const slice = (a: number, b: number, size: number) => (a === b ? String(a) : `${a || ''}:${b === size - 1 ? '' : b + 1}`);
 /** 佔哪幾格 → 人會怎麼寫 */
 export const write = (s: Span) => `${slice(s.r0, s.r1, ROWS)}, ${slice(s.c0, s.c1, COLS)}`;
@@ -115,7 +118,8 @@ export interface View {
   s: number;
   /** 手正抓著哪一張 */
   held: number | null;
-  tidy: boolean;
+  /** 沒人碰的時候，hist 自己往右伸多少 px 又縮回去 */
+  tug: number;
 }
 
 export const size = (w: number, thumb = false) => (thumb ? 18 : w < 640 ? 11.5 : 13);
@@ -123,7 +127,8 @@ export const size = (w: number, thumb = false) => (thumb ? 18 : w < 640 ? 11.5 :
 export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
   const { s } = v;
   sheet(ctx, [0, 0, w, h]);
-  v.boxes.forEach((box, i) => {
+  const boxes = v.boxes.map((b, i): Box => (i === 2 ? [b[0], b[1], b[2] + v.tug, b[3]] : b));
+  boxes.forEach((box, i) => {
     const roomy = Math.max(2, Math.floor(box[3] / (s * 2.6)));
     const across = Math.max(2, Math.floor(box[2] / (s * 3.4)));
     const x = i === 2 ? pad(HIST.lo, HIST.hi) : pad(0, 10);
@@ -153,7 +158,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
       ctx.strokeRect(...ax.box);
     }
   });
-  if (!thumb) v.boxes.forEach((box) => corner(ctx, box));
+  if (!thumb) boxes.forEach((box) => corner(ctx, box));
 }
 
 /** 右下角的把手：拉它就是改切片的尾巴 */
@@ -181,7 +186,7 @@ export function tag(ctx: Ctx, [x, y, w, h]: Box, label: string) {
 
 const KEYS = ['top', 'bl', 'br'] as const;
 
-export default defineCell({
+const def = defineCell({
   ask: '右下角空了一格，怎麼補滿？',
   invite: '抓住 hist 右下角的黃色把手，把它拉寬一格。',
   code: `
@@ -203,19 +208,20 @@ export default defineCell({
     br: text('1, 1', { label: '直方圖佔哪幾格，先列後欄', max: 9 }),
   },
   height: 330,
-  // 只示範圖會跟著字搬家，洞還在，留給你補
-  demo: [
-    { set: 'bl', to: '1, 2', hold: 1200 },
-    { set: 'top', to: '0, 1:', hold: 1500 },
-  ],
+  // 只指給你看哪個字管 hist，值一個都不動：三張圖搬了家，那個洞就不是原來的洞。hist 會自己往右伸（loop 裡）
+  demo: [{ set: 'br', to: '1, 1', hold: 1300 }],
   note: '抓圖的中間是搬家，抓黃色的角是改大小；gs 裡的字也可以直接打。constrained_layout 真的會量每個字多寬再算，這裡用差不多的邊距代替。紙本來是 8×6 英吋，壓扁了才放得進來。',
   leaves: '版面排好了。可是第一張圖裡的線，前面那段怎麼看都是平的？',
 
   run(out) {
     const read = () => KEYS.map((k) => parse(out.values[k]));
+    // 目錄縮圖沒有人會接手，就真的補滿給他看
+    if (out.thumb) def.demo = [{ set: 'br', to: '1, 1:', hold: 2000 }];
+    const home = { ...out.values };
     let spans = read();
-    const view: View = { boxes: [], s: size(760, out.thumb), held: null, tidy: true };
+    const view: View = { boxes: [], s: size(760, out.thumb), held: null, tug: 0 };
     let moved = -1;
+    let waited = 0;
     const place = (w: number, h: number) => {
       const t = tracks(w, h, view.s, out.values.tidy);
       return spans.map((s) => boxOf(s, t));
@@ -230,7 +236,10 @@ export default defineCell({
       if (view.held !== null) tag(ctx, view.boxes[view.held], `gs[${out.values[KEYS[view.held]]}]`);
     });
     out.loop((dt) => {
-      let gap = 0;
+      const alone = untouched(out);
+      if (alone) view.tug = 26 * peek((waited += dt));
+      else view.tug = view.tug < 0.3 ? 0 : damp(view.tug, 0, 16, dt);
+      let gap = view.tug;
       place(stage.width, stage.height).forEach((to, i) => {
         view.boxes[i] ??= [...to];
         to.forEach((v, k) => {
@@ -238,7 +247,7 @@ export default defineCell({
           gap = Math.max(gap, Math.abs(view.boxes[i][k] - v));
         });
       });
-      if (gap < 0.2) return false;
+      if (gap < 0.2 && !alone) return false;
     });
 
     const near = (list: [number, number][], p: number) => {
@@ -250,8 +259,10 @@ export default defineCell({
     const find = (p: { x: number; y: number }, touch: boolean) => {
       for (let i = 2; i >= 0; i--) {
         const [x, y, w, h] = view.boxes[i];
-        const [dx, dy] = [p.x - (x + w - 4), p.y - (y + h - 4)];
-        if (Math.hypot(dx, dy) < (touch ? 30 : 20)) return { i, corner: true };
+        const over = p.x - (x + w - 4);
+        // hist 正在往右伸的時候，伸出去的和原來的位置都算抓到
+        const dx = i === 2 ? over - clamp(over, 0, view.tug) : over;
+        if (Math.hypot(dx, p.y - (y + h - 4)) < (touch ? 30 : 22)) return { i, corner: true };
       }
       for (let i = 2; i >= 0; i--) {
         const [x, y, w, h] = view.boxes[i];
@@ -312,16 +323,15 @@ export default defineCell({
         })!;
         throw new PyError(e.type, e.message, `ax_${bad} = `, e.say);
       }
-      view.tidy = v.tidy;
       const { empty, clash } = cover(spans);
       const touched = KEYS.findIndex((k) => changed.includes(k));
       if (touched >= 0) moved = touched;
       stage.label = `2 列 3 欄的紙：折線圖佔 gs[${v.top}]，散佈圖佔 gs[${v.bl}]，直方圖佔 gs[${v.br}]，空著 ${empty} 格`;
-      if (changed.length > 1) return out.say(null);
-      if (!v.tidy && changed.includes('tidy')) out.say('標題壓到上一排的刻度了。matplotlib 預設只管比例，不管字放不放得下。');
+      if (changed.length === 1 && changed[0] === 'tidy') {
+        if (v.tidy) out.say('它量過每個標題和刻度有多大，才決定框要退多少。');
+        else out.say(stacked(spans) ? '標題壓到上一排的刻度了。matplotlib 預設只管比例，不管字放不放得下。' : '間距變回固定的比例。現在剛好沒撞到，換一種排法就難說了。');
+      } else if (isHome(v, home)) out.say(null);
       else if (clash) out.say('兩張疊在一起了。GridSpec 只管位置，不會攔你，後畫的蓋住先畫的。');
-      else if (!v.tidy) out.say('間距還是固定的，標題照樣會撞。點回 `True` 讓它自己量。');
-      else if (changed.includes('tidy')) out.say('它量過每個標題和刻度有多大，才決定框要退多少。');
       else if (moved >= 0) {
         const s = spans[moved];
         const says = `\`gs[${v[KEYS[moved]]}]\`：${words(s.r0, s.r1, ROWS, '列')}、${words(s.c0, s.c1, COLS, '欄')}`;
@@ -330,3 +340,4 @@ export default defineCell({
     };
   },
 });
+export default def;

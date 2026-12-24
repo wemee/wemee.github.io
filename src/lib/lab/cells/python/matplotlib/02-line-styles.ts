@@ -2,7 +2,7 @@ import { clamp, ease, sound } from '@/lib/kit';
 import { INK, TAB } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
-import { frame, legend, pad, polyline, sheet, thumbTall, type Mark } from '@/lib/lab/mpl';
+import { frame, isHome, legend, pad, peek, polyline, sheet, thumbTall, untouched, type Mark } from '@/lib/lab/mpl';
 import { linspace, MONO, type Ctx } from '@/lib/lab/plot';
 
 const TWO_PI = 2 * Math.PI;
@@ -154,7 +154,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
   else if (!thumb) ruler(ctx, 0, ph + 8, w, 46, v);
 }
 
-export default defineCell({
+const def = defineCell({
   ask: '印成黑白，還分得出誰是誰？',
   invite: '點一下 `"RGB"`，把這張圖送進黑白印表機。',
   code: `
@@ -176,11 +176,8 @@ export default defineCell({
     mode: pick('RGB', ['RGB', 'L'], { label: '彩色或黑白' }),
   },
   height: 320,
-  demo: [
-    { set: 'two', to: 'tab:orange', hold: 700 },
-    { set: 'lw', to: 5, ms: 700, hold: 500 },
-    { set: 'ls', to: '-.', hold: 900 },
-  ],
+  // 只指給你看要按哪裡，值一個都不動：顏色、線型、粗細都是結論靠的東西。印表機會自己探頭（loop 裡）
+  demo: [{ set: 'mode', to: 'RGB', hold: 1300 }],
   note: '灰階照 Pillow 的公式算：紅 × 0.299 ＋ 綠 × 0.587 ＋ 藍 × 0.114，0 是黑、255 是白。差不到 25 階就當作分不出來，這條線是我抓的，印表機和眼睛都會讓它上下跑。',
   leaves: '線畫好看了。可是手上這份資料，真的該畫成線嗎？',
 
@@ -190,10 +187,21 @@ export default defineCell({
       { color: hex(out.values.two), style: out.values.ls, width: out.values.lw },
     ];
     const view: View = { lines: read(), scan: 0 };
+    // 目錄縮圖沒有人會接手，就真的印給他看
+    if (out.thumb) def.demo = [{ set: 'mode', to: 'L', hold: 2600 }];
+    const home = { ...out.values };
     let raw = 0;
+    let waited = 0;
     const stage = out.canvas({ height: (w) => (out.thumb ? thumbTall(out.el) : w < 640 ? [250, 290] : [270, 340]), label: '兩條線' }, (ctx, w, h) => draw(ctx, w, h, view, out.thumb));
 
     out.loop((dt) => {
+      if (untouched(out)) {
+        // 沒人按的時候，印表機自己探頭進來掃一點點又退回去
+        waited += dt;
+        raw = 0.38 * peek(waited);
+        view.scan = ease.inOutQuad(raw);
+        return;
+      }
       const to = out.values.mode === 'L' ? 1 : 0;
       if (raw === to) return false;
       raw = out.reduced ? to : to > raw ? Math.min(1, raw + dt / 0.9) : Math.max(0, raw - dt / 0.5);
@@ -206,8 +214,10 @@ export default defineCell({
       const [a, b] = view.lines.map((l) => gray(l.color));
       const gap = Math.abs(a - b);
       stage.label = `sin 是 ${v.one}，cos 是 ${v.two}、線型 ${v.ls}${v.mode === 'L' ? `；印成黑白，灰階是 ${a} 和 ${b}` : ''}`;
-      if (v.mode === 'L') {
+      if (isHome(v, home)) out.say(null);
+      else if (v.mode === 'L') {
         if (v.ls !== '-') out.say(gap < CLOSE ? '顏色全沒了，一樣認得出誰是 cos。線型不怕黑白，也不怕色盲。' : '顏色和線型都分得開。兩個線索，丟掉一個也沒關係。');
+        else if (gap < CLOSE && v.lw >= 4) out.say('顏色沒了，還好 cos 特別粗。只是看的人會以為粗的比較重要。');
         else if (gap < CLOSE) out.say(`灰 ${a} 和灰 ${b}，圖例還在，已經沒用了。把 \`ls\` 的 \`-\` 換成 \`--\` 救它。`);
         else out.say(`灰 ${a} 和灰 ${b}，勉強分得開。可是再多一條線，又要重挑一次顏色。`);
       } else if (v.one === v.two && v.ls === '-') out.say('兩條同一個顏色，不用印就已經分不出來了。');
@@ -217,3 +227,4 @@ export default defineCell({
     };
   },
 });
+export default def;

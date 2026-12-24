@@ -1,8 +1,8 @@
-import { damp, ease, sound } from '@/lib/kit';
+import { clamp, damp, ease, sound } from '@/lib/kit';
 import { INK, TAB } from '@/lib/lab/colors';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick, text } from '@/lib/lab/live/params';
-import { NO_GLYPH } from '@/lib/lab/mpl';
+import { isHome, NO_GLYPH, thumbTall } from '@/lib/lab/mpl';
 import { linspace, MONO, PAPER, type Box, type Ctx } from '@/lib/lab/plot';
 
 const XS = linspace(0, 2 * Math.PI, 200);
@@ -23,6 +23,8 @@ export function cellBox(rows: number, cols: number, k: number, sub = SUB): Box {
 export interface View {
   /** 英吋，正在滑向目標 */
   fig: { w: number; h: number };
+  /** 切成幾列，也是用滑的。列越多，紙至少要越高 */
+  rows: number;
   /** 每一格現在的位置（比例） */
   boxes: Box[];
   plotAt: number;
@@ -34,11 +36,26 @@ export interface View {
   fly?: { x: number; y: number; t: number } | null;
 }
 
-/** 紙在工作檯上的位置。scale 是一英吋幾 px，pt 是 10pt 的字印多大：照比例算在手機上只剩 5px，所以有下限 */
-export function paper(w: number, h: number, fig: { w: number; h: number }) {
-  // 手機上 9 英吋就佔滿寬度，再寬就整張縮小，跟 notebook 在手機上一樣
-  const scale = w >= 720 ? Math.min((w - 8) / 12, (h - 34) / 5) : Math.min((w - 8) / Math.max(9, fig.w), (h - 34) / 5);
-  return { scale, x: 0, y: 0, w: fig.w * scale, h: fig.h * scale, pt: Math.max(10, (10 * scale) / 72) };
+/** 開場那張 9 英吋寬的紙，一英吋印幾 px：桌機佔 Out 的九成，旁邊留一點，紙角才有地方往外拉 */
+const roomy = (w: number) => ((w < 640 ? 1 : 0.9) * (w - 8)) / 9;
+
+/** 紙在工作檯上的位置。scale 是一英吋幾 px，pt 是 10pt 的字印多大 */
+export function paper(w: number, h: number, { fig, rows }: Pick<View, 'fig' | 'rows'>) {
+  // 紙拉大到放不下，就整張縮小，跟 notebook 一樣
+  const scale = Math.min(roomy(w), (w - 8) / fig.w, (h - 34) / fig.h);
+  // 紙至少要幾個字高：上下邊界 5.6，每一格 1.6，列距是格子的 1.2 倍（margins 的上限）
+  const lines = 5.6 + 1.6 * (rows + 1.2 * (rows - 1));
+  // 照比例桌機只有 12px、手機剩 5px：放大一點，再給下限。手機切三列放不下，字才再小一點
+  const pt = Math.min(Math.max(clamp(w / 30, 10, 12), scale * 0.17), (h - 34) / lines);
+  // 字有下限，紙就不能無限扁。到了下限還是讓它隨英吋數長一點，不然拖紙的高度會像壞掉
+  const least = pt * lines + (fig.h - 2.5) * scale * 0.4;
+  return { scale, x: 0, y: 0, w: fig.w * scale, h: Math.max(fig.h * scale, Math.min(least, h - 34)), pt };
+}
+
+/** 畫布的高度 [最矮, 最高]：剛好放得下開場那張紙和底下的尺寸，再高只是留白 */
+export function bench(w: number): [number, number] {
+  const most = Math.min(330, Math.round(roomy(w) * 3.5 + 42));
+  return [Math.min(280, most), most];
 }
 
 /** 字放大了，邊界和列距也要跟著讓，標題才不會壓到上一排的框 */
@@ -87,7 +104,7 @@ const TICKS = {
  * 空的格子一起換，免得有的三個數字、有的兩個。
  */
 export function arrange(w: number, h: number, v: View, measure: Measure) {
-  const p = paper(w, h, v.fig);
+  const p = paper(w, h, v);
   const { pt } = p;
   const frames = v.boxes.map(([bx, by, bw, bh]) => [p.x + bx * p.w, p.y + by * p.h, bw * p.w, bh * p.h].map(Math.round) as unknown as Box);
   const put = (text: string, size: number, y: number, at: number, align: number): Word => {
@@ -135,7 +152,7 @@ export function arrange(w: number, h: number, v: View, measure: Measure) {
   return { ...p, frames, suptitle, title, ticks };
 }
 
-export function draw(ctx: Ctx, w: number, h: number, v: View) {
+export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
   const measure: Measure = (text, size) => {
     ctx.font = `${size}px ${PAPER}`;
     return ctx.measureText(text).width;
@@ -217,6 +234,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     write(word);
   } else if (p.title) write(p.title);
 
+  if (thumb) return p;
   // 紙角的把手：figsize 也可以直接拉
   const hx = p.x + p.w;
   const hy = p.y + p.h;
@@ -260,18 +278,20 @@ export default defineCell({
     title: text('sin(x)', { label: '標題文字', max: 14 }),
   },
   height: 340,
+  // 只切格子，線和標題都留在 axes[0]：提示請你點的就是它
   demo: [
-    { set: 'cols', to: 3, ms: 700, hold: 350 },
-    { set: 'rows', to: 2, ms: 500, hold: 500 },
-    { set: 'i', to: 4, ms: 1300, hold: 1200 },
+    { set: 'cols', to: 3, ms: 700, hold: 700 },
+    { set: 'rows', to: 2, ms: 500, hold: 1500 },
   ],
-  note: '圖是瀏覽器照 matplotlib 的預設邊界重畫的，字放大了一點，列距也跟著多讓一點。真的 matplotlib 切成兩列以上，標題會壓到上一排的刻度；這裡會撞到的刻度就不印。怎麼讓它自己讓開，是第 04 課的事。',
+  note: '圖是瀏覽器照 matplotlib 的預設邊界重畫的，字放大了一點，列距也跟著多讓一點。手機上切三列時，紙也會撐高一點才放得下。真的 matplotlib 切成兩列以上，標題會壓到上一排的刻度；這裡會撞到的刻度就不印。怎麼讓它自己讓開，是第 04 課的事。',
   leaves: '格子會切了。可是格子裡那條線，怎麼讓它好看一點？',
 
   run(out) {
-    const n = out.values.rows * out.values.cols;
+    const home = { ...out.values };
+    const n = home.rows * home.cols;
     const view: View = {
       fig: { w: 9, h: 3.5 },
+      rows: out.values.rows,
       boxes: Array.from({ length: n }, (_, k) => cellBox(out.values.rows, out.values.cols, k)),
       plotAt: 0,
       titleAt: 0,
@@ -282,22 +302,18 @@ export default defineCell({
     let landed: { x: number; y: number } | null = null;
     const stage = out.canvas(
       {
-        // 窄的地方剛好放得下 9×5 的紙，再高只是留白
-        height: (w) => {
-          const most = Math.min(360, Math.round((w / 9) * 5 + 34));
-          return [Math.min(300, most), most];
-        },
+        height: (w) => (out.thumb ? thumbTall(out.el) : bench(w)),
         label: '一張紙和上面的格子',
       },
       (ctx, w, h) => {
         // 目錄裡的縮圖：紙放大置中，不然右邊空一塊
         if (out.thumb) {
-          const at = paper(w, h, view.fig);
+          const at = paper(w, h, view);
           const k = Math.min(w / at.w, h / at.h) * 0.94;
           ctx.translate((w - at.w * k) / 2 - at.x * k, (h - at.h * k) / 2 - at.y * k);
           ctx.scale(k, k);
         }
-        const { title } = draw(ctx, w, h, view);
+        const { title } = draw(ctx, w, h, view, out.thumb);
         if (title && !view.fly) landed = { x: title.x + title.w / 2, y: title.y };
       },
     );
@@ -312,7 +328,8 @@ export default defineCell({
       };
       view.fig.w = go(view.fig.w, w);
       view.fig.h = go(view.fig.h, h);
-      const sub = margins(paper(stage.width, stage.height, { w, h }), rows);
+      view.rows = go(view.rows, rows);
+      const sub = margins(paper(stage.width, stage.height, { fig: { w, h }, rows }), rows);
       view.boxes.forEach((box, i) => {
         const to = cellBox(rows, cols, i, sub);
         for (let c = 0; c < 4; c++) box[c] = go(box[c], to[c]);
@@ -325,26 +342,32 @@ export default defineCell({
     });
 
     const cellAt = (p: { x: number; y: number }) => {
-      const at = paper(stage.width, stage.height, view.fig);
+      const at = paper(stage.width, stage.height, view);
       const u = (p.x - at.x) / at.w;
       const v = (p.y - at.y) / at.h;
       const k = view.boxes.findIndex(([x, y, w, h]) => u >= x && u <= x + w && v >= y && v <= y + h);
       return k < 0 ? null : k;
     };
     const onCorner = (p: { x: number; y: number }) => {
-      const at = paper(stage.width, stage.height, view.fig);
+      const at = paper(stage.width, stage.height, view);
       return Math.hypot(p.x - at.x - at.w, p.y - at.y - at.h) < 30;
     };
-    let from = { w: 0, h: 0 };
+    /** 抓著紙角：從幾英吋開始，往外拉一英吋要幾 px */
+    let from = { w: 0, h: 0, x: 1, y: 1, scale: 1 };
     stage.drag({
       start: (p) => {
-        from = { w: out.values.w, h: out.values.h };
+        const { scale } = paper(stage.width, stage.height, view);
+        const { w, h } = out.values;
+        const { clientX, clientY } = p.event;
+        // 紙角離螢幕邊緣不遠：剩下的路壓縮一下，不然永遠拉不到最大
+        const pace = (left: number, room: number) => clamp((room - 10) / Math.max(left, 0.5), 8, scale);
+        from = { w, h, scale, x: pace(12 - w, document.documentElement.clientWidth - clientX), y: pace(5 - h, innerHeight - clientY) };
         return onCorner(p);
       },
       move: (p) => {
-        const { scale } = paper(stage.width, stage.height, view.fig);
-        out.set('w', from.w + (p.x - p.startX) / scale);
-        out.set('h', from.h + (p.y - p.startY) / scale);
+        const [dx, dy] = [p.x - p.startX, p.y - p.startY];
+        out.set('w', from.w + dx / (dx > 0 ? from.x : from.scale));
+        out.set('h', from.h + dy / (dy > 0 ? from.y : from.scale));
       },
     });
     stage.hover((p) => {
@@ -377,7 +400,8 @@ export default defineCell({
       view.title = v.title;
       stage.label = `一張 ${v.w}×${v.h} 英吋的紙，切成 ${v.rows} 列 ${v.cols} 欄，線畫在第 ${v.i} 格，標題在第 ${view.titleAt} 格`;
 
-      if (NO_GLYPH.test(v.title)) out.say('中文變豆腐了？不是你的錯，matplotlib 預設字型沒有中文。第 06 課會修好它。');
+      if (isHome(v, home)) out.say(null);
+      else if (NO_GLYPH.test(v.title)) out.say('中文變豆腐了？不是你的錯，matplotlib 預設字型沒有中文。第 06 課會修好它。');
       else if (v.who === 'plt') {
         out.say(
           view.titleAt === v.i

@@ -2,7 +2,7 @@ import { damp } from '@/lib/kit';
 import { TAB } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
-import { frame, grip, marks, sheet, thumbTall, type Frame } from '@/lib/lab/mpl';
+import { frame, grip, isHome, marks, sheet, thumbTall, type Frame } from '@/lib/lab/mpl';
 import { MONO, PAPER, type Ctx } from '@/lib/lab/plot';
 import data from './data.json';
 
@@ -115,8 +115,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false): Fr
   });
   ax.edge();
 
-  const mid = box.py(1);
-  const tall = strip[3] * 0.5;
+  // 箱子往下放一點，上面那條空白寫中位數：箱子會變窄，寫在裡面遲早壓到邊線
+  const mid = strip[1] + strip[3] * 0.63;
+  const tall = strip[3] * 0.42;
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -153,14 +154,11 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false): Fr
   ctx.lineTo(mx, ax.box[1]);
   ctx.stroke();
   ctx.setLineDash([]);
-  // 中位數寫在箱子裡，放不下就只寫數字
   ctx.font = `${s}px ${PAPER}`;
   ctx.fillStyle = '#000';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  const full = `median ${v.box.med.toFixed(1)}`;
-  const room = box.px(v.box.q3) - mx - s;
-  ctx.fillText(ctx.measureText(full).width < room ? full : v.box.med.toFixed(1), mx + s * 0.55, mid + 1);
+  ctx.fillText(`median ${v.box.med.toFixed(1)}`, mx + s * 0.55, (strip[1] + mid - tall / 2) / 2 + 1);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
@@ -203,15 +201,16 @@ export default defineCell({
     bins: num(4, { values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60, 80, 100], label: '切成幾格' }),
   },
   height: 330,
-  // 兩座山留給你自己拖出來，這裡只示範人會跟著走
+  // 只在切太粗的這一頭示範，人會自己換格子。兩座山留給你拖出來，mu 是結論靠的值，不碰
   demo: [
-    { set: 'bins', to: 2, ms: 500, hold: 700 },
-    { set: 'mu', to: 66, ms: 1200, hold: 1000 },
+    { set: 'bins', to: 2, ms: 600, hold: 900 },
+    { set: 'bins', to: 3, ms: 400, hold: 900 },
   ],
   note: '500 個分數是 numpy 用種子 42 真的抽的。每個人是一小塊藍色，換 bins 時你看到的是人在換格子。上面那條虛線是我加的，matplotlib 不會幫你畫；x 軸也先固定住，拖的時候比較好看。',
   leaves: '一份資料要兩張圖才講得清楚。那好幾張圖要怎麼排在同一張紙上？',
 
   run(out) {
+    const home = { ...out.values };
     let scores = scoresAt(out.values.mu);
     let h = histogram(scores, out.values.bins);
     let want: View['people'] = [];
@@ -266,7 +265,7 @@ export default defineCell({
       out.light(on ? 'mu' : null);
     });
 
-    return (v, changed) => {
+    return (v) => {
       scores = scoresAt(v.mu);
       h = histogram(scores, v.bins);
       want = arrange();
@@ -280,8 +279,8 @@ export default defineCell({
       const near = Math.round(avg);
       const there = howMany(scores, near);
       stage.label = `500 個分數切成 ${v.bins} 格，平均 ${avg.toFixed(1)}、中位數 ${view.box.med.toFixed(1)}，考 ${near} 分的有 ${there} 人`;
-      if (changed.length > 2) return out.say(null);
-      if (v.mu <= 62) out.say(`兩座山黏在一起，考 ${near} 分的有 ${there} 個。這時候平均才代表大家。`);
+      if (isHome(v, home)) out.say(null);
+      else if (v.mu <= 62) out.say(`兩座山黏在一起，考 ${near} 分的有 ${there} 個。這時候平均才代表大家。`);
       else if (v.bins >= 60) out.say('切太細，每格只剩幾個人，山變成雜草。箱型圖還是一臉沒事。');
       else if (v.bins >= 5 && v.mu >= 72) out.say(`兩座山。考 ${near} 分的只有 ${there} 個，箱子的中線卻畫在山谷正中央。`);
       else if (v.bins < 5) out.say('切太粗，什麼都像一坨。再往右拖一點。');

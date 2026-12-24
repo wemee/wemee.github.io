@@ -116,6 +116,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, strip: (ctx: Ctx) 
   ctx.strokeRect(x + c * cw + fat / 2, r * ch + fat / 2, cw - seam - fat, ch - seam - fat);
 }
 
+const STOPPED = '時間停了。動的只有這個數字，每一張都是拿它重新給一次資料。';
+
 export default defineCell({
   ask: '動畫裡，到底是什麼在動？',
   invite: '`set_data` 那行有個數字一直在跑。抓住它，往回拖。',
@@ -135,11 +137,12 @@ export default defineCell({
     a: num(3, { min: 1, max: 9, label: '左右擺得多快' }),
     i: num(1, { min: 1, max: LAST, label: '現在畫到第幾點', show: String }),
     keep: snip(true, { label: '把動畫存進變數' }),
-    step: num(4, { values: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50], label: '每張往前跳幾點' }),
+    step: num(4, { values: [1, 2, 4, 8, 15, 30, 50], label: '每張往前跳幾點' }),
     ms: num(40, { values: [20, 30, 40, 60, 80, 100, 150, 200, 300, 400, 600], label: '每張停多久，毫秒' }),
   },
   height: 330,
-  demo: [{ set: 'step', to: 20, ms: 1300, hold: 700 }, { set: 'ms', to: 200, ms: 900, hold: 2200 }],
+  // step 和 interval 在行尾，假游標往右拖會把頁面撐寬；a 在哪種寬度都靠左邊
+  demo: [{ set: 'a', to: 5, ms: 900, hold: 1100 }, { set: 'a', to: 2, ms: 1100, hold: 1100 }],
   note: '程式碼裡的 i 換成了它當下的值，真的程式就寫 i。右邊是這支動畫的每一張，一張不少；notebook 裡是 range(1, len(t))，一次走一點，共 299 張。',
   leaves: '圖會動了。可是手上如果是五百筆訂單，要從哪裡畫起？',
 
@@ -208,7 +211,9 @@ export default defineCell({
     start();
     out.loop((dt) => {
       if (view.gone || out.reduced) return false;
-      if (held() || paused) return;
+      // 抓住的那一下就說：剛好抓在第一張的話，往回拖是拖不動的
+      if (held()) return out.say(STOPPED);
+      if (paused) return;
       print();
       if (rest > 0) return void (rest -= dt);
       clock += dt * 1000;
@@ -260,7 +265,7 @@ export default defineCell({
       if (one === 'a' || one === 'step') show(Math.min(view.i, 1 + (count - 1) * v.step));
       stage.label = view.gone ? '一張空的圖，動畫沒有開始' : `紅線正在畫出一條曲線，共 ${count} 張，每張 ${v.ms} 毫秒`;
       if (view.gone) out.say('不動了。沒有變數抓著這支動畫，Python 就把它當垃圾收走。點回來它才活著。');
-      else if (one === 'i') out.say('時間停了。動的只有這個數字，每一張都是拿它重新給一次資料。');
+      else if (one === 'i') out.say(STOPPED);
       else if (one === 'step') out.say(v.step === 1 ? '299 張，一次走一點。順，但是檔案也最大。' : `一次跳 ${v.step} 點，整支動畫剩 ${count} 張。${count <= 20 ? '再把 `interval` 拉長看看。' : ''}`);
       else if (one === 'ms') out.say(v.ms >= 150 ? `一秒 ${Number((1000 / v.ms).toFixed(1))} 張，看得出是一張一張翻的。` : `一秒 ${Math.round(1000 / v.ms)} 張，眼睛自己把它連起來了。`);
       else if (one === 'keep') out.say('又活了。記得把動畫存進變數，名字叫什麼都可以。');

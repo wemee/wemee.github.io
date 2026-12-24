@@ -2,7 +2,7 @@ import { damp } from '@/lib/kit';
 import { TAB } from '@/lib/lab/colors';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
-import { comma, frame, pad, polyline, sheet, thumbTall, type Mark } from '@/lib/lab/mpl';
+import { comma, frame, isHome, pad, polyline, sheet, thumbTall, type Mark } from '@/lib/lab/mpl';
 import { PAPER, ticks, type Ctx } from '@/lib/lab/plot';
 
 /** x = np.arange(1, stop)，y = base ** x */
@@ -123,7 +123,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View, thumb = false) {
 
 export default defineCell({
   ask: '它是從第幾天開始失控的？',
-  invite: '虛線說是第 7 天。把 `11` 往右拖，多看幾天。',
+  // 不寫死第幾天：示範和拖過之後，虛線都不在第 7 天
+  invite: '虛線標出失控的那天。把 `arange` 的黃字往右拖，多看幾天。',
   code: `
     x = np.arange(1, [[stop]])
     y = [[base]] ** x  # 指數成長
@@ -146,6 +147,7 @@ export default defineCell({
   leaves: '軸都對了。但只要標題打中文，圖上就會冒出一排方塊？',
 
   run(out) {
+    const home = { ...out.values };
     const goal = () => ({ stop: out.values.stop, base: out.values.base, log: out.values.scale === 'log' ? 1 : 0, day: takeOff(series(out.values.stop, out.values.base)) });
     const view: View = { ...goal(), hot: null };
     let ax: ReturnType<typeof draw>;
@@ -174,11 +176,12 @@ export default defineCell({
       if (v.scale === 'log') {
         if (changed.includes('base') && changed.length === 1) out.say(`每天乘 ${v.base}，還是直線，只是斜率不一樣。`);
         else out.say(`一條直線，沒有哪一天特別。每天都是乘 ${v.base}，從第 1 天就是了。`);
-      } else if (changed.includes('stop') && changed.length === 1 && v.stop !== 11) {
-        out.say(v.stop > 11 && day > 7 ? `現在變成第 ${day} 天，剛才的第 7 天平了。把 \`linear\` 點成 \`log\` 看看。` : `看到第 ${last} 天，就說是第 ${day} 天。它跟著你停的地方走。`);
-      } else if (changed.includes('base') && changed.length === 1) {
-        out.say(v.base < 1.5 ? `每天只多 ${Math.round((v.base - 1) * 100)}%，看起來還好？把天數往右拖就知道。` : `換成乘 ${v.base}，虛線在第 ${day} 天。還是貼著最後幾天。`);
-      } else out.say(null);
+      } else if (isHome(v, home)) out.say(null);
+      else if (changed.includes('scale')) out.say(`換回等距的尺，它又說是第 ${day} 天。資料沒變，是尺讓它看起來有起飛。`);
+      else if (changed.includes('base') || v.stop === home.stop) {
+        out.say(v.base < 1.5 && v.stop <= home.stop ? `每天只多 ${Math.round((v.base - 1) * 100)}%，看起來還好？把天數往右拖就知道。` : `換成乘 ${v.base}，虛線在第 ${day} 天。乘多少都有一天看起來像起飛。`);
+      } else if (v.stop > home.stop && v.base === home.base) out.say(`現在變成第 ${day} 天，剛才的第 7 天平了。把 \`linear\` 點成 \`log\` 看看。`);
+      else out.say(`看到第 ${last} 天，就說是第 ${day} 天。它跟著你停的地方走。`);
     };
   },
 });

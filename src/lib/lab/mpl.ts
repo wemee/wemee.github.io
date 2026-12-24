@@ -7,6 +7,20 @@
  */
 import { formatTicks, PAPER, ticks, type Box, type Ctx } from './plot';
 
+/** 值全部是開場的樣子：按了復原、自己拖回去都算。這時要看到的是開場那句提示，不是結論 */
+export const isHome = <V extends object>(values: V, home: V, except?: keyof V) => (Object.keys(home) as (keyof V)[]).every((k) => k === except || values[k] === home[k]);
+
+/** 這一格還沒有人碰過（目錄縮圖不算）。自己動給人看的東西看這個，一碰就停 */
+export const untouched = (out: { el: HTMLElement; reduced: boolean }) => {
+  const cell = out.el.closest<HTMLElement>('.cell');
+  return !!cell && !out.reduced && !('touched' in cell.dataset);
+};
+/** 每 4.4 秒探頭一次，0 → 1 → 0。第一次接在示範的游標按下去的時候 */
+export const peek = (t: number) => {
+  const x = ((t - 1.5) % 4.4) / 1.5;
+  return t > 1.5 && x < 1 ? Math.sin(Math.PI * x) ** 2 : 0;
+};
+
 type Range = readonly [number, number];
 /** [資料上的位置, 印出來的字, 淡入淡出] */
 export type Mark = readonly [at: number, text: string, alpha?: number];
