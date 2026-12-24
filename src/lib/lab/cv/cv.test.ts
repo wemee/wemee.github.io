@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import want from './fixtures.json';
+import { crop, flip, hueOf, jitter, type Tile } from './augment';
+import { parseFeatures, train } from './fewshot';
+import { merge, parseMasks, SEG_NAMES } from './masks';
+import { iou, nms } from './nms';
+import { REJECTED } from './rejected';
+import { normalize, shrink, SmallNet } from './smallnet';
+import { DOG, parseBoxes, type Size } from '../cells/cv/deep-vision/05-object-detection';
+import { CLASSES, parseTable, stateOf } from '../cells/cv/deep-vision/07-grad-cam';
+
+// fixtures.json 是 PyTorch、torchvision、ultralytics 自己算的答案（notebooks/cv/browser/fixtures.py）
+const asset = (name: string): ArrayBuffer => {
+  const b = readFileSync(`public/lab/cv/deep-vision/${name}`);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+};
+/** 兩邊都用這條算式造出同一張假圖 */
+const noise = (n: number) => Array.from({ length: n }, (_, i) => (i * 37 + i * i * 11) % 256);
+
+describe('資料增強：和 torchvision 對', () => {
+  const tile: Tile = { n: 8, rgb: Uint8ClampedArray.from(noise(192)) };
+  // 我們存成 0～255 的整數，torchvision 是浮點數，每一步最多差 1
+  const near = (got: Tile, name: keyof typeof want.augment, slack: number) => {
+    const worst = Math.max(...want.augment[name].map((v, i) => Math.abs(v - got.rgb[i])));
+    expect(worst, name).toBeLessThanOrEqual(slack);
+  };
+  it('裁切補黑邊、水平翻轉', () => {
+    near(crop(tile, 1, -2), 'crop', 0.01);
+    near(flip(tile), 'flip', 0.01);
+  });
+  it('亮度、對比、飽和度、色相', () => {
+    near(jitter(tile, { b: 1.3 }), 'bright', 0.51);
+    near(jitter(tile, { c: 0.6 }), 'contrast', 0.51);
+    near(jitter(tile, { s: 1.4 }), 'sat', 0.51);
+    near(jitter(tile, { hue: 0.3 }), 'hue', 0.51);
+    near(jitter(tile, { b: 1.2, c: 0.8, s: 1.3, hue: -0.2 }), 'all', 0.6);
+  });
+  it('紅燈轉三分之一圈變綠燈', () => {
+    const red: Tile = { n: 1, rgb: Uint8ClampedArray.from([230, 40, 30]) };
+    const [r, g, b] = jitter(red, { hue: 1 / 3 }).rgb;
+    expect(g).toBeGreaterThan(r + 100);
+    expect(hueOf(r, g, b)).toBeCloseTo(hueOf(230, 40, 30) + 1 / 3, 1);
+  });
+});
+
+describe('物件偵測：和 ultralytics 對', () => {
+  const all = parseBoxes(asset('boxes.bin'));
+  const count = (size: Size, conf: number, limit: number) => {
+    const out = new Array(16).fill(0);
+    nms(all[size], conf, limit).forEach((o, i) => o === i && out[all[size][i].cls]++);
+    return out;
+  };
+  it('每一種 conf、iou，每一類留下的框數都一樣', () => {
+    let checked = 0;
+    for (const size of ['n', 's', 'm'] as const) {
+      for (const [key, counts] of Object.entries(want.yolo[size])) {
+        const [conf, limit] = key.split(',').map(Number);
+        const got = count(size, conf, limit).slice(0, counts.length);
+        const off = got.reduce((n, v, i) => n + Math.abs(v - counts[i]), 0);
+        // 它先去重、再把超出照片的框裁齊，我們拿到的是裁齊以後的，貼邊的框會重疊得多一點；iou 到 0.95 才看得出差別
+        expect(off, `${size} ${key}：${got} 對 ${counts}`).toBeLessThanOrEqual(limit > 0.9 ? 3 : 0);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+  it('課文的說法：n 在預設值看不到狗，壓到 0.05 才有；s、m 本來就看得到', () => {
+    expect(count('n', 0.25, 0.7)[DOG]).toBe(0);
+    expect(count('n', 0.06, 0.7)[DOG]).toBe(0);
+    expect(count('n', 0.05, 0.7)[DOG]).toBe(1);
+    expect(count('s', 0.25, 0.7)[DOG]).toBe(1);
+    expect(count('m', 0.25, 0.7)[DOG]).toBe(1);
+    const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+    expect(sum(count('n', 0.25, 0.7))).toBe(15);
+    expect(sum(count('n', 0.05, 0.7))).toBe(43);
+  });
+  it('IoU 的手算例子', () => {
+    const box = (x1: number, y1: number, x2: number, y2: number) => ({ x1, y1, x2, y2, conf: 1, cls: 0 });
+    expect(iou(box(0, 0, 10, 10), box(5, 0, 15, 10))).toBeCloseTo(1 / 3);
+    expect(iou(box(0, 0, 10, 10), box(10, 0, 20, 10))).toBe(0);
+  });
+});
+
+describe('分割遮罩', () => {
+  const all = parseMasks(asset('masks.bin'), 1024, 768);
+  it('解回來的像素數和 YOLO 給的一樣', () => {
+    const got = (['x', 'n'] as const).flatMap((m) => all[m].map((q) => [m, SEG_NAMES[q.cls], q.area]));
+    const zh: Record<string, string> = { person: '人', bicycle: '腳踏車', motorcycle: '機車', car: '汽車', truck: '卡車', dog: '狗' };
+    expect(got).toEqual(want.masks.map(([m, name, area]) => [m, zh[name as string], area]));
+  });
+  it('大模型有狗；小模型沒有，還把狗算進機車', () => {
+    const dog = all.x.find((m) => m.cls === 6)!;
+    expect(all.n.some((m) => m.cls === 6)).toBe(false);
+    const scooter = all.n.filter((m) => m.cls === 2).sort((a, b) => b.area - a.area)[0];
+    const both = dog.bits.reduce((n, v, i) => n + (v & scooter.bits[i]), 0);
+    expect(both / dog.area).toBeGreaterThan(0.85);
+  });
+  it('語意分割：同類的聯集，不會比加總大', () => {
+    const people = all.x.filter((m) => m.cls === 0);
+    const one = merge(all.x, 0, 1024, 768);
+    expect(people.length).toBe(9);
+    expect(one.area).toBeLessThanOrEqual(people.reduce((n, m) => n + m.area, 0));
+    expect(one.area).toBeGreaterThan(Math.max(...people.map((m) => m.area)));
+  });
+});
+
+describe('瘦身 CNN：和 PyTorch 對', () => {
+  const net = new SmallNet(asset('smallnet.bin'));
+  it('同一張假圖，十個 logits 一樣', () => {
+    const got = net.forward(Float32Array.from(noise(3072), (v) => (v / 255 - 0.4914) / 0.247));
+    want.logits.forEach((v, i) => expect(got[i]).toBeCloseTo(v, 2));
+  });
+  it('縮成 32×32 是每格取平均', () => {
+    const data = new Uint8ClampedArray(64 * 64 * 4);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) data[(y * 64 + x) * 4] = x % 2 ? 200 : 100;
+    const out = shrink({ w: 64, h: 64, data }, 0, 0, 64);
+    expect(out[0]).toBe(150);
+    expect(out[1024]).toBe(0);
+    expect(normalize(out)[0]).toBeCloseTo((150 / 255 - 0.4914) / 0.247);
+  });
+  it('門檻越高退掉越多', () => {
+    expect(REJECTED).toHaveLength(100);
+    REJECTED.forEach((v, i) => i && expect(v).toBeGreaterThanOrEqual(REJECTED[i - 1]));
+    expect(REJECTED[90]).toBeCloseTo(0.447, 2);
+  });
+});
+
+describe('遷移學習：瀏覽器裡訓練的新頭，和 PyTorch 逐步對', () => {
+  for (const [name, file] of [['yes', 'resnet-yes.bin'], ['no', 'resnet-no.bin']] as const) {
+    const f = parseFeatures(asset(file));
+    it(`${name === 'yes' ? '看過 ImageNet' : '亂數'}的 backbone`, () => {
+      for (const k of [1, 5]) {
+        const steps = train(f, k, 30);
+        for (const ep of ['0', '10', '30'] as const) {
+          const [right, dog] = want.few[`${name}-${k}` as keyof typeof want.few][ep];
+          const got = steps[Number(ep)].slice(0, 100).reduce((n, g, i) => n + Number(g === Math.floor(i / 10)), 0);
+          expect(Math.abs(got - right), `k=${k} ep=${ep}：${got} 對 ${right}`).toBeLessThanOrEqual(1);
+          expect(steps[Number(ep)][100]).toBe(dog);
+        }
+      }
+    });
+  }
+});
+
+describe('Grad-CAM 的便利貼表', () => {
+  const t = parseTable(asset('sticky.bin'));
+  const names = (s: number) => CLASSES[t.prob(s).indexOf(Math.max(...t.prob(s)))].en;
+  it('沒貼：第一名是瑪利諾犬 25.5%，熱區最熱的一格在狗身上', () => {
+    expect(names(0)).toBe('malinois');
+    expect(t.prob(0)[0]).toBeCloseTo(0.255, 2);
+    const cam = t.cam(0, 0);
+    const hot = cam.indexOf(1);
+    // 狗在 224×224 裡大約是 x 76～162、y 92～140
+    const [x, y] = [(hot % 7) * 32 + 16, Math.floor(hot / 7) * 32 + 16];
+    expect(x).toBeGreaterThan(70);
+    expect(x).toBeLessThan(170);
+    expect(y).toBeGreaterThan(80);
+    expect(y).toBeLessThan(150);
+  });
+  it('蓋住狗：改口說速克達', () => {
+    expect(names(stateOf(72, 96))).toBe('motor scooter');
+    expect(t.prob(stateOf(72, 96))[0]).toBeLessThan(0.01);
+  });
+  it('一開始貼的角落不影響答案', () => {
+    expect(names(stateOf(8, 160))).toBe('malinois');
+  });
+});
