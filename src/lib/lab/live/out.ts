@@ -25,8 +25,8 @@ export interface Stage {
   label: string;
   /** 只有值沒變、你自己想重畫時才需要 */
   draw(): void;
-  /** 在圖上直接拖。start 回傳 false 就是沒抓到，手機照常捲頁 */
-  drag(options: Omit<DragOptions, 'point'>): void;
+  /** 在圖上直接拖。start 回傳 false 就是沒抓到，手機照常捲頁。sideways：只有橫的拖算數，手指直著滑還是捲頁 */
+  drag(options: Omit<DragOptions, 'point'> & { sideways?: boolean }): void;
   /** 滑鼠移過去；離開時收到 null。觸控的點一下也會收到，放開 1 秒後收到 null */
   hover(fn: (p: Point | null) => void): void;
   tap(fn: (p: Point) => void): void;
@@ -172,6 +172,11 @@ export function createOut(host: OutHost): { out: Out<any>; wake(): void } {
         },
         drag(options) {
           view.canvas.dataset.drag = ''; // 圖上有把手，mount.ts 接手示範時要看
+          if (options.sideways) {
+            // 直的交給瀏覽器。onDrag 抓到東西就會擋下整個手勢，所以搶在它前面攔住
+            view.canvas.style.touchAction = 'pan-y pinch-zoom';
+            view.canvas.addEventListener('touchstart', (e) => e.stopImmediatePropagation(), { signal, capture: true, passive: true });
+          }
           const off = onDrag(view.canvas, {
             point: view.point,
             start(p) {

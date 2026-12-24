@@ -152,6 +152,7 @@ export default defineCell({
       return p.x <= size && p.y <= size + 12;
     };
     stage.drag({
+      sideways: true, // 手機上雪花佔滿整個寬，直著滑要能捲頁
       start(p) {
         if (!digits.length || !onSnow(p)) return false;
         from = out.values.s;
@@ -161,6 +162,7 @@ export default defineCell({
         const { size } = layout(stage.width, stage.height);
         out.set('s', from + (p.x - p.startX) / travel(size));
       },
+      end: (_, cancelled) => void (cancelled && out.set('s', from)),
     });
     stage.hover((p) => {
       const on = !!p && onSnow(p);

@@ -227,6 +227,31 @@ describe('mount', () => {
     expect(say.textContent).toBe('n 是 8');
   });
 
+  it('sideways：直著滑交給瀏覽器捲頁，沒加的照樣整個擋下來', () => {
+    const touch = (sideways: boolean) => {
+      const def = defineCell({
+        ask: '?',
+        invite: '?',
+        code: 'x = 1',
+        params: {},
+        run: (out) => {
+          out.canvas({ height: 100, label: '圖' }, () => {}).drag({ start: () => true, move: () => {}, sideways });
+          return () => {};
+        },
+      });
+      const root = cellRoot(renderCode(def.code, {}));
+      const cell = mountCell(root, def);
+      const canvas = root.querySelector('canvas')!;
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', pointerId: 1 }));
+      const e = new Event('touchstart', { bubbles: true, cancelable: true });
+      canvas.dispatchEvent(e);
+      cell.destroy();
+      return [canvas.style.touchAction, e.defaultPrevented];
+    };
+    expect(touch(true)).toEqual(['pan-y pinch-zoom', false]);
+    expect(touch(false)[1]).toBe(true);
+  });
+
   it('手指點完圖，過 1 秒 hover 收到 null；滑鼠離開、改成捲頁就馬上收到', () => {
     const seen: (string | null)[] = [];
     const def = defineCell({
