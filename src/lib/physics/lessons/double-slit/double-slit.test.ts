@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
 import { best, Crayon, skill, WAX } from './crayon';
 import { colorOf, DISTANCE, Film, fringe, HALF, intensity, single, spread, START, stripes, type Setup } from './optics';
-import { aside, kindOf, next, verdict, type Kind } from './words';
+import { aside, hint, kindOf, next, verdict, type Kind } from './words';
 
 const both = START;
 const watched: Setup = { ...START, watched: true };
@@ -125,14 +125,39 @@ describe('講的話', () => {
     const kinds = new Map<Kind, Setup>([['both', both], ['watched', watched], ['single', oneSlit], ['none', { ...both, left: false, right: false }]]);
     for (const [kind, setup] of kinds) {
       expect(kindOf(setup)).toBe(kind);
-      for (const bands of [0, 1, 2, 5]) expect(verdict({ setup, hit: bands ? 0.4 : null, area: 0.3, bands, skill: 0.2 })).not.toMatch(/undefined|NaN/);
+      for (const bands of [0, 1, 2, 5]) expect(verdict({ setup, hit: bands ? 0.4 : null, area: 0.3, bands, skill: 0.2, seen: new Set() })).not.toMatch(/undefined|NaN/);
     }
-    expect(verdict({ setup: { ...both, gap: 0.06 }, hit: 0.4, area: 0.3, bands: 2, skill: 0 })).toContain(`${stripes({ ...both, gap: 0.06 })} 條`);
+    expect(verdict({ setup: { ...both, gap: 0.06 }, hit: 0.4, area: 0.3, bands: 2, skill: 0, seen: new Set() })).toContain(`${stripes({ ...both, gap: 0.06 })} 條`);
     expect(next(new Set(), 'single')).toContain('打開');
     expect(next(new Set<Kind>(['both']), 'both')).toContain('走哪條縫');
     expect(next(new Set<Kind>(['both', 'watched']), 'both')).toContain('鐵片');
     expect(next(new Set<Kind>(['both']), 'single')).toMatch(/鐵片拉開.*走哪條縫/);
     expect(next(new Set<Kind>(['both']), 'none')).not.toContain('走哪條縫');
     for (const n of [1, 30, 200, 3000]) expect(aside(n, both).length).toBeLessThan(28);
+  });
+
+  it('沒打過的底片不拿來比：先遮縫或先記下的人，不會讀到「剛才全黑的地方」', () => {
+    const say = (setup: Setup, seen: Kind[]) => verdict({ setup, hit: null, area: 0, bands: 0, skill: 0, seen: new Set(seen) });
+    for (const seen of [[], ['watched'], ['single']] as Kind[][]) {
+      expect(say(oneSlit, seen)).not.toMatch(/剛才|全黑|反而/);
+      expect(say(watched, seen)).not.toMatch(/剛才|不見/);
+    }
+    expect(say(oneSlit, ['both'])).toContain('反而比較暗');
+    expect(say(watched, ['both'])).toContain('條紋不見了');
+    // 倒過來走的人，等兩條都開的那張出來才講
+    expect(say(both, [])).not.toMatch(/比較暗|這次/);
+    expect(say(both, ['single'])).toContain('反而比較暗');
+    expect(say(both, ['watched'])).toContain('沒有記下');
+  });
+
+  it('機器上亮的，就是紙條叫你去動的那個', () => {
+    const all: Kind[] = ['both', 'watched', 'single'];
+    for (let mask = 0; mask < 8; mask++) for (const now of all) {
+      const hung = new Set(all.filter((_, i) => mask & (1 << i)));
+      if (!hung.has(now)) continue;
+      const lit = hint(hung, now);
+      if (lit) expect(next(hung, now)).toMatch(lit === 'watch' ? /走哪條縫/ : /鐵片|縫都打開/);
+      else expect(hung.size).toBe(3);
+    }
   });
 });

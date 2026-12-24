@@ -54,14 +54,16 @@ const pleats = Array.from({ length: 6 }, (_, i) => i);
       ))}
     </g>
     {/* 偵測燈 */}
-    {([['left', 44, '左'], ['right', 256, '右']] as const).map(([side, x, name]) => (
+    {([['left', 44], ['right', 256]] as const).map(([side, x]) => (
       <g class={`eye ${side}`}>
         <circle cx={x} cy="118" r="15.5" fill="#24100c" /><circle class="gem" cx={x} cy="118" r="11" />
         <path d={`M${x - 7} 113A9 9 0 0 1 ${x} 109`} stroke="#fff" stroke-opacity=".7" stroke-width="1.8" stroke-linecap="round" fill="none" />
-        <text x={x} y="149.5" text-anchor="middle">{name}</text>
       </g>
     ))}
   </svg>
+  {/* 每盞燈數到幾顆：這就是「走哪條有被記下來」的證據 */}
+  <p class="tally left">左<b class="ph-num" id="ds-n-left">0</b></p>
+  <p class="tally right">右<b class="ph-num" id="ds-n-right">0</b></p>
   <button type="button" role="switch" aria-checked="true" class="flap left" id="ds-left" aria-label="左邊那條縫，打開中"></button>
   <button type="button" role="switch" aria-checked="true" class="flap right" id="ds-right" aria-label="右邊那條縫，打開中"></button>
 </div>
@@ -78,7 +80,11 @@ const pleats = Array.from({ length: 6 }, (_, i) => i);
   .left.lid { transform: translateX(var(--shut-left, 0)); }
   .right.lid { transform: translateX(var(--shut-right, 0)); }
   .eye .gem { fill: #2c1a2e; }
-  .eye text { fill: #ffd9cc; font: 700 13px/1 var(--shell-sans); }
+  .tally { position: absolute; top: 63.6%; display: flex; justify-content: center; align-items: baseline; gap: 5px; width: 27%; color: #ffe3d8; font: 700 14px/1.2 var(--shell-sans); pointer-events: none; }
+  .tally.left { left: 1.2%; }
+  .tally.right { right: 1.2%; }
+  .tally b { display: none; color: #bfe6ff; font-size: 15px; }
+  .enlarger:global([data-watched]) .tally b { display: inline; }
   .enlarger:global([data-watched]) .gem { fill: #22466d; }
   .enlarger:global([data-watched]) .eye.left .gem { fill: color-mix(in srgb, #9fdcff calc(var(--eye-left, 0) * 100%), #22466d); }
   .enlarger:global([data-watched]) .eye.right .gem { fill: color-mix(in srgb, #9fdcff calc(var(--eye-right, 0) * 100%), #22466d); }
@@ -89,5 +95,12 @@ const pleats = Array.from({ length: 6 }, (_, i) => i);
     .enlarger:has(.flap.left:hover) .left .plate, .enlarger:has(.flap.right:hover) .right .plate { fill: var(--shell-hover); }
   }
   .flap:focus-visible { outline: 3px solid #ffb52e; outline-offset: 2px; }
+  /* 手機的放大機縮小了，字放不進鐵板：數字搬到兩側的空地 */
+  @media (max-width: 720px) {
+    .tally { display: none; top: 43%; width: auto; padding: 5px 9px 6px; background: #080302; box-shadow: inset 0 2px 0 #000, 0 1px 0 #7c3b2c; }
+    .enlarger:global([data-watched]) .tally { display: flex; }
+    .tally.left { left: auto; right: calc(100% + 7px); }
+    .tally.right { right: auto; left: calc(100% + 7px); }
+  }
   @media (prefers-reduced-motion: reduce) { .lid { transition: none; } }
 </style>

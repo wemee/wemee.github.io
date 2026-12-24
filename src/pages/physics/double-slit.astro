@@ -58,14 +58,14 @@ const slots = ['both', 'watched', 'single'] as const;
     </div>
 
     <section class="drying" aria-label="晾著的底片">
-      <div class="rope"><ul id="ds-line">
+      <ul id="ds-line">
         {slots.map((k) => (
           <li data-slot={k}>
             <i class="peg"></i>
-            <div class="sheet"><canvas></canvas><p><b data-name>{LABEL[k]}</b><span><span data-n>還沒打</span><span data-hit></span></span></p></div>
+            <div class="sheet"><canvas></canvas><p><b data-name>{LABEL[k]}</b><span data-n>還沒打</span><span data-hit></span><span data-note></span></p></div>
           </li>
         ))}
-      </ul></div>
+      </ul>
       <div class="sum">
         <p>記下走哪條的那張，就是遮掉一條的兩倍：兩條縫各打各的，加起來一大團。沒有人記的時候不是這樣加，所以才會有全黑的地方。</p>
         <PushButton id="ds-save">三張存成一張圖</PushButton>
@@ -107,7 +107,8 @@ const slots = ['both', 'watched', 'single'] as const;
 <style is:global>
   /* 暗房：這一課把整個房間的燈關掉，只留一盞紅的。桌子以下照舊 */
   .ph .sh-bar { --shell-bg: #150706; --shell-ink: #ffdccf; --shell-line: #55271d; }
-  .ph .room {
+  /* .room 寫兩次是為了贏過 PhysicsLayout 的 .room：兩邊一樣重時看誰排後面，build 之後的順序和 dev 相反，暗房會變回灰綠牆 */
+  .ph .room.room {
     --ph-ink: #ffdccf;
     --ph-ink-soft: #d9a595;
     --ph-wood-hi: #6a2c1e;
@@ -115,6 +116,8 @@ const slots = ['both', 'watched', 'single'] as const;
     --ph-wood-lo: #1f0a06;
     background: radial-gradient(90% 560px at 80% 330px, #5a1a10, #2c0d09 52%, transparent), #170706;
     color: var(--ph-ink);
+    /* 曬片繩兩頭一路拉到牆邊 */
+    overflow-x: clip;
   }
   .ph .room .ph-engraved { text-shadow: 0 1px 0 #000; }
   .ph .room .mute:hover { color: var(--shell-hover-ink); }
@@ -136,11 +139,12 @@ const slots = ['both', 'watched', 'single'] as const;
   .ask { font-size: 20px; }
   .ask span { letter-spacing: 0.05em; line-height: 1.95; white-space: pre-line; }
   .how { font-size: 16px; line-height: 1.6; }
-  .told { display: none; padding: 12px 16px 13px; background: linear-gradient(rgb(0 0 0 / 0.4), transparent 7px), #f3c9b6; color: #2a0f0a; font-size: 15px; line-height: 1.6; box-shadow: 0 -3px 0 #0b0403; }
+  .told { display: none; scroll-margin: 64px 0 14px; padding: 12px 16px 13px; background: linear-gradient(rgb(0 0 0 / 0.4), transparent 7px), #f3c9b6; color: #2a0f0a; font-size: 15px; line-height: 1.6; box-shadow: 0 -3px 0 #0b0403; }
   .told :global(p + p) { margin-top: 6px; }
   .told :global(.next) { font-weight: 700; }
   [data-state='told'] .told { display: block; animation: slip 0.4s steps(8); }
-  [data-state='told'] .how { display: none; }
+  /* 答案印出來就蓋過題目：整張紙條要塞進底片盒上面那一塊 */
+  [data-state='told'] :is(.ask, .how) { display: none; }
   @keyframes slip { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
   /* ---------- 縫片與燈 ---------- */
@@ -202,7 +206,7 @@ const slots = ['both', 'watched', 'single'] as const;
     height: 124px;
     border: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 36% 26%, #ff9a83 0 6%, #f4412a 34%, #c01f0d 78%);
+    background: radial-gradient(circle at 36% 26%, #ff9a83 0 6%, #d42a14 30%, #ab1808 78%);
     color: #fff;
     font: 700 23px/1 var(--ph-tape);
     letter-spacing: 0.14em;
@@ -219,7 +223,7 @@ const slots = ['both', 'watched', 'single'] as const;
   .fire:hover { background: radial-gradient(circle at 36% 26%, #fff1b8 0 6%, #ffc61a 40%, #e0a400 80%); color: var(--shell-hover-ink); text-shadow: none; }
   .fire[data-down] { transform: translateY(7px); box-shadow: 0 2px 0 #6d1006, 0 2px 0 7px #0d0403, 0 -7px 0 7px #0d0403, 0 0 46px 14px rgb(255 60 30 / 0.4); }
   .fire:focus-visible { outline: 3px solid #ffb52e; outline-offset: 12px; }
-  .side :global(.new) { --face: #a9604c; --side: #54251a; --text: #1d0805; padding-inline: 12px; font-size: 15px; }
+  .side :global(.new) { --face: #c27a65; --side: #5f2c20; --text: #1d0805; padding-inline: 12px; font-size: 15px; }
 
   /* 安全燈：鎖在底片盒右上角 */
   .safelight { position: absolute; right: 26px; bottom: 100%; width: 44px; height: 46px; border-radius: 22px 22px 0 0; background: linear-gradient(90deg, #ff8a70, #f1331a 40%, #a5170a); box-shadow: 0 0 60px 26px rgb(255 50 20 / 0.42), 0 0 14px 3px rgb(255 90 60 / 0.8); }
@@ -228,17 +232,21 @@ const slots = ['both', 'watched', 'single'] as const;
 
   /* ---------- 晾起來 ---------- */
   .drying { grid-area: line; margin: 30px 0 24px; }
-  .rope { margin-inline: calc(var(--shell-pad) * -1); padding: 0 var(--shell-pad) 8px; overflow: auto hidden; scrollbar-width: none; }
-  ul { position: relative; display: flex; gap: 30px; min-width: max-content; }
-  ul::before { content: ''; position: absolute; top: 12px; left: -100vw; right: -100vw; height: 3px; background: linear-gradient(#e7b39f, #7c3f30); }
-  li { position: relative; display: grid; justify-items: center; }
+  ul { display: flex; flex-wrap: wrap; gap: 18px 30px; }
+  /* 每張紙都從繩子的同一個高度掛下來，下面多長都不管 */
+  li { position: relative; display: grid; justify-items: center; align-content: start; width: 270px; }
+  li::before { content: ''; position: absolute; top: 12px; left: -100vw; right: -100vw; height: 3px; background: linear-gradient(#e7b39f, #7c3f30); }
   .peg { position: relative; z-index: 1; width: 13px; height: 38px; margin-bottom: -20px; border-radius: 3px 3px 2px 2px; background: linear-gradient(90deg, #e3a489 0 44%, #4a1f15 44% 56%, #b06a51 56%); box-shadow: 0 2px 0 #0009; }
   .peg::after { content: ''; position: absolute; inset: 11px -2px auto; height: 5px; background: #d9c2b8; border-radius: 2px; }
-  .sheet { width: 270px; padding: 13px 9px 8px; background: transparent; transform-origin: 50% 0; border: 2px dashed #7a4133; }
+  .sheet { width: 100%; padding: 13px 9px 8px; background: transparent; transform-origin: 50% 0; border: 2px dashed #7a4133; }
   .sheet canvas { display: block; width: 100%; aspect-ratio: 5 / 2; visibility: hidden; }
-  .sheet p { display: flex; justify-content: space-between; gap: 10px; padding-top: 7px; font-size: 15px; line-height: 1.4; }
+  /* 說明固定兩行，左右對齊 */
+  .sheet p { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding-top: 7px; font-size: 15px; line-height: 1.45; white-space: nowrap; }
+  .sheet p > * { min-height: 1.45em; }
+  .sheet p > :nth-child(even) { text-align: right; }
   .sheet b { font-family: var(--ph-tape); }
-  .sheet p span span + span { margin-left: 0.7em; color: #a64708; font-weight: 700; }
+  .sheet [data-hit]:not(:global(.none)) { color: #8a3603; font-weight: 700; }
+  .sheet [data-note] { font-size: 14px; }
   [data-full] .sheet { border: 0; padding: 15px 11px 10px; background: linear-gradient(100deg, #f6d3c3, #e9b5a0); color: #2a0f0a; box-shadow: 3px 5px 0 rgb(0 0 0 / 0.45); }
   [data-full] canvas { visibility: visible; }
   .sum { display: none; }
@@ -269,6 +277,7 @@ const slots = ['both', 'watched', 'single'] as const;
     .ask { grid-area: ask; }
     .how { grid-area: how; min-height: 1.6em; margin: 4px 0 17px; }
     .told { grid-area: told; margin: 0 2px; box-shadow: none; }
+    [data-state='told'] .ask { display: block; }
     [data-state='told'] .how { display: block; visibility: hidden; }
     .ask { font-size: 16.5px; }
     .ask span { white-space: normal; letter-spacing: 0.02em; }
@@ -287,8 +296,20 @@ const slots = ['both', 'watched', 'single'] as const;
     .side :global(.new) { padding-inline: 8px; }
     .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 0; justify-items: center; }
     .tools :global(.watch) { grid-column: 1 / -1; margin: 0; }
-    .sheet { width: 232px; }
-    ul { gap: 18px; }
+    /* 三格一眼看得完；到齊了就換成大張，一張夾一張往下掛，同一個位置上下對齊著比 */
+    ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+    li { width: auto; }
+    .sheet, [data-full] .sheet { padding: 13px 6px 7px; }
+    .sheet p { grid-template-columns: minmax(0, 1fr); font-size: 14px; }
+    .sheet p > :nth-child(even) { text-align: left; }
+    .darkroom:not([data-three]) [data-slot]:not([data-extra]) [data-note] { display: none; }
+    [data-three] ul { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    [data-three] li + li { margin-top: -13px; }
+    [data-three] li + li::before { display: none; }
+    [data-three] .sheet { padding: 15px 10px 14px; }
+    [data-three] .sheet canvas { aspect-ratio: 18 / 5; }
+    [data-three] .sheet p { grid-template-columns: auto 1fr; font-size: 15px; }
+    [data-three] .sheet p > :nth-child(even) { text-align: right; }
     [data-three] .sum { flex-direction: column; align-items: flex-start; gap: 16px; font-size: 16px; }
     .plates { grid-template-columns: minmax(0, 1fr); }
     .tex.wide { font-size: 0.9em; }

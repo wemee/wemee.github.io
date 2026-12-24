@@ -8,7 +8,7 @@ import { clack } from '@/lib/physics/bench/controls';
 import { best, Crayon, skill } from './crayon';
 import { colorOf, Film, START, type Setup } from './optics';
 import { blank, develop, expose, FLASH, flash, FULL, haze, Sheet, waxPattern, type Flash } from './sheet';
-import { ASK, aside, kindOf, LABEL, next, tally, verdict, type Kind } from './words';
+import { ASK, aside, hint, kindOf, LABEL, next, tally, verdict, type Kind } from './words';
 
 /** 燈放出幾顆就算曝光完一張。數的是燈，不是底片：遮掉一條縫，底片就真的只收到一半 */
 const DOSE = 5000;
@@ -20,6 +20,8 @@ interface Print {
   hit: number | null;
   kind: Exclude<Kind, 'none'>;
   el: HTMLElement;
+  /** 說明右下角那一小句：左右各幾顆，或這張的縫距 */
+  note: string;
 }
 
 export function darkroom() {
@@ -180,14 +182,17 @@ export function darkroom() {
     const hit = crayon.empty ? null : sheet.hits / Math.max(1, sheet.count);
     const { area } = crayon;
     const score = hit === null ? 0 : skill(hit, area, film.chance);
+    const seen = hung();
     root.dataset.state = 'told';
     if (k !== 'none') hang(k, hit);
-    const lines = [verdict({ setup, hit, area, bands: crayon.bands(), skill: score })];
+    const lines = [verdict({ setup, hit, area, bands: crayon.bands(), skill: score, seen })];
     if (hit !== null && k !== 'none') lines.push(tally(hit, area, best(film.chance, area)));
     told.replaceChildren(...[...lines, next(hung(), k)].map((text, i) => Object.assign(document.createElement('p'), { textContent: text, className: i === lines.length ? 'next' : '' })));
     if (k === 'none') sound.thud({ freq: 90 });
     else sound.chord(['G4', 'C5', 'E5'], { strum: 0.07, gain: 0.16, type: 'triangle' });
-    root.dataset.hint = !hung().has('watched') ? 'watch' : !hung().has('single') ? 'lid' : '';
+    root.dataset.hint = hint(hung(), k);
+    // 手機上紙條從紅鈕底下吐出來，常常剛好在畫面外面。整張都在畫面裡就不會動
+    told.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
   };
 
   // ---------- 換一張 ----------
@@ -347,13 +352,17 @@ export function darkroom() {
     const c = p.el.querySelector('canvas')!;
     const w = c.clientWidth || 210;
     const h = c.clientHeight || 84;
+    if (p.sheet.setup.watched && p.kind === 'watched') p.note = `左 ${p.sheet.left.toLocaleString('en-US')}・右 ${p.sheet.right.toLocaleString('en-US')}`;
     c.width = w * 2;
     c.height = h * 2;
     const g = c.getContext('2d')!;
     g.scale(2, 2);
     develop(g, p.sheet, w, h, p.wax ?? undefined);
     p.el.querySelector('[data-n]')!.textContent = `${p.sheet.count.toLocaleString('en-US')} 顆`;
-    p.el.querySelector('[data-hit]')!.textContent = p.hit === null ? '沒押' : `押中 ${Math.round(p.hit * 100)}%`;
+    const hit = p.el.querySelector<HTMLElement>('[data-hit]')!;
+    hit.textContent = p.hit === null ? '沒押' : `押中 ${Math.round(p.hit * 100)}%`;
+    hit.classList.toggle('none', p.hit === null);
+    p.el.querySelector('[data-note]')!.textContent = p.note;
   };
   const hang = (k: Print['kind'], hit: number | null) => {
     const slot = line.querySelector<HTMLElement>(`[data-slot="${k}"]:not([data-full])`);
@@ -369,14 +378,21 @@ export function darkroom() {
       el.dataset.extra = '';
     }
     el.dataset.full = '';
-    el.querySelector('[data-name]')!.textContent = slot ? LABEL[k] : `${LABEL[k]}・縫距 ${setup.gap.toFixed(3)}`;
-    const print: Print = { sheet, wax: crayon.empty ? null : wax, hit, kind: k, el };
+    el.querySelector('[data-name]')!.textContent = LABEL[k];
+    const print: Print = { sheet, wax: crayon.empty ? null : wax, hit, kind: k, el, note: slot ? '' : `縫距 ${setup.gap.toFixed(3)}` };
     prints.push(print);
-    paint(print);
     sound.click({ freq: 700, gain: 0.25, delay: 0.25 });
     if (!still) el.querySelector('.sheet')!.animate([{ transform: 'rotate(9deg) translateY(-14px)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(2.5deg)' }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
+    // 三張到齊，手機上會從一排小張換成上下疊的大張，每一張都要照新的大小重洗
     root.toggleAttribute('data-three', ['both', 'watched', 'single'].every((x) => hung().has(x as Kind)));
+    prints.forEach(paint);
   };
+  let across = line.clientWidth;
+  new ResizeObserver(() => {
+    if (line.clientWidth === across) return;
+    across = line.clientWidth;
+    prints.forEach(paint);
+  }).observe(line);
   /** 曝光完還可以接著打，換片前把繩子上那張洗成最後的樣子 */
   const refresh = () => {
     const p = prints.find((x) => x.sheet === sheet);
@@ -421,6 +437,7 @@ export function darkroom() {
   // ---------- 每一幀 ----------
   let drip = 0.5;
   let shown = -1;
+  const counts = { left: $('ds-n-left'), right: $('ds-n-right') };
   const loop = createLoop({
     element: well,
     update(dt) {
@@ -482,9 +499,8 @@ export function darkroom() {
       if (shown !== sheet.count) {
         shown = sheet.count;
         digits.textContent = String(shown).padStart(5, '0');
-        live.textContent = crayon.empty || !shown
-          ? setup.watched && shown ? `左 ${sheet.left}・右 ${sheet.right}` : ''
-          : `塗到的地方接到 ${Math.round((sheet.hits / shown) * 100)}%`;
+        live.textContent = crayon.empty || !shown ? '' : `塗到的地方接到 ${Math.round((sheet.hits / shown) * 100)}%`;
+        for (const side of ['left', 'right'] as const) counts[side].textContent = String(sheet[side]);
       }
     },
   });

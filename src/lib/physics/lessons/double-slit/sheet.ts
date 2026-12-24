@@ -35,8 +35,10 @@ export class Sheet {
 /** 第 i 顆畫多大、多亮。前面幾十顆大一點，才看得出是一顆一顆；後面越來越細，條紋才不會糊成一片白 */
 export function grain(i: number, w: number, h: number): { r: number; a: number } {
   const size = Math.min(1.75, Math.max(0.85, Math.sqrt(w * h) / 360));
+  // 手機繩子上的小張只有拇指大，同樣的顆數擠在一起會整片燒白：點縮小，也沖淡
+  const thumb = Math.min(1, Math.sqrt(w * h) / 150);
   const early = Math.exp(-i / 90);
-  return { r: size * (1 + early * 0.95), a: Math.min(1, (0.62 + early * 0.38) * Math.min(1, (4200 / (i + 1)) ** 0.6)) };
+  return { r: size * Math.max(0.66, thumb) * (1 + early * 0.95), a: thumb * Math.min(1, (0.62 + early * 0.38) * Math.min(1, (4200 / (i + 1)) ** 0.6)) };
 }
 
 /** 把第 from 顆到第 to 顆落點疊到畫布上 */
