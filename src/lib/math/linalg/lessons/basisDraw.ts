@@ -234,7 +234,8 @@ export function drawCandy(g: CanvasRenderingContext2D, x: number, y: number, r: 
   g.ellipse(3, 6, r * 1.02, r * 0.86, 0, 0, 7);
   g.fill();
   g.strokeStyle = INK;
-  g.lineWidth = Math.max(r * 0.1, 1.5);
+  const line = Math.max(r * 0.1, 1.5);
+  g.lineWidth = line;
   for (const s of [-1, 1]) {
     g.fillStyle = '#ffffff';
     g.beginPath();
@@ -250,10 +251,9 @@ export function drawCandy(g: CanvasRenderingContext2D, x: number, y: number, r: 
     g.lineTo(s * r * 1.44, -r * 0.24);
     g.moveTo(s * r * 1.02, r * 0.05);
     g.lineTo(s * r * 1.4, r * 0.24);
-    g.save();
-    g.lineWidth *= 0.7;
+    g.lineWidth = line * 0.7;
     g.stroke();
-    g.restore();
+    g.lineWidth = line;
   }
   const body = () => {
     g.beginPath();
