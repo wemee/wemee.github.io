@@ -132,7 +132,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     const on = i === v.top;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    ctx.font = `${on ? 700 : 400} ${size}px ${SANS}`;
+    ctx.font = on ? `900 ${wide ? 22 : size}px ${SANS}` : `${size}px ${SANS}`; // 桌機的答案直接在這一排放大
     ctx.fillStyle = on ? INK.white : INK.dim;
     ctx.fillText(NAMES[i], left + label - 10, y);
     const bh = Math.min(row - 8, 20);
@@ -146,7 +146,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       ctx.fillRect(left + label + len * v.first[i] - 1, y - bh / 2 - 2, 2, bh + 4);
     }
     ctx.textAlign = 'right';
-    ctx.font = `${on ? 700 : 400} ${size}px ${MONO}`;
+    ctx.font = on ? `700 ${wide ? 19 : size}px ${MONO}` : `${size}px ${MONO}`;
     ctx.fillStyle = on ? INK.white : INK.dim;
     ctx.fillText(`${Math.round(p * 100)}%`, w - 2, y);
     if (v.seen.has(i) && v.seen.size > 1) {
