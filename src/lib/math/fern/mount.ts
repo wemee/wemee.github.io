@@ -8,6 +8,7 @@ import {
 } from './ifs';
 import { Ink, type Rgb } from './ink';
 import { FERN, KINDS, type Kind } from './plants';
+import { drip, sand } from './sounds';
 
 /** 鏡頭：一單位幾 px，中間對著哪裡 */
 interface Look { u: number; x: number; y: number }
@@ -118,6 +119,7 @@ export function mountFern(stage: HTMLElement) {
       const t = performance.now();
       ink.spray(n);
       speed = lerp(speed, n / Math.max(performance.now() - t, 0.3), 0.15);
+      if (byHand) sand(n, ink.total / ink.plenty, !!held);
       if (ink.total < ink.plenty) run();
     }
     drawFern(p, { plant, ink, zoom: 1 / dpr, on, over, held: !!held || swinging, stuck, paste, beat: p.touched ? undefined : beat });
@@ -125,13 +127,15 @@ export function mountFern(stage: HTMLElement) {
 
   /* ---------------------------------------------- 動 */
 
+  /** 這一輪墨是有人動手才灑的。示範、改視窗大小重灑的不出聲 */
+  let byHand = false;
   let running = false;
   function run() {
     if (running) return;
     running = true;
     paper.play((dt) => {
       if (tick(dt)) return;
-      running = false;
+      running = byHand = false;
       return false;
     });
   }
@@ -207,6 +211,7 @@ export function mountFern(stage: HTMLElement) {
   function start(k: number, what: What) {
     turn++;
     turning = false;
+    byHand = true;
     choose(k);
     held = what;
     aim = boxAim = null;
@@ -403,7 +408,11 @@ export function mountFern(stage: HTMLElement) {
     }, { ease: ease.inOutCubic });
     if (mine === turn) turning = false;
   }
-  buttons.forEach((b, i) => b.addEventListener('click', () => become(KINDS[i])));
+  buttons.forEach((b, i) => b.addEventListener('click', () => {
+    drip();
+    byHand = true;
+    void become(KINDS[i]);
+  }));
 
   /* ---------------------------------------------- 沒人碰的時候自己演 */
 

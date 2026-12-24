@@ -1,12 +1,13 @@
 /** 一張紙：畫一筆，放手就長；長好之後拖轉折，整片一起變。 */
 import { debug, ease, onDrag, reducedMotion } from '@/lib/kit';
-import { createPaper, num, reveal, type Grip, type Paper } from '../paper';
+import { createPaper, num, reveal, sfx, type Grip, type Paper } from '../paper';
 import type { Pt } from '../paper/pen';
 import { lengthOf } from '../fourier/path';
 import { DOODLES, strokeOf } from './doodles';
 import { drawShow, type Look } from './draw';
 import { dist, mix, type Box } from './rule';
 import { Show, type Detail } from './show';
+import { createCrumble } from './sounds';
 import { MOST, isStroke, reach, read, twins } from './stroke';
 
 type Shape = 'tall' | 'flat' | 'wide';
@@ -135,6 +136,7 @@ export function mountFractal(stage: HTMLElement): Paper {
 
   /* ------------------------------------------------ 時間：有事才跑，長好就停 */
 
+  const crumble = createCrumble();
   let running = false;
   function wake(): void {
     if (running) return void paper.redraw();
@@ -146,6 +148,8 @@ export function mountFractal(stage: HTMLElement): Paper {
     if (!show) return !!leaving;
     if (show.phase !== 'done') {
       show.step(dt);
+      // 示範不出聲，你畫的才有
+      if (demo === null) crumble(show);
       if ((show.phase as string) === 'done') ripe();
       return true;
     }
@@ -270,7 +274,9 @@ export function mountFractal(stage: HTMLElement): Paper {
       tell(stuck ? SAY.stuck : show.dimension > 2.005 ? SAY.over : '', true);
       if (Math.abs(show.dimension - was) > 0.12) reveal('dim');
     },
-    end: () => {
+    end: (_, grip) => {
+      // 按方向鍵也會走到這裡，那時候還算抓著
+      if (!grip.held) sfx.tap();
       held = null;
       shrunk = 1;
       if (!show) return;

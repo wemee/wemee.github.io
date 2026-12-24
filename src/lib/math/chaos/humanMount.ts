@@ -3,6 +3,7 @@ import { createRng, reducedMotion } from '@/lib/kit';
 import { createPaper, reveal } from '@/lib/math/paper';
 import { ENOUGH, PRESSES, dice, repeats, rounds, verdict, type Corner } from './chaos';
 import { cornersOf, drawHuman, room, seatNow, type Human, type Room } from './humanDraw';
+import { padSound } from './sounds';
 
 export function mountHuman() {
   const stage = document.querySelector<HTMLElement>('#human')!;
@@ -65,6 +66,7 @@ export function mountHuman() {
       paper.touch();
       mine = [];
     }
+    padSound(corner);
     push(corner);
     if (mine.length >= PRESSES) void compare();
     label();
