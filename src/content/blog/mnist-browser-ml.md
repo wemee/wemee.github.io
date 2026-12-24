@@ -1,154 +1,125 @@
 ---
-title: "在瀏覽器裡跑深度學習：手寫數字辨識實作筆記"
+title: "模型 414 KB，跑它的程式庫 1.4 MB"
 pubDate: 2026-01-13
-description: "從零開始訓練 MNIST 模型，轉換為 TensorFlow.js 格式，並在瀏覽器中實現即時推理與 Saliency Map 可解釋性視覺化。完整記錄技術選型、踩坑經驗與效能優化。"
+updatedDate: 2026-12-24
+description: "為了跑一個四層的手寫辨識模型，我載了整包 TensorFlow.js。後來自己乘，程式剩 2.6 KB，一萬張考題的答案一張都沒變。倒著算一遍，還知道在 4 上面補哪一撇，它會改口說 9。"
 author: "wemee (with AI assistant)"
-tags: ["machine-learning", "tensorflow", "browser", "mnist", "explainability"]
+tags: ["machine-learning", "tensorflow", "mnist", "explainability", "typescript"]
 image: "/images/blog/mnist-browser-ml-cover.webp"
 related: ["/tools/digit-recognition/"]
 ---
 
-## 前言
+打開舊版的[手寫辨識](/tools/digit-recognition/)，要先等一支 1.4 MB 的 TensorFlow.js。載它來，是為了跑一個四層的小模型，模型只有 414 KB。
 
-最近想在網站上加一個「手寫數字辨識」的小工具。需求很簡單：使用者在畫布上寫數字，AI 即時辨識。但有幾個限制：
+光看下載量，還看不出哪裡怪。程式壓得動，傳的時候剩 284 KB；模型是一大串小數，壓完還有 384 KB。差別在解開之後。我在一台 M1 上用 Node 量，把這支程式讀完、跑起來要六七十毫秒，而那四層算一遍平均不到 1 毫秒。
 
-1. **純前端運作**：不想架後端 API，所有運算在瀏覽器完成
-2. **手機也能用**：模型不能太大，載入要快
-3. **可解釋性**：不只給答案，還要讓使用者知道「AI 看到了什麼」
-
-這篇文章記錄整個開發過程，包括技術選型、踩過的坑、以及一些實作細節。
-
-## 技術選型：TensorFlow.js vs ONNX Runtime Web
-
-前端跑 ML 模型主要有兩個選擇：
-
-| 框架 | 優點 | 缺點 |
-|------|------|------|
-| TensorFlow.js | 生態系成熟、文檔完整、社群大 | 套件較肥（~500KB） |
-| ONNX Runtime Web | 推理速度快、runtime 輕量 | 文檔少、社群小 |
-
-最後選擇 **TensorFlow.js**，主要原因是：
-- Keras 模型可以直接轉換
-- 遇到問題時 Stack Overflow 上找得到答案
-- 對於 MNIST 這種小模型，效能差異可以忽略
-
-## 模型設計：在精度與大小之間取捨
-
-MNIST 是經典的入門資料集，用 CNN 隨便疊幾層就能達到 99%+ 準確度。但網頁端有大小限制，不能太奢侈。
-
-### 最終架構
+四層長這樣：
 
 ```
-Input: 28×28×1
-    ↓
-Conv2D(16, 3×3, ReLU) → MaxPool(2×2)
-    ↓
-Conv2D(32, 3×3, ReLU) → MaxPool(2×2)
-    ↓
-Flatten → Dropout(0.3) → Dense(64, ReLU) → Dropout(0.3)
-    ↓
-Dense(10, Softmax)
+28×28 的圖
+→ 卷積 16 個 3×3，縮成 14×14
+→ 卷積 32 個 3×3，縮成 7×7
+→ 全連接 64
+→ 全連接 10，十個數字各一個機率
 ```
 
-### 設計考量
+105,866 個參數，算一張圖大約 110 萬次乘法。在 M1 的 Mac 上訓練了 1.2 分鐘，MNIST 的一萬張考題答對 9,877 張，98.77%。
 
-1. **Filter 數量精簡**：16 → 32，而非常見的 32 → 64 → 128
-2. **只用一層全連接**：64 個神經元就夠了
-3. **Dropout 防過擬合**：小模型容易 overfit，0.3 的比例剛好
+## 為什麼載它
 
-### 訓練結果
+我想加這個小工具的時候，條件有三個：全部在瀏覽器裡算，不架後端；手機也能用；不能只給答案，要看得到 AI 在看哪裡。
 
-| 指標 | 目標 | 實際 |
-|------|------|------|
-| 測試準確度 | ≥ 95% | **98.77%** |
-| 模型大小 | < 500KB | **~420KB** |
-| M1 Mac 訓練時間 | < 10 分鐘 | **1.2 分鐘** |
+選 TensorFlow.js，是因為用 Keras 訓練的模型可以直接轉過去，遇到問題，Stack Overflow 上也找得到答案。另一個候選是 ONNX Runtime Web，我那時寫它「runtime 輕量」。這次回頭去量當時的 1.23.2 版，裡面最小的 wasm 檔是 11.4 MB。
 
-## 踩坑紀錄：Keras 3 與 TensorFlow.js 的相容性
-
-這是花最多時間的地方。
-
-### 問題
-
-使用 `tensorflowjs_converter` CLI 工具時直接報錯：
+整個工具花了一個下午，最花時間的就是「直接轉過去」。轉換工具一執行就停在這裡：
 
 ```
 AttributeError: module 'tensorflow.compat.v1' has no attribute 'estimator'
 ```
 
-原因是 TensorFlow 2.20 搭配的 Keras 3 與舊版 tensorflowjs 套件不相容。
+我的模型沒有用到 estimator。是轉換工具一啟動就載入 TensorFlow Hub，TensorFlow Hub 一載入就去找 `tf.estimator`，而 TensorFlow [從 2.16 版起把它拿掉了](https://github.com/tensorflow/tensorflow/releases/tag/v2.16.1)。我裝的是 2.20。後面還有一關：Keras 3 描述模型的 JSON，跟 TensorFlow.js 要的 Keras 2 格式對不起來。
 
-### 解決方案
+最後我自己寫了一支 Python，把 TensorFlow.js 要讀的兩個檔案直接生出來。一個 JSON 說明有哪幾層，一個二進位檔放權重。權重那個檔很單純，105,866 個數字照順序排成一列，一個 4 bytes，剛好 423,464 bytes。
 
-自己寫 Python 腳本，手動生成 TensorFlow.js 需要的檔案格式：
+## 五天後，貪吃蛇沒載程式庫
 
-1. **model.json**：模型結構，需要是 Keras 2 風格的 JSON
-2. **group1-shard1of1.bin**：權重的二進位檔
+手寫辨識是一月十三日放上來的。隔天，[下樓梯](/game/stairs/)的 AI 也載了一份 TensorFlow.js。再過四天輪到[貪吃蛇](/game/snake/)，權重從 PyTorch 匯出成 JSON，這次我沒有載任何程式庫，直接在 TypeScript 裡乘：
 
-關鍵是 `modelTopology` 的格式要對，TensorFlow.js 預期的結構比較扁平，不像 Keras 3 那麼巢狀。
+```typescript
+for (let i = 0; i < layerIndices.length; i++) {
+  // （取出這一層的 weight 和 bias）
+  x = matmul(weight, x);
+  x = addBias(x, bias);
+  if (i < layerIndices.length - 1) {
+    x = relu(x); // 最後一層不做
+  }
+}
 
-## 前端實作重點
+function matmul(weight: number[][], input: number[]): number[] {
+  return weight.map(row => row.reduce((sum, w, i) => sum + w * input[i], 0));
+}
 
-### 1. Canvas 手寫輸入
+function addBias(x: number[], bias: number[]): number[] {
+  return x.map((v, i) => v + bias[i]);
+}
 
-需要同時支援滑鼠和觸控：
-
-```javascript
-// 防止手機滑動干擾
-canvas.style.touchAction = 'none';
-
-// 觸控事件
-canvas.addEventListener('touchstart', startDrawing, { passive: false });
-canvas.addEventListener('touchmove', draw, { passive: false });
+function relu(x: number[]): number[] {
+  return x.map(v => Math.max(0, v));
+}
 ```
 
-### 2. 圖片預處理
+`x` 一開始是蛇看到的 28 個數字，三層走完剩四個，上下左右各一個分數，挑最高的走。
 
-MNIST 的圖片有特定格式：28×28、黑底白字、數字置中。使用者的手寫筆跡需要做幾件事：
+站上的三個小模型排在一起是這樣：
 
-1. **找出邊界框**：偵測筆跡的最小包圍矩形
-2. **置中縮放**：保持比例縮放到 20×20，周圍留 4px 邊距
-3. **正規化**：像素值從 0-255 轉換到 0-1
+| | 網路 | 參數 | 權重檔 |
+|---|---|---:|---:|
+| 手寫辨識 | 上面那四層 | 105,866 | 423,464 bytes |
+| 下樓梯 | 54→64→64→3 | 7,875 | 251,377 bytes |
+| 貪吃蛇 | 28→256→256→4 | 74,244 | 1,592,644 bytes |
 
-這步驟做不好，辨識率會大幅下降。
+貪吃蛇的參數比手寫辨識少，檔案卻將近四倍大，因為 JSON 把每個數字寫成 `-0.05612082779407501` 這樣，連逗號算，平均一個 21 個字元。照手寫辨識那樣排，只要 290 KB。我省下 1.4 MB 的程式庫，自己又放了 1.5 MB 的 JSON，到現在還沒改。
 
-### 3. Saliency Map 可解釋性
+## 換掉它
 
-這是額外加的功能，讓使用者知道 AI 在「看哪裡」。
+十二月翻新，手寫辨識和下樓梯的 TensorFlow.js 都拿掉了。權重檔本來就是自己排的，讀回來照樣切開就好。全連接層跟蛇那邊一樣是乘完加起來，只多了一個判斷，是 0 就跳過：
 
-實作方式是 **Vanilla Gradient**：計算預測類別對輸入像素的梯度，絕對值越大表示該像素越重要。
-
-```javascript
-const gradientFunc = tf.grad(x => {
-  const pred = model.predict(x);
-  return pred.gather([predictedClass], 1).squeeze();
-});
-const gradients = gradientFunc(input);
+```typescript
+h.set(b3); // 從 bias 開始加
+for (let i = 0; i < FLAT; i++) {
+  const v = p2[i]; // 上一層的輸出，1,568 個
+  if (v) for (let j = 0, k = i * HIDDEN; j < HIDDEN; j++, k++) h[j] += v * k3[k];
+}
 ```
 
-效能影響很小（一次反向傳播），但視覺化效果很直觀。
+卷積也是乘完加起來，多繞幾層迴圈。整份程式連註解 172 行，壓完 2.6 KB。
 
-## 實測心得
+有沒有寫錯，拿 TensorFlow.js 當標準答案來對。同樣一萬張考題，兩邊各算一遍，答案沒有一張不同，十萬個機率裡差最多的那個，差 0.0000007。
 
-實際使用下來，有些數字比較難辨識：
+三個模型都小，用到的層也就這幾種，自己乘得完。要是模型大到得靠 GPU，或層的種類多到寫不完，框架就值得載了。
 
-- **4 容易被認成 9**：如果頂部封閉的話
-- **7 容易被認成 1**：如果橫槓寫太短
+## 倒著算
 
-這其實反映了 MNIST 資料集本身的特性——它是美國郵局收集的，書寫習慣跟中文圈不太一樣。
+拿掉 TensorFlow.js，也少了一個 `tf.grad`。要看 AI 在看哪裡，靠的就是它：把網路倒著算一遍，就知道每個像素對答案的影響有多大。舊版把結果畫成一張紅藍的圖，紅的影響大，藍的影響小。
 
-## 結語
+這一段也得自己寫，四十行左右，算在那 172 行裡。寫好以後，換了一個問法：每一格多一點墨水，9 會比 4 多占多少便宜？
 
-整個專案從訓練到部署大概花了一個下午。最花時間的不是寫 code，而是搞定各種版本相容性問題。
+![三塊 28×28 的格子。左邊是一個開口的 4，底下寫 4，100%。中間是同一個 4，周圍有紅有藍，最紅的幾格在開口頂上，靠右邊那一豎，底下寫「紅的補了像 9」。右邊的 4 在那個位置多了短短一撇，底下寫 9，99%。](/images/blog/mnist-browser-ml/four-to-nine.webp)
 
-如果你也想在網頁上跑 ML 模型，幾個建議：
+左邊的 4，它百分之百肯定。中間越紅的地方，補了對 9 越有利；藍的相反，補了對 4 有利。最紅的在開口頂上，照著補短短一撇，它就改口說 9，99%。人看還是 4。
 
-1. **先確認轉換工具的版本相容性**
-2. **模型不用太複雜**，小模型載入快、體驗好
-3. **加上可解釋性功能**，使用者會覺得更有趣
+我另外讓程式把十個數字各寫三種大小，一共三十個，照算出來的位置補，二十七個一筆就改口，剩下三個要兩筆。現在的手寫辨識就拿這個來玩，題目是「寫一個 4，讓它認錯」。想不出來就停筆等一下，會有別的數字伸手告訴你補哪裡。
 
-完整的程式碼都在這個網站的 repo 裡，歡迎參考。
+## 它只看過擺在中間的字
 
----
+圖裡的 4 擺得很正，是進網路之前先處理過的。程式在 280×280 的黑板上找出墨水的範圍，四邊各留 20 像素，補成正方形，縮成 20×20，放到 28×28 的正中間。MNIST 的圖也差不多是這樣擺的，那是[美國普查局員工和高中生寫的數字](https://web.archive.org/web/20250103144930/https://yann.lecun.com/exdb/mnist/)，每個字縮進 20×20，再把重心對到 28×28 的中間。
 
-**工具連結**：[手寫數字辨識](/tools/digit-recognition/)
+舊版的這篇寫過，這一步做不好，辨識率會大幅下降，當時沒有附數字。這次補量：把那一萬張考題整張往旁邊推，上下左右各推一次取平均，推兩格剩 93.5%，三格 78.9%，四格 55.8%。
+
+## 畫一個愛心
+
+現在去[黑板](/tools/digit-recognition/)上畫一個愛心。
+
+它只有十個答案。最後一步把十個分數換算成加起來 100% 的機率，沒有一格留給「這不是數字」。站上示範的那個愛心，它說是 9，大約六成把握；同一個愛心縮到一半大，它反而有九成以上。
+
+載著 1.4 MB 的時候，它也是這樣答的。
