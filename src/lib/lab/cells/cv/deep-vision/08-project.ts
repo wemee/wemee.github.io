@@ -157,6 +157,8 @@ export default defineCell({
     let mine = false;
     let video: HTMLVideoElement | null = null;
     let mirror = false;
+    let rest = 0;
+    let heard = -2;
     let target = new Float32Array(10).fill(0.1);
     const view: View = { photo: null, tiny: null, box: { x: 400, y: 264, side: 272 }, probs: new Float32Array(10).fill(0.1), reject: 0 };
     const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(430, w * 0.495)] : [270, w * 0.54 + 100]), label: '照片與觀景窗' }, (ctx, w, h) => draw(ctx, w, h, view));
@@ -179,7 +181,17 @@ export default defineCell({
         photo = cover(video, video.videoWidth, video.videoHeight);
         if (mirror) photo = flip(photo);
         view.photo = photo.source;
-        look();
+        // 畫面每格都換，答案一秒看 8 次就夠
+        rest -= dt;
+        if (rest <= 0) {
+          rest = 0.125;
+          look();
+          // 換了答案才改那句話，不然百分比會一直跳
+          const best = target.indexOf(Math.max(...target));
+          const now = target[best] < out.values.reject ? -1 : best;
+          if (now !== heard) speak();
+          heard = now;
+        }
       }
       let gap = 0;
       view.probs = view.probs.map((p, i) => {
@@ -313,7 +325,7 @@ export default defineCell({
       else out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
     };
 
-    return async ({ left, top, side, reject }) => {
+    return async ({ reject }) => {
       if (!net) {
         const got = await ready(out, Promise.all([loadPhoto(), loadNet()]));
         if (!got) return;
