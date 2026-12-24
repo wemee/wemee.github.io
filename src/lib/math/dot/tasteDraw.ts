@@ -127,7 +127,7 @@ export function drawTaste(p: Plot, s: TasteState, left = 0): void {
   const dir: Pt = [s.tip[0] / long(s.tip), s.tip[1] / long(s.tip)];
   const spot = placed(FOODS[s.focus].at, s.pull);
   const plates = platesOf(p, s);
-  const tags = tagsOf(p, s, left);
+  const tags = s.tags ?? tagsOf(p, s, left);
 
   drawAxes(p);
   if (s.pull > 0) p.circle(O, RING, { pen: 'pencil', width: 1.6, alpha: 0.7 * s.pull, dash: [7, 6], seed: 77 });

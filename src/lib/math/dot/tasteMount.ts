@@ -3,6 +3,7 @@ import { createSpring, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, sfx, type Grip, type Paper, type Pt } from '../paper';
 import { POP, SHORT, handleAt, longest, plateOf, slotOf, tastePad, tasteView, type Box, type TasteState } from './layout';
 import { FOODS, WATER, degrees, long, placed, ranking, shadow, square } from './taste';
+import { createSeats } from './seats';
 import { drawSum, drawTaste, drawTitle } from './tasteDraw';
 
 const at = (id: string) => FOODS.findIndex((f) => f.id === id);
@@ -39,6 +40,9 @@ export function mountTaste(stage: HTMLElement) {
 
   const reach = (i: number) => shadow(s.tip, placed(FOODS[i].at, s.pull));
 
+  const seats = createSeats();
+  let painted = 0;
+
   const room = () => ({ w: stage.clientWidth, h: stage.clientHeight });
   const paper: Paper = createPaper(stage, {
     grid: 'square',
@@ -47,6 +51,11 @@ export function mountTaste(stage: HTMLElement) {
     label: '一張口味地圖：橫的是甜到鹹，直的是清爽到重口味，十五盤小吃散在上面，正中間是一杯白開水。一枝箭頭從白開水出發，一把三角板垂直頂著它',
     draw(p) {
       const left = leftOf();
+      const now = performance.now();
+      const slow = seats.step(p, s, left, reducedMotion() ? Infinity : Math.min((now - painted) / 1000, 0.05));
+      painted = now;
+      if (slow) paper.redraw();
+      handle.at = handleAt(p, s);
       drawTaste(p, s, left);
       drawTitle(p, s, left);
       drawSum(p, s, left);
@@ -405,8 +414,9 @@ export function mountTaste(stage: HTMLElement) {
 
   addEventListener('resize', () => {
     paper.pad = tastePad(room());
-    paper.refit();
+    seats.reset();
     survey();
+    paper.refit();
     stretch();
     settle();
   });

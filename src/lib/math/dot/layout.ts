@@ -29,7 +29,24 @@ export interface TasteState {
   buttons: readonly Box[];
   /** 手正推著三角板：把手停在邊上的哪裡（px），這時候不可以從手底下躲開 */
   grab?: number | null;
+  /** 把手和字現在畫在哪。不給就直接畫在該在的地方；給了是正在滑過去（seats.ts） */
+  slot?: Slot;
+  tags?: Tag[];
 }
+
+/** 把手在三角板上的位置，px：沿著邊 t，往箭頭那一側縮 d */
+export interface Slot {
+  t: number;
+  d: number;
+}
+
+/** 上一次選了哪裡。差不多好就不要換，箭頭慢慢轉的時候字才不會閃來閃去 */
+export interface Memo {
+  slot?: Slot;
+  picks: Map<string, number>;
+}
+/** 要比原來的位置好這麼多才換 */
+const STAY = 45;
 
 /** 第一名跳出來放大幾倍 */
 export const POP = 1.25;
@@ -105,20 +122,32 @@ export function slotOf(p: Plot, s: TasteState, at: Pt): number {
   return (x - ox) * n[0] + (y - oy) * n[1];
 }
 
-/**
- * 三角板的把手在哪（數學座標）。平常在箭頭旁邊，沿著邊滑到抓得到的地方：
- * 不出畫面、不壓到按鈕、離箭頭的黃點夠遠，不要蓋住字。
- */
+/** 把手活動的範圍，px */
+function field(p: Plot): { low: Pt; high: Pt; inside(at: Pt): Pt } {
+  const { hole } = boardOf(p);
+  const low: Pt = [isSmall(p) ? hole : p.px([-5.7, 0])[0], hole];
+  const high: Pt = [p.w - hole, p.h - hole];
+  return { low, high, inside: ([x, y]) => [clamp(x, low[0], high[0]), clamp(y, low[1], high[1])] };
+}
+
+/** 三角板的把手在哪（數學座標） */
 export function handleAt(p: Plot, s: TasteState): Pt {
   const { u, n } = axes(s.tip);
-  const { side, hole } = boardOf(p);
+  const { t, d } = typeof s.grab === 'number' ? { t: s.grab, d: 0 } : (s.slot ?? slotFor(p, s));
+  return p.inv(field(p).inside(off(rail(p, s, u), u, -d, n, t)));
+}
+
+/**
+ * 把手該停在哪。平常在箭頭旁邊，沿著邊滑到抓得到的地方：
+ * 不出畫面、不壓到按鈕、離箭頭的黃點夠遠，不要蓋住字。
+ */
+export function slotFor(p: Plot, s: TasteState, last?: Slot): Slot {
+  const { u, n } = axes(s.tip);
+  const { side } = boardOf(p);
   /** 平常停在 side，擠不下才往外滑到這裡 */
   const far = side * 1.4;
   const on = rail(p, s, u);
-  const low: Pt = [isSmall(p) ? hole : p.px([-5.7, 0])[0], hole];
-  const high: Pt = [p.w - hole, p.h - hole];
-  const inside = ([x, y]: Pt): Pt => [clamp(x, low[0], high[0]), clamp(y, low[1], high[1])];
-  if (typeof s.grab === 'number') return p.inv(inside(off(on, n, s.grab)));
+  const { low, high, inside } = field(p);
 
   const tip = p.px(s.tip);
   const words = [titleBox(p, low[0]), sumBox(p, low[0])];
@@ -126,8 +155,9 @@ export function handleAt(p: Plot, s: TasteState): Pt {
   // 剛好滑到畫面邊上的位置也要試，箭頭慢慢轉的時候把手才不會一格一格跳
   const slots = [0, 1].flatMap((i) => (Math.abs(n[i]) < 0.02 ? [] : [(low[i] - on[i]) / n[i], (high[i] - on[i]) / n[i]])).filter((t) => Math.abs(t) < far);
   for (let t = -far; t <= far; t += 3) slots.push(t);
+  if (last && Math.abs(last.t) < far) slots.push(last.t);
 
-  let best: Pt = inside(off(on, n, -side));
+  let best: Slot = { t: -side, d: 0 };
   let least = Infinity;
   for (const t of slots) {
     const q = off(on, n, t);
@@ -140,6 +170,7 @@ export function handleAt(p: Plot, s: TasteState): Pt {
     for (const more of [0, 7, 14, 21, 28]) {
       const d = need + more;
       let cost = Math.abs(t + side) * 0.5 + need * 4 + more * 3;
+      if (last) cost += Math.min(Math.hypot(t - last.t, d - last.d), STAY);
       if (d > 120 || cost >= least) break;
       const at = off(q, u, -d);
       if (Math.hypot(at[0] - inside(at)[0], at[1] - inside(at)[1]) > 0.5) continue;
@@ -147,10 +178,10 @@ export function handleAt(p: Plot, s: TasteState): Pt {
       cost += block(50 - Math.hypot(at[0] - tip[0], at[1] - tip[1]), 2000);
       for (const b of words) cost += block(intoDisc(b, at, BLOB), 160);
       for (const dish of plates) cost += block(BLOB + dish.r - Math.hypot(at[0] - dish.at[0], at[1] - dish.at[1]), 20);
-      if (cost < least) [least, best] = [cost, at];
+      if (cost < least) [least, best] = [cost, { t, d }];
     }
   }
-  return p.inv(best);
+  return best;
 }
 const block = (deep: number, toll: number) => (deep > 0 ? toll + deep * 10 : 0);
 
@@ -208,14 +239,14 @@ const MIX = [0, 0.75, -0.75, 1.5, -1.5, 2.3, -2.3, Math.PI];
  * 每一盤的名次和名字寫在哪。先試平常的位置（名次左上、名字在下面；站到圓上以後名次朝裡、名字朝外），
  * 會壓到別的東西就換下一個位置。
  */
-export function tagsOf(p: Plot, s: TasteState, left: number): Tag[] {
+export function tagsOf(p: Plot, s: TasteState, left: number, memo?: Memo): Tag[] {
   const small = isSmall(p);
   const plates = platesOf(p, s);
   const order = ranking(s.tip, s.pull);
   const { u } = axes(s.tip);
   const o = p.px([0, 0]);
   const tip = p.px(s.tip);
-  const knob = p.px(handleAt(p, s));
+  const knob = p.px(handleAt(p, { ...s, slot: memo?.slot ?? s.slot }));
   const foot = off(o, u, shadow(s.tip, placed(FOODS[s.focus].at, s.pull)) * p.ux);
   const print = axisWords(p).map(boxOf);
   const fixed = [titleBox(p, left), sumBox(p, left), ...s.buttons];
@@ -232,33 +263,37 @@ export function tagsOf(p: Plot, s: TasteState, left: number): Tag[] {
     let sum = 0;
     for (const f of fixed) sum += 100 * intoBox(b, f);
     for (const t of taken) sum += 25 * intoBox(b, t);
-    for (const t of print) sum += 3 * intoBox(b, t);
+    for (const t of print) sum += 9 * intoBox(b, t);
     plates.forEach(({ at, r }, j) => (sum += 8 * intoDisc(b, at, j === i ? r - 1 : j === WATER ? r * 0.7 : plateOf(p) * p.ux * (s.focus === j ? POP : 1))));
-    sum += 12 * (intoDisc(b, tip, BLOB + 3) + intoDisc(b, knob, BLOB + 3));
+    sum += 22 * (intoDisc(b, tip, BLOB + 3) + intoDisc(b, knob, BLOB + 3));
     // 只有正在說的那一盤要讓開箭頭、影子和垂直線；大家都讓的話，箭頭一轉滿桌的字都在跳
     if (i !== s.focus) return sum;
     return sum + 8 * along(b, o, tip, 5) + 5 * along(b, plates[i].at, foot, 4) + 3 * along(b, o, foot, 7);
   };
   /** 試每個位置，選壓得最少的；差不多就用前面的 */
-  const place = (i: number, text: string, size: number, spots: Pt[]): Label => {
+  const place = (i: number, text: string, size: number, spots: Pt[], key: string): Label => {
     const { at } = plates[i];
+    const kept = memo?.picks.get(key);
     const half = boxOf({ text, x: 0, y: 0, size }).w / 2;
     let best: Label | undefined;
     let least = Infinity;
+    let pick = 0;
     spots.forEach(([dx, dy], k) => {
       const label = { text, size, x: clamp(at[0] + dx, left + half + 4, p.w - half - 4), y: clamp(at[1] + dy, size / 2 + 2, p.h - size / 2 - 2) };
-      const c = cost(boxOf(label), i) + k * 4;
-      if (c < least) [least, best] = [c, label];
+      const c = cost(boxOf(label), i) + k * 4 - (k === kept ? STAY : 0);
+      if (c < least) [least, best, pick] = [c, label, k];
     });
+    memo?.picks.set(key, pick);
     return best!;
   };
   /** 散著的時候一種寫法，站到圓上另一種，滑過去的路上慢慢換 */
-  const blend = (i: number, text: string, size: number, loose: Pt[], round: Pt[]): Label => {
+  const blend = (i: number, what: 'name' | 'rank', text: string, size: number, loose: Pt[], round: Pt[]): Label => {
     const k = s.pull;
-    if (k <= 0) return place(i, text, size, loose);
-    const b = place(i, text, size, round);
+    const key = `${what}${i}`;
+    if (k <= 0) return place(i, text, size, loose, key);
+    const b = place(i, text, size, round, `${key} 圓`);
     if (k >= 1) return b;
-    const a = place(i, text, size, loose);
+    const a = place(i, text, size, loose, key);
     return { ...a, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   };
 
@@ -273,7 +308,7 @@ export function tagsOf(p: Plot, s: TasteState, left: number): Tag[] {
       const [x, y] = spin(out, t);
       return [x * (r + half + 5), y * (r + size * 0.8)];
     });
-    return blend(i, name, size, [[0, down], [-half * 1.2, down], [half * 1.2, down], [0, -down], [r + half + 5, 0], [-r - half - 5, 0]], [...around, [0, down], [0, -down]]);
+    return blend(i, 'name', name, size, [[0, down], [-half * 1.2, down], [half * 1.2, down], [0, -down], [r + half + 5, 0], [-r - half - 5, 0], [-half * 1.2, -down], [half * 1.2, -down]], [...around, [0, down], [0, -down]]);
   };
   const rankOf = (i: number) => {
     const { r } = plates[i];
@@ -281,7 +316,7 @@ export function tagsOf(p: Plot, s: TasteState, left: number): Tag[] {
     const gap = r + (small ? 9 : 13);
     const inward: Pt = i === WATER ? [0, -1] : [-at[0] / long(at), at[1] / long(at)];
     const corner = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]): Pt => [x * r * 0.98, y * r * 0.74]);
-    return blend(i, String(order.indexOf(i) + 1), small ? 21 : 27, corner, MIX.map((t) => spin([inward[0] * gap, inward[1] * gap], t)));
+    return blend(i, 'rank', String(order.indexOf(i) + 1), small ? 21 : 27, corner, MIX.map((t) => spin([inward[0] * gap, inward[1] * gap], t)));
   };
 
   // 先排不會動的，正在說的那一盤最後排，它讓大家

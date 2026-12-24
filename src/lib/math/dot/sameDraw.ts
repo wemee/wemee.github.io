@@ -4,7 +4,7 @@ import { num, type Plot, type View } from '../paper/plot';
 import { C, Crayon, TAU, flow, oval } from './crayon';
 import { ARM, FIXED, cosOf, share, shareName, tell, type Costume } from './same';
 import { FOODS, degrees, ranking } from './taste';
-import { isSmall } from './layout';
+import { BLOB, isSmall } from './layout';
 import { drawDish } from './tasteDraw';
 
 export interface SameState {
@@ -260,6 +260,11 @@ export function drawSame(p: Plot, s: SameState): void {
   if (Math.abs(c) < 0.985 && Math.abs(c) > 0.09) p.angle(foot, s.tip, O, { pen: 'red', r: small ? 11 : 15, width: 1.9, seed: 43 });
 
   p.arrow(O, FIXED, { width: small ? 4.4 : 6, head: small ? 16 : 22, seed: 51, part: 'b' });
+  // 黃點壓在頭和行李上面，才看得出要抓哪裡
+  g.fillStyle = YELLOW;
+  g.beginPath();
+  g.arc(...p.px(s.tip), BLOB, 0, 7);
+  g.fill();
   p.arrow(O, s.tip, { width: small ? 4.4 : 6, head: small ? 16 : 22, seed: 50, part: 'a' });
   if (s.costume === 'pull') {
     g.save();

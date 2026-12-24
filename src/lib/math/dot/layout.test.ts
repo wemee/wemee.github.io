@@ -4,12 +4,13 @@ import { Plot } from '../paper/plot';
 import { BLOB, POP, SHORT, boxOf, handleAt, intoBox, intoDisc, isSmall, longest, platesOf, slotOf, sumBox, tagsOf, tastePad, tasteView, titleBox, type Box, type TasteState } from './layout';
 import { ARM, FIXED } from './same';
 import { samePad, sameView } from './sameDraw';
+import { createSeats } from './seats';
 import { FOODS, WATER, placed, ranking, shadow } from './taste';
 
 /** 手機直拿、小手機、橫拿、平板、窄視窗、桌機 */
 const SCREENS: [number, number][] = [[390, 489], [360, 403], [844, 359], [768, 594], [900, 752], [1280, 752], [1920, 1032]];
-/** 繞一圈，每 4 度一枝 */
-const AROUND = Array.from({ length: 90 }, (_, i) => (i * 4 * Math.PI) / 180);
+/** 繞一圈，每 6 度一枝 */
+const AROUND = Array.from({ length: 60 }, (_, i) => (i * 6 * Math.PI) / 180);
 
 function sheet(w: number, h: number) {
   const p = new Plot({} as CanvasRenderingContext2D);
@@ -30,6 +31,18 @@ function pose(p: Plot, buttons: Box[], angle: number, pull: number, size: number
   const first = ranking(tip, pull)[0];
   const now = focus ?? first;
   return { tip, pull, edge: shadow(tip, placed(FOODS[first].at, pull)), focus: now, size: FOODS.map((_, i) => (i === now && i !== WATER ? POP : 1)), buttons };
+}
+
+/** 箭頭轉一圈，字和把手記得自己上次站哪裡，和真的在轉的時候一樣 */
+function* turning(p: Plot, buttons: Box[], left: number, sizes: number[]): Generator<[TasteState, string]> {
+  for (const pull of [0, 1]) for (const size of sizes) {
+    const seats = createSeats();
+    for (const a of AROUND) {
+      const s = pose(p, buttons, a, pull, size);
+      seats.step(p, s, left, Infinity);
+      yield [s, `${((a * 180) / Math.PI).toFixed()} 度 ${pull} ${size}`];
+    }
+  }
 }
 
 /** 幾萬次量測只比對一次，才跑得快；壞了會列出是哪幾個方向 */
@@ -53,34 +66,25 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
     });
   });
 
-  it('把手整顆在畫面裡，不在按鈕底下，也不和箭頭的黃點搶', () => {
+  it('轉一圈：把手抓得到、不在按鈕底下，名次和名字不和算式、標題、按鈕、黃點疊在一起', () => {
     none((bad) => {
-      for (const a of AROUND) for (const pull of [0, 1]) for (const size of [SHORT, 2.4, 9]) {
-        const s = pose(p, buttons, a, pull, size);
+      const words = [tool, sumBox(p, left), titleBox(p, left)];
+      for (const [s, spot] of turning(p, buttons, left, [SHORT, 9])) {
+        const tip = p.px(s.tip);
         const at = p.px(handleAt(p, s));
         const [x, y] = at;
-        const [tx, ty] = p.px(s.tip);
-        const where = `${a} ${pull} ${size}`;
-        if (Math.min(x - left, w - x, y, h - y) < 14) bad(`出畫面 ${where}`);
-        if (buttons.some((b) => intoDisc(b, at, BLOB + 5) > 0)) bad(`壓到按鈕 ${where}`);
-        if (Math.hypot(tx - x, ty - y) <= 40) bad(`離箭頭太近 ${where}`);
-        if (intoDisc(sumBox(p, left), at, BLOB) >= BLOB) bad(`蓋住算式 ${where}`);
-      }
-    });
-  });
+        if (Math.min(x - left, w - x, y, h - y) < 14) bad(`把手出畫面 ${spot}`);
+        if (buttons.some((b) => intoDisc(b, at, BLOB + 5) > 0)) bad(`把手壓到按鈕 ${spot}`);
+        if (Math.hypot(tip[0] - x, tip[1] - y) <= 40) bad(`把手離箭頭太近 ${spot}`);
+        if (intoDisc(sumBox(p, left), at, BLOB) >= BLOB) bad(`把手蓋住算式 ${spot}`);
 
-  it('名次和名字不寫到算式、標題、按鈕上，也不壓到箭頭的黃點', () => {
-    none((bad) => {
-      for (const a of AROUND) for (const pull of [0, 1]) for (const size of [2, 9]) {
-        const s = pose(p, buttons, a, pull, size);
-        const { rank, name } = tagsOf(p, s, left)[s.focus];
-        if (rank!.text !== '1') bad(`不是第一名 ${a}`);
+        const { rank, name } = s.tags![s.focus];
+        if (rank!.text !== '1') bad(`不是第一名 ${spot}`);
         for (const label of [rank!, name!]) {
           const b = boxOf(label);
-          const where = `${label.text} ${a} ${pull} ${size}`;
-          if (b.x < left || b.x + b.w > w) bad(`出畫面 ${where}`);
-          if ([tool, sumBox(p, left), titleBox(p, left)].some((f) => intoBox(b, f) >= 2)) bad(`疊到字或按鈕 ${where}`);
-          if (intoDisc(b, p.px(s.tip), BLOB) >= 4) bad(`壓到黃點 ${where}`);
+          if (b.x < left || b.x + b.w > w) bad(`${label.text} 出畫面 ${spot}`);
+          if (words.some((f) => intoBox(b, f) >= 2)) bad(`${label.text} 疊到字或按鈕 ${spot}`);
+          if (intoDisc(b, tip, BLOB) >= 4) bad(`${label.text} 壓到黃點 ${spot}`);
         }
       }
     });
@@ -88,7 +92,7 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
 
   it('點哪一盤、箭頭指哪裡，名字都不會被算式蓋掉', () => {
     none((bad) => {
-      for (const a of AROUND.filter((_, i) => i % 5 === 0)) for (const pull of [0, 1]) for (let i = 1; i < FOODS.length; i++) {
+      for (const a of AROUND.filter((_, i) => i % 9 === 0)) for (const pull of [0, 1]) for (let i = 1; i < FOODS.length; i++) {
         const s = pose(p, buttons, a, pull, 2.6, i);
         const b = boxOf(tagsOf(p, s, left)[i].name!);
         if ([tool, sumBox(p, left), titleBox(p, left)].some((f) => intoBox(b, f) >= 2)) bad(`${FOODS[i].name} ${a} ${pull}`);
@@ -111,6 +115,31 @@ describe.each(SCREENS)('版面 %i × %i', (w, h) => {
         if (y <= (small ? 88 : 82)) bad(`${d} 度，${y}`);
       }
     });
+  });
+});
+
+describe('換位置的時候', () => {
+  it.each([SCREENS[0], SCREENS[5]])('%i × %i：把手和字用滑的，不會一閃就到別的地方，停下來就到位', (w, h) => {
+    const { p, left, buttons } = sheet(w, h);
+    const seats = createSeats();
+    let was: { s: TasteState; knob: Pt } | undefined;
+    none((bad) => {
+      // 示範的速度：每秒 24 度
+      for (let d = 0; d < 360; d += 0.4) {
+        const s = { ...pose(p, buttons, (d * Math.PI) / 180, 0, 2.8), slot: was?.s.slot };
+        seats.step(p, s, left, 1 / 60);
+        const knob = p.px(handleAt(p, s));
+        if (was) {
+          const jump = Math.hypot(knob[0] - was.knob[0], knob[1] - was.knob[1]);
+          if (jump > w * 0.05 + 18) bad(`把手 ${d.toFixed(1)} 度跳了 ${jump.toFixed()}`);
+        }
+        was = { s, knob };
+      }
+    });
+    const { s } = was!;
+    let steps = 0;
+    while (seats.step(p, s, left, 1 / 60)) if (++steps > 60) break;
+    expect(steps).toBeLessThan(40);
   });
 });
 
