@@ -133,11 +133,15 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
     if (match) match.act('you', action);
     else {
       you.act(action);
-      pump.push(...you.events.map((event) => ({ side: 'you' as const, event })));
-      you.events = [];
+      collect();
     }
   };
   const pump: MatchEvent[] = [];
+  /** 單人：把盤面吐出來的事件收走。下一次 act 會清掉，所以每動一次就要收一次 */
+  const collect = () => {
+    pump.push(...you.events.map((event) => ({ side: 'you' as const, event })));
+    you.events = [];
+  };
   const handling = new Handling(() => you, act);
 
   // ── 版面 ──
@@ -354,9 +358,11 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
   const note = (text: string, seconds = 2) => (machineNote = { text, left: seconds });
 
   function consume({ side, event }: MatchEvent) {
-    const mine = side === 'you';
-    const board = mine ? layout.you : layout.machine;
-    const human = mine && mode !== 'demo' && !auto;
+    // 代打的盤面在你這邊，但不是你打的：聲音小一點，也不要每一塊都震
+    const mine = side === 'you' && !auto;
+    const by = mine ? 'you' : 'machine';
+    const board = side === 'you' ? layout.you : layout.machine;
+    const human = mine && mode !== 'demo';
     switch (event.kind) {
       case 'move': if (human) hit.move(); break;
       case 'rotate': if (human) hit.rotate(); break;
@@ -368,7 +374,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
           const top = Math.min(...event.cells.map(([, y]) => y));
           f.smears.push({ type: event.type, cells: event.cells, from: Math.max(0, top - event.from), age: 0 });
           f.thump = 1;
-          hit.drop(side);
+          hit.drop(by);
           if (mine && !still) {
             shake.hit(0.2);
             for (const [x, y] of event.cells) {
@@ -392,7 +398,7 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
       case 'clear':
         if (event.count === 4) landFour(side);
         else {
-          hit.clear(event.count, side);
+          hit.clear(event.count, by);
           if (mine && !still) shake.hit(0.16 * event.count);
           if (event.spin && mine) say('轉進去了', 1.4);
         }
@@ -421,9 +427,11 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
 
   /** 那一刻 */
   function landFour(side: Side) {
-    four = { side, age: 0 };
-    hit.four(side);
-    if (side === 'you') {
+    // 代打幾秒就消一次四行，每次都蓋上大字會看不到盤面
+    if (!auto) four = { side, age: 0 };
+    const mine = side === 'you' && !auto;
+    hit.four(mine ? 'you' : 'machine');
+    if (mine) {
       loop.freeze(still ? 0 : 110);
       shake.hit(1);
       if (!still) {
@@ -632,7 +640,10 @@ export function createGame(stage: HTMLElement, paper: HTMLElement, hooks: GameHo
         match.step();
         band.tempo(match.level);
       } else {
-        auto?.update();
+        if (auto) {
+          auto.update();
+          collect();
+        }
         act('tick');
         band.tempo(you.level);
       }
