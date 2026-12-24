@@ -1,5 +1,6 @@
 /** 第 3 站：從正上方看一排天線，把那條亮路轉到山屋，再把暗縫轉到帳篷 */
-import { finish } from '@/components/rf/finish';
+import { finish, tuck } from '@/components/rf/finish';
+import { docked } from '@/components/rf/dock';
 import { setScale } from '@/components/rf/margin';
 import { mountRadio } from '@/components/rf/radio';
 import { fitCanvas } from '@/lib/kit/canvas';
@@ -280,6 +281,9 @@ function arrive() {
   hut.el.classList.add('is-glad');
   setTimeout(() => hut.el.classList.remove('is-glad'), 1700);
   finish('antenna', `每根只晚 ${Math.abs(delayNs(row)).toFixed(2)} 奈秒。`);
+  // 矮手機上布條佔掉半張地圖，鏡頭退到人、山屋、帳篷擠成一團。讀完就自己收，鏡頭回來了帳篷才抗議
+  const tight = docked() && map.view.height < 380;
+  if (tight) setTimeout(tuck, 3600);
   // 先讓人高興一下，帳篷再抗議
   setTimeout(() => {
     opened = true;
@@ -287,7 +291,7 @@ function arrive() {
     idle = 0;
     apply({});
     speak();
-  }, 1900);
+  }, tight ? 4800 : 1900);
 }
 let opened = false;
 

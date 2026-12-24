@@ -568,9 +568,9 @@ function solve() {
   air.arrived();
   bubble.textContent = message.text;
   say('整句都聽到了！', true);
-  finish('multipath', `才 ${Math.round(moved)} 公分。`);
-  // 布條上那句「挪一個拳頭」對沒挪的人不成立
-  if (moved < 2) $('#rf-finish .line').textContent = '一步都沒走，換個頻率就通了。訊息到回音壁。';
+  // 沒挪的人是轉頻率過關的
+  if (moved < 2) finish('multipath', '一步都沒走，換個頻率就通了。訊息到回音壁。', { whole: true });
+  else finish('multipath', `才 ${Math.round(moved)} 公分。`);
   keys.forEach((k, i) => setTimeout(() => ((k.disabled = false), sound.click({ freq: 1200 + i * 300 })), 1500 + i * 160));
   score();
   scoreboard.hidden = true;

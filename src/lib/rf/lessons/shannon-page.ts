@@ -2,7 +2,7 @@
  * 沙沙林這一頁：沙沙聲一直往下掉，拉直，疊成針，掉出一個字。
  * 收訊號在 shannon.ts、畫圖在 shannon-view.ts，這裡只管人做了什麼。
  */
-import { finish } from '@/components/rf/finish';
+import { finish, tuck } from '@/components/rf/finish';
 import { mountRadio } from '@/components/rf/radio';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
@@ -357,7 +357,7 @@ function show(dt: number) {
 /** 每次碰到控制項 */
 function touch(by: 'ear' | 'other') {
   // 解開之後接著玩：布條讓開，林子和旋鈕留在同一屏。剛掛上去的那一下不算
-  if (solved && performance.now() - cheered > 1500) $('#rf-finish').classList.add('is-tucked');
+  if (solved && performance.now() - cheered > 1500) tuck();
   if (touched) return;
   touched = true;
   receiver.dice = [...FIRST_NOISE];
