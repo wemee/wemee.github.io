@@ -10,6 +10,7 @@ import { onDrag } from '@/lib/kit/input';
 import { reducedMotion } from '@/lib/kit/juice';
 import { angleOf, clamp, ratioOf, snap, SWEEP, valueOf, type KnobRange } from './dial';
 import { find } from './dom';
+import { writeNumber } from './numeral';
 
 export interface Knob {
   /** 設值只動畫面，不會呼叫 callback */
@@ -22,7 +23,7 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
   const el = find(target);
   const { min, max, step, scale, unit = '', digits } = el.dataset;
   const range: KnobRange = { min: Number(min), max: Number(max), step: Number(step), scale: scale === 'log' ? 'log' : 'linear' };
-  const out = el.closest('[data-ph-knob]')?.querySelector<HTMLElement>('[data-out]')?.firstChild;
+  const out = el.closest('[data-ph-knob]')?.querySelector<HTMLElement>('[data-out] > span');
   // 行程再細也只分 40 格來響，不然會變成一片雜音
   const notches = Math.min(40, Math.round((range.max - range.min) / range.step));
   let value = Number(el.getAttribute('aria-valuenow'));
@@ -34,7 +35,7 @@ export function knob(target: string | HTMLElement, onTurn?: (value: number) => v
     el.style.setProperty('--turn', `${angleOf(range, value)}deg`);
     el.setAttribute('aria-valuenow', String(value));
     el.setAttribute('aria-valuetext', text + unit);
-    if (out) out.textContent = text;
+    if (out) writeNumber(out, text);
   };
   const turn = (next: number) => {
     const before = value;
