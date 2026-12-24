@@ -1189,7 +1189,8 @@ const intake = createIntake({
   tool: 'digit-recognition',
   accept: 'image/*,.heic,.heif,.tif,.tiff',
   onFiles: ([file]) => void open(file),
-  onReject: () => (takeOver(), note(say.LINES.cantOpen, true)),
+  // 混著丟的時候照片已經在讀了，等一下就換成照片的話，不要搶著說
+  onReject: (_, some) => some || (takeOver(), note(say.LINES.notPhoto, true)),
 });
 $('.photo').addEventListener('click', intake.pick);
 async function open(file: File) {

@@ -140,7 +140,7 @@ export const works: Work[] = [
   tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '打字就變成一張。塗花它，看它還掃不掃得到。', since: '2025-05', color: '#22252b' }),
   tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？夾扁就好，HEIC 也吃。', since: '2026-01', color: '#e2321f' }),
   tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '照片丟進來就對好頭，排滿一張 4×6 去印。', since: '2026-01', color: '#ffc61a' }),
-  tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
+  tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，十個候選搶著認；想辦法騙它認錯。', since: '2026-01', color: '#24362f' }),
   tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '檢查碼對的假身分證與卡號，改一碼看它抓不抓得到。', since: '2026-06', color: '#5b7083' }),
   tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '照抄數字，菇就種進土裡。時間到，自己冒出來。', since: '2026-04', color: '#ffc61a' }),
 ];

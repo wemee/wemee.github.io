@@ -129,13 +129,14 @@
 | `wemee:lab:runs` | 1 | `{ n, at: { 課程 id: 編號 } }` | `src/lib/lab/live/runs.ts` |
 | `wemee:rf:trek` | 1 | `{ done, pack }`：電波課走到哪、帶著什麼 | `src/lib/rf/map/trek.ts` |
 | `wemee:id-photo` | 1 | `{ spec, paper, custom: { w, h }, measured }`：上次選的規格和相紙、自訂尺寸（公釐）、每種相紙印出來那把 10 公分的尺量到幾公釐。照片不存 | `src/components/tools/IDPhoto/booth.ts` |
+| `wemee:digits` | 1 | `{ [數字]: { said, sure, ink, seen } }`：錯題本，每個數字騙到它說什麼、筆畫、它看到的 28×28 | `src/lib/digits/book.ts` |
 | `wemee:tools:recent` | — | `{ [工具 id]: 毫秒 }` | `src/lib/tools/recent.ts` |
 
 只活一下子的：sessionStorage `wemee:read:turn`（翻頁方向）、`wemee:tools:handoff`（交接檔案的鑰匙），以及 IndexedDB `wemee-tools-handoff`（交接的檔案，領到就刪，5 分鐘過期）。
 
 ### 1.3 沒有存任何東西的（讀碼）
 
-- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、image-lab、test-data、digit-recognition。
+- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、image-lab、test-data。
 - 沒有 `theme` key（部落格的深色跟著系統），自家程式沒有寫 cookie。
 - `tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
 
@@ -154,7 +155,7 @@
 |---|---|
 | 下樓梯 | `src/lib/games/StairsGameCore.ts`、`src/lib/games/core/GameCore.ts`、`src/lib/games/core/ScoringStrategy.ts`、`src/lib/ai/agents/StairsWeightsAgent.ts` 的輸入與網路、`src/lib/games/stairs/fixtures/old-version.json`、`public/models/stairs/model_weights.json`、`ml-training/stairs-rl/`、`package.json` 的 `build:rl-core` |
 | 貪吃蛇 | `src/lib/games/SnakeGameCore.ts`、`src/lib/games/SnakeAI.ts`、`public/models/snake/snake_lidar_weights.json`、`ml-training/environments/`、`ml-training/snake-rl/` |
-| 手寫辨識 | `public/models/mnist/model.json`、`public/models/mnist/group1-shard1of1.bin`、`_DigitRecognition.tsx:102-164` 的前處理數字、`ml-training/mnist/` |
+| 手寫辨識 | `public/models/mnist/model.json`、`public/models/mnist/group1-shard1of1.bin`、`src/lib/digits/ink.ts` 的前處理、`src/lib/digits/net.ts` 的推論、`ml-training/mnist/` |
 
 - 想加新玩法：另開新 Core 檔，舊 Core 留給「看 AI 玩」模式。下樓梯就是這樣：玩家玩的規則是 `src/lib/games/stairs/StairwellCore.ts`，和模型無關，可以改。
 - 只改畫面、動畫、音效、輸入方式，不碰 Core，是安全的。
@@ -268,11 +269,11 @@
 
 ### 2.4 手寫辨識（CNN）
 
-**載入**：`src/pages/tools/digit-recognition/_DigitRecognition.tsx:243`，`window.tf.loadLayersModel('/models/mnist/model.json')`，TF.js 4.17.0（`index.astro:63`）。`model.json` 會用相對路徑抓同資料夾的 `group1-shard1of1.bin`，兩檔要放一起。
+**載入**：`src/lib/digits/net.ts` 自己讀 `/models/mnist/model.json` 和同資料夾的 `group1-shard1of1.bin`，自己算，不用 TF.js。答案和 TF.js 對過（`digits.test.ts` 的 fixtures），誤差要在 1e-5 內。
 
 **輸入**：`[1, 28, 28, 1]`，值 0–1，**黑底白字**。輸出 10 個機率。
 
-**前處理**（`:102-164`，畫布設定 `:25-32`）：
+**前處理**（`src/lib/digits/ink.ts`）：
 1. 畫布 280×280，筆寬 15，白色。
 2. 只看紅色通道，大於 200 算墨水，找外框，外擴 20px，補成正方形。
 3. 縮到 20×20，放在 28×28 的 (4, 4)。
@@ -550,7 +551,6 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | Google Analytics | `Head.astro` | 見 4.7 |
 | KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
 | Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新 |
-| TF.js 4.17.0 | `src/pages/tools/digit-recognition/index.astro:63` | 程式只認 `window.tf`。全站只剩這一頁用 TF.js |
 | CARTO 深色圖磚 | `src/pages/tools/parking/_map.ts` | 見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |
@@ -574,7 +574,6 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 **「資料不上傳」的承諾**
 - 寫在工具頁的頁尾（`shell/Foot.astro`）、`ToolLayout` 的承諾、首頁和各工具頁。工具頁唯一的 fetch 是 `src/lib/notepad/clipboard.ts:133`，讀的是圖片本身。翻新不可加入會上傳使用者內容的東西。
-- 手寫辨識頁寫「不需網路」，但 TF.js 來自 CDN，嚴格說不成立。改成 npm 版或改文案都可以。
 
 ---
 

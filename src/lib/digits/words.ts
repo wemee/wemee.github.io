@@ -63,6 +63,7 @@ export const LINES = {
   small: '寫大一點，它們看不清楚。',
   blank: '這張找不到字。白紙黑字，拍近一點。',
   cantOpen: '這張打不開，換一張。',
+  notPhoto: '這裡只看照片。',
   all: '十個都騙到了。',
   askAll: ['十個都', '騙到了。'],
   regret: '剛剛那個不算',
