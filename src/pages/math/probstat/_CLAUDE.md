@@ -11,6 +11,23 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 
+### 第 5 課 markov、第 6 課 entropy（已換新）
+
+都在 `src/lib/math/probstat/lessons/`，規則、畫法、接線分開：
+
+| 檔案 | 做什麼 |
+|---|---|
+| `markov.ts` | 藏起來的地形、醉漢的四條規則（Metropolis）、對答案的等高線、漏掉哪一塊 |
+| `markovArt.ts`／`markovMount.ts` | 鞋印和醉漢／第一張圖的接線 |
+| `rooms.ts`／`markovRooms.ts` | 第二張圖：五個房間六十個人。`WIDE` 給電腦、`TALL` 給手機，是兩張不同的平面圖，門的編號共用 |
+| `entropy.ts` | 問題樹：`total`（總題數）、`waste`（每題白問幾題）、`cleverest`（霍夫曼） |
+| `entropyArt.ts`／`entropyMount.ts` | 六種點心、紙條、同學／圈選、掉落、搬點心 |
+
+- 加一張藏起來的地形：在 `markov.ts` 寫一個 `Terrain`（高度 0～1），再加進 `markovMount.ts` 的紙。步長要用模擬挑，`markov.sim.test.ts` 管「第 2 張紙預設會漏掉一座、拉開才過得了」。
+- 筆記裡寫的數字（30 題、34 題、57 題、白問 27 題、「只剩四成多」、廁所四分之一）全部有測試，改了規則先看測試。
+- 改點心的天數要一起改筆記：16 天、8／4／2／1／1 剛好都是 2 的次方，熵才會是整數題。
+- 紅筆字一律先判定再寫，不要在 `play` 裡每一幀呼叫 `check`。
+
 ## What's here
 
 6-page teaching subsection.
@@ -24,8 +41,6 @@ copy).
 | `lln-clt`        | 1       | `LLNCLTScene`         | Mode toggle (LLN / CLT), 4 sources |
 | `bayes`          | 2       | `BayesScene`          | Beta-Binomial conjugate          |
 | `mle`            | 2       | `MLEScatterScene` + `MLEContourScene` (share `MLEModel`) | Drag-on-canvas points |
-| `markov`         | 3       | `MarkovScene`         | M-H animation, 4 target densities |
-| `entropy`        | 3       | `EntropyScene`        | Drag-on-canvas bars, 2 distributions |
 
 
 Live at https://wemee.github.io/math/probstat/
@@ -58,9 +73,7 @@ src/
 │   ├── BayesScene.ts               # Beta(α, β) prior + posterior curves
 │   ├── MLEScene.ts                 # Exports MLEModel (shared data) +
 │   │                               # MLEScatterScene + MLEContourScene.
-│   │                               # Both scenes subscribe via model.onChange().
-│   ├── MarkovScene.ts              # 2D Metropolis-Hastings + heatmap background
-│   └── EntropyScene.ts             # Two K=5 categorical bar charts side by side
+│                                   # Both scenes subscribe via model.onChange().
 └── pages/math/probstat/
     ├── index.astro                 # 封面＋目錄（資料從 works.ts 來）
     ├── distributions.astro
@@ -98,11 +111,6 @@ block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
 5. Add a button + a `[data-params]` block in `distributions.astro`.
 6. Wire its sliders in the page's `<script>`.
 
-### Add a target density to `markov`
-1. Add a `TargetKind` literal in `MarkovScene.ts`.
-2. Add an entry to the `TARGETS` map with energy fn, xRange/yRange, init point.
-3. Add a button to `markov.astro`'s `target-list`.
-
 ### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
 1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
    template most-isolated-from-shared-data; copy `mle.astro` if you need a shared
@@ -128,8 +136,8 @@ reads refs. If refs are declared after `new ...Scene(...)`, they're in the
 Temporal Dead Zone and throw a silent ReferenceError that kills the rest of
 the DOMContentLoaded callback. See calculus CLAUDE.md for details.
 
-### Pointer-drag interactions (mle, entropy)
-Both pages use direct pointer event handlers on the canvas (not `mousedown`,
+### Pointer-drag interactions (mle)
+The page uses direct pointer event handlers on the canvas (not `mousedown`,
 not React events). Pattern:
 ```ts
 this.canvas.style.touchAction = 'none'; // disable pull-to-refresh on touch
@@ -150,29 +158,26 @@ The MLE scene also uses `cursor: grab/grabbing` for affordance.
 Both scenes share the same canvas dimensions (set via CSS `height`), and
 both extend `Canvas2DBase` (DPR + ResizeObserver each).
 
-### Animation (lln-clt, markov)
-Both use a `requestAnimationFrame` loop that calls a per-frame step
+### Animation (lln-clt)
+Uses a `requestAnimationFrame` loop that calls a per-frame step
 function then `scheduleRender()`. Loops are guarded by an `isRunning` flag
 so calling `toggleRun()` / `stop()` cleanly cancels.
 
 Speed-per-frame varies by page:
 - `LLNCLTScene` — LLN scales steps with `n` (4 + n/200), CLT is 6 trials/frame
-- `MarkovScene` — exposes a slider (1–50 steps/frame); default 4
 
 ### Math
 - All entropy / KL / cross-entropy values are in **bits** (log base 2).
 - Sample variance corrections (n vs n-1) not made — using "true" parameters for
   theoretical curves and treating empirical as descriptive only.
 - MLE for linear regression uses closed-form OLS (no iterative optimizer).
-- M-H acceptance is computed in log-space: `α = exp(curEnergy - proposedEnergy)`
-  to avoid underflow with high-energy proposals.
 
 ### Canvas 2D rendering
 Same conventions as calculus:
 - CSS-pixel coords (DPR already applied in `Canvas2DBase.setupCanvas`).
 - Each scene defines its own world-to-screen helpers; layout is too varied
   to share.
-- Heatmaps (markov, mle-contour) cache an `ImageData` and only rebuild on
+- Heatmaps (mle-contour) cache an `ImageData` and only rebuild on
   target change / resize.
 
 ### Teaching copy style
@@ -201,9 +206,6 @@ plus the `tagline` slot for 2.
 - **Numerical Beta CDF inversion** (for credible intervals on `bayes`): would
   require Newton iteration on regularized incomplete Beta. Pages show prior
   mean / posterior mean / observed rate instead.
-- **Higher-dimensional MCMC**: 2D is the right balance for a single-canvas
-  visualization. HMC / NUTS / parallel tempering would each be a separate
-  page.
 - **Mutual information / conditional entropy**: could be added to `entropy`
   but would require a 2D categorical joint — more controls than fits the
   page.
@@ -215,19 +217,14 @@ plus the `tagline` slot for 2.
 - `mle.astro` references the regression / loss surface intuition from the
   calculus gradient page.
 - `bayes.astro` mentions L2 = Gaussian prior — relevant to ML readers.
-- `entropy.astro` mentions softmax + cross-entropy loss for classification.
-- `markov.astro` connects to RL (Boltzmann distribution, PPO KL constraint).
+- `entropy.astro` 連到 /lab/llm/（損失就是交叉熵）、夏農極限、Ising、貝爾不等式。
+- `markov.astro` 連到貝氏那一課和 Ising（同一套規則）。
 
 ## Common modifications (recipes)
 
 ### "The teaching paragraph about X is wrong"
 Find the paragraph in the page's `.astro` file inside the
 `<section class="mt-12 max-w-3xl mx-auto prose-content">` block.
-
-### "The accept rate on `markov` is hovering at 8% on banana"
-The banana target's energy scaling needs a smaller proposal σ. Default 0.5
-is tuned for bimodal; suggest the user pull σ to ~0.2 for banana. Could also
-add a per-target default σ if it becomes a recurring confusion.
 
 ### "Reorder curriculum"
 Reorder `MATH_SECTIONS.probstat.pages` in `mathSections.ts`. MathPageNav recomputes
@@ -241,9 +238,6 @@ prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
   is set both in CSS (`style="touch-action: none"` on the canvas inline) AND
   in the scene constructor (`this.canvas.style.touchAction = 'none'`). Both
   needed because Astro static class can be overridden by user agent stylesheet.
-- **Markov heatmap looks flat**: the heatmap is normalized by min-energy, but
-  if the target's energy range is huge (>50), the gamma curve flattens out.
-  Bump the `Math.pow(t, 0.5)` exponent to 0.3.
 - **`logGamma` returns NaN**: input was ≤ 0. Beta PDF guards against this
   but if you add a new distribution, make sure you bound params away from 0.
 - **`betaPDF` spikes when α or β large**: PDF height grows with α+β; the
