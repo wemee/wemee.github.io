@@ -120,7 +120,7 @@ plt.show()
         ),
         md(
             """
-正則化後，訓練準確率不再貼到 100%，但**測試準確率提升**——犧牲一點背書能力，換來更好的泛化。
+訓練準確率還是貼到 100%：這點強度攔不住它背書。測試準確率倒是多了一分左右。想拉開更多，最有效的是更多資料。
 
 > **Data augmentation** 是另一招：對訓練影像隨機平移、旋轉、翻轉，等於免費變出更多樣本，是視覺任務對抗過擬合的標配（`torchvision.transforms` 內建）。
 
@@ -189,37 +189,57 @@ print("使用裝置:", device)
             """
 ## 2. 為什麼 GPU 快？
 
-神經網路的核心是**大量矩陣相乘**。CPU 有少數幾個強核心、循序處理；GPU 有數千個小核心，能**同時**算成千上萬個乘加。下面量一次看看——但先講清楚一個誠實的提醒：
+神經網路的核心是**大量矩陣相乘**。CPU 有十個上下的強核心，GPU 有成千上萬個小的運算單元，能**同時**算大量的乘加。
+
+下面從 64×64 量到 4000×4000，兩件事要小心：
+
+- **按碼表之前要先等 GPU**。`a @ b` 在 GPU 上只是把工作丟過去，Python 馬上就往下走，所以要用 `synchronize()` 等它真的做完。沒等就按下去的時間也一起記下來，看它差多少。
+- **第一次會特別慢**（要暖身），電腦也可能剛好在忙別的。所以兩邊輪流量很多次，各取最快的那一次。
 """
         ),
         code(
             """
 import time
 
-def bench(dev, size=4000, reps=20):
+def bench(dev, size=4000, reps=4):
+    \"\"\"乘一次要幾毫秒，量 reps 次取最快的。回傳 [等到真的算完, 沒等就按碼表]\"\"\"
     a = torch.randn(size, size, device=dev)
     b = torch.randn(size, size, device=dev)
-    if dev != "cpu":
-        (a @ b); torch.mps.synchronize() if dev == "mps" else torch.cuda.synchronize()
-    t = time.perf_counter()
+    real = early = float("inf")
     for _ in range(reps):
+        t = time.perf_counter()
         c = a @ b
-    if dev == "mps": torch.mps.synchronize()
-    elif dev == "cuda": torch.cuda.synchronize()
-    return (time.perf_counter() - t) / reps
+        early = min(early, time.perf_counter() - t)
+        if dev == "mps": torch.mps.synchronize()
+        elif dev == "cuda": torch.cuda.synchronize()
+        real = min(real, time.perf_counter() - t)
+    return [real * 1000, early * 1000]
 
-cpu_t = bench("cpu")
-print(f"CPU:  {cpu_t * 1000:7.1f} ms / matmul")
+sizes = [64, 128, 256, 512, 1024, 2048, 4000]
+devices = ["cpu"] if device == "cpu" else ["cpu", device]
+best = {}
+for _ in range(6):                       # 兩邊輪流量好幾輪，才公平
+    for size in sizes:
+        for dev in devices:
+            got = bench(dev, size, reps=60 if size < 1000 else 4)
+            best[dev, size] = [min(p) for p in zip(got, best.get((dev, size), got))]
+
+print(" size |   CPU ms |   GPU ms | 沒等 GPU")
+for size in sizes:
+    row = best["cpu", size][:1] + (best[device, size] if device != "cpu" else [])
+    print(f"{size:5} | " + " | ".join(f"{ms:8.3f}" for ms in row))
 if device != "cpu":
-    gpu_t = bench(device)
-    print(f"{device.upper():4}: {gpu_t * 1000:7.1f} ms / matmul")
-    print(f"\\n{device} 相對 CPU：{cpu_t / gpu_t:.1f}×（>1 才是加速）")
-    print("註：Mac 的 MPS 在這種中等大小的『單一』運算上，常因啟動/傳輸成本看不出優勢，")
-    print("    甚至比 CPU 慢。真正的加速在 Colab 的 CUDA GPU + 大模型整段訓練時才顯著（常達數十倍）。")
+    print(f"\\n4000×4000：{device} 比 CPU 快 {best['cpu', 4000][0] / best[device, 4000][0]:.1f} 倍")
 """
         ),
         md(
             """
+看表最上面和最下面兩列：矩陣小的時候 CPU 贏，大了才換 GPU 贏。GPU 每次開工都有一筆固定的開銷，矩陣太小，還沒攤平就算完了。
+
+贏多少要看機器。Apple 晶片的 CPU 本來就有專門算矩陣的單元，差距沒有 Colab 的 CUDA GPU 那麼大。
+
+最右邊那一欄從頭到尾都不到 0.3 毫秒，因為它量到的只是「把工作丟過去」要多久。
+
 ## 3. 裝置無關的訓練
 
 把**模型**和**每個 batch 的資料**都 `.to(device)`，其餘程式碼一字不改。這就是讓同一份程式在 CPU 與 GPU 上都能跑的全部訣竅。
@@ -242,7 +262,7 @@ for xb, yb in loader:
 
 ## 練習
 
-1. 把 benchmark 的矩陣 `size` 從 4000 改成 1000 和 8000，加速比怎麼變？
+1. 在 `sizes` 裡多加幾個 256 到 1024 之間的數字，找出你的電腦是從多大開始換 GPU 贏。
 2. 在 Colab 開 GPU，把第 04 課的 CNN 用全部 6 萬筆 MNIST 訓練，比 CPU 快多少？
 
 下一課，學會站在巨人肩膀上——**遷移學習**。
@@ -391,7 +411,7 @@ print(f"從零訓練的小 CNN：                       {scratch_acc:.1%}")
 
 ## 練習
 
-1. 把訓練資料從 600 減到 100，兩種做法的差距會拉得更大嗎？
+1. 把訓練資料從 1500 減到 100，兩種做法的差距會拉得更大嗎？
 2. 試著解凍 resnet 最後一個 block，用很小的 lr 一起微調，準確率有提升嗎？
 
 最後一課，把所有東西串成一個**完整專案**並談部署。
@@ -416,7 +436,7 @@ def lesson_08() -> None:
 
 - 串起完整流程：資料 → CNN（含 dropout）→ 訓練/驗證 → 評估
 - 用 `torch.save` / `load_state_dict` 存檔與載入模型
-- 認識部署選項（ONNX、TF.js）——呼應本站用 TF.js 在瀏覽器跑模型的遊戲 AI
+- 認識部署選項（ONNX、TF.js、在瀏覽器裡自己重建）
 """
         ),
         md(
@@ -457,23 +477,26 @@ plt.show()
         ),
         code(
             """
-model = nn.Sequential(
-    nn.Conv2d(1, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Dropout(0.3),
-    nn.Linear(64 * 7 * 7, 128), nn.ReLU(),
-    nn.Linear(128, 10),
-).to(device)
+def make_model():
+    return nn.Sequential(
+        nn.Conv2d(1, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+        nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+        nn.Flatten(), nn.Dropout(0.3),
+        nn.Linear(64 * 7 * 7, 128), nn.ReLU(),
+        nn.Linear(128, 10),
+    ).to(device)
+
+model = make_model()
 
 opt = torch.optim.Adam(model.parameters(), lr=1e-3)
 crit = nn.CrossEntropyLoss()
 
-def accuracy(loader):
-    model.eval(); c = 0; n = 0
+def accuracy(net, loader):
+    net.eval(); c = 0; n = 0
     with torch.no_grad():
         for xb, yb in loader:
             xb, yb = xb.to(device), yb.to(device)
-            c += (model(xb).argmax(1) == yb).sum().item(); n += len(yb)
+            c += (net(xb).argmax(1) == yb).sum().item(); n += len(yb)
     return c / n
 
 for epoch in range(5):
@@ -481,14 +504,14 @@ for epoch in range(5):
     for xb, yb in train_loader:
         xb, yb = xb.to(device), yb.to(device)
         opt.zero_grad(); crit(model(xb), yb).backward(); opt.step()
-    print(f"epoch {epoch + 1}: test acc = {accuracy(test_loader):.1%}")
+    print(f"epoch {epoch + 1}: test acc = {accuracy(model, test_loader):.1%}")
 """
         ),
         md(
             """
 ## 3. 存檔與載入
 
-訓練好的模型要能存下來、之後直接載入用，不必重訓。慣例是只存 `state_dict`（參數）。
+訓練好的模型要能存下來、之後直接載入用，不必重訓。慣例是只存 `state_dict`（參數），所以載入的那一邊要有同一份 `make_model()`。
 """
         ),
         code(
@@ -497,12 +520,12 @@ for epoch in range(5):
 torch.save(model.state_dict(), "fashion_cnn.pt")
 print("已儲存 fashion_cnn.pt")
 
-# 載入到一個結構相同的新模型
-import copy
-fresh = copy.deepcopy(model)            # 同樣的結構
+# 蓋一個全新的網路，裡面是亂數；載入前後各考一次，才知道檔案真的有用
+fresh = make_model()
+print(f"載入前：{accuracy(fresh, test_loader):.1%}")
 fresh.load_state_dict(torch.load("fashion_cnn.pt"))
 fresh.eval()
-print(f"重新載入後的測試準確率：{accuracy(test_loader):.1%}  (應與訓練後一致)")
+print(f"載入後：{accuracy(fresh, test_loader):.1%}  (應與訓練後一致)")
 """
         ),
         md(
@@ -512,7 +535,8 @@ print(f"重新載入後的測試準確率：{accuracy(test_loader):.1%}  (應與
 訓練只是第一步，要用起來得**部署**。常見路線：
 
 - **ONNX**：`torch.onnx.export(model, sample, "model.onnx")` 匯出成跨框架的標準格式，可在伺服器、行動裝置、瀏覽器執行。
-- **TF.js**：把模型轉成 TensorFlow.js，**直接在瀏覽器跑、零後端**——本站的遊戲 AI agent 就是用這條路（見 `/game` 的強化學習對手）。流程是 PyTorch →（ONNX）→ TensorFlow → TF.js。
+- **TF.js**：把模型轉成 TensorFlow.js，**直接在瀏覽器跑、零後端**。本站的手寫數字辨識（`/tools/digit-recognition/`）用的就是 TF.js。
+- **自己重建**：網路很小的話，把 `state_dict` 存成 JSON，在 JavaScript 裡照著乘和加就好。本站貪吃蛇和下樓梯的 AI 走這條路。
 - **API 服務**：用 FastAPI 等包成推論 API。
 
 ```python

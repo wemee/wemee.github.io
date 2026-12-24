@@ -241,7 +241,7 @@ def lesson_03() -> None:
 ## 學習目標
 
 - 背下訓練迴圈的四拍：**forward → loss → backward → step**
-- 認識損失函數（`CrossEntropyLoss`）與優化器（`Adam`）
+- 認識損失函數（`CrossEntropyLoss`）與 optimizer（`Adam`）
 - 訓練上一課的網路，畫出 loss 曲線與學成的決策邊界
 """
         ),
@@ -333,7 +333,7 @@ plt.title("Learned decision boundary"); plt.show()
 ## 小結
 
 - 訓練迴圈四拍：`zero_grad` → `backward` → `step`，包夾著 forward + loss。
-- `CrossEntropyLoss` 配分類、`Adam` 是好用的預設優化器。
+- `CrossEntropyLoss` 配分類、`Adam` 是好用的預設 optimizer。
 - loss 曲線下降 = 網路在學；學完的決策邊界能彎曲貼合資料。
 - 評估/畫圖時用 `torch.no_grad()`，省記憶體也更快。
 

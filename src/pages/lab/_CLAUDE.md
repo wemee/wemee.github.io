@@ -108,8 +108,10 @@ cross-attention↔self-attention、遷移學習/CNN/正則化(CV↔pytorch)、�
 # 若不存在：uv venv notebooks/.venv --python 3.13
 #          uv pip install --python notebooks/.venv/bin/python matplotlib nbconvert ipykernel pillow
 
-# 產所有預覽圖
+# 產 matplotlib 和 scikit-learn 的預覽圖
 notebooks/.venv/bin/python notebooks/gen_previews.py
+# 其他軌的函式也在同一支，單獨呼叫
+(cd notebooks && .venv/bin/python -c 'import gen_previews as g; g.boost_01_ensembles()')
 
 # 執行 notebook 嵌入輸出（GitHub 渲染用）。需先註冊一次 kernel：
 # notebooks/.venv/bin/python -m ipykernel install --user --name wemee-lab
@@ -137,6 +139,7 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 - **`ml/scikit-learn`**：世界觀 → 分類/決策邊界 → 迴歸 → Pipeline → 評估 → 非監督 → 樹模型 → 端到端實戰。
 - **`ml/boosting`**：集成概念 → 梯度提升直覺 → XGBoost → early stopping → 調參 → LightGBM → SHAP → Kaggle 實戰。需 `xgboost`/`lightgbm`/`shap`。
 - **`ml/pytorch`**：tensor/autograd → 神經網路 → 訓練迴圈 → CNN → 正則化 → GPU → 遷移學習 → 部署。需 `torch`/`torchvision`；用 MNIST/CIFAR/FashionMNIST（執行時下載到 `notebooks/**/data/`，已 gitignore）。
+  04、06、07 的預覽圖要和 notebook 印的分數一致，由 `uv run notebooks/ml/pytorch/_web_data.py previews` 產生，不在 `gen_previews.py`。
 - **`llm/from-scratch`**（獨立 `llm` 軌道）：tokenization → 預測下一字 → 自注意力 → Transformer → 訓練 → KV cache → SFT → DPO。從零手刻迷你 GPT。共用素材在 `notebooks/_llm_shared.py`（唐詩語料 `CORPUS` + 模型原始碼 `GPT_SRC`，以字串注入各 notebook）。
 - **`agent/from-scratch`**（獨立 `agent` 軌道）：什麼是 agent/載入 Qwen → tool calling 本質 → 手刻 ReAct 迴圈 → 多工具與路由 → 記憶與摘要 → RAG agent → 多代理(planner+executor) → 實戰專案+免費 API sidebar。**手刻為主、本地 Qwen 為主、零框架。** 共用素材在 `notebooks/_agent_shared.py`（`LOAD_SRC` Qwen 4-bit 載入 + `chat()` 助手、`KB_SRC` 台灣常識 RAG 知識庫、`INSTALL`，以字串注入各 notebook）。
 
