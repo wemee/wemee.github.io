@@ -44,3 +44,6 @@ works.ts 加了一件 `door: 'play'` 的作品，這裡什麼都不做也會有�
 ## 除錯
 
 網址加 `?debug`，主控台有 `__work`：`jump(3)` 直接站到第 4 台、`lights(true)` 開燈、`lucky()`、`enter(3)`、`state`。
+
+門口那張圖（`door-wide.webp`／`door-tall.webp`）是 3D 載好之前先看到的，前幾台的樣子改了就重拍：`__work.door()` 會停在進門第一格，把字藏起來截圖（1280×760 與 390×844）。
+`__work.photo([鏡頭 xyz], [看哪 xyz], 視角, [亮著的台])` 可以擺拍，`public/works/game.webp` 與 `game-og.jpg` 就是這樣拍的。

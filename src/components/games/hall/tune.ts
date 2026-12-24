@@ -2,7 +2,7 @@
  * 整間店在演奏同一首曲子：每台機器是一個聲部，同速度、同一組和弦（Dm－Bb－F－C），
  * 所以走到哪、哪幾台混在一起都是合的。走路就是在推混音台。
  */
-import { sound, type Pitch } from '@/lib/kit';
+import { hz, sound, type Pitch } from '@/lib/kit';
 
 /** 一格是十六分音符。g 音量、pan 左右、c 這一小節的和弦音（由低到高） */
 type Part = (step: number, at: number, g: number, pan: number, c: string[]) => void;
@@ -33,7 +33,8 @@ export const PARTS: Record<string, Part> = {
   },
   // 神諭：石室裡的低音，加兩聲筊
   stone(s, at, g, pan) {
-    if (beat(s, 0)) sound.tone({ freq: ROOT[bar(s)], type: 'sine', attack: 0.3, hold: 0.9, release: 1.1, gain: 0.26 * g, pan, at, id: 'stone' });
+    // 手機喇叭放不出最低那一層，所以疊一個高八度的泛音
+    if (beat(s, 0)) for (const [k, v] of [[1, 0.075], [2, 0.05], [3, 0.03]]) sound.tone({ freq: hz(ROOT[bar(s)]) * k, type: 'sine', attack: 0.3, hold: 0.9, release: 1.1, gain: v * g, pan, at, id: `stone${k}` });
     if (bar(s) % 2 && beat(s, 10, 12)) sound.tone({ freq: beat(s, 10) ? 620 : 540, to: 300, type: 'triangle', attack: 0.001, release: 0.09, gain: 0.2 * g, pan, at, id: 'cup' });
   },
   // 柏青哥：珠子打在釘子上
@@ -60,29 +61,29 @@ export const PARTS: Record<string, Part> = {
   },
   // 防線：躡手躡腳的撥弦
   tiptoe(s, at, g, pan, c) {
-    if (s % 4 === 0) sound.pluck(note(c, [0, 2, 1, 2][(s / 4) % 4], 3), { release: 0.22, gain: 0.3 * g, pan, at, id: 'toe' });
+    if (s % 4 === 0) sound.pluck(note(c, [0, 2, 1, 2][(s / 4) % 4], 3), { release: 0.22, gain: 0.2 * g, pan, at, id: 'toe' });
     if (beat(s, 6, 14)) sound.pluck(note(c, 1, 4), { release: 0.13, gain: 0.16 * g, pan, at, id: 'toe2' });
   },
   // 貪吃蛇：在五聲音階上慢慢滑
   pluck(s, at, g, pan) {
     const line = [0, -1, 2, -1, 3, 2, -1, 1, 4, -1, 3, -1, 2, -1, 1, 0];
     const i = line[(s / 2) % 16 | 0];
-    if (s % 2 === 0 && i >= 0) sound.pluck(note(SCALE, i + bar(s) % 2, 4), { release: 0.75, gain: 0.26 * g, pan, at, id: 'pluck' });
+    if (s % 2 === 0 && i >= 0) sound.pluck(note(SCALE, i + bar(s) % 2, 4), { release: 0.75, gain: 0.2 * g, pan, at, id: 'pluck' });
   },
   // 辦公室亂砸：第二、四拍就是有東西破掉
   smash(s, at, g, pan) {
-    if (beat(s, 4, 12)) { sound.noise({ release: 0.2, gain: 0.2 * g, pan, at, filter: { freq: 2600, to: 420 }, id: 'smash' }); sound.tone({ freq: 150, to: 52, attack: 0.001, release: 0.16, gain: 0.3 * g, pan, at, id: 'smashT' }); }
+    if (beat(s, 4, 12)) { sound.noise({ release: 0.2, gain: 0.2 * g, pan, at, filter: { freq: 2600, to: 420 }, id: 'smash' }); sound.tone({ freq: 150, to: 52, attack: 0.001, release: 0.16, gain: 0.2 * g, pan, at, id: 'smashT' }); }
     if (bar(s) === 3 && s % 16 >= 12) sound.tone({ freq: 2400 + roll(s, 9) * 2600, type: 'triangle', attack: 0.001, release: 0.14, gain: 0.06 * g, pan: pan + roll(s, 2) - 0.5, at, id: `glass${s % 4}` });
   },
   // 彈道對決：第四小節飛過去，第一拍落地
   shell(s, at, g, pan) {
     if (bar(s) === 3 && beat(s, 4)) sound.tone({ freq: 1250, to: 330, glide: 1.6, attack: 0.25, hold: 0.9, release: 0.35, gain: 0.07 * g, pan, at, id: 'whistle' });
-    if (s % 64 === 0) { sound.tone({ freq: 92, to: 30, attack: 0.002, release: 0.8, gain: 0.5 * g, pan, at, id: 'boom' }); sound.noise({ release: 0.9, gain: 0.18 * g, pan, at, filter: { freq: 900, to: 90 }, id: 'boomN' }); }
-    if (beat(s, 0, 7) && s % 64) sound.pluck(ROOT[bar(s)], { release: 0.7, gain: 0.3 * g, pan, at, id: 'low' });
+    if (s % 64 === 0) { sound.tone({ freq: 92, to: 30, attack: 0.002, release: 0.8, gain: 0.3 * g, pan, at, id: 'boom' }); sound.noise({ release: 0.9, gain: 0.18 * g, pan, at, filter: { freq: 900, to: 90 }, id: 'boomN' }); }
+    if (beat(s, 0, 7) && s % 64) sound.pluck(ROOT[bar(s)], { release: 0.7, gain: 0.24 * g, pan, at, id: 'low' });
   },
   // 狼煙：戰鼓
   drum(s, at, g, pan) {
-    if (beat(s, 0, 3, 6, 10, 12)) sound.tone({ freq: beat(s, 0, 6) ? 98 : 78, to: 46, attack: 0.001, release: 0.26, gain: (beat(s, 0) ? 0.5 : 0.3) * g, pan, at, id: 'drum' });
+    if (beat(s, 0, 3, 6, 10, 12)) sound.tone({ freq: beat(s, 0, 6) ? 98 : 78, to: 46, attack: 0.001, release: 0.26, gain: (beat(s, 0) ? 0.26 : 0.17) * g, pan, at, id: 'drum' });
     if (bar(s) === 3 && s % 16 > 11) sound.tone({ freq: 190, to: 120, attack: 0.001, release: 0.08, gain: 0.16 * g, pan, at, id: 'rim' });
   },
   // 現打果汁：慢、慢、恰恰恰
@@ -114,6 +115,9 @@ export const PARTS: Record<string, Part> = {
   },
 };
 
+/** 整首一起推多大。各台之間的平衡寫在 PARTS 裡 */
+const LOUD = 2.4;
+
 export interface Channel { part: string; gain: number; pan: number }
 
 /** mix 每一格問一次：現在聽得到哪幾台、各多大聲 */
@@ -123,8 +127,8 @@ export function createTune(mix: () => Channel[]) {
     play(step, at) {
       const b = bar(step);
       // 底下一直有一層很輕的和弦，換位置時才不會斷掉
-      if (step % 16 === 0) for (const n of CHORDS[b]) sound.tone({ freq: `${n}3`, type: 'triangle', attack: 0.5, hold: 1, release: 1.2, gain: 0.028, at, filter: { freq: 700 }, id: `pad${n}` });
-      for (const { part, gain, pan } of mix()) PARTS[part]?.(step, at, gain, Math.max(-0.8, Math.min(0.8, pan)), CHORDS[b]);
+      if (step % 16 === 0) for (const n of CHORDS[b]) sound.tone({ freq: `${n}3`, type: 'triangle', attack: 0.5, hold: 1, release: 1.2, gain: 0.05, at, filter: { freq: 700 }, id: `pad${n}` });
+      for (const { part, gain, pan } of mix()) PARTS[part]?.(step, at, gain * LOUD, Math.max(-0.8, Math.min(0.8, pan)), CHORDS[b]);
     },
   });
 }

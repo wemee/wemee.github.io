@@ -1023,14 +1023,15 @@ const faucet: Build = (m, { title }) => {
   m.ball(0.06, 0.26, 2.2, -0.24, '#2a6fb8', { gloss: 0.9 }, [1, 0.6, 1], 12);
   // 水
   m.group.add(puff('water', m.power, '#5fd0e8', 0.1, 0.72, 0, 1.41, 0.03), puff('halo', m.power, '#4ac6e0', 0.7, 0.42, 0, 1.08, 0.08));
-  // 招牌：陶片
-  m.box(0.98, 0.24, 0.05, -0.32, 1.66, -0.3, LIGHT, { gloss: 0.2, rz: 0.03 });
-  m.sign(0.94, 0.2, -0.323, 1.78, -0.272, paint(1000, 214, (g, w, h) => {
+  // 招牌：陶片，寫成兩行，讓開水柱
+  m.box(0.66, 0.46, 0.05, -0.44, 1.5, -0.3, LIGHT, { gloss: 0.2, rz: 0.04 });
+  m.sign(0.62, 0.42, -0.447, 1.73, -0.272, paint(740, 500, (g, w, h) => {
     g.fillStyle = LIGHT;
     g.fillRect(0, 0, w, h);
-    letters(g, title, 0, 0, w, h, { font: FONT.round, fill: '#241a5c', outline: [['#f0a078', 0.1]], fit: 0.88 });
-  }), { glow: 0.62, gloss: 0.2, rz: 0.03 });
-  for (const x of [-0.72, 0.06]) m.rod([x, 1.7, -0.33], [x, 0.7, -0.4], 0.015, '#7a2d1c', {}, 6);
+    const half = Math.ceil(title.length / 2);
+    [title.slice(0, half), title.slice(half)].forEach((line, i) => letters(g, line, 0, i * h * 0.48 + 8, w, h * 0.48, { font: FONT.round, fill: '#241a5c', outline: [['#f0a078', 0.1]], fit: 0.92 }));
+  }), { glow: 0.62, gloss: 0.2, rz: 0.04 });
+  for (const x of [-0.7, -0.18]) m.rod([x, 1.52, -0.33], [x, 0.7, -0.4], 0.015, '#7a2d1c', {}, 6);
 };
 
 /* ================= 皮克敏計時器：一朵會倒數的菇 ================= */

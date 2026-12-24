@@ -160,9 +160,9 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
     // back／eye／aim 都是 [剛走到, 站定之後慢慢推近]
     shot = {
       fov: lerp(42, 36, wide),
-      back: [lerp(5.6, 6.1, wide), lerp(4.5, 4.7, wide)],
+      back: [lerp(5.6, 6.1, wide), lerp(4.85, 4.7, wide)],
       eye: [lerp(1.35, 1.3, wide), lerp(1.45, 1.42, wide)],
-      aim: [lerp(0.72, 0.84, wide), lerp(0.82, 1, wide)],
+      aim: [lerp(0.72, 0.84, wide), lerp(0.88, 1, wide)],
       side: lerp(-0.25, -1.05, wide),
       turn: lerp(0.02, 0.5, wide),
     };
@@ -201,6 +201,8 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
       root.dataset.touched = '';
       // 自己在輪播的時候不要一直唸
       $('[data-caption]').setAttribute('aria-live', 'polite');
+      // 有人急著往裡面走，就不要一台一台慢慢開
+      for (const u of units) u.boot = Math.min(u.boot, clock + 0.15);
     }
   };
 
@@ -578,11 +580,23 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
     a.addEventListener('click', (e) => {
       if (!plainClick(e)) return;
       e.preventDefault();
-      // 滑鼠點平面圖是走過去；鍵盤 Enter 或報讀軟體的點擊是直接進去
-      if (e.detail && i !== here) go(i);
-      else enter(i);
+      // 手指或滑鼠在平面圖上只會走路（下面那段處理）；鍵盤 Enter 或報讀軟體的點擊是直接進去
+      if (!e.detail) enter(i);
     });
   });
+  // 平面圖可以按著拖：一格只有十幾 px，用點的手指點不準
+  const plan = $('[data-map]');
+  const walkTo = (e: PointerEvent) => {
+    const r = plan.getBoundingClientRect();
+    go(nearest(from + clamp((e.clientX - r.left) / r.width, 0, 1) * span));
+  };
+  plan.addEventListener('pointerdown', (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    walkTo(e);
+    plan.setPointerCapture(e.pointerId);
+  });
+  plan.addEventListener('pointermove', (e) => plan.hasPointerCapture(e.pointerId) && walkTo(e));
+  plan.addEventListener('dragstart', (e) => e.preventDefault());
   play.addEventListener('click', (e) => {
     if (!plainClick(e)) return;
     e.preventDefault();

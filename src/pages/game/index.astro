@@ -65,7 +65,7 @@ const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}
           </li>
         ))}
       </ol>
-      <i class="you" data-you aria-hidden="true"></i>
+      <i class="you" data-you style={`left:${pct(at[0] - from)}`} aria-hidden="true"></i>
     </nav>
     <script type="application/json" id="hall-row" is:inline set:html={JSON.stringify(row).replace(/</g, '\\u003c')} />
   </section>
@@ -143,7 +143,7 @@ const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}
   .walk[data-drag] .view :global(canvas) { cursor: grabbing !important; }
   /* 字底下的暗處，不靠陰影撐對比 */
   .walk::before, .walk::after { content: ''; position: absolute; z-index: 1; pointer-events: none; }
-  .walk::before { inset: 0; background: radial-gradient(120% 90% at -12% 112%, rgb(6 7 11 / 0.92) 30%, transparent 62%), linear-gradient(transparent 86%, rgb(6 7 11 / 0.8) 95%); }
+  .walk::before { inset: 0; background: radial-gradient(130% 88% at -12% 112%, rgb(6 7 11 / 0.94) 38%, transparent 64%), linear-gradient(transparent 86%, rgb(6 7 11 / 0.8) 95%); }
   /* 日光燈一開，牆是白的，字後面要多壓一層 */
   .walk[data-lit]::before { background: linear-gradient(rgb(6 7 11 / 0.82), transparent 17%), radial-gradient(125% 95% at -10% 112%, rgb(6 7 11 / 0.95) 42%, transparent 66%), linear-gradient(transparent 78%, rgb(6 7 11 / 0.9) 92%); }
   .walk::after { inset: 0; background: var(--tone); opacity: 0; }
@@ -218,7 +218,8 @@ const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}
   /* 平面圖：從天花板往下看的一排機台 */
   .plan { left: var(--shell-pad); right: calc(var(--shell-pad) + 372px); bottom: 28px; height: 56px; }
   .plan::before { content: ''; position: absolute; inset: auto 0 12px; height: 2px; background: rgb(255 246 226 / 0.3); }
-  .plan ol { position: absolute; inset: 0; }
+  .plan ol { position: absolute; inset: 0; touch-action: pan-y; cursor: ew-resize; }
+  .plan a { cursor: inherit; }
   .plan li { position: absolute; top: 0; bottom: 0; }
   .plan a { position: absolute; inset: 0; }
   .plan a::before { content: ''; position: absolute; inset: auto 1px 14px; height: 14px; background: color-mix(in srgb, var(--c) 72%, #0a0c10); transition: height 0.2s, background-color 0.2s; }
@@ -265,15 +266,15 @@ const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}
     h1 { bottom: 196px; font-size: 38px; }
     .caption { left: 20px; right: 20px; bottom: 170px; width: auto; }
     .name { font-size: min(56px, calc((100vw - 40px) / var(--n) * 0.96)); }
-    .blurb { margin-top: 6px; font-size: 16px; line-height: 1.55; min-height: 3.1em; }
+    .blurb { margin-top: 6px; font-size: 16px; line-height: 1.55; }
     .meta { margin-top: 4px; font-size: 14px; }
     .go { left: 20px; right: 20px; bottom: 92px; }
     .coin { flex: 1; justify-content: center; padding: 0 14px; }
     .step { width: 60px; }
-    .wall { top: calc(var(--shell-bar-h) + 4px); right: 8px; bottom: auto; flex-direction: column; }
-    .wall button { justify-content: center; width: 48px; height: 48px; padding: 0; background: rgb(8 9 14 / 0.66); }
+    .wall { right: 8px; bottom: 26px; }
+    .wall button { justify-content: center; width: 46px; height: 48px; padding: 0; }
     .wall span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .plan { left: 20px; right: 20px; bottom: 20px; }
+    .plan { left: 20px; right: 162px; bottom: 20px; }
 
     .check { padding-inline: 26px; }
     .board { padding: 56px 14px 28px; transform: none; box-shadow: 0 0 0 9px #6d4526, 0 0 0 11px #4c2d16, 0 30px 60px rgb(0 0 0 / 0.55); }
