@@ -408,6 +408,7 @@ function rules() {
   $('#rules').hidden = false;
   say('兩條規矩，要哪一條自己選，選好就喊。');
   menu();
+  paintTapes();
 }
 function menu() {
   const list: Parameters<typeof buttons>[0] = [['喊！', shoutOut]];
@@ -494,10 +495,13 @@ function paintTapes() {
     const { ctx, width, height } = strips[i];
     const arrived = tape ? tape.heardAt[goal()] : Infinity;
     if (width) drawTape(ctx, width, height, { shouts: tape?.shouts ?? [], arrived, now: tape?.t ?? 0, span });
-    const said = !tape || !tape.shouts.length ? '' : tape.t >= arrived ? `${(arrived / 1000).toFixed(1)} 秒送到` : tape.t >= tape.shouts.at(-1)!.end && (tape.row !== 1 || turns() >= HOPS) ? '沒送到' : '';
+    const over = !!tape?.shouts.length && tape.t >= tape.shouts.at(-1)!.end;
+    // 自己排的：次數還沒用完就跑去訂規矩，是沒排完
+    const short = tape?.row === 1 && tape.shouts.length <= HOPS;
+    const said = tape && tape.t >= arrived ? `${(arrived / 1000).toFixed(1)} 秒送到` : !over ? '' : !short ? '沒送到' : act === 'plan' ? '' : '沒排完';
     const label = el.querySelector('b')!;
     if (label.textContent !== said) label.textContent = said;
-    el.classList.toggle('is-bad', said === '沒送到');
+    el.classList.toggle('is-bad', said.startsWith('沒'));
     el.disabled = !tape || act === 'plan';
   });
 }
