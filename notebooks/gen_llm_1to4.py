@@ -39,7 +39,7 @@ def lesson_01() -> None:
 
 - 理解 token 是 LLM 的「原子」
 - 實作最簡單的**字元級**斷詞：`encode` / `decode`
-- understand **BPE（子詞斷詞）** 的核心想法——真實 LLM 用的方法
+- 理解 **BPE（子詞斷詞）** 的核心想法——真實 LLM 用的方法
 """
         ),
         md(
@@ -95,7 +95,7 @@ print("\\n合併後序列開頭:", tokens[:12])
         ),
         md(
             """
-看到了嗎——高頻的字對（像詩裡反覆出現的詞）被併成單一 token。真實的 GPT-2/3/4 就是用這套（在位元組層級）跑幾萬次合併，得到 5 萬 ~ 10 萬大小的詞表。
+看到了嗎——高頻的字對（像詩裡反覆出現的詞）被併成單一 token。真實的 GPT-2/3/4 就是用這套（在位元組層級）跑幾萬次合併，得到 5 萬到 20 萬大小的詞表。
 
 > 本軌道為了簡單，後面一律用**字元級**斷詞——概念一樣，少了 BPE 的工程細節。
 
@@ -360,7 +360,7 @@ def lesson_04() -> None:
 
 - **多頭注意力**：把上一課的單頭複製成好幾頭，各自學不同的關注模式，再合併。
 - **前饋網路（FFN）**：每個位置各自過一個小 MLP，做非線性轉換。
-- **殘差連接**（`x = x + ...`）：讓梯度好傳、深層也訓得動。
+- **殘差連接**（`x = x + ...`）：每一層只在原本的 x 上面加東西，深了也不會把每個字混成一樣，梯度也比較好傳。
 - **LayerNorm**：穩定每層的數值分布，訓練更順。
 
 下面是完整的迷你 GPT。讀 `MultiHeadAttention`（上一課的單頭 ×N）、`Block`（四大件）、`MiniGPT`（嵌入 + 疊 block + 輸出頭）：
@@ -380,7 +380,7 @@ def lesson_04() -> None:
 torch.manual_seed(0)
 model = MiniGPT(vocab_size, n_embd=128, n_head=4, n_layer=3, block_size=64)
 n_params = sum(p.numel() for p in model.parameters())
-print(f"MiniGPT 參數量：{n_params:,}  (真實 GPT-3 是 1750 億，我們這隻是它的百萬分之一)")
+print(f"MiniGPT 參數量：{n_params:,}  (真實 GPT-3 是 1750 億，大約是我們這隻的 25 萬倍)")
 
 # 跑一次 forward 確認形狀正確
 x = data[:64].unsqueeze(0)

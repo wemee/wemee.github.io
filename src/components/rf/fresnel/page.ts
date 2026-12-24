@@ -498,11 +498,14 @@ function layout() {
     // 捏得很胖的時候，字和山屋那句話搶同一塊地方：先聽他講完
     pinch.classList.toggle('is-hushed', slim && y < 124 && !bubble.hidden);
   }
-  if (!mast.hidden) place(mast, camX(cam, 0) - (slim ? 50 : 64), grips.mast.y());
+  // 桿子拔到比標題卡還高時，把手停在卡片下緣，才看得到自己抓著什麼
+  if (!mast.hidden) place(mast, camX(cam, 0) - (slim ? 50 : 64), Math.max(grips.mast.y(), docked() ? 30 : 262));
   if (!bubble.hidden) {
     // 浮在電波上面；手機上還要讓過頻率那兩行字
     const top = camY(cam, sightLine(cut, setup, cut.km / 2) + radiusAt(cut, setup.mhz, cut.km / 2));
-    place(bubble, end + (slim ? 20 : 34), Math.max(insetBox.offsetHeight ? (slim ? 150 : 170) : 64, top - (slim ? 74 : 8)));
+    // 用 left／top，不用 transform：彈出來的時候會從小放大，連位移一起縮的話就變成從左上角飛過來
+    bubble.style.left = `${(end + (slim ? 20 : 34)).toFixed(1)}px`;
+    bubble.style.top = `${Math.max(insetBox.offsetHeight ? (slim ? 150 : 170) : 64, top - (slim ? 74 : 8)).toFixed(1)}px`;
   }
   const k = stretch(cam);
   stretchEl.textContent = moving || mode === 'sent' ? '' : `高度放大 ${k < 10 ? k.toFixed(0) : Math.round(k)} 倍，不然看不到`;

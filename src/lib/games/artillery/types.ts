@@ -62,15 +62,6 @@ export interface ShotOutcome extends ShotResult {
     knockback: Record<Side, Knockback>;
 }
 
-/** 砲台當下的呈現姿態（含中彈動畫的位移與地形傾斜） */
-export interface TurretPose {
-    x: number;
-    y: number;
-    /** 車體貼合地形的傾角（弧度） */
-    tilt: number;
-    /** 腳下地面的 y，用來畫影子與判斷騰空高度 */
-    groundY: number;
-}
 
 export interface ArtilleryState extends GameObservation {
     width: number;
@@ -78,6 +69,8 @@ export interface ArtilleryState extends GameObservation {
     seed: number;
     /** 地表高度陣列，整局不變 */
     groundYs: number[];
+    /** 海平面高度；沒有海就是 null */
+    seaY: number | null;
     turrets: Record<Side, Turret>;
     /** 輪到誰開火 */
     turn: Side;

@@ -348,6 +348,8 @@ export class SnakeAI {
     private weights: QNetWeights | null = null;
     private loaded = false;
     private readonly extractor: FeatureExtractor;
+    /** 上一次 predict 算出來的四個分數（上、下、左、右），只給畫面顯示 */
+    lastScores: number[] = [];
 
     constructor(config: SnakeAIConfig = {}) {
         // Default to legacy Compact11 for backward compatibility
@@ -412,6 +414,7 @@ export class SnakeAI {
 
         const features = this.extractor.extract(state);
         const qValues = forward(features, this.weights);
+        this.lastScores = qValues;
         return argmax(qValues);
     }
 }
