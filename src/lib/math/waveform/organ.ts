@@ -293,7 +293,10 @@ export function mountOrgan(target: string, on: Events = {}) {
       for (let i = 0; i < TABLE; i++) table[i] *= g;
       player.table(table);
       dirty = false;
-      if (!morph && !drawing && !teacher) on.settle?.(now);
+      if (!morph && !drawing && !teacher) {
+        sliders.forEach((s, i) => s.setAttribute('aria-valuenow', String(Math.round(now.amp[i] * 100))));
+        on.settle?.(now);
+      }
     }
     zoom = drawing || calm ? fit : damp(zoom, fit, 11, dt);
     if (Math.abs(zoom - fit) < 0.002) zoom = fit;
@@ -537,11 +540,10 @@ export function mountOrgan(target: string, on: Events = {}) {
     s.setAttribute('aria-orientation', 'vertical');
     s.setAttribute('aria-valuemin', '0');
     s.setAttribute('aria-valuemax', '100');
+    s.setAttribute('aria-valuenow', '0');
     s.addEventListener('focus', () => {
       if (s.matches(':focus-visible')) scene.hot = n;
       sliders.forEach((other) => (other.tabIndex = other === s ? 0 : -1));
-      const v = Math.round(now.amp[i] * 100);
-      s.setAttribute('aria-valuenow', String(v));
       paper.redraw();
     });
     s.addEventListener('blur', () => {
@@ -559,10 +561,8 @@ export function mountOrgan(target: string, on: Events = {}) {
       if (!go) return;
       e.preventDefault();
       begin();
-      const v = clamp(Math.round((now.amp[i] + go) * 100) / 100, 0, 1);
-      pull(n, v);
+      pull(n, clamp(Math.round((now.amp[i] + go) * 100) / 100, 0, 1));
       press(0, 'show');
-      s.setAttribute('aria-valuenow', String(Math.round(v * 100)));
     });
     s.addEventListener('keyup', (e) => {
       release(0, 'show');
