@@ -1,0 +1,96 @@
+---
+/**
+ * 作業簿內頁：數學區每一課的骨架。用法與完整範例見 src/components/math/README.md。
+ *
+ * slot：預設＝第一張紙的紙邊（Note、Formula、Challenge）
+ *       stage＝疊在圖上的東西（少少的按鈕）　more＝第一張紙之後（Sheet、prose）　head＝<head>
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
+import Sheet from '@/components/math/Sheet.astro';
+import { lessonsOf, workById, workByPath } from '@/data/works';
+import '@/styles/themes/math.css';
+
+interface Props {
+  /** 給搜尋引擎的標題與說明，關鍵字要在 */
+  title: string;
+  description: string;
+  /** 開場的那一句問句，寫在標題下面 */
+  ask: string;
+  /** 紙上的大標題，預設用 works.ts 的名稱 */
+  heading?: string;
+  /** 圖要寬就用 below，想和上一課不一樣就用 right */
+  margin?: 'left' | 'right' | 'below';
+  /** 圖那塊的 id，預設 stage */
+  stage?: string;
+  /** 預設由網址查 works.ts。網址不在清單裡（試做的暫存頁）才要自己給，<Challenge> 也要給一樣的 */
+  workId?: string;
+}
+
+const { title, description, ask, margin, stage = 'stage', workId = workByPath(Astro.url.pathname)?.id } = Astro.props;
+const work = workId ? workById(workId) : undefined;
+const book = work?.series ? workById(work.series) : undefined;
+const lessons = book ? lessonsOf(book.id) : [];
+const at = lessons.findIndex((l) => l.id === work?.id);
+const prev = lessons[at - 1];
+const next = at >= 0 ? lessons[at + 1] : undefined;
+const heading = Astro.props.heading ?? work?.title ?? title;
+---
+<SiteShell workId={workId} title={title} description={description} bodyClass="math" themeColor="#fbfcfe" math>
+  <Fragment slot="head">
+    <Fonts />
+    <slot name="head" />
+  </Fragment>
+
+  <Sheet id={stage} margin={margin}>
+    <header class="head" data-margin slot="head">
+      <p class="head-no">
+        <a href={book?.href ?? '/math/'}>{book?.title ?? '數學'}作業簿</a>
+        {at >= 0 && <span>第 {at + 1} 課</span>}
+      </p>
+      <h1>{heading}</h1>
+      <p class="ask">{ask}</p>
+      {workId && <div class="score" data-stamp-for={workId} data-r="33">得分</div>}
+    </header>
+    <Fragment slot="stage">
+      <Mute />
+      <slot name="stage" />
+    </Fragment>
+    <slot />
+  </Sheet>
+
+  <slot name="more" />
+
+  <nav class="turn" aria-label="上一課、下一課">
+    {book ? (
+      <Fragment>
+        <a class="prev" href={prev?.href ?? book.href}>
+          <span><small>{prev ? `← 第 ${at} 課` : '← 目錄'}</small><strong>{prev?.title ?? `${book.title}作業簿`}</strong></span>
+          {prev && <canvas data-figure={prev.id} aria-hidden="true" />}
+        </a>
+        <a class="next" href={next?.href ?? '/math/'}>
+          <span><small>{next ? `第 ${at + 2} 課 →` : '寫完了 →'}</small><strong>{next?.title ?? '換一本作業簿'}</strong></span>
+          {next && <canvas data-figure={next.id} aria-hidden="true" />}
+        </a>
+      </Fragment>
+    ) : (
+      <a class="only" href="/math/"><span><small>← 目錄</small><strong>數學作業簿</strong></span></a>
+    )}
+  </nav>
+</SiteShell>
+
+<script>
+  import { linkParts, setupPage } from '@/lib/math/paper';
+
+  linkParts();
+  setupPage();
+
+  // 下一課的小圖捲到附近才載，不拖慢這一課
+  const turn = document.querySelector('.turn')!;
+  new IntersectionObserver(async ([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    (await import('@/lib/math/figures')).mountFigures(turn);
+  }, { rootMargin: '600px' }).observe(turn);
+</script>

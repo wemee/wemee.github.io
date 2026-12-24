@@ -4,6 +4,7 @@
  *   phone.signal(link.marginDb);           // 格數；null 是沒有服務
  *   phone.message('failed', '未送達');      // idle｜sending｜failed｜sent
  *   phone.reply('收到，路上小心。');
+ * 沒有訊號卻送達了，就是別人幫忙傳的：左上角自己換成「有人接力」，不畫空的格子。
  */
 export type MessageState = 'idle' | 'sending' | 'failed' | 'sent';
 
@@ -21,12 +22,19 @@ const WORDS: Record<MessageState, string> = { idle: '', sending: '傳送中', fa
 export function mountPhone(el: HTMLElement) {
   const $ = (s: string) => el.querySelector<HTMLElement>(s)!;
   const [service, bars, bubble, word, reply] = ['.service', '.bars', '.bubble', '.state b', '.reply'].map($);
+  let named = '';
+  const status = () => {
+    const relayed = !named && el.dataset.state === 'sent';
+    el.toggleAttribute('data-relayed', relayed);
+    service.textContent = named || (relayed ? '有人接力' : '沒有服務');
+  };
   return {
     el,
     signal(marginDb: number | null, name = '有訊號') {
       const n = signalBars(marginDb);
       bars.dataset.bars = String(n);
-      service.textContent = n ? name : '沒有服務';
+      named = n ? name : '';
+      status();
     },
     text(message: string) {
       bubble.textContent = message;
@@ -34,6 +42,7 @@ export function mountPhone(el: HTMLElement) {
     message(state: MessageState, note = WORDS[state]) {
       el.dataset.state = state;
       word.textContent = note;
+      status();
     },
     reply(text: string | null) {
       reply.hidden = !text;

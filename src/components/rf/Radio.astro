@@ -95,6 +95,13 @@ const more = Astro.slots.has('default');
   .rf-radio .push:active, .rf-radio .push.is-down { transform: translateY(3px); box-shadow: 0 1px 0 #000; background: #e8590c; color: #1c0a00; }
   .rf-radio :focus-visible { outline: 3px solid #1c1a2b; outline-offset: 3px; box-shadow: 0 0 0 3px #fffaf0; }
 
+  /* 攤開時無線電只有兩百多寬，六顆排一列手指會按錯 */
+  @media (pointer: coarse) {
+    .rf-radio .channels { grid-template-columns: repeat(3, 1fr); gap: 0.45em 0.3em; }
+    /* 多一排鍵，整支縮一點，上面的圖例才不會頂到細條 */
+    .rf-radio:where(:has(.channels)) { font-size: clamp(13px, min(3.1svh - 10.3px, 1.4vw), 16px); }
+  }
+
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-radio { width: 100%; margin-top: 0; font-size: 16px; }
     .rf-radio .aerial { display: none; }
@@ -110,6 +117,7 @@ const more = Astro.slots.has('default');
     .rf-radio .has-keys .grill { display: none; }
     .rf-radio .push, .rf-radio .more { grid-area: more; }
     .rf-radio .channels, .rf-radio .push ~ .more { grid-area: auto; grid-column: 1 / -1; }
+    .rf-radio .channels { grid-template-columns: repeat(6, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) { .rf-radio .lcd { transition: none; } }
 </style>

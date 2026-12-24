@@ -128,7 +128,8 @@ function step(ms: number) {
   if (now >= run.end && run.over) {
     const over = run.over;
     run.over = undefined;
-    if (!(run.heardAt[goal()] < Infinity)) {
+    // 自己排的時候還有次數就不算輸，用完了由 ask() 說
+    if (act !== 'plan' && !(run.heardAt[goal()] < Infinity)) {
       phone.message('failed');
       if (loud) air.lost();
     }
@@ -340,8 +341,13 @@ function canAsk(i: number): boolean {
 }
 const turns = () => (run ? run.shouts.length - 1 : 0);
 
+/** 上一次排完的成績。又去排、沒排完就回來的話，用它蓋回去，三條時間帶才比得起來 */
+let lastPlan: Run | null = null;
+const planDone = (r: Run | null | undefined): r is Run => !!r && (r.heardAt[goal()] < Infinity || r.shouts.length > HOPS);
+
 function plan() {
   act = 'plan';
+  if (planDone(kept[1])) lastPlan = kept[1];
   point(-1);
   planned = new Set([0]);
   $('#rules').hidden = true;
@@ -417,6 +423,7 @@ function rules() {
   point(-1);
   // 排到一半那個人還在講，讓他講完，但不要再接他的話
   if (run?.over) run.over = () => {};
+  if (lastPlan && !planDone(kept[1])) kept[1] = lastPlan;
   $('#rules').hidden = false;
   say('兩條規矩，要哪一條自己選，選好就喊。');
   menu();
@@ -485,6 +492,7 @@ function crowd() {
   run = null;
   wipe();
   kept.fill(null);
+  lastPlan = null;
   clearAverage();
   populate();
   map.touch();

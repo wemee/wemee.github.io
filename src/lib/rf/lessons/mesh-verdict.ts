@@ -3,7 +3,7 @@
  *   verdictOf('meshtastic', topo, story, people)   // 「跟樹講話的人聽得很小聲，所以他先轉…」
  */
 import type { MeshMode, Story, Topology } from '../MeshSim';
-import { hears, HOPS, PEOPLE, type Person } from './mesh';
+import { hears, HOPS, type Person } from './mesh';
 
 /** 一百以內的數字，數人頭用的念法（兩個人，不是二個人） */
 export function count(n: number): string {
@@ -32,7 +32,7 @@ export function verdictOf(mode: MeshMode, topo: Topology, story: Story, people: 
   const first = shouts[1];
   const name = people[first.from].name;
   if (!ok) {
-    const again = mode !== 'meshtastic' ? '' : people.length > PEOPLE.length ? '人越多，越容易這樣。' : '不常這樣，再喊一次。';
+    const again = mode === 'meshtastic' ? '不常這樣，再喊一次。' : ''; // 十五人到三十人，沒送到的都在二十次裡一次左右
     const why: Record<Break, string> = {
       crash: `最後一棒撞在一起，留守人一個字都沒聽懂。${again}`,
       clash: `有人同時開口，夾在中間的人沒聽懂，就斷在那裡了。${again}`,

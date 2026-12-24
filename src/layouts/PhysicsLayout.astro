@@ -1,0 +1,136 @@
+---
+/**
+ * 物理區一課的外框：牆上一句怪事、桌上你的儀器、桌子下面的銘牌（式子）、
+ * 「同一件事」的數學課，和上一台／下一台。儀器長什麼樣、怎麼排，全部由那一課自己決定。
+ *
+ *   <PhysicsLayout workId="physics-ising" title="…" description="…" odd="一句怪事">
+ *     <Instrument>…</Instrument>
+ *     <Fragment slot="formula">…式子與一兩句話…</Fragment>
+ *   </PhysicsLayout>
+ *
+ * 零件與範例在 src/components/physics/README.md。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import Phrases from '@/components/physics/Phrases.astro';
+import PatchBay from '@/components/physics/PatchBay.astro';
+import { workById } from '@/data/works';
+import '@/styles/themes/physics.css';
+
+interface Props {
+  /** works.ts 的 id */
+  workId: string;
+  /** 搜尋結果上的標題與說明，舊頁有的照抄 */
+  title: string;
+  description: string;
+  /** 開場的怪事，一句白話。會壓成標籤帶貼在牆上 */
+  odd: string;
+  /** 大標題；不給就用 works.ts 的 */
+  name?: string;
+  /** 同一件事在數學區叫什麼：[{ id: 'linalg-eigen', why: '…' }]，id 是 works.ts 的 */
+  same?: { id: string; why: string }[];
+  /** 有 KaTeX 式子就開 */
+  math?: boolean;
+}
+
+const { workId, title, description, odd, name, same = [], math = false } = Astro.props;
+const work = workById(workId);
+if (!work?.series) throw new Error(`"${workId}" 不是 works.ts 裡某個專區的課`);
+const links = same.map(({ id, why }) => {
+  const to = workById(id);
+  if (!to) throw new Error(`same 裡的 "${id}" 不在 works.ts`);
+  return { ...to, why };
+});
+---
+<SiteShell workId={workId} title={title} description={description} math={math} themeColor="#d8d2c1" bodyClass="ph">
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Chiron+GoRound+TC:wght@700&display=swap" />
+    <slot name="head" />
+  </Fragment>
+
+  <div class="room">
+    <header>
+      <div class="plate">
+        <a href={workById(work.series)!.href} class="no ph-num" aria-label={`回${workById(work.series)!.title}`}>{work.order}</a>
+        <h1>{name ?? work.title}</h1>
+      </div>
+      <p class="odd"><span class="ph-tape"><Phrases text={odd} /></span></p>
+      <button type="button" class="mute" id="ph-mute"><span class="ph-lamp-dot" aria-hidden="true"></span>聲音</button>
+    </header>
+    <div class="table"><slot /></div>
+  </div>
+
+  <div class="under">
+    {Astro.slots.has('formula') && (
+      <section class="formula ph-plate" aria-label="式子">
+        <i class="ph-screw" style="top:12px;left:12px"></i><i class="ph-screw" style="top:12px;right:12px;--turn:80deg"></i>
+        <i class="ph-screw" style="bottom:12px;left:12px;--turn:150deg"></i><i class="ph-screw" style="bottom:12px;right:12px;--turn:40deg"></i>
+        <slot name="formula" />
+      </section>
+    )}
+    <slot name="after" />
+    {links.length > 0 && (
+      <section class="same" aria-labelledby="ph-same">
+        <h2 id="ph-same">同一件事，在數學那邊叫</h2>
+        <ul>{links.map((l) => <li><a href={l.href}><strong>{l.title}</strong><span>{l.why}</span></a></li>)}</ul>
+      </section>
+    )}
+    <PatchBay work={work} />
+  </div>
+</SiteShell>
+
+<style>
+  .room {
+    padding: 0 var(--shell-pad);
+    background: linear-gradient(var(--ph-wall), var(--ph-wall) 62%, #98aa99);
+  }
+  header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 26px; max-width: 1240px; margin: 0 auto; padding: 20px 0 22px; }
+  .plate { display: flex; align-items: stretch; background: var(--ph-black); color: #f1ecdd; box-shadow: inset 0 0 0 1.5px #f1ecdd55, 0 2px 0 rgb(0 0 0 / 0.3); }
+  .no { display: grid; place-items: center; min-width: 44px; background: #f1ecdd; color: var(--ph-black); font-size: 22px; font-weight: 700; text-decoration: none; }
+  .no:hover { background: var(--shell-hover); }
+  h1 { padding: 9px 18px 10px; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; }
+  .odd { justify-self: start; text-wrap: balance; font-size: clamp(20px, 2.35vw, 31px); transform: rotate(-0.5deg); }
+  .mute { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 6px; border: 0; background: none; font-size: 15px; }
+  .ph-lamp-dot { width: 13px; height: 13px; border-radius: 50%; background: #3dd67c; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55), 0 0 11px 1px #3dd67c; }
+  .mute[aria-pressed='true'] .ph-lamp-dot { background: #2b3a31; box-shadow: 0 0 0 2.5px rgb(0 0 0 / 0.55); }
+  .mute[aria-pressed='true'] { text-decoration: line-through; }
+  .mute:hover { background: var(--shell-hover); }
+
+  .table { display: grid; gap: 26px; max-width: 1240px; margin: 0 auto; min-width: 0; }
+  .table > :global(*) { min-width: 0; }
+  /* 桌緣 */
+  .room::after {
+    content: '';
+    display: block;
+    height: 34px;
+    margin: 0 calc(var(--shell-pad) * -1);
+    background: linear-gradient(var(--ph-wood-hi) 0 9px, var(--ph-wood) 9px 28px, var(--ph-wood-lo) 28px);
+  }
+
+  .under { display: grid; gap: 44px; max-width: calc(1080px + var(--shell-pad) * 2); margin: 0 auto; padding: 48px var(--shell-pad) 56px; }
+  .formula { position: relative; display: grid; gap: 16px; padding: 42px clamp(24px, 6vw, 76px); font-size: 17px; line-height: 1.8; }
+  .same h2 { margin-bottom: 10px; font-size: 17px; }
+  .same ul { display: grid; }
+  .same a { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 14px 4px; border-top: 1.5px solid var(--ph-putty-lo); text-decoration: none; }
+  .same li:last-child a { border-bottom: 1.5px solid var(--ph-putty-lo); }
+  .same strong { flex: 0 0 11em; font-size: 19px; }
+  .same span { flex: 1 1 260px; }
+  .same a:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
+
+  @media (max-width: 860px) {
+    header { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 12px 0 16px; }
+    .plate { justify-self: start; }
+    h1 { padding: 8px 12px; font-size: 15px; letter-spacing: 0.05em; }
+    .no { min-width: 40px; font-size: 18px; }
+    .odd { grid-column: 1 / -1; grid-row: 2; font-size: 21px; letter-spacing: 0.05em; }
+    .under { gap: 32px; padding-block: 32px 40px; }
+    .formula { padding: 38px 24px; font-size: 16px; }
+    .same strong { flex-basis: 100%; }
+  }
+</style>
+
+<script>
+  import { mountMuteButton } from '@/lib/kit/sound';
+  mountMuteButton(document.querySelector<HTMLButtonElement>('#ph-mute')!);
+</script>

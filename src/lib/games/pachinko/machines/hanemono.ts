@@ -1,141 +1,90 @@
-// 羽根物（ハネモノ・2種）：沒有數字盤。
-// 珠進始動口(チャッカー) → 羽根張開 → 趁機把珠送進役物中央的 V → 大當り。
-// 大當り中羽根連續開閉吃球，每回合靠「V 再入賞」續行，最多 maxRounds。
-import { type Machine, type PachinkoEvent } from '../core';
+/**
+ * 羽根機（羽根物、2種）：沒有籤可以抽。
+ * 珠子進小洞 → 翅膀張開一下 → 剛好有珠子掉進肚子、又剛好碰上缺口轉到上面 → 進 V，大當。
+ * 大當時翅膀一直開合，每回合要再有一顆進 V 才有下一回合。
+ */
+import { backToNormal, type Machine } from '../core';
 
 const spec = {
   id: 'hanemono',
-  name: '羽根物（ハネモノ・2種）',
+  name: '羽根機（羽根物、2種）',
   startBalls: 250,
   insertAmount: 250,
 
-  chuckerProb: 0.12, // 進始動口（チャッカー）→ 羽根張開
+  chuckerProb: 0.12, // 一發進小洞、翅膀張開的機率
   chuckerReward: 3,
-  vProbNormal: 1 / 50, // 羽根張開時珠進 V 的機率 → 大當り（回收率校準 ≈ 88%）
+  vProb: 1 / 50, // 翅膀張開一次，有珠子進 V 的機率
 
-  ballsPerRound: 10, // 每回合役物吃球上限
-  catchProb: 0.85, // 大當り中珠被役物吃進的機率
-  attackerReward: 10,
-  continueProb: 0.6, // 每回合 V 再入賞 → 續行
+  ballsPerRound: 10,
+  bellyProb: 0.85, // 大當時一發被翅膀接住的機率
+  bellyReward: 10,
+  continueProb: 0.6, // 一回合 10 顆裡至少一顆進 V 的機率
   maxRounds: 15,
 };
 
-const machine: Machine = {
+const hanemono: Machine & { spec: typeof spec } = {
   spec,
-  initialPhase: 'NORMAL',
-  hasReels: false,
-  note: '出玉少但穩、射幸性低，是經典初學機種。',
 
-  initialExtra() {
-    return { round: 0, ballsInRound: 0, haneOpen: false };
+  aim(s) {
+    if (s.phase === 'NORMAL') return { port: 'chucker', odds: spec.chuckerProb };
+    return { port: 'belly', odds: spec.bellyProb };
   },
+
+  land(core, port) {
+    const s = core.state;
+    if (port === 'chucker') {
+      if (s.phase === 'NORMAL') s.balls += spec.chuckerReward;
+    } else if (port === 'v') {
+      if (s.phase === 'NORMAL') {
+        s.phase = 'JACKPOT';
+        s.totalRounds = spec.maxRounds;
+        s.round = 1;
+        s.ballsInRound = 0;
+        s.vThisRound = false;
+        s.consecutiveWins = 1;
+        core.emit('jackpot');
+      } else {
+        s.vThisRound = true;
+        core.emit('v-hit');
+      }
+    } else if (port === 'belly' && s.phase === 'JACKPOT') {
+      s.balls += spec.bellyReward;
+      s.ballsInRound++;
+    }
+    return null;
+  },
+
+  // 這台沒有籤，不會有東西要兌現
+  play() {},
 
   shoot(core) {
-    const s = core.state as any;
+    const s = core.state;
     if (s.phase === 'NORMAL') {
-      if (Math.random() < spec.chuckerProb) {
-        core.addBalls(spec.chuckerReward);
-        s.haneOpen = true;
-        core.emit('chucker');
-        if (Math.random() < spec.vProbNormal) {
-          s.phase = 'JACKPOT';
-          s.round = 1;
-          s.ballsInRound = 0;
-          s.consecutiveWins += 1;
-          s.shootDirection = 'RIGHT';
-          core.emit('v-hit');
-        } else {
-          s.haneOpen = false;
-          core.emit('v-miss');
-        }
-      } else {
-        core.emit('launch-miss');
-      }
-    } else if (s.phase === 'JACKPOT') {
-      if (Math.random() < spec.catchProb) {
-        core.addBalls(spec.attackerReward);
-        s.ballsInRound += 1;
-        core.emit('attacker-in');
-        if (s.ballsInRound >= spec.ballsPerRound) {
-          if (s.round >= spec.maxRounds || Math.random() >= spec.continueProb) {
-            s.phase = 'NORMAL';
-            s.haneOpen = false;
-            s.consecutiveWins = 0;
-            s.shootDirection = 'LEFT';
-            core.emit('jackpot-end');
-          } else {
-            s.round += 1;
-            s.ballsInRound = 0;
-            core.emit('round-next');
-          }
-        }
-      } else {
-        core.emit('launch-miss');
-      }
+      if (core.rng() >= spec.chuckerProb) return core.emit('miss');
+      core.land('chucker');
+      if (core.rng() < spec.vProb) core.land('v');
+      return;
     }
-  },
-
-  ports(state) {
-    const s = state as any;
-    return [
-      { label: '始動口', on: s.phase === 'NORMAL' },
-      { label: '羽根／V', on: s.haneOpen || s.phase === 'JACKPOT' },
-      { label: '役物', on: s.phase === 'JACKPOT' },
-    ];
-  },
-
-  stats(state) {
-    const s = state as any;
-    return [
-      { label: '回合', value: s.phase === 'JACKPOT' ? s.round + '/' + spec.maxRounds + 'R' : '—' },
-      { label: '本回合', value: s.phase === 'JACKPOT' ? s.ballsInRound + '/' + spec.ballsPerRound : '—' },
-      { label: '大當り', value: s.consecutiveWins },
-    ];
-  },
-
-  guide(state) {
-    const s = state as any;
-    if (s.phase === 'NORMAL')
-      return {
-        step: 'normal',
-        title: '① 通常時',
-        goal: '打珠進「始動口」讓羽根張開，趁機把珠送進中央 V',
-        prob: '羽根張開時 V 入賞約 1/50 → 大當り',
-        hint: '沒有數字盤，全靠珠物理進 V。打法：通常打。',
-      };
-    return {
-      step: 'round',
-      title: '② 大當り（' + s.round + 'R）',
-      goal: '趁羽根連續開閉吃出玉，並讓珠再進 V 以繼續',
-      prob: '每回合 V 再入賞 ~60% 續行，最多 ' + spec.maxRounds + 'R',
-      hint: '出玉較少但穩定。打法：右打。',
-    };
-  },
-
-  flow: [
-    { no: '①', id: 'normal', title: '通常時', dir: '通常打', desc: '珠進始動口 → 羽根張開（沒有數字盤）' },
-    { arrow: '↓ 珠進 V（約 1/50）' },
-    { no: '②', id: 'round', title: '大當り', dir: '右打', desc: '羽根連續開閉吃球。每回合 V 再入賞 ~60% 續行' },
-    { arrow: '↺ 最多 15R／未再進 V → 結束回 ①' },
-  ],
-
-  describe(evt: PachinkoEvent) {
-    const s = evt.state as any;
-    switch (evt.type) {
-      case 'chucker':
-        return '珠進始動口 → 羽根張開';
-      case 'v-hit':
-        return '🎉 珠進 V！大當り開始 → 右打';
-      case 'attacker-in':
-        return '役物吃球 +' + spec.attackerReward + '（持珠 ' + s.balls + '）';
-      case 'round-next':
-        return 'V 再入賞！繼續（' + s.round + 'R）';
-      case 'jackpot-end':
-        return '--- 大當り結束 → 回通常時 ---';
-      default:
-        return null;
-    }
+    if (core.rng() >= spec.bellyProb) return core.emit('miss');
+    core.land('belly');
+    if (s.ballsInRound < spec.ballsPerRound) return;
+    if (core.rng() < spec.continueProb) core.land('v');
+    endRound(core);
   },
 };
 
-export default machine;
+/** 十顆都落定之後結算這一回合。物理版要等肚子裡最後一顆滾完才叫 */
+export function endRound(core: Parameters<Machine['shoot']>[0]) {
+  const s = core.state;
+  if (s.vThisRound && s.round < spec.maxRounds) {
+    s.round++;
+    s.ballsInRound = 0;
+    s.vThisRound = false;
+    core.emit('round');
+  } else {
+    backToNormal(core);
+    core.emit('jackpot-end');
+  }
+}
+
+export default hanemono;
