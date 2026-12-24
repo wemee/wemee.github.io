@@ -229,6 +229,18 @@ function drawWave(p: Plot, f: Floor, wave: number): void {
   g.restore();
 }
 
+/**
+ * 角旁邊那句「拉這個角」寫在角的哪一邊（-1 左、1 右）。平常寫左邊，地板窄、左邊寫不下就換右邊，兩邊都不夠就少寫幾個字。
+ * x 是角的位置，from～to 是可以寫字的範圍，gap 是留給箭頭的，都是 px；wide 量一段字多寬。
+ */
+export function hintSpot(x: number, from: number, to: number, gap: number, wide: (text: string) => number): { text: string; side: -1 | 1 } {
+  for (const text of ['拉這個角，換一塊地板', '拉這個角']) {
+    if (x - gap - wide(text) >= from) return { text, side: -1 };
+    if (x + gap + wide(text) <= to) return { text, side: 1 };
+  }
+  return { text: '拉我', side: x - from > to - x ? -1 : 1 };
+}
+
 /* ------------------------------------------------ 往外排 */
 
 /**

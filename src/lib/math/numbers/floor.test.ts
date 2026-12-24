@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { euclid, gcd, lcm } from './arith';
-import { floorOf, frameOf, pitchOf, stackOf, stackSize } from './floor';
+import { floorOf, frameOf, hintSpot, pitchOf, stackOf, stackSize } from './floor';
 
 describe('切地板', () => {
   it('1～30 的每一塊：磚的面積加起來剛好鋪滿，沒有重疊，紅磚的邊長就是最大公因數', () => {
@@ -105,5 +105,23 @@ describe('換你的兩題', () => {
       for (const s of f.strips) expect(Number.isFinite(pitchOf(s.s, f))).toBe(true);
     }
     expect(frameOf({ w: 16, h: 9 })).toEqual({ w: 16, h: 9 });
+  });
+});
+
+describe('角旁邊那句話', () => {
+  const wide = (t: string) => t.length * 17;
+  it('角在哪裡都寫得下，手機 360 寬也一樣', () => {
+    for (const w of [360, 390, 844])
+      for (let x = 40; x <= w - 26; x++) {
+        const { text, side } = hintSpot(x, 8, w - 8, 34, wide);
+        const [from, to] = side < 0 ? [x - 34 - wide(text), x - 34] : [x + 34, x + 34 + wide(text)];
+        expect([from >= 8, to <= w - 8]).toEqual([true, true]);
+        expect(text).not.toBe('拉我');
+      }
+  });
+  it('放得下就寫整句、寫在左邊', () => {
+    expect(hintSpot(300, 8, 382, 34, wide)).toEqual({ text: '拉這個角，換一塊地板', side: -1 });
+    expect(hintSpot(120, 8, 382, 34, wide)).toEqual({ text: '拉這個角，換一塊地板', side: 1 });
+    expect(hintSpot(195, 8, 382, 34, wide)).toEqual({ text: '拉這個角', side: -1 });
   });
 });

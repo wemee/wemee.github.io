@@ -116,6 +116,25 @@ export function ladderSums(ns: readonly bigint[]): { common: string; all: string
 }
 
 /**
+ * 兩個數，算給你看：輾轉相除法和短除法。公因數、公倍數兩行一直都寫著，現在圖上是哪一個，就用 data-part-now 塗哪一行；
+ * 換圖的時候才不會多一行、少一行，把底下的公式從手底下推走。太長的數不寫短除法。
+ */
+export function pairHTML(ns: readonly bigint[]): string {
+  const [a, b] = ns.map(abs);
+  const euclidean = `<h2>一直切正方形<small>輾轉相除法</small></h2>${euclidHTML(a, b)}`;
+  if ([a, b].some((n) => String(n).length > 8)) return euclidean;
+  const apart = gcdAll([a, b]) === 1n;
+  const sum = ladderSums(ns);
+  const line = (part: 'common' | 'all', how: string, text: string) => `<p class="sum"><small>${how}</small><span data-sum="${part}">${text}</span></p>`;
+  return `${euclidean}<h2>學校教的寫法<small>短除法</small></h2>${
+    // 互質的話一行都寫不出來，畫一張空的短除法沒有意思
+    apart
+      ? `<p>沒有一個質數能同時除盡兩個，左邊是空的。</p>${line('common', '最大公因數', '1')}${line('all', '最小公倍數：直接乘起來', `${a} × ${b} = ${a * b}`)}`
+      : `<div class="small-ladder">${ladderHTML(ns)}</div>${line('common', '最大公因數：左邊乘起來', sum.common)}${line('all', '最小公倍數：整個 L 乘起來', sum.all)}`
+  }`;
+}
+
+/**
  * 數字太多、短除法寫不下的時候：兩條質因數的算式，公倍數的每一項底下寫是誰出的。
  * most：公倍數最多列幾個質數，後面的只說還有幾個
  */

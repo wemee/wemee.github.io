@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersMany, answersOne, digits, divisorsHTML, ladderSums, sharesHTML } from './view';
+import { answersMany, answersOne, digits, divisorsHTML, ladderSums, pairHTML, sharesHTML } from './view';
 import type { Job } from './jobs';
 import { factor } from './prime';
 
@@ -49,5 +49,12 @@ describe('答案怎麼寫', () => {
   it('短除法底下兩行，和因數清單', () => {
     expect(ladderSums([12n, 18n, 30n])).toEqual({ common: '2 × 3 = 6', all: '2 × 3 × 2 × 3 × 5 = 180' });
     expect(text(divisorsHTML(job(12n)))).toBe('因數有 6 個：1、2、3、4、6、12');
+  });
+  it('兩個數：公因數、公倍數兩行一直都在，互質的時候也是兩行', () => {
+    const lines = (a: bigint, b: bigint) => [...pairHTML([a, b]).matchAll(/data-sum="(\w+)">([^<]*)/g)].map((m) => [m[1], m[2]]);
+    expect(lines(1920n, 1080n)).toEqual([['common', '2 × 2 × 2 × 3 × 5 = 120'], ['all', '2 × 2 × 2 × 3 × 5 × 16 × 9 = 17280']]);
+    expect(lines(9n, 8n)).toEqual([['common', '1'], ['all', '9 × 8 = 72']]);
+    expect(lines(-1n, 5n)[1][1]).toBe('1 × 5 = 5');
+    expect(lines(123456789n, 36n)).toEqual([]);
   });
 });
