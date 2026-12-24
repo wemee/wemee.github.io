@@ -1058,7 +1058,7 @@ export function mountSnake(root: HTMLElement) {
   // 捲下去看文章時，方向鍵和空白鍵要還給網頁
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
-    keys.enabled = onScreen && el.ending.hidden;
+    keys.enabled = onScreen && !!el.ending.hidden;
     if (!onScreen) wait();
   }, { threshold: 0.5 }).observe(el.stage);
 

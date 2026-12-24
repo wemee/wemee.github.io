@@ -60,13 +60,13 @@
 
 ## 字體
 
-`fonts.css` 與 `public/works/home/*.woff2` 是只留用到的字的子集，換了文案、標題或加了房間就要重做，不然會退回系統字體：
+`fonts.css` 與 `public/works/home/*.woff2` 是只留用到的字的子集。換了文案、作品或文章標題、加了房間，就跑一次 `npm run fonts`，不然會退回系統字體：
 
 - `home-round-1`：Huninn，開場、牆後的門牌和樓下那行大字，頁面會先載。
-- `home-round-2`：Huninn，其餘的字（門牌、全部作品、最近的文章標題）。
+- `home-round-2`：Huninn，其餘的字（門牌、全部作品、每一篇文章的標題）。
 - `home-black`／`hand`／`brush`／`serif`／`fat`：思源黑體 900、芫荽、Yuji Boku、思源宋體 900、Dela Gothic One，各只有門牌標題和房間裡會畫到的那幾個字。
 - `home-map`：朱古力黑體，地圖那間的地名（`src/lib/rf/map/places.ts`）。
 - 作品的繪圖程式會用自己的字體名畫字，所以 `home-hand` 另外掛名 `Iansui`、`home-map` 掛名 `Chocolate Classical Sans`。鏡框上的 0、1、×、千、萬也要在 `home-hand` 裡。
 
-做法：`pyftsubset <字體>.ttf --text=<用到的字> --flavor=woff2 --layout-features=`，兩份圓體記得更新 `unicode-range`。
+房間裡新畫的字從哪裡抓，寫在 `scripts/fonts/table.ts`；兩份圓體的 `unicode-range` 會一起改好。
 都是 SIL OFL 1.1，授權文字在 `public/works/home/OFL.txt`。

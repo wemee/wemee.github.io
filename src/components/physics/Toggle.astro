@@ -20,7 +20,7 @@ const { id, label, on = '開', off = '關', checked = false, size = 58, bare = f
 ---
 <div class:list={['ph-toggle', className]} style={`--h:${typeof size === 'number' ? `${size}px` : size}`}>
   <span class:list={['ph-engraved', { sr: bare }]} id={`${id}-label`}>{label}</span>
-  <button type="button" role="switch" id={id} aria-checked={String(checked)} aria-labelledby={`${id}-label`}>
+  <button type="button" role="switch" id={id} aria-checked={checked ? 'true' : 'false'} aria-labelledby={`${id}-label`}>
     {on && <span class="ph-engraved" aria-hidden="true">{on}</span>}
     <svg viewBox="-24 -36 48 72" aria-hidden="true">
       <ellipse cx="1.5" cy="3" rx="19" ry="18.5" fill="rgb(0 0 0 / .28)" />

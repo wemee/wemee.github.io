@@ -135,7 +135,7 @@ export function mount(box: HTMLElement): Room {
       for (let i = 0; i < 46; i++) bits.burst({ x: left + rng.range(0, cell * COLS), y: floor - rng.range(0, cell * TALL), count: 1, speed: [80, 420], life: [0.5, 1.1], size: [3, 9], gravity: 900, spin: [-9, 9], color: [INK.red, INK.black, INK.sheet] });
       if (audible()) {
         sound.thud({ freq: 60, gain: 0.5 });
-        sound.sequence(['C4', 'E4', 'G4', 'C5'], { step: 0.07, gain: 0.18 });
+        sound.chord(['C4', 'E4', 'G4', 'C5'], { strum: 0.07, gain: 0.36 });
       }
     },
     render(g, alpha) {

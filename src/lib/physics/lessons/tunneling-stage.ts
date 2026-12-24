@@ -71,7 +71,7 @@ export class Stage {
   private balls: Ball[] = [];
   private count = 2;
   /** 每片板子離定位多遠：0 插好、1 完全抽出來 */
-  private lift = Array.from({ length: MAX_PLATES }, (_, i) => (i < 2 ? 0 : 1));
+  private lift: number[] = Array.from({ length: MAX_PLATES }, (_, i) => (i < 2 ? 0 : 1));
   private fall = new Array<number>(MAX_PLATES).fill(0);
   private door = new Array<number>(MAX_PLATES).fill(0);
   private swing = new Array<number>(MAX_PLATES).fill(0);

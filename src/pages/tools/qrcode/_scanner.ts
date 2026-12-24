@@ -1,5 +1,5 @@
 /** 主執行緒這一側：把圖變成像素、丟給 worker、等答案 */
-import type { Found, Mark, Pixels } from '@/lib/qrcode/read';
+import type { Found, Mark, Pixels, Reading } from '@/lib/qrcode/read';
 import type { Ask } from './_scan.worker';
 
 let worker: Worker | null = null;
@@ -30,7 +30,7 @@ function ask<T>(question: WithoutId<Ask>): Promise<T> {
   });
 }
 
-export const scanSticker = (pixels: Pixels, mark?: Mark) => ask<string | null>({ kind: 'sticker', pixels, mark });
+export const scanSticker = (pixels: Pixels, mark?: Mark) => ask<Reading>({ kind: 'sticker', pixels, mark });
 
 type Source = CanvasImageSource & { width: number; height: number };
 

@@ -20,14 +20,7 @@
 
 ## 招牌字
 
-`src/components/games/snake/sign.woff2` 是 WDXL Lubrifont TC（OFL 授權，授權檔在旁邊），只留頁面用到的字。改了大字的文案，缺字會變成系統字體，要重做一份：
-
-```bash
-# 字型檔從 https://fonts.google.com/specimen/WDXL+Lubrifont+TC 下載
-cat src/lib/games/snake/play.ts src/pages/game/snake/index.astro > /tmp/snake-text.txt
-uvx --with brotli --from fonttools pyftsubset WDXLLubrifontTC-Regular.ttf \
-  --text-file=/tmp/snake-text.txt --flavor=woff2 --output-file=src/components/games/snake/sign.woff2
-```
+`src/components/games/snake/sign.woff2` 是 WDXL Lubrifont TC（OFL 授權，授權檔在旁邊），只留頁面用到的字。改了大字的文案，缺字會變成系統字體，跑一次 `npm run fonts sign`。
 
 ## 測試
 
