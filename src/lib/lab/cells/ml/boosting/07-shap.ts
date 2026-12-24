@@ -59,7 +59,7 @@ export function rowsOf(w: number, h: number): Box[] {
 }
 export function spots(w: number, h: number, v: readonly number[]) {
   const { wide, map: [x, y, mw, mh] } = layout(w, h);
-  const top = y + (wide ? 74 : 60);
+  const top = y + (wide ? 90 : 76);
   const bottom = y + mh - (wide ? 34 : 24);
   const lo = Math.min(...v);
   const hi = Math.max(...v);
@@ -154,7 +154,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const p1 = sigmoid(v.v[7]);
   const sure = Math.floor(Math.max(p1, 1 - p1) * 1000) / 10;
   label({ x: at[7].x + 7, y: Math.min(my + mh - 2, at[7].y + size + 12) }, `${p1 > 0.5 ? '良性' : '惡性'} ${sure.toFixed(1)}%`, 'right', size);
-  if (k > 0 || t > 0.2) label({ x: at[0].x - 7, y: down ? at[0].y - 16 : Math.min(my + mh - 2, at[0].y + size + 12) }, '什麼都不知道', 'left', size);
+  // 往下走的時候寫在右上，往上走就寫在腳下，才不會壓到路
+  label(down ? { x: at[0].x + (wide ? 36 : 28), y: at[0].y - (wide ? 24 : 20) } : { x: at[0].x - 7, y: Math.min(my + mh - 2, at[0].y + size + 12) }, '什麼都不知道', 'left', size);
   const tall = wide ? 54 : 44;
   folk(ctx, { x: px, y: py - 4, h: tall, look: moving ? 1 : 0, stride: moving ? v.pos * 16 : undefined, mood: v.path.length === 3 && !moving ? 'happy' : 'calm' });
   // 頭上的數字：現在猜到幾分
@@ -239,13 +240,11 @@ export default defineCell({
   ask: '三個特徵一起猜，功勞怎麼分？',
   invite: '點黃框，選誰先進來。換個順序再走一次。',
   code: `
-    three = [27, 22, 21]  # 只留三個特徵，六條路才畫得下
-    model = XGBClassifier(n_estimators=200, max_depth=3, eval_metric="logloss", random_state=42)
+    three = [27, 22, 21]  # 只留三個特徵
     model.fit(X_train[:, three], y_train)
-
     explainer = shap.TreeExplainer(model)
     shap_values = explainer.shap_values(X_test[:, three])
-    i = [[i]]  # 解釋測試集第一筆
+    i = [[i]]  # 解釋測試集第幾筆
     [[all|contrib = shap_values[i]]]
   `,
   params: {
@@ -254,7 +253,7 @@ export default defineCell({
   },
   height: 340,
   demo: [{ set: 'all', to: 1, hold: 3400 }],
-  note: '這個模型只用三個特徵訓練，跟 notebook 那個 30 個特徵的不是同一個，數字會不同。高度是 log-odds，正的偏良性。還沒進場的特徵，就照訓練資料的比例兩邊都走再平均，跟 shap.TreeExplainer 的算法一樣。',
+  note: '模型的設定跟 notebook 一樣，但只拿三個特徵訓練，所以數字跟 30 個特徵的那個不同。高度是 log-odds，正的偏良性。還沒進場的特徵，就照訓練資料的比例兩邊都走再平均，跟 shap.TreeExplainer 的算法一樣。',
   leaves: '每一分都說得清楚了。可是排第一名的模型，上場真的是第一嗎？',
 
   run(out) {
@@ -262,7 +261,7 @@ export default defineCell({
     let target = view.v;
     /** 自動走：排隊等著走的路線 */
     let queue: number[] = [];
-    const stage = out.canvas({ height: (w) => (w >= 640 ? [310, 370] : [330, 360]), label: '六條路到同一個終點' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 390] : [330, 370]), label: '六條路到同一個終點' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const finish = () => {
       const r = ORDERS.findIndex((o) => o.every((f, k) => f === view.path[k]));

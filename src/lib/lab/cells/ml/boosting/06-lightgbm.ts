@@ -220,7 +220,6 @@ export default defineCell({
   code: `
     X, y = make_classification(n_samples=40000, n_features=50, n_informative=[[info]], random_state=42)
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
     model = [[who]](n_estimators=1, [[size]])
     model.fit(X_train, y_train)
   `,
@@ -241,7 +240,7 @@ export default defineCell({
     let plan = view.cuts;
     let mine: number[] = [];
     let beat = 0;
-    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 400] : [330, 380]), label: '一棵樹往上長' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 410] : [300, 380]), label: '一棵樹往上長' }, (ctx, w, h) => {
       if (!view.at.size) view.at = layout(w, h, view);
       draw(ctx, w, h, view);
     });
@@ -268,7 +267,8 @@ export default defineCell({
       if (view.who === 'you') {
         if (now <= best + 1e-9) out.say(`${pct(now)}，跟 LightGBM 一模一樣。每次都切最賺的那片，就是 leaf-wise。`);
         else out.say(`你剩 ${pct(now)}，LightGBM 剩 ${pct(best)}。它每次都切亮的部分最大的那顆。`);
-      } else if (even) out.say(`到處都一樣難，歪不歪只差 ${((flat - best) * 100).toFixed(1)} 個百分點。長法不是萬靈丹。`);
+      } else if (flat - best < 1e-9) out.say(`才 ${view.size} 片葉子，兩種長法切的地方都一樣。多給幾片才分得出來。`);
+      else if (even) out.say(`到處都一樣難，歪不歪只差 ${((flat - best) * 100).toFixed(1)} 個百分點。長法不是萬靈丹。`);
       else if (view.who === 'XGBClassifier') out.say(`規矩是這層切完才往下，刀子就花在小果子上：剩 ${pct(flat)}，不是 ${pct(best)}。`);
       else out.say(`它盯著最賺的切，樹就長歪了：一樣 ${view.size} 片葉子，只剩 ${pct(best)} 的錯。`);
     };

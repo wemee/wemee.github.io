@@ -26,8 +26,8 @@ export const modeOf = (rate: string, sub: string): Mode => (rate === 'spread' ? 
 export const picksOf = (mode: Mode, seed: number): number[][] => (mode === 'grid' ? data.picks.grid[0] : data.picks[mode][seed]);
 export const bestOf = (picks: number[][]) => Math.max(...picks.map(([lr, s]) => height(lr, s)));
 const GRID_BEST = bestOf(picksOf('grid', 42));
-/** 四十三個亂數種子裡，亂抽贏方格幾次 */
-export const wins = data.picks.both.filter((p) => bestOf(p) > GRID_BEST).length;
+/** 四十三個亂數種子裡，這種抽法贏方格幾次 */
+export const wins = (mode: Exclude<Mode, 'grid'>) => data.picks[mode].filter((p) => bestOf(p) > GRID_BEST).length;
 
 interface Seedling {
   lr: number;
@@ -202,20 +202,17 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 
 export default defineCell({
   ask: '九次機會，怎麼找最高點？',
-  invite: '點 `[0.001, 0.03, 1.0]`，把排好的方格換成亂抽。',
+  invite: '點 `[0.001, 0.03, 1]`，把排好的方格換成亂抽。',
   code: `
     param_dist = {
         "learning_rate": [[rate]],
         "subsample": [[sub]],
     }
-    search = RandomizedSearchCV(
-        XGBClassifier(eval_metric="logloss", random_state=42),
-        param_dist, n_iter=9, cv=5, scoring="neg_log_loss", random_state=[[seed]],
-    )
+    search = RandomizedSearchCV(XGBClassifier(random_state=42), param_dist, n_iter=9, cv=5, scoring="neg_log_loss", random_state=[[seed]])
     search.fit(X, y)
   `,
   params: {
-    rate: pick('list', ['list', 'spread'], { label: 'learning_rate 要試哪些值', show: (o) => (o === 'list' ? '[0.001, 0.03, 1.0]' : 'loguniform(0.001, 1)') }),
+    rate: pick('list', ['list', 'spread'], { label: 'learning_rate 要試哪些值', show: (o) => (o === 'list' ? '[0.001, 0.03, 1]' : 'loguniform(0.001, 1)') }),
     sub: pick('list', ['list', 'spread'], { label: 'subsample 要試哪些值', show: (o) => (o === 'list' ? '[0.6, 0.8, 1.0]' : 'uniform(0.6, 0.4)') }),
     seed: num(42, { min: 0, max: 42, label: '亂數種子' }),
   },
@@ -226,7 +223,7 @@ export default defineCell({
 
   run(out) {
     const view: View = { trees: [], light: 0 };
-    out.canvas({ height: (w) => (w >= 640 ? [310, 380] : [310, 350]), label: '九棵樹種在山上' }, (ctx, w, h) => draw(ctx, w, h, view));
+    out.canvas({ height: (w) => (w >= 640 ? [310, 390] : [285, 350]), label: '九棵樹種在山上' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       let busy = false;
@@ -257,9 +254,9 @@ export default defineCell({
       const kinds = new Set(picks.map((p) => p[0])).size;
       view.trees.length && (out.el.querySelector('canvas')?.setAttribute('aria-label', `九次搜尋，learning_rate 試到 ${kinds} 個不同的值，最好的 logloss ${(-best).toFixed(3)}`));
       if (mode === 'grid') out.say(changed.includes('seed') && changed.length === 1 ? '方格不靠亂數，換種子還是同樣那九個點。' : '從側面看，九棵樹只剩三棵：重要的那根軸，只試到 3 個值。');
-      else if (mode === 'sub') out.say('換錯軸了：subsample 怎麼換，山都差不多高。重要的是 learning_rate。');
+      else if (mode === 'sub') out.say(`只亂抽 subsample，43 個種子贏方格 ${wins('sub')} 次；亂抽 learning_rate 贏 ${wins('rate')} 次。`);
       else if (best > GRID_BEST) out.say(`一樣九次，learning_rate 試到 9 個不同的值。${(-best).toFixed(3)}，贏過方格的 ${(-GRID_BEST).toFixed(3)}。`);
-      else out.say(`這次手氣差，${(-best).toFixed(3)} 輸給方格。43 個種子裡，亂抽贏了 ${wins} 次。`);
+      else out.say(`這次手氣差，${(-best).toFixed(3)} 輸給方格。43 個種子裡，亂抽贏了 ${wins(mode)} 次。`);
     };
   },
 });

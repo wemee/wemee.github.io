@@ -129,7 +129,9 @@ describe('05 九次機會', () => {
     const byRate = spread(terrain.score[4]);
     const bySub = Math.max(...col.map(spread));
     expect(byRate).toBeGreaterThan(bySub * 4);
-    expect(wins).toBeGreaterThan(22);
+    // 課文寫了 42 次
+    expect([wins('both'), wins('rate')]).toEqual([42, 42]);
+    expect(wins('sub')).toBeLessThan(30);
     expect(bestOf(picksOf('both', 42))).toBeLessThanOrEqual(PEAK);
   });
 });

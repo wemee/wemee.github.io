@@ -42,9 +42,10 @@ export interface View {
 
 export function layout(w: number, h: number) {
   const wide = w >= 640;
-  const pitch = w / TEAMS;
+  const edge = 7; // 兩邊留一點，冠軍舉手才不會被切掉
+  const pitch = (w - edge * 2) / TEAMS;
   const high = Math.min(wide ? 46 : 40, pitch * (wide ? 1.12 : 1.72));
-  return { wide, pitch, high, X: (place: number) => (place + 0.5) * pitch, top: (wide ? 80 : 74) + high, bottom: h - (wide ? 34 : 32) };
+  return { wide, pitch, high, X: (place: number) => edge + (place + 0.5) * pitch, top: (wide ? 80 : 74) + high, bottom: h - (wide ? 34 : 32) };
 }
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
@@ -169,14 +170,9 @@ export default defineCell({
   ask: '驗證第一名，上場還是第一嗎？',
   invite: '選一棵押它，再按黃色那行拆開測試集。',
   code: `
-    search = RandomizedSearchCV(
-        XGBClassifier(eval_metric="logloss", random_state=7),
-        param_dist, n_iter=20, cv=4, scoring="roc_auc", random_state=7, n_jobs=-1,
-    )
+    search = RandomizedSearchCV(XGBClassifier(), param_dist, n_iter=20, cv=4, scoring="roc_auc", random_state=7)
     search.fit(X_train, y_train)
-    print("CV 最佳 AUC:", round(search.best_score_, 4))
-
-    pick = [[place]]  # 你押驗證分數第幾名
+    pick = [[place]]  # 押驗證分數第幾名
     [[open|print(f"測試集 AUC: {roc_auc_score(y_test, y_proba):.4f}")]]
   `,
   params: {
@@ -192,7 +188,7 @@ export default defineCell({
     const view: View = { runners: Array.from({ length: TEAMS }, () => ({ x: 0, up: 0, hop: 0 })), bet: BY_CV[0], exam: 0, now: CV_RANK, seal: 1 };
     let placed = false;
     let cheer = 0;
-    const stage = out.canvas({ height: (w) => (w >= 640 ? [300, 360] : [290, 340]), label: '二十組參數的排名' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 400] : [300, 370]), label: '二十組參數的排名' }, (ctx, w, h) => {
       const { X } = layout(w, h);
       if (!placed) view.runners.forEach((r, t) => (r.x = X(CV_RANK[t])));
       placed = true;

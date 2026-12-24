@@ -280,6 +280,7 @@ export default defineCell({
       else if (view.moved) out.say(null);
       else if (jitter) out.say(`MSE 只剩 ${now.mse.toFixed(3)}，可是線在抖。它連雜訊都背起來了，虛線才是真的。`);
       else if (lr <= 0.1 && n < 30) out.say(`一次只補 ${Math.round(lr * 100)}%，${n} 棵還差很多。學得慢，就要種得多。`);
+      else if (n < 12 && now.mse < 0.09) out.say(`MSE ${now.mse.toFixed(3)}，比雜訊本身的 0.09 還低。再補下去，補的就是雜訊了。`);
       else if (n >= 12) out.say(`第 1 棵扛著一大塊，第 ${n} 棵的板子快扁了：能補的都補完了。`);
       else if (changed.includes('depth') && depth === 1) out.say('一棵只切一刀，照樣補得起來，只是要多找幾棵。');
       else if (n > 3) out.say(`第 ${n} 棵樹沒看過答案，它看的是前面 ${n - 1} 棵剩下的錯。`);

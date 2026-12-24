@@ -294,7 +294,7 @@ export default defineCell({
     const start = earlyStop(first.val, out.values.rounds);
     const view: View = { c: first, patience: out.values.rounds, ...start, span: spanFor(out.values.lr, start.stop), pos: 0, phase: 'out', fog: 1 };
     if (out.thumb || out.reduced) Object.assign(view, { pos: start.best, phase: 'done', fog: 0 });
-    const stage = out.canvas({ height: [300, 360], label: '驗證誤差是一座山谷' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: [280, 370], label: '驗證誤差是一座山谷' }, (ctx, w, h) => draw(ctx, w, h, view));
     let wantSpan = view.span;
     let steps = 0;
 

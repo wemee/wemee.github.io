@@ -10,7 +10,7 @@ difficulty: 進階
 tags: [xgboost, hyperparameter, randomized-search, optuna]
 ---
 
-九次機會排成 3×3 的方格，從側面看只剩三棵樹：`learning_rate` 只試到三個值，另外六次都花在換 `subsample`，山的高度幾乎沒變。改成隨機抽，九次就有九個不同的 `learning_rate`，踩到高處的機會比較大。
+九次機會排成 3×3 的方格，從側面看只剩三棵樹：`learning_rate` 只試到三個值，另外六次都花在換 `subsample`，幫助不大。改成隨機抽，九次就有九個不同的 `learning_rate`，踩到高處的機會比較大。
 
 你事先不知道哪個旋鈕重要。方格會把次數平均分給每一個旋鈕，隨機抽則是每一次都順便替重要的那個試一個新的值。
 
