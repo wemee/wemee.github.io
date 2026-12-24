@@ -5,7 +5,7 @@
  * 再過一小段才真的寫進規則，中間按下的轉彎都還算數。
  */
 import {
-  canvasToFile, clamp, createKeys, createLoop, createParticles, createShake, createSpring, createStore, damp, debug, ease, fitCanvas,
+  clamp, createKeys, createLoop, createParticles, createShake, createSpring, createStore, damp, debug, ease, fitCanvas,
   lerp, mountMuteButton, onGesture, reducedMotion, shareCanvas, sound,
 } from '@/lib/kit';
 import { createRng } from '@/lib/kit/rng';
@@ -751,9 +751,8 @@ export function mountSnake(root: HTMLElement) {
       // 最後兩個是有正負號的
       cells[i]?.style.setProperty('--v', (i >= 26 ? Math.abs(v) : v).toFixed(2));
     });
-    const scores = net.ai.lastScores;
-    const top = scores.length ? Math.max(...scores) : 0;
-    el.inputs.querySelectorAll<HTMLElement>('u').forEach((node, i) => node.classList.toggle('pick', scores.length > 0 && scores[i] === top));
+    // 模型看不到自己正往哪走，五步裡大約有一步會選反方向，規則會當作沒聽到。亮真的要走的那格
+    el.inputs.querySelectorAll<HTMLElement>('u').forEach((node, i) => node.classList.toggle('pick', driver === 'net' && i === intent));
   }
 
   /* ───────── 填滿 ───────── */
@@ -1109,27 +1108,10 @@ export function mountSnake(root: HTMLElement) {
   });
   el.again.addEventListener('click', () => begin('floor'));
   el.share.addEventListener('click', async () => {
-    const name = 'snake-floor.png';
-    const result = touch
-      ? await shareCanvas(postcard(), { name, text: `${brag} https://wemee.github.io/game/snake/` })
-      : await download(postcard(), name);
+    const result = await shareCanvas(postcard(), { name: 'snake-floor.png', text: `${brag} https://wemee.github.io/game/snake/` });
     el.shareNote.textContent = result === 'downloaded' ? '存好了。' : result === 'failed' ? '存不下來，截圖吧。' : '';
   });
 
-  /** 桌機的 Chrome 也有分享面板，但按「存成圖」的人要的是一個檔案 */
-  async function download(canvas: HTMLCanvasElement, name: string) {
-    try {
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(await canvasToFile(canvas, name));
-      link.download = name;
-      link.click();
-      // 馬上回收的話 Safari 會下載到空檔
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-      return 'downloaded';
-    } catch {
-      return 'failed';
-    }
-  }
   mountMuteButton(el.mute);
 
   /** 存圖用：鋪滿的地板加一行字，不含按鈕 */

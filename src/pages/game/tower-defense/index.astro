@@ -265,7 +265,8 @@ const nth = '一二三四五六';
     transition: opacity 0.3s, filter 0.3s;
   }
   .td .tray button[hidden] { display: none; }
-  .tray canvas { width: 126px; max-width: none; height: 96px; margin: 0 -30px -13px; transition: transform 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  /* 圖比格子寬，會疊到隔壁。只有按鈕自己那一格接得到手指，抓到的才是看到的那一樣 */
+  .tray canvas { width: 126px; max-width: none; height: 96px; margin: 0 -30px -13px; pointer-events: none; transition: transform 0.18s cubic-bezier(0.3, 1.8, 0.5, 1); }
   .tray button:hover canvas { transform: translateY(-7px) rotate(-3deg); }
   .tray button[aria-pressed='true'] canvas { transform: translateY(-14px) scale(1.1); }
   .tag { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; padding: 5px 11px 6px; white-space: nowrap; font-size: 17px; }
@@ -310,6 +311,7 @@ const nth = '一二三四五六';
     filter: drop-shadow(0 3px 2px rgb(30 8 20 / 0.35));
     transition: opacity 0.2s, translate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
+  .hint :global(span) { display: inline-block; }
   .hint[data-on] { opacity: 1; translate: -50% 0; }
 
   .pop { position: absolute; left: 0; top: 0; display: flex; gap: 6px; }

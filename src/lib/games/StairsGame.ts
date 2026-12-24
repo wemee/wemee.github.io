@@ -3,11 +3,11 @@
  * DOM（對講機、拾獲單、按鈕）由頁面負責，這裡只透過 StairsUi 告訴它發生了什麼。
  */
 import { clamp, createLoop, createParticles, createShake, createSpring, damp, ease, fitCanvas, lerp, reducedMotion, type FittedCanvas, type Loop } from '@/lib/kit';
-import { BODY, GAP, GLASS, HELL, OPENING, SHAFT, STOREY, STOMP_DROP, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
+import { BODY, GLASS, HELL, OPENING, SHAFT, STOREY, STOMP_DROP, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
 import { CAM_START, CLOSE, FIELD, StairwellCore, type Cause, type Dir, type StairwellEvent } from './stairs/StairwellCore';
 import { Neighbor } from './stairs/neighbor';
 import { drawFrame, type Figure, type Mark, type Pop } from './stairs/paint/frame';
-import { between, boardRect, clearX, shoutX } from './stairs/paint/notes';
+import { between, boardRect, clearX, freeGap, shoutX } from './stairs/paint/notes';
 import { HAND, INK, Pen, SIGN } from './stairs/paint/pen';
 import { Backdrop, type View } from './stairs/paint/scene';
 import * as is from './stairs/paint/props';
@@ -40,6 +40,8 @@ export interface StairsUi {
 /** 頁首那條細條的高度，天花板水泥就是它 */
 const BAR = 52;
 const REWIND = 0.55;
+/** 一樓。垃圾車剛從這裡開走 */
+const GROUND = 5;
 
 interface FlyingPop extends Omit<Pop, 'age'> {
   born: number;
@@ -215,6 +217,11 @@ export class StairsGame {
     if (this.state !== 'paused') return;
     this.set('play');
     truck.start();
+  }
+
+  /** 你站在畫面上哪裡（px）：腳的高度、身高。暫停的牌子要避開 */
+  get standing(): { feet: number; tall: number } {
+    return { feet: BAR + (this.me.y - this.cam) * this.scale, tall: 64 * this.scale };
   }
 
   private set(state: State) {
@@ -430,7 +437,7 @@ export class StairsGame {
       case 'storey':
         truck.to(event.storey);
         enterRoom(event.storey);
-        if (event.storey === 5) this.shout('車剛開走', 44, '#e2321f', 2.2);
+        if (event.storey === GROUND) this.shout('車剛開走', 44, '#e2321f', 2.2);
         if (event.storey === HELL) this.deliver();
         if (event.storey === HELL + 1) this.shout('回家也是往下', 32, '#4f5fd0', 2.2);
         break;
@@ -477,7 +484,7 @@ export class StairsGame {
     const ahead = this.chang.you.deepest - this.core.you.deepest;
     if (event.type === 'land') {
       this.her.squash.kick(-Math.min(event.speed, 10) * 0.7);
-      if (this.state === 'play' && ahead === 2) say('hurry', '少年仔，車要走了');
+      if (this.state === 'play' && ahead === 2) say('hurry', storeyOf(this.chang.you.deepest) < GROUND ? '少年仔，車要走了' : '少年仔，還要再下去');
       if (this.state === 'play' && ahead === -3) say('slow', '等我一下啦');
     }
     if (event.type === 'die') say('die', '哎唷我的腰');
@@ -493,11 +500,10 @@ export class StairsGame {
     this.slow = Math.max(this.slow, seconds);
   }
 
-  /** 樓層的大事，寫在你正要經過的那段牆上。y 不給就是腳下那條空隙 */
-  private shout(text: string, size: number, color: string, life: number, y = between(this.core.you.last!.row)) {
+  /** 樓層的大事，寫在你正要經過的那段牆上。from 不給就是腳下那條空隙，同一次落地喊兩句就再往下 */
+  private shout(text: string, size: number, color: string, life: number, from = between(this.core.you.last!.row)) {
     const { you, t } = this.core;
-    // 同一次落地可能喊兩句
-    while (this.pops.some((other) => other.loud && Math.abs(other.y - y) < 40)) y += GAP;
+    const y = freeGap(from, this.pops.filter((other) => other.loud).map((other) => other.y));
     const x = shoutX(this.building, t, you, y, text.length * size + 24, size * 1.2);
     this.pop({ x, y, text, size, color, life, loud: true });
   }
@@ -537,6 +543,12 @@ export class StairsGame {
 
   // ── 畫面 ──
 
+  /** 一個世界單位幾個 CSS px */
+  private get scale(): number {
+    const { width, height } = this.canvas;
+    return Math.min((height - BAR) / FIELD, width / (SHAFT + 12));
+  }
+
   private render(alpha: number, frame: number) {
     this.real += frame;
     this.shake.update(frame);
@@ -548,7 +560,7 @@ export class StairsGame {
 
     const { ctx: g, canvas, width, height } = this.canvas;
     const dpr = canvas.width / width;
-    const scale = Math.min((height - BAR) / FIELD, width / (SHAFT + 12));
+    const { scale } = this;
     const s = scale * dpr;
     // 對齊實際像素，樓層底圖搬過去才不會糊
     const ox = Math.round((width / 2 - (SHAFT / 2) * scale) * dpr);

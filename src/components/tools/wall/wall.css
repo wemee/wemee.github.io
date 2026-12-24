@@ -164,7 +164,8 @@
 /* 窄手機一欄放不下最長的半句 */
 @container (max-width: 379.98px) {
   .blurb span { display: inline; }
-  .pick { padding: 0 12px; }
+  .pick { padding: 0 40px 0 12px; }
+  .pick span { word-break: keep-all; } /* 換行換在句號後面 */
   .pick::after { right: calc(var(--u) * 0.72 + 10px); width: 22px; height: 22px; }
 }
 

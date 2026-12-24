@@ -68,10 +68,10 @@
 .name output { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .scale { white-space: nowrap; width: min(300px, 24vw); margin-left: auto; padding-bottom: 8px; font-size: 13.5px; }
-#scale { position: relative; height: 12px; margin: 5px 0 20px; border-radius: 6px; background: linear-gradient(90deg, var(--ramp)); box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25), 0 1px 0 rgb(255 255 255 / 0.3); }
-#scale i { position: absolute; top: 14px; font-style: normal; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
-#scale i:first-child { transform: none; }
-#scale i:last-child { transform: translateX(-75%); }
+.ramp { position: relative; height: 12px; margin: 5px 0 20px; border-radius: 6px; background: linear-gradient(90deg, var(--ramp)); box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25), 0 1px 0 rgb(255 255 255 / 0.3); }
+.ramp i { position: absolute; top: 14px; font-style: normal; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+.ramp i:first-child { transform: none; }
+.ramp .edge { transform: translateX(-75%); }
 
 /* ── 走近一塊地 ── */
 .near {
@@ -140,6 +140,9 @@ input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
 .presets { display: flex; gap: 6px; }
 .presets button { min-width: 46px; min-height: 44px; padding: 2px 0 0; border-radius: 11px; }
 .presets [aria-pressed='true'] { background: var(--ink); color: var(--soil); }
+/* 走近看的圖例排成一行，說明在左、色帶在右 */
+.side .scale { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; width: auto; margin: 2px 0 0; padding: 0; }
+.side .ramp { margin-top: 4px; }
 .side .facts { max-width: none; margin-top: 8px; font-size: 14px; line-height: 1.6; }
 
 .mini { display: grid; grid-template-columns: repeat(10, minmax(0, 44px)); margin: 6px 0 0 -4px; }
@@ -257,7 +260,7 @@ input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
   .head h1 span { display: block; width: fit-content; }
   .head p { padding: 6px 0 0; font-size: clamp(14px, 4vw, 20px); line-height: 1.4; white-space: nowrap; }
   .head p span { display: none; }
-  .scale { position: absolute; inset: auto var(--pad) 4px; width: auto; padding: 0; }
+  .head .scale { position: absolute; inset: auto var(--pad) 4px; width: auto; padding: 0; }
   .name { min-height: 44px; padding-top: 4px; }
   .name b { font-size: clamp(14px, 3.75vw, 18px); }
   .name span { font-size: 13px; }
@@ -293,10 +296,11 @@ input[type='range']:hover::-moz-range-thumb { background: var(--brand-yellow); }
   .mini button { flex: 0 0 54px; }
   [data-panel='card'] { display: flex; flex-direction: column; }
   [data-panel='card'] > * { order: 1; }
-  [data-panel='card'] .acts, [data-panel='card'] .mood, [data-panel='card'] .sizes { order: 0; }
+  [data-panel='card'] .acts, [data-panel='card'] .mood, [data-panel='card'] .sizes, [data-panel='card'] .scale { order: 0; }
   [data-panel='card'] .acts { margin: 4px 0 10px; }
   .mood { margin-top: 0; }
-  .sizes { grid-template-columns: auto minmax(56px, 1fr) auto; column-gap: 10px; margin-bottom: 14px; }
+  .sizes { grid-template-columns: auto minmax(56px, 1fr) auto; column-gap: 10px; margin-bottom: 6px; }
+  .side .scale { margin-bottom: 10px; }
   .presets { gap: 5px; }
   .presets button { min-width: 44px; }
   .acts { gap: 8px; margin: 12px 0; }

@@ -1,3 +1,5 @@
+import { drawCandy } from '../linalg/lessons/basisDraw';
+import { drawBand, drawPin } from '../linalg/lessons/projectionDraw';
 import { PRESS, TURN } from '../linalg/lessons/composition';
 import { drawCase, drawHand, drawSpring } from '../linalg/lessons/eigenDraw';
 import { drawGiraffe } from '../linalg/lessons/giraffe';
@@ -60,25 +62,34 @@ const composition: Figure = {
   },
 };
 
-/** 影子就是投影，光線就是誤差 */
+/** 圖釘拖到哪，橡皮筋都拉到尺上最近的那一點，永遠是直角 */
 const projection: Figure = {
   view: { x: [-1.6, 3.9], y: [-0.9, 2.7] },
   seconds: 5,
   rest: (k) => [0.4 + 2 * k, 2.3 - 0.55 * Math.sin(k * 3)],
   draw(p, _k, at) {
     p.grid('square');
-    const d: Pt = [Math.cos(0.36), Math.sin(0.36)];
-    const s = project(at, d);
-    p.line([-3, -3 * Math.tan(0.36)], [6, 6 * Math.tan(0.36)], { pen: 'pencil', width: 2.4 });
-    p.arrow([0, 0], s, { pen: 'ink', width: 5.5, head: 13 });
-    p.line(at, s, { pen: 'red', dash: [8, 6], width: 2.6 });
-    p.angle(s, at, [0, 0], { pen: 'red', r: 13, width: 2, tolerance: 0.05 });
-    p.arrow([0, 0], at, { pen: 'ink', width: 2.6 });
-    p.dot(at, { pen: 'red', r: 5 });
+    const { g } = p;
+    const t = 0.36;
+    const on = (x: number, y: number): Pt => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
+    const s = project(at, on(1, 0));
+    // 尺：上緣就是那條線
+    const edge = [on(-4, 0), on(8, 0), on(8, -0.62), on(-4, -0.62)];
+    g.fillStyle = '#dfe6f1';
+    g.beginPath();
+    edge.forEach((v) => g.lineTo(...p.px(v)));
+    g.fill();
+    for (let k = -8; k < 16; k++) p.line(on(k / 2, 0), on(k / 2, k % 2 ? -0.13 : -0.22), { pen: 'ink', width: 1, seed: 90 + k });
+    p.line(edge[0], edge[1], { pen: 'ink', width: 1.6, seed: 80 });
+    p.line(edge[3], edge[2], { pen: 'ink', width: 1.6, seed: 81 });
+    p.angle(s, at, on(8, 0), { pen: 'red', r: 13, width: 2, tolerance: 0.05 });
+    drawBand(p, at, s, 0, 0, { wide: 0.5 });
+    p.dot(s, { r: 5 });
+    drawPin(p, at, { r: 7.5 });
   },
 };
 
-/** 同一個點，兩個人唸出兩組數字 */
+/** 同一顆糖，兩個人唸出兩組數字 */
 const basis: Figure = {
   view: { x: [-0.8, 6.2], y: [-0.5, 3.2] },
   seconds: 6,
@@ -92,11 +103,11 @@ const basis: Figure = {
     const hers: Pt = [(v[0] * b2[1] - v[1] * b2[0]) / det, (at[0] * v[1] - at[1] * v[0]) / det];
     p.arrow([0, 0], at, { pen: 'red', width: 3 });
     p.arrow([0, 0], b2, { pen: 'red', width: 3 });
-    p.dot(v, { r: 6.5 });
+    drawCandy(p.g, ...p.px(v), p.w < 220 ? 7 : 10);
     // 小格放不下寫在右邊的，改成一組在點的上面、一組在下面
     const small = p.w < 220;
     const size = small ? 15 : 21;
-    const where = small ? ({ align: 'center', dy: 17, size } as const) : ({ dx: 10, dy: size * 0.75, size } as const);
+    const where = small ? ({ align: 'center', dy: 21, size } as const) : ({ dx: 25, dy: size * 0.75, size } as const);
     p.text('(3, 2)', v, { ...where, dy: -where.dy });
     p.text(`(${num(hers[0], 1)}, ${num(hers[1], 1)})`, v, { ...where, pen: 'red' });
   },

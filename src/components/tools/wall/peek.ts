@@ -1,29 +1,6 @@
 /** 偷看一眼剛掛上來的圖：裡面有沒有 QR 碼、像不像手寫字。全部在這一頁算，圖不會離開 */
 
-type JsQR = (data: Uint8ClampedArray, width: number, height: number) => { data: string } | null;
-declare global {
-  interface Window {
-    // QR 工具頁也宣告了 window.jsQR，型別要一致
-    jsQR: JsQR;
-  }
-}
-
-let loading: Promise<JsQR> | null = null;
-/** 130 KB，真的有人掛圖片上來才載 */
-function loadJsQR(): Promise<JsQR> {
-  loading ??= new Promise<JsQR>((resolve, reject) => {
-    if (window.jsQR) return resolve(window.jsQR);
-    const script = document.createElement('script');
-    script.src = '/tools/qrcode/jsQR.min.js';
-    script.onload = () => resolve(window.jsQR);
-    script.onerror = () => reject(new Error('jsQR 載不到'));
-    document.head.append(script);
-  }).catch((error) => {
-    loading = null;
-    throw error;
-  });
-  return loading;
-}
+import { loadJsQR } from '@/lib/qrcode/load';
 
 function pixels(bitmap: ImageBitmap, longest: number): ImageData {
   const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
