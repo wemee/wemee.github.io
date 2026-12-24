@@ -24,7 +24,7 @@ import Tex from '@/components/math/Tex.astro';
   <Note>這是他過去 16 天吃的點心，今天大概也差不多。用鉛筆圈幾樣，就是傳一張紙條問他：「是這些嗎？」</Note>
   <Note id="first" hint="圈起幾樣點心">他答是，就走左邊；不是，走右邊。線有多粗，就是有幾天會走這邊。繼續圈，分到每一堆只剩一種。</Note>
   <Note id="best" hint="把每一堆都分完">
-    每一題最多只能把可能的日子砍一半。兩邊一樣粗，這題就問得值；一邊粗一邊細，答案你早就猜到了，等於白問。所以<b data-part="p">佔一半日子的</b>值得<b data-part="len">一題</b>，佔 1/16 的值得四題。平均起來就是<b data-part="h">熵</b>：
+    一題平均最多砍掉一半的日子。兩邊一樣粗，這題就問得值；一邊粗一邊細，答案你早就猜到了，等於白問。所以<b data-part="p">佔一半日子的</b>值得<b data-part="len">一題</b>，佔 1/16 的值得四題。平均起來就是<b data-part="h">熵</b>：
     <Formula
       size="m"
       tex={String.raw`\p{h}{H(p)} = \sum_i \p{p}{p_i}\,\p{len}{\log_2\frac{1}{p_i}}`}

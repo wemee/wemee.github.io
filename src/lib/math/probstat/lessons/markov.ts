@@ -205,46 +205,65 @@ export interface Patch {
   at: Pt;
 }
 
-/** 把圖切成一塊一塊不相連的，看每一塊該有多少、走出來多少。腳印算在最近的那一塊 */
+/**
+ * 把圖切成一塊一塊不相連的，看每一塊該有多少、走出來多少。
+ * 整張紙都分給最近的那一塊，山坡外圍也算：該有的和走出來的用同一種分法，兩邊才都加得到 100%，也才能比。
+ */
 export function patches(land: Terrain, box: Box, prints: readonly Pt[], n = 70): Patch[] {
   const [w, h] = [(box.x[1] - box.x[0]) / n, (box.y[1] - box.y[0]) / n];
   const at = (k: number): Pt => [box.x[0] + ((k % n) + 0.5) * w, box.y[0] + (Math.floor(k / n) + 0.5) * h];
+  const around = (k: number) => {
+    const [i, j] = [k % n, Math.floor(k / n)];
+    return [i + 1 < n ? k + 1 : -1, i > 0 ? k - 1 : -1, j + 1 < n ? k + n : -1, j > 0 ? k - n : -1].filter((m) => m >= 0);
+  };
   const height = Array.from({ length: n * n }, (_, k) => land(...at(k)));
-  const top = Math.max(...height);
+  const shore = Math.max(...height) * 0.12;
   const label = new Int32Array(n * n).fill(-1);
-  const found: { mass: number; x: number; y: number; cells: number[] }[] = [];
+  const found: { mass: number; x: number; y: number }[] = [];
+  const queue: number[] = [];
   for (let s = 0; s < n * n; s++) {
-    if (label[s] >= 0 || height[s] < top * 0.12) continue;
+    if (label[s] >= 0 || height[s] < shore) continue;
     const id = found.length;
-    const it = { mass: 0, x: 0, y: 0, cells: [] as number[] };
-    const queue = [s];
+    const it = { mass: 0, x: 0, y: 0 };
     label[s] = id;
-    while (queue.length) {
-      const k = queue.pop()!;
+    let next = queue.push(s) - 1;
+    for (; next < queue.length; next++) {
+      const k = queue[next];
       const [x, y] = at(k);
       it.mass += height[k];
       it.x += x * height[k];
       it.y += y * height[k];
-      it.cells.push(k);
-      const [i, j] = [k % n, Math.floor(k / n)];
-      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-        const m = b * n + a;
-        if (a < 0 || b < 0 || a >= n || b >= n || label[m] >= 0 || height[m] < top * 0.12) continue;
+      for (const m of around(k)) {
+        if (label[m] >= 0 || height[m] < shore) continue;
         label[m] = id;
         queue.push(m);
       }
     }
     found.push(it);
   }
-  const total = found.reduce((a, f) => a + f.mass, 0) || 1;
+
+  // 從每一塊往外淹，每一格記住離它最近的是哪一格，淹到比原本近才改
+  const from = Int32Array.from(label, (id, k) => (id < 0 ? -1 : k));
+  const apart = (k: number, m: number) => ((k % n) - (m % n)) ** 2 * w * w + (Math.floor(k / n) - Math.floor(m / n)) ** 2 * h * h;
+  for (let next = 0; next < queue.length; next++) {
+    const k = queue[next];
+    for (const m of around(k)) {
+      if (from[m] >= 0 && apart(m, from[m]) <= apart(m, from[k])) continue;
+      from[m] = from[k];
+      queue.push(m);
+    }
+  }
+
+  const real = found.map(() => 0);
   const count = found.map(() => 0);
+  height.forEach((v, k) => (real[label[from[k]]] += v));
   for (const [x, y] of prints) {
     const i = Math.min(Math.max(Math.floor((x - box.x[0]) / w), 0), n - 1);
     const j = Math.min(Math.max(Math.floor((y - box.y[0]) / h), 0), n - 1);
-    const id = label[j * n + i];
-    if (id >= 0) count[id]++;
+    count[label[from[j * n + i]]]++;
   }
+  const total = height.reduce((a, b) => a + b, 0) || 1;
   return found
-    .map((f, i) => ({ real: f.mass / total, walked: count[i] / Math.max(prints.length, 1), at: [f.x / f.mass, f.y / f.mass] as Pt }))
+    .map((f, i) => ({ real: real[i] / total, walked: count[i] / Math.max(prints.length, 1), at: [f.x / f.mass, f.y / f.mass] as Pt }))
     .sort((a, b) => b.real - a.real);
 }

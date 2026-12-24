@@ -1,13 +1,13 @@
 /** 第 5 課第二張圖：六十個醉漢在房子裡亂走。規則在 rooms.ts */
 import { createRng, debug, reducedMotion, sound } from '@/lib/kit';
 import { PAPER, PENS, YELLOW, createPaper, num, onLight, reveal, sfx, type Pt } from '@/lib/math/paper';
-import { DOORS, OPEN, ROOMS, TALL, TOILET, WIDE, crowd, degrees, expected, groups, headcount, move, redraw, type Walker } from './rooms';
+import { DOORS, OPEN, ROOMS, TALL, TOILET, TRIP, WIDE, crowd, degrees, expected, groups, headcount, move, quartered, redraw, settling, type Walker } from './rooms';
 
 const PEOPLE = 60;
 /** 門有多寬 */
 const GAP = 0.92;
-/** 剛趕回同一間的前幾秒不列入平均，那段還看得出是從哪裡出發的 */
-const SETTLE = 6;
+/** 散開之後再數幾秒，才把門邊的次數寫出來：一開始只有兩三個人走過，差一個就像差很多 */
+const TELL = 10;
 
 export function mountRooms(): void {
   const rng = createRng();
@@ -16,7 +16,9 @@ export function mountRooms(): void {
   // 手機是另外一張直的平面圖，不是縮小
   let plan = stage.clientWidth < 600 ? TALL : WIDE;
   let people: Walker[] = crowd(plan, PEOPLE, TOILET, rng.next);
-  let since = 0;
+  /** 再幾秒才散開。散開以後才開始算平均、數門邊的次數 */
+  let unsettled = settling(open, headcount(people));
+  /** 散開以後過了幾秒 */
   let seconds = 0;
   let sums = ROOMS.map(() => 0);
   let flows: [number, number][] = DOORS.map(() => [0, 0]);
@@ -45,8 +47,7 @@ export function mountRooms(): void {
       clear();
       sound.tone({ freq: open[i] ? 210 : 140, to: open[i] ? 300 : 90, type: 'triangle', release: 0.09, gain: 0.25, id: 'door' });
       sfx.tap();
-      const of = groups(open);
-      if (of.some((g) => g !== of[0])) reveal('cut');
+      if (!linked()) reveal('cut');
       sync();
     };
     stage.append(el);
@@ -63,14 +64,25 @@ export function mountRooms(): void {
     return el;
   });
 
+  /** 每一間都走得到 */
+  const linked = () => new Set(groups(open)).size === 1;
+
   function sync(): void {
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(open[i])));
   }
 
   function clear(): void {
-    since = seconds = quarter = 0;
+    // 至少等門關上那一刻還在路上的人走完
+    unsettled = Math.max(settling(open, headcount(people)), TRIP);
+    seconds = quarter = 0;
     sums = ROOMS.map(() => 0);
     flows = DOORS.map(() => [0, 0]);
+    if (reducedMotion()) skip();
+  }
+
+  /** 減少動態效果：不演散開的過程，直接算出走久了的樣子 */
+  function skip(): void {
+    for (let i = 0; i < 60 * 60; i++) tick(1 / 60);
   }
 
   function gather(r: number): void {
@@ -83,25 +95,24 @@ export function mountRooms(): void {
 
   function tick(dt: number): void {
     t += dt;
-    since += dt;
+    unsettled -= dt;
     move(plan, people, open, dt, rng.next, (door, dir) => {
-      flows[door][dir]++;
+      if (unsettled <= 0) flows[door][dir]++;
       sound.noise({ release: 0.03, gain: 0.03, filter: { type: 'lowpass', freq: 600 + rng.next() * 500 }, id: 'crowd', gap: 90 });
     });
-    if (since > SETTLE) {
+    if (unsettled <= 0) {
       seconds += dt;
       headcount(people).forEach((n, r) => (sums[r] += n * dt));
     }
     swing = swing.map((s, i) => s + ((open[i] ? 1 : 0) - s) * Math.min(dt * 12, 1));
-    if (seconds > 4) reveal('settle');
-    const deg = degrees(open);
-    quarter = deg[TOILET] * 4 === deg.reduce((a, b) => a + b, 0) ? quarter + dt : 0;
-    if (quarter > 5) reveal('quarter');
+    // 走不通的時候，人數不照門數分
+    if (seconds > 4 && linked()) reveal('settle');
+    quarter = quartered(open, headcount(people)) ? quarter + dt : 0;
+    if (quarter > 5 && seconds > 1) reveal('quarter');
   }
 
-  // 減少動態效果：不演，直接算出走久了的樣子
   if (reducedMotion()) {
-    for (let i = 0; i < 60 * 60; i++) tick(1 / 60);
+    skip();
     paper.play((dt) => tick(dt * 0.25));
   } else paper.play((dt) => tick(dt));
 
@@ -186,14 +197,14 @@ export function mountRooms(): void {
       const right = side === 'right';
       const at: Pt = [x[right ? 1 : 0], y[edge === 'top' ? 1 : 0]];
       const dx = (tight ? 10 : 16) * (right ? -1 : 1);
-      const tall = tight ? 72 : 100;
+      const tall = tight ? 78 : 100;
       const top = edge === 'top' ? 0 : -tall;
       const avg = seconds > 0.5 ? sums[r] / seconds : now[r];
-      p.text(`${num(avg, seconds > 0.5 ? 1 : 0)} 人`, at, { dx, dy: top + tall * 0.52, size: tight ? 22 : 28, align: side });
+      p.text(`${num(avg, seconds > 0.5 ? 1 : 0)} 人`, at, { dx, dy: top + (tight ? 44 : 52), size: tight ? 22 : 28, align: side });
       const should = `該有 ${num(goal[r], 1)}`;
-      p.text(!deg[r] ? '出不去了' : tight ? should : `${deg[r]} 扇門，${should}`, at, { dx, dy: top + tall * 0.82, size: tight ? 17 : 19, pen: 'red', align: side });
+      p.text(!deg[r] ? '出不去了' : tight ? should : `${deg[r]} 扇門，${should}`, at, { dx, dy: top + (tight ? 65 : 82), size: tight ? 17 : 19, pen: 'red', align: side });
       const [bx, by] = p.px(at);
-      names[r].style.translate = `calc(${bx + (tight ? 0 : 4)}px${right ? ' - 100%' : ''}) ${by + top - (phone ? 3 : tight ? 9 : 2)}px`;
+      names[r].style.translate = `calc(${bx + (tight ? 0 : 4)}px${right ? ' - 100%' : ''}) ${by + top - (phone ? 3 : tight ? 6 : 2)}px`;
     });
   }
 
@@ -236,6 +247,7 @@ export function mountRooms(): void {
 
   /** 門邊走過去的次數。寫在人頭上面，不然一直被踩到 */
   function counts(p: typeof paper): void {
+    if (seconds < TELL) return;
     const phone = p.w < 600;
     plan.doors.forEach(({ at: [x, y], wall, flip }, i) => {
       if (!open[i]) return;

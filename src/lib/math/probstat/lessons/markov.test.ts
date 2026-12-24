@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit';
 import { ALL_RULES, FLOOR, MEAN_LENGTH, POOP, bake, banana, contour, donut, islands, levelFor, patches, poop, reach, shareAbove, step, strokes, within, type Box, type Rules, type Terrain } from './markov';
-import { DOORS, OPEN, ROOMS, TALL, WIDE, crowd, degrees, expected, groups, headcount, move, redraw } from './rooms';
+import { DOORS, OPEN, ROOMS, TALL, WIDE, crowd, degrees, expected, groups, headcount, move, quartered, redraw, settling } from './rooms';
 import type { Pt } from '@/lib/math/paper/pen';
 
 const box: Box = { x: [-5, 5], y: [-3.6, 4] };
@@ -104,12 +104,29 @@ describe('四張圖', () => {
     expect(big.at[0]).toBeLessThan(0);
   });
 
-  it('漏掉一塊會被抓到，腳印算在踩到的那一塊', () => {
+  it('漏掉一塊會被抓到，腳印算在最近的那一塊，圈外的也算', () => {
     const land = strokes([[[-3, 2], [-2, 2]], [[2, -2], [3, -2]]]);
-    const found = patches(land, box, [[-2.5, 2], [-2.4, 2.1], [-2.2, 2]]);
+    const found = patches(land, box, [[-2.5, 2], [-2.4, 2.1], [-2.2, 2], [-4.9, 3.9], [-0.6, 1]]);
     expect(found).toHaveLength(2);
     expect(found.find((p) => p.at[0] < 0)!.walked).toBe(1);
     expect(found.find((p) => p.at[0] > 0)!.walked).toBe(0);
+  });
+
+  it('「走出」和「該有」用同一種算法：都加得到 100%，完全照高度抽出來的點，兩邊剛好一樣', () => {
+    const rng = createRng(21);
+    const apart = strokes([[[-3.5, 2], [-2.5, 2], [-2.5, 3]], [[2.5, -2], [3.5, -2], [3.5, -1]], [[0, 0], [0.6, 0.2]]]);
+    for (const [land, parts] of [[bake(islands, box), 2], [bake(apart, box), 3]] as const) {
+      const prints: Pt[] = [];
+      while (prints.length < 8000) {
+        const p: Pt = [rng.range(...box.x), rng.range(...box.y)];
+        if (rng.next() < land(...p)) prints.push(p);
+      }
+      const found = patches(land, box, prints);
+      expect(found).toHaveLength(parts);
+      expect(found.reduce((n, p) => n + p.real, 0)).toBeCloseTo(1, 9);
+      expect(found.reduce((n, p) => n + p.walked, 0)).toBeCloseTo(1, 9);
+      for (const p of found) expect(Math.abs(p.walked - p.real)).toBeLessThan(0.02);
+    }
   });
 
   it('查表和原本的地形幾乎一樣，空白處也不是零', () => {
@@ -148,6 +165,54 @@ describe('五個房間', () => {
     expect(expected(OPEN, [60, 0, 0, 0, 0])).toEqual([6, 18, 6, 18, 12]);
     const open = [false, true, false, true, false, true, true];
     expect(degrees(open)[2] / degrees(open).reduce((a, b) => a + b)).toBe(0.25);
+  });
+
+  /** 從 from 出發，散開以後數 n 秒：每扇門 [去, 回] */
+  const count = (open: boolean[], from: number, n: number, seed: number) => {
+    const rng = createRng(seed);
+    const people = crowd(WIDE, 60, from, rng.next);
+    const flows = DOORS.map(() => [0, 0]);
+    let left = settling(open, headcount(people));
+    for (; left > -n; left -= 1 / 20) move(WIDE, people, open, 1 / 20, rng.next, (d, dir) => left <= 0 && flows[d][dir]++);
+    return flows;
+  };
+
+  it('散開才開始數：不管從哪一間衝出來，門邊兩個數字都差不多', () => {
+    // 從門還沒散開就數的話，廁所門光是出來的那一批就差 54 次
+    for (const from of [2, 4]) {
+      const diff = DOORS.map(() => 0);
+      const all = DOORS.map(() => 0);
+      const runs = 10;
+      for (let k = 0; k < runs; k++) count(OPEN, from, 20, 100 + k).forEach(([a, b], d) => ((diff[d] += (a - b) / runs), (all[d] += (a + b) / runs)));
+      DOORS.forEach((_, d) => OPEN[d] && expect(Math.abs(diff[d]) / all[d], `從${ROOMS[from]}，第 ${d} 扇門`).toBeLessThan(0.07));
+    }
+  });
+
+  it('多久才散開：從廁所出來要幾秒，已經散好了就不用等，門全關也不會等到天荒地老', () => {
+    const wait = settling(OPEN, [0, 0, 60, 0, 0]);
+    expect(wait).toBeGreaterThan(6);
+    expect(wait).toBeLessThan(12);
+    expect(settling(OPEN, [6, 18, 6, 18, 12])).toBe(0);
+    expect(settling(OPEN.map(() => false), [0, 0, 60, 0, 0])).toBe(0);
+    // 任何一種開法、從哪一間出發，都等得到
+    for (let m = 0; m < 128; m++) for (let r = 0; r < 5; r++) expect(settling(DOORS.map((_, i) => !!((m >> i) & 1)), ROOMS.map((_, q) => (q === r ? 60 : 0)))).toBeLessThan(20);
+  });
+
+  it('「全部八個門邊，剛好四分之一」：只有廁所兩扇都開、總共開四扇、沒有人被關住，才會說', () => {
+    let yes = 0;
+    for (let m = 0; m < 128; m++) {
+      const open = DOORS.map((_, i) => !!((m >> i) & 1));
+      const now = [12, 12, 12, 12, 12];
+      if (!quartered(open, now)) continue;
+      yes++;
+      expect(open[1] && open[5]).toBe(true);
+      expect(open.filter(Boolean)).toHaveLength(4);
+      expect(expected(open, now)[2]).toBe(15);
+    }
+    expect(yes).toBeGreaterThan(4);
+    expect(quartered(DOORS.map(() => false), [0, 0, 60, 0, 0])).toBe(false);
+    // 廁所、廚房、走廊自己一圈，客廳和房間在外面：廁所分到的是三分之一
+    expect(quartered([false, true, true, false, true, true, false], [0, 0, 60, 0, 0])).toBe(false);
   });
 
   it('走不通的時候，各塊只分自己那邊的人；門全關的人出不去', () => {

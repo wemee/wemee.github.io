@@ -74,7 +74,7 @@ export const TALL: Plan = {
     { at: [4.25, 2.9], wall: 'h', flip: true },
   ],
   walls: [['v', 3.3, 0, 8.4], ['h', 4.7, 0, 3.3], ['h', 6.2, 3.3, 6.6], ['h', 2.9, 3.3, 6.6]],
-  sign: [1.85, 1.4],
+  sign: [1.85, 1.7],
 };
 /** 客廳 3、走廊 3、房間 2、廚房 1、廁所 1，剛好十個門邊 */
 export const OPEN = [true, false, false, true, true, true, true];
@@ -106,6 +106,35 @@ export function expected(open: readonly boolean[], now: readonly number[]): numb
     const people = mine.reduce((n, q) => n + now[q], 0);
     return sum ? (people * deg[r]) / sum : now[r];
   });
+}
+
+/**
+ * 從現在的人數走到散開，大約要幾秒：每一間和走久了的樣子都差不到 1 人。
+ * 還沒散開的那段，門邊的次數記到的是「從哪裡出發」，不是「走久了」，兩邊一定差很多
+ */
+export function settling(open: readonly boolean[], now: readonly number[]): number {
+  const deg = degrees(open);
+  const goal = expected(open, now);
+  const dt = 0.1;
+  let people = [...now];
+  let t = 0;
+  for (; t < 60 && people.some((n, r) => Math.abs(n - goal[r]) > 1); t += dt) {
+    const come = ROOMS.map(() => 0);
+    DOORS.forEach(([a, b], i) => {
+      if (!open[i]) return;
+      come[a] += people[b] / deg[b];
+      come[b] += people[a] / deg[a];
+    });
+    people = people.map((n, r) => (deg[r] ? n + ((come[r] - n) * dt) / (TRIP + STAY) : n));
+  }
+  return t;
+}
+
+/** 廁所兩扇門都開、全部剛好開四扇，而且沒有人被關在別間：走久了廁所就是四分之一的人 */
+export function quartered(open: readonly boolean[], now: readonly number[]): boolean {
+  const deg = degrees(open);
+  const sum = (v: readonly number[]) => v.reduce((a, b) => a + b, 0);
+  return deg[TOILET] === 2 && sum(deg) === 8 && Math.abs(expected(open, now)[TOILET] - sum(now) / 4) < 1e-9;
 }
 
 export interface Walker {

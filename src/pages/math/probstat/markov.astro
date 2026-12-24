@@ -68,8 +68,8 @@ import Challenge from '@/components/math/Challenge.astro';
       />
     </Note>
     <Note id="quarter" hint="開門、關門，讓廁所擠進四分之一的人">廁所兩扇門，全部八個門邊，剛好四分之一。你沒有趕誰過去，只是動了門。</Note>
-    <Note id="flow" hint="點一扇門旁邊的數字">
-      每一扇門，<b data-part="flow">兩邊走過去的次數</b>一樣多。來的和走的抵銷，比例就停在那裡不動了。山上那條「比較低要賭一把」，就是故意打折打到<b data-part="flow">兩邊一樣多</b>：
+    <Note id="flow" hint="等他們散開，點一扇門旁邊的數字">
+      散開以後，每一扇門<b data-part="flow">兩邊走過去的次數</b>都差不多，數越久越像。來的和走的抵銷，比例就停在那裡不動了。山上那條「比較低要賭一把」，就是故意打折打到<b data-part="flow">兩邊一樣多</b>：
       <Formula
         size="m"
         tex={String.raw`\begin{aligned} &\p{there}{p(x)\min\!\left(1,\tfrac{p(y)}{p(x)}\right)} \\[6pt] =\ &\p{here}{p(y)\min\!\left(1,\tfrac{p(x)}{p(y)}\right)} \end{aligned}`}

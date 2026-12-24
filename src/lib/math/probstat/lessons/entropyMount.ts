@@ -195,8 +195,14 @@ export function mountEntropy(): void {
     picked = new Set();
     stop();
     layout();
-    if (isDone(tree)) setTimeout(() => isDone(tree) && !finished && !running && start(), demo ? 350 : 650);
+    label();
+    soon(demo ? 350 : 650);
     paper.redraw();
+  }
+
+  /** 停一下再跑十六天。停的時候又被擦掉、或已經在跑，就不跑了 */
+  function soon(ms: number): void {
+    setTimeout(() => isDone(tree) && !finished && !running && start(), ms);
   }
 
   function question(path: Path, kinds: readonly number[]): void {
@@ -368,11 +374,14 @@ export function mountEntropy(): void {
     const small = phone();
     swapBtn.textContent = who ? '換回來' : small ? '換同學' : '換一個同學';
     againBtn.textContent = small ? '重問' : '擦掉重問';
-    swapBtn.toggleAttribute('data-ready', !who && finished);
+    // 示範的時候不亮：第一件想請人做的事是圈點心
+    swapBtn.toggleAttribute('data-ready', !who && finished && !demo);
     againBtn.hidden = !!who;
   }
 
   swapBtn.onclick = () => {
+    // 示範到一半就按：示範停下來，問完的樹留著，換的只有人
+    demo = false;
     paper.touch();
     who = who ? 0 : 1;
     sfx.flip();
@@ -381,13 +390,12 @@ export function mountEntropy(): void {
     deal(who ? other : FIRST);
     label();
     if (who) reveal('swap');
-    setTimeout(() => start(), 500);
+    soon(500);
   };
   againBtn.onclick = () => {
     wake();
     say('');
     put(root());
-    label();
   };
 
   /* -------------------------------------------- 手 */
@@ -763,7 +771,7 @@ export function mountEntropy(): void {
     const floor = finished && Number.isFinite(strokes) ? floorOf(days) : Infinity;
     const x = small ? 12 : 28;
     if (!running && !finished) {
-      text(p, small ? '圈一圈，分到每堆只剩一種' : '圈一圈，問他「是這些嗎？」，分到每一堆只剩一種', x, bottom + (small ? 34 : 50), { pen: 'pencil', size: small ? 18 : 22 });
+      if (!isDone(tree)) text(p, small ? '圈一圈，分到每堆只剩一種' : '圈一圈，問他「是這些嗎？」，分到每一堆只剩一種', x, bottom + (small ? 34 : 50), { pen: 'pencil', size: small ? 18 : 22 });
       return;
     }
     const cell = small ? Math.min((W - 24) / 13, 28) : Math.min((W - 330) / 13, 46);

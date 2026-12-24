@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS, FIRST, ask, belief, circled, cleverest, depths, divergence, entropy, erase, floorOf, isAsked, isDone, root, total, unfinished, walk, waste, type Node } from './entropy';
+import { DAYS, FIRST, ask, belief, circled, cleverest, depths, divergence, entropy, erase, floorOf, isAsked, isDone, root, total, unfinished, visits, walk, waste, type Node } from './entropy';
 
 const q = (tree: Node, path: string, picked: number[]) => ask(tree, path, picked)!;
 /** 鹹酥雞？珍奶？車輪餅？布丁？ */
@@ -78,6 +78,16 @@ describe('問題樹', () => {
   it('全部都圈、一種都沒圈，等於沒問', () => {
     expect(ask(root(), '', [0, 1, 2, 3, 4])).toBeNull();
     expect(ask(root(), '', [])).toBeNull();
+  });
+
+  it('筆記寫的「一題平均最多砍掉一半」：運氣好一次剩一天，平均下來還是剩一半以上', () => {
+    // 所有的圈法：答完剩幾天的平均
+    for (let m = 1; m < 31; m++) {
+      const t = ask(root(), '', [0, 1, 2, 3, 4].filter((k) => (m >> k) & 1))!;
+      const [y, n] = [visits(t.yes!, FIRST), visits(t.no!, FIRST)];
+      expect((y * y + n * n) / DAYS).toBeGreaterThanOrEqual(DAYS / 2);
+    }
+    expect(visits(ask(root(), '', [4])!.yes!, FIRST)).toBe(1);
   });
 
   it('擦掉一題，底下一起不見，上面還在', () => {
