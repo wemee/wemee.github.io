@@ -6,7 +6,6 @@ import { calculator, parseAction } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** 錄好的：同一題，截斷與不截斷各跑一次，模型每一輪吐了什麼 */
 interface Tape {

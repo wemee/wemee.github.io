@@ -6,7 +6,6 @@ import CLOCK from '@/lib/lab/agent/clock.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** [溫度, 錄到的回答]。溫度 0 每次都一樣，只存一句 */
 const TAPES = CLOCK as [number, string[]][];

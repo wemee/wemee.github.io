@@ -6,7 +6,6 @@ import { calculator, lastNumber, route } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 /** 錄好的：兩張名牌各有四種寫法，每種搭配把每一題都問過一遍 */
 interface Tape {

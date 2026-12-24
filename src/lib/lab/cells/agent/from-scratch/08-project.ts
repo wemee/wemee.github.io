@@ -6,7 +6,6 @@ import { calculator, lastNumber } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import './phone.css';
 
 interface Tape {
   models: string[];

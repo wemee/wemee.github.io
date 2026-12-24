@@ -1,9 +1,0 @@
-/*
- * 這八格在手機上的兩個補丁。根源在共用的 lab.css 和 live/mount.ts，那邊改好之後整個檔刪掉就好。
- */
-@media (max-width: 719px) {
-  /* 打字的格子：字是 16px，量寬度的那一層卻跟著程式碼 15px，17 個字就少 17px，最後的「皮」會被切掉 */
-  [data-cell^='llm/from-scratch/'] .slot.text { font-size: 16px; }
-  /* 示範的手指往右拖大數字時會滑出畫面，整頁跟著變寬、左右晃 */
-  .desk:has([data-cell^='llm/from-scratch/']) { overflow-x: clip; }
-}
