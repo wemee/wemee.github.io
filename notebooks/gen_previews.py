@@ -513,23 +513,32 @@ def boost_05_tuning() -> None:
 
 
 def boost_06_lightgbm() -> None:
-    """XGBoost vs LightGBM 訓練時間對比。"""
-    import time
-
+    """同樣的葉子數，leaf-wise 與 level-wise 各剩多少錯。"""
     from lightgbm import LGBMClassifier
     from sklearn.datasets import make_classification
+    from sklearn.model_selection import train_test_split
     from xgboost import XGBClassifier
 
-    X, y = make_classification(n_samples=40000, n_features=50, n_informative=15, random_state=42)
-    times = {}
-    for name, m in [("XGBoost", XGBClassifier(n_estimators=300, max_depth=6, eval_metric="logloss", random_state=42)),
-                    ("LightGBM", LGBMClassifier(n_estimators=300, max_depth=6, verbose=-1, random_state=42))]:
-        t = time.perf_counter(); m.fit(X, y); times[name] = time.perf_counter() - t
-    fig, ax = plt.subplots(figsize=FIGSIZE)
-    bars = ax.bar(list(times), list(times.values()), color=["tab:purple", "tab:green"])
-    ax.bar_label(bars, fmt="%.2f s", fontsize=13)
-    ax.set_ylabel("training time (s)")
-    ax.set_title("XGBoost vs LightGBM: training speed", fontsize=17, fontweight="bold")
+    leaves = [2, 4, 6, 8, 12, 16, 24, 32]
+    fig, axes = plt.subplots(1, 2, figsize=FIGSIZE, sharey=True, constrained_layout=True)
+    for ax, informative in zip(axes, (2, 15)):
+        X, y = make_classification(n_samples=40000, n_features=50, n_informative=informative, random_state=42)
+        X, _, y, _ = train_test_split(X, y, test_size=0.2, random_state=42)
+
+        def left(leaf):
+            groups = [y[leaf == v] for v in np.unique(leaf)]
+            return 100 * sum(len(g) * g.mean() * (1 - g.mean()) for g in groups) / (len(y) * y.mean() * (1 - y.mean()))
+
+        level = [left(XGBClassifier(n_estimators=1, max_leaves=k, max_depth=0, grow_policy="depthwise").fit(X, y).apply(X).ravel()) for k in leaves]
+        leaf = [left(np.ravel(LGBMClassifier(n_estimators=1, num_leaves=k, verbose=-1).fit(X, y).predict(X, pred_leaf=True))) for k in leaves]
+        ax.plot(leaves, level, "o-", color="tab:purple", lw=2.4, label="level-wise (XGBoost)")
+        ax.plot(leaves, leaf, "o-", color="tab:green", lw=2.4, label="leaf-wise (LightGBM)")
+        ax.set_title(f"{informative} of 50 features matter", fontsize=13)
+        ax.set_xlabel("leaves in one tree")
+    axes[0].set_ylabel("error left (%)")
+    axes[0].set_ylim(0, 100)
+    axes[0].legend(fontsize=12)
+    fig.suptitle("Same number of leaves, two ways to grow", fontsize=17, fontweight="bold")
     save(fig, "06-lightgbm", OUT_DIR_BOOST)
 
 

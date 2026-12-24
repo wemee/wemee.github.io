@@ -2,7 +2,7 @@
  * 最後一站：全山的人搶著幫你喊 → 換你來排 → 訂規矩讓他們自己來 → 送到。
  * 傳訊息的模型在 MeshSim.ts，人站在哪在 mesh.ts，畫圖在 mesh-view.ts，天黑之後在 mesh-night.ts。
  */
-import { finish } from '@/components/rf/finish';
+import { finish, tuck } from '@/components/rf/finish';
 import { mountPhone } from '@/components/rf/phone';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
@@ -77,8 +77,8 @@ function wipe() {
   quiet.clear();
 }
 function play(next: Run) {
-  // 走完之後接著玩：直排時布條收到只剩那扇門，地圖和規矩留在同一屏
-  if (told) $('#rf-finish').classList.add('is-tucked');
+  // 走完之後接著玩：布條收到只剩那扇門，地圖和規矩留在同一屏
+  tuck();
   run = next;
   kept[next.row] = next;
   wipe();
@@ -545,7 +545,7 @@ const night = createNight({
     window.setTimeout(() => [0, goal()].forEach((i) => markers[i].el.classList.remove('is-glad')), 1900);
   },
   done(stayed) {
-    const line = `轉了${count(run!.shouts.length - 1)}次，${(run!.heardAt[goal()] / 1000).toFixed(1)} 秒。`;
+    const line = `轉了${count(run!.shouts.length - 1)}次，${(run!.heardAt[goal()] / 1000).toFixed(1)}\u00a0秒。`;
     say('換你玩玩看：拿掉一條規矩，或是多叫幾個人來。');
     menu();
     // finish 會把布條捲進畫面。人已經往下走了就不要拉他，等他回來再綁
