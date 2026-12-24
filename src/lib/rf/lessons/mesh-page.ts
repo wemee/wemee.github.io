@@ -69,15 +69,19 @@ const quiet = new Set<number>();
 let clock = 0;
 const shake = createShake({ max: 7, maxAngle: 0 });
 
+/** 地圖上的紅叉、「噓」、誰聽到了，都是記編號的，換一批人就不能留 */
+function wipe() {
+  crashes.clear();
+  puffs.clear();
+  got.clear();
+  quiet.clear();
+}
 function play(next: Run) {
   // 走完之後接著玩：直排時布條收到只剩那扇門，地圖和規矩留在同一屏
   if (told) $('#rf-finish').classList.add('is-tucked');
   run = next;
   kept[next.row] = next;
-  crashes.clear();
-  puffs.clear();
-  got.clear();
-  quiet.clear();
+  wipe();
   got.set(0, clock);
   phone.message('sending');
   phone.reply(null);
@@ -474,13 +478,15 @@ function average() {
 
 /** 山上再多幾個人。站在山徑上，離別人夠遠的地方 */
 function crowd() {
+  point(-1);
   people = people.length >= 30 ? [...PEOPLE] : moreOf(people, trailSpots);
   topo = topologyOf(people);
   run = null;
+  wipe();
   kept.fill(null);
   clearAverage();
-  point(-1);
   populate();
+  map.touch();
   paintTapes();
   menu();
   say(`現在山上有 ${people.length} 個人。${people.length > PEOPLE.length ? '再喊一次，看規矩還撐不撐得住。' : ''}`);
