@@ -32,9 +32,10 @@ import { CoupledOscillatorScene } from '@/lib/physics/CoupledOscillatorScene';
 import { ResonanceScene } from '@/lib/physics/ResonanceScene';
 import { fft, ifft, fftFreqs } from '@/lib/physics/fft';
 import { createRng } from '@/lib/kit/rng';
-import { Film, fringe, HALF, intensity, single, START } from '@/lib/physics/lessons/double-slit/optics';
+import { cropped, Film, fringe, HALF, intensity, single, START, stripes } from '@/lib/physics/lessons/double-slit/optics';
 import { develop, Sheet } from '@/lib/physics/lessons/double-slit/sheet';
-import { CUTS, envelope, measure, shapeOf } from '@/lib/physics/lessons/uncertainty/packet';
+import { CUTS, envelope, measure, shapeOf, speedOf } from '@/lib/physics/lessons/uncertainty/packet';
+import { Piles, VMAX } from '@/lib/physics/lessons/uncertainty/piles';
 import { drawTape } from '@/lib/physics/lessons/uncertainty/tape';
 
 const f = (x: number, n = 4) => x.toFixed(n);
@@ -120,6 +121,22 @@ function check(label: string, ok: boolean, detail: string) {
   const slant = shapeOf('slant');
   check('σ_t·σ_f = 1/4π for the slanted cut', Math.abs(slant.sigmaT * slant.sigmaF * 4 * Math.PI - 1) < 1e-4, `${f(slant.sigmaT * slant.sigmaF, 5)} vs ${f(1 / (4 * Math.PI), 5)}`);
   check('no cut gets below the floor', CUTS.every((c) => shapeOf(c).times > 0.9999), CUTS.map((c) => `${c} ${f(shapeOf(c).times, 3)}×`).join(', '));
+
+  // "stack them up and you get the hill above": the sampler once returned FFT grid points only, which left a comb of
+  // empty columns that looked like fringes. Every column of a big random pile has to sit on the drawn curve
+  const rng = createRng(0x51ab);
+  let worst = 0, where = '';
+  for (const cut of CUTS) for (const nm of [0.24, 0.5, 1.2]) {
+    const shape = shapeOf(cut);
+    const piles = new Piles(shape, nm, 900);
+    for (let i = 0; i < 400000; i++) piles.settle(piles.measure(rng));
+    piles.columns.forEach(({ length: n }, bin) => {
+      const curve = shape.bright((((bin + 0.5) / piles.bins - 0.5) * 2 * VMAX) / speedOf(1, nm));
+      const off = Math.abs(n * piles.unit(1) - curve);
+      if (off > worst) { worst = off; where = `${cut}, ${nm} nm, column ${bin}`; }
+    });
+  }
+  check('a pile of electrons fills the drawn hill', worst < 0.05, `worst gap ${f(worst * 100, 1)}% of the peak (${where})`);
 }
 
 // ─────────────────────────────── Tunneling
@@ -208,6 +225,21 @@ function check(label: string, ok: boolean, detail: string) {
   check('bright fringe is 4× one slit, not 2×', Math.abs(intensity(fringe(START), START) / single(fringe(START), START) - 4) < 1e-9, `${f(intensity(0, START), 2)} at the centre`);
   const half = new Film({ ...START, right: false }).light / film.light;
   check('covering one slit halves the light on the film', Math.abs(half - 0.5) < 0.03, `${f(half, 3)}`);
+
+  // the slip of paper says "it grew N stripes": count them on the exposed film, not from m·λL/d
+  const wrong: string[] = [];
+  let settings = 0;
+  for (const gap of [0.06, 0.125, 0.2, 0.3]) for (const slit of [0.02, 0.034, 0.055]) for (const wavelength of [420, 500, 680]) {
+    const { chance } = new Film({ ...START, gap, slit, wavelength });
+    const top = Math.max(...chance);
+    let n = 0;
+    // a peak on the outermost bin is a stripe cut in half by the edge; the slip mentions those separately
+    for (let i = 0; i < chance.length; i++) if (chance[i] >= 0.04 * top && chance[i] > (chance[i - 1] ?? 0) && chance[i] >= (chance[i + 1] ?? 0)) n++;
+    const s = { ...START, gap, slit, wavelength };
+    settings++;
+    if (n !== stripes(s) + (cropped(s) ? 2 : 0)) wrong.push(`${gap}/${slit}/${wavelength}`);
+  }
+  check('stripe count matches the film at every knob setting', !wrong.length, `${settings - wrong.length} of ${settings} ${wrong.join(' ')}`);
 }
 
 // ─────────────────────────────── Ising
