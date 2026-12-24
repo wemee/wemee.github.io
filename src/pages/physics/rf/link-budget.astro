@@ -135,7 +135,10 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
   #map.no-hills .rf-base { opacity: 0; }
   #map.is-rising .rf-base { -webkit-mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); mask-image: radial-gradient(circle at var(--ox) var(--oy), #000 calc(var(--front) - 46px), transparent var(--front)); }
   .rf-mark.tag-left .rf-tag { left: auto; right: calc(var(--size) * 0.36); }
+  .rf-mark.is-hushed .rf-tag { visibility: hidden; }
   .rf-mark.is-deaf .rf-tag { background: #b3261e; }
+  /* 留在稜線的無線電和留守人拿不起來：站在他們後面的人要抓得到 */
+  div.rf-mark { pointer-events: none; }
   /* 底圖回來之後，登山口左邊印著「沙沙林」：標籤舉高一點，不要壓到 */
   @media (min-width: 600px) { #map:not(.no-hills) .rf-mark.is-deaf .rf-tag { bottom: calc(var(--size) * 0.8); } }
   /* 靠近登山口就吸過去；錢夠走到的時候，留守人站起來揮手 */
@@ -170,7 +173,9 @@ const hand = `https://fonts.googleapis.com/css2?family=Iansui&text=${encodeURICo
     .rf-stage:has(#rf-finish.is-tucked) .ledger .stamp { left: 7px; bottom: calc(100% + 66px); padding: 1px 8px 3px; font-size: 18px; }
   }
   /* 門排成兩行，窄一點：小手機上人就站在它右邊，太寬的話鏡頭會為了讓開而縮小 */
-  @media (max-width: 599px) { #rf-finish.is-tucked .rf-key { max-width: 134px; padding: 5px 8px; font-size: 14px; } }
+  @media (max-width: 599px) { #rf-finish.is-tucked .rf-key { max-width: 138px; padding: 5px 6px; font-size: 14px; } }
+  /* 只在「下一課：」後面斷行，課名不要被切成「菲涅耳／區」 */
+  #rf-finish .rf-key { word-break: keep-all; }
   .rf-margin i.toll { height: 13px; background: radial-gradient(circle at 0 50%, transparent 11px, var(--rf-ink) 11.5px 12.6px, transparent 13px 24px, var(--rf-ink) 24.5px 25.6px, transparent 26px 50px, var(--rf-ink) 50.5px 51.6px, transparent 52px); }
 </style>
 

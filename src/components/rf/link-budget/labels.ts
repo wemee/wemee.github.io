@@ -27,7 +27,7 @@ export interface Seat {
 
 export interface Labels {
   /** 指著登山口的箭頭：箭頭在哪、字靠哪一邊、寫成幾行 */
-  pointer: (Seat & { angle: number; lines: string[]; side: 'left' | 'right' }) | null;
+  pointer: (Seat & { angle: number; lines: string[]; side: Side }) | null;
   /** 「錢花光」那行弧形字的中點在哪個方位 */
   edge: number | null;
   stubs: (Seat & { km: number; paid: number; spot: StubSpot })[];
@@ -80,7 +80,7 @@ export function arrange(o: Input): Labels {
     const t = Math.min((dx > 0 ? v.width - 40 - ox : 40 - ox) / dx, (v.height - 30 - oy) / dy);
     if (t < 1) {
       const [x, y] = [ox + dx * t, oy + dy * t];
-      const put = (side: 'left' | 'right', lines: string[]) => {
+      const put = (side: Side, lines: string[]) => {
         const w = Math.max(...lines.map((line) => o.width(line, 14))) + 2;
         return { side, lines, box: around(x + (side === 'left' ? -1 : 1) * (16 + w / 2), y, w, 16 * lines.length) };
       };
@@ -152,6 +152,19 @@ export function arrange(o: Input): Labels {
     }
   }
   return { pointer, edge, stubs, names };
+}
+
+export type Side = 'left' | 'right';
+/** 站在 (x, y)、高 size 的人，身上寬 wide 的標籤占了哪裡。和 rf.css 的 .rf-tag 是同一組數字 */
+export function tagBox(x: number, y: number, size: number, wide: number, side: Side): Box {
+  const [near, low] = [size * 0.36, y - size * 0.52];
+  return { left: side === 'left' ? x - near - wide : x + near, right: side === 'left' ? x - near : x + near + wide, top: low - 24, bottom: low };
+}
+/** 標籤靠哪一邊才不會被走過來的人蓋住：能不換就不換；兩邊都被蓋住是 null，先不印 */
+export function tagSide(now: Side, seat: Record<Side, Box>, taken: Box[], v: View): Side | null {
+  const free = (side: Side) => inside(seat[side], v, 2) && !taken.some((t) => touches(t, seat[side]));
+  const other = now === 'left' ? 'right' : 'left';
+  return free(now) ? now : free(other) ? other : null;
 }
 
 /** 留守人站在登山口右邊幾 px、地名印在右邊幾 px，走到的人才不會和他們疊在一起 */

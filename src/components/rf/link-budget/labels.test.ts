@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PLACES } from '@/lib/rf/map/places';
 import { distanceKm } from '@/lib/rf/map/sight';
-import { frame, touches, type Box, type View } from '@/lib/rf/map/view';
+import { bodyBox, frame, touches, toX, toY, type Box, type View } from '@/lib/rf/map/view';
 import { FIRST_KM, TOLLS_KM } from '@/lib/rf/lessons/link-budget';
-import { arrange, atGate, KEEPER_PX, NAME_PX, type Ring } from './labels';
+import { arrange, atGate, KEEPER_PX, NAME_PX, tagBox, tagSide, type Ring } from './labels';
 
 const RIDGE = PLACES.you;
 const GATE = PLACES.trailhead;
@@ -44,6 +44,32 @@ describe('地圖上的字', () => {
     const rings = walked(1.66).map((ring) => ({ ...ring, spot: before.find((s) => s.km === ring.km)?.spot }));
     const after = arrange({ view: PHONE, from: RIDGE, to: GATE, toward: TOWARD, rings, reach: 1.55, edgeText: '1.55 公里，錢花光', pointer: null, taken: [STAMP], people: [], width }).stubs;
     for (const s of before) expect(after.find((t) => t.km === s.km)).toMatchObject({ x: s.x, y: s.y });
+  });
+});
+
+describe('稜線的名牌', () => {
+  /** 稜線那台無線電 44 px、名牌 44 px 寬；帶著「拖我」的人 56 px */
+  const seat = (view: View) => {
+    const [x, y] = [toX(view, RIDGE.x), toY(view, RIDGE.y)];
+    return { left: tagBox(x, y, 44, 44, 'left'), right: tagBox(x, y, 44, 44, 'right') };
+  };
+  const walker = (view: View, km: number): Box[] => {
+    const [x, y] = [toX(view, along(km).x), toY(view, along(km).y)];
+    return [bodyBox(x, y, 56, 56 * 0.4), tagBox(x, y, 56, 44, 'right')];
+  };
+  const SMALL: View = frame([RIDGE, along(1.72)], 360, 380, { top: 58, right: 33, bottom: 25, left: 33 });
+
+  it.each([['390', PHONE], ['360', SMALL]] as const)('%s：人在起點的時候，「稜線」和「拖我」都看得到', (_, view) => {
+    const side = tagSide('right', seat(view), walker(view, FIRST_KM), view);
+    expect(side).toBe('left');
+    for (const box of walker(view, FIRST_KM)) expect(touches(box, seat(view)[side])).toBe(false);
+  });
+  it('人走遠了也不會換來換去；繞到左邊擋住才換回去', () => {
+    for (const km of [0.1, 0.2, 0.5, 1.6]) expect(tagSide('left', seat(PHONE), walker(PHONE, km), PHONE)).toBe('left');
+    const beside: Box = { ...seat(PHONE).left };
+    expect(tagSide('left', seat(PHONE), [beside], PHONE)).toBe('right');
+    // 兩邊都被蓋住就先不印，不要露出半個字
+    expect(tagSide('left', seat(PHONE), [beside, seat(PHONE).right], PHONE)).toBeNull();
   });
 });
 

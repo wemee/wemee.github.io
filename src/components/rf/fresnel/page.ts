@@ -2,6 +2,7 @@
 import { docked } from '../dock';
 import { finish } from '../finish';
 import { camX, camY, close, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
+import { bandOf, doneText, gateText, hillAria, meters, pullText, pushText, puzzled, sentText, START, type Hill } from './words';
 import { fitCanvas } from '@/lib/kit/canvas';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
@@ -24,6 +25,7 @@ const air = createAir();
 const stage = $('.rf-stage');
 const box = $('#cutaway');
 const [you, hut, hill, pinch, mast, bubble] = ['#you', '#hut', '#hill', '#pinch', '#mast', '#bubble'].map((s) => $(s));
+const land = $('#land');
 const [who, shareEl, lossEl, say, spoken, stretchEl] = ['#who', '#share', '#loss', '#say', '#spoken', '#stretch'].map((s) => $(s));
 const [go, again] = [$<HTMLButtonElement>('#go'), $<HTMLButtonElement>('#again')];
 
@@ -103,67 +105,17 @@ function change(next: Partial<Setup>) {
   range = [Math.min(range[0], h), Math.max(range[1], h)];
   stale = true;
   if (held) sounds(before);
-  if (mode === 'push' && touched && reading.lossDb >= 6) {
-    dimmed = true;
-    if (reading.clear && !witnessed) {
-      witnessed = true;
-      complain();
-    }
-  }
+  if (mode === 'push' && touched && reading.lossDb >= 6) dimmed = true;
+  listen(0);
   tell();
 }
 
-// ───────── 說的話 ─────────
-const bandOf = (mhz: number) => BANDS.find((b) => Math.abs(b.mhz - mhz) < 1);
-/** 捏瘦指的是捏到 Wi-Fi 這麼瘦 */
-const THIN_MHZ = Math.max(...BANDS.map((b) => b.mhz));
-/** 差不到這麼多，紙上的兩條線看起來就是同一條 */
-const TELLING_DB = 1.5;
-const meters = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const left = () => (reading.lossDb < 0.05 ? '一點都沒少' : `剩 ${shareText(reading.lossDb)}`);
-
-function pushText(): string {
-  const { clear, lossDb, tight } = reading;
-  const gap = Math.max(1, Math.round(Math.abs(tight.gap)));
-  if (last === 'pinch' && Math.abs(setup.mhz - LORA_MHZ) > 1) {
-    const name = bandOf(setup.mhz)?.name ?? `${Math.round(setup.mhz)} MHz`;
-    const lora = measure(cut, { ...setup, mhz: LORA_MHZ }).lossDb;
-    const got = (who: string, loss: number) => `${who}${/\w$/.test(who) ? ' ' : ''}${loss < 0.05 ? '一點都沒少' : `剩 ${shareText(loss)}`}`;
-    if (lora > 0.05 || lossDb > 0.05) {
-      // 山尖貼著視線的時候胖瘦都一樣慘，這時候說誰贏是騙人的
-      if (Math.min(lora, lossDb) > 3 && Math.abs(lora - lossDb) < TELLING_DB) return clear ? `縫只剩 ${gap} 公尺，胖瘦都過不去。山拉低一點再比。` : '剛好擋到，胖瘦差不多。山再推高一點，看誰會繞。';
-      const versus = `${got(name, lossDb)}，${got('LoRa', lora)}。`;
-      if (clear) return setup.mhz > LORA_MHZ ? `瘦的鑽得過去。${versus}` : `胖的老遠就被啃到。${versus}`;
-      return setup.mhz > LORA_MHZ ? `擋住之後，瘦的比較慘。${versus}` : `擋住之後反過來，胖的比較會繞。${versus}`;
-    }
-    return setup.mhz > LORA_MHZ ? '頻率高，波短，就瘦。再把山推上來看看。' : '頻率低，波長，就胖。再把山推上來看看。';
-  }
-  if (!clear && !witnessed) return `擋住了，只${left()}。拉回來一點：線還沒碰到的時候，看右邊剩多少。`;
-  if (!clear) return `現在山才擋到視線，高出 ${gap} 公尺。電早就只${left()}。`;
-  if (lossDb < 0.05) return `山離視線 ${gap} 公尺，電一點都沒少。再推。`;
-  return `線還沒碰到，差 ${gap} 公尺。電已經只${left()}。${dimmed && last === 'hill' ? dare() : ''}`;
-}
-
-/** 叫人去捏胖瘦之前先算過：捏瘦真的會好一點才叫他捏，不然先請他把山拉低 */
-function dare() {
-  if (setup.mhz >= THIN_MHZ) return '';
-  const gain = reading.lossDb - measure(cut, { ...setup, mhz: THIN_MHZ }).lossDb;
-  return gain < TELLING_DB ? '山拉低一點，再捏瘦看看。' : '捏瘦一點看看？';
-}
-
+// ───────── 說的話（句子在 words.ts） ─────────
 const SAY: Record<Mode, () => string> = {
-  push: () => (touched ? pushText() : '兩頭各立一根十公尺的桿子，看得到彼此。把中間那座小山往上推。'),
-  pull: () => {
-    if (reading.lossDb < 0.05) return `${meters(setup.fromM)} 公尺，腳邊的地啃不到了。放手。`;
-    if (setup.fromM < 1.6) return `沒有桿子，用手拿著：${left()}。啃掉它的不是中間那座山，是你腳邊這塊地。`;
-    return `桿子 ${meters(setup.fromM)} 公尺，${left()}。再拔高一點。`;
-  },
-  sent: () => (grown < 1 ? '……' : `一格山屋收到了。站高 ${meters(setup.fromM)} 公尺，腳邊的地就啃不到。`),
-  gate: () => {
-    if (!towers?.length) return `直接送登山口呢？擋路尖比視線高 ${Math.round(-measure(GATE_CUT, { ...HANDS, fromM: trek.recall('mast', 4) }).tight.gap)} 公尺。桿子再拔。`;
-    if (setup.fromM < GATE_M) return `${['一', '兩', '三'][towers.length - 1]}座台北 101。`;
-    return `要 ${Math.round(GATE_M).toLocaleString('en')} 公尺：三座台北 101 疊起來，還差 ${Math.round(GATE_M - 3 * TAIPEI_101_M)}。所以先送山屋，再請它往下傳。`;
-  },
+  push: () => (touched ? pushText({ cut, setup: setup as Hill, reading, last, dimmed, witnessed }) : START),
+  pull: () => pullText(setup, reading),
+  sent: () => (grown < 1 ? '……' : sentText(setup)),
+  gate: () => gateText(GATE_CUT, { mastM: trek.recall('mast', 4), standing: setup.fromM, towers: towers?.length ?? 0, need: GATE_M }),
 };
 
 let aloud = 0;
@@ -186,8 +138,7 @@ function tell() {
     el.setAttribute('aria-valuenow', now.toFixed(1));
     el.setAttribute('aria-valuetext', words);
   };
-  const gap = Math.round(sightLine(cut, setup, HILL.d) - (setup.peak?.u ?? 0));
-  aria(hill, Math.round(HILL.u), HILL_TOP, setup.peak?.u ?? 0, `${gap >= 0 ? `比視線低 ${gap}` : `擋到視線，高出 ${-gap}`} 公尺，${end}${text}`);
+  if (setup.peak) aria(hill, Math.round(HILL.u), HILL_TOP, setup.peak.u, hillAria(cut, setup as Hill, reading));
   aria(pinch, MHZ.min, MHZ.max, setup.mhz, `${Math.round(setup.mhz)} MHz ${band?.name ?? ''}，${end}${text}`);
   aria(mast, MAST.min, MAST.max, setup.fromM, `${meters(setup.fromM)} 公尺，${end}${text}`);
   // 拖著的時候一直變，停下來才念
@@ -202,15 +153,35 @@ function keys() {
   again.hidden = !((mode === 'sent' && grown >= 1) || (mode === 'gate' && setup.fromM >= GATE_M));
 }
 
-/** 山屋那頭的人忍不住了 */
-let hush = 0;
-function complain() {
-  const lesson = lessonOf('fresnel');
-  bubble.textContent = lesson.says;
-  bubble.hidden = false;
-  air.speak(lesson.sound, { pitch: lesson.pitch, gain: 0.4, onEnd: () => air.over() });
-  clearTimeout(hush);
-  hush = window.setTimeout(() => (bubble.hidden = true), 4200);
+// ───────── 山屋那頭的人忍不住了 ─────────
+/** 看得到、卻收不到，這樣幾秒了 */
+let wondering = 0;
+let talk: ReturnType<typeof air.speak> | null = null;
+/**
+ * 他只有納悶的時候才說話：山一擋到視線、或電又回來了，話就收掉，不會和旁白講相反的事。
+ * 一口氣推過去的人來不及看，不算看過（witnessed），拉回來會再說一次
+ */
+function listen(dt: number) {
+  const up = !bubble.hidden;
+  if (mode !== 'push' || !touched || last !== 'hill' || !puzzled(reading, up ? 3 : 6)) {
+    wondering = 0;
+    hush();
+    return;
+  }
+  wondering += dt;
+  if (!up && !witnessed && wondering > 0.25) {
+    const lesson = lessonOf('fresnel');
+    bubble.textContent = lesson.says;
+    bubble.hidden = false;
+    talk = air.speak(lesson.sound, { pitch: lesson.pitch, gain: 0.4, onEnd: () => air.over() });
+  }
+  if (up && wondering > 1.2) witnessed = true;
+  if (wondering > 4.4) hush();
+}
+function hush() {
+  if (bubble.hidden) return;
+  bubble.hidden = true;
+  talk?.stop();
 }
 
 // ───────── 聲音：電波是一個長音，被啃掉就沉進沙沙聲裡 ─────────
@@ -271,8 +242,6 @@ function setBand(mhz: number) {
   if (now && Math.abs(setup.mhz - mhz) > 0.5) sound.click();
   if (now && mhz !== LORA_MHZ) other = mhz;
   last = 'pinch';
-  // 手已經在捏了，山屋那句話不要再擋著頻率
-  bubble.hidden = true;
   change({ mhz });
 }
 function pullMast(m: number) {
@@ -336,7 +305,7 @@ function takeInHand() {
   setup = { ...HANDS };
   reading = measure(cut, setup);
   range = [setup.fromM, setup.fromM];
-  bubble.hidden = true;
+  hush();
   mast.classList.add('is-calling');
   sound.sweep(520, 180);
   aim('pull');
@@ -360,7 +329,7 @@ function send() {
 function arrive() {
   grown = 1;
   air.arrived();
-  finish('fresnel', `桿子 ${meters(setup.fromM)} 公尺，整顆過去了。`);
+  finish('fresnel', doneText(setup));
   tell();
 }
 
@@ -498,7 +467,7 @@ function layout() {
   place(you, camX(cam, 0) - (slim ? 15 : 20), camY(cam, 0));
   you.style.setProperty('--size', `${clamp(1.95 * cam.sy, slim ? 38 : 46, 96)}px`);
   const end = camX(cam, cut.km);
-  place(hut, end + (slim ? 14 : 24), camY(cam, 0));
+  place(hut, end + (slim ? 10 : 24), camY(cam, 0));
   hut.style.setProperty('--size', slim ? '42px' : '54px');
   hut.style.visibility = end > width ? 'hidden' : '';
   hut.style.setProperty('--lit', lit.toFixed(3));
@@ -578,6 +547,7 @@ const loop = createLoop({
   update(dt) {
     if (!still) time += dt;
     if (!touched && !still) perform(dt);
+    listen(dt);
     if (shot.t < 1) {
       shot.t = Math.min(1, shot.t + dt / (mode === 'gate' ? 2 : 1.25));
       cam = mixCam(shot.from, shot.to, ease.inOutCubic(shot.t));
@@ -601,7 +571,13 @@ const loop = createLoop({
   render: draw,
 });
 
+/** 山屋站在紙的底下：鏡頭拉遠的時候它從右邊滑進來，不能踩在曲線上 */
+function underPaper() {
+  land.style.right = `${fit.width - paperBox(fit.width, fit.height).left}px`;
+}
+
 function resize() {
+  underPaper();
   shot.to = camFor(mode);
   shot.from = shot.to;
   shot.t = 1;
@@ -611,6 +587,7 @@ function resize() {
 }
 
 hill.classList.add('is-calling');
+underPaper();
 drawInset();
 tell();
 draw();

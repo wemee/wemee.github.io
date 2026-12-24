@@ -73,7 +73,10 @@ export interface Reading {
   at: number;
   /** 視線沒有被擋住 */
   clear: boolean;
-  /** 最擠的一點：在幾公里處、淨空幾公尺、是橄欖球半徑的幾成 */
+  /**
+   * 橄欖球被占掉最多的一點：在幾公里處、淨空幾公尺、是那裡半徑的幾成。給畫圖用的，不是「山離視線多遠」：
+   * 中間那座山還低的時候，最擠的是桿子腳邊的地。要說山有多高用 peakGap，要說誰擋著用 tallest
+   */
   tight: { d: number; gap: number; ratio: number };
 }
 
@@ -114,6 +117,21 @@ export function measure(cut: Cut, s: Setup): Reading {
     at = d;
   }
   return { lossDb: terrainLossDb(nu, km), nu, at, clear, tight };
+}
+
+/** 被推的那個山尖離視線幾公尺；高過視線是負的 */
+export const peakGap = (cut: Pick<Cut, 'km'>, s: Setup, peak: NonNullable<Setup['peak']>): number => sightLine(cut, s, peak.d) - peak.u;
+
+/** 地面高出視線最多的一點：在幾公里處、高出幾公尺（沒擋到是負的） */
+export function tallest(cut: Cut, s: Setup): { d: number; over: number } {
+  const foot = s.peak ? groundAt(cut, s.peak.d) : 0;
+  let best = { d: 0, over: -Infinity };
+  for (let i = 1; i < cut.d.length - 1; i++) {
+    const d = cut.d[i];
+    const over = raise(cut.ground[i], d, s.peak, foot) - sightLine(cut, s, d);
+    if (over > best.over) best = { d, over };
+  }
+  return best;
 }
 
 /** 桿子要拔多高，地面才一點都不收（公尺，精確到十公分） */

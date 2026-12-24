@@ -29,7 +29,7 @@ import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { distanceKm, earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 import { frame } from '@/lib/rf/map/view';
 import { book, SURPRISES, TOLLS_KM, tooHeavy, type GearId } from '@/lib/rf/lessons/link-budget';
-import { BANDS, cutTo, HANDS, hump, mastFor, measure, POLES, shareOf, shareText, TAIPEI_101_M } from '@/lib/rf/lessons/fresnel';
+import { BANDS, cutTo, HANDS, hump, mastFor, measure, peakGap, POLES, shareOf, shareText, TAIPEI_101_M, tallest } from '@/lib/rf/lessons/fresnel';
 import { arrange } from '@/components/rf/link-budget/labels';
 import { drawGridPaper, drawTape, drawTolls, edgeText, measurer } from '@/components/rf/link-budget/paper';
 import { close, drawScene, paperBox, tall, wide } from '@/components/rf/fresnel/scene';
@@ -164,8 +164,14 @@ function check(label: string, ok: boolean, detail: string) {
   check('擋住：頻率越低收得越少', wall.every((x, i) => !i || x > wall[i - 1]), wall.map((x) => f(x, 1)).join(' < '));
   const hand = measure(cut, HANDS);
   check('手拿著，擋路的是腳邊的地', hand.tight.d < 0.1 && hand.lossDb > 10, `最擠的地方在 ${f(hand.tight.d * 1000, 0)} m，收 ${f(hand.lossDb, 1)} dB`);
-  check('桿子三公尺多，整顆過得去', mastFor(cut) > 3 && mastFor(cut) < 4, `${f(mastFor(cut), 1)} m`);
-  const tower = mastFor(cutTo(PLACES.trailhead));
+  check('桿子三公尺多，地面一點都不收', mastFor(cut) > 3 && mastFor(cut) < 4, `${f(mastFor(cut), 1)} m`);
+  const low = { ...POLES, peak: hill };
+  check('一開頁，山尖離視線 31 公尺', Math.round(peakGap(cut, low, hill)) === 31, `${f(peakGap(cut, low, hill), 1)} m（最擠的地方卻在 ${f(measure(cut, low).tight.d * 1000, 0)} m，差 ${f(measure(cut, low).tight.gap, 1)} m）`);
+  const gate = cutTo(PLACES.trailhead);
+  const wallAt = tallest(gate, HANDS);
+  const along = (i: 'x' | 'y') => gate.from[i] + ((gate.to[i] - gate.from[i]) * wallAt.d) / gate.km;
+  check('往登山口擋著的是「還有一座」', Math.hypot(PLACES.another.x - along('x'), PLACES.another.y - along('y')) < 0.2, `${f(wallAt.d, 2)} km 處，高出 ${f(wallAt.over, 0)} m`);
+  const tower = mastFor(gate);
   check('到登山口：三座 101 還差一點', tower > 3 * TAIPEI_101_M && tower < 3.3 * TAIPEI_101_M, `${f(tower, 0)} m = ${f(tower / TAIPEI_101_M, 2)} 座`);
 }
 

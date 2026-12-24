@@ -491,6 +491,23 @@ function word(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   ctx.fillText(text, x, y);
 }
 
+/** 兩端的地名。印在風景上，紙蓋在它上面 */
+function drawNames(ctx: CanvasRenderingContext2D, s: SceneState) {
+  const { cam, cut, paper } = s;
+  const size = s.width > 600 ? 17 : 14;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${size}px ${MAP_FONT}`;
+  s.names.forEach((name, i) => {
+    const x = camX(cam, i ? cut.km : 0);
+    // 站定之後名字太長就往左讓幾 px，不要被紙蓋掉半個字；鏡頭還在拉的時候照樣從紙底下過
+    const shy = Math.min(12, Math.max(0, x + ctx.measureText(name).width / 2 + 5 - paper.left));
+    word(ctx, name, x - shy, camY(cam, 0) + 20, size, INK, 'rgba(230, 226, 178, 0.9)');
+  });
+  ctx.restore();
+}
+
 export function drawScene(ctx: CanvasRenderingContext2D, s: SceneState): void {
   const { cam, cut } = s;
   drawSky(ctx, s);
@@ -512,24 +529,15 @@ export function drawScene(ctx: CanvasRenderingContext2D, s: SceneState): void {
   drawMast(ctx, s, 'from', (s.towers?.length ?? 0) * TAIPEI_101_M);
   drawMast(ctx, s, 'to');
   drawSight(ctx, s);
+  drawNames(ctx, s);
   drawPaper(ctx, s);
-
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const big = s.width > 600 ? 17 : 14;
-  s.names.forEach((name, i) => {
-    const x = camX(cam, i ? cut.km : 0);
-    if (x > 0 && x < s.width) word(ctx, name, x, camY(cam, 0) + 20, big, INK, 'rgba(230, 226, 178, 0.9)');
-  });
-  ctx.restore();
 }
 
 const isSmall = (width: number) => width < 600;
 /** 看得到整條路的鏡頭。兩端桿子十公尺高的時候，視線剛好在正中間 */
 export function wide(cut: Cut, width: number, height: number): Cam {
   const small = isSmall(width);
-  const [a, b] = small ? [38, width - 106] : [Math.max(docked() ? 90 : 182, width * 0.13), paperBox(width, height).left - 66];
+  const [a, b] = small ? [38, width - 110] : [Math.max(docked() ? 90 : 182, width * 0.13), paperBox(width, height).left - 66];
   const sy = small ? Math.min(6, height / 84) : Math.min(11, height / 84);
   return { x: a, sx: (b - a) / cut.km, sy, y: height * (small ? 0.52 : 0.515) + 10 * sy };
 }

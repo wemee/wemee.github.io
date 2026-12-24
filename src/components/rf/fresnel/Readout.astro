@@ -1,10 +1,11 @@
 ---
+import { START } from './words';
 /** 讀數和旁白。桌機：數字印在記錄紙上半截，旁白是上緣的字幕；手機：地圖下面的一條 */
 ---
 <div class="readout">
   <p class="got"><span id="who">山屋收到</span><b id="share">全部</b><i id="loss">0 dB</i></p>
   <div class="tell">
-    <p id="say">兩頭各立一根十公尺的桿子，看得到彼此。把中間那座小山往上推。</p>
+    <p id="say">{START}</p>
     <div class="keys">
       <button type="button" class="rf-key" id="go" hidden></button>
       <button type="button" class="rf-key line" id="again" hidden>再推一次山</button>

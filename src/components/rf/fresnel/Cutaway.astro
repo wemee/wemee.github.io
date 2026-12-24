@@ -4,7 +4,7 @@ import { iconSvg } from '@/lib/rf/map/icons';
 ---
 <div class="cutaway" id="cutaway">
   <div class="actor" id="you" set:html={iconSvg('hiker')} />
-  <div class="actor" id="hut"><i class="shine" aria-hidden="true"></i><Fragment set:html={iconSvg('hut')} /></div>
+  <div class="land" id="land"><div class="actor" id="hut"><i class="shine" aria-hidden="true"></i><Fragment set:html={iconSvg('hut')} /></div></div>
   <button type="button" class="grip" id="hill" role="slider" aria-orientation="vertical" aria-label="中間那座山的高度"><span class="tip">把我推上去</span></button>
   <button type="button" class="grip pinch" id="pinch" role="slider" aria-orientation="vertical" aria-label="電波的胖瘦，也就是頻率"><span class="tag"><b>923</b> MHz<small>LoRa</small></span></button>
   <button type="button" class="grip" id="mast" role="slider" aria-orientation="vertical" aria-label="你手上那根桿子的高度"><span class="tip">拔高</span><span class="tag right"></span></button>
@@ -18,6 +18,8 @@ import { iconSvg } from '@/lib/rf/map/icons';
   .cutaway { position: absolute; inset: 0; overflow: hidden; font-family: var(--rf-map-font); }
   .cutaway > canvas { z-index: 0; }
   .cutaway .actor, .cutaway .grip, .cutaway .bubble { position: absolute; left: 0; top: 0; margin: 0; }
+  /* 山屋站的那一層，到記錄紙的左緣為止（page.ts 設 right）：紙是蓋在風景上面的 */
+  .cutaway .land { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
   .cutaway .actor { width: 0; height: 0; pointer-events: none; }
   .cutaway .rf-icon { position: absolute; left: 0; bottom: -3px; height: var(--size, 58px); width: auto; max-width: none; aspect-ratio: 48 / 60; translate: -50% 0; overflow: visible; }
   .cutaway #you .on { opacity: 1; }

@@ -2,7 +2,7 @@
 import { docked } from '../dock';
 import { finish } from '../finish';
 import { setScale } from '../margin';
-import { arrange, atGate, KEEPER_PX, NAME_PX, type Ring } from './labels';
+import { arrange, atGate, KEEPER_PX, NAME_PX, tagBox, tagSide, type Ring, type Side } from './labels';
 import { drawEnvelope, drawGridPaper, drawName, drawTape, drawTolls, edgeText, measurer } from './paper';
 import { fill, WORDS } from './words';
 import { debug } from '@/lib/kit/debug';
@@ -69,10 +69,19 @@ function figure(marker: Marker | undefined, view: View): Box[] {
   const [x, y] = [toX(view, marker.at.x), toY(view, marker.at.y)];
   const size = parseFloat(marker.el.style.getPropertyValue('--size'));
   const label = marker.el.querySelector<HTMLElement>('.rf-tag')!;
-  const left = marker.el.matches('.is-flip, .tag-left');
-  const [near, wide, low] = [size * 0.36, tagWidth.get(marker) ?? 0, y - size * 0.52];
   const body = bodyBox(x, y, size, size * 0.4);
-  return label.textContent ? [body, { left: left ? x - near - wide : x + near, right: left ? x - near : x + near + wide, top: low - 24, bottom: low }] : [body];
+  return label.textContent ? [body, tagBox(x, y, size, tagWidth.get(marker) ?? 0, marker.el.matches('.is-flip, .tag-left') ? 'left' : 'right')] : [body];
+}
+/** 人從稜線旁邊出發，身體和「拖我」會蓋掉「稜線」：蓋到就換邊。山放回來之後左邊印著歸零山，沒事就待在右邊 */
+function dodge(view: View) {
+  if (!base) return;
+  const [x, y] = [toX(view, RIDGE.x), toY(view, RIDGE.y)];
+  const size = parseFloat(base.el.style.getPropertyValue('--size'));
+  const wide = tagWidth.get(base) ?? 0;
+  const now: Side = front === 0 && base.el.matches('.tag-left') ? 'left' : 'right';
+  const side = tagSide(now, { left: tagBox(x, y, size, wide, 'left'), right: tagBox(x, y, size, wide, 'right') }, [...panels, ...figure(walker, view)], view);
+  if (side) base.el.classList.toggle('tag-left', side === 'left');
+  base.el.classList.toggle('is-hushed', !side);
 }
 /** 標籤多寬：字變了才重量，每幀都量會逼瀏覽器重新排版 */
 const tagWidth = new Map<Marker, number>();
@@ -108,6 +117,7 @@ const map = createMap(el, {
     ctx.restore();
   },
   draw(ctx, view) {
+    dodge(view);
     if (front !== Infinity) {
       ctx.save();
       ctx.beginPath();
