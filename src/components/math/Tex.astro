@@ -1,0 +1,10 @@
+---
+/** 句子裡的一小段數學：斜率是 <Tex t={String.raw`\p{m}{f'(x)}`} />。一樣可以用 \p{名字}{…} 連到圖上 */
+import { render } from './tex';
+interface Props {
+  /** 一定要用 String.raw，雙引號會吃掉 \frac、\times 的反斜線 */
+  t: string;
+}
+const html = render(Astro.props.t, { output: 'htmlAndMathml' });
+---
+<span class="tex" set:html={html} />

@@ -1,151 +1,225 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { MATH_SECTIONS } from '@/lib/math/mathSections';
-
 /**
- * Two tiers, deliberately not one flat grid: the three 專區 are multi-lesson
- * courses, the four tools below are single pages. They used to sit in the same
- * 7-card grid, which said nothing about which was which — and now that the
- * navbar stops at 專區 level, this page is the only place a reader is shown
- * what lives inside each one. Lesson lists come straight from MATH_SECTIONS so
- * they can never drift from the actual pages.
+ * 數學作業簿的封面、封底和目錄。
+ * 封面那張臉是四條函數（lib/math/covers/faceCurves.ts），封底是九九乘法表，
+ * 目錄的小圖是 lib/math/figures/ 裡的 22 格。課的順序與名稱都從 works.ts 來。
  */
-const colorMap: Record<string, { bg: string; hover: string; border: string; hoverText: string }> = {
-  primary: { bg: 'bg-accent-blue', hover: 'hover:bg-accent-blue/80', border: 'border-accent-blue', hoverText: 'hover:text-accent-blue' },
-  success: { bg: 'bg-accent-green', hover: 'hover:bg-accent-green/80', border: 'border-accent-green', hoverText: 'hover:text-accent-green' },
-  info: { bg: 'bg-accent-cyan', hover: 'hover:bg-accent-cyan/80', border: 'border-accent-cyan', hoverText: 'hover:text-accent-cyan' },
-  warning: { bg: 'bg-accent-yellow', hover: 'hover:bg-accent-yellow/80', border: 'border-accent-yellow', hoverText: 'hover:text-accent-yellow' },
-  danger: { bg: 'bg-accent-red', hover: 'hover:bg-accent-red/80', border: 'border-accent-red', hoverText: 'hover:text-accent-red' },
-};
+import SiteShell from '@/layouts/SiteShell.astro';
+import Fonts from '@/components/math/Fonts.astro';
+import Mute from '@/components/math/Mute.astro';
+import NameLabel from '@/components/math/NameLabel.astro';
+import StampCount from '@/components/math/StampCount.astro';
+import { lessonsOf, workById, worksByArea } from '@/data/works';
+import '@/styles/themes/math.css';
 
-const sections = [
-  {
-    key: 'linalg',
-    title: '📚 線性代數專區',
-    description: '從 4×4 矩陣變換到 SVD — 給 CS 工程師的線代教學，每一頁都動手玩得到。',
-    color: 'info',
-  },
-  {
-    key: 'calculus',
-    title: '📐 微積分專區',
-    description: '從導數是斜率到梯度指向最陡的方向，一條線建立微積分直覺。承接線代的教學風格。',
-    color: 'danger',
-  },
-  {
-    key: 'probstat',
-    title: '🎲 機率統計專區',
-    description: '從分布動物園走到 MCMC 與 KL 散度，把機率、統計與資訊論接成同一條線。',
-    color: 'warning',
-  },
-].map((s) => ({ ...s, lessons: MATH_SECTIONS[s.key].pages, href: MATH_SECTIONS[s.key].indexHref }));
-
-/** Single-page tools — no chapter arc, each one stands alone. */
-const tools = [
-  {
-    title: '🧮 數學計算器',
-    description: '質數檢查、質因數分解、最大公因數 (GCD)、最小公倍數 (LCM)',
-    href: '/math/gcdlcm',
-    color: 'primary',
-  },
-  {
-    title: '🎨 傅立葉畫畫',
-    description: '畫一個圖形，看旋轉的圓圈如何利用傅立葉級數重繪它',
-    href: '/math/fourier',
-    color: 'success',
-  },
-  {
-    title: '🎛️ 波形合成器',
-    description: '疊加不同頻率的正弦波，即時看到波形與頻譜的變化',
-    href: '/math/waveform',
-    color: 'info',
-  },
-  {
-    title: '🏹 向量內積視覺化',
-    description: '互動式觀察向量點積與餘弦相似度的幾何意義',
-    href: '/math/dot-product',
-    color: 'warning',
-  },
-];
+const books = ['linalg', 'calculus', 'probstat'].map((id) => ({ ...workById(id)!, lessons: lessonsOf(id) }));
+const singles = ['fourier', 'waveform', 'dot-product', 'gcdlcm'].map((id) => workById(id)!);
+const ids = worksByArea('math').filter((w) => !books.some((b) => b.id === w.id)).map((w) => w.id);
+const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 ---
-<BaseLayout currentPage="math" title="數學工具"
-  description="互動式數學視覺化工具，把抽象公式變成看得見的動畫。涵蓋線性代數、微積分、機率統計三大專區共 18 堂課，另有傅立葉畫畫、波形合成器、向量內積視覺化，以及 GCD/LCM 計算器。"
+<SiteShell
+  title="數學作業簿：圖都可以拖的數學"
+  description="線性代數、微積分、機率統計三本作業簿共 18 課，加上傅立葉畫畫、波形合成器、向量內積和數學計算器。每一課的圖都可以直接用手拖，先玩到懂，公式最後才看。"
+  image="/works/math-og.jpg"
+  bodyClass="math cover math-home"
+  themeColor="#17694a"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 mb-16">
-    <h1 class="text-center text-3xl font-bold text-base-50 mb-2">📐 數學工具</h1>
-    <p class="text-center text-base-400 mb-10">
-      三個成套的專區共 18 堂課，加上幾個各自成篇的視覺化工具 — 全部在瀏覽器裡算，不上傳任何資料
-    </p>
+  <Fonts slot="head" />
 
-    <!-- ─────────── 三大專區 ─────────── -->
-    <section class="mb-12">
-      <h2 class="text-lg font-bold text-base-50 mb-1">📖 成套專區</h2>
-      <p class="text-base-400 text-sm mb-5">
-        每個專區是一條有順序的課程線，從直覺鋪到工具，頁與頁之間會互相接。
-        想接著看這些數學被拿去算真東西，往 <a href="/physics/" class="text-accent-blue hover:underline">物理專區</a> 走。
-      </p>
+  <section class="front">
+    <h1><span>數學</span><small>作業簿</small></h1>
+    <div class="face" data-stage></div>
+    <div class="face-text">
+      <p class="mood"></p>
+      <p class="why"></p>
+      <dl>
+        <div data-part="hair"><dt>頭髮</dt><dd data-f="hair"></dd></div>
+        <div data-part="brow"><dt>眉毛</dt><dd data-f="brow"></dd></div>
+        <div data-part="eye"><dt>眼鏡</dt><dd data-f="eye"></dd></div>
+        <div data-part="mouth"><dt>嘴巴</dt><dd data-f="mouth"></dd></div>
+      </dl>
+    </div>
+    <div class="label-box"><NameLabel full /></div>
+    <a class="open" href="#toc"><span>翻開</span></a>
+    <Mute />
+  </section>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {sections.map((section) => {
-          const colors = colorMap[section.color];
-          return (
-            <div class={`flex flex-col rounded-lg border ${colors.border} bg-base-800 h-full`}>
-              <div class="p-5 flex-1">
-                <div class="flex items-baseline justify-between gap-2 mb-2">
-                  <h3 class="text-lg font-semibold text-base-50">{section.title}</h3>
-                  <span class="text-xs text-base-500 shrink-0">{section.lessons.length} 課</span>
-                </div>
-                <p class="text-base-400 text-sm mb-4">{section.description}</p>
-                <ul class="space-y-1.5 text-sm border-t border-base-600 pt-3">
-                  {section.lessons.map((lesson) => (
-                    <li>
-                      <a href={lesson.href} class={`text-base-300 hover:underline ${colors.hoverText}`}>
-                        {lesson.emoji} {lesson.title}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div class="px-5 pb-5">
-                <a
-                  href={section.href}
-                  class={`block text-center px-4 py-2 rounded ${colors.bg} ${colors.hover} text-base-50 font-medium transition`}
-                >
-                  進入專區 →
+  <div class="spine" aria-hidden="true"></div>
+
+  <section class="back">
+    <h2>九九乘法表</h2>
+    <div class="tt" tabindex="0" role="group" aria-label="九九乘法表，用方向鍵選一格" data-table>
+      <div class="tt-ink"></div>
+      {nine.map((b) => nine.map((a) => <span data-n={a * b} aria-hidden="true">{a * b}</span>))}
+    </div>
+    <p class="tt-say" role="status"></p>
+  </section>
+
+  <section class="toc math-square" id="toc">
+    <header>
+      <h2>目錄</h2>
+      <StampCount ids={ids} />
+    </header>
+    <div class="books">
+      {books.map((b) => (
+        <div class="vol" style={`--vol:var(--vol-${b.id})`}>
+          <a class="vol-cover" href={b.href}><strong>{b.title}</strong><span>作業簿</span></a>
+          <ol>
+            {b.lessons.map((l, i) => (
+              <li>
+                <a href={l.href} data-play>
+                  <b>{i + 1}</b>
+                  <span>{l.title}</span>
+                  <canvas data-figure={l.id} aria-hidden="true"></canvas>
                 </a>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+                <i data-stamp-for={l.id} data-r="25"></i>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+    <h3>夾在作業簿裡的</h3>
+    <ul class="loose">
+      {singles.map((w) => (
+        <li class={w.id}>
+          <a href={w.href} data-play>
+            <canvas data-figure={w.id} aria-hidden="true"></canvas>
+            <strong>{w.title}</strong>
+            <span>{w.blurb}</span>
+          </a>
+          <i data-stamp-for={w.id} data-r="32"></i>
+        </li>
+      ))}
+    </ul>
+    <p class="onward">這些數學拿去算真的東西會怎樣？<a href="/physics/">隔壁是物理</a>。</p>
+  </section>
+</SiteShell>
 
-    <!-- ─────────── 獨立工具 ─────────── -->
-    <section>
-      <h2 class="text-lg font-bold text-base-50 mb-1">🔧 獨立工具</h2>
-      <p class="text-base-400 text-sm mb-5">
-        不屬於任何一條課程線，打開就能用。
-      </p>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {tools.map((tool) => {
-          const colors = colorMap[tool.color];
-          return (
-            <div class={`flex flex-col rounded-lg border ${colors.border} bg-base-800 h-full`}>
-              <div class="p-5 flex-1">
-                <h3 class="text-base font-semibold text-base-50 mb-2">{tool.title}</h3>
-                <p class="text-base-400 text-sm">{tool.description}</p>
-              </div>
-              <div class="px-5 pb-5">
-                <a
-                  href={tool.href}
-                  class={`block text-center px-4 py-2 rounded ${colors.bg} ${colors.hover} text-base-50 font-medium transition`}
-                >
-                  開始使用
-                </a>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  </div>
-</BaseLayout>
+<style>
+  /* 桌機看到的是整本攤平：封底｜書脊｜封面 */
+  :global(.math-home) :global(#main) { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); --page-h: max(calc(100svh - var(--shell-bar-h)), 640px); }
+  .front, .back, .spine { grid-row: 1; height: var(--page-h); background: var(--cover); color: var(--stock); }
+  .front { grid-column: 3; position: relative; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 252px) minmax(0, 1fr); padding: 16px var(--shell-pad) 26px 34px; }
+  .back { grid-column: 1; display: flex; flex-direction: column; justify-content: center; padding: 14px 34px 26px var(--shell-pad); }
+  .toc { grid-column: 1 / -1; }
+  .spine { grid-column: 2; background: linear-gradient(90deg, rgb(0 0 0 / 0.26), transparent 22%, transparent 78%, rgb(0 0 0 / 0.26)), color-mix(in srgb, var(--cover) 88%, #000); position: relative; }
+  /* 兩根釘書針 */
+  .spine::before, .spine::after { content: ''; position: absolute; left: 50%; width: 5px; height: 62px; margin-left: -2.5px; border-radius: 3px; background: linear-gradient(90deg, #9aa29b, #f5f7f2 45%, #8b938c); box-shadow: 1px 2px 2px rgb(0 0 0 / 0.35); }
+  .spine::before { top: 20%; }
+  .spine::after { bottom: 20%; }
+
+  h1 { grid-area: 1 / 1 / 2 / 3; display: flex; align-items: flex-end; gap: 14px; font: 400 clamp(92px, 12.4vw, 190px)/0.98 var(--printed); letter-spacing: -0.04em; margin-left: -0.05em; }
+  /* 圓體只有一種粗細，描邊把它加粗成封面字 */
+  h1 span { -webkit-text-stroke: 0.022em var(--stock); stroke-linejoin: round; }
+  h1 small { writing-mode: vertical-rl; margin-bottom: 0.32em; font-size: 0.205em; line-height: 1; letter-spacing: 0.18em; }
+
+  .face { grid-area: 1 / 2 / 3 / 3; margin: 76px -18px 0 0; min-height: 0; }
+  .face-text { grid-area: 2 / 1; align-self: end; padding-bottom: 16px; }
+  .mood { font: 34px/1.25 var(--hand); color: var(--mark); }
+  .why { margin-bottom: 10px; font: 19px/1.5 var(--hand); text-wrap: balance; }
+  dl > div { padding: 3px 8px 5px 6px; margin-left: -6px; font: 16.5px/1.4 var(--printed); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  dl > div.lit { background: var(--mark); color: #14352a; }
+  dt { font-size: 14px; }
+  .label-box { grid-area: 3 / 1 / 4 / 3; padding-right: 112px; }
+
+  /* 右下角翻起來的紙角 */
+  .open { position: absolute; right: 0; bottom: 0; width: 118px; height: 118px; color: var(--ink); text-decoration: none; background: linear-gradient(135deg, transparent 49.6%, var(--paper) 50%); font: 20px/1 var(--hand); transition: width 0.25s, height 0.25s; }
+  .open::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--stock) 82%, #000) 34%, var(--stock) 49.6%, transparent 50%); clip-path: polygon(100% 0, 100% 0, 0 100%, 12% 12%); }
+  .open span { position: absolute; right: 14px; bottom: 18px; }
+  .open:hover, .open:focus-visible { width: 150px; height: 150px; }
+  .open:hover span { background: var(--mark); box-shadow: 0 0 0 5px var(--mark); }
+
+  .back h2 { font: 400 clamp(30px, 3.2vw, 44px)/1.2 var(--printed); }
+  .tt { position: relative; display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, calc(var(--page-h) - 236px)); aspect-ratio: 1; margin: 12px 0 14px; background: var(--stock); color: color-mix(in srgb, var(--cover) 80%, #000); font: clamp(16px, 1.85vw, 25px)/1 var(--printed); cursor: crosshair; touch-action: pan-y; user-select: none; }
+  .tt span { position: relative; display: grid; place-items: center; border: 0 solid color-mix(in srgb, var(--cover) 32%, transparent); border-width: 0 1px 1px 0; }
+  .tt-ink { position: absolute !important; inset: 0; }
+  .tt-say { min-height: 3.2em; font: 22px/1.6 var(--hand); text-wrap: pretty; }
+
+  .toc { padding: 56px var(--shell-pad) 72px; color: var(--ink); scroll-margin-top: 0; }
+  .toc header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 28px; margin-bottom: 26px; }
+  .toc h2 { font: 400 64px/1.1 var(--hand); }
+  .books { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(28px, 4vw, 56px); }
+  .vol { background: var(--paper); }
+  .vol-cover { display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 18px 14px; background: var(--vol); color: var(--stock); text-decoration: none; font: 30px/1.1 var(--printed); }
+  .vol-cover strong { font-weight: 400; }
+  .vol-cover span { font-size: 16px; }
+  .vol-cover:hover { background: var(--mark); color: var(--ink); }
+  .vol li { position: relative; border-bottom: 1px solid var(--rule); }
+  .vol li a { display: grid; grid-template-columns: 22px minmax(0, 1fr) 160px; align-items: center; gap: 0 4px; min-height: 96px; padding-left: 12px; text-decoration: none; }
+  .vol li a:hover { background: color-mix(in srgb, var(--mark) 60%, var(--paper)); }
+  .vol b { font: 18px/1.4 var(--printed); color: var(--vol); }
+  .vol li span { font: 22px/1.35 var(--hand); text-wrap: balance; }
+  .vol canvas { width: 160px; height: 96px; mix-blend-mode: multiply; }
+  [data-stamp-for] { position: absolute; pointer-events: none; }
+  .vol [data-stamp-for] { right: 2px; bottom: 2px; }
+
+  h3 { margin: 60px 0 16px; font: 400 34px/1.3 var(--hand); }
+  /* 夾在裡面的紙：大小不一，傅立葉和波形是主角 */
+  .loose { display: grid; grid-template-columns: 1.45fr 1.45fr 1fr 1fr; gap: 22px; align-items: start; }
+  .loose li { position: relative; background: var(--paper); box-shadow: 0 1px 0 var(--rule), 0 0 0 1px var(--rule), 0 10px 18px -12px rgb(31 58 110 / 0.35); }
+  .loose .fourier { rotate: -1.1deg; }
+  .loose .waveform { rotate: 0.6deg; margin-top: 14px; }
+  .loose .dot-product { rotate: -0.5deg; }
+  .loose .gcdlcm { rotate: 1.3deg; margin-top: 10px; }
+  .loose a { display: block; text-decoration: none; padding-bottom: 14px; }
+  .loose canvas { width: 100%; aspect-ratio: 5 / 3.2; }
+  .loose strong { display: block; padding: 8px 14px 0; font: 26px/1.3 var(--hand); }
+  .loose a span { display: block; padding: 0 14px; font: 15px/1.65 var(--shell-sans); text-wrap: pretty; }
+  .loose a:hover { background: color-mix(in srgb, var(--mark) 60%, var(--paper)); }
+  .loose canvas { mix-blend-mode: multiply; }
+  .loose [data-stamp-for] { right: 8px; top: 8px; }
+  .onward { margin-top: 48px; font: 22px/1.6 var(--hand); }
+  .onward a:hover { background: var(--mark); }
+
+  /* 平板：封面窄了，臉自己佔一整列，式子只留正在拉的那一條 */
+  @media (max-width: 1180px) {
+    .front { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-right: 24px; }
+    h1 { grid-area: 1 / 1; }
+    .face { grid-area: 2 / 1; margin: 0 -14px 0; }
+    .face-text { grid-area: 3 / 1; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 14px; padding: 4px 0 12px; }
+    .mood { font-size: 27px; }
+    .why { margin: 0; font-size: 17px; }
+    dl { grid-column: 1 / -1; }
+    dl > div { display: none; gap: 10px; align-items: baseline; font-size: 17px; }
+    dl > div:last-child, dl > div.lit { display: flex; }
+    dl:has(.lit) > div:not(.lit) { display: none; }
+    .label-box { grid-area: 4 / 1; padding-right: 92px; }
+    .open { width: 104px; height: 104px; }
+  }
+
+  @media (max-width: 860px) {
+    :global(.math-home) :global(#main) { display: flex; flex-direction: column; }
+    .front, .back { height: auto; }
+    .front { min-height: calc(100svh - var(--shell-bar-h)); grid-template: auto minmax(290px, 1fr) auto auto / minmax(0, 1fr); padding: 0 16px 22px; }
+    .toc { order: 2; padding: 34px 16px 48px; }
+    .spine { display: none; }
+    .back { order: 3; padding: 34px 16px 40px; }
+    h1 { font-size: 84px; }
+    .face { margin: -18px -8px 0; }
+    .label-box { padding-right: 0; margin-right: 74px; }
+    .open { width: 84px; height: 84px; }
+    .open span { right: 9px; bottom: 13px; font-size: 18px; }
+    .tt { width: 100%; font-size: 17px; }
+    .toc h2 { font-size: 48px; }
+    .toc header { margin-bottom: 18px; }
+    .books { display: block; }
+    .vol + .vol { margin-top: 30px; }
+    .loose { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+    .loose .fourier, .loose .waveform { grid-column: 1 / -1; margin: 0; }
+    .loose strong { font-size: 23px; }
+  }
+</style>
+
+<script>
+  import { linkParts, setupPage } from '@/lib/math/paper';
+  import { mountFigures } from '@/lib/math/figures';
+  import { mountFace } from '@/lib/math/covers/face';
+  import { mountTable } from '@/lib/math/covers/timesTable';
+
+  linkParts();
+  setupPage();
+  mountFace(document.querySelector('.face')!, document.querySelector('.face-text')!);
+  mountTable(document.querySelector('[data-table]')!, document.querySelector('.tt-say')!);
+  mountFigures();
+</script>

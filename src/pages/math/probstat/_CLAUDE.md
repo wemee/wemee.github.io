@@ -5,9 +5,15 @@ session can pick up modifications without re-deriving context. Mirrors the
 structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 `src/pages/math/calculus/CLAUDE.md`.
 
+## 2026-12 改版：先看這段
+
+- 專區首頁（`index.astro`）已經換成作業簿封面：按住一直丟兩顆骰子，山自己長出來（`src/lib/math/covers/dice.ts`、`diceMount.ts`）；目錄是拆開的骰子，點數是第幾課。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'probstat'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
+- 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
+- 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
+
 ## What's here
 
-6-page teaching subsection plus an interactive 擲骰子 hero on the index.
+6-page teaching subsection.
 All 6 pages use Canvas 2D (no Three.js). Pages mirror the structure of
 `/math/calculus/` (Canvas2DBase + per-scene draw + KaTeX-typeset teaching
 copy).
@@ -21,7 +27,6 @@ copy).
 | `markov`         | 3       | `MarkovScene`         | M-H animation, 4 target densities |
 | `entropy`        | 3       | `EntropyScene`        | Drag-on-canvas bars, 2 distributions |
 
-Plus `index.astro` with `DiceScene` (1d6 / 2d6 simulator).
 
 Live at https://wemee.github.io/math/probstat/
 
@@ -35,7 +40,7 @@ src/
 │   └── probstat.css                # Shared input/control styles. `.ps-` prefixed
 │                                   # to avoid colliding with .calc-* / .m-* in
 │                                   # the other two subsections. Imported by every
-│                                   # page including index.
+│                                   # lesson page.
 ├── lib/math/probstat/
 │   ├── mathSections.ts            # MATH_SECTIONS.probstat.pages (curriculum order) +
 │   │                               # SUPPLEMENTS map (extensibility hook).
@@ -47,7 +52,6 @@ src/
 │   │                               # samplers (Box-Muller, Knuth Poisson,
 │   │                               # inverse-transform exp); logGamma (Lanczos),
 │   │                               # erf (A&S 7.1.26); fmt() display helper.
-│   ├── DiceScene.ts                # 1d6 / 2d6 simulator (used on index)
 │   ├── DistributionScene.ts        # PMF/PDF top + CDF bottom, 5 distributions
 │   ├── LLNCLTScene.ts              # Top: source dist; Bottom: running mean (LLN)
 │   │                               # or sample-mean histogram + normal overlay (CLT)
@@ -58,7 +62,7 @@ src/
 │   ├── MarkovScene.ts              # 2D Metropolis-Hastings + heatmap background
 │   └── EntropyScene.ts             # Two K=5 categorical bar charts side by side
 └── pages/math/probstat/
-    ├── index.astro                 # Subsection entry (cards) + 擲骰子 hero
+    ├── index.astro                 # 封面＋目錄（資料從 works.ts 來）
     ├── distributions.astro
     ├── lln-clt.astro
     ├── bayes.astro
@@ -112,7 +116,7 @@ block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
    eyebrow (`parts` map). Set `displayTitle` only if the `<h1>` should differ
    from the short nav `title`.
 3. Add `SUPPLEMENTS[slug] = []` to the section.
-4. Add a card to `src/pages/math/probstat/index.astro`.
+4. 在 `src/lib/math/figures/` 加一格同名的小圖（首頁目錄會自己長出來）
 5. Add the lesson to `src/data/works.ts` (`series: 'probstat'`, `order`).
 
 ## Conventions
@@ -146,13 +150,12 @@ The MLE scene also uses `cursor: grab/grabbing` for affordance.
 Both scenes share the same canvas dimensions (set via CSS `height`), and
 both extend `Canvas2DBase` (DPR + ResizeObserver each).
 
-### Animation (lln-clt, markov, dice)
-All three use a `requestAnimationFrame` loop that calls a per-frame step
+### Animation (lln-clt, markov)
+Both use a `requestAnimationFrame` loop that calls a per-frame step
 function then `scheduleRender()`. Loops are guarded by an `isRunning` flag
 so calling `toggleRun()` / `stop()` cleanly cancels.
 
 Speed-per-frame varies by page:
-- `DiceScene` — 10 rolls/frame (fixed) for ~600/sec
 - `LLNCLTScene` — LLN scales steps with `n` (4 + n/200), CLT is 6 trials/frame
 - `MarkovScene` — exposes a slider (1–50 steps/frame); default 4
 
@@ -221,11 +224,6 @@ plus the `tagline` slot for 2.
 Find the paragraph in the page's `.astro` file inside the
 `<section class="mt-12 max-w-3xl mx-auto prose-content">` block.
 
-### "Add a preset to the dice simulator"
-Currently 1d6 / 2d6 are hardcoded in `DiceScene.ts`. To add 3d6: extend
-`DiceMode` type, branch in `rollOnce()`, expand `outcomeLabels()` and
-`theoreticalPMF()`. Wire a third button in `index.astro`.
-
 ### "The accept rate on `markov` is hovering at 8% on banana"
 The banana target's energy scaling needs a smaller proposal σ. Default 0.5
 is tuned for bimodal; suggest the user pull σ to ~0.2 for banana. Could also
@@ -233,8 +231,7 @@ add a per-target default σ if it becomes a recurring confusion.
 
 ### "Reorder curriculum"
 Reorder `MATH_SECTIONS.probstat.pages` in `mathSections.ts`. MathPageNav recomputes
-prev/next automatically. Card order on the index is independent — edit the
-`tools` array in `index.astro` separately if you want both in sync.
+prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
 
 ## Debugging tips
 
