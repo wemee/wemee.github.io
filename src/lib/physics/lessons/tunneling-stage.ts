@@ -81,6 +81,7 @@ export class Stage {
   private ring = 0;
   private recoil = 0;
   private jolt = 0;
+  private naps: { left: number; wake: () => void }[] = [];
   private spots: Spots | null = null;
   private readonly calm = reducedMotion();
 
@@ -110,6 +111,32 @@ export class Stage {
     // 波一次只演一顆，上一顆還沒走完就不打斷它
     if (this.kind === 'electron' && (!this.packet || this.packet.time > this.packet.arrival * 1.9)) this.packet = new Packet(this.energy, this.count);
     return true;
+  }
+
+  /** 丟一顆，球太多演不下就直接記帳：不管怎樣 done 一定會叫到 */
+  toss(pass: boolean, hurry = 1, done?: () => void) {
+    if (this.shoot(pass, hurry, done)) return;
+    this.book(1, +pass);
+    done?.();
+  }
+
+  /**
+   * 等 seconds 秒的舞台時間。捲走或切分頁的時候舞台會停，等的人也跟著停，回來從原地接下去；
+   * 用 setTimeout 的話時間照走，球全部擠在槍口。
+   */
+  rest(seconds: number) {
+    return new Promise<void>((wake) => this.naps.push({ left: seconds, wake }));
+  }
+
+  /** 照抽好的籤一顆一顆丟：先慢慢丟幾顆看清楚，再一口氣丟完，最後一顆落定才算完 */
+  async volley(draws: readonly boolean[], on: { rate(perSecond: number): void; land(pass: boolean): void }) {
+    for (const [i, pass] of draws.entries()) {
+      const slow = i < 4;
+      on.rate(slow ? 2 : 30);
+      this.toss(pass, slow ? 1.5 : 3, () => on.land(pass));
+      await this.rest(slow ? 0.38 : 0.032);
+    }
+    while (this.balls.length) await this.rest(0.05);
   }
 
   /** 連丟太快，直接記帳不演 */
@@ -181,6 +208,8 @@ export class Stage {
       }
     }
     this.balls = this.balls.filter((b) => b.p < 2);
+    for (const nap of this.naps) if ((nap.left -= dt) <= 0) nap.wake();
+    this.naps = this.naps.filter((nap) => nap.left > 0);
 
     if (this.packet) {
       this.packet.advance(dt * RATE);

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { chance, fitDecay, H, MAX_PLATES, Packet, packetChance, steelExponent, WALL } from './tunneling';
+import { Stage } from './tunneling-stage';
 
 /** 把波推到離開牆為止 */
 function shoot(energy: number, plates: number) {
@@ -81,4 +82,51 @@ describe('紙上的直線', () => {
 it('鋼珠要丟的次數，光是零就有四萬多秭個', () => {
   expect(steelExponent()).toBeGreaterThan(4e28);
   expect(steelExponent()).toBeLessThan(4.5e28);
+});
+
+describe('一百顆', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const begin = () => {
+    const stage = new Stage({ hit() {}, bell() {}, plate() {} });
+    const draws = Array.from({ length: 100 }, (_, i) => i % 9 === 0);
+    const seen = { landed: 0, passed: 0, over: false };
+    stage.volley(draws, { rate() {}, land: (pass) => (seen.landed++, (seen.passed += +pass)) }).then(() => (seen.over = true));
+    /** 迴圈跑這麼多秒。每一步之後讓等著的人醒過來，和瀏覽器裡一樣 */
+    const run = async (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        stage.update(1 / 60);
+        await Promise.resolve();
+      }
+    };
+    return { stage, seen, run };
+  };
+
+  it('六秒內丟完，每一顆都落定，兩邊的數字對得上', async () => {
+    const { stage, seen, run } = begin();
+    await run(6);
+    expect(seen).toEqual({ landed: 100, passed: 12, over: true });
+    expect([stage.hits, stage.passes]).toEqual([100, 12]);
+  });
+
+  it('捲走的時候舞台停多久都沒關係，回來接著丟完', async () => {
+    const { stage, seen, run } = begin();
+    await run(2.5);
+    const midway = stage.hits;
+    expect(midway).toBeGreaterThan(4);
+    expect(midway).toBeLessThan(90);
+    // 迴圈停著，時間照走
+    await new Promise((done) => setTimeout(done, 120));
+    expect(stage.hits).toBe(midway);
+    expect(seen.over).toBe(false);
+    await run(4);
+    expect(seen).toEqual({ landed: 100, passed: 12, over: true });
+  });
+
+  it('球太多演不下的時候直接記帳，一樣會回報', () => {
+    const { stage } = begin();
+    let landed = 0;
+    for (let i = 0; i < 40; i++) stage.toss(false, 1, () => landed++);
+    expect(landed).toBeGreaterThan(10);
+    expect(stage.hits).toBe(landed);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactMagnetization, Heating, HEATING, Ising, magnetReach, Quench, SHOWS, SIDE, T_CRITICAL } from './ising';
+import { exactMagnetization, Heating, HEATING, Ising, magnetReach, Quench, readGuess, SHOWS, SIDE, T_CRITICAL } from './ising';
 
 const N = SIDE * SIDE;
 const count = (m: Ising) => m.spins.reduce((s, v) => s + v, 0) / N;
@@ -84,6 +84,62 @@ describe('易辛模型', () => {
     run.run(70);
     expect(run.curve.length).toBe(1);
     expect(m.t).toBeCloseTo(1.05);
+  });
+});
+
+describe('看訪客畫的是哪一種線', () => {
+  /** 真的加熱一次量到的，種子 1 */
+  const real = [1, 0.999, 0.999, 0.999, 0.999, 0.998, 0.997, 0.997, 0.996, 0.995, 0.993, 0.992, 0.99, 0.988, 0.985, 0.982, 0.978, 0.975, 0.969, 0.964, 0.954, 0.945, 0.934, 0.914, 0.865, 0.855, 0.807, 0.736, 0.618, 0.516, 0.511, 0.525, 0.514, 0.531, 0.508, 0.515, 0.512, 0.52, 0.514, 0.51, 0.505, 0.518, 0.511, 0.508, 0.509, 0.517, 0.508, 0.509, 0.506, 0.506, 0.509];
+  const index = (t: number) => ((t - HEATING.from) / (HEATING.to - HEATING.from)) * (HEATING.points - 1);
+  /** 照幾個轉折點畫，[溫度, 高度]。shake 是手抖；沒畫到的兩端和 sketch.ts 一樣，沿用最近的高度 */
+  const draw = (points: number[][], shake = 0) => {
+    const ys = Array.from({ length: HEATING.points }, (_, i) => {
+      const b = points.findIndex(([t]) => index(t) >= i);
+      if (b <= 0) return points.at(b ? -1 : 0)![1] + shake * Math.sin(i * 2.1);
+      const [t0, y0] = points[b - 1];
+      const [t1, y1] = points[b];
+      return y0 + ((y1 - y0) * (i - index(t0))) / (index(t1) - index(t0)) + shake * Math.sin(i * 2.1);
+    });
+    return Object.assign(ys, { from: Math.round(index(points[0][0])), to: Math.round(index(points.at(-1)![0])) });
+  };
+  const read = (points: number[][], shake?: number) => readGuess(draw(points, shake), real);
+
+  it('沒有往下掉的線，不會說形狀對', () => {
+    expect(read([[1, 0.97], [3.5, 0.97]])).toBe('steady');
+    expect(read([[1, 0.86], [3.5, 0.86]])).toBe('steady');
+    expect(read([[1, 0.72], [3.5, 0.72]])).toBe('same');
+    expect(read([[1, 0.55], [3.5, 0.55]])).toBe('messy');
+    expect(read([[1, 0.97], [3.5, 0.97]], 0.04)).toBe('steady');
+    expect(read([[1, 0.55], [3.5, 0.98]])).toBe('up');
+    expect(read([[1, 0.5], [2.2, 0.52], [2.3, 0.98], [3.5, 1]])).toBe('up');
+    expect(read([[1, 0.98], [2.2, 0.5], [3.5, 0.98]])).toBe('climbs');
+    expect(read([[1, 0.55], [2.1, 0.98], [2.4, 0.5], [3.5, 0.5]])).toBe('climbs');
+  });
+
+  it('是懸崖就認得出來，起筆低一點、手抖一點都一樣', () => {
+    for (const top of [1, 0.97, 0.89, 0.86]) for (const shake of [0, 0.02]) {
+      expect(read([[1, top], [1.55, top], [1.65, 0.52], [3.5, 0.51]], shake), `${top} 早`).toBe('early');
+      expect(read([[1, top], [2.25, top], [2.4, 0.52], [3.5, 0.51]], shake), `${top} 準`).toBe('right');
+      expect(read([[1, top], [2.9, top], [3, 0.52], [3.5, 0.51]], shake), `${top} 晚`).toBe('late');
+    }
+    // 起筆勾了一下才拉平
+    expect(read([[1, 0.82], [1.1, 0.96], [2.9, 0.95], [3, 0.52], [3.5, 0.51]])).toBe('late');
+    expect(readGuess(real, real)).toBe('right');
+  });
+
+  it('慢慢散、沒掉到底、一開始就不齊，各有各的說法', () => {
+    expect(read([[1, 1], [3.5, 0.5]])).toBe('slow');
+    expect(read([[1, 0.89], [3.5, 0.55]])).toBe('slow');
+    expect(read([[1, 0.98], [1.6, 0.97], [3, 0.55], [3.5, 0.52]])).toBe('slow');
+    expect(read([[1, 0.98], [2.2, 0.97], [2.4, 0.78], [3.5, 0.78]])).toBe('shallow');
+    expect(read([[1, 0.74], [2.2, 0.74], [2.4, 0.52], [3.5, 0.52]])).toBe('low');
+  });
+
+  it('只畫了一段，畫到的都對，就不算他錯', () => {
+    expect(read([[1, 0.99], [2.1, 0.97]])).toBe('short');
+    expect(read([[2.5, 0.52], [3.5, 0.51]])).toBe('short');
+    // 只畫一段，但畫到的是錯的
+    expect(read([[1, 0.55], [2.1, 0.55]])).toBe('messy');
   });
 });
 

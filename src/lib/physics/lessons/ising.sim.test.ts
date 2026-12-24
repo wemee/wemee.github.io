@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { exactMagnetization, Heating, HEATING, Ising, magnetReach, Quench, SHOWS, SIDE } from './ising';
+import { exactMagnetization, Heating, HEATING, Ising, magnetReach, Quench, readGuess, SHOWS, SIDE } from './ising';
 
 describe('慢慢加熱', () => {
   // 舊版從高溫往下掃，來不及長成單一磁區，T=2.0 量到的磁化不到 0.67（該有 0.91）
   it('整條曲線對得上 Onsager 的精確解，懸崖兩邊都對', () => {
+    const curves: number[][] = [];
     for (const seed of [1, 2]) {
       const m = new Ising(seed, 'up');
       const run = new Heating(m);
@@ -14,7 +15,11 @@ describe('慢慢加熱', () => {
         if (t <= 2.2) expect(Math.abs(majority - exact), `T=${t.toFixed(2)}`).toBeLessThan(0.02);
         if (t >= 2.5) expect(majority, `T=${t.toFixed(2)}`).toBeLessThan(0.57);
       });
+      curves.push(run.curve);
     }
+    // 照著上一次量到的描一遍，要說他很準
+    expect(readGuess(curves[0], curves[1])).toBe('right');
+    expect(readGuess(curves[1], curves[0])).toBe('right');
   });
 });
 

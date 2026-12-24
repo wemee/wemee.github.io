@@ -324,18 +324,10 @@ const right = PAPER.w - 8;
     if (!book().has(stage.plates)) book().set(stage.plates, { thrown: 0, through: 0 });
     return book().get(stage.plates)!;
   };
-  function shoot(hurry = 1, done?: () => void) {
+  function shoot() {
     const pass = passes();
     const tally = page();
-    const land = () => {
-      record(tally, 1, +pass);
-      done?.();
-    };
-    if (!stage.shoot(pass, hurry, land)) {
-      stage.book(1, +pass);
-      land();
-    }
-    return pass;
+    stage.toss(pass, 1, () => record(tally, 1, +pass));
   }
 
   /* ---------------- 按住連丟 ---------------- */
@@ -545,11 +537,10 @@ const right = PAPER.w - 8;
       plates: 4, energy: 5.5,
       ask: '力氣夠推開門了，一百顆會過幾顆？', how: '力氣轉到 5.5，還是四片牆。換成鋼珠的話，一百顆全過。',
       verdict: (g: number | null, n: number) =>
-        `${g === null ? '' : `你猜 ${g} 顆，`}過了 ${n} 顆。門推得開，它還是自己彈回來：牆的前後兩面都會反射一點波，疊起來就擋掉一大半。`,
+        `${g === null ? '' : `你猜 ${g} 顆，`}過了 ${n} 顆${g !== null && Math.abs(g - n) <= 5 ? '，很準' : ''}。門推得開，它還是自己彈回來：牆的前後兩面都會反射一點波，疊起來就擋掉一大半。`,
     },
   ];
   let round = 0;
-  const wait100 = (ms: number) => new Promise((done) => setTimeout(done, ms));
   const game = bet<number, number>('tn-bet', {
     guess: () => guess,
     async measure() {
@@ -566,18 +557,25 @@ const right = PAPER.w - 8;
       stage.retune();
       retune();
       lock(true);
-      await wait100(700);
-      // 先慢慢丟幾顆看清楚，再一口氣丟完
-      let through = 0;
+      // 籤先抽好，再演給人看。演出萬一出錯，答案還在：照樣講結果、照樣解鎖，不會整台卡在「…」
+      const draws = Array.from({ length: 100 }, passes);
+      const through = draws.filter(Boolean).length;
+      const tally = page();
       let landed = 0;
-      for (let i = 0; i < 100; i++) {
-        const slow = i < 4;
-        rate = slow ? 2 : 30;
-        const pass = shoot(slow ? 1.5 : 3, () => pass && fill(++landed));
-        through += +pass;
-        await wait100(slow ? 380 : 32);
+      try {
+        await stage.rest(0.7);
+        await stage.volley(draws, {
+          rate: (r) => (rate = r),
+          land(pass) {
+            record(tally, 1, +pass);
+            if (pass) fill(++landed);
+          },
+        });
+        await stage.rest(0.4);
+      } catch (error) {
+        console.error('一百顆沒演完', error);
       }
-      await wait100(800);
+      fill(through);
       rate = 1;
       return through;
     },
@@ -594,7 +592,10 @@ const right = PAPER.w - 8;
       lock(false);
       retune();
       // 紙條要半秒才吐完，吐完才知道有多長
-      setTimeout(() => frame($('#tn-bet [data-told]')), 520);
+      setTimeout(() => {
+        // 他已經捲過去看別的了，就不要把他拉回來
+        if ($('#tn-bet').getBoundingClientRect().bottom > innerHeight / 4) frame($('#tn-bet [data-told]'));
+      }, 520);
     },
   });
   /** 量的時候整台都不能動，不然別的球、別的牆會混進這一百顆 */

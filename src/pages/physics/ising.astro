@@ -228,7 +228,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   import { createLoop } from '@/lib/kit/loop';
   import { debug } from '@/lib/kit/debug';
   import { sound, type Voice } from '@/lib/kit/sound';
-  import { Heating, HEATING, Ising, magnetReach, Quench, SHOWS, SIDE } from '@/lib/physics/lessons/ising';
+  import { Heating, HEATING, Ising, magnetReach, Quench, readGuess, SHOWS, SIDE, type Guess } from '@/lib/physics/lessons/ising';
   import { Lens } from '@/lib/physics/lessons/ising-lens';
 
   const $ = <T extends Element = HTMLElement>(q: string) => document.querySelector<T>(q)!;
@@ -515,7 +515,27 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
 
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const at = (curve: ArrayLike<number>, t: number) => curve[Math.round(((t - HEATING.from) / (HEATING.to - HEATING.from)) * (HEATING.points - 1))];
+  /** 加熱時的嗡嗡聲，音高是還剩幾成站同一邊 */
   let drone: Voice | null = null;
+  const pitch = () => 98 + 588 * (model.majority - 0.5);
+  const hush = (release: number) => {
+    drone?.stop(release);
+    drone = null;
+  };
+  const VERDICT: Record<Guess, string> = {
+    short: '畫到的地方都對，只是垮掉的那一段你沒畫。',
+    steady: '你猜它再熱也撐得住。前面真的撐住了，過了 2.27 度就一次垮掉。',
+    messy: '你猜它從頭亂到尾。其實冷的時候幾乎全部站同一邊，熱過頭才散。',
+    same: '你猜冷熱都一樣。其實冷的時候幾乎全部站同一邊，過了 2.27 度就一半一半。',
+    up: '剛好相反：越熱越敢不合群，只會越來越散。',
+    climbs: '你的線有一段往上爬。可是越熱越敢不合群，散了就不會再站好。',
+    slow: '你讓它慢慢散，其實它是撐到最後才垮。',
+    shallow: '你猜到它會突然垮，只是沒猜到垮得這麼徹底。',
+    low: '你猜到它會突然垮，只是冷的時候站得比你猜的還齊。',
+    early: '形狀對了，但它沒那麼早垮。',
+    late: '形狀對了，但你讓它撐太久。',
+    right: '很準，連懸崖的位置都對。',
+  };
   const game = bet<NonNullable<typeof line.values>, number[]>('is-bet', {
     guess: () => line.values,
     measure() {
@@ -532,18 +552,11 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       before = null;
       heating = new Heating(model);
       reveal($('.graph'));
-      drone = sound.tone({ type: 'triangle', freq: 392, hold: Infinity, attack: 0.2, gain: 0.07 });
       return new Promise((done) => (finish = () => done(truth!)));
     },
     verdict(guess, real) {
       const facts = `到 2.0 度還有 ${pct(at(real, 2))} 站同一邊，再加半度只剩 ${pct(at(real, 2.5))}。`;
-      if (!guess) return `它一路撐著。${facts}`;
-      // 掉到這個高度的那個溫度。從九成掉到六成，真的只要不到半度
-      const falls = (curve: ArrayLike<number>, to: number) => axis[Array.from(curve).findIndex((v) => v < to)] ?? HEATING.to;
-      if (falls(guess, 0.6) - falls(guess, 0.9) > 0.7) return `你讓它慢慢散，其實它一路撐著。${facts}不是一點一點鬆開，是撐到最後才垮。`;
-      const late = falls(guess, 0.75) - falls(real, 0.75);
-      if (Math.abs(late) < 0.13) return `很準，連懸崖的位置都對。${facts}`;
-      return late > 0 ? `形狀對了，但你讓它撐太久。${facts}` : `形狀對了，但它沒那麼早垮。${facts}`;
+      return (guess ? VERDICT[readGuess(guess, real)] : '它一路撐著。') + facts;
     },
     reset() {
       endRace();
@@ -560,7 +573,10 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       quench.disabled = false;
       $('#is-critical').hidden = false;
       // 紙條要半秒才吐完，吐完才知道有多長
-      setTimeout(() => reveal($('#is-bet [data-told]')), 520);
+      setTimeout(() => {
+        // 他已經捲過去看別的了，就不要把他拉回來
+        if ($('#is-bet').getBoundingClientRect().bottom > innerHeight / 4) reveal($('#is-bet [data-told]'));
+      }, 520);
     },
   });
   let finish: () => void = () => {};
@@ -695,12 +711,12 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       if (heating) {
         heating.run(Math.round(HEAT_PACE * dt));
         show(Math.min(HEATING.to, model.t));
-        drone?.glide(98 + 588 * (model.majority - 0.5), 0.08);
+        drone ??= sound.tone({ type: 'triangle', freq: pitch(), hold: Infinity, attack: 0.2, gain: 0.07 });
+        drone.glide(pitch(), 0.08);
         if (heating.done) {
           truth = heating.curve.slice();
           heating = null;
-          drone?.stop(0.6);
-          drone = null;
+          hush(0.6);
           setTimeout(() => finish(), 500);
         }
       } else if (near) {
@@ -726,7 +742,12 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       for (let i = 0; i < soft.length; i++) field[i] = 127.5 + soft[i] * 127.5;
       lens.draw({ field, cells, center, heat, time: still ? 0 : time });
     },
-    onVisible: (visible) => visible || attract || lift(),
+    onVisible(visible) {
+      if (visible) return;
+      // 迴圈停了就沒有人會去關這些聲音。加熱到一半的，回來迴圈會自己再接上
+      hush(0.2);
+      if (!attract) lift();
+    },
   });
   loop.start();
   debug({ model, loop, game, zoom, crt, heat, press, lift, takeOver, startRace, choose, state: () => ({ race, attract, act, clock, cells, near, truth, majority: model.majority, t: model.t }) });

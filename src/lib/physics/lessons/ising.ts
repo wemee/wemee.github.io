@@ -221,6 +221,67 @@ export class Heating {
   }
 }
 
+/* ---------------- 訪客畫的線 ---------------- */
+
+/** 一條線最大的一次下跌。陡不陡、崖在哪都照它自己的高低算：起筆低一點的懸崖還是懸崖 */
+function plunge(curve: ArrayLike<number>) {
+  let peak = 0;
+  let from = 0;
+  let size = 0;
+  for (let i = 1; i < curve.length; i++) {
+    if (curve[i] > curve[peak]) peak = i;
+    if (curve[peak] - curve[i] > size) [from, size] = [peak, curve[peak] - curve[i]];
+  }
+  return {
+    top: curve[from],
+    bottom: curve[from] - size,
+    size,
+    /** 跌完 part（0 還在頂、1 到底了）的那個溫度。沒有跌就不能問 */
+    at(part: number) {
+      const level = curve[from] - size * part;
+      let i = from + 1;
+      while (curve[i] > level) i++;
+      return temperatureAt(i - (level - curve[i]) / (curve[i - 1] - curve[i]));
+    },
+  };
+}
+
+/**
+ * 訪客猜的是哪一種線，決定判語怎麼講。
+ *   short 垮掉的那一段沒畫到，畫到的都對
+ *   steady、messy、same 平的：一直很齊、一直很亂、不上不下
+ *   up 越熱越齊；climbs 有掉下來，但中間又往上爬
+ *   slow 慢慢散；shallow 有懸崖但沒掉到底；low 有懸崖但冷的時候不夠齊
+ *   early、late、right 懸崖畫對了，位置早了、晚了、剛好
+ */
+export type Guess = 'short' | 'steady' | 'messy' | 'same' | 'up' | 'climbs' | 'slow' | 'shallow' | 'low' | 'early' | 'late' | 'right';
+
+export function readGuess(guess: ArrayLike<number> & { from?: number; to?: number }, real: ArrayLike<number>): Guess {
+  const { from = 0, to = guess.length - 1 } = guess;
+  const drop = plunge(guess);
+  const climb = plunge(Array.from(guess, (v) => -v)).size;
+  const cliff = plunge(real).at(0.5);
+  /** 高低差不到這麼多，就是手在抖，算平的 */
+  const FLAT = 0.12;
+  if (drop.size < FLAT && climb < FLAT) {
+    let level = 0;
+    let off = 0;
+    for (let i = from; i <= to; i++) {
+      level += guess[i] / (to - from + 1);
+      off += Math.abs(guess[i] - real[i]) / (to - from + 1);
+    }
+    // 沒畫到的地方他沒說，不能算他錯
+    if (off < 0.08 && (temperatureAt(to) < cliff || temperatureAt(from) > cliff)) return 'short';
+    return level > 0.8 ? 'steady' : level < 0.65 ? 'messy' : 'same';
+  }
+  if (climb > drop.size / 2) return drop.size < FLAT ? 'up' : 'climbs';
+  if (drop.at(0.8) - drop.at(0.2) > 0.6) return 'slow';
+  if (drop.bottom > 0.7) return 'shallow';
+  if (drop.top < 0.8) return 'low';
+  const late = drop.at(0.5) - cliff;
+  return Math.abs(late) < 0.13 ? 'right' : late > 0 ? 'late' : 'early';
+}
+
 /* ---------------- 急冷 ---------------- */
 
 /**
