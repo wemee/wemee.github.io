@@ -4,7 +4,7 @@ import { createPaper, onReveal, reveal, sfx, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { num, type View } from '../../paper/plot';
 import { best, bill, DOTS, heightAt, onPlane, see, swing, THREE, unsee, type Camera, type Rod } from './projectionFit';
-import { drawFit, K1, M0, M1 } from './projectionFitDraw';
+import { drawFit, K1, LEAN, M0, M1, REACH } from './projectionFitDraw';
 import { twang } from './projectionMount';
 
 const LONG = [-0.1, 9.9] as const;
@@ -30,7 +30,7 @@ export function mountFit(stage: HTMLElement) {
   let mine: number | null = null;
   let words = '';
   let busy = false;
-  const cam: Camera = { yaw: 0.25, tip: 0.36, at: [7.25, 2.2], scale: 0.66 };
+  const cam: Camera = { yaw: 0.25, tip: 0.36, at: [7.1, 2.2], scale: 0.6 };
 
   const least = () => bill(dots, { ...rod, y: best(dots, rod.x) });
 
@@ -49,6 +49,8 @@ export function mountFit(stage: HTMLElement) {
         odd: three ? null : ODD,
         say: words,
         left: 0,
+        grab: foot.el.hidden ? 0 : 'held' in foot.el.dataset ? 21 : 'near' in foot.el.dataset ? 19 : 15,
+        handle: corner.el.hidden ? 0 : 'held' in corner.el.dataset || 'near' in corner.el.dataset ? 2 : 1,
       });
     },
   });
@@ -62,7 +64,7 @@ export function mountFit(stage: HTMLElement) {
       const wide = (tall * (w - 28)) / (h - 92);
       b = { x: [2.1 - wide / 2, 2.1 + wide / 2], y: [-5.6, 5.7], free: true };
       Object.assign(cam, { at: [2.1, -3.95], scale: Math.min((wide * 0.94) / 9.6, 0.98) });
-    } else Object.assign(cam, { at: [7.25, 2.2], scale: 0.66 });
+    } else Object.assign(cam, { at: [7.1, 2.2], scale: 0.6 });
     const mix = (u: readonly [number, number], v: readonly [number, number]) => [lerp(u[0], v[0], space), lerp(u[1], v[1], space)] as const;
     return { x: mix(a.x, b.x), y: mix(a.y, b.y), free: a.free };
   }
@@ -230,25 +232,26 @@ export function mountFit(stage: HTMLElement) {
   const followFoot = () => held !== 'q' && foot.put(see(cam, onPlane(...middle())));
 
   /** 抓著平面的右前角轉：角落永遠跟著手指 */
-  const reach = Math.hypot((M1 - 3) * Math.sqrt(3), K1 * Math.SQRT2);
-  const lean = Math.atan2(-K1 * Math.SQRT2, (M1 - 3) * Math.sqrt(3));
   const corner = paper.grip({
     at: [0, 0],
-    label: '平面的一角，抓著它轉過來看',
+    label: '把手，抓著它把平面轉過來看',
     lock: ([x, y]) => {
-      const across = clamp((x - cam.at[0]) / cam.scale / reach, -0.35, 0.97);
+      const across = clamp((x - cam.at[0]) / cam.scale / REACH, -0.35, 0.97);
       const turn = -Math.acos(across);
-      const tip = clamp((y - cam.at[1]) / cam.scale / reach / Math.sin(turn), 0.06, 0.92);
-      return [cam.at[0] + across * reach * cam.scale, cam.at[1] + Math.sin(turn) * reach * cam.scale * tip];
+      const tip = clamp((y - cam.at[1]) / cam.scale / REACH / Math.sin(turn), 0.06, 0.92);
+      return [cam.at[0] + across * REACH * cam.scale, cam.at[1] + Math.sin(turn) * REACH * cam.scale * tip];
     },
     say: () => `俯角 ${num((Math.asin(cam.tip) * 180) / Math.PI, 0)} 度`,
     move: ([x, y]) => {
-      const turn = -Math.acos((x - cam.at[0]) / cam.scale / reach);
-      cam.yaw = turn - lean;
-      cam.tip = (y - cam.at[1]) / cam.scale / reach / Math.sin(turn);
+      const turn = -Math.acos((x - cam.at[0]) / cam.scale / REACH);
+      cam.yaw = turn - LEAN;
+      cam.tip = (y - cam.at[1]) / cam.scale / REACH / Math.sin(turn);
       followFoot();
     },
   });
+  corner.el.classList.add('turner');
+  // 它不是可以搬的點，靠近的時候自己變粗，不用黃底
+  for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur']) corner.el.addEventListener(type, () => paper.redraw());
   const placeCorner = () => corner.put(see(cam, onPlane(M1, -K1)));
   for (const g of [foot, corner]) g.show(false);
 

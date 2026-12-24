@@ -1,7 +1,8 @@
 /** 換基底的畫面：描圖紙、戳破的洞、糖果、紙條、手指。純畫圖，不碰 DOM */
 import { PENS, RULE, YELLOW, noise, write, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
-import { isSquare, NIL, toHers, toMine, type Basis } from './basis';
+import { isSquare, NIL, toHers, type Basis } from './basis';
+import { candySize, countAt, holeSize, legs, nameAt, pair, saySpot, sheetCorners, sheetHome, slipShape, tagSpot, type Box } from './basisLabels';
 
 export interface Hole {
   at: Pt;
@@ -30,6 +31,8 @@ export interface Board {
   /** 紅筆的字。at 是它在講哪個地方，字就寫在旁邊；沒有就寫在紙條下面 */
   say: string;
   sayBy: Pt | null;
+  /** 說這句話的時候手指停在哪；手指已經收走了就是 null */
+  sayHand: Pt | null;
   /** 第三題那一排糖 */
   row: readonly Pt[] | null;
   /** 現在可以抓的點：描圖紙會蓋住底下的黃，要在紙上再畫一次 */
@@ -38,6 +41,10 @@ export interface Board {
   hush: boolean;
   /** 老師的字離上緣多遠；不給就接在紙條下面 */
   sayAt?: number;
+  /** 「你說、她說」上一格寫在第幾個位置，拖著的時候才不會換來換去。-1 是還沒寫 */
+  keep: { tag: number };
+  /** 疊在紙上的按鈕（px），字不要寫到底下去 */
+  taken: readonly Box[];
   /** 靜音鈕佔掉左上角多寬 */
   left: number;
   /** 手機，字小一號 */
@@ -49,19 +56,6 @@ const RED = PENS.red.color;
 const HERS = '#e07a6c';
 
 /* ------------------------------------------------ 描圖紙 */
-
-const SHEET = { at: [0.5, 1.95] as Pt, half: [4.15, 3.05] as Pt, lean: -0.055 };
-const SHEET_SMALL = { at: [0.8, 2.15] as Pt, half: [3.1, 3.0] as Pt, lean: -0.05 };
-
-/** 描圖紙的四個角（數學座標）。slide 是還差多少才蓋好 */
-function sheetCorners(d: Board): Pt[] {
-  const { at, half, lean } = d.small ? SHEET_SMALL : SHEET;
-  const away = 1 - d.sheet;
-  const turn = lean - away * 0.22;
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const [ox, oy] = [at[0] + away * (d.small ? 9 : 13), at[1] + away * 2.6];
-  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => [ox + i * half[0] * c - j * half[1] * s, oy + i * half[0] * s + j * half[1] * c]);
-}
 
 /** 她的格子。線數有上限，箭頭拉得很短的時候才不會畫成一片紅 */
 function drawLattice(p: Plot, b: Basis, corners: readonly Pt[], shift: Pt): void {
@@ -127,7 +121,7 @@ function drawSheet(p: Plot, d: Board): void {
   sheen.addColorStop(1, 'rgba(222, 229, 238, 0.34)');
   g.fillStyle = sheen;
   g.fillRect(0, 0, p.w, p.h);
-  const home = d.small ? SHEET_SMALL.at : SHEET.at;
+  const home = sheetHome(d.small);
   const now: Pt = [(corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2];
   drawLattice(p, d.basis, corners, [now[0] - home[0], now[1] - home[1]]);
   g.restore();
@@ -169,8 +163,6 @@ function drawSheet(p: Plot, d: Board): void {
 }
 
 /* ------------------------------------------------ 洞和糖 */
-
-const holeSize = (p: Plot) => Math.min(Math.max(p.ux * 0.25, 15), 24);
 
 function drawHole(p: Plot, { at, open, seed }: Hole): void {
   if (open <= 0) return;
@@ -342,10 +334,7 @@ function drawFinger(g: CanvasRenderingContext2D, x: number, y: number, k: number
 function drawSlip(p: Plot, d: Board): number {
   if (!d.slip) return d.small ? 16 : 22;
   const { g } = p;
-  // 紙小（平板直拿、視窗矮）的時候紙條也小一點，才不會蓋到糖
-  const k = d.small ? 1 : Math.min(Math.max(p.ux / 88, 0.66), 1);
-  const [w, h] = d.small ? [168, 72] : [296, 118];
-  const [x, y] = d.small ? [d.left, 12] : [d.left, 26];
+  const { x, y, w, h, k } = slipShape(p, d);
   g.save();
   g.translate(x + (w * k) / 2, y);
   g.scale(k, k);
@@ -389,26 +378,16 @@ function drawSlip(p: Plot, d: Board): number {
 
 /* ------------------------------------------------ 整張 */
 
-export const pair = ([x, y]: Pt, digits = 1) => `(${num(x, digits)}, ${num(y, digits)})`;
-
 function drawName(p: Plot, i: 1 | 2, tip: Pt, small: boolean, alpha: number): void {
-  const [x, y] = p.px(tip);
-  const [ox, oy] = p.px([0, 0]);
-  const r = Math.hypot(x - ox, y - oy) || 1;
-  const size = small ? 20 : 26;
-  const [tx, ty] = [x + ((x - ox) / r) * size, y + ((y - oy) / r) * size * 0.95];
+  const { at: [tx, ty], size } = nameAt(p, tip, small);
   write(p.g, 'b', tx - 4, ty, { pen: 'red', size, align: 'center', alpha });
   write(p.g, String(i), tx + size * 0.3, ty + size * 0.3, { pen: 'red', size: size * 0.62, align: 'center', alpha });
 }
 
 /** 她怎麼走到那裡：先沿 b1，再沿 b2。steps 是走到第幾步，走不滿一步也畫 */
 function drawWalk(p: Plot, b: Basis, says: Pt, steps: number, small: boolean, count: boolean): void {
-  const legs = [
-    { n: says[0], step: b.b1, from: [0, 0] as Pt, part: 'x' },
-    { n: says[1], step: b.b2, from: toMine(b, [says[0], 0]), part: 'y' },
-  ];
   let left = steps;
-  legs.forEach(({ n, step, from, part }, leg) => {
+  legs(b, says).forEach(({ n, step, from, part }, leg) => {
     const go = Math.min(Math.abs(n), Math.max(left, 0));
     left -= Math.abs(n);
     if (go <= 0.001) return;
@@ -419,9 +398,8 @@ function drawWalk(p: Plot, b: Basis, says: Pt, steps: number, small: boolean, co
       p.dot(at(k), { pen: 'red', r: small ? 4.5 : 6, seed: 85 + leg * 10 + k });
       if (!count) continue;
       // 數到幾，寫在前進方向的左手邊
-      const r = Math.hypot(...step) || 1;
-      const side = small ? 13 : 18;
-      p.text(num(k * s), at(k - 0.5), { pen: 'red', size: small ? 19 : 26, align: 'center', dx: (-step[1] * s * side) / r, dy: (-step[0] * s * side) / r });
+      const [dx, dy] = countAt(step, s, small);
+      p.text(num(k * s), at(k - 0.5), { pen: 'red', size: small ? 19 : 26, align: 'center', dx, dy });
     }
   });
 }
@@ -479,6 +457,10 @@ export function drawBoard(p: Plot, d: Board): void {
 
   if (d.ring && d.ring.k > 0) p.circle(d.ring.at, (holeSize(p) * 1.45) / p.ux, { pen: 'red', width: 3, to: -1.9 + 6.6 * d.ring.k, seed: 66 });
   for (const h of d.holes) drawHole(p, h);
+  const under = drawSlip(p, d);
+  // 老師先開口，糖旁邊的字再讓開它
+  const type = small ? 20 : 27;
+  const said = d.say ? saySpot(p, d, type, d.sayAt ?? under) : null;
 
   if (d.row) {
     for (const v of d.row) {
@@ -494,11 +476,13 @@ export function drawBoard(p: Plot, d: Board): void {
   if (d.candy) {
     const { at, rise } = d.candy;
     const [x, y] = p.px(at);
-    const r = holeSize(p) * 1.22;
+    const r = candySize(p);
     if (p.lit === 'v') p.dot(at, { r: r * 0.8, part: 'v' });
     if (rise > 0) drawCandy(g, x, y - Math.max(rise - 1, 0) * r * 2.4, r * Math.min(rise, 1.15), { squash: 1 + (rise - 1) * 0.35 });
-    if (d.tags > 0.02) drawTags(p, d, at, hers);
+    if (d.tags > 0.02) drawTags(p, d, hers, said?.box);
   }
+
+  if (said) write(g, d.say, said.x, said.y, { pen: 'red', size: type, align: said.align });
 
   if (d.finger && d.finger.alpha > 0) {
     const [x, y] = p.px(d.finger.at);
@@ -507,40 +491,12 @@ export function drawBoard(p: Plot, d: Board): void {
     drawFinger(g, x, y, small ? 0.72 : 0.95, d.finger.press);
     g.restore();
   }
-
-  const under = drawSlip(p, d);
-  if (!d.say) return;
-  const type = small ? 20 : 27;
-  if (!d.sayBy) return p.text(d.say, p.inv([d.left + 4, (d.sayAt ?? under) + (small ? 16 : 24)]), { pen: 'red', size: type });
-  // 寫在講的那個地方旁邊：右邊放得下就右邊，再來左邊，都不行就置中寫在下面
-  const [x, y] = p.px(d.sayBy);
-  const long = width(d.say, type);
-  const gap = holeSize(p) * 2.5;
-  const right = p.w - p.covered - 10;
-  // 她從右邊走過來，右邊就讓給她的腳步
-  const busy = !!d.walk && basis.b2[0] * Math.sign(d.walk.says[1]) < 0 && x - gap - long > 10;
-  if (!busy && x + gap + long < right) write(g, d.say, x + gap, y, { pen: 'red', size: type });
-  else if (x - gap - long > 10) write(g, d.say, x - gap, y, { pen: 'red', size: type, align: 'right' });
-  else write(g, d.say, Math.min(Math.max(x - long / 2, 10), right - long), y + gap, { pen: 'red', size: type });
 }
 
-/** 一行字大約多寬 */
-const width = (text: string, size: number) => [...text].reduce((sum, c) => sum + (c > '\u2e80' ? 1 : 0.54), 0) * size;
-
 /** 糖旁邊的兩句話：你說、她說 */
-function drawTags(p: Plot, d: Board, at: Pt, hers: Pt | null): void {
-  const { small } = d;
-  const size = small ? 21 : 30;
-  const [x, y] = p.px(at);
-  const [mine, theirs] = [`你說 ${pair(at)}`, hers ? `她說 ${pair(hers)}` : '她說不出來'];
-  const wide = Math.max(width(mine, size), width(theirs, size));
-  const room = [x - wide - 60 > 0, x + wide + 60 < p.w - p.covered];
-  // 她從右邊走過來，字就寫在左邊
-  const from = hers && !d.hush ? d.basis.b2[0] * Math.sign(hers[1]) : 0;
-  const right = from < -0.05 && room[0] ? false : room[1];
-  const [dx, align] = right ? [small ? 40 : 54, 'left' as const] : [small ? -40 : -54, 'right' as const];
-  const top = Math.min(Math.max(y, size * 1.6), p.h - size * 1.6);
-  const spot = p.inv([x + dx, top]);
-  p.text(mine, spot, { size, align, dy: size * (d.hush ? 0.7 : -0.62), alpha: d.tags });
-  if (!d.hush) p.text(theirs, spot, { pen: 'red', size, align, dy: size * 0.62, alpha: d.tags });
+function drawTags(p: Plot, d: Board, hers: Pt | null, said?: Box): void {
+  const lines = [`你說 ${pair(d.candy!.at)}`, ...(d.hush ? [] : [hers ? `她說 ${pair(hers)}` : '她說不出來'])];
+  const { x, y, align, size, pick } = tagSpot(p, d, hers, said, d.keep.tag);
+  d.keep.tag = pick;
+  lines.forEach((t, i) => write(p.g, t, x, y + size * 1.24 * (i - (lines.length - 1) / 2), { pen: i ? 'red' : 'ink', size, align, alpha: d.tags }));
 }

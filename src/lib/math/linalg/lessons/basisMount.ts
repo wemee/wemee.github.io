@@ -1,9 +1,10 @@
 /** 換基底的接線：戳洞、蓋描圖紙、拉她的箭頭，還有三題 */
 import { clamp, createParticles, createSpring, damp, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, quiz, reveal, sfx } from '../../paper';
+import { createPaper, pin, quiz, reveal, sfx } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { ASK, comb, isFlat, isSquare, lined, MINE, ROW, sameSpot, settle, SLIPS, snap, START, TELL, toHers, toMine, type Basis, type Slip } from './basis';
-import { drawBoard, pair, type Hole } from './basisDraw';
+import { drawBoard, type Hole } from './basisDraw';
+import { pair, type Box } from './basisLabels';
 
 type Phase =
   /** 看著紙條戳第一次 */
@@ -21,6 +22,9 @@ type Phase =
 
 const WIDE = { x: [-4.4, 5.2], y: [-1.5, 5.2] } as const;
 const SLIM = { x: [-2.8, 4.4], y: [-1.3, 5.6] } as const;
+
+/** 手指沒事的時候待在哪 */
+const PARK: Pt = [3.2, 0.4];
 
 /* ---------------------------------------------- 聲音 */
 
@@ -62,12 +66,24 @@ export function mountBasis(stage: HTMLElement) {
   let ring: { at: Pt; k: number } | null = null;
   let words = '';
   let about: Pt | null = null;
-  let hand = { at: [3.2, 0.4] as Pt, to: [3.2, 0.4] as Pt, press: 0, alpha: 1 };
+  let rest: Pt | null = null;
+  let hand = { at: PARK, to: PARK, press: 0, alpha: 1 };
   let row = false;
   let clock = 0;
   let sway = 1;
   const says: [number, number] = [0, 0];
   const crumbs = createParticles(60);
+  const keep = { tag: -1 };
+  /** 疊在紙上的按鈕現在佔掉哪裡 */
+  const mute = stage.querySelector<HTMLElement>('[data-mute]');
+  const buttons = (): Box[] => {
+    const s = stage.getBoundingClientRect();
+    return [another, writer, mute].flatMap((el) => {
+      if (!el || el.hidden) return [];
+      const r = el.getBoundingClientRect();
+      return [[r.left - s.left - 6, r.top - s.top - 6, r.right - s.left + 6, r.bottom - s.top + 6] as const];
+    });
+  };
 
   const paper = createPaper(stage, {
     view: ({ w }) => (w < 600 ? SLIM : WIDE),
@@ -85,6 +101,9 @@ export function mountBasis(stage: HTMLElement) {
         slip: showSlip ? { from: '隔壁傳來的：', text: `糖在 ${pair(slip.says)}`, sway: Math.sin(clock * 5) * sway } : null,
         say: words,
         sayBy: about,
+        sayHand: rest,
+        taken: buttons(),
+        keep,
         sayAt: !writer.hidden ? writer.offsetTop + writer.offsetHeight + 4 : undefined,
         row: row ? ROW : null,
         grabs: [one, two, sugar].filter((g) => !g.el.hidden).map((g) => ({ at: g.at, r: 'held' in g.el.dataset ? 21 : 15 })),
@@ -172,6 +191,7 @@ export function mountBasis(stage: HTMLElement) {
   const say = (text: string, by: Pt | null = null) => {
     words = text;
     about = by;
+    rest = poking() ? hand.to : null;
   };
   const poking = () => phase === 'guess' || phase === 'again' || phase === 'ask';
 
@@ -256,6 +276,8 @@ export function mountBasis(stage: HTMLElement) {
     if (candy) return void later(0.5, free);
     ring = { at: target, k: 0 };
     phase = 'again';
+    // 手指從旁邊進來，不要站在剛剛戳的洞上，擋住她數的步數
+    hand.at = hand.to = PARK;
     say(`她的 ${pair(slip.says)}`, target);
     if (!demo) finger.put(target);
     finger.show(true);
@@ -286,6 +308,7 @@ export function mountBasis(stage: HTMLElement) {
     Object.assign(rise, { value: 0, velocity: 0, target: 0 });
     candy = walk = ring = null;
     holes = [];
+    keep.tag = -1;
     misses = 0;
     row = false;
     sway = 1;
@@ -301,7 +324,7 @@ export function mountBasis(stage: HTMLElement) {
     showSlip = true;
     phase = 'guess';
     say('');
-    hand.to = [3.2, 0.4];
+    hand.to = PARK;
     finger.put([3, 0]);
     finger.show(true);
     sfx.flip();
@@ -354,7 +377,10 @@ export function mountBasis(stage: HTMLElement) {
   paper.canvas.addEventListener('click', (e) => {
     if (performance.now() - pokedAt < 400) return;
     paper.touch();
-    if (poking()) poke(spot(e));
+    if (!poking()) return;
+    // 點在她走的路上，骨架會順手把那條路釘亮；這一下是要戳洞，不是要看路
+    pin(null);
+    poke(spot(e));
   });
 
   function pulled(): void {

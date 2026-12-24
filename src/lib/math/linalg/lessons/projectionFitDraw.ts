@@ -1,6 +1,6 @@
 /** 投影第二幕的畫面：一枝拴滿橡皮筋的長鉛筆；右邊那張在空中的平面。純畫圖 */
 import { lerp } from '@/lib/kit';
-import { PENS, type Pt } from '../../paper/pen';
+import { PENS, YELLOW, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
 import { drawBand, drawPin } from './projectionDraw';
 import { best, heightAt, LIFT, onPlane, see, TILT, UP, type Camera, type Rod, type Vec3 } from './projectionFit';
@@ -27,11 +27,18 @@ export interface Fit {
   /** 0～1：三條橡皮筋飛過去接成一條 */
   flight: number;
   cam: Camera;
+  /** 影子底下的黃色圓底多大（px），0 是現在不能抓。平面會蓋掉骨架墊在底下的那個，所以在平面上再畫一次 */
+  grab: number;
+  /** 轉平面的把手：0 沒有，1 在，2 手在上面 */
+  handle: 0 | 1 | 2;
 }
 
 const INK = PENS.ink.color;
 /** 平面畫出來的範圍：中間高度、斜率。真的平面沒有邊 */
 export const [M0, M1, K1] = [0.5, 5.5, 2];
+/** 右前角離中心多遠、在哪個方向（沿著平面量） */
+export const REACH = Math.hypot((M1 - 3) * Math.sqrt(3), K1 * Math.SQRT2);
+export const LEAN = Math.atan2(-K1 * Math.SQRT2, (M1 - 3) * Math.sqrt(3));
 
 /** 一枝六角鉛筆，從 a 躺到 b；筆芯剛好在 a、b 連成的線上 */
 function drawPencil(p: Plot, a: Pt, b: Pt): void {
@@ -157,6 +164,24 @@ export function legs(dots: readonly Pt[], r: Rod): Vec3[] {
   return out;
 }
 
+/** 右前角外面的弧形雙箭頭：抓這裡是轉平面，不是搬點。黃色只留給可以搬的點 */
+function drawHandle(p: Plot, f: Fit): void {
+  if (!f.handle) return;
+  const on = f.handle === 2;
+  const r = REACH * 1.1;
+  const arc = Array.from({ length: 13 }, (_, i) => {
+    const t = LEAN + (i / 6 - 1) * 0.24;
+    return p.px(see(f.cam, onPlane(3 + (r * Math.cos(t)) / Math.sqrt(3), (r * Math.sin(t)) / Math.SQRT2)));
+  });
+  const o = { pen: 'ink', width: on ? 4 : 2.8 } as const;
+  p.ink(arc, { ...o, seed: 741, taper: 0 });
+  const wing = p.w < 600 ? 9 : 12;
+  for (const [tip, from, seed] of [[arc[0], arc[3], 742], [arc[12], arc[9], 744]] as const) {
+    const t = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+    for (const side of [2.5, -2.5]) p.ink([[tip[0] + Math.cos(t + side) * wing, tip[1] + Math.sin(t + side) * wing], tip], { ...o, seed: seed + (side > 0 ? 0 : 1), taper: 0.1 });
+  }
+}
+
 function drawSpace(p: Plot, f: Fit): void {
   const { g } = p;
   const { cam } = f;
@@ -182,6 +207,7 @@ function drawSpace(p: Plot, f: Fit): void {
   for (let k = 1 - K1; k < K1; k++) p.line(on(M0, k), on(M1, k), { pen: 'print', width: 1, seed: 720 + k });
   p.poly(([[M0, -K1], [M1, -K1], [M1, K1], [M0, K1]] as const).map(([m, k]) => on(m, k)), { width: 2, seed: 730 });
 
+  drawHandle(p, f);
   if (f.dots.length !== 3) return g.restore();
   const path = legs(f.dots, f.rod);
   const foot = path[0];
@@ -196,6 +222,14 @@ function drawSpace(p: Plot, f: Fit): void {
   g.ellipse(sx, sy, 13, Math.max(13 * cam.tip, 3), 0, 0, 7);
   g.fill();
   g.restore();
+
+  if (f.grab) {
+    const [x, y] = p.px(see(cam, foot));
+    g.fillStyle = YELLOW;
+    g.beginPath();
+    g.arc(x, y, p.lit === 'q' ? Math.max(f.grab, 19) : f.grab, 0, 7);
+    g.fill();
+  }
 
   // 三條橡皮筋從左邊飛過來，頭尾相接
   const k = f.flight;
@@ -232,11 +266,12 @@ function drawSpace(p: Plot, f: Fit): void {
     g.restore();
   }
   const size = small ? 16 : 21;
-  p.dot(see(cam, foot), { r: small ? 6 : 7.5, part: 'q' });
+  // 黃底已經在了，再疊一層螢光筆會變成橘色
+  p.dot(see(cam, foot), { r: small ? 6 : 7.5, part: f.grab ? undefined : 'q', seed: 751 });
   drawPin(p, see(cam, y), { r: small ? 8 : 10 });
   const list = (q: Vec3) => `(${q.map((v) => num(v, 1)).join(', ')})`;
   p.text(list(y), see(cam, y), { size, align: 'center', dy: -(small ? 21 : 27), part: 'y' });
-  p.text(list(foot), see(cam, foot), { size, align: 'center', dy: small ? 20 : 25, part: 'q' });
+  p.text(list(foot), see(cam, foot), { size, align: 'center', dy: small ? 26 : 32, part: 'q' });
   g.restore();
 }
 

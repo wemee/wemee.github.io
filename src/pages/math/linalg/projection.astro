@@ -37,7 +37,7 @@ import Tex from '@/components/math/Tex.astro';
   <Sheet slot="more" id="act2" margin="right" title="十三個點，想用一枝鉛筆穿過去">
     <div slot="stage" class="stage-tools"><button class="math-btn" data-do="rub">擦到剩三個點</button></div>
     <Note>穿不過去，只好每個點拴一條橡皮筋，只准直直地拉。扳歪鉛筆的一頭，放手。</Note>
-    <Note id="fit" hint="扳歪鉛筆，放手">十三條橡皮筋吵完架，停在總共最省力的地方。拉長兩倍，要花四倍的力氣，所以<b data-part="r">總帳</b>是每一條的長度先平方再加起來。讓它最小的那條線，叫最小平方線，試算表裡的「趨勢線」就是它。</Note>
+    <Note id="fit" hint="扳歪鉛筆，放手">十三條橡皮筋吵完架，停在總能量最少的地方。拉長兩倍，存的能量變四倍，所以<b data-part="r">總帳</b>是每一條的長度先平方再加起來。讓它最小的那條線，叫最小平方線，試算表裡的「趨勢線」就是它。</Note>
     <Note id="odd" hint="抓住那個黃色的點，往下拖到底">一個點鬧起來，整枝鉛筆都被拖過去。長度要平方，所以離得最遠的人講話最大聲。</Note>
     <Note id="three" hint="按「擦到剩三個點」">三個點的高度，可以看成空間裡<b data-part="y">一個點</b>的三個座標。左邊三條橡皮筋搬到右邊，頭尾接起來，兩端剛好就是<b data-part="r">那一條</b>。</Note>
     <Note id="plane" hint="拖平面上的黃點，放手">鉛筆不管怎麼擺，都只能在<b data-part="A">這張平面</b>上走。最好的那枝鉛筆，就是懸空那個點的<b data-part="q">影子</b>。又是橡皮筋，又是<b data-part="90">直角</b>，跟第一張紙是同一件事。</Note>
@@ -71,6 +71,12 @@ import Tex from '@/components/math/Tex.astro';
 <style is:global>
   .quiz .start { margin: 10px 0 4px; }
   .stage-tools .math-btn[hidden] { display: none; }
+  /* KaTeX 的分數、直式是一層層疊起來的，空的那層會攔走滑鼠和手指。只讓有黃底線的項目接，上下疊的時候點的範圍縮小一點，不要搶到隔壁 */
+  .formula .katex { pointer-events: none; }
+  .formula .enclosing[data-part] { pointer-events: auto; }
+  .formula :is(.mfrac, .mtable) .enclosing[data-part]::after { inset: -4px -3px; }
+  /* 平面的右前角是把手，畫成弧形雙箭頭，不要黃底 */
+  .paper-grip.turner + .paper-blob { display: none; }
   /* 左下角是座標軸，按鈕放到紙邊旁邊 */
   #act2 .stage-tools { left: auto; right: calc(var(--margin-w) + 18px); }
   @media (max-width: 860px) {
