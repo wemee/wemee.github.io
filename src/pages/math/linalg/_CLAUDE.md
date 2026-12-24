@@ -18,8 +18,8 @@ has interactive 3D visualization (Three.js) + KaTeX-typeset teaching copy.
 |-------------------|---------|--------|-------------------|
 | `transform`       | 1       | ✅     | `MatrixScene3D`   |
 | `composition`     | 1       | ✅     | `MatrixScene3D`   |
-| `projection`      | 2       | ✅     | `ProjectionScene` |
-| `change-of-basis` | 2       | ✅     | `BasisScene`      |
+| `projection`      | 2       | ✅     | 新版，見「投影、換基底」 |
+| `change-of-basis` | 2       | ✅     | 新版，見「投影、換基底」 |
 | `eigen`           | 3       | ✅     | `EigenScene`      |
 | `svd`             | 3       | ✅     | `SVDScene`        |
 
@@ -42,12 +42,9 @@ src/
 │   ├── MatrixMath.ts             # Pure math: 4×4 ops, det, inverse3, Jacobi eigen
 │   ├── ThreeSceneBase.ts         # Shared Three.js scaffolding — every 3D scene below extends this
 │   ├── MatrixScene3D.ts          # Deformable cube + arrows (transform, composition)
-│   ├── ProjectionScene.ts        # Plane/line + projection + residual
-│   ├── BasisScene.ts             # Parallelepiped + three basis arrows
 │   ├── EigenScene.ts             # Sphere→ellipsoid + eigenvector arrows
 │   ├── SVDScene.ts               # 4-phase sphere walkthrough + rank truncation
 │   ├── presets.ts                # PRESETS — for transform/composition (4×4)
-│   ├── basisPresets.ts           # BASIS_PRESETS — for change-of-basis (3×3)
 │   ├── eigenPresets.ts           # EIGEN_PRESETS — symmetric 3×3
 │   └── svdPresets.ts             # SVD_PRESETS — arbitrary 3×3
 └── pages/math/linalg/
@@ -59,6 +56,17 @@ src/
     ├── eigen.astro
     └── svd.astro
 ```
+
+## 投影、換基底（2026-12 新版）
+
+程式在 `src/lib/math/linalg/lessons/`，都是 `規則.ts`（純函式）＋ `…Draw.ts`（只畫，不碰 DOM）＋ `…Mount.ts`（接線）三件一組。
+
+- **投影第一幕**（尺、圖釘、橡皮筋）：`projection*.ts`。橡皮筋是自然長度 0 的彈簧，`slide()` 真的在算，停下來的地方就是投影，沒有另外把答案擺上去。三角板停穩了才滑過來。
+- **投影第二幕**（十三個點和一枝鉛筆）：`projectionFit*.ts`。`swing()` 是十三條只能直直拉的橡皮筋；封閉解 `best()` 只用來判斷停了沒、畫刻度。擦到剩三個點之後，三個高度 (1, 5, 3) 變成空間裡的一個點，影子是 (2, 3, 4)，總帳剛好 6。換 `THREE` 的數字，旁邊的筆記不用改，但最好還是整數。
+- **換基底**（紙條上的糖）：`basis*.ts`。`Basis` 的 b1、b2 都用**你的格子**寫；`toMine` 是 B，`toHers` 是 B⁻¹，箭頭快要平行時回 `null`（她說不出來）。示範和真的玩走同一套 `phase`，示範只是自己呼叫 `poke()`。題目在 `SLIPS`、`ASK`、`TELL`、`ROW`，改了要跑 `basis.test.ts`：它會檢查糖、轉彎的地方、撲空的地方在手機上都還在紙內。
+- `basisMount.test.ts` 在 jsdom 裡只用鍵盤把整課玩完。
+
+會踩到的地方：描圖紙不透明，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以 `drawBoard` 用 `grabs` 自己再畫一次；鍵盤移動抓點沒有「放手」這件事，投影那兩幕停 0.7 秒就當作放手；`grip` 的 `lock` 建立當下就會叫一次，不能用到後面才宣告的東西。
 
 ## How to extend
 
@@ -84,8 +92,6 @@ below the main interactive grid. Math notation uses the `tex()` helper:
 ### Edit a preset
 Each scene has its own preset file. Find by scene type:
 - transform / composition: `presets.ts`
-- projection: planes inline in `projection.astro` (`PLANE_PRESETS`)
-- change-of-basis: `basisPresets.ts`
 - eigen: `eigenPresets.ts`
 - svd: `svdPresets.ts`
 
@@ -125,8 +131,7 @@ the Three.js boot — that's the whole point of the base.
   lives in `M[*][3]`.
 - 4×4 for transform/composition (homogeneous coordinates, last row
   locked to `[0, 0, 0, 1]`).
-- 3×3 for projection (acts on 3-vectors directly), change-of-basis,
-  eigen, SVD.
+- 3×3 for eigen, SVD.
 - `eigen` constrains input to symmetric matrices: cells auto-mirror on
   edit (`A[i][j] = A[j][i]`). Avoids complex eigenvalues; the symmetric
   case is also the most useful (covariance, Hessians, Laplacians).

@@ -37,7 +37,7 @@ export function mountFit(stage: HTMLElement) {
   const paper: Paper = createPaper(stage, {
     grid: 'square',
     view: ({ w, h }) => view(w, h),
-    pad: small() ? { top: 62, right: 14, bottom: 14, left: 14 } : { top: 86, right: 26, bottom: 30, left: 30 },
+    pad: small() ? { top: 78, right: 14, bottom: 14, left: 14 } : { top: 86, right: 26, bottom: 30, left: 30 },
     label: '十三個點，每個點都用一條直直的橡皮筋拴在同一枝長鉛筆上。鉛筆停在讓誤差平方和最小的位置',
     draw(p) {
       drawFit(p, {
@@ -59,7 +59,7 @@ export function mountFit(stage: HTMLElement) {
     let b: View = { x: [-0.4, 10.4], y: [-0.4, 6.1] };
     if (w < 600) {
       const tall = 11.3;
-      const wide = (tall * (w - 28)) / (h - 76);
+      const wide = (tall * (w - 28)) / (h - 92);
       b = { x: [2.1 - wide / 2, 2.1 + wide / 2], y: [-5.6, 5.7], free: true };
       Object.assign(cam, { at: [2.1, -3.95], scale: Math.min((wide * 0.94) / 9.6, 0.98) });
     } else Object.assign(cam, { at: [7.25, 2.2], scale: 0.66 });

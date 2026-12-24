@@ -273,7 +273,7 @@ export function mountProjection(stage: HTMLElement) {
     await paper.tween(700, (k) => {
       turn = lerp(t0, toTurn, k);
       pinAt = [lerp(p0[0], toPin[0], k), lerp(p0[1], toPin[1], k)];
-      if (mode === 'square') squareAt = lerp(s0, look.reach - 1.9, k);
+      if (mode === 'square') squareAt = lerp(s0, look.reach - (look === SLIM ? 0.8 : 1.9), k);
     });
     pin.put(pinAt);
     clip.put(onRuler(turn, bead.at));
@@ -327,7 +327,8 @@ export function mountProjection(stage: HTMLElement) {
 
   async function askZero(): Promise<void> {
     say('讓影子變成 0');
-    await scene(0.3, look === SLIM ? [3.2, 3.6] : [4.4, 3.4]);
+    // 手機的左邊窄，尺躺平一點，站直的箭頭才不會跑到紙外
+    await scene(look === SLIM ? 0.12 : 0.3, look === SLIM ? [3.2, 3.6] : [4.4, 3.4]);
     pin.show(true);
   }
 

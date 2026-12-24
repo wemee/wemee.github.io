@@ -75,6 +75,8 @@ import Tex from '@/components/math/Tex.astro';
   #act2 .stage-tools { left: auto; right: calc(var(--margin-w) + 18px); }
   @media (max-width: 860px) {
     #act2 .stage-tools { right: 10px; top: 10px; bottom: auto; }
+    #stage .stage-stamp { bottom: 1%; }
+    .sheet .score canvas { margin: -13px; } /* 骨架的小章在手機會把整頁撐寬 5px */
   }
 </style>
 
