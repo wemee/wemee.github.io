@@ -19,6 +19,10 @@ interface Tape {
 const { history: TALK, asks: ASKS, summary: SUMMARY, runs: RUNS } = TAPE as unknown as Tape;
 const KEEPS = Object.keys(SUMMARY).map(Number).sort((a, b) => a - b);
 const ALL = TALK.length;
+const CHARS = TALK.map((m) => [...m.content].length);
+export const TOTAL = CHARS.reduce((a, b) => a + b);
+/** 線停在第幾則上面，下面那幾則一共幾個字。線在動的時候，切到的那一則按比例算 */
+export const sentChars = (line: number) => Math.round(CHARS.reduce((sum, c, i) => sum + c * clamp(i + 1 - line, 0, 1), 0));
 
 export interface View {
   keep: number;
@@ -96,7 +100,9 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   if (v.summary) {
     const s = narrow ? 12 : 15;
     ctx.font = `${s}px ${SANS}`;
-    const lines = wrap(ctx, `先前對話摘要：${v.summary}`, right - (narrow ? 12 : 24)).slice(0, narrow ? 3 : 7);
+    const whole = wrap(ctx, `先前對話摘要：${v.summary}`, right - (narrow ? 12 : 24));
+    const lines = whole.slice(0, narrow ? 3 : 7);
+    if (lines.length < whole.length) lines.push(`${lines.pop()!.slice(0, -1)}…`);
     const tall = lines.length * s * 1.4 + (narrow ? 8 : 18);
     ctx.fillStyle = INK.raise;
     ctx.fillRect(x, y, right, tall);
@@ -104,13 +110,46 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     lines.forEach((l, i) => ctx.fillText(l, x + (narrow ? 6 : 12), y + (narrow ? 4 : 9) + (i + 0.5) * s * 1.4));
     y += tall + (narrow ? 6 : 16);
   }
+  // 記得越多，每問一次就要寄越多字
+  const raw = sentChars(v.line);
+  const extra = v.summary ? [...v.summary].length : 0;
+  const sent = `寄出 ${raw}${extra ? '' : ' 字'}`;
+  const plus = extra ? `＋摘要 ${extra} 字` : '';
+  const bar = narrow ? 0 : 10;
+  if (narrow) {
+    ctx.font = `12px ${SANS}`;
+    const wide = ctx.measureText(plus).width;
+    ctx.fillStyle = INK.dim;
+    ctx.fillText(sent, w - wide - ctx.measureText(sent).width, y + 9);
+    ctx.fillStyle = WHO.model;
+    ctx.fillText(plus, w - wide, y + 9);
+  } else {
+    const by = end - bar;
+    ctx.fillStyle = INK.raise;
+    ctx.fillRect(x, by, right, bar);
+    const px = right / TOTAL;
+    ctx.fillStyle = mix(WHO.you, INK.bg, 0.3);
+    ctx.fillRect(x, by, raw * px, bar);
+    ctx.fillStyle = WHO.model;
+    ctx.fillRect(x + raw * px + 2, by, Math.max(0, extra * px - 2), bar);
+    ctx.font = `15px ${SANS}`;
+    ctx.fillStyle = WHO.you;
+    ctx.fillText(sent, x, by - 15);
+    const after = x + ctx.measureText(sent).width;
+    ctx.fillStyle = WHO.model;
+    ctx.fillText(plus, after, by - 15);
+    ctx.fillStyle = INK.dim;
+    ctx.textAlign = 'right';
+    ctx.fillText(`全部 ${TOTAL} 字`, x + right, by - 15);
+    ctx.textAlign = 'left';
+  }
   const s = narrow ? 13 : 18;
   ctx.font = `700 ${s}px ${SANS}`;
   ctx.fillStyle = WHO.you;
   ctx.fillText(v.ask, x, y + s * 0.7);
   y += s * 1.7;
   ctx.globalAlpha = v.said;
-  const left = Math.max(30, h - y - 4);
+  const left = Math.max(30, (narrow ? h : end - 40) - y - 4);
   const f = fit(ctx, v.answer, right, { size: narrow ? 24 : 42, min: narrow ? 13 : 15, height: left, font: (px) => `900 ${px}px ${SANS}` });
   ctx.fillStyle = v.knows ? WHO.model : WHO.wrong;
   f.lines.forEach((l, i) => ctx.fillText(l, x, y + (i + 0.5) * f.size * 1.3));
@@ -143,7 +182,7 @@ export default defineCell({
   run(out) {
     let view = remember(out.values.ask, out.values.keep, out.values.sum);
     let goal = ALL - out.values.keep;
-    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 330] : [290, 340]), label: '寄給模型的對話' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 330] : [280, 340]), label: '寄給模型的對話' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       const d = out.reduced ? 1 : 1 - Math.exp(-dt * 16);
       view.line += (goal - view.line) * d;

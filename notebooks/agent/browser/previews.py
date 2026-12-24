@@ -29,8 +29,8 @@ def line(ax, points, color, lw=3.5, **more):
 
 
 def read_time(said):
-    """和 01 那格的 readTime 同一套讀法。"""
-    t = re.sub(r"(\d)\s*(?:時|點|點鐘)\s*(\d{1,2})\s*分?", r"\1:\2", said)
+    """和 src/lib/lab/agent/tools.ts 的 readTime 同一套讀法。"""
+    t = re.sub(r"(\d)\s*(?:時|點|點鐘)\s*(\d{1,2})\s*分?", r"\1:\2 ", said)
     t = re.sub(r"(\d{1,2})\s*[點時]", r"\1:00", t)
     hit = re.search(r"(上午|早上|凌晨|下午|晚上|傍晚|中午)?\s*(\d{1,2})\s*[:：]\s*(\d{1,2})", t)
     if not hit:
@@ -38,6 +38,8 @@ def read_time(said):
     h, m = int(hit[2]), int(hit[3])
     if (hit[1] in ("下午", "晚上", "傍晚") or re.search("PM", said, re.I)) and h < 12:
         h += 12
+    if hit[1] in ("晚上", "凌晨") and h == 12:
+        h = 0
     return h + m / 60 if h < 24 and m < 60 else None
 
 

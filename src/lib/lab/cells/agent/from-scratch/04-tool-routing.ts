@@ -51,8 +51,8 @@ export interface View {
 
 export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: View) {
   const narrow = w < 600;
-  const jack = Math.round(w * (narrow ? 0.49 : 0.45));
-  const tx = Math.round(w * (narrow ? 0.645 : 0.665));
+  const jack = Math.round(w * (narrow ? 0.495 : 0.45));
+  const tx = Math.round(w * (narrow ? 0.63 : 0.665));
   const rowH = h / lines.length;
   const boxGap = narrow ? 8 : 12;
   const boxH = (h - boxGap * 2) / 3;
@@ -68,8 +68,8 @@ export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: V
     ctx.fillRect(tx, y, w - tx, boxH);
     ctx.fillStyle = live ? WHO.code : INK.faint;
     ctx.fillRect(tx, y, narrow ? 3 : 5, boxH);
-    const px = tx + (narrow ? 11 : 26);
-    const room = w - px - (narrow ? 2 : 10);
+    const px = tx + (narrow ? 10 : 26);
+    const room = w - px - (narrow ? 5 : 10);
     const f = fit(ctx, name, room, { size: narrow ? 14 : 22, min: 12, lines: 1, font: (s) => `800 ${s}px ${MONO}` });
     const ds = narrow ? 12 : 15;
     ctx.font = `${ds}px ${SANS}`;
@@ -87,7 +87,7 @@ export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: V
     const y = i * rowH;
     const t = clamp(plugged - i, 0, 1);
     const size = narrow ? 12 : 14.5;
-    const room = jack - (narrow ? 12 : 26);
+    const room = jack - (narrow ? 14 : 26);
     ctx.font = `${size}px ${SANS}`;
     ctx.fillStyle = WHO.you;
     const all = wrap(ctx, l.ask, room);

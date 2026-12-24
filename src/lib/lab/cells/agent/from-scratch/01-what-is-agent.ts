@@ -1,7 +1,7 @@
 import { sound } from '@/lib/kit';
 import { INK, mix } from '@/lib/lab/colors';
 import { WHO } from '@/lib/lab/agent/ink';
-import { taipeiTime } from '@/lib/lab/agent/tools';
+import { readTime, taipeiTime } from '@/lib/lab/agent/tools';
 import CLOCK from '@/lib/lab/agent/clock.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
@@ -10,18 +10,6 @@ import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 /** [溫度, 錄到的回答]。溫度 0 每次都一樣，只存一句 */
 const TAPES = CLOCK as [number, string[]][];
 const TEMPS = TAPES.map(([t]) => t);
-
-/** 一句話裡講的是幾點。講不出來回傳 null；沒說上午下午的「10點」就當它說 24 小時制 */
-export function readTime(said: string): { h: number; m: number } | null {
-  const t = said.replace(/(\d)\s*(?:時|點|點鐘)\s*(\d{1,2})\s*分?/g, '$1:$2').replace(/(\d{1,2})\s*[點時]/g, '$1:00');
-  const hit = /(上午|早上|凌晨|下午|晚上|傍晚|中午)?\s*(\d{1,2})\s*[:：]\s*(\d{1,2})/.exec(t);
-  if (!hit) return null;
-  let h = Number(hit[2]);
-  const m = Number(hit[3]);
-  if (/下午|晚上|傍晚/.test(hit[1] ?? '') && h < 12) h += 12;
-  if (/PM/i.test(said) && h < 12) h += 12;
-  return h < 24 && m < 60 ? { h, m } : null;
-}
 
 export interface Guess {
   text: string;

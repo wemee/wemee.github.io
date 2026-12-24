@@ -2,7 +2,7 @@ import { clamp, ease, sound } from '@/lib/kit';
 import { INK, mix } from '@/lib/lab/colors';
 import { fit, WHO, wire } from '@/lib/lab/agent/ink';
 import TAPE from '@/lib/lab/agent/bell.json';
-import { parseAction, taipeiTime } from '@/lib/lab/agent/tools';
+import { misread, parseAction, taipeiTime } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, text } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -65,6 +65,8 @@ export interface View {
   /** 那是你自己寫的，不是時鐘給的 */
   fake: boolean;
   final: string;
+  /** 時鐘是對的，它唸錯了 */
+  wrong: boolean;
   /** 讀帶頭走到第幾個字 */
   head: number;
   /** 讀完之後的動作，0～3：線接過去、時鐘亮、模型回答 */
@@ -165,7 +167,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     if (t3 > 0.2) {
       ctx.globalAlpha = clamp((t3 - 0.2) * 2, 0, 1);
       const f = fit(ctx, v.final, net - (narrow ? 12 : 40), { size: narrow ? 24 : 46, min: 15, lines: narrow ? 4 : 3, font: (s) => `900 ${s}px ${SANS}` });
-      ctx.fillStyle = WHO.model;
+      ctx.fillStyle = v.wrong ? WHO.wrong : WHO.model;
       f.lines.forEach((l, i) => ctx.fillText(l, 0, cy + (i - (f.lines.length - 1) / 2) * f.size * 1.32));
       ctx.globalAlpha = 1;
     }
@@ -213,13 +215,15 @@ export default defineCell({
       const { name } = parseAction(reply);
       const fake = obs !== REAL;
       const observation = name === 'get_current_time' ? (fake ? obs.slice(1, -1) : taipeiTime()) : null;
+      const final = observation === null ? '' : fake ? FAKES[observation] : spoken(observation);
       return {
         line: reply,
         scan: scan(reply),
         name,
         observation,
         fake,
-        final: observation === null ? '' : fake ? FAKES[observation] : spoken(observation),
+        final,
+        wrong: observation !== null && !fake && misread(final, observation),
         head: 999,
         after: 3,
       };
@@ -250,11 +254,11 @@ export default defineCell({
       view = make(v);
       if (!first && !out.reduced) Object.assign(view, changed.includes('reply') ? { head: Math.max(0, view.scan.literal[0]), after: 0 } : { after: 1 });
       first = false;
-      const { name, observation, fake, final } = view;
+      const { name, observation, fake, final, wrong } = view;
       stage.label = observation === null ? `「${v.reply}」沒有叫到任何工具` : `get_current_time 回傳 ${observation}，模型說：${final}`;
       if (observation === null) out.say(name ? `格式對了，可是工具表裡沒有 \`${name}\`。什麼都不會發生。` : '這就只是一句話。它沒有按到任何按鈕。');
       else if (fake) out.say(observation === '42' ? '你說 42，它就說 42 點。它看不到鐘，只看得到你貼的字。' : `你貼「${observation}」，它就照著接。它看不到鐘。`);
-      else out.say(null);
+      else out.say(wrong ? '時鐘給對了，是它唸錯。它不會回頭檢查。' : null);
     };
   },
 });

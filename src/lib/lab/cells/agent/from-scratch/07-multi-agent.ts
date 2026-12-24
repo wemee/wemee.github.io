@@ -61,6 +61,9 @@ export function relay(task: string, known: boolean, whole: boolean): Relay {
   return { legs, final: run.final, ok: near(run.final, last), truth: String(Number(Number(calculator(last)).toFixed(2))) };
 }
 
+/** 手機的交接線在房間的這個位置往下走，字寫到它前面為止 */
+const TURN = 0.57;
+
 export interface View extends Relay {
   /** 跑到第幾棒（動畫中會有小數），最後一拍是彙整 */
   at: number;
@@ -129,7 +132,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       ctx.lineCap = 'round';
       ctx.strokeStyle = v.legs[i - 1].ok ? WHO.model : WHO.wrong;
       if (narrow) {
-        const wx = x + roomW * 0.5;
+        const wx = x + roomW * TURN;
         const end = has ? y + slot : y - gap / 2 - 3;
         const pts: [number, number][] = [[Math.max(wx + 10, x + roomW - pad - wide - 8), py + roomH - 20], [wx, py + roomH - 20], [wx, end]];
         if (has) pts.push([x + pad + long + 7, end]);
@@ -143,7 +146,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       }
       if (!has) {
         ctx.fillStyle = WHO.wrong;
-        if (narrow) ctx.fillRect(x + roomW * 0.5 - 30, y - gap / 2 - 1.5, 60, 3);
+        if (narrow) ctx.fillRect(x + roomW * TURN - 30, y - gap / 2 - 1.5, 60, 3);
         else ctx.fillRect(x - gap / 2 - 2, py + roomH - 78, 4, 84);
       }
       if (go >= 1) {
@@ -159,7 +162,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       const last = leg.calls.at(-1);
       ctx.font = `12px ${last ? MONO : SANS}`;
       ctx.fillStyle = last ? WHO.model : INK.dim;
-      ctx.fillText(last ? cut(last.text, room - bigW - 6) : '沒有用工具', x + pad, y + (i ? 51 : 36));
+      ctx.fillText(last ? cut(last.text, (i < n - 1 ? roomW * TURN - 8 : roomW - pad - handed[i].wide - 12) - pad) : '沒有用工具', x + pad, y + (i ? 51 : 36));
     } else {
       let cy = y + (i ? 84 : 56);
       ctx.font = `14px ${MONO}`;

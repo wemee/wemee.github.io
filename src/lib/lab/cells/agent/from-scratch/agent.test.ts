@@ -6,12 +6,12 @@ import REACT from '@/lib/lab/agent/react.json';
 import RELAY from '@/lib/lab/agent/relay.json';
 import SCROLL from '@/lib/lab/agent/scroll.json';
 import SWITCH from '@/lib/lab/agent/switchboard.json';
-import { calculator, lastNumber, oneStep, parseAction, route, taipeiTime, wordCount } from '@/lib/lab/agent/tools';
-import { ask, count, readTime } from './01-what-is-agent';
+import { calculator, lastNumber, misread, oneStep, parseAction, readTime, route, taipeiTime, wordCount } from '@/lib/lab/agent/tools';
+import { ask, count } from './01-what-is-agent';
 import { scan, spoken } from './02-tool-calling';
 import { right, runReact } from './03-react-loop';
 import { connect, TOOLS } from './04-tool-routing';
-import { remember } from './05-memory';
+import { remember, sentChars, TOTAL as ALL_CHARS } from './05-memory';
 import { judge, ranked, scores } from './06-rag';
 import { gist, near, relay } from './07-multi-agent';
 import { key, pass, points, sit, TOTAL, trail } from './08-project';
@@ -120,6 +120,16 @@ describe('02 讀帶機', () => {
     const noon = Array.from({ length: 60 }, (_, m) => spoken(`2026-12-24 12:${String(m).padStart(2, '0')}:07`));
     expect(noon.filter((s) => s.includes('下午2點')).length).toBe(23);
   });
+  it('唸錯的才標紅：一天 24 次，都是真的唸錯', () => {
+    const p = (n: number) => String(n).padStart(2, '0');
+    const wrong = Array.from({ length: 1440 }, (_, m) => `2026-12-24 ${p(Math.floor(m / 60))}:${p(m % 60)}:07`).filter((t) => misread(spoken(t), t));
+    expect(wrong.length).toBe(24);
+    expect(wrong.filter((t) => t.slice(11, 13) === '12').length).toBe(23);
+    expect(wrong.filter((t) => t.slice(11, 13) !== '12').map((t) => [t.slice(11, 16), spoken(t)])).toEqual([['21:05', '現在台北時間是晚上9點55分7秒。']]);
+    expect(readTime('早上3點2分7秒')).toEqual({ h: 3, m: 2 });
+    // 只說到幾點、或說下午 1:05，都不算錯
+    expect([misread('現在台北時間是早上8點。', '2026-12-24 08:40:00'), misread('現在台北時間是下午1:05。', '2026-12-24 13:05:00')]).toEqual([false, false]);
+  });
 });
 
 describe('03 來回穿線', () => {
@@ -173,6 +183,9 @@ describe('05 紙捲', () => {
         expect(remember(q, n, false).knows).toBe(false);
         expect(remember(q, n, true).knows).toBe(true);
       }
+  });
+  it('課文的字數：全部 181，最近八則 101，摘要 40', () => {
+    expect([ALL_CHARS, sentChars(0), sentChars(4), [...SCROLL.summary['8']].length, sentChars(12)]).toEqual([181, 181, 101, 40, 0]);
   });
   it('課文說的：小明沒講過公園，摘要裡卻有', () => {
     expect(SCROLL.history.filter((m) => m.role === 'user').map((m) => m.content).join('')).not.toContain('公園');

@@ -118,3 +118,24 @@ export function lastNumber(said: string): number | null {
   const all = said.match(/-?\d[\d,]*(?:\.\d+)?/g);
   return all ? Number(all.at(-1)!.replace(/,/g, '')) : null;
 }
+
+/** 一句話裡講的是幾點。講不出來回傳 null；沒說上午下午的「10點」就當它說 24 小時制 */
+export function readTime(said: string): { h: number; m: number } | null {
+  const t = said.replace(/(\d)\s*(?:時|點|點鐘)\s*(\d{1,2})\s*分?/g, '$1:$2 ').replace(/(\d{1,2})\s*[點時]/g, '$1:00');
+  const hit = /(上午|早上|凌晨|下午|晚上|傍晚|中午)?\s*(\d{1,2})\s*[:：]\s*(\d{1,2})/.exec(t);
+  if (!hit) return null;
+  let h = Number(hit[2]);
+  const m = Number(hit[3]);
+  if (/下午|晚上|傍晚/.test(hit[1] ?? '') && h < 12) h += 12;
+  if (/PM/i.test(said) && h < 12) h += 12;
+  if (/晚上|凌晨/.test(hit[1] ?? '') && h === 12) h = 0;
+  return h < 24 && m < 60 ? { h, m } : null;
+}
+
+/** 鐘給對了，它還是唸錯。只講到幾點、沒講幾分的，不算錯 */
+export function misread(said: string, clock: string): boolean {
+  const at = readTime(said);
+  if (!at) return false;
+  const [h, m] = clock.slice(11).split(':').map(Number);
+  return at.h !== h || (at.m !== m && !/點(?!\d)/.test(said));
+}
