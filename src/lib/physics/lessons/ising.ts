@@ -16,6 +16,9 @@ const ROW = N - SIDE;
 const COL = SIDE - 1;
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
+/** 頭尾相接，所以兩點之間最遠只有半圈 */
+const apart = (d: number) => Math.min(Math.abs(d), SIDE - Math.abs(d));
+
 export type Start = 'random' | 'up' | 'down';
 
 export class Ising {
@@ -102,7 +105,7 @@ export class Ising {
       const agree = s[i] * near;
       let turn: boolean;
       // 溫度無限高就是丟銅板。要是每次都翻，整塊會一起閃，不會變成雜訊
-      if (touch && ((i & COL) - touch.x) ** 2 + ((i >> 7) - touch.y) ** 2 < touch.r2) turn = touch.side ? s[i] !== touch.side : this.roll() < 2 ** 31;
+      if (touch && apart((i & COL) - touch.x) ** 2 + apart((i >> 7) - touch.y) ** 2 < touch.r2) turn = touch.side ? s[i] !== touch.side : this.roll() < 2 ** 31;
       else turn = agree <= 0 || this.roll() < accept[(agree + 4) >> 1];
       if (turn) {
         sum -= 2 * s[i];
@@ -226,8 +229,8 @@ export class Heating {
  */
 export const SHOWS = [160, 1, 125, 90];
 
-/** 僵住時手指是一塊磁鐵：按住 held 秒之後半徑幾格。長到 46，按在哪都切得斷最寬的那種（一半一半，各寬 64 格） */
-export const magnetReach = (held: number, tip = 14) => Math.min(46, tip + held * 26);
+/** 僵住時手指是一塊磁鐵：按住 held 秒之後半徑幾格。可以長到半圈，所以不管按在哪、條有多寬，按住就一定切得斷 */
+export const magnetReach = (held: number, tip = 14) => Math.min(SIDE / 2, tip + held * 26);
 
 /** 一局急冷：盯著誰贏，和有沒有僵住 */
 export class Quench {
@@ -237,6 +240,8 @@ export class Quench {
   /** 僵過 */
   stuck = false;
   private next = 0;
+  private tied = false;
+  /** 連著幾次看到一樣的結果 */
   private streak = 0;
 
   constructor(private readonly model: Ising) {}
@@ -248,12 +253,15 @@ export class Quench {
     if (this.sweeps < this.next) return null;
     this.next = this.sweeps + 50;
     // 誰繞成一圈在很早就定了，可是那時邊界還彎彎的，說它僵住沒人信；等三秒，拉直了再說
-    this.streak = this.model.deadlocked ? this.streak + 1 : 0;
-    if (this.locked && !this.streak) {
+    const tied = this.model.deadlocked;
+    this.streak = tied === this.tied ? this.streak + 1 : 1;
+    this.tied = tied;
+    // 只切開一條縫會自己黏回去，要斷得夠開才算
+    if (this.locked && !tied && this.streak >= 4) {
       this.locked = false;
       return 'freed';
     }
-    if (!this.locked && this.streak >= 6 && this.sweeps >= 900) {
+    if (!this.locked && tied && this.streak >= 6 && this.sweeps >= 900) {
       this.locked = this.stuck = true;
       return 'locked';
     }

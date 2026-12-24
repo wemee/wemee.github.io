@@ -48,14 +48,14 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
           <path d="M-262 -80A274 274 0 0 1 30 -272.4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="6" stroke-linecap="round" />
           <circle r="267" fill="#0a0806" />
         </svg>
-        <div class="slide" id="is-slide" tabindex="0" role="application" aria-label="目鏡：每一點是一根小磁針，奶油色朝上、紫色朝下。按住就是加熱。用方向鍵移動、空白鍵加熱"></div>
+        <div class="slide near" id="is-slide" tabindex="0" role="application" aria-label="目鏡：每一點是一根小磁針，奶油色朝上、紫色朝下。按住就是加熱。用方向鍵移動、空白鍵加熱"></div>
         <p class="tip" id="is-tip"><span class="ph-tape black">一根一根小磁針，只看隔壁</span></p>
       </div></div>
       <p class="what ph-engraved"><svg class="needle" aria-hidden="true"><use href="#is-needle" /></svg><svg class="needle plum" aria-hidden="true"><use href="#is-needle" /></svg><span>每一點是一根小磁針，只看隔壁四根</span></p>
 
       <div class="side">
         <div class="graph">
-          <div class="zoom"><Toggle id="is-zoom" label="物鏡" on="高倍" off="低倍" size={50} /></div>
+          <div class="zoom"><Toggle id="is-zoom" label="物鏡" on="高倍" off="低倍" size={50} checked /></div>
           <Scope id="is-crt" label="溫度與站同一邊的比例" ratio="auto" class="crt" />
           <div class="thermo" aria-hidden="true">
             <i class="bulb"></i>
@@ -649,6 +649,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
       reveal($('.race'));
       sound.thud({ freq: 130, gain: 0.4, release: 0.3 });
     } else if (news === 'freed') {
+      // 切斷就夠了，剩下的是它自己的事
+      lift();
       said.textContent = race.helped ? '切斷了。邊界一彎，它就自己收。' : '自己鬆開了，看它收。';
       tell(null);
     } else if (news === 'won') {
@@ -725,8 +727,6 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     },
     onVisible: (visible) => visible || attract || lift(),
   });
-  zoom.on = true;
-  slide.classList.add('near');
   loop.start();
   debug({ model, loop, game, zoom, crt, heat, press, lift, takeOver, startRace, choose, state: () => ({ race, attract, act, clock, cells, near, truth, majority: model.majority, t: model.t }) });
 </script>

@@ -95,7 +95,8 @@ void main() {
   vec2 q = v * (1. + .045 * r * r);
   vec2 c = center + q * vec2(1., -1.) * cells * .5;
 
-  vec2 h = c - heat.xy;
+  // 格子頭尾相接，手指按在邊上時另一頭也算
+  vec2 h = mod(c - heat.xy + N * .5, N) - N * .5;
   float warm = heat.w * exp(-dot(h, h) / (heat.z * heat.z * 1.1));
   bool magnet = pole != 0.;
   // 熱氣讓底下的影像晃

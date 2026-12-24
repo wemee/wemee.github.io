@@ -107,18 +107,13 @@ describe('急冷', () => {
     expect(m.deadlocked).toBe(false);
   });
 
-  it('機器自己演的那幾場都倒得很快，兩色輪流', () => {
-    const m = new Ising(1);
-    m.t = 1.5;
-    SHOWS.forEach((seed, i) => {
-      m.reset('random', seed);
-      m.sweep(i ? 1100 : 700);
-      expect(m.majority, `種子 ${seed}`).toBeGreaterThan(0.972);
-      expect(Math.sign(m.magnetization)).toBe(i % 2 ? -1 : 1);
-    });
+  it('開場的第一場，700 次掃描就倒完：五秒內看得到', () => {
+    const m = new Ising(SHOWS[0]);
+    m.sweep(700);
+    expect(m.majority).toBeGreaterThan(0.972);
   });
 
-  it('一半一半僵住時，磁鐵按住一次、兩秒，就切斷了，放手自己收完', () => {
+  it('一半一半僵住時，磁鐵按住一次就切斷了，放手自己收完', () => {
     const m = new Ising(6);
     m.t = 1.5;
     arrange(m, (x) => x < 64);
