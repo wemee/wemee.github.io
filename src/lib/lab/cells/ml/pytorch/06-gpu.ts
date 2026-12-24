@@ -6,7 +6,7 @@ import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { manualSeed } from '@/lib/lab/torch';
 
 /**
- * 兩個 size×size 的矩陣相乘要多久（毫秒）。在一台 Apple M5 的 Mac 上量的，重複很多次取最短的一次。
+ * 兩個 size×size 的矩陣相乘要多久（毫秒）。在一台 Apple M5 的 Mac 上量的，重複很多次取最短的一次；4000 的 cpu 是 notebook 印出來的那次。
  * lie：不等 GPU 算完就按停，碼表上看到的數字。產生：notebooks/ml/pytorch/_web_data.py
  */
 export const TIMES: Record<number, { cpu: number; gpu: number; lie: number }> = {
@@ -15,9 +15,8 @@ export const TIMES: Record<number, { cpu: number; gpu: number; lie: number }> = 
   256: { cpu: 0.0504, gpu: 0.227, lie: 0.055 },
   512: { cpu: 0.386, gpu: 0.297, lie: 0.056 },
   1024: { cpu: 3.28, gpu: 0.889, lie: 0.069 },
-  2048: { cpu: 38.1, gpu: 6.58, lie: 0.25 },
+  2048: { cpu: 33.4, gpu: 6.58, lie: 0.25 },
   4000: { cpu: 191, gpu: 42.9, lie: 0.248 },
-  6000: { cpu: 2190, gpu: 194, lie: 0.288 },
 };
 const SIZES = Object.keys(TIMES).map(Number);
 const N = 30;
@@ -121,10 +120,10 @@ export function draw(ctx: Ctx, w: number, h: number, { size, sync, t, c }: View)
     const lg = Math.log10;
     const ax = axes(ctx, {
       box: [left, 0, w - left, h],
-      x: [lg(56), lg(7000)],
-      y: [-2.6, 3.2],
+      x: [lg(56), lg(4600)],
+      y: [-2.6, 2.6],
       xticks: [64, 256, 1024, 4000].map(lg),
-      yticks: [-2, -1, 0, 1, 2, 3],
+      yticks: [-2, -1, 0, 1, 2],
       xlabel: 'size',
       ylabel: 'ms',
       xformat: (v: number) => String(Math.round(10 ** v)),
@@ -167,7 +166,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'size', to: 64, ms: 900, hold: 2600 }],
-  note: '時間是在一台 Apple M5 的 Mac 上先量好的，每種大小重複很多次取最短的一次；畫面放慢了。換一台電腦數字會變，兩條線交叉這件事不會。',
+  note: '時間是在 Apple 晶片的 Mac 上先量好的，每種大小重複很多次；畫面放慢了。換一台電腦數字會變，兩條線交叉這件事不會。',
   leaves: '算力夠了，資料卻只有幾張。沒有幾萬張圖，還教得動嗎？',
 
   run(out) {
@@ -201,8 +200,8 @@ export default defineCell({
       t = out.reduced || out.thumb ? total : 0;
       speed = out.reduced || out.thumb ? 0 : total / SHOW;
       marks = [
-        { at: cpu, ring: () => sound.pluck({ freq: 330, gain: 0.22, id: 'cpu' }) },
-        { at: sync ? gpu : lie, ring: () => sound.pluck({ freq: 660, gain: 0.22, id: 'gpu' }) },
+        { at: cpu, ring: () => sound.pluck(330, { gain: 0.22, id: 'cpu' }) },
+        { at: sync ? gpu : lie, ring: () => sound.pluck(660, { gain: 0.22, id: 'gpu' }) },
       ];
       loud = !out.thumb;
       stage.label = `${size}×${size}：CPU ${ms(cpu)} 毫秒，GPU ${ms(gpu)} 毫秒`;

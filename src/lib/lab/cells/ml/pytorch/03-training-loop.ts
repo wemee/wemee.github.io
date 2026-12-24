@@ -4,6 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { BACKWARD, FORWARD } from '@/lib/lab/pytorch/flow';
+import { GOOD } from '@/lib/lab/pytorch/good';
 import { Mlp } from '@/lib/lab/pytorch/mlp';
 import { MOONS, MOON_Y } from '@/lib/lab/pytorch/moons';
 
@@ -177,9 +178,9 @@ export function draw(ctx: Ctx, w: number, h: number, { on, phase, glow, losses, 
   const left = wide ? cx + R + pad + 26 : 0;
   const above = wide ? 0 : cy + R + pad + 8;
   const ax = axes(ctx, {
-    box: [left, above, w - left, h - above],
+    box: [left, above, w - left - 10, h - above],
     x: [0, EPOCHS],
-    y: [0, top],
+    y: [0, wide ? top * 1.2 : top], // 右上角要放數字
     xlabel: wide ? 'epoch' : undefined,
     xticks: wide ? undefined : [0, 50, 100, 150, 200],
     ylabel: 'loss',
@@ -248,11 +249,11 @@ export default defineCell({
   leaves: '點分得開了，那圖片呢？網路眼裡的一張圖長什麼樣子？',
 
   run(out) {
-    const good = run({ zero: true, back: true, step: true, lr: 0.05 }).losses;
     let it = loop(out.values);
     let phase = 0;
     let accuracy = 0.5;
     let top = 0.8;
+    let finished = false;
     const glow = [0, 0, 0, 0];
     const whole = () => out.values.zero && out.values.back && out.values.step && out.values.lr === 0.05;
     const view = (): View => ({
@@ -260,7 +261,7 @@ export default defineCell({
       phase,
       glow,
       losses: it.losses,
-      ghost: whole() ? [] : good,
+      ghost: whole() ? [] : GOOD,
       net: it.net,
       accuracy,
       top,
@@ -292,8 +293,8 @@ export default defineCell({
       else if (!step) out.say(`梯度算好了，沒有人照著走。loss 兩百圈都是 ${last.toFixed(3)}。`);
       else if (!zero) out.say(`舊梯度一圈一圈疊上去，它煞不住車，loss 衝到 ${worst.toFixed(1)}。`);
       else if (lr === 0.05) out.say(`兩百圈，loss 從 ${it.losses[0].toFixed(2)} 掉到 ${last.toFixed(2)}，分對 ${score}。`);
-      else if (lr < 0.05) out.say(`步子變小，走了兩百圈才到 ${last.toFixed(2)}，還在半路上。`);
-      else out.say(`一步跨 ${lr}，線開始抖，最後停在 ${last.toFixed(2)}。`);
+      else if (lr < 0.05) out.say(last > 0.1 ? `步子變小，走了兩百圈才到 ${last.toFixed(2)}，還在半路上。` : `步子小一點，走得慢一點，最後也到了 ${last.toFixed(2)}。`);
+      else out.say(worst > 1 ? `一步跨 ${lr} 太大，loss 衝到 ${worst.toFixed(1)}，最後停在 ${last.toFixed(2)}。` : `一步跨 ${lr}，中間抖了幾下，還是走到 ${last.toFixed(2)}。`);
       stage.label = `loss 曲線，從 ${it.losses[0].toFixed(2)} 走到 ${last.toFixed(2)}`;
     };
 
@@ -326,8 +327,6 @@ export default defineCell({
       }
       if (done() && glow.every((g) => g < 0.01)) return false;
     });
-    let finished = false;
-
     return (v) => {
       it = loop(v);
       phase = 0;

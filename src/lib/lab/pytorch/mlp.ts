@@ -1,6 +1,6 @@
 /**
  * 一個真的會學的小網路：nn.Linear、ReLU、CrossEntropyLoss、Adam，全批次。
- * 亂數與公式照 PyTorch，mlp.test.ts 拿 PyTorch 印出來的數字對過。
+ * 亂數與公式照 PyTorch，pytorch.test.ts 驗過梯度與參數量。
  *   const net = new Mlp([2, 16, 16, 2], 0);
  *   net.zeroGrad(); const loss = net.loss(X, y); net.backward(); net.step(0.05);
  */
@@ -44,13 +44,18 @@ export class Mlp {
     return this.W.reduce((n, w) => n + w.length, 0) + this.B.reduce((n, b) => n + b.length, 0);
   }
 
-  /** x 是 n 筆排成一長條。回傳 logits；每層的輸出留著給 backward 用 */
+  /** x 是 n 筆排成一長條。回傳 logits。隨時可以叫，不會弄亂正在訓練的東西 */
   forward(x: Float64Array): Float64Array {
+    return this.pass(x).at(-1)!;
+  }
+
+  /** 每一層的輸出，第一個是 x 自己 */
+  private pass(x: Float64Array): Float64Array[] {
     const n = x.length / this.sizes[0];
-    this.acts = [x];
+    const acts = [x];
     for (let l = 0; l < this.W.length; l++) {
       const [into, out] = [this.sizes[l], this.sizes[l + 1]];
-      const [a, w, b] = [this.acts[l], this.W[l], this.B[l]];
+      const [a, w, b] = [acts[l], this.W[l], this.B[l]];
       const z = new Float64Array(n * out);
       const bend = l < this.W.length - 1 && this.relu[l];
       for (let i = 0; i < n; i++) {
@@ -60,14 +65,15 @@ export class Mlp {
           z[i * out + j] = bend && s < 0 ? 0 : s;
         }
       }
-      this.acts.push(z);
+      acts.push(z);
     }
-    return this.acts[this.acts.length - 1];
+    return acts;
   }
 
-  /** CrossEntropyLoss()(model(x), y) */
+  /** CrossEntropyLoss()(model(x), y)。中間的結果留著給 backward 用 */
   loss(x: Float64Array, y: ArrayLike<number>): number {
-    const z = this.forward(x);
+    this.acts = this.pass(x);
+    const z = this.acts.at(-1)!;
     const k = this.sizes[this.sizes.length - 1];
     const n = z.length / k;
     this.y = y;

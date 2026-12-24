@@ -241,7 +241,7 @@ export default defineCell({
       const was = view?.now.fooled ?? now.fooled;
       view = { exam, sheet: view?.sheet ?? paint(exam), now, before, flip: view && !out.reduced ? 0 : 1, curve, epochs, hover: view?.hover ?? null };
       // 背得越多越低沉
-      if (loud && was !== now.fooled) sound.pluck({ freq: 660 * 2 ** (-now.fooled / 50), gain: 0.16, id: 'fooled', gap: 60 });
+      if (loud && was !== now.fooled) sound.pluck(660 * 2 ** (-now.fooled / 50), { gain: 0.16, id: 'fooled', gap: 60 });
       loud = !out.thumb;
       stage.label = `100 張教錯的圖，背下錯答案 ${now.fooled} 張，說出真答案 ${now.right} 張`;
       const test = `${(now.test * 100).toFixed(0)} 分`;

@@ -168,7 +168,8 @@ export default defineCell({
     torch.save(model.state_dict(), "fashion_cnn.pt")
 
     fresh = make_model()  # 換一台電腦，蓋一個一模一樣的空網路
-    [[load|fresh.load_state_dict(torch.load("fashion_cnn.pt"))]]
+    state = torch.load("fashion_cnn.pt")
+    [[load|fresh.load_state_dict(state)]]
     fresh.eval()
     print(classes[fresh(clothes[[[i]]]).argmax(1)])
   `,
@@ -224,7 +225,7 @@ export default defineCell({
       view.seen.add(view.top);
       if (view.touched) {
         if (was !== view.top) {
-          sound.pluck({ freq: known ? 392 : 523 * 2 ** (view.seen.size / 12), gain: 0.2, id: 'change' });
+          sound.pluck(known ? 392 : 523 * 2 ** (view.seen.size / 12), { gain: 0.2, id: 'change' });
         }
         const before = NAMES[view.first.indexOf(Math.max(...view.first))];
         if (name !== before) out.say(`它改口了：${before}變${name}。這件你騙出 ${view.seen.size} 種答案。`);

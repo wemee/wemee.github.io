@@ -230,6 +230,13 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   return plan;
 }
 
+/** 照片還在下載：先畫空的位子 */
+function vacant(ctx: Ctx, w: number, h: number) {
+  ctx.fillStyle = INK.well;
+  const half = Array.from({ length: PHOTOS }, (_, i) => (i % 2 ? 1 : -1));
+  for (const { x, y, s } of seats(w, h, half, [0, 1]).spots) ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
+}
+
 const TRAINED = 'ResNet18_Weights.DEFAULT';
 
 export default defineCell({
@@ -238,10 +245,10 @@ export default defineCell({
   code: `
     weights = [[weights]]
     resnet = models.resnet18(weights=weights)
-    feature_extractor = nn.Sequential(*list(resnet.children())[:-1])  # 去掉最後的 fc
+    feature_extractor = nn.Sequential(*list(resnet.children())[:-1])  # 拆掉 fc
 
-    # 示範只有兩張：一匹馬、一艘船
-    Xtr, ytr = extract([horses[[[horse]]], ships[[[ship]]]])
+    demo = [horses[[[horse]]], ships[[[ship]]]]  # 示範只有兩張
+    Xtr, ytr = extract(demo)
     linear = train_clf(nn.Linear(512, 2), Xtr, ytr)
   `,
   params: {
@@ -257,10 +264,12 @@ export default defineCell({
   run(out) {
     let wall: Wall | null = null;
     let photos: ImageBitmap | null = null;
+    let loud = false;
     let plan: ReturnType<typeof seats> | null = null;
     const view: View = { photos: null, label: [], lean: [], taught: [], from: null, fly: 1, right: 0, hover: null };
     const stage = out.canvas({ height: (w) => (w >= 600 ? [264, 320] : [276, 306]), label: '照片牆' }, (ctx, w, h) => {
       if (view.photos) plan = draw(ctx, w, h, view);
+      else vacant(ctx, w, h);
     });
     const ready = grab(out, ['pytorch-horse-ship.bin', 'pytorch-horse-ship.webp'], async ([bytes, image]) => {
       photos = await createImageBitmap(await image.blob());
@@ -277,8 +286,6 @@ export default defineCell({
         sound.chord([root, root + 4, root + 7].map((n) => 440 * 2 ** ((n - 69) / 12)), { release: 0.5, gain: 0.05, id: 'sorted' });
       }
     });
-    let loud = false;
-
     const at = (x: number, y: number) => {
       const i = plan?.spots.findIndex((s) => x >= s.x && x < s.x + s.s && y >= s.y && y < s.y + s.s) ?? -1;
       return i < 0 ? null : i;

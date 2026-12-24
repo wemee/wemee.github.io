@@ -202,7 +202,7 @@ export default defineCell({
     const blank = () => new Float32Array(S * S);
     const view: View = { pad: blank(), x: blank(), walk: 0, seat: Array.from({ length: S * S }, (_, i) => i), shuffle: false, guess: null, label: null, drawn: false };
     let grid = { side: 1, cap: 0, cell: 1 };
-    const stage = out.canvas({ height: (w) => (w >= 600 ? [264, 320] : [272, 300]), label: '同一張圖，兩個網路各自的答案' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 600 ? [264, Math.min(300, Math.round(w * 0.29) + 34)] : [272, 300]), label: '同一張圖，兩個網路各自的答案' }, (ctx, w, h) => {
       grid = draw(ctx, w, h, view);
     });
 
