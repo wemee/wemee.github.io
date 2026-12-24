@@ -25,6 +25,7 @@ export function mount(box: HTMLElement): Room {
   let view: View;
   let hover = -1;
   let clock = 0;
+  let calm = 0;
   let pace = 1.5;
 
   const size = () => {
@@ -54,8 +55,9 @@ export function mount(box: HTMLElement): Room {
         core.step(Math.min(left, 1 / 30));
         film.record(core, Math.min(left, 1 / 30));
       }
-      // 沒人點就自己示範一次，不然只是一圈燈
-      if (!core.touched && clock > 5) core.tap(nearest({ x: box.clientWidth * 0.7, y: 0 }, Infinity));
+      // 車流順了就再踩一腳，不然只是一圈燈
+      if (core.cars.some((car) => car.lit)) calm = clock;
+      if (clock - calm > 4) core.tap(nearest({ x: box.clientWidth * 0.7, y: 0 }, Infinity));
     },
     render(_, frame) {
       list.length = 0;
@@ -74,6 +76,12 @@ export function mount(box: HTMLElement): Room {
     },
   });
   size();
+  // 推門進來的時候已經塞住了
+  core.tap(nearest({ x: box.clientWidth * 0.6, y: 0 }, Infinity));
+  for (let t = 0; t < 45; t += 1 / 30) {
+    core.step(1 / 30);
+    film.record(core, 1 / 30);
+  }
   const watch = new ResizeObserver(() => { size(); loop.step(0); });
   watch.observe(box);
   onHover(box, (p) => (hover = p ? nearest(p) : -1));

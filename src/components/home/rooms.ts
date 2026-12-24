@@ -26,7 +26,7 @@ export const ROOMS: RoomDef[] = [
   { id: 'office-smash', side: 'left', high: 44, phone: 380, hint: '哪裡不順眼，點哪裡。', bg: '#e2321f', ink: '#fff', face: 'black' },
   { id: 'sudoku', side: 'right', high: 42, phone: 440, hint: '點一格，鉛筆幫你寫。', bg: '#eae5d6', ink: '#1f1d1a', face: 'serif', plate: 'top' },
   { id: 'stairs', side: 'stairs', high: 0, phone: 0, hint: '你往下捲，他就跑。', bg: '#ffe680', ink: '#1d1829', face: 'black' },
-  { id: 'artillery', side: 'left', high: 42, phone: 380, hint: '點哪裡，砲彈就飛去哪裡。', bg: '#2a1020', ink: '#ffe9c4', face: 'serif', plate: 'side' },
+  { id: 'artillery', side: 'left', high: 42, phone: 380, hint: '點哪裡，打哪裡。', bg: '#2a1020', ink: '#ffe9c4', face: 'serif', plate: 'side' },
   { id: 'snake', side: 'right', high: 42, phone: 440, hint: '點地板，牠就過去。', bg: '#8e3026', ink: '#ead9b2', face: 'round' },
   { id: 'phaser-demo', side: 'right', high: 40, phone: 380, hint: '把中間那條線拉過去。', bg: '#e5006e', ink: '#fff', face: 'fat' },
   { id: 'tactics', side: 'left', high: 44, phone: 400, hint: '點一下，讓他們自己打自己。', bg: '#a81a0b', ink: '#ffe08a', face: 'brush', plate: 'top' },

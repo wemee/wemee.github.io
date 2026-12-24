@@ -5,7 +5,7 @@ import { damp, clamp } from '@/lib/kit/juice';
 import { createRng } from '@/lib/kit/rng';
 import { sound } from '@/lib/kit/sound';
 import { audible } from '@/lib/home/hush';
-import { FRAME, heldPose, throwBlocks, type Pose, type Throw, type Vec3 } from '@/lib/oracle/blocks';
+import { FRAME, heldPose, searchThrow, throwBlocks, type Pose, type Throw, type ThrowOptions, type Vec3 } from '@/lib/oracle/blocks';
 import { atDepth, besideFace, faceToWall, layoutFor, onWall, wallToFace, type Layout } from '@/lib/oracle/layout';
 import { createScene, MAX_DUST } from '@/lib/oracle/scene';
 import { onHover, onTap, type Room } from '../room';
@@ -27,11 +27,9 @@ export function mount(box: HTMLElement): Room {
   let face = rig.tick(0);
   const lamp = { at: [0, 2.4, 2] as Vec3, lean: 0 };
   const dust = new Float32Array(MAX_DUST * 5);
-  const rest = (): [Pose, Pose] => {
-    const it = throwBlocks({ rng, from: heldPose(L.held), area: L.area });
-    thrown = { it, at: it.seconds };
-    return poses();
-  };
+  /** 又窄又矮的房間，那一頁算出來的地會短到筊停不下來（它替按鈕留了位子），這裡沒有按鈕，往前放寬 */
+  const toss = (): ThrowOptions => ({ rng, from: heldPose(L.held), area: { ...L.area, z1: Math.max(L.area.z1, 2.2) } });
+  let search: ReturnType<typeof searchThrow> | null = null;
   const poses = (): [Pose, Pose] => {
     const { it, at } = thrown!;
     return it.flights.map(({ frames }) => frames[Math.min(frames.length - 1, Math.floor(at / FRAME))]) as [Pose, Pose];
@@ -45,7 +43,8 @@ export function mount(box: HTMLElement): Room {
     canvas.style.top = `${-(tall - h) * 0.86}px`;
     L = layoutFor(w, tall);
     scene.resize(L, Math.min(devicePixelRatio || 1, 1.25));
-    rest();
+    const it = throwBlocks(toss());
+    thrown = { it, at: it.seconds };
   };
   const spot = (p: { x: number; y: number }): Vec3 => {
     const y = p.y - parseFloat(canvas.style.top);
@@ -62,6 +61,11 @@ export function mount(box: HTMLElement): Room {
     update(dt) {
       clock += dt;
       angry -= dt;
+      // 挑一種停得好看的丟法要試好幾次，分幾格做才不會頓
+      for (const from = performance.now(); search && performance.now() - from < 4; ) {
+        const step = search.next();
+        if (step.done) [thrown, search] = [{ it: step.value, at: 0 }, null];
+      }
       const x = Math.sin(clock * 0.5);
       const to = hand ? spot(hand) : besideFace(L, 200 + x * 130, 125 + x * x * 130 + Math.sin(clock * 0.8) * 12, 1.95);
       const before = lamp.at[0];
@@ -97,7 +101,7 @@ export function mount(box: HTMLElement): Room {
     hand = p;
     angry = 3;
     rig.poke(1500);
-    thrown = { it: throwBlocks({ rng, from: heldPose(L.held), area: L.area }), at: 0 };
+    search = searchThrow(toss());
     if (audible()) sound.thud({ freq: 66, gain: 0.35 });
   });
   loop.start();

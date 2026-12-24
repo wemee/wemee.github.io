@@ -88,12 +88,14 @@ const rooms = ROOMS.map((room) => {
     .building { grid-template-columns: minmax(0, 1.35fr) 170px minmax(0, 1fr); }
     h3, .side-right h3 { font-size: 22px; }
     a p { font-size: 14px; }
+    .side-stairs a svg { display: none; }
     .plate-side a { width: 66px; }
     .plate-side h3 { font-size: 32px; }
   }
 
   @media (max-width: 700px) {
     .flat { contain-intrinsic-size: auto calc(var(--tall) + 240svh + 80px); }
+    .side-stairs a svg { display: block; }
     h2 { padding: 30px 16px 26px; font-size: min(40px, 10.4vw); }
     .building { display: block; padding: 0; }
     .room { height: var(--phone); border-top-width: 8px; }
