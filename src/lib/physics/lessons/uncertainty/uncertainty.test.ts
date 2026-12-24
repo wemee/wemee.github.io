@@ -3,6 +3,7 @@ import { createRng } from '@/lib/kit/rng';
 import { EarTest, LIVES, RUNGS, verdict } from './ear';
 import { keysOf } from './keys';
 import { claimed, CUTS, envelope, hzOf, measure, midiOf, NM_PER_MS, overlap, samples, shapeOf, speedOf } from './packet';
+import { crests, lookSpan } from './peek';
 
 const slant = shapeOf('slant');
 
@@ -141,5 +142,22 @@ describe('耳力測驗', () => {
     const blur = 1.054571817e-34 / (2 * 0.145 * 1e-4);
     expect(Math.round(blur * 1e30)).toBe(4);
     expect(blur.toFixed(31).slice(2).match(/^0*/)![0]).toHaveLength(29);
+  });
+});
+
+describe('用看的考', () => {
+  it('每一格都數得出疏密：短到長都看得到兩個以上的波峰，差半音會錯開，窗子只有 260 px 也不會擠在一起', () => {
+    for (const ms of RUNGS) {
+      const px = 260 / lookSpan(ms);
+      const [low, high] = [hzOf(69), hzOf(70)];
+      const seen = crests(low, ms);
+      expect(seen.length, `${ms}`).toBeGreaterThanOrEqual(2);
+      expect((seen[1] - seen[0]) * px).toBeGreaterThan(14);
+      // 同樣是第 n 個波峰，兩段差幾個 px
+      const drift = seen.map((t) => Math.abs(t - (Math.round((t * low) / 1000 - 0.25) + 0.25) * (1000 / high)) * px);
+      expect(Math.max(...drift), `${ms}`).toBeGreaterThan(4);
+    }
+    // 長的那幾格剛好差了快一格，一眼就看得出來
+    expect(lookSpan(120) * (hzOf(70) - hzOf(69)) / 1000).toBeGreaterThan(0.8);
   });
 });

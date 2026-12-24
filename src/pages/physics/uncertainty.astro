@@ -82,8 +82,8 @@ const speeds = [-1000, -500, 0, 500, 1000];
           </Bet>
           <div class="pad">
             <div class="window" id="un-window" aria-hidden="true"></div>
-            <PushButton id="un-high" disabled>▲ 第二聲高</PushButton>
-            <PushButton id="un-low" disabled>▼ 第二聲低</PushButton>
+            <PushButton id="un-high" disabled><span class="hear">▲ 第二聲高</span><span class="see">▲ 下面密</span></PushButton>
+            <PushButton id="un-low" disabled><span class="hear">▼ 第二聲低</span><span class="see">▼ 下面疏</span></PushButton>
             <button type="button" id="un-again" class="again" disabled>再聽一次</button>
             <span class="lives" id="un-lives" aria-hidden="true"><i></i><i></i><i></i></span>
           </div>
@@ -128,7 +128,10 @@ const speeds = [-1000, -500, 0, 500, 1000];
 
 <style>
   #un { display: grid; }
-  #un :global(.e), .lab { display: none; }
+  #un :global(.e), .see, .lab { display: none; }
+  #un[data-looking] .see { display: inline; }
+  #un[data-looking] .hear { display: none; }
+  #un[data-looking] .again { visibility: hidden; }
   #un[data-electron] :global(.e) { display: inline; }
   #un[data-electron] :global(.s) { display: none; }
 
@@ -193,7 +196,7 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .why { display: none; min-height: 3.3em; font-size: 15px; line-height: 1.65; }
   #un[data-cut='slant'] .why.slant, #un[data-cut='square'] .why.square, #un[data-cut='double'] .why.double { display: block; }
 
-  .exam { display: grid; grid-template-columns: minmax(0, 1fr) 214px; gap: 12px 26px; align-items: start; }
+  .exam { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: 12px 24px; align-items: start; }
   .ladder { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(100%, 430px); padding: 26px 6px 6px; border-radius: 4px; background: var(--ph-well); box-shadow: inset 0 2px 0 rgb(0 0 0 / 0.3), inset 2px 0 0 rgb(0 0 0 / 0.14), 0 1.5px 0 rgb(255 255 255 / 0.6); }
   .exam :global(.stake) { width: 100%; }
   .ladder button { position: relative; display: grid; justify-items: center; gap: 5px; min-height: 52px; padding: 5px 0; border: 0; border-radius: 4px; background: none; font-size: 14px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -208,15 +211,16 @@ const speeds = [-1000, -500, 0, 500, 1000];
   .ladder [data-flag]::before { content: ''; position: absolute; left: 50%; top: -22px; width: 2.5px; height: 27px; background: #26251f; }
   .ladder [data-flag]::after { content: ''; position: absolute; left: calc(50% + 2px); top: -22px; border: solid transparent; border-width: 6.5px 0 6.5px 17px; border-left-color: #f08a00; }
   .unit { position: absolute; left: 8px; top: 5px; font-size: 12.5px; }
-  .pad { display: grid; gap: 7px; justify-items: stretch; }
-  .window { height: 58px; margin-bottom: 3px; background: #04130e; box-shadow: 0 0 0 4px #1f1e18, 0 5.5px 0 rgb(255 255 255 / 0.5); }
-  .pad :global(.ph-key) { min-height: 50px; }
+  .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; justify-items: stretch; }
+  .window :global(canvas) { scroll-margin: 64px 0 90px; }
+  .window { grid-column: 1 / -1; height: 108px; margin-bottom: 6px; background: #04130e; box-shadow: 0 0 0 4px #1f1e18, 0 5.5px 0 rgb(255 255 255 / 0.5); }
+  .pad :global(.ph-key) { min-height: 50px; padding-inline: 8px; white-space: nowrap; }
   #un[data-testing] .pad :global(.ph-key:not(:disabled)) { --face: #ffd35a; --side: #a87c14; }
   .again, .unmute { min-height: 44px; border: 0; background: none; font-size: 15px; text-decoration: underline 1.5px var(--ph-red); text-underline-offset: 5px; }
   .again:disabled { opacity: 0.62; text-decoration: none; }
   .again:hover:not(:disabled), .unmute:hover { background: var(--shell-hover); }
   .unmute[hidden] { display: none; }
-  .lives { display: flex; justify-content: center; gap: 9px; }
+  .lives { display: flex; align-items: center; justify-content: center; gap: 9px; }
   .lives i { width: 15px; height: 15px; border-radius: 50%; background: #ff4a30; box-shadow: 0 0 0 3px #26251f, 0 0 8px 2px rgb(255 74 48 / 0.6); }
   .lives i[data-lost] { background: #4b1912; box-shadow: 0 0 0 3px #26251f; }
   .extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
@@ -276,9 +280,7 @@ const speeds = [-1000, -500, 0, 500, 1000];
     .drawer :global(.panel) { padding: 22px 12px; }
     .bench { gap: 26px; }
     .exam { grid-template-columns: minmax(0, 1fr); }
-    .pad { grid-template-columns: 1fr 1fr; }
-    .window { grid-column: 1 / -1; height: 74px; margin-bottom: 6px; }
-    .lives { align-items: center; }
+    .window { height: 112px; }
     .lab-ask { font-size: 17px; }
     .pair { grid-template-columns: minmax(0, 1fr); }
     .myths dt { font-size: 17px; }

@@ -36,6 +36,8 @@ const { from, to, class: className } = Astro.props;
   .key:hover { background: linear-gradient(rgb(0 0 0 / 0.42), transparent 9px), var(--shell-hover); }
   .black:hover { background: linear-gradient(transparent 80%, rgb(0 0 0 / 0.2) 81%), var(--shell-hover); }
   .key[data-now] { box-shadow: inset 0 -5px 0 #d32c1a; }
+  /* 考完一次標兩個音：第二個用螢幕上那座山的顏色 */
+  .key[data-second] { box-shadow: inset 0 -5px 0 #6fd0ff; }
   .key[data-down] { transform: translateY(2px); }
   .key:focus-visible { z-index: 2; outline: 3px solid var(--ph-guess); outline-offset: -3px; }
 </style>

@@ -3,17 +3,19 @@
  * 畫面在 pages/physics/uncertainty.astro 與 components/physics/uncertainty/。
  */
 import { clamp, createLoop, createRng, damp, debug, fitCanvas, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { BEAM, GLASS, glowDot, glowStroke, GUESS, bet, button, scope, toggle, type Beam } from '@/lib/physics/bench';
+import { BEAM, GUESS, bet, button, scope, toggle, type Beam } from '@/lib/physics/bench';
 import { EarTest, need, RUNGS, verdict } from './ear';
 import { nameOf } from './keys';
 import { claimed, hzOf, NM_PER_MS, overlap, samples, shapeOf, speedOf, type Cut } from './packet';
+import { drawPeek, SECOND } from './peek';
 import { drawTape, WINDOW } from './tape';
 
 const LONG = 200;
 const SHORT = 2.4;
 /** 換成電子之後，螢幕左右兩邊是每秒幾公里 */
 const VMAX = 1200;
-const SECOND = '#6fd0ff';
+/** 考完攤開來講的那兩個音：La 和高半音的 La♯ */
+const A4: [number, number] = [69, 70];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -41,6 +43,8 @@ export function deck() {
   /** 帶子還會轉幾秒；沒人碰就自己停，不會一直嘟下去 */
   let rolling = 8;
   let lit = 0;
+  /** 正在考的兩個音；考完攤在螢幕上的那兩個 */
+  let pair: [number, number] | null = null;
 
   // ---------- 聲音 ----------
   const play = (note = midi, length = ms, delay = 0) => {
@@ -133,6 +137,7 @@ export function deck() {
     key.dataset.down = '';
     take();
     midi = note;
+    pair = null;
     show();
     mute = 0;
     preview();
@@ -169,11 +174,13 @@ export function deck() {
     write(blur, b);
     cutter.setAttribute('aria-valuenow', ms.toFixed(1));
     cutter.setAttribute('aria-valuetext', electron ? `剩下 ${a.toFixed(1)} 奈米，速度糊掉正負每秒 ${b.toFixed(0)} 公里` : `剩下 ${ms.toFixed(1)} 毫秒，音高糊掉正負 ${hz.toFixed(0)} 赫茲`);
-    const center = hzOf(midi);
+    // 考完攤開兩座山的時候，下面也是兩個鍵一起標
+    const on = testing || electron ? [] : (pair ?? [midi]);
     for (const k of keys) {
       const note = Number(k.dataset.midi);
-      k.style.setProperty('--lit', testing || electron ? '0' : (shape.bright(((hzOf(note) - center) * ms) / 1000) ** 0.8).toFixed(3));
-      k.toggleAttribute('data-now', !electron && !testing && note === midi);
+      k.style.setProperty('--lit', Math.max(0, ...on.map((m) => shape.bright(((hzOf(note) - hzOf(m)) * ms) / 1000) ** 0.8)).toFixed(3));
+      k.toggleAttribute('data-now', on.includes(note));
+      k.toggleAttribute('data-second', on[1] === note);
     }
     paintTape();
   };
@@ -192,7 +199,8 @@ export function deck() {
     xs.sort((a, b) => a - b);
     const ys = xs.map((x) => {
       const q = electron ? ((x - 0.5) * 2 * VMAX) / speedOf(1, ms * NM_PER_MS) : ((hzOf(lo + x * (hi - lo)) - hzOf(note)) * ms) / 1000;
-      return 0.05 + 0.72 * shape.bright(q);
+      // 兩座山並排時矮一點，中間上方要留給「疊了幾成」
+      return 0.05 + (pair ? 0.6 : 0.72) * shape.bright(q);
     });
     const { g } = beam;
     g.save();
@@ -206,8 +214,6 @@ export function deck() {
     g.restore();
     beam.line(ys, { color, width: 2.4 }, xs);
   };
-  /** 考完把兩個音都攤開來 */
-  let pair: [number, number] | null = null;
   crt.draw((beam) => {
     if (testing) return;
     hill(beam, pair ? pair[0] : midi, BEAM);
@@ -230,8 +236,11 @@ export function deck() {
   crt.overlay((beam) => {
     if (testing) return beam.text('考試中，不能看頻譜', 0.5, 0.5, { anchor: 'center', size: beam.width < 480 ? 17 : 22 });
     if (pair) {
-      beam.text('第一聲', 0.02, 0.9, { color: BEAM });
-      beam.text('第二聲', 0.98, 0.9, { color: SECOND, anchor: 'right' });
+      const [a, b] = pair.map((m) => `${nameOf(m)} ${hzOf(m).toFixed(0)}`);
+      beam.text(a, 0.02, 0.9, { color: BEAM });
+      beam.text(`${b} Hz`, 0.98, 0.9, { color: SECOND, anchor: 'right' });
+      // 刀還可以拉：拉開一點，看它們什麼時候分開
+      beam.text(`疊了 ${Math.round(blurred(pair) * 100)}%`, 0.5, 0.9, { color: GUESS, anchor: 'center' });
       return;
     }
     if (electron) {
@@ -276,37 +285,17 @@ export function deck() {
   const high = button('un-high', () => answer?.(true));
   const again = button('un-again', () => asking && void ring());
 
-  /** 按鍵上面的小窗：現在是第幾聲。用看的考時，換成兩段波形並排，同樣的時間尺 */
   const peek = fitCanvas($('un-window'));
-  const drawPeek = () => {
-    const { ctx: g, width: w, height: h } = peek;
-    peek.clear(GLASS);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const say = (text: string, x: number, y: number, size: number, color: string) => {
-      g.font = `700 ${size}px 'PingFang TC', 'Noto Sans TC', sans-serif`;
-      g.fillStyle = color;
-      g.fillText(text, x, y);
-    };
-    if (!testing || !pair) return say(testing ? '' : pair ? '考完了' : '按「考我」開始', w / 2, h / 2, 14, '#5fae84');
-    pair.forEach((note, i) => {
-      const color = i ? SECOND : BEAM;
-      const mid = w * (i ? 0.75 : 0.25);
-      if (looking) {
-        const span = Math.min(ms * 1.5, WINDOW);
-        const wide = w * 0.44;
-        glowStroke(g, () => {
-          for (let x = 0; x <= wide; x += 0.5) {
-            const t = (x / wide - 0.5) * span;
-            g.lineTo(mid - wide / 2 + x, h * 0.4 - Math.exp(-4 * (t / ms) ** 2) * Math.sin((2 * Math.PI * hzOf(note) * t) / 1000) * h * 0.3);
-          }
-        }, color, 1.3, 0.6);
-        return;
-      }
-      const on = playing === i + 1;
-      glowDot(g, mid, h * 0.38, on ? 9 : 4, on ? color : '#1d4a35', on ? 1.4 : 0);
-    });
-    say(asking ? (looking ? '第二段比較密，還是疏？' : '第二聲呢？') : playing ? `第 ${playing} 聲` : '', w / 2, h * 0.8, 14, asking ? GUESS : '#c8ffe0');
+  /** 考完的那一格是幾毫秒。成績單不跟著刀動，才會一直和紙條上寫的一樣 */
+  let graded: number | null = null;
+  const blurred = ([a, b]: [number, number], length = ms) => overlap(hzOf(b) - hzOf(a), length, shapes.slant.sigmaF);
+  const paintPeek = () => {
+    peek.clear();
+    drawPeek(peek.ctx, peek.width, peek.height,
+      graded ? { kind: 'graded', notes: A4, ms: graded, shape: shapes.slant, overlapped: blurred(A4, graded) }
+      : !testing || !pair ? { kind: 'idle' }
+      : looking ? { kind: 'look', notes: pair, ms, asking }
+      : { kind: 'listen', playing, asking });
   };
   const ring = async () => {
     asking = false;
@@ -340,6 +329,7 @@ export function deck() {
       testing = true;
       root.dataset.testing = '';
       setCut('slant');
+      graded = null;
       while (!ear.over) {
         marks(ear);
         hearts(ear.wrong);
@@ -352,6 +342,7 @@ export function deck() {
         const higher = await new Promise<boolean>((done) => (answer = done));
         answer = null;
         asking = false;
+        low.disabled = high.disabled = again.disabled = true;
         const right = higher === up;
         ear.answer(right);
         hearts(ear.wrong);
@@ -367,14 +358,19 @@ export function deck() {
       low.disabled = high.disabled = again.disabled = true;
       // 攤開第一次開始分不清楚的那一格
       const stuck = RUNGS[Math.min(ear.rung, RUNGS.length - 1)];
-      pair = [69, 70];
+      pair = A4;
+      midi = A4[0];
       crt.wipe();
       await slide(stuck);
+      graded = stuck;
+      // 紙條吐出來會把小窗往下推；手機上推到畫面外面就看不到那兩座山了，等它吐完再捲回來
+      setTimeout(() => peek.canvas.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }), 520);
       return ear;
     },
-    verdict: (guess, ear) => verdict(guess, ear.reached, overlap(hzOf(70) - hzOf(69), ms, shapes.slant.sigmaF), looking),
+    verdict: (guess, ear) => verdict(guess, ear.reached, blurred(A4, graded!), looking),
     reset() {
       pair = null;
+      graded = null;
       hearts(0);
       marks(null);
       show();
@@ -394,8 +390,12 @@ export function deck() {
       (event.key === 'ArrowUp' ? high : low).el.click();
     }
   });
-  const look = toggle('un-look', (on) => (looking = on));
-  looking = look.on;
+  const look = toggle('un-look', (on) => see(on));
+  const see = (on: boolean) => {
+    looking = on;
+    root.toggleAttribute('data-looking', on);
+  };
+  see(look.on);
   const unmute = $<HTMLButtonElement>('un-unmute');
   const deaf = () => (unmute.hidden = !sound.muted);
   unmute.addEventListener('click', () => (sound.muted = false));
@@ -498,7 +498,7 @@ export function deck() {
     render() {
       spins.forEach((el, i) => el.style.setProperty('--spin', `${(turn * (i ? 1.28 : 0.92)).toFixed(1)}deg`));
       if (lit > 0) paintTape();
-      drawPeek();
+      paintPeek();
     },
   });
   marks(null);
