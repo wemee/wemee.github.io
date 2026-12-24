@@ -40,7 +40,7 @@ export function legacyRun(kind: LegacyPlayer, model: StairsWeightsAgent, seed: n
 export const median = (values: number[]) => values.slice().sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /**
- * 舊版的規則 AI（文章〈從規則引擎到控制理論的失敗實驗〉講的就是它）：
+ * 舊版的規則 AI（文章 /blog/stairs-rl-success/ 寫到的規則 AI 就是它）：
  * 左、右、不動各往前模擬 90 步，挑分數高的；選定方向就鎖住到離開這一階為止。
  */
 function createRules(): Act {
