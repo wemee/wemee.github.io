@@ -53,6 +53,11 @@ describe('機台清單', () => {
 });
 
 describe('畫面檔', () => {
+  it('清單裡每一台都有自己的短片，螢幕上不會貼紙條', () => {
+    const known = new Set(machines.map((m) => m.id));
+    expect(row.filter((m) => known.has(m.id) && !(m.poster && m.video)).map((m) => m.title)).toEqual([]);
+  });
+
   it('寫了 clip 的都有短片和第一格的圖', () => {
     for (const m of machines.filter((m) => m.clip)) {
       expect(has(`/works/hall/${m.id}.mp4`), m.id).toBe(true);

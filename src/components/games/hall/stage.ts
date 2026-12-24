@@ -11,14 +11,11 @@ import { spread } from './layout';
 import type { Machine } from './machines';
 import { LAMPS, LIGHTING, letters, paint, room, type Model } from './parts';
 import { recordOf } from './records';
+import { createRoam } from './roam';
 import { buildRoom } from './room';
 import { createTune, fx } from './tune';
 
 const LAST = 'wemee:hall:last';
-/** 沒人碰的時候，每台看幾秒 */
-const LINGER = 6;
-/** 玩家放著不動多久，機器又開始自己逛 */
-const BORED = 45;
 /** 沒人站在前面時，螢幕留多少亮度 */
 const REST = 0.42;
 
@@ -138,7 +135,7 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
         if (calm && open) redraw();
       });
     } else {
-      const paper = closed();
+      const paper = noPicture();
       show(paper, 640, 400);
       unit.tone.set(0.4, 0.38, 0.3);
     }
@@ -186,30 +183,53 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   /** 站定之後往螢幕靠過去 0–1 */
   let lean = 0;
   let clock = 0;
-  let idle = 0;
-  let touched = false;
+  const roam = createRoam(cameBack);
+  /** 滑鼠在哪。手指不算：點完就不在那裡了 */
+  let mouse: { x: number; y: number } | null = null;
   let lights = { on: false, since: -9 };
-  let drag: { x: number; foot: number; v: number; moved: boolean } | null = null;
+  let drag: { x: number; foot: number; v: number; moved: boolean; hit: number; front: number } | null = null;
   let spin: { from: number; to: number; t: number; time: number; ticks: number } | null = null;
   let leaving = '';
 
   const nearest = (x: number) => units.reduce((best, u, i) => (Math.abs(u.x - x) < Math.abs(units[best].x - x) ? i : best), 0);
   const wake = () => {
-    idle = 0;
-    if (!touched) {
-      touched = true;
+    const first = !roam.touched;
+    roam.wake();
+    if (first) {
       root.dataset.touched = '';
-      // 自己在輪播的時候不要一直唸
-      $('[data-caption]').setAttribute('aria-live', 'polite');
       // 有人急著往裡面走，就不要一台一台慢慢開
       for (const u of units) u.boot = Math.min(u.boot, clock + 0.15);
     }
   };
 
+  /**
+   * 有人伸手了（按下去、按鍵盤）：從這一刻起機台不會自己換。
+   * 要是它零點幾秒前才剛自己換掉，先退回去——那個人按的是換之前看到的那台。
+   */
+  function settle(): void {
+    const i = roam.meant(here);
+    wake();
+    if (i !== here) go(i);
+  }
+
+  /** 有人正要決定：滑鼠停在字幕或按鈕上，或鍵盤焦點在店裡 */
+  const zones = ['.caption', '.go', '.wall', '.plan'].map((q) => $(q));
+  function deciding(): boolean {
+    const m = mouse;
+    const over = m && zones.some((z) => {
+      const r = z.getBoundingClientRect();
+      return m.x > r.left - 12 && m.x < r.right + 12 && m.y > r.top - 12 && m.y < r.bottom + 12;
+    });
+    return !!over || !!root.querySelector(':focus-visible');
+  }
+
   function go(i: number, byHand = true): void {
     const next = clamp(i, 0, units.length - 1);
     if (byHand) wake();
     if (spin || leaving) return;
+    if (!byHand) roam.slipped(here);
+    // 自己在逛的時候不要一直唸
+    $('[data-caption]').setAttribute('aria-live', byHand ? 'polite' : 'off');
     if (next !== here) {
       here = next;
       caption();
@@ -302,20 +322,14 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
       const lit = i === here && near < 0.75 && !spin && entry < 0.55 && clock > u.boot;
       if (lit && !u.awake) {
         u.awake = true;
-        if (touched) fx.wake(0);
+        if (roam.touched) fx.wake(0);
       }
       if (!lit && near > 1.05) u.awake = false;
       u.on = u.awake ? Math.min(1, u.on + dt / 0.55) : Math.max(0, u.on - dt / 0.35);
       if (!u.awake && u.on < 0.75) u.on = 0;
     }
-    if (!calm && !leaving && !diving) {
-      idle += dt;
-      const patience = touched ? BORED + LINGER : LINGER;
-      if (idle > patience && entry === 0 && !drag && !document.querySelector('dialog[open]')) {
-        idle = touched ? BORED : 0;
-        go((here + 1) % units.length, false);
-      }
-    }
+    // 走到第一台前面才開始算時間
+    if (!calm && !leaving && !diving && entry === 0 && roam.tick(dt, () => !!drag || deciding() || !!document.querySelector('dialog[open]'))) go((here + 1) % units.length, false);
   }
 
   const eye = new Vector3(), aim = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3();
@@ -499,7 +513,8 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button || leaving) return;
-    drag = { x: e.clientX, foot, v: 0, moved: false };
+    // 按下去那一刻指到誰就是誰，放開時鏡頭可能已經走掉了。這裡還不能算操作：手機捲頁面也是從按下去開始
+    drag = { x: e.clientX, foot, v: 0, moved: false, hit: hit(e), front: roam.meant(here) };
   });
   addEventListener('pointermove', (e) => {
     if (!drag || spin) return;
@@ -523,7 +538,7 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   });
   const drop = (e: PointerEvent) => {
     if (!drag) return;
-    const { moved, v } = drag;
+    const { moved, v, hit: i, front } = drag;
     const cancelled = e.type === 'pointercancel';
     drag = null;
     delete root.dataset.drag;
@@ -537,9 +552,8 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
       return;
     }
     if (cancelled || e.target !== canvas) return;
-    const i = hit(e);
     if (i < 0) return wake();
-    if (i === here && entry < 0.3) enter(i);
+    if (i === front && entry < 0.3) enter(i);
     else go(i);
   };
   addEventListener('pointerup', drop);
@@ -567,9 +581,10 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (step) {
       e.preventDefault();
+      settle();
       go(here + step);
       if (t.closest('[data-map]')) links[here].focus({ preventScroll: true });
-    } else if (e.key === 'Enter' && (t === document.body || t === root)) enter(here);
+    } else if (e.key === 'Enter' && (t === document.body || t === root)) { settle(); enter(here); }
     else if (e.key === 'Home' && t.closest('[data-map]')) { e.preventDefault(); links[0].focus({ preventScroll: true }); }
     else if (e.key === 'End' && t.closest('[data-map]')) { e.preventDefault(); links.at(-1)!.focus({ preventScroll: true }); }
   });
@@ -597,6 +612,23 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   });
   plan.addEventListener('pointermove', (e) => plan.hasPointerCapture(e.pointerId) && walkTo(e));
   plan.addEventListener('dragstart', (e) => e.preventDefault());
+  // 投幣和左右鈕以按下去那一刻為準；網址也一起退回去，中鍵、⌘ 點、長按開新分頁才不會跑掉
+  $('.go').addEventListener('pointerdown', settle, true);
+  // 滑鼠還在動就是有人在看。pointerover 是給滑鼠沒動、東西自己移到它底下的時候
+  for (const type of ['pointermove', 'pointerover'] as const) {
+    root.addEventListener(type, (e) => {
+      if (e.pointerType !== 'mouse') return;
+      if (mouse && mouse.x === e.clientX && mouse.y === e.clientY) return;
+      mouse = { x: e.clientX, y: e.clientY };
+      roam.stir();
+    });
+  }
+  root.addEventListener('pointerleave', () => { mouse = null; });
+  // 按下的那顆亮一下。不用 :active：觸控要等一下才算，快快點一下會整個跳過
+  for (const b of root.querySelectorAll<HTMLElement>('.go > *, .wall > *')) {
+    b.addEventListener('pointerdown', () => { b.dataset.press = ''; });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(type, () => setTimeout(() => delete b.dataset.press, 90));
+  }
   play.addEventListener('click', (e) => {
     if (!plainClick(e)) return;
     e.preventDefault();
@@ -605,12 +637,15 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   $('[data-prev]').addEventListener('click', () => go(here - 1));
   $('[data-next]').addEventListener('click', () => go(here + 1));
   $('[data-lucky]').addEventListener('click', lucky);
-  const power = $<HTMLButtonElement>('[data-lights]');
-  power.addEventListener('click', () => {
+  const setLights = (on: boolean, since = clock) => {
+    lights = { on, since };
+    root.toggleAttribute('data-lit', on);
+    $('[data-lights-word]').textContent = on ? '關燈' : '開燈';
+  };
+  $('[data-lights]').addEventListener('click', () => {
     wake();
-    lights = { on: !lights.on, since: clock };
-    power.setAttribute('aria-pressed', String(lights.on));
-    root.toggleAttribute('data-lit', lights.on);
+    root.dataset.lamp = '';
+    setLights(!lights.on);
     fx.breaker();
     if (lights.on) for (const s of [80, 300, 560]) setTimeout(fx.strike, s);
     if (calm) redraw();
@@ -621,7 +656,7 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   /* ================= 聲音 ================= */
 
   const tune = createTune(() => {
-    if (!touched || spin || leaving) return [];
+    if (!roam.touched || spin || leaving) return [];
     return units.flatMap((u) => {
       const d = (u.x - foot) / 1.5;
       const gain = Math.exp(-d * d * 0.62) * (u.on > 0 ? 1 : 0.42);
@@ -675,6 +710,7 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
   addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
     leaving = '';
+    mouse = null;
     delete root.dataset.leaving;
     shown = -1;
     caption();
@@ -687,9 +723,9 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
 
   debug({
     loop, units, renderer, camera, room, go, lucky, enter, sound,
-    lights: (on: boolean) => { lights = { on, since: clock - 9 }; root.toggleAttribute('data-lit', on); },
+    lights: (on: boolean) => setLights(on, clock - 9),
     /** 立刻站到第 i 台前面，螢幕亮好 */
-    jump: (i: number) => { touched = true; entry = 0; dive = 0; diving = 0; here = i; foot = footBefore = units[i].x; speed = 0; caption(); },
+    jump: (i: number) => { roam.wake(); entry = 0; dive = 0; diving = 0; here = i; foot = footBefore = units[i].x; speed = 0; caption(); },
     lean: (v: number) => { lean = v; },
     entry: (v: number) => { entry = v; },
     /** 擺拍：指定燈亮的台、站哪、看哪，畫一張就停住（門口圖與分享圖用） */
@@ -755,8 +791,8 @@ function average(source: CanvasImageSource, out: Vector3): void {
   out.multiplyScalar((0.45 * Math.min(1, loud * 3) + 0.4 * loud) / loud);
 }
 
-/** 還沒有畫面的機台：貼一張「調整中」 */
-function closed(): Texture {
+/** 還沒有畫面的機台：貼一張紙條。遊戲是好的，不能讓人以為壞了 */
+function noPicture(): Texture {
   return paint(640, 400, (g, w, h) => {
     g.fillStyle = '#10131a';
     g.fillRect(0, 0, w, h);
@@ -765,8 +801,8 @@ function closed(): Texture {
     g.rotate(-0.05);
     g.fillStyle = '#f3ecd8';
     g.fillRect(-190, -120, 380, 240);
-    letters(g, '調整中', -180, -110, 360, 150, { font: FONT.hand, weight: 400, fill: '#b8261a', fit: 0.9 });
-    letters(g, '下次來就好了', -180, 40, 360, 60, { font: FONT.hand, weight: 400, fill: '#17151f', fit: 0.7 });
+    letters(g, '投幣就能玩', -180, -110, 360, 150, { font: FONT.hand, weight: 400, fill: '#b8261a', fit: 0.9 });
+    letters(g, '只是海報還沒貼', -180, 40, 360, 60, { font: FONT.hand, weight: 400, fill: '#17151f', fit: 0.7 });
     g.restore();
   });
 }

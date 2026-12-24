@@ -42,8 +42,8 @@ export const machines: MachineSpec[] = [
   { id: 'collision', shape: 'steel', time: '3 下到 3141592 下', width: 1.75, font: 'sans', part: 'clank', clip: [508, 288] },
   // 下面這幾台是從隔壁借來的：本來不算遊戲，但也玩得起來
   { id: 'maze', shape: 'faucet', time: '看 10 秒就放不下', width: 1.45, font: 'round', part: 'water', clip: [512, 256] },
-  { id: 'pikmin-t3', shape: 'mushroom', time: '倒數到冒菇', width: 1.4, font: 'round', part: 'clock' },
-  { id: 'parking', shape: 'parking', time: '停車用的，不是遊戲', width: 1.3, font: 'sans', part: 'beep' },
+  { id: 'pikmin-t3', shape: 'mushroom', time: '倒數到冒菇', width: 1.4, font: 'round', part: 'clock', clip: [480, 300] },
+  { id: 'parking', shape: 'parking', time: '停車用的，不是遊戲', width: 1.3, font: 'sans', part: 'beep', clip: [480, 300] },
 ];
 
 export interface Machine extends MachineSpec {
@@ -51,7 +51,7 @@ export interface Machine extends MachineSpec {
   blurb: string;
   href: string;
   color: string;
-  /** 靜態畫面的網址；沒有就在螢幕貼一張「調整中」 */
+  /** 靜態畫面的網址；沒有就在螢幕貼一張紙條，說投幣就能玩 */
   poster?: string;
   video?: string;
 }
