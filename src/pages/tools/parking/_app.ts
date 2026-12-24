@@ -525,14 +525,17 @@ function renderGuide() {
   const g = guide();
   const far = $('.far'), how = $('.how');
   walk.hidden = view === 'away';
-  walk.disabled = !target;
+  // 沒寫字、沒照片又沒位置，回來什麼都認不到：這顆按鈕改成請他寫
+  const lost = !target && !shown.label && !shown.photo;
+  walk.disabled = !target && !lost;
   walk.setAttribute('aria-pressed', String(walking));
   const near = !!g && g.meters <= g.near;
   walk.toggleAttribute('data-guiding', !!g && !near);
   walk.toggleAttribute('data-near', near);
   const show = (big: string, small: string) => { far.textContent = big; how.textContent = small; };
 
-  if (!target) show('認字就好', locating === 'sampling' ? '位置在背後抓，不用等。' : '停的時候收不到 GPS，沒有箭頭。');
+  if (lost) show('寫一下停哪', locating === 'sampling' ? '位置還在抓，地下室可能抓不到。' : '沒有字也沒有位置，回來會找不到。');
+  else if (!target) show(shown.label ? '認字就好' : '認照片就好', locating === 'sampling' ? '位置在背後抓，不用等。' : locating === 'denied' ? '沒有給位置，所以沒有箭頭。' : '停的時候收不到 GPS，沒有箭頭。');
   else if (!g) show('帶我走回去', myProblem === 'denied' ? '你沒有給位置，去瀏覽器的網站設定打開。' : myProblem ? '抓不到你在哪，走到空曠一點的地方。' : stopFollow ? '在找你在哪…' : `停的時候誤差 ${Math.round(target.accuracy)} 公尺。`);
   else if (g.meters <= g.near) {
     // 剛停好的人就站在車旁邊，不用告訴他車在旁邊
@@ -599,7 +602,11 @@ function setWalking(on: boolean) {
   } else if (facing?.from === 'compass') facing = null;
   if (place) { layout(); renderText(); }
 }
-walk.addEventListener('click', () => { noise.press(); setWalking(!walking); });
+walk.addEventListener('click', () => {
+  noise.press();
+  if (shown && !placeOf(shown)) openTyping();
+  else setWalking(!walking);
+});
 
 /* ---------------- 地圖 ---------------- */
 const mapBox = $('.mapbox');
