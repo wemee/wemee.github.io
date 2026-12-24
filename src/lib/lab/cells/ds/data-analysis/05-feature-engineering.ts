@@ -1,6 +1,5 @@
-import { damp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
-import { actor, nameTag, nearest, paint, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, nameTag, nearest, paint, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, ticks, type Ctx } from '@/lib/lab/plot';
@@ -283,14 +282,11 @@ export default defineCell({
       lay();
       const goal = edges(view, view.lo, view.hi);
       const k = out.reduced ? 1e3 : 20;
-      let gap = 0;
-      view.bars.forEach((x, i) => {
-        view.bars[i] = damp(x, goal[i], k, dt);
-        gap = Math.max(gap, Math.abs(goal[i] - view.bars[i]));
-      });
+      view.bars.forEach((x, i) => (view.bars[i] = chase(x, goal[i], k, dt, 0.3)));
       const { corr: to } = carve(view.parch, view.lo, view.hi);
-      view.shown = Number.isFinite(to) && Number.isFinite(view.shown) ? damp(view.shown, to, k / 2, dt) : to;
-      if (!walk(crowd, dt, out.reduced) && gap < 0.3 && !(Math.abs(view.shown - to) > 0.002)) return false;
+      view.shown = Number.isFinite(to) && Number.isFinite(view.shown) ? chase(view.shown, to, k / 2, dt, 0.002) : to;
+      const there = view.bars.every((x, i) => x === goal[i]) && Object.is(view.shown, to);
+      if (!walk(crowd, dt, out.reduced) && there) return false;
     });
 
     const handle = (p: { x: number; y: number }) => {

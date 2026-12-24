@@ -1,6 +1,5 @@
-import { damp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
-import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -160,12 +159,9 @@ export default defineCell({
       lay();
       const k = out.reduced ? 1e3 : 7;
       const to = score(view.now);
-      view.shown = damp(view.shown, to, k, dt);
-      view.ring = damp(view.ring, found ? 1 : 0, k, dt);
-      if (!walk(crowd, dt, out.reduced) && Math.abs(view.shown - to) < 0.2 && Math.abs(view.ring - Number(found)) < 0.02) {
-        view.shown = to;
-        return false;
-      }
+      view.shown = chase(view.shown, to, k, dt, 0.2);
+      view.ring = chase(view.ring, Number(found), k, dt, 0.02);
+      if (!walk(crowd, dt, out.reduced) && view.shown === to && view.ring === Number(found)) return false;
     });
     stage.hover((p) => {
       view.pick = p ? nearest(crowd, p, 9) : kept;

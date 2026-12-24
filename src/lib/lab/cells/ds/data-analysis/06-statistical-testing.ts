@@ -1,7 +1,7 @@
-import { clamp, damp, ease, lerp } from '@/lib/kit/juice';
+import { clamp, ease, lerp } from '@/lib/kit/juice';
 import { createRng } from '@/lib/kit/rng';
 import { INK } from '@/lib/lab/colors';
-import { actor, LIT, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, LIT, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -136,9 +136,18 @@ export function histogram(pile: number[], { from, width }: { from: number; width
   }
   return bins;
 }
-/** 1.2e-58 → 1.2 × 10⁻⁵⁸ */
+/** 橫軸從哪到哪。人少的時候差距可以到 ±1，兩端再多留一點，站在 ±1 的長條才畫得完 */
+export const reach = (n: number): [number, number] => (n <= 80 ? [-1.1, 1.1] : [-0.4, 0.7]);
+/** 橫軸的刻度：0.2 或 0.5 一格，印一位小數就是真正的位置。交給 ticks 自己挑，窄的圖會挑到 0.25 */
+export function marks([a, b]: [number, number]): number[] {
+  const per = b - a > 1.5 ? 2 : 5;
+  const out = [];
+  for (let k = Math.ceil(a * per - 1e-9); k <= b * per + 1e-9; k++) out.push(k / per);
+  return out;
+}
+/** 1.2e-58 → 1.2 × 10⁻⁵⁸。0.0528 印三位：印成 0.05 就看不出它有沒有過門檻 */
 export const science = (p: number) =>
-  p >= 0.01 ? p.toFixed(2) : p.toExponential(1).replace(/e-(\d+)/, (_, n: string) => ` × 10⁻${[...n].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join('')}`);
+  p >= 0.01 ? p.toFixed(p < 0.1 ? 3 : 2) : p.toExponential(1).replace(/e-(\d+)/, (_, n: string) => ` × 10⁻${[...n].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join('')}`);
 
 export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const { wide, crowd: [cx], plot } = split(w, h);
@@ -181,17 +190,20 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   // 運氣堆出來的山，和真的那條線
   const [px, py, pw, ph] = plot;
   const head = wide ? 72 : 52;
-  const ax = axes(ctx, { box: [px, py + head, pw, ph - head], x: v.range, y: [0, 1], yticks: false, size: wide ? 13 : 12, xlabel: '女性生還率 − 男性生還率', xformat: (t) => t.toFixed(1).replace('-', '−') });
+  const ax = axes(ctx, { box: [px, py + head, pw, ph - head], x: v.range, y: [0, 1], xticks: marks(v.range), yticks: false, size: wide ? 13 : 12, xlabel: '女性生還率 − 男性生還率' });
   const [ix, iy, iw, ih] = ax.inner;
   const unit = (ih - 6) / Math.max(v.tallest, 1);
   const wideBar = ax.px(v.grid.width) - ax.px(0);
   ctx.fillStyle = INK.blue;
   for (const [k, n] of histogram(v.pile, v.grid)) {
-    const x = ax.px(v.grid.from + k * v.grid.width);
-    if (x < ix || x + wideBar > ix + iw + 1) continue;
+    // 只看 10 個人時一格很寬，站在 ±1 的那根會超出圖：裁掉超出去的，不能整根不畫
+    const from = ax.px(v.grid.from + k * v.grid.width);
+    const x = Math.max(from, ix) + 0.5;
+    const wd = Math.min(from + wideBar, ix + iw) - x - 0.5;
+    if (wd <= 0) continue;
     // 不多的時候看得到一輪一塊
-    if (unit > 5) for (let i = 0; i < n; i++) ctx.fillRect(x + 0.5, iy + ih - (i + 1) * unit + 1, wideBar - 1, unit - 1);
-    else ctx.fillRect(x + 0.5, iy + ih - n * unit, wideBar - 1, n * unit);
+    if (unit > 5) for (let i = 0; i < n; i++) ctx.fillRect(x, iy + ih - (i + 1) * unit + 1, wd, unit - 1);
+    else ctx.fillRect(x, iy + ih - n * unit, wd, n * unit);
   }
   // 左上角記運氣，線頂上寫真的那一次
   ctx.font = `${wide ? 14 : 13}px ${SANS}`;
@@ -250,7 +262,7 @@ export default defineCell({
     steady(out);
     const rng = createRng();
     const all = PEOPLE.map(actor);
-    const view: View = { people: PEOPLE, actors: all, label: [], real: 0, test: { chi2: 0, p: 1 }, pile: [], range: [-0.4, 0.7], grid: grid(PEOPLE, SURVIVED, 1.1), tallest: 6, flights: [], time: 0 };
+    const view: View = { people: PEOPLE, actors: all, label: [], real: 0, test: { chi2: 0, p: 1 }, pile: [], range: reach(PEOPLE.length), grid: grid(PEOPLE, SURVIVED, 1.1), tallest: 6, flights: [], time: 0 };
     let truth: number[] = [];
     let goal = 0;
     let since = 0;
@@ -312,20 +324,18 @@ export default defineCell({
         }
         report();
       }
-      const wide = scale();
-      view.range = [damp(view.range[0], wide[0], k, dt), damp(view.range[1], wide[1], k, dt)];
+      const wide = reach(view.people.length);
+      view.range = [chase(view.range[0], wide[0], k, dt, 0.002), chase(view.range[1], wide[1], k, dt, 0.002)];
       const top = Math.max(6, ...histogram(view.pile, view.grid).values()) * 1.12;
-      view.tallest = damp(view.tallest, top, k, dt);
-      const busy = Math.abs(view.range[0] - wide[0]) > 0.002 || Math.abs(view.tallest - top) > 0.05;
-      if (!walk(all, dt, out.reduced) && !busy && view.pile.length >= goal && !view.flights.length) return false;
+      view.tallest = chase(view.tallest, top, k, dt, 0.05);
+      const there = view.range[0] === wide[0] && view.range[1] === wide[1] && view.tallest === top;
+      if (!walk(all, dt, out.reduced) && there && view.pile.length >= goal && !view.flights.length) return false;
     });
     stage.tap(() => {
       goal = view.pile.length + 1;
       out.say(null);
     });
 
-    /** 人少的時候差距可以很大，橫軸要拉開 */
-    const scale = (): [number, number] => (view.people.length <= 80 ? [-1, 1] : [-0.4, 0.7]);
     const report = () => {
       const { pile, real, people, test } = view;
       const n = people.length;
@@ -356,7 +366,7 @@ export default defineCell({
         view.real = gap(view.people, truth);
         view.test = chi2(view.people);
         view.pile = [];
-        const [a, b] = scale();
+        const [a, b] = reach(n);
         view.grid = grid(view.people, truth, b - a);
         settled();
         size = '';

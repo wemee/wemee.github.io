@@ -1,5 +1,5 @@
 /**
- * 八張圖上的字：不出界、不互相疊、不被線劃過。每一格都把可以拖的地方拖過一輪，在幾種螢幕寬度各看一次。
+ * 八張圖上的字：不出界、不互相疊、不被線劃過，刻度寫的數字就是它的位置。每一格都把可以拖的地方拖過一輪，在幾種螢幕寬度各看一次。
  * 這裡沒有真的字型，字寬用等寬 0.6、中文 1、黑體數字 0.6 估，寧可估寬一點。
  */
 import { expect, it } from 'vitest';
@@ -20,7 +20,8 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 
 /** 假的畫布：不畫，只記下每個字和每條粗線在哪裡 */
 function recorder() {
-  const words: (Rect & { s: string })[] = [];
+  /** x、y 是 fillText 收到的那個點，刻度就對著它 */
+  const words: (Rect & { s: string; x: number; y: number })[] = [];
   const lines: Rect[] = [];
   let path: Rect[] = [];
   let pen = { x: 0, y: 0 };
@@ -61,7 +62,7 @@ function recorder() {
       const h = size() * 0.8;
       const x0 = ctx.textAlign === 'center' ? x - w / 2 : ctx.textAlign === 'right' ? x - w : x;
       const y0 = ctx.textBaseline === 'middle' ? y - h / 2 : ctx.textBaseline === 'top' ? y : y - h;
-      words.push({ s, x0, y0, x1: x0 + w, y1: y0 + h });
+      words.push({ s, x, y, x0, y0, x1: x0 + w, y1: y0 + h });
     },
   });
   return { ctx: ctx as Ctx, words, lines };
@@ -70,15 +71,39 @@ function recorder() {
 const hit = (a: Rect, b: Rect) => a.x0 < b.x1 - 0.5 && b.x0 < a.x1 - 0.5 && a.y0 < b.y1 - 0.5 && b.y0 < a.y1 - 0.5;
 
 /** 畫一次，回傳看不清楚的地方 */
-function trouble(w: number, h: number, paint: (ctx: Ctx) => void): string[] {
+function trouble(w: number, h: number, paint: (ctx: Ctx) => void, ticks?: 'x' | 'y'): string[] {
   const { ctx, words, lines } = recorder();
   paint(ctx);
-  const bad: string[] = [];
+  const bad: string[] = ticks ? skewed(words, ticks) : [];
   words.forEach((a, i) => {
     if (a.x0 < -0.5 || a.x1 > w + 0.5 || a.y0 < -0.5 || a.y1 > h + 0.5) bad.push(`「${a.s}」出界`);
     for (const b of words.slice(i + 1)) if (hit(a, b)) bad.push(`「${a.s}」疊到「${b.s}」`);
     for (const l of lines) if (hit(a, l)) bad.push(`「${a.s}」被線劃過`);
   });
+  return bad;
+}
+
+/**
+ * 同一排（或同一欄）的刻度，數字差多少，位置就要差多少。
+ * -0.25、0、0.25、0.5 印成 -0.3、0.0、0.3、0.5，在這裡就會對不起來
+ */
+function skewed(words: { s: string; x: number; y: number }[], along: 'x' | 'y'): string[] {
+  const across = along === 'x' ? 'y' : 'x';
+  const rows = new Map<string, { v: number; at: number }[]>();
+  for (const w of words) {
+    if (!/^−?\d\.\d+$/.test(w.s)) continue;
+    const key = w[across].toFixed(2);
+    rows.set(key, [...(rows.get(key) ?? []), { v: Number(w.s.replace('−', '-')), at: w[along] }]);
+  }
+  const bad: string[] = [];
+  for (const row of rows.values()) {
+    if (row.length < 3) continue;
+    const [a, b] = [row[0], row.at(-1)!];
+    for (const t of row) {
+      const off = Math.abs(a.at + ((t.v - a.v) / (b.v - a.v)) * (b.at - a.at) - t.at);
+      if (!(off < 0.5)) bad.push(`刻度 ${row.map((t) => t.v).join('、')} 的 ${t.v} 差了 ${off.toFixed(1)}px`);
+    }
+  }
   return bad;
 }
 
@@ -88,10 +113,10 @@ const SCREENS = [[847, 400], [704, 420], [608, 330], [358, 290], [328, 290], [76
 const crowd = PEOPLE.map((p) => ({ ...actor(p), here: 0 }));
 const settle = (list: Actor[]) => list.forEach((a) => Object.assign(a, a.to));
 
-function check(name: string, states: (w: number, h: number) => Iterable<[string, (ctx: Ctx) => void]>) {
+function check(name: string, states: (w: number, h: number) => Iterable<[string, (ctx: Ctx) => void]>, ticks?: 'x' | 'y') {
   it(name, () => {
     const bad = new Set<string>();
-    for (const [w, h] of SCREENS) for (const [state, paint] of states(w, h)) for (const t of trouble(w, h, paint)) bad.add(`${w}×${h} ${state}：${t}`);
+    for (const [w, h] of SCREENS) for (const [state, paint] of states(w, h)) for (const t of trouble(w, h, paint, ticks)) bad.add(`${w}×${h} ${state}：${t}`);
     expect([...bad]).toEqual([]);
   });
 }
@@ -129,7 +154,7 @@ check('04 y 軸拉到哪都一樣', function* (w, h) {
     const all = c4.bars(by);
     for (const low of [0, 0.1, 0.2, 0.3, 0.44]) for (const high of [0.6, 0.8, 1]) yield [`${by} ${low}～${high}`, (ctx) => void c4.draw(ctx, w, h, { crowd, by, bars: all, low, high, pick: null })];
   }
-});
+}, 'y');
 
 check('05 把手停在哪都不壓到字', function* (w, h) {
   for (const parch of [true, false]) {
@@ -142,7 +167,7 @@ check('05 把手停在哪都不壓到字', function* (w, h) {
       }
     }
   }
-});
+}, 'y');
 
 check('06 人多人少，刻度和 p 值都印得完', function* (w, h) {
   const rng = createRng(3);
@@ -151,7 +176,7 @@ check('06 人多人少，刻度和 p 值都印得完', function* (w, h) {
     const actors = people.map((p) => crowd[p.i]);
     const label = people.map((p) => Number(p.alive));
     const pile = Array.from({ length: rounds }, () => c6.gap(people, rng.shuffle(label)));
-    const range: [number, number] = n <= 80 ? [-1, 1] : [-0.4, 0.7];
+    const range = c6.reach(n);
     const v: c6.View = { people, actors, label, real: c6.gap(people, label), test: c6.chi2(people), pile, range, grid: c6.grid(people, label, range[1] - range[0]), tallest: 6, flights: [], time: 9 };
     c6.arrange(v, w, h);
     settle(actors);
@@ -160,6 +185,29 @@ check('06 人多人少，刻度和 p 值都印得完', function* (w, h) {
   for (const n of [10, 20, 40, 80]) for (let seed = 0; seed < 31; seed++) yield show(n, seed, 0);
   for (const n of [10, 80, 160, 320, 891]) for (const rounds of [1, 100]) yield show(n, 0, rounds);
   yield show(10, 4, 1000);
+}, 'x');
+
+it('06 橫軸 0.2 一格；人少的時候 0.5 一格，−1 和 1 一定在，站在那裡的長條也畫得到', () => {
+  expect(c6.marks(c6.reach(891))).toEqual([-0.4, -0.2, 0, 0.2, 0.4, 0.6]);
+  expect(c6.marks(c6.reach(80))).toEqual([-1, -0.5, 0, 0.5, 1]);
+  // 每一輪都要畫得到：長條的高度全部加起來，要和 300 輪疊成一根一樣高
+  const rng = createRng(3);
+  for (let seed = 0; seed < 31; seed++) {
+    const people = c6.sample(10, seed);
+    const label = people.map((p) => Number(p.alive));
+    const range = c6.reach(10);
+    const actors = people.map((p) => crowd[p.i]);
+    const total = (pile: number[]) => {
+      let sum = 0;
+      const { ctx } = recorder();
+      Object.assign(ctx, { fillRect: (...[, , , h]: number[]) => (sum += h) });
+      const v: c6.View = { people, actors, label, real: 0, test: { chi2: 0, p: 1 }, pile, range, grid: c6.grid(people, label, range[1] - range[0]), tallest: 300, flights: [], time: 9 };
+      c6.draw(ctx, 847, 400, v);
+      return sum;
+    };
+    const pile = Array.from({ length: 300 }, () => c6.gap(people, rng.shuffle(label)));
+    expect(total(pile), `random_state=${seed}`).toBeCloseTo(total(pile.map(() => 0)), 6);
+  }
 });
 
 check('07 你是誰都放得下', function* (w, h) {

@@ -1,6 +1,5 @@
-import { damp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
-import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { axes, SANS, ticks, type Axes, type Box, type Ctx } from '@/lib/lab/plot';
@@ -229,12 +228,10 @@ export default defineCell({
     out.loop((dt) => {
       lay();
       const k = out.reduced ? 1e3 : 26;
-      view.low = damp(view.low, out.values.low, k, dt);
-      view.high = damp(view.high, out.values.high, k, dt);
-      const still = Math.abs(view.low - out.values.low) + Math.abs(view.high - out.values.high) < 0.0005;
-      // 停在剛剛好的值上：分母很小，差 0.0005 就會讓圖上寫 10.0 倍、那句話說 10.1 倍
-      if (still) ((view.low = out.values.low), (view.high = out.values.high));
-      if (!walk(crowd, dt, out.reduced) && still) return false;
+      const { low, high } = out.values;
+      view.low = chase(view.low, low, k, dt, 0.0003);
+      view.high = chase(view.high, high, k, dt, 0.0003);
+      if (!walk(crowd, dt, out.reduced) && view.low === low && view.high === high) return false;
     });
 
     /** 手指離哪條邊近 */

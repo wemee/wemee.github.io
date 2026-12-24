@@ -1,6 +1,6 @@
-import { clamp, damp } from '@/lib/kit/juice';
+import { clamp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
-import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -220,11 +220,15 @@ export default defineCell({
     out.loop((dt) => {
       lay();
       const k = out.reduced ? 1e3 : 8;
-      let gap = 0;
-      const go = (a: number, b: number) => ((gap = Math.max(gap, Math.abs(a - b))), damp(a, b, k, dt));
+      let there = true;
+      const go = (a: number, b: number) => {
+        const next = chase(a, b, k, dt, 0.0005);
+        there &&= next === b;
+        return next;
+      };
       view.at = go(view.at, predict(view.x));
       steps(view.x).forEach((s, i) => (view.steps[i] = { from: go(view.steps[i].from, s.from), to: go(view.steps[i].to, s.to) }));
-      if (!walk(crowd, dt, out.reduced) && gap < 0.0005) return false;
+      if (!walk(crowd, dt, out.reduced) && there) return false;
     });
 
     stage.hover((p) => {

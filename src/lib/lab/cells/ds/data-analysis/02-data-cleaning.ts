@@ -1,6 +1,5 @@
-import { damp } from '@/lib/kit/juice';
 import { INK } from '@/lib/lab/colors';
-import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
+import { actor, chase, figure, nameTag, nearest, pack, paint, place, walk, type Actor } from '@/lib/lab/crowd';
 import { defineCell } from '@/lib/lab/live/cell';
 import { snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Box, type Ctx } from '@/lib/lab/plot';
@@ -192,9 +191,9 @@ export default defineCell({
     out.loop((dt) => {
       lay();
       const k = out.reduced ? 1e3 : 5;
-      view.shown.rate = damp(view.shown.rate, goal.rate, k, dt);
-      view.shown.rows = damp(view.shown.rows, goal.rows, k, dt);
-      if (!walk(crowd, dt, out.reduced) && Math.abs(view.shown.rows - goal.rows) < 0.2) return false;
+      view.shown.rate = chase(view.shown.rate, goal.rate, k, dt, 0.0001);
+      view.shown.rows = chase(view.shown.rows, goal.rows, k, dt, 0.2);
+      if (!walk(crowd, dt, out.reduced) && view.shown.rate === goal.rate && view.shown.rows === goal.rows) return false;
     });
 
     const lineAt = (p: { x: number; y: number }) =>

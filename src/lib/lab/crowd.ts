@@ -86,6 +86,16 @@ export function place(actors: Actor[], block: Block, x: number, y: number, fill:
   });
 }
 
+/**
+ * 追上目標，差不到 close 就直接站上去。damp 永遠差一點點，停在那裡的話圖上的數字就是錯的：
+ * 0.2034 停在 0.2054 會印成 0.21，停在 0.998 的橫軸會少掉 1.0 那個刻度。
+ * 圖上印得出來的值都用這個，迴圈用 === 判斷到了沒。
+ */
+export function chase(from: number, to: number, rate: number, dt: number, close: number): number {
+  const next = damp(from, to, rate, dt);
+  return Math.abs(next - to) < close ? to : next;
+}
+
 /** 往目標走一步。全部到位就回傳 false；第一次出現的人直接站在位子上 */
 export function walk(actors: Actor[], dt: number, reduced: boolean): boolean {
   let moving = false;
