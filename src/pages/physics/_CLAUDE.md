@@ -123,7 +123,7 @@ CHSH 的 S 是 2√2、穿隧的 R + T = 1。這些用眼睛看 canvas 是驗不
 - 這一頁把房間的燈關掉：在頁面裡覆寫 `.room` 與 `--ph-ink`，沒有動 layout。選擇器要比 layout 的重（`.ph .room.room`）：
   一樣重時 dev 看起來對，build 之後 CSS 順序相反，暗房會變回灰綠牆。**改這頁的外觀一律看 build＋preview。**
 - 紙條講的比較（「剛才全黑的地方」「燈一樣、縫一樣」）要看繩子上有沒有那張，沒打過的、旋鈕轉過的都不能拿來比；`words` 的 `seen` 管這件事。
-- 「三張存成一張圖」在電腦上自己下載，手機才走 `shareCanvas`：Mac 的 Chrome 也有 `navigator.share`，會開系統分享而不存檔。
+- 「三張存成一張圖」走共用的 `shareCanvas`：用手指的裝置開分享面板，用滑鼠的直接下載。
 
 ### tunneling
 - split-step Fourier + Strang 分裂，**天生么正**，所以機率總和恆為 1，不靠事後歸一化。
