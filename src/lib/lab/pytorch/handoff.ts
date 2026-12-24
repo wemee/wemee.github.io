@@ -28,6 +28,13 @@ export function giveBack(out: Out<any>) {
   });
 }
 
+/**
+ * 按下去的那一刻，在 giveBack 把畫面放回去之前叫一次。
+ * 復原後圖上的東西會換位子，等放開才找，找到的就是別張；所以按下時先記住他看到的是誰。
+ */
+export const beforeGiveBack = (out: Out<any>, fn: (e: PointerEvent) => void) =>
+  cellOf(out)?.addEventListener('pointerdown', fn, { capture: true, signal: out.signal });
+
 /** 按「復原」時，在圖上動過的東西也要一起放回去；共用的那顆只管程式碼上的值 */
 export const onReset = (out: Out<any>, fn: () => void) => resetOf(out)?.addEventListener('click', fn, { signal: out.signal });
 

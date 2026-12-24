@@ -7,7 +7,7 @@ import loopCell from '../cells/ml/pytorch/03-training-loop';
 import cnnCell from '../cells/ml/pytorch/04-cnn';
 import regCell from '../cells/ml/pytorch/05-regularization';
 import gpuCell from '../cells/ml/pytorch/06-gpu';
-import transferCell from '../cells/ml/pytorch/07-transfer-learning';
+import transferCell, { readWall, seats, sortWall } from '../cells/ml/pytorch/07-transfer-learning';
 import capstoneCell from '../cells/ml/pytorch/08-capstone';
 import type { CellDef } from '../live/cell';
 import { cellRoot, fakeDom, layOut } from '../live/fakeDom';
@@ -22,10 +22,10 @@ const load = (name: string): ArrayBuffer => {
 
 describe('示範演到一半就有人動手', () => {
   const lessons = { '01': tensorCell, '02': foldCell, '03': loopCell, '04': cnnCell, '05': regCell, '06': gpuCell, '07': transferCell, '08': capstoneCell } as Record<string, CellDef<any>>;
-  const mount = (def: CellDef<any>) => {
+  const mount = (def: CellDef<any>, asleep = true) => {
     fakeDom();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true); // 動畫迴圈睡著，只看值和那句話，不必真的訓練
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(asleep); // 動畫迴圈睡著，只看值和那句話，不必真的訓練
     vi.stubGlobal('fetch', async (url: string) => {
       const body = load(url.split('/').at(-1)!);
       return { ok: true, arrayBuffer: async () => body, blob: async () => new Blob([]) };
@@ -63,6 +63,15 @@ describe('示範演到一半就有人動手', () => {
         send(canvas, 'pointerdown', ...a);
         for (let k = 1; k <= 5; k++) send(canvas, 'pointermove', a[0] + ((b[0] - a[0]) * k) / 5, a[1] + ((b[1] - a[1]) * k) / 5);
         send(canvas, 'pointerup', ...b);
+      },
+      canvas: () => root.querySelector('canvas')!,
+      /** 在圖上點一下 */
+      tap: (x: number, y: number) => {
+        const canvas = root.querySelector('canvas')!;
+        layOut(canvas, [0, 0, canvas.clientWidth, canvas.clientHeight]);
+        send(canvas, 'pointerdown', x, y);
+        send(canvas, 'pointerup', x, y);
+        canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
       },
       end: () => (live.destroy(), vi.useRealTimers(), vi.unstubAllGlobals(), vi.restoreAllMocks()),
     };
@@ -136,6 +145,26 @@ describe('示範演到一半就有人動手', () => {
     }
   });
 
+  it('07：示範停在亂數那面牆時點照片，換上去的就是點的那張', async () => {
+    const wall = readWall(load('pytorch-horse-ship.bin'));
+    const { horse, ship } = Object.fromEntries(Object.entries(transferCell.params).map(([k, p]: any) => [k, p.value]));
+    const { lean, taught } = sortWall(wall, false, horse, ship);
+    for (const i of [0, 17, 40, 63, 90].filter((n) => !taught.includes(n))) {
+      const { live, onRun, wait, canvas: picture, tap, end } = mount(transferCell, false);
+      await wait(50);
+      void live.demo();
+      await wait(held(transferCell)[0]);
+      expect(live.values.weights).toBe('None');
+      const canvas = picture();
+      const { x, y, s } = seats(canvas.clientWidth, canvas.clientHeight, lean, taught).spots[i];
+      tap(x + s / 2, y + s / 2);
+      await wait(1500);
+      const want = wall.label[i] ? { horse, ship: wall.ships.indexOf(i) } : { horse: wall.horses.indexOf(i), ship };
+      expect(live.values, `第 ${i} 張`).toMatchObject({ weights: 'ResNet18_Weights.DEFAULT', ...want });
+      expect(onRun).toHaveBeenCalledTimes(1);
+      end();
+    }
+  });
   it('08：先拿掉 load_state_dict 再剪，點回來時跟沒剪過、有載權重的答案比', async () => {
     const { wait, say, click, stroke, end } = mount(capstoneCell);
     await wait(50);

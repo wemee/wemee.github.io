@@ -4,7 +4,7 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
-import { giveBack } from '@/lib/lab/pytorch/handoff';
+import { beforeGiveBack, giveBack } from '@/lib/lab/pytorch/handoff';
 import { manualSeed, softmax } from '@/lib/lab/torch';
 
 /** 牆上的照片：CIFAR-10 測試集裡各 48 張馬和船，順序打散 */
@@ -289,15 +289,21 @@ export default defineCell({
       }
     });
     const at = (x: number, y: number) => {
-      const i = plan?.spots.findIndex((s) => x >= s.x && x < s.x + s.s && y >= s.y && y < s.y + s.s) ?? -1;
+      const i = plan ? where(plan.spots, view).findIndex((s) => x >= s.x && x < s.x + s.s && y >= s.y && y < s.y + s.s) : -1;
       return i < 0 ? null : i;
     };
     stage.hover((p) => {
       view.hover = p && at(p.x, p.y);
       stage.canvas.style.cursor = view.hover === null ? '' : 'pointer';
     });
-    stage.tap((p) => {
-      const i = at(p.x, p.y);
+    let pressed: number | null = null;
+    beforeGiveBack(out, (e) => {
+      const { left, top, width } = stage.canvas.getBoundingClientRect();
+      const zoom = stage.width / width;
+      pressed = e.target === stage.canvas ? at((e.clientX - left) * zoom, (e.clientY - top) * zoom) : null;
+    });
+    stage.tap(() => {
+      const i = pressed;
       if (i === null || !wall || view.taught.includes(i)) return;
       view.hover = null;
       if (wall.label[i]) out.set('ship', wall.ships.indexOf(i));
