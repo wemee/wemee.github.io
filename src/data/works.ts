@@ -137,11 +137,11 @@ export const works: Work[] = [
   tool({ id: 'notepad', title: '快速記事本', href: '/tools/notepad/', topics: ['文字', '資料', '影像'], blurb: '打開就寫，截圖直接貼。關掉再開，字還在。', since: '2026-01', color: '#d8a200' }),
   tool({ id: 'todo', title: '免登入待辦清單', href: '/tools/todo/', topics: ['文字'], blurb: '想到什麼打進去，做完勾掉。不用註冊。', since: '2026-01', color: '#2e8b57' }),
   tool({ id: 'parking', title: '停車位置記錄器', href: '/tools/parking/', topics: ['地圖', '無線電'], blurb: '停好車按一下，回來找車時看地圖走過去。', since: '2026-07', color: '#1e6fd9' }),
-  tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '丟截圖進來就解，打字進去就產生一張。', since: '2025-05', color: '#22252b' }),
-  tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？裁一裁、縮一縮再存。HEIC 也吃。', since: '2026-01', color: '#c2553f' }),
-  tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '排好一張 4×6 去超商印，比照相館便宜很多。', since: '2026-01', color: '#4a90b8' }),
+  tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '打字就變成一張。塗花它，看它還掃不掃得到。', since: '2025-05', color: '#22252b' }),
+  tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？夾扁就好，HEIC 也吃。', since: '2026-01', color: '#e2321f' }),
+  tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '照片丟進來就對好頭，排滿一張 4×6 去印。', since: '2026-01', color: '#ffc61a' }),
   tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
-  tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '產一批通過檢查碼的假卡號、假身分證字號，拿去測表單。', since: '2026-06', color: '#5b7083' }),
+  tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '檢查碼對的假身分證與卡號，改一碼看它抓不抓得到。', since: '2026-06', color: '#5b7083' }),
   tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '輸入剩多久，算幾點冒菇。12 組一起倒數。', since: '2026-04', color: '#d94f70' }),
 ];
 
