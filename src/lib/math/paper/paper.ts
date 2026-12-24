@@ -362,7 +362,6 @@ export class Paper extends Plot {
       },
     });
     el.addEventListener('keydown', (e) => {
-      delete el.dataset.hand;
       const ends = typeof step === 'function' && { Home: [-Infinity, 0], End: [Infinity, 0] }[e.key];
       const dir = ends || { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
       if (!dir) return;
@@ -450,6 +449,8 @@ export class Paper extends Plot {
       to.el.focus({ preventScroll: true });
     };
     this.canvas.addEventListener('pointerdown', (e) => hand(e, e.button ? null : this.near(at(e), REACH)), { signal });
+    // 有些課自己先攔走方向鍵，所以在外層聽
+    this.el.addEventListener('keydown', (e) => delete (e.target as HTMLElement).dataset.hand, { signal, capture: true });
     // 抓點挨得很近的時候，48px 的按鈕會蓋到隔壁：按到的是上面那一顆，但離手最近的才算
     this.el.addEventListener('pointerdown', (e) => {
       const over = this.grips.find(({ grip }) => grip.el === e.target);

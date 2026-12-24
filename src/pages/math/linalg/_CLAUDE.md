@@ -40,7 +40,7 @@
 - 特徵向量第二幕（一牆鐘追紅針，就是 power iteration）：`eigenWall.ts`。牆上固定有一個鐘站在 ×1 那條線上，`chase()` 特別處理它，不然會被小數誤差推走。沒人碰的時候只借一個鐘示範（黃底那個），演完撥回去；整面牆要留給使用者自己按，「追了幾次」也不算示範的。
 - 奇異值分解第一幕（格子布疊出照片）：`svd.ts` 是 one-sided Jacobi，不經過 AᵀA；`svdDraw.ts` 的 `plan()` 排版面、`hang()` 排曬衣繩；`svdMount.ts` 接線。題庫五張在 `svdPics/`，96×96 灰階。夾子會拉到右邊那欄底下，那一欄加東西要先過 `CLIP_UP`，`svdLayout.test.ts` 從小手機到大螢幕都排一遍。手機橫拿（又寬又矮）走 `beside()`：圖吃滿高度，布、繩子、按鈕都在右半邊。紙上是哪張圖看 `title`，它只在 `show()` 裡和圖一起換；沒載到就是 `null`。格子紙上從黑格開始的一筆，碰到白格是接著塗，整筆都在黑格上放手才擦。使用者選的照片只在瀏覽器裡縮小，不上傳。
 - 奇異值分解第二幕（方鐘：轉、拉、再轉）：`svdTurn.ts`，三步的矩陣是 `svd.ts` 的 `walk()`。直角會吸住針，停在上面（`STAY`）才算找到，掃過去不算。軌道上圓球和字的距離在 `railSize()`，圓球按住會變大，改大小要一起算。
-- 鬧鐘的甲上蓋在哪，由 `passStamp.ts` 的 `stampSpot()` 找空地，再交給 `test.stampAt()`；換鐘的長相要順便改 `BODY`。照片那課換圖時叫 `test.lift()`。
+- 鬧鐘的甲上蓋在哪，由 `passStamp.ts` 的 `stampSpot()` 找空地，寫進 `--stamp-*`；換鐘的長相要順便改 `BODY`。照片那課換圖時叫 `test.lift()`。
 - `eigenSvdMounts.test.ts` 在 jsdom 裡真的轉鐘、畫格子、蓋章。
 
 圖是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以頁面把 `.paper-blob` 藏起來，黃點自己畫。
