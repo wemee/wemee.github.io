@@ -284,8 +284,9 @@ export default defineCell({
   invite: '把 `early_stopping_rounds` 拖到 1，看它多沒耐心。',
   code: `
     model = XGBClassifier(
-        n_estimators=1000, learning_rate=[[lr]], max_depth=[[depth]],
-        early_stopping_rounds=[[rounds]], eval_metric="logloss", random_state=42,
+        early_stopping_rounds=[[rounds]], eval_metric="logloss",
+        n_estimators=1000, random_state=42,
+        learning_rate=[[lr]], max_depth=[[depth]],
     )
     model.fit(X_train, y_train, eval_set=[(X_train, y_train), (X_val, y_val)], verbose=False)
     model.best_iteration  # 停在第幾棵

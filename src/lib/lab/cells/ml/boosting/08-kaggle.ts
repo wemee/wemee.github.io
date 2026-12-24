@@ -170,10 +170,13 @@ export default defineCell({
   ask: '驗證第一名，上場還是第一嗎？',
   invite: '選一棵押它，再按黃色那行拆開測試集。',
   code: `
-    search = RandomizedSearchCV(XGBClassifier(), param_dist, n_iter=20, cv=4, scoring="roc_auc", random_state=7)
+    pick = [[place]]  # 先押驗證分數第幾名
+    search = RandomizedSearchCV(
+        XGBClassifier(eval_metric="logloss", random_state=7),
+        param_dist, n_iter=20, cv=4, scoring="roc_auc", random_state=7, n_jobs=-1,
+    )
     search.fit(X_train, y_train)
-    pick = [[place]]  # 押驗證分數第幾名
-    [[open|print(f"測試集 AUC: {roc_auc_score(y_test, y_proba):.4f}")]]
+    [[open|roc_auc_score(y_test, y_proba)]]
   `,
   params: {
     place: num(1, { min: 1, max: TEAMS, label: '押驗證分數第幾名' }),
@@ -188,7 +191,7 @@ export default defineCell({
     const view: View = { runners: Array.from({ length: TEAMS }, () => ({ x: 0, up: 0, hop: 0 })), bet: BY_CV[0], exam: 0, now: CV_RANK, seal: 1 };
     let placed = false;
     let cheer = 0;
-    const stage = out.canvas({ height: (w) => (w >= 640 ? [320, 400] : [300, 370]), label: '二十組參數的排名' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w >= 640 ? [300, 400] : [284, 370]), label: '二十組參數的排名' }, (ctx, w, h) => {
       const { X } = layout(w, h);
       if (!placed) view.runners.forEach((r, t) => (r.x = X(CV_RANK[t])));
       placed = true;

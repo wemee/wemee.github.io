@@ -26,7 +26,7 @@ function plant(nodes: number[][]): Bud {
   };
   return grow(0, 0);
 }
-export const ROOTS: Record<number, Bud> = { 2: plant(data['2'].nodes), 15: plant(data['15'].nodes) };
+export const ROOTS: Record<'2' | '15', Bud> = { 2: plant(data['2'].nodes), 15: plant(data['15'].nodes) };
 
 export type Who = 'LGBMClassifier' | 'XGBClassifier' | 'you';
 const cuttable = (leaves: Bud[]) => leaves.filter((l) => l.kids);
@@ -224,7 +224,7 @@ export default defineCell({
     model.fit(X_train, y_train)
   `,
   params: {
-    info: num(2, { values: [2, 15], label: '50 個欄位裡有幾個真的有用' }),
+    info: pick('2', ['2', '15'], { label: '50 個欄位裡有幾個真的有用' }),
     who: pick('LGBMClassifier', ['LGBMClassifier', 'XGBClassifier', 'you'], { label: '誰來長這棵樹', show: (o) => (o === 'you' ? '你' : o) }),
     size: num(8, { min: 2, max: 8, label: '最多幾片葉子', show: (v, all) => `${all.who === 'XGBClassifier' ? 'max_leaves' : 'num_leaves'}=${v}` }),
   },
