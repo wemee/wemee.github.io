@@ -13,7 +13,6 @@ import type { CellDef } from '../live/cell';
 import { cellRoot, fakeDom, layOut } from '../live/fakeDom';
 import { mountCell } from '../live/mount';
 import { renderCode } from '../live/render';
-import { countRun } from './handoff';
 
 const load = (name: string): ArrayBuffer => {
   const f = readFileSync(`public/lab/data/${name}`);
@@ -196,10 +195,11 @@ describe('示範演到一半就有人動手', () => {
     expect(say()).toBe(invite);
     end();
   });
-  it('剪一刀、寫一個字算執行一次，程式碼上的值不變', async () => {
-    const { live, onRun, out, wait, end } = mount(capstoneCell);
+  it('剪一刀算執行一次，程式碼上的值不變', async () => {
+    const { live, onRun, stroke, wait, end } = mount(capstoneCell);
     const home = { ...live.values };
-    countRun(out(), 'load');
+    await wait(50);
+    stroke([36, 105], [36, 294]);
     await wait(400);
     expect(onRun).toHaveBeenCalledTimes(1);
     expect(live.values).toEqual(home);

@@ -3,7 +3,6 @@ import { actor, nameTag, nearest, paint, place, walk, type Actor } from '@/lib/l
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, snip } from '@/lib/lab/live/params';
 import { MONO, type Box, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { CLASSES, describe, PEOPLE, TOWNS, who, type Passenger } from '@/lib/lab/titanic';
 
 export const INDEX = {
@@ -154,7 +153,6 @@ export default defineCell({
   leaves: '規律找到了。畫成圖給別人看，會不會看錯？',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, rooms: pivot('sex', false), boxes: [], head: { h: 0, stacked: false }, fresh: 1, hot: -1, pick: null };
     let size = '';

@@ -4,7 +4,6 @@ import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { axes, bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
 import { grab } from '@/lib/lab/pytorch/grab';
-import { giveBack } from '@/lib/lab/pytorch/handoff';
 
 export const DROPOUT = [0, 0.2, 0.4, 0.6, 0.8];
 export const DECAY = [0, 0.001, 0.01];
@@ -227,7 +226,6 @@ export default defineCell({
   leaves: '每次改一個數字都要重練一遍。練得動，卻等到不想等，怎麼辦？',
 
   run(out) {
-    giveBack(out);
     let view: View | null = null;
     const stage = out.canvas({ height: (w) => (w >= 600 ? [264, 330] : [288, 300]), label: '100 張教錯的考卷' }, (ctx, w, h) => {
       if (view) draw(ctx, w, h, view);

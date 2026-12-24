@@ -4,7 +4,6 @@ import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@
 import { defineCell } from '@/lib/lab/live/cell';
 import { call, num } from '@/lib/lab/live/params';
 import { SANS, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { describe, PEOPLE } from '@/lib/lab/titanic';
 
 const N = PEOPLE.length;
@@ -126,7 +125,6 @@ export default defineCell({
   leaves: '名單到手了。可是裡面有 177 個人沒寫年齡，還有一百多列長得一模一樣，怎麼辦？',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, guess: 0.5, told: out.thumb ? 1 : 0, pick: null };
     let since = 0;

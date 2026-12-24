@@ -211,6 +211,7 @@ export default defineCell({
     function answer(n: number) {
       const { i, s } = out.values;
       if (!digits.length || solved) return;
+      out.ran();
       if (s === 1) {
         // 完全沒有訊號：不管猜什麼，都是他自己看出來的
         sound.pluck(['C4', 'D4', 'E4', 'G4', 'A4'][n % 5], { gain: 0.12 });

@@ -3,7 +3,6 @@ import { INK } from '@/lib/lab/colors';
 import { BUTTON_CSS, bytes, CREDIT, loadPhoto, once, PHOTO, photoPicker, raster, ready, style, type Raster } from '@/lib/lab/cv/photo';
 import { REJECTED } from '@/lib/lab/cv/rejected';
 import { CLASSES, normalize, shrink, SmallNet, ZH } from '@/lib/lab/cv/smallnet';
-import { talker, touched } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -246,7 +245,6 @@ export default defineCell({
     let rest = 0;
     let heard = -2;
     let target = new Float32Array(10).fill(0.1);
-    const say = talker(out);
     const view: View = { photo: null, tiny: null, box: { x: START.left, y: START.top, side: START.side }, probs: new Float32Array(10).fill(0.1), reject: 0, pins: new Map(), now: -1 };
     const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(430, w * 0.495)] : [270, w * 0.54 + 100]), label: '照片與觀景窗' }, (ctx, w, h) => draw(ctx, w, h, view));
 
@@ -405,12 +403,12 @@ export default defineCell({
       if (reject > 0) {
         const lost = REJECTED[Math.round(reject * 100)];
         const cost = lost < 0.0005 ? '一萬張考題也幾乎一張都沒退' : `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
-        say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
-      } else if (mine) say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
-      else if (!thing) say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
-      else if (thing.word === undefined) say(`這是${thing.name}。它只會十個詞，硬說是${ZH[best]}，${pct} 的把握。`);
-      else if (thing.word === best) say(`這次答對了，真的是${thing.name}，${pct} 的把握。再去框別的。`);
-      else say(`明明是${thing.name}，它說是${ZH[best]}，${pct} 的把握。`);
+        out.say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
+      } else if (mine) out.say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
+      else if (!thing) out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
+      else if (thing.word === undefined) out.say(`這是${thing.name}。它只會十個詞，硬說是${ZH[best]}，${pct} 的把握。`);
+      else if (thing.word === best) out.say(`這次答對了，真的是${thing.name}，${pct} 的把握。再去框別的。`);
+      else out.say(`明明是${thing.name}，它說是${ZH[best]}，${pct} 的把握。`);
     };
 
     /** 停手以後，把它的答案貼在那樣東西上 */
@@ -422,7 +420,7 @@ export default defineCell({
     const pin = () => {
       const i = grab || !photo ? -1 : view.now;
       // 示範經過的不算，只有一開始那隻狗先記下來
-      if (i < 0 || (!touched(out) && out.values.left !== START.left)) return;
+      if (i < 0 || (!out.el.closest('[data-touched]') && out.values.left !== START.left)) return;
       const said = target.indexOf(Math.max(...target));
       const { x, y, side } = view.box;
       view.pins.set(i, { x: x + side / 2, y: y + side / 2, said, p: target[said], right: THINGS[i].word === said });

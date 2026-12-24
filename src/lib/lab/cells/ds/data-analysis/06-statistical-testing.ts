@@ -6,7 +6,6 @@ import { actor, LIT, pack, paint, place, walk, type Actor } from '@/lib/lab/crow
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { axes, MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { PEOPLE, type Passenger } from '@/lib/lab/titanic';
 import { mt19937 } from '@/lib/lab/torch';
 
@@ -260,7 +259,6 @@ export default defineCell({
   leaves: '差距是真的。那給你一個沒見過的人，猜得出他活不活得下來嗎？',
 
   run(out) {
-    steady(out);
     const rng = createRng();
     const all = PEOPLE.map(actor);
     const view: View = { people: PEOPLE, actors: all, label: [], real: 0, test: { chi2: 0, p: 1 }, pile: [], range: reach(PEOPLE.length), grid: grid(PEOPLE, SURVIVED, 1.1), tallest: 6, flights: [], time: 0 };

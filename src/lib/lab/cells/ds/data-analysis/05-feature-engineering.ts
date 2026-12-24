@@ -4,7 +4,6 @@ import { actor, nameTag, nearest, paint, walk, type Actor } from '@/lib/lab/crow
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, ticks, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { corr, describe, PEOPLE, rate, type Passenger } from '@/lib/lab/titanic';
 
 const SURVIVED = PEOPLE.map((p) => Number(p.alive));
@@ -260,7 +259,6 @@ export default defineCell({
   leaves: '0.58 對 0.29，差了一倍。可是這會不會只是運氣好？',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, list: islands(true), parch: true, lo: 2, hi: 11, bars: [0, 0], spots: [], shown: carve(true, 2, 11).corr, pick: null };
     let size = '';

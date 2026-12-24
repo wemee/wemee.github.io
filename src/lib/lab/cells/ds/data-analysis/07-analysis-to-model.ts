@@ -5,7 +5,6 @@ import { actor, figure, nameTag, nearest, pack, paint, place, walk, type Actor }
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { describe, familySize, MEDIAN_AGE, PEOPLE, type Passenger } from '@/lib/lab/titanic';
 
 /** notebook 裡 LogisticRegression(max_iter=1000) 學到的：712 個人，random_state=42。數字由 gen_ds_cells.py 算，測試會對 */
@@ -201,7 +200,6 @@ export default defineCell({
   leaves: '五個欄位，八成準。可是這五個，真的都有用嗎？',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const x0 = NAMES.map((n) => Number(out.values[n]));
     const view: View = { crowd, x: x0, at: predict(x0), steps: steps(x0), pick: null, hot: -1 };

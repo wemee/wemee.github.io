@@ -1,7 +1,6 @@
 import { clamp, damp } from '@/lib/kit';
 import { INK, inkOn } from '@/lib/lab/colors';
 import { BUTTON_CSS, CREDIT, loadPhoto, photoPicker, raster, ready, style, type Raster } from '@/lib/lab/cv/photo';
-import { talker } from '@/lib/lab/cv/talk';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { bitmap, MONO, type Ctx } from '@/lib/lab/plot';
@@ -196,7 +195,6 @@ export default defineCell({
   leaves: '電腦手上只有這些數字。它怎麼從數字裡看出輪子和狗？',
 
   run(out) {
-    const say = talker(out);
     let view: View | null = null;
     /** 縮放時不動的那個點 */
     let focus = { ...FOCUS };
@@ -282,11 +280,11 @@ export default defineCell({
       const { n, order } = out.values;
       stage.label = `${own ? '你的照片' : '等紅燈的機車與狗'}，${n}×${n} 像素，用 ${order} 排成圖`;
       if (order === 'permute(0, 1, 2)') return;
-      if (order === 'reshape') say(n >= 24 ? '數字一個都沒少，只是排錯：一張變九張，還掉了色。' : '一格的三個數字全從同一片拿，還是隔壁三格。');
-      else if (order === 'permute(2, 1, 0)') say('高和寬對調，整張躺下來。形狀一樣，它不會報錯。');
-      else if (n <= 8) say(`${own ? '你的照片' : '一個紅燈'}放大到底就是數字，一格三個：紅、綠、藍。`);
-      else if (n <= 48) say('看得到格子了，再往左拖。在圖上拖可以換地方。');
-      else say(null);
+      if (order === 'reshape') out.say(n >= 24 ? '數字一個都沒少，只是排錯：一張變九張，還掉了色。' : '一格的三個數字全從同一片拿，還是隔壁三格。');
+      else if (order === 'permute(2, 1, 0)') out.say('高和寬對調，整張躺下來。形狀一樣，它不會報錯。');
+      else if (n <= 8) out.say(`${own ? '你的照片' : '一個紅燈'}放大到底就是數字，一格三個：紅、綠、藍。`);
+      else if (n <= 48) out.say('看得到格子了，再往左拖。在圖上拖可以換地方。');
+      else out.say(null);
     };
 
     if (!out.thumb) {

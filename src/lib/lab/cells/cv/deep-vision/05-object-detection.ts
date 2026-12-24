@@ -2,7 +2,6 @@ import { clamp, damp } from '@/lib/kit';
 import { INK, inkOn } from '@/lib/lab/colors';
 import { nms, type Box } from '@/lib/lab/cv/nms';
 import { bytes, CREDIT, loadPhoto, once, PHOTO, ready } from '@/lib/lab/cv/photo';
-import { talker } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -246,7 +245,6 @@ export default defineCell({
   leaves: '狗的框裡還夾著人和機車。能不能只要狗，連邊都不要沾到別人？',
 
   run(out) {
-    const say = talker(out);
     let all: Record<Size, Box[]> | null = null;
     /** 都用預設值的時候有幾個框 */
     let usual = 0;
@@ -319,14 +317,14 @@ export default defineCell({
       const people = kept.filter((b) => b.cls === 0).length;
       stage.label = `yolov8${size}，門檻 ${conf}：框出 ${kept.length} 樣東西，其中 ${dogs.length} 隻狗`;
       const pct = dogs.length ? Math.round(dogs[0].conf * 100) : 0;
-      if (iou >= 0.95) say(`不去重，同一樣東西被框好幾次：${people} 個「人」，${dogs.length} 隻「狗」。`);
-      else if (iou <= 0.3) say('疊到一點點就算同一個，前後擠著的人也被併掉了。');
-      else if (size === 'n' && dogs.length && conf < 0.1) say(`狗出來了，它只有 ${pct}% 的把握。代價是多收 ${kept.length - usual} 個框。`);
-      else if (size === 'n' && conf <= 0.2) say(`框越來越多，還是沒有狗。再往左。`);
-      else if (size !== 'n' && dogs.length && conf >= 0.25) say(`換大一號，它有 ${pct}% 的把握說那是狗。門檻不用動。`);
-      else if (!dogs.length && conf > 0.25) say(`門檻拉高，剩 ${kept.length} 個框。它越謹慎，漏掉的越多。`);
-      else if (dogs.length > 1) say(`門檻太低，一隻狗被框成 ${dogs.length} 隻。`);
-      else say(changed.length < 3 ? '它框了人、機車、汽車，就是沒有那隻狗。' : null);
+      if (iou >= 0.95) out.say(`不去重，同一樣東西被框好幾次：${people} 個「人」，${dogs.length} 隻「狗」。`);
+      else if (iou <= 0.3) out.say('疊到一點點就算同一個，前後擠著的人也被併掉了。');
+      else if (size === 'n' && dogs.length && conf < 0.1) out.say(`狗出來了，它只有 ${pct}% 的把握。代價是多收 ${kept.length - usual} 個框。`);
+      else if (size === 'n' && conf <= 0.2) out.say(`框越來越多，還是沒有狗。再往左。`);
+      else if (size !== 'n' && dogs.length && conf >= 0.25) out.say(`換大一號，它有 ${pct}% 的把握說那是狗。門檻不用動。`);
+      else if (!dogs.length && conf > 0.25) out.say(`門檻拉高，剩 ${kept.length} 個框。它越謹慎，漏掉的越多。`);
+      else if (dogs.length > 1) out.say(`門檻太低，一隻狗被框成 ${dogs.length} 隻。`);
+      else out.say(changed.length < 3 ? '它框了人、機車、汽車，就是沒有那隻狗。' : null);
     };
   },
 });

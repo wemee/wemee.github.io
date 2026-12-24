@@ -4,7 +4,6 @@ import { actor, nameTag, nearest, pack, paint, place, walk, type Actor } from '@
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { axes, SANS, ticks, type Axes, type Box, type Ctx } from '@/lib/lab/plot';
-import { steady } from '@/lib/lab/steady';
 import { CLASSES, describe, PEOPLE, rate, TOWNS, type Passenger } from '@/lib/lab/titanic';
 
 /** seaborn 畫類別的順序：class 是有順序的類別，其他照資料裡第一次出現的先後 */
@@ -207,7 +206,6 @@ export default defineCell({
   leaves: '圖會看了。可是有些規律藏在兩個欄位中間，要自己算一欄出來才看得到。',
 
   run(out) {
-    steady(out);
     const crowd = PEOPLE.map(actor);
     const view: View = { crowd, by: 'class', bars: bars('class'), low: 0, high: 1, pick: null };
     let size = '';

@@ -279,6 +279,7 @@ export default defineCell({
       poll();
       rustle();
       out.say(about(out.values.copy, out.values.n, i));
+      out.ran();
     });
     stage.hover((p) => {
       stage.canvas.style.cursor = p && who(p) >= 0 ? 'pointer' : '';
