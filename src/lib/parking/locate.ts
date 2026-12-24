@@ -5,10 +5,16 @@ import type { Fix } from './wayfind';
 const PER_FIX_TIMEOUT_MS = 25_000;
 /** 遲遲拿不到新座標時，可以接受多舊的快取座標 */
 const CACHED_FIX_MAX_AGE_MS = 30_000;
+/** 比這更舊就先不急著收工，等等看有沒有新的 */
+const SETTLED_MS = 10_000;
+/** 比這更舊的一律不收 */
+const STALE_MS = 120_000;
 
 export type LocateProblem = 'denied' | 'nosignal' | 'unsupported';
 
-const toFix = ({ coords }: GeolocationPosition): Fix => ({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
+const toFix = ({ coords }: GeolocationPosition): Fix => ({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, at: Date.now() });
+/** 裝置說這個座標幾毫秒前量的。差超過一天是裝置的鐘不對（舊 Safari 從 2001 年算起），當作沒說 */
+const ageOf = ({ timestamp }: GeolocationPosition) => { const age = Date.now() - timestamp; return age > 0 && age < 86_400_000 ? age : 0; };
 
 export interface SampleOptions {
   /** 每拿到更準的一筆就叫一次 */
@@ -28,6 +34,7 @@ export interface SampleOptions {
 export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geolocation }: SampleOptions): () => void {
   if (!geo) { onEnd('unsupported'); return () => {}; }
   let best: Fix | null = null;
+  let bestIsOld = false;
   let elapsed = false;
   let over = false;
 
@@ -39,14 +46,18 @@ export function sampleHere({ onBetter, onEnd, geo = globalThis.navigator?.geoloc
   const end = (problem: LocateProblem | null) => { if (!over) { stop(); onEnd(problem); } };
 
   const got = (position: GeolocationPosition) => {
-    if (over) return;
-    const fix = toFix(position);
-    if (!best || fix.accuracy < best.accuracy) onBetter((best = fix));
-    if (elapsed || best.accuracy <= GOOD_ACCURACY_M) end(null);
+    // 就算要求全新的，手機還是可能先丟出手上那一筆：開進地下室前在馬路上量的
+    const age = ageOf(position);
+    if (over || age > STALE_MS) return;
+    const fix = toFix(position), old = age > SETTLED_MS;
+    if (!best || (old === bestIsOld ? fix.accuracy < best.accuracy : bestIsOld)) { bestIsOld = old; onBetter((best = fix)); }
+    if (elapsed || (best.accuracy <= GOOD_ACCURACY_M && !bestIsOld)) end(null);
   };
-  const timer = setTimeout(() => {
+  let timer = setTimeout(() => {
     elapsed = true;
     if (best) return end(null);
+    // 有些瀏覽器給過一筆（被我們丟掉的舊座標）之後就不會再報逾時
+    timer = setTimeout(() => end('nosignal'), PER_FIX_TIMEOUT_MS);
     // 退一步接受半分鐘內的快取座標：你才剛停好車，那個點就是這裡
     geo.getCurrentPosition(got, () => { /* 交給 watchPosition 的錯誤處理 */ }, {
       enableHighAccuracy: true, timeout: PER_FIX_TIMEOUT_MS, maximumAge: CACHED_FIX_MAX_AGE_MS,

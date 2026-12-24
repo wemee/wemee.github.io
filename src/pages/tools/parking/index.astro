@@ -70,15 +70,18 @@ const faq = [
       <div class="curb">
         <div class="panel" data-for="plate">
           <p class="hint">轉到你的車位，按一下噴在地上。</p>
-          <button type="button" class="go" data-do="park"><span>停好了</span><span class="done">記好了</span><i class="tin" aria-hidden="true"><svg viewBox="0 0 64 150"><use href="#tin" /></svg></i></button>
+          <button type="button" class="go" data-do="park"><span>停好了</span><span class="done">記好了</span><small class="takes"></small><i class="tin" aria-hidden="true"><svg viewBox="0 0 64 150"><use href="#tin" /></svg></i></button>
           <div class="minor">
             <button type="button" data-do="type">打字</button>
             <button type="button" data-do="dial" hidden>用轉的</button>
             <button type="button" data-do="photo">拍柱子</button>
+            <button type="button" class="same" data-do="same" hidden>跟上次一樣 <b></b></button>
+            <button type="button" data-do="cancel" hidden>回去</button>
           </div>
         </div>
 
         <div class="panel" data-for="parked past away">
+          <button type="button" class="new" data-do="new">停在<wbr />新的地方</button>
           <div class="time">
             <p class="stay"></p>
             <p class="since"></p>
@@ -160,13 +163,14 @@ const faq = [
     <h2>我車停哪？</h2>
     <p>逛完百貨公司走出來，整層停車場長得一模一樣；出去玩隨手停路邊，回頭就忘了是哪條巷子。為了這件事再裝一個 App？不用，開網頁按一下就好。</p>
     <ul>
-      <li><strong>停車時</strong>：把字模轉到樓層、區、號碼，按「停好了」。時間和 GPS 位置會一起記。懶得轉就直接按，或拍一下旁邊的柱子。</li>
+      <li><strong>停車時</strong>：把字模轉到樓層、區、號碼，按「停好了」。時間和 GPS 位置會一起記。停在老位置就按「跟上次一樣」，懶得轉就拍一下旁邊的柱子。</li>
       <li><strong>找車時</strong>：再打開這一頁，第一眼就是那行大字。在戶外按「帶我走回去」，箭頭會指著車，手機像倒車雷達一樣越近叫越快。</li>
+      <li><strong>忘了按「開走了」</strong>：離車很遠，或停超過半天，會多一顆「停在新的地方」，直接記新的。舊的那格留著，不會亂猜你幾點開走。</li>
       <li><strong>不是數字的車位</strong>：「綠區 3-14」「全聯對面」「第三根電線桿旁邊」都能打，它會自己排滿整格。</li>
       <li><strong>地圖</strong>：地圖上同時看到車和你，也可以交給 Google 地圖步行導航，或把位置傳給要來接你的人。</li>
     </ul>
     <h2>找車定位準不準</h2>
-    <p>戶外、天空開闊的地方，手機 GPS 的誤差大約是 5 到 10 公尺，夠你走到看得見車的距離。騎樓底下、大樓之間會變差。地下停車場收不到，請認字。第一次用時瀏覽器會問要不要給位置，不給也能用，只是沒有箭頭。</p>
+    <p>戶外、天空開闊的地方，手機 GPS 的誤差大約是 5 到 10 公尺，夠你走到看得見車的距離。騎樓底下、大樓之間會變差，誤差超過 50 公尺時會直接告訴你別靠它。地下停車場收不到，請認字。第一次用時瀏覽器會問要不要給位置，不給也能用，只是沒有箭頭。</p>
   </Fragment>
 </ToolLayout>
 

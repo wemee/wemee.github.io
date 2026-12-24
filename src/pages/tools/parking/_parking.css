@@ -73,6 +73,8 @@
 .lot[data-busy] .go > .done { display: inline; }
 .lot[data-busy] .go { background: var(--paint) !important; }
 .go:active > span { top: 2px; }
+.go .takes { display: block; margin-top: 9px; padding: 0 96px 0 21px; font-size: 15px; line-height: 1.3; letter-spacing: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.go .takes:empty { display: none; }
 .go .tin { position: absolute; right: 8px; bottom: 6px; width: 84px; height: 142px; display: grid; place-items: center; touch-action: none; cursor: grab; transform-origin: 50% 90%; rotate: 9deg; transition: rotate .2s, translate .2s; }
 .go .tin svg { width: 58px; height: 136px; filter: drop-shadow(5px 8px 5px rgba(60, 40, 0, .4)); pointer-events: none; }
 @media (hover: hover) {
@@ -81,10 +83,16 @@
 }
 .lot[data-busy] .go .tin { visibility: hidden; }
 
-.minor { display: flex; align-items: center; gap: 0 18px; height: 44px; margin-top: 6px; padding-right: 48px; }
+.minor { display: flex; align-items: center; gap: 0 16px; height: 44px; margin-top: 6px; padding-right: 48px; }
 .minor button, .row header button, .legend :is(a, button) { position: relative; flex: none; min-width: 44px; height: 44px; padding: 0 2px; font-size: 17px; line-height: 44px; white-space: nowrap; text-decoration: none; }
 .minor button::after, .row header button::after, .legend :is(a, button)::after { content: ''; position: absolute; inset: auto 2px 8px; height: 2px; background: currentColor; opacity: .55; }
 @media (hover: hover) { .minor button:hover, .row header button:hover, .legend :is(a, button):hover { background: var(--yellow); color: var(--ink); } }
+/* 上次寫了一長串的，留得下多少就露多少 */
+.minor .same { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.same b { margin-left: 2px; color: var(--yellow); }
+.minor:has([data-do=cancel]:not([hidden])) { gap: 0 11px; }
+.minor:has([data-do=cancel]:not([hidden])) .same b { display: none; }
+@media (hover: hover) { .minor .same:hover b { color: inherit; } }
 .mute { position: absolute; right: 14px; bottom: 10px; width: 44px; height: 44px; display: grid; place-items: center; }
 .mute svg { width: 25px; height: 25px; }
 .mute .off, .mute[aria-pressed=true] .on { display: none; }
@@ -113,6 +121,7 @@
 .walk small { display: block; margin-top: 4px; font: 800 15px/1.35 'Road', 'Road Han', 'PingFang TC', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
 .walk[data-near] { background: none !important; color: var(--yellow); padding: 0 2px !important; }
 .walk[data-near] b { font-size: 40px; }
+.walk[data-around] { background: none !important; color: var(--paint); padding: 0 !important; }
 .walk[data-guiding] { background: none !important; color: var(--paint); padding: 0 !important; }
 .walk[data-guiding] .dial { display: grid; }
 .walk[data-guiding] b { font-size: 40px; }
@@ -127,12 +136,25 @@
 .lot[data-view=past] [data-do=photo2] { display: none; }
 .lot[data-view=away] .go { grid-area: walk / walk / walk / side; margin: 0; }
 
+/* 多半忘了按「開走了」：最上面多一顆，原本的按鈕一步都不動 */
+.new { display: none; }
+.lot[data-gone]:not([data-walking]) { --curb: 290px; }
+.lot[data-gone]:not([data-walking]) .new { display: block; grid-area: new; background: var(--yellow); color: var(--ink); font-size: 28px; line-height: 1.1; word-break: keep-all; }
+.lot[data-gone]:not([data-walking]) .panel:not([data-for=plate]) { grid-template-areas: 'new new' 'time time' 'walk side' 'minor minor'; grid-template-rows: 58px auto 1fr 44px; }
+.lot[data-gone]:not([data-walking]) .walk:not(:disabled, [data-guiding], [data-near]) { border: 4px solid var(--paint) !important; background: none !important; color: var(--paint); }
+/* 人在一公里外，不可能是現在才要開走 */
+.lot[data-gone=far] [data-do=leave] { display: none; }
+.lot[data-gone=far]:not([data-walking]) .walk { grid-area: walk / walk / walk / side; }
+@media (hover: hover) { .new:hover { background: #ffd55a !important; } }
+
 /* 走回去：字縮一點，箭頭變大 */
 .lot[data-walking] { --curb: 324px; }
-.lot[data-walking] .walk { grid-area: walk / walk / walk / side; gap: 22px; }
-.lot[data-walking] .walk .dial { --a: 168px; }
-.lot[data-walking] .walk b { font-size: 50px; }
+.lot[data-walking] .walk { grid-area: walk / walk / walk / side; gap: 18px; }
+.lot[data-walking] .walk .dial { --a: min(150px, 38vw); }
+/* 三位數的公尺也要塞得下 */
+.lot[data-walking] .walk b { font-size: min(44px, 11vw); }
 .lot[data-walking] .walk[data-near] b { font-size: 76px; }
+.lot[data-walking] .walk[data-around] b { font-size: 58px; }
 .lot[data-walking] .walk small { font-size: 17px; }
 .lot[data-walking] .slab { display: none; }
 
@@ -215,7 +237,13 @@
   .go .tin svg { width: 84px; height: 197px; }
   .minor { margin-top: 14px; }
   .minor button, .row header button, .legend :is(a, button) { font-size: 19px; }
+  /* 右邊那欄上面是空的，接在那句話底下 */
+  .minor .same { position: absolute; left: 0; top: 140px; max-width: calc(100% - 34px); height: 64px; padding: 0 18px; border: 4px solid var(--paint) !important; font-size: 23px; line-height: 56px; }
+  .minor .same::after { display: none; }
+  .minor .same b { display: inline !important; }
+  @media (hover: hover) { .minor .same:hover { border-color: var(--yellow) !important; } }
   .mute { right: 34px; bottom: 24px; }
+  .go .takes { margin-top: 12px; padding: 0 116px 0 25px; font-size: clamp(15px, 1.3vw, 21px); }
   .can svg { width: 126px; height: 296px; top: -46px; }
   .can .cone { left: -80px; top: -80px; width: 160px; height: 160px; }
 
@@ -239,6 +267,11 @@
   .lot[data-walking] [data-do=leave] { display: block; }
   .panel .minor { flex-wrap: wrap; height: auto; padding: 0; gap: 0 20px; }
   .slab { margin-right: 60px; font-size: 28px; }
+  .lot[data-gone]:not([data-walking]) .panel:not([data-for=plate]) { grid-template: 'time time' auto 'walk walk' 1fr 'minor minor' auto 'new side' 76px / 1fr 156px; gap: 14px 10px; }
+  .lot[data-gone]:not([data-walking]) .new { font-size: 25px; }
+  .lot[data-gone]:not([data-walking]) .slab { font-size: 24px; }
+  .lot[data-gone=far]:not([data-walking]) .panel:not([data-for=plate]) { grid-template-columns: 1fr 50px; }
+  .lot[data-gone=far]:not([data-walking]) .new { font-size: clamp(27px, 2.3vw, 38px); }
   .lot[data-view=away] .go { grid-area: walk; align-self: center; height: 120px; font-size: 46px; }
   .slip { inset: auto 34px 84px 0; }
   .toast { inset: auto auto 40px 40px; }
@@ -259,9 +292,14 @@
   .money b { font-size: 36px; }
   .walk { padding: 14px 16px !important; }
   .walk b { font-size: 36px; }
+  .lot[data-gone=long]:not([data-walking]) .new { font-size: 21px; }
   .hint { font-size: 27px; }
 }
 @media (max-width: 359px) {
   .minor { gap: 0 10px !important; }
   .minor button { font-size: 15px; }
+}
+@media (max-width: 379px) {
+  .walk .dial { --a: 58px; }
+  .walk[data-guiding] b { font-size: 35px; }
 }

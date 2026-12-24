@@ -4,9 +4,11 @@ import { MAX_RECORDS, parkedNow, parseRecords, placeOf, type ParkingRecord } fro
 import { cleanLabel, dialLabel, emptyDial, parseDial } from './label';
 import { layoutLabel, type Cell } from './layout';
 import { sampleHere } from './locate';
+import { createSpotter } from './spotter';
 import { bridges, loosePieces } from './stencil';
 import { BROKEN_KEY, STORAGE_KEY, changeRecords, loadRecords, patchRecord } from './store';
-import { arrivedWithin, beepGap, bearing, createWalkHeading, headingFrom, turn, windName } from './wayfind';
+import { closeness, FIX_LIVES_MS, fixAt, lastLabel, maybeMoved } from './trust';
+import { arrivedWithin, beepGap, bearing, createWalkHeading, headingFrom, turn, windName, type Fix } from './wayfind';
 
 /** 舊版真的會寫進去的一筆（docs/redesign/invariants.md 2.x 的範例） */
 const OLD = { id: '3f0c6c1e-5a55-4d5c-9b0f-0a6c1f1f2b11', lat: 25.033012, lng: 121.565412, accuracy: 12, timestamp: 1766505600000, label: 'B2 A區' };
@@ -286,6 +288,20 @@ describe('抓位置', () => {
     vi.advanceTimersByTime(5100);
     expect([got, ends]).toEqual([[35], [null]]);
   });
+  test('先來一筆一分鐘前很準的，再來一筆現在很不準的：信現在的', () => {
+    vi.setSystemTime(OLD.timestamp);
+    let ok!: PositionCallback;
+    const geo = { watchPosition: (a: PositionCallback) => { ok = a; return 7; }, clearWatch() {}, getCurrentPosition() {} } as unknown as Geolocation;
+    const got: number[] = [], ends: unknown[] = [];
+    sampleHere({ geo, onBetter: (f) => got.push(f.accuracy), onEnd: (p) => ends.push(p) });
+    const send = (accuracy: number, age: number) => ok({ coords: { latitude: 25, longitude: 121, accuracy }, timestamp: Date.now() - age } as GeolocationPosition);
+    send(6, 60_000);
+    expect(ends).toEqual([]);
+    send(400, 0);
+    send(5, 60_000);
+    vi.advanceTimersByTime(5100);
+    expect([got, ends]).toEqual([[6, 400], [null]]);
+  });
   test('不給權限、收不到、根本沒有 GPS', () => {
     const a = fakeGps(), b = fakeGps();
     const denied = run(a), lost = run(b);
@@ -294,5 +310,127 @@ describe('抓位置', () => {
     const ends: unknown[] = [];
     sampleHere({ geo: null as unknown as Geolocation, onBetter() {}, onEnd: (p) => ends.push(p) });
     expect(ends).toEqual(['unsupported']);
+  });
+});
+
+describe('能不能說得這麼肯定', () => {
+  const fix = (patch: Partial<Fix> = {}): Fix => ({ lat: 25.033, lng: 121.5654, accuracy: 8, at: 1_000_000, ...patch });
+  const r = (patch: Partial<ParkingRecord> = {}): ParkingRecord => ({ ...OLD, leftAt: null, ...patch });
+
+  test('座標會過期，而且越舊越不準', () => {
+    expect(fixAt(null, 0)).toBeNull();
+    expect(fixAt(fix(), fix().at)).toEqual(fix());
+    // 停好之前抓的：車還在開
+    expect(fixAt(fix(), fix().at + 20_000)!.accuracy).toBe(168);
+    // 停好之後抓的：五秒內照算，再晚人已經走開了
+    expect(fixAt(fix(), fix().at - 4_000)!.accuracy).toBe(8);
+    expect(fixAt(fix(), fix().at - 15_000)!.accuracy).toBe(23);
+    for (const gap of [FIX_LIVES_MS + 1, -FIX_LIVES_MS - 1, 3 * HOUR]) expect(fixAt(fix(), fix().at + gap)).toBeNull();
+  });
+
+  test('誤差超過 50 公尺，站在那個點上也不說「就在旁邊」', () => {
+    expect(closeness(3, 8, 8)).toBe('here');
+    expect(closeness(135, 8, 9)).toBe('away');
+    for (const [car, me] of [[1500, 8], [8, 1500], [51, 5]]) expect(closeness(0, car, me)).toBe('around');
+    expect(closeness(800, 1500, 8)).toBe('around');
+    expect(closeness(2400, 1500, 8)).toBe('away');
+  });
+
+  test('忘了按「開走了」：離車一公里以上，或停超過半天', () => {
+    const now = OLD.timestamp + 3 * HOUR, there = fix({ lat: OLD.lat, lng: OLD.lng });
+    expect(maybeMoved(r(), there, now)).toBeNull();
+    expect(maybeMoved(r(), null, now)).toBeNull();
+    expect(maybeMoved(r(), { ...there, lat: OLD.lat + 0.008 }, now)).toBeNull();
+    expect(maybeMoved(r(), { ...there, lat: OLD.lat + 0.02 }, now)).toBe('far');
+    // 差兩公里，但是誤差就有三公里，不能說遠
+    expect(maybeMoved(r(), { ...there, lat: OLD.lat + 0.02, accuracy: 3000 }, now)).toBeNull();
+    expect(maybeMoved(r(), there, OLD.timestamp + 13 * HOUR)).toBe('long');
+    expect(maybeMoved(r({ lat: null, lng: null, accuracy: null }), there, OLD.timestamp + 26 * HOUR)).toBe('long');
+  });
+
+  test('「跟上次一樣」先找這附近停過的，不然就是最近那次', () => {
+    const home = r({ id: 'home', label: 'B1 A01' }), office = r({ id: 'office', lat: 25.1, lng: 121.6, label: 'B4 D33' }), blank = r({ id: 'x', label: '' });
+    const all = [blank, office, home], atHome = fix({ lat: OLD.lat, lng: OLD.lng });
+    expect(lastLabel(all, atHome)).toBe('B1 A01');
+    expect(lastLabel(all, null)).toBe('B4 D33');
+    expect(lastLabel(all, { ...atHome, accuracy: 1500 })).toBe('B4 D33');
+    expect(lastLabel(all, { ...atHome, lat: 24 })).toBe('B4 D33');
+    expect(lastLabel([blank], atHome)).toBe('');
+  });
+});
+
+/** 照真的順序走一遍：抓位置 → 停 → 開走 → 再停。座標只能是停車那一刻的 */
+describe('停車時的「我在哪」', () => {
+  const A = { latitude: 25.033, longitude: 121.5654 };
+  let world: { at: { latitude: number; longitude: number; accuracy: number } | null; age: number; code: number };
+  /** at 是 null 就是收不到 */
+  const geo = {
+    watchPosition(ok: PositionCallback, bad: PositionErrorCallback) {
+      return setTimeout(() => (world.at ? ok({ coords: world.at, timestamp: Date.now() - world.age } as GeolocationPosition) : bad({ code: world.code, PERMISSION_DENIED: 1 } as GeolocationPositionError)), 100);
+    },
+    clearWatch: (id: number) => clearTimeout(id),
+    getCurrentPosition() {},
+  } as unknown as Geolocation;
+  beforeEach(() => { world = { at: { ...A, accuracy: 7 }, age: 0, code: 2 }; vi.useFakeTimers({ now: OLD.timestamp }); return () => vi.useRealTimers(); });
+
+  /** 按「停好了」，回傳最後存進紀錄的座標 */
+  function park(spotter: ReturnType<typeof createSpotter>, wait = 40_000) {
+    let saved: Fix | null = null;
+    spotter.park(Date.now(), (fix) => { saved = fix; }, () => {});
+    vi.advanceTimersByTime(wait);
+    return saved as Fix | null;
+  }
+  const open = () => { const s = createSpotter(() => {}, geo); s.look(); vi.advanceTimersByTime(200); return s; };
+
+  test('在 A 停過、開走，到地下室再停一次：沒有座標，不是 A', () => {
+    const spotter = open();
+    expect(park(spotter)).toMatchObject({ lat: A.latitude, accuracy: 7 });
+    spotter.forget(); // 開走了
+    world.at = null;
+    spotter.forget(); // 再停一次
+    spotter.look();
+    vi.advanceTimersByTime(3000);
+    expect([spotter.here, spotter.trouble]).toEqual([null, 'nosignal']);
+    expect(park(spotter)).toBeNull();
+  });
+  test('在家先開著頁面，兩分鐘後在地下室才按：沒有座標', () => {
+    const spotter = open();
+    expect(spotter.here?.lat).toBe(A.latitude);
+    world.at = null;
+    vi.advanceTimersByTime(120_000);
+    expect(spotter.here).toBeNull();
+    expect(park(spotter)).toBeNull();
+  });
+  test('十秒前在入口抓的還能用，但要老實說誤差變大', () => {
+    const spotter = open();
+    world.at = null;
+    vi.advanceTimersByTime(9_900);
+    expect(park(spotter)!.accuracy).toBeGreaterThan(80);
+  });
+  test('地下室靠 Wi-Fi 猜的 1500 公尺，蓋不掉剛剛那個', () => {
+    const spotter = open();
+    world.at = { latitude: 25.05, longitude: 121.6, accuracy: 1500 };
+    vi.advanceTimersByTime(5_000);
+    expect(park(spotter)!.lat).toBe(A.latitude);
+  });
+  test('按完就收進口袋，三小時後在別的地方醒來：不能把那裡當成停車的地方', () => {
+    const spotter = createSpotter(() => {}, geo);
+    let saved: Fix | null = null;
+    spotter.park(Date.now(), (fix) => { saved = fix; }, () => {});
+    vi.setSystemTime(Date.now() + 3 * HOUR);
+    vi.advanceTimersByTime(40_000);
+    expect(saved).toBeNull();
+  });
+  test('手機先丟出三分鐘前的舊座標：不收，也不會一直等下去', () => {
+    world.age = 180_000;
+    const spotter = createSpotter(() => {}, geo);
+    expect(park(spotter)).toBeNull();
+    expect([spotter.sampling, spotter.trouble]).toEqual([false, 'nosignal']);
+  });
+  test('不給權限也算沒有座標', () => {
+    world = { at: null, age: 0, code: 1 };
+    const spotter = createSpotter(() => {}, geo);
+    expect(park(spotter)).toBeNull();
+    expect(spotter.trouble).toBe('denied');
   });
 });

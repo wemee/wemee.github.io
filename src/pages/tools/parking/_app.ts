@@ -19,11 +19,13 @@ import { parkingFee, stayParts, stayText } from '@/lib/parking/fee';
 import { formatClock, formatCoords, formatDateHeading, formatDistance, googleMapsSearchUrl, googleMapsWalkUrl, haversineDistance, parkedNow, placeOf, POOR_ACCURACY_M, type ParkingRecord } from '@/lib/parking/geo';
 import { cleanLabel, emptyDial, parseDial } from '@/lib/parking/label';
 import { layoutLabel, type Box } from '@/lib/parking/layout';
-import { alreadyAllowed, followMe, sampleHere, type LocateProblem } from '@/lib/parking/locate';
+import { alreadyAllowed, followMe, type LocateProblem } from '@/lib/parking/locate';
 import * as noise from '@/lib/parking/noises';
 import { dropPhoto, getPhoto, photoIds, putPhoto, shrink } from '@/lib/parking/photos';
+import { createSpotter } from '@/lib/parking/spotter';
 import { changeRecords, loadRecords, patchRecord } from '@/lib/parking/store';
-import { arrivedWithin, beepGap, bearing, createWalkHeading, turn, windName, type Fix } from '@/lib/parking/wayfind';
+import { closeness, FIX_LIVES_MS, lastLabel, maybeMoved } from '@/lib/parking/trust';
+import { beepGap, bearing, createWalkHeading, turn, windName, type Fix } from '@/lib/parking/wayfind';
 import { createPlate } from './_plate';
 import { spray } from './_spray';
 
@@ -48,8 +50,6 @@ let busy = false;
 /** 按下去之前就拍好的柱子 */
 let pendingPhoto: Blob | null = null;
 let photoUrl = '';
-let here: Fix | null = null;
-let locating: '' | 'sampling' | LocateProblem = '';
 let me: Fix | null = null;
 let myProblem: LocateProblem | null = null;
 let walking = false;
@@ -59,7 +59,14 @@ let facing: { degrees: number; from: 'compass' | 'walk' } | null = null;
 const PREFS = 'wemee:parking:rate';
 const prefs = read<{ rate?: number; step?: 30 | 60 }>(PREFS, {}, (v) => v && typeof v === 'object');
 
-const lastLabel = () => records.find((r) => r.label)?.label ?? '';
+/** 停車時的「我在哪」。走回去時的是下面的 me */
+const spotter = createSpotter(() => {
+  if (spotter.here) allowed = true;
+  if (spotter.trouble === 'denied') allowed = false;
+  renderText();
+});
+/** 這次開頁有拿到過位置。舊 Safari 問不到權限，只能靠這個知道 */
+let allowed = false;
 
 /* ---------------- 版面 ---------------- */
 interface Place { W: number; H: number; k: number; wide: boolean; box: Box; rim: number; nose: number; carW: number; lane: { a: number; b: number; end: number } }
@@ -311,14 +318,12 @@ function park() {
   closeSlips();
   const label = plate.label;
   const record: ParkingRecord = { id: newId(), lat: null, lng: null, accuracy: null, timestamp: Date.now(), label, leftAt: null, ...(prefs.rate && { rate: prefs.rate, step: prefs.step ?? 30 }) };
-  // 剛剛才抓到的位置先用，等一下有更準的再換
-  if (here) Object.assign(record, spot(here));
   const saved = changeRecords((all) => [record, ...all]);
   records = saved ?? [record, ...records];
   if (!saved) toast('這個瀏覽器不讓我存東西，關掉這一頁就會忘記。先截圖。');
   shown = record;
   if (pendingPhoto) { const photo = pendingPhoto; pendingPhoto = null; void keepPhoto(record.id, photo); }
-  sample(record.id);
+  locate(record);
   say(label ? `記好了，${label}` : '記好了');
   void (async () => {
     busy = true;
@@ -334,26 +339,14 @@ function park() {
 
 const spot = (fix: Fix) => ({ lat: Number(fix.lat.toFixed(6)), lng: Number(fix.lng.toFixed(6)), accuracy: Math.round(fix.accuracy) });
 
-/** 在背後抓位置。給了 id 就一路補進那筆紀錄 */
-function sample(id?: string) {
-  stopSampling();
-  locating = 'sampling';
-  let mine: Fix | null = null;
-  stopSampling = sampleHere({
-    onBetter(fix) {
-      mine = here = fix;
-      if (id) change(id, spot(fix));
-      renderText();
-    },
-    onEnd(problem) {
-      locating = problem ?? '';
-      // 沒抓到新的，留著剛剛那個
-      if (id && !mine && here) change(id, spot(here));
-      renderText();
-      if (id && !problem) startFollowing();
-    },
-  });
-  renderText();
+/** 位置在背後抓，一路補進這一筆 */
+function locate({ id, timestamp }: ParkingRecord) {
+  spotter.park(timestamp, (fix) => change(id, spot(fix)), (problem) => { if (!problem) startFollowing(); });
+}
+/** 還沒停好之前先抓著。沒答應過就不問，等他按「停好了」 */
+async function lookAround() {
+  if (!allowed && !(await alreadyAllowed())) return;
+  if (view === 'plate' && !busy && !spotter.sampling) spotter.look();
 }
 
 function change(id: string, patch: Partial<ParkingRecord>) {
@@ -388,8 +381,11 @@ function show(next: View, id?: string) {
   car.hidden = next === 'away' || next === 'past';
   closeMap();
   closeSlips();
-  // 下面有沒有舊車位會改變這一格的高度，要先放
+  // 下面有沒有舊車位、多不多那顆「停在新的地方」，都會改變這一格的高度，要先放
   renderRow();
+  gone = null;
+  delete root.dataset.gone;
+  judge();
   layout();
   renderText();
   void renderPhoto();
@@ -399,10 +395,13 @@ function show(next: View, id?: string) {
 }
 const title = document.title;
 
+/** 字模一定是空的：預填上次的，趕時間的人就會記成上次的 */
 function freshPlate() {
+  spotter.forget();
   plate.open();
-  plate.set(parseDial(lastLabel()), true);
+  plate.set(emptyDial(), true);
   show('plate');
+  void lookAround();
 }
 
 button('leave').addEventListener('click', async () => {
@@ -411,6 +410,8 @@ button('leave').addEventListener('click', async () => {
   busy = true;
   root.dataset.driving = '';
   setWalking(false);
+  // 車要動了，還在路上的座標不能再補進這一筆
+  spotter.forget();
   change(id, { leftAt: Date.now() });
   await driveOff(new AbortController().signal);
   busy = false;
@@ -423,7 +424,17 @@ button('stay').addEventListener('click', () => {
   change(shown.id, { leftAt: null });
   show('parked', shown.id);
 });
-button('again').addEventListener('click', () => { freshPlate(); void plateDown(); });
+// 舊的那筆不動：不知道什麼時候開走的，就不要硬說是現在
+for (const name of ['again', 'new']) button(name).addEventListener('click', () => { freshPlate(); void plateDown(); });
+/** 按「跟上次一樣」帶進來的那行字 */
+let reused = '';
+button('same').addEventListener('click', () => {
+  noise.press();
+  reused = lastLabel(records, spotter.here);
+  plate.set(parseDial(reused));
+  renderText();
+});
+button('cancel').addEventListener('click', () => home());
 button('back').addEventListener('click', () => home());
 
 function home() {
@@ -438,15 +449,21 @@ let hintText: string | null = null;
 function hint(text: string | null) { hintText = text; hintEl.textContent = text ?? plateHint(); }
 
 function plateHint(): string {
-  const last = lastLabel();
+  if (plate.label && (plate.label === reused || plate.label === lastLabel(records, null))) return '這是上次停的，一樣就按下去。';
   if (pendingPhoto) return '柱子拍好了，按下去一起記。';
-  if (locating === 'denied') return '沒有給位置，那就認這行字。';
-  if (locating === 'nosignal' || locating === 'unsupported') return '這裡收不到 GPS，把字轉好就行。';
-  if (here && here.accuracy > POOR_ACCURACY_M) return `GPS 在這裡不準（誤差\u00a0${Math.round(here.accuracy)}\u00a0公尺），認字比較可靠。`;
-  if (here) return `位置抓到了，誤差\u00a0${Math.round(here.accuracy)}\u00a0公尺。`;
-  if (last && plate.label === last) return plate.typed ? `上次停 ${last}。一樣就直接按。` : `上次停 ${last}，轉一轉再按。`;
   return '轉到你的車位，按一下噴在地上。';
 }
+
+/** 寫在按鈕上：這一下按下去，位置會不會一起記、準不準。和上面那行字各說各的，不會互相蓋掉 */
+function takes(): string {
+  const { here, trouble, sampling } = spotter;
+  if (trouble === 'denied') return '沒給位置，只記字和時間';
+  if (trouble) return '收不到 GPS，只記字和時間';
+  if (here && here.accuracy > POOR_ACCURACY_M) return `GPS ${blur(here.accuracy)}，要靠字認`;
+  if (here) return `位置也會記，${blur(here.accuracy)}`;
+  return sampling ? '位置在背後抓，不用等' : '';
+}
+const blur = (accuracy: number) => `誤差\u00a0${Math.round(accuracy)}\u00a0公尺`;
 
 const when = (t: number) => {
   const day = formatDateHeading(t, Date.now());
@@ -455,7 +472,12 @@ const when = (t: number) => {
 
 function renderText() {
   if (view === 'plate') {
+    const last = lastLabel(records, spotter.here), same = button('same');
     button('dial').hidden = !plate.typed;
+    same.hidden = !last || !!plate.label || busy;
+    same.querySelector('b')!.textContent = last;
+    button('cancel').hidden = busy || !parkedNow(records, Date.now());
+    $('.takes').textContent = takes();
     if (!demo && !busy) hint(null);
     return;
   }
@@ -470,7 +492,7 @@ function renderText() {
   const { rate, step = 30 } = shown;
   const fee = rate && end ? parkingFee(end - shown.timestamp, rate, step) : null;
   const since = `${view === 'past' ? formatClock(shown.timestamp) : when(shown.timestamp)} 停的`;
-  const stayed = view === 'past' && shown.leftAt && `停了 ${stayText(shown.leftAt - shown.timestamp)}`;
+  const stayed = view === 'past' && (shown.leftAt ? `停了 ${stayText(shown.leftAt - shown.timestamp)}` : shown.leftAt === null && '沒按開走');
   $('.since').textContent = [since, stayed, view !== 'parked' && fee && `大約 ${fee.now} 元`].filter(Boolean).join('，');
   const money = button('fee');
   money.hidden = view !== 'parked';
@@ -490,16 +512,23 @@ let arrowAt = 0, arrowRaf = 0;
 let walkHeading = createWalkHeading();
 let theMap: ReturnType<typeof import('./_map').openMap> | null = null;
 
-function startFollowing() {
-  if (stopFollow || !shown || !placeOf(shown)) return;
+/** 要到了新的 me 才會再放掉，免得一直重問，反而都等不到 */
+let askedAgain = false;
+function watchMe() {
+  stopFollow?.();
   stopFollow = followMe((fix) => {
     me = fix;
     myProblem = null;
+    askedAgain = false;
     const way = walkHeading(fix);
     if (way !== null && facing?.from !== 'compass') facing = { degrees: way, from: 'walk' };
     theMap?.me(fix);
     renderGuide();
   }, (problem) => { myProblem = problem; renderGuide(); });
+}
+function startFollowing() {
+  if (stopFollow || !shown || !placeOf(shown)) return;
+  watchMe();
   renderGuide();
 }
 function stopFollowing() {
@@ -508,52 +537,82 @@ function stopFollowing() {
   me = null;
   facing = null;
   myProblem = null;
+  askedAgain = false;
   walkHeading = createWalkHeading();
+}
+/** 我在哪也會過期。半天沒有新的就重問，再沒有就不能繼續說還有幾公尺 */
+function checkMe() {
+  if (!stopFollow || !me) return;
+  const age = Date.now() - me.at;
+  if (age > 45_000) { me = null; myProblem ??= 'nosignal'; renderGuide(); }
+  else if (age > 20_000 && !askedAgain) { askedAgain = true; watchMe(); }
 }
 
 function guide() {
   const target = shown && placeOf(shown);
   if (!target || !me) return null;
   const meters = haversineDistance(me, target);
-  const way = bearing(me, target);
-  return { target, meters, way, near: arrivedWithin(target.accuracy, me.accuracy) };
+  return { target, meters, way: bearing(me, target), zone: closeness(meters, target.accuracy, me.accuracy) };
+}
+
+/** 多半忘了按「開走了」：給一顆「停在新的地方」。收不到我在哪的時候維持原判，按鈕才不會跳來跳去 */
+let gone: ReturnType<typeof maybeMoved> = null;
+/** 回傳 true 表示按鈕那一區變高或變矮了，要重排 */
+function judge(): boolean {
+  const next = view !== 'parked' || !shown ? null : !me && gone === 'far' ? gone : maybeMoved(shown, me, Date.now());
+  if (next === gone) return false;
+  gone = next;
+  const before = curb.offsetHeight;
+  if (gone) root.dataset.gone = gone;
+  else delete root.dataset.gone;
+  return curb.offsetHeight !== before;
 }
 
 function renderGuide() {
   if (view === 'plate' || !shown) return;
-  const target = placeOf(shown);
-  const g = guide();
+  if (judge() && !busy) layout();
+  const target = placeOf(shown), g = guide();
   const far = $('.far'), how = $('.how');
-  walk.hidden = view === 'away';
-  // 沒寫字、沒照片又沒位置，回來什麼都認不到：這顆按鈕改成請他寫
-  const lost = !target && !shown.label && !shown.photo;
-  walk.disabled = !target && !lost;
-  walk.setAttribute('aria-pressed', String(walking));
-  const near = !!g && g.meters <= g.near;
-  walk.toggleAttribute('data-guiding', !!g && !near);
-  walk.toggleAttribute('data-near', near);
+  const age = Date.now() - shown.timestamp;
+  const { label, photo } = shown;
+  const rough = !!target && target.accuracy > POOR_ACCURACY_M;
+  /** 人還在車旁邊，來得及補寫 */
+  const fresh = age < 30 * 60_000;
+  // 沒寫字、沒照片，位置又靠不住，回來什麼都認不到：這顆按鈕改成請他寫
+  const lost = view === 'parked' && !label && !photo && (!target || (rough && fresh));
+  // 剛停好的人就站在車旁邊，不用告訴他車在旁邊
+  const justNow = !!target && !rough && !!g && g.zone !== 'away' && age < 180_000 && !walking;
+  /** 現在能幫的只有那行字，按了也沒有用 */
+  const readOnly = !lost && !justNow && !walking && (!target || (g ? g.zone === 'around' : rough && fresh));
+  const read = label ? '認字就好' : photo ? '認照片就好' : '只記了時間';
   const show = (big: string, small: string) => { far.textContent = big; how.textContent = small; };
 
-  if (lost) show('寫一下停哪', locating === 'sampling' ? '位置還在抓，地下室可能抓不到。' : '沒有字也沒有位置，回來會找不到。');
-  else if (!target) show(shown.label ? '認字就好' : '認照片就好', locating === 'sampling' ? '位置在背後抓，不用等。' : locating === 'denied' ? '沒有給位置，所以沒有箭頭。' : '停的時候收不到 GPS，沒有箭頭。');
-  else if (!g) show('帶我走回去', myProblem === 'denied' ? '你沒有給位置，去瀏覽器的網站設定打開。' : myProblem ? '抓不到你在哪，走到空曠一點的地方。' : stopFollow ? '在找你在哪…' : `停的時候誤差 ${Math.round(target.accuracy)} 公尺。`);
-  else if (g.meters <= g.near) {
-    // 剛停好的人就站在車旁邊，不用告訴他車在旁邊
-    if (Date.now() - shown.timestamp < 180_000 && !walking) show('位置記好了', `誤差 ${Math.round(target.accuracy)} 公尺。回來按這裡，帶你走。`);
-    else show('就在旁邊', '抬頭找。');
-  }
+  walk.hidden = view === 'away';
+  walk.disabled = readOnly;
+  walk.setAttribute('aria-pressed', String(walking));
+  walk.toggleAttribute('data-lost', lost);
+  walk.toggleAttribute('data-guiding', !lost && g?.zone === 'away');
+  walk.toggleAttribute('data-near', !lost && g?.zone === 'here');
+  walk.toggleAttribute('data-around', !lost && g?.zone === 'around');
+
+  if (lost) show('寫一下停哪', spotter.sampling ? '位置還在抓，地下室可能抓不到。' : rough ? `GPS ${blur(target!.accuracy)}，光靠它找不到。` : '沒有字也沒有位置，回來會找不到。');
+  else if (!target) show(read, spotter.sampling ? '位置在背後抓，不用等。' : '這一筆沒有位置，所以沒有箭頭。');
+  else if (rough && fresh && readOnly) show(read, spotter.sampling ? '位置在背後抓，不用等。' : `GPS 在這裡不準，${blur(target.accuracy)}。`);
+  else if (!g) show('帶我走回去', myProblem === 'denied' ? '你沒有給位置，去瀏覽器的網站設定打開。' : myProblem ? '抓不到你在哪，走到空曠一點的地方。' : stopFollow ? '在找你在哪…' : `停的時候${rough ? ' GPS 不準，' : ''}${blur(target.accuracy)}。`);
+  else if (justNow) show('位置記好了', `${blur(target.accuracy)}。回來按這裡，帶你走。`);
+  else if (g.zone === 'here') show('就在旁邊', '抬頭找。');
+  else if (g.zone === 'around') show('就在這一帶', rough ? `停的時候 GPS 不準，${blur(target.accuracy)}。剩下${label ? '認字' : photo ? '認照片' : '靠眼睛'}。` : `你這邊 GPS 不準，${blur(me!.accuracy)}。`);
   else {
-    const rough = target.accuracy > POOR_ACCURACY_M || g.meters < target.accuracy ? 'GPS 不準，參考就好。' : me!.accuracy > POOR_ACCURACY_M ? '你這邊 GPS 不準，參考就好。' : '';
     const wind = `往${windName(g.way)}`;
-    show(formatDistance(g.meters), rough || (walking ? (facing ? '越近叫越快。' : `${wind}，上面是北。`) : `${wind}。按一下帶你走。`));
+    show(formatDistance(g.meters), rough ? `${wind}。停的時候沒抓準，${label ? '到附近認字' : photo ? '到附近認照片' : '只能走到附近'}。` : me!.accuracy > POOR_ACCURACY_M ? `${wind}。你這邊 GPS 不準，參考就好。` : walking ? (facing ? '越近叫越快。' : `${wind}，上面是北。`) : `${wind}。按一下帶你走。`);
   }
 
-  if (near && !arrived && walking) {
+  if (g?.zone === 'here' && !arrived && walking) {
     arrived = true;
     flash();
     navigator.vibrate?.([60, 80, 60]);
     say('到了，車就在旁邊');
-  } else if (g && g.meters > g.near * 1.7) arrived = false;
+  } else if (g && g.meters > 34) arrived = false;
   if (g) aimArrow(g.way - (facing?.degrees ?? 0));
   if (arrow.clientWidth && arrow.width !== Math.round(arrow.clientWidth * place.k)) drawArrow();
 }
@@ -573,12 +632,12 @@ function radar() {
   clearTimeout(beepTimer);
   if (!walking) return;
   const g = guide();
-  if (g && g.meters > g.near && !document.hidden) {
+  if (g?.zone === 'away' && !document.hidden) {
     const close = clamp(1 - g.meters / 80, 0, 1);
     noise.radar(close);
     arrow.animate([{ scale: 1.09, filter: 'brightness(1.35)' }, { scale: 1, filter: 'none' }], { duration: 160 });
   }
-  beepTimer = window.setTimeout(radar, g ? beepGap(g.meters) : 800);
+  beepTimer = window.setTimeout(radar, g?.zone === 'away' ? beepGap(g.meters) : 800);
 }
 
 function setWalking(on: boolean) {
@@ -604,7 +663,7 @@ function setWalking(on: boolean) {
 }
 walk.addEventListener('click', () => {
   noise.press();
-  if (shown && !placeOf(shown)) openTyping();
+  if (walk.hasAttribute('data-lost')) openTyping();
   else setWalking(!walking);
 });
 
@@ -801,7 +860,7 @@ button('erase').addEventListener('click', () => {
   home();
 });
 button('erase-all').addEventListener('click', () => {
-  const parked = parkedNow(records, Date.now())?.id;
+  const parked = view !== 'plate' && parkedNow(records, Date.now())?.id;
   const ids = records.filter((r) => r.id !== parked).map((r) => r.id);
   erase(ids, `${ids.length} 格都塗掉了。`);
   home();
@@ -825,8 +884,9 @@ function drawSlot(el: HTMLElement) {
 }
 
 function renderRow() {
+  // 正要停新的，舊的那格就算沒按開走也排進來
   const parked = parkedNow(records, Date.now())?.id;
-  const past = records.filter((r) => r.id !== parked);
+  const past = records.filter((r) => view === 'plate' || r.id !== parked);
   row.hidden = !past.length;
   root.toggleAttribute('data-past', !!past.length);
   $('.count').textContent = String(past.length);
@@ -839,7 +899,7 @@ function renderRow() {
     // 格子窄，星期幾點進去再看
     time.textContent = when(r.timestamp).replace(/（.*?）/, '');
     const stay = document.createElement('small');
-    stay.textContent = r.leftAt ? `停 ${stayText(r.leftAt - r.timestamp)}` : ' ';
+    stay.textContent = r.leftAt ? `停 ${stayText(r.leftAt - r.timestamp)}` : r.leftAt === null ? '沒按開走' : ' ';
     const name = document.createElement('b');
     name.className = 'sr';
     name.textContent = `${r.label || '沒寫'}，`;
@@ -847,7 +907,7 @@ function renderRow() {
     el.addEventListener('click', () => {
       if (busy) return;
       takeOver();
-      show('past', r.id);
+      show(r.id === parkedNow(records, Date.now())?.id ? 'parked' : 'past', r.id);
       bay.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
     });
     seen.observe(el);
@@ -878,7 +938,6 @@ function start() {
     freshPlate();
     // 從來沒停過的人才需要看示範；停過的一打開就要能轉
     if (!records.length && !still) void runDemo();
-    void alreadyAllowed().then((yes) => { if (yes && view === 'plate' && !busy) sample(); });
   }
   root.dataset.ready = '';
 }
@@ -897,22 +956,34 @@ new ResizeObserver(() => {
   if (wider) renderRow();
 }).observe(bay);
 
-setInterval(() => { if (!document.hidden) renderText(); }, 5000);
+setInterval(() => {
+  if (document.hidden || !started) return;
+  // 手上的座標只算半分鐘，轉字模轉得比較久的人也要有新的
+  if (view === 'plate' && spotter.idle > 15_000) void lookAround();
+  checkMe();
+  renderText();
+}, 5000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden || !started) return;
+  // 收進口袋的時候人和車都可能動過，之前的座標全部不算
+  if (view === 'plate' && !busy) { spotter.forget(); void lookAround(); }
+  else if (shown && Date.now() - shown.timestamp > FIX_LIVES_MS) spotter.quit();
+  if (stopFollow && (!me || Date.now() - me.at > 10_000)) { me = null; myProblem = null; watchMe(); }
   renderText();
   if (walking) radar();
 });
 // 另一個分頁改了紀錄
 addEventListener('storage', (event) => {
   if (event.key !== 'wemee_parking_records' || busy || demo) return;
+  const before = parkedNow(records, Date.now())?.id;
   records = loadRecords();
-  if (view === 'past' || view === 'away') renderRow();
+  // 正在轉新的車位，別的分頁只是改了別筆，不要把人拉走
+  if (view === 'past' || view === 'away' || (view === 'plate' && parkedNow(records, Date.now())?.id === before)) { renderRow(); renderText(); }
   else home();
 });
 
 debug({
-  state: () => ({ view, shown, records, me, facing, walking, arrived, demo: !!demo, busy, place }),
+  state: () => ({ view, shown, records, me, gone, spotter, facing, walking, arrived, demo: !!demo, busy, place }),
   park, home, takeOver, plate, flash,
   face: (degrees: number) => { facing = { degrees, from: 'compass' }; renderGuide(); },
 });

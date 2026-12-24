@@ -14,7 +14,7 @@ export interface ParkingRecord {
     timestamp: number;
     /** 地上那行字，沒寫是空字串。舊版叫它備註 */
     label: string;
-    /** 幾點開走的。null＝還停著；沒有這個欄位＝舊版留下的，不知道 */
+    /** 幾點開走的。null＝沒按過「開走了」（最新的那筆就是還停著）；沒有這個欄位＝舊版留下的，不知道 */
     leftAt?: number | null;
     /** 每小時幾元 */
     rate?: number;

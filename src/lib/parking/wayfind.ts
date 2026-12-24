@@ -38,12 +38,16 @@ export function beepGap(meters: number): number {
 export const arrivedWithin = (carAccuracy: number, myAccuracy: number) =>
   Math.min(20, Math.max(8, Math.max(carAccuracy, myAccuracy) * 0.7));
 
-export interface Fix extends Coords { accuracy: number }
+export interface Fix extends Coords {
+  accuracy: number;
+  /** 什麼時候拿到的。沒有時間的座標不能用 */
+  at: number;
+}
 
 /** 沒有指南針時用走的方向猜：要走得比誤差遠才算數 */
 export function createWalkHeading() {
-  let anchor: Fix | null = null;
-  return (fix: Fix): number | null => {
+  let anchor: Omit<Fix, 'at'> | null = null;
+  return (fix: Omit<Fix, 'at'>): number | null => {
     if (!anchor) { anchor = fix; return null; }
     if (haversineDistance(anchor, fix) < Math.max(6, Math.min(15, fix.accuracy * 0.8))) return null;
     const way = bearing(anchor, fix);
