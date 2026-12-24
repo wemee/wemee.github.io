@@ -1,0 +1,102 @@
+---
+/**
+ * 圖片處理工廠的第一屏。照片、夾子、一句話的設定；行為在 lab.ts。
+ * 範例照是自己寫 shader 算出來的風景，不是別人的照片。
+ */
+import './lab.css';
+import sample from './sample.webp';
+
+const crops: [string, number | string][] = [['自由', 0], ['原比例', 'same'], ['1:1', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9], ['9:16', 9 / 16]];
+---
+<div class="lab demo" data-sample={sample.src}>
+  <section class="view" aria-label="壓縮前後對照">
+    <div class="compare">
+      <div class="frame">
+        <div class="window"><div class="sheets">
+          <canvas></canvas><canvas></canvas>
+          <img class="poster" src={sample.src} width={sample.width} height={sample.height} alt="範例照：清晨的湖、雪山和一間紅屋頂的小屋" />
+        </div></div>
+        <span class="tag tag-l">原本</span>
+        <span class="tag tag-r">夾過</span>
+        <div class="line" role="slider" tabindex="0" aria-label="前後對照的分隔線" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i></i></div>
+        <div class="crop" hidden>
+          <div class="crop-box" tabindex="0" role="group" aria-label="裁切框，方向鍵搬動，Shift 加方向鍵改大小">
+            <i data-grip="0,0"></i>
+            {['0,-1', '0,1', '-1,0', '1,0', '-1,-1', '1,-1', '-1,1', '1,1'].map((g) => <i data-grip={g}></i>)}
+          </div>
+        </div>
+        <p class="busy" hidden><span></span></p>
+      </div>
+    </div>
+    <div class="tabs">
+      <button type="button" data-do="crop" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 1v17h17M1 6h17v17" /></svg>裁切</button>
+      <button type="button" data-do="turn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 1.5V7h-5.5" /></svg>轉 90°</button>
+      <button type="button" data-do="flip"><svg viewBox="0 0 24 24"><path d="M12 1v22M9 5 2 19h7zM15 5l7 14h-7z" /></svg>翻面</button>
+      <button type="button" data-do="zoom" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15 15l7 7M10 7v6M7 10h6" /></svg><span>放大看</span></button>
+    </div>
+  </section>
+
+  <div class="tally">
+    <p class="sizes">
+      <span class="was">–</span>
+      <svg viewBox="0 0 60 24" aria-hidden="true"><path d="M2 12h52M44 2l10 10-10 10" /></svg>
+      <strong class="now"><b>–</b><small>KB</small></strong>
+    </p>
+    <div class="verdict">
+      <p class="say">把夾子往緊的方向拉，看它什麼時候開始糊。</p>
+      <button type="button" class="fix" hidden></button>
+      <p class="fine"></p>
+    </div>
+  </div>
+
+  <p class="crop-size" hidden><b></b><small>px</small></p>
+  <div class="crop-bar" hidden>
+    <div class="ratios" role="group" aria-label="裁切比例">
+      {crops.map(([label, ratio]) => <button type="button" data-ratio={ratio} aria-pressed={ratio === 0 ? 'true' : 'false'}>{label}</button>)}
+    </div>
+    <div class="acts">
+      <button type="button" class="go" data-do="crop-done">裁好了</button>
+      <button type="button" class="soft" data-do="crop-reset">不裁了</button>
+    </div>
+  </div>
+
+  <div class="press">
+    <canvas role="slider" tabindex="0" aria-label="夾子，往緊的方向夾檔案就變小" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></canvas>
+    <button type="button" class="mute" aria-label="靜音"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z" /><path class="on" d="M17 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" /><path class="off" d="m17 9 5 6m0-6-5 6" /></svg></button>
+  </div>
+
+  <div class="order">
+    <p class="sentence">
+      <span>存成<label class="word pick"><b data-format>JPG</b><select aria-label="存成哪一種格式"><option value="auto">自動</option><option value="jpeg">JPG</option><option value="webp">WebP</option><option value="png">PNG</option></select></label>，</span>
+      <span>長邊<label class="word"><input data-edge inputmode="numeric" autocomplete="off" aria-label="長邊幾個像素" size="4" /></label><i class="px">px</i><span class="chips" data-for="edge"></span>，</span>
+      <span><i data-each>小於</i><label class="word"><input data-max inputmode="decimal" autocomplete="off" aria-label="檔案大小上限，單位 KB" size="4" placeholder="幾" /></label>KB<span class="chips" data-for="max"></span>。</span>
+    </p>
+    <div class="acts">
+      <button type="button" class="go zip"></button>
+      <button type="button" class="go main">選你的圖</button>
+      <button type="button" class="soft share" hidden>傳出去</button>
+      <button type="button" class="soft more" hidden>再放一張</button>
+      <p class="hint">或拖進來、貼上</p>
+    </div>
+  </div>
+
+  <section class="belt" hidden aria-label="輸送帶：全部的圖">
+    <div class="head" aria-hidden="true"><i></i></div>
+    <ol class="run"></ol>
+    <div class="crate">
+      <svg viewBox="0 0 96 74" aria-hidden="true"><path fill="#b0743a" d="M8 26h80v44H8z" /><path fill="#dba362" d="M8 26h72v44H8z" /><path fill="#7a4d20" d="M8 26h80v7H8z" /><path fill="#eabf85" d="M8 26 0 10h36l8 16zM88 26l8-16H60l-8 16z" /><path fill="#fff" d="M18 44h30v16H18z" /></svg>
+      <p class="load"></p>
+      <button type="button" class="go zip">整箱下載</button>
+      <button type="button" class="soft clear">清空</button>
+    </div>
+  </section>
+
+  <p class="secrets" hidden></p>
+  <div class="drop-here" aria-hidden="true"><b>放手，夾子接住</b></div>
+  <noscript><p class="noscript">這個工具全靠你的瀏覽器跑，要打開 JavaScript 才會動。</p></noscript>
+</div>
+
+<script>
+  import { startLab } from './lab';
+  startLab(document.querySelector<HTMLElement>('.lab')!);
+</script>

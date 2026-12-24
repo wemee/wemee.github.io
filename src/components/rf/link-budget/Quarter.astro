@@ -1,0 +1,29 @@
+---
+/** 同樣 64 點的電，攤在一倍、兩倍、四倍遠的地方；粗框是你手上那台接得到的大小 */
+const U = 46;
+const far = [1, 2, 4].map((n) => {
+  const size = U * n;
+  const gap = size / 8;
+  return { n, size, dots: Array.from({ length: 64 }, (_, i) => [((i % 8) + 0.5) * gap, ((i >> 3) + 0.5) * gap]), mine: 64 / (n * n) };
+});
+const LEFT = [6, 118, 276];
+---
+<figure class="quarter">
+  <svg viewBox="0 0 470 232" role="img" aria-label="同一份電，100 公尺外集中在一格，200 公尺外攤成四格，400 公尺外攤成十六格。你手上那一格接到 64、16、4 點。">
+    {far.map(({ n, size, dots, mine }, i) => (
+      <g transform={`translate(${LEFT[i]} ${196 - size})`}>
+        <rect width={size} height={size} fill="#f6efdd" />
+        {n > 1 && Array.from({ length: n - 1 }, (_, k) => <path d={`M${(k + 1) * U} 0V${size}M0 ${(k + 1) * U}H${size}`} stroke="#b9ab8a" />)}
+        {dots.map(([x, y]) => <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r="2.5" fill={x < U && y > size - U ? '#e8590c' : '#c9b892'} />)}
+        <rect y={size - U} width={U} height={U} fill="none" stroke="#22292a" stroke-width="2.4" />
+        <text x="0" y={size + 19} font-size="13.5" fill="#22292a">{n * 100} 公尺</text>
+        <text x="0" y={size + 35} font-size="13" fill="#4d5750">接到 {mine} 點</text>
+      </g>
+    ))}
+  </svg>
+</figure>
+
+<style>
+  .quarter { margin: 0; max-width: 560px; }
+  svg { display: block; width: 100%; height: auto; font-family: var(--rf-text); }
+</style>
