@@ -21,13 +21,13 @@ import {
   RADIO_PRESETS,
 } from '@/lib/rf/radio';
 import { LinkBudgetScene } from '@/lib/rf/LinkBudgetScene';
-import { AntennaArrayScene } from '@/lib/rf/AntennaArrayScene';
 import { FresnelScene } from '@/lib/rf/FresnelScene';
-import { MultipathScene } from '@/lib/rf/MultipathScene';
 import { ShannonScene } from '@/lib/rf/ShannonScene';
 import { InverseSquareScene } from '@/lib/rf/InverseSquareScene';
 import { MeshScene } from '@/lib/rf/MeshScene';
 import { MeshSim, compareModes, MESH_MODES } from '@/lib/rf/MeshSim';
+import { advise, COUNTS, ghost, judge, measure, pattern, START, toAim, HUT_BEARING, delayNs, type Row } from '@/lib/rf/lessons/antenna';
+import * as echo from '@/lib/rf/lessons/multipath';
 import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 
@@ -106,46 +106,43 @@ function check(label: string, ok: boolean, detail: string) {
   s.destroy();
 }
 
-// ─────────────────────────────── antenna array
+// ─────────────────────────────── 天線陣列（題目本身在 src/lib/rf/lessons/antenna.test.ts）
 {
-  const s: any = new AntennaArrayScene({ canvasId: 'x' });
-  s.setSpacing(0.5); s.setSteer(0); s.setTaper('uniform');
+  const at = (rest: Partial<Row> = {}) => measure({ ...START, ...rest });
   for (const n of [2, 4, 8, 16]) {
-    s.setElements(n);
-    const d = s.stats.directivityDbi;
-    check(`directivity of N=${n} at d=λ/2 is 10log₁₀(N)`, Math.abs(d - 10 * Math.log10(n)) < 0.02,
-      `${f(d, 3)} dBi vs ${f(10 * Math.log10(n), 3)}`);
+    const d = at({ n }).peakDb;
+    check(`directivity of N=${n} at d=λ/2 is 10log₁₀(N)`, Math.abs(d - 10 * Math.log10(n)) < 0.02, `${f(d, 3)} dB vs ${f(10 * Math.log10(n), 3)}`);
   }
-  s.setElements(8);
-  const hpbw8 = s.stats.hpbwDeg;
-  s.setElements(16);
-  const hpbw16 = s.stats.hpbwDeg;
-  check('doubling the aperture halves the beamwidth', Math.abs(hpbw8 / hpbw16 - 2) < 0.06, `${f(hpbw8, 2)}° → ${f(hpbw16, 2)}°`);
+  const [w8, w16] = [at().widthDeg!, at({ n: 16 }).widthDeg!];
+  check('doubling the aperture halves the beamwidth', Math.abs(w8 / w16 - 2) < 0.06, `${f(w8, 2)}° → ${f(w16, 2)}°`);
 
-  s.setElements(8); s.setTaper('uniform');
-  const sllUniform = s.stats.sidelobeDb;
-  const hpbwUniform = s.stats.hpbwDeg;
-  s.setTaper('hamming');
-  check('uniform sidelobe level ≈ −13 dB', Math.abs(sllUniform + 13.2) < 0.6, `${f(sllUniform, 2)} dB`);
-  check('tapering buys sidelobes and pays in beamwidth',
-    s.stats.sidelobeDb < sllUniform - 15 && s.stats.hpbwDeg > hpbwUniform,
-    `SLL ${f(sllUniform, 1)} → ${f(s.stats.sidelobeDb, 1)} dB, HPBW ${f(hpbwUniform, 1)}° → ${f(s.stats.hpbwDeg, 1)}°`);
+  const soft = at({ soft: true });
+  check('uniform sidelobe level ≈ −13 dB', Math.abs(at().sideDb! + 13.2) < 0.6, `${f(at().sideDb!, 2)} dB`);
+  check('tapering buys sidelobes and pays in beamwidth', soft.sideDb! < at().sideDb! - 15 && soft.widthDeg! > w8,
+    `SLL ${f(at().sideDb!, 1)} → ${f(soft.sideDb!, 1)} dB, HPBW ${f(w8, 1)}° → ${f(soft.widthDeg!, 1)}°`);
 
-  // the 1/cos θ₀ broadening law is itself an approximation and degrades near
-  // endfire, so it is checked at 45° where it is meant to hold
-  s.setTaper('uniform'); s.setSteer(45);
-  check('steering broadens the beam by 1/cos θ₀ (at 45°)',
-    Math.abs(s.stats.hpbwDeg / hpbwUniform - Math.SQRT2) < 0.08,
-    `${f(hpbwUniform, 1)}° → ${f(s.stats.hpbwDeg, 1)}° (expected ×${f(Math.SQRT2, 3)})`);
-  s.setSteer(60);
-  check('steering past 45° broadens it further still', s.stats.hpbwDeg > hpbwUniform * Math.SQRT2,
-    `60° gives ${f(s.stats.hpbwDeg, 1)}°`);
+  // 1/cos θ₀ 本身是近似，越靠近排的方向越不準，所以只在 45° 驗；60° 只驗「更寬」
+  const [w45, w60] = [at({ aim: 45 }).widthDeg!, at({ aim: 60 }).widthDeg!];
+  check('steering broadens the beam by 1/cos θ₀ (at 45°)', Math.abs(w45 / w8 - Math.SQRT2) < 0.08, `${f(w8, 1)}° → ${f(w45, 1)}° (expected ×${f(Math.SQRT2, 3)})`);
+  check('steering to 60° costs more than 1/cos says', w60 / w8 > 2.1, `${f(w60, 1)}°`);
 
-  s.setSteer(0); s.setSpacing(0.5);
-  check('no grating lobe at d = λ/2 broadside', !s.stats.gratingLobe, 'flag false');
-  s.setSpacing(1.0);
-  check('grating lobe flagged at d = λ', s.stats.gratingLobe, 'flag true');
-  s.destroy();
+  check('no grating lobe at d = λ/2, at any angle', [0, 30, 60, 75].every((aim) => ghost({ ...START, aim }) === null), '0–75°');
+  check('three equal beams at d = λ broadside', at({ gap: 1 }).beams === 3, `${at({ gap: 1 }).beams} beams`);
+  // 完整的柵瓣要 d/λ·(1+|sinθ₀|) ≥ 1；轉到 30° 時就是 0.667
+  check('steered to 30°, the full grating lobe arrives at d = λ/1.5', at({ gap: 0.6, aim: 30 }).beams === 1 && at({ gap: 0.67, aim: 30 }).beams === 2, '0.60λ: 1 beam, 0.67λ: 2');
+
+  // 能量只是搬家：對 sinθ 平均就是對整顆球平均
+  const amp = pattern({ n: 12, gap: 0.83, aim: 33, soft: true });
+  let sum = 0;
+  for (let i = 0; i < 4000; i++) sum += amp(((i + 0.5) / 4000) * 2 - 1) ** 2;
+  check('an array moves energy, it does not make any', Math.abs(sum / 4000 - 1) < 1e-3, `mean over the sphere ${f(sum / 4000, 4)}`);
+  // 螢幕上的提示：說「根數不夠」時真的怎麼轉都不夠，說左右時照著轉真的會到
+  const lies = COUNTS.flatMap((n) => [false, true].map((soft) => ({ ...START, n, soft }))).filter((r) => {
+    const reachable = Array.from({ length: 301 }, (_, i) => i / 2 - 75).some((aim) => judge({ ...r, aim }).heard);
+    return reachable === (advise({ ...r, aim: 0 }) === 'more');
+  });
+  check('the radio never sends you the wrong way', lies.length === 0, lies.map((r) => `n=${r.n} soft=${r.soft}`).join(', ') || `${COUNTS.length * 2} layouts`);
+  check('hut: each element 0.25 ns later than the next', Math.abs(delayNs({ ...START, aim: toAim(HUT_BEARING) }) - 0.25) < 0.005, `${f(delayNs({ ...START, aim: toAim(HUT_BEARING) }), 3)} ns`);
 }
 
 // ─────────────────────────────── Fresnel scene
@@ -174,61 +171,48 @@ function check(label: string, ok: boolean, detail: string) {
   s.destroy();
 }
 
-// ─────────────────────────────── multipath
+// ─────────────────────────────── 多路徑（題目本身在 src/lib/rf/lessons/multipath.test.ts）
 {
-  const s: any = new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' });
-  s.setFrequency(923);
+  const { PATHS, WAVE, meanAmp, sheet } = echo;
+  const only = (...ids: number[]) => PATHS.map((_, i) => (ids.includes(i) ? 1 : 0));
+  /** 一大片地每一點的振幅，除以平均 */
+  const ground = (mix: echo.Mix) => sheet(-30, -30, 0.25, 240, 240, 923, mix).map((a) => a / meanAmp(mix));
+  const deepest = (mix: echo.Mix) => 20 * Math.log10(ground(mix).reduce((low, a) => Math.min(low, a)));
 
-  // no scatterers, LOS only: power must fall off monotonically. Comparing
-  // peak to trough would just measure 1/L² path loss across the track, which
-  // is not fading at all — the signature of fading is *ripple*.
-  s.setScatterers(0); s.setLineOfSight(true);
-  {
-    let monotonic = true;
-    for (let i = 1; i < s.track.length; i++) {
-      if (s.track[i] > s.track[i - 1] * 1.0001) { monotonic = false; break; }
-    }
-    check('free space has no ripple, only path loss', monotonic, 'power decays monotonically along the track');
+  check('free space has no ripple', Math.abs(deepest(only(0))) < 1e-3, `deepest ${f(deepest(only(0)), 3)} dB`);
+  check('one reflection is enough to create fades', deepest(only(0, 1)) < -4, `deepest ${f(deepest(only(0, 1)), 1)} dB`);
+  const strong = PATHS.map((_, i) => (i ? 0.1 : 1));
+  check('a strong direct ray shallows the fades', deepest(strong) > deepest(echo.ALL) + 10, `${f(deepest(echo.ALL), 1)} dB → ${f(deepest(strong), 1)} dB`);
+
+  // 單位平均功率的 Rayleigh：E[r] = √π/2 ≈ 0.8862
+  const all = ground(echo.ALL);
+  const meanR = all.reduce((sum, a) => sum + a, 0) / all.length;
+  check('six comparable paths already look like Rayleigh', Math.abs(meanR - Math.sqrt(Math.PI) / 2) < 0.06, `E[r] = ${f(meanR)} vs ${f(Math.sqrt(Math.PI) / 2)}`);
+  let area = 0;
+  let mean = 0;
+  for (let r = 0.005; r < 6; r += 0.01) { area += echo.density(r) * 0.01; mean += r * echo.density(r) * 0.01; }
+  check('Rayleigh density integrates to 1, mean √π/2', Math.abs(area - 1) < 1e-3 && Math.abs(mean - Math.sqrt(Math.PI) / 2) < 1e-3, `${f(area)}, ${f(mean)}`);
+  let rice = 0;
+  let power = 0;
+  for (let r = 0.005; r < 6; r += 0.01) { rice += echo.density(r, 6) * 0.01; power += r * r * echo.density(r, 6) * 0.01; }
+  check('Rician (K = 6) density is normalised too', Math.abs(rice - 1) < 1e-3 && Math.abs(power - 1) < 1e-3, `${f(rice)}, E[r²] = ${f(power)}`);
+
+  // 箭頭圖和無線電要講同一件事：兩支天線時，黑箭頭 = 大聲那支聽到的
+  const amp = echo.createField();
+  let drift = 0;
+  for (let t = 0; t <= 1; t += 0.01) {
+    const p = { x: echo.FLAGS.from.x + (echo.FLAGS.to.x - echo.FLAGS.from.x) * t, y: echo.FLAGS.from.y + (echo.FLAGS.to.y - echo.FLAGS.from.y) * t };
+    const { at, amps, best } = echo.listen(amp, p, echo.READY, true);
+    const { end } = echo.chain(at[best].x, at[best].y);
+    drift = Math.max(drift, Math.abs(Math.hypot(end.x, end.y) - Math.max(...amps)));
   }
+  check('the phasor diagram agrees with the radio, flag to flag', drift < 1e-9, `largest gap ${drift.toExponential(1)}`);
 
-  // one scatterer: a clean standing-wave ripple appears
-  s.setScatterers(1);
-  check('one reflection is enough to create fades', s.stats.deepestFadeDb < -4, `deepest ${f(s.stats.deepestFadeDb, 1)} dB`);
-
-  // many scatterers, no LOS: the envelope should be Rayleigh.
-  // For unit mean power, E[r] = √π/2 ≈ 0.8862 and E[r²] = 1.
-  s.setScatterers(24); s.setLineOfSight(false);
-  {
-    let sumR = 0, sumR2 = 0;
-    const n = s.track.length;
-    const norm = Math.sqrt(s.meanPower);
-    for (const p of s.track) {
-      const r = Math.sqrt(p) / norm;
-      sumR += r; sumR2 += r * r;
-    }
-    const meanR = sumR / n;
-    const meanR2 = sumR2 / n;
-    check('NLOS envelope mean matches Rayleigh √π/2', Math.abs(meanR - Math.sqrt(Math.PI) / 2) < 0.06,
-      `E[r] = ${f(meanR, 4)} vs ${f(Math.sqrt(Math.PI) / 2, 4)}`);
-    check('NLOS envelope second moment is 1 by construction', Math.abs(meanR2 - 1) < 1e-9, `E[r²] = ${f(meanR2, 6)}`);
-  }
-
-  // a dominant direct ray shallows the fades — that is what K measures
-  s.setScatterers(12); s.setLineOfSight(true);
-  s.setKFactor(-6);
-  const lowK = s.stats.deepestFadeDb;
-  s.setKFactor(20);
-  check('a strong direct ray shallows the fades', s.stats.deepestFadeDb > lowK + 10,
-    `K = −6 dB: ${f(lowK, 1)} dB → K = 20 dB: ${f(s.stats.deepestFadeDb, 1)} dB`);
-  s.setKFactor(6);
-
-  // fades repeat every half wavelength
-  check('coherence distance is λ/2', Math.abs(s.stats.coherenceDistanceCm - wavelengthM(923) * 50) < 1e-6,
-    `${f(s.stats.coherenceDistanceCm, 2)} cm`);
-  // Doppler: 100 km/h at 923 MHz ≈ 85 Hz
-  s.setSpeed(100);
-  check('Doppler at 100 km/h, 923 MHz ≈ 85 Hz', Math.abs(s.stats.maxDopplerHz - 85.5) < 1.5, `${f(s.stats.maxDopplerHz, 1)} Hz`);
-  s.destroy();
+  // 正面對撞才是 λ/2；夾角小就疏很多，不能一律寫半波長
+  const head = echo.stripeGap(PATHS[0], PATHS[5]);
+  check('head-on fades repeat every λ/2', Math.abs(head - WAVE / 2) < 1e-4, `${f(head * 100, 2)} cm`);
+  check('paths from the same side fade much slower', echo.stripeGap(PATHS[4], PATHS[5]) > WAVE * 2, `${f(echo.stripeGap(PATHS[4], PATHS[5]) * 100, 1)} cm`);
+  check('Doppler at 100 km/h, 923 MHz ≈ 85 Hz', Math.abs(echo.dopplerHz(100) - 85.5) < 1.5, `${f(echo.dopplerHz(100), 1)} Hz`);
 }
 
 // ─────────────────────────────── Shannon
@@ -329,13 +313,6 @@ ok('LinkBudgetScene.draw for every preset', () => {
   s.setBudgetField('sensitivityDbm', -60); s.draw();
   s.destroy();
 });
-ok('AntennaArrayScene.draw across the parameter space', () => {
-  const s: any = new AntennaArrayScene({ canvasId: 'x' });
-  for (const n of [1, 3, 12, 24]) for (const d of [0.1, 0.5, 1.5]) {
-    s.setElements(n); s.setSpacing(d); s.setSteer(-80); s.draw(); s.setSteer(80); s.draw();
-  }
-  s.destroy();
-});
 ok('FresnelScene.draw at extremes', () => {
   const s: any = new FresnelScene({ canvasId: 'x' });
   s.setObstacleHeight(0); s.draw();
@@ -343,13 +320,6 @@ ok('FresnelScene.draw at extremes', () => {
   s.setLinkKm(60); s.setEarthCurvature(true); s.draw();
   s.setObstacleFraction(0.05); s.draw();
   s.setFrequency(50); s.draw();
-  s.destroy();
-});
-ok('MultipathScene.draw with 0 and 24 scatterers', () => {
-  const s: any = new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' });
-  s.setScatterers(0); s.draw(); s.chart.draw();
-  s.setScatterers(24); s.setLineOfSight(false); s.draw(); s.chart.draw();
-  s.setFrequency(6000); s.draw(); s.chart.draw();
   s.destroy();
 });
 ok('ShannonScene.draw for every preset', () => {
@@ -374,9 +344,7 @@ ok('MeshScene.draw mid-flight and the comparison chart', () => {
 const SCENE_FACTORIES: [string, () => any][] = [
   ['InverseSquareScene', () => new InverseSquareScene({ canvasId: 'x' })],
   ['LinkBudgetScene', () => new LinkBudgetScene({ canvasId: 'x' })],
-  ['AntennaArrayScene', () => new AntennaArrayScene({ canvasId: 'x' })],
   ['FresnelScene', () => new FresnelScene({ canvasId: 'x' })],
-  ['MultipathScene', () => new MultipathScene({ canvasId: 'x', statsCanvasId: 'y' })],
   ['ShannonScene', () => new ShannonScene({ canvasId: 'x' })],
   ['MeshScene', () => new MeshScene({ canvasId: 'x', chartCanvasId: 'y' })],
 ];
