@@ -1,6 +1,6 @@
 /** 第 2 課第二幕的接線：推 x，換函數，找 z 停住的地方 */
 import { clamp, ease } from '@/lib/kit';
-import { createPaper, num, quiz, sfx } from '@/lib/math/paper';
+import { createPaper, num, quiz, sfx, type Pt } from '@/lib/math/paper';
 import { liftStamp } from './stamp';
 import { MACHINES, VIEW, drawWeave, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
@@ -74,6 +74,17 @@ export function mountWeave(stage: HTMLElement) {
     },
   });
 
+  /** 蓋章的地方：y、z 兩把尺中間，按鈕到帶子、帶子加數字到紙邊，挑寬的那一塊 */
+  const quiet = (): Pt => {
+    const y = look.f.at(look.x);
+    const [a, b] = [paper.px([y, 0.5]), paper.px([look.g.at(y), 0.5])];
+    const button = buttons[1].getBoundingClientRect().right - stage.getBoundingClientRect().left;
+    const half = look.f.slope(look.x) ? look.d * Math.abs(look.f.slope(look.x)) * paper.ux : 0;
+    const before = [button, Math.min(a[0], b[0]) - half];
+    const after = [Math.max(a[0], b[0]) + half + (paper.w < 700 ? 60 : 90), paper.w];
+    const [from, to] = before[1] - before[0] > after[1] - after[0] ? before : after;
+    return [(from + to) / 2, a[1]];
+  };
   let first: Stop['why'] | null = null;
   function judge() {
     if (test.passed) return;
@@ -81,9 +92,7 @@ export function mountWeave(stage: HTMLElement) {
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
-    // 蓋在 y、z 兩把尺中間，帶子和數字的另一邊
-    const y = look.f.at(look.x);
-    if (test.passed) liftStamp(stage, paper.px([y + look.g.at(y) < 0 ? 1.7 : -1.2, 0.5]));
+    if (test.passed) liftStamp(stage, quiet());
     first ??= why;
     say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
   }

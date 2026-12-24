@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CAT, EARS, FLATS, ZOOM_MAX, furRise, settled, sides, view } from './slope-tangent';
+import { CAT, DEMO, EARS, FLATS, SPOTS, ZOOM_MAX, detent, furRise, settled, sides, undent, view } from './slope-tangent';
 import { SPECIMENS, Trace } from './slope-pen';
-import { FOLLOW, aim, comfy, cover, frame, gain, lookAt } from './slope-tangent.draw';
+import { CELLS, FOLLOW, aim, comfy, cover, frame, gain, lookAt, stepOf } from './slope-tangent.draw';
 import { Plot } from '../../paper/plot';
 
 const XS = Array.from({ length: 84 }, (_, i) => -4.3 + i * 0.1);
@@ -80,16 +80,16 @@ describe('放大會不會變直', () => {
 
 describe('拉柄', () => {
   const START = -2.42;
-  const sizes = [[320, 318, 0], [360, 358, 0], [390, 472, 0], [768, 573, 0], [900, 649, 320], [1280, 748, 371], [1920, 1028, 400]] as const;
+  const sizes = [[320, 318, 0], [360, 358, 0], [390, 372, 0], [390, 472, 0], [768, 573, 0], [900, 649, 320], [1280, 748, 371], [1920, 1028, 400]] as const;
   /** 從開場的樣子抓住柄尾，一次 2px 往右推；和 mount 做的事一樣 */
   function* drag(w: number, h: number, left: number, path: (i: number) => number) {
     const small = w < 700;
-    const paper = (x: number) => new Plot(null as never).fit(w, h, lookAt(x, small), { left });
+    const paper = (x: number) => new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
     const glass = (x: number) => ({ x, zoom: 1, fur: 0 });
     let x = START;
     const f0 = frame(paper(x), glass(x), left);
     const f1 = frame(paper(x), glass(x), left, { tilt: comfy(paper(x), f0, left), out: 0 });
-    const k = gain(paper(x), f1, x, left);
+    const k = gain(paper(x), f1, x);
     let hand = f1.hand;
     for (let i = 0; ; i++) {
       const p = paper(x);
@@ -112,6 +112,21 @@ describe('拉柄', () => {
     }
     expect(last).toBeGreaterThan(EARS.sharp);
   });
+  it('推過答案會卡一下，可是進出都不跳；重新抓起來也不跳', () => {
+    const sorted = [...SPOTS].sort((a, b) => a - b);
+    for (const reach of [0.085, 0.14, 0.21]) {
+      for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(2 * reach);
+      for (const m of SPOTS) expect(detent(m + reach * 0.45, reach)).toBe(m);
+      let last = detent(-4.35, reach);
+      for (let x = -4.35; x <= 3.95; x += 0.001) {
+        const at = detent(x, reach);
+        expect(at - last).toBeGreaterThanOrEqual(0);
+        expect(at - last).toBeLessThan(0.0021);
+        expect(detent(undent(at, reach), reach)).toBeCloseTo(at, 9);
+        last = at;
+      }
+    }
+  });
   it.each(sizes)('紙寬 %i：柄尾一直在手底下，柄不會突然轉一大段', (w, h, left) => {
     for (const wave of [() => 0, (i: number) => 60 * Math.sin(i / 20)]) {
       let was = NaN;
@@ -127,7 +142,7 @@ describe('拉柄', () => {
   });
   it('放手以後柄尾擺在紙上，不壓到按鈕', () => {
     for (const [w, h, left] of sizes) for (let x = -4.35; x <= 3.95; x += 0.05) {
-      const p = new Plot(null as never).fit(w, h, lookAt(x, w < 700), { left });
+      const p = new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
       const busy = { left: w - 210, top: h - 62 };
       const f = frame(p, { x, zoom: 1, fur: 0 }, left);
       const { hand } = frame(p, { x, zoom: 1, fur: 0 }, left, { tilt: comfy(p, f, left, busy), out: 0 });
@@ -137,8 +152,23 @@ describe('拉柄', () => {
       expect(hand[0] > busy.left && hand[1] > busy.top).toBe(false);
     }
   });
+  it.each([[360, 358], [390, 372], [390, 472], [430, 430]])('手機 %i×%i：推到兩隻耳朵上，鏡框和指針都不會跑到空格底下，貓還踩在地上', (w, h) => {
+    for (const x of [EARS.round, FLATS[FLATS.length - 1], EARS.sharp]) {
+      const p = new Plot(null as never).fit(w, h, lookAt(x, w, h));
+      const f = frame(p, { x, zoom: 1, fur: 0 });
+      expect(f.c[1] - f.r - f.ring - 15).toBeGreaterThan(CELLS - 1);
+      expect(p.px([0, -1.3])[1]).toBeLessThan(h - 6);
+    }
+  });
+  it.each(sizes)('紙寬 %i：沒人碰的示範，三個地方都把四個空格填滿', (w, h, left) => {
+    for (const x of DEMO.spots) {
+      const p = new Plot(null as never).fit(w, h, lookAt(x, w, h), { left });
+      const s = { x, zoom: 10 ** DEMO.peak, fur: 0 };
+      expect(settled(s, stepOf(p, s, frame(p, s, left)))).toBe(4);
+    }
+  });
   it('紅圈：停在那一點上才圈在鏡框外面；推到旁邊那隻耳朵，上一個大圈就不見了', () => {
-    const p = new Plot(null as never).fit(1280, 748, lookAt(0, false), { left: 371 });
+    const p = new Plot(null as never).fit(1280, 748, lookAt(0, 1280, 748), { left: 371 });
     const at = (x: number) => frame(p, { x, zoom: 1, fur: 0 }, 371);
     expect(cover(p, at(EARS.sharp), EARS.sharp)).toBe(1);
     expect(cover(p, at(EARS.sharp), FLATS[FLATS.length - 1])).toBe(0);

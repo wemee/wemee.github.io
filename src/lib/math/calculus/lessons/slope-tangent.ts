@@ -147,3 +147,30 @@ export const FLATS: number[] = (() => {
   }
   return out;
 })();
+
+/* ------------------------------------------------ 推過答案的時候卡一下 */
+
+/** 值得停的地方：斜率 0 的點、兩隻耳朵 */
+export const SPOTS: readonly number[] = [...FLATS, EARS.round, EARS.sharp];
+/** 停住不動的那一段佔 reach 的多少 */
+const HOLD = 0.5;
+
+/**
+ * 手推到 x，鏡片停在哪。答案附近停住不動，離開之後用兩倍速追上手：
+ * 直接吸過去的話，進出都會跳十幾 px，看起來像壞掉。reach 要小於相鄰兩點距離的一半。
+ */
+export function detent(x: number, reach: number): number {
+  const m = SPOTS.find((m) => Math.abs(m - x) < reach);
+  if (m === undefined) return x;
+  const d = Math.abs(x - m) - reach * HOLD;
+  return d <= 0 ? m : m + (Math.sign(x - m) * d) / (1 - HOLD);
+}
+/** 反過來：鏡片在這裡的話，手算是推到哪。重新抓起來的時候才不會跳 */
+export function undent(x: number, reach: number): number {
+  const m = SPOTS.find((m) => Math.abs(m - x) < reach);
+  if (m === undefined || m === x) return x;
+  return m + Math.sign(x - m) * (reach * HOLD + Math.abs(x - m) * (1 - HOLD));
+}
+
+/** 沒人碰的時候輪流停在這幾個地方，放大 10 的 peak 次方倍：四個空格剛好都填得滿，標題問的 1.0145 才會自己跑出來 */
+export const DEMO = { spots: [-2.42, 0.95, -0.75], peak: 4.5 } as const;

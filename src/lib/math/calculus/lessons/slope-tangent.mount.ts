@@ -1,14 +1,13 @@
 /** 第 1 課的接線：推放大鏡、轉鏡框、填空格、圈答案、嚇貓。算在 slope-tangent.ts，畫在 slope-tangent.draw.ts */
 import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, light, num, onReveal, pin, quiz, reveal, sfx, type Pt } from '@/lib/math/paper';
-import { CAT, DIGITS, EARS, FLATS, ZOOM_MAX, height, settled, sides, type Glass } from './slope-tangent';
+import { CAT, DEMO, DIGITS, EARS, FLATS, SPOTS, ZOOM_MAX, detent, height, settled, sides, undent, type Glass } from './slope-tangent';
 import { FOLLOW, REST, TURN, aim, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, stepOf, type Busy, type Frame, type Mark } from './slope-tangent.draw';
 import { liftStamp } from './stamp';
 
 const EDGE: Pt = [-4.35, 3.95];
-const MAGNETS = [...FLATS, EARS.round, EARS.sharp];
-/** 示範的時候輪流停在這幾個地方 */
-const SPOTS = [-2.42, 0.95, -0.75];
+/** 方向鍵一步；停得住的範圍比半步大一點，才不會跨過去 */
+const STEP = 0.15;
 
 /** 補滿四位，寬度才不會跳；−0.0000 寫成 0.0000 */
 const exact = (v: number) => (Math.abs(v) < 0.00005 ? 0 : v).toFixed(DIGITS).replace('-', '−');
@@ -16,7 +15,7 @@ const exact = (v: number) => (Math.abs(v) < 0.00005 ? 0 : v).toFixed(DIGITS).rep
 export function mountCat(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
   const margin = stage.closest('[data-sheet]')!.querySelector<HTMLElement>('[data-margin]')!;
-  const s: Glass = { x: SPOTS[0], zoom: 1, fur: 0 };
+  const s: Glass = { x: DEMO.spots[0], zoom: 1, fur: 0 };
   const arm = { ...REST };
   /** 拉著柄的手在哪（px）；沒人拉就是 null */
   let pulling: Pt | null = null;
@@ -29,7 +28,10 @@ export function mountCat(stage: HTMLElement) {
 
   const paper = createPaper(stage, {
     label: '一隻趴著睡覺的貓，牠的輪廓是一條函數曲線。上面蓋著一支放大鏡，鏡框可以轉，轉一格就放大更多',
-    view: ({ w }) => lookAt(s.x, (small = w < 700)),
+    view: ({ w, h }) => {
+      small = w < 700;
+      return lookAt(s.x, w, h);
+    },
     pad: { top: 0, bottom: 0, left: 0, right: 0 },
     draw(p) {
       const side = margin.getBoundingClientRect().width;
@@ -90,7 +92,7 @@ export function mountCat(stage: HTMLElement) {
 
   /** 狀態變了：重算數字、把該填的格子填上 */
   function sync() {
-    if (small) paper.look(lookAt(s.x, small));
+    if (small) paper.look(lookAt(s.x, paper.w, paper.h));
     else paper.redraw();
     // 評語講的是寫下去那一刻的樣子，一推、一轉、貓一換樣子就過期了
     if (spoken && spoken !== now()) say('');
@@ -123,12 +125,10 @@ export function mountCat(stage: HTMLElement) {
 
   let stuck = false;
   const move = (x: number) => {
-    x = clamp(x, ...EDGE);
-    const reach = Math.min(10 / paper.ux, 0.13);
-    const spot = MAGNETS.find((m) => Math.abs(m - x) < reach);
-    if (spot !== undefined && !stuck) sfx.snap();
-    stuck = spot !== undefined;
-    s.x = spot ?? x;
+    s.x = clamp(x, ...EDGE);
+    const on = SPOTS.includes(s.x);
+    if (on && !stuck) sfx.snap();
+    stuck = on;
     sync();
   };
   const turn = (decades: number) => {
@@ -139,9 +139,21 @@ export function mountCat(stage: HTMLElement) {
 
   /** 手往右 dx px，鏡片就往右 dx px。推鏡片和拉柄都走這裡；手機的鏡頭跟著走一半，要補回來 */
   let want = 0;
+  const unit = () => paper.ux * (small ? 1 - FOLLOW : 1);
+  /** 手離答案 14px 以內就會卡一下 */
+  const reach = () => Math.min(14 / unit(), 0.21);
   const push = (dx: number) => {
-    want = clamp(want + dx / paper.ux / (small ? 1 - FOLLOW : 1), ...EDGE);
-    move(want);
+    want = clamp(want + dx / unit(), ...EDGE);
+    move(detent(want, reach()));
+  };
+
+  /** 放手的時候停在答案旁邊幾 px，就自己滑過去：眼睛看起來已經對準了，不能算他圈錯 */
+  const land = () => {
+    const [from, to] = [s.x, SPOTS.find((m) => Math.abs(m - s.x) < reach())];
+    if (to === undefined || to === from) return;
+    void paper.tween(140, (k) => {
+      if (!pulling && !('held' in glass.dataset)) move(k < 1 ? from + (to - from) * k : to);
+    }, { ease: ease.outCubic });
   };
 
   let last: Pt = [0, 0];
@@ -149,25 +161,30 @@ export function mountCat(stage: HTMLElement) {
   const hand = paper.grip({
     at: [0, 0],
     label: '放大鏡的柄，左右推',
-    step: 0.15,
+    step: STEP,
     start() {
       pulling = f.hand;
       stage.dataset.pulling = '';
-      k = gain(paper, f, s.x, left);
-      want = s.x;
+      k = gain(paper, f, s.x);
+      want = undent(s.x, reach());
     },
     move(at) {
       // 鏡頭會動，所以只看手走了多少
       const [dx, dy] = [(at[0] - last[0]) * paper.ux, (last[1] - at[1]) * paper.uy];
       last = at;
-      if (!pulling) return move(s.x + dx / paper.ux);
+      if (!pulling) {
+        const x = s.x + dx / paper.ux;
+        return move(SPOTS.find((m) => Math.abs(m - x) < STEP * 0.55) ?? x);
+      }
       pulling = [pulling[0] + dx, pulling[1] + dy];
       push(dx * k);
     },
     end() {
+      const dragged = pulling;
       pulling = null;
       delete stage.dataset.pulling;
       paper.redraw();
+      if (dragged) land();
     },
     say: () => `停在 ${num(s.x)}，斜率 ${filled < 0 ? '還量不出來' : num(CAT.slope(s.x), filled)}`,
   });
@@ -218,7 +235,7 @@ export function mountCat(stage: HTMLElement) {
       sfx.tap();
       rotating = Math.hypot(p.x - f.c[0], p.y - f.c[1]) > f.r - 2;
       angle = angleOf([p.x, p.y]);
-      want = s.x;
+      want = undent(s.x, reach());
       glass.dataset.held = '';
     },
     move(p) {
@@ -227,7 +244,10 @@ export function mountCat(stage: HTMLElement) {
       sfx.scratch(Math.hypot(p.dx, p.dy) / 14);
       push(p.dx);
     },
-    end: () => delete glass.dataset.held,
+    end() {
+      delete glass.dataset.held;
+      if (!rotating) land();
+    },
   });
   const pinch = new Map<number, Pt>();
   const spread = () => {
@@ -265,9 +285,14 @@ export function mountCat(stage: HTMLElement) {
   let spoken = '';
   function say(text: string) {
     spoken = text && now();
-    // 手機上柄尾在哪一邊，字就寫在另一邊
-    said.dataset.side = f.hand[0] > paper.w / 2 ? 'left' : 'right';
     said.textContent = text;
+    if (small) {
+      // 手機上柄尾在哪一邊，字就寫在另一邊；一行寫不下就換行，不要寫到柄尾上
+      const [x, y] = f.hand;
+      const left = x > paper.w / 2;
+      said.dataset.side = left ? 'left' : 'right';
+      said.style.maxWidth = Math.abs(y - (paper.h - 71)) < 40 ? `${(left ? x : paper.w - x) - 34}px` : '';
+    }
     test.say(text);
   }
   async function circle() {
@@ -294,10 +319,12 @@ export function mountCat(stage: HTMLElement) {
       tell(flat ? (Math.abs(s.x) > 4 ? '地板本來就是平的……也算你對' : '對，站在這裡不會滑下去') : '對，放幾倍都是尖的');
       return;
     }
-    if (s.fur) tell('炸毛的貓哪裡都量不出斜率。先摸摸牠');
+    if (s.fur) tell('炸毛的貓量不出斜率。先摸摸牠');
     else if (sharp) tell('用猜的吧？放大 100 倍以上再圈');
     else if (s.x === EARS.round) tell(s.zoom < 100 ? '用猜的吧？放大 100 倍以上再圈' : `其實是圓的，斜率 ${num(m)}`);
     else tell(`這裡的斜率是 ${num(m)}，${m > 0 ? '還在上坡' : '正在下坡'}`);
+    // 減少動態的時候 tween 會直接跳到最後一格，圈要自己留一下
+    if (reducedMotion()) await new Promise((r) => setTimeout(r, 1300));
     await paper.tween(1300, (k) => (mark.alpha = 1 - clamp(k * 2 - 1, 0, 1)), { ease: (k) => k });
     marks = marks.filter((v) => v !== mark);
   }
@@ -337,13 +364,13 @@ export function mountCat(stage: HTMLElement) {
 
   /* ---------------------------------------------- 沒人碰的時候 */
 
-  let base = 0;
   paper.attract((t) => {
     const T = 10.5;
     const k = t % T;
     const i = Math.floor(t / T);
-    const [a, b] = [SPOTS[i % SPOTS.length], SPOTS[(i + 1) % SPOTS.length]];
-    base = 4.2 * (ease.inOutCubic(clamp((k - 0.7) / 5.2, 0, 1)) - ease.inOutCubic(clamp((k - 7.4) / 1.4, 0, 1)));
+    const { spots, peak } = DEMO;
+    const [a, b] = [spots[i % spots.length], spots[(i + 1) % spots.length]];
+    const base = peak * (ease.inOutCubic(clamp((k - 0.7) / 5.2, 0, 1)) - ease.inOutCubic(clamp((k - 7.4) / 1.4, 0, 1)));
     s.zoom = 10 ** base;
     s.x = a + (b - a) * ease.inOutCubic(clamp((k - 8.8) / 1.5, 0, 1));
     sync();

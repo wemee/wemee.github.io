@@ -34,16 +34,31 @@ export const TURN = Math.PI / 2;
 /** 旋鈕在 ×1 的時候停在左上方 */
 const KNOB = -0.75 * Math.PI;
 
+/** 鏡片半徑、鏡框寬 */
+function lens(w: number, h: number): { r: number; ring: number } {
+  const least = Math.min(Math.max(w * 0.205, 64), 80, h * 0.18);
+  const r = Math.min(Math.max(Math.min(w * 0.155, h * 0.19), least), 150);
+  return { r, ring: r > 100 ? 30 : 24 };
+}
+
+/** 手機上四個空格佔掉最上面多高，連紅色指針也要讓開 */
+export const CELLS = 50;
 /** 手機只看得到半隻貓，鏡頭跟著放大鏡走一半。上面要留給空格，下面要留給柄 */
 export const FOLLOW = 0.5;
-export const lookAt = (x: number, small: boolean): View =>
-  small ? { x: [x * FOLLOW - 3.1, x * FOLLOW + 3.1], y: [-1.75, 3.95] } : { x: [-4.7, 4.4], y: [-2.15, 3.7] };
+export function lookAt(x: number, w: number, h: number): View {
+  if (w >= 700) return { x: [-4.7, 4.4], y: [-2.15, 3.7] };
+  const [wide, high] = [6.2, 5.7];
+  const unit = Math.min(w / wide, h / high);
+  const seen = h / unit;
+  const { r, ring } = lens(w, h);
+  // 網址列一出來，紙就矮了一截：整隻貓往下挪，推到耳朵的時候鏡框才不會跑到空格底下。地板最多挪到剩一條邊
+  const top = Math.min(Math.max(1.1 + seen / 2, CAT.f(EARS.sharp) + (CELLS + 15 + r + ring) / unit), seen - 1.42);
+  return { x: [x * FOLLOW - wide / 2, x * FOLLOW + wide / 2], y: [top - seen, top] };
+}
 
 /** left：左邊被紙邊蓋住多寬 */
 export function frame(p: Plot, s: Glass, left = 0, { tilt, out }: Arm = REST): Frame {
-  const least = Math.min(Math.max(p.w * 0.205, 64), 80);
-  const r = Math.min(Math.max(Math.min((p.w - left) * 0.155, p.h * 0.19), least), 150);
-  const ring = r > 100 ? 30 : 24;
+  const { r, ring } = lens(p.w - left, p.h);
   const c = p.px([s.x, height(s.x, s.fur)]);
   const rest = (r + ring) * 1.62;
   const reach = rest + out;
@@ -62,14 +77,12 @@ export function aim(f: Frame, [hx, hy]: Pt): Arm {
 }
 
 /**
- * 抓住柄的時候，手走 1px，鏡片走幾 px。平常就是 1；只有手到紙邊的距離不夠把鏡片推到兩頭的時候
- * （很矮的手機、放大鏡躺在地板上）才放大一點，一次就推得到貓的兩隻耳朵。整段拖曳用同一個值，手退回來鏡片也退回來。
+ * 抓住柄的時候，手走 1px，鏡片走幾 px。平常就是 1；只有手到螢幕右邊的距離不夠把鏡片推到兩隻耳朵的時候
+ * （很矮的手機）才放大一點。整段拖曳用同一個值，手退回來鏡片也退回來。
  */
-export function gain(p: Plot, f: Frame, x: number, left = 0): number {
+export function gain(p: Plot, f: Frame, x: number): number {
   const unit = p.ux * (p.w < 700 ? 1 - FOLLOW : 1);
-  const ahead = ((EARS.sharp + 0.14 - x) * unit) / Math.max(p.w - 8 - f.hand[0], 1);
-  const back = ((x + 3.8) * unit) / Math.max(f.hand[0] - left - 8, 1);
-  return Math.min(Math.max(ahead, back, 1), 1.6);
+  return Math.min(Math.max(((EARS.sharp + 0.14 - x) * unit) / Math.max(p.w - 8 - f.hand[0], 1), 1), 1.6);
 }
 
 /** 按鈕佔掉的那一塊 */

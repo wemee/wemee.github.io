@@ -81,13 +81,17 @@ import '@/lib/math/calculus/lessons/lessons.css';
   .wide { overflow-x: auto; }
   /* 紙邊變窄的時候，整條公式還是要看得完 */
   @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15.5px; } }
+  /* 平板：算式縮一號，才不會碰到紅齒輪和紙邊 */
+  @media (max-width: 960px) { .read { font-size: 44px; } }
   @media (max-width: 860px) {
-    /* 上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
-    .read { left: 0; right: 0; top: auto; bottom: 4px; justify-content: center; gap: 12px; font-size: 34px; text-align: center; }
-    .read small { font-size: 15px; }
     .said { right: 10px; top: 8px; font-size: 18px; }
     :global(#weave .stage-stamp) { width: 112px !important; height: 112px !important; }
     .machine { left: 8px; padding-inline: 10px; font-size: 18px; }
+  }
+  /* 和 chain-rule.mount.ts 換成直的排法同一個寬度：上面有靜音鈕和紅齒輪，算式放到圖的最底下 */
+  @media (max-width: 699px) {
+    .read { left: 0; right: 0; top: auto; bottom: 4px; justify-content: center; gap: 12px; font-size: 34px; text-align: center; }
+    .read small { font-size: 15px; }
   }
 </style>
 
