@@ -1,5 +1,6 @@
 /** 貝爾那一課的現場：亮燈、作答、記分、槌子落下、砝碼衝上去。規則與機率都在 bell.ts。 */
 import { button, toggle } from '@/lib/physics/bench/controls';
+import { writeNumber } from '@/lib/physics/bench/numeral';
 import { createRng } from '@/lib/kit/rng';
 import { debug } from '@/lib/kit/debug';
 import { onDrag } from '@/lib/kit/input';
@@ -7,7 +8,7 @@ import { reducedMotion } from '@/lib/kit/juice';
 import { createLoop } from '@/lib/kit/loop';
 import { sound } from '@/lib/kit/sound';
 import { bringIntoView } from './in-view';
-import { allSheets, BEST, chances, Exam, grade, mean, SHEET_LIMIT, toS, type Angles, type Round, type Say, type Sheet } from './bell';
+import { allSheets, BEST, chances, Exam, grade, mean, QUANTUM_LIMIT, SHEET_LIMIT, toS, type Angles, type Round, type Say, type Sheet } from './bell';
 import { BELL_AT, blankWords, pct, photonWords } from './bell.words';
 
 const SIDES = ['a', 'b'] as const;
@@ -312,7 +313,7 @@ export function mountBell(hall: HTMLElement) {
   /* ---------------- 說話 ---------------- */
 
   const verdict = (e: Exam) => {
-    $('s').textContent = `S = ${toS(e.rate).toFixed(2)}（答對 ${pct(e.rate)}）`;
+    $('s').textContent = `S = ${toS(e.rate).toFixed(2)}（答對 ${pct(e.rate)}${e.rate > QUANTUM_LIMIT ? '，多出來的是手氣' : ''}）`;
     if (e.player.kind !== 'sheet') {
       photonTries++;
       say(photonWords(e.rate, e.rates, mean(chances(e.player.angles)), !photonRang));
@@ -410,7 +411,7 @@ export function mountBell(hall: HTMLElement) {
         : '小抄發回去了，上面是你剛剛寫的。');
   });
 
-  const calc = () => ($('calc').textContent = pct(mean(chances(angles))));
+  const calc = () => writeNumber($('calc'), pct(mean(chances(angles))));
   const turn = (next: Angles) => {
     booths.forEach(({ side, discs }) => discs.forEach((disc, lamp) => {
       const deg = (angles[side][lamp] = next[side][lamp]);

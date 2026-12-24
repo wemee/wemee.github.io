@@ -1,0 +1,7 @@
+---
+/** 頁面上寫死的數字，小數點收窄（見 bench/numeral.ts）。外面要有 ph-num：<b class="ph-num"><Num text="85.4%" /></b> */
+import { splitDots } from '@/lib/physics/bench/numeral';
+
+const { text } = Astro.props as { text: string };
+---
+{splitDots(text).map((part) => (part === '.' ? <span class="ph-dot">.</span> : part))}

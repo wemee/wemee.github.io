@@ -6,7 +6,7 @@
  *     verdict: (guess, truth) => '一句中肯的話',     // 不猜直接量時 guess 是 null
  *     reset: () => line.clear(),                    // 再賭一次
  *   });
- *   line 畫好時呼叫 game.arm()，紅色按鍵才會亮。
+ *   line 畫好時呼叫 game.arm()，紅色按鍵才會亮。換一題用 game.pose('新的問題', '怎麼下注')。
  */
 import { button } from './controls';
 import { find } from './dom';
@@ -28,6 +28,8 @@ export interface Bet {
   arm(): void;
   /** 直接開始量，等於按下按鍵 */
   go(): Promise<void>;
+  /** 換一題：問題和怎麼下注 */
+  pose(ask: string, how: string): void;
 }
 
 export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T>): Bet {
@@ -39,6 +41,9 @@ export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T
   const key = button(`${el.id}-go`, () => (state === 'told' ? again() : api.go()));
   const first = key.text;
   const set = (next: BetState) => {
+    // 字變成「…」按鍵會縮一截，旁邊的東西就跟著動；量的時候照原來的寬度撐著
+    if (next === 'running') key.el.style.minWidth = `${key.el.offsetWidth}px`;
+    else if (state === 'running') key.el.style.minWidth = '';
     state = next;
     el.dataset.state = next;
     key.lit = next === 'armed';
@@ -56,8 +61,14 @@ export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T
   const run = async (guess: G | null) => {
     if (state === 'running') return;
     set('running');
-    const truth = await options.measure(guess);
-    told.textContent = options.verdict(guess, truth);
+    try {
+      const truth = await options.measure(guess);
+      told.textContent = options.verdict(guess, truth);
+    } catch (error) {
+      // 量到一半壞了：留著他的猜測，讓他能再按一次，不能整台卡在「…」
+      console.error(`${el.id} 沒有量完`, error);
+      return set(options.guess() === null ? 'ask' : 'armed');
+    }
     set('told');
   };
   const api: Bet = {
@@ -68,6 +79,10 @@ export function bet<G, T>(target: string | HTMLElement, options: BetOptions<G, T
       if (state === 'ask') set('armed');
     },
     go: () => run(options.guess()),
+    pose(ask, how) {
+      el.querySelector('.ask .ph-phrases')!.textContent = ask;
+      el.querySelector('.how')!.textContent = how;
+    },
   };
   return api;
 }

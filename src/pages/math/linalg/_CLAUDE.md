@@ -20,8 +20,8 @@ has interactive 3D visualization (Three.js) + KaTeX-typeset teaching copy.
 | `composition`     | 1       | ✅     | 新版，見下一節     |
 | `projection`      | 2       | ✅     | 新版，見「投影、換基底」 |
 | `change-of-basis` | 2       | ✅     | 新版，見「投影、換基底」 |
-| `eigen`           | 3       | ✅     | `EigenScene`      |
-| `svd`             | 3       | ✅     | `SVDScene`        |
+| `eigen`           | 3       | ✅     | 新版，見下面       |
+| `svd`             | 3       | ✅     | 新版，見下面       |
 
 Live at https://wemee.github.io/math/linalg/
 
@@ -40,6 +40,19 @@ Live at https://wemee.github.io/math/linalg/
 
 兩個會踩到的地方：紙是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以 `drawDesk`／`drawLift` 自己再畫一次；章的陣列一律先蓋的在前面，畫面上那排印和算式一樣是先蓋的在最右邊、貼著長頸鹿，要反過來的只有 `sealRow()` 和 `spell()` 的名字。
 
+## 特徵向量、奇異值分解（2026-12 新版）
+
+程式都在 `src/lib/math/linalg/lessons/`，純函式、畫圖、接線分開。
+
+- 特徵向量第一幕（四個鬧鐘）：`eigen.ts` 的 `CLOCKS` 是四個矩陣，吸住、掃過、找完了的判斷也在裡面；`eigenDraw.ts` 畫，`eigenSound.ts` 出聲，`eigenMount.ts` 接線。**換矩陣要一起改筆記**，頁面上的 ×3、243 比 1、複數解都是照這四個寫的，`eigen.test.ts` 會擋。
+- 特徵向量第二幕（一牆鐘追紅針，就是 power iteration）：`eigenWall.ts`。牆上固定有一個鐘站在 ×1 那條線上，`chase()` 特別處理它，不然會被小數誤差推走。沒人碰的時候只借一個鐘示範（黃底那個），演完撥回去；整面牆要留給使用者自己按，「追了幾次」也不算示範的。
+- 奇異值分解第一幕（格子布疊出照片）：`svd.ts` 是 one-sided Jacobi，不經過 AᵀA；`svdDraw.ts` 的 `plan()` 排版面、`hang()` 排曬衣繩；`svdMount.ts` 接線。題庫五張在 `svdPics/`，96×96 灰階。夾子會拉到右邊那欄底下，那一欄加東西要先過 `CLIP_UP`，`svdLayout.test.ts` 從小手機到大螢幕都排一遍。手機橫拿（又寬又矮）走 `beside()`：圖吃滿高度，布、繩子、按鈕都在右半邊。紙上是哪張圖看 `title`，它只在 `show()` 裡和圖一起換；沒載到就是 `null`。格子紙上從黑格開始的一筆，碰到白格是接著塗，整筆都在黑格上放手才擦。使用者選的照片只在瀏覽器裡縮小，不上傳。
+- 奇異值分解第二幕（方鐘：轉、拉、再轉）：`svdTurn.ts`，三步的矩陣是 `svd.ts` 的 `walk()`。直角會吸住針，停在上面（`STAY`）才算找到，掃過去不算。軌道上圓球和字的距離在 `railSize()`，圓球按住會變大，改大小要一起算。
+- 兩課的甲上都在 `passStamp.ts`：蓋在圖的空地，手一動、一換圖就 `unstamp()`，得分欄還有一顆。換鐘的長相要順便改 `BODY`。
+- `eigenSvdMounts.test.ts` 在 jsdom 裡真的轉鐘、畫格子、蓋章。
+
+圖是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以頁面把 `.paper-blob` 藏起來，黃點自己畫。
+
 ## File map
 
 ```
@@ -56,11 +69,7 @@ src/
 │   ├── (curriculum data lives in the shared src/lib/math/mathSections.ts → MATH_SECTIONS.linalg)
 │   ├── MatrixMath.ts             # Pure math: 4×4 ops, det, inverse3, Jacobi eigen
 │   ├── ThreeSceneBase.ts         # Shared Three.js scaffolding — every 3D scene below extends this
-│   ├── lessons/                  # 換新的課：矩陣變換、矩陣組合、投影、換基底
-│   ├── EigenScene.ts             # Sphere→ellipsoid + eigenvector arrows
-│   ├── SVDScene.ts               # 4-phase sphere walkthrough + rank truncation
-│   ├── eigenPresets.ts           # EIGEN_PRESETS — symmetric 3×3
-│   └── svdPresets.ts             # SVD_PRESETS — arbitrary 3×3
+│   ├── lessons/                  # 六課都在這裡（新版）
 └── pages/math/linalg/
     ├── index.astro               # 封面＋目錄（資料從 works.ts 來）
     ├── transform.astro
@@ -108,15 +117,13 @@ below the main interactive grid. Math notation uses the `tex()` helper:
 
 ### Edit a preset
 Each scene has its own preset file. Find by scene type:
-- eigen: `eigenPresets.ts`
-- svd: `svdPresets.ts`
 
 Preset entries are `{ id, label, hint, matrix }`. Edit any field; pages
 re-render automatically.
 
 ### Add a brand-new page
 1. Create `src/pages/math/linalg/<slug>.astro` (copy structure from
-   `eigen.astro` as the most complete reference). The page wraps its body in
+   `projection.astro`, 舊骨架). The page wraps its body in
    `<MathLessonLayout section="linalg" slug="<slug>" seoTitle="..."
    seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
    renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
@@ -145,14 +152,6 @@ the Three.js boot — that's the whole point of the base.
 ### Math
 - Column-vector convention: `M · v` where v is a column. Translation
   lives in `M[*][3]`.
-- 3×3 for eigen, SVD.
-- `eigen` constrains input to symmetric matrices: cells auto-mirror on
-  edit (`A[i][j] = A[j][i]`). Avoids complex eigenvalues; the symmetric
-  case is also the most useful (covariance, Hessians, Laplacians).
-- `Jacobi` rotation for eigendecomposition (`jacobiEigenSymmetric3` in
-  `MatrixMath.ts`). Converges in ~30 sweeps to <1e-10 off-diagonal sum.
-- SVD via `AᵀA → eigen` route. Gram-Schmidt fills in U columns for
-  σ=0 cases.
 
 ### Three.js
 - All scenes extend `ThreeSceneBase`, which sets up `OrbitControls` with
@@ -194,11 +193,6 @@ plus the `tagline` slot for 2.
 
 ## What's intentionally NOT covered
 
-- **General (non-symmetric) eigenvalues**: would require complex
-  arithmetic and Jordan form for repeated roots. The hidden trade
-  is shown via the symmetric-only constraint with a clear info banner.
-- **Animation between phases on SVD**: phases snap instantly. Adding
-  interpolation would be nice but doubles the rAF complexity.
 - **Mobile <375px**: `pw-agent` is locked at 1280px viewport so I
   couldn't visually verify smallest mobile. Structural responsive
   classes are in place (`grid-cols-1 sm:grid-cols-2` etc.) but not
@@ -227,11 +221,6 @@ Append to `SUPPLEMENTS['<z-slug>']` in `mathSections.ts`.
 ### "Change the curriculum order"
 Reorder `MATH_SECTIONS.linalg.pages` in `mathSections.ts`. `MathPageNav` recomputes
 prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
-
-### "The det/trace formula on eigen page is wrong"
-Check the `onUpdate` callback in `eigen.astro`'s `<script>`. Both
-trace and det are computed from the eigenvalues array returned by
-`jacobiEigenSymmetric3` (sum and product respectively).
 
 ## Debugging tips
 

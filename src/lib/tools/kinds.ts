@@ -78,7 +78,7 @@ export function whoTakes(kind: Kind, { qr, scribble, length = 0 }: Hint = {}): T
     case 'svg':
       return [{ id: 'image-lab', does: '轉成 PNG' }];
     case 'text': {
-      const list = [{ id: 'notepad', does: '開成一張新的筆記' }];
+      const list = [{ id: 'notepad', does: '開成一張新的筆記' }, { id: 'todo', does: '一行變一件事' }];
       if (length > 0 && length <= 300) list.push(makeQr);
       return list;
     }
