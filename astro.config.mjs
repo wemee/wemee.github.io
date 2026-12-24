@@ -1,6 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import sitemap from '@astrojs/sitemap';
@@ -12,34 +9,6 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 
 import { MOVED_ARTICLES } from './src/lib/blog/moved.mjs';
-
-// Dev-only: GitHub Pages serves `index.html` for directory requests, but the
-// Astro/Vite dev server does not do directory-index resolution for `public/`
-// passthrough assets. Only /tools/pikmin-t3/ still lives there; remove this once
-// it becomes an Astro page. This middleware rewrites a trailing-slash URL to its
-// `index.html` ONLY when that file actually exists under `public/`, so it never
-// shadows Astro's own src/pages routes and has no effect on the production build.
-function publicDirIndexFallback() {
-  const publicDir = path.resolve(process.cwd(), 'public');
-  return {
-    name: 'public-dir-index-fallback',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        try {
-          const u = new URL(req.url, 'http://x');
-          if (u.pathname !== '/' && u.pathname.endsWith('/')) {
-            const f = path.join(publicDir, u.pathname, 'index.html');
-            if (f.startsWith(publicDir) && existsSync(f)) {
-              req.url = u.pathname + 'index.html' + u.search;
-            }
-          }
-        } catch {}
-        next();
-      });
-    },
-  };
-}
 
 // N 體模擬與交通流體力學原本掛在 /math/ 底下，2026-08-24 搬進 /physics/。
 // GitHub Pages 是純靜態、沒有伺服器端 301，Astro 只能產生 meta-refresh 的轉址頁
@@ -104,7 +73,7 @@ export default defineConfig({
   vite: {
     server: { proxy: COMMENTS_PROXY },
     preview: { proxy: COMMENTS_PROXY },
-    plugins: [tailwindcss(), publicDirIndexFallback()],
+    plugins: [tailwindcss()],
     build: {
       rollupOptions: {
         // Pagefind's runtime bundle only exists in dist/ after `pagefind` runs

@@ -40,15 +40,15 @@ def lesson_01() -> None:
 
 - **VAE**:學會把圖壓成一個小向量、再還原。生成 = 從向量空間取一點解碼。圖通常偏糊。
 - **GAN**:一個「畫家」和一個「鑑定師」對抗訓練。圖很銳利,但訓練不穩、容易崩。
-- **Diffusion(擴散)**:今天的主流(Stable Diffusion、Midjourney、DALL·E 都是)。點子優雅到不可思議——
+- **Diffusion(擴散)**:Stable Diffusion、DALL·E 2 和 3 都是。點子很簡單——
 
-> **先學會「把圖一步步加噪變成雪花」,再反過來「從雪花一步步去噪還原成圖」。** 會去噪,就會生成:餵一張純噪聲進去,反覆去噪,就「長」出一張全新的圖。
+> **先學會「把圖一步步加噪變成雪花」,再反過來「從雪花一步步去噪還原成圖」。** 會去噪,就會生成:餵一張純雜訊進去,反覆去噪,就「長」出一張全新的圖。
 
 ## 這堂課你會學到
 
 - 三種生成模型(VAE / GAN / Diffusion)的核心直覺與取捨
 - **親眼看擴散的「前向過程」**:把一張 MNIST 數字一步步加噪,直到變成純雪花
-- 建立「**破壞是為了學會重建**」的心智模型——整條軌道的靈魂
+- 知道為什麼要先學會弄壞一張圖,才學得會畫一張圖
 """
         ),
         md("## 1. 安裝與設定"),
@@ -71,17 +71,17 @@ plt.imshow(((x0[0] + 1) / 2), cmap="gray"); plt.axis("off"); plt.show()
         ),
         md(
             "## 3. 前向過程:一步步把它加噪成雪花\n\n"
-            "每一步混入一點高斯噪聲。看著數字慢慢溶解——擴散模型要學的,就是**反過來走這條路**。"
+            "每一步混入一點高斯雜訊。看著數字慢慢溶解——擴散模型要學的,就是**反過來走這條路**。"
         ),
         code(
             '''
 import torch
 
-steps = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]      # 噪聲比例
+steps = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]      # 雜訊比例
 fig, axes = plt.subplots(1, len(steps), figsize=(11, 2.2))
 noise = torch.randn_like(x0)
 for ax, s in zip(axes, steps):
-    noisy = (1 - s) * x0 + s * noise          # 簡化示意:線性混入噪聲
+    noisy = (1 - s) * x0 + s * noise          # 簡化示意:線性混入雜訊
     ax.imshow(((noisy[0].clamp(-1, 1) + 1) / 2), cmap="gray")
     ax.set_title(f"noise={s:.1f}", fontsize=10); ax.axis("off")
 plt.tight_layout(); plt.show()
@@ -91,9 +91,9 @@ plt.tight_layout(); plt.show()
             """
 ## 小結
 
-- **生成模型讓 AI 創造而非辨識**。三大家族:VAE(糊但穩)、GAN(銳利但難訓)、Diffusion(現今主流)。
+- **生成模型讓 AI 創造而非辨識**。三大家族:VAE(糊但穩)、GAN(銳利但難訓)、Diffusion(品質好、但要跑很多步)。
 - 擴散的核心:**前向加噪**(圖 → 雪花)是固定的、不用學;要學的是**反向去噪**(雪花 → 圖)。
-- 會去噪 → 餵純噪聲反覆去噪 → 生出全新的圖。
+- 會去噪 → 餵純雜訊反覆去噪 → 生出全新的圖。
 
 下一課:把這個「加噪」過程**寫成正式的數學排程**(forward diffusion)。
 """
@@ -108,15 +108,15 @@ def lesson_02() -> None:
             """
 # 02 · 手刻 Forward Diffusion：加噪的數學
 
-上一課的「線性混入噪聲」只是示意。真正的擴散模型用一套精心設計的**加噪排程**,而且有個漂亮的性質:**任何一步 `x_t` 都能從原圖 `x_0` 一步算出來**,不必真的跑 t 次迴圈。
+上一課的「線性混入雜訊」只是示意。真正的擴散模型用一套精心設計的**加噪排程**,而且有個漂亮的性質:**任何一步 `x_t` 都能從原圖 `x_0` 一步算出來**,不必真的跑 t 次迴圈。
 
 ## 核心公式
 
-> 定義每步的噪聲量 `β_t`,令 `α_t = 1 − β_t`、`ᾱ_t = α_1·α_2···α_t`(連乘)。則:
+> 定義每步的雜訊量 `β_t`,令 `α_t = 1 − β_t`、`ᾱ_t = α_1·α_2···α_t`(連乘)。則:
 >
-> **x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε** ,其中 ε 是標準高斯噪聲。
+> **x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε** ,其中 ε 是標準高斯雜訊。
 >
-> t 越大,`ᾱ_t` 越接近 0 → 原圖成分越少、噪聲越多,最後變純雪花。
+> t 越大,`ᾱ_t` 越接近 0 → 原圖成分越少、雜訊越多,最後變純雪花。
 
 這個 closed form 是訓練能高效進行的關鍵:隨機挑一個 t,一步就生出對應的 `x_t`。
 """
@@ -129,8 +129,8 @@ def lesson_02() -> None:
         code(
             '''
 print("擴散步數 T =", T)
-print("ᾱ 第一步 =", round(alphabars[0].item(), 4), " 最後一步 =", round(alphabars[-1].item(), 6))
-print("→ ᾱ 從接近 1 一路降到接近 0:原圖成分越來越少。")
+print(f"ᾱ 第一步 = {alphabars[0].item():.4f}  最後一步 = {alphabars[-1].item():.6f}")
+print(f"→ 走到底,原圖乘上的係數 √ᾱ 只剩 {alphabars[-1].sqrt().item():.1%}")
 '''
         ),
         md("## 3. 用公式直接生出不同 t 的加噪圖\n\n注意:每張都是**一步算出**的,沒有跑迴圈。"),
@@ -157,14 +157,36 @@ plt.tight_layout(); plt.show()
 '''
         ),
         md(
+            "## 4. 少了 `betas * 1000 / T` 那行會怎樣\n\n"
+            "1e-4 → 0.02 是論文給 1000 步用的。只走 200 步又不加重,走到底原圖還剩 36%:看起來全是雪花,"
+            "可是把每個像素跟旁邊平均一下(等於瞇起眼睛),數字還在。"
+        ),
+        code(
+            '''
+import torch.nn.functional as F
+
+plain = torch.cumprod(1 - torch.linspace(1e-4, 0.02, T, device=device), dim=0)[-1]
+noise = torch.randn_like(x0)
+fig, axes = plt.subplots(2, 2, figsize=(5, 5))
+for row, (name, ab) in zip(axes, [("without", plain), ("with", alphabars[-1])]):
+    xt = ab.sqrt() * x0 + (1 - ab).sqrt() * noise
+    row[0].imshow(xt[0, 0].cpu(), cmap="gray", vmin=-1, vmax=1)
+    row[0].set_title(f"{name}: sqrt(ab) = {ab.sqrt().item():.3f}", fontsize=9)
+    row[1].imshow(F.avg_pool2d(xt, 5, 1, 2)[0, 0].cpu(), cmap="gray")      # 跟旁邊平均
+    row[1].set_title("blurred", fontsize=9)
+    row[0].axis("off"); row[1].axis("off")
+plt.tight_layout(); plt.show()
+'''
+        ),
+        md(
             """
 ## 小結
 
 - **前向擴散有 closed form**:`x_t = √ᾱ_t·x_0 + √(1−ᾱ_t)·ε`,任一步一步算出。
-- `β` 排程決定加噪速度;`ᾱ_t`(連乘)從 ~1 降到 ~0,圖逐漸變雪花。
+- `β` 排程決定加噪速度;`ᾱ_t`(連乘)從 ~1 降到 ~0,圖逐漸變雪花。步數改了,`β` 也要跟著調。
 - 這個性質讓訓練能「隨機抽一個 t、一步加噪」,不必跑完整鏈條。
 
-下一課:訓練一個 **U-Net** 來學會「看著 x_t,把加進去的噪聲 ε 預測回來」——這就是去噪。
+下一課:訓練一個 **U-Net** 來學會「看著 x_t,把加進去的雜訊 ε 預測回來」——這就是去噪。
 """
         ),
     ]
@@ -179,9 +201,9 @@ def lesson_03() -> None:
 
 整條軌道的**核心課**。前向加噪不用學;要學的是**反向去噪**。做法出奇地簡單:
 
-> 訓練一個神經網路,**看著加噪圖 `x_t` 和時間步 `t`,把當初加進去的噪聲 `ε` 預測出來**。損失就是「預測的噪聲」和「真正的噪聲」的 MSE。
+> 訓練一個神經網路,**看著加噪圖 `x_t` 和時間步 `t`,把當初加進去的雜訊 `ε` 預測出來**。損失就是「預測的雜訊」和「真正的雜訊」的 MSE。
 
-學會預測噪聲,等於學會了「這張圖該往哪個方向去噪」。我們用一個迷你 **U-Net** 來當這個去噪器。
+學會預測雜訊,等於學會了「這張圖該往哪個方向去噪」。我們用一個迷你 **U-Net** 來當這個去噪器。
 """
         ),
         md("## 1. 設定、模型、排程、資料"),
@@ -202,13 +224,14 @@ print(sum(p.numel() for p in model.parameters()), "個參數")
 '''
         ),
         md(
-            "## 3. 訓練:讓它學會預測噪聲\n\n"
-            "每一步:隨機抽 `t` → 加噪得 `x_t` → 模型預測噪聲 → 跟真噪聲算 MSE。"
-            "MNIST 上幾個 epoch(T4 幾分鐘)就能生出像樣的數字。**功能不求強,重在跑通機制。**"
+            "## 3. 訓練:讓它學會預測雜訊\n\n"
+            "每一步:隨機抽 `t` → 加噪得 `x_t` → 模型預測雜訊 → 跟真雜訊算 MSE。"
+            "MNIST 上幾個 epoch(T4 幾分鐘)就能生出認得出來的數字。\n\n"
+            "loss 不會降到 0:雜訊很淡的時候,它跟筆畫的邊緣分不開,本來就猜不準。loss 停下來之後,要看生出來的圖。"
         ),
         code(TRAIN_SRC),
         code('model = train_diffusion(model, loader, epochs=5)'),
-        md("## 4. 生成!從純噪聲反向去噪\n\n餵一批純雪花,跑完整個反向過程,看數字「長」出來。"),
+        md("## 4. 生成!從純雜訊反向去噪\n\n餵一批純雪花,跑完整個反向過程,看數字「長」出來。"),
         code(SHOWGEN_SRC),
         code(
             '''
@@ -220,9 +243,9 @@ show_gen(samples, cols=8, title="Generated from pure noise")
             """
 ## 小結
 
-- **去噪 = 訓練網路預測「加進去的噪聲」**,損失是預測噪聲與真噪聲的 MSE。
+- **去噪 = 訓練網路預測「加進去的雜訊」**,損失是預測雜訊與真雜訊的 MSE。
 - **U-Net + 時間步嵌入**是擴散模型的標準去噪器。
-- 訓練好後,**餵純噪聲、反覆去噪,就生出全新數字**——這就是擴散生成的本質。
+- 訓練好後,**餵純雜訊、反覆去噪,就生出全新數字**——這就是擴散生成的本質。
 - 你的數字也許歪歪扭扭,沒關係——**重點是你親手跑通了 Stable Diffusion 的核心機制**。
 
 下一課:加速生成——比較 **DDPM(慢)與 DDIM(快)** 兩種取樣,並看去噪的逐步軌跡。
@@ -269,7 +292,7 @@ show_gen(ddim, cols=8, title="DDIM (20 steps)")
         ),
         md(
             "## 4. 把去噪軌跡畫出來\n\n"
-            "從純噪聲到清晰數字,中間長什麼樣?抓 DDIM 過程中的幾個快照,看它一步步「顯影」。"
+            "從純雜訊到清晰數字,中間長什麼樣?抓 DDIM 過程中的幾個快照,看它一步步「顯影」。"
         ),
         code(
             '''
@@ -285,7 +308,7 @@ def ddim_trajectory(model, steps=20, snaps=6):
     for j, i in enumerate(seq):
         t = torch.full((1,), i, device=device, dtype=torch.long)
         eps = model(x, t); ab = alphabars[i]
-        x0 = (x - (1 - ab).sqrt() * eps) / ab.sqrt()
+        x0 = ((x - (1 - ab).sqrt() * eps) / ab.sqrt()).clamp(-1, 1)
         x = (alphabars[seq[j + 1]].sqrt() * x0 + (1 - alphabars[seq[j + 1]]).sqrt() * eps
              if j < len(seq) - 1 else x0)
         frames.append(x.clone())

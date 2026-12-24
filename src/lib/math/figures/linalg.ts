@@ -1,3 +1,6 @@
+import { PRESS, TURN } from '../linalg/lessons/composition';
+import { drawGiraffe } from '../linalg/lessons/giraffe';
+import { after } from '../linalg/lessons/mat';
 import { drawFace, FACE } from './face';
 import type { Pt } from '../paper/pen';
 import { num, type Plot } from '../paper/plot';
@@ -38,26 +41,21 @@ const transform: Figure = {
   },
 };
 
-/** 先轉再走、先走再轉，停的地方不一樣 */
+/** 兩顆章換個順序蓋：先轉再壓脖子還在，先壓再轉脖子剩一半 */
 const composition: Figure = {
-  view: { x: [-1.2, 3.9], y: [-0.95, 3.6] },
+  view: { x: [-1.95, 1.95], y: [-1.75, 1.75] },
   seconds: 5,
+  loop: 'again',
   draw(p, k) {
     p.grid('square');
-    const a = Math.min(k * 2, 1);
-    const b = Math.max(k * 2 - 1, 0);
-    const place = (x: number, y: number, t: number) => ([u, v]: Pt): Pt => {
-      const [c, s] = [Math.cos(t), Math.sin(t)];
-      return [x + (u * c - v * s) * 0.8, y + (u * s + v * c) * 0.8];
+    const go = (from: number) => {
+      const t = Math.min(Math.max((k - from) / 0.14, 0), 1);
+      return t * t * (3 - 2 * t);
     };
-    const [ta, tb] = [(a * Math.PI) / 2, (b * Math.PI) / 2];
-    drawFace(p, place(0, 0, 0), { pen: 'pencil', width: 1.1, alpha: 0.5 });
-    if (b > 0) p.line([0, 0], [2.6 * b, 0], { pen: 'pencil', dash: [7, 6] });
-    p.line([0, 0], [2.6 * a, 0], { pen: 'pencil', dash: [7, 6], alpha: 0.6 });
-    if (b > 0) p.circle([0, 0], 2.6, { pen: 'pencil', from: 0, to: tb + 0.001, dash: [7, 6] });
-    // 藍：先轉再走　紅：先走再轉
-    drawFace(p, place(2.6 * b, 0, ta), { pen: 'ink', width: W });
-    drawFace(p, place(2.6 * a * Math.cos(tb), 2.6 * a * Math.sin(tb), tb), { pen: 'red', width: W });
+    const [a, b] = [go(0.12), go(0.42)];
+    const width = p.w < 220 ? 1.2 : 1.9;
+    drawGiraffe(p, after(TURN.at(b), PRESS.at(a)), { pen: 'red', width });
+    drawGiraffe(p, after(PRESS.at(b), TURN.at(a)), { pen: 'ink', width });
   },
 };
 

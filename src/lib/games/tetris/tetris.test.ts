@@ -8,7 +8,7 @@ import { BAR, HARMONY, MELODY } from './band';
 import { ARR, DAS, Handling, Thumb, type TouchHost } from './handling';
 import { DIFFICULTY, OPENING_ROWS, Pilot, TetrisMatch, type Difficulty, type Skill } from './match';
 import { legacyBest, legacyMuted, records, soloBest } from './records';
-import { check, CLOSE, review, THINK } from './review';
+import { ahead, check, CLOSE, review, THINK } from './review';
 import { boardFx, drawPoster, fourFor, layoutFor, type Scene } from './poster';
 import { drawProof, proofLayoutFor } from './proof';
 import { INK, POSTER_FROM, SMALLEST } from './ink';
@@ -246,7 +246,7 @@ describe('機器', () => {
     return core;
   };
 
-  it('會留溝等長條：每 100 行至少 5 次消四行（舊版 600 行是 0 次）', () => {
+  it('會留溝等長條：每 100 行超過 15 次消四行（舊版 600 行是 0 次）', () => {
     let lines = 0;
     let fours = 0;
     for (const seed of [1, 2, 3]) {
@@ -369,6 +369,20 @@ describe('對帳', () => {
     for (const v of r.verdicts) {
       expect(v.why.length).toBeGreaterThan(4);
       if (v.why.includes('差不多')) expect(v.gap).toBeLessThan(CLOSE);
+    }
+  });
+
+  it('差最多的那一塊當下看不出來時，講得出兩塊後的後果，數字也對', () => {
+    // 這兩局差最多的那一塊，以前只會說「兩塊後就差了」
+    for (const [seed, nth] of [[8, 51], [49, 17]]) {
+      const m = new TetrisMatch({ seed, difficulty: 'oiled', demo: { pace: 50, slip: 0.05, stall: 0, think: { depth: 2 }, hold: true } });
+      while (!m.winner) m.step();
+      const r = review(m.you.history);
+      expect(r.worst + 1).toBe(nth);
+      const { why, decision, its } = r.verdicts[r.worst];
+      const more = ahead(decision, decision.cells, decision.placed).holes - ahead(decision, its.cells, its.type).holes;
+      expect(more).toBeGreaterThan(0);
+      expect(why).toBe(`兩塊後，你會多${more}個洞`);
     }
   });
 
@@ -526,7 +540,7 @@ describe('版面', () => {
     for (const [w, h] of SCREENS) {
       for (const [cols, rows] of SIZES) {
         for (const index of [7, 33, 128]) {
-          for (const why of ['它叫出暫放的長條，一次消四行', '現在看不出來，兩塊後就差了', '它想先把溝旁邊填滿']) {
+          for (const why of ['它叫出暫放的長條，一次消四行', '兩塊後，你會多一條只能等長條的溝', '它想先把溝旁邊填滿']) {
             const l = proofLayoutFor(w, h, cols, rows);
             const { g, printed } = recorder();
             const one = { ...verdict, why };
