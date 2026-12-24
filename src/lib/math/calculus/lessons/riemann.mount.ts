@@ -330,6 +330,7 @@ export function mountWhale(stage: HTMLElement) {
       : `紅的補進缺的，最後${sum.gap < 0 ? '還缺' : '多出'} ${say(sum.gap)} 格`);
     paper.redraw();
     free();
+    park();
   }
 
   /* ---------------------------------------------- 手 */

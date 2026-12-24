@@ -140,6 +140,14 @@ describe('黎曼和：點鯨魚身上任何地方，剪一刀', () => {
     expect(page.sheets()).toHaveLength(32);
     expect(said()).toContain('黃色圖釘');
   });
+  it('示範剪到一半去按「紅的剪去補」：剪刀自己回到尾巴後面，不會停在半路', async () => {
+    await frames(1.7);
+    const halfway = page.cutter.x;
+    document.querySelector<HTMLElement>('[data-mend]')!.click();
+    await frames(2);
+    expect(halfway).toBeGreaterThan(3);
+    expect(page.cutter.x).toBeCloseTo(2.35, 6);
+  });
   it('拖刀口是搬；拖到撞上隔壁才黏回去，沒放手還拉得回來', () => {
     page.paper.touch();
     page.s.cuts = [3, 6, 9];
