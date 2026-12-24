@@ -360,6 +360,24 @@ describe('雙筆記錄器', () => {
     }
   });
 
+  it('找的時候兩隻手各抓一顆：各跟各的手指走，先放一隻不影響另一隻', () => {
+    const b = new Bench();
+    b.go('find');
+    for (let t = 0; t < 0.5; t += 1 / 60) b.update(1 / 60);
+    b.grab(0);
+    b.grab(1);
+    for (let n = 1; n <= 8; n++) { b.drag(0, -0.1 * n); b.drag(1, 0.1 * n); b.update(1 / 60); }
+    b.drop(0);
+    b.drag(1, 0.7);
+    expect(b.running).toBe(false);
+    expect(b.sim.x[0]).toBeCloseTo(-0.8, 12);
+    expect(b.sim.x[1]).toBe(0.7);
+    b.drop(1);
+    b.release();
+    expect(b.from[0]).toBeCloseTo(-0.8, 12);
+    expect(b.from[1]).toBe(0.7);
+  });
+
   it('正在收回去的路上被抓住，也不會跳走', () => {
     const b = new Bench();
     b.release();
@@ -382,6 +400,35 @@ describe('雙筆記錄器', () => {
     let far = 0;
     for (let n = 0; n < 60 * 20; n++) { b.update(1 / 60); far = Math.max(far, ...b.sim.x.map(Math.abs)); }
     expect(far).toBeLessThan(1.02);
+  });
+
+  it('印章不會蓋在舊紅線的字上：會壓到的那一行字收掉，剛走到筆尖的那條留著', () => {
+    // 第一題的判語一出來就換題，只拉紅的：兩秒半就被偷，印章剛好落在第一題那條紅線上
+    const b = new Bench({ lost: () => b.stamp('被偷了', false) });
+    b.release();
+    while (!b.marks.some((m) => m.kind === 'line' && m.text === '這條，是還回來')) b.update(1 / 60);
+    b.go('find');
+    for (let t = 0; t < 0.5; t += 1 / 60) b.update(1 / 60);
+    b.grab(0); b.drag(0, 0.6);
+    b.release();
+    while (!b.marks.some((m) => m.kind === 'stamp')) b.update(1 / 60);
+    for (const small of [false, true]) {
+      const { speed } = stageOf(small ? 390 : 640, small ? 424 : 704);
+      // 和 draw.ts 的 marks 同一組數字：字在紅線下面，印章的中心在筆尖下面
+      const [text, stamp] = small ? [[3, 21], [27, 66]] : [[5, 28], [39, 109]];
+      for (const m of b.marks) {
+        if (m.kind !== 'line' || !m.text) continue;
+        const y = (b.s - m.s) * speed;
+        expect(y + text[1] < stamp[0] || y + text[0] > stamp[1]).toBe(true);
+      }
+    }
+    expect(b.marks.some((m) => m.kind === 'line' && !m.text)).toBe(true);
+    // 撐到線的那一刻蓋章，線上的字不能不見
+    const c = new Bench({ found: () => c.stamp('誰也偷不到誰', true) });
+    c.go('find');
+    c.clamp([0.8, 0.8], true);
+    while (!c.found.size) c.update(1 / 60);
+    expect(c.marks.filter((m) => m.kind === 'line').map((m) => m.text)).toEqual(['撐到這條線']);
   });
 
   it('兩個印章不會疊在一起', () => {
