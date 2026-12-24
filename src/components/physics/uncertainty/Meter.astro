@@ -1,0 +1,33 @@
+---
+/** 錶頭：兩個寬度相乘是下限的幾倍。1 的地方釘了一根釘子，指針過不去。接線：--at 是倍數（0～6） */
+const FULL = 6;
+const deg = (v: number) => (v / FULL) * 104 - 52;
+const at = (v: number, r: number) => {
+  const a = ((deg(v) - 90) * Math.PI) / 180;
+  return [Math.cos(a) * r, Math.sin(a) * r].map((n) => +n.toFixed(2));
+};
+const arc = (a: number, b: number, r: number) => `M${at(a, r).join(' ')}A${r} ${r} 0 0 1 ${at(b, r).join(' ')}`;
+const [px, py] = at(1, 71);
+---
+<div class="meter" role="img" aria-label="兩個寬度相乘，是下限的幾倍" id="un-meter">
+  <svg viewBox="-88 -104 176 98" aria-hidden="true">
+    <path d={arc(0, 1, 78)} stroke="#d32c1a" stroke-opacity=".82" stroke-width="13" fill="none" />
+    <path d={arc(1, FULL, 84)} stroke="#26251f" stroke-width="1.6" fill="none" />
+    {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6].map((v) => { const [x1, y1] = at(v, 84); const [x2, y2] = at(v, v % 1 ? 78 : 73); return <line {x1} {y1} {x2} {y2} stroke="#26251f" stroke-width={v % 1 ? 1.4 : 2.4} />; })}
+    {[1, 2, 3, 4, 5, 6].map((v) => { const [x, y] = at(v, 94); return <text {x} {y}>{v}</text>; })}
+    <text class="no" x="-57" y="-27">到不了</text>
+    <text class="cap" x="25" y="-34">下限的幾倍</text>
+    <g class="needle"><path d="M3 2V-78" stroke="rgb(0 0 0 / .18)" stroke-width="2.4" /><path d="M0 0V-81" stroke="#1a1914" stroke-width="2.2" /></g>
+    <circle cx={px} cy={py} r="4.6" fill="#8a8574" /><circle cx={px - 0.8} cy={py - 0.8} r="3" fill="#f6f2e6" />
+    <circle r="17" fill="#26251f" />
+  </svg>
+</div>
+
+<style>
+  .meter { overflow: hidden; border: 4px solid #1f1e18; border-radius: 6px; background: linear-gradient(118deg, rgb(255 255 255 / 0.55) 0 24%, transparent 24.6%), linear-gradient(#f9f3e0, #ecdfbd); box-shadow: inset 0 4px 5px rgb(0 0 0 / 0.28), 0 1.5px 0 rgb(255 255 255 / 0.65); }
+  svg { display: block; width: 100%; height: auto; }
+  text { fill: #26251f; font: 700 12px/1 var(--ph-num); text-anchor: middle; dominant-baseline: central; }
+  .cap { font: 700 12.5px/1 var(--shell-sans); }
+  .no { fill: #b02313; font: 700 11.5px/1 var(--shell-sans); }
+  .needle { transform: rotate(calc(var(--at, 1) / 6 * 104deg - 52deg)); }
+</style>

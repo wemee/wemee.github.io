@@ -48,7 +48,7 @@ canvas[data-figure], [data-stamp-for] canvas { max-width: none; }
    桌機：圖鋪滿整張紙、黏在畫面上；紙邊那一欄疊在上面，筆記往上捲，圖一直看得到。
    手機：標題 → 圖（黏在頂端）→ 筆記從圖的下面捲上來。 */
 
-.sheet { position: relative; display: grid; grid-template: auto 1fr / var(--margin-w) minmax(0, 1fr); --margin-w: clamp(320px, 29vw, 400px); --stage-h: max(calc(100svh - var(--shell-bar-h)), 540px); }
+.sheet { position: relative; overflow-x: clip; /* 得分格的印章比格子大，手機上不能把整頁撐寬 */ display: grid; grid-template: auto 1fr / var(--margin-w) minmax(0, 1fr); --margin-w: clamp(320px, 29vw, 400px); --stage-h: max(calc(100svh - var(--shell-bar-h)), 540px); }
 .stage { position: sticky; top: 0; align-self: start; height: var(--stage-h); overflow: hidden; background: var(--paper); }
 .sheet + .sheet { border-top: 2px solid var(--ink); }
 

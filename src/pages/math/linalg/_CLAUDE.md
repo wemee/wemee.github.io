@@ -16,14 +16,29 @@ has interactive 3D visualization (Three.js) + KaTeX-typeset teaching copy.
 
 | Slug              | Chapter | Status | Scene class       |
 |-------------------|---------|--------|-------------------|
-| `transform`       | 1       | ✅     | `MatrixScene3D`   |
-| `composition`     | 1       | ✅     | `MatrixScene3D`   |
+| `transform`       | 1       | ✅     | 新版，見下一節     |
+| `composition`     | 1       | ✅     | 新版，見下一節     |
 | `projection`      | 2       | ✅     | `ProjectionScene` |
 | `change-of-basis` | 2       | ✅     | `BasisScene`      |
 | `eigen`           | 3       | ✅     | 新版，見下面       |
 | `svd`             | 3       | ✅     | 新版，見下面       |
 
 Live at https://wemee.github.io/math/linalg/
+
+## 矩陣變換、矩陣組合（2026-12 新版）
+
+程式都在 `src/lib/math/linalg/lessons/`。純函式、畫圖、接線分成三種檔，前兩種不碰 DOM：
+
+- `mat.ts`：2×2 矩陣，**存的是兩欄** `[î 去哪裡, ĵ 去哪裡]`。`after(a, b)` 是先 b 再 a，也就是 `AB`。
+- 矩陣變換第一幕（一張釘住的紙）：`transform.ts` 吸格子與三題的判斷、`transformDraw.ts` 畫、`transformMount.ts` 接線。
+- 矩陣變換第二幕（平移是高度 1 的那張紙被推歪）：`lift.ts` 的 3×3 與相機、`liftDraw.ts`、`liftMount.ts`。頁面最後的 4×4 只有公式和文字，沒有另外的圖。
+- 矩陣組合（印章）：`composition.ts` 三顆印章、黏起來、三題；`giraffe.ts`、`stampDraw.ts` 畫；`compositionMount.ts` 接線。
+- 組合的版面在 `stampLayout.ts`（純計算）：紙又寬又高時章排在下面；手機、或圖矮於 600px 時章在右邊站一排，長頸鹿才佔得到半個圖寬。CSS 用 `#stage.side` 跟著換按鈕的位置，兩邊要一起改。黏超過三顆只刻「黏 n」，全名用 `spell()`。
+- 變換的步數標籤用 `labels.ts` 挑位置：給候選點和要閃的東西，不壓線、不出紙。圖上要新增會撞到的東西，加進 `drawDesk` 給 `drawWalk` 的清單。
+- `coach.ts` 的 `showQuiz()`：出題、老師講評時，三題或評語在畫面外就捲過去（手機捲到圖的正下方）。
+- `lessons.test.ts` 算數值，`mounts.test.ts` 在 jsdom 裡真的按印章、推箭頭。
+
+兩個會踩到的地方：紙是不透明的，會蓋掉 `paper.ts` 墊在底下的黃色抓點，所以 `drawDesk`／`drawLift` 自己再畫一次；章的陣列一律先蓋的在前面，畫面上那排印和算式一樣是先蓋的在最右邊、貼著長頸鹿，要反過來的只有 `sealRow()` 和 `spell()` 的名字。
 
 ## 特徵向量、奇異值分解（2026-12 新版）
 
@@ -53,10 +68,9 @@ src/
 │   ├── (curriculum data lives in the shared src/lib/math/mathSections.ts → MATH_SECTIONS.linalg)
 │   ├── MatrixMath.ts             # Pure math: 4×4 ops, det, inverse3, Jacobi eigen
 │   ├── ThreeSceneBase.ts         # Shared Three.js scaffolding — every 3D scene below extends this
-│   ├── MatrixScene3D.ts          # Deformable cube + arrows (transform, composition)
+│   ├── lessons/                  # 矩陣變換、矩陣組合、特徵向量、奇異值分解（新版）
 │   ├── ProjectionScene.ts        # Plane/line + projection + residual
 │   ├── BasisScene.ts             # Parallelepiped + three basis arrows
-│   ├── presets.ts                # PRESETS — for transform/composition (4×4)
 │   ├── basisPresets.ts           # BASIS_PRESETS — for change-of-basis (3×3)
 └── pages/math/linalg/
     ├── index.astro               # 封面＋目錄（資料從 works.ts 來）
@@ -91,7 +105,6 @@ below the main interactive grid. Math notation uses the `tex()` helper:
 
 ### Edit a preset
 Each scene has its own preset file. Find by scene type:
-- transform / composition: `presets.ts`
 - projection: planes inline in `projection.astro` (`PLANE_PRESETS`)
 - change-of-basis: `basisPresets.ts`
 
@@ -129,8 +142,6 @@ the Three.js boot — that's the whole point of the base.
 ### Math
 - Column-vector convention: `M · v` where v is a column. Translation
   lives in `M[*][3]`.
-- 4×4 for transform/composition (homogeneous coordinates, last row
-  locked to `[0, 0, 0, 1]`).
 - 3×3 for projection (acts on 3-vectors directly), change-of-basis.
 
 ### Three.js
@@ -184,8 +195,6 @@ plus the `tagline` slot for 2.
 
 - `/math/dot-product` — pre-existing 2D vector visualizer, predates
   linalg subsection. Could be linked from `transform` as a primer.
-- `matrix_sim.html` was a user-provided reference; deleted after
-  porting its concepts into `transform`.
 
 ## Common modifications (recipes)
 
