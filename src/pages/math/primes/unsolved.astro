@@ -1,0 +1,92 @@
+---
+/** 懸案告示牌：現況讀 data/unsolved.ts，接線在 lib/math/primes/unsolved/board.ts */
+import Mute from '@/components/math/Mute.astro';
+import Case from '@/components/math/primes/Case.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { POLYA, RECORDS, caseOf } from '@/data/unsolved';
+
+const slips = [
+  { c: caseOf('goldbach'), seek: '拆不開的偶數' },
+  { c: POLYA, seek: '雙數隊領先' },
+  { c: caseOf('riemann'), seek: '離譜的誤差' },
+  { c: caseOf('collatz'), seek: '回不了 1 的數' },
+  { c: caseOf('twin'), seek: '最後一對孿生' },
+  { c: caseOf('chowla'), seek: '一點點規律' },
+];
+const far = RECORDS.filter((r) => r.digits);
+const power = (s: string) => s.replace(/\^(\d+)/g, '<sup>$1</sup>');
+---
+<PrimesShell
+  title="懸案告示牌：讓你的電腦幫忙找反例"
+  description="黎曼、哥德巴赫、孿生質數、喬拉、考拉茲：五張貼在路邊的協尋單，附查證日期和出處。按一下，你的電腦就真的開始找反例。"
+>
+  <section class="night">
+    <canvas aria-hidden="true"></canvas>
+    <a class="key to-road" href="/math/primes/">回路上</a>
+    <Mute />
+    <div class="board">
+      <header>
+        <h1>懸案</h1>
+        <p>講起來都很簡單。挑一張，這台電腦就幫忙找反例。</p>
+      </header>
+      <div class="slips">{slips.map((s) => <Case {...s} />)}</div>
+      <div class="cone"></div>
+    </div>
+    <p class="live" role="status"></p>
+  </section>
+
+  <section class="read">
+    <h2>目前最遠的燈</h2>
+    {far.map((r) => (
+      <p><b>{r.label}</b>　<span set:html={power(r.value)} />，{r.digits!.toLocaleString('en-US')} 位數。{r.by}。<small>{r.checked} 查證，{r.sources.map((s) => <a href={s.url}>{s.label}</a>)}</small></p>
+    ))}
+    <p>後面一定還有更大的質數。後面有沒有更大的一對，就是上面那張單子在問的。</p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { fitCanvas } from '@/lib/kit';
+  import { start } from '@/lib/math/primes/unsolved/board';
+  import { draw } from '@/lib/math/primes/unsolved/scene';
+
+  const night = document.querySelector<HTMLElement>('.night')!;
+  const board = night.querySelector<HTMLElement>('.board')!;
+  const view = fitCanvas(night.querySelector('canvas')!, { onResize: paint });
+  function paint() {
+    draw(view.ctx, { w: view.width, h: view.height, board: { x: board.offsetLeft, y: board.offsetTop, w: board.offsetWidth, h: board.offsetHeight } });
+  }
+  paint();
+  start(board, night.querySelector('.live')!);
+</script>
+
+<style>
+  .night { position: relative; padding: calc(var(--shell-bar-h) + 54px) 0 104px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .to-road { position: absolute; left: var(--shell-pad); }
+  .to-road, .night :global(.mute) { top: calc(var(--shell-bar-h) + 2px); }
+  .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .board { position: relative; width: min(1064px, 100% - 200px); margin: 0 auto; padding: 0 18px 20px; background: repeating-linear-gradient(#8a6a4a 0 118px, #745739 118px 121px); box-shadow: inset 0 0 0 6px #5f4732; }
+  .board header { display: flex; align-items: baseline; gap: 20px; margin: 0 -18px 16px; padding: 9px 26px 8px; background: #5f4732; }
+  h1 { font-size: 34px; line-height: 1.2; letter-spacing: 0.12em; }
+  .slips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 16px; }
+  /* 燈光從正上方照下來，蓋在單子上面但不擋手 */
+  .cone { position: absolute; inset: -30px 0 0; pointer-events: none; background: var(--yellow); opacity: 0.1; clip-path: polygon(48.5% 0, 51.5% 0, 100% 100%, 0 100%); }
+  .read p small { display: block; color: var(--dim); font-size: 15px; }
+  .read sup { font-size: 0.7em; line-height: 0; }
+
+  /* 下面那排往上翻，不然會翻到牌子外面 */
+  @media (min-width: 1000px) { .slips > :global(:nth-child(n + 4) .back) { inset: auto 0 0; } }
+  @media (max-width: 1240px) { .board { width: min(1064px, 100% - 24px); } .night { padding-bottom: 190px; } }
+  @media (max-width: 999px) { .slips { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 680px) {
+    .night { padding-top: calc(var(--shell-bar-h) + 62px); }
+    .to-road, .night :global(.mute) { top: calc(var(--shell-bar-h) + 7px); }
+    .board { width: calc(100% - 12px); padding: 0 12px 16px; }
+    .board header { display: block; margin: 0 -12px 18px; padding: 10px 16px 9px; }
+    .slips { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .slips > :global(:last-child .back) { inset: auto 0 0; }
+    /* 牌子很長，光只照得到上面兩張 */
+    .cone { inset: -30px 0 auto; height: 760px; clip-path: polygon(46% 0, 54% 0, 100% 70%, 100% 100%, 0 100%, 0 70%); mask-image: linear-gradient(#000 45%, transparent); }
+  }
+</style>
