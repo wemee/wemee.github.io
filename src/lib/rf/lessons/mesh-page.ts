@@ -537,7 +537,7 @@ function ending() {
 // ───────── 開始 ─────────
 
 phone.signal(null);
-mountMuteButton($<HTMLButtonElement>('#mute'));
+document.querySelectorAll<HTMLButtonElement>('.mute').forEach((b) => mountMuteButton(b));
 populate();
 // 尺寸跨過手機和桌機的界線時，人要換大小
 let was = small();
