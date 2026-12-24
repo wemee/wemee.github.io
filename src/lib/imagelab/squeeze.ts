@@ -50,14 +50,14 @@ function between(list: Sample[], q: number, of: (s: Sample) => number): number {
 export interface Fit<T> { q: number; bytes: number; made: T; tries: number }
 
 /**
- * 找出不超過 target 的最高品質。最多試 8 次；差不到 3% 就算數。
+ * 找出不超過 target 的最高品質。差不到 3% 就算數，多半三次以內；曲線不可靠時（減色 PNG 的大小會忽大忽小）改成對半切，保證找得完。
  * 壓到底還是太大就回傳 null（這時只能縮尺寸）。
  */
 export async function fitUnder<T>(target: number, curve: Curve, make: (q: number) => Promise<{ bytes: number; made: T }>): Promise<Fit<T> | null> {
   let lo = 1, hi = 100;
   let best: Fit<T> | null = null;
-  for (let tries = 1; tries <= 8 && lo <= hi; tries++) {
-    const q = Math.min(Math.max(curve.guess(target), lo), hi);
+  for (let tries = 1; lo <= hi; tries++) {
+    const q = tries > 8 ? (lo + hi) >> 1 : Math.min(Math.max(curve.guess(target), lo), hi);
     const { bytes, made } = await make(q);
     curve.add(q, bytes);
     if (bytes <= target) {

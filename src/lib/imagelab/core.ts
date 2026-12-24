@@ -205,6 +205,7 @@ export class Core {
     return view;
   }
 
+  /** 整張真的壓一次。每次都順手記進曲線：曲線一開始只有小樣的大小，沒記的話會把小樣當成整張 */
   private async encode(r: Ready, q: number): Promise<Blob> {
     const done = r.made.get(q);
     if (done) return done;
@@ -215,6 +216,7 @@ export class Core {
       blob = await encodePng8(r.px, r.exact ? 256 : colorsAt(q), r.counted);
     } else blob = await toBlob(r.canvas, r.format, q);
     r.made.set(q, blob);
+    r.curve.add(q, blob.size);
     // 每張都是幾 MB，只留最近幾次
     if (r.made.size > 12) r.made.delete([...r.made.keys()].find((k) => k !== r.limitQ && k !== q)!);
     return blob;
@@ -309,40 +311,38 @@ export class Core {
     let r = await this.prepare(id, recipe, format);
     const encode = async (q: number) => {
       const made = await this.encode(r, q);
-      r.curve.add(q, made.size);
       return { bytes: made.size, made };
     };
-    if (!r.made.has(r.limitQ)) await encode(r.limitQ); // 有一個真的大小，後面才猜得準
+    await this.encode(r, r.limitQ); // 有一個真的大小，後面才猜得準
     const { aim } = recipe;
 
     let q = r.limitQ;
-    let over = false;
     if (aim.by === 'bytes') {
       if (aim.quick) q = r.curve.guess(aim.max);
       else if (!aim.shrink || r.curve.bytesAt(q) > aim.max) {
         let fit = await fitUnder(aim.max, r.curve, encode);
         const long = Math.max(r.canvas.width, r.canvas.height);
         if (aim.shrink && (!fit || this.damageAt(r, fit.q) > BLURRY)) {
-          // 縮一次多半就對了；太小的目標再縮幾次，每次都從現在的大小重算
-          for (let round = 0, edge = long; round < 4 && edge > 16 && (!fit || this.damageAt(r, fit.q) > 1.4); round++) {
+          // 縮一次多半就對了；太小的目標再縮幾次，每次都從現在的大小重算。糊了只多試四次，超過上限就一直縮到塞得進去
+          for (let round = 0, edge = long; edge > 16 && (!fit || (round < 4 && this.damageAt(r, fit.q) > 1.4)); round++) {
             edge = edgeFor(aim.max, r.curve.bytesAt(r.limitQ), round ? Math.floor(edge * 0.9) : edge);
             r = await this.prepare(id, { ...recipe, edge }, format);
-            await encode(r.limitQ);
+            await this.encode(r, r.limitQ);
             fit = await fitUnder(aim.max, r.curve, encode);
           }
         }
-        over = !fit;
         q = fit?.q ?? 1;
       }
     }
     const blob = await this.encode(r, q);
-    r.curve.add(q, blob.size);
     const { width: w, height: h } = r.canvas;
     const harm = this.damageAt(r, q);
     const long = Math.max(w, h);
     const better = harm > BLURRY ? edgeFor(blob.size, r.curve.bytesAt(r.limitQ), long) : long;
     return {
-      blob, format, q, w, h, over, damage: harm,
+      blob, format, q, w, h, damage: harm,
+      // 看手上這個檔案，不看推算：說做到了就是真的做到了
+      over: aim.by === 'bytes' && !aim.quick && blob.size > aim.max,
       colors: r.format === 'png' && !r.exact && q < 100 ? colorsAt(q) : 0,
       limit: { q: r.limitQ, bytes: Math.round(r.curve.bytesAt(r.limitQ)) },
       floor: Math.round(r.curve.bytesAt(1)),
