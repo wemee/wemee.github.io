@@ -34,6 +34,7 @@ export const ROOMS: RoomDef[] = [
   { id: 'collision', side: 'right', high: 26, phone: 260, hint: '推大的那塊，數它們撞幾下。', bg: '#d6d9d4', ink: '#22262a', face: 'black' },
   { id: 'tactics', side: 'left', high: 44, phone: 400, hint: '點一下，讓他們自己打自己。', bg: '#a81a0b', ink: '#ffe08a', face: 'brush', plate: 'top' },
   { id: 'tetris', side: 'right', high: 48, phone: 460, hint: '溝留好了，點一下叫長條來。', bg: '#ebdfc3', ink: '#1a1613', face: 'black', plate: 'top' },
+  { id: 'fractal', side: 'left', high: 61, phone: 540, hint: '點一下，再掉進去一層。', bg: '#1c1a2b', ink: '#ffc61a', face: 'round' },
   { id: 'rf', side: 'left', high: 47, phone: 430, hint: '點哪裡，哪裡就有人喊。', bg: '#1f4a3a', ink: '#f6efdd', face: 'round' },
   { id: 'maze', side: 'right', high: 42, phone: 400, hint: '點一下地，水從那裡灌進去。', bg: '#8f3a24', ink: '#ffe4d2', face: 'round' },
   { id: 'traffic', side: 'left', high: 44, phone: 420, hint: '點一台車，讓它踩一下煞車。', bg: '#0b0c0f', ink: '#ffb52e', face: 'black' },
