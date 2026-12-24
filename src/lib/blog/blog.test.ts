@@ -181,6 +181,10 @@ describe('主題', () => {
     expect(posts.filter((p) => topicsOf(p.tags).length === 0).map((p) => [p.slug, p.tags])).toEqual([]);
     for (const t of TOPICS) expect(posts.filter((p) => topicsOf(p.tags).includes(t)).length, t).toBeGreaterThan(1);
   });
+
+  it('每個標籤都收進了主題。新標籤記得加到 topics.ts', () => {
+    expect(posts.flatMap((p) => p.tags).filter((t) => topicsOf([t]).length === 0)).toEqual([]);
+  });
 });
 
 describe('字數', () => {
