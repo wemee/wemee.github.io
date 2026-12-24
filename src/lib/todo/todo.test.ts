@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autoStroke, coverage, lengthOf, pack, seedOf, unpack, wetness, type Dot } from './ink';
-import { KEY, add, createList, edit, fromText, mark, parse, remove, subKey, tear, toText, toss, unpin, type Todo } from './list';
+import { KEY, add, createList, edit, fromText, mark, parse, remove, subKeys, tear, toText, toss, unpin, type Todo } from './list';
 
 /** 舊版 _TodoApp.tsx 寫進去的樣子，一個字都沒改 */
 const OLD =
@@ -107,7 +107,7 @@ describe('動作都能復原', () => {
   it.each([
     ['加', add([{ title: 'x' }, { title: 'y' }])],
     ['劃掉', mark('1766505600000', true, stroke)],
-    ['劃細項', mark('1766505600000', true, stroke, '看一下日期')],
+    ['劃細項', mark('1766505600000', true, stroke, '1766505600000/看一下日期')],
     ['立可帶', mark('1766505600002', false)],
     ['刪', remove('1766505600002')],
     ['改字', edit('1766505600002', { title: '別的', notes: '', subItems: [{ text: 'z', completed: false }] })],
@@ -130,6 +130,21 @@ describe('動作都能復原', () => {
     expect(list.load().marks['1766505600002']).toEqual({ t: first, s: stroke });
   });
 
+  it('字一樣的細項是兩件：劃第二個不會劃到第一個', () => {
+    const list = createList();
+    list.change(add([{ title: '練琴', subItems: ['音階', '曲子', '音階'].map((text) => ({ text, completed: false })) }]));
+    const done = () => list.load().todos[0].subItems.map((s) => s.completed);
+    const [todo] = list.load().todos;
+    const [first, , third] = subKeys(todo);
+    const { undo } = list.change(mark(todo.id, true, stroke, third));
+    expect(done()).toEqual([false, false, true]);
+    list.change(mark(todo.id, true, undefined, first));
+    expect(done()).toEqual([true, false, true]);
+    expect(list.load().marks).toEqual({ [third]: { s: stroke } });
+    list.change(undo);
+    expect(done()).toEqual([true, false, false]);
+  });
+
   it('改了字，劃在舊字上的筆跡就不要了；只改備註的話留著', () => {
     const list = start();
     list.change(edit('1766505600002', { notes: '改備註' }));
@@ -143,7 +158,7 @@ describe('撕掉', () => {
   it('劃掉的跟著紙走，沒劃的留在下一張；拿回來一件不少', () => {
     localStorage.setItem(KEY, OLD);
     const list = createList();
-    const key = subKey('1766505600000', '低脂');
+    const key = '1766505600000/低脂';
     list.change(mark('1766505600000', true));
     list.change(tear(111));
     expect(oldRead().map((t) => t.title)).toEqual(['回信給阿明']);

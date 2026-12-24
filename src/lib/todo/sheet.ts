@@ -7,7 +7,7 @@ import { clamp, createRng, debug, mountMuteButton, reducedMotion } from '@/lib/k
 import { openDays } from './days';
 import { autoStroke, coverage, drawMarker, drawTape, pack, seedOf, wetness, type Dot, type Stroke } from './ink';
 import { fitOver, highlight, linesOf, strike, tape, type Line } from './lines';
-import { DRAFT, KEY, add, createList, edit, fromText, mark, remove, subKey, tear, toText, type Board, type Change, type Todo } from './list';
+import { DRAFT, KEY, add, createList, edit, fromText, mark, remove, subKeys, tear, toText, type Board, type Change, type Todo } from './list';
 import { pen } from './pen';
 import { spikeArt } from './spike';
 import { createTear } from './tear';
@@ -15,8 +15,8 @@ import { createTear } from './tear';
 /** 一段可以劃的字：標題或細項 */
 interface Bit {
   key: string;
-  /** 細項的字；標題是 undefined */
-  sub?: string;
+  /** 細項，不是標題 */
+  sub: boolean;
   done: boolean;
   box: HTMLButtonElement;
   line: HTMLElement;
@@ -112,7 +112,7 @@ export function openTodo(root: HTMLElement): void {
     say('復原了');
   }
 
-  /* ── 下面那條話 ─────────────────────────────────── */
+  /* ── 旁邊（手機在底下）那條話 ─────────────────────────────────── */
 
   let hushTimer = 0;
   function word(text: string, { back = false, ms = 7000 } = {}): void {
@@ -139,8 +139,8 @@ export function openTodo(root: HTMLElement): void {
     return box;
   };
 
-  const bitFor = (key: string, text: string, done: boolean, sub?: string): Bit => {
-    const line = h('div', sub === undefined ? 'line title' : 'line');
+  const bitFor = (key: string, text: string, done: boolean, sub = false): Bit => {
+    const line = h('div', sub ? 'line' : 'line title');
     const span = h('span', '', text);
     line.append(span);
     return { key, sub, done, box: boxFor(text), line, text: span, em: 16, lines: [], ink: 1, wipe: 0, run: 0 };
@@ -155,13 +155,14 @@ export function openTodo(root: HTMLElement): void {
     row.el.replaceChildren(row.under, title.box, title.line, cut);
     if (todo.subItems.length) {
       const subs = h('ul', 'subs');
-      for (const s of todo.subItems) {
-        const bit = bitFor(subKey(todo.id, s.text), s.text, s.completed, s.text);
+      const keys = subKeys(todo);
+      todo.subItems.forEach((s, i) => {
+        const bit = bitFor(keys[i], s.text, s.completed, true);
         const li = h('li');
         li.append(bit.box, bit.line);
         subs.append(li);
         row.bits.push(bit);
-      }
+      });
       row.el.append(subs);
     }
     if (todo.notes.trim()) row.el.append(h('p', 'notes', todo.notes.trim()));
@@ -392,7 +393,7 @@ export function openTodo(root: HTMLElement): void {
     const run = ++bit.run;
     const own = !!stroke;
     const others = bit.lines.length - (own ? 1 : 0);
-    apply(mark(row.id, done, stroke, bit.sub));
+    apply(mark(row.id, done, stroke, bit.key));
     bit.live = undefined;
     const seconds = secondsFor(bit) * (own ? others / bit.lines.length : 1);
     const mine = () => run === bit.run;
@@ -406,7 +407,7 @@ export function openTodo(root: HTMLElement): void {
           draw(row);
         }, mine).then(() => mine() && !own && pen.sure());
       }
-      if (!toldTape && !demo && bit.sub === undefined) {
+      if (!toldTape && !demo && !bit.sub) {
         toldTape = true;
         word('劃錯了？再劃一次就蓋掉。', { back: true });
       }
@@ -597,12 +598,12 @@ export function openTodo(root: HTMLElement): void {
     const title = area('title', todo.title, '要做的事');
     const notes = area('notes', todo.notes, '備註', '備註');
     const subs = h('ul', 'subs');
-    const fields: { el: HTMLTextAreaElement; done: boolean; was?: string }[] = [];
-    const addSub = (text: string, done: boolean, was?: string) => {
+    const fields: { el: HTMLTextAreaElement; done: boolean }[] = [];
+    const addSub = (text: string, done: boolean) => {
       const li = h('li');
       const el = area('', text, '細項', '拆成小件');
       li.append(h('span', `box ghost${done ? ' on' : ''}`), el);
-      fields.push({ el, done, was });
+      fields.push({ el, done });
       subs.append(li);
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace' && !el.value && fields.length > 1) {
@@ -617,7 +618,7 @@ export function openTodo(root: HTMLElement): void {
       el.addEventListener('input', () => fields.at(-1)!.el === el && el.value && addSub('', false));
       return el;
     };
-    todo.subItems.forEach((s) => addSub(s.text, s.completed, s.text));
+    todo.subItems.forEach((s) => addSub(s.text, s.completed));
     addSub('', false);
 
     const gone = h('button', 'plain', '刪掉這件');

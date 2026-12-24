@@ -52,8 +52,15 @@ export const KEY = 'wemee_todos';
 export const DRAFT = 'wemee:todo:draft';
 const extra = createStore<Pick<Board, 'marks' | 'slips'>>({ key: 'wemee:todo', version: 1, fallback: { marks: {}, slips: [] } });
 
-/** 細項沒有 id，用字認 */
-export const subKey = (id: string, text: string) => `${id}/${text}`;
+/** 細項沒有 id，用字認；字一樣的加上第幾個（細項不會有換行，拿來隔開不會撞） */
+export function subKeys({ id, subItems }: Pick<Todo, 'id' | 'subItems'>): string[] {
+  const seen = new Map<string, number>();
+  return subItems.map(({ text }) => {
+    const nth = (seen.get(text) ?? 0) + 1;
+    seen.set(text, nth);
+    return `${id}/${text}${nth > 1 ? `\n${nth}` : ''}`;
+  });
+}
 
 const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
@@ -165,7 +172,7 @@ const take = <T>(record: Record<string, T>, keys: string[]) => {
   }
   return out;
 };
-const keysOf = (todo: Todo) => [todo.id, ...todo.subItems.map((s) => subKey(todo.id, s.text))];
+const keysOf = (todo: Todo) => [todo.id, ...subKeys(todo)];
 const nothing = () => {};
 
 /** 給新的一件事。id 照舊版用時間，同一毫秒加很多件時往後排 */
@@ -191,22 +198,22 @@ export const add =
     };
   };
 
-/** 劃掉，或用立可帶蓋回來。sub 是細項的字 */
+/** key 指的那一段：id 是這件事本身，subKeys 裡的是細項 */
+const part = (todo: Todo | undefined, key: string): Todo | SubItem | undefined => (todo && key !== todo.id ? todo.subItems[subKeys(todo).indexOf(key)] : todo);
+
+/** 劃掉，或用立可帶蓋回來。劃細項的話 key 給 subKeys 裡的那個 */
 export const mark =
-  (id: string, done: boolean, stroke?: Stroke, sub?: string): Change =>
+  (id: string, done: boolean, stroke?: Stroke, key = id): Change =>
   (board) => {
-    const todo = board.todos.find((t) => t.id === id);
-    const target = sub === undefined ? todo : todo?.subItems.find((s) => s.text === sub);
+    const target = part(board.todos.find((t) => t.id === id), key);
     if (!target || target.completed === done) return nothing;
-    const key = sub === undefined ? id : subKey(id, sub);
     const before = board.marks[key];
     target.completed = done;
     const after: Mark = done ? { ...before, s: stroke } : { t: before?.s ?? 1 };
     if (!after.s) delete after.s;
     if (after.s || after.t) board.marks[key] = after;
     return (b) => {
-      const back = b.todos.find((t) => t.id === id);
-      const it = sub === undefined ? back : back?.subItems.find((s) => s.text === sub);
+      const it = part(b.todos.find((t) => t.id === id), key);
       if (!it) return;
       it.completed = !done;
       if (before) b.marks[key] = before;

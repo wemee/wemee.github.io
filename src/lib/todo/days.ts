@@ -1,7 +1,7 @@
 /** 做完的日子：把針上的紙一張張攤開，當時怎麼劃的就怎麼留著 */
 import { createRng } from '@/lib/kit/rng';
 import { fitOver, linesOf, strike } from './lines';
-import { subKey, toss, unpin, type Change, type Slip } from './list';
+import { subKeys, toss, unpin, type Change, type Slip } from './list';
 import { pen } from './pen';
 
 export interface DaysOptions {
@@ -54,13 +54,14 @@ export function openDays({ dialog, slips, change, onClose }: DaysOptions): void 
       const text = el('span', '', todo.title);
       li.append(text);
       bits.push({ key: todo.id, text, done: true });
-      for (const s of todo.subItems) {
+      const keys = subKeys(todo);
+      todo.subItems.forEach((s, i) => {
         const sub = el('p');
         const inner = el('span', '', s.text);
         sub.append(inner);
         li.append(sub);
-        bits.push({ key: subKey(todo.id, s.text), text: inner, done: s.completed });
-      }
+        bits.push({ key: keys[i], text: inner, done: s.completed });
+      });
       if (todo.notes.trim()) li.append(el('small', '', todo.notes.trim()));
       list.append(li);
     }
