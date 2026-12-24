@@ -185,7 +185,7 @@ export default defineCell({
     print(len(tokens), tokens)
   `,
   params: {
-    text: text('吃葡萄不吐葡萄皮，不吃葡萄倒吐葡萄皮', { label: '要拿來斷詞的句子', max: 24 }),
+    text: text('吃葡萄不吐葡萄皮，不吃葡萄倒吐葡萄皮', { label: '要拿來斷詞的句子', max: 20 }),
     n: num(3, { min: 0, max: 11, label: '合併幾次' }),
   },
   height: 300,
