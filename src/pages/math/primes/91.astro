@@ -1,0 +1,101 @@
+---
+/** 91「敲敲看」：規則在 lib/math/primes/knock/game.ts，接線在 page.ts */
+import Mute from '@/components/math/Mute.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { BIG, HAMMERS, SHEETS } from '@/lib/math/primes/knock/game';
+---
+<PrimesShell
+  title="敲敲看：91 長得很像質數，其實敲得開"
+  description="石頭上寫著數字往下掉，用 2、3、5、7 把它敲開，敲不碎的就是質數，幫它點燈。想用 17 敲 51？把石頭攤成 51 顆點，自己拉寬度，排成滿滿的長方形就算。"
+>
+  <section class="stage">
+    <canvas role="img" aria-label="寫著數字的石頭從夜空往下掉，敲開之後變成一盞盞燈掛在線上"></canvas>
+    <h1 class="sr">敲敲看</h1>
+    <a class="key back" href="/math/primes/?at=91">回路上</a>
+    <div class="lives" role="img" aria-label="剩下 3 把槌子"><i></i><i></i><i></i></div>
+    <Mute />
+    <div class="panel">
+      <p class="sr now" role="status"></p>
+      <div class="talk">
+        <p class="msg" role="status"></p>
+        <button type="button" class="key spread off" data-do="sheet" aria-keyshortcuts="T">攤開<small class="left">還有 {SHEETS} 次</small><kbd>T</kbd></button>
+      </div>
+      <div class="tools" role="group" aria-label="槌子和燈">
+        {HAMMERS.map((p) => <button type="button" data-do={p} aria-label={`用 ${p} 敲`}>{p}</button>)}
+        <button type="button" class="light" data-do="lamp" aria-label="這是質數，點燈" aria-keyshortcuts="Space">點燈<kbd>空白鍵</kbd></button>
+      </div>
+    </div>
+
+    <div class="end won" hidden data-pagefind-ignore>
+      <h2>敲不開，對吧。</h2>
+      <p class="big">它是 {BIG.p}<br />× {BIG.q}</p>
+      <p>這兩個都是質數。乘起來一下就好，要拆回去，得拿一億三千萬把不同的槌子一把一把試。</p>
+      <p>這顆才 {BIG.n.length} 位，電腦還拆得開。真的鎖常用 617 位，到現在沒有人公開拆開過。</p>
+      <div><a class="key main" href="/math/primes/65537/">去 65537 看那把鎖</a><button type="button" class="key" data-again="start">再敲一次</button></div>
+    </div>
+    <div class="end lost" hidden data-pagefind-ignore>
+      <h2>槌子用完了。</h2>
+      <p class="count"></p>
+      <div><button type="button" class="key main" data-again="here">繼續</button><button type="button" class="key" data-again="start">從頭敲</button><a class="key" href="/math/primes/?at=91">回路上</a></div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>為什麼只給四把槌子</h2>
+    <p>因為夠用。120 以內敲得開的數，一定能被 2、3、5、7 其中一個分掉。第一個漏掉的是 121，那是 11 × 11。</p>
+    <p>所以 91 看起來再怎麼像質數，拿 7 敲下去就知道了。</p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { start } from '@/lib/math/primes/knock/page';
+  start(document.querySelector<HTMLElement>('.stage')!);
+</script>
+
+<style>
+  .stage { position: relative; height: 100svh; min-height: 600px; overflow: hidden; --row: min(100% - 24px, 600px); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+  canvas:global(.pull) { cursor: ew-resize; }
+  .back { position: absolute; left: 16px; top: calc(var(--shell-bar-h) + 10px); }
+  .lives { position: absolute; left: 50%; top: calc(var(--shell-bar-h) + 21px); translate: -50% 0; display: flex; gap: 8px; }
+  .lives:global(.off) { visibility: hidden; }
+  .lives i { width: 26px; height: 26px; background: var(--red); clip-path: polygon(0 12%, 100% 12%, 100% 48%, 62% 48%, 62% 100%, 38% 100%, 38% 48%, 0 48%); }
+  .lives i:global(.gone) { background: var(--shell-line); }
+
+  .panel { position: absolute; inset: auto 0 calc(20px + env(safe-area-inset-bottom)); }
+  .talk, .tools { display: flex; align-items: center; justify-content: center; width: var(--row); margin: 0 auto; }
+  .talk { gap: 14px; min-height: 60px; margin-bottom: 10px; }
+  /* keep-all：只在標點後面換行，不要把「下面」拆成兩行 */
+  .msg { flex: 1; text-align: center; font-size: 21px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+  .spread { position: relative; flex: none; flex-direction: column; gap: 3px; width: 112px; min-height: 56px; padding: 0; }
+  .spread:global(.off) { display: none; }
+  .spread:global(.empty) { color: var(--dim); }
+  .spread small { font-size: 14px; line-height: 1; }
+  .spread small:empty { display: none; }
+  .tools { gap: 10px; }
+  .tools button { position: relative; flex: 0 1 112px; min-width: 0; height: 72px; padding: 0; border: 0; background: var(--cream); color: var(--ink); font-size: 34px; line-height: 1; transition: translate 0.08s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .tools .light { border-radius: 36px; background: var(--yellow); font-size: 26px; }
+  .tools button:active, .tools button:global(.hit), .spread:global(.hit) { translate: 0 6px; }
+  .tools button:global(.want), .spread:global(.want) { box-shadow: 0 0 0 4px var(--yellow); }
+  .tools button:focus-visible { outline-color: var(--cream); }
+  /* 按鍵提示只給有鍵盤的看 */
+  kbd { display: none; font: inherit; font-size: 13px; }
+  @media (hover: hover) and (min-width: 641px) {
+    .tools button:hover { background: var(--yellow); }
+    kbd { display: block; position: absolute; right: 7px; top: 6px; line-height: 1; opacity: 0.75; }
+    .light kbd { right: 0; left: 0; top: auto; bottom: 7px; }
+  }
+
+  .end { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: start; gap: 14px; padding: 28px; background: rgb(28 26 43 / 0.93); }
+  .end[hidden] { display: none; }
+  .end > * { max-width: 34em; }
+  .end h2 { font-size: clamp(36px, 6vw, 60px); line-height: 1.2; }
+  .big { color: var(--yellow); font-size: clamp(20px, 3vw, 32px); line-height: 1.4; }
+  .end div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+
+  @media (max-width: 640px) {
+    .msg { font-size: 18px; }
+    .spread { width: 104px; }
+    .tools { gap: 7px; }
+  }
+</style>
