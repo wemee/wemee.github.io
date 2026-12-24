@@ -43,6 +43,7 @@ src/lib/lab/
                                     check-cells.mjs 在真的瀏覽器裡把每一格操作一遍（用法寫在檔頭）
   thumbs/                         ← 十個模組的現場。public/works/lab-*.webp 也是同一批函式畫的
   plot.ts colors.ts               ← 畫圖工具與顏色
+  mpl.ts                          ← matplotlib 那八堂共用的白紙：框、刻度、圖例、豆腐、縮圖要多高
   torch.ts corpus.ts cartpole.ts diffusion.ts   ← 跟 notebook 對得起來的小零件
   notebook.ts                     ← 建置時讀 .ipynb（課程頁底下那份完整程式碼）
 
@@ -121,7 +122,7 @@ notebooks/.venv/bin/python -m jupyter nbconvert --to notebook --execute --inplac
 ## 慣例與決策
 
 - **圖內文字語言（方案 A）**：matplotlib 01–05 圖內標籤用英文，讓 notebook 在 Colab 一鍵就能跑、不卡中文字型；說明文字與程式碼註解全繁中。中文字型設定留到第 06 課專門教，06 的預覽圖才用中文展示成果。
-- **中文字型雷區**：`plt.style.context(...)` 會重設 rcParams（含字型），所以字型設定要放在 style context **裡面**，否則中文變豆腐。`axes.unicode_minus=False` 一定要設，否則負號也變方塊。`gen_previews.py` 的 `lesson_06` 是正確範例。
+- **中文字型雷區**：`classic`、`seaborn-v0_8` 和它的 `-white`、`-darkgrid`、`-dark`、`-ticks`、`-whitegrid` 自己帶字型清單，會蓋掉設好的字型，所以字型設定一律放在 style context **裡面**（其他樣式不碰字型）。有些中文字型沒有 U+2212 的負號，`axes.unicode_minus=False` 設了保險。Colab 裝 `fonts-noto-cjk` 之後，matplotlib 3.10 以前只認得 `Noto Sans CJK JP` 這個名字（.ttc 只讀第一套，3.11 起才讀得到 TC），而且 import 之後才裝的要自己 `fontManager.addfont()`。`gen_previews.py` 的 `lesson_06` 是正確範例。
 - **內文用純 `.md`**（不是 MDX）。互動的東西都在 LiveCell，課文只放散文。
 - **部署**：push 到 `main` 自動觸發 GitHub Pages 部署。notebook 放 repo 根 `notebooks/`，不會進 dist。
 - **動畫 notebook 不要嵌輸出**：`FuncAnimation` 的 `to_jshtml()` 會把每幀 base64 內嵌，一個 notebook 可膨脹到 ~16MB。動畫課改用 `nbconvert --clear-output --inplace` 清掉輸出再 commit（動畫本來就該在 Colab 跑才看得到）。靜態圖課才用 `--execute` 嵌入輸出。GIF/mp4 產物已 gitignore（`notebooks/**/*.gif`、`*.mp4`）。
@@ -178,10 +179,11 @@ LLM 與 Agent 因為夠大、性質不同，**各自獨立成軌道**。每模�
   CNN/MNIST → 正則化 → GPU → 遷移學習（CIFAR-10）→ 部署（save/load + ONNX/TF.js 概念）。
 
 ### `llm` 軌道（從零打造迷你 GPT，再對齊它）— ✅ 已上線
-Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、~30 萬參數），
+Karpathy「build GPT from scratch」路線：**不求強，求徹底理解內部機制**。模型刻意小（字元級、約 69 萬個參數），
 Colab/MPS 幾分鐘跑完。tokenization → 預測下一字 → 自注意力 → Transformer → 訓練（唐詩語料）→
 KV cache → SFT（單位數加法指令）→ DPO。
 - **決策落地**：對齊（7–8）套在自刻的迷你 GPT 上；第 8 課實作走 DPO（RLHF/PPO 只講概念）。
+- **網頁那一格**：02、04、05、06、08 真的在瀏覽器裡算（`src/lib/lab/minigpt.ts` 是 `GPT_SRC` 的 TypeScript 版，和 PyTorch 對過數字；`poet.ts` 是第 05、06 課的小模型，`adder.ts` 是第 08 課的）。07 播放錄好的回答。權重和錄影在 `public/lab/data/`（`poet-*.bin`、`adder.bin`、`sft.json`），由 `notebooks/train_llm_live.py` 產生；重訓之後課文裡的數字要跟著改，`llm.test.ts` 和 `dpo.sim.test.ts`（`npm run test:sim`）會抓到對不上的
 - **實作要點**：共用素材在 `_llm_shared.py`；L6 的 KV-cache 模型 `block_size` 要 ≥ prompt+生成長度
   （位置嵌入用絕對位置，否則 index 越界）；以 greedy 解碼驗證 naive 與 cached 輸出逐字相同。
 

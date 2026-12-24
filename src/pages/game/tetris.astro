@@ -142,6 +142,8 @@ const SETTINGS = [
   /* 滿版時導覽列壓在黑底上，直式時壓在紙上 */
   @media (min-aspect-ratio: 9/10) {
     :global(.sh-bar.overlay nav), :global(.sh-bar.overlay button) { color: var(--sheet); }
+    /* 選單拉出來就墊在導覽列底下，也是紙色 */
+    :global(body:has(#stage[data-paused]) .sh-bar.overlay :is(nav, button)) { color: var(--black); }
   }
 
   #go, .big, .slip h2, .rivals b, .solo button { font-family: var(--label); font-weight: 400; }
@@ -428,6 +430,12 @@ const SETTINGS = [
     $('again').addEventListener('click', () => game.again());
     $('change').addEventListener('click', () => game.pause(true));
     scrub.addEventListener('input', () => game.focus(Number(scrub.value)));
+    // 點過時間軸，焦點就留在看不見的拉桿上，鍵盤模組會當成在填表而不理。左右鍵留給拉桿自己
+    scrub.addEventListener('keydown', (e) => {
+      if ((e.code !== 'KeyR' && e.code !== 'Enter') || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      game.again();
+    });
     $('to-first').addEventListener('click', () => game.focus(game.outcome!.review.first));
     $('to-worst').addEventListener('click', () => game.focus(game.outcome!.review.worst));
     $('keep').addEventListener('click', async () => {

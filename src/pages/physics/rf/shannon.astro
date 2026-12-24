@@ -1,223 +1,239 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
+import RfLayout from '@/layouts/RfLayout.astro';
+import Adjoining from '@/components/rf/Adjoining.astro';
+import Fold from '@/components/rf/Fold.astro';
+import Radio from '@/components/rf/Radio.astro';
 import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/physics.css';
-import { RADIO_PRESETS } from '@/lib/rf/radio';
+import { iconSvg } from '@/lib/rf/map/icons';
+import { PLACES } from '@/lib/rf/map/places';
+import { link } from '@/lib/rf/map/sight';
+import { dbToLinear, RADIO_PRESETS, shannonCapacity } from '@/lib/rf/radio';
+import { bitrate, gainDb, limitBps, NEEDS, snrFromMargin, START, symbolMs, TREES_DB_PER_M, WORDS } from '@/lib/rf/lessons/shannon';
 
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const tex = (s: string, display = false) => katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
+const speed = (bps: number) => (bps >= 1e6 ? `${(bps / 1e6).toFixed(bps < 1e7 ? 1 : 0)} M` : bps >= 1e4 ? `${(bps / 1e3).toFixed(0)} k` : bps >= 1e3 ? `${(bps / 1e3).toFixed(1)} k` : bps.toFixed(0));
+
+const edge = snrFromMargin(link(PLACES.cliff, PLACES.forest).marginDb);
+const steps = [7, 8, 9, 10, 11, 12].map((sf) => ({ sf, ms: symbolMs(sf), bps: bitrate(sf), need: NEEDS[sf], reach: Math.round((edge - NEEDS[sf]) / TREES_DB_PER_M / 5) * 5 }));
+const names: Record<string, [string, string]> = { 'lora-longfast': ['LoRa', 'SF11，這座山用的'], wifi: ['Wi-Fi 4', '一根天線'], lte: ['4G', '手機上傳'], 'vhf-voice': ['業餘無線電', '傳資料'] };
+const systems = RADIO_PRESETS.map((p) => {
+  const limit = shannonCapacity(p.bandwidthHz, dbToLinear(p.snrDb));
+  return { id: p.id, name: names[p.id], snr: p.snrDb, limit, bps: p.actualBitrate, part: Math.round((p.actualBitrate / limit) * 100) };
+});
+const lora = systems[0];
 ---
-<MathLessonLayout
-  section="rf"
-  slug="shannon"
-  currentPage="physics"
-  seoTitle="香農容量極限 · 為什麼 LoRa 能在雜訊底下工作"
-  seoDescription="C = B·log₂(1+SNR)。互動比較 LoRa、Wi-Fi、LTE、業餘無線電四個真實系統與理論容量的距離，並解釋為什麼負 SNR 的鏈路完全合法。"
+<RfLayout
+  lesson="shannon"
+  title="夏農極限（香農容量）"
+  description="訊號只有雜訊的幾十分之一，照樣聽得到一句話。把雜訊拉直，叫他講慢一點，再看看誰都過不去的那條線。"
+  heading={'他正在說話，\n你聽得到嗎？'}
+  math
+  glyphs={`${WORDS.join('')}頻道寬慢放倍雜訊越快大聲公尺這個速度到裡沒有人聽得懂夏農極限業餘無線電↑→`}
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">
-    1948 年，Shannon 證明了一件讓人不太舒服的事：給定頻寬與雜訊，一條通道能傳的資訊量有一個上限，而且跟你用什麼技術完全無關。
-  </p>
+  <Fragment slot="map">
+    <div id="ear" class="ear" role="slider" tabindex="0" aria-label="把雜訊拉直，用左右鍵" aria-valuemin="-60" aria-valuemax="220" data-spot></div>
+    <p id="hint" class="hint"><b>他的聲音就在這片沙沙聲裡</b><span><svg viewBox="0 0 64 24" width="64" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M60 12H5m8-8-8 8 8 8" /></svg>按住往左拖，把它拉直</span></p>
+  </Fragment>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2">
-      <canvas id="sh-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 56vh; min-height: 380px;"></canvas>
-      <div class="mt-3 flex flex-wrap gap-2 text-xs">
-        <span class="phy-chip"><span class="dot" style="background: #2aa198"></span>香農容量</span>
-        <span class="phy-chip"><span class="dot" style="background: #b58900"></span>目前系統的上限</span>
-        <span class="phy-chip"><span class="dot" style="background: #859900"></span>它實際跑的速率</span>
-        <span class="phy-chip"><span class="dot" style="background: #dc322f"></span>雜訊底 / 無限頻寬天花板</span>
+  <Fragment slot="left">
+    <div class="rf-board walk">
+      <div id="strip" class="strip">
+        <button type="button" id="walker" class="walker" role="slider" aria-label="在林子裡站多深" aria-valuemin="0" aria-valuemax="300" set:html={iconSvg('hiker')} />
       </div>
+      <p class="fact"><b></b><span id="snr"></span></p>
+      <p id="said" class="said">樹把聲音吃掉了，剩下的比沙沙聲還小。</p>
     </div>
+  </Fragment>
 
-    <div class="space-y-4">
-      <div class="phy-panel">
-        <div class="head">📻 真實系統</div>
-        <div class="body grid grid-cols-1 gap-2">
-          {RADIO_PRESETS.map((p) => (
-            <button data-preset={p.id} class="phy-btn text-left">{p.name}</button>
-          ))}
-        </div>
-      </div>
+  <Fragment slot="right">
+    <figure class="rf-board chart" hidden>
+      <figcaption><b>你試過的</b><span><i class="yes"></i>聽懂<i class="no"></i>聽錯</span></figcaption>
+      <div id="limit" class="limit" role="img" aria-label="橫軸是訊號比雜訊，縱軸是每秒幾個位元，黑線是夏農極限。"></div>
+      <p class="within">黑線是夏農極限。講得比它快，誰來都聽不懂。</p>
+      <p class="beyond"><i class="no"></i>過了黑線：講得比極限還快，誰來都聽不懂。</p>
+    </figure>
+    <Radio id="radio" knob="講多慢" />
+  </Fragment>
 
-      <div class="phy-panel">
-        <div class="head">📊 這條通道能塞多少</div>
-        <div class="body space-y-2">
-          <div class="phy-tile"><span class="label">香農容量 C</span><span class="value accent-cyan" id="sh-cap">—</span></div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">實際速率</span><span class="value accent-green" id="sh-actual">—</span></div>
-            <div class="phy-tile"><span class="label">用掉了 C 的</span><span class="value accent-yellow" id="sh-eff">—</span></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">頻譜效率</span><span class="value" id="sh-se">—</span></div>
-            <div class="phy-tile"><span class="label">頻寬無限時的 C∞</span><span class="value accent-magenta" id="sh-inf">—</span></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="phy-tile"><span class="label">雜訊底</span><span class="value" id="sh-noise">—</span></div>
-            <div class="phy-tile"><span class="label">訊號功率</span><span class="value" id="sh-sig">—</span></div>
-          </div>
-          <div id="sh-verdict" class="text-xs font-mono">—</div>
-        </div>
-      </div>
+  <Fold title="比雜訊還小聲，為什麼聽得到">
+    <p>在林子裡 {START} 公尺的地方，他的聲音只有雜訊的 1/{Math.round(10 ** (-(edge - START * TREES_DB_PER_M) / 10))}。隨便挑一瞬間來聽，全是沙沙聲。把音量轉大沒有用，沙沙聲會跟著變大。</p>
+    <p>LoRa 的辦法是把一個字講很久。每個字都是一聲從低滑到高的口哨，滑滿整個頻道，不同的字從不同的高度開始滑。你把畫面拉直，就是乘上一聲反方向的口哨：斜的變成直的，同一個字的能量全部落在同一欄。</p>
+    <p>然後一排一排疊起來。雜訊每一排都亂跳，訊號每一排都站在同一個地方。疊滿 2048 個晶片（SF11 的一個字），訊號比雜訊多長高 {gainDb(11).toFixed(1)} dB。</p>
+    <p>所以沒有什麼東西被「過濾掉」。沙沙聲從頭到尾都在，是訊號<b>攢得夠久</b>。</p>
+  </Fold>
 
-      <div class="phy-panel">
-        <div class="head">🎛️ 自己調</div>
-        <div class="body space-y-3">
-          <div>
-            <div class="phy-label"><span>頻寬 B</span><span class="val" id="sh-bw">250 kHz</span></div>
-            <input id="sh-bw-slider" type="range" min="0" max="100" step="0.5" value="0" class="phy-slider" />
-          </div>
-          <div>
-            <div class="phy-label"><span>SNR</span><span class="val" id="sh-snr">−17.5 dB</span></div>
-            <input id="sh-snr-slider" type="range" min="-30" max="40" step="0.5" value="-17.5" class="phy-slider" />
-          </div>
-        </div>
-      </div>
+  <Fold title="講慢一點，要付多少">
+    <p>每慢一格，一個字多花一倍的時間，換來聽得到的門檻低 2.5 dB。在這片林子裡，差不多是再往裡走 25 公尺。</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">檔位</th><th scope="col">一個字</th><th scope="col">每秒位元</th><th scope="col">要多少 SNR</th><th scope="col">走到多深</th></tr></thead>
+        <tbody>{steps.map((s) => <tr><th scope="row">SF{s.sf}</th><td>{s.ms.toFixed(1)} 毫秒</td><td>{Math.round(s.bps).toLocaleString('en-US')}</td><td>{s.need.toFixed(1).replace('-', '−')} dB</td><td>{s.reach} 公尺</td></tr>)}</tbody>
+      </table>
     </div>
-  </div>
+    <p>門檻是 LoRa 晶片規格書上的數字，速率含 4/5 的錯誤更正。轉到最慢，每秒只剩 {Math.round(bitrate(12))} 個位元，傳一張 3 MB 的照片要 {Math.round((3 * 8e6) / bitrate(12) / 3600)} 個小時。</p>
+  </Fold>
 
-  <!-- ─────────── Teaching ─────────── -->
-  <section class="mt-12 max-w-3xl mx-auto prose-content">
-    <h2 class="text-2xl font-bold text-base-50 mb-4">📖 一條線，兩個旋鈕</h2>
+  <Fold title="誰都過不去的那條線" wide>
+    <p>1948 年，夏農（Claude Shannon）證明了一件掃興的事：頻寬、訊號、雜訊，這三樣決定了，最快能多快就決定了，跟你用什麼技術無關。</p>
+    <div set:html={tex('C = B\\,\\log_2\\!\\left(1 + \\frac{S}{N}\\right)', true)} />
+    <p><Fragment set:html={tex('C')} /> 是每秒最多幾個位元，<Fragment set:html={tex('B')} /> 是頻寬，<Fragment set:html={tex('S/N')} /> 是訊號比雜訊（要用倍數算，不是 dB）。講得比線還快當然可以，只是沒有人聽得懂。旗子只插得到聽得懂的地方，試試看能不能過線。</p>
+    <figure class="coast">
+      <div id="coast" class="canvas"><button type="button" id="flag" class="flag" aria-label="旗子，可以拖，也可以用方向鍵"><svg viewBox="0 0 40 52" aria-hidden="true"><path d="M9 49V5" stroke="#22292a" stroke-width="3.4" stroke-linecap="round" /><path d="M10 6h25l-7 8 7 8H10z" fill="#f4c20d" stroke="#22292a" stroke-width="2" stroke-linejoin="round" /></svg></button></div>
+      <figcaption id="coast-said" role="status">橫的往右，訊號越大聲。直的往上，講得越快。</figcaption>
+    </figure>
+    <p>線的這一邊，一定有某種講法，錯誤可以少到你滿意為止。夏農只證明了「有」，沒說怎麼做，大家找了四十幾年：LTE 用的 turbo code 是 1993 年才發表的，5G 傳資料用的是 LDPC。</p>
+    <p><b>LoRa 沒有打敗夏農。</b>訊號比雜訊小的時候，<Fragment set:html={tex('\\log_2(1+S/N)')} /> 還是大於零，公式早就說可以，只是很慢。SNR 是 {String(lora.snr).replace('-', '−')} dB 時上限是每秒 {Math.round(limitBps(lora.snr)).toLocaleString('en-US')} 個位元，LoRa 跑 {lora.bps.toLocaleString('en-US')}，只用到 {lora.part}%。</p>
+    <table class="systems">
+      <thead><tr><th scope="col">誰</th><th scope="col" class="extra">SNR</th><th scope="col">上限</th><th scope="col">實際</th><th scope="col">用到幾成</th></tr></thead>
+      <tbody>{systems.map((s) => <tr><th scope="row">{s.name[0]}<small>{s.name[1]}</small></th><td class="extra">{String(s.snr).replace('-', '−')} dB</td><td>{speed(s.limit)}bps</td><td>{speed(s.bps)}bps</td><td><span class="bar" style={`--part:${s.part}%`}></span><b>{s.part}%</b></td></tr>)}</tbody>
+    </table>
+    <p class="note">SNR 和速率是各挑一個常見的例子，不是實測。</p>
+  </Fold>
 
-    <div class="space-y-4 text-base-300 leading-relaxed">
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`C = B \\log_2\\!\\left(1 + \\frac{S}{N}\\right) \\quad \\text{bits/s}`, true)} />
-      <p>
-        C 是<strong class="text-base-50">通道容量</strong>：低於它，存在某種編碼可以把錯誤率壓到任意小；
-        高於它，錯誤率無法降到零。不是「現在的技術做不到」，是<strong class="text-accent-red">做不到</strong>。
-      </p>
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        單位是 bit，而 bit 的定義來自
-        <a href="/math/probstat/entropy" class="text-accent-cyan hover:underline">熵那一頁</a>。
-        容量的正式定義是輸入與輸出之間<strong class="text-base-200">互資訊的最大值</strong> —
-        「訊號告訴了你多少關於輸入的事」，扣掉雜訊搞混的部分。
-      </p>
+  <Fold title="頻寬無限大，也不會無限快">
+    <p>把頻道開寬一點，雜訊也跟著進來多一點。發射功率不變的話，頻寬開到無限大，速度也只到這裡：</p>
+    <div set:html={tex('C_\\infty = \\frac{S}{N_0 \\ln 2}', true)} />
+    <p>換個說法：每送一個位元，至少要有 <Fragment set:html={tex('N_0 \\ln 2')} /> 的能量，也就是比每 Hz 的雜訊低 1.59 dB。再省，就沒有人聽得懂了。</p>
+  </Fold>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">🔋 旋鈕一：功率（報酬遞減）</h3>
-      <p>
-        高 SNR 時 <span set:html={tex('\\log_2(1+S/N) \\approx \\log_2(S/N)')} />，所以
-        <strong class="text-base-50">每多 3 dB 功率只多 1 bit/s/Hz</strong>。
-        要讓速率加倍，功率得平方 —— 而電池不是這樣長的。
-      </p>
+  <Fold title="這一頁省略了什麼">
+    <ul>
+      <li>畫面和字都是真的算出來的：產生啁啾，加上白雜訊，拉直，做 FFT，最高的那根是哪個字就印哪個字。聽錯不是寫好的劇本，只有頭三句的雜訊是挑過的（不挑的話，三句裡大概有一句會矇對）。</li>
+      <li>為了好懂，這裡一聲口哨就是一個字，從 128 個字裡選。真的 LoRa 傳的是位元組，一個中文字要兩三聲，還帶錯誤更正。</li>
+      <li>真的收音機要自己從前導碼抓出「從哪裡開始」。這裡直接告訴它，另外扣 2.5 dB 補回來，扣完和規格書的門檻差不到 1 dB。</li>
+      <li>「樹每 10 公尺吃掉 1 dB」是假設。真的要看樹種、頻率，還有昨天有沒有下雨。</li>
+      <li>夏農那條線是一條通道、只有白雜訊的情況。多根天線（MIMO）是多開幾條通道，每條各有各的線，不是跨過去了。</li>
+      <li>沙沙聲和口哨是示意，真的頻率高到耳朵聽不見。</li>
+    </ul>
+  </Fold>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">📻 旋鈕二：頻寬（會撞到天花板）</h3>
-      <p>
-        乍看 C 正比於 B，加頻寬就好。但雜訊功率 <span set:html={tex('N = N_0 B')} /> 也跟著長。
-        固定接收功率 S，把 B 推向無限：
-      </p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`C_\\infty = \\lim_{B\\to\\infty} B\\log_2\\!\\left(1+\\frac{S}{N_0 B}\\right) = \\frac{S}{N_0 \\ln 2}`, true)} />
-      <p>
-        <strong class="text-accent-red">它收斂。</strong>右邊那張圖上的紅色虛線就是這個天花板。
-        再多的頻譜也換不到更多容量 —— 唯一的辦法是加功率。
-      </p>
-      <p>
-        由此可以導出通訊理論最著名的一個數字：每個位元所需的能量與雜訊密度之比，下限是
-        <span set:html={tex('E_b/N_0 = \\ln 2 = -1.59\\ \\mathrm{dB}')} />。任何系統、任何編碼，都不可能低於它。
-      </p>
+  <Adjoining
+    slot="sheets"
+    here="夏農極限"
+    sheets={[
+      { href: '/math/probstat/entropy/', title: '熵與 KL 散度', note: '一個「位元」到底是多少，那一頁在講' },
+      { href: '/physics/rf/mesh/', title: '一群人幫你傳', note: '林子到登山口，還差最後一棒' },
+      { href: '/blog/lora-meshtastic-intro/', title: 'LoRa 與 Meshtastic 入門', note: '口哨為什麼要滑著吹' },
+      { href: '/physics/rf/multipath/', title: '多路徑衰落', note: '這裡假裝沒有回音，那裡全是回音' },
+      { href: '/math/fourier/', title: '傅立葉畫畫', note: '疊成一根針，用的是同一招' },
+    ]}
+  />
+</RfLayout>
 
-      <h3 class="text-lg font-bold text-base-50 mt-6">🔍 那 LoRa 是怎麼回事</h3>
-      <p>
-        LoRa 的 SF11 在 <strong class="text-accent-yellow">SNR = −17.5 dB</strong> 下還能解調 —
-        訊號功率只有雜訊的 1.8%。很多人第一反應是「這不是違反物理嗎」。
-      </p>
-      <p>把數字代進去就知道沒有：</p>
-      <div class="my-3 flex justify-center overflow-x-auto" set:html={tex(`C = 250\\,\\mathrm{kHz} \\times \\log_2(1 + 0.0178) \\approx 6.4\\ \\mathrm{kbps}`, true)} />
-      <p>
-        容量是<strong class="text-base-50">正的</strong>，只是很小。而 LoRa 實際只跑 1.07 kbps，
-        大約是理論上限的 17% —— <strong class="text-accent-green">完全在容量之內，一點都不神奇</strong>。
-      </p>
-      <p>
-        關鍵在於 <span set:html={tex('\\log_2(1+x) \\approx x/\\ln2')} /> 在 x 很小時仍然大於零。
-        負 SNR 不代表容量為零，只代表你得用很寬的頻寬換很低的速率。
-        LoRa 就是這樣做的：用 250 kHz 的頻寬送 1 kbps，把頻譜效率壓到 0.004 bit/s/Hz，
-        換來 <strong class="text-base-200">−17.5 dB 的工作點</strong>，也就是好幾十公里的距離。
-      </p>
-      <p class="text-sm text-base-400 border-l-2 border-base-600 pl-3">
-        這就是「用速率換距離」的精確版本。展頻不是在對抗香農，它是在<strong class="text-base-200">沿著香農曲線往左下角走</strong>。
-      </p>
+<style>
+  .ear { position: absolute; inset: 0 0 30%; z-index: 1; cursor: ew-resize; touch-action: pan-y; }
+  .ear:focus-visible { outline: 4px solid var(--rf-ink); outline-offset: -6px; box-shadow: inset 0 0 0 9px #ffc61a; }
+  .hint {
+    position: absolute; left: 50%; top: 34%; z-index: 2; display: grid; justify-items: center; gap: 4px; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 13px 22px 12px; translate: -50% -50%;
+    background: var(--rf-ink); color: var(--rf-sheet); text-align: center; pointer-events: none;
+  }
+  .hint[hidden] { display: none; }
+  .hint { transition: opacity 0.35s; }
+  .hint.is-away { opacity: 0; }
+  .hint b { font: 400 22px/1.35 var(--rf-map-font); }
+  .hint span { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.5; }
+  .hint svg { animation: tug 1.5s ease-in-out infinite; }
+  @keyframes tug { 0% { translate: 14px 0; opacity: 0.2; } 45% { opacity: 1; } 100% { translate: -14px 0; opacity: 0.2; } }
 
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-      <ol class="list-decimal list-inside space-y-2 ml-2">
-        <li><strong class="text-accent-blue">按 LoRa</strong>。操作點落在紅色區域裡（訊號在雜訊底下），但容量曲線在那裡仍然是正的。綠點（實際速率）確實在青點（容量）下面。</li>
-        <li><strong class="text-accent-blue">切到 Wi-Fi</strong>。SNR +25 dB、頻寬 20 MHz，容量高達 166 Mbps，實際跑 65 Mbps — 用掉 39%。<strong class="text-base-50">沒有任何系統跑到 100%</strong>，因為那需要無限長的碼字。</li>
-        <li><strong class="text-accent-blue">切到 LTE</strong>：用掉 61%，是四者中最高的。LTE 的 turbo / LDPC 編碼確實是逼近香農的工程成果。</li>
-        <li><strong class="text-accent-blue">自己把 SNR 從 −30 慢慢推到 +40</strong>。低 SNR 段容量幾乎線性成長，高 SNR 段變成對數 —— 前面那段每 3 dB 幾乎翻倍，後面那段每 3 dB 只加一點。</li>
-        <li><strong class="text-accent-blue">看右邊那張圖，把頻寬滑桿一路拉大</strong>。曲線爬升然後<strong class="text-base-50">攤平</strong>，貼在紅線上再也上不去。</li>
-        <li><strong class="text-accent-blue">試著讓實際速率超過容量</strong>。做不到 — 四個預設全都在線下。這不是我設定的限制，是把真實規格代進公式的結果。</li>
-      </ol>
+  .walk { padding: 0 0 14px; }
+  .strip { position: relative; height: 132px; overflow: hidden; border-bottom: 1.5px solid var(--rf-ink); }
+  .walker { position: absolute; left: 0; bottom: 17px; width: 48px; height: 66px; margin: 0 0 0 -24px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+  .walker::before { content: ''; position: absolute; inset: 8px 0 -4px; border-radius: 40%; }
+  .walker :global(svg) { position: absolute; left: 50%; bottom: 2px; width: 38px; height: 48px; translate: -50% 0; transform-origin: 50% 96%; transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); filter: drop-shadow(0 0 1.5px var(--rf-sheet)) drop-shadow(0 0 1.5px var(--rf-sheet)); }
+  .walker:hover :global(svg) { transform: scale(1.1); }
+  .walker.is-held { cursor: grabbing; }
+  .walker.is-held :global(svg) { transform: translateY(-6px) scale(1.16) rotate(-4deg); }
+  .walker:focus-visible { outline: none; }
+  .walker:focus-visible::before { outline: 3px solid var(--rf-ink); box-shadow: 0 0 0 6px #ffc61a; }
+  .fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 10px 18px 0; font-size: 15px; line-height: 1.5; }
+  .fact b { font: 400 22px/1.2 var(--rf-map-font); font-variant-numeric: tabular-nums; }
+  .said { min-height: 3.1em; margin: 4px 18px 0; font-size: 15px; line-height: 1.55; text-wrap: pretty; }
 
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🧭 誠實的但書</h3>
-      <ul class="list-disc list-inside space-y-1 ml-2">
-        <li><strong class="text-base-50">這是 AWGN 通道的容量</strong>：加成性白色高斯雜訊、單一天線、通道已知且不變。真實通道會衰落（<a href="/physics/rf/multipath" class="text-accent-cyan hover:underline">上一頁</a>），衰落通道的容量是另一套公式，通常更低。</li>
-        <li><strong class="text-base-50">MIMO 可以「突破」它 —— 但沒有違反它</strong>。多天線等於開了多條平行通道，每一條各自遵守香農。容量正比於天線數，公式本身沒被打破。</li>
-        <li><strong class="text-base-50">容量是可達性的陳述，不是建構方法</strong>。Shannon 證明了存在達到 C 的編碼，但沒說怎麼找。人類花了 50 年才用 turbo 碼與 LDPC 實際逼近它。</li>
-        <li><strong class="text-base-50">預設的靈敏度與速率取自規格書</strong>，雜訊指數統一假設 6 dB。不同晶片會有出入，數字用來建立量級感，不要拿去做工程設計。</li>
-      </ul>
+  .chart { width: 272px; margin: 0 0 auto; padding: 12px 14px; }
+  .chart[hidden] { display: none; }
+  .chart figcaption { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; }
+  .chart figcaption b { font: 400 16px/1.3 var(--rf-map-font); }
+  .chart figcaption span { display: flex; align-items: center; gap: 5px; }
+  .chart .yes { width: 10px; height: 10px; border-radius: 50%; background: var(--rf-signal); }
+  .chart .no { --cross: var(--rf-ink); width: 11px; height: 11px; margin-left: 8px; background: linear-gradient(45deg, transparent 42%, var(--cross) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--cross) 42% 58%, transparent 58%); }
+  .limit { position: relative; height: 136px; margin: 8px 0 7px; }
+  .chart > p { margin: 0; font-size: 14px; line-height: 1.5; }
+  .chart .beyond { display: none; }
+  .chart:global(.is-over) .beyond { display: block; }
+  .chart:global(.is-over) .within { display: none; }
+  .chart .beyond .no { --cross: #b3261e; display: inline-block; margin: 0 6px 0 0; vertical-align: -1px; }
 
-      <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">📚 接下來</h3>
-      <p>
-        這一頁講的是<strong class="text-base-200">一條</strong>鏈路的極限。最後一頁把場景換成一群節點共用同一個頻道 ——
-        當每個封包都要佔用頻道整整三分之一秒，「該不該轉送」就變成一個很貴的決定。
-      </p>
-    </div>
-  </section>
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--rf-line); text-align: right; white-space: nowrap; }
+  thead th { font-weight: 700; border-bottom: 1.5px solid var(--rf-ink); }
+  th:first-child { text-align: left; font-weight: 700; }
+  .bar { display: inline-block; width: 90px; height: 10px; margin-right: 10px; border: 1.3px solid var(--rf-ink); background: linear-gradient(var(--rf-ink), var(--rf-ink)) 0 0 / var(--part) 100% no-repeat; }
+  .systems small { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--rf-soft); }
+  .systems b { display: inline-block; min-width: 2.6em; font-weight: 700; }
+  .note { font-size: 14px; color: var(--rf-soft); }
+  ul { margin: 0; padding-left: 1.2em; list-style: disc; }
+  li + li { margin-top: 0.6em; }
 
-  <script>
-    import { ShannonScene, type ShannonStats } from '@/lib/rf/ShannonScene';
-    import { formatBitrate } from '@/lib/rf/radio';
+  .coast { margin: 1.4em 0; }
+  .coast .canvas { position: relative; height: clamp(300px, 34vw, 430px); }
+  .coast figcaption { margin-top: 12px; min-height: 3.2em; font-size: 16px; line-height: 1.6; }
+  .flag { position: absolute; left: 0; top: 0; width: 52px; height: 60px; margin: -54px 0 0 -18px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+  .flag svg { position: absolute; left: 9px; bottom: 3px; width: 40px; height: 52px; transform-origin: 9px 49px; transition: transform 0.15s; filter: drop-shadow(3px 4px 0 rgb(28 26 43 / 0.22)); }
+  .flag.is-held { cursor: grabbing; }
+  .flag.is-held svg { transform: rotate(-7deg) scale(1.08); }
+  .flag:focus-visible { outline: 3px solid var(--rf-ink); box-shadow: 0 0 0 6px #ffc61a; }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const g = (id: string) => document.getElementById(id)!;
-      const capEl = g('sh-cap');
-      const actualEl = g('sh-actual');
-      const effEl = g('sh-eff');
-      const seEl = g('sh-se');
-      const infEl = g('sh-inf');
-      const noiseEl = g('sh-noise');
-      const sigEl = g('sh-sig');
-      const verdictEl = g('sh-verdict');
-      const bwEl = g('sh-bw');
-      const snrEl = g('sh-snr');
-      const bwSlider = g('sh-bw-slider') as HTMLInputElement;
-      const snrSlider = g('sh-snr-slider') as HTMLInputElement;
-      const presetBtns = document.querySelectorAll<HTMLButtonElement>('[data-preset]');
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .hint { top: 33%; padding: 11px 16px; }
+    .hint b { font-size: 19px; }
+    .hint span { font-size: 15px; }
+    .walk { padding: 0 !important; }
+    .strip { height: 92px; }
+    .walker { bottom: 13px; height: 60px; }
+    .fact { margin: 8px 16px 0; }
+    .fact b { font-size: 18px; }
+    /* 留兩行的位置：一句話變長變短，林子不要跟著跳 */
+    .said { min-height: 3.1em; margin: 0 16px 6px; font-size: 14px; }
+    .chart { width: auto; padding: 14px 16px 16px; border-width: 1.5px 0 0; outline: 0; box-shadow: none; }
+    .limit { height: 190px; }
+    table { font-size: 14px; }
+    /* 要看的是「用到幾成」，不用橫捲就要在畫面裡 */
+    .systems :is(th, td) { padding-right: 8px; }
+    .systems :is(th, td):last-child { padding-right: 0; }
+    .systems .extra { display: none; }
+    .systems small { display: block; margin: 0; font-size: 13px; }
+    .bar { width: 34px; margin-right: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hint svg { animation: none; } }
+</style>
 
-      // bandwidth slider is logarithmic: 1 kHz … 1 GHz
-      const sliderToBw = (v: number) => Math.pow(10, 3 + (v / 100) * 6);
-      const bwToSlider = (b: number) => ((Math.log10(Math.max(1e3, b)) - 3) / 6) * 100;
-      const fmtHz = (hz: number) =>
-        hz >= 1e6 ? `${(hz / 1e6).toFixed(2)} MHz` : hz >= 1e3 ? `${(hz / 1e3).toFixed(1)} kHz` : `${hz.toFixed(0)} Hz`;
+<style is:global>
+  /* 底下是疊出來的針和字，布條改掛在林子上緣 */
+  .rf-stage > #rf-finish { top: 58px; bottom: auto; }
+  #rf-finish canvas { height: 190px; margin-top: -34px; }
+  /* 要斷行就斷在標點後面 */
+  #rf-finish .rf-key { word-break: keep-all; }
+  /* 接著玩就收起來，不要擋住正在掉的那條橘線，只留下一課的門 */
+  .rf-stage > #rf-finish.is-tucked { display: block; top: 40px; width: max-content; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
+  #rf-finish.is-tucked :is(.line, .tuck) { display: none; }
+  /* 不能用 display: none：布條還在飄，量到零寬會出錯。推到畫面外它自己會停 */
+  #rf-finish.is-tucked canvas { position: absolute; left: -9999px; }
+  @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
+    .rf-stage > .rf-map, .rf-stage > #rf-finish { grid-column: 1; }
+    .rf-stage > #rf-finish { grid-row: 2; place-self: start stretch; top: 0; margin-top: 40px; }
+    #rf-finish canvas { height: 168px; margin-top: -30px; }
+    .rf-stage > #rf-finish.is-tucked { top: 0; justify-self: end; margin: 34px 8px 0; }
+  }
+  @media (max-width: 480px) {
+    /* 小手機：面板矮一點，底下那根針和刻度才露得出來 */
+    .rf-stage > #rf-finish:not(.is-tucked) { grid-template-columns: 78px 1fr; gap: 8px 4px; padding-block: 9px; }
+    #rf-finish canvas { width: 86px; height: 150px; margin-top: -26px; }
+    #rf-finish .line { font-size: 14.5px; line-height: 1.45; }
+  }
+</style>
 
-      function renderStats(s: ShannonStats) {
-        capEl.textContent = formatBitrate(s.capacityBps);
-        actualEl.textContent = Number.isNaN(s.actualBitrate) ? '（自訂）' : formatBitrate(s.actualBitrate);
-        effEl.textContent = Number.isNaN(s.efficiencyPct) ? '—' : `${s.efficiencyPct.toFixed(1)}%`;
-        seEl.textContent = `${s.spectralEfficiency.toFixed(3)} b/s/Hz`;
-        infEl.textContent = formatBitrate(s.infiniteBandwidthBps);
-        noiseEl.textContent = `${s.noiseFloorDbm.toFixed(1)} dBm`;
-        sigEl.textContent = `${s.signalDbm.toFixed(1)} dBm`;
-        bwEl.textContent = fmtHz(s.bandwidthHz);
-        snrEl.textContent = `${s.snrDb.toFixed(1)} dB`;
-        bwSlider.value = String(bwToSlider(s.bandwidthHz));
-        snrSlider.value = String(s.snrDb);
-
-        if (s.belowNoiseFloor) {
-          verdictEl.textContent = `訊號在雜訊底下 ${Math.abs(s.snrDb).toFixed(1)} dB，容量仍然是正的`;
-          verdictEl.style.color = '#b58900';
-        } else {
-          verdictEl.textContent = `訊號高於雜訊底 ${s.snrDb.toFixed(1)} dB`;
-          verdictEl.style.color = '#859900';
-        }
-        presetBtns.forEach((b) => b.classList.toggle('active', b.dataset.preset === s.presetId));
-      }
-
-      const scene = new ShannonScene({ canvasId: 'sh-canvas', onStats: renderStats });
-
-      presetBtns.forEach((btn) => btn.addEventListener('click', () => scene.applyPreset(btn.dataset.preset!)));
-      bwSlider.addEventListener('input', () => scene.setBandwidth(sliderToBw(Number(bwSlider.value))));
-      snrSlider.addEventListener('input', () => scene.setSnr(Number(snrSlider.value)));
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+<script>
+  import '@/lib/rf/lessons/shannon-page';
+  import '@/lib/rf/lessons/shannon-coast';
+</script>
