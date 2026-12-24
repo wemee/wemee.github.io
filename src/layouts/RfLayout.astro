@@ -40,15 +40,15 @@ const { title, description, lesson: slug, heading, lede, math = false, glyphs = 
 const lesson = slug && lessonOf(slug);
 const { next, index } = slug ? neighbours(slug) : { next: undefined, index: -1 };
 
-// 地圖字體只跟 Google 要用得到的那幾個字（整套好幾 MB）。標題自動收，畫布上的字用 glyphs 補
-const back = Astro.slots.has('default') ? await Astro.slots.render('default') : '';
-const sheets = Astro.slots.has('sheets') ? await Astro.slots.render('sheets') : '';
-const heads = [...(back + sheets).matchAll(/<(h[1-4]|b)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, '')).join('');
+// 地圖字體只跟 Google 要用得到的那幾個字（整套好幾 MB）。標題、表頭、圖說自動收，畫布上的字用 glyphs 補
+const render = async (slot: string) => (Astro.slots.has(slot) ? await Astro.slots.render(slot) : '');
+const [face, left, right, back, sheets] = [await render('map'), await render('left'), await render('right'), await render('default'), await render('sheets')];
+const heads = [...(face + left + right + back + sheets).matchAll(/<(h[1-4]|b|th|figcaption)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, '')).join('');
 const used = [
-  heading, heads, glyphs, '到此一通上下課回整張地圖看你沒名字的稜線公尺第北接圖表在這',
+  heading, heads, glyphs, '到此一通上下課回整張地圖看你沒名字的稜線公尺第北接圖表在這拖我',
   ...Object.values(PLACES).map((p) => p.name),
   ...LESSONS.map((l) => l.work.title),
-  '0123456789.,，。、「」−-+—…！？（）()%dBmHzkGM ',
+  '0123456789.,:，。、「」−-+—…！？（）()%dBmHzkGM ',
 ].join('');
 const text = [...new Set(used)].sort().join('');
 const font = `https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&text=${encodeURIComponent(text)}&display=swap`;
@@ -63,16 +63,16 @@ const font = `https://fonts.googleapis.com/css2?family=Chocolate+Classical+Sans&
 
   <div class:list={['rf-page', slug ? 'is-lesson' : 'is-home']}>
     <section class="rf-stage">
-      <div id="map" class="rf-map"><slot name="map" /></div>
+      <div id="map" class="rf-map"><Fragment set:html={face} /></div>
       <div class="rf-left">
         <header class="rf-title rf-board">
           {lesson && <p class="no"><b>{index + 1}</b><span>{PLACES[lesson.place].name}</span></p>}
           <h1>{heading.split('\n').map((part) => <span>{part}</span>)}</h1>
           {lede && <p class="lede" set:html={lede} />}
         </header>
-        <slot name="left" />
+        <Fragment set:html={left} />
       </div>
-      <div class="rf-right"><slot name="right" /></div>
+      <div class="rf-right"><Fragment set:html={right} /></div>
       <div id="rf-finish" class="rf-finish rf-board" hidden role="status" data-over>
         <canvas aria-hidden="true" data-over></canvas>
         <p class="line"></p>

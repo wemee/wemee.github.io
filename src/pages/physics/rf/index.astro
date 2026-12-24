@@ -14,7 +14,7 @@ import { LESSONS } from '@/lib/rf/map/story';
   description="從鏈路預算到多跳網路 — 6 頁互動式電波傳播視覺化。天線陣列就是傅立葉變換、多路徑衰落就是中央極限定理、香農容量解釋了 LoRa 為何能在雜訊底下工作。含 Meshtastic 廣播抑制策略模擬器。"
   heading={'把一句「我沒事」\n送下山'}
   lede="歸零山區登山圖。山是假的，電波照算。"
-  glyphs="你登山口看得到山屋橄欖球畫胖了倍這裡高出聽講很快慢十到不個圓只有寬……"
+  glyphs={`你登山口看得到山屋橄欖球畫胖了倍這裡高出聽講很快慢十到不個圓只有寬……${LESSONS.map((l) => l.reason).join('')}`}
 >
   <Fragment slot="left">
     <div class="slice rf-board">
