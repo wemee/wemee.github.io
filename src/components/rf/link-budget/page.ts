@@ -524,10 +524,7 @@ function settled() {
   if (byKeys && document.activeElement === document.body) key.focus({ preventScroll: true });
   ledger.classList.add('is-done');
   setTimeout(() => {
-    finish('link-budget');
-    // 多帶了別的裝備，剩的就不是四十幾
-    const free = Math.round(page.left + (page.mountain ?? 0));
-    if (free > 49) $('#rf-finish .line').textContent = `帳上還剩 ${free} dB，錢夠。可是還是沒送到——中間有山。`;
+    finish('link-budget', `帳上還剩 ${Math.round(page.left + (page.mountain ?? 0))} dB，`);
   }, still ? 0 : 1100);
   map.touch();
 }

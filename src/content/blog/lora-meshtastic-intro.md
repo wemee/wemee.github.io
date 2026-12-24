@@ -59,7 +59,7 @@ related: ["/physics/rf/", "/physics/rf/link-budget/"]
 
 問題是這些節點聚集在都會區。長期參與社群的工程師荊輔翔[受訪時說](https://www.rti.org.tw/news?uid=3&pid=212793)，到了山區、海岸這種人少的地方，「往往找不到節點」。別指望稜線上剛好有陌生人幫你轉。有些山友是[自己把節點架到山上](https://dominotheory.com/taiwan-tests-decentralized-communication-network-during-annual-military-drills/)，用來看隊友走到哪裡、在沒訊號的地方保持聯絡。
 
-節點多了也有多的麻煩：要是聽到的人全都搶著幫你轉，結果會是誰都沒聽到。Meshtastic 怎麼讓他們忍住，站上的[多跳網路](/physics/rf/mesh/)那一課可以自己試。
+節點多了也有多的麻煩：要是聽到的人全都搶著幫你轉，結果會是誰都沒聽到。Meshtastic 怎麼讓他們忍住，站上的 [Mesh 網路](/physics/rf/mesh/)那一課可以自己試。
 
 ## 能傳多遠，先看站多高
 

@@ -81,12 +81,12 @@ export const works: Work[] = [
   math({ id: 'linalg-eigen', title: '特徵向量與對角化', href: '/math/linalg/eigen/', series: 'linalg', order: 5, topics: ['線性代數', '網路', '波'], blurb: '撥藍針，紅針自己跟。兩根疊在一起，鬧鐘就響。', since: '2026-05', color: '#c79a1b' }),
   math({ id: 'linalg-svd', title: '奇異值分解 SVD', href: '/math/linalg/svd/', series: 'linalg', order: 6, topics: ['線性代數', '影像', '編碼'], blurb: '一張照片拆成一疊格子布，疊到第幾塊你認得出是誰？', since: '2026-05', color: '#24487a' }),
   math({ id: 'calculus', title: '微積分', href: '/math/calculus/', topics: ['微積分', '最佳化', '力學'], blurb: '六課。把曲線放大、切條、推著走，看斜率和面積怎麼接起來。', since: '2026-05', color: '#b33a3a' }),
-  math({ id: 'calculus-slope-tangent', title: '導數即斜率', href: '/math/calculus/slope-tangent/', series: 'calculus', order: 1, topics: ['微積分', '力學', '幾何'], blurb: '把兩個點捏到快要重合，看割線變成切線。', since: '2026-05', color: '#cf4a3c' }),
-  math({ id: 'calculus-chain-rule', title: '鏈式法則', href: '/math/calculus/chain-rule/', series: 'calculus', order: 2, topics: ['微積分', 'AI'], blurb: '推一個函式，看另一個函式跟著被推多遠。', since: '2026-05', color: '#a34d6e' }),
+  math({ id: 'calculus-slope-tangent', title: '導數即斜率', href: '/math/calculus/slope-tangent/', series: 'calculus', order: 1, topics: ['微積分', '幾何'], blurb: '一隻貓的背，放大三萬倍就變直線。那條直線多斜，就是導數。', since: '2026-05', color: '#cf4a3c' }),
+  math({ id: 'calculus-chain-rule', title: '鏈式法則', href: '/math/calculus/chain-rule/', series: 'calculus', order: 2, topics: ['微積分', 'AI'], blurb: '三顆咬在一起的齒輪，×2 再 ×3 就是 ×6。捏歪一顆，照樣一路乘下去。', since: '2026-05', color: '#a34d6e' }),
   math({ id: 'calculus-riemann', title: '黎曼和', href: '/math/calculus/riemann/', series: 'calculus', order: 3, topics: ['微積分', '演算法'], blurb: '用方方的色紙貼滿一隻彎彎的鯨魚，看要剪幾刀才貼得準。', since: '2026-05', color: '#3f93a5' }),
   math({ id: 'calculus-ftc', title: '微積分基本定理', href: '/math/calculus/ftc/', series: 'calculus', order: 4, topics: ['微積分', '力學'], blurb: '推水龍頭，小鴨浮上來；拉小鴨，水龍頭自己動。', since: '2026-05', color: '#2b7fa8' }),
-  math({ id: 'calculus-taylor', title: '泰勒展開', href: '/math/calculus/taylor/', series: 'calculus', order: 5, topics: ['微積分', '演算法', '波'], blurb: '一項一項加上去，看多項式慢慢貼住那條曲線。', since: '2026-05', color: '#8e5aa8' }),
-  math({ id: 'calculus-gradient', title: '梯度與方向導數', href: '/math/calculus/gradient/', series: 'calculus', order: 6, topics: ['微積分', '最佳化', '地圖', 'AI'], blurb: '站在山坡上轉一圈，找出最陡的那個方向。', since: '2026-05', color: '#4d8a4a' }),
+  math({ id: 'calculus-taylor', title: '泰勒展開', href: '/math/calculus/taylor/', series: 'calculus', order: 5, topics: ['微積分', '波'], blurb: '樹懶只摸得到肚子下面那一點，卻抱得住整條樹枝。換一根，牠怎麼都過不了 1。', since: '2026-05', color: '#5f6f95' }),
+  math({ id: 'calculus-gradient', title: '梯度與方向導數', href: '/math/calculus/gradient/', series: 'calculus', order: 6, topics: ['微積分', '最佳化', 'AI'], blurb: '霧很濃，只感覺得到腳邊斜不斜。一步一步往下走，霧散了才知道自己站在哪裡。', since: '2026-05', color: '#5b6178' }),
   math({ id: 'probstat', title: '機率統計', href: '/math/probstat/', topics: ['機率', '統計', '隨機'], blurb: '六課。不要背公式，丟到你相信為止。', since: '2026-05', color: '#7b4b94' }),
   math({ id: 'probstat-distributions', title: '機率分布', href: '/math/probstat/distributions/', series: 'probstat', order: 1, topics: ['機率', '隨機'], blurb: '五台機器各掉各的。拉上簾子，看地上那一堆猜是哪一台。', since: '2026-05', color: '#956bb0' }),
   math({ id: 'probstat-lln-clt', title: '大數法則與中央極限', href: '/math/probstat/lln-clt/', series: 'probstat', order: 2, topics: ['機率', '隨機', '統計'], blurb: '畫一座最醜的山，抓 32 個來平均，它就變成鐘。', since: '2026-05', color: '#6a5acd' }),
@@ -97,7 +97,7 @@ export const works: Work[] = [
   math({ id: 'fourier', title: '傅立葉畫畫', href: '/math/fourier/', topics: ['傅立葉', '波'], blurb: '畫一筆，或寫自己的名字，一串只會轉圈的圓照著描一次。可以寄給朋友猜。', since: '2026-01', color: '#2456a6' }),
   math({ id: 'waveform', title: '波形合成器', href: '/math/waveform/', topics: ['傅立葉', '波', '聲音'], blurb: '在紙上畫一圈波，用它彈小星星。', since: '2026-01', color: '#3f7fbf' }),
   math({ id: 'dot-product', title: '向量內積', href: '/math/dot-product/', topics: ['線性代數', '幾何', '文字', 'AI'], blurb: '指個方向，三角板先碰到誰，誰就第一名。', since: '2026-01', color: '#c4473a' }),
-  math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '演算法', '編碼'], blurb: '丟幾個數字進去，拆質因數、找最大公因數和最小公倍數。', since: '2025-05', color: '#5f6b7a' }),
+  math({ id: 'gcdlcm', title: '數學計算器', href: '/math/gcdlcm/', topics: ['數論', '幾何', '演算法'], blurb: '填數字馬上有答案。底下的地板會自己切成磚，最後那塊紅的就是最大公因數。', since: '2025-05', color: '#2b6cb8' }),
 
   /* ---------------- 學・物理 ---------------- */
   physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),
@@ -112,12 +112,12 @@ export const works: Work[] = [
 
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
-  rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '把發射功率一路花掉，看剩下的夠不夠對方聽見。', since: '2026-08', color: '#c9571f' }),
-  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 2, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山頭往上推一點，明明還看得到對面，訊號卻少了一截。', since: '2026-08', color: '#7c6a2c' }),
-  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 3, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '排幾根天線、調一調時間差，把電波擠成一束。', since: '2026-08', color: '#d98324' }),
-  rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath/', series: 'rf', order: 4, topics: ['無線電', '機率', '隨機'], blurb: '往旁邊挪半個波長，看訊號整個不見。', since: '2026-08', color: '#a85c32' }),
-  rf({ id: 'rf-shannon', title: '香農容量極限', href: '/physics/rf/shannon/', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '拿四種真的無線電去撞同一條天花板，誰都過不去。', since: '2026-08', color: '#b0472a' }),
-  rf({ id: 'rf-mesh', title: '多跳網路與廣播抑制', href: '/physics/rf/mesh/', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '叫一群節點互相傳話，比比看哪種規矩最不吵。', since: '2026-08', color: '#4f7a3a' }),
+  rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '拖著無線電往山下走，每遠一倍就扣 6 dB。背包剩一公斤，看你怎麼把錢花到登山口。', since: '2026-08', color: '#e8590c' }),
+  rf({ id: 'rf-fresnel', title: '菲涅耳區與刀鋒繞射', href: '/physics/rf/fresnel/', series: 'rf', order: 2, topics: ['無線電', '波', '地圖', '幾何'], blurb: '把山從側面切開，中間那座往上推。線還沒碰到，電已經剩四分之一。', since: '2026-08', color: '#1c3345' }),
+  rf({ id: 'rf-antenna', title: '天線陣列與波束成形', href: '/physics/rf/antenna/', series: 'rf', order: 3, topics: ['無線電', '傅立葉', '波', '幾何'], blurb: '八根天線一根都沒動，只是一根比一根晚喊，電波就轉到山屋去了。', since: '2026-08', color: '#d98324' }),
+  rf({ id: 'rf-multipath', title: '多路徑衰落與都卜勒', href: '/physics/rf/multipath/', series: 'rf', order: 4, topics: ['無線電', '波', '機率', '隨機'], blurb: '訊號明明到了，你卻聽不到。往旁邊挪一個拳頭試試。', since: '2026-08', color: '#a85c32' }),
+  rf({ id: 'rf-shannon', title: '夏農極限', href: '/physics/rf/shannon/', series: 'rf', order: 5, topics: ['無線電', '編碼', '機率'], blurb: '他的聲音比雜訊小 48 倍，把斜線拖直就聽得到。', since: '2026-08', color: '#b0472a' }),
+  rf({ id: 'rf-mesh', title: 'Mesh 網路', href: '/physics/rf/mesh/', series: 'rf', order: 6, topics: ['無線電', '網路', '演算法'], blurb: '一個人喊不到山下，叫路上的人一棒一棒幫你傳。', since: '2026-08', color: '#4f7a3a' }),
 
   /* ---------------- 學・程式實驗室（課程本身由 content collection 產生） ---------------- */
   lab({ id: 'lab', title: '程式實驗室', href: '/lab/', topics: ['資料', 'AI', '演算法'], blurb: '黃色的程式碼都能改，改了馬上重算。從畫第一條線，一路學到自己刻 GPT。', since: '2026-05', color: '#073642' }),
@@ -140,7 +140,7 @@ export const works: Work[] = [
   tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '打字就變成一張。塗花它，看它還掃不掃得到。', since: '2025-05', color: '#22252b' }),
   tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？夾扁就好，HEIC 也吃。', since: '2026-01', color: '#e2321f' }),
   tool({ id: 'id-photo', title: '省錢證件照', href: '/tools/id-photo/', topics: ['影像', '人臉'], blurb: '照片丟進來就對好頭，排滿一張 4×6 去印。', since: '2026-01', color: '#ffc61a' }),
-  tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，看 AI 猜你寫的是幾。', since: '2026-01', color: '#6b4fa0' }),
+  tool({ id: 'digit-recognition', title: '手寫數字辨識', href: '/tools/digit-recognition/', topics: ['AI', '影像', '機率'], blurb: '寫一個數字，十個搶著認。補一筆，騙它改口。', since: '2026-01', color: '#24362f' }),
   tool({ id: 'test-data', title: '測試假資料產生器', href: '/tools/test-data/', topics: ['編碼', '數論', '隨機'], blurb: '檢查碼對的假身分證與卡號，改一碼看它抓不抓得到。', since: '2026-06', color: '#5b7083' }),
   tool({ id: 'pikmin-t3', title: '皮克敏搶菇計時器', href: '/tools/pikmin-t3/', topics: ['時間', '反應'], blurb: '照抄數字，菇就種進土裡。時間到，自己冒出來。', since: '2026-04', color: '#ffc61a' }),
 ];

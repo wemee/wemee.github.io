@@ -92,12 +92,12 @@ export function fresnelParameter(hM: number, d1M: number, d2M: number, freqMHz: 
 }
 
 /**
- * Knife-edge diffraction loss in dB, ITU-R P.526 approximation.
- * Valid for ν > −0.7; below that the obstruction is clear enough that the
- * recommendation gives 0 dB.
+ * Knife-edge diffraction loss in dB, ITU-R P.526 approximation (eq. 31).
+ * 適用於 ν > −0.78，再低就算 0。近似式剛好在那裡降到 0（J(−0.78) = 0.004 dB），
+ * 門檻寫成 −0.7 的話，山推到那裡會憑空跳半個 dB。
  */
 export function knifeEdgeLossDb(v: number): number {
-  if (v <= -0.7) return 0;
+  if (v <= -0.78) return 0;
   return 6.9 + 20 * Math.log10(Math.sqrt((v - 0.1) ** 2 + 1) + v - 0.1);
 }
 
