@@ -129,16 +129,18 @@ export function draw(ctx: Ctx, w: number, h: number, v: View): { left: Axes; rig
   });
   ctx.restore();
 
-  // 左邊的框和右邊的圖之間，拉兩條線
+  // 左邊的框和右邊的圖之間，拉兩條線。線尾貼著刻度會像負號（「−1.0」），所以手機上短一點、上下連成一個框；再窄就不畫
   ctx.strokeStyle = INK.faint;
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 4]);
   ctx.beginPath();
-  ctx.moveTo(lx + lw + 15, left.py(high));
-  ctx.lineTo(rx - (wide ? 40 : 30), ry);
-  ctx.moveTo(lx + lw + 15, left.py(low));
-  ctx.lineTo(rx - (wide ? 40 : 30), ry + rh);
-  ctx.stroke();
+  const [knob, reach] = [lx + lw + 15, rx - (wide ? 40 : 37)];
+  ctx.moveTo(knob, left.py(high));
+  ctx.lineTo(reach, ry);
+  if (wide) ctx.moveTo(reach, ry + rh);
+  else ctx.lineTo(reach, ry + rh);
+  ctx.lineTo(knob, left.py(low));
+  if (reach > knob) ctx.stroke();
   ctx.setLineDash([]);
 
   // 可以直接拖的上下兩條邊
