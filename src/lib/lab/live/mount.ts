@@ -462,7 +462,9 @@ export function mountCell(root: HTMLElement, def: CellDef<any>, options: MountOp
     });
     on(el, 'compositionend', () => put(name, el.value, true));
     on(el, 'keydown', (e) => {
-      if ((e.key === 'Enter' && !e.isComposing) || e.key === 'Escape') el.blur();
+      // 注音選字的 Enter 不是打完了。Safari 送來時 isComposing 已經是 false，只剩 229 認得出來
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' || e.key === 'Escape') el.blur();
     });
   };
 
