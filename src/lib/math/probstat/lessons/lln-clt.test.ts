@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/lib/kit/rng';
-import { BINS, CAUCHY, UGLY, WIDE, average, blank, BEAT, cauchy, densityAt, ending, facts, needs, percent, pick, pickCauchy, strike, toss, worlds, xOf, type Hill } from './lln-clt';
+import { BINS, CAUCHY, UGLY, WIDE, average, blank, BEAT, borrowed, cauchy, densityAt, ending, facts, needs, percent, pick, pickCauchy, strike, toss, worlds, xOf, type Hill } from './lln-clt';
 
 const NS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 const from = (f: (x: number) => number): Hill => Float64Array.from({ length: BINS }, (_, i) => Math.max(f(xOf(i)), 0));
@@ -118,6 +118,18 @@ describe('像不像鐘', () => {
     expect(n).toBeLessThanOrEqual(8192);
     expect(average(RARE, [n])[0].bell).toBeGreaterThanOrEqual(0.97);
   });
+});
+
+it('幫你畫的不算自己畫的：點一小下還是別人的，重畫過大半才算', () => {
+  for (const given of UGLY) {
+    const hill = Float64Array.from(given);
+    expect(borrowed(hill, given)).toBe(1);
+    strike(hill, [5, 0.3], [5, 0.3]);
+    expect(borrowed(hill, given)).toBeGreaterThan(0.5);
+    strike(hill, [0, 0.7], [9.9, 0.4]);
+    expect(borrowed(hill, given)).toBeLessThan(0.5);
+  }
+  expect(borrowed(blank(), UGLY[0])).toBe(0);
 });
 
 it('手畫：經過的地方才改，壓到底就是擦掉', () => {

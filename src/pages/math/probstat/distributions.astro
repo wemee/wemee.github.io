@@ -124,7 +124,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
     <p>一小時來幾班車是 Poisson，兩班車之間隔多久是指數。一個數次數，一個量空檔。用同一個單位算的話，兩邊的 λ 是同一個數字：一小時平均 6 班，就是平均 10 分鐘一班。</p>
     <h2>它們彼此認識</h2>
     <ul>
-      <li>釘板的排數一直加，就變成撒紙屑。這不是巧合，<a href="/math/probstat/lln-clt/">下一課</a>會看到任何東西平均起來都這樣。</li>
+      <li>釘板的排數一直加，就變成撒紙屑。這不是巧合，<a href="/math/probstat/lln-clt/">下一課</a>會看到幾乎任何東西平均起來都這樣。</li>
       <li>釘子很多排，但每排幾乎都往左，就變成寫錯字：機會很多、每次都不太可能。</li>
       <li>反過來，看著一堆東西猜機器的旋鈕轉到哪，就是<a href="/math/probstat/mle/">第四課</a>。猜得有多不確定、猜錯要賠多少，是<a href="/math/probstat/entropy/">第六課</a>。</li>
     </ul>
@@ -163,6 +163,9 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
   :global(#stage .stage-stamp) { bottom: 170px; }
   :global(#stop) { cursor: pointer; }
 
+  /* 手機點完 hover 會黏著，看起來像還沒按完 */
+  @media (hover: none) { .stage-tools .math-btn:hover { background: var(--paper); } }
+
   @media (max-width: 860px) {
     .shelf { --shelf-h: 88px; left: 0; }
     .shelf button { padding: 5px 0 5px; font-size: 16px; }
@@ -175,7 +178,7 @@ import { KINDS, MACHINES } from '@/lib/math/probstat/lessons/distributions';
     #why .math-btn + .math-btn { border-top-width: 1.5px; }
     :global(#stop .stage-tools) { left: 6px; right: 6px; flex-wrap: nowrap; justify-content: center; gap: 6px; }
     :global(#stop .stage-tools .math-btn) { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
-    :global(#stage .stage-stamp) { bottom: 130px; }
+    :global(#stage .stage-stamp) { bottom: 118px; }
   }
   @media (prefers-reduced-motion: reduce) { #why { animation: none; } }
 </style>

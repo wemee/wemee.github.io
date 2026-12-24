@@ -2,12 +2,27 @@
  * 一整片往下疊的山：最上面是你畫的，每往下一排就多抓幾個來平均。座標都是 px。
  * 前面（下面）的山會擋住後面的，所以由上往下畫，每一座先用紙色蓋掉後面。
  */
-import { PAPER, PENS, brush, shade, type Pt } from '@/lib/math/paper/pen';
+import { HAND, PAPER, PENS, YELLOW, brush, shade, type Pt } from '@/lib/math/paper/pen';
 import type { Plot } from '@/lib/math/paper/plot';
 import { WIDE, cauchy, densityAt, gaussian, percent, short, type Facts, type Row } from './lln-clt';
 
+/** 這幾句話裡最寬的有幾 px。紙邊要留多少，照最長的那句量，不要用猜的 */
+export function widest(g: CanvasRenderingContext2D, size: number, words: readonly string[]): number {
+  g.save();
+  g.font = `${size}px ${HAND}`;
+  const wide = Math.max(...words.map((s) => g.measureText(s).width));
+  g.restore();
+  return Math.ceil(wide);
+}
+
 export interface Lay {
   small: boolean;
+  /** 兩邊的字多大 */
+  size: number;
+  /** 字離圖多遠：黃色虛線框要剛好過得去 */
+  aside: number;
+  /** 黃色虛線框比圖寬多少 */
+  frame: number;
   /** 橫軸 0 和 10 在哪 */
   x0: number;
   x1: number;
@@ -20,8 +35,15 @@ export interface Lay {
   rise: number;
 }
 
-export function layRows(w: number, h: number, covered: number, rows: number): Lay {
+export function layRows(g: CanvasRenderingContext2D, w: number, h: number, covered: number, rows: number): Lay {
   const small = w < 600;
+  const size = small ? 15 : 17;
+  const frame = small ? 2 : 6;
+  const aside = frame + (small ? 7 : 10);
+  const edge = small ? 5 : 12;
+  // 往下挖的時候字最長，平常也照那個留，圖才不會左右跳
+  const left = widest(g, size, small ? ['幾個', '1024', '7 萬'] : ['1024 個平均', '7 萬 個平均']);
+  const right = widest(g, size, small ? ['像鐘', '100%'] : ['像鐘 100%']);
   const top = small ? 34 : 46;
   const tall = h * (small ? 0.24 : 0.25);
   const first = top + tall;
@@ -31,8 +53,11 @@ export function layRows(w: number, h: number, covered: number, rows: number): La
   const gap = (h - foot - start) / Math.max(rows - 2, 1);
   return {
     small,
-    x0: small ? 44 : 116,
-    x1: w - covered - (small ? 50 : 108),
+    size,
+    aside,
+    frame,
+    x0: edge + left + aside,
+    x1: w - covered - edge - right - aside,
     top,
     base: Array.from({ length: rows }, (_, i) => (i ? start + (i - 1) * gap : first)),
     tall,
@@ -109,8 +134,7 @@ function outline(s: Scene, i: number): (px: number) => number {
 export function drawHills(p: Plot, s: Scene): void {
   const { g } = p;
   const { lay } = s;
-  const { x0, x1, small } = lay;
-  const size = small ? 15 : 20;
+  const { x0, x1, small, size, aside } = lay;
   const step = small ? 2 : 2.5;
   const n = s.rows.length;
   const lit = (part: string) => s.lit === part;
@@ -132,12 +156,12 @@ export function drawHills(p: Plot, s: Scene): void {
       g.fill();
       shade(g, body, i === lay.base.length - 1 && !s.villain ? PENS.red.color : PENS.ink.color, { angle: -0.95, gap: small ? 4 : 5.5, width: small ? 2.4 : 3.4, alpha: i ? 0.3 : 0.5, base: 0.05 });
     }
-    p.hits.push({ part: 'xbar', points: pts, area: false });
-    if (lit('xbar') && i) glow(g, pts);
+    // 整片山都是 X̄ₙ：從公式點過來才亮。滑過、點到山就亮的話，一整片黃會蓋掉你正在看的東西
+    if (lit('xbar') && i) glow(g, pts, small ? 6 : 8);
     brush(g, pts.length > 1 ? pts : [[x0, y], [x1, y]], 'ink', { width: i ? (small ? 1.8 : 2.2) : small ? 2.4 : 3, wobble: 0.4, seed: 20 + i, taper: 0.1 });
   }
 
-  funnel(p, s);
+  within(p, s, () => funnel(p, s));
 
   // 最後一排疊上真正的鐘
   const last = s.rows[n - 1];
@@ -156,26 +180,38 @@ export function drawHills(p: Plot, s: Scene): void {
   }
 
   if (small && n) {
-    p.text('幾個', p.inv([x0 - 7, lay.base[0] - 26]), { pen: 'pencil', size: 15, align: 'right' });
-    if (!s.villain) p.text('像鐘', p.inv([x1 + 6, lay.base[0] - 26]), { pen: 'pencil', size: 15 });
+    p.text('幾個', p.inv([x0 - aside, lay.base[0] - 26]), { pen: 'pencil', size, align: 'right' });
+    if (!s.villain) p.text('像鐘', p.inv([x1 + aside, lay.base[0] - 26]), { pen: 'pencil', size });
   }
   for (let i = 0; i < lay.base.length; i++) {
     const count = s.rows[i]?.n;
     if (!count) continue;
     const y = lay.base[i];
     const strong = i === n - 1;
-    p.text(small ? short(count) : i ? `${short(count)} 個平均` : '抓 1 個', p.inv([x0 - (small ? 7 : 12), y - size * 0.35]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size: small ? 15 : 17, align: 'right' });
+    p.text(small ? short(count) : i ? `${short(count)} 個平均` : '抓 1 個', p.inv([x0 - aside, y - size * 0.38]), { pen: strong && !s.villain ? 'red' : i ? 'pencil' : 'ink', size, align: 'right' });
     if (s.villain) continue;
     const pct = percent(s.rows[i].bell);
-    p.text(`${small ? '' : '像鐘 '}${pct}%`, p.inv([x1 + (small ? 6 : 12), y - size * 0.35]), { pen: pct >= 95 ? 'red' : 'pencil', size: small ? 15 : 17 });
+    p.text(`${small ? '' : '像鐘 '}${pct}%`, p.inv([x1 + aside, y - size * 0.38]), { pen: pct >= 95 ? 'red' : 'pencil', size });
   }
 }
 
-function glow(g: CanvasRenderingContext2D, pts: readonly Pt[]): void {
+/** 只畫在圖的範圍裡：漏斗、拉直之後的紅線都會衝出去，不能穿過兩邊的數字 */
+function within(p: Plot, s: Scene, paint: () => void): void {
+  const { x0, x1 } = s.lay;
+  p.g.save();
+  p.g.beginPath();
+  // 柯西就是要看他飛出去，右邊沒有字，讓他飛到紙外
+  p.g.rect(x0 - 5, 0, (s.villain ? p.w : x1 + 5) - x0 + 5, p.h);
+  p.g.clip();
+  paint();
+  p.g.restore();
+}
+
+function glow(g: CanvasRenderingContext2D, pts: readonly Pt[], width = 9): void {
   g.save();
   g.globalCompositeOperation = 'multiply';
-  g.strokeStyle = '#ffc61a';
-  g.lineWidth = 9;
+  g.strokeStyle = YELLOW;
+  g.lineWidth = width;
   g.lineJoin = 'round';
   g.beginPath();
   pts.forEach((v) => g.lineTo(...v));
@@ -212,13 +248,11 @@ function curve(pts: readonly Pt[]): Pt[] {
 
 /** 一串真的抓出來的平均，從山上一排一排往下走 */
 export function drawThread(p: Plot, s: Scene, t: Thread): void {
+  within(p, s, () => thread(p, s, t));
+}
+
+function thread(p: Plot, s: Scene, t: Thread): void {
   const { lay, rows } = s;
-  // 拉直之後，上面幾排會甩到很遠，不要畫到兩邊的數字上。柯西就是要看他飛出去
-  p.g.save();
-  p.g.beginPath();
-  if (s.villain) p.g.rect(0, 0, p.w, p.h);
-  else p.g.rect(lay.x0 - 5, 0, lay.x1 - lay.x0 + 10, p.h);
-  p.g.clip();
   const whole = Math.min(Math.floor(t.step), rows.length - 1);
   const pts: Pt[] = [];
   for (let i = 0; i <= whole; i++) pts.push([place(s, rows[i].n, t.at[i]), lay.base[i]]);
@@ -239,5 +273,4 @@ export function drawThread(p: Plot, s: Scene, t: Thread): void {
     p.g.arc(x, y, i === pts.length - 1 && fresh ? r * 1.7 : r, 0, 7);
     p.g.fill();
   });
-  p.g.restore();
 }

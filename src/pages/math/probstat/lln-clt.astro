@@ -77,12 +77,15 @@ import Tex from '@/components/math/Tex.astro';
 <style>
   #pad { position: absolute; z-index: 2; touch-action: none; cursor: crosshair; }
   /* 還沒有人畫過：框起來告訴你這裡可以畫 */
-  #pad span { position: absolute; right: 10px; top: 8px; padding: 2px 10px; background: var(--mark); font: 19px/1.5 var(--hand); color: var(--ink); pointer-events: none; }
+  /* 掛在框的上緣，才不會蓋掉右邊的山 */
+  #pad span { position: absolute; right: 10px; bottom: calc(100% - 10px); padding: 0 10px; background: var(--mark); font: 19px/1.5 var(--hand); color: var(--ink); pointer-events: none; }
   :global(#stage[data-touched]) #pad span { display: none; }
   #pad i { position: absolute; top: 0; bottom: 14px; width: 4px; margin-left: -2px; background: var(--mark); display: none; }
   #pad:focus-visible { outline: 3px solid var(--ink); }
+  /* 點下面的山會抓一串出來 */
+  :global(#stage canvas) { cursor: pointer; }
   #pad:focus-visible i { display: block; }
-  #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline: 3px dashed var(--mark); outline-offset: 2px; animation: pad-breathe 1.8s ease-in-out infinite; }
+  #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline: 3px dashed var(--mark); animation: pad-breathe 1.8s ease-in-out infinite; }
   @keyframes pad-breathe { 50% { outline-color: color-mix(in srgb, var(--mark) 35%, transparent); } }
   /* 蓋在鐘的右邊，不要壓到旁邊的數字，也要高過「再往下挖」：那正是下一步要按的 */
   :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 124px) !important; bottom: 128px; }
@@ -100,7 +103,12 @@ import Tex from '@/components/math/Tex.astro';
   [data-end]:empty { display: none; }
   #toss:active canvas { translate: 0 3px; }
 
+  /* 這一課的黃色按鈕是「下一步按這裡」，手機點完黏著的 hover 會認錯人 */
+  @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true'], [data-next]):hover { background: var(--paper); } }
+
   @media (max-width: 860px) {
+    #pad span { font-size: 17px; }
+    #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline-width: 2px; }
     #dig { translate: -50% 0; bottom: 66px; }
     :global(#stage .stage-stamp) { right: 58px !important; bottom: 120px; }
     :global(#stage .mute) { left: 0; }

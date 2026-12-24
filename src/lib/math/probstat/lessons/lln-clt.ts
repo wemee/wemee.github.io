@@ -212,6 +212,17 @@ export const UGLY: Hill[] = [
   ridge([[1.5, 1.1, 0.9], [8.5, 1.1, 0.9]]),
 ];
 
+/** 這座山還有幾成是別人幫忙畫的（沒被改過的格子佔的面積，0～1）。挑戰只算自己畫的 */
+export function borrowed(hill: Hill, given: Hill): number {
+  let same = 0;
+  let all = 0;
+  hill.forEach((v, i) => {
+    all += v;
+    if (v === given[i]) same += v;
+  });
+  return all ? same / all : 0;
+}
+
 /* ------------------------------------------------ 第二幕：銅板 */
 
 /** 一路丟下去的「正面比反面多幾個」，從 ahead 開始 */

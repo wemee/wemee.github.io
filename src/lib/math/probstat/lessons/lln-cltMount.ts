@@ -1,7 +1,8 @@
 /** 第 2 課的主圖：上面亂畫，下面十排一起變。算在 lln-clt.ts，畫在 lln-cltArt.ts */
 import { createRng, debug, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { Plot, createPaper, quiz, reveal, sfx } from '@/lib/math/paper';
-import { UGLY, WIDE, average, blank, facts, needs, percent, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
+import { Plot, createPaper, pin, quiz, reveal, sfx } from '@/lib/math/paper';
+import { liftStamp } from './liftStamp';
+import { UGLY, WIDE, average, blank, borrowed, facts, needs, percent, pick, pickCauchy, short, strike, xOf, type Hill, type Row } from './lln-clt';
 import { drawHills, drawThread, layRows, type Lay, type Scene, type Thread } from './lln-cltArt';
 
 const DESK = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
@@ -29,6 +30,8 @@ export function mountHills(): void {
   /** 目前這條紅線要不要出聲 */
   let loud = false;
   let demo = true;
+  /** 示範或「幫我亂畫」給的那座。大半還是它的話，挑戰不算 */
+  let given: Hill | null = null;
   let drawing = false;
   let tries = 0;
 
@@ -44,7 +47,7 @@ export function mountHills(): void {
 
   const layer = document.createElement('canvas');
   const under = new Plot(layer.getContext('2d')!);
-  let lay: Lay = layRows(1, 1, 0, 2);
+  let lay: Lay = layRows(under.g, 1, 1, 0, 2);
   let dirty = true;
   let seenLit: string | null = null;
 
@@ -54,9 +57,9 @@ export function mountHills(): void {
 
   function layout(): void {
     ns = deep ?? (paper.w < 600 ? PHONE : DESK);
-    lay = layRows(paper.w, paper.h, paper.covered, ns.length);
-    // 手機左上角是靜音鈕，畫的地方不能壓到它
-    const out = lay.small ? 2 : 10;
+    lay = layRows(under.g, paper.w, paper.h, paper.covered, ns.length);
+    // 黃色虛線框就是這一塊的邊：手機左上角有靜音鈕，兩邊有數字，都不能壓到
+    const out = lay.frame;
     Object.assign(zone.style, { left: `${lay.x0 - out}px`, width: `${lay.x1 - lay.x0 + out * 2}px`, top: `${lay.top - 12}px`, height: `${lay.tall + 26}px` });
     remake();
   }
@@ -152,12 +155,26 @@ export function mountHills(): void {
   const spot = (p: { x: number; y: number }): [number, number] => [Math.min(Math.max(((p.x - lay.x0) / (lay.x1 - lay.x0)) * WIDE, 0), WIDE - 1e-3), heightAt(p.y)];
   let pen: [number, number] = [0, 0];
 
+  /** 手一碰到這張紙（畫、點、按鈕）：示範停、公式釘住的螢光筆收掉、蓋在圖上的章讓開（得分欄還有一顆） */
+  function begin(): void {
+    paper.touch();
+    pin(null);
+    liftStamp(paper.el);
+    acts++;
+    drawing = false;
+  }
+  /** 手動過幾次。幫忙畫到一半被打斷，就不要再畫了 */
+  let acts = 0;
+
   /** 每次下筆之前：把柯西請下台、把示範的山擦掉 */
   function ready(): void {
-    paper.touch();
+    begin();
     if (villain || deep) leave();
     if (straight) void pull(0);
-    if (demo) hill = blank();
+    if (demo) {
+      hill = blank();
+      given = null;
+    }
     demo = false;
     threads = [];
   }
@@ -213,21 +230,31 @@ export function mountHills(): void {
     show();
   });
 
-  // 點下面的山：抓一串，聽它停下來
-  paper.canvas.addEventListener('click', () => {
+  // 點下面的山：抓一串，聽它停下來。先攔下來，不然紙會把碰到的那條線釘成黃的，一次點擊只做一件事
+  paper.el.addEventListener('click', (e) => {
+    if (e.target !== paper.canvas) return;
+    e.stopPropagation();
+    begin();
     if (!rows.length) return;
-    paper.touch();
     demo = false;
     throwOne(true);
     reveal('thread');
-  });
+  }, { capture: true });
 
-  function judge(): void {
-    if (rows.length < 2 || villain || deep) return;
-    const first = percent(rows[0].bell);
-    const last = percent(rows[rows.length - 1].bell);
+  /** 看這座山：還不像鐘就給「再往下挖」 */
+  function look(): { first: number; last: number } {
+    const [first, last] = [rows[0], rows[rows.length - 1]].map((r) => percent(r.bell));
     dig.hidden = last >= HOLD_OUT;
     if (last >= 95) reveal('draw');
+    return { first, last };
+  }
+
+  /** 只在自己下筆之後叫。幫你畫的不算 */
+  function judge(): void {
+    if (rows.length < 2 || villain || deep) return;
+    const { first, last } = look();
+    const mine = !given || borrowed(hill, given) < 0.5;
+    if (first < UGLY_ENOUGH && last >= BELL_ENOUGH && !mine && !won[0]) return test.say('夠醜，可是大半是我畫的，不算。按「擦掉」自己來一座');
     if (first < UGLY_ENOUGH && last >= BELL_ENOUGH) {
       test.check(0);
       won[0] = true;
@@ -265,8 +292,9 @@ export function mountHills(): void {
   }
 
   wipe.addEventListener('click', () => {
-    paper.touch();
+    begin();
     demo = false;
+    given = null;
     dig.hidden = true;
     straight = 0;
     straighten.textContent = '拉直';
@@ -276,17 +304,21 @@ export function mountHills(): void {
   });
   let turn = 0;
   scrawl.addEventListener('click', () => {
-    paper.touch();
+    begin();
     demo = false;
     dig.hidden = true;
     leave();
-    void sketch(UGLY[(turn = (turn + 1) % UGLY.length)], 700).then(() => {
-      judge();
+    given = UGLY[(turn = (turn + 1) % UGLY.length)];
+    const act = acts;
+    void sketch(given, 700).then(() => {
+      if (act !== acts) return;
+      look();
+      test.say(won[0] ? '' : '這座是我畫的，不算。換你畫一座更醜的');
       throwOne(true);
     });
   });
   straighten.addEventListener('click', () => {
-    paper.touch();
+    begin();
     demo = false;
     if (villain) leave();
     if (!rows.length) return;
@@ -294,7 +326,7 @@ export function mountHills(): void {
     void pull(straight > 0.5 ? 0 : 1).then(() => straight === 1 && reveal('straight'));
   });
   villainBtn.addEventListener('click', () => {
-    paper.touch();
+    begin();
     demo = false;
     dig.hidden = true;
     if (villain) {
@@ -311,6 +343,7 @@ export function mountHills(): void {
     reveal('cauchy');
   });
   dig.addEventListener('click', () => {
+    begin();
     dig.hidden = true;
     const n = needs(hill, 0.97);
     const deepest = Math.log2(n);
@@ -334,7 +367,9 @@ export function mountHills(): void {
     drawing = true;
     threads = [];
     let done = 0;
+    const act = acts;
     return paper.tween(ms, (k) => {
+      if (act !== acts) return;
       const until = Math.round(k * to.length);
       for (; done < until; done++) hill[done] = to[done];
       if (k < 1 && done) sfx.scratch(0.4);
@@ -346,6 +381,8 @@ export function mountHills(): void {
   /* -------------------------------------------- 開場 */
 
   new ResizeObserver(layout).observe(paper.el);
+  // 兩邊留多少是照字寬量的，手寫字體載好要重量一次
+  document.fonts?.addEventListener('loadingdone', layout);
   layout();
   let next = 0;
   let which = 0;
@@ -356,6 +393,7 @@ export function mountHills(): void {
       next = t + 11;
       from = t;
       which = (which + 1) % UGLY.length;
+      given = UGLY[which];
       hill = blank();
       threads = [];
       current = -1;
@@ -381,6 +419,7 @@ export function mountHills(): void {
     },
     setHill(f: (x: number) => number) {
       demo = false;
+      given = null;
       hill = hill.map((_, i) => Math.min(Math.max(f(xOf(i)), 0), 1));
       remake();
       judge();

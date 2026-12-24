@@ -1,7 +1,8 @@
 /** 第 1 課的主圖：五台機器、一堆東西、簾子。畫法在 distributionsArt.ts，規則在 distributions.ts */
 import { createRng, damp, debug, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, num, quiz, reveal, sfx, type Grip, type Pt } from '@/lib/math/paper';
+import { createPaper, num, pin, quiz, reveal, sfx, type Grip, type Pt } from '@/lib/math/paper';
 import { EDGE, FULL, KINDS, MACHINES, STOUT, lookalike, makeDrop, makePuzzle, packing, stack, whyNot, type Dials, type Drop, type Kind, type Spot } from './distributions';
+import { liftStamp } from './liftStamp';
 import { airtime, dialsAt, drawBit, drawCurtain, drawIcon, drawMachine, drawPage, flight, gripsOf, type Rig } from './distributionsArt';
 
 interface Actor extends Drop {
@@ -83,6 +84,8 @@ export function mountMachines(): void {
     left = kind;
     kind = next;
     q = dials;
+    // 上一台的公式收起來了，釘住的螢光筆也要一起收
+    pin(null);
     limit = most;
     actors = [];
     clock = 0;
@@ -414,8 +417,10 @@ export function mountMachines(): void {
       p.text(words, p.inv([Math.min(Math.max(flip ? x - 8 - wide : x + 8, least), most), y - size]), { size, alpha: curtain });
     }
     floor(gx);
-    // 寫在比較空的那一邊，東西還在掉
-    if (verdict) p.text(verdict, p.inv([p.px([m.mean(q) < 10 ? 14 : 6, 0])[0], r.bottom + (small() ? 42 : 36)]), { pen: 'red', size: small() ? 26 : 34, align: 'center' });
+    // 寫在比較空的那一邊，東西還在掉。手機窄，拆成兩行才不會壓到正在掉的
+    const [size, at] = small() ? [22, 5] : [34, 6];
+    const lines = small() ? verdict.replace('！', '！|').split('|') : [verdict];
+    if (verdict) lines.forEach((line, i) => p.text(line, p.inv([p.px([m.mean(q) < 10 ? 20 - at : at, 0])[0], r.bottom + (small() ? 43 : 36) + i * 27]), { pen: 'red', size: i || !small() ? size : 30, align: 'center' }));
   }
 
   /** 理論上的形狀：連續的是一條線，整數的是一截一截 */
@@ -505,6 +510,8 @@ export function mountMachines(): void {
   inset();
   pour('normal', MACHINES.normal.start);
   marks();
+
+  for (const type of ['pointerdown', 'keydown']) paper.el.addEventListener(type, () => liftStamp(paper.el), { capture: true });
 
   // 沒人碰的時候一台一台演：掉完、自己拉幾下、換下一台
   let shown = 0;

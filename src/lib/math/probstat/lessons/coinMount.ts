@@ -2,12 +2,15 @@
 import { createRng, damp, reducedMotion, sound } from '@/lib/kit';
 import { PENS, brush, createPaper, num, reveal, sfx, write, type Pt } from '@/lib/math/paper';
 import { BEAT, ending, toss, worlds } from './lln-clt';
+import { widest } from './lln-cltArt';
 
 const START = 10;
 /** 再丟幾次 */
 export const MORE = 1000;
+/** 平常看得到的範圍（多幾個），走出去就一次放寬 STEP */
 const TOP = 80;
 const LOW = -60;
+const STEP = 20;
 /** 平行時空有幾個、紙上畫幾條 */
 const WORLDS = 10000;
 const DRAWN = 1000;
@@ -41,12 +44,32 @@ export function mountCoin(): void {
     draw,
   });
   const small = () => paper.w < 600;
-  // 字全部寫在左右兩邊的空白裡：線只在中間走，怎麼亂走都不會被字切斷
+  /** 手機兩邊的空白窄，不寫「個」 */
+  const many = (v: number) => `${v < 0 ? '少' : '多'} ${num(Math.abs(v), 1)}${small() ? '' : ' 個'}`;
+  const sizes = () => (small() ? { size: 15, now: 16, edge: 7 } : { size: 19, now: 22, edge: 16 });
+  /** 字離線多遠：左邊、右邊（右邊線頭有一顆紅點） */
+  const BEFORE = 8;
+  const AFTER = 13;
+  // 字全部寫在左右兩邊的空白裡：線只在中間走，怎麼亂走都不會被字切斷。
+  // 空白照會出現的最長那句量，連運氣最怪的那次也不會被紙邊切掉
   const inset = () => {
-    const [left, right] = small() ? [58, 60] : [128, 124];
+    const { size, now, edge } = sizes();
+    const g = paper.g;
+    const left = edge + widest(g, size, ['一樣多', many(START)]) + BEFORE;
+    const right = edge + Math.max(widest(g, size, [mean(), many(10.8)]), widest(g, now, [many(-188)])) + AFTER;
     paper.pad = { ...paper.pad, left, right };
     paper.refit();
   };
+  const mean = () => (small() ? '平均' : '一萬條平均');
+
+  let [low, top] = [LOW, TOP];
+  /** 這條線走到紙外了：看得遠一點 */
+  function chase(at: number): void {
+    if (at > low + 5 && at < top - 5) return;
+    if (at >= top - 5) top += STEP;
+    else low -= STEP;
+    paper.look({ x: [-10, MORE], y: [low, top], free: true });
+  }
 
   /* 一千條線畫過就留著，每一幀只補新的那一小段 */
   const layer = document.createElement('canvas');
@@ -61,7 +84,7 @@ export function mountCoin(): void {
       for (let i = from; i <= to; i += BEAT) g.lineTo(...p.px([i, at(i)]));
       g.stroke();
     };
-    const key = [p.canvas.width, p.canvas.height, old.length, fan.length].join();
+    const key = [p.canvas.width, p.canvas.height, p.ox, p.ux, low, top, old.length, fan.length].join();
     const fresh = key !== layered;
     if (fresh) {
       layered = key;
@@ -86,6 +109,10 @@ export function mountCoin(): void {
       painted = to;
     }
     p.g.save();
+    // 一千條裡總有幾條走很遠，不要畫到上面的長條
+    p.g.beginPath();
+    p.g.rect(0, p.pad.top!, p.w, p.h);
+    p.g.clip();
     p.g.setTransform(1, 0, 0, 1, 0, 0);
     p.g.drawImage(layer, 0, 0);
     p.g.restore();
@@ -93,15 +120,13 @@ export function mountCoin(): void {
 
   function draw(p: typeof paper): void {
     const mini = small();
-    const size = mini ? 15 : 19;
+    const { size, now } = sizes();
     const [x0, base] = p.px([0, 0]);
     const [x1] = p.px([MORE, 0]);
     // 兩條參考線，名字寫在線頭的左邊
     p.line([-10, 0], [MORE, 0], { pen: 'ink', width: 2, seed: 1 });
     p.line([0, START], [MORE, START], { pen: 'red', width: 2, dash: [8, 7], seed: 2 });
-    const edge = x0 - (mini ? 8 : 16);
-    // 手機兩邊的空白窄，不寫「個」
-    const many = (v: number) => `${v < 0 ? '少' : '多'} ${num(Math.abs(v), 1)}${mini ? '' : ' 個'}`;
+    const edge = p.px([-10, 0])[0] - BEFORE;
     write(p.g, many(START), edge, Math.min(p.px([0, START])[1], base - size * 1.1), { pen: 'red', size, align: 'right' });
     write(p.g, '一樣多', edge, base, { pen: 'pencil', size, align: 'right' });
     paintFan();
@@ -119,15 +144,15 @@ export function mountCoin(): void {
       brush(p.g, dots, 'red', { width: 3.4, wobble: 0, seed: 9, taper: 0 });
       if (fanTo >= MORE) {
         const y = p.px([0, START])[1];
-        write(p.g, mini ? '平均' : '一萬條平均', x1 + 12, y - size * 0.65, { pen: 'red', size });
-        write(p.g, many(middle[MORE / BEAT]), x1 + 12, y + size * 0.65, { pen: 'red', size });
+        write(p.g, mean(), x1 + AFTER, y - size * 0.65, { pen: 'red', size });
+        write(p.g, many(middle[MORE / BEAT]), x1 + AFTER, y + size * 0.65, { pen: 'red', size });
       }
     } else if (n) {
       // 現在多幾個：跟著線頭上下，可是待在右邊的空白裡
       const diff = walk[n];
       const y = Math.min(Math.max(p.px([0, diff])[1], p.pad.top! + size), p.h - (mini ? 74 : 80));
       if (n < MORE) p.ink([[p.px([n, 0])[0] + 10, y], [x1 + 4, y]], { pen: 'pencil', width: 1.4, dash: [2, 7], seed: 8, taper: 0 });
-      write(p.g, many(diff), x1 + 12, y, { pen: 'red', size: size + (mini ? 1 : 3) });
+      write(p.g, many(diff), x1 + AFTER, y, { pen: 'red', size: now });
     }
 
     // 上面的長條：同一串銅板，換成比例
@@ -160,6 +185,7 @@ export function mountCoin(): void {
     const next = toss(rng, now);
     heads = next > now;
     walk.push(next);
+    chase(next);
     endNote.textContent = walk.length > MORE ? ending(next) : '';
     sound.tone({ freq: heads ? 1900 : 1500, type: 'triangle', attack: 0.001, release: 0.07, gain: 0.06, id: 'coin', gap: 55 });
   }
@@ -254,6 +280,8 @@ export function mountCoin(): void {
   });
 
   new ResizeObserver(inset).observe(paper.el);
+  // 手寫字體載好，字寬就不一樣了
+  document.fonts?.addEventListener('loadingdone', inset);
   inset();
   document.fonts?.load("30px Iansui", '正反').then(show, () => {});
   show();
