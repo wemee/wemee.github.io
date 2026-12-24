@@ -65,7 +65,8 @@ export function sanitizeFragmentToHtml(
 }
 
 // Tags that run, load or submit something. None of them belong in a note.
-const ACTIVE = 'script, style, link, meta, base, title, iframe, frame, object, embed, applet, form > button, noscript, template';
+// SVG 動畫也算：<animate attributeName="href" values="javascript:…"> 可以在事後把乾淨的連結換掉。
+const ACTIVE = 'script, style, link, meta, base, title, iframe, frame, object, embed, applet, form > button, noscript, template, animate, set, animateTransform, animateMotion';
 
 // Remove everything that could run code when the HTML goes into the page.
 // Used for pasted HTML, imported files and notes read back from IndexedDB
