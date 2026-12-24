@@ -758,7 +758,9 @@ export function start(): void {
       html += `<h2>一直切正方形<small>輾轉相除法</small></h2>${euclidHTML(ns[0], ns[1])}`;
       if (small) {
         const sum = ladderSums(ns);
-        html += `<h2>學校教的寫法<small>短除法</small></h2><div class="small-ladder" data-part-now="${view === 'stack' ? 'all' : 'common'}">${ladderHTML(ns)}</div><p class="sum">${view === 'stack' ? sum.all : sum.common}</p>`;
+        // 互質的話一行都寫不出來，畫一張空的短除法沒有意思
+        const none = gcdAll(ns) === 1n;
+        html += `<h2>學校教的寫法<small>短除法</small></h2>${none ? '<p>沒有一個質數能同時除盡兩個，左邊是空的。</p>' : `<div class="small-ladder" data-part-now="${view === 'stack' ? 'all' : 'common'}">${ladderHTML(ns)}</div>`}<p class="sum">${view === 'stack' ? sum.all : none ? '所以最大公因數是 1' : sum.common}</p>`;
       }
     }
     if (work.innerHTML !== html) work.innerHTML = html;
@@ -961,9 +963,8 @@ export function start(): void {
     paper.touch();
     load(el.dataset.try!.split(' '));
     if (el.dataset.view) go(el.dataset.view as View);
-    // 手機上圖可能已經捲過去了
-    const top = panel.getBoundingClientRect().top;
-    if (top < 0) window.scrollBy({ top: top - 70, behavior: calm ? 'auto' : 'smooth' });
+    // 手機上格子和答案早就捲過去了，帶你回去看。題目旁邊的那幾顆不用，圖一直黏在上面
+    if (panel.getBoundingClientRect().top < 0 && el.closest('.tries')) window.scrollTo({ top: scrollY + sheet.querySelector('.head')!.getBoundingClientRect().bottom, behavior: calm ? 'auto' : 'smooth' });
   });
   const screenTry = document.querySelector<HTMLElement>('[data-screen]');
   if (screenTry) {

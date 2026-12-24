@@ -208,8 +208,8 @@ export function drawNest(g: CanvasRenderingContext2D, layers: readonly bigint[],
     brush(g, Array.from({ length: steps + 1 }, (_, j) => [c[0] + Math.cos((j / steps) * 6.2832 - 1.9) * r, c[1] + Math.sin((j / steps) * 6.2832 - 1.9) * r] as const), 'ink', { color, width: 4.5, seed: i + 3 });
     const long = String(n).length;
     const text = long > 24 ? `${long} 位數那麼多` : String(n);
-    label(text, c[0], c[1] - 12, Math.min((r * 1.7) / widthOf(text), 44), color);
-    label(i ? '個點圍一圈' : '堆圍一圈', c[0], c[1] + 24, Math.min(r * 0.17, 20), color);
+    label(text, c[0], c[1] - 12, Math.min((r * 1.56) / widthOf(text), 44), color);
+    label(i ? '個點圍一圈' : '堆圍一圈', c[0], c[1] + 24, Math.min(Math.max(r * 0.17, 14), 20), color);
     from = wide ? [c[0] + r, c[1]] : [c[0], c[1] + r];
     at += r * 2 + 0.55 * R;
   });

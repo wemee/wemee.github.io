@@ -89,7 +89,6 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .blank { display: inline-grid; max-width: 100%; min-width: 84px; font: 44px/1.22 var(--hand); border-bottom: 2.5px solid var(--ink); cursor: text; }
   .blank::after { content: attr(data-v); grid-area: 1 / 1; visibility: hidden; padding: 0 8px; white-space: pre; overflow: hidden; }
   .blank input { grid-area: 1 / 1; width: 0; min-width: 100%; padding: 0 6px; border: 0; background: none; font: inherit; color: inherit; text-align: center; outline: none; }
-  .blank:hover { border-color: #46639a; background: color-mix(in srgb, var(--mark) 22%, transparent); }
   .blank:focus-within { background: color-mix(in srgb, var(--mark) 34%, transparent); box-shadow: 0 2.5px 0 var(--ink); }
   .cell[data-size='l'] .blank { font-size: 34px; line-height: 1.58; }
   .cell[data-size='m'] .blank { font-size: 26px; line-height: 2.06; }
@@ -101,12 +100,11 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .parts { display: block; min-height: 32px; max-width: 100%; margin-top: 2px; padding: 2px 8px; border: 0; background: none; font: 18px/1.5 var(--hand); color: var(--ink); text-align: left; overflow-wrap: anywhere; text-decoration: underline dotted 1.5px #7f9cc4; text-underline-offset: 6px; }
   .parts[hidden] { display: none; }
   .parts.prime { color: var(--red-text); }
-  .parts:hover, .parts[aria-pressed='true'] { background: var(--mark); color: var(--ink); text-decoration-color: transparent; }
+  .parts[aria-pressed='true'] { background: var(--mark); color: var(--ink); text-decoration-color: transparent; }
 
   .more { display: grid; place-items: center; width: 44px; height: 54px; padding: 0; border: 0; border-bottom: 2.5px dashed #7f9cc4; background: none; color: #46639a; }
   .more svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .wipe { height: 54px; padding: 0 10px; border: 0; background: none; font: 18px/1 var(--hand); color: var(--pencil); }
-  .more:hover, .wipe:hover { background: var(--mark); color: var(--ink); }
 
   /* 答案：紅筆寫的 */
   .answers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 30px; min-width: 0; max-width: 100%; }
@@ -121,7 +119,6 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .ans-go b[data-size='xs'] { font-size: 17px; line-height: 1.5; max-height: 7.6em; overflow: auto; }
   .ans-go sup { font-size: 0.58em; vertical-align: super; line-height: 0; }
   .ans-go .rest { font-size: 0.62em; color: var(--pencil); }
-  button.ans-go:hover { background: color-mix(in srgb, var(--mark) 40%, transparent); }
   /* 現在圖上畫的就是它：螢光筆 */
   button.ans-go[aria-pressed='true'] b { box-shadow: inset 0 -0.46em color-mix(in srgb, var(--mark) 78%, transparent); justify-self: start; }
   .ans > p { grid-column: 1 / -1; max-width: 26em; padding: 0 10px; font: 17px/1.5 var(--hand); color: var(--pencil); }
@@ -131,11 +128,9 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   /* 站在標籤旁邊（標籤都是五個字），數字多長都不會被擠走 */
   .copy { position: absolute; left: 86px; top: -9px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #46639a; }
   .copy svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-  .copy:hover { background: var(--mark); color: var(--ink); }
   .copy span { position: absolute; inset: 0; display: grid; place-items: center; font: 17px/1 var(--hand); color: var(--red-text); background: var(--paper); opacity: 0; }
   .copy.done span { opacity: 1; }
   .stop { min-height: 44px; margin-left: 6px; padding: 4px 14px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); font: 18px/1.4 var(--hand); color: var(--ink); }
-  .stop:hover { background: var(--mark); }
 
   /* 紙邊只留跟現在有關的 */
   .for-many, [data-count='many'] .for-two, [data-count='one'] .for-two { display: none; }
@@ -147,7 +142,6 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .calc-say { flex-basis: 100%; font: 18px/1.55 var(--hand); color: var(--pencil); }
   .calc-say:empty { display: none; }
   .link { padding: 6px 4px; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
-  .link:hover { background: var(--mark); }
 
   /* ------------------------------------------------ 尺：畫在畫布上，這裡只是可以抓的範圍 */
   .dial { position: absolute; z-index: 2; left: var(--margin-w); right: 0; bottom: 0; height: 92px; cursor: ew-resize; touch-action: none; }
@@ -197,7 +191,15 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   .tries h2 { font: 400 24px/1.5 var(--hand); color: var(--ink); }
   .tries button { display: grid; width: calc(100% + 16px); min-height: 44px; margin-left: -8px; padding: 7px 8px; border: 0; background: none; text-align: left; font: 18px/1.5 var(--hand); color: var(--pencil); }
   .tries b { font-weight: 400; font-size: 22px; color: var(--ink); }
-  .tries button:hover, .tries button:hover b { background: var(--mark); color: var(--ink); }
+
+  /* 手指點過以後 :hover 會一直黏著，所以只給滑鼠；手指用按下去的那一下 */
+  @media (hover: hover) {
+    .blank:not(:focus-within):hover { border-color: #46639a; background: color-mix(in srgb, var(--mark) 22%, transparent); }
+    button.ans-go:hover { background: color-mix(in srgb, var(--mark) 40%, transparent); }
+    .parts:hover { background: var(--mark); color: var(--ink); text-decoration-color: transparent; }
+    .more:hover, .wipe:hover, .copy:hover, .stop:hover, .link:hover, .tries button:hover, .tries button:hover b { background: var(--mark); color: var(--ink); }
+  }
+  button.ans-go:active, .parts:active, .more:active, .wipe:active, .copy:active, .stop:active, .link:active, .tries button:active { background: var(--mark); color: var(--ink); }
 
   .calc :focus-visible, .tries button:focus-visible, .euclid li:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
   .calc .blank input:focus-visible { outline: none; }
@@ -207,13 +209,13 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
     .sheet > .stage { height: calc(var(--calc-h, 236px) + 44svh); top: calc(var(--calc-h, 236px) * -1); }
     .sheet > .head .ask { font-size: 19px; }
     .calc { left: 0; gap: 4px 0; padding: 10px 14px 6px; max-height: none; }
-    .calc-in { width: 100%; padding-right: 40px; gap: 4px 6px; }
+    .calc-in { width: 100%; min-height: 96px; padding-right: 62px; gap: 4px 6px; }
     .cells { gap: 4px 12px; }
     .blank { font-size: 38px; min-width: 76px; }
     .cell[data-size='l'] .blank { font-size: 28px; line-height: 1.66; }
     .cell[data-size='m'] .blank { font-size: 21px; line-height: 2.2; }
     .cell[data-size='s'] .blank { font-size: 16px; line-height: 2.9; }
-    .parts { padding: 4px 6px; min-height: 36px; font-size: 17px; }
+    .parts { padding: 6px; min-height: 44px; margin-top: 0; font-size: 17px; }
     .more { width: 44px; height: 47px; }
     .wipe { position: absolute; right: 8px; top: 56px; height: 44px; }
     .answers { width: 100%; gap: 2px 12px; }
