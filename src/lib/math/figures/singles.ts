@@ -1,5 +1,6 @@
 import { PENS, type Pt } from '../paper/pen';
 import { num } from '../paper/plot';
+import { pencil } from '../waveform/draw';
 import { FACE } from './face';
 import { project, squares } from './maths';
 import type { Figure } from './types';
@@ -64,20 +65,22 @@ const fourier: Figure = {
   },
 };
 
-/** 幾個圓滑的波疊成方的 */
+/** 奇數枝鉛筆一枝一枝拉出來，上面那條波就越來越方 */
 const waveform: Figure = {
-  view: { x: [0, 6.283], y: [-1.5, 1.5], free: true },
+  view: { x: [0, 1], y: [0, 1], free: true },
   seconds: 8,
   draw(p, k) {
-    p.line([-1, 0], [8, 0], { pen: 'pencil', width: 1.2, alpha: 0.6 });
-    const m = 1 + k * 6;
-    const part = (i: number, x: number) => (Math.min(Math.max(m - i, 0), 1) * Math.sin((2 * i + 1) * x * 2) * 4) / Math.PI / (2 * i + 1);
-    for (let i = 0; i < Math.min(m, 4); i++) p.curve((x) => part(i, x), { pen: 'pencil', width: 1.3, alpha: 0.6, seed: 10 + i });
-    p.curve((x) => {
-      let s = 0;
-      for (let i = 0; i < 7; i++) s += part(i, x);
-      return s;
-    }, { pen: 'red', width: 3.2, seed: 3 });
+    p.grid('square', undefined, p.w < 220 ? 13 : 26);
+    const amp = Array.from({ length: 7 }, (_, i) => (i % 2 ? 0 : Math.min(Math.max(k * 4.4 - i / 2 + (i ? 0 : 1), 0), 1) / (i + 1)));
+    const [mid, unit, cell] = [p.h * 0.27, p.h * 0.21, p.w * 0.62];
+    const pts: Pt[] = [];
+    for (let x = 0; x <= p.w; x += 2) pts.push([x, mid - unit * amp.reduce((s, a, i) => s + a * Math.sin((2 * Math.PI * (i + 1) * x) / cell), 0)]);
+    p.ink(pts, { width: p.w < 220 ? 2.6 : 3.4, wobble: 0.3, taper: 0, seed: 3 });
+    const col = p.w / 7;
+    const base = p.h - 5;
+    const w = Math.min(col * 0.48, 22);
+    amp.forEach((a, i) => pencil(p.g, col * (i + 0.5), base - w * 1.5 - a * p.h * 0.32, base, w, { plain: true, shadow: p.w > 220 }));
+    p.ink([[0, base], [p.w, base]], { width: 2, seed: 9 });
   },
 };
 

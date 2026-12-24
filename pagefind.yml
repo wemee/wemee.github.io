@@ -1,7 +1,6 @@
 # Pagefind 站內搜尋設定。在 `astro build` 之後執行 `pagefind`,
 # 它只收 dist/ 裡帶 data-pagefind-body 的頁面。SiteShell 會自動加,所以走外殼的
-# 頁面都搜得到;沒走外殼的不會進索引:/sudoku/(外帶版數獨)、
-# /tools/pikmin-t3/(還在 public/ 的單檔 HTML)、轉址頁、Google 驗證檔。
+# 頁面都搜得到;沒走外殼的不會進索引:/sudoku/(外帶版數獨)、轉址頁、Google 驗證檔。
 site: dist
 
 # KaTeX 會在 HTML 裡留下 MathML 原始 LaTeX,索引進去會變成雜訊,整段排除。
