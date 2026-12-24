@@ -23,7 +23,7 @@ export function warm(): Tank {
 export function mountFtc(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
   const margin = stage.closest('[data-sheet]')!.querySelector<HTMLElement>('[data-margin]')!;
-  const test = quiz();
+  const test = quiz({ echo: false });
   const look: FtcLook = { tank: warm(), exam: null, clock: HEAD, graded: null, mark: 0 };
   let r: Rig;
   /** 誰在帶、手想去哪（公升／秒，或公升） */
@@ -227,7 +227,7 @@ export function mountFtc(stage: HTMLElement) {
     look.mark = 0;
     look.tank = exam ? new Tank(exam.start) : warm();
     // 章是蓋在上一張紙上的
-    stage.querySelector('.stage-stamp')?.remove();
+    test.lift();
     label();
     valve.show(exam?.driver !== 'duck');
     duck.show(exam?.driver !== 'valve');

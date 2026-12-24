@@ -26,22 +26,22 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
   let mine = false;
   /** 剛剛響過的那一格，手停在旁邊抖不要一直響 */
   let rang = 0;
-  const pad = { top: 0, right: 16, bottom: 0, left: 16 };
   /** 評語寫在右上角。夠寬的紙、手機橫拿才寫在數字下面，不然會壓在繞起來的線上 */
   const aside = (w: number, h: number) => w < NARROW || (w < SMALL && h >= 420);
 
   const paper = createPaper(stage, {
     grid: 'square',
-    view: ({ w, h }) => {
-      // 圖讓開左上角的數字；手機橫拿時數字在圖的旁邊，不用讓
-      const open = w - marginOf(stage).right;
-      pad.top = aside(open, h) ? (w < NARROW ? 68 : w < SMALL ? 90 : 108) : h < 420 ? 20 : 56;
-      pad.bottom = w < SMALL ? 110 : 150;
+    view: () => {
       const { x, y } = sizeOf(chain.loop.points.map(([a, b]): Pt => [a - chain.center[0], b - chain.center[1]]));
       const far = Math.max(-x[0], x[1], -y[0], y[1]) * 1.04;
       return { x: [-far, far], y: [-far, far] };
     },
-    pad,
+    pad: ({ w, h }) => {
+      // 圖讓開左上角的數字；手機橫拿時數字在圖的旁邊，不用讓
+      const open = w - marginOf(stage).right;
+      const top = aside(open, h) ? (w < NARROW ? 68 : w < SMALL ? 90 : 108) : h < 420 ? 20 : 56;
+      return { top, right: 16, bottom: w < SMALL ? 110 : 150, left: 16 };
+    },
     label: '你畫的那一筆，紙一邊轉一邊描，繞成一團。紅點是重心',
     draw(p) {
       const small = p.w < SMALL;
@@ -71,6 +71,10 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
     at: [0, 0],
     label: '紙轉幾圈',
     sound: false,
+    step: ([dx, dy]) => {
+      mine = true;
+      settle(Math.min(Math.max(Math.round(k) + (dx || dy), -most), most));
+    },
     lock: (at) => {
       if (!paper?.w) return at;
       const a = axis();
@@ -88,15 +92,6 @@ export function mountWind(stage: HTMLElement, first: Chain): (chain: Chain, demo
     end: () => settle(Math.round(k)),
     say: () => `紙轉 ${Math.round(k)} 圈`,
   });
-  stage.addEventListener('keydown', (e) => {
-    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-    if (e.target !== grip.el || !by) return;
-    e.preventDefault();
-    e.stopPropagation();
-    paper.touch();
-    mine = true;
-    settle(Math.min(Math.max(Math.round(k) + by, -most), most));
-  }, { capture: true });
 
   function turn(to: number): void {
     for (const v of passed(k, to)) measure(v);

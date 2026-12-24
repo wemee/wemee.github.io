@@ -61,6 +61,10 @@ export function num(v: number, digits = 2): string {
   return (s.includes('.') ? s.replace(/\.?0+$/, '') : s).replace('-', '−');
 }
 
+/** 手寫字體大約多寬（px）：漢字一格，數字和英文字母 0.6，標點和空白 0.35 */
+export const textWidth = (text: string, size: number): number =>
+  [...text].reduce((sum, c) => sum + (c > '\u2e80' ? 1 : /[\dA-Za-z]/.test(c) ? 0.6 : 0.35), 0) * size;
+
 export class Plot {
   /** 一個單位幾 px */
   ux = 1;
@@ -72,6 +76,8 @@ export class Plot {
   h = 0;
   /** 右邊被紙邊蓋住多寬（px），橫軸的名稱要讓開 */
   covered = 0;
+  /** 左邊被紙邊蓋住多少 px（紙邊在左的課）；數字要靠左上角寫的時候從這裡開始 */
+  coveredLeft = 0;
   /** 目前亮著的部分 */
   lit: string | null = null;
   hits: Hit[] = [];
@@ -275,7 +281,7 @@ export class Plot {
     const [tx, ty] = [x + (o.dx ?? 0), y + (o.dy ?? 0)];
     if (o.part) {
       const size = o.size ?? 22;
-      const w = [...str].reduce((s, c) => s + (c.charCodeAt(0) > 0x2e80 ? size : size * 0.55), 0);
+      const w = textWidth(str, size);
       const x0 = o.align === 'center' ? tx - w / 2 : o.align === 'right' ? tx - w : tx;
       this.mark(o.part, [[x0, ty], [x0 + w, ty]], false, size * 1.1);
     }

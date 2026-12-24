@@ -1,9 +1,8 @@
 /** 第 1 課的接線：推放大鏡、轉鏡框、填空格、圈答案、嚇貓。算在 slope-tangent.ts，畫在 slope-tangent.draw.ts */
 import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, hasStamp, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
+import { STAY, createPaper, hasStamp, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
 import { CAT, DEMO, DIGITS, EARS, FLATS, SPOTS, ZOOM_MAX, detent, height, settled, sides, undent, type Glass } from './slope-tangent';
 import { FOLLOW, REST, TURN, aim, answersOf, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, remarkAt, sealAt, stepOf, type Box, type Busy, type Frame, type Mark } from './slope-tangent.draw';
-import { STAY, liftStamp } from './stamp';
 
 const EDGE: Pt = [-4.35, 3.95];
 /** 方向鍵一步；停得住的範圍比半步大一點，才不會跨過去 */
@@ -25,7 +24,7 @@ export function mountCat(stage: HTMLElement) {
   let f: Frame;
   /** 炸毛中。按下去那一刻就算，不等毛豎起來 */
   let scared = false;
-  const test = quiz();
+  const test = quiz({ echo: false });
   let marks: Mark[] = [];
 
   const paper = createPaper(stage, {
@@ -318,7 +317,7 @@ export function mountCat(stage: HTMLElement) {
     const middle = left + (paper.w - left) / 2;
     const want: Pt = [middle + (paper.w - left) * (f.c[0] > middle ? -0.24 : 0.24), paper.px([0, -0.45])[1]];
     const { at, scale } = sealAt(paper, f, stage.querySelector<HTMLElement>('.stage-stamp')?.offsetWidth ?? 0, want, printed(', .both, .stage-tools, [data-said]'), left);
-    liftStamp(stage, at, scale);
+    test.stampAt(at, scale);
   }
   async function circle() {
     paper.touch();

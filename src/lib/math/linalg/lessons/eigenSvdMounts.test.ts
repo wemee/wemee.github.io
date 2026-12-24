@@ -71,7 +71,7 @@ describe('特徵向量：整頁接得起來', () => {
     for (const id of ['turn', 'first', 'both', 'back', 'one', 'none']) expect(shown(id)).toBe(true);
     expect(hasStamp('linalg-eigen')).toBe(true);
     // 蓋了章還能繼續撥：手一動、一換鐘，圖上那顆就收
-    const stamps = () => document.querySelectorAll('.stage-stamp').length;
+    const stamps = () => document.querySelectorAll('.stage-stamp:not(.away)').length;
     expect(stamps()).toBe(1);
     key(w.tip.el, 'ArrowLeft');
     expect(stamps()).toBe(0);
@@ -167,10 +167,10 @@ describe('奇異值分解：整頁接得起來', () => {
     expect(hasStamp('linalg-svd')).toBe(true);
     // 夾子用方向鍵一次走一塊
     expect(w.state.k).toBe(16);
-    expect(document.querySelectorAll('.stage-stamp')).toHaveLength(1);
+    expect(document.querySelectorAll('.stage-stamp:not(.away)')).toHaveLength(1);
     key(w.pin.el, 'ArrowLeft');
     expect(w.state.k).toBe(15);
-    expect(document.querySelectorAll('.stage-stamp')).toHaveLength(0);
+    expect(document.querySelectorAll('.stage-stamp:not(.away)')).toHaveLength(0);
   });
   it('甲上蓋在空的那個角；換成看圖就收掉', async () => {
     const w = await mount();
@@ -183,13 +183,13 @@ describe('奇異值分解：整頁接得起來', () => {
       w.dab(Array.from({ length: 16 }, (_, i): [number, number] => [i, down ? i : 15 - i]));
       w.grade();
       const { art } = w.layout;
-      expect(parseFloat(style.getPropertyValue('--stamp-x')) > art.x + 1).toBe(!down);
+      expect(parseFloat(style.getPropertyValue('--stamp-left')) > art.x + 1).toBe(!down);
     }
     w.dab([]);
     const stamp = Object.assign(document.createElement('canvas'), { className: 'stage-stamp' });
     document.querySelector('#stage')!.append(stamp);
     press('mode');
-    expect(stamp.isConnected).toBe(false);
+    expect(stamp.classList.contains('away') || !stamp.isConnected).toBe(true);
   });
   it('從黑格拖到白格是接著塗；點一下、或整筆都在黑格上才擦', async () => {
     const w = await mount();

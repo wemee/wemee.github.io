@@ -5,7 +5,6 @@ import Formula from '@/components/math/Formula.astro';
 import Challenge from '@/components/math/Challenge.astro';
 import Sheet from '@/components/math/Sheet.astro';
 import Tex from '@/components/math/Tex.astro';
-import '@/lib/math/calculus/lessons/lessons.css';
 import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
 ---
 <MathLayout
@@ -101,8 +100,6 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
   :global(.glass) { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; cursor: grab; touch-action: none; }
   :global(.glass[data-held]) { cursor: grabbing; }
   @media (prefers-reduced-motion: reduce) { .cell:not(:empty) { animation: none; } }
-  /* 紙邊變窄的時候，整條公式還是要看得完 */
-  @media (min-width: 861px) and (max-width: 1240px) { :global(.formula.m .formula-tex) { font-size: 15.5px; } }
   @media (max-width: 860px) {
     .paper-top { left: var(--shell-pad); top: 10px; }
     .mag { display: none; }
@@ -118,9 +115,10 @@ import { SPECIMENS } from '@/lib/math/calculus/lessons/slope-pen';
     /* 拉柄的手會從按鈕上面經過，先淡掉才看得到柄 */
     :global(#stage .stage-tools) { transition: opacity 0.15s; }
     :global(#stage[data-pulling] .stage-tools) { opacity: 0.2; }
-    :global(#stage .stage-stamp) { width: 120px !important; height: 120px !important; }
   }
   @media (max-width: 340px) { .cell { width: 26px; } .said { font-size: 17px; line-height: 23px; } }
+  /* 大一點的手機橫拿：再矮，圖上的字就疊在一起了 */
+  @media (min-width: 861px) and (max-height: 560px) { :global(body.math .sheet:not(.below)) { --stage-h: 540px; } }
 </style>
 
 <script>

@@ -14,7 +14,7 @@ const STRIDE = 5;
 const SKY = { left: -50, right: 62, top: 26 };
 
 export function mountTent(): void {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const swap = document.querySelector<HTMLButtonElement>('#roof')!;
   const tidy = document.querySelector<HTMLButtonElement>('#feet-home')!;
 
@@ -148,9 +148,7 @@ export function mountTent(): void {
       if (!e.isPrimary) return;
       const r = paper.el.getBoundingClientRect();
       finger = [e.clientX - r.left, e.clientY - r.top];
-      paper.el.dataset.by = 'hand';
     }, true);
-  paper.el.addEventListener('keydown', () => (paper.el.dataset.by = 'keys'), true);
 
   const flag = paper.grip({
     at: [3.2, 3.6],
@@ -404,8 +402,6 @@ export function mountTent(): void {
     lens = next;
     paper.look(lens);
     paper.el.style.setProperty('--far', String(zoom()));
-    // 腳印的按鈕剛好一個一個排開，不蓋到隔壁的
-    paper.el.style.setProperty('--foot', `${clamp(paper.ux * 0.6, 12, 40)}px`);
   }
   /** 比一開始小了幾成，腳印和黃圈跟著縮 */
   function zoom(): number {

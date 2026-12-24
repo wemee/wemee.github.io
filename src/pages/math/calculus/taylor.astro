@@ -83,7 +83,7 @@ import Tex from '@/components/math/Tex.astro';
   .tabs { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); top: 22px; display: flex; align-items: flex-end; gap: 4px; }
   .tabs button { display: grid; place-items: center; min-width: 76px; min-height: 50px; padding: 4px 16px; border: 0; border-bottom: 2px solid transparent; background: var(--paper); font-size: 17px; color: var(--pencil); }
   .tabs button[hidden] { display: none; }
-  .tabs button:hover { background: var(--mark); color: var(--ink); }
+  @media (hover: hover) { .tabs button:hover { background: var(--mark); color: var(--ink); } }
   .tabs button[aria-pressed='true'] { border-bottom-color: var(--ink); color: var(--ink); }
   .read { position: absolute; z-index: 1; right: 76px; top: 30px; font: 26px/1.4 var(--hand); color: var(--red-text); font-variant-numeric: tabular-nums; pointer-events: none; background: var(--paper); }
   .stage-tools { align-items: flex-end; gap: 12px; }
@@ -99,9 +99,7 @@ import Tex from '@/components/math/Tex.astro';
   .sticker:disabled { background: var(--paper); translate: none; }
   .aside { font-size: 0.88em; color: var(--pencil); }
   /* 右邊是手和下一張貼紙，章蓋到左下的空地 */
-  :global(#stage .stage-stamp) { right: auto; left: calc(var(--margin-w) + 34px); bottom: 118px; }
-  /* 分數比一行字高，黃色要連分母一起包 */
-  :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.5em 0.55em; }
+  :global(#stage) { --stamp-top: auto; --stamp-left: calc(var(--margin-w) + 34px); --stamp-bottom: 118px; }
   /* 手機橫拿：左上角讓給手 */
   @media (max-width: 860px) and (max-height: 480px) { :global(#stage) .read { left: auto; right: 60px; top: 10px; } }
   @media (max-width: 860px) {
@@ -115,7 +113,7 @@ import Tex from '@/components/math/Tex.astro';
     .sticker[data-long] b { font-size: 18px; line-height: 25px; }
     .sticker small { font-size: 14px; }
     .stage-tools .math-btn { padding: 6px 9px; font-size: 16px; }
-    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: auto; left: 8px; bottom: 74px; }
+    :global(#stage) { --stamp-size: 96px; --stamp-left: 8px; --stamp-bottom: 74px; }
   }
 </style>
 

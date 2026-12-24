@@ -2,7 +2,6 @@
 import { createRng, damp, debug, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, num, pin, quiz, reveal, sfx, type Grip, type Pt } from '@/lib/math/paper';
 import { EDGE, FULL, KINDS, MACHINES, STOUT, lookalike, makeDrop, makePuzzle, packing, stack, whyNot, type Dials, type Drop, type Kind, type Spot } from './distributions';
-import { liftStamp } from './liftStamp';
 import { airtime, dialsAt, drawBit, drawCurtain, drawIcon, drawMachine, drawPage, flight, gripsOf, type Rig } from './distributionsArt';
 
 interface Actor extends Drop {
@@ -510,8 +509,6 @@ export function mountMachines(): void {
   inset();
   pour('normal', MACHINES.normal.start);
   marks();
-
-  for (const type of ['pointerdown', 'keydown']) paper.el.addEventListener(type, () => liftStamp(paper.el), { capture: true });
 
   // 沒人碰的時候一台一台演：掉完、自己拉幾下、換下一台
   let shown = 0;

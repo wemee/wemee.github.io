@@ -8,7 +8,7 @@ import Tex from '@/components/math/Tex.astro';
 <MathLayout
   title="熵與 KL 散度：猜他吃了什麼，平均要問幾題"
   description="只能問是非題，猜同學今天吃了什麼點心。圈一圈就是問一題，最聰明的問法平均要幾題，那個數字就是熵；換一個人還照舊問，多花的題數就是 KL 散度。"
-  ask="他今天吃了什麼？只能問是非題，平均要問幾題才問得出來？"
+  ask="他今天吃了什麼？|只能問是非題，|平均要問幾題才問得出來？"
   heading={'熵與 KL\u00a0散度'}
   margin="right"
 >
@@ -70,19 +70,21 @@ import Tex from '@/components/math/Tex.astro';
   :global(#stage .stage-tools) { left: auto !important; right: calc(var(--margin-w) + 18px); top: 14px; bottom: auto; }
   #swap[data-ready] { background: var(--mark); }
   /* 兩題都過的時候「正」字只有六個，章蓋在它右邊的空白 */
-  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 190px) !important; bottom: 4px; width: 132px !important; height: auto !important; }
+  :global(#stage) { --stamp-right: calc(var(--margin-w) + 190px); --stamp-bottom: 4px; --stamp-size: 132px; }
   :global(.keys button) { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
   :global(.keys button:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
 
   @media (max-width: 860px) {
+    /* 右上角是「重問」 */
+    :global(#stage .mute) { left: 12px; right: auto; }
     :global(#stage) { --stage-h: max(64svh, 440px) !important; }
     #zone { inset: 0; }
     :global(#stage .stage-tools) { right: 8px !important; top: 8px; bottom: auto !important; }
     .stage-tools .math-btn { padding-inline: 10px; font-size: 17px; }
     /* 樹往右下長，右上的榴槤底下是空的 */
-    :global(#stage .stage-stamp) { right: 4px !important; top: 138px; bottom: auto; width: 88px !important; height: auto !important; }
+    :global(#stage) { --stamp-right: 4px; --stamp-top: 138px; --stamp-size: 88px; }
   }
-  /* 手機橫拿：樹要有高度才長得開，紙比螢幕高，用捲的 */
+  /* 手機橫拿：樹要有高度才長得開，紙比螢幕高，捲到底才黏住 */
   @media (max-width: 860px) and (max-height: 480px) { :global(#stage) { --stage-h: 540px !important; } }
 </style>
 

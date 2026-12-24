@@ -126,7 +126,7 @@ export function mountGibbs(target: string, on: { hold?(terms: number): void; dro
   const grip = paper.grip({
     at: at(terms),
     label: '鉛筆有幾枝',
-    step: 1 / MOST,
+    step: ([dx, dy], big) => at(terms + (dx || dy) * (big ? 10 : 1)),
     sound: false,
     lock: ([x]) => at(count(x)),
     say: () => `${terms} 枝，多出 ${(overshoot(terms) * 100).toFixed(1)}%`,

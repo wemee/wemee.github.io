@@ -67,9 +67,7 @@ export function mountGradient(stage: HTMLElement): void {
     [tag, line, showMouth, path, count, crowd] = [null, null, false, [], [], []];
     test.say('');
     // 蓋了章還要繼續玩：章讓開，不要壓在斗笠上。得分欄裡那一顆還在
-    const stamp = stage.querySelector('.stage-stamp:not(.away)');
-    stamp?.classList.add('away');
-    if (stamp) setTimeout(() => stamp.remove(), 400);
+    test.lift();
   }
 
   /* ---------------------------------------------- 鏡頭 */
@@ -264,7 +262,7 @@ export function mountGradient(stage: HTMLElement): void {
   const wordSize = () => (small() ? 19 : 24);
   /** 不能被字壓到的：斗笠、角落的鈕和紙條、靜音鈕、蓋上去的章 */
   function solid(p: Paper): D.Rect[] {
-    const all = [D.square(...p.px(walking ? from : pos), hatSize(p)), tools, { x: 8, y: 8, w: 52, h: 52 }];
+    const all = [D.square(...p.px(walking ? from : pos), hatSize(p)), tools, { x: small() ? p.w - 52 : 8, y: small() ? 0 : 8, w: 52, h: 52 }];
     if (phase === 'map') all.push(slip());
     const stamp = stage.querySelector<HTMLElement>('.stage-stamp:not(.away)');
     if (stamp) all.push({ x: stamp.offsetLeft, y: stamp.offsetTop, w: stamp.offsetWidth, h: stamp.offsetHeight });

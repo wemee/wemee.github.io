@@ -1,22 +1,22 @@
-# Probability & Statistics Subsection — Handoff
+# 機率統計專區：交接
 
-This file documents the `/math/probstat/` subsection so any future Claude
-session can pick up modifications without re-deriving context. Mirrors the
-structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
-`src/pages/math/calculus/CLAUDE.md`.
+六課：機率分布 `distributions`、大數法則與中央極限 `lln-clt`、貝氏定理 `bayes`、最大概似估計 `mle`、馬可夫鏈與 MCMC `markov`、熵與 KL 散度 `entropy`。
 
-## 2026-12 改版：先看這段
+- 課程頁用 `src/layouts/MathLayout.astro` 和 `src/components/math/` 的零件，怎麼寫、會踩到什麼都在那裡的 README.md，這裡只記這一區自己的事。
+- 課的順序、名稱、介紹看 `src/data/works.ts` 的 `series: 'probstat'`。**加一課**：開一頁、在 works.ts 加一筆（`order` 接下去）、在 `src/lib/math/figures/` 加一格同名的小圖。首頁目錄、上一課／下一課、搜尋會自己長出來，漏了哪一樣測試會擋。
+- 程式都在 `src/lib/math/probstat/lessons/`，一課分三塊：規則（純函式，有測試）、畫法（只畫，不碰 DOM）、接線。改規則先看測試，筆記裡寫的數字大多有測試守著。
+- 首頁（`index.astro`）是作業簿封面：按住一直丟兩顆骰子，山自己長出來（`src/lib/math/covers/dice.ts`、`diceMount.ts`）；目錄是拆開的骰子，點數是第幾課。
+- 分布的算式（PDF、CDF、Beta、`logGamma`）在 `src/lib/math/probstat/mathHelpers.ts`。`logGamma` 只吃正數。熵、KL、交叉熵的單位都是 bit（log 以 2 為底）。
+- 連到別區的：熵 → `/lab/llm/`（損失就是交叉熵）、夏農極限、Ising、貝爾不等式；馬可夫 → Ising（同一套規則）；分布、大數法則 → 貝爾不等式、多重路徑。
 
-- 專區首頁（`index.astro`）已經換成作業簿封面：按住一直丟兩顆骰子，山自己長出來（`src/lib/math/covers/dice.ts`、`diceMount.ts`）；目錄是拆開的骰子，點數是第幾課。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'probstat'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
-- 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
-- 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
-- **第 1、2 課已經換好**，檔案都在 `src/lib/math/probstat/lessons/`，每課分成三塊：`<slug>.ts` 純邏輯（有測試）、`<slug>Art.ts` 畫法、`<slug>Mount.ts` 接到頁面。
-  - `distributions`：五台會掉東西的機器。每一粒出生時就抽好亂數（`makeDrop`），所以拉旋鈕時整堆是滑過去，不是重抽；軸固定 0～20，不自動縮放。猜機器的題目範圍在 `makePuzzle`，`distributions.sim.test.ts` 證明只看 40 個也分得出來，改範圍要重跑 `npm run test:sim`。加一台機器：`MACHINES`、`drawMachine`／`flight`／`gripsOf`／`dialsAt`、頁面的 `[data-machine]` 筆記。整數的機器（釘板、寫錯字）每一疊最胖只佔一格的 0.66（`STOUT`），中間的縫是認出它的線索，不要加寬。猜錯的解釋寫在蓋住架子的紙條上（`#why`），手機才一定看得到。第二幕是公車站牌（`busStopMount.ts`）：叫人來是 1000 天、一天 10 個人，同一天的人運氣綁在一起，天數少了平均就停不在 10。
-  - `lln-clt`：上面亂畫一座山，下面每一排是 n 個平均的分布，用 FFT 直接算，不是模擬。挑戰的門檻寫在 `lln-cltMount.ts`，測試證明做得到。紙上寫的「像鐘幾 %」和門檻都用 `percent()`（無條件捨去），不要另外四捨五入。「幫我亂畫」給的山不算過關（`borrowed()`）。點山只抓一條紅線，不會把公式的項釘成黃的；整片山亮起來只能從公式那邊點。第二幕是連出十個正面（`coinMount.ts`）：一條線停在哪全看運氣，丟滿之後的話由 `ending()` 看結果決定；要講平均，看的是一萬條的平均。
-  - 紙邊的字（排數、像鐘幾 %、多幾個）要留多寬，一律用 `widest()` 照最長的那句量，不要寫死 px；線和漏斗用 `within()` 裁在圖裡，不可以穿過字。銅板那條線走到範圍外，`chase()` 會自己把紙放遠。
-  - 這兩課共同的規矩：**圖上會隨機跑出來的數字，旁邊的話要對每一種結果都成立**，做不到就多抽一點或看結果換說法，並寫進測試。
+## 第 1、2 課：機率分布 distributions、大數法則 lln-clt
 
-### 第 3、4 課（bayes、mle）
+- `distributions`：五台會掉東西的機器。每一粒出生時就抽好亂數（`makeDrop`），所以拉旋鈕時整堆是滑過去，不是重抽；軸固定 0～20，不自動縮放。猜機器的題目範圍在 `makePuzzle`，`distributions.sim.test.ts` 證明只看 40 個也分得出來，改範圍要重跑 `npm run test:sim`。加一台機器：`MACHINES`、`drawMachine`／`flight`／`gripsOf`／`dialsAt`、頁面的 `[data-machine]` 筆記。整數的機器（釘板、寫錯字）每一疊最胖只佔一格的 0.66（`STOUT`），中間的縫是認出它的線索，不要加寬。猜錯的解釋寫在蓋住架子的紙條上（`#why`），手機才一定看得到。第二幕是公車站牌（`busStopMount.ts`）：叫人來是 1000 天、一天 10 個人，同一天的人運氣綁在一起，天數少了平均就停不在 10。
+- `lln-clt`：上面亂畫一座山，下面每一排是 n 個平均的分布，用 FFT 直接算，不是模擬。挑戰的門檻寫在 `lln-cltMount.ts`，測試證明做得到。紙上寫的「像鐘幾 %」和門檻都用 `percent()`（無條件捨去），不要另外四捨五入。「幫我亂畫」給的山不算過關（`borrowed()`）。點山只抓一條紅線，不會把公式的項釘成黃的；整片山亮起來只能從公式那邊點。第二幕是連出十個正面（`coinMount.ts`）：一條線停在哪全看運氣，丟滿之後的話由 `ending()` 看結果決定；要講平均，看的是一萬條的平均。
+- 紙邊的字（排數、像鐘幾 %、多幾個）要留多寬，一律用 `widest()` 照最長的那句量，不要寫死 px；線和漏斗用 `within()` 裁在圖裡，不可以穿過字。銅板那條線走到範圍外，`chase()` 會自己把紙放遠。
+- 這兩課共同的規矩：**圖上會隨機跑出來的數字，旁邊的話要對每一種結果都成立**，做不到就多抽一點或看結果換說法，並寫進測試。
+
+## 第 3、4 課：貝氏定理 bayes、最大概似估計 mle
 
 - `bayes`：第一幕的一千個人是一條隊伍 `[漏掉][抓到][冤枉][沒事]`，陽性是中間連續的一段，三支旗子就是這一段的頭、中、尾。**畫面上的數字全部來自人頭**（`heads()`），所以第三次複驗是 7 ÷ 8 = 88%；人少到和公式差超過 1.5% 時，圖上會用鉛筆補一句「公式是 91%」。第二幕 `tackMount`：山＝`Beta(1+鉛筆+墨水, …)`，`stand()` 用累積值取整，永遠剛好兩百人。
 - `bayes` 的版面在 `bayesLayout.ts`（純函式）：先扣掉字、旗子、尺一定要的高度，剩下的再分給人群和隊伍，人群有下限，所以紙再矮也不會算出負的尺寸。改版面先跑 `bayes.test.ts` 的「版面」。
@@ -24,11 +24,8 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - `mle`：抓點只有一個（旗子），左右是 μ、上下是頂高，用 `widthOf()` 換成 σ。天上的點是整張概似地圖。找到以後 `glued`，手不在旗子上帳篷就自己待在最好的位置，拖腳印就會看到它被拐走。最好的帳篷和線都用公式算，沒有迭代。
 - `mle` 第二、三題是同一個實驗做兩次：同一個腳印、拖同樣遠，圓帳篷（平均）被拽走，尖帳篷（中位數）一步都不動。`PULL` 是一個腳印最多離原地幾步，任何一個腳印拖到底都要過 `TUG`；`rerun()` 決定第三題的虛線腳印在哪。`mle.test.ts` 的「換你：拖一個腳印」守著這一對，改腳印或門檻都要重跑。
 - `mle` 的鏡頭在 `mleView.ts`（純函式）：`room()` 是四邊要留給字和按鈕的 px，`frame()` 保證最大的正方形四個邊都在畫面內。拖著的時候只退後不拉近（`cover()`），手指跑到鏡頭外，腳印會一步一步自己走出去。
-- 兩頁都有三條 `--stage-h` 的 media query，保證橫拿的手機至少有 330px 高。
 
-### 第 5 課 markov、第 6 課 entropy（已換新）
-
-都在 `src/lib/math/probstat/lessons/`，規則、畫法、接線分開：
+## 第 5、6 課：馬可夫鏈 markov、熵 entropy
 
 | 檔案 | 做什麼 |
 |---|---|
@@ -46,186 +43,4 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 改點心的天數要一起改筆記：16 天、8／4／2／1／1 剛好都是 2 的次方，熵才會是整數題。
 - 紅筆字一律先判定再寫，不要在 `play` 裡每一幀呼叫 `check`。
 
-## What's here
-
-6-page teaching subsection.
-All 6 pages use Canvas 2D (no Three.js). Pages mirror the structure of
-`/math/calculus/` (Canvas2DBase + per-scene draw + KaTeX-typeset teaching
-copy).
-
-| Slug             | Chapter | Scene class           | Notable                          |
-|------------------|---------|-----------------------|----------------------------------|
-| `distributions`  | 1       | 見最上面那段 | 已改版 |
-| `lln-clt`        | 1       | 見最上面那段 | 已改版 |
-| `bayes`          | 2       | `lessons/bayesMount`、`tackMount` | 已改版：一千個小人；圖釘與兩百人的山 |
-| `mle`            | 2       | `lessons/mleMount`、`fitLineMount` | 已改版：帳篷與腳印；紅色正方形塞進框 |
-| `markov`         | 3       | `lessons/markovMount`、`markovRooms` | 已改版：醉漢的腳印；五個房間六十個人 |
-| `entropy`        | 3       | `lessons/entropyMount` | 已改版：問題樹與點心 |
-
-Live at https://wemee.github.io/math/probstat/
-
-## File map
-
-```
-src/
-├── components/
-│   └── MathPageNav.astro       # prev/next + supplements; used by every page
-├── styles/
-│   └── probstat.css                # Shared input/control styles. `.ps-` prefixed
-│                                   # to avoid colliding with .calc-* / .m-* in
-│                                   # the other two subsections. Imported by every
-│                                   # lesson page.
-├── lib/math/probstat/
-│   ├── mathSections.ts            # MATH_SECTIONS.probstat.pages (curriculum order) +
-│   │                               # SUPPLEMENTS map (extensibility hook).
-│   ├── Canvas2DBase.ts             # DPR scaling, ResizeObserver, rAF-deduped
-│   │                               # render, destroy. Duplicated from calculus/
-│   │                               # — extract to src/lib/math/Canvas2DBase.ts
-│   │                               # if a third subsection appears.
-│   ├── mathHelpers.ts              # PDF/PMF/CDF for 5 distributions + Beta;
-│   │                               # samplers (Box-Muller, Knuth Poisson,
-│   │                               # inverse-transform exp); logGamma (Lanczos),
-│   │                               # erf (A&S 7.1.26); fmt() display helper.
-│   ├── lessons/                    # 改版後的課。bayes.ts、mle.ts 是規則（有測試），
-│   │                               # *Art.ts 是畫法，*Mount.ts 是接線
-└── pages/math/probstat/
-    ├── index.astro                 # 封面＋目錄（資料從 works.ts 來）
-    ├── distributions.astro
-    ├── lln-clt.astro
-    ├── bayes.astro
-    ├── mle.astro
-    ├── markov.astro
-    ├── entropy.astro
-    └── CLAUDE.md                   # This file
-```
-
-## How to extend
-
-### Add a supplementary reading to a page
-Edit `src/lib/math/probstat/mathSections.ts`:
-```typescript
-export const SUPPLEMENTS: Record<string, Supplement[]> = {
-  bayes: [
-    { label: "醫療檢測偽陽性的計算範例", description: "貝氏在 base-rate fallacy 上的應用" },
-    { label: "3Blue1Brown · Bayes theorem", href: "https://...", description: "影片版" },
-  ],
-};
-```
-Entries auto-render in the "📚 補充閱讀" box rendered by `MathPageNav`.
-
-### Edit teaching content on a page
-Inside the page's `.astro`, in the `<section class="mt-12 max-w-3xl mx-auto prose-content">`
-block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
-
-### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
-1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
-   template most-isolated-from-shared-data). The page wraps its body in
-   `<MathLessonLayout section="probstat" slug="<slug>" seoTitle="..."
-   seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
-   renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
-   MathPageNav from the registry, so the page only supplies the widget + prose.
-2. Add the entry to `MATH_SECTIONS.probstat.pages` in `mathSections.ts` — single
-   source of truth for prev/next order, visible title/emoji and the chapter
-   eyebrow (`parts` map). Set `displayTitle` only if the `<h1>` should differ
-   from the short nav `title`.
-3. Add `SUPPLEMENTS[slug] = []` to the section.
-4. 在 `src/lib/math/figures/` 加一格同名的小圖（首頁目錄會自己長出來）
-5. Add the lesson to `src/data/works.ts` (`series: 'probstat'`, `order`).
-
-## Conventions
-
-### TDZ trap with element refs (CRITICAL — same as calculus)
-**Every page declares element refs BEFORE constructing the scene.** Scenes call
-`emitUpdate()` synchronously in their constructor → onUpdate → renderState
-reads refs. If refs are declared after `new ...Scene(...)`, they're in the
-Temporal Dead Zone and throw a silent ReferenceError that kills the rest of
-the DOMContentLoaded callback. See calculus CLAUDE.md for details.
-
-not React events). Pattern:
-```ts
-this.canvas.style.touchAction = 'none'; // disable pull-to-refresh on touch
-this.canvas.addEventListener('pointerdown', handler);
-// On hit, this.canvas.setPointerCapture(e.pointerId) — required so dragging
-// outside the canvas still routes events here.
-```
-
-
-### Math
-- All entropy / KL / cross-entropy values are in **bits** (log base 2).
-- Sample variance corrections (n vs n-1) not made — using "true" parameters for
-  theoretical curves and treating empirical as descriptive only.
-
-### Canvas 2D rendering
-Same conventions as calculus:
-- CSS-pixel coords (DPR already applied in `Canvas2DBase.setupCanvas`).
-- Each scene defines its own world-to-screen helpers; layout is too varied
-  to share.
-
-### Teaching copy style
-- Traditional Chinese (zh-TW), Taiwan vocabulary.
-- 「」 for quotes; ASCII punctuation inside math.
-- Each page ends with 🎮 動手試試 + 💡 / 🚀 sections.
-- KaTeX equations: `\\dfrac` for inline-friendly fractions.
-
-### Page sections (top to bottom)
-`MathLessonLayout` provides 1, 2 and 6 from the registry; the page body is 3–5
-plus the `tagline` slot for 2.
-1. Back link to `/math/probstat/` *(layout)*
-2. Hero — chapter eyebrow + emoji/title *(layout)*; tagline via `slot="tagline"` *(page)*
-3. Main grid: `lg:col-span-2` canvas on left, controls stack on right
-4. Legend chips below canvas
-5. Teaching content in `<section class="mt-12 max-w-3xl mx-auto prose-content">`
-6. MathPageNav *(layout)*
-
-## What's intentionally NOT covered
-
-- **Confidence intervals / hypothesis testing / p-values**: visually static
-  (a bar plus thresholds). Could be added as a Chapter 4 page but the value
-  is marginal compared to the existing six.
-- **Bootstrap**: thematically overlaps with `lln-clt` (re-sampling means).
-  Skipped for now.
-- **Numerical Beta CDF inversion** (for credible intervals on `bayes`): would
-  require Newton iteration on regularized incomplete Beta. Pages show prior
-  mean / posterior mean / observed rate instead.
-- **Mutual information / conditional entropy**: could be added to `entropy`
-  but would require a 2D categorical joint — more controls than fits the
-  page.
-- **Mobile <375px**: pw-agent is locked at 1280; structural responsive classes
-  in place but pixel-perfect not verified.
-
-## Pages linked TO from this subsection
-
-- `mle.astro` references the regression / loss surface intuition from the
-  calculus gradient page.
-- `bayes.astro` mentions L2 = Gaussian prior — relevant to ML readers.
-- `entropy.astro` 連到 /lab/llm/（損失就是交叉熵）、夏農極限、Ising、貝爾不等式。
-- `markov.astro` 連到貝氏那一課和 Ising（同一套規則）。
-
-## Common modifications (recipes)
-
-### "The teaching paragraph about X is wrong"
-Find the paragraph in the page's `.astro` file inside the
-`<section class="mt-12 max-w-3xl mx-auto prose-content">` block.
-
-### "Reorder curriculum"
-Reorder `MATH_SECTIONS.probstat.pages` in `mathSections.ts`. MathPageNav recomputes
-prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
-
-## Debugging tips
-
-- **Sliders don't react / readouts stay at "—"**: Element refs declared
-  after `new ...Scene(...)`. TDZ trap — see above.
-- **MLE point dragging doesn't follow finger on mobile**: `touch-action: none`
-  is set both in CSS (`style="touch-action: none"` on the canvas inline) AND
-  in the scene constructor (`this.canvas.style.touchAction = 'none'`). Both
-  needed because Astro static class can be overridden by user agent stylesheet.
-- **`logGamma` returns NaN**: input was ≤ 0. Beta PDF guards against this
-  but if you add a new distribution, make sure you bound params away from 0.
-- **`betaPDF` spikes when α or β large**: PDF height grows with α+β; the
-  `bayes` page caps yMax at 30 to keep the curves visible.
-
-## Git history quick reference
-
-- Initial 6-page subsection + dice hero + handoff. Shipped after linalg
-  (May 2026) and calculus (May 2026) using the same playbook: Canvas2DBase
-  + KaTeX SSR + per-page scenes + curriculum config + nav component.
+刻意不做：信賴區間、假設檢定、p 值（圖不會動）；bootstrap（和第 2 課重疊）；條件熵、交互資訊（控制項太多）。

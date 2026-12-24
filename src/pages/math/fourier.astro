@@ -8,7 +8,7 @@ import Sheet from '@/components/math/Sheet.astro';
 <MathLayout
   title="傅立葉畫畫：你畫一筆，圓圈描一次"
   description="在格子紙上隨便畫一筆，或寫自己的名字。放手之後，一串只會轉圈的圓照著描：1 個圓、2 個圓、5 個圓，看它從亂畫變成你的畫。可以存成動畫圖，或寄給朋友猜。"
-  ask="只會轉圈的圓，描得出你的畫嗎？"
+  ask="只會轉圈的圓，|描得出你的畫嗎？"
 >
   <Fragment slot="stage">
     <p class="fx-hint" data-fx="hint" role="status">在這張紙上畫一筆</p>
@@ -39,7 +39,7 @@ import Sheet from '@/components/math/Sheet.astro';
     數字在你描完的那排圓下面，紅筆寫的。
   </Challenge>
 
-  <Sheet slot="more" id="wind" margin="right" title="它怎麼知道要用哪些圓？">
+  <Sheet slot="more" id="wind" margin="right" title="它怎麼知道|要用哪些圓？">
     <Note>描的時候，讓紙也跟著轉。大部分的轉法只會把你的畫繞成一團毛線，重心還是在中間。</Note>
     <Note id="found" hint="拖黃點，找重心跑最遠的那一格">跑出去了。紙轉的速度剛好抵掉某一個圓，它就停住不動；其他的還在繞，繞整數圈的平均是 0。紅點離中心多遠，那個圓的半徑就多大。</Note>
     <Formula
@@ -85,24 +85,23 @@ import Sheet from '@/components/math/Sheet.astro';
   .stage:has(.fx-label:not([hidden])) > .fx-hint { visibility: hidden; }
   .fx-tools { position: absolute; z-index: 3; right: 64px; top: 12px; display: flex; gap: 8px; }
   /* 甲上蓋在畫的旁邊，不要蓋到那排圓和按鈕 */
-  #stage .stage-stamp { bottom: 27%; }
-  /* 小筆電的紙邊窄一點，第二條公式的 /N 會被切掉 */
-  @media (min-width: 861px) and (max-width: 1220px) { .sheet .formula-tex { font-size: 19px; } }
+  #stage { --stamp-bottom: 27%; }
   @media (max-width: 860px) {
     .sheet:has(#stage) { --stage-h: 66svh; }
     .fx-hint { bottom: 12px; font-size: 21px; }
     [data-tools] > .fx-hint { bottom: 126px; font-size: 19px; }
-    #stage .stage-stamp { bottom: 156px; }
+    #stage { --stamp-bottom: 156px; }
     .fx-label { font-size: 17px; }
     .fx-tools { left: 10px; right: 10px; top: auto; bottom: 6px; justify-content: center; }
     .fx-tools .math-btn { flex: 1; max-width: 160px; padding-inline: 4px; font-size: min(18px, 4.6vw); white-space: nowrap; }
   }
   /* 手機橫拿：畫在中間，字放左邊，按鈕放右上 */
   @media (max-width: 860px) and (max-height: 480px) {
-    .fx-hint, [data-tools] > .fx-hint { left: 14px; bottom: 88px; translate: none; max-width: 32%; font-size: 19px; }
+    .sheet:has(#stage) { --stage-h: max(86svh, 330px); }
+    .fx-hint, [data-tools] > .fx-hint { left: 14px; bottom: 88px; translate: none; max-width: 45%; font-size: 19px; }
     .fx-tools { left: auto; right: 56px; top: 6px; bottom: auto; flex-direction: column; }
     .fx-tools .math-btn { flex: none; padding-inline: 14px; }
     /* 右邊有按鈕、矮又窄，章縮小擠在畫和按鈕中間 */
-    #stage .stage-stamp { right: 153px; bottom: 44px; scale: 0.62; }
+    #stage { --stamp-top: auto; --stamp-right: 153px; --stamp-bottom: 44px; --stamp-size: 93px; }
   }
 </style>

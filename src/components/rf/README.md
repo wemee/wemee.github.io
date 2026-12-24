@@ -225,7 +225,7 @@ walk.hoursTo(p); walk.pathTo(p);
 - **Profile**：`mountProfile(el, { from, to, fresnel, level })` → `.show(sight, 選項)`。山高一千公尺、橄欖球只有二十公尺胖，要看清楚就開 `level`，它把視線拉平，只看上下幾十公尺。和手機、無線電一起放時給 `height="96px"`。
 - **Margin**：指北針、比例尺、圖例。`onView: (view) => setScale(el, view.scale)`（`margin.ts`）。
 - **Fold**：地圖背面的一摺。`<Fold title="…">`，`wide` 給表格。
-- **Adjoining**：接圖表，放相關連結。舊頁面的延伸連結都要留著（清單在 `src/lib/math/mathSections.ts`）。
+- **Adjoining**：接圖表，放相關連結。舊頁面的延伸連結都要留著。
 - **finish(slug, 一句話?, { whole, scroll }?)**：綁布條、存進度、亮出下一課。達成就叫，重複叫沒關係（收起來了就不會再彈出來）。達成之後還是要能繼續玩。
   - 那句話接在 `story.ts` 的 `solved` 前面。每個人過關的方法不一樣，數字和做法寫在這裡，不要寫死在 `solved`；整句都不合用就給 `whole: true`。
   - `scroll: false` 不把布條捲進畫面。`tuck()` 主動收起來。

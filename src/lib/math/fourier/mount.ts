@@ -1,5 +1,5 @@
 /** 第一張紙：在上面畫，放手換圓描；下緣那一排圓的黃點決定用幾個。 */
-import { debug, onDrag, reducedMotion, share, sound } from '@/lib/kit';
+import { debug, onDrag, reducedMotion, share, shareFile, sound } from '@/lib/kit';
 import { createPaper, onLight, quiz, reveal, sfx, type Grip, type Paper } from '../paper';
 import type { Pt } from '../paper/pen';
 import { chainOf, type Chain } from './circles';
@@ -66,16 +66,13 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
   /** 你畫完幾張了 */
   let drawings = 0;
   const box = { x: 0, w: 0, h: 0, shape: shapeOf(stage.clientWidth, stage.clientHeight) };
-  const pad = { top: 16, right: 16, bottom: 0, left: 16 };
-
   const paper: Paper = createPaper(stage, {
     grid: 'square',
     view: ({ w, h }) => {
-      const { x, y, bottom } = VIEW[shapeOf(w, h)];
-      pad.bottom = bottom;
+      const { x, y } = VIEW[shapeOf(w, h)];
       return { x: [...x], y: [...y] };
     },
-    pad,
+    pad: ({ w, h }) => ({ top: 16, right: 16, bottom: VIEW[shapeOf(w, h)].bottom, left: 16 }),
     label: '一張格子紙。在上面畫一筆，一串大大小小的圓會照著描一次',
     draw,
   });
@@ -84,8 +81,7 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
 
   function layout(p: Paper): void {
     const shape = shapeOf(p.w, p.h);
-    const margin = shape !== 'wide' ? null : stage.closest('[data-sheet]')?.querySelector('[data-margin]');
-    const x = margin ? margin.getBoundingClientRect().right - stage.getBoundingClientRect().left : 0;
+    const x = p.coveredLeft;
     if (box.w === p.w && box.h === p.h && box.x === x) return;
     const turned = shape !== box.shape;
     Object.assign(box, { x, w: p.w, h: p.h, shape });
@@ -134,6 +130,12 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     at: [0, 0],
     label: '用幾個圓',
     sound: false,
+    // 一次一個圓，不是一次幾 px
+    step: ([dx, dy], big) => {
+      if (!sheet) return;
+      demo = null;
+      use(Math.round(sheet.show.goal) + (dx || dy) * (big ? 10 : 1));
+    },
     lock: (at) => {
       const row = sheet?.row;
       if (!row) return at;
@@ -148,17 +150,6 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     end: () => sheet && use(Math.round(sheet.show.k)),
     say: () => (sheet ? `${Math.round(sheet.show.k)} 個圓，${remark(sheet.show)}` : ''),
   });
-
-  // 方向鍵一次一個圓，不是一次幾 px
-  stage.addEventListener('keydown', (e) => {
-    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -999, End: 999 }[e.key];
-    if (e.target !== grip.el || !sheet || !by) return;
-    e.preventDefault();
-    e.stopPropagation();
-    demo = null;
-    paper.touch();
-    use(Math.round(sheet.show.goal) + by * (e.shiftKey ? 10 : 1));
-  }, { capture: true });
 
   function use(k: number): void {
     if (!sheet) return;
@@ -215,19 +206,12 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
 
   function leave(): void {
     forget();
-    unstamp();
+    // 甲上是蓋在那一張上的，那張走了就跟著淡掉
+    test.lift();
     if (sheet && sheet.show.phase !== 'wait') leaving = { lines: sheet.show.trace.ink(), alpha: 0.8 };
     sheet = null;
     grip.show(false);
     unpick();
-  }
-
-  /** 甲上是蓋在那一張上的，那張走了就跟著淡掉。得分欄的小章、紅勾、紀錄都留著 */
-  function unstamp(): void {
-    for (const stamp of stage.querySelectorAll('.stage-stamp')) {
-      if (still) stamp.remove();
-      else stamp.animate({ opacity: [1, 0] }, { duration: 270, fill: 'forwards' }).onfinish = () => stamp.remove();
-    }
   }
 
   function finished(): void {
@@ -272,6 +256,8 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
   let rect = stage.getBoundingClientRect();
   onDrag(paper.canvas, {
     start: (p) => {
+      // 按在黃點旁邊那一下，紙已經轉交給抓點了；這裡再搶，抓點就收不到放手
+      if ('held' in grip.el.dataset) return false;
       if (p.y > strip()) return pick(p);
       rect = paper.canvas.getBoundingClientRect();
       started = false;
@@ -310,7 +296,7 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
       strokes = [];
     } else {
       sheet = null;
-      unstamp();
+      test.lift();
       unpick();
     }
     grip.show(false);
@@ -418,17 +404,8 @@ export function mountDrawing(stage: HTMLElement, onChain: (chain: Chain, by: She
     }
   });
   async function deliver(file: File): Promise<void> {
-    // 不能分享檔案的瀏覽器，share 會改去複製文字，這裡不需要
-    if (!mouse && navigator.canShare?.({ files: [file] })) {
-      const result = await share({ text: '圓圈照著描的', files: [file] });
-      if (result === 'shared' || result === 'cancelled') return;
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-    button.film.textContent = filmLabel;
+    const result = await shareFile(file, { text: '圓圈照著描的' });
+    if (result === 'downloaded') button.film.textContent = filmLabel;
   }
   /** 換了一張，之前那張動畫圖就不算數 */
   function forget(): void {

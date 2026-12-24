@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { light, linkParts, litPart, pin } from './light';
-import { onReveal, quiz, reveal, revealed } from './notes';
+import { STAY, onReveal, quiz, reveal, revealed } from './notes';
 import { type Pt, resample, wander } from './pen';
 import { Plot, niceStep, num } from './plot';
 import { award, hasStamp, rocDate, stamps } from './stamps';
@@ -154,6 +154,112 @@ describe('筆記與挑戰', () => {
     q.reset();
     expect(q.passed).toBe(false);
     expect(hasStamp('calculus-ftc')).toBe(true);
+  });
+  describe('圖上的大章', () => {
+    const page = `<div data-sheet><div id="one" data-stage></div></div>
+      <div data-sheet><div id="two" data-stage></div><section data-quiz="calculus-ftc"><p data-goal><span class="sr"></span></p><p class="quiz-say"></p></section></div>`;
+    const up = (at = document as ParentNode) => at.querySelectorAll('.stage-stamp:not(.away)').length;
+    const two = () => document.querySelector<HTMLElement>('#two')!;
+    const pass = () => {
+      document.body.innerHTML = page;
+      const q = quiz();
+      q.check(0);
+      return q;
+    };
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('蓋在題目那張紙的圖上，不是第一張；過一會兒自己讓開，紅勾和紀錄還在', () => {
+      pass();
+      expect(up(two())).toBe(1);
+      expect(up(document.querySelector('#one')!)).toBe(0);
+      vi.advanceTimersByTime(STAY - 50);
+      expect(up()).toBe(1);
+      vi.advanceTimersByTime(50);
+      expect(up()).toBe(0);
+      vi.advanceTimersByTime(300);
+      expect(document.querySelector('.stage-stamp')).toBeNull();
+      expect(document.querySelectorAll('.done')).toHaveLength(1);
+      expect(hasStamp('calculus-ftc')).toBe(true);
+    });
+    it('手再碰到圖就提早讓開，但先讓人看清楚；方向鍵按著不放不算', () => {
+      pass();
+      two().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', repeat: true }));
+      vi.advanceTimersByTime(1000);
+      expect(up()).toBe(1);
+      two().dispatchEvent(new Event('pointerdown'));
+      vi.advanceTimersByTime(0);
+      expect(up()).toBe(0);
+      pass();
+      two().dispatchEvent(new Event('pointerdown'));
+      vi.advanceTimersByTime(300);
+      expect(up()).toBe(1);
+      vi.advanceTimersByTime(500);
+      expect(up()).toBe(0);
+    });
+    it('換題自己叫 lift()；上一顆的計時不會收走下一顆', () => {
+      const q = pass();
+      vi.advanceTimersByTime(STAY - 100);
+      q.lift();
+      expect(up()).toBe(0);
+      expect(q.passed).toBe(true);
+      q.reset();
+      q.check(0);
+      vi.advanceTimersByTime(1000);
+      expect(up()).toBe(1);
+      q.stampAt([120, 80], 0.8);
+      const { style } = document.querySelector<HTMLElement>('.stage-stamp:not(.away)')!;
+      expect([style.left, style.top, style.scale]).toEqual(['120px', '80px', '0.8']);
+    });
+  });
+  describe('老師的話捲出畫面，就在圖旁邊再寫一次', () => {
+    let see: () => void;
+    const slip = () => document.querySelector('.quiz-slip.on')?.textContent ?? '';
+    const open = (options?: { echo: boolean }) => {
+      document.body.innerHTML = `<div data-sheet><div data-stage></div><section data-quiz="calculus-ftc"><p data-goal><span class="sr"></span></p><p class="quiz-say"></p></section></div>`;
+      return quiz(options);
+    };
+    /** 紙邊那一行在畫面上的哪裡 */
+    const line = (top: number) => void (document.querySelector('.quiz-say')!.getBoundingClientRect = () => ({ top, bottom: top + 30 }) as DOMRect);
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(fn: (e: { isIntersecting: boolean }[]) => void) { see = () => fn([{ isIntersecting: true }]); }
+        observe() {}
+        disconnect() {}
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('看過題目才寫；寫五秒，做到了馬上擦', () => {
+      const q = open();
+      line(-200);
+      q.say('差一個');
+      expect(slip()).toBe('');
+      see();
+      q.say('差兩個');
+      expect(slip()).toBe('差兩個');
+      vi.advanceTimersByTime(5000);
+      expect(slip()).toBe('');
+      q.say('差三個');
+      q.check(0);
+      expect(slip()).toBe('');
+    });
+    it('紙邊那一行看得到就不寫；課自己寫在圖上的也不寫', () => {
+      const q = open();
+      see();
+      line(innerHeight - 100);
+      q.say('差一個');
+      expect(slip()).toBe('');
+      line(innerHeight + 5);
+      q.say('差兩個');
+      expect(slip()).toBe('差兩個');
+      open({ echo: false }).say('差一個');
+      expect(document.querySelector('.quiz-slip')).toBeNull();
+    });
   });
   it('紅筆的話：做到了就擦掉，蓋了甲上就不再寫，重來才恢復', () => {
     document.body.innerHTML = `<section data-quiz="calculus-ftc">${'<p data-goal><span class="sr"></span></p>'.repeat(2)}<p class="quiz-say"></p></section>`;

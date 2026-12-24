@@ -11,7 +11,7 @@ const SLOW = 200;
 
 export function mountWhale(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
-  const test = quiz();
+  const test = quiz({ echo: false });
   const s = { cuts: [] as number[], pin: 0, patch: 0 };
   let sheets: Sheet[] = [];
   let sum: Bill;
@@ -488,7 +488,7 @@ export function mountWhale(stage: HTMLElement) {
     s.cuts = [];
     past = [];
     // 章是蓋在上一張紙上的
-    stage.querySelector('.stage-stamp')?.remove();
+    test.lift();
     sfx.flip();
     lay();
     tell(`一整張。只准用 ${FEW} 張，也就是 ${FEW - 1} 刀`);

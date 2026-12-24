@@ -77,9 +77,11 @@ import Challenge from '@/components/math/Challenge.astro';
 
 ## 版面
 
-- 桌機：圖鋪滿整個第一屏而且黏住，紙邊的筆記往上捲。手機：標題 → 圖（56svh，黏在頂端）→ 筆記。
+- 桌機：圖鋪滿整個第一屏而且黏在頂欄下面，紙邊的筆記往上捲。手機直拿：標題 → 圖（56svh，最矮 400px，黏在頂端）→ 筆記。手機橫拿（寬 860、高 480 以下）：圖在左 61%、筆記在右 39%，兩邊一起看得到。
+- 圖有多高只看 `--stage-h`，矮的筆電、橫拿都算好了，頁面不用自己寫 media query。內容真的縮不進去的課才自己給高一點的 `--stage-h`，圖會先捲到底才黏住。JS 要知道現在是不是直拿：`getComputedStyle(sheet).display === 'flex'`。
+- 標題、問句在不該斷的地方斷了（「微積分基／本定理」）：在可以斷的地方寫 `|`，`heading="微積分|基本定理"`、`<Sheet title="多疊幾枝，|角就會變直嗎？">`、`ask` 也行。一行放得下的不用管。
 - `margin="left"`（預設）、`"right"`、`"below"`（圖要很寬的課，筆記改成下面並排）。相鄰兩課盡量不要一樣。
-- 圖會自動避開紙邊，`view` 是「一定要看得到的範圍」，不是整張紙的範圍；格子和曲線會鋪滿整張。手機要看不同的範圍就給函式：`view: ({ w }) => (w < 600 ? A : B)`。
+- 圖會自動避開紙邊，`view` 是「一定要看得到的範圍」，不是整張紙的範圍；格子和曲線會鋪滿整張。手機要看不同的範圍就給函式：`view: ({ w }) => (w < 600 ? A : B)`；四邊要再多留幾 px 是 `pad`，一樣可以給函式。數字要靠著紙邊寫，被蓋掉多寬看 `p.covered`（右）、`p.coveredLeft`（左）。
 - 紙有三種：線代 `grid: 'square'`、機率 `'dots'`、微積分 `'plain'`（不印格子）。
 - 有第二幕（「那平移呢？」）：`<Sheet slot="more" id="act2" margin="right" title="…">`，再 `createPaper('#act2', …)`。
 - 大段文字：`<section slot="more" class="prose">`。能不寫就不寫。
@@ -91,12 +93,16 @@ import Challenge from '@/components/math/Challenge.astro';
 | --- | --- |
 | 畫（全部用數學座標，y 向上） | `draw(p)` 裡的 `p`，每一個怎麼寫見下面「畫」那張表 |
 | 直接用 px 畫 | `p.ink(points)`、`p.fillPx(points, 色)`；換算 `p.px([x, y])`、`p.inv([sx, sy])` |
-| 可以拖的點 | `paper.grip({ at, label, lock, move, end, part })`。`tip.at` 讀位置，`tip.put()` 移過去，`tip.show(false)` 藏起來，`tip.held` 手是不是還在上面（拖著，或方向鍵移過還沒離開）。按在旁邊 40px 內也抓得到 |
+| 可以拖的點 | `paper.grip({ at, label, lock, move, end, part })`。`tip.at` 讀位置，`tip.put()` 移過去，`tip.show(false)` 藏起來，`tip.held` 手是不是還在上面（拖著，或方向鍵移過還沒離開）。按在旁邊 40px 內也抓得到；挨在一起的抓點，拿到的是離手最近的那一個 |
+| 方向鍵 | 一次走 `step`（數學單位）。一次一個圓、順著圓轉這種給函式：`step: ([dx, dy], big, grip) => 要去的點`，自己處理完了就不用回傳；給了函式，Home、End 也會進來 |
+| 吸到好位置 | `lock: (at, by) => …`，`by` 是 `'drag'`、`'key'` 或 `'put'`。吸力只給 `'drag'`，方向鍵才走得出去 |
+| 點圖是在做動作，不是看公式 | `createPaper` 給 `pins: () => false`，點到線就不會把公式釘亮 |
 | 動畫 | `paper.tween(600, (k) => …)` 走一次；`paper.play((dt, t) => …)` 一直跑，回傳 `false` 停 |
 | 自己先演 | `paper.attract((t) => …)`，一碰就停；滑鼠靠近抓點、或鍵盤停在抓點上會先定住，點不會躲開手。自己做的按鈕、手繪也算碰，要叫 `paper.touch()` |
 | 改了狀態 | `paper.redraw()`；改看的範圍 `paper.look(view)` |
 | 筆記 | `<Note id hint>` ＋ `reveal('id')`。`hint` 寫的是**要做什麼它才會出現**。`onReveal('id', fn)` 可以接下一段 |
 | 挑戰 | `<Challenge goals={[…]}>` ＋ `quiz()` 的 `check(i)`、`say('紅筆寫的話')`、`pass()`、`reset()`。全部打勾會自己蓋章、出聲、存檔。紅筆的話什麼時候消失見下面「紅筆」 |
+| 甲上的位置 | 大章蓋在 `<Challenge>` 那張 Sheet 的圖上，2.6 秒後、或手再碰到圖就淡掉。壓到東西就在那張圖上寫 `--stamp-top`／`right`／`bottom`／`left`／`size`；要看當下哪裡空著，用 `test.stampAt([x, y], scale)`。換題要馬上收掉用 `test.lift()` |
 | 聲音 | `sfx.tap snap scratch tick flip`；抓點、打勾、蓋章已經有聲音。要別的用 `@/lib/kit` 的 `sound` |
 | 句子裡的數學 | ``<Tex t={String.raw`\p{m}{f'(x)}`} />`` |
 
@@ -106,6 +112,7 @@ import Challenge from '@/components/math/Challenge.astro';
 
 - `check(i)` 會擦掉紅筆的話，已經打勾的題目再做到一次也會擦。同一次動作要打勾又要講另一題，**先 `check` 再 `say`**。
 - 蓋了甲上之後 `say` 不會再寫字，過關的人可以繼續亂玩；`reset()` 之後才恢復。過關後想說的話用 `<Note>` ＋ `reveal('id')`。
+- 看過題目以後，紅筆那一行不在畫面裡時，骨架會在圖旁邊再寫一次，5 秒後擦掉。課自己已經把話寫在圖上的，用 `quiz({ echo: false })`。要整塊題目捲過來給人看（出題、講評），叫 `showQuiz(stage)`。
 - `check` 放在 `end`、`move` 或按鈕裡。不要在 `play` 裡每一幀都叫，不然 `say` 剛寫上去就被擦掉。
 
 ### 畫
@@ -166,6 +173,14 @@ import Challenge from '@/components/math/Challenge.astro';
 - **會自己動的點（回彈、跟著別人走）要讓開手**：動之前先看 `if (tip.held) return;`。不然使用者按方向鍵，第一下就被拉回去。
 - 方向鍵一次走 `step`（預設 0.1），按住 Shift 十倍。`say: (at) => '斜率 2'` 決定報讀軟體唸什麼。
 - 手機的紙只有 56svh 高，小於 15px 的字不要寫在圖上。
+- **黃底墊在畫布底下**：圖上蓋了不透明的東西（紙、塗滿的色塊），抓點的黃色就看不到。把那一頁的 `.paper-blob` 藏起來，黃點自己畫在最上面。
+- **公式亮起來的黃是疊上去的**（multiply），疊在有顏色的色塊上會變深綠。色塊要自己看 `p.lit`，整塊換成黃的。
+- `paper.tween` 在減少動態時直接跳到最後一格，「出現一下再消失」的東西會完全看不到，要留在最後一格裡，或另外寫。
+- 拖到一半換了狀態（考完、重來），`move` 還是會一直叫：結束後的 `move` 不要再觸發開始，重來一律放在 `start`。
+- 兩個以上抓點、又在離開時收尾的：瀏覽器是新的先 `pointerdown`，舊的才 `blur`。收尾前先確認放手的是正在帶的那一個，不然換手的第一下沒反應。
+- 每一則有 id 的 `<Note>` 都要有程式叫 `reveal('id')`，漏了畫面看不出來。`notes.test.ts` 掃全部的課，會擋。
+- **頁面要蓋掉骨架的樣式，選擇器多寫一層**（`body.math .sheet …`），有 CSS 變數就用變數。正式版裡 `math.css` 常排在頁面自己的 CSS 後面，同樣權重會輸，dev 看不出來，要 build 完用 preview 看。`MathLayout.astro` 的 import 順序也不要動：排到 `math.css` 前面，二十二課的先後會一起翻過來。
+- 手機上疊在圖上緣的東西要讓開右上角 44px 的靜音鈕。只留 padding 不夠，元素本身還是會蓋住它。
 - 規則與公式寫成純函式放在 `src/lib/math/<課>/`，旁邊放測試；頁面裡只留接線。
 
 ## 其他檔案

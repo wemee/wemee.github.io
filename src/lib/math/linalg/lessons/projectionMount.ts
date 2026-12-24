@@ -27,7 +27,7 @@ function clack(): void {
 type Mode = 'free' | 'square' | 'zero' | 'twins';
 
 export function mountProjection(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const start = document.querySelector<HTMLButtonElement>('[data-do="start"]')!;
 
   let look: typeof WIDE | typeof SLIM = stage.clientWidth < 600 ? SLIM : WIDE;

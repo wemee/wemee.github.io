@@ -52,7 +52,7 @@ import Tex from '@/components/math/Tex.astro';
   <Note id="deep" hint="再往下挖">要 <span data-deep>1024</span> 個，它才認輸。只要山畫得完、尾巴有盡頭，一定有那麼一天，只是有的山要等很久。「30 個就夠了」不是定律。</Note>
   <Note id="cauchy" hint="按「叫柯西來」">這是柯西分布。他長得比誰都像鐘，可是平均 32 個，跟只抓 1 個一樣散。他的尾巴太長，隔一陣子就冒出一個遠到把平均拖走的，所以他根本沒有平均數可以靠近。兩個定理都管不了他。</Note>
 
-  <Sheet slot="more" id="coin" margin="below" title="銅板連出十個正面，接下來反面會補回來嗎？">
+  <Sheet slot="more" id="coin" margin="below" title="銅板連出十個正面，|接下來反面|會補回來嗎？">
     <Fragment slot="stage">
       <button type="button" id="toss" aria-label="按住一直丟銅板"><canvas aria-hidden="true"></canvas><span>按住一直丟</span></button>
       <div class="stage-tools"><button type="button" id="worlds" class="math-btn">一萬個平行時空</button></div>
@@ -88,12 +88,8 @@ import Tex from '@/components/math/Tex.astro';
   #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline: 3px dashed var(--mark); animation: pad-breathe 1.8s ease-in-out infinite; }
   @keyframes pad-breathe { 50% { outline-color: color-mix(in srgb, var(--mark) 35%, transparent); } }
   /* 蓋在鐘的右邊，不要壓到旁邊的數字，也要高過「再往下挖」：那正是下一步要按的 */
-  :global(#stage .stage-stamp) { right: calc(var(--margin-w) + 124px) !important; bottom: 128px; }
+  :global(#stage) { --stamp-right: calc(var(--margin-w) + 124px); --stamp-bottom: 128px; }
   #dig { position: absolute; z-index: 3; left: 50%; translate: calc(-50% - var(--margin-w) / 2) 0; bottom: 74px; background: var(--mark); }
-
-  /* 同 distributions.astro：分數疊起來的方塊會蓋住分母，只留有名字的項收點擊 */
-  :global(.formula .katex *) { pointer-events: none; }
-  :global(.formula .katex [data-part]) { pointer-events: auto; }
 
   :global(#coin) { --stage-h: clamp(460px, 72svh, 760px); }
   #toss { position: absolute; z-index: 3; left: 20px; bottom: 14px; display: grid; justify-items: center; gap: 2px; padding: 4px 8px; border: 0; background: none; font: 18px/1.4 var(--hand); color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -103,21 +99,21 @@ import Tex from '@/components/math/Tex.astro';
   [data-end]:empty { display: none; }
   #toss:active canvas { translate: 0 3px; }
 
-  /* 這一課的黃色按鈕是「下一步按這裡」，手機點完黏著的 hover 會認錯人 */
-  @media (hover: none) { .stage-tools .math-btn:not([aria-pressed='true'], [data-next]):hover { background: var(--paper); } }
-
   @media (max-width: 860px) {
     #pad span { font-size: 17px; }
     #pad[data-empty], :global(#stage:not([data-touched])) #pad { outline-width: 2px; }
     #dig { translate: -50% 0; bottom: 66px; }
-    :global(#stage .stage-stamp) { right: 58px !important; bottom: 120px; }
-    :global(#stage .mute) { left: 0; }
+    :global(#stage) { --stamp-right: 58px; --stamp-bottom: 120px; }
+    /* 右上角是「在這裡亂畫」 */
+    :global(#stage .mute) { left: 0; right: auto; }
     .stage-tools { left: 6px !important; right: 6px !important; flex-wrap: nowrap; justify-content: center; gap: 6px; }
     .stage-tools .math-btn { padding-inline: 9px; font-size: 17px; white-space: nowrap; }
     #toss { left: 8px; bottom: 6px; font-size: 16px; }
     #toss canvas { width: 78px; height: 78px; }
   }
   @media (prefers-reduced-motion: reduce) { :global(#stage:not([data-touched])) #pad { animation: none; } }
+  /* 大一點的手機橫拿：再矮，圖上的字就疊在一起了 */
+  @media (min-width: 861px) and (max-height: 560px) { :global(body.math .sheet:not(.below)) { --stage-h: 540px; } }
 </style>
 
 <script>

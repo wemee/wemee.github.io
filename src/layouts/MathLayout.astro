@@ -11,14 +11,16 @@ import Mute from '@/components/math/Mute.astro';
 import Sheet from '@/components/math/Sheet.astro';
 import { lessonsOf, workById, workByPath } from '@/data/works';
 import '@/styles/themes/math.css';
+// 要排在 math.css 後面：排前面的話，正式 build 裡 math.css 會變成比 shell.css 晚載，各課蓋骨架的樣式就翻盤
+import { words } from '@/components/math/words';
 
 interface Props {
   /** 給搜尋引擎的標題與說明，關鍵字要在 */
   title: string;
   description: string;
-  /** 開場的那一句問句，寫在標題下面 */
+  /** 開場的那一句問句，寫在標題下面。會折在詞中間就用 | 標出可以斷的地方（words.ts） */
   ask: string;
-  /** 紙上的大標題，預設用 works.ts 的名稱 */
+  /** 紙上的大標題，預設用 works.ts 的名稱。一樣可以寫 | */
   heading?: string;
   /** 圖要寬就用 below，想和上一課不一樣就用 right */
   margin?: 'left' | 'right' | 'below';
@@ -49,8 +51,8 @@ const heading = Astro.props.heading ?? work?.title ?? title;
         <a href={book?.href ?? '/math/'}>{book?.title ?? '數學'}作業簿</a>
         {at >= 0 && <span>第 {at + 1} 課</span>}
       </p>
-      <h1>{heading}</h1>
-      <p class="ask">{ask}</p>
+      <h1 set:html={words(heading)} />
+      <p class="ask" set:html={words(ask)} />
       {workId && <div class="score" data-stamp-for={workId} data-r="33">得分</div>}
     </header>
     <Fragment slot="stage">

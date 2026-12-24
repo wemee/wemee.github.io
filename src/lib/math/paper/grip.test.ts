@@ -13,6 +13,7 @@ for (const [k, v] of Object.entries({ clientWidth: 800, clientHeight: 600, offse
 HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
 
 const { Paper, Trail } = await import('./paper');
+const { litPart } = await import('./light');
 
 let now = 0;
 let paper: PaperType;
@@ -146,6 +147,107 @@ describe('方向鍵', () => {
     expect(tip.held).toBe(false);
     frames(2);
     expect(tip.at).toEqual([0, 0]);
+  });
+});
+
+describe('方向鍵、磁吸、留白可以自己說了算', () => {
+  it('step 給函式：回傳點就過去；自己處理完不回傳，move、end 都不叫', () => {
+    const [move, end] = [vi.fn(), vi.fn()];
+    let n = 3;
+    const dial: Grip = paper.grip({
+      at: [0, 0], label: '用幾個', move, end,
+      step: ([dx, dy], big) => void (n = Math.min(Math.max(n + (dx || dy) * (big ? 10 : 1), 0), 20)),
+    });
+    const press = (el: Element, k: string, shiftKey = false) => {
+      const e = new KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(press(dial.el, 'ArrowUp')).toBe(true);
+    expect(n).toBe(4);
+    press(dial.el, 'ArrowLeft');
+    press(dial.el, 'ArrowRight', true);
+    expect(n).toBe(13);
+    press(dial.el, 'End');
+    expect(n).toBe(20);
+    press(dial.el, 'Home');
+    expect(n).toBe(0);
+    expect(move).not.toHaveBeenCalled();
+    expect(end).not.toHaveBeenCalled();
+    const row = paper.grip({ at: [0, 0], label: '一格一格', move, end, step: ([dx], _, g) => [g.at[0] + dx * 2, 0] });
+    press(row.el, 'ArrowRight');
+    expect(row.at).toEqual([2, 0]);
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
+    // 一般的抓點不吃 Home、End，整頁照樣能捲
+    expect(press(tip.el, 'End')).toBe(false);
+  });
+  it('lock 知道是拖、方向鍵，還是程式自己放的：磁鐵只吸拖的，方向鍵走得出去', () => {
+    const by: string[] = [];
+    const near: Grip = paper.grip({
+      at: [0, 0], label: '磁鐵', step: 0.1,
+      lock: ([x], how) => {
+        by.push(how);
+        return [how === 'drag' && Math.abs(x) < 0.3 ? 0 : x, 0];
+      },
+    });
+    near.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(near.at[0]).toBeCloseTo(0.1, 9);
+    fire(near.el, 'pointerdown', [410, 300]);
+    fire(near.el, 'pointermove', [420, 300]);
+    expect(near.at[0]).toBe(0);
+    near.put([2, 0]);
+    expect(by).toEqual(['put', 'key', 'drag', 'put']);
+  });
+  it('pad 給函式：每次重排都重問', () => {
+    let top = 0;
+    const el = document.body.appendChild(document.createElement('div'));
+    const p = new Paper(el, { view: { x: [-4, 4], y: [-3, 3] }, pad: ({ w, h }) => ({ top, right: w - 800, bottom: h - 600, left: 0 }), draw() {} });
+    const before = p.uy;
+    top = 100;
+    p.refit();
+    expect(p.pad.top).toBe(100);
+    expect(p.uy).toBeLessThan(before);
+    p.destroy();
+  });
+});
+
+describe('抓點挨在一起', () => {
+  it('按到上面那顆的按鈕，但離另一顆比較近：拿到的是近的；按鍵盤才畫焦點框', () => {
+    const over = paper.grip({ at: [-2.7, 0], label: '隔壁' });
+    frames(2);
+    // tip 在 100px，隔壁在 130px，按鈕各佔 48px，後加的蓋在上面
+    const e = fire(over.el, 'pointerdown', [108, 300]);
+    expect([tip.held, over.held]).toEqual([true, false]);
+    expect(document.activeElement).toBe(tip.el);
+    expect(tip.el.dataset.hand).toBe('');
+    expect(e.defaultPrevented).toBe(false);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    over.el.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    fire(tip.el, 'pointermove', [118, 300]);
+    expect(tip.at[0]).toBeCloseTo(-2.9, 9);
+    fire(tip.el, 'pointerup', [118, 300]);
+    key('ArrowLeft');
+    expect('hand' in tip.el.dataset).toBe(false);
+    fire(over.el, 'pointerdown', [128, 300]);
+    expect(over.held).toBe(true);
+  });
+});
+
+describe('點圖釘住公式', () => {
+  it('pins 說不要的時候，釘著的也放掉', () => {
+    let pins = true;
+    const el = document.body.appendChild(document.createElement('div'));
+    const p = new Paper(el, { view: { x: [-4, 4], y: [-3, 3] }, pins: () => pins, draw: (q) => q.dot([0, 0], { part: 'dot', r: 20 }) });
+    frames(2);
+    const click = () => p.canvas.dispatchEvent(new MouseEvent('click', { clientX: 400, clientY: 300, bubbles: true }));
+    click();
+    expect(litPart()).toBe('dot');
+    pins = false;
+    click();
+    expect(litPart()).toBeNull();
+    p.destroy();
   });
 });
 

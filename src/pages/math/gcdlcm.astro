@@ -23,7 +23,7 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
 <MathLayout
   title="數學計算器：最大公因數、最小公倍數、質因數分解、質數檢查"
   description="填一個數，馬上檢查是不是質數、做質因數分解、列出全部因數；填兩個以上，馬上算最大公因數（GCD）和最小公倍數（LCM），附短除法與輾轉相除法。幾十位的大數也可以。"
-  ask="填一個，拆成質數。填兩個以上，找公因數和公倍數。"
+  ask="填一個，拆成質數。|填兩個以上，|找公因數和公倍數。"
 >
   <Fragment slot="stage">
     <div class="calc">
@@ -206,9 +206,6 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
   }
   .big-ladder .none { font: 22px/1.6 var(--hand); color: var(--pencil); }
 
-  /* ------------------------------------------------ 公式：gcd 包在括號裡，外層那圈看不見的觸控範圍會蓋住它 */
-  .formula .enclosing .enclosing { z-index: 1; }
-
   /* ------------------------------------------------ 紙邊 */
   .work { margin-top: 8px; font: 20px/1.6 var(--hand); color: var(--ink); }
   .work h2 { margin-top: 18px; font: 400 22px/1.5 var(--hand); }
@@ -278,8 +275,10 @@ const tries: { n: string; show: string; why: string; view?: string }[] = [
     .term small { font-size: 15px; }
   }
   @media (max-width: 860px) and (max-height: 480px) {
-    .sheet > .stage { height: calc(var(--calc-h, 236px) + 84svh); top: auto; }
+    .sheet.sheet > .stage { height: calc(var(--calc-h, 236px) + 84svh); top: calc(8svh - var(--calc-h, 236px)); }
   }
+  /* 大一點的手機橫拿：上半截是填的數字，下半截要留給地板 */
+  @media (min-width: 861px) and (max-height: 560px) { body.math .sheet { --stage-h: 540px; } }
   @media (prefers-reduced-motion: reduce) {
     .big-ladder tr, .terms { animation: none; mask: none; }
   }

@@ -8,7 +8,7 @@ import Challenge from '@/components/math/Challenge.astro';
 <MathLayout
   title="4×4 矩陣變換：矩陣的每一欄是一枝箭頭的落點"
   description="拉兩枝箭頭，整張方格紙連同上面的塗鴉一起變形，矩陣的兩欄就是箭頭停的地方。再把紙抬高一層推歪，看懂平移為什麼要用 3×3、3D 為什麼要用 4×4。"
-  ask="兩枝箭頭，憑什麼管一整張紙？"
+  ask="兩枝箭頭，|憑什麼管一整張紙？"
   heading="矩陣變換"
 >
   <div slot="stage" class="stage-tools">
@@ -77,14 +77,11 @@ import Challenge from '@/components/math/Challenge.astro';
   #stage .undo svg { position: absolute; inset: 2px 4px; width: calc(100% - 8px); height: calc(100% - 4px); pointer-events: none; }
   #stage .undo path { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; opacity: 0; vector-effect: non-scaling-stroke; }
   #stage .undo.dead path { opacity: 1; }
-  /* 一整欄是一項的時候，黃線要畫在下面，不是從中間穿過去 */
-  .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   .four .formula-tex { font-size: 21px; }
   @media (max-width: 860px) {
     #stage .stage-tools { gap: 6px; right: 8px; bottom: 8px; }
-    #stage .stage-stamp { bottom: 76px; }
     #stage .stage-tools .math-btn { padding-inline: 12px; font-size: 17px; }
     .four .formula-tex { font-size: 17px; }
   }

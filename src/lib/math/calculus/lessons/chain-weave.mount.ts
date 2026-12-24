@@ -2,7 +2,6 @@
 import { clamp, ease } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
 import { marginOf } from '@/lib/math/paper/paper';
-import { liftStamp } from './stamp';
 import { MACHINES, VIEW, drawWeave, quietOf, roomOf, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
 /** 方向鍵一步 */
@@ -15,7 +14,7 @@ const mix = (a: Machine, b: Machine, k: number): Machine => ({
 });
 
 export function mountWeave(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const said = stage.querySelector<HTMLElement>('[data-said]')!;
   const now = () => `${pick.f.name} ${pick.g.name} ${look.x}`;
   /** 評語寫下去那一刻的樣子。推了、換函數了就擦掉，不然會和眼前的數字打架 */
@@ -71,10 +70,10 @@ export function mountWeave(stage: HTMLElement) {
     at: [look.x, 2],
     label: 'x 尺上的一小段，左右推',
     step: STEP,
-    lock: ([x]) => {
+    lock: ([x], by) => {
       const u = clamp(x, ...span(look.f, look.g));
       // 拖的時候吸 7px；方向鍵只吸半步多一點，不然下一步又被吸回來，永遠走不過去
-      const reach = stage.querySelector('.paper-grip[data-held]') ? 7 / paper.ux : STEP * 0.52;
+      const reach = by === 'drag' ? 7 / paper.ux : STEP * 0.52;
       const near = halts.find((s) => Math.abs(s.x - u) < reach);
       return [near?.x ?? u, 2];
     },
@@ -102,7 +101,7 @@ export function mountWeave(stage: HTMLElement) {
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
-    if (test.passed) liftStamp(stage, quietOf(paper, look));
+    if (test.passed) test.stampAt(quietOf(paper, look));
     first ??= why;
     say(why === 'f' ? '對。y 先停了，後面怎麼乘都是 0' : '對。y 還在動，是 g 在這裡剛好是平的');
   }

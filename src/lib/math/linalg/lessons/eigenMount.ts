@@ -5,7 +5,7 @@ import type { Pt } from '../../paper/pen';
 import { angle, apply, CLOCKS, covered, judge, settle, slant, swept, turn, unit, unseen, visit, type Seen } from './eigen';
 import { compact, drawCase, drawHand, drawScene, drawSpring } from './eigenDraw';
 import { chime, cog, land } from './eigenSound';
-import { stampSpot, unstamp } from './passStamp';
+import { stampSpot } from './passStamp';
 
 interface Record {
   t: number;
@@ -20,7 +20,7 @@ const START = [-0.3, 1.25, 1.9, -0.35];
 const STEP = Math.PI / 36;
 
 export function mountEigen(stage: HTMLElement) {
-  const test = quiz();
+  const test = quiz({ echo: false });
   const shelf = [...stage.querySelectorAll<HTMLButtonElement>('.shelf button')];
   const done = stage.querySelector<HTMLButtonElement>('[data-do="done"]')!;
   const fresh = (n: number): Record => ({ t: START[n], seen: unseen(), found: new Map(), right: false });
@@ -90,9 +90,9 @@ export function mountEigen(stage: HTMLElement) {
       r: paper.ux,
       red: paper.px(apply(CLOCKS[pick].m, unit(now().t))),
     });
-    stage.style.setProperty('--stamp-x', `${spot.x}px`);
-    stage.style.setProperty('--stamp-y', `${spot.y}px`);
-    stage.style.setProperty('--stamp-w', `${spot.size}px`);
+    stage.style.setProperty('--stamp-left', `${spot.x}px`);
+    stage.style.setProperty('--stamp-top', `${spot.y}px`);
+    stage.style.setProperty('--stamp-size', `${spot.size}px`);
   }
 
   /* ---------------------------------------------- 撥針 */
@@ -164,7 +164,7 @@ export function mountEigen(stage: HTMLElement) {
     },
   });
   function follow(at: Pt): void {
-    unstamp(stage);
+    test.lift();
     go(angle(at));
     if (remark) say('');
     reveal('turn');
@@ -196,7 +196,7 @@ export function mountEigen(stage: HTMLElement) {
     e.preventDefault();
     e.stopImmediatePropagation();
     paper.touch();
-    unstamp(stage);
+    test.lift();
     go(now().t + dir * STEP * (e.shiftKey ? 3 : 1));
     tip.put(unit(now().t));
     reveal('turn');
@@ -206,7 +206,7 @@ export function mountEigen(stage: HTMLElement) {
 
   async function choose(n: number): Promise<void> {
     paper.touch();
-    unstamp(stage);
+    test.lift();
     if (n === pick) return;
     pick = n;
     shelf[n].removeAttribute('data-next');

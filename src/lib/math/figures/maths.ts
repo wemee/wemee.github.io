@@ -43,8 +43,6 @@ export function convolve(a: readonly number[], b: readonly number[]): number[] {
   return out;
 }
 
-export const gaussian = (x: number, mu = 0, s = 1) => Math.exp(-(((x - mu) / s) ** 2) / 2) / (s * Math.sqrt(2 * Math.PI));
-
 /** 固定亂數，小圖每次都長一樣 */
 export function lcg(seed: number): () => number {
   let s = seed >>> 0;

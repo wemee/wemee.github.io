@@ -7,6 +7,7 @@ import Tex from '@/components/math/Tex.astro';
 ---
 <MathLayout
   title="梯度與方向導數：霧裡怎麼走到最低的地方"
+  heading="梯度與|方向導數"
   description="梯度是什麼？在濃霧裡伸腳試一圈，最陡的上坡只有一個方向，那就是梯度。照著它的反方向一步一步走就是梯度下降。走到四面都是上坡，霧散了才知道自己卡在哪裡。"
   margin="right"
   ask="霧很濃，只感覺得到腳邊這一小塊斜不斜。怎麼走到最低的地方？"
@@ -81,15 +82,11 @@ import Tex from '@/components/math/Tex.astro';
   :global(#stage) { background: var(--paper); }
   .stage-tools { flex-wrap: nowrap; }
   /* 右下角是鞋子的紙條，章蓋高一點，字才看得到 */
-  :global(.sheet.right .stage-stamp) { right: calc(var(--margin-w) + 24px); bottom: 116px; }
-  :global(#stage .stage-stamp.away) { animation: stamp-away 0.4s both; }
-  @keyframes stamp-away { to { opacity: 0; } }
-  /* 分數比一行字高，黃色要連分母一起包 */
-  :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.3em 0.35em; }
+  :global(#stage) { --stamp-right: calc(var(--margin-w) + 24px); --stamp-bottom: 116px; }
   @media (max-width: 860px) {
     .stage-tools, :global(.sheet.right) .stage-tools { right: auto !important; left: 8px !important; bottom: 11px !important; gap: 6px; }
     .stage-tools .math-btn { padding: 6px 10px; font-size: 17px; }
-    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: 8px !important; bottom: 76px !important; }
+    :global(#stage) { --stamp-size: 96px; --stamp-right: 8px; --stamp-bottom: 76px; }
   }
 </style>
 
