@@ -13,6 +13,8 @@ const WINDOW = 180;
 const READ = 200;
 /** 還在亂按的話，幾步之後再提醒一次 */
 const REMIND = 360;
+/** 同一句最多教幾輪。十拳中七拳的人知道要看箱子，只是手還沒跟上，再講就是洗版 */
+const ROUNDS = 2;
 
 export class Coach {
   /** 現在是不是在亂按 */
@@ -27,6 +29,8 @@ export class Coach {
   private helping = false;
   /** 這一輪已經叫他往哪邊改。之後又偏到另一邊就別再喊方向了，他是沒看箱子 */
   private side: 'early' | 'late' | 'watch' | null = null;
+  /** 這幾句各教過幾輪 */
+  private taught = { early: 0, late: 0, watch: 0 };
 
   press(tick: number) {
     this.presses.push(tick);
@@ -66,20 +70,26 @@ export class Coach {
     if (event.type === 'swing') return;
 
     const { recent } = this;
+    if (now - this.spoke < READ) return;
     if (this.helping && recent.length >= 4 && recent.slice(-4).every((box) => box.hit)) {
+      this.spoke = now;
       this.helping = false;
       this.side = null;
       this.forget();
       return 'good';
     }
-    if (now - this.spoke < READ || recent.filter((box) => !box.hit).length < 3) return;
+    if (recent.filter((box) => !box.hit).length < 3) return;
     const from = recent[0].at - RULES.meant;
     if (!this.presses.some((at) => at >= from)) return this.speak('start', now);
     const count = (off: 'early' | 'late') => this.whiffs.filter((w) => w.off === off && w.at >= from).length;
     const lead = count('early') - count('late');
     const side = lead >= 2 ? 'early' : lead <= -2 ? 'late' : 'watch';
-    this.side = this.side && this.side !== side ? 'watch' : side;
-    return this.speak(this.side, now);
+    const next = this.side && this.side !== side ? 'watch' : side;
+    // 一直偏同一邊的，那一句就留在畫面上，算同一輪
+    const same = next !== 'watch' && next === this.side;
+    if (!same && this.taught[next]++ >= ROUNDS) return;
+    this.side = next;
+    return this.speak(next, now);
   }
 
   private speak(hint: Hint, now: number) {

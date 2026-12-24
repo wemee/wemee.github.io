@@ -1,115 +1,319 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
+/**
+ * 街機廳：老闆下班了，機器忘了關。
+ * 機台在 components/games/hall/machines.ts，一台一筆；標題、說明、顏色、網址來自 works.ts。
+ */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import SiteShell from '@/layouts/SiteShell.astro';
+import { spread } from '@/components/games/hall/layout';
+import { lineup } from '@/components/games/hall/machines';
+import { works } from '@/data/works';
 
-// Map Bootstrap color names to Tailwind accent classes
-const colorMap: Record<string, { bg: string; hover: string; border: string }> = {
-  danger: { bg: 'bg-accent-red', hover: 'hover:bg-accent-red/80', border: 'border-accent-red' },
-  info: { bg: 'bg-accent-cyan', hover: 'hover:bg-accent-cyan/80', border: 'border-accent-cyan' },
-  warning: { bg: 'bg-accent-yellow', hover: 'hover:bg-accent-yellow/80', border: 'border-accent-yellow' },
-  success: { bg: 'bg-accent-green', hover: 'hover:bg-accent-green/80', border: 'border-accent-green' },
-  primary: { bg: 'bg-accent-blue', hover: 'hover:bg-accent-blue/80', border: 'border-accent-blue' },
-};
+const row = lineup(works, (file) => existsSync(path.join(process.cwd(), 'public', file)));
+const { at, from, to } = spread(row);
+const pct = (v: number) => `${((v / (to - from)) * 100).toFixed(3)}%`;
+const plays = row.filter((m) => works.find((w) => w.id === m.id)!.door === 'play').length;
 
-const games = [
-  {
-    title: '🧩 數獨',
-    description: '經典數獨遊戲！運用邏輯填滿 9x9 方格，支援鍵盤操作與計時',
-    href: '/game/sudoku',
-    color: 'danger'
-  },
-  {
-    title: '⚪ 基礎碰撞',
-    description: 'Phaser 3 物理引擎測試 - 完全彈性碰撞展示，球與球、球與牆壁的動量守恆',
-    href: '/game/collision',
-    color: 'info'
-  },
-  {
-    title: '🎮 Phaser Demo',
-    description: '使用 Phaser 3 引擎製作的熱血風格遊戲 Demo，支援角色移動與攻擊',
-    href: '/game/phaser-demo',
-    color: 'warning'
-  },
-  {
-    title: '🏃 下樓梯',
-    description: '經典的下樓梯遊戲！小心不要掉出去，也別被頂到頂部！',
-    href: '/game/stairs',
-    color: 'success'
-  },
-  {
-    title: '🧱 打磚塊',
-    description: '用彈跳球打破所有磚塊！經典 Breakout 遊戲的現代演繹',
-    href: '/game/breakout',
-    color: 'primary'
-  },
-  {
-    title: '🐍 貪吃蛇',
-    description: '經典貪吃蛇遊戲！控制小蛇吃食物，越長越好，別撞牆也別咬到自己！',
-    href: '/game/snake',
-    color: 'success'
-  },
-  {
-    title: '🟦 俄羅斯方塊',
-    description: '絢麗光影、強烈打擊感的俄羅斯方塊！可自訂板面尺寸、起始等級與主題色（賽博龐克 / 極光 / 火焰）',
-    href: '/game/tetris',
-    color: 'info'
-  },
-  {
-    title: '🏰 防線（塔防）',
-    description: '佈署機槍塔、加農炮與緩速塔，組出火力網擋下一波波敵人！策略型塔防遊戲',
-    href: '/game/tower-defense',
-    color: 'info'
-  },
-  {
-    title: '🗺️ 推演（戰術地城）',
-    description: '敵人預告下一步，你靠走位、推拉與精準攻擊讓攻擊落空、誤傷或踩陷阱。完全資訊的回合制戰術解謎，越闖越深',
-    href: '/game/tactics',
-    color: 'danger'
-  },
-  {
-    title: '🔥 狼煙（即時戰略）',
-    description: '單線拉鋸戰：兵種相剋、經濟博弈與戰爭迷霧，靠手動指揮（隕石／戰吼／偵查）推平敵方主堡。攢經濟還是早壓制？',
-    href: '/game/warfront',
-    color: 'warning'
-  },
-  {
-    title: '💥 彈道對決（回合制砲兵）',
-    description: '拉弓瞄準、算準拋物線，越過隨機生成的山脈轟掉對面的 AI 砲台。沒有風、地形固定，所以打不中只能怪自己算錯角度與力道',
-    href: '/game/artillery',
-    color: 'danger'
-  },
-  {
-    title: '🎰 柏青哥模擬器',
-    description: '模擬日本柏青哥三大機種（デジパチ／羽根物／1種2種混合），內建狀態流程導覽，邊玩邊看懂通常時、初當り、RUSH／ST 與長期回收率。純教育用途',
-    href: '/game/pachinko',
-    color: 'danger'
-  }
-];
+// 招牌與字幕用的字體，Google Fonts 只送標題用到的字
+const FONTS = ['Dela+Gothic+One', 'Yuji+Boku', 'LXGW+WenKai+TC:wght@700', 'Chiron+GoRound+TC:wght@900', 'Noto+Sans+TC:wght@900', 'Noto+Serif+TC:wght@900', 'Iansui'];
+const glyphs = [...new Set(row.map((m) => m.title).join('') + '0123456789.老闆下班了，機器忘了關。挫屎勇電動間P投幣問事盾弓騎機台很貴請勿拍打吃銅板找老闆（下班了）沒破關也不要踢器兌故障中反正用錢離開前椅子推回去廁所在外面左轉出口打烊檢查表關能玩只是海報還沒貼')].join('');
+const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}`).join('&')}&display=swap&text=${encodeURIComponent(glyphs)}`;
 ---
-<BaseLayout currentPage="game" title="遊戲"
-  description="免安裝的網頁小遊戲合集，打開瀏覽器就能玩。包含下樓梯、打磚塊、俄羅斯方塊、貪吃蛇等經典重製，以及塔防《防線》、即時戰略《狼煙》等原創作品，用 Canvas 與 Phaser 3 打造。"
+<SiteShell
+  title="遊戲"
+  description={`老闆下班了，機器忘了關。${plays} 台自己做的遊戲在黑漆漆的電動間裡自己打給你看，走到哪台就醒哪台，不用投真的錢。`}
+  image="/works/game-og.jpg"
+  bar="overlay"
+  bodyClass="hall"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-    <h1 class="text-center text-3xl font-bold text-base-50 mb-2">🎮 遊戲</h1>
-    <p class="text-center text-base-400 mb-10">用 Canvas 打造的小遊戲</p>
-    
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 justify-items-center">
-      {games.map((game) => {
-        const colors = colorMap[game.color];
-        return (
-          <div class={`flex flex-col rounded-lg border ${colors.border} bg-base-800 h-full w-full max-w-sm`}>
-            <div class="p-5 flex-1">
-              <h5 class="text-lg font-semibold text-base-50 mb-2">{game.title}</h5>
-              <p class="text-base-400">{game.description}</p>
-            </div>
-            <div class="px-5 pb-5">
-              <a href={game.href} class={`block text-center px-4 py-2 rounded ${colors.bg} ${colors.hover} text-base-50 font-medium transition`}>
-                開始遊戲
-              </a>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  </div>
-</BaseLayout>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={signs} />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" />
+    <link rel="preload" as="image" href="/works/hall/door-wide.webp" media="(min-aspect-ratio: 1/1)" />
+    <link rel="preload" as="image" href="/works/hall/door-tall.webp" media="(max-aspect-ratio: 1/1)" />
+  </Fragment>
 
+  <section class="walk" data-hall aria-labelledby="hall-title">
+    <div class="view" data-view></div>
+    <h1 id="hall-title">老闆下班了，<br />機器忘了關。</h1>
+
+    <div class="caption" data-caption>
+      <p class="name" data-title data-font={row[0].font} style={`--n:${[...row[0].title].length}`}>{row[0].title}</p>
+      <p class="blurb" data-blurb>{row[0].blurb}</p>
+      <p class="meta" data-meta><span>{row[0].time}</span></p>
+    </div>
+
+    <div class="go">
+      <button type="button" class="step" data-prev aria-label="左邊那台"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
+      <a class="coin" data-play href={row[0].href} aria-label={`投幣，玩${row[0].title}`}><span>投幣</span><i aria-hidden="true"></i></a>
+      <button type="button" class="step" data-next aria-label="右邊那台"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
+    </div>
+
+    <div class="wall">
+      <button type="button" data-lucky><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3" /></svg><span>隨便一台</span></button>
+      <button type="button" data-lights><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v5H3zM6 14v3M18 14v3M12 3v3M5 4l1.5 2M19 4l-1.5 2" /></svg><span data-lights-word>開燈</span></button>
+      <button type="button" data-mute aria-label="聲音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12" /><path class="off" d="m17 9.5 5 5m0-5-5 5" /></svg><span>聲音</span></button>
+    </div>
+
+    <nav class="plan" aria-label="機台平面圖">
+      <ol data-map>
+        {row.map((m, i) => (
+          <li style={`left:${pct(at[i] - m.width / 2 - from)};width:${pct(m.width)};--c:${m.color}`}>
+            <a href={m.href} title={m.title} aria-current={i === 0 ? 'true' : undefined}><span class="sr">{m.title}</span></a>
+          </li>
+        ))}
+      </ol>
+      <i class="you" data-you style={`left:${pct(at[0] - from)}`} aria-hidden="true"></i>
+    </nav>
+    <script type="application/json" id="hall-row" is:inline set:html={JSON.stringify(row).replace(/</g, '\\u003c')} />
+  </section>
+
+  <section class="check" aria-labelledby="check-title">
+    <div class="board">
+      <header>
+        <h2 id="check-title">打烊檢查表</h2>
+        <p>離開前請確認每一台都有關機。</p>
+      </header>
+      <ol>
+        {row.map((m, i) => (
+          <li style={`--c:${m.color}`}>
+            <a href={m.href}>
+              <span class="no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <strong>{m.title}</strong>
+              <span class="what">{m.blurb}</span>
+              <span class="long">{m.time}<b data-record={m.id}></b></span>
+              <span class="off" aria-hidden="true"></span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <footer>
+        <p>檢查人簽名：<span class="line"></span></p>
+        <p>店裡全部的東西都是自己做的，玩壞了可以重新整理。</p>
+      </footer>
+    </div>
+  </section>
+</SiteShell>
+
+<script>
+  import { lineup } from '@/components/games/hall/machines';
+  import { recordOf } from '@/components/games/hall/records';
+
+  const readRecords = () => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-record]')) el.textContent = recordOf(el.dataset.record!, localStorage);
+  };
+  readRecords();
+  // 玩完按上一頁，整頁解凍回來時紀錄可能變了
+  addEventListener('pageshow', (e) => e.persisted && readRecords());
+
+  const root = document.querySelector<HTMLElement>('[data-hall]')!;
+  const row = JSON.parse(document.querySelector('#hall-row')!.textContent!) as ReturnType<typeof lineup>;
+  // three.js 有點大，先讓門口那張圖和字出來再載
+  import('@/components/games/hall/stage')
+    .then(({ mountHall }) => mountHall(root, row))
+    .catch((error) => {
+      root.dataset.flat = '';
+      throw error;
+    });
+</script>
+
+<style is:global>
+  body.hall {
+    --shell-bg: #0a0c10; --shell-ink: #f4ecd9; --shell-accent: #ff4a63;
+    --shell-foot-bg: #05060a;
+    --sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  }
+  body.hall .sh-bar { --shell-bg: #0a0c10; text-shadow: 0 1px 10px #0a0c10; }
+</style>
+
+<style>
+  .walk {
+    --c: #ffc61a; --tone: #111;
+    position: relative;
+    height: 100svh;
+    min-height: 560px;
+    overflow: hidden;
+    background: #07080c url('/works/hall/door-wide.webp') 50% 50% / cover no-repeat;
+    color: #fff6e2;
+    user-select: none;
+  }
+  @media (max-aspect-ratio: 1/1) { .walk { background-image: url('/works/hall/door-tall.webp'); } }
+  .view, .view :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .view :global(canvas) { display: block; touch-action: pan-y; opacity: 0; transition: opacity 0.7s; cursor: grab; }
+  .walk[data-ready] .view :global(canvas) { opacity: 1; }
+  /* 店還沒開好，這幾顆還不會動，先不要給人按（投幣和平面圖是真的連結，隨時能用） */
+  .walk:not([data-ready]) :is(.step, .wall) { visibility: hidden; }
+  .walk[data-drag] .view :global(canvas) { cursor: grabbing !important; }
+  /* 字底下的暗處，不靠陰影撐對比 */
+  .walk::before, .walk::after { content: ''; position: absolute; z-index: 1; pointer-events: none; }
+  .walk::before { inset: 0; background: radial-gradient(130% 88% at -12% 112%, rgb(6 7 11 / 0.94) 38%, transparent 64%), linear-gradient(transparent 86%, rgb(6 7 11 / 0.8) 95%); }
+  /* 日光燈一開，牆是白的，字後面要多壓一層 */
+  .walk[data-lit]::before { background: linear-gradient(rgb(6 7 11 / 0.82), transparent 17%), radial-gradient(125% 95% at -10% 112%, rgb(6 7 11 / 0.95) 42%, transparent 66%), linear-gradient(transparent 78%, rgb(6 7 11 / 0.9) 92%); }
+  .walk::after { inset: 0; background: var(--tone); opacity: 0; }
+  .walk[data-leaving]::after { opacity: 1; transition: opacity 0.2s 1.08s; z-index: 5; }
+
+  h1, .caption, .go, .wall, .plan { position: absolute; z-index: 2; }
+
+  /* 一開始的字幕，幾秒後讓位給機台 */
+  h1 {
+    left: var(--shell-pad);
+    bottom: 128px;
+    font: 900 clamp(34px, 4.6vw, 64px)/1.28 var(--sans);
+    letter-spacing: 0.02em;
+    text-shadow: 0 2px 24px rgb(0 0 0 / 0.7);
+    pointer-events: none;
+  }
+  .walk[data-ready] h1 { animation: leave 0.6s 2.9s both; }
+  .walk:is([data-touched], [data-back]) h1 { animation: leave 0.25s both; }
+  /* 只變透明，報讀軟體還是讀得到標題 */
+  @keyframes leave { to { opacity: 0; transform: translateY(-14px); } }
+
+  .caption { left: var(--shell-pad); bottom: 118px; width: min(46vw, 560px); opacity: 0; pointer-events: none; }
+  .walk[data-ready] .caption { opacity: 1; transition: opacity 0.4s 3.3s; }
+  .walk:is([data-touched], [data-back]) .caption { transition: none; }
+  .caption.in > * { animation: rise 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+  .caption.in > :nth-child(2) { animation-delay: 0.06s; }
+  .caption.in > :nth-child(3) { animation-delay: 0.12s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .walk[data-spin] .blurb, .walk[data-spin] .meta { visibility: hidden; }
+  .walk[data-spin] .caption > * { animation: none; }
+  .walk[data-leaving] :is(.caption, .go, .wall, .plan) { opacity: 0 !important; transition: opacity 0.25s; }
+
+  /* 字數多的標題自動小一點，永遠一行 */
+  .name { font-family: var(--sans); font-weight: 900; font-size: min(clamp(44px, 6.2vw, 88px), calc(46vw / var(--n) * 0.96), calc(560px / var(--n) * 1.1)); line-height: 1.12; white-space: nowrap; }
+  /* 和招牌同一套字。只有一種粗細的字體要寫 400，不然瀏覽器會自己加粗成一團 */
+  .name[data-font='block'] { font-family: 'Dela Gothic One', var(--sans); font-weight: 400; }
+  .name[data-font='brush'] { font-family: 'Yuji Boku', var(--sans); font-weight: 400; }
+  .name[data-font='hand'] { font-family: 'Iansui', var(--sans); font-weight: 400; }
+  .name[data-font='kai'] { font-family: 'LXGW WenKai TC', var(--sans); font-weight: 700; }
+  .name[data-font='serif'] { font-family: 'Noto Serif TC', var(--sans); }
+  .name[data-font='round'] { font-family: 'Chiron GoRound TC', var(--sans); }
+  .blurb { margin-top: 10px; font-size: 18px; line-height: 1.65; text-wrap: pretty; text-shadow: 0 1px 8px #06070b; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 15px; color: #d9cfb8; }
+  .meta :global(b) { color: #ffc61a; font-weight: 700; }
+
+  .go { right: var(--shell-pad); bottom: 118px; display: flex; align-items: stretch; gap: 10px; }
+  .go button, .coin { border: 0; height: 64px; }
+  .step { width: 56px; padding: 0; background: rgb(255 246 226 / 0.12); color: #fff6e2; display: grid; place-items: center; }
+  svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* 投幣口：亮著的紅色壓克力，右邊是縫 */
+  .coin {
+    position: relative; display: flex; align-items: center; gap: 22px; padding: 0 20px 0 30px;
+    background: #c81e14; color: #fff; text-decoration: none;
+    font: 900 26px/1 var(--sans); letter-spacing: 0.12em;
+    box-shadow: inset 0 0 0 3px #ff8a6a, inset 0 0 26px #ff5a3a, 0 0 44px rgb(255 60 30 / 0.45);
+    animation: attract 1.8s ease-in-out infinite;
+  }
+  .coin i { width: 8px; height: 38px; background: #1a0503; box-shadow: 0 0 0 5px #9aa0a8, 0 0 0 7px #4a4e55; }
+  @keyframes attract { 50% { box-shadow: inset 0 0 0 3px #ffb39c, inset 0 0 34px #ff8a5a, 0 0 70px rgb(255 80 40 / 0.7); } }
+  .walk[data-leaving] .coin { background: #ffc61a; color: #17151f; }
+  /* 還在滑，不知道會停哪台，先不收錢 */
+  .walk[data-spin] .coin { background: #4a1512; color: #cfa79f; box-shadow: inset 0 0 0 3px #7a3a30; animation: none; pointer-events: none; }
+
+  .wall { right: calc(var(--shell-pad) - 12px); bottom: 26px; display: flex; }
+  .wall button { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; border: 0; background: none; color: #fff6e2; font-size: 15px; }
+  .wall svg { width: 20px; height: 20px; stroke-width: 2.2; }
+  .walk[data-lit] [data-lights] { background: #f4fff6; color: #17151f; }
+  /* 還沒開過燈的人，這幾個字會像接觸不良的燈管一樣自己跳兩下 */
+  .walk[data-touched]:not([data-lamp]) [data-lights] > * { animation: starter 6s 2.5s step-end infinite; }
+  @keyframes starter { 0%, 2%, 5% { opacity: 0.2; } 1%, 3.5%, 7% { opacity: 1; } 7% { filter: drop-shadow(0 0 7px #d8ffe6) brightness(1.3); } 16%, 100% { opacity: 1; filter: none; } }
+  [data-mute] .off, [data-mute][aria-pressed='true'] .on { display: none; }
+  [data-mute][aria-pressed='true'] .off { display: inline; }
+  /* 手指點過的地方會一直算 hover，所以變黃只給滑鼠；手指是按下去亮、放開慢慢退掉 */
+  .step, .wall button { transition: background-color 0.45s, color 0.45s; }
+  .step, .coin, .wall button, .plan a, .board a { -webkit-tap-highlight-color: transparent; }
+  @media (hover: hover) {
+    .walk :is(.step, .coin, .wall button):hover { background: #ffc61a; color: #17151f; animation: none; transition: none; }
+    .coin:hover { box-shadow: inset 0 0 0 3px #fff0b8, 0 0 60px rgb(255 198 26 / 0.6); }
+    .plan a:hover::before { height: 24px; background: #ffc61a; }
+    .board a:hover { background: #ffc61a; }
+  }
+  .walk :is(.step, .coin, .wall button)[data-press] { background: #ffc61a; color: #17151f; animation: none; transition: none; }
+  :is(.step, .coin, .wall button)[data-press] > * { transform: translateY(2px); }
+  .walk :focus-visible { outline: 3px solid #ffc61a; outline-offset: 3px; }
+
+  /* 平面圖：從天花板往下看的一排機台 */
+  .plan { left: var(--shell-pad); right: calc(var(--shell-pad) + 372px); bottom: 28px; height: 56px; }
+  .plan::before { content: ''; position: absolute; inset: auto 0 12px; height: 2px; background: rgb(255 246 226 / 0.3); }
+  .plan ol { position: absolute; inset: 0; touch-action: pan-y; cursor: ew-resize; }
+  .plan a { cursor: inherit; }
+  .plan li { position: absolute; top: 0; bottom: 0; }
+  .plan a { position: absolute; inset: 0; }
+  .plan a::before { content: ''; position: absolute; inset: auto 1px 14px; height: 14px; background: color-mix(in srgb, var(--c) 80%, #cfc4a8); transition: height 0.2s, background-color 0.2s; }
+  .plan a[aria-current]::before { height: 30px; box-shadow: 0 0 22px var(--c); }
+  .you { position: absolute; bottom: 0; width: 0; height: 0; margin-left: -7px; border: 7px solid transparent; border-bottom-color: #fff6e2; border-top: 0; pointer-events: none; }
+
+  .walk[data-flat] { height: auto; min-height: 60svh; }
+  .walk[data-flat] :is(.caption, .go, .wall, .you) { display: none; }
+  .walk[data-flat] h1 { animation: none; }
+
+  /* ── 打烊檢查表 ── */
+  .check { padding: clamp(40px, 7vw, 96px) var(--shell-pad) clamp(56px, 8vw, 110px); background: linear-gradient(#0a0c10, #12211c 30%, #12211c); }
+  .board {
+    position: relative; max-width: 1080px; margin: 0 auto; padding: 74px clamp(18px, 4vw, 56px) 40px;
+    background: #f1e9d4; color: #1d1a22;
+    box-shadow: 0 0 0 14px #6d4526, 0 0 0 16px #4c2d16, 0 40px 80px rgb(0 0 0 / 0.55);
+    transform: rotate(-0.4deg);
+  }
+  .board::before { content: ''; position: absolute; left: 50%; top: -34px; width: 190px; height: 62px; margin-left: -95px; background: linear-gradient(#e6e9ee, #8d939d 45%, #c9ced6 60%, #6f7580); clip-path: polygon(12% 0, 88% 0, 100% 46%, 100% 100%, 0 100%, 0 46%); }
+  .board header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 32px; padding-bottom: 16px; border-bottom: 4px double #1d1a22; }
+  h2 { font: 900 clamp(32px, 4.4vw, 52px)/1.2 var(--sans); letter-spacing: 0.08em; }
+  .board a {
+    display: grid; grid-template-columns: 2.4em minmax(9em, 15em) minmax(0, 1fr) 11.5em 30px; align-items: center; gap: 0 18px;
+    padding: 13px 8px; border-bottom: 1px solid #b9ab8c; color: inherit; text-decoration: none; font-size: 15px; line-height: 1.6;
+  }
+  .no { font: 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; color: #6b6150; }
+  .board strong { font-size: 19px; line-height: 1.4; }
+  .board strong::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 10px; background: var(--c); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+  .what { text-wrap: pretty; }
+  .long { font-size: 14px; }
+  .long b { display: block; color: #a3170d; }
+  .long b:empty { display: none; }
+  /* 「關機」欄：全部沒打勾 */
+  .off { width: 24px; height: 24px; border: 2px solid #1d1a22; background: #fbf6e8; }
+  .board a:focus-visible { outline: 3px solid #a3170d; outline-offset: -3px; }
+  .board footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 40px; margin-top: 30px; font-size: 15px; }
+  .line { display: inline-block; width: 180px; border-bottom: 1.5px solid #1d1a22; }
+
+  @media (max-width: 760px), (max-aspect-ratio: 1/1) {
+    .walk::before { background: linear-gradient(transparent 58%, rgb(6 7 11 / 0.86) 74%, rgb(6 7 11 / 0.96)); }
+    .walk[data-lit]::before { background: linear-gradient(rgb(6 7 11 / 0.82), transparent 12%, transparent 52%, rgb(6 7 11 / 0.9) 66%, rgb(6 7 11 / 0.97)); }
+    h1 { bottom: 196px; font-size: 38px; }
+    .caption { left: 20px; right: 20px; bottom: 170px; width: auto; }
+    .name { font-size: min(56px, calc((100vw - 40px) / var(--n) * 0.96)); }
+    .blurb { margin-top: 6px; font-size: 16px; line-height: 1.55; }
+    .meta { margin-top: 4px; font-size: 14px; }
+    .go { left: 20px; right: 20px; bottom: 92px; }
+    .coin { flex: 1; justify-content: center; padding: 0 14px; }
+    .step { width: 60px; }
+    .wall { right: 10px; bottom: 22px; gap: 4px; }
+    .wall button { flex-direction: column; justify-content: center; gap: 4px; min-width: 46px; height: 54px; padding: 0 4px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+    .wall svg { width: 22px; height: 22px; }
+    .plan { left: 20px; right: 182px; bottom: 20px; }
+
+    .check { padding-inline: 26px; }
+    .board { padding: 56px 14px 28px; transform: none; box-shadow: 0 0 0 9px #6d4526, 0 0 0 11px #4c2d16, 0 30px 60px rgb(0 0 0 / 0.55); }
+    .board a { grid-template-columns: minmax(0, 1fr) 26px; gap: 2px 12px; padding: 14px 4px; }
+    .no { display: none; }
+    .board strong { grid-column: 1; }
+    .what, .long { grid-column: 1; }
+    .long { color: #5a5142; }
+    .long b { display: inline; margin-left: 12px; }
+    .off { grid-column: 2; grid-row: 1; }
+  }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .walk { min-height: 0; height: max(100svh, 340px); }
+    .caption, .go { bottom: 74px; }
+    .plan { bottom: 8px; }
+    .name { font-size: min(40px, calc(40vw / var(--n))); }
+    .blurb { margin-top: 2px; font-size: 14px; }
+    .meta { font-size: 13px; margin-top: 2px; }
+    h1 { bottom: 80px; font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .walk *, .walk::after { animation: none !important; transition: none !important; }
+    .walk[data-ready] h1 { opacity: 0; }
+  }
+</style>
