@@ -263,7 +263,7 @@ export function mountBooth(root: HTMLElement): void {
   /** 新照片進來：先看到原本的樣子，再看它自己對進框裡 */
   function* develop(): Flow {
     const to = goalView();
-    if (photo?.head) sign('找到你的頭了，擺正。');
+    if (photo?.head) sign(aside || '找到你的頭了，擺正。');
     curtain(true);
     if (!calm) {
       yield 0.28;
@@ -340,7 +340,10 @@ export function mountBooth(root: HTMLElement): void {
 
   /* ---------- 照片進來 ---------- */
   let ticket = 0;
+  /** 一起丟進來、不是照片的，擺正的時候順便說一聲 */
+  let aside = '';
   async function take(file: File): Promise<void> {
+    aside = '';
     const mine = ++ticket;
     stopCamera();
     run(null);
@@ -967,7 +970,10 @@ export function mountBooth(root: HTMLElement): void {
     tool: 'id-photo',
     accept: ACCEPT,
     onFiles: ([file]) => void take(file),
-    onReject: () => refuse('這不是照片。JPG、PNG、HEIC、TIFF 都可以。'),
+    onReject: (_, some) => {
+      if (!some) refuse('這不是照片。JPG、PNG、HEIC、TIFF 都可以。');
+      else if (root.dataset.mood === 'shuffle') sign((aside = '有的不是照片，我只收照片。'), 'plain', true);
+    },
     onDrag: (hover) => {
       const over = !!hover && !hover.text;
       if (over === (root.dataset.drop === 'yes')) return;

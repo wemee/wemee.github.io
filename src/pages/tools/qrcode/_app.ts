@@ -343,7 +343,7 @@ const hide = (name: string, hidden: boolean) => {
 };
 
 /** 剛剛發生的事：沒開成、存好了。留到使用者做下一個動作為止，重掃和示範都不能洗掉它 */
-let told: { text: string; at: 'do' | 'read' } | null = null;
+let told: { text: string; at: 'do' | 'read'; keep?: boolean } | null = null;
 /** 寫在他剛按的那顆按鈕旁邊 */
 function tell(text: string, at: 'do' | 'read' = 'do') {
   told = { text, at };
@@ -829,7 +829,10 @@ const intake = createIntake({
     fill(text.trim());
     changed();
   },
-  onReject: () => tell('這個不是圖片，讀不了。'),
+  onReject: (_, some) => {
+    tell(some ? '不是圖片的沒有讀。' : '這個不是圖片，讀不了。');
+    told!.keep = some; // 圖還在開，讀到字的時候要留著
+  },
   onDrag: (h) => {
     if (!dragging === !h) return;
     dragging = h && { text: h.text };
@@ -866,7 +869,7 @@ async function readFrom(next: Photo, source: ImageBitmap | HTMLCanvasElement, kn
   if (!calm) pop.kick(1.2);
   sound.thud({ freq: 150 });
   search = 'busy';
-  told = null;
+  if (!told?.keep) told = null;
   refresh();
   lookHere();
   const mine = photo;
