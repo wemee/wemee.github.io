@@ -1,0 +1,31 @@
+---
+/** 走路的面板：現在站的數、路牌、直達每扇門的按鈕。接線在 lib/math/primes/walk.ts */
+import { DOORS } from '@/lib/math/primes/doors';
+---
+<p class="now"><b class="num">1</b><span class="say">1 不算質數</span></p>
+<div class="foot">
+  <div class="sign"><span></span><a class="key main" href="/math/primes/">進去</a><small>還沒蓋</small></div>
+  <div class="doors" role="group" aria-label="直接走到某一扇門">
+    {DOORS.map((d) => <button type="button" data-n={d.n}>{d.n}</button>)}
+  </div>
+</div>
+
+<style>
+  .now { position: absolute; top: 11%; left: 62%; translate: -50% 0; text-align: center; white-space: nowrap; pointer-events: none; }
+  .num { display: block; font-size: clamp(72px, 13vh, 124px); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
+  .num:global(.lit) { color: var(--yellow); }
+  .say { color: var(--dim); }
+  .sign { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 48px; line-height: 1.4; visibility: hidden; }
+  .sign:global(.on) { visibility: visible; }
+  .sign .key, small { flex: none; }
+  small { padding: 2px 10px; border: 1px solid var(--edge); color: var(--dim); font-size: 15px; }
+  .doors { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+  .doors button { flex: 0 1 92px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid var(--edge); background: none; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .doors button:global(.here) { border-color: var(--yellow); color: var(--yellow); }
+  @media (hover: hover) { .doors button:hover { color: var(--yellow); } }
+  @media (max-width: 640px) {
+    .now { top: 19%; }
+    .num:global(.long) { font-size: 22vw; }
+    .sign { justify-content: space-between; gap: 10px; font-size: 16px; }
+  }
+</style>

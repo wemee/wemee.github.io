@@ -1,0 +1,51 @@
+/* 質數專區：一條夜路。顏色和 lib/math/primes/night.ts 的 NIGHT 一樣，改一邊就要改另一邊 */
+:root {
+  --ink: #1c1a2b;
+  --road: #12101d;
+  --wall: #3a3757;
+  --yellow: #ffc61a;
+  --red: #e2321f;
+  --cream: #f4f0e2;
+  /* 在 --ink 上對比 8:1 */
+  --dim: #b3b0cf;
+  --edge: #6a6790;
+  --round: Huninn, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+
+  --shell-bg: var(--ink);
+  --shell-ink: var(--cream);
+  --shell-accent: var(--yellow);
+  --shell-line: #4a4768;
+  --shell-foot-bg: var(--road);
+  --shell-foot-ink: var(--cream);
+  --shell-content: 720px;
+}
+
+body.primes { font-family: var(--round); font-size: 18px; line-height: 1.75; }
+.primes main { overflow-x: clip; }
+.primes main h1, .primes main h2 { font-weight: 400; }
+
+/* 按鈕：要做的那顆是黃的，其他只有框 */
+.primes .key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 48px; min-height: 48px; padding: 0 20px;
+  border: 1px solid var(--edge); background: var(--ink); color: var(--cream);
+  font-size: 18px; line-height: 1.2; text-decoration: none; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.primes .key.main, .primes .key[aria-pressed='true'], .primes .key[aria-current] { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+.primes .key:disabled { opacity: 0.45; cursor: default; }
+.primes .key:focus-visible { outline-color: var(--cream); }
+@media (hover: hover) { .primes .key:not(:disabled):hover { border-color: var(--yellow); background: var(--yellow); color: var(--ink); } }
+
+/* 靜音鈕，和數學區同一個元件，換成夜裡的顏色 */
+.primes .mute { position: absolute; right: 16px; top: calc(var(--shell-bar-h) + 10px); width: 48px; height: 48px; padding: 11px; border: 1px solid var(--edge); background: var(--ink); color: var(--cream); }
+.primes .mute .off, .primes .mute[aria-pressed='true'] .on { display: none; }
+.primes .mute[aria-pressed='true'] .off { display: inline; }
+
+/* 本文：接在滿版那一屏下面 */
+.primes .read { max-width: 720px; margin: 0 auto; padding: 72px 20px 24px; }
+.primes .read h2 { margin: 56px 0 12px; font-size: 30px; }
+.primes .read h2:first-child { margin-top: 0; }
+.primes .read p + p { margin-top: 14px; }
+.primes .read a { text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+.primes .read b { color: var(--yellow); font-weight: 400; }

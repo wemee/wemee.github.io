@@ -1,0 +1,18 @@
+---
+/** 質數專區每一頁的外殼：夜路的配色和字體。頁面自己畫第一屏，bar 疊在上面 */
+import type { ComponentProps } from 'astro/types';
+import SiteShell from '@/layouts/SiteShell.astro';
+import '@/styles/themes/primes.css';
+
+type Props = Omit<ComponentProps<typeof SiteShell>, 'bodyClass' | 'themeColor'>;
+const { bar = 'overlay', ...rest } = Astro.props;
+---
+<SiteShell {...rest} bar={bar} bodyClass="primes" themeColor="#1c1a2b">
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" />
+    <slot name="head" />
+  </Fragment>
+  <slot />
+</SiteShell>
