@@ -13,6 +13,7 @@ import { createTiles, drawFloor, drawStack, floorOf, stackOf, stackSize, type Fl
 import { createJobs, type Job } from './jobs';
 import { product, readNumbers, wantsNext } from './parse';
 import { isPrime, nextPrime } from './prime';
+import { drawSamples } from './samples';
 import { answerHTML, answersMany, answersOne, cellHTML, divisorsHTML, euclidHTML, isPrimeJob, ladderHTML, ladderSums, sizeOf } from './view';
 
 type View = 'floor' | 'stack' | 'dots' | 'ladder';
@@ -75,7 +76,7 @@ export function start(): void {
         stackScene(floor);
       } else {
         plainGrid();
-        if (view === 'dots' && !ns.length) emptyScene();
+        if (view === 'dots' && !ns.length) drawSamples(g, free(false), tiles, dpr);
         else if (view === 'dots') dotsScene();
       }
     },
@@ -202,30 +203,6 @@ export function start(): void {
     if (known === undefined) primes.set(n, (known = isPrime(BigInt(n)) !== 'no'));
     return known;
   };
-
-  /** 都擦掉了：紙上畫三個小圖，告訴你填幾個會變成什麼 */
-  const sample = { floor: floorOf(5n, 3n), dots: new Swarm() };
-  function emptyScene() {
-    const box = free(false);
-    const phone = paper.w < 600;
-    const step = Math.min(box.w / 3, 290);
-    const s = Math.min(step * 0.62, box.h * 0.5, 170);
-    const y = box.y + box.h * 0.42;
-    const at = (i: number) => box.x + box.w / 2 + (i - 1) * step;
-    const caption = (text: string, x: number) => write(g, text, x, y + s * 0.5 + (phone ? 26 : 38), { size: phone ? 17 : 22, align: 'center', pen: 'pencil' });
-    sample.dots.aim(arrange([2, 3]), { x: at(0) - s / 2, y: y - s / 2, w: s, h: s });
-    sample.dots.step(1);
-    sample.dots.draw(g, false, dpr);
-    caption('一個數', at(0));
-    tiles.lay(g, sample.floor, at(1) - s / 2, y - s * 0.3, s, s * 0.6, 1, 1);
-    caption('兩個數', at(1));
-    const u = s / 4.2;
-    const x0 = at(2) - u * 1.1;
-    brush(g, [[x0, y - u * 1.15], [x0, y - u * 0.05], [x0 + u * 3, y - u * 0.05]], 'ink', { seed: 3 });
-    write(g, '2', x0 - u * 0.5, y - u * 0.6, { size: u, align: 'center', pen: 'red' });
-    [['4', '6', '8'], ['2', '3', '4']].forEach((row, j) => row.forEach((d, i) => write(g, d, x0 + u * (0.55 + i), y - u * 0.6 + j * u * 1.15, { size: u, align: 'center' })));
-    caption('三個以上', at(2));
-  }
 
   /** 大到拆不開的合數：還不知道它長什麼樣子。每多試一條曲線，虛線就轉一點 */
   function unknownScene(job: Job, box: { x: number; y: number; w: number; h: number }) {
