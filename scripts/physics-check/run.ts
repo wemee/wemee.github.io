@@ -16,7 +16,9 @@
  *   - the barrier is 1% of the box width, so "watch ψ decay inside the wall"
  *     was invisible until a magnified panel was added
  *
- * The scenes are Canvas2DBase subclasses, so a tiny DOM stub (domstub.ts) lets
+ * Redesigned lessons keep their physics in src/lib/physics/lessons/ with no DOM at
+ * all, and are checked in a file of their own next to this one (tunneling, ising).
+ * The rest are still Canvas2DBase subclasses, so a tiny DOM stub (domstub.ts) lets
  * the *real* classes run under Node — no logic is duplicated here. TypeScript's
  * `private` is compile-time only, so the checks reach into internals via
  * bracket access on an `any`; that is deliberate, and keeps the production
@@ -25,8 +27,8 @@
 import { installDomStub } from './domstub';
 installDomStub();
 
-import { IsingScene, T_CRITICAL } from '@/lib/physics/IsingScene';
-import { TunnelingScene } from '@/lib/physics/TunnelingScene';
+import { checkIsing } from './ising';
+import { checkTunneling } from './tunneling';
 import { BellScene, TSIRELSON_BOUND } from '@/lib/physics/BellScene';
 import { CoupledOscillatorScene } from '@/lib/physics/CoupledOscillatorScene';
 import { ResonanceScene } from '@/lib/physics/ResonanceScene';
@@ -144,29 +146,7 @@ checkNbody(check);
 }
 
 // ─────────────────────────────── Tunneling
-{
-  const s: any = new TunnelingScene({ canvasId: 'x' });
-  const run = (steps: number) => { for (let i = 0; i < steps; i++) s.step(); s.updateProb(); };
-
-  s.applyPreset('tunnel');
-  run(6000);
-  let p = s.partition();
-  check('split-step conserves total probability', Math.abs(p.norm - 1) < 1e-6, `norm = ${f(p.norm, 8)}`);
-  check('E < V₀ still transmits (T > 0)', p.T > 1e-4, `T = ${f(p.T)}, R = ${f(p.R)}, analytic T = ${f(s.analyticT())}`);
-  check('R + T ≈ 1 after the packet clears', Math.abs(p.R + p.T - 1) < 1e-3, `R+T = ${f(p.R + p.T, 6)}`);
-
-  const tTunnel = p.T;
-  s.setBarrierWidth(3.2);
-  run(6000);
-  const tWide = s.partition().T;
-  check('doubling the width crushes T exponentially', tWide < tTunnel / 8, `T: ${f(tTunnel)} → ${f(tWide, 6)}`);
-
-  s.applyPreset('resonance');
-  run(6000);
-  p = s.partition();
-  check('resonance preset is near-perfect transmission', p.T > 0.9, `T = ${f(p.T)}, analytic = ${f(s.analyticT())}`);
-  s.destroy();
-}
+checkTunneling(check);
 
 // ─────────────────────────────── Bell / CHSH
 {
@@ -247,69 +227,13 @@ checkNbody(check);
 }
 
 // ─────────────────────────────── Ising
-{
-  const s: any = new IsingScene({ canvasId: 'x', chartCanvasId: 'y' });
-  const equilibrate = (T: number, sweeps: number) => {
-    s.setTemperature(T);
-    for (let i = 0; i < sweeps; i++) s.sweep();
-  };
-  const measure = (sweeps: number) => {
-    let m = 0, e = 0;
-    for (let i = 0; i < sweeps; i++) { s.sweep(); m += Math.abs(s.magnetization); e += s.energy / (96 * 96); }
-    return { m: m / sweeps, e: e / sweeps };
-  };
-
-  s.randomize(); equilibrate(3.5, 400);
-  const hot = measure(300);
-  check('T = 3.5 is disordered (⟨|M|⟩ ≈ 0)', hot.m < 0.1, `⟨|M|⟩ = ${f(hot.m, 3)}, E/N = ${f(hot.e, 3)}`);
-
-  s.randomize(); equilibrate(1.4, 1500);
-  const cold = measure(300);
-  check('T = 1.4 is ordered (⟨|M|⟩ → 1)', cold.m > 0.9, `⟨|M|⟩ = ${f(cold.m, 3)}, E/N = ${f(cold.e, 3)}`);
-
-  s.alignUp(); equilibrate(T_CRITICAL, 2000);
-  const crit = measure(1500);
-  // Onsager: the exact internal energy per site at T_c is −√2
-  check('E/N at T_c ≈ −√2 (Onsager exact)', Math.abs(crit.e + Math.SQRT2) < 0.05, `E/N = ${f(crit.e, 3)} vs −1.414`);
-  check('⟨|M|⟩ at T_c sits between the two phases', crit.m > 0.15 && crit.m < 0.95, `⟨|M|⟩ = ${f(crit.m, 3)}`);
-
-  // magnetisation must stay an exact integer ratio, never drift
-  const exact = (() => { let t = 0; for (let i = 0; i < 96 * 96; i++) t += s.spins[i]; return t / (96 * 96); })();
-  check('incremental magnetisation matches a full recount', Math.abs(exact - s.magnetization) < 1e-15, `drift = ${Math.abs(exact - s.magnetization).toExponential(1)}`);
-  s.destroy();
-}
-
-
+checkIsing(check);
 
 console.log('\n— draw paths —');
 let bad = 0;
 const ok = (l: string, fn: () => void) => {
   try { fn(); console.log(`  ok   ${l}`); } catch (e) { bad++; console.log(` FAIL  ${l}: ${(e as Error).message}`); }
 };
-
-// draw() at several points in the packet's flight, including while it is
-// straddling the barrier — that is when the inset panel has real work to do
-ok('TunnelingScene.draw across the whole flight', () => {
-  const s: any = new TunnelingScene({ canvasId: 'x' });
-  s.applyPreset('tunnel');
-  for (let phase = 0; phase < 12; phase++) {
-    for (let i = 0; i < 700; i++) s.step();
-    s.updateProb();
-    s.draw();
-  }
-  s.applyPreset('resonance'); s.draw();
-  s.setBarrierWidth(0.2); s.draw();
-  s.setV0(0); s.draw();
-  s.destroy();
-});
-
-ok('IsingScene.draw at both phases', () => {
-  const s: any = new IsingScene({ canvasId: 'x', chartCanvasId: 'y' });
-  s.draw(); s.setTemperature(1.2);
-  for (let i = 0; i < 50; i++) s.sweep();
-  s.draw(); s.startAutoSweep(); s.draw(); s.recordPoint(); s.chart.draw(); s.clearCurve(); s.chart.draw();
-  s.destroy();
-});
 
 ok('tape drawing for all three cuts at extreme lengths', () => {
   const g: any = document.createElement('canvas').getContext('2d');
@@ -358,8 +282,6 @@ ok('ResonanceScene.draw at low damping near resonance', () => {
 const SCENE_FACTORIES: [string, () => any][] = [
   ['ResonanceScene', () => new ResonanceScene({ canvasId: 'x' })],
   ['CoupledOscillatorScene', () => new CoupledOscillatorScene({ canvasId: 'x' })],
-  ['IsingScene', () => new IsingScene({ canvasId: 'x', chartCanvasId: 'y' })],
-  ['TunnelingScene', () => new TunnelingScene({ canvasId: 'x' })],
   ['BellScene', () => new BellScene({ canvasId: 'x' })],
 ];
 
