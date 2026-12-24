@@ -1,0 +1,135 @@
+---
+/** 全部作品。清單照 works.ts 產生，文章是最近的八篇；頁尾與別頁都連 /#all */
+import { existsSync } from 'node:fs';
+import { getCollection } from 'astro:content';
+import { DOORS, lessonsOf, worksByDoor, type DoorId, type Work } from '@/data/works';
+import { titleOf } from '@/lib/blog/book';
+import { doorBricks } from './doors';
+
+const RECENT = 8;
+const posts = (await getCollection('blog')).sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime());
+
+interface Row { href: string; title: string; blurb?: string; pic?: string; lessons?: Work[] }
+const pic = (id: string) => (existsSync(`public/works/${id}.webp`) ? `/works/${id}.webp` : undefined);
+const rowsOf = (door: DoorId): Row[] =>
+  door === 'read'
+    ? posts.slice(0, RECENT).map((p) => ({ href: `/blog/${p.id}/`, title: titleOf(p).main }))
+    // 課跟在它的專區後面，不自己佔一格
+    : worksByDoor(door).filter((w) => !w.series).map((w) => ({ href: w.href, title: w.title, blurb: w.blurb, pic: pic(w.id), lessons: lessonsOf(w.id) }));
+const more: Partial<Record<DoorId, string>> = { read: `全部 ${posts.length} 篇` };
+---
+<section class="all" id="all" aria-labelledby="all-title">
+  <header>
+    <h2 id="all-title">全部作品</h2>
+    <button type="button" data-search-trigger>
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8" /><path d="m15.8 15.8 5 5" /></svg>
+      <span>找哪一件？</span>
+      <kbd aria-hidden="true">/</kbd>
+    </button>
+  </header>
+
+  {DOORS.map((door) => (
+    <div class="door">
+      <a class="sign" href={door.href} aria-label={`${door.label}：${door.hint}`}>
+        <svg viewBox="0 1 26 25" aria-hidden="true">
+          {doorBricks(door.id).map((b, i) => <rect x={b.x} y={b.y} width={b.w - 0.12} height="0.88" style={`--k:${(i * 7) % 5 - 2};--t:${(i * 13) % 11}`} />)}
+        </svg>
+        <span>{door.hint}</span>
+      </a>
+      <ul class:list={{ wide: door.id === 'read' }}>
+        {rowsOf(door.id).map(({ href, title, blurb, pic, lessons }) => (
+          <li class:list={{ course: lessons?.length }}>
+            <a class="row" href={href} data-pic={pic}><b>{title}</b>{blurb && <span>{blurb}</span>}</a>
+            {lessons && lessons.length > 0 && (
+              <ol>{lessons.map((l) => <li><a href={l.href} data-pic={pic}>{l.title}</a></li>)}</ol>
+            )}
+          </li>
+        ))}
+        {more[door.id] && <li><a class="row last" href={door.href}><b>{more[door.id]}</b></a></li>}
+      </ul>
+    </div>
+  ))}
+</section>
+{/* 放在外面：content-visibility 的區塊會變成 fixed 的參考框，圖就不跟著滑鼠了 */}
+<img class="peek" alt="" width="1200" height="750" hidden />
+
+<script>
+  import { reducedMotion } from '@/lib/kit/juice';
+
+  // 滑鼠停在哪一件，那件的樣子就浮在旁邊。手機沒有滑鼠，不載
+  const all = document.getElementById('all')!;
+  const peek = document.querySelector<HTMLImageElement>('.peek')!;
+  if (matchMedia('(hover: hover)').matches) {
+    const still = reducedMotion();
+    const hide = () => (peek.hidden = true);
+    all.addEventListener('pointerover', (e) => {
+      const link = (e.target as Element).closest<HTMLElement>('[data-pic]');
+      if (!link) return hide();
+      if (peek.getAttribute('src') !== link.dataset.pic) peek.src = link.dataset.pic!;
+      peek.hidden = false;
+    });
+    all.addEventListener('pointermove', (e) => {
+      if (peek.hidden) return;
+      // 圖放在滑鼠的另一邊，不要蓋住正在看的字
+      const w = peek.offsetWidth;
+      const h = peek.offsetHeight;
+      const right = e.clientX < innerWidth * 0.55;
+      const x = right ? Math.max(e.clientX + 90, innerWidth * 0.62) : Math.min(e.clientX - w - 90, innerWidth * 0.4 - w);
+      peek.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, x))}px`;
+      peek.style.top = `${Math.max(64, Math.min(innerHeight - h - 12, e.clientY - h * 0.5))}px`;
+      peek.style.rotate = still ? '0deg' : `${Math.max(-5, Math.min(5, e.movementX * 0.35)) + (right ? 2 : -2)}deg`;
+    });
+    all.addEventListener('pointerleave', hide);
+  }
+</script>
+
+<style>
+  .all { padding: clamp(40px, 6vw, 96px) var(--shell-pad) clamp(48px, 7vw, 110px); background: #ffc61a; color: #1c1a2b; font-family: var(--home-round); content-visibility: auto; contain-intrinsic-size: auto 2600px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; margin-bottom: clamp(34px, 5vw, 80px); }
+  h2 { font: 400 clamp(38px, 6vw, 92px)/1.05 var(--home-round); }
+  button { flex: 1 1 340px; display: flex; align-items: center; gap: 16px; height: clamp(60px, 6.2vw, 92px); padding: 0 clamp(16px, 2vw, 30px); border: 0; background: #fff; color: #1c1a2b; font: 400 clamp(20px, 2.1vw, 30px)/1 var(--home-round); text-align: left; cursor: text; }
+  button span { flex: 1; }
+  button:hover, button:focus-visible { background: #1c1a2b; color: #fff; }
+  kbd { padding: 8px 13px; border: 2px solid currentColor; font: 400 18px/1 var(--home-round); }
+
+  .door { display: grid; grid-template-columns: clamp(170px, 20vw, 330px) 1fr; gap: 0 clamp(28px, 4.5vw, 84px); padding-top: clamp(22px, 2.4vw, 38px); border-top: 6px solid #1c1a2b; }
+  .door + .door { margin-top: clamp(44px, 5.5vw, 92px); }
+  .sign { position: sticky; top: 24px; align-self: start; color: inherit; text-decoration: none; }
+  .sign svg { display: block; width: 100%; overflow: visible; fill: currentColor; }
+  .sign rect { transition: translate 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); transition-delay: calc(var(--t) * 9ms); }
+  .sign:hover rect, .sign:focus-visible rect { translate: calc(var(--k) * 0.32px) 0; }
+  .sign span { display: block; margin-top: 14px; font-size: 18px; }
+
+  ul, ol { margin: 0; padding: 0; list-style: none; }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 2px clamp(10px, 1.4vw, 26px); align-content: start; }
+  .row { display: block; padding: 11px 12px 13px; margin: 0 -12px; color: inherit; text-decoration: none; }
+  .row b { display: block; font-size: clamp(21px, 1.75vw, 28px); line-height: 1.3; font-weight: 400; }
+  .row span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.55; }
+  .row:hover, .row:focus-visible, ol a:hover, ol a:focus-visible { background: #1c1a2b; color: #ffc61a; }
+  a:focus-visible, button:focus-visible { outline: 4px solid #e2321f; outline-offset: 2px; }
+
+  /* 有課的佔整列：左邊專區，右邊它的課 */
+  .course { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(200px, 0.42fr) 1fr; gap: 0 clamp(16px, 2.4vw, 44px); padding-bottom: 12px; }
+  .course ol { display: flex; flex-wrap: wrap; align-content: start; gap: 2px 6px; padding-top: 8px; }
+  ol a { display: block; padding: 8px 10px 9px; color: inherit; font-size: 17px; line-height: 1.35; text-decoration: none; }
+
+  .wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+  .last b { width: max-content; border-bottom: 4px solid; }
+
+  .peek { position: fixed; z-index: 5; width: clamp(280px, 27vw, 440px); height: auto; pointer-events: none; border: 5px solid #1c1a2b; background: #1c1a2b; }
+  .peek[hidden] { display: none; }
+
+  @media (max-width: 700px) {
+    header { gap: 18px; }
+    button { flex-basis: 100%; }
+    kbd { display: none; }
+    .door { display: block; padding-top: 18px; }
+    .sign { position: static; display: flex; align-items: flex-end; gap: 14px; margin-bottom: 12px; }
+    .sign svg { width: 118px; }
+    .sign span { margin: 0 0 6px; font-size: 17px; }
+    .course { display: block; padding-bottom: 14px; }
+    .course ol { padding-top: 0; margin: 0 -10px; gap: 0; }
+    ol a { padding: 11px 10px; font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sign rect { transition: none; } .sign:hover rect { translate: none; } }
+</style>

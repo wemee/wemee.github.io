@@ -1,0 +1,108 @@
+---
+/** 開場：滿版黃牆上用磚砌的名字。JS 來之前先看到同一份點陣畫的 SVG，所以不會跳 */
+import { namePath, nameWall, type Shape } from '@/lib/home/name';
+import { TRIOS } from '@/lib/home/trios';
+import { workById } from '@/data/works';
+
+const shapes = (['wide', 'tall'] as Shape[]).map((shape) => ({ shape, wall: nameWall(shape) }));
+const ids = [...new Set(TRIOS.flat().map((d) => d.id))];
+const titles = Object.fromEntries(ids.map((id) => {
+  const work = workById(id);
+  if (!work) throw new Error(`trios.ts 裡的 "${id}" 不在 works.ts`);
+  return [id, { title: work.title, href: work.href }];
+}));
+---
+<section class="op" id="opening" aria-label="開場" data-titles={JSON.stringify(titles)}>
+  <div class="op-field">
+    <div class="op-behind" inert data-nosnippet>
+      {TRIOS[0].map(({ id }) => <a href={titles[id].href}><img alt="" width="1200" height="750" decoding="async" /><b>{titles[id].title}</b></a>)}
+    </div>
+    {shapes.map(({ shape, wall }) => (
+      <svg class:list={['op-name', shape]} viewBox={`0 0 ${wall.cols} ${wall.rows}`} aria-hidden="true">
+        <path d={namePath(wall)} fill="#eaa800" transform="translate(.24 .24)" /><path d={namePath(wall)} fill="#1c1a2b" />
+      </svg>
+    ))}
+  </div>
+  <div class="op-strip">
+    <h1><span class="sr">挫屎勇的個人網站。</span>想不通的東西，<br />我做成可以玩的。</h1>
+    <p class="op-say" role="status">打磚塊，磚就是我的名字。</p>
+    <p class="op-tools">
+      <button type="button" class="op-again" hidden>拉下鐵門，再打一次</button>
+      <button type="button" class="op-pause" aria-pressed="false" aria-label="暫停">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z" /><path class="on" d="M7 4l13 8-13 8z" /></svg>
+      </button>
+      <button type="button" class="op-sound" aria-pressed="false" aria-label="聲音">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" fill="currentColor" stroke-linejoin="round" /><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="m17 9.5 5 5m0-5-5 5" /></svg>
+      </button>
+      <a href="#rooms" class="op-down" aria-label="樓下還有人住"><span>樓下還有人住</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M5.5 13l6.5 6.5 6.5-6.5" /></svg></a>
+    </p>
+  </div>
+</section>
+
+<script>
+  import { mountOpening } from '@/lib/home/stage';
+  const root = document.getElementById('opening')!;
+  mountOpening(root, JSON.parse(root.dataset.titles!));
+</script>
+
+<style>
+  .op { display: flex; flex-direction: column; height: calc(100svh - var(--shell-bar-h)); min-height: 520px; max-height: 1100px; background: #ffc61a; color: #1c1a2b; }
+  .op-field { position: relative; flex: 1; min-height: 0; overflow: hidden; container-type: size; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+  .op-field :global(canvas) { z-index: 2; pointer-events: none; }
+
+  /* 名字的大小由寬和高一起決定：下面至少留四成五的地方讓球飛 */
+  .op-name { position: absolute; z-index: 1; left: 50%; top: max(20px, 5.5cqh); translate: -50% 0; overflow: visible; }
+  .wide { width: min(84cqw, 55cqh * 74 / 24); height: auto; aspect-ratio: 74 / 24; }
+  .tall { display: none; width: min(91cqw, 46cqh * 56 / 40); height: auto; }
+  .op[data-mode] .op-name { visibility: hidden; }
+
+  .op-behind { position: absolute; inset: 0; background: #1c1a2b; visibility: hidden; }
+  .op[data-mode] .op-behind { visibility: visible; }
+  .op-behind a { position: absolute; top: 0; bottom: 0; overflow: hidden; border-left: 10px solid #1c1a2b; color: inherit; text-decoration: none; }
+  .op-behind a:first-child { border-left: 0; }
+  .op-behind img { position: absolute; inset: 0 -4%; width: 108%; max-width: none; height: 100%; object-fit: cover; translate: calc(var(--look, 0) * 26px) 0; }
+  .op-behind img:not([src]) { visibility: hidden; }
+  .op-behind b {
+    position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 10px 20px 12px; background: #1c1a2b; color: #fff;
+    font: 400 clamp(18px, 2.6cqw, 40px)/1.2 var(--home-round); translate: 0 101%; transition: translate 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .op[data-mode='down'] .op-behind b { translate: 0 0; }
+  .op[data-mode='down'] a:nth-child(2) b { transition-delay: 0.09s; }
+  .op[data-mode='down'] a:nth-child(3) b { transition-delay: 0.18s; }
+  .op[data-mode='down'] .op-field { cursor: default; }
+  .op-behind a:hover b, .op-behind a:focus-visible b { background: #ffc61a; color: #1c1a2b; }
+  .op-behind a:focus-visible { outline: 6px solid #ffc61a; outline-offset: -6px; }
+
+  .op-strip { flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 32px; min-height: 92px; padding: 12px var(--shell-pad) 14px; }
+  .op-strip h1 { font: 400 clamp(24px, 2.6vw, 38px)/1.2 var(--home-round); }
+  .op-say { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .op-tools { display: flex; align-items: center; justify-content: flex-end; }
+  .op-tools > * { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 11px; border: 0; background: none; font: 400 17px/1 var(--home-round); text-decoration: none; justify-content: center; white-space: nowrap; }
+  .op-tools > [hidden] { display: none; }
+  .op-tools > :hover { background: #1c1a2b; color: #ffc61a; }
+  .op-tools > .op-again { background: #1c1a2b; color: #ffc61a; margin-right: 8px; padding: 0 18px; }
+  .op-tools > .op-again:hover { background: #e2321f; color: #fff; }
+  .op-tools > :focus-visible { outline: 3px solid #1c1a2b; outline-offset: 3px; }
+  [aria-pressed='true'] .off, [aria-pressed='false'] .on { display: none; }
+
+  @media (max-width: 1100px) { .op-strip { grid-template-columns: 1fr auto; } .op-say { grid-row: 2; } .op-tools { grid-row: 1 / 3; grid-column: 2; } }
+  @media (min-width: 701px) { .op-strip h1 br { display: none; } }
+
+  /* 直的螢幕：字換成瘦高的，下面一條改成三層 */
+  @media (max-width: 700px), (max-aspect-ratio: 4/5) {
+    .wide { display: none; }
+    .tall { display: block; }
+    .op-strip { grid-template-columns: 1fr auto; gap: 0 8px; padding: 10px 16px 12px; }
+    .op-strip h1 { grid-column: 1 / 3; font-size: clamp(25px, 7.4vw, 44px); line-height: 1.22; }
+    .op-strip h1 br { display: inline; }
+    .op-say { grid-row: 2; font-size: 15px; line-height: 1.4; }
+    .op-tools { grid-row: 2; grid-column: 2; margin-right: -10px; }
+    .op-tools > .op-again { margin-right: 0; font-size: 15px; padding: 0 12px; }
+    .op-down span { display: none; }
+    .op-behind b { padding: 8px 10px 10px; font-size: clamp(16px, 5cqw, 28px); }
+    .op-behind a { border-left-width: 6px; }
+  }
+  @media (max-width: 700px) and (max-height: 640px) { .op-strip h1 { font-size: 21px; } .op-strip h1 br { display: none; } }
+  @media (max-height: 560px) and (min-aspect-ratio: 4/5) { .op { height: 100svh; } .op-strip { min-height: 60px; padding-block: 4px; } }
+  @media (prefers-reduced-motion: reduce) { .op-behind b { transition: none; } .op-behind img { translate: none; } }
+</style>
