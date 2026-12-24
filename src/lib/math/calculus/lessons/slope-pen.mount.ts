@@ -8,6 +8,8 @@ export function mountPen(stage: HTMLElement, table: HTMLElement, remark: HTMLEle
   const rows = [...table.querySelectorAll<HTMLButtonElement>('button')];
   let at = 0;
   const look: PenLook = { s: SPECIMENS[0], prev: SPECIMENS[0], k: 1, x: -1.1, trace: traces[0] };
+  // 起點左邊那一小段先描好，一路往右推到底就算描完
+  look.trace.mark(look.s.from, look.x);
 
   const paper = createPaper(stage, {
     label: '一條曲線，上面貼著一把會跟著傾斜的尺。推著它走，紅筆就把每一點的斜率記成高度',
@@ -67,7 +69,7 @@ export function mountPen(stage: HTMLElement, table: HTMLElement, remark: HTMLEle
       if (k < 1) return;
       tip.show(true);
       tip.put([x1, 0]);
-      look.trace.mark(x1);
+      look.trace.mark(look.s.from, x1);
     }, { ease: ease.inOutCubic });
   };
   rows.forEach((r, i) => r.addEventListener('click', () => pick(i)));

@@ -3,6 +3,9 @@ import { clamp, ease } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx } from '@/lib/math/paper';
 import { MACHINES, VIEW, drawWeave, slopes, span, stops, written, type Machine, type Stop } from './chain-weave';
 
+/** 方向鍵一步 */
+const STEP = 0.05;
+
 const mix = (a: Machine, b: Machine, k: number): Machine => ({
   name: b.name,
   at: (v) => a.at(v) + (b.at(v) - a.at(v)) * k,
@@ -45,10 +48,12 @@ export function mountWeave(stage: HTMLElement) {
   const tip = paper.grip({
     at: [look.x, 2],
     label: 'x 尺上的一小段，左右推',
-    step: 0.05,
+    step: STEP,
     lock: ([x]) => {
       const u = clamp(x, ...span(look.f, look.g));
-      const near = halts.find((s) => Math.abs(s.x - u) * paper.ux < 7);
+      // 拖的時候吸 7px；方向鍵只吸半步多一點，不然下一步又被吸回來，永遠走不過去
+      const reach = stage.querySelector('.paper-grip[data-held]') ? 7 / paper.ux : STEP * 0.52;
+      const near = halts.find((s) => Math.abs(s.x - u) < reach);
       return [near?.x ?? u, 2];
     },
     move: ([x]) => {
@@ -70,7 +75,7 @@ export function mountWeave(stage: HTMLElement) {
     if (test.passed) return;
     if (!stuck) return say(`z 還在動，是 x 的 ${num(Math.abs(written(slopes(look.f, look.g, look.x))))} 倍`);
     const { why } = stuck;
-    if (first === why) return say(why === 'f' ? '這裡也是 y 先停的。找一個 y 還在動的' : '這裡也是 g 壓平的。找一個 y 自己就停住的');
+    if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);
     if (test.passed) {
       // 骨架把章蓋在第一張圖上，可是眼睛在這一張
