@@ -29,7 +29,7 @@ import { PLACES, type PlaceId } from '@/lib/rf/map/places';
 import { distanceKm, earthBulgeM, link, terrainLossDb } from '@/lib/rf/map/sight';
 import { frame } from '@/lib/rf/map/view';
 import { book, SURPRISES, TOLLS_KM, tooHeavy, type GearId } from '@/lib/rf/lessons/link-budget';
-import { BANDS, cutTo, HANDS, hump, mastFor, measure, peakGap, POLES, shareOf, shareText, TAIPEI_101_M, tallest } from '@/lib/rf/lessons/fresnel';
+import { BANDS, cutTo, HANDS, hump, mastFor, measure as measureCut, peakGap, POLES, shareOf, shareText, TAIPEI_101_M, tallest } from '@/lib/rf/lessons/fresnel';
 import { arrange } from '@/components/rf/link-budget/labels';
 import { drawGridPaper, drawTape, drawTolls, edgeText, measurer } from '@/components/rf/link-budget/paper';
 import { close, drawScene, paperBox, tall, wide } from '@/components/rf/fresnel/scene';
@@ -153,17 +153,17 @@ function check(label: string, ok: boolean, detail: string) {
 
   const cut = cutTo(PLACES.hut);
   const hill = hump(cut);
-  const loss = (h: number, mhz = 923) => measure(cut, { ...POLES, mhz, peak: { d: hill.d, u: POLES.fromM + h } });
+  const loss = (h: number, mhz = 923) => measureCut(cut, { ...POLES, mhz, peak: { d: hill.d, u: POLES.fromM + h } });
   check('線沒碰到山，電已經少一大半', loss(-3).clear && shareOf(loss(-3).lossDb) < 0.25, `差 3 公尺，剩 ${shareText(loss(-3).lossDb)}`);
   const gap = BANDS.map((b) => loss(-6, b.mhz).lossDb);
   const wall = BANDS.map((b) => loss(10, b.mhz).lossDb);
   check('有縫：頻率越高收得越少', gap.every((x, i) => !i || x <= gap[i - 1]) && gap[0] > gap[3], gap.map((x) => f(x, 1)).join(' ≥ '));
   check('擋住：頻率越低收得越少', wall.every((x, i) => !i || x > wall[i - 1]), wall.map((x) => f(x, 1)).join(' < '));
-  const hand = measure(cut, HANDS);
+  const hand = measureCut(cut, HANDS);
   check('手拿著，擋路的是腳邊的地', hand.tight.d < 0.1 && hand.lossDb > 10, `最擠的地方在 ${f(hand.tight.d * 1000, 0)} m，收 ${f(hand.lossDb, 1)} dB`);
   check('桿子三公尺多，地面一點都不收', mastFor(cut) > 3 && mastFor(cut) < 4, `${f(mastFor(cut), 1)} m`);
   const low = { ...POLES, peak: hill };
-  check('一開頁，山尖離視線 31 公尺', Math.round(peakGap(cut, low, hill)) === 31, `${f(peakGap(cut, low, hill), 1)} m（最擠的地方卻在 ${f(measure(cut, low).tight.d * 1000, 0)} m，差 ${f(measure(cut, low).tight.gap, 1)} m）`);
+  check('一開頁，山尖離視線 31 公尺', Math.round(peakGap(cut, low, hill)) === 31, `${f(peakGap(cut, low, hill), 1)} m（最擠的地方卻在 ${f(measureCut(cut, low).tight.d * 1000, 0)} m，差 ${f(measureCut(cut, low).tight.gap, 1)} m）`);
   const gate = cutTo(PLACES.trailhead);
   const wallAt = tallest(gate, HANDS);
   const along = (i: 'x' | 'y') => gate.from[i] + ((gate.to[i] - gate.from[i]) * wallAt.d) / gate.km;
@@ -353,11 +353,11 @@ ok('山的剖面：推到底、拔到頂、三座 101', () => {
     const base = { width, height, time: 1, share: 0.25, paper: paperBox(width, height), traces: ['LoRa', '433 MHz'].map((name) => ({ name, short: name, points: [[-20, 1], [10, 0.05]] as [number, number][] })), names: ['a', 'b'] as [string, string] };
     for (const { mhz } of BANDS) {
       const setup = { ...POLES, mhz, peak };
-      drawScene(paint(), { ...base, cam: wide(hut, width, height), cut: hut, setup, reading: measure(hut, setup), pen: 27, mark: 10 });
+      drawScene(paint(), { ...base, cam: wide(hut, width, height), cut: hut, setup, reading: measureCut(hut, setup), pen: 27, mark: 10 });
     }
-    drawScene(paint(), { ...base, cam: close(width, height), cut: hut, setup: HANDS, reading: measure(hut, HANDS), pen: 1.5, grown: 0.4 });
+    drawScene(paint(), { ...base, cam: close(width, height), cut: hut, setup: HANDS, reading: measureCut(hut, HANDS), pen: 1.5, grown: 0.4 });
     const high = { ...HANDS, fromM: 1595 };
-    drawScene(paint(), { ...base, cam: tall(gate, width, height), cut: gate, setup: high, reading: measure(gate, high), pen: 1595, towers: [0, 0, 300] });
+    drawScene(paint(), { ...base, cam: tall(gate, width, height), cut: gate, setup: high, reading: measureCut(gate, high), pen: 1595, towers: [0, 0, 300] });
   }
 });
 
