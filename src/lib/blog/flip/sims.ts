@@ -1,5 +1,5 @@
 /**
- * 塗鴉裡會動的東西有一半是真的算出來的（打磚塊、貪吃蛇、車流、碰撞）。
+ * 塗鴉裡會動的東西有一半是真的算出來的（打磚塊、貪吃蛇、車流、碰撞、迷宮）。
  * 第一次用到時整段算完存起來，之後畫第幾格就查第幾格，才能倒著翻。
  */
 import { dice, H, mix, TAU, W } from './pen';
@@ -229,3 +229,56 @@ export const siege = once(() => {
   }
   return frames;
 });
+
+/* ---- 迷宮：文章裡的 DFS，挖到沒地方去就退回來；最長的路是真的量出來的 ---- */
+export const MAZE_W = 16;
+export const MAZE_H = 10;
+export const digMaze = once(() => {
+  const n = MAZE_W * MAZE_H;
+  const near = (k: number) => [k % MAZE_W ? k - 1 : -1, (k + 1) % MAZE_W ? k + 1 : -1, k - MAZE_W, k + MAZE_W].filter((q) => q >= 0 && q < n);
+  const roll = dice(24);
+  /** 第幾步挖到這一格 */
+  const dugAt = Array<number>(n).fill(-1);
+  const open: number[][] = Array.from({ length: n }, () => []);
+  const moves = [0];
+  const back = [0];
+  dugAt[0] = 0;
+  while (back.length) {
+    const here = back.at(-1)!;
+    const fresh = near(here).filter((q) => dugAt[q]! < 0);
+    if (fresh.length) {
+      const next = fresh[Math.floor(roll() * fresh.length)]!;
+      dugAt[next] = moves.length;
+      open[here]!.push(next);
+      open[next]!.push(here);
+      back.push(next);
+      moves.push(next);
+    } else {
+      back.pop();
+      if (back.length) moves.push(back.at(-1)!);
+    }
+  }
+  // 退回起點那一段沒東西可看
+  moves.length = Math.max(...dugAt) + 1;
+  const walls = Array.from({ length: n }, (_, a) => near(a).filter((b) => b > a && !open[a]!.includes(b)).map((b): [number, number] => [a, b])).flat();
+  /** 從一格走到最遠的那一格 */
+  const farthest = (from: number): number[] => {
+    const paths = new Map([[from, [from]]]);
+    for (const [k, way] of paths) for (const q of open[k]!) if (!paths.has(q)) paths.set(q, [...way, q]);
+    return [...paths.values()].at(-1)!;
+  };
+  return { moves, dugAt, walls, longest: farthest(farthest(0).at(-1)!) };
+});
+
+/* ---- 俄羅斯方塊：九塊填滿左邊九欄的四排，右邊留一條縫；字母就是掉下來的順序，J、K 疊在上面 ---- */
+const WELL = [
+  'JJ....KK.',
+  'JJ....KK.',
+  'GGGEEFIII',
+  'GCBEEFFIH',
+  'CCBDDAFHH',
+  'CBBDDAAAH',
+];
+/** 每一塊的四格，[欄, 從底下數第幾排] */
+export const STACK: [number, number][][] = [...'ABCDEFGHIJK'].map((name) =>
+  WELL.flatMap((row, r) => [...row].flatMap((ch, c): [number, number][] => (ch === name ? [[c, WELL.length - 1 - r]] : []))));

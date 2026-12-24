@@ -4,7 +4,7 @@
  * 每張都有一樣東西是紅的，眼睛就看那裡。
  */
 import { between, clamp, H, mix, ramp, TAU, W, walk, type Pen, type Pose, type Pt } from './pen';
-import { along, breakout, CALM_FROM, CARS, COLS, elastic, lossy, siege, snake, TOWERS, traffic } from './sims';
+import { along, breakout, CALM_FROM, CARS, COLS, digMaze, elastic, lossy, MAZE_H, MAZE_W, siege, snake, STACK, TOWERS, traffic } from './sims';
 
 export interface Doodle {
   /** 一輪幾格 */
@@ -127,39 +127,18 @@ const serpent: Doodle = {
   },
 };
 
-const STEP = 38;
-const STEP_X = [70, 104, 60, 100, 126, 84, 44, 88];
 const descend: Doodle = {
-  n: (v) => (v ? STEP * 7 : 168),
-  draw(p, i, v) {
+  n: fixed(168),
+  draw(p, i) {
     for (let x = 4; x < 156; x += 9.5) p.path([[x, 3], [x + 4.7, 11], [x + 9.5, 3]], { w: 1.1 });
     p.line(3, 3, 3, 98, { w: 0.9 });
     p.line(157, 3, 157, 98, { w: 0.9 });
-    const plat = (x: number, y: number, red = false) => {
+    const plat = (x: number, y: number) => {
       if (y < 10 || y > 99) return;
-      p.line(x - 18, y, x + 18, y, { w: 1.6, c: red ? p.red : p.ink });
+      p.line(x - 18, y, x + 18, y, { w: 1.6 });
       p.hatch(x - 18, y, 36, 3.6, 4);
     };
-    if (v) {
-      // 成功版：一格一格往下跳，天花板追不到
-      const k = floor(i / STEP), t = (i % STEP) / STEP;
-      const cam = (i / STEP) * 27;
-      const Y = (s: number) => 56 + s * 27 - cam + 6;
-      STEP_X.forEach((x, s) => s < 8 && plat(x, Y(s), s === 7));
-      const last = k >= 7;
-      const a = STEP_X[min(k, 7)]!, b = STEP_X[min(k + 1, 7)]!;
-      const d = b > a ? 1 : -1;
-      const edge = a + d * 15;
-      if (last || t < 0.52) p.man(mix(a, edge, ramp(t, 0.1, 0.52)), Y(k), walk(i / 9, { d, h: 27 }));
-      else {
-        const u = (t - 0.52) / 0.48;
-        const [x] = toss([edge, 0], [b, 0], 0, u);
-        const y = mix(Y(k), Y(k + 1), u * u) - sin(u * PI) * 5;
-        p.man(x, y, { d, h: 27, legs: [0.5, -0.3], knees: [0.7, 0.8], arms: [2.3, -2.1], elbows: [0.3, 0.3] });
-      }
-      return;
-    }
-    // 失敗版：左想右想，越想越快，直到被頂到天花板
+    // 站在第一階上左想右想，越想越快，直到被頂到天花板
     const y = 88 - min(i, 122) * 0.4;
     plat(80, y);
     plat(34, y + 34);
@@ -865,15 +844,16 @@ const storm: Doodle = {
 
 /* ------------------------------------------------ AI */
 
-/** 一人一機疊磚：8 欄 × 8 塊，分成七段疊完，每篇演其中一段 */
-const PER = 9.15;
+/** 一人一機疊磚：8 欄 × 8 塊，分成四段疊完，每篇演其中一段。最後一篇留一點時間給他們高興 */
+const PER = 16.6;
+const BUILD = 400;
 const build: Doodle = {
-  n: fixed(280),
+  n: fixed(BUILD),
   once: true,
   draw(p, i, part) {
     const G = 94, BW = 8.2, BH = 8, X0 = 80 - BW * 4;
     p.line(2, G, 158, G, { w: 1.1 });
-    const total = min(64, (part + i / 280) * PER);
+    const total = min(64, (part + i / BUILD) * PER);
     const placed = floor(total), u = total - placed;
     const spot = (k: number): Pt => [X0 + (k % 8) * BW, G - (floor(k / 8) + 1) * BH];
     const block = (x: number, y: number, k: number) => p.rect(x, y, BW, BH, { w: 1.1, j: 0.3, fill: k % 8 === 7 ? p.red : true, c: k % 8 === 7 ? p.red : p.ink });
@@ -1149,6 +1129,339 @@ const viewport: Doodle = {
   },
 };
 
+/* ------------------------------------------------ Claude 自己寫的那幾篇 */
+
+const numeral = (p: Pen, d: number, x: number, y: number, s: number, c = p.ink, w = 1.7) =>
+  p.curve(DIGITS[d]!.map(([a, b]): Pt => [x + a * s, y + b * s]), { w, c, j: 0.2 });
+
+/** 俄羅斯方塊：右邊留一條縫，別的方塊都先疊，等到長條來才一次消四行 */
+const patience: Doodle = {
+  n: fixed(262),
+  draw(p, i) {
+    const S = 6.8, X = 16, FLOOR = 95, BEAT = 15;
+    const top = (row: number) => FLOOR - (row + 1) * S;
+    const cell = (c: number, y: number, red = false) => p.rect(X + c * S, y, S, S, { w: 1.1, j: 0.25, fill: red ? p.red : true, c: red ? p.red : p.ink });
+    p.path([[X - 1.5, 6], [X - 1.5, FLOOR + 1], [X + S * 10 + 1.5, FLOOR + 1], [X + S * 10 + 1.5, 6]], { w: 1.4 });
+    const bar = STACK.length * BEAT + 22;
+    const landed = bar + 9, gone = landed + 12;
+    const sunk = ramp(i, gone, gone + 8) * 4;
+    STACK.forEach((cells, k) => {
+      const t = i - k * BEAT;
+      if (t < 0) return;
+      const lift = max(0, floor((1 - t / 11) * 12));
+      for (const [c, r] of cells) {
+        if (r < 4 && i >= gone) continue;
+        const y = top(r + lift) + (r >= 4 ? sunk * S : 0);
+        if (y > 5) cell(c, y);
+      }
+    });
+    if (between(i, bar, gone)) for (let r = 0; r < 4; r++) {
+      const y = top(r + max(0, floor((1 - (i - bar) / 9) * 9)));
+      if (y > 5) cell(9, y, true);
+    }
+    // 四行一起亮
+    if (between(i, landed, gone)) for (let r = 0; r < 4; r++) p.line(X, top(r) + S / 2, X + S * 10, top(r) + S / 2, { c: p.red, w: 2.6 });
+    if (between(i, gone, gone + 9)) p.burst(X + S * 5, top(1), 14 + (i - gone) * 2.4, 24 + (i - gone) * 3.2, 14, { c: p.red, w: 1.4 });
+    // 機器人在旁邊等，腳一直點
+    const joy = i >= landed;
+    const tap = i % 16 < 8 ? 0.2 : 0.42;
+    const worry = i > 9 * BEAT && !joy;
+    const { head } = p.man(118, FLOOR, joy
+      ? { d: -1, h: 38, robot: true, arms: [2.3, -2.3], up: abs(sin((i - landed) * 0.32)) * 8 }
+      : { d: -1, h: 38, robot: true, legs: [tap, -0.12], arms: [0.9, 0.75], elbows: [1.7, 1.9], lean: worry ? 0.12 : 0 });
+    if (worry && i % 12 < 7) for (const s of [0, 1]) p.line(head[0] + 9 + s * 4, head[1] - 2 + s * 3, head[0] + 10.5 + s * 4, head[1] + 2 + s * 3, { w: 1.1 });
+    if (joy) return;
+    // 心裡想的那一根
+    p.circle(126, 43, 1.3, { w: 1 });
+    p.circle(130, 37, 2.1, { w: 1 });
+    p.oval(138, 19, 15, 15.5, { w: 1.2 });
+    for (let k = 0; k < 4; k++) p.rect(135.6, 8.6 + k * 5.2, 5.2, 5.2, { w: 1.1, j: 0.2, c: p.red });
+  },
+};
+
+/** 迷宮：一格一格挖到沒地方去，退回來再挖；挖完畫出最長的那條路 */
+const maze: Doodle = {
+  n: fixed(300),
+  draw(p, i) {
+    const { moves, dugAt, walls, longest } = digMaze();
+    const S = 9.6, X = (W - MAZE_W * S) / 2, Y = (H - MAZE_H * S) / 2;
+    const at = (k: number): Pt => [X + ((k % MAZE_W) + 0.5) * S, Y + (floor(k / MAZE_W) + 0.5) * S];
+    const DIG = 210;
+    const now = min(moves.length - 1, floor((i / DIG) * moves.length));
+    p.rect(X, Y, MAZE_W * S, MAZE_H * S, { w: 1.5 });
+    p.g.save();
+    p.g.fillStyle = p.ink;
+    p.g.globalAlpha = 0.2;
+    dugAt.forEach((t, k) => t > now && p.g.fillRect(at(k)[0] - S / 2, at(k)[1] - S / 2, S, S));
+    p.g.restore();
+    // 兩邊都挖過了，中間還隔著的才是牆
+    for (const [a, b] of walls) {
+      if (dugAt[a]! > now || dugAt[b]! > now) continue;
+      const [x, y] = at(b);
+      if (b - a === 1) p.line(x - S / 2, y - S / 2, x - S / 2, y + S / 2, { w: 1.3, j: 0.2 });
+      else p.line(x - S / 2, y - S / 2, x + S / 2, y - S / 2, { w: 1.3, j: 0.2 });
+    }
+    if (i < DIG) return p.dot(...at(moves[now]!), 2.7, p.red);
+    const walked = 1 + ramp(i, DIG + 4, 286) * (longest.length - 1);
+    const pts = longest.slice(0, floor(walked)).map(at);
+    if (pts.length > 1) p.path(pts, { c: p.red, w: 2.3, j: 0.3 });
+    p.dot(...at(longest[0]!), 2.7, p.red);
+    p.dot(...pts.at(-1)!, 2.7, p.red);
+  },
+};
+
+/** 一片筊。平面朝上是紙色，凸面朝上是紅的；turn 是翻到哪裡 */
+function crescent(p: Pen, x: number, y: number, turn: number, spin: number) {
+  const flat = cos(turn) > 0;
+  const k = max(0.14, abs(cos(turn)));
+  p.g.save();
+  p.g.translate(x, y);
+  p.g.rotate(spin);
+  const pts = ([[-12, -4], [-10, 2.5], [-5, 6.5], [0, 7.6], [5, 6.5], [10, 2.5], [12, -4], [6, -1], [0, 0.4], [-6, -1]] as Pt[]).map(([a, b]): Pt => [a, b * k]);
+  p.path(pts, { close: true, w: 1.6, j: 0.3, c: p.red, fill: flat ? true : p.red });
+  if (!flat && k > 0.5) p.curve([[-7, 2.6 * k], [0, 4.6 * k], [7, 2.6 * k]], { w: 0.9, c: p.paper, j: 0.2 });
+  p.g.restore();
+}
+/** 擲三次：前兩次都是笑筊，第三次才是聖筊。[左邊那片平面朝上嗎, 右邊那片] */
+const TOSSES = [[true, true], [true, true], [true, false]] as const;
+const blocks: Doodle = {
+  n: fixed(258),
+  draw(p, i) {
+    const EACH = 86, k = min(2, floor(i / EACH)), f = i - k * EACH;
+    const sides = TOSSES[k]!;
+    const holy = sides[0] !== sides[1];
+    const shown = f > 48;
+    p.line(2, 92, 158, 92, { w: 1.1 });
+    // 神明：看到笑筊就忍不住
+    const laugh = shown && !holy;
+    const shake = laugh ? sin(f * 1.5) * 1.3 : 0;
+    const gx = 128, gy = 30 + shake;
+    p.path([[gx - 20, gy + 26], [gx - 22, gy - 4], [gx - 14, gy - 21], [gx, gy - 25], [gx + 14, gy - 21], [gx + 22, gy - 4], [gx + 20, gy + 26]], { close: true, w: 1.6, fill: true });
+    for (const d of [-1, 1]) {
+      p.line(gx + d * 14, gy - 11 - (laugh ? 2 : 0), gx + d * 4, gy - 10, { w: 2.4 });
+      if (laugh) p.path([[gx + d * 13, gy - 1], [gx + d * 8.5, gy - 5], [gx + d * 4, gy - 1]], { w: 1.5 });
+      else {
+        p.oval(gx + d * 8.5, gy - 3, 4.4, 2.8, { w: 1.2 });
+        p.dot(gx + d * 8.5 - (shown ? 1.6 : 2.4), gy - 2.4, 1.4);
+      }
+    }
+    if (laugh) p.path([[gx - 10, gy + 7], [gx + 10, gy + 7], [gx + 5, gy + 17], [gx - 5, gy + 17]], { close: true, w: 1.5, fill: p.ink });
+    else p.arc(gx, gy + (shown ? 4 : 1), 9, shown ? 0.5 : 0.9, shown ? PI - 0.5 : PI - 0.9, { w: 1.6 });
+    if (laugh) for (const s of [0, 1, 2]) {
+      const u = ((f - 48) * 0.035 + s / 3) % 1;
+      p.line(gx - 26 - u * 9, gy - 8 + s * 8, gx - 30 - u * 9, gy - 9 + s * 8, { w: 1.2 * (1 - u) + 0.3 });
+    }
+    // 丟的人
+    const wind = ramp(f, 0, 9), out = ramp(f, 9, 15);
+    const man: Pose = shown
+      ? holy ? { h: 34, arms: [2.25, -2.25], up: abs(sin(f * 0.34)) * 7 } : { h: 34, lean: 0.16, arms: [0.12, 0.05], elbows: [0.1, 0.1] }
+      : { h: 34, legs: [0.2, -0.2], arms: [mix(mix(0.9, 0.3, wind), 2, out), mix(mix(0.8, 0.2, wind), 1.8, out)], elbows: [0.5, 0.5] };
+    const { hands } = p.man(20, 92, man);
+    for (const q of [0, 1] as const) {
+      const flat = sides[q];
+      const rest: Pt = [q ? 92 : 62, 84 + q * 2];
+      const from: Pt = [28 + q * 3, 62];
+      const end = flat ? 0 : PI;
+      if (f < 12) { crescent(p, hands[0][0] + 4 + q * 5, hands[0][1] - 4 - q * 9, end + 0.9, 0.3); continue; }
+      // 落地之後再彈一下，凸面朝下的多搖兩下
+      const air = clamp((f - 12) / 20), hop = clamp((f - 32) / 10);
+      const land: Pt = [rest[0] - 9, rest[1]];
+      const [x, y] = air < 1 ? toss(from, land, 44 + q * 10, air) : toss(land, rest, 9, hop);
+      const left = (1 - air) * (q ? 5 : 6) * PI + (1 - hop) * TAU * 0.5;
+      const rock = flat && f > 42 ? sin((f - 42) * 0.8) * 0.3 * max(0, 1 - (f - 42) / 22) : 0;
+      crescent(p, x, y, end + left, (1 - air) * (q ? -2.2 : 2.6) + rock + (q ? 0.16 : -0.12));
+    }
+    if (shown && holy && f < 66) p.burst(77, 85, 26, 33, 12, { c: p.red, w: 1.3 });
+  },
+};
+
+/** 身分證字號：中間兩碼對調，警報馬上響；最後兩碼對調，守門的連眼睛都沒睜開 */
+const swapped: Doodle = {
+  n: fixed(250),
+  draw(p, i) {
+    const G = 90;
+    p.line(2, G, 158, G, { w: 1.1 });
+    const PITCH = 12.4, X = 7;
+    const caught = between(i, 44, 100);
+    const slipped = i > 178;
+    /** 兩碼互換：0 是原位，1 是換好了 */
+    const early = ramp(i, 22, 44) - ramp(i, 88, 108), late = ramp(i, 146, 174);
+    p.path([[X, G - 3], [X + 4.6, G - 17], [X + 9.2, G - 3]], { w: 1.8, j: 0.25 });
+    p.line(X + 2, G - 8, X + 7.2, G - 8, { w: 1.6, j: 0.2 });
+    for (let d = 1; d <= 9; d++) {
+      const [t, a] = d === 3 || d === 4 ? [early, 3] : d === 8 || d === 9 ? [late, 8] : [0, 0];
+      const dir = d === a ? 1 : -1;
+      const x = X + (d + (a ? dir * t : 0)) * PITCH;
+      const hop = sin(clamp(t) * PI) * (dir > 0 ? 32 : 12);
+      const culprit = (caught && a === 3) || (slipped && a === 8);
+      const giggle = slipped && a === 8 ? abs(sin(i * 0.5 + d)) * 2.4 : 0;
+      numeral(p, d, x, G - 17 - hop - giggle, 0.98, culprit ? p.red : p.ink, 1.8);
+    }
+    // 警報燈
+    const lit = caught && i % 14 < 9;
+    p.path([[132, 26], [132, 17], [136, 12], [142, 12], [146, 17], [146, 26]], { close: true, w: 1.5, fill: caught ? p.red : true, c: caught ? p.red : p.ink });
+    p.rect(129, 26, 20, 4.5, { w: 1.4, fill: true });
+    p.line(139, 30.5, 139, G, { w: 1.2 });
+    if (lit) p.burst(139, 20, 12, 21, 11, { c: p.red, w: 1.7 });
+    // 守門的：平常打瞌睡，燈亮才跳起來
+    const { head } = p.man(151, G, caught
+      ? { d: -1, h: 34, arms: [1.7, 2.4], elbows: [0.1, 0.1], up: max(0, sin((i - 44) * 0.3)) * 4 * (i < 66 ? 1 : 0) }
+      : { d: -1, h: 34, lean: 0.12 + sin(i * 0.08) * 0.05, arms: [0.2, 0.1], elbows: [0.3, 0.2] });
+    p.path([[head[0] - 6, head[1] - 2.4], [head[0] + 4, head[1] - 2.4], [head[0] + 3.4, head[1] - 6.4], [head[0] - 3.4, head[1] - 6.4]], { close: true, w: 1.2, fill: p.ink });
+    if (!caught) for (const s of [0, 1]) {
+      const u = ((i * 0.014 + s / 2) % 1), z = 1.4 + u * 1.8, x = head[0] + 3 + sin(u * 5) * 1.6, y = head[1] - 11 - u * 15;
+      p.path([[x - z, y - z], [x + z, y - z], [x - z, y + z], [x + z, y + z]], { w: 1.1 });
+    }
+    if (slipped) p.path([[96, 56], [101, 62], [112, 47]], { c: p.red, w: 2.6 });
+  },
+};
+
+/** 名單上長得一樣的，只留最前面那一個 */
+const doubles: Doodle = {
+  n: fixed(236),
+  draw(p, i) {
+    const X = [18, 42, 66, 90];
+    const brother = (x: number, y: number, o: Pose = {}) => {
+      const { head } = p.man(x, y, { h: 34, ...o });
+      p.path([[head[0] - 4.4, head[1] - 1.4], [head[0] - 2, head[1] - 4.8], [head[0] + 3, head[1] - 4.6], [head[0] + 4.4, head[1] - 1.8]], { w: 2 });
+    };
+    const sister = (x: number, y: number, o: Pose = {}) => {
+      const { head, hip } = p.man(x, y, { h: 32, ...o });
+      p.path([[hip[0], hip[1] - 7], [hip[0] + 6, hip[1] + 8], [hip[0] - 6, hip[1] + 8]], { close: true, w: 1.3, fill: true });
+      for (const d of [-1, 1]) p.line(head[0] + d * 3.4, head[1] - 1, head[0] + d * 5, head[1] + 5, { w: 1.4 });
+    };
+    const rows = [{ y: 47, who: brother, n: 4 }, { y: 95, who: sister, n: 3 }];
+    let turn = 0;
+    // 剩下的那一個轉頭找人
+    const after = i > 162;
+    const look = after ? (floor((i - 162) / 18) % 2 ? -1 : 1) : 1;
+    for (const { y, who, n } of rows) {
+      p.line(6, y, 154, y, { w: 0.9 });
+      for (let k = 0; k < n; k++) {
+        const x = X[k]!;
+        if (!k) { who(x, y, after ? { d: look as 1 | -1, lean: 0.06, arms: [0.5, -0.2] } : {}); continue; }
+        const at = 52 + turn++ * 20;
+        if (i < at + 12) who(x, y);
+        const cut = ramp(i, at, at + 7), fade = 1 - ramp(i, at + 12, at + 22) * 0.55;
+        if (cut > 0) p.line(x - 9 * fade, y - 4 - 6 * (1 - fade), x + mix(-9, 9, cut) * fade, y - 4 - mix(0, 28, cut) * fade, { c: p.red, w: 2.2 });
+      }
+    }
+    // 旁邊那幾個只有自己一個樣子，沒事
+    const tall = p.man(116, 47, { h: 39, arms: [0.3, -0.25] }).head;
+    p.path([[tall[0] - 7, tall[1] - 3.6], [tall[0] + 7, tall[1] - 3.6]], { w: 1.6 });
+    p.path([[tall[0] - 4, tall[1] - 3.6], [tall[0] - 4, tall[1] - 10], [tall[0] + 4, tall[1] - 10], [tall[0] + 4, tall[1] - 3.6]], { w: 1.3, fill: p.ink });
+    p.man(142, 47, { d: -1, h: 24, arms: [0.4, -0.4] });
+    const old = p.man(112, 95, { h: 31, lean: 0.24, arms: [0.8, 0.3], elbows: [0.2, 0.2] });
+    p.line(old.hands[0][0], old.hands[0][1], old.hands[0][0] + 3, 95, { w: 1.5 });
+    const band = p.man(140, 95, { d: -1, h: 36, arms: [1.1, -0.3], elbows: [0.8, 0.2] }).head;
+    p.circle(band[0], band[1] - 6.6, 2.6, { w: 1.3 });
+  },
+};
+
+/** 像中文字的一團筆畫，k 一樣就長得一樣 */
+function glyph(p: Pen, k: number, x: number, y: number) {
+  const bits = ((k + 3) * 2654435761) >>> 0;
+  const on = (q: number) => (bits >>> (q + 4)) & 1;
+  const s = { w: 0.95, j: 0.15 };
+  p.line(x - 2.9, y - (on(0) ? 3 : 1.4), x + 2.9, y - (on(0) ? 3 : 1.4), s);
+  if (on(1)) p.line(x, y - 3.8, x, y + (on(2) ? 3.4 : 0.4), s);
+  else p.path([[x - 2.2, y - 1], [x + 2.2, y - 1], [x + 2.2, y + 1.8], [x - 2.2, y + 1.8]], { ...s, close: true });
+  if (on(3)) p.line(x - 0.2, y, x - 3, y + 3.4, s);
+  if (on(4) || !on(3)) p.line(x + 0.2, y, x + 3, y + 3.4, s);
+  if (on(5)) p.line(x - 2.4, y + 3.3, x + 2.4, y + 3.3, s);
+}
+/** 迷你 GPT 寫詩：看一眼書，寫一行；寫完一對，每個字書上都有 */
+const copyist: Doodle = {
+  n: fixed(256),
+  draw(p, i) {
+    const G = 95, LINE = 42;
+    p.line(2, G, 158, G, { w: 1.1 });
+    /** 直行，由右往左 */
+    const spot = (right: number, k: number): Pt => [right - floor(k / 5) * 11, 20 + (k % 5) * 10.4];
+    // 攤開的書立在左邊，稿紙貼在右邊
+    p.path([[4, 11], [51, 9], [51, 71], [4, 73]], { close: true, w: 1.5, fill: true });
+    p.line(28, 73, 28, G, { w: 1.2 });
+    p.path([[20, G], [28, 82], [36, G]], { w: 1.2 });
+    p.rect(108, 9, 47, 63, { w: 1.5, fill: true });
+    p.line(131, 72, 131, G, { w: 1.2 });
+    p.path([[123, G], [131, 82], [139, G]], { w: 1.2 });
+    const line = floor(i / LINE), t = i % LINE;
+    const writing = i < LINE * 4 && t >= 14;
+    const count = i >= LINE * 4 ? 20 : line * 5 + (writing ? min(5, floor((t - 14) / 5.4) + 1) : 0);
+    for (let k = 0; k < 20; k++) glyph(p, k, ...spot(44, k));
+    for (let k = 0; k < count; k++) glyph(p, k, ...spot(148, k));
+    // 對答案：同樣的地方畫紅線
+    for (let q = 0; q < 4; q++) {
+      const u = ramp(i, 176 + q * 13, 188 + q * 13);
+      if (u > 0) for (const right of [44, 148]) p.line(right - q * 11 + 5.3, 15.5, right - q * 11 + 5.3, 15.5 + 50.5 * u, { c: p.red, w: 1.9 });
+    }
+    const done = i >= LINE * 4;
+    const tip = writing ? spot(148, count - 1) : undefined;
+    // 寫一行就走回去看一眼。站在還沒寫的那一邊，不擋字
+    const desk = (q: number) => 126 - q * 11;
+    const back = ramp(t, 0, 5), go = ramp(t, 8, 14);
+    const x = done ? mix(desk(3), 80, ramp(i, LINE * 4, LINE * 4 + 8)) : go ? mix(70, desk(line), go) : line ? mix(desk(line - 1), 70, back) : 70;
+    const reach = tip ? clamp((78 - tip[1]) / 58) : 0;
+    const r = p.man(x, G, done
+      ? { h: 42, robot: true, arms: i > 232 ? [0.2, -0.2] : [1, 0.8], elbows: i > 232 ? [0.1, 0.1] : [2, 2.2] }
+      : writing
+        ? { h: 42, robot: true, lean: 0.08, arms: [1.3 + reach * 1.2, -0.2], elbows: [0.2, 0.2] }
+        : walk(i / 9, { d: t < 8 ? -1 : 1, h: 42, robot: true, ...(back === 1 && t < 9 ? { legs: [0.16, -0.16], knees: [0, 0], lean: 0.2 } : {}) }));
+    // 筆，寫的時候尖端就在字上
+    if (tip) {
+      const [hx, hy] = r.hands[0];
+      p.line(hx, hy, tip[0] - 2, tip[1] + 2, { w: 1.7 });
+      p.dot(tip[0] - 2, tip[1] + 2, 1.7, p.red);
+    }
+  },
+};
+
+/** 時鐘上掛著什麼，它就唸什麼。[牌子上的字, 它唸不唸] */
+const PLATES = [[14, true], [42, true], [62, false], [96, true]] as const;
+const clock: Doodle = {
+  n: fixed(260),
+  draw(p, i) {
+    const G = 94, EACH = 65, k = min(3, floor(i / EACH)), f = i - k * EACH;
+    const [value, reads] = PLATES[k]!;
+    const wrong = value > 24;
+    p.line(2, G, 158, G, { w: 1.1 });
+    const two = (v: number, x: number, y: number, s: number, c: string, w: number) => {
+      numeral(p, floor(v / 10), x - 11.5 * s, y - 7 * s, s, c, w);
+      numeral(p, v % 10, x + 1.5 * s, y - 7 * s, s, c, w);
+    };
+    // 牆上的鐘，指針的位置換成一塊可以翻的牌子
+    const X = 47, Y = 36;
+    p.circle(X, Y, 28, { w: 1.8 });
+    for (let q = 0; q < 12; q++) p.line(X + cos((q * TAU) / 12) * 24, Y + sin((q * TAU) / 12) * 24, X + cos((q * TAU) / 12) * 26.4, Y + sin((q * TAU) / 12) * 26.4, { w: 1.1, j: 0.2 });
+    const flip = k ? clamp(f / 14) : 1;
+    const open = abs(cos(flip * PI));
+    p.g.save();
+    p.g.translate(X, Y);
+    p.g.scale(1, max(0.05, open));
+    p.rect(-19, -13, 38, 26, { w: 1.5, fill: true });
+    two(flip < 0.5 ? PLATES[k - 1]![0] : value, 0, 0, 1.25, p.ink, 2.2);
+    p.g.restore();
+    // 換牌子的人
+    const reach = k ? ramp(f, 0, 6) * (1 - ramp(f, 14, 24)) : 0;
+    p.man(14, G, { h: 40, arms: [mix(0.25, 2.35, reach), -0.2], elbows: [0.1, 0.2] });
+    // 機器人抬頭看，看完就講
+    const puzzled = !reads && f > 20;
+    const near = puzzled ? abs(sin((f - 20) * 0.14)) * 13 : 0;
+    p.man(122 - near, G, { d: -1, h: 44, robot: true, lean: puzzled ? 0.22 : -0.05, arms: [puzzled ? 1 : 0.4, -0.2], elbows: [0.4, 0.2], legs: puzzled ? [0.3, -0.3] : [0.14, -0.14] });
+    if (f < 24) return;
+    const c = wrong && reads ? p.red : p.ink;
+    if (reads) {
+      p.path([[96, 5], [150, 5], [150, 36], [130, 36], [123, 43], [122, 36], [96, 36]], { close: true, w: 1.5, c });
+      two(value, 123, 20.5, 1.35, c, 2.6);
+    } else {
+      // 不收這一個，走過去再看一次
+      const x = 112 - near * 0.8;
+      p.curve([[x, 16], [x + 2, 9], [x + 9, 9], [x + 10, 16], [x + 5, 21], [x + 5, 27]], { w: 2.4 });
+      p.dot(x + 5, 32.5, 1.7);
+    }
+  },
+};
+
 /* ------------------------------------------------ 還沒配到塗鴉的新文章：一個邊走邊看書的人 */
 
 const reader: Doodle = {
@@ -1175,7 +1488,7 @@ const reader: Doodle = {
 const CAST: Record<string, [Doodle, number?]> = {
   'breakout-ai': [bricks],
   'snake-rl-evolution-zen': [serpent],
-  'stairs-rl-success': [descend, 1],
+  'stairs-rl-success': [descend],
   'pachinko-state-machine': [pachinko],
   'traffic-flow-simulation': [ring],
   'phaser-tech-selection': [fighter],
@@ -1194,9 +1507,10 @@ const CAST: Record<string, [Doodle, number?]> = {
   'mnist-browser-ml': [digits],
   'lora-meshtastic-intro': [relay],
   'meshtastic-broadcast-storm': [storm],
-  'collaborating-with-ai-3-guiding': [build, 2],
-  'collaborating-with-ai-5-trust': [build, 4],
-  'collaborating-with-ai-7-casestudy': [build, 6],
+  'collaborating-with-ai-3-guiding': [build, 0],
+  'collaborating-with-ai-5-trust': [build, 1],
+  'collaborating-with-ai-7-casestudy': [build, 2],
+  'nineteen-identical-notes': [build, 3],
   'ai-evolution-part1-awakening': [svm],
   'coding-evolution-from-pointers-to-prompts': [typist],
   'age-of-delegated-living': [couch],
@@ -1204,6 +1518,13 @@ const CAST: Record<string, [Doodle, number?]> = {
   'paradox-of-capability': [masks],
   'astro-migration': [moving],
   'html-css-viewport-units': [viewport],
+  'tetris-ai-learns-to-wait': [patience],
+  'ten-ways-to-dig-a-maze': [maze],
+  'fair-moon-blocks': [blocks],
+  'taiwan-id-check-digit-holes': [swapped],
+  'drop-duplicates-116-people': [doubles],
+  'tiny-gpt-memorized-tang-poems': [copyist],
+  'the-clock-says-42': [clock],
 };
 
 export function castOf(slug: string): { doodle: Doodle; variant: number } {
