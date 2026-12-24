@@ -234,6 +234,7 @@ const brass = [
     .bench .play[data-for='turn'] { grid-template-columns: 1fr auto !important; justify-items: start; align-items: center; }
     .play[data-for='turn'] .how { grid-column: 1 / -1; }
     .bench .play :global(.ph-knob) { --d: 76px !important; }
+    .bench .play[data-for='turn'] :global(.ph-key) { padding-inline: 12px; white-space: nowrap; }
 
     /* 兩個 ω 要並排比；矩陣自己一行 */
     .eq :global(.katex) { font-size: min(1.15em, calc((100vw - 80px) * 0.0585)); }
@@ -300,6 +301,9 @@ const brass = [
     // 正在看機器的人才跟著捲；捲下去讀銘牌的不要拉回來
     if (text && played && stage.getBoundingClientRect().top >= 0) bringIntoView(stage, left);
   };
+
+  /** 按了會讓機器動的鍵：先把機器帶回畫面裡。手機上它可能在上面，看不到就等於沒反應（而且畫面外是停著的） */
+  const watch = () => bringIntoView(stage, left);
 
   /* ---------------- 規矩 ---------------- */
 
@@ -380,6 +384,7 @@ const brass = [
     // 跳著玩的人沒找過銅牌，第三題用得到，先掛上去
     if (act === 'turn') for (const mode of ['together', 'apart'] as const) if ($<HTMLButtonElement>(mode).disabled) hang(mode, false);
     touched();
+    watch();
   };
 
   root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -395,15 +400,18 @@ const brass = [
       sound.click({ freq: 1500 });
       if (bench.running || bench.from[0] !== -1 || bench.from[1] !== 0) bench.clamp([-1, 0], true);
       else bench.release();
+      watch();
     });
   }
   const letGo = button('co-go', () => {
     touched();
+    watch();
     if (bench.running) bench.clamp();
     else bench.release();
   });
   button('co-mess', () => {
     touched();
+    watch();
     // 避開剛好就是銅牌那兩種的，要亂才好看
     const a = 0.5 + Math.random() * 0.5;
     const b = (0.1 + Math.random() * 0.45) * a;
@@ -416,6 +424,7 @@ const brass = [
       sound.click({ freq: 700 });
       choose(null);
       bench.replay(mode);
+      watch();
     });
   }
 
@@ -447,6 +456,7 @@ const brass = [
     sound.thud({ freq: 240, gain: 0.4, release: 0.08 });
     say('');
     turnSpring(TIED);
+    watch();
   };
   showSpring();
 

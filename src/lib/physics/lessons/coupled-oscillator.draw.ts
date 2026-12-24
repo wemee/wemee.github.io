@@ -83,7 +83,7 @@ const place = (st: Stage, bench: Bench, x: Pair) => {
 };
 /** 手指碰到哪一顆：球本身，或那根桿子的下半截（球晃得快，桿子比較好抓） */
 export function touching(st: Stage, bench: Bench, p: { x: number; y: number }): 0 | 1 | null {
-  const reach = Math.max(28, st.bob * 1.35);
+  const reach = Math.max(34, st.bob * 1.35);
   const far = place(st, bench, bench.sim.x).bobs.map((b, i) => {
     const [ax, ay] = [st.pivot[i] + (b.x - st.pivot[i]) * 0.45, st.top + (b.y - st.top) * 0.45];
     const t = Math.max(0, Math.min(1, ((p.x - ax) * (b.x - ax) + (p.y - ay) * (b.y - ay)) / ((b.x - ax) ** 2 + (b.y - ay) ** 2)));
