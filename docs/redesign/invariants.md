@@ -253,7 +253,7 @@
 | 15×15 | 28.6 | 33 |
 | 20×20 | 8.0 | 95 |
 
-- AI 模式的地圖不要超過 12×12。文章 `snake-rl-architecture.md:146` 說 32×32 也能用，和 20×20 的實測不符；內文不改，但新頁面不要照抄這句。
+- AI 模式的地圖不要超過 12×12。文章 `snake-rl-architecture.md:146` 說 32×32 也能用，和 20×20 的實測不符；文章翻新時要一起改正。
 - `snake_weights.json`（11 維舊模型，`Compact11Extractor`）目前沒有頁面在用，平均蛇長 16.2。
 
 ### 2.4 手寫辨識（CNN）
@@ -367,7 +367,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 3.8 文章內文直接連到作品的位置
 
-檔案都在 `src/content/blog/`。內文不可改，所以網址和文中提到的功能都要還在。
+檔案都在 `src/content/blog/`。內文從 2026-12-24 起可以改（規則在 articles.md），但網址不可失效；作品拿掉文章提過的功能時，要同時改文章。
 
 | 文章 | 行 |
 |---|---|
@@ -664,7 +664,7 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 - `base-200` 沒有定義，用了等於沒寫，出現在 18 個檔案。翻新時會看到「本來就沒效果」的 class，不用還原。
 - 程式碼裡也有直接寫死的 Solarized 色碼，約 32 個檔案，主要是 canvas 繪圖。換主題只改 CSS 變數不會影響它們。
 
-### 9.4 文章內文依賴的樣式（內文不可改，所以一定要提供）
+### 9.4 文章內文依賴的樣式（文章還在用就要提供）
 
 - `lora-meshtastic-intro.md:140,143,146` 用 accent red、yellow、cyan。
 - `meshtastic-broadcast-storm.md:137,138,142,188,198,199,235,264,265` 用 base-900 和 accent。

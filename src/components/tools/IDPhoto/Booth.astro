@@ -1,0 +1,134 @@
+---
+/** 快照亭本體。只有結構與字；會動的在 booth.ts，長相在 booth.css。 */
+import { PAPERS, SPECS } from '@/lib/idphoto/specs';
+import './booth.css';
+
+const groups = (['台灣', '簽證'] as const).map((name) => ({ name, items: SPECS.filter((s) => s.group === name) }));
+const knobs = [
+  { does: 'smaller', label: '縮小', d: 'M5 12h14' },
+  { does: 'bigger', label: '放大', d: 'M5 12h14M12 5v14' },
+  { does: 'left', label: '往左轉一度', d: 'M4.5 5v5.5H10M5 10.5A8 8 0 1 1 6.6 17.6' },
+  { does: 'right', label: '往右轉一度', d: 'M19.5 5v5.5H14M19 10.5a8 8 0 1 0-1.6 7.1' },
+];
+---
+<div class="idp" id="id-photo" data-mode="demo" data-mood="swing">
+  <section class="booth" aria-label="快照亭">
+    <p class="sign" id="idp-sign" role="status"><span>坐好，要拍了。</span><button type="button" class="yes" data-do="yes" hidden>對</button></p>
+
+    <div class="opening">
+      <div class="stage" id="idp-stage" tabindex="0" role="group" aria-label="取景窗。方向鍵移動，加減鍵縮放，中括號轉正" aria-describedby="idp-sign">
+        <canvas class="finder" aria-hidden="true"></canvas>
+        <button type="button" class="tab" data-mark="crown" role="slider" aria-orientation="vertical" aria-label="頭頂的位置"><span>頭頂</span></button>
+        <button type="button" class="tab" data-mark="chin" role="slider" aria-orientation="vertical" aria-label="下巴的位置"><span>下巴</span></button>
+        <p class="count" aria-hidden="true"></p>
+        <i class="flash" aria-hidden="true"></i>
+        <div class="curtain">
+          <svg viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="fold" x2="1"><stop offset="0" stop-color="#b07f00" /><stop offset=".22" stop-color="#ecb100" /><stop offset=".5" stop-color="#ffd047" /><stop offset=".78" stop-color="#f7bb0c" /><stop offset="1" stop-color="#bd8900" /></linearGradient>
+            </defs>
+            {Array.from({ length: 9 }, (_, i) => <path fill="url(#fold)" d={`M${i * 44.4} 0h44.8v388q-22 ${i % 2 ? 20 : 10} -44.8 0z`} />)}
+          </svg>
+          <p aria-hidden="true"><span class="wide">請進</span><span class="slim">省錢證件照</span></p>
+        </div>
+        <i class="rod" aria-hidden="true"></i>
+      </div>
+
+      <div class="dash">
+        <button type="button" class="big" data-do="pick"><span>選一張照片</span></button>
+        <button type="button" class="big" data-do="camera"><span>開鏡頭</span></button>
+        <button type="button" class="big" data-do="flip" hidden><span>換鏡頭</span></button>
+        <div class="knobs" hidden>
+          {knobs.map((k) => <button type="button" data-do={k.does} aria-label={k.label}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={k.d} /></svg></button>)}
+        </div>
+        <button type="button" class="link" data-do="refit" hidden>重新對齊</button>
+        <p class="tip">拖進來、貼上都行。</p>
+      </div>
+
+      <div class="under" aria-hidden="true">
+        <svg viewBox="0 0 512 150">
+          <path fill="#c9c5ba" d="M-900 128H1412V150H-900z" />
+          <ellipse cx="256" cy="136" rx="78" ry="7" fill="#1c1a2b" fill-opacity=".18" />
+          <path fill="#8b8f9d" d="M249 10h14v118h-14z" /><path stroke="#5f6373" stroke-width="2" d="m249 20 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6m-14 4 14 6" />
+          <path fill="#5f6373" d="M206 126h100l8 9H198z" /><path fill="#1c1a2b" d="M190-6h132v14q0 8-8 8H198q-8 0-8-8z" />
+          {[0, 1].map((side) => (
+            <g class="leg" style={`transform-origin:${side ? 296 : 216}px 0`}>
+              <g transform={side ? 'translate(512) scale(-1 1)' : undefined}>
+                <path fill="#ffc61a" d="M199 74h27v30h-27z" /><path fill="#dfa200" d="M199 82h27v4h-27zM199 91h27v4h-27z" />
+                <path fill="#33374f" d="M190-10h46l-6 88h-36z" /><path fill="#23263a" d="M222-10h14l-6 88h-10z" />
+                <path fill="#1c1a2b" d="M197 100h31v18q0 6-6 6h-52q-6 0-5-7 2-7 14-9 13-2 18-8z" /><path fill="#6b6f80" d="M165 119h63v5h-63z" />
+              </g>
+            </g>
+          ))}
+        </svg>
+      </div>
+    </div>
+
+    <div class="side">
+      <h1 class="lettering" aria-label="省錢證件照"><span aria-hidden="true">省</span><span aria-hidden="true">錢</span><span aria-hidden="true">證</span><span aria-hidden="true">件</span><span aria-hidden="true">照</span></h1>
+      <button type="button" class="mute" aria-label="靜音">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /><path class="off" d="m15.5 9.5 5 5m0-5-5 5" /></svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="out" aria-label="印出來的相紙">
+    <div class="who" role="radiogroup" aria-label="這張照片要給誰看">
+      {groups.map((group) => (
+        <p>
+          <span class="where">{group.name}</span>
+          {group.items.map((s) => (
+            <label><input type="radio" name="idp-spec" value={s.id} checked={s.id === 'passport'} /><span>{s.name.replace('簽證', '')}</span></label>
+          ))}
+          {group.name === '台灣' && <label><input type="radio" name="idp-spec" value="custom" /><span>自訂</span></label>}
+        </p>
+      ))}
+    </div>
+    <div class="who-small">
+      <select aria-label="這張照片要給誰看">
+        {groups.map((group) => <optgroup label={group.name}>{group.items.map((s) => <option value={s.id}>{s.name}</option>)}{group.name === '台灣' && <option value="custom">自訂</option>}</optgroup>)}
+      </select>
+    </div>
+
+    <div class="rule">
+      <p class="size"><b>3.5×4.5</b> 公分</p>
+      <p class="custom" hidden>
+        <label><span>寬</span> <input type="number" inputmode="decimal" data-size="w" min="1.5" max="9" step="0.1" value="3.5" /></label>
+        <label><span>高</span> <input type="number" inputmode="decimal" data-size="h" min="1.5" max="9" step="0.1" value="4.5" /></label> 公分
+      </p>
+      <p class="more"></p>
+    </div>
+
+    <div class="tray">
+      <div class="mouth"><div class="sheet"><canvas role="img" aria-label="排好的相紙"></canvas></div></div>
+    </div>
+
+    <ul class="checks" aria-label="退件檢查" hidden></ul>
+
+    <div class="counter">
+      <p class="many"><b>8</b> 張</p>
+      <div class="shop">
+        <div class="papers" role="radiogroup" aria-label="去哪裡印">
+          {PAPERS.map((p) => <label><input type="radio" name="idp-paper" value={p.id} checked={p.id === 'lab'} /><span>{p.name}</span></label>)}
+        </div>
+        <p class="note"></p>
+      </div>
+      <button type="button" class="big save" data-do="save"><span>存下相紙</span></button>
+    </div>
+    <div class="fix">
+      <p>印好拿尺量那條線，<span class="keep">量到 <span class="stepper"><button type="button" data-do="less" aria-label="少 0.1 公分">−</button><output>10.0</output><button type="button" data-do="more" aria-label="多 0.1 公分">＋</button></span> 公分。</span><span class="fixed-by">剛好 10 就是準的。</span></p>
+      <button type="button" class="link" data-do="single">只存單張電子檔</button>
+    </div>
+  </section>
+
+  <div class="bar">
+    <button type="button" class="big" data-do="pick"><span>選一張照片</span></button>
+    <button type="button" class="big" data-do="camera"><span>開鏡頭</span></button>
+    <button type="button" class="big save" data-do="save"><span>存下相紙</span></button>
+  </div>
+</div>
+
+<script>
+  import { mountBooth } from './booth';
+  mountBooth(document.querySelector<HTMLElement>('#id-photo')!);
+</script>
