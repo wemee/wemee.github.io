@@ -31,17 +31,17 @@ const PLANE: Stroke[] = [
   { points: [[0.7, 0.42], [-0.02, -0.42], [-0.16, -0.06]] },
   { points: [[-0.02, -0.42], [0.08, -0.1]] },
 ];
-export const DOODLE: Stroke[] = [
+const DOODLE: Stroke[] = [
   ...place([1.42, 0.96], 0.75, FACE),
   ...place([1.62, -1.12], 0.62, DINO),
   ...place([-1.2, -0.82], 0.78, PLANE),
 ];
 /** 紙飛機後面的虛線 */
-export const TRAIL: Pt[] = smooth([[-1.76, -0.98], [-2.05, -1.3], [-1.75, -1.55], [-1.5, -1.3], [-1.8, -1.12], [-2.35, -1.5]]);
-export const WORD = { text: '勇', at: [-1.35, 1.0] as Pt, size: 1.35 };
+const TRAIL: Pt[] = smooth([[-1.76, -0.98], [-2.05, -1.3], [-1.75, -1.55], [-1.5, -1.3], [-1.8, -1.12], [-2.35, -1.5]]);
+const WORD = { text: '勇', at: [-1.35, 1.0] as Pt, size: 1.35 };
 
 /** 紙。翻到背面時底色暗一點，塗鴉是透過來的 */
-export function drawSheet(p: Plot, m: Mat, strokes: readonly Pt[][] = []): void {
+function drawSheet(p: Plot, m: Mat, strokes: readonly Pt[][] = []): void {
   const { g } = p;
   const [w, h] = HALF;
   const back = det(m) < 0;
@@ -167,7 +167,7 @@ export function column(p: Plot, cells: readonly number[], [x, y]: Pt, width: num
   p.lit = lit;
 }
 /** 一對手寫中括號，x、y 是中心（px） */
-export function brackets(p: Plot, [x, y]: Pt, w: number, h: number, o: { pen?: PenName; alpha?: number } = {}): void {
+function brackets(p: Plot, [x, y]: Pt, w: number, h: number, o: { pen?: PenName; alpha?: number } = {}): void {
   const tick = Math.min(h * 0.12, 9);
   for (const s of [-1, 1]) {
     const e = x + (s * w) / 2;

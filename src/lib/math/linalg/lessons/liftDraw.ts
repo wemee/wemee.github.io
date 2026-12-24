@@ -7,11 +7,11 @@ import { HALF } from './transform';
 import { drawDoodle, drawPin } from './transformDraw';
 
 /** 第二幕的紙縮小一點，旁邊才有地方搬 */
-export const SMALL = 0.5;
+const SMALL = 0.5;
 const W = HALF[0] * SMALL;
 const H = HALF[1] * SMALL;
 const CORNERS: Pt[] = [[-W, -H], [W, -H], [W, H], [-W, H]];
-export const SHEETS = 9;
+const SHEETS = 9;
 
 export interface LiftState {
   /** 最上面那張被推到哪裡 */

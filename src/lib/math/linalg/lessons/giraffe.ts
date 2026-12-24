@@ -36,7 +36,7 @@ const blob = (cx: number, cy: number, r: number, k: number): Pt[] =>
     return [cx + Math.cos(t) * q, cy + Math.sin(t) * q];
   }), 3);
 
-export const GIRAFFE: Part[] = [
+const GIRAFFE: Part[] = [
   // 後面那兩隻腳先畫
   { points: smooth([[0.12, -0.74], [0.06, -1.1], [0.06, -1.56], [-0.05, -1.57], [-0.08, -1.1], [-0.06, -0.78]]), thin: true },
   { points: smooth([[-0.24, -0.75], [-0.26, -1.05], [-0.2, -1.56], [-0.31, -1.57], [-0.4, -1.12], [-0.41, -0.9]]), thin: true },
