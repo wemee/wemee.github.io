@@ -11,6 +11,12 @@ structure of the sibling handoffs at `src/pages/math/linalg/CLAUDE.md` and
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`probstat.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 
+### 第 3、4 課（bayes、mle）
+
+- `bayes`：第一幕的一千個人是一條隊伍 `[漏掉][抓到][冤枉][沒事]`，陽性是中間連續的一段，三支旗子就是這一段的頭、中、尾。**畫面上的數字全部來自人頭**（`heads()`），所以第三次複驗是 7 ÷ 8 = 88%，不是公式的 91%。第二幕 `tackMount`：山＝`Beta(1+鉛筆+墨水, …)`，`stand()` 用累積值取整，永遠剛好兩百人。
+- `mle`：抓點只有一個（旗子），左右是 μ、上下是頂高，用 `widthOf()` 換成 σ。天上的點是整張概似地圖。找到以後 `glued`，手不在旗子上帳篷就自己待在最好的位置，拖腳印就會看到它被拐走。最好的帳篷和線都用公式算，沒有迭代。
+- `HIGH` 是腳印能拖到多右邊；改它要重看三題做不做得到（`mle.test.ts` 有一條專門守這件事）。
+
 ## What's here
 
 6-page teaching subsection.
@@ -22,8 +28,8 @@ copy).
 |------------------|---------|-----------------------|----------------------------------|
 | `distributions`  | 1       | `DistributionScene`   | 5 distributions, PMF/PDF + CDF   |
 | `lln-clt`        | 1       | `LLNCLTScene`         | Mode toggle (LLN / CLT), 4 sources |
-| `bayes`          | 2       | `BayesScene`          | Beta-Binomial conjugate          |
-| `mle`            | 2       | `MLEScatterScene` + `MLEContourScene` (share `MLEModel`) | Drag-on-canvas points |
+| `bayes`          | 2       | `lessons/bayesMount`、`tackMount` | 已改版：一千個小人；圖釘與兩百人的山 |
+| `mle`            | 2       | `lessons/mleMount`、`fitLineMount` | 已改版：帳篷與腳印；紅色正方形塞進框 |
 | `markov`         | 3       | `MarkovScene`         | M-H animation, 4 target densities |
 | `entropy`        | 3       | `EntropyScene`        | Drag-on-canvas bars, 2 distributions |
 
@@ -55,10 +61,8 @@ src/
 │   ├── DistributionScene.ts        # PMF/PDF top + CDF bottom, 5 distributions
 │   ├── LLNCLTScene.ts              # Top: source dist; Bottom: running mean (LLN)
 │   │                               # or sample-mean histogram + normal overlay (CLT)
-│   ├── BayesScene.ts               # Beta(α, β) prior + posterior curves
-│   ├── MLEScene.ts                 # Exports MLEModel (shared data) +
-│   │                               # MLEScatterScene + MLEContourScene.
-│   │                               # Both scenes subscribe via model.onChange().
+│   ├── lessons/                    # 改版後的課。bayes.ts、mle.ts 是規則（有測試），
+│   │                               # *Art.ts 是畫法，*Mount.ts 是接線
 │   ├── MarkovScene.ts              # 2D Metropolis-Hastings + heatmap background
 │   └── EntropyScene.ts             # Two K=5 categorical bar charts side by side
 └── pages/math/probstat/
@@ -105,8 +109,7 @@ block. KaTeX via `tex(s, displayMode)` helper, inject with `set:html`.
 
 ### Add a brand-new page (e.g., Chapter 4: Hypothesis testing, Information geometry)
 1. Create `src/pages/math/probstat/<slug>.astro` (copy `distributions.astro` as the
-   template most-isolated-from-shared-data; copy `mle.astro` if you need a shared
-   model across multiple canvases). The page wraps its body in
+   template most-isolated-from-shared-data). The page wraps its body in
    `<MathLessonLayout section="probstat" slug="<slug>" seoTitle="..."
    seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
    renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
@@ -128,8 +131,8 @@ reads refs. If refs are declared after `new ...Scene(...)`, they're in the
 Temporal Dead Zone and throw a silent ReferenceError that kills the rest of
 the DOMContentLoaded callback. See calculus CLAUDE.md for details.
 
-### Pointer-drag interactions (mle, entropy)
-Both pages use direct pointer event handlers on the canvas (not `mousedown`,
+### Pointer-drag interactions (entropy)
+It uses direct pointer event handlers on the canvas (not `mousedown`,
 not React events). Pattern:
 ```ts
 this.canvas.style.touchAction = 'none'; // disable pull-to-refresh on touch
@@ -137,18 +140,6 @@ this.canvas.addEventListener('pointerdown', handler);
 // On hit, this.canvas.setPointerCapture(e.pointerId) — required so dragging
 // outside the canvas still routes events here.
 ```
-The MLE scene also uses `cursor: grab/grabbing` for affordance.
-
-### Two-canvas pages (mle only)
-`mle.astro` has two canvases (scatter + contour). Pattern:
-1. Define a pure-data model class (`MLEModel`) with `onChange(fn)` subscription.
-2. Define two scene classes; each takes the model in its constructor and
-   subscribes to onChange to re-render.
-3. The page calls `model.regenerate()` / `model.setNoiseSigma(...)`; both
-   scenes update automatically.
-
-Both scenes share the same canvas dimensions (set via CSS `height`), and
-both extend `Canvas2DBase` (DPR + ResizeObserver each).
 
 ### Animation (lln-clt, markov)
 Both use a `requestAnimationFrame` loop that calls a per-frame step
@@ -163,7 +154,6 @@ Speed-per-frame varies by page:
 - All entropy / KL / cross-entropy values are in **bits** (log base 2).
 - Sample variance corrections (n vs n-1) not made — using "true" parameters for
   theoretical curves and treating empirical as descriptive only.
-- MLE for linear regression uses closed-form OLS (no iterative optimizer).
 - M-H acceptance is computed in log-space: `α = exp(curEnergy - proposedEnergy)`
   to avoid underflow with high-energy proposals.
 
@@ -172,7 +162,7 @@ Same conventions as calculus:
 - CSS-pixel coords (DPR already applied in `Canvas2DBase.setupCanvas`).
 - Each scene defines its own world-to-screen helpers; layout is too varied
   to share.
-- Heatmaps (markov, mle-contour) cache an `ImageData` and only rebuild on
+- The markov heatmap caches an `ImageData` and only rebuilds on
   target change / resize.
 
 ### Teaching copy style
