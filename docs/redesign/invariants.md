@@ -40,7 +40,7 @@
 
 #### 記事本：IndexedDB `WemeeQuickMemo`
 
-- 版本 1，object store `notes`，keyPath `id`，index `updatedAt`（非 unique）。設定在 `src/pages/tools/notepad/_NotepadApp.tsx:13-15`，建 store 在 `:27-34`。
+- 版本 1，object store `notes`，keyPath `id`，index `updatedAt`（非 unique）。設定與建 store 都在 `src/lib/notepad/shelf.ts`。新版多了兩個選填欄位 `pinned`、`creases`，舊資料沒有也能讀。
 - 一筆的格式（型別 `:18-22`）：
 
 ```json
@@ -91,13 +91,17 @@
 
 | key | 格式 | 位置 | 備註 |
 |---|---|---|---|
-| `wemee-notepad-keep-styles` | `"true"`／`"false"`，預設 true | 定義 `src/lib/notepad/clipboard.ts:10`；讀寫 `_NotepadApp.tsx:129,135` | 頁面一掛載就會寫 |
+| `wemee-notepad-keep-styles` | `"true"`／`"false"`，預設 true | `src/lib/notepad/desk.ts` | 使用者切換時才寫 |
+| `wemee:notepad:last` | 上次停在哪張、哪個字 | `src/lib/notepad/` | |
+| `wemee:notepad:draft:<id>` | 還沒寫進資料庫的草稿，寫完就刪 | `src/lib/notepad/` | |
 | `wemee:comment-nick` | 純字串 | `src/components/comments/Comments.tsx:8,29,51` | 送出成功才寫 |
 | `tetrisHighScore` | 整數字串 | 現在：`src/lib/games/tetris/records.ts` | 舊版最高分（AI 局也算在內），現在只讀不寫 |
 | `tetrisMuted` | `"1"`／`"0"` | 現在：同上 | 只讀不寫。還沒有 `wemee:sound` 的人，照這個決定要不要靜音 |
 | `stairsHighScore` | 整數字串 | 現在：`src/lib/games/stairs/page.ts` | 舊版分數，現在只讀不寫，另外顯示 |
 | `artilleryBestStage` | 整數字串，最遠過到第幾關 | `src/pages/game/artillery.astro:276-277,325` | 過關才寫 |
-| `wemee.tower-defense.bestWave` | 整數字串 | `src/lib/games/phaser/games/towerdefense/config.ts:54`；`scenes/GameScene.ts:528,538` | |
+| `wemee.tower-defense.bestWave` | 整數字串 | `src/lib/games/towerdefense/game.ts` | 舊紀錄，現在只讀不寫 |
+| `wemee:tower-defense:best`、`wemee:tower-defense:recipes`、`wemee:tower-defense:learned` | 新版的最高波數、食譜、看過的提示 | `src/lib/games/towerdefense/game.ts` | |
+| `wemee:qrcode` | `{ best: 0～1 }`（塗到多壞還讀得到的紀錄） | `src/lib/qrcode/` | |
 | `wemee.tactics.bestDepth` | 整數字串 | 現在：`src/lib/games/tactics/program.ts` 的 `oldBest()` | 舊版打到第幾層，現在只讀不寫，拿來展示 |
 
 如果新版計分或規則變了，用新 key 存新成績，舊 key 留著不動。
@@ -125,7 +129,7 @@
 
 ### 1.3 沒有存任何東西的（讀碼）
 
-- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、id-photo、image-lab、qrcode、test-data、digit-recognition。
+- `/maze/`（只有靜音跟著全站的 `wemee:sound`）、snake（沒有最高分）、warfront、pachinko、collision、phaser-demo、oracle、id-photo、image-lab、test-data、digit-recognition。
 - 沒有 `theme` key（部落格的深色跟著系統），自家程式沒有寫 cookie。
 - `tetris-ai-2ply-hold-v1` 只是設定值：`src/lib/ai/core/Agent.ts` 的快取函式沒有人呼叫，實際不會寫進 localStorage。
 
@@ -558,7 +562,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 - 地圖上的 OpenStreetMap 和 CARTO 標示必須保留。
 
 **本地檔案**
-- `/tools/qrcode/jsQR.min.js`、`/tools/qrcode/qrcode-generator.min.js`（`src/pages/tools/qrcode/index.astro:26-27`）。
+- `/tools/qrcode/jsQR.min.js`（QR Code 工具由 worker 載入）、`/tools/qrcode/qrcode-generator.min.js`（頁面已不用，留給舊網址和測試對照）。
 - `/assets/games/player-sprite.png`（phaser-demo）。
 - `public/libs/cropperjs/`：站內沒有任何引用（實際用的是 npm 的 `react-cropper`）。
 - `heic-to`、`utif` 是動態載入（`src/lib/image.ts:43,50`），不要改成靜態 import，會讓頁面變很肥。
