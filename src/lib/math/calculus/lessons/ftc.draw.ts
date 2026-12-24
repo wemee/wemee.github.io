@@ -255,7 +255,7 @@ function steep(p: Plot, r: Rig, tank: Tank): void {
   p.ink([[x, y], [x + r.second, y - rise]], { pen: 'pencil', part: 'slope', width: 2.2, seed: 33, wobble: 0.3 });
   if (Math.abs(rise) > 2) p.ink([[x + r.second, y], [x + r.second, y - rise]], { pen: 'red', part: 'slope', width: r.small ? 3 : 4, seed: 34, wobble: 0.3 });
   if (r.small) return;
-  write(p.g, '1 秒', x + r.second / 2, y + (f < 0 ? -14 : 15), { pen: 'pencil', size: 17, align: 'center' });
+  write(p.g, '1 秒', x + r.second * (f < 0 ? 0.66 : 0.5), y + (f < 0 ? -14 : 15), { pen: 'pencil', size: 17, align: 'center' });
   // 兩條紅線一樣長，數字也寫同一個
   if (Math.abs(f) < 0.12) return;
   const text = num(Math.abs(f), 1);

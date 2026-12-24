@@ -537,5 +537,5 @@ export function mountWhale(stage: HTMLElement) {
     if (paper.hit([x, y], 9) !== paper.lit) pinPart(paper.lit);
   });
 
-  return { s, paper, cutAt, halveAll, mend, lay, cheer, quiz: test, bill: () => sum, sheets: () => sheets, busy: () => busy, focus };
+  return { s, cutter, paper, cutAt, halveAll, mend, lay, cheer, quiz: test, bill: () => sum, sheets: () => sheets, busy: () => busy, focus };
 }

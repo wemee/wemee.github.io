@@ -33,7 +33,7 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   <Formula
     size="m"
     tex={String.raw`\p{slope}{\frac{d}{dx}}\;\p{area}{\int_a^x f(t)\,dt} = \p{f}{f(x)}`}
-    parts={{ slope: '它這一刻的坡度：往右一秒，往上多少', area: '從 a 到現在塗掉的藍色，也就是流進缸裡的水', f: '這一刻水龍頭開多大。和下面那段紅線一樣長' }}
+    parts={{ slope: '它這一刻多陡：走一秒，升多少', area: '從 a 到現在塗掉的藍色，也就是流進缸裡的水', f: '這一刻水龍頭開多大。和下面那段紅線一樣長' }}
     say="把 f(t) 從 a 積到 x，再對 x 微分，就得到 f(x)"
   />
   <Challenge goals={['考水龍頭：只動把手，讓鴨子照著路走', '考鴨子：只動鴨子，讓水龍頭照著路走']}>按住才會跑，放手就停。邊跑邊看右邊的路要往哪裡彎。</Challenge>
@@ -98,10 +98,16 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
   @media (max-width: 860px) {
+    /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
+    :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
     :global(#stage .stage-stamp) { left: 14px; bottom: 23%; }
-    .said { left: 12px; right: 8px; bottom: 60px; max-width: none; font-size: 15.5px; }
+    .said { left: 62px; bottom: 26px; max-width: calc(100% - 380px); font-size: 17px; }
     /* 右上角是把手的地盤，靜音鈕搬到左下 */
     :global(#stage .mute) { top: auto; right: auto; left: 4px; bottom: 10px; }
+  }
+  /* 和 ftc.draw.ts 的 700 對齊 */
+  @media (max-width: 699px) {
+    .said { left: 12px; right: 8px; bottom: 60px; max-width: none; font-size: 15.5px; }
   }
 </style>
 

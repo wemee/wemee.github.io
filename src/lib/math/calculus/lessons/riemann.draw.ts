@@ -157,11 +157,21 @@ function glow(p: Plot, clip: () => void, sheets: Sheet[] | null): void {
   const { g } = p;
   g.save();
   clip();
-  g.globalCompositeOperation = 'multiply';
-  g.globalAlpha = 0.75;
+  // 藍綠色紙疊螢光筆會變成深綠，所以整張換成黃的；紅角本來就紅，疊上去還是看得出來
+  if (p.lit === 'over') {
+    g.globalCompositeOperation = 'multiply';
+    g.globalAlpha = 0.75;
+  }
   g.fillStyle = YELLOW;
-  if (sheets) for (const s of sheets) g.fillRect(...boxOf(p, s));
-  else g.fillRect(0, 0, p.w, p.px([0, 0])[1]);
+  g.strokeStyle = '#fbfcfe';
+  if (sheets) {
+    for (const s of sheets) {
+      const [x, y, w, h] = boxOf(p, s);
+      g.fillRect(x, y, w, h);
+      g.lineWidth = Math.min(1.8, w / 6);
+      g.strokeRect(x, y, w, h);
+    }
+  } else g.fillRect(0, 0, p.w, p.px([0, 0])[1]);
   g.restore();
 }
 

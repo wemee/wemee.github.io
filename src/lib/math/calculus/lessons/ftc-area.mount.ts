@@ -89,7 +89,7 @@ export function mountArea(stage: HTMLElement, list: HTMLElement, remark: HTMLEle
   pick(0, true);
   if (!reducedMotion()) paper.attract((t) => {
     const { a, b } = PAIRS[0];
-    look.b = a + (b - a) * (0.5 - 0.5 * Math.cos(t * 1.1));
+    look.b = a + (b - a) * (0.5 + 0.5 * Math.cos(t * 1.1));
     look.c = 0.35 * r?.play * Math.sin(t * 0.45);
   });
   paper.onTouch(() => (tickets[0].dataset.done = ''));

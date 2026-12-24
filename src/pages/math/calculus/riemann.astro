@@ -120,6 +120,8 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   /* 剪刀的柄自己就是黃的，不用再墊一個圓 */
   :global(.paper-grip.bare + .paper-blob) { display: none; }
   @media (max-width: 860px) {
+    /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
+    :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
     :global(#stage .stage-stamp) { right: 31%; bottom: 35%; }
     .tally { top: 8px; }
     .have { font-size: 16px; }
@@ -129,9 +131,18 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
     .ledger :global(i) { font-size: 15px; }
     .why { gap: 14px; margin-top: 3px; font-size: 16px; }
     .sw { width: 15px; height: 13px; }
-    .said { left: 12px; bottom: 60px; font-size: 16.5px; }
+    .said { left: 12px; bottom: 26px; font-size: 18px; }
     .stage-tools { left: 10px; justify-content: flex-end; }
     .stage-tools .math-btn { padding-inline: 12px; }
+  }
+  /* 和 riemann.draw.ts 的 700 對齊：再窄，字就和按鈕排不進同一列 */
+  @media (max-width: 699px) {
+    .said { bottom: 60px; font-size: 16.5px; }
+  }
+  @media (max-width: 379px) {
+    .have { font-size: 14px; }
+    .stage-tools { gap: 6px; }
+    .stage-tools .math-btn { padding-inline: 8px; font-size: 15px; }
   }
 </style>
 
