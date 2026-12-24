@@ -32,6 +32,8 @@ const PLANE: Stroke[] = [
   { points: [[0.7, 0.42], [-0.02, -0.42], [-0.16, -0.06]] },
   { points: [[-0.02, -0.42], [0.08, -0.1]] },
 ];
+/** 恐龍的眼睛在紙上的哪裡 */
+export const EYE: Pt = [2.1, -0.7];
 const DOODLE: Stroke[] = [
   ...place([1.42, 0.96], 0.75, FACE),
   ...place([1.62, -1.12], 0.62, DINO),
@@ -253,7 +255,7 @@ export function drawDesk(p: Plot, s: DeskState): void {
       const [x, y] = p.px(v);
       return { x, y, w: s.grab[n] * 2, h: s.grab[n] * 2 };
     });
-    drawWalk(p, m, s.walk, small, [...tips, ...blobs, corner, ...(s.taken ?? [])], s.left);
+    drawWalk(p, m, s.walk, small, [...tips.map((t) => ({ ...t, w: t.w + 14 })), ...blobs, corner, ...(s.taken ?? [])], s.left);
   }
   const width = small ? 4.5 : 6;
   const head = small ? 17 : 22;

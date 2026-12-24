@@ -1,12 +1,12 @@
 /** 矩陣變換第一幕的接線：兩枝箭頭、點一下走過去、在紙上畫、放平、三題 */
 import { clamp, ease, onDrag, reducedMotion } from '@/lib/kit';
-import { createPaper, num, quiz, reveal, sfx, type Grip, type Paper } from '../../paper';
+import { createPaper, num, onLight, quiz, reveal, sfx, type Grip, type Paper } from '../../paper';
 import type { Pt } from '../../paper/pen';
 import { showQuiz } from './coach';
 import type { Box } from './labels';
 import { act, det, gap, I, mix, undo, type Mat } from './mat';
 import { judge, MIRROR, moodOf, onSheet, READ, settle, tidy } from './transform';
-import { drawDesk, grabSize, type Walk } from './transformDraw';
+import { drawDesk, EYE, grabSize, type Walk } from './transformDraw';
 
 export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
   const test = quiz();
@@ -187,15 +187,22 @@ export function mountTransform(stage: HTMLElement, strokes: Pt[][]) {
     const back = undo(now());
     const v = back && tidy(act(back, paper.inv(at)));
     if (!v || !onSheet(v)) return;
+    sfx.tap();
+    walkTo(v);
+  });
+  function walkTo(v: Pt) {
     walk = { v, k: 0 };
     write();
-    sfx.tap();
     const mine = walk;
     void paper.tween(260 + 200 * (Math.abs(v[0]) + Math.abs(v[1])), (k) => (mine.k = k), { ease: (t) => t }).then(() => {
       if (walk !== mine) return;
       sfx.snap();
       reveal('walk');
     });
+  }
+  // 還沒走過路就點公式裡的 x、y：先走到恐龍的眼睛，圖上才有東西可以亮
+  onLight((part) => {
+    if (!walk && part && ['x', 'y', 'v'].includes(part)) walkTo(EYE);
   });
   function write() {
     const say = (v: number, c: string) => (Math.abs(v) < 0.05 ? `${c}的不用走` : `${c}的走 ${num(v, 1)} 步`);
