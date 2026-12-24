@@ -366,7 +366,7 @@ export function start(): void {
       show.t = 0;
       return true;
     }
-    if (f.exact && grip.el.hidden) grip.show(true);
+    if (f.exact && grip.el.hidden && !broken) grip.show(true);
     if (show.wave < 1) {
       show.t += dt;
       if (show.t < 0.45) return true;
@@ -763,6 +763,9 @@ export function start(): void {
   function writeAnswers() {
     // 看不懂的時候圖先留著，淡掉就好
     sheet.classList.toggle('stale', broken !== '');
+    // 抓點也收起來，不然淡掉的地板還拉得動，數字卻不會變
+    if (broken) grip.show(false);
+    else if (view === 'floor' && floor?.exact && show.cut >= floor.beats) grip.show(true);
     let made = '';
     if (broken) made = '';
     else if (ns.length === 1) made = answersOne(ns[0], list[0]).map(answerHTML).join('');
