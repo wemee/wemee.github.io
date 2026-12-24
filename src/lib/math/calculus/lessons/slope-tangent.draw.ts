@@ -278,15 +278,6 @@ function measure(p: Plot, s: Glass, f: Frame, alpha: number): void {
   }
 }
 
-/** 0.0012、3.4×10⁻⁶ */
-export function tiny(v: number): string {
-  const a = Math.abs(v);
-  if (a === 0) return '0';
-  if (a >= 0.001) return num(v, a >= 0.1 ? 2 : a >= 0.01 ? 3 : 4);
-  const e = Math.floor(Math.log10(a));
-  return `${num(v / 10 ** e, 1)}×10⁻${[...String(-e)].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]).join('')}`;
-}
-
 const LABELS = ['×1', '10', '100', '1千', '1萬', '10萬', '100萬', '1千萬'];
 
 /** 鏡框：一圈會轉的刻度。上面的紅色三角形指著現在幾倍 */

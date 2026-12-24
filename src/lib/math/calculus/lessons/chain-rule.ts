@@ -83,9 +83,10 @@ export class Train {
     const i = Math.min(Math.floor(at), N - 1);
     return laps * table[N] + table[i] + (table[i + 1] - table[i]) * (at - i);
   }
-  private invert(table: Float64Array, v: number): number {
-    const laps = Math.floor(v / table[N]);
-    const rest = v - laps * table[N];
+  yOfX = (x: number): number => {
+    const table = this.xs;
+    const laps = Math.floor(x / table[N]);
+    const rest = x - laps * table[N];
     let [lo, hi] = [0, N];
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
@@ -93,12 +94,9 @@ export class Train {
       else hi = mid;
     }
     return (laps + (lo + (rest - table[lo]) / (table[lo + 1] - table[lo])) / N) * LOBE;
-  }
-
+  };
   xOf = (y: number): number => this.read(this.xs, y);
   zOf = (y: number): number => this.read(this.zs, y);
-  yOfX = (x: number): number => this.invert(this.xs, x);
-  yOfZ = (z: number): number => this.invert(this.zs, z);
 
   at(y: number): Moment {
     const p = rho(this.a - y, this.bend);

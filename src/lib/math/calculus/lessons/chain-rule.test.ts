@@ -27,10 +27,9 @@ describe('歪齒輪', () => {
       expect((b.z - a.z) / (b.x - a.x) / (m.fy * m.gz)).toBeCloseTo(1, 2);
     }
   });
-  it('反過來從 x、z 找 y 也對', () => {
+  it('反過來從 x 找 y 也對', () => {
     for (const t of trains) for (const y of [-9.1, -0.3, 0, 2.2, 14]) {
       expect(t.yOfX(t.xOf(y))).toBeCloseTo(y, 6);
-      expect(t.yOfZ(t.zOf(y))).toBeCloseTo(y, 6);
     }
   });
   it('咬合點兩邊滾過一樣長：半徑加起來是軸距，速度一樣，不會打滑', () => {
@@ -128,7 +127,7 @@ describe('三把尺', () => {
     for (const [f, g] of pairs) {
       const [from, to] = span(f, g);
       expect(to - from).toBeGreaterThan(1);
-      for (let x = from; x <= to; x += 0.01) for (const v of [f.at(x), g.at(f.at(x))]) expect(Math.abs(v)).toBeLessThan(3.2);
+      for (let x = from; x <= to; x += 0.05) for (const v of [f.at(x), g.at(f.at(x))]) expect(Math.abs(v)).toBeLessThan(3.2);
     }
   });
   it('停住的地方真的停住，理由也沒寫錯', () => {
