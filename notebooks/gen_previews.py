@@ -954,6 +954,38 @@ def _ablank(figsize=FIGSIZE):
     return fig, ax
 
 
+# ── rl 軌道：都是真的跑出來的結果，不是示意圖 ──
+# 03、05、08 會實際訓練，要幾分鐘；04 讀 gen_rl_nets.py 訓練時存下來的紀錄。
+
+def _rl_run(slug: str, until: str, swap: tuple[str, str] = ("", "")) -> dict:
+    """把 notebook 的程式從頭跑一遍，回傳所有變數。until：跑完含有這段字的那一格就停；swap：換掉一段字再跑。"""
+    import json
+    import random
+
+    import torch
+
+    random.seed(1), np.random.seed(1), torch.manual_seed(1)
+    cells = json.loads((ROOT / f"notebooks/rl/from-scratch/{slug}.ipynb").read_text())["cells"]
+    ns: dict = {}
+    for cell in cells:
+        src = "".join(cell["source"])
+        if cell["cell_type"] == "code" and not src.lstrip().startswith("%"):
+            exec(src.replace("plt.show()", "plt.close()").replace(*swap), ns)
+        if until in src:
+            break
+    return ns
+
+
+def _rl_axes(title: str, xlabel: str, ylabel: str):
+    _set_cjk()
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    ax.set_title(title, fontsize=22, fontweight="bold", color="#073642", loc="left", pad=18)
+    ax.set_xlabel(xlabel, fontsize=16, color="#475b62")
+    ax.set_ylabel(ylabel, fontsize=16, color="#475b62")
+    ax.tick_params(labelsize=14, colors="#475b62")
+    ax.spines[["top", "right"]].set_visible(False)
+    return fig, ax
+
 
 def rl_01_worldview() -> None:
     import gymnasium as gym
