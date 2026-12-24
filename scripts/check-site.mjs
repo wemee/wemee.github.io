@@ -27,10 +27,7 @@ const EXTERNAL = ['/office-smash/'];
 
 // 還沒翻新、先放過的頁與項目。做好了就把那一行刪掉——已經合格還留著會被提醒。
 const LEGACY = {
-  '/maze/': ['description', 'canonical', 'og:image'],
   '/tools/pikmin-t3/': ['description', 'canonical', 'og:image'],
-  '/game/breakout/': ['h1'],
-  '/game/stairs/': ['h1'],
 };
 
 // 簡體獨有字：OpenCC 簡轉繁字表裡、GB2312 有而 Big5 沒有的字，再加上 Big5 雖然有、

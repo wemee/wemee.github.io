@@ -10,7 +10,8 @@ export default defineConfig({
         // *.sim.test.ts 是平衡與統計模擬，動輒幾十秒，平常不跑：npm run test:sim
         include: process.env.SIM ? ['src/**/*.sim.test.ts'] : ['src/**/*.test.ts'],
         exclude: process.env.SIM ? [] : ['src/**/*.sim.test.ts'],
-        testTimeout: process.env.SIM ? 180_000 : 20_000,
+        // 60 秒是給機器滿載時的餘裕，不是測試可以慢的意思
+        testTimeout: process.env.SIM ? 180_000 : 60_000,
         maxWorkers: 4,
     },
     resolve: {

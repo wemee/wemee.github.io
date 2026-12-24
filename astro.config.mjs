@@ -11,12 +11,14 @@ import react from '@astrojs/react';
 
 import tailwindcss from '@tailwindcss/vite';
 
+import { MOVED_ARTICLES } from './src/lib/blog/moved.mjs';
+
 // Dev-only: GitHub Pages serves `index.html` for directory requests, but the
 // Astro/Vite dev server does not do directory-index resolution for `public/`
-// passthrough assets (e.g. /maze/). This middleware rewrites a
-// trailing-slash URL to its `index.html` ONLY when that file actually exists
-// under `public/`, so it never shadows Astro's own src/pages routes and has no
-// effect on the production build.
+// passthrough assets. Only /tools/pikmin-t3/ still lives there; remove this once
+// it becomes an Astro page. This middleware rewrites a trailing-slash URL to its
+// `index.html` ONLY when that file actually exists under `public/`, so it never
+// shadows Astro's own src/pages routes and has no effect on the production build.
 function publicDirIndexFallback() {
   const publicDir = path.resolve(process.cwd(), 'public');
   return {
@@ -48,6 +50,12 @@ const MOVED_TO_PHYSICS = {
   '/math/traffic': '/physics/traffic',
 };
 
+/** 舊網址 → 新網址。併掉的文章加在 src/lib/blog/moved.mjs；/html-css-/ 和 /tools/memo/ 是自己有一頁，不在這裡 */
+const REDIRECTS = {
+  ...MOVED_TO_PHYSICS,
+  ...Object.fromEntries(Object.entries(MOVED_ARTICLES).map(([slug, to]) => [`/blog/${slug}`, to])),
+};
+
 // 本機 dev / preview 讀留言用：Worker 的 CORS 只放行正式網域。只轉 GET，
 // 因為 Worker 沒有測試環境，POST 進去就是真的留言。
 const COMMENTS_PROXY = {
@@ -66,17 +74,17 @@ const COMMENTS_PROXY = {
 export default defineConfig({
   site: 'https://wemee.github.io',
   output: 'static',
-  redirects: MOVED_TO_PHYSICS,
+  redirects: REDIRECTS,
   integrations: [
     sitemap({
       // 轉址頁本身沒有內容，不該被列進 sitemap 當成可索引頁面：
       //   /html-css-/        保留給 iThome 外連的舊網址（見 src/pages/html-css-/）
       //   /tools/memo/       改名成 /tools/todo/ 之前的舊網址
-      //   MOVED_TO_PHYSICS   搬家後留下的 meta-refresh 轉址頁
+      //   REDIRECTS          搬家、併掉的文章留下的 meta-refresh 轉址頁
       filter: (page) =>
         !page.includes('/html-css-/') &&
         !page.includes('/tools/memo/') &&
-        !Object.keys(MOVED_TO_PHYSICS).some((from) => page.replace(/\/$/, '').endsWith(from)),
+        !(new URL(page).pathname.replace(/\/$/, '') in REDIRECTS),
     }),
     react(),
   ],

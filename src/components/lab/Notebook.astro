@@ -23,7 +23,7 @@ const lines = cells.reduce((n, c) => n + c.split('\n').length, 0);
     <div>
       <h2>整本 notebook</h2>
       <p>{live && '上面那格只拿了幾行。'}整本 {cells.length} 格、{lines} 行，在 Colab 打開就能跑，改壞了也不會動到原檔。</p>
-      <div class="btns">
+      <div class="btns" data-pagefind-ignore>
         <a class="btn main" href={colabUrl(notebook)} target="_blank" rel="noopener" data-colab>在 Colab 打開整本</a>
         <a class="btn" href={githubUrl(notebook)} target="_blank" rel="noopener">在 GitHub 看</a>
       </div>

@@ -1,173 +1,280 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getCollection } from 'astro:content';
-import { formatDate } from '@/lib/utils';
+import ReadLayout from '@/layouts/ReadLayout.astro';
+import { contents, minutes, titleOf, type Post } from '@/lib/blog/book';
+import { breakable, phraseHtml, phrases } from '@/lib/blog/title';
+import { TOPICS, topicsOf } from '@/lib/blog/topics';
+import { cn } from '@/lib/blog/volumes';
 
-const posts = (await getCollection('blog')).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
+const entries = await contents();
+const posts = entries.flatMap((e) => e.posts);
+const yearOf = (p: Post) => p.data.pubDate.getUTCFullYear();
+const years = [...new Set(posts.map(yearOf))];
 
-const tagCounts = new Map<string, number>();
-posts.forEach((post) => {
-  post.data.tags.forEach((tag) => {
-    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-  });
-});
-const sortedTags = Array.from(tagCounts.entries()).sort((a, b) => {
-  if (b[1] !== a[1]) return b[1] - a[1];
-  return a[0].localeCompare(b[0]);
-});
+const row = (post: Post) => {
+  const { main, colon, sub } = titleOf(post);
+  return {
+    id: post.id,
+    main: phrases(main),
+    colon,
+    // 「——把破關換成撐多遠」在目錄裡另起一行，前面那道破折號就不必印了
+    dash: /^[—\s]+/.exec(sub)?.[0] ?? '',
+    sub: sub.replace(/^[—\s]+/, ''),
+    lead: titleOf(post).lead,
+    min: minutes(post),
+    date: `${post.data.pubDate.getUTCMonth() + 1}月${post.data.pubDate.getUTCDate()}日`,
+    iso: post.data.pubDate.toISOString().slice(0, 10),
+    topics: topicsOf(post.data.tags).join(' '),
+    tags: post.data.tags.join('|'),
+    about: post.data.description,
+    title: post.data.title,
+  };
+};
+
+/** 兩個年份之間空掉的那幾年，一年一行照樣印出來 */
+const gapAfter = (year: number): number[] => {
+  const older = years[years.indexOf(year) + 1];
+  return older === undefined ? [] : Array.from({ length: year - older - 1 }, (_, i) => year - 1 - i);
+};
 ---
-<BaseLayout currentPage="blog" title="部落格"
+<ReadLayout
+  title="部落格"
   description="挫屎勇的技術部落格。記錄跟 AI Agent 一起寫程式的實戰心得、前端與全端開發筆記、LoRa / Meshtastic 等無線網路實驗，以及各種把想法做成產品的過程。"
+  comments={true}
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">📝 部落格</h1>
-    <p class="text-base-400 mb-6">技術筆記、學習心得與隨筆</p>
+  <div class="contents">
+    <header>
+      <h1><span>部落格</span>目錄</h1>
+      <div class="corner" aria-hidden="true"><canvas></canvas></div>
+      <form class="find" role="search">
+        <label class="sr" for="find">在 {posts.length} 篇裡找</label>
+        <input id="find" type="search" placeholder={`${posts.length} 篇，找一篇`} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+        <p class="tally" role="status" aria-live="polite"></p>
+        <ul class="topics" aria-label="主題">
+          {TOPICS.map((t) => <li><button type="button" data-topic={t} aria-pressed="false">{t}</button></li>)}
+        </ul>
+      </form>
+    </header>
 
-    {sortedTags.length > 0 && (
-      <div class="mb-8" data-tag-filter>
-        <div class="flex items-center gap-2 mb-3">
-          <span class="text-sm text-base-600">依標籤篩選：</span>
-          <button
-            type="button"
-            data-tag-clear
-            class="text-xs px-2 py-1 rounded text-base-600 hover:text-accent-cyan transition hidden"
-          >
-            ✕ 清除
-          </button>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          {sortedTags.map(([tag, count]) => (
-            <button
-              type="button"
-              data-tag={tag}
-              class="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border border-base-600 bg-base-800 text-base-400 hover:border-accent-cyan hover:text-accent-cyan transition"
-            >
-              <span>{tag}</span>
-              <span class="text-base-600">{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    )}
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6" data-post-grid>
-      {posts.map((post) => (
-        <div
-          class="flex flex-col rounded-lg border border-base-600 bg-base-800 h-full"
-          data-post-card
-          data-tags={post.data.tags.join('|')}
-        >
-          <div class="p-5 flex-1">
-            <h5 class="text-lg font-semibold mb-2">
-              <a href={`/blog/${post.id}`} class="text-base-50 hover:text-accent-cyan transition no-underline">
-                {post.data.title}
-              </a>
-            </h5>
-            <p class="text-base-600 text-sm mb-2">
-              {formatDate(post.data.pubDate)} · {post.data.author}
-            </p>
-            <p class="text-base-400 mb-3">{post.data.description}</p>
-            <div class="flex flex-wrap gap-1">
-              {post.data.tags.map((tag: string) => (
-                <span class="inline-block px-2 py-0.5 text-xs rounded bg-base-600 text-base-400">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div class="px-5 pb-5">
-            <a
-              href={`/blog/${post.id}`}
-              class="inline-block px-3 py-1.5 text-sm rounded border border-accent-blue text-accent-blue hover:bg-accent-blue hover:text-base-50 transition"
-            >
-              閱讀更多 →
-            </a>
-          </div>
-        </div>
+    <div class="rows" data-pagefind-ignore>
+      {years.map((year) => (
+        <Fragment>
+          <section class="year" aria-label={`${year} 年`}>
+            <h2>{year}</h2>
+            <ol>
+              {entries.filter((e) => yearOf(e.posts[0]!) === year).map(({ posts: group, volume }) => {
+                const rows = group.map(row);
+                const line = (r: ReturnType<typeof row>, no?: string) => (
+                  <li class:list={['row', { chapter: no }]} data-slug={r.id} data-topics={r.topics} data-tags={r.tags} data-about={r.about} data-title={r.title}>
+                    <a href={`/blog/${r.id}/`}>
+                      {no && <b class="no"><span class="sr">第</span>{no}<span class="sr">篇</span></b>}
+                      <span class="name">
+                        {!no && r.lead && <span class="lead">{r.lead}</span>}
+                        <span class="main">{r.main.map((p) => <span class:list={{ half: /[,:]$/.test(p) }} set:html={breakable(p)} />)}</span>
+                        <span class="sr">{r.colon || r.dash}</span>
+                        <i class="dots" aria-hidden="true"></i>
+                      </span>
+                      <span class="min">{r.min}<span> 分</span></span>
+                      {r.sub && <span class="sub" set:html={phraseHtml(r.sub)} />}
+                      {!no && <time datetime={r.iso}>{r.date}</time>}
+                      <span class="why" hidden></span>
+                    </a>
+                  </li>
+                );
+                return volume ? (
+                  <li class="volume" style={`--c:${volume.color}`}>
+                    <h3>
+                      <span class="spines" aria-hidden="true">{rows.map((r, i) => <i style={`height:${17 + ((i * 5) % 7) + Math.min(r.min, 14) * 0.5}px`} />)}</span>
+                      <span class="title" set:html={breakable(volume.title)} />
+                      <small>{cn(rows.length)}篇</small>
+                      <time datetime={rows[0]!.iso}>{rows[0]!.date}</time>
+                    </h3>
+                    <ol>{rows.map((r, i) => line(r, cn(i + 1)))}</ol>
+                  </li>
+                ) : line(rows[0]!);
+              })}
+            </ol>
+          </section>
+          {gapAfter(year).length > 0 && (
+            <section class="gap" aria-label={`${gapAfter(year).at(-1)} 到 ${gapAfter(year)[0]} 年沒有文章`}>
+              <ol aria-hidden="true">
+                {gapAfter(year).map((y, i, all) => <li><span>{y}</span>{i === Math.floor(all.length / 2) && <em>（這幾頁不是故意留白的）</em>}</li>)}
+              </ol>
+            </section>
+          )}
+        </Fragment>
       ))}
     </div>
-
-    <div
-      data-empty-state
-      class="hidden mt-8 p-4 rounded-lg bg-base-800 border border-base-600 text-base-400 text-center"
-    >
-      沒有符合此標籤的文章。
-    </div>
-
-    {posts.length === 0 && (
-      <div class="p-4 rounded-lg bg-accent-blue/20 border border-accent-blue/50 text-base-400">
-        目前還沒有文章，敬請期待！
-      </div>
-    )}
   </div>
-</BaseLayout>
+</ReadLayout>
 
 <script>
-  const filterRoot = document.querySelector<HTMLElement>('[data-tag-filter]');
-  const clearBtn = document.querySelector<HTMLButtonElement>('[data-tag-clear]');
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-post-card]'));
-  const emptyState = document.querySelector<HTMLElement>('[data-empty-state]');
-
-  let active: string | null = null;
-
-  function applyFilter(): void {
-    let visible = 0;
-    for (const card of cards) {
-      const tags = (card.dataset.tags ?? '').split('|');
-      const show = active === null || tags.includes(active);
-      card.classList.toggle('hidden', !show);
-      if (show) visible += 1;
-    }
-    emptyState?.classList.toggle('hidden', visible > 0 || active === null);
-    clearBtn?.classList.toggle('hidden', active === null);
-  }
-
-  // Reflect the active tag in the URL so filters are shareable / back-button
-  // restorable. Uses replaceState to avoid polluting history on every click.
-  function syncUrl(tag: string | null): void {
-    const url = new URL(window.location.href);
-    if (tag === null) {
-      url.searchParams.delete('tag');
-    } else {
-      url.searchParams.set('tag', tag);
-    }
-    window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
-  }
-
-  function setActive(tag: string | null, opts: { sync?: boolean } = { sync: true }): void {
-    active = tag;
-    filterRoot?.querySelectorAll<HTMLButtonElement>('[data-tag]').forEach((btn) => {
-      const isActive = btn.dataset.tag === active;
-      btn.classList.toggle('border-accent-cyan', isActive);
-      btn.classList.toggle('text-accent-cyan', isActive);
-      btn.classList.toggle('bg-accent-cyan/10', isActive);
-    });
-    applyFilter();
-    if (opts.sync !== false) syncUrl(tag);
-  }
-
-  filterRoot?.querySelectorAll<HTMLButtonElement>('[data-tag]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tag = btn.dataset.tag ?? null;
-      setActive(active === tag ? null : tag);
-    });
-  });
-
-  clearBtn?.addEventListener('click', () => setActive(null));
-
-  // Hydrate from URL on first paint — only apply if the tag actually exists
-  // in the rendered set, otherwise silently ignore (stale link / typo).
-  const initialTag = new URL(window.location.href).searchParams.get('tag');
-  if (initialTag) {
-    const knownTags = new Set(
-      Array.from(filterRoot?.querySelectorAll<HTMLButtonElement>('[data-tag]') ?? [])
-        .map((btn) => btn.dataset.tag)
-        .filter((t): t is string => typeof t === 'string')
-    );
-    if (knownTags.has(initialTag)) {
-      setActive(initialTag, { sync: false });
-    }
-  }
+  import { openContents } from '@/lib/blog/contents';
+  openContents(document.querySelector<HTMLElement>('.contents')!);
 </script>
+
+<style>
+  /* 留言跟清單對齊同一條左緣 */
+  :global(body.read:has(.contents)) { --shell-content: 822px; }
+  .contents { --col: 168px; --side: 272px; max-width: 1240px; margin: 0 auto; padding: 0 var(--edge) 72px; }
+
+  /* 直排的「目錄」站在左邊界，清單從它旁邊直接開始，第一屏就看得到文章 */
+  header { position: relative; padding: 30px var(--side) 16px var(--col); }
+  h1 { position: absolute; left: 0; top: 42px; height: max-content; white-space: nowrap; display: flex; align-items: flex-end; gap: 12px; writing-mode: vertical-rl; font-size: 72px; font-weight: 900; line-height: 1; letter-spacing: 0.06em; }
+  h1 span { font-size: 17px; font-weight: 500; letter-spacing: 0.3em; }
+  .find { position: relative; }
+  .corner { transition: opacity 0.3s; }
+  .corner canvas { display: block; width: 252px; height: 155px; mask: linear-gradient(90deg, #0000, #000 4%, #000 96%, #0000); }
+  .contents.none .corner { opacity: 0; }
+
+  input {
+    width: 100%;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid var(--ink);
+    border-radius: 0;
+    background: none;
+    font: 400 24px/1 var(--serif);
+    appearance: none;
+  }
+  input::placeholder { color: var(--soft); opacity: 1; }
+  input::-webkit-search-cancel-button { appearance: none; width: 22px; height: 22px; cursor: pointer; background: linear-gradient(45deg, transparent 46%, var(--ink) 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, var(--ink) 46% 54%, transparent 54%); }
+  input:focus { outline: none; border-bottom-color: var(--pen-red); box-shadow: 0 2px 0 var(--pen-red); }
+  .topics { display: flex; flex-wrap: wrap; margin: 8px -12px 0; }
+  .topics button { position: relative; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 400 18px/1 var(--serif); }
+  .topics button:hover { text-decoration: underline 1px var(--pen-red); text-underline-offset: 0.4em; }
+  .topics button[aria-pressed='true'] { font-weight: 700; background: linear-gradient(var(--mark), var(--mark)) 50% 50% / calc(100% - 10px) 30px no-repeat; color: var(--mark-ink); }
+  .tally { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 10px; height: 56px; font-size: 17px; pointer-events: none; }
+  input:not(:placeholder-shown) + .tally { right: 38px; }
+
+  .rows { padding-right: var(--side); }
+  .year { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); border-top: 2px solid var(--ink); }
+  h2 { position: sticky; top: 0; align-self: start; padding: 16px 0; font-size: 44px; font-weight: 300; line-height: 1; font-variant-numeric: lining-nums; letter-spacing: -0.01em; }
+  .year > ol { padding: 6px 0 40px; min-width: 0; }
+  .year:first-child { border-top: 0; }
+  .year:first-child h2 { margin-top: 122px; }
+
+  /* 一行＝主標、點線、分鐘；第二行是副標與日期 */
+  .row { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.36s cubic-bezier(0.4, 0, 0.2, 1); }
+  .row > a {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px 86px;
+    align-items: baseline;
+    min-height: 0;
+    overflow: hidden;
+    padding: 13px 0 14px;
+    color: inherit;
+    text-decoration: none;
+    transition: padding 0.36s, opacity 0.25s;
+  }
+  .name { position: relative; display: flex; align-items: baseline; grid-column: 1; }
+  .main { font-size: 25px; font-weight: 700; line-height: 1.42; }
+  .main, .sub, .title { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+  .main > :global(span), .sub > :global(span) { display: inline-block; white-space: pre-wrap; }
+  /* 半形逗號後面補一點空，不然兩句黏在一起 */
+  .main > :global(.half) { margin-right: 0.22em; }
+  .lead { flex: none; margin-right: 0.4em; font-size: 16px; color: var(--soft); }
+  .dots { flex: 1; container-type: inline-size; min-width: 20px; height: 3px; margin: 0 14px 0 10px; }
+  .dots::before { content: ''; display: block; height: 3px; background: radial-gradient(circle, var(--soft) 1px, transparent 1.5px) 0 50% / 9px 3px round no-repeat; }
+  @container (max-width: 40px) { .dots::before { opacity: 0; } }
+  /* 讀過的那一段，點點變成紅線 */
+  .dots::after { content: ''; display: block; margin-top: -3px; width: calc(var(--done, 0) * 100%); height: 3px; background: var(--pen-red); }
+  .min { grid-column: 2; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .min span { font-size: 15px; color: var(--soft); }
+  .row time { grid-column: 3; grid-row: 1; text-align: right; font-size: 15px; color: var(--soft); }
+  .sub { grid-column: 1; grid-row: 2; padding-right: 60px; font-size: 17px; line-height: 1.6; color: var(--soft); }
+  .why { grid-column: 1; padding-right: 60px; font: 16px/1.7 var(--kai); }
+
+  .volume { margin: 26px 0 30px; }
+  h3 { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 10px; font-size: 28px; font-weight: 900; line-height: 1.3; border-bottom: 1px solid var(--ink); }
+  h3 small { flex: none; font-size: 17px; font-weight: 400; line-height: 1.9; }
+  h3 time { flex: none; margin-left: auto; font-size: 15px; font-weight: 400; line-height: 2.1; color: var(--soft); }
+  .spines { display: flex; align-items: flex-end; margin-bottom: -10px; }
+  .spines i { width: 9px; background: linear-gradient(90deg, rgb(0 0 0 / 0.2), transparent 2px), var(--c); border-right: 1px solid rgb(0 0 0 / 0.35); }
+  .chapter > a { grid-template-columns: 2.6em minmax(0, 1fr) 76px 86px; padding: 9px 0 10px; }
+  .chapter .no { grid-column: 1; font-size: 19px; font-weight: 400; color: var(--soft); }
+  .chapter .name { grid-column: 2; }
+  .chapter .main { font-size: 21px; }
+  .chapter .min { grid-column: 3; font-size: 19px; }
+  .chapter :is(.sub, .why) { grid-column: 2; }
+  .chapter .sub { font-size: 16px; }
+
+  @media (hover: hover) {
+    .row > a:hover .main { background: linear-gradient(var(--mark), var(--mark)) 0 62% / 100% 1.15em no-repeat; color: var(--mark-ink); }
+  }
+  .row > a:focus-visible { outline-offset: -3px; }
+
+  /* 不符合的行收成一條線：整頁變成從側面看的書口，要的那幾行攤在中間 */
+  .row.shut { grid-template-rows: 0fr; }
+  .row.shut > a { padding-block: 0; opacity: 0; pointer-events: none; }
+  .row.shut { border-top: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); margin-bottom: 4px; }
+  .volume, h3, .year > ol { transition: margin 0.36s, padding 0.36s; }
+  .volume.shut { margin: 0; }
+  .volume.shut h3 { height: 0; padding: 0; overflow: hidden; border: 0; }
+  .filtering .volume:not(.shut) { margin-block: 14px 18px; }
+  .filtering .year > ol { padding-block: 12px 12px; }
+  .filtering h2 { font-size: 26px; padding: 10px 0; }
+
+  /* 十二年的空白 */
+  .gap li { position: relative; display: flex; align-items: center; height: 46px; border-top: 1px solid var(--faint); font-size: 18px; font-weight: 300; color: var(--soft); transition: height 0.36s; }
+  .gap li:first-child { border-top: 2px solid var(--ink); }
+  .gap em { margin-left: calc(var(--col) - 2.3em); font: 17px var(--kai); }
+  .filtering .gap li { height: 5px; overflow: hidden; }
+  .filtering .gap li > * { opacity: 0; }
+
+  .contents.still, .contents.still * { transition: none !important; }
+  .tally :global(.untag) { pointer-events: auto; max-width: 62vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 44px; padding: 0 10px; border: 0; background: linear-gradient(var(--mark), var(--mark)) 50% 50% / 100% 30px no-repeat; color: var(--mark-ink); font: 700 16px/1 var(--serif); }
+  .tally :global(.untag::after) { content: ' ×'; font-weight: 400; }
+  :global(::highlight(found)) { background-color: var(--mark); color: var(--mark-ink); }
+
+  /* 頁邊的塗鴉跟著滑鼠停的那一行走 */
+  @media (min-width: 1120px) {
+    .corner { position: absolute; right: -8px; top: 0; z-index: 2; pointer-events: none; transform: translateY(var(--y, 170px)); transition: transform 0.45s cubic-bezier(0.3, 1.2, 0.4, 1), opacity 0.3s; }
+  }
+  @media (max-width: 1119px) {
+    .contents { --col: 116px; --side: 0px; }
+    .corner { display: none; }
+    h2 { font-size: 34px; padding-top: 20px; }
+  }
+  @media (max-width: 700px) {
+    .contents { --col: 0px; padding-bottom: 40px; }
+    header { display: grid; grid-template-columns: 1fr auto; padding: 22px 0 6px; }
+    h1 { position: static; grid-row: 1; font-size: 54px; align-self: end; }
+    h1 span { font-size: 15px; }
+    .corner { display: block; grid-column: 2; grid-row: 1; }
+    .corner canvas { width: 208px; height: 128px; margin-right: -10px; }
+    .find { grid-column: 1 / -1; grid-row: 2; margin-top: 6px; }
+    input { height: 52px; font-size: 20px; }
+    .topics { margin: 4px -7px 0; justify-content: space-between; }
+    .topics button { padding: 0 7px; font-size: min(16.5px, 4.2vw); }
+    .tally { height: 52px; font-size: 16px; }
+    .year:first-child h2 { margin-top: 0; border-top: 2px solid var(--ink); }
+
+    .year { display: block; }
+    h2 { position: sticky; z-index: 1; padding: 10px 0 8px; font-size: 30px; background: var(--paper); }
+    .filtering h2 { font-size: 20px; padding: 6px 0; }
+    .year > ol { padding-top: 0; }
+    .row > a { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0 13px; }
+    .main { font-size: 21px; }
+    .min { grid-column: 2; font-size: 17px; padding-left: 10px; }
+    .min span { font-size: 13px; }
+    .dots { min-width: 0; margin: 0 0 0 10px; }
+    .row time { display: none; }
+    .sub { grid-column: 1 / -1; padding-right: 30px; font-size: 16px; }
+    .why { grid-column: 1 / -1; padding-right: 0; }
+    .lead { font-size: 15px; }
+    h3 { font-size: 24px; gap: 10px; }
+    h3 time { display: none; }
+    h3 small { margin-left: auto; }
+    .volume { margin: 18px 0 24px; }
+    .chapter > a { grid-template-columns: 2em minmax(0, 1fr) auto; padding: 10px 0 11px; }
+    .chapter .main { font-size: 19px; }
+    .chapter .min { font-size: 17px; }
+    .chapter :is(.sub, .why) { grid-column: 2 / -1; }
+    .gap li { height: 34px; }
+    .gap em { margin-left: 22px; font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .row, .row > a, .corner, .volume, h3, .year > ol, .gap li { transition: none; } }
+  @media print { .find, .corner, .gap { display: none; } }
+</style>

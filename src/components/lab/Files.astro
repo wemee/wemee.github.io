@@ -20,7 +20,7 @@ const tree = await Promise.all(
 // 只有一個模組的軌道：點資料夾直接進去，不用再開一層
 const open = (t: string, m: string, only: boolean) => t === track && (m === module || (only && !module));
 ---
-<button type="button" class="files-toggle" aria-expanded="false" aria-controls="lab-files">
+<button type="button" class="files-toggle" aria-expanded="false" aria-controls="lab-files" data-pagefind-ignore>
   <span dir="ltr">{here}</span>
 </button>
 <nav class="files" id="lab-files" aria-label="所有課程" data-pagefind-ignore data-nosnippet>
