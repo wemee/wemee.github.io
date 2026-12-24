@@ -270,7 +270,7 @@ export default defineCell({
 
     const tell = (changed: string[]) => {
       const { digit, strength, again } = out.values;
-      if (!strokes.length) out.say(strength < 0.25 ? '紙是空的，雜訊又太薄，它沒東西可以改。把 `strength` 往右拖。' : `你什麼都沒畫，它還是寫得出 \`${digit}\`：看著雪花，它自己畫。`);
+      if (!strokes.length) out.say(strength < 0.45 ? '紙是空的，雜訊又太薄，它沒東西可以改。把 `strength` 往右拖。' : `你什麼都沒畫，它還是寫得出 \`${digit}\`：看著雪花，它自己畫。`);
       else if (strength >= 0.95) out.say('雜訊把你畫的全蓋掉了，它等於從頭自己畫。草稿白畫了。');
       else if (strength <= 0.35) out.say(`只動了最後幾步，幾乎還是你畫的，看不太出是 \`${digit}\`。`);
       else if (strength >= 0.65) out.say(`草稿只剩 ${pct(left(strength))}，右邊幾乎是它自己寫的 \`${digit}\`。往左拖，把你的筆畫找回來。`);

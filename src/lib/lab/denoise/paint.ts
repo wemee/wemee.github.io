@@ -30,7 +30,7 @@ export function qSample(x0: ArrayLike<number>, ab: number, noise: ArrayLike<numb
 export function frame(ctx: Ctx, x: number, y: number, size: number, color: string = INK.line) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 1;
-  ctx.strokeRect(x - 0.5, y - 0.5, size + 1, size + 1);
+  ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1); // 畫在裡面，貼著畫布邊的圖四條線才都看得到
 }
 
 /** 瞇起眼睛：每個像素跟旁邊的平均。雜訊互相抵消，藏在底下的圖會留著 */
