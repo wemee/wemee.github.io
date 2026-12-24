@@ -211,7 +211,12 @@ export function drawField(p: Plot, dust: Dust, s: Field, narrow: boolean): void 
       rules.sides === 4 ? [(left ? -1 : 1) * (size * 0.5 + 24), 0]
       : i === 0 ? [size * 1.1 + 22, narrow ? 0 : -4]
       : narrow ? [0, out * 0.85] : [(left ? -1 : 1) * (size + 24), 0];
-    drawFaces(g, facesOf(i, rules.sides), x + dx, y + dy, size, { lit: s.lit === i });
+    const faces = facesOf(i, rules.sides);
+    // 角拖到紙邊，小骰子會被切掉：改放到角的上面（太高就放下面）
+    const half = ((faces.length - 1) * 1.22 + 1) * size * 0.5 + 4;
+    const safe = Math.min(Math.max(x + dx, p.coveredLeft + half), p.w - half);
+    const off = Math.abs(safe - x - dx) < 1 ? dy : y < size + 40 ? size + 8 : -size - 8;
+    drawFaces(g, faces, safe, y + off, size, { lit: s.lit === i });
   });
 
   /* 紅點 */

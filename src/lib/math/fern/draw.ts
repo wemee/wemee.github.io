@@ -1,5 +1,5 @@
 /** 四個框一株蕨：畫。墨水、四個框、把手、旁邊那四張矩陣 */
-import { PENS, YELLOW, write, type Pt } from '../paper/pen';
+import { PAPER, PENS, YELLOW, write, type Pt } from '../paper/pen';
 import { num, type Plot } from '../paper/plot';
 import { after, apply, blend, cornersOf, sideOf, tipOf, type Affine, type Box, type Plant } from './ifs';
 import type { Ink } from './ink';
@@ -138,7 +138,14 @@ function handles(p: Plot, { plant, on, over = -1, stuck, beat }: Scene): void {
 /** 四個框寫成數字，就是四張矩陣，每張後面跟一個平移 */
 function numbers(p: Plot, { plant, on }: Scene): void {
   if (isSmall(p.w)) {
-    if (on >= 0) matrix(p, plant.maps[on], 12, p.h - 116, 15, true);
+    if (on < 0) return;
+    // 手機上數字疊在圖上面，墊一塊紙才看得清楚
+    p.g.save();
+    p.g.globalAlpha = 0.85;
+    p.g.fillStyle = PAPER;
+    p.g.fillRect(8, p.h - 130, 162, 48);
+    p.g.restore();
+    matrix(p, plant.maps[on], 12, p.h - 116, 15, true);
     return;
   }
   const size = 18;

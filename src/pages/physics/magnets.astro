@@ -251,6 +251,8 @@ const same = [
     .room::after { margin: 0 -8px; }
     .bench { --board: 100%; grid-template: 'board' auto 'say' auto 'keys' auto 'loupe' auto / minmax(0, 1fr); gap: 10px; padding: 8px 8px 20px; }
     .bench > .ph-screw, .wires { display: none; }
+    /* 手機橫拿：板子不能比螢幕高 */
+    #mg-board { justify-self: center; width: min(100%, max(290px, 100svh - 100px)); }
     .say { min-height: 2lh; padding: 0 4px; font-size: 18px; }
     .keys { padding: 0 4px; }
     :is([data-phase='map'], [data-phase='swarm']) #mg-pour { display: none; }

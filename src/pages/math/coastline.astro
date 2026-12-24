@@ -76,7 +76,7 @@ const gap = (id: 'taiwan' | 'penghu') => Math.round(COAST[id].raw.length / COAST
     <p>D 也要看量的是哪一段。台灣本島從 64 公里量到 4 公里是 {D.long.toFixed(2)}，從 2 公里量到 125 公尺是 {D.taiwan.toFixed(2)}；澎湖本島從 2 公里量到 125 公尺是 {D.penghu.toFixed(2)}，但它的點排得比較彎，這個數字看看就好。</p>
     <h2>為什麼停在 125 公尺</h2>
     <p>因為地圖也是人描的。OpenStreetMap 在台灣本島的岸上平均 {gap('taiwan')} 公尺點一個點，澎湖本島 {gap('penghu')} 公尺，不少段還是照著衛星影像描。再剪下去，量到的是描圖的人點了幾下，不是海岸。</p>
-    <p>這個問題出名，是因為 1967 年曼德博在《Science》上問<a href="https://ui.adsabs.harvard.edu/abs/1967Sci...156..636M/abstract">英國的海岸線有多長</a>。他拿理查森量過的資料算，英國西岸的 D 是 1.25，南非只有 1.02。尺的範圍和地圖都不一樣，不能直接跟上面的排名次。</p>
+    <p>這個問題出名，是因為 1967 年曼德博在《Science》上問<a href="https://doi.org/10.1126/science.156.3775.636">英國的海岸線有多長</a>。他拿理查森量過的資料算，英國西岸的 D 是 1.25，南非只有 1.02。尺的範圍和地圖都不一樣，不能直接跟上面的排名次。</p>
     <h2>同一招還會出現在</h2>
     <ul>
       <li><a href="/math/fractal/">一筆碎形</a>：海岸是風浪刻的，那邊換你畫一筆，讓它一直長成自己。</li>

@@ -256,10 +256,17 @@ export function mountChaos() {
 
   /* -------------------------------------------- 可以抓的點 */
 
-  const inside = ([x, y]: Pt): Pt => {
-    const [x0, y1] = paper.inv([paper.coveredLeft + 24, 24]);
-    const [x1, y0] = paper.inv([paper.w - 24, paper.h - 24]);
-    return [clamp(x, x0, x1), clamp(y, y0, y1)];
+  /** 不能拖出紙，也不能躲到按鈕和骰子底下：躲進去就抓不回來了 */
+  const inside = (at: Pt): Pt => {
+    const [px, py] = paper.px(at);
+    // 下面那一排是按鈕，手機的骰子也在那裡
+    const x = clamp(px, paper.coveredLeft + 24, paper.w - 24);
+    const y = clamp(py, 24, paper.h - (upright.matches ? 116 : 80));
+    // 右上角是靜音鈕，寬螢幕還有骰子
+    const [die, sheet] = [dieBtn.getBoundingClientRect(), paper.canvas.getBoundingClientRect()];
+    const [left, bottom] = upright.matches ? [paper.w - 72, 76] : [die.left - sheet.left - 20, die.bottom - sheet.top + 20];
+    if (x <= left || y >= bottom) return paper.inv([x, y]);
+    return paper.inv(x - left < bottom - y ? [left, y] : [x, bottom]);
   };
   const names = () => (rules.sides === 3 ? ['上面的角', '左下角', '右下角', ''] : ['左上角', '左下角', '右下角', '右上角']);
   const grips: Grip[] = [0, 1, 2, 3].map((i) => paper.grip({

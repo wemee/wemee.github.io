@@ -6,7 +6,7 @@ import { lengthOf } from '../fourier/path';
 import { DOODLES, strokeOf } from './doodles';
 import { drawShow, type Look } from './draw';
 import { dist, mix, type Box } from './rule';
-import { Show, type Detail } from './show';
+import { Show, turned, type Detail } from './show';
 import { MOST, isStroke, reach, read, twins } from './stroke';
 
 type Shape = 'tall' | 'flat' | 'wide';
@@ -17,11 +17,11 @@ const VIEW = {
   flat: { x: [-8.6, 8.6], y: [-5.6, 5.6] },
   wide: { x: [-12.6, 12.6], y: [-8.8, 8.8] },
 } as const;
-/** 四周要留多少 px：左上角那一小塊（寬、高）、邊、右上的靜音鈕、下面的字和按鈕 */
+/** 四周要留多少 px：左上角那一小塊（寬、高）、邊、右上的靜音鈕、下面的字和按鈕。tools 是右上那兩顆按鈕，圖放在它們旁邊的時候要讓開 */
 const SPARE = {
-  tall: { corner: [142, 122], edge: 18, top: 24, right: 46, bottom: 104 },
-  flat: { corner: [142, 118], edge: 18, top: 24, right: 50, bottom: 62 },
-  wide: { corner: [224, 196], edge: 48, top: 40, right: 64, bottom: 84 },
+  tall: { corner: [142, 122], edge: 18, top: 24, right: 46, tools: 46, bottom: 104 },
+  flat: { corner: [142, 118], edge: 18, top: 24, right: 50, tools: 50, bottom: 62 },
+  wide: { corner: [224, 196], edge: 48, top: 40, right: 64, tools: 172, bottom: 84 },
 } as const;
 
 /** 拖的時候最長的一段能到底線的幾倍 */
@@ -93,9 +93,9 @@ export function mountFractal(stage: HTMLElement): Paper {
   };
   /** 可以放圖的兩塊空地：左上角那一小塊的右邊，或下面 */
   function rooms(): Box[] {
-    const { corner, edge, top, right, bottom } = SPARE[box.shape];
+    const { corner, edge, top, right, tools, bottom } = SPARE[box.shape];
     const [l, r, b] = [box.x, box.w, box.h - bottom];
-    return [room(l + corner[0], top, r - right, b), room(l + edge, corner[1], r - edge, b)];
+    return [room(l + corner[0], top, r - tools, b), room(l + edge, corner[1], r - Math.max(edge, right), b)];
   }
   function detail(quick = false): Detail {
     const cap = CAP[box.shape] / (show?.ring || wantRing ? 3 : 1);
@@ -319,7 +319,21 @@ export function mountFractal(stage: HTMLElement): Paper {
     if (!show) return;
     const to = show.fit(rooms());
     const k = dist(to[0], to[to.length - 1]) / dist(show.rule[0], show.rule[show.pieces]);
-    if (k < 0.96 || k > 1.2) travel(to, show.fan);
+    if (k < 0.96 || k > 1.2 || astray()) travel(to, show.fan);
+  }
+  /** 圖有一截在紙外面，或蓋到左上角那一小塊 */
+  function astray(): boolean {
+    const { x, y } = show!.extent();
+    const out = room(box.x, 0, box.w, box.h);
+    if (x[0] < out.x[0] || x[1] > out.x[1] || y[0] < out.y[0] || y[1] > out.y[1]) return true;
+    const { corner } = SPARE[box.shape];
+    const [cx, cy] = [paper.inv([box.x + corner[0] - 40, 0])[0], paper.inv([0, corner[1] - 40])[1]];
+    const main = show!.main();
+    return show!.sides().some((turn) => {
+      const line = turned(main, turn);
+      for (let i = 0; i < line.length; i += 2) if (line[i] < cx && line[i + 1] > cy) return true;
+      return false;
+    });
   }
   /** 平移、放大到新位置，三條同時展開或收起來 */
   async function travel(to: Pt[], fan: number, after?: () => void): Promise<void> {
@@ -365,7 +379,14 @@ export function mountFractal(stage: HTMLElement): Paper {
     end: () => {
       const raw = live;
       live = [];
-      if (!started) return;
+      if (!started) {
+        // 等不及的人點一下，直接看長好的樣子
+        if (demo === null && show && show.phase !== 'done') {
+          show.finish();
+          ripe();
+        }
+        return;
+      }
       if (!isStroke(raw)) {
         tell(SAY.short);
         return paper.redraw();

@@ -89,8 +89,8 @@ import Sheet from '@/components/math/Sheet.astro';
   .cg-say p { font: 20px/1.45 var(--hand); text-wrap: pretty; }
 
   /* 骰子在右上，三角形往上越來越窄，那裡剛好空著 */
-  .cg-die { position: absolute; z-index: 3; top: 48px; right: 22px; width: 168px; text-align: center; }
-  #die { position: relative; display: block; width: 148px; height: 172px; margin: 0 auto; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .cg-die { position: absolute; z-index: 3; top: 48px; right: 22px; width: 168px; text-align: center; pointer-events: none; }
+  #die { position: relative; display: block; width: 148px; height: 172px; margin: 0 auto; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
   /* 還沒人碰過：輕輕搖，這顆是可以按的 */
   .stage:not([data-own]) #die { animation: die-ask 2.4s ease-in-out infinite; }
   @keyframes die-ask { 0%, 70%, 100% { rotate: 0deg; } 76%, 88% { rotate: -5deg; } 82%, 94% { rotate: 5deg; } }

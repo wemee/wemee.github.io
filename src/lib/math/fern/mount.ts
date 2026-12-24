@@ -44,7 +44,9 @@ export function mountFern(stage: HTMLElement) {
   let grabbed = { u: 1, size: 1 };
 
   const pad = ({ w }: { w: number }) =>
-    isSmall(w) ? { top: 20, bottom: 66, left: 18, right: 18 } : { top: 30, bottom: 30, left: 24, right: 206 };
+    isSmall(w) ? { top: 20, bottom: 66, left: 18, right: 18 }
+      // 860 以下四顆按鈕排在最下面一整排
+      : { top: 30, bottom: w <= 860 ? 70 : 30, left: 24, right: 206 };
 
   const paper: Paper = createPaper(stage, {
     grid: 'square',
