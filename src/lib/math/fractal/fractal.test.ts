@@ -133,6 +133,13 @@ describe('手畫的一筆', () => {
     expect(rule[2][1]).toBeGreaterThan(6.5);
   });
 
+  it('尖角太多：最多留 8 段，剩下的還是最高的那幾個', () => {
+    const saw = hand(Array.from({ length: 11 }, (_, i): Pt => [i * 1.2 - 6, i % 2 ? 5 : -3]));
+    const { rule, tails } = read(saw);
+    expect(rule).toHaveLength(MOST + 1 + (tails ? 2 : 0));
+    expect(rule.filter(([, y]) => y > 4)).toHaveLength(4);
+  });
+
   it('來回描的樹枝：回到分岔的地方算同一點', () => {
     const { rule } = read(hand([[0, 0], [0, 3.4], [-2.6, 5.6], [0.15, 3.3], [0.1, 5.3], [2.7, 7.3], [0, 5.2], [0, 10]], 30, 0.02));
     expect(twins(rule, 1)).toHaveLength(2);

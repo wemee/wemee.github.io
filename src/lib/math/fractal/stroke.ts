@@ -106,9 +106,13 @@ function forks(own: readonly Pt[], span: number): Pt[] {
 
 /** 離直線最遠的那一點就是轉折，一直找到剩下的都差不多直（Douglas–Peucker）。回傳是 line 的第幾點 */
 function corners(line: readonly Pt[], span: number): number[] {
-  let slack = span * 0.035;
-  let keep = split(line, slack);
-  while (keep.length - 1 > MOST) keep = split(line, (slack *= 1.15));
+  const keep = split(line, span * 0.035);
+  // 太多段：一次拿掉一個最不起眼的。把標準整個放寬的話，一排一樣高的鋸齒會一次全部不見
+  while (keep.length - 1 > MOST) {
+    let least = 1;
+    for (let i = 2; i < keep.length - 1; i++) if (bump(line, keep, i) < bump(line, keep, least)) least = i;
+    keep.splice(least, 1);
+  }
   // 收筆的小勾、轉角的小抖：太短的一段併進隔壁
   for (;;) {
     let worst = -1;
@@ -123,10 +127,9 @@ function corners(line: readonly Pt[], span: number): number[] {
 }
 
 /** 短短一段的兩端，拿掉哪一個比較不影響形狀 */
-function blunter(line: readonly Pt[], keep: readonly number[], i: number): number {
-  const lost = (k: number) => off(line[keep[k]], line[keep[k - 1]], line[keep[k + 1]]);
-  return lost(i - 1) < lost(i) ? i - 1 : i;
-}
+const blunter = (line: readonly Pt[], keep: readonly number[], i: number): number => (bump(line, keep, i - 1) < bump(line, keep, i) ? i - 1 : i);
+/** 這個轉折凸出多少 */
+const bump = (line: readonly Pt[], keep: readonly number[], k: number): number => off(line[keep[k]], line[keep[k - 1]], line[keep[k + 1]]);
 
 function split(line: readonly Pt[], slack: number): number[] {
   const out = [0];

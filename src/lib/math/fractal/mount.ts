@@ -19,8 +19,8 @@ const VIEW = {
 } as const;
 /** 四周要留多少 px：左上角那一小塊（寬、高）、邊、右上的靜音鈕、下面的字和按鈕 */
 const SPARE = {
-  tall: { corner: [142, 122], edge: 16, top: 14, right: 46, bottom: 104 },
-  flat: { corner: [142, 118], edge: 14, top: 10, right: 50, bottom: 62 },
+  tall: { corner: [142, 122], edge: 18, top: 24, right: 46, bottom: 104 },
+  flat: { corner: [142, 118], edge: 18, top: 24, right: 50, bottom: 62 },
   wide: { corner: [224, 196], edge: 48, top: 40, right: 64, bottom: 84 },
 } as const;
 
@@ -420,7 +420,10 @@ export function mountFractal(stage: HTMLElement): Paper {
     if (!show) return;
     buttons();
     held = null;
-    show.finish();
+    if (show.phase !== 'done') {
+      show.finish();
+      ripe();
+    }
     const on = wantRing;
     const target = show;
     const to = target.circle(on, rooms());

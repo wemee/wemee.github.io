@@ -165,7 +165,7 @@ function grown(p: Plot, show: Show, look: Look): void {
     const first = show.phase === 'grow' && show.times === 3 ? show.k : 1;
     fill(p, lines, first * Math.max((show.fan - 0.92) / 0.08, 0));
     // 抓點的黃色圓底墊在畫布底下，會被塗髒：那幾塊挖掉，露出底下的
-    if (look.dots) punch(p, show.rule.map((q) => p.px(q)), look.held);
+    if (look.dots) punch(p, show.rule.map((q) => p.px(q)), look.name ? null : look.held);
   }
   if (look.piece != null && show.phase === 'done') trace(p, [show.part(look.piece)], { color: YELLOW, width: 9, multiply: true });
   trace(p, lines, { width: show.phase === 'done' ? fine(show) : width });
@@ -209,7 +209,10 @@ function corner(p: Plot, show: Show, look: Look): void {
   const tiny = rule.map(([px, py]): Pt => at(4 + (px - x0) * k, top + (y1 - py) * k));
   for (let i = 0; i < pieces; i++) p.line(tiny[i], tiny[i + 1], { pen: tails && (i === 0 || i === pieces - 1) ? 'red' : 'ink', width: small ? 2 : 2.8, taper: 0, wobble: 0.4, seed: 100 + i });
   if (phase === 'tails' || phase === 'ring' || phase === 'look') return;
-  const under = top + (y1 - y0) * k + size * 1.25;
-  if (show.kind !== 'straight') p.text(`換 ${show.times - 1} 次，${show.segments.toLocaleString('en-US')} 段`, at(0, under), { size });
-  if (phase === 'done') p.text(`${show.dimension > 2.005 ? '相似維度' : '維度'} ${show.dimension.toFixed(2)}`, at(0, under + size * 1.45), { size, part: 'D' });
+  let under = top + (y1 - y0) * k + size * 1.25;
+  // 直的換幾次都一樣，不用數
+  const same = show.dimension < 1.0005;
+  if (!same) p.text(`換 ${show.times - 1} 次，${show.segments.toLocaleString('en-US')} 段`, at(0, under), { size });
+  if (!same) under += size * 1.45;
+  if (phase === 'done') p.text(`${show.dimension > 2.005 ? '相似維度' : '維度'} ${show.dimension.toFixed(2)}`, at(0, under), { size, part: 'D' });
 }
