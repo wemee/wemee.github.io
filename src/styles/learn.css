@@ -1,0 +1,142 @@
+/* 學的門廳：學校走廊。上面是牆，靠牆站著五個地方；下面是磨石子地（Floor.astro）。
+   走廊自己幾乎沒有顏色，顏色都是五個地方的。 */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+2212;
+}
+
+/* 只有「程式」兩個字。另外取名字，不然內文的「程式」也會跟著變粗 */
+@font-face { font-family: 'Learn Black'; src: url('/fonts/noto-black-learn.woff2') format('woff2'); font-weight: 900; font-display: swap; }
+
+body.learn {
+  --wall: #f3eee1;
+  --stone: #e3ddd0;
+  --brass: #b28a38;
+  --hall-round: 'Chiron GoRound TC', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --shell-bg: var(--wall);
+  --shell-ink: #1c1a2b;
+  --shell-accent: var(--brand-red);
+}
+
+.hall { position: relative; z-index: 2; background: linear-gradient(var(--wall) calc(100% - 58px), #8d8471 calc(100% - 58px) calc(100% - 55px), #0000 calc(100% - 55px)); }
+.hall header { position: relative; display: flex; align-items: flex-end; gap: 14px 34px; padding: 14px calc(var(--shell-pad) + 56px) 20px var(--shell-pad); }
+.hall h1 { font: 700 clamp(34px, 3.9vw, 56px)/1.12 var(--hall-round); letter-spacing: 0.01em; white-space: nowrap; }
+.hall header p { padding-bottom: 3px; font-size: 16px; line-height: 1.5; }
+.mute { position: absolute; right: calc(var(--shell-pad) - 10px); bottom: 18px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+.mute:hover { background: var(--brand-yellow); }
+.mute[aria-pressed='true'] .on, .mute:not([aria-pressed='true']) .off { display: none; }
+
+/* ---------- 五間 ---------- */
+
+.rooms {
+  --tall: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 12px;
+  padding: 0 var(--shell-pad);
+  z-index: 2;
+}
+.room { position: relative; display: block; color: inherit; text-decoration: none; }
+.room canvas {
+  width: 100%;
+  height: clamp(410px, 100svh - 350px, 680px);
+  background: var(--base);
+  box-shadow: 0 0 0 1px rgb(28 26 43 / 0.16), 0 10px 0 -3px rgb(60 48 24 / 0.2), 0 16px 26px -8px rgb(60 48 24 / 0.42);
+}
+.room:focus-visible { outline-offset: 5px; z-index: 4; }
+
+.room h2 { position: absolute; z-index: 1; left: 0; top: 0; line-height: 1; white-space: nowrap; pointer-events: none; }
+.room.math { --base: #17694a; }
+.room.math h2 { left: 34px; top: 20px; color: #f5f1e4; font: 400 60px/1 'Huninn', var(--hall-round); -webkit-text-stroke: 2.5px #f5f1e4; }
+/* 臉被線頂起來時，頭髮從招牌字後面過去 */
+.room.math h2::before { content: '數學'; position: absolute; left: 0; top: -20px; z-index: -1; padding-top: 20px; color: var(--base); background: linear-gradient(var(--base) 0 0) 0 0 / 100% 34px no-repeat; -webkit-text-stroke: 15px var(--base); }
+.room.physics { --base: #a9bbb0; }
+.room.physics h2 {
+  left: 14px; top: 16px; padding: 7px 14px 9px 16px;
+  color: #fff; font: 700 46px/1 var(--hall-round); letter-spacing: 0.1em;
+  background: linear-gradient(rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 9%, rgb(0 0 0 / 0) 86%, rgb(0 0 0 / 0.24)), #d62d1b;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.35), 1px 3px 0 rgb(0 0 0 / 0.13);
+  text-shadow: 0 0 1px rgb(255 255 255 / 0.9), 0 3px 0 rgb(0 0 0 / 0.38);
+  rotate: -1.6deg;
+}
+.room.rf { --base: #d5dfb6; }
+.room.rf h2 {
+  left: 12px; top: 12px; padding: 12px 16px 13px;
+  color: #2b2f2a; font: 400 48px/1 'Chocolate Classical Sans', var(--shell-sans);
+  background: #fffaf0; border: 1px solid #2b2f2a; outline: 1px solid #2b2f2a; outline-offset: 3px; box-shadow: 0 0 0 4px #fffaf0;
+}
+.room.lab { --base: #002b36; }
+.room.lab h2 { left: 16px; top: 20px; color: #fdf6e3; font: 900 60px/1 'Learn Black', var(--shell-sans); letter-spacing: -0.02em; }
+.room.maze { --base: #db7350; }
+.room.maze h2 { left: 18px; top: 14px; color: #43150c; font: 900 62px/1 var(--hall-round); text-shadow: 1.5px 2px 0 #f6ab86, -1px -1px 0 #a8452f; }
+
+/* 門檻：踩在地板上的銅牌。滑過去整塊變黃，和全站一樣 */
+.go {
+  position: relative; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: 11px; min-height: 40px; padding: 0 12px 0 14px;
+  color: #f7f2e6; background: linear-gradient(#ffffff1f, #ffffff00 34%), #26242f;
+  box-shadow: 0 0 0 1.5px var(--brass), 0 2px 0 2px rgb(60 48 24 / 0.22);
+  font: 700 17px/1 var(--hall-round); border-radius: 2px;
+}
+.go small { font: 500 14px/1 var(--shell-sans); opacity: 0.86; }
+.room:hover .go { background: var(--brand-yellow); color: var(--brand-ink); }
+
+/* ---------- 線 ---------- */
+
+.yarn { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; z-index: 2; pointer-events: none; }
+.grab { position: absolute; z-index: 3; cursor: grab; touch-action: none; }
+.pulling, .pulling * { cursor: grabbing !important; }
+.bead { position: absolute; left: 0; top: 0; z-index: 4; width: 0; height: 0; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+.bead::before {
+  content: ''; position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff3c9, var(--brand-yellow) 34%, #e29a07 88%);
+  box-shadow: 0 0 0 2.5px var(--brand-ink), 0 4px 0 1px rgb(28 26 43 / 0.28);
+}
+/* 看不見但按得到：手指要 44px */
+.bead::after { content: ''; position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; }
+.bead:focus-visible { outline: none; }
+.bead:focus-visible::before { box-shadow: 0 0 0 2.5px var(--brand-ink), 0 0 0 6px #fff, 0 0 0 9px var(--brand-ink); }
+.bead span {
+  position: absolute; left: 50%; top: 24px; translate: -50% 0; padding: 6px 11px 7px; white-space: nowrap;
+  background: var(--brand-ink); color: #fff; font: 700 16px/1 var(--hall-round); border-radius: 3px;
+  animation: nudge 1.5s ease-in-out infinite;
+}
+.bead span::before { content: ''; position: absolute; left: 50%; top: -6px; margin-left: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--brand-ink); }
+.touched .bead span { visibility: hidden; }
+@keyframes nudge { 50% { transform: translateY(5px); } }
+
+@media (max-width: 1000px) {
+  .hall header { display: block; padding: 10px var(--shell-pad) 12px; }
+  .hall h1 { font-size: clamp(24px, 7vw, 40px); }
+  .hall header p { font-size: 15px; }
+  /* 五間就在下面，不用先唸一遍 */
+  .hall header p span, .hall header p br { display: none; }
+  .mute { right: 6px; bottom: auto; top: 2px; }
+
+  /* 手機：一棟五層樓，線從樓上垂到樓下 */
+  .rooms { --tall: 1; display: block; padding: 0; background: #1c1a2b; }
+  .room + .room { margin-top: 4px; }
+  .room canvas { height: clamp(118px, (78svh - 146px) / 4, 150px); box-shadow: none; }
+  .room.maze canvas { height: clamp(150px, 22svh, 210px); }
+  /* 層與層之間沒有門檻，招牌字後面的箭頭就是門 */
+  .go { display: none; }
+  .room h2::after { content: '›'; margin-left: 0.12em; font-family: var(--hall-round); -webkit-text-stroke: 0; }
+  .room h2 { font-size: 40px !important; }
+  .room.math h2 { left: 24px; top: 14px; -webkit-text-stroke-width: 1.6px; }
+  .room.math h2::before { content: '數學›'; top: 0; padding: 0; background: none; }
+  .room.physics h2 { left: 12px; top: 8px; padding: 5px 11px 7px 12px; font-size: 27px !important; }
+  .room.rf h2 { font-size: 34px !important; padding: 9px 11px 10px; }
+  .room.lab h2 { top: 15px; left: 15px; }
+  .room.maze h2 { top: 13px; left: 15px; }
+  .grab { touch-action: pan-y; }
+  .bead { touch-action: pan-y; }
+  .bead span { left: 24px; top: 0; translate: 0 -50%; }
+  .bead span::before { left: -6px; top: 50%; margin: -6px 0 0; border: 6px solid transparent; border-left: 0; border-right-color: var(--brand-ink); }
+  @keyframes nudge { 50% { transform: translateX(5px); } }
+}
+
+@media (prefers-reduced-motion: reduce) { .bead span { animation: none; } }

@@ -1,65 +1,85 @@
 ---
 /**
- * 「學」的門廳。先放一版能用的：全部由 works.ts 列出，之後會有人重做外觀。
+ * 「學」的門廳：一條線穿過五個地方（lib/learn/hall.ts），地板上的石頭是全部的作品（components/learn/Floor.astro）。
+ * 五間的畫法在 lib/learn/corners/，外觀跟著各區的首頁走；清單一律由 works.ts 與文章標籤產生。
  */
+import Floor from '@/components/learn/Floor.astro';
+import { lessonsOf, worksByArea, worksByDoor, type Area } from '@/data/works';
 import SiteShell from '@/layouts/SiteShell.astro';
-import { lessonsOf, workById, worksByArea, worksByDoor, type Work } from '@/data/works';
+import { pages } from '@/lib/blog/book';
+import { stones } from '@/lib/learn/topics';
+import { CREW } from '@/lib/maze/crew';
+import '@/styles/learn.css';
 
-const standalone = (area: Work['area']) => worksByArea(area).filter((w) => !w.series && lessonsOf(w.id).length === 0);
-const rooms: { name: string; courses: Work[]; singles: Work[] }[] = [
-  { name: '數學', courses: ['linalg', 'calculus', 'probstat'].map((id) => workById(id)!), singles: standalone('math') },
-  { name: '物理', courses: [workById('physics')!], singles: standalone('physics') },
-  { name: '電波', courses: [workById('rf')!], singles: [] },
-  { name: '程式', courses: [workById('lab')!], singles: worksByArea('maze') },
+const rooms: { area: Area; name: string; href: string; go: string }[] = [
+  { area: 'math', name: '數學', href: '/math/', go: '翻開作業簿' },
+  { area: 'physics', name: '物理', href: '/physics/', go: '打開電源' },
+  { area: 'rf', name: '電波', href: '/physics/rf/', go: '攤開地圖' },
+  { area: 'lab', name: '程式', href: '/lab/', go: '執行這一格' },
+  { area: 'maze', name: '迷宮', href: '/maze/', go: '倒水下去' },
 ];
-const count = worksByDoor('learn').length;
+/** 一區有幾件：有課的不把封面算進去 */
+const count = (area: Area) => worksByArea(area).filter((w) => !lessonsOf(w.id).length).length;
+
+/* 每一間的招牌字都是那一區自己的字體，只下載用得到的那幾個字 */
+const font = (family: string, text: string) =>
+  `https://fonts.googleapis.com/css2?family=${family}&display=swap&text=${encodeURIComponent([...new Set(text)].join(''))}`;
+const learn = worksByDoor('learn');
+const titles = (area: Area) => worksByArea(area).map((w) => w.title).join('');
+const ascii = ' 0123456789%.,:+-×²=()xy−ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const fonts = [
+  font('Huninn', `數學嘴巴心情他笑了哭面無表很壞生氣${ascii}${titles('math')}`),
+  font('Chiron+GoRound+TC:wght@700', `物理淹了滿重挖一座拉一下，五個地方都會動。挑一個題目，線帶你走過去。我${learn.flatMap((w) => w.topics).join('')}${CREW.map((c) => c.name).join('')}${rooms.map((r) => r.go).join('')}${ascii}`),
+  font('Chiron+GoRound+TC:wght@900', '迷宮'),
+  // 文章石頭：選了主題才會出現，瀏覽器到那時才下載
+  font('Noto+Serif+TC:wght@700', ascii + stones(await pages()).filter((s) => s.kind === 'post').map((s) => s.title).join('')),
+  font('Chocolate+Classical+Sans', `電波我沒事…沙${ascii}${titles('rf')}`),
+];
 ---
 <SiteShell
-  title="學"
-  description="數學、物理、電波、程式。每一課都有東西可以拖、可以按、可以弄壞——先玩到懂，公式最後才看。"
+  title="學：數學、物理、電波、程式、迷宮"
+  description="數學、物理、電波、程式、迷宮，五個地方講的常常是同一件事。拉一下那條線，看它在每個地方變成什麼；也可以挑一個主題，從作品一路走到文章。"
+  image="/works/learn-og.jpg"
+  bodyClass="learn"
+  themeColor="#f3eee1"
 >
-  <div class="hall">
-    <h1>想不通的東西，拆開來玩。</h1>
-    <p>{count} 件，都不用照順序。</p>
-    {rooms.map((room) => (
-      <section>
-        <h2>{room.name}</h2>
-        <ul>
-          {room.courses.map((w) => (
-            <li>
-              <a href={w.href}><strong>{w.title}</strong><span>{w.blurb}</span></a>
-              {lessonsOf(w.id).length > 0 && (
-                <ol>{lessonsOf(w.id).map((l) => <li><a href={l.href}>{l.title}</a></li>)}</ol>
-              )}
-            </li>
-          ))}
-          {room.singles.map((w) => (
-            <li><a href={w.href}><strong>{w.title}</strong><span>{w.blurb}</span></a></li>
-          ))}
-        </ul>
-      </section>
-    ))}
-  </div>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    {fonts.map((href) => <link rel="stylesheet" href={href} />)}
+  </Fragment>
+
+  <section class="hall">
+    <header>
+      <h1><span>拉一下，</span><span>五個地方都會動。</span></h1>
+      <p><span>數學、物理、電波、程式、迷宮，</span><br />講的常常是同一件事。</p>
+      <button type="button" class="mute" id="learn-mute" aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.5h3.6L12.5 5v14l-4.9-4.5H4z" fill="currentColor" /><path class="on" d="M16 9a4.4 4.4 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2" /><path class="off" d="m16.4 9.4 5 5.2m0-5.2-5 5.2" />
+        </svg>
+      </button>
+    </header>
+    <div class="rooms" data-hall>
+      {rooms.map((r) => (
+        <a class={`room ${r.area}`} data-room={r.area} href={r.href}>
+          <canvas aria-hidden="true"></canvas>
+          <h2>{r.name}</h2>
+          <span class="go"><b>{r.go}</b>{count(r.area) > 1 && <small>{count(r.area)} 件</small>}</span>
+        </a>
+      ))}
+      <canvas class="yarn" aria-hidden="true"></canvas>
+      <div class="grab" aria-hidden="true"></div>
+      <button type="button" class="bead" aria-label="拉一下這條線。左右鍵換位置，空白鍵拉"><span>拉我</span></button>
+    </div>
+  </section>
+
+  <Floor />
 </SiteShell>
 
-<style>
-  .hall { max-width: 1160px; padding: clamp(28px, 6vw, 72px) var(--shell-pad) 72px; }
-  h1 { font: 900 clamp(32px, 5.4vw, 64px)/1.25 var(--shell-sans); text-wrap: balance; }
-  h1 + p { margin-top: 10px; font-size: 18px; }
-  section { display: grid; grid-template-columns: 1fr 4fr; gap: 8px 32px; margin-top: 56px; padding-top: 18px; border-top: 5px solid var(--shell-ink); }
-  h2 { font-size: 30px; font-weight: 900; }
-  section > ul { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
-  section > ul > li > a { display: block; text-decoration: none; }
-  strong { display: block; font-size: 21px; line-height: 1.5; }
-  span { display: block; text-wrap: pretty; }
-  a:hover strong, ol a:hover { text-decoration: underline 3px var(--shell-accent); text-underline-offset: 6px; }
-  ol { counter-reset: n; margin-top: 8px; }
-  ol a { display: block; padding: 7px 0; text-decoration: none; }
-  ol a::before { counter-increment: n; content: counter(n); display: inline-block; width: 1.6em; font-weight: 700; }
-  @media (max-width: 760px) {
-    section { display: block; margin-top: 44px; }
-    section > ul { display: block; margin-top: 12px; }
-    section > ul > li + li { margin-top: 22px; }
-    ol a { padding: 9px 0; }
-  }
-</style>
+<script>
+  import { mountMuteButton } from '@/lib/kit';
+  import { openHall } from '@/lib/learn/hall';
+
+  mountMuteButton(document.querySelector<HTMLButtonElement>('#learn-mute')!);
+  openHall(document.querySelector<HTMLElement>('[data-hall]')!);
+</script>

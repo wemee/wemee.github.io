@@ -1,0 +1,152 @@
+---
+/**
+ * 走廊的地板：每一顆石頭是一件作品。選一個主題，不相干的縮成碎石，
+ * 相干的（包括遊戲、工具、文章）浮上來，紅線把它們串成一串。
+ */
+import { pages } from '@/lib/blog/book';
+import { createRng } from '@/lib/kit/rng';
+import { KIND_NAME, stones, themes } from '@/lib/learn/topics';
+
+const all = stones(await pages());
+const here = new Set(['math', 'physics', 'rf', 'lab', 'maze']);
+const topics = themes(all);
+
+/** 每顆石頭的邊都敲得不一樣，但同一顆永遠長一樣 */
+const chipped = (id: string) => {
+  const rng = createRng(`stone:${id}`);
+  const cut = () => `${(1 + rng.next() * 9).toFixed(1)}px`;
+  const a = `${(26 + rng.next() * 40).toFixed(0)}%`;
+  const b = `${(26 + rng.next() * 40).toFixed(0)}%`;
+  const dent = () => `${(rng.next() * 2.6).toFixed(1)}px`;
+  return `polygon(${cut()} 0, ${a} ${dent()}, calc(100% - ${cut()}) 0, 100% ${cut()}, 100% calc(100% - ${cut()}), calc(100% - ${cut()}) 100%, ${b} calc(100% - ${dent()}), ${cut()} 100%, 0 calc(100% - ${cut()}), 0 ${cut()})`;
+};
+---
+<section class="floor" data-floor>
+  <div class="ask">
+    <h2>挑一個題目，線帶你走過去。</h2>
+    <ul class="topics" aria-label="主題">
+      {topics.map((t) => (
+        <li><button type="button" data-topic={t.name} aria-pressed="false">{t.name}<sup>{t.count}</sup></button></li>
+      ))}
+    </ul>
+    <p class="told" role="status" aria-live="polite"></p>
+  </div>
+  <div class="ground">
+    <svg class="thread" aria-hidden="true"></svg>
+    <ul class="stones">
+      {all.map((s) => (
+        <li
+          class:list={['stone', s.kind, { big: s.big, away: !here.has(s.kind) }]}
+          data-topics={s.topics.join(' ')}
+          data-kind={s.kind}
+          hidden={!here.has(s.kind)}
+          style={`--cut:${chipped(s.id)}`}
+        >
+          <a href={s.href}>
+            <span class="kind">{KIND_NAME[s.kind]}</span>
+            <b>{s.title}</b>
+            {s.note && <span class="note">{s.note}</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<script>
+  import { openFloor } from '@/lib/learn/floor';
+  openFloor(document.querySelector<HTMLElement>('[data-floor]')!);
+</script>
+
+<style>
+  /* 往上墊到五間的腳底下：牆在門檻那裡碰到地板 */
+  .floor { position: relative; margin-top: -55px; padding: 55px var(--shell-pad) 72px; background: var(--stone) url('/learn/terrazzo.svg') 50% 0 / 560px; }
+  .ask { position: relative; z-index: 2; padding-top: 26px; }
+  h2 { font: 700 clamp(22px, 2.3vw, 32px)/1.3 var(--hall-round); }
+  /* 字的四周把石子蓋掉，不然一顆深色的卡在筆畫中間就不好讀了 */
+  h2, .told { -webkit-text-stroke: 9px var(--stone); paint-order: stroke fill; }
+  .topics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .topics button {
+    min-height: 46px; padding: 0 16px; border: 0; border-radius: 3px;
+    background: linear-gradient(#ffffff1f, #ffffff00 34%), #26242f;
+    color: #f7f2e6; font: 700 18px/1 var(--hall-round); letter-spacing: 0.03em;
+    box-shadow: 0 0 0 1.5px var(--brass), 0 2px 0 2px rgb(60 48 24 / 0.22);
+  }
+  .topics button:hover, .topics button[aria-pressed='true'] { background: var(--brand-yellow); color: var(--brand-ink); }
+  .topics button:active { transform: translateY(1px); }
+  sup { margin-left: 5px; font: 600 12px/1 var(--shell-sans); opacity: 0.8; vertical-align: 0.55em; }
+  .told { width: fit-content; min-height: 30px; margin-top: 18px; font-size: 18px; font-weight: 700; }
+  .told:empty { min-height: 0; margin-top: 4px; }
+
+  .ground { position: relative; z-index: 1; margin-top: 16px; }
+  .thread { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+  .thread :global(path) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .thread :global(.under) { stroke: rgb(70 20 8 / 0.42); stroke-width: 4.6; transform: translateY(2.2px); }
+  .thread :global(.over) { stroke: var(--brand-red); stroke-width: 3.6; }
+
+  .stones { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 9px; }
+  .stone { position: relative; flex: 1 0 auto; min-width: 0; transform-origin: 0 0; }
+  /* 最後一排不要被撐滿 */
+  .stones::after { content: ''; flex: 99 0 0; }
+  .stone[hidden] { display: none; }
+  .stone a { position: relative; isolation: isolate; display: grid; align-content: center; justify-content: center; height: 100%; min-height: 46px; padding: 8px 17px; color: var(--ink); text-decoration: none; }
+  /* 外圈是銅條，裡面才是石頭。畫在偽元素上，焦點框才不會被切掉 */
+  .stone a::before, .stone a::after { content: ''; position: absolute; z-index: -1; inset: 0; clip-path: var(--cut); }
+  .stone a::before { background: var(--brass); }
+  .stone a::after { inset: 1.6px; background: var(--fill); }
+  .stone a:hover::after { background: var(--brand-yellow); }
+  .stone a:hover { color: var(--brand-ink); }
+  .stone a:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 2px; }
+  b { font-size: 17px; font-weight: 700; line-height: 1.4; }
+  .big b { font-size: 25px; }
+  .kind, .note { display: none; }
+
+  .math { --crumb: #1f7a57; --ink: #f5f1e4; --fill: linear-gradient(#ffffff1c, #ffffff00 40%), #17694a; font-family: 'Huninn', var(--shell-sans); }
+  .physics { --crumb: #a8624a; --ink: #26251f; --fill: linear-gradient(#f1ecdf, #d8d2c1 24%, #cfc8b5); }
+  .rf { --crumb: #e8641b; --ink: #2b2f2a; --fill: url('/learn/contour.svg') 40% 30%, #e6e9c8; font-family: 'Chocolate Classical Sans', var(--shell-sans); }
+  .rf b { font-weight: 500; }
+  .lab { --crumb: #0c3a47; --ink: #fdf6e3; --fill: linear-gradient(#ffffff17, #ffffff00 40%), #002b36; font-family: 'JetBrains Mono', var(--shell-sans); }
+  .maze { --crumb: #db7350; --ink: #3a120b; --fill: linear-gradient(#ffd9bd52, #ffffff00 40%), #db7350; }
+  .maze b { font-size: 25px; }
+  .game { --ink: #ffc61a; --fill: linear-gradient(#ffffff20, #ffffff00 40%), #1c1a2b; }
+  .tool { --ink: #1c1a2b; --fill: radial-gradient(#c9c7d6 1.7px, transparent 2px) 0 0 / 17px 17px, #fff; }
+  .post { --ink: #23222b; --fill: linear-gradient(90deg, #d9d8d2, #f1f1ee 9px); font-family: 'Noto Serif TC', 'Songti TC', serif; }
+
+  /* 被選到的：變大、把話說完 */
+  .on { --hole: 15px; flex: 1 1 auto; max-width: 440px; margin: 4px 6px; }
+  .on a { align-content: center; justify-content: start; min-height: 104px; padding: 14px 36px 15px 38px; }
+  .on b { font-size: 22px; }
+  .on.big b { font-size: 30px; line-height: 1.25; }
+  /* 銅環：線從這裡鑽進去、從那裡出來 */
+  .on::before, .on::after {
+    content: ''; position: absolute; z-index: 1; left: var(--hole); top: 50%; width: 9px; height: 9px; margin: -7.5px;
+    border: 3px solid #c79a3f; border-radius: 50%; background: #1c1a2b; box-shadow: 0 1px 1px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 240 190 / 0.35); pointer-events: none;
+  }
+  .on::after { left: auto; right: var(--hole); }
+  .on .kind { display: block; font: 500 13px/1.4 var(--shell-sans); opacity: 0.86; }
+  .on .note { display: block; margin-top: 2px; font: 400 15px/1.55 var(--shell-sans); text-wrap: pretty; }
+  /* 沒選到的：碎石，鋪在下面 */
+  .dust { position: absolute; left: 0; top: 0; z-index: -1; white-space: nowrap; }
+  .dust a > * { visibility: hidden; }
+  .dust a::before { display: none; }
+  .dust a::after { inset: 0; background: var(--crumb); clip-path: polygon(18% 6%, 71% 0, 100% 44%, 83% 96%, 26% 100%, 0 52%); }
+  .dust:nth-child(3n) a::after { clip-path: polygon(0 22%, 46% 0, 96% 18%, 100% 78%, 40% 100%); }
+  .dust:nth-child(3n + 1) a::after { clip-path: polygon(30% 0, 100% 30%, 76% 100%, 8% 82%); }
+
+  @media (max-width: 760px) {
+    .floor { padding-bottom: 56px; }
+    .floor { margin-top: 0; padding-top: 0; }
+    .ask { padding-top: 26px; }
+    .topics { gap: 7px; }
+    .topics button { padding: 0 13px; font-size: 17px; }
+    .stones { gap: 8px; }
+    .stone a { padding: 8px 13px; }
+    b { font-size: 16px; }
+    .big b, .maze b { font-size: 21px; }
+    .on { flex: 1 0 100%; max-width: none; margin: 3px 0; }
+    .on a { min-height: 0; padding: 12px 16px 13px 42px; }
+    .on.big b { font-size: 26px; }
+    .on::before, .on::after { left: calc(var(--hole) + 5px); right: auto; top: var(--hole); }
+    .on::after { top: auto; bottom: var(--hole); }
+  }
+</style>
