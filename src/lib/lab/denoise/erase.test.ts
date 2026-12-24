@@ -56,3 +56,20 @@ it('擦掉之後右邊是空的，那句話回到邀請；再畫一筆又會動'
   expect(seen(out)).toBe(true);
   live.destroy();
 });
+
+it('示範到一半就下筆，數字換回標題問的 6；自己選過的就不動它', async () => {
+  const root = cellRoot(renderCode(cell.code, cell.params), cell.invite);
+  const live = mountCell(root, cell);
+  const canvas = root.querySelector('canvas')!;
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 48 }) as DOMRect;
+  const press = () => canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 20, pointerId: 1, button: 0 }));
+  void live.demo();
+  await vi.waitFor(() => expect(live.values.digit).toBe('3'), { timeout: 5000, interval: 10 });
+  press();
+  expect(live.values.digit).toBe('6');
+  live.set('digit', '8');
+  await new Promise((done) => setTimeout(done, 60));
+  press();
+  expect(live.values.digit).toBe('8');
+  live.destroy();
+});
