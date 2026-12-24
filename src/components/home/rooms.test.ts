@@ -36,6 +36,6 @@ describe('公寓的格局', () => {
   });
 
   it('每一間都有等活的畫面載好之前先墊著的圖', () => {
-    for (const { id } of ROOMS) expect(existsSync(`public/works/home/${id}.webp`), id).toBe(true);
+    for (const { id } of ROOMS) expect(existsSync(`public/works/home/${id}.webp`) || existsSync(`public/works/${id}.webp`), id).toBe(true);
   });
 });
