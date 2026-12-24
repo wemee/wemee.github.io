@@ -26,7 +26,6 @@ OUT_DIR_AGENT = ROOT / "public" / "lab" / "agent" / "from-scratch"
 OUT_DIR_RL = ROOT / "public" / "lab" / "rl" / "from-scratch"
 OUT_DIR_CV = ROOT / "public" / "lab" / "cv" / "deep-vision"
 OUT_DIR_DS = ROOT / "public" / "lab" / "ds" / "data-analysis"
-OUT_DIR_DIFF = ROOT / "public" / "lab" / "diffusion" / "from-scratch"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR_ML.mkdir(parents=True, exist_ok=True)
 OUT_DIR_BOOST.mkdir(parents=True, exist_ok=True)
@@ -36,7 +35,6 @@ OUT_DIR_AGENT.mkdir(parents=True, exist_ok=True)
 OUT_DIR_RL.mkdir(parents=True, exist_ok=True)
 OUT_DIR_CV.mkdir(parents=True, exist_ok=True)
 OUT_DIR_DS.mkdir(parents=True, exist_ok=True)
-OUT_DIR_DIFF.mkdir(parents=True, exist_ok=True)
 
 # 重用 notebook 執行時下載的資料集（絕對路徑，不受 cwd 影響）
 PT_DATA = str(ROOT / "notebooks" / "ml" / "pytorch" / "data")
@@ -1759,3 +1757,27 @@ def ds_08_project() -> None:
     save(fig, "08-project", OUT_DIR_DS)
 
 
+# ── diffusion 軌道：改用 notebook 真的跑出來的圖，見 notebooks/diffusion/browser/previews.py ──
+
+
+if __name__ == "__main__":
+    print("產生預覽圖…")
+    print("CJK 字型:", _cjk_font())
+    lesson_01_basics()
+    lesson_02_line_styles()
+    lesson_03_plot_zoo()
+    lesson_04_subplots()
+    lesson_05_axes_ticks()
+    lesson_06_style_fonts()
+    lesson_07_animation()
+    lesson_08_pandas_numpy()
+    print("scikit-learn:")
+    ml_01_worldview()
+    ml_02_classification()
+    ml_03_regression()
+    ml_04_preprocessing()
+    ml_05_evaluation()
+    ml_06_unsupervised()
+    ml_07_trees()
+    ml_08_end_to_end()
+    print("完成。")
