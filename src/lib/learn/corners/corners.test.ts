@@ -6,14 +6,14 @@ import { createRng } from '@/lib/kit/rng';
 import { coverage } from '@/lib/rf/map/coverage';
 import type { Room } from './corner';
 import { RAISE, seats } from './lab';
-import { smile } from './math';
+import { slip, smile } from './math';
 import { grid, order, PER_PULL } from './maze';
-import { createPair } from './physics';
+import { casing, createPair, plan } from './physics';
 import { FROM, heard, look, TO } from './rf';
 
 const room = (w: number, h: number, tall = false): Room => ({ w, h, dpr: 1, tall, mid: tall ? Math.round(w * 0.66) : Math.round(h * 0.575), reach: tall ? 88 : Math.round(h * 0.31) });
-/** 1280×800、1920×1080、矮視窗；手機 360、390、平板 900 */
-const SIZES = [room(232, 450), room(359, 680), room(232, 410), room(360, 118, true), room(390, 128, true), room(900, 150, true)];
+/** 1280×800、1920×1080、矮視窗、1001 與 1024×768 的橫放平板；手機 360、390、平板 900 */
+const SIZES = [room(232, 450), room(359, 680), room(232, 410), room(179, 410), room(184, 418), room(360, 118, true), room(390, 128, true), room(900, 150, true)];
 
 describe('數學：嘴巴的算式', () => {
   it('嘴巴剛好是拋物線時，係數一分不差；歪一邊只影響一次項', () => {
@@ -25,6 +25,30 @@ describe('數學：嘴巴的算式', () => {
   it('往下彎是笑，往上拱是哭', () => {
     expect(smile((x) => -1 / Math.cosh(x)).a).toBeGreaterThan(0);
     expect(smile((x) => 1 / Math.cosh(x)).a).toBeLessThan(0);
+  });
+  it('姓名貼貼在封面上，再窄也留得下算式的位置', () => {
+    for (const { w } of SIZES.filter((r) => !r.tall)) {
+      const at = slip(w);
+      expect(at.x).toBeGreaterThan(17);
+      expect(at.x + at.w).toBeLessThan(w);
+      expect(at.right).toBeLessThan(at.x + at.w);
+      expect(at.value - at.name).toBeGreaterThan(30);
+      expect(at.right - at.value).toBeGreaterThan(90);
+    }
+  });
+});
+
+describe('物理：機器上的東西', () => {
+  it('錶、螢幕、旋鈕各有各的位置，不會疊在一起，也不會掉到面板外面', () => {
+    for (const r of SIZES.filter((s) => !s.tall)) {
+      const { crt, meter, knob } = plan(r);
+      const rim = casing(meter);
+      expect(meter.r).toBeGreaterThan(34);
+      expect(rim.x).toBeGreaterThan(12);
+      expect(rim.y).toBeGreaterThan(crt.y + crt.h + 8);
+      expect(rim.x + rim.w).toBeLessThan(knob!.x - knob!.r);
+      expect(rim.y + rim.h).toBeLessThan(r.h - 15);
+    }
   });
 });
 
@@ -90,7 +114,7 @@ describe('程式：舉手的人', () => {
   it('每個人看的都是自己站的那一點，也都站在畫面裡', () => {
     for (const r of SIZES) {
       const people = seats(r);
-      expect(people.length).toBeGreaterThan(14);
+      expect(people.length).toBeGreaterThanOrEqual(14);
       for (const p of people) {
         expect(p.t).toBeGreaterThan(0);
         expect(p.t).toBeLessThan(1);

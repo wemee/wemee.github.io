@@ -17,19 +17,30 @@ const YARN = '#e2321f';
 const YARN_DARK = '#a81c0d';
 
 interface Rect { x: number; y: number; w: number; h: number }
-interface Plan { crt: Rect; meter: { x: number; y: number; r: number }; pendulum: { y: number; rod: number; x: [number, number]; r: number } | null }
+interface Dial { x: number; y: number; r: number }
+interface Plan { crt: Rect; meter: Dial; knob: Dial | null; pendulum: { y: number; rod: number; x: [number, number]; r: number } | null }
 
-function plan({ w, h, tall, mid }: Room): Plan {
+/** 指針錶的外框 */
+export const casing = ({ x, y, r }: Dial): Rect => ({ x: x - r * 1.22 - 5, y: y - r * 1.28 - 5, w: r * 2.44 + 10, h: r * 1.36 + 10 });
+
+export function plan({ w, h, tall, mid }: Room): Plan {
   if (tall) {
     // 平板橫條很長，螢幕拉寬，錶挪到招牌旁邊
     const half = Math.min(Math.max(74, w * 0.2), w - mid - 40);
-    return { crt: { x: mid - half, y: 15, w: half * 2, h: h - 30 }, meter: { x: w > 560 ? w * 0.29 : 66, y: h - 20, r: Math.min(w > 560 ? 62 : 40, (h - (w > 560 ? 50 : 77)) / 1.28) }, pendulum: null };
+    return { crt: { x: mid - half, y: 15, w: half * 2, h: h - 30 }, meter: { x: w > 560 ? w * 0.29 : 66, y: h - 20, r: Math.min(w > 560 ? 62 : 40, (h - (w > 560 ? 50 : 77)) / 1.28) }, knob: null, pendulum: null };
   }
   // 螢幕越高機器越大台，錶和擺跟著長
   const half = Math.max(78, Math.min(h * 0.18, w * 0.42));
+  const kr = Math.min(21.6, w * 0.093);
+  const knob = { x: w - 24.4 - kr, y: h - 62, r: kr };
+  // 錶夾在螢幕、旋鈕和左邊的面板邊緣中間，哪一邊先頂到就做多大
+  const x = w * 0.36;
+  const y = h - 34;
+  const meter = { x, y, r: Math.min(w * 0.25, (y - mid - half - 15) / 1.28, (x - 20) / 1.22, (knob.x - kr - 13 - x) / 1.22) };
   return {
     crt: { x: 23, y: mid - half, w: w - 46, h: half * 2 },
-    meter: { x: w * 0.36, y: h - 34, r: Math.max(48, Math.min(h - mid - half - 62, w * 0.25)) },
+    meter,
+    knob,
     pendulum: { y: 92, rod: Math.max(mid - half - 130, 34), x: [w * 0.36, w * 0.64], r: half / 6 },
   };
 }
@@ -255,7 +266,7 @@ export default function physics(): Corner {
 }
 
 /** 不會動的外殼 */
-function shell(g: CanvasRenderingContext2D, { w, h, tall, mid }: Room, { crt, meter, pendulum }: Plan) {
+function shell(g: CanvasRenderingContext2D, { w, h, tall, mid }: Room, { crt, meter, knob, pendulum }: Plan) {
   g.fillStyle = WALL;
   g.fillRect(0, 0, w, h);
   if (pendulum) {
@@ -310,9 +321,9 @@ function shell(g: CanvasRenderingContext2D, { w, h, tall, mid }: Room, { crt, me
 
   // 指針錶
   const { x, y, r } = meter;
-  const face = { x: x - r * 1.22, y: y - r * 1.28, w: r * 2.44, h: r * 1.36 };
-  box(g, face.x - 5, face.y - 5, face.w + 10, face.h + 10, 5, '#2b2a23');
-  box(g, face.x, face.y, face.w, face.h, 2, '#fbf6e6');
+  const rim = casing(meter);
+  box(g, rim.x, rim.y, rim.w, rim.h, 5, '#2b2a23');
+  box(g, rim.x + 5, rim.y + 5, rim.w - 10, rim.h - 10, 2, '#fbf6e6');
   g.strokeStyle = INK;
   g.lineWidth = 1.4;
   g.beginPath();
@@ -334,35 +345,36 @@ function shell(g: CanvasRenderingContext2D, { w, h, tall, mid }: Room, { crt, me
   }
   g.stroke();
 
-  if (tall) return;
-  // 旋鈕與電源燈
-  const kx = w - 46;
-  const ky = h - 62;
+  if (!knob) return;
+  g.save();
+  g.translate(knob.x, knob.y);
+  g.scale(knob.r / 21.6, knob.r / 21.6);
   g.fillStyle = 'rgb(0 0 0 / .22)';
   g.beginPath();
-  g.arc(kx + 2, ky + 5, 21, 0, Math.PI * 2);
+  g.arc(2, 5, 21, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = '#1d1c17';
   g.beginPath();
   for (let i = 0; i < 48; i++) {
     const r2 = i % 2 ? 20 : 21.6;
-    g.lineTo(kx + Math.cos((i / 48) * Math.PI * 2) * r2, ky + Math.sin((i / 48) * Math.PI * 2) * r2);
+    g.lineTo(Math.cos((i / 48) * Math.PI * 2) * r2, Math.sin((i / 48) * Math.PI * 2) * r2);
   }
   g.fill();
-  const cap = g.createLinearGradient(kx - 12, ky - 14, kx + 10, ky + 14);
+  const cap = g.createLinearGradient(-12, -14, 10, 14);
   cap.addColorStop(0, '#5a574b');
   cap.addColorStop(1, '#26251f');
   g.fillStyle = cap;
   g.beginPath();
-  g.arc(kx, ky, 14.5, 0, Math.PI * 2);
+  g.arc(0, 0, 14.5, 0, Math.PI * 2);
   g.fill();
   g.strokeStyle = '#f4efe2';
   g.lineWidth = 2.6;
   g.lineCap = 'round';
   g.beginPath();
-  g.moveTo(kx - 5, ky - 7);
-  g.lineTo(kx - 10, ky - 13);
+  g.moveTo(-5, -7);
+  g.lineTo(-10, -13);
   g.stroke();
+  g.restore();
 }
 
 function cabinet(g: CanvasRenderingContext2D, b: Rect, r = 7) {

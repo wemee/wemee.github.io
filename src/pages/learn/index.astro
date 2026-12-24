@@ -29,7 +29,7 @@ const titles = (area: Area) => worksByArea(area).map((w) => w.title).join('');
 const ascii = ' 0123456789%.,:+-×²=()xy−ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const fonts = [
   font('Huninn', `數學嘴巴心情他笑了哭面無表很壞生氣${ascii}${titles('math')}`),
-  font('Chiron+GoRound+TC:wght@700', `物理淹了滿重挖一座拉一下，五個地方都會動。挑一個題目，線帶你走過去。我${learn.flatMap((w) => w.topics).join('')}${CREW.map((c) => c.name).join('')}${rooms.map((r) => r.go).join('')}${ascii}`),
+  font('Chiron+GoRound+TC:wght@700', `物理淹了滿重挖一座拉一下，五個地方都會動。挑一個題目，線帶你走過去。我往旁邊${learn.flatMap((w) => w.topics).join('')}${CREW.map((c) => c.name).join('')}${rooms.map((r) => r.go).join('')}${ascii}`),
   font('Chiron+GoRound+TC:wght@900', '迷宮'),
   // 文章石頭：選了主題才會出現，瀏覽器到那時才下載
   font('Noto+Serif+TC:wght@700', ascii + stones(await pages()).filter((s) => s.kind === 'post').map((s) => s.title).join('')),
@@ -69,7 +69,7 @@ const fonts = [
       ))}
       <canvas class="yarn" aria-hidden="true"></canvas>
       <div class="grab" aria-hidden="true"></div>
-      <button type="button" class="bead" aria-label="拉一下這條線。左右鍵換位置，空白鍵拉"><span>拉我</span></button>
+      <button type="button" class="bead" aria-label="拉一下這條線。左右鍵換位置，空白鍵拉"><span><b class="down">拉我</b><b class="aside">往旁邊拉</b></span></button>
     </div>
   </section>
 

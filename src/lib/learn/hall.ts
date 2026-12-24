@@ -2,9 +2,10 @@
  * 走廊：一條線、五間房間。這裡只管線、時間、手和聲音；每間長什麼樣子在 corners/ 裡。
  * 五間各自動態載入、各自接住錯誤：哪一間壞了，它的底色還在、門還推得開，線退回一條紅毛線照樣穿過去。
  */
-import { createLoop, debug, onDrag, reducedMotion, sound } from '@/lib/kit';
+import { createLoop, debug, reducedMotion, sound } from '@/lib/kit';
 import type { Corner, Room } from './corners/corner';
 import { fullPull, Line } from './line';
+import { onPull } from './pull';
 
 const LOAD: Record<string, () => Promise<{ default: () => Corner }>> = {
   math: () => import('./corners/math'),
@@ -58,6 +59,7 @@ export function openHall(root: HTMLElement): void {
   const yarn = root.querySelector<HTMLCanvasElement>('.yarn')!;
   const y = yarn.getContext('2d')!;
   const bead = root.querySelector<HTMLButtonElement>('.bead')!;
+  const label = bead.querySelector('span')!;
   const grab = root.querySelector<HTMLElement>('.grab')!;
   const still = reducedMotion();
   const line = new Line();
@@ -70,6 +72,8 @@ export function openHall(root: HTMLElement): void {
   let mid = 0;
   let reach = 1;
   let ref = 1;
+  /** 珠子旁邊那張牌子多寬 */
+  let tag = 0;
   /** 線頭珠子停在哪 */
   let at = 0.2;
   let time = 0;
@@ -81,7 +85,8 @@ export function openHall(root: HTMLElement): void {
   let touched = false;
   /** 線上跑的是它自己演的，不是訪客拉的：只動，不出聲 */
   let solo = true;
-  let hand: { pull: number } | null = null;
+  /** 手離線多遠（px）。slack：抓到的那一刻手不在線上，這段差距很快補上，線才不會一下子跳過去 */
+  let hand: { far: number; slack: number } | null = null;
 
   const places: Place[] = [...root.querySelectorAll<HTMLElement>('.room')].map((el) => {
     const canvas = el.querySelector('canvas')!;
@@ -144,6 +149,7 @@ export function openHall(root: HTMLElement): void {
       const gap = places[1];
       at = gap.from - (tall ? 4 : gap.x - first.x - first.room.w) / 2 / (end - start);
     }
+    tag = label.offsetWidth;
     grab.style.cssText = tall ? `left:${mid - 36}px;width:72px;top:0;bottom:0` : `top:${mid - 32}px;height:64px;left:0;right:0`;
   }
 
@@ -163,6 +169,10 @@ export function openHall(root: HTMLElement): void {
   function update(dt: number) {
     time += dt;
     line.advance(dt);
+    if (hand) {
+      hand.slack *= Math.exp(-dt * 22);
+      stretch(hand);
+    }
     water = (line.poured - poured) / ref;
     poured = line.poured;
 
@@ -254,6 +264,11 @@ export function openHall(root: HTMLElement): void {
     }
     const q = spot(at);
     bead.style.transform = `translate(${q.x}px, ${q.y}px)`;
+    // 手機上牌子掛在珠子右邊；珠子被拉到右邊、快掛出畫面了，就換掛左邊，等珠子回到中間再換回來
+    if (!tall || touched) return;
+    const fits = (x: number) => x + tag + 36 <= box.w;
+    if (!fits(q.x)) bead.classList.add('left');
+    else if (q.x < mid + 2 && fits(mid)) bead.classList.remove('left');
   }
 
   const loop = createLoop({ element: root, update, render });
@@ -276,39 +291,44 @@ export function openHall(root: HTMLElement): void {
   };
 
   let creak: ReturnType<typeof sound.tone> | null = null;
+  /** 越拉越緊，最後怎麼拉都只到 reach */
+  function stretch({ far, slack }: NonNullable<typeof hand>) {
+    const pull = Math.tanh((far - slack) / (reach * 0.92));
+    line.hold(at, pull);
+    const force = Math.abs(pull);
+    creak?.glide(150 + force * force * 260, 0.04);
+    creak?.volume(force * 0.07, 0.04);
+  }
+
   for (const el of [grab, bead]) {
-    onDrag(el, {
-      point: inRoot,
-      start(p) {
+    onPull(el, {
+      sideways: () => tall,
+      take(event) {
         wake();
+        const p = inRoot(event);
         at = along(p);
-        hand = { pull: 0 };
-        line.hold(at, 0);
+        hand = { far: across(p), slack: across(p) };
         creak = sound.tone({ freq: 150, type: 'triangle', attack: 0.05, hold: Infinity, gain: 0.001 });
+        stretch(hand);
         root.classList.add('pulling');
         if (el === bead) bead.focus({ preventScroll: true });
       },
-      move(p) {
+      move(event) {
         if (!hand) return;
+        const p = inRoot(event);
         at = along(p);
-        // 越拉越緊，最後怎麼拉都只到 reach
-        hand.pull = Math.tanh(across(p) / (reach * 0.92));
-        line.hold(at, hand.pull);
-        const force = Math.abs(hand.pull);
-        creak?.glide(150 + force * force * 260, 0.04);
-        creak?.volume(force * 0.07, 0.04);
+        hand.far = across(p);
+        stretch(hand);
         if (loop.paused) render(1, 0);
       },
-      end(p) {
-        if (!hand) return;
-        const moved = Math.hypot(p.x - p.startX, p.y - p.startY) > 6;
+      // 只是點一下：輕輕撥一下就好
+      tap: () => line.hold(at, 0.42),
+      release() {
         hand = null;
         idle = 0;
         creak?.stop(0.03);
         creak = null;
         root.classList.remove('pulling');
-        // 只是點一下：輕輕撥一下就好
-        if (!moved) line.hold(at, 0.42);
         drop();
       },
     });

@@ -106,12 +106,14 @@ body.learn {
   animation: nudge 1.5s ease-in-out infinite;
 }
 .bead span::before { content: ''; position: absolute; left: 50%; top: -6px; margin-left: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: var(--brand-ink); }
-.touched .bead span { visibility: hidden; }
+.bead .aside { display: none; }
+.touched .bead span { display: none; }
 @keyframes nudge { 50% { transform: translateY(5px); } }
 
 @media (max-width: 1000px) {
   .hall header { display: block; padding: 10px var(--shell-pad) 12px; }
-  .hall h1 { font-size: clamp(24px, 7vw, 40px); }
+  /* 右邊留給聲音鈕 */
+  .hall h1 { font-size: clamp(18px, min(7vw, (100vw - 70px) / 12), 40px); }
   .hall header p { font-size: 15px; }
   /* 五間就在下面，不用先唸一遍 */
   .hall header p span, .hall header p br { display: none; }
@@ -120,8 +122,9 @@ body.learn {
   /* 手機：一棟五層樓，線從樓上垂到樓下 */
   .rooms { --tall: 1; display: block; padding: 0; background: #1c1a2b; }
   .room + .room { margin-top: 4px; }
-  .room canvas { height: clamp(118px, (78svh - 146px) / 4, 150px); box-shadow: none; }
-  .room.maze canvas { height: clamp(150px, 22svh, 210px); }
+  /* 五層加起來比畫面矮一截，地板露出來，才知道下面還有 */
+  .room canvas { height: clamp(118px, (72svh - 146px) / 4, 150px); box-shadow: none; }
+  .room.maze canvas { height: clamp(150px, 20svh, 210px); }
   /* 層與層之間沒有門檻，招牌字後面的箭頭就是門 */
   .go { display: none; }
   .room h2::after { content: '›'; margin-left: 0.12em; font-family: var(--hall-round); -webkit-text-stroke: 0; }
@@ -132,10 +135,14 @@ body.learn {
   .room.rf h2 { font-size: 34px !important; padding: 9px 11px 10px; }
   .room.lab h2 { top: 15px; left: 15px; }
   .room.maze h2 { top: 13px; left: 15px; }
-  .grab { touch-action: pan-y; }
-  .bead { touch-action: pan-y; }
-  .bead span { left: 24px; top: 0; translate: 0 -50%; }
+  /* 直著滑歸瀏覽器捲頁，往旁邊拉才歸線（lib/learn/pull.ts） */
+  .grab, .bead { touch-action: pan-y pinch-zoom; }
+  .bead span { left: 24px; top: 0; padding: 6px 9px 7px; font-size: 15px; translate: 0 -50%; }
+  .bead .down { display: none; }
+  .bead .aside { display: inline; }
   .bead span::before { left: -6px; top: 50%; margin: -6px 0 0; border: 6px solid transparent; border-left: 0; border-right-color: var(--brand-ink); }
+  .bead.left span { left: auto; right: 24px; }
+  .bead.left span::before { left: auto; right: -6px; margin: -6px 0 0; border: 6px solid transparent; border-right: 0; border-left-color: var(--brand-ink); }
   @keyframes nudge { 50% { transform: translateX(5px); } }
 }
 

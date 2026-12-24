@@ -22,17 +22,19 @@ const HOLE = 15;
  * 線怎麼穿過這些石頭。每顆兩個孔，線從一個孔鑽進去、背面走過、另一個孔出來，所以只畫石頭和石頭之間的那幾截：
  * 第 0 截是線頭到第一顆，最後一截是打在最後一顆後面的尾巴，中間第 i 截是第 i-1 顆到第 i 顆。
  * 橫排的孔在左右，換排就繞回左邊；手機疊成一欄，孔在左邊的上下。
+ * start 是那句話的最後一行。edge 是畫面右緣：曲線的每個控制點都不超過它，線就一定整條都在畫面裡。
  */
-export function hops(start: Rect, stones: Rect[], width: number): string[] {
+export function hops(start: Rect, stones: Rect[], edge: number, column: boolean): string[] {
   if (!stones.length) return [];
   const f = (...n: number[]) => n.map((v) => v.toFixed(1)).join(' ');
-  const from = { x: start.x + start.w + 16, y: start.y + start.h / 2 };
-  const column = stones.length > 1 ? stones.every((s, i) => !i || Math.abs(s.x - stones[i - 1].x) < 4) : width < 600;
+  const from = { x: Math.min(start.x + start.w + 16, edge), y: start.y + start.h / 2 };
+  /** 從句尾往右繞出去多遠 */
+  const bend = Math.min(from.x + 42, edge);
   if (column) {
     const x = stones[0].x + HOLE + 5;
     const lane = stones[0].y - 6;
     const first = stones[0].y + HOLE;
-    const out = [`M${f(from.x, from.y)}C${f(from.x + 30, from.y, from.x + 26, lane, from.x - 10, lane)}L${f(x + 14, lane)}Q${f(x, lane, x, first)}`];
+    const out = [`M${f(from.x, from.y)}C${f(bend, from.y, bend, lane, from.x - 10, lane)}L${f(x + 14, lane)}Q${f(x, lane, x, first)}`];
     stones.forEach((s, i) => {
       const bottom = s.y + s.h - HOLE;
       const next = stones[i + 1];
@@ -44,11 +46,15 @@ export function hops(start: Rect, stones: Rect[], width: number): string[] {
   const first = holes(stones[0]);
   const top = stones[0].y - 9;
   // 從那句話的句尾出發，繞到第一顆的左邊
-  const out = [`M${f(from.x, from.y)}C${f(from.x + 44, from.y, from.x + 40, top, from.x - 6, top)}L${f(first.in + 14, top)}C${f(first.in - 46, top, first.in - 46, first.y, first.in, first.y)}`];
+  const out = [`M${f(from.x, from.y)}C${f(bend, from.y, bend, top, from.x - 6, top)}L${f(first.in + 14, top)}C${f(first.in - 46, top, first.in - 46, first.y, first.in, first.y)}`];
   stones.forEach((s, i) => {
     const a = holes(s);
     const next = stones[i + 1];
-    if (!next) return void out.push(`M${f(a.out, a.y)}c34 4 46 24 34 34c-10 8 -22 -4 -12 -12`);
+    if (!next) {
+      // 最後打一個圈。右邊不夠寬就打小一點
+      const k = Math.min(1, (edge - a.out) / 46);
+      return void out.push(`M${f(a.out, a.y)}c${f(34 * k, 4, 46 * k, 24, 34 * k, 34)}c${f(-10 * k, 8, -22 * k, -4, -12 * k, -12)}`);
+    }
     const b = holes(next);
     if (next.x > s.x) {
       const sag = 13;
@@ -57,7 +63,7 @@ export function hops(start: Rect, stones: Rect[], width: number): string[] {
     }
     // 換排：從兩排中間的縫走回來
     const lane = (Math.max(s.y + s.h, a.y) + next.y) / 2;
-    const right = Math.min(a.out + 50, width + 26);
+    const right = Math.min(a.out + 50, edge);
     const left = b.in - 48;
     out.push(`M${f(a.out, a.y)}C${f(right, a.y, right, lane, a.out - 20, lane)}L${f(b.in + 20, lane)}C${f(left, lane, left, b.y, b.in, b.y)}`);
   });
@@ -94,8 +100,11 @@ export function openFloor(root: HTMLElement): void {
     const on = stones.filter((s) => s.el.classList.contains('on'));
     if (!chosen || !on.length) return void thread.replaceChildren();
     const g = ground.getBoundingClientRect();
-    const t = told.getBoundingClientRect();
-    const legs = hops({ x: t.left - g.left, y: t.top - g.top, w: t.width, h: Math.min(t.height, 30) }, on.map((s) => rectOf(s.el)), list.offsetWidth);
+    // 手機上這句話會換行，線要從最後一行的句尾出發
+    const words = document.createRange();
+    words.selectNodeContents(told.lastElementChild!);
+    const t = [...words.getClientRects()].at(-1)!;
+    const legs = hops({ x: t.left - g.left, y: t.top - g.top, w: t.width, h: t.height }, on.map((s) => rectOf(s.el)), document.documentElement.clientWidth - g.left - 5, matchMedia('(max-width: 760px)').matches);
     /** 每一截幾毫秒：站越多走越快 */
     const beat = Math.min(190, 2600 / legs.length);
     const drawn = legs.map((d) => ['under', 'over'].map((name) => {
@@ -159,7 +168,11 @@ export function openFloor(root: HTMLElement): void {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.topic === topic));
     const on = stones.filter((s) => s.el.classList.contains('on'));
     const names = [...new Set(on.map((s) => s.el.querySelector('.kind')!.textContent!))];
-    told.textContent = topic ? `${topic}，${on.length} 站：${names.join('、')}。` : '';
+    told.replaceChildren(...(topic ? [`${topic}，${on.length} 站：`, `${names.join('、')}。`] : []).map((text) => {
+      const part = document.createElement('span');
+      part.textContent = text;
+      return part;
+    }));
     if (!quiet) {
       for (let i = 0; i < 6; i++) sound.noise({ delay: 0.05 + i * 0.05, release: 0.03, gain: 0.07, id: `knock${i}`, filter: { type: 'bandpass', freq: 900 + ((i * 7) % 5) * 260, q: 5 }, pan: (i / 5) * 1.4 - 0.7 });
     }

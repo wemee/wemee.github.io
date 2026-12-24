@@ -206,9 +206,11 @@ export default function maze(): Corner {
         return;
       }
       g.font = `700 14px ${FONT}`;
-      g.fillText(CREW[turn].name, at.x, h - 18);
-      g.textAlign = 'right';
-      g.fillText(says, w - 13, h - 18);
+      // 最長的名字有七個字，窄的時候和水量排不進同一行
+      const stack = w < 215;
+      g.fillText(CREW[turn].name, at.x, h - (stack ? 30 : 18));
+      g.textAlign = stack ? 'left' : 'right';
+      g.fillText(says, stack ? at.x : w - 13, h - (stack ? 12 : 18));
       g.textAlign = 'left';
     },
   };

@@ -32,6 +32,13 @@ export function smile(f: (x: number) => number, half = MOUTH, n = 12): { a: numb
   return { a, b: y1 / s2, c: (y0 - a * s2) / s0 };
 }
 
+/** 姓名貼貼在哪、字寫在哪。房間窄的時候（1024 寬的平板）紙貼開一點、兩欄靠攏一點，算式才寫得下 */
+export function slip(w: number) {
+  const inset = Math.min(16, Math.max(8, (w - 168) / 4));
+  const x = 15 + inset;
+  return { x, w: w - x - inset, name: x + 4 + inset * 0.375, value: x + 36 + inset, right: w - inset - 8 };
+}
+
 const signed = (v: number) => `${v <= -0.005 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
 
 export default function math(): Corner {
@@ -43,6 +50,8 @@ export default function math(): Corner {
   let look = 0;
   let blink = 2;
   let a = 0;
+  /** 姓名貼上那兩行字多大 */
+  let size = 17;
 
   return {
     fit(room: Room) {
@@ -67,19 +76,22 @@ export default function math(): Corner {
         const { w, h, tall } = room;
         if (tall) return;
         const top = h - 92;
-        box(g, 31, top, w - 47, 74, 1, CREAM);
+        const at = slip(w);
+        g.font = `17px ${PRINT}`;
+        size = Math.min(17, (17 * (at.right - at.value)) / g.measureText('y = −0.00x²').width);
+        box(g, at.x, top, at.w, 74, 1, CREAM);
         g.strokeStyle = BLUE;
         g.lineWidth = 1.4;
         g.beginPath();
         for (const y of [top + 33, top + 64]) {
-          g.moveTo(80, y);
-          g.lineTo(w - 28, y);
+          g.moveTo(at.value - 3, y);
+          g.lineTo(at.right - 4, y);
         }
         g.stroke();
         g.fillStyle = GREEN;
         g.font = `15px ${PRINT}`;
-        g.fillText('嘴巴', 41, top + 28);
-        g.fillText('心情', 41, top + 59);
+        g.fillText('嘴巴', at.name, top + 28);
+        g.fillText('心情', at.name, top + 59);
       });
     },
 
@@ -134,10 +146,11 @@ export default function math(): Corner {
       if (tall) return;
       g.drawImage(label!.canvas, 0, 0, w, h);
       g.fillStyle = BLUE;
-      g.font = `17px ${PRINT}`;
+      g.font = `${size}px ${PRINT}`;
       const top = h - 92;
-      g.fillText(`y = ${signed(a)}x²`, 83, top + 28);
-      g.fillText(mood({ a, m: 0, r: 1, h: 1, k: 1 })[0], 83, top + 59);
+      const { value } = slip(w);
+      g.fillText(`y = ${signed(a)}x²`, value, top + 28);
+      g.fillText(mood({ a, m: 0, r: 1, h: 1, k: 1 })[0], value, top + 59);
     },
   };
 
