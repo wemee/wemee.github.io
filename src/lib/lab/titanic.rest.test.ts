@@ -58,6 +58,7 @@ function open(def: CellDef<any>, width: number) {
       rest();
       return [...words];
     },
+    say: () => root.querySelector('[data-say]')!.textContent!,
     label: () => root.querySelector('canvas')!.getAttribute('aria-label')!,
     destroy: () => cell.destroy(),
   };
@@ -103,6 +104,30 @@ it('06 只看 80 個人以下，不管哪一批，橫軸兩端的 −1.0 和 1.0
     cell.go({ n: 891 });
     const ticks = cell.go({ n, seed }).map((s) => s.split(' @')[0]).filter((s) => /^−?\d\.\d$/.test(s));
     expect(ticks, `${n} 人、random_state=${seed}`).toEqual(['−1.0', '−0.5', '0.0', '0.5', '1.0']);
+  }
+  cell.destroy();
+});
+
+it('06 看不出差別的時候，那句話跟圖上的數字不打架', () => {
+  motion.matches = true;
+  // 發牌子的亂數從 Math.random 取種子，固定下來，測試才不會偶爾抽到 5% 以上
+  vi.spyOn(Math, 'random').mockReturnValue(0.42);
+  const cell = open(testing, 358);
+  vi.restoreAllMocks();
+  const width = (s: string) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
+  // 卡方 0.0671、重發大約 3.4%：不能說「有 3% 差這麼多，不能說沒差」
+  cell.go({ n: 10, seed: 11, times: 1000 });
+  expect(cell.say()).toMatch(/^卡方說 p = 0\.067，重發說 [234]\.\d%，剛好在 0\.05 兩邊/);
+  expect(width(cell.say())).toBeLessThanOrEqual(38);
+  // 兩個都過不了門檻
+  cell.go({ seed: 0 });
+  expect(cell.say()).toMatch(/光靠運氣就有 1\d% 差這麼多/);
+  // 才十輪，可能一次都沒碰到，也不能說成「有 0% 差這麼多」
+  for (const seed of [0, 11, 14, 20, 30]) {
+    cell.go({ seed, times: 0 });
+    cell.go({ times: 10 });
+    expect(cell.say()).not.toMatch(/有 0%/);
+    expect(width(cell.say())).toBeLessThanOrEqual(38);
   }
   cell.destroy();
 });

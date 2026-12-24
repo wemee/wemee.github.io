@@ -350,8 +350,13 @@ export default defineCell({
       } else if (pile.length < goal) return;
       else if (Math.abs(real) < 1e-9) out.say(`這 ${n} 個人裡，男女剛好一樣。換個 \`random_state\`，換一批人看看。`);
       else if (n >= 160 && !lucky) out.say(`發了 ${pile.length} 輪，運氣最多差到 ${most.toFixed(2)}，碰不到真的 ${real.toFixed(2)}。這不是剛好。`);
-      else if (test.p > 0.05) out.say(`只看 ${n} 個人，光靠運氣就有 ${Math.round((lucky / pile.length) * 100)}% 差這麼多。不能說沒差，只能說人太少。`);
-      else if (n >= 80) out.say(`${n} 個人就夠了，換哪一批都看得出來。差得一樣多的，${pile.length} 輪裡${lucky ? `只有 ${lucky} 輪` : '一次也沒有'}。`);
+      else if (test.p > 0.05) {
+        const share = lucky / pile.length;
+        // 卡方有連續性修正，p 比重發牌子大。93 批裡有 10 批，兩個答案剛好在 0.05 的兩邊
+        if (share >= 0.05) out.say(`只看 ${n} 個人，光靠運氣就有 ${Math.round(share * 100)}% 差這麼多。不能說沒差，只能說人太少。`);
+        else if (pile.length >= 1000) out.say(`卡方說 p = ${p}，重發說 ${(share * 100).toFixed(1)}%，剛好在 0.05 兩邊。人太少，還不能下結論。`);
+        else out.say(`才發 ${pile.length} 輪，碰到 ${lucky} 次。多發一點：卡方說 p = ${p}，靠運氣碰得到。`);
+      } else if (n >= 80) out.say(`${n} 個人就夠了，換哪一批都看得出來。差得一樣多的，${pile.length} 輪裡${lucky ? `只有 ${lucky} 輪` : '一次也沒有'}。`);
       else out.say(`只看 ${n} 個人，這批看得出來。31 批裡有 ${MISSED[n]} 批看不出來，換 \`random_state\` 找找看。`);
     };
 
