@@ -54,15 +54,22 @@ export const lonely = (f: Forest) => {
   return wrong / TREES;
 };
 
+/** 兩百棵各看各的一起投也看錯，才算真的難；其他人只是這時候的樹碰巧看錯 */
+export const hard = (patient: number) => verdict(FORESTS.mixed, TREES, patient) !== TRUTH[patient];
 /** 點了某個病人之後那句話 */
 export function about(copy: boolean, n: number, patient: number): string {
   const f = copy ? FORESTS.copied : FORESTS.mixed;
   const yes = f.ones[n][patient];
   const most = Math.max(yes, n - yes);
   const call = verdict(f, n, patient);
-  if (call === TRUTH[patient]) return `${most} 棵說他是${KINDS[call]}，對了。點紅色的看看是誰難倒它們。`;
-  const why = copy && n >= 10 && most >= n * 0.9 ? '幾乎全票通過，照樣錯。' : copy ? '看的都一樣，錯也一起錯。' : '這種真的難。';
-  return `${most} 棵說他是${KINDS[call]}，其實是${KINDS[TRUTH[patient]]}。${why}`;
+  const vote = most * 2 === n ? `${most} 比 ${most} 平手，算成${KINDS[call]}` : `${most} 棵說他是${KINDS[call]}`;
+  if (call === TRUTH[patient]) return `${vote}，對了。點紅色的看看是誰難倒${n === 1 ? '它' : '它們'}。`;
+  if (copy) {
+    const how = n >= 10 && most >= n * 0.9 ? `${most < n ? '幾乎' : ''}全票通過，照樣錯` : `其實是${KINDS[TRUTH[patient]]}`;
+    return `${vote}，${how}。${hard(patient) ? '他真的難，各看各的也救不了。' : `${n < TREES ? `${TREES} 棵` : ''}各看各的就對了。`}`;
+  }
+  const later = n === TREES ? `${TREES} 棵一起投都看錯，他真的難。` : hard(patient) ? `他真的難，加到 ${TREES} 棵也還是錯。` : `加到 ${TREES} 棵，他就被救回來了。`;
+  return `${vote}，其實是${KINDS[TRUTH[patient]]}。${later}`;
 }
 /** 換了設定之後那句話 */
 export function remark(copy: boolean, n: number): string {

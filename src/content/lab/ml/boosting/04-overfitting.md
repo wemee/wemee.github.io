@@ -26,12 +26,16 @@ tags: [xgboost, early-stopping, regularization, overfitting]
 
 ```python
 model = XGBClassifier(
-    n_estimators=1000,          # 上限，給大一點
-    early_stopping_rounds=20,   # 連續 20 棵沒有更低就停
+    # 上限，給大一點
+    n_estimators=1000,
+    # 連續 20 棵沒有更低就停
+    early_stopping_rounds=20,
     eval_metric="logloss",
 )
-model.fit(X_train, y_train, eval_set=[(X_val, y_val)])
-model.best_iteration            # 最低的那一棵，從 0 開始數
+model.fit(X_train, y_train,
+          eval_set=[(X_val, y_val)])
+# 最低的那一棵，從 0 開始數
+model.best_iteration
 ```
 
 `eval_set` 放好幾組的時候，看的是**最後一組**。notebook 放了訓練和驗證，驗證排在後面，順序反過來就會盯錯人。

@@ -14,15 +14,19 @@ tags: [boosting, gradient-boosting, residuals, learning-rate]
 
 「目前還差多少」叫**殘差**，就是 `y - pred`。第二棵之後的樹學的都是殘差，沒有一棵是直接學答案的。
 
-## 三行就是整個演算法
+## 三步就是整個演算法
 
 ```python
-residual = y - pred                                     # 1. 還差多少
-stump = DecisionTreeRegressor(max_depth=2).fit(X, residual)  # 2. 種一棵淺樹去學它
-pred = pred + lr * stump.predict(X)                     # 3. 打個折，加回去
+# 1. 還差多少
+residual = y - pred
+# 2. 種一棵淺樹去學它
+stump = DecisionTreeRegressor(max_depth=2)
+stump.fit(X, residual)
+# 3. 打個折，加回去
+pred = pred + lr * stump.predict(X)
 ```
 
-notebook 先用這三行手動跑三輪，再換成 sklearn 包好的 `GradientBoostingRegressor`。
+notebook 先用這三步手動跑三輪，再換成 sklearn 包好的 `GradientBoostingRegressor`。
 
 名字裡的「梯度」是這樣來的：用平方誤差當 loss 的時候，殘差剛好就是 loss 對預測值的負梯度（差一個常數倍）。換成別的 loss，樹學的就是那個 loss 的負梯度，其他步驟不變，所以分類問題也能用。
 

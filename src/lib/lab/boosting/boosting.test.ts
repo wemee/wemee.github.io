@@ -1,11 +1,13 @@
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bestOf, height, PEAK, picksOf, wins } from '../cells/ml/boosting/05-tuning';
 import { boost, mean, remark as say02 } from '../cells/ml/boosting/02-gradient-boosting';
-import { about, FORESTS, KINDS, lonely, QUEUE, remark as say01, tally, TREES, TRUTH, verdict } from '../cells/ml/boosting/01-ensembles';
+import { about, FORESTS, hard, KINDS, lonely, QUEUE, remark as say01, tally, TREES, TRUTH, verdict } from '../cells/ml/boosting/01-ensembles';
 import { fit, ghosts, remark as say03, volume } from '../cells/ml/boosting/03-xgboost';
 import { earlyStop, remark as say04, valley } from '../cells/ml/boosting/04-overfitting';
 import { autoCut, foot, layout as treeLayout, leavesOf, remaining, remark as say06, ROOTS, type Bud } from '../cells/ml/boosting/06-lightgbm';
-import { hits, nodesOf, odds, remark as say07, signs, spots } from '../cells/ml/boosting/07-shap';
+import { compare, hits, nodesOf, odds, remark as say07, signs, spots } from '../cells/ml/boosting/07-shap';
 import { BY_CV, champion, CROWNS, CV_RANK, examRank, rank, remark as say08, TEAMS } from '../cells/ml/boosting/08-kaggle';
 import answers from './data/answers.json';
 import curve from './data/curve.json';
@@ -215,8 +217,8 @@ const width = (s: string) => [...s.replace(/`/g, '')].reduce((n, c) => n + (c > 
 const NAMES3 = ['凹點', '周長', '紋理'];
 
 describe('每一種設定下，那句話都要跟圖上的數字對得上', () => {
-  const said: string[] = [];
-  const keep = (s: string | null) => (s && said.push(s), s ?? '');
+  const said = new Set<string>();
+  const keep = (s: string | null) => (s && said.add(s), s ?? '');
 
   it('01：說「幾乎全票通過」的時候真的有九成', () => {
     for (const copy of [false, true]) {
@@ -226,10 +228,32 @@ describe('每一種設定下，那句話都要跟圖上的數字對得上', () =
         expect(keep(say01(copy, n))).toContain(`錯 ${wrong.length} 個`);
         for (const i of wrong) {
           const s = keep(about(copy, n, i));
-          if (s.includes('全票')) expect(Math.max(f.ones[n][i], n - f.ones[n][i]) / n).toBeGreaterThanOrEqual(0.9);
+          const most = Math.max(f.ones[n][i], n - f.ones[n][i]) / n;
+          if (s.includes('全票')) expect([most >= 0.9, most < 1], s).toEqual([true, s.includes('幾乎')]);
         }
       }
     }
+  });
+  it('01：200 棵各看各的也看錯，才能說他真的難；其他人要說救得回來', () => {
+    const fate: Record<string, number> = {};
+    // 上萬句，每句都 expect 會很慢：先把不對的收起來
+    const bad: string[] = [];
+    for (const copy of [false, true]) {
+      for (const n of [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150, 200]) {
+        const f = copy ? FORESTS.copied : FORESTS.mixed;
+        for (const i of tally(f, n).wrong) {
+          const s = about(copy, n, i);
+          const saved = verdict(FORESTS.mixed, TREES, i) === TRUTH[i];
+          if (s.includes('真的難') === saved || /救回來了|各看各的就對了/.test(s) !== saved || s.includes('平手') !== (f.ones[n][i] * 2 === n)) bad.push(s);
+          if (!copy && n === 1) fate[saved ? '救回來' : '真的難'] = (fate[saved ? '救回來' : '真的難'] ?? 0) + 1;
+        }
+        for (let i = 0; i < TRUTH.length; i++) if (verdict(f, n, i) === TRUTH[i] && !keep(about(copy, n, i)).includes('，對了。')) bad.push(about(copy, n, i));
+      }
+    }
+    expect(bad).toEqual([]);
+    // 課文寫了這兩個數字
+    expect(fate).toEqual({ 救回來: 42, 真的難: 15 });
+    expect(tally(FORESTS.mixed, TREES).wrong.every(hard)).toBe(true);
   });
   it('02：說「補完了」就是已經低於雜訊，說「還沒」就是還沒', () => {
     for (const depth of [1, 2, 3, 5]) {
@@ -305,21 +329,86 @@ describe('每一種設定下，那句話都要跟圖上的數字對得上', () =
     expect(odds(nodesOf(3)[7])).toEqual(['惡性', '78.8%']);
     expect(odds(answers.margin[0])).toEqual(['惡性', '>99.9%']);
   });
+  it('07：兩條路推的量印出來一樣，就不能說「變成」', () => {
+    let flat = 0;
+    const bad: string[] = [];
+    for (let row = 0; row < 114; row++) {
+      const paths = ORDERS.map((o) => walk(nodesOf(row), o));
+      for (const a of paths) {
+        for (const b of paths) {
+          if (a === b) continue;
+          const s = keep(compare(a, b, 4));
+          const [, from, to] = /從 (\S+) 變成 (\S+)。/.exec(s) ?? [];
+          const far = Math.max(...a.map((x, f) => Math.abs(x - b[f])));
+          flat += Number(!from);
+          if (from ? from === to : far >= 0.01) bad.push(s);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(flat).toBe(6);
+  });
+  it('08：押的那棵拿冠軍，每一份考卷都先說押中了', () => {
+    const hits = new Array(TEAMS + 1).fill(0);
+    const bad: string[] = [];
+    for (let open = 1; open <= 201; open++) {
+      for (let place = 1; place <= TEAMS; place++) {
+        const s = keep(say08(open, place));
+        const won = champion(open) === place;
+        if (s.startsWith('押中了！') !== won) bad.push(`第 ${open} 次押第 ${place} 名：${s}`);
+        if (open === 1 || !won) continue;
+        hits[place]++;
+        if (!s.includes(`拿過 ${CROWNS[BY_CV[place - 1]]} 次冠軍`) || /守住|連兩次/.test(s) !== (champion(open - 1) === place)) bad.push(`第 ${open} 次：${s}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(hits[9]).toBe(CROWNS[BY_CV[8]]);
+    expect(say08(2, 9)).toBe('押中了！冠軍就是原本第 9 名。重抽 200 份，它拿過 21 次冠軍。');
+  });
   it('08：冠軍跟上一份一樣就不能說換人', () => {
     let kept = 0;
-    for (let open = 1; open <= 210; open++) {
-      const s = keep(say08(open, 1));
-      if (open === 1) continue;
+    for (let open = 2; open <= 210; open++) {
+      // 拿一個從沒贏過的名次來押，才看得到沒押中時的說法
+      const s = keep(say08(open, 20));
       const same = champion(open) === champion(open - 1);
       kept += Number(same);
       expect(s.includes('換人'), `第 ${open} 次：${s}`).toBe(!same);
       expect(s.includes('驗證第一名。') || s.includes(`原本第 ${champion(open)} 名`), s).toBe(true);
     }
     expect(kept).toBeGreaterThan(20);
-    for (let place = 1; place <= TEAMS; place++) expect(keep(say08(1, place)).startsWith('押中')).toBe(champion(1) === place);
+    expect(CROWNS[BY_CV[19]]).toBe(0);
   });
   it('都塞得進手機的兩行', () => {
     for (const s of said) expect(width(s), s).toBeLessThanOrEqual(38);
+  });
+});
+
+describe('課文印出來的樣子', () => {
+  const dir = 'src/content/lab/ml/boosting/';
+  const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
+  it('八堂都沒有露出來的 Markdown 記號', async () => {
+    const md = await createMarkdownProcessor({ syntaxHighlight: false });
+    expect(files).toHaveLength(8);
+    for (const f of files) {
+      const { code } = await md.render(readFileSync(dir + f, 'utf8').replace(/^---[\s\S]*?\n---\n/, ''));
+      const text = code.replace(/<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>/g, '').replace(/<[^>]+>/g, '');
+      // ** 緊跟在標點後面又接中文字，粗體不會生效，星號會直接印出來
+      expect(text.match(/.{0,12}(\*|`|__|\]\().{0,12}/g), f).toBe(null);
+    }
+  });
+  it('程式碼每一行都放得進手機，註解不會被切掉', () => {
+    // 390 寬扣掉兩邊是 358px，14px 的等寬字一格 8.43px，中文一個字 14px
+    const px = (line: string) => [...line].reduce((n, c) => n + (c > '\u2e7f' ? 14 : 8.43), 0);
+    let lines = 0;
+    for (const f of files) {
+      for (const [, body] of readFileSync(dir + f, 'utf8').matchAll(/```python\n([\s\S]*?)```/g)) {
+        for (const line of body.trimEnd().split('\n')) {
+          lines++;
+          expect(px(line), `${f}：${line}`).toBeLessThanOrEqual(358);
+        }
+      }
+    }
+    expect(lines).toBeGreaterThan(20);
   });
 });
 

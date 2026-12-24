@@ -13,7 +13,7 @@ related: ["cv/deep-vision/07-grad-cam"]
 
 同一個模型、同一位病人，三個特徵都到齊的時候，答案只有一個。可是「凹點」第一個進來和最後一個進來，推的量不一樣。先到的把話講完了，後到的就沒什麼好補充的。
 
-那功勞怎麼分？**把每一種順序都走一遍，再平均。**三個特徵有六種順序，六條路的平均就是 **SHAP 值**。
+那功勞怎麼分？**把每一種順序都走一遍，再平均**。三個特徵有六種順序，六條路的平均就是 **SHAP 值**。
 
 ## 加起來會剛好
 
@@ -27,7 +27,8 @@ related: ["cv/deep-vision/07-grad-cam"]
 
 ```python
 explainer = shap.TreeExplainer(model)
-shap_values = explainer.shap_values(X_test)   # (114, 30)：每個人、每個特徵一個值
+# (114, 30)：每個人、每個特徵一個值
+explainer.shap_values(X_test)
 ```
 
 notebook 用三十個特徵訓練。測試集第一筆的惡性機率很高，推得最用力的三個是 worst concave points −1.53、worst perimeter −1.29、worst texture −1.14。上面那格只拿這三個特徵重新訓練，所以數字不同。

@@ -20,9 +20,12 @@ tags: [xgboost, hyperparameter, randomized-search, optuna]
 
 ```python
 param_dist = {
-    "learning_rate": loguniform(0.001, 1),   # 小數點後面差很多的，用對數抽
-    "subsample": uniform(0.6, 0.4),          # 從 0.6 開始，寬 0.4，也就是 0.6～1.0
-    "max_depth": randint(2, 7),              # 2～6，不含 7
+    # 小數點後面差很多的，用對數抽
+    "learning_rate": loguniform(0.001, 1),
+    # 從 0.6 開始，寬 0.4，也就是 0.6～1.0
+    "subsample": uniform(0.6, 0.4),
+    # 2～6，不含 7
+    "max_depth": randint(2, 7),
 }
 ```
 

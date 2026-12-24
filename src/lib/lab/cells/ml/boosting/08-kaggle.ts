@@ -34,9 +34,14 @@ export function remark(open: number, place: number): string {
     if (now === place) return '押中了！再按一次換份考卷，看它守不守得住。';
     return `你押的考第 ${examRank(0)[BY_CV[place - 1]] + 1}，冠軍原本排第 ${now}。再按一次，換份考卷。`;
   }
+  const held = now === champion(open - 1);
+  if (now === place) {
+    const hit = now === 1 ? `驗證第一名${held ? '守住了' : '這次真的第一'}` : held ? `原本第 ${now} 名連兩次拿冠軍` : `冠軍就是原本第 ${now} 名`;
+    return `押中了！${hit}。重抽 200 份，它${now === 1 ? '只' : ''}拿過 ${CROWNS[BY_CV[now - 1]]} 次冠軍。`;
+  }
   const turn = open === 2 ? '換人了' : '又換人了';
   const news =
-    now === champion(open - 1)
+    held
       ? now === 1 ? '這次守住了，還是驗證第一名。' : `冠軍沒換，還是原本第 ${now} 名。`
       : now === 1 ? `${turn}，輪到驗證第一名。` : `${turn}，換成原本第 ${now} 名。`;
   return `${news}重抽 200 份，驗證第一名只拿過 ${CROWNS[BY_CV[0]]} 次冠軍。`;
@@ -181,7 +186,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.font = `${wide ? 15 : 13}px ${SANS}`;
     ctx.fillStyle = INK.dim;
     ctx.textAlign = 'right';
-    ctx.fillText(`冠軍原本第 ${CV_RANK[winner] + 1} 名`, w, head + (wide ? 36 : 28));
+    ctx.fillText(winner === v.bet ? '你押的那棵拿冠軍' : `冠軍原本第 ${CV_RANK[winner] + 1} 名`, w, head + (wide ? 36 : 28));
   }
 }
 
@@ -243,7 +248,9 @@ export default defineCell({
     });
 
     stage.tap((p) => {
-      const { pitch } = layout(stage.width, stage.height);
+      const { pitch, X, top, bottom } = layout(stage.width, stage.height);
+      // 拆開以後樹都上去了，點下排的數字就是點驗證名次
+      if (view.exam && p.y > (top + bottom) / 2) return out.set('place', Math.round((p.x - X(0)) / pitch) + 1);
       let best = { d: pitch * 1.1, t: -1 };
       view.runners.forEach((r, t) => {
         const d = Math.abs(p.x - r.x);
@@ -255,7 +262,20 @@ export default defineCell({
       stage.canvas.style.cursor = p ? 'pointer' : '';
     });
 
+    /** 封條是示範拆的，不是使用者拆的 */
+    let staged = false;
     return ({ place, open }, changed) => {
+      if (!out.el.closest('[data-touched]')) staged = open > 0;
+      else if (staged) {
+        // 示範拆的不算：換人來的時候封條貼回去，他親手拆的第一份才是真的測試集
+        staged = false;
+        const again = changed.includes('open');
+        if (open && again) {
+          view.seal = 1;
+          view.runners.forEach((r, t) => Object.assign(r, { x: layout(stage.width, stage.height).X(CV_RANK[t]), up: 0 }));
+        }
+        if (open) return out.set('open', again ? 1 : 0);
+      }
       view.bet = BY_CV[place - 1];
       view.exam = open;
       view.now = open ? examRank(paperOf(open)) : CV_RANK;

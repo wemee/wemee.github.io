@@ -67,6 +67,15 @@ export function remark(row: number, v: readonly number[]): string {
   return `${who}：平均起來都往${up ? '上推' : '下拉'}，可是有的順序會先繞一段${up ? '下坡' : '上坡'}。`;
 }
 
+/** 走完第二條路以後那句話：跟第一條比，誰推的量變最多 */
+export function compare(first: readonly number[], now: readonly number[], left: number): string {
+  const gap = [0, 1, 2].reduce((a, b) => (Math.abs(now[b] - first[b]) > Math.abs(now[a] - first[a]) ? b : a));
+  const [a, b] = [signed(first[gap]), signed(now[gap])];
+  // 有的人換了順序也沒差，不能硬說變了
+  if (a === b) return `這兩條路，三個人推的量幾乎一樣。還有 ${left} 條沒走，換一條看看。`;
+  return `終點一樣，可是${FEATURES[gap].name}從 ${a} 變成 ${b}。早到晚到，功勞就不同。`;
+}
+
 /** 桌機：左邊爬山、右邊記帳；手機：上面爬山、下面記帳 */
 export function layout(w: number, h: number): { wide: boolean; map: Box; book: Box } {
   const wide = w >= 640;
@@ -336,10 +345,7 @@ export default defineCell({
       if (!n) return out.say(null);
       if (n === 1) return out.say('走到了。換另一個順序再走一次，看同一個人推的量會不會變。');
       if (last.again) return out.say(`這條走過了。六條路裡還有 ${6 - n} 條沒走。`);
-      const now = walk(target, ORDERS[last.route]);
-      const first = walk(target, ORDERS[view.done[0]]);
-      const gap = [0, 1, 2].reduce((a, b) => (Math.abs(now[b] - first[b]) > Math.abs(now[a] - first[a]) ? b : a));
-      out.say(`終點一樣，可是${FEATURES[gap].name}從 ${signed(first[gap])} 變成 ${signed(now[gap])}。早到晚到，功勞就不同。`);
+      out.say(compare(walk(target, ORDERS[view.done[0]]), walk(target, ORDERS[last.route]), 6 - n));
     };
     const enter = (f: number) => {
       if (view.path.length === 3) {
