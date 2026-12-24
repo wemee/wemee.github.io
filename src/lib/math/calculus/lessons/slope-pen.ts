@@ -137,13 +137,13 @@ export function drawPen(p: Plot, { s, prev, k, x, trace }: PenLook): void {
   // 往右 1，往上就是斜率；同樣高的紅線搬到橫軸上，尖端就是紅筆
   const right = p.px([x + 1, 0])[0] < p.w - p.covered - 12;
   const run = right ? 1 : -1;
+  // 紅筆剛好在抓點附近（eˣ 全程都是）：數字往左讓，不要壓在黃色上
+  const near = Math.abs(p.px([x, m])[1] - p.px([x, y])[1]) < 44 && (m >= 0) === m <= y;
   p.line([x, y], [x + run, y], { pen: 'pencil', width: 1.8, part: 'one', dash: [6, 5] });
   p.line([x + run, y], [x + run, y + run * m], { pen: 'red', width: 2.6, part: 'rise' });
-  p.text('1', [x + run / 2, y], { pen: 'pencil', size: 20, dy: m * run > 0 ? 15 : -14, align: 'center', part: 'one' });
+  p.text('1', [x + run / 2, y], { pen: 'pencil', size: 20, dy: m * run > 0 || (near && run < 0) ? 15 : -14, align: 'center', part: 'one' });
   p.line([x, 0], [x, m], { pen: 'red', width: 2.6, part: 'rise' });
   p.dot([x, m], { pen: 'red', r: 6 });
   p.dot([x, y], { r: 5 });
-  // 紅筆剛好在抓點附近（eˣ 全程都是）：數字往左讓，不要壓在黃色上
-  const near = Math.abs(p.px([x, m])[1] - p.px([x, y])[1]) < 44 && (m >= 0) === m <= y;
   p.text(num(m, 2), [x, m], { pen: 'red', size: 26, dy: m >= 0 ? -26 : 26, dx: near ? -22 : 0, align: near ? 'right' : 'center', part: 'rise' });
 }
