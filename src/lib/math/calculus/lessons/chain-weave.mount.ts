@@ -94,7 +94,11 @@ export function mountWeave(stage: HTMLElement) {
   let first: Stop['why'] | null = null;
   function judge() {
     if (test.passed) return;
-    if (!stuck) return say(`z 還在動，是 x 的 ${num(Math.abs(written(slopes(look.f, look.g, look.x))))} 倍`);
+    if (!stuck) {
+      const all = num(Math.abs(written(slopes(look.f, look.g, look.x))));
+      // 尾巴很平的地方，兩位小數寫出來是 0，可是還在動
+      return say(Number(all) ? `z 還在動，是 x 的 ${all} 倍` : 'z 幾乎不動了，可是還沒真的停');
+    }
     const { why } = stuck;
     if (first === why) return say(why === 'f' ? '又是 y 先停的，找 y 還在動的' : '又是 g 壓平的，找 y 先停的');
     test.check(first ? 1 : 0);

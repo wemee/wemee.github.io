@@ -1,6 +1,6 @@
 /** 第 1 課的接線：推放大鏡、轉鏡框、填空格、圈答案、嚇貓。算在 slope-tangent.ts，畫在 slope-tangent.draw.ts */
 import { clamp, debug, ease, onDrag, reducedMotion, sound } from '@/lib/kit';
-import { createPaper, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
+import { createPaper, hasStamp, light, num, onReveal, pin, quiz, reveal, revealed, sfx, type Pt } from '@/lib/math/paper';
 import { CAT, DEMO, DIGITS, EARS, FLATS, SPOTS, ZOOM_MAX, detent, height, settled, sides, undent, type Glass } from './slope-tangent';
 import { FOLLOW, REST, TURN, aim, answersOf, comfy, drawAnswer, drawCat, drawGlass, drawMark, frame, gain, lookAt, remarkAt, sealAt, stepOf, type Box, type Busy, type Frame, type Mark } from './slope-tangent.draw';
 import { STAY, liftStamp } from './stamp';
@@ -386,6 +386,8 @@ export function mountCat(stage: HTMLElement) {
     spook.hidden = false;
     fluff(true);
   });
+  // 以前就拿過甲上的人，一回來就可以嚇牠
+  if (hasStamp(document.querySelector<HTMLElement>('[data-quiz]')!.dataset.quiz!)) spook.hidden = false;
   const passed = new MutationObserver(() => {
     if (!test.passed) return;
     passed.disconnect();
