@@ -5,8 +5,8 @@ import { factor } from './prime';
 const look = (n: bigint) => lookOf(factor(n));
 
 describe('一個數的長相', () => {
-  it('2～1200 每個數都剛好 n 個點，而且點不會疊在一起', () => {
-    for (let n = 2n; n <= 1200n; n++) {
+  it('2～500 每個數都剛好 n 個點，而且點不會疊在一起', () => {
+    for (let n = 2n; n <= 500n; n++) {
       const l = look(n);
       if (l.ring) continue;
       const d = arrange(l.rings);

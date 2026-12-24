@@ -440,6 +440,7 @@ export function start(): void {
   let hand: Pt = [0, 0];
   let off: Pt = [0, 0];
   const track = (e: PointerEvent) => {
+    if (e.type === 'pointermove' && !grip.held) return;
     const box = stage.getBoundingClientRect();
     hand = [e.clientX - box.left, e.clientY - box.top];
   };

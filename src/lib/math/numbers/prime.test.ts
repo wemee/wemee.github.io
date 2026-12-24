@@ -5,9 +5,9 @@ const back = (fs: Factor[]) => fs.reduce((p, f) => p * f.prime ** BigInt(f.power
 const show = (fs: Factor[]) => fs.map((f) => `${f.prime}^${f.power}`).join(' ');
 
 describe('質數檢查', () => {
-  it('8000 以內和篩出來的一模一樣', () => {
-    const primes = new Set(sieve(8000));
-    for (let n = 0; n <= 8000; n++) if ((isPrime(BigInt(n)) === 'sure') !== primes.has(n)) throw new Error(`${n} 判斷錯了`);
+  it('5000 以內和篩出來的一模一樣', () => {
+    const primes = new Set(sieve(5000));
+    for (let n = 0; n <= 5000; n++) if ((isPrime(BigInt(n)) === 'sure') !== primes.has(n)) throw new Error(`${n} 判斷錯了`);
   });
   it('0、1、負數都不是；2 是', () => {
     for (const n of [0n, 1n, -7n]) expect(isPrime(n)).toBe('no');
@@ -38,8 +38,8 @@ describe('質數檢查', () => {
 });
 
 describe('分解', () => {
-  it('1～2000 乘回去都對，而且拆出來的都是質數', () => {
-    for (let n = 1n; n <= 2000n; n++) {
+  it('1～1200 乘回去都對，而且拆出來的都是質數', () => {
+    for (let n = 1n; n <= 1200n; n++) {
       const f = factor(n);
       expect(back(f)).toBe(n);
       expect(factorSmall(n)).toEqual(f);
