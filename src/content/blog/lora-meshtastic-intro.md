@@ -1,57 +1,25 @@
 ---
-title: "不用網路也能傳訊息：LoRa 與 Meshtastic 入門"
+title: "稜線上沒訊號，怎麼把一句「我沒事」送下山"
 pubDate: 2026-08-08
-description: "手機沒訊號的時候，還有什麼辦法把一句話送出去？LoRa 是一種用速率換距離的無線電技術，Meshtastic 是跑在它上面的開源網狀通訊系統。這篇從零開始講清楚它是什麼、怎麼運作、傳多遠、能做什麼，以及它做不到什麼。"
+updatedDate: 2026-12-24
+description: "手機訊號歸零之後，手掌大的 LoRa 節點還能把一句話一台傳一台送出去。Meshtastic 怎麼傳、能傳多遠、在台灣要買哪個頻段、設定怎麼選，還有它送不了什麼。"
 author: "wemee (with AI assistant)"
 tags: ["LoRa", "Meshtastic", "mesh", "無線電", "災害備援"]
+related: ["/physics/rf/", "/physics/rf/link-budget/"]
 ---
 
-## 前言：訊號格數歸零之後
+爬到稜線上，手機訊號剩一格，然後歸零。或者地震過後基地台斷電，整個區域的行動網路一起消失。
 
-爬到稜線上，手機訊號剩一格，然後歸零。或者更糟一點：地震過後，基地台斷電，整個區域的行動網路一起消失。
+這時候手機還有電、有螢幕、打得出字，就是沒辦法把一句「我在這裡，我沒事」送出去。
 
-這種時候，手機還是一台完整的電腦，但它失去了唯一的對外管道。你有電、有螢幕、有輸入法，就是沒辦法把一句「我在這裡、我沒事」送出去。
+有一種手掌大、帶天線的小盒子可以補上這一段，叫 LoRa 節點，裡面跑的是 Meshtastic。LoRa 是一種無線電傳輸技術，講得很慢，換來傳得很遠。Meshtastic 是跑在它上面的開源軟體，管一句話要給誰、由誰接手往下傳。
 
-**LoRa 加上 Meshtastic，就是在解這個問題。** 它不是要取代 4G，而是在沒有任何基礎設施的情況下，讓一小段重要的文字，靠著一台台自願中繼的小裝置，傳到願意聽的人手上。
+## 一句話怎麼下山
 
-## 一、LoRa 不等於 Meshtastic
-
-這兩個詞常常一起出現，很容易被當成同一個東西，但它們其實在不同層級：
-
-- **LoRa**（Long Range）是一種**無線電傳輸技術**。它的特色是低功耗、傳得遠，代價是速率非常低。
-- **Meshtastic** 是一套**跑在 LoRa 上的開源通訊系統**，讓多台 LoRa 裝置自動組成一張不需要基地台的網狀通訊網。
-
-用一個大家熟的類比：
+你在稜線上打好字，手機用藍牙交給自己的節點。節點把它喊出去，山屋那台聽到了再喊一次，登山口那台收到，再用藍牙交給留守人的手機。
 
 <figure class="mesh-fig">
-<svg viewBox="0 0 480 200" role="img" aria-label="分層對照圖：Meshtastic 建立在 LoRa 之上，就像 LINE 建立在 Wi-Fi 之上">
-  <text class="t-hi" x="125" y="26" text-anchor="middle">Meshtastic 這一組</text>
-  <rect class="box" x="40" y="42" width="170" height="50" rx="6"/>
-  <text class="t-cy" x="125" y="64" text-anchor="middle">Meshtastic</text>
-  <text class="t-sm" x="125" y="80" text-anchor="middle">通訊系統（怎麼傳、傳給誰）</text>
-  <rect class="box" x="40" y="104" width="170" height="50" rx="6"/>
-  <text class="t-cy" x="125" y="126" text-anchor="middle">LoRa</text>
-  <text class="t-sm" x="125" y="142" text-anchor="middle">無線電技術（電波怎麼飛）</text>
-  <text class="t-hi" x="355" y="26" text-anchor="middle">就像這一組</text>
-  <rect class="box" x="270" y="42" width="170" height="50" rx="6"/>
-  <text x="355" y="64" text-anchor="middle">LINE</text>
-  <text class="t-sm" x="355" y="80" text-anchor="middle">通訊軟體</text>
-  <rect class="box" x="270" y="104" width="170" height="50" rx="6"/>
-  <text x="355" y="126" text-anchor="middle">Wi-Fi</text>
-  <text class="t-sm" x="355" y="142" text-anchor="middle">無線電技術</text>
-  <text class="t-yl" x="240" y="180" text-anchor="middle">關鍵差別：右邊那組需要基地台或路由器，左邊那組什麼都不需要</text>
-</svg>
-<figcaption>LoRa 是「電波怎麼飛」，Meshtastic 是「訊息怎麼送到人」。兩者是上下層關係，不是替代關係。</figcaption>
-</figure>
-
-差別在於，LINE 需要網際網路、Wi-Fi 需要路由器；而 Meshtastic 兩者都不需要。
-
-## 二、它實際怎麼運作
-
-你要準備的是一台 LoRa 節點（一個手掌大、有天線的小盒子）。整個流程是這樣：
-
-<figure class="mesh-fig">
-<svg viewBox="0 0 400 160" role="img" aria-label="多跳中繼動畫：訊息從你的手機經藍牙傳到自己的節點，再經過數個節點的 LoRa 中繼，最後送到對方手機">
+<svg viewBox="0 0 400 160" role="img" aria-label="多跳中繼動畫：訊息從你的手機經藍牙傳到自己的節點，用 LoRa 傳到山屋的節點，再傳到登山口的節點，最後經藍牙送到留守人手機">
   <line class="link" x1="40" y1="70" x2="116" y2="70"/>
   <line class="link" x1="116" y1="70" x2="192" y2="70"/>
   <line class="link" x1="192" y1="70" x2="268" y2="70"/>
@@ -73,158 +41,69 @@ tags: ["LoRa", "Meshtastic", "mesh", "無線電", "災害備援"]
   <g class="mesh-packet"><circle cx="40" cy="70" r="5"/></g>
   <text class="t-sm" x="40" y="98" text-anchor="middle">你的手機</text>
   <text class="t-sm" x="116" y="98" text-anchor="middle">你的節點</text>
-  <text class="t-sm" x="192" y="98" text-anchor="middle">陌生人的節點</text>
-  <text class="t-sm" x="268" y="98" text-anchor="middle">對方的節點</text>
-  <text class="t-sm" x="344" y="98" text-anchor="middle">對方手機</text>
+  <text class="t-sm" x="192" y="98" text-anchor="middle">山屋的節點</text>
+  <text class="t-sm" x="268" y="98" text-anchor="middle">登山口節點</text>
+  <text class="t-sm" x="344" y="98" text-anchor="middle">留守人手機</text>
   <text class="t-yl" x="200" y="132" text-anchor="middle">全程不經過 4G、5G、Wi-Fi 或網際網路</text>
 </svg>
-<figcaption>你的手機只跟自己的節點講藍牙，剩下的路由中間那些節點自動幫你跑完。中繼的節點不需要認識你。</figcaption>
+<figcaption>手機只跟身邊那台節點講藍牙，中間由節點一台接一台。</figcaption>
 </figure>
 
-值得注意的是中間那個「陌生人的節點」。**Meshtastic 網路裡的每一台裝置，預設都會幫別人轉送訊息。** 你架一台節點，除了自己能用，同時也讓經過的其他人多一條路。這是整個系統能運作的前提。
+山屋那台不必認識你。Meshtastic 的節點[出廠就會幫別人轉送](https://meshtastic.org/docs/overview/mesh-algo/)，一句話[預設最多轉三次](https://meshtastic.org/docs/configuration/radio/lora/#max-hops)。你買一台放在家裡，也等於替路過的人多開了一條路。
 
-## 三、Mesh 是什麼？為什麼節點越多越好
+## 山屋那台，得真的有人放
 
-一般的無線電是點對點：我對你喊話，距離太遠就聽不到，沒有第三種可能。
+所以你能傳到哪裡，大半由鄰居決定。
 
-Mesh（網狀）網路多了一個選項——**找人幫忙傳**：
+臺灣鏈網是台灣的 Meshtastic 社群。它的臉書社團 2024 年初大約 50 人，2026 年 8 月[報導時將近 22,000 人](https://dominotheory.com/taiwan-tests-decentralized-communication-network-during-annual-military-drills/)，六月時全台有一千多台節點在運作。
 
-<figure class="mesh-fig">
-<svg viewBox="0 0 480 190" role="img" aria-label="點對點與網狀網路的對比圖">
-  <text class="t-hi" x="120" y="26" text-anchor="middle">一般點對點</text>
-  <circle class="node" cx="50" cy="90" r="10"/>
-  <text class="t-sm" x="50" y="115" text-anchor="middle">A</text>
-  <circle class="node" cx="190" cy="90" r="10"/>
-  <text class="t-sm" x="190" y="115" text-anchor="middle">D</text>
-  <line class="link-dash" x1="62" y1="90" x2="178" y2="90"/>
-  <text class="t-rd" x="120" y="84" text-anchor="middle">✕</text>
-  <text class="t-sm" x="120" y="145" text-anchor="middle">距離太遠就結束了</text>
-  <line class="link-dash" x1="240" y1="40" x2="240" y2="160"/>
-  <text class="t-hi" x="360" y="26" text-anchor="middle">Mesh 網狀</text>
-  <circle class="node" cx="290" cy="110" r="10"/>
-  <text class="t-sm" x="290" y="135" text-anchor="middle">A</text>
-  <circle class="node-on" cx="336" cy="65" r="10"/>
-  <text class="t-sm" x="336" y="52" text-anchor="middle">B</text>
-  <circle class="node-on" cx="386" cy="115" r="10"/>
-  <text class="t-sm" x="386" y="140" text-anchor="middle">C</text>
-  <circle class="node" cx="435" cy="68" r="10"/>
-  <text class="t-sm" x="435" y="55" text-anchor="middle">D</text>
-  <line class="link-cy" x1="299" y1="103" x2="327" y2="73"/>
-  <line class="link-cy" x1="344" y1="74" x2="378" y2="106"/>
-  <line class="link-cy" x1="395" y1="108" x2="426" y2="77"/>
-  <text class="t-sm" x="360" y="168" text-anchor="middle">B、C 幫忙轉送，A 就能到 D</text>
-</svg>
-<figcaption>A 連不到 D，但只要中間有人願意轉送，訊息就能繞過去。這也是為什麼一個地區的節點越多，每個人的可用範圍就越大。</figcaption>
-</figure>
+問題是這些節點聚集在都會區。長期參與社群的工程師荊輔翔[受訪時說](https://www.rti.org.tw/news?uid=3&pid=212793)，到了山區、海岸這種人少的地方，「往往找不到節點」。別指望稜線上剛好有陌生人幫你轉。有些山友是[自己把節點架到山上](https://dominotheory.com/taiwan-tests-decentralized-communication-network-during-annual-military-drills/)，用來看隊友走到哪裡、在沒訊號的地方保持聯絡。
 
-這帶來一個很重要的性質：**Meshtastic 的覆蓋範圍不是你買的裝置決定的，是你所在地區有多少人在用決定的。** 一台節點孤零零地放在沒人的地方，能做的事非常有限。
+節點多了也有多的麻煩：要是聽到的人全都搶著幫你轉，結果會是誰都沒聽到。Meshtastic 怎麼讓他們忍住，站上的[多跳網路](/physics/rf/mesh/)那一課可以自己試。
 
-## 四、傳多遠？
+## 能傳多遠，先看站多高
 
-這題沒有單一答案，因為它極度受地形、節點高度和天線影響。同一台機器放在陽台跟放在山頂，差距可以是十倍。
+荊輔翔給的數字是：空曠、看得到對方，[幾十公里；密集的市區，超過 200 公尺就吃力](https://dominotheory.com/taiwan-tests-decentralized-communication-network-during-annual-military-drills/)。社群的[入門文件](https://hackmd.io/@BASHCAT/HJjnhN9YA)樂觀一點，寫城市裡 2～5 公里。先抱著幾百公尺到幾公里的期待，再拿著機器在自己家附近走一圈。
 
-大致可以這樣抓：
+看得到對方還不夠。電波走的那條路中間會鼓起來，像一顆橄欖球。兩台相距 5 公里時，球的正中央半徑約 20 公尺，通常要留六成淨空，也就是視線底下還要空出 12 公尺。拿在手上的節點離地才一公尺多，這顆球有將近一半埋在地底下，兩邊都架到四樓屋頂才差不多。[菲涅耳區](/physics/rf/fresnel/)那一課可以把天線往上拉，看損耗怎麼掉下來。
 
-<figure class="mesh-fig">
-<svg viewBox="0 0 480 150" role="img" aria-label="不同環境下的 LoRa 傳輸距離範圍">
-  <line class="link" x1="90" y1="118" x2="465" y2="118"/>
-  <g class="t-sm">
-    <line class="link" x1="90" y1="118" x2="90" y2="124"/><text x="90" y="138" text-anchor="middle">0</text>
-    <line class="link" x1="164" y1="118" x2="164" y2="124"/><text x="164" y="138" text-anchor="middle">10</text>
-    <line class="link" x1="238" y1="118" x2="238" y2="124"/><text x="238" y="138" text-anchor="middle">20</text>
-    <line class="link" x1="312" y1="118" x2="312" y2="124"/><text x="312" y="138" text-anchor="middle">30</text>
-    <line class="link" x1="386" y1="118" x2="386" y2="124"/><text x="386" y="138" text-anchor="middle">40</text>
-    <line class="link" x1="460" y1="118" x2="460" y2="124"/><text x="460" y="138" text-anchor="middle">50 km</text>
-  </g>
-  <text class="t-sm" x="82" y="34" text-anchor="end">市區</text>
-  <rect x="97" y="24" width="30" height="14" rx="3" fill="var(--color-accent-red)" opacity="0.75"/>
-  <text class="t-sm" x="135" y="34">1–5 km（建物遮蔽嚴重）</text>
-  <text class="t-sm" x="82" y="62" text-anchor="end">郊區</text>
-  <rect x="127" y="52" width="74" height="14" rx="3" fill="var(--color-accent-yellow)" opacity="0.8"/>
-  <text class="t-sm" x="209" y="62">5–15 km</text>
-  <text class="t-sm" x="82" y="90" text-anchor="end">山頂對山頂</text>
-  <rect x="238" y="80" width="222" height="14" rx="3" fill="var(--color-accent-cyan)" opacity="0.85"/>
-  <text class="t-sm" x="252" y="90">20–50 km 以上（視線無遮蔽）</text>
-</svg>
-<figcaption>單跳的大致級距。實際數字受地形、高度、天線影響極大，這裡只能當量級參考。再透過多個節點接力，總距離可以延伸到上百公里。</figcaption>
-</figure>
+收訊不好，先把它搬到高處，再考慮換機器。
 
-決定距離的因素，重要性大概是：**擺放高度 > 天線 > 地形 > 裝置型號**。很多人升級了機器卻沒感覺，換個位置架上屋頂反而立刻有效。
+## 花錢之前，先查附近有沒有人
 
-## 五、能拿來做什麼
+[meshmap.net](https://meshmap.net/) 是公開的節點地圖，先看你家附近有沒有點。它[只畫得出有回報位置、訊息又接上網路的節點](https://github.com/brianshea2/meshmap.net#features)，所以一片空白不代表真的沒人，可以再去[臺灣鏈網](https://meshtw.github.io/)問。
 
-實務上常見的用途：
+要是真的一台都沒有，自己架一台有意義嗎？這題我打算買一台來實測再寫。
 
-- **登山、露營**：隊伍拉開之後互報位置與狀況
-- **車隊、越野**：山區無訊號路段的隊內通聯
-- **災害備援**：基地台失效時的最低限度通訊
-- **GPS 位置分享**：節點自動回報座標，在地圖上看到彼此
-- **IoT 感測回報**：溫濕度、水位之類的低頻率資料
+## 買 902～928 MHz 的
 
-共同點是：**訊息短、頻率低、但很重要。**
+下單前看清楚頻段。規格寫 902～928 或 863～928 MHz，都包含台灣要的 920～925；寫 433、470～510、863～870 的，是給別的國家用的。
 
-## 六、它做不到什麼
+美規的 915 MHz 就是 902～928 那一版，買來把地區設成台灣，它就會用台灣的頻率。（這篇的舊版把它列成買錯的，是寫錯了。）
 
-這部分比上面那節更該讀。Meshtastic **不是行動網路的替代品**，它的限制是結構性的，不會靠買更貴的機器解決：
+2026 年 12 月 24 日查到的價格：Heltec 的開發板，[蝦皮的 heltec.taiwan 賣場](https://feebee.com.tw/bid/meshtastic/) V4 賣 699 元、V3 賣 839 元，同一塊 V3 在別家從一千出頭到三千多都有，拿到的都是一塊裸板；卡片大小、有外殼和 GPS 的 [SenseCAP T1000-E](https://www.seeedstudio.com/SenseCAP-Card-Tracker-T1000-E-for-Meshtastic-p-5913.html)，原廠定價 39.9 美元，運費另計。這些機器有沒有通過 NCC 審驗，這裡沒辦法保證，下單前直接問賣家要審驗號碼。
 
-- **不能語音通話**，也不能傳照片、影片
-- **速率極低**。預設的 LongFast 模式下，實際資料速率大約只有 **1.07 kbps**——不是 Mbps，是 kbps。同一段時間 Wi-Fi 能傳的量，這裡要傳上好幾個鐘頭
-- **延遲高**。訊息每經過一次中繼都要重新發送一次，不是即時通訊的體感
-- **不能一直聊天**。這是最違反直覺的一點：**訊息量太大反而會讓整個網路癱瘓**，後面會提到
-- **附近沒有節點，就沒有 mesh**。這是最現實的一條
+## 開了機，還不會通
 
-那個「不能一直聊天」的限制背後有很紮實的技術原因，我另外寫了一篇專門講它：[當年我們拼命避免廣播風暴，Meshtastic 卻選擇擁抱它](/blog/meshtastic-broadcast-storm)。
+收到以後，[先鎖上天線再開機](https://meshtw.github.io/quick-start)。接著對兩個設定：
 
-## 七、要買什麼、多少錢
+- **Region（地區）選 TW**，節點才會用 920～925 MHz。[沒選之前，它不會發射](https://meshtastic.org/docs/configuration/radio/lora/#region)。
+- **Preset 照當地社群**。它決定話講多快，出廠是 LongFast，[1.07 kbps](https://meshtastic.org/docs/overview/radio-settings/)。臺灣鏈網現在建議用 MediumFast，3.52 kbps，而且[寫明不建議用 LongFast](https://meshtw.github.io/quick-start)。
 
-入門只需要三樣：**一台 LoRa 節點 + 一支手機（Android 或 iPhone）+ Meshtastic App**。
+Preset 不一樣，兩台放在同一張桌上也聽不到彼此。頻率格也要一樣，台灣用的是[第 1 格，920.125 MHz](https://hackmd.io/@NeoChen1024/By4pGMZvle)。最省事的方法是掃[社群公布的 QR Code](https://hackmd.io/@BASHCAT/Skt4L-AdC)，一次全部設好。
 
-常見的機種像 LilyGO T-Beam、Heltec、Seeed T1000-E，價格大約落在新台幣 1,000–3,000 元。差價主要來自：
+## 它送得了一句話，送不了一張照片
 
-| 差異項目 | 影響 |
-|---|---|
-| 有無 GPS | 能不能自動回報自己的位置 |
-| 電池容量 | 能撐幾天不充電 |
-| 有無螢幕 | 不接手機時能否直接看訊息 |
-| 防水等級 | 能不能長期架在戶外 |
-| 天線品質 | 直接影響傳輸距離 |
+用 3.52 kbps 傳一張 1 MB 的照片，照理論值也要 38 分鐘，這段時間附近的人都不能講話。照片、影片、語音通話都不用想。
 
-**在台灣買機器有一個一定要先確認的規格：頻段。** 台灣使用的是 **920–925 MHz**，買錯頻段（例如歐規 868 MHz、美規 915 MHz）的機器不但可能跟在地社群連不上，還牽涉到法規問題。下單前先確認賣家標的是否為 TW 版本。
+它也不保證送到。在頻道裡喊話，你的節點只要[聽到任何一台幫忙轉了](https://meshtastic.org/docs/overview/mesh-algo/)，就算送出成功，那跟留守人有沒有看到是兩回事。要確定，就請他回一句。
 
-## 八、台灣現在的情況
+還有，**預設頻道的金鑰是公開的**，就寫在[官方文件](https://meshtastic.org/docs/overview/encryption/)裡：`AQ==`。在上面講話等於公開廣播。社群頻道的金鑰也都在那張 QR Code 裡，道理一樣。不想給別人看的，用私訊，或自己開一個頻道換掉金鑰。就算這樣，誰傳給誰還是看得到，因為轉送的節點得讀得懂信封。
 
-如果你在台灣，有兩件事值得先做，再決定要不要花錢：
+## 不能一直聊天
 
-1. **先查你家附近有沒有節點。** 可以看 [meshmap.net](https://meshmap.net/) 之類的公開節點地圖。這件事比挑機型重要——如果方圓十幾公里內一個節點都沒有，你買回來的會是一台只能自己跟自己講話的機器。
-2. **找到在地社群。** 台灣有一個相當活躍的 [臺灣鏈網 Meshtastic Taiwan Community](https://meshtw.github.io/)，社群裡會協調大家用哪個頻道與設定。**Meshtastic 不是插電就能通，頻段、調變模式、頻道設定不一致就是連不上**，跟著在地社群的建議設定是最快的路。
+附近所有的節點共用一個頻道，一次只能有一個人講話。「我在這裡，我沒事」用台灣的設定送一次，不到 0.2 秒；山屋再喊一次，又是一樣久。這段時間別人都得等。
 
-根據媒體報導，台灣的 Meshtastic 社群自 2024 年成立以來已經累積到數萬人規模、上千台裝置在運作，主要集中在幾個都會區與山區的高點。
+一個人報平安沒有問題，一百個人互道早安就不行了。荊輔翔的說法是：「[當所有人開始講話的時候，就變成沒有人可以接到資訊。](https://www.rti.org.tw/news?uid=3&pid=212793)」
 
-## 九、為什麼最近變熱門
-
-幾個原因湊在一起：
-
-- **沒有月租費**。買一次機器就結束，不需要 SIM 卡、不需要門號
-- **開源**。韌體、App、生態系全部公開，可以自己改
-- **耗電低**。一顆行動電源可以撐上好幾天，接小太陽能板就能長期放著
-- **有加密**。這點需要精確一點的說法：頻道訊息用 AES-256 加密，但**同一個頻道的人都持有同一把金鑰**，所以那不算真正的端對端加密；而較新版本韌體的**點對點私訊**改用公開金鑰加密，才是真正只有對方能解。另外封包標頭是不加密的（中繼節點必須讀得懂才能轉送），所以誰在跟誰講話這類 metadata 並沒有被藏起來
-- **基地台掛掉它還在**。這是 2024 年之後台灣社群成長最主要的動力
-
-## 結語
-
-Meshtastic 適合的是這種人：願意接受「慢、短、可能會漏」的通訊品質，換取「在完全沒有基礎設施的地方也能送出一句話」的能力。它不會取代你的手機，但它可能在手機最沒用的那一刻派上用場。
-
-如果你看完想再往下走，有兩個方向：
-
-- **技術上**，它為什麼刻意不做傳統的路由、而選擇讓訊息在網路裡「氾濫」？這個設計看起來很粗糙，但背後是一組非常清楚的取捨。我用自己十幾年前研究無線隨意網路路由的角度寫了一篇：[當年我們拼命避免廣播風暴，Meshtastic 卻選擇擁抱它](/blog/meshtastic-broadcast-storm)
-- **實務上**，「我家附近沒有節點，那我自己架一台有意義嗎？」——這題我打算真的買一台來實測再寫
-
----
-
-### 參考資料
-
-- [Meshtastic 官方文件：Mesh Algorithm](https://meshtastic.org/docs/overview/mesh-algo/)
-- [Meshtastic 官方文件：Radio Settings（調變模式與速率）](https://meshtastic.org/docs/overview/radio-settings/)
-- [Meshtastic 官方文件：Encryption](https://meshtastic.org/docs/overview/encryption/)
-- [臺灣鏈網 Meshtastic Taiwan Community](https://meshtw.github.io/)
-</content>
+何況每一句都會被一台一台重喊。要是收到的人全都跟著喊，把頻道擠爆，就叫廣播風暴。我十幾年前研究無線隨意網路的路由，那時候大家想盡辦法避開它，Meshtastic 卻讓每一句話都往四面八方擴散出去。它憑什麼敢這樣做，寫在[當年我們拼命避免廣播風暴，Meshtastic 卻選擇擁抱它](/blog/meshtastic-broadcast-storm/)。
