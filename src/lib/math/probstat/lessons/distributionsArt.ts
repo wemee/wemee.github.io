@@ -374,7 +374,10 @@ function hand(rig: Rig, q: Dials, t: number, busy: number): void {
   const [x] = p.px([q.mu, 0]);
   const y = handY(q.sigma, rig) + Math.sin(t * 22) * 1.6 * s * busy;
   handAt(p.g, x + Math.sin(t * 17) * 1.2 * busy, y, s * 1.02, -20);
-  p.text(`σ = ${num(q.sigma, 1)}`, p.inv([x, y]), { part: 'sigma', size: 15 + 7 * s, dx: 54 * s, dy: -66 * s });
+  const size = 15 + 7 * s;
+  // 手移到最右邊的時候，字換到左邊寫
+  const flip = x + 54 * s + size * 4 > p.px([EDGE + 0.9, 0])[0];
+  p.text(`σ = ${num(q.sigma, 1)}`, p.inv([x, y]), { part: 'sigma', size, dx: (flip ? -44 : 54) * s, dy: -66 * s, align: flip ? 'right' : 'left' });
 }
 
 function board(rig: Rig, q: Dials, t: number): void {
@@ -421,14 +424,15 @@ function board(rig: Rig, q: Dials, t: number): void {
   brush(g, [[exit - 15 * s, end + 2 * s], [exit - 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 4, taper: 0 });
   brush(g, [[exit + 15 * s, end + 2 * s], [exit + 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 5, taper: 0 });
   const size = 15 + 6 * s;
-  // 手機沒地方寫在旁邊，寫在三角形右上角空出來的地方
+  // 手機沒地方寫在旁邊，寫在三角形上面兩個角：往左的寫左邊，往右的寫右邊
   const small = s < 0.8;
   const side = small ? p.px([EDGE + 0.4, 0])[0] : cx + half + 26 * s;
   const y = small ? top + 58 * s : end - size * 2.9;
   const align = small ? 'right' : 'left';
   p.text(`n = ${q.n} 排`, p.inv([side, y]), { part: 'c', size, align });
   p.text(`往右 p = ${num(q.p)}`, p.inv([side, y + size * 1.45]), { part: 'p', size, align });
-  p.text(`往左 ${num(1 - q.p)}`, p.inv([side, y + size * 2.9]), { part: 'q', size, align });
+  if (small) p.text(`往左 ${num(1 - q.p)}`, p.inv([p.px([-0.9, 0])[0], y]), { part: 'q', size });
+  else p.text(`往左 ${num(1 - q.p)}`, p.inv([side, y + size * 2.9]), { part: 'q', size });
 }
 
 function pupil(rig: Rig, q: Dials, t: number, busy: number): void {
@@ -571,7 +575,8 @@ function road(rig: Rig, q: Dials, t: number): void {
   signAt(g, x0 - 4 * s, y, s);
   const [bx] = p.px([q.gap, 0]);
   busAt(g, bx, y, s * 1.06, t);
-  p.text(`平均 ${num(q.gap, 1)} 分鐘一班`, p.inv([Math.max(bx - 46 * s, x0 + 24 * s), y - 78 * s]), { part: 'lambda', size: 15 + 7 * s });
+  const size = 15 + 7 * s;
+  p.text(`平均 ${num(q.gap, 1)} 分鐘一班`, p.inv([Math.max(bx - 46 * s, x0 + 24 * s), y - 72 * s - size * 0.65]), { part: 'lambda', size });
 }
 
 function sieve(rig: Rig, q: Dials, t: number, busy: number): void {
@@ -606,8 +611,10 @@ function sieve(rig: Rig, q: Dials, t: number, busy: number): void {
   }
   brush(g, [[a, down], [b, down]], 'ink', { width: 3.4 * s, seed: 74, taper: 0, dash: [7, 5] });
   const size = 15 + 7 * s;
-  p.text(`a = ${num(q.a, 1)}`, p.inv([a, up]), { part: 'a', size, dy: -16 * s - 4, dx: 4, align: 'right' });
-  p.text(`b = ${num(q.b, 1)}`, p.inv([b, up]), { part: 'b', size, dy: -16 * s - 4, dx: -4 });
+  // 拉到最邊邊的時候，字往裡面讓，不要跑出紙外
+  const wide = size * 4.1;
+  p.text(`a = ${num(q.a, 1)}`, p.inv([Math.max(a + 4, p.px([-0.9, 0])[0] - 8 + wide), up]), { part: 'a', size, dy: -16 * s - 4, align: 'right' });
+  p.text(`b = ${num(q.b, 1)}`, p.inv([Math.min(b - 4, p.px([EDGE + 0.9, 0])[0] + 4 - wide), up]), { part: 'b', size, dy: -16 * s - 4 });
 }
 
 /* ------------------------------------------------ 架上的小圖 */
