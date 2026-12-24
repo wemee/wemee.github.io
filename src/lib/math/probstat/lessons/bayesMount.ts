@@ -1,8 +1,9 @@
 /** 第 3 課的主圖：一千個人的操場。規則在 bayes.ts，小人在 bayesArt.ts */
 import { clamp, createRng, debug, ease, lerp, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, num, quiz, reveal, sfx, write, type Pt } from '@/lib/math/paper';
-import { CROWD, START, fateAt, flagAt, heads, moveFlag, retest, share, type Flag, type World } from './bayes';
+import { CROWD, START, fateAt, flagAt, heads, moveFlag, posterior, retest, share, type Flag, type World } from './bayes';
 import { HAIRS, Sprites, drawFlag, drawPerson, type Look } from './bayesArt';
+import { field, rank as rankIn } from './bayesLayout';
 
 interface Person {
   hair: number;
@@ -77,30 +78,15 @@ export function mountCrowd(): void {
     label: '一千個小人站在操場上，驗出陽性的人走到前面排隊，下面一把 0 到 100% 的尺，量出裡面有多少人真的生病',
     draw,
   });
-  const small = () => paper.w < 600;
   const inset = () => {
-    paper.pad = { top: 0, bottom: 0, left: small() ? 14 : 34, right: small() ? 14 : 40 };
+    const small = paper.w < 600 || paper.h < 430;
+    paper.pad = { top: 0, bottom: 0, left: small ? 14 : 34, right: small ? 14 : 40 };
     paper.refit();
   };
 
   /* -------------------------------------------- 版面（px） */
 
-  function layout() {
-    const s = small();
-    const [x0, x1] = [paper.px([0, 0])[0], paper.px([100, 0])[0]];
-    const cols = s ? 50 : 59;
-    const rows = Math.ceil(CROWD / cols);
-    const dx = (x1 - x0) / cols;
-    const top = s ? 42 : 60;
-    const dy = Math.min(dx * 1.5, (paper.h * (s ? 0.42 : 0.465)) / rows);
-    const size = dy * 1.06;
-    const feet = top + size;
-    const last = feet + (rows - 1) * dy;
-    const ruler = paper.h - (s ? 60 : 84);
-    const facts = last + (s ? 17 : 27);
-    const counts = facts + (s ? 44 : 36);
-    return { s, x0, x1, w: x1 - x0, cols, rows, dx, dy, size, feet, last, ruler, facts, counts, lineTop: counts + (s ? 12 : 16), lineFeet: ruler - (s ? 17 : 24) };
-  }
+  const layout = () => field(paper.w, paper.h, paper.px([0, 0])[0], paper.px([100, 0])[0]);
   let lay = layout();
   let layKey = '';
 
@@ -113,16 +99,7 @@ export function mountCrowd(): void {
     return [x + (drift[i][0] + (Math.floor(n / lay.cols) % 2 ? 0.22 : -0.22)) * lay.dx, y + drift[i][1] * lay.dy];
   };
 
-  /** 隊伍排幾列：人越少站得越大，左右剛好填滿尺，紅藍的交界就指著百分比 */
-  function rank(n: number) {
-    const room = lay.lineFeet - lay.lineTop;
-    let best = { rows: 1, h: 0 };
-    for (let rows = 1; rows <= 12; rows++) {
-      const h = Math.min((lay.w * rows * 1.5) / n, room / (1 + (rows - 1) * 0.86));
-      if (h > best.h) best = { rows, h };
-    }
-    return { ...best, h: Math.min(best.h, 112) };
-  }
+  const rank = (n: number) => rankIn(n, lay);
   function slotAt(k: number, n: number, { rows, h } = rank(n)): Pt {
     const row = k % rows;
     return [lay.x0 + ((Math.floor(k / rows) + 0.5) / Math.ceil(n / rows)) * lay.w, lay.lineFeet - (rows - 1 - row) * h * 0.86];
@@ -166,7 +143,7 @@ export function mountCrowd(): void {
     lay = layout();
     tools.style.top = `${lay.last - 50}px`;
     // 手機的旗子會插到右上角，靜音鈕讓到人群下面
-    if (mute) mute.style.top = lay.s ? `${lay.facts - 14}px` : '';
+    if (mute) mute.style.top = lay.s ? `${lay.facts - (lay.oneRow ? 22 : 14)}px` : '';
     assign();
     jump();
     // 抓點的 put 會再要求重畫，等這一幀畫完
@@ -175,37 +152,76 @@ export function mountCrowd(): void {
 
   /* -------------------------------------------- 你 */
 
+  let commit = Infinity;
+  /** 點了尺，他自己走過去的地方 */
+  let goal: number | null = null;
+  /** 手按下去的時候他站在哪。沒離開過就不算猜 */
+  let from: number | null = null;
+  /** 只點了他一下：請他先走 */
+  let nudge = 0;
   const you = paper.grip({
     at: [guess, 50],
     label: '你，站在你覺得的機率上',
     step: 1,
     lock: ([x]) => [clamp(x, 1, 99), paper.inv([0, lay.ruler - 48])[1]],
     say: () => `你猜有 ${num(guess, 0)}% 的機會真的生病`,
+    start: () => {
+      from = guess;
+      goal = null;
+      commit = Infinity;
+    },
     move: ([x]) => {
+      goal = null;
       guess = x;
-      sound.tone({ freq: 220 + guess * 5, type: 'sine', release: 0.05, gain: 0.05, id: 'worry', gap: 60 });
+      step();
       commit = Infinity;
     },
     // 鍵盤每按一下也算放手，所以等一下下才當真
-    end: () => (commit = clock + 0.85),
+    end: () => {
+      if (from !== null && Math.abs(guess - from) < 1) nudge = clock + 2.4;
+      else commit = clock + 0.85;
+      from = null;
+    },
   });
-  let commit = Infinity;
+  const step = () => {
+    nudge = 0;
+    sound.tone({ freq: 220 + guess * 5, type: 'sine', release: 0.05, gain: 0.05, id: 'worry', gap: 60 });
+  };
+  /** 點尺：他走過去，站定了才算 */
+  paper.el.addEventListener('click', (e) => {
+    // 靜音鈕也在這張紙上，按它不算
+    if (phase !== 'guess' || !e.detail || (e.target as Element).closest('button:not(.paper-grip)')) return;
+    const [x, y] = [e.clientX - box().left, e.clientY - box().top];
+    if (y < lay.facts || Math.abs(x - (lay.x0 + (guess / 100) * lay.w)) < 28) return;
+    paper.touch();
+    goal = clamp(Math.round(((x - lay.x0) / lay.w) * 100), 1, 99);
+    commit = Infinity;
+  });
+  function stroll(dt: number): void {
+    if (goal === null || phase !== 'guess') return;
+    const gap = goal - guess;
+    guess = Math.abs(gap) < 0.3 || reducedMotion() ? goal : guess + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(Math.abs(gap) * 5, 26) * dt);
+    you.put([guess, 0]);
+    step();
+    if (guess !== goal) return;
+    goal = null;
+    commit = clock + 1.1;
+  }
 
   /* -------------------------------------------- 三支旗子 */
 
-  const poleH = () => (lay.s ? 30 : 40);
   const baseOf = (n: number): Pt => {
     const row = n ? Math.floor((n - 1) / lay.cols) : 0;
     return [lay.x0 + (n - row * lay.cols) * lay.dx, lay.feet + row * lay.dy];
   };
-  const flips = (x: number, flag: Flag) => flag === 'miss' ? x > lay.x0 + 30 : x + poleH() * 0.7 > paper.w - 6 - paper.covered;
+  const flips = (x: number, flag: Flag) => flag === 'miss' ? x > lay.x0 + 30 : x + lay.pole * 0.7 > paper.w - 6 - paper.covered;
   const cloth = (n: number, flag: Flag): Pt => {
     const [x, y] = baseOf(n);
-    return [x + (flips(x, flag) ? -1 : 1) * poleH() * 0.31, y - poleH() * 0.74];
+    return [x + (flips(x, flag) ? -1 : 1) * lay.pole * 0.31, y - lay.pole * 0.74];
   };
   function countAt([x, y]: Pt, flag: Flag): number {
-    const base = x + (flips(x, flag) ? 1 : -1) * poleH() * 0.31;
-    const row = clamp(Math.round((y + poleH() * 0.74 - lay.feet) / lay.dy), 0, lay.rows - 1);
+    const base = x + (flips(x, flag) ? 1 : -1) * lay.pole * 0.31;
+    const row = clamp(Math.round((y + lay.pole * 0.74 - lay.feet) / lay.dy), 0, lay.rows - 1);
     return row * lay.cols + clamp(Math.round((base - lay.x0) / lay.dx), 0, lay.cols);
   }
   const flags = (Object.keys(FLAGS) as Flag[]).map((flag) => {
@@ -452,6 +468,7 @@ export function mountCrowd(): void {
     paper.play((dt) => {
       clock += dt;
       born += dt;
+      stroll(dt);
       if (clock >= commit) {
         commit = Infinity;
         begin();
@@ -594,9 +611,8 @@ export function mountCrowd(): void {
     const { s, x0, x1 } = lay;
     const size = s ? 16 : 21;
     if (!sorted) {
-      const lines = s
-        ? ['這裡有 1000 個人，10 個有病。有病的，', '試劑抓得到 90%；沒病的，也會冤枉 9%。']
-        : ['這裡有 1000 個人，其中 10 個有病。', '有病的，試劑抓得到 90%；沒病的，也有 9% 會被冤枉。'];
+      const [a, b] = ['這裡有 1000 個人，其中 10 個有病。', '有病的，試劑抓得到 90%；沒病的，也有 9% 會被冤枉。'];
+      const lines = !s ? [a, b] : lay.w > 760 ? [a + b] : lay.oneRow ? [a, b] : ['這裡有 1000 個人，10 個有病。有病的，', '試劑抓得到 90%；沒病的，也會冤枉 9%。'];
       if (phase === 'guess') lines.forEach((t, i) => line1(t, lay.facts + i * (s ? 21 : 29), { size }));
       if (phase === 'test') line1('開始驗，大家站好……', lay.facts + (s ? 10 : 12), { size: size + 2, pen: 'pencil' });
       if (phase === 'sweep' || phase === 'free') {
@@ -610,7 +626,9 @@ export function mountCrowd(): void {
     const [a, b, c] = facts();
     if (s) {
       line1(`${a.text}，${b.text}`, lay.facts, { size: 15, pen: 'red', part: 'caught' });
-      line1(c.text, lay.facts + 20, { size: 15, part: 'wronged' });
+      // 排成一行的時候，最右邊是靜音鈕
+      if (lay.oneRow) line1(c.text, lay.facts, { size: 15, x: x1 - 44, align: 'right', part: 'wronged' });
+      else line1(c.text, lay.facts + 20, { size: 15, part: 'wronged' });
     } else {
       line1(`${a.text}，${b.text}`, lay.facts, { size: 19, pen: 'red', part: 'caught' });
       line1(c.text, lay.facts, { size: 19, x: x1, align: 'right', part: 'wronged' });
@@ -625,7 +643,10 @@ export function mountCrowd(): void {
     const big = s ? 17 : 23;
     line1(left, y, { size: big, pen: 'red', part: 'caught' });
     line1(right, y, { size: big, x: Math.max(at + 10, x0 + left.length * big * 0.85 + 12), part: 'wronged', ...(at > x1 - big * 7 ? { x: x1, align: 'right' as const } : {}) });
-    if (at < x1 - big * 15) line1(`${bad} ÷ ${line.length} = ${answer()}`, y, { size: big, x: x1, align: 'right', pen: 'red', part: 'post' });
+    // 剩沒幾個人的時候，人頭取整會差很多，把公式算的寫在旁邊
+    const exact = posterior(world, round);
+    if (line.length < 30 && Math.abs(exact - bad / line.length) > 0.015) line1(`公式是 ${percent(exact)}`, y, { size: big - 1, x: (x0 + x1) / 2, align: 'center', pen: 'pencil' });
+    else if (at < x1 - big * 15) line1(`${bad} ÷ ${line.length} = ${answer()}`, y, { size: big, x: x1, align: 'right', pen: 'red', part: 'post' });
   }
 
   function drawRuler(): void {
@@ -730,15 +751,16 @@ export function mountCrowd(): void {
 
   function drawYou(): void {
     if (phase !== 'guess') return;
-    const h = Math.min(lay.ruler - lay.facts - (lay.s ? 36 : 56), lay.s ? 100 : 152);
+    const h = Math.min(lay.ruler - lay.facts - (!lay.s ? 56 : lay.w > 760 ? 16 : 36), lay.s ? 100 : 152);
     const x = lay.x0 + (guess / 100) * lay.w;
     const shake = worry > 0.7 ? Math.sin(clock * 46) * (worry - 0.7) * 5 : 0;
-    drawPerson(paper.g, x + shake, lay.ruler, h, { look: 'you', hair: 7, worry, step: you.held ? clock * 14 : 0 });
+    drawPerson(paper.g, x + shake, lay.ruler, h, { look: 'you', hair: 7, worry, step: you.held || goal !== null ? clock * 14 : 0 });
     const left = guess > 55;
     const at = x + (left ? -1 : 1) * h * 0.52;
     const words = guess < 12 ? '應該沒事吧' : guess < 35 ? '有點毛毛的' : guess < 60 ? '一半一半？' : guess < 80 ? '不太妙' : guess < 93 ? '慘了慘了' : '完蛋了';
     line1(`${num(guess, 0)}%`, lay.ruler - h * 0.72, { size: lay.s ? 44 : 76, x: at, align: left ? 'right' : 'left' });
-    line1(words, lay.ruler - h * 0.24, { size: lay.s ? 20 : 29, x: at, align: left ? 'right' : 'left' });
+    const asked = nudge > clock;
+    line1(asked ? '拖我走，先猜' : commit < Infinity ? '就站這裡' : words, lay.ruler - h * 0.24, { size: lay.s ? 20 : 29, x: at, align: left ? 'right' : 'left', pen: asked ? 'red' : 'ink' });
   }
 
   /** 驗的時候一道黃光從左掃到右 */
@@ -760,7 +782,7 @@ export function mountCrowd(): void {
     const h = heads(world);
     for (const { flag } of flags) {
       const [x, y] = baseOf(flagAt(flag, h));
-      drawFlag(paper.g, x, y, poleH(), FLAGS[flag].word, FLAGS[flag].color, flips(x, flag));
+      drawFlag(paper.g, x, y, lay.pole, FLAGS[flag].word, FLAGS[flag].color, flips(x, flag));
     }
   }
 
@@ -789,5 +811,6 @@ export function mountCrowd(): void {
     guess: (v: number) => { paper.touch(); guess = v; commit = clock; },
     get state() { return { phase, world, round, share: trail[trail.length - 1], line: line.length, opened: opened.size, guess }; },
     set: (w: World) => { change(w); place(); },
+    round: (n: number) => { round = n; queue(); run(); },
   });
 }

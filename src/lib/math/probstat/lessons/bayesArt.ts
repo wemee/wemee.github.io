@@ -306,6 +306,8 @@ export class Sprites {
 
   /** 站在 (x, y)、身高 h。size 是備好的那一張的身高，走路時 h 會在大小之間變 */
   draw(g: G, x: number, y: number, h: number, size: number, look: Look, hair: number, step = 0): void {
+    // 小於 1px 看不見，備圖的寬高還會變成 0，瀏覽器每畫一次就報一次錯
+    if (!(size >= 1 && h > 0)) return;
     const key = `${look}${hair}@${size}`;
     let s = this.made.get(key);
     if (!s) {

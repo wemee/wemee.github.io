@@ -39,13 +39,13 @@ import Tex from '@/components/math/Tex.astro';
     />
   </Note>
 
-  <Challenge goals={['把帳篷搭回最不意外的地方', '拖一個腳印，讓最好的位置搬家 1 步', '換一頂帳篷，拖同樣遠，卻一步都不搬']}>
-    最好的位置會跟著腳印走。看你能把它拐多遠。
+  <Challenge goals={['把帳篷搭回最不意外的地方', '只拖一個腳印，把帳篷拽走 1 步', '換一頂帳篷，同一個腳印拖同樣遠，它一步都不動']}>
+    抓最旁邊的腳印往外拖。拖到紙邊，鏡頭會退後，他還可以繼續走。
   </Challenge>
 
-  <Note id="loud" hint="把帳篷拐走 1 步">兩倍遠，面積就是四倍。平方讓走最遠的人聲音最大，所以一個怪腳印就能拖著整頂帳篷跑。覺得不合理的話，換一頂尖的試試。</Note>
+  <Note id="loud" hint="把帳篷拽走 1 步">兩倍遠，面積就是四倍。平方讓走最遠的人聲音最大，所以一個怪腳印就能拖著整頂帳篷跑。覺得不合理的話，換一頂尖的，同一個腳印再拖一次。</Note>
 
-  <Note id="calm" hint="讓尖帳篷不為所動">尖帳篷的邊拖得長，早就料到有人會走遠。它把距離直接加起來，不平方，最好的位置變成中位數：站在正中間的那個人。旁邊的走再遠，中間還是中間。</Note>
+  <Note id="calm" hint="讓尖帳篷不為所動">虛線是圓的那頂，被同一個腳印拽走了；尖的動都沒動。尖帳篷的邊拖得長，早就料到有人會走遠。它把距離直接加起來，不平方，最好的位置變成中位數：站在正中間的那個人。旁邊的走再遠，中間還是中間。</Note>
 
   <Note id="ratio" hint="三題都過關，再來想 100% 是什麼意思">100% 不是說「帳篷一定在這裡」。它只拿帳篷和帳篷互比，看哪一頂讓這些腳印最不碰巧。要說「帳篷有幾成機會在這裡」，得先講原本哪裡比較常有人搭，那是<a href="/math/probstat/bayes/">上一課</a>的事。</Note>
 
@@ -87,13 +87,27 @@ import Tex from '@/components/math/Tex.astro';
   /* 左上角要寫「跟最好的比幾 %」，靜音鈕讓到右邊 */
   :global(.sheet.right .mute) { left: auto; right: calc(var(--margin-w) + 12px); }
   @media (max-width: 860px) { :global(.sheet.right .mute) { right: 4px; } }
+  /* 橫拿的手機：紙再矮也要看得到整頂帳篷和洞 */
+  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
+  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
+  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
   .go { background: var(--mark); }
   @media (hover: hover) { .go:hover { background: var(--ink); color: var(--paper); } }
+  /* 甲上蓋在天空那一角，底下的紅色和總長要看得到 */
+  :global(#stage .stage-stamp) { bottom: 58%; }
+  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 6px; bottom: auto; zoom: 0.66; } }
   /* 右下角是大正方形，按鈕讓到紙邊旁邊 */
   .line-tools { right: auto; left: calc(var(--margin-w) + 24px); }
   @media (max-width: 860px) { .stage-tools.stage-tools { right: auto; left: 10px; } }
   /* 腳印挨得很近，黃色圓底縮小一點才分得開 */
-  :global(.paper-grip[data-part='foot'] + .paper-blob) { width: 24px; height: 24px; left: -12px; top: -12px; }
+  :global(.paper-grip[data-part='foot'] + .paper-blob) { width: calc(24px * var(--far, 1)); height: calc(24px * var(--far, 1)); left: calc(-12px * var(--far, 1)); top: calc(-12px * var(--far, 1)); }
+  /* 預設 48px 的按鈕會蓋到隔壁的腳印，縮成一個腳印寬；按偏了紙會挑最近的那一個 */
+  :global(.paper-grip[data-part='foot']) { width: var(--foot, 40px); left: calc(var(--foot, 40px) / -2); }
+  /* 按在紙上由紙轉交的抓點，瀏覽器會當成鍵盤選到的，畫一個大紅圈 */
+  :global([data-by='hand'] .paper-grip) { outline: none; }
+  /* 這課的關鍵詞是「概似」，不能從中間斷開：縮到一行放得下 */
+  :global(.head h1) { white-space: nowrap; }
+  @media (min-width: 861px) { :global(.head h1) { font-size: clamp(34px, 3.5vw, 50px); } }
 </style>
 
 <script>

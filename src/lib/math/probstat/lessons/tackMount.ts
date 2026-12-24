@@ -50,7 +50,8 @@ export function mountTack(): void {
     label: '兩百個小人在 0 到 100% 的線上堆成一座山，每丟一次圖釘，山就往結果那邊移一點',
     draw,
   });
-  const small = () => paper.w < 600;
+  /** 窄的手機和橫拿的手機都用小的那一套，不然圖釘會疊到山上 */
+  const small = () => paper.w < 600 || paper.h < 430;
   const now = () => shape(pencil, ink);
   const tosses = () => ink.up + ink.side;
 

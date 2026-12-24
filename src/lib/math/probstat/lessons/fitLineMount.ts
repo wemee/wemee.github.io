@@ -3,6 +3,7 @@ import { clamp, damp, debug, reducedMotion, sound } from '@/lib/kit';
 import { createPaper, num, reveal, sfx, type Pt } from '@/lib/math/paper';
 import { fit, height, mean, miss, squares, type Line } from './mle';
 import { drawFoot } from './mleArt';
+import { tight } from './mleView';
 
 const START: [number, number][] = [[1, 1.7], [2.25, 3.1], [3.5, 2.35], [4.75, 4.1], [6, 3.5], [7.25, 5.75], [8.5, 5.05], [9.75, 6.6]];
 /** 線的兩個把手在哪兩天 */
@@ -21,14 +22,15 @@ export function mountLine(): void {
 
   const paper = createPaper('#line', {
     grid: 'dots',
-    view: ({ w }) => ({ x: [0, 12.1], y: [w < 600 ? -5.2 : -1.55, 8] }),
+    // 手機的紙比較高：大正方形放到腳印下面，總面積寫在最上面空出來的那一條
+    view: ({ w }) => ({ x: [0, 12.1], y: w < 600 ? [-6.2, 9.1] : [-1.55, 8] }),
     pad: { top: 14, bottom: 16, left: 14, right: 18 },
     label: '八天的腳印散在紙上，一條線穿過去。每個腳印到線的距離長出一個紅色正方形，右下角把它們合成一個大的',
     draw,
   });
-  const small = () => paper.w < 600;
+  const small = () => tight(paper.w, paper.h);
   /** 大正方形靠著這個角。手機的紙比較高，放到腳印下面去 */
-  const corner = (): Pt => [12, small() ? -4.5 : -0.95];
+  const corner = (): Pt => [12, paper.w < 600 ? -4.5 : -0.95];
   const on = (x: number) => line.a + line.b * x;
   const through = (y0: number, y1: number): Line => {
     const b = (y1 - y0) / (ENDS[1] - ENDS[0]);
@@ -179,7 +181,10 @@ export function mountLine(): void {
     const grow = min + snug * 0.16;
     paper.poly([[cx - grow, cy], [cx, cy], [cx, cy + grow], [cx - grow, cy + grow]], { pen: 'ink', width: s ? 2.2 : 3, dash: fits ? undefined : [8, 6], seed: 120 });
     const size = s ? 19 : 28;
-    paper.text(total().toFixed(1), [cx - side, cy + side], { pen: 'red', size: s ? 26 : 42, dx: 2, dy: s ? -16 : -26, part: 'squares' });
+    // 手機的大正方形上面全是腳印和線，數字改寫在最上面的角落：直拿靠左，橫拿靠右（左邊可能是紙邊）
+    const upright = paper.w < 600;
+    if (s) paper.text(`總面積 ${total().toFixed(1)}`, paper.inv([upright ? 14 : paper.w - 14, 24]), { pen: 'red', size: 26, align: upright ? 'left' : 'right', part: 'squares' });
+    else paper.text(total().toFixed(1), [cx - side, cy + side], { pen: 'red', size: 42, dx: 2, dy: -26, part: 'squares' });
     paper.text(fits ? '塞進去了' : '把紅的塞進虛線框', [cx, cy], { pen: fits ? 'red' : 'ink', size, dy: s ? 13 : 19, align: 'right' });
   }
 

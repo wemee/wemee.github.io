@@ -16,7 +16,7 @@ import Tex from '@/components/math/Tex.astro';
     <button type="button" id="retest" class="math-btn go" hidden>陽性的再驗一次</button>
   </div>
 
-  <Note>先講直覺，不要算。抓著黃衣服的你，站到你覺得的地方，放手就開始驗。</Note>
+  <Note>先講直覺，不要算。拖著黃衣服的你，站到你覺得的地方；直接點尺，他也會走過去。站定就開始驗。</Note>
 
   <Note id="swept" hint="把驗出陽性的人一個一個翻開">
     <p>十個陽性裡，九個是虛驚一場。</p>
@@ -40,7 +40,8 @@ import Tex from '@/components/math/Tex.astro';
   <Note id="half" hint="過了一半，再告訴你差在哪">「病人有九成驗得出來」和「驗得出來的有九成是病人」，聽起來像同一句話，其實差了十倍。要讓第二句變大，得少冤枉人，或是只驗本來就可疑的人。</Note>
 
   <Note id="update" hint="連驗三次都陽性，看尺上的紅線怎麼跳">
-    <p>1% → 9% → 50% → 88%。上一次的答案，就是下一次的起點。貝氏定理說的就是這件事：帶著原本的看法，看到新的線索，改一點，再繼續。</p>
+    <p>1% → 9% → 50% → 91%。上一次的答案，就是下一次的起點。貝氏定理說的就是這件事：帶著原本的看法，看到新的線索，改一點，再繼續。</p>
+    <p>圖上寫 88%，是因為只剩 8 個人，數人頭就是 7 ÷ 8。人再多一點，就會靠到 91%。</p>
     <p>前提是每次驗都互不相干。要是你的體質天生就會騙過這支試劑，再驗十次也沒用。</p>
   </Note>
 
@@ -81,15 +82,20 @@ import Tex from '@/components/math/Tex.astro';
 </MathLayout>
 
 <style>
+  /* 橫拿的手機：紙再矮也要放得下人群、隊伍和尺，不夠就比畫面高一點 */
+  @media (max-height: 560px) and (min-width: 861px) { :global(.sheet:not(.below)) { --stage-h: max(calc(100svh - var(--shell-bar-h)), 340px); } }
+  @media (max-height: 480px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(86svh, 330px); } }
+  @media (min-height: 481px) and (max-width: 860px) { :global(body .sheet > .stage) { --stage-h: max(56svh, 400px); } }
   .crowd-tools { bottom: auto; right: 40px; }
   :global(.formula.m .formula-tex) { font-size: 16px; }
   /* 章蓋在人群上，排隊的人和百分比要一直看得到 */
   :global(#stage .stage-stamp) { bottom: 52%; right: 9%; }
   @media (max-width: 860px) {
     .crowd-tools { right: 14px; }
-    :global(#stage .stage-stamp) { right: 34%; }
+    :global(#stage .stage-stamp) { right: 47%; }
     #tack-wipe span { display: none; }
   }
+  @media (max-height: 560px) { :global(#stage .stage-stamp) { top: 8px; bottom: auto; zoom: 0.66; } }
   /* 圖釘畫在紙上，按鈕只負責被按，位置由程式擺 */
   #toss { position: absolute; border: 0; border-radius: 14px; background: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #toss:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }

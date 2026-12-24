@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { apart, field, rank } from './bayesLayout';
 import { CROWD, LIMIT, PENCIL_MAX, START, TOSS_MAX, VOICES, cumulative, fateAt, flagAt, heads, keeps, meanOf, moveFlag, peakOf, posterior, retest, shape, share, stand, type Flag, type World } from './bayes';
 
 /** 掃過一堆世界，三支旗子能拔到的地方都有 */
@@ -46,7 +47,9 @@ describe('一千個人', () => {
       expect(posterior(START, k)).toBeCloseTo(p, 12);
     }
     expect(posterior(START, 2)).toBeCloseTo(0.5025, 3);
-    expect(Math.abs(share(three) - posterior(START, 3))).toBeLessThan(0.04);
+    // 筆記寫的四個數字是公式的
+    expect([0, 1, 2, 3].map((k) => Math.round(posterior(START, k) * 100))).toEqual([1, 9, 50, 91]);
+    expect(Math.round(share(three) * 100)).toBe(88);
   });
 });
 
@@ -79,6 +82,30 @@ describe('三支旗子', () => {
       expect(flagAt('miss', h)).toBeLessThanOrEqual(flagAt('sick', h));
       expect(flagAt('sick', h)).toBeLessThanOrEqual(flagAt('alarm', h));
       expect(h.positive).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('版面', () => {
+  /** [整張紙的寬、高、左邊讓給紙邊多少]。最小的是橫拿的小手機；最後兩個比 CSS 給的下限還矮 */
+  const papers = [[1280, 748, 371], [1920, 1028, 400], [900, 700, 320], [390, 473, 0], [375, 400, 0], [320, 400, 0], [844, 335, 0], [667, 330, 0], [568, 330, 0], [932, 378, 320], [844, 240, 0], [390, 200, 0]];
+
+  it('不管紙多大，每一樣都有地方站：由上到下不重疊，人不會小到看不見', () => {
+    for (const [w, h, margin] of papers) {
+      const side = w < 600 || h < 430 ? 14 : 34;
+      const f = field(w, h, margin + side, w - side);
+      const order = [f.pole, f.feet, f.last, f.facts, f.counts, f.lineTop, f.lineFeet, f.ruler];
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(f.feet - f.size).toBeGreaterThanOrEqual(f.pole);
+      expect(f.cols * f.rows).toBeGreaterThanOrEqual(CROWD);
+      expect(f.size).toBeGreaterThan(6.5);
+      // 三支旗子一開始不會疊在一起
+      expect(apart(f.cols, f.w)).toBe(true);
+      // 98 個人排隊：手機也看得出是人
+      expect(rank(98, f).h).toBeGreaterThan(h >= 330 ? 17 : 15);
+      for (const n of [1, 8, 16, 250, 750]) expect(rank(n, f).h).toBeGreaterThan(5);
+      // CSS 保證紙至少 330px 高，這時尺和答案都在紙裡面
+      if (h >= 330) expect(f.ruler + 58).toBeLessThanOrEqual(h + 1e-9);
     }
   });
 });

@@ -48,6 +48,27 @@ export function best(roof: Roof, xs: readonly number[]): Tent {
 /** 跟最好的帳篷比，這個位置有幾成（概似比，0～1） */
 export const versus = (roof: Roof, xs: readonly number[], tent: Tent): number => Math.exp(logLike(roof, xs, tent) - logLike(roof, xs, best(roof, xs)));
 
+/* ---------------------------------------------- 換你：拖一個腳印，看帳篷走不走 */
+
+/** 七個腳印原本在哪（步） */
+export const FEET: readonly number[] = [3.1, 4.4, 5, 5.6, 6.3, 7.4, 8.9];
+/** 一個腳印最多拖離原地幾步。拖到底能把圓帳篷拽走 1.5 步，不管是哪一個、往哪邊 */
+export const PULL = 10.5;
+/** 圓帳篷要被拽走幾步才算 */
+export const TUG = 1;
+
+/** 只有第 i 個腳印走開的時候，圓帳篷被它拽走幾步：平均只分到七分之一 */
+export const tug = (i: number, to: number): number => Math.abs(to - FEET[i]) / FEET.length;
+
+/** 換成尖帳篷以後「拖同樣遠」要拖去哪。一定往外，才不會跨過正中間那個人；
+    正中間那個沒有外面，換同一邊最外面的來 */
+export function rerun(i: number, to: number): { i: number; to: number } {
+  const mid = FEET.length >> 1;
+  const out = i === mid ? Math.sign(to - FEET[i]) : Math.sign(i - mid);
+  const who = i !== mid ? i : out > 0 ? FEET.length - 1 : 0;
+  return { i: who, to: FEET[who] + out * Math.abs(to - FEET[i]) };
+}
+
 /* ---------------------------------------------- 第二幕：帳篷沿著一條線走 */
 
 export type Dot = readonly [number, number];

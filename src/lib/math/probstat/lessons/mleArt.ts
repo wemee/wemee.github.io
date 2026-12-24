@@ -38,7 +38,7 @@ export function drawTent(p: Plot, roof: Roof, tent: Tent, area: number, o: { alp
 }
 
 /** 帳篷頂的小旗，抓的就是它 */
-function pennant(p: Plot, at: Pt, flap: number, alpha: number): void {
+export function pennant(p: Plot, at: Pt, flap: number, alpha: number, color = RED): void {
   const { g } = p;
   const [x, y] = p.px(at);
   g.save();
@@ -55,7 +55,7 @@ function pennant(p: Plot, at: Pt, flap: number, alpha: number): void {
   g.quadraticCurveTo(x + 12, y - 32 + Math.sin(flap) * 4, x + 26, y - 22 + Math.sin(flap + 1) * 4);
   g.quadraticCurveTo(x + 12, y - 18 + Math.sin(flap) * 3, x, y - 13);
   g.closePath();
-  g.fillStyle = RED;
+  g.fillStyle = color;
   g.fill();
   g.lineWidth = 1.6;
   g.stroke();
@@ -63,13 +63,13 @@ function pennant(p: Plot, at: Pt, flap: number, alpha: number): void {
 }
 
 /** 只有外框的帳篷：原本的位置 */
-export function drawGhost(p: Plot, roof: Roof, tent: Tent, area: number): void {
+export function drawGhost(p: Plot, roof: Roof, tent: Tent, area: number, width = 1.7): void {
   const top = peak(roof, tent.width) * area;
   const side = (s: number): Pt[] => Array.from({ length: 30 }, (_, i) => {
     const k = Math.exp(-4 * (i / 29) ** 1.7);
     return p.px([tent.at + s * half(roof, tent.width, Math.min(k, 0.9999)), k * top]);
   });
-  p.ink([...side(-1).reverse(), ...side(1).slice(1)], { pen: 'pencil', dash: [7, 6], width: 1.7, seed: 31 });
+  p.ink([...side(-1).reverse(), ...side(1).slice(1)], { pen: 'pencil', dash: [7, 6], width, seed: 31 });
 }
 
 /** 沙地上的光腳丫。left 是左腳 */
@@ -145,8 +145,12 @@ export function drawSoil(p: Plot, top: number): void {
   g.beginPath();
   shape.forEach((q) => g.lineTo(...q));
   g.clip();
-  for (const [x, y, r, k] of STONES) {
-    if (x > box.x[1] + 1 || y - r > top + 0.2) continue;
+  // 鏡頭會退後，洞也會挖深，所以同一塊土一直往旁邊、往下鋪
+  const tiles = Array.from({ length: Math.max(Math.ceil((box.x[1] - box.x[0]) / TILE[0]) + 1, 1) }, (_, i) => Math.floor(box.x[0] / TILE[0]) + i);
+  const layers = Array.from({ length: Math.max(Math.ceil(-box.y[0] / TILE[1]), 1) }, (_, i) => i);
+  for (const tx of tiles) for (const ty of layers) for (const [x0, y0, r, k] of STONES) {
+    const [x, y] = [x0 + tx * TILE[0], y0 - ty * TILE[1]];
+    if (x > box.x[1] + 1 || x < box.x[0] - 1 || y - r > top + 0.2) continue;
     const pts: Pt[] = Array.from({ length: 10 }, (_, i) => {
       const t = (i / 9) * Math.PI * 2;
       const q = r * (1 + 0.18 * Math.sin(t * 2 + k) + 0.1 * Math.sin(t * 3 + k * 2));
@@ -162,6 +166,7 @@ export function drawSoil(p: Plot, top: number): void {
   p.ink(worm, { pen: 'red', width: Math.max(p.ux * 0.09, 3), seed: 4, alpha: 0.55, taper: 0.5 });
   g.restore();
 }
+const TILE = [12.9, 3] as const;
 const STONES = [[0.9, -1.25, 0.17, 1], [4.6, -1.5, 0.13, 2.2], [6.3, -1.15, 0.21, 0.4], [8.9, -1.42, 0.15, 3.1], [12.5, -1.3, 0.16, 5], [1.8, -2.3, 0.22, 1.7], [5.5, -2.6, 0.16, 4], [7.7, -2.2, 0.12, 2.9], [10.4, -2.5, 0.2, 0.9], [3.4, -3.3, 0.18, 3.6], [9.4, -3.5, 0.14, 2], [12.2, -3.2, 0.22, 1.2], [0.6, -3.6, 0.15, 5.5]] as const;
 
 /** 插在土裡的鏟子，(x, y) 是握把 */
