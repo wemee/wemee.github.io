@@ -24,6 +24,7 @@ export async function getStaticPaths() {
 
 const { post, prev, next, volumePosts } = Astro.props;
 const { headings } = await render(post);
+const updated = post.data.updatedDate;
 const source = post.rendered!.html;
 
 /* 圖片先量好尺寸，載入時版面才不會跳 */
@@ -62,6 +63,7 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
   description={post.data.description}
   image={post.data.image}
   articleDate={post.data.pubDate}
+  articleUpdated={post.data.updatedDate}
   articleAuthor={post.data.author}
   articleTags={post.data.tags}
   math={source.includes('class="katex')}
@@ -79,6 +81,7 @@ const toc = chapters.length < 4 ? headings.filter((h) => h.depth <= 3) : chapter
       )}
       <p class="meta">
         <time datetime={post.data.pubDate.toISOString().slice(0, 10)}>{formatDate(post.data.pubDate)}</time>
+        {updated && <span>改寫於 <time datetime={updated.toISOString().slice(0, 10)}>{formatDate(updated)}</time></span>}
         <span>約 {minutes(post)} 分鐘</span>
         {no > 0 && <span>第{cn(no)}篇，共{cn(volume!.slugs.length)}篇</span>}
         <span>{post.data.author}</span>
