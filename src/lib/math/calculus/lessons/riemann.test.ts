@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LENGTH, TRUTH, areaTo, bill, even, halve, scraps, snip, strips, whale } from './riemann';
+import { createRng } from '@/lib/kit';
+import { CLOSE, FEW, LENGTH, MANY, NEAT, TRUTH, areaTo, bill, even, halve, review, scraps, snip, strips, whale } from './riemann';
 import { GOAL, RULES, TRACKS, estimate, places } from './riemann-race';
 
 const paste = (cuts: number[], pin: number) => bill(strips({ cuts, pin }));
@@ -88,6 +89,85 @@ describe('兩題考試都要懂了才會過', () => {
     expect(Math.abs(paste(even(64), 1).gap)).toBeGreaterThan(0.01);
     expect(Math.abs(paste(even(64), 0.5).gap)).toBeLessThan(0.01);
     expect(Math.abs(paste(even(32), 0.5).gap)).toBeGreaterThan(0.01);
+  });
+});
+
+describe('老師的提示：照著做一定會變好', () => {
+  const look = (cuts: number[], pin: number, halved = true) => review(strips({ cuts, pin }), pin, halved);
+  const gap = (cuts: number[], pin: number) => Math.abs(paste(cuts, pin).gap);
+  /** 亂剪 n 張：真人剪得不平均，但不會剪出一條線 */
+  const messy = (seed: number, n: number) => {
+    const rng = createRng(seed);
+    let cuts: number[] = [];
+    while (cuts.length + 1 < n) cuts = snip(cuts, rng.range(0, LENGTH), 0.12);
+    return cuts;
+  };
+  /** 一般人會推的地方 */
+  const PINS = [0, 0.25, 0.4, 0.5, 0.6, 1];
+
+  it('驗收時的那一疊：圖釘在正中間、剪不平均，不會再叫人移圖釘', () => {
+    const seven = [1.2, 2.2, 3.4, 4.4, 5.2, 6, 9];
+    const cuts = halve(halve(halve(seven)));
+    const seen = look(cuts, 0.5);
+    expect(cuts).toHaveLength(MANY - 1);
+    expect(seen.text).toContain('太寬');
+    expect(seen.text).not.toContain('圖釘');
+    expect(seen.ring).toBeDefined();
+  });
+  it('叫人換圖釘的時候，推到中間真的比較準', () => {
+    let said = 0;
+    for (let seed = 1; seed <= 12; seed++) for (const pin of PINS) {
+      for (const n of [FEW, 20, 40, MANY]) {
+        const cuts = messy(seed, n);
+        if (!look(cuts, pin).text.includes('換個地方')) continue;
+        said++;
+        const better = n <= FEW ? paste(cuts, 0.5).wrong < paste(cuts, pin).wrong : gap(cuts, 0.5) < gap(cuts, pin);
+        expect(better).toBe(true);
+      }
+    }
+    expect(said).toBeGreaterThan(40);
+  });
+  it('說「圈起來的太寬」的時候，把那一張剪開真的比較準，重貼平均剪就過關', () => {
+    let said = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const cuts = messy(seed, 40);
+      const seen = look(cuts, 0.5);
+      if (!seen.text.includes('太寬')) continue;
+      said++;
+      const { a, b } = strips({ cuts, pin: 0.5 })[seen.ring!];
+      expect(gap(snip(cuts, (a + b) / 2, 0), 0.5)).toBeLessThan(gap(cuts, 0.5));
+    }
+    expect(said).toBeGreaterThan(20);
+    expect(look(even(MANY), 0.5).goal).toBe(1);
+  });
+  it('超過 64 張，再準也明講超過了', () => {
+    const cuts = halve(halve(snip(even(16), 5, 0)));
+    expect(cuts).toHaveLength(67);
+    expect(gap(cuts, 0.5)).toBeLessThan(CLOSE);
+    expect(look(cuts, 0.5)).toEqual({ stuck: true, text: '68 張，超過 64 張了。按「重貼」從頭來' });
+  });
+  it('把圖釘慢慢推到剛好抵銷，不算過', () => {
+    const cuts = even(16);
+    let [low, high] = [0, 0.5];
+    for (let i = 0; i < 40; i++) {
+      const mid = (low + high) / 2;
+      if (paste(cuts, mid).gap < 0) low = mid;
+      else high = mid;
+    }
+    expect(gap(cuts, low)).toBeLessThan(CLOSE);
+    const seen = look(cuts, low, false);
+    expect(seen.goal).toBeUndefined();
+    expect(seen.text).toContain('湊巧');
+  });
+  it('說過關就真的過關；沒過的分數看起來也不會像過了', () => {
+    for (let seed = 1; seed <= 8; seed++) for (const pin of PINS) for (const n of [5, FEW, 40, MANY, 70]) for (const halved of [true, false]) {
+      const cuts = messy(seed, n);
+      const b = paste(cuts, pin);
+      const seen = look(cuts, pin, halved);
+      if (seen.goal === 0) expect(n <= FEW && b.wrong <= NEAT).toBe(true);
+      if (seen.goal === 1) expect(n <= MANY && Math.abs(b.gap) < CLOSE).toBe(true);
+      if (seen.goal === undefined && n <= FEW) expect(Number(/貼錯 ([\d.]+)/.exec(seen.text)![1])).toBeGreaterThan(NEAT);
+    }
   });
 });
 

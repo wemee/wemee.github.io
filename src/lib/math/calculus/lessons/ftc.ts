@@ -106,3 +106,57 @@ export function score(tank: Tank, e: Exam): number {
   for (let i = 0; i < n; i++) sum += Math.abs(mine[i] - right[i]);
   return sum / n;
 }
+
+/** 考完，老師圈哪裡、寫什麼 */
+export interface Slip {
+  /** 圈在第幾格 */
+  i: number;
+  text: string;
+}
+
+/** 開錯多久才算一個錯：太短的只是手抖 */
+const SPAN = Math.round(0.9 / DT);
+
+/**
+ * 錯在哪裡。水位差最多的地方通常只是「剩下來的」，真正出錯是更早、水龍頭開得不對的那一段，
+ * 所以考水龍頭要往回找是哪一段把水位推歪的；考鴨子比的就是水龍頭，直接找差最多的一段。
+ */
+export function slip(tank: Tank, e: Exam): Slip {
+  const n = Math.min(tank.f.length, e.f.length);
+  const off = Array.from({ length: n }, (_, i) => tank.f[i] - e.f[i]);
+  let [from, to, way] = [0, n, 0];
+  if (e.driver === 'valve') {
+    const gap = (i: number) => tank.F[i] - e.F[i];
+    to = off.reduce((best, _, i) => (Math.abs(gap(i + 1)) > Math.abs(gap(best)) ? i + 1 : best), 1);
+    way = Math.sign(gap(to));
+    // 從上一次還對得準的地方開始算
+    from = to;
+    while (from > 0 && gap(from) * way > 0) from--;
+  }
+  const size = Math.min(SPAN, to - from);
+  let [i, worst, sum] = [from, -1, 0];
+  for (let k = from; k < to; k++) {
+    sum += off[k] - (k - size >= from ? off[k - size] : 0);
+    if (k - from < size - 1) continue;
+    const bad = way ? sum * way : Math.abs(sum);
+    if (bad > worst) [worst, i] = [bad, k - (size >> 1)];
+  }
+  const half = size >> 1;
+  const mean = (list: number[]) => list.slice(Math.max(i - half, 0), i + half + 1).reduce((a, v, _, { length }) => a + v / length, 0);
+  const [mine, right] = [mean(tank.f), mean(e.f)];
+  return { i, text: advise(e.driver, mine, right) };
+}
+
+/** 手機的紙邊只放得下一行：都不要超過 18 個字 */
+function advise(driver: Driver, mine: number, right: number): string {
+  const valve = driver === 'valve';
+  if (Math.abs(right) < 0.3) return valve ? '圈起來這段路是平的，要關' : '圈起來這段要關，鴨子別動';
+  const up = right > 0;
+  // 方向對，只是太用力
+  if (mine * right > 0 && Math.abs(mine) > Math.abs(right)) {
+    if (valve) return `圈起來這段${up ? '開太大' : '放太快'}，看路多陡`;
+    return `圈起來這段拉太快，慢慢往${up ? '上' : '下'}`;
+  }
+  if (valve) return up ? '圈起來這段要開大，看路多陡' : '圈起來這段路往下，要放水';
+  return up ? '圈起來這段要開，鴨子一路往上' : '圈起來這段要放，鴨子一路往下';
+}

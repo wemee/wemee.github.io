@@ -33,10 +33,10 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   <Formula
     size="m"
     tex={String.raw`\p{slope}{\frac{d}{dx}}\;\p{area}{\int_a^x f(t)\,dt} = \p{f}{f(x)}`}
-    parts={{ slope: '它這一刻多陡：走一秒，升多少', area: '從 a 到現在塗掉的藍色，也就是流進缸裡的水', f: '這一刻水龍頭開多大。和下面那段紅線一樣長' }}
+    parts={{ slope: '它這一刻多陡：走一秒，升多少', area: '從 a 到現在塗掉的藍色，也就是流進缸裡的水', f: '這一刻水龍頭開多大。下面往右走一秒，水位就升這麼多' }}
     say="把 f(t) 從 a 積到 x，再對 x 微分，就得到 f(x)"
   />
-  <Challenge goals={['考水龍頭：只動把手，讓鴨子照著路走', '考鴨子：只動鴨子，讓水龍頭照著路走']}>按住才會跑，放手就停。邊跑邊看右邊的路要往哪裡彎。</Challenge>
+  <Challenge goals={['考水龍頭：只動把手，讓鴨子照著路走', '考鴨子：只動鴨子，讓水龍頭照著路走']}>按住才會跑，放手就停。邊跑邊看右邊的路要往哪裡彎。考完再按一次就是重考。</Challenge>
 
   <Sheet slot="more" id="twice" margin="right" title="量兩次水位就好">
     <Note id="twice" hint="拖 a、b 兩個夾子">
@@ -78,9 +78,10 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
 </MathLayout>
 
 <style>
-  .said { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); bottom: 28px; max-width: calc(100% - var(--margin-w) - 420px); font: 21px/1.3 var(--hand); color: var(--red-text); text-wrap: balance; pointer-events: none; }
-  /* 印章不要蓋在鴨子頭上，蓋在走過的紙上 */
-  :global(#stage .stage-stamp) { right: auto; left: calc(var(--margin-w) + 40px); bottom: 17%; }
+  /* 固定一塊放得下兩行的地方，字再長也碰不到上面的記錄紙 */
+  .said { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); bottom: 8px; display: grid; align-content: center; height: 60px; max-width: calc(100% - var(--margin-w) - 380px); font: 21px/1.3 var(--hand); color: var(--red-text); text-wrap: balance; pointer-events: none; }
+  /* 蓋在批改完的考卷上。兩題的線到後面都走低，右上角是空的 */
+  :global(#stage .stage-stamp) { right: 200px; bottom: 30%; }
   /* 把手、鴨子、夾子自己就是黃的，不用再墊一個圓 */
   :global(.paper-grip.bare + .paper-blob) { display: none; }
   .table { margin: 22px 0 0; padding: 0; list-style: none; border-top: 1.5px solid var(--ink); }
@@ -97,17 +98,26 @@ import { PAIRS } from '@/lib/math/calculus/lessons/ftc-area';
   .table button[data-done] .ans::before { display: none; }
   .table button[data-done] .ans > :global(*) { visibility: visible; }
   .remark { min-height: 6.6em; margin-top: 14px; font: 20px/1.62 var(--hand); color: var(--red-text); text-wrap: pretty; }
+  /* 小一點的手機：圖再矮就看不出水位的起伏了 */
+  @media (max-width: 860px) and (min-height: 481px) {
+    :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
+  }
   @media (max-width: 860px) {
     /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
     :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
-    :global(#stage .stage-stamp) { left: 14px; bottom: 23%; }
-    .said { left: 62px; bottom: 26px; max-width: calc(100% - 380px); font-size: 17px; }
+    :global(#stage .stage-stamp) { right: 84px; bottom: 28%; }
+    .said { left: 62px; max-width: calc(100% - 380px); font-size: 17px; }
     /* 右上角是把手的地盤，靜音鈕搬到左下 */
     :global(#stage .mute) { top: auto; right: auto; left: 4px; bottom: 10px; }
   }
   /* 和 ftc.draw.ts 的 700 對齊 */
   @media (max-width: 699px) {
-    .said { left: 12px; right: 8px; bottom: 60px; max-width: none; font-size: 15.5px; }
+    .said { left: 8px; right: 4px; bottom: 56px; height: 22px; max-width: none; font-size: 15.5px; white-space: nowrap; }
+  }
+  /* 按鈕排不下就會蓋住靜音鈕 */
+  @media (max-width: 379px) {
+    .stage-tools { gap: 6px; }
+    .stage-tools .math-btn { padding-inline: 8px; font-size: 16px; }
   }
 </style>
 

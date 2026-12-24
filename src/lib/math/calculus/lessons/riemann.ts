@@ -110,6 +110,66 @@ export function snip(cuts: number[], x: number, room = 0.04): number[] {
   return [...cuts, x].sort((p, q) => p - q);
 }
 
+/* ------------------------------------------------ 老師看一眼 */
+
+/** 挑戰一：只准用這麼多張，貼錯的（多貼＋沒貼到）不能超過這麼多格 */
+export const FEW = 8;
+export const NEAT = 1.8;
+/** 挑戰二：不超過這麼多張，總面積差不到這麼多格 */
+export const MANY = 64;
+export const CLOSE = 0.01;
+
+/** 差多少：越小位數越多，才看得到它一路變小 */
+export const say = (v: number): string => {
+  const a = Math.abs(v);
+  return a.toFixed(a >= 0.995 ? 2 : a >= 0.0995 ? 3 : 4);
+};
+
+export interface Review {
+  text: string;
+  /** 這次做到了哪一題 */
+  goal?: 0 | 1;
+  /** 圈起來的是第幾張 */
+  ring?: number;
+  /** 走到底了還沒過：這句話也要寫在題目旁邊 */
+  stuck?: boolean;
+}
+
+/**
+ * 每次動完手，看圖釘在哪、紙剪得平不平均，再決定說什麼。照著做一定要會變好（riemann.test.ts 守著）。
+ * halved：剛剛是全部對半剪。別的動作剛好湊到 0 不算，再對半剪一次還這麼準才是真的準。
+ */
+export function review(list: Strip[], pin: number, halved: boolean): Review {
+  const b = bill(list);
+  const { n } = b;
+  const off = Math.abs(b.gap);
+  const middle = pin === 0.5;
+  /** 同一疊紙，圖釘移到正中間會怎樣 */
+  const centred = bill(list.map((s) => strip(s.a, s.b, 0.5)));
+  const worst = (score: (s: Strip) => number) => list.reduce((best, s, i) => (score(s) > score(list[best]) ? i : best), 0);
+
+  if (n <= MANY && off < CLOSE && (halved || (middle && n * 2 > MANY))) return { goal: 1, text: `${n} 張，只差 ${say(b.gap)} 格` };
+  if (n <= FEW) {
+    if (b.wrong <= NEAT) return { goal: 0, text: `${n} 張，只貼錯 ${b.wrong.toFixed(2)} 格` };
+    // 往上進位：1.804 寫成 1.80 會看起來像過了
+    const wrong = (Math.ceil(b.wrong * 100) / 100).toFixed(2);
+    if (n < FEW) return { text: `貼錯 ${wrong} 格，還能剪 ${FEW - n} 刀` };
+    if (centred.wrong < b.wrong * 0.97) return { stuck: true, text: `還貼錯 ${wrong} 格。圖釘換個地方釘？` };
+    return { stuck: true, ring: worst((s) => s.over + s.under), text: `還貼錯 ${wrong} 格。圈起來的最爛` };
+  }
+  if (n > MANY) return { stuck: true, text: `${n} 張，超過 ${MANY} 張了。按「重貼」從頭來` };
+  if (off < CLOSE) return { text: n * 2 > MANY ? '湊巧而已。圖釘釘在正中間看看' : '湊巧而已。再對半剪一次，還這麼準才算' };
+  if (n * 2 <= MANY) return { text: '' };
+  const left = `${n} 張了，還差 ${say(b.gap)}。`;
+  if (Math.abs(centred.gap) < off * 0.97) return { stuck: true, text: `${left}圖釘換個地方釘？` };
+  // 圖釘已經釘對了，還差這麼多是因為有幾張太寬
+  return {
+    stuck: true,
+    ring: worst((s) => (s.over - s.under) * Math.sign(b.gap)),
+    text: `${left}圈起來的那邊太寬，重貼再平均對半剪`,
+  };
+}
+
 /* ------------------------------------------------ 剪下來，補過去 */
 
 /** 一張紙貼到外面的一角：從 a 到 b，曲線以上、紙頂以下 */

@@ -150,7 +150,7 @@ function picture(p: Plot, t: Track, n: number, [x0, y0, x1, y1]: readonly [numbe
   g.restore();
   p.ink([px(t.a, 0), px(t.b, 0)], { pen: 'pencil', width: 1.6, seed: 40 });
   p.ink(samples.map((y, i) => px(t.a + ((t.b - t.a) * i) / 120, y)), { width: small ? 2.4 : 3, seed: 41 });
-  const says = n < 1024 ? `剪成 ${n} 張` : `剪成 ${n.toLocaleString('en-US')} 張`;
+  const says = `${small ? '' : '剪成 '}${n.toLocaleString('en-US')} 張`;
   if (small) write(g, says, p.w - 14, y1 - 12, { pen: 'pencil', size: 16, align: 'right' });
   else write(g, says, x0 + wide + 24, y1 - 14, { pen: 'pencil', size: 22 });
 }

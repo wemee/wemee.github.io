@@ -47,7 +47,7 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
     parts={{ all: '這隻鯨魚真正的大小', sum: '每一張紙，全部加起來', h: '紙的高度：圖釘那一點的 f', w: '紙的寬度。要讓最寬的那張也越來越窄' }}
     say="f 從 a 積到 b，等於把每一張紙的高 f(x_i*) 乘以寬 delta x_i 全部加起來，再讓最寬的那張趨近 0"
   />
-  <Challenge goals={['只用 8 張紙，貼錯的（紅的加缺的）不到 1.8 格', '64 張以內，總共差不到 0.01 格']}>
+  <Challenge goals={['只用 8 張紙，貼錯的（紅的加缺的）不到 1.8 格', '對半剪，64 張以內就差不到 0.01 格']}>
     剪錯了就拖刀口；點一下刀口，兩張會黏回去。
   </Challenge>
 
@@ -84,20 +84,24 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
     :global(.sheet.below > .stage) { position: sticky; top: 0; z-index: 2; }
     :global(.sheet.below) { --stage-h: clamp(380px, min(66svh, 100svh - 230px), 720px); }
   }
-  .tally { position: absolute; z-index: 2; left: var(--shell-pad); top: 24px; font-family: var(--hand); color: var(--ink); pointer-events: none; }
+  /* 一行一條白紙貼在圖上：色紙貼得再高，數字也壓在乾淨的底上，又不會蓋掉整塊圖 */
+  .tally { position: absolute; z-index: 2; left: calc(var(--shell-pad) - 10px); top: 14px; font-family: var(--hand); color: var(--ink); pointer-events: none; }
+  .tally p { width: max-content; padding: 5px 10px; background: var(--paper); }
+  .tally .ledger:empty { display: none; }
   .tally b { font-weight: inherit; font-variant-numeric: tabular-nums; }
   .have { font-size: 20px; color: var(--pencil); }
-  .gap { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; font-size: 26px; line-height: 1.1; color: var(--red-text); white-space: nowrap; }
+  .gap { display: flex; align-items: baseline; gap: 10px; font-size: 26px; line-height: 1.1; color: var(--red-text); white-space: nowrap; }
   .gap b { font-size: 60px; }
-  .ledger { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; font-size: 24px; color: var(--pencil); }
+  .ledger { display: flex; align-items: baseline; gap: 8px; font-size: 24px; color: var(--pencil); }
   .ledger :global(s) { text-decoration: line-through 2px color-mix(in srgb, var(--red) 80%, transparent); }
   .ledger :global(i) { font-style: normal; font-size: 21px; color: var(--red-text); }
-  .why { display: flex; gap: 22px; margin-top: 10px; font-size: 19px; color: var(--pencil); }
+  .why { display: flex; gap: 22px; font-size: 19px; color: var(--pencil); }
   .why > span { display: flex; align-items: center; gap: 7px; }
   .sw { width: 20px; height: 16px; border: 1px solid #7f9cc4; }
   .sw.over { border-color: var(--red); background: repeating-linear-gradient(-45deg, #f7cbc3 0 3px, var(--red) 3px 5px); }
   .sw.under { background: repeating-linear-gradient(-45deg, var(--paper) 0 4px, #b4c6e0 4px 5px); }
-  .said { position: absolute; z-index: 2; left: var(--shell-pad); bottom: 24px; font: 22px/1.3 var(--hand); color: var(--red-text); pointer-events: none; }
+  /* 固定一塊放得下兩行的地方，字再長也碰不到上面的量尺 */
+  .said { position: absolute; z-index: 2; left: var(--shell-pad); bottom: 10px; display: grid; align-content: center; height: 54px; max-width: calc(100% - var(--shell-pad) - 380px); font: 21px/1.25 var(--hand); color: var(--red-text); text-wrap: balance; pointer-events: none; }
   .main { background: var(--ink); color: var(--paper); }
   .main:hover { background: var(--mark); color: var(--ink); }
   :global(.desk) { position: absolute; z-index: 1; inset: 0; cursor: crosshair; touch-action: pan-y; }
@@ -119,25 +123,44 @@ import { TRACKS } from '@/lib/math/calculus/lessons/riemann-race';
   :global(#stage .stage-stamp) { right: 34%; bottom: 36%; }
   /* 剪刀的柄自己就是黃的，不用再墊一個圓 */
   :global(.paper-grip.bare + .paper-blob) { display: none; }
+  /* 圖一窄，鯨魚就跟著小，數字也要讓位給「1 格」那一格 */
+  @media (max-width: 1100px) {
+    .have { font-size: 17px; }
+    .gap { font-size: 22px; }
+    .gap b { font-size: 48px; }
+    .why { gap: 16px; font-size: 16px; }
+    .ledger { font-size: 19px; }
+    .ledger :global(i) { font-size: 17px; }
+    .said { font-size: 19px; }
+  }
+  @media (max-width: 1000px) {
+    .gap b { font-size: 42px; }
+    .ledger, .ledger :global(i) { font-size: 16px; }
+  }
+  /* 小一點的手機：圖再矮，色紙就看不清楚了 */
+  @media (max-width: 860px) and (min-height: 481px) {
+    :global(body.math .sheet) { --stage-h: max(56svh, 400px); }
+  }
   @media (max-width: 860px) {
     /* 蓋上去的章比印好的空格大一圈，不往左挪一點，手機會多出一條橫向捲軸 */
     :global(body.math .sheet > .head .score.stamped) { right: calc(var(--shell-pad) + 6px); }
     :global(#stage .stage-stamp) { right: 31%; bottom: 35%; }
-    .tally { top: 8px; }
+    .tally { top: 6px; }
+    .tally p { padding-block: 1.5px; }
     .have { font-size: 16px; }
-    .gap { gap: 6px; margin-top: 2px; font-size: 19px; }
+    .gap { gap: 6px; font-size: 19px; }
     .gap b { font-size: 38px; }
-    .ledger { gap: 5px; margin-top: 2px; font-size: 17px; }
+    .ledger { gap: 5px; font-size: 17px; }
     .ledger :global(i) { font-size: 15px; }
-    .why { gap: 14px; margin-top: 3px; font-size: 16px; }
+    .why { gap: 14px; font-size: 16px; }
     .sw { width: 15px; height: 13px; }
-    .said { left: 12px; bottom: 26px; font-size: 18px; }
+    .said { left: 12px; max-width: calc(100% - 370px); font-size: 17px; }
     .stage-tools { left: 10px; justify-content: flex-end; }
     .stage-tools .math-btn { padding-inline: 12px; }
   }
   /* 和 riemann.draw.ts 的 700 對齊：再窄，字就和按鈕排不進同一列 */
   @media (max-width: 699px) {
-    .said { bottom: 60px; font-size: 16.5px; }
+    .said { bottom: 56px; height: 42px; max-width: calc(100% - 20px); font-size: 16px; text-wrap: pretty; }
   }
   @media (max-width: 379px) {
     .have { font-size: 14px; }

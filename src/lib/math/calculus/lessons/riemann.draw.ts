@@ -1,5 +1,6 @@
 /** 第 3 課的畫：色紙拼的鯨魚、剪刀、圖釘、剪下來的紅角。只畫，不改狀態 */
-import { PENS, YELLOW, grain, noise, type Pt } from '../../paper/pen';
+import { PENS, RULE, YELLOW, grain, noise, write, type Pt } from '../../paper/pen';
+import { clamp } from '@/lib/kit';
 import type { Plot, View } from '../../paper/plot';
 import { LENGTH, scraps, whale, type Strip } from './riemann';
 
@@ -18,7 +19,7 @@ export interface Sheet extends Strip {
 }
 
 /** 地面離畫面底多高（按鈕要放在地面下），頭頂上面至少留多少 */
-export const floorOf = (w: number) => (w < 700 ? 98 : 76);
+export const floorOf = (w: number) => (w < 700 ? 114 : 80);
 
 /** 手機把鯨魚拉高：同一隻，胖一點 */
 export function viewOf(w: number, h: number): View {
@@ -72,6 +73,44 @@ function mask(p: Plot, inside: boolean): void {
     : [[-400, -400], [-400, base], [x0, base], ...edge(p, 0, LENGTH), [x1, base], [p.w + 400, base], [p.w + 400, -400]];
   path(p.g, out);
   p.g.clip();
+}
+
+/** 「1 格」畫在哪一格：背正要往上爬的地方，鯨魚和大部分的紙都碰不到 */
+const UNIT: Pt = [4, 3];
+/** 方格紙印到多高 */
+const ROWS = 4;
+
+/** 底下淡淡的方格：要數「幾格大」，得先看得到一格多大 */
+export function drawGrid(p: Plot, sheets: readonly Sheet[]): void {
+  const { g } = p;
+  g.save();
+  g.strokeStyle = RULE;
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let x = 0; x <= LENGTH; x++) {
+    g.moveTo(...p.px([x, 0]));
+    g.lineTo(...p.px([x, ROWS]));
+  }
+  for (let y = 1; y <= ROWS; y++) {
+    g.moveTo(...p.px([0, y]));
+    g.lineTo(...p.px([LENGTH, y]));
+  }
+  g.stroke();
+  g.restore();
+  const [x, y] = UNIT;
+  // 被色紙蓋到就不寫，字才不會壓在紅線上
+  if (sheets.some((s) => s.a < x + 1 && s.b > x && Math.max(s.y, s.h) > y)) return;
+  const [x0, y0] = p.px([x, y + 1]);
+  g.save();
+  g.fillStyle = '#e9eff8';
+  g.fillRect(x0, y0, p.ux, p.uy);
+  g.restore();
+  p.poly([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], { pen: 'pencil', width: 2.2, seed: 80 });
+  const [cx, cy] = p.px([x + 0.5, y + 0.5]);
+  // 手機的一格又窄又高，字直著寫
+  const size = Math.min(p.uy * 0.44, p.ux < 48 ? 17 : 22);
+  if (p.ux < 48) for (const [i, c] of ['1', '格'].entries()) write(g, c, cx, cy + (i - 0.5) * size * 1.05, { pen: 'pencil', size, align: 'center', halo: false });
+  else write(g, '1 格', cx, cy, { pen: 'pencil', size, align: 'center', halo: false });
 }
 
 function boxOf(p: Plot, s: Sheet): Box {
@@ -146,7 +185,8 @@ export function drawCollage(p: Plot, { sheets, patch, worst }: CollageLook): voi
     const ring = Array.from({ length: n + 4 }, (_, i): Pt => {
       const t = -2 + (i / n) * 2 * Math.PI;
       const spread = 1 + (i / n) * 0.05;
-      return [x + w / 2 + Math.cos(t) * (w * 0.62 + 12) * spread, (top + y + h * 0.25) / 2 + Math.sin(t) * ((y + h * 0.25 - top) * 0.6 + 16) * spread];
+      // 最旁邊那張紙的圈會跑出畫面
+      return [clamp(x + w / 2 + Math.cos(t) * (w * 0.62 + 12) * spread, 4, p.w - 4), (top + y + h * 0.25) / 2 + Math.sin(t) * ((y + h * 0.25 - top) * 0.6 + 16) * spread];
     });
     p.ink(ring, { pen: 'red', width: 3.4, seed: 61 });
   }
@@ -348,9 +388,9 @@ export function drawMeasure(p: Plot, s: Sheet): void {
   const [xa, base] = p.px([s.a, 0]);
   const [xb] = p.px([s.b, 0]);
   const [x, y] = p.px([s.at, s.y]);
-  const y0 = base + 13;
+  const y0 = base + 10;
   p.ink([[xa + 3, y0], [xb - 3, y0]], { part: 'w', width: 2.4 });
-  for (const e of [xa + 3, xb - 3]) p.ink([[e, y0 - 6], [e, y0 + 6]], { width: 2.4, seed: 71 });
+  for (const e of [xa + 3, xb - 3]) p.ink([[e, y0 - 5], [e, y0 + 5]], { width: 2.4, seed: 71 });
   const ix = Math.min(Math.max(x, xa + 9), xb - 9);
   // 螢光筆疊在色紙上會變橄欖綠，所以亮起來的時候直接墊一條黃的
   const post: Pt[] = [[ix, base - 2], [ix, y + 10]];

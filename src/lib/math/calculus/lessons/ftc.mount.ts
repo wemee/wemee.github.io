@@ -1,19 +1,27 @@
 /** 第 4 課的接線：抓水龍頭、抓鴨子、兩題考試、水聲。算在 ftc.ts，畫在 ftc.draw.ts */
 import { reducedMotion, sound } from '@/lib/kit';
 import { createPaper, quiz, reveal, revealed } from '@/lib/math/paper';
-import { CAP, DT, FLOW, FLOW_EXAM, LEVEL_EXAM, Tank, score, type Driver, type Exam } from './ftc';
-import { drawFtc, rigOf, yOf, type FtcLook, type Rig } from './ftc.draw';
+import { CAP, DT, FLOW, FLOW_EXAM, LEVEL_EXAM, Tank, score, slip, type Driver, type Exam } from './ftc';
+import { drawFtc, poseOf, rigOf, yOf, type FtcLook, type Rig } from './ftc.draw';
 
 type Voice = ReturnType<typeof sound.noise>;
 
 /** 沒人碰的時候水龍頭自己開開關關：不會滿也不會空 */
 export const idle = (t: number): number => 1.05 * Math.sin(1.05 * t) + 0.45 * Math.sin(2.35 * t + 0.4);
 
+/** 先跑過幾秒：打開頁面、回到「隨便玩」的時候，紙上就有畫好的線，水龍頭也正開著 */
+const HEAD = 7.4;
+export function warm(): Tank {
+  const tank = new Tank(2.4);
+  while (tank.time < HEAD) tank.valve(idle(tank.time));
+  return tank;
+}
+
 export function mountFtc(stage: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => stage.querySelector<T>(q)!;
   const margin = stage.closest('[data-sheet]')!.querySelector<HTMLElement>('[data-margin]')!;
   const test = quiz();
-  const look: FtcLook = { tank: new Tank(2.4), exam: null, clock: 0, graded: false };
+  const look: FtcLook = { tank: warm(), exam: null, clock: HEAD, graded: null, mark: 0 };
   let r: Rig;
   /** 誰在帶、手想去哪（公升／秒，或公升） */
   let driver: Driver | null = null;
@@ -27,8 +35,9 @@ export function mountFtc(stage: HTMLElement) {
       const box = margin.getBoundingClientRect();
       r = rigOf(p.w, p.h, p.w < 700 || box.width > p.w * 0.6 ? 0 : box.width);
       drawFtc(p, r, look);
-      valve.at = p.inv([r.tank, yOf.flow(r, look.tank.flow)]);
-      duck.at = p.inv([r.tank, yOf.level(r, look.tank.level) - belly()]);
+      const { flow, level } = poseOf(look);
+      valve.at = p.inv([r.tank, yOf.flow(r, flow)]);
+      duck.at = p.inv([r.tank, yOf.level(r, level) - belly()]);
     },
   });
 
@@ -92,8 +101,13 @@ export function mountFtc(stage: HTMLElement) {
   }
 
   const said = $('[data-said]');
-  const tell = (text: string) => {
-    if (said.textContent !== text) said.textContent = text;
+  /** aside 只給報讀軟體聽：已經畫在紙上的分數 */
+  const tell = (text: string, aside = '') => {
+    if (said.textContent === text + aside) return;
+    const more = document.createElement('span');
+    more.className = 'sr';
+    more.textContent = aside;
+    said.replaceChildren(text, more);
   };
 
   /* ---------------------------------------------- 水聲：開越大越響，越滿音越高 */
@@ -123,7 +137,6 @@ export function mountFtc(stage: HTMLElement) {
   /* ---------------------------------------------- 兩個可以抓的 */
 
   const grab = (who: Driver) => {
-    if (look.graded) enter(look.exam);
     driver = who;
     tell('');
     go();
@@ -137,6 +150,8 @@ export function mountFtc(stage: HTMLElement) {
     label: '水龍頭的把手，往上開大、往下放水。方向鍵動一下就開始跑，空白鍵停',
     sound: false,
     start() {
+      // 考完的那隻手要先放開，再按一次才是重考
+      if (look.graded) enter(look.exam);
       pressed = true;
       want = look.tank.flow;
       sound.click({ freq: 700, gain: 0.16 });
@@ -146,7 +161,6 @@ export function mountFtc(stage: HTMLElement) {
       want = Math.min(Math.max(flowAt(at[1]), -FLOW), FLOW);
       // 靠近「關」就卡一下，不然手很難剛好停在 0
       if (Math.abs(want) < 0.07) want = 0;
-      if (driver !== 'valve') grab('valve');
     },
     end: () => pressed && letGo(),
     say: reading,
@@ -156,6 +170,7 @@ export function mountFtc(stage: HTMLElement) {
     label: '黃色小鴨，拉高拉低。方向鍵動一下就開始跑，空白鍵停',
     sound: false,
     start() {
+      if (look.graded) enter(look.exam);
       pressed = true;
       want = look.tank.level;
       quack();
@@ -163,7 +178,6 @@ export function mountFtc(stage: HTMLElement) {
     },
     move(at) {
       want = Math.min(Math.max(levelAt(at[1]), 0), CAP);
-      if (driver !== 'duck') grab('duck');
     },
     end: () => pressed && letGo(),
     say: reading,
@@ -180,6 +194,8 @@ export function mountFtc(stage: HTMLElement) {
       e.preventDefault();
       e.stopImmediatePropagation();
       paper.touch();
+      // 考完還在連按方向鍵是一定的，所以只有空白鍵會翻新的一張
+      if (look.graded) return dir || e.repeat ? undefined : enter(look.exam);
       if (!dir && driver) return letGo();
       if (driver !== who) {
         want = g === valve ? look.tank.flow : look.tank.level;
@@ -192,12 +208,19 @@ export function mountFtc(stage: HTMLElement) {
   /* ---------------------------------------------- 考試 */
 
   const buttons = [...stage.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+  const names = buttons.map((b) => b.textContent);
+  /** 考完，正在考的那個按鈕改成「重考」 */
+  const label = () => buttons.forEach((b, i) => (b.textContent = look.graded && b.dataset.mode === look.exam?.driver ? '重考' : names[i]));
   function enter(exam: Exam | null): void {
     paper.touch();
     driver = null;
     look.exam = exam;
-    look.graded = false;
-    look.tank = new Tank(exam ? exam.start : 2.4);
+    look.graded = null;
+    look.mark = 0;
+    look.tank = exam ? new Tank(exam.start) : warm();
+    // 章是蓋在上一張紙上的
+    stage.querySelector('.stage-stamp')?.remove();
+    label();
     valve.show(exam?.driver !== 'duck');
     duck.show(exam?.driver !== 'valve');
     stage.dataset.exam = exam?.driver ?? '';
@@ -209,39 +232,29 @@ export function mountFtc(stage: HTMLElement) {
 
   function finish(exam: Exam): void {
     driver = null;
-    look.graded = true;
     const off = score(look.tank, exam);
-    const which = exam.driver === 'valve' ? 0 : 1;
-    const unit = exam.driver === 'valve' ? '公升' : '公升／秒';
-    if (off <= exam.pass) {
-      test.check(which);
-      tell(`平均只差 ${off.toFixed(2)} ${unit}，過關`);
-      quack();
-      return;
+    const passed = off <= exam.pass;
+    const mine = {
+      passed,
+      score: passed ? `平均只差 ${off.toFixed(2)}，過關` : `平均差 ${(Math.ceil(off * 100) / 100).toFixed(2)}，要 ${exam.pass} 以內`,
+      slip: slip(look.tank, exam),
+    };
+    look.graded = mine;
+    label();
+    // 整題縮進來看，錯的地方才不會已經捲走
+    void paper.tween(900, (k) => look.graded === mine && (look.mark = k));
+    if (!passed) {
+      tell(mine.slip.text, `。${mine.score}`);
+      return test.say(`${mine.score}。${mine.slip.text}`);
     }
-    const text = advice(exam);
-    tell(`平均差 ${off.toFixed(2)}，要 ${exam.pass} 以內。${text}`);
-    test.say(text);
-  }
-
-  /** 錯在哪裡：最常見的是把「多高」和「多快」搞混 */
-  function advice(exam: Exam): string {
     const valve = exam.driver === 'valve';
-    const [mine, right] = valve ? [look.tank.F, exam.F] : [look.tank.f, exam.f];
-    let worst = 0;
-    let at = 0;
-    for (let i = 0; i < right.length; i++) if (Math.abs(mine[i] - right[i]) > worst) [worst, at] = [Math.abs(mine[i] - right[i]), i];
-    const slope = exam.f[Math.min(at, exam.f.length - 1)];
-    if (valve) return Math.abs(slope) < 0.15 ? '路是平的，就要關' : slope > 0 ? '看路多陡，不是多高' : '路往下，就要放水';
-    return Math.abs(slope) < 0.15 ? '要關著，鴨子就別動' : slope > 0 ? '要一直開，鴨子就一路往上' : '要一直放，鴨子就一路往下';
+    test.check(valve ? 0 : 1);
+    tell(test.passed ? '兩題都過了' : valve ? '換考鴨子' : '換考水龍頭', `。${mine.score}`);
+    quack();
   }
 
   /* ---------------------------------------------- 沒人碰的時候 */
 
-  // 先跑過一段，打開頁面的時候紙上就有畫好的線
-  const HEAD = 7.4;
-  for (let i = 0; i < HEAD / DT; i++) look.tank.valve(idle(i * DT));
-  look.clock = HEAD;
   if (!reducedMotion()) paper.attract((t) => {
     while (look.tank.time < HEAD + t) look.tank.valve(idle(look.tank.time));
     look.clock = HEAD + t;

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CAP, DT, FLOW, FLOW_EXAM, LEVEL_EXAM, Tank, score, type Exam } from './ftc';
+import { CAP, DT, FLOW, FLOW_EXAM, LEVEL_EXAM, Tank, score, slip, type Exam } from './ftc';
 import { PAIRS, swept } from './ftc-area';
-import { rigOf } from './ftc.draw';
-import { idle } from './ftc.mount';
+import { rigOf, yOf } from './ftc.draw';
+import { idle, warm } from './ftc.mount';
 
 /** 用一個會回答「手在哪」的人把整題跑完 */
-function sit(e: Exam, hand: (i: number, tank: Tank) => number): number {
+function paper(e: Exam, hand: (i: number, tank: Tank) => number): Tank {
   const tank = new Tank(e.start);
   while (tank.time < e.seconds) tank[e.driver](hand(tank.f.length, tank));
-  return score(tank, e);
+  return tank;
 }
+const sit = (e: Exam, hand: (i: number, tank: Tank) => number): number => score(paper(e, hand), e);
 /** 反應慢 late 秒的人看到的東西 */
 const seen = (list: number[], i: number, late: number) => list[Math.max(i - Math.round(late / DT), 0)];
 
@@ -48,6 +49,10 @@ describe('不管抓哪一個，兩條線永遠互為微分和積分', () => {
     expect(t.level).toBeCloseTo(4, 3);
     expect(t.flow).toBeCloseTo(0, 3);
   });
+  it('打開頁面、回到「隨便玩」的時候，水龍頭是開著的：點公式才有東西亮', () => {
+    expect(Math.abs(warm().flow)).toBeGreaterThan(0.4);
+    expect(warm().time).toBeGreaterThan(5);
+  });
   it('沒人碰的時候，自己演十分鐘也不會滿、不會乾', () => {
     const t = new Tank(2.4);
     for (let i = 0; i < 600 / DT; i++) t.valve(idle(i * DT));
@@ -61,13 +66,63 @@ describe('畫面上兩塊藍色真的一樣大', () => {
     const r = rigOf(w, h, covered);
     const tank = new Tank(1);
     for (let i = 0; i < 120; i++) tank.valve(1.3 * Math.sin(i / 40));
-    const paper = tank.f.reduce((a, f) => a + f * r.unit * DT * r.second, 0);
-    const glass = (tank.level - 1) * r.unit * r.second;
-    expect(paper).toBeCloseTo(glass, 4);
+    const blue = tank.f.reduce((a, f) => a + f * r.unit * DT * r.second, 0);
+    const water = (tank.level - 1) * r.unit * r.glass;
+    expect(blue).toBeCloseTo(water, 4);
     // 東西都放得下
     expect(r.unit).toBeGreaterThan(24);
     expect(r.right - r.pen).toBeGreaterThan(r.second * 1.05);
     expect(r.tank + r.second / 2).toBeLessThan(w);
+  });
+});
+
+describe('字和筆有自己的地方，曲線到不了', () => {
+  it.each([[390, 472], [390, 400], [320, 400], [375, 400]])('手機 %d×%d', (w, h) => {
+    const r = rigOf(w, h, 0);
+    // 16px 的字寫在 11.5±9，下面那行寫在兩張紙中間
+    expect(yOf.flow(r, FLOW)).toBeGreaterThan(20.5 + 11);
+    const second = yOf.flow(r, -FLOW) + 22;
+    expect(yOf.level(r, CAP) - 6.6).toBeGreaterThan(second + 9);
+    expect(yOf.flow(r, -FLOW) + 11).toBeLessThan(second - 9);
+    // 紙底下留一行字和按鈕：按鈕佔到 54，字佔 22
+    expect(h - r.floor - 11).toBeGreaterThanOrEqual(54 + 22);
+  });
+});
+
+describe('批改', () => {
+  /** 各種做錯的人 */
+  const hands: ((e: Exam) => (i: number) => number)[] = [
+    () => () => 0,
+    () => () => 6,
+    () => (i) => 1.6 * Math.sin(i * 0.02),
+    () => (i) => 3 + 2.5 * Math.sin(i * 0.03),
+    (e) => (i) => e.F[i] / 2 - 1,
+    (e) => (i) => e.f[Math.max(i - 90, 0)],
+    (e) => (i) => 1.45 * e.f[i],
+    (e) => (i) => 0.4 * e.f[i],
+    (e) => (i) => 3 + e.f[i],
+    (e) => (i) => 0.5 * e.F[i] + 1,
+  ];
+  const cases = [LEVEL_EXAM, FLOW_EXAM].flatMap((e) => hands.map((h, i) => [e.driver, i, e, paper(e, h(e))] as const));
+  it.each(cases)('%s 第 %d 種錯法：說的方向是對的，圈的地方在考卷裡', (_, __, e, tank) => {
+    const { i, text } = slip(tank, e);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(i).toBeLessThan(e.f.length);
+    const near = (list: number[]) => list.slice(Math.max(i - 27, 0), i + 28).reduce((a, v, _k, all) => a + v / all.length, 0);
+    const [mine, right] = [near(tank.f), near(e.f)];
+    if (/要開/.test(text)) expect(mine).toBeLessThan(right);
+    if (/要放|放水/.test(text)) expect(mine).toBeGreaterThan(right);
+    if (/太大|慢慢往上/.test(text)) expect(mine).toBeGreaterThan(right);
+    if (/太快.*往下|放太快/.test(text)) expect(mine).toBeLessThan(right);
+    if (/要關/.test(text)) expect(Math.abs(right)).toBeLessThan(0.3);
+    // 320px 的手機一行放得下 19 個字
+    expect(text.length).toBeLessThanOrEqual(18);
+  });
+  it('考水龍頭：前面少開、後面都對，圈的是前面少開的地方，不是後面一直差著的平路', () => {
+    const tank = paper(LEVEL_EXAM, (i) => (i * DT < 3.2 ? 0.45 * LEVEL_EXAM.f[i] : LEVEL_EXAM.f[i]));
+    const { i, text } = slip(tank, LEVEL_EXAM);
+    expect(i * DT).toBeLessThan(3.6);
+    expect(text).toContain('開大');
   });
 });
 

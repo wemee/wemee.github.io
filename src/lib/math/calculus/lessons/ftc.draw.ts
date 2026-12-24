@@ -1,7 +1,7 @@
 /** 第 4 課的畫：記錄紙、水龍頭、玻璃缸、鴨子。只畫，不改狀態；全部是 px */
 import { PENS, RULE, YELLOW, shade, write, type Pt } from '../../paper/pen';
 import { num, type Plot } from '../../paper/plot';
-import { CAP, DT, FLOW, type Exam, type Tank } from './ftc';
+import { CAP, DT, FLOW, type Exam, type Slip, type Tank } from './ftc';
 
 export const WATER = '#a5d2e8';
 const DEEP = '#2b7fa8';
@@ -25,20 +25,22 @@ export interface Rig {
   unit: number;
   /** 一秒幾 px。跟缸的寬度一樣，紙上塗掉多少藍色，缸裡就多多少藍色 */
   second: number;
-  /** 缸的中心 */
+  /** 缸多寬、缸的中心 */
+  glass: number;
   tank: number;
 }
 
 export function rigOf(w: number, h: number, covered: number): Rig {
   const small = w < 700;
-  const [top, gap, bottom] = small ? [22, 34, 92] : [58, 66, 92];
+  // 每張紙的上面都留一條寫字的地方，曲線和筆到不了
+  const [top, gap, bottom] = small ? [34, 40, 90] : [58, 66, 92];
   const unit = (h - top - gap - bottom) / (2 * FLOW + CAP);
   const second = small ? 56 : Math.min(Math.max((w - covered) * 0.11, 76), 104);
   const tank = w - (small ? 14 : 62) - second / 2;
   const right = tank - second / 2 - (small ? 8 : 26);
   const left = covered;
   return {
-    small, left, right, unit, second, tank,
+    small, left, right, unit, second, tank, glass: second,
     pen: left + (right - left) * (small ? 0.62 : 0.66),
     zero: top + FLOW * unit,
     floor: h - bottom,
@@ -50,41 +52,75 @@ export const yOf = {
   level: (r: Rig, F: number) => r.floor - F * r.unit,
 };
 
+/** 批改過的考卷 */
+export interface Graded {
+  passed: boolean;
+  /** 寫在紙上面的分數 */
+  score: string;
+  slip: Slip;
+}
+
 export interface FtcLook {
   tank: Tank;
   exam: Exam | null;
-  /** 手在哪裡：畫切線三角形、誰亮著 */
+  /** 水波、泡泡用的時鐘 */
   clock: number;
-  /** 考完：把差的地方塗紅 */
-  graded: boolean;
+  /** 考完：把差的地方塗紅、圈起來 */
+  graded: Graded | null;
+  /** 0～1：整題縮進紙裡，水龍頭和鴨子回到起點，等下一次 */
+  mark: number;
 }
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** 批改的時候整題縮進來看：筆停在紙的右邊，一秒只剩幾 px */
+function zoomed(r: Rig, { exam, mark }: FtcLook): Rig {
+  if (!exam || !mark) return r;
+  const pad = r.small ? 14 : 34;
+  const second = (r.right - r.left - 2 * pad) / exam.seconds;
+  return { ...r, second: mix(r.second, second, mark), pen: mix(r.pen, r.right - pad, mark) };
+}
+
+/** 把手開多大、鴨子多高。批改完就慢慢回到這一題的起點 */
+export const poseOf = ({ tank, exam, mark }: FtcLook) => ({
+  flow: exam ? mix(tank.flow, 0, mark) : tank.flow,
+  level: exam ? mix(tank.level, exam.start, mark) : tank.level,
+});
 
 /* ------------------------------------------------ 整張 */
 
 export function drawFtc(p: Plot, r: Rig, look: FtcLook): void {
-  const { tank, exam } = look;
-  bands(p, r, tank.time);
-  if (exam) target(p, r, look);
-  records(p, r, look);
-  if (!exam) steep(p, r, tank);
+  const { tank, exam, graded } = look;
+  const paper = zoomed(r, look);
+  bands(p, paper, tank.time);
+  if (exam) target(p, paper, look);
+  records(p, paper, look);
+  // 考試的時候不給看坡度，除非他自己去點公式
+  if (!exam || (!graded && (p.lit === 'f' || p.lit === 'slope'))) steep(p, r, tank);
   machine(p, r, look);
-  labels(p, r, tank);
+  labels(p, r, look);
 }
 
-/** 兩條紙各記什麼。桌機寫在紙的上緣外面，手機寫在紙裡 */
-function labels(p: Plot, r: Rig, tank: Tank): void {
+/** 兩條紙各記什麼，寫在紙的上緣外面。批改之後，考的那一條改寫分數 */
+function labels(p: Plot, r: Rig, { tank, exam, graded }: FtcLook): void {
   const f = Math.abs(tank.flow) < 0.005 ? 0 : tank.flow;
   const rows: [string, string, number, string][] = [
-    ['水龍頭', f === 0 ? '關著' : `每秒${f > 0 ? '進' : '放'} ${Math.abs(f).toFixed(2)} 公升`, yOf.flow(r, FLOW), PENS.ink.color],
-    ['缸裡', `${tank.level.toFixed(2)} 公升`, yOf.level(r, CAP) + (r.small ? 0 : 7), DEEP_TEXT],
+    ['水龍頭', f === 0 ? '關著' : `每秒${f > 0 ? '進' : '放'} ${Math.abs(f).toFixed(2)} 公升`, r.small ? 11.5 : yOf.flow(r, FLOW) - 38, PENS.ink.color],
+    ['缸裡', `${tank.level.toFixed(2)} 公升`, r.small ? yOf.flow(r, -FLOW) + 22 : yOf.level(r, CAP) - 31, DEEP_TEXT],
   ];
-  for (const [name, value, y, color] of rows) {
-    if (r.small) write(p.g, `${name} ${value}`, r.left + 10, y + 9, { size: 16, color, halo: '#fff' });
-    else {
-      write(p.g, name, r.left + 26, y - 38, { size: 22, color });
-      write(p.g, value, r.left + 26 + name.length * 22 + 14, y - 38, { size: 22, color });
-    }
-  }
+  const size = r.small ? 16 : 22;
+  const x = r.left + (r.small ? 8 : 26);
+  const gap = r.small ? 6 : 14;
+  // 很窄的手機，字寫長了會碰到筆
+  const brief = r.small && r.pen < 185;
+  rows.forEach(([name, value, y, color], i) => {
+    const judged = graded && (exam?.driver === 'valve') === (i === 1);
+    const text = graded ? (judged ? graded.score : '') : value;
+    const named = !(brief && (i === 0 ? text : judged));
+    const x1 = named ? x + name.length * size + gap : x;
+    if (named) write(p.g, name, x, y, { size, color });
+    if (text) write(p.g, text, x1, y, { size, color: judged ? PENS.red.textColor : color });
+  });
 }
 
 /** 第 i 格在畫面的哪裡 */
@@ -94,6 +130,9 @@ const at = (r: Rig, tank: Tank, i: number) => r.pen - (tank.time - i * DT) * r.s
 function bands(p: Plot, r: Rig, time: number): void {
   const { g } = p;
   const pad = r.small ? 11 : 20;
+  // 縮起來看的時候，齒孔不要擠成一條線
+  const every = r.second / (r.second > 45 ? 4 : 2);
+  const hole = Math.min(r.small ? 1.8 : 3, every / 5);
   g.save();
   g.beginPath();
   g.rect(r.left, 0, r.right - r.left, p.h);
@@ -110,12 +149,9 @@ function bands(p: Plot, r: Rig, time: number): void {
     }
     g.stroke();
     // 齒孔
-    const hole = r.small ? 1.8 : 3;
-    const every = r.second / 4;
     g.fillStyle = RULE;
     g.beginPath();
-    for (let x = r.pen - (((time * r.second) % every) + every * 40); x < r.right; x += every) {
-      if (x < r.left - 9) continue;
+    for (let x = r.pen - ((time * r.second) % every) - Math.ceil((r.pen - r.left) / every) * every; x < r.right; x += every) {
       for (const y of [y0 + pad * 0.32, y1 - pad * 0.32]) {
         g.moveTo(x + hole, y);
         g.arc(x, y, hole, 0, 7);
@@ -148,7 +184,7 @@ function bands(p: Plot, r: Rig, time: number): void {
 }
 
 /** 筆畫過的地方：上面塗掉的面積，下面的水位 */
-function records(p: Plot, r: Rig, { tank, exam, graded }: FtcLook): void {
+function records(p: Plot, r: Rig, { tank, exam, graded, mark }: FtcLook): void {
   const { g } = p;
   const n = tank.f.length;
   const from = Math.max(0, Math.floor(n - (r.pen - r.left) / r.second / DT) - 2);
@@ -194,6 +230,25 @@ function records(p: Plot, r: Rig, { tank, exam, graded }: FtcLook): void {
     }
   }
   g.restore();
+  if (graded && exam && !graded.passed && mark > 0.6) ring(p, r, tank, exam, graded.slip, (mark - 0.6) / 0.4);
+}
+
+/** 紅筆圈出錯在哪一段 */
+function ring(p: Plot, r: Rig, tank: Tank, exam: Exam, { i }: Slip, k: number): void {
+  const valve = exam.driver === 'valve';
+  const [a, b] = valve ? [tank.F[i], exam.F[i]].map((v) => yOf.level(r, v)) : [tank.f[i], exam.f[i]].map((v) => yOf.flow(r, v));
+  // 圈不要畫到紙外面，上面那一條寫著分數
+  const [y0, y1] = valve ? [yOf.level(r, CAP), r.floor] : [yOf.flow(r, FLOW), yOf.flow(r, -FLOW)];
+  const slack = r.small ? 13 : 22;
+  const [low, high] = [Math.max(Math.min(a, b) - slack, y0), Math.min(Math.max(a, b) + slack, y1)];
+  const c: Pt = [at(r, tank, i), (low + high) / 2];
+  const [rx, ry] = [0.5 * r.second + (r.small ? 9 : 16), (high - low) / 2];
+  const n = Math.max(Math.round(44 * k), 2);
+  p.ink(Array.from({ length: n + 1 }, (_, j): Pt => {
+    const t = -2 + (j / 40) * 2 * Math.PI;
+    const spread = 1 + (j / 40) * 0.06;
+    return [c[0] + Math.cos(t) * rx * spread, c[1] + Math.sin(t) * ry * spread];
+  }), { pen: 'red', width: r.small ? 2.6 : 3.4, seed: 61 });
 }
 
 /** 考題：印在紙上的虛線，會從右邊慢慢走過來 */
@@ -254,10 +309,16 @@ function steep(p: Plot, r: Rig, tank: Tank): void {
   p.ink([[x, y], [x + r.second, y]], { pen: 'pencil', width: 1.8, dash: [6, 5], seed: 32 });
   p.ink([[x, y], [x + r.second, y - rise]], { pen: 'pencil', part: 'slope', width: 2.2, seed: 33, wobble: 0.3 });
   if (Math.abs(rise) > 2) p.ink([[x + r.second, y], [x + r.second, y - rise]], { pen: 'red', part: 'slope', width: r.small ? 3 : 4, seed: 34, wobble: 0.3 });
+  // 水龍頭關著：沒有紅線可以量，就把 0 寫出來
+  const asked = p.lit === 'f' || p.lit === 'slope';
+  if (Math.abs(f) < 0.05 && asked) {
+    write(p.g, '0', x - (r.small ? 10 : 14), r.zero - (r.small ? 13 : 18), { pen: 'red', size: r.small ? 18 : 22, align: 'right' });
+    write(p.g, '0', x + r.second + (r.small ? 8 : 12), y - (r.small ? 13 : 18), { pen: 'red', size: r.small ? 18 : 22 });
+  }
   if (r.small) return;
   write(p.g, '1 秒', x + r.second * (f < 0 ? 0.66 : 0.5), y + (f < 0 ? -14 : 15), { pen: 'pencil', size: 17, align: 'center' });
-  // 兩條紅線一樣長，數字也寫同一個
-  if (Math.abs(f) < 0.12) return;
+  // 兩條紅線一樣長，數字也寫同一個。紅線比字還矮的時候，字會壓在曲線上，就先不寫
+  if (Math.abs(f) < (asked ? 0.05 : 0.4)) return;
   const text = num(Math.abs(f), 1);
   write(p.g, text, x - 12, r.zero - rise / 2, { pen: 'red', size: 22, align: 'right' });
   write(p.g, text, x + r.second + 10, y - rise / 2, { pen: 'red', size: 22 });
@@ -265,20 +326,23 @@ function steep(p: Plot, r: Rig, tank: Tank): void {
 
 /* ------------------------------------------------ 水龍頭、缸、鴨子 */
 
-function machine(p: Plot, r: Rig, { tank, clock }: FtcLook): void {
+function machine(p: Plot, r: Rig, look: FtcLook): void {
   const { g } = p;
-  const s = r.second / 96;
-  const f = tank.flow;
+  const { clock } = look;
+  const { flow: f, level } = poseOf(look);
+  const s = r.glass / 96;
   const cx = r.tank;
-  const half = r.second / 2;
+  const half = r.glass / 2;
   const knob = yOf.flow(r, f);
   const body = yOf.flow(r, -FLOW) + (r.small ? 12 : 22);
   const rim = yOf.level(r, CAP) - 6;
-  const water = yOf.level(r, tank.level);
+  const water = yOf.level(r, level);
   const w = r.small ? 2.2 : 3;
 
+  // 批改的時候筆收起來，紙才看得清楚
+  const pens = Math.max(1 - look.mark * 2.5, 0);
   // 兩支筆的手臂：一支接把手，一支接鴨子
-  arm(p, [cx, knob], r.pen, r);
+  if (pens) arm(p, [cx, knob], r.pen, r, 'f', pens);
   // 進水管：從紙的右邊進來
   g.save();
   g.lineJoin = g.lineCap = 'round';
@@ -400,16 +464,20 @@ function machine(p: Plot, r: Rig, { tank, clock }: FtcLook): void {
     if (!r.small && l < CAP + 1) write(g, String(l), cx + half + 9, y, { pen: 'pencil', size: 16 });
   }
 
-  arm(p, [cx - 20 * s, water], r.pen, r);
+  if (pens) arm(p, [cx - 20 * s, water], r.pen, r, 'F', pens);
   drawDuck(g, [cx, water + wave(0) * 0.8], 60 * s + (r.small ? 9 : 0), Math.sin(clock * 3) * 0.05 - f * 0.12);
   drawHandle(p, [cx, knob], s, r.small);
+  if (!pens) return;
+  g.save();
+  g.globalAlpha *= pens;
   nib(p, [r.pen, knob], PENS.ink.color, r.small);
   nib(p, [r.pen, water], DEEP, r.small);
+  g.restore();
 }
 
-/** 從手上的東西水平伸到筆的那支臂 */
-function arm(p: Plot, from: Pt, pen: number, r: Rig): void {
-  p.ink([from, [pen, from[1]]], { pen: 'pencil', width: r.small ? 1.8 : 2.4, seed: 44, wobble: 0.4, grain: false, color: '#8a93a6' });
+/** 從手上的東西水平伸到筆的那支臂。它的高度就是 f（或 F），公式亮的時候跟著亮：水龍頭關著也看得到 */
+function arm(p: Plot, from: Pt, pen: number, r: Rig, part: string, alpha: number): void {
+  p.ink([from, [pen, from[1]]], { part, pen: 'pencil', width: r.small ? 1.8 : 2.4, seed: 44, wobble: 0.4, grain: false, color: '#8a93a6', alpha });
 }
 
 /** T 字把手。黃色的地方可以抓 */

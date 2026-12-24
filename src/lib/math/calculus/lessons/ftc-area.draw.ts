@@ -5,6 +5,8 @@ import { WATER } from './ftc.draw';
 import { swept, type Pair } from './ftc-area';
 
 const DEEP = '#2b7fa8';
+/** 量尺兩端的橫線往左右各伸多少 px */
+const TICK = 8;
 
 export interface AreaLook {
   pair: Pair;
@@ -47,8 +49,9 @@ export function frameOf(w: number, h: number, covered: number, pair: Pair): Fram
   const pads = small ? { top: 38, mid: 46, bottom: 16 } : { top: 84, mid: 76, bottom: 44 };
   const sy = (h - pads.top - pads.mid - pads.bottom) / (high0 - low0 + (Fh - Fl) + 2 * play);
   const x0 = small ? 16 : 56;
-  const ruler = w - covered - (small ? 72 : 150);
-  const x1 = ruler - (small ? 14 : 36);
+  const ruler = w - covered - (small ? 78 : 150);
+  // C 夾子掛在曲線的右端，要整顆讓開量尺
+  const x1 = ruler - (small ? 29 : 36);
   const sx = (x1 - x0) / (pair.x[1] - pair.x[0]);
   const top = pads.top + high0 * sy;
   const rail = top - low0 * sy + pads.mid * 0.46;
@@ -109,9 +112,9 @@ export function drawArea(p: Plot, r: Frame, { pair, a, b, c }: AreaLook): void {
   const value = swept(pair, a, b);
   const big = r.small ? 26 : 46;
   // 尺
-  for (const [i, y] of [ya, yb].entries()) p.ink([[r.ruler - 8, y], [r.ruler + 8, y]], { pen: 'red', width: 3, seed: 20 + i });
+  for (const [i, y] of [ya, yb].entries()) p.ink([[r.ruler - TICK, y], [r.ruler + TICK, y]], { pen: 'red', width: 3, seed: 20 + i });
   if (Math.abs(yb - ya) > 3) p.ink([[r.ruler, ya], [r.ruler, yb]], { pen: 'red', width: r.small ? 3 : 4, seed: 22 });
-  p.text(num(value), inv(p, [r.ruler + (r.small ? 9 : 18), (ya + yb) / 2]), { pen: 'red', size: r.small ? 22 : 38 });
+  p.text(num(value), inv(p, [r.ruler + TICK + (r.small ? 9 : 12), (ya + yb) / 2]), { pen: 'red', size: r.small ? 22 : 38 });
   p.text(num(value), inv(p, [r.x0 + (r.small ? 74 : 122), r.small ? 20 : 40]), { pen: 'red', size: big * 0.86 });
   p.text('塗掉的', inv(p, [r.x0, r.small ? 20 : 42]), { pen: 'pencil', size: r.small ? 18 : 24 });
 }
