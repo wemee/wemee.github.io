@@ -1,8 +1,9 @@
-import { clamp, damp, sound } from '@/lib/kit';
+import { clamp, createLoop, damp, sound } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { BUTTON_CSS, bytes, CREDIT, loadPhoto, once, PHOTO, photoPicker, raster, ready, style, type Raster } from '@/lib/lab/cv/photo';
 import { REJECTED } from '@/lib/lab/cv/rejected';
 import { CLASSES, normalize, shrink, SmallNet, ZH } from '@/lib/lab/cv/smallnet';
+import { talker, touched } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -10,19 +11,46 @@ import { softmax } from '@/lib/lab/torch';
 
 const loadNet = once(async () => new SmallNet(await bytes('/lab/cv/deep-vision/smallnet.bin')));
 
-/** 照片裡有什麼，標準答案是人工框的：[名字, x1, y1, x2, y2] */
-export const THINGS: [string, number, number, number, number][] = [
-  ['紅燈', 0, 55, 118, 100],
-  ['狗', 392, 318, 672, 476],
-  ['安全帽', 455, 205, 545, 275],
-  ['後照鏡', 225, 530, 365, 625],
-  ['監視器箱', 780, 55, 865, 175],
-  ['天空', 130, 0, 700, 118],
-  ['磚道', 740, 470, 1024, 768],
+/** 一開始框著狗。邊長 152 剛好裝得下紅燈，拖到左上角也裝得下 */
+export const START = { left: 524, top: 316, side: 152 } as const;
+
+/** 照片裡有什麼，標準答案是人工框的。word 是它該說的那個詞，沒有就是它根本沒學過 */
+export const THINGS: { name: string; word?: number; box: [x1: number, y1: number, x2: number, y2: number] }[] = [
+  { name: '狗', word: 5, box: [392, 318, 672, 476] },
+  { name: '紅燈', box: [0, 55, 118, 100] },
+  { name: '招牌', box: [168, 138, 238, 208] },
+  { name: '招牌', box: [706, 25, 745, 185] },
+  { name: '安全帽', box: [458, 205, 540, 290] },
+  { name: '安全帽', box: [172, 202, 230, 262] },
+  { name: '後照鏡', box: [235, 532, 362, 620] },
+  { name: '監視器箱', box: [780, 62, 868, 176] },
+  { name: '腳踏車', box: [685, 330, 782, 436] },
+  { name: '卡車', word: 9, box: [590, 222, 657, 312] },
+  { name: '卡車', word: 9, box: [870, 258, 948, 304] },
+  { name: '天空', box: [130, 0, 700, 118] },
+  { name: '天空', box: [480, 0, 700, 170] },
+  { name: '磚道', box: [740, 470, 1024, 768] },
 ];
-/** 框的正中央落在誰身上；太大的框什麼都有，不算 */
-export const lookingAt = (left: number, top: number, side: number) =>
-  side > 330 ? undefined : THINGS.find(([, a, b, c, d]) => left + side / 2 >= a && left + side / 2 <= c && top + side / 2 >= b && top + side / 2 <= d)?.[0];
+/** 框著 THINGS 裡的哪一樣，-1 是都不算。看框住的面積：露出七成以上，在框裡也佔一成二以上 */
+export function lookingAt(left: number, top: number, side: number): number {
+  let [best, most] = [-1, 0.12];
+  THINGS.forEach(({ box: [a, b, c, d] }, i) => {
+    const both = Math.max(0, Math.min(c, left + side) - Math.max(a, left)) * Math.max(0, Math.min(d, top + side) - Math.max(b, top));
+    const share = both / (side * side);
+    if (both / Math.min((c - a) * (d - b), side * side) >= 0.7 && share > most) [best, most] = [i, share];
+  });
+  return best;
+}
+
+/** 考過的一樣東西：它的答案留在照片上 */
+export interface Pin {
+  /** 框的正中央，照片像素 */
+  x: number;
+  y: number;
+  said: number;
+  p: number;
+  right: boolean;
+}
 
 export interface View {
   photo: CanvasImageSource | null;
@@ -31,6 +59,10 @@ export interface View {
   box: { x: number; y: number; side: number };
   probs: Float32Array;
   reject: number;
+  /** THINGS 的編號 → 它的答案 */
+  pins: Map<number, Pin>;
+  /** 正框著哪一樣，它的標籤先不畫 */
+  now: number;
 }
 
 export function layout(w: number, h: number) {
@@ -70,6 +102,21 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.lineTo(cx, cy + dy * arm);
     ctx.stroke();
   }
+  // 考過的東西，它說是什麼就貼什麼
+  ctx.font = `700 ${wide ? 15 : 13}px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [i, pin] of v.pins) {
+    if (i === v.now) continue;
+    const out = pin.p < v.reject;
+    const text = out ? '不知道' : ZH[pin.said];
+    const [tw, th] = [ctx.measureText(text).width + (wide ? 16 : 10), wide ? 26 : 20];
+    const [px, py] = [clamp(pin.x * k, tw / 2 + 2, pw - tw / 2 - 2), clamp(pin.y * k, th / 2 + 2, ph - th / 2 - 2)];
+    ctx.fillStyle = out ? INK.dim : pin.right ? INK.green : INK.white;
+    ctx.fillRect(px - tw / 2, py - th / 2, tw, th);
+    ctx.fillStyle = INK.well;
+    ctx.fillText(text, px, py + 1);
+  }
   ctx.restore();
 
   ctx.imageSmoothingEnabled = false;
@@ -82,6 +129,11 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const [cx, cy] = wide ? [x + tiny + 14, tiny - 24] : [x, tiny + 20];
   ctx.fillText('縮成 32×32，', cx, cy);
   ctx.fillText('它看到這樣', cx, cy + 20);
+  if (v.pins.size > 1) {
+    const n = [...v.pins.values()].filter((q) => (v.reject > 0 ? q.p < v.reject : q.right)).length;
+    ctx.fillStyle = INK.text;
+    [`考了 ${v.pins.size} 樣，`, `${v.reject > 0 ? '退掉' : '答對'} ${n} 樣`].forEach((t, i) => ctx.fillText(t, cx, (wide ? 14 : cy + 46) + i * 20));
+  }
 
   const order = Array.from(v.probs, (_, i) => i).sort((a, b) => v.probs[b] - v.probs[a]).slice(0, 3);
   const best = v.probs[order[0]];
@@ -132,22 +184,26 @@ export default defineCell({
   ask: '拿紅燈考它，它會說不知道嗎？',
   invite: '拖著黃框去看紅燈、天空、磚道，看它怎麼答。',
   code: `
+    model.eval()   # 練好了，只拿來問
     left, top, side = [[left]], [[top]], [[side]]
     pil_img = photo.crop((left, top, left + side, top + side))
-    x = test_tf(pil_img).unsqueeze(0).to(device)   # 縮小、正規化
+    x = test_tf(pil_img).unsqueeze(0)   # 縮小、正規化
     with torch.no_grad():
         probs = model(x).softmax(1)[0]
     top3 = probs.topk(3)
     if probs.max() < [[reject]]: print("不知道")
   `,
   params: {
-    left: num(400, { min: 0, max: 984, step: 4, label: '框的左邊' }),
-    top: num(264, { min: 0, max: 728, step: 4, label: '框的上邊' }),
-    side: num(272, { min: 40, max: 768, step: 4, label: '框多大' }),
+    left: num(START.left, { min: 0, max: 984, step: 4, label: '框的左邊' }),
+    top: num(START.top, { min: 0, max: 728, step: 4, label: '框的上邊' }),
+    side: num(START.side, { min: 40, max: 768, step: 4, label: '框多大' }),
     reject: num(0, { min: 0, max: 0.99, step: 0.01, digits: 2, label: '把握低於多少就說不知道' }),
   },
   height: 400,
-  demo: [{ set: 'left', to: 700, ms: 1200, hold: 700 }],
+  demo: [
+    { set: 'left', to: 0, ms: 1300, hold: 0 },
+    { set: 'top', to: 8, ms: 1000, hold: 1600 },
+  ],
   note: `${CREDIT}notebook 用 ResNet-18；這裡為了塞進瀏覽器，換成第 02 堂那種小 CNN 的瘦身版，11 萬個參數，一樣用 CIFAR-10 訓練。你的照片和鏡頭畫面只在這台裝置上算，不會傳出去。`,
   leaves: '它會的只有這十個詞。換一批照片重新訓練，它就能認你想認的東西。',
 
@@ -160,12 +216,17 @@ export default defineCell({
     let rest = 0;
     let heard = -2;
     let target = new Float32Array(10).fill(0.1);
-    const view: View = { photo: null, tiny: null, box: { x: 400, y: 264, side: 272 }, probs: new Float32Array(10).fill(0.1), reject: 0 };
+    const say = talker(out);
+    const view: View = { photo: null, tiny: null, box: { x: START.left, y: START.top, side: START.side }, probs: new Float32Array(10).fill(0.1), reject: 0, pins: new Map(), now: -1 };
     const stage = out.canvas({ height: (w) => (w >= 620 ? [290, Math.min(430, w * 0.495)] : [270, w * 0.54 + 100]), label: '照片與觀景窗' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     const look = () => {
       if (!net || !photo) return;
-      const { x, y, side } = view.box;
+      const { left, top, side, reject } = out.values;
+      const [x, y] = [Math.min(left, PHOTO.w - side), Math.min(top, PHOTO.h - side)];
+      view.box = { x, y, side };
+      view.reject = reject;
+      view.now = mine ? -1 : lookingAt(x, y, side);
       const rgb = shrink(photo, x, y, side);
       view.tiny = bitmap(32, 32, (r, c) => [rgb[r * 32 + c], rgb[1024 + r * 32 + c], rgb[2048 + r * 32 + c]]);
       target = Float32Array.from(softmax(Array.from(net.forward(normalize(rgb)))));
@@ -176,8 +237,12 @@ export default defineCell({
       return raster(img, PHOTO.w, PHOTO.h, [(w - s * 4) / 2, (h - s * 3) / 2, s * 4, s * 3]);
     };
 
-    out.loop((dt) => {
-      if (video && video.readyState >= 2) {
+    // out.loop 睡著以後，只有改了程式碼或碰到圖才會醒；換照片、開鏡頭都不算，所以自己管
+    const loop = createLoop({ element: out.el, update: (dt) => step(dt) || loop.pause(), render: () => stage.draw() });
+    out.signal.addEventListener('abort', () => loop.destroy());
+    /** 往答案靠近一步；已經到了、鏡頭也沒開，就回傳 false 去睡 */
+    function step(dt: number): boolean {
+      if (video && net && video.readyState >= 2) {
         photo = cover(video, video.videoWidth, video.videoHeight);
         if (mirror) photo = flip(photo);
         view.photo = photo.source;
@@ -199,17 +264,18 @@ export default defineCell({
         gap = Math.max(gap, Math.abs(now - target[i]));
         return now;
       });
-      if (gap < 0.002 && !video) {
-        view.probs = target;
-        return false;
-      }
-    });
+      if (gap >= 0.002 || video) return true;
+      view.probs = target;
+      return false;
+    }
 
+    const coarse = () => matchMedia('(pointer: coarse)').matches;
     let grab: { x: number; y: number } | null = null;
     const inside = (p: { x: number; y: number }) => {
       const { k, ph, pw } = layout(stage.width, stage.height);
       const { x, y, side } = view.box;
-      return p.x < pw && p.y < ph && p.x > x * k - 12 && p.x < (x + side) * k + 12 && p.y > y * k - 12 && p.y < (y + side) * k + 12;
+      const m = coarse() ? 20 : 12; // 手機上框只有 38px，四周多收一點
+      return p.x < pw && p.y < ph && p.x > x * k - m && p.x < (x + side) * k + m && p.y > y * k - m && p.y < (y + side) * k + m;
     };
     stage.hover((p) => {
       const { pw, ph } = layout(stage.width, stage.height);
@@ -218,8 +284,7 @@ export default defineCell({
     stage.drag({
       start(p) {
         const { k, pw, ph } = layout(stage.width, stage.height);
-        const touch = matchMedia('(pointer: coarse)').matches;
-        if (p.x >= pw || p.y >= ph || (touch && !inside(p))) return false;
+        if (p.x >= pw || p.y >= ph || (coarse() && !inside(p))) return false;
         const { side } = view.box;
         // 點框外面，框就跳過去
         grab = inside(p) ? { x: p.x / k - view.box.x, y: p.y / k - view.box.y } : { x: side / 2, y: side / 2 };
@@ -234,6 +299,7 @@ export default defineCell({
       },
       end() {
         grab = null;
+        pinSoon();
         sound.noise({ release: 0.03, gain: 0.12, filter: { type: 'bandpass', freq: 2600, q: 2 }, id: 'shutter' });
       },
     });
@@ -246,23 +312,27 @@ export default defineCell({
       cam.className = 'cv-btn';
       cam.textContent = '開鏡頭';
       const stop = () => {
-        (video?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
+        if (!video) return;
+        (video.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
         video = null;
         cam.textContent = '開鏡頭';
       };
-      const use = (r: Raster) => {
-        photo = r;
-        mine = true;
-        view.photo = r.source;
-        home.hidden = false;
-        look();
-        stage.draw();
-        speak();
+      /** 換了一張圖：框、答案、那句話一起換 */
+      const swap = (r: Raster | null, own: boolean) => {
+        if (r) view.photo = (photo = r).source;
+        mine = own;
+        heard = -2;
+        home.hidden = !own;
+        view.pins.clear();
+        // 自己的照片，主角多半在中間、也比較大
+        const to = own ? { left: 252, top: 124, side: 520 } : START;
+        for (const k of ['side', 'left', 'top'] as const) out.set(k, to[k]);
+        answer();
       };
       cam.addEventListener(
         'click',
         async () => {
-          if (video) return stop();
+          if (video) return (stop(), answer());
           try {
             const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1024 }, height: { ideal: 768 } } });
             const el = document.createElement('video');
@@ -272,11 +342,8 @@ export default defineCell({
             if (out.signal.aborted) return media.getTracks().forEach((t) => t.stop());
             mirror = media.getVideoTracks()[0].getSettings().facingMode !== 'environment';
             video = el;
-            mine = true;
-            home.hidden = false;
             cam.textContent = '停在這一格';
-            stage.draw();
-            speak();
+            swap(null, true);
           } catch {
             cam.textContent = '鏡頭打不開，可以改放照片';
           }
@@ -289,22 +356,9 @@ export default defineCell({
       home.className = 'cv-btn';
       home.textContent = '換回那個紅燈';
       home.hidden = true;
-      home.addEventListener(
-        'click',
-        async () => {
-          stop();
-          photo = await loadPhoto();
-          mine = false;
-          view.photo = photo.source;
-          home.hidden = true;
-          look();
-          stage.draw();
-          speak();
-        },
-        { signal: out.signal },
-      );
+      home.addEventListener('click', async () => (stop(), swap(await loadPhoto(), false)), { signal: out.signal });
       bar.append(
-        photoPicker(out, '放你的照片', (img) => (stop(), use(cover(img, img.width, img.height)))),
+        photoPicker(out, '放你的照片', (img) => (stop(), swap(cover(img, img.width, img.height), true))),
         cam,
         home,
       );
@@ -312,38 +366,61 @@ export default defineCell({
     }
 
     const speak = () => {
-      const { left, top, side, reject } = out.values;
+      const { reject } = out.values;
       const best = target.indexOf(Math.max(...target));
       const pct = percent(target[best]);
       const quiet = target[best] < reject;
-      const real = mine ? undefined : lookingAt(left, top, side);
-      stage.label = `${real ? `框著${real}，` : ''}${quiet ? '它說不知道' : `它說是${ZH[best]}，${pct}`}`;
+      const thing = view.now < 0 ? undefined : THINGS[view.now];
+      stage.label = `${thing ? `框著${thing.name}，` : ''}${quiet ? '它說不知道' : `它說是${ZH[best]}，${pct}`}`;
       if (reject > 0) {
         const lost = REJECTED[Math.round(reject * 100)];
         const cost = `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
-        out.say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
-      } else if (mine) out.say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
-      else if (real === '狗') out.say(best === 5 ? `這次答對了，是狗，${pct} 的把握。再去框別的。` : `明明是狗，它說是${ZH[best]}，${pct} 的把握。`);
-      else if (real) out.say(`這是${real}，它硬說是${ZH[best]}，${pct} 的把握。`);
-      else out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
+        say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
+      } else if (mine) say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
+      else if (!thing) say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
+      else if (thing.word === undefined) say(`這是${thing.name}。它只會十個詞，硬說是${ZH[best]}，${pct} 的把握。`);
+      else if (thing.word === best) say(`這次答對了，真的是${thing.name}，${pct} 的把握。再去框別的。`);
+      else say(`明明是${thing.name}，它說是${ZH[best]}，${pct} 的把握。`);
     };
 
-    return async ({ reject }) => {
+    /** 停手以後，把它的答案貼在那樣東西上 */
+    let timer = 0;
+    const pinSoon = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(pin, 200);
+    };
+    const pin = () => {
+      const i = grab || !photo ? -1 : view.now;
+      // 示範經過的不算，只有一開始那隻狗先記下來
+      if (i < 0 || (!touched(out) && out.values.left !== START.left)) return;
+      const said = target.indexOf(Math.max(...target));
+      const { x, y, side } = view.box;
+      view.pins.set(i, { x: x + side / 2, y: y + side / 2, said, p: target[said], right: THINGS[i].word === said });
+      stage.draw();
+    };
+    out.signal.addEventListener('abort', () => clearTimeout(timer));
+
+    /** 重看一次，數字和那句話都換成現在這張圖的 */
+    const answer = () => {
+      if (!net || !photo) return;
+      look();
+      if (out.reduced) view.probs = target;
+      speak();
+      loop.start();
+    };
+
+    return async () => {
       if (!net) {
         const got = await ready(out, Promise.all([loadPhoto(), loadNet()]));
         if (!got) return;
         net = got[1];
-        if (!mine) {
-          photo = got[0];
-          view.photo = photo.source;
-        }
+        if (!mine) view.photo = (photo = got[0]).source;
       }
-      const v = out.values;
-      view.box = { x: Math.min(v.left, PHOTO.w - v.side), y: Math.min(v.top, PHOTO.h - v.side), side: v.side };
-      view.reject = reject;
-      look();
-      if (out.reduced) view.probs = target;
-      speak();
+      answer();
+      // 按了復原：從頭考起
+      const { left, top, side, reject } = out.values;
+      if (left === START.left && top === START.top && side === START.side && !reject) view.pins.clear();
+      pinSoon();
     };
   },
 });

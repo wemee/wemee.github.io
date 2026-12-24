@@ -7,9 +7,13 @@ import { num, pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
 
 const INSTANCE = 'result.masks.data[i]';
-const SEMANTIC = 'result.masks.data[same_class(i)].any(0)';
+/** same 是 result.boxes.cls == result.boxes.cls[i]，寫開來手機放不下 */
+const SEMANTIC = 'result.masks.data[same].any(0)';
 /** 還沒抓東西之前的 i：信心最低的那一片 */
 const LAST = 19;
+const PERSON = SEG_NAMES.indexOf('人');
+/** 台灣話怎麼數：九個人、兩台汽車、一隻狗 */
+const UNIT = SEG_NAMES.map((n) => (n === '狗' ? '隻' : /車/.test(n) ? '台' : '個'));
 const loadMasks = once(async () => parseMasks(await bytes('/lab/cv/deep-vision/masks.bin'), PHOTO.w, PHOTO.h));
 
 /** 抱起來的一片 */
@@ -28,18 +32,33 @@ export interface View {
   /** 滑鼠底下那一片 */
   hot: Sticker | null;
   /** 正在看的那一片：右邊印它的資料 */
-  info: { name: string; count: number; area: number; conf: number; semantic: boolean } | null;
+  info: { cls: number; count: number; area: number; conf: number; semantic: boolean } | null;
   held: boolean;
   /** 還沒碰過：狗輕輕抖一下 */
   nudge: number;
   dog: Sticker | null;
 }
 
+/** 說明字專用的那一條，抱出來的東西只能從後面過 */
+const FACTS = { wide: 112, narrow: 62 };
+
 export function layout(w: number, h: number) {
   const wide = w >= 620;
   const side = wide ? Math.max(190, w - h * (PHOTO.w / PHOTO.h) - 28) : 0;
   const pw = wide ? w - side - 28 : w;
-  return { wide, k: pw / PHOTO.w, pw, ph: Math.min(wide ? h : h - 62, (pw * PHOTO.h) / PHOTO.w), tx: pw + 28, side };
+  return { wide, k: pw / PHOTO.w, pw, ph: Math.min(wide ? h : h - FACTS.narrow, (pw * PHOTO.h) / PHOTO.w), tx: pw + 28, side };
+}
+
+/** 抱著的那片最遠能放到哪：不能整片藏到說明字後面，也不能掉出畫布 */
+export function within(art: Pick<Sticker, 'x' | 'y' | 'w' | 'h'>, dx: number, dy: number, w: number, h: number) {
+  const { wide, k, pw, ph } = layout(w, h);
+  const cx = clamp((art.x + dx + art.w / 2) * k, -0.1 * art.w * k, w + 0.1 * art.w * k);
+  const lift = Math.min((art.h / 2) * k, 48);
+  // 還在照片上的，本來站多低就可以多低
+  const home = (art.y + art.h / 2) * k;
+  const lowest = wide && cx > pw ? h - FACTS.wide - lift : Math.max((wide ? h : ph) - lift, home);
+  const cy = clamp((art.y + dy + art.h / 2) * k, -0.1 * art.h * k, lowest);
+  return { dx: cx / k - art.x - art.w / 2, dy: cy / k - art.y - art.h / 2 };
 }
 
 /** 照片後面什麼都沒有：影像軟體用來表示「透明」的棋盤格 */
@@ -103,44 +122,53 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     ctx.drawImage(v.hot.cut, v.hot.x * k, v.hot.y * k, v.hot.w * k, v.hot.h * k);
     ctx.restore();
   }
+  // 右邊：上面一格放抱出來的東西，下面一條寫字。字最後畫，永遠在最上層
+  const tray = h - FACTS.wide - 12;
+  if (wide) {
+    ctx.strokeStyle = INK.faint;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 7]);
+    ctx.strokeRect(tx + 0.75, 0.75, side - 1.5, tray - 1.5);
+    ctx.setLineDash([]);
+    if (!v.pieces.length) {
+      ctx.font = `15px ${SANS}`;
+      ctx.fillStyle = INK.dim;
+      ctx.textAlign = 'center';
+      ctx.fillText('抱到這裡來', tx + side / 2, tray / 2 + 5);
+    }
+  }
   if (v.dog && v.nudge > 0 && !v.pieces.length) put(v.dog, 0, -5 * v.nudge, 0.3 * v.nudge, Math.sin(v.nudge * 12) * 0.025);
   for (const p of v.pieces) put(p.art, p.dx, p.dy, p.lift);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const i = v.info;
-  const share = i ? (i.area / (PHOTO.w * PHOTO.h)) * 100 : 0;
+  const share = i ? ((i.area / (PHOTO.w * PHOTO.h)) * 100).toFixed(1) : '';
+  const many = !!i && i.semantic && i.count > 1;
+  const [name, unit] = i ? [SEG_NAMES[i.cls], UNIT[i.cls]] : ['', ''];
   if (wide) {
-    // 還沒東西的時候是一塊空的貼紙板
-    if (!i) {
-      ctx.strokeStyle = INK.faint;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 7]);
-      ctx.strokeRect(tx + 0.75, 0.75, side - 1.5, h - 1.5);
-      ctx.setLineDash([]);
-      ctx.font = `15px ${SANS}`;
-      ctx.fillStyle = INK.dim;
-      ctx.textAlign = 'center';
-      ctx.fillText('抱到這裡來', tx + side / 2, h / 2 + 5);
-      return;
-    }
-    const y = h - 86;
-    ctx.font = `700 24px ${SANS}`;
-    ctx.fillStyle = INK.white;
-    ctx.fillText(i.semantic && i.count > 1 ? `${i.name}，全部一片` : i.name, tx, y);
+    ctx.fillStyle = INK.well;
+    ctx.fillRect(tx, h - FACTS.wide, side, FACTS.wide);
+    const [x, y] = [tx + 14, h - FACTS.wide + 32];
+    ctx.font = `700 ${i ? 22 : 15}px ${SANS}`;
+    ctx.fillStyle = i ? INK.white : INK.dim;
+    ctx.fillText(i ? (many ? `${i.count} ${unit}${name}，一片` : name) : '還沒抱走任何東西', x, y);
+    if (!i) return;
     ctx.font = `14px ${MONO}`;
     ctx.fillStyle = INK.dim;
-    ctx.fillText(`mask.sum() = ${i.area.toLocaleString('en')}`, tx, y + 30);
-    ctx.fillText(`佔整張照片 ${share.toFixed(1)}%`, tx, y + 52);
-    ctx.fillText(i.semantic ? `${i.count} 個混在一起` : `信心 ${Math.round(i.conf * 100)}%`, tx, y + 74);
+    ctx.fillText(`mask.sum() = ${i.area.toLocaleString('en')}`, x, y + 25);
+    ctx.fillText(`佔整張照片 ${share}%`, x, y + 45);
+    ctx.fillText(many ? '分不出誰是誰' : `信心 ${Math.round(i.conf * 100)}%`, x, y + 65);
   } else {
+    ctx.fillStyle = INK.bg;
+    ctx.fillRect(0, ph, w, h - ph);
     ctx.font = `700 17px ${SANS}`;
     ctx.fillStyle = i ? INK.white : INK.dim;
-    ctx.fillText(i ? (i.semantic && i.count > 1 ? `${i.name}，${i.count} 個連成一片` : i.name) : '還沒抱走任何東西', 0, ph + 27);
+    ctx.fillText(i ? (many ? `${i.count} ${unit}${name}，連成一片` : name) : '還沒抱走任何東西', 0, ph + 27);
     if (!i) return;
     ctx.font = `13px ${MONO}`;
     ctx.fillStyle = INK.dim;
-    ctx.fillText(`${i.area.toLocaleString('en')} 像素，佔照片 ${share.toFixed(1)}%`, 0, ph + 49);
+    ctx.fillText(`${i.area.toLocaleString('en')} 像素，佔照片 ${share}%`, 0, ph + 49);
   }
 }
 
@@ -153,7 +181,7 @@ export default defineCell({
     if result.masks is not None:
         print("遮罩張量形狀:", tuple(result.masks.data.shape))
         print("偵測到的物件:", [seg.names[int(b.cls)] for b in result.boxes])
-        i = [[i]]; piece = [[how]]   # 你抓的那一片
+        i = [[i]]; piece = [[how]]   # 你抓的那片，same 是同類全部
   `,
   params: {
     size: pick('x', ['x', 'n'], { label: '分割模型的大小' }),
@@ -170,6 +198,8 @@ export default defineCell({
     let all: Record<SegModel, Mask[]> | null = null;
     let used = out.thumb;
     let clock = 0;
+    /** 現在這片是使用者從照片上抓的，不是改程式碼變出來的 */
+    let byHand = false;
     const cache = new Map<Mask, Sticker>();
     const merged = new Map<string, Mask>();
     const view: View = { photo: null, pieces: [], hot: null, info: null, held: false, nudge: 0, dog: null };
@@ -210,15 +240,17 @@ export default defineCell({
     };
     const describe = (m: Mask) => {
       const { size, how } = out.values;
-      view.info = { name: SEG_NAMES[m.cls], count: all![size].filter((q) => q.cls === m.cls).length, area: m.area, conf: m.conf, semantic: how === SEMANTIC };
+      view.info = { cls: m.cls, count: all![size].filter((q) => q.cls === m.cls).length, area: m.area, conf: m.conf, semantic: how === SEMANTIC };
     };
     const tell = () => {
       const { size, how } = out.values;
       const last = view.pieces.at(-1);
       if (!last) return out.say(null);
-      const name = SEG_NAMES[last.mask.cls];
+      const [name, unit] = [SEG_NAMES[last.mask.cls], UNIT[last.mask.cls]];
       const same = all![size].filter((q) => q.cls === last.mask.cls).length;
-      if (how === SEMANTIC && same > 1) out.say(`你只抓一個，${same} 個${name}全跟著走。語意分割沒有「這一個」。`);
+      if (how === SEMANTIC && same > 1) {
+        out.say(byHand ? `你只抓一${unit}，${same} ${unit}${name}全跟著走。語意分割沒有「這一${unit}」。` : `${same} ${unit}${name}併成一片，拆不開。語意分割沒有「這一${unit}」。`);
+      } else if (how === SEMANTIC) out.say(`整張照片只切出一${unit}${name}，併不併都一樣。去抓一個人。`);
       else if (size === 'n' && last.mask.cls === 2 && last.mask.area > 31000) out.say('小模型把狗切成機車的一部分，抱狗會連車一起搬走。');
       else if (last.mask.cls === 6) out.say('車上剩一個狗形的洞。它只知道哪些像素是狗，不知道狗後面是什麼。');
       else out.say(`${name}走了，留下一個洞。再抓一個看看。`);
@@ -236,7 +268,7 @@ export default defineCell({
     let piece: Piece | null = null;
     let grab = { x: 0, y: 0 };
     /** i 是在照片上抓出來的：桌上的東西已經擺好了，不用重排 */
-    let byHand = false;
+    let placed = false;
     stage.drag({
       start(p) {
         used = true;
@@ -253,12 +285,13 @@ export default defineCell({
         grab = { x: p.x / k - piece.dx, y: p.y / k - piece.dy };
         view.held = true;
         view.hot = null;
+        byHand = true;
         describe(piece.mask);
         reset.hidden = false;
         tell();
         const i = got ? all![out.values.size].indexOf(piece.mask) : at(p);
         if (i >= 0 && i !== out.values.i) {
-          byHand = true;
+          placed = true;
           out.set('i', i);
         }
         stage.canvas.style.cursor = 'grabbing';
@@ -267,9 +300,7 @@ export default defineCell({
       move(p) {
         if (!piece) return;
         const { k } = layout(stage.width, stage.height);
-        const { w, h } = piece.art;
-        piece.dx = clamp(p.x / k - grab.x, -piece.art.x - w * 0.6, stage.width / k - piece.art.x - w * 0.4);
-        piece.dy = clamp(p.y / k - grab.y, -piece.art.y - h * 0.6, stage.height / k - piece.art.y - h * 0.4);
+        Object.assign(piece, within(piece.art, p.x / k - grab.x, p.y / k - grab.y, stage.width, stage.height));
       },
       end() {
         view.held = false;
@@ -323,11 +354,11 @@ export default defineCell({
       }
       const list = all[size];
       stage.label = `${size === 'x' ? '大' : '小'}模型切出 ${list.length} 片遮罩，${how === INSTANCE ? '一個東西一片' : '同一類併成一片'}`;
-      if (byHand && changed.length === 1 && changed[0] === 'i') {
-        byHand = false;
+      if (placed && changed.length === 1 && changed[0] === 'i') {
+        placed = false;
         return;
       }
-      byHand = false;
+      placed = byHand = false;
       back();
       // 剛掛上，或按了復原：每樣東西都回到原位
       if (size === 'x' && how === INSTANCE && i === LAST) return out.say(null);
@@ -337,6 +368,8 @@ export default defineCell({
         const show = size === 'x' ? 0 : list.reduce((best, m, j) => (m.cls === 2 && m.area > list[best].area ? j : best), list.findIndex((m) => m.cls === 2));
         if (show !== i) return out.set('i', show);
       }
+      // 還沒抓東西就換成語意分割：拿一個人來示範，九個一起被拉走才看得出差別
+      if (changed.includes('how') && !first && how === SEMANTIC && size === 'x' && i === LAST) return out.set('i', list.findIndex((m) => m.cls === PERSON));
       if (i >= list.length) throw new PyError('IndexError', `index ${i} is out of bounds for dimension 0 with size ${list.length}`, how, `這個模型只切出 ${list.length} 片，編號到 ${list.length - 1}。`);
       const mask = cutOut(i);
       view.pieces = [{ mask, art: art(mask), dx: 30, dy: -34, lift: 1 }];

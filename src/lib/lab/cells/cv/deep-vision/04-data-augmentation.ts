@@ -2,6 +2,7 @@ import { createRng } from '@/lib/kit';
 import { INK } from '@/lib/lab/colors';
 import { augment, hueOf, roll, type Draw, type Recipe, type Tile } from '@/lib/lab/cv/augment';
 import { CREDIT, loadPhoto, raster, ready, type Raster } from '@/lib/lab/cv/photo';
+import { talker } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { call, num, pick, snip } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -206,6 +207,7 @@ export default defineCell({
   leaves: '一張圖一個標籤，夠用了嗎？這個路口可不只有一隻狗。',
 
   run(out) {
+    const say = talker(out);
     let photo: Raster | null = null;
     let draws = deal(0);
     let frames: Frame[] = [];
@@ -239,11 +241,11 @@ export default defineCell({
       const lost = wrong.filter((f) => f.truth.startsWith('沒有')).length;
       stage.label = `${what}的 24 張隨機變體，其中 ${n} 張的標籤是錯的`;
       const green = frames.filter((f) => f.truth === '綠燈').length;
-      if (n && lost > n / 2) out.say(`${lost} 張裡的${what === '狗' ? '狗' : '燈'}被裁掉了，標籤還寫著「${what}」。`);
-      else if (what === '紅燈' && n) out.say(green ? `${green} 張變成綠燈，標籤還是「紅燈」。你在教它闖紅燈。` : `${n} 張已經不是紅燈，標籤卻沒跟著改。`);
-      else if (what === '狗' && hue >= 0.2) out.say('一樣亂調，綠色的狗還是狗。能不能調，要看答案是什麼。');
-      else if (what === '狗') out.say('怎麼翻、怎麼裁，都還是同一隻狗。這種增強才是白送的資料。');
-      else out.say(changed.includes('again') ? '每次都不一樣，可是紅燈都還是紅燈。這 24 張可以放心用。' : null);
+      if (n && lost > n / 2) say(`${lost} 張裡的${what === '狗' ? '狗' : '燈'}被裁掉了，標籤還寫著「${what}」。`);
+      else if (what === '紅燈' && n) say(green ? `${green} 張變成綠燈，標籤還是「紅燈」。你在教它闖紅燈。` : `${n} 張已經不是紅燈，標籤卻沒跟著改。`);
+      else if (what === '狗' && hue >= 0.2) say('一樣亂調，綠色的狗還是狗。能不能調，要看答案是什麼。');
+      else if (what === '狗') say('怎麼翻、怎麼裁，都還是同一隻狗。這種增強才是白送的資料。');
+      else say(changed.includes('again') ? '每次都不一樣，可是紅燈都還是紅燈。這 24 張可以放心用。' : null);
     };
   },
 });

@@ -1,6 +1,7 @@
 import { clamp, damp, sound } from '@/lib/kit';
 import { INK, rampRGB } from '@/lib/lab/colors';
 import { bytes, CREDIT, loadPhoto, once, raster, ready } from '@/lib/lab/cv/photo';
+import { talker } from '@/lib/lab/cv/talk';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { bitmap, MONO, SANS, type Ctx } from '@/lib/lab/plot';
@@ -160,11 +161,15 @@ export default defineCell({
     ask: pick('malinois', ASK, { label: '問它哪裡像這個東西' }),
   },
   height: 400,
-  demo: [{ set: 'ask', to: 'motor scooter', hold: 1500 }],
+  demo: [
+    { set: 'col', to: 96, ms: 900, hold: 0 },
+    { set: 'row', to: 72, ms: 1000, hold: 1600 },
+  ],
   note: `${CREDIT}notebook 的 ResNet-50 先在 Mac 上跑過這張照片：便利貼貼 484 個位置，每一次的機率和熱區都是真的算出來的，這裡查表。右邊只列五個類別，ImageNet 一共有 1000 個。`,
   leaves: '看得懂它的理由了。可是遇到它沒學過的東西呢，它會承認嗎？',
 
   run(out) {
+    const say = talker(out);
     let table: Table | null = null;
     let target: Pick<View, 'cam' | 'prob'> = { cam: new Float32Array(49), prob: [0, 0, 0, 0, 0] };
     const view: View = { photo: null, cam: new Float32Array(49), prob: [0, 0, 0, 0, 0], note: { x: 160, y: 8, lift: 0 }, ask: 0 };
@@ -237,12 +242,12 @@ export default defineCell({
       const pct = (i: number) => percent(target.prob[i]);
       stage.label = `便利貼貼在 (${col}, ${row})，第一名是${CLASSES[best].zh} ${pct(best)}；熱區是它覺得像${CLASSES.find((c) => c.en === ask)!.zh}的地方`;
       const covers = col > 70 && col < 150 && row > 45 && row < 120;
-      if (best === 1 || best === 3) out.say(`狗一遮住，它馬上改口說${CLASSES[best].zh}，${pct(best)}。`);
-      else if (ask === 'crash helmet') out.say(`安全帽只有 ${pct(4)}，但你一問，它指得出來在哪裡。`);
-      else if (ask === 'motor scooter') out.say('換個問題，熱區就搬到車尾。答案不同，看的地方也不同。');
-      else if (covers && target.prob[0] < 0.12) out.say(`遮到狗的一部分，把握掉到 ${pct(0)}。再挪一點。`);
-      else if (target.prob[0] > 0.33) out.say(`蓋掉別的東西，它反而更確定是狗，${pct(0)}。`);
-      else out.say('蓋在這裡它不太在意，還是說狗。去蓋它在看的地方。');
+      if (best === 1 || best === 3) say(`狗一遮住，它馬上改口說${CLASSES[best].zh}，${pct(best)}。`);
+      else if (ask === 'crash helmet') say(`安全帽只有 ${pct(4)}，但你一問，它指得出來在哪裡。`);
+      else if (ask === 'motor scooter') say('換個問題，熱區就搬到車尾。答案不同，看的地方也不同。');
+      else if (covers && target.prob[0] < 0.12) say(`遮到狗的一部分，把握掉到 ${pct(0)}。再挪一點。`);
+      else if (target.prob[0] > 0.33) say(`蓋掉別的東西，它反而更確定是狗，${pct(0)}。`);
+      else say('蓋在這裡它不太在意，還是說狗。去蓋它在看的地方。');
     };
   },
 });

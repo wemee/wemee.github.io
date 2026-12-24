@@ -1,6 +1,7 @@
 import { clamp, damp } from '@/lib/kit';
 import { INK, inkOn } from '@/lib/lab/colors';
 import { BUTTON_CSS, CREDIT, loadPhoto, photoPicker, raster, ready, style, type Raster } from '@/lib/lab/cv/photo';
+import { talker } from '@/lib/lab/cv/talk';
 import { defineCell, PyError } from '@/lib/lab/live/cell';
 import { num, pick } from '@/lib/lab/live/params';
 import { bitmap, MONO, type Ctx } from '@/lib/lab/plot';
@@ -195,6 +196,7 @@ export default defineCell({
   leaves: '電腦手上只有這些數字。它怎麼從數字裡看出輪子和狗？',
 
   run(out) {
+    const say = talker(out);
     let view: View | null = null;
     /** 縮放時不動的那個點 */
     let focus = { ...FOCUS };
@@ -275,6 +277,18 @@ export default defineCell({
       end: () => (grab = null),
     });
 
+    /** 換了數字或換了照片，都要重說一次 */
+    const tell = () => {
+      const { n, order } = out.values;
+      stage.label = `${own ? '你的照片' : '等紅燈的機車與狗'}，${n}×${n} 像素，用 ${order} 排成圖`;
+      if (order === 'permute(0, 1, 2)') return;
+      if (order === 'reshape') say(n >= 24 ? '數字一個都沒少，只是排錯：一張變九張，還掉了色。' : '一格的三個數字全從同一片拿，還是隔壁三格。');
+      else if (order === 'permute(2, 1, 0)') say('高和寬對調，整張躺下來。形狀一樣，它不會報錯。');
+      else if (n <= 8) say(`${own ? '你的照片' : '一個紅燈'}放大到底就是數字，一格三個：紅、綠、藍。`);
+      else if (n <= 48) say('看得到格子了，再往左拖。在圖上拖可以換地方。');
+      else say(null);
+    };
+
     if (!out.thumb) {
       const bar = document.createElement('div');
       bar.style.cssText = 'margin: 4px 0 0 -12px';
@@ -284,6 +298,7 @@ export default defineCell({
           own = true;
           focus = { x: FULL / 2, y: FULL / 2 };
           load(raster(img, FULL, FULL, [(img.width - s) / 2, (img.height - s) / 2, s, s]));
+          tell();
         }),
       );
       out.el.append(style(BUTTON_CSS), bar);
@@ -296,16 +311,10 @@ export default defineCell({
         if (!view) load(photo);
       }
       refresh();
-      const seen = own ? '你的照片' : '一個紅燈';
-      stage.label = `${own ? '你的照片' : '等紅燈的機車與狗'}，${n}×${n} 像素，用 ${order} 排成圖`;
+      tell();
       if (order === 'permute(0, 1, 2)') {
         throw new PyError('TypeError', `Invalid shape (3, ${n}, ${n}) for image data`, 'ax.imshow(img)', 'imshow 要的是高、寬、顏色；你給它的是顏色、高、寬。');
       }
-      if (order === 'reshape') out.say(n >= 24 ? '數字一個都沒少，只是排錯：一張變九張，還掉了色。' : '一格的三個數字全從同一片拿，還是隔壁三格。');
-      else if (order === 'permute(2, 1, 0)') out.say('高和寬對調，整張躺下來。形狀一樣，它不會報錯。');
-      else if (n <= 8) out.say(`${seen}放大到底就是數字，一格三個：紅、綠、藍。`);
-      else if (n <= 48) out.say('看得到格子了，再往左拖。在圖上拖可以換地方。');
-      else out.say(null);
     };
   },
 });

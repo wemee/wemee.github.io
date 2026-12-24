@@ -1,14 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import want from './fixtures.json';
 import { crop, flip, hueOf, jitter, type Tile } from './augment';
 import { parseFeatures, train } from './fewshot';
 import { merge, parseMasks, SEG_NAMES } from './masks';
 import { iou, nms } from './nms';
 import { REJECTED } from './rejected';
-import { normalize, shrink, SmallNet } from './smallnet';
+import { normalize, shrink, SmallNet, ZH } from './smallnet';
+import { talker, touched } from './talk';
+import type { CellDef } from '../live/cell';
+import { defaults } from '../live/params';
+import { softmax } from '../torch';
 import { DOG, parseBoxes, type Size } from '../cells/cv/deep-vision/05-object-detection';
+import { layout as cutting, within } from '../cells/cv/deep-vision/06-segmentation';
 import { CLASSES, parseTable, stateOf } from '../cells/cv/deep-vision/07-grad-cam';
+import { lookingAt, START, THINGS } from '../cells/cv/deep-vision/08-project';
 
 // fixtures.json 是 PyTorch、torchvision、ultralytics 自己算的答案（notebooks/cv/browser/fixtures.py）
 const asset = (name: string): ArrayBuffer => {
@@ -164,5 +171,115 @@ describe('Grad-CAM 的便利貼表', () => {
   });
   it('一開始貼的角落不影響答案', () => {
     expect(names(stateOf(8, 160))).toBe('malinois');
+  });
+});
+
+describe('08 堂：拿紅燈考它', () => {
+  const net = new SmallNet(asset('smallnet.bin'));
+  let photo: { w: number; h: number; data: Uint8ClampedArray };
+  beforeAll(async () => {
+    const { data, info } = await sharp('public/lab/cv/deep-vision/red-light.webp').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    photo = { w: info.width, h: info.height, data: new Uint8ClampedArray(data) };
+  });
+  const ask = (x: number, y: number) => {
+    const p = softmax(Array.from(net.forward(normalize(shrink(photo, x, y, START.side)))));
+    const best = p.indexOf(Math.max(...p));
+    return { said: ZH[best], p: p[best], thing: THINGS[lookingAt(x, y, START.side)]?.name };
+  };
+  it('一開始框著狗，它說是鹿 81%', () => {
+    const { said, p, thing } = ask(START.left, START.top);
+    expect([thing, said]).toEqual(['狗', '鹿']);
+    expect(p).toBeCloseTo(0.81, 1);
+  });
+  it('用預設的框直接拖到左上角，就是紅燈，它說是船，九成的門檻退得掉', () => {
+    for (let y = 0; y <= 48; y += 8) {
+      const { said, p, thing } = ask(0, y);
+      expect([thing, said], `上邊 ${y}`).toEqual(['紅燈', '船']);
+      expect(p).toBeLessThan(0.9);
+    }
+  });
+  it('天空貼著上緣也算天空；磚道它說是鳥；招牌有 98% 的把握說是卡車', () => {
+    for (let x = 160; x <= 520; x += 40) expect(ask(x, 0).thing, `左邊 ${x}`).toBe('天空');
+    const bricks = [760, 800, 840].flatMap((x) => [480, 530, 580].map((y) => ask(x, y)));
+    expect(bricks.every((r) => r.thing === '磚道')).toBe(true);
+    expect(bricks.filter((r) => r.said === '鳥').length).toBeGreaterThanOrEqual(7);
+    const sign = ask(128, 112);
+    expect([sign.thing, sign.said]).toEqual(['招牌', '卡車']);
+    expect(sign.p).toBeGreaterThan(0.97);
+  });
+  it('框太大就什麼都有，不硬說它在看哪一樣', () => {
+    expect(lookingAt(0, 0, 768)).toBe(-1);
+    expect(lookingAt(300, 560, START.side)).toBe(-1); // 柏油路
+  });
+});
+
+describe('06 堂：抱出來的東西不會整片躲到說明字後面', () => {
+  // 狗、和九個人併成的一大片
+  for (const art of [{ x: 378, y: 304, w: 308, h: 186 }, { x: -14, y: 120, w: 820, h: 660 }]) {
+    for (const [w, h] of [[848, 384], [700, 300], [358, 280]]) {
+      it(`${art.w}×${art.h} 在 ${w}×${h}`, () => {
+        const { wide, k, pw, ph } = cutting(w, h);
+        const at = within(art, 9999, 9999, w, h);
+        const middle = (art.y + at.dy + art.h / 2) * k;
+        const right = (art.x + at.dx + art.w / 2) * k;
+        expect(right).toBeGreaterThan(pw * 0.9);
+        expect(middle).toBeLessThan(wide ? h - 112 : ph);
+        // 沒動就留在原位
+        const still = within(art, 0, 0, w, h);
+        expect(still.dx).toBeCloseTo(0);
+        expect(still.dy).toBeCloseTo(0);
+      });
+    }
+  }
+});
+
+describe('示範到一半被接手', () => {
+  const setup = () => {
+    const cell = document.createElement('section');
+    cell.className = 'cell';
+    const el = cell.appendChild(document.createElement('div'));
+    const out = { el, values: { depth: 1 }, say: vi.fn(), signal: new AbortController().signal };
+    return { cell, out, say: talker(out as any) };
+  };
+  it('值停在半路：一碰就把那句發現補上，只補一次', () => {
+    const { cell, out, say } = setup();
+    out.values = { depth: 3 };
+    say('九張全是狗');
+    out.say.mockClear();
+    cell.dispatchEvent(new Event('pointerdown'));
+    cell.dispatchEvent(new Event('pointerdown'));
+    expect(out.say.mock.calls).toEqual([['九張全是狗']]);
+  });
+  it('還沒示範、或示範完回到原位：邀請句留著', () => {
+    const { cell, out, say } = setup();
+    say('它框了人和機車');
+    out.say.mockClear();
+    cell.dispatchEvent(new Event('pointerdown'));
+    expect(out.say).not.toHaveBeenCalled();
+  });
+  it('示範不算碰過', () => {
+    const { cell, out } = setup();
+    expect(touched(out)).toBe(false);
+    cell.dataset.touched = '';
+    expect(touched(out)).toBe(true);
+  });
+});
+
+describe('手機：選單裡的每個選項都放得進一行', () => {
+  // 黃字自己不折行，太長就會把整頁撐寬
+  const cells = import.meta.glob<{ default: CellDef<any> }>('../cells/cv/deep-vision/*.ts', { eager: true });
+  /** 360px 寬的手機扣掉左右留白，15px 等寬字放得下幾個 */
+  const PHONE = 36;
+  it.each(Object.keys(cells))('%s', (file) => {
+    const { code, params } = cells[file].default;
+    for (const [name, p] of Object.entries(params as Record<string, any>)) {
+      if (p.kind !== 'pick') continue;
+      const line = code.split('\n').find((l) => l.includes(`[[${name}]]`))!;
+      const indent = line.length - line.trimStart().length - (code.match(/^\n( *)/)?.[1].length ?? 0);
+      for (const o of p.options) {
+        const shown = p.show(o, { ...defaults(params), [name]: o });
+        expect(indent + 2 + shown.length, shown).toBeLessThanOrEqual(PHONE);
+      }
+    }
   });
 });
