@@ -6,6 +6,7 @@ import { calculator, parseAction } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 /** 錄好的：同一題，截斷與不截斷各跑一次，模型每一輪吐了什麼 */
 interface Tape {
@@ -223,7 +224,7 @@ export default defineCell({
   ask: '不攔它，它會演到哪裡？',
   invite: '點掉 `reply = one_step(reply)`，看右邊還剩什麼。',
   code: `
-    q = "[[q]]"
+    q = "[[q]]"  # 已經寫在 messages 最後一則
 
     for step in range(1, [[max]] + 1):
         reply = chat(messages)
@@ -232,7 +233,7 @@ export default defineCell({
             return reply.split("Final Answer:")[-1].strip()
         name, args = parse_action(reply)
         obs = TOOLS[name](**args)  # 這裡才真的去算
-        scratchpad += f"{reply}\\nObservation: {obs}\\n"
+        messages[-1]["content"] += f"{reply}\\nObservation: {obs}\\n"
   `,
   params: {
     q: pick(QUESTIONS[0], QUESTIONS, { label: '問它什麼' }),
@@ -241,7 +242,7 @@ export default defineCell({
   },
   height: 310,
   demo: [{ set: 'cut', to: false, hold: 2600 }],
-  note: '紫色是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫出來的，先錄好再播放；綠色是你的瀏覽器剛剛算的。',
+  note: '紫色是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫出來的，先錄好再播放，簡體字和大陸用語換成了台灣的；綠色是你的瀏覽器剛剛算的。',
   leaves: '工具箱裡有三支工具，它怎麼知道該拿哪一支？',
 
   run(out) {

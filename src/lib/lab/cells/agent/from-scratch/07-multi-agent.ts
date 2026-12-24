@@ -6,6 +6,7 @@ import { calculator, lastNumber, route } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 interface Tape {
   task: string;
@@ -24,7 +25,8 @@ export interface Leg {
   step: string;
   /** 它手上有什麼：上一位交過來的東西。null＝什麼都沒拿到 */
   baton: string | null;
-  calls: { text: string; obs: string }[];
+  /** brief：手機寫不下整個呼叫，計算機就只寫算式 */
+  calls: { text: string; brief: string; obs: string }[];
   result: string;
   ok: boolean;
 }
@@ -32,6 +34,8 @@ export interface Relay {
   legs: Leg[];
   final: string;
   ok: boolean;
+  /** 第 1 位交出來的，就已經是整件任務的正解 */
+  early: boolean;
   /** 整件任務的正解，小數兩位 */
   truth: string;
 }
@@ -53,12 +57,16 @@ export function relay(task: string, known: boolean, whole: boolean): Relay {
   const legs = run.did.map((d, i): Leg => ({
     step: t.plan[i],
     baton: i && known ? gist(run.did[i - 1].result) : null,
-    calls: d.calls.map(([name, args]) => ({ text: `${name}(${Object.values(args).length ? `"${Object.values(args)[0]}"` : ''})`, obs: name === 'get_current_time' ? CLOCK : route(name, args) })),
+    calls: d.calls.map(([name, args]) => {
+      const [input] = Object.values(args);
+      const text = `${name}(${input === undefined ? '' : `"${input}"`})`;
+      return { text, brief: name === 'calculator' ? String(input) : text, obs: name === 'get_current_time' ? CLOCK : route(name, args) };
+    }),
     result: d.result,
     ok: near(d.result, t.truth[i]),
   }));
   const last = t.truth.at(-1)!;
-  return { legs, final: run.final, ok: near(run.final, last), truth: String(Number(Number(calculator(last)).toFixed(2))) };
+  return { legs, final: run.final, ok: near(run.final, last), early: near(run.did[0].result, last), truth: String(Number(Number(calculator(last)).toFixed(2))) };
 }
 
 /** 手機的交接線在房間的這個位置往下走，字寫到它前面為止 */
@@ -162,7 +170,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
       const last = leg.calls.at(-1);
       ctx.font = `12px ${last ? MONO : SANS}`;
       ctx.fillStyle = last ? WHO.model : INK.dim;
-      ctx.fillText(last ? cut(last.text, (i < n - 1 ? roomW * TURN - 8 : roomW - pad - handed[i].wide - 12) - pad) : '沒有用工具', x + pad, y + (i ? 51 : 36));
+      ctx.fillText(last ? cut(last.brief, (i < n - 1 ? roomW * TURN - 8 : roomW - pad - handed[i].wide - 12) - pad) : '沒有用工具', x + pad, y + (i ? 51 : 36));
     } else {
       let cy = y + (i ? 84 : 56);
       ctx.font = `14px ${MONO}`;
@@ -234,7 +242,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'known', to: true, hold: 2600 }],
-  note: '計畫、每一步和彙整都是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫的，先錄好再播放，簡體字轉成了繁體；計算機的結果是你的瀏覽器剛剛算的。',
+  note: '計畫、每一步和彙整都是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫的，先錄好再播放，簡體字和大陸用語換成了台灣的；計算機的結果是你的瀏覽器剛剛算的。',
   leaves: '零件都有了。全部裝在一起，它能考幾分？',
 
   run(out) {
@@ -257,7 +265,8 @@ export default defineCell({
       first = false;
       const bad = view.legs.findIndex((l) => !l.ok) + 1;
       stage.label = `${v.task}。${view.legs.map((l, i) => `第 ${i + 1} 步交出 ${gist(l.result)}`).join('，')}。最後：${view.final}`;
-      if (v.whole) out.say(v.known ? '第 1 位看到整件事，順手全做完了。後面的人又做一次。' : '每一位都看得到整件事，就每一位都從頭做到尾。');
+      if (v.whole && view.early) out.say(v.known ? '第 1 位看到整件事，順手全做完了。後面的人又做一次。' : '每一位都看得到整件事，就每一位都從頭做到尾。');
+      else if (v.whole) out.say(v.known ? '第 1 位想一次算完，卻少了括號。後面的人又照著再做一次。' : '每一位都想一次算完，每一位都少了同一組括號。');
       else if (v.known) out.say(view.ok ? '同樣的計畫、同樣的模型，多傳一句話就對了。' : `結果傳到了，第 ${bad} 位還是沒把事情做完。`);
       else out.say(`第 ${bad} 位只看到「${view.legs[bad - 1].step}」，只好自己找一個數字。`);
     };

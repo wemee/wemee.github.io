@@ -6,6 +6,7 @@ import CLOCK from '@/lib/lab/agent/clock.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 /** [溫度, 錄到的回答]。溫度 0 每次都一樣，只存一句 */
 const TAPES = CLOCK as [number, string[]][];
@@ -30,6 +31,11 @@ export interface View {
 }
 
 const turn = (h: number, m: number) => (((h % 12) + m / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+
+type Hand = [angle: number, length: number];
+/** 字在鐘面上（中心 x, y，半寬、半高，都以半徑為 1）被這些指針壓到多長一段 */
+const covered = (x: number, y: number, half: number, tall: number, hands: Hand[]) =>
+  hands.flatMap(([a, length]) => Array.from({ length: 51 }, (_, i) => [Math.cos(a) * length * (i / 50), Math.sin(a) * length * (i / 50)])).filter(([hx, hy]) => Math.abs(hx - x) < half && Math.abs(hy - y) < tall).length;
 
 /** 真的鐘面。綠針是你電腦的時間，紫針每一根都是它說過的一個時間 */
 function dial(ctx: Ctx, cx: number, cy: number, r: number, { guesses, shown, now }: View) {
@@ -75,46 +81,48 @@ function dial(ctx: Ctx, cx: number, cy: number, r: number, { guesses, shown, now
     ctx.fill();
   }
 
-  // 真的時間
   const [h, m, s] = now.split(':').map(Number);
-  const hand = (a: number, len: number, back: number, width: number) => {
+  const hour: Hand = [turn(h, m), 0.52];
+  const minute: Hand = [(m / 60 + s / 3600) * Math.PI * 2 - Math.PI / 2, 0.86];
+
+  // 只有一種答案時把它寫出來。像印在鐘面上的字：指針從上面走過去，時針、分針壓到了就換個地方寫
+  if (spokes.length === 1 && out.length > 0) {
+    const { a, label, n } = spokes[0];
+    const size = Math.max(15, r * 0.14);
+    const text = n > 1 ? `${label} ×${n}` : label;
+    ctx.font = `700 ${size}px ${MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const half = ctx.measureText(text).width / 2 / r + 0.05;
+    const tip = Math.sin(a) * 0.8;
+    const cost = ([x, y]: number[]) => covered(x, y, half, 0.12, [hour, minute, [a, 0.8]]);
+    const [x, y] = [[0.45, tip - 0.24], [0.45, tip + 0.3], [0, 0.42], [0, -0.42]].reduce((best, p) => (cost(p) < cost(best) ? p : best));
+    ctx.fillStyle = WHO.model;
+    ctx.fillText(text, cx + x * r, cy + y * r + 1);
+  }
+
+  // 真的時間
+  const hand = ([a, len]: Hand, back: number, width: number) => {
     ctx.beginPath();
     ctx.moveTo(cx - Math.cos(a) * r * back, cy - Math.sin(a) * r * back);
     ctx.lineTo(cx + Math.cos(a) * r * len, cy + Math.sin(a) * r * len);
     ctx.lineCap = 'round';
     // 底下墊一圈暗的，壓在一堆紫針上也看得清楚
     ctx.strokeStyle = INK.well;
-    ctx.lineWidth = width + 5;
+    ctx.lineWidth = width + Math.min(5, width * 2);
     ctx.stroke();
     ctx.strokeStyle = WHO.code;
     ctx.lineWidth = width;
     ctx.stroke();
     ctx.lineCap = 'butt';
   };
-  hand(turn(h, m), 0.52, 0.1, Math.max(5, r * 0.055));
-  hand((m / 60 + s / 3600) * Math.PI * 2 - Math.PI / 2, 0.86, 0.12, Math.max(3.5, r * 0.034));
-  hand((s / 60) * Math.PI * 2 - Math.PI / 2, 0.92, 0.18, 1.5);
+  hand(hour, 0.1, Math.max(5, r * 0.055));
+  hand(minute, 0.12, Math.max(3.5, r * 0.034));
+  hand([(s / 60) * Math.PI * 2 - Math.PI / 2, 0.92], 0.18, 1.5);
   ctx.fillStyle = WHO.code;
   ctx.beginPath();
   ctx.arc(cx, cy, r * 0.05, 0, Math.PI * 2);
   ctx.fill();
-
-  // 只有一種答案時，把它寫在針尖旁邊
-  if (spokes.length === 1 && out.length > 0) {
-    const { a, label, n } = spokes[0];
-    const size = Math.max(15, r * 0.14);
-    ctx.font = `700 ${size}px ${MONO}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const x = cx + Math.cos(a) * r * 0.46;
-    const y = cy + Math.sin(a) * r * 0.8 - Math.min(r * 0.085, 2.6 + n * 0.5) - size * 0.95;
-    const text = n > 1 ? `${label} ×${n}` : label;
-    const wide = ctx.measureText(text).width + 12;
-    ctx.fillStyle = INK.well;
-    ctx.fillRect(x - wide / 2, y - size * 0.7, wide, size * 1.4);
-    ctx.fillStyle = WHO.model;
-    ctx.fillText(text, x, y + 1);
-  }
 }
 
 const clip = (ctx: Ctx, text: string, width: number) => {
@@ -207,11 +215,11 @@ export default defineCell({
   ask: '沒有時鐘，它怎麼報時？',
   invite: '把 `temperature` 往右拖，再問它一百次。',
   code: `
-    temperature = [[temperature]]
-    if temperature > 0:  # 照機率抽一個字
-        gen.update(do_sample=True, temperature=temperature, top_p=0.9)
-    else:  # 每次都挑最有把握的字
-        gen.update(do_sample=False)
+    def chat(messages, temperature=[[temperature]]):  # 節錄怎麼挑字的那幾行
+        if temperature > 0:  # 照機率抽一個字
+            gen.update(do_sample=True, temperature=temperature, top_p=0.9)
+        else:  # 每次都挑最有把握的字
+            gen.update(do_sample=False)
 
     for _ in range([[n]]):
         print(chat([{"role": "user", "content": "現在台北時間幾點幾分？請只回答時間。"}]))

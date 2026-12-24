@@ -5,6 +5,7 @@ import TAPE from '@/lib/lab/agent/scroll.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 interface Tape {
   /** 聊過的話，一來一往 */
@@ -96,7 +97,8 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   const x = narrow ? 0 : wide + 36;
   const right = narrow ? w : w - x;
   let y = narrow ? end + 9 : 4;
-  // 摘要也是寄出去的字，只是模型自己寫的
+  let floor = narrow ? h : end - 40;
+  // 摘要也是寄出去的字，只是模型自己寫的。手機放在最底下：開關摘要時，答案待在同一個地方才好比較
   if (v.summary) {
     const s = narrow ? 12 : 15;
     ctx.font = `${s}px ${SANS}`;
@@ -104,11 +106,13 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
     const lines = whole.slice(0, narrow ? 3 : 7);
     if (lines.length < whole.length) lines.push(`${lines.pop()!.slice(0, -1)}…`);
     const tall = lines.length * s * 1.4 + (narrow ? 8 : 18);
+    const by = narrow ? h - tall : y;
     ctx.fillStyle = INK.raise;
-    ctx.fillRect(x, y, right, tall);
+    ctx.fillRect(x, by, right, tall);
     ctx.fillStyle = mix(WHO.model, INK.bg, 0.08);
-    lines.forEach((l, i) => ctx.fillText(l, x + (narrow ? 6 : 12), y + (narrow ? 4 : 9) + (i + 0.5) * s * 1.4));
-    y += tall + (narrow ? 6 : 16);
+    lines.forEach((l, i) => ctx.fillText(l, x + (narrow ? 6 : 12), by + (narrow ? 4 : 9) + (i + 0.5) * s * 1.4));
+    if (narrow) floor = by - 2;
+    else y += tall + 16;
   }
   // 記得越多，每問一次就要寄越多字
   const raw = sentChars(v.line);
@@ -149,7 +153,7 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
   ctx.fillText(v.ask, x, y + s * 0.7);
   y += s * 1.7;
   ctx.globalAlpha = v.said;
-  const left = Math.max(30, (narrow ? h : end - 40) - y - 4);
+  const left = Math.max(30, floor - y - 4);
   const f = fit(ctx, v.answer, right, { size: narrow ? 24 : 42, min: narrow ? 13 : 15, height: left, font: (px) => `900 ${px}px ${SANS}` });
   ctx.fillStyle = v.knows ? WHO.model : WHO.wrong;
   f.lines.forEach((l, i) => ctx.fillText(l, x, y + (i + 0.5) * f.size * 1.3));
@@ -160,13 +164,13 @@ export default defineCell({
   ask: '剛剛才講過，它怎麼就忘了？',
   invite: `把 \`${ALL}\` 往左拖，看它忘了什麼。`,
   code: `
-    self.summary += chat([{"role": "user",
-        "content": "用三句話摘要對話重點與已知事實：\\n" + text}],
-        max_new_tokens=200)
-    self.history = self.history[-[[keep]]:]  # 只留最近幾則
-    sys = self.system
-    [[sum|sys += "\\n\\n先前對話摘要：" + self.summary]]
-    return [{"role": "system", "content": sys}] + self.history
+    mem.history = mem.history[-[[keep]]:]  # 只留最近幾則
+
+    def messages(self):  # 每問一次，就寄這些給模型
+        sys = self.system
+        [[sum|if self.summary: sys += "\\n\\n先前對話摘要：" + self.summary]]
+        return [{"role": "system", "content": sys}] + self.history
+
     say("[[ask]]")
   `,
   params: {
@@ -176,7 +180,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'keep', to: KEEPS[1], ms: 1300, hold: 2200 }],
-  note: '對話、摘要和回答都是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫的，先錄好再播放；簡體字轉成了繁體。',
+  note: '對話、摘要和回答都是 Qwen2.5-1.5B-Instruct 在 Mac 上真的寫的，先錄好再播放，簡體字和大陸用語換成了台灣的。',
   leaves: '記憶裡沒有的事，它要去哪裡查？',
 
   run(out) {

@@ -5,6 +5,7 @@ import TAPE from '@/lib/lab/agent/fan.json';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 interface Tape {
   /** 十張知識卡：畫面上的短名、全文 */
@@ -205,7 +206,7 @@ export default defineCell({
     ctx = "\\n".join(f"[{i+1}] {d}" for i, d in enumerate(docs))
     prompt = f"""只根據以下資料，用一句完整的話回答問題，句尾標注用了哪一條資料，例如「小明今年 10 歲 [2]。」
     [[idk|若資料中沒有答案，就說不知道。]]
-    資料：\\n{ctx}\\n問題：{q}"""
+    \\n資料：\\n{ctx}\\n\\n問題：{q}"""
   `,
   params: {
     ask: pick(ASKS[0][0], ASKS.map(([q]) => q), { label: '問題' }),
@@ -214,7 +215,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'k', to: 3, ms: 900, hold: 2200 }],
-  note: '每根射線的角度，就是那張卡片和問題的向量夾角，在你的瀏覽器裡算。向量（paraphrase-multilingual-MiniLM-L12-v2）和回答（Qwen2.5-1.5B-Instruct）是在 Mac 上先錄好的。',
+  note: '每根射線的角度，就是那張卡片和問題的向量夾角，在你的瀏覽器裡算。向量（paraphrase-multilingual-MiniLM-L12-v2）和回答（Qwen2.5-1.5B-Instruct）是在 Mac 上先錄好的，簡體字和大陸用語換成了台灣的，「米」也改成了公尺。',
   leaves: '查資料會了，算數也會了。一件要拆成好幾步的事呢？',
 
   run(out) {

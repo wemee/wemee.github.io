@@ -6,6 +6,7 @@ import { calculator, lastNumber } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { num, pick, snip } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 interface Tape {
   models: string[];
@@ -208,10 +209,9 @@ export default defineCell({
     MODEL_ID = "Qwen/Qwen2.5-[[model]]-Instruct"
     TOOLS = {"get_current_time": get_current_time[[calc|, "calculator": calculator]]}
     [[search|TOOLS["retrieve"] = retrieve]]
-    r = one_step(chat(msg, max_new_tokens=256))
-    name, args = parse_action(r)
-    obs = TOOLS[name](**args)
-    print(run_react(EXAM[[[open]]]))
+
+    answers = [run_react(q) for q in EXAM]  # 同一張考卷，十題
+    print(answers[[[open]]])
   `,
   params: {
     model: pick(MODELS[1], MODELS, { label: '模型有幾個參數' }),
@@ -219,7 +219,7 @@ export default defineCell({
     search: snip(true, { label: '讓它查知識庫' }),
     open: num(0, { min: 0, max: TOTAL - 1, label: '攤開第幾題' }),
   },
-  height: 340,
+  height: 380,
   demo: [{ set: 'model', to: MODELS[2], hold: 2600 }],
   note: '三個模型都在 Mac 上考過，先錄好再播放，簡體字和大陸用語換成了台灣的。0.5B 和 1.5B 是原版，3B 是 4-bit 版。答案是正解四捨五入來的就給分。',
   leaves: '',
@@ -227,7 +227,7 @@ export default defineCell({
   run(out) {
     const { model, search, calc, open } = out.values;
     const view: View = { model: '', rows: sit(model, search, calc), open, marked: TOTAL };
-    const stage = out.canvas({ height: (w) => (w < 600 ? [300, 340] : [310, 350]), label: '考卷' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [300, 372] : [310, 390]), label: '考卷' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       if (view.marked >= TOTAL) return false;
       const was = Math.floor(view.marked);

@@ -6,6 +6,7 @@ import { misread, parseAction, taipeiTime } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick, text } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 const FIRST = 'Action: get_current_time';
 const REAL = 'TOOLS[name](**args)';
@@ -196,9 +197,10 @@ export default defineCell({
   code: `
     text = "[[reply]]"  # 模型吐出來的，就只是字
     m_name = re.search(r"Action:\\s*([A-Za-z_]\\w*)", text)
-    name = m_name.group(1)
+    name, args = (m_name.group(1), {}) if m_name else (None, None)
     if name in TOOLS:
         observation = [[obs]]  # 步驟 3：真的執行
+        messages += [{"role": "user", "content": f"Observation: {observation}"}]
         final = chat(messages)  # 步驟 4：餵回拿最終答案
   `,
   params: {
@@ -207,7 +209,7 @@ export default defineCell({
   },
   height: 320,
   demo: [{ set: 'obs', to: '"42"', hold: 2600 }],
-  note: '正規表示式和時鐘都在你的瀏覽器裡跑。模型的話是先錄好的（Qwen2.5-1.5B-Instruct）：一天 1,440 分鐘各錄一句，只把秒數和日期換成你的；簡體字轉成了繁體。',
+  note: '正規表示式和時鐘都在你的瀏覽器裡跑。模型的話是先錄好的（Qwen2.5-1.5B-Instruct）：一天 1,440 分鐘各錄一句，只把秒數和日期換成你的；簡體字和大陸用語換成了台灣的。',
   leaves: '查一次就夠的題目它會了。要先查、再算、再回答的呢？',
 
   run(out) {

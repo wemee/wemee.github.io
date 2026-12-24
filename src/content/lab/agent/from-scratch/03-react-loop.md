@@ -22,7 +22,7 @@ tags: [agent, react, reasoning, loop]
 2. **Action**：模型寫要用哪個工具、給什麼參數
 3. **Observation**：你的程式把工具的結果貼進來
 
-三段貼進草稿，整份草稿再交給模型，它接著寫下一圈。看到 `Final Answer:` 就停。
+三段都接在問題後面，整份再寄給模型，它接著寫下一圈。看到 `Final Answer:` 就停。
 
 ## 兩個一定要有的東西
 

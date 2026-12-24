@@ -6,6 +6,7 @@ import { calculator, lastNumber, route } from '@/lib/lab/agent/tools';
 import { defineCell } from '@/lib/lab/live/cell';
 import { pick } from '@/lib/lab/live/params';
 import { MONO, SANS, type Ctx } from '@/lib/lab/plot';
+import './phone.css';
 
 /** 錄好的：兩張名牌各有四種寫法，每種搭配把每一題都問過一遍 */
 interface Tape {
@@ -51,9 +52,8 @@ export interface View {
 
 export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: View) {
   const narrow = w < 600;
-  const jack = Math.round(w * (narrow ? 0.495 : 0.45));
-  const tx = Math.round(w * (narrow ? 0.63 : 0.665));
-  const rowH = h / lines.length;
+  const jack = Math.round(w * 0.495);
+  const tx = Math.round(w * (narrow ? 0.63 : 0.68));
   const boxGap = narrow ? 8 : 12;
   const boxH = (h - boxGap * 2) / 3;
   const port = (tool: number): [number, number] => [tx, tool * (boxH + boxGap) + boxH / 2];
@@ -83,21 +83,29 @@ export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: V
     ctx.fillText(name, px, top + f.size * 0.6);
   });
 
+  // 題目折成兩行的那一列高一點，答案才不會黏上去
+  const size = narrow ? 12 : 14.5;
+  const lead = size * 1.25;
+  const room = jack - (narrow ? 14 : 26);
+  ctx.font = `${size}px ${SANS}`;
+  const asked = lines.map((l) => {
+    const all = wrap(ctx, l.ask, room);
+    return all.length > 2 ? [all[0], `${all[1].slice(0, -1)}…`] : all;
+  });
+  const each = (h - asked.flat().length * lead) / lines.length;
+  let below = 0;
   lines.forEach((l, i) => {
-    const y = i * rowH;
+    const y = below;
+    const rowH = each + asked[i].length * lead;
+    below += rowH;
     const t = clamp(plugged - i, 0, 1);
-    const size = narrow ? 12 : 14.5;
-    const room = jack - (narrow ? 14 : 26);
     ctx.font = `${size}px ${SANS}`;
     ctx.fillStyle = WHO.you;
-    const all = wrap(ctx, l.ask, room);
-    const said = all.slice(0, 2);
-    if (all.length > 2) said[1] = `${said[1].slice(0, -1)}…`;
-    said.forEach((s, k) => ctx.fillText(s, 0, y + (k + 0.58) * size * 1.22));
-    const used = said.length * size * 1.22 + 3;
+    asked[i].forEach((s, k) => ctx.fillText(s, 0, y + (k + 0.58) * lead + (narrow ? 0 : 3)));
+    const used = asked[i].length * lead + (narrow ? 3 : 7);
     if (i) {
       ctx.fillStyle = INK.line;
-      ctx.fillRect(0, y - (narrow ? 2 : 4), jack - (narrow ? 14 : 30), 1);
+      ctx.fillRect(0, y - (narrow ? 2 : 3), jack - (narrow ? 14 : 30), 1);
     }
     const cy = y + rowH / 2;
 
@@ -162,11 +170,11 @@ export function draw(ctx: Ctx, w: number, h: number, { lines, desc, plugged }: V
 
     if (t < 1) return;
     // 短的放大，一行放不下才縮成兩行
-    const left = rowH - used - (narrow ? 5 : 6);
+    const left = rowH - used - (narrow ? 5 : 9);
     const font = (px: number) => `800 ${px}px ${SANS}`;
     const text = l.answer ?? '（達到最大步數仍未完成）';
     const big = fit(ctx, text, room, { size: narrow ? 21 : 32, min: narrow ? 15 : 19, lines: 1, font });
-    const f = big.lines.length === 1 ? big : fit(ctx, text, room, { size: Math.min(narrow ? 16 : 20, Math.floor(left / 2.3)), min: 12, lines: 2, font });
+    const f = big.lines.length === 1 ? big : fit(ctx, text, room, { size: Math.min(narrow ? 16 : 18, Math.floor(left / 2.4)), min: 12, lines: 2, font });
     ctx.fillStyle = l.right ? WHO.model : WHO.wrong;
     const mid = y + used + left / 2;
     f.lines.slice(0, 2).forEach((line, k, all) => ctx.fillText(k === 1 && f.lines.length > 2 ? `${line.slice(0, -1)}…` : line, 0, mid + (k - (all.length - 1) / 2) * f.size * 1.2));
@@ -179,17 +187,17 @@ export default defineCell({
   ask: '它怎麼知道該打給誰？',
   invite: '把 `calculator` 的說明換成「查詢天氣。」',
   code: `
-    REACT_SYSTEM = """你是一個會使用工具、一步步推理的助手。可用工具：
+    REACT_SYSTEM = """…可用工具：
     - calculator：[[calc]]
     - word_count：[[wc]]"""
     reply = one_step(chat(messages, max_new_tokens=256))
     name, args = parse_action(reply)
-    return str(TOOLS[name](**args))
+    obs = "（沒解析到 Action）" if name is None else route(name, args)
   `,
   params: { calc: pick(DESC[0], DESC, NAMES), wc: pick(DESC[1], DESC, NAMES) },
   height: 310,
   demo: [{ set: 'calc', to: DESC[2], hold: 2600 }],
-  note: '每種寫法都讓 Qwen2.5-1.5B-Instruct 在 Mac 上真的跑過，先錄好再播放。它叫了哪支、給了什麼參數是錄的；工具的結果是你的瀏覽器剛剛算的。',
+  note: '每種寫法都讓 Qwen2.5-1.5B-Instruct 在 Mac 上真的跑過，先錄好再播放，簡體字和大陸用語換成了台灣的。工具的結果是你的瀏覽器剛剛算的。它也看得到 get_current_time 的說明，程式碼裡省略了。',
   leaves: '每一題它都當成第一次見到你。怎麼讓它記得？',
 
   run(out) {

@@ -206,6 +206,10 @@ describe('06 扇形', () => {
     const said = (key: string) => judge((FAN.runs as Record<string, string>)[key], '748');
     expect(['0-1-1', '0-2-1', '0-3-1', '0-4-1', '0-2-0'].map(said)).toEqual(['unknown', 'unknown', 'right', 'right', 'wrong']);
   });
+  it('課文說的：不給卡片、也不叫它說不知道，它答 72 公尺還附出處', () => {
+    expect((FAN.runs as Record<string, string>)['0-0-0']).toContain('72 公尺 [1]');
+    for (const tape of [FAN.runs, EXAM.runs, SWITCH.runs]) expect(JSON.stringify(tape)).not.toMatch(/\d\s?米|函數/);
+  });
   it('給分：千分位的逗號不影響', () => {
     expect(judge('海拔是 3,952 公尺 [1]。', '3952')).toBe('right');
     expect(judge('海拔是 3,992 公尺 [1]。', '3952')).toBe('wrong');
@@ -228,8 +232,17 @@ describe('07 交接', () => {
     expect(relay(tasks[0], true, false).legs.map((l) => gist(l.result))).toEqual(['5888', '4889', '698.43']);
     expect(relay(tasks[0], true, false).truth).toBe('698.43');
     expect(relay(tasks[0], false, false).final).toContain('0.857142857142857');
-    expect(relay(tasks[0], false, false).legs[1].calls[0]).toEqual({ text: 'get_current_time()', obs: '2026-12-24 14:05:33' });
-    expect(relay(tasks[0], true, true).legs[0].calls[0].obs).toBe('5745.285714285715');
+    expect(relay(tasks[0], false, false).legs[1].calls[0]).toMatchObject({ text: 'get_current_time()', obs: '2026-12-24 14:05:33' });
+  });
+  it('課文說的：整件任務也交出去，兩題是少了括號、兩題是第一位就做完了', () => {
+    const all = tasks.map((t) => relay(t, true, true));
+    expect(all[0].legs[0].calls).toEqual([{ text: 'calculator("128 * 46 - 999 / 7")', brief: '128 * 46 - 999 / 7', obs: '5745.285714285715' }]);
+    expect(gist(all[0].legs[1].result)).toBe('4746.29');
+    expect(all.map((r) => r.early)).toEqual([false, true, true, false]);
+  });
+  it('課文說的：最後一個任務，第三位拿到 2500 卻沒有減 100', () => {
+    const { legs, truth } = relay(tasks[3], true, false);
+    expect([legs[2].step, legs[2].baton, gist(legs[2].result), truth]).toEqual(['最後減掉 100', '2500', '2500', '2400']);
   });
   it('日期不能當成數字給分', () => {
     expect(near('2026-12-24 14:05:33 - 999 = 2016-12-24 14:05:33', '33')).toBe(false);
