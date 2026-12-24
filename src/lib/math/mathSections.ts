@@ -129,6 +129,7 @@ const PROBSTAT: MathSection = {
   },
 };
 
+/** 物理六課的頁面都改用 PhysicsLayout 了，順序看 works.ts。只剩 src/data/works.test.ts 拿這份比對課的順序 */
 const PHYSICS: MathSection = {
   id: 'physics',
   indexHref: '/physics/',

@@ -1,37 +1,138 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import TodoApp from './_TodoApp';
+/** 待辦清單：夾子夾著的一張紙。行為在 lib/todo/sheet.ts，畫面在 _todo.css。 */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_todo.css';
+
+const faq = [
+  {
+    q: '清單存在哪裡？別人看得到嗎？',
+    a: '存在你這台裝置、這個瀏覽器的 localStorage 裡，沒有上傳，也沒有帳號，所以別人看不到，我也看不到。換一台手機或換一個瀏覽器，就是另一張空的。',
+  },
+  {
+    q: '什麼情況下清單會不見？',
+    a: '清除瀏覽器的網站資料、用無痕視窗，或是 iPhone、Mac 的 Safari 超過七天沒打開過這個網站，都可能被瀏覽器清掉。重要的請按「抄一份」，貼到別的地方留著。',
+  },
+  {
+    q: '怎麼搬到另一台裝置？',
+    a: '按「抄一份」，用你平常傳訊息的方式傳過去，在另一台的紙上貼上，就會照樣變回一件一件，做完的還是做完的。.txt 和 .md 檔直接丟進來也可以。',
+  },
+  {
+    q: '劃錯了怎麼辦？',
+    a: '在同一件事上再劃一次，立可帶會把線蓋掉。刪掉、撕掉也都能復原：按跳出來的「復原」，或是按 Ctrl＋Z（Mac 是 ⌘＋Z）。',
+  },
+  {
+    q: '沒有網路也能用嗎？',
+    a: '可以。用這個瀏覽器打開過一次之後，沒有網路也打得開、照樣存。',
+  },
+  {
+    q: '為什麼沒有截止日、優先順序和提醒？',
+    a: '因為紙條上也沒有。先寫的先做，螢光筆會塗在下一件上面；真的要排行程，行事曆比較適合。',
+  },
+];
 ---
-<BaseLayout currentPage="tools"
+<ToolLayout
+  workId="todo"
   title="免登入待辦清單 - 不用註冊、資料存本地"
-  description="受夠了每個待辦 App 都要註冊帳號？這個極簡待辦清單免登入、免註冊，資料直接存在你的瀏覽器。秒開即用，支援細項和備註，完全離線可用。"
+  description="受夠了每個待辦 App 都要註冊帳號？這個線上待辦清單免登入、免註冊，打開就能寫，做完用手指真的劃掉。支援細項和備註，資料只存在你的瀏覽器，離線也能用。"
+  promise="寫的東西不會離開你的瀏覽器。整張清單都存在這台裝置上，沒有上傳這一步。"
+  bodyClass="todo-page"
+  faq={faq}
 >
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    {/* 沒有 crossorigin 的話，它載了哪幾批字型不會列在 performance 裡，離線就留不到（lib/todo/offline.ts） */}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" crossorigin />
+  </Fragment>
 
-  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">☑️ 免登入待辦清單</h1>
+  <div class="todo" id="todo">
+    <section class="pad" aria-label="待辦清單">
+      <div class="next" aria-hidden="true"></div>
+      <div class="lift" id="lift">
+      <div class="sheet" id="sheet">
+        <header class="head">
+          <time id="day"></time>
+          <p id="left"></p>
+        </header>
+        <div class="body" id="body">
+          <ol class="rows" id="rows"></ol>
+          <div class="write">
+            <span class="box ghost" aria-hidden="true"></span>
+            <textarea id="new" rows="1" placeholder="要做什麼" aria-label="寫一件要做的事，按 Enter 寫上" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></textarea>
+            <button type="button" class="plain" id="put" hidden>寫上</button>
+          </div>
+        </div>
+        <footer class="foot">
+          <button type="button" class="plain" id="copy">抄一份</button>
+          <button type="button" class="mute" id="mute" aria-label="靜音">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path class="wave" d="M15.5 9c1.4 1.8 1.4 4.2 0 6M18.3 6.6c2.7 3.2 2.7 7.6 0 10.8" /><path class="shut" d="m16 9.5 5 5m0-5-5 5" />
+            </svg>
+          </button>
+          <button type="button" class="fold" id="fold" hidden>
+            <span class="say"><b id="tear-say"></b><small id="tear-more"></small></span>
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <path class="hole" d="M100 0V100H0z" />
+              <path class="cast" d="M100 0C76 20 40 46 22 32 20 52 20 76 0 100z" />
+              <path class="flap" d="M100 0C70 10 34 16 13 11 17 34 10 70 0 100z" />
+            </svg>
+          </button>
+        </footer>
+      </div>
+      </div>
+      <div class="stub" aria-hidden="true"></div>
+      <svg class="clip" viewBox="0 0 240 124" aria-hidden="true">
+        <path fill="#1c1a2b" fill-opacity=".16" d="M24 96h208l-8 22H34z" />
+        <path fill="none" stroke="#5d6170" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="m72 62 18-40q5-15 30-15t30 15l18 40" />
+        <path fill="none" stroke="#c8ccd6" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" d="m71 61 18-40q5-15 31-15t31 15l18 40" />
+        <path fill="#1c1a2b" d="M42 48h156q8 0 10 8l14 46q2 9-8 9H26q-10 0-8-9l14-46q2-8 10-8z" />
+        <path fill="#4a4662" d="M42 48h156q8 0 10 8l2 7H30l2-7q2-8 10-8z" />
+        <path fill="#0e0d17" d="M18 101h204q3 11-8 11H26q-11 0-8-11z" />
+      </svg>
+      <noscript><p class="no-js">這張清單要開 JavaScript 才寫得上去。</p></noscript>
+    </section>
 
-    <!-- 說明 -->
-    <div class="bg-accent-cyan/20 border border-accent-cyan rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-cyan mb-2">😤 為什麼又要我註冊帳號？</h5>
-      <p class="text-base-400 mb-2">
-        想記個待辦事項，打開 App 卻要你「建立帳號」「驗證 Email」「同意隱私條款」...<br />
-        <strong class="text-base-50">拜託，我只是想記一下等等要買牛奶！</strong>
-      </p>
-      <p class="text-base-400 mb-2">
-        所以我做了這個<strong class="text-base-50">免登入、免註冊的極簡待辦清單</strong>：
-      </p>
-      <ul class="text-base-400 list-disc list-inside mb-2 space-y-1">
-        <li>✅ <strong>秒開即用</strong> — 打開網頁就能寫，沒有任何阻礙</li>
-        <li>✅ <strong>資料存本地</strong> — 用瀏覽器 localStorage，不上傳任何伺服器</li>
-        <li>✅ <strong>離線也能用</strong> — 沒網路？照樣運作</li>
-        <li>✅ <strong>支援細項</strong> — 點開可加備註和子任務</li>
-      </ul>
-      <p class="text-base-600 text-sm">
-        ⚠️ 提醒：清除瀏覽器資料會遺失待辦事項，重要內容請自行備份。
-      </p>
-    </div>
+    <aside class="desk">
+      <p class="word" id="word" role="status" hidden><span></span><button type="button" hidden>復原</button></p>
+      <button type="button" class="spike" id="spike" disabled>
+        <span class="art"></span>
+        <span class="say" id="spike-say"></span>
+      </button>
+    </aside>
 
-    <!-- React Component -->
-    <TodoApp client:load />
+    <dialog class="days" id="days" aria-labelledby="days-title">
+      <header>
+        <h2 id="days-title"></h2>
+        <p class="sum"></p>
+        <form method="dialog"><button class="plain">插回去</button></form>
+      </header>
+      <div class="pile"></div>
+    </dialog>
   </div>
-</BaseLayout>
+
+  <Fragment slot="about">
+    <h2>想記一下要買牛奶，為什麼要我註冊帳號？</h2>
+    <p>
+      打開待辦 App，先建立帳號、驗證 Email、同意隱私條款，等弄完已經忘記要記什麼。所以這裡什麼都不用：免登入、免註冊，打開就是一張紙，打字、按 <kbd>Enter</kbd>，下一件。
+    </p>
+    <ul>
+      <li><strong>真的用劃的</strong>：手指或滑鼠橫著劃過去就算做完。慢慢劃線會比較黑，用力一甩會有飛白。不想劃的話，點前面的方格也行。</li>
+      <li><strong>細項和備註</strong>：點一下那件事的字，可以改字、拆成小件、補一句備註。小件也能一件一件劃。</li>
+      <li><strong>撕掉</strong>：把紙角往下扯，劃掉的跟著紙走，沒劃的自動抄到下一張。撕下來的插在旁邊的針上，隨時可以翻，也可以拿回來。</li>
+      <li><strong>貼一整份進來</strong>：一行一件，會變成好幾件；前面有「-」「1.」「[ ]」都認得。</li>
+      <li><strong>離線也能用</strong>：資料存在瀏覽器的 localStorage，沒有網路照樣能寫、能劃。</li>
+    </ul>
+    <h2>鍵盤</h2>
+    <p>
+      在空的那行按 <kbd>↑</kbd> 就到清單上，<kbd>↑</kbd> <kbd>↓</kbd> 換一件，<kbd>空白鍵</kbd> 劃掉，<kbd>Enter</kbd> 修改，<kbd>Delete</kbd> 刪掉，<kbd>Ctrl</kbd>／<kbd>⌘</kbd>＋<kbd>Z</kbd> 復原。
+    </p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import { openTodo } from '@/lib/todo/sheet';
+
+  openTodo(document.querySelector<HTMLElement>('#todo')!);
+  // 只管這一頁的離線。開發時不要，不然改了程式還看到舊的
+  if (import.meta.env.PROD) import('@/lib/todo/offline').then((m) => m.keepOffline());
+</script>

@@ -109,6 +109,9 @@ it('Growing Tree 的滑桿方向：永遠挑最新的像 DFS，隨便挑像 Prim
     const t = Array.from({ length: 60 }, () => measure(digAll('growing', 25, 25, { rng, newest }).maze));
     return { deadEnds: t.reduce((a, x) => a + x.deadEnds, 0) / 60, longest: t.reduce((a, x) => a + x.longest, 0) / 60 };
   };
+  // 預設就停在 50%，和下面帳本裡同一種的那一列是同一個數字
+  expect(moodAverage(0.5).deadEnds).toBeCloseTo(AVERAGE.growing.deadEnds, 6);
+  expect(moodAverage(0.5).longest).toBe(AVERAGE.growing.longest);
   // 尺上的水滴跟著滑桿走，位置要和實測對得上
   for (const newest of [0, 0.35, 0.8, 1]) {
     const real = average(newest), shown = moodAverage(newest);

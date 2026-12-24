@@ -31,8 +31,8 @@ export interface IntakeOptions {
   onFiles?(files: File[], from: From): void;
   /** 拖進來或貼上的純文字。正在輸入框裡貼的不會送到這裡 */
   onText?(text: string, from: From): void;
-  /** 有檔案，但沒有一個符合 accept */
-  onReject?(files: File[]): void;
+  /** 不符合 accept 的那幾個。some：同一批裡也有收下的，已經先交給 onFiles 了，不要把它蓋掉 */
+  onReject?(files: File[], some: boolean): void;
   /** 拖在上面時一直叫，離開或放手時給 null */
   onDrag?(hover: Hover | null): void;
 }
@@ -73,7 +73,7 @@ export function createIntake(options: IntakeOptions): Intake {
     if (!all.length || !onFiles) return false;
     const files = all.filter((f) => accepts(f, accept));
     if (files.length) onFiles(multiple ? files : files.slice(0, 1), from);
-    else onReject?.(all);
+    if (files.length < all.length) onReject?.(all.filter((f) => !files.includes(f)), files.length > 0);
     return true;
   };
 

@@ -220,7 +220,8 @@ export function mountTowerDefense(root: HTMLElement) {
     if (mode === 'play' && learn(what)) hint(text, seconds);
   }
   function hint(text: string, seconds = 4) {
-    hintEl.textContent = text;
+    // 手機放不下一行時折在標點後面，不把「醬油」拆成兩行
+    hintEl.replaceChildren(...text.split(/(?<=[，。])/).map((part) => Object.assign(document.createElement('span'), { textContent: part })));
     hintEl.dataset.on = '';
     hintUntil = performance.now() + seconds * 1000;
   }

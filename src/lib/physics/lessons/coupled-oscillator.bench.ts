@@ -53,6 +53,8 @@ const RESET = 0.35;
 const SETTLE = 0.45;
 /** 一個印章在紙上佔幾秒，再近就會疊在一起 */
 const STAMP = 2.6;
+/** 印章蓋下去會壓到哪一段舊紅線的字：離筆尖幾秒到幾秒（大小螢幕都算進去） */
+const UNDER = [0.3, 3.6];
 
 export class Bench {
   sim = new Coupled(pendulums(1.2));
@@ -228,9 +230,10 @@ export class Bench {
     if (this.ink.length > 2 && this.ink[0].s < this.s - KEEP) this.ink.splice(0, 60);
   }
 
-  /** 紙還沒走遠，再蓋就會蓋在上一個印章上：舊的讓給新的 */
+  /** 紙還沒走遠，再蓋就會蓋在上一個印章或舊紅線的字上：舊的讓給新的 */
   stamp(text: string, good: boolean) {
     this.marks = this.marks.filter((m) => m.s > this.s - KEEP && !(m.kind === 'stamp' && m.s > this.s - STAMP));
+    for (const m of this.marks) if (m.kind === 'line' && m.s < this.s - UNDER[0] && m.s > this.s - UNDER[1]) m.text = '';
     this.marks.push({ s: this.s, kind: 'stamp', text, good });
   }
 

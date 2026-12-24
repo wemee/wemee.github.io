@@ -38,6 +38,8 @@ const PULL_BACK = { pair: 240, crowd: 300 };
 const HILLS = 44;
 /** 星星佔到天空的幾成，邊上留一點 */
 const FILL = 0.86;
+/** 整群離邊上剩這麼多 px 就開始追，越近追得越快 */
+const EDGE = 90;
 /** 兩條路線隔這麼多 px，才看得出是兩條 */
 const APART = 30;
 
@@ -49,6 +51,10 @@ export class Lookout {
   private whole = 1;
   /** 只裝現在的星星的話 */
   private tight = 1;
+  /** 現在追得多快。只會慢慢放鬆：追上就放掉的話，下一格又要追，畫面會一頓一頓 */
+  private chase = 0;
+  /** 追的是哪裡。有星星甩掉的那一刻，要追的地方會突然換掉，這裡讓它滑過去 */
+  private aim = { x: 0, y: 0, zoom: 1 };
 
   /** 最遠退到剛擺好的幾倍，再遠兩顆互繞的星就黏成一顆了。橫拿的手機天空矮，星星本來就擺得比較大，可以多退一點 */
   private get farthest(): number {
@@ -72,6 +78,8 @@ export class Lookout {
   home(target: Target): void {
     const { camera, sky } = this;
     this.zoom = 1;
+    this.chase = 0;
+    this.aim = { x: 0, y: 0, zoom: 1 };
     Object.assign(camera, { x: 0, y: 0, cx: this.centre(target, false), scale: this.usual(target), upright: sky.upright });
     camera.cy = lerp(sky.top, sky.bottom, sky.upright ? 0.46 : 0.47);
   }
@@ -92,8 +100,10 @@ export class Lookout {
     camera.cy = lerp(sky.top, sky.bottom, sky.upright ? 0.46 : 0.47);
     camera.cx = damp(camera.cx, this.centre(target, over), 1.2, dt);
     if (turning) {
+      this.chase = 0;
       this.glide(dt, 0, 0, 1, 6, 5);
       camera.scale = usual * this.zoom;
+      this.aim = { x: camera.x, y: camera.y, zoom: this.zoom };
       return;
     }
 
@@ -138,26 +148,38 @@ export class Lookout {
     const goal = over ? clamp(this.whole, this.farthest, 0.44) : clamp(this.whole, this.farthest, 1) * close;
     this.glide(dt, x, y, goal, over ? (crowd ? 1.1 : 2) : night.dull ? 3 : held ? 1.4 : 2.2, crowd && night.splitTick >= 0 ? 0.9 : goal < this.zoom ? 2 : 0.45);
     camera.scale = usual * this.zoom;
-    // 平常慢慢跟才好看；眼看要整群出去了，就追快一點，剛好追上為止，真的來不及才直接跳過去
-    for (const rate of [4, 9, 24, 90, Infinity]) {
-      if (this.keeps(night, head)) return;
+    const { aim } = this;
+    aim.x = damp(aim.x, x, 12, dt);
+    aim.y = damp(aim.y, y, 12, dt);
+    aim.zoom = damp(aim.zoom, Math.min(goal, this.tight), 12, dt);
+    // 平常慢慢跟才好看；整群快要出去了就追快一點，越靠邊越快
+    const need = 14 * clamp(1 - this.slack(night, head) / EDGE, 0, 1) ** 2;
+    this.chase = damp(this.chase, need, need > this.chase ? 20 : 2.5, dt);
+    if (this.chase > 0.05) this.glide(dt, aim.x, aim.y, aim.zoom, this.chase, this.chase);
+    camera.scale = usual * this.zoom;
+    // 真的來不及，就用剛好夠的力道補到畫面裡
+    for (const rate of [3, 3, 6, 12, 24, 90, Infinity]) {
+      if (this.slack(night, head) > 0) return;
       this.glide(dt, x, y, Math.min(goal, this.tight), rate, rate);
       camera.scale = usual * this.zoom;
     }
   }
 
-  /** 答應要看得到的都還在畫面裡：兩個宇宙各至少一顆，或是一百個裡的六成 */
-  private keeps(night: Night, head: number): boolean {
+  /** 答應要看得到的（兩個宇宙各至少一顆，或是一百個裡的六成），離邊上還剩幾 px。負的是已經出去了 */
+  private slack(night: Night, head: number): number {
     const { camera, sky } = this;
-    const seen = (u: number) =>
-      night.births.some((born, i) => {
-        if (born > head) return false;
-        const [px, py] = toScreen(camera, night.at(u, i, head));
-        return px > 24 && px < sky.w - 24 && py > sky.top + 20 && py < sky.bottom - HILLS - 16;
-      });
-    if (night.copies === 2) return seen(0) && seen(1);
-    const some = sample(night.copies, 25);
-    return some.filter(seen).length >= some.length * 0.6;
+    const best = (u: number) =>
+      Math.max(
+        ...night.births.map((born, i) => {
+          if (born > head) return -Infinity;
+          const [px, py] = toScreen(camera, night.at(u, i, head));
+          return Math.min(px - 24, sky.w - 24 - px, py - sky.top - 20, sky.bottom - HILLS - 16 - py);
+        }),
+      );
+    const all = sample(night.copies, 25)
+      .map(best)
+      .sort((a, b) => b - a);
+    return all[Math.ceil(all.length * (night.copies === 2 ? 1 : 0.6)) - 1];
   }
 
   private glide(dt: number, x: number, y: number, zoom: number, pan: number, pull: number): void {

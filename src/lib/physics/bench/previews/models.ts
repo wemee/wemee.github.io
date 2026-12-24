@@ -3,6 +3,7 @@
  * 只取每一課最有代表性的一組參數，完整的模型在各課自己的檔案裡。
  */
 import type { Rng } from '@/lib/kit/rng';
+import { DISTANCE, HALF, START } from '@/lib/physics/lessons/double-slit/optics';
 
 /* ---------------- 耦合振子：只推左邊 ---------------- */
 
@@ -20,6 +21,8 @@ export function pushLeft(t: number): [number, number] {
   const b = Math.cos(W2 * t) / 2;
   return [a + b, a - b];
 }
+/** 力氣有幾成在右邊 */
+export const shareRight = (t: number) => Math.sin(((W2 - W1) * t) / 2) ** 2;
 
 /* ---------------- 易辛模型：Metropolis ---------------- */
 
@@ -73,8 +76,8 @@ export const spreadK = (sigmaX: number) => 1 / (2 * sigmaX);
 
 /* ---------------- 雙狹縫：一顆一顆落 ---------------- */
 
-/** 公尺。鈉燈的黃光，條紋間距 λL/d ≈ 3.9 mm */
-export const SLIT = { wavelength: 589e-9, separation: 0.15e-3, width: 0.04e-3, distance: 1, half: 15e-3 };
+/** 公尺。和課裡一打開時同一組：500 nm 的綠光，條紋間距 λL/d 剛好 4 mm */
+export const SLIT = { wavelength: START.wavelength * 1e-9, separation: START.gap / 1000, width: START.slit / 1000, distance: DISTANCE / 1000, half: HALF / 1000 };
 
 export function slitIntensity(y: number, open: 'both' | 'watched' = 'both'): number {
   const s = y / SLIT.distance / SLIT.wavelength;

@@ -5,6 +5,8 @@ import { clear, drawFog, drawHat, drawHatch, hatchAll, type Hatch } from '../cal
 import { BRANCHES } from '../calculus/lessons/taylor';
 import { drawSloth } from '../calculus/lessons/taylor.draw';
 import type { Figure } from './types';
+import { drawDuck, WATER } from '../calculus/lessons/ftc.draw';
+import { even, LENGTH, strips, whale } from '../calculus/lessons/riemann';
 
 const hill = (x: number) => 0.9 * Math.sin(1.15 * x + 0.4) + 0.28 * Math.sin(2.7 * x);
 
@@ -71,49 +73,84 @@ const chain: Figure = {
   },
 };
 
-const lake = (x: number) => 1.15 + 0.62 * Math.sin(1.5 * x + 0.5) + 0.2 * Math.sin(3.4 * x);
-/** 切得越細，紙片越貼 */
+const TEALS = ['#4a9aab', '#5fb0b3', '#3b8299', '#79bcb8'];
+/** 色紙貼鯨魚：剪得越細越合身。和第 3 課是同一隻 */
 const riemann: Figure = {
-  view: { x: [-0.25, 5.25], y: [-0.35, 2.55] },
-  seconds: 7,
+  view: { x: [-0.4, 12.5], y: [-0.7, 5.4] },
+  seconds: 8,
   draw(p, k) {
-    const n = Math.round(3 * 10 ** (k * 1.0));
-    const w = 5 / n;
-    for (let i = 0; i < n; i++) {
-      const y = lake((i + 0.5) * w);
-      const box: Pt[] = [[i * w, 0], [(i + 1) * w, 0], [(i + 1) * w, y], [i * w, y]];
-      p.poly(box, { pen: 'red', fill: PENS.red.color, width: n > 14 ? 1.2 : 1.9, wobble: 0.5, seed: 50 + i });
+    const { g } = p;
+    const n = 2 ** Math.min(1 + Math.floor(k * 5), 5);
+    const edge = (from: number, to: number) => Array.from({ length: 25 }, (_, i) => from + ((to - from) * i) / 24).map((x): Pt => p.px([x, whale(x)]));
+    for (const [i, s] of strips({ cuts: even(n), pin: 0.5 }).entries()) {
+      const [x, y] = p.px([s.a, s.h]);
+      const [w, h] = [(s.b - s.a) * p.ux, s.h * p.uy];
+      g.fillStyle = TEALS[(i * 3 + (i >> 2)) % 4];
+      g.fillRect(x, y, w, h);
+      // 貼到外面的：紙和背中間的那塊塗紅
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
+      g.beginPath();
+      g.moveTo(x, 0);
+      edge(s.a, s.b).forEach((q) => g.lineTo(...q));
+      g.lineTo(x + w, 0);
+      g.fillStyle = PENS.red.color;
+      g.fill();
+      g.restore();
+      g.strokeStyle = PAPER;
+      g.lineWidth = n > 16 ? 0.8 : 1.4;
+      g.strokeRect(x, y, w, h);
     }
-    p.line([-0.3, 0], [5.3, 0], { pen: 'pencil' });
-    p.curve(lake, { from: 0, to: 5, width: 3, seed: 2 });
+    p.line([-0.4, 0], [12.5, 0], { pen: 'pencil' });
+    p.curve(whale, { from: 0, to: LENGTH, width: 3, seed: 3 });
+    p.line([LENGTH, whale(LENGTH)], [LENGTH, 0], { width: 3, seed: 4 });
+    p.line([0, 0], [0, whale(0)], { width: 3, seed: 5 });
+    p.curve([[12, 0.8], [11.3, 0.66], [10.5, 0.68], [9.8, 0.85], [9.3, 1.14]], { width: 2.4, seed: 6 });
+    p.dot([9.6, 1.95], { r: Math.max(p.ux * 0.13, 2.4) });
   },
 };
 
-const flow = (t: number) => 0.75 + 0.55 * Math.sin(2.1 * t) - 0.1 * t;
-/** 水龍頭開多大，水箱就漲多快 */
+const flow = (t: number) => 0.78 + 0.55 * Math.sin(2.1 * t) - 0.1 * t;
+/** 水龍頭開多大，小鴨就浮多快 */
 const ftc: Figure = {
-  view: { x: [-0.2, 5.6], y: [-0.35, 2.1] },
+  view: { x: [-0.2, 5.6], y: [-0.35, 2.3] },
   seconds: 7,
   loop: 'again',
   draw(p, k) {
     const T = 3.4;
     const t = T * k;
+    const { g } = p;
     p.line([0, 0], [T + 0.15, 0], { pen: 'pencil' });
-    p.area(flow, 0, t, { fill: PENS.ink.color, seed: 4 });
+    if (t > 0.01) {
+      g.beginPath();
+      g.moveTo(...p.px([0, 0]));
+      for (let i = 0; i <= 40; i++) g.lineTo(...p.px([(t * i) / 40, flow((t * i) / 40)]));
+      g.lineTo(...p.px([t, 0]));
+      g.fillStyle = WATER;
+      g.fill();
+    }
     p.curve(flow, { from: 0, to: T, pen: 'pencil', width: 1.4, alpha: 0.7, seed: 4 });
     if (t > 0.03) p.curve(flow, { from: 0, to: t, width: 3, seed: 4 });
-    p.dot([t, flow(t)], { pen: 'red', r: 5 });
+    p.line([t, 0], [t, flow(t)], { pen: 'red', width: 3.4, seed: 5 });
     // 積分用解析式算，水位才會和左邊塗的面積一模一樣
-    const F = (x: number) => 0.75 * x + (0.55 / 2.1) * (1 - Math.cos(2.1 * x)) - 0.05 * x * x;
-    const level = (F(t) / F(T)) * 1.55;
+    const F = (x: number) => 0.78 * x + (0.55 / 2.1) * (1 - Math.cos(2.1 * x)) - 0.05 * x * x;
     const [a, b] = [4.05, 5.35];
-    if (level > 0.02) {
-      p.poly([[a, 0], [b, 0], [b, level], [a, level]], { fill: PENS.ink.color, stroke: false, seed: 7 });
-      p.line([a, level], [b, level], { width: 2.8, seed: 8 });
+    const level = 0.25 + (F(t) / F(T)) * 1.05;
+    const [x0, y0] = p.px([a, level]);
+    const [x1, y1] = p.px([b, 0]);
+    const mid = (x0 + x1) / 2;
+    if (k < 1) {
+      const thick = 7 * flow(t) * (p.ux / 70);
+      g.fillStyle = WATER;
+      g.fillRect(mid - thick / 2, 0, thick, y0);
     }
-    p.poly([[a, 1.85], [a, 0], [b, 0], [b, 1.85]], { close: false, pen: 'pencil', width: 2.6, seed: 9 });
-    const drip = 1.98 - ((k * 30) % 1) * (1.9 - level);
-    if (k < 1) p.dot([(a + b) / 2, Math.max(drip, level)], { r: 2 + 2.4 * flow(t) });
+    g.fillStyle = WATER;
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    p.line([a, level], [b, level], { width: 2.4, seed: 8, color: '#2b7fa8' });
+    p.curve([[a, 2.1], [a, 0], [b, 0], [b, 2.1]], { width: 2.8, seed: 9 });
+    drawDuck(g, [mid + p.ux * 0.06, y0], p.ux * 0.95, 0.05 * Math.sin(k * 40));
   },
 };
 

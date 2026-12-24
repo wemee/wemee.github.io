@@ -1,3 +1,4 @@
+import { createRng } from '@/lib/kit/rng';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Clock } from './clock';
@@ -333,7 +334,20 @@ describe('教練', () => {
     const { said } = listen(30, (tick, c) => (tick < 300 ? tick % 15 === 0 : (bot ??= createBot(c, { spread: 1 }))()));
     expect(said.at(-1)!.hint).toBe('good');
     const slow = listen(60, off(-11)).said.map((s) => s.at);
+    expect(slow.length).toBeGreaterThan(8);
     for (let i = 1; i < slow.length; i++) expect(slow[i] - slow[i - 1]).toBeGreaterThan(3);
+  });
+
+  it('十拳中七拳的人不洗版：「看準」最多兩次，每一句（包括「對」）都留得到三秒', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const rng = createRng(seed + 90);
+      let bot: (() => boolean) | undefined;
+      // 每一拳差 0.1 秒上下，偶爾漏看一箱
+      const { said } = listen(180, (_, c) => (bot ??= createBot(c, { spread: 6, seed }))() && !rng.chance(0.08));
+      expect(said.filter((s) => s.hint === 'watch').length).toBeLessThanOrEqual(2);
+      expect(said.length, `${seed}：${said.map((s) => s.hint)}`).toBeLessThanOrEqual(12);
+      for (let i = 1; i < said.length; i++) expect(said[i].at - said[i - 1].at).toBeGreaterThan(3);
+    }
   });
 });
 

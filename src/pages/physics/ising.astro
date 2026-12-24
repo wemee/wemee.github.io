@@ -9,6 +9,7 @@ import PhysicsLayout from '@/layouts/PhysicsLayout.astro';
 import Bet from '@/components/physics/Bet.astro';
 import Instrument from '@/components/physics/Instrument.astro';
 import Knob from '@/components/physics/Knob.astro';
+import Num from '@/components/physics/Num.astro';
 import PushButton from '@/components/physics/PushButton.astro';
 import Scope from '@/components/physics/Scope.astro';
 import Toggle from '@/components/physics/Toggle.astro';
@@ -61,13 +62,13 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
             <i class="bulb"></i>
             <div class="tube"><i id="is-mercury"></i></div>
             <div class="ticks">
-              {ticks.map((t) => <i class:list={{ half: Math.round(t * 10) % 5 === 0 }} style={`left:${along(t)}%`}>{Math.round(t * 10) % 5 === 0 && <span class="ph-num">{t.toFixed(1)}</span>}</i>)}
-              <b class="critical" id="is-critical" style={`left:${along(T_CRITICAL)}%`} hidden><span class="ph-num">2.27</span></b>
+              {ticks.map((t) => <i class:list={{ half: Math.round(t * 10) % 5 === 0 }} style={`left:${along(t)}%`}>{Math.round(t * 10) % 5 === 0 && <span class="ph-num"><Num text={t.toFixed(1)} /></span>}</i>)}
+              <b class="critical" id="is-critical" style={`left:${along(T_CRITICAL)}%`} hidden><span class="ph-num"><Num text="2.27" /></span></b>
             </div>
           </div>
         </div>
 
-        <Bet id="is-bet" class="heat" ask="慢慢加熱，還剩幾成站同一邊？" how="左邊冷、右邊熱。在螢幕上畫一條線。" go="加熱">
+        <Bet id="is-bet" class="heat" ask="慢慢加熱，還剩幾成站同一邊？" how="左邊冷、右邊熱。在螢幕上畫一條線。" go="加熱" over="ask">
           <Knob id="is-temp" label="溫度" min={1} max={3.5} step={0.01} value={1.5} marks={[1, 1.5, 2, 2.5, 3, 3.5]} size={80} color="red" />
         </Bet>
 
@@ -166,10 +167,8 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   .heat :global(.how) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .heat { position: relative; }
   .heat :global(.stake) { flex-wrap: nowrap; gap: 10px; }
-  .side .heat :global(.go) { min-width: 74px; padding-inline: 13px; font-size: 20px; letter-spacing: 0.04em; white-space: nowrap; }
-  /* 判語蓋在問題上面，螢幕不高的時候才不用往下找 */
-  .heat[data-state='told'] :global(.ask) { display: none; }
-  .heat :global(.told) { order: -1; font-size: 15px; line-height: 1.6; padding-inline: 13px; }
+  .side .heat :global(.go) { padding-inline: 13px; font-size: 20px; letter-spacing: 0.04em; }
+  .heat :global(.told) { font-size: 15px; line-height: 1.6; padding-inline: 13px; }
   .heat[data-state='told'] :global(.told) { padding-block: 11px 9px; margin-bottom: 4px; }
   .side :global(.heat) { gap: 6px; }
   .side :global(.heat .ask) { font-size: 19px; }
@@ -223,7 +222,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
 </style>
 
 <script>
-  import { bet, button, knob, scope, toggle, type Beam } from '@/lib/physics/bench';
+  import { bet, button, createRests, knob, scope, toggle } from '@/lib/physics/bench';
   import { clamp, lerp, reducedMotion } from '@/lib/kit/juice';
   import { createLoop } from '@/lib/kit/loop';
   import { debug } from '@/lib/kit/debug';
@@ -496,22 +495,12 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
   });
   crt.overlay((beam) => {
     const curve = truth ?? heating?.curve;
-    if (curve && curve.length > 1) {
-      beam.line(curve, { width: 3 }, axis);
-      keepClear(beam, curve);
-    }
+    if (curve && curve.length > 1) beam.line(curve, { width: 3 }, axis);
     beam.dot(model.t, model.majority, 5);
     beam.text('全部站同一邊', 3.5, 1, { anchor: 'right', color: '#7fd3a5' });
     beam.text('一半一半', 1, 0.5, { color: '#7fd3a5' });
     if (!line.values && !curve) beam.text('用手指在這裡畫你猜的線', 2.25, 0.75, { anchor: 'center', color: '#ffb52e' });
   });
-  /** 「我猜」兩個字只會避開 beam.text 寫過的地方。沿著量出來的線寫一串空白，它就連線也一起避開 */
-  function keepClear(beam: Beam, curve: number[]) {
-    for (let i = 1; i < curve.length; i++) {
-      const steps = Math.ceil(Math.hypot(beam.px(axis[i]) - beam.px(axis[i - 1]), beam.py(curve[i]) - beam.py(curve[i - 1])) / 9);
-      for (let k = 0; k < steps; k++) beam.text(' ', lerp(axis[i - 1], axis[i], k / steps), lerp(curve[i - 1], curve[i], k / steps), { size: 10, anchor: 'center' });
-    }
-  }
   const line = crt.sketch({ points: HEATING.points, start: 1, onChange: () => game.arm() });
 
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -581,6 +570,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     },
   });
   let finish: () => void = () => {};
+  const rests = createRests();
   /** 量一次要掃 7450 次，用 8 秒左右演完 */
   const HEAT_PACE = 930;
 
@@ -698,6 +688,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
     element: $('.scope'),
     update(dt) {
       time += dt;
+      rests.tick(dt);
       if ((peel -= dt) <= 0) tell(null);
       ghost(dt);
       calm = pressing ? 0 : calm + dt;
@@ -718,7 +709,7 @@ const ticks = Array.from({ length: 26 }, (_, i) => +(1 + i * 0.1).toFixed(1));
           truth = heating.curve.slice();
           heating = null;
           hush(0.6);
-          setTimeout(() => finish(), 500);
+          void rests.rest(0.5).then(() => finish());
         }
       } else if (near) {
         // 高倍時一幀不到一次掃描，照比例翻；低倍攢成整數次
