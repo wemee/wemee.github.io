@@ -10,7 +10,7 @@ import { HAND_MASS, Night, type Hand } from '@/lib/physics/nbody/Night';
 import { TARGETS } from '@/lib/physics/nbody/targets';
 
 const EIGHT = TARGETS[0];
-/** 再精彩也只演這麼久（秒）：後面還有十五間 */
+/** 再精彩也只演這麼久（秒）：後面還有十七間 */
 const LONGEST = 18;
 /** 太早把星星甩掉、剩兩顆互繞，看幾秒就換 */
 const DULL = 3;

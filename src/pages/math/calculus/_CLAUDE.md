@@ -7,6 +7,14 @@ session can pick up modifications without re-deriving context.
 
 - 專區首頁（`index.astro`）已經換成作業簿封面：一座山，按住一直放大（`src/lib/math/covers/flat.ts`、`flatMount.ts`）。課的順序、名稱、介紹都從 `src/data/works.ts` 的 `series: 'calculus'` 來，**加一課不用改首頁**，但要在 `src/lib/math/figures/` 加一格同名的小圖（`figures.test.ts` 會提醒）。
 - 新的課程頁一律用 `src/layouts/MathLayout.astro` 和 `src/components/math/README.md` 的零件。下面寫的 `MathLessonLayout`、`MathPageNav`、`calculus.css`、`MATH_SECTIONS` 是舊骨架，只給還沒換的課用；最後一課換完就整組刪掉，這份文件下面的舊段落也一起刪。
+- **第 1、2 課已換成新骨架**（在 `src/lib/math/calculus/lessons/`；`X.ts` 算、`X.draw.ts` 畫、`X.mount.ts` 接線，旁邊有測試）：
+  - `slope-tangent`：曲線是一隻貓的背，放大鏡轉鏡框放大到 1 千萬倍。高倍率不可以寫 `f(x+v) − f(x)`，會整片鋸齒；每一項都有自己的 `rise(x, v)`（tanh、高斯、√ 都先把相減化掉）。兩隻耳朵在 ×1 幾乎一樣，`EARS.round` 是圓的、`EARS.sharp` 真的是尖的。炸毛是魏爾施特拉斯函數，倍率越高加越多層。紅筆的評語由 `remarkAt`、過關的章由 `sealAt` 現找空位（先評語、後章），不要在 CSS 寫死位置。第二幕 `slope-pen`：推著尺走，描出導數，填導數表。
+  - `chain-rule`：三顆非圓齒輪（`Train`）。第二顆的輪廓是 ρ(φ)=1+bend·cos3φ，另外兩顆照它滾出來；咬合點永遠在軸心連線上，兩段半徑的比就是這一刻的倍率。軸距用二分法解，轉一圈才會剛好對上。改 `LOBES`、`AVERAGE`、`TEETH` 要一起看（齒數要能被瓣數整除）。第二幕 `chain-weave`：三把尺之間拉線，線散開、擠在一起、交叉就是倍率大於 1、小於 1、負的。按鈕、評語、尺、倍率各佔一塊，位置全部由 `roomOf`、`tagsOf` 算（測試掃過十五種紙、所有函數），不要在 CSS 寫死位置。
+  - 一頁有兩張紙的時候，骨架的甲上章會蓋在第一張；鏈式法則的挑戰在第二張，所以 `chain-weave.mount.ts` 自己把章搬過去。
+  - 有 id 的 `<Note>` 一定要有程式叫 `reveal`，漏了畫面不會壞、只是永遠不出現。`notes.test.ts` 從頁面讀出每一則，照提示做一遍來確認；加筆記要跟著加動作。
+- **第 5、6 課已換成新骨架**（同樣在 `src/lib/math/calculus/lessons/`，`X.ts` 算、`X.draw.ts` 畫、`X.mount.ts` 接線、`X.test.ts` 測）：
+  - `taylor`：樹懶的手臂就是泰勒多項式，差超過 `LOOSE` 就放開，後面接紅虛線。貼紙上的數字是 k 階導數（還沒除 k!）。轉紙是把 `land(x, y)`（複數平面上的高度）一條一條疊出來，前半邊剪掉才看得到樹懶；`tilt` 是 0 的時候 `place()` 剛好等於一般的 x、y 圖。第三根 `e^(−1/x²)` 要轉過紙才會出現。果子的位置動了要重跑測試裡的「兩顆果子」，太靠邊會抓不到。
+  - `gradient`：地形是一張睡著的臉，`FACE` 裡一塊一塊鐘形疊起來，偏導是解析式。改任何一塊都會動到「從鼻頭要多大步才跳得過鼻孔」，測試會擋。`FLATS` 的位置會自己用牛頓法修準，但名字要對得上。整張圖只有鉛筆短線，方向就是梯度，所以不要另外畫輪廓。霧散之後整張臉快取成一張圖（`base`），改尺寸會重畫。滾出去的人停在 `GUTTER` 那一圈，`frame()` 照它決定臉要畫多大，才不會停到角落的面板底下；字的位置由 `findRoom()` 找。換起點（`STARTS`）、加面板、改字都要讓 `gradient.mount.test.ts` 過，它會連玩五輪、在六種螢幕上到處放人。每走一次、換一輪都從 `wipe()` 開始，不要自己清一半。
 - 數學算式（矩陣分解、分布、數值方法）的純函式照樣可以用，換的是畫面。
 - **第 3、4 課也換成新骨架了**（同樣在 `src/lib/math/calculus/lessons/`）。下面表格和檔案清單裡的 `RiemannScene`、`FTCScene` 已經刪掉。
   - `riemann`：用色紙貼滿一隻抹香鯨。「真正的面積」（`TRUTH`、`areaTo`）是很細的辛普森積分，遠比畫面上的位數準。老師說的每一句話都從 `review()` 來：先看圖釘在哪、紙剪得平不平均再決定，`riemann.test.ts` 守著「照著做一定會變好」。數字那幾行自己墊了紙色，底下印著 12×4 的方格和標了「1 格」的那一格。兩題的門檻（8 張貼錯 1.8 格、64 張差 0.01 格）量過：平均切、釘在紙邊都過不了，改鯨魚的形狀要重看 `riemann.test.ts`。「紅的剪去補」是紅角繞圖釘轉 180°，補得進去是因為曲線在圖釘附近幾乎是直的。第二幕 `riemann-race`：四種量法賽跑，跑道刻的是對到小數第幾位。
@@ -15,18 +23,17 @@ session can pick up modifications without re-deriving context.
 ## What's here
 
 6-page teaching subsection covering single-variable through intro
-multivariable calculus. 5 pages use Canvas 2D; the gradient page uses
-Three.js. Pages mirror the structure of `/math/linalg/` (sibling
+multivariable calculus, all Canvas 2D. Pages mirror the structure of `/math/linalg/` (sibling
 handoff at `src/pages/math/linalg/CLAUDE.md`).
 
 | Slug             | Chapter | Tech       | Scene class           |
 |------------------|---------|------------|-----------------------|
-| `slope-tangent`  | 1       | Canvas 2D  | `SlopeTangentScene`   |
-| `chain-rule`     | 1       | Canvas 2D  | `ChainRuleScene`      |
+| `slope-tangent`  | 1       | 新骨架     | `lessons/slope-*`     |
+| `chain-rule`     | 1       | 新骨架     | `lessons/chain-*`     |
 | `riemann`        | 2       | Canvas 2D  | `RiemannScene`        |
 | `ftc`            | 2       | Canvas 2D  | `FTCScene`            |
-| `taylor`         | 3       | Canvas 2D  | `TaylorScene`         |
-| `gradient`       | 3       | Three.js   | `GradientScene`       |
+| `taylor`         | 3       | 新骨架     | `lessons/taylor*`     |
+| `gradient`       | 3       | 新骨架     | `lessons/gradient*`   |
 
 Live at https://wemee.github.io/math/calculus/
 
@@ -56,18 +63,11 @@ src/
 │   │                             # slope-tangent / chain-rule / riemann /
 │   │                             # ftc / taylor. Each has f, fPrime, range,
 │   │                             # optional yRange, optional taylor coef gen.
-│   ├── presets3d.ts              # FUNCTION_PRESETS_3D — 2-variable presets
-│   │                             # for gradient page. Each has f, fx, fy,
-│   │                             # range, optional zRange.
-│   ├── SlopeTangentScene.ts      # Function + secant line + tangent line
-│   ├── ChainRuleScene.ts         # Two stacked plots: f and g∘f, shared x
+│   ├── lessons/                  # 六課都在這裡（新版）
 │   ├── RiemannScene.ts           # Function + n rectangles (left/mid/right)
-│   ├── FTCScene.ts               # Top: f(t) with shaded area; bottom: F(x)
-│   │                             # with tangent. F is precomputed via
-│   │                             # midpoint quadrature into a sample cache.
-│   ├── TaylorScene.ts            # f curve + T_n polynomial approximation
-│   └── GradientScene.ts          # Three.js: 3D surface + gradient arrow +
-│                                 # direction arrow + slope bar. Z-up camera.
+│   └── FTCScene.ts               # Top: f(t) with shaded area; bottom: F(x)
+│                                 # with tangent. F is precomputed via
+│                                 # midpoint quadrature into a sample cache.
 └── pages/math/calculus/
     ├── index.astro               # 封面＋目錄（資料從 works.ts 來）
     ├── slope-tangent.astro
@@ -75,7 +75,7 @@ src/
     ├── riemann.astro
     ├── ftc.astro
     ├── taylor.astro
-    ├── gradient.astro            # Uses `gradient-container` div (not canvas)
+    ├── gradient.astro
     └── CLAUDE.md                 # This file
 ```
 
@@ -101,22 +101,17 @@ below the main interactive grid. Math notation uses the `tex()` helper:
 - Display: `<div class="my-4 flex justify-center" set:html={tex('...', true)} />`
 
 ### Edit a function preset
-- 1D presets (slope-tangent, chain-rule, riemann, ftc, taylor):
+- 1D presets (slope-tangent, chain-rule, riemann, ftc):
   `src/lib/math/calculus/presets.ts` — `FUNCTION_PRESETS`
-- 3D presets (gradient): `src/lib/math/calculus/presets3d.ts` —
-  `FUNCTION_PRESETS_3D`
 
 Each preset entry shape:
 - 1D: `{ id, label, f, fPrime, range, yRange?, taylor? }` — taylor is a
   `(a, n) => coefficient` generator; only set for functions with clean
   closed-form expansions (parabola, cubic, sin, cos, exp, reciprocal).
-  Taylor page filters to presets with `taylor` defined.
-- 3D: `{ id, label, f, fx, fy, range, zRange? }` — partial derivatives
-  must be exact (closed-form), not numerical.
 
 ### Add a brand-new page (e.g. Chapter 4: 神經網路應用)
 1. Create `src/pages/math/calculus/<slug>.astro` (copy structure from
-   `slope-tangent.astro` for 2D or `gradient.astro` for 3D). The page wraps its
+   `riemann.astro` for 2D or `gradient.astro` for 3D). The page wraps its
    body in `<MathLessonLayout section="calculus" slug="<slug>" seoTitle="..."
    seoDescription="...">` with a `<p slot="tagline" ...>` lede — the layout
    renders the breadcrumb, chapter eyebrow, emoji+title and the trailing
@@ -132,9 +127,7 @@ Each preset entry shape:
 ### Add a new Scene class
 If the new visualisation is unlike existing ones, create
 `src/lib/math/calculus/<Name>Scene.ts`. Extend `Canvas2DBase` for 2D
-(get DPR scaling + resize + rAF dedup for free). For 3D, model on
-`GradientScene.ts` — it inlines its own Three.js boilerplate rather than
-extending a base, mirroring the linalg pattern.
+(get DPR scaling + resize + rAF dedup for free).
 
 ## Conventions
 
@@ -146,7 +139,7 @@ The scene's constructor synchronously calls `emitUpdate()` → `onUpdate` →
 ReferenceError that silently kills the rest of the DOMContentLoaded
 callback (including all slider/preset listeners).
 
-This was discovered live during slope-tangent dev. The fix is purely
+The fix is purely
 ordering — keep this pattern when copying a page:
 
 ```ts
@@ -171,12 +164,6 @@ document.addEventListener('DOMContentLoaded', () => {
 - Integration (riemann, ftc): midpoint rule. Ground-truth integral in
   `RiemannScene` uses 10 000 sub-intervals; `FTCScene` caches F samples
   at 200 plot-grid points via 200-sub-interval midpoint rule per point.
-- Taylor coefficients come from the preset's `taylor(a, n)` generator,
-  not numerical differentiation. For sin/cos, that's
-  `sin(a + nπ/2) / n!` etc. — closed-form, no rounding.
-- Gradient (3D): preset's `fx`, `fy` are exact closed-form partials.
-  `|∇f|` and angle computed from those; directional derivative is
-  `fx·cosθ + fy·sinθ` — the dot product of ∇f with v.
 
 ### Canvas 2D rendering
 - All Canvas2DBase subclasses draw in CSS-pixel coordinates (DPR is
@@ -187,27 +174,9 @@ document.addEventListener('DOMContentLoaded', () => {
 - Functions are sampled at 200–320 points. Curves are stroked as one
   polyline with `started = false` resets on non-finite samples so
   poles (like 1/(1-x) at x=1) break the line cleanly.
-- Stacked sub-plots (chain-rule, ftc): use a `PlotRect` interface to
+- Stacked sub-plots (ftc): use a `PlotRect` interface to
   carry the rect bounds + y-range together; the draw functions take
   rect explicitly so the same code handles top/bottom.
-
-### Three.js (gradient page only)
-- **Z is the height axis.** `camera.up.set(0, 0, 1)` overrides Three.js's
-  default y-up so OrbitControls orbits around Z. Without this the
-  surface tilts in screen space.
-- Surface is a deformed `PlaneGeometry` (80×80 segments) translated so
-  its centre aligns with the function's domain centre. Vertex colours
-  use a low→mid→high palette from height (z) values.
-- Wireframe overlay is built from a separate 14×14 `PlaneGeometry`
-  (coarser than the fill mesh — wireframe at 80 segments is visual noise).
-- Gradient arrow: `THREE.ArrowHelper`, length capped at 2.0 world units
-  so very steep gradients don't escape the plot.
-- Direction arrow: always unit length on xy-plane.
-- Slope bar: a `THREE.Line` from `(x₀+cosθ, y₀+sinθ, 0)` up to
-  `(..., D_v f)`. Visualises "walk one unit, z changes by D_v f".
-- Render-on-demand: `scheduleRender()` queues a single rAF. OrbitControls
-  fires `change` events on every micro-movement, which calls
-  `scheduleRender` — so damping easing keeps ticking without a free loop.
 
 ### Astro
 - Every page uses `<MathLessonLayout section="calculus" slug="..." seoTitle="..." seoDescription="...">` (which itself wraps `BaseLayout currentPage="math"`).
@@ -242,15 +211,13 @@ plus the `tagline` slot for 2.
 
 - **Limit definition / ε–δ rigour**: skipped because the explorable
   visualisation makes the limit feel intuitive without the symbolic machinery.
-  Mentioned in passing on slope-tangent.
+  slope-tangent 的空格填數字就是它的白話版，頁尾有一段講 h 為什麼不必是 0。
 - **Improper integrals / convergence tests**: out of scope for an intro arc.
 - **Differential equations**: too big a topic; would be its own subsection.
 - **Multivariable integrals (double, triple, line, surface)**: deferred to
   a possible future expansion. The gradient page touches multivariable but
   only the differential side.
-- **Tangent plane visualisation on gradient page**: could be added but
-  decided the arrow + slope bar reads more clearly than a tilted patch.
-- **Drag-on-canvas for x₀** (slope-tangent etc.): slider-only for now;
+- **Drag-on-canvas for x₀**: slider-only for now;
   mobile touch interactions need careful design.
 
 ## Planned but not shipped: Chapter 4 — 神經網路應用
@@ -258,8 +225,8 @@ plus the `tagline` slot for 2.
 Discussed with the owner — to be added later. Three planned pages:
 - `backprop` — small 2-2-1 NN, forward + backward pass with the chain rule
   highlighted on each edge. (Canvas 2D, ~200 lines)
-- `gradient-descent` — 3D loss surface; SGD / Momentum / Adam trajectories.
-  (Three.js, can reuse `GradientScene` boilerplate)
+- `gradient-descent` — SGD / Momentum / Adam trajectories. 第 6 課的臉和
+  `walk()` 可以直接拿來用
 - `activation-zoo` — sigmoid / ReLU / tanh / softmax + their derivatives
   side-by-side. (Canvas 2D, simpler)
 
@@ -271,8 +238,8 @@ classes) already supports adding pages without changes.
 
 - `gradient.astro` links to `/math/calculus/chain-rule` (for backprop preview)
 - `gradient.astro` links to `/math/dot-product` (geometry of D_v f = ∇f · v)
-- `gradient.astro` links to `/math/linalg/` (SVD / max singular vector)
-- `taylor.astro` links to `/math/fourier` (Taylor vs Fourier as different bases)
+- `gradient.astro` links to `/math/linalg/` (梯度是 1×2 的矩陣，最敏感的方向)
+- `taylor.astro` links to `/math/calculus/slope-tangent/`（只貼兩張就是切線）和 `/math/fourier`
 
 ## Common modifications (recipes)
 
@@ -283,10 +250,7 @@ Find the paragraph in the page's `.astro` file inside the
 ### "Add a preset to the function picker"
 1D: append to `FUNCTION_PRESETS` in `presets.ts`. The new preset will show
 on every page that filters for it. Check each page's frontmatter for
-`presetSubset` filter (e.g. slope-tangent skips reciprocal because of pole).
-
-3D: append to `FUNCTION_PRESETS_3D` in `presets3d.ts`. Auto-appears on
-gradient page.
+a filter. 新骨架的課自己挑：`SPECIMENS`（slope-pen.ts）、`MACHINES`（chain-weave.ts）。
 
 ### "The default x range / step is too small"
 Edit the page's `<input type="range">` `min`/`max`/`step` attributes
@@ -307,16 +271,12 @@ prev/next automatically. 首頁目錄的順序看 `works.ts` 的 `order`。
   check if anything is `display: none` until JS toggles it.
 - **Numbers showing `-0`**: `formatTick` in scenes normalizes near-zero
   to `'0'`. If you see `-0`, the value didn't go through `formatTick`.
-- **Three.js surface looks tilted**: `camera.up.set(0, 0, 1)` missing.
 - **KaTeX raw text**: `set:html=` missing on the receiving element.
-- **`taylor` page missing presets**: only presets with `taylor` field
-  appear (page filters by `typeof p.taylor === 'function'`). Add a
-  `taylor: (a, n) => ...` generator to presets you want to expose.
 
 ## Git history quick reference
 
 - Branch landed: `feat(calculus)/<TBD on commit>` — Step 1: foundations
   (mathSections.ts, MathPageNav, Canvas2DBase, calculus.css, presets);
-  Step 2: slope-tangent + index (incl. TDZ bug discovery and fix);
+  Step 2: slope-tangent + index;
   Steps 3a–d: chain-rule, riemann, ftc, taylor; Step 4: gradient (3D);
   Step 5: navbar + math/index wiring + this handoff.

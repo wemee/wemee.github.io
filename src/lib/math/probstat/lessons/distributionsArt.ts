@@ -425,11 +425,11 @@ function board(rig: Rig, q: Dials, t: number): void {
   g.fill();
   brush(g, [[exit - 15 * s, end + 2 * s], [exit - 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 4, taper: 0 });
   brush(g, [[exit + 15 * s, end + 2 * s], [exit + 8 * s, end + 22 * s]], 'ink', { width: 2.8 * s, seed: 5, taper: 0 });
-  const size = 15 + 6 * s;
-  // 三角形上窄下寬：手機沒地方寫在旁邊，就全部寫在右上角
+  // 三角形上窄下寬：手機沒地方寫在旁邊，就全部寫在右上角，小一號才不會碰到斜邊
   const small = s < 0.8;
+  const size = (small ? 12.5 : 15) + 6 * s;
   const side = small ? p.px([EDGE + 0.4, 0])[0] : cx + half + 26 * s;
-  const y = small ? top + 58 * s : end - size * 2.9;
+  const y = small ? top + 58 * s - 12 : end - size * 2.9;
   const align = small ? 'right' : 'left';
   [['c', `n = ${q.n} 排`], ['p', `往右 p = ${num(q.p)}`], ['q', `往左 ${num(1 - q.p)}`]].forEach(([part, words], i) => p.text(words, p.inv([side, y + size * 1.4 * i]), { part, size, align }));
 }

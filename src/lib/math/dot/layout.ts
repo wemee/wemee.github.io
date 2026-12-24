@@ -284,7 +284,7 @@ export function tagsOf(p: Plot, s: TasteState, left: number, memo?: Memo): Tag[]
     let sum = 0;
     for (const f of fixed) sum += 100 * intoBox(b, f);
     for (const t of taken) sum += 25 * intoBox(b, t);
-    for (const t of print) sum += 9 * intoBox(b, t);
+    for (const t of print) sum += 40 * intoBox(b, t);
     plates.forEach(({ at, r }, j) => (sum += 8 * intoDisc(b, at, j === i ? r - 1 : j === WATER ? r * 0.7 : plateOf(p) * p.ux * (s.focus === j ? POP : 1))));
     sum += 22 * (intoDisc(b, tip, BLOB + 3) + intoDisc(b, knob, BLOB + 3));
     // 只有正在說的那一盤要讓開箭頭、影子和垂直線；大家都讓的話，箭頭一轉滿桌的字都在跳

@@ -62,7 +62,7 @@ describe('稜線的名牌', () => {
   it.each([['390', PHONE], ['360', SMALL]] as const)('%s：人在起點的時候，「稜線」和「拖我」都看得到', (_, view) => {
     const side = tagSide('right', seat(view), walker(view, FIRST_KM), view);
     expect(side).toBe('left');
-    for (const box of walker(view, FIRST_KM)) expect(touches(box, seat(view)[side])).toBe(false);
+    for (const box of walker(view, FIRST_KM)) expect(touches(box, seat(view)[side!])).toBe(false);
   });
   it('人走遠了也不會換來換去；繞到左邊擋住才換回去', () => {
     for (const km of [0.1, 0.2, 0.5, 1.6]) expect(tagSide('left', seat(PHONE), walker(PHONE, km), PHONE)).toBe('left');

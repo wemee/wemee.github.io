@@ -252,18 +252,23 @@ export function mountRooms(): void {
     plan.doors.forEach(({ at: [x, y], wall, flip }, i) => {
       if (!open[i]) return;
       const side = flip ? 1 : -1;
-      const s = phone ? 14 : 18;
+      // 矮的手機，門和房名靠得很近：字小一號、箭頭貼著數字
+      const low = phone && p.ux < 52;
+      const s = low ? 12 : phone ? 14 : 18;
+      const sp = low ? '' : ' ';
       const half = GAP * p.ux * 0.5;
       const [go, come] = flows[i];
-      const o2 = { pen: 'pencil' as const, size: s, part: 'flow' };
+      // 公式的兩行各指一個方向；平常點哪個數字都算「兩邊」
+      const o2 = { pen: 'pencil' as const, size: s, part: p.lit === 'there' ? 'there' : 'flow' };
+      const o3 = { ...o2, part: p.lit === 'here' ? 'here' : 'flow' };
       if (wall === 'v') {
-        p.text(`${go} →`, [x, y], { ...o2, dy: -half - s * 0.8, align: 'center' });
-        p.text(`← ${come}`, [x, y], { ...o2, dy: half + s * 0.8, align: 'center' });
+        p.text(`${go}${sp}→`, [x, y], { ...o2, dy: -half - s * 0.8, align: 'center' });
+        p.text(`←${sp}${come}`, [x, y], { ...o3, dy: half + s * 0.8, align: 'center' });
       } else {
-        p.text(`↓ ${go}`, [x, y], { ...o2, dx: side * (half + 7), dy: s * 1.05, align: flip ? 'left' : 'right' });
+        p.text(`↓${sp}${go}`, [x, y], { ...o2, dx: side * (half + (low ? 5 : 7)), dy: s * 1.05, align: flip ? 'left' : 'right' });
         // 直的平面圖，另一側緊貼著中間那道牆，兩個數字寫在同一邊
         const up = plan === TALL ? side : -side;
-        p.text(`↑ ${come}`, [x, y], { ...o2, dx: up * (half + 7), dy: -s * 1.05, align: up > 0 ? 'left' : 'right' });
+        p.text(`↑${sp}${come}`, [x, y], { ...o3, dx: up * (half + (low ? 5 : 7)), dy: -s * 1.05, align: up > 0 ? 'left' : 'right' });
       }
     });
   }

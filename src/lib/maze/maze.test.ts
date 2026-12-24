@@ -41,7 +41,7 @@ describe('十種挖法都挖出完美迷宮（全部連通、沒有圈）', () =
     open(loop, c, E);
     expect(isPerfect(loop)).toBe(false);
     const cut = digAll('dfs', 12, 12, { rng: createRng(1) }).maze;
-    const d = cut.cells.findIndex((v) => v & S);
+    const d = cut.cells.findIndex((v) => (v & S) > 0);
     close(cut, d, S);
     expect(isPerfect(cut)).toBe(false);
   });

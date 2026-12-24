@@ -37,6 +37,8 @@ export interface MapOptions {
   /** 固定 60Hz 的更新，做動畫邏輯用 */
   tick?(dt: number): void;
   onView?(view: View): void;
+  /** 地圖捲出畫面或分頁切走時收到 false，回來收到 true。持續的聲音要在這裡停 */
+  onVisible?(visible: boolean): void;
 }
 
 export interface MarkerOptions {
@@ -244,6 +246,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
 
   const loop = createLoop({
     element: el,
+    onVisible: options.onVisible,
     update(dt) {
       if (!still) time += dt;
       if (untouched && !still) show?.(time);
@@ -293,7 +296,7 @@ export function createMap(el: HTMLElement, options: MapOptions = {}): RfMap {
     loop,
     el,
     marker(o) {
-      const node = document.createElement(o.drag || o.onPress ? 'button' : 'div');
+      const node: HTMLElement = document.createElement(o.drag || o.onPress ? 'button' : 'div');
       if (node instanceof HTMLButtonElement) node.type = 'button';
       node.className = `rf-mark is-${o.icon}${o.drag ? ' can-drag' : ''}`;
       const size = o.size ?? 58;

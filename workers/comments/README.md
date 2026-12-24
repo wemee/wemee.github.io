@@ -33,6 +33,7 @@
 ```bash
 cd workers/comments
 npm install
+npm run check:types     # 型別檢查，部署前跑
 npm run deploy          # 部署 Worker
 npm run schema          # 套用 schema 到遠端 D1
 

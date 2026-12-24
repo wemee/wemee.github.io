@@ -31,5 +31,5 @@
 - 瀏覽器只記 `wemee:id-photo`：用途、相紙、自訂尺寸、每種印表機量到的長度。照片不存。
 - ibon 的可列印範圍官網沒寫，`PAPERS` 裡的 140×92 是照雷射印表機一般留白估的。誤差靠相紙上那把 10 公分的尺補回來。
 - 官方只寫「幾吋」沒寫公分的用途，`loose` 一定要說是通用尺寸，測試會擋。
-- 大字用 `public/fonts/noto-black-id-photo.woff2`，只含這件作品用到的字。改了招牌或按鈕的字要重做子集，不然會混到系統字。
+- 大字用 `public/fonts/noto-black-id-photo.woff2`，只含這件作品用到的字。改了招牌或按鈕的字就 `npm run fonts id-photo`，不然會混到系統字。
 - 加 `?debug`：`__work.state()`、`__work.take(file)`、`__work.makeFile('sheet')`。

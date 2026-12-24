@@ -1,63 +1,126 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import DigitRecognition from './_DigitRecognition';
+/**
+ * 手寫數字辨識。黑板上緣蹲著十個數字，你寫、它們搶著喊；它只有十個答案，所以騙得到。
+ * 網路、前處理、提示、錯題本在 src/lib/digits/（純邏輯），畫面在 _crew／_board／_chalk，互動在 _app.ts。
+ */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import { ask, CHALK_TEXT, LINES } from '@/lib/digits/words';
+import './_digits.css';
+
+const faq = [
+  {
+    q: '手寫數字辨識準不準？',
+    a: '用 MNIST 的一萬張測試圖考它，對 9,877 張，98.77%。不過那些是美國普查局員工和高中生寫的，乾乾淨淨、一次一個。換成螢幕上用手指寫的，或中間多一撇，它就沒那麼厲害了。',
+  },
+  {
+    q: '我畫一個愛心，它為什麼說是數字？',
+    a: '因為它只有十個答案。最後一層把十個分數換算成加起來剛好 100% 的機率，沒有「這不是數字」這個選項，所以再離譜的圖它都會挑一個，有時候還很肯定。',
+  },
+  {
+    q: '7 中間加一橫，為什麼常常認錯？',
+    a: '歐洲人常這樣寫 7，它練習的圖是美國人寫的，大多沒有那一橫。沒看熟的寫法，它就往看過的裡面找最像的，常常找到 3。',
+  },
+  {
+    q: '我寫的字會被傳出去嗎？',
+    a: '不會。第一次打開會下載 414 KB 的模型，之後每一筆都在你的手機或電腦上算，斷網也能繼續寫。騙到的字存在這個瀏覽器裡，清掉瀏覽資料就沒了。',
+  },
+  {
+    q: '可以用照片嗎？',
+    a: '可以。白紙黑字、一次一個數字，拍下來拖進來、貼上，或按「用照片」。光線不均勻沒關係，格線太深可能會被當成筆畫。',
+  },
+];
+
+const [askFirst, askThen] = ask(4, false);
+const font = `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap&text=${encodeURIComponent(CHALK_TEXT)}`;
 ---
-<BaseLayout currentPage="tools"
+<ToolLayout
+  workId="digit-recognition"
   title="手寫數字辨識"
-  description="在畫布上手寫數字，AI 即時辨識！使用 TensorFlow.js 在瀏覽器端運行深度學習模型，支援手機與電腦。"
+  description="在黑板上手寫數字，AI 邊寫邊猜！深度學習模型（CNN，用 MNIST 訓練）直接在瀏覽器裡辨識，看得到十個數字的機率和它眼中的 28×28，還可以想辦法騙它認錯。手機、電腦都能用，不用安裝，字跡不上傳。"
+  promise="你寫的字不會離開你的瀏覽器。模型下載一次，之後都在你這台上算，沒有上傳這一步。"
+  faq={faq}
 >
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+    <link rel="preload" as="fetch" href="/models/mnist/group1-shard1of1.bin" crossorigin="anonymous" />
+  </Fragment>
 
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-    <h1 class="text-3xl font-bold text-base-50 mb-4">✏️ 手寫數字辨識</h1>
-
-    <!-- 功能說明 -->
-    <div class="bg-accent-cyan/20 border border-accent-cyan rounded-lg p-4 mb-6">
-      <h5 class="font-bold text-accent-cyan mb-1">🧠 AI 在你的瀏覽器裡運行</h5>
-      <p class="text-base-400">
-        使用深度學習模型辨識手寫數字，<strong class="text-base-50">不需要網路連線</strong>，所有運算都在本地完成。
-      </p>
+  <div class="dr" id="dr">
+    <div class="perch" role="group" aria-label="十個數字。點一個，它會告訴你補哪裡才會變成它">
+      {Array.from({ length: 10 }, (_, n) => <button type="button" data-digit={n} aria-label={`問 ${n}：補哪裡才像你`}></button>)}
     </div>
 
-    <DigitRecognition client:load />
+    <div class="board">
+      <canvas class="wood" aria-hidden="true"></canvas>
 
-    <!-- 技術說明 -->
-    <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden mt-6 mb-8">
-      <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 flex items-center">
-        <span class="flex items-center">
-          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-blue text-base-50 text-sm font-bold mr-2">?</span>
-          這是怎麼運作的？
-        </span>
+      <p class="ask"><span>{askFirst}</span><span>{askThen}</span></p>
+      <button type="button" class="count" aria-label="看它的錯題本">{LINES.bookShort}<b>0/10</b></button>
+
+      <div class="slate" tabindex="0" role="application" aria-label="黑板。用滑鼠或手指寫；鍵盤用方向鍵移動粉筆，空白鍵下筆、提筆，Z 退一筆，Delete 擦掉">
+        <canvas class="chalk"></canvas>
+        <span class="yours" hidden>{LINES.yours}</span>
       </div>
-      <div class="p-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <h6 class="font-bold text-base-50 mb-1">模型架構</h6>
-            <p class="text-sm text-base-600">
-              輕量級 CNN，2 層卷積 + 1 層全連接，MNIST 準確度 98.77%。
-            </p>
-          </div>
-          <div>
-            <h6 class="font-bold text-base-50 mb-1">前端推理</h6>
-            <p class="text-sm text-base-600">
-              TensorFlow.js 載入模型，瀏覽器端運算，約 420KB。
-            </p>
-          </div>
-          <div>
-            <h6 class="font-bold text-base-50 mb-1">圖片預處理</h6>
-            <p class="text-sm text-base-600">
-              筆跡置中、縮放 28×28、正規化為黑底白字。
-            </p>
-          </div>
-          <div>
-            <h6 class="font-bold text-base-50 mb-1">Saliency Map</h6>
-            <p class="text-sm text-base-600">
-              計算輸入梯度，顯示哪些像素對預測影響最大。
-            </p>
-          </div>
+
+      <div class="prize" hidden>
+        <canvas aria-hidden="true"></canvas>
+        <button type="button">{LINES.poster}</button>
+      </div>
+
+      <div class="act">
+        <p class="note" role="status">{LINES.loading}</p>
+        <div class="picks">
+          <button type="button" class="claim" hidden></button>
+          <button type="button" class="other" hidden></button>
         </div>
       </div>
-    </div>
-  </div>
-</BaseLayout>
 
-<script is:inline src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+      <section class="book" aria-label={LINES.book}>
+        <h2><span>{LINES.book}</span> <b class="tally">0/10</b> <button type="button" class="poster" hidden>{LINES.poster}</button></h2>
+        <ol>
+          {Array.from({ length: 10 }, (_, n) => <li><button type="button" data-slot={n}><canvas></canvas></button></li>)}
+        </ol>
+      </section>
+
+      <section class="sight">
+        <h2>{LINES.sight} <small>{LINES.sightNote}</small></h2>
+        <canvas aria-hidden="true"></canvas>
+        <p class="why"></p>
+      </section>
+
+      <div class="ledge">
+        <button type="button" class="wipe"><i aria-hidden="true"></i><span>擦掉</span></button>
+        <button type="button" class="undo" disabled>退一筆</button>
+        <button type="button" class="photo">用照片</button>
+        <button type="button" class="mute" aria-label="靜音">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" /><path class="on" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <canvas class="actors" aria-hidden="true"></canvas>
+    <p class="say" aria-hidden="true"><span></span><small></small></p>
+    <p class="beg" aria-hidden="true"></p>
+    <p class="sr odds" role="status"></p>
+  </div>
+
+  <Fragment slot="about">
+    <h2>怎麼玩</h2>
+    <p>在黑板上寫一個 0 到 9，不用按任何按鈕，十個數字會邊看邊搶答，越有把握的站得越高。它認對了，就換你想辦法：補一撇、寫歪、寫很大、在旁邊點一點，只要人看得出來、它卻喊錯，就收進錯題本。不想照題目寫也行，按「對，是 7」這種按鈕，題目就換成你寫的。沒靈感的話停筆等一下，會有數字伸手告訴你補哪裡；點上面任何一個，它也會幫自己拉票。</p>
+    <h2>AI 怎麼辨識手寫數字</h2>
+    <p>這是一個卷積神經網路（CNN）：兩層卷積、兩層全連接，十萬五千多個參數，用 MNIST 手寫數字資料集訓練。你每寫一筆，它做三件事：</p>
+    <ol>
+      <li>影像前處理：找到你的字，縮進 20×20，放在 28×28 的正中間，黑底白字。「它看到的」那塊格子就是縮完的樣子，它看到的只有這些。</li>
+      <li>推論：把 784 個格子的亮度算過四層，得到十個分數。大約一百一十萬次乘法，一眨眼就算完。</li>
+      <li>Softmax：把分數換算成加起來 100% 的機率，最高的那個就是答案。</li>
+    </ol>
+    <h2>「補這裡」是怎麼算出來的</h2>
+    <p>把網路倒著算一遍，就知道每一格多一點白，對哪個數字最有利。這叫梯度，畫成圖就是顯著圖（Saliency Map）。這裡再多走一步：挑出最有用的幾筆，真的補上去重算一次，所以它說會變幾 %，就是幾 %。人看起來多一撇還是 4，它卻改口了，這種圖叫對抗樣本。</p>
+    <p>這個模型以前用 TensorFlow.js 跑，現在換成自己寫的一百多行，答案一樣。為什麼換掉，寫在〈<a href="/blog/mnist-browser-ml/">模型 414 KB，跑它的程式庫 1.4 MB</a>〉。</p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import './_app';
+</script>

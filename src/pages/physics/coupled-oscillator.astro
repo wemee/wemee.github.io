@@ -38,7 +38,7 @@ const brass = [
     </div>
     <Instrument skin="red" class="desk">
       <nav class="steps" aria-label="三題">
-        {acts.map((a, i) => <button type="button" data-go={a.id} aria-pressed={String(i === 0)}><i class="ph-num">{i + 1}</i>{a.name}</button>)}
+        {acts.map((a, i) => <button type="button" data-go={a.id} aria-pressed={i === 0 ? 'true' : 'false'}><i class="ph-num">{i + 1}</i>{a.name}</button>)}
       </nav>
 
       <div class="play" data-for="bet">

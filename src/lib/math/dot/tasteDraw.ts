@@ -2,7 +2,7 @@
 import { HAND, YELLOW, brush, write, type PenName, type Pt } from '../paper/pen';
 import { num, type Plot } from '../paper/plot';
 import { drawFood, drawPlate } from './foodArt';
-import { BLOB, axes, axisWords, boardOf, boxOf, castOf, handleAt, intoDisc, isSmall, lookBack, off, plateOf, platesOf, tagsOf, type Label, type TasteState } from './layout';
+import { BLOB, axes, axisWords, boardOf, boxOf, castOf, handleAt, intoBox, intoDisc, isSmall, lookBack, off, plateOf, platesOf, tagsOf, type Box, type Label, type TasteState } from './layout';
 import { FOODS, RING, WATER, cosine, degrees, dot, long, placed, ranking, shadow, type FoodId } from './taste';
 
 /* ------------------------------------------------ 三角板 */
@@ -164,7 +164,7 @@ export function drawTaste(p: Plot, s: TasteState, left = 0): void {
     p.ink(Array.from({ length: 41 }, (_, i): Pt => [c[0] + Math.cos(-1.2 + i * 0.163) * ring, c[1] + Math.sin(-1.2 + i * 0.163) * (ring - 0.8)]), { pen: 'red', width: small ? 2.8 : 3.4, seed: 60 });
   }
 
-  drawParts(p, s);
+  const numbers = drawParts(p, s);
 
   // 箭頭和黃點壓在所有盤子上面：能抓的東西永遠整顆看得到
   const blob = ([x, y]: Pt) => {
@@ -177,7 +177,9 @@ export function drawTaste(p: Plot, s: TasteState, left = 0): void {
   blob(p.px(handleAt(p, s)));
   p.arrow(O, s.tip, { width: small ? 4.2 : 5.4, head: small ? 15 : 20, seed: 50, part: 'a' });
   if (flat) p.dot(O, { pen: 'red', r: small ? 5 : 6.5, seed: 45, part: 'p' });
-  if (s.focus !== WATER) drawTag(p, tags[s.focus]);
+  // 名次貼著算式的數字，1.5 會看成 115；名字和數字搶位子，左上角已經有名字了。都讓數字
+  const { rank, name } = tags[s.focus];
+  if (s.focus !== WATER) drawTag(p, { rank: numbers.length ? undefined : rank, name: name && numbers.some((b) => intoBox(b, boxOf(name)) > 0) ? undefined : name });
 }
 
 function drawAxes(p: Plot): void {
@@ -196,7 +198,8 @@ function drawTag(p: Plot, { rank, name }: { rank?: Label; name?: Label }): void 
 
 /* ------------------------------------------------ 公式點到哪一項，圖上就指給你看 */
 
-function drawParts(p: Plot, s: TasteState): void {
+/** 回傳兩軸的數字寫在哪，名字要讓開 */
+function drawParts(p: Plot, s: TasteState): Box[] {
   const { g, lit } = p;
   const small = isSmall(p);
   const { at } = FOODS[s.focus];
@@ -220,6 +223,7 @@ function drawParts(p: Plot, s: TasteState): void {
     write(g, num(cast), ...aside(foot, 0.5, at, gap + size * 1.3), { pen: 'red', size, align: 'center' });
   }
 
+  const numbers: Box[] = [];
   // 鹹對鹹、重對重：兩枝箭頭各自在那條軸上有多長
   for (const [part, i] of [['x', 0], ['y', 1]] as const) {
     if (lit !== part) continue;
@@ -244,6 +248,7 @@ function drawParts(p: Plot, s: TasteState): void {
       // 長條快碰到紙邊，尾巴後面寫不下：改寫在長條旁邊，也讓開軸上的「甜」「鹹」
       if (spot[0] - wide / 2 < 2 || spot[0] + wide / 2 > p.w - 2) [spot[0], spot[1]] = [ex - way * (6 + wide / 2), ey - side * (13 + size / 2)];
       write(g, text, ...spot, { pen, size, align: 'center' });
+      numbers.push(boxOf({ text, x: spot[0], y: spot[1], size }));
     }
   }
 
@@ -257,6 +262,7 @@ function drawParts(p: Plot, s: TasteState): void {
       write(g, num(long(at)), ...aside(at, 0.5, s.tip, size), { pen: 'red', size, align: 'center' });
     }
   }
+  return numbers;
 }
 
 /** 箭頭和那一盤夾幾度。站到圓上以後只剩方向可以比，所以一直畫著 */

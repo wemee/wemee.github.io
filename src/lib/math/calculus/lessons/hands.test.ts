@@ -16,6 +16,7 @@ HTMLElement.prototype.setPointerCapture = () => {};
 
 const { mountFtc } = await import('./ftc.mount');
 const { mountWhale } = await import('./riemann.mount');
+const { reveal } = await import('@/lib/math/paper');
 
 /** 剪一刀是一串 await，要讓 Promise 也走 */
 const frames = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
@@ -87,6 +88,26 @@ describe('基本定理：把手和鴨子互換', () => {
     expect(said()).toContain('換抓鴨子');
     (await drag(1, -60, 0.2))();
     expect(said()).toContain('再抓住');
+  });
+});
+
+describe('基本定理：手機的把手推回「關」', () => {
+  it('差 4px 就吸住，差 8px 還開著', async () => {
+    [W, H] = [390, 472];
+    const page = mountFtc(stage('<button data-mode="free">隨便玩</button>'));
+    await frames(0.1);
+    page.paper.touch();
+    const r = page.rig();
+    const grip = document.querySelector<HTMLElement>('.paper-grip')!;
+    for (const [off, shut] of [[4, true], [-4, true], [8, false]] as const) {
+      const from = [r.tank, r.zero - page.look.tank.flow * r.unit];
+      press(grip, from);
+      fire(grip, 'pointermove', [r.tank, r.zero - off]);
+      await frames(0.3);
+      expect(page.look.tank.flow === 0).toBe(shut);
+      fire(grip, 'pointerup', [r.tank, r.zero - off]);
+    }
+    page.paper.destroy();
   });
 });
 
@@ -164,6 +185,30 @@ describe('黎曼和：點鯨魚身上任何地方，剪一刀', () => {
     drag('pointerup', 2.8);
     expect(page.s.cuts).toEqual([3, 9]);
     expect(said()).toContain('還能剪 5 刀');
+  });
+  it('按著刀口慢慢挪 8px 是微調，不會多剪一刀', async () => {
+    page.paper.touch();
+    page.s.cuts = [3, 6, 9];
+    page.lay();
+    const at = px(6);
+    fire(desk(), 'pointerdown', [at, 300], 'touch');
+    await frames(0.25);
+    fire(desk(), 'pointermove', [at + 5, 300], 'touch');
+    fire(desk(), 'pointermove', [at + 8, 300], 'touch');
+    fire(desk(), 'pointerup', [at + 8, 300], 'touch');
+    await frames(0.35);
+    expect(page.s.cuts).toHaveLength(3);
+    expect(page.paper.px([page.s.cuts[1], 0])[0]).toBeCloseTo(at + 8, 6);
+  });
+  it('圖釘推過了還剪到第 9 張：會說拖刀口可以黏回去', async () => {
+    page.paper.touch();
+    reveal('pin');
+    page.s.pin = 0.5;
+    page.s.cuts = [0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4];
+    page.lay();
+    await tap(px(8));
+    expect(page.sheets()).toHaveLength(9);
+    expect(said()).toContain('黏回去');
   });
   it('窄到剪不下去的時候會說，不是沒反應', async () => {
     page.paper.touch();

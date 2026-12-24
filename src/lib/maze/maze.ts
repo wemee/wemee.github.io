@@ -1,6 +1,6 @@
 /** 迷宮本體：一格一個位元組，哪一面通就開哪個位元（和舊版相同：北 1、東 2、南 4、西 8）。 */
 
-export const N = 1, E = 2, S = 4, W = 8;
+export const N = 1 as const, E = 2 as const, S = 4 as const, W = 8 as const;
 export type Dir = typeof N | typeof E | typeof S | typeof W;
 export const DIRS: readonly Dir[] = [N, E, S, W];
 export const MIN_SIZE = 5;

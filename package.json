@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:sim": "SIM=1 vitest run",
     "test:watch": "vitest",
+    "fonts": "esbuild scripts/fonts/cut.ts --bundle --format=esm --platform=node --outfile=node_modules/.cache/fonts.mjs --alias:@=./src --log-level=warning && node node_modules/.cache/fonts.mjs",
+    "check:types": "astro check --minimumSeverity error",
     "check:links": "node scripts/check-related-links.mjs",
     "check:site": "node scripts/check-site.mjs",
     "build:rl-core": "esbuild src/lib/games/StairsGameCore.ts --bundle --format=iife --global-name=StairsGameCore --outfile=ml-training/stairs-rl/dist/StairsGameCore.js"
@@ -43,10 +45,12 @@
     "vite": "^8.1.5"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@types/leaflet": "^1.9.21",
     "esbuild": "^0.28.1",
     "jsdom": "^29.1.1",
     "pagefind": "^1.5.2",
+    "typescript": "^6.0.3",
     "vitest": "^4.1.7"
   },
   "overrides": {

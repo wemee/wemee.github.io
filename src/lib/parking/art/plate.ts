@@ -83,7 +83,7 @@ export function tile(id: string, w: number, h: number, scale: number, glyphs: Gl
     g.translate(w / 2, h / 2);
     g.rotate(-0.05);
     g.fillStyle = 'rgba(44,42,60,.82)';
-    g.font = `900 ${Math.min(w * 0.46, h * 0.3, 46 * scale)}px 'Tool Black', 'PingFang TC', 'Noto Sans TC', sans-serif`;
+    g.font = `900 ${Math.min(w * 0.46, h * 0.3, 46 * scale)}px 'Road Han', 'PingFang TC', 'Noto Sans TC', sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(hint, 0, 0);

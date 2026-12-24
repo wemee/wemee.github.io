@@ -24,7 +24,7 @@ const lora = systems[0];
 ---
 <RfLayout
   lesson="shannon"
-  title="夏農極限（香農容量）"
+  title="夏農極限（Shannon 容量）"
   description="訊號只有雜訊的幾十分之一，照樣聽得到一句話。把雜訊拉直，叫他講慢一點，再看看誰都過不去的那條線。"
   heading={'他正在說話，\n你聽得到嗎？'}
   math
@@ -113,7 +113,7 @@ const lora = systems[0];
     sheets={[
       { href: '/math/probstat/entropy/', title: '熵與 KL 散度', note: '一個「位元」到底是多少，那一頁在講' },
       { href: '/physics/rf/mesh/', title: '一群人幫你傳', note: '林子到登山口，還差最後一棒' },
-      { href: '/blog/lora-meshtastic-intro/', title: 'LoRa 與 Meshtastic 入門', note: '口哨為什麼要滑著吹' },
+      { href: '/blog/lora-meshtastic-intro/', title: '稜線上沒訊號，怎麼把一句「我沒事」送下山', note: '口哨為什麼要滑著吹' },
       { href: '/physics/rf/multipath/', title: '多路徑衰落', note: '這裡假裝沒有回音，那裡全是回音' },
       { href: '/math/fourier/', title: '傅立葉畫畫', note: '疊成一根針，用的是同一招' },
     ]}
@@ -212,13 +212,13 @@ const lora = systems[0];
   /* 底下是疊出來的針和字，布條改掛在林子上緣 */
   .rf-stage > #rf-finish { top: 58px; bottom: auto; }
   #rf-finish canvas { height: 190px; margin-top: -34px; }
-  /* 要斷行就斷在標點後面 */
-  #rf-finish .rf-key { word-break: keep-all; }
-  /* 接著玩就收起來，不要擋住正在掉的那條橘線，只留下一課的門 */
-  .rf-stage > #rf-finish.is-tucked { display: block; top: 40px; width: max-content; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; }
-  #rf-finish.is-tucked :is(.line, .tuck) { display: none; }
-  /* 不能用 display: none：布條還在飄，量到零寬會出錯。推到畫面外它自己會停 */
-  #rf-finish.is-tucked canvas { position: absolute; left: -9999px; }
+  .rf-stage > #rf-finish.is-tucked { top: 40px; }
+  @media (min-width: 860px) and (max-width: 1023px) and (min-aspect-ratio: 601/500) {
+    /* 右上角是「你試過的」那張圖，比無線電寬 */
+    .rf-stage > #rf-finish { right: 312px; }
+    /* 一行放不下一個分句，keep-all 會把句號擠到行首 */
+    #rf-finish .line { word-break: normal; }
+  }
   @media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) {
     .rf-stage > .rf-map, .rf-stage > #rf-finish { grid-column: 1; }
     .rf-stage > #rf-finish { grid-row: 2; place-self: start stretch; top: 0; margin-top: 40px; }

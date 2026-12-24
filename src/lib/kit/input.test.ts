@@ -141,7 +141,7 @@ describe('createKeys', () => {
     const go = document.getElementById('go')!;
     let visible = false;
     const matches = go.matches.bind(go);
-    go.matches = (selector: string) => (selector === ':focus-visible' ? visible : matches(selector));
+    go.matches = ((selector: string) => (selector === ':focus-visible' ? visible : matches(selector))) as typeof go.matches;
     go.focus();
     // 瀏覽器在鍵盤事件之後會把 focus-visible 補上，不能到這時候才問
     visible = true;

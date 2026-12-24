@@ -1,222 +1,125 @@
 ---
-import MathLessonLayout from '@/layouts/MathLessonLayout.astro';
-import { FUNCTION_PRESETS } from '@/lib/math/calculus/presets';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
-import '@/styles/calculus.css';
-
-const tex = (s: string, display = false) =>
-  katex.renderToString(s, { displayMode: display, throwOnError: false, output: 'html' });
-
-// Only presets that ship a closed-form taylor coefficient generator.
-const presets = FUNCTION_PRESETS.filter((p) => typeof p.taylor === 'function');
+import MathLayout from '@/layouts/MathLayout.astro';
+import Note from '@/components/math/Note.astro';
+import Formula from '@/components/math/Formula.astro';
+import Challenge from '@/components/math/Challenge.astro';
+import Tex from '@/components/math/Tex.astro';
 ---
-<MathLessonLayout
-  section="calculus"
-  slug="taylor"
-  seoTitle="泰勒展開 · 用多項式逼近任何函式"
-  seoDescription="任何夠平滑的函式都可以寫成多項式級數 — 拖展開中心、加項數，看逼近半徑怎麼擴張。"
+<MathLayout
+  title="泰勒展開：樹懶只摸一個點，就抱得住整條樹枝"
+  description="泰勒級數在做什麼？只問一個點的高度、斜率、彎度，就把整條曲線猜出來。貼貼紙看多項式怎麼抱住 sin x，再看它為什麼永遠過不了 1/(1+x²) 的 1：收斂半徑的原因藏在虛數裡。"
+  ask="牠懶得往外看，只摸得到肚子下面那一點。怎麼會知道整條樹枝長什麼樣子？"
 >
-  <p slot="tagline" class="text-base-400 max-w-2xl mx-auto">把任何函式拆成「<strong>常數 + 一次項 + 二次項 + …</strong>」— 想要多準就加多少項。距離展開中心越遠，逼近越糟。</p>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2">
-        <canvas id="taylor-canvas" class="block w-full rounded-lg border border-base-600 bg-base-900 shadow-lg" style="height: 60vh; min-height: 420px;"></canvas>
-
-        <div class="mt-3 flex flex-wrap gap-2 text-xs">
-          <span class="calc-chip"><span class="dot" style="background:#00e5ff"></span> 原函式 f(x)</span>
-          <span class="calc-chip"><span class="dot" style="background:#ffd54f"></span> 泰勒多項式 Tₙ(x)</span>
-          <span class="calc-chip"><span class="dot" style="background:#ff6b9d"></span> 展開中心 a</span>
-        </div>
-      </div>
-
-      <div class="space-y-4">
-        <!-- 函式 -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-blue text-sm">
-            🎯 選函式
-          </div>
-          <div class="p-3 grid grid-cols-1 gap-2" id="preset-list">
-            {presets.map((p) => (
-              <button data-preset={p.id} class="calc-btn text-left">
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <!-- a -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-magenta text-sm flex justify-between items-center">
-            <span>展開中心 <span set:html={tex('a')} /></span>
-            <span id="a-readout" class="text-base-50 font-mono">0.00</span>
-          </div>
-          <div class="p-3">
-            <input id="a-slider" type="range" class="calc-slider" min="-3" max="3" step="0.05" value="0">
-            <p class="text-xs text-base-400 mt-2">在這點，T_n 和 f 永遠完美吻合（連同 n 階導數）。</p>
-          </div>
-        </div>
-
-        <!-- n -->
-        <div class="rounded-lg border border-base-600 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-base-600/30 border-b border-base-600 font-bold text-accent-yellow text-sm flex justify-between items-center">
-            <span>項數 <span set:html={tex('n')} /></span>
-            <span id="n-readout" class="text-base-50 font-mono">3</span>
-          </div>
-          <div class="p-3">
-            <input id="n-slider" type="range" class="calc-slider" min="0" max="15" step="1" value="3">
-            <p class="text-xs text-base-400 mt-2">加越多項，逼近範圍越廣。但某些函式（如 1/(1-x)）有收斂半徑限制。</p>
-          </div>
-        </div>
-
-        <!-- 結果 -->
-        <div class="rounded-lg border border-accent-cyan/40 bg-base-800 overflow-hidden">
-          <div class="px-4 py-3 bg-accent-cyan/10 border-b border-accent-cyan/40 font-bold text-accent-cyan text-sm">
-            🧮 逼近誤差
-          </div>
-          <div class="p-4 space-y-2 text-sm font-mono">
-            <div class="flex justify-between items-center">
-              <span class="text-base-400" set:html={tex(`f(a) \\;=`)} />
-              <span id="fa" class="calc-readout accent-cyan w-24">—</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-base-400" set:html={tex(`T_n(a) \\;=`)} />
-              <span id="tna" class="calc-readout accent-yellow w-24">—</span>
-            </div>
-            <hr class="border-base-600 my-2">
-            <div class="flex justify-between items-center">
-              <span class="text-base-400">畫面內最大誤差</span>
-              <span id="maxerr" class="calc-readout w-24">—</span>
-            </div>
-            <p id="err-hint" class="text-xs text-base-400 mt-1 italic min-h-[1.2em]"></p>
-          </div>
-        </div>
-      </div>
+  <Fragment slot="stage">
+    <div class="tabs" role="group" aria-label="換一根樹枝">
+      <button type="button" data-branch="wave" aria-pressed="true"><Tex t={String.raw`\sin x`} /></button>
+      <button type="button" data-branch="hill" aria-pressed="false"><Tex t={String.raw`\dfrac{1}{1+x^2}`} /></button>
+      <button type="button" data-branch="flat" aria-pressed="false" hidden><Tex t={String.raw`e^{-1/x^2}`} /></button>
     </div>
+    <p class="read" data-read></p>
+    <div class="stage-tools">
+      <button type="button" class="math-btn" data-less>撕一張</button>
+      <button type="button" class="sticker" data-more><small>再貼一張</small><b></b></button>
+    </div>
+  </Fragment>
 
-    <section class="mt-12 max-w-3xl mx-auto prose-content">
-      <h2 class="text-2xl font-bold text-base-50 mb-4">📖 為什麼可以這樣？</h2>
+  <Note id="facts" hint="貼到第 4 張">
+    每一張都是肚子下面那一點的事：多<b data-part="t0">高</b>、多<b data-part="t1">斜</b>、多<b data-part="t2">彎</b>、彎得<b data-part="t3">多急</b>。旁邊長什麼樣，牠一眼都沒看。
+  </Note>
+  <Note id="loop" hint="繼續貼，抱過一整個波">
+    <p>0、1、0、−1，貼來貼去就這四個數字。這條波浪左邊右邊都沒有盡頭，整條卻塞得進一個點裡。</p>
+  </Note>
+  <Note id="move" hint="抓著牠的肚子，換個地方掛">
+    換個地方，數字就換一組，手一樣貼得上去。只留前兩張的話，手是直的，那就是<a href="/math/calculus/slope-tangent/">第 1 課</a>的切線。
+  </Note>
+  <Formula
+    size="m"
+    tex={String.raw`\begin{aligned} f(x) = {}& \p{t0}{f(a)} + \p{t1}{f'(a)(x-a)} \\ & + \p{t2}{\frac{f''(a)}{2!}(x-a)^2} \\ & + \p{t3}{\frac{f'''(a)}{3!}(x-a)^3} + \cdots \end{aligned}`}
+    parts={{ t0: '第 1 張，高度。只有它的話，手平平伸出去', t1: '第 2 張，斜率。手跟著斜過去', t2: '第 3 張，彎度。除以 2! 是因為平方微分兩次會多出一個 2', t3: '第 4 張。三次方微分三次多出 3!，一樣先除掉' }}
+    say="f(x) 等於 f(a)，加 f 一撇 a 乘 (x 減 a)，加 f 兩撇 a 除以 2 階乘乘 (x 減 a) 平方，加 f 三撇 a 除以 3 階乘乘 (x 減 a) 三次方，一直加下去"
+  />
+  <Note id="stuck" hint="換 1/(1+x²) 那根，貼滿 12 張">
+    <p>這座小山比波浪溫和多了，手卻怎麼都過不了 1。貼越多張，甩得越直。</p>
+    <p>樹枝在 1 那裡明明好好的，沒斷也沒洞。</p>
+  </Note>
+  <Note id="pole" hint="抓住右邊的黃點往下拉，把紙轉過來">
+    <p>兇手在紙的後面。實數旁邊還有一個方向叫虛數，往那邊走 1 步，<Tex t={String.raw`x=i`} />，<Tex t={String.raw`1+x^2`} /> 變成 0，樹枝就衝上天了。</p>
+    <p><b data-part="R">紅色</b>是牠抱得到的範圍，一定是個圓，碰到柱子就停。換個地方掛，離柱子遠一點，圓就大一點。</p>
+    <p class="aside">（前面也有一根一模一樣的，在 −i。我剪掉了，不然會擋住牠。）</p>
+  </Note>
+  <Formula
+    size="m"
+    tex={String.raw`\p{R}{R} = |\,a - i\,| = \sqrt{a^2 + 1}`}
+    parts={{ R: '收斂半徑：從肚子到最近那根柱子有多遠' }}
+    say="收斂半徑 R 等於 a 到 i 的距離，也就是根號 a 平方加 1"
+    idle="點 R，看圖上是哪裡"
+  />
+  <Challenge goals={['波浪上找個地方掛，讓貼紙念起來是 1、0、−1、0', '小山上掛著兩顆果子，一次抓到兩顆']}>
+    貼幾張都可以，掛在哪裡你決定。
+  </Challenge>
+  <Note id="flat" hint="左上角多了一根，也去掛掛看">
+    <p>每一張都是 0。牠以為樹枝是平的，貼滿 60 張，手動都沒動一下。</p>
+    <p class="aside">（把紙轉過來看，這次柱子就立在牠肚子下面，離牠 0 步。）</p>
+    <p>可是樹枝明明翹上去了。這條線在 0 那一點，每一階導數都是 0，什麼口風都不露。知道一個點的全部，有時候還是不夠。</p>
+  </Note>
 
-      <div class="space-y-4 text-base-300 leading-relaxed">
-        <p>對一個夠平滑的函式 <span set:html={tex('f')} />，可以在某點 <span set:html={tex('a')} /> 把它寫成<strong class="text-base-50">無窮多項的多項式</strong>：</p>
+  <section slot="more" class="prose">
+    <h2>同樣一直貼，為什麼一個沒事、一個卡住</h2>
+    <p>波浪的貼紙永遠在 −1 到 1 之間，除以 k! 之後小到不見，所以手可以一直往外抱。小山的貼紙是 1、0、−2、0、24、0、−720，跟 k! 一起變大，除完還是 1 和 −1。過了 x ＝ 1，<Tex t={String.raw`x^k`} /> 開始越滾越大，再也壓不住。</p>
+    <p>所以泰勒級數不是萬用的。<Tex t="e^x" />、<Tex t={String.raw`\sin x`} />、<Tex t={String.raw`\cos x`} /> 走到哪裡都抱得住；<Tex t={String.raw`\frac{1}{1-x}`} /> 從 0 出發一樣只到 1，因為那根柱子就立在 x ＝ 1，不用轉紙也看得見。</p>
+    <h2>誰在用這個</h2>
+    <ul>
+      <li>物理課本的「角度很小的時候 <Tex t={String.raw`\sin\theta \approx \theta`} />」，就是只貼兩張。</li>
+      <li>牛頓法解方程式：每一步都把曲線換成切線（貼兩張），走到切線碰到 0 的地方，再重來。貼三張就能拿來找最低點。</li>
+      <li>電腦算 sin：先把角度縮到很小一段，再用一條多項式去算。係數通常會從泰勒的再微調一點，讓整段的誤差平均。</li>
+      <li><Tex t={String.raw`e^{i\theta} = \cos\theta + i\sin\theta`} />：把三個的貼紙排開對一對，左右兩邊一模一樣。</li>
+    </ul>
+    <h2>另一種拆法</h2>
+    <p>泰勒把所有的力氣押在一個點上，越遠越不準。傅立葉反過來，把一整圈一起看，用很多個圓圈拼出來，誰都不偏袒。你畫一筆，圓圈描一次：<a href="/math/fourier/">傅立葉畫畫</a>。</p>
+  </section>
+</MathLayout>
 
-        <div class="my-4 flex justify-center" set:html={tex(`f(x) \\;=\\; \\sum_{k=0}^{\\infty} \\dfrac{f^{(k)}(a)}{k!} (x - a)^k`, true)} />
+<style>
+  .tabs { position: absolute; z-index: 2; left: calc(var(--margin-w) + 30px); top: 22px; display: flex; align-items: flex-end; gap: 4px; }
+  .tabs button { display: grid; place-items: center; min-width: 76px; min-height: 50px; padding: 4px 16px; border: 0; border-bottom: 2px solid transparent; background: var(--paper); font-size: 17px; color: var(--pencil); }
+  .tabs button[hidden] { display: none; }
+  .tabs button:hover { background: var(--mark); color: var(--ink); }
+  .tabs button[aria-pressed='true'] { border-bottom-color: var(--ink); color: var(--ink); }
+  .read { position: absolute; z-index: 1; right: 76px; top: 30px; font: 26px/1.4 var(--hand); color: var(--red-text); font-variant-numeric: tabular-nums; pointer-events: none; background: var(--paper); }
+  .stage-tools { align-items: flex-end; gap: 12px; }
+  /* 下一張貼紙：黃的，因為它是可以拿的 */
+  .sticker { position: relative; display: grid; align-content: center; justify-items: center; width: 122px; height: 78px; padding: 4px 8px; border: 1.5px solid var(--ink); background: var(--mark); color: var(--ink); font: 16px/1.3 var(--hand); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: translate 0.1s; }
+  .sticker::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 21px; height: 21px; background: linear-gradient(135deg, #fff4cc 48%, var(--ink) 48% 56%, transparent 56%); }
+  .sticker b { font: 34px/1.05 var(--hand); }
+  .sticker[data-long] b { font-size: 24px; line-height: 34px; padding-right: 8px; }
+  .sticker small { font-size: 16px; }
+  .tabs :is([data-branch='wave'], [data-branch='flat']) { font-size: 20px; }
+  .sticker:hover { translate: 0 -3px; }
+  .sticker:active { translate: 0 3px; }
+  .sticker:disabled { background: var(--paper); translate: none; }
+  .aside { font-size: 0.88em; color: var(--pencil); }
+  /* 右邊是手和下一張貼紙，章蓋到左下的空地 */
+  :global(#stage .stage-stamp) { right: auto; left: calc(var(--margin-w) + 34px); bottom: 118px; }
+  /* 分數比一行字高，黃色要連分母一起包 */
+  :global(.formula .enclosing[data-part]:has(.mfrac)) { padding-block: 0.5em 0.55em; }
+  /* 手機橫拿：左上角讓給手 */
+  @media (max-width: 860px) and (max-height: 480px) { :global(#stage) .read { left: auto; right: 60px; top: 10px; } }
+  @media (max-width: 860px) {
+    .tabs { left: 4px; top: 2px; gap: 0; }
+    .tabs button { min-width: 60px; min-height: 44px; padding: 2px 10px; font-size: 15px; }
+    .tabs :is([data-branch='wave'], [data-branch='flat']) { font-size: 17px; }
+    .read { left: 14px; right: auto; top: 56px; font-size: 18px; }
+    .stage-tools { gap: 6px; }
+    .sticker { width: 88px; height: 58px; }
+    .sticker b { font-size: 25px; }
+    .sticker[data-long] b { font-size: 18px; line-height: 25px; }
+    .sticker small { font-size: 14px; }
+    .stage-tools .math-btn { padding: 6px 9px; font-size: 16px; }
+    :global(#stage .stage-stamp) { width: 96px !important; height: 96px !important; right: auto; left: 8px; bottom: 74px; }
+  }
+</style>
 
-        <p>截斷到第 <span set:html={tex('n')} /> 項就是<strong class="text-base-50">泰勒多項式</strong> <span set:html={tex('T_n(x)')} />。它的關鍵性質是：在 <span set:html={tex('a')} /> 這一點，<span set:html={tex('T_n')} /> 和 <span set:html={tex('f')} /> 的<strong class="text-base-50">前 n 階導數全部相等</strong>。</p>
-
-        <p>換句話說 — <span set:html={tex('T_1')} /> 是「跟 f 在 a 同位置、同斜率」的直線（也就是上一頁學的<strong class="text-base-50">切線</strong>）。<span set:html={tex('T_2')} /> 多加了曲率配對。<span set:html={tex('T_3')} /> 多加了曲率變化率。每加一階，誤差就「降一階小」。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🎮 動手試試</h3>
-        <ol class="list-decimal list-inside space-y-2 ml-2">
-          <li>
-            預設：<span set:html={tex('\\sin(x)')} /> 在 <span set:html={tex('a = 0')} /> 展開。把 <span set:html={tex('n')} /> 從 0 加到 15。<span set:html={tex('n = 1')} /> 是 <span set:html={tex('x')} />（黃線是直線），<span set:html={tex('n = 3')} /> 是 <span set:html={tex('x - x^3/6')} />，<span set:html={tex('n = 7')} /> 已經能跟 sin 在 <span set:html={tex('[-\\pi, \\pi]')} /> 幾乎重合。
-          </li>
-          <li>
-            <span set:html={tex('n = 1')} /> 時，把 <span set:html={tex('a')} /> 滑來滑去 — 你會看到 <span set:html={tex('T_1')} /> 就是 sin 在那一點的切線。<strong class="text-base-50">這頁實際上把「切線」推廣成了「曲線」。</strong>
-          </li>
-          <li>
-            選 <span set:html={tex('e^x')} />、<span set:html={tex('a = 0')} />、<span set:html={tex('n = 5')} />。多項式是 <span set:html={tex('1 + x + x^2/2 + x^3/6 + x^4/24 + x^5/120')} />。試著把 <span set:html={tex('a')} /> 滑到 1，看多項式怎麼「換中心」。
-          </li>
-          <li>
-            選 <span set:html={tex('f(x) = 1/(1-x)')} />、<span set:html={tex('a = 0')} />。這是<strong class="text-base-50">幾何級數</strong>：<span set:html={tex('1 + x + x^2 + x^3 + \\ldots')} />。<strong class="text-base-50">關鍵觀察</strong>：不管加多少項，多項式在 <span set:html={tex('x = 1')} /> 之後都會失控 — 因為原函式在那裡有奇點。把 <span set:html={tex('n')} /> 拉高，<span set:html={tex('|x| < 1')} /> 內越來越準，<span set:html={tex('|x| \\geq 1')} /> 永遠不會收斂。
-          </li>
-        </ol>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">💡 收斂半徑：為什麼有「逼近極限」</h3>
-        <p>1/(1-x) 在 <span set:html={tex('x = 0')} /> 周圍的泰勒級數，<strong class="text-base-50">收斂半徑</strong>剛好是 1 — 因為距離 0 最近的奇點在 1。再遠就沒救了。</p>
-
-        <p>所以泰勒展開不是「萬能的逼近器」 — 它只在<strong class="text-base-50">展開中心附近一個圓盤內</strong>有效。圓盤的半徑取決於最近的奇點。</p>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🚀 為什麼這超有用</h3>
-        <ul class="list-disc list-inside space-y-1 ml-2">
-          <li><strong class="text-base-50">CPU/GPU 的 sin、cos、exp 怎麼算？</strong> — 把輸入縮到合理範圍後做泰勒展開（或更精緻的 minimax 多項式）。</li>
-          <li><strong class="text-base-50">物理近似</strong> — 「小角度近似」<span set:html={tex('\\sin\\theta \\approx \\theta')} />、「相對論低速近似」都是 <span set:html={tex('T_1')} /> 或 <span set:html={tex('T_2')} />。</li>
-          <li><strong class="text-base-50">數值最佳化</strong> — Newton 法在 <span set:html={tex(`f(x) = 0`)} /> 附近用 <span set:html={tex('T_1')} /> 逼近，每次迭代解線性方程。<strong class="text-base-50">機器學習的二階方法</strong>（如 L-BFGS）用 <span set:html={tex('T_2')} />。</li>
-          <li><strong class="text-base-50">特殊函式定義</strong> — <span set:html={tex('e^{i\\theta} = \\cos\\theta + i\\sin\\theta')} />（歐拉公式）就是把 <span set:html={tex('e^x')} />、<span set:html={tex('\\sin')} />、<span set:html={tex('\\cos')} /> 的泰勒級數對照看出來的。</li>
-        </ul>
-
-        <h3 class="text-xl font-bold text-base-50 mt-6 mb-3">🔍 與 Fourier 級數的對照</h3>
-        <p>泰勒：用<strong class="text-base-50">多項式</strong>逼近 — 在某一點精確、向外擴散。</p>
-        <p>Fourier：用<strong class="text-base-50">正弦/餘弦</strong>逼近 — 在整個區間平均地擬合，不偏袒任何點。</p>
-        <p>同樣是把函式拆解到一組「基底」上，只是基底不同。<strong class="text-base-50">本站的</strong> <a href="/math/fourier" class="text-accent-blue hover:underline">Fourier 互動頁</a> 可以對照看。</p>
-      </div>
-    </section>
-
-  <script>
-    import { TaylorScene, type TaylorState } from '@/lib/math/calculus/TaylorScene';
-    import { FUNCTION_PRESETS } from '@/lib/math/calculus/presets';
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const aSlider = document.getElementById('a-slider') as HTMLInputElement;
-      const nSlider = document.getElementById('n-slider') as HTMLInputElement;
-      const aReadout = document.getElementById('a-readout')!;
-      const nReadout = document.getElementById('n-readout')!;
-      const faEl = document.getElementById('fa')!;
-      const tnaEl = document.getElementById('tna')!;
-      const maxErrEl = document.getElementById('maxerr')!;
-      const errHint = document.getElementById('err-hint')!;
-      const presetList = document.getElementById('preset-list')!;
-
-      function renderState(state: TaylorState) {
-        aReadout.textContent = state.a.toFixed(2);
-        nReadout.textContent = String(state.n);
-        faEl.textContent = Number.isFinite(state.fx0) ? state.fx0.toFixed(3) : '—';
-        tnaEl.textContent = Number.isFinite(state.tnAtA) ? state.tnAtA.toFixed(3) : '—';
-        if (Number.isFinite(state.maxAbsErr)) {
-          maxErrEl.textContent = state.maxAbsErr < 0.001
-            ? state.maxAbsErr.toExponential(1)
-            : state.maxAbsErr.toFixed(3);
-          if (state.maxAbsErr < 0.05) {
-            maxErrEl.className = 'calc-readout accent-green w-24';
-            errHint.textContent = '✅ 泰勒多項式幾乎與 f 重合。';
-          } else if (state.maxAbsErr < 1) {
-            maxErrEl.className = 'calc-readout accent-yellow w-24';
-            errHint.textContent = '加更多項或縮小範圍會更貼合。';
-          } else {
-            maxErrEl.className = 'calc-readout error w-24';
-            errHint.textContent = '展開中心附近還可以，遠處發散明顯。';
-          }
-        } else {
-          maxErrEl.textContent = '—';
-          errHint.textContent = '';
-        }
-      }
-
-      function highlight(id: string) {
-        presetList.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
-          b.classList.toggle('active', b.dataset.preset === id);
-        });
-      }
-
-      const scene = new TaylorScene({ canvasId: 'taylor-canvas', onUpdate: renderState });
-      const [xMin, xMax] = scene.getXRange();
-      aSlider.min = String(xMin);
-      aSlider.max = String(xMax);
-
-      aSlider.addEventListener('input', () => scene.setA(parseFloat(aSlider.value)));
-      nSlider.addEventListener('input', () => scene.setN(parseFloat(nSlider.value)));
-
-      presetList.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.preset!;
-          const preset = FUNCTION_PRESETS.find((p) => p.id === id);
-          if (!preset) return;
-          scene.setPreset(id);
-          const [lo, hi] = scene.getXRange();
-          aSlider.min = String(lo);
-          aSlider.max = String(hi);
-          const cur = parseFloat(aSlider.value);
-          if (cur < lo || cur > hi) {
-            aSlider.value = String((lo + hi) / 2);
-            scene.setA((lo + hi) / 2);
-          }
-          highlight(id);
-        });
-      });
-
-      highlight('sin');
-
-      window.addEventListener('beforeunload', () => scene.destroy());
-    });
-  </script>
-</MathLessonLayout>
+<script>
+  import { mountTaylor } from '@/lib/math/calculus/lessons/taylor.mount';
+  mountTaylor(document.querySelector<HTMLElement>('#stage')!);
+</script>

@@ -1,6 +1,6 @@
 /** 第 2 站：把山從側面切開。推山 → 捏電波 → 回到自己腳邊拔桿子 → 送到山屋 */
 import { docked } from '../dock';
-import { finish } from '../finish';
+import { finish, tuck } from '../finish';
 import { camX, camY, close, drawScene, mixCam, paperBox, stretch, tall, wide, type Cam, type Trace } from './scene';
 import { bandOf, doneText, gateText, hillAria, meters, pullText, pushText, puzzled, SENDING, sentText, START, type Hill } from './words';
 import { fitCanvas } from '@/lib/kit/canvas';
@@ -335,11 +335,9 @@ function arrive() {
   tell();
 }
 
-/** 接著玩了：直排時布條疊在畫面下緣，會蓋住山腳的把手。骨架要掛滿一秒半才肯收，手快的人等不到 */
-const tuckAway = () => door.classList.add('is-tucked');
-
 function toGate() {
-  tuckAway();
+  // 布條疊在畫面下緣，會蓋住山腳的把手。骨架要掛滿一秒半才肯收，手快的人等不到
+  tuck();
   mode = 'gate';
   towers = [];
   range = [setup.fromM, setup.fromM];
@@ -394,7 +392,7 @@ function stack(dt: number) {
 let jolt = 0;
 
 function startOver() {
-  tuckAway();
+  tuck();
   mode = 'push';
   cut = HUT_CUT;
   swing = 0;
@@ -492,7 +490,7 @@ function layout() {
     place(pinch, camX(cam, PINCH_KM), y);
     // 上面放不下字（字幕、小地圖）就掛到下面；手機上只是碰到小地圖的話往右讓就好，掛下面會被推上來的山壓到
     const tight = y < (slim && !insetBox.offsetHeight ? 104 : 190);
-    const beside = tight && slim && y > 104 && bubble.hidden;
+    const beside = tight && slim && y > 104 && !!bubble.hidden;
     pinch.classList.toggle('is-beside', beside);
     pinch.classList.toggle('is-high', tight && !beside);
     // 捏得很胖的時候，字和山屋那句話搶同一塊地方：先聽他講完
