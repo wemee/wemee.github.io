@@ -8,12 +8,12 @@ tags: ["AI協作", "Claude Code", "引導", "創意", "工作法"]
 
 > 📚 **《跟 AI Agent 一起寫程式》**　這是一個 7 篇的系列,記錄我跟 AI coding agent 真實協作、一起蓋出這個站的工作法。
 >
-> 1. [心態與分工:它是協作者,不是神諭](/blog/collaborating-with-ai-1-mindset)
-> 2. [怎麼開場:脈絡、計劃、拆任務](/blog/collaborating-with-ai-2-kickoff)
+> 1. [心態與分工:它是協作者,不是神諭](/blog/collaborating-with-ai-3-guiding/)
+> 2. [怎麼開場:脈絡、計劃、拆任務](/blog/collaborating-with-ai-7-casestudy/)
 > 3. **引導,而不是餵答案**(本篇)
-> 4. [怎麼收尾:驗證、review、何時自己接手](/blog/collaborating-with-ai-4-closing)
+> 4. [怎麼收尾:驗證、review、何時自己接手](/blog/collaborating-with-ai-7-casestudy/)
 > 5. [信任的光譜:什麼時候盯緊、什麼時候放手](/blog/collaborating-with-ai-5-trust)
-> 6. [工具與長期記憶:把協作規模化](/blog/collaborating-with-ai-6-tooling)
+> 6. [工具與長期記憶:把協作規模化](/blog/collaborating-with-ai-5-trust/)
 > 7. [完整復盤:我們怎麼蓋出 8 軌道 64 課](/blog/collaborating-with-ai-7-casestudy)
 
 前兩篇講的,都是「我知道我要什麼,怎麼把它講清楚」。這一篇要講一個剛好相反的情況——也是我自己最常用、但很少人談的協作技巧:

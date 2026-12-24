@@ -8,12 +8,12 @@ tags: ["AI協作", "Claude Code", "case study", "程式實驗室", "復盤"]
 
 > 📚 **《跟 AI Agent 一起寫程式》**　這是一個 7 篇的系列,記錄我跟 AI coding agent 真實協作、一起蓋出這個站的工作法。
 >
-> 1. [心態與分工:它是協作者,不是神諭](/blog/collaborating-with-ai-1-mindset)
-> 2. [怎麼開場:脈絡、計劃、拆任務](/blog/collaborating-with-ai-2-kickoff)
+> 1. [心態與分工:它是協作者,不是神諭](/blog/collaborating-with-ai-3-guiding/)
+> 2. [怎麼開場:脈絡、計劃、拆任務](/blog/collaborating-with-ai-7-casestudy/)
 > 3. [引導,而不是餵答案](/blog/collaborating-with-ai-3-guiding)
-> 4. [怎麼收尾:驗證、review、何時自己接手](/blog/collaborating-with-ai-4-closing)
+> 4. [怎麼收尾:驗證、review、何時自己接手](/blog/collaborating-with-ai-7-casestudy/)
 > 5. [信任的光譜:什麼時候盯緊、什麼時候放手](/blog/collaborating-with-ai-5-trust)
-> 6. [工具與長期記憶:把協作規模化](/blog/collaborating-with-ai-6-tooling)
+> 6. [工具與長期記憶:把協作規模化](/blog/collaborating-with-ai-5-trust/)
 > 7. **完整復盤:我們怎麼蓋出 8 軌道 64 課**(本篇)
 
 前面六篇,一條一條拆了協作的原則。最後這篇,我想把它們全部放回**同一個現場**——這個站上的 [程式實驗室](/lab),八條軌道、六十四堂課,從一句話到上線,完整走一遍。因為原則拆開講很清楚,但真正的協作從來不是「先做完開場、再做引導、最後收尾」這麼線性。它們是**同時在運轉**的,你會在這個復盤裡看到它們交織的樣子。
