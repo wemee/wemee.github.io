@@ -322,7 +322,7 @@ export default defineCell({
         const lost = REJECTED[Math.round(reject * 100)];
         const cost = `一萬張考題也會退掉 ${lost < 0.1 ? (lost * 100).toFixed(1) : Math.round(lost * 100)}%`;
         out.say(quiet ? `退掉了。但用這個門檻，${cost}。` : `還是退不掉，它有 ${pct} 的把握。${cost}。`);
-      } else if (mine) out.say(`它只會十個詞，所以不管拍到什麼，都是${ZH[best]}這一類的答案。`);
+      } else if (mine) out.say(`它說是${ZH[best]}。它只會十個詞，不管你放什麼，都得挑一個。`);
       else if (real === '狗') out.say(best === 5 ? `這次答對了，是狗，${pct} 的把握。再去框別的。` : `明明是狗，它說是${ZH[best]}，${pct} 的把握。`);
       else if (real) out.say(`這是${real}，它硬說是${ZH[best]}，${pct} 的把握。`);
       else out.say(`它只會十個詞，挑了最像的「${ZH[best]}」，${pct}。`);
