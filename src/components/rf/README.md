@@ -85,12 +85,11 @@ import Radio from '@/components/rf/Radio.astro';
 | 1 | link-budget | 稜線 `you` | 不知道喊得夠不夠大聲 | 帳算得過，還剩 47 dB。可是中間有山 | 攤在地圖上的記帳本 |
 | 2 | fresnel | 喘氣鞍部 `saddle` | 山擋著，連邊邊擦到都不行 | 登山口過不去，一格山屋看得到，先送那裡 | 剖面 |
 | 3 | antenna | 一格山屋 `hut` | 電快沒了，不能更大聲，只能喊得更準 | 波束對準山屋。**訊息到山屋** | 俯視羅盤 |
-| 4 | multipath | 回音壁 `cliff` | 站在回音互相抵消的洞裡 | 挪一個拳頭就通。**訊息到回音壁** | 放大到公尺 |
+| 4 | multipath | 回音壁 `cliff` | 站在回音互相抵消的洞裡 | 離開那個洞就通（挪一個拳頭，或轉頻率）。**訊息到回音壁** | 放大到公尺 |
 | 5 | shannon | 沙沙林 `forest` | 訊號比沙沙聲還小 | 講慢一點就撈得出來。**訊息到沙沙林** | 無線電上的瀑布圖 |
 | 6 | mesh | 滿格登山口 `trailhead` | 一個人喊不到，一起喊又撞在一起 | 一站傳一站，**已送達** | 插了節點的整張地圖 |
 
 距離平方反比沒有自己的網址，併進第 1 站當第一段：先拖著人走遠，用腳走出「遠一倍，多花 6 dB」，再翻開記帳本。
-舊的 `src/lib/rf/InverseSquareScene.ts` 只剩 `check:rf` 在用，做 link-budget 的人一起收掉。
 
 這條路是真的走得通的（`story.test.ts` 守著），手持 1.5 公尺、LongFast、923 MHz：
 
@@ -131,14 +130,16 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
 
 - `heading` 是圖名（這一頁唯一的 h1），用一句話，`\n` 是希望斷行的地方。`title` 才是舊標題，給搜尋用。
 - `lede`：圖名底下一兩句。`math`：有 KaTeX 才開。
-- `glyphs`：畫在 canvas 上、用地圖字體寫的中文。地圖字體只下載用到的字，標題（h1–h4、`<b>`）和地名自動收，其他要自己補，漏了會變成黑體。
+- `glyphs`：畫在 canvas 上、用地圖字體寫的中文。地圖字體只下載用到的字，每個 slot 裡的標題（h1–h4、`<b>`）、表頭、圖說和所有地名自動收，其他（canvas 上的、程式後來才填的、用這個字體的內文）要自己補，漏了會變成黑體。
 - slot：`left`（圖名下面）、`right`（靠右下）、`map`（蓋在地圖中間）、預設（地圖背面，放 `Fold`）、`sheets`（`Adjoining`）、`head`。
 - 兩種排法，自己會換：
   - **攤開**：面板浮在地圖兩側。左欄 288–336 寬、右邊跟著內容，中間留給地圖。左欄放不下的往下掉出桌子（手機就是這樣放的）。
   - **直排**：圖名 → 地圖 → 你放在 left、right 的東西 → 路線條。手機是這種，1200 以下的直式畫面（平板）也是。要寫直排的樣式，條件整串照抄，不要只寫 `max-width: 859px`：
     `@media (max-width: 859px), (max-width: 1199px) and (max-aspect-ratio: 6/5) { … }`
 - 後來才冒出來的東西（紀錄、提示）要疊在地圖上就給 `grid-row: 2; align-self: end`，不要讓它自己排，不然會多占一列。它不算面板，人走得到它底下，要自己讓開（首頁 `home.ts` 的 `stepAside`）。
-- 直排時布條面板疊在地圖下緣（約 130 高，布條再高出 60），地圖和旋鈕都不會動。接著玩或按叉叉就收到左下角，只剩「下一課」那顆鍵。地圖下緣不要放非看不可的東西。
+- 直排時布條面板疊在地圖下緣（約 130 高，布條再高出 60），地圖和旋鈕都不會動。地圖下緣不要放非看不可的東西。
+- 接著玩（碰到按鈕、旋鈕、能拖的東西）布條面板就收到只剩「下一課」那顆鍵，1200 以下還有叉叉可以按。它掛著的時候地圖會把鏡頭讓開，所以矮手機（360×640）會縮得很小：要接著講話就先 `tuck()`，等鏡頭回來再講（看 `antenna-page.ts` 的 `arrive`）。
+- 要換 `#rf-finish` 的位置，寬度、內距、欄位寫在 `:not(.is-tucked)` 裡，不然收起來的樣子會被蓋掉。
 
 ### 第一屏放得下多少
 
@@ -172,7 +173,7 @@ const mast = trek.recall('mast', 1.5);   // 型別不對也會回預設值
 ## 地圖
 
 ```ts
-const map = createMap(el, { see, maxScale, basemap, waves, draw, tick, onView });
+const map = createMap(el, { see, maxScale, basemap, waves, draw, tick, onView, onVisible });
 map.look([PLACES.cliff], { ms: 900, maxScale: 4000 });   // 鏡頭飛過去；4000 px/km 時整個畫面約 300 公尺
 map.spot(event);                                          // 滑鼠在地圖上的哪裡（公里）
 map.attract((t) => you.moveTo(…));                        // 沒人碰的時候自己表演，一碰就停
@@ -183,13 +184,14 @@ if (map.untouched) …                                      // 還沒人碰過�
 - `waves` 那層會和底圖相乘（等高線從橘色裡透出來），只畫橘色的東西。其他的畫在 `draw`。
 - 每幀都會叫 `waves` 和 `draw`。覆蓋（`coverage`）很貴，位置變了才算，不要放在裡面算。
 - `basemap: { hide: ['labels'], skip: ['you'], interval: 10 }`：底圖不要印哪些、等高線幾公尺一條。
+- `onVisible(visible)`：地圖捲出畫面、分頁切走時是 `false`，持續的聲音在這裡停。
 - 地圖以外的畫面（記帳本、瀑布圖）自己開 canvas，用 kit 的 `fitCanvas`，不用硬塞進地圖。
 
 `map.marker({ at, icon, label, tag, drag, limit, onMove, onPress, size })`
 
 - 圖示：`hiker`（你）、`keeper`（登山口的留守人）、`hut`、`node`（LoRa 節點）、`antenna`（桿子）、`tower`、`dot`。
 - 狀態用 class：`is-on` 正在發射、`is-lit` 燈亮著、`is-glad` 高興得跳起來。`marker.el.classList.toggle('is-on', true)`。
-- `drag: true` 就有拖曳、方向鍵（Shift 走大步）、44px 以上的觸控範圍、念得出來的位置。只有圖示本身擋捲動，地圖空白處照樣能捲頁。
+- `drag: true` 就有拖曳、方向鍵（Shift 走大步）、44px 以上的觸控範圍、念得出來的位置。只有圖示本身擋捲動，地圖空白處照樣能捲頁。不能拖也不能按的圖示不吃指標，後面的人抓得到。
 - `onMove(spot, done)`：`done` 是放手、按鍵、或 `moveTo` 到了。
 - `limit` 用來限制能去哪：`limit: (p) => ({ x: p.x, y: 1.34 })`。
 
@@ -224,7 +226,9 @@ walk.hoursTo(p); walk.pathTo(p);
 - **Margin**：指北針、比例尺、圖例。`onView: (view) => setScale(el, view.scale)`（`margin.ts`）。
 - **Fold**：地圖背面的一摺。`<Fold title="…">`，`wide` 給表格。
 - **Adjoining**：接圖表，放相關連結。舊頁面的延伸連結都要留著（清單在 `src/lib/math/mathSections.ts`）。
-- **finish(slug, 一句話?)**：綁布條、存進度、亮出下一課。達成就叫，重複叫沒關係（直排時收起來了就不會再彈出來）。達成之後還是要能繼續玩。
+- **finish(slug, 一句話?, { whole, scroll }?)**：綁布條、存進度、亮出下一課。達成就叫，重複叫沒關係（收起來了就不會再彈出來）。達成之後還是要能繼續玩。
+  - 那句話接在 `story.ts` 的 `solved` 前面。每個人過關的方法不一樣，數字和做法寫在這裡，不要寫死在 `solved`；整句都不合用就給 `whole: true`。
+  - `scroll: false` 不把布條捲進畫面。`tuck()` 主動收起來。
 - **聲音**：`createAir()`（`src/lib/rf/map/air.ts`）有 `hiss`、`speak`（咕噥的人聲）、`over`、`arrived`、`lost`。其他用 kit 的 `sound`。`map.untouched` 的時候不要出聲。
 - 按鈕用 `class="rf-key"`，次要的 `rf-key line`。面板用 `rf-board`。
 

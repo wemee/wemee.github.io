@@ -9,8 +9,8 @@
  * directivity, Rayleigh moments, the −174 dBm/Hz noise floor) rather than
  * against the implementation's own output, so a wrong constant fails loudly.
  *
- * Reuses the DOM stub from the physics checks — the scenes are the same
- * Canvas2DBase subclasses.
+ * Reuses the DOM stub from the physics checks for the few canvas painters
+ * that run at the end.
  */
 import { installDomStub } from '../physics-check/domstub';
 installDomStub();

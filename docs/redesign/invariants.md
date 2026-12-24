@@ -27,7 +27,7 @@
 6. WebSite JSON-LD 只能放首頁，品牌詞三處要一致。
 7. 作品頁必須是 `src/pages/` 底下的靜態檔，改成動態路由或放進 `public/` 會讓 prebuild 失敗。
 8. 部落格內文直接用了 `--color-base-*`、`--color-accent-*` 和 `.mesh-*`，現在由 `src/styles/themes/read.css` 提供，不要刪。
-9. `scripts/physics-check`、`scripts/rf-check` 會直接讀 scene 的 private 成員，改名就會壞。
+9. `scripts/physics-check` 會直接讀 scene 的 private 成員，改名就會壞。`scripts/rf-check` 只用匯出的函式。
 10. `global.css` 後半是未分層規則，永遠贏過 Tailwind utilities。拿掉後，還沒翻新的舊頁間距會變。
 
 ---
@@ -552,7 +552,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | Google Maps | 停車頁外連（`src/lib/parking/geo.ts`） | 只是連結 |
 
 **KaTeX**
-- 30 頁自己 import npm 版的 CSS（0.16.47）：線代 6、微積分 6、機率統計 6、物理 6 課、電波 6 課。
+- 線代、微積分、機率統計、物理還沒翻新的課自己 import npm 版的 CSS（0.16.47）。電波的課開 `math`，走 CDN 那份。
 - 只靠 CDN 那份的是舊文 breakout-ai（phaser-physics-gotcha 改寫後已經沒有公式）、traffic-flow-simulation。文章頁看到內容有公式才會載入。
 - HTML 由 0.16.47 產生，CSS 卻是 0.16.9，版本不一致。改用 npm 版比較好，但要記得這三篇文章也要載到。
 
@@ -615,19 +615,21 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 8.3 `npm run check:rf`
 
-`scripts/rf-check/run.ts:15-30` 從 `@/lib/rf/` 匯入：
+`scripts/rf-check/run.ts:17-35` 只匯入純函式和常數，沒有 private 成員。電波區已經沒有 `*Scene.ts`：
 
-| 檔案 | 用到的成員 |
+| 檔案（`src/lib/rf/` 底下，另外註明的除外） | 用到的東西 |
 |---|---|
 | `radio` | fsplDb、rangeKmForLoss、noiseFloorDbm、wavelengthM、fresnelRadiusM、fresnelParameter、knifeEdgeLossDb、shannonCapacity、dbToLinear、solveLink、RADIO_PRESETS |
-| `LinkBudgetScene` | applyPreset、result、setBudgetField、snapToMaxRange |
-| `AntennaArrayScene` | setElements、setSpacing、setSteer、setTaper、stats |
-| `FresnelScene` | geometry、setEarthCurvature、setFrequency、setLinkKm、setObstacleFraction、setObstacleHeight、setRxHeight、setTxHeight、solveForClearance |
-| `MultipathScene` | chart、meanPower、setFrequency、setKFactor、setLineOfSight、setScatterers、setSpeed、stats、track；選項 statsCanvasId |
-| `ShannonScene` | applyPreset、setBandwidth、setSnr |
-| `InverseSquareScene` | setDistance |
-| `MeshScene` | chart、clearComparison、runComparison、setMode、sim、width、height；選項 chartCanvasId |
-| `MeshSim` | MeshSim、compareModes、MESH_MODES |
+| `MeshSim` | airtimeMs、compareModes、LONGFAST、MESSAGE_BYTES、openField、reachable、simulate |
+| `lessons/link-budget` | book、SURPRISES、TOLLS_KM、tooHeavy |
+| `lessons/fresnel` | BANDS、cutTo、HANDS、hump、mastFor、measure、peakGap、POLES、shareOf、shareText、TAIPEI_101_M、tallest |
+| `lessons/antenna` | advise、COUNTS、ghost、judge、measure、pattern、START、toAim、HUT_BEARING、delayNs |
+| `lessons/multipath` | ALL、chain、createField、density、dopplerHz、FLAGS、listen、Mix、READY、stripeGap |
+| `lessons/shannon` | beyondLimit、bitrate、hearSentence、limitBps、MESSAGE、NEEDS、snrFromMargin、START、TREES_DB_PER_M |
+| `lessons/mesh` | hears、PEOPLE、relay、topologyOf |
+| `map/places`、`map/sight`、`map/view` | PLACES；distanceKm、earthBulgeM、link、terrainLossDb；frame |
+| `src/components/rf/link-budget/` 的 `labels`、`paper` | arrange；drawGridPaper、drawTape、drawTolls、edgeText、measurer |
+| `src/components/rf/fresnel/scene` | close、drawScene、paperBox、tall、wide |
 
 ### 8.4 新 scene 要能在假 DOM 裡跑
 
@@ -684,7 +686,7 @@ REDESIGN.md 的決定：舊 `BaseLayout` 留到最後才拆。在那之前，`sr
 | `src/styles/calculus.css`（`.calc-*`） | 微積分 6 頁 |
 | `src/styles/linalg.css`（`.vec-input`、`.m-input`、`.p-cell` 等） | 線代 6 頁 |
 | `src/styles/probstat.css`（`.ps-*`） | 機率統計 7 頁 |
-| `src/styles/physics.css`（`.phy-*`） | 物理首頁、6 課、N 體、交通、電波 7 頁 |
+| `src/styles/physics.css`（`.phy-*`） | 物理首頁、6 課、N 體、交通 |
 | `src/styles/game-common.css` | 沒有人用了，可以刪 |
 | `src/styles/pachinko.css` | 柏青哥 |
 | `src/components/ui/index.ts` | 按鈕、輸入框、卡片的共用 class 字串，加 Modal、Tabs |
