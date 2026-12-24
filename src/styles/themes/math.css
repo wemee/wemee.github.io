@@ -164,6 +164,11 @@ b[data-part].lit, .tex [data-part].lit { box-shadow: inset 0 -2em var(--mark); c
 /* 手指比字粗，點的範圍往外多給一圈 */
 .formula .enclosing[data-part]::after { content: ''; position: absolute; inset: -9px -3px; }
 .formula .enclosing[data-part].lit { background: var(--mark); }
+/* KaTeX 每一疊（多行的最後一行、分數、上下標）上面都蓋著一層透明的 vlist，會把點擊吃掉 */
+.formula .vlist { pointer-events: none; }
+.formula [data-part] { pointer-events: auto; }
+/* 項裡面還有項：外層那圈點擊範圍不要蓋住裡面的 */
+.formula .enclosing .enclosing { z-index: 1; }
 .formula figcaption { display: grid; min-height: 3.2em; font: 18px/1.6 var(--hand); }
 .formula figcaption > * { grid-area: 1 / 1; }
 .formula .idle { color: var(--pencil); }
