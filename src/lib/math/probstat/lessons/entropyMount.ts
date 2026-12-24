@@ -78,6 +78,9 @@ export function mountEntropy(): void {
   /* -------------------------------------------- 版面 */
 
   const phone = () => paper.w < PHONE;
+  /** 筆電開著瀏覽器只剩六百多高、小手機更矮：紙條縮一號，線才有地方彎 */
+  const short = () => paper.h < (phone() ? 480 : 690);
+  const icon = () => (phone() ? (short() ? 21 : 23) : short() ? 30 : 36);
   let W = 0;
   let strip = 0;
   let y0 = 0;
@@ -92,9 +95,10 @@ export function mountEntropy(): void {
     if (jump) label();
     const small = phone();
     W = paper.w - paper.covered;
-    strip = small ? 104 : 142;
+    const low = short();
+    strip = small ? (low ? 96 : 104) : low ? 118 : 142;
     bottom = paper.h - strip;
-    y0 = small ? 96 : 104;
+    y0 = small ? (low ? 86 : 96) : low ? 94 : 104;
     dy = (bottom - y0 - (small ? 62 : 96)) / LEVELS;
 
     const ends = walk(tree).filter(({ node }) => !isAsked(node));
@@ -110,9 +114,8 @@ export function mountEntropy(): void {
       const y = y0 + path.length * dy;
       if (isAsked(node)) {
         const [a, b] = [place(node.yes, `${path}y`), place(node.no, `${path}n`)];
-        const icon = small ? 23 : 36;
-        const w = node.yes.kinds.length * icon + (small ? 46 : 74);
-        const spot: Spot = { path, node, x: clamp((a.x + b.x) / 2, w / 2 + 6, W - w / 2 - 6), y, w, h: small ? 32 : 46, left: a.left, right: b.right, blocks: [] };
+        const w = node.yes.kinds.length * icon() + (small ? 46 : 74);
+        const spot: Spot = { path, node, x: clamp((a.x + b.x) / 2, w / 2 + 6, W - w / 2 - 6), y, w, h: small ? (low ? 28 : 32) : low ? 38 : 46, left: a.left, right: b.right, blocks: [] };
         spots.push(spot);
         return spot;
       }
@@ -644,7 +647,7 @@ export function mountEntropy(): void {
     }
     if (loop.length > 1) p.ink(loop, { pen: 'pencil', width: small ? 3.4 : 4.4, color: '#3c4252', seed: 21, alpha: 1 - fade });
     tally(p);
-    if (remark) text(p, remark, small ? 12 : 28, paper.h - (small ? 17 : 24), { pen: 'red', size: small ? 17 : 22 });
+    if (remark) text(p, remark, small ? 12 : 28, paper.h - (small ? 17 : short() ? 20 : 24), { pen: 'red', size: small ? 17 : 22 });
   }
 
   /** 線有多粗，就是有幾天走這邊 */
@@ -674,7 +677,13 @@ export function mountEntropy(): void {
         const mx = x + (to.x - x) * 0.5 + (i ? 1 : -1) * (w[i] / 2 + (small ? 7 : 12));
         const my = y + (end - y) * (small ? 0.42 : 0.46);
         const align = i ? 'left' : 'right';
-        text(p, i ? '不是' : '是', mx, my - (small ? 0 : 11), { size: small ? sz : 21, align });
+        const word = i ? '不是' : '是';
+        if (!small && short()) {
+          // 兩行會被下一張紙條蓋掉，併成一行
+          text(p, `${word} ${n} 天`, mx, my - 2, { size: 18, align });
+          continue;
+        }
+        text(p, word, mx, my - (small ? 0 : 11), { size: small ? sz : 21, align });
         if (!small) text(p, `${n} 天`, mx, my + 11, { pen: 'pencil', size: 17, align });
       }
     }
@@ -688,12 +697,11 @@ export function mountEntropy(): void {
     const bad = lost > 0.05 && marked > 0.5;
     const tilt = ((s.path.length * 7 + s.path.split('y').length * 5) % 5) * 0.012 - 0.024;
     slip(g, [s.x, s.y], s.w, s.h, 100 + s.path.length * 17 + s.x, { tilt, line: bad ? PENS.red.color : PENS.ink.color, fill: bad && worst() === s && !who ? '#fdeceb' : PAPER });
-    const icon = small ? 23 : 36;
     const f = small ? 15 : 21;
     const x = s.x - s.w / 2 + (small ? 6 : 12);
     text(p, '是', x, s.y + 1, { size: f, halo: false });
-    yes.forEach((k, i) => snack(g, k, [x + f + (i + 0.5) * icon + 1, s.y], icon * 0.92));
-    text(p, '嗎', x + f + yes.length * icon + 4, s.y + 1, { size: f, halo: false });
+    yes.forEach((k, i) => snack(g, k, [x + f + (i + 0.5) * icon() + 1, s.y], icon() * 0.92));
+    text(p, '嗎', x + f + yes.length * icon() + 4, s.y + 1, { size: f, halo: false });
     if (!bad) return;
     // 右邊寫不下就寫到紙條上面
     const tight = s.x + s.w / 2 + (small ? 72 : 104) > W;
@@ -759,7 +767,7 @@ export function mountEntropy(): void {
       return;
     }
     const cell = small ? Math.min((W - 24) / 13, 28) : Math.min((W - 330) / 13, 46);
-    const from: Pt = small ? [x, bottom + 46] : [x + 128, bottom + 30];
+    const from: Pt = small ? [x, bottom + 46] : [x + 128, bottom + (short() ? 22 : 30)];
     const width = small ? 2.6 : 3.8;
     if (never) {
       // 沒完沒了：正字一直寫，舊的往左邊擠出去
@@ -789,11 +797,12 @@ export function mountEntropy(): void {
       if (finished) text(p, `平均 ${avg}`, W - 12, bottom + 24, { size: 21, align: 'right', part: 'avg', pen: never ? 'red' : 'ink' });
       return;
     }
-    text(p, '16 天問了', x, bottom + 28, { pen: 'pencil', size: 18 });
-    text(p, `${sum} 題`, x, bottom + 62, { size: 34, pen: never ? 'red' : 'ink' });
+    const [up, down, big] = short() ? [20, 50, 30] : [28, 62, 34];
+    text(p, '16 天問了', x, bottom + up, { pen: 'pencil', size: 18 });
+    text(p, `${sum} 題`, x, bottom + down, { size: big, pen: never ? 'red' : 'ink' });
     if (!finished) return;
-    text(p, '平均一天', W - 28, bottom + 28, { pen: 'pencil', size: 18, align: 'right' });
-    text(p, `${avg} 題`, W - 28, bottom + 62, { size: 34, align: 'right', part: 'avg', pen: never ? 'red' : 'ink' });
+    text(p, '平均一天', W - 28, bottom + up, { pen: 'pencil', size: 18, align: 'right' });
+    text(p, `${avg} 題`, W - 28, bottom + down, { size: big, align: 'right', part: 'avg', pen: never ? 'red' : 'ink' });
   }
 
   /* -------------------------------------------- 沒人碰的時候：示範一次普通的問法 */

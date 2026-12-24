@@ -480,6 +480,7 @@ export function mountMarkov(): void {
     answer = 0;
     ink.clearRect(0, 0, paper.w, paper.h);
     mode = 'hiding';
+    pending = null;
     home = keep([box.x[1] - 0.6, box.y[0] + 0.15]);
     at = home;
     man.face = -1;
@@ -627,7 +628,6 @@ export function mountMarkov(): void {
       p.text(word, p.inv([x + stride * p.ux + 26, y]), { pen: shoe.held ? 'ink' : 'pencil', size: 18, halo: false });
     }
 
-    header(p);
     const calm = mode === 'walk' && pending && pace() < 9 && !held && !shoe.held;
     if (calm && pending) aim(p, pending, phase);
     else lightRule(-1);
@@ -646,6 +646,9 @@ export function mountMarkov(): void {
         p.text('z', p.inv([x + 26 * k * man.face, y - 46 * k]), { size: 14 + 14 * k, alpha: Math.sin(Math.PI * k), align: 'center' });
       }
     }
+    // 字最後才寫：圖藏在左上角的時候，步數不能被腳印和人蓋掉；他也常常睡在答案上
+    header(p);
+    if (answer >= 1 && prints.length) words(p);
     // 不管停在哪一格，鞋子都釘在紙的下緣
     if (!shoe.held && mode !== 'hiding') seatQuiet();
   }
@@ -689,6 +692,13 @@ export function mountMarkov(): void {
     if (tries > 60) p.text(`${Math.round((back / tries) * 100)}% 被退回來`, p.inv([x, phone() ? 64 : 88]), { pen: 'pencil', size: phone() ? 15 : 18 });
   }
 
+  /** 這一塊的圈從多高到多低，px */
+  function extent(f: Patch): [number, number] {
+    const near = (q: Pt) => found.reduce((best, o) => (Math.hypot(o.at[0] - q[0], o.at[1] - q[1]) < Math.hypot(best.at[0] - q[0], best.at[1] - q[1]) ? o : best));
+    const ys = rings.filter(({ line }) => near(line[line.length >> 1]) === f).flatMap(({ line }) => line.map((q) => paper.px(q)[1]));
+    return ys.length ? [Math.min(...ys), Math.max(...ys)] : [paper.px(f.at)[1], paper.px(f.at)[1]];
+  }
+
   function drawAnswer(p: typeof paper): void {
     const total = rings.reduce((n, r) => n + r.line.length, 0);
     let budget = answer * total;
@@ -696,23 +706,27 @@ export function mountMarkov(): void {
       if (budget > 2) p.curve(line.slice(0, Math.ceil(budget)), { pen: 'red', width: bold ? 3.6 : 2, seed: 70 + i });
       budget -= line.length;
     });
-    if (answer < 1 || !prints.length) return;
+  }
+
+  function words(p: typeof paper): void {
     const pct = (v: number) => `${Math.round(v * 100)}%`;
     const size = phone() ? 16 : 20;
     const labelled = sheet.lines ? found.filter((f) => f.real >= 0.2 && f.walked < f.real * 0.1) : found.length > 1 ? found : [];
     if (labelled.length) {
       for (const f of labelled) {
-        const [x, y] = p.px(f.at);
         const lost = f.walked < f.real * 0.1;
-        const dy = f.at[1] > 0 ? 118 : 138;
-        p.text(lost ? '這裡沒走到' : `走出 ${pct(f.walked)}`, p.inv([x, y + (phone() ? dy * 0.62 : dy)]), { pen: 'red', size: size + 3, align: 'center' });
-        p.text(`該有 ${pct(f.real)}`, p.inv([x, y + (phone() ? dy * 0.62 : dy) + size + 8]), { pen: 'red', size, align: 'center' });
+        const [top, end] = extent(f);
+        // 寫在圈的下面；下面沒有紙了就寫上面
+        const y = end + size * 2.6 + 12 < p.h - shelf ? end + size + 2 : top - size * 2 - 8;
+        const x = clamp(p.px(f.at)[0], left + 72, p.w - 72);
+        p.text(lost ? '這裡沒走到' : `走出 ${pct(f.walked)}`, p.inv([x, y]), { pen: 'red', size: size + 3, align: 'center' });
+        p.text(`該有 ${pct(f.real)}`, p.inv([x, y + size + 8]), { pen: 'red', size, align: 'center' });
       }
       return;
     }
     const lines = sheet.lines
       ? ['紅筆描的，是本來藏的圖', '']
-      : ['粗線圍起來的地方，該有一半的腳印', `走出來 ${pct(inside[0] / prints.length)}`];
+      : ['粗線裡該有 50%', `走出來 ${pct(inside[0] / prints.length)}`];
     const x = p.w - (phone() ? 12 : 72);
     const y = p.h - shelf - (phone() ? 46 : 66);
     lines.forEach((l, i) => p.text(l, p.inv([x, y + i * (size + 9)]), { pen: 'red', size: i ? size + 3 : size, align: 'right' }));

@@ -178,19 +178,22 @@ export function mountRooms(): void {
       g.drawImage(img, x - size * 2, y - size * 2 - hop, size * 4, size * 4);
     }
 
-    // 房名和人數寫在角落，門都離角落遠遠的，兩邊不打架
+    counts(p);
+
+    // 房名和人數寫在角落，門都離角落遠遠的，兩邊不打架。紙不夠寬就少寫幾個字
+    const tight = u < 76;
     plan.rooms.forEach(({ x, y, sign: [side, edge] }, r) => {
       const right = side === 'right';
       const at: Pt = [x[right ? 1 : 0], y[edge === 'top' ? 1 : 0]];
-      const dx = (phone ? 10 : 16) * (right ? -1 : 1);
-      const tall = phone ? 72 : 100;
+      const dx = (tight ? 10 : 16) * (right ? -1 : 1);
+      const tall = tight ? 72 : 100;
       const top = edge === 'top' ? 0 : -tall;
       const avg = seconds > 0.5 ? sums[r] / seconds : now[r];
-      p.text(`${num(avg, seconds > 0.5 ? 1 : 0)} 人`, at, { dx, dy: top + tall * 0.52, size: phone ? 22 : 28, align: side });
+      p.text(`${num(avg, seconds > 0.5 ? 1 : 0)} 人`, at, { dx, dy: top + tall * 0.52, size: tight ? 22 : 28, align: side });
       const should = `該有 ${num(goal[r], 1)}`;
-      p.text(!deg[r] ? '出不去了' : phone ? should : `${deg[r]} 扇門，${should}`, at, { dx, dy: top + tall * 0.82, size: phone ? 17 : 19, pen: 'red', align: side });
+      p.text(!deg[r] ? '出不去了' : tight ? should : `${deg[r]} 扇門，${should}`, at, { dx, dy: top + tall * 0.82, size: tight ? 17 : 19, pen: 'red', align: side });
       const [bx, by] = p.px(at);
-      names[r].style.translate = `calc(${bx + (phone ? 0 : 4)}px${right ? ' - 100%' : ''}) ${by + top - (phone ? 3 : 2)}px`;
+      names[r].style.translate = `calc(${bx + (tight ? 0 : 4)}px${right ? ' - 100%' : ''}) ${by + top - (phone ? 3 : tight ? 9 : 2)}px`;
     });
   }
 
@@ -228,7 +231,15 @@ export function mountRooms(): void {
       p.line(hinge, tip, { color: YELLOW, width: phone ? 4 : 7, taper: 0, wobble: 0, seed: 340 + i });
       const [px, py] = p.px([x, y]);
       buttons[i].style.translate = `${px}px ${py}px`;
+    });
+  }
+
+  /** 門邊走過去的次數。寫在人頭上面，不然一直被踩到 */
+  function counts(p: typeof paper): void {
+    const phone = p.w < 600;
+    plan.doors.forEach(({ at: [x, y], wall, flip }, i) => {
       if (!open[i]) return;
+      const side = flip ? 1 : -1;
       const s = phone ? 14 : 18;
       const half = GAP * p.ux * 0.5;
       const [go, come] = flows[i];

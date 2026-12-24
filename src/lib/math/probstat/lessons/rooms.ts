@@ -74,7 +74,7 @@ export const TALL: Plan = {
     { at: [4.25, 2.9], wall: 'h', flip: true },
   ],
   walls: [['v', 3.3, 0, 8.4], ['h', 4.7, 0, 3.3], ['h', 6.2, 3.3, 6.6], ['h', 2.9, 3.3, 6.6]],
-  sign: [1.6, 1.3],
+  sign: [1.85, 1.4],
 };
 /** 客廳 3、走廊 3、房間 2、廚房 1、廁所 1，剛好十個門邊 */
 export const OPEN = [true, false, false, true, true, true, true];

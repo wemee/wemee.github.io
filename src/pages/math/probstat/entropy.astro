@@ -75,11 +75,12 @@ import Tex from '@/components/math/Tex.astro';
   :global(.keys button:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
 
   @media (max-width: 860px) {
-    :global(#stage) { --stage-h: 64svh !important; }
+    :global(#stage) { --stage-h: max(64svh, 440px) !important; }
     #zone { inset: 0; }
     :global(#stage .stage-tools) { right: 8px !important; top: 8px; bottom: auto !important; }
     .stage-tools .math-btn { padding-inline: 10px; font-size: 17px; }
-    :global(#stage .stage-stamp) { left: 6px; right: auto !important; bottom: 110px; width: 92px !important; height: auto !important; }
+    /* 樹往右下長，右上的榴槤底下是空的 */
+    :global(#stage .stage-stamp) { right: 4px !important; top: 138px; bottom: auto; width: 88px !important; height: auto !important; }
   }
 </style>
 
