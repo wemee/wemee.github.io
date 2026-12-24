@@ -31,6 +31,9 @@ import Tex from '@/components/math/Tex.astro';
     parts={{ grad: '梯度。平面上的一個箭頭，指著最陡的上坡', fx: '只往右走，每走 1 高多少', fy: '只往上走，每走 1 高多少' }}
     say="梯度 f 等於 f 對 x 的偏導數、f 對 y 的偏導數。往單位向量 u 走的方向導數，等於梯度和 u 的內積，也就是梯度的長度乘 cos θ"
   />
+  <Note>
+    第二行在問：往 <Tex t={String.raw`\mathbf u`} /> 那邊走有多陡。<Tex t={String.raw`\mathbf u`} /> 是你伸腳的方向，長度一律算 1；<Tex t={String.raw`\theta`} /> 是它和梯度夾的角。
+  </Note>
   <Note id="fog" hint="一直往下坡走，走到四面都是上坡">
     <p data-fell>你只是掉在眼窩裡而已。</p>
     <p>剛剛的風聲是他在打呼。腳邊那一小塊告訴你怎麼往下，不會告訴你別的地方還有更低的。</p>
