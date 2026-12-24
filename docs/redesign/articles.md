@@ -25,4 +25,4 @@
 
 ## 網址與日期
 - 改寫後網址不變，`pubDate` 不變；大改的在 frontmatter 加 `updatedDate`。新文章用實際日期。
-- 刪除或併掉的文章，網址要轉到內容最接近的那一篇或作品，加進 astro.config.mjs 的轉址，舊網址清單（scripts/baseline-routes.txt）檢查要照樣過。
+- 刪除或併掉的文章，網址要轉到內容最接近的那一篇或作品，在 src/lib/blog/moved.mjs 加一行（astro.config.mjs 會讀），舊網址清單（scripts/baseline-routes.txt）檢查要照樣過。

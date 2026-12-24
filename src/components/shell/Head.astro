@@ -8,6 +8,8 @@ export interface HeadProps {
   description?: string;
   image?: string;
   articleDate?: Date;
+  /** 大改過的日期，沒改過就不傳 */
+  articleUpdated?: Date;
   articleAuthor?: string;
   articleTags?: string[];
   /** 頁面有 KaTeX 公式才開，否則不載入那份 CSS */
@@ -25,6 +27,7 @@ const {
   description = '挫屎勇的個人網站 - 這裡紀錄開發心得、分享數學工具與網頁遊戲。',
   image = '/images/og-default.png',
   articleDate,
+  articleUpdated,
   articleAuthor,
   articleTags = [],
   math = false,
@@ -94,6 +97,7 @@ if (isArticle) {
     description,
     image: socialImageURL.href,
     datePublished: articleDate?.toISOString(),
+    dateModified: articleUpdated?.toISOString(),
     inLanguage: 'zh-Hant',
     author: { '@type': 'Person', name: articleAuthor || BRAND, url: siteURL },
     publisher: personNode,
@@ -129,6 +133,9 @@ const toJson = (schema: object) => JSON.stringify(schema).replace(/</g, '\\u003c
 <meta property="og:site_name" content={BRAND} />
 {isArticle && articleDate && (
   <meta property="article:published_time" content={articleDate.toISOString()} />
+)}
+{isArticle && articleUpdated && (
+  <meta property="article:modified_time" content={articleUpdated.toISOString()} />
 )}
 {isArticle && articleAuthor && (
   <meta property="article:author" content={articleAuthor} />

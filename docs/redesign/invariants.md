@@ -253,7 +253,7 @@
 | 15×15 | 28.6 | 33 |
 | 20×20 | 8.0 | 95 |
 
-- AI 模式的地圖不要超過 12×12。文章 `snake-rl-architecture.md:146` 說 32×32 也能用，和 20×20 的實測不符；文章翻新時要一起改正。
+- AI 模式的地圖不要超過 12×12。有一篇已經併掉的舊文說 32×32 也能用，和 20×20 的實測不符，不要再抄。
 - `snake_weights.json`（11 維舊模型，`Compact11Extractor`）目前沒有頁面在用，平均蛇長 16.2。
 
 ### 2.4 手寫辨識（CNN）
@@ -294,7 +294,7 @@
 
 | 類別 | 數量 | 來源 |
 |---|---|---|
-| 部落格 | 42 | 41 篇＋列表 |
+| 部落格 | 42 | 41 篇＋列表；其中 10 篇後來併掉，舊網址是轉址頁 |
 | 程式實驗室 | 99 | 80 課＋10 模組＋8 軌＋首頁 |
 | 數學 | 28 | 26 頁＋2 個轉址 |
 | 物理 | 16 | 含電波 7 頁、`/physics/nbody/`、`/physics/traffic/` |
@@ -310,6 +310,7 @@
 | `/tools/memo/` | `/tools/todo/` | `src/pages/tools/memo/index.astro` |
 | `/math/nbody/` | `/physics/nbody` | `astro.config.mjs:42-54` |
 | `/math/traffic/` | `/physics/traffic` | 同上 |
+| 併掉的 10 篇文章 `/blog/…/` | 承接的那一篇 | `src/lib/blog/moved.mjs`，`astro.config.mjs` 讀它；`blog.test.ts` 查目的地在不在、內文還有沒有人連舊網址 |
 
 GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex。理由寫在 `astro.config.mjs:42-45`：舊網址已被索引，也散在站外。
 
@@ -330,7 +331,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - `src/pages` 和 `public` 都不可建立 `/yaya/`、`/fishbanks/`、`/office-smash/`，那是別的 repo 的 GitHub Pages。
 - yaya、fishbanks 是別人的作品，本站不可連過去；office-smash 可以連。
-- 不可搬：`/images/blog/**`（文章圖）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
+- 不可搬：`/images/blog/**`（文章圖；文章併掉後沒人引用的已經刪了，`snake-rl-architecture.png` 刻意留著）、`/lab/**.webp`（課程預覽圖，frontmatter `preview`）、`/models/**`、`/rss.xml`、`/sitemap-index.xml`、`/favicon.svg`、`/images/og-default.png`、`/images/avatar.webp`。
 - `notebooks/**`：`src/lib/lab.ts` 產生的 Colab 連結指向 GitHub `main` 分支的 `notebooks/<檔名>`，80 本都不可改名或搬動。
 
 ### 3.6 連結檢查器的限制
@@ -348,10 +349,10 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `/game/tower-defense` | tower-defense-dev-notes |
 | `/game/tactics` | tactics-roguelike-dev-notes |
 | `/game/warfront` | warfront-dev-notes-1-design、warfront-dev-notes-2-feel |
-| `/game/snake/` | snake-rl-architecture、snake-rl-evolution-zen |
-| `/game/stairs/` | stairs-rl-success、stairs-ai-failure |
+| `/game/snake/` | snake-rl-evolution-zen |
+| `/game/stairs/` | stairs-rl-success |
 | `/game/pachinko` | pachinko-state-machine |
-| `/game/collision/`、`/game/phaser-demo/` | phaser-tech-selection、phaser-physics-gotcha、phaser-architecture |
+| `/game/collision/`、`/game/phaser-demo/` | phaser-tech-selection、phaser-physics-gotcha |
 | `/tools/digit-recognition/` | mnist-browser-ml |
 | `/tools/notepad/` | notepad-contenteditable-clipboard、notepad-indexeddb-races |
 | `/tools/todo/` | todo-localstorage |
@@ -375,7 +376,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | tactics-roguelike-dev-notes | 21 |
 | warfront-dev-notes-1-design | 15 |
 | pachinko-state-machine | 10 |
-| snake-rl-architecture、snake-rl-evolution-zen | 152、88 |
+| snake-rl-evolution-zen | 88 |
 | stairs-rl-success | 18、452 |
 | phaser-physics-gotcha | 181 |
 | mnist-browser-ml | 154 |
@@ -383,7 +384,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | todo-localstorage、id-photo-cm-dpi、qrcode-tabs-paste、image-lab-heic-tiff | 131、210、245、277 |
 | oracle-face-rig | 14 |
 | traffic-flow-simulation | 188 |
-| collaborating-with-ai-1、collaborating-with-ai-7 | 19；19、90（連 `/lab`） |
+| collaborating-with-ai-7 | 19、90（連 `/lab`） |
 
 文章描述過、最好保留的特色：貪吃蛇的飢餓條、記事本「複製時保留格式」切換。下樓梯的規則 AI 與強化學習 AI 現在都在 `/game/stairs/#ai` 的監視器裡；`stairs-rl-success` 第 452 行還請讀者點「強化學習 AI」按鈕，那顆按鈕已經沒了，要改內文得使用者決定。
 
@@ -410,13 +411,13 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `<title>` | 已含「挫屎勇」就不加，否則 `頁名 \| 挫屎勇` | 52-53、76 |
 | meta title、description | | 77-78 |
 | Open Graph | type（有 `articleDate` 才是 article）、url、title、description、image（絕對網址，預設 `/images/og-default.png`）、locale `zh_TW`、site_name | 81-87 |
-| 文章專用 OG | published_time、author、每個 tag 一條 | 88-96 |
+| 文章專用 OG | published_time、有 `updatedDate` 才有的 modified_time、author、每個 tag 一條 | 88-96 |
 | Twitter | `summary_large_image` 加 url、title、description、image | 99-103 |
 | GA4 | `G-L980F1NV6M`，只在正式網域載入 | 106-113 |
 | Google 驗證碼 | `R4S40Rh0laFxWlBMFmr6nNqvc2QUowCa-EonPkLfis4` | 119 |
 
 - 各頁現有的 `title` 和 `description` 是搜尋結果上的文字，翻新時照抄，除非內容真的變了。
-- `src/content/blog/snake-rl-architecture.md`、`snake-rl-evolution-zen.md` 用了 `heroImage`，但 schema 沒有這個欄位，所以它們的 OG 圖其實是預設圖。
+- `src/content/blog/snake-rl-evolution-zen.md` 用了 `heroImage`，但 schema 沒有這個欄位，所以它的 OG 圖其實是預設圖。
 
 ### 4.2 品牌詞三處要一致
 
@@ -429,7 +430,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 - **首頁**（`:124-141`）：`@graph` 含 WebSite（`@id` 為 `https://wemee.github.io/#website`，alternateName `["wemee","挫屎勇的個人網站"]`，inLanguage `zh-Hant`）和 Person（`@id` 為 `https://wemee.github.io/#person`，image `/images/avatar.webp`，sameAs GitHub 與 Threads）。
 - **WebSite 只放首頁**：註解說明 Google 規範如此，散到全站會讓 site name 訊號失效。
-- **文章**（`:142-163`）：BlogPosting。headline 用沒加品牌詞的原標題；publisher 是同一個 Person；keywords 是標籤用逗號串起來。
+- **文章**（`:142-163`）：BlogPosting。headline 用沒加品牌詞的原標題；publisher 是同一個 Person；keywords 是標籤用逗號串起來；frontmatter 有 `updatedDate` 就輸出 `dateModified`，沒有就不寫。RSS 只看 `pubDate`，改寫不會讓訂閱者以為是新文章。
 - 其他頁要加就用 SiteShell 的 `jsonLd`。`ToolLayout` 會把問答輸出成 FAQPage。
 
 ### 4.4 不走 SiteShell 的頁
@@ -438,7 +439,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 |---|---|
 | `/sudoku/` | 外帶版數獨：只有題目。直接用 `Head.astro`，SEO 與 GA 都有，沒有細條、留言、搜尋 |
 | `/tools/pikmin-t3/` | `public/` 裡的單檔 HTML，沒有 description、canonical、og:image、GA，`lang="zh"`。`check-site.mjs` 的 LEGACY 只剩它 |
-| 4 個轉址頁、Google 驗證檔 | 不需要 |
+| 轉址頁、Google 驗證檔 | 不需要 |
 
 迷宮已經搬進 `src/pages/maze/index.astro` 走 SiteShell，GA、留言、搜尋都跟別頁一樣。把 pikmin 也搬進 `src/pages` 之後，記得拿掉 LEGACY 那一行和 `astro.config.mjs` 的 dev middleware。
 
@@ -452,7 +453,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 ### 4.6 sitemap、RSS、robots
 
-- **sitemap**：211 條（實測）。`astro.config.mjs` 濾掉四個轉址頁；`public/` 的 HTML 本來就不會進，所以沒有 pikmin-t3。
+- **sitemap**：201 條（實測）。`astro.config.mjs` 濾掉所有轉址頁；`public/` 的 HTML 本來就不會進，所以沒有 pikmin-t3。
 - **RSS**：`src/pages/rss.xml.ts`。連結帶尾斜線，guid 等於連結。改網址格式，訂閱者會把舊文章全部看成新的。
 - **robots.txt**：`Disallow: /fishbanks/` 要保留，整個網域只有這一份 robots，fishbanks 雖然搬走了仍靠它。
 - `public/google42ba88b2771e78a2.html`：Search Console 驗證檔，內容和檔名都不可動。
