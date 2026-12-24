@@ -62,12 +62,15 @@ import Tex from '@/components/math/Tex.astro';
   .stamp-hands button[aria-disabled='true'] { cursor: default; }
   .stamp-hands button[hidden] { display: none; }
   #stage .stage-tools { flex-direction: column; align-items: flex-start; }
+  /* 右下角有按鈕和紅字，甲上改蓋在長頸鹿旁邊 */
+  #stage .stage-stamp { top: 25%; bottom: auto; }
   /* 整張矩陣是一項的時候，黃線要畫在矩陣下面，不是從中間穿過去 */
   .formula .enclosing[data-part]:has(.mtable) { display: inline-block; }
   .quiz .start { margin: 10px 0 4px; }
   .quiz .start[hidden], .stage-tools .math-btn[hidden] { display: none; }
   @media (max-width: 860px) {
     #stage .stage-tools { align-items: flex-end; right: 6px; bottom: 8px; }
+    #stage .stage-stamp { top: 38%; right: 2%; }
     #stage .stage-tools .math-btn { padding-inline: 11px; font-size: 17px; }
   }
 </style>

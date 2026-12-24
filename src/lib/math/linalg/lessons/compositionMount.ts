@@ -6,7 +6,7 @@ import { compare, glue, hint, BASIC, MAX, PRESS, swappedForFree, TASKS, total, T
 import { drawGiraffe, OUTLINE } from './giraffe';
 import { act, after, I, same, type Mat } from './mat';
 import { drawSeal, drawStamp, sealWidth, type StampPose } from './stampDraw';
-import { drawMatrix } from './transformDraw';
+import { drawMatrix, matrixSize } from './transformDraw';
 
 /** 滑過公式的哪一項，圖上亮哪一顆 */
 const PART: Record<string, string> = { press: 'S', turn: 'R', flip: 'F', 'turn+press': 'SR', 'press+turn': 'RS' };
@@ -99,19 +99,21 @@ export function mountComposition(stage: HTMLElement) {
     const L = place(p);
     const lit = p.lit;
     const started = tokens.length > 0 || flying.size > 0;
-    if (started && !ghost && !same(shown, I)) drawGiraffe(p, I, { pen: 'pencil', alpha: 0.2, width: 1.8 });
+    if (started && !ghost && !task && !same(shown, I)) drawGiraffe(p, I, { pen: 'pencil', alpha: 0.2, width: 1.8 });
     if (ghost) drawGiraffe(p, ghost.m, { pen: 'red' });
     drawGiraffe(p, shown, { pen: 'ink' });
     if (task) OUTLINE.forEach((k, n) => p.curve(k.map((v) => act(task!.goal, v)), { pen: 'red', width: 3, dash: [9, 7], seed: 300 + n }));
     // 滑到公式的 SR、RS：不管現在蓋了什麼，都把那一隻叫出來看
-    if (lit === 'SR') spotlight(p, SR, 'ink');
-    if (lit === 'RS') spotlight(p, RS, 'red');
+    if (lit === 'SR') spotlight(p, SR);
+    if (lit === 'RS') spotlight(p, RS);
 
     drawStrip(p, L);
     if (said) p.text(said, p.inv([L.cx, L.shelfY - (L.small ? 90 : 132)]), { pen: 'red', size: L.small ? 19 : 25, align: 'center' });
     if (showNumbers && !task) {
       const m = total(seq());
-      drawMatrix(p, [{ cells: m[0], pen: 'ink' }, { cells: m[1], pen: 'ink' }], L.small ? [L.width - 48, 118] : [L.width - 86, L.stripY + 26], L.small ? 17 : 25);
+      const size = L.small ? 17 : 25;
+      const [w] = matrixSize(2, 2, size);
+      drawMatrix(p, [{ cells: m[0], pen: 'ink' }, { cells: m[1], pen: 'ink' }], L.small ? [L.width - 10 - w / 2, 118] : [L.width - 28 - w / 2, L.stripY + 26], size);
     }
 
     for (const ring of rings) {
@@ -152,9 +154,10 @@ export function mountComposition(stage: HTMLElement) {
     for (const f of flying) drawStamp(p, f.op.name, f.pose);
   }
 
-  function spotlight(p: Paper, m: Mat, pen: 'ink' | 'red') {
+  function spotlight(p: Paper, m: Mat) {
     for (const k of OUTLINE) p.fillPx(k.map((v) => p.px(act(m, v))), '#ffc61a', { alpha: 1.6 });
-    drawGiraffe(p, m, { pen });
+    // 紅的那隻被點到還是紅的，才認得出是剛才那一隻
+    drawGiraffe(p, m, { pen: ghost && same(ghost.m, m) ? 'red' : 'ink' });
   }
 
   function drawStrip(p: Paper, L: ReturnType<typeof place>) {
