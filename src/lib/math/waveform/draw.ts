@@ -67,7 +67,7 @@ export function layout(x0: number, x1: number, h: number, front: number, crown =
   const cone = width * SHARP;
   const free = strip - top;
   const waveBottom = top + free * (wide ? 0.545 : 0.5);
-  const label = crown ? 26 : 56;
+  const label = crown ? 26 : 64;
   const half = (waveBottom - label - top) / 2;
   return {
     x0: x0 + gutter,
