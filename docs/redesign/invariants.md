@@ -54,17 +54,21 @@
 
 #### 待辦：localStorage `wemee_todos`
 
-- key 在 `src/pages/tools/todo/_TodoApp.tsx:18`，讀 `:30`、寫 `:40`。
+- 讀寫都在 `src/lib/todo/list.ts`。格式沒變。
+- 另外三個 key：`wemee:todo`（kit 的 `createStore`，`{ marks, slips }`：手劃的筆跡和撕下來的紙）、`wemee:todo:draft`（還沒按 Enter 的字，裸字串）、`wemee_todos:broken`（讀不懂的舊內容原文備份，第二份起後面加時間）。
+- 離線用的 service worker 在 `/tools/todo/sw.js`，scope 只有 `/tools/todo/`，快取名稱 `wemee-todo`。
 
 ```json
 [{ "id": "1766505600000", "title": "買牛奶", "completed": false, "notes": "", "subItems": [{ "text": "低脂", "completed": true }] }]
 ```
 
-- `id` 是 `Date.now().toString()`，新的在最前面。讀取時完全不驗證。新版要加驗證的話，壞資料不可以直接覆寫成空陣列。
+- `id` 是 `Date.now().toString()`，新的在最前面。讀取時會驗證；讀不懂的先備份到 `wemee_todos:broken`，不可以直接覆寫成空陣列。
 
 #### 停車紀錄：localStorage `wemee_parking_records`
 
-- key 在 `src/pages/tools/parking/_ParkingApp.tsx:20`，讀 `:50`、寫 `:70`；型別 `src/lib/parking/geo.ts:6-17`，上限 100 筆（`:33`）。
+- key 與讀寫在 `src/lib/parking/store.ts`；型別與 100 筆上限在 `src/lib/parking/geo.ts`。
+- 新版多了選填欄位 `leftAt`、`rate`、`step`、`photo`，`lat`／`lng`／`accuracy` 可以是 `null`。
+- 另外的儲存：`wemee_parking_records_broken`（讀不懂的舊內容備份）、`wemee:parking:rate`（上次的費率）、IndexedDB `wemee-parking` 的 `photos`。
 
 ```json
 [{ "id": "3f0c6c1e-5a55-4d5c-9b0f-0a6c1f1f2b11", "lat": 25.033012, "lng": 121.565412, "accuracy": 12, "timestamp": 1766505600000, "label": "B2 A區" }]
@@ -547,7 +551,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | KaTeX CSS 0.16.9（jsdelivr，含 SRI） | SiteShell 有開 `math` 的頁，加上所有 BaseLayout 頁 | 見下方 |
 | Google Fonts | 翻新後的頁各自載入自己的字體，多半用 `text=` 只拿用得到的字 | 改文案時要確認字有跟著更新 |
 | TF.js 4.17.0 | `src/pages/tools/digit-recognition/index.astro:63` | 程式只認 `window.tf`。全站只剩這一頁用 TF.js |
-| CARTO 深色圖磚 | `src/pages/tools/parking/_ParkingMap.tsx:15` | 見下方 |
+| CARTO 深色圖磚 | `src/pages/tools/parking/_map.ts` | 見下方 |
 | Cloudflare Turnstile、留言 Worker | 留言 | 見第 5 段 |
 | Google Colab、GitHub | 程式實驗室的外連 | 見 3.5 |
 | Google Maps | 停車頁外連（`src/lib/parking/geo.ts`） | 只是連結 |

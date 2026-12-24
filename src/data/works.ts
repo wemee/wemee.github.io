@@ -135,7 +135,7 @@ export const works: Work[] = [
 
   /* ---------------- 用 ---------------- */
   tool({ id: 'notepad', title: '快速記事本', href: '/tools/notepad/', topics: ['文字', '資料', '影像'], blurb: '打開就寫，截圖直接貼。關掉再開，字還在。', since: '2026-01', color: '#d8a200' }),
-  tool({ id: 'todo', title: '免登入待辦清單', href: '/tools/todo/', topics: ['文字'], blurb: '想到什麼打進去，做完勾掉。不用註冊。', since: '2026-01', color: '#2e8b57' }),
+  tool({ id: 'todo', title: '免登入待辦清單', href: '/tools/todo/', topics: ['文字'], blurb: '想到什麼寫上去，做完用手指劃掉。不用註冊。', since: '2026-01', color: '#2e8b57' }),
   tool({ id: 'parking', title: '停車位置記錄器', href: '/tools/parking/', topics: ['地圖', '無線電'], blurb: '把車位噴在地上，回來第一眼就看到。', since: '2026-07', color: '#f2a900' }),
   tool({ id: 'qrcode', title: 'QR Code 工具', href: '/tools/qrcode/', topics: ['編碼', '影像'], blurb: '打字就變成一張。塗花它，看它還掃不掃得到。', since: '2025-05', color: '#22252b' }),
   tool({ id: 'image-lab', title: '圖片處理工廠', href: '/tools/image-lab/', topics: ['影像', '編碼', '幾何'], blurb: '圖太大傳不上去？夾扁就好，HEIC 也吃。', since: '2026-01', color: '#e2321f' }),

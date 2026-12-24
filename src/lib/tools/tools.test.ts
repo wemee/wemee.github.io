@@ -125,15 +125,15 @@ describe('kinds：這個東西誰會處理', () => {
   it('還拖在手上：瀏覽器說多少就猜多少', () => {
     const maybe = (...types: string[]) => maybeTakes(types).map((t) => t.id);
     expect(maybe('image/png')).toEqual(['image-lab', 'id-photo', 'qrcode']);
-    expect(maybe('application/pdf', 'text/plain')).toEqual(['notepad']);
+    expect(maybe('application/pdf', 'text/plain')).toEqual(['notepad', 'todo']);
     expect(maybe('application/pdf', '')).toContain('image-lab'); // 空的多半是 HEIC
     expect(maybe('application/pdf')).toEqual([]);
-    expect(maybe()).toEqual(['image-lab', 'id-photo', 'qrcode', 'notepad']); // Safari 什麼都不說
+    expect(maybe()).toEqual(['image-lab', 'id-photo', 'qrcode', 'notepad', 'todo']); // Safari 什麼都不說
   });
 
   it('文字太長就不推薦做成 QR 碼', () => {
-    expect(takers('text', { length: 40 })).toEqual(['notepad', 'qrcode']);
-    expect(takers('text', { length: 5000 })).toEqual(['notepad']);
+    expect(takers('text', { length: 40 })).toEqual(['notepad', 'todo', 'qrcode']);
+    expect(takers('text', { length: 5000 })).toEqual(['notepad', 'todo']);
   });
 });
 
