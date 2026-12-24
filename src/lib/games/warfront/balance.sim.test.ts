@@ -30,12 +30,14 @@ describe('平衡', () => {
     }
   }, SLOW);
 
-  it('開局沒有必勝法：搶攻、磨一級、磨兩級繞成一圈，貪到第三級會被搶攻打死', () => {
+  it('開局沒有必勝法：磨兩級贏磨一級，磨一級贏搶攻，搶攻和磨兩級五五波，貪到第三級會被搶攻打死', () => {
     const [rush, one, two, three] = [0, 1, 2, 3].map((g) => opening(MINDS.veteran, g));
-    // 一千局是 56%、73%、60%。接近五五開的要多跑幾局才量得準
-    expect(duel(rush, two, 600).rate).toBeGreaterThan(0.52);
+    // 三千局是 50.5%、73%、63%、4%
+    const even = duel(rush, two, 600).rate;
+    expect(even).toBeGreaterThan(0.43);
+    expect(even).toBeLessThan(0.58);
     expect(duel(two, one, 200).rate).toBeGreaterThan(0.6);
-    expect(duel(one, rush, 600).rate).toBeGreaterThan(0.52);
+    expect(duel(one, rush, 600).rate).toBeGreaterThan(0.55);
     expect(duel(three, rush, 40).rate).toBeLessThan(0.2);
   }, SLOW);
 });

@@ -42,6 +42,10 @@ describe('機台清單', () => {
     expect(lineup(works.filter((w) => w.id !== 'snake'), has).some((m) => m.id === 'snake')).toBe(false);
   });
 
+  it('「隨便一台」抽得到遊戲、神諭、迷宮，抽不到停車和皮克敏計時器', () => {
+    expect(row.filter((m) => m.tool).map((m) => m.id).sort()).toEqual(['parking', 'pikmin-t3']);
+  });
+
   it('外形、字體、聲部都真的存在，聲部不重複', () => {
     for (const m of machines) {
       expect(SHAPES).toHaveProperty(m.shape);

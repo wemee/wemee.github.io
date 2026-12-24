@@ -54,6 +54,8 @@ export interface Machine extends MachineSpec {
   /** 靜態畫面的網址；沒有就在螢幕貼一張紙條，說投幣就能玩 */
   poster?: string;
   video?: string;
+  /** 是工具不是遊戲：「隨便一台」不會抽到它 */
+  tool?: boolean;
 }
 
 /**
@@ -69,9 +71,9 @@ export function lineup(works: Work[], has: (path: string) => boolean): Machine[]
     .map((w) => ({ id: w.id, shape: 'standard', time: '新來的', width: 1.05, font: 'block', part: 'pluck' }));
   const row = [...machines.filter((m) => isPlay(m.id)), ...fresh, ...machines.filter((m) => byId.has(m.id) && !isPlay(m.id))];
   return row.map((spec) => {
-    const { title, blurb, href, color } = byId.get(spec.id)!;
+    const { title, blurb, href, color, door } = byId.get(spec.id)!;
     const still = [`/works/hall/${spec.id}.webp`, `/works/${spec.id}.webp`].find(has);
     const video = `/works/hall/${spec.id}.mp4`;
-    return { ...spec, title, blurb, href, color, poster: still, video: spec.clip && has(video) ? video : undefined };
+    return { ...spec, title, blurb, href, color, poster: still, video: spec.clip && has(video) ? video : undefined, tool: door === 'use' || undefined };
   });
 }

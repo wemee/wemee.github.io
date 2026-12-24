@@ -253,7 +253,7 @@ export async function mountHall(root: HTMLElement, machines: Machine[]): Promise
     wake();
     if (spin || leaving) return;
     let pick = here;
-    while (Math.abs(pick - here) < 3) pick = Math.floor(Math.random() * units.length);
+    while (Math.abs(pick - here) < 3 || units[pick].spec.tool) pick = Math.floor(Math.random() * units.length);
     if (calm) return go(pick);
     entry = 0;
     spin = { from: foot, to: units[pick].x, t: 0, time: 1.5 + Math.abs(units[pick].x - foot) * 0.055, ticks: here };
