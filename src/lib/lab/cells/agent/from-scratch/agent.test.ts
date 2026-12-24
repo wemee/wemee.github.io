@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import CLOCK from '@/lib/lab/agent/clock.json';
+import EXAM from '@/lib/lab/agent/exam.json';
 import FAN from '@/lib/lab/agent/fan.json';
 import REACT from '@/lib/lab/agent/react.json';
 import RELAY from '@/lib/lab/agent/relay.json';
@@ -13,6 +14,7 @@ import { connect, TOOLS } from './04-tool-routing';
 import { remember } from './05-memory';
 import { judge, ranked, scores } from './06-rag';
 import { gist, near, relay } from './07-multi-agent';
+import { key, pass, points, sit, TOTAL, trail } from './08-project';
 
 const SIMPLIFIED = /[们这为来时国会对发说过还没问题点钟网页实现开关闭数据]/;
 
@@ -221,4 +223,41 @@ describe('07 交接', () => {
     expect(near('4889 / 7 = 698.4285714285714', '4889/7')).toBe(true);
   });
   it('沒有簡體字', () => expect(JSON.stringify(RELAY)).not.toMatch(SIMPLIFIED));
+});
+
+describe('08 考卷', () => {
+  it('給分：正解四捨五入來的才算', () => {
+    expect(EXAM.exam.map((e) => key(e.truth))).toEqual(['3444', '350', '364', '748', '163.4', '7006652', '5.03', '90', '1.17', '16']);
+    expect(['5', '5.03', '約 5.0 公尺', '5.04', '4.37', '508'].map((a) => pass(a, '508/101'))).toEqual([true, true, true, false, false, false]);
+    // 心算的 7000152 只差 0.09%，還是錯
+    expect([pass('7,006,652', '1234*5678'), pass('7000152', '1234*5678'), pass(null, '16')]).toEqual([true, false, false]);
+    // 163.4 寫成 163 可以，寫成 160 不行
+    expect([pass('163 公里', '350-186.6'), pass('160 公里', '350-186.6')]).toEqual([true, false]);
+  });
+  it('三個模型、四種工具，每題都有錄音', () => {
+    expect(Object.keys(EXAM).sort()).toEqual(['exam', 'models', 'runs']);
+    expect(EXAM.models).toEqual(['0.5B', '1.5B', '3B']);
+    expect(Object.keys(EXAM.runs).length).toBe(12);
+    for (const run of Object.values(EXAM.runs)) expect(run.length).toBe(TOTAL);
+    expect(JSON.stringify(EXAM)).not.toMatch(SIMPLIFIED);
+  });
+  it('錄到的工具結果，和這裡的計算機一樣', () => {
+    for (const { steps } of Object.values(EXAM.runs).flat()) for (const [tool, input, got] of steps) if (tool === 'calculator' && /^\d/.test(got)) expect(calculator(input)).toBe(got);
+  });
+  it('課文的分數：0、40、60；兩支工具收走剩 0、30、0', () => {
+    expect(EXAM.models.map((m) => points(m, true, true))).toEqual([0, 40, 60]);
+    expect(EXAM.models.map((m) => points(m, false, false))).toEqual([0, 30, 0]);
+    expect(points('1.5B', true, false)).toBe(50);
+  });
+  it('課文說的：1.5B 只有兩題用工具，3B 題題都用；3B 那四題是步數用完', () => {
+    const used = (m: string) => sit(m, true, true).filter((r) => r.steps.length).length;
+    expect([used('1.5B'), used('3B')]).toEqual([2, 10]);
+    expect(sit('1.5B', true, true)[5]).toMatchObject({ steps: [], answer: '1234 乘以 5678 等於 700012。' });
+    const lost = sit('3B', true, true).filter((r) => !r.ok);
+    expect(lost.map((r) => [r.answer, r.steps.length])).toEqual(Array(4).fill([null, 5]));
+    expect(sit('3B', true, true)[5].steps).toEqual(Array(5).fill(['calculator', '1234*5678', '7006652']));
+    expect([2, 5].map((i) => sit('0.5B', true, true)[i].steps[0][2])).toEqual(['364.0', '7006652']);
+    expect(sit('0.5B', true, true).every((r) => r.answer === null)).toBe(true);
+    expect([trail(sit('3B', true, true)[5].steps), trail(sit('0.5B', true, true)[2].steps), trail([])]).toEqual(['calculator ×5', 'calculator → 沒照格式寫 ×4', '']);
+  });
 });

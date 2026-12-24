@@ -121,15 +121,13 @@ export default defineCell({
   ask: '剛剛才講過，它怎麼就忘了？',
   invite: `把 \`${ALL}\` 往左拖，看它忘了什麼。`,
   code: `
-    old, keep = self.history[:-[[keep]]], self.history[-[[keep]]:]
-    s = chat([{"role": "user", "content": "用三句話摘要對話重點與已知事實：\\n" + text}])
-    self.summary = (self.summary + " " + s).strip()
-    self.history = keep
-
+    self.summary += chat([{"role": "user",
+        "content": "用三句話摘要對話重點與已知事實：\\n" + text}],
+        max_new_tokens=200)
+    self.history = self.history[-[[keep]]:]  # 只留最近幾則
     sys = self.system
     [[sum|sys += "\\n\\n先前對話摘要：" + self.summary]]
     return [{"role": "system", "content": sys}] + self.history
-
     say("[[ask]]")
   `,
   params: {
@@ -145,7 +143,7 @@ export default defineCell({
   run(out) {
     let view = remember(out.values.ask, out.values.keep, out.values.sum);
     let goal = ALL - out.values.keep;
-    const stage = out.canvas({ height: (w) => (w < 600 ? [290, 330] : [290, 340]), label: '寄給模型的對話' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 330] : [290, 340]), label: '寄給模型的對話' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       const d = out.reduced ? 1 : 1 - Math.exp(-dt * 16);
       view.line += (goal - view.line) * d;

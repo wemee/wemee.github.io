@@ -212,19 +212,16 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 }
 
 export default defineCell({
-  ask: '計畫明明是對的，怎麼會算成這樣？',
-  invite: '點回 `if results:` 那兩行，把前面的結果交給下一位。',
+  ask: '計畫沒錯，怎麼算成這樣？',
+  invite: '點回 `if results:` 那一行，把前面的結果交給下一位。',
   code: `
-    steps = plan(task)
-    results = []
+    steps, results = plan(task), []
     for i, s in enumerate(steps, 1):
         ask = s  # 每一步都是一段新的對話
         [[whole|ask += f"\\n（整件任務是：{task}）"]]
-        [[known|if results:
-            ask += "\\n前面的結果：\\n" + "\\n".join(results)]]
+        [[known|if results: ask += "\\n前面的結果：\\n" + "\\n".join(results)]]
         r = run_react(ask)
         results.append(f"步驟{i}（{s}）→ {r}")
-
     orchestrate("[[task]]")
   `,
   params: {
@@ -240,7 +237,7 @@ export default defineCell({
   run(out) {
     const { task, known, whole } = out.values;
     let view: View = { ...relay(task, known, whole), at: 99 };
-    const stage = out.canvas({ height: (w) => (w < 600 ? [290, 340] : [290, 340]), label: '一位接一位' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [275, 340] : [280, 340]), label: '一位接一位' }, (ctx, w, h) => draw(ctx, w, h, view));
     out.loop((dt) => {
       const end = view.legs.length + 1;
       if (view.at >= end) return false;

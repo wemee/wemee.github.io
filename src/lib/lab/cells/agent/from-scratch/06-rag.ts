@@ -197,19 +197,15 @@ export function draw(ctx: Ctx, w: number, h: number, v: View) {
 }
 
 export default defineCell({
-  ask: '答案明明在卡片裡，它怎麼會不知道？',
+  ask: '明明有寫，它怎麼說不知道？',
   invite: '圖上的黃線往下掃，`k` 會變大。掃到幾張它才答對？',
   code: `
     q = "[[ask]]"
-    scores = kb_vecs @ embedder.encode([q], normalize_embeddings=True)[0]
-    top = np.argsort(-scores)[:[[k]]]  # 角度最小的 k 張
-    ctx = "\\n".join(f"[{i+1}] {d}" for i, d in enumerate([KB[i] for i in top]))
+    docs = retrieve(q, k=[[k]])  # 和問題夾角最小的 k 張
+    ctx = "\\n".join(f"[{i+1}] {d}" for i, d in enumerate(docs))
     prompt = f"""只根據以下資料，用一句完整的話回答問題，句尾標注用了哪一條資料，例如「小明今年 10 歲 [2]。」
     [[idk|若資料中沒有答案，就說不知道。]]
-    資料：
-    {ctx}
-    問題：{q}"""
-    print("【有 RAG】", chat([{"role": "user", "content": prompt}]))
+    資料：\\n{ctx}\\n問題：{q}"""
   `,
   params: {
     ask: pick(ASKS[0][0], ASKS.map(([q]) => q), { label: '問題' }),
@@ -230,7 +226,7 @@ export default defineCell({
     };
     let goal = make(out.values);
     let view = { ...goal, angles: [...goal.angles] };
-    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 320] : [300, 340]), label: '問題和十張卡片的夾角' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [275, 320] : [258, 340]), label: '問題和十張卡片的夾角' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       const d = out.reduced ? 1 : 1 - Math.exp(-dt * 11);

@@ -5,8 +5,8 @@
     uv run --with mlx-lm,opencc-python-reimplemented,sentence-transformers \
         notebooks/agent/browser/record.py 3 4 --out /tmp/agent
 
-不寫課號就八堂全錄（約 20 分鐘）。溫度 0 也不保證每個字都一樣：一起算的題目換了，小數最後幾位會不同。
-重錄後先跑 src/lib/lab/cells/agent/from-scratch/agent.test.ts，課文和提示句引用的數字都鎖在那裡。
+不寫課號就八堂全錄（約 20 分鐘）。溫度 0 也不保證重錄會一樣：一起算的題目或機器換了，浮點數差一點點，
+有些題就會走到別的答案（換一台 Mac 重錄第 04 課，200 個欄位裡有 161 個相同）。重錄後先跑 src/lib/lab/cells/agent/from-scratch/agent.test.ts，課文和提示句引用的數字都鎖在那裡。
 """
 
 import argparse
@@ -66,7 +66,7 @@ class Qwen:
 def notebook(number):
     """把 notebook 裡的函式和常數拿出來用。沒有定義 chat 和模型，所以要用到它們的那幾行會 NameError，跳過就好。"""
     path = next((ROOT / "notebooks/agent/from-scratch").glob(f"{number:02d}-*.ipynb"))
-    scope = {"__name__": "notebook"}
+    scope = {"__name__": "notebook", "re": re, "json": json}  # 有幾本把 import 寫在載入模型那一格
     for cell in json.loads(path.read_text())["cells"]:
         source = "".join(cell["source"])
         if cell["cell_type"] != "code" or "BitsAndBytesConfig" in source or source.lstrip().startswith("%"):
@@ -328,7 +328,7 @@ def lesson_8(_):
                     else:
                         system = system.replace(line[name], "")
                 tasks += [{"system": system, "tools": tools, "q": q, "key": f"{m}-{search}-{calc}"} for q, _, _ in exam]
-        for t in loops(Qwen(EXAMINEES[size]), nb, tasks, 5, 200, 20):
+        for t in loops(Qwen(EXAMINEES[size]), nb, tasks, 5, 200, 8):
             steps = []
             for text, got in t["trace"]:
                 if got is None:

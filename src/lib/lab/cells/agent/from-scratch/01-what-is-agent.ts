@@ -220,10 +220,10 @@ export default defineCell({
   invite: '把 `temperature` 往右拖，再問它一百次。',
   code: `
     temperature = [[temperature]]
-    if temperature > 0:
-        gen.update(do_sample=True, temperature=temperature, top_p=0.9)  # 照機率抽一個字
-    else:
-        gen.update(do_sample=False)  # 每次都挑最有把握的字
+    if temperature > 0:  # 照機率抽一個字
+        gen.update(do_sample=True, temperature=temperature, top_p=0.9)
+    else:  # 每次都挑最有把握的字
+        gen.update(do_sample=False)
 
     for _ in range([[n]]):
         print(chat([{"role": "user", "content": "現在台北時間幾點幾分？請只回答時間。"}]))
@@ -239,7 +239,7 @@ export default defineCell({
 
   run(out) {
     const view: View = { guesses: ask(0, 100), shown: 100, now: taipeiTime().slice(11) };
-    const stage = out.canvas({ height: (w) => (w < 600 ? [270, 320] : [280, 340]), label: '一個時鐘' }, (ctx, w, h) => {
+    const stage = out.canvas({ height: (w) => (w < 600 ? [270, 320] : [270, 340]), label: '一個時鐘' }, (ctx, w, h) => {
       view.now = taipeiTime().slice(11);
       draw(ctx, w, h, view);
     });

@@ -223,9 +223,10 @@ export default defineCell({
   ask: '不攔它，它會演到哪裡？',
   invite: '點掉 `reply = one_step(reply)`，看右邊還剩什麼。',
   code: `
-    question = "[[q]]"
+    q = "[[q]]"
+
     for step in range(1, [[max]] + 1):
-        reply = chat(messages, max_new_tokens=256)
+        reply = chat(messages)
         [[cut|reply = one_step(reply)]]  # 只收一個動作，後面不算
         if "Final Answer:" in reply:
             return reply.split("Final Answer:")[-1].strip()
@@ -249,7 +250,7 @@ export default defineCell({
       return { ...runReact(tape, cut, max), truth: tape.truth, beat: 99 };
     };
     let view = make(out.values);
-    const stage = out.canvas({ height: (w) => (w < 600 ? [280, 340] : [270, 340]), label: '模型和電腦一來一往' }, (ctx, w, h) => draw(ctx, w, h, view));
+    const stage = out.canvas({ height: (w) => (w < 600 ? [262, 340] : [270, 340]), label: '模型和電腦一來一往' }, (ctx, w, h) => draw(ctx, w, h, view));
 
     out.loop((dt) => {
       const end = view.turns.length * 2;

@@ -179,14 +179,10 @@ export default defineCell({
   ask: '它怎麼知道該打給誰？',
   invite: '把 `calculator` 的說明換成「查詢天氣。」',
   code: `
-    REGISTRY = [  # get_current_time 那筆省略
-    {"name": "calculator", "fn": calculator,
-     "description": '[[calc]]'},
-    {"name": "word_count", "fn": word_count,
-     "description": '[[wc]]'},
-    ]
-    TOOLS = {t["name"]: t["fn"] for t in REGISTRY}
-    lines = [f"- {t['name']}：{t['description']}" for t in registry]
+    REACT_SYSTEM = """你是一個會使用工具、一步步推理的助手。可用工具：
+    - calculator：[[calc]]
+    - word_count：[[wc]]"""
+    reply = one_step(chat(messages, max_new_tokens=256))
     name, args = parse_action(reply)
     return str(TOOLS[name](**args))
   `,
