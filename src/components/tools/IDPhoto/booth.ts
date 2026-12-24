@@ -8,7 +8,7 @@
 import { createIntake, download, say as announce, type Intake } from '@/components/tools/shared';
 import { createLoop, createStore, damp, debug, ease, lerp, mountMuteButton, reducedMotion } from '@/lib/kit';
 import { inspect, worst, type Verdict } from '@/lib/idphoto/check';
-import { chin, cover, crown, fitHead, measure, spill, toImage, toPhoto, type Head, type Point, type View } from '@/lib/idphoto/fit';
+import { chin, cover, crown, fitHead, measure, spill, tightSides, toImage, toPhoto, type Head, type Point, type View } from '@/lib/idphoto/fit';
 import { drawFinder, frameFor, type Frame } from '@/lib/idphoto/finder-view';
 import { judgeBackdrop, type Line } from '@/lib/idphoto/head';
 import { layoutSheet, MEASURED, RULER, sheetPixels, type Sheet } from '@/lib/idphoto/layout';
@@ -137,16 +137,25 @@ export function mountBooth(root: HTMLElement): void {
   }
 
   /* ---------- 判定 ---------- */
+  const list = $('.checks');
+  /** 換照片了，上一張的結果不能留著；高度先撐住，底下的按鈕才不會跳 */
+  function forget(): void {
+    if (list.offsetHeight) list.style.minHeight = `${list.offsetHeight}px`;
+    list.replaceChildren();
+    root.dataset.off = 'false';
+  }
   /** 頭的位置是找到的或使用者拉的，不是先擺著的猜測 */
   const known = () => !!head && (!!photo?.head || touched);
   function judge(): void {
     if (mode !== 'photo' || !photo) return;
     const box = { w: photo.w, h: photo.h };
+    const tight = known() ? tightSides(head!, spec, box) : [];
     verdicts = inspect(spec, {
       measure: known() ? measure(head!, view, spec) : null,
       spill: spill(view, spec, box),
+      tight,
       dpi: view.perMm * photo.up * 25.4,
-      backdrop: judgeBackdrop(photo.small, scaleView(view, photo.down), spec, photo.mask),
+      backdrop: judgeBackdrop(photo.small, scaleView(view, photo.down), spec, scaleHead(head!, photo.down), photo.mask),
       guessed: doubts[0] ?? null,
       lips: photo.lips,
       turned: photo.turned ?? 0,
@@ -160,9 +169,9 @@ export function mountBooth(root: HTMLElement): void {
     else sign(`過了，${sheet.cells.length} 張都是你。`, 'ok');
     asking = known() && !busyFlow ? (bad?.ask ?? null) : null;
     $('.yes').hidden = !asking;
-    // 拖歪了的時候，讓人看得到從哪裡回去
-    root.dataset.off = String(known() && verdicts.some((v) => !v.ok && !v.soft && ['head', 'place', 'tilt', 'edge'].includes(v.id)));
-    const list = $('.checks');
+    // 拖歪了的時候，讓人看得到從哪裡回去；照片本來就拍太近，回去也沒用
+    root.dataset.off = String(known() && verdicts.some((v) => !v.ok && !v.soft && ['head', 'place', 'tilt', ...(tight.length ? [] : ['edge'])].includes(v.id)));
+    list.style.minHeight = '';
     list.replaceChildren(
       ...verdicts
         .filter((v) => v.id !== 'edge' || !v.ok)
@@ -337,6 +346,7 @@ export function mountBooth(root: HTMLElement): void {
     run(null);
     curtain(false);
     retract();
+    forget();
     root.dataset.mood = 'shuffle';
     sign('等一下，在裡面整理頭髮。');
     if (file.size > MAX_BYTES) return refuse(`這張有 ${Math.round(file.size / 1e6)} MB，太大了。先縮小再來。`);
@@ -360,6 +370,7 @@ export function mountBooth(root: HTMLElement): void {
     if (mode === 'demo') actor.act({});
     dirty = true;
     if (!printed && (mode === 'demo' || known() || placed)) print();
+    judge(); // 原本那張還在，它的結果要回來
     sign(text, 'bad', true);
   }
   function receive(next: Photo): void {
@@ -411,6 +422,7 @@ export function mountBooth(root: HTMLElement): void {
     run(null);
     curtain(false);
     retract();
+    forget();
     root.dataset.mood = 'shuffle';
     sign('等一下，在開鏡頭。');
     try {
@@ -478,6 +490,7 @@ export function mountBooth(root: HTMLElement): void {
 
   /* ---------- 存檔 ---------- */
   function nudge(): void {
+    pause = Math.max(pause, 2.6); // 示範先停住，不然下一句馬上把這句蓋掉
     sign('這張是示範的。先放你的照片。', 'bad', true);
     noise.rejected();
     shake('[data-do=pick]');
@@ -492,7 +505,13 @@ export function mountBooth(root: HTMLElement): void {
   const makeFile = (what: 'sheet' | 'single') => exportFile(what, photo!, view, sheet);
   async function save(what: 'sheet' | 'single'): Promise<void> {
     if (mode !== 'photo' || !photo) return nudge();
-    const doubt = known() ? doubts[0] : undefined;
+    const lost = !known();
+    if (lost && !warned) {
+      warned = true;
+      noise.rejected();
+      return sign('先等一下，沒找到臉。線拉過再存。', 'bad', true);
+    }
+    const doubt = lost ? undefined : doubts[0];
     if (doubt && !warned) {
       warned = true;
       asking = doubt;
@@ -525,7 +544,8 @@ export function mountBooth(root: HTMLElement): void {
       off.onfinish = () => print(0.8);
     }
     const bad = worst(verdicts);
-    if (doubt) sign(`存好了，但${LINES[doubt]}沒確認過。`, 'plain', true);
+    if (lost) sign('存好了，但頭的大小沒確認過。', 'bad', true);
+    else if (doubt) sign(`存好了，但${LINES[doubt]}沒確認過。`, 'plain', true);
     else if (bad && !bad.soft) sign(`存好了，但${bad.say}`, 'bad', true);
     else sign(what === 'sheet' ? '存好了。印出來先量那把尺。' : '單張存好了。', 'ok', true);
   }
@@ -721,6 +741,7 @@ export function mountBooth(root: HTMLElement): void {
     const d = mm * view.perMm * (mark === 'crown' ? -1 : 1);
     const length = Math.max(head.length * 0.3, head.length + d);
     const shift = ((length - head.length) / 2) * (mark === 'crown' ? -1 : 1);
+    if (!known()) warned = false; // 換成問「線對嗎」，要重新問一次
     head = { ...head, length, x: head.x - Math.sin(head.tilt) * shift, y: head.y + Math.cos(head.tilt) * shift };
     touched = true;
     trust(mark);

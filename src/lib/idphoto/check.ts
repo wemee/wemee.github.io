@@ -1,5 +1,5 @@
 /** 退件官：照著規格一項一項看，回一句人話。看不出來的就不要裝懂。 */
-import { headRange, type Measure } from './fit';
+import { headRange, type Measure, type Side } from './fit';
 import type { Backdrop, Line } from './head';
 import type { Spec } from './specs';
 
@@ -19,6 +19,8 @@ export interface Facts {
   measure: Measure | null;
   /** 框超出原圖幾公釐 */
   spill: number;
+  /** 頭擺到最好的位置，框還是會從這幾邊超出去：照片拍太近，重新對齊也沒用 */
+  tight?: Side[];
   dpi: number;
   backdrop: Backdrop | null;
   /** 哪條線還只是猜的 */
@@ -35,10 +37,15 @@ const MAYBE = 0.036;
 const CLOSED = 0.016;
 /** 轉頭轉到這裡，另一邊的耳朵就看不到了 */
 const TURNED = 0.18;
+/** 正面照都在這以下，超過就提醒 */
+const ASKEW = 0.115;
+/** 兩側被東西佔掉這麼多就提醒。50 張國會官方肖像裡，素色背景的都在 0.02 以下，背後有旗子的多半超過 */
+const CLUTTER = 0.06;
+const ROOM: Record<Side, string> = { top: '頭上', right: '兩旁', bottom: '下巴下面', left: '兩旁' };
 const BUSY = '背景有東西，或影子太重。';
 
 /** 排在前面的先講 */
-export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed = null, lips = null, turned = 0 }: Facts): Verdict[] {
+export function inspect(spec: Spec, { measure: m, spill, tight = [], dpi, backdrop, guessed = null, lips = null, turned = 0 }: Facts): Verdict[] {
   const out: Verdict[] = [];
   if (m) {
     const [min, max] = headRange(spec);
@@ -51,7 +58,12 @@ export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed 
       id: 'head',
       ok: inside,
       soft: !spec.head,
-      say: small ? `頭太小，才 ${cm(m.head)} 公分。${rule}至少 ${cm(min)}。` : big ? `頭太大，${cm(m.head)} 公分。${rule}最多 ${cm(max)}。` : `頭 ${cm(m.head)} 公分`,
+      // 差不到 0.05 公分時，兩個數字寫出來會一樣
+      say: inside
+        ? `頭 ${cm(m.head)} 公分`
+        : cm(m.head) === cm(small ? min : max)
+          ? `頭太${small ? '小' : '大'}，比${rule}的 ${cm(m.head)} 公分${small ? '少' : '多'}一點點。`
+          : small ? `頭太小，才 ${cm(m.head)} 公分。${rule}至少 ${cm(min)}。` : `頭太大，${cm(m.head)} 公分。${rule}最多 ${cm(max)}。`,
     });
     const nearTop = m.top < (spec.top?.[0] ?? 1);
     const lowTop = spec.top ? m.top > spec.top[1] : m.bottom < 1.5;
@@ -65,10 +77,11 @@ export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed 
     const tilt = Math.round(Math.abs(m.tilt));
     out.push({ id: 'tilt', ok: tilt < 5, say: tilt < 5 ? '頭是正的' : `頭歪了 ${tilt} 度。` });
   }
-  if (turned > TURNED) out.push({ id: 'turned', ok: false, say: '臉沒有正對鏡頭。' });
+  if (turned > ASKEW) out.push({ id: 'turned', ok: false, soft: turned <= TURNED, say: turned > TURNED ? '臉沒有正對鏡頭。' : '臉好像沒正對鏡頭。' });
   if (spec.shut && lips !== null && (lips > MAYBE || lips < CLOSED))
     out.push({ id: 'mouth', ok: lips < CLOSED, soft: lips <= TEETH, say: lips < CLOSED ? '嘴巴有閉' : lips <= TEETH ? '嘴巴好像沒閉，露牙齒會被退。' : '嘴巴沒閉，露牙齒會被退。' });
-  out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : '框跑出照片外了，會印出白邊。' });
+  const room = [...new Set(tight.map((side) => ROOM[side]))].join('和');
+  out.push({ id: 'edge', ok: spill < 0.3, say: spill < 0.3 ? '沒有超出照片' : room ? `照片拍太近，換一張${room}留多一點的。` : '框跑出照片外了，會印出白邊。' });
   // 沖印機用 300，但眼睛分得出來的是 250 以下；差一點點就叫人重拍是白忙
   const sharp = Math.round(dpi);
   out.push({
@@ -78,10 +91,11 @@ export function inspect(spec: Spec, { measure: m, spill, dpi, backdrop, guessed 
     say: sharp >= 250 ? `畫質夠，${sharp} DPI` : sharp >= 200 ? `照片有點小，${sharp} DPI。還能印，近看會軟。` : `照片太小，只有 ${sharp} DPI，會糊。`,
   });
   if (backdrop && spec.backdrop) {
-    const { light, tint, spread, plain } = backdrop;
+    const { light, tint, spread, plain, clutter } = backdrop;
     const pale = light >= (spec.backdrop === 'white' ? 200 : 165) && tint <= (spec.backdrop === 'white' ? 26 : 60);
     const say = plain < 0.3 || spread > 60 ? BUSY : spec.backdrop === 'plain' || pale ? '' : spec.backdrop === 'light' ? '背景太深，要白的或淺色的。' : light < 200 ? '背景不夠白。' : '背景有顏色，要白的。';
-    out.push({ id: 'backdrop', ok: !say, say: say || { white: '背景夠白', light: '背景夠淺', plain: '背景是素的' }[spec.backdrop] });
+    const beside = !say && clutter > CLUTTER;
+    out.push({ id: 'backdrop', ok: !say && !beside, soft: beside, say: say || (beside ? '你旁邊好像有東西。背景要乾淨。' : { white: '背景夠白', light: '背景夠淺', plain: '背景是素的' }[spec.backdrop]) });
   }
   return out;
 }
