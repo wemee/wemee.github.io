@@ -55,7 +55,7 @@ const brass = [
       </div>
       <div class="play" data-for="turn">
         <p class="how">轉到兩條線都不胖不瘦。</p>
-        <Knob id="co-angle" label="換個角度記" min={0} max={90} step={1} value={0} unit="度" marks={[0, 30, 60, 90]} color="blue" size={70} />
+        <Knob id="co-angle" label="換個角度記" min={0} max={90} step={1} value={0} unit="度" marks={[0, 30, 60, 90]} color="blue" size={64} />
         <PushButton id="co-mess">再亂拉一次</PushButton>
       </div>
 
@@ -125,18 +125,18 @@ const brass = [
   /* 四顆螺絲佔掉左右各 24px，內容從那裡面開始排，不管多高都不會被螺絲壓到 */
   .bench :global(.panel) { padding: 28px 24px 26px; }
   .bench :global(.desk .panel) { height: 100%; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 12px; background: #26251f; border: 3px solid #26251f; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 10px; background: #26251f; border: 3px solid #26251f; }
   .steps button { min-height: 44px; padding: 0; border: 0; background: var(--ph-well); color: var(--ph-ink); font: 700 17px var(--shell-sans); }
   .steps i { margin-right: 5px; font-size: 13px; font-style: normal; opacity: 0.75; }
   .steps button[aria-pressed='true'] { background: #26251f; color: #ffe9b8; }
   .steps button:hover { background: var(--shell-hover); color: var(--shell-hover-ink); }
   .bench [data-for] { display: none; }
   .bench[data-act='bet'] [data-for='bet'], .bench[data-act='find'] [data-for='find'], .bench[data-act='turn'] [data-for='turn'] { display: block; }
-  .bench .play { justify-items: center; gap: 12px; }
+  .bench .play { justify-items: center; gap: 10px; }
   .bench[data-act='bet'] .play[data-for='bet'], .bench[data-act='find'] .play[data-for='find'], .bench[data-act='turn'] .play[data-for='turn'] { display: grid; }
   .how { justify-self: start; font-size: 15px; line-height: 1.65; text-wrap: pretty; }
 
-  .picks { display: grid; gap: 11px; width: 100%; }
+  .picks { display: grid; gap: 10px; width: 100%; }
   .pick {
     position: relative;
     display: flex; align-items: center; gap: 12px;
@@ -156,7 +156,7 @@ const brass = [
 
   /* 判語：從槽裡吐出來的一截紙 */
   .told {
-    margin-top: 14px; padding: 11px 11px 9px;
+    margin-top: 13px; padding: 10px 11px 8px;
     background: linear-gradient(rgb(0 0 0 / 0.26), transparent 6px), var(--ph-paper);
     font-size: 15.5px; line-height: 1.55; text-wrap: pretty;
     box-shadow: 0 -3px 0 #1b1a15, 0 2px 0 rgb(0 0 0 / 0.2);
@@ -231,6 +231,7 @@ const brass = [
     .steps { order: 9; }
     .bench .play[data-for='turn'] { grid-template-columns: 1fr auto !important; justify-items: start; align-items: center; }
     .play[data-for='turn'] .how { grid-column: 1 / -1; }
+    .bench .play :global(.ph-knob) { --d: 76px !important; }
 
     /* 彈簧排在銅牌前面、攤平成一條：轉的時候上面那兩顆球還在畫面裡 */
     .shelf { grid-template-columns: 1fr 1fr; gap: 12px; }

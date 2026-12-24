@@ -13,7 +13,7 @@ export function betWords(pick: Pick | null, share: number): string {
   const all = `${other}停了，力氣全在${who}身上。`;
   if (!pick) return all;
   if (pick === 'half') return `不是一人一半。${all}`;
-  return (pick === 'blue') === share > 0.5 ? `猜對了。而且不是大部分，是全部：${all}` : `早就不是它了。${all}`;
+  return (pick === 'blue') === share > 0.5 ? `猜對了，而且是全部：${all}` : `早就不是它了。${all}`;
 }
 
 /** 沒撐住。from 是兩顆各拉了多遠，moved 是傳出去幾成 */

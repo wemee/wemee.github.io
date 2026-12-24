@@ -149,7 +149,7 @@ describe('雙筆記錄器', () => {
       expect(shares.length).toBeGreaterThan(0);
       for (const share of shares) {
         expect(share).toBeGreaterThan(0.93);
-        expect(betWords('blue', share)).toBe('猜對了。而且不是大部分，是全部：紅的停了，力氣全在藍的身上。');
+        expect(betWords('blue', share)).toBe('猜對了，而且是全部：紅的停了，力氣全在藍的身上。');
       }
     }
   });
