@@ -1,0 +1,96 @@
+---
+/** 181「把你的圖變成質數」：猜法在 lib/math/primes/portrait/number.ts，接線在 page.ts */
+import Mute from '@/components/math/Mute.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { SIDE } from '@/lib/math/primes/portrait/number';
+---
+<PrimesShell
+  title="把你的圖變成質數：四百格，改一兩格就中"
+  description="在 20 × 20 的格子上畫一張圖，亮的當 8、暗的當 1，整張圖就是一個 400 位的數。電腦換掉一兩格，它就變成質數。改了哪一格？自己找找看。"
+>
+  <section class="stage" data-phase="draw">
+    <canvas role="img" aria-label="夜路上的一個畫架，畫板是 20 乘 20 的格子。圖變成質數的時候，旁邊的路燈會亮"></canvas>
+    <header>
+      <h1>把你的圖變成質數</h1>
+      <p>畫一張圖。電腦多半只改一兩格，它就變成質數。</p>
+      <a class="back" href="/math/primes/?at=181">回路上</a>
+    </header>
+    <Mute />
+    <div class="board" tabindex="0" role="application" aria-label={`畫板，${SIDE} 乘 ${SIDE} 格。方向鍵移動，空白鍵塗或擦；變成質數之後，空白鍵是指這一格`}></div>
+    <p class="sr where" aria-live="polite"></p>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <p class="fine"></p>
+      <div class="row">
+        <input class="word drawing" type="text" placeholder="或打一個字" aria-label="打一個字，變成圖" autocomplete="off" enterkeyhint="done" />
+        <button type="button" class="key clear drawing">清空</button>
+        <button type="button" class="key show done">指給我看</button>
+        <button type="button" class="key save done">存成圖片</button>
+        <button type="button" class="key copy done">複製數字</button>
+        <button type="button" class="key main">變成質數</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>你的手機也是這樣猜的</h2>
+    <p>手機要做一把 RSA 鎖的時候，也是這樣找質數：隨便挑一個，檢查，不是就換下一個。不碰運氣、又快又保證找得到的辦法，還沒有人知道。好在質數沒有想像中少，400 位的數大約每 921 個就有一個，位數變兩倍，也只是平均多猜一倍。偶數、3 和 5 的倍數一看就知道不是，我沒算進次數。<a href="/math/primes/65537/">拿兩個質數，去做一把鎖</a></p>
+    <h2>被叫做「違法」的質數</h2>
+    <p>2001 年，Phil Carmody 找到一個 1401 位的質數，寫成十六進位，就是一份壓縮過的破解 DVD 程式。那時候在美國，散布這個程式是會被告的，所以有人說，光是把這個質數印出來都可能惹上官司。我查不到有哪個法院判過這個質數違法。</p>
+    <p>也有人拿它做正經事。劍橋三一堂（Trinity Hall，不是三一學院）的院徽被排成一個質數，學院創立於 1350 年，那個數就剛好 1350 位。它跟你手上這張一樣，嚴格說是「幾乎確定」。</p>
+    <p class="from">出處：<a href="https://t5k.org/curios/cpage/1858.html">1401 位的那個</a>、<a href="https://www.futilitycloset.com/2017/09/10/trinity-hall-prime/">三一堂的院徽</a>。你畫的圖只留在這一頁，不會送出去。</p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { start } from '@/lib/math/primes/portrait/page';
+  start(document.querySelector<HTMLElement>('.stage')!);
+</script>
+
+<style>
+  .stage { position: relative; height: 100svh; min-height: 620px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: absolute; left: var(--shell-pad); top: calc(var(--shell-bar-h) + 8px); width: 300px; }
+  h1 { font-size: 34px; line-height: 1.25; }
+  header p { margin-top: 8px; color: var(--dim); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .back { display: inline-flex; align-items: center; height: 48px; text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+
+  /* 位置由 page.ts 擺。只有畫板不捲頁，旁邊都捲得動 */
+  .board { position: absolute; touch-action: none; cursor: crosshair; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  .board:focus { outline: none; }
+  .board:focus-visible { outline: 3px solid var(--cream); outline-offset: 9px; }
+  [data-phase='prime'] .board { cursor: none; }
+
+  .foot { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); text-align: center; }
+  /* keep-all：只在標點後面換行，不要把「右下」拆成兩行 */
+  .status { min-height: 1.5em; line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  .fine { min-height: 1.5em; margin-bottom: 10px; color: var(--dim); font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .row { display: flex; justify-content: center; gap: 10px; }
+  .key { padding: 0 18px; }
+  .key.main { min-width: 170px; }
+  .key[aria-disabled='true'] { border-color: var(--edge); background: var(--ink); color: var(--dim); cursor: default; }
+  .word { width: 150px; height: 48px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 0; background: var(--ink); font-size: 18px; text-align: center; }
+  .word::placeholder { color: var(--dim); opacity: 1; }
+  .stage:not([data-phase='prime']) .done, [data-phase='prime'] .drawing, .key[hidden] { display: none; }
+
+  .read h2 { font-size: 30px; }
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (max-width: 999px) {
+    header { top: calc(var(--shell-bar-h) + 2px); width: auto; right: 76px; }
+    h1 { font-size: 24px; line-height: 1.4; }
+    header p { margin-top: 0; font-size: 16px; line-height: 1.4; }
+    .back { position: absolute; left: 206px; top: -7px; padding: 0 4px; font-size: 16px; }
+  }
+  @media (max-width: 640px) {
+    .foot { bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .status { min-height: 2.8em; font-size: 16px; line-height: 1.4; display: grid; place-items: center; }
+    .fine { margin-bottom: 6px; font-size: 14px; line-height: 1.4; min-height: 1.4em; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .key, .word { width: 100%; min-width: 0; padding: 0 6px; }
+    .stage:not([data-phase='prime']) .main { grid-column: 1 / -1; }
+    .show[hidden] ~ .main { grid-column: 1 / -1; }
+    .read h2 { font-size: 25px; }
+  }
+</style>
