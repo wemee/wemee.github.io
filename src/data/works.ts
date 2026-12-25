@@ -103,6 +103,10 @@ export const works: Work[] = [
   math({ id: 'fern', title: '四個框一株蕨', href: '/math/fern/', topics: ['碎形', '線性代數', '隨機'], blurb: '整株蕨葉只有四個框。拉歪一個，每一片葉子跟著歪。', since: '2026-12', color: '#3d7a3a' }),
   math({ id: 'coastline', title: '海岸線有多長', href: '/math/coastline/', topics: ['碎形', '幾何', '地圖'], blurb: '拿一把尺沿著海岸量。尺剪短一半再量一次，海岸線又變長了。', since: '2026-12', color: '#2f7f9e' }),
   math({ id: 'julia', title: '一張圖的地圖', href: '/math/julia/', topics: ['碎形', '混沌', '影像'], blurb: '拿火柴在 Mandelbrot 上慢慢走，旁邊的圖跟著燒。一越過邊緣就裂開，碎成灰。', since: '2026-12', color: '#b5441c' }),
+  math({ id: 'primes', title: '質數路', href: '/math/primes/', topics: ['數論', '演算法', '聲音'], blurb: '一步是一個數，踩到質數燈就亮。把路對摺，拿尺去量，看燈怎麼排。', since: '2026-12', color: '#4b4870' }),
+  math({ id: 'primes-91', title: '敲敲看', href: '/math/primes/91/', series: 'primes', order: 1, topics: ['數論', '反應', '破壞'], blurb: '石頭上寫著數字，用 2、3、5、7 敲開，敲不碎的就點燈。小心 91。', since: '2026-12', color: '#8a6a4a' }),
+  math({ id: 'primes-65537', title: '爛鎖展', href: '/math/primes/65537/', series: 'primes', order: 2, topics: ['數論', '編碼', '演算法'], blurb: '挑兩個質數做一把鎖，看電腦硬拆要多久。還能寄一句鎖起來的話給朋友。', since: '2026-12', color: '#a3201a' }),
+  math({ id: 'primes-unsolved', title: '懸案告示牌', href: '/math/primes/unsolved/', series: 'primes', order: 3, topics: ['數論', '演算法', '隨機'], blurb: '哥德巴赫、孿生質數、黎曼，六張協尋單。挑一張，你的電腦就真的往下查。', since: '2026-12', color: '#8c6a1b' }),
 
   /* ---------------- 學・物理 ---------------- */
   physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),

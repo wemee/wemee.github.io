@@ -15,6 +15,8 @@ const notch = (x: number) => { const n = Math.round(x), f = x - n; return n + Ma
 const NEAR = 0.25;
 /** 每種長度都跑的時候，一種長度幾秒。剛好是聽得出拍子的速度 */
 const BEAT = 0.1;
+/** 換訪客動手時的那一句 */
+const HOW = '換你。拉紅色那顆換長度，按黃色的跑完整條路。';
 
 interface Trip { from: number; to: number; t: number; secs: number; pow: number; done?: () => void }
 type Grip = 'body' | 'end' | 'road' | 'city' | 'comb';
@@ -109,9 +111,10 @@ export const make: MakePlay = (stage, panel) => {
   /** 訪客接手：停掉自己在演的 */
   function take() {
     if (every) tell(`停在長 ${len}。`);
+    else if (demo) tell(HOW);
     trip = null;
     every = null;
-    demo = [];
+    demo = false;
     vel = 0;
     buttons();
   }
@@ -143,6 +146,7 @@ export const make: MakePlay = (stage, panel) => {
     built.delete(len);
     if (pos > 400) pos = before = 1;
     if (stage.calm) return finish();
+    tell(`長 ${len}，一路跑到 ${END}。`);
     trip = { from: pos, to: last(), t: 0, secs: 1.5, pow: 2.4, done: finish };
     buttons();
   }
@@ -162,7 +166,7 @@ export const make: MakePlay = (stage, panel) => {
   }
 
   main.addEventListener('click', () => {
-    if ((trip && !demo.length) || every) return; // 連按兩下不要變成兩件事
+    if ((trip && !demo) || every) return; // 連按兩下不要變成兩件事
     const idle = finished() && !all();
     take();
     if (!comb) return idle ? runEvery() : run();
@@ -177,22 +181,17 @@ export const make: MakePlay = (stage, panel) => {
     comb = !comb;
     off = 0;
     if (comb) tell('推推看，哪裡會十盞全亮？');
-    else tell(built.has(len) ? verdict(len) : '拉紅色那顆，換尺的長度。', built.has(len) && len === 2);
+    else tell(built.has(len) ? verdict(len) : HOW, built.has(len) && len === 2);
     buttons();
   });
 
   /**
-   * 自己先演：長 2 推一小段、跑完，再換 4，再換 6。
+   * 自己先推幾步，中 3 和 5、5 和 7、11 和 13 就停下來換人。再往下演就把答案講完了。
    * 不看 stage.touched：多半是從走路那邊按「尺」進來的，早就碰過了。一碰尺或按鈕，take() 就會停掉
    */
-  let wait = 0.5;
-  let demo: { wait: number; act: () => void }[] = stage.calm ? [] : [
-    { wait: 0, act: () => { trip = { from: 1, to: 11, t: 0, secs: 1.7, pow: 1.1 }; } },
-    { wait: 0.35, act: run },
-    { wait: 0.7, act: () => pick(4) }, { wait: 0.3, act: run },
-    { wait: 0.7, act: () => pick(6) }, { wait: 0.3, act: run },
-  ];
-  if (stage.calm) pos = before = 11;
+  let wait = 0.9;
+  let demo = !stage.calm;
+  if (stage.calm) { pos = before = 11; tell(HOW); }
   buttons();
 
   function stepRuler(dt: number) {
@@ -250,10 +249,7 @@ export const make: MakePlay = (stage, panel) => {
     enter: buttons,
     leave() { take(); grip = null; held = 0; },
     update(dt) {
-      if (demo.length && !trip && (wait -= dt) <= 0) {
-        demo.shift()!.act();
-        wait = demo[0]?.wait ?? 0;
-      }
+      if (demo && !trip && (wait -= dt) <= 0) trip = { from: 1, to: 11, t: 0, secs: 3, pow: 1, done: () => { demo = false; tell(HOW); } };
       if (comb) stepComb(dt); else stepRuler(dt);
       if (!grip) off = Math.abs(off) < 0.3 ? 0 : damp(off, 0, 9, dt);
       wideLen = stage.calm ? len : damp(wideLen, len, every ? 40 : 20, dt);
@@ -339,7 +335,7 @@ export const make: MakePlay = (stage, panel) => {
     },
     debug: {
       pick, run, runEvery, walkTo, combTo,
-      get state() { return { len, pos, combAt, comb, built: built.size, rush, grip, demo: demo.length }; },
+      get state() { return { len, pos, combAt, comb, built: built.size, rush, grip, demo }; },
     },
   };
 };

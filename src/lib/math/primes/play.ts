@@ -10,7 +10,7 @@ export interface PlayInfo {
   id: PlayId;
   /** 下面那排按鈕上的字 */
   label: string;
-  /** 標題底下那一句，講你會做什麼 */
+  /** 標題底下那一句，講你會做什麼、要找什麼。可以換行 */
   ask: string;
 }
 
@@ -18,7 +18,7 @@ export const PLAYS: PlayInfo[] = [
   { id: 'walk', label: '走路', ask: '一步是一個數。踩到質數，燈就亮。' },
   { id: 'switches', label: '開關', ask: '一百個人輪流去碰開關。' },
   { id: 'fold', label: '對摺', ask: '把路摺回來，上下相加都一樣。' },
-  { id: 'ruler', label: '尺', ask: '兩頭都踩到燈，就得一分。' },
+  { id: 'ruler', label: '尺', ask: '尺的兩頭都踩到燈，就得一分。\n多長的尺，分數最高？' },
 ];
 
 /** 手指或滑鼠，座標是畫布的 CSS px */
