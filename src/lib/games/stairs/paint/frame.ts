@@ -2,7 +2,7 @@
 import { GAP, STOREY, boardX, boardY, DEBUT, type Building } from '../building';
 import { FIELD, GLASS } from '../StairwellCore';
 import { HAND, INK, Pen, SIGN, mix, multiply, type Ctx } from './pen';
-import { lostSlipper, mrsChang, you, type Look } from './people';
+import { chairman, kid, lostSlipper, mrsChang, you, type Look } from './people';
 import { HINTS, HINT_SIZE, LIFT_HINT, SIGN_SIZE, hintRect, noteRect, plateRect, type Rect } from './notes';
 import { notice } from './props';
 import { Backdrop, NIGHT, artOf, isNight, shaftWalls, sky, type View } from './scene';
@@ -16,6 +16,17 @@ export interface Figure {
   /** 0～1，受傷時會閃 */
   alpha: number;
 }
+
+/** 一起跑的對手。後面的人先畫 */
+export type RivalId = 'chang' | 'chairman' | 'kid';
+export interface Rival extends Figure {
+  id: RivalId;
+}
+export const RIVALS: Record<RivalId, { name: string; color: string; draw: (p: Pen, look: Look) => void }> = {
+  chang: { name: '張太太', color: '#7a3fb0', draw: mrsChang },
+  chairman: { name: '主委', color: '#b5520c', draw: chairman },
+  kid: { name: '小孩', color: '#14724c', draw: kid },
+};
 
 export interface Mark {
   row: number;
@@ -51,7 +62,7 @@ export interface Frame {
   /** 真實秒數，給背景動畫 */
   clock: number;
   you: Figure | null;
-  chang: Figure | null;
+  rivals: Rival[];
   /** 踏板被踩的程度與已經不見的踏板 */
   squash(row: number, index: number): number;
   hidden(row: number, index: number): boolean;
@@ -73,7 +84,7 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
   const last = Math.floor((f.cam + f.depth) / STOREY);
 
   if (first === 0) sky(p, view, top - 20, STOREY, 0);
-  const look = f.you ?? f.chang ?? { x: 200, y: f.cam + 300 };
+  const look = f.you ?? f.rivals.at(-1) ?? { x: 200, y: f.cam + 300 };
   for (let n = first; n <= last; n++) {
     backdrop.draw(g, n, view);
     g.save();
@@ -126,10 +137,11 @@ export function drawFrame(g: Ctx, view: View, backdrop: Backdrop, f: Frame): voi
   }
   if (f.awning) awning(p, f.awning.x, f.cam, f.awning.hit);
 
-  for (const [who, draw] of [[f.chang, mrsChang], [f.you, you]] as const) {
-    if (!who || who.alpha <= 0) continue;
-    if (who === f.chang) ghost(p, who, draw);
-    else p.at(who.x, who.y, () => draw(p, who.look), { alpha: who.alpha, scale: SIZE });
+  for (const who of f.rivals) if (who.alpha > 0) ghost(p, who, RIVALS[who.id].draw);
+  if (f.rivals.length > 1) for (const who of f.rivals) nameTag(p, who);
+  if (f.you) {
+    const { x, y, alpha, look: mine } = f.you;
+    p.at(x, y, () => you(p, mine), { alpha, scale: SIZE });
   }
   f.front?.(p);
   for (const pop of f.pops) if (!pop.loud) spoken(p, pop, f.cam);
@@ -226,6 +238,13 @@ function wallNote(p: Pen, note: WallNote, night: boolean) {
     const at = note.flip ? { y: y + h, angle: Math.PI } : { y, angle: 0 };
     p.at(x + w / 2, at.y, () => notice(p, 0, 0, note.lines, { ink: night ? '#6d120c' : '#b3271a', paper: dim('#fffbe9') }), { angle: at.angle });
   }
+}
+
+/** 頭上的名牌。人擠在一起的時候靠它分辨誰是誰 */
+function nameTag(p: Pen, { x, y, id, alpha }: Rival) {
+  const { name, color } = RIVALS[id];
+  const w = name.length * 12 + 9;
+  p.at(Math.min(Math.max(x, w / 2 + 3), 397 - w / 2), y - 69, () => p.box(-w / 2, -8.5, w, 17, color, 4).text(name, 0, 0.5, 12, '#ffffff'), { alpha: Math.min(1, alpha + 0.3) });
 }
 
 /** 吊在車位下面的牌子，跟著車位走 */

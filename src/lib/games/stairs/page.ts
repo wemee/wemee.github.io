@@ -1,8 +1,10 @@
 /** 頁面這一層：按鍵、手指、對講機面板、拾獲單。遊戲本身在 ../StairsGame */
 import { best, createKeys, debug, mountMuteButton, read, share } from '@/lib/kit';
-import { StairsGame, type Result, type State } from '../StairsGame';
+import { StairsGame, type Result, type Standing, type State } from '../StairsGame';
 import { HELL, address, parseNo, randomNo, storeyName, storeyOf } from './building';
+import { loadBrain } from './learner';
 import { mountMonitors } from './monitors';
+import { RIVALS } from './paint/frame';
 import type { Dir } from './StairwellCore';
 
 /** 新制：最遠踩到第幾塊。舊版的分數（stairsHighScore）算法不同，留著不動 */
@@ -28,6 +30,8 @@ export function mountStairs(root: HTMLElement): void {
       $('held').hidden = state !== 'paused';
       if (state === 'paused') hang();
       $('call').hidden = state !== 'demo';
+      $('watching').hidden = state !== 'watch';
+      if (state === 'watch') showRate();
     },
     hud(now) {
       led.textContent = storeyName(now.storey);
@@ -42,8 +46,13 @@ export function mountStairs(root: HTMLElement): void {
       [...bells.children].forEach((bell, i) => bell.classList.toggle('on', i < hp));
     },
     over: show,
+    rivals: standings,
   }, shared ?? randomNo());
   game.best = best(BEST).value ?? 0;
+  loadBrain().then(
+    (brain) => (game.brain = brain),
+    (error) => console.warn('小孩今天沒來：', error),
+  );
 
   /** 暫停的牌子掛在你頭上；上面掛不下（剛開局還在頂樓）就掛到腳下，繼續跑的時候才知道自己在哪 */
   function hang() {
@@ -79,6 +88,26 @@ export function mountStairs(root: HTMLElement): void {
     $('again').focus({ preventScroll: true });
   }
 
+  /** 拾獲單上的「兩個 AI」，還有看別人跑的時候那塊看板 */
+  function standings(list: Standing[]) {
+    const aces = list.filter(({ id }) => id !== 'chang');
+    const running = aces.filter((one) => one.alive);
+    $('aces').textContent =
+      aces.length > 1 && running.length === aces.length
+        ? '都還在跑'
+        : aces.map(({ id, alive, storey }) => `${RIVALS[id].name}${alive ? '還在跑' : `停在 ${storeyName(storey)}`}`).join('，');
+    // 只剩張太太在跑就不用看了，她的成績單子上已經有
+    $('watch').hidden = !running.length;
+    for (const li of root.querySelectorAll<HTMLElement>('[data-who]')) {
+      const one = list.find(({ id }) => id === li.dataset.who);
+      li.hidden = !one;
+      if (!one) continue;
+      li.classList.toggle('out', !one.alive);
+      li.querySelector('span')!.textContent = one.alive ? `${storeyName(one.storey)}，體力 ${one.hp}` : `${storeyName(one.storey)}，第 ${Math.floor(one.seconds)} 秒出局`;
+    }
+  }
+  const showRate = () => ($('rate').textContent = `快轉 ${game.rate} 倍`);
+
   const start = (no?: number) => {
     if (game.state === 'rewind' || game.state === 'play') return;
     // 按下去的鍵可能還壓著，直接接手
@@ -89,6 +118,16 @@ export function mountStairs(root: HTMLElement): void {
   $('again').addEventListener('click', () => start(randomNo()));
   $('same').addEventListener('click', () => start());
   $('resume').addEventListener('click', () => game.resume());
+  $('watch').addEventListener('click', () => {
+    game.watch();
+    $('rate').focus({ preventScroll: true });
+  });
+  $('rate').addEventListener('click', () => {
+    game.rate = game.rate === 4 ? 1 : game.rate * 2;
+    showRate();
+  });
+  $('back').addEventListener('click', () => game.unwatch());
+  $('leave').addEventListener('click', () => start(randomNo()));
   pause.addEventListener('click', () => (game.state === 'paused' ? game.resume() : game.pause()));
   $('share').addEventListener('click', async (event) => {
     if (!last) return;
@@ -115,11 +154,11 @@ export function mountStairs(root: HTMLElement): void {
     {
       press(key) {
         const { state } = game;
-        if (key === 'stop') return state === 'paused' ? game.resume() : game.pause();
+        if (key === 'stop') return state === 'paused' ? game.resume() : state === 'watch' ? game.unwatch() : game.pause();
         if (state === 'demo') start(shared ?? game.no);
         else if (state === 'paused') game.resume();
         else if (key === 'go' && state === 'play') game.pause();
-        else if (key === 'go' && state === 'over') start(randomNo());
+        else if (key === 'go' && (state === 'over' || state === 'watch')) start(randomNo());
         steer();
       },
       release: steer,
@@ -128,7 +167,7 @@ export function mountStairs(root: HTMLElement): void {
   // 捲到下面看監視器的時候，方向鍵和空白鍵要還給網頁
   new IntersectionObserver(([entry]) => (keys.enabled = entry.intersectionRatio > 0.45), { threshold: [0, 0.45, 1] }).observe(stage);
 
-  const isButton = (event: Event) => (event.target as Element).closest('button, a, [data-card]');
+  const isButton = (event: Event) => (event.target as Element).closest('button, a, [data-card], [data-watching]');
   stage.addEventListener('pointerdown', (event) => {
     if (isButton(event) || event.button !== 0 || (game.state !== 'play' && game.state !== 'rewind')) return;
     const box = stage.getBoundingClientRect();

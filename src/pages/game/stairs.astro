@@ -17,8 +17,8 @@ const glyphs = [...new Set([...words].filter((c) => /[\u3000-\u9fff\uff00-\uffef
 const fonts = `https://fonts.googleapis.com/css2?family=Iansui&family=Noto+Sans+TC:wght@900&display=swap&text=${encodeURIComponent(glyphs)}`;
 
 const rows = [
-  ['model', '強化學習 AI', '自己練出來的'],
-  ['rules', '寫死規則的 AI', '每一步往前想 90 格'],
+  ['model', '強化學習 AI', '沒人教，自己摔出來的'],
+  ['rules', '規則 AI', '先把接下來的路試走一遍'],
   ['random', '亂按', '左、右、不動，隨便抽'],
   ['still', '沒有人在按', '站在原地'],
 ];
@@ -97,12 +97,28 @@ const rows = [
           <div><dt><span class="lost">垃圾</span><span class="done">還跑到</span></dt><dd data-trash></dd></div>
           <div><dt>好險</dt><dd data-close></dd></div>
           <div><dt>張太太</dt><dd data-chang></dd></div>
+          <div><dt>兩個 AI</dt><dd data-aces></dd></div>
           <div class="top"><dt>你最深</dt><dd data-best></dd></div>
         </dl>
         <button type="button" class="again" data-again>換一棟再跑<kbd>空白鍵</kbd></button>
         <div class="more">
+          <button type="button" class="on-air" data-watch>看 AI 繼續闖</button>
           <button type="button" data-same>同一棟再跑</button>
           <button type="button" data-share>分享門牌</button>
+        </div>
+      </div>
+
+      {/* 你出局之後，看還活著的人繼續跑 */}
+      <div class="watch" data-watching hidden>
+        <ul>
+          <li data-who="chairman"><b>主委</b><span></span></li>
+          <li data-who="kid"><b>小孩</b><span></span></li>
+          <li data-who="chang"><b>張太太</b><span></span></li>
+        </ul>
+        <div>
+          <button type="button" data-rate>快轉 1 倍</button>
+          <button type="button" data-back>看結果</button>
+          <button type="button" class="leave" data-leave>換一棟再跑</button>
         </div>
       </div>
 
@@ -124,7 +140,7 @@ const rows = [
 
     <section class="office" id="ai" data-monitors>
       <h2>哪一台是<span class="nb">真的練過</span>的 AI？</h2>
-      <p class="lead">管理室的監視器。四台跑的都是舊版規則：一台是強化學習練出來的，一台照寫死的規則走，一台亂按，一台根本沒人在按。點你覺得是 AI 的那台。</p>
+      <p class="lead">管理室的監視器。四台跑的就是上面那款遊戲：一台是強化學習練出來的，一台照寫好的規則走，一台亂按，一台根本沒人在按。兩台很會跑，點你覺得是自己練出來的那台。</p>
       <div class="wall">
         {[0, 1, 2, 3].map((i) => (
           <button type="button" data-monitor aria-label={`${i + 1} 號監視器`}>
@@ -136,7 +152,7 @@ const rows = [
       <p class="verdict" data-verdict aria-live="polite"></p>
 
       <div class="table" data-table hidden>
-        <p class="count">現在當場各跑 100 局，已經跑了 <b data-count>0</b> 局。一條線是一局，粗的是中位數。</p>
+        <p class="count">現在當場各跑 30 局，已經跑了 <b data-count>0</b> 局。一條線是一局，粗的是中位數，最多跑 3 分鐘。</p>
         {rows.map(([kind, name, note]) => (
           <div class="row" data-row={kind}>
             <p><b>{name}</b><span>{note}</span></p>
@@ -144,14 +160,14 @@ const rows = [
             <output data-value>－</output>
           </div>
         ))}
-        <p class="axis"><span>0 秒</span><span>5 秒</span><span>10 秒以上</span></p>
+        <p class="axis"><span>0 秒</span><span>90 秒</span><span>3 分鐘以上</span></p>
         <div class="so">
-          <p>練過的那台，走起來跟亂按差不多。它看得到的東西和拿到的獎勵都是我給的，所以這筆帳算我的。</p>
-          <p>規則 AI 每一步都先往前想 90 格，不用練，活得最久。</p>
+          <p>練過的那台只看得到畫面上有的東西。沒有人教它踩空就會下樓，它自己摔了上億步才學會。上面跟你一起跑的小孩就是它。</p>
+          <p>規則 AI 不用練。每次落地，它先把接下來的路試走一遍，連樓上什麼時候跺腳都算得到。上面的主委就是它。</p>
         </div>
       </div>
       <p class="read">
-        怎麼練的、怎麼失敗的：<a href="/blog/stairs-rl-success/">兩種 AI 都寫在這篇文章裡</a>
+        上一次練出來的，跟亂按差不多：<a href="/blog/stairs-rl-success/">怎麼失敗的寫在這篇文章裡</a>
       </p>
       <p class="old" data-old hidden>你在舊版的最高分 <b data-old-score></b> 分還在。算法不一樣，換算不成樓層，先幫你收著。</p>
     </section>
@@ -406,6 +422,19 @@ const rows = [
   .more { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
   .more button { min-height: 46px; border: 3px solid var(--ink); font-weight: 700; }
   .more button:hover { background: var(--ink); color: var(--paper); }
+  .more .on-air { grid-column: 1 / -1; background: #d9ecd6; }
+
+  /* 看別人跑：旁邊一塊看板，不擋樓梯間 */
+  .watch { z-index: 2; position: absolute; right: 22px; bottom: 22px; width: 274px; padding: 12px 14px 14px; border: 4px solid var(--ink); background: var(--paper); }
+  .watch ul { margin: 0 0 12px; padding: 0; list-style: none; }
+  .watch li { display: grid; grid-template-columns: 4em 1fr; align-items: baseline; padding: 5px 0; border-bottom: 1.5px dashed #b9ad93; }
+  .watch li b { font: 900 16px/1.4 var(--sign); }
+  .watch li span { font: 400 17px/1.35 var(--hand); }
+  .watch .out { color: #6d6459; }
+  .watch div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .watch button { min-height: 46px; border: 3px solid var(--ink); font-weight: 700; }
+  .watch button:hover { background: var(--ink); color: var(--paper); }
+  .watch .leave { grid-column: 1 / -1; background: var(--yellow); }
 
   /* 直的螢幕放不下旁邊的對講機，就變成下面整塊操作台。手機上大拇指剛好在這裡 */
   @media (max-aspect-ratio: 11/8) {
@@ -430,6 +459,13 @@ const rows = [
     .pad span { container-type: size; }
     .pad svg { width: min(136px, 96cqh); height: min(136px, 96cqh); padding: min(26px, 18cqh); }
     .go strong { font-size: 37px; }
+    /* 直的螢幕：看板接手左右鍵的位置，名字與體力在樓梯間裡就看得到 */
+    .watch { inset: auto 12px max(12px, env(safe-area-inset-bottom)); width: auto; padding: 0; border: 0; background: none; }
+    .watch ul { display: none; }
+    .watch div { grid-template-columns: 1fr 1fr 1.3fr; }
+    .watch .leave { grid-column: auto; }
+    .watch button { background: var(--paper); }
+    .stage[data-state='watch'] .pad { visibility: hidden; }
     /* 第一塊踏板和「好險」在畫面中間偏下，牌子不能擋住：連結收進還用不到的按鈕區 */
     .call { display: block; bottom: calc(var(--panel) + 8px); }
     .call a { position: absolute; left: 50%; bottom: calc(-1 * var(--panel) + 8px); transform: translateX(-50%); white-space: nowrap; }
@@ -495,6 +531,9 @@ const rows = [
     .go small { display: none; }
     .go strong { font-size: 27px; margin: 0; }
     .call a { padding: 11px 14px; }
+    .watch { right: 12px; bottom: 10px; width: min(236px, 50vw - 28vh - 24px); padding: 8px 10px 10px; }
+    .watch ul { margin-bottom: 6px; }
+    .watch li { padding: 2px 0; }
     .card { display: grid; grid-template: 'notice notice' auto 'what list' auto 'again list' auto 'more list' 1fr / 1fr 1.12fr; column-gap: 24px; width: min(700px, 100% - 28px); max-height: calc(100% - var(--shell-bar-h) - 10px); padding-bottom: 14px; }
     .notice { grid-area: notice; padding-block: 3px; font-size: 18px; }
     .what, .paid { grid-area: what; }
@@ -551,6 +590,7 @@ const rows = [
   .lines :global(i) { position: absolute; bottom: 0; width: 2px; height: 30px; margin-left: -1px; background: #c5d2ca; opacity: 0.5; }
   .lines .middle { width: 7px; height: 46px; margin-left: -3px; background: #f4f1e6; opacity: 1; transition: left 0.2s; }
   .row[data-row='model'] :global(i) { background: var(--yellow); }
+  output:global(.full) { font-size: 21px; }
   output { font: 900 25px/1 var(--sign); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .row[data-row='model'] output { color: var(--yellow); }
   .axis { display: flex; justify-content: space-between; margin: 6px 110px 0 208px; font-size: 13px; color: #b9c2b4; }

@@ -1,4 +1,4 @@
-/** 你和張太太。每一段肢體先描一圈深色再填色，疊起來就是一圈完整的邊 */
+/** 你、張太太、主委、小孩。每一段肢體先描一圈深色再填色，疊起來就是一圈完整的邊 */
 import { INK, type Pen, mix } from './pen';
 
 export type Mood = 'run' | 'stand' | 'fall' | 'rise' | 'hurt';
@@ -72,6 +72,60 @@ export function mrsChang(p: Pen, look: Look): void {
     }
     p.line(k(SKIN), 4.6 + e, 1, -25, ...pose.frontArm);
   });
+}
+
+/** 規則 AI。管委會主委：背心、西裝褲、梳過去的頭髮，樓上幾點跺腳都知道 */
+export function chairman(p: Pen, look: Look): void {
+  figure(p, look, (k, e) => {
+    const pose = limbs(look);
+    p.line(k(mix('#dfe6ea', INK, 0.2)), 5 + e, 0, -25, ...pose.backArm);
+    if (look.bag) trash(p, pose.backArm[2], pose.backArm[3], look.swing, '#a9d27c', k, e);
+    for (const leg of [pose.backLeg, pose.frontLeg]) {
+      p.line(k(leg === pose.backLeg ? '#3a4152' : '#4d566b'), 6 + e, ...leg);
+      p.at(leg[4], leg[5], () => p.box(-4.5 - e / 2, -1 - e / 2, 12 + e, 4.6 + e, k('#2a2033'), 2), { angle: leg[6] });
+    }
+    p.line(k('#dfe6ea'), 12 + e, 0, -25, 0, -18);
+    p.path('M-6.4 -28L-1 -28L0 -14.5L-6.6 -14.5ZM3 -28L6.4 -28L6.6 -14.5L4 -14.5Z', k('#e8781e'), e ? INK : undefined, e);
+    p.line(k(SKIN), 5 + e, 0.6, -29, 0.6, -26);
+    p.disc(1.2, -36, 8.2 + e / 2, k(SKIN), 8.4 + e / 2);
+    // 頭頂沒有了，旁邊留長梳過去
+    p.path('M-7.4 -33Q-9.4 -38 -6.4 -41.4Q-5 -38 -4.6 -33ZM-6.6 -41Q0 -47 8 -42Q1 -44 -5.6 -39.6Z', k('#6b6470'), e ? INK : undefined, e);
+    if (!e) {
+      p.line('#fffbe9', 1.4, -5.6, -21, -1.4, -21).line('#fffbe9', 1.4, 4.2, -21, 6, -21);
+      face(p, look);
+      p.line(INK, 1.6, 1.8, -39.4, 5, -39.8).line(INK, 1.6, 7, -39.8, 9.4, -39.2).line('#6b6470', 1.8, 3.6, -33.4, 8.2, -33.6);
+    }
+    p.line(k('#dfe6ea'), 5 + e, 1, -25, ...pose.frontArm);
+    p.disc(pose.frontArm[2], pose.frontArm[3], 2.5 + e / 2, k(SKIN));
+  });
+}
+
+/** 強化學習 AI。新搬來的小孩：黃帽子、條紋衣，沒人教，自己摔出來的 */
+export function kid(p: Pen, look: Look): void {
+  p.at(0, 0, () =>
+    figure(p, look, (k, e) => {
+      const pose = limbs(look);
+      p.line(k(mix(SKIN, INK, 0.2)), 4.6 + e, 0, -25, ...pose.backArm);
+      if (look.bag) trash(p, pose.backArm[2], pose.backArm[3], look.swing, '#fff2a8', k, e);
+      for (const leg of [pose.backLeg, pose.frontLeg]) {
+        p.line(k(leg === pose.backLeg ? mix(SKIN, INK, 0.2) : SKIN), 4.8 + e, ...leg);
+        slipper(p, leg[4], leg[5], k, e, '#1f9d6b', leg[6]);
+      }
+      for (const leg of [pose.backLeg, pose.frontLeg]) p.line(k('#2c5fb3'), 8 + e, leg[0] * 1.6, -16, leg[2] * 0.5, -15 + (leg[3] + 15) * 0.5);
+      p.line(k('#ffffff'), 11.5 + e, 0, -25, 0, -18);
+      if (!e) p.line('#1f9d6b', 2.2, -5, -25.5, 5, -25.5).line('#1f9d6b', 2.2, -5.4, -20.5, 5.4, -20.5);
+      p.line(k(SKIN), 5 + e, 0.6, -29, 0.6, -26);
+      // 頭比大人大一點
+      p.disc(1.2, -36.5, 9.2 + e / 2, k(SKIN), 9 + e / 2);
+      if (!e) {
+        p.disc(8.2, -32.6, 1.8, 'rgba(226,80,60,.4)', 1.3);
+        face(p, look);
+      }
+      p.path('M-9 -38.5Q-9 -49.5 1 -49.5Q10.4 -49.5 10.8 -40.6L16.6 -39.4Q16.8 -37.4 14 -37.6Q2 -40.4 -9 -38.5Z', k('#ffc61a'), e ? INK : undefined, e);
+      if (!e) p.disc(1, -49.4, 1.5, '#d42a18');
+      p.line(k(SKIN), 4.6 + e, 1, -25, ...pose.frontArm);
+    }),
+  { scale: 0.86 });
 }
 
 function figure(p: Pen, look: Look, part: Part) {

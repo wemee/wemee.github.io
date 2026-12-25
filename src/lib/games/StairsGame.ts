@@ -6,15 +6,27 @@ import { clamp, createLoop, createParticles, createShake, createSpring, damp, ea
 import { BODY, GLASS, HELL, OPENING, SHAFT, STOREY, STOMP_DROP, boardY, createBuilding, storeyOf, type Board, type Building } from './stairs/building';
 import { CAM_START, CLOSE, FIELD, StairwellCore, type Cause, type Dir, type StairwellEvent } from './stairs/StairwellCore';
 import { Neighbor } from './stairs/neighbor';
-import { drawFrame, type Figure, type Mark, type Pop } from './stairs/paint/frame';
+import { drawFrame, type Figure, type Mark, type Pop, type Rival, type RivalId } from './stairs/paint/frame';
+import { createPilot, type Pilot } from './stairs/players';
+import type { Brain } from './stairs/learner';
 import { between, boardRect, clearX, freeGap, shoutX } from './stairs/paint/notes';
 import { HAND, INK, Pen, SIGN } from './stairs/paint/pen';
 import { Backdrop, type View } from './stairs/paint/scene';
 import * as is from './stairs/paint/props';
 import { enterRoom, sfx, truck } from './stairs/sounds';
 
-/** demo：張太太自己跑。rewind：倒帶回頂樓。falling：你剛出局，還沒跳出拾獲單 */
-export type State = 'demo' | 'rewind' | 'play' | 'paused' | 'falling' | 'over';
+/** demo：張太太自己跑。rewind：倒帶回頂樓。falling：你剛出局，還沒跳出拾獲單。watch：收起拾獲單，看還活著的人繼續跑 */
+export type State = 'demo' | 'rewind' | 'play' | 'paused' | 'falling' | 'over' | 'watch';
+
+/** 對手現在怎麼樣 */
+export interface Standing {
+  id: RivalId;
+  alive: boolean;
+  hp: number;
+  storey: number;
+  /** 活了幾秒，還活著就是到現在 */
+  seconds: number;
+}
 
 export interface Result {
   no: number;
@@ -35,6 +47,8 @@ export interface StairsUi {
   state(state: State): void;
   hud(hud: { hp: number; storey: number; seconds: number }): void;
   over(result: Result): void;
+  /** 對手有人換樓層、扣血或出局 */
+  rivals?(list: Standing[]): void;
 }
 
 /** 頁首那條細條的高度，天花板水泥就是它 */
@@ -111,6 +125,19 @@ class Body {
   }
 }
 
+/** 跟你一起跑的高手 */
+interface Ace {
+  id: 'chairman' | 'kid';
+  core: StairwellCore;
+  pilot: Pilot;
+  body: Body;
+  last: string;
+}
+const ACES = [
+  { id: 'chairman', kind: 'rules', x: 150, last: '這不合規定' },
+  { id: 'kid', kind: 'model', x: 195, last: '再一次！' },
+] as const;
+
 export class StairsGame {
   readonly loop: Loop;
   state: State = 'demo';
@@ -121,6 +148,10 @@ export class StairsGame {
   chang!: StairwellCore;
   /** 最遠踩到第幾塊（牆上的拖鞋記號） */
   best = 0;
+  /** 小孩的腦袋，頁面載好了才放進來。還沒載好的那一局就沒有小孩 */
+  brain: Brain | null = null;
+  /** 看別人跑的時候快轉幾倍 */
+  rate = 1;
 
   private canvas: FittedCanvas;
   private backdrop = new Backdrop();
@@ -128,6 +159,7 @@ export class StairsGame {
   private neighbor!: Neighbor;
   private me!: Body;
   private her!: Body;
+  private aces: Ace[] = [];
   private after: 'demo' | 'play' = 'demo';
 
   private cam = CAM_START;
@@ -158,6 +190,7 @@ export class StairsGame {
   private crushed = new Set<Board>();
   private said = new Set<string>();
   private hudKey = '';
+  private rivalKey = '';
   private pilot: Neighbor | null = null;
 
   constructor(
@@ -219,6 +252,23 @@ export class StairsGame {
     truck.start();
   }
 
+  /** 收起拾獲單，看還活著的人繼續跑 */
+  watch(): void {
+    if (this.state !== 'over' || !this.running) return;
+    this.rate = 1;
+    this.set('watch');
+  }
+
+  /** 看夠了，回到拾獲單 */
+  unwatch(): void {
+    if (this.state === 'watch') this.set('over');
+  }
+
+  /** 除了你還有沒有人在跑 */
+  private get running(): boolean {
+    return [this.chang, ...this.aces.map((ace) => ace.core)].some((core) => !core.you.dead);
+  }
+
   /** 你站在畫面上哪裡（px）：腳的高度、身高。暫停的牌子要避開 */
   get standing(): { feet: number; tall: number } {
     return { feet: BAR + (this.me.y - this.cam) * this.scale, tall: 64 * this.scale };
@@ -246,6 +296,13 @@ export class StairsGame {
     this.pilot = null;
     this.me = new Body(this.core);
     this.her = new Body(this.chang);
+    this.aces = [];
+    for (const { id, kind, x, last } of state === 'play' ? ACES : []) {
+      if (kind === 'model' && !this.brain) continue;
+      const core = new StairwellCore(this.building);
+      core.you.x = x;
+      this.aces.push({ id, core, pilot: createPilot(kind, core, this.brain!), body: new Body(core), last });
+    }
     this.cam = this.camBefore = CAM_START;
     this.wait = this.slow = this.flash = this.spot = this.closeCount = this.net.hit = this.endedAt = 0;
     this.pace = 1;
@@ -258,7 +315,7 @@ export class StairsGame {
     this.crushed.clear();
     this.said.clear();
     this.bits.clear();
-    this.hudKey = '';
+    this.hudKey = this.rivalKey = '';
     this.set(state);
     this.hud();
   }
@@ -301,8 +358,8 @@ export class StairsGame {
       this.beat();
     } else if (this.state !== 'demo') {
       this.me.update(dt, 0);
-      // 樓不會因為你出局就停。張太太也出局之後放慢，讓人好好看單子
-      this.pace = damp(this.pace, this.chang.you.dead ? (reducedMotion() ? 0 : 0.3) : 1, 1.2, dt);
+      // 樓不會因為你出局就停。大家都出局之後才放慢，讓人好好看單子
+      this.pace = damp(this.pace, !this.running ? (reducedMotion() ? 0 : 0.3) : 1, 1.2, dt);
       this.core.scroll(this.pace);
     }
 
@@ -319,6 +376,20 @@ export class StairsGame {
     this.her.update(dt, dir);
     for (const event of alive ? this.chang.events : []) this.gossip(event);
     if (this.state === 'demo' && alive) this.beat();
+    for (const ace of this.aces) {
+      const { core, body } = ace;
+      const way = core.you.dead ? 0 : ace.pilot.next();
+      const before = core.you.dead;
+      if (!before) core.step(way);
+      body.update(dt, way);
+      if (before) continue;
+      for (const event of core.events) {
+        if (event.type === 'land') body.squash.kick(-Math.min(event.speed, 10) * 0.7);
+        if (event.type === 'hurt') body.hurt();
+        if (event.type === 'crush' && this.core.you.dead) this.crushed.add(event.board);
+        if (event.type === 'die') this.pop({ x: core.you.x, y: core.you.y - 88, text: ace.last, size: 17, color: '#1d1829', life: 1.5 });
+      }
+    }
 
     this.cam = this.star.core.cam;
 
@@ -326,6 +397,11 @@ export class StairsGame {
       this.set('over');
       this.ui.over(this.result());
       if (this.delivered) sfx.stamp();
+    }
+    // 看到最後一個人也出局，停一下再把單子拿出來
+    if (this.state === 'watch') {
+      this.wait = this.running ? 0 : this.wait + dt;
+      if (this.wait > 1.8) this.set('over');
     }
     if (this.state === 'demo' && !alive && (this.wait += dt) > 1.6) {
       this.after = 'demo';
@@ -514,11 +590,24 @@ export class StairsGame {
 
   private hud() {
     const { you, t } = this.star.core;
-    const hud = { hp: you.hp, storey: storeyOf(you.deepest), seconds: Math.floor((this.endedAt || t) / 60) };
+    const standings = this.standings();
+    // 看別人跑的時候，對講機跟著還活著、跑最深的那一個
+    const lead = this.state === 'watch' ? standings.filter((one) => one.alive).sort((a, b) => b.storey - a.storey)[0] : undefined;
+    const hud = lead ? { hp: lead.hp, storey: lead.storey, seconds: Math.floor(t / 60) } : { hp: you.hp, storey: storeyOf(you.deepest), seconds: Math.floor((this.endedAt || t) / 60) };
+    const rivalKey = standings.map((one) => `${one.hp}/${one.storey}/${one.alive}`).join();
+    if (rivalKey !== this.rivalKey) {
+      this.rivalKey = rivalKey;
+      this.ui.rivals?.(standings);
+    }
     const key = `${hud.hp}/${hud.storey}/${hud.seconds}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
     this.ui.hud(hud);
+  }
+
+  private standings(): Standing[] {
+    const of = (id: RivalId, { you, t }: StairwellCore) => ({ id, alive: !you.dead, hp: you.hp, storey: storeyOf(you.deepest), seconds: t / 60 });
+    return [of('chang', this.chang), ...this.aces.map((ace) => of(ace.id, ace.core))];
   }
 
   private result(): Result {
@@ -553,7 +642,7 @@ export class StairsGame {
     this.real += frame;
     this.shake.update(frame);
     this.slow = Math.max(0, this.slow - frame);
-    this.loop.timeScale = damp(this.loop.timeScale, this.slow > 0 ? 0.28 : 1, this.slow > 0 ? 22 : 9, frame);
+    this.loop.timeScale = damp(this.loop.timeScale, this.slow > 0 ? 0.28 : this.state === 'watch' ? this.rate : 1, this.slow > 0 ? 22 : 9, frame);
     this.spot = damp(this.spot, this.slow > 0 && (this.state === 'play' || this.state === 'demo') ? 1 : 0, 9, frame);
     this.flash = Math.max(0, this.flash - frame * 2.6);
     this.pops = this.pops.filter((p) => this.real - p.born < p.life);
@@ -575,6 +664,12 @@ export class StairsGame {
     g.setTransform(s, 0, 0, s, ox + this.shake.x * dpr, (BAR + this.shake.y) * dpr - cam * s);
 
     const { demo } = this;
+    // 你最清楚，張太太半透明，兩個高手再淡一點。看別人跑的時候就都畫清楚
+    const faint = this.state === 'watch' ? 1 : demo ? 1 : 0.62;
+    const rival = (id: RivalId, body: Body, alpha: number): Rival => {
+      const figure = body.figure(moving, this.clock);
+      return { ...figure, id, alpha: figure.alpha * alpha };
+    };
     const moving = this.state === 'rewind' ? 0 : alpha;
     const you = this.me.figure(moving, this.clock);
     const chang = this.her.figure(moving, this.clock);
@@ -586,7 +681,7 @@ export class StairsGame {
       clock: this.clock,
       // 自己先演的時候只有張太太，畫實的
       you: demo ? null : you,
-      chang: { ...chang, alpha: chang.alpha * (demo ? 1 : 0.62) },
+      rivals: [...this.aces.map((ace) => rival(ace.id, ace.body, faint === 1 ? 1 : 0.5)), rival('chang', this.her, faint)],
       squash: (row, i) => this.springs.get(this.building.row(row)[i])?.value ?? 0,
       hidden: (row, i) => this.crushed.has(this.building.row(row)[i]),
       marks: this.marks(),
@@ -654,7 +749,7 @@ export class StairsGame {
   goto(storey: number): void {
     if (this.state !== 'play') this.enter(this.no, 'play');
     truck.start();
-    for (const core of [this.core, this.chang]) {
+    for (const core of [this.core, this.chang, ...this.aces.map((ace) => ace.core)]) {
       let row = 0;
       while (storeyOf(row) < storey) row++;
       const board = this.building.row(row)[0];
@@ -663,8 +758,7 @@ export class StairsGame {
       Object.assign(core, { cam: CAM_START, t: 0 });
       while (core.cam < boardY(row) - 330) core.scroll();
     }
-    this.me.sync();
-    this.her.sync();
+    for (const body of [this.me, this.her, ...this.aces.map((ace) => ace.body)]) body.sync();
     this.cam = this.camBefore = this.core.cam;
     truck.to(storey);
     if (storey === HELL) this.deliver();

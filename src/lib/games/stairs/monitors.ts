@@ -1,52 +1,51 @@
 /**
- * 管理室的四台監視器：用舊版規則同時跑四個人，猜哪一台是強化學習 AI，再當場各跑一百局。
- * 舊規則與模型一行沒動，成績是現場算的，不是寫死的。
+ * 管理室的四台監視器：同一款遊戲同時跑四個人，猜哪一台是強化學習練出來的，再當場各跑幾十局。
+ * 成績是現場算的，不是寫死的。
  */
 import { createLoop, fitCanvas, lerp, type FittedCanvas } from '@/lib/kit';
-import { StairsWeightsAgent } from '@/lib/ai/agents/StairsWeightsAgent';
-import { StairsGameCore, type StairsGameState } from '../StairsGameCore';
-import { createLegacyPlayer, legacyRun, median, type LegacyPlayer } from './legacy';
+import { BODY, GAP, ROOF_Y, boardX, createBuilding, randomNo, storeyName, storeyOf } from './building';
+import { FIELD, StairwellCore } from './StairwellCore';
+import { loadBrain, type Brain } from './learner';
 import { Pen } from './paint/pen';
 import { you } from './paint/people';
+import { board, ceiling } from './paint/things';
+import { createPilot, median, type Pilot, type Player } from './players';
 
 /** 從左到右、上到下。順序每次打亂 */
-const PLAYERS: LegacyPlayer[] = ['model', 'rules', 'random', 'still'];
-export const NAMES: Record<LegacyPlayer, string> = {
+const PLAYERS: Player[] = ['model', 'rules', 'random', 'still'];
+export const NAMES: Record<Player, string> = {
   model: '強化學習 AI',
-  rules: '寫死規則的 AI',
+  rules: '規則 AI',
   random: '亂按',
   still: '沒有人在按',
 };
-const ROUNDS = 100;
-/** 橫軸到幾秒 */
-const SPAN = 10;
+const ROUNDS = 30;
+/** 橫軸到幾秒，也是一局最多跑多久 */
+const SPAN = 180;
 
 interface Screen {
-  kind: LegacyPlayer;
+  kind: Player;
   view: FittedCanvas;
-  core: StairsGameCore;
-  act: (state: StairsGameState) => 'left' | 'right' | 'none';
-  before: StairsGameState;
-  now: StairsGameState;
+  core: StairwellCore;
+  pilot: Pilot;
+  before: { x: number; y: number; cam: number };
   stride: number;
   face: number;
-  steps: number;
   /** 出局之後雜訊還要閃幾步 */
   snow: number;
 }
 
 export function mountMonitors(root: HTMLElement) {
-  const agent = new StairsWeightsAgent();
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-monitor]')];
   const order = PLAYERS.slice().sort(() => Math.random() - 0.5);
+  let brain: Brain;
   let screens: Screen[] = [];
   let answered = false;
 
-  const restart = (screen: Screen) => {
-    screen.core.setSeed(Math.floor(Math.random() * 1e6));
-    screen.now = screen.before = screen.core.reset();
-    screen.act = createLegacyPlayer(screen.kind, agent);
-    screen.steps = 0;
+  const keep = ({ core }: Pick<Screen, 'core'>) => ({ x: core.you.x, y: core.you.y, cam: core.cam });
+  const enter = (kind: Player) => {
+    const core = new StairwellCore(createBuilding(randomNo()));
+    return { core, pilot: createPilot(kind, core, brain), before: keep({ core }) };
   };
 
   const loop = createLoop({
@@ -54,18 +53,16 @@ export function mountMonitors(root: HTMLElement) {
     update() {
       for (const screen of screens) {
         if (screen.snow > 0) {
-          if (--screen.snow === 0) restart(screen);
+          if (--screen.snow === 0) Object.assign(screen, enter(screen.kind));
           continue;
         }
-        const action = screen.act(screen.now);
-        screen.before = screen.now;
-        screen.now = screen.core.step(action).observation;
-        screen.steps++;
-        if (action !== 'none') {
-          screen.face = action === 'left' ? -1 : 1;
-          screen.stride += 0.4;
-        }
-        if (screen.now.gameOver) screen.snow = 48;
+        const { core } = screen;
+        const dir = screen.pilot.next();
+        screen.before = keep(screen);
+        core.step(dir);
+        if (dir) screen.face = dir;
+        screen.stride += Math.abs(core.you.vx) * 0.085;
+        if (core.you.dead) screen.snow = 48;
       }
     },
     render(alpha) {
@@ -74,13 +71,15 @@ export function mountMonitors(root: HTMLElement) {
   });
 
   const begin = async () => {
-    await agent.load();
-    screens = buttons.map((button, i) => {
-      const core = new StairsGameCore();
-      const screen = { kind: order[i], view: fitCanvas(button.querySelector<HTMLElement>('[data-screen]')!, { world: { width: 400, height: 600 } }), core, stride: 0, face: 1, snow: 0 } as Screen;
-      restart(screen);
-      return screen;
-    });
+    brain = await loadBrain();
+    screens = buttons.map((button, i) => ({
+      kind: order[i],
+      view: fitCanvas(button.querySelector<HTMLElement>('[data-screen]')!, { world: { width: 400, height: FIELD } }),
+      stride: 0,
+      face: 1,
+      snow: 0,
+      ...enter(order[i]),
+    }));
     loop.start();
   };
   const near = new IntersectionObserver(
@@ -104,73 +103,90 @@ export function mountMonitors(root: HTMLElement) {
       button.classList.toggle('picked', i === picked);
     });
     const right = order[picked] === 'model';
-    root.querySelector('[data-verdict]')!.textContent = right ? '對，就是它。不過你怎麼看出來的？' : `那台是「${NAMES[order[picked]]}」。練過的在 ${order.indexOf('model') + 1} 號。`;
+    const near = order[picked] === 'rules' ? '很接近，那台是規則 AI，路是算出來的。' : `那台是「${NAMES[order[picked]]}」。`;
+    root.querySelector('[data-verdict]')!.textContent = right ? '對，就是它。沒有人教過它怎麼走。' : `${near}練過的在 ${order.indexOf('model') + 1} 號。`;
     const table = root.querySelector<HTMLElement>('[data-table]')!;
     table.hidden = false;
-    await race(table, agent);
+    await race(table, brain);
   };
   buttons.forEach((button, i) => button.addEventListener('click', () => void answer(i)));
 
   return { loop, answer, order };
 }
 
-/** 各跑一百局，邊跑邊把每一局畫成一根線 */
-async function race(table: HTMLElement, agent: StairsWeightsAgent) {
+/** 各跑幾十局，邊跑邊把每一局畫成一根線。四個人每一輪走的是同一棟樓 */
+async function race(table: HTMLElement, brain: Brain) {
   const rows = PLAYERS.map((kind) => {
     const row = table.querySelector<HTMLElement>(`[data-row="${kind}"]`)!;
     return { kind, lines: row.querySelector('[data-lines]')!, middle: row.querySelector<HTMLElement>('[data-middle]')!, value: row.querySelector('[data-value]')!, seconds: [] as number[] };
   });
   let slice = performance.now();
   for (let i = 0; i < ROUNDS; i++) {
+    const building = createBuilding(10000 + i * 449);
     for (const row of rows) {
-      const seconds = legacyRun(row.kind, agent, 1000 + i * 37);
+      const core = new StairwellCore(building);
+      const pilot = createPilot(row.kind, core, brain);
+      while (!core.you.dead && core.t < SPAN * 60) {
+        core.step(pilot.next());
+        // 強的那兩個一局要跑一萬步，中間要把畫面讓出來
+        if (core.t % 60 === 0 && performance.now() - slice > 10) {
+          await new Promise(requestAnimationFrame);
+          slice = performance.now();
+        }
+      }
+      const seconds = core.t / 60;
       row.seconds.push(seconds);
       const line = document.createElement('i');
-      line.style.left = `${Math.min(seconds / SPAN, 1) * 100}%`;
+      line.style.left = `${(seconds / SPAN) * 100}%`;
       row.lines.append(line);
       const m = median(row.seconds);
-      row.middle.style.left = `${Math.min(m / SPAN, 1) * 100}%`;
-      row.value.textContent = `${m.toFixed(1)} 秒`;
-      if (performance.now() - slice > 10) {
-        await new Promise(requestAnimationFrame);
-        slice = performance.now();
-      }
+      row.middle.style.left = `${(m / SPAN) * 100}%`;
+      row.value.textContent = m >= SPAN ? '3 分鐘' : `${m.toFixed(0)} 秒`;
+      row.value.classList.toggle('full', m >= SPAN);
     }
     table.querySelector('[data-count]')!.textContent = String(i + 1);
   }
   table.classList.add('done');
 }
 
-/** 黑白監視器的畫面。顏色由 CSS 的 filter 去掉，這裡只管明暗 */
+/** 黑白監視器的畫面。顏色由 CSS 的 filter 去掉，這裡只管明暗。四台都畫同一個人，才不會一眼看穿 */
 function paint(screen: Screen, alpha: number, index: number) {
-  const { view, now, before } = screen;
+  const { view, core, before } = screen;
   const g = view.ctx;
   const p = new Pen(g);
   const { x, y, width, height } = view.bounds;
   p.box(x, y, width, height, '#5c6b62');
   if (screen.snow > 0) {
     for (let i = 0; i < 260; i++) p.box(Math.random() * 400, Math.random() * 600, 8 + Math.random() * 60, 3, Math.random() > 0.5 ? '#dfe8e2' : '#26302b');
-    p.box(90, 262, 220, 68, '#101512').text(`${(screen.steps / 60).toFixed(1)} 秒`, 200, 298, 40, '#eef5f0');
+    p.box(90, 262, 220, 68, '#101512').text(`${(core.t / 60).toFixed(0)} 秒`, 200, 298, 40, '#eef5f0');
     return;
   }
+  const { building, t } = core;
+  const runner = core.you;
+  const cam = lerp(before.cam, core.cam, alpha);
+  const now = t - 1 + alpha;
+  g.save();
+  g.translate(0, -cam);
   // 背景的樓梯間，跟著一起捲
-  const scroll = (screen.steps * 1.4) % 200;
-  for (let i = -1; i < 4; i++) {
-    const top = i * 200 - scroll;
+  for (let i = Math.floor(cam / 200); i * 200 < cam + FIELD; i++) {
+    const top = i * 200;
     p.box(0, top, 400, 7, '#4a5850').box(300, top + 46, 58, 70, '#7d8d83').box(306, top + 52, 46, 58, '#39443e').box(40, top + 40, 66, 160, '#4f5e55');
   }
-  for (const [i, stair] of now.stairs.entries()) {
-    if (stair.broken) continue;
-    const old = before.stairs.length === now.stairs.length ? before.stairs[i] : stair;
-    const [sx, sy] = [Math.abs(old.x - stair.x) < 20 ? lerp(old.x, stair.x, alpha) : stair.x, Math.abs(old.y - stair.y) < 20 ? lerp(old.y, stair.y, alpha) : stair.y];
-    p.box(sx - 3, sy - 3, stair.width + 6, 18, '#141a17', 3).box(sx, sy, stair.width, 12, { normal: '#e6efe9', bounce: '#c5d2ca', fragile: '#94a39a', moving: '#d2ddd6' }[stair.type], 2);
-    if (stair.type === 'fragile') p.line('#39443e', 3, sx + stair.width * 0.3, sy, sx + stair.width * 0.38, sy + 7, sx + stair.width * 0.5, sy + 2, sx + stair.width * 0.6, sy + 12);
-    if (stair.type === 'bounce') for (let k = 8; k < stair.width - 6; k += 12) p.line('#39443e', 2.4, sx + k, sy + 10, sx + k + 4, sy + 3, sx + k + 8, sy + 10);
-    if (stair.type === 'moving') p.line('#39443e', 2.6, sx + 14, sy + 2, sx + 8, sy + 6, sx + 14, sy + 10).line('#39443e', 2.6, sx + stair.width - 14, sy + 2, sx + stair.width - 8, sy + 6, sx + stair.width - 14, sy + 10);
+  const first = Math.max(0, Math.floor((cam - ROOF_Y) / GAP));
+  for (let row = first; row <= first + 9; row++) {
+    for (const b of building.row(row)) {
+      if (b.kind === 'box' && runner.gone.includes(b)) continue;
+      board(p, b, boardX(b, now), now, runner.on === b && b.kind === 'box' ? 1 - runner.box / 24 : 0);
+    }
   }
-  const { player } = now;
-  const running = Math.abs(player.vx) > 1;
-  p.at(lerp(before.player.x, player.x, alpha), lerp(before.player.y, player.y, alpha) + 16, () => you(p, { mood: player.onStair ? (running ? 'run' : 'stand') : 'fall', face: screen.face, stride: screen.stride, swing: 0.3, squash: 1, bag: false, t: screen.steps / 60 }), { scale: 1.35 });
-  for (let i = 0; i < 20; i++) p.poly('#101512', i * 20, 0, i * 20 + 20, 0, i * 20 + 10, 22);
-  p.text(`CAM ${index + 1}`, 16, 44, 24, '#f4fbf6', { align: 'left' }).text(`${(screen.steps / 60).toFixed(1)}`, 384, 44, 24, '#f4fbf6', { align: 'right' });
+  const mood = runner.on ? (Math.abs(runner.vx) > 0.7 ? 'run' : 'stand') : runner.vy < 0 ? 'rise' : 'fall';
+  p.at(lerp(before.x, runner.x, alpha), lerp(before.y, runner.y, alpha), () => you(p, { mood, face: screen.face, stride: screen.stride, swing: 0.3, squash: 1, bag: true, t: t / 60 }), {
+    scale: 1.25,
+    alpha: runner.safe > 0 && Math.floor(runner.safe / 5) % 2 === 1 ? 0.4 : 1,
+  });
+  ceiling(p, cam + building.sag(now), cam - 20, now, building.rumble(now));
+  g.restore();
+  const label = '#f4fbf6';
+  p.box(0, FIELD - BODY, 400, BODY, 'rgba(16,21,18,.72)').text(`CAM ${index + 1}`, 14, FIELD - 21, 23, label, { align: 'left' });
+  p.text(`${storeyName(storeyOf(runner.deepest))}　${Math.floor(t / 60)} 秒`, 386, FIELD - 21, 23, label, { align: 'right' });
 }
