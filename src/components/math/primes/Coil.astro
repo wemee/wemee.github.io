@@ -1,10 +1,56 @@
 ---
-/** 捲的面板。接線在 lib/math/primes/coil/index.ts */
+/** 捲的面板：一句話、一根拉桿、一排按鈕。接線在 lib/math/primes/coil/index.ts */
 ---
-<div class="foot">
-  <p role="status">這一段路還在鋪。</p>
+<div class="foot coil">
+  <p><span class="say" role="status">這是走過的那條路，一盞燈是一個質數。</span> <a class="more" href="/math/primes/unsolved/" hidden></a></p>
+  <div class="rows">
+    <div class="row pull">
+      <input class="bar" type="range" min="0" max="1000" value="0" aria-label="捲多緊" />
+      <button type="button" class="key swap">滾筒</button>
+    </div>
+    <div class="row">
+      <div class="step" hidden>
+        <button type="button" class="key less" aria-label="中間的數減一">−</button>
+        <span><span class="what">中間</span> <b class="num">1</b></span>
+        <button type="button" class="key plus" aria-label="中間的數加一">+</button>
+      </div>
+      <button type="button" class="key main go">捲到底</button>
+      <button type="button" class="key fake" hidden>換假燈</button>
+    </div>
+  </div>
 </div>
 
 <style>
-  p { text-align: center; min-height: 48px; }
+  p { max-width: 900px; min-height: 48px; margin: 0 auto 8px; text-align: center; line-height: 1.35; text-wrap: balance; word-break: keep-all; }
+  a { color: var(--yellow); text-underline-offset: 4px; }
+  [hidden] { display: none !important; }
+  .rows { display: flex; justify-content: center; gap: 24px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .pull { flex: 0 1 440px; }
+  .step { display: flex; align-items: center; gap: 8px; }
+  .step span { white-space: nowrap; }
+  .step b { display: inline-block; min-width: 2ch; font-weight: 400; color: var(--yellow); text-align: center; }
+  .less, .plus { padding: 0; font-size: 24px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .go { min-width: 112px; }
+
+  /* 拉桿就是那條路：拉過的地方是亮的 */
+  .bar { flex: 1; min-width: 0; height: 48px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: grab; touch-action: pan-y; }
+  .bar:active { cursor: grabbing; }
+  .bar::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--cream) var(--at, 0%), var(--edge) var(--at, 0%)); }
+  .bar::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--cream) var(--at, 0%), var(--edge) var(--at, 0%)); }
+  .bar::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -12px; border: 5px solid var(--ink); border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 2px var(--cream); }
+  .bar::-moz-range-thumb { width: 22px; height: 22px; border: 5px solid var(--ink); border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 2px var(--cream); }
+  .bar:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+
+  @media (max-width: 640px) {
+    p { font-size: 16px; min-height: 44px; margin-bottom: 6px; }
+    .rows { flex-direction: column; gap: 6px; }
+    .row { justify-content: center; min-height: 48px; }
+    .pull { flex: none; }
+    .swap { padding: 0 14px; }
+    .step { gap: 6px; font-size: 16px; }
+    .less, .plus { min-width: 46px; }
+    .go { flex: 0 1 200px; min-width: 0; padding: 0 12px; }
+    .fake { padding: 0 12px; }
+  }
 </style>
