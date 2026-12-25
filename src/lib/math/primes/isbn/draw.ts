@@ -76,7 +76,7 @@ function dial(g: G, v: View, { x, y, r }: Layout['dial']) {
   const [ax, ay] = at(v.needle + m / 4, 5), [bx, by] = at(v.needle - m / 4, 5);
   poly(g, [[tx, ty], [ax, ay], [bx, by]], bad ? NIGHT.red : NIGHT.yellow);
   dot(g, x, y, 6, NIGHT.cream);
-  text(g, `加起來 ${v.sum}`, x, y + r * 0.3, Math.max(12, r * 0.15), NIGHT.dim);
+  text(g, `加起來 ${v.sum}`, x, y + r * 0.48, Math.max(12, r * 0.15), NIGHT.dim);
   // 章和結果同一瞬間出現
   if (!stopped) return;
   const k = v.calm ? 1 : Math.min(1, v.since / 0.16);

@@ -49,7 +49,7 @@ export function start(root: HTMLElement): void {
     const r = rest(code, divisor), e = edit(original, code);
     if (r) {
       const sure = e.type === 'same' ? '這串本來就過不了，不是打錯字了吧。' : `${clerk()}抓到了：除以 ${divisor} 餘 ${r}。`;
-      return kind === 13 && e.type !== 'same' && tries >= 4 ? `${sure}提示：對調相鄰兩碼，挑差很多又不太多的，例如剛好差 5。` : sure;
+      return kind === 13 && e.type !== 'same' && tries >= 4 ? `${sure}提示：找相鄰、剛好差 5 的兩碼對調。` : sure;
     }
     if (e.type === 'same') return `除以 ${divisor} 剛好除盡，放行。`;
     if (kind === 13) {
@@ -130,7 +130,7 @@ export function start(root: HTMLElement): void {
     code = [...original];
     const n = holes(m).length;
     recount(n ? `改除以 ${m}，最後一碼照新規矩重配。改一碼漏 ${n} 種、對調漏 ${swapHoles(m)} 種。`
-      : m === 13 ? '除以 13 也沒有洞。選 11，是因為它是夠用的質數裡最小的。'
+      : m === 13 ? '除以 13 也沒有洞。不過 11 是夠用的質數裡最小的，只要多認一個 X。'
       : '除回 11：改一碼、任兩碼對調，一種都不漏。', true);
   }
 
@@ -233,7 +233,10 @@ export function start(root: HTMLElement): void {
     tries = 0;
     typing(false);
     field.blur();
-    put(next, '你的書。');
+    // 別人的書放不放行本來就是要看的事，結果要講出來（報讀軟體只聽得到這裡）
+    original = next;
+    code = [...next];
+    recount('你的書。');
   });
 
   const room: Room = openRoom(root, {
