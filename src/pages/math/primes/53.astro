@@ -1,15 +1,148 @@
 ---
-/** 53：房子先蓋好，裡面還沒做 */
+/** 53「洗牌洗回原樣」：計算在 lib/math/primes/shuffle/faro.ts，畫法 draw.ts，接線 index.ts */
+import Mute from '@/components/math/Mute.astro';
 import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { caseOf } from '@/data/unsolved';
+
+const now = caseOf('artin');
+const evens = Array.from({ length: 30 }, (_, i) => i * 2 + 2);
 ---
-<PrimesShell title="洗牌洗回原樣" description="一副牌照同一種方法洗 52 次，剛好洗回原樣。">
+<PrimesShell
+  title="洗牌洗回原樣：8 次，還是 52 次？"
+  description="一副 52 張的牌，完美地交錯洗，8 次就回到原樣。只改一個小地方，讓頂牌換到第二張，卻要洗滿 52 次。先猜再洗，順便看 1 ÷ 7 的 142857 怎麼轉圈。"
+>
+  <section class="room" id="faro">
+    <canvas role="img" aria-label="一副 52 張、按順序排成彩虹的牌，從中間對切再一張一張交錯。下面的折線記著其中一張牌跑到第幾張"></canvas>
+    <header>
+      <a class="back" href="/math/primes/?at=53">回路上</a>
+      <h1>洗牌洗回原樣</h1>
+      <p>對切、左右一張一張交錯。猜猜洗幾次會變回全新的順序。</p>
+    </header>
+    <Mute />
+    <div class="foot" data-hand="guess">
+      <div class="modes" role="group" aria-label="哪一種洗法">
+        <button type="button" class="key" data-mode="out" aria-pressed="true">頂牌留在上面</button>
+        <button type="button" class="key" data-mode="in" aria-pressed="false">頂牌換到第二張</button>
+      </div>
+      <p class="status" role="status"></p>
+      <div class="hands">
+        <div class="row" data-in="guess" role="group" aria-label="猜洗幾次回到原樣">
+          {[8, 26, 52].map((k) => <button type="button" class="key" data-guess={k}>{k} 次</button>)}
+          <button type="button" class="key" data-guess="never">永遠不會</button>
+        </div>
+        <div class="row" data-in="play">
+          <button type="button" class="key main" data-do="one">洗一次</button>
+          <button type="button" class="key" data-do="run">一路洗回來</button>
+        </div>
+        <div class="row" data-in="done">
+          <button type="button" class="key main out-only" data-do="other">只改一點點再洗</button>
+          <a class="key main in-only" href="#cards">換張數呢</a>
+          <button type="button" class="key" data-do="again">再來一副</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="cards">
+    <canvas role="img" aria-label="2 到 60 張牌各要洗幾次的長條圖。洗滿的是黃色"></canvas>
+    <header>
+      <h2>幾張牌最難洗回來</h2>
+      <p>都用「頂牌換到第二張」。按張數，找洗滿的。</p>
+    </header>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="sizes" role="group" aria-label="幾張牌">
+        {evens.map((n) => <button type="button" class="key" data-n={n} aria-label={`${n} 張`}>{n}</button>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="decimal">
+    <canvas role="img" aria-label="一個圓盤，餘數每次乘 10 跳到下一點，連成星形，同時吐出小數的數字"></canvas>
+    <header>
+      <h2>換成小數，同一件事</h2>
+      <p>洗牌是一直乘 2，直式除法是一直乘 10。繞幾步回頭？</p>
+    </header>
+    <div class="foot" data-p="7">
+      <p class="status" role="status"></p>
+      <div class="times" role="group" aria-label="142857 乘幾">
+        {[1, 2, 3, 4, 5, 6, 7].map((k) => <button type="button" class="key" data-times={k} aria-pressed={k === 1 ? 'true' : 'false'}>×{k}</button>)}
+      </div>
+      <div class="primes-row" role="group" aria-label="換一個質數">
+        {[7, 11, 13, 17, 19, 23, 29, 37, 41, 53].map((p) => <button type="button" class="key" data-p={p} aria-pressed={p === 7 ? 'true' : 'false'} aria-label={`1 除以 ${p}`}>{p}</button>)}
+      </div>
+      <button type="button" class="key main" data-do="jump">跳一格</button>
+    </div>
+  </section>
+
   <section class="read">
-    <h1>洗牌洗回原樣</h1>
-    <p><a href="/math/primes/?at=53">回路上</a></p>
+    <h2>為什麼是 53</h2>
+    <p>頂牌換到第二張的洗法，第幾張牌洗完就跑到兩倍的位置，超過 52 就減 53。所以頂牌走的是 1、2、4、8、16、32、11……整副要回原樣，就看 2 在「除以 53」的世界裡繞幾步回到 1。53 是質數，而 2 剛好把 52 個數全走過一遍。頂牌留在上面的洗法，頭尾兩張不動，看的是除以 51，8 步就回來。</p>
+    <h2>繞得滿的質數用得完嗎</h2>
+    <p>像 7、17、19 這樣，1 ÷ p 要繞滿 p − 1 位才重複的質數，是不是有無限多個：{now.state}。{now.status}</p>
+    <p class="from">出處：<a href="https://en.wikipedia.org/wiki/Faro_shuffle">完美洗牌</a>、<a href="https://en.wikipedia.org/wiki/Repeating_decimal">循環小數</a>、<a href="https://mathworld.wolfram.com/FullReptendPrime.html">繞滿的質數</a>、{now.sources.map((s) => <><a href={s.url}>現況（{s.label}，{now.checked} 查）</a>、</>)}<a href="/math/primes/?at=53">回路上</a></p>
   </section>
 </PrimesShell>
 
+<script>
+  import { start } from '@/lib/math/primes/shuffle';
+  start();
+</script>
+
 <style>
-  /* bar 疊在頁面上，標題要讓開 */
-  .read { padding-top: calc(var(--shell-bar-h) + 32px); min-height: 70svh; }
+  .room { position: relative; height: 100svh; min-height: 620px; overflow: hidden; border-top: 1px solid var(--wall); }
+  #faro { border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: absolute; left: var(--shell-pad); top: 24px; max-width: min(640px, calc(100% - 2 * var(--shell-pad))); pointer-events: none; }
+  #faro header { top: calc(var(--shell-bar-h) + 6px); max-width: min(640px, calc(100% - 100px)); }
+  h1, h2 { font-size: 34px; line-height: 1.2; }
+  header p { line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .back { position: absolute; left: 226px; top: -4px; display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; text-decoration-color: var(--yellow); text-underline-offset: 4px; pointer-events: auto; }
+
+  .foot { position: absolute; inset: auto 0 calc(14px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); text-align: center; }
+  .status { max-width: 760px; min-height: 3em; margin: 6px auto; display: grid; place-items: center; line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  .key { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .modes, .row { display: flex; justify-content: center; gap: 8px; }
+  .modes .key { min-height: 44px; }
+  /* 開關不是主要按鈕：選到的只描黃邊 */
+  .modes .key[aria-pressed='true'], .times .key[aria-pressed='true'], .primes-row .key[aria-pressed='true'] { border-color: var(--yellow); background: var(--ink); color: var(--yellow); box-shadow: inset 0 0 0 2px var(--yellow); }
+  .hands > * { display: none; }
+  .foot[data-hand='guess'] [data-in='guess'], .foot[data-hand='play'] [data-in='play'], .foot[data-hand='done'] [data-in='done'] { display: flex; }
+  .hands .key { min-height: 56px; }
+  [data-in='play'] .key, [data-in='done'] .key { min-width: 164px; font-size: 20px; }
+  .foot[data-mode='in'] .out-only, .foot[data-mode='out'] .in-only { display: none; }
+
+  .sizes { display: grid; grid-template-columns: repeat(15, 1fr); gap: 6px; max-width: 900px; margin: 0 auto; }
+  .sizes .key { min-width: 0; padding: 0; }
+  .sizes .key[data-full='true']:not(:hover) { border-color: var(--yellow); color: var(--yellow); }
+  .sizes .key[data-full='false']:not(:hover) { color: var(--dim); }
+  .sizes .key[data-now] { box-shadow: 0 0 0 3px var(--cream); }
+
+  .times, .primes-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+  .times .key, .primes-row .key { min-width: 48px; padding: 0; }
+  .primes-row { flex-wrap: wrap; }
+  .foot:not([data-p='7']) .times { visibility: hidden; }
+  [data-do='jump'] { min-width: 200px; min-height: 56px; }
+
+  .read h2 { font-size: 30px; }
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (max-width: 700px) {
+    h1, h2 { font-size: 26px; }
+    header { top: 14px; }
+    header p { font-size: 15px; }
+    .back { left: 166px; top: -8px; }
+    .status { font-size: 15px; margin: 4px auto; }
+    .foot { padding: 0 10px; }
+    .modes .key { font-size: 16px; padding: 0 12px; }
+    .row { gap: 6px; }
+    [data-in='guess'] .key { flex: 1; padding: 0; font-size: 17px; }
+    [data-in='play'] .key, [data-in='done'] .key { min-width: 144px; padding: 0 12px; }
+    .sizes { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .sizes .key { min-height: 44px; }
+    .times .key, .primes-row .key { min-width: 44px; min-height: 44px; }
+    .primes-row { display: grid; grid-template-columns: repeat(5, 1fr); }
+    .read h2 { font-size: 25px; }
+  }
 </style>
