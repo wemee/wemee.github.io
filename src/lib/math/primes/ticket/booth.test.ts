@@ -54,6 +54,23 @@ describe('機器', () => {
     expect(new Set(game.tape.map((t) => t.p)).size).toBe(11);
     expect(said.at(-1)).toMatch(game.won ? /^這十張中了/ : /^十張都槓龜/);
   });
+  it('大燈亮之前不說破', () => {
+    const { game, said, wait } = open();
+    while (game.now?.state !== 'win') wait(1 / 60);
+    wait(0.3);
+    expect([game.glow, game.now.note, said.length]).toEqual([0, '', 0]);
+    wait(0.3);
+    expect(game.now.note).toBe('中了，39 位');
+  });
+  it('連抽完馬上自己填：總數不會蓋掉那一張的結果', () => {
+    const { game, said, wait } = open();
+    wait(5);
+    game.draw(10);
+    while (game.waiting || game.now?.state === 'run') wait(1 / 60);
+    game.push(521);
+    wait(8);
+    expect(said.at(-1)).toMatch(/^整列全暗，中了！2⁵²¹/);
+  });
   it('自己填的：11 被 23 分掉，4423 中，都不算進抽了幾張', () => {
     const { game, said, wait } = open();
     wait(5);

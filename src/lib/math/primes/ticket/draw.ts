@@ -129,7 +129,7 @@ export type Wall = ReturnType<typeof createWall>;
 
 /** 一張牌。像撕下來的收據，左右兩邊是打孔線 */
 function ticket(g: G, x: number, y: number, w: number, h: number, t: Ticket) {
-  const won = t.state === 'win', out = t.state === 'lose' || t.state === 'kill' || t.state === 'drop';
+  const won = t.state === 'win' && !!t.note, out = t.state === 'lose' || t.state === 'kill' || t.state === 'drop';
   box(g, x, y, w, h, won ? NIGHT.yellow : out ? '#b9b4bd' : NIGHT.cream);
   for (let i = y + 5; i < y + h - 3; i += 8) box(g, x + w - 1, i, 2, 4, NIGHT.road);
   text(g, t.p, x + w / 2, t.note ? y + h * 0.36 : y + h / 2 + 1, h * (t.note ? 0.46 : 0.56), NIGHT.ink);
@@ -149,6 +149,9 @@ function tape(g: G, s: Place, booth: Booth) {
   });
   g.restore();
 }
+
+/** 點到那台機器了沒。牌子上寫著「抽一張」，按下去就要真的吐一張 */
+export const onMachine = (s: Place, x: number, y: number): boolean => s.wide && Math.abs(x - MACHINE) <= 66 && y >= s.tape.y - 106 && y <= s.floor;
 
 /** 路上 127 號那台紅色的機器 */
 function machine(g: G, x: number, floor: number, slot: number, h: number) {

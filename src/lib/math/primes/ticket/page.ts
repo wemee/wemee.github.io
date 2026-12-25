@@ -4,7 +4,7 @@ import { recordOf } from '@/data/unsolved';
 import { inView } from '../night';
 import { $, openRoom, type Room } from '../room';
 import { Booth, QUEUE, type Noise } from './booth';
-import { createWall, draw, place, type Place } from './draw';
+import { createWall, draw, onMachine, place, type Place } from './draw';
 import { comma, FIRST, fullFrom, refuse, years } from './lottery';
 import type { Pace } from './march.worker';
 import type { Ask, Reply } from './ticket.worker';
@@ -64,9 +64,13 @@ function booth(root: HTMLElement) {
   const pull = (n: number) => { touch(); game.draw(n); };
   one.addEventListener('click', () => pull(1));
   ten.addEventListener('click', () => pull(10));
+  const canvas = $<HTMLCanvasElement>(root, 'canvas');
+  canvas.addEventListener('click', (e) => { if (onMachine(where, e.offsetX, e.offsetY) && !one.disabled) pull(1); });
+  canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = onMachine(where, e.offsetX, e.offsetY) ? 'pointer' : ''; });
   mine.addEventListener('submit', (e) => {
     e.preventDefault();
-    const p = Number(input.value.replace(/[,\s]/g, '') || NaN), no = refuse(p);
+    // 注音輸入法打出來常常是全形數字
+    const p = Number(input.value.normalize('NFKC').replace(/[,\s]/g, '') || NaN), no = refuse(p);
     if (no) { status.textContent = no; return; }
     if (game.waiting >= QUEUE) { status.textContent = '前面還有十張在排，等一下再填。'; return; }
     touch();
@@ -75,13 +79,19 @@ function booth(root: HTMLElement) {
     game.push(p);
   });
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inView(root)) return;
+    if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!inView(root)) {
+      // 抽完捲下去看文章，焦點還在「抽一張」上，空白鍵會隔空再抽一張
+      const at = document.activeElement;
+      if (at instanceof HTMLButtonElement && root.contains(at)) at.blur();
+      return;
+    }
     if (document.querySelector('dialog[open]') || (e.target as Element).closest?.('a, button, input, textarea, select, [contenteditable]')) return;
     e.preventDefault();
     if (!one.disabled) pull(1);
   });
 
-  status.textContent = `第一張是 ${FIRST}。每一列都是上一列平方再減 2，最後一列全暗才算中。`;
+  status.textContent = `第一張是 ${FIRST}。每一列是上一列平方、減\u00a02、取餘數，最後剩\u00a00、整列全暗才算中。`;
   game.push(FIRST);
   sync();
   room.loop.start();

@@ -123,15 +123,22 @@ export class Booth {
       const parts = split(p, run.factor);
       this.hooks.say(`槓龜。${name(p)} ${parts ? `＝ ${parts}` : `可以被 ${run.factor} 分掉`}，棋盤都不用跑。`);
     } else if (run.prime) {
-      this.settle('win', `中了，${comma(digits(p))} 位`);
-      const rank = (KNOWN as readonly number[]).indexOf(p) + 1;
-      this.hooks.say(`整列全暗，中了！${name(p)} 是質數，${comma(digits(p))} 位${this.cur ? `，第 ${rank} 個梅森質數。` : '。換你抽。'}`);
+      // 字和牌子先不講，等大燈亮的時候一起，不然那半秒安靜就被說破了
+      this.settle('win', '');
     } else {
       const left = lit(run.lines.at(-1)!);
       this.settle('lose', `還亮 ${comma(left)} 格`);
       this.hooks.play('lose');
       this.hooks.say(`槓龜。最後一列 ${comma(p)} 格，還亮著 ${comma(left)} 格，全暗才算中。`);
     }
+  }
+
+  private cheer(t: Ticket): void {
+    const { p } = t, size = `${comma(digits(p))} 位`;
+    t.note = `中了，${size}`;
+    this.hooks.play('win');
+    const rank = (KNOWN as readonly number[]).indexOf(p) + 1;
+    this.hooks.say(`整列全暗，中了！${name(p)} 是質數，${size}${this.cur ? `，第 ${rank} 個梅森質數。` : '。換你抽。'}`);
   }
 
   step(dt: number): void {
@@ -141,12 +148,12 @@ export class Booth {
     const t = this.now;
     if (t?.state === 'run') this.walk(dt * (this.hurry && this.cur === 0 ? 6 : pace));
     else {
-      const before = this.since;
       this.since += dt;
-      if (t?.state === 'win' && before <= HUSH && this.since > HUSH) this.hooks.play('win');
-      const hold = this.hurry && this.cur === 0 ? 0.4 : HOLD[t?.state ?? 'wait'];
+      if (t?.state === 'win' && !t.note && (this.calm || this.since > HUSH)) this.cheer(t);
+      const hold = this.hurry && this.cur === 0 ? 0.7 : HOLD[t?.state ?? 'wait'];
       if (this.waiting && (!t || this.since >= hold)) this.next();
-      else if (this.batch && !this.waiting && this.since > 1.8) this.sum();
+      // 後面又抽了或自己填了別張，總數就不講了，不然會蓋掉那一張的結果
+      else if (t && t === this.batch?.at(-1) && this.since > 1.8) this.sum();
     }
   }
 
