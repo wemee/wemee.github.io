@@ -1,10 +1,31 @@
 ---
-/** 上色的面板。接線在 lib/math/primes/color/index.ts */
+/** 上色的面板：一句話和一排按鈕。賽跑和兩排燈畫在畫布上，接線在 lib/math/primes/color */
 ---
-<div class="foot">
-  <p role="status">這一段路還在鋪。</p>
+<div class="foot color">
+  <p><span class="say" role="status"></span> <a class="case" href="/math/primes/unsolved/" hidden></a></p>
+  <p class="seen"></p>
+  <div class="row">
+    <button type="button" class="key one">押 餘 1</button>
+    <button type="button" class="key three">押 餘 3</button>
+    <button type="button" class="key up" hidden>上面是真的</button>
+    <button type="button" class="key down" hidden>下面是真的</button>
+    <button type="button" class="key again" hidden>再一組</button>
+    <button type="button" class="key other" hidden>換一種塗法</button>
+    <button type="button" class="key torows">哪排是真的？</button>
+    <button type="button" class="key back" hidden>回賽跑</button>
+  </div>
 </div>
 
 <style>
-  p { text-align: center; min-height: 48px; }
+  p { max-width: 900px; min-height: 48px; margin: 0 auto 10px; text-align: center; line-height: 1.4; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  a { color: var(--yellow); text-underline-offset: 4px; }
+  /* 兩排燈只畫在畫布上，看不到的人從這裡讀 */
+  .seen { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .row { display: flex; justify-content: center; gap: 8px; }
+  .row .key[hidden] { display: none; }
+  @media (max-width: 640px) {
+    p { font-size: 16px; min-height: 45px; }
+    .row { gap: 6px; }
+    .row .key { flex: 1; padding: 0 4px; font-size: 16px; }
+  }
 </style>
