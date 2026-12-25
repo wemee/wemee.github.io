@@ -89,7 +89,7 @@ export class Bet {
     if (this.round === SHOW) return `換你。${from} 再往前一步是 ${n}，亮還是不亮？`;
     if (this.round === SHOW + 1) return `${from} 的下一步，${n}。亮還是不亮？`;
     if (this.round < LAST) return `${n}。前四盞都亮，這盞呢？`;
-    return `跑了 43 億步，約繞地球 ${Math.floor(laps(FAKE - LINE[LAST - 1]!))} 圈。這盞呢？`;
+    return `跑了 43 億步，一步一公尺，約繞地球 ${Math.floor(laps(FAKE - LINE[LAST - 1]!))} 圈。這盞呢？`;
   }
 
   /** 押亮（true）或不亮。還在跑就先記著 */
@@ -144,7 +144,7 @@ export class Bet {
     this.hooks.play('crack');
     this.go('open');
     const both = PIECES.map(say).join(' × ');
-    this.hooks.say(first ? `第一把就開，你偷看過答案吧。${both}。` : `開了，${both}。1732 年，歐拉拆出來的也是這兩塊。`);
+    this.hooks.say(first ? `第一把就開，你偷看過答案吧。${both}。` : `開了，${both}。1732 年，歐拉也是用 641 敲開的。`);
   }
 
   step(dt: number) {

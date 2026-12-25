@@ -7,8 +7,8 @@ import { WALK, canDraw, corner, parts, seventeen, type Mark, type P } from './co
 
 const BIG = 17;
 const plan = seventeen();
-/** 一筆幾秒 */
-const STROKE = 1.05;
+/** 一筆幾秒。每一筆有一句話，太快會來不及讀 */
+const STROKE = 1.6;
 /** 圓規繞圈踩點，一步幾秒 */
 const PACE = 0.15;
 export const DRAWN = plan.steps.length * STROKE;
@@ -55,7 +55,7 @@ export function polygon(root: HTMLElement) {
 
   function finish() {
     sound.chord([392, 494, 587, 784], { strum: 0.05, gain: 0.25 });
-    tell('正十七邊形。高斯 1796 年發現它畫得出來，那時還沒滿 19 歲。');
+    tell('17 是費馬的第三盞燈，畫得出來。高斯\u00a01796 年發現的，那時還沒滿 19 歲。');
   }
 
   for (const [i, b] of buttons.entries()) b.addEventListener('click', () => { room.touched = true; pick(i + 3); });
@@ -163,7 +163,7 @@ function sum(g: G, cx: number, y: number, n: number) {
 function heptadecagon(g: G, { w, top, floor }: Board, cx: number, cy: number, R: number, t: number) {
   const now = t / STROKE, last = plan.steps.length;
   const near = ease.inOutCubic(clamp(Math.min(now - 0.9, last - 1 - now) / 0.5, 0, 1));
-  const z = lerp(1, 1.75, near), at = ([x, y]: P) => [cx + (x - 0.36 * near) * R * z, cy - (y - 0.16 * near) * R * z] as const;
+  const z = lerp(1, 1.75, near), at = ([x, y]: P) => [cx + (x - 0.4 * near) * R * z, cy - (y - 0.16 * near) * R * z] as const;
   g.save();
   g.beginPath();
   g.rect(0, top, w, floor - top);

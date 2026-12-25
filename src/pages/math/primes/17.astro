@@ -54,12 +54,12 @@ const now = caseOf('fermat');
 
   <section class="read">
     <h2>他自己也被騙了</h2>
-    <p>1640 年費馬寫信給朋友，清單一路列到 4,294,967,297。他老實說沒有完整的證明，只是排除了很多因數，想不出哪裡會錯。十四年後寫給巴斯卡，還是沒證出來。1732 年，歐拉說他想了很多天，發現 641 除得盡。後來 Lucas 又把槌子減半，只剩 128 的倍數加 1，第五把就是 641。</p>
+    <p>1640 年費馬寫信給朋友，清單裡就有 4,294,967,297，後面還多列一個二十位的，那個也不是質數。他老實說沒有完整的證明，只是排除了很多因數，想不出哪裡會錯。十四年後寫給巴斯卡，還是沒證出來。1732 年，歐拉說他那幾天在忙別的事，順手發現 641 除得盡。後來 Lucas 又把槌子減半，只剩 128 的倍數加 1，第五把就是 641。</p>
     <h2>有沒有第六盞</h2>
     <p>已知的只有這五個，後面還有沒有：{now.state}。最大的 65537 現在刻在網路上很多把鎖上，<a href="/math/primes/65537/">去看那把鎖</a>。</p>
     <h2>哪些邊數畫得出來</h2>
     <p>把邊數拆開，只能有 2，和 3、5、17、257、65537，後面這五個還不能重複。這樣就一定畫得出來，是高斯發現的；別的都畫不出來，Wantzel 1837 年才證明。哪天找到第六個，名單就會變長。</p>
-    <p class="from">出處：<a href="https://faculty.etsu.edu/gardnerr/3000/notes-MR/Gerstein-6-7.pdf">費馬的兩封信（英譯）</a>、<a href="https://arxiv.org/abs/math/0501118">歐拉的論文（英譯）</a>、<a href="https://t5k.org/glossary/xpage/FermatNumber.html">64 和 128</a>、{now.sources.map((s) => <><a href={s.url}>費馬數的現況（{s.label}，{now.checked} 查）</a>、</>)}<a href="https://mathworld.wolfram.com/Heptadecagon.html">Richmond 1893 年的畫法</a>、<a href="https://en.wikipedia.org/wiki/Constructible_polygon">高斯與 Wantzel</a></p>
+    <p class="from">出處：<a href="https://www.rcin.org.pl/Content/180021/PDF/WA35_198548_12629-2_Art51.pdf">費馬 1640 年的信（法文）</a>、<a href="https://faculty.etsu.edu/gardnerr/3000/notes-MR/Gerstein-6-7.pdf">給巴斯卡的信（英譯）</a>、<a href="https://scholarlycommons.pacific.edu/euler-works/26/">歐拉的論文（拉丁文）</a>、<a href="https://t5k.org/glossary/xpage/FermatNumber.html">64 和 128</a>、{now.sources.map((s) => <><a href={s.url}>費馬數的現況（{s.label}，{now.checked} 查）</a>、</>)}<a href="https://mathworld.wolfram.com/Heptadecagon.html">Richmond 1893 年的畫法</a>、<a href="https://en.wikipedia.org/wiki/Constructible_polygon">高斯與 Wantzel</a></p>
     <p><a href="/math/primes/?at=17">回路上</a></p>
   </section>
 </PrimesShell>
@@ -110,6 +110,8 @@ const now = caseOf('fermat');
   @media (hover: hover) and (min-width: 701px) {
     kbd { display: block; position: absolute; right: 10px; top: 50%; translate: 0 -50%; opacity: 0.7; }
   }
+  /* 平板直拿：18 顆排一列會窄到點不準 */
+  @media (max-width: 1000px) { .sides { grid-template-columns: repeat(9, 1fr); } }
   @media (max-width: 700px) {
     h1, h2 { font-size: 27px; }
     header { top: 16px; }
