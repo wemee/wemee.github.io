@@ -27,7 +27,7 @@ export const make: MakePlay = (stage, panel) => {
   const label = $('.label'), submit = $('.set'), foot = $('.foot');
   const rules = [...panel.querySelectorAll<HTMLButtonElement>('[data-rule]')];
   const goldbach = caseOf('goldbach');
-  link.textContent = `他更有名的偶數猜想：${goldbach.state}`;
+  link.textContent = `哥德巴赫更有名的偶數猜想：${goldbach.state}`;
 
   let rule: Rule = 'add';
   const starts: Record<Forward, number> = { add: 41, double: 89 };
