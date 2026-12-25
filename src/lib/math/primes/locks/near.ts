@@ -6,7 +6,7 @@ import { clamp, ease, lerp, sound } from '@/lib/kit';
 import { NIGHT, box, lamp, person, text } from '../night';
 import { BODY, HOOP, hall, lock } from './draw';
 import { FAR, NEAR } from './keys';
-import { $, grow, openRoom, type Room } from './room';
+import { $, grow, openRoom, type Room } from '../room';
 import { fermat, fermatSteps, rough } from './rsa';
 
 const GOOD = FAR.p * FAR.q;

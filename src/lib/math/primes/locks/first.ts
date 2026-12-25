@@ -6,7 +6,7 @@ import { createParticles, createShake, damp, ease, lerp, reducedMotion, sound } 
 import { NIGHT, box, person, text } from '../night';
 import { crack, type Crack } from './crack';
 import { BODY, HOOP, chain, hall, key, lock } from './draw';
-import { $, grow, openRoom, type Room } from './room';
+import { $, grow, openRoom, type Room } from '../room';
 import { clock, doubling, lockOf, makeLock, rough, say, timeMultiply, type Lock, type Run } from './rsa';
 
 // 60 位保證卡得住：48、54 位運氣好會一下就開，示範就少了最重要的那一刻

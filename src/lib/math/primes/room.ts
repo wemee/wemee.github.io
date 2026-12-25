@@ -1,6 +1,6 @@
 /** 一個展間：一張滿版畫布配一個迴圈，捲出畫面就停。畫布上的東西照 DOM 的位置擺，所以排版只寫在 CSS */
 import { createLoop, fitCanvas, reducedMotion, type Loop } from '@/lib/kit';
-import type { G } from '../night';
+import type { G } from './night';
 
 export interface Rect { x: number; y: number; w: number; h: number; /** 正中間 */ cx: number; cy: number; bottom: number }
 

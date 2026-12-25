@@ -36,6 +36,29 @@ export const HOUSES: Record<number, House> = {
     box(g, -24, -20, 48, 24, C.cream);
     g.restore();
   },
+  // 吐號碼牌的機器，紙一路拖到地上
+  127(g, x, y, u, sway) {
+    x += 72; // 站在燈的旁邊，招牌才不會被燈桿切開
+    box(g, x - 44, y - 176 * u, 88, 176 * u, C.red);
+    box(g, x - 52, y - 192 * u, 104, 22 * u, C.cream);
+    text(g, '抽一張', x, y - 181 * u, 17 * u, C.ink);
+    box(g, x - 30, y - 152 * u, 60, 44 * u, C.ink);
+    text(g, '127', x, y - 129 * u, 25 * u, C.yellow);
+    box(g, x - 28, y - 92 * u, 56, 8 * u, C.ink);
+    const wag = sway * 3;
+    poly(g, [[x - 22, y - 88 * u], [x + 22, y - 88 * u], [x + 26 + wag, y - 40 * u], [x + 20, y - 2], [x - 24, y - 2], [x - 18 + wag, y - 40 * u]], C.cream);
+    for (let i = 0; i < 4; i++) box(g, x - 13 + wag * 0.6, y - (74 - i * 16) * u, i % 2 ? 18 : 28, 4 * u, C.dim);
+  },
+  // 畫架，畫的是一盞用格子拼出來的燈
+  181(g, x, y, u) {
+    x += 84;
+    for (const [from, to] of [[-16, -52], [16, 52], [0, 0]] as const) poly(g, [[x + from - 4, y - 190 * u], [x + from + 4, y - 190 * u], [x + to + 4, y], [x + to - 4, y]], C.wood);
+    box(g, x - 58, y - 176 * u, 116, 122 * u, C.cream);
+    box(g, x - 64, y - 56 * u, 128, 9 * u, C.wood);
+    ['....yyy.', '...yyyyy', '...yyyyy', '....yyy.', '.kkk.k..', '.k......', '.k......', '.k......'].forEach((row, r) => [...row].forEach((c, i) => {
+      if (c !== '.') box(g, x - 50 + i * 12.5, y - (168 - r * 13.5) * u, 11.5, 12.5 * u, c === 'y' ? C.yellow : C.wall);
+    }));
+  },
   // 面具攤
   561(g, x, y, u) {
     box(g, x - 60, y - 60 * u, 120, 60 * u, C.wall);

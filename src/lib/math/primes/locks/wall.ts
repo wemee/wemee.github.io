@@ -3,7 +3,7 @@ import { ease, lerp, sound } from '@/lib/kit';
 import { NIGHT, dot, text } from '../night';
 import { BODY, HOOP, halo, hall, lock } from './draw';
 import { WALL } from './keys';
-import { $, grow, openRoom, type Rect, type Room } from './room';
+import { $, grow, openRoom, type Rect, type Room } from '../room';
 import { gcd, say } from './rsa';
 
 const NAMES = WALL.map(String);

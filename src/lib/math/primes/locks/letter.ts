@@ -7,7 +7,7 @@ import { NIGHT, box, person, text, type G } from '../night';
 import { crack, type Crack } from './crack';
 import { BODY, HOOP, hall, lock } from './draw';
 import type { first } from './first';
-import { $, grow, openRoom, type Room } from './room';
+import { $, grow, openRoom, type Room } from '../room';
 import { LONGEST, clock, mailIn, makeLock, pack, say, seal, unseal, type Lock, type Mail } from './rsa';
 
 /** 最大 48 位：朋友的手機要在一分鐘內拆得開 */

@@ -7,7 +7,7 @@ export type CaseState = '未解' | '有證明，還在等人審' | '有人宣稱
 export interface Source { label: string; url: string }
 
 export interface Case {
-  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz';
+  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz' | 'fermat' | 'mersenne';
   name: string;
   /** 沒學過也看得懂的一句話 */
   claim: string;
@@ -81,6 +81,29 @@ export const CASES: Case[] = [
       { label: '檢查的進度', url: 'https://pcbarina.fit.vutbr.cz/' },
     ],
   },
+  {
+    id: 'fermat', name: '第六個費馬質數',
+    claim: '3、5、17、257、65537 之後，這串數裡還有沒有質數。',
+    state: '未解',
+    status: '第六個到第三十三個（F5 到 F32）全部確定不是質數，第一個不知道的是 F33。其中 F20 和 F24 確定不是質數，卻沒有人找得到它們的任何一個因數。',
+    checked: '2026-12-25',
+    sources: [
+      { label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Fermat_number' },
+    ],
+    play: { label: '跟費馬賭一把', href: '/math/primes/17/' },
+  },
+  {
+    id: 'mersenne', name: '梅森質數有沒有無限多個',
+    claim: '2 連乘很多次再減 1，會一直遇到質數，永遠遇不完。',
+    state: '未解',
+    status: '目前找到 52 個。最大的那個排第 52 只是暫定，中間還有二十四萬個號碼沒有複查完。',
+    checked: '2026-12-25',
+    sources: [
+      { label: 'GIMPS 的清單', url: 'https://www.mersenne.org/primes/' },
+      { label: '進度', url: 'https://www.mersenne.org/report_milestones/' },
+    ],
+    play: { label: '抽一張號碼牌', href: '/math/primes/127/' },
+  },
 ];
 
 export const caseOf = (id: Case['id']): Case => CASES.find((c) => c.id === id)!;
@@ -105,6 +128,8 @@ export interface Mark {
   n?: number;
   /** 幾位數 */
   digits?: number;
+  /** 2^p − 1 的那個 p */
+  p?: number;
   /** 什麼時候、誰 */
   by: string;
   checked: string;
@@ -113,7 +138,7 @@ export interface Mark {
 
 export const RECORDS: Mark[] = [
   {
-    id: 'prime', label: '已知最大的質數', value: '2^136279841 − 1', digits: 41024320, by: '2024 年 10 月，Luke Durant 與 GIMPS', checked: '2026-12-25',
+    id: 'prime', label: '已知最大的質數', value: '2^136279841 − 1', digits: 41024320, p: 136279841, by: '2024 年 10 月，Luke Durant 與 GIMPS', checked: '2026-12-25',
     sources: [{ label: 'GIMPS', url: 'https://www.mersenne.org/primes/' }],
   },
   {
