@@ -1,0 +1,128 @@
+---
+/** 17「費馬的騙局」：規則在 lib/math/primes/fermat/bet.ts，第二間在 polygon.ts，接線在 index.ts */
+import Mute from '@/components/math/Mute.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { caseOf } from '@/data/unsolved';
+import { HAMMERS } from '@/lib/math/primes/fermat/numbers';
+
+const now = caseOf('fermat');
+---
+<PrimesShell
+  title="費馬的騙局：連中五盞，第六盞呢？"
+  description="3、5、17、257、65537，五盞燈都亮。費馬說後面也會一直亮，你敢不敢賭第六盞？賭完拿 641 把它敲開，再看這五個質數怎麼用圓規和直尺畫出正十七邊形。"
+>
+  <section class="room" id="bet" data-status={now.status}>
+    <canvas role="img" aria-label="夜裡的一條路。你站在一盞還沒亮的路燈前面，旁邊是長捲髮的費馬，每一盞他都說會亮"></canvas>
+    <header>
+      <a class="back" href="/math/primes/?at=17">回路上</a>
+      <h1>費馬的騙局</h1>
+      <p>費馬說，這串數全部是質數，燈都會亮。下一盞，你賭亮還是不亮？</p>
+    </header>
+    <Mute />
+    <div class="foot" data-hand="bet">
+      <p class="status" role="status"></p>
+      <div class="hands">
+        <div class="row" data-in="bet" role="group" aria-label="下一盞會不會亮">
+          <button type="button" class="key main" data-bet="1" aria-keyshortcuts="ArrowLeft">賭亮<kbd>←</kbd></button>
+          <button type="button" class="key" data-bet="0" aria-keyshortcuts="ArrowRight">賭不亮<kbd>→</kbd></button>
+        </div>
+        <div class="rack" data-in="rack" role="group" aria-label="槌子，都是 64 的倍數加 1">
+          {HAMMERS.map((p) => <button type="button" class="key" data-hammer={p} aria-label={`用 ${p} 敲`}>{p}</button>)}
+        </div>
+        <div class="row" data-in="open"><button type="button" class="key main" data-do="look">後面還有燈嗎</button></div>
+        <div class="row" data-in="after">
+          <a class="key main" href="#compass">這五盞有大用</a>
+          <button type="button" class="key" data-do="again">再賭一次</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="compass">
+    <canvas role="img" aria-label="圓規和直尺畫的正多邊形。畫得出來的是黃的，畫不出來的是紅色虛線"></canvas>
+    <header>
+      <h2>圓規和直尺</h2>
+      <p>只有圓規和沒刻度的直尺，正幾邊形畫得出來？先猜，再點。</p>
+    </header>
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="sides" role="group" aria-label="幾邊形">
+        {Array.from({ length: 18 }, (_, i) => i + 3).map((n) => <button type="button" class="key" aria-label={`正 ${n} 邊形`}>{n}</button>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>他自己也被騙了</h2>
+    <p>1640 年費馬寫信給朋友，清單裡就有 4,294,967,297，後面還多列一個二十位的，那個也不是質數。他老實說沒有完整的證明，只是排除了很多因數，想不出哪裡會錯。十四年後寫給巴斯卡，還是沒證出來。1732 年，歐拉說他那幾天在忙別的事，順手發現 641 除得盡。後來 Lucas 又把槌子減半，只剩 128 的倍數加 1，第五把就是 641。</p>
+    <h2>有沒有第六盞</h2>
+    <p>已知的只有這五個，後面還有沒有：{now.state}。最大的 65537 現在刻在網路上很多把鎖上，<a href="/math/primes/65537/">去看那把鎖</a>。</p>
+    <h2>哪些邊數畫得出來</h2>
+    <p>把邊數拆開，只能有 2，和 3、5、17、257、65537，後面這五個還不能重複。這樣就一定畫得出來，是高斯發現的；別的都畫不出來，Wantzel 1837 年才證明。哪天找到第六個，名單就會變長。</p>
+    <p class="from">出處：<a href="https://www.rcin.org.pl/Content/180021/PDF/WA35_198548_12629-2_Art51.pdf">費馬 1640 年的信（法文）</a>、<a href="https://faculty.etsu.edu/gardnerr/3000/notes-MR/Gerstein-6-7.pdf">給巴斯卡的信（英譯）</a>、<a href="https://scholarlycommons.pacific.edu/euler-works/26/">歐拉的論文（拉丁文）</a>、<a href="https://t5k.org/glossary/xpage/FermatNumber.html">64 和 128</a>、{now.sources.map((s) => <><a href={s.url}>費馬數的現況（{s.label}，{now.checked} 查）</a>、</>)}<a href="https://mathworld.wolfram.com/Heptadecagon.html">Richmond 1893 年的畫法</a>、<a href="https://en.wikipedia.org/wiki/Constructible_polygon">高斯與 Wantzel</a></p>
+    <p><a href="/math/primes/?at=17">回路上</a></p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { start } from '@/lib/math/primes/fermat';
+  start();
+</script>
+
+<style>
+  .room { position: relative; height: 100svh; min-height: 600px; overflow: hidden; border-top: 1px solid var(--wall); }
+  #bet { border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: absolute; left: var(--shell-pad); top: 24px; max-width: min(640px, calc(100% - 2 * var(--shell-pad))); }
+  #bet header { top: calc(var(--shell-bar-h) + 6px); max-width: min(640px, calc(100% - 100px)); }
+  h1, h2 { font-size: 34px; line-height: 1.2; }
+  header p { line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .back { position: absolute; left: 186px; top: -4px; display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+
+  .foot { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); text-align: center; }
+  .status { max-width: 760px; min-height: 3em; margin: 0 auto 10px; display: grid; place-items: center; line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  .hands > * { display: none; }
+  .foot[data-hand='bet'] [data-in='bet'], .foot[data-hand='none'] [data-in='bet'], .foot[data-hand='open'] [data-in='open'], .foot[data-hand='after'] [data-in='after'] { display: flex; }
+  .foot[data-hand='rack'] [data-in='rack'] { display: grid; }
+  /* 燈滅的時候按鈕收起來，位置留著，畫面才不會跳 */
+  .foot[data-hand='none'] [data-in='bet'] { visibility: hidden; }
+  .row { justify-content: center; gap: 10px; }
+  .row .key { position: relative; min-width: 168px; min-height: 58px; font-size: 21px; touch-action: manipulation; }
+  .key.mine { box-shadow: 0 0 0 4px var(--cream); }
+  .wait [data-in='bet'] .key:not(.mine) { opacity: 0.45; }
+  kbd { display: none; font: inherit; font-size: 13px; }
+
+  .rack { grid-template-columns: repeat(10, 1fr); gap: 8px; max-width: 860px; margin: 0 auto; }
+  .rack .key { min-width: 0; min-height: 54px; padding: 0; border-color: var(--cream); background: var(--cream); color: var(--ink); font-size: 21px; touch-action: manipulation; }
+  .rack .key.used { border-color: var(--edge); background: var(--ink); color: var(--dim); }
+  .rack .key:active { translate: 0 4px; }
+
+  .sides { display: grid; grid-template-columns: repeat(18, 1fr); gap: 6px; max-width: 1100px; margin: 0 auto; }
+  .sides .key { min-width: 0; padding: 0; font-size: 20px; touch-action: manipulation; }
+  .sides .key:global(.yes) { border-color: var(--yellow); background: var(--ink); color: var(--yellow); }
+  .sides .key:global(.no) { border-color: var(--red); background: var(--ink); color: #ff6a55; text-decoration: line-through; }
+  .sides .key[aria-current] { box-shadow: 0 0 0 3px var(--cream); }
+
+  .read h2 { font-size: 30px; }
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (hover: hover) and (min-width: 701px) {
+    kbd { display: block; position: absolute; right: 10px; top: 50%; translate: 0 -50%; opacity: 0.7; }
+  }
+  /* 平板直拿：18 顆排一列會窄到點不準 */
+  @media (max-width: 1000px) { .sides { grid-template-columns: repeat(9, 1fr); } }
+  @media (max-width: 700px) {
+    h1, h2 { font-size: 27px; }
+    header { top: 16px; }
+    header p { font-size: 16px; }
+    .back { left: 152px; top: -8px; }
+    .status { font-size: 16px; margin-bottom: 8px; }
+    .row .key { min-width: 148px; padding: 0 12px; }
+    .rack { grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .rack .key { min-height: 48px; }
+    .sides { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .sides .key { min-height: 46px; }
+    .read h2 { font-size: 25px; }
+  }
+</style>
