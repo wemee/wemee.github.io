@@ -164,6 +164,8 @@ export function lens(g: G, b: Board, p: Picture, x: number, y: number, lx: numbe
   g.clip();
   picture(g, { x: lx + (b.x - x) * zoom, y: ly + (b.y - y) * zoom, c: b.c * zoom }, p);
   g.restore();
+  g.beginPath(); // 畫圈圈的時候換過路徑了
+  g.arc(lx, ly, r, 0, TAU);
   g.strokeStyle = NIGHT.cream;
   g.lineWidth = 5;
   g.stroke();
