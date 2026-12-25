@@ -1,4 +1,4 @@
-/** 質數那八件的小圖：夜路畫在方格紙上，還有路邊的七扇門 */
+/** 質數那十一件的小圖：夜路畫在方格紙上，還有路邊的十扇門 */
 import { clamp } from '@/lib/kit';
 import { isPrime } from '../primes/numbers';
 import { lcg } from './maths';
@@ -230,7 +230,83 @@ const court: Figure = {
   },
 };
 
+/* ---------------- 11：改錯一碼，轉盤就停不回 0 ---------------- */
+
+const CODE = '0306406152'; // 這串是對的
+const TYPO = 4;
+const isbn: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 6,
+  draw(p, k) {
+    p.grid('square');
+    [...CODE].forEach((c, i) => {
+      const x = -6.5 + i * 1.3, wrong = i === TYPO, digit = wrong ? 9 : Number(c);
+      p.poly([[x, 4.3], [x + 1.15, 4.3], [x + 1.15, 2.3], [x, 2.3]], { pen: wrong ? 'red' : 'ink', fill: wrong ? YELLOW : '#ffffff', seed: i + 1, width: wrong ? 3.5 : 2 });
+      p.text(String(digit), [x + 0.58, 3.3], { pen: wrong ? 'red' : 'ink', size: 1.25 * p.ux, align: 'center', baseline: 'middle', halo: false });
+    });
+    // 十一格的轉盤，指針停回最上面那格才放行
+    const cy = -1.2, at = (n: number, r: number): Pt => {
+      const a = Math.PI / 2 - (n / 11) * Math.PI * 2;
+      return [r * Math.cos(a), cy + r * Math.sin(a)];
+    };
+    p.circle([0, cy], 3, { fill: '#ffffff', seed: 20, width: 3 });
+    for (let n = 0; n < 11; n++) p.dot(at(n, 2.45), { color: n ? undefined : YELLOW, r: (n ? 0.16 : 0.42) * p.ux, seed: n });
+    // 改錯以後總和除 11 餘 8，指針往那裡轉，不經過 0
+    p.line([0, cy], at(4 + 4 * clamp(k / 0.6, 0, 1), 2.2), { pen: 'red', seed: 21, width: 5 });
+    p.dot([0, cy], { r: 0.3 * p.ux, seed: 22 });
+    if (k > 0.3) p.text('✗', [5, cy], { pen: 'red', size: 2.6 * p.ux, align: 'center', baseline: 'middle' });
+  },
+};
+
+/* ---------------- 53：兩疊牌一張一張交錯下來 ---------------- */
+
+const CARDS = ['#d9402b', '#e8802a', '#f2c230', '#8ab536', '#2f9e6e', '#2b93b5', '#3566c0', '#6a4fb5', '#a8428f', '#d63f6a'];
+const shuffle: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 5,
+  draw(p, k) {
+    p.grid('dots');
+    // 只演中間那一段，兩邊永遠還各剩幾張
+    const fallen = 2 + 5 * k, half = CARDS.length / 2;
+    // 由下往上：右、左、右、左……
+    const order = Array.from({ length: CARDS.length }, (_, i) => (i % 2 ? (i - 1) / 2 : half + i / 2));
+    order.forEach((card, i) => {
+      const left = card < half, t = clamp(fallen - i, 0, 1);
+      const from: Pt = [left ? -4.6 : 4.6, 3.9 - (card % half) * 0.85], to: Pt = [left ? -0.45 : 0.45, -4 + i * 0.68];
+      const x = from[0] + (to[0] - from[0]) * t, y = from[1] + (to[1] - from[1]) * t;
+      p.line([x - 1.9, y], [x + 1.9, y], { color: CARDS[card]!, seed: card + 1, width: 0.6 * p.uy, taper: 0 });
+    });
+  },
+};
+
+/* ---------------- 7393：蛇盤在燈柱上，整條讀起來是質數 ---------------- */
+
+const snake: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 5,
+  draw(p, k) {
+    p.grid('square');
+    p.line([-6.5, -4], [6.5, -4], { seed: 1 });
+    p.line([0, -4], [0, 3.4], { seed: 2, width: 7 });
+    p.circle([0, 3.9], 0.6, { fill: YELLOW, seed: 3 });
+    p.dot([0, 3.9], { color: YELLOW, r: 0.5 * p.ux, seed: 4 });
+    // 頭在上面，從上往下讀
+    const sway = Math.sin(k * Math.PI * 2) * 0.25;
+    const body: Pt[] = [[-2.4 + sway, 2.1], [1.5, 0.7], [-1.5, -0.9], [1.5 - sway, -2.5]];
+    p.curve([...body, [-0.2, -3.5], [-2.6, -3.4]], { width: 0.7 * p.ux, seed: 5, color: PENS.pencil.color });
+    body.forEach(([x, y], i) => {
+      p.circle([x, y], 0.95, { fill: YELLOW, seed: 10 + i, width: 3 });
+      p.text('7393'[i]!, [x, y], { size: 1.3 * p.ux, align: 'center', baseline: 'middle', halo: false });
+    });
+    const [hx, hy] = body[0]!;
+    p.dot([hx - 0.45, hy + 1.05], { r: 0.16 * p.ux, seed: 20 });
+    p.dot([hx + 0.25, hy + 1.15], { r: 0.16 * p.ux, seed: 21 });
+    p.line([hx - 0.9, hy], [hx - 2, hy - 0.2], { pen: 'red', seed: 22, width: 3 });
+  },
+};
+
 export const primes: Record<string, Figure> = {
   primes: road, 'primes-91': stones, 'primes-65537': lock, 'primes-unsolved': board,
   'primes-17': fermat, 'primes-127': ticket, 'primes-181': portrait, 'primes-561': court,
+  'primes-11': isbn, 'primes-53': shuffle, 'primes-7393': snake,
 };

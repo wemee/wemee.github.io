@@ -25,5 +25,5 @@
 - 用字：奇數、偶數（不寫單數、雙數）；算式半形加空格 `3 + 97`。
 - 網址參數：`?at=91` 站在某個數上；91 那頁 `?from=6` 從第 7 顆開始；`?debug` 把現在的玩法掛在 `window.__work.play`。
 - 密語整封都在網址 `#m=` 後面。`65537.astro` 最上面那段 script 要搶在統計程式之前跑，不要搬走。
-- 作品登錄在 `works.ts`：`primes` 是專區，七扇門是它的 series。封面是真的畫面截下來的，改了長相就重截 `public/works/primes*`（1200×750 的 webp、1200×630 的 `-og.jpg`）。
-- 數學目錄的八格小圖在 `lib/math/figures/primes.ts`。
+- 作品登錄在 `works.ts`：`primes` 是專區，十扇門是它的 series。封面是真的畫面截下來的，改了長相就重截 `public/works/primes*`（1200×750 的 webp、1200×630 的 `-og.jpg`）。
+- 數學目錄的十一格小圖在 `lib/math/figures/primes.ts`。

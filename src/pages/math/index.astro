@@ -212,7 +212,7 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .same-again li:nth-child(3n + 2) { rotate: 0.5deg; margin-top: 8px; }
   .same-again li:nth-child(3n) { rotate: -0.3deg; }
   .same-again img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3.2; object-fit: cover; }
-  /* 質數：路佔兩格，路邊七扇門接著排，三欄剛好排滿三列 */
+  /* 質數：路佔兩格，路邊十扇門接著排，三欄剛好排滿四列 */
   .prime-road { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; }
   .prime-road .primes { grid-column: span 2; rotate: 0.3deg; }
   .prime-road .primes canvas { aspect-ratio: 10 / 3.2; }
@@ -223,6 +223,9 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   .prime-road .primes-127 { rotate: -0.7deg; margin-top: 8px; }
   .prime-road .primes-181 { rotate: 0.4deg; }
   .prime-road .primes-561 { rotate: -0.5deg; margin-top: 6px; }
+  .prime-road .primes-11 { rotate: 0.6deg; }
+  .prime-road .primes-53 { rotate: -0.4deg; margin-top: 8px; }
+  .prime-road .primes-7393 { rotate: 0.3deg; margin-top: 4px; }
   .onward { margin-top: 48px; font: 22px/1.6 var(--hand); }
   .onward a:hover { background: var(--mark); }
 
@@ -266,10 +269,8 @@ const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
     .same-again .fractal, .same-again .magnets { grid-column: 1 / -1; }
     .prime-road { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
     .prime-road .primes { grid-column: 1 / -1; }
-    .prime-road .primes canvas,
-    .prime-road .primes-561 canvas { aspect-ratio: 5 / 2.4; }
+    .prime-road .primes canvas { aspect-ratio: 5 / 2.4; }
     .prime-road li:nth-child(n) { margin: 0; }
-    .prime-road .primes-561 { grid-column: 1 / -1; }
   }
 </style>
 
