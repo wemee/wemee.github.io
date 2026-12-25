@@ -1,10 +1,10 @@
 /**
- * 路上的玩法。路只有一條，換的是玩法：走路、開關、對摺、尺。
+ * 路上的玩法。路只有一條，換的是玩法：走路、開關、對摺、尺、上色、跳法、捲。
  * 每種玩法一個資料夾，交出一個 make(stage, panel)；切換、畫布、迴圈、輸入由 road.ts 管。
  */
 import type { G, Scene } from './night';
 
-export type PlayId = 'walk' | 'switches' | 'fold' | 'ruler';
+export type PlayId = 'walk' | 'switches' | 'fold' | 'ruler' | 'color' | 'jump' | 'coil';
 
 export interface PlayInfo {
   id: PlayId;
@@ -19,6 +19,9 @@ export const PLAYS: PlayInfo[] = [
   { id: 'switches', label: '開關', ask: '一百個人輪流去碰開關。' },
   { id: 'fold', label: '對摺', ask: '把路摺回來，上下相加都一樣。' },
   { id: 'ruler', label: '尺', ask: '尺的兩頭都踩到燈，就得一分。\n多長的尺，分數最高？' },
+  { id: 'color', label: '上色', ask: '燈分成兩隊賽跑。你押哪一隊？' },
+  { id: 'jump', label: '跳法', ask: '每次多跳兩步，盞盞都亮。\n能一直亮下去嗎？' },
+  { id: 'coil', label: '捲', ask: '把路捲起來，燈會排成什麼？' },
 ];
 
 /** 手指或滑鼠，座標是畫布的 CSS px */

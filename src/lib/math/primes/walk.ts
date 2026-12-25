@@ -27,6 +27,8 @@ export const make: MakePlay = (stage, panel) => {
   let trip: { from: number; to: number; t: number; len: number } | null = null;
   let hand: { time: number } | null = null;
   let shown = '';
+  /** 手正在翻門牌列：走路不要把它捲走，直到又回頭去走路 */
+  let browsing = false;
   const litAt = new Map<number, number>();
 
   const at = Number(new URLSearchParams(location.search).get('at'));
@@ -52,7 +54,21 @@ export const make: MakePlay = (stage, panel) => {
     if (stage.calm) return walkTo(to);
     trip = { from: pos, to, t: 0, len: clamp(Math.abs(to - pos) / 9, 0.35, 1.4 + Math.abs(Math.log(to / pos)) * 0.45) };
   }
-  for (const b of buttons) b.addEventListener('click', () => go(Number(b.dataset.n)));
+  for (const b of buttons) b.addEventListener('click', () => { browsing = false; go(Number(b.dataset.n)); });
+
+  const strip = panel.querySelector<HTMLElement>('.doors')!;
+  const edges = () => {
+    strip.classList.toggle('more-left', strip.scrollLeft > 1);
+    strip.classList.toggle('more-right', strip.scrollLeft < strip.scrollWidth - strip.clientWidth - 1);
+  };
+  strip.addEventListener('scroll', edges, { passive: true });
+  new ResizeObserver(edges).observe(strip);
+  for (const type of ['pointerdown', 'wheel'] as const) strip.addEventListener(type, () => { browsing = true; }, { passive: true });
+  /** 把這扇門的牌子捲到中間。不用 scrollIntoView，那會連整頁一起捲 */
+  function reveal(b: HTMLElement) {
+    const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
+    strip.scrollTo({ left: strip.scrollLeft + r.left + r.width / 2 - s.left - s.width / 2, behavior: stage.calm ? 'auto' : 'smooth' });
+  }
 
   function hud() {
     const n = Math.round(pos);
@@ -75,7 +91,11 @@ export const make: MakePlay = (stage, panel) => {
       if (door.href) enter.href = door.href;
       notYet.hidden = !!door.href;
     }
-    for (const b of buttons) b.classList.toggle('here', Number(b.dataset.n) === door?.n);
+    for (const b of buttons) {
+      const at = Number(b.dataset.n) === door?.n;
+      b.classList.toggle('here', at);
+      if (at && !browsing) reveal(b);
+    }
   }
 
   return {
@@ -131,7 +151,7 @@ export const make: MakePlay = (stage, panel) => {
       }
       person(g, px, ground, { stride: speed > 0.4 ? here : undefined, face, size: u * 1.12 });
     },
-    down(p) { trip = null; vel = 0; hand = { time: p.time }; },
+    down(p) { browsing = false; trip = null; vel = 0; hand = { time: p.time }; },
     move(p) {
       if (!hand) return;
       const d = -p.dx / stage.scene.step;
@@ -149,10 +169,10 @@ export const make: MakePlay = (stage, panel) => {
     key(code, down) {
       const d = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0;
       if (!d) return false;
-      if (down) { trip = null; vel = 0; held = d; holdFor = 0; } else if (held === d) held = 0;
+      if (down) { browsing = false; trip = null; vel = 0; held = d; holdFor = 0; } else if (held === d) held = 0;
       return true;
     },
-    wheel(dx) { trip = null; vel = clamp(vel + (dx / stage.scene.step) * 2.4, -60, 60); },
+    wheel(dx) { browsing = false; trip = null; vel = clamp(vel + (dx / stage.scene.step) * 2.4, -60, 60); },
     debug: { go: walkTo, get pos() { return pos; } },
   };
 };

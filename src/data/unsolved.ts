@@ -7,7 +7,7 @@ export type CaseState = '未解' | '有證明，還在等人審' | '有人宣稱
 export interface Source { label: string; url: string }
 
 export interface Case {
-  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz' | 'fermat' | 'mersenne' | 'recipe';
+  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz' | 'fermat' | 'mersenne' | 'recipe' | 'artin' | 'ulam';
   name: string;
   /** 沒學過也看得懂的一句話 */
   claim: string;
@@ -115,6 +115,27 @@ export const CASES: Case[] = [
     checked: '2026-12-25',
     sources: [{ label: '2023 年那篇', url: 'https://arxiv.org/abs/2305.15140' }],
     play: { label: '畫一張圖，讓電腦去猜', href: '/math/primes/181/' },
+  },
+  {
+    id: 'artin', name: '繞滿整圈的質數',
+    claim: '像 7、17、19 這種質數，拿 1 去除，小數要繞到最長才會重複。這樣的質數有無限多個。',
+    state: '有證明，還在等人審',
+    status: '2026 年 10 月 OpenAI 公布一份證明；12 月又有人從另一條路算出比例，大約每一百個質數有三十七個，電腦檢查過。查不到同儕審查後的正式發表，Wikipedia 還寫未解。',
+    checked: '2026-12-25',
+    sources: [
+      { label: 'MathWorld', url: 'https://mathworld.wolfram.com/ArtinsSecondConjecture.html' },
+      { label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Artin%27s_conjecture_on_primitive_roots' },
+    ],
+    play: { label: '洗一副牌', href: '/math/primes/53/' },
+  },
+  {
+    id: 'ulam', name: '斜線為什麼特別亮',
+    claim: '把數字捲成螺旋，有些斜線上的質數特別多，而且會一直多下去。',
+    state: '未解',
+    status: '1923 年 Hardy 和 Littlewood 寫出公式，預測每條線上有多少質數，和數出來的很合，但沒有人證明得出來。連隨便一條這種線上有沒有無限多個質數，都還沒有人證明。',
+    checked: '2026-12-25',
+    sources: [{ label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Ulam_spiral' }],
+    play: { label: '把路捲起來', href: '/math/primes/#coil' },
   },
 ];
 

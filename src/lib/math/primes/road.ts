@@ -8,6 +8,9 @@ const MAKERS: Record<PlayId, () => Promise<{ make: MakePlay }>> = {
   switches: () => import('./switches'),
   fold: () => import('./fold'),
   ruler: () => import('./ruler'),
+  color: () => import('./color'),
+  jump: () => import('./jump'),
+  coil: () => import('./coil'),
 };
 
 /** 手指晃不到這麼多 px 就算點 */

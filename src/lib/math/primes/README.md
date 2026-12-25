@@ -4,7 +4,10 @@
 
 | 網址 | 內容 | 程式 |
 |---|---|---|
-| `/math/primes/` | 路，加上四種玩法 `#walk` `#switches` `#fold` `#ruler` | `road.ts` 接線，每種玩法一個 `make(stage, panel)`，面板在 `components/math/primes/` |
+| `/math/primes/` | 路，加上七種玩法 `#walk` `#switches` `#fold` `#ruler` `#color` `#jump` `#coil`（後三種的程式在 `color/` `jump/` `coil/`） | `road.ts` 接線，每種玩法一個 `make(stage, panel)`，面板在 `components/math/primes/` |
+| `/math/primes/11/` | 抓錯字 | `isbn/` |
+| `/math/primes/53/` | 洗牌洗回原樣 | `shuffle/` |
+| `/math/primes/7393/` | 數字蛇與密碼鎖 | `snake/` |
 | `/math/primes/91/` | 敲敲看 | `knock/` |
 | `/math/primes/65537/` | 爛鎖展，四個展間 | `locks/` |
 | `/math/primes/17/` | 費馬的騙局 | `fermat/` |

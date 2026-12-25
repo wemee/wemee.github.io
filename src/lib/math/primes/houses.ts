@@ -4,6 +4,22 @@ import { NIGHT as C, box, dot, poly, text, type G } from './night';
 const TAU = Math.PI * 2;
 type House = (g: G, x: number, y: number, u: number, sway: number) => void;
 
+/** 撲克牌的花色。用畫的：字型裡不一定有這四個符號 */
+function pip(g: G, suit: 'spade' | 'heart' | 'club' | 'diamond', x: number, y: number, r: number) {
+  const c = suit === 'heart' || suit === 'diamond' ? C.red : C.ink;
+  if (suit === 'diamond') return poly(g, [[x, y - r], [x + r * 0.75, y], [x, y + r], [x - r * 0.75, y]], c);
+  if (suit === 'club') {
+    for (const [dx, dy] of [[0, -0.45], [-0.48, 0.2], [0.48, 0.2]] as const) dot(g, x + dx * r, y + dy * r, r * 0.45, c);
+  } else {
+    // 心和黑桃是同一個形狀上下顛倒
+    const way = suit === 'heart' ? 1 : -1;
+    for (const side of [-1, 1]) dot(g, x + side * r * 0.43, y - way * r * 0.25, r * 0.5, c);
+    poly(g, [[x - r * 0.9, y - way * r * 0.08], [x + r * 0.9, y - way * r * 0.08], [x, y + way * r]], c);
+    if (suit === 'heart') return;
+  }
+  poly(g, [[x, y], [x + r * 0.4, y + r], [x - r * 0.4, y + r]], c);
+}
+
 export const HOUSES: Record<number, House> = {
   // 書店
   11(g, x, y, u) {
@@ -22,6 +38,25 @@ export const HOUSES: Record<number, House> = {
     g.lineWidth = 1.5;
     for (let i = 0; i < 17; i++) { g.beginPath(); g.moveTo(...at(i)); g.lineTo(...at(i + 5)); g.stroke(); }
     box(g, x - 15, y - 52 * u, 30, 52 * u, C.ink);
+  },
+  // 牌桌：桌上撐開一手撲克牌
+  53(g, x, y, u, sway) {
+    x += 74; // 站在燈的旁邊，牌才不會被燈桿切開；再往右，窄手機會出畫面
+    const suits = ['spade', 'heart', 'club', 'diamond', 'spade'] as const;
+    suits.forEach((suit, i) => {
+      g.save();
+      g.translate(x, y - 48 * u);
+      g.rotate((i - 2) * 0.23 + sway * 0.012 * (i - 2));
+      box(g, -20, -122 * u, 40, 92 * u, C.wall2); // 深色的邊，疊在一起才分得出幾張
+      box(g, -18.5, -122 * u + 1.5, 37, 92 * u - 3, C.cream);
+      pip(g, suit, -8, -108 * u, 7);
+      if (i === 4) pip(g, suit, 0, -82 * u, 13);
+      g.restore();
+    });
+    for (const side of [-1, 1]) box(g, x + side * 48 - 5, y - 58 * u, 10, 58 * u, C.wood);
+    box(g, x - 66, y - 64 * u, 132, 12 * u, C.wood);
+    box(g, x - 46, y - 52 * u, 92, 28 * u, C.red);
+    text(g, '洗 牌', x, y - 38 * u, 18 * u, C.cream);
   },
   // 開著的打擊場
   91(g, x, y, u, sway) {
@@ -71,6 +106,41 @@ export const HOUSES: Record<number, House> = {
       dot(g, mx - 6, my - 3, 3, C.ink);
       dot(g, mx + 6, my - 3, 3, C.ink);
     });
+  },
+  // 繞著柱子爬的數字蛇：頭在上面，由上往下唸是 7393
+  7393(g, x, y, u, sway) {
+    x += 78;
+    box(g, x - 6, y - 236 * u, 12, 236 * u, C.wood);
+    dot(g, x, y - 238 * u, 10 * u, C.wood);
+    box(g, x - 34, y - 12 * u, 68, 12 * u, C.wall2);
+    const body: [number, number][] = [[x + 22 + sway * 2, y - 188 * u], [x - 22, y - 140 * u], [x + 22, y - 92 * u], [x - 22, y - 44 * u]];
+    g.strokeStyle = C.red;
+    g.lineWidth = 20 * u;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(...body[0]!);
+    for (let i = 1; i < body.length; i++) {
+      const [ax, ay] = body[i - 1]!, [bx, by] = body[i]!;
+      g.bezierCurveTo(ax + (ax - x) * 1.5, ay + 14 * u, bx + (bx - x) * 1.5, by - 14 * u, bx, by);
+    }
+    g.quadraticCurveTo(x - 48, y - 18 * u, x - 12, y - 16 * u); // 尾巴尖
+    g.stroke();
+    g.lineCap = 'butt';
+    const [hx, hy] = body[0]!;
+    // 舌頭先畫，根部藏在頭後面
+    poly(g, [[hx + 18, hy - 3], [hx + 44, hy - 4], [hx + 52, hy - 11], [hx + 48, hy - 1], [hx + 53, hy + 8], [hx + 43, hy + 2], [hx + 18, hy + 3]], C.red);
+    body.forEach(([bx, by], i) => {
+      const head = i === 0, half = head ? 23 : 19;
+      g.beginPath();
+      g.roundRect(bx - half, by - half * u, half * 2, half * 2 * u, head ? 15 : 7);
+      g.fillStyle = C.cream;
+      g.fill();
+      text(g, '7393'[i]!, bx, by + (head ? 4 : 1) * u, (head ? 30 : 27) * u, C.ink);
+    });
+    for (const side of [-1, 1]) {
+      dot(g, hx + side * 12, hy - 24 * u, 8 * u, C.cream);
+      dot(g, hx + side * 12 + 2, hy - 25 * u, 3.5 * u, C.ink);
+    }
   },
   // 掛滿鎖的金庫
   65537(g, x, y, u) {

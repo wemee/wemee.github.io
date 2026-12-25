@@ -4,7 +4,10 @@
  * 接線在 lib/math/primes/road.ts，每種玩法一個資料夾和一個面板元件。
  */
 import Mute from '@/components/math/Mute.astro';
+import Coil from '@/components/math/primes/Coil.astro';
+import Color from '@/components/math/primes/Color.astro';
 import Fold from '@/components/math/primes/Fold.astro';
+import Jump from '@/components/math/primes/Jump.astro';
 import PrimesShell from '@/components/math/primes/PrimesShell.astro';
 import Ruler from '@/components/math/primes/Ruler.astro';
 import Switches from '@/components/math/primes/Switches.astro';
@@ -30,6 +33,9 @@ const lamps = primesUpTo(END).toLocaleString('en-US');
     <div class="panel" data-panel="switches" hidden><Switches /></div>
     <div class="panel" data-panel="fold" hidden><Fold /></div>
     <div class="panel" data-panel="ruler" hidden><Ruler /></div>
+    <div class="panel" data-panel="color" hidden><Color /></div>
+    <div class="panel" data-panel="jump" hidden><Jump /></div>
+    <div class="panel" data-panel="coil" hidden><Coil /></div>
     <nav class="plays" aria-label="這條路的玩法">
       {PLAYS.map((p, i) => <a class="key" href={`#${p.id}`} aria-current={i === 0 ? 'true' : undefined}>{p.label}</a>)}
     </nav>
@@ -67,7 +73,8 @@ const lamps = primesUpTo(END).toLocaleString('en-US');
   @media (max-width: 640px) {
     h1 { font-size: 27px; }
     .ask { font-size: 16px; line-height: 1.5; }
-    .plays { gap: 6px; }
+    /* 七顆在 360 寬要一排放得下，每顆還得有 44px，邊距和間隔都得省 */
+    .plays { gap: 4px; padding: 0 8px; }
     .plays a { flex: 1; min-width: 0; padding: 0; }
   }
 </style>
