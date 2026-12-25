@@ -1,15 +1,138 @@
 ---
-/** 7393：房子先蓋好，裡面還沒做 */
+/** 7393「數字蛇與密碼鎖」：兩間往下捲，規則在 lib/math/primes/snake/species.ts 和 lock.ts，接線在 index.ts */
+import Mute from '@/components/math/Mute.astro';
 import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+
+/** 果子長在哪裡，左右各兩排（舞台的百分比）。1、3、7、9 放在最順手的高度，別的爛掉之後它們還是對稱的 */
+const FRUITS = [[1, 10, 26], [2, 10, 59], [3, 28, 43], [4, 28, 77], [5, 10, 91], [6, 72, 77], [7, 72, 43], [8, 90, 59], [9, 90, 26]] as const;
 ---
-<PrimesShell title="數字蛇與密碼鎖" description="7393 從尾巴一位一位砍，每一截都是質數。">
+<PrimesShell
+  title="數字蛇與密碼鎖：蛇能養多長？"
+  description="餵蛇吃數字，每長一節，整條讀起來都要是質數。長到第 8 節會出事。旁邊還有一把密碼鎖，和一個怎麼轉都轉不動的 294001。"
+>
+  <section class="room" id="feed" data-view="snake">
+    <canvas role="img" aria-label="一條身體是數字的蛇盤在路燈上，整條讀起來是質數，燈就亮著。旁邊長著數字果子"></canvas>
+    <header>
+      <a class="back" href="/math/primes/?at=7393">回路上</a>
+      <h1>數字蛇</h1>
+      <p>餵牠吃數字，會接在尾巴。整條讀起來都要是質數，看你能養多長。</p>
+    </header>
+    <Mute />
+    <div class="stage">
+      <div class="fruits" role="group" aria-label="數字果子，也可以按鍵盤的數字鍵">
+        {FRUITS.map(([d, x, y]) => <button type="button" data-d={d} data-x={x} data-y={y} style={`left:${x}%;top:${y}%`}></button>)}
+      </div>
+    </div>
+    <div class="foot" data-hand="play">
+      <p class="status" role="status"></p>
+      <div class="row" data-in="play">
+        <button type="button" class="key" data-do="sniff" data-left="3">聞一聞<span class="noses" aria-hidden="true"><i></i><i></i><i></i></span></button>
+        <button type="button" class="key" data-do="map">走過的路</button>
+      </div>
+      <div class="row" data-in="end">
+        <button type="button" class="key main" data-do="again">再養一條</button>
+        <a class="key" href="#lock">去轉密碼鎖</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="room" id="lock">
+    <canvas role="img" aria-label="一把密碼鎖，輪子停在質數上就亮，不是質數就彈回去"></canvas>
+    <header>
+      <h2>密碼鎖</h2>
+      <p class="rule"></p>
+    </header>
+    <div class="stage">
+      <div class="dials" role="group" aria-label="密碼鎖的輪子，上下鍵轉，或直接按數字">
+        {[1, 2, 3, 4, 5, 6].map((i) => <div role="spinbutton" tabindex="0" aria-label={`第 ${i} 個輪子`} aria-valuemin="0" aria-valuemax="9"></div>)}
+      </div>
+    </div>
+    <div class="foot" data-hand="play">
+      <p class="status" role="status"></p>
+      <div class="row">
+        <button type="button" class="key main" data-in="won" data-do="hard">給我最硬的</button>
+        <button type="button" class="key main" data-in="auto" data-do="all">全部幫我試</button>
+        <button type="button" class="key" data-in="play won" data-do="new">換一題</button>
+        <button type="button" class="key" data-in="play" data-do="hard">給我最硬的</button>
+        <button type="button" class="key" data-in="hard auto dead" data-do="easy">換回四個輪子</button>
+      </div>
+    </div>
+  </section>
+
   <section class="read">
-    <h1>數字蛇與密碼鎖</h1>
+    <h2>為什麼到 8 節就沒了</h2>
+    <p>沒有什麼漂亮的理由，就是一節一節試，試到第 8 節剩 5 條，每一條後面再接什麼都不是質數。這也不是質數的什麼深層祕密，只跟我們用十進位寫數字有關。改成接在頭前面、而且不准用 0 的話，可以長到 24 位：357686312646216567629137。</p>
+    <h2>轉不動的質數</h2>
+    <p>294001 是最小的一個，下一個要到 505447，再來是 584141。這種數很少見，一百萬以內只有 5 個。可是陶哲軒證明了，往後走永遠不會絕跡，而且在所有質數裡佔的份量不會掉到 0。</p>
+    <p class="from">出處：<a href="https://en.wikipedia.org/wiki/Truncatable_prime">砍尾巴的質數，83 個和 24 位的那個</a>、<a href="https://mathworld.wolfram.com/TruncatablePrime.html">MathWorld</a>、<a href="https://en.wikipedia.org/wiki/Delicate_prime">轉不動的質數</a>、<a href="https://arxiv.org/abs/0802.3361">陶哲軒的論文</a>。</p>
     <p><a href="/math/primes/?at=7393">回路上</a></p>
   </section>
 </PrimesShell>
 
+<script>
+  import { start } from '@/lib/math/primes/snake';
+  start();
+</script>
+
 <style>
-  /* bar 疊在頁面上，標題要讓開 */
-  .read { padding-top: calc(var(--shell-bar-h) + 32px); min-height: 70svh; }
+  .room { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100svh; min-height: 600px; overflow: hidden; border-top: 1px solid var(--wall); }
+  #feed { border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: relative; padding: 24px var(--shell-pad) 0; }
+  #feed header { padding-top: calc(var(--shell-bar-h) + 6px); }
+  h1, h2 { font-size: 34px; line-height: 1.2; }
+  header p { max-width: 640px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .back { position: absolute; left: calc(var(--shell-pad) + 118px); top: calc(var(--shell-bar-h) + 2px); display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+  .stage { position: relative; min-width: 0; }
+
+  /* 果子畫在畫布上，按鈕是透明的，疊在同一個位置 */
+  .fruits { position: absolute; inset: 0 0 66px; max-width: 760px; margin: 0 auto; }
+  .fruits button { position: absolute; width: 68px; height: 68px; translate: -50% -50%; border: 0; border-radius: 50%; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .fruits button[aria-disabled='true'] { cursor: default; }
+  .fruits button:focus-visible, .dials > *:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+  [data-view='map'] .fruits { visibility: hidden; }
+
+  .dials { position: absolute; inset: 88px 0 auto; display: flex; justify-content: center; gap: 9px; }
+  .dials > * { width: 104px; height: clamp(120px, 23svh, 190px); border-radius: 9px; cursor: ns-resize; -webkit-tap-highlight-color: transparent; }
+  .dials > [hidden] { display: none; }
+  .hard .dials { top: 62px; }
+  .hard .dials > * { height: clamp(100px, 16svh, 140px); }
+
+  .foot { position: relative; padding: 0 var(--shell-pad) calc(18px + env(safe-area-inset-bottom)); text-align: center; }
+  .status { max-width: 760px; min-height: 3em; margin: 0 auto 10px; display: grid; place-items: center; line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  .row { display: flex; justify-content: center; gap: 10px; }
+  .row .key { min-width: 160px; min-height: 54px; font-size: 20px; touch-action: manipulation; }
+  .room .key[aria-disabled='true'] { opacity: 0.5; border-color: var(--edge); background: var(--ink); color: var(--cream); cursor: default; }
+  #feed .row { display: none; }
+  #feed [data-hand='play'] [data-in='play'], #feed [data-hand='end'] [data-in='end'], #feed [data-hand='none'] [data-in='play'] { display: flex; }
+  /* 收起按鈕的時候位置留著，畫面才不會跳 */
+  #feed [data-hand='none'] [data-in='play'] { visibility: hidden; }
+  #lock .row { min-height: 54px; }
+  #lock .key { display: none; }
+  [data-hand='play'] [data-in~='play'], [data-hand='won'] [data-in~='won'], [data-hand='hard'] [data-in~='hard'], [data-hand='auto'] [data-in~='auto'], [data-hand='dead'] [data-in~='dead'] { display: inline-flex !important; }
+
+  .noses { display: inline-flex; gap: 5px; margin-left: 10px; }
+  .noses i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  [data-left='2'] i:nth-child(n + 3), [data-left='1'] i:nth-child(n + 2), [data-left='0'] i { opacity: 0.25; }
+  [data-view='map'] [data-do='sniff'] { visibility: hidden; }
+
+  .read h2 { font-size: 30px; }
+  .read p { overflow-wrap: anywhere; }
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (max-width: 700px) {
+    h1, h2 { font-size: 27px; }
+    header { padding-top: 16px; }
+    header p { font-size: 16px; }
+    #feed header p { padding-right: 56px; }
+    .back { left: calc(var(--shell-pad) + 92px); top: calc(var(--shell-bar-h) - 2px); }
+    .fruits button { width: 56px; height: 56px; }
+    .status { font-size: 16px; margin-bottom: 8px; }
+    .row .key { min-width: 144px; padding: 0 12px; font-size: 19px; }
+    .dials > * { width: 70px; }
+    .hard .dials { gap: 5px; }
+    .hard .dials > * { width: min(54px, 14vw); }
+    .read h2 { font-size: 25px; }
+  }
 </style>
