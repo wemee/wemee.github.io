@@ -107,6 +107,10 @@ export const works: Work[] = [
   math({ id: 'primes-91', title: '敲敲看', href: '/math/primes/91/', series: 'primes', order: 1, topics: ['數論', '反應', '破壞'], blurb: '石頭上寫著數字，用 2、3、5、7 敲開，敲不碎的就點燈。小心 91。', since: '2026-12', color: '#8a6a4a' }),
   math({ id: 'primes-65537', title: '爛鎖展', href: '/math/primes/65537/', series: 'primes', order: 2, topics: ['數論', '編碼', '演算法'], blurb: '挑兩個質數做一把鎖，看電腦硬拆要多久。還能寄一句鎖起來的話給朋友。', since: '2026-12', color: '#a3201a' }),
   math({ id: 'primes-unsolved', title: '懸案告示牌', href: '/math/primes/unsolved/', series: 'primes', order: 3, topics: ['數論', '演算法', '隨機'], blurb: '哥德巴赫、孿生質數、黎曼，六張協尋單。挑一張，你的電腦就真的往下查。', since: '2026-12', color: '#8c6a1b' }),
+  math({ id: 'primes-17', title: '費馬的騙局', href: '/math/primes/17/', series: 'primes', order: 4, topics: ['數論', '幾何', '破壞'], blurb: '五盞燈連著都亮，第六盞你敢賭嗎？賭完再用圓規直尺畫正十七邊形。', since: '2026-12', color: '#2f5d8a' }),
+  math({ id: 'primes-127', title: '領號碼牌', href: '/math/primes/127/', series: 'primes', order: 5, topics: ['數論', '隨機', '演算法'], blurb: '抽一張號碼，瀏覽器當場一列一列驗。最後一列全暗，就是大質數。', since: '2026-12', color: '#1f6f66' }),
+  math({ id: 'primes-181', title: '把你的圖變成質數', href: '/math/primes/181/', series: 'primes', order: 6, topics: ['數論', '影像', '文字'], blurb: '畫一張圖或打一個字，電腦多半只改一兩格，它就變成 400 位的質數。', since: '2026-12', color: '#4f6b24' }),
+  math({ id: 'primes-561', title: '法庭', href: '/math/primes/561/', series: 'primes', order: 7, topics: ['數論', '演算法', '策略'], blurb: '上台的都說自己是質數。出題考他再敲槌，小心大衣裡有三個人。', since: '2026-12', color: '#7d3a72' }),
 
   /* ---------------- 學・物理 ---------------- */
   physics({ id: 'physics', title: '物理實驗室', href: '/physics/', topics: ['力學', '量子', '波'], blurb: '從兩顆擺一路做到貝爾實驗，先猜再量。', since: '2026-08', color: '#0f5a4a' }),

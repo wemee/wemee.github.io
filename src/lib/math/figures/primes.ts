@@ -1,6 +1,7 @@
-/** 質數那四件的小圖：夜路畫在方格紙上，還有路邊的三扇門 */
+/** 質數那八件的小圖：夜路畫在方格紙上，還有路邊的七扇門 */
 import { clamp } from '@/lib/kit';
 import { isPrime } from '../primes/numbers';
+import { lcg } from './maths';
 import { PENS, YELLOW, type Pt } from '../paper/pen';
 import type { Plot } from '../paper/plot';
 import type { Figure } from './types';
@@ -105,4 +106,131 @@ const board: Figure = {
   },
 };
 
-export const primes: Record<string, Figure> = { primes: road, 'primes-91': stones, 'primes-65537': lock, 'primes-unsolved': board };
+/* ---------------- 17：五盞都亮，第六盞不亮 ---------------- */
+
+const FERMAT = ['3', '5', '17', '257', '65537', '?'];
+const fermat: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 6,
+  draw(p, k) {
+    p.grid('square');
+    p.line([-7, -2.4], [7, -2.4], { seed: 1 });
+    const lit = Math.min(5, 1 + Math.floor(k * 6));
+    FERMAT.forEach((name, i) => {
+      const x = -5.75 + i * 2.3, top = 1.9 + (i % 2) * 0.5, on = i < lit;
+      if (on) p.poly([[x - 0.3, top], [x + 0.3, top], [x + 1.05, -2.4], [x - 1.05, -2.4]], { fill: YELLOW, stroke: false, seed: i + 2 });
+      p.line([x, -2.4], [x, top], { seed: 10 + i, width: 3 });
+      p.circle([x, top + 0.45], 0.62, { pen: i < 5 ? 'ink' : 'red', fill: on ? YELLOW : i < 5 ? undefined : 'ink', seed: 20 + i });
+      if (on) p.dot([x, top + 0.45], { color: YELLOW, r: 0.5 * p.ux, seed: i });
+      p.text(name, [x, -3.3], { pen: i < 5 ? 'ink' : 'red', size: Math.min((i < 5 ? 0.8 : 1.5) * p.ux, i < 5 ? 19 : 34), align: 'center' });
+    });
+  },
+};
+
+/* ---------------- 127：號碼機吐一張棋盤，最後一列全暗就中了 ---------------- */
+
+const SQUARES = 8;
+const ticket: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 6,
+  loop: 'again',
+  draw(p, k) {
+    p.grid('dots');
+    const rows = Math.min(SQUARES, 4 + Math.floor(k * 8)), won = k > 0.55;
+    const box = (x: number, y: number, w: number, h: number): Pt[] => [[x, y], [x + w, y], [x + w, y - h], [x, y - h]];
+    // 紅色號碼機和吐出來的那張票
+    p.poly(box(-6.6, 2.2, 3.8, 5.4), { pen: 'red', fill: 'red', seed: 2, width: 3 });
+    p.poly(box(-5.9, 0.2, 2.4, 2.2), { fill: '#ffffff', seed: 3 });
+    p.text('127', [-4.7, -0.9], { size: 1.1 * p.ux, align: 'center' });
+    p.circle([-4.7, 3.2], 0.85, { pen: won ? 'red' : 'pencil', fill: won ? YELLOW : undefined, seed: 4 });
+    if (won) {
+      p.dot([-4.7, 3.2], { color: YELLOW, r: 0.7 * p.ux, seed: 5 });
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 6) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+        p.line([-4.7 + c * 1.2, 3.2 + s * 1.1], [-4.7 + c * 1.8, 3.2 + s * 1.6], { pen: 'red', seed: 30 + i });
+      }
+    }
+    const random = lcg(127), cell = 0.95;
+    for (let row = 0; row < SQUARES; row++) {
+      for (let col = 0; col < SQUARES; col++) {
+        const bright = random() < 0.5 && row < SQUARES - 1;
+        if (row >= rows) continue;
+        const x = -1.4 + col * cell, y = 4 - row * cell;
+        p.poly(box(x, y, cell, cell), { fill: bright ? YELLOW : 'ink', stroke: false, seed: row * 8 + col });
+        p.dot([x + cell / 2, y - cell / 2], { pen: 'ink', color: bright ? YELLOW : undefined, r: 0.36 * p.ux, seed: row + col });
+      }
+    }
+    if (won) p.poly(box(-1.5, 4 - (SQUARES - 1) * cell + 0.05, SQUARES * cell + 0.2, cell + 0.1), { pen: 'red', seed: 40, width: 3 });
+  },
+};
+
+/* ---------------- 181：8 和 1 拼出一個人，改一格就是質數 ---------------- */
+
+const FACE = [
+  '....8888....',
+  '...888888...',
+  '...888888...',
+  '....8888....',
+  '.....88.....',
+  '..88888888..',
+  '.8..8888..8.',
+  '8...8888...8',
+  '....8888....',
+  '...88..88...',
+  '..88....88..',
+];
+const portrait: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 5,
+  draw(p, k) {
+    p.grid('square');
+    const cell = 0.78, x0 = -6 * cell, y0 = 4.4, changed = k > 0.6;
+    FACE.forEach((line, row) => [...line].forEach((c, col) => {
+      const x = x0 + (col + 0.5) * cell, y = y0 - (row + 0.5) * cell;
+      const hit = changed && row === 7 && col === 11;
+      const on = c === '8' && !hit;
+      if (on) p.dot([x, y], { color: YELLOW, r: 0.46 * cell * p.ux, seed: row * 12 + col });
+      p.text(on ? '8' : '1', [x, y], { pen: hit ? 'red' : on ? 'ink' : 'pencil', size: cell * p.ux * 1.05, align: 'center', baseline: 'middle', halo: false });
+      if (hit) p.circle([x, y], 0.6, { pen: 'red', seed: 7, width: 3 });
+    }));
+  },
+};
+
+/* ---------------- 561：大衣和面具底下，是 3、11、17 ---------------- */
+
+const court: Figure = {
+  view: { x: [-7.2, 7.2], y: [-4.5, 4.7] },
+  seconds: 5,
+  draw(p, k) {
+    p.grid('square');
+    const open = clamp((k - 0.55) / 0.35, 0, 1);
+    // 大衣
+    p.poly([[-1.3, 1.6], [1.3, 1.6], [2.7, -3.9], [-2.7, -3.9]], { fill: 'ink', seed: 2, width: 3.5 });
+    // 敞開以後看得到裡面疊著三個
+    if (open) {
+      const gap = 1.5 * open;
+      p.poly([[0, 1.3], [gap, -3.9], [-gap, -3.9]], { fill: '#ffffff', seed: 3 });
+      p.poly([[0, 1.3], [gap, -3.9], [-gap, -3.9]], { pen: 'pencil', seed: 4 });
+      ['3', '11', '17'].forEach((n, i) => {
+        if (open > 0.4) p.text(n, [0, -0.7 - i * 1.15], { pen: 'red', size: (0.7 + i * 0.12) * p.ux, align: 'center', baseline: 'middle' });
+      });
+    } else p.line([0, 1.3], [0, -3.9], { pen: 'pencil', seed: 5 });
+    // 白面具和帽子
+    p.circle([0, 2.75], [1.05, 1.2], { fill: '#ffffff', seed: 6 });
+    p.dot([-0.4, 3], { r: 0.17 * p.ux, seed: 7 });
+    p.dot([0.4, 3], { r: 0.17 * p.ux, seed: 8 });
+    p.line([-0.4, 2.2], [0.4, 2.2], { seed: 9 });
+    p.line([-1.7, 3.75], [1.7, 3.75], { seed: 10, width: 6 });
+    p.poly([[-0.9, 3.8], [-0.7, 4.55], [0.7, 4.55], [0.9, 3.8]], { fill: 'ink', close: false, seed: 11 });
+    // 舉著的牌子
+    p.line([1.2, 0.4], [3.6, 0], { seed: 12, width: 6 });
+    p.line([4.4, -1.4], [4.4, 0.9], { seed: 13, width: 3 });
+    p.poly([[2.6, 3.1], [6.6, 3.1], [6.6, 0.7], [2.6, 0.7]], { fill: YELLOW, seed: 14, width: 3 });
+    p.text('561', [4.6, 1.9], { pen: 'red', size: 1.7 * p.ux, align: 'center', baseline: 'middle', halo: false });
+  },
+};
+
+export const primes: Record<string, Figure> = {
+  primes: road, 'primes-91': stones, 'primes-65537': lock, 'primes-unsolved': board,
+  'primes-17': fermat, 'primes-127': ticket, 'primes-181': portrait, 'primes-561': court,
+};
