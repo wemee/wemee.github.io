@@ -2,7 +2,7 @@
  * 聲音。一首自己寫的 D 小調進行曲，加上木塊、鐵鎚、銅管的音效。
  *
  * 音樂跟著那條溝走：平常低音號、小鼓、銅管都在；溝留好了，旋律抽掉，只剩小鼓越打越密；
- * 長條插下去，全員從頭進來，高八度。
+ * 長條插下去，全員進來，高八度。旋律停在哪一句，就從下一句的開頭接，不倒回第一小節。
  */
 import { hz, sound } from '@/lib/kit/sound';
 
@@ -10,6 +10,8 @@ type Note = readonly [step: number, pitch: string, length: number];
 
 /** 一小節 16 格 */
 export const BAR = 16;
+/** 四小節一句 */
+export const PHRASE = BAR * 4;
 
 /** 旋律，一小節一行 */
 export const MELODY: readonly (readonly Note[])[] = [
@@ -68,14 +70,18 @@ export function createBand() {
   /** 0～1，長條越近越密 */
   let near = 0;
   let base = 0;
-  let restart = false;
+  /** 溝留好了、旋律抽掉的那一格。null：旋律還在走 */
+  let cut: number | null = null;
 
   const music = sound.sequence({
     bpm: 104,
     play(raw, at) {
-      if (restart) {
-        base = raw;
-        restart = false;
+      if (mood === 'hush') cut ??= raw - base;
+      else if (cut !== null) {
+        // 從等待出來，旋律要從一句的開頭唱起，不要從半句接進去；也不要每次都倒回第一句。
+        // 唱不到一小節就停的不算唱過：對戰一開局溝就是好的，第一根長條要接到第一句
+        base = raw - Math.ceil(Math.max(0, cut - BAR) / PHRASE) * PHRASE;
+        cut = null;
       }
       const step = raw - base;
       const bar = Math.floor(step / BAR) % MELODY.length;
@@ -110,7 +116,7 @@ export function createBand() {
   return {
     start() {
       base = 0;
-      restart = false;
+      cut = null;
       music.start();
     },
     stop: () => music.stop(),
@@ -123,9 +129,6 @@ export function createBand() {
     },
     mood(next: Mood, closeness = 0) {
       near = closeness;
-      if (next === mood) return;
-      // 從等待出來，旋律要從頭唱起，不要從半句接進去
-      if (mood === 'hush' || next === 'full') restart = true;
       mood = next;
     },
   };

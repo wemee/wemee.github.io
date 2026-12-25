@@ -71,7 +71,7 @@ import Challenge from '@/components/math/Challenge.astro';
 </script>
 ```
 
-標題、第幾課、上一課／下一課、得分欄、靜音鈕、分享圖、留言、相關文章，MathLayout 會依網址從 `works.ts` 產生，不用自己放。
+標題、第幾課、上一課／下一課、得分欄、靜音鈕、分享圖、留言、相關文章，MathLayout 會依網址從 `works.ts` 產生，不用自己放。沒有 `<Challenge>` 的課不會印得分欄；補了題目之後，把它從 `pages/math/index.astro` 的 `fractals` 排除名單移走，封面才會算進甲上。
 
 **先在別的網址試做**：`works.ts` 裡查不到那個網址，建置會停下來說不知道印章要記給誰。在 `<MathLayout workId="linalg-svd" …>` 和 `<Challenge workId="linalg-svd" …>` **兩邊都**寫上同一件作品的 id 就好；搬到正式網址後拿掉。
 
@@ -179,13 +179,13 @@ import Challenge from '@/components/math/Challenge.astro';
 - 拖到一半換了狀態（考完、重來），`move` 還是會一直叫：結束後的 `move` 不要再觸發開始，重來一律放在 `start`。
 - 兩個以上抓點、又在離開時收尾的：瀏覽器是新的先 `pointerdown`，舊的才 `blur`。收尾前先確認放手的是正在帶的那一個，不然換手的第一下沒反應。
 - 每一則有 id 的 `<Note>` 都要有程式叫 `reveal('id')`，漏了畫面看不出來。`notes.test.ts` 掃全部的課，會擋。
-- **頁面要蓋掉骨架的樣式，選擇器多寫一層**（`body.math .sheet …`），有 CSS 變數就用變數。正式版裡 `math.css` 常排在頁面自己的 CSS 後面，同樣權重會輸，dev 看不出來，要 build 完用 preview 看。`MathLayout.astro` 的 import 順序也不要動：排到 `math.css` 前面，二十二課的先後會一起翻過來。
+- **頁面要蓋掉骨架的樣式，選擇器多寫一層**（`body.math .sheet …`），有 CSS 變數就用變數。正式版裡 `math.css` 常排在頁面自己的 CSS 後面，同樣權重會輸，dev 看不出來，要 build 完用 preview 看。`MathLayout.astro` 的 import 順序也不要動：排到 `math.css` 前面，每一課的先後會一起翻過來。
 - 手機上疊在圖上緣的東西要讓開右上角 44px 的靜音鈕。只留 padding 不夠，元素本身還是會蓋住它。
 - 規則與公式寫成純函式放在 `src/lib/math/<課>/`，旁邊放測試；頁面裡只留接線。
 
 ## 其他檔案
 
-- `lib/math/figures/`：目錄和翻頁列的 22 格小圖，一件一格，key 是 works.ts 的 id。課做完覺得小圖不像這一課，就改那一格。
+- `lib/math/figures/`：目錄和翻頁列的小圖，一件一格，key 是 works.ts 的 id。課做完覺得小圖不像這一課，就改那一格。
 - `lib/math/covers/`：四張封面的玩具。封面不走 MathLayout，靜音鈕要自己放 `<Mute />`。頁面裡只寫它的位置；底色和圖示的顏色是一對，在 `math.css` 用 `--mute-bg`、`--mute-ink` 一起設，只改一個就會看不見。
 - `NameLabel.astro`：封面姓名條（localStorage `wemee:math:cover`）。`StampCount.astro`：「蓋了 3 個甲上」。
 - 印章存在 localStorage `wemee:math:stamps`，格式 `{ 作品 id: 'YYYY-MM-DD' }`。

@@ -1,0 +1,289 @@
+---
+import SiteShell from '@/layouts/SiteShell.astro';
+import { MAP } from '@/lib/math/julia/fire';
+import { COUNT, LINES, PLACES } from '@/lib/math/julia/words';
+
+const TITLE = '一張圖的地圖';
+/** 地圖上的位置，百分比 */
+const left = (x: number) => `${(((x - MAP.x0) / (MAP.x1 - MAP.x0)) * 100).toFixed(2)}%`;
+const top = (y: number) => `${(((MAP.y1 - y) / (MAP.y1 - MAP.y0)) * 100).toFixed(2)}%`;
+/** 圖框用的座標：平面放大一百倍，y 朝下 */
+const [X0, X1, Y0, Y1] = [MAP.x0 * 100, MAP.x1 * 100, -MAP.y1 * 100, -MAP.y0 * 100];
+/** 老地圖圖框上一節黑一節白的刻度，每一節 0.1，黑白對齊座標 */
+const ruler = (from: number, to: number, line: (a: number, b: number) => string) => {
+  let d = '';
+  for (let at = Math.ceil(from / 20) * 20 - 20; at < to; at += 20) if (at + 10 > from) d += line(Math.max(at, from), Math.min(at + 10, to));
+  return d;
+};
+const RULER =
+  ruler(X0 + 4, X1 - 4, (a, b) => `M${a} ${Y0 + 2}H${b}M${a} ${Y1 - 2}H${b}`) + ruler(Y0 + 4, Y1 - 4, (a, b) => `M${X0 + 2} ${a}V${b}M${X1 - 2} ${a}V${b}`);
+
+/** 地名到那一點的引線，字旁邊留一點空 */
+const leader = ({ x, y, at: [ax, ay] }: (typeof PLACES)[number]) => {
+  const [dx, dy] = [x - ax, y - ay];
+  const gap = Math.min(Math.abs(0.15 / dx), Math.abs(0.075 / dy));
+  return `M${((ax + dx * gap) * 100).toFixed(1)} ${(-(ay + dy * gap) * 100).toFixed(1)}L${x * 100} ${-y * 100}`;
+};
+
+const NOTES = [
+  ['地圖是怎麼畫的', '挑一個點，叫它 c。從 0 出發，平方、加 c、再平方、再加 c，一直做下去。數字永遠跑不掉的 c 塗黑，就是這張地圖，大家叫它 Mandelbrot 集合。'],
+  ['另一張是怎麼畫的', '算式一樣，換一個東西動：c 固定住，紙上每一點都當一次起點。跑不掉的點塗黑，它的邊緣就是 c 的 Julia 集合。'],
+  ['為什麼看 0 就知道', '平方會把正對面的兩點（z 和 −z）疊成同一點，只有 0 自己一個。0 跑得掉，圖就從 0 那裡斷成兩半，兩半又各自斷一次，沒完沒了。0 跑不掉，就斷不了。Fatou 和 Julia 一百多年前就證明只有這兩種，沒有「碎成五塊」這種事。'],
+  ['邊緣看不準', '電腦只能走有限步。這裡走三千步還沒跑掉，就先當它跑不掉。離邊緣夠近的地方，三千步不夠。'],
+  ['火和灰都是算的', '焦痕看的是每一點離圖多遠，火線是貼著圖的那一圈，裂縫是 0 跑掉那一刻的等高線。沒有另外撒粉。會亂跑的只有火的明暗。'],
+  ['鍵盤也可以', '點一下地圖，用方向鍵走，按住 Shift 走小步。'],
+];
+const SAME = [
+  { href: '/physics/nbody/', name: 'N 體運動', line: '三顆星的命，也是差一根頭髮就換掉。' },
+  { href: '/physics/magnets/', name: '三顆磁鐵', line: '一樣是每個點問一次「最後去哪了」，再照答案塗顏色。' },
+  { href: '/math/coastline/', name: '海岸線有多長', line: '另一條放大再放大都還有海灣的邊，那條是真的。' },
+  { href: '/math/linalg/eigen/', name: '特徵向量', line: '同一個動作一直重複，是收進來還是飛出去，看的是同一種數字。' },
+  { href: '/math/linalg/transform/', name: '矩陣變換', line: '這裡的乘法也是把整張紙轉一轉、拉一拉。' },
+];
+const HEAD = { atlas: '整張地圖，是一張一張小圖拼的', same: '同一招還會出現在' };
+const ATLAS = '把地圖切成小格，每一格都畫上那一點自己的圖。連著的才有一塊黑，碎掉的只剩灰。站遠一點看，黑的那些剛好排成地圖。';
+
+// 只下載用得到的字
+const text = [TITLE, ...Object.values(LINES).flatMap((l) => [l.main, l.sub]), ...PLACES.map((p) => p.name), COUNT.unit, COUNT.forever, COUNT.stays, COUNT.leaves(1234567890), ...NOTES.flat(), ...SAME.flatMap((s) => [s.name, s.line]), ...Object.values(HEAD), ATLAS, '−i, ']
+  .join('');
+const font = `https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&display=swap&text=${encodeURIComponent([...new Set(text)].join(''))}`;
+---
+<SiteShell
+  title="一張圖的地圖：Mandelbrot 與 Julia"
+  description="拿一根火柴在 Mandelbrot 上慢慢走，旁邊的 Julia 跟著燒。在黑色裡面它是連著的一整塊，一越過邊緣就從正中間裂開，兩塊、四塊、八塊，碎成灰。"
+  workId="julia"
+  bar="overlay"
+  themeColor="#e5dbc9"
+>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+  </Fragment>
+
+  <section id="stage" aria-label="一張燒過的地圖">
+    <div id="view"></div>
+    <div id="map" tabindex="0" role="application" aria-label="Mandelbrot 地圖。用方向鍵移動火柴，按住 Shift 走小步">
+      <svg viewBox={`${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}`} aria-hidden="true">
+        <path class="axis" d={`M${X0 + 4} 0H${X1 - 4}M0 ${Y0 + 4}V${Y1 - 4}`} />
+        <path class="ruler" d={RULER} />
+        <path class="neat" d={`M${X0} ${Y0}H${X1}V${Y1}H${X0}ZM${X0 + 4} ${Y0 + 4}H${X1 - 4}V${Y1 - 4}H${X0 + 4}Z`} />
+      </svg>
+      <h1>{TITLE}</h1>
+      <span class="tick" style={`left:${left(-2)};bottom:0`}>−2</span>
+      <span class="tick" style={`left:${left(-1)};bottom:0`}>−1</span>
+      <span class="tick" style={`left:${left(0)};bottom:0`}>0</span>
+      <span class="tick side" style={`top:${top(1)}`}>i</span>
+      <span class="tick side" style={`top:${top(-1)}`}>−i</span>
+    </div>
+    <div id="paper" aria-hidden="true"></div>
+    <div id="places">
+      <svg viewBox={`${X0} ${Y0} ${X1 - X0} ${Y1 - Y0}`} aria-hidden="true">
+        {PLACES.map((p) => <path d={leader(p)} />)}
+        {PLACES.map((p) => <circle cx={p.x * 100} cy={-p.y * 100} r="1.3" />)}
+      </svg>
+      {PLACES.map((p, i) => <button type="button" data-place={i} style={`left:${left(p.at[0])};top:${top(p.at[1])}`}>{p.name}</button>)}
+      <button type="button" class="mute" aria-label="靜音">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" /><path class="loud" d="M16.5 9c1.6 1.8 1.6 4.2 0 6M19 6.5c3 3.3 3 7.7 0 11" /><path class="off" d="m16 8.5 7 7m0-7-7 7" /></svg>
+      </button>
+    </div>
+
+    <svg id="match" aria-hidden="true">
+      <circle class="halo" r="26" />
+      <g class="stick"><path class="shade" d="M8 2.500H70" /><path class="wood" d="M4 0H70" /><path class="burnt" d="M0 0H22" /></g>
+      <g class="flame"><path d="M0 3C-7-3-3.500-11 .500-22 2.500-12 7-3 0 3Z" /><path class="core" d="M0 2C-3.500-2-1.500-6 .300-11 1.500-6 3.500-2 0 2Z" /></g>
+      <circle class="tip" r="3.2" />
+    </svg>
+
+    <div id="say">
+      <p class="main">{LINES.start.main}</p>
+      <p class="sub">{LINES.start.sub}</p>
+    </div>
+    <p id="count"><span><b>1</b><i>{COUNT.unit}</i></span><small>{COUNT.stays}</small></p>
+  </section>
+
+  <article>
+    <figure>
+      <img src="/images/julia/atlas.webp" width="1440" height="1248" loading="lazy" decoding="async" alt="幾千張小小的 Julia 排在一起，連著的那些剛好排成 Mandelbrot 的形狀" />
+      <figcaption><h2>{HEAD.atlas}</h2><p>{ATLAS}</p></figcaption>
+    </figure>
+    <div class="notes">
+      {NOTES.map(([title, body]) => <section><h3>{title}</h3><p>{body}</p></section>)}
+    </div>
+    <nav aria-labelledby="same">
+      <h2 id="same">{HEAD.same}</h2>
+      <ul>{SAME.map((s) => <li><a href={s.href}>{s.name}</a><span>{s.line}</span></li>)}</ul>
+    </nav>
+  </article>
+</SiteShell>
+
+<style is:global>
+  :root {
+    /* 和 burn.ts 的 PAPER 同一個顏色 */
+    --shell-bg: #e5dbc9;
+    --shell-ink: #2a1a13;
+    --shell-accent: #c2410c;
+    --shell-line: #a8937a;
+    --shell-foot-bg: #17110f;
+    --shell-foot-ink: #d9cdb9;
+    --shell-content: 1080px;
+  }
+</style>
+
+<style>
+  #stage, article {
+    --ink: #2a1a13;
+    --faint: #66503f;
+    --serif: 'Cactus Classical Serif', 'Songti TC', 'PMingLiU', 'Noto Serif TC', serif;
+    color: var(--ink);
+    font-family: var(--serif);
+    background-color: var(--shell-bg);
+    /* 紙纖維：橫著的長絲加細顆粒，畫一次就不動了 */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .19' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .25 0 0 0 0 .15 .55 0 0 0 -.2'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .12 .4 0 0 0 -.13'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23a)' opacity='.2'/%3E%3Crect width='420' height='420' filter='url(%23b)' opacity='.62'/%3E%3C/svg%3E");
+  }
+
+  #stage {
+    position: relative;
+    height: 100svh;
+    min-height: 580px;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    /* 地圖的寬：先看高夠不夠放下面那幾行字 */
+    --map: min(44vw, (100svh - 292px) * 1.1471, 760px);
+  }
+  #paper, #places { position: absolute; inset: 0; pointer-events: none; }
+  #paper :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #view { position: absolute; left: 42vw; right: 0; top: 0; bottom: 64px; pointer-events: none; }
+  #map, #places { left: var(--shell-pad); top: 72px; right: auto; bottom: auto; width: var(--map); aspect-ratio: 312 / 272; }
+  #map { position: absolute; cursor: none; touch-action: none; outline-offset: 5px; }
+  #map svg { width: 100%; height: 100%; overflow: visible; }
+  #map path { fill: none; stroke: #7c6450; vector-effect: non-scaling-stroke; }
+  .neat { stroke-width: 1; }
+  #map .ruler { stroke-width: 3; opacity: 0.8; }
+  #map .axis { stroke-width: 1; stroke-dasharray: 1 5; opacity: 0.8; }
+  h1 { position: absolute; left: 6%; top: 6.5%; font-size: clamp(17px, 1.75vw, 24px); font-weight: 400; letter-spacing: 0.12em; }
+  .tick { position: absolute; margin: 0 0 1.8% 5px; font-size: 13px; line-height: 1; color: var(--faint); }
+  .tick.side { left: 2.4%; margin: 4px 0 0; }
+
+  #places svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #places path { fill: none; stroke: #5d4433; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #places circle { fill: #ffd9a0; }
+  #places button {
+    position: absolute;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    border: 0;
+    background: none;
+    font: 15px/1 var(--serif);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    color: var(--ink);
+    pointer-events: auto;
+  }
+  /* 靜音鈕：地圖右下角那塊空的紙，圖例的位置 */
+  #places .mute { right: 3%; bottom: 3.5%; width: 44px; height: 44px; min-width: 0; transform: none; }
+  #places .mute svg { inset: 10px; width: 24px; height: 24px; }
+  #places .mute path { stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #places .mute .off, #places .mute[aria-pressed='true'] .loud { display: none; }
+  #places .mute[aria-pressed='true'] .off { display: inline; }
+  @media (hover: hover) { #places button:hover { background: linear-gradient(var(--brand-yellow), var(--brand-yellow)) center / 100% 26px no-repeat; } }
+
+  #match { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+  .stick { transform: rotate(52deg); transition: transform 0.18s; }
+  .held .stick { transform: rotate(90deg); }
+  .stick path { fill: none; stroke-linecap: round; }
+  .shade { stroke: rgb(0 0 0 / 0.2); stroke-width: 4; }
+  .wood { stroke: #d6a868; stroke-width: 4.6; }
+  .burnt { stroke: #1b1210; stroke-width: 5.2; }
+  .halo { fill: #ff8b2e; opacity: 0.34; filter: blur(9px); }
+  .tip { fill: #ffe6a8; }
+  .flame { fill: #ff9a2e; transition: transform 0.35s, opacity 0.35s; transform-origin: 0 0; }
+  .flame path { transform-origin: 0 0; animation: flicker 0.42s ease-in-out infinite alternate; }
+  .flame .core { fill: #fff2c4; animation-duration: 0.31s; }
+  .out .flame { transform: scale(0.1); opacity: 0; }
+  .out .halo { opacity: 0.22; }
+  .out .tip { fill: #ff7a2e; }
+  @keyframes flicker { from { transform: scale(0.92, 1.06) rotate(-3deg); } to { transform: scale(1.06, 0.9) rotate(3deg); } }
+
+  #say { position: absolute; left: var(--shell-pad); bottom: 52px; pointer-events: none; }
+  .main { font-size: clamp(28px, 2.9vw, 42px); line-height: 1.35; }
+  .sub { margin-top: 4px; font-size: 19px; line-height: 1.6; color: var(--faint); }
+  #count { position: absolute; right: var(--shell-pad); bottom: 52px; text-align: right; pointer-events: none; }
+  #count span { display: block; line-height: 1; }
+  #count b { font-size: clamp(44px, 4.6vw, 66px); font-weight: 400; font-variant-numeric: tabular-nums; }
+  #count i { margin-left: 8px; font-size: 24px; font-style: normal; }
+  #count small { display: block; margin-top: 10px; font-size: 17px; line-height: 1.6; color: var(--faint); }
+
+  article { padding: 72px var(--shell-pad) 88px; }
+  article > * { max-width: 1080px; margin-inline: auto; }
+  figure { display: grid; grid-template-columns: minmax(0, 12fr) minmax(0, 5fr); gap: 0 44px; align-items: end; }
+  /* 圖自己有一層紙，四邊淡掉才接得上頁面的紙 */
+  figure img { width: 100%; height: auto; mask-image: linear-gradient(90deg, #0000, #000 7% 93%, #0000), linear-gradient(#0000, #000 7% 93%, #0000); mask-composite: intersect; }
+  h2, .main { text-wrap: balance; }
+  h2 { font-size: clamp(28px, 2.7vw, 38px); font-weight: 400; line-height: 1.35; }
+  figcaption p { margin-top: 14px; font-size: 18px; line-height: 1.9; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px 48px; margin-top: 80px; }
+  h3 { font-size: 23px; font-weight: 400; }
+  .notes p { margin-top: 8px; text-wrap: pretty; font-size: 16.5px; line-height: 1.95; }
+  nav { margin-top: 80px; }
+  nav h2 { font-size: 24px; }
+  nav li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; padding: 8px 0; border-top: 1px solid #b9a58c; }
+  nav ul { margin-top: 14px; }
+  nav a { display: inline-flex; align-items: center; min-width: 7em; min-height: 44px; font-size: 19px; text-underline-offset: 5px; }
+  nav a:hover { background: var(--brand-yellow); }
+  nav span { font-size: 16.5px; color: var(--faint); }
+
+  @media (max-width: 900px) {
+    figure { display: block; }
+    figcaption { margin-top: 24px; }
+    .notes { grid-template-columns: 1fr 1fr; }
+  }
+  /* 直的螢幕：地圖放在拇指那一邊，圖在上面，手不會蓋到 */
+  @media (max-aspect-ratio: 4 / 5) {
+    #stage { --map: min(100vw - 24px, 40svh * 1.1471, 620px); --low: calc(var(--map) / 1.1471); }
+    #map, #places { top: auto; left: calc((100% - var(--map)) / 2); bottom: 16px; }
+    #view { inset: 44px 0 calc(var(--low) + 146px); }
+    #say { inset: auto 18px calc(var(--low) + 28px); }
+    .main { font-size: clamp(20px, 5.6vw, 28px); }
+    .sub { margin-top: 0; font-size: 16px; }
+    #count { inset: auto 18px calc(var(--low) + 90px); display: flex; align-items: baseline; gap: 12px; }
+    #count b { font-size: 32px; }
+    #count i { margin-left: 5px; font-size: 18px; }
+    #count small { margin: 0; font-size: 15px; }
+    h1 { left: 6.5%; font-size: min(17px, 4.3vw); }
+    .tick { font-size: 12px; }
+    #places button { font-size: 14px; }
+  }
+  /* 橫拿的手機 */
+  @media (max-height: 500px) and (min-aspect-ratio: 4 / 5) {
+    #stage { min-height: 300px; --map: min(44vw, (100svh - 128px) * 1.1471); }
+    #map, #places { top: 50px; }
+    #view { bottom: 20px; }
+    #say, #count { bottom: 10px; }
+    .main { font-size: 20px; }
+    .sub { display: none; }
+    #count b { font-size: 34px; }
+    #count small { margin-top: 2px; font-size: 14px; }
+    h1 { font-size: 15px; }
+  }
+  @media (max-width: 600px) {
+    article { padding-top: 52px; }
+    .notes { grid-template-columns: 1fr; gap: 30px; margin-top: 52px; }
+    nav { margin-top: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flame path { animation: none; }
+    .stick, .flame { transition: none; }
+  }
+</style>
+
+<script>
+  import { mountStage } from '@/lib/math/julia/stage';
+
+  mountStage(document.querySelector<HTMLElement>('#stage')!);
+</script>

@@ -24,12 +24,13 @@ src/
 │   ├── bench/                         # 零件的接線：controls、scope、bet、recorder、rests（跟著 dt 等）、numeral（小數點）。純函式都有測試：dial 旋鈕刻度、
 │   │   │                              #   glass 螢幕上的字放哪、sketch 手畫的線、phrases 標籤帶斷在哪
 │   │   ├── room.ts                    # 首頁的規矩：電源、電流、跳電、沒人時自己開
-│   │   └── previews/                  # 首頁八台機器：art 外殼、screens 會動的、models 算式（有測試）
+│   │   └── previews/                  # 首頁九台機器：art 外殼、screens 會動的、models 算式（有測試）
 │   ├── lessons/                       # 六課的規矩與算式，用課名當檔名：{課}.ts 是純算式（有測試），.bench／.show 是規矩，.draw 是畫面，
 │   │                                  #   .words 是判語；tunneling-stage 是舞台、ising-lens 是目鏡（WebGL）
+│   ├── magnets/                       # 三顆磁鐵：pendulum 是唯一的物理（動畫、整張圖、首頁那台都用同一個 step），show 流程、draw 畫面、stage 接線
 │   └── fft.ts                         # 手寫 radix-2 複數 FFT，uncertainty 與 tunneling 共用
 │   ├── lessons/{課名}/                # 重做過的課：算式（有測試）與接線各自一檔
-└── pages/physics/                     # index、六課、nbody、traffic、rf/
+└── pages/physics/                     # index、六課、nbody、magnets、traffic、rf/
 scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 體那幾條）
 ```
 
@@ -44,9 +45,9 @@ scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 
   不要再畫只是裝飾的旋鈕：點到會掉進底下的連結，直接離開這一頁。同一個理由，旋鈕的名字由 `Knob` 的 `under` 刻，
   不要寫進外殼的 SVG；旋鈕和撥桿排成一排的操作台（`art.ts` 的 `deck`）整塊都不是連結。
 - 進門時第一台已經開著（上一個人忘了關）；沒人碰，過幾秒旁邊幾台會自己開，一碰就停。
-- 每台寫著吃幾安培（`amps`），全部打開是 15.8 A，超過 15 A 就跳電，**只跳一次**，扳回去之後不再為難人。
+- 每台寫著吃幾安培（`amps`），全部打開是 16.4 A，超過 15 A 就跳電，**只跳一次**，扳回去之後不再為難人。
 - 停電時一樓只剩門外照進來的陽光，所以一樓是一台一台變暗，不是整層套濾鏡。
-- 小畫面都是真的在算（耦合振子的解析解、Metropolis、雙狹縫抽樣、穿隧機率、貝爾的 cos²、八字三體、環形道路跟車），
+- 小畫面都是真的在算（耦合振子的解析解、Metropolis、雙狹縫抽樣、穿隧機率、貝爾的 cos²、八字三體、磁擺、環形道路跟車），
   不是動畫。改 `models.ts` 要跑測試。長相照課裡的那一台：耦合是擺和後面的記錄紙，貝爾是考四百題、砝碼衝上去敲鈴，
   雙狹縫的參數直接讀課裡的 `START`。
 - 外殼（SVG）與畫面（canvas）共用 `SPOT` 座標，改一邊要改另一邊。

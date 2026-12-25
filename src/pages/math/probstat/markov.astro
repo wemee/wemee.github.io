@@ -87,6 +87,7 @@ import Challenge from '@/components/math/Challenge.astro';
       <li><strong>貝氏推論。</strong><a href="/math/probstat/bayes/">第三課</a>那種「看到證據之後，各種可能各剩多少」，參數一多就寫不出算式，只能派人進去走。Stan 和 PyMC 預設用的 NUTS 是這個醉漢的升級版：他會感覺坡度，順著山勢滑一大段才停，很少白跑。</li>
       <li><strong>物理。</strong><a href="/physics/ising/">Ising 模型</a>裡每一個小磁鐵要不要翻面，用的就是上面那四條規則，把「多高」換成能量而已。這套規則本來就是 1953 年為了算物質怎麼排列想出來的。</li>
       <li><strong>網頁排名。</strong>Google 早期的 PageRank 是第二張圖放大版：一個人隨便亂點連結，走久了，他最常停在哪一頁，那一頁就重要。</li>
+      <li><strong>碎形。</strong><a href="/math/chaos-game/">骰子畫三角形</a>的紅點也只管現在站在哪，擲一次骰子走一步，走幾千步，腳印自己排成一張圖。</li>
     </ul>
     <h2>怎麼知道他走夠了</h2>
     <p>老實說沒辦法完全確定，第 2 張紙就是例子：他睡得很安穩，山只找到一半。實務上會從好幾個很遠的地方各放一個醉漢，看他們畫出來的圖一不一樣；不一樣，就是還沒走夠。相鄰的腳印也很像，八千步不等於八千個獨立的樣本，步子越小，灌水越多。</p>

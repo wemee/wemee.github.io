@@ -1,12 +1,12 @@
 /**
- * 首頁八台機器的外殼，純 SVG 字串，正面平視。光從左上來：上緣一條亮、下緣一條暗，全部硬邊。
+ * 首頁九台機器的外殼，純 SVG 字串，正面平視。光從左上來：上緣一條亮、下緣一條暗，全部硬邊。
  * 會動的東西（螢幕、擺、帶盤、燈）由 screens.ts 用同一組座標畫在上面的 canvas，
  * 所以這裡只留洞；座標改了兩邊要一起改，共用的位置寫在 SPOT。
  */
 
 export type MachineId =
   | 'physics-coupled-oscillator' | 'physics-ising' | 'physics-uncertainty'
-  | 'physics-double-slit' | 'physics-tunneling' | 'physics-bell' | 'nbody' | 'traffic';
+  | 'physics-double-slit' | 'physics-tunneling' | 'physics-bell' | 'nbody' | 'magnets' | 'traffic';
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -19,6 +19,8 @@ export const SPOT = {
   'physics-tunneling': { left: { x: 26, y: 92, w: 126, h: 62 }, right: { x: 248, y: 92, w: 126, h: 62 }, track: 62, wall: { x: 176, w: 48 }, bell: { x: 382, y: 72 } },
   'physics-bell': { a: 62, b: 358, dome: 60, board: { x: 150, y: 172, w: 86, h: 36 }, tower: { x: 210, low: 150, rise: 96 } },
   nbody: { x: 215, y: 184, r: 148 },
+  /** hook 是吊點，table 是桌面正中間，k 是磁擺的一個長度單位（10 公分）多寬，tilt 是斜斜看過去壓扁多少 */
+  magnets: { hook: { x: 120, y: 12 }, table: { x: 120, y: 292 }, k: 40, tilt: 0.42, lamps: { x: 120, y: 349, gap: 34 } },
   traffic: { ring: { x: 24, y: 26, w: 300, h: 300 }, map: { x: 344, y: 26, w: 132, h: 300 } },
 } satisfies Record<MachineId, unknown>;
 
@@ -198,6 +200,25 @@ export const ART: Record<MachineId, Art> = {
         `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="#1b1a15"/><circle cx="${x}" cy="${y}" r="${r}" fill="#03050c"/>` +
         `<path d="M34 366H396L416 452H14Z" fill="${PUTTY}"/><path d="M35 367.4H395" stroke="${HI}" stroke-width="2.6"/><path d="M14 451H416" stroke="${LO}" stroke-width="3"/><path d="M14 453h402v12h-402z" fill="#1f2f3d"/>` +
         screw(44, 378, 30, 4) + screw(386, 378, 80, 4);
+    })(),
+  },
+
+  /* 磁擺：吊在樓板上，所以搬不上去。吊桿往上畫過頭，由頁面在天花板的地方切掉 */
+  magnets: {
+    w: 240, h: 450, switch: { x: 166, y: 402, size: 48 }, deck: box(28, 364, 184, 74),
+    dials: [{ name: 'nudge', label: '歪一點', x: 76, y: 394, size: 34, min: 0, max: 10, value: 0, color: 'red' }],
+    svg: (() => {
+      const { hook, table, k, tilt } = SPOT.magnets;
+      const [half, deep] = [2.5 * k, 2.5 * k * tilt];
+      const [top, low] = [table.y - deep, table.y + deep];
+      return `<path d="M${hook.x} -400V${hook.y - 8}" stroke="#26251f" stroke-width="9"/><path d="M${hook.x - 2.4} -400V${hook.y - 8}" stroke="#7c8178" stroke-width="2.4"/>` +
+        rect(box(hook.x - 12, hook.y - 14, 24, 16), 3, '#8a6420') + rect(box(hook.x - 12, hook.y - 14, 24, 12.5), 3, '#d9a441') +
+        /* 桌腳是一個機櫃，操作台在上面 */
+        feet(240, 450, 34) + cabinet(box(20, low + 14, 200, 95), 9, '#7d4a35') + plate(box(29, low + 34, 182, 69), 4) + screw(39, low + 44, 30, 3.4) + screw(201, low + 93, 80, 3.4) +
+        /* 桌面往後收一點，前緣有厚度 */
+        `<path d="M${table.x - half * 0.88} ${top}H${table.x + half * 0.88}L${table.x + half + 8} ${low}H${table.x - half - 8}Z" fill="#2c302e"/><path d="M${table.x - half * 0.88} ${top + 1}H${table.x + half * 0.88}" stroke="#6b716c" stroke-width="2"/>` +
+        `<path d="M${table.x - half * 0.82} ${top + 6}H${table.x + half * 0.82}L${table.x + half - 3} ${low - 6}H${table.x - half + 3}Z" fill="#1d2422"/>` +
+        rect(box(table.x - half - 8, low, half * 2 + 16, 24), 2, '#3b403d') + `<path d="M${table.x - half - 7} ${low + 1.2}H${table.x + half + 7}" stroke="#8b928c" stroke-width="2.4"/>`;
     })(),
   },
 

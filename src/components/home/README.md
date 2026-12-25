@@ -44,6 +44,9 @@
    - 直的滑動留給捲頁，不要在房間裡擋掉。
    - 不要 import 那件作品的整頁程式：會把整包引擎一起帶進首頁。
 
+「一筆碎形」那間（`src/lib/home/droste.ts`、`droste.draw.ts`）裡面站著整棟公寓：排法照 `ROOMS`、名字和字體讀門牌、圖就是各間的海報，
+隔壁正在演的 2D 畫布會直接貼進去。所以加一間、改門牌都不用動它；`Rooms.astro` 的欄寬或門牌高度改了，才要改 `droste.ts` 最上面那幾個數字。
+
 `npx vitest run src/components/home src/lib/home` 會檢查：id 存在、圖有放、兩邊排得滿、每間點得到、開場打得完也收得了尾。
 
 ## 開場牆後面的三戶

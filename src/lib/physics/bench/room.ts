@@ -181,7 +181,7 @@ export function openRoom(root: HTMLElement) {
     sound.sweep(620, 38, 0.9, { type: 'sawtooth', gain: 0.07, filter: { freq: 700, to: 90 } });
     for (const m of machines) m.setLive(false);
     setMain(false);
-    say('跳電了。八台一起開，這間撐不住。', true);
+    say('跳電了。九台一起開，這間撐不住。', true);
   };
   const restore = () => {
     if (powered) return;

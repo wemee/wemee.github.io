@@ -618,7 +618,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 | `lessons/bell` | allSheets、grade、mean、Exam、BEST、chances、toS、QUANTUM_LIMIT |
 | `nbody/` | `Night`：DT；`NBodyCore`；`targets`：targetById |
 
-首頁的八台機器另外在 `src/lib/physics/bench/previews/models.ts`，由 `models.test.ts` 守著；雙狹縫那台直接用課裡的 `START`。
+首頁的九台機器另外在 `src/lib/physics/bench/previews/models.ts`，由 `models.test.ts` 守著；雙狹縫那台直接用課裡的 `START`，磁擺那台直接用 `magnets/swing`。
 
 ### 8.3 `npm run check:rf`
 
@@ -649,7 +649,7 @@ GitHub Pages 沒有伺服器端 301，build 產生的是 meta refresh＋noindex�
 
 N 體、交通流、貪吃蛇的規則、塔防、狼煙。改這些的邏輯要自己補測試或實際玩過。
 
-數學 22 課的規則都有測試（`src/lib/math/**/*.test.ts`，長模擬是 `*.sim.test.ts`）；`src/components/math/notes.test.ts` 另外守著「每一則有 id 的筆記都有程式叫它出現」。
+數學每一課的規則都有測試（`src/lib/math/**/*.test.ts`，長模擬是 `*.sim.test.ts`）；`src/components/math/notes.test.ts` 另外守著「每一則有 id 的筆記都有程式叫它出現」。
 
 ---
 
