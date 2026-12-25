@@ -5,7 +5,7 @@
 import { clamp, debug, sound } from '@/lib/kit';
 import { createJobs } from '@/lib/math/numbers/jobs';
 import { factor, isPrime, type Factor } from '@/lib/math/numbers/prime';
-import { lampTone } from '../night';
+import { inView, lampTone } from '../night';
 import { $, openRoom, type Room } from '../room';
 import { DOCKET, STAND_IN, bigOne, draw as pick, opening, report, shoot, verdict, type Case, type Shot, type Trial } from './cases';
 import { chance, coat, crowd, film, frame, gavel, length, light, plan, room as hall, type Plan } from './draw';
@@ -32,7 +32,7 @@ const spread = (list: readonly Factor[]): bigint[] => list.flatMap((f) => Array<
 export function start(root: HTMLElement): void {
   const status = $(root, '.status'), foot = $(root, '.foot'), header = $(root, 'header');
   const asks = $(root, '.asks'), type = $<HTMLFormElement>(root, '.type'), call = $<HTMLFormElement>(root, '.call');
-  const judge = $(root, '.judge'), next = $<HTMLButtonElement>(root, '.next'), draw = $<HTMLButtonElement>(root, '.draw');
+  const judge = $(root, '.judge'), prime = $(judge, '.prime'), fake = $(judge, '.fake'), next = $<HTMLButtonElement>(root, '.next'), draw = $<HTMLButtonElement>(root, '.draw');
   const chips = [...asks.querySelectorAll<HTMLButtonElement>('[data-ask]')], own = $<HTMLButtonElement>(root, '.own');
 
   /** DOCKET 的第幾案；審完之後就一直是 DOCKET.length */
@@ -92,6 +92,9 @@ export function start(root: HTMLElement): void {
     asks.classList.toggle('off', struck >= 0);
     judge.hidden = done;
     judge.classList.toggle('off', struck >= 0);
+    // 都露餡了，黃色就不該還停在「是質數」
+    prime.classList.toggle('main', !caught());
+    fake.classList.toggle('main', caught());
     next.hidden = !done;
     for (const b of [...chips, own]) b.hidden = !!trial.big;
     draw.hidden = !trial.big;
@@ -135,7 +138,8 @@ export function start(root: HTMLElement): void {
     finish();
     guilty = as;
     struck = 0;
-    tell(guilty ? '你判他是冒牌貨。' : '你判他是質數，放人。');
+    // 示範的時候不是「你」判的
+    tell(`${room.touched ? '你' : ''}判他是${guilty ? '冒牌貨。' : '質數，放人。'}`);
     face();
     if (room.calm) { bang(); struck = 9; }
   }
@@ -159,12 +163,19 @@ export function start(root: HTMLElement): void {
   const touch = () => { room.touched = true; };
   foot.addEventListener('focusin', () => { held = true; });
   foot.addEventListener('focusout', (e) => { if (e.relatedTarget && !foot.contains(e.relatedTarget as Node)) held = false; });
+  // 捲到下面看文章時，空白鍵是捲頁。剛按過的按鈕還拿著焦點的話，會變成替上面出題
+  addEventListener('scroll', () => {
+    const now = document.activeElement;
+    if (!(now instanceof HTMLButtonElement) || !foot.contains(now) || inView(root)) return;
+    held = false;
+    now.blur();
+  }, { passive: true });
   foot.addEventListener('pointerdown', touch);
   foot.addEventListener('keydown', touch);
   for (const b of chips) b.addEventListener('click', () => { touch(); ask(BigInt(b.dataset.ask!)); });
   draw.addEventListener('click', () => { touch(); ask(pick(trial.n)); });
-  $(judge, '.prime').addEventListener('click', () => { touch(); strike(false); });
-  $(judge, '.fake').addEventListener('click', () => { touch(); strike(true); });
+  prime.addEventListener('click', () => { touch(); strike(false); });
+  fake.addEventListener('click', () => { touch(); strike(true); });
   next.addEventListener('click', () => { touch(); if (fell > DEAF) forward(); });
 
   const field = $<HTMLInputElement>(type, 'input'), named = $<HTMLInputElement>(call, 'input');

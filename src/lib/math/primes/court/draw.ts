@@ -217,7 +217,7 @@ export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: 
   const door = { x: hx + hw * 0.09, w: hw * 0.3, h: body * 0.66 }, win = { x: hx + hw * 0.53, y: ground - body * 0.86, w: hw * 0.38, h: body * 0.5 };
   dot(g, hx + hw * 0.5, ground - body - h * 0.09, h * 0.075, C.cream);
   text(g, '1', hx + hw * 0.5, ground - body - h * 0.086, h * 0.11, C.ink);
-  box(g, door.x, ground - door.h, door.w, door.h, way === 'new' && home && shot!.stops.length > 1 ? C.cream : C.ink);
+  box(g, door.x, ground - door.h, door.w, door.h, way === 'new' && home ? C.cream : C.ink);
   box(g, win.x - 3, win.y - 3, win.w + 6, win.h + 6, end === 'window' ? C.red : C.steel);
   box(g, win.x, win.y, win.w, win.h, lit ? C.cream : C.ink);
 
@@ -279,8 +279,8 @@ export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: 
     }
   }
 
-  // 到家了：站在門口（看得到門的時候），不然就只看到窗戶亮著、裡面有人
-  if (end === 'home' && way === 'new' && shot.stops.length > 1) inside(g, door.x, ground - door.h, door.w, door.h, mini * 0.78);
+  // 到家了。有第二台攝影機就站在門口：窗戶留給翻窗的，過關的人不能也畫在窗戶裡
+  if (end === 'home' && way === 'new') inside(g, door.x, ground - door.h, door.w, door.h, mini * 0.78);
   else if (lit) inside(g, win.x, win.y, win.w, win.h, mini * (end === 'window' ? 0.75 : 0.8));
   if (end === 'window') shards(g, win.x + win.w / 2, win.y + win.h / 2, u, t - length(shot));
 
@@ -288,8 +288,9 @@ export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: 
   const total = n - 1n, walked = big ? total : (total * BigInt(Math.round(ease.outCubic(count) * 1000))) / 1000n;
   const line = big ? `拿 ${plate(shot.a)} 考他` : `每步乘 ${shot.a}，走 ${walked} 步`;
   g.font = `${small + 2}px Huninn, sans-serif`;
-  const long = g.measureText(line).width;
-  text(g, line, 12 + long / 2, small + 6, small + 2, C.cream);
+  // 舊問法只有左半邊是黑的，字不要跨到隔壁去
+  const long = g.measureText(line).width, fit = way === 'old' ? Math.min(1, (hx - tw * 1.35 - 18) / long) : 1;
+  text(g, line, 12 + (long * fit) / 2, small + 6, (small + 2) * fit, C.cream);
   if (done) stamp(g, bad, 12, small * 2 + 20, Math.max(20, h * 0.12), t - length(shot));
   g.restore();
 }
@@ -298,9 +299,11 @@ export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: 
 function blind(g: G, w: number, h: number, ground: number, size: number, t?: number) {
   box(g, 0, 0, w, h, '#15131f');
   box(g, w, 0, 2, h, C.wall);
-  text(g, '這一段沒拍到', w / 2, ground - size * 3.2, size + 1, C.dim);
+  // 矮的時候往下讓，不要被「露餡」的章壓到
+  const y = Math.max(ground - size * 3.2, size * 3 + 22 + Math.max(20, h * 0.12) * 1.32);
+  text(g, '這一段沒拍到', w / 2, y, size + 1, C.dim);
   // 走路的聲音從裡面傳出來
-  if (t !== undefined) for (let i = 0; i < 3; i++) { g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 9 - i)); dot(g, w / 2 + (i - 1) * 14, ground - size * 1.4, 3, C.cream); g.globalAlpha = 1; }
+  if (t !== undefined) for (let i = 0; i < 3; i++) { g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 9 - i)); dot(g, w / 2 + (i - 1) * 14, y + size * 1.8, 3, C.cream); g.globalAlpha = 1; }
 }
 
 function inside(g: G, x: number, y: number, w: number, h: number, tall: number) {

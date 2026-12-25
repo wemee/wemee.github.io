@@ -113,7 +113,7 @@ export function verdict({ n, way, big, factors, shots }: Trial, guilty: boolean)
   const caught = shots.find((s) => s.end !== 'home'), asked = shots.length;
   if (factors.length === 1) {
     if (guilty) return `冤枉啊。大衣裡就他一個人，${big ? '他' : `${n} `}真的是質數。`;
-    if (big) return asked ? `燈亮了，真的是質數。你問 ${asked} 題就敢判，電腦會問幾十題。` : '燈亮了，真的是質數。可是你一題都沒問，膽子很大。';
+    if (big) return asked ? `燈亮了，真的是質數。你問 ${asked} 題${asked < 20 ? '就敢判，電腦會問幾十題' : '才判，跟電腦一樣小心'}。` : '燈亮了，真的是質數。可是你一題都沒問，膽子很大。';
     return `燈亮了，大衣裡就他一個人。${n} 真的是質數。`;
   }
   const list = factors.join(' × ');
