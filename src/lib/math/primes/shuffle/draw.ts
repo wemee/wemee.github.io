@@ -80,7 +80,7 @@ export function drawTrail(g: G, a: Area, trail: readonly number[]) {
   }
   const room = a.w >= 700 ? 14 : 7;
   const tail = trail.slice(-room).join(' → ');
-  text(g, `它在第幾張：${trail.length > room ? '… ' : ''}${tail}`, a.x + a.w / 2, a.y + a.h - 8, a.w >= 700 ? 16 : 13, NIGHT.dim);
+  text(g, `白框那張在第幾張：${trail.length > room ? '… ' : ''}${tail}`, a.x + a.w / 2, a.y + a.h - 8, a.w >= 700 ? 16 : 13, NIGHT.dim);
 }
 
 export interface BarsLook {

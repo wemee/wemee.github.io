@@ -151,7 +151,7 @@ function shuffling(root: HTMLElement) {
     room.loop.step(0);
   });
   holdable($<HTMLButtonElement>(root, '[data-do="one"]'), once, (on) => {
-    if (on) { if (!returned && guess) { holding = auto = true; } }
+    if (on) { if (!returned && guess) { holding = auto = true; say('連洗中。放手就停。'); } }
     else if (holding) holding = auto = false;
   });
   run.addEventListener('click', () => {
@@ -159,7 +159,8 @@ function shuffling(root: HTMLElement) {
     auto = !auto && !returned;
     holding = false;
     label();
-    if (!auto && !returned) say(`停在第 ${count + (anim ? 1 : 0)} 次。`);
+    if (auto) say('一路洗下去。');
+    else if (!returned) say(`停在第 ${count + (anim ? 1 : 0)} 次。`);
     // 不要動畫的人直接洗到底
     if (auto && room.calm) { while (!returned) start(0); room.loop.step(0); }
   });
@@ -250,7 +251,7 @@ function decimal(root: HTMLElement) {
     home();
     status.textContent = n === p - 1
       ? p === 7 ? `${k} ÷ 7 繞滿 6 格：${word}。下面按 ×2 到 ×7 試試。` : `1 ÷ ${p} 繞滿 ${n} 格，盤子亮了。`
-      : p === 53 ? '剛才洗牌洗滿的 53，除小數只繞 13 格就回頭。' : `1 ÷ ${p} 只繞 ${n} 格就回頭。不是每個質數都繞滿。`;
+      : p === 53 ? '洗牌洗滿的 53，除小數只繞 13 格就回頭。' : `1 ÷ ${p} 只繞 ${n} 格就回頭。不是每個質數都繞滿。`;
   }
   function land() {
     moving = false; t = 0; steps++;
@@ -294,7 +295,7 @@ function decimal(root: HTMLElement) {
   for (const b of times) b.addEventListener('click', () => {
     room.touched = true;
     pick(7, Number(b.dataset.times));
-    if (k === 7) status.textContent = '× 7 忽然變成 999999。因為 7 × 142857 = 999999。';
+    if (k === 7) status.textContent = '× 7 忽然變成 999999。七份 0.142857… 加起來是 1，也就是 0.999999…';
     else if (room.calm) { steps = 6; finished(); }
     else { auto = true; status.textContent = `142857 × ${k}，換個地方出發。`; }
     room.loop.step(0);

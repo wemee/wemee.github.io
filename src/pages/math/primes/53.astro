@@ -116,6 +116,11 @@ const evens = Array.from({ length: 30 }, (_, i) => i * 2 + 2);
   .sizes .key { min-width: 0; padding: 0; }
   .sizes .key[data-full='true']:not(:hover) { border-color: var(--yellow); color: var(--yellow); }
   .sizes .key[data-full='false']:not(:hover) { color: var(--dim); }
+  /* 觸控沒有真的滑過，點完黏住的 :hover 不能吃掉黃框和灰字 */
+  @media (hover: none) {
+    .sizes .key[data-full='true']:hover { border-color: var(--yellow); background: var(--ink); color: var(--yellow); }
+    .sizes .key[data-full='false']:hover { border-color: var(--edge); background: var(--ink); color: var(--dim); }
+  }
   .sizes .key[data-now] { box-shadow: 0 0 0 3px var(--cream); }
 
   .times, .primes-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
