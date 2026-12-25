@@ -10,6 +10,8 @@ type Phase = 'draw' | 'read' | 'seek' | 'prime';
 
 /** 整張翻成數字要幾秒、前三次慢慢猜每次幾秒、全部大約幾秒猜完 */
 const READ = 1.1, SLOW = 0.36, SEEK = 2.7;
+/** 第一次看的人還要讀底下那句「亮的是 8」，翻慢一點 */
+const FIRST_READ = 2;
 const COUNT = ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 
 const rowCol = (i: number) => `第 ${Math.floor(i / SIDE) + 1} 列第 ${(i % SIDE) + 1} 格`;
@@ -34,6 +36,8 @@ export function start(root: HTMLElement): void {
   /** 訪客找到或看過答案的格子 */
   let known: number[] = [];
   let undone = false;
+  /** 上次按「指給我看」那顆是什麼時候 */
+  let told = 0;
   /** 放大鏡對著哪裡（畫布座標）；finger 的話鏡片要讓到手指上方 */
   let aim: { x: number; y: number; finger: boolean } | null = null;
   let cursor: number | undefined;
@@ -86,7 +90,7 @@ export function start(root: HTMLElement): void {
     if (trials.length > 26) trials.splice(0, trials.length - 26);
     const n = guess.changes.length, before = tried[played - 2]?.changes.length;
     if (before && n > before) say(`改${COUNT[before]}格都沒中，改${COUNT[n]}格看看。`);
-    fine.textContent = `第 ${played} 次${slow ? (guess.by > 0 ? `：被 ${guess.by} 分掉了` : '：算過了，不是') : ''}`;
+    fine.textContent = `第 ${played} 次${n ? '' : '，先不改'}${slow ? (guess.by > 0 ? `：被 ${guess.by} 分掉了` : '：算過了，不是') : ''}`;
     sound.tone({ freq: slow ? 196 : 240 + (played % 7) * 36, type: 'triangle', release: slow ? 0.12 : 0.04, gain: slow ? 0.14 : 0.08, id: 'try', gap: 45 });
   }
 
@@ -95,12 +99,13 @@ export function start(root: HTMLElement): void {
     prime = shown = apply(original, guess.changes);
     trials = [];
     known = [];
+    told = -1;
     hop = room.calm ? 0 : 1;
     go('prime');
     const n = guess.changes.length;
     show.hidden = !n;
     show.textContent = '指給我看';
-    say(`第 ${played} 次就中，這張圖是一個 ${CELLS} 位的質數。${n ? `只改了${COUNT[n]}格，找得到嗎？` : '一格都沒改，它本來就是。'}`, '嚴格說是幾乎確定：它通過了 40 輪隨機檢查。');
+    say(`第 ${played} 次中了，這張圖是一個 ${CELLS} 位的質數。${n ? `只改了${COUNT[n]}格，找得到嗎？` : '一格都沒改，它本來就是。'}`, '嚴格說是幾乎確定：它通過了 40 輪隨機檢查。');
     sound.thud({ freq: 110 });
     sound.chord(['G4', 'B4', 'D5', 'G5'], { strum: 0.05, gain: 0.3 });
   }
@@ -124,7 +129,9 @@ export function start(root: HTMLElement): void {
 
   /** 先指出來；指過了就變成開關：改回去，燈就熄 */
   function reveal() {
-    if (!hit) return;
+    // 連點兩下的人要看的是答案，不要第二下就把它改回去
+    if (!hit || clock - told < 0.5) return;
+    told = clock;
     if (known.length < hit.changes.length) {
       known = hit.changes.map((c) => c.at);
       say(`在這裡：${known.map((at) => `${rowCol(at)}，${swapped(at)}`).join('；')}。`);
@@ -221,15 +228,18 @@ export function start(root: HTMLElement): void {
   /* ---- 按鈕 */
   main.addEventListener('click', () => {
     room.touched = true;
-    if (phase === 'draw') return seek();
+    if (phase === 'draw') return void writing.then(seek);
+    if (phase !== 'prime') return;
     // 一路連點過來的人，手停下來之前不要把結果收走
-    if (phase !== 'prime' || clock < 0.8) return;
+    if (clock < 0.8) { clock = Math.min(clock, 0.3); return; }
     if (!mine) lit.fill(false);
     toDraw(mine ? undefined : '換你畫。拖過去就亮，沿著亮的拖就擦掉。');
   });
   $(root, '.clear').addEventListener('click', () => { room.touched = mine = true; lit.fill(false); toDraw(); });
   show.addEventListener('click', reveal);
 
+  /** 字還在變成點陣（字型要下載）。這時候按下去要等它，不然猜的是上一張圖 */
+  let writing = Promise.resolve();
   async function write() {
     const last = [...new Intl.Segmenter('zh-Hant').segment(word.value.trim())].at(-1)?.segment;
     word.value = last ?? '';
@@ -240,10 +250,11 @@ export function start(root: HTMLElement): void {
     if (word.value === last && phase === 'draw') lit = picture;
   }
   // 注音打到一半還不是字，等選好了再畫
-  word.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) void write(); });
-  word.addEventListener('compositionend', () => void write());
+  word.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) writing = write(); });
+  word.addEventListener('compositionend', () => { writing = write(); });
   word.addEventListener('focus', () => word.select());
-  word.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { word.blur(); seek(); } });
+  // 229：Safari 選字按的那下 Enter，isComposing 已經是 false 了
+  word.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { word.blur(); void writing.then(seek); } });
 
   // 捲下去讀文章時，焦點還留在剛按過的按鈕上，空白鍵要拿來捲頁
   root.addEventListener('keydown', (e) => { if (e.code === 'Space' && !inView(root) && e.target instanceof HTMLButtonElement) e.target.blur(); }, true);
@@ -254,7 +265,7 @@ export function start(root: HTMLElement): void {
     setTimeout(() => { b.textContent = was; }, 1600);
   };
   copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(prime); flash(copy, '複製好了'); } catch { flash(copy, '複製不了'); }
+    try { await navigator.clipboard.writeText(shown); flash(copy, '複製好了'); } catch { flash(copy, '複製不了'); }
   });
   save.addEventListener('click', async () => {
     const canvas = document.createElement('canvas');
@@ -286,7 +297,7 @@ export function start(root: HTMLElement): void {
       if (phase === 'draw' && !touched && !calm && now > 1.2) seek();
       if (phase === 'read') {
         const before = Math.floor(read / SIDE);
-        read = calm ? CELLS : Math.min(CELLS, (clock / READ) * CELLS);
+        read = calm ? CELLS : Math.min(CELLS, (clock / (mine ? READ : FIRST_READ)) * CELLS);
         if (Math.floor(read / SIDE) > before) sound.tone({ freq: 300 + before * 14, type: 'triangle', release: 0.04, gain: 0.07, id: 'read' });
         if (read === CELLS) { go('seek'); say('換掉一格，看是不是質數。不是就換別格。'); }
       } else if (phase === 'seek') {
@@ -323,6 +334,6 @@ export function start(root: HTMLElement): void {
   go('draw');
   say(room.calm ? '按下去，這張圖就會變成質數。想先改幾筆也可以。' : '');
   void document.fonts.load('20px Huninn', '0123456789');
-  debug({ loop: room.loop, play: { seek, reveal, point, get phase() { return phase; }, get hit() { return hit; }, get prime() { return prime; }, get tried() { return tried.length; }, get lit() { return lit; } } });
+  debug({ loop: room.loop, play: { seek, reveal, point, get phase() { return phase; }, get hit() { return hit; }, get prime() { return prime; }, get shown() { return shown; }, get tried() { return tried.length; }, get lit() { return lit; } } });
   room.loop.start();
 }
