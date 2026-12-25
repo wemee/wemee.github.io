@@ -111,7 +111,7 @@ export const make: MakePlay = (stage, panel) => {
   /** 訪客接手：停掉自己在演的 */
   function take() {
     if (every) tell(`停在長 ${len}。`);
-    else if (demo) tell(HOW);
+    else if (trip || demo) { if (comb) combSay(); else tell(HOW); }
     trip = null;
     every = null;
     demo = false;
@@ -172,6 +172,7 @@ export const make: MakePlay = (stage, panel) => {
     if (!comb) return idle ? runEvery() : run();
     if (stage.calm) { combTo(FULL); return combSay(); }
     const from = Math.abs(combAt - FULL) < 1 ? 101 : combAt;
+    tell('一步一步找，找到十盞全亮為止。');
     trip = { from, to: FULL, t: 0, secs: clamp(Math.abs(FULL - from) / 16, 1.2, 4), pow: 1, done: combSay };
   });
   shorter.addEventListener('click', () => { take(); pick(len - 1); });

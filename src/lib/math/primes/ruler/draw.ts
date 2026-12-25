@@ -120,8 +120,15 @@ function skyline(g: G, p: Plan, v: Pick<View, 'city' | 'built' | 'pick' | 'score
   if (v.score) {
     const size = 42, half = v.score.length * size * 0.28, y = p.horizon - Math.max(h, 8) - 27;
     const at = clamp(cx, half + 8, p.left + p.far - half);
-    text(g, v.score, at, y, size, NIGHT.yellow);
-    text(g, '分', at + half + 15, y + 7, 20, NIGHT.dim);
+    // 矮樓的分數會疊在隔壁高樓上，先描一圈夜空色
+    g.strokeStyle = NIGHT.ink;
+    g.lineJoin = 'round';
+    for (const line of [10, 0]) {
+      for (const [s, x, dy, px, color] of [[v.score, at, 0, size, NIGHT.yellow], ['分', at + half + 15, 7, 20, NIGHT.cream]] as const) {
+        text(g, s, x, y + dy, px, line ? NIGHT.ink : color);
+        if (line) { g.lineWidth = line; g.strokeText(s, x, y + dy); }
+      }
+    }
   }
   g.globalAlpha = 1;
 }

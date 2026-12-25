@@ -18,8 +18,8 @@ const rooms: { area: Area; name: string; href: string; go: string }[] = [
   { area: 'lab', name: '程式', href: '/lab/', go: '執行這一格' },
   { area: 'maze', name: '迷宮', href: '/maze/', go: '倒水下去' },
 ];
-/** 一區有幾件：有課的不把封面算進去 */
-const count = (area: Area) => worksByArea(area).filter((w) => !lessonsOf(w.id).length).length;
+/** 一區有幾件：有課的不把封面算進去。質數路自己就能玩，要算 */
+const count = (area: Area) => worksByArea(area).filter((w) => w.id === 'primes' || !lessonsOf(w.id).length).length;
 
 /* 每一間的招牌字都是那一區自己的字體，只下載用得到的那幾個字 */
 const font = (family: string, text: string) =>
