@@ -77,7 +77,7 @@ export function feed(root: HTMLElement) {
     const p = by![0];
     if (rule === 'even') return `${n} 是偶數，2 除得盡。偶數果子全爛了。`;
     if (rule === 'five') return `5 結尾的，5 都除得盡。這顆也爛了。`;
-    if (p === 3 && ++threes === 3) return '又是 3。每一節加起來是 3 的倍數，就會死。';
+    if (p === 3 && ++threes === 3) return '又是 3。把每一節加起來，是 3 的倍數就會死。';
     return `${n} 被 ${p} 除得盡${drop ? '，尾巴也掉一節' : ''}。`;
   }
 
