@@ -188,9 +188,9 @@ const portrait: Figure = {
     FACE.forEach((line, row) => [...line].forEach((c, col) => {
       const x = x0 + (col + 0.5) * cell, y = y0 - (row + 0.5) * cell;
       const hit = changed && row === 7 && col === 11;
-      const on = c === '8' && !hit;
+      const on = c === '8';
       if (on) p.dot([x, y], { color: YELLOW, r: 0.46 * cell * p.ux, seed: row * 12 + col });
-      p.text(on ? '8' : '1', [x, y], { pen: hit ? 'red' : on ? 'ink' : 'pencil', size: cell * p.ux * 1.05, align: 'center', baseline: 'middle', halo: false });
+      p.text(hit ? '9' : on ? '8' : '1', [x, y], { pen: hit ? 'red' : on ? 'ink' : 'pencil', size: cell * p.ux * 1.05, align: 'center', baseline: 'middle', halo: false });
       if (hit) p.circle([x, y], 0.6, { pen: 'red', seed: 7, width: 3 });
     }));
   },
