@@ -59,8 +59,8 @@ function board(g: G, s: Scene, v: RaceView, ground: number) {
 
   for (const [team, count, side] of [[1, one, -1], [3, three, 1]] as const) {
     const x = cx + side * half * 0.6;
-    text(g, `餘 ${team} 隊`, x - 34, top + 12, 18, TEAM[team]);
-    text(g, count, x + 30, top + 12, 30, TEAM[team]);
+    text(g, `餘 ${team} 隊`, x - 40, top + 12, 18, TEAM[team]);
+    text(g, count, x + 34, top + 12, 30, TEAM[team]);
     if (v.bet === team) text(g, '▲ 你押的', x, top + 34, 13, NIGHT.cream);
   }
 
@@ -144,7 +144,8 @@ export function paintRows(g: G, s: Scene, v: RowsView) {
     g.roundRect(b.x, b.y, b.w, b.h, 10);
     g.fill();
     g.lineWidth = v.guess === k ? 3 : 1;
-    g.strokeStyle = v.guess === k ? NIGHT.yellow : NIGHT.steel;
+    // 你選的那排：猜中是黃框，猜錯是紅框（這條路上黃色是中了）
+    g.strokeStyle = v.guess !== k ? NIGHT.steel : k === real ? NIGHT.yellow : NIGHT.red;
     g.stroke();
 
     const at = (i: number): [number, number] => [b.x + 6 + b.cell * ((i % b.cols) + 0.5), b.y + 28 + b.cell * (Math.floor(i / b.cols) + 0.5)];
@@ -175,10 +176,12 @@ export function paintRows(g: G, s: Scene, v: RowsView) {
 
     const name = k === 0 ? '上面' : '下面';
     let label = name;
-    if (open) {
+    // 哪排是真的等圈完才寫，數的時候還能自己猜
+    if (open && v.shown < 1) label = `${name}　同色相鄰 ${count} 處`;
+    else if (open) {
       const who = k === real ? (kind === 'tail' ? `真的，從 ${start} 那盞起` : `數學，從 ${start} 起`) : kind === 'tail' ? '打亂的' : '銅板';
       label = `${name}是${who}　同色相鄰 ${count} 處`;
     }
-    text(g, label, b.x + b.w / 2, b.y + 14, s.w < 640 ? 14 : 17, open && k === real ? NIGHT.yellow : NIGHT.cream);
+    text(g, label, b.x + b.w / 2, b.y + 14, s.w < 640 ? 14 : 17, v.shown >= 1 && open && k === real ? NIGHT.yellow : NIGHT.cream);
   });
 }

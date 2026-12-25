@@ -20,6 +20,7 @@ export const make: MakePlay = (stage, panel) => {
   link.textContent = `${chowla.name}：${chowla.state}`;
 
   let mode: 'race' | 'rows' = 'race';
+  let switchedAt = -1;
 
   /* 賽跑 */
   let demo = !stage.calm;
@@ -73,13 +74,8 @@ export const make: MakePlay = (stage, panel) => {
     const s = racing ? raceSay() : rowsSay();
     if (say.textContent !== s) say.textContent = s;
     link.hidden = !(mode === 'rows' && round.kind === 'parts' && open && shown >= 1);
-    const show = (el: HTMLElement, on: boolean) => {
-      if (el.hidden === !on) return;
-      const had = document.activeElement === el;
-      el.hidden = !on;
-      // 鍵盤的人按下去按鈕就不見了，把焦點接到旁邊
-      if (had && !on) panel.querySelector<HTMLElement>('button:not([hidden]):not(:disabled)')?.focus();
-    };
+    const held = panel.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const show = (el: HTMLElement, on: boolean) => { if (el.hidden === on) el.hidden = !on; };
     for (const b of teams) { show(b, racing); b.disabled = t !== null; }
     show(toRows, racing);
     toRows.classList.toggle('main', done);
@@ -90,6 +86,8 @@ export const make: MakePlay = (stage, panel) => {
     other.textContent = round.kind === 'tail' ? '換一種塗法' : '回尾數那種';
     other.classList.toggle('main', round.kind === 'tail');
     again.classList.toggle('main', round.kind === 'parts');
+    // 鍵盤的人按下去按鈕就不見了，等整排換完再把焦點接到第一顆
+    if (held?.hidden) panel.querySelector<HTMLElement>('button:not([hidden]):not(:disabled)')?.focus({ preventScroll: true });
     stage.ask(racing
       ? done ? '長遠看兩隊各半，偏的是領先的時間。1853 年 Chebyshev 就注意到了。' : null
       : round.kind === 'tail' ? '一排是真的，一排是打亂的。' : '一排是數學，一排是銅板。');
@@ -161,8 +159,10 @@ export const make: MakePlay = (stage, panel) => {
 
   teams[0].addEventListener('click', () => start(1));
   teams[1].addEventListener('click', () => start(3));
-  toRows.addEventListener('click', () => show('rows'));
-  back.addEventListener('click', () => show('race'));
+  // 兩顆換段的鈕位置很近，連點兩下不要進去又馬上出來
+  const turn = (next: 'race' | 'rows') => { if (stage.now - switchedAt > 0.5) { switchedAt = stage.now; show(next); } };
+  toRows.addEventListener('click', () => turn('rows'));
+  back.addEventListener('click', () => turn('race'));
   picks[0].addEventListener('click', () => pick(0));
   picks[1].addEventListener('click', () => pick(1));
   // 連點過頭不要把剛揭曉的結果洗掉
