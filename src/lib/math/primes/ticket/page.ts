@@ -122,6 +122,8 @@ function real(root: HTMLElement) {
 
   go.addEventListener('click', () => {
     if (worker) return stop(result());
+    // 走一步要三、四百 MB。記憶體太小的手機會整個分頁被關掉，先說不要跑（Chrome 才問得到）
+    if (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4) { stop('你這台的記憶體裝不下一整列，硬跑會把分頁擠掉，還是算了。'); go.hidden = true; return; }
     step = 0;
     times = [];
     go.textContent = '不跑了';

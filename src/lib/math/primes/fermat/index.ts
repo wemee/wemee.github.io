@@ -96,7 +96,7 @@ function bet(root: HTMLElement) {
 export function start(): void {
   const el = (id: string) => document.getElementById(id)!;
   // 畫布上的字要先叫字型來，不然第一次畫會用系統字
-  void document.fonts.load('20px Huninn', '0123456789,×=+−?餘滅了會亮一定看吧！⋯咦繞地球第圈步拆不開FAEJK');
+  void document.fonts.load('20px Huninn', '0123456789,×=+−?餘滅了會亮一定看吧！⋯咦當然還用問繞地球第圈步是費馬的燈FAEJK');
   const one = bet(el('bet')), two = polygon(el('compass'));
   // 滑鼠和手指點過的按鈕不留焦點，不然捲下去讀文章時按空白鍵，會再按到它一次
   for (const id of ['bet', 'compass']) el(id).addEventListener('click', (e) => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); }, true);

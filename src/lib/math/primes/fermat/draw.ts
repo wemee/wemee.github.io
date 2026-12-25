@@ -135,9 +135,9 @@ function string(g: G, f: Frame, b: Bet, alpha: number) {
   for (let i = -1; i <= 6; i++) { const p = at(i); g.lineTo(p.x, p.y); }
   g.stroke();
   LINE.forEach((n, i) => {
-    const p = at(i), on = i < b.lit, r = 9;
-    if (on) { g.globalAlpha = alpha * 0.22; dot(g, p.x, p.y + r + 2, r * 2, NIGHT.yellow); g.globalAlpha = alpha; }
-    dot(g, p.x, p.y + r + 2, r, on ? NIGHT.yellow : NIGHT.wall);
+    const p = at(i), on = i < b.lit, r = 9, hue = i === LAST && b.phase === 'fade' ? NIGHT.red : NIGHT.yellow;
+    if (on) { g.globalAlpha = alpha * 0.22; dot(g, p.x, p.y + r + 2, r * 2, hue); g.globalAlpha = alpha; }
+    dot(g, p.x, p.y + r + 2, r, on ? hue : NIGHT.wall);
     const label = on ? (i < LAST ? String(n) : '') : i === LAST && b.dead ? '滅了' : i === b.round ? '?' : '';
     text(g, label, p.x, p.y + 38, 17, on ? NIGHT.yellow : i === LAST && b.dead ? '#ff6a55' : NIGHT.cream);
   });
@@ -145,6 +145,9 @@ function string(g: G, f: Frame, b: Bet, alpha: number) {
 }
 
 /* ------------------------------------------------ 費馬 */
+
+/** 每一盞他怎麼說。一盞比一盞有把握，最後才好笑 */
+const SURE = ['會亮', '會亮', '會亮', '當然亮', '還用問？', '一定亮！'];
 
 /** 費馬：長捲髮、白領子。一路跟著你，每盞都說會亮 */
 function host(g: G, f: Frame, b: Bet, x: number, ground: number, u: number) {
@@ -167,7 +170,7 @@ function host(g: G, f: Frame, b: Bet, x: number, ground: number, u: number) {
   dot(g, 2, -62, 1.5, NIGHT.ink);
   poly(g, [[-8, -50], [6, -50], [3, -41], [-1, -46], [-5, -41]], NIGHT.cream);
   g.restore();
-  const words = b.split ? '' : b.dead ? '⋯⋯' : b.phase === 'fade' ? '咦？' : b.phase === 'lit' ? (b.round === LAST ? '看吧！' : '看吧') : b.round === LAST ? '一定亮' : '會亮';
+  const words = b.split ? '' : b.dead ? '⋯⋯' : b.phase === 'fade' ? '咦？' : b.phase === 'lit' ? (b.round === LAST ? '看吧！' : '看吧') : SURE[b.round]!;
   if (words && !(b.stone && !b.split)) bubble(g, x, ground - 122 * u, words, 19 * Math.max(u, 0.8), f.w);
 }
 

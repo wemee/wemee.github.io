@@ -40,9 +40,11 @@ describe('費馬那串數', () => {
     expect(say(65537)).toBe('65537');
   });
   it('告示牌的現況改了，這裡的那排燈也要跟著改', () => {
-    const { status, state } = caseOf('fermat');
+    const { status, state, short } = caseOf('fermat');
     expect(state).toBe('未解');
     expect(status).toContain(`F${DARK.from} 到 F${DARK.to}`);
+    // F0 是第一個，所以 F5 是第六個、F32 是第三十三個
+    expect(short).toContain('第六個到第三十三個');
     expect(status).toContain(`不知道的是 F${DARK.unknown}`);
     expect(status).toContain(`F${DARK.nobody[0]} 和 F${DARK.nobody[1]}`);
   });

@@ -151,7 +151,7 @@ function plain(g: G, cx: number, cy: number, R: number, n: number, t: number) {
 /** 拆開的樣子寫在底下：行的是黃的，不行的那一塊是紅的 */
 function sum(g: G, cx: number, y: number, n: number) {
   const list = parts(n), color = (why: string) => (why === 'ok' ? NIGHT.yellow : RED);
-  const words: [string, string][] = list.length === 1 ? [[String(n), color(list[0]!.why)], [' 拆不開', NIGHT.cream]] : [[`${n} = `, NIGHT.cream]];
+  const words: [string, string][] = list.length === 1 ? [[String(n), color(list[0]!.why)], [list[0]!.why === 'ok' ? ' 是費馬的燈' : ' 不是費馬的燈', NIGHT.cream]] : [[`${n} = `, NIGHT.cream]];
   if (list.length > 1) list.forEach(({ p, why }, i) => { if (i) words.push([' × ', NIGHT.cream]); words.push([String(p), color(why)]); });
   text(g, '', 0, 0, 28, NIGHT.cream);
   const sizes = words.map(([s]) => g.measureText(s).width);

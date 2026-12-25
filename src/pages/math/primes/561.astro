@@ -47,7 +47,8 @@ import { ASKS } from '@/lib/math/primes/court/cases';
   <section class="read">
     <h2>出一題，就是叫他散步</h2>
     <p>從 1 號家門出發，每一步把門牌乘上你挑的數，超過台上那個數 n 就一直減 n，總共走 n − 1 步。n 是質數的話，一定剛好回到 1 號，這是費馬發現的。可惜反過來不成立：拿 2 到 559 去考 561，558 題裡有 318 題回得了家，剩下的全是 3、11、17 的倍數。這種數叫卡邁克爾數，1994 年有人證明它有無限多個。</p>
-    <p>第二台攝影機拍的是最後幾張照片，後一張的步數是前一張的兩倍，門牌是前一張的平方，一樣超過 n 就減。平方之後變成 1，質數的前一張只可能是 1 或 n − 1。561 的前一張卻是 67：67 × 67 = 8 × 561 + 1，所以 66 × 68 是 561 的倍數，可是兩個數各自都不是，他的因數被拆到兩邊去了。這招叫 Miller–Rabin，題目隨便抽，假的每題最多 1/4 騙得過。電腦找大質數就是這樣一題一題問，<a href="/math/primes/181/">把圖變成質數</a>靠的也是這招。</p>
+    <p>第二台攝影機拍的是最後幾張照片，後一張的門牌是前一張的平方，一樣超過 n 就減。n 是質數的話，平方之後變成 1 的，前一張只可能是 1 或 n − 1。561 的前一張卻是 67，所以說他翻窗。</p>
+    <p>這招叫 Miller–Rabin。題目隨便抽，假的每題最多 1/4 騙得過，電腦找大質數就是這樣一題一題問。<a href="/math/primes/181/">把圖變成質數</a>靠的也是這招。</p>
     <p>有從不出錯的老方法嗎？有。把 1 一路乘到 n − 1 再加 1，n 除得盡就是質數，除不盡就不是。這是 Wilson 定理，缺點是慢到沒有人用。還有，「古代中國人早就會費馬這招」是誤傳，源頭是十九世紀李善蘭寫錯的一段話，加上西方人翻譯翻錯。</p>
     <p class="from">出處：<a href="https://en.wikipedia.org/wiki/Carmichael_number">卡邁克爾數</a>、<a href="https://en.wikipedia.org/wiki/Miller%E2%80%93Rabin_primality_test">Miller–Rabin</a>、<a href="https://tip.golang.org/src/crypto/internal/fips140/rsa/keygen.go">Go 語言怎麼挑質數</a>、<a href="https://en.wikipedia.org/wiki/Wilson%27s_theorem">Wilson 定理</a>、<a href="https://projecteuclid.org/journals/taiwanese-journal-of-mathematics/volume-12/issue-4/ON-THE-MYTH-OF-AN-ANCIENT-CHINESE-THEOREM-ABOUT-PRIMALITY/10.11650/twjm/1500404988.full">古代中國的誤傳</a></p>
     <p><a href="/math/primes/?at=561">回路上</a></p>

@@ -7,13 +7,15 @@ export type CaseState = '未解' | '有證明，還在等人審' | '有人宣稱
 export interface Source { label: string; url: string }
 
 export interface Case {
-  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz' | 'fermat' | 'mersenne';
+  id: 'riemann' | 'twin' | 'goldbach' | 'chowla' | 'collatz' | 'fermat' | 'mersenne' | 'recipe';
   name: string;
   /** 沒學過也看得懂的一句話 */
   claim: string;
   state: CaseState;
   /** 現在到哪裡了 */
   status: string;
+  /** 畫面上只放得下一句的時候用 */
+  short?: string;
   /** 查證日期 YYYY-MM-DD */
   checked: string;
   /** 第一個最重要，單子正面只放得下它 */
@@ -86,6 +88,7 @@ export const CASES: Case[] = [
     claim: '3、5、17、257、65537 之後，這串數裡還有沒有質數。',
     state: '未解',
     status: '第六個到第三十三個（F5 到 F32）全部確定不是質數，第一個不知道的是 F33。其中 F20 和 F24 確定不是質數，卻沒有人找得到它們的任何一個因數。',
+    short: '第六個到第三十三個，全部確定不是質數。再下一個，沒有人知道。',
     checked: '2026-12-25',
     sources: [
       { label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Fermat_number' },
@@ -104,6 +107,15 @@ export const CASES: Case[] = [
     ],
     play: { label: '抽一張號碼牌', href: '/math/primes/127/' },
   },
+  {
+    id: 'recipe', name: '找大質數的捷徑',
+    claim: '說好要幾位數，不碰運氣就能很快找到一個質數，而且保證找得到。',
+    state: '未解',
+    status: '2023 年有人往前推了一步：有無限多種位數做得到，但不是每一種，而且過程還是要用到亂數。',
+    checked: '2026-12-25',
+    sources: [{ label: '2023 年那篇', url: 'https://arxiv.org/abs/2305.15140' }],
+    play: { label: '畫一張圖，讓電腦去猜', href: '/math/primes/181/' },
+  },
 ];
 
 export const caseOf = (id: Case['id']): Case => CASES.find((c) => c.id === id)!;
@@ -120,7 +132,7 @@ export const POLYA = {
 
 /** 會被刷新的紀錄。文字裡要用到「目前最大」「查到哪裡」就讀這裡 */
 export interface Mark {
-  id: 'prime' | 'twin' | 'goldbach' | 'collatz' | 'riemann';
+  id: 'prime' | 'mersenne' | 'twin' | 'goldbach' | 'collatz' | 'riemann';
   label: string;
   /** 寫給人看的 */
   value: string;
@@ -140,6 +152,10 @@ export const RECORDS: Mark[] = [
   {
     id: 'prime', label: '已知最大的質數', value: '2^136279841 − 1', digits: 41024320, p: 136279841, by: '2024 年 10 月，Luke Durant 與 GIMPS', checked: '2026-12-25',
     sources: [{ label: 'GIMPS', url: 'https://www.mersenne.org/primes/' }],
+  },
+  {
+    id: 'mersenne', label: '梅森質數的號碼，每一個都至少驗過一次，到', value: '1.43 億', n: 1.43e8, by: 'GIMPS', checked: '2026-12-25',
+    sources: [{ label: '進度', url: 'https://www.mersenne.org/report_milestones/' }],
   },
   {
     id: 'twin', label: '已知最大的一對孿生質數', value: '2996863034895 × 2^1290000 ± 1', digits: 388342, by: '2016 年 9 月', checked: '2026-12-25',

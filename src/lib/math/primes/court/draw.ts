@@ -172,7 +172,8 @@ export function gavel(g: G, p: Plan, swing: number, hit: number) {
 export function chance(g: G, p: Plan, k: number, t: number) {
   const s = p.tall / 300, slim = p.w < 760, under = p.screen.y + p.screen.h;
   const x = slim ? p.w - Math.max(74 * s + 14, 56) : p.screen.x + p.screen.w * 0.72, y = slim ? p.floor - 170 * s - 20 : (under + p.floor) / 2 + 14;
-  const share = `1/${odds(k).toLocaleString('en-US')}`;
+  // 二十題以後位數多到看不清楚
+  const share = k < 20 ? `1/${odds(k).toLocaleString('en-US')}` : '不到一兆分之一';
   const size = Math.min(Math.max(17, lerp(0.8 ** (k - 1), 0.8 ** k, ease.outCubic(t)) * (slim ? 34 : 52)), 172 / share.length);
   text(g, '撐得過的假貨最多', x, y - size * 0.5 - 14, slim ? 13 : 16, C.dim);
   text(g, share, x, y, size, C.cream);
@@ -186,7 +187,11 @@ export interface Film {
   shot?: Shot;
   /** 這一題演了幾秒 */
   t: number;
+  /** 第二台攝影機剛裝上來幾秒，黑幕要拉開。早就裝好的不給 */
+  wake?: number;
 }
+/** 黑幕等多久才拉、拉多久 */
+export const CURTAIN = { wait: 0.7, up: 0.5 };
 
 /** 計步器跑多久、一張照片停多久、進門多久 */
 const COUNT = { old: 0.95, new: 0.5 }, HOP = 0.4, ENTER = 0.45;
@@ -196,7 +201,7 @@ export const length = (s: Shot): number => COUNT[s.way] + hops(s) * HOP + (s.end
 /** 走到第幾張照片了，給腳步聲用。還沒開始是 -1 */
 export const frame = (s: Shot, t: number): number => Math.floor((t - COUNT[s.way]) / HOP);
 
-export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: Film) {
+export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t, wake = 9 }: Film) {
   const big = String(n).length > 6;
   const done = !!shot && t >= length(shot), end = done ? shot.end : undefined, bad = !!end && end !== 'home';
   g.save();
@@ -241,7 +246,8 @@ export function film(g: G, { x, y, w, h }: Plan['screen'], { way, n, shot, t }: 
   }
 
   if (!shot) {
-    if (way === 'old') blind(g, hx - tw * 1.35, h, ground, small);
+    const up = way === 'old' ? 0 : clamp((wake - CURTAIN.wait) / CURTAIN.up, 0, 1);
+    if (up < 1) { g.translate(0, -h * ease.inCubic(up)); blind(g, hx - tw * 1.35, h, ground, small); }
     g.restore();
     return;
   }

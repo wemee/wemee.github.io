@@ -63,6 +63,8 @@ export class Booth {
   get now(): Ticket | undefined { return this.tape[this.cur]; }
   get waiting(): number { return this.tape.length - 1 - this.cur; }
   get busy(): boolean { return this.waiting > 0 || this.now?.state === 'run'; }
+  /** 連抽的後面幾張越跑越快，不然十張長得都差不多，看到睡著 */
+  private get rush(): number { return 1 + 0.2 * Math.max(0, this.batch?.indexOf(this.now!) ?? 0); }
   /** 0 沒亮 ～ 1 大燈全亮 */
   get glow(): number { return this.now?.state !== 'win' ? 0 : this.calm ? 1 : Math.min(1, Math.max(0, this.since - 0.5) / 0.25); }
 
@@ -112,7 +114,7 @@ export class Booth {
     t.state = state;
     t.note = note;
     this.since = 0;
-    if (t.drawn && state !== 'drop') { this.drawn++; if (state === 'win') this.won++; }
+    if (t.drawn && state !== 'drop') this.drawn++;
   }
 
   private judge(): void {
@@ -136,21 +138,22 @@ export class Booth {
   private cheer(t: Ticket): void {
     const { p } = t, size = `${comma(digits(p))} 位`;
     t.note = `中了，${size}`;
+    if (t.drawn) this.won++;
     this.hooks.play('win');
     const rank = (KNOWN as readonly number[]).indexOf(p) + 1;
-    this.hooks.say(`整列全暗，中了！${name(p)} 是質數，${size}${this.cur ? `，第 ${rank} 個梅森質數。` : '。換你抽。'}`);
+    this.hooks.say(`整列全暗，中了！${name(p)}\u00a0是質數，${size}${this.cur ? `，第 ${rank} 個梅森質數。` : '。換你抽。'}`);
   }
 
   step(dt: number): void {
     for (const t of this.tape) if (t.out < 1) t.out = Math.min(1, t.out + dt * 4);
-    const pace = this.waiting ? 2.6 : 1;
+    const pace = this.waiting ? 2.6 * this.rush : 1;
     this.pos = this.calm ? this.cur : Math.min(this.cur, this.pos + dt * 3.2 * pace);
     const t = this.now;
     if (t?.state === 'run') this.walk(dt * (this.hurry && this.cur === 0 ? 6 : pace));
     else {
       this.since += dt;
       if (t?.state === 'win' && !t.note && (this.calm || this.since > HUSH)) this.cheer(t);
-      const hold = this.hurry && this.cur === 0 ? 0.7 : HOLD[t?.state ?? 'wait'];
+      const hold = this.hurry && this.cur === 0 ? 0.7 : HOLD[t?.state ?? 'wait'] / (t?.state === 'win' ? 1 : this.rush);
       if (this.waiting && (!t || this.since >= hold)) this.next();
       // 後面又抽了或自己填了別張，總數就不講了，不然會蓋掉那一張的結果
       else if (t && t === this.batch?.at(-1) && this.since > 1.8) this.sum();
@@ -183,7 +186,7 @@ export class Booth {
     const all = this.batch!, hits = all.filter((t) => t.state === 'win').map((t) => t.p);
     this.batch = null;
     const n = all.length === 10 ? '十' : ` ${all.length} `;
-    this.hooks.say(hits.length ? `這${n}張中了 ${hits.length} 張：${hits.join('、')}。` : `${n.trim()}張都槓龜。正常，機器裡 ${DECK.length} 張，會中的只有 ${WINS} 張。`);
+    this.hooks.say(hits.length ? `這${n}張中了 ${hits.length} 張：${hits.join('、')}。` : `${n.trim()}張都槓龜。正常，機器裡 ${DECK.length} 張，會中的只有 ${WINS} 張。想看中獎，自己填 521。`);
   }
 }
 

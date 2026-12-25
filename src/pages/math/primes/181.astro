@@ -2,7 +2,10 @@
 /** 181「把你的圖變成質數」：猜法在 lib/math/primes/portrait/number.ts，接線在 page.ts */
 import Mute from '@/components/math/Mute.astro';
 import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { caseOf } from '@/data/unsolved';
 import { SIDE } from '@/lib/math/primes/portrait/number';
+
+const open = caseOf('recipe');
 ---
 <PrimesShell
   title="把你的圖變成質數：四百格，改一兩格就中"
@@ -34,11 +37,11 @@ import { SIDE } from '@/lib/math/primes/portrait/number';
 
   <section class="read">
     <h2>你的手機也是這樣猜的</h2>
-    <p>手機要做一把 RSA 鎖的時候，也是這樣找質數：隨便挑一個，檢查，不是就換下一個。不碰運氣、又快又保證找得到的辦法，還沒有人知道。好在質數沒有想像中少，400 位的數大約每 921 個就有一個，位數變兩倍，也只是平均多猜一倍。偶數、3 和 5 的倍數一看就知道不是，我沒算進次數。<a href="/math/primes/65537/">拿兩個質數，去做一把鎖</a></p>
+    <p>手機要做一把 RSA 鎖的時候，也是這樣找質數：隨便挑一個，檢查，不是就換下一個。有沒有不碰運氣、又快又保證找得到的辦法？{open.state}。{open.status}好在質數沒有想像中少，400 位的數大約每 921 個就有一個，位數變兩倍，也只是平均多猜一倍。偶數、3 和 5 的倍數一看就知道不是，我沒算進次數。<a href="/math/primes/65537/">拿兩個質數，去做一把鎖</a></p>
     <h2>被叫做「違法」的質數</h2>
     <p>2001 年，Phil Carmody 找到一個 1401 位的質數，寫成十六進位，就是一份壓縮過的破解 DVD 程式。那時候在美國，散布這個程式是會被告的，所以有人說，光是把這個質數印出來都可能惹上官司。我查不到有哪個法院判過這個質數違法。</p>
     <p>也有人拿它做正經事。劍橋三一堂（Trinity Hall，不是三一學院）的院徽被排成一個質數，學院創立於 1350 年，那個數就剛好 1350 位。它跟你手上這張一樣，嚴格說是「幾乎確定」。</p>
-    <p class="from">出處：<a href="https://t5k.org/curios/cpage/1858.html">1401 位的那個</a>、<a href="https://www.futilitycloset.com/2017/09/10/trinity-hall-prime/">三一堂的院徽</a>。你畫的圖只留在這一頁，不會送出去。</p>
+    <p class="from">出處：{open.sources.map((s) => <><a href={s.url}>找質數的捷徑，{s.label}</a>、</>)}<a href="https://t5k.org/curios/cpage/1858.html">1401 位的那個</a>、<a href="https://www.futilitycloset.com/2017/09/10/trinity-hall-prime/">三一堂的院徽</a>。你畫的圖只留在這一頁，不會送出去。</p>
   </section>
 </PrimesShell>
 
@@ -71,7 +74,8 @@ import { SIDE } from '@/lib/math/primes/portrait/number';
   .key[aria-disabled='true'] { border-color: var(--edge); background: var(--ink); color: var(--dim); cursor: default; }
   .word { width: 150px; height: 48px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 0; background: var(--ink); font-size: 18px; text-align: center; }
   .word::placeholder { color: var(--dim); opacity: 1; }
-  .stage:not([data-phase='prime']) .done, [data-phase='prime'] .drawing, .key[hidden] { display: none; }
+  .stage:not([data-phase='prime']) .done, [data-phase='prime'] .drawing, .stage[data-mine='false'] .save, .stage[data-mine='false'] .copy, .key[hidden] { display: none; }
+  .key:global(.hot) { box-shadow: 0 0 0 3px var(--yellow); }
 
   .read h2 { font-size: 30px; }
   .from { color: var(--dim); font-size: 16px; }
@@ -83,6 +87,7 @@ import { SIDE } from '@/lib/math/primes/portrait/number';
     header p { margin-top: 0; font-size: 16px; line-height: 1.4; }
     .back { position: absolute; left: 206px; top: -7px; padding: 0 4px; font-size: 16px; }
   }
+  @media (max-width: 350px) { h1 { font-size: 21px; } .back { left: 178px; white-space: nowrap; } }
   @media (max-width: 640px) {
     .foot { bottom: calc(12px + env(safe-area-inset-bottom)); }
     .status { min-height: 2.8em; font-size: 16px; line-height: 1.4; display: grid; place-items: center; }

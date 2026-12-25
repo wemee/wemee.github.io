@@ -22,7 +22,7 @@
   font-family: 'Shell Round';
   src: url('/fonts/huninn-shell.woff2') format('woff2');
   font-display: swap;
-  unicode-range: U+30-39, U+4E0D, U+5230, U+52C7, U+5B78, U+5C0B, U+5C4E, U+61F8, U+6211, U+632B, U+63A5, U+641C, U+6572, U+721B, U+73A9, U+7528, U+7559, U+8457, U+8A00, U+8B80, U+8CEA, U+8F09, U+8FA6, U+FF08-FF09;
+  unicode-range: U+30-39, U+4E0D, U+5230, U+52C7, U+5B78, U+5C0B, U+5C4E, U+6211, U+632B, U+63A5, U+641C, U+73A9, U+7528, U+7559, U+8457, U+8A00, U+8B80, U+8F09, U+8FA6, U+FF08-FF09;
 }
 
 @layer shell {

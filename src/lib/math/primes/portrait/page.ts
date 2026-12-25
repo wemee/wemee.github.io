@@ -14,6 +14,9 @@ const READ = 1.1, SLOW = 0.36, SEEK = 2.7;
 const FIRST_READ = 2;
 const COUNT = ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 
+/** 用手指的裝置：一格很小，要按著看放大鏡 */
+const touch = matchMedia('(pointer: coarse)');
+
 const rowCol = (i: number) => `第 ${Math.floor(i / SIDE) + 1} 列第 ${(i % SIDE) + 1} 格`;
 
 export function start(root: HTMLElement): void {
@@ -101,11 +104,13 @@ export function start(root: HTMLElement): void {
     known = [];
     told = -1;
     hop = room.calm ? 0 : 1;
+    root.dataset.mine = String(mine);
+    show.classList.remove('hot');
     go('prime');
     const n = guess.changes.length;
     show.hidden = !n;
     show.textContent = '指給我看';
-    say(`第 ${played} 次中了，這張圖是一個 ${CELLS} 位的質數。${n ? `只改了${COUNT[n]}格，找得到嗎？` : '一格都沒改，它本來就是。'}`, '嚴格說是幾乎確定：它通過了 40 輪隨機檢查。');
+    say(`第 ${played} 次中了，這張圖是一個 ${CELLS} 位的質數。${n ? `只改了${COUNT[n]}格，${touch.matches ? '按著圖找找看。' : '找得到嗎？'}` : '一格都沒改，它本來就是。'}`, '嚴格說是幾乎確定：它通過了 40 輪隨機檢查。');
     sound.thud({ freq: 110 });
     sound.chord(['G4', 'B4', 'D5', 'G5'], { strum: 0.05, gain: 0.3 });
   }
@@ -116,16 +121,19 @@ export function start(root: HTMLElement): void {
     if (!hit || known.length === hit.changes.length) return;
     if (known.includes(at)) return;
     if (prime[at] === original[at]) {
-      say(`${rowCol(at)}沒動過，本來就是 ${original[at]}。`);
+      say(`${rowCol(at)}沒動過，本來就是 ${original[at]}。再找找。`);
       sound.tone({ freq: 180, to: 140, type: 'triangle', release: 0.14, gain: 0.16 });
       return;
     }
     known.push(at);
     const left = hit.changes.length - known.length;
-    say(left ? `找到一格，${swapped(at)}。還有${COUNT[left]}格。` : `就是這格，${swapped(at)}。眼睛真好。`);
+    say(left ? `找到一格，${swapped(at)}。還有${COUNT[left]}格。` : `就是這格，${swapped(at)}。眼睛真好！改回去的話，燈會怎樣？`);
     sound.tone({ freq: lampTone(Number(prime[at])), gain: 0.25, release: 0.8 });
-    if (!left) show.textContent = '改回去看看';
+    if (!left) offer();
   }
+
+  /** 找到了，接著就請他把那格改回去：最有說服力的是這一下 */
+  function offer() { show.textContent = '改回去看看'; show.classList.add('hot'); }
 
   /** 先指出來；指過了就變成開關：改回去，燈就熄 */
   function reveal() {
@@ -134,8 +142,8 @@ export function start(root: HTMLElement): void {
     told = clock;
     if (known.length < hit.changes.length) {
       known = hit.changes.map((c) => c.at);
-      say(`在這裡：${known.map((at) => `${rowCol(at)}，${swapped(at)}`).join('；')}。`);
-      show.textContent = '改回去看看';
+      say(`在這裡：${known.map((at) => `${rowCol(at)}，${swapped(at)}`).join('；')}。改回去的話，燈會怎樣？`);
+      offer();
       return;
     }
     undone = !undone;

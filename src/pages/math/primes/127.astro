@@ -5,7 +5,7 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
 import { caseOf, recordOf } from '@/data/unsolved';
 import { comma, MOST } from '@/lib/math/primes/ticket/lottery';
 
-const record = recordOf('prime'), open = caseOf('mersenne');
+const record = recordOf('prime'), open = caseOf('mersenne'), done = recordOf('mersenne');
 ---
 <PrimesShell
   title="領號碼牌：抽一張，看你中不中大質數"
@@ -43,12 +43,12 @@ const record = recordOf('prime'), open = caseOf('mersenne');
     <p class="pace">一列一億三千多萬格，要走一億三千多萬列。你的瀏覽器跑得動嗎？</p>
     <p class="sr" role="status"></p>
     <button type="button" class="key main">拿去跑跑看</button>
-    <p class="more">專門寫的程式快得多，一般家用電腦大約一個月。1.43 億以下的號碼都至少驗過一次了（{record.checked} 查的），想抽沒人抽過的，去 <a href="https://www.mersenne.org/">GIMPS</a> 領。</p>
+    <p class="more">專門寫的程式快得多，一般家用電腦大約一個月。{done.value}以下的號碼都至少驗過一次了（{done.checked} 查的），想抽沒人抽過的，去 <a href="https://www.mersenne.org/">GIMPS</a> 領。</p>
   </section>
 
   <section class="read">
     <h2>1876 年的棋盤</h2>
-    <p>Lucas 拿一張 127 × 127 的棋盤，用棋子當亮的格子，驗出 2¹²⁷ − 1 是質數，它當了 75 年已知最大的質數。他的數列從 3 開始，上面跑的是後人整理過的版本：從 4 開始，每次平方、減 2，再除以 2¹²⁷ − 1 取餘數，一樣走 125 步。這招只對「2 連乘很多次再減 1」的數有效。</p>
+    <p>棋盤的一列就是一個數，亮是 1、暗是 0。Lucas 真的拿一張 127 × 127 的棋盤，用棋子當亮的格子，驗出 2¹²⁷ − 1 是質數，它當了 75 年已知最大的質數。他的數列從 3 開始，上面跑的是後人整理過的版本：從 4 開始，每次平方、減 2，再除以 2¹²⁷ − 1 取餘數，一樣走 125 步。這招只對「2 連乘很多次再減 1」的數有效。</p>
     <h2>中了，沒人看到</h2>
     <p>2015 年 9 月 17 日，有台電腦回報 2⁷⁴²⁰⁷²⁸¹ − 1 是質數，那是當時的世界紀錄。回報就躺在那裡，躺到 2016 年 1 月 7 日才有人看到。</p>
     <h2>沒有最大的那一張</h2>

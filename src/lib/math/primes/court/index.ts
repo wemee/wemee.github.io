@@ -8,7 +8,7 @@ import { factor, isPrime, type Factor } from '@/lib/math/numbers/prime';
 import { inView, lampTone } from '../night';
 import { $, openRoom, type Room } from '../room';
 import { DOCKET, STAND_IN, bigOne, draw as pick, opening, report, shoot, verdict, type Case, type Shot, type Trial } from './cases';
-import { chance, coat, crowd, film, frame, gavel, length, light, plan, room as hall, type Plan } from './draw';
+import { CURTAIN, chance, coat, crowd, film, frame, gavel, length, light, plan, room as hall, type Plan } from './draw';
 
 /** 木槌落下、大衣掉下來的時間。放人的時候燈先亮著，等一下才知道有沒有放錯 */
 const HIT = 0.16, FALL = { guilty: 0.5, honest: 0.85, fooled: 1.25 }, SLIP = 0.24;
@@ -20,6 +20,7 @@ const noise = {
   pass: () => sound.tone({ freq: 523, type: 'triangle', release: 0.25, gain: 0.12 }),
   caught: () => sound.tone({ freq: 160, to: 90, type: 'square', release: 0.35, gain: 0.16 }),
   glass() { sound.noise({ release: 0.35, gain: 0.22, filter: { freq: 5000, to: 1800, type: 'highpass' } }); for (const [i, f] of [880, 660, 880, 660].entries()) setTimeout(() => sound.tone({ freq: f, type: 'square', release: 0.12, gain: 0.07 }), 90 + i * 130); },
+  curtain: () => sound.tone({ freq: 130, to: 420, type: 'triangle', release: 0.45, gain: 0.14 }),
   gavel() { sound.thud({ freq: 120, gain: 0.7 }); sound.tone({ freq: 420, to: 180, type: 'square', release: 0.07, gain: 0.2 }); },
   lamp: (n: bigint) => sound.tone({ freq: lampTone(Number(n % 10n)), release: 0.9, gain: 0.22 }),
   free: () => sound.chord(['G4', 'C5', 'E5', 'G5'], { strum: 0.05, gain: 0.3 }),
@@ -128,10 +129,13 @@ export function start(root: HTMLElement): void {
     at = Math.max(at, length(shot) + (room.calm ? 1 : 0));
     const before = caught();
     if (!trial.shots.some((s) => s.a === shot!.a)) trial.shots.push(shot);
-    tell(before && shot.end === 'home' ? '這題過了，可是他已經露餡過，一次就夠了。' : report(shot, trial.big ? trial.shots.length : 0));
+    tell(before && shot.end === 'home' ? '這題過了，可是他已經露餡過，一次就夠了。' : report(shot, trial.big ? trial.shots.length : 0, trial.shots.length > 1));
     if (shot.end === 'home') noise.pass(); else if (shot.end === 'window') noise.glass(); else noise.caught();
     face();
   }
+
+  /** 561 再審：第二台攝影機剛裝上來 */
+  const fresh = () => index === DOCKET.length - 1 && !shot && !room.calm;
 
   function strike(as: boolean) {
     if (struck >= 0 || age < DEAF) return;
@@ -214,6 +218,7 @@ export function start(root: HTMLElement): void {
     update(dt) {
       rehearse(dt);
       age += dt;
+      if (fresh() && age >= CURTAIN.wait && age - dt < CURTAIN.wait) noise.curtain();
       if (shot && !told) {
         at += dt;
         const f = shot.way === 'old' || at < 0.4 ? Math.floor(at * 9) : 100 + frame(shot, at);
@@ -236,7 +241,7 @@ export function start(root: HTMLElement): void {
       let glow = hit && !guilty ? 1 : fell > 0.3 && honest ? 1 : 0;
       if (glow && !honest && !waiting) glow = struck < FALL.fooled - 0.5 ? 1 : fell >= 0 ? 0 : Math.sin(struck * 42) > 0 ? 0.8 : 0.1;
       light(g, p, glow);
-      film(g, p.screen, { way: trial.way, n: trial.n, shot, t: at });
+      film(g, p.screen, { way: trial.way, n: trial.n, shot, t: at, wake: fresh() ? age : undefined });
       if (trial.big && trial.shots.length && fell < 0 && !caught()) chance(g, p, trial.shots.length, told ? clamp((at - (shot ? length(shot) : 0)) / 0.5, 0, 1) : 1);
       // 舉起來、落下，落到底就是 HIT
       const up = HIT * 0.6, swing = struck < 0 || struck > HIT ? 0 : struck < up ? Math.sin((struck / up) * Math.PI * 0.5) : 1 - (struck - up) / (HIT - up);
@@ -247,14 +252,14 @@ export function start(root: HTMLElement): void {
         crowd(g, p, trial.factors, fell, !guilty && !honest);
         if (on > 0.02) coat(g, p.x, p.floor, p.tall, { on });
       } else {
-        const nervous = !guilty && !honest && struck > FALL.fooled - 0.5 ? Math.sin(struck * 34) : Math.sin(now * 1.7) * 0.12;
+        const nervous = !guilty && !honest && struck > FALL.fooled - 0.5 ? Math.sin(struck * 34) : trial.n === 341n ? Math.sin(now * 7) * 0.22 : Math.sin(now * 1.7) * 0.12;
         coat(g, p.x - (1 - coming) ** 2 * (p.x + p.tall), p.floor, p.tall, { n: String(trial.n), sway: room.calm ? 0 : nervous, stride: coming < 1 ? age * 5 : undefined });
       }
     },
   });
 
   // 畫布上的字要先叫字型來，不然第一次畫會用系統字
-  void document.fonts.load('20px Huninn', '0123456789每步乘走拿考他這一段沒拍到過露餡第撐得過的假貨最多…−×/').then(() => room.loop.step(0));
+  void document.fonts.load('20px Huninn', '0123456789每步乘走拿考他這一段沒拍到過露餡第撐得過的假貨最多不到一兆分之…−×/').then(() => room.loop.step(0));
   seat(DOCKET[0]!);
   place(room);
   room.loop.start();

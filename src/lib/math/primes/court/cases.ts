@@ -85,15 +85,18 @@ export function opening({ n, way, big }: Case, index: number): string {
   if (big) return '大的來了，24 位。題目隨便抽，抽到你敢判為止。';
   if (n === 561n) return way === 'new' ? `又是 561。這次多一台攝影機拍他進門，質數只走前門 ${n - 1n}。` : '561 上台，看起來很老實。';
   if (n === STAND_IN && way === 'old') return `換一個更會裝的，${n}。`;
+  if (n === 341n && way === 'old') return '341 上台，一直在拉大衣。挑個數字考他。';
   if (index === 0) return `${n} 說自己是質數。挑個數字考他。`;
   return way === 'new' ? `${n} 上台。質數走完會回到 1 號家，而且只走前門 ${plate(n - 1n)}。` : `${n} 上台，挑個數字考他。`;
 }
 
-/** 一題演完之後說的。k 是大案子連續過了幾題 */
-export function report(s: Shot, k = 0): string {
+/** 一題演完之後說的。k 是大案子連續過了幾題；again：同一個人前面已經過了別題 */
+export function report(s: Shot, k = 0, again = false): string {
   if (s.end === 'lost') return `質數走完一定回到 1 號家。他停在 ${plate(s.stops.at(-1)!.at)} 號，露餡了。`;
   if (s.end === 'window') return `他從 ${plate(s.stops.at(-2)!.at)} 號翻窗回家！質數只走前門 ${plate(s.n - 1n)}，露餡了。`;
   if (k) return `過了。假的要撐過 ${k} 題，機會最多 1/${odds(k).toLocaleString('en-US')}。再抽，還是判？`;
+  if (again && s.n !== 561n) return '又過了。';
+  if (again && s.way === 'old') return '又回到 1 號家。題題都過，要放人嗎？';
   if (s.way === 'old') return `走了 ${s.n - 1n} 步，回到 1 號家。過了，只是還沒抓到。`;
   if (s.n === 561n) return '兩台攝影機都沒抓到。558 題裡他只騙得過 8 題，被你挑到了。所以電腦會多問幾題。';
   return s.stops.length < 2 ? '第一張照片他就在家了。過了，只是還沒抓到。' : '他乖乖從前門回家。過了，只是還沒抓到。';

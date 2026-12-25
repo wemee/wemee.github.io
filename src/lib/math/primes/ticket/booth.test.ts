@@ -30,7 +30,7 @@ describe('機器', () => {
     wait(5);
     expect(game.now).toMatchObject({ p: 127, state: 'win' });
     expect([game.glow, game.drawn, game.won, game.shown]).toEqual([1, 0, 0, 126]);
-    expect(said.at(-1)).toBe('整列全暗，中了！2¹²⁷ − 1 是質數，39 位。換你抽。');
+    expect(said.at(-1)).toBe('整列全暗，中了！2¹²⁷ − 1\u00a0是質數，39 位。換你抽。');
   });
   it('示範到一半就抽：很快換手，字也跟著換', () => {
     const { game, said, wait } = open();
@@ -79,7 +79,7 @@ describe('機器', () => {
     expect(said.at(-1)).toBe('槓龜。2¹¹ − 1 ＝ 2047 ＝ 23 × 89，棋盤都不用跑。');
     game.push(4423);
     wait(6);
-    expect(said.at(-1)).toBe('整列全暗，中了！2⁴⁴²³ − 1 是質數，1,332 位，第 20 個梅森質數。');
+    expect(said.at(-1)).toBe('整列全暗，中了！2⁴⁴²³ − 1\u00a0是質數，1,332 位，第 20 個梅森質數。');
     expect(game.drawn).toBe(0);
   });
   it('算太久的，再抽一張就丟掉，不算進去', () => {
