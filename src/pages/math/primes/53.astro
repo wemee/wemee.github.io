@@ -8,8 +8,8 @@ const now = caseOf('artin');
 const evens = Array.from({ length: 30 }, (_, i) => i * 2 + 2);
 ---
 <PrimesShell
-  title="洗牌洗回原樣：8 次，還是 52 次？"
-  description="一副 52 張的牌，完美地交錯洗，8 次就回到原樣。只改一個小地方，讓頂牌換到第二張，卻要洗滿 52 次。先猜再洗，順便看 1 ÷ 7 的 142857 怎麼轉圈。"
+  title="洗牌洗回原樣：要洗幾次？"
+  description="一副牌對切、一張一張交錯洗，洗幾次會變回全新的順序？先猜再洗，再偷偷改一個小地方，看答案差多少。"
 >
   <section class="room" id="faro">
     <canvas role="img" aria-label="一副 52 張、按順序排成彩虹的牌，從中間對切再一張一張交錯。下面的折線記著其中一張牌跑到第幾張"></canvas>

@@ -27,7 +27,7 @@ export function start(root: HTMLElement): void {
   let at = 0, told = false, since = 0;
   /** 指針從哪一格開始轉 */
   let from = 0, needle = 0, sum = 0;
-  let lead = '', alone = false, xShown = false, tries = 0;
+  let lead = '', alone = false, xShown = false, tries = 0, tried = false;
 
   const tell = (s: string) => { status.textContent = s; };
   const clerk = () => (kind === 10 ? '老店員' : '新店員');
@@ -125,6 +125,7 @@ export function start(root: HTMLElement): void {
 
   function divide(m: number) {
     divisor = m;
+    tried = true;
     needle = 0;
     original = reissue(original, m);
     code = [...original];
@@ -268,12 +269,12 @@ export function start(root: HTMLElement): void {
       const e = edit(original, code);
       draw(g, w, h, {
         stage: room.at(stage), divisor, needle, sum, caught: told ? rest(code, divisor) !== 0 : null, edited: e.type !== 'same', since,
-        newClerk: kind === 13, mark: e.type === 'one' && kind === 10 ? { at: e.at, diff: Math.abs(e.to - e.from) } : undefined, time: now, calm: room.calm,
+        newClerk: kind === 13, tried, mark: e.type === 'one' && kind === 10 ? { at: e.at, diff: Math.abs(e.to - e.from) } : undefined, time: now, calm: room.calm,
       });
     },
   });
 
-  void document.fonts.load('20px Huninn', '老新店員抓到放行加起來改一碼的洞個沒有橫第幾直差多少唉').then(() => room.loop.step(0));
+  void document.fonts.load('20px Huninn', '老新店員抓到放行紅洞抄錯不加起來改一碼的洞個沒有橫第幾直差多少唉').then(() => room.loop.step(0));
   code = [...original];
   face();
   recount('');

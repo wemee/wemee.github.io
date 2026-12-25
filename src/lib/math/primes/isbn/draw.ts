@@ -18,6 +18,8 @@ export interface View {
   /** 蓋章蓋了幾秒 */
   since: number;
   newClerk: boolean;
+  /** 換過除數了沒。還沒換就不先講除以 11 沒有洞 */
+  tried: boolean;
   /** 牆上這次試的那一格 */
   mark?: { at: number; diff: number };
   time: number;
@@ -102,7 +104,7 @@ function wall(g: G, v: View, { x, y, cw, ch }: Layout['wall']) {
     if (v.mark && v.mark.at === at && v.mark.diff === diff && v.caught !== null) dot(g, px + cw / 2 - 1, py + ch / 2 - 1, cw * 0.26, v.caught ? NIGHT.yellow : NIGHT.cream);
   }
   const mid = x + cw * 5, size = Math.max(12, cw * 0.6);
-  text(g, n ? `改一碼的洞：${n} 個` : '改一碼：沒有洞', mid, y - size, size, n ? NIGHT.cream : NIGHT.yellow);
+  text(g, n ? `改一碼的洞：${n} 個` : v.tried ? '改一碼：沒有洞' : '紅洞：抓不到的抄錯', mid, y - size, size, n || !v.tried ? NIGHT.cream : NIGHT.yellow);
   text(g, '橫：第幾碼　直：差多少', mid, y + ch * 9 + size * 0.8, size * 0.85, NIGHT.dim);
 }
 

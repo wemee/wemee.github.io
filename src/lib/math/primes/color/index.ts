@@ -30,6 +30,8 @@ export const make: MakePlay = (stage, panel) => {
   /** 開跑幾秒；null 是沒在跑 */
   let t: number | null = null;
   let done = false;
+  /** 跑完過一次才亮出「哪排是真的？」 */
+  let raced = false;
   let focus = 0, flash = 0;
   const shake = createShake({ max: 9, maxAngle: 0.005, seconds: 0.5 });
 
@@ -77,7 +79,7 @@ export const make: MakePlay = (stage, panel) => {
     const held = panel.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     const show = (el: HTMLElement, on: boolean) => { if (el.hidden === on) el.hidden = !on; };
     for (const b of teams) { show(b, racing); b.disabled = t !== null; }
-    show(toRows, racing);
+    show(toRows, racing && raced);
     toRows.classList.toggle('main', done);
     for (const b of picks) show(b, !racing && !open);
     show(again, !racing && open);
@@ -105,14 +107,14 @@ export const make: MakePlay = (stage, panel) => {
     bet = team;
     done = false;
     flash = focus = 0;
-    if (stage.calm) { pos = before = END; done = true; }
+    if (stage.calm) { pos = before = END; done = raced = true; }
     else { pos = before = 1; t = 0; }
     sync();
   }
 
   function finish() {
     t = null;
-    done = true;
+    done = raced = true;
     pos = before = END;
     const won = bet === 3;
     for (const [i, f] of (won ? [392, 494, 587, 784] : [392, 330, 262]).entries()) sound.tone({ freq: f, type: 'triangle', gain: 0.12, release: 0.5, delay: i * 0.11 });
@@ -205,7 +207,7 @@ export const make: MakePlay = (stage, panel) => {
       const { g, scene, now } = stage;
       if (mode === 'rows') return paintRows(g, scene, { round, guess, shown });
       g.translate(shake.x, shake.y);
-      paintRace(g, scene, { pos: before + (pos - before) * alpha, bet, focus, flash, running: pos !== before, now });
+      paintRace(g, scene, { pos: before + (pos - before) * alpha, bet, focus, flash, running: pos !== before, speed: (pos - before) * 60, now });
     },
     down() {
       if (demo) { stopDemo(); sync(); }

@@ -17,16 +17,19 @@ function between(root: HTMLElement, room: Room): Area {
 }
 const sky = (room: Room) => box(room.g, 0, 0, room.w, room.h, NIGHT.ink);
 
-/** 按一下做一次；按住超過 0.35 秒改成連續做，放手就停 */
+/** 放手時做一次；按住超過 0.3 秒改成連續做，放手就停。按下去就往上滑捲頁的不算 */
 function holdable(button: HTMLButtonElement, once: () => void, hold: (on: boolean) => void) {
   let timer = 0;
-  const up = () => { clearTimeout(timer); hold(false); };
+  /** 按著、還沒到連續做的時間 */
+  let armed = false;
+  const off = () => { clearTimeout(timer); armed = false; hold(false); };
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    once();
-    timer = window.setTimeout(() => hold(true), 350);
+    armed = true;
+    timer = window.setTimeout(() => { armed = false; once(); hold(true); }, 300);
   });
-  for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) button.addEventListener(type, up);
+  button.addEventListener('pointerup', () => { if (armed) once(); off(); });
+  for (const type of ['pointercancel', 'pointerleave'] as const) button.addEventListener(type, off);
   // 鍵盤按的沒有 pointerdown
   button.addEventListener('click', (e) => { if (e.detail === 0) once(); });
   button.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -52,7 +55,13 @@ function shuffling(root: HTMLElement) {
     foot.dataset.hand = name;
     if (held) foot.querySelector<HTMLElement>(`[data-in="${name}"] .key`)?.focus({ preventScroll: true });
   };
-  const label = () => { run.textContent = auto && !holding ? '停' : '一路洗回來'; };
+  const label = () => {
+    const stop = auto && !holding;
+    run.textContent = stop ? '停' : '一路洗回來';
+    // 自己在洗的時候，想按的是「停」
+    run.classList.toggle('main', stop);
+    $(root, '[data-do="one"]').classList.toggle('main', !stop);
+  };
 
   function reset(next: Mode) {
     mode = next; deck = fresh(52); count = 0; guess = ''; anim = null; auto = holding = returned = false; wait = 0;
@@ -191,7 +200,7 @@ function cards(root: HTMLElement) {
   const status = $(root, '.status');
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-n]')];
   const seen = new Map<number, number>();
-  let now = 0, up = 1, demo = [52, 50], wait = 0.6;
+  let now = 0, up = 1, demo = [30, 50], wait = 0.6;
 
   function sentence(n: number): string {
     const k = period(n, 'in'), m = n + 1;

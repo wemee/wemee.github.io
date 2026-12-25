@@ -41,7 +41,7 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
   <section class="read">
     <h2>為什麼是 11</h2>
     <p>舊的十碼書號，左邊第一碼乘 10，往右乘 9、8……最後一碼乘 1，加起來要被 11 除盡。改錯一碼，總和差的是「那一碼的倍數 × 差多少」；對調兩碼，差的是「兩個倍數的差 × 兩碼的差」。兩邊都是 1 到 10 的數，乘起來永遠不會是 11 的倍數，因為 11 是質數，拆不開。換成 12 就不行了，3 × 4 剛好湊到。</p>
-    <p>現在的書用 13 碼，乘 1、3、1、3，除以 10，相鄰兩碼剛好差 5 的對調它看不出來。要除以 11 的那套是舊制，算出來要填 10 的時候寫成 X。出處：<a href="https://en.wikipedia.org/wiki/ISBN">ISBN</a></p>
+    <p>現在的書用 13 碼，乘 1、3、1、3，除以 10，相鄰兩碼對調，有一種情形它看不出來，可以到櫃檯找新店員試試。要除以 11 的那套是舊制，算出來要填 10 的時候寫成 X。出處：<a href="https://en.wikipedia.org/wiki/ISBN">ISBN</a></p>
     <p>國際銀行帳號 IBAN 是把整串當成一個大數除以 97，要剛好餘 1，檢查碼放在國碼後面那兩碼。97 是質數，不過我沒查到官方說是因為這樣才選它（出處：<a href="https://en.wikipedia.org/wiki/International_Bank_Account_Number">IBAN</a>）。台灣的身分證字號也有檢查碼，最後兩碼寫反它永遠看不出來，<a href="/blog/taiwan-id-check-digit-holes/">這篇把洞全部跑了一遍</a>。</p>
     <p><a href="/math/primes/?at=11">回路上</a></p>
   </section>
@@ -82,6 +82,8 @@ import PrimesShell from '@/components/math/primes/PrimesShell.astro';
   .divisors .key { flex: 1; max-width: 72px; }
   .tools .key { flex: 1; }
   input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 0; background: var(--ink); color: var(--cream); font-size: 18px; }
+  /* 選中的除數只描黃框，黃色實心留給要按的那顆 */
+  .divisors .key[aria-pressed='true'] { border-color: var(--yellow); background: var(--ink); color: var(--yellow); box-shadow: inset 0 0 0 2px var(--yellow); }
   input::placeholder { color: var(--dim); opacity: 1; }
 
   @media (max-width: 760px) {

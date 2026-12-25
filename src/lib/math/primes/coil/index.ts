@@ -10,6 +10,8 @@ import { along, cellAt, columns, fakeLamps, put, bend, RIGHT, run } from './path
 const TASTE = 0.27;
 /** 中間的數和一圈幾格各能調到哪 */
 const MID = { min: 1, max: 41 }, LOOP = { min: 2, max: 40 };
+/** 手機捲到底時中間那段看得到幾格寬。整片 256 格塞進去燈只剩小點，斜線看不出來 */
+const NEAR = 120;
 const HOW = '換你捲。往右拖，或拉下面的拉桿。';
 
 interface Trip { from: number; to: number; k: number; secs: number; done?: () => void }
@@ -82,7 +84,6 @@ export const make: MakePlay = (stage, panel) => {
     const next = open && !pick && c === MID.max;
     main.classList.toggle('main', !next);
     fakeKey.classList.toggle('main', next);
-    swap.textContent = drum ? '螺旋' : '滾筒';
     what.textContent = drum ? '一圈' : '中間';
     num.textContent = String(drum ? w : c);
     less.setAttribute('aria-label', drum ? '一圈少一格' : '中間的數減一');
@@ -215,7 +216,8 @@ export const make: MakePlay = (stage, panel) => {
     const p = plan(stage.scene), base = cellFor(p, 1);
     if (!coiled()) return 0;
     if (pick) return Math.log(46 / base);
-    return c === 1 ? 0 : Math.log(cellAcross(p, Math.max(run(c) + 10, stage.scene.w <= 640 ? 18 : 24)) / base);
+    if (c === 1) return stage.scene.w <= 640 ? Math.log(cellAcross(p, NEAR) / base) : 0;
+    return Math.log(cellAcross(p, Math.max(run(c) + 10, stage.scene.w <= 640 ? 18 : 24)) / base);
   }
   const chase = (key: keyof typeof now, to: number, rate: number, dt: number, near: number) => {
     now[key] = stage.calm || Math.abs(now[key] - to) < near ? to : damp(now[key], to, rate, dt);
@@ -290,6 +292,11 @@ export const make: MakePlay = (stage, panel) => {
         const d = Math.trunc(slip);
         if (d) { slip -= d; setLoop(w + d); }
       } else if (pick) goPan = { x: clamp(goPan.x - p.dx / cell, -128, 128), y: clamp(goPan.y + p.dy / cell, -128, 128) };
+      else if (coiled() && c === 1 && stage.scene.w <= 640) {
+        // 手機捲好之後只看得到中間，拖是看外面；要放鬆回直路用拉桿
+        const edge = 128 - NEAR / 2;
+        goPan = { x: clamp(goPan.x - p.dx / cell, -edge, edge), y: clamp(goPan.y + p.dy / cell, -edge, edge) };
+      }
       else if (Math.abs(p.x - p.startX) > 6) wind(t + p.dx / Math.min(820, stage.scene.w * 1.5));
     },
     up(p, tap) {

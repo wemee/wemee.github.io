@@ -28,15 +28,15 @@ export const WIDEST = 47;
 /** 一段跑法：用幾秒跑到哪。bend > 1 是越跑越快，< 1 是慢慢煞住 */
 interface Leg { to: number; secs: number; bend?: number }
 const LEGS: Leg[] = [
-  { to: 31, secs: 2.2 },
-  { to: 1200, secs: 1.6, bend: 2.6 },
-  { to: 25000, secs: 2.4, bend: 1.5 },
+  { to: 31, secs: 1.2 },
+  { to: 1200, secs: 1.2, bend: 2.6 },
+  { to: 25000, secs: 1, bend: 1.5 },
   { to: UPSET - 40, secs: 0.9, bend: 0.4 },
   { to: UPSET, secs: 2.2, bend: 0.65 },
   { to: UPSET, secs: 1.8 },
   { to: BACK, secs: 0.8 },
   { to: BACK, secs: 1.1 },
-  { to: END, secs: 3.4, bend: 1.8 },
+  { to: END, secs: 2.4, bend: 1.8 },
 ];
 export const SECONDS = LEGS.reduce((s, l) => s + l.secs, 0);
 

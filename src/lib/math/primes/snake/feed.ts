@@ -29,7 +29,7 @@ export function feed(root: HTMLElement) {
     w: 0, h: 0, top: 0, ground: 0, now: 0, body: [7], pop: 1, lit: 1, pitch: 50, lamp: 1, lunge: null, lump: -9, tongue: 0, hurt: 0,
     sign: '7', signColor: NIGHT.yellow, note: '', crumbs: flying, fruits, map: 0, rows: 9, all: false, seen: snake.seen, here: 7,
   };
-  let script: Script | null = null, ending = false, queued = 0, clock = 0, demo = 0, hold = 0, threes = 0, open = false, glow = 1;
+  let script: Script | null = null, skip = false, before = '', ending = false, queued = 0, clock = 0, demo = 0, hold = 0, threes = 0, open = false, glow = 1;
 
   const tell = (s: string) => { status.textContent = s.replace(/(\d) (?=[\u4e00-\u9fff])/g, '$1\u00a0'); };
   const run = (s: Script) => { script = s; tick(0); };
@@ -166,8 +166,11 @@ export function feed(root: HTMLElement) {
     if (!room.calm) yield* pause(0.7);
     sound.tone({ freq: 196, type: 'triangle', gain: 0.2, release: 1.6 });
     tell('不是你手氣差。全世界這樣的蛇，最長就是 8 節。');
-    yield* pause(2.8);
+    // 讓人把那句話看完；點一下就提早看
+    skip = false;
+    for (let t = 0; t < 6 && !skip; ) t += yield;
     show(true);
+    tell('每一條蛇，一節一節長給你看。');
     look.rows = 0;
     let row = 0;
     yield* tween(3.4, room.calm, (k) => {
@@ -217,7 +220,15 @@ export function feed(root: HTMLElement) {
 
   for (const b of buttons) b.addEventListener('click', () => bite(Number(b.dataset.d)));
   sniffer.addEventListener('click', sniff);
-  mapper.addEventListener('click', () => { room.touched = true; if (!ending) show(!open); });
+  mapper.addEventListener('click', () => {
+    room.touched = true;
+    if (ending) return;
+    show(!open);
+    // 狀態句跟著畫面換，回來再放回原本那句
+    if (open) { before = status.textContent ?? ''; tell('走過的蛇都畫在這棵樹上。'); }
+    else status.textContent = before;
+  });
+  root.addEventListener('click', () => { skip = true; });
   again.addEventListener('click', () => {
     snake.again();
     show(false);

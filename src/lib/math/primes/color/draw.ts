@@ -19,6 +19,8 @@ export interface RaceView {
   /** 超前那一下的閃光，1 → 0 */
   flash: number;
   running: boolean;
+  /** 每秒走幾號 */
+  speed: number;
   now: number;
 }
 
@@ -45,10 +47,36 @@ export function paintRace(g: G, s: Scene, v: RaceView) {
     text(g, i, x, ground + 18, i > 9999 ? 17 : 20, team && lit ? color : NIGHT.dim);
     if (team) text(g, `餘${team}`, x, ground + 37, 14, lit ? color : NIGHT.dim);
   }
+  if (v.speed > 40) streaks(g, s, v, n, ground);
   person(g, s.px, ground, { size: s.u * 1.12, stride: v.running ? v.now * 9 : undefined });
   g.restore();
 
   board(g, s, v, ground);
+}
+
+/** 跑快的時候一盞燈一格畫面就過去了：剛走過的那幾盞拖著尾巴掠過路面 */
+function streaks(g: G, s: Scene, v: RaceView, n: number, ground: number) {
+  const fade = clamp((v.speed - 40) / 160, 0, 1), span = s.w + 160;
+  const teams: (1 | 3)[] = [];
+  for (let i = n; i > 2 && teams.length < 7; i--) { const t = teamOf(i); if (t) teams.push(t); }
+  const base = g.globalAlpha;
+  teams.forEach((team, j) => {
+    const x = span - 80 - ((v.now * 620 + (j * span) / teams.length + (j % 3) * 23) % span);
+    const y = ground - 162 * s.u + (j % 2) * 7, len = 90 * s.u;
+    const tail = g.createLinearGradient(x, 0, x + len, 0);
+    tail.addColorStop(0, TEAM[team]);
+    tail.addColorStop(1, `${TEAM[team]}00`);
+    g.globalAlpha = base * fade * 0.75;
+    g.fillStyle = tail;
+    g.fillRect(x, y - 3, len, 6);
+    dot(g, x, y, 7 * s.u, TEAM[team]);
+    g.globalAlpha = base * fade * 0.16;
+    g.fillStyle = TEAM[team];
+    g.beginPath();
+    g.ellipse(x + len * 0.3, ground + 3, len * 0.7, 6, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+  g.globalAlpha = base;
 }
 
 /** 天上的記分板：兩隊盞數、拔河、整條路誰領先 */

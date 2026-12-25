@@ -30,7 +30,8 @@ describe('賽跑', () => {
     }
     expect(before).toBe(END);
     expect(held).toBeGreaterThan(1.5);
-    expect(SECONDS).toBeLessThan(18);
+    expect(SECONDS).toBeGreaterThanOrEqual(12);
+    expect(SECONDS).toBeLessThanOrEqual(13);
   });
 });
 

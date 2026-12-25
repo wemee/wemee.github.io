@@ -114,7 +114,7 @@ export const HOUSES: Record<number, House> = {
     dot(g, x, y - 238 * u, 10 * u, C.wood);
     box(g, x - 34, y - 12 * u, 68, 12 * u, C.wall2);
     const body: [number, number][] = [[x + 22 + sway * 2, y - 188 * u], [x - 22, y - 140 * u], [x + 22, y - 92 * u], [x - 22, y - 44 * u]];
-    g.strokeStyle = C.red;
+    g.strokeStyle = '#c9c3b0'; // 和門裡那條同一種蛇皮
     g.lineWidth = 20 * u;
     g.lineCap = g.lineJoin = 'round';
     g.beginPath();
@@ -133,7 +133,7 @@ export const HOUSES: Record<number, House> = {
       const head = i === 0, half = head ? 23 : 19;
       g.beginPath();
       g.roundRect(bx - half, by - half * u, half * 2, half * 2 * u, head ? 15 : 7);
-      g.fillStyle = C.cream;
+      g.fillStyle = C.yellow;
       g.fill();
       text(g, '7393'[i]!, bx, by + (head ? 4 : 1) * u, (head ? 30 : 27) * u, C.ink);
     });

@@ -10,7 +10,7 @@ export interface Door {
 export const DOORS: Door[] = [
   { n: 11, say: '舊的十碼書號抄錯一個字，它一定抓得到。', href: '/math/primes/11/' },
   { n: 17, say: '費馬說，這串數永遠都是質數。', href: '/math/primes/17/' },
-  { n: 53, say: '一副牌洗 52 次，剛好洗回原樣。', href: '/math/primes/53/' },
+  { n: 53, say: '一副牌一直洗，竟然洗回原樣。', href: '/math/primes/53/' },
   { n: 91, say: '長得很像質數，其實敲得開。', href: '/math/primes/91/' },
   { n: 127, say: '抽一張號碼牌，中了就是大質數。', href: '/math/primes/127/' },
   { n: 181, say: '畫一張圖，它會變成質數。', href: '/math/primes/181/' },

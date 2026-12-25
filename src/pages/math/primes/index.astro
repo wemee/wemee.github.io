@@ -70,6 +70,8 @@ const lamps = primesUpTo(END).toLocaleString('en-US');
   .panel :global(.foot) { position: absolute; inset: auto 0 calc(76px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); }
   .plays { position: absolute; inset: auto 0 calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; padding: 0 var(--shell-pad); }
   .plays a { flex: 0 1 120px; }
+  /* 選中的玩法只描黃框，黃色實心留給面板裡要按的那顆 */
+  .plays a[aria-current] { border-color: var(--yellow); background: var(--ink); color: var(--yellow); box-shadow: inset 0 0 0 2px var(--yellow); }
   @media (max-width: 640px) {
     h1 { font-size: 27px; }
     .ask { font-size: 16px; line-height: 1.5; }

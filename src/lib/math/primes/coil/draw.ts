@@ -34,7 +34,7 @@ export function plan({ w, h }: Scene): Plan {
   const bottom = h - 76 - (small ? 156 : 122), top = small ? 122 : 62;
   return {
     top, bottom, startX: small ? 84 : Math.round(w * 0.16), startY: Math.round(Math.min(h * 0.67, bottom - 58)), step: small ? 62 : 74,
-    midX: w / 2, midY: (top + bottom) / 2, full: Math.min(w - 4, bottom - top) / 257, rowsTop: small ? 128 : 146,
+    midX: w / 2, midY: (top + bottom) / 2, full: Math.min(w - 4, bottom - top) / 257, rowsTop: small ? 152 : 146,
   };
 }
 
@@ -219,6 +219,16 @@ export function paint(g: G, s: Scene, v: View) {
 
   // 放大時燈會鋪滿整張畫布，標題和按鈕後面要暗下來才讀得到字
   const veil = smooth(0.1, 0.3, v.t) * (1 - rows);
+  if (veil && s.w <= 640) {
+    // 手機放大後燈鋪到標題後面：整條暗下來
+    const sky = g.createLinearGradient(0, p.top - 24, 0, p.top + 10);
+    sky.addColorStop(0, `${NIGHT.road}e8`);
+    sky.addColorStop(1, `${NIGHT.road}00`);
+    g.globalAlpha = veil * (1 - rows);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, s.w, p.top + 10);
+    g.globalAlpha = 1;
+  }
   if (veil) {
     const small = s.w <= 640, glow = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     glow.addColorStop(0, NIGHT.road);
