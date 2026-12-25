@@ -1,0 +1,107 @@
+---
+/** 561「法庭」：規矩在 lib/math/primes/court/cases.ts，接線在 index.ts */
+import Mute from '@/components/math/Mute.astro';
+import PrimesShell from '@/components/math/primes/PrimesShell.astro';
+import { ASKS } from '@/lib/math/primes/court/cases';
+---
+<PrimesShell
+  title="法庭：台上那個，真的是質數嗎"
+  description="每個上台的數都說自己是質數。挑個數字考他，看他走不走得回家，再敲槌判。有人答得跟質數一模一樣，大衣底下卻是三個人。"
+>
+  <section class="court">
+    <canvas role="img" aria-label="夜裡的法庭。台上站著一個穿大衣、戴面具的人，舉著寫了數字的牌子，旁邊的監視畫面拍著他家門口"></canvas>
+    <header>
+      <a class="back" href="/math/primes/?at=561">回路上</a>
+      <h1>法庭</h1>
+      <p>上台的都說自己是質數。出題考他，再判。</p>
+    </header>
+    <Mute />
+    <div class="foot">
+      <p class="status" role="status"></p>
+      <div class="slot">
+        <div class="row asks" role="group" aria-label="拿哪個數字考他">
+          {ASKS.map((a) => <button type="button" class="ask" data-ask={String(a)}>{String(a)}<small></small></button>)}
+          <button type="button" class="ask own">自己挑</button>
+          <button type="button" class="ask draw" hidden>隨便抽一題</button>
+        </div>
+        <form class="row type" hidden novalidate>
+          <input inputmode="numeric" autocomplete="off" maxlength="30" aria-label="拿哪個數字考他" placeholder="拿幾考他" />
+          <button class="ask">考他</button>
+          <button type="button" class="ask close">算了</button>
+        </form>
+        <form class="row call" hidden novalidate>
+          <input inputmode="numeric" autocomplete="off" maxlength="40" aria-label="叫哪個數上台" placeholder="你懷疑的數" />
+          <button class="ask">叫上台</button>
+        </form>
+      </div>
+      <div class="slot">
+        <div class="row judge" role="group" aria-label="敲槌">
+          <button type="button" class="key main prime">是質數</button>
+          <button type="button" class="key fake">冒牌貨</button>
+        </div>
+        <button type="button" class="key main next" hidden>下一位</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="read">
+    <h2>出一題，就是叫他散步</h2>
+    <p>從 1 號家門出發，每一步把門牌乘上你挑的數，超過台上那個數 n 就一直減 n，總共走 n − 1 步。n 是質數的話，一定剛好回到 1 號，這是費馬發現的。可惜反過來不成立：拿 2 到 559 去考 561，558 題裡有 318 題回得了家，剩下的全是 3、11、17 的倍數。這種數叫卡邁克爾數，1994 年有人證明它有無限多個。</p>
+    <p>第二台攝影機拍的是最後幾張照片，後一張的步數是前一張的兩倍，門牌是前一張的平方，一樣超過 n 就減。平方之後變成 1，質數的前一張只可能是 1 或 n − 1。561 的前一張卻是 67：67 × 67 = 8 × 561 + 1，所以 66 × 68 是 561 的倍數，可是兩個數各自都不是，他的因數被拆到兩邊去了。這招叫 Miller–Rabin，題目隨便抽，假的每題最多 1/4 騙得過。電腦找大質數就是這樣一題一題問，<a href="/math/primes/181/">把圖變成質數</a>靠的也是這招。</p>
+    <p>有從不出錯的老方法嗎？有。把 1 一路乘到 n − 1 再加 1，n 除得盡就是質數，除不盡就不是。這是 Wilson 定理，缺點是慢到沒有人用。還有，「古代中國人早就會費馬這招」是誤傳，源頭是十九世紀李善蘭寫錯的一段話，加上西方人翻譯翻錯。</p>
+    <p class="from">出處：<a href="https://en.wikipedia.org/wiki/Carmichael_number">卡邁克爾數</a>、<a href="https://en.wikipedia.org/wiki/Miller%E2%80%93Rabin_primality_test">Miller–Rabin</a>、<a href="https://tip.golang.org/src/crypto/internal/fips140/rsa/keygen.go">Go 語言怎麼挑質數</a>、<a href="https://en.wikipedia.org/wiki/Wilson%27s_theorem">Wilson 定理</a>、<a href="https://projecteuclid.org/journals/taiwanese-journal-of-mathematics/volume-12/issue-4/ON-THE-MYTH-OF-AN-ANCIENT-CHINESE-THEOREM-ABOUT-PRIMALITY/10.11650/twjm/1500404988.full">古代中國的誤傳</a></p>
+    <p><a href="/math/primes/?at=561">回路上</a></p>
+  </section>
+</PrimesShell>
+
+<script>
+  import { start } from '@/lib/math/primes/court';
+  start(document.querySelector<HTMLElement>('.court')!);
+</script>
+
+<style>
+  .court { position: relative; height: 100svh; min-height: 600px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: absolute; left: var(--shell-pad); top: calc(var(--shell-bar-h) + 6px); max-width: calc(100% - 100px); }
+  h1 { font-size: 34px; line-height: 1.2; }
+  header p { color: var(--dim); line-height: 1.5; }
+  .back { position: absolute; left: 88px; top: -4px; display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; text-decoration-color: var(--yellow); text-underline-offset: 4px; }
+
+  /* 兩個 slot 高度固定：按鈕換人的時候，地板不能跟著上下跳 */
+  .foot { position: absolute; inset: auto 0 calc(18px + env(safe-area-inset-bottom)); padding: 0 var(--shell-pad); text-align: center; }
+  .status { max-width: 800px; min-height: 3em; margin: 0 auto 8px; display: grid; place-items: center; font-size: 20px; line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+  .slot { display: flex; justify-content: center; height: 56px; }
+  .slot + .slot { height: 50px; margin-top: 10px; }
+  .row { display: flex; justify-content: center; gap: 8px; width: 100%; max-width: 460px; }
+  .row[hidden], .key[hidden], .ask[hidden] { display: none; }
+  .off { visibility: hidden; }
+
+  .ask { flex: 1; min-width: 0; min-height: 56px; padding: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; background: var(--cream); color: var(--ink); font-size: 24px; line-height: 1.15; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .ask small { font-size: 14px; }
+  .ask small:empty { display: none; }
+  .ask:global(.bad) { background: var(--red); color: #fff; }
+  .ask.own { flex: 1.3; font-size: 18px; }
+  .ask.draw { flex: none; width: 210px; font-size: 20px; }
+  .ask:active { translate: 0 4px; }
+  .ask:disabled { opacity: 0.4; }
+  .ask:focus-visible { outline-color: var(--yellow); }
+  @media (hover: hover) { .ask:not(:disabled, :global(.bad)):hover { background: var(--yellow); color: var(--ink); } }
+  form .ask { flex: none; width: 84px; font-size: 18px; }
+  input { flex: 1; min-width: 0; height: 56px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 0; background: var(--ink); color: var(--cream); font-size: 20px; text-align: center; }
+  input::placeholder { color: var(--dim); opacity: 1; }
+
+  .judge .key { flex: 1; max-width: 200px; }
+  .next { min-width: 220px; }
+
+  .from { color: var(--dim); font-size: 16px; }
+  .from a { color: var(--cream); }
+
+  @media (max-width: 700px) {
+    h1 { font-size: 27px; }
+    header { top: calc(var(--shell-bar-h) + 4px); max-width: calc(100% - 84px); }
+    header p { font-size: 15px; }
+    .back { left: 72px; top: -8px; }
+    .status { min-height: 4.4em; margin-bottom: 6px; font-size: 16px; line-height: 1.45; }
+    .slot + .slot { margin-top: 8px; }
+  }
+</style>
