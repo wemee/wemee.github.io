@@ -1,0 +1,213 @@
+---
+/**
+ * 坦克攻堡（暫名，第一版試玩）。還沒登錄 works.ts，所以全站列表看不到它。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import { RULES } from '@/lib/games/tanks/rules';
+
+const names = ['藍隊', '紅隊', '黃隊', '紫隊'];
+const pct = (tick: number) => `${(tick / RULES.endAt) * 100}%`;
+const kinds = [['rule', '會打的'], ['random', '亂動的']];
+---
+<SiteShell
+  title="坦克攻堡"
+  description="兩隊各四台坦克，打爆對方主堡或打光對方就贏。"
+  bodyClass="tk"
+  themeColor="#0b1a17"
+  comments={false}
+>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" />
+  </Fragment>
+
+  <section class="stage" id="stage" data-mode="demo" aria-label="坦克攻堡">
+    <div class="hud" data-hud>
+      {names.map((name, i) => (
+        <div class="card" data-team={i} style={`order:${i % 2 ? 2 : 0}`}>
+          <b>{name}</b>
+          <span class="hp" data-hp role="img"></span>
+          <span class="tanks" aria-hidden="true">{RULES.spawns.map(() => <i data-tank></i>)}</span>
+        </div>
+      ))}
+      <div class="mid">
+        <output class="time" data-time>3:00</output>
+        <div class="line" aria-hidden="true">
+          <i class="fast" style={`left:${pct(RULES.fastAt)};right:${100 - (RULES.bombAt / RULES.endAt) * 100}%`}></i>
+          <i class="bomb" style={`left:${pct(RULES.bombAt)}`}></i>
+          <i class="now" data-now></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" data-field>
+      <p class="paused">暫停中，按 P 繼續</p>
+      <div class="menu">
+        <h1 data-title>坦克攻堡</h1>
+        <p data-why>打爆對面的主堡，或打光他們的坦克。一發就爆，不會重生。</p>
+        <p class="how" data-stats><span class="mouse">方向鍵或 WASD 開車，空白鍵開砲。</span><span class="touch">左邊開車，右邊開砲，可以按住。</span></p>
+        <div class="picks">
+          {[['foe', '對手'], ['mate', '隊友']].map(([name, label]) => (
+            <fieldset>
+              <legend>{label}</legend>
+              {kinds.map(([value, text], i) => (
+                <label><input type="radio" name={name} value={value} checked={i === 0} /><span>{text}</span></label>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+        <div class="acts">
+          <button type="button" class="go" data-go>開打</button>
+          <button type="button" data-again>同一張地圖</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad" aria-label="方向">
+      <button type="button" data-key="up" aria-label="上"></button>
+      <button type="button" data-key="left" aria-label="左"></button>
+      <button type="button" data-key="right" aria-label="右"></button>
+      <button type="button" data-key="down" aria-label="下"></button>
+    </div>
+    <button type="button" class="fire" data-key="fire">開砲</button>
+
+    <div class="foot">
+      <span class="watching">觀戰中</span>
+      <p class="toast" data-toast role="status"></p>
+      <button type="button" class="w" data-fast aria-pressed="false">快轉</button>
+      <button type="button" class="w" data-quit>重開一場</button>
+      <button type="button" class="mute" data-mute aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" stroke-linejoin="round" />
+          <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+          <path class="off" d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </div>
+  </section>
+</SiteShell>
+
+<script>
+  import { startTanks } from '@/lib/games/tanks/TankGame';
+  startTanks(document.querySelector<HTMLElement>('#stage')!);
+</script>
+
+<style is:global>
+  body.tk { --shell-bg: #0b1a17; --shell-ink: #f1ead8; --shell-accent: #ffc61a; background: #0b1a17; }
+</style>
+
+<style>
+  .stage {
+    --blue: #3aa0ff; --red: #ff5a4a;
+    position: relative;
+    display: grid;
+    grid-template: 'hud' auto 'field' minmax(0, 1fr) 'foot' auto / 100%;
+    height: calc(100svh - var(--shell-bar-h));
+    min-height: 460px;
+    padding: 0 12px;
+    color: #f1ead8;
+    font-family: 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage [hidden] { display: none; }
+  button { min-height: 44px; border: 0; background: none; color: inherit; font: inherit; }
+  button:focus-visible { outline: 3px solid #ffc61a; outline-offset: 2px; }
+
+  .hud { grid-area: hud; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 3vw, 32px); width: min(100%, 760px); margin: 0 auto; padding: 4px 0 10px; }
+  .card { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; font-size: 17px; line-height: 1.2; }
+  .card:nth-child(even) { direction: rtl; }
+  .card[data-team='0'] { --c: var(--blue); }
+  .card[data-team='1'] { --c: var(--red); }
+  .card[data-team='2'] { --c: #ffc93c; }
+  .card[data-team='3'] { --c: #b98cff; }
+  .card[data-out] { opacity: 0.45; }
+  .card b { color: var(--c); font-weight: 400; white-space: nowrap; }
+  /* 主堡血條切成一格一格，一格就是一發 */
+  .hp { --n: 6; height: 14px; background: linear-gradient(to right, var(--c) calc(var(--left, 1) * 100%), #2c3f3a 0); -webkit-mask: repeating-linear-gradient(to right, #000 0 calc(100% / var(--n) - 3px), transparent 0 calc(100% / var(--n))); mask: repeating-linear-gradient(to right, #000 0 calc(100% / var(--n) - 3px), transparent 0 calc(100% / var(--n))); }
+  .card:nth-child(even) .hp { background: linear-gradient(to left, var(--c) calc(var(--left, 1) * 100%), #2c3f3a 0); }
+  .tanks { grid-column: 1 / -1; display: flex; gap: 5px; }
+  .tanks i { width: 16px; height: 12px; border-radius: 3px; background: var(--c); }
+  .tanks i[data-dead] { background: none; box-shadow: inset 0 0 0 2px #3c524c; }
+  .mid { order: 1; width: clamp(96px, 26vw, 200px); text-align: center; }
+  .time { display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .line { position: relative; height: 6px; margin-top: 5px; background: #2c3f3a; }
+  .line i { position: absolute; inset: 0; }
+  .line .fast { background: #c98a1b; }
+  .line .bomb { background: #b5372b; }
+  .line .now { left: 0; right: auto; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: #f1ead8; }
+
+  .field { grid-area: field; position: relative; min-height: 0; }
+  /* 提示放在場地下緣，不擋戰場 */
+  .toast { margin-right: auto; font-size: clamp(17px, 2.4vw, 22px); line-height: 1.3; color: #ffc61a; }
+  .toast:not(:empty) { animation: pop 0.25s; }
+  @keyframes pop { from { opacity: 0; translate: 0 8px; } }
+  .paused { display: none; position: absolute; top: 45%; left: 50%; z-index: 3; translate: -50% 0; padding: 12px 24px; background: #0d1513; font-size: 22px; white-space: nowrap; }
+  .stage[data-paused] .paused { display: block; }
+
+  .menu { display: none; position: absolute; top: 50%; left: 50%; z-index: 2; translate: -50% -50%; width: min(94%, 440px); padding: 22px 26px 26px; background: #0d1513ed; }
+  .stage:is([data-mode='demo'], [data-mode='over']) .menu { display: block; }
+  /* 先讓人看完最後那一下爆炸 */
+  .stage[data-mode='over'] .menu { animation: late 1.5s step-end; }
+  @keyframes late { from { visibility: hidden; } }
+  .menu h1 { font-size: 40px; font-weight: 400; line-height: 1.2; }
+  .menu p { margin-top: 6px; font-size: 17px; line-height: 1.55; }
+  .menu .how { color: #b9c4b8; }
+  .touch { display: none; }
+  .picks { display: grid; gap: 8px; margin-top: 16px; }
+  fieldset { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; font-size: 17px; }
+  legend { float: left; width: 3em; padding: 0; }
+  fieldset label { flex: 1; position: relative; }
+  fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  fieldset span { display: grid; place-items: center; height: 44px; background: #22332f; }
+  fieldset input:checked + span { background: #f1ead8; color: #14201d; }
+  fieldset input:focus-visible + span { outline: 3px solid #ffc61a; outline-offset: 2px; }
+  .acts { display: flex; gap: 10px; margin-top: 18px; }
+  .acts button { flex: 1; min-height: 52px; background: #22332f; font-size: 19px; }
+  .acts .go { flex: 1.6; background: #ffc61a; color: #1c1a2b; }
+  .stage[data-mode='demo'] [data-again] { display: none; }
+
+  .foot { grid-area: foot; display: flex; justify-content: flex-end; align-items: center; gap: 8px; width: min(100%, 760px); min-height: 48px; margin: 0 auto; }
+  .foot button { padding: 0 14px; }
+  .watching:has(+ .toast:not(:empty)) { display: none; }
+  .stage:not([data-mode='watch']) :is(.watching, .w) { display: none; }
+  .foot [aria-pressed='true'].w { background: #ffc61a; color: #1c1a2b; }
+  .mute .off, .mute[aria-pressed='true'] .on { display: none; }
+  .mute[aria-pressed='true'] .off { display: inline; }
+
+  .pad, .fire { display: none; }
+  @media (pointer: coarse) {
+    .mouse { display: none; }
+    .touch { display: inline; }
+    .stage { grid-template: 'hud hud' auto 'field field' minmax(0, 1fr) 'foot foot' auto 'pad fire' auto / 1fr 1fr; touch-action: none; }
+    .pad, .fire { touch-action: none; }
+    .pad { grid-area: pad; display: grid; grid-template: repeat(3, 58px) / repeat(3, 58px); margin: 0 0 14px 4px; }
+    .pad button { background: #22332f; }
+    .pad button::before { content: ''; display: block; width: 0; margin: auto; border: 11px solid transparent; border-top-width: 0; border-bottom: 16px solid #f1ead8; }
+    .pad [data-key='up'] { grid-area: 1 / 2; }
+    .pad [data-key='left'] { grid-area: 2 / 1; }
+    .pad [data-key='left']::before { rotate: -90deg; }
+    .pad [data-key='right'] { grid-area: 2 / 3; }
+    .pad [data-key='right']::before { rotate: 90deg; }
+    .pad [data-key='down'] { grid-area: 3 / 2; }
+    .pad [data-key='down']::before { rotate: 180deg; }
+    .fire { grid-area: fire; display: block; place-self: center end; width: 124px; height: 124px; margin: 0 14px 14px 0; border-radius: 50%; background: #ffc61a; color: #1c1a2b; font-size: 24px; }
+    .pad button:active, .fire:active { filter: brightness(1.25); }
+  }
+  /* 手機橫著拿：場地在中間，兩手在兩邊 */
+  @media (pointer: coarse) and (orientation: landscape) {
+    .stage { grid-template: 'hud hud hud' auto 'pad field fire' minmax(0, 1fr) / 182px minmax(0, 1fr) 150px; height: 100svh; min-height: 300px; }
+    .pad, .fire { align-self: end; }
+    .hud { padding-bottom: 4px; }
+    .tanks { display: none; }
+    .foot { position: absolute; right: 12px; top: 52px; width: 142px; flex-wrap: wrap; }
+    .foot button { padding: 0 8px; }
+    .menu { padding: 10px 18px; }
+    .menu h1 { font-size: 24px; }
+    .menu p { font-size: 15px; margin-top: 2px; }
+    .picks, .acts { margin-top: 8px; }
+  }
+</style>
