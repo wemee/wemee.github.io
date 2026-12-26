@@ -579,8 +579,8 @@ export function mountSnake(root: HTMLElement) {
       const mine = driver === 'human';
       lightsOn();
       say(
-        mine ? `你在黑暗裡走了 ${board.length} 節。` : board.length < 27 ? '原來地板長這樣。' : '原來我把自己圍起來了。',
-        mine ? '它也是這樣走的，每一步都是。' : `這次 ${board.length} 節。我練了很久，平均養到 27 節就這樣死。`,
+        mine ? `你在黑暗裡走了 ${board.length} 節。` : board.length < 40 ? '原來地板長這樣。' : '原來我把自己圍起來了。',
+        mine ? '它也是這樣走的，每一步都是。' : `這次 ${board.length} 節。我練了很久，平均養到 40 節就這樣死。`,
       );
     }
     refresh();
@@ -1098,7 +1098,7 @@ export function mountSnake(root: HTMLElement) {
     }
     el.eyes.disabled = true;
     try {
-      if (!net.ai.isLoaded()) say('等一下，我去拿牠的腦袋。', '一個 1.6 MB 的檔案。');
+      if (!net.ai.isLoaded()) say('等一下，我去拿牠的腦袋。', '一個 145 KB 的檔案。');
       await net.load();
       begin('eyes');
     } catch {

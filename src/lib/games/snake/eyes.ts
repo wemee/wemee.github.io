@@ -6,7 +6,23 @@ import { LidarExtractor, SnakeAI, type SnakeGameState } from '@/lib/games/SnakeA
 import { SIZE, xOf, yOf, type Board, type Dir } from './board';
 import type { Ctx } from './floor';
 
-export const WEIGHTS_URL = '/models/snake/snake_lidar_weights.json';
+/** 關燈那條的腦袋。怎麼練、怎麼轉成 .bin：ml-training/snake-eyes/ */
+export const WEIGHTS_URL = '/models/snake/dark.bin';
+
+/** 半精度的 .bin 轉成一般數字 */
+export function unpack(data: ArrayBuffer): Float32Array {
+  return Float32Array.from(new Uint16Array(data), (h) => {
+    const e = (h >> 10) & 31;
+    const f = h & 1023;
+    return (h & 32768 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + f / 1024) : (2 ** -14 * f) / 1024);
+  });
+}
+
+export async function fetchModel(url: string): Promise<ArrayBuffer> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`下載模型失敗：${res.status}`);
+  return res.arrayBuffer();
+}
 
 /** 記得上次看到什麼，畫面才不用再問一次 */
 class Eyes extends LidarExtractor {
@@ -28,7 +44,22 @@ export class Net {
   private readonly eyes = new Eyes();
   readonly ai = new SnakeAI({ extractor: this.eyes });
 
-  load = () => (this.ai.isLoaded() ? Promise.resolve() : this.ai.load(WEIGHTS_URL));
+  load = async () => {
+    if (!this.ai.isLoaded()) this.wake(await fetchModel(WEIGHTS_URL));
+  };
+  /** 把 .bin 排成 SnakeAI 認得的樣子 */
+  wake(data: ArrayBuffer) {
+    const flat = unpack(data);
+    const weights: Record<string, number[][] | number[]> = {};
+    let at = 0;
+    const take = (n: number) => [...flat.subarray(at, (at += n))];
+    [[28, 256], [256, 256], [256, 4]].forEach(([from, to], i) => {
+      weights[`q_net.${i * 2}.weight`] = Array.from({ length: to }, () => take(from));
+      weights[`q_net.${i * 2}.bias`] = take(to);
+    });
+    if (at !== flat.length) throw new Error('模型檔的大小不對');
+    Object.assign(this.ai, { weights, loaded: true });
+  }
   reset() {
     this.ai.reset();
     this.ai.lastScores = [];

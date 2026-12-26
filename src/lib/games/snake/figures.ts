@@ -1,8 +1,7 @@
-/** 摺線下面那兩張圖：會走迴路的電腦在想什麼、練出來的模型看到什麼 */
+/** 摺線下面那張圖：會走迴路的電腦在想什麼 */
 import { createRng } from '@/lib/kit/rng';
 import { Board, SIZE, dirBetween } from './board';
-import { drawChalk, drawLoneHead, drawSnake, makeSkin, pointAt, type Look, type Pose } from './body';
-import { Net, drawEyes } from './eyes';
+import { drawChalk, drawSnake, makeSkin, type Look, type Pose } from './body';
 import { layer, makeFloor, put, type Layout } from './floor';
 import { drawFruit } from './fruit';
 import { randomLoop } from './pilot';
@@ -43,27 +42,5 @@ export function loopFigure(size: number, dpr: number): HTMLCanvasElement {
   drawFruit(ctx, 0, 1.06, 0);
   ctx.restore();
   drawSnake(ctx, pose, [], CALM, makeSkin(layout.cell, dpr));
-  return out.canvas;
-}
-
-/** 同一種局面，只留下模型真的收到的 28 個數字 */
-export function eyesFigure(size: number, dpr: number): HTMLCanvasElement {
-  const { layout, floor } = boardOf(size, dpr);
-  const { board, pose } = scene(26, 6);
-  const net = new Net();
-  net.look(board);
-  const head = pointAt(pose, pose.d);
-  const out = layer(size, size, dpr);
-  const { ctx } = out;
-  put(ctx, floor);
-  ctx.fillStyle = 'rgba(11,10,17,.955)';
-  ctx.fillRect(0, 0, size, size);
-  ctx.translate(layout.x, layout.y);
-  ctx.scale(layout.cell, layout.cell);
-  ctx.beginPath();
-  ctx.rect(-0.2, -0.2, SIZE + 0.4, SIZE + 0.4);
-  ctx.clip();
-  drawEyes(ctx, net.seen, board.head, head.x, head.y, 0.3);
-  drawLoneHead(ctx, pose, CALM);
   return out.canvas;
 }
