@@ -2,7 +2,7 @@
  * 坦克攻堡的造型：桌墊上的紙箱玩具戰場。全是純畫圖函式，不記狀態；時序與特效在 view.ts。
  */
 import { createRng } from '@/lib/kit/rng';
-import { at, Cell, inside, N, RULES } from './rules';
+import { at, Cell, inside, N, RULES, LAWS, type Law } from './rules';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -378,7 +378,7 @@ function drawMark(ctx: Ctx, team: number, x: number, y: number, r: number, color
 // ── 主堡 ────────────────────────────────────────────────
 
 /** 比一格大一點、壓在磚牆上：外圈六段就是血量，中間插旗 */
-export function drawBase(ctx: Ctx, team: number, x: number, y: number, hp: number, out: boolean, time: number, scale: number) {
+export function drawBase(ctx: Ctx, team: number, x: number, y: number, hp: number, out: boolean, time: number, scale: number, law: Law = LAWS.now) {
   const c = TEAMS[team];
   ctx.save();
   ctx.translate(x, y);
@@ -402,17 +402,20 @@ export function drawBase(ctx: Ctx, team: number, x: number, y: number, hp: numbe
   ctx.fillStyle = out ? '#33403e' : c.dark;
   ctx.fill();
 
-  const slice = TAU / RULES.baseHp;
+  // 打不壞的主堡：外圈是一整圈鋼，不分格
+  const parts = law.siege ? law.baseHp : 1;
+  const gap = law.siege ? Math.min(0.09, 0.6 / parts) : 0;
+  const slice = TAU / parts;
   ctx.lineWidth = 4.6;
   // 剩兩格以下慢慢明滅，提醒該回防了
   const weak = hp <= 2 && !out ? 0.65 + 0.35 * Math.sin(time * 7) : 1;
-  for (let i = 0; i < RULES.baseHp; i++) {
-    const from = -Math.PI / 2 + i * slice + 0.09;
+  for (let i = 0; i < parts; i++) {
+    const from = -Math.PI / 2 + i * slice + gap;
     ctx.beginPath();
-    ctx.arc(0, 0, 16.8, from, from + slice - 0.18);
+    ctx.arc(0, 0, 16.8, from, from + slice - gap * 2);
     const full = i < hp;
     ctx.globalAlpha = full ? weak : 1;
-    ctx.strokeStyle = !full ? '#2b3b38' : out ? '#7c8a87' : c.light;
+    ctx.strokeStyle = !full ? '#2b3b38' : out ? '#7c8a87' : law.siege ? c.light : '#dfe8ec';
     ctx.stroke();
   }
   ctx.globalAlpha = 1;

@@ -7,7 +7,7 @@
 import { GameCore, type StepResult } from '../core/GameCore';
 import { createRng, type Rng } from '@/lib/kit/rng';
 import { makeMap, ringOf } from './map';
-import { at, Cell, DX, DY, dirToWorld, inside, MID, N, RULES, toWorld, type Action, type Teams } from './rules';
+import { at, Cell, DX, DY, dirToWorld, inside, LAWS, MID, N, RULES, toWorld, type Action, type Law, type LawName, type Teams } from './rules';
 
 export interface Tank {
   id: number;
@@ -25,6 +25,8 @@ export interface Tank {
   turn: number;
   reload: number;
   reveal: number;
+  /** 無敵。平常都是 0，只有真人剛接手隊友時才有；訓練用的規則沒有這一項 */
+  shield: number;
   alive: boolean;
 }
 
@@ -37,6 +39,7 @@ export type Reason = 'base' | 'tanks' | 'time' | 'both';
 export interface BattleState {
   [key: string]: unknown;
   tick: number;
+  law: Law;
   teams: Team[];
   tanks: Tank[];
   shells: Shell[];
@@ -53,7 +56,7 @@ export interface BattleState {
 /** 這一拍發生的事，給畫面與音效用，不影響規則 */
 export type BattleEvent =
   | { type: 'fire'; tank: number; x: number; y: number; dir: number }
-  | { type: 'hit'; what: 'brick' | 'steel' | 'edge' | 'friend' | 'shell' | 'own'; x: number; y: number; dir: number }
+  | { type: 'hit'; what: 'brick' | 'steel' | 'edge' | 'friend' | 'shell' | 'own' | 'block'; x: number; y: number; dir: number }
   | { type: 'kill'; tank: number; x: number; y: number; by: number[] }
   | { type: 'base'; team: number; x: number; y: number; hp: number; by: number[] }
   | { type: 'warn' | 'bomb'; x: number; y: number }
@@ -66,6 +69,7 @@ export const bodyOf = (t: Tank): [number, number] => (t.move * 2 > RULES.move ? 
 
 export class TankCore extends GameCore<BattleState, Action[]> {
   readonly teams: Teams;
+  readonly law: Law;
   private rng: Rng;
   private state!: BattleState;
   private events: BattleEvent[] = [];
@@ -74,9 +78,10 @@ export class TankCore extends GameCore<BattleState, Action[]> {
   /** 主堡與那圈磚牆：炸不到 */
   private safe = new Set<number>();
 
-  constructor(config: { seed?: number; teams?: Teams } = {}) {
+  constructor(config: { seed?: number; teams?: Teams; law?: LawName } = {}) {
     super(config);
     this.teams = config.teams ?? 2;
+    this.law = LAWS[config.law ?? 'now'];
     this.rng = createRng(config.seed);
     this.reset();
   }
@@ -86,7 +91,7 @@ export class TankCore extends GameCore<BattleState, Action[]> {
   }
 
   reset(): BattleState {
-    const cells = makeMap(this.rng, this.teams);
+    const cells = makeMap(this.rng, this.teams, this.law.gate);
     this.currentStep = 0;
     this.nextShell = 0;
     this.nextBomb = RULES.bombAt;
@@ -95,19 +100,19 @@ export class TankCore extends GameCore<BattleState, Action[]> {
     const tanks: Tank[] = [];
     for (let team = 0; team < this.teams; team++) {
       const [x, y] = toWorld(this.teams, team, MID, N - 1);
-      teams.push({ x, y, hp: RULES.baseHp, out: false });
+      teams.push({ x, y, hp: this.law.baseHp, out: false });
       this.safe.add(at(x, y));
       for (const [lx, ly] of ringOf()) this.safe.add(at(...toWorld(this.teams, team, lx, ly)));
       RULES.spawns.forEach((lx, slot) => {
         const [sx, sy] = toWorld(this.teams, team, lx, N - 1);
         tanks.push({
           id: tanks.length, team, slot, x: sx, y: sy, fx: sx, fy: sy, dir: dirToWorld(this.teams, team, 0),
-          move: 0, turn: 0, reload: 0, reveal: 0, alive: true,
+          move: 0, turn: 0, reload: 0, reveal: 0, shield: 0, alive: true,
         });
       });
     }
     this.state = {
-      tick: 0, teams, tanks, shells: [], strikes: [], cells,
+      tick: 0, law: this.law, teams, tanks, shells: [], strikes: [], cells,
       hp: cells.map((c) => (c === Cell.Brick ? RULES.brickHp : 0)),
       over: false, winner: null, reason: null,
     };
@@ -119,7 +124,12 @@ export class TankCore extends GameCore<BattleState, Action[]> {
     return this.state;
   }
 
-  /** 獎勵等訓練時再定，現在一律 0 */
+  /** 讓這台無敵幾拍 */
+  protect(id: number, ticks: number): void {
+    this.state.tanks[id].shield = ticks;
+  }
+
+  /** 獎勵在訓練那邊算，這裡一律 0 */
   step(actions: Action[]): StepResult<BattleState> {
     const s = this.state;
     this.events = [];
@@ -143,6 +153,7 @@ export class TankCore extends GameCore<BattleState, Action[]> {
       if (t.reload) t.reload--;
       if (t.turn) t.turn--;
       if (t.reveal) t.reveal--;
+      if (t.shield) t.shield--;
       if (t.move && --t.move === 0) [t.fx, t.fy] = [t.x, t.y];
     }
   }
@@ -198,7 +209,8 @@ export class TankCore extends GameCore<BattleState, Action[]> {
       if (!inCell.length) continue;
       for (const b of inCell) spent.add(b);
       const hostile = inCell.filter((b) => b.team !== t.team);
-      if (hostile.length) this.kill(t, hostile.map((b) => b.owner));
+      if (hostile.length && t.shield) this.events.push({ type: 'hit', what: 'block', x, y, dir: hostile[0].dir });
+      else if (hostile.length) this.kill(t, hostile.map((b) => b.owner));
       else this.events.push({ type: 'hit', what: 'friend', x, y, dir: inCell[0].dir });
     }
     this.remove(spent);
@@ -237,7 +249,7 @@ export class TankCore extends GameCore<BattleState, Action[]> {
         this.events.push({ type: 'hit', what: 'brick', x, y, dir });
       } else if (cell === Cell.Base) {
         const team = s.teams.findIndex((t) => t.x === x && t.y === y);
-        if (team === b.team || s.teams[team].out) this.events.push({ type: 'hit', what: 'own', x, y, dir });
+        if (team === b.team || s.teams[team].out || !s.law.siege) this.events.push({ type: 'hit', what: 'own', x, y, dir });
         else siege.set(team, [...(siege.get(team) ?? []), b.owner]);
       } else this.events.push({ type: 'hit', what: cell < 0 ? 'edge' : 'steel', x, y, dir });
     }
@@ -294,7 +306,7 @@ export class TankCore extends GameCore<BattleState, Action[]> {
     }
     for (const t of s.tanks) {
       const [x, y] = bodyOf(t);
-      if (t.alive && landed.some((k) => Math.abs(k.x - x) <= 1 && Math.abs(k.y - y) <= 1)) this.kill(t, []);
+      if (t.alive && !t.shield && landed.some((k) => Math.abs(k.x - x) <= 1 && Math.abs(k.y - y) <= 1)) this.kill(t, []);
     }
   }
 

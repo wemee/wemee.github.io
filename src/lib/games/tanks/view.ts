@@ -21,6 +21,8 @@ export interface DrawOptions {
   viewer: number | null;
   /** 玩家開的坦克 id，要一眼認得出來；null 沒有 */
   me: number | null;
+  /** 暫停選車：可以接手的隊友，和現在選中的那台 */
+  choose: { ids: number[]; pick: number } | null;
 }
 
 export interface View {
@@ -31,11 +33,15 @@ export interface View {
   feed(events: BattleEvent[], s: BattleState): void;
   /** 每一幀呼叫一次 */
   draw(s: BattleState, o: DrawOptions): void;
+  /** 換車的特效：從舊的那台飛一道光到新的這台 */
+  possess(s: BattleState, from: number, to: number): void;
+  /** 指標在場上的位置（格子座標，可以有小數） */
+  point(event: PointerEvent): { x: number; y: number };
   destroy(): void;
 }
 
 interface Fx {
-  kind: 'glow' | 'ring' | 'shield' | 'text';
+  kind: 'glow' | 'ring' | 'shield' | 'text' | 'jump';
   x: number;
   y: number;
   age: number;
@@ -44,6 +50,9 @@ interface Fx {
   color: string;
   dir?: number;
   text?: string;
+  /** jump 的終點 */
+  toX?: number;
+  toY?: number;
 }
 
 const HALF = Math.PI / 2;
@@ -80,6 +89,8 @@ export function createView(box: HTMLElement, onResize: () => void): View {
   let time = 0;
   let smokeClock = 0;
   let last: Pick<DrawOptions, 'viewer' | 'me'> = { viewer: null, me: null };
+  /** 第幾拍開始開現在這台；剛換車時要標得很明顯 */
+  let since = 0;
 
   const poses = new Map<number, TankPose>();
   const births = new Map<number, [number, number]>();
@@ -215,6 +226,10 @@ export function createView(box: HTMLElement, onResize: () => void): View {
         add('glow', x, y, 26, 0.18, '#ffffff');
         add('ring', x, y, 20, 0.28, '#ffffff');
         sparks.burst({ x, y, count: amount(16), speed: [90, 260], drag: 5, life: [0.15, 0.4], size: [1.6, 3], color: ['#ffffff', '#ffe59a'] });
+      } else if (e.what === 'block') {
+        add('glow', mid(e.x), mid(e.y), 40, 0.25, '#9ff0ff');
+        add('shield', mid(e.x), mid(e.y), 24, 0.45, '#ffffff', { dir: e.dir });
+        sparks.burst({ x, y, count: amount(14), angle: back, spread: 2.2, speed: [90, 260], drag: 5, life: [0.15, 0.4], size: [1.6, 3], color: ['#ffffff', '#9ff0ff'] });
       } else if (e.what === 'friend') {
         const t = s.tanks.find((o) => o.alive && bodyOf(o)[0] === e.x && bodyOf(o)[1] === e.y);
         // 敵隊躲在草叢裡擋到自己人，不提示，免得洩漏位置
@@ -315,6 +330,19 @@ export function createView(box: HTMLElement, onResize: () => void): View {
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.size + 5 * t, a - 0.85, a + 0.85);
         ctx.stroke();
+      } else if (f.kind === 'jump') {
+        // 光點帶著尾巴飛過去，後半段在新的車上散開
+        const head = ease.outCubic(clamp(t * 1.6, 0, 1));
+        const tail = ease.outCubic(clamp(t * 1.6 - 0.35, 0, 1));
+        ctx.globalAlpha = clamp((1 - t) * 3, 0, 1);
+        ctx.strokeStyle = f.color;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = f.size;
+        ctx.beginPath();
+        ctx.moveTo(lerp(f.x, f.toX!, tail), lerp(f.y, f.toY!, tail));
+        ctx.lineTo(lerp(f.x, f.toX!, head), lerp(f.y, f.toY!, head));
+        ctx.stroke();
+        glow(ctx, lerp(f.x, f.toX!, head), lerp(f.y, f.toY!, head), 26, f.color);
       } else label(f.text!, f.x, f.y - 12 * ease.outCubic(t), f.size, f.color);
     }
     ctx.restore();
@@ -339,7 +367,7 @@ export function createView(box: HTMLElement, onResize: () => void): View {
 
   const drawMe = (s: BattleState, t: Tank, p: TankPose) => {
     const still = reducedMotion();
-    const intro = clamp((INTRO - s.tick) / TICKS, 0, 1);
+    const intro = clamp((INTRO - (s.tick - since)) / TICKS, 0, 1);
     const big = 1 + intro * 0.5;
     ctx.save();
     // 光圈同時是裝填表：繞滿一圈就能再開砲
@@ -387,6 +415,50 @@ export function createView(box: HTMLElement, onResize: () => void): View {
     ctx.restore();
   };
 
+  /** 無敵的罩子：外圈是剩多久，快沒了會一閃一閃 */
+  const drawBubble = (t: Tank, p: TankPose) => {
+    const left = t.shield / RULES.shield;
+    const ending = t.shield <= 12 && !reducedMotion();
+    ctx.save();
+    ctx.globalAlpha = ending ? 0.45 + 0.55 * Math.abs(Math.cos(time * 9)) : 1;
+    const r = 27 + (reducedMotion() ? 0 : Math.sin(time * 6));
+    const fill = ctx.createRadialGradient(p.x, p.y, r * 0.35, p.x, p.y, r);
+    fill.addColorStop(0, 'rgba(120, 232, 255, 0.05)');
+    fill.addColorStop(1, 'rgba(120, 232, 255, 0.5)');
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, 7);
+    ctx.fill();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#9ff0ff';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, -HALF, -HALF + Math.PI * 2 * left);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  /** 選車：其他東西壓暗，能接手的亮著，選中的有框和字 */
+  const drawChoose = (s: BattleState, { ids, pick }: NonNullable<DrawOptions['choose']>) => {
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 14, 12, 0.62)';
+    ctx.fillRect(PAD, PAD, N_SPAN, N_SPAN);
+    for (const id of ids) {
+      const p = poseOf(s.tanks[id]);
+      const on = id === pick;
+      if (on) glow(ctx, p.x, p.y, 46, '#ffc61a');
+      drawTank(ctx, s.tanks[id].team, p);
+      const r = on ? 25 + (reducedMotion() ? 0 : Math.sin(time * 6) * 1.5) : 21;
+      ctx.lineWidth = on ? 4 : 2;
+      ctx.strokeStyle = on ? '#ffc61a' : 'rgba(255, 255, 255, 0.6)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, 7);
+      ctx.stroke();
+      if (on) label('開這台', p.x, p.y + (p.y < PAD + CELL * 2 ? 42 : -42), 17, '#ffc61a');
+    }
+    ctx.restore();
+  };
+
   // ── 介面 ──────────────────────────────────────────────
 
   const clearFx = () => {
@@ -417,6 +489,20 @@ export function createView(box: HTMLElement, onResize: () => void): View {
   return {
     canvas,
 
+    point(event) {
+      const p = fit.point(event);
+      return { x: (p.x - mid(0)) / CELL, y: (p.y - mid(0)) / CELL };
+    },
+
+    possess(s, from, to) {
+      const a = poseOf(s.tanks[from]);
+      const b = poseOf(s.tanks[to]);
+      add('jump', a.x, a.y, 7, 0.6, '#9ff0ff', { toX: b.x, toY: b.y });
+      add('ring', b.x, b.y, 60, 0.7, '#9ff0ff');
+      add('glow', b.x, b.y, 60, 0.5, '#9ff0ff');
+      sparks.burst({ x: b.x, y: b.y, count: amount(22), speed: [80, 240], drag: 4, life: [0.25, 0.6], size: [1.6, 3], color: ['#ffffff', '#9ff0ff'] });
+    },
+
     reset(s) {
       clearFx();
       decals = [];
@@ -432,6 +518,7 @@ export function createView(box: HTMLElement, onResize: () => void): View {
     },
 
     draw(s, o) {
+      if (o.me !== last.me) since = s.tick;
       last = { viewer: o.viewer, me: o.me };
       const dt = Math.min(o.frame, 0.1);
       // 結束後規則不再走，sub 若還在循環，沒走完的坦克和砲彈會原地抖
@@ -461,7 +548,7 @@ export function createView(box: HTMLElement, onResize: () => void): View {
       });
       for (const k of warns) drawWarn(ctx, k.x, k.y, k.t, k.beat, false);
       // 主堡炸不到，所以不能被預警染紅
-      s.teams.forEach((t, i) => drawBase(ctx, i, mid(t.x), mid(t.y), t.hp, t.out, time, jolts[i].value));
+      s.teams.forEach((t, i) => drawBase(ctx, i, mid(t.x), mid(t.y), t.hp, t.out, time, jolts[i].value, s.law));
 
       const seen = s.tanks.filter((t) => t.alive && (o.viewer === null || canSee(s, o.viewer, t)));
       for (const t of s.tanks) {
@@ -492,6 +579,9 @@ export function createView(box: HTMLElement, onResize: () => void): View {
       }
       ctx.globalAlpha = 1;
       for (const k of warns) drawWarn(ctx, k.x, k.y, k.t, k.beat, true);
+
+      for (const t of seen) if (t.shield) drawBubble(t, poseOf(t));
+      if (o.choose) drawChoose(s, o.choose);
 
       const mine = o.me === null ? undefined : s.tanks[o.me];
       if (mine?.alive) drawMe(s, mine, poseOf(mine));

@@ -1,0 +1,121 @@
+---
+/** 遊戲下面的三段，會動的部分在 src/lib/games/tanks/labs.ts */
+const teams = ['藍隊', '紅隊'];
+const laws = [
+  ['now', '現在的規矩', '主堡 6 發就爆'],
+  ['thick', '主堡變厚', '要 15 發才爆'],
+  ['gate', '側面換鋼牆', '只有正面打得進去'],
+  ['hunt', '主堡打不壞', '只能打光對手'],
+];
+const facts = [['sec', '一場打', '秒'], ['base', '主堡被打爆', '%'], ['ahead', '衝過中線的', '%'], ['home', '留在家的', '%']];
+---
+<div id="labs">
+  <section class="lab lineup" data-lab="lineup">
+    <div class="text">
+      <h2>一個高手，<br />抵幾個普通人？</h2>
+      <p>點座位換人。排好兩隊，先押，再看它們打。</p>
+      {teams.map((name, team) => (
+        <div class="line" data-line data-team={team}>
+          <h3>{name}</h3>
+          <div class="seats">{[0, 1, 2, 3].map(() => <button type="button"></button>)}</div>
+        </div>
+      ))}
+      <div class="bets">{teams.map((name, team) => <button type="button" data-bet data-team={team}>押{name}</button>)}</div>
+      <p class="say" data-say aria-live="polite">你押哪一隊？</p>
+    </div>
+    <div class="arena" data-arena></div>
+  </section>
+
+  <section class="lab ages" data-lab="ages">
+    <div class="text">
+      <h2>看它長大</h2>
+      <p>同一個 AI，練到不同時候各留一份，放在同一張地圖上跟自己打。沒有人教它怎麼打：起初打中東西有一點分數，後來只剩輸贏。</p>
+      <label class="slide">
+        <output data-steps></output>
+        <input type="range" min="0" max="7" step="1" value="0" aria-label="練了多久" />
+      </label>
+      <p class="say" data-say aria-live="polite"></p>
+      <p class="score">對上會打的，贏 <b data-win></b></p>
+    </div>
+    <div class="arena" data-arena></div>
+  </section>
+
+  <section class="lab laws" data-lab="laws">
+    <div class="text">
+      <h2>規矩由你訂</h2>
+      <p>每條規矩都從零練了一個 AI，練得一樣久。看它們各自找到什麼贏法。</p>
+      <fieldset>
+        <legend class="sr">主堡的規矩</legend>
+        {laws.map(([value, name, note], i) => (
+          <label><input type="radio" name="law" value={value} checked={i === 0} /><span><b>{name}</b>{note}</span></label>
+        ))}
+      </fieldset>
+      <p class="say" data-say aria-live="polite"></p>
+      <dl>{facts.map(([key, name, unit]) => <div><dt>{name}</dt><dd><span data-sec={key === 'sec' ? '' : undefined} data-base={key === 'base' ? '' : undefined} data-ahead={key === 'ahead' ? '' : undefined} data-home={key === 'home' ? '' : undefined}></span> {unit}</dd></div>)}</dl>
+      <button type="button" class="play" data-play>用這套規矩下場</button>
+    </div>
+    <div class="arena" data-arena></div>
+  </section>
+</div>
+
+<style>
+  .lab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 620px);
+    align-items: center;
+    gap: 32px clamp(28px, 5vw, 80px);
+    padding: clamp(40px, 7vw, 88px) max(var(--shell-pad), calc((100% - 1240px) / 2));
+    font-family: 'Huninn', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+  }
+  .lineup { background: #d9a866; color: #21160b; }
+  .ages { background: #1c4a40; color: #f1ead8; }
+  .laws { background: #f1ead8; color: #14201d; }
+  .ages .text { order: 1; }
+  .ages { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); }
+  h2 { font-size: clamp(30px, 3.4vw, 46px); font-weight: 400; line-height: 1.25; text-wrap: balance; }
+  h2 + p { margin-top: 10px; max-width: 26em; }
+  .arena { position: relative; width: 100%; aspect-ratio: 1; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  button { min-height: 48px; border: 0; color: inherit; font: inherit; cursor: pointer; }
+  :is(button, input):focus-visible { outline: 3px solid #14201d; outline-offset: 3px; }
+  .ages input:focus-visible { outline-color: #ffc61a; }
+
+  .line { margin-top: 18px; }
+  h3 { font-size: 18px; font-weight: 400; }
+  .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .seats button { padding: 0 4px; background: #2b1d0f; color: #f1ead8; font-size: 17px; white-space: nowrap; }
+  [data-team='0'] button[data-seat='A'] { background: #1660ab; }
+  [data-team='1'] button[data-seat='A'] { background: #b03024; }
+  .seats button[data-seat='-'] { background: none; box-shadow: inset 0 0 0 2px #7a5a33; color: #4a3317; }
+  .bets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+  .bets button { min-height: 58px; background: #1660ab; color: #fff; font-size: 21px; }
+  .bets [data-team='1'] { background: #b03024; }
+  .bets button:disabled { opacity: 0.45; cursor: default; }
+  .say { min-height: 3.2em; margin-top: 18px; font-size: 20px; text-wrap: pretty; }
+
+  .slide { display: block; margin-top: 22px; }
+  .slide output { display: block; font-size: 28px; }
+  .slide input { width: 100%; height: 44px; margin: 0; accent-color: #ffc61a; cursor: pointer; }
+  .score b { font-size: 34px; font-weight: 400; color: #ffc61a; font-variant-numeric: tabular-nums; }
+
+  fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 20px 0 0; padding: 0; border: 0; }
+  fieldset label { position: relative; }
+  fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  fieldset span { display: block; padding: 10px 14px; background: #dcd2b8; font-size: 16px; line-height: 1.4; }
+  fieldset b { display: block; font-size: 20px; font-weight: 400; }
+  fieldset input:checked + span { background: #14201d; color: #f1ead8; }
+  fieldset input:focus-visible + span { outline: 3px solid #14201d; outline-offset: 3px; }
+  dl { display: grid; gap: 8px; margin: 14px 0 0; }
+  dl div { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; font-size: 17px; }
+  dd { margin: 0; padding: 2px 10px; background: linear-gradient(to right, #e0a33a calc(var(--v, 0) * 100%), #dcd2b8 0); font-variant-numeric: tabular-nums; }
+  .play { margin-top: 20px; padding: 0 26px; min-height: 54px; background: #14201d; color: #f1ead8; font-size: 20px; }
+
+  @media (max-width: 900px) {
+    .lab, .ages { grid-template-columns: minmax(0, 1fr); }
+    .ages .text { order: 0; }
+    .arena { max-width: 620px; margin: 0 auto; }
+  }
+</style>

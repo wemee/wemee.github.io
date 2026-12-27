@@ -3,11 +3,12 @@
  * 坦克攻堡（暫名，第一版試玩）。還沒登錄 works.ts，所以全站列表看不到它。
  */
 import SiteShell from '@/layouts/SiteShell.astro';
+import Labs from '@/components/games/tanks/Labs.astro';
 import { RULES } from '@/lib/games/tanks/rules';
 
 const names = ['藍隊', '紅隊', '黃隊', '紫隊'];
 const pct = (tick: number) => `${(tick / RULES.endAt) * 100}%`;
-const kinds = [['rule', '會打的'], ['random', '亂動的']];
+const kinds = [['rule', '會打的'], ['brain', '練過的'], ['random', '亂動的']];
 ---
 <SiteShell
   title="坦克攻堡"
@@ -42,14 +43,17 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
       </div>
     </div>
 
+    <div class="odds" data-odds role="img" hidden><b></b><span>AI 覺得誰會贏</span><i></i></div>
+
     <div class="field" data-field>
       <p class="paused">暫停中，按 P 繼續</p>
       <div class="menu">
         <h1 data-title>坦克攻堡</h1>
-        <p data-why>打爆對面的主堡，或打光他們的坦克。一發就爆，不會重生。</p>
+        <p data-why>打爆對面的主堡，或打光他們的坦克。一發就爆，不會重生；你被打掉，可以接手隊友。</p>
         <p class="how" data-stats><span class="mouse">方向鍵或 WASD 開車，空白鍵開砲。</span><span class="touch">左邊開車，右邊開砲，可以按住。</span></p>
+        <div class="turn" data-turn hidden></div>
         <div class="picks">
-          {[['foe', '對手'], ['mate', '隊友']].map(([name, label]) => (
+          {([['foe', '對手', kinds], ['mate', '隊友', kinds], ['me', '你', [['play', '下場打'], ['watch', '看電腦打']]]] as [string, string, string[][]][]).map(([name, label, kinds]) => (
             <fieldset>
               <legend>{label}</legend>
               {kinds.map(([value, text], i) => (
@@ -62,6 +66,7 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
           <button type="button" class="go" data-go>開打</button>
           <button type="button" data-again>同一張地圖</button>
         </div>
+        <button type="button" class="law" data-law hidden>換回原本的規矩再打</button>
       </div>
     </div>
 
@@ -71,11 +76,13 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
       <button type="button" data-key="right" aria-label="右"></button>
       <button type="button" data-key="down" aria-label="下"></button>
     </div>
-    <button type="button" class="fire" data-key="fire">開砲</button>
+    <button type="button" class="fire" data-key="fire" data-fire>開砲</button>
 
     <div class="foot">
       <span class="watching">觀戰中</span>
       <p class="toast" data-toast role="status"></p>
+      <button type="button" class="p" data-decline>看隊友打</button>
+      <button type="button" class="p go" data-accept>開這台</button>
       <button type="button" class="w" data-fast aria-pressed="false">快轉</button>
       <button type="button" class="w" data-quit>重開一場</button>
       <button type="button" class="mute" data-mute aria-label="靜音">
@@ -87,11 +94,14 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
       </button>
     </div>
   </section>
+  <Labs />
 </SiteShell>
 
 <script>
   import { startTanks } from '@/lib/games/tanks/TankGame';
-  startTanks(document.querySelector<HTMLElement>('#stage')!);
+  import { startLabs } from '@/lib/games/tanks/labs';
+  const game = startTanks(document.querySelector<HTMLElement>('#stage')!);
+  startLabs(document.querySelector<HTMLElement>('#labs')!, game.playUnder);
 </script>
 
 <style is:global>
@@ -100,10 +110,10 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
 
 <style>
   .stage {
-    --blue: #3aa0ff; --red: #ff5a4a;
+    --blue-team: #3aa0ff; --red-team: #ff5a4a;
     position: relative;
     display: grid;
-    grid-template: 'hud' auto 'field' minmax(0, 1fr) 'foot' auto / 100%;
+    grid-template: 'hud' auto 'odds' auto 'field' minmax(0, 1fr) 'foot' auto / 100%;
     height: calc(100svh - var(--shell-bar-h));
     min-height: 460px;
     padding: 0 12px;
@@ -120,8 +130,8 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
   .hud { grid-area: hud; display: flex; justify-content: center; align-items: center; gap: clamp(10px, 3vw, 32px); width: min(100%, 760px); margin: 0 auto; padding: 4px 0 10px; }
   .card { flex: 1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; font-size: 17px; line-height: 1.2; }
   .card:nth-child(even) { direction: rtl; }
-  .card[data-team='0'] { --c: var(--blue); }
-  .card[data-team='1'] { --c: var(--red); }
+  .card[data-team='0'] { --c: var(--blue-team); }
+  .card[data-team='1'] { --c: var(--red-team); }
   .card[data-team='2'] { --c: #ffc93c; }
   .card[data-team='3'] { --c: #b98cff; }
   .card[data-out] { opacity: 0.45; }
@@ -139,6 +149,30 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
   .line .fast { background: #c98a1b; }
   .line .bomb { background: #b5372b; }
   .line .now { left: 0; right: auto; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: #f1ead8; }
+
+  /* 藍紅兩色拔河，中間那條線就是一半一半 */
+  .odds {
+    grid-area: odds;
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: min(100%, 760px);
+    height: 24px;
+    margin: 0 auto 8px;
+    padding: 0 10px;
+    background: linear-gradient(to right, #1c6fc0 var(--blue, 50%), #c23a2d 0);
+    font-size: 15px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .odds::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: 50%; width: 2px; background: #f1ead8; }
+  .odds :is(b, i) { font-weight: 400; font-style: normal; }
+  .odds span { position: relative; z-index: 1; padding: 3px 8px; background: #0b1a17; }
+  .stage:is([data-mode='demo'], [data-mode='over']) .odds { visibility: hidden; }
+  .turn { margin-top: 12px; }
+  .turn :global(svg) { display: block; width: 100%; height: 72px; }
+  .menu .turn :global(p) { font-size: 16px; }
 
   .field { grid-area: field; position: relative; min-height: 0; }
   /* 提示放在場地下緣，不擋戰場 */
@@ -168,12 +202,16 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
   .acts { display: flex; gap: 10px; margin-top: 18px; }
   .acts button { flex: 1; min-height: 52px; background: #22332f; font-size: 19px; }
   .acts .go { flex: 1.6; background: #ffc61a; color: #1c1a2b; }
-  .stage[data-mode='demo'] [data-again] { display: none; }
+  .stage[data-mode='demo'] :is([data-again], [data-law]) { display: none; }
+  .law { width: 100%; margin-top: 10px; background: #22332f; font-size: 17px; }
 
   .foot { grid-area: foot; display: flex; justify-content: flex-end; align-items: center; gap: 8px; width: min(100%, 760px); min-height: 48px; margin: 0 auto; }
   .foot button { padding: 0 14px; }
   .watching:has(+ .toast:not(:empty)) { display: none; }
   .stage:not([data-mode='watch']) :is(.watching, .w) { display: none; }
+  .stage:not([data-mode='pick']) .p { display: none; }
+  .foot .p { background: #22332f; white-space: nowrap; }
+  .foot .p.go { background: #ffc61a; color: #1c1a2b; }
   .foot [aria-pressed='true'].w { background: #ffc61a; color: #1c1a2b; }
   .mute .off, .mute[aria-pressed='true'] .on { display: none; }
   .mute[aria-pressed='true'] .off { display: inline; }
@@ -182,8 +220,10 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
   @media (pointer: coarse) {
     .mouse { display: none; }
     .touch { display: inline; }
-    .stage { grid-template: 'hud hud' auto 'field field' minmax(0, 1fr) 'foot foot' auto 'pad fire' auto / 1fr 1fr; touch-action: none; }
+    .stage { grid-template: 'hud hud' auto 'odds odds' auto 'field field' minmax(0, 1fr) 'foot foot' auto 'pad fire' auto / 1fr 1fr; touch-action: none; }
     .pad, .fire { touch-action: none; }
+    /* 右邊的大按鈕這時就是「開這台」 */
+    .foot .p.go { display: none; }
     .pad { grid-area: pad; display: grid; grid-template: repeat(3, 58px) / repeat(3, 58px); margin: 0 0 14px 4px; }
     .pad button { background: #22332f; }
     .pad button::before { content: ''; display: block; width: 0; margin: auto; border: 11px solid transparent; border-top-width: 0; border-bottom: 16px solid #f1ead8; }
@@ -199,7 +239,7 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
   }
   /* 手機橫著拿：場地在中間，兩手在兩邊 */
   @media (pointer: coarse) and (orientation: landscape) {
-    .stage { grid-template: 'hud hud hud' auto 'pad field fire' minmax(0, 1fr) / 182px minmax(0, 1fr) 150px; height: 100svh; min-height: 300px; }
+    .stage { grid-template: 'hud hud hud' auto 'odds odds odds' auto 'pad field fire' minmax(0, 1fr) / 182px minmax(0, 1fr) 150px; height: 100svh; min-height: 300px; }
     .pad, .fire { align-self: end; }
     .hud { padding-bottom: 4px; }
     .tanks { display: none; }
@@ -209,5 +249,11 @@ const kinds = [['rule', '會打的'], ['random', '亂動的']];
     .menu h1 { font-size: 24px; }
     .menu p { font-size: 15px; margin-top: 2px; }
     .picks, .acts { margin-top: 8px; }
+    .stage[data-mode='demo'] .menu .how { display: none; }
+    /* 還沒捲下去時，網站的細條佔掉上面一截，選單往上挪才看得到「開打」 */
+    .stage[data-mode='demo'] .menu { translate: -50% calc(-50% - 28px); }
+    .menu { width: min(98%, 440px); }
+    .picks { gap: 4px; }
+    .acts button { min-height: 44px; }
   }
 </style>

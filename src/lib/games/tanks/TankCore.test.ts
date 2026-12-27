@@ -190,6 +190,23 @@ describe('規則', () => {
     expect(s.teams[0].hp).toBe(RULES.baseHp);
   });
 
+  it('無敵時砲彈和轟炸都打不壞，時間到就恢復', () => {
+    const { core, s } = bare();
+    place(s, 0, 5, 10, 0);
+    place(s, 4, 5, 5, 2);
+    core.protect(0, 40);
+    const events = run(core, 20, { 4: action(null, true) });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'hit', what: 'block' }));
+    expect(s.tanks[0].alive).toBe(true);
+    s.strikes.push({ x: 5, y: 10, left: 1 });
+    run(core, 1);
+    expect(s.tanks[0].alive).toBe(true);
+    run(core, 19);
+    expect(s.tanks[0].shield).toBe(0);
+    run(core, 20, { 4: action(null, true) });
+    expect(s.tanks[0].alive).toBe(false);
+  });
+
   it('草叢裡看不到，靠近或開砲就露餡', () => {
     const { core, s } = bare();
     place(s, 4, 10, 10, 0);

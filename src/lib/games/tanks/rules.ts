@@ -22,6 +22,8 @@ export const RULES = {
   /** 草叢裡的坦克：對方離這麼近才看得到，開砲後會露餡這麼久 */
   sight: 2,
   reveal: 20,
+  /** 真人接手隊友後無敵多久 */
+  shield: 2 * TICKS,
   fastAt: 90 * TICKS,
   bombAt: 120 * TICKS,
   endAt: 180 * TICKS,
@@ -32,6 +34,22 @@ export const RULES = {
   /** 出生點（自己的角度看，主堡在最下排正中間） */
   spawns: [3, 6, 14, 17],
 } as const;
+
+/** 主堡的規矩。頁面上可以換著玩，每一種各練了一個 AI（ml-training/tank-rl） */
+export interface Law {
+  baseHp: number;
+  /** 主堡兩側是鋼牆，只有正面打得進去 */
+  gate: boolean;
+  /** 主堡打不打得壞；false 就只能打光對手 */
+  siege: boolean;
+}
+export const LAWS = {
+  now: { baseHp: RULES.baseHp, gate: false, siege: true },
+  thick: { baseHp: 15, gate: false, siege: true },
+  gate: { baseHp: RULES.baseHp, gate: true, siege: true },
+  hunt: { baseHp: RULES.baseHp, gate: false, siege: false },
+} satisfies Record<string, Law>;
+export type LawName = keyof typeof LAWS;
 
 export const N = RULES.size;
 export const MID = (N - 1) / 2;

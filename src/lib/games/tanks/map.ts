@@ -9,14 +9,14 @@ export const ringOf = (): [number, number][] => [
 /**
  * 隨機地圖。每放一塊就同時放到所有隊伍的對應位置，所以對稱是做出來的，不是檢查出來的。
  */
-export function makeMap(rng: Rng, teams: Teams): number[] {
+export function makeMap(rng: Rng, teams: Teams, gate = false): number[] {
   for (;;) {
-    const cells = tryMap(rng, teams);
+    const cells = tryMap(rng, teams, gate);
     if (connected(cells)) return cells;
   }
 }
 
-function tryMap(rng: Rng, teams: Teams): number[] {
+function tryMap(rng: Rng, teams: Teams, gate: boolean): number[] {
   const cells = new Array<number>(N * N).fill(Cell.Empty);
   const put = (x: number, y: number, cell: Cell) => {
     for (let t = 0; t < teams; t++) {
@@ -45,7 +45,7 @@ function tryMap(rng: Rng, teams: Teams): number[] {
   for (const x of RULES.spawns) {
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 0; dy++) put(x + dx, N - 1 + dy, Cell.Empty);
   }
-  for (const [x, y] of ringOf()) put(x, y, Cell.Brick);
+  for (const [x, y] of ringOf()) put(x, y, gate && x !== MID ? Cell.Steel : Cell.Brick);
   // 主堡磚牆的正前方不能是鋼牆，不然從正面打不進去
   if (cells[at(MID, N - 3)] === Cell.Steel) put(MID, N - 3, Cell.Empty);
   put(MID, N - 1, Cell.Base);
