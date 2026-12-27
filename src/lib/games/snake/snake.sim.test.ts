@@ -101,17 +101,18 @@ describe('電腦', () => {
   });
 });
 
-test('訓練出來的模型在這套規則上的程度沒變：養到二十幾節', () => {
-  const weights = JSON.parse(readFileSync('public/models/snake/snake_lidar_weights.json', 'utf8'));
+test('訓練出來的模型在這套規則上的程度沒變：養到四十節上下', () => {
+  const file = readFileSync('public/models/snake/dark.bin');
+  const data = new Uint8Array(file).buffer;
   let total = 0;
-  for (let seed = 0; seed < 24; seed++) {
+  for (let seed = 0; seed < 200; seed++) {
     const net = new Net();
-    Object.assign(net.ai, { weights, loaded: true });
+    net.wake(data);
     net.reset();
     const board = new Board(createRng(seed));
     while (!board.dead && !board.full && board.at < 4000) board.step(net.decide(board));
     total += board.length;
   }
-  expect(total / 24).toBeGreaterThan(21);
-  expect(total / 24).toBeLessThan(34);
+  expect(total / 200).toBeGreaterThan(37);
+  expect(total / 200).toBeLessThan(43);
 });

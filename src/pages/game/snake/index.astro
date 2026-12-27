@@ -73,21 +73,46 @@ const ROWS = ['撞到要幾步', '那是牆嗎', '有水果嗎'];
         <h2>你鋪過的地板</h2>
         <ul data-tiles></ul>
       </div>
-      <h2>開蛇的有兩個</h2>
+      <section class="duel" data-lights aria-label="關燈，開燈">
+        <h2>關燈，開燈</h2>
+        <p class="lead">兩條都是用強化學習從零練起的，腦袋一樣大，獎勵一樣，練的時間也差不多。只差在一條看不到地板，每一步只收到 28 個數字：八個方向多遠會撞到、撞到什麼、水果在哪邊。</p>
+        <button type="button" class="go" data-lights-go>放蛇</button>
+        <div class="pane" data-pane>
+          <h3>關燈 <span><b data-count-now>3</b> 節</span></h3>
+          <div class="floor dark" data-floor></div>
+          <p data-note aria-live="polite"></p>
+        </div>
+        <div class="pane" data-pane>
+          <h3>開燈 <span><b data-count-now>3</b> 節</span></h3>
+          <div class="floor" data-floor></div>
+          <p data-note aria-live="polite"></p>
+        </div>
+        <p class="tally">各跑三千局：關燈的平均 40 節，沒有一局鋪滿。開燈的，十局鋪滿將近八局。</p>
+      </section>
       <figure>
         <div data-figure="loop"></div>
         <figcaption>
-          <b>養蛇的這個，不會想事情。</b>
-          它手上有一條走遍一百塊磚的圈圈，蛇身永遠壓在圈圈上。頭往前一格，尾巴就讓一格，所以撞不到自己。它只做一件事：趁蛇還沒走到，把前面的圈圈換個彎，讓水果近一點。跑了兩百局，每局都填滿。
+          <h2>養蛇的那條，沒練過</h2>
+          上面陪你玩的電腦是第三條，它不會想事情。它手上有一條走遍一百塊磚的圈圈，蛇身永遠壓在圈圈上。頭往前一格，尾巴就讓一格，所以撞不到自己。它只做一件事：趁蛇還沒走到，把前面的圈圈換個彎，讓水果近一點。跑了一千局，每局都鋪滿。
         </figcaption>
       </figure>
-      <figure>
-        <div data-figure="eyes"></div>
-        <figcaption>
-          <b>關燈的那個，是我練出來的。</b>
-          用強化學習從零練起，每一步只收到 28 個數字：八個方向多遠會撞到、撞到什麼、水果在哪邊。它不是不會走，是不知道自己看不到。跑了三千局，平均 27 節就把自己圍死，最長 47 節。
-        </figcaption>
-      </figure>
+      <section class="duel" data-bet aria-label="押一條">
+        <h2>押一條</h2>
+        <p class="lead">開燈的那條，對上走迴路的這條。練出來的走得快，可是五局大約死一局。走迴路的繞比較遠，可是從來不死。誰先鋪滿？</p>
+        <p class="bet-say" data-bet-say aria-live="polite">先押再開跑。</p>
+        <div class="pane" data-pane>
+          <button type="button" class="go" data-pick aria-pressed="false">押練出來的</button>
+          <h3>練出來的 <span><b data-count-now>3</b> 節</span></h3>
+          <div class="floor" data-floor></div>
+          <p data-note aria-live="polite"></p>
+        </div>
+        <div class="pane" data-pane>
+          <button type="button" class="go" data-pick aria-pressed="false">押走迴路的</button>
+          <h3>走迴路的 <span><b data-count-now>3</b> 節</span></h3>
+          <div class="floor" data-floor></div>
+          <p data-note aria-live="polite"></p>
+        </div>
+      </section>
     </div>
   </section>
 </SiteShell>
@@ -258,11 +283,30 @@ const ROWS = ['撞到要幾步', '那是牆嗎', '有水果嗎'];
   }
   .after > * { min-width: 0; }
   .after h2 { grid-column: 1 / -1; font: 400 52px/1.2 var(--sign); }
-  figure { margin: 0; }
+  .duel { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: inherit; }
+  .lead, .tally, .bet-say { grid-column: 1 / -1; }
+  .lead { max-width: 34em; margin-top: -14px; font-size: 18px; line-height: 1.8; text-wrap: pretty; }
+  .tally { font-size: 17px; line-height: 1.7; }
+  .bet-say { min-height: 1.4em; font: 400 28px/1.4 var(--sign); color: #8e3026; }
+  .pane { min-width: 0; }
+  .pane h3 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; font: 400 30px/1.2 var(--sign); }
+  .pane h3 b { font-weight: 400; font-size: 46px; color: #8e3026; font-variant-numeric: tabular-nums; }
+  .pane p { min-height: 1.7em; margin-top: 12px; font-size: 17px; line-height: 1.7; }
+  .floor { aspect-ratio: 1; background: #cfc4ab; }
+  .floor.dark { background: #0b0a11; }
+  .floor :global(canvas) { display: block; width: 100%; height: 100%; }
+  .go { justify-self: start; min-height: 56px; margin: 0; padding: 0 30px; border: 0; border-radius: 0; background: #241b17; color: #ffc61a; font: 400 24px/1 var(--sign); }
+  .duel > .go { grid-column: 1 / -1; }
+  .pane .go { width: 100%; margin-bottom: 18px; }
+  .go:hover { background: #8e3026; color: #fff; }
+  .go:focus-visible { outline: 4px solid #ffc61a; outline-offset: 3px; }
+  .go:disabled { opacity: 0.45; }
+  .go[aria-pressed='true'], .go[aria-pressed='true']:disabled { background: #ffc61a; color: #241b17; opacity: 1; }
+  figure { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: inherit; align-items: center; margin: 56px 0; }
   figure > div { aspect-ratio: 1; background: #241b17; }
   figure :global(canvas) { display: block; width: 100%; height: 100%; }
-  figcaption { max-width: 32em; margin-top: 18px; font-size: 17px; line-height: 1.85; text-wrap: pretty; }
-  figcaption b { display: block; margin-bottom: 4px; font: 400 28px/1.35 var(--sign); }
+  figcaption { max-width: 32em; font-size: 17px; line-height: 1.85; text-wrap: pretty; }
+  figcaption h2 { margin-bottom: 12px; }
   .kept { grid-column: 1 / -1; margin-bottom: 40px; scroll-margin-top: 28px; }
   /* 還沒鋪的位置畫著格線，等著被填滿 */
   .kept ul {
@@ -281,11 +325,17 @@ const ROWS = ['撞到要幾步', '那是牆嗎', '有水果嗎'];
     .mat { display: none; }
   }
   @media (max-width: 700px) {
-    .after { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 44px; }
+    .after { gap: 16px 10px; padding-top: 44px; }
     .after h2 { font-size: 38px; }
-    figure + figure { margin-top: 20px; }
+    .lead { margin-top: -6px; font-size: 16px; }
+    .bet-say { font-size: 22px; }
+    .pane h3 { font-size: 20px; }
+    .pane h3 b { font-size: 30px; }
+    .pane p { min-height: 5.1em; margin-top: 8px; font-size: 15px; }
+    .pane .go { min-height: 48px; margin-bottom: 12px; padding: 0 6px; font-size: 19px; }
+    figure { margin: 32px 0; }
+    figure > * { grid-column: 1 / -1; }
     figcaption { font-size: 16px; }
-    figcaption b { font-size: 25px; }
     .kept { margin-bottom: 24px; }
     .kept ul { --row: 4; }
   }
@@ -392,19 +442,21 @@ const ROWS = ['撞到要幾步', '那是牆嗎', '有水果嗎'];
 <script>
   import { decodePath, makeKeepsake } from '@/lib/games/snake/keepsake';
   import { mountSnake } from '@/lib/games/snake/play';
-  import { eyesFigure, loopFigure } from '@/lib/games/snake/figures';
+  import { mountBet, mountLights } from '@/lib/games/snake/lights';
+  import { loopFigure } from '@/lib/games/snake/figures';
 
   const root = document.querySelector<HTMLElement>('[data-snake]')!;
+  mountLights(root.querySelector<HTMLElement>('[data-lights]')!);
+  mountBet(root.querySelector<HTMLElement>('[data-bet]')!);
   const game = mountSnake(root);
 
-  // 兩張說明圖快捲到了才畫，開頁時先讓蛇跑順
-  const draw = { loop: loopFigure, eyes: eyesFigure };
+  // 說明圖快捲到了才畫，開頁時先讓蛇跑順
   const near = new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
       near.unobserve(target);
       const box = target as HTMLElement;
-      box.append(draw[box.dataset.figure as keyof typeof draw](box.clientWidth, Math.min(devicePixelRatio || 1, 2)));
+      box.append(loopFigure(box.clientWidth, Math.min(devicePixelRatio || 1, 2)));
     }
   }, { rootMargin: '300px' });
   root.querySelectorAll('[data-figure]').forEach((box) => near.observe(box));

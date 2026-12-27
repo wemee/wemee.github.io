@@ -230,7 +230,7 @@
 
 ### 2.3 貪吃蛇（DQN）
 
-**載入**：`src/lib/games/snake/eyes.ts`（`WEIGHTS_URL` 與 `Net`），用 `LidarExtractor` 加 `/models/snake/snake_lidar_weights.json`。純 JS 推論，不需要 TF.js。
+**載入**：`src/lib/games/snake/eyes.ts`（`WEIGHTS_URL` 與 `Net`），用 `LidarExtractor` 加 `/models/snake/dark.bin`（2026-12-26 重練；1 月的 `snake_lidar_weights.json` 留著，文章講的是它）。純 JS 推論，不需要 TF.js。
 
 **網路**：28 → 256 → 256 → 4，ReLU。key 是 `q_net.0/2/4.weight|bias`，weight 排列為 [輸出][輸入]（和下樓梯相反）。
 
