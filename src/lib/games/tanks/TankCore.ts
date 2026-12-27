@@ -7,7 +7,7 @@
 import { GameCore, type StepResult } from '../core/GameCore';
 import { createRng, type Rng } from '@/lib/kit/rng';
 import { makeMap, ringOf } from './map';
-import { at, Cell, DX, DY, dirToWorld, inside, LAWS, MID, N, RULES, toWorld, type Action, type Law, type LawName, type Teams } from './rules';
+import { at, Cell, DX, DY, dirToWorld, HOUSE, inside, LAWS, MID, N, RULES, toWorld, type Action, type Law, type LawName, type Teams } from './rules';
 
 export interface Tank {
   id: number;
@@ -81,7 +81,7 @@ export class TankCore extends GameCore<BattleState, Action[]> {
   constructor(config: { seed?: number; teams?: Teams; law?: LawName } = {}) {
     super(config);
     this.teams = config.teams ?? 2;
-    this.law = LAWS[config.law ?? 'now'];
+    this.law = LAWS[config.law ?? HOUSE];
     this.rng = createRng(config.seed);
     this.reset();
   }

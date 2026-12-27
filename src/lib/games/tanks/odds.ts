@@ -4,11 +4,11 @@
  */
 import type { Brain } from './brain';
 import { loadBrain } from './models';
-import { TICKS, type LawName } from './rules';
+import { HOUSE, TICKS, type LawName } from './rules';
 import type { BattleEvent, BattleState } from './TankCore';
 
 /** 局勢差換成勝率的倍率，用 AI 對打的結果校正過（ml-training/tank-rl/calibrate.ts） */
-const STEEP: Record<LawName, number> = { now: 4.65, thick: 3.73, gate: 3.71, hunt: 10.4 };
+const STEEP: Record<LawName, number> = { first: 4.65, thick: 3.73, gate: 3.98, hunt: 10.4 };
 /** 幾拍估一次 */
 const EVERY = 4;
 const NAMES = ['藍隊', '紅隊'];
@@ -25,7 +25,7 @@ export function createOdds(root: HTMLElement) {
   const bar = root.querySelector<HTMLElement>('[data-odds]')!;
   const chart = root.querySelector<HTMLElement>('[data-turn]')!;
   let brain: Brain | null = null;
-  let law: LawName = 'now';
+  let law: LawName = HOUSE;
   let line: { tick: number; p: number }[] = [];
   let moments: Moment[] = [];
   let game = 0;
@@ -49,7 +49,7 @@ export function createOdds(root: HTMLElement) {
       chart.hidden = true;
       if (!rules) return;
       law = rules;
-      loadBrain(law === 'now' ? 'brain' : law).then(
+      loadBrain(law).then(
         (b) => {
           if (mine !== game) return;
           brain = b;

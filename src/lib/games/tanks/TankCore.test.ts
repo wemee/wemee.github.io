@@ -43,6 +43,14 @@ describe('地圖', () => {
     }
   });
 
+  it('平常的規矩：主堡兩側是鋼牆，正面是磚牆', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const { cells } = new TankCore({ seed }).getState();
+      for (const x of [MID - 1, MID + 1]) for (const y of [N - 1, N - 2]) expect(cells[at(x, y)]).toBe(Cell.Steel);
+      expect(cells[at(MID, N - 2)]).toBe(Cell.Brick);
+    }
+  });
+
   it('座標換算來回一致', () => {
     for (const teams of [2, 4] as const) for (let t = 0; t < teams; t++) {
       expect(toLocal(teams, t, ...toWorld(teams, t, 3, 17))).toEqual([3, 17]);
@@ -178,7 +186,7 @@ describe('規則', () => {
   });
 
   it('轟炸：先預警，不傷主堡和它的磚牆，旁邊的坦克會死', () => {
-    const core = new TankCore({ seed: 3 });
+    const core = new TankCore({ seed: 3, law: 'first' });
     const s = core.getState();
     place(s, 0, MID - 2, N - 1, 0);
     s.strikes.push({ x: MID - 1, y: N - 1, left: RULES.bombWarn });

@@ -12,7 +12,7 @@ from eyes import CELLS, PLANES, canon, look, visible
 from tanks import AMMO, N, Tanks, cell
 
 games = json.load(open(sys.argv[1]))
-law = sys.argv[2] if len(sys.argv) > 2 else 'now'
+law = sys.argv[2] if len(sys.argv) > 2 else 'first'
 G = len(games)
 maps = torch.tensor([g['map'] for g in games], dtype=torch.uint8)
 env = Tanks(G, maps, 'cpu', law=law)

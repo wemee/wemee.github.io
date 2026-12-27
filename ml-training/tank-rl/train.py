@@ -129,7 +129,7 @@ def load_maps(path):
     return torch.frombuffer(bytearray(gzip.open(path).read()), dtype=torch.uint8).view(-1, CELLS)
 
 
-def train(folder, maps, total, device='cuda', games=2048, seed=0, width=SMALL, shaped=True, fade=3_200_000, log_every=10, law='now', album=()):
+def train(folder, maps, total, device='cuda', games=2048, seed=0, width=SMALL, shaped=True, fade=3_200_000, log_every=10, law='first', album=()):
     """shaped=False：從頭到尾只看輸贏，沒有打坦克、打主堡的小分。fade：進入最後階段後，小分花幾步降到 0。
     law：主堡的規矩；album：練到這些步數（百萬）時各留一份，給「看它長大」用"""
     folder = Path(folder)

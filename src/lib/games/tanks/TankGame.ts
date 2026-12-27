@@ -7,7 +7,7 @@ import { createBot, type BotKind, type Driver } from './bots';
 import { brainDriver, type Brain } from './brain';
 import { loadBrain } from './models';
 import { createOdds } from './odds';
-import { action, at, Cell, DX, DY, inside, N, RULES, TICKS, type LawName, type Teams } from './rules';
+import { action, at, Cell, DX, DY, HOUSE, inside, N, RULES, TICKS, type LawName, type Teams } from './rules';
 import { bodyOf, TankCore, type BattleEvent, type BattleState, type Tank } from './TankCore';
 import { createView } from './view';
 
@@ -47,7 +47,7 @@ export function startTanks(root: HTMLElement) {
   let pickAt = 0;
 
   /** 在哪套規矩下打；頁面下面可以換 */
-  let law: LawName = 'now';
+  let law: LawName = HOUSE;
   /** 這套規矩下練出來的 AI，約 1.2 MB，用到才下載 */
   let brain: Brain | null = null;
   let busy = false;
@@ -136,7 +136,7 @@ export function startTanks(root: HTMLElement) {
 
   function demo() {
     seed = newSeed();
-    law = 'now';
+    law = HOUSE;
     load(() => 'rule');
     setMode('demo');
   }
@@ -153,7 +153,7 @@ export function startTanks(root: HTMLElement) {
       busy = true;
       say('AI 載入中', 20_000);
       try {
-        brain = await loadBrain(law === 'now' ? 'brain' : law);
+        brain = await loadBrain(law);
       } catch (error) {
         console.error('坦克 AI 載入失敗', error);
         say('AI 載入失敗，請再按一次，或先選別的對手', 5000);
@@ -168,7 +168,7 @@ export function startTanks(root: HTMLElement) {
     driven = new Set([me]);
     spectate = root.querySelector<HTMLInputElement>('input[name=me]:checked')?.value === 'watch';
     const called = (name: string) => root.querySelector(`input[name=${name}]:checked + span`)?.textContent ?? '';
-    $('law').hidden = law === 'now';
+    $('law').hidden = law === HOUSE;
     lineup = `藍隊是${called('mate')}，紅隊是${called('foe')}。`;
     load((t) => (t.team ? foe : t.id === MY_TANK && !spectate ? 'me' : mate));
     odds.start(teams === 2 ? law : null);
@@ -268,7 +268,7 @@ export function startTanks(root: HTMLElement) {
   $('go').addEventListener('click', () => begin(false));
   $('again').addEventListener('click', () => begin(true));
   $('fast').addEventListener('click', () => setFast(loop.timeScale === 1));
-  $('law').addEventListener('click', () => begin(false, 'now'));
+  $('law').addEventListener('click', () => begin(false, HOUSE));
   $('quit').addEventListener('click', () => begin(false));
   mountMuteButton($<HTMLButtonElement>('mute'));
   // 記住上次選的電腦，重新整理後才不會悄悄換成別的

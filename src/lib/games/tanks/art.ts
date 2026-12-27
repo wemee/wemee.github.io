@@ -2,7 +2,7 @@
  * 坦克攻堡的造型：桌墊上的紙箱玩具戰場。全是純畫圖函式，不記狀態；時序與特效在 view.ts。
  */
 import { createRng } from '@/lib/kit/rng';
-import { at, Cell, inside, N, RULES, LAWS, type Law } from './rules';
+import { at, Cell, HOUSE, inside, N, RULES, LAWS, type Law } from './rules';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -378,7 +378,7 @@ function drawMark(ctx: Ctx, team: number, x: number, y: number, r: number, color
 // ── 主堡 ────────────────────────────────────────────────
 
 /** 比一格大一點、壓在磚牆上：外圈六段就是血量，中間插旗 */
-export function drawBase(ctx: Ctx, team: number, x: number, y: number, hp: number, out: boolean, time: number, scale: number, law: Law = LAWS.now) {
+export function drawBase(ctx: Ctx, team: number, x: number, y: number, hp: number, out: boolean, time: number, scale: number, law: Law = LAWS[HOUSE]) {
   const c = TEAMS[team];
   ctx.save();
   ctx.translate(x, y);

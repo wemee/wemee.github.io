@@ -2,9 +2,9 @@
 /** 遊戲下面的三段，會動的部分在 src/lib/games/tanks/labs.ts */
 const teams = ['藍隊', '紅隊'];
 const laws = [
-  ['now', '現在的規矩', '主堡 6 發就爆'],
+  ['first', '最早的規矩', '四周都是磚牆'],
   ['thick', '主堡變厚', '要 15 發才爆'],
-  ['gate', '側面換鋼牆', '只有正面打得進去'],
+  ['gate', '側面換鋼牆', '上面玩的就是這套'],
   ['hunt', '主堡打不壞', '只能打光對手'],
 ];
 const facts = [['sec', '一場打', '秒'], ['base', '主堡被打爆', '%'], ['ahead', '衝過中線的', '%'], ['home', '留在家的', '%']];
@@ -29,7 +29,7 @@ const facts = [['sec', '一場打', '秒'], ['base', '主堡被打爆', '%'], ['
   <section class="lab ages" data-lab="ages">
     <div class="text">
       <h2>看它長大</h2>
-      <p>同一個 AI，練到不同時候各留一份，放在同一張地圖上跟自己打。沒有人教它怎麼打：起初打中東西有一點分數，後來只剩輸贏。</p>
+      <p>同一個 AI，練到不同時候各留一份，放在同一張地圖上跟自己打。這裡用最早的規矩，主堡四周都是磚牆。沒有人教它怎麼打：起初打中東西有一點分數，後來只剩輸贏。</p>
       <label class="slide">
         <output data-steps></output>
         <input type="range" min="0" max="7" step="1" value="0" aria-label="練了多久" />

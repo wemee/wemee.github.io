@@ -3,7 +3,7 @@ import { Brain } from './brain';
 
 const loaded = new Map<string, Promise<Brain>>();
 
-/** brain：現在的規則、練到最後；age-*：練到一半的；thick、gate、hunt：在別的規矩下練的 */
+/** first、thick、gate、hunt：在那套規矩下練到最後的；age-*：在 first 底下練到一半的 */
 export function loadBrain(name: string): Promise<Brain> {
   let brain = loaded.get(name);
   if (!brain) {

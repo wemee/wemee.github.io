@@ -11,7 +11,7 @@ import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { createRng } from '@/lib/kit/rng';
 import { createBot } from '@/lib/games/tanks/bots';
 import { Brain, brainDriver } from '@/lib/games/tanks/brain';
-import { TICKS, toLocal, type LawName } from '@/lib/games/tanks/rules';
+import { HOUSE, TICKS, toLocal, type LawName } from '@/lib/games/tanks/rules';
 import { TankCore } from '@/lib/games/tanks/TankCore';
 
 /** A：模型 a；B：模型 b；R 會打的；X 亂動的；- 空位 */
@@ -109,8 +109,8 @@ if (!isMainThread) {
     const ages: number[] = JSON.parse(process.argv[3]);
     const name = (m: number) => `age-${String(round(m * 100)).padStart(5, '0')}`;
     await work(ages.flatMap((m) => [
-      ...split({ key: `${m} rule`, a: name(m), lines: ['AAAA', 'RRRR'] }, 200),
-      ...split({ key: `${m} self`, a: name(m), lines: ['AAAA', 'AAAA'] }, 60),
+      ...split({ key: `${m} rule`, a: name(m), lines: ['AAAA', 'RRRR'], law: 'first' }, 200),
+      ...split({ key: `${m} self`, a: name(m), lines: ['AAAA', 'AAAA'], law: 'first' }, 60),
     ]), () => null);
     results.ages = ages.map((m) => {
       const vs = sums.get(`${m} rule`)!;
@@ -119,12 +119,12 @@ if (!isMainThread) {
     });
     console.table(results.ages);
   } else if (what === 'laws') {
-    const laws: LawName[] = ['now', 'thick', 'gate', 'hunt'];
+    const laws: LawName[] = ['first', 'thick', 'gate', 'hunt'];
     await work(laws.flatMap((law) => [
-      ...split({ key: law, a: law === 'now' ? 'brain' : law, lines: ['AAAA', 'AAAA'], law }, 200),
-      ...split({ key: `${law} rule`, a: law === 'now' ? 'brain' : law, lines: ['AAAA', 'RRRR'], law }, 200),
-      // 沒改規矩時練的 AI，搬到新規矩裡，打得過在新規矩裡練的嗎
-      ...(law === 'now' ? [] : split({ key: `${law} old`, a: 'brain', b: law, lines: ['AAAA', 'BBBB'], law }, 200)),
+      ...split({ key: law, a: law, lines: ['AAAA', 'AAAA'], law }, 200),
+      ...split({ key: `${law} rule`, a: law, lines: ['AAAA', 'RRRR'], law }, 200),
+      // 照最早規矩練的 AI，搬到新規矩裡，打得過在新規矩裡練的嗎
+      ...(law === 'first' ? [] : split({ key: `${law} old`, a: 'first', b: law, lines: ['AAAA', 'BBBB'], law }, 200)),
     ]), () => null);
     results.laws = Object.fromEntries(laws.map((law) => {
       const t = sums.get(law)!;
@@ -140,7 +140,7 @@ if (!isMainThread) {
     const pairs = teams.flatMap((p, i) => teams.slice(i).map((q) => [p, q] as [string, string])).filter(([p, q]) => !results.mix[`${p}|${q}`]);
     console.log(`${teams.length} 種陣容，還有 ${pairs.length} 組`);
     let left = pairs.length;
-    await work(pairs.map((lines) => ({ key: lines.join('|'), a: 'brain', lines, from: 0, games: 40 })), (key, t) => {
+    await work(pairs.map((lines) => ({ key: lines.join('|'), a: HOUSE, lines, law: HOUSE, from: 0, games: 40 })), (key, t) => {
       results.mix[key] = [t.win, t.lose, t.n];
       if (--left % 20 === 0) {
         save();

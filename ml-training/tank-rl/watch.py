@@ -1,6 +1,6 @@
 """在這台電腦跑，看守 Colab 上的訓練：開機器、上傳、每 3 分鐘把進度抓回 output/<名字>/。
 停住不動、機器不見，都會自動重來並接著練；全部練完關機。名字的寫法見 run.py。
-    python3 watch.py --maps 地圖資料夾 now-1 now-2 now-big-1
+    python3 watch.py --maps 地圖資料夾 gate-1 gate-2 gate-big-1
 --gpu 照順序試，開不到就試下一個。好的 GPU 一次練好幾個，T4 練一個就滿了。電腦不能睡著（caffeinate）。同一個帳號一次大概只能開一台 GPU。
 """
 import argparse

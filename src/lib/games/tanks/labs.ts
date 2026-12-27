@@ -8,7 +8,7 @@ import { createBot, type Driver } from './bots';
 import { brainDriver, type Brain } from './brain';
 import { loadBrain } from './models';
 import results from './results.json';
-import type { LawName } from './rules';
+import { HOUSE, type LawName } from './rules';
 
 type Seat = 'A' | 'R' | '-';
 const SEATS: Seat[] = ['A', 'R', '-'];
@@ -25,9 +25,9 @@ const AGE_SAY: Record<string, string> = {
   20: '看起來跟 800 萬步差不多。可是讓這兩個對打 200 場，它贏了 191 場。',
 };
 const LAW_SAY: Record<LawName, string> = {
-  now: '衝去拆主堡最划算，一場不到二十秒。',
-  thick: '主堡變厚，它還是用衝的，只是多打幾秒。現在規矩下練的那個搬過來，十場還能贏它快八場。',
-  gate: '主堡難打了，一場變成兩倍長，四成多不是靠打爆主堡收場。只會衝的那個搬過來，十場贏不到三場。',
+  first: '衝去拆主堡最划算，一場不到二十秒。所以平常玩的改成側面換鋼牆。',
+  thick: '主堡變厚，它還是用衝的，只是多打幾秒。照最早規矩練的那個搬過來，十場還能贏它快八場。',
+  gate: '主堡難打了，一場變成兩倍長，四成多不是靠打爆主堡收場。只會衝的那個搬過來，十場贏不到一場。',
   hunt: '全部躲在家裡開砲，沒人肯出門，每場都拖到時間到。可是只會衝的那個搬過來，十場贏它九場。',
 };
 const newSeed = () => Math.floor(Math.random() * 1e6) + 1;
@@ -120,7 +120,7 @@ function startLineup(root: HTMLElement): Arena {
     arena.set(still);
     sync();
     return async () => {
-      const brain = need.some(Boolean) ? await loadBrain('brain') : null;
+      const brain = need.some(Boolean) ? await loadBrain(HOUSE) : null;
       if (mine !== turn) return false;
       arena.set({ seed, drivers: crew(lines.map((l) => l.join('')), need.map((x) => (x ? brain : null)), luck) });
       return true;
@@ -182,7 +182,7 @@ function startAges(root: HTMLElement): Arena {
     win.textContent = `${age.win}%`;
     say.textContent = AGE_SAY[age.m] ?? '';
   };
-  const play = () => void field.start(`age-${String(Math.round(results.ages[+slider.value].m * 100)).padStart(5, '0')}`, 'now', () => seed);
+  const play = () => void field.start(`age-${String(Math.round(results.ages[+slider.value].m * 100)).padStart(5, '0')}`, 'first', () => seed);
   slider.addEventListener('input', () => {
     show();
     play();
@@ -198,7 +198,7 @@ function startLaws(root: HTMLElement, playUnder: (law: LawName) => void): Arena 
   const say = root.querySelector<HTMLElement>('[data-say]')!;
   const inputs = [...root.querySelectorAll<HTMLInputElement>('input')];
   const field = endless(root.querySelector<HTMLElement>('[data-arena]')!, say, 1.5);
-  const now = () => (inputs.find((i) => i.checked)?.value ?? 'now') as LawName;
+  const now = () => (inputs.find((i) => i.checked)?.value ?? 'first') as LawName;
   const show = () => {
     const r = results.laws[now()];
     for (const key of ['sec', 'base', 'ahead', 'home'] as const) {
@@ -207,7 +207,7 @@ function startLaws(root: HTMLElement, playUnder: (law: LawName) => void): Arena 
     }
     say.textContent = LAW_SAY[now()];
   };
-  const play = () => void field.start(now() === 'now' ? 'brain' : now(), now(), newSeed);
+  const play = () => void field.start(now(), now(), newSeed);
   for (const i of inputs) i.addEventListener('change', () => {
     show();
     play();

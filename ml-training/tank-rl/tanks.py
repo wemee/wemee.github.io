@@ -22,12 +22,12 @@ def cell(x, y):
 
 HOME = (cell(10, 20), cell(10, 0))
 # 主堡幾發、打不打得壞。和 rules.ts 的 LAWS 相同；兩側鋼牆（gate）做在地圖裡
-LAWS = {'now': (6, True), 'thick': (15, True), 'gate': (6, True), 'hunt': (6, False)}
+LAWS = {'first': (6, True), 'thick': (15, True), 'gate': (6, True), 'hunt': (6, False)}
 SNAP = ('tick', 'cells', 'hp', 'base', 'p', 'f', 'dir', 'move', 'turn', 'reload', 'reveal', 'alive', 'sp', 'sd', 'son', 'kp', 'kl')
 
 
 class Tanks:
-    def __init__(self, games, maps, device, seed=0, law='now'):
+    def __init__(self, games, maps, device, seed=0, law='first'):
         """maps：[張數, 23×23] 的地圖，用網頁的產生器做好（record.ts）"""
         self.games, self.device = games, device
         self.full, self.siege = LAWS[law]

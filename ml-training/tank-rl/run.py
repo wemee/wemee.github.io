@@ -1,7 +1,7 @@
 """在 Colab 上跑，由 watch.py 啟動。工作的名字就說明了要練什麼：
     gate        側面鋼牆，種子 0
     gate-2      同一種規矩、同樣的練法，換一個亂數種子再練一次
-    now-big-1   現在的規矩，大一號的模型
+    first-big-1 最早的規矩，大一號的模型
 進度檔還在就接著練。每個工作自己一個行程，輸出在 /content/runs/<名字>/out.txt。
 """
 import subprocess

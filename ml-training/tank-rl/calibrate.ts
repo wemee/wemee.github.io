@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { createRng } from '@/lib/kit/rng';
 import { createBot } from '@/lib/games/tanks/bots';
 import { Brain, brainDriver } from '@/lib/games/tanks/brain';
-import type { LawName } from '@/lib/games/tanks/rules';
+import { HOUSE, type LawName } from '@/lib/games/tanks/rules';
 import { TankCore } from '@/lib/games/tanks/TankCore';
 
-const [, , file, count, a = 'AAAA', b = 'AAAA', from = '0', law = 'now'] = process.argv;
+const [, , file, count, a = 'AAAA', b = 'AAAA', from = '0', law = HOUSE] = process.argv;
 const raw = readFileSync(file);
 const brain = new Brain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
 const rows: [number, number][] = [];

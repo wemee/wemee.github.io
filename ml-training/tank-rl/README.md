@@ -20,7 +20,7 @@
 
 ## 規矩
 
-`rules.ts` 的 `LAWS` 和 `tanks.py` 的 `LAWS` 是同一份：`now` 現在的規矩、`thick` 主堡 15 發、`gate` 主堡側面是鋼牆、`hunt` 主堡打不壞。每一種各練一個模型。
+`rules.ts` 的 `LAWS` 和 `tanks.py` 的 `LAWS` 是同一份：`first` 最早的規矩（主堡四周磚牆）、`thick` 主堡 15 發、`gate` 主堡側面是鋼牆、`hunt` 主堡打不壞。每一種各練一個模型，檔名就是規矩的名字。平常玩的是 `gate`（`rules.ts` 的 `HOUSE`），網頁用的是 `gate-2` 那一次；「看它長大」的 `age-*.bin` 是在 `first` 底下練的。
 
 ## 從頭練一次
 
@@ -39,13 +39,13 @@ pack() { npx esbuild ml-training/tank-rl/$1.ts --bundle --platform=node --format
 2. 做地圖（每種規矩一份）：`node /tmp/tank/record.mjs maps 40000 /tmp/tank/maps-gate.bin.gz gate`
 3. 開始練。電腦不能睡著，中途不能關掉（沒有連線的 Colab 機器約 20 分鐘就會被收走，`watch.py` 會一直保持連線）：
    ```bash
-   cd ml-training/tank-rl && caffeinate -i python3 watch.py --maps /tmp/tank --gpu T4 now thick gate hunt
+   cd ml-training/tank-rl && caffeinate -i python3 watch.py --maps /tmp/tank --gpu T4 first thick gate hunt
    ```
-   名字決定要練什麼：`gate-2` 是同一種規矩換種子 2 再練一次，`now-big-1` 是大一號的模型、種子 1。
+   名字決定要練什麼：`gate-2` 是同一種規矩換種子 2 再練一次，`gate-big-1` 是大一號的模型、種子 1。
    這個帳號一次只能開一台 GPU。T4 一次練一個，一個 2000 萬步約 25 分鐘；`--gpu` 可以列好幾種照順序試，A100、L4 常常沒有空機。
    進度在 `output/<名字>/out.txt` 和 `log.csv`，全部練完會自己關機。
 4. 轉檔：`uv run ml-training/tank-rl/export.py output/gate/….pt public/models/tanks/gate.bin judge`（`judge` 是勝率條要用的部分；`age-*.bin` 不用帶）
-5. 考試：`pack exam && node /tmp/tank/exam.mjs public/models/tanks/brain.bin 200 rule`
+5. 考試：`pack exam && node /tmp/tank/exam.mjs public/models/tanks/gate.bin 200 rule`
 6. 重算頁面上的數字：`calibrate.ts`（結果填進 `odds.ts` 的 `STEEP`）、`survey.ts ages`、`laws`、`mix`，再回頭核對 `labs.ts` 裡的說明文字。
 
 ## 什麼時候該停下來
@@ -56,6 +56,6 @@ pack() { npx esbuild ml-training/tank-rl/$1.ts --bundle --platform=node --format
 
 每種規矩換亂數種子各練三次，再練兩個大模型（168 萬個參數，小的是 63 萬個）。每組比 200 場。
 
-- **打法重現得了**：三次的場長、打爆主堡的比例、站的位置都是同一個方向。現在的規矩 15–19 秒；主堡加厚 23–28 秒；側面鋼牆 34–40 秒；主堡打不壞都躲在家，幾乎都拖到時間到。
-- **強弱不一定**：同樣的練法只換種子，互打可以差到 123:77（現在的規矩）、175:25（側面鋼牆，`gate-2` 贏網頁上的 `gate`）。只練一次就說哪個做法比較強，不可靠。
-- **大模型沒有比較強**：對三個小模型，種子 0 是 340:260，種子 1 是 152:446。訓練慢四成，檔案 3.3 MB 對 1.2 MB，所以網頁用小的。
+- **打法重現得了**：三次的場長、打爆主堡的比例、站的位置都是同一個方向。最早的規矩 15–19 秒；主堡加厚 23–28 秒；側面鋼牆 34–40 秒；主堡打不壞都躲在家，幾乎都拖到時間到。
+- **強弱不一定**：同樣的練法只換種子，互打可以差到 123:77（最早的規矩）、175:25（側面鋼牆，`gate-2` 贏 `gate`，所以網頁換成它）。只練一次就說哪個做法比較強，不可靠。
+- **大模型沒有比較強**（在最早的規矩下）：對三個小模型，種子 0 是 340:260，種子 1 是 152:446。訓練慢四成，檔案 3.3 MB 對 1.2 MB，所以網頁用小的。

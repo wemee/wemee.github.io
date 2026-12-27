@@ -44,12 +44,14 @@ export interface Law {
   siege: boolean;
 }
 export const LAWS = {
-  now: { baseHp: RULES.baseHp, gate: false, siege: true },
+  first: { baseHp: RULES.baseHp, gate: false, siege: true },
   thick: { baseHp: 15, gate: false, siege: true },
   gate: { baseHp: RULES.baseHp, gate: true, siege: true },
   hunt: { baseHp: RULES.baseHp, gate: false, siege: false },
 } satisfies Record<string, Law>;
 export type LawName = keyof typeof LAWS;
+/** 平常玩的規矩。最早是 first，練出來的 AI 發現一開場衝去拆主堡最划算，才把兩側換成鋼牆 */
+export const HOUSE: LawName = 'gate';
 
 export const N = RULES.size;
 export const MID = (N - 1) / 2;

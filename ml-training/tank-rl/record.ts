@@ -1,5 +1,5 @@
 // 在 repo 根目錄用 esbuild 打包後執行（見 README）：
-// 最後都可以再加一個規則名稱（now、thick、gate、hunt）
+// 最後都可以再加一個規則名稱（first、thick、gate、hunt）
 //   node record.mjs maps 張數 檔案     用網頁的產生器做地圖
 //   node record.mjs games 局數 檔案    用網頁的規則打，把每一拍記下來給 parity.py 核對
 import { writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { makeMap } from '@/lib/games/tanks/map';
 import { bodyOf, canSee, TankCore } from '@/lib/games/tanks/TankCore';
 import { Cell, LAWS, N, type LawName } from '@/lib/games/tanks/rules';
 
-const [, , what, count, file, law = 'now'] = process.argv as [string, string, string, string, string, LawName?];
+const [, , what, count, file, law = 'first'] = process.argv as [string, string, string, string, string, LawName?];
 const cell = (x: number, y: number) => (y + 1) * W + x + 1;
 const padded = (cells: number[]) => {
   const out = new Array<number>(W * W).fill(Cell.Steel);
