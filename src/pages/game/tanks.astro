@@ -1,7 +1,4 @@
 ---
-/**
- * 坦克攻堡（暫名，第一版試玩）。還沒登錄 works.ts，所以全站列表看不到它。
- */
 import SiteShell from '@/layouts/SiteShell.astro';
 import Labs from '@/components/games/tanks/Labs.astro';
 import { RULES } from '@/lib/games/tanks/rules';
@@ -11,14 +8,13 @@ const pct = (tick: number) => `${(tick / RULES.endAt) * 100}%`;
 const kinds = [['rule', '會打的'], ['brain', '練過的'], ['random', '亂動的']];
 ---
 <SiteShell
+  workId="tanks"
   title="坦克攻堡"
   description="兩隊各四台坦克，打爆對方主堡或打光對方就贏。"
   bodyClass="tk"
   themeColor="#0b1a17"
-  comments={false}
 >
   <Fragment slot="head">
-    <meta name="robots" content="noindex" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" />

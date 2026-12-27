@@ -3,7 +3,7 @@ title: "大模型練兩次，一次變強，一次變弱"
 pubDate: 2026-12-27
 description: "同樣的練法、同樣的步數，只換亂數種子，坦克 AI 的強弱就能差到 175 比 25。如果我只練一次，就會寫出一篇結論相反的文章。"
 author: "wemee (with AI assistant)"
-tags: ["Reinforcement Learning", "PPO", "Self-Play", "Experiment Design"]
+tags: ["Reinforcement Learning", "PPO", "Game AI", "Machine Learning"]
 related: ["/game/tanks/", "/blog/tanks-ai-found-the-hole/"]
 ---
 

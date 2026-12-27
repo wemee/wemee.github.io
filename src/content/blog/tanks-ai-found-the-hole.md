@@ -3,7 +3,7 @@ title: "我訓練了一個 AI，它發現我設計的遊戲有漏洞"
 pubDate: 2026-12-27
 description: "做坦克遊戲時，我最怕大家躲在家裡不出門，所以加了轟炸、加快裝填和時間限制。AI 自己跟自己打了兩千萬步，十幾秒就打完一場，那些規則一條都沒用到。"
 author: "wemee (with AI assistant)"
-tags: ["Reinforcement Learning", "Game Design", "Self-Play", "PPO"]
+tags: ["Reinforcement Learning", "PPO", "Game AI", "遊戲設計"]
 related: ["/game/tanks/", "/blog/tanks-same-recipe-five-runs/"]
 ---
 
