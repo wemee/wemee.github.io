@@ -116,8 +116,6 @@ const homeFirst = () => `${DIGITS} ${han(code(`${home}/Opening.astro`, 'src/lib/
 const doorplates = (face: string, family: string) => ROOMS.filter((r) => r.face === face).map((r) => title(r.id)).join('')
   + readdirSync(`${home}/rooms`).filter((f) => read(`${home}/rooms/${f}`).includes(family)).map((f) => han(code(`${home}/rooms/${f}`))).join('');
 
-/** 使用者自己打、常常寫在停車場地上的字。這份不在原始碼裡，只能列 */
-const ON_THE_GROUND = '樓層區號柱車位格地下室頂平面前後左右上中下旁邊對面門口路巷弄街段橋樹燈桿電線梯手扶入出收費亭停場機汽身障婦幼親子充電藍綠紅黃橘橙紫粉白黑灰棕咖啡金銀東西南北第一二三四五六七八九十百千根個棟館廳超商全聯家樂福便利店加油站學校醫院公園捷運高鐵火車廟市靠近最裡外側轉角牆週日一二三四五六昨今天，。、？！：；（）「」｜…';
 
 /* ---------- 每一份 ---------- */
 
@@ -244,12 +242,6 @@ export const FONTS: Font[] = [
     text: () => ASCII + han(code('src/components/tools/IDPhoto', 'src/lib/idphoto/specs.ts', 'src/lib/idphoto/check.ts', 'src/lib/idphoto/sheet.ts')),
   },
   { out: 'public/fonts/barlow-condensed-size.woff2', from: 'barlow', licence: 'public/fonts/barlow-OFL.txt', features: '*', text: () => `${DIGITS} %,-.<>~×BKMG` },
-  { out: 'public/fonts/road-barlow.woff2', from: 'barlow', licence: 'public/fonts/road-barlow-OFL.txt', features: 'kern', text: () => `${ASCII}±×–` },
-  {
-    out: 'public/fonts/noto-black-parking.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt',
-    text: () => ON_THE_GROUND + han(code('src/pages/tools/parking/find/_find.ts', 'src/pages/tools/parking/find/_map.ts', 'src/lib/parking', 'src/lib/parking/art')
-      + pick('src/pages/tools/parking/find/index.astro', /(<div class="find".*?)slot="about"/gs)),
-  },
   { out: 'public/fonts/fat-digits.woff2', from: 'lilita', licence: 'public/fonts/fat-digits-OFL.txt', text: () => `${DIGITS}:+` },
   {
     out: 'public/fonts/noto-black-pikmin.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt', features: 'kern',

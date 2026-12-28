@@ -1,0 +1,66 @@
+/* 停車位置記錄器：一張地圖、一顆大按鈕。沒有裝飾，字用系統字型 */
+#parking {
+  --line: #d9d8de;
+  --soft: #5b5968;
+  display: grid;
+  background: #fff;
+  color: #1c1a2b;
+  font-family: system-ui, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  line-height: 1.45;
+}
+#parking [hidden] { display: none !important; }
+#parking button { border: 0; border-radius: 0; background: none; padding: 0; touch-action: manipulation; }
+
+/* 第一屏剛好是地圖＋按鈕，底下露出一點清單的標題 */
+#parking .now { display: flex; flex-direction: column; height: calc(100svh - var(--shell-bar-h) - 46px); min-height: 460px; }
+#parking .view { position: relative; flex: 1; min-height: 160px; }
+#parking .map { position: absolute; inset: 0; z-index: 0; background: #e7e4df; }
+#parking .offline { position: absolute; z-index: 1; inset: auto 12px 28px; padding: 6px 12px; background: #1c1a2b; color: #fff; }
+
+#parking .panel { padding: 12px 16px 14px; border-top: 1px solid var(--line); }
+#parking .status { min-height: 58px; }
+#parking .title { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#parking .status[data-phase=done] .title { color: #17693f; }
+#parking .status[data-phase=done] .title::before { content: '✓ '; }
+#parking .status[data-phase=lost] .title { color: #b3261e; }
+#parking .detail { font-size: 17px; font-variant-numeric: tabular-nums; }
+#parking .label { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+
+#parking .acts { display: flex; gap: 8px; margin-top: 10px; }
+#parking .acts > * { flex: 1; display: grid; place-items: center; min-height: 48px; border: 1px solid #8d8b99; font-size: 17px; font-weight: 600; text-decoration: none; }
+#parking .acts .walk { flex: 1.8; }
+#parking .acts :disabled { opacity: .4; cursor: default; }
+#parking form { display: flex; gap: 8px; margin-top: 8px; }
+#parking input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid #8d8b99; border-radius: 0; background: #fff; font-size: 18px; }
+#parking input::placeholder { color: #6b6976; }
+#parking form button { width: 72px; background: #1c1a2b; color: #fff; font-size: 17px; font-weight: 600; }
+#parking .park { width: 100%; min-height: 64px; margin-top: 10px; background: #1c1a2b; color: #fff; font-size: 24px; font-weight: 700; }
+#parking .park:disabled { background: #6b6976; cursor: default; }
+
+#parking .past { padding: 0 16px 32px; }
+#parking .past h2 { height: 46px; line-height: 46px; font-size: 17px; font-weight: 700; }
+#parking .past li button { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; padding: 11px 12px; border-top: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
+#parking .past b { font-size: 17px; font-weight: 600; }
+#parking .past small { font-size: 15px; line-height: 25px; color: var(--soft); }
+#parking .past span { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; }
+#parking .past span:empty { display: none; }
+#parking .past [aria-current] { background: #f0eff3; box-shadow: inset 4px 0 #d3261a; }
+#parking .more { width: 100%; min-height: 48px; border-top: 1px solid var(--line); font-weight: 600; }
+@media (hover: hover) { #parking :is(.acts > *, .past button):hover { background: #f0eff3; } #parking :is(.park, form button):not(:disabled):hover { background: #3a3750; } }
+
+/* ---- 地圖上的東西 ---- */
+#parking .me i { position: absolute; inset: 0; border: 3px solid #fff; border-radius: 50%; background: #1a73e8; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+#parking .leaflet-container { font: inherit; }
+#parking .leaflet-bar { border: 0; border-radius: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+#parking .leaflet-bar a { width: 44px; height: 44px; border-radius: 0; color: #1c1a2b; font-size: 24px; line-height: 44px; }
+#parking .leaflet-control-attribution { padding: 1px 6px; color: #44424f; font: 11px/1.5 system-ui, sans-serif; }
+#parking .leaflet-control-attribution a { color: inherit; }
+
+/* 桌機、手機橫拿：地圖在左，其他在右 */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  #parking { grid-template: 'view panel' auto 'view past' 1fr / 1fr clamp(300px, 34vw, 420px); }
+  #parking .now { display: contents; }
+  #parking .view { grid-area: view; position: sticky; top: 0; height: calc(100svh - var(--shell-bar-h)); }
+  #parking .panel { grid-area: panel; border: 0; }
+  #parking .past { grid-area: past; }
+}

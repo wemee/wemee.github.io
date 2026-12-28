@@ -28,6 +28,3 @@ export function changeRecords(change: (records: ParkingRecord[]) => ParkingRecor
     return null;
   }
 }
-
-export const patchRecord = (id: string, patch: Partial<ParkingRecord>) =>
-  changeRecords((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));

@@ -19,9 +19,13 @@ const MOVED_TO_PHYSICS = {
   '/math/traffic': '/physics/traffic/',
 };
 
+/** 停車記錄器 2026-12 有幾天拆成兩頁，「找車」那頁可能還留在分頁或我的最愛裡 */
+const PARKING_FIND = { '/tools/parking/find': '/tools/parking/' };
+
 /** 舊網址 → 新網址。併掉的文章加在 src/lib/blog/moved.mjs；/html-css-/ 和 /tools/memo/ 是自己有一頁，不在這裡 */
 const REDIRECTS = {
   ...MOVED_TO_PHYSICS,
+  ...PARKING_FIND,
   ...Object.fromEntries(Object.entries(MOVED_ARTICLES).map(([slug, to]) => [`/blog/${slug}`, to])),
 };
 
@@ -49,12 +53,10 @@ export default defineConfig({
       // 轉址頁本身沒有內容，不該被列進 sitemap 當成可索引頁面：
       //   /html-css-/        保留給 iThome 外連的舊網址（見 src/pages/html-css-/）
       //   /tools/memo/       改名成 /tools/todo/ 之前的舊網址
-      //   /tools/parking/find/  停車記錄器的第二頁，內容是使用者自己的，noindex
       //   REDIRECTS          搬家、併掉的文章留下的 meta-refresh 轉址頁
       filter: (page) =>
         !page.includes('/html-css-/') &&
         !page.includes('/tools/memo/') &&
-        !page.includes('/tools/parking/find/') &&
         !(new URL(page).pathname.replace(/\/$/, '') in REDIRECTS),
     }),
     react(),

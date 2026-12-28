@@ -1,6 +1,6 @@
 /**
  * 把一支 TypeScript 包成一段字，直接塞進 HTML：
- *   const code = await inlineScript('src/pages/tools/parking/_quick.ts');
+ *   const code = await inlineScript('src/pages/tools/parking/_panel.ts');
  *   <script is:inline set:html={code} />
  * 給「網路很爛也要馬上能用」的頁面。一般頁面用普通的 <script> 就好。
  */

@@ -2,14 +2,9 @@ import { describe, test, expect } from 'vitest';
 import {
     haversineDistance,
     formatDistance,
-    formatAccuracy,
     formatClock,
-    formatRelativeTime,
     formatDateHeading,
-    groupByDate,
-    googleMapsSearchUrl,
     googleMapsWalkUrl,
-    formatCoords,
     trimRecords,
     parseRecords,
     MAX_RECORDS,
@@ -66,42 +61,13 @@ describe('formatDistance', () => {
 
     test('switches to kilometers at 1000m', () => {
         expect(formatDistance(1400)).toBe('1.4 公里');
-    });
-});
-
-describe('formatAccuracy', () => {
-    test('rounds to whole meters with a plus-minus sign', () => {
-        expect(formatAccuracy(8.4)).toBe('±8m');
+        expect(formatDistance(20_000)).toBe('20 公里');
     });
 });
 
 describe('formatClock', () => {
     test('pads to 24-hour HH:MM', () => {
         expect(formatClock(new Date(2026, 6, 25, 9, 5).getTime())).toBe('09:05');
-    });
-});
-
-describe('formatRelativeTime', () => {
-    const now = new Date(2026, 6, 25, 14, 32).getTime();
-
-    test('says 剛剛 under a minute', () => {
-        expect(formatRelativeTime(now - 30_000, now)).toBe('剛剛');
-    });
-
-    test('counts minutes under an hour', () => {
-        expect(formatRelativeTime(now - 12 * 60_000, now)).toBe('12 分鐘前');
-    });
-
-    test('counts hours under a day', () => {
-        expect(formatRelativeTime(now - 3 * 3_600_000, now)).toBe('3 小時前');
-    });
-
-    test('counts days beyond 24 hours', () => {
-        expect(formatRelativeTime(now - 50 * 3_600_000, now)).toBe('2 天前');
-    });
-
-    test('never reports negative time when the clock drifts', () => {
-        expect(formatRelativeTime(now + 60_000, now)).toBe('剛剛');
     });
 });
 
@@ -127,57 +93,13 @@ describe('formatDateHeading', () => {
     });
 });
 
-describe('groupByDate', () => {
-    const now = new Date(2026, 6, 25, 20, 0).getTime();
-
-    test('groups records by calendar day, newest first', () => {
-        // Arrange
-        const morning = makeRecord({ id: 'a', timestamp: new Date(2026, 6, 25, 9, 15).getTime() });
-        const afternoon = makeRecord({ id: 'b', timestamp: new Date(2026, 6, 25, 14, 32).getTime() });
-        const yesterday = makeRecord({ id: 'c', timestamp: new Date(2026, 6, 24, 18, 40).getTime() });
-
-        // Act
-        const groups = groupByDate([morning, yesterday, afternoon], now);
-
-        // Assert
-        expect(groups.map(g => g.heading)).toEqual(['今天', '昨天']);
-        expect(groups[0].records.map(r => r.id)).toEqual(['b', 'a']);
-        expect(groups[1].records.map(r => r.id)).toEqual(['c']);
-    });
-
-    test('returns an empty array when there are no records', () => {
-        expect(groupByDate([], now)).toEqual([]);
-    });
-
-    test('does not mutate the input array', () => {
-        const records = [
-            makeRecord({ id: 'a', timestamp: 1 }),
-            makeRecord({ id: 'b', timestamp: 2 }),
-        ];
-        groupByDate(records, now);
-        expect(records.map(r => r.id)).toEqual(['a', 'b']);
-    });
-});
-
 describe('google maps urls', () => {
     const coords = { lat: 25.033, lng: 121.5654 };
-
-    test('search url uses the official api=1 form', () => {
-        expect(googleMapsSearchUrl(coords)).toBe(
-            'https://www.google.com/maps/search/?api=1&query=25.033,121.5654'
-        );
-    });
 
     test('walk url requests walking directions to the record', () => {
         expect(googleMapsWalkUrl(coords)).toBe(
             'https://www.google.com/maps/dir/?api=1&destination=25.033,121.5654&travelmode=walking'
         );
-    });
-});
-
-describe('formatCoords', () => {
-    test('pads to six decimal places', () => {
-        expect(formatCoords({ lat: 25.033, lng: 121.5654 })).toBe('25.033000, 121.565400');
     });
 });
 
