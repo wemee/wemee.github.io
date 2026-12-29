@@ -102,15 +102,19 @@ export function toLatLng(letter: string, u: number, v: number): LatLng {
   return fromTM(m[0] * u + m[1] * v + m[2], m[3] * u + m[4] * v + m[5], zone);
 }
 
+/** 這個地點用某一塊的塊內公尺怎麼說，在那一塊外面也算得出來 */
+export function toUV(letter: string, at: LatLng): { u: number; v: number } {
+  const { zone, m } = BLOCKS[letter], [x, y] = toTM(at, zone);
+  const [p, q, det] = [x - m[2], y - m[5], m[0] * m[4] - m[1] * m[3]];
+  return { u: (m[4] * p - m[1] * q) / det, v: (m[0] * q - m[3] * p) / det };
+}
+
 /** 這個地點落在哪一塊、塊內哪裡。不在任何一塊裡就是 undefined */
 export function toGrid(at: LatLng): { letter: string; u: number; v: number } | undefined {
   // 澎湖的兩塊和本島最西邊的 J、M、P 在海上重疊，海峽中間以西算澎湖
   const letters = at.lng < 119.9 || at.lat > 25.8 ? 'XYZS' : LETTERS.filter((l) => BLOCKS[l].zone === 121);
   for (const letter of letters) {
-    const { zone, west, m } = BLOCKS[letter];
-    const [x, y] = toTM(at, zone);
-    const [p, q, det] = [x - m[2], y - m[5], m[0] * m[4] - m[1] * m[3]];
-    const u = (m[4] * p - m[1] * q) / det, v = (m[0] * q - m[3] * p) / det;
+    const { west } = BLOCKS[letter], { u, v } = toUV(letter, at);
     if (u >= west && u < west + BLOCK_W && v >= 0 && v < BLOCK_H) return { letter, u, v };
   }
   return undefined;

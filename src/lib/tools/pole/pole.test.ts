@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, centerOf, clean, codeAt, fromTM, LETTERS, nextKeys, rectOf, toGrid, toLatLng, toTM, type LatLng } from './grid';
+import { BLOCKS, centerOf, clean, codeAt, fromTM, LETTERS, nextKeys, rectOf, toGrid, toLatLng, toTM, toUV, type LatLng } from './grid';
 import { find, near, unpack } from './pack';
 import fixture from './poles.fixture.json';
 
@@ -14,6 +14,12 @@ const open = (letter: string) => {
 const files = new Map(LETTERS.map((l) => [l, open(l)]));
 
 describe('桿號換算', () => {
+  it('用隔壁那塊的座標說同一個地點，換回來還是同一點', () => {
+    const at = toLatLng('Q', 30, 20000), { u, v } = toUV('P', at);
+    expect(u).toBeGreaterThan(80000);
+    expect(metres(toLatLng('P', u, v), at)).toBeLessThan(0.5);
+  });
+
   it('每個字母的真桿子都落在牌子說的地方', () => {
     const off = real.map(([code, lat, lng]) => metres(centerOf(code), { lat, lng })).sort((a, b) => a - b);
     expect(new Set(real.map(([c]) => c[0])).size).toBe(LETTERS.length);

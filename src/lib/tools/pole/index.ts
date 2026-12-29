@@ -5,7 +5,7 @@
  * 打一碼、點牌子的一段、點地圖、定位，最後都變成「把 code 走到某個長度」，走的過程在 dive()。
  */
 import { debug, mountMuteButton, share, sound } from '@/lib/kit';
-import { BLOCKS, centerOf, clean, codeAt, nextKeys, pretty, rectOf, toGrid, toLatLng, toTM, type LatLng } from './grid';
+import { centerOf, clean, codeAt, nextKeys, pretty, rectOf, toGrid, toLatLng, toUV, type LatLng } from './grid';
 import { startMap, stopOf, type Scene } from './map';
 import { near, type Pole, type Poles } from './pack';
 
@@ -46,6 +46,8 @@ export function start() {
   /** 每次重新出發加一，還在路上的舊流程看到號碼變了就自己停 */
   let trip = 0;
   let toured = false;
+  /** 正在一段一段衝的是哪一趟 */
+  let flying = 0;
 
   const map = startMap($('.map'), (picked) => {
     sound.click();
@@ -56,6 +58,13 @@ export function start() {
     while (same < code.length && same < picked.length && code[same] === picked[same]) same++;
     code = picked.slice(0, stopOf(same));
     void dive(picked.length, true);
+  }, () => {
+    // 衝到一半伸手去拖：停在這裡，牌子還在，再點就能繼續
+    if (!flying || flying !== trip) return;
+    trip++;
+    level = undefined;
+    render();
+    tell.textContent = say();
   });
 
   const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -64,6 +73,7 @@ export function start() {
 
   function render() {
     const next = SEGMENTS.find((n) => n > code.length);
+    const inPad = pad.contains(document.activeElement);
     slots.forEach((slot, i) => {
       slot.textContent = plate[i] ?? '';
       slot.classList.toggle('on', i < code.length);
@@ -95,6 +105,7 @@ export function start() {
     act('type').classList.toggle('main', !typed);
     act('here').hidden = typed;
     act('sample').hidden = mode !== 'own' || typed;
+    if (typed && inPad) act('type').focus({ preventScroll: true });
     map.show({ code, pole, me, level });
   }
 
@@ -104,6 +115,7 @@ export function start() {
     pad.hidden = !want;
     if (!want || want === shown) return;
     shown = want;
+    const inside = pad.contains(document.activeElement);
     pad.style.setProperty('--cols', String(want.length > 12 ? 7 : 5));
     pad.replaceChildren(...[...want].map((k) => {
       const b = document.createElement('button');
@@ -119,6 +131,8 @@ export function start() {
     back.setAttribute('aria-label', '退一碼');
     back.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5m0-5-5 5"/></svg>';
     pad.append(back);
+    // 換了一組鍵，用 Tab 或螢幕閱讀器的人要留在鍵盤裡
+    if (inside) (pad.firstElementChild as HTMLElement).focus({ preventScroll: true });
   }
 
   /* ---------- 說明 ---------- */
@@ -144,7 +158,7 @@ export function start() {
   }
 
   function arrive(data: Awaited<ReturnType<typeof map.find>>): string {
-    if (!data) return `就在這 10 公尺見方裡。（桿子的資料沒載到，沒辦法核對有沒有這一根。）`;
+    if (!data) return `就在這 10 公尺見方裡。桿子的資料沒載到，點牌子最後一段再查一次。`;
     pole = data.pole;
     if (pole) {
       if (!toured && code === SAMPLE) { toured = true; return '到了，紅圈就是它，在基隆。換你：家門口那根寫什麼？'; }
@@ -164,8 +178,10 @@ export function start() {
   };
 
   /** 把 code 一碼一碼走到 plate 的第 to 碼。quick：不逐碼停，只停在換鏡頭的地方 */
-  async function dive(to: number, quick = false) {
+  async function dive(to: number, quick = false, beside?: LatLng) {
     const mine = ++trip, alive = () => mine === trip;
+    to = Math.min(to, plate.length);
+    flying = mine;
     level = undefined;
     if (code.length > to) {
       code = plate.slice(0, to);
@@ -178,6 +194,11 @@ export function start() {
     pole = undefined;
     if (plate) void map.load(plate[0]);
     render();
+    if (code.length === to) {
+      tell.textContent = say();
+      await map.go(code, 0.8);
+      if (!alive()) return;
+    }
     while (code.length < to) {
       const from = stopOf(code.length);
       code = plate.slice(0, code.length + 1);
@@ -187,7 +208,7 @@ export function start() {
       render();
       if (stop || !quick) tell.textContent = say();
       if (!stop) { await sleep(quick ? 90 : 420); if (!alive()) return; continue; }
-      await sleep(quick ? 160 : code.length > 1 ? 700 : 250);
+      await sleep(quick ? 160 : code.length === 1 ? 250 : code.length === 9 && mode === 'tour' ? 1200 : 700);
       if (!alive()) return;
       level = undefined;
       render();
@@ -196,8 +217,11 @@ export function start() {
       await map.go(code, seconds);
       if (!alive()) return;
     }
+    flying = 0;
     if (code.length < 9) return;
+    const slow = setTimeout(() => { if (alive()) tell.textContent = '位置就在這裡，正在查有沒有這一根…'; }, 600);
     const data = await map.find(code);
+    clearTimeout(slow);
     if (!alive()) return;
     tell.textContent = arrive(data);
     if (pole) sound.thud({ freq: 90, gain: 0.3 });
@@ -206,16 +230,28 @@ export function start() {
     const cell = centerOf(code), off = (p: LatLng) => Math.hypot((p.lat - cell.lat) * 111320, (p.lng - cell.lng) * 102000);
     const there = data?.pole, also: LatLng[] = [];
     if (there) also.push(toLatLng(there.letter, there.u, there.v));
-    if (mode === 'found' && me && off(me) < 1500) also.push(me);
+    if (beside && off(beside) < 1500) also.push(beside);
     if (also.some((p) => off(p) > 20)) await map.go(code, 0.8, also);
   }
 
   /* ---------- 操作 ---------- */
 
+  /** 打滿 9 碼鍵盤就收掉，牌子和按鈕移到手指底下；接著按的那幾下不能算數 */
+  let guard = 0;
+  $('.post').addEventListener('click', (e) => {
+    if (!e.detail || performance.now() > guard || !(e.target as HTMLElement).closest('.seg, .acts')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    guard = performance.now() + 600;
+  }, true);
+
   function type(k: string) {
-    if (mode !== 'own' || code.length >= 9) { mode = 'own'; plate = code = ''; me = undefined; }
-    if (!nextKeys(code).includes(k)) return;
+    // 牌子有 11 碼的人會接著打第 10、11 碼：不合的鍵什麼都不動
+    const fresh = mode !== 'own' || code.length >= 9;
+    if (!nextKeys(fresh ? '' : code).includes(k)) return;
+    if (fresh) { mode = 'own'; code = ''; me = undefined; }
     plate = code + k;
+    if (plate.length === 9) guard = performance.now() + 600;
     const from = code.length;
     if (SEGMENTS.includes(plate.length)) return void dive(plate.length);
     // 半段不換鏡頭，只亮那一條；上一段還在飛也不用等它
@@ -247,18 +283,18 @@ export function start() {
   function follow(text: string) {
     const c = clean(text).slice(0, 9);
     if (!c) return false;
+    const mine = ++trip;
+    level = undefined;
     mode = 'own';
     plate = c;
     code = '';
-    void map.go('', 0.6).then(() => { if (plate === c) void dive(c.length); });
+    pole = me = undefined;
+    render();
+    void map.go('', 0.6).then(() => { if (mine === trip) void dive(c.length); });
     return true;
   }
 
-  segments.forEach((seg, i) => seg.addEventListener('click', () => {
-    const to = SEGMENTS[i];
-    if (code.length === to) return;
-    void dive(to);
-  }));
+  segments.forEach((seg, i) => seg.addEventListener('click', () => void dive(SEGMENTS[i])));
 
   pad.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
@@ -279,7 +315,7 @@ export function start() {
   });
 
   act('undo').addEventListener('click', erase);
-  act('type').addEventListener('click', () => {
+  act('type').addEventListener('click', (e) => {
     trip++;
     level = undefined;
     mode = 'own';
@@ -287,6 +323,7 @@ export function start() {
     pole = me = undefined;
     render();
     tell.textContent = say();
+    if (!e.detail) pad.querySelector('button')?.focus({ preventScroll: true });
     void map.go('', 1.2);
   });
   act('sample').addEventListener('click', () => {
@@ -336,9 +373,9 @@ export function start() {
     code = '';
     await map.go('', 0.5);
     if (mine !== trip) return;
-    await dive(9, true);
+    await dive(9, true, here);
     if (trip !== mine + 1) return;
-    if (!poles) tell.textContent = `你腳下這一格叫 ${pretty(plate)}。（桿子的資料沒載到，再按一次試試。）`;
+    if (!nearest && !poles) tell.textContent = `你腳下這一格叫 ${pretty(plate)}。桿子的資料沒載到，再按一次試試。`;
     else if (!nearest) tell.textContent = `你腳下這一格叫 ${pretty(plate)}。方圓 300 公尺沒有電線桿。找找路邊的變電箱，上面印的是同一套。`;
     else {
       tell.textContent = `離你最近的在${nearest.to}，${metres(nearest.far)}外，牌子應該寫 ${pretty(plate)}。走過去對對看。`
@@ -354,9 +391,7 @@ export function start() {
     for (const letter of letters) {
       const poles = letter && (letter === home?.letter ? home : await map.load(letter));
       if (!poles) continue;
-      const { zone, m } = BLOCKS[letter], [x, y] = toTM(here, zone);
-      const det = m[0] * m[4] - m[1] * m[3], [p, q] = [x - m[2], y - m[5]];
-      const u = (m[4] * p - m[1] * q) / det, v = (m[0] * q - m[3] * p) / det;
+      const { u, v } = toUV(letter, here);
       const [hit] = near(poles, u, v, 300);
       if (hit) found.push({ ...hit, to: toward(hit.pole.u - u, hit.pole.v - v) });
     }

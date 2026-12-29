@@ -8,7 +8,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { reducedMotion } from '@/lib/kit';
-import { BLOCKS, BLOCK_H, BLOCK_W, LETTERS, codeAt, rectOf, toGrid, toLatLng, type LatLng, type Rect } from './grid';
+import { BLOCKS, BLOCK_H, BLOCK_W, LETTERS, codeAt, rectOf, toGrid, toLatLng, toUV, type LatLng, type Rect } from './grid';
 import { find, loadFar, loadPoles, near, poleAt, type Pole, type Poles } from './pack';
 
 const tile = (layer: string) => `https://wmts.nlsc.gov.tw/wmts/${layer}/default/GoogleMapsCompatible/{z}/{y}/{x}`;
@@ -39,7 +39,7 @@ export interface Scene {
   me?: LatLng & { accuracy: number };
 }
 
-export function startMap(el: HTMLElement, onPick: (code: string) => void) {
+export function startMap(el: HTMLElement, onPick: (code: string) => void, onGrab: () => void) {
   const map = L.map(el, {
     center: [23.6, 120.75], zoom: 7, minZoom: 5.5, maxZoom: 21, zoomSnap: 0,
     zoomControl: false, scrollWheelZoom: false, doubleClickZoom: false, zoomAnimation: false, keyboard: false,
@@ -208,11 +208,11 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
     const pane = map.getPane('tilePane')!, light = 1 - ramp(mpp, 3, 9);
     pane.style.opacity = String(light);
 
-    const middle = toGrid(map.getCenter());
     const views = LETTERS.flatMap((letter) => {
       const west = BLOCKS[letter].west;
-      const c = middle?.letter === letter ? [middle.u, middle.v] : [west + BLOCK_W / 2, BLOCK_H / 2];
-      const m = lens(f, letter, c[0], c[1]), box = seen(m, letter);
+      // 切線取在這一塊裡離畫面中心最近的地方，兩塊交界的兩側才都準
+      const c = toUV(letter, map.getCenter());
+      const m = lens(f, letter, clamp(c.u, west, west + BLOCK_W), clamp(c.v, 0, BLOCK_H)), box = seen(m, letter);
       return box ? [{ letter, m, box }] : [];
     });
 
@@ -394,7 +394,12 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
   }
 
   let goal: [string, LatLng[]] = ['', []];
+  /** 使用者自己拖過、縮放過，畫面就歸他管，改尺寸時不要拉回 goal */
+  let touched = false;
+  let turned: ReturnType<typeof setTimeout> | undefined;
   function go(code: string, seconds = 1.5, also: LatLng[] = []): Promise<void> {
+    clearTimeout(turned);
+    touched = false;
     // 鍵盤一出來地圖就變矮，要先量新的大小再算鏡頭
     resize();
     goal = [code, also];
@@ -412,6 +417,7 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
   }
 
   const zoomBy = (d: number) => {
+    touched = true;
     const z = clamp(map.getZoom() + d, 5.5, 21);
     if (reducedMotion()) map.setZoom(z, { animate: false });
     else map.flyTo(map.getCenter(), z, { duration: 0.35 });
@@ -420,7 +426,9 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
   /* ---------- 點地圖 ---------- */
 
   /** 點到的地方，依現在看得多近，換成該有的那幾碼 */
+  let picks = 0;
   async function pick(where: LatLng) {
+    const mine = ++picks, was = scene.code;
     const { mpp } = frame();
     const reach = 26 * mpp;
     const g = toGrid(where);
@@ -451,8 +459,10 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
       }
       return onPick(best.code);
     }
-    const poles = await load(g.letter);
-    const hit = mpp < 1.6 && poles && near(poles, g.u, g.v, reach)[0];
+    const poles = mpp < 1.6 ? await load(g.letter) : undefined;
+    // 等下載的時候又做了別的事，這一下就不算了
+    if (mine !== picks || scene.code !== was) return;
+    const hit = poles && near(poles, g.u, g.v, reach)[0];
     onPick(hit ? hit.pole.code : codeAt(g.letter, g.u, g.v, mpp > 0.9 ? 7 : 9));
   }
 
@@ -463,14 +473,18 @@ export function startMap(el: HTMLElement, onPick: (code: string) => void) {
     if (next !== layer) photo.setUrl(tile((layer = next)));
   });
   map.on('click', (e) => void pick(e.latlng));
-  map.on('dblclick', () => zoomBy(1));
-  let turned: ReturnType<typeof setTimeout>;
+  const grab = () => { touched = true; onGrab(); };
+  map.on('dragstart', grab);
+  // 不聽 zoomstart：flyTo 自己也會觸發
+  el.addEventListener('touchstart', (e) => { if (e.touches.length === 2) grab(); }, { passive: true });
   new ResizeObserver(() => {
     if (W === el.clientWidth && H === el.clientHeight) return;
+    const center = map.getCenter();
     resize();
+    if (touched) return void map.setView(center, map.getZoom(), { animate: false });
     // 轉手機、拉視窗：等停下來再把同一格擺回中間
     clearTimeout(turned);
-    turned = setTimeout(() => void go(goal[0], 0, goal[1]), 250);
+    turned = setTimeout(() => void go(goal[0], 0.35, goal[1]), 250);
   }).observe(el);
   resize();
   const home = shot('');

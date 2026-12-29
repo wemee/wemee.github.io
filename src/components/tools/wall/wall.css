@@ -234,6 +234,9 @@
 
   .found { --x: 0.9; --y: 6.7; flex-wrap: wrap; align-content: flex-start; width: calc(var(--u) * 5.7); height: auto; min-height: calc(var(--u) * 2.4); margin: 0; }
   .found-text { flex-basis: 100%; max-height: 3.6em; }
+  .found-text::before { content: 'QR 碼：'; font-weight: 700; }
+  /* 框蓋在那句話上面，底下的字和鈴鐺就一起收掉 */
+  .board:has(.found:not([hidden])) .words { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
