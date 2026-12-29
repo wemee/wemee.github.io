@@ -1,0 +1,352 @@
+---
+/** 主揪說了算：規則在 lib/games/dinner/core.ts，上半頁 street.ts，下半頁 banquet.ts */
+import SiteShell from '@/layouts/SiteShell.astro';
+import Front from '@/components/games/dinner/Front.astro';
+import Person from '@/components/games/dinner/Person.astro';
+import { PEOPLE } from '@/components/games/dinner/people';
+import { SHOPS } from '@/lib/games/dinner/core';
+
+const glyphs = SHOPS.join('') + '主揪說了算請勿停車三四家都吃到了';
+const signs = `https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Serif+TC:wght@900&family=Reggae+One&family=WDXL+Lubrifont+TC&display=swap&text=${encodeURIComponent(glyphs)}`;
+const pairs = [[0, 1], [1, 2], [0, 2], [0, 3], [1, 3], [2, 3]];
+---
+<SiteShell
+  workId="dinner"
+  title="主揪說了算：同樣三個人，四家店都吃得到"
+  description="三個同事一家一家比，輸的拉下鐵門。沒有人改變心意，你只是換了走的順序，今晚吃什麼就跟著換。最難帶到的那家，三個人明明都覺得別家比較好。"
+  bodyClass="dn"
+  themeColor="#16222c"
+>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={signs} />
+  </Fragment>
+
+  <section class="street" id="street" aria-labelledby="dn-title">
+    <header>
+      <div>
+        <div class="top">
+          <h1 id="dn-title">主揪說了算</h1>
+          <button type="button" class="mute" data-mute aria-label="靜音">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" />
+              <path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+              <path class="off" d="m16 9.500 5 5m0-5-5 5" />
+            </svg>
+          </button>
+        </div>
+        <p>一家一家走過去，留下的跟下一家比，輸的拉鐵門。</p>
+      </div>
+      <div class="eaten" role="img" aria-label="吃到 0／4">
+        <span>吃到 <b data-count>0／4</b></span>
+        <ul>{SHOPS.map((name, s) => <li data-shop={s}>{name[0]}</li>)}</ul>
+      </div>
+    </header>
+
+    <div class="scene">
+      <div class="wall" aria-hidden="true">
+        {[0, 1, 2].map((i) => <i style={`--n:${i}`}></i>)}
+      </div>
+      {SHOPS.map((name, s) => (
+        <button type="button" class="shop" data-shop={s} style={`--at:${s}`} aria-pressed="false">
+          <span class="sign" aria-hidden="true">{[...name].map((c) => <b>{c}</b>)}</span>
+          <span class="front" aria-hidden="true"><Front shop={s} /><i class="shutter"><em>請勿停車</em></i></span>
+          <i class="glow" aria-hidden="true"></i>
+        </button>
+      ))}
+      <div class="road" aria-hidden="true"><svg viewBox="0 0 120 30"><path d="M4 11h74V3l38 12-38 12v-8H4z" /></svg></div>
+      <p class="banner" aria-hidden="true" hidden></p>
+      <div class="crew">
+        <p class="talk" aria-live="polite" hidden></p>
+        {PEOPLE.map((p, i) => i < 3
+          ? <button type="button" class="person" data-who={i} data-mood="flat" aria-label={`問${p.name}想吃什麼`}><Person who={i} /></button>
+          : <div class="person" data-who={i} data-mood="flat"><Person who={i} /></div>)}
+      </div>
+    </div>
+
+    <div class="hand">
+      <p class="cap">小抄：誰贏誰</p>
+      <ul class="notes" aria-label="哪兩家比過、誰贏">
+        {pairs.map((p) => <li data-pair={[...p].sort().join('')}></li>)}
+      </ul>
+      <p class="say" data-status role="status">三個同事，四家店，今晚吃哪家？</p>
+      <div class="acts">
+        <button type="button" class="go" data-go>帶他們走</button>
+        <button type="button" data-hint hidden>給點提示</button>
+        <button type="button" data-share hidden>換朋友帶路</button>
+        <a href="#why" data-why hidden>為什麼 ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="why closed" id="why" aria-labelledby="why-title">
+    <button type="button" class="peek"><b>答案在鐵門後面</b><span>四家都吃到就會拉開。忍不住的話，點一下。</span></button>
+    <div class="poster">
+      <h2 id="why-title">熱炒明明比較好，怎麼會吃自助餐？</h2>
+      <figure>
+        <svg class="ring" viewBox="0 0 320 278" role="img" aria-label="火鍋贏牛肉麵、牛肉麵贏熱炒、熱炒贏火鍋，繞成一圈。自助餐在中間，輸給牛肉麵和熱炒，只贏火鍋">
+          <defs>
+            <marker id="dn-tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#e2321f" /></marker>
+            <marker id="dn-tip2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#4f6169" /></marker>
+          </defs>
+          <g fill="none" stroke="#e2321f" stroke-width="6" marker-end="url(#dn-tip)"><path d="M108 36Q160 18 212 36" /><path d="M278 82Q276 172 216 222" /><path d="M104 222Q44 172 42 82" /></g>
+          <g fill="none" stroke="#4f6169" stroke-width="4" marker-end="url(#dn-tip2)"><path d="M132 112 94 78" /><path d="M228 78 190 112" /><path d="M160 212V168" /></g>
+          <text x="170" y="196" font-size="17" font-weight="700" fill="#4f6169">3 比 0</text>
+          {[[60, 48, 0], [260, 48, 1], [160, 240, 2], [160, 138, 3]].map(([x, y, n]) => <g><rect x={x - 46} y={y - 25} width="92" height="50" rx="6" fill={['#c62d22', '#f6d568', '#12707a', '#f3f7ee'][n]} stroke={n === 3 ? '#1c7a45' : 'none'} stroke-width="2" /><text x={x} y={y + 9} text-anchor="middle" font-size="25" font-weight="700" fill={['#fff', '#8a1f14', '#fff', '#1c7a45'][n]}>{SHOPS[n]}</text></g>)}
+        </svg>
+        <figcaption>箭頭從贏的指向輸的</figcaption>
+      </figure>
+      <div class="words">
+        <p>拿一開始那三個人來說。自助餐只贏得了火鍋，所以先讓牛肉麵趕走熱炒，再讓火鍋趕走牛肉麵，最後自助餐只要對上火鍋。三個人都覺得熱炒比較好，可是熱炒第一輪就拉鐵門了，沒有人有機會拿它跟自助餐比。</p>
+        <p>行得通，是因為他們三個湊起來像剪刀石頭布：火鍋贏牛肉麵，牛肉麵贏熱炒，熱炒又回頭贏火鍋。每一家都有剋星，<b>先讓誰碰上剋星，就決定了最後剩下誰。</b></p>
+        <p>想讓誰贏，就從最後一家往回排：讓它壓軸，再想辦法把它打得過的那家留到最後。排在後面，要過的關不會變多，往後挪不會吃虧。</p>
+        <p class="fine">這種圈圈叫<a href="https://en.wikipedia.org/wiki/Condorcet_paradox">孔多塞悖論</a>，法國人孔多塞 1785 年就寫過了。開會如果也是兩案兩案淘汰，議程是誰排的，值得看一眼。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="banquet" id="banquet" aria-labelledby="banquet-title">
+    <h2 id="banquet-title">換一桌，還是你說了算嗎？</h2>
+    <p class="lead">店叫什麼不重要，所以先把阿凱的口味固定下來。小芳和老陳各有 24 種，一共 576 桌，全部擺在這裡。暗的 512 桌怎麼走都是同一家。亮的 64 桌你才動得了手腳，剛好九分之一：黃的四家都吃得到，橘的三家。這是假設每種口味一樣常見，真的同事沒這麼平均。這一頁一開始那桌，是我特別挑的。</p>
+    <div class="cols">
+      <div class="floor"></div>
+      <div class="seat">
+        <p class="verdict" data-verdict role="status"></p>
+        <div class="strip" data-routes aria-hidden="true"></div>
+        <p class="small">24 種走法，各走到哪一家</p>
+        <p class="ask">點一桌坐下：往右換小芳的口味，往下換老陳的。也可以自己排，越上面越想吃，同一個人點兩家就對調。</p>
+        <div class="menus">
+          {PEOPLE.slice(0, 3).map((p, i) => (
+            <div class="menu" data-taste={i} role="group" aria-label={`${p.name}想吃的順序`} style={`--shirt:${p.shirt}`}>
+              <b>{p.name}</b>
+              {SHOPS.map(() => <button type="button" aria-pressed="false"></button>)}
+            </div>
+          ))}
+        </div>
+        <div class="acts">
+          <button type="button" class="go" data-out>帶這桌上街</button>
+          <button type="button" data-any>隨便坐一桌</button>
+          <button type="button" data-lit>挑一桌亮的</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</SiteShell>
+
+<script>
+  import { start } from '@/lib/games/dinner';
+  start();
+</script>
+
+<style is:global>
+  body.dn { --shell-bg: #16222c; --shell-ink: #f7ecd3; --shell-accent: #ffc61a; }
+  .dn [data-shop='0'] { --c: #c62d22; --ink: #ffe9b0; }
+  .dn [data-shop='1'] { --c: #f6d568; --ink: #8a1f14; }
+  .dn [data-shop='2'] { --c: #12707a; --ink: #fff; }
+  .dn [data-shop='3'] { --c: #f3f7ee; --ink: #1c7a45; }
+</style>
+
+<style>
+  .street {
+    --wide: max(800px, min(100svh, 1040px));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100svh - var(--shell-bar-h));
+    min-height: 588px;
+    max-height: 1040px;
+    overflow: hidden;
+    background: linear-gradient(#16222c, #22333f 70%);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header { display: flex; justify-content: space-between; gap: 12px; width: min(100%, var(--wide)); margin: 0 auto; padding: 8px 16px 6px; }
+  h1 { font: 400 36px/1.1 'WDXL Lubrifont TC', var(--shell-sans); color: #ffc61a; }
+  .top { display: flex; align-items: center; }
+  .mute { display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; background: none; color: #f7ecd3; cursor: pointer; }
+  .mute:hover { color: #ffc61a; }
+  header p { font-size: 15px; line-height: 1.5; text-wrap: balance; }
+  .eaten { flex: none; text-align: right; font-size: 14px; }
+  .eaten ul { display: flex; gap: 4px; margin-top: 3px; }
+  .eaten li { width: 26px; height: 26px; border: 1.5px dashed #7d909c; border-radius: 4px; color: #a9bac4; font-size: 14px; line-height: 23px; text-align: center; }
+  .eaten li.done { border: 0; background: var(--c); color: var(--ink); font-weight: 700; line-height: 26px; animation: stamp .35s cubic-bezier(.2, 2, .4, 1); }
+  .eaten li.never { opacity: .55; text-decoration: line-through; }
+  @keyframes stamp { from { transform: scale(2.4) rotate(-14deg); } }
+
+  /* ---------- 街 ---------- */
+  .scene { --pace: 1; position: relative; width: min(100%, var(--wide)); margin: 0 auto; container-type: size; isolation: isolate; }
+  .scene > * { --u: min(25cqw, 25cqh); --ground: calc(var(--u) * .62); }
+  .wall { position: absolute; left: 50%; bottom: var(--ground); width: 100vw; height: calc(100cqh - var(--ground)); transform: translateX(-50%); background: repeating-linear-gradient(0deg, #0003 0 1px, transparent 1px 9px), repeating-linear-gradient(90deg, #0002 0 1px, transparent 1px 22px), #3c5a62; }
+  .wall::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--u) * 1.2); background: repeating-linear-gradient(90deg, #111b21 0 6px, transparent 6px 200px) 50% 0, repeating-linear-gradient(#3b484e 0 6px, #303c42 6px 8px); }
+  .wall i { position: absolute; top: 4%; left: calc(50% - 50cqw + (var(--n) + 1) * 25cqw - var(--u) * .17); width: calc(var(--u) * .34); height: calc(var(--u) * .6); border: 3px solid #cfd8d2; background: repeating-linear-gradient(90deg, #cfd8d2 0 2px, transparent 2px 9px), linear-gradient(#ffdf95, #c98f45); opacity: .55; }
+  .wall i:nth-child(2) { background: repeating-linear-gradient(90deg, #cfd8d2 0 2px, transparent 2px 9px), #1b2a31; }
+
+  .shop {
+    position: absolute; inset: 0 auto 0 0; width: 25%; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+    transform: translateX(calc(var(--at) * 100% + var(--dx, 0px)));
+    transition: transform .28s cubic-bezier(.3, 1.3, .5, 1);
+    cursor: grab; touch-action: pan-y;
+  }
+  /* 手指按下去就算在按鈕身上，不要綁在招牌的字上 */
+  .shop > * { pointer-events: none; }
+  .shop.drag { z-index: 3; transition: none; cursor: grabbing; }
+  .shop::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--ground) + var(--u) * 1.7); width: calc(var(--u) * .92); height: calc(var(--u) * 1.5); border: 4px solid #111b21; border-width: 4px 0; transform: translateX(-50%); }
+  .sign, .front, .glow { position: absolute; left: 50%; transform: translateX(-50%); }
+  .sign {
+    bottom: calc(var(--ground) + var(--u) * 1.28); width: calc(var(--u) * .74); height: min(calc(var(--u) * 2.9), calc(100cqh - var(--ground) - var(--u) * 1.28 - 8px));
+    display: flex; flex-direction: column; justify-content: space-evenly; align-items: center;
+    border-radius: 5px; background: var(--c); color: var(--ink);
+    box-shadow: 0 0 calc(var(--u) * .28) color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 0 3px #fff5, inset 0 0 16px #fff5;
+    transition: filter .25s, box-shadow .25s, translate .2s;
+  }
+  .sign b { font-size: calc(var(--u) * .56); font-weight: 400; line-height: 1; }
+  [data-shop='0'] .sign b { font-family: 'Reggae One', serif; font-size: calc(var(--u) * .64); }
+  [data-shop='1'] .sign b { font-family: 'Noto Serif TC', serif; font-weight: 900; }
+  [data-shop='2'] .sign b { font-family: 'Dela Gothic One', sans-serif; font-size: calc(var(--u) * .6); text-shadow: 0 0 8px #8ff3ff; }
+  [data-shop='3'] .sign b { font-family: 'WDXL Lubrifont TC', sans-serif; font-size: calc(var(--u) * .66); }
+  .shop:hover .sign, .shop:focus-visible .sign { translate: 0 -4px; }
+  .shop.lift .sign, .shop.drag .sign { translate: 0 -10px; box-shadow: 0 0 0 4px #ffc61a, 0 14px 18px #0008; }
+  .shop:focus-visible { outline: 0; }
+  .shop:focus-visible .sign { outline: 3px solid #ffc61a; outline-offset: 3px; }
+
+  .front { bottom: var(--ground); width: calc(100% - 6px); height: calc(var(--u) * 1.16); overflow: hidden; border: 3px solid #111b21; border-bottom: 0; background: #000; }
+  .front :global(svg) { width: 100%; height: 100%; }
+  .shutter { position: absolute; inset: 0; display: grid; place-items: center; background: repeating-linear-gradient(#8f999d 0 6px, #6f797e 6px 8px); transform: translateY(-101%); transition: transform calc(.42s * var(--pace)) cubic-bezier(.6, 0, .9, .6); }
+  .shutter em { color: #a4231a; font-size: calc(var(--u) * .17); font-style: normal; font-weight: 700; letter-spacing: .08em; }
+  .glow { bottom: 0; width: 84%; height: calc(var(--ground) * .92); background: linear-gradient(var(--c), transparent); filter: blur(9px); opacity: .5; transition: opacity .3s; }
+  .shut .shutter { transform: none; }
+  .shut .sign { filter: brightness(.36) saturate(.5); box-shadow: none; }
+  .shut .glow { opacity: 0; }
+  .won .sign { box-shadow: 0 0 calc(var(--u) * .7) var(--c), inset 0 0 0 3px #fff; animation: neon .5s steps(3) 2; }
+  @keyframes neon { 50% { filter: brightness(1.5); } }
+
+  .road { position: absolute; left: 50%; bottom: 0; width: 100vw; height: var(--ground); transform: translateX(-50%); z-index: -1; background: linear-gradient(#5b676c 0 26%, #161d22 26%); }
+  .road svg { position: absolute; left: calc(50% - 50cqw + 3cqw); bottom: 8%; width: 17cqw; fill: #d8dedb; opacity: .75; }
+
+  /* ---------- 人 ---------- */
+  .crew {
+    position: absolute; z-index: 4; left: 0; bottom: calc(var(--ground) * .52); width: 25%; display: flex; justify-content: center; pointer-events: none;
+    transform: translateX(calc((var(--spot, 1) - .5) * 100%));
+    transition: transform calc(.62s * var(--pace)) ease-in-out;
+  }
+  .person { position: relative; flex: none; width: calc(var(--u) * .5); margin: 0 calc(var(--u) * -.02); padding: 0; border: 0; background: none; }
+  button.person { pointer-events: auto; cursor: help; }
+  .person :global(svg) { width: 100%; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+  .person :global(.shade) { fill: #0006; }
+  .person :global(.arm) { transform-box: view-box; transition: transform calc(.2s * var(--pace)) cubic-bezier(.3, 1.6, .5, 1); }
+  .person :global(.arm.l) { transform-origin: 18px 56px; transform: rotate(8deg); }
+  .person :global(.arm.r) { transform-origin: 42px 56px; transform: rotate(-8deg); }
+  .person[data-point='l'] :global(.arm.l) { transform: rotate(128deg); }
+  .person[data-point='r'] :global(.arm.r), .person[data-who='3'] :global(.arm.r) { transform: rotate(-128deg); }
+  .person :global(.flag) { transform-box: view-box; transform-origin: 42px 84px; transform: rotate(-52deg); }
+  .person :global(.eyes) { transition: transform .15s; }
+  .person[data-point='l'] :global(.eyes) { transform: translate(-3px, -2px); }
+  .person[data-point='r'] :global(.eyes) { transform: translate(3px, -2px); }
+  .person :global(.mouth) { display: none; }
+  .person[data-mood='flat'] :global(.flat), .person[data-mood='glad'] :global(.glad), .person[data-mood='sour'] :global(.sour) { display: inline; }
+  .walking .person :global(.whole) { animation: bob .26s infinite alternate ease-out; }
+  .walking .person:nth-of-type(even) :global(.whole) { animation-delay: -.13s; }
+  .walking .person :global(.leg) { transform-box: view-box; transform-origin: 30px 84px; animation: step .26s infinite alternate ease-in-out; }
+  .walking .person :global(.leg.r) { animation-direction: alternate-reverse; }
+  @keyframes bob { to { transform: translateY(-4px); } }
+  @keyframes step { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+
+  .talk { position: absolute; bottom: calc(100% + 10px); left: 50%; z-index: 2; width: max-content; max-width: min(230px, 60cqw); padding: 7px 12px; border-radius: 12px; background: #fffdf4; color: #1c1a2b; font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; word-break: keep-all; transform: translateX(calc(-50% + var(--nudge, 0px))); }
+  .talk::after { content: ''; position: absolute; top: 100%; left: calc(50% + (var(--who) - 1.5) * var(--u) * .46 - 8px - var(--nudge, 0px)); border: 8px solid transparent; border-top-color: #fffdf4; border-bottom: 0; }
+  .talk[data-who='0'] { --who: 0; } .talk[data-who='1'] { --who: 1; } .talk[data-who='2'] { --who: 2; } .talk[data-who='3'] { --who: 3; }
+
+  /* ---------- 全部吃到 ---------- */
+  .banner { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--ground) + var(--u) * 2.1); padding: .12em .5em .16em; background: #d92a1c; box-shadow: 0 5px 12px #0008; color: #ffe27a; font: 400 calc(var(--u) * .6)/1.15 'WDXL Lubrifont TC', var(--shell-sans); white-space: nowrap; transform: translateX(-50%) rotate(-2deg); animation: hang .5s cubic-bezier(.3, 1.7, .5, 1); }
+  @keyframes hang { from { transform: translateX(-50%) translateY(-60cqh) rotate(6deg); } }
+  .feast .person :global(.whole) { animation: bob .22s 8 alternate ease-out; }
+
+  /* ---------- 手上的東西 ---------- */
+  .hand { position: relative; width: 100%; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: #161d22; }
+  .hand > * { width: min(100%, 776px); margin-inline: auto; }
+  .say { display: grid; place-items: center; min-height: 54px; font-size: 17px; line-height: 1.5; text-align: center; text-wrap: balance; }
+  /* 排順序時要看的就是這張：店名用自己招牌的顏色，贏的亮、輸的暗，還沒比過的是空框 */
+  .cap { color: #a9bac4; font-size: 14px; line-height: 20px; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 14px; font-size: 18px; }
+  .notes li { display: grid; grid-template-columns: 1fr 58px 1fr; height: 36px; border-radius: 5px; background: #2b3943; transition: opacity .15s; }
+  .notes :global(b) { display: grid; place-items: center; border-radius: 5px; color: #b9c7cf; font-weight: 400; line-height: 1; white-space: nowrap; }
+  .notes :global(i) { display: flex; align-items: center; justify-content: center; gap: 4px; color: #b9c7cf; font-size: 16px; font-style: normal; line-height: 1; white-space: nowrap; }
+  .notes :global(small) { font-size: 13px; }
+  .notes .known :global(i) { color: #ffe9a6; font-weight: 700; }
+  .notes .known :global(small) { color: #b9c7cf; font-weight: 400; }
+  .notes :global(.win) { background: var(--c); color: var(--ink); font-weight: 700; }
+  .notes :global(.lose) { background: color-mix(in srgb, var(--c) 26%, #161d22); color: #d6dfe3; }
+  .notes .known { animation: jot .4s cubic-bezier(.2, 2, .4, 1); }
+  .notes .near { box-shadow: 0 0 0 2px #161d22, 0 0 0 4px #ffc61a; }
+  .notes .far { opacity: .28; }
+  @keyframes jot { from { transform: scale(1.18); } }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .acts > * { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 18px; border: 2px solid #7d909c; border-radius: 6px; background: none; color: #f7ecd3; font: 700 17px/1 var(--shell-sans); text-decoration: none; cursor: pointer; touch-action: manipulation; }
+  .acts > [hidden] { display: none; }
+  .acts > .go { min-width: 132px; border-color: #ffc61a; background: #ffc61a; color: #1c1a2b; }
+  .acts > :hover { border-color: #ffc61a; }
+  .acts > .go:hover { background: #ffd95e; }
+  .mute[aria-pressed='true'] .on, .mute:not([aria-pressed='true']) .off { display: none; }
+
+  /* ---------- 為什麼 ---------- */
+  .why { position: relative; padding: 56px 16px; background: repeating-linear-gradient(#7d878b 0 14px, #646e73 14px 17px); }
+  .poster { display: grid; grid-template-columns: 320px 1fr; gap: 8px 36px; align-items: center; width: min(100%, 860px); margin: 0 auto; padding: 28px 32px; background: #fff6dc; color: #1c1a2b; box-shadow: 0 6px 0 #0003; transform: rotate(-.6deg); }
+  h2 { font-size: 30px; font-weight: 700; }
+  .poster h2 { grid-column: 1 / -1; }
+  .why.closed .poster { visibility: hidden; }
+  .peek { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 16px; border: 0; background: repeating-linear-gradient(#8f999d 0 14px, #6f797e 14px 17px); color: #1c1a2b; font: 400 17px/1.5 var(--shell-sans); cursor: pointer; }
+  .closed .peek { display: flex; }
+  .peek b, .peek span { padding: 2px 12px; background: #fff6dc; }
+  .peek b { font-size: 26px; }
+  .peek:hover b { background: #ffc61a; }
+  figure { width: 100%; max-width: 320px; }
+  figcaption { font-size: 15px; text-align: center; }
+  .words p + p { margin-top: 14px; }
+  .fine { font-size: 15px; }
+  .fine a { text-underline-offset: 3px; }
+
+  /* ---------- 流水席 ---------- */
+  .banquet { padding: 56px 16px 64px; background: #5b1712; color: #fff0d6; }
+  .banquet > * { width: min(100%, 900px); margin-inline: auto; }
+  .lead { margin-top: 8px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; margin-top: 22px; align-items: start; }
+  .floor { aspect-ratio: 1; cursor: pointer; touch-action: pan-y; }
+  .floor :global(canvas) { touch-action: pan-y; }
+  .menus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  .menu { padding: 8px; border-top: 6px solid var(--shirt); background: #3d0e0b; }
+  .menu > b { display: block; margin-bottom: 6px; text-align: center; }
+  .menu button { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0; border: 0; border-radius: 4px; background: var(--c); color: var(--ink); font: 700 16px/1 var(--shell-sans); cursor: pointer; touch-action: manipulation; }
+  .menu button[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #1c1a2b; }
+  .strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 16px; }
+  .strip :global(i) { background: var(--c); }
+  .verdict { min-height: 3.4em; margin-bottom: 6px; font-size: 18px; font-weight: 700; }
+  .small { font-size: 14px; }
+  .ask { margin-top: 14px; }
+  .banquet .acts { justify-content: flex-start; }
+  .banquet .acts > * { border-color: #d99a86; }
+  .banquet .acts > * { flex: 1; padding: 0 8px; white-space: nowrap; }
+  .banquet .acts > .go { flex: 1 0 100%; border-color: #ffc61a; }
+  .banquet :focus-visible, .why :focus-visible { outline: 3px solid #ffc61a; outline-offset: 3px; }
+
+  @media (max-width: 760px) {
+    header { padding-inline: 12px; }
+    h1 { font-size: 30px; }
+    header p { font-size: 14px; }
+    /* 左邊一排是繞成一圈的三家，右邊一排都是自助餐 */
+    .notes { grid-template: repeat(3, auto) / repeat(2, 1fr); grid-auto-flow: column; gap: 6px 10px; font-size: 17px; }
+    .notes li { grid-template-columns: 1fr 44px 1fr; height: 34px; }
+    .notes :global(i) { gap: 3px; font-size: 15px; }
+    .say { font-size: 16px; min-height: 50px; }
+    .acts > * { padding: 0 14px; font-size: 16px; }
+    .why, .banquet { padding-block: 40px; }
+    .poster { grid-template-columns: 1fr; padding: 22px 18px; }
+    figure { margin: 0 auto; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    h2 { font-size: 26px; }
+  }
+  @media (max-height: 700px) { .street { min-height: 500px; } .hand { padding-top: 6px; } .cap { display: none; } .notes { gap: 4px 10px; font-size: 16px; } .notes li { height: 28px; } .say { min-height: 48px; } .scene > * { --ground: calc(var(--u) * .5); } }
+  @media (prefers-reduced-motion: reduce) {
+    .crew .person :global(.whole), .crew .person :global(.leg), .crew .person :global(.leg.r), .won .sign, .eaten li.done, .notes .known, .banner { animation: none; }
+    .shop, .crew, .shutter, .person :global(.arm) { transition-duration: .01s; }
+  }
+</style>
