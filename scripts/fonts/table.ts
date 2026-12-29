@@ -236,7 +236,7 @@ export const FONTS: Font[] = [
   },
 
   /* 用 */
-  { out: 'public/fonts/noto-black-tools.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt', rangeIn: 'src/components/tools/wall/wall.css', text: () => pick('src/pages/tools/index.astro', /<h1>([^<]+)</g) },
+  { out: 'public/fonts/noto-black-tools.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt', rangeIn: 'src/components/tools/wall/wall.css', text: () => pick('src/pages/tools/index.astro', /<h1><span>([^<]+)<\/span><span>([^<]+)</g) },
   {
     out: 'public/fonts/noto-black-id-photo.woff2', from: 'notoBlack', licence: 'public/fonts/noto-OFL.txt', features: 'kern',
     text: () => ASCII + han(code('src/components/tools/IDPhoto', 'src/lib/idphoto/specs.ts', 'src/lib/idphoto/check.ts', 'src/lib/idphoto/sheet.ts')),

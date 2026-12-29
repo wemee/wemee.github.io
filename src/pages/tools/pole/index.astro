@@ -1,0 +1,115 @@
+---
+/**
+ * 電線桿知道你在哪：牌子上的圖號座標一段一段點下去，就從全臺灣衝到桿子腳邊。
+ * 換算在 lib/tools/pole/grid.ts，桿子資料 pack.ts（來源與重做方法在 scripts/pole/README.md），
+ * 地圖 map.ts，操作與說明 index.ts。
+ */
+import ToolLayout from '@/layouts/ToolLayout.astro';
+import './_pole.css';
+
+const rows = [[[0], [1, 2, 3, 4]], [[5, 6], [7, 8]]];
+const faq = [
+  {
+    q: '哪些桿子不能用這一頁查？',
+    a: '電信桿和路燈桿。電信桿寫的是「汐萬桿 1 號」這種路線加號碼，路燈編號各縣市自己編，都不是座標。反過來，路邊的變電箱和高壓電塔印的是同一套，照打就對了。',
+  },
+  {
+    q: '準不準？',
+    a: '拿台電公開的 297 萬根對過：一半差不到 8 公尺，九成在 20 公尺內，大約每一百根有一根差超過 100 公尺。牌子本身也可能是錯的，例如桿子搬了家，牌子沒換。',
+  },
+  {
+    q: '牌子上有 11 碼，多出來的兩碼是什麼？',
+    a: '最後兩碼再切到 1 公尺見方。這一頁打前 9 碼就夠了。',
+  },
+  {
+    q: '為什麼臺北市中間黑了一塊？',
+    a: '電線走地下。臺北市有 85% 的電纜在地下（台電 2021 年 1 月的統計），是各縣市最高，地面上自然沒幾根桿子。',
+  },
+  {
+    q: '「我旁邊那根」會把我的位置傳出去嗎？',
+    a: '桿號是在你的瀏覽器裡算的，位置不會送給我。不過畫面上的地圖要向國土測繪中心下載，他們會知道有人在看那一帶。',
+  },
+];
+---
+<ToolLayout
+  workId="pole"
+  title="電線桿知道你在哪：看懂桿子上的座標"
+  heading={false}
+  bodyClass="pole-page"
+  themeColor="#0b111b"
+  description="電線桿牌子上那串英文數字不是流水號，是座標。一段一段點下去，就從全臺灣衝到桿子腳邊。也可以照著你家門口那根打，或按一下定位，看離你最近的桿子牌子該寫什麼。"
+  promise="桿號都在這一頁裡算，沒有上傳。地圖圖磚向國土測繪中心下載。"
+  faq={faq}
+>
+  <div id="pole" data-mode="tour" data-pagefind-ignore>
+    <div class="view">
+      <div class="map" role="region" aria-label="地圖"></div>
+      <h1>電線桿知道你在哪</h1>
+      <div class="knobs">
+        <button type="button" data-mute aria-label="靜音">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" /><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /><path class="off" d="m16 9.500 5 5m0-5-5 5" />
+          </svg>
+        </button>
+        <button type="button" data-act="in" aria-label="拉近">＋</button>
+        <button type="button" data-act="out" aria-label="拉遠">－</button>
+      </div>
+    </div>
+
+    <div class="post">
+      <p class="tell" role="status">全臺灣 297 萬根電線桿，亮的地方都有。點牌子上的 B，看這串字說的是哪一根。</p>
+      <div class="plate" role="group" aria-label="桿牌">
+        <p class="line" aria-hidden="true"></p>
+        {rows.map((row, r) => (
+          <div class="row">
+            {row.map((s, i) => (
+              <button type="button" class="seg" data-seg={r * 2 + i}>{s.map((n) => <span class="slot" data-i={n}>{'B9560AD43'[n]}</span>)}</button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div class="pad" role="group" aria-label="鍵盤" hidden></div>
+      <div class="acts">
+        <button type="button" class="main" data-act="undo" hidden>退一碼</button>
+        <button type="button" class="main" data-act="type">打我看到的那根</button>
+        <button type="button" data-act="here">我旁邊那根</button>
+        <button type="button" data-act="sample" hidden>看範例</button>
+        <a data-walk target="_blank" rel="noopener noreferrer" hidden>Google 地圖</a>
+        <button type="button" data-act="share" hidden>傳給朋友</button>
+      </div>
+    </div>
+  </div>
+
+  <Fragment slot="about">
+    <h2>牌子怎麼看</h2>
+    <p>藍色牌子上面的中文和號碼是線路名，例如「石碇幹 158」，意思是這條線的第 158 根。那不是位置。下面兩行英文數字才是（老一點的牌子沒有這兩行，換一根看）：</p>
+    <ul>
+      <li><strong>B</strong>：臺灣切成一塊塊 80 × 50 公里，每塊一個字母。</li>
+      <li><strong>9560</strong>：從這一塊的西南角起，往東第 95 格、往北第 60 格。一格 800 × 500 公尺。</li>
+      <li><strong>AD</strong>：往東 A 到 H，往北 A 到 E。一格 100 公尺。</li>
+      <li><strong>43</strong>：往東 0 到 9，往北 0 到 9。一格 10 公尺。</li>
+    </ul>
+    <p>每次都是先往東、再往北，切一刀小一圈。</p>
+
+    <h2>迷路的時候</h2>
+    <p>先離開落石、溪水、車流和掉下來的電線，再打 119。打不通改打 112，聽到語音按 9。把那兩行英文數字一個一個念出來，只念中文線路名，對方很難找到你。在哪個鄉鎮、幾個人、有沒有人受傷、手機剩多少電，也一起講。牌子上沒有這兩行也一樣先打。</p>
+    <p>然後<strong>留在原地</strong>，除非那裡變危險，或救援人員叫你移動。台電特別提醒，不要為了找下一根桿子一直走，你報出去的位置會跟著失效。站著就看得到第二根的話，可以連它一起念，免得第一塊牌子是錯的。</p>
+    <p>2004 年敏督利颱風，58 個茶廠員工困在梨山，靠的就是一句「我們在 <a href="/tools/pole/?p=H3064DB50">H3064DB50</a> 電線桿附近」，隔天一早直升機照著座標飛到。現在的資料裡那一格沒有桿子，最近的一根在 10 公尺外。</p>
+
+    <h2>八百五十公尺的坑</h2>
+    <p>這套格子畫在 1967 年的舊座標上。直接當成現在的座標，本島和澎湖的桿子都會往西偏大約 850 公尺，看起來還很正常。澎湖換了一條中央經線，金門和馬祖的格子更是整張歪了將近 1 度。這兩區我沒找到官方的換算說明，用的參數是拿台電公開的桿子反推回來的。</p>
+
+    <p class="from">
+      資料：<a href="https://data.gov.tw/dataset/33305">台灣電力公司電桿坐標及桿號</a>（政府資料開放授權條款第 1 版，2026 年 12 月下載）、<a href="https://maps.nlsc.gov.tw/">國土測繪中心</a>底圖。
+      報案說明：<a href="https://service.taipower.com.tw/Collection/2009/2025/7769/blogPost">台電電業文物典藏</a>、<a href="https://www.nfa.gov.tw/cht/index.php?code=list&flag=detail&ids=66&article_id=795">消防署</a>。
+      想知道更多，看<a href="https://www.jidanni.org/geo/taipower/">積丹尼的整理</a>。
+      梨山：<a href="https://news.ltn.com.tw/news/life/paper/377790">自由時報</a>。
+      臺北地下化：<a href="https://pwd.gov.taipei/News_Content.aspx?n=5C3C29C78077C93E&s=B195BE0C7000D100">臺北市工務局</a>。
+    </p>
+  </Fragment>
+</ToolLayout>
+
+<script>
+  import { start } from '@/lib/tools/pole';
+  start();
+</script>

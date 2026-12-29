@@ -35,9 +35,9 @@ const box = '-120 -40 240 280';
   <div class="wall" id="wall">
     <div class="board">
       <header>
-        <h1>拿了就用<span class="sr">：{tools.length} 支線上工具</span></h1>
+        <h1><span>拿了</span><span>就用</span><span class="sr">：{tools.length} 支線上工具</span></h1>
         <div class="words">
-          <p class="lead"><span class="wide">手上有檔案？拖到牆上，看誰接。</span><span class="narrow">手上有檔案？拿出來，看誰接。</span></p>
+          <p class="lead"><span class="wide">手上有檔案？<br />拖到牆上，看誰接。</span><span class="narrow">手上有檔案？拿出來，看誰接。</span></p>
           <p class="promise">檔案不會離開你的瀏覽器。</p>
           <button type="button" class="mute" aria-label="靜音">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -83,10 +83,12 @@ const box = '-120 -40 240 280';
           <li style={`--x:${x};--y:${y};--label:${label - y};--long:${thing.h / 40}`}><Hung work={work} thing={thing} /></li>
         ))}
         {/* 手機兩欄會剩一格：牆上本來就會有空鉤子 */}
-        <li class="spare" aria-hidden="true">
-          <span class="rig"><svg viewBox={box}><use href="#plate" /></svg><svg viewBox={box}><use href="#tip" /></svg></span>
-          <span class="tag"><span class="blurb">這個鉤子還空著。</span></span>
-        </li>
+        {tools.length % 2 === 1 && (
+          <li class="spare" aria-hidden="true">
+            <span class="rig"><svg viewBox={box}><use href="#plate" /></svg><svg viewBox={box}><use href="#tip" /></svg></span>
+            <span class="tag"><span class="blurb">這個鉤子還空著。</span></span>
+          </li>
+        )}
       </ul>
     </div>
   </div>

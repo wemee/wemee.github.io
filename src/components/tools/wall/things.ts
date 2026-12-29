@@ -121,6 +121,30 @@ export const THINGS: Record<string, Thing> = {
       <path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" d="M-22 12A24 24 0 0 1-6-3"/>`,
   },
 
+  /* 一小截電線桿：橫擔、三顆礙子，桿牌只鎖一顆螺絲所以會晃。桿號就是那一頁的範例 */
+  pole: {
+    h: 204,
+    period: 1.6,
+    sound: 'metal',
+    sil: `<path d="M-15-8H15V204H-15Z"/><path d="M-84 30H84V46H-84Z"/><path d="M-76 6h18v26h-18zM58 6h18v26h-18z"/><path d="M-52 66H52V166H-52Z"/>`,
+    art: `
+      <path fill="#8f8d86" d="M-13-8H15V204H-13z"/><path fill="#b9b6ac" d="M-15-8H9V204H-15z"/><path fill="#d3d0c6" d="M-15-8H-7V204H-15z"/>
+      <!--in--><path fill="${YELLOW}" d="M-15 172H15v26H-15z"/><path fill="${INK}" d="m-15 184 12-12h12l-24 24zM-5 198l20-20v12l-8 8z"/><!--/in-->
+      <path fill="#5d6170" d="M-82 34H86V48H-82z"/><path fill="#8b90a0" d="M-84 31H84V44H-84z"/><path fill="${STEEL}" d="M-84 31H84v4H-84z"/>
+      <path fill="#7a3f28" d="M-70 24h6v8h-6zM64 24h6v8h-6z"/>
+      <path fill="#a9573a" d="M-76 21q0-5 4-6-2-9 5-9t5 9q4 1 4 6v4h-18zM58 21q0-5 4-6-2-9 5-9t5 9q4 1 4 6v4H58z"/>
+      <path fill="#d08a6c" d="M-73 20q0-4 4-5-1-7 2-7-1 5 0 8-3 1-4 4zM61 20q0-4 4-5-1-7 2-7-1 5 0 8-3 1-4 4z"/>
+      <g class="dangle" style="transform-origin:0 73px">
+        <rect x="-50" y="68" width="104" height="101" rx="7" fill="#0d2759"/>
+        <rect x="-52" y="66" width="104" height="100" rx="7" fill="#f4f6fa"/>
+        <rect x="-48.5" y="69.5" width="97" height="93" rx="4.5" fill="#1c4a97"/>
+        <!--in--><path fill="#fff" fill-opacity=".1" d="M-44 69.5H8L-34 162.5H-44q-4.5 0-4.5-4.5V74q0-4.5 4.5-4.5z"/>
+        <g fill="#f4f6fa" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700"><text x="0" y="116" font-size="32" textLength="86">B9560</text><text x="0" y="150" font-size="32" textLength="70">AD43</text></g><!--/in-->
+        <circle cy="77" r="4.5" fill="${STEEL_DARK}"/><circle cx="-.6" cy="76.4" r="3.4" fill="${STEEL_LIGHT}"/>
+      </g>
+      <circle cy="0" r="9" fill="#5d6170"/><circle cy="-1" r="6" fill="#fff"/>`,
+  },
+
   /* 一塊角朝下掛的 QR 牌。真的掃得到 */
   qrcode: {
     h: 176,

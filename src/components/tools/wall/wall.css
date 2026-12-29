@@ -186,12 +186,14 @@
   .board { --u: min(100cqw / 32, 60px, max((100svh - 52px) / 17.8, 36px)); height: max(calc(var(--u) * 17.8), calc(var(--u) * 15.5 + 104px)); min-height: calc(100svh - 52px); padding: 0; }
   .wall header, .yours, .wall li, .found { position: absolute; left: calc(50% + (var(--x) - 16) * var(--u)); top: calc((var(--y) - 1) * var(--u)); }
   .wall ul { display: block; width: auto; }
-  .wall header { --x: 0.9; --y: 1.7; width: calc(var(--u) * 12); height: calc(var(--u) * 5); padding: 0; }
-  .words { top: calc(var(--u) * 2.8); padding-top: calc(var(--u) * 0.12); left: calc(var(--u) * -0.4); width: calc(var(--u) * 12); padding-left: calc(var(--u) * 0.4); font-size: max(17px, calc(var(--u) * 0.4)); }
-  .lead { font-size: 1.24em; line-height: 1.5; }
-  .promise { display: inline-block; line-height: 44px; }
-  .lead { margin-bottom: -7px; }
-  .mute { position: static; display: inline-grid; margin-left: 2px; vertical-align: top; }
+  /* 標題兩行，讓出一個洞位：上排才掛得下五支 */
+  .wall header { --x: 0.9; --y: 1.35; width: calc(var(--u) * 5.8); height: calc(var(--u) * 7.6); padding: 0; }
+  .wall h1 { font-size: calc(var(--u) * 2.6); line-height: 1.05; }
+  .wall h1 span:not(.sr) { display: block; }
+  .words { top: calc(var(--u) * 5.55); left: calc(var(--u) * -0.4); width: calc(var(--u) * 6); min-height: 0; padding-left: calc(var(--u) * 0.4); font-size: max(15px, calc(var(--u) * 0.36)); }
+  .lead { font-size: 1.24em; line-height: 1.35; }
+  .promise { line-height: 1.6; white-space: nowrap; }
+  .mute { top: calc(var(--u) * -0.1); right: 0; }
 
   .yours, .wall li { width: calc(var(--u) * 6); height: auto; margin-left: calc(var(--u) * -3); padding: 0; }
   .wall li { --room: var(--label); width: calc(var(--u) * 5); margin-left: calc(var(--u) * -2.5); pointer-events: none; }
@@ -230,7 +232,8 @@
   .detail { font-size: 13px; }
   .off { top: auto; right: 0; bottom: 0; }
 
-  .found { --x: 0.9; --y: 7.4; width: calc(var(--u) * 10.6); margin: 0; }
+  .found { --x: 0.9; --y: 6.7; flex-wrap: wrap; align-content: flex-start; width: calc(var(--u) * 5.7); height: auto; min-height: calc(var(--u) * 2.4); margin: 0; }
+  .found-text { flex-basis: 100%; max-height: 3.6em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

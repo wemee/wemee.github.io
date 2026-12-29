@@ -4,13 +4,14 @@
  * 標籤是白的、會蓋住洞，落在兩排洞的正中間才不會把洞切成半顆。
  *
  * 陣列順序就是手機兩欄的順序，也是 Tab 的順序：桌機上排、下排，由左到右。
- * 上排四支都收檔案，離標題近，拖東西進來時一眼看得到。
+ * 收檔案的四支在上排、離標題近，拖東西進來時一眼看得到。
  */
 export const SPOTS: { id: string; x: number; y: number; label: number }[] = [
-  { id: 'notepad', x: 14, y: 1, label: 6.5 },
-  { id: 'image-lab', x: 19, y: 1, label: 6.5 },
-  { id: 'qrcode', x: 24, y: 2, label: 7.5 },
-  { id: 'id-photo', x: 29, y: 1, label: 6.5 },
+  { id: 'notepad', x: 9, y: 1, label: 6.5 },
+  { id: 'image-lab', x: 14, y: 1, label: 6.5 },
+  { id: 'qrcode', x: 19, y: 2, label: 7.5 },
+  { id: 'id-photo', x: 24, y: 1, label: 6.5 },
+  { id: 'pole', x: 29, y: 1, label: 6.5 },
   { id: 'todo', x: 9, y: 10, label: 15.5 },
   { id: 'parking', x: 14, y: 10, label: 15.5 },
   { id: 'digit-recognition', x: 19, y: 11, label: 15.5 },
