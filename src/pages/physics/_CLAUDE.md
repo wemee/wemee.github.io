@@ -28,9 +28,10 @@ src/
 │   ├── lessons/                       # 六課的規矩與算式，用課名當檔名：{課}.ts 是純算式（有測試），.bench／.show 是規矩，.draw 是畫面，
 │   │                                  #   .words 是判語；tunneling-stage 是舞台、ising-lens 是目鏡（WebGL）
 │   ├── magnets/                       # 三顆磁鐵：pendulum 是唯一的物理（動畫、整張圖、首頁那台都用同一個 step），show 流程、draw 畫面、stage 接線
+│   ├── quake/、point/、flip/          # 牆外三張海報：有地震嗎、紐約在哪邊、翻蛋餅。不走實驗室的外框，各有各的長相；一幕一檔，算式在 core.ts（有測試）
 │   └── fft.ts                         # 手寫 radix-2 複數 FFT，uncertainty 與 tunneling 共用
 │   ├── lessons/{課名}/                # 重做過的課：算式（有測試）與接線各自一檔
-└── pages/physics/                     # index、六課、nbody、magnets、traffic、rf/
+└── pages/physics/                     # index、六課、nbody、magnets、traffic、quake、point、flip、rf/
 scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 體那幾條）
 ```
 
@@ -51,6 +52,7 @@ scripts/physics-check/                 # npm run check:physics（nbody.ts 是 N 
   不是動畫。改 `models.ts` 要跑測試。長相照課裡的那一台：耦合是擺和後面的記錄紙，貝爾是考四百題、砝碼衝上去敲鈴，
   雙狹縫的參數直接讀課裡的 `START`。
 - 外殼（SVG）與畫面（canvas）共用 `SPOT` 座標，改一邊要改另一邊。
+- 門外磚牆上貼三張海報（`index.astro` 的 `posters`），是不插電的三件：不算電流、停電也亮著。它們沒有 `series`，不是課。
 - 關著的機器點一下是開機，開著的點一下是進那一課；標籤隨時都是連結。
 
 ## 新增一課的步驟

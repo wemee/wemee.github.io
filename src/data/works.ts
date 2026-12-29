@@ -129,6 +129,10 @@ export const works: Work[] = [
   physics({ id: 'traffic', title: '幽靈塞車', href: '/physics/traffic/', topics: ['力學', '波', '時間'], blurb: '點一台車，讓它輕踩煞車。三分鐘後它早就走了，塞車還在。', since: '2026-01', color: '#c8261a' }),
   physics({ id: 'magnets', title: '三顆磁鐵', href: '/physics/magnets/', topics: ['碎形', '混沌', '力學'], blurb: '猜單擺最後停在哪一顆磁鐵。手歪一根頭髮，答案就換人。', since: '2026-12', color: '#3a4a5c' }),
 
+  physics({ id: 'quake', title: '有地震嗎？', href: '/physics/quake/', topics: ['力學', '波', '聲音'], blurb: '抓住地板搖，透天大叫有地震，三十樓說哪有。放慢，換三十樓叫。', since: '2026-12', color: '#0f3c41' }),
+  physics({ id: 'point', title: '紐約在哪邊？', href: '/physics/point/', topics: ['幾何', '地圖', '時間', '力學'], blurb: '伸出手指給我看。指完沿著那條線跳下去，再看太陽現在躲在哪。', since: '2026-12', color: '#17193a' }),
+  physics({ id: 'flip', title: '翻蛋餅', href: '/physics/flip/', topics: ['力學', '混沌', '幾何'], blurb: '往上甩一圈，火腿自己跑到另一邊。偏偏有個客人只要它在左邊。', since: '2026-12', color: '#c4342b' }),
+
   /* ---------------- 學・電波 ---------------- */
   rf({ id: 'rf', title: '電波六課', href: '/physics/rf/', topics: ['無線電', '波', '網路'], blurb: '山上沒訊號。想辦法把一句「我沒事」送下山。', since: '2026-08', color: '#e8641b' }),
   rf({ id: 'rf-link-budget', title: '路徑損耗與鏈路預算', href: '/physics/rf/link-budget/', series: 'rf', order: 1, topics: ['無線電', '地圖'], blurb: '拖著無線電往山下走，每遠一倍就扣 6 dB。背包剩一公斤，看你怎麼把錢花到登山口。', since: '2026-08', color: '#e8590c' }),

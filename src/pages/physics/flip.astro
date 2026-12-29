@@ -1,0 +1,362 @@
+---
+/** 翻蛋餅：物理 lib/physics/flip/core.ts，場景 scene.ts，每一幕 act-*.ts，共用的手勢與對話 shop.ts，順序 page.ts，真丟手機 phone.ts */
+import SiteShell from '@/layouts/SiteShell.astro';
+
+// 手寫字只載畫面上用得到的：從程式裡撈出來，改台詞不用回來改這裡
+const code = import.meta.glob<string>('../../lib/physics/flip/{act-*,page,shop}.ts', { query: '?raw', import: 'default', eager: true });
+const pen = Object.values(code).join('').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').match(/[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef…]/g) ?? [];
+const font = `https://fonts.googleapis.com/css2?family=Iansui&display=swap&text=${encodeURIComponent([...new Set(pen)].join('') + '0123456789')}`;
+const ways = [
+  { id: 'flip', name: '往前翻', arrow: 'M24 31V9m-5 5 5-5 5 5' },
+  { id: 'spin', name: '像轉盤平轉', arrow: 'M14 26a11 7 0 1 0-1-9m-1-5 1 5.500 5-1' },
+  { id: 'roll', name: '像香腸滾', arrow: 'M11 20h26m-5-5 5 5-5 5' },
+];
+const tabs = [['toss', '甩', '第一幕：甩'], ['cut', '切', '第二幕：切'], ['gravity', '關', '第三幕：關掉重力'], ['tray', '猜', '第四幕：猜']];
+const things = [
+  { id: 'phone', name: '手機', art: '<rect x="13" y="4" width="22" height="40" rx="4" fill="#7b98b8"/><rect x="16" y="8" width="16" height="32" rx="1.500" fill="#10151c"/>' },
+  { id: 'remote', name: '遙控器', art: '<rect x="17" y="3" width="14" height="42" rx="3" fill="#2b2d31"/><circle cx="21" cy="9" r="1.800" fill="#e5483a"/><path d="M21 17h6M21 23h6M21 29h6" stroke="#e9e4d6" stroke-width="2.600" stroke-dasharray="2.600 2"/>' },
+  { id: 'stick', name: '筷子', art: '<path d="M24 3v42" stroke="#d9a766" stroke-width="3.600" stroke-linecap="round"/><path d="M22 39h4M22 42h4" stroke="#a63a2c" stroke-width="1.500"/>' },
+  { id: 'radish', name: '蘿蔔糕', art: '<rect x="8" y="8" width="32" height="32" rx="3" fill="#efe3c6"/><circle cx="17" cy="18" r="4" fill="#c98a45"/><circle cx="30" cy="27" r="5" fill="#d79a55"/><circle cx="19" cy="32" r="2.500" fill="#a86630"/>' },
+  { id: 'egg', name: '茶葉蛋', art: '<ellipse cx="24" cy="24" rx="13" ry="17.500" fill="#b9824e"/><path d="M15 17l6 4 5-7 6 5M14 28l7-2 4 6 8-4M22 38l3-6" stroke="#5a2c12" stroke-width="1.500" fill="none"/>' },
+];
+---
+<SiteShell title="翻蛋餅：往前翻一圈，火腿會自己換邊" description="用手指甩一塊蛋餅。平轉、滾都很乖，只有往前翻，火腿會自己從左邊跑到右邊。拿刀切、把重力關掉，找出它為什麼不乖。" bodyClass="fp" themeColor="#c4342b" workId="flip">
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+  </Fragment>
+
+  <section class="shop" data-act="toss">
+    <div id="stage" tabindex="0" role="application" aria-label="煎台上的蛋餅，火腿在左邊。用手指甩，或按方向鍵">
+      <p class="say" role="status"></p>
+      <p class="bubble" role="status" hidden></p>
+      <p class="lap" aria-hidden="true" hidden></p>
+      <div class="tags"></div>
+      <div class="hint" data-way="flip" aria-hidden="true"><i></i></div>
+      <div class="after">
+        <label class="film" hidden><span class="sr">慢慢拉，看半空中那一圈</span><input type="range" min="0" max="1000" value="0" /></label>
+        <button type="button" class="next" data-next hidden></button>
+      </div>
+      <div class="tabs" role="group" aria-label="跳到哪一幕" hidden>
+        {tabs.map(([id, name, label]) => <button type="button" data-go={id} aria-label={label} aria-pressed="false">{name}</button>)}
+      </div>
+      <button type="button" class="mute" data-mute aria-label="靜音">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" />
+          <path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+          <path class="off" d="m16 9.500 5 5m0-5-5 5" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="panel">
+      <div class="slip" data-for="toss">
+        <div class="head"><h1>翻蛋餅</h1><span>火腿在左</span><span>火腿在右</span></div>
+        {ways.map((w) => (
+          <button type="button" class="row" data-way={w.id} aria-pressed="false">
+            <span class="name">
+              <svg viewBox="0 0 48 40" width="42" height="35" fill="none" aria-hidden="true">
+                <rect x="15" y="3" width="18" height="34" rx="2.500" fill="#f3c25c" />
+                <path d="M15 5.500A2.500 2.500 0 0 1 17.500 3H19v34h-1.500a2.500 2.500 0 0 1-2.500-2.500z" fill="#ef7f86" />
+                <path d={w.arrow} stroke="#3a1a16" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              {w.name}
+            </span>
+            <span class="cell" data-side="left"></span>
+            <span class="cell" data-side="right"></span>
+          </button>
+        ))}
+      </div>
+
+      <div class="slip" data-for="cut">
+        <h2>切到它乖</h2>
+        <div class="ruler" role="img"></div>
+        <p class="cutnote" role="status"></p>
+      </div>
+
+      <div class="slip" data-for="gravity">
+        <button type="button" class="lever" role="switch" aria-checked="true" data-gravity><b>重力</b><i aria-hidden="true"><span>開</span><span>關</span></i></button>
+        <div class="paper"><div><span>左</span><span>火腿</span><span>右</span></div><canvas aria-hidden="true"></canvas></div>
+      </div>
+
+      <div class="slip" data-for="tray">
+        <div class="five">
+          {things.map((t) => (
+            <button type="button" data-thing={t.id} aria-pressed="false">
+              <svg viewBox="0 0 48 48" width="58" height="58" fill="none" aria-hidden="true" set:html={t.art} />
+              <span>{t.name}</span>
+              <svg class="ring" viewBox="0 0 70 84" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M52 8C30-1 5 12 5 42s18 38 36 36 26-20 24-42S50 5 22 9" /></svg>
+            </button>
+          ))}
+        </div>
+        <p class="ruleline"></p>
+      </div>
+
+      <div class="slip" data-for="bet">
+        <div class="wager">
+          <p>遙控器往前翻一整圈，按鈕朝哪？</p>
+          <div class="two">
+            <button type="button" data-bet="up" aria-pressed="false">朝上<small>跟他一樣</small></button>
+            <button type="button" data-bet="down" aria-pressed="false">朝下<small>跟他對賭</small></button>
+          </div>
+        </div>
+        <div class="real" hidden>
+          <p><b>換你去賭。</b>挑又薄又長的遙控器，按鈕朝上，往前翻一整圈接住，電源鍵那頭要還在前面。先自己試兩次。</p>
+          <button type="button" class="plain" data-dare>把賭約傳給朋友</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="receipt" hidden>
+      <h2>結帳單</h2>
+      <ul></ul>
+      <button type="button" class="next" data-tray>他手機忘了拿</button>
+      <button type="button" class="plain" data-tell>傳給朋友</button>
+    </div>
+  </section>
+
+  <section class="talk" id="why">
+    <h2>不是你手歪</h2>
+    <p>長方形的東西有三邊。繞最長的那邊轉，像滾香腸，很穩。繞最短的那邊轉，像轉盤，也很穩。往前翻，繞的是不長不短的那邊，就出事。手機、遙控器、網球拍都一樣。</p>
+    <p>平轉的時候，歪多少就一直歪那麼多。往前翻，每轉一圈，那一點點歪會放大一百多倍。手再穩也只是拖一下時間：</p>
+    <div class="steady">
+      <label for="steady">手有多穩</label>
+      <input id="steady" type="range" min="0" max="100" value="0" data-steady />
+      <p>蛋餅的頭只偏<b data-off></b>，撐<b data-laps></b>圈。</p>
+    </div>
+    <p class="fine">畫面裡沒有寫「要扭」這個動作。每切一刀，就用新的長寬厚重算一次，再一步一步算出它在半空中怎麼轉。你甩得再直，也當作歪了 3 度，而且歪在最容易出事的那邊；真的丟，偶爾會逃過一次。空氣阻力沒算。</p>
+
+    <h2>太空站上的螺帽</h2>
+    <p>1985 年 6 月，蘇聯太空人 Dzhanibekov 去搶修停擺的禮炮七號太空站。拆貨的時候，一顆蝶形螺帽從螺絲上旋出去，飄在半空中，過一會自己掉頭，再過一會又掉回來。</p>
+    <button type="button" class="plain" data-jump="gravity:nut">讓它飄在煎台上</button>
+    <p>這件事傳到後來加了不少料。有人寫地點在和平號，可是和平號隔年二月才發射。還有人擔心地球哪天也這樣翻過去。地球是扁的，繞的是最短那一邊，像轉盤，很穩。</p>
+    <p>繞中間那邊不穩，課本早就有。不過「翻一圈，差不多多扭半圈」這件事，要到 1991 年才有三個數學家寫成論文。他們在第一頁就叫你拿網球拍出來甩。</p>
+
+    <h2>美國第一顆衛星也翻了，但那是別的毛病</h2>
+    <p>1958 年的 Explorer 1 像一枝鉛筆，兩公尺長、十五公分粗，本來要繞著筆芯自轉。那是最長的那邊，像滾香腸，照理很穩。結果繞地球一圈的工夫，它就晃得東倒西歪，最後橫著翻跟斗。</p>
+    <p>害它的是幾根軟天線。天線一直彎，就一直把能量漏掉，最後只能換成最省的轉法，橫著翻。蛋餅從頭到尾沒有漏掉半點能量，它是自己翻過去，還會翻回來。衛星倒下去就回不來了。</p>
+
+    <h2>體操選手也有這個麻煩</h2>
+    <p>人打直了往前翻，繞的也是不長不短的那邊。明明沒有要轉體，身體會自己慢慢扭起來。有人用電腦模擬算過：兩隻手不對稱地動一點點可以壓住，不過要在翻四分之一圈之內反應過來。</p>
+
+    <details>
+      <summary>想丟真的</summary>
+      <h3>拿遙控器</h3>
+      <p>挑又薄又長的，按鈕朝上放在手上，往前翻一整圈，接住。電源鍵那頭還在前面，按鈕卻朝下了。胖的、短的常常還沒扭完就被你接住，手太穩也會，多試兩次。</p>
+      <h3>拿這支手機</h3>
+      <p class="rule">床上、棉被上、拋三十公分。</p>
+      <p>手機會記下半空中怎麼轉，撿起來放慢給你看。先打開直向鎖定。手機端平了才會開始，拋的時候畫面會鎖住。摔到地上會壞，不確定就拿遙控器。</p>
+      <button type="button" class="throw" data-throw>我站在床邊了</button>
+      <p data-answer role="status"></p>
+    </details>
+    <details>
+      <summary>哪裡查的</summary>
+      <ul class="from">
+        <li><a href="https://doi.org/10.1007/BF01049489">The Twisting Tennis Racket</a>，1991。翻一圈扭半圈，和那個網球拍實驗。</li>
+        <li><a href="https://arxiv.org/abs/2011.02024">把手機丟出去，用裡面的陀螺儀記錄</a>，2021。三個方向都量了。</li>
+        <li><a href="https://en.wikipedia.org/wiki/Soyuz_T-13">Soyuz T-13</a>、<a href="https://ru.wikipedia.org/wiki/Эффект_Джанибекова">螺帽的故事（俄文）</a>、<a href="https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module">和平號發射</a>。</li>
+        <li><a href="https://ntrs.nasa.gov/citations/19660020833">JPL 技術報告 32-860</a>，1966，附錄 A。Explorer 1 怎麼翻的。</li>
+        <li><a href="https://doi.org/10.1016/0021-9290(96)00034-6">不轉體的空翻怎麼控制</a>，1996。體操那段。</li>
+      </ul>
+    </details>
+  </section>
+
+  <dialog class="lock">
+    <i aria-hidden="true">火腿</i>
+    <strong role="status"></strong>
+    <small></small>
+    <button type="button">按住離開</button>
+  </dialog>
+</SiteShell>
+
+<script>
+  import '@/lib/physics/flip/page';
+</script>
+
+<style is:global>
+  .fp {
+    --shell-bg: #fdf3e3; --shell-ink: #3a1a16; --shell-accent: #c4342b; --shell-hover: #c4342b; --shell-hover-ink: #fff;
+    --shell-foot-bg: #3a1a16; --shell-foot-ink: #fdf3e3; --shell-content: 620px;
+    --pen: 'Iansui', 'BiauKai', 'DFKai-SB', cursive;
+  }
+  .fp .sh-bar { --shell-bg: #c4342b; --shell-ink: #fff; --shell-hover: #fff; --shell-hover-ink: #c4342b; }
+  .fp #main { overflow-x: clip; }
+</style>
+<style>
+  .shop { position: relative; display: grid; grid-template-rows: minmax(290px, 1fr) auto; height: calc(100svh - var(--shell-bar-h)); min-height: 510px; }
+  #stage { position: relative; overflow: hidden; min-height: 0; background: #17211f; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+  #stage:active { cursor: grabbing; }
+  #stage:focus-visible { outline-offset: -5px; outline-color: #ffd451; }
+  #stage :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .say { position: absolute; inset: 14px 62px auto; pointer-events: none; text-align: center; text-wrap: balance; white-space: pre-line; color: #fff; font: 27px/1.3 var(--pen); text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 5px #000, 0 0 8px #000, 0 2px 12px #000; }
+  .say.big { font-size: 31px; color: #ffe07a; }
+  .say:global(.low) { inset: auto 10px 26px; }
+  .mute { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .8)); }
+  .mute .off, .mute[aria-pressed='true'] .on { display: none; }
+  .mute[aria-pressed='true'] .off { display: inline; }
+
+  .hint { position: absolute; left: 50%; top: 62%; pointer-events: none; }
+  .hint i { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgb(255 255 255 / .5); border: 3px solid #fff; opacity: 0; animation: up 1.7s ease-in infinite; }
+  .hint[data-way='roll'] i { animation-name: across; }
+  .hint[data-way='drag'] { top: 30%; }
+  .hint[data-way='drag'] i { animation-name: drag; }
+  @keyframes drag { 0% { transform: translateY(-60px); opacity: 0; } 20% { opacity: 1; } 50% { transform: translateY(70px); } 80% { transform: translateY(10px); opacity: 1; } 100% { transform: translateY(10px); opacity: 0; } }
+  @keyframes up { 0% { transform: translateY(40px) scale(1.25); opacity: 0; } 25% { transform: translateY(40px); opacity: 1; } 62% { transform: translateY(-130px); opacity: .9; } 78%, 100% { transform: translateY(-190px); opacity: 0; } }
+  @keyframes across { 0% { transform: translateX(-80px) scale(1.25); opacity: 0; } 25% { transform: translateX(-80px); opacity: 1; } 62% { transform: translateX(90px); opacity: .9; } 78%, 100% { transform: translateX(140px); opacity: 0; } }
+
+  .after { position: absolute; inset: auto 16px 12px; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .film { width: min(100%, 420px); }
+  .film input { display: block; width: 100%; height: 44px; margin: 0; appearance: none; background: none; touch-action: none; pointer-events: none; }
+  .film input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgb(255 255 255 / .5); }
+  .film input::-moz-range-track { height: 6px; border-radius: 3px; background: rgb(255 255 255 / .5); }
+  .film input::-webkit-slider-thumb { appearance: none; width: 16px; height: 32px; margin-top: -13px; border-radius: 4px; background: linear-gradient(90deg, #ef7f86 32%, #f3c25c 0); box-shadow: 0 1px 5px rgb(0 0 0 / .7); }
+  .film input::-moz-range-thumb { width: 16px; height: 32px; border: 0; border-radius: 4px; background: linear-gradient(90deg, #ef7f86 32%, #f3c25c 0); }
+  .next { pointer-events: auto; min-height: 48px; padding: 0 20px; border: 0; border-radius: 4px; background: #ffd451; color: #3a1a16; font-weight: 700; box-shadow: 0 4px 0 #a8641a; }
+  .next:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8641a; }
+
+  /* 客人的話：尖角永遠朝上，他坐在對面 */
+  .bubble { position: absolute; top: 73%; left: 50%; translate: -50% 0; width: max-content; max-width: min(78%, 420px); padding: 10px 18px 11px; border-radius: 20px; background: #fff; color: #23180f; font: 26px/1.3 var(--pen); text-align: center; text-wrap: balance; white-space: pre-line; pointer-events: none; filter: drop-shadow(0 3px 0 rgb(0 0 0 / .35)); }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: calc(100% - 3px); border: 13px solid transparent; border-width: 6px 0 14px 13px; border-bottom-color: #fff; }
+  .bubble:global(.far) { top: 26px; }
+  /* 他整個人都在畫面裡：話放在頭上，尖角朝下 */
+  #stage:global([data-view='float']) .bubble { top: 12px; }
+  #stage:global([data-view='float']) .bubble::after { bottom: auto; top: calc(100% - 3px); border-width: 14px 0 6px 13px; border-color: #fff transparent transparent; }
+  .lap { position: absolute; left: 0; right: 0; bottom: 44px; pointer-events: none; text-align: center; color: #fff; font: 54px/1 var(--pen); text-shadow: 0 2px 10px #000; }
+  .lap:global(.bad) { color: #ff8a96; }
+  .tags { position: absolute; inset: 0; pointer-events: none; }
+  .tags :global(span) { position: absolute; left: 0; top: 0; padding: 1px 7px 2px; background: #fdf3e3; color: #3a1a16; font: 19px/1.3 var(--pen); white-space: nowrap; rotate: -3deg; }
+  .tags :global(.bad) { background: #c4342b; color: #fff; rotate: 3deg; }
+
+  /* 掛在左邊的單子：玩過第一幕才會出現 */
+  .tabs { position: absolute; left: 0; top: 0; display: grid; }
+  .tabs[hidden] { display: none; }
+  .tabs button { width: 46px; height: 45px; padding: 0; border: 0; background: linear-gradient(#fdf3e3, #fdf3e3) 8px 100% / 34px 37px no-repeat; display: grid; place-items: end center; font: 22px/36px var(--pen); color: #3a1a16; }
+  .tabs button[aria-pressed='true'] { background-image: linear-gradient(#ffd451, #ffd451); }
+
+  .panel { background: #fdf3e3; border-top: 6px solid #c4342b; height: 212px; overflow: hidden; }
+  .slip { display: none; height: 100%; padding: 6px 14px 10px; }
+  .shop[data-act='toss'] [data-for='toss'], .shop[data-act='cut'] [data-for='cut'], .shop[data-act='tray'] [data-for='tray'], .shop[data-act='bet'] [data-for='bet'] { display: block; }
+  .shop[data-act='gravity'] [data-for='gravity'] { display: flex; }
+  .slip h2 { font-size: 20px; font-weight: 900; color: #b32a22; letter-spacing: .06em; }
+
+  /* 三條尺 */
+  .ruler { position: relative; height: 108px; background: linear-gradient(#f6e2c0, #f6e2c0) 0 36px / 100% 36px no-repeat; }
+  .ruler:global(.even) { background: none; }
+  .ruler :global(.side) { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: 26px 1fr 46px; align-items: center; height: 36px; padding: 0 4px; transition: translate .22s; }
+  .ruler :global(b) { font-size: 17px; }
+  .ruler :global(em) { font-style: normal; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+  .ruler :global(.track) { position: relative; height: 22px; background: repeating-linear-gradient(90deg, #d9b98d 0 1px, transparent 1px 6.775%); }
+  .ruler :global(.bar) { position: absolute; inset: 0 auto 0 0; background: #f3c25c; border-right: 3px solid #3a1a16; }
+  .ruler :global(.bar) { padding-left: 8px; font-size: 14px; line-height: 22px; font-weight: 700; white-space: nowrap; }
+  .ruler :global(.mid .bar) { background: #c4342b; color: #fff; }
+  .ruler :global(.turn .bar) { background: #ffd93b; box-shadow: 0 0 0 2px #3a1a16; }
+  .ruler :global(i) { position: absolute; top: 1px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: #fff; text-align: center; font: 700 14px/20px var(--shell-sans); font-style: normal; color: #1f45a8; }
+  .ruler :global(i.no)::before { content: '✕'; }
+  .ruler :global(i.yes)::before { content: '○'; color: #c4342b; font-size: 17px; }
+  .cutnote { margin-top: 4px; font-size: 15px; line-height: 1.45; }
+
+  /* 重力的開關，和印火腿位置的熱感紙 */
+  [data-for='gravity'] { gap: 16px; padding-block: 12px; }
+  .lever { flex: none; width: 104px; padding: 0; border: 0; background: none; display: grid; grid-template-rows: auto 1fr; gap: 6px; }
+  .lever b { justify-self: center; padding: 1px 10px 2px; background: #1b1b1b; color: #fff; font-size: 16px; letter-spacing: .2em; text-indent: .2em; }
+  .lever i { position: relative; display: grid; grid-template-rows: 1fr 1fr; border-radius: 8px; background: #efe9da; border: 2px solid #8f8574; box-shadow: inset 0 0 0 5px #fff; overflow: hidden; font-style: normal; font-weight: 900; font-size: 24px; color: #a59a86; }
+  .lever span { display: grid; place-items: center; margin: 7px 9px; border-radius: 5px; background: #f8f4ea; box-shadow: 0 2px 3px rgb(80 60 30 / .35); }
+  .lever span + span { margin-top: -3px; }
+  .lever[aria-checked='true'] span:first-child, .lever[aria-checked='false'] span:last-child { color: #fff; background: #c4342b; box-shadow: inset 0 4px 6px rgb(0 0 0 / .4); }
+  .lever:global(.now) i { border-color: #c4342b; animation: beg .5s ease-in-out infinite alternate; }
+  @keyframes beg { to { box-shadow: inset 0 0 0 5px #fff, 0 0 0 5px rgb(196 52 43 / .45); } }
+  .paper { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; background: #fff; border-top: 7px solid #3b3b3b; box-shadow: 0 3px 8px rgb(80 40 20 / .3); }
+  .paper div { display: flex; justify-content: space-between; padding: 1px 10px 0; font-size: 14px; color: #55524a; }
+  .paper canvas { display: block; width: 100%; height: 100%; min-height: 0; }
+
+  /* 圈選 */
+  .five { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .five button { position: relative; min-width: 0; padding: 6px 0 4px; border: 0; background: none; display: grid; justify-items: center; gap: 2px; font-size: 15px; }
+  .five .ring { position: absolute; inset: -1px 0 -3px; width: 100%; height: calc(100% + 4px); stroke: #c4342b; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; transition: stroke-dashoffset .28s; }
+  .five [aria-pressed='true'] .ring { stroke-dashoffset: 0; }
+  .five :global([data-mark])::after { position: absolute; top: 0; right: 4px; font: 900 22px/1 var(--shell-sans); }
+  .five :global([data-mark='hit'])::after { content: '✓'; color: #1f45a8; }
+  .five :global([data-mark='miss'])::after { content: '✕'; color: #c4342b; }
+  .ruleline { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+  .wager p, .real p { font-size: 16px; line-height: 1.5; }
+  .wager p { font-weight: 700; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 6px; }
+  .real .plain { margin-top: 8px; }
+  .two small { display: block; font-size: 14px; font-weight: 400; }
+  .two [aria-pressed='true'] { background: #ffd451; }
+  .two button { min-height: 58px; border: 2px solid #3a1a16; border-radius: 4px; background: #fff; font-weight: 700; }
+  .plain { min-height: 44px; padding: 0 14px; border: 2px solid #3a1a16; border-radius: 4px; background: none; font-weight: 700; }
+
+  .receipt { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: min(330px, 90%); max-height: 100%; overflow-y: auto; padding: 26px 22px 20px; background: #fff; color: #2a2a33; display: grid; gap: 10px; box-shadow: 0 0 24px rgb(0 0 0 / .5); --cut: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; mask: var(--cut); animation: feed 1s steps(14) both; }
+  .receipt[hidden] { display: none; }
+  .receipt h2 { text-align: center; font-size: 21px; font-weight: 700; letter-spacing: .3em; text-indent: .3em; }
+  .receipt ul { list-style: none; margin: 0; padding: 8px 0; border-block: 2px dashed #9a978e; }
+  .receipt :global(li) { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 1.75; }
+  @keyframes feed { from { transform: translateY(100%); } }
+
+  /* 點餐單：單色油印的表格，次數用原子筆畫正字 */
+  .head, .row { display: grid; grid-template-columns: 1fr 78px 78px; align-items: center; }
+  .head { color: #b32a22; font-size: 13px; }
+  .head h1 { font-size: 22px; font-weight: 900; letter-spacing: .08em; }
+  .head span { text-align: center; }
+  .row { width: 100%; min-height: 50px; padding: 0; border: 1.5px solid #c4342b; border-top-width: 0; background: none; text-align: left; font-size: 17px; }
+  .head + .row { border-top-width: 1.5px; }
+  .row[aria-pressed='true'] { background: #ffe39a; font-weight: 700; }
+  .name { display: flex; align-items: center; gap: 6px; padding-left: 4px; }
+  .cell { align-self: stretch; display: flex; align-items: center; justify-content: center; border-left: 1.5px solid #c4342b; }
+  .cell :global(svg) { fill: none; stroke: #1f45a8; stroke-width: 2.4; stroke-linecap: round; transform: rotate(-4deg); }
+
+  .talk { max-width: 652px; margin: 0 auto; padding: 44px 16px 64px; display: grid; gap: 14px; }
+  .talk h2 { font-size: 30px; font-weight: 900; }
+  .talk h2:not(:first-child) { margin-top: 34px; font-size: 24px; }
+  .talk .plain { justify-self: start; }
+  .steady { padding: 12px 16px; background: #ffe39a; }
+  .steady label { font-weight: 700; }
+  .steady input { display: block; width: 100%; height: 44px; margin: 0; accent-color: #c4342b; }
+  .steady b { margin: 0 .25em; font-size: 22px; color: #b32a22; font-variant-numeric: tabular-nums; }
+  .fine { font-size: 15px; color: #74463c; }
+  .from { margin: 0 0 16px; padding-left: 1.2em; font-size: 16px; line-height: 1.8; }
+  details + details { margin-top: 0; border-top: 0; }
+  details { margin-top: 22px; border-top: 1.5px solid #c4342b; border-bottom: 1.5px solid #c4342b; }
+  summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 19px; font-weight: 700; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '＋'; color: #c4342b; }
+  details[open] summary::after { content: '－'; }
+  details h3 { margin: 16px 0 2px; font-size: 18px; font-weight: 700; }
+  details p:last-child { min-height: 28px; margin: 8px 0 14px; }
+  .rule { margin: 6px 0; font-size: 24px; font-weight: 900; color: #b32a22; }
+  .throw { min-height: 48px; margin-top: 14px; padding: 0 20px; border: 2px solid #3a1a16; border-radius: 4px; background: none; font-weight: 700; }
+
+  .lock { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0 24px 0 25%; background: #f3c25c; color: #3a1a16; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; text-align: center; }
+  .lock[open] { display: grid; align-content: center; justify-items: center; gap: 10px; }
+  .lock i { position: absolute; inset: 0 auto 0 0; width: 19%; display: grid; place-items: center; background: #ef7f86; font: 700 26px/1.2 var(--shell-sans); writing-mode: vertical-rl; letter-spacing: .3em; }
+  .lock strong { font-size: 44px; line-height: 1.2; font-weight: 900; }
+  .lock small { font-size: 19px; }
+  .lock[data-state='go'] { background: #ffd93b; }
+  .lock button { position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); left: 25%; right: 24px; min-height: 60px; border: 2px solid #3a1a16; border-radius: 4px; background: linear-gradient(#3a1a16, #3a1a16) 0 / 0 100% no-repeat; font-weight: 700; touch-action: none; }
+  .lock button.on { background-size: 100% 100%; color: #fff; transition: background-size .7s linear; }
+
+  @media (max-width: 359px) { .head, .row { grid-template-columns: 1fr 60px 60px; } }
+  @media (min-width: 640px) and (max-height: 480px) { .shop { grid-template: 1fr / 1fr 360px; min-height: 320px; } .panel { height: auto; border-top: 0; border-left: 6px solid #c4342b; } }
+  @media (min-width: 860px) {
+    .shop { grid-template: 1fr / 1fr 380px; min-height: 460px; }
+    .panel { height: auto; border-top: 0; border-left: 6px solid #c4342b; }
+    .slip { padding: 26px 24px; }
+    .slip h2 { font-size: 28px; }
+    [data-for='gravity'] { align-items: start; }
+    .lever { height: 190px; }
+    .paper { height: 420px; }
+    .five { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
+    .cutnote, .ruleline, .wager p, .real p { font-size: 18px; }
+    .receipt { left: calc((100% - 380px) / 2); }
+    .bubble { font-size: 32px; }
+    .head h1 { font-size: 30px; }
+    .head { padding-bottom: 8px; }
+    .row { min-height: 66px; }
+    .say { top: 26px; font-size: 34px; }
+    .say.big { font-size: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ruler :global(.side) { transition: none; } .hint i, .lever:global(.now) i, .receipt { animation: none; } .hint i { opacity: .8; } }
+</style>

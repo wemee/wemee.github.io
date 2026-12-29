@@ -2,6 +2,7 @@
 /**
  * /physics/ 物理實驗室：剖開的兩層樓。二樓層板與實驗桌上六台課程儀器，
  * 一樓是搬不上去的三台：兩台大機器、一座吊在樓板上的磁擺，還有一扇往戶外（電波區）的門。
+ * 門外的牆上貼著三張海報，是手一伸就能玩、不用插電的三件。
  * 接線在 lib/physics/bench/room.ts，機器長相在 previews/art.ts，會動的在 previews/screens.ts。
  */
 import SiteShell from '@/layouts/SiteShell.astro';
@@ -9,12 +10,15 @@ import Machine from '@/components/physics/bench/Machine.astro';
 import Switchboard from '@/components/physics/bench/Switchboard.astro';
 import Door from '@/components/physics/bench/Door.astro';
 import Phrases from '@/components/physics/Phrases.astro';
+import { workById } from '@/data/works';
 import '@/styles/themes/physics.css';
+
+const posters = ['quake', 'point', 'flip'].map((id) => workById(id)!);
 ---
 <SiteShell
   workId="physics"
   title="物理視覺化"
-  description="從耦合振子到貝爾不等式的 6 課互動式物理視覺化，外加電波專區 6 課與 N 體運動、三顆磁鐵、幽靈塞車三個獨立模擬器。每一頁都接回站內的數學專區：正常模態就是特徵向量、Ising 用的是 MCMC、不確定性原理就是傅立葉對偶。"
+  description="從耦合振子到貝爾不等式的 6 課互動式物理視覺化，外加電波專區 6 課，N 體運動、三顆磁鐵、幽靈塞車三個獨立模擬器，還有搖地板、指紐約、翻蛋餅三件用手玩的。每一頁都接回站內的數學專區：正常模態就是特徵向量、Ising 用的是 MCMC、不確定性原理就是傅立葉對偶。"
   themeColor="#d8d2c1"
 >
   <Fragment slot="head">
@@ -61,6 +65,15 @@ import '@/styles/themes/physics.css';
         <Door />
       </ul>
     </section>
+
+    <section class="yard" aria-label="牆外的海報，三件不用插電的">
+      <span class="ph-tape black">這三件不用插電</span>
+      <ul>
+        {posters.map((w) => (
+          <li><a href={w.href}><img src={`/works/${w.id}.webp`} alt="" width="1200" height="750" loading="lazy" /><b>{w.title}</b><span>{w.blurb}</span></a></li>
+        ))}
+      </ul>
+    </section>
   </div>
 
   <div class="trip" id="ph-trip" role="status" hidden>
@@ -88,6 +101,18 @@ import '@/styles/themes/physics.css';
   .lab[data-dark] .two, .lab[data-dark] .slab, .lab[data-dark] .one :global(.machine) { filter: brightness(0.4) saturate(0.75); transition-duration: 0.05s; }
   .one::before { content: ''; position: absolute; inset: 0; background: rgb(12 16 14 / 0.62); opacity: 0; transition: opacity 0.12s; }
   .lab[data-dark] .one::before { opacity: 1; }
+
+  /* 屋外的磚牆：不受電源影響，停電也亮著 */
+  .yard { position: relative; padding: 26px max(var(--shell-pad), (100% - 1210 * var(--s)) / 2) 44px; background: #8a4a36 repeating-linear-gradient(0deg, transparent 0 21px, rgb(0 0 0 / 0.16) 21px 23px); }
+  .yard ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; margin: 20px 0 0; padding: 0; list-style: none; }
+  .yard a { display: block; height: 100%; padding: 9px 9px 14px; background: #f4eedd; color: #26251f; text-decoration: none; box-shadow: 0 5px 12px rgb(0 0 0 / 0.35); }
+  .yard li:nth-child(1) { transform: rotate(-0.8deg); }
+  .yard li:nth-child(3) { transform: rotate(0.9deg); }
+  .yard a:hover, .yard a:focus-visible { background: #fff; }
+  .yard img { display: block; width: 100%; height: auto; }
+  .yard b { display: block; margin: 11px 5px 3px; font-size: 21px; line-height: 1.3; }
+  .yard a > span { display: block; margin: 0 5px; font-size: 15px; line-height: 1.6; }
+  @media (max-width: 760px) { .yard ul { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
 
   header { display: flex; align-items: center; gap: 12px 24px; padding: 14px 0 0; container-type: inline-size; }
   h1 { padding: 9px 18px 10px; background: var(--ph-black); color: #f1ecdd; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; white-space: nowrap; box-shadow: inset 0 0 0 1.5px #f1ecdd55, 0 2px 0 rgb(0 0 0 / 0.3); }

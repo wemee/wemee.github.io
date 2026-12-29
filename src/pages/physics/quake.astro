@@ -1,0 +1,246 @@
+---
+/**
+ * 有地震嗎：手是地震，三棟樓在同一個群組裡吵。
+ * 在 lib/physics/quake/：樓和球 core.ts、合成的地震 waves.ts、台詞 chat.ts、版面 layout.ts、畫面 view.ts 與 critters.ts、四幕 acts/、台面 index.ts。
+ */
+import SiteShell from '@/layouts/SiteShell.astro';
+import { onDial, SNORE, STREET } from '@/lib/physics/quake/core';
+---
+<SiteShell title="有地震嗎？透天、公寓、三十樓在群組裡吵" description="抓住地板左右搖。快快搖，透天厝大叫有地震，三十樓說哪有；放慢，換三十樓叫。再去戳地底下的牛，看你家怕近的還是遠的。" themeColor="#0f3c41" bodyClass="quake-page" workId="quake">
+  <div id="quake" data-act="hand">
+    <div class="scene" role="img" aria-label="半夜的一條街，三層透天、十層公寓、三十層大樓。左右拖地板，或按左右鍵。"></div>
+    <header><h1>有地震嗎？</h1><p><span class="lane">巷口</span>鄰居群（7）<span class="clock">02:13</span></p></header>
+    <ol class="log" role="log" aria-label="鄰居群組">
+      <li class="b1"><i></i><div><b>9 樓淑芬</b><p>誰的車擋在巷口</p></div></li>
+    </ol>
+    <nav class="tabs" aria-label="四幕">
+      <button type="button" aria-label="手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" /></svg></button>
+      <button type="button" hidden aria-label="牛"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10C3 9 3 5 4 3M17 10c4-1 4-5 3-7M7 9h10l-1 8a4 4 0 0 1-8 0zM10 16h.1M14 16h.1" /></svg></button>
+      <button type="button" hidden aria-label="球"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14M12 3v9" /><circle cx="12" cy="16.500" r="4.500" /></svg></button>
+      <button type="button" hidden aria-label="你家"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12v17M4 21h16M10 8h.1M14 8h.1M10 12h.1M14 12h.1M12 21v-4" /></svg></button>
+    </nav>
+    <button type="button" class="mute" aria-label="靜音">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" /><path class="yes" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /><path class="no" d="m16 9.500 5 5m0-5-5 5" />
+      </svg>
+    </button>
+    <button type="button" class="lift">拿起手機搖</button>
+    <p class="rec" aria-hidden="true">慢動作重播</p>
+    <div class="floor">
+      <p class="say" role="status"></p>
+      <button type="button" class="next" hidden></button>
+      <div class="replies" aria-label="你要回什麼"><button type="button"></button><button type="button"></button></div>
+      <div class="dial" aria-hidden="true">
+        <span>慢</span>
+        <div class="line">
+          <i class="needle"></i>
+          {STREET.map((b, k) => <div class={`spot s${k}`}><i></i><small>{b.period.toFixed(1)} 秒</small></div>)}
+          <div class="snore" style={`left:${onDial(SNORE.period)}%`}><small>打呼 {SNORE.period.toFixed(1)} 秒</small></div>
+          <div class="bob"><i></i><small></small></div>
+        </div>
+        <span>快</span>
+      </div>
+      <div class="build">
+        <div><button type="button" data-floors="-1" aria-label="少一層">−</button><output class="floors"></output><button type="button" data-floors="1" aria-label="多一層">＋</button></div>
+        <div><button type="button" data-floor="-1" aria-label="低一樓">−</button><output class="mine"></output><button type="button" data-floor="1" aria-label="高一樓">＋</button></div>
+        <button type="button" class="done">就這棟</button>
+      </div>
+      <div class="result">
+        <p class="verdict"></p>
+        <button type="button" data-which="near" aria-label="再放一次近的"><span>近的</span><s><u></u></s><em></em></button>
+        <button type="button" data-which="far" aria-label="再放一次遠的"><span>遠的</span><s><u></u></s><em></em></button>
+        <p class="other" hidden></p>
+        <div><button type="button" class="send">問家人幾樓</button><button type="button" class="again">換一棟</button><button type="button" class="poke" hidden>去戳牛</button></div>
+        <p class="self"></p>
+      </div>
+    </div>
+  </div>
+
+  <section class="why">
+    <h2>兩邊都沒說謊</h2>
+    <p>每棟樓都有自己的節奏。輕輕推一下，透天來回一次大約 0.4 秒，十樓公寓 1 秒，三十樓 2.2 秒。地板的節奏跟哪一棟對上，那一棟就一次比一次晃得大，像鞦韆推對了時間。</p>
+    <p>近的小地震又快又短，對上的是透天。地震越大，慢的晃動越多；跑得越遠，快的越早在路上磨光。五百公里外的大地震到了巷口，主要剩下慢的，那是三十樓的節奏。所以有時候是樓下在叫，有時候是樓上在叫，都是真的。</p>
+    <p>近的那次，公寓樓頂其實偏得比透天還多，畫面上看得出來，可是公寓的人只覺得有一點。人感覺到的是晃得多急，不是歪了多遠。</p>
+
+    <h3>地上震度 3，樓上偏了 137 公分</h3>
+    <p>2011 年 3 月 11 日，日本東北外海的大地震傳到七百多公里外的大阪，市區地上最大只有震度 3。大阪府咲洲廳舍的 52 樓卻晃了大約十分鐘，最多往一邊偏 137 公分；同一棟的 18 樓，同一個方向只有 30 公分。</p>
+    <p>那棟樓的節奏是六、七秒，當時地面最強的節奏也是六、七秒，剛好對上。事後檢查，骨架沒有受損，可是內裝和防火門壞了 360 處，4 部電梯的鋼纜纏在一起，把人關在裡面。</p>
+
+    <h3>台北腳下也有偏愛的節奏</h3>
+    <p>台北盆地底下是鬆軟的沖積土，會把某幾種節奏放大。有人比對了 1999 到 2002 年 19 個規模 6 以上的地震，松山、信義一帶，0.2 秒和 1.2 秒的晃動變成四到五倍。用這一頁的公式倒推，1.2 秒大約是十三、四層樓。</p>
+
+    <h3>101 那顆球，掛著是為了風</h3>
+    <p>660 公噸，直徑 5.5 公尺，用八條鋼索從 92 樓垂到 87 樓。101 自己的說法是，高樓容易被風吹得晃，主要是為了這個。整棟樓的節奏大約 7 秒，球也得是 7 秒，算出來繩子要有 12 公尺，所以才打通那幾層樓。</p>
+    <p>風是亂推的，樓會照自己的節奏晃，所以 101 的球對的是樓。第三幕不一樣，媽媽一直用 2.3 秒的節奏打呼，樓被牠拖著走，球要對上的是打呼。繩子太短反而更晃，也是因為打呼比三十樓自己的 2.2 秒慢了一點；兩個一樣快的話，掛什麼長度都會好一些。科博館的館訊講得更狠：「調得不對，就會淪為一個昂貴的吊飾而已。」</p>
+    <p>球也不是萬能。媽媽打呼，節奏固定、一直來，球可以減掉八成多；換成第二幕那次翻身，同一顆球、同一條繩子，只減掉兩成多。球要先盪起來才幫得上忙，地震不會等它。</p>
+
+    <h3>先用在船上，用的是水</h3>
+    <p>1908 年，德國人弗拉姆申請了一項讓船少搖的專利：船的兩邊各放一個水艙，讓水來回跑一趟的時間，跟船搖一趟差不多。隔年他又申請一項，第一張圖就是一個大擺底下掛著一個小擺，連房子被機器震到的情形都寫進去了。</p>
+    <p>高樓到 1970 年代才開始裝。波士頓那座不是用掛的，是兩個灌滿鉛的大鋼箱，一個三百噸，在抹了潤滑劑的鋼板上滑。雪梨塔更省，直接拿塔頂的水箱來當那顆球。</p>
+
+    <h3>地底下住的是誰</h3>
+    <p>台灣說是牛，日本說是鯰魚。1855 年江戶大地震以後，街上冒出幾百種鯰魚版畫，年底就被幕府禁了。有些畫是在虧消防隊和蓋房子的，說他們偷偷盼著牠再翻一次。</p>
+
+    <p class="next-door"><a href="/physics/coupled-oscillator/">兩個會晃的東西綁在一起，還會怎樣？</a></p>
+
+    <p class="fine">這一頁的地震是合成的，不是真的紀錄，也沒有接即時資料。地上晃多大是我們設的，兩次都是震度 2。樓的節奏用《建築物耐震設計規範》的經驗公式粗估（鋼筋混凝土構架，一層算 3.3 公尺），每棟簡化成一個會晃的重物。真的房子複雜得多，結果不能拿來判斷你家安不安全，也不是防災建議。畫面上的樓和地面都晃得比實際大很多，地面放大幾倍，近的和遠的也不一樣。台詞和牛是編的。</p>
+    <p class="fine">來源：
+      <a href="https://www.nlma.gov.tw/uploads/files/26e22debb8e2339ac04e410f8fa49b44.pdf">樓的節奏，建築物耐震設計規範第二章</a>、
+      <a href="https://www.jma.go.jp/jma/kishou/know/jishin/choshuki/choshuki_eq2.html">慢的晃動為什麼傳得遠，日本氣象廳</a>、
+      <a href="https://www.pref.osaka.lg.jp/documents/27416/shiryou-120sakishima.pdf">咲洲廳舍，大阪府</a>、
+      <a href="https://www.data.jma.go.jp/osaka/jishinkazan/hitokuchi/112_Long-period_201407.pdf">那天大阪的震度，大阪管區氣象台</a>、
+      <a href="https://scholars.lib.ntu.edu.tw/handle/123456789/43587">台北盆地，台大學術典藏</a>、
+      <a href="https://libknowledge.nmns.edu.tw/nmns/lib/PDF/103/323/6.pdf">101 的球，科博館館訊 323 期</a>、
+      <a href="https://www.epochtimes.com/gb/8/1/9/n1971143.htm">掛球是為了風，中央社 2008 年報導（轉載）</a>、
+      <a href="https://patents.google.com/patent/US968927A/en">弗拉姆的水艙，1908 年申請的專利</a>、
+      <a href="https://patents.google.com/patent/US989958A/en">大擺掛小擺，1909 年申請的專利</a>、
+      <a href="https://en.wikipedia.org/wiki/John_Hancock_Tower">波士頓那兩塊，維基百科引《波士頓環球報》</a>、
+      <a href="https://ascelibrary.com/doi/10.1061/%28ASCE%290733-9399%281984%29110%3A11%281645%29">雪梨塔的水箱，ASCE</a>、
+      <a href="https://publicdomainreview.org/collection/earthquakes-in-japanese-woodblock-prints/">鯰魚版畫，Public Domain Review</a>。
+    </p>
+  </section>
+</SiteShell>
+
+<style is:global>
+  .quake-page { --shell-bg: #0f3c41; --shell-ink: #f4ead2; --shell-accent: #f0982b; --shell-hover: #f0982b; --shell-hover-ink: #0b2629; --shell-foot-bg: #0b2629; --shell-foot-ink: #f4ead2; }
+  #quake { position: relative; height: calc(100svh - var(--shell-bar-h)); min-height: 330px; overflow: hidden; background: #0f3c41; color: #f4ead2; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #quake .scene { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
+  #quake.held .scene { cursor: grabbing; }
+  #quake header { position: absolute; left: 16px; top: 8px; pointer-events: none; }
+  #quake h1 { font-size: 21px; font-weight: 900; letter-spacing: 0.02em; }
+  #quake header p { font-size: 13px; line-height: 1.4; color: #a9c4bd; }
+
+  #quake .log { position: absolute; left: 12px; top: 66px; width: min(68%, 330px); display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; overflow: hidden; pointer-events: none; transition: opacity 0.3s; -webkit-mask: linear-gradient(transparent, #000 40px); mask: linear-gradient(transparent, #000 40px); }
+  #quake .log li { display: flex; gap: 8px; align-items: flex-end; flex: none; transform-origin: 0 100%; animation: pop 0.22s cubic-bezier(0.2, 1.6, 0.5, 1); }
+  #quake .log.away { opacity: 0; }
+  #quake .clock { margin-left: 0.8em; font-variant-numeric: tabular-nums; }
+  @keyframes pop { from { transform: scale(0.5); opacity: 0; } }
+  /* 頭像就是那棟樓：矮的矮、高的高 */
+  #quake .log li > i { flex: none; width: 15px; height: 14px; margin: 0 2px 2px; background: #b04a35; }
+  #quake .log .b1 > i { height: 25px; background: #86b39c; }
+  #quake .log .b2 > i { width: 11px; margin-inline: 4px; height: 42px; background: #dcb27c; }
+  #quake .log b { display: block; font-size: 12px; font-weight: 500; line-height: 1.5; color: #a9c4bd; }
+  #quake .log div { min-width: 0; }
+  #quake .log p { width: fit-content; box-sizing: border-box; max-width: 100%; padding: 4px 11px 5px; background: #f4ead2; color: #0b2629; font-size: 16px; line-height: 1.45; border-radius: 3px 12px 12px 12px; }
+  #quake .log .shout p { background: #ffd23e; font-size: 23px; font-weight: 900; line-height: 1.3; }
+  #quake .log .deny p { background: #2a5f63; color: #f4ead2; }
+  #quake .log .b3 { flex-direction: row-reverse; transform-origin: 100% 100%; text-align: right; }
+  #quake .log .b3 > i { height: 30px; background: #5f97b8; }
+  #quake .log .b3 p { margin-left: auto; background: #5f97b8; border-radius: 12px 3px 12px 12px; text-align: left; }
+
+  #quake .mute { position: absolute; right: 4px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; }
+  #quake .mute .no, #quake .mute[aria-pressed='true'] .yes { display: none; }
+  #quake .mute[aria-pressed='true'] .no { display: inline; }
+  #quake .rec { position: absolute; right: 58px; top: 13px; padding: 3px 12px; background: #e23d28; color: #fff; font-size: 15px; font-weight: 700; visibility: hidden; white-space: nowrap; }
+  #quake.replaying .rec { visibility: visible; }
+  #quake.open .rec { top: 57px; right: 14px; }
+  #quake .tabs { position: absolute; right: 48px; top: 6px; display: none; }
+  #quake.open .tabs { display: flex; }
+  #quake .tabs button { width: 44px; height: 44px; padding: 9px; border: 0; background: none; color: #a9c4bd; }
+  #quake .tabs button[aria-pressed='true'] { color: #ffd23e; box-shadow: inset 0 -3px #ffd23e; }
+  #quake .tabs svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 地底：高度跟著每一幕，路面 20px 不算 */
+  #quake .floor { position: absolute; inset: auto 0 0; height: calc(var(--soil, 176px) - 20px); padding: 6px 16px 10px; color: #0b2629; display: grid; grid-template-rows: 1fr auto; justify-items: center; pointer-events: none; }
+  #quake .floor button { pointer-events: auto; min-height: 44px; border: 0; padding: 0 16px; background: #0b2629; color: #f4ead2; font: 700 17px var(--shell-sans); cursor: pointer; }
+  #quake .floor button:active { background: #ffd23e; color: #0b2629; }
+  #quake [hidden] { display: none; }
+  #quake .say { align-self: center; max-width: 100%; font-size: 21px; font-weight: 900; line-height: 1.32; text-align: center; text-wrap: balance; white-space: pre-line; background: #f0982b; padding: 0 8px; }
+  #quake .say:empty { visibility: hidden; }
+  #quake.eyes .say { align-self: end; margin-bottom: 8px; }
+  #quake:not([data-act='hand']) .say { align-self: start; }
+  #quake .next { position: absolute; right: 12px; }
+  #quake .next::after { content: ''; display: inline-block; margin-left: 8px; border: 6px solid transparent; border-left: 9px solid #ffd23e; border-right: 0; }
+  #quake[data-act='cow'] .next { top: calc(53% - 30px); }
+  #quake[data-act='ball'] .next { right: auto; bottom: 80px; }
+  #quake[data-act='hand'] .next { right: auto; bottom: 68px; }
+
+  #quake .dial, #quake .build, #quake .result, #quake .replies { display: none; }
+  #quake .dial { width: min(100%, 560px); align-items: center; gap: 10px; height: 52px; padding: 0 12px; background: #0b2629; color: #f4ead2; font-size: 15px; font-weight: 700; }
+  #quake[data-act='hand'] .dial, #quake[data-act='ball'] .dial.hung { display: flex; }
+  #quake .line { position: relative; flex: 1; height: 100%; }
+  #quake .line::before { content: ''; position: absolute; inset: 27px 0 auto; height: 2px; background: #3d6266; }
+  #quake .needle { position: absolute; top: 5px; bottom: 5px; width: 4px; margin-left: -2px; background: #ffd23e; opacity: 0; transition: left 0.18s, opacity 0.3s; }
+  #quake .needle.on { opacity: 1; }
+  #quake .spot { position: absolute; top: 0; height: 100%; width: 0; }
+  #quake .spot::before { content: '？'; position: absolute; left: -11px; top: 16px; width: 22px; height: 22px; display: grid; place-items: center; background: #0b2629; box-shadow: inset 0 0 0 2px #6f9294; font-size: 13px; line-height: 1; }
+  #quake .spot i { position: absolute; bottom: 24px; left: -9px; width: 18px; height: 13px; background: #d0573f; display: none; }
+  #quake .s1 i { height: 19px; background: #86b39c; }
+  #quake .s2 i { left: -6px; width: 12px; height: 26px; background: #dcb27c; }
+  #quake .line small { position: absolute; left: -40px; width: 80px; bottom: 3px; text-align: center; font-size: 12px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
+  #quake .spot small { display: none; }
+  #quake .spot.on::before { display: none; }
+  #quake .spot.on i, #quake .spot.on small { display: block; }
+  /* 調球的尺：打呼在上面那行，球在下面那行，把點拖過去對齊 */
+  #quake[data-act='ball'] .dial { height: 64px; pointer-events: auto; touch-action: none; cursor: ew-resize; }
+  #quake[data-act='ball'] .line::before { inset-block-start: 32px; }
+  #quake .bob, #quake .snore { display: none; position: absolute; top: 0; height: 100%; width: 0; }
+  #quake[data-act='ball'] .bob, #quake[data-act='ball'] .snore { display: block; }
+  #quake[data-act='ball'] .spot, #quake[data-act='ball'] .needle { display: none; }
+  #quake .bob i { position: absolute; left: -12px; top: 21px; width: 24px; height: 24px; border-radius: 50%; background: #f6c251; box-shadow: 0 0 0 2px #0b2629; }
+  #quake .snore::before { content: ''; position: absolute; left: -2px; top: 19px; width: 4px; height: 28px; background: #f4ead2; }
+  #quake[data-act='ball'] .line .snore small { bottom: auto; top: 1px; font-size: 13px; }
+  #quake[data-act='ball'] .line .bob small { bottom: 0; font-size: 13px; }
+  #quake .lift { position: absolute; right: 54px; top: 6px; min-height: 44px; padding: 0 14px; border: 0; background: #f4ead2; color: #0b2629; font: 700 15px var(--shell-sans); }
+  #quake.open .lift { top: 54px; right: 12px; }
+  #quake.replaying .lift, #quake:not([data-act='hand']) .lift { visibility: hidden; }
+  #quake .lift:disabled { opacity: 0.6; }
+
+  /* 你家 */
+  #quake .replies.on { display: flex; gap: 10px; align-self: end; margin-bottom: 26px; }
+  #quake .replies button { min-height: 52px; background: #5f97b8; color: #0b2629; border-radius: 14px 14px 3px 14px; }
+  #quake[data-home='build'] .build { display: grid; gap: 8px; width: min(100%, 340px); }
+  #quake .build div { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; text-align: center; font-size: 21px; font-weight: 900; }
+  #quake .build div button { padding: 0; font-size: 22px; }
+  #quake .build output { background: #f0982b; }
+  #quake .build .done { background: #ffd23e; color: #0b2629; min-height: 48px; font-size: 19px; }
+  #quake[data-home='result'] .say { display: none; }
+  #quake[data-home='result'] .result { display: grid; gap: 7px; width: min(100%, 440px); align-self: center; grid-row: 1 / -1; padding: 4px 0; }
+  #quake .result p { background: #f0982b; }
+  #quake .verdict { font-size: 22px; font-weight: 900; line-height: 1.3; text-align: center; }
+  #quake .result > button { display: grid; grid-template-columns: 52px 1fr 104px; gap: 8px; align-items: center; padding: 0 10px 0 12px; text-align: left; }
+  #quake .result > button span::before { content: ''; display: inline-block; margin-right: 6px; border: 6px solid transparent; border-left: 9px solid #ffd23e; border-right: 0; }
+  #quake .result > button { grid-template-columns: 74px 1fr 92px; }
+  #quake .result s { height: 14px; background: #2a5f63; }
+  #quake .result u { display: block; height: 100%; background: #ffd23e; }
+  #quake .result em { font-style: normal; font-size: 15px; text-align: right; }
+  #quake .result div { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
+  #quake .result div:has(.poke:not([hidden])) { grid-template-columns: 4fr 3fr 3fr; }
+  #quake .result div button { padding: 0 6px; }
+  #quake .result .send { background: #ffd23e; color: #0b2629; }
+  #quake .result .self, #quake .result .other { font-size: 13px; line-height: 1.5; font-weight: 700; text-align: center; }
+
+  .quake-page .why { max-width: 660px; margin: 0 auto; padding: 44px var(--shell-pad) 56px; display: grid; gap: 14px; }
+  .quake-page .why h2 { font-size: 26px; font-weight: 900; }
+  .quake-page .why h3 { margin-top: 18px; font-size: 20px; font-weight: 900; line-height: 1.4; color: #ffd23e; }
+  .quake-page .why .next-door { margin: 14px 0; font-weight: 700; }
+  .quake-page .why .fine { font-size: 14px; line-height: 1.8; color: #a9c4bd; }
+  .quake-page .why a { text-underline-offset: 4px; }
+  .quake-page .why .next-door a { display: inline-block; padding: 9px 0; }
+
+  @media (min-width: 700px) {
+    #quake header { left: 40px; top: 22px; } #quake h1 { font-size: 34px; } #quake header p { font-size: 15px; }
+    #quake .log { left: 36px; top: 100px; width: 36%; max-width: 380px; height: calc(100% - 100px - var(--soil) - 20px); }
+    #quake .mute { right: 24px; top: 14px; } #quake .tabs { right: 72px; top: 14px; } #quake .lift { right: 76px; top: 14px; } #quake.open .lift { top: 64px; right: 28px; }
+    #quake .rec, #quake.open .rec { right: auto; left: 44%; top: 26px; }
+    #quake .say { font-size: 26px; }
+    #quake[data-act='cow'] .next { right: calc(50% - 250px); }
+    #quake[data-home='build'] .build { width: 640px; grid-template-columns: 1fr 1fr 130px; } #quake .result { font-size: 17px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    #quake .say { font-size: 17px; } #quake .dial { height: 46px; } #quake .verdict { font-size: 18px; } #quake[data-act='ball'] .next { right: 24px; bottom: 74px; } #quake[data-act='hand'] .next { bottom: 58px; }
+    #quake header { top: 6px; } #quake h1 { font-size: 20px; } #quake .log { top: 50px; height: calc(100% - 50px - var(--soil)); }
+    /* 橫放的手機太矮，後面幾幕要高一點才放得下 */
+    #quake:not([data-act='hand']) { min-height: 430px; }
+  }
+  @media (max-width: 699px) and (max-height: 700px) { #quake .say { font-size: 19px; } #quake .verdict { font-size: 20px; } }
+  @media (max-width: 699px) { #quake.open .lane { display: none; } }
+  @media (max-width: 379px) { #quake.open h1 { font-size: 17px; } #quake header p { font-size: 12px; } #quake .floor button { font-size: 16px; } }
+  @media (max-width: 359px) { #quake.open header p { font-size: 0; } #quake .clock { margin: 0; font-size: 13px; } #quake .log .shout p { font-size: 19px; } #quake .result .self, #quake .result .other { font-size: 12px; text-wrap: balance; line-height: 1.35; } #quake[data-home='result'] .floor { padding: 1px 12px 3px; } #quake[data-home='result'] .result { gap: 4px; padding: 0; } #quake[data-home='result'] .verdict { font-size: 18px; line-height: 1.25; } }
+  @media (prefers-reduced-motion: reduce) { #quake .log li { animation: none; } }
+</style>
+
+<script>
+  import { start } from '@/lib/physics/quake';
+  start(document.querySelector<HTMLElement>('#quake')!);
+</script>

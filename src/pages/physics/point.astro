@@ -1,0 +1,104 @@
+---
+/** 紐約在哪邊：流程 lib/physics/point/index.ts，算式 core.ts，畫面 scene.ts */
+import SiteShell from '@/layouts/SiteShell.astro';
+import { HOMES } from '@/lib/physics/point/core';
+import '@/lib/physics/point/point.css';
+
+const font = 'https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500..900&display=swap';
+---
+<SiteShell
+  title="紐約在哪邊？指給我看"
+  description="伸出手，筆直指向紐約。指完沿著那條線跳下去，再低頭看看太陽半夜在哪。"
+  bodyClass="point-page"
+  themeColor="#17193a"
+  workId="point"
+>
+  <Fragment slot="head">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href={font} />
+  </Fragment>
+
+  <section id="point" data-phase="ask">
+    <div class="stage" tabindex="0" role="slider" aria-label="手指的角度，用上下鍵調整，Enter 確定" aria-valuemin="-90" aria-valuemax="90" aria-valuenow="0"></div>
+
+    <header>
+      <h1>紐約在哪邊？</h1>
+      <div class="row">
+      <label>我在&nbsp;<select aria-label="我在哪個縣市">{HOMES.map((h) => <option>{h.name}</option>)}</select></label>
+      <nav class="steps" aria-label="回去玩哪一幕">
+        {([['point', '指'], ['jump', '跳'], ['dig', '挖'], ['turn', '轉'], ['floor', '擦']] as const).map(([id, text]) => <button type="button" data-go={id} hidden>{text}</button>)}
+      </nav>
+      </div>
+    </header>
+    <button type="button" class="mute" data-mute aria-label="靜音">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" />
+        <path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+        <path class="off" d="m16 9.500 5 5m0-5-5 5" />
+      </svg>
+    </button>
+
+    <button type="button" class="finger" hidden>
+      <span class="skin" aria-hidden="true">
+        <i class="nail"></i><i class="fold" style="top:83%"></i><i class="fold" style="top:85%"></i>
+      </span>
+      <span class="order"></span>
+      <span class="live"></span>
+      <span class="arrow" hidden>
+        <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 5 52 34H38v21H22V34H8z" fill="#ffd23f" stroke="#17193a" stroke-width="4" stroke-linejoin="round" /></svg>
+        大概朝這邊
+      </span>
+    </button>
+
+    <div class="panel">
+      <div role="status">
+        <p class="big"></p>
+        <p class="say"></p>
+        <p class="fact"></p>
+      </div>
+      <div class="acts" hidden></div>
+    </div>
+  </section>
+
+  <section id="more">
+    <h2>指完之後</h2>
+
+    <h3>手低 1 度，大約遠 222 公里</h3>
+    <p>地面往下彎，所以越遠的地方，手要指得越低。從臺北指高雄，只要往下 1.3 度，跟平平伸出去幾乎一樣；東京 9.5 度；倫敦 44 度；紐約 56 度。指到正下方，就是地球的另一面。臺北車站正對過去，是阿根廷的福爾摩沙省，真的叫這個名字。</p>
+
+    <h3>不用引擎的火車，1893 年就有人寫過</h3>
+    <p>寫《愛麗絲夢遊仙境》的卡洛爾，在另一本小說裡讓一位老先生介紹他們國家的鐵路：每條鐵路都在一條筆直的隧道裡，中間比兩頭更靠近地心，所以火車前半段下坡，衝過去的力氣剛好夠爬後半段的上坡。唯一需要的機器，是讓車停下來的。</p>
+    <p>為什麼不管多遠都是 42 分鐘？短的隧道比較平，掉得慢；長的比較陡，掉得快。在一顆裡外一樣密的地球裡，兩件事剛剛好抵掉。來回一趟 84 分鐘，也正好是一顆貼著地面飛的衛星繞地球一圈的時間。</p>
+    <p>真的地球越裡面越密。2015 年有人用地震波量出來的地球內部重算，直直穿過地心要 38 分 11 秒，短隧道還是接近 42 分鐘。這裡的「真的地球」用同一份資料，算出來一樣；從臺北到紐約那條是 39 分 40 秒。</p>
+    <p class="from"><a href="https://www.gutenberg.org/ebooks/48795">Sylvie and Bruno Concluded，第 7 章</a><a href="https://arxiv.org/abs/1308.1342">Klotz 2015，地球裡的重力隧道</a><a href="https://lweb.cfa.harvard.edu/~lzeng/papers/PREM.pdf">地球內部的密度（PREM，1981）</a></p>
+
+    <h3>真的去挖，挖了 12 公里</h3>
+    <p>人類挖過最深的洞在俄羅斯的科拉半島，1989 年挖到 12,262 公尺。從臺北通到紐約的直隧道，最深的地方在地底 2,840 公里，再低 51 公里就碰到地核。你跳下去的時候，洞口旁邊那條短短的線，就是它照比例畫出來的樣子。</p>
+    <p class="from"><a href="https://en.wikipedia.org/wiki/Kola_Superdeep_Borehole">科拉超深鑽孔</a></p>
+
+    <h3>飛機真的往北飛嗎</h3>
+    <p>往北，但是沒有那麼直。最短的那條路，從臺北出發時幾乎朝正北，會先穿過北韓，再過中國東北和西伯利亞，最北到北緯 78 度，擦過北極海。2026 年 7 到 10 月記錄到的 91 班臺北飛紐約，沒有一班這樣走，最省的那班也多飛了大約 800 公里。看得到路線的最近 20 班，全部從加拿大過去，其中 17 班先經過日本。</p>
+    <p>繞路的一個原因，是哪裡的天空能過。俄羅斯 2022 年入侵烏克蘭之後，華航和長榮都避開俄羅斯領空，到 2026 年 10 月底，才有飛歐洲的班機重新從那裡經過。</p>
+    <p class="from"><a href="https://www.flightpaths.com/TPE-JFK">臺北到紐約的實際飛行紀錄</a><a href="https://taipeitimes.com/News/front/archives/2026/10/29/2003866805">Taipei Times，2026-10-29</a></p>
+
+    <h3>一整棟樓都在指</h3>
+    <p>紐約曼哈頓 96 街有一座清真寺，蓋得跟整條街歪了 29 度，因為它要面向麥加。麥加在紐約的南邊，緯度跟臺灣差不多，可是這棟樓面向東北，方位 58 度。跟你剛剛轉機頭是同一件事：在地球上，直直過去的方向，常常跟地圖上看起來的不一樣。</p>
+    <p class="from"><a href="https://en.wikipedia.org/wiki/Islamic_Cultural_Center_of_New_York">紐約伊斯蘭文化中心</a></p>
+
+    <h3>換個方向坐，手還是指同一邊</h3>
+    <p>澳洲東北有一種語言叫 Guugu Yimithirr，講位置都用東南西北。1980 年，一位說故事的老人面向西邊坐著，講他年輕時翻船的事，兩手比出船從東翻到西。兩年後他又講了一次，這次面向北邊，手還是從東翻到西。袋鼠的英文 kangaroo，就是庫克船長 1770 年從他們那裡學來的。</p>
+    <p class="from"><a href="https://pages.ucsd.edu/~scoulson/Courses/200/Haviland_1993.pdf">Haviland 1993，指的手勢</a></p>
+
+    <h3>冬至的半夜，嘉義的太陽在正下方</h3>
+    <p>很多人知道夏至中午，北回歸線上的太陽在頭頂正中間。反過來也成立：冬至前後的半夜，太陽就在嘉義人的腳底正下方。2026 年 12 月 21 日晚上 11 點 55 分，離正下方只差三分之一度。</p>
+    <p>白天和晚上，太陽都在。晚上只是被地板擋住了。從地板往下看出去的南美洲左右相反，因為你是從地球裡面看它的背面。</p>
+    <p class="from"><a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons，太陽與月亮的位置</a><a href="https://gml.noaa.gov/grad/solcalc/">NOAA 太陽位置計算</a></p>
+
+    <h3>這裡省略了什麼</h3>
+    <p>地球當成正圓，和真的差不到 0.3 度。隧道沒有空氣、沒有摩擦、不管地球在轉，也不管會不會熔掉。太陽的位置差不到 0.1 度，沒算大氣把光折彎的那一點點，所以貼著地平線時會差半度左右。國界是一度一格的粗略版本，靠邊界的地方別當真，太小的國家也會漏掉。</p>
+    <p class="from"><a href="https://www.naturalearthdata.com/">海岸線與國界：Natural Earth</a></p>
+  </section>
+
+  <script>import '@/lib/physics/point/index';</script>
+</SiteShell>
