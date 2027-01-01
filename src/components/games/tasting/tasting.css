@@ -170,6 +170,8 @@ body.ta {
 .ta-slip .note span:nth-child(3) { display: none; }
 .ta-slip .big { grid-template-columns: auto 0 1fr; align-items: baseline; margin-top: 4px; color: var(--red); font-size: 30px; line-height: 1.200; }
 .ta-slip .big span:nth-child(3) { font-family: var(--sign); font-size: 46px; font-weight: 400; }
+/* 大頭照貼在右下角，紀錄那一行讓開 */
+.ta-slip .paper:has(img) .big + .note { padding-right: 84px; }
 .ta-slip .paper img { position: absolute; right: 12px; bottom: 6px; width: 84px; height: 84px; rotate: 6deg; }
 .ta-slip .truth { margin-top: 14px; font-size: 20px; }
 .ta .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
