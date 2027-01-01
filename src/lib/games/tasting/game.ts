@@ -187,8 +187,11 @@ export function startTasting(stage: HTMLElement): void {
   function arrange(cut = false): void {
     const wide = stage.clientWidth > stage.clientHeight * 1.05;
     const title = mode === 'demo';
+    const reel = 'reel' in stage.dataset;
+    // 桌機的貼紙貼在兩側；兩側放得下就讓場子大一點，放不下才讓出上下
+    const roomy = (stage.clientWidth - (stage.clientHeight - 56) * 1.1) / 2 > 290;
     goal = wide
-      ? { top: title ? 10 : 56, right: 0, bottom: title ? 10 : 80, left: title ? Math.min(470, stage.clientWidth * 0.34) : 0 }
+      ? { top: title || roomy ? 12 : 56, right: 0, bottom: title ? 10 : reel && stage.clientHeight > 420 ? 120 : roomy ? 34 : 80, left: title ? Math.min(470, stage.clientWidth * 0.34) : 0 }
       : { top: title ? Math.min(210, stage.clientHeight * 0.26) : 64, right: 0, bottom: title ? 84 : 150, left: 0 };
     talk.inset = { top: wide ? 8 : 60, bottom: wide ? 8 : 130 };
     if (cut || still) {
@@ -206,8 +209,13 @@ export function startTasting(stage: HTMLElement): void {
     if (moved) view.frame(inset);
   }
 
-  function seat(next: TastingCore, by: Customer | null): void {
+  /** 請假的人：畫面只認得到場的人，所以把他擺到百貨外面去 */
+  let away: PlayFrame['clerks'] = [];
+  const whole = (f: PlayFrame): PlayFrame => (away.length ? { ...f, clerks: [...f.clerks, ...away] } : f);
+  function seat(next: TastingCore, by: Customer | null, duty?: Duty): void {
     const moved = !core || core.floor !== next.floor;
+    const out = { x: -60, y: -60 };
+    away = duty ? CLERKS.filter((id) => !duty[id]).map((id) => ({ id, ...out, dir: 3, order: 'chase', mood: 'counter', target: out, via: null, path: [] })) : [];
     core = next;
     pilot = by;
     refresh();
@@ -427,6 +435,8 @@ export function startTasting(stage: HTMLElement): void {
   async function reveal(a: Act, reel: Tape, first: boolean): Promise<void> {
     open(a, 'reveal');
     stage.dataset.reel = '';
+    arrange();
+    listen();
     el.what.hidden = true;
     el.skip.hidden = false;
     talk.clear();
@@ -483,6 +493,8 @@ export function startTasting(stage: HTMLElement): void {
     el.ago.hidden = true;
     el.skip.hidden = true;
     delete stage.dataset.reel;
+    arrange();
+    listen();
     tape = null;
     if (!first) {
       dim = Number(see);
@@ -610,6 +622,7 @@ export function startTasting(stage: HTMLElement): void {
         await reveal(a, reel, false);
         dim = 0;
         el.sheet.hidden = false;
+        el.sheet.querySelector<HTMLElement>('[data-again]')!.focus({ preventScroll: true });
       });
     },
   });
@@ -637,7 +650,7 @@ export function startTasting(stage: HTMLElement): void {
     /** 換樓層才走電梯 */
     async stageAt(level, duty) {
       const swap = () => {
-        seat(new TastingCore({ level, duty }), null);
+        seat(new TastingCore({ level, duty }), null, duty);
         label();
       };
       if (core.floor.id === W.sceneOf(level)) swap();
@@ -645,7 +658,7 @@ export function startTasting(stage: HTMLElement): void {
     },
     open(level, duty) {
       const seed = Math.floor(Math.random() * 2 ** 31);
-      seat(new TastingCore({ seed, level, duty }), createCustomer(seed * 7919 + 13, HABITS.duty));
+      seat(new TastingCore({ seed, level, duty }), createCustomer(seed * 7919 + 13, HABITS.duty), duty);
       known = true;
       see = true;
       hud.see(true);
@@ -688,7 +701,8 @@ export function startTasting(stage: HTMLElement): void {
   /** 舞台捲走一半就停，方向鍵也還給網頁 */
   let onStage = true;
   function listen(): void {
-    keys.enabled = onStage && mode !== 'slip' && mode !== 'brief' && mode !== 'done';
+    // 從收據點「剛剛怎麼了」的時候，重播也要按得掉
+    keys.enabled = onStage && ('reel' in stage.dataset || (mode !== 'slip' && mode !== 'brief' && mode !== 'done'));
   }
   new IntersectionObserver(([entry]) => {
     onStage = entry.intersectionRatio >= 0.55;
@@ -741,7 +755,7 @@ export function startTasting(stage: HTMLElement): void {
       const { frames } = tape.reel;
       const i = Math.min(frames.length - 1, Math.floor(tape.at));
       view.draw(frames[i], frames[Math.min(frames.length - 1, i + 1)], tape.at - i, paused ? 0 : frame, look);
-    } else view.draw(before, now, held || paused ? 1 : alpha, paused ? 0 : frame, look);
+    } else view.draw(whole(before), whole(now), held || paused ? 1 : alpha, paused ? 0 : frame, look);
     talk.update(now, paused ? 0 : dt);
     if (mode === 'duty' && !held) office.watch(frame * loop.timeScale);
     if ((beat += frame) > 0.2) {
@@ -802,7 +816,7 @@ export function startTasting(stage: HTMLElement): void {
   const work = {
     get state() {
       return {
-        mode, scene, held, paused, known, see, xray: +look.xray.toFixed(2), phase: now.phase, tick: now.tick, level: now.level, floor: core.floor.id, bills: now.bills, score: now.score, left: now.left,
+        mode, scene, held, paused, known, see, steer, rate: loop.timeScale, xray: +look.xray.toFixed(2), phase: now.phase, tick: now.tick, level: now.level, floor: core.floor.id, bills: now.bills, score: now.score, left: now.left,
         at: { x: +now.shopper.x.toFixed(2), y: +now.shopper.y.toFixed(2), dir: now.shopper.dir, moving: now.shopper.moving }, working: now.clerks.filter((c) => c.mood === 'work').length,
         tricks: [...got], only: look.only, line: el.say.hidden ? '' : el.line.textContent, tape: tape && +tape.at.toFixed(0), reel: lastTape?.lines.map((l) => `${l.clerk}:${l.rule}`) ?? null, duty: office.state,
       };
@@ -830,6 +844,8 @@ export function startTasting(stage: HTMLElement): void {
     },
     over(crew = 4) {
       core.peek().bills = 1;
+      // 前兩張買了什麼也要對得起來
+      for (const id of CLERKS.slice(book.bought.length, 2)) book.bought.push(id);
       return work.catchMe(crew);
     },
     duty: (day = 1, orders?: Duty) => toOffice(day - 1, orders),

@@ -14,7 +14,7 @@ const rules: { who: ClerkId; order: Order; rule: string; fool: string }[] = [
 ---
 <section class="ta-rules" id="rules" aria-labelledby="ta-rules-title">
   <h2 id="ta-rules-title">{PAGE.rules}</h2>
-  <p class="lead">四個人都不能回頭，每到路口就挑看起來離目標最近的那一邊。差別只在瞄準哪一格。點一格，客人就走過去。</p>
+  <p class="lead">四個人走路都不回頭，每到路口就挑看起來離目標最近的那一邊。差別只在瞄準哪一格。點一格，客人就走過去。</p>
   <ul>
     {rules.map(({ who, order, rule, fool }) => (
       <li data-who={who}>
@@ -28,10 +28,10 @@ const rules: { who: ClerkId; order: Order; rule: string; fool: string }[] = [
 
   <div class="story">
     <h2>{PAGE.source}</h2>
-    <p>規矩不是我想的。1980 年的街機 Pac-Man 裡，一隻鬼追你這格，一隻瞄你前面四格，一隻靠同伴的位置算，一隻靠近你大約八格就縮回角落（<a href="https://pacman.holenet.info/">Pac-Man Dossier</a>）。</p>
+    <div><p>規矩不是我想的。1980 年的街機 Pac-Man 裡，一隻鬼追你這格，一隻瞄你前面四格，一隻靠同伴的位置算，一隻靠近你大約八格就縮回角落（<a href="https://pacman.holenet.info/">Pac-Man Dossier</a>）。</p>
     <p>設計的岩谷徹在 1986 年說，每隻鬼要有自己的個性，是因為不想要牠們排成一列跟在後面，那樣又累又單調（<a href="https://programmersatwork.wordpress.com/toru-iwatani-1986-pacman-designer/">訪談</a>）。你當樓管的第一天，親手排出來的就是那一列。</p>
     <p>他們一陣一陣地來，也是照當年的。岩谷說人一直被追會洩氣，所以追一下就散開。追誰沒有用到亂數，所以有人能把路線整條背下來。</p>
-    <p>我改的：地圖、速度、人，都是新的。原版你往上走時，有兩隻會瞄得偏左，那是程式錯誤，沒有照抄。當樓管是我加的，勝算是同一種電腦客人、每種派法逃 {GAMES} 次數出來的。</p>
+    <p>我改的：地圖、速度、人，都是新的。原版你往上走時，有兩隻會瞄得偏左，那是程式錯誤，沒有照抄。當樓管是我加的，勝算是同一種電腦客人、每種派法逃 {GAMES} 次數出來的。</p></div>
   </div>
 </section>
 
@@ -54,15 +54,15 @@ const rules: { who: ClerkId; order: Order; rule: string; fool: string }[] = [
   .ta-rules h3 svg { flex: none; width: 42px; height: 42px; padding: 6px; border: 3px solid #fff; border-radius: 10px 12px 9px 11px; background: var(--c); color: var(--t); rotate: -4deg; }
   .ta-rules h3 span { font-size: 19px; }
   .ta-rules li b { margin-right: .5em; padding: 1px 7px 2px; border-radius: 5px; background: #2b1250; color: #fff; font-size: 15px; }
-  .ta-rules .story { margin-top: 46px; padding: 26px 30px 30px; background: #fffdf6; }
+  .ta-rules .story { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 8px 34px; margin-top: 46px; padding: 28px 34px 32px; background: #fffdf6; }
   .ta-rules .story h2 { font-size: 32px; }
-  .ta-rules .story p { margin-top: 12px; max-width: 44em; }
+  .ta-rules .story p + p { margin-top: 12px; }
   .ta-rules .story a { color: #b3160f; text-underline-offset: 3px; }
   @media (max-width: 760px) {
     .ta-rules { padding-top: 32px; }
     .ta-rules h2 { font-size: 34px; }
     .ta-rules ul { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .ta-rules .story { margin-inline: -4px; width: calc(100% + 8px); padding: 20px 18px 24px; }
+    .ta-rules .story { grid-template-columns: minmax(0, 1fr); margin-inline: -4px; width: calc(100% + 8px); padding: 20px 18px 24px; }
     .ta-rules .story h2 { font-size: 27px; }
   }
 </style>

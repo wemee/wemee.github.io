@@ -6,6 +6,7 @@ import type { Hud } from './hud';
 import { ORDER_ICON } from './icons';
 import { CLERKS, type Grid } from './maps';
 import { codeOf } from './odds';
+import { TICKS } from './rules';
 import type { Cue } from './sound';
 import type { Duty } from './TastingCore';
 import type { ClerkId, Order, PlayFrame, View } from './types';
@@ -34,6 +35,7 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
   let level = 0;
   /** 開店幾秒了、排隊排了幾秒、這一場有沒有看到他們排隊 */
   let secs = 0;
+  let began = 0;
   let lined = 0;
   let queued = false;
   let ended: { caught: boolean; rate: number; rank: number; of: number } | null = null;
@@ -146,9 +148,11 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
 
   /** 每一幀看一眼：逃了幾秒、有沒有在排隊 */
   function watch(dt: number): void {
-    secs += dt;
+    const f = hooks.frame();
+    if (f.phase === 'ready') began = f.tick;
+    secs = (f.tick - began) / TICKS;
     el.ran.textContent = DUTY.ran(secs);
-    lined = queueOf(hooks.frame(), hooks.grid()) >= LINE_UP.people ? lined + dt : Math.max(0, lined - dt * 2);
+    lined = queueOf(f, hooks.grid()) >= LINE_UP.people ? lined + dt : Math.max(0, lined - dt * 2);
     if (queued || lined < LINE_UP.seconds) return;
     queued = true;
     hooks.say(DUTY.queue, 2.6);

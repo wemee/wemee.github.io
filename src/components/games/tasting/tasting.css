@@ -114,7 +114,7 @@ body.ta {
 .ta-talk[data-who='you'] { border-color: #fff; background: var(--red); color: #fff; font-size: 21px; animation: ta-stick .3s cubic-bezier(.2, 1.7, .4, 1); }
 .ta-talk[data-who='you']::after { background: var(--red); border-color: #fff; }
 .ta-puff { padding: 0 9px 2px; border: 3px solid #fff; border-radius: 50%; background: var(--c); color: var(--t); font-size: 24px; animation: ta-stick .3s cubic-bezier(.2, 1.7, .4, 1); }
-.ta-say { z-index: 7; left: 50%; bottom: 46px; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(calc(100% - 20px), 780px); translate: -50% 0; rotate: -1deg; padding: 10px 20px 12px; border: 5px solid #fff; border-radius: 13px 17px 12px 18px; background: var(--c, #2b1250); color: var(--t, #fff); font-size: 25px; line-height: 1.300; text-wrap: balance; pointer-events: none; animation: ta-slap .22s cubic-bezier(.2, 1.5, .4, 1); }
+.ta-say { z-index: 7; left: 50%; bottom: 46px; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(calc(100% - 20px), 780px); translate: -50% 0; rotate: -1deg; padding: 10px 20px 12px; border: 5px solid #fff; border-radius: 13px 17px 12px 18px; background: var(--c, #2b1250); color: var(--t, #fff); font-size: 25px; line-height: 1.300; white-space: pre-line; text-wrap: balance; pointer-events: none; animation: ta-slap .22s cubic-bezier(.2, 1.5, .4, 1); }
 .ta-say[data-who=''] { font-size: 30px; }
 .ta-say img { flex: none; width: 72px; height: 72px; margin: -30px 2px -12px -14px; }
 /* 玩到一半跳出來的話，貼在下面那排貼紙的上面 */
@@ -147,7 +147,7 @@ body.ta {
 .ta-sheet { z-index: 6; inset: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .ta-slip .acts { transition: opacity .2s; }
 .ta-slip:not([data-done]) .acts { opacity: 0; }
-.ta-slip { display: grid; align-content: safe center; justify-items: center; gap: 16px; padding: 14px 12px; }
+.ta-slip { display: grid; grid-auto-rows: max-content; align-content: safe center; justify-items: center; gap: 16px; padding: 14px 12px; }
 .ta-slip .slot { width: min(100%, 346px); padding: 0 8px; overflow: hidden; border-bottom: 9px solid var(--ink); border-radius: 0 0 6px 6px; }
 .ta-slip .paper { position: relative; padding: 26px 22px 22px; background: #fffdf6; translate: 0 calc((1 - var(--out, 0)) * 101%);
   mask: conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / 14px 7px repeat-x, linear-gradient(#000 0 0) 0 7px / 100% 100% no-repeat; }
@@ -172,12 +172,12 @@ body.ta {
 .ta .acts button:hover { filter: brightness(1.120); }
 
 /* ---------- 早會：綠色公佈欄 ---------- */
-.ta-office { display: grid; align-content: safe center; justify-items: center; gap: 14px; padding: 14px 12px; background: radial-gradient(#0a6a55 1.500px, transparent 2px) 0 0 / 11px 11px #0e7a62; }
+.ta-office { display: grid; grid-auto-rows: max-content; align-content: safe center; justify-items: center; gap: 14px; padding: 14px 12px; background: radial-gradient(#0a6a55 1.500px, transparent 2px) 0 0 / 11px 11px #0e7a62; }
 .ta-office > * { width: min(100%, 860px); }
 .ta-office header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; color: #fff; }
 .ta-office h2 { font-size: 40px; font-weight: 400; line-height: 1.200; color: #fff; }
 .ta-office nav { display: flex; gap: 2px; margin-left: auto; }
-.ta-office nav button { position: relative; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #fff; font-size: 17px; cursor: pointer; }
+.ta-office nav button { white-space: nowrap; position: relative; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #fff; font-size: 17px; cursor: pointer; }
 .ta-office nav [aria-pressed='true'] { background: #fff; color: #0b5f4c; }
 /* 攔到過的那天打個勾 */
 .ta-office nav [data-done]::after { content: ''; position: absolute; right: 3px; top: 3px; width: 8px; height: 13px; border: solid #ffd21f; border-width: 0 4px 4px 0; rotate: 40deg; }
@@ -230,7 +230,7 @@ body.ta {
 /* ---------- 桌機 ---------- */
 @media (min-width: 820px) {
   .ta-title { width: min(470px, 36vw); padding: 0 0 0 26px; top: 50%; translate: 0 -54%; text-align: left; }
-  .ta-title h1 { font-size: min(11.600vw, 142px); line-height: 1.060; }
+  .ta-title h1 { font-size: min(11.600vw, 142px, 21svh); line-height: 1.060; }
   .ta-title h1 > span { flex-wrap: wrap; justify-content: flex-start; }
   .ta-title b:nth-child(4) { margin-left: .5em; }
   .ta-title p { margin-top: 26px; font-size: 22px; }
@@ -241,8 +241,8 @@ body.ta {
   .ta-low { bottom: 16px; }
   .ta-saved b { font-size: 36px; }
   .ta-saved { font-size: 21px; }
-  .ta-tricks { flex-basis: 260px; }
-  .ta-tricks p { width: 250px; font-size: 16px; line-height: 20px; height: 40px; }
+  .ta-tricks { flex-basis: 200px; }
+  .ta-tricks p { width: 210px; font-size: 16px; line-height: 20px; height: 40px; }
   .ta-talk { font-size: 17px; }
   .ta-say { font-size: 30px; bottom: 34px; padding-inline: 28px; }
   .ta-say[data-who=''] { font-size: 38px; }
@@ -257,6 +257,44 @@ body.ta {
   .ta-office nav { width: 100%; }
   .ta-office nav button { flex: 1; padding: 0 4px; }
   .ta .acts button { padding-inline: 16px; font-size: 18px; }
+}
+/* 矮的手機：收據要一眼看得到「省了多少」 */
+@media (max-height: 660px) {
+  .ta-slip { gap: 10px; padding: 8px 10px; }
+  .ta-slip .paper { padding: 16px 20px 12px; }
+  .ta-slip h2 { font-size: 20px; }
+  .ta-slip h2 + p { margin-bottom: 3px; font-size: 13px; }
+  .ta-slip li { font-size: 15px; line-height: 1.350; }
+  .ta-slip .note { font-size: 14px; }
+  .ta-slip .line { margin: 4px 0; }
+  .ta-slip .sum { font-size: 19px; }
+  .ta-slip .big { margin: 0; font-size: 24px; line-height: 1.050; }
+  .ta-slip .big span:nth-child(3) { font-size: 36px; }
+  .ta-slip .truth { margin-top: 6px; font-size: 17px; }
+  .ta-slip .acts { gap: 6px; }
+  .ta-slip .acts button { min-height: 44px; }
+  .ta-office { gap: 8px; }
+  .ta-office h2 { font-size: 30px; }
+  .ta-office .crew button { min-height: 112px; }
+}
+/* 橫著拿的手機：場子在中間，貼紙在兩邊；收據放不下就往下捲 */
+@media (max-height: 500px) {
+  .ta-stage { min-height: 270px; }
+  .ta-doors .dial { display: none; }
+  .ta-doors .plate { top: 50%; scale: .8; }
+  .ta-stage:not([data-reel]):is([data-mode='play'], [data-mode='duty']) .ta-say { bottom: 12px; }
+}
+@media (max-width: 359px) {
+  .ta-low { left: 5px; right: 5px; gap: 4px; }
+  .ta-see { width: 72px; height: 72px; }
+  .ta-badge { width: 56px; font-size: 13px !important; }
+  .ta-tricks ul { gap: 0; }
+  .ta-office nav button { font-size: 15px; padding: 0 2px; }
+  .ta .acts button { padding-inline: 12px; font-size: 17px; }
+}
+/* 大螢幕：貼紙跟著放大，不然像掉在地上的標籤 */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .ta-top, .ta-low, .ta-sheet, .ta-say, .ta-ago, .ta-skip { zoom: 1.250; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ta-stage *, .ta-stage { animation: none !important; transition: none !important; }

@@ -4,7 +4,7 @@ import type { Act } from './act';
 import { nemesis, paid, rowsOf, type Ledger, type Row } from './receipt';
 import type { Cue } from './sound';
 import type { View } from './types';
-import { PAPER, shareText, UI, WHAT } from './words';
+import { PAPER, shareText, TITLE, UI, WHAT } from './words';
 
 interface Hooks { cue(name: Cue): void; again(): void; duty(): void; rewatch(): void }
 
@@ -103,7 +103,7 @@ async function paint(rows: readonly Row[], face: string): Promise<HTMLCanvasElem
     c.fillStyle = color;
     c.fillText(t, x, y);
   };
-  text('我看看就好', W / 2, 108, `900 76px ${SIGN}`, 'center', '#e5281f');
+  text(TITLE, W / 2, 108, `900 76px ${SIGN}`, 'center', '#e5281f');
   text(`${PAPER.shop}　${PAPER.slip}`, W / 2, 158, `900 28px ${SIGN}`, 'center');
   let y = 210;
   const [left, right] = [48, W - 48];

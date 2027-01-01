@@ -1,5 +1,5 @@
 /** 換你當樓管：三天的班表、派法的分布、話要怎麼講。勝算全部查 odds.json，這裡不寫死任何數字 */
-import { codeOf, dutyOf, ORDER_LIST, type OddsFile } from './odds';
+import { codeOf, ORDER_LIST, type OddsFile } from './odds';
 import oddsFile from './odds.json';
 import { CLERKS, FLOORS, type Grid } from './maps';
 import type { Duty } from './TastingCore';
@@ -68,9 +68,3 @@ export function queueOf(frame: Frame, grid: Grid): number {
   });
   return Math.max(0, ...group.map((g) => group.filter((x) => x === g).length));
 }
-
-/** 網址、按鈕用：讀得懂的派法才收 */
-export const readDuty = (text: string | null): Duty | null => {
-  const code = Number(text);
-  return text && Number.isInteger(code) && code > 0 && code < 5 ** CLERKS.length && Object.keys(dutyOf(code)).length > 1 ? dutyOf(code) : null;
-};

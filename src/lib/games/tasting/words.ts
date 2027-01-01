@@ -63,8 +63,8 @@ export function told({ clerk, rule, from }: Line): string {
   const ta = THEY[clerk];
   if (rule === 'chase') return `${ta}只盯著你腳下這一格。`;
   if (rule === 'ahead') return `${ta}瞄的不是你，是你前面四格。`;
-  if (rule === 'flank') return from ? `${ta}從${NAME[from]}身上拉線，穿過你前面兩格，再延長一倍。` : `${ta}今天沒有同事可以對，只好盯著你。`;
-  if (rule === 'shy') return `離你超過八格，${ta}才敢追。靠近了就跑回攤位。`;
+  if (rule === 'flank') return from ? `${ta}從${NAME[from]}身上拉線，\n穿過你前面兩格，再延長一倍。` : `${ta}今天沒有同事可以對，只好盯著你。`;
+  if (rule === 'shy') return `離你超過八格，${ta}才敢追。\n靠近了就跑回攤位。`;
   return `${ta}根本沒在追你，只是要回去顧攤。`;
 }
 export const ALONE = [`沒有人指揮他們。`, '是你自己走進去的。'] as const;
@@ -83,7 +83,7 @@ export const HINT: Record<TrickId, string> = {
   lure: '肉乾姐跟緊你的時候，看鮮乳哥跑去哪。',
 };
 export const WHY: Record<TrickId, string> = {
-  yield: '她瞄你前面四格。你迎面走，那格就跑到她背後了。',
+  yield: '她瞄你前面四格。\n你迎面走，那格就跑到她背後了。',
   shoo: '靠他八格內，他就嚇回攤位。',
   train: '排隊了。你走哪，他們就跟哪。',
   lure: '他被同事站的位置帶走了。',
@@ -104,7 +104,7 @@ export const purse = (n: number) => `錢包還有 ${n} 張一百元`;
 /* ---------- 收據 ---------- */
 
 export const PAPER = {
-  shop: '百貨地下街', slip: '購物明細', tasted: '試吃', mouth: '口', each: '份', deal: '殺價成功', times: '次', total: '合計', cash: '付現', change: '找零', saved: '省了',
+  shop: '百貨地下街', slip: '購物明細', tasted: '試吃', mouth: '口', each: '份', deal: '殺價成功', times: '次', total: '合計', change: '找零', saved: '省了',
   reach: '逛到', nemesis: '最常攔到你', best: '最省紀錄', fresh: '新紀錄', truth: '你說你只是看看。',
 };
 export const shareText = (bites: number, saved: number, paid: number) => `我說我只是看看。試吃 ${bites} 口，省了 ${saved} 元，最後花了 ${paid} 元。`;
@@ -150,6 +150,6 @@ export const TIP = {
 
 /* ---------- 頁面下方的標題（內文在 Rules.astro，用系統字） ---------- */
 
-export const PAGE = { rules: '他們的規矩', source: '其實是 1980 年的四隻鬼', try: '點一格，讓他走過去' };
+export const PAGE = { rules: '他們的規矩', source: '其實是 1980 年的四隻鬼' };
 /** 示範圖上的字 */
 export const MARKS = '你！肉麻鮮柳';
