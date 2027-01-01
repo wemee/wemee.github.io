@@ -316,11 +316,15 @@ export function startTasting(stage: HTMLElement): void {
       talk.clear();
       talk.say('you', W.CHEAPER, 1.5);
       const near = nearest('scared');
-      if (near) after('panic', 0.7, () => talk.say(near, W.PANIC[near], 1.5));
+      // 每個人慌張一次就夠了，之後偶爾
+      if (near && (!panicked.has(near) || Math.random() < 0.25)) after('panic', 0.7, () => {
+        panicked.add(near);
+        talk.say(near, W.PANIC[near], 1.5);
+      });
     }
     if (e.type === 'deal') {
       asked.add(e.clerk);
-      talk.say(e.clerk, W.DEAL, 1.2);
+      talk.say(e.clerk, W.DEAL[Math.min(W.DEAL.length, e.count) - 1], 1.2);
     }
     if (e.type === 'turn' && e.to === 'stall') {
       const who = nearest('stall');
@@ -364,6 +368,7 @@ export function startTasting(stage: HTMLElement): void {
   const met = new Set<ClerkId>();
   const asked = new Set<ClerkId>();
   const greeted = new Set<ClerkId>();
+  const panicked = new Set<ClerkId>();
   const queue: Partial<Record<ClerkId, string[]>> = {};
   let quiet = 5;
 
@@ -421,8 +426,8 @@ export function startTasting(stage: HTMLElement): void {
     await a.wait(0.6);
     talk.clear();
     look.focus = null;
-    // 場上只有一個人、或他們剛好在顧攤，就講不出「他們沒有商量」，留到下一次；鈔票花完就不等了
-    const first = !known && !!lastTape && (lastTape.clear || last);
+    // 場上只有一個人，就講不出「他們沒有商量」，留到下一次；但最多只等一次
+    const first = !known && !!lastTape && (lastTape.clear || last || book.bought.length > 1);
     if (first) await reveal(a, lastTape!, true);
     if (last) return slipOut(a);
     nextLife();
@@ -848,6 +853,10 @@ export function startTasting(stage: HTMLElement): void {
       skipTo(drive, () => now.clerks.filter((c) => c.mood === 'work').length >= crew && !now.haggle, 90 * TICKS);
       if (!held) skipTo(toward, () => false, 30 * TICKS);
       return held;
+    },
+    /** 讓電腦替你玩，演出照正常來：看一整局自然會發生什麼事 */
+    auto(on = true) {
+      pilot = on ? createCustomer(7, HABITS.novice) : null;
     },
     forward: (seconds: number) => void skipTo(bot(), () => false, seconds * TICKS),
     clear() {

@@ -41,7 +41,8 @@ export const CHATTER: Record<ClerkId, readonly string[]> = {
 
 export const CHEAPER = '算便宜一點啦！';
 export const PANIC: Record<ClerkId, string> = { jerky: '不要喊那麼大聲！', mochi: '這個我不能決定耶！', milk: '這已經是成本了！', orange: '我不知道，我第一天！' };
-export const DEAL = '我去問一下店長。';
+/** 同一次殺價，第一個、第二個、第三個、第四個被你問到的人 */
+export const DEAL = ['我去問一下店長。', '我也去問一下。', '那我也去。', '店長今天好忙。'] as const;
 /** 從服務台回來 */
 export const BACK_AGAIN: Record<ClerkId, string> = { jerky: '店長說只有這次。', mochi: '店長說可以辦會員。', milk: '店長說我不用問他。', orange: '店長不在。' };
 /** 時間到，回去顧攤 */

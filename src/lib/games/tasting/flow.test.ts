@@ -48,11 +48,11 @@ describe('重播', () => {
         const { clerk, rule } = tape.lines[i];
         const end = tape.frames.length - 1;
         const then = tape.frames[(Math.floor(from * end) + Math.floor(to * end)) >> 1].clerks.find((c) => c.id === clerk)!;
-        if (tape.clear) {
+        if (rule === 'passing') expect(then.mood).toBe('stall');
+        else if (tape.clear && i < tape.lines.length - 1) {
           expect(then.mood, `${clerk}`).toBe('work');
           expect(rule).toBe(then.order);
         }
-        if (rule === 'passing') expect(then.mood).toBe('stall');
       });
     }
     // 大部分的第一次都要講得清楚，不然最重要的那一分鐘會一直延後

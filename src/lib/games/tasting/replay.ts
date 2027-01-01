@@ -7,7 +7,7 @@ import type { ClerkId, Order, PlayFrame } from './types';
 export const SLOW = 0.62;
 /** 最多倒回幾秒 */
 export const BACK = 6;
-/** 追了不到這麼多秒，看不出他們在瞄什麼 */
+/** 短於這麼多秒，看不出他們在瞄什麼 */
 const LEAST = 2.4;
 
 /** 旁白的一句：講誰、講哪條規則 */
@@ -24,7 +24,7 @@ export interface Tape {
   /** 沒抓到你的先講，抓到你的最後講 */
   lines: readonly Line[];
   by: ClerkId;
-  /** 夠不夠清楚，值得第一次就放給人看：至少兩個人在追、而且追了夠久 */
+  /** 夠不夠清楚，值得第一次就放給人看：至少講得出兩個人、而且不是全都在顧攤 */
   clear: boolean;
 }
 
@@ -47,16 +47,15 @@ export function cutTape(log: readonly PlayFrame[]): Tape | null {
   const by = last?.caughtBy;
   if (!by) return null;
   const recent = log.slice(-BACK * TICKS);
-  // 顧攤、殺價的時候他們瞄的不是你，從真的開始追的那一刻剪起，旁白才對得上地上的線
-  const chasing = recent.slice(recent.findLastIndex((f) => f.resting || f.haggle > 0) + 1);
-  const clean = chasing.length >= LEAST * TICKS;
-  const reel = clean ? chasing : recent;
+  // 顧攤、殺價的時候他們瞄的不是你：最好從真的開始追的那一刻剪起；太短就連顧攤那段一起放，旁白照實說他在顧攤
+  const since = (busy: (f: PlayFrame) => boolean) => recent.slice(recent.findLastIndex(busy) + 1);
+  const reel = [since((f) => !!f.resting || f.haggle > 0), since((f) => f.haggle > 0)].find((part) => part.length >= LEAST * TICKS);
   const moodAt = (f: PlayFrame, id: ClerkId) => f.clerks.find((c) => c.id === id)!.mood;
   let cast = CLERKS.filter((id) => id !== by && (moodAt(last, id) === 'work' || moodAt(last, id) === 'stall'));
   for (;;) {
     const rules = [...cast, by].map((id) => ({ clerk: id, rule: last.clerks.find((c) => c.id === id)!.order as Line['rule'] }));
     // 人少就剪短一點，一句話不要撐十秒
-    const frames = reel.slice(-Math.round(Math.min(BACK, 1.6 + 1.1 * rules.length) * TICKS));
+    const frames = (reel ?? recent).slice(-Math.round(Math.min(BACK, 1.6 + 1.1 * rules.length) * TICKS));
     const turns = spans(rules).map((span) => span.map((k) => Math.floor(k * (frames.length - 1))));
     // 講到他的時候他還沒走出來，就不要講他
     const late = cast.find((_, i) => !['work', 'stall'].includes(moodAt(frames[(turns[i][0] + turns[i][1]) >> 1], cast[i])));
@@ -69,7 +68,7 @@ export function cutTape(log: readonly PlayFrame[]): Tape | null {
       const pull = [...frames.slice(turns[i][0]), ...frames].find((f) => f.clerks.some((c) => c.id === clerk && c.via));
       return { clerk, rule: moodAt(mid, clerk) === 'stall' ? 'passing' : rule, from: pull ? pulledFrom(pull, clerk) : null };
     });
-    return { frames, lines, by, clear: clean && lines.length > 1 };
+    return { frames, lines, by, clear: !!reel && lines.length > 1 && lines.some((l) => l.rule !== 'passing') };
   }
 }
 
