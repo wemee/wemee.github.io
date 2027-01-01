@@ -73,8 +73,7 @@ export function createView(host: HTMLElement): TastingView {
     crew = { shopper: make('shopper', 0), jerky: make('jerky', 1), mochi: make('mochi', 2), milk: make('milk', 3), orange: make('orange', 4) };
     sight = createSight(stage, world, crew); air = createAir(stage, world, sight.flat); fest = createFest(stage, world, shadows, sight.flat, still); fx = createFx(stage, world, still);
     built = true; resize(); if (floorNow) construct();
-    // 看穿、手電筒、價格標的著色器先編好，第一次按下去才不會卡一下。要對著真正會畫的目標編，不然編出來的是另一份
-    renderer.setRenderTarget(full); renderer.compile(world, camera); renderer.compile(sight.flat, flat); renderer.setRenderTarget(null);
+    warmUp();
   })();
 
   /** 櫥櫃、點心、招牌一次捏好、烤好光。換地圖、換樓層、直橫翻轉才會重來 */
@@ -170,6 +169,9 @@ export function createView(host: HTMLElement): TastingView {
     mix ??= stage.filter(MIX, { uMap: { value: null }, uSoft: { value: null }, uBand: { value: new Vector4() }, uVignette: { value: new Vector3(1, 1, 1) }, uBloom: { value: 0 } });
     stage.floorU.uRes.value.copy(d);
   }
+
+  /** 看穿、手電筒、價格標的著色器先編好，第一次按下去才不會卡一下。要對著真正會畫的目標編，不然編出來的是另一份 */
+  function warmUp() { renderer.setRenderTarget(full); renderer.compile(world, camera); renderer.compile(sight.flat, flat); renderer.setRenderTarget(null); }
 
   function resize() {
     width = Math.max(1, host.clientWidth); height = Math.max(1, host.clientHeight);
