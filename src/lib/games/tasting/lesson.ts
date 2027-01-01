@@ -37,13 +37,14 @@ window.addEventListener('tasting:face', (e) => {
 });
 
 interface Walker { x: number; y: number; dir: Dir; from: number; go: number }
-const walker = (x: number, y: number, dir: Dir): Walker => ({ x, y, dir, from: y * COLS + x, go: 0 });
+const walker = (x: number, y: number, dir: Dir, go = 0): Walker => ({ x: x + STEP[dir].x * go, y: y + STEP[dir].y * go, dir, from: y * COLS + x, go });
 
-interface Set { who: ClerkId; order: Order; you: Walker; me: Walker; stall: Spot; loop: Spot[]; mate?: Walker; mateLoop?: Spot[] }
+interface Set { who: ClerkId; order: Order; you: Walker; me: Walker; stall: Spot; loop: Spot[]; /** 繞完一圈就對齊一次，兩個人的步調才不會越走越偏 */ again?: true; mate?: Walker; mateLoop?: Spot[] }
 /** 四格各自擺的樣子。loop 是沒人碰時客人繞的路，挑過，看得出那條規則 */
 const SETS: Record<Order, () => Set> = {
   chase: () => ({ who: 'jerky', order: 'chase', you: walker(12, 2, 2), me: walker(2, 8, 3), stall: { x: 16, y: 0 }, loop: [{ x: 12, y: 8 }, { x: 4, y: 8 }, { x: 4, y: 2 }, { x: 12, y: 2 }] }),
-  ahead: () => ({ who: 'mochi', order: 'ahead', you: walker(2, 6, 3), me: walker(14, 2, 1), stall: { x: 0, y: 0 }, loop: [{ x: 14, y: 6 }, { x: 14, y: 8 }, { x: 2, y: 8 }, { x: 2, y: 6 }] }),
+  // 每圈都在左邊那條直的走道口跟她迎面，她就在你面前轉走
+  ahead: () => ({ who: 'mochi', order: 'ahead', you: walker(12, 8, 1), me: walker(11, 4, 3, 0.8), stall: { x: 0, y: 0 }, loop: [{ x: 0, y: 8 }, { x: 0, y: 6 }, { x: 12, y: 6 }, { x: 12, y: 8 }], again: true }),
   flank: () => ({ who: 'milk', order: 'flank', you: walker(8, 4, 3), me: walker(14, 10, 1), stall: { x: 16, y: 10 }, loop: [{ x: 10, y: 4 }, { x: 10, y: 6 }, { x: 6, y: 6 }, { x: 6, y: 4 }], mate: walker(4, 0, 1), mateLoop: [{ x: 2, y: 0 }, { x: 2, y: 10 }, { x: 12, y: 10 }, { x: 12, y: 0 }] }),
   shy: () => ({ who: 'orange', order: 'shy', you: walker(14, 2, 1), me: walker(4, 4, 3), stall: { x: 0, y: 10 }, loop: [{ x: 6, y: 2 }, { x: 6, y: 6 }, { x: 16, y: 6 }, { x: 16, y: 2 }] }),
 };
@@ -83,6 +84,7 @@ export function mountLesson(host: HTMLElement): void {
   /** 碰到了，停一下再重擺 */
   let bump = 0;
   const still = reducedMotion();
+  let touched = false;
   /** 你點過之後，走到了就站著等你這麼久，再自己繞 */
   let waiting = 0;
 
@@ -101,12 +103,16 @@ export function mountLesson(host: HTMLElement): void {
       if ((bump -= dt) <= 0) {
         s = make();
         goal = null;
+        touched = false;
         leg = mateLeg = 0;
       }
       return;
     }
     const moved = walk(s.you, 4.4 * dt, () => toward(s.you, goal ?? s.loop[leg]));
-    if (!moved && !goal) leg = (leg + 1) % s.loop.length;
+    if (!moved && !goal) {
+      leg = (leg + 1) % s.loop.length;
+      if (!leg && s.again && !touched) s = make();
+    }
     if (!moved && goal && (waiting -= dt) <= 0) goal = null;
     if (s.mate && !walk(s.mate, 2.6 * dt, () => toward(s.mate!, s.mateLoop![mateLeg]))) mateLeg = (mateLeg + 1) % s.mateLoop!.length;
     walk(s.me, 3.1 * dt, () => pick(grid, s.me.from, s.me.dir, sight().target));
@@ -215,6 +221,7 @@ export function mountLesson(host: HTMLElement): void {
     const spot = { x: Math.max(0, Math.min(COLS - 1, Math.round(x))), y: Math.max(0, Math.min(ROWS - 1, Math.round(y))) };
     if (!open(spot.x, spot.y)) spot.x += x > spot.x ? 1 : -1;
     goal = spot;
+    touched = true;
     waiting = 5;
     loop.start();
   };
