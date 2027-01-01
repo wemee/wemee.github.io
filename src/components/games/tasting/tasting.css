@@ -249,6 +249,9 @@ body.ta {
   .ta-say[data-who=''] { font-size: 38px; }
 }
 @media (max-width: 480px) {
+  /* 省到四位數也不能把錢包擠出去 */
+  .ta-floor { margin-top: 1px; padding: 3px 8px 4px; font-size: 12px; line-height: 1.100; text-align: center; }
+  .ta-floor b { display: block; margin: 0; }
   .ta-say { font-size: 21px; padding-inline: 14px; }
   .ta-say img { width: 64px; height: 64px; }
   .ta-office .crew { gap: 6px; }
@@ -281,6 +284,11 @@ body.ta {
 /* 橫著拿的手機：場子在中間，貼紙在兩邊；收據放不下就往下捲 */
 @media (max-height: 500px) {
   .ta-stage { min-height: 270px; }
+  .ta-title { top: 8px; translate: 0 0; }
+  .ta-title h1 { font-size: min(11.600vw, 18svh); }
+  .ta-title p { margin-top: 9px; font-size: 15px; white-space: nowrap; }
+  .ta-start { bottom: 8px; padding: 7px 18px 9px; font-size: 20px; }
+  .ta-office .crew img, .noface { width: 84px; }
   .ta-doors .dial { display: none; }
   .ta-doors .plate { top: 50%; scale: .8; }
   .ta-stage:not([data-reel]):is([data-mode='play'], [data-mode='duty']) .ta-say { bottom: 12px; }
