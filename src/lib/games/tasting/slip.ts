@@ -2,11 +2,11 @@
 import { shareCanvas } from '@/lib/kit';
 import type { Act } from './act';
 import { nemesis, paid, rowsOf, type Ledger, type Row } from './receipt';
-import type { Cue } from './sound';
+import type { CueName } from './sound';
 import type { View } from './types';
 import { PAPER, shareText, TITLE, UI, WHAT } from './words';
 
-interface Hooks { cue(name: Cue): void; again(): void; duty(): void; rewatch(): void }
+interface Hooks { cue(name: CueName): void; again(): void; duty(): void; rewatch(): void }
 
 const html = ({ kind, name = '', count = '', money = '' }: Row, i: number) =>
   kind === 'line' ? `<li class="line" style="--i:${i}"></li>` : `<li class="${kind}" style="--i:${i}"><span>${name}</span><span>${count}</span><span>${money}</span></li>`;

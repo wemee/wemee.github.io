@@ -7,13 +7,13 @@ import { ORDER_ICON } from './icons';
 import { CLERKS, type Grid } from './maps';
 import { codeOf } from './odds';
 import { TICKS } from './rules';
-import type { Cue } from './sound';
+import type { CueName } from './sound';
 import type { Duty } from './TastingCore';
 import type { ClerkId, Order, PlayFrame, View } from './types';
 import { DUTY, floorOf, LUCK, NAME, OFF, ORDER, sceneOf, TIP, WHEN } from './words';
 
 interface Hooks {
-  cue(name: Cue): void;
+  cue(name: CueName): void;
   say(text: string, seconds: number): void;
   tell(text: string): void;
   perform(script: (a: Act) => Promise<void>): Promise<void>;

@@ -12,7 +12,7 @@ import { createSlip } from './slip';
 import { newLedger, note, type Ledger } from './receipt';
 import { BACK, cutTape, lineAt, SLOW, type Tape } from './replay';
 import { TICKS } from './rules';
-import { createSound, type Cue } from './sound';
+import { createSound, type CueName } from './sound';
 import { Talk } from './talk';
 import { TastingCore, type Duty } from './TastingCore';
 import { STEP, type ClerkId, type Dir, type GameEvent, type Look, type PlayFrame, type TrickId } from './types';
@@ -164,7 +164,7 @@ export function startTasting(stage: HTMLElement): void {
     a.scene();
     scene = name;
   };
-  const cue = (name: Cue) => mode !== 'demo' && sound.cue(name);
+  const cue = (name: CueName) => mode !== 'demo' && sound.cue(name);
 
   function setMode(next: Mode): void {
     mode = next;
