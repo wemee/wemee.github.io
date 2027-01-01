@@ -1100,7 +1100,81 @@ const parking: Build = (m, { title }) => {
   m.cyl(0.05, 0.068, 0.09, -0.56, 0.2, 0.42, '#f4f2ea', { gloss: 0.6 }, 20);
 };
 
-export const SHAPES = { standard, breakout, oracle, pachinko, stairs, tactics, tetris, defense, snake, office, artillery, beacon, juice, newspaper, steel, faucet, mushroom, parking };
+/* ================= 我看看就好：百貨地下街的一張試吃台 ================= */
+
+const tasting: Build = (m, { title, color }) => {
+  const RED = '#d8281c', CREAM = '#fff4df', WOOD = '#c98f52', STEEL = '#d5dade';
+  // 黃桌巾：垂到快碰地，下襬是一排圓弧
+  m.box(1.24, 0.78, 0.6, 0, 0.1, -0.06, color, { gloss: 0.3, glow: 0.06 });
+  m.box(1.3, 0.04, 0.68, 0, 0.88, -0.05, '#ffe27a', { gloss: 0.5, glow: 0.08 });
+  for (let i = 0; i < 9; i++) m.add(new CylinderGeometry(0.069, 0.069, 0.012, 20), color, { gloss: 0.3, glow: 0.08, rx: Math.PI / 2 }, -0.55 + i * 0.1375, 0.11, 0.236);
+  for (const s of [-1, 1]) m.box(0.05, 0.1, 0.05, s * 0.54, 0, 0.16, '#3a2a1c', {});
+  m.sign(0.56, 0.56, 0, 0.52, 0.245, paint(320, 320, (g, w, h) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = RED;
+    g.beginPath();
+    g.arc(w / 2, h / 2, w * 0.46, 0, 7);
+    g.fill();
+    letters(g, '免費', 0, h * 0.12, w, h * 0.34, { font: FONT.round, fill: CREAM, fit: 0.52 });
+    letters(g, '試吃', 0, h * 0.44, w, h * 0.46, { font: FONT.round, fill: CREAM, fit: 0.74 });
+  }), { gloss: 0.4, glow: 0.16 });
+  // 小螢幕電視擱在桌上
+  m.box(0.82, 0.62, 0.1, 0, 0.94, -0.12, '#3b2a63', { gloss: 0.6 });
+  m.place(0.72, 0.54, 0, 1.25, -0.064);
+  // 插著牙籤的試吃盤：肉乾、麻糬、鮮乳、柳丁，照四個攤位的顏色
+  const pick = (x: number, z: number, h: number, tip: string) => {
+    m.cyl(0.004, 0.004, h, x, 0.93, z, '#f1d9a8', {}, 6);
+    m.ball(0.012, x, 0.93 + h, z, tip, { glow: 0.5, gloss: 0.8 }, [1, 1, 1], 8);
+  };
+  const tray = (x: number, tip: string, food: (x: number, z: number, i: number) => void) => {
+    m.cyl(0.13, 0.115, 0.018, x, 0.92, 0.17, STEEL, { gloss: 0.9 }, 28);
+    [[-0.055, -0.035], [0.05, -0.045], [0, 0.02], [-0.06, 0.05], [0.062, 0.045]].forEach(([dx, dz], i) => {
+      food(x + dx, 0.17 + dz, i);
+      if (i < 4) pick(x + dx, 0.17 + dz, 0.085 + (i % 2) * 0.015, tip);
+    });
+  };
+  tray(-0.46, '#ffd23a', (x, z, i) => m.box(0.062, 0.024, 0.048, x, 0.937, z, i % 2 ? '#a8281c' : '#c4391f', { gloss: 0.7, glow: 0.1, ry: i * 0.9 }));
+  tray(-0.155, RED, (x, z, i) => m.ball(0.033, x, 0.962, z, i % 2 ? '#ffd8e2' : '#ff8fb0', { gloss: 0.35, glow: 0.12 }, [1, 0.85, 1], 12));
+  tray(0.155, '#ffd23a', (x, z) => {
+    m.cyl(0.032, 0.025, 0.062, x, 0.938, z, '#2453d6', { gloss: 0.6, glow: 0.1 }, 14);
+    m.cyl(0.027, 0.027, 0.006, x, 0.999, z, '#ffffff', { glow: 0.35 }, 14);
+  });
+  tray(0.46, '#3aa84a', (x, z, i) => {
+    m.add(new CylinderGeometry(0.04, 0.04, 0.02, 18), '#ff8a12', { gloss: 0.6, glow: 0.14, rx: 1.15, ry: i * 0.7 }, x, 0.968, z);
+    m.add(new CylinderGeometry(0.029, 0.029, 0.022, 18), '#ffc04a', { gloss: 0.6, glow: 0.2, rx: 1.15, ry: i * 0.7 }, x, 0.968, z);
+  });
+  // 紅白條紋的尖頂遮陽棚，四根細柱
+  for (const s of [-1, 1]) for (const z of [-0.3, 0.3]) m.cyl(0.018, 0.018, 2.02, s * 0.68, 0, z, STEEL, { gloss: 0.85 }, 10);
+  const half = 0.76, rise = 0.28, eave = 2.01, n = 6, tilt = Math.atan2(rise, half), run = Math.hypot(half, rise);
+  const roof = (x: number) => eave + rise * (1 - Math.abs(x) / half);
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+    const x = s * ((i + 0.5) * half) / n, c = i % 2 ? CREAM : RED;
+    m.box(run / n + 0.002, 0.022, 0.8, x, roof(x), 0.05, c, { gloss: 0.35, glow: 0.16, rz: -s * tilt });
+    // 前緣垂下來的三角旗邊，顏色跟著上面那一條
+    const x0 = (s * i * half) / n, x1 = (s * (i + 1) * half) / n;
+    const edge: Spot[] = [[x0, roof(x0)], [x1, roof(x1)], [(x0 + x1) / 2, roof((x0 + x1) / 2) - 0.12]];
+    m.front(s > 0 ? edge.reverse() : edge, 0.012, 0.445, c, { gloss: 0.35, glow: 0.2 });
+  }
+  m.ball(0.04, 0, roof(0) + 0.05, 0.05, '#ffd23a', { glow: 0.9, gloss: 0.9 });
+  // 招牌掛在棚子下面
+  for (const s of [-1, 1]) m.rod([s * 0.4, 1.9, 0.38], [s * 0.4, roof(0.4), 0.38], 0.006, STEEL, { gloss: 0.8 });
+  m.box(1.12, 0.3, 0.04, 0, 1.62, 0.36, '#ffffff', { gloss: 0.5 });
+  m.sign(1.08, 0.27, 0, 1.77, 0.383, paint(1080, 270, (g, w, h) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+    letters(g, title, 0, 0, w, h, { font: FONT.round, fill: RED, fit: 0.88 });
+  }), { glow: 0.95, gloss: 0.5 });
+  bulbs(m, Array.from({ length: 9 }, (_, i) => [-0.52 + i * 0.13, 1.945, 0.39] as [number, number, number]), '#ffe9a0', 0.012, 2.2);
+  // 腳邊：花錢買回家的紙袋，旁邊那張百元鈔快飛走了
+  for (const [x, z, h, ry] of [[-0.6, 0.38, 0.27, 0.35], [-0.46, 0.46, 0.2, -0.25]]) {
+    m.box(0.17, h, 0.1, x, 0, z, WOOD, { gloss: 0.2, ry });
+    m.box(0.09, 0.05, 0.008, x, h, z, '#7a5028', { ry });
+  }
+  m.box(0.2, 0.004, 0.1, 0.52, 0.005, 0.52, '#e4574a', { glow: 0.3, ry: 0.5 });
+};
+
+export const SHAPES = { standard, tasting, breakout, oracle, pachinko, stairs, tactics, tetris, defense, snake, office, artillery, beacon, juice, newspaper, steel, faucet, mushroom, parking };
 export type ShapeName = keyof typeof SHAPES;
 
 export function build(shape: ShapeName, brief: Brief): Model {

@@ -26,6 +26,7 @@ export interface MachineSpec {
 }
 
 export const machines: MachineSpec[] = [
+  { id: 'tasting', shape: 'tasting', time: '三張百元花完為止', width: 1.6, font: 'round', part: 'nibble', clip: [400, 300] },
   { id: 'breakout', shape: 'breakout', time: '一關 1 分鐘', width: 1.25, font: 'sans', part: 'bricks', clip: [480, 340] },
   { id: 'oracle', shape: 'oracle', time: '問一題 10 秒', width: 1.3, font: 'kai', part: 'stone', clip: [400, 500] },
   { id: 'pachinko', shape: 'pachinko', time: '一年份，1 秒打完', width: 1.0, font: 'block', part: 'pins', clip: [420, 420] },

@@ -25,6 +25,14 @@ const roll = (step: number, salt: number) => {
 const note = (names: string[], i: number, octave: number): Pitch => names[i % names.length] + (octave + Math.floor(i / names.length));
 
 export const PARTS: Record<string, Part> = {
+  // 我看看就好：遊戲主題的五個音（低、高、中、高、低，一字一音），其餘小節是牙籤輕敲盤子
+  nibble(s, at, g, pan, c) {
+    const motif: Record<number, [string, number]> = { 2: ['E4', 0.13], 4: ['C5', 0.13], 6: ['A4', 0.3], 10: ['C5', 0.13], 12: ['G4', 0.5] };
+    const n = bar(s) % 2 === 0 ? motif[s % 16] : undefined;
+    if (n) for (const [k, v] of [[1, 0.15], [4, 0.025]]) sound.tone({ freq: hz(n[0]) * k, type: 'sine', attack: 0.003, release: k > 1 ? 0.06 : n[1], gain: v * g, pan, at, id: `nibble${k}` });
+    if (bar(s) % 2 && beat(s, 3, 6, 11, 14)) sound.tone({ freq: 2900, to: 2300, type: 'triangle', attack: 0.001, release: 0.03, gain: 0.05 * g, pan, at, id: 'pick' });
+    if (beat(s, 0, 6, 8, 14)) sound.pluck(note(c, beat(s, 0, 8) ? 0 : 2, 3), { release: 0.25, gain: 0.14 * g, pan, at, id: 'bossa' });
+  },
   // 打磚塊：一直往上爬的琶音
   bricks(s, at, g, pan, c) {
     const i = [0, 1, 2, 3, 4, 3, 2, 1][Math.floor(s / 2) % 8];
