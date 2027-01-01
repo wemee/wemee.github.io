@@ -59,7 +59,8 @@ export const PITCH: Record<ClerkId, readonly string[]> = {
 /* ---------- 看穿 ---------- */
 
 export const WAIT = '等一下。';
-export const ago = (seconds: number) => (seconds < 0.05 ? '被攔下' : `${seconds.toFixed(1)} 秒前`);
+/** 時間牌：到了關鍵那一格就換成那件事 */
+export const ago = (seconds: number, caught: boolean) => (seconds >= 0.05 ? `${seconds.toFixed(1)} 秒前` : caught ? '被攔下' : '差一點');
 export function told({ clerk, rule, from }: Line): string {
   const ta = THEY[clerk];
   if (rule === 'chase') return `${ta}只盯著你腳下這一格。`;
@@ -70,6 +71,8 @@ export function told({ clerk, rule, from }: Line): string {
 }
 export const ALONE = [`沒有人指揮他們。`, '是你自己走進去的。'] as const;
 export const TRUTH = ['他們沒有商量。', '是你自己走進去的。'] as const;
+/** 沒被攔到的那次 */
+export const DODGED = ['他們沒有商量。', '是你自己閃掉的。'] as const;
 export const GIFT = '這個開關留給你。';
 export const WHAT = '剛剛怎麼了？';
 
@@ -97,7 +100,7 @@ export const UI = {
   saved: '省了', yuan: '元', see: '看穿', duty: '換我當樓管', pause: '暫停', resume: '滑一下或按方向鍵繼續',
   skip: '點一下跳過', skipKeys: '空白鍵跳過', rules: '他們的規矩', mute: '靜音', purse: '錢包',
   again: '再逛一次', share: '分享', saving: '存好了', copied: '複製好了', shareFail: '沒分享成功，再按一次',
-  noGpu: '這台的瀏覽器畫不出這間百貨。換一個新一點的，或往下看他們的規矩。', loading: '開店中',
+  noGpu: '這台的瀏覽器畫不出這間百貨。換一個新一點的，或往下看他們的規矩。', loading: '開店中', reopen: '點一下重新開店',
 };
 export const eaten = (level: number) => `${floorOf(level)} 吃完了`;
 export const purse = (n: number) => `錢包還有 ${n} 張一百元`;

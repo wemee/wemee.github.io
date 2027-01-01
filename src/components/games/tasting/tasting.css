@@ -52,6 +52,8 @@ body.ta {
 .ta-loading { left: 50%; top: 52%; translate: -50% 0; padding: 12px 26px 15px; border: 5px solid #fff; border-radius: 10px 13px 9px 12px; background: #0e7a62; color: #fff; font-size: 30px; white-space: nowrap; transform-origin: 50% -46px; animation: ta-late .2s .5s backwards, ta-swing 1.800s ease-in-out infinite alternate; }
 .ta-loading::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 74px; height: 74px; border: 5px solid var(--ink); border-width: 5px 0 0 5px; translate: -50% 42px; rotate: 45deg; z-index: -1; }
 .ta-stage:is([data-ready], [data-mode='broken']) .ta-loading { display: none; }
+/* 畫面被收走的時候也掛這塊，暫停的牌子先收起來 */
+.ta-stage:not([data-ready]) :is(.ta-pause, .ta-talks, .ta-out) { display: none; }
 @keyframes ta-late { from { opacity: 0; } }
 @keyframes ta-swing { from { rotate: -5deg; } to { rotate: 5deg; } }
 
@@ -98,7 +100,9 @@ body.ta {
 .ta-tricks [data-trick='shoo'] { --c: #ff8a1f; --t: #2b1250; rotate: 2deg; }
 .ta-tricks [data-trick='train'] { --c: #e0241b; --t: #fff; rotate: -1deg; }
 .ta-tricks [data-trick='lure'] { --c: #1f5be0; --t: #fff; rotate: 3deg; }
-.ta-tricks [data-fresh] { animation: ta-stick .45s cubic-bezier(.2, 1.9, .4, 1); }
+.ta-tricks [data-fresh] { animation: ta-stamp .35s; }
+/* 蓋章的聲音在第 0.07 秒落下 */
+@keyframes ta-stamp { from { transform: scale(2.200) rotate(-14deg); opacity: 0; animation-timing-function: ease-in; } 20% { transform: scale(.9); opacity: 1; } 55% { transform: scale(1.050); } }
 .ta-tricks p { height: 36px; margin-top: 5px; font-size: 14px; line-height: 18px; text-wrap: balance; }
 .ta-stage:not([data-dark]) .ta-tricks p:not(:empty) { width: fit-content; height: auto; padding: 1px 7px 3px; border-radius: 7px 9px 6px 8px; background: #fff; }
 .ta-stage[data-dark] .ta-tricks { color: #fff; }
@@ -129,6 +133,11 @@ body.ta {
 .ta-stage:is([data-mode='play'], [data-mode='duty']):not([data-reel]) .ta-say { bottom: 128px; }
 @keyframes ta-slap { from { transform: scale(1.220) rotate(3deg); opacity: 0; } }
 .ta-ago { z-index: 7; left: 50%; top: 16px; translate: -50% 0; padding: 6px 16px 8px; border-radius: 9px; background: #fff; color: var(--ink); font-size: 24px; font-variant-numeric: tabular-nums; }
+.ta-ago[data-hit] { background: var(--red); color: #fff; animation: ta-slap .22s cubic-bezier(.2, 1.5, .4, 1); }
+/* 他瞄的那一格在畫面外面：圖釘貼在線離開的地方，尖的那頭指過去 */
+.ta-out { z-index: 3; left: 0; top: 0; width: 58px; height: 58px; margin: -29px; pointer-events: none; animation: ta-stick .25s cubic-bezier(.2, 1.7, .4, 1); transition: translate .12s linear; }
+.ta-out svg { display: block; overflow: visible; }
+.ta-out .pin { rotate: var(--turn); transform-origin: 36px 36px; }
 .ta-skip { z-index: 7; right: 14px; bottom: 12px; color: #fff; font-size: 15px; pointer-events: none; }
 .ta-pause { z-index: 8; left: 50%; top: 42%; translate: -50% -50%; rotate: -2deg; padding: 14px 30px 18px; border: 6px solid #fff; border-radius: 18px 22px 17px 24px; background: var(--ink); color: #fff; text-align: center; white-space: nowrap; pointer-events: none; }
 .ta-pause b { display: block; font-size: 44px; font-weight: 400; line-height: 1.200; }
@@ -159,6 +168,9 @@ body.ta {
 .ta-slip .slot { width: min(100%, 346px); padding: 0 8px; overflow: hidden; border-bottom: 9px solid var(--ink); border-radius: 0 0 6px 6px; }
 .ta-slip .paper { position: relative; padding: 26px 22px 22px; background: #fffdf6; translate: 0 calc((1 - var(--out, 0)) * 101%);
   mask: conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / 14px 7px repeat-x, linear-gradient(#000 0 0) 0 7px / 100% 100% no-repeat; }
+/* 撕下來：抖一下，下緣也變成鋸齒 */
+.ta-slip .paper[data-torn] { animation: ta-tear .14s; mask: conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / 14px 7px repeat-x, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 100% / 14px 7px repeat-x, linear-gradient(#000 0 0) 0 7px / 100% calc(100% - 14px) no-repeat; }
+@keyframes ta-tear { 40% { transform: translate(7px, -5px) rotate(1.200deg); } 70% { transform: translate(-3px, -2px) rotate(-.6deg); } }
 .ta-slip h2 { font-size: 24px; font-weight: 400; line-height: 1.200; text-align: center; }
 .ta-slip h2 + p { margin-bottom: 8px; font-size: 14px; text-align: center; }
 .ta-slip li { display: grid; grid-template-columns: 1fr auto 60px; gap: 8px; font-size: 17px; line-height: 1.600; }
@@ -213,7 +225,7 @@ body.ta {
 /* ---------- 成績 ---------- */
 .ta-office.done { gap: 10px; }
 .ta-office.done > * { width: min(100%, 520px); }
-.ta-office .stamp { width: auto; justify-self: center; padding: 6px 22px 8px; border: 6px solid currentColor; border-radius: 12px; color: #ffd21f; font-size: 44px; font-weight: 400; line-height: 1.100; rotate: -8deg; animation: ta-stick .35s cubic-bezier(.2, 1.6, .4, 1); }
+.ta-office .stamp { width: auto; justify-self: center; padding: 6px 22px 8px; border: 6px solid currentColor; border-radius: 12px; color: #ffd21f; font-size: 44px; font-weight: 400; line-height: 1.100; rotate: -8deg; animation: ta-stamp .35s; }
 .ta-office .stamp.lose { color: #fff; }
 .ta-office.done h2 { font-size: 24px; text-align: center; }
 .ta-office .rate { color: #fff; font-size: 18px; text-align: center; text-wrap: balance; }

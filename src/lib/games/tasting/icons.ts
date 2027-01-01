@@ -21,3 +21,7 @@ export const TRICK_ICON: Record<TrickId, string> = {
 };
 
 export const EYE = svg('<path d="M5 32Q32 6 59 32 32 58 5 32z"/><circle cx="32" cy="32" r="8" fill="currentColor"/>');
+
+/** 他想像中的你在畫面外面：圖釘尖的那頭指過去，裡面是客人戴帽子的頭 */
+export const OUTSIDE = `<svg viewBox="0 0 72 72" aria-hidden="true"><path class="pin" d="M49.5 17.5 70 36 49.5 54.5a23 23 0 1 1 0-37z" fill="var(--c)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="36" cy="40" r="12.5" fill="#ffd0a8"/><circle cx="31" cy="44" r="2" fill="#2b1250"/><circle cx="41" cy="44" r="2" fill="#2b1250"/><path d="M21 37a15 16.5 0 0 1 30 0z" fill="#ffe208"/><path d="M20.5 37.5q15.5-6 31 0" fill="none" stroke="#6a36d6" stroke-width="5.5" stroke-linecap="round"/></svg>`;

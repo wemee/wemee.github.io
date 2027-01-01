@@ -6,8 +6,8 @@ import { DAYS, luckOf, queueOf, rankOf, rateOf, spread } from './days';
 import { CLERKS, FLOORS, gridOf } from './maps';
 import { codeOf } from './odds';
 import { basket, nemesis, newLedger, note, paid, rowsOf } from './receipt';
-import { BACK, cutTape, lineAt, playTime, spans } from './replay';
-import { TICKS } from './rules';
+import { BACK, CloseCall, cutTape, lineAt, playTime, spans, type Tape } from './replay';
+import { RULES, TICKS } from './rules';
 import { TastingCore } from './TastingCore';
 import type { Clerk, ClerkId, PlayFrame } from './types';
 import { CHATTER, told, WHY, HINT, TRICKS } from './words';
@@ -71,7 +71,7 @@ describe('重播', () => {
   it('整段不超過 14 秒，每一句都留得夠久', () => {
     for (const log of logs) {
       const tape = cutTape(log)!;
-      expect(0.4 + 1.1 + playTime(tape) + 1.2 + 1.5).toBeLessThan(14);
+      expect(0.4 + 1.2 + playTime(tape) + 1.2 + 1.5).toBeLessThan(14);
       for (const [from, to] of spans(tape.lines)) expect((to - from) * playTime(tape)).toBeGreaterThan(1.4);
     }
   });
@@ -82,6 +82,72 @@ describe('重播', () => {
     expect(heard[0]).toBe(0);
     expect(heard.at(-1)).toBe(tape.lines.length - 1);
     expect([...heard].sort((a, b) => a - b)).toEqual(heard);
+  });
+});
+
+describe('差一點', () => {
+  const gapAt = (f: PlayFrame, id: ClerkId) => {
+    const c = f.clerks.find((x) => x.id === id)!;
+    return Math.hypot(c.x - f.shopper.x, c.y - f.shopper.y);
+  };
+  /** 電腦客人逛到 B1 清光，沿路記最驚險的那一次 */
+  function stroll(seed: number): { tape: Tape | null; gaps: number[] } {
+    const core = new TastingCore({ seed });
+    const bot = createCustomer(seed + 7, HABITS.novice);
+    const close = new CloseCall();
+    const gaps: number[] = [];
+    let log = [core.getState()];
+    while (!core.done) {
+      const { observation } = core.step(bot.act(core.peek()));
+      log.push(observation);
+      if (log.length > (BACK + 1) * TICKS) log.shift();
+      const before = close.tape;
+      close.watch(log);
+      if (close.tape && close.tape !== before) gaps.push(gapAt(close.tape.frames[close.tape.moment], close.tape.by));
+      if (observation.phase === 'cleared') break;
+      if (observation.phase === 'caught') log = [core.next()];
+    }
+    return { tape: close.tape, gaps };
+  }
+  const strolls = Array.from({ length: 16 }, (_, seed) => stroll(seed));
+  const tapes = strolls.flatMap((s) => (s.tape ? [s.tape] : []));
+
+  it('多數局都挑得出來，而且一定講得出兩個人以上', () => {
+    expect(tapes.length).toBeGreaterThan(12);
+    for (const tape of tapes) {
+      expect(tape.clear).toBe(true);
+      expect(tape.lines.filter((l) => l.rule !== 'passing').length).toBeGreaterThan(1);
+      expect(tape.lines.at(-1)).toMatchObject({ clerk: tape.by });
+      expect(tape.lines.at(-1)!.rule).not.toBe('passing');
+    }
+  });
+
+  it('那一刻他真的在追、真的很近，之後你真的跑掉了', () => {
+    for (const { frames, moment, by } of tapes) {
+      const then = frames[moment];
+      expect(then.haggle).toBe(0);
+      expect(then.resting).toBe(false);
+      expect(then.clerks.find((c) => c.id === by)!.mood).toBe('work');
+      expect(gapAt(then, by)).toBeLessThan(2.5);
+      expect(gapAt(then, by)).toBeGreaterThanOrEqual(RULES.touch);
+      const tail = frames.slice(moment);
+      expect(tail.length).toBe(0.8 * TICKS + 1);
+      for (const f of tail) expect([f.phase, f.haggle, f.caughtBy]).toEqual(['play', 0, null]);
+      expect(gapAt(tail.at(-1)!, by)).toBeGreaterThan(gapAt(then, by));
+    }
+  });
+
+  it('一路只換成更近的那一次', () => {
+    for (const { gaps } of strolls) expect(gaps).toEqual([...new Set(gaps)].sort((a, b) => b - a));
+    expect(strolls.some(({ gaps }) => gaps.length > 2)).toBe(true);
+  });
+
+  it('整段一樣不超過 14 秒，每一句都唸得完；只留一段，不會越玩越吃記憶體', () => {
+    for (const tape of tapes) {
+      expect(0.4 + 1.2 + playTime(tape) + 1.2 + 1.5).toBeLessThan(14);
+      for (const [from, to] of spans(tape.lines)) expect((to - from) * playTime(tape)).toBeGreaterThan(1.4);
+      expect(tape.frames.length).toBeLessThanOrEqual((BACK + 0.8) * TICKS);
+    }
   });
 });
 

@@ -23,10 +23,9 @@ uniform float uTime, uXray, uDirect, uKey, uGlow, uSpill, uNight, uHaggle, uSolo
 uniform vec3 uSunDir, uSun, uAmbUp, uAmbDown, uEnv;
 uniform sampler2D uField, uBounce, uWater; uniform vec4 uFieldBox, uArea, uWave;
 uniform sampler2DShadow uStill, uMove; uniform mat4 uStillVP, uMoveVP;
-/** 熄燈：從最裡面一排一排往鏡頭這邊關，每排關掉前閃兩下 */
-float lamp(float z) {
-  float row = floor(z / 3.5 + 1.);
-  float t = clamp(row / 8., 0., 1.) * .5, k = clamp((uXray - t) / .07, 0., 1.);
+/** 熄燈：五排由左到右，跟著「喀」那五聲關，每排關掉前閃兩下 */
+float lamp(float x) {
+  float t = clamp(floor(x / 3.8), 0., 4.) * .1875, k = clamp((uXray - t) / .05, 0., 1.);
   return k <= 0. ? 1. : k >= 1. ? 0. : (1. - k) * step(.45, fract(k * 2.6 + .5));
 }
 /** 會動的光。lod 越大越糊：同一張圖拿來當近光、遠光 */
@@ -134,7 +133,7 @@ void main() {
   ao *= mix(.5, 1., smoothstep(-.05, .75, vP.y));
   alb = mix(alb, mix(vec3(dot(alb, vec3(.3, .5, .2))) * 1.1, alb, .25) * .52 + vec3(.30, .40, .52) * smoothstep(.03, .35, dot(alb, vec3(.4))), uPale * (vTint.a < .5 ? .8 : 1.));
   #endif
-  float on = lamp(vP.z), ndl = dot(N, uSunDir), nv = max(dot(N, V), 0.), up = N.y * .5 + .5;
+  float on = lamp(vP.x), ndl = dot(N, uSunDir), nv = max(dot(N, V), 0.), up = N.y * .5 + .5;
   // 透光的東西往光的方向偏一點再查陰影：光會從背面穿過來
   vec3 sp = vP + N * .035 + uSunDir * sss * sss * .3;
   vec3 o1 = vec3(.018, 0., -.012), o2 = vec3(.012, 0., .018);
@@ -232,7 +231,7 @@ float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32)
 void main() {
   vec2 p = vP.xz, at = (p - uArea.xy) * uArea.zw, rim = abs(at - .5);
   vec2 b = max(rim.x, rim.y) > .5 ? vec2(1.) : texture(uBake, at).rg;
-  float moving = tap(uMove, uMoveVP, vP, .002), sun = min(b.r, moving), sky = b.g, on = lamp(p.y), off = (1. - on) * smoothstep(.02, .3, uXray);
+  float moving = tap(uMove, uMoveVP, vP, .002), sun = min(b.r, moving), sky = b.g, on = lamp(p.x), off = (1. - on) * smoothstep(.02, .3, uXray);
   // 走道是一塊墊子，外面是攝影棚的背景紙
   vec2 c = (uSize.xy - 1.) * .5, h = uSize.xy * .5 - .32;
   float mat = 1. - smoothstep(-.01, .01, max(abs(p.x - c.x) - h.x, abs(p.y - c.y) - h.y));
@@ -297,7 +296,7 @@ void main() {
 const GLASS_FRAGMENT = COMMON + STUDIO + /* glsl */ `
 varying vec3 vP, vN; varying vec2 vUv; varying vec4 vTint, vMat; varying float vAo, vEdge;
 void main() {
-  vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = abs(dot(N, V)), on = lamp(vP.z);
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nv = abs(dot(N, V)), on = lamp(vP.x);
   float fres = pow(1. - nv, 3.), flat_ = smoothstep(.97, .999, N.y); vec3 R = reflect(-V, N), led = pow(vTint.rgb, vec3(2.2));
   vec3 c = studio(R, .9) * (.03 + .5 * fres) * (1. - flat_);
   // 上蓋的斜反光，一格一格接不起來才像真的玻璃

@@ -4,7 +4,7 @@
  */
 import { Color, HalfFloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, RGBAFormat, Scene as World, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type BufferGeometry, type DataTexture, type ShaderMaterial } from 'three';
 import { damp, reducedMotion } from '@/lib/kit';
-import type { ClerkId, Floor, Frame, GameEvent, Look, Scene, Spot, View } from '../types';
+import type { Beyond, ClerkId, Floor, Frame, GameEvent, Inset, Look, Scene, Spot, View } from '../types';
 import { createAir, type Torch } from './air';
 import { createFest } from './fest';
 import { createFx, type Fx } from './fx';
@@ -18,22 +18,14 @@ import { atDetail } from './shapes';
 import { createSight } from './sight';
 
 /** 0 全開、1 倒影與解析度降一級、2 直接畫（沒有倒影與後製）。太慢會自己往下降 */
-export type Tier = 0 | 1 | 2;
-export interface TastingView extends View {
-  /** 字體到了、場景烤好了才會 resolve；之前 draw 不會畫東西 */
-  readonly ready: Promise<void>;
-  readonly renderer: WebGLRenderer;
-  tier: Tier;
-  /** 關掉自動降級（截圖、量效能時用） */
-  auto: boolean;
-}
+type Tier = 0 | 1 | 2;
 
 const CLERKS: readonly ClerkId[] = ['jerky', 'mochi', 'milk', 'orange'];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ramp = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const gone = new Matrix4().makeScale(0, 0, 0);
 
-export function createView(host: HTMLElement): TastingView {
+export function createView(host: HTMLElement): View {
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.info.autoReset = false;
   const canvas = renderer.domElement; canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -41,9 +33,9 @@ export function createView(host: HTMLElement): TastingView {
 
   const still = reducedMotion(), world = new World(), under = new World(), shadows = new World(), camera = new PerspectiveCamera(16, 1, 8, 220), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let stage: Stage, crew: Crew, sight: ReturnType<typeof createSight>, air: ReturnType<typeof createAir>, fest: ReturnType<typeof createFest>, fx: Fx;
-  let floorNow: Floor | null = null, sceneNow: Scene = 'day', shape: Shape | null = null, built = false, dead = false, stale = true, /** 影子圖至少要畫過一次，沒畫過的深度貼圖一查，整個 draw call 就不見 */ shadowed = false;
+  let floorNow: Floor | null = null, sceneNow: Scene = 'day', shape: Shape | null = null, built = false, dead = false, stale = true, /** 影子圖至少要畫過一次，沒畫過的深度貼圖一查，整個 draw call 就不見 */ shadowed = false, /** 手機把繪圖資源收走了，還沒還 */ lost = false;
   let tier: Tier = 0, width = 1, height = 1, time = 0, slow = 0, count = 0, haggle = 0, cheer = 0, shake = 0, haltT = -1;
-  let inset = { top: 0, right: 0, bottom: 0, left: 0 };
+  let inset: Inset = { top: 0, right: 0, bottom: 0, left: 0 };
 
   /** 倒影裡沒東西的地方、看穿後的底色、暗角的顏色 */
   const SKY = new Color(), SEA = new Color(0.002, 0.001, 0.014), RIM = new Vector3(1, 1, 1), rgb = [0, 0, 0];
@@ -112,7 +104,8 @@ export function createView(host: HTMLElement): TastingView {
 
   /* ---------- 鏡頭 ---------- */
   const home = { target: new Vector3(9, 0, 10), dist: 60, pitch: 1 }, eye = { target: new Vector3(9, 0, 10), dist: 60, pitch: 1, set: false };
-  const wanted = (): Shape => ((width - inset.left - inset.right) / Math.max(1, height - inset.top - inset.bottom) > 0.95 ? 'wide' : 'tall');
+  /** 只看畫面本身的形狀（介面上下大約佔 200px）：介面收放時不換，不然玩到一半會重擺整個場子 */
+  const wanted = (): Shape => (width / Math.max(1, height - 200) > 0.95 ? 'wide' : 'tall');
   const aim = (t: Vector3, dist: number, pitch: number) => {
     camera.position.set(t.x, t.y + Math.sin(pitch) * dist, t.z + Math.cos(pitch) * dist); camera.up.set(0, 1, 0); camera.lookAt(t); camera.updateMatrixWorld();
   };
@@ -133,11 +126,33 @@ export function createView(host: HTMLElement): TastingView {
       home.target.x += ((x0 + x1) / 2 - rect.x - rect.w / 2) * unit; home.target.z += (((y0 + y1) / 2 - rect.y - rect.h / 2) * unit) / Math.sin(home.pitch);
     }
   }
+  const scout = new PerspectiveCamera(), closeUp = (zoom: number) => lerp(home.pitch, 0.72, Math.min(1, (zoom - 1) / 2.2));
+  /** 一個人佔多大：左右各多寬、頭上的東西多高（格） */
+  const WIDE = 0.8, TALL = 2.5;
+  function embrace(people: readonly Spot[], keep: Inset, most: number): Look['focus'] {
+    const room = { w: width - keep.left - keep.right, h: height - keep.top - keep.bottom }, cx = keep.left + room.w / 2, cy = keep.top + room.h / 2;
+    scout.fov = camera.fov; scout.aspect = camera.aspect; scout.updateProjectionMatrix();
+    for (let zoom = most; zoom > 1.04; zoom -= 0.03) {
+      const dist = home.dist / zoom, pitch = closeUp(zoom), unit = (2 * dist * Math.tan((camera.fov * Math.PI) / 360)) / height, lift = Math.min(1, (zoom - 1) / 2.2) * 0.75;
+      let x = home.target.x, z = home.target.z;
+      for (let i = 0; i < 5; i++) {
+        scout.position.set(x, lift + Math.sin(pitch) * dist, z + Math.cos(pitch) * dist); scout.lookAt(x, lift, z); scout.updateMatrixWorld();
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const p of people) for (const [dx, up] of [[-WIDE, 0], [WIDE, 0], [-WIDE, TALL], [WIDE, TALL]]) {
+          tmp.set(p.x + dx, up, p.y).project(scout); const px = (tmp.x * 0.5 + 0.5) * width, py = (0.5 - tmp.y * 0.5) * height;
+          x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+        }
+        if (i === 4 && x1 - x0 <= room.w && y1 - y0 <= room.h) return { x, y: z, zoom };
+        x += ((x0 + x1) / 2 - cx) * unit; z += (((y0 + y1) / 2 - cy) * unit) / Math.sin(pitch);
+      }
+    }
+    return null;
+  }
   function look(at: Look, me: Spot, dt: number) {
     const f = at.focus, k = f ? Math.min(1, (f.zoom - 1) / 2.2) : 0, tall = shape === 'tall', drift = still ? 0 : 1, c = floorNow!.rows[0].length / 2 - 0.5, m = floorNow!.rows.length / 2 - 0.5;
     const tx = f ? f.x : home.target.x + (tall ? 0 : (me.x - c) * 0.045) * drift + Math.sin(time * 0.31) * 0.07 * drift * (tall ? 0.4 : 1);
     const tz = f ? f.y : home.target.z + (me.y - m) * 0.03 * drift + Math.sin(time * 0.23 + 1) * 0.07 * drift;
-    const dist = f ? home.dist / f.zoom : home.dist * (1 - (1 - Math.cos(time * 0.4)) * 0.004 * drift), pitch = lerp(home.pitch, 0.72, k), ty = k * 0.75;
+    const dist = f ? home.dist / f.zoom : home.dist * (1 - (1 - Math.cos(time * 0.4)) * 0.004 * drift), pitch = closeUp(f?.zoom ?? 1), ty = k * 0.75;
     if (!eye.set || at.cut) { eye.target.set(tx, ty, tz); eye.dist = dist; eye.pitch = pitch; eye.set = true; }
     eye.target.set(damp(eye.target.x, tx, 5, dt), damp(eye.target.y, ty, 5, dt), damp(eye.target.z, tz, 5, dt)); eye.dist = damp(eye.dist, dist, 5, dt); eye.pitch = damp(eye.pitch, pitch, 5, dt);
     tmp.copy(eye.target); if (shake > 0.001 && !still) { tmp.x += Math.sin(time * 71) * shake * 0.16; tmp.z += Math.sin(time * 57) * shake * 0.12; }
@@ -181,6 +196,7 @@ export function createView(host: HTMLElement): TastingView {
   }
 
   /* ---------- 每一幀 ---------- */
+  const present: Record<ClerkId, boolean> = { jerky: true, mochi: true, milk: true, orange: true };
   const spots = Array.from({ length: 5 }, () => ({ x: 0, y: 0 })), torches: Torch[] = CLERKS.map(() => ({ x: 0, y: 0, z: 0, yaw: 0, on: false })), guest = { x: 0, z: 0 }, none: Halt = { t: -1, toward: 0, mine: false }, halt: Halt = { t: -1, toward: 0, mine: true }, away: Halt = { t: -1, toward: 0, mine: false };
   const between = (a: Spot, b: Spot, t: number, out: Spot) => { if (Math.hypot(a.x - b.x, a.y - b.y) > 1.5) t = 1; out.x = lerp(a.x, b.x, t); out.y = lerp(a.y, b.y, t); return out; };
 
@@ -218,10 +234,10 @@ export function createView(host: HTMLElement): TastingView {
   }
 
   function draw(before: Frame, now: Frame, alpha: number, dt: number, at: Look) {
-    if (!built || !shape || !floorNow || dead) return;
+    if (!built || !shape || !floorNow || dead || lost) return;
     const started = performance.now(); dt = Math.min(dt, 0.1); time += dt; stage.u.uTime.value = still ? time * 0.25 : time; renderer.info.reset();
     if (now.scene !== sceneNow) { sceneNow = now.scene; construct(); }
-    if (at.cut) for (const id of CLERKS) crew[id].cut(); if (at.cut) crew.shopper.cut();
+    if (at.cut) { for (const p of Object.values(crew)) p.cut(); fx.clear(); }
     const w = floorNow.rows[0].length, h = floorNow.rows.length, night = sceneNow === 'closing', s = now.shopper, left = now.haggle;
     // 快結束時整個賣場的爆炸框一閃一閃地斷電
     const ending = left > 0 && left < Math.min(2, now.haggleFull * 0.35), want = left <= 0 ? 0 : ending && !still && Math.sin(time * 19) < 0 ? 0.25 : 1;
@@ -241,8 +257,9 @@ export function createView(host: HTMLElement): TastingView {
     } else { crew.shopper.nudgeX *= Math.exp(-10 * dt); crew.shopper.nudgeZ *= Math.exp(-10 * dt); }
     const drop = haltT < 0 ? 0 : haltT < 0.44 ? 1 : 1 - ramp(0.44, 0.62, haltT); if (last >= 0 && last < 0.62 && haltT >= 0.62) { fx.landed({ x: crew.shopper.x, y: crew.shopper.z }); crew.shopper.pop(-3); }
     crew.shopper.shopper(s, lerp(before.shopper.chew, s.chew, alpha), me.x, me.y, dt, by >= 0 ? away : none, now.phase === 'cleared' ? 'win' : cheer > 0 ? 'shout' : 'calm', drop);
+    for (const t of torches) t.on = false; for (const id of CLERKS) present[id] = false;
     for (let i = 0; i < now.clerks.length; i++) {
-      const c = now.clerks[i], p = crew[c.id], spot = spots[i + 1];
+      const c = now.clerks[i], p = crew[c.id], spot = spots[i + 1]; present[c.id] = true;
       if (i === by) p.clerk(c, spot.x, spot.y, dt, night, ending, halt); else { none.t = -1; p.clerk(c, spot.x, spot.y, dt, night, ending, none); }
       const t = torches[CLERKS.indexOf(c.id)]; t.yaw = p.yaw; t.x = p.x + Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.26; t.z = p.z + Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.26 + 0.05; t.y = 0.9; t.on = !stopped && (c.mood === 'work' || c.mood === 'stall' || c.mood === 'leaving');
     }
@@ -259,16 +276,16 @@ export function createView(host: HTMLElement): TastingView {
 
     const px = Math.min(2.6, Math.max(1.5, (width / eye.dist) * 0.055)), cell = height / (2 * eye.dist * Math.tan((camera.fov * Math.PI) / 360)), close = eye.dist < home.dist / 1.5;
     edge.value.set((px * 2) / width, (px * 2) / height); edgeThin.value.copy(edge.value).multiplyScalar(0.42);
-    const u = stage.u, men = stage.floorU.uMen.value as Vector4[], lit = Math.min(1, Math.max(0, (at.xray - 0.57) * 20));
+    const u = stage.u, men = stage.floorU.uMen.value as Vector4[], lit = Math.min(1, Math.max(0, (at.xray - 0.8) * 20));
     u.uXray.value = at.xray; u.uHaggle.value = haggle * (1 - at.xray); u.uDirect.value = tier === 2 ? 1 : 0;
     men[0].set(guest.x, guest.z, 1 + s.full * 0.5, 0);
     for (const h of heaps) { const g = shelf.get(h.kind)!; h.mesh.geometry = close ? (g.fine ??= atDetail(1.3, () => heapShape(h.kind))) : g.rough; }
 
     if (at.xray < 0.99 || !shadowed) { shadowed = true; const f = close && at.focus; stage.shadowMoving(shadows, f ? f.x : (w - 1) / 2, f ? f.y : (h - 1) / 2, f ? Math.max(5, 15 / f.zoom) : Math.hypot(w, h) * 0.5); }
-    const lines = sight.update(now.clerks, guest, at, night, dt, floorNow, coupons(now, w), cell, time), beams = air.update(torches, guest, dt, (renderer.getPixelRatio() * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)), at.xray, tier < 2), party = fest.update(time, dt, left > 0 ? 1 : 0, now.phase === 'cleared' || cheer > 0, at.xray);
+    outlook(now, at); const lines = sight.update(now.clerks, guest, at, night, dt, floorNow, coupons(now, w), cell, time, out), beams = air.update(torches, guest, dt, (renderer.getPixelRatio() * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)), at.xray, tier < 2), party = fest.update(time, dt, left > 0 ? 1 : 0, now.phase === 'cleared' || cheer > 0, at.xray);
     if (lines || beams || party) { renderer.autoClear = false; sight.render(renderer, flat); renderer.autoClear = true; stale = true; } else if (stale) { sight.clear(); stale = false; }
     u.uField.value = sight.texture;
-    crew.shopper.uniforms.uLit.value = 1; CLERKS.forEach((id, i) => { crew[id].uniforms.uLit.value = lerp(1, 0.16 + 0.84 * sight.share[i], u.uSolo.value as number); men[i + 1].set(crew[id].x, crew[id].z, 1, 0); crew[id].show(true, tier < 2, close); });
+    crew.shopper.uniforms.uLit.value = 1; CLERKS.forEach((id, i) => { crew[id].uniforms.uLit.value = lerp(1, 0.16 + 0.84 * sight.share[i], u.uSolo.value as number); men[i + 1].set(present[id] ? crew[id].x : -99, crew[id].z, 1, 0); crew[id].show(present[id], tier < 2, close); });
     crew.shopper.show(true, tier < 2, close);
 
     tint.copy(SKY).lerp(SEA, lit);
@@ -281,11 +298,40 @@ export function createView(host: HTMLElement): TastingView {
       m.uMap.value = full.texture; m.uSoft.value = half[1].texture; m.uBand.value.set(1 - low - near * 0.3, 1 - top + near * 0.3, 0.22, 0.22); m.uVignette.value.copy(RIM);
       m.uBloom.value = lerp(night ? 0.5 : 0.035, 0.75, at.xray); stage.pass(mix, null);
     }
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(null); drawn = true;
 
-    if (view.auto && dt > 0) {
+    if (dt > 0) {
       // 連續慢才降，一次卡頓不算；分頁剛回來的第一幀也不算
-      const ms = Math.max(dt * 1000, performance.now() - started); slow = Math.max(0, slow + (ms > 23 ? 1 : -0.5)); if (++count > 40 && slow > 30 && tier < 2) view.tier = (tier + 1) as Tier;
+      const ms = Math.max(dt * 1000, performance.now() - started); slow = Math.max(0, slow + (ms > 23 ? 1 : -0.5)); if (++count > 40 && slow > 30 && tier < 2) lower();
+    }
+  }
+  /** 誰瞄到畫面外面去了：那條線在哪裡離開畫面，牌子就貼在哪裡 */
+  const beyond: Beyond[] = [], out = [false, false, false, false];
+  /** 讓開客人時選了哪一邊：選定就不換，不然他貼著邊跑，牌子會一直從他身上跳過去 */
+  const side: Record<ClerkId, number> = { jerky: 0, mochi: 0, milk: 0, orange: 0 };
+  function outlook(now: Frame, at: Look) {
+    beyond.length = 0; out.fill(false); if (at.xray < 0.5) return;
+    const cell = height / (2 * eye.dist * Math.tan((camera.fov * Math.PI) / 360)), L = 40, R = width - 40, T = inset.top + 34, you = project(now.shopper.x, now.shopper.y, 0.9);
+    // 下緣不是整排都被佔掉：重播時只有中間有字幕，平常只有兩個角落有按鈕。手機窄，兩種都算整排
+    const reel = !!(at.only || at.focus), open = (x: number) => (reel ? Math.abs(x - width / 2) > 290 : x > 330 && x < width - 330), low = inset.bottom - (reel ? 40 : 0), floor = (x: number) => height - (open(x) ? 0 : low);
+    for (const c of now.clerks) {
+      if (c.mood !== 'work' && c.mood !== 'stall') continue;
+      const to = project(c.target.x, c.target.y, 0.9); if (Math.hypot(to.x - you.x, to.y - you.y) < cell) continue;
+      if (to.x > cell * 0.7 && to.x < width - cell * 0.7 && to.y > cell * 1.3 && to.y < floor(to.x)) continue;
+      // 回攤位的人瞄的是自己的攤位，假人收起來就好，不用指路
+      out[CLERKS.indexOf(c.id)] = true; if (c.mood === 'stall' || (at.only && !at.only.includes(c.id))) continue;
+      const from = c.via ? project(c.via.mid.x, c.via.mid.y) : project(now.shopper.x, now.shopper.y), spot: Beyond = { id: c.id, x: 0, y: 0, angle: 0 };
+      const put = (B: number) => {
+        let t = 1;
+        if (from.x > L && from.x < R && from.y > T && from.y < B) for (const [a, b, low, high] of [[from.x, to.x, L, R], [from.y, to.y, T, B]]) { if (b < low) t = Math.min(t, (a - low) / (a - b)); if (b > high) t = Math.min(t, (high - a) / (b - a)); }
+        spot.x = Math.min(R, Math.max(L, from.x + (to.x - from.x) * t)); spot.y = Math.min(B, Math.max(T, from.y + (to.y - from.y) * t));
+      };
+      put(height - 34); if (spot.y > height - low - 34 && !open(spot.x)) put(height - low - 34);
+      // 沿著邊讓開：不蓋到你，兩塊牌子也不疊；誰的線在上面誰就在上面
+      const k = spot.x <= L || spot.x >= R ? 'y' : 'x', near = (o: { x: number; y: number }) => Math.hypot(o.x - spot.x, o.y - spot.y) < 58;
+      let way = 0; if (near(you)) { const [low, high] = k === 'x' ? [L, R] : [T, height - 34]; way = side[c.id] ||= to[k] > you[k] ? 1 : -1; if (you[k] + way * 62 < low || you[k] + way * 62 > high) way = side[c.id] = -way; spot[k] = you[k] + way * 62; } else side[c.id] = 0;
+      for (const o of beyond) if (near(o)) spot[k] = o[k] + (way || (spot[k] < o[k] ? -1 : 1)) * 58;
+      spot.angle = Math.atan2(to.y - spot.y, to.x - spot.x); beyond.push(spot);
     }
   }
   const gold: Spot[] = [], spare = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }));
@@ -310,10 +356,10 @@ export function createView(host: HTMLElement): TastingView {
     if (event.type === 'cleared') fx.cleared(me, floorNow.rows[0].length, floorNow.rows.length);
   }
 
-  const photos = new Map<ClerkId, string>();
+  const photos = new Map<ClerkId, string>(); /** 畫過第一幀，貼圖與影子都上去了，大頭照才拍得到東西 */ let drawn = false;
   /** 大頭照：到場外用白天的光拍一張，再像貼紙一樣沿著輪廓留一圈白 */
   function portrait(id: ClerkId) {
-    const done = photos.get(id); if (done || !built || dead) return done ?? '';
+    const done = photos.get(id); if (done || !drawn || dead || lost) return done ?? '';
     const BIG = 960, OUT = 320, FAR = 500, p = crew[id], u = stage.u, keep = { xray: u.uXray.value, direct: u.uDirect.value, haggle: u.uHaggle.value, wave: (u.uWave.value as Vector4).w };
     p.sit(FAR, { jerky: FACE.shout, mochi: FACE.look, milk: FACE.look, orange: FACE.sorry }[id], { jerky: 0.2, mochi: -0.16, milk: 0.14, orange: -0.18 }[id]); stage.setMood('day'); u.uXray.value = u.uHaggle.value = 0; u.uDirect.value = 1; (u.uWave.value as Vector4).w = 0;
     const booth = new World(), figure = new Mesh(p.detailed(), p.mesh.material), lens = new PerspectiveCamera(8.3, 1, 1, 40), film = new WebGLRenderTarget(BIG, BIG, { samples: 4 });
@@ -332,13 +378,18 @@ export function createView(host: HTMLElement): TastingView {
     const url = out.toDataURL('image/png'); photos.set(id, url); return url;
   }
 
-  const view: TastingView = {
-    canvas, ready, renderer, auto: true,
-    get tier() { return tier; },
-    set tier(t: Tier) { tier = t; slow = count = 0; if (t === 2 && built) { stage.shrink(); shadowed = false; } resize(); },
+  /** 太慢就降一級 */
+  function lower() { tier = (tier + 1) as Tier; slow = count = 0; if (tier === 2) { stage.shrink(); shadowed = false; } resize(); }
+
+  // 手機把背景分頁的繪圖資源收走：three 會把自己接回來，烤好的光照、影子是畫出來的，要重畫一次
+  canvas.addEventListener('webglcontextlost', () => { lost = true; drawn = false; });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; if (!built || dead) return; shadowed = false; targets(); construct(); warmUp(); });
+
+  return {
+    canvas, ready, beyond, embrace,
     load(floor, scene) { floorNow = floor; sceneNow = scene; eye.set = false; construct(); },
     draw, play, project,
-    frame(next) { inset = { ...next }; if (!built) return; fit(); eye.set = false; if (shape && shape !== wanted()) construct(); },
+    frame(next) { inset = { ...next }; if (!built) return; fit(); eye.set = false; },
     resize,
     portrait,
     destroy() {
@@ -353,5 +404,4 @@ export function createView(host: HTMLElement): TastingView {
       renderer.dispose(); canvas.remove();
     },
   };
-  return view;
 }

@@ -112,7 +112,7 @@ export type GameEvent =
   | { type: 'cleared' };
 
 export interface Look {
-  /** 看穿的程度 0～1，可以停在中間 */
+  /** 看穿的程度 0～1，可以停在中間。0～0.75 是五排燈由左到右一排一排熄，最後那一段線才亮起來 */
   xray: number;
   /** 鏡頭推近：看哪一格、幾倍；null＝看全場 */
   focus: (Spot & { zoom: number }) | null;
@@ -122,6 +122,12 @@ export interface Look {
   cut?: boolean;
 }
 
+/** 介面佔掉的四邊（CSS px） */
+export interface Inset { top: number; right: number; bottom: number; left: number }
+
+/** 瞄到畫面外面的店員：假人站不進來，介面照這個在邊緣內側貼一張指路的牌子 */
+export interface Beyond { id: ClerkId; /** CSS px */ x: number; y: number; /** 往哪邊出去（弧度，0 往右、順時針） */ angle: number }
+
 /** 畫面。拿到 Frame 就畫，不記得任何規則 */
 export interface View {
   readonly canvas: HTMLCanvasElement;
@@ -129,15 +135,19 @@ export interface View {
   readonly ready: Promise<void>;
   /** 會同步烤光照，主執行緒停一下（桌機約 0.15 秒）。要在轉場蓋住畫面時才叫 */
   load(floor: Floor, scene: Scene): void;
-  /** 位置畫 before→now 之間的 alpha；dt 是真實秒數，給動畫與特效 */
+  /** 位置畫 before→now 之間的 alpha；dt 是真實秒數，給動畫與特效。不在 now.clerks 裡的店員就不在場上 */
   draw(before: Frame, now: Frame, alpha: number, dt: number, look: Look): void;
   /** 一次性的特效；規則事件直接丟進來 */
   play(event: GameEvent): void;
   /** 格子（加離地高度，單位格）→ 舞台上的 CSS px，給對話泡泡定位 */
   project(x: number, y: number, height?: number): { x: number; y: number };
   /** 把迷宮留在這個範圍裡（CSS px），其他地方給介面 */
-  frame(inset: { top: number; right: number; bottom: number; left: number }): void;
-  /** 店員的大頭照（透明底 PNG data URL），給早會、收據用；ready 之後才能叫 */
+  frame(inset: Inset): void;
+  /** 推近到剛好把這幾個人都放進 inset 以外的範圍，最多 most 倍；放不下就少推一點，推不了回 null。直接給 Look.focus */
+  embrace(people: readonly Spot[], inset: Inset, most: number): Look['focus'];
+  /** 上一次 draw 時，誰瞄到畫面外面去了 */
+  readonly beyond: readonly Beyond[];
+  /** 店員的大頭照（透明底 PNG data URL），給早會、收據用；畫過第一幀才拍得到，之前回空字串 */
   portrait(id: ClerkId): string;
   resize(): void;
   destroy(): void;

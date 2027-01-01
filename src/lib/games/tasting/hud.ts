@@ -1,7 +1,8 @@
 /** 貼在畫面上的貼紙：省了多少、錢包、樓層、看穿、四招、旁白。只管長相，什麼時候出現由 game.ts 決定 */
 import { createCounter, ease } from '@/lib/kit';
 import { RULES } from './rules';
-import type { ClerkId, TrickId } from './types';
+import { OUTSIDE } from './icons';
+import type { Beyond, ClerkId, TrickId } from './types';
 import { HINT, purse, TRICKS, TRICK_NAME, WHY } from './words';
 
 export function createHud(stage: HTMLElement) {
@@ -9,8 +10,10 @@ export function createHud(stage: HTMLElement) {
   const el = {
     score: $('score'), ran: $('ran'), floor: $('floor'), purse: $('purse'), ago: $('ago'), say: $('say'), face: $<HTMLImageElement>('face'), line: $('line'),
     see: $<HTMLButtonElement>('see'), tricks: $('tricks'), hint: $('hint'), what: $<HTMLButtonElement>('what'), duty: $<HTMLButtonElement>('duty'),
-    fast: $<HTMLButtonElement>('fast'), quit: $<HTMLButtonElement>('quit'), skip: $('skip'), pause: $('pause'), sheet: $('sheet'), doors: $('doors'), deck: $('deck'), deckName: $('deck-name'), live: $('live'),
+    fast: $<HTMLButtonElement>('fast'), quit: $<HTMLButtonElement>('quit'), skip: $('skip'), pause: $('pause'), sheet: $('sheet'), doors: $('doors'), deck: $('deck'), deckName: $('deck-name'), live: $('live'), loading: $('loading'),
   };
+  /** 瞄到畫面外面的人，一人一張牌子 */
+  const signs = new Map<ClerkId, { sign: HTMLElement; x: number; y: number }>();
   const points = createCounter((text) => (el.score.textContent = text));
   let bills = -1;
   /** 正在看哪一招的提示 */
@@ -65,8 +68,38 @@ export function createHud(stage: HTMLElement) {
       hud.tell(text);
       // 每一句重新貼一次，看得出換句了
       el.say.style.animation = 'none';
-      void el.say.offsetWidth;
+      hud.sayTop = el.say.getBoundingClientRect().top;
       el.say.style.animation = '';
+    },
+    /** 旁白的上緣在畫面上的高度，推近時要讓開 */
+    sayTop: 0,
+    /** 時間牌；hit＝到了關鍵那一格 */
+    ago(text: string, hit: boolean): void {
+      el.ago.textContent = text;
+      el.ago.toggleAttribute('data-hit', hit);
+    },
+    /** 牌子貼在線離開畫面的地方，尖的那頭指著他瞄的方向 */
+    beyond(list: readonly Beyond[]): void {
+      for (const [id, { sign }] of signs) if (!list.some((b) => b.id === id)) {
+        sign.remove();
+        signs.delete(id);
+      }
+      for (const { id, x, y, angle } of list) {
+        const last = signs.get(id);
+        let sign = last?.sign;
+        if (!sign) {
+          sign = document.createElement('i');
+          sign.className = 'ta-out';
+          sign.dataset.who = id;
+          sign.innerHTML = OUTSIDE;
+          el.say.before(sign);
+        }
+        // 從客人的一邊換到另一邊就直接跳過去，滑的話會擦過他身上
+        sign.style.transition = last && Math.hypot(last.x - x, last.y - y) > 90 ? 'none' : '';
+        signs.set(id, { sign, x, y });
+        sign.style.translate = `${x}px ${y}px`;
+        sign.style.setProperty('--turn', `${angle}rad`);
+      }
     },
     see(on: boolean): void {
       el.see.setAttribute('aria-pressed', String(on));

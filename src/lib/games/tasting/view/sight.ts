@@ -159,8 +159,8 @@ export function createSight(stage: Stage, world: Scene, crew: Crew) {
     flat: flatScene, texture: target.texture,
     /** 每個人現在該多亮：only 沒點到的退成暗影 */
     share,
-    update(clerks: readonly Clerk[], me: { x: number; z: number }, look: Look, night: boolean, dt: number, floor: Floor, coupons: readonly { x: number; y: number }[], cellPx: number, time: number) {
-      n = 0; const k = look.xray, lit = Math.min(1, Math.max(0, (k - 0.4) / 0.55)), ease = lit * lit * (3 - 2 * lit), solo = look.only && look.only.length ? 1 : 0, follow = dt > 0 ? 1 - Math.exp(-9 * dt) : 0;
+    update(clerks: readonly Clerk[], me: { x: number; z: number }, look: Look, night: boolean, dt: number, floor: Floor, coupons: readonly { x: number; y: number }[], cellPx: number, time: number, /** 瞄到畫面外面的，假人不站了 */ out: readonly boolean[]) {
+      n = 0; const k = look.xray, lit = Math.min(1, Math.max(0, (k - 0.62) / 0.36)), ease = lit * lit * (3 - 2 * lit), solo = look.only && look.only.length ? 1 : 0, follow = dt > 0 ? 1 - Math.exp(-9 * dt) : 0;
       show.value = 1; near.value = 0.72 * ease; through.value = 0.4 * ease; fat.value = Math.min(1.5, Math.max(1, 30 / cellPx));
       stage.u.uSolo.value += ((ease > 0 ? solo : 0) - stage.u.uSolo.value) * (look.cut ? 1 : follow); const alone = stage.u.uSolo.value as number;
       if (k > 0.01 || night) {
@@ -201,7 +201,7 @@ export function createSight(stage: Stage, world: Scene, crew: Crew) {
         }
         // 瞄準的就是你本人時不必再站一個；要躲回攤位的，站的是他自己
         const self = Math.hypot(X - me.x, Z - me.z) < 1.2, home = floor.stalls[c.id].x === X && floor.stalls[c.id].y === Z;
-        if (self && !home) { ghost.x = NaN; continue; }
+        if ((self && !home) || out[i]) { ghost.x = NaN; continue; }
         const body = home ? spot : crew.shopper, t = dt > 0 ? 1 - Math.exp(-26 * dt) : 0;
         if (Number.isNaN(ghost.x) || look.cut || Math.hypot(ghost.x - X, ghost.z - Z) > 9) { ghost.x = X; ghost.z = Z; ghost.y = high; }
         ghost.x += (X - ghost.x) * t; ghost.z += (Z - ghost.z) * t; ghost.y += (high - ghost.y) * t;
