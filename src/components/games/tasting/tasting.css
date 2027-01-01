@@ -126,21 +126,31 @@ body.ta {
 .ta-pause b { display: block; font-size: 44px; font-weight: 400; line-height: 1.200; }
 .ta-pause span { font-size: 17px; }
 
-/* ---------- 電梯門 ---------- */
-.ta-doors { inset: 0; z-index: 10; --shut: 0; }
-.ta-doors > i { position: absolute; top: 0; bottom: 0; width: 50.200%; background: linear-gradient(90deg, transparent calc(100% - 5px), #2b1250 0), repeating-linear-gradient(90deg, #ff4c3d 0 46px, #f03a2c 46px 92px); translate: calc((1 - var(--shut)) * -101%) 0; left: 0; }
+/* ---------- 電梯門：兩扇各印半個放射光，關上才湊成一個 ---------- */
+.ta-doors { inset: 0; z-index: 10; overflow: hidden; --shut: 0; --a: #ff4636; --b: #e0241b; --floor: -62deg; }
+.ta-doors[data-to='sale'] { --a: #ffd436; --b: #ffb60f; --floor: 0deg; }
+.ta-doors[data-to='closing'] { --a: #3b3fb0; --b: #2c2e8c; --floor: 62deg; }
+.ta-doors > i { position: absolute; top: 0; bottom: 0; left: 0; width: 50.100%; border-right: 5px solid var(--ink); background: linear-gradient(#fff 0 0) 100% 0 / 6px 100% no-repeat, repeating-conic-gradient(from 0deg at 100% 54%, var(--a) 0 9deg, var(--b) 0 18deg); translate: calc((1 - var(--shut)) * -101%) 0; }
 .ta-doors > i + i { left: auto; right: 0; scale: -1 1; translate: calc((1 - var(--shut)) * 101%) 0; }
-.ta-doors div { position: absolute; left: 50%; top: 44%; display: grid; place-items: center; align-content: center; width: 220px; height: 220px; margin: -110px; border: 12px solid #fff; border-radius: 50%; background: var(--ink); color: #ffd21f; rotate: -6deg; transform: scale(calc((var(--shut) - .6) * 2.500)); overflow: hidden; }
-.ta-doors b { font-size: 92px; font-weight: 400; line-height: 1; }
-.ta-doors span { height: 30px; color: #fff; font-size: 24px; }
+.ta-doors .dial { position: absolute; left: 50%; top: 0; width: min(300px, 62vw); translate: -50% calc((1 - var(--shut)) * -130%); rotate: 180deg; }
+.ta-doors .dial svg { rotate: 180deg; }
+.ta-doors text { fill: var(--ink); font: 400 27px var(--sign); }
+.ta-doors .hand { fill: #e0241b; transform-origin: 120px 112px; rotate: var(--floor); transition: rotate .6s cubic-bezier(.4, 1.600, .5, 1); }
+.ta-doors .plate { position: absolute; left: 50%; top: 54%; display: grid; place-items: center; align-content: center; width: 230px; height: 230px; margin: -115px; border: 12px solid #fff; border-radius: 50%; background: var(--ink); color: #ffd21f; rotate: -6deg; transform: scale(clamp(0, calc((var(--shut) - .5) * 2), 1)); overflow: hidden; }
+.ta-doors b { font-size: 100px; font-weight: 400; line-height: 1; }
+.ta-doors span { height: 32px; color: #fff; font-size: 26px; }
 .ta-doors.roll b { animation: ta-roll .5s cubic-bezier(.3, 1.4, .5, 1); }
-@keyframes ta-roll { from { transform: translateY(-130%); } }
+.ta-doors.roll span { animation: ta-stick .3s .3s cubic-bezier(.2, 1.7, .4, 1) backwards; }
+@keyframes ta-roll { from { transform: translateY(-150%); } }
 
 /* ---------- 收據 ---------- */
 .ta-sheet { z-index: 6; inset: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.ta-slip .acts { transition: opacity .2s; }
+.ta-slip:not([data-done]) .acts { opacity: 0; }
 .ta-slip { display: grid; align-content: safe center; justify-items: center; gap: 16px; padding: 14px 12px; }
-.ta-slip .paper { position: relative; width: min(100%, 330px); padding: 26px 22px 24px; background: #fffdf6; rotate: -1.200deg; clip-path: inset(calc((1 - var(--out, 0)) * 100%) 0 0 0); translate: 0 calc((1 - var(--out, 0)) * 60px);
-  mask: conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / 14px 7px repeat-x, linear-gradient(#000 0 0) 50% 50% / 100% calc(100% - 13px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 100% / 14px 7px repeat-x; }
+.ta-slip .slot { width: min(100%, 346px); padding: 0 8px; overflow: hidden; border-bottom: 9px solid var(--ink); border-radius: 0 0 6px 6px; }
+.ta-slip .paper { position: relative; padding: 26px 22px 22px; background: #fffdf6; translate: 0 calc((1 - var(--out, 0)) * 101%);
+  mask: conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / 14px 7px repeat-x, linear-gradient(#000 0 0) 0 7px / 100% 100% no-repeat; }
 .ta-slip h2 { font-size: 24px; font-weight: 400; line-height: 1.200; text-align: center; }
 .ta-slip h2 + p { margin-bottom: 8px; font-size: 14px; text-align: center; }
 .ta-slip li { display: grid; grid-template-columns: 1fr auto 60px; gap: 8px; font-size: 17px; line-height: 1.600; }
@@ -158,27 +168,31 @@ body.ta {
 .ta .acts button { min-height: 50px; padding: 0 20px 2px; border: 4px solid #fff; border-radius: 13px 11px 14px 10px; background: var(--ink); color: #fff; font-size: 19px; white-space: nowrap; cursor: pointer; }
 .ta .acts .go { background: var(--red); font-size: 22px; rotate: -1deg; }
 .ta .acts .thin { border-color: transparent; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.ta-slip .acts .thin { border-color: #fff; background: #fff; text-decoration: none; }
 .ta .acts button:hover { filter: brightness(1.120); }
 
-/* ---------- 早會 ---------- */
-.ta-office { display: grid; align-content: safe center; justify-items: center; gap: 12px; padding: 14px 10px; background: #0e7a62; }
-.ta-office > * { width: min(100%, 720px); }
-.ta-office header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: #fff; }
-.ta-office h2 { font-size: 34px; font-weight: 400; line-height: 1.200; color: #fff; }
+/* ---------- 早會：綠色公佈欄 ---------- */
+.ta-office { display: grid; align-content: safe center; justify-items: center; gap: 14px; padding: 14px 12px; background: radial-gradient(#0a6a55 1.500px, transparent 2px) 0 0 / 11px 11px #0e7a62; }
+.ta-office > * { width: min(100%, 860px); }
+.ta-office header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; color: #fff; }
+.ta-office h2 { font-size: 40px; font-weight: 400; line-height: 1.200; color: #fff; }
 .ta-office nav { display: flex; gap: 2px; margin-left: auto; }
-.ta-office nav button { min-height: 44px; padding: 0 10px; border-radius: 8px; color: #fff; font-size: 16px; cursor: pointer; }
+.ta-office nav button { position: relative; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #fff; font-size: 17px; cursor: pointer; }
 .ta-office nav [aria-pressed='true'] { background: #fff; color: #0b5f4c; }
+/* 攔到過的那天打個勾 */
+.ta-office nav [data-done]::after { content: ''; position: absolute; right: 3px; top: 3px; width: 8px; height: 13px; border: solid #ffd21f; border-width: 0 4px 4px 0; rotate: 40deg; }
+.ta-office nav [aria-pressed='true'][data-done]::after { border-color: #e0241b; }
 .ta-office .note { padding: 12px 16px 14px; border-radius: 6px 8px 5px 9px; background: #ffe9a3; color: var(--ink); font-size: 19px; line-height: 1.400; rotate: -.5deg; text-wrap: pretty; }
 .ta-office .note b { display: block; font-weight: 400; font-size: 15px; }
 .ta-office .crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .ta-office .crew li { display: grid; justify-items: center; color: #fff; font-size: 17px; }
-.ta-office .crew img, .noface { width: 96px; height: 96px; margin-bottom: -4px; }
+.ta-office .crew img, .noface { width: min(100%, 150px); height: auto; aspect-ratio: 1; margin-bottom: 4px; }
 .noface { display: grid; place-items: center; border: 6px solid #fff; border-radius: 50%; background: var(--c); color: var(--t); font-size: 40px; font-style: normal; }
-.ta-office .crew button { display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; min-height: 132px; margin-top: 6px; border: 5px solid #fff; border-radius: 12px 10px 13px 9px; background: var(--c); color: var(--t); font-size: 20px; cursor: pointer; animation: ta-flip .22s ease-out; }
+.ta-office .crew button { display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; min-height: 164px; margin-top: 6px; border: 5px solid #fff; border-radius: 12px 10px 13px 9px; background: var(--c); color: var(--t); font-size: 24px; cursor: pointer; animation: ta-flip .22s ease-out; }
 .ta-office .crew li:nth-child(odd) button { rotate: -1.500deg; }
 .ta-office .crew li:nth-child(even) button { rotate: 1.200deg; }
 .ta-office .crew b { font-weight: 400; }
-.ta-office .crew svg { width: 64px; height: 64px; }
+.ta-office .crew svg { width: 76px; height: 76px; }
 .ta-office .crew .off :is(img, .noface) { filter: grayscale(1); opacity: .45; }
 .ta-office .crew .off button { border: 3px dashed #fff; background: none; color: #fff; }
 .ta-office .crew button:disabled { cursor: default; opacity: .7; }
@@ -237,9 +251,9 @@ body.ta {
   .ta-say { font-size: 21px; padding-inline: 14px; }
   .ta-say img { width: 64px; height: 64px; }
   .ta-office .crew { gap: 6px; }
-  .ta-office .crew img, .noface { width: 76px; height: 76px; }
-  .ta-office .crew button { min-height: 120px; border-width: 4px; font-size: 16px; }
-  .ta-office .crew svg { width: 52px; height: 52px; }
+  .ta-office .crew { margin-top: 6px; }
+  .ta-office .crew button { min-height: 128px; border-width: 4px; font-size: 17px; }
+  .ta-office .crew svg { width: 56px; height: 56px; }
   .ta-office nav { width: 100%; }
   .ta-office nav button { flex: 1; padding: 0 4px; }
   .ta .acts button { padding-inline: 16px; font-size: 18px; }

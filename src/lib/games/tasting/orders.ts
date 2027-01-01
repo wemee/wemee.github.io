@@ -56,7 +56,7 @@ export function aim(order: Order, me: Mate, shopper: Spot & { dir: Dir }, team: 
 }
 
 /** 從 cell 出去要走哪邊：不回頭，選踏出去那格離瞄準點直線最近的；一樣近就上、左、下、右 */
-export function pick(grid: Grid, cell: number, heading: Dir, target: Spot): Dir {
+export function pick(grid: Pick<Grid, 'next' | 'xs' | 'ys'>, cell: number, heading: Dir, target: Spot): Dir {
   const no = back(heading);
   let best = no;
   let least = Infinity;

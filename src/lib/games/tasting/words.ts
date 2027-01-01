@@ -12,7 +12,7 @@ export const START = { touch: '滑一下，換你', keys: '按方向鍵，換你
 
 export const NAME: Record<ClerkId, string> = { jerky: '肉乾姐', mochi: '麻糬妹', milk: '鮮乳哥', orange: '柳丁弟' };
 export const GOODS: Record<ClerkId, string> = { jerky: '肉乾', mochi: '麻糬', milk: '鮮乳', orange: '柳丁' };
-const THEY: Record<ClerkId, string> = { jerky: '她', mochi: '她', milk: '他', orange: '他' };
+export const THEY: Record<ClerkId, string> = { jerky: '她', mochi: '她', milk: '他', orange: '他' };
 export const WHEN: Record<Scene, string> = { day: '平日下午', sale: '週年慶', closing: '打烊後' };
 const FLOOR: Record<Scene, string> = { day: 'B1', sale: 'B2', closing: 'B3' };
 const SCENES: readonly Scene[] = ['day', 'sale', 'closing'];
@@ -74,7 +74,7 @@ export const WHAT = '剛剛怎麼了？';
 
 /* ---------- 四招 ---------- */
 
-export const TRICKS: readonly TrickId[] = ['yield', 'shoo', 'train', 'lure'];
+export const TRICKS: readonly TrickId[] = ['yield', 'shoo', 'lure', 'train'];
 export const TRICK_NAME: Record<TrickId, string> = { yield: '讓路', shoo: '嚇跑', train: '排隊', lure: '帶走' };
 export const HINT: Record<TrickId, string> = {
   yield: '麻糬妹迎面來，你就迎面走過去。',
@@ -147,3 +147,9 @@ export const TIP = {
   best: '今天沒有更好的派法了。',
   few: (n: number, all: number) => `${all} 種派法，超過七成的只有 ${n} 種。`,
 };
+
+/* ---------- 頁面下方的標題（內文在 Rules.astro，用系統字） ---------- */
+
+export const PAGE = { rules: '他們的規矩', source: '其實是 1980 年的四隻鬼', try: '點一格，讓他走過去' };
+/** 示範圖上的字 */
+export const MARKS = '你！肉麻鮮柳';

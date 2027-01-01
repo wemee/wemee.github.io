@@ -31,12 +31,12 @@ export function createSlip(sheet: HTMLElement, view: View, hooks: Hooks) {
       face = who ? view.portrait(who.clerk) : '';
       sheet.className = 'ta-sheet ta-slip';
       sheet.innerHTML = `
-        <div class="paper" tabindex="-1" role="document">
+        <div class="slot"><div class="paper">
           <h2>${PAPER.shop}</h2><p>${PAPER.slip}</p>
           <ul>${rows.map(html).join('')}</ul>
           ${face ? `<img src="${face}" alt="" width="84" height="84">` : ''}
           <p class="truth">${PAPER.truth}</p>
-        </div>
+        </div></div>
         <div class="acts">
           <button type="button" class="go" data-again>${UI.again}</button>
           <button type="button" data-office>${UI.duty}</button>
@@ -51,6 +51,7 @@ export function createSlip(sheet: HTMLElement, view: View, hooks: Hooks) {
       on('office', hooks.duty);
       on('share', (b) => void share(b));
       on('rewatch', hooks.rewatch);
+      delete sheet.dataset.done;
       sheet.hidden = false;
       const paper = sheet.querySelector<HTMLElement>('.paper')!;
       // 一格一格往上吐，像真的熱感紙

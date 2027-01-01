@@ -39,7 +39,15 @@ import { LEAD, START, TITLE, TRICKS, TRICK_NAME, UI } from '@/lib/games/tasting/
   <p class="ta-pause" data-pause hidden><b>{UI.pause}</b><span>{UI.resume}</span></p>
 
   <div class="ta-sheet" data-sheet hidden></div>
-  <div class="ta-doors" data-doors hidden aria-hidden="true"><i></i><i></i><div><b data-deck></b><span data-deck-name></span></div></div>
+  <div class="ta-doors" data-doors hidden aria-hidden="true">
+    <i></i><i></i>
+    <div class="dial"><svg viewBox="0 0 240 118">
+      <path d="M12 112a108 108 0 0 1 216 0z" fill="#fff7e6" stroke="#fff" stroke-width="8" /><path d="M30 112a90 90 0 0 1 180 0" fill="none" stroke="#2b1250" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round" />
+      {['B1', 'B2', 'B3'].map((f, i) => <text x={120 + [-55, 0, 55][i]} y={[84, 54, 84][i]} text-anchor="middle">{f}</text>)}
+      <path class="hand" d="M114 112 120 62l6 50z" /><circle cx="120" cy="112" r="11" fill="#e0241b" />
+    </svg></div>
+    <div class="plate"><b data-deck></b><span data-deck-name></span></div>
+  </div>
   <p class="sr" data-live aria-live="polite"></p>
 </section>
 

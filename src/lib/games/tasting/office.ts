@@ -1,4 +1,5 @@
 /** 換你當樓管：早會發牌子、開店看戲、下班看成績。班表與算法在 days.ts */
+import { read, write } from '@/lib/kit';
 import type { Act } from './act';
 import { DAYS, GAMES, luckOf, queueOf, rankOf, rateOf, spread, type Day } from './days';
 import type { Hud } from './hud';
@@ -37,6 +38,9 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
   let queued = false;
   let ended: { caught: boolean; rate: number; rank: number; of: number } | null = null;
 
+  /** 攔到過的那幾天 */
+  const done = new Set<number>(read<number[]>('tasting:duty', [], Array.isArray));
+
   const click = (name: string, run: (b: HTMLButtonElement, i: number) => void) =>
     sheet.querySelectorAll<HTMLButtonElement>(`[data-${name}]`).forEach((b, i) => (b.onclick = () => run(b, i)));
   const show = (kind: string, html: string) => {
@@ -59,7 +63,7 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     hooks.mode('brief');
     show('brief', `
       <header><h2>${DUTY.title}</h2>
-        <nav>${DUTY.days.map((d, i) => `<button type="button" data-day aria-pressed="${i === index}">${d}</button>`).join('')}</nav></header>
+        <nav>${DUTY.days.map((d, i) => `<button type="button" data-day ${done.has(i) ? 'data-done' : ''} aria-pressed="${i === index}">${d}</button>`).join('')}</nav></header>
       <p class="note"><b>${floorOf(level)} ${WHEN[sceneOf(level)]}</b>${DUTY.brief[index]}</p>
       <ul class="crew">${CLERKS.map((id) => `<li data-who="${id}" ${orders[id] ? '' : 'class="off"'}>${face(id)}<span>${NAME[id]}</span>
         <button type="button" data-card="${id}" ${day.staff.includes(id) ? '' : 'disabled'} aria-label="${NAME[id]}：${orders[id] ? ORDER[orders[id]!] : OFF}">${card(id)}</button></li>`).join('')}</ul>
@@ -158,6 +162,7 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     const rate = rateOf(orders, level);
     const rank = rankOf(all, rate);
     ended = { caught, rate, rank, of: all.length };
+    if (caught) write('tasting:duty', [...done.add(index)]);
     const line = caught ? DUTY.caught(secs, by!) : DUTY.lost[f.left ? 1 : 0];
     void hooks.perform(async (a) => {
       a.scene();

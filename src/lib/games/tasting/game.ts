@@ -6,7 +6,7 @@ import { best, createKeys, createLoop, debug, damp, onGesture, read, reducedMoti
 import { Act } from './act';
 import { createCustomer, HABITS, type Customer } from './customer';
 import { createHud } from './hud';
-import { gridOf } from './maps';
+import { CLERKS, gridOf } from './maps';
 import { createOffice } from './office';
 import { createSlip } from './slip';
 import { newLedger, note, type Ledger } from './receipt';
@@ -24,6 +24,8 @@ export type Mode = 'demo' | 'play' | 'slip' | 'brief' | 'duty' | 'done';
 const DIR: Record<Direction, Dir> = { up: 0, left: 1, down: 2, right: 3 };
 /** 自己演的這一局還很新、身邊也沒人的時候，直接把身體交給你，不重來 */
 const FRESH = 20 * TICKS;
+/** 開場演的這幾局挑過：三秒撿到折價券喊殺價，十秒左右成交，一分鐘內不會被攔 */
+const OPENING = [150, 327, 382, 399, 413];
 const SAFE = 4;
 /** 看穿從暗到亮要幾秒 */
 const DIM = 0.55;
@@ -123,6 +125,14 @@ export function startTasting(stage: HTMLElement): void {
 
   /* ---------- 演出 ---------- */
 
+  /** 推近看一格；靠牆時往場中間拉一點，不要拍到一半是店外 */
+  function zoom(x: number, y: number, times: number): void {
+    if (still) return;
+    const wide = stage.clientWidth > stage.clientHeight;
+    const [mx, my] = wide ? [5, 5] : [3.6, 6];
+    look.focus = { x: Math.min(18 - mx, Math.max(mx, x)), y: Math.min(20 - my, Math.max(my, y)), zoom: times };
+  }
+
   const later = new Map<string, { left: number; run: () => void }>();
   /** 過幾秒做一件事；同名的會蓋掉前一個 */
   const after = (name: string, seconds: number, run: () => void) => later.set(name, { left: seconds, run });
@@ -217,8 +227,9 @@ export function startTasting(stage: HTMLElement): void {
     stage.dataset.scene = now.scene;
   }
 
+  let shows = 0;
   function startDemo(): void {
-    const seed = Math.floor(Math.random() * 1e6);
+    const seed = shows++ ? Math.floor(Math.random() * 1e6) : OPENING[Math.floor(Math.random() * OPENING.length)];
     seat(new TastingCore({ seed }), createCustomer(seed + 1, HABITS.demo));
     setMode('demo');
     label();
@@ -247,10 +258,8 @@ export function startTasting(stage: HTMLElement): void {
         seat(new TastingCore({ level }), null);
         // 大家站好的那一秒先過掉：你一滑，腳就要動
         while (now.phase === 'ready') advance(null);
-        if (!still) {
-          look.focus = { x: now.shopper.x, y: now.shopper.y, zoom: 1.35 };
-          after('focus', 0.45, () => (look.focus = null));
-        }
+        zoom(now.shopper.x, now.shopper.y, 1.35);
+        after('focus', 0.45, () => (look.focus = null));
       }
       setMode('play');
       label();
@@ -389,7 +398,7 @@ export function startTasting(stage: HTMLElement): void {
     hud.say(null);
     hud.tell(`${W.NAME[by]}：${W.PITCH[by][0]} ${W.purse(now.bills)}`);
     const at = { x: now.shopper.x, y: now.shopper.y };
-    if (!still) look.focus = { ...at, zoom: 2.2 };
+    zoom(at.x, at.y, 2.2);
     await a.wait(still ? 0.1 : 0.28);
     talk.say(by, W.PITCH[by][Math.min(2, book.bought.filter((b) => b === by).length - 1)], 1.7);
     await a.wait(0.5);
@@ -460,7 +469,7 @@ export function startTasting(stage: HTMLElement): void {
     });
     look.only = null;
     const truth = reel.lines.length > 1 ? W.TRUTH : W.ALONE;
-    if (!still) look.focus = { x: now.shopper.x, y: now.shopper.y, zoom: 1.5 };
+    zoom(now.shopper.x, now.shopper.y, 1.5);
     hud.say(truth[0]);
     cue('caption');
     await a.wait(1.2);
@@ -505,6 +514,8 @@ export function startTasting(stage: HTMLElement): void {
 
   async function upstairs(a: Act): Promise<void> {
     open(a, 'clear');
+    el.what.hidden = true;
+    dim = 0;
     talk.clear();
     later.delete('trick');
     look.only = null;
@@ -529,7 +540,7 @@ export function startTasting(stage: HTMLElement): void {
     const shut = (k: number) => el.doors.style.setProperty('--shut', String(k));
     el.deck.textContent = from;
     el.deckName.textContent = '';
-    el.doors.dataset.to = '';
+    el.doors.dataset.to = now.scene;
     el.doors.hidden = false;
     cue('door');
     await a.wait(still ? 0.15 : 0.42, (k) => shut(still ? 1 : 1 - (1 - k) ** 3));
@@ -627,7 +638,7 @@ export function startTasting(stage: HTMLElement): void {
     async stageAt(level, duty) {
       const swap = () => {
         seat(new TastingCore({ level, duty }), null);
-        hud.floor(W.floorOf(level), W.WHEN[now.scene]);
+        label();
       };
       if (core.floor.id === W.sceneOf(level)) swap();
       else await ride(act!, W.floorOf(now.level), swap);
@@ -638,7 +649,6 @@ export function startTasting(stage: HTMLElement): void {
       known = true;
       see = true;
       hud.see(true);
-      hud.floor(W.floorOf(level), W.WHEN[now.scene]);
       dim = 1;
       greeted.clear();
       setMode('duty');
@@ -753,6 +763,8 @@ export function startTasting(stage: HTMLElement): void {
   void view.ready.then(() => {
     loop.start();
     stage.dataset.ready = '';
+    // 下面的示範圖借大頭照去用
+    window.dispatchEvent(new CustomEvent('tasting:faces', { detail: Object.fromEntries(CLERKS.map((id) => [id, view.portrait(id)])) }));
     const duty = new URLSearchParams(location.search).get('duty');
     if (duty !== null) void toOffice(Math.max(0, Math.min(3, Number(duty) - 1 || 0)));
   });

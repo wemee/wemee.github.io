@@ -1,7 +1,7 @@
 /** 被攔下那一段的重播：剪哪幾秒、旁白依序講誰。純函式，畫面在 game.ts */
 import { CLERKS } from './maps';
 import { TICKS } from './rules';
-import type { Clerk, ClerkId, Order, PlayFrame } from './types';
+import type { ClerkId, Order, PlayFrame } from './types';
 
 /** 重播放幾倍速 */
 export const SLOW = 0.62;
@@ -29,14 +29,14 @@ export interface Tape {
 }
 
 /** 線頭那一格站著誰：resting 的人也算，拉線只看位置 */
-function pulledFrom(frame: PlayFrame, clerk: Clerk): ClerkId | null {
-  const from = clerk.via?.from;
+function pulledFrom(frame: PlayFrame, id: ClerkId): ClerkId | null {
+  const from = frame.clerks.find((c) => c.id === id)!.via?.from;
   if (!from) return null;
   let best: ClerkId | null = null;
   let least = 1;
   for (const c of frame.clerks) {
     const far = Math.hypot(c.x - from.x, c.y - from.y);
-    if (c.id !== clerk.id && far < least) [best, least] = [c.id, far];
+    if (c.id !== id && far < least) [best, least] = [c.id, far];
   }
   return best;
 }
@@ -51,21 +51,26 @@ export function cutTape(log: readonly PlayFrame[]): Tape | null {
   const chasing = recent.slice(recent.findLastIndex((f) => f.resting || f.haggle > 0) + 1);
   const clean = chasing.length >= LEAST * TICKS;
   const reel = clean ? chasing : recent;
-  const began = (id: ClerkId) => reel.findIndex((f) => f.clerks.some((c) => c.id === id && (c.mood === 'work' || c.mood === 'stall')));
-  // 剛走出服務台的人排後面講，講到他的時候他的線才會在地上
-  const cast = CLERKS.filter((id) => id !== by && began(id) >= 0 && began(id) < reel.length * 0.7).sort((a, b) => began(a) - began(b));
-  // 人少就剪短一點，一句話不要撐十秒
-  const frames = reel.slice(-Math.round(Math.min(BACK, 1.6 + 1.1 * (cast.length + 1)) * TICKS));
-  const rules = [...cast, by].map((id) => ({ clerk: id, rule: last.clerks.find((c) => c.id === id)!.order as Line['rule'] }));
-  const lines = rules.map(({ clerk, rule }, i): Line => {
-    // 講到他的時候他在做什麼
-    const [from, to] = spans(rules)[i].map((k) => Math.floor(k * (frames.length - 1)));
-    const mine = frames.slice(from, to + 1).flatMap((f) => f.clerks.filter((c) => c.id === clerk).map((c) => ({ f, c })));
-    const pull = mine.find(({ c }) => c.via);
-    const idle = mine.filter(({ c }) => c.mood === 'stall').length > mine.length / 2;
-    return { clerk, rule: idle ? 'passing' : rule, from: pull ? pulledFrom(pull.f, pull.c) : null };
-  });
-  return { frames, lines, by, clear: clean && lines.length > 1 };
+  const moodAt = (f: PlayFrame, id: ClerkId) => f.clerks.find((c) => c.id === id)!.mood;
+  let cast = CLERKS.filter((id) => id !== by && (moodAt(last, id) === 'work' || moodAt(last, id) === 'stall'));
+  for (;;) {
+    const rules = [...cast, by].map((id) => ({ clerk: id, rule: last.clerks.find((c) => c.id === id)!.order as Line['rule'] }));
+    // 人少就剪短一點，一句話不要撐十秒
+    const frames = reel.slice(-Math.round(Math.min(BACK, 1.6 + 1.1 * rules.length) * TICKS));
+    const turns = spans(rules).map((span) => span.map((k) => Math.floor(k * (frames.length - 1))));
+    // 講到他的時候他還沒走出來，就不要講他
+    const late = cast.find((_, i) => !['work', 'stall'].includes(moodAt(frames[(turns[i][0] + turns[i][1]) >> 1], cast[i])));
+    if (late) {
+      cast = cast.filter((id) => id !== late);
+      continue;
+    }
+    const lines = rules.map(({ clerk, rule }, i): Line => {
+      const mid = frames[(turns[i][0] + turns[i][1]) >> 1];
+      const pull = [...frames.slice(turns[i][0]), ...frames].find((f) => f.clerks.some((c) => c.id === clerk && c.via));
+      return { clerk, rule: moodAt(mid, clerk) === 'stall' ? 'passing' : rule, from: pull ? pulledFrom(pull, clerk) : null };
+    });
+    return { frames, lines, by, clear: clean && lines.length > 1 };
+  }
 }
 
 /** 長的句子多留一點時間 */
