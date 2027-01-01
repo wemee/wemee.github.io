@@ -16,7 +16,7 @@ export type Tune = Scene | 'duty';
 
 export type CueName =
   | 'start' | 'rewind' | 'lights-out' | 'lights-on' | 'caption' | 'bill' | 'door'
-  | 'ding' | 'print' | 'stamp' | 'card' | 'over' | 'win' | 'lose';
+  | 'ding' | 'print' | 'stamp' | 'card' | 'treat' | 'over' | 'win' | 'lose';
 
 export interface Sound {
   /** 換配樂；null 停。再回到同一首時從下一句開頭接，不倒回第一小節 */
@@ -402,6 +402,18 @@ interface Shape {
   cut?: Cut;
 }
 interface Tone extends Shape { f: number; to?: number; glide?: number; type?: OscillatorType; wobble?: AudioNode; detune?: number }
+
+/** 發票機吐紙：每一行什麼時候開始、響多久（秒），行有長短。收據的動畫也照這份走 */
+export const FEED: readonly { at: number; long: number }[] = (() => {
+  let at = 0;
+  return Array.from({ length: 15 }, (_, i) => {
+    const row = { at, long: [0.07, 0.05, 0.085, 0.06][i % 4] };
+    at += row.long + 0.045;
+    return row;
+  });
+})();
+/** 吐完之後什麼時候撕下來 */
+export const TEAR = FEED[14].at + FEED[14].long + 0.135;
 
 /** 同時發聲上限。手機喇叭分不出更多，再多只會糊掉又吃電 */
 export const MAX_MUSIC = 30;
@@ -840,14 +852,11 @@ export function createDeck(ctx: BaseAudioContext, out: AudioNode) {
     },
     /** 發票機：一行一行吐，行有長短，最後撕下來 */
     print(t) {
-      let at = 0;
-      for (let i = 0; i < 15; i++) {
-        const long = [0.07, 0.05, 0.085, 0.06][i % 4];
+      FEED.forEach(({ at, long }, i) => {
         tone(fx, t + at, { type: 'square', f: 205 + (i % 3) * 14, g: 0.1, a: 0.003, h: long, r: 0.008, pan: -0.1, cut: { type: 'bandpass', f: 1700, q: 1 } });
         hiss(fx, t + at, { g: 0.3, a: 0.003, h: long, r: 0.008, pan: 0.1, cut: { type: 'bandpass', f: 3900, q: 1.6 } });
-        at += long + 0.045;
-      }
-      for (let i = 0; i < 5; i++) hiss(fx, t + at + 0.09 + i * 0.02, { g: 0.42 + i * 0.08, a: 0.002, r: 0.03, cut: { type: 'bandpass', f: 2600 + i * 500, q: 0.7 } });
+      });
+      for (let i = 0; i < 5; i++) hiss(fx, t + TEAR + i * 0.02, { g: 0.42 + i * 0.08, a: 0.002, r: 0.03, cut: { type: 'bandpass', f: 2600 + i * 500, q: 0.7 } });
     },
     stamp(t) {
       tone(fx, t, { type: 'triangle', f: 1500, to: 900, g: 0.12, a: 0.001, r: 0.02 });
@@ -860,6 +869,10 @@ export function createDeck(ctx: BaseAudioContext, out: AudioNode) {
     card(t) {
       hiss(fx, t, { g: 0.65, a: 0.002, r: 0.04, cut: { type: 'bandpass', f: 4600, to: 1900, q: 0.9 } });
       marimba(t + 0.02, midi(['F#4', 'D5', 'B4', 'A4'][card++ % 4]) + scale.key, 0.28);
+    },
+    /** 特賣擺出來了：往上叮兩聲，小小的。收走的時候是同兩個音往下 */
+    treat(t) {
+      [71, 76].forEach((p, i) => chime(t + i * 0.11, inKey(p), 0.13, i * 0.2 - 0.1, i ? 0.8 : 0.3));
     },
     /** 錢包空了：動機倒著走回去，停在一個沒解決的和弦 */
     over(t) {

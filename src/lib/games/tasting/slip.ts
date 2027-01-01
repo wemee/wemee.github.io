@@ -2,7 +2,7 @@
 import { shareCanvas } from '@/lib/kit';
 import type { Act } from './act';
 import { nemesis, paid, rowsOf, type Ledger, type Row } from './receipt';
-import type { CueName } from './sound';
+import { FEED, TEAR, type CueName } from './sound';
 import type { View } from './types';
 import { PAPER, shareText, TITLE, UI, WHAT } from './words';
 
@@ -54,17 +54,14 @@ export function createSlip(sheet: HTMLElement, view: View, hooks: Hooks) {
       delete sheet.dataset.done;
       sheet.hidden = false;
       const paper = sheet.querySelector<HTMLElement>('.paper')!;
-      // 一格一格往上吐，像真的熱感紙
-      const steps = rows.length + 3;
-      let step = -1;
-      await a.wait(1.7, (k) => {
-        const s = Math.ceil(k * steps);
-        if (s === step) return;
-        step = s;
-        paper.style.setProperty('--out', String(s / steps));
-        if (k > 0 && k < 1) hooks.cue('print');
+      // 一行一行往上吐，每一行跟著印表機的聲音走；吐完停一下才撕
+      hooks.cue('print');
+      await a.wait(TEAR, (k) => {
+        const t = k * TEAR;
+        const rows = FEED.reduce((n, { at, long }) => n + Math.min(1, Math.max(0, (t - at) / long)), 0);
+        paper.style.setProperty('--out', String(rows / FEED.length));
       });
-      paper.style.setProperty('--out', '1');
+      paper.dataset.torn = '';
       sheet.dataset.done = '';
       sheet.querySelector<HTMLElement>('[data-again]')!.focus({ preventScroll: true });
     },
