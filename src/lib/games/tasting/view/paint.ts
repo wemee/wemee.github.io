@@ -2,19 +2,28 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, type Texture } from 'three';
 import { createRng } from '@/lib/kit';
 import signUrl from './sign.woff2?url';
+import { BAG_WORD, BANNER_WORDS, COUPON_WORD, DEAL_WORDS, FEST_WORDS, FLAG_WORDS, PRICE_WORDS, SPECIAL_WORD, STALL_WORDS } from './words';
 
 export interface Tile { x: number; y: number; w: number; h: number }
-const S = 2048, T = 512, PAD = 6;
-const tile = (cx: number, cy: number, w = 1, h = 1): Tile => ({ x: (cx * T + PAD) / S, y: (cy * T + PAD) / S, w: (w * T - PAD * 2) / S, h: (h * T - PAD * 2) / S });
+const S = 2048, T = 512, H = T * 5, PAD = 6;
+/** 第幾欄第幾列；後面四個是只取這一格裡的哪一塊（0～1） */
+const tile = (cx: number, cy: number, x0 = 0, y0 = 0, x1 = 1, y1 = 1): Tile => ({ x: ((cx + x0) * T + PAD) / S, y: ((cy + y0) * T + PAD) / H, w: ((x1 - x0) * T - PAD * 2) / S, h: ((y1 - y0) * T - PAD * 2) / H });
 
-export const WHITE: Tile = { x: 3.5 * T / S, y: 3.5 * T / S, w: 0, h: 0 };
+export const WHITE: Tile = { x: 3.5 * T / S, y: 3.5 * T / H, w: 0, h: 0 };
 export const ORANGE = tile(0, 0), JERKY = tile(1, 0), DAIFUKU = tile(2, 0), POWDER = tile(3, 0);
 /** 小塊肉乾只取貼圖的一角，芝麻才不會小到變雜點 */
-export const JERKY_BIT: Tile = { x: 1.3 * T / S, y: 0.3 * T / S, w: 0.3 * T / S, h: 0.3 * T / S };
+export const JERKY_BIT = tile(1, 0, 0.3, 0.3, 0.6, 0.6);
 export const CARTON = tile(0, 1), COW = tile(1, 1), FLAG = tile(2, 1), COUPON = tile(3, 1);
 export const PEEL = tile(0, 2), ARROW = tile(1, 2), SALE = tile(2, 2), BAG = tile(3, 2);
+export const ROOF = tile(0, 3), CUP = tile(1, 3), MELON = tile(2, 3);
+/** 四張成交價格標 */
+export const TAGS = [0, 1, 2, 3].map((i) => tile(0, 4, (i % 2) / 2, (i >> 1) / 2, (i % 2) / 2 + 0.5, (i >> 1) / 2 + 0.5));
+/** 週年慶垂下來的直布條三款，與橫的一條 */
+export const BANNERS = [0, 1, 2].map((i) => tile(1, 4, i / 3, 0, (i + 1) / 3, 1)), STRIP = tile(2, 4, 0, 0, 1, 1 / 3), PRICE = tile(2, 4, 0, 0.4, 1, 1);
 
-export const SIGN = 'Tasting Sign';
+const SIGN = 'Tasting Sign';
+/** 子集裡沒有的字先用系統字頂著 */
+export const SIGN_FONT = `"${SIGN}", "PingFang TC", "Noto Sans TC", sans-serif`;
 let font: Promise<unknown> | null = null;
 /** 招牌字要先到：立體字是拿它的外形灌出來的 */
 export const signFont = () => (font ??= (async () => { const f = new FontFace(SIGN, `url(${signUrl})`); document.fonts.add(await f.load()); })());
@@ -97,7 +106,7 @@ function powder(c: Ctx) {
 
 /** 招牌字的共用寫法：粗字、外面一圈厚邊 */
 function word(c: Ctx, text: string, x: number, y: number, size: number, fill: string, edge?: string, width = 0) {
-  c.font = `${size}px "${SIGN}"`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.font = `${size}px ${SIGN_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const m = c.measureText(text), dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
   if (edge) { c.strokeStyle = edge; c.lineWidth = width; c.strokeText(text, x, y + dy); }
   c.fillStyle = fill; c.fillText(text, x, y + dy);
@@ -106,7 +115,7 @@ function word(c: Ctx, text: string, x: number, y: number, size: number, fill: st
 function carton(c: Ctx) {
   c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 512, 512);
   c.fillStyle = '#1f5be0'; c.beginPath(); c.moveTo(0, 0); c.lineTo(512, 0); c.lineTo(512, 120); c.bezierCurveTo(400, 210, 330, 70, 210, 140); c.bezierCurveTo(130, 190, 60, 120, 0, 170); c.fill();
-  word(c, '鮮', 256, 268, 220, '#1f5be0'); word(c, '乳', 256, 430, 150, '#1f5be0');
+  word(c, STALL_WORDS.milk[0], 256, 268, 236, '#1f5be0'); word(c, STALL_WORDS.milk[1], 256, 434, 140, '#1f5be0');
 }
 function cow(c: Ctx) {
   c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#1f5be0';
@@ -114,12 +123,12 @@ function cow(c: Ctx) {
 }
 function flag(c: Ctx) {
   c.fillStyle = '#e2231f'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#fff3d8'; c.fillRect(0, 42, 512, 428); c.fillStyle = '#e2231f'; c.fillRect(0, 58, 512, 396);
-  word(c, '試吃', 256, 258, 232, '#fff3d8');
+  word(c, FLAG_WORDS, 256, 258, 232, '#fff3d8');
 }
 function coupon(c: Ctx) {
   c.fillStyle = '#ffd21f'; c.fillRect(0, 0, 512, 512);
   c.strokeStyle = '#e2231f'; c.lineWidth = 26; c.strokeRect(36, 36, 440, 440);
-  word(c, '折', 256, 260, 372, '#e2231f');
+  word(c, COUPON_WORD, 256, 260, 372, '#e2231f');
 }
 function peel(c: Ctx) {
   const rng = createRng(3);
@@ -135,11 +144,54 @@ function sale(c: Ctx) {
   c.fillStyle = '#e2231f'; c.fillRect(0, 0, 512, 512);
   c.fillStyle = '#ffd21f'; c.beginPath();
   for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU, r = i % 2 ? 236 : 196; c.lineTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); }
-  c.fill(); word(c, '特', 256, 262, 250, '#e2231f');
+  c.fill(); word(c, SPECIAL_WORD, 256, 262, 250, '#e2231f');
 }
 function bag(c: Ctx) {
   c.fillStyle = '#e0a45e'; c.fillRect(0, 0, 512, 512); c.globalAlpha = 0.35; c.fillStyle = '#c98a45'; for (let x = 0; x < 512; x += 26) c.fillRect(x, 0, 6, 512);
-  c.globalAlpha = 1; circle(c, 256, 270, 170, '#e2231f'); word(c, '買', 256, 272, 210, '#ffe9c6');
+  c.globalAlpha = 1; circle(c, 256, 270, 170, '#e2231f'); word(c, BAG_WORD, 256, 272, 210, '#ffe9c6');
+}
+
+/** 盒頂：乳牛斑，靠屋簷一道白浪 */
+function roof(c: Ctx) {
+  cow(c); c.fillStyle = '#1f5be0'; c.fillRect(0, 400, 512, 112); c.fillStyle = '#fffaf0'; c.beginPath(); c.moveTo(0, 430); for (let x = 0; x <= 512; x += 32) c.lineTo(x, 420 + Math.sin(x / 41) * 16); c.lineTo(512, 400); c.lineTo(0, 400); c.fill();
+}
+/** 試飲杯的外圈，左右要接得起來 */
+function cup(c: Ctx) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#1f5be0';
+  for (const [x, y, a, b] of [[70, 190, 62, 120], [236, 330, 70, 130], [400, 160, 66, 110], [512, 400, 40, 90], [0, 400, 40, 90]]) { c.beginPath(); c.ellipse(x, y, a, b, 0.3, 0, TAU); c.fill(); }
+}
+function melon(c: Ctx) {
+  const rng = createRng(17);
+  c.fillStyle = '#9cc255'; c.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 300; i++) { c.globalAlpha = 0.25; circle(c, rng.range(0, 512), rng.range(0, 512), rng.range(6, 26), rng.pick(['#86b043', '#b2d46c'])); }
+  // 網紋：亂點連到最近的鄰居，粗細不一
+  c.globalAlpha = 1; c.strokeStyle = '#f1edc4'; c.lineCap = 'round';
+  const dots = Array.from({ length: 150 }, (_, i) => [((i % 15) + rng.range(0.1, 0.9)) * 34.2, (((i / 15) | 0) + rng.range(0.1, 0.9)) * 51.2]);
+  for (const [x, y] of dots) for (const [u, v] of [...dots].sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y)).slice(1, 4)) { c.lineWidth = rng.range(3, 8); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + u) / 2 + rng.range(-8, 8), (y + v) / 2 + rng.range(-8, 8), u, v); c.stroke(); }
+}
+/** 成交價格標：一張比一張大聲。字直接壓到邊 */
+function tags(c: Ctx) {
+  const look = [['#ffe100', '#e5281f'], ['#ff7a14', '#ffffff'], ['#ff4f8f', '#ffe100'], ['#e5141f', '#ffe100']];
+  DEAL_WORDS.forEach((text, i) => {
+    c.save(); c.translate((i % 2) * 256, (i >> 1) * 256); c.beginPath(); c.rect(0, 0, 256, 256); c.clip();
+    c.fillStyle = look[i][0]; c.fillRect(0, 0, 256, 256);
+    if (i > 1) { c.fillStyle = i > 2 ? '#ff5a1f' : '#ff74a8'; for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + Math.cos(a) * 240, 128 + Math.sin(a) * 240); c.lineTo(128 + Math.cos(a + 0.26) * 240, 128 + Math.sin(a + 0.26) * 240); c.fill(); } }
+    if (text.length > 2) { word(c, text.slice(0, 2), 128, 82, 94, look[i][1], '#7a0410', 16); word(c, text.slice(2), 128, 176, 94, look[i][1], '#7a0410', 16); } else word(c, text, 128, 130, 112, look[i][1], i === 0 ? '#ffffff' : '#a3102a', 18);
+    c.restore();
+  });
+}
+const RED = '#e0141d', GOLD = '#ffe14a';
+function banners(c: Ctx) {
+  BANNER_WORDS.forEach((text, i) => {
+    const x = (i * 512) / 3, w = 512 / 3, n = text.length, size = Math.min(132, 440 / n);
+    c.fillStyle = i === 1 ? '#ffd21f' : RED; c.fillRect(x, 0, w, 512); c.fillStyle = i === 1 ? RED : GOLD; c.fillRect(x, 0, w, 20); c.fillRect(x, 492, w, 20);
+    [...text].forEach((ch, k) => word(c, ch, x + w / 2, 40 + (432 * (k + 0.5)) / n, size, i === 1 ? RED : k === 2 && n === 5 ? GOLD : '#fff6e0'));
+  });
+}
+function strips(c: Ctx) {
+  c.fillStyle = RED; c.fillRect(0, 0, 512, 171); c.fillStyle = GOLD; c.fillRect(0, 0, 512, 10); c.fillRect(0, 161, 512, 10);
+  [...FEST_WORDS].forEach((ch, i) => word(c, ch, 256 + (i - 1) * 150, 87, 128, '#fff6e0')); for (const x of [46, 466]) circle(c, x, 86, 20, GOLD);
+  c.fillStyle = '#ffffff'; c.fillRect(0, 200, 512, 312); c.strokeStyle = RED; c.lineWidth = 20; c.strokeRect(24, 226, 464, 262); word(c, PRICE_WORDS, 256, 358, 156, RED);
 }
 
 const texture = (canvas: HTMLCanvasElement): Texture => {
@@ -150,9 +202,9 @@ const texture = (canvas: HTMLCanvasElement): Texture => {
 const sheet = (w: number, h: number) => { const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; return [canvas, canvas.getContext('2d')!] as const; };
 
 export function paintAtlas(): Texture {
-  const [canvas, c] = sheet(S, S);
-  c.fillStyle = '#fff'; c.fillRect(0, 0, S, S);
-  [[orange, 0, 0], [jerky, 1, 0], [daifuku, 2, 0], [powder, 3, 0], [carton, 0, 1], [cow, 1, 1], [flag, 2, 1], [coupon, 3, 1], [peel, 0, 2], [arrow, 1, 2], [sale, 2, 2], [bag, 3, 2]].forEach(([draw, x, y]) => {
+  const [canvas, c] = sheet(S, H);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, S, H);
+  [[orange, 0, 0], [jerky, 1, 0], [daifuku, 2, 0], [powder, 3, 0], [carton, 0, 1], [cow, 1, 1], [flag, 2, 1], [coupon, 3, 1], [peel, 0, 2], [arrow, 1, 2], [sale, 2, 2], [bag, 3, 2], [roof, 0, 3], [cup, 1, 3], [melon, 2, 3], [tags, 0, 4], [banners, 1, 4], [strips, 2, 4]].forEach(([draw, x, y]) => {
     c.save(); c.beginPath(); c.rect((x as number) * T, (y as number) * T, T, T); c.clip(); c.translate((x as number) * T, (y as number) * T); (draw as (c: Ctx) => void)(c); c.restore();
   });
   return texture(canvas);
