@@ -170,7 +170,7 @@ export function startTasting(stage: HTMLElement): void {
     mode = next;
     stage.dataset.mode = next;
     const playing = next === 'play';
-    el.see.hidden = !(known && (playing || next === 'duty'));
+    el.see.hidden = !(next === 'duty' || (known && playing));
     el.tricks.hidden = !(known && playing);
     el.duty.hidden = !(known && playing);
     el.fast.hidden = el.quit.hidden = next !== 'duty';
@@ -259,6 +259,8 @@ export function startTasting(stage: HTMLElement): void {
   function play(level: number, run?: TastingCore, dir: Dir | null = null): void {
     void settle().then(() => {
       el.sheet.hidden = true;
+      // 先去當樓管的人還沒被攔過，那一分鐘留著
+      if (!known) see = false;
       book = { ...newLedger(), level };
       if (run) {
         pilot = null;
@@ -450,7 +452,7 @@ export function startTasting(stage: HTMLElement): void {
     clock();
     el.ago.hidden = false;
     hud.say(W.WAIT);
-    await a.wait(0.4);
+    await a.wait(0.4, shoot);
     cue('rewind');
     cue('lights-out');
     dim = 1;
@@ -602,7 +604,7 @@ export function startTasting(stage: HTMLElement): void {
   }
 
   function flip(): void {
-    if (!known || (mode !== 'play' && mode !== 'duty')) return;
+    if (mode !== 'duty' && !(known && mode === 'play')) return;
     see = !see;
     dim = Number(see);
     hud.see(see);
@@ -660,7 +662,6 @@ export function startTasting(stage: HTMLElement): void {
     open(level, duty) {
       const seed = Math.floor(Math.random() * 2 ** 31);
       seat(new TastingCore({ seed, level, duty }), createCustomer(seed * 7919 + 13, HABITS.duty), duty);
-      known = true;
       see = true;
       hud.see(true);
       dim = 1;
@@ -707,7 +708,10 @@ export function startTasting(stage: HTMLElement): void {
   }
   new IntersectionObserver(([entry]) => {
     onStage = entry.intersectionRatio >= 0.75;
-    if (!onStage) pause();
+    if (!onStage) {
+      pause();
+      CLERKS.forEach((_, i) => setTimeout(shoot, 200 + i * 150));
+    }
     listen();
   }, { threshold: [0.75] }).observe(stage);
 
@@ -770,8 +774,12 @@ export function startTasting(stage: HTMLElement): void {
   function opened(): void {
     const duty = new URLSearchParams(location.search).get('duty');
     if (duty !== null) void toOffice(Math.max(0, Math.min(3, Number(duty) - 1 || 0)));
-    // 下面的示範圖也要用。一張一張拍，不要卡住同一幀
-    CLERKS.forEach((id, i) => setTimeout(() => window.dispatchEvent(new CustomEvent('tasting:face', { detail: { id, src: view.portrait(id) } })), 1500 + i * 400));
+  }
+  /** 一張大頭照要拍二十幾毫秒，手機更久：趁畫面停住、或場子捲走的時候拍，一次一張。頁面下方的示範圖也等著用 */
+  const camera = [...CLERKS];
+  function shoot(): void {
+    const id = drawn > 3 && camera.shift();
+    if (id) window.dispatchEvent(new CustomEvent('tasting:face', { detail: { id, src: view.portrait(id) } }));
   }
   const loop = createLoop({ element: stage, update, render, onVisible: (visible) => visible || pause() });
 

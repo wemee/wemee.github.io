@@ -79,7 +79,7 @@ const SIGN = '"Tasting Sign", sans-serif';
 
 async function paint(rows: readonly Row[], face: string): Promise<HTMLCanvasElement> {
   const height = { item: 46, note: 46, line: 30, sum: 62, big: 96 } as const;
-  const H = 300 + rows.reduce((n, r) => n + height[r.kind], 0) + 230;
+  const H = 300 + rows.reduce((n, r) => n + height[r.kind], 0) + 205;
   const canvas = document.createElement('canvas');
   canvas.width = W + 120;
   canvas.height = H + 120;
