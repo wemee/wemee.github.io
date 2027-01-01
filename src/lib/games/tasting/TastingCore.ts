@@ -105,7 +105,7 @@ export class TastingCore extends GameCore<PlayFrame, Dir | null> {
     this.live = {
       tick: 0, phase: 'ready', scene: 'day', food: new Uint8Array(0), left: 0, total: 0,
       shopper: { x: 0, y: 0, dir: 1, moving: false, chew: 0, full: 0, bags: 0 },
-      clerks: [], haggle: 0, special: null, resting: false, level: this.firstLevel, bills: RULES.bills, score: 0,
+      clerks: [], haggle: 0, haggleFull: 0, caughtBy: null, special: null, resting: false, level: this.firstLevel, bills: RULES.bills, score: 0,
     };
     this.stock();
     return this.getState();
@@ -219,7 +219,8 @@ export class TastingCore extends GameCore<PlayFrame, Dir | null> {
     this.idle = true;
     this.chew = this.bite = 0;
     this.haggle = this.deals = 0;
-    s.haggle = 0;
+    s.haggle = s.haggleFull = 0;
+    s.caughtBy = null;
     s.special = null;
     this.trail = [grid.start];
     this.train = 0;
@@ -380,7 +381,7 @@ export class TastingCore extends GameCore<PlayFrame, Dir | null> {
   /** 「算便宜一點啦！」 */
   private scare(): void {
     this.haggle = ticks(this.pace.haggle);
-    this.live.haggle = this.pace.haggle;
+    this.live.haggle = this.live.haggleFull = this.pace.haggle;
     this.deals = 0;
     this.events.push({ type: 'turn', to: 'scared' });
     for (const c of this.live.clerks) {
@@ -553,6 +554,7 @@ export class TastingCore extends GameCore<PlayFrame, Dir | null> {
       p.bags!++;
       if (!this.duty) s.bills--;
       s.phase = !this.duty && s.bills <= 0 ? 'over' : 'caught';
+      s.caughtBy = c.id;
       this.events.push({ type: 'caught', at, clerk: c.id });
       return;
     }

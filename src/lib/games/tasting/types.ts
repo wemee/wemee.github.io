@@ -65,7 +65,11 @@ export interface Frame {
   clerks: Clerk[];
   /** 殺價還剩幾秒，0＝沒有 */
   haggle: number;
-  /** 限時特賣，沒有就是 null */
+  /** 這一次殺價總共幾秒，畫面才知道何時算「快結束」 */
+  haggleFull: number;
+  /** 正被誰攔著；只有 caught（或最後一次攔下的 over）時有 */
+  caughtBy: ClerkId | null;
+  /** 限時特賣，沒有就是 null。kind：0 紅豆麵包、1 布丁、2 炸蝦、3 哈密瓜 */
   special: (Spot & { kind: number; left: number }) | null;
   /** 店員正在「回去顧攤」的時段 */
   resting: boolean;
@@ -114,11 +118,16 @@ export interface Look {
   focus: (Spot & { zoom: number }) | null;
   /** 看穿時只亮這幾個店員的線；null＝全部 */
   only: ClerkId[] | null;
+  /** 這一格直接到位，不要過場（換場、跳時間用） */
+  cut?: boolean;
 }
 
 /** 畫面。拿到 Frame 就畫，不記得任何規則 */
 export interface View {
   readonly canvas: HTMLCanvasElement;
+  /** 字體與貼圖都好了；之前 draw 不會畫東西 */
+  readonly ready: Promise<void>;
+  /** 會同步烤光照，主執行緒停一下（桌機約 0.15 秒）。要在轉場蓋住畫面時才叫 */
   load(floor: Floor, scene: Scene): void;
   /** 位置畫 before→now 之間的 alpha；dt 是真實秒數，給動畫與特效 */
   draw(before: Frame, now: Frame, alpha: number, dt: number, look: Look): void;
@@ -128,6 +137,8 @@ export interface View {
   project(x: number, y: number, height?: number): { x: number; y: number };
   /** 把迷宮留在這個範圍裡（CSS px），其他地方給介面 */
   frame(inset: { top: number; right: number; bottom: number; left: number }): void;
+  /** 店員的大頭照（透明底 PNG data URL），給早會、收據用；ready 之後才能叫 */
+  portrait(id: ClerkId): string;
   resize(): void;
   destroy(): void;
 }

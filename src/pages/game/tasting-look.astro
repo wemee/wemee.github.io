@@ -1,0 +1,19 @@
+---
+import SiteShell from '@/layouts/SiteShell.astro';
+---
+<SiteShell title="試吃：看樣子" description="《我看看就好》的畫面試作" comments={false} bar="none">
+  <meta slot="head" name="robots" content="noindex" />
+  <h1>試吃：看樣子</h1>
+  <div id="stand"></div>
+</SiteShell>
+
+<style is:global>
+  html, body { margin: 0; background: #ffc83a; }
+  #stand { position: fixed; inset: 0; z-index: 60; overflow: hidden; }
+  astro-dev-toolbar { display: none; }
+</style>
+
+<script>
+  import { mountStand } from '@/lib/games/tasting/view/stand';
+  mountStand(document.querySelector<HTMLElement>('#stand')!);
+</script>
