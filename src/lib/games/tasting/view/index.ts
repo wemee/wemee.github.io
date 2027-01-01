@@ -1,19 +1,23 @@
 /**
  * 畫面引擎：拿到 Frame 就畫，不知道規則。
- * 流程：太陽那張影子 → 俯視光照圖（看穿、打烊才需要）→ 場景 → 移軸模糊與光暈。
+ * 流程：會動的影子 → 俯視光照圖（看穿、打烊才需要）→ 地板底下的倒影 → 場景 → 移軸模糊與光暈。
  */
-import { Color, HalfFloatType, InstancedMesh, LinearFilter, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, RGBAFormat, Scene as World, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type DataTexture, type ShaderMaterial } from 'three';
+import { Color, HalfFloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, RGBAFormat, Scene as World, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type BufferGeometry, type DataTexture, type ShaderMaterial } from 'three';
 import { damp, reducedMotion } from '@/lib/kit';
-import type { Clerk, ClerkId, Floor, Frame, GameEvent, Look, Scene, Spot, View } from '../types';
+import type { ClerkId, Floor, Frame, GameEvent, Look, Scene, Spot, View } from '../types';
+import { createAir, type Torch } from './air';
+import { createFest } from './fest';
+import { createFx, type Fx } from './fx';
+import { BITE, bite, couponShape, heapShape, specialShape, type Heap } from './goods';
 import { LIGHT, lin } from './light';
-import { BITE, bite, buildMall, couponShape, specialShape, spillMap, zoneAt, type Shape } from './mall';
-import { paintAtlas, paintFaces, signFont } from './paint';
-import { Person, disposePerson, type Crew } from './people';
-import { createStage } from './shade';
+import { buildMall, spillMap, tileAt, zoneAt, type Shape } from './mall';
+import { FACE, paintAtlas, paintFaces, signFont } from './paint';
+import { Person, type Crew, type Halt } from './people';
+import { createStage, type Stage } from './shade';
+import { atDetail } from './shapes';
 import { createSight } from './sight';
-import { Mold, roundBox } from './shapes';
 
-/** 0 全開（倒影＋後製）、1 沒有倒影、2 直接畫（沒有後製）。太慢會自己往下降 */
+/** 0 全開、1 倒影與解析度降一級、2 直接畫（沒有倒影與後製）。太慢會自己往下降 */
 export type Tier = 0 | 1 | 2;
 export interface TastingView extends View {
   /** 字體到了、場景烤好了才會 resolve；之前 draw 不會畫東西 */
@@ -25,78 +29,84 @@ export interface TastingView extends View {
 }
 
 const CLERKS: readonly ClerkId[] = ['jerky', 'mochi', 'milk', 'orange'];
-const BURST: Record<ClerkId, string[]> = { jerky: ['#c23a1c', '#ff8a3c'], mochi: ['#ffffff', '#ffb3c8'], milk: ['#ffffff', '#5aa4ff'], orange: ['#ff8a14', '#ffd873'] };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ramp = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const gone = new Matrix4().makeScale(0, 0, 0);
 
 export function createView(host: HTMLElement): TastingView {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-  renderer.autoClear = true; renderer.info.autoReset = false;
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.info.autoReset = false;
   const canvas = renderer.domElement; canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   host.append(canvas);
 
-  const still = reducedMotion(), world = new World(), shadows = new World(), camera = new PerspectiveCamera(16, 1, 8, 220), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  let stage: ReturnType<typeof createStage>, crew: Crew, sight: ReturnType<typeof createSight>;
-  let floorNow: Floor | null = null, sceneNow: Scene = 'day', shape: Shape | null = null, built = false, dead = false, stale = true;
-  let tier: Tier = 0, width = 1, height = 1, time = 0, slow = 0, count = 0, haggle = 0, caught = 0, cheer = 0, shake = 0;
+  const still = reducedMotion(), world = new World(), under = new World(), shadows = new World(), camera = new PerspectiveCamera(16, 1, 8, 220), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let stage: Stage, crew: Crew, sight: ReturnType<typeof createSight>, air: ReturnType<typeof createAir>, fest: ReturnType<typeof createFest>, fx: Fx;
+  let floorNow: Floor | null = null, sceneNow: Scene = 'day', shape: Shape | null = null, built = false, dead = false, stale = true, /** 影子圖至少要畫過一次，沒畫過的深度貼圖一查，整個 draw call 就不見 */ shadowed = false;
+  let tier: Tier = 0, width = 1, height = 1, time = 0, slow = 0, count = 0, haggle = 0, cheer = 0, shake = 0, haltT = -1;
   let inset = { top: 0, right: 0, bottom: 0, left: 0 };
-  const statics: Mesh[] = []; let mirrored: Mesh | null = null, spill: DataTexture | null = null;
+
+  /** 倒影裡沒東西的地方、看穿後的底色、暗角的顏色 */
+  const SKY = new Color(), SEA = new Color(0.002, 0.001, 0.014), RIM = new Vector3(1, 1, 1), rgb = [0, 0, 0];
+
+  /* ---------- 不會動的賣場 ---------- */
+  let ground: Mesh, solid: Mesh, mirrored: Mesh, glass: Mesh, spill: DataTexture | null = null;
+  /** 櫥櫃裡的食物：每種各捏粗細兩份，推近才換細的 */
+  const shelf = new Map<Heap, { rough: BufferGeometry; fine: BufferGeometry | null }>(); let heaps: { kind: Heap; mesh: InstancedMesh }[] = [], heapSkin: ShaderMaterial;
 
   /* ---------- 走道上的試吃 ---------- */
-  let bites: InstancedMesh[] = [], coupons: InstancedMesh | null = null, special: Mesh | null = null, slot: { mesh: InstancedMesh; i: number }[] = [], shown = new Uint8Array(0);
-  let crumbs: InstancedMesh, confetti: InstancedMesh | null = null;
-  const bits = Array.from({ length: 90 }, () => ({ p: new Vector3(0, -9, 0), v: new Vector3(), r: 0, s: 0, life: 0 })); let bitNext = 0;
-  const place = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), tmp = new Vector3(), one = new Vector3(1, 1, 1);
+  let looseSkin: ShaderMaterial, looseShade: ShaderMaterial, biteShapes: BufferGeometry[], couponGeo: BufferGeometry, specials: BufferGeometry[];
+  let trays: { mesh: InstancedMesh; shade: InstancedMesh; dirty: boolean }[] = [], special: Mesh, specialShade: Mesh, slotTray = new Int8Array(0), slotAt = new Int16Array(0), shown = new Uint8Array(0), hadSpecial = false;
+  const place = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), tmp = new Vector3(), one = new Vector3(1, 1, 1), tint = new Color();
 
   const edge = { value: new Vector2() }, edgeThin = { value: new Vector2() };
   const ready = (async () => {
     await signFont(); if (dead) return;
     stage = createStage(renderer, paintAtlas(), paintFaces());
-    const ground = new Mesh(new PlaneGeometry(220, 200).rotateX(-Math.PI / 2), stage.floor); ground.position.set(9, 0, 10); ground.renderOrder = 1; world.add(ground);
-    const make = (who: 'shopper' | ClerkId, i: number) => new Person(who, stage, world, shadows, i, who === 'shopper' ? edge : edgeThin);
+    const add = (m: Mesh, order: number, to = world) => { m.frustumCulled = false; m.renderOrder = order; to.add(m); return m; };
+    ground = add(new Mesh(new PlaneGeometry(220, 200).rotateX(-Math.PI / 2), stage.floor), 9); ground.position.set(9, 0, 10); // 地板最後畫，被擋住的就不用算
+    const empty = new Mesh().geometry;
+    solid = add(new Mesh(empty, stage.toy('baked')), 1); mirrored = add(new Mesh(empty, stage.toy('below', {}, true)), 0, under); glass = add(new Mesh(empty, stage.glass), 6);
+    heapSkin = stage.toy('heap'); looseSkin = stage.toy('loose'); looseShade = stage.depth();
+    biteShapes = BITE.map((id) => atDetail(0.7, () => bite(id))); couponGeo = couponShape(); specials = [0, 1, 2, 3].map((k) => atDetail(0.8, () => specialShape(k)));
+    special = add(new Mesh(specials[0], looseSkin), 2); specialShade = add(new Mesh(specials[0], looseShade), 0, shadows); special.visible = specialShade.visible = false;
+    const make = (who: 'shopper' | ClerkId, i: number) => new Person(who, stage, world, under, shadows, i, who === 'shopper' ? edge : edgeThin);
     crew = { shopper: make('shopper', 0), jerky: make('jerky', 1), mochi: make('mochi', 2), milk: make('milk', 3), orange: make('orange', 4) };
-    sight = createSight(stage, world, crew.shopper);
-    const dot = new Mold(); dot.add(roundBox(0.13, 0.1, 0.13, 0.04, 2), { color: '#ffffff', gloss: 0.7, sss: 0.5 });
-    crumbs = new InstancedMesh(dot.build(), stage.toy('loose'), bits.length); crumbs.frustumCulled = false; crumbs.renderOrder = 4; bits.forEach((_, i) => { crumbs.setMatrixAt(i, gone); crumbs.setColorAt(i, new Color(1, 1, 1)); }); world.add(crumbs);
+    sight = createSight(stage, world, crew); air = createAir(stage, world, sight.flat); fest = createFest(stage, world, shadows, sight.flat, still); fx = createFx(stage, world, still);
     built = true; resize(); if (floorNow) construct();
+    warmUp();
   })();
 
   /** 櫥櫃、點心、招牌一次捏好、烤好光。換地圖、換樓層、直橫翻轉才會重來 */
   function construct() {
     if (!built || !floorNow) return;
-    const floor = floorNow, q = tier === 2 ? 0.4 : 1;
-    shape = wanted();
-    for (const m of statics) { world.remove(m); m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } statics.length = 0;
-    for (const m of [...bites, coupons, special, confetti]) if (m) { world.remove(m); m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); if (m instanceof InstancedMesh) m.dispose(); }
-    for (const m of [...shadows.children]) if (!CLERKS.some((id) => crew[id].shade === m) && crew.shopper.shade !== m) shadows.remove(m);
-    stage.setMood(sceneNow);
-    const mall = buildMall(floor, sceneNow, shape), solid = mall.solid.build(), glass = mall.glass.build();
-    stage.bakeStill(solid, q);
-    const add = (m: Mesh, order: number) => { m.frustumCulled = false; m.renderOrder = order; world.add(m); statics.push(m); return m; };
-    const below = solid.clone(); for (const k of Object.keys(solid.attributes)) below.setAttribute(k, solid.getAttribute(k)); below.setIndex(solid.index); below.setDrawRange(0, mall.mirror);
-    add(new Mesh(solid, stage.toy('baked')), 2); mirrored = add(new Mesh(below, stage.toy('baked', {}, true)), 0); add(new Mesh(glass, stage.glass.clone()), 6);
-    Object.assign((statics[2].material as ShaderMaterial).uniforms, { ...stage.u, uFlip: { value: 1 } });
-    spill?.dispose(); spill = spillMap(floor); stage.u.uBounce.value = spill; sight.load(floor);
-    const w = floor.rows[0].length, h = floor.rows.length, lift = floor.rows.findIndex((r) => r[0] === 'T');
-    stage.floorU.uSize.value.set(w, h, lift, 0);
+    const floor = floorNow, night = sceneNow === 'closing'; shape = wanted();
+    for (const m of [solid, mirrored, glass]) m.geometry.dispose();
+    for (const { mesh } of heaps) { world.remove(mesh); mesh.dispose(); } heaps = [];
+    for (const t of trays) { world.remove(t.mesh); shadows.remove(t.shade); t.mesh.dispose(); } trays = [];
+    stage.setMood(sceneNow); fx.clear();
+    const l = LIGHT[sceneNow]; lin(l.sky).toArray(rgb); SKY.fromArray(rgb); RIM.copy(lin(l.vignette)).multiplyScalar(0.5).addScalar(0.42);
 
-    const cells: Record<ClerkId | 'coupon', number> = { jerky: 0, mochi: 0, milk: 0, orange: 0, coupon: 0 }; slot = []; shown = new Uint8Array(w * h).fill(9);
-    const kindAt = (x: number, y: number) => (floor.rows[y][x] === 'o' ? 'coupon' : floor.rows[y][x] === '.' ? zoneAt(floor, x, y) : null);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = kindAt(x, y); if (k) cells[k]++; }
-    const instanced = (geometry: ReturnType<typeof bite>, n: number) => {
-      const m = new InstancedMesh(geometry, stage.toy('loose'), Math.max(1, n)); m.frustumCulled = false; m.renderOrder = 4; world.add(m);
-      const s = new InstancedMesh(geometry, stage.depth(), Math.max(1, n)); s.instanceMatrix = m.instanceMatrix; s.frustumCulled = false; shadows.add(s); return m;
-    };
-    bites = BITE.map((id) => instanced(bite(id), cells[id])); coupons = instanced(couponShape(), cells.coupon);
-    special = new Mesh(specialShape(), stage.toy('loose')); special.visible = false; world.add(special);
-    const next: Record<string, number> = {};
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = kindAt(x, y); if (!k) continue; const i = (next[k] = (next[k] ?? -1) + 1); slot[y * w + x] = { mesh: k === 'coupon' ? coupons : bites[BITE.indexOf(k)], i }; }
-    confetti = null;
-    if (sceneNow === 'sale') {
-      const chip = new Mold(); chip.add(roundBox(0.34, 0.02, 0.2, 0.01, 1), { color: '#ffffff', gloss: 0.9, sss: 0.4 });
-      confetti = new InstancedMesh(chip.build(), stage.toy('loose'), 130); confetti.frustumCulled = false; confetti.renderOrder = 7; const c = new Color();
-      for (let i = 0; i < 130; i++) confetti.setColorAt(i, c.setStyle(['#ffcf2e', '#ffffff', '#ff6f9f', '#ffcf2e', '#1fae9c'][i % 5]).convertLinearToSRGB()); world.add(confetti);
+    const mall = buildMall(floor, sceneNow, shape), body = mall.solid.build();
+    // 濕地板上的光會往下拖長，照實的鏡像反而看不見
+    solid.geometry = body; mirrored.geometry = mall.below.build(); (mirrored.material as ShaderMaterial).uniforms.uFlip.value = night ? -2.7 : -1; glass.geometry = mall.glass.build();
+    for (const kind of new Set(mall.dishes.map((d) => d.kind))) {
+      const list = mall.dishes.filter((d) => d.kind === kind); let g = shelf.get(kind); if (!g) shelf.set(kind, (g = { rough: atDetail(0.6, () => heapShape(kind)), fine: null }));
+      const mesh = new InstancedMesh(g.rough, heapSkin, list.length); mesh.frustumCulled = false; mesh.renderOrder = 2; world.add(mesh); heaps.push({ kind, mesh });
+      list.forEach((d, i) => { mesh.setMatrixAt(i, d.m); mesh.setColorAt(i, tint.setStyle(d.color).convertLinearToSRGB().multiplyScalar(d.lit ** 0.35)); });
     }
+    fest.load(mall.cloth && { shape, cloth: mall.cloth, w: floor.rows[0].length, h: floor.rows.length });
+    stage.bakeStill(body, mall.cloth ? [...heaps.map((h) => h.mesh), fest.cloth] : heaps.map((h) => h.mesh), tier === 2 ? 0.4 : 1, !night);
+    spill?.dispose(); spill = spillMap(mall.lamps, night); stage.u.uBounce.value = spill; air.load(floor, night);
+
+    const w = floor.rows[0].length, h = floor.rows.length; stage.floorU.uSize.value.set(w, h, floor.rows.findIndex((r) => r[0] === 'T'), 0);
+    slotTray = new Int8Array(w * h).fill(-1); slotAt = new Int16Array(w * h); shown = new Uint8Array(w * h).fill(9);
+    const n = [0, 0, 0, 0, 0];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = floor.rows[y][x], k = c === 'o' ? 4 : c === '.' ? BITE.indexOf(zoneAt(floor, x, y)) : -1; if (k < 0) continue; slotTray[y * w + x] = k; slotAt[y * w + x] = n[k]++; }
+    trays = [...biteShapes, couponGeo].map((g, k) => {
+      const mesh = new InstancedMesh(g, looseSkin, Math.max(1, n[k])), shade = new InstancedMesh(g, looseShade, Math.max(1, n[k])); shade.instanceMatrix = mesh.instanceMatrix; mesh.frustumCulled = shade.frustumCulled = false; mesh.renderOrder = 2;
+      if (!n[k]) mesh.setMatrixAt(0, gone); world.add(mesh); shadows.add(shade); return { mesh, shade, dirty: true };
+    });
+    fx.rain = sceneNow === 'sale'; for (const p of Object.values(crew)) p.cut(); hadSpecial = false; for (const g of going) g.at = -1; haltT = -1; cheer = shake = 0;
     sight.clear(); stale = true; fit();
   }
 
@@ -112,8 +122,8 @@ export function createView(host: HTMLElement): TastingView {
     const w = floorNow.rows[0].length, h = floorNow.rows.length, tall = wanted() === 'tall';
     camera.fov = tall ? 15 : 16; camera.aspect = width / height; camera.updateProjectionMatrix();
     home.pitch = ((tall ? 62 : 56) * Math.PI) / 180; home.target.set((w - 1) / 2, 0, (h - 1) / 2);
-    const rect = { x: inset.left, y: inset.top, w: width - inset.left - inset.right, h: height - inset.top - inset.bottom }, edge = 0.36;
-    const corner = [[-edge, 0], [w - 1 + edge, 0], [-edge, h - 1 + edge], [w - 1 + edge, h - 1 + edge]].map(([x, z]) => new Vector3(x, 0.4, z)).concat(new Vector3((w - 1) / 2, 2, 0.6));
+    const rect = { x: inset.left, y: inset.top, w: width - inset.left - inset.right, h: height - inset.top - inset.bottom }, out = 0.36;
+    const corner = [[-out, 0], [w - 1 + out, 0], [-out, h - 1 + out], [w - 1 + out, h - 1 + out]].map(([x, z]) => new Vector3(x, 0.4, z)).concat(new Vector3((w - 1) / 2, 2, 0.6));
     for (let i = 0; i < 14; i++) {
       aim(home.target, home.dist, home.pitch);
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -123,21 +133,21 @@ export function createView(host: HTMLElement): TastingView {
       home.target.x += ((x0 + x1) / 2 - rect.x - rect.w / 2) * unit; home.target.z += (((y0 + y1) / 2 - rect.y - rect.h / 2) * unit) / Math.sin(home.pitch);
     }
   }
-  function look(at: Look, me: { x: number; z: number }, dt: number) {
+  function look(at: Look, me: Spot, dt: number) {
     const f = at.focus, k = f ? Math.min(1, (f.zoom - 1) / 2.2) : 0, tall = shape === 'tall', drift = still ? 0 : 1, c = floorNow!.rows[0].length / 2 - 0.5, m = floorNow!.rows.length / 2 - 0.5;
     const tx = f ? f.x : home.target.x + (tall ? 0 : (me.x - c) * 0.045) * drift + Math.sin(time * 0.31) * 0.07 * drift * (tall ? 0.4 : 1);
-    const tz = f ? f.y : home.target.z + (me.z - m) * 0.03 * drift + Math.sin(time * 0.23 + 1) * 0.07 * drift;
+    const tz = f ? f.y : home.target.z + (me.y - m) * 0.03 * drift + Math.sin(time * 0.23 + 1) * 0.07 * drift;
     const dist = f ? home.dist / f.zoom : home.dist * (1 - (1 - Math.cos(time * 0.4)) * 0.004 * drift), pitch = lerp(home.pitch, 0.72, k), ty = k * 0.75;
-    if (!eye.set) { eye.target.set(tx, ty, tz); eye.dist = dist; eye.pitch = pitch; eye.set = true; }
+    if (!eye.set || at.cut) { eye.target.set(tx, ty, tz); eye.dist = dist; eye.pitch = pitch; eye.set = true; }
     eye.target.set(damp(eye.target.x, tx, 5, dt), damp(eye.target.y, ty, 5, dt), damp(eye.target.z, tz, 5, dt)); eye.dist = damp(eye.dist, dist, 5, dt); eye.pitch = damp(eye.pitch, pitch, 5, dt);
     tmp.copy(eye.target); if (shake > 0.001 && !still) { tmp.x += Math.sin(time * 71) * shake * 0.16; tmp.z += Math.sin(time * 57) * shake * 0.12; }
     aim(tmp, eye.dist, eye.pitch);
   }
 
   /* ---------- 後製 ---------- */
-  let full: WebGLRenderTarget | null = null, half: WebGLRenderTarget[] = [], blur: ShaderMaterial, mix: ShaderMaterial;
+  let full: WebGLRenderTarget | null = null, reflect: WebGLRenderTarget | null = null, half: WebGLRenderTarget[] = [], blur: ShaderMaterial, mix: ShaderMaterial;
   const BLUR = `uniform sampler2D uMap; uniform vec2 uStep; void main() { vec3 c = texture(uMap, vUv).rgb * .2; for (int i = 1; i <= 6; i++) { float f = float(i); vec2 o = uStep * (f * 1.35 - .5); float w = exp(-f * f * .085) * .135; c += (min(texture(uMap, vUv + o).rgb, 4.) + min(texture(uMap, vUv - o).rgb, 4.)) * w; } gl_FragColor = vec4(c / 1.08, 1.); }`;
-  const MIX = `uniform sampler2D uMap, uSoft; uniform vec4 uBand; uniform vec3 uVignette; uniform float uBloom, uTime, uAspect;
+  const MIX = `uniform sampler2D uMap, uSoft; uniform vec4 uBand; uniform vec3 uVignette; uniform float uBloom;
     vec3 finish(vec3 c) { float m = max(c.r, max(c.g, c.b)), a = .86, k = m <= a ? m : a + (1. - a) * (1. - exp(-(m - a) / (1. - a) * 1.1)); c = m > 0. ? c * (k / m) : c; c = mix(c, vec3(k), smoothstep(2.4, 8., m) * .8);
       return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     void main() { vec3 c = texture(uMap, vUv).rgb, s = texture(uSoft, vUv).rgb;
@@ -146,15 +156,22 @@ export function createView(host: HTMLElement): TastingView {
       c = mix(c, s, t * .92); c += s * s * uBloom;
       vec2 v = (vUv - .5) * vec2(1., .9); float e = smoothstep(.34, .85, length(v)); c = mix(c, c * uVignette, e * .5);
       c = finish(c); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.; gl_FragColor = vec4(c, 1.); }`;
+  const SIZE = new Vector2();
   function targets() {
-    full?.dispose(); for (const t of half) t.dispose(); half = []; full = null;
-    if (!stage || tier === 2) return;
-    const d = renderer.getDrawingBufferSize(new Vector2());
+    full?.dispose(); reflect?.dispose(); for (const t of half) t.dispose(); half = []; full = reflect = null;
+    if (!stage) return;
+    stage.dry(tier === 2); stage.floorU.uUnder.value = null; if (tier === 2) return;
+    const d = renderer.getDrawingBufferSize(SIZE), k = tier ? 0.35 : 0.5;
     full = new WebGLRenderTarget(d.x, d.y, { type: HalfFloatType, format: RGBAFormat, samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
+    reflect = new WebGLRenderTarget(Math.ceil(d.x * k), Math.ceil(d.y * k), { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
     half = [0, 1].map(() => new WebGLRenderTarget(Math.ceil(d.x / 4), Math.ceil(d.y / 4), { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }));
     blur ??= stage.filter(BLUR, { uMap: { value: null }, uStep: { value: new Vector2() } });
-    mix ??= stage.filter(MIX, { uMap: { value: null }, uSoft: { value: null }, uBand: { value: new Vector4() }, uVignette: { value: new Vector3(1, 1, 1) }, uBloom: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 } });
+    mix ??= stage.filter(MIX, { uMap: { value: null }, uSoft: { value: null }, uBand: { value: new Vector4() }, uVignette: { value: new Vector3(1, 1, 1) }, uBloom: { value: 0 } });
+    stage.floorU.uRes.value.copy(d);
   }
+
+  /** 看穿、手電筒、價格標的著色器先編好，第一次按下去才不會卡一下。要對著真正會畫的目標編，不然編出來的是另一份 */
+  function warmUp() { renderer.setRenderTarget(full); renderer.compile(world, camera); renderer.compile(sight.flat, flat); renderer.setRenderTarget(null); }
 
   function resize() {
     width = Math.max(1, host.clientWidth); height = Math.max(1, host.clientHeight);
@@ -164,106 +181,175 @@ export function createView(host: HTMLElement): TastingView {
   }
 
   /* ---------- 每一幀 ---------- */
-  function between(a: Spot, b: Spot, t: number) { return Math.hypot(a.x - b.x, a.y - b.y) > 1.5 ? { x: b.x, z: b.y } : { x: lerp(a.x, b.x, t), z: lerp(a.y, b.y, t) }; }
+  const spots = Array.from({ length: 5 }, () => ({ x: 0, y: 0 })), torches: Torch[] = CLERKS.map(() => ({ x: 0, y: 0, z: 0, yaw: 0, on: false })), guest = { x: 0, z: 0 }, none: Halt = { t: -1, toward: 0, mine: false }, halt: Halt = { t: -1, toward: 0, mine: true }, away: Halt = { t: -1, toward: 0, mine: false };
+  const between = (a: Spot, b: Spot, t: number, out: Spot) => { if (Math.hypot(a.x - b.x, a.y - b.y) > 1.5) t = 1; out.x = lerp(a.x, b.x, t); out.y = lerp(a.y, b.y, t); return out; };
 
-  function food(now: Frame) {
-    const w = floorNow!.rows[0].length, dirty = new Set<InstancedMesh>();
-    now.food.forEach((v, i) => {
-      const s = slot[i]; if (!s || (shown[i] === v && v !== 2)) return;
-      const x = i % w, y = (i / w) | 0; dirty.add(s.mesh); shown[i] = v;
-      if (!v) { s.mesh.setMatrixAt(s.i, gone); return; }
-      if (v === 2) { const a = still ? 0.3 : time * 1.7 + x; place.compose(tmp.set(x, 0.52 + Math.sin(time * 2.6 + y) * 0.05, y), turn.setFromAxisAngle(UP, Math.sin(a) * 0.75), one); }
+  const going = Array.from({ length: 4 }, () => ({ at: -1, t: 0 })), SWELL = new Vector3(); let nextGoing = 0;
+  function food(now: Frame, dt: number) {
+    const w = floorNow!.rows[0].length;
+    for (let i = 0; i < slotTray.length; i++) {
+      const k = slotTray[i], v = now.food[i]; if (k < 0 || (shown[i] === v && v !== 2)) continue;
+      const x = i % w, y = (i / w) | 0, t = trays[k]; t.dirty = true; shown[i] = v;
+      if (!v) { t.mesh.setMatrixAt(slotAt[i], gone); if (k < 4 && Math.hypot(x - spots[0].x, y - spots[0].y) < 1.2) { const g = going[nextGoing++ % going.length]; if (g.at >= 0) trays[slotTray[g.at]].mesh.setMatrixAt(slotAt[g.at], gone); g.at = i; g.t = 0; } continue; }
+      if (v === 2) place.compose(tmp.set(x, 0.52 + (still ? 0 : Math.sin(time * 2.6 + y) * 0.05), y), turn.setFromAxisAngle(UP, Math.sin(still ? 0.3 : time * 1.7 + x) * 0.75), one);
       else place.compose(tmp.set(x, 0.01, y), turn.setFromAxisAngle(UP, ((x * 5 + y * 11) % 7) * 0.22 - 0.6), one);
-      s.mesh.setMatrixAt(s.i, place);
-    });
-    for (const m of dirty) m.instanceMatrix.needsUpdate = true;
-  }
-  function burst(at: Spot, colors: string[], n: number, power: number) {
-    const c = new Color(); n = still ? Math.ceil(n / 3) : n;
-    for (let i = 0; i < n; i++) {
-      const k = bitNext++ % bits.length, b = bits[k], a = (i / n) * Math.PI * 2 + k; b.p.set(at.x, 0.5, at.y); b.v.set(Math.cos(a) * power * (0.5 + ((k * 7) % 5) / 6), 2.4 + ((k * 3) % 7) * 0.35 * power * 0.5, Math.sin(a) * power * (0.5 + ((k * 7) % 5) / 6)); b.r = k; b.s = 0.5 + ((k * 5) % 4) * 0.2; b.life = 0.75;
-      crumbs.setColorAt(k, c.setStyle(colors[i % colors.length]).convertLinearToSRGB());
+      t.mesh.setMatrixAt(slotAt[i], place);
     }
-    crumbs.instanceColor!.needsUpdate = true;
+    // 被吃掉的那一份：先彈起來，再飛進嘴裡
+    for (const g of going) {
+      if (g.at < 0) continue; g.t += dt / 0.17; const x = g.at % w, y = (g.at / w) | 0, t = trays[slotTray[g.at]], k = Math.min(1, g.t), f = k * k, me = crew.shopper; t.dirty = true;
+      if (k >= 1 || now.food[g.at]) { if (!now.food[g.at]) t.mesh.setMatrixAt(slotAt[g.at], gone); g.at = -1; continue; }
+      place.compose(tmp.set(lerp(x, me.x, f), 0.01 + Math.sin(k * Math.PI * 0.6) * 1.15, lerp(y, me.z + 0.5, f)), turn.setFromAxisAngle(UP, k * 4), SWELL.setScalar(1 + Math.sin(k * Math.PI) * 0.55 - f * 0.5)); t.mesh.setMatrixAt(slotAt[g.at], place);
+    }
+    for (const t of trays) if (t.dirty) { t.mesh.instanceMatrix.needsUpdate = true; t.dirty = false; }
+  }
+  /** 店員擠在同一格時畫面上往左右讓開：左右錯開才兩張臉都看得到。只動畫面，座標不動 */
+  function spread(now: Frame, dt: number) {
+    const k = dt > 0 ? 1 - Math.exp(-8 * dt) : 0;
+    for (let i = 0; i < now.clerks.length; i++) {
+      let push = 0, crowd = 0; const a = spots[i + 1];
+      for (let j = 0; j < now.clerks.length; j++) {
+        if (i === j) continue; const b = spots[j + 1], dx = a.x - b.x, dz = Math.abs(a.y - b.y); if (dz > 0.75 || Math.abs(dx) > 0.66) continue;
+        const k = (1 - Math.abs(dx) / 0.66) * (1 - dz / 0.75); push += (Math.abs(dx) > 0.02 ? Math.sign(dx) : i > j ? 1 : -1) * k; crowd += k;
+      }
+      // 三個以上擠一起，左右排不下，就再分前後兩排
+      const p = crew[now.clerks[i].id]; p.nudgeX += (Math.max(-0.6, Math.min(0.6, push * 0.31)) - p.nudgeX) * k; p.nudgeZ += ((i % 2 ? 0.26 : -0.26) * Math.min(1, Math.max(0, crowd - 1)) - p.nudgeZ) * k;
+    }
   }
 
   function draw(before: Frame, now: Frame, alpha: number, dt: number, at: Look) {
     if (!built || !shape || !floorNow || dead) return;
-    const started = performance.now(); dt = Math.min(dt, 0.1); time += dt; stage.u.uTime.value = time; renderer.info.reset();
+    const started = performance.now(); dt = Math.min(dt, 0.1); time += dt; stage.u.uTime.value = still ? time * 0.25 : time; renderer.info.reset();
     if (now.scene !== sceneNow) { sceneNow = now.scene; construct(); }
-    haggle = damp(haggle, now.haggle > 0 ? 1 : 0, 7, dt); caught = damp(caught, now.phase === 'caught' ? 1 : 0, 12, dt); cheer = Math.max(0, cheer - dt); shake *= Math.exp(-7 * dt);
+    if (at.cut) for (const id of CLERKS) crew[id].cut(); if (at.cut) crew.shopper.cut();
+    const w = floorNow.rows[0].length, h = floorNow.rows.length, night = sceneNow === 'closing', s = now.shopper, left = now.haggle;
+    // 快結束時整個賣場的爆炸框一閃一閃地斷電
+    const ending = left > 0 && left < Math.min(2, now.haggleFull * 0.35), want = left <= 0 ? 0 : ending && !still && Math.sin(time * 19) < 0 ? 0.25 : 1;
+    haggle = at.cut ? want : damp(haggle, want, ending ? 22 : 7, dt); cheer = Math.max(0, cheer - dt); shake *= Math.exp(-7 * dt);
 
-    const me = between(before.shopper, now.shopper, alpha), s = now.shopper;
-    crew.shopper.shopper({ ...s, chew: lerp(before.shopper.chew, s.chew, alpha) }, me.x, me.z, dt, caught, now.haggle > 0 && cheer > 0);
-    now.clerks.forEach((c: Clerk, i) => { const b = before.clerks[i] ?? c, p = between(b, c, alpha); crew[c.id].clerk(c, p.x, p.z, dt, now.scene === 'closing', now.haggle, now.phase === 'caught'); });
-    look(at, me, dt); food(now);
-
-    const sp = now.special;
-    if (special) { special.visible = !!sp && !(sp.left < 2 && Math.sin(time * 16) < 0); if (sp) { special.position.set(sp.x, 0.05 + Math.abs(Math.sin(time * 3)) * 0.1, sp.y); special.rotation.y = Math.sin(time * 1.4) * 0.3; } }
-    bits.forEach((b, i) => {
-      if (b.life <= 0) return; b.life -= dt; b.v.y -= 9 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < 0.05) { b.p.y = 0.05; b.v.multiplyScalar(0.4); b.v.y = Math.abs(b.v.y); }
-      if (b.life <= 0) crumbs.setMatrixAt(i, gone); else { const k = b.s * Math.min(1, b.life * 4); crumbs.setMatrixAt(i, place.compose(b.p, turn.setFromAxisAngle(tmp.set(1, 0.4, 0.3).normalize(), b.r + b.life * 9), tmp.set(k, k, k))); }
-      crumbs.instanceMatrix.needsUpdate = true;
-    });
-    if (confetti) {
-      for (let i = 0; i < 130; i++) { const t = (still ? 3 : time) * (0.55 + (i % 7) * 0.06) + i * 1.37, y = 9 - (t % 9), a = i * 12.9898; confetti.setMatrixAt(i, place.compose(tmp.set(((a * 7.13) % 34) - 8 + Math.sin(t * 1.9) * 0.4, y, ((a * 3.77) % 30) - 5), turn.setFromAxisAngle(new Vector3(Math.sin(i), 0.5, Math.cos(i)).normalize(), t * 3.1), one)); }
-      confetti.instanceMatrix.needsUpdate = true; confetti.visible = at.xray < 0.5;
+    const stopped = now.caughtBy !== null, last = haltT; haltT = stopped ? (haltT < 0 ? 0 : haltT + dt) : -1;
+    between(before.shopper, s, alpha, spots[0]); now.clerks.forEach((c, i) => between(before.clerks[i] ?? c, c, alpha, spots[i + 1]));
+    spread(now, dt);
+    const by = stopped ? now.clerks.findIndex((c) => c.id === now.caughtBy) : -1, me = spots[0];
+    if (by >= 0) {
+      // 兩個人疊在同一格：各退半步面對面，才看得到東西怎麼塞過來
+      const c = crew[now.caughtBy!], k = ramp(0, 0.14, haltT), dx = spots[by + 1].x - me.x, dz = spots[by + 1].y - me.y, cx = Math.round(me.x), cy = Math.round(me.y), open = (s: number) => tileAt(floorNow!, cx + s, cy) !== '#';
+      const first = dx < -0.05 || (Math.abs(dx) <= 0.05 && me.x > w / 2) ? -1 : 1, side = open(first) ? first : open(-first) ? -first : 0; halt.t = away.t = haltT;
+      // 直的走道左右是櫃子：改成店員站後面，從客人頭上遞過來
+      if (side) { crew.shopper.nudgeX = -side * 0.42 * k; c.nudgeX = (side * 0.84 - dx) * k; c.nudgeZ = -dz * k; halt.toward = -side * 1.1; away.toward = side * 1.15; }
+      else { crew.shopper.nudgeZ = 0.4 * k; c.nudgeX = -dx * k; c.nudgeZ = (-1.15 - dz) * k; halt.toward = 0; away.toward = 0.5; }
+    } else { crew.shopper.nudgeX *= Math.exp(-10 * dt); crew.shopper.nudgeZ *= Math.exp(-10 * dt); }
+    const drop = haltT < 0 ? 0 : haltT < 0.44 ? 1 : 1 - ramp(0.44, 0.62, haltT); if (last >= 0 && last < 0.62 && haltT >= 0.62) { fx.landed({ x: crew.shopper.x, y: crew.shopper.z }); crew.shopper.pop(-3); }
+    crew.shopper.shopper(s, lerp(before.shopper.chew, s.chew, alpha), me.x, me.y, dt, by >= 0 ? away : none, now.phase === 'cleared' ? 'win' : cheer > 0 ? 'shout' : 'calm', drop);
+    for (let i = 0; i < now.clerks.length; i++) {
+      const c = now.clerks[i], p = crew[c.id], spot = spots[i + 1];
+      if (i === by) p.clerk(c, spot.x, spot.y, dt, night, ending, halt); else { none.t = -1; p.clerk(c, spot.x, spot.y, dt, night, ending, none); }
+      const t = torches[CLERKS.indexOf(c.id)]; t.yaw = p.yaw; t.x = p.x + Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.26; t.z = p.z + Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.26 + 0.05; t.y = 0.9; t.on = !stopped && (c.mood === 'work' || c.mood === 'stall' || c.mood === 'leaving');
     }
+    guest.x = crew.shopper.x; guest.z = crew.shopper.z;
+    if (by >= 0) { const f = fx.parcel, c = crew[now.caughtBy!]; f.who = now.caughtBy!; f.t = haltT; f.x = c.x; f.z = c.z; f.X = guest.x; f.Z = guest.z; } else fx.parcel.t = -1;
+    look(at, me, dt); food(now, dt);
 
-    const px = Math.min(2.6, Math.max(1.5, (width / eye.dist) * 0.055)); edge.value.set((px * 2) / width, (px * 2) / height); edgeThin.value.copy(edge.value).multiplyScalar(0.42);
-    const u = stage.u, l = LIGHT[sceneNow], men = stage.floorU.uMen.value as Vector4[];
+    const sp = now.special; special.visible = specialShade.visible = !!sp && !(sp.left < 2 && !still && Math.sin(time * 16) < 0);
+    if (sp) {
+      special.geometry = specialShade.geometry = specials[sp.kind] ?? specials[0]; if (!hadSpecial && dt > 0) fx.arrive(sp);
+      special.position.set(sp.x, 0.05 + (still ? 0 : Math.abs(Math.sin(time * 3)) * 0.1), sp.y); special.rotation.y = still ? 0 : Math.sin(time * 1.4) * 0.3; specialShade.position.copy(special.position); specialShade.rotation.copy(special.rotation);
+    }
+    hadSpecial = !!sp; fx.update(dt, time, eye.pitch, at.xray);
+
+    const px = Math.min(2.6, Math.max(1.5, (width / eye.dist) * 0.055)), cell = height / (2 * eye.dist * Math.tan((camera.fov * Math.PI) / 360)), close = eye.dist < home.dist / 1.5;
+    edge.value.set((px * 2) / width, (px * 2) / height); edgeThin.value.copy(edge.value).multiplyScalar(0.42);
+    const u = stage.u, men = stage.floorU.uMen.value as Vector4[], lit = Math.min(1, Math.max(0, (at.xray - 0.57) * 20));
     u.uXray.value = at.xray; u.uHaggle.value = haggle * (1 - at.xray); u.uDirect.value = tier === 2 ? 1 : 0;
-    men[0].set(me.x, me.z, 1 + s.full * 0.3, 0); CLERKS.forEach((id, i) => men[i + 1].set(crew[id].x, crew[id].z, 1, 0));
-    const mirror = tier === 0; if (mirrored) mirrored.visible = mirror; for (const p of [crew.shopper, ...CLERKS.map((id) => crew[id])]) p.show(mirror, !!at.focus && at.focus.zoom > 1.5);
+    men[0].set(guest.x, guest.z, 1 + s.full * 0.5, 0);
+    for (const h of heaps) { const g = shelf.get(h.kind)!; h.mesh.geometry = close ? (g.fine ??= atDetail(1.3, () => heapShape(h.kind))) : g.rough; }
 
-    const w = floorNow.rows[0].length, h = floorNow.rows.length;
-    renderer.setClearColor(0xffffff, 1);
-    if (at.xray < 0.99 || stale) { const close = at.focus && at.focus.zoom > 1.8; stage.shadowMoving(shadows, close ? at.focus!.x : (w - 1) / 2, close ? at.focus!.y : (h - 1) / 2, close ? Math.max(5, 15 / at.focus!.zoom) : Math.hypot(w, h) * 0.5); }
-    if (sight.update(now.clerks, crew, me, at, sceneNow === 'closing', dt, floorNow)) { renderer.autoClear = false; sight.render(renderer, flat); renderer.autoClear = true; stale = true; } else if (stale) { sight.clear(); stale = false; }
+    if (at.xray < 0.99 || !shadowed) { shadowed = true; const f = close && at.focus; stage.shadowMoving(shadows, f ? f.x : (w - 1) / 2, f ? f.y : (h - 1) / 2, f ? Math.max(5, 15 / f.zoom) : Math.hypot(w, h) * 0.5); }
+    const lines = sight.update(now.clerks, guest, at, night, dt, floorNow, coupons(now, w), cell, time), beams = air.update(torches, guest, dt, (renderer.getPixelRatio() * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)), at.xray, tier < 2), party = fest.update(time, dt, left > 0 ? 1 : 0, now.phase === 'cleared' || cheer > 0, at.xray);
+    if (lines || beams || party) { renderer.autoClear = false; sight.render(renderer, flat); renderer.autoClear = true; stale = true; } else if (stale) { sight.clear(); stale = false; }
+    u.uField.value = sight.texture;
+    crew.shopper.uniforms.uLit.value = 1; CLERKS.forEach((id, i) => { crew[id].uniforms.uLit.value = lerp(1, 0.16 + 0.84 * sight.share[i], u.uSolo.value as number); men[i + 1].set(crew[id].x, crew[id].z, 1, 0); crew[id].show(true, tier < 2, close); });
+    crew.shopper.show(true, tier < 2, close);
 
-    const sky = lin(l.sky).lerp(tmp.set(0.002, 0.001, 0.014), Math.min(1, Math.max(0, (at.xray - 0.57) * 20))); renderer.setClearColor(new Color(sky.x, sky.y, sky.z), 1);
-    renderer.setRenderTarget(full); renderer.render(world, camera);
+    tint.copy(SKY).lerp(SEA, lit);
+    if (reflect) { u.uDirect.value = 0; renderer.setClearColor(tint, 1); renderer.setRenderTarget(reflect); renderer.render(under, camera); }
+    renderer.setClearColor(tint, 1); renderer.setRenderTarget(full); renderer.render(world, camera);
     if (full) {
       blur.uniforms.uMap.value = full.texture; blur.uniforms.uStep.value.set(1.15 / half[0].width, 0); stage.pass(blur, half[0]);
       blur.uniforms.uMap.value = half[0].texture; blur.uniforms.uStep.value.set(0, 1.15 / half[0].height); stage.pass(blur, half[1]);
-      const top = project((w - 1) / 2, -2.2).y / height, low = project((w - 1) / 2, h + (shape === 'tall' ? 2.6 : 1.4)).y / height, m = mix.uniforms;
-      const near = at.focus ? 0.4 : 0;
-      m.uMap.value = full.texture; m.uSoft.value = half[1].texture; m.uBand.value.set(1 - low - near * 0.3, 1 - top + near * 0.3, 0.22, 0.22); m.uVignette.value = lin(l.vignette).multiplyScalar(0.5).addScalar(0.42);
-      m.uBloom.value = lerp(l.night ? 0.5 : 0.035, 0.75, at.xray); stage.pass(mix, null);
+      const top = 0.5 - tmp.set((w - 1) / 2, 0, shape === 'tall' && sceneNow === 'sale' ? -12 : -2.2).project(camera).y * 0.5, low = 0.5 - tmp.set((w - 1) / 2, 0, h + (shape === 'tall' ? 2.6 : 1.4)).project(camera).y * 0.5, m = mix.uniforms, near = at.focus ? 0.4 : 0;
+      m.uMap.value = full.texture; m.uSoft.value = half[1].texture; m.uBand.value.set(1 - low - near * 0.3, 1 - top + near * 0.3, 0.22, 0.22); m.uVignette.value.copy(RIM);
+      m.uBloom.value = lerp(night ? 0.5 : 0.035, 0.75, at.xray); stage.pass(mix, null);
     }
     renderer.setRenderTarget(null);
 
     if (view.auto && dt > 0) {
       // 連續慢才降，一次卡頓不算；分頁剛回來的第一幀也不算
-      const ms = Math.max(dt * 1000, performance.now() - started); slow += ms > 23 ? 1 : -0.5; slow = Math.max(0, slow); if (++count > 40 && slow > 30 && tier < 2) view.tier = (tier + 1) as Tier;
+      const ms = Math.max(dt * 1000, performance.now() - started); slow = Math.max(0, slow + (ms > 23 ? 1 : -0.5)); if (++count > 40 && slow > 30 && tier < 2) view.tier = (tier + 1) as Tier;
     }
   }
+  const gold: Spot[] = [], spare = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }));
+  function coupons(now: Frame, w: number) {
+    gold.length = 0; for (let i = 0; i < slotTray.length && gold.length < spare.length; i++) if (slotTray[i] === 4 && now.food[i]) { const s = spare[gold.length]; s.x = i % w; s.y = (i / w) | 0; gold.push(s); }
+    return gold;
+  }
 
-  function project(x: number, y: number, lift = 0) { const p = new Vector3(x, lift, y).project(camera); return { x: (p.x * 0.5 + 0.5) * width, y: (0.5 - p.y * 0.5) * height }; }
+  function project(x: number, y: number, lift = 0) { const p = tmp.set(x, lift, y).project(camera); return { x: (p.x * 0.5 + 0.5) * width, y: (0.5 - p.y * 0.5) * height }; }
 
   function play(event: GameEvent) {
-    if (!built) return;
-    if (event.type === 'eat') { const k = floorNow ? zoneAt(floorNow, event.at.x, event.at.y) : 'jerky'; burst(event.at, BURST[k], 4, 1.3); crew.shopper.pop(1.1); }
-    if (event.type === 'coupon') { burst(event.at, ['#ffd21f', '#e5281f', '#ffffff'], 26, 3); crew.shopper.pop(3.2); cheer = 1.6; shake = 0.7; }
-    if (event.type === 'deal') { burst(event.at, ['#ffffff', '#ffd21f', ...BURST[event.clerk]], 18, 2.4); crew[event.clerk].pop(4); cheer = 0.9; shake = 0.5; }
-    if (event.type === 'caught') { crew.shopper.bags = Math.min(3, crew.shopper.bags + 1); crew.shopper.pop(-4); crew[event.clerk].pop(3); burst(event.at, ['#ff5a6a', '#ffffff'], 14, 2); shake = 1; }
-    if (event.type === 'special') { burst(event.at, ['#ffd21f', '#ff6f9f', '#ffffff'], 20, 2.4); crew.shopper.pop(2.4); }
+    if (!built || !floorNow) return;
+    const me = { x: crew.shopper.x, y: crew.shopper.z };
+    if (event.type === 'eat') { fx.eat(event.at, zoneAt(floorNow, event.at.x, event.at.y), me); crew.shopper.pop(1.1); }
+    if (event.type === 'coupon') { fx.coupon(event.at); crew.shopper.pop(3.2); cheer = 1.6; shake = 0.7; }
+    if (event.type === 'deal') { fx.deal(event.at, event.clerk, event.count); crew[event.clerk].pop(4); cheer = 0.9; shake = 0.35 + event.count * 0.15; }
+    if (event.type === 'caught') { fx.caught(event.at); crew.shopper.pop(-4); crew[event.clerk].pop(3); shake = 1; }
+    if (event.type === 'special') { fx.special(event.at, event.kind); crew.shopper.pop(2.4); cheer = 0.8; }
     if (event.type === 'turn') for (const id of CLERKS) crew[id].pop(event.to === 'scared' ? 4 : 2);
     if (event.type === 'fooled') crew[event.clerk].pop(1.4);
-    if (event.type === 'cleared' && floorNow) for (const x of [4, 9, 14]) burst({ x, y: 10 }, ['#ffd21f', '#ff6f9f', '#ffffff', '#1fae9c'], 28, 4);
+    if (event.type === 'trick') for (const id of event.clerks) { crew[id].pop(2.6); fx.nudge({ x: crew[id].x, y: crew[id].z }); }
+    if (event.type === 'cleared') fx.cleared(me, floorNow.rows[0].length, floorNow.rows.length);
+  }
+
+  const photos = new Map<ClerkId, string>();
+  /** 大頭照：到場外用白天的光拍一張，再像貼紙一樣沿著輪廓留一圈白 */
+  function portrait(id: ClerkId) {
+    const done = photos.get(id); if (done || !built || dead) return done ?? '';
+    const BIG = 960, OUT = 320, FAR = 500, p = crew[id], u = stage.u, keep = { xray: u.uXray.value, direct: u.uDirect.value, haggle: u.uHaggle.value, wave: (u.uWave.value as Vector4).w };
+    p.sit(FAR, { jerky: FACE.shout, mochi: FACE.look, milk: FACE.look, orange: FACE.sorry }[id], { jerky: 0.2, mochi: -0.16, milk: 0.14, orange: -0.18 }[id]); stage.setMood('day'); u.uXray.value = u.uHaggle.value = 0; u.uDirect.value = 1; (u.uWave.value as Vector4).w = 0;
+    const booth = new World(), figure = new Mesh(p.detailed(), p.mesh.material), lens = new PerspectiveCamera(8.3, 1, 1, 40), film = new WebGLRenderTarget(BIG, BIG, { samples: 4 });
+    figure.matrixAutoUpdate = false; figure.matrix.copy(p.mesh.matrix); figure.frustumCulled = false; booth.add(figure); lens.position.set(FAR, 1.5 + 14 * Math.sin(0.3), 14 * Math.cos(0.3)); lens.lookAt(FAR, 1.62, 0);
+    renderer.setClearColor(0xffffff, 0); renderer.setRenderTarget(film); renderer.render(booth, lens); const px = new Uint8Array(BIG * BIG * 4); renderer.readRenderTargetPixels(film, 0, 0, BIG, BIG, px); renderer.setRenderTarget(null); film.dispose();
+    stage.setMood(sceneNow); u.uXray.value = keep.xray; u.uDirect.value = keep.direct; u.uHaggle.value = keep.haggle; (u.uWave.value as Vector4).w = keep.wave;
+
+    const sheet = () => { const c = document.createElement('canvas'); c.width = c.height = BIG; return c.getContext('2d')!; }, shot = sheet(), white = sheet(), flip = new ImageData(BIG, BIG);
+    for (let y = 0; y < BIG; y++) flip.data.set(px.subarray((BIG - 1 - y) * BIG * 4, (BIG - y) * BIG * 4), y * BIG * 4);
+    shot.putImageData(flip, 0, 0);
+    // 胸口收成一道弧，貼紙的白邊才圍得起來
+    shot.globalCompositeOperation = 'destination-in'; shot.beginPath(); shot.ellipse(BIG / 2, BIG * 0.4, BIG * 0.56, BIG * 0.54, 0, 0, Math.PI * 2); shot.rect(0, 0, BIG, BIG * 0.4); shot.fill();
+    for (let i = 0; i < 40; i++) white.drawImage(shot.canvas, Math.cos((i / 40) * Math.PI * 2) * 20, Math.sin((i / 40) * Math.PI * 2) * 20);
+    white.globalCompositeOperation = 'source-in'; white.fillStyle = '#fff'; white.fillRect(0, 0, BIG, BIG); white.globalCompositeOperation = 'source-over'; white.drawImage(shot.canvas, 0, 0);
+    const out = document.createElement('canvas'); out.width = out.height = OUT; const c = out.getContext('2d')!; c.imageSmoothingQuality = 'high'; c.drawImage(white.canvas, 0, 0, OUT, OUT);
+    const url = out.toDataURL('image/png'); photos.set(id, url); return url;
   }
 
   const view: TastingView = {
     canvas, ready, renderer, auto: true,
     get tier() { return tier; },
-    set tier(t: Tier) { tier = t; slow = count = 0; if (t === 2 && built) stage.shrink(); resize(); },
-    load(floor, scene) { floorNow = floor; sceneNow = scene; eye.set = false; if (built) { crew.shopper.bags = 0; construct(); } },
+    set tier(t: Tier) { tier = t; slow = count = 0; if (t === 2 && built) { stage.shrink(); shadowed = false; } resize(); },
+    load(floor, scene) { floorNow = floor; sceneNow = scene; eye.set = false; construct(); },
     draw, play, project,
     frame(next) { inset = { ...next }; if (!built) return; fit(); eye.set = false; if (shape && shape !== wanted()) construct(); },
     resize,
-    portrait: () => '',
+    portrait,
     destroy() {
-      dead = true; if (built) { for (const p of Object.values(crew)) disposePerson(p); for (const m of [...statics, ...bites, coupons, special, confetti, crumbs]) if (m) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } sight.dispose(); stage.dispose(); spill?.dispose(); full?.dispose(); for (const t of half) t.dispose(); blur?.dispose(); mix?.dispose(); }
+      dead = true;
+      if (built) {
+        for (const p of Object.values(crew)) p.dispose(); sight.dispose(); air.dispose(); fest.dispose(); fx.dispose();
+        for (const { mesh } of heaps) mesh.dispose(); for (const t of trays) { t.mesh.dispose(); t.shade.dispose(); }
+        for (const g of [ground.geometry, solid.geometry, mirrored.geometry, glass.geometry, ...biteShapes, couponGeo, ...specials, ...[...shelf.values()].flatMap((s) => [s.rough, s.fine])]) g?.dispose();
+        for (const m of [solid.material, mirrored.material, heapSkin, looseSkin, looseShade, blur, mix]) (m as ShaderMaterial | undefined)?.dispose();
+        full?.dispose(); reflect?.dispose(); for (const t of half) t.dispose(); spill?.dispose(); stage.dispose();
+      }
       renderer.dispose(); canvas.remove();
     },
   };

@@ -2,13 +2,12 @@
 import { Euler, Matrix4, Mesh, Quaternion, Vector2, Vector3, type BufferGeometry, type IUniform, type Scene as World, type ShaderMaterial } from 'three';
 import type { Clerk, ClerkId, Shopper } from '../types';
 import { BEAM, CLERK, lin } from './light';
-import { bagShape, carton, jerkySlab, mochi, orangeHalf, orangeSlice } from './mall';
+import { CREAM, bagShape, carton, jerkySlab, mochi, orangeHalf, orangeSlice } from './goods';
 import { FACE, FLESH, faceTile, type Who } from './paint';
 import { PARTS, type Stage, type Uniforms } from './shade';
-import { Mold, at, ball, disc, lathe, roundBox, tube, v3, warp, type Geo, type Skin } from './shapes';
+import { Mold, at, atDetail, ball, disc, lathe, roundBox, tube, v3, warp, type Geo, type Skin } from './shapes';
 
-const BODY = 0, HEAD = 1, ARM = 2, LEG = 4, TRAY = 6, TORCH = 7, BAGS = 8;
-const CREAM = '#fff4e2';
+const BODY = 0, HEAD = 1, ARM = 2, LEG = 4, TRAY = 6, TORCH = 7, BAG = 8;
 const R = [0.44, 0.4, 0.41] as const;
 
 /** 頭上的一層殼：cover 回 1 的地方鼓出來，回 0 的地方縮到皮膚底下，交界自然就是髮際線或帽簷 */
@@ -53,7 +52,7 @@ function figure(who: Who): BufferGeometry {
     mold.add(ball(0.15, 0.14, 0.14, 14, 10), strand, at(0, 0.1, -0.5), HEAD);
     mold.add(shell(0.13, (_x, y, z) => step(0.4, 0.47, y + z * 0.1)), { color: CLERK.jerky, gloss: 0.6, sss: 0.5 }, at(), HEAD);
     for (const s of [-1, 1]) mold.add(warp(ball(0.13, 0.06, 0.09, 10, 8), (x, y, z) => [x + s * 0.1, y * (1 + Math.abs(x + s * 0.1) * 3), z]), { color: CLERK.jerky, gloss: 0.6, sss: 0.5 }, at(s * 0.03, 0.26, 0.42, -30, 0, s * 18), HEAD);
-    jerkySlab(mold, at(0.02, 0.5, -0.06, 16, -16, 6), 0.78, 0.62, 2.2, 2, HEAD);
+    jerkySlab(mold, at(0.02, 0.455, -0.06, 16, -16, 6), 0.78, 0.62, 2.2, 2, HEAD);
   }
   if (who === 'mochi') {
     mold.add(mane((x, y, z) => Math.max(step(0.0, 0.2, -z + y * 0.3), step(0.16, 0.3, y - Math.abs(x) * 0.12 + Math.cos(x * 7) * 0.05))), strand, at(), HEAD);
@@ -112,7 +111,7 @@ function figure(who: Who): BufferGeometry {
     }
     mold.add(lathe([[0, -0.14], [0.05, -0.14], [0.05, 0.06], [0.08, 0.13], [0.085, 0.17], [0.07, 0.17]], 14), { color: '#3b3a66', gloss: 0.9 }, at(0, 0, 0, 90), TORCH);
     mold.add(disc(0.075, 14, 0.02), { color: '#fff2c0', gloss: 0.5, glow: 1 }, at(0, 0, 0.165, 90), TORCH);
-  } else for (let i = 0; i < 3; i++) bagShape(mold, at((i - 1) * 0.06, 0, (i - 1) * 0.1, 0, 12 * (i - 1)), BAGS, 1);
+  } else for (let i = 0; i < 3; i++) bagShape(mold, at(), BAG + i, 1);
   return mold.build();
 }
 const WOOD = '#e9a75c';
@@ -120,99 +119,133 @@ const WOOD = '#e9a75c';
 /* ---------- 會動 ---------- */
 
 const YAW = [Math.PI, -1.12, 0, 1.12]; // 左右走時臉往鏡頭偏一點，看得到表情
-const q = new Quaternion(), e = new Euler(), p = new Vector3(), s3 = new Vector3(), lean = new Matrix4();
+const q = new Quaternion(), e = new Euler(), p = new Vector3(), s3 = new Vector3(), lean = new Matrix4(), pose = new Matrix4();
 const set = (m: Matrix4, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => m.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), s3.set(sx, sy, sz));
+const hide = (m: Matrix4) => set(m, 0, -9, 0, 0, 0, 0, 0);
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** 被攔下那一刻演到哪：t 是過了幾秒（沒有就是 -1），toward 是對方在哪個方向 */
+export interface Halt { t: number; toward: number; mine: boolean }
 
 export class Person {
   readonly mesh: Mesh; readonly ghostly: Mesh; readonly shade: Mesh; readonly edge: Mesh;
   readonly uniforms: Uniforms;
   readonly parts = Array.from({ length: PARTS }, () => new Matrix4());
-  x = 0; z = 0; yaw = 0; stride = 0; speed = 0; pale = 0; bags = 0; hop = 0;
-  private lastX = NaN; private lastZ = NaN; private squash = 0; private squashV = 0; private blink: number; private time = 0;
+  /** 畫面上站的位置（含錯開的那一點）與面向 */
+  x = 0; z = 0; yaw = 0;
+  /** 疊在一起時往旁邊讓多少，只動畫面 */
+  nudgeX = 0; nudgeZ = 0;
+  speed = 0; pale = 0;
+  /** 推近、大頭照才用細的那一份 */
+  readonly rough: BufferGeometry; /** 影子與倒影用的 */ private coarse: BufferGeometry; private fine: BufferGeometry | null = null;
+  private stride = 0; private lastX = NaN; private lastZ = NaN; private squash = 0; private squashV = 0; private blink: number; private time = 0; private full = 0; private fresh = true;
 
-  constructor(readonly who: Who, stage: Stage, world: World, shadows: World, index: number, px: IUniform) {
-    const geometry = figure(who), color = who === 'shopper' ? lin('#fff0a0', 1.5) : lin(BEAM[who], 1.5);
-    this.uniforms = { uParts: { value: this.parts }, uChew: { value: 0 }, uFace: { value: new Vector2() }, uPale: { value: 0 }, uSelf: { value: who === 'shopper' ? 0.95 : 0.34 }, uCast: { value: who === 'shopper' ? 0.15 : 0.45 }, uRim: { value: color } };
+  constructor(readonly who: Who, stage: Stage, world: World, under: World, shadows: World, index: number, px: IUniform) {
+    this.rough = atDetail(0.62, () => figure(who)); this.coarse = atDetail(0.36, () => figure(who));
+    const color = who === 'shopper' ? lin('#fff0a0', 1.5) : lin(BEAM[who], 1.5);
+    this.uniforms = { uParts: { value: this.parts }, uChew: { value: 0 }, uFace: { value: new Vector2() }, uPale: { value: 0 }, uSelf: { value: who === 'shopper' ? 0.95 : 0.78 }, uCast: { value: who === 'shopper' ? 0.15 : 0.45 }, uRim: { value: color }, uLit: { value: 1 } };
     this.blink = index * 1.7;
-    this.mesh = new Mesh(geometry, stage.toy('rig', this.uniforms)); this.mesh.renderOrder = 5;
-    this.ghostly = new Mesh(geometry, stage.toy('rig', this.uniforms, true)); this.ghostly.renderOrder = 0;
-    this.shade = new Mesh(geometry, stage.depth(this.uniforms));
-    this.edge = new Mesh(geometry, stage.outline(this.uniforms, who === 'shopper' ? lin('#ffffff', 1.15) : lin(CLERK[who], 0.16), px)); this.edge.renderOrder = 5;
-    for (const m of [this.mesh, this.ghostly, this.shade, this.edge]) m.frustumCulled = false;
-    world.add(this.ghostly, this.edge, this.mesh); shadows.add(this.shade);
+    this.mesh = new Mesh(this.rough, stage.toy('rig', this.uniforms)); this.mesh.renderOrder = 5;
+    this.ghostly = new Mesh(this.coarse, stage.toy('rig', this.uniforms, true));
+    this.shade = new Mesh(this.coarse, stage.depth(this.uniforms));
+    this.edge = new Mesh(this.rough, stage.outline(this.uniforms, who === 'shopper' ? lin('#ffffff', 1.15) : lin(CLERK[who], 0.16), px)); this.edge.renderOrder = 5;
+    for (const m of [this.mesh, this.ghostly, this.shade, this.edge]) { m.frustumCulled = false; m.matrixAutoUpdate = false; }
+    world.add(this.edge, this.mesh); under.add(this.ghostly); shadows.add(this.shade);
   }
   get geometry() { return this.mesh.geometry; }
+  /** 細的那一份，第一次要用才捏 */
+  detailed() { return (this.fine ??= figure(this.who)); }
   pop(power: number) { this.squashV += power; }
+  /** 換場、跳時間：不要從上一個地方滑過來 */
+  cut() { this.lastX = NaN; this.fresh = true; this.squash = this.squashV = this.nudgeX = this.nudgeZ = 0; }
 
   /** 步伐照實際走過的距離算，腳才不會在地上打滑；一次跳超過一格半（過電梯、重來）不算走路 */
-  private move(x: number, z: number, dir: number, dt: number) {
+  private move(x: number, z: number, yaw: number, dt: number) {
     const jump = Number.isNaN(this.lastX) || Math.hypot(x - this.lastX, z - this.lastZ) > 1.5, d = jump ? 0 : Math.hypot(x - this.lastX, z - this.lastZ);
-    this.lastX = x; this.lastZ = z; this.x = x; this.z = z; this.stride += d; this.time += dt;
+    this.lastX = x; this.lastZ = z; this.x = x + this.nudgeX; this.z = z + this.nudgeZ; this.stride += d; this.time += dt;
     this.speed += ((dt > 0 ? d / dt : 0) - this.speed) * ease(12, dt);
-    const turn = Math.atan2(Math.sin(YAW[dir] - this.yaw), Math.cos(YAW[dir] - this.yaw));
+    const turn = turnTo(this.yaw, yaw), h = Math.min(dt, 0.033);
     this.yaw += jump ? turn : turn * ease(13, dt);
-    this.squashV += (-this.squash * 260 - this.squashV * 15) * Math.min(dt, 0.033); this.squash += this.squashV * Math.min(dt, 0.033);
+    this.squashV += (-this.squash * 260 - this.squashV * 15) * h; this.squash += this.squashV * h;
     this.blink += dt;
-    return turn;
+    return jump ? 0 : turn;
   }
 
-  shopper(s: Shopper, x: number, z: number, dt: number, caught: number, happy: boolean) {
-    const turn = this.move(x, z, s.dir, dt), walk = Math.min(1, this.speed / 2.5), a = this.stride * 5.2, round = 1 + s.full * 0.62;
-    this.pose(x, z, walk, a, turn, 0.17);
-    const reach = Math.min(1, s.chew * 1.6), fat = s.full * 0.11;
-    set(this.parts[BODY], 0, 0.27, 0, walk * 0.07, Math.sin(a) * 0.1 * walk, 0, round, 1 + s.full * 0.1, 1 + s.full * 0.75);
-    this.arms([-Math.sin(a) * 0.9 * walk - caught * 2.4, Math.sin(a) * 0.9 * walk * (1 - reach) - reach * 2.3 - caught * 2.4], [0.24 + fat, 0.24 + fat], [-0.38 - s.full * 0.35, 0.38 + s.full * 0.35 - reach * 0.75]);
-    this.legs(a, walk, 0.125 + s.full * 0.05);
-    for (const i of [TRAY, TORCH]) set(this.parts[i], 0, -9, 0, 0, 0, 0, 0);
-    // 紙袋：數量用縮放藏起來（一個袋子一份幾何，全部同一個關節，所以一次只能一起出現）
-    if (this.bags > 0) set(this.parts[BAGS], -0.4 - fat, 0.45, 0.12, Math.sin(a) * 0.35 * walk, 0.5, 0, 0.72 + this.bags * 0.14); else set(this.parts[BAGS], 0, -9, 0, 0, 0, 0, 0);
-    this.uniforms.uChew.value = s.chew * (0.55 + 0.45 * Math.abs(Math.sin(this.time * 17))) + s.full * 0.35;
-    const winking = this.blink % 3.1 < 0.1;
-    this.face(caught > 0.3 ? FACE.scared : s.chew > 0.15 ? FACE.yum : happy ? FACE.shout : winking ? FACE.blink : FACE.look);
+  shopper(s: Shopper, chew: number, x: number, z: number, dt: number, halt: Halt, mood: 'calm' | 'shout' | 'win', drop: number) {
+    const stopped = halt.t >= 0, turn = this.move(x, z, stopped ? halt.toward * 0.75 : mood === 'win' ? 0 : YAW[s.dir], dt), walk = Math.min(1, this.speed / 2.5), a = this.stride * 5.2;
+    this.full += (s.full - this.full) * (this.fresh ? 1 : ease(5, dt)); this.fresh = false;
+    const f = this.full, wide = 1 + f * 1.05, fat = f * 0.21, win = mood === 'win' ? 1 : 0, beat = this.time * 7.5, leap = win * Math.abs(Math.sin(beat));
+    const scare = stopped ? Math.max(0, 1 - Math.max(0, halt.t - 0.42) * 5) : 0, got = stopped ? 1 - scare : 0;
+    // 越圓走起來越搖
+    this.pose(walk, a, turn, 0.17 - scare * 0.16, scare * Math.sin(this.time * 52) * 0.02, leap * 0.55 * (1 - f * 0.35), f * 0.09 * walk * Math.sin(a) + win * Math.sin(beat) * 0.12, 1 + f * 0.13);
+    const reach = stopped ? 0 : Math.min(1, chew * 1.6);
+    set(this.parts[BODY], 0, 0.27 - f * 0.02, f * 0.02, walk * 0.07 - scare * 0.18, Math.sin(a) * 0.1 * walk, 0, wide, 1 + f * 0.16, 1 + f * 1.2);
+    const up = scare * 2.4 + win * 2.75;
+    this.arms(-Math.sin(a) * 0.9 * walk * (1 - got) - up - got * 0.45, Math.sin(a) * 0.9 * walk * (1 - reach) * (1 - got) - reach * 2.3 - up - got * 0.45, 0.24 + fat, -0.38 - f * 0.6 + win * 0.3, 0.38 + f * 0.6 - reach * (0.75 + f * 0.2) - win * 0.3);
+    this.legs(a, walk, 0.125 + f * 0.07);
+    hide(this.parts[TRAY]); hide(this.parts[TORCH]);
+    // 紙袋：左手、右手、再左手。剛買的那個從上面落到手上
+    const bags = Math.min(3, s.bags ?? 0);
+    for (let i = 0; i < 3; i++) {
+      if (i >= bags) { hide(this.parts[BAG + i]); continue; }
+      const side = i === 1 ? 1 : -1, fall = i === bags - 1 ? drop : 0, sway = Math.sin(a + i) * 0.35 * walk;
+      set(this.parts[BAG + i], side * (0.43 + fat * 1.15 + (i === 2 ? 0.16 : 0)), 0.47 + fall * 2.2, 0.16 + (i === 2 ? -0.17 : 0), sway, side * 0.5 + fall * 5, side * -0.1, fall >= 1 ? 0 : 1.12);
+    }
+    this.uniforms.uChew.value = (stopped ? 0 : chew * (0.6 + 0.5 * Math.abs(Math.sin(this.time * 17)))) + f * 0.55;
+    this.face(scare > 0.3 ? FACE.scared : stopped ? FACE.sorry : win || mood === 'shout' ? (win ? FACE.yum : FACE.shout) : chew > 0.15 ? FACE.yum : this.blink % 3.1 < 0.1 ? FACE.blink : FACE.look);
   }
 
-  clerk(c: Clerk, x: number, z: number, dt: number, closing: boolean, haggle: number, caught: boolean) {
-    const scared = c.mood === 'scared', ask = c.mood === 'ask', turn = this.move(x, z, c.dir, dt), walk = Math.min(1, this.speed / 2.2), a = this.stride * 5.4;
-    const want = scared ? (haggle < 2 && haggle > 0 ? 0.55 + 0.45 * Math.sin(this.time * 18) : 1) : 0;
-    this.pale += (want - this.pale) * ease(14, dt); this.uniforms.uPale.value = this.pale;
-    this.pose(x, z, walk, a, turn, this.who === 'orange' ? 0.21 : 0.17, scared ? Math.sin(this.time * 46) * 0.018 : 0);
-    set(this.parts[BODY], 0, 0.27, 0, scared ? -0.12 : 0.1 * walk + (ask ? 0.2 : 0), Math.sin(a) * 0.09 * walk, 0);
-    const shake = Math.sin(this.time * 30) * 0.16, hold = -1.28 + Math.sin(a * 2) * 0.05 * walk, out = 0.25;
-    if (scared) this.arms([-2.75 + shake, -2.75 - shake], [out, out], [-0.42, 0.42]);
-    else if (ask) this.arms([-2.5, -0.5 + Math.sin(a) * 0.9], [out, out], [-0.1, 0.3]);
-    else this.arms([hold, closing ? -1.5 : hold], [out, out], [0.3, closing ? 0 : -0.3]);
+  clerk(c: Clerk, x: number, z: number, dt: number, closing: boolean, ending: boolean, halt: Halt) {
+    const scared = c.mood === 'scared', ask = c.mood === 'ask', stopped = halt.t >= 0, turn = this.move(x, z, stopped ? halt.toward : YAW[c.dir], dt), walk = Math.min(1, this.speed / 2.2), a = this.stride * 5.4;
+    const want = scared ? (ending ? 0.55 + 0.45 * Math.sin(this.time * 18) : 1) : 0;
+    this.pale += (want - this.pale) * (this.fresh ? 1 : ease(14, dt)); this.fresh = false; this.uniforms.uPale.value = this.pale;
+    // 攔下你的那位：往前一撲，把東西塞過來，再退半步鞠躬
+    const shove = halt.mine ? Math.sin(Math.min(1, Math.max(0, halt.t - 0.06) / 0.42) * Math.PI) : 0, bow = halt.mine ? Math.min(1, Math.max(0, halt.t - 0.6) * 4) : 0;
+    this.pose(walk, a, turn, (this.who === 'orange' ? 0.21 : 0.17) - shove * 0.3 - bow * 0.1, scared ? Math.sin(this.time * 46) * 0.018 : 0, shove * 0.12);
+    set(this.parts[BODY], 0, 0.27, 0, scared ? -0.12 : 0.1 * walk + (ask ? 0.2 : 0) + shove * 0.3 + bow * 0.25, Math.sin(a) * 0.09 * walk, 0);
+    const shake = Math.sin(this.time * 30) * 0.16, hold = -1.28 + Math.sin(a * 2) * 0.05 * walk, out = 0.25, light = closing && !scared && !ask && !stopped;
+    if (scared) this.arms(-2.75 + shake, -2.75 - shake, out, -0.42, 0.42);
+    else if (ask) this.arms(-2.5, -0.5 + Math.sin(a) * 0.9, out, -0.1, 0.3);
+    else if (halt.mine) this.arms(-1.45 - shove * 0.35, -1.45 - shove * 0.35, out, 0.25, -0.25);
+    else this.arms(hold, light ? -1.5 : hold, out, 0.3, light ? 0 : -0.3);
     this.legs(a, walk, 0.125);
-    if (scared || ask) set(this.parts[TRAY], 0, -9, 0, 0, 0, 0, 0); else set(this.parts[TRAY], closing ? -0.2 : 0, 0.64 + Math.sin(a * 2) * 0.014 * walk, 0.44, -0.06, 0, Math.sin(a) * 0.05 * walk, closing ? 0.85 : 1.08);
-    if (closing && !scared && !ask) set(this.parts[TORCH], 0.25, 0.72, 0.42, 0.28 + Math.sin(this.time * 2.1) * 0.05, Math.sin(this.time * 1.3) * 0.2, 0, 1.25); else set(this.parts[TORCH], 0, -9, 0, 0, 0, 0, 0);
-    set(this.parts[BAGS], 0, -9, 0, 0, 0, 0, 0);
+    if (scared || ask || halt.mine) hide(this.parts[TRAY]); else set(this.parts[TRAY], light ? -0.2 : 0, 0.64 + Math.sin(a * 2) * 0.014 * walk, 0.44, -0.06, 0, Math.sin(a) * 0.05 * walk, light ? 0.85 : 1.08);
+    if (light) set(this.parts[TORCH], 0.25, 0.72, 0.42, 0.28 + Math.sin(this.time * 2.1) * 0.05, Math.sin(this.time * 1.3) * 0.2, 0, 1.25); else hide(this.parts[TORCH]);
+    for (let i = 0; i < 3; i++) hide(this.parts[BAG + i]);
     this.uniforms.uChew.value = 0;
-    this.face(scared ? FACE.scared : ask ? FACE.sorry : caught ? FACE.shout : this.blink % 3.7 < 0.1 ? FACE.blink : c.mood === 'work' && this.blink % 5 > 3.2 ? FACE.shout : FACE.look);
+    this.face(scared ? FACE.scared : ask ? FACE.sorry : halt.mine ? FACE.shout : this.blink % 3.7 < 0.1 ? FACE.blink : c.mood === 'work' && !stopped && this.blink % 5 > 3.2 ? FACE.shout : FACE.look);
+  }
+  /** 大頭照：到場外的棚裡站好。姿勢下一次 draw 就蓋回去 */
+  sit(x: number, face: number, turn: number) {
+    this.yaw = turn; this.squash = 0; this.time = 0.3; this.blink = 1; this.x = x; this.z = 0; this.pose(0, 0, 0, 0, 0, 0); this.legs(0, 0, 0.125); this.arms(-0.1, -0.1, 0.25, -0.2, 0.2);
+    set(this.parts[BODY], 0, 0.27, 0); for (let i = TRAY; i < PARTS; i++) hide(this.parts[i]); this.uniforms.uPale.value = this.uniforms.uChew.value = 0; this.uniforms.uLit.value = 1; this.face(face); this.cut();
   }
 
   private face(i: number) { this.uniforms.uFace.value.set(i / 6, 0); }
-  private pose(x: number, z: number, walk: number, a: number, turn: number, tilt: number, jitter = 0) {
-    const bounce = Math.abs(Math.sin(a)) * 0.085 * walk, idle = (1 - walk) * Math.sin(this.time * 2.6) * 0.012, k = this.squash + (Math.abs(Math.sin(a)) - 0.5) * 0.05 * walk;
+  private pose(walk: number, a: number, turn: number, tilt: number, jitter: number, lift: number, sway = 0, size = 1) {
+    const bounce = Math.abs(Math.sin(a)) * 0.085 * walk, idle = (1 - walk) * Math.sin(this.time * 2.6) * 0.012, k = this.squash + (Math.abs(Math.sin(a)) - 0.5) * 0.05 * walk, S = SIZE * size;
     // 整個人往後仰一點：鏡頭在上面，仰著才看得到臉
     lean.makeRotationX(-tilt - 0.2);
-    for (const m of [this.mesh, this.ghostly, this.shade, this.edge]) {
-      m.matrixAutoUpdate = false;
-      m.matrix.makeTranslation(x + jitter, bounce + this.hop + 0.015, z + 0.1).multiply(lean);
-      m.matrix.multiply(new Matrix4().compose(p.set(0, 0, 0), q.setFromEuler(e.set(0, this.yaw, Math.sin(a) * 0.075 * walk - turn * 0.13, 'YXZ')), s3.set(SIZE * (1 - k * 0.6), SIZE * (1 + k), SIZE * (1 - k * 0.6))));
-    }
-    set(this.parts[HEAD], 0, 1.17 + Math.sin(a * 2 - 0.9) * 0.018 * walk + idle, 0.015, -0.03 + Math.sin(a * 2) * 0.035 * walk, turn * 0.25 + Math.sin(this.time * 0.9 + this.blink) * 0.06 * (1 - walk), -Math.sin(a) * 0.05 * walk, 0.95);
+    pose.compose(p.set(0, 0, 0), q.setFromEuler(e.set(0, this.yaw, Math.sin(a) * 0.075 * walk - turn * 0.13 + sway, 'YXZ')), s3.set(S * (1 - k * 0.6), S * (1 + k), S * (1 - k * 0.6)));
+    this.mesh.matrix.makeTranslation(this.x + jitter, bounce + lift + 0.015, this.z + 0.1).multiply(lean).multiply(pose);
+    this.ghostly.matrix.copy(this.mesh.matrix); this.shade.matrix.copy(this.mesh.matrix); this.edge.matrix.copy(this.mesh.matrix);
+    set(this.parts[HEAD], 0, 1.17 + Math.sin(a * 2 - 0.9) * 0.018 * walk + idle + this.full * 0.05, 0.015, -0.03 + Math.sin(a * 2) * 0.035 * walk, turn * 0.25 + Math.sin(this.time * 0.9 + this.blink) * 0.06 * (1 - walk), -Math.sin(a) * 0.05 * walk, 0.95);
   }
-  private arms(pitch: [number, number], out: [number, number], roll: [number, number]) {
-    for (const i of [0, 1]) set(this.parts[ARM + i], (i ? 1 : -1) * out[i], 0.735, 0.02, pitch[i], 0, roll[i]);
+  private arms(left: number, right: number, out: number, rollLeft: number, rollRight: number) {
+    set(this.parts[ARM], -out, 0.735, 0.02, left, 0, rollLeft); set(this.parts[ARM + 1], out, 0.735, 0.02, right, 0, rollRight);
   }
   private legs(a: number, walk: number, apart: number) {
     for (const i of [0, 1]) { const s = i ? 1 : -1, k = Math.sin(a) * s; set(this.parts[LEG + i], s * apart, 0.37 + Math.max(0, -Math.cos(a) * s) * 0.06 * walk, 0, k * 0.85 * walk, s * 0.14, 0); }
   }
-  /** 店員的細黑邊只有推近時看得出來，平常省下來；客人的白邊永遠在 */
-  show(reflection: boolean, close: boolean) { this.ghostly.visible = reflection; this.edge.visible = close || this.who === 'shopper'; }
+  /** 店員的描邊只有推近時看得出來，平常省下來；客人的白邊永遠在 */
+  show(here: boolean, reflection: boolean, close: boolean) {
+    const g = close ? this.detailed() : this.rough; if (this.mesh.geometry !== g) for (const m of [this.mesh, this.edge]) m.geometry = g;
+    this.mesh.visible = this.shade.visible = here; this.ghostly.visible = here && reflection; this.edge.visible = here && (close || this.who === 'shopper');
+  }
+  dispose() { this.rough.dispose(); this.coarse.dispose(); this.fine?.dispose(); for (const m of [this.mesh, this.ghostly, this.shade, this.edge]) (m.material as ShaderMaterial).dispose(); }
 }
 /** 比例：站直連頭上的東西大約 2.2 格，仰著看起來是 1.8 */
 export const SIZE = 1.24;
 
 export type Crew = { shopper: Person } & Record<ClerkId, Person>;
-export const disposePerson = (x: Person) => { x.geometry.dispose(); for (const m of [x.mesh, x.ghostly, x.shade, x.edge]) (m.material as ShaderMaterial).dispose(); };

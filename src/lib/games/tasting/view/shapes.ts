@@ -11,6 +11,11 @@ export interface Geo { pos: number[]; nor: number[]; uv: number[]; idx: number[]
 export interface Skin { color: string; gloss?: number; sss?: number; glow?: number; bump?: number; tile?: Tile }
 
 const geo = (): Geo => ({ pos: [], nor: [], uv: [], idx: [] });
+/** 同一個形狀捏粗的還是細的：平常的遠景用粗的，推近才換細的 */
+let fineness = 1;
+export function atDetail<T>(k: number, make: () => T): T { const old = fineness; fineness = k; try { return make(); } finally { fineness = old; } }
+export const detail = () => fineness;
+const seg = (n: number, least: number) => Math.max(Math.min(n, least), Math.round(n * fineness));
 const TAU = Math.PI * 2;
 const cache = new Map<string, Color>();
 const rgb = (hex: string) => {
@@ -93,7 +98,7 @@ function grid(g: Geo, cols: number, rows: number, base: number) {
 
 /** 橢球。from～to 是緯度範圍（0 頂、1 底） */
 export function ball(rx: number, ry = rx, rz = rx, cols = 14, rows = 10, from = 0, to = 1): Geo {
-  const g = geo();
+  const g = geo(); cols = seg(cols, 6); rows = seg(rows, to - from > 0.6 ? 4 : 2);
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
     const a = (i / cols) * TAU, b = (from + (to - from) * (j / rows)) * Math.PI;
     const x = Math.sin(a) * Math.sin(b), y = Math.cos(b), z = Math.cos(a) * Math.sin(b);
@@ -108,7 +113,7 @@ export function ball(rx: number, ry = rx, rz = rx, cols = 14, rows = 10, from = 
 
 /** 車床：profile 由下往上的 [半徑, 高]。轉折超過 sharp 度就做成硬邊 */
 export function lathe(profile: readonly (readonly [number, number])[], cols = 20, sharp = 50, arc: readonly [number, number] = [0, TAU]): Geo {
-  const g = geo();
+  const g = geo(); cols = seg(cols, 8);
   const dirs = profile.slice(1).map((p, i) => { const dx = p[0] - profile[i][0], dy = p[1] - profile[i][1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; });
   const cos = Math.cos((sharp * Math.PI) / 180);
   const smooth = (i: number, seg: number) => {
@@ -133,7 +138,7 @@ export function lathe(profile: readonly (readonly [number, number])[], cols = 20
 
 /** 圓盤，貼圖正放（從上面往下看）；rise 是中間鼓起的高度 */
 export function disc(r: number, cols = 28, rise = 0, rings = 3): Geo {
-  const g = geo();
+  const g = geo(); cols = seg(cols, 8); rings = seg(rings, 1);
   for (let j = 0; j <= rings; j++) for (let i = 0; i <= cols; i++) {
     const k = j / rings, a = (i / cols) * TAU, x = Math.sin(a) * k, z = Math.cos(a) * k;
     g.pos.push(x * r, rise * (1 - k * k), z * r);
@@ -146,6 +151,7 @@ export function disc(r: number, cols = 28, rise = 0, rings = 3): Geo {
 }
 
 export function roundBox(w: number, h: number, d: number, r: number, s = 3): Geo {
+  s = seg(s, 1);
   const g = geo(), half = [w / 2, h / 2, d / 2];
   r = Math.min(r, ...half);
   const step = (i: number) => (i <= s ? [-1 + i / s, -1] : [(i - s - 1) / s, 1]);
@@ -168,8 +174,23 @@ export function roundBox(w: number, h: number, d: number, r: number, s = 3): Geo
   return g;
 }
 
+/** 沒有倒角的盒子，十二個三角形；遠看的牛奶盒用 */
+export function box(w: number, h: number, d: number): Geo {
+  const g = geo(), half = [w / 2, h / 2, d / 2];
+  for (let axis = 0; axis < 3; axis++) for (const sign of [1, -1]) {
+    const u = (axis + 1) % 3, v = (axis + 2) % 3, base = g.pos.length / 3;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const p = [0, 0, 0], n = [0, 0, 0]; p[u] = a * half[u]; p[v] = b * half[v]; p[axis] = sign * half[axis]; n[axis] = sign;
+      g.pos.push(...p); g.nor.push(...n); g.uv.push(0.5 + p[0] / w, axis === 1 ? 0.5 + p[2] / d : 0.5 - p[1] / h);
+    }
+    g.idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  return g;
+}
+
 /** 沿著折線的圓管，兩頭收圓。半徑可以一路變 */
 export function tube(points: readonly Vector3[], radius: number | ((t: number) => number), cols = 10, cap = true): Geo {
+  cols = seg(cols, 4); cap &&= cols > 4;
   const g = geo(), rad = typeof radius === 'number' ? () => radius : radius;
   const rings: { p: Vector3; t: Vector3; r: number; lean: number }[] = [];
   const n = points.length, tan = points.map((_, i) => points[Math.min(i + 1, n - 1)].clone().sub(points[Math.max(i - 1, 0)]).normalize());
@@ -276,7 +297,7 @@ export function outlines(solid: (x: number, y: number) => boolean, w: number, h:
 }
 
 /** 沿外框拉一圈剖面。profile：[往內縮多少, 高]；paint 決定每一小段的材質 */
-export function skirt(mold: Mold, loop: Rim[], profile: readonly (readonly [number, number])[], paint: (ring: number, x: number, y: number) => Skin) {
+export function skirt(mold: Mold, loop: Rim[], profile: readonly (readonly [number, number])[], paint: (ring: number, x: number, y: number) => Skin, part = 0) {
   const dirs = profile.slice(1).map((p, i) => { const o = p[0] - profile[i][0], y = p[1] - profile[i][1], l = Math.hypot(o, y) || 1; return [y / l, o / l]; });
   const normal = (i: number, s: number) => {
     const a = dirs[s], b = dirs[i === s ? s - 1 : s + 1];
@@ -290,7 +311,7 @@ export function skirt(mold: Mold, loop: Rim[], profile: readonly (readonly [numb
       const skin = paint(s, (a.x + b.x) / 2 - a.nx * 0.3, (a.y + b.y) / 2 - a.ny * 0.3);
       const v = [a, b].flatMap((p) => [s, s + 1].map((k) => {
         const [no, ny] = normal(k, s), [o, y] = profile[k];
-        return mold.vertex(p.x - p.nx * o, y, p.y - p.ny * o, p.nx * no, ny, p.ny * no, skin);
+        return mold.vertex(p.x - p.nx * o, y, p.y - p.ny * o, p.nx * no, ny, p.ny * no, skin, 0.5, 0.5, part);
       }));
       mold.idx.push(v[0], v[1], v[2], v[2], v[1], v[3]);
     }
@@ -333,6 +354,7 @@ function edt(d: Float64Array, size: number) {
 const letters = new Map<string, Geo>();
 /** 一個胖胖的立體字：平躺、字面朝上、寬約 1，底在 y=0。puff 是圓角半徑、high 是厚度（都以字高為 1） */
 export function letter(char: string, font: string, high = 0.2, puff = 0.05, cells = 72): Geo {
+  cells = seg(cells, 30);
   const key = char + high + puff + cells, old = letters.get(key);
   if (old) return old;
   const S = 192, canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
