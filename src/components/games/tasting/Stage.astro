@@ -1,0 +1,75 @@
+---
+/** 舞台：第一屏的字先印好，遊戲載進來才接手（src/lib/games/tasting/game.ts） */
+import { EYE, TRICK_ICON } from '@/lib/games/tasting/icons';
+import { LEAD, START, TITLE, TRICKS, TRICK_NAME, UI } from '@/lib/games/tasting/words';
+---
+<section class="ta-stage" id="stage" data-mode="loading" data-scene="day" aria-label={TITLE}>
+  <div class="ta-view" data-view></div>
+  <div class="ta-talks" data-talks aria-hidden="true"></div>
+
+  <header class="ta-title" data-title>
+    {/* 墨色、白邊、字各一層疊起來，隔壁字的白邊才不會咬到這個字 */}
+    <h1 aria-label={TITLE}>{['ink', 'rim', 'fill'].map((layer) => <span class={layer} aria-hidden="true">{[...TITLE].map((c) => <b>{c}</b>)}</span>)}</h1>
+    <p>{LEAD}</p>
+  </header>
+  <p class="ta-start" data-start><span class="touch">{START.touch}</span><span class="keys">{START.keys}</span></p>
+
+  <div class="ta-top">
+    <p class="ta-saved"><i></i>{UI.saved} <b data-score>0</b> {UI.yuan}</p>
+    <p class="ta-ran" data-ran></p>
+    <p class="ta-floor" data-floor></p>
+    <p class="ta-purse" data-purse role="img"></p>
+  </div>
+
+  <p class="ta-ago" data-ago aria-hidden="true" hidden></p>
+  <div class="ta-say" data-say hidden><img data-face alt="" width="72" height="72" /><p data-line></p></div>
+
+  <div class="ta-low">
+    <button type="button" class="ta-see" data-see aria-pressed="false" hidden><Fragment set:html={EYE} /><span>{UI.see}</span></button>
+    <div class="ta-tricks" data-tricks hidden>
+      <ul>{TRICKS.map((id) => <li><button type="button" data-trick={id} aria-label={TRICK_NAME[id]}><Fragment set:html={TRICK_ICON[id]} /></button></li>)}</ul>
+      <p data-hint></p>
+    </div>
+    <button type="button" class="ta-what" data-what hidden></button>
+    <button type="button" class="ta-badge" data-duty hidden><i></i><span>{UI.duty}</span></button>
+    <button type="button" class="ta-fast" data-fast hidden></button>
+    <button type="button" class="ta-quit" data-quit hidden></button>
+  </div>
+  <p class="ta-skip" data-skip hidden></p>
+  <p class="ta-pause" data-pause hidden><b>{UI.pause}</b><span>{UI.resume}</span></p>
+
+  <div class="ta-sheet" data-sheet hidden></div>
+  <div class="ta-doors" data-doors hidden aria-hidden="true"><i></i><i></i><div><b data-deck></b><span data-deck-name></span></div></div>
+  <p class="sr" data-live aria-live="polite"></p>
+</section>
+
+<div class="ta-strip">
+  <a href="#rules">{UI.rules}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v11M3 8.500l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
+  <button type="button" data-mute aria-label={UI.mute}>
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true">
+      <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" stroke-linejoin="round" />
+      <path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />
+      <path class="off" d="m16 9.500 5 5m0-5-5 5" />
+    </svg>
+  </button>
+</div>
+
+<script>
+  import { mountMuteButton } from '@/lib/kit';
+  import { UI } from '@/lib/games/tasting/words';
+
+  const stage = document.querySelector<HTMLElement>('#stage')!;
+  mountMuteButton(document.querySelector<HTMLButtonElement>('.ta-strip [data-mute]')!);
+  const sorry = () => {
+    stage.dataset.mode = 'broken';
+    stage.querySelector('[data-start]')!.textContent = UI.noGpu;
+  };
+  // 先問有沒有 WebGL2 再去抓 three，省得白載
+  if (!document.createElement('canvas').getContext('webgl2')) sorry();
+  else {
+    import('@/lib/games/tasting/game').then(({ startTasting }) => startTasting(stage)).catch((error) => {
+      console.error(error);
+      sorry();
+    });
+  }
+</script>

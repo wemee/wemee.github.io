@@ -1,0 +1,17 @@
+---
+/** 我看看就好：規則 TastingCore.ts，畫面 view/，導演 game.ts，文字 words.ts */
+import SiteShell from '@/layouts/SiteShell.astro';
+import Stage from '@/components/games/tasting/Stage.astro';
+import '@/components/games/tasting/tasting.css';
+import sign from '@/lib/games/tasting/view/sign.woff2?url';
+import { TITLE } from '@/lib/games/tasting/words';
+---
+<SiteShell
+  title={TITLE}
+  description="月底了，靠百貨地下街的試吃撐到發薪日。四個店員圍過來，好像商量好的。其實沒有，他們每個人只有一條很笨的規則。"
+  bodyClass="ta"
+  themeColor="#ffc51f"
+>
+  <link slot="head" rel="preload" as="font" type="font/woff2" href={sign} crossorigin />
+  <Stage />
+</SiteShell>

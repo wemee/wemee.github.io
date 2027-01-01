@@ -61,7 +61,7 @@ export class TastingCore extends GameCore<PlayFrame, Dir | null> {
   private rng!: Rng;
   private grid!: Grid;
   /** 活的狀態：每一步直接改。target／via／path 在這裡是舊的，要看請拿 getState() */
-  private live!: PlayFrame & { clerks: Staff[] };
+  private live!: Omit<PlayFrame, 'clerks'> & { clerks: Staff[] };
   /** 大家現在站哪一格，給口令看 */
   private mates: Mate[] = [];
   private events: GameEvent[] = [];

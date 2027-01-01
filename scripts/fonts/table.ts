@@ -47,6 +47,7 @@ export const SOURCES = {
   barlow: google('barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B47b1_3E', '73bc9e17231e9073780d3c81574c7253cecd5645c93544df1a935054b39a364f'),
   shoulders: google('bigshoulders/v4/qFdk35CPh40oITJ69S3GFqy5-BQAcbz7z7beObrv_PytqyTi33thrko9yOT9AA', '9876f7710b0672f5283d617395e687b59d6f5ad52c9fb21f61dfa2728af6ca33'),
   lilita: google('lilitaone/v17/i7dPIFZ9Zz-WBtRtedDbUEY', '26ad0d77404141ff7af714353cdf23c980841829dd270fc26e6c2dfcf654bd6d'),
+  chiron: github('c57a8e82945a6b983ee21e35c1c5360fa71c7fd7', 'chirongoroundtc/ChironGoRoundTC%5Bwght%5D.ttf', '47cd5ff5153799d4c0d05bcc64da849e13b8eb842e46728a66bf2d52c480231f'),
   twKai: { url: 'https://www.cns11643.gov.tw/opendata/Fonts_Kai.zip', member: 'TW-Kai-98_1.ttf', sha256: 'd5e8d7d8743c5cf816bdeb393a443f65105a8130266a04c19560e1d3401b28f0' },
 } satisfies Record<string, Source>;
 
@@ -205,6 +206,11 @@ export const FONTS: Font[] = [
   {
     out: 'public/fonts/tetris-poster.woff2', from: 'dela', licence: 'public/fonts/OFL-tetris.txt', features: 'kern',
     text: () => `${DIGITS},!${han(code('src/lib/games/tetris/game.ts', 'src/lib/games/tetris/poster.ts', 'src/lib/games/tetris/proof.ts'))}`,
+  },
+  {
+    // 立體招牌拿它的外形灌模，介面與台詞也用它
+    out: 'src/lib/games/tasting/view/sign.woff2', from: 'chiron', licence: 'src/lib/games/tasting/view/OFL.txt', wght: '900',
+    text: () => ASCII + han(code('src/lib/games/tasting/words.ts', 'src/lib/games/tasting/view')),
   },
   {
     out: 'src/components/games/snake/sign.woff2', from: 'lubrifont', licence: 'src/components/games/snake/OFL.txt', features: '*',

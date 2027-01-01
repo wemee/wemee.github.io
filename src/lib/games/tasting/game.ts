@@ -1,0 +1,833 @@
+/**
+ * 《我看看就好》的導演：規則（TastingCore）跑、畫面（view）畫、貼紙（hud）貼，這裡決定什麼時候演什麼。
+ * 演出全部寫成 act.ts 的劇本，點一下就跳到那一段的結尾，所以每一段劇本的最後一行都要是「演完的樣子」。
+ */
+import { best, createKeys, createLoop, debug, damp, onGesture, read, reducedMotion, write, type Direction } from '@/lib/kit';
+import { Act } from './act';
+import { createCustomer, HABITS, type Customer } from './customer';
+import { createHud } from './hud';
+import { gridOf } from './maps';
+import { createOffice } from './office';
+import { createSlip } from './slip';
+import { newLedger, note, type Ledger } from './receipt';
+import { BACK, cutTape, lineAt, SLOW, type Tape } from './replay';
+import { TICKS } from './rules';
+import { createSound, type Cue } from './sound';
+import { Talk } from './talk';
+import { TastingCore, type Duty } from './TastingCore';
+import { STEP, type ClerkId, type Dir, type GameEvent, type Look, type PlayFrame, type TrickId } from './types';
+import { createView } from './view';
+import * as W from './words';
+
+/** demo 自己演、play 你在玩、slip 看收據、brief 早會、duty 看店員抓人、done 看成績 */
+export type Mode = 'demo' | 'play' | 'slip' | 'brief' | 'duty' | 'done';
+const DIR: Record<Direction, Dir> = { up: 0, left: 1, down: 2, right: 3 };
+/** 自己演的這一局還很新、身邊也沒人的時候，直接把身體交給你，不重來 */
+const FRESH = 20 * TICKS;
+const SAFE = 4;
+/** 看穿從暗到亮要幾秒 */
+const DIM = 0.55;
+/** 拿到一招時的慢動作 */
+const HUSH = 0.28;
+
+export function startTasting(stage: HTMLElement): void {
+  const still = reducedMotion();
+  const view = createView(stage.querySelector<HTMLElement>('[data-view]')!);
+  const sound = createSound();
+  const hud = createHud(stage);
+  const talk = new Talk(stage.querySelector<HTMLElement>('[data-talks]')!, view);
+  const { el } = hud;
+
+  let mode: Mode = 'demo';
+  let core: TastingCore;
+  let pilot: Customer | null = null;
+  let before: PlayFrame;
+  let now: PlayFrame;
+  /** 這條命從站好到現在的每一步，重播用 */
+  let log: PlayFrame[] = [];
+  let book: Ledger = newLedger();
+
+  const look: Look = { xray: 0, focus: null, only: null };
+  /** 看穿要亮到哪 */
+  let dim = 0;
+  /** 看穿的開關是你的：第一次被攔下之後才有 */
+  let known = read('tasting:seen', false, (v) => typeof v === 'boolean');
+  let see = known;
+  const got = new Set<TrickId>(read<TrickId[]>('tasting:tricks', [], Array.isArray).filter((t) => W.TRICKS.includes(t)));
+
+  /** 演出時規則停著 */
+  let held = true;
+  let act: Act | null = null;
+  let scene = '';
+  let running: Promise<void> = Promise.resolve();
+  let tape: { at: number; reel: Tape } | null = null;
+  let lastTape: Tape | null = null;
+  /** 驗收用的倍速 */
+  let pace = 1;
+  let paused = false;
+
+  /* ---------- 輸入 ---------- */
+
+  let steer: Dir | null = null;
+  /** 手指或按鍵還按著：一直記得要轉，轉到為止 */
+  let holding = false;
+  const pressed: Dir[] = [];
+
+  function go(dir: Dir): void {
+    if (paused) resume();
+    if (mode === 'demo') return takeOver(dir);
+    if (mode !== 'play') return;
+    steer = dir;
+    // 被攔下的那一下讓人看清楚，之後急著跑的人可以直接跑；看穿的重播不會被亂按跳掉
+    if (act && scene === 'caught' && act.age > 0.7) act.skip();
+  }
+  function tap(): void {
+    if (paused) return resume();
+    if (mode === 'demo') return takeOver(null);
+    if (act && act.age > 0.35) act.skip();
+  }
+
+  const keys = createKeys(
+    { up: ['ArrowUp', 'KeyW'], left: ['ArrowLeft', 'KeyA'], down: ['ArrowDown', 'KeyS'], right: ['ArrowRight', 'KeyD'], see: ['Space'], skip: ['Enter', 'Escape'], pause: ['KeyP'], fast: ['KeyF'] },
+    {
+      press(a) {
+        if (a === 'see') return act && scene !== 'trick' ? tap() : mode === 'demo' ? takeOver(null) : flip();
+        if (a === 'skip') return tap();
+        if (a === 'pause') return paused ? resume() : pause();
+        if (a === 'fast') return rush(true);
+        pressed.push(DIR[a]);
+        holding = true;
+        go(DIR[a]);
+      },
+      release(a) {
+        if (a === 'fast') return rush(false);
+        if (!(a in DIR)) return;
+        pressed.splice(pressed.indexOf(DIR[a as Direction]), 1);
+        if (pressed.length) steer = pressed[pressed.length - 1];
+        else holding = false;
+      },
+    },
+  );
+  onGesture(view.canvas, {
+    continuous: true,
+    distance: 20,
+    start() {
+      // 點過貼紙之後焦點還在上面，空白鍵會按到它
+      (document.activeElement as HTMLElement | null)?.blur();
+      holding = true;
+    },
+    swipe: (d) => go(DIR[d]),
+    tap,
+    end: () => (holding = pressed.length > 0),
+  });
+
+  /* ---------- 演出 ---------- */
+
+  const later = new Map<string, { left: number; run: () => void }>();
+  /** 過幾秒做一件事；同名的會蓋掉前一個 */
+  const after = (name: string, seconds: number, run: () => void) => later.set(name, { left: seconds, run });
+
+  function perform(script: (a: Act) => Promise<void>): Promise<void> {
+    const mine = (act = new Act());
+    held = true;
+    return (running = script(mine).finally(() => {
+      if (act !== mine) return;
+      act = null;
+      scene = '';
+      el.skip.hidden = true;
+    }));
+  }
+  /** 換地方之前先把正在演的收乾淨 */
+  async function settle(): Promise<void> {
+    while (act) {
+      act.rush();
+      await running;
+    }
+    later.clear();
+    talk.clear();
+    hud.say(null);
+    look.only = look.focus = null;
+    loop.timeScale = 1;
+    steer = null;
+  }
+  const open = (a: Act, name: string) => {
+    a.scene();
+    scene = name;
+  };
+  const cue = (name: Cue) => mode !== 'demo' && sound.cue(name);
+
+  function setMode(next: Mode): void {
+    mode = next;
+    stage.dataset.mode = next;
+    const playing = next === 'play';
+    el.see.hidden = !(known && (playing || next === 'duty'));
+    el.tricks.hidden = !(known && playing);
+    el.duty.hidden = !(known && playing);
+    el.fast.hidden = el.quit.hidden = next !== 'duty';
+    el.what.hidden = true;
+    arrange();
+    listen();
+  }
+
+  /* ---------- 擺場 ---------- */
+
+  /** 手機直的、桌機橫的，介面各佔掉哪裡 */
+  const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+  let goal = { ...inset };
+  function arrange(cut = false): void {
+    const wide = stage.clientWidth > stage.clientHeight * 1.05;
+    const title = mode === 'demo';
+    goal = wide
+      ? { top: title ? 10 : 56, right: 0, bottom: title ? 10 : 80, left: title ? Math.min(470, stage.clientWidth * 0.34) : 0 }
+      : { top: title ? Math.min(210, stage.clientHeight * 0.26) : 64, right: 0, bottom: title ? 84 : 150, left: 0 };
+    talk.inset = { top: wide ? 8 : 60, bottom: wide ? 8 : 130 };
+    if (cut || still) {
+      Object.assign(inset, goal);
+      view.frame(inset);
+    }
+  }
+  function slide(dt: number): void {
+    let moved = 0;
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      const next = Math.abs(goal[side] - inset[side]) < 0.5 ? goal[side] : damp(inset[side], goal[side], 7, dt);
+      moved += Math.abs(next - inset[side]);
+      inset[side] = next;
+    }
+    if (moved) view.frame(inset);
+  }
+
+  function seat(next: TastingCore, by: Customer | null): void {
+    const moved = !core || core.floor !== next.floor;
+    core = next;
+    pilot = by;
+    refresh();
+    if (moved) view.load(core.floor, now.scene);
+  }
+  /** 規則跳到新的一段（換條命、換層樓），畫面從這裡接 */
+  function refresh(): void {
+    before = now = core.getState();
+    log = [now];
+    tape = null;
+    met.clear();
+    for (const c of now.clerks) was.set(c.id, c.mood);
+  }
+  function label(): void {
+    hud.floor(W.floorOf(now.level), W.whenOf(now.level));
+    hud.purse(now.bills);
+    stage.dataset.scene = now.scene;
+  }
+
+  function startDemo(): void {
+    const seed = Math.floor(Math.random() * 1e6);
+    seat(new TastingCore({ seed }), createCustomer(seed + 1, HABITS.demo));
+    setMode('demo');
+    label();
+    hud.score(0);
+    dim = 0;
+    held = false;
+  }
+
+  /** 換你。自己演的那個人如果還站得好好的，就直接接手；不然從頭開始，但腳馬上就能動 */
+  function takeOver(dir: Dir | null): void {
+    const grid = gridOf(core.floor);
+    const me = grid.at(now.shopper.x, now.shopper.y);
+    const safe = !act && now.level === 0 && now.bills === 3 && now.tick < FRESH && (now.phase === 'play' || now.phase === 'ready')
+      && now.clerks.every((c) => (c.mood !== 'work' && c.mood !== 'stall') || grid.walk(grid.at(c.x, c.y), me) >= SAFE);
+    play(0, safe ? core : undefined, dir);
+  }
+
+  /** 開始玩。給 run 就是接著那一局 */
+  function play(level: number, run?: TastingCore, dir: Dir | null = null): void {
+    void settle().then(() => {
+      book = { ...newLedger(), level };
+      if (run) {
+        pilot = null;
+        book.bites = now.score;
+      } else {
+        seat(new TastingCore({ level }), null);
+        // 大家站好的那一秒先過掉：你一滑，腳就要動
+        while (now.phase === 'ready') advance(null);
+        if (!still) {
+          look.focus = { x: now.shopper.x, y: now.shopper.y, zoom: 1.35 };
+          after('focus', 0.45, () => (look.focus = null));
+        }
+      }
+      setMode('play');
+      label();
+      hud.score(now.score);
+      hud.see(see);
+      hud.tricks(got);
+      dim = Number(see);
+      lastTape = null;
+      steer = dir;
+      held = false;
+      sound.scene(now.scene);
+      cue('start');
+    });
+  }
+
+  /* ---------- 規則走一步 ---------- */
+
+  function advance(dir: Dir | null): GameEvent[] {
+    const { observation, info } = core.step(dir);
+    before = now;
+    now = observation;
+    log.push(now);
+    if (log.length > BACK * TICKS + 60) log.shift();
+    return (info as { events: GameEvent[] }).events;
+  }
+
+  function update(): void {
+    if (held || paused) return;
+    const events = advance(pilot ? pilot.act(core.peek()) : steer);
+    if (!holding) steer = null;
+    for (const e of events) on(e);
+    if (!held) mingle();
+  }
+
+  function on(e: GameEvent): void {
+    view.play(e);
+    if (mode !== 'demo') sound.event(e);
+    if (mode === 'play') {
+      note(book, e);
+      hud.score(now.score, e.type === 'deal' || e.type === 'special');
+    }
+    if (e.type === 'coupon') {
+      talk.clear();
+      talk.say('you', W.CHEAPER, 1.5);
+      const near = nearest('scared');
+      if (near) after('panic', 0.7, () => talk.say(near, W.PANIC[near], 1.5));
+    }
+    if (e.type === 'deal') {
+      asked.add(e.clerk);
+      talk.say(e.clerk, W.DEAL, 1.2);
+    }
+    if (e.type === 'turn' && e.to === 'stall') {
+      const who = nearest('stall');
+      if (who) talk.say(who, W.REST[who], 1.4);
+    }
+    if (e.type === 'fooled' && look.xray > 0.9 && !later.has('fool')) {
+      talk.say(e.clerk, '？', 1, true);
+      after('fool', 7, () => {});
+    }
+    if (e.type === 'trick') trick(e.id, e.clerks);
+    if (e.type === 'caught') {
+      if (mode === 'demo') void perform(async (a) => {
+        open(a, 'demo');
+        await a.wait(1.3);
+        if (core.done) startDemo();
+        else nextLife();
+      });
+      else if (mode === 'duty') office.finish(true, e.clerk);
+      else void perform((a) => bought(a, e.clerk));
+    }
+    if (e.type === 'cleared') {
+      if (mode === 'duty') office.finish(false, null);
+      else if (mode === 'demo') void perform(async (a) => {
+        open(a, 'demo');
+        await a.wait(1.6);
+        startDemo();
+      });
+      else void perform(upstairs);
+    }
+  }
+
+  function nextLife(): void {
+    core.next();
+    refresh();
+    held = false;
+  }
+
+  /* ---------- 店員講話 ---------- */
+
+  const was = new Map<ClerkId, string>();
+  const met = new Set<ClerkId>();
+  const asked = new Set<ClerkId>();
+  const greeted = new Set<ClerkId>();
+  const queue: Partial<Record<ClerkId, string[]>> = {};
+  let quiet = 5;
+
+  const nearest = (mood: string): ClerkId | null => {
+    const s = now.shopper;
+    return now.clerks.filter((c) => c.mood === mood).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]?.id ?? null;
+  };
+  /** 每個人的話輪完才會重複 */
+  function chat(id: ClerkId): string {
+    const list = queue[id]?.length ? queue[id]! : (queue[id] = [...W.CHATTER[id]].sort(() => Math.random() - 0.5));
+    return list.pop()!;
+  }
+  function mingle(): void {
+    for (const c of now.clerks) {
+      const out = was.get(c.id) === 'leaving' || (was.get(c.id) === 'counter' && c.mood !== 'leaving');
+      if (out && c.mood !== 'leaving' && c.mood !== 'counter') {
+        if (asked.delete(c.id)) talk.say(c.id, W.BACK_AGAIN[c.id]);
+        else if (!greeted.has(c.id)) {
+          greeted.add(c.id);
+          talk.say(c.id, W.HELLO[c.id]);
+        }
+      }
+      was.set(c.id, c.mood);
+    }
+    quiet -= 1 / TICKS;
+    if (quiet > 0 || now.haggle || talk.count || later.has('trick')) return;
+    quiet = 6 + Math.random() * 5;
+    const working = now.clerks.filter((c) => c.mood === 'work' && Math.hypot(c.x - now.shopper.x, c.y - now.shopper.y) < 11);
+    const c = working[Math.floor(Math.random() * working.length)];
+    if (c) talk.say(c.id, chat(c.id));
+  }
+
+  /* ---------- 被攔下 ---------- */
+
+  async function bought(a: Act, by: ClerkId): Promise<void> {
+    const last = now.phase === 'over';
+    lastTape = cutTape(log);
+    open(a, 'caught');
+    el.what.hidden = true;
+    talk.clear();
+    look.only = null;
+    later.delete('trick');
+    hud.say(null);
+    hud.tell(`${W.NAME[by]}：${W.PITCH[by][0]} ${W.purse(now.bills)}`);
+    const at = { x: now.shopper.x, y: now.shopper.y };
+    if (!still) look.focus = { ...at, zoom: 2.2 };
+    await a.wait(still ? 0.1 : 0.28);
+    talk.say(by, W.PITCH[by][Math.min(2, book.bought.filter((b) => b === by).length - 1)], 1.7);
+    await a.wait(0.5);
+    cue('bill');
+    const fly = hud.flyBill(view.project(at.x, at.y, 1.2));
+    if (still) fly(1);
+    else await a.wait(0.5, fly);
+    hud.purse(now.bills);
+    await a.wait(0.6);
+    talk.clear();
+    look.focus = null;
+    // 場上只有一個人、或他們剛好在顧攤，就講不出「他們沒有商量」，留到下一次；鈔票花完就不等了
+    const first = !known && !!lastTape && (lastTape.clear || last);
+    if (first) await reveal(a, lastTape!, true);
+    if (last) return slipOut(a);
+    nextLife();
+    dim = Number(see);
+    if (known && !first) offerReplay(5);
+  }
+  function offerReplay(seconds: number): void {
+    el.what.hidden = !lastTape;
+    after('what', seconds, () => (el.what.hidden = true));
+  }
+
+  /** 全作品最重要的一分鐘：倒回去，熄燈，慢慢再走一次 */
+  async function reveal(a: Act, reel: Tape, first: boolean): Promise<void> {
+    open(a, 'reveal');
+    stage.dataset.reel = '';
+    el.what.hidden = true;
+    el.skip.hidden = false;
+    talk.clear();
+    look.focus = null;
+    look.only = null;
+    const end = reel.frames.length - 1;
+    const secs = end / TICKS;
+    tape = { at: end, reel };
+    const clock = () => (el.ago.textContent = W.ago((end - tape!.at) / TICKS));
+    clock();
+    el.ago.hidden = false;
+    hud.say(W.WAIT);
+    await a.wait(0.4);
+    cue('rewind');
+    cue('lights-out');
+    dim = 1;
+    if (still) {
+      look.xray = 1;
+      tape.at = 0;
+      clock();
+      await a.wait(0.5);
+    } else {
+      await a.wait(1.1, (k) => {
+        // 起步慢、中間快、到了又慢，像真的錄影帶
+        tape!.at = end * (1 - (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2));
+        clock();
+      });
+    }
+    let line = -1;
+    await a.wait(secs / SLOW, (k) => {
+      tape!.at = end * k;
+      clock();
+      const i = lineAt(reel, k);
+      if (i === line) return;
+      line = i;
+      const { clerk } = reel.lines[i];
+      look.only = [clerk];
+      hud.say(W.told(reel.lines[i]), clerk, view.portrait(clerk));
+      cue('caption');
+    });
+    look.only = null;
+    const truth = reel.lines.length > 1 ? W.TRUTH : W.ALONE;
+    if (!still) look.focus = { x: now.shopper.x, y: now.shopper.y, zoom: 1.5 };
+    hud.say(truth[0]);
+    cue('caption');
+    await a.wait(1.2);
+    // 最後只剩你一個人亮著
+    look.only = [];
+    hud.say(truth[1]);
+    cue('caption');
+    await a.wait(1.5);
+    look.focus = look.only = null;
+    hud.say(null);
+    el.ago.hidden = true;
+    el.skip.hidden = true;
+    delete stage.dataset.reel;
+    tape = null;
+    if (!first) {
+      dim = Number(see);
+      return;
+    }
+    known = see = true;
+    write('tasting:seen', true);
+    hud.see(true);
+    if (now.phase === 'over') return;
+    setMode(mode);
+    el.see.dataset.fresh = '';
+    after('fresh', 4, () => delete el.see.dataset.fresh);
+    hud.say(W.GIFT);
+    after('say', 2.4, () => hud.say(null));
+  }
+
+  /** 「剛剛怎麼了？」：店裡先停著，看完從原地接著玩 */
+  function rewatch(): void {
+    if (!lastTape || act) return;
+    const reel = lastTape;
+    later.delete('what');
+    void perform(async (a) => {
+      await reveal(a, reel, false);
+      if (mode === 'play') held = false;
+    });
+  }
+
+  /* ---------- 換樓 ---------- */
+
+  async function upstairs(a: Act): Promise<void> {
+    open(a, 'clear');
+    talk.clear();
+    later.delete('trick');
+    look.only = null;
+    hud.say(W.eaten(now.level));
+    await a.wait(1.5);
+    hud.say(null);
+    await ride(a, W.floorOf(now.level), () => {
+      core.next();
+      refresh();
+      view.load(core.floor, now.scene);
+      book.level = now.level;
+      label();
+    });
+    sound.scene(now.scene);
+    dim = Number(see);
+    held = false;
+  }
+
+  /** 電梯門關上，換好場景再打開。每一次換場都走這扇門 */
+  async function ride(a: Act, from: string, swap: () => void): Promise<void> {
+    open(a, 'door');
+    const shut = (k: number) => el.doors.style.setProperty('--shut', String(k));
+    el.deck.textContent = from;
+    el.deckName.textContent = '';
+    el.doors.dataset.to = '';
+    el.doors.hidden = false;
+    cue('door');
+    await a.wait(still ? 0.15 : 0.42, (k) => shut(still ? 1 : 1 - (1 - k) ** 3));
+    await a.wait(0.18);
+    dim = look.xray = 0;
+    swap();
+    const where = W.floorOf(now.level);
+    el.doors.dataset.to = now.scene;
+    el.doors.classList.toggle('roll', where !== from);
+    el.deck.textContent = where;
+    el.deckName.textContent = W.whenOf(now.level);
+    hud.tell(`${where} ${W.whenOf(now.level)}`);
+    cue('ding');
+    await a.wait(0.95);
+    await a.wait(still ? 0.15 : 0.5, (k) => shut(still ? 1 - Math.floor(k) : 1 - k * k * (3 - 2 * k)));
+    el.doors.hidden = true;
+    el.doors.classList.remove('roll');
+  }
+
+  /* ---------- 四招 ---------- */
+
+  function trick(id: TrickId, clerks: ClerkId[]): void {
+    if (mode !== 'play' || !known || got.has(id)) return;
+    got.add(id);
+    write('tasting:tricks', [...got]);
+    hud.tricks(got, id);
+    talk.clear();
+    cue('stamp');
+    look.only = clerks;
+    dim = 1;
+    hud.say(W.WHY[id], clerks[0], view.portrait(clerks[0]));
+    loop.timeScale = HUSH * pace;
+    after('hush', 0.9, () => (loop.timeScale = pace));
+    after('trick', 2.6, () => {
+      look.only = null;
+      dim = Number(see);
+    });
+    after('say', 3.4, () => {
+      hud.say(null);
+      if (got.size < W.TRICKS.length) return;
+      hud.say(W.ALL_TRICKS);
+      el.duty.dataset.fresh = '';
+      cue('win');
+      after('say', 4, () => hud.say(null));
+    });
+  }
+
+  function flip(): void {
+    if (!known || (mode !== 'play' && mode !== 'duty')) return;
+    see = !see;
+    dim = Number(see);
+    hud.see(see);
+    sound.cue(see ? 'lights-out' : 'lights-on');
+  }
+
+  /* ---------- 收據 ---------- */
+
+  const slip = createSlip(el.sheet, view, {
+    cue,
+    again: () => play(0),
+    duty: () => void toOffice(0),
+    rewatch: () => {
+      const reel = lastTape;
+      if (!reel || act) return;
+      el.sheet.hidden = true;
+      void perform(async (a) => {
+        await reveal(a, reel, false);
+        dim = 0;
+        el.sheet.hidden = false;
+      });
+    },
+  });
+  async function slipOut(a: Act): Promise<void> {
+    open(a, 'slip');
+    dim = 0;
+    book.score = now.score;
+    const record = best('tasting:best', book.score);
+    setMode('slip');
+    sound.scene(null);
+    cue('over');
+    await slip.print(a, book, record, !!lastTape);
+  }
+
+  /* ---------- 換你當樓管 ---------- */
+
+  const office = createOffice(el.sheet, el, view, {
+    cue,
+    say: (text, seconds) => {
+      hud.say(text);
+      after('say', seconds, () => hud.say(null));
+    },
+    tell: hud.tell,
+    perform,
+    /** 換樓層才走電梯 */
+    async stageAt(level, duty) {
+      const swap = () => {
+        seat(new TastingCore({ level, duty }), null);
+        hud.floor(W.floorOf(level), W.WHEN[now.scene]);
+      };
+      if (core.floor.id === W.sceneOf(level)) swap();
+      else await ride(act!, W.floorOf(now.level), swap);
+    },
+    open(level, duty) {
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      seat(new TastingCore({ seed, level, duty }), createCustomer(seed * 7919 + 13, HABITS.duty));
+      known = true;
+      see = true;
+      hud.see(true);
+      hud.floor(W.floorOf(level), W.WHEN[now.scene]);
+      dim = 1;
+      greeted.clear();
+      setMode('duty');
+      sound.scene('duty');
+      held = false;
+    },
+    mode(next) {
+      held = true;
+      setMode(next);
+      if (next === 'brief') dim = 0;
+    },
+    leave: () => play(0),
+    frame: () => now,
+    grid: () => gridOf(core.floor),
+  });
+  async function toOffice(day: number, orders?: Duty): Promise<void> {
+    await settle();
+    await office.enter(day, orders);
+  }
+  const rush = (on: boolean) => {
+    if (mode !== 'duty') return;
+    loop.timeScale = (on ? 5 : 1) * pace;
+    el.fast.setAttribute('aria-pressed', String(on));
+  };
+
+  /* ---------- 暫停、按鈕 ---------- */
+
+  function pause(): void {
+    if (paused || (mode !== 'play' && mode !== 'duty')) return;
+    paused = true;
+    el.pause.hidden = false;
+  }
+  function resume(): void {
+    paused = false;
+    el.pause.hidden = true;
+  }
+  /** 舞台捲走一半就停，方向鍵也還給網頁 */
+  let onStage = true;
+  function listen(): void {
+    keys.enabled = onStage && mode !== 'slip' && mode !== 'brief' && mode !== 'done';
+  }
+  new IntersectionObserver(([entry]) => {
+    onStage = entry.intersectionRatio >= 0.55;
+    if (!onStage) pause();
+    listen();
+  }, { threshold: [0.55] }).observe(stage);
+
+  el.see.onclick = flip;
+  el.what.textContent = W.WHAT;
+  el.what.onclick = rewatch;
+  el.duty.onclick = () => {
+    delete el.duty.dataset.fresh;
+    void toOffice(0);
+  };
+  el.skip.textContent = matchMedia('(pointer: coarse)').matches ? W.UI.skip : W.UI.skipKeys;
+  el.tricks.onclick = (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-trick]');
+    if (b) hud.hint(b.dataset.trick as TrickId);
+  };
+  el.quit.textContent = W.DUTY.close;
+  el.quit.onclick = () => office.abort();
+  el.fast.textContent = W.DUTY.fast;
+  el.fast.onpointerdown = (e) => {
+    el.fast.setPointerCapture(e.pointerId);
+    rush(true);
+  };
+  el.fast.onpointerup = el.fast.onpointercancel = () => rush(false);
+  el.fast.oncontextmenu = (e) => e.preventDefault();
+  el.fast.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') rush(true);
+  };
+  el.fast.onkeyup = el.fast.onblur = () => rush(false);
+
+  /* ---------- 每一幀 ---------- */
+
+  let beat = 0;
+  function render(alpha: number, frame: number): void {
+    const dt = frame * pace;
+    if (!paused) {
+      act?.update(dt);
+      for (const [name, t] of [...later]) if ((t.left -= dt) <= 0) {
+        later.delete(name);
+        t.run();
+      }
+    }
+    slide(frame);
+    look.xray = still ? dim : dim > look.xray ? Math.min(dim, look.xray + dt / DIM) : Math.max(dim, look.xray - dt / DIM);
+    stage.toggleAttribute('data-dark', look.xray > 0.5);
+    if (tape) {
+      const { frames } = tape.reel;
+      const i = Math.min(frames.length - 1, Math.floor(tape.at));
+      view.draw(frames[i], frames[Math.min(frames.length - 1, i + 1)], tape.at - i, paused ? 0 : frame, look);
+    } else view.draw(before, now, held || paused ? 1 : alpha, paused ? 0 : frame, look);
+    talk.update(now, paused ? 0 : dt);
+    if (mode === 'duty' && !held) office.watch(frame * loop.timeScale);
+    if ((beat += frame) > 0.2) {
+      beat = 0;
+      sound.state({ left: now.left, haggle: now.haggle, xray: look.xray > 0.5 });
+    }
+  }
+  const loop = createLoop({ element: stage, update, render, onVisible: (visible) => visible || pause() });
+
+  new ResizeObserver(() => {
+    view.resize();
+    arrange(true);
+  }).observe(stage);
+
+  /* ---------- 開門 ---------- */
+
+  startDemo();
+  arrange(true);
+  void view.ready.then(() => {
+    loop.start();
+    stage.dataset.ready = '';
+    const duty = new URLSearchParams(location.search).get('duty');
+    if (duty !== null) void toOffice(Math.max(0, Math.min(3, Number(duty) - 1 || 0)));
+  });
+
+  /* ---------- 驗收的後門：?debug ---------- */
+
+  /** 不畫、不演，直接往前跑；回傳有沒有跑到 */
+  function skipTo(choose: (f: PlayFrame) => Dir | null, done: () => boolean, most: number): GameEvent[] {
+    let events: GameEvent[] = [];
+    for (let i = 0; i < most && !done(); i++) {
+      events = advance(choose(core.peek()));
+      if (mode === 'play') for (const e of events) note(book, e);
+      if (now.phase !== 'play' && now.phase !== 'ready') break;
+    }
+    hud.score(now.score);
+    // 最後一步的大事照正常流程演
+    for (const e of events) if (e.type === 'caught' || e.type === 'cleared') {
+      if (mode === 'play' && e.type === 'caught') book.bought.pop();
+      on(e);
+    }
+    return events;
+  }
+  const bot = (seed = 5) => {
+    const c = createCustomer(seed, HABITS.demo);
+    return (f: PlayFrame) => c.act(f);
+  };
+  /** 朝最近的店員走過去 */
+  const toward = (f: PlayFrame): Dir | null => {
+    const grid = gridOf(core.floor);
+    const me = grid.at(f.shopper.x, f.shopper.y);
+    const prey = f.clerks.filter((c) => c.mood === 'work').map((c) => grid.at(c.x, c.y)).sort((a, b) => grid.walk(me, a) - grid.walk(me, b))[0];
+    if (prey === undefined) return null;
+    return ([0, 1, 2, 3] as Dir[]).filter((d) => grid.next[me * 4 + d] >= 0).sort((a, b) => grid.walk(grid.next[me * 4 + a], prey) - grid.walk(grid.next[me * 4 + b], prey))[0] ?? null;
+  };
+  const work = {
+    get state() {
+      return {
+        mode, scene, held, paused, known, see, xray: +look.xray.toFixed(2), phase: now.phase, tick: now.tick, level: now.level, floor: core.floor.id, bills: now.bills, score: now.score, left: now.left,
+        at: { x: +now.shopper.x.toFixed(2), y: +now.shopper.y.toFixed(2), dir: now.shopper.dir, moving: now.shopper.moving }, working: now.clerks.filter((c) => c.mood === 'work').length,
+        tricks: [...got], only: look.only, line: el.say.hidden ? '' : el.line.textContent, tape: tape && +tape.at.toFixed(0), reel: lastTape?.lines.map((l) => `${l.clerk}:${l.rule}`) ?? null, duty: office.state,
+      };
+    },
+    view, loop, STEP,
+    speed(n: number) {
+      pace = n;
+      loop.timeScale = n;
+    },
+    skip: () => act?.skip(),
+    /** 先讓電腦逛到有 crew 個店員在上班，再走過去給人抓 */
+    catchMe(crew = 2) {
+      if (mode !== 'play' || held) return false;
+      const drive = bot();
+      skipTo(drive, () => now.clerks.filter((c) => c.mood === 'work').length >= crew && !now.haggle, 90 * TICKS);
+      if (!held) skipTo(toward, () => false, 30 * TICKS);
+      return held;
+    },
+    forward: (seconds: number) => void skipTo(bot(), () => false, seconds * TICKS),
+    clear() {
+      const live = core.peek();
+      live.food = new Uint8Array(live.food.length);
+      live.food[gridOf(core.floor).at(live.shopper.x, live.shopper.y)] = 1;
+      live.left = 1;
+    },
+    over(crew = 4) {
+      core.peek().bills = 1;
+      return work.catchMe(crew);
+    },
+    duty: (day = 1, orders?: Duty) => toOffice(day - 1, orders),
+    level: (n: number) => play(n - 1),
+    tricks(n: number) {
+      got.clear();
+      for (const id of W.TRICKS.slice(0, n)) got.add(id);
+      hud.tricks(got);
+    },
+    trick: (id: TrickId) => trick(id, [id === 'yield' ? 'mochi' : id === 'shoo' ? 'orange' : id === 'lure' ? 'milk' : 'jerky']),
+  };
+  debug(work);
+}
