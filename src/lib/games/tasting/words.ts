@@ -83,7 +83,7 @@ export const HINT: Record<TrickId, string> = {
   lure: '肉乾姐跟緊你的時候，看鮮乳哥跑去哪。',
 };
 export const WHY: Record<TrickId, string> = {
-  yield: '她瞄你前面四格。\n你迎面走，那格就跑到她背後了。',
+  yield: '她瞄你前面四格。\n你迎面走，就到她背後了。',
   shoo: '離他八格內，他就嚇回攤位。',
   train: '排隊了。你走哪，他們就跟哪。',
   lure: '他被同事站的位置帶走了。',

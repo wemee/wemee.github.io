@@ -252,8 +252,9 @@ body.ta {
   /* 省到四位數也不能把錢包擠出去 */
   .ta-floor { margin-top: 1px; padding: 3px 8px 4px; font-size: 12px; line-height: 1.100; text-align: center; }
   .ta-floor b { display: block; margin: 0; }
-  .ta-say { font-size: 21px; padding-inline: 14px; }
-  .ta-say img { width: 64px; height: 64px; }
+  .ta-say { font-size: 19px; padding-inline: 12px; }
+  .ta-say[data-who=''] { font-size: 27px; padding-inline: 18px; }
+  .ta-say img { width: 58px; height: 58px; }
   .ta-office .crew { gap: 6px; }
   .ta-office .crew { margin-top: 6px; }
   .ta-office .crew button { min-height: 128px; border-width: 4px; font-size: 17px; }

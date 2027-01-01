@@ -757,12 +757,21 @@ export function startTasting(stage: HTMLElement): void {
       const i = Math.min(frames.length - 1, Math.floor(tape.at));
       view.draw(frames[i], frames[Math.min(frames.length - 1, i + 1)], tape.at - i, paused ? 0 : frame, look);
     } else view.draw(whole(before), whole(now), held || paused ? 1 : alpha, paused ? 0 : frame, look);
+    if (++drawn === 3) opened();
     talk.update(now, paused ? 0 : dt);
     if (mode === 'duty' && !held) office.watch(frame * loop.timeScale);
     if ((beat += frame) > 0.2) {
       beat = 0;
       sound.state({ left: now.left, haggle: now.haggle, xray: look.xray > 0.5 });
     }
+  }
+  /** 畫過幾幀了。大頭照要等場子真的畫出來才拍得到，太早拍是空的 */
+  let drawn = 0;
+  function opened(): void {
+    const duty = new URLSearchParams(location.search).get('duty');
+    if (duty !== null) void toOffice(Math.max(0, Math.min(3, Number(duty) - 1 || 0)));
+    // 下面的示範圖也要用。一張一張拍，不要卡住同一幀
+    CLERKS.forEach((id, i) => setTimeout(() => window.dispatchEvent(new CustomEvent('tasting:face', { detail: { id, src: view.portrait(id) } })), 1500 + i * 400));
   }
   const loop = createLoop({ element: stage, update, render, onVisible: (visible) => visible || pause() });
 
@@ -778,10 +787,6 @@ export function startTasting(stage: HTMLElement): void {
   void view.ready.then(() => {
     loop.start();
     stage.dataset.ready = '';
-    // 下面的示範圖借大頭照去用
-    window.dispatchEvent(new CustomEvent('tasting:faces', { detail: Object.fromEntries(CLERKS.map((id) => [id, view.portrait(id)])) }));
-    const duty = new URLSearchParams(location.search).get('duty');
-    if (duty !== null) void toOffice(Math.max(0, Math.min(3, Number(duty) - 1 || 0)));
   });
 
   /* ---------- 驗收的後門：?debug ---------- */

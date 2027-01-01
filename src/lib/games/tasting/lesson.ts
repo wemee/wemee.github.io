@@ -28,13 +28,12 @@ const grid = {
 
 /** 遊戲載好之後會把店員的大頭照送過來；還沒到就先用一個字代替 */
 const faces = new Map<ClerkId, HTMLImageElement>();
-window.addEventListener('tasting:faces', (e) => {
-  for (const [id, src] of Object.entries((e as CustomEvent<Record<ClerkId, string>>).detail)) {
-    if (!src) continue;
-    const img = new Image();
-    img.src = src;
-    void img.decode().then(() => faces.set(id as ClerkId, img));
-  }
+window.addEventListener('tasting:face', (e) => {
+  const { id, src } = (e as CustomEvent<{ id: ClerkId; src: string }>).detail;
+  if (!src) return;
+  const img = new Image();
+  img.src = src;
+  void img.decode().then(() => faces.set(id, img));
 });
 
 interface Walker { x: number; y: number; dir: Dir; from: number; go: number }
