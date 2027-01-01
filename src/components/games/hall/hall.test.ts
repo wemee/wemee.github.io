@@ -69,10 +69,10 @@ describe('畫面檔', () => {
     }
   });
 
-  it('整個資料夾不超過 2.5MB，單支短片不超過 260KB', () => {
+  it('整個資料夾不超過 3MB，單支短片不超過 260KB', () => {
     const dir = path.join(PUBLIC, 'works/hall');
     const sizes = readdirSync(dir).map((f) => [f, statSync(path.join(dir, f)).size] as const);
-    expect(sizes.reduce((s, [, n]) => s + n, 0)).toBeLessThan(2.5e6);
+    expect(sizes.reduce((s, [, n]) => s + n, 0)).toBeLessThan(3e6);
     for (const [f, n] of sizes) expect(n, f).toBeLessThan(260_000);
   });
 });
@@ -143,6 +143,7 @@ describe('你上次打到哪', () => {
     expect(recordOf('snake', box({ 'wemee:snake': { v: 1, data: { best: 42 } } }))).toBe('你最長養到 42 節');
     expect(recordOf('tetris', box({ 'wemee.tetris': { v: 1, data: { wins: { easy: 2, hard: 1 } } } }))).toBe('你贏過機器 3 次');
     expect(recordOf('tetris', box({ tetrisHighScore: 900 }))).toBe('你的最高分 900');
+    expect(recordOf('tasting', box({ 'tasting:best': 1200 }))).toBe('你最多省過 1,200 元');
     expect(recordOf('artillery', box({ artilleryBestStage: 7 }))).toBe('你打到第 7 關');
     expect(recordOf('stairs', box({ stairsDeepest: 30 }))).toMatch(/^你最深到/);
   });

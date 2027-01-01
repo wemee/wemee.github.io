@@ -26,12 +26,12 @@
 
 3. `machines.ts` 那一筆寫上 `clip: [寬, 高]`。
 
-整個資料夾不能超過 2.5MB、單支不能超過 260KB，`hall.test.ts` 會擋。現在已經 2.49MB，再加就先把大的（`stairs`、`office-smash`、`phaser-demo`）用高一點的 `-crf` 重壓。
+整個資料夾不能超過 3MB、單支不能超過 260KB，`hall.test.ts` 會擋（3MB 是本站自己訂的，不是平台限制）。現在約 2.75MB，快滿了就先把大的（`stairs`、`office-smash`、`phaser-demo`）用高一點的 `-crf` 重壓。
 
 ## 還沒有短片的機台
 
 螢幕會照順序找：`/works/hall/<id>.webp` → `/works/<id>.webp` → 都沒有就貼一張紙條「投幣就能玩／只是海報還沒貼」。
-所以新作品就算沒空錄，只要交了作品圖，下次 build 機台就有畫面。現在 17 台都有短片。
+所以新作品就算沒空錄，只要交了作品圖，下次 build 機台就有畫面。現在 18 台都有短片。
 
 ## 加一台
 

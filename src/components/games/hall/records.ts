@@ -29,6 +29,7 @@ const READ: Record<string, (box: Box) => string> = {
     return say(won, (n) => `你贏過機器 ${n} 次`) || say(count(parse(b, 'wemee.tetris.soloBest')) || count(parse(b, 'tetrisHighScore')), (n) => `你的最高分 ${n}`);
   },
   'tower-defense': (b) => say(count(parse(b, 'wemee:tower-defense:best')) || count(parse(b, 'wemee.tower-defense.bestWave')), (n) => `你撐到第 ${n} 波`),
+  tasting: (b) => say(count(parse(b, 'tasting:best')), (n) => `你最多省過 ${n} 元`),
   snake: (b) => (data(b, 'wemee:snake')?.tiles?.length ? '你鋪滿過整片地板' : say(count(data(b, 'wemee:snake')?.best), (n) => `你最長養到 ${n} 節`)),
   artillery: (b) => say(count(parse(b, 'artilleryBestStage')), (n) => `你打到第 ${n} 關`),
   warfront: (b) => { const best = data(b, 'wemee.warfront')?.best; const t = best ? Math.min(...Object.values(best).map((v) => count(v) || Infinity)) : Infinity; return Number.isFinite(t) ? `你最快 ${clock(t)}破城` : ''; },

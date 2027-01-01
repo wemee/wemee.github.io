@@ -58,6 +58,7 @@ const lab = learn('lab');
 export const works: Work[] = [
   /* ---------------- 玩 ---------------- */
   game({ id: 'office-smash', title: '辦公室亂砸', href: '/office-smash/', external: true, topics: ['破壞', '力學', '反應', '時間'], blurb: '球棒、大鐵鎚、滅火器、鍵盤，還有徒手。60 秒內能砸多少算多少。', since: '2026-12', color: '#e2321f' }),
+  game({ id: 'tasting', title: '我看看就好', href: '/game/tasting/', topics: ['策略', '賽局', '演算法'], blurb: '月底沒錢了，靠百貨地下街的試吃撐到發薪日。四個店員圍過來，你說你只是看看。', since: '2027-01', color: '#ffc51f' }),
   game({ id: 'tanks', title: '坦克攻堡', href: '/game/tanks/', topics: ['AI', '強化學習', '策略', '賽局'], blurb: '四台打四台，都想拆掉對方的主堡。門只有一格寬，你要去衝，還是留下來堵？', since: '2026-12', color: '#1c6fc0' }),
   game({ id: 'dinner', title: '主揪說了算', href: '/game/dinner/', topics: ['賽局', '策略', '演算法', '機率'], blurb: '三個同事一家一家比，輸的拉鐵門。你只是換了走的順序，四家店都吃得到。', since: '2026-12', color: '#c62d22' }),
   game({ id: 'artillery', title: '彈道對決', href: '/game/artillery/', topics: ['力學', '破壞', '地圖'], blurb: '隔著一座山互轟。沒有風，差幾公尺都寫在地上，打不中只能怪自己。', since: '2026-09', color: '#e8743b' }),

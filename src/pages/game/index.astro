@@ -17,7 +17,7 @@ const plays = row.filter((m) => works.find((w) => w.id === m.id)!.door === 'play
 
 // 招牌與字幕用的字體，Google Fonts 只送標題用到的字
 const FONTS = ['Dela+Gothic+One', 'Yuji+Boku', 'LXGW+WenKai+TC:wght@700', 'Chiron+GoRound+TC:wght@900', 'Noto+Sans+TC:wght@900', 'Noto+Serif+TC:wght@900', 'Iansui'];
-const glyphs = [...new Set(row.map((m) => m.title).join('') + '0123456789.老闆下班了，機器忘了關。挫屎勇電動間P投幣問事盾弓騎機台很貴請勿拍打吃銅板找老闆（下班了）沒破關也不要踢器兌故障中反正用錢離開前椅子推回去廁所在外面左轉出口打烊檢查表關能玩只是海報還沒貼')].join('');
+const glyphs = [...new Set(row.map((m) => m.title).join('') + '0123456789.老闆下班了，機器忘了關。挫屎勇電動間P投幣問事盾弓騎機台很貴請勿拍打吃銅板找老闆（下班了）沒破關也不要踢器兌故障中反正用錢離開前椅子推回去廁所在外面左轉出口打烊檢查表關能玩只是海報還沒貼免費試吃')].join('');
 const signs = `https://fonts.googleapis.com/css2?${FONTS.map((f) => `family=${f}`).join('&')}&display=swap&text=${encodeURIComponent(glyphs)}`;
 ---
 <SiteShell
