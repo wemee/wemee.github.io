@@ -285,6 +285,7 @@ body.ta {
   .ta-slip .big { margin: 0; font-size: 24px; line-height: 1.050; }
   .ta-slip .big span:nth-child(3) { font-size: 36px; }
   .ta-slip .truth { margin-top: 6px; font-size: 17px; }
+  .ta-slip .paper img { width: 58px; height: 58px; }
   .ta-slip .acts { gap: 6px; }
   .ta-slip .acts button { min-height: 44px; }
   .ta-office { gap: 8px; }
@@ -313,7 +314,7 @@ body.ta {
 }
 /* 大螢幕：貼紙跟著放大，不然像掉在地上的標籤 */
 @media (min-width: 1600px) and (min-height: 900px) {
-  .ta-top, .ta-low, .ta-sheet, .ta-say, .ta-ago, .ta-skip { zoom: 1.250; }
+  .ta-title, .ta-start, .ta-top, .ta-low, .ta-sheet, .ta-say, .ta-ago, .ta-skip { zoom: 1.250; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ta-stage *, .ta-stage { animation: none !important; transition: none !important; }

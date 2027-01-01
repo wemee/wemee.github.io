@@ -191,7 +191,7 @@ export function startTasting(stage: HTMLElement): void {
     // 桌機的貼紙貼在兩側；兩側放得下就讓場子大一點，放不下才讓出上下
     const roomy = (stage.clientWidth - (stage.clientHeight - 56) * 1.1) / 2 > 290;
     goal = wide
-      ? { top: title || roomy ? 12 : 56, right: 0, bottom: title ? 10 : reel && stage.clientHeight > 420 ? 120 : roomy ? 34 : 80, left: title ? Math.min(470, stage.clientWidth * 0.34) : 0 }
+      ? { top: title || roomy ? 12 : 56, right: 0, bottom: title ? 10 : reel && stage.clientHeight > 420 ? 120 : roomy ? 34 : 80, left: title ? Math.min(stage.clientWidth >= 1600 ? 560 : 470, stage.clientWidth * 0.34) : 0 }
       : { top: title ? Math.min(210, stage.clientHeight * 0.26) : 64, right: 0, bottom: title ? 84 : 150, left: 0 };
     talk.inset = { top: wide ? 8 : 60, bottom: wide ? 8 : 130 };
     if (cut || still) {
