@@ -22,23 +22,25 @@ export interface Light {
   mirror: number; sky: string;
   night: number;
   vignette: string;
+  /** 殺價時走道外面那張背景的放射兩色 */
+  burst: [string, string];
 }
 
 export const LIGHT: Record<Scene, Light> = {
   day: {
     mat: '#96ecd0', mat2: '#84e2c4', matShade: '#16809e', table: '#ffc51f', tableShade: '#f0702c', fringe: '#ffd76a',
     sun: '#fff0d2', sunPower: 1.24, up: '#ffe4f4', upPower: 0.4, down: '#ffae8a', downPower: 0.36, env: '#fffaf0', key: 1,
-    glow: 0.14, spill: 0.2, mirror: 0.13, sky: '#fff6e0', night: 0, vignette: '#f0701c',
+    glow: 0.14, spill: 0.2, mirror: 0.13, sky: '#fff6e0', night: 0, vignette: '#f0701c', burst: ['#ffae00', '#ffe94d'],
   },
   sale: {
     mat: '#fff0c4', mat2: '#ffe5a6', matShade: '#a2409c', table: '#e3101d', tableShade: '#840a46', fringe: '#ff9a3a',
     sun: '#ffe2ae', sunPower: 1.28, up: '#ffc8ee', upPower: 0.4, down: '#ff9a7a', downPower: 0.36, env: '#fff0d8', key: 1,
-    glow: 0.26, spill: 0.16, mirror: 0.14, sky: '#fff0d8', night: 0, vignette: '#5d0a3c',
+    glow: 0.26, spill: 0.16, mirror: 0.14, sky: '#fff0d8', night: 0, vignette: '#5d0a3c', burst: ['#c00b3c', '#ff3d1c'],
   },
   closing: {
     mat: '#7c93ab', mat2: '#71879f', matShade: '#1a1f5e', table: '#5b6c88', tableShade: '#131448', fringe: '#5b62d8',
     sun: '#7f9dff', sunPower: 0.03, up: '#5f8cff', upPower: 0.055, down: '#3a5aa0', downPower: 0.02, env: '#9fc4ff', key: 0.1,
-    glow: 0.9, spill: 1.25, mirror: 1.05, sky: '#03060c', night: 1, vignette: '#04060f',
+    glow: 0.9, spill: 1.25, mirror: 1.05, sky: '#03060c', night: 1, vignette: '#04060f', burst: ['#ffae00', '#ffe94d'],
   },
 };
 

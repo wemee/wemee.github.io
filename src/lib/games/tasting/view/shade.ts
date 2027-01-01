@@ -225,7 +225,7 @@ void main() {
 }`;
 
 const FLOOR_FRAGMENT = COMMON + /* glsl */ `
-uniform vec3 uMat, uMat2, uMatShade, uTable, uTableShade, uFringe, uRay, uRay2, uMoon;
+uniform vec3 uMat, uMat2, uMatShade, uTable, uTableShade, uFringe, uRay, uRay2, uOut, uOut2, uMoon;
 uniform sampler2D uBake, uUnder; uniform vec4 uMen[5]; uniform vec4 uSize; uniform vec2 uRes; uniform float uMirror;
 varying vec3 vP;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -260,7 +260,7 @@ void main() {
     col += mix(a, grey, .7) * (field(p + rip * .05, 0.) * 1.5 + field(p, 3.2) * .5) * occ;
     col = mix(col, col * .5 + uRay2 * (1. - ray) * (.05 + .34 * exp(-me * .16)) * (.5 + .5 * sky), uHaggle); // 打烊的殺價：從客人腳下射出去的金光，不要把整間店刷成黃的
   } else {
-    lit = mix(lit, mix(uRay, uRay2, ray), uHaggle * mat); lit = mix(lit, mix(uRay2, uRay, ray), uHaggle * (1. - mat));
+    lit = mix(lit, mix(uRay, uRay2, ray), uHaggle * mat); lit = mix(lit, mix(uOut, uOut2, ray), uHaggle * (1. - mat));
     shade = mix(shade, mix(vec3(.86, .22, .03), vec3(.80, .05, .05), ray), uHaggle * .85);
     col = mix(shade * mix(.52, 1.08, sky), lit * mix(.90, 1.06, sky), sun);
     col += uFringe * b.r * (1. - b.r) * 4. * .16 * sky;
@@ -325,7 +325,7 @@ const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0
 /** 從 dir 往場景照的平行光相機 */
 function aim(camera: OrthographicCamera, dir: Vector3, cx: number, cz: number, r: number, vp: Matrix4) {
   camera.left = camera.bottom = -r; camera.right = camera.top = r; camera.near = 1; camera.far = 120;
-  camera.position.copy(dir).multiplyScalar(60).add(new Vector3(cx, 0, cz)); camera.up.set(0, Math.abs(dir.y) > 0.95 ? 0 : 1, Math.abs(dir.y) > 0.95 ? -1 : 0);
+  camera.position.copy(dir).multiplyScalar(60); camera.position.x += cx; camera.position.z += cz; camera.up.set(0, Math.abs(dir.y) > 0.95 ? 0 : 1, Math.abs(dir.y) > 0.95 ? -1 : 0);
   camera.lookAt(cx, 0, cz); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   vp.copy(BIAS).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
 }
@@ -346,7 +346,7 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
   };
   const floorU: Uniforms = {
     ...u, uMat: { value: lin('#fff') }, uMat2: { value: lin('#fff') }, uMatShade: { value: lin('#fff') }, uTable: { value: lin('#fff') }, uTableShade: { value: lin('#fff') }, uFringe: { value: lin('#fff') },
-    uRay: { value: lin('#ffe94d') }, uRay2: { value: lin('#ffae00') }, uBake: { value: bake.texture }, uMoon: { value: lin('#fff') },
+    uRay: { value: lin('#ffe94d') }, uRay2: { value: lin('#ffae00') }, uOut: { value: lin('#fff') }, uOut2: { value: lin('#fff') }, uBake: { value: bake.texture }, uMoon: { value: lin('#fff') },
     uMen: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 1, 0)) }, uSize: { value: new Vector4(19, 21, 9, 0) }, uMirror: { value: 0 }, uUnder: { value: null }, uRes: { value: new Vector2(1, 1) },
   };
 
@@ -432,7 +432,7 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
       const l = LIGHT[mood];
       u.uSun.value = lin(l.sun, l.sunPower); u.uAmbUp.value = lin(l.up, l.upPower); u.uAmbDown.value = lin(l.down, l.downPower); u.uEnv.value = lin(l.env);
       u.uKey.value = l.key; u.uGlow.value = l.glow; u.uSpill.value = l.spill; u.uNight.value = l.night;
-      for (const [k, v] of [['uMat', l.mat], ['uMat2', l.mat2], ['uMatShade', l.matShade], ['uTable', l.table], ['uTableShade', l.tableShade], ['uFringe', l.fringe]]) floorU[k].value = lin(v);
+      for (const [k, v] of [['uMat', l.mat], ['uMat2', l.mat2], ['uMatShade', l.matShade], ['uTable', l.table], ['uTableShade', l.tableShade], ['uFringe', l.fringe], ['uOut', l.burst[0]], ['uOut2', l.burst[1]]]) floorU[k].value = lin(v);
       floorU.uMirror.value = l.mirror; floorU.uMoon.value = lin(l.up, l.upPower);
     },
     /** 沒有倒影的那兩檔，地板連查都不要查 */

@@ -49,7 +49,7 @@ export function createView(host: HTMLElement): TastingView {
   const SKY = new Color(), SEA = new Color(0.002, 0.001, 0.014), RIM = new Vector3(1, 1, 1), rgb = [0, 0, 0];
 
   /* ---------- 不會動的賣場 ---------- */
-  let solid: Mesh, mirrored: Mesh, glass: Mesh, spill: DataTexture | null = null;
+  let ground: Mesh, solid: Mesh, mirrored: Mesh, glass: Mesh, spill: DataTexture | null = null;
   /** 櫥櫃裡的食物：每種各捏粗細兩份，推近才換細的 */
   const shelf = new Map<Heap, { rough: BufferGeometry; fine: BufferGeometry | null }>(); let heaps: { kind: Heap; mesh: InstancedMesh }[] = [], heapSkin: ShaderMaterial;
 
@@ -63,7 +63,7 @@ export function createView(host: HTMLElement): TastingView {
     await signFont(); if (dead) return;
     stage = createStage(renderer, paintAtlas(), paintFaces());
     const add = (m: Mesh, order: number, to = world) => { m.frustumCulled = false; m.renderOrder = order; to.add(m); return m; };
-    const ground = add(new Mesh(new PlaneGeometry(220, 200).rotateX(-Math.PI / 2), stage.floor), 9); ground.position.set(9, 0, 10); // 地板最後畫，被擋住的就不用算
+    ground = add(new Mesh(new PlaneGeometry(220, 200).rotateX(-Math.PI / 2), stage.floor), 9); ground.position.set(9, 0, 10); // 地板最後畫，被擋住的就不用算
     const empty = new Mesh().geometry;
     solid = add(new Mesh(empty, stage.toy('baked')), 1); mirrored = add(new Mesh(empty, stage.toy('below', {}, true)), 0, under); glass = add(new Mesh(empty, stage.glass), 6);
     heapSkin = stage.toy('heap'); looseSkin = stage.toy('loose'); looseShade = stage.depth();
@@ -73,6 +73,8 @@ export function createView(host: HTMLElement): TastingView {
     crew = { shopper: make('shopper', 0), jerky: make('jerky', 1), mochi: make('mochi', 2), milk: make('milk', 3), orange: make('orange', 4) };
     sight = createSight(stage, world, crew); air = createAir(stage, world, sight.flat); fest = createFest(stage, world, shadows, sight.flat, still); fx = createFx(stage, world, still);
     built = true; resize(); if (floorNow) construct();
+    // 看穿、手電筒、價格標的著色器先編好，第一次按下去才不會卡一下。要對著真正會畫的目標編，不然編出來的是另一份
+    renderer.setRenderTarget(full); renderer.compile(world, camera); renderer.compile(sight.flat, flat); renderer.setRenderTarget(null);
   })();
 
   /** 櫥櫃、點心、招牌一次捏好、烤好光。換地圖、換樓層、直橫翻轉才會重來 */
@@ -342,7 +344,7 @@ export function createView(host: HTMLElement): TastingView {
       if (built) {
         for (const p of Object.values(crew)) p.dispose(); sight.dispose(); air.dispose(); fest.dispose(); fx.dispose();
         for (const { mesh } of heaps) mesh.dispose(); for (const t of trays) { t.mesh.dispose(); t.shade.dispose(); }
-        for (const g of [solid.geometry, mirrored.geometry, glass.geometry, ...biteShapes, couponGeo, ...specials, ...[...shelf.values()].flatMap((s) => [s.rough, s.fine])]) g?.dispose();
+        for (const g of [ground.geometry, solid.geometry, mirrored.geometry, glass.geometry, ...biteShapes, couponGeo, ...specials, ...[...shelf.values()].flatMap((s) => [s.rough, s.fine])]) g?.dispose();
         for (const m of [solid.material, mirrored.material, heapSkin, looseSkin, looseShade, blur, mix]) (m as ShaderMaterial | undefined)?.dispose();
         full?.dispose(); reflect?.dispose(); for (const t of half) t.dispose(); spill?.dispose(); stage.dispose();
       }
