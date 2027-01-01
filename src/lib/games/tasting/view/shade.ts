@@ -4,7 +4,7 @@
  * 陰影與遮蔽在換地圖時一次烤好（很多個方向各照一張再平均），平常每幀只多照一張會動的東西。
  */
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DepthTexture, FloatType, HalfFloatType, InstancedMesh, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DepthTexture, FloatType, HalfFloatType, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter,
   NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, RGBAFormat, RedFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget,
   type IUniform, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from 'three';
@@ -84,6 +84,9 @@ void main() {
     p += normalize(vec3(sign(p.x) * .8, -.1, .55)) * k * .17;
   }
   m = m * uParts[int(part + .5)];
+  #endif
+  #ifdef CLOTH
+  p += n * sin(p.x * 1.1 + p.z * 1.5 - uTime * 2.6) * .2 * part;
   #endif
   vec4 w = m * vec4(p, 1.);
   vAo = 1.; vEdge = 0.;
@@ -344,8 +347,8 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
     uMen: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 1, 0)) }, uSize: { value: new Vector4(19, 21, 9, 0) }, uMirror: { value: 0 }, uUnder: { value: null }, uRes: { value: new Vector2(1, 1) },
   };
 
-  /** 搪膠。rig＝會動的人，baked＝不會動的整片場景，heap＝櫥櫃裡的食物，loose＝其他；flip＝地板底下的倒影 */
-  const toy = (kind: 'rig' | 'baked' | 'heap' | 'loose', extra: Uniforms = {}, flip = false, more: ShaderMaterialParameters = {}) => new ShaderMaterial({
+  /** 搪膠。rig＝會動的人，baked＝不會動的整片場景，heap＝櫥櫃裡的食物，cloth＝布條，loose＝其他；flip＝地板底下的倒影 */
+  const toy = (kind: 'rig' | 'baked' | 'heap' | 'cloth' | 'loose', extra: Uniforms = {}, flip = false, more: ShaderMaterialParameters = {}) => new ShaderMaterial({
     vertexShader: TOY_VERTEX, fragmentShader: TOY_FRAGMENT, defines: kind === 'loose' ? {} : { [kind.toUpperCase()]: 1 },
     uniforms: { ...u, uAo: aoUniform, uFlip: { value: flip ? -1 : 1 }, ...extra }, ...(flip ? { side: BackSide } : {}), ...more,
   });
@@ -379,8 +382,8 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
     vec3 q = (uVP * vec4(p + n * .03 + uDir * .01, 1.)).xyz; gl_FragColor = vec4(texture(uProbe, vec3(q.xy, q.z - .0008)) * w * uWeight.z, 0., 0., 1.); }`, shared, add);
   const mold = depth();
   /** 把不會動的東西烤進地板與頂點：太陽取一小片（邊緣才會遠了變柔）、天空取整個半球 */
-  function bakeStill(geometry: BufferGeometry, heaps: readonly InstancedMesh[], quality: number, sunny: boolean) {
-    const mesh = new Mesh(geometry, mold), home = heaps[0]?.parent, skin = heaps[0]?.material; mesh.frustumCulled = false; shadowScene.clear(); shadowScene.add(mesh, ...heaps); for (const h of heaps) h.material = mold;
+  function bakeStill(geometry: BufferGeometry, others: readonly Mesh[], quality: number, sunny: boolean) {
+    const mesh = new Mesh(geometry, mold), before = others.map((m) => ({ m, home: m.parent, skin: m.material })); mesh.frustumCulled = false; shadowScene.clear(); shadowScene.add(mesh, ...others); for (const m of others) m.material = mold;
     const count = geometry.getAttribute('position').count, rows = Math.ceil(count / 512);
     const table = (name: string) => {
       const a = geometry.getAttribute(name).array, data = new Float32Array(512 * rows * 4);
@@ -413,7 +416,7 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
     aim(sunCamera, SUN, cx, cz, 31, u.uStillVP.value); renderer.setRenderTarget(still); renderer.clear(); renderer.render(shadowScene, sunCamera);
     renderer.setRenderTarget(null);
     for (const t of [where, facing]) t.dispose();
-    for (const h of heaps) { h.material = skin; home?.add(h); } shadowScene.clear();
+    shadowScene.clear(); for (const b of before) { b.m.material = b.skin; b.home?.add(b.m); }
   }
 
   function shadowMoving(scene: Scene, cx: number, cz: number, r: number) {

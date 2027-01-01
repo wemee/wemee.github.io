@@ -6,6 +6,7 @@ import { Color, HalfFloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFi
 import { damp, reducedMotion } from '@/lib/kit';
 import type { ClerkId, Floor, Frame, GameEvent, Look, Scene, Spot, View } from '../types';
 import { createAir, type Torch } from './air';
+import { createFest } from './fest';
 import { createFx, type Fx } from './fx';
 import { BITE, bite, couponShape, heapShape, specialShape, type Heap } from './goods';
 import { LIGHT, lin } from './light';
@@ -39,7 +40,7 @@ export function createView(host: HTMLElement): TastingView {
   host.append(canvas);
 
   const still = reducedMotion(), world = new World(), under = new World(), shadows = new World(), camera = new PerspectiveCamera(16, 1, 8, 220), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  let stage: Stage, crew: Crew, sight: ReturnType<typeof createSight>, air: ReturnType<typeof createAir>, fx: Fx;
+  let stage: Stage, crew: Crew, sight: ReturnType<typeof createSight>, air: ReturnType<typeof createAir>, fest: ReturnType<typeof createFest>, fx: Fx;
   let floorNow: Floor | null = null, sceneNow: Scene = 'day', shape: Shape | null = null, built = false, dead = false, stale = true, /** 影子圖至少要畫過一次，沒畫過的深度貼圖一查，整個 draw call 就不見 */ shadowed = false;
   let tier: Tier = 0, width = 1, height = 1, time = 0, slow = 0, count = 0, haggle = 0, cheer = 0, shake = 0, haltT = -1;
   let inset = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -70,7 +71,7 @@ export function createView(host: HTMLElement): TastingView {
     special = add(new Mesh(specials[0], looseSkin), 2); specialShade = add(new Mesh(specials[0], looseShade), 0, shadows); special.visible = specialShade.visible = false;
     const make = (who: 'shopper' | ClerkId, i: number) => new Person(who, stage, world, under, shadows, i, who === 'shopper' ? edge : edgeThin);
     crew = { shopper: make('shopper', 0), jerky: make('jerky', 1), mochi: make('mochi', 2), milk: make('milk', 3), orange: make('orange', 4) };
-    sight = createSight(stage, world, crew); air = createAir(stage, world, sight.flat); fx = createFx(stage, world, still);
+    sight = createSight(stage, world, crew); air = createAir(stage, world, sight.flat); fest = createFest(stage, world, shadows, sight.flat, still); fx = createFx(stage, world, still);
     built = true; resize(); if (floorNow) construct();
   })();
 
@@ -93,7 +94,8 @@ export function createView(host: HTMLElement): TastingView {
       const mesh = new InstancedMesh(g.rough, heapSkin, list.length); mesh.frustumCulled = false; mesh.renderOrder = 2; world.add(mesh); heaps.push({ kind, mesh });
       list.forEach((d, i) => { mesh.setMatrixAt(i, d.m); mesh.setColorAt(i, tint.setStyle(d.color).convertLinearToSRGB().multiplyScalar(d.lit ** 0.35)); });
     }
-    stage.bakeStill(body, heaps.map((h) => h.mesh), tier === 2 ? 0.4 : 1, !night);
+    fest.load(mall.cloth && { shape, cloth: mall.cloth, w: floor.rows[0].length, h: floor.rows.length });
+    stage.bakeStill(body, mall.cloth ? [...heaps.map((h) => h.mesh), fest.cloth] : heaps.map((h) => h.mesh), tier === 2 ? 0.4 : 1, !night);
     spill?.dispose(); spill = spillMap(mall.lamps, night); stage.u.uBounce.value = spill; air.load(floor, night);
 
     const w = floor.rows[0].length, h = floor.rows.length; stage.floorU.uSize.value.set(w, h, floor.rows.findIndex((r) => r[0] === 'T'), 0);
@@ -250,8 +252,8 @@ export function createView(host: HTMLElement): TastingView {
     for (const h of heaps) { const g = shelf.get(h.kind)!; h.mesh.geometry = close ? (g.fine ??= atDetail(1.3, () => heapShape(h.kind))) : g.rough; }
 
     if (at.xray < 0.99 || !shadowed) { shadowed = true; const f = close && at.focus; stage.shadowMoving(shadows, f ? f.x : (w - 1) / 2, f ? f.y : (h - 1) / 2, f ? Math.max(5, 15 / f.zoom) : Math.hypot(w, h) * 0.5); }
-    const lines = sight.update(now.clerks, guest, at, night, dt, floorNow, coupons(now, w), cell, time), beams = air.update(torches, guest, dt, (renderer.getPixelRatio() * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)), at.xray, tier < 2);
-    if (lines || beams) { renderer.autoClear = false; sight.render(renderer, flat); renderer.autoClear = true; stale = true; } else if (stale) { sight.clear(); stale = false; }
+    const lines = sight.update(now.clerks, guest, at, night, dt, floorNow, coupons(now, w), cell, time), beams = air.update(torches, guest, dt, (renderer.getPixelRatio() * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)), at.xray, tier < 2), party = fest.update(time, dt, left > 0 ? 1 : 0, now.phase === 'cleared' || cheer > 0, at.xray);
+    if (lines || beams || party) { renderer.autoClear = false; sight.render(renderer, flat); renderer.autoClear = true; stale = true; } else if (stale) { sight.clear(); stale = false; }
     u.uField.value = sight.texture;
     crew.shopper.uniforms.uLit.value = 1; CLERKS.forEach((id, i) => { crew[id].uniforms.uLit.value = lerp(1, 0.16 + 0.84 * sight.share[i], u.uSolo.value as number); men[i + 1].set(crew[id].x, crew[id].z, 1, 0); crew[id].show(true, tier < 2, close); });
     crew.shopper.show(true, tier < 2, close);
@@ -262,7 +264,7 @@ export function createView(host: HTMLElement): TastingView {
     if (full) {
       blur.uniforms.uMap.value = full.texture; blur.uniforms.uStep.value.set(1.15 / half[0].width, 0); stage.pass(blur, half[0]);
       blur.uniforms.uMap.value = half[0].texture; blur.uniforms.uStep.value.set(0, 1.15 / half[0].height); stage.pass(blur, half[1]);
-      const top = 0.5 - tmp.set((w - 1) / 2, 0, -2.2).project(camera).y * 0.5, low = 0.5 - tmp.set((w - 1) / 2, 0, h + (shape === 'tall' ? 2.6 : 1.4)).project(camera).y * 0.5, m = mix.uniforms, near = at.focus ? 0.4 : 0;
+      const top = 0.5 - tmp.set((w - 1) / 2, 0, shape === 'tall' && sceneNow === 'sale' ? -12 : -2.2).project(camera).y * 0.5, low = 0.5 - tmp.set((w - 1) / 2, 0, h + (shape === 'tall' ? 2.6 : 1.4)).project(camera).y * 0.5, m = mix.uniforms, near = at.focus ? 0.4 : 0;
       m.uMap.value = full.texture; m.uSoft.value = half[1].texture; m.uBand.value.set(1 - low - near * 0.3, 1 - top + near * 0.3, 0.22, 0.22); m.uVignette.value.copy(RIM);
       m.uBloom.value = lerp(night ? 0.5 : 0.035, 0.75, at.xray); stage.pass(mix, null);
     }
@@ -307,7 +309,7 @@ export function createView(host: HTMLElement): TastingView {
     destroy() {
       dead = true;
       if (built) {
-        for (const p of Object.values(crew)) p.dispose(); sight.dispose(); air.dispose(); fx.dispose();
+        for (const p of Object.values(crew)) p.dispose(); sight.dispose(); air.dispose(); fest.dispose(); fx.dispose();
         for (const { mesh } of heaps) mesh.dispose(); for (const t of trays) { t.mesh.dispose(); t.shade.dispose(); }
         for (const g of [solid.geometry, mirrored.geometry, glass.geometry, ...biteShapes, couponGeo, ...specials, ...[...shelf.values()].flatMap((s) => [s.rough, s.fine])]) g?.dispose();
         for (const m of [solid.material, mirrored.material, heapSkin, looseSkin, looseShade, blur, mix]) (m as ShaderMaterial | undefined)?.dispose();
