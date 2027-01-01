@@ -6,7 +6,7 @@ import { DAYS, luckOf, queueOf, rankOf, rateOf, spread } from './days';
 import { CLERKS, FLOORS, gridOf } from './maps';
 import { codeOf } from './odds';
 import { basket, nemesis, newLedger, note, paid, rowsOf } from './receipt';
-import { BACK, cutTape, lineAt, SLOW, spans } from './replay';
+import { BACK, cutTape, lineAt, playTime, spans } from './replay';
 import { TICKS } from './rules';
 import { TastingCore } from './TastingCore';
 import type { Clerk, ClerkId, PlayFrame } from './types';
@@ -68,8 +68,12 @@ describe('重播', () => {
     }
   });
 
-  it('整段不超過 14 秒', () => {
-    for (const log of logs) expect(0.4 + 1.1 + cutTape(log)!.frames.length / TICKS / SLOW + 1.2 + 1.5).toBeLessThan(14);
+  it('整段不超過 14 秒，每一句都留得夠久', () => {
+    for (const log of logs) {
+      const tape = cutTape(log)!;
+      expect(0.4 + 1.1 + playTime(tape) + 1.2 + 1.5).toBeLessThan(14);
+      for (const [from, to] of spans(tape.lines)) expect((to - from) * playTime(tape)).toBeGreaterThan(1.4);
+    }
   });
 
   it('句子照順序講完', () => {

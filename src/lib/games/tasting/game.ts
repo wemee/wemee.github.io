@@ -10,7 +10,7 @@ import { CLERKS, gridOf } from './maps';
 import { createOffice } from './office';
 import { createSlip } from './slip';
 import { newLedger, note, type Ledger } from './receipt';
-import { BACK, cutTape, lineAt, SLOW, type Tape } from './replay';
+import { BACK, cutTape, lineAt, playTime, type Tape } from './replay';
 import { TICKS } from './rules';
 import { createSound, type CueName } from './sound';
 import { Talk } from './talk';
@@ -451,7 +451,6 @@ export function startTasting(stage: HTMLElement): void {
     look.focus = null;
     look.only = null;
     const end = reel.frames.length - 1;
-    const secs = end / TICKS;
     tape = { at: end, reel };
     const clock = () => (el.ago.textContent = W.ago((end - tape!.at) / TICKS));
     clock();
@@ -474,7 +473,7 @@ export function startTasting(stage: HTMLElement): void {
       });
     }
     let line = -1;
-    await a.wait(secs / SLOW, (k) => {
+    await a.wait(playTime(reel), (k) => {
       tape!.at = end * k;
       clock();
       const i = lineAt(reel, k);

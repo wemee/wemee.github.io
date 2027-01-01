@@ -3,7 +3,7 @@ import { CLERKS } from './maps';
 import { TICKS } from './rules';
 import type { ClerkId, Order, PlayFrame } from './types';
 
-/** 重播放幾倍速 */
+/** 重播最快放幾倍速 */
 export const SLOW = 0.62;
 /** 最多倒回幾秒 */
 export const BACK = 6;
@@ -80,5 +80,10 @@ export function spans(lines: readonly { rule: Line['rule'] }[]): [number, number
   let at = 0;
   return lines.map((l) => [at, (at += WEIGHT[l.rule] / all)]);
 }
+/** 份量 1 的一句最少要留幾秒，不然唸不完 */
+const READ = 1.45;
+/** 放一遍要幾秒：剪到的那段太短時再放慢一點，字才唸得完 */
+export const playTime = (tape: Tape) =>
+  Math.max((tape.frames.length - 1) / TICKS / SLOW, tape.lines.reduce((n, l) => n + WEIGHT[l.rule], 0) * READ);
 /** 重播到 k（0～1）時講到第幾句 */
 export const lineAt = (tape: Tape, k: number) => Math.max(0, spans(tape.lines).findIndex(([, to]) => to > Math.min(k, 0.999)));
