@@ -77,9 +77,12 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     click('open', () => start());
     click('leave', hooks.leave);
     click('level', () => void hooks.perform(async () => {
+      // 先收起來，不然鍵盤連按會再搭一次，門就卡在半路
+      sheet.hidden = true;
       level = (level + 1) % 3;
       await hooks.stageAt(level, orders);
       brief();
+      sheet.querySelector<HTMLElement>('[data-level]')!.focus({ preventScroll: true });
     }));
     // 牌子一排，左右換人、上下換牌
     sheet.querySelector<HTMLElement>('.crew')!.onkeydown = (e) => {
@@ -165,6 +168,8 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     ended = { caught, rate, rank, of: all.length };
     if (caught) write('tasting:duty', [...done.add(index)]);
     const line = caught ? DUTY.caught(secs, by!) : DUTY.lost[f.left ? 1 : 0];
+    // 已經有結果了，這時候收工會跟成績單打架
+    el.quit.hidden = el.fast.hidden = true;
     void hooks.perform(async (a) => {
       a.scene();
       hooks.cue(caught ? 'win' : 'lose');

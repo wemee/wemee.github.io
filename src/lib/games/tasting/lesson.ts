@@ -229,6 +229,8 @@ export function mountLesson(host: HTMLElement): void {
     const p = canvas.point(e as PointerEvent);
     walkTo(p.x / CELL - 0.5, p.y / CELL - 0.5);
   });
+  // 用滑鼠點的人還要用方向鍵捲網頁；用 Tab 走過來的才讓方向鍵走路
+  host.addEventListener('mousedown', (e) => e.preventDefault());
   host.addEventListener('keydown', (e) => {
     const d = { ArrowUp: 0, ArrowLeft: 1, ArrowDown: 2, ArrowRight: 3 }[e.key];
     if (d === undefined) return;

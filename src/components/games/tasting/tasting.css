@@ -139,12 +139,12 @@ body.ta {
 .ta-out svg { display: block; overflow: visible; }
 .ta-out .pin { rotate: var(--turn); transform-origin: 36px 36px; }
 .ta-skip { z-index: 7; right: 14px; bottom: 12px; color: #fff; font-size: 15px; pointer-events: none; }
-.ta-pause { z-index: 8; left: 50%; top: 42%; translate: -50% -50%; rotate: -2deg; padding: 14px 30px 18px; border: 6px solid #fff; border-radius: 18px 22px 17px 24px; background: var(--ink); color: #fff; text-align: center; white-space: nowrap; pointer-events: none; }
+.ta-pause { z-index: 11; left: 50%; top: 42%; translate: -50% -50%; rotate: -2deg; padding: 14px 30px 18px; border: 6px solid #fff; border-radius: 18px 22px 17px 24px; background: var(--ink); color: #fff; text-align: center; white-space: nowrap; pointer-events: none; }
 .ta-pause b { display: block; font-size: 44px; font-weight: 400; line-height: 1.200; }
 .ta-pause span { font-size: 17px; }
 
 /* ---------- 電梯門：兩扇各印半個放射光，關上才湊成一個 ---------- */
-.ta-doors { inset: 0; z-index: 10; overflow: hidden; --shut: 0; --a: #ff4636; --b: #e0241b; --floor: -62deg; }
+.ta-doors { inset: 0; z-index: 10; overflow: hidden; touch-action: none; --shut: 0; --a: #ff4636; --b: #e0241b; --floor: -62deg; }
 .ta-doors[data-to='sale'] { --a: #ffd436; --b: #ffb60f; --floor: 0deg; }
 .ta-doors[data-to='closing'] { --a: #3b3fb0; --b: #2c2e8c; --floor: 62deg; }
 .ta-doors > i { position: absolute; top: 0; bottom: 0; left: 0; width: 50.100%; border-right: 5px solid var(--ink); background: linear-gradient(#fff 0 0) 100% 0 / 6px 100% no-repeat, repeating-conic-gradient(from 0deg at 100% 54%, var(--a) 0 9deg, var(--b) 0 18deg); translate: calc((1 - var(--shut)) * -101%) 0; }

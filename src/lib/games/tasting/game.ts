@@ -58,6 +58,8 @@ export function startTasting(stage: HTMLElement): void {
   /** 看穿的開關是你的：第一次被攔下之後才有 */
   let known = read('tasting:seen', false, (v) => typeof v === 'boolean');
   let see = known;
+  /** 去當樓管之前，玩家自己把看穿開著還是關著 */
+  let mine: boolean | null = null;
   const got = new Set<TrickId>(read<TrickId[]>('tasting:tricks', [], Array.isArray).filter((t) => W.TRICKS.includes(t)));
 
   /** 演出時規則停著 */
@@ -155,6 +157,7 @@ export function startTasting(stage: HTMLElement): void {
   }
   /** 換地方之前先把正在演的收乾淨 */
   async function settle(): Promise<void> {
+    resume();
     while (act) {
       act.rush();
       await running;
@@ -163,7 +166,7 @@ export function startTasting(stage: HTMLElement): void {
     talk.clear();
     hud.say(null);
     look.only = look.focus = null;
-    loop.timeScale = 1;
+    loop.timeScale = pace;
     steer = null;
   }
   const open = (a: Act, name: string) => {
@@ -171,8 +174,18 @@ export function startTasting(stage: HTMLElement): void {
     scene = name;
   };
   const cue = (name: CueName) => mode !== 'demo' && sound.cue(name);
+  let song: Parameters<typeof sound.scene>[0] = null;
+  function music(next: typeof song): void {
+    song = next;
+    if (!paused) sound.scene(next);
+  }
 
   function setMode(next: Mode): void {
+    // 換了地方，上一段的暫停、快轉、字幕都不要帶過來
+    resume();
+    rush(false);
+    later.delete('say');
+    hud.say(null);
     mode = next;
     stage.dataset.mode = next;
     const playing = next === 'play';
@@ -183,6 +196,7 @@ export function startTasting(stage: HTMLElement): void {
     el.what.hidden = true;
     arrange();
     listen();
+    if (!onStage) pause();
   }
 
   /* ---------- 擺場 ---------- */
@@ -245,6 +259,7 @@ export function startTasting(stage: HTMLElement): void {
   function startDemo(): void {
     const seed = shows++ ? Math.floor(Math.random() * 1e6) : OPENING[Math.floor(Math.random() * OPENING.length)];
     seat(new TastingCore({ seed }), createCustomer(seed + 1, HABITS.demo));
+    book = newLedger();
     setMode('demo');
     label();
     hud.score(0);
@@ -267,14 +282,17 @@ export function startTasting(stage: HTMLElement): void {
       const next = run ?? new TastingCore({ level });
       const begin = () => {
         el.sheet.hidden = true;
+        see = mine ?? see;
+        mine = null;
         // 先去當樓管的人還沒被攔過，那一分鐘留著
         if (!known) see = false;
-        book = { ...newLedger(), level };
+        // 接手的話，電腦替你吃的也算你的
+        if (!run) book = newLedger();
+        book.level = level;
         close = new CloseCall();
         lastTape = null;
         pilot = null;
-        if (run) book.bites = now.score;
-        else {
+        if (!run) {
           seat(next, null);
           // 大家站好的那一秒先過掉：你一滑，腳就要動
           while (now.phase === 'ready') advance(null);
@@ -297,7 +315,7 @@ export function startTasting(stage: HTMLElement): void {
       dim = Number(see);
       steer = dir;
       held = false;
-      sound.scene(now.scene);
+      music(now.scene);
       cue('start');
     });
   }
@@ -328,10 +346,8 @@ export function startTasting(stage: HTMLElement): void {
   function on(e: GameEvent): void {
     view.play(e);
     if (mode !== 'demo') sound.event(e);
-    if (mode === 'play') {
-      note(book, e);
-      hud.score(now.score, e.type === 'deal' || e.type === 'special');
-    }
+    if (mode !== 'duty') note(book, e);
+    if (mode === 'play') hud.score(now.score, e.type === 'deal' || e.type === 'special');
     if (e.type === 'coupon') {
       talk.clear();
       talk.say('you', W.CHEAPER, 1.5);
@@ -431,6 +447,7 @@ export function startTasting(stage: HTMLElement): void {
     talk.clear();
     look.only = null;
     later.delete('trick');
+    later.delete('say');
     hud.say(null);
     hud.tell(`${W.NAME[by]}：${W.PITCH[by][0]} ${W.purse(now.bills)}`);
     const at = { x: now.shopper.x, y: now.shopper.y };
@@ -578,6 +595,7 @@ export function startTasting(stage: HTMLElement): void {
     dim = 0;
     talk.clear();
     later.delete('trick');
+    later.delete('say');
     look.only = null;
     hud.say(W.eaten(now.level));
     await a.wait(1.5);
@@ -596,7 +614,7 @@ export function startTasting(stage: HTMLElement): void {
       book.level = now.level;
       label();
     });
-    sound.scene(now.scene);
+    music(now.scene);
     dim = Number(see);
     held = false;
     if (scare) gift();
@@ -636,6 +654,7 @@ export function startTasting(stage: HTMLElement): void {
     got.add(id);
     write('tasting:tricks', [...got]);
     hud.tricks(got, id);
+    if (got.size === W.TRICKS.length) el.duty.dataset.fresh = '';
     talk.clear();
     cue('stamp');
     look.only = clerks;
@@ -651,7 +670,6 @@ export function startTasting(stage: HTMLElement): void {
       hud.say(null);
       if (got.size < W.TRICKS.length) return;
       hud.say(W.ALL_TRICKS);
-      el.duty.dataset.fresh = '';
       cue('win');
       after('say', 4, () => hud.say(null));
     });
@@ -689,7 +707,7 @@ export function startTasting(stage: HTMLElement): void {
     book.score = now.score;
     const record = best('tasting:best', book.score);
     setMode('slip');
-    sound.scene(null);
+    music(null);
     cue('over');
     await slip.print(a, book, record, !!lastTape);
   }
@@ -721,7 +739,7 @@ export function startTasting(stage: HTMLElement): void {
       dim = 1;
       greeted.clear();
       setMode('duty');
-      sound.scene('duty');
+      music('duty');
       held = false;
     },
     mode(next) {
@@ -734,14 +752,15 @@ export function startTasting(stage: HTMLElement): void {
     grid: () => gridOf(core.floor),
   });
   async function toOffice(day: number, orders?: Duty): Promise<void> {
+    mine ??= see;
     await settle();
     await office.enter(day, orders);
   }
-  const rush = (on: boolean) => {
-    if (mode !== 'duty') return;
+  function rush(on: boolean): void {
+    if (on && mode !== 'duty') return;
     loop.timeScale = (on ? 5 : 1) * pace;
     el.fast.setAttribute('aria-pressed', String(on));
-  };
+  }
 
   /* ---------- 暫停、按鈕 ---------- */
 
@@ -749,12 +768,17 @@ export function startTasting(stage: HTMLElement): void {
     if (paused || (mode !== 'play' && mode !== 'duty')) return;
     paused = true;
     hear();
+    sound.scene(null);
     el.pause.hidden = false;
   }
   function resume(): void {
+    if (!paused) return;
     paused = false;
     el.pause.hidden = true;
+    sound.scene(song);
   }
+  // 門關著的時候底下的畫布收不到手指
+  el.doors.onpointerdown = () => resume();
   /** 舞台捲走四分之一就停，方向鍵也還給網頁 */
   let onStage = true;
   function listen(): void {
@@ -885,13 +909,13 @@ export function startTasting(stage: HTMLElement): void {
     let events: GameEvent[] = [];
     for (let i = 0; i < most && !done(); i++) {
       events = advance(choose(core.peek()));
-      if (mode === 'play') for (const e of events) note(book, e);
+      if (mode !== 'duty') for (const e of events) note(book, e);
       if (now.phase !== 'play' && now.phase !== 'ready') break;
     }
     hud.score(now.score);
     // 最後一步的大事照正常流程演
     for (const e of events) if (e.type === 'caught' || e.type === 'cleared') {
-      if (mode === 'play' && e.type === 'caught') book.bought.pop();
+      if (mode !== 'duty' && e.type === 'caught') book.bought.pop();
       on(e);
     }
     return events;
