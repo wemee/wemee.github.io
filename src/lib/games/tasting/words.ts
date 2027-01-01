@@ -66,7 +66,7 @@ export function told({ clerk, rule, from }: Line): string {
   if (rule === 'ahead') return `${ta}瞄的不是你，是你前面四格。`;
   if (rule === 'flank') return from ? `${ta}從${NAME[from]}身上拉線，\n穿過你前面兩格，再延長一倍。` : `${ta}今天沒有同事可以對，只好盯著你。`;
   if (rule === 'shy') return `離你超過八格，${ta}才敢追。\n靠近了就跑回攤位。`;
-  return `${ta}根本沒在追你，只是要回去顧攤。`;
+  return `${ta}根本沒在追你，\n只是要回去顧攤。`;
 }
 export const ALONE = [`沒有人指揮他們。`, '是你自己走進去的。'] as const;
 export const TRUTH = ['他們沒有商量。', '是你自己走進去的。'] as const;
