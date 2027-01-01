@@ -311,9 +311,9 @@ export function createView(host: HTMLElement): View {
   const side: Record<ClerkId, number> = { jerky: 0, mochi: 0, milk: 0, orange: 0 };
   function outlook(now: Frame, at: Look) {
     beyond.length = 0; out.fill(false); if (at.xray < 0.5) return;
-    const cell = height / (2 * eye.dist * Math.tan((camera.fov * Math.PI) / 360)), L = 40, R = width - 40, T = inset.top + 34, you = project(now.shopper.x, now.shopper.y, 0.9);
+    const cell = height / (2 * eye.dist * Math.tan((camera.fov * Math.PI) / 360)), L = inset.left + 40, R = width - 40, T = inset.top + 34, you = project(now.shopper.x, now.shopper.y, 0.9);
     // 下緣不是整排都被佔掉：重播時只有中間有字幕，平常只有兩個角落有按鈕。手機窄，兩種都算整排
-    const reel = !!(at.only || at.focus), open = (x: number) => (reel ? Math.abs(x - width / 2) > 290 : x > 330 && x < width - 330), low = inset.bottom - (reel ? 40 : 0), floor = (x: number) => height - (open(x) ? 0 : low);
+    const reel = !!(at.only || at.focus), open = (x: number) => (reel ? Math.abs(x - width / 2) > 290 : x > 330 && x < width - 330), low = Math.max(0, inset.bottom - (reel ? 40 : 0)), floor = (x: number) => height - (open(x) ? 0 : low);
     for (const c of now.clerks) {
       if (c.mood !== 'work' && c.mood !== 'stall') continue;
       const to = project(c.target.x, c.target.y, 0.9); if (Math.hypot(to.x - you.x, to.y - you.y) < cell) continue;
@@ -329,8 +329,9 @@ export function createView(host: HTMLElement): View {
       put(height - 34); if (spot.y > height - low - 34 && !open(spot.x)) put(height - low - 34);
       // 沿著邊讓開：不蓋到你，兩塊牌子也不疊；誰的線在上面誰就在上面
       const k = spot.x <= L || spot.x >= R ? 'y' : 'x', near = (o: { x: number; y: number }) => Math.hypot(o.x - spot.x, o.y - spot.y) < 58;
-      let way = 0; if (near(you)) { const [low, high] = k === 'x' ? [L, R] : [T, height - 34]; way = side[c.id] ||= to[k] > you[k] ? 1 : -1; if (you[k] + way * 62 < low || you[k] + way * 62 > high) way = side[c.id] = -way; spot[k] = you[k] + way * 62; } else side[c.id] = 0;
-      for (const o of beyond) if (near(o)) spot[k] = o[k] + (way || (spot[k] < o[k] ? -1 : 1)) * 58;
+      const [first, last] = k === 'x' ? [L, R] : [T, height - (open(spot.x) ? 0 : low) - 34], push = (o: { x: number; y: number }, way: number, far: number) => { const at = o[k] + way * far; if (at < first || at > last) way = -way; spot[k] = o[k] + way * far; return way; };
+      let way = 0; if (near(you)) way = side[c.id] = push(you, side[c.id] || (to[k] > you[k] ? 1 : -1), 62); else side[c.id] = 0;
+      for (const o of beyond) if (near(o)) push(o, way || (spot[k] < o[k] ? -1 : 1), 58);
       spot.angle = Math.atan2(to.y - spot.y, to.x - spot.x); beyond.push(spot);
     }
   }

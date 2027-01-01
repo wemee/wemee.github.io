@@ -190,13 +190,18 @@ export function startTasting(stage: HTMLElement): void {
   /** 手機直的、桌機橫的，介面各佔掉哪裡 */
   const inset = { top: 0, right: 0, bottom: 0, left: 0 };
   let goal = { ...inset };
+  /** 橫著拿的手機太矮，字幕疊在下面會蓋掉半個場子：重播時字幕靠左、場子靠右（樣式在 tasting.css 同一個高度） */
+  let flat = false;
   function arrange(cut = false): void {
     const wide = stage.clientWidth > stage.clientHeight * 1.05;
     const title = mode === 'demo';
     const reel = 'reel' in stage.dataset;
+    flat = wide && innerHeight <= 500;
     // 桌機的貼紙貼在兩側；兩側放得下就讓場子大一點，放不下才讓出上下
     const roomy = (stage.clientWidth - (stage.clientHeight - 56) * 1.1) / 2 > 290;
-    goal = wide
+    goal = reel && flat
+      ? { top: 8, right: 0, bottom: 8, left: stage.clientWidth * 0.42 }
+      : wide
       ? { top: reel ? 64 : title || roomy ? 12 : 56, right: 0, bottom: title ? 10 : reel && stage.clientHeight > 420 ? 150 : roomy ? 34 : 80, left: title ? Math.min(stage.clientWidth >= 1600 ? 560 : 470, stage.clientWidth * 0.34) : 0 }
       : { top: title ? Math.min(210, stage.clientHeight * 0.26) : 64, right: 0, bottom: title ? 84 : 150, left: 0 };
     talk.inset = { top: wide ? 8 : 60, bottom: wide ? 8 : 130 };
@@ -536,8 +541,8 @@ export function startTasting(stage: HTMLElement): void {
   function gather(f: PlayFrame): void {
     if (still) return;
     const box = stage.getBoundingClientRect();
-    const top = el.ago.getBoundingClientRect().bottom - box.top;
-    look.focus = view.embrace([f.shopper, ...f.clerks], { top: top + 8, right: 8, bottom: box.bottom - hud.sayTop + 8, left: 8 }, 1.5);
+    const clean = flat ? { ...goal, right: 8 } : { top: el.ago.getBoundingClientRect().bottom - box.top + 8, right: 8, bottom: box.bottom - hud.sayTop + 8, left: 8 };
+    look.focus = view.embrace([f.shopper, ...f.clerks], clean, 1.5);
   }
   /** 看過了：開關從此是他的 */
   function learn(): void {

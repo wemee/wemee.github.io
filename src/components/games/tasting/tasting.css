@@ -316,6 +316,12 @@ body.ta {
   .ta-doors .plate { top: 50%; scale: .8; }
   .ta-stage:not([data-reel]):is([data-mode='play'], [data-mode='duty']) .ta-say { bottom: 12px; }
 }
+/* 重播時字幕放下面會蓋掉半個場子，改放左邊（game.ts 的 flat 是同一個條件） */
+@media (max-height: 500px) and (min-aspect-ratio: 11/10) {
+  .ta-stage[data-reel] :is(.ta-say, .ta-ago) { left: 14px; translate: 0 0; }
+  .ta-stage[data-reel] .ta-say { bottom: 28px; max-width: calc(42% - 20px); padding-inline: 16px; font-size: 20px; }
+  .ta-stage[data-reel] .ta-say[data-who=''] { font-size: 27px; }
+}
 @media (max-width: 359px) {
   .ta-low { left: 5px; right: 5px; gap: 4px; }
   .ta-see { width: 72px; height: 72px; }
