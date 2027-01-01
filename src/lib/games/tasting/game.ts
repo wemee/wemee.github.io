@@ -258,6 +258,7 @@ export function startTasting(stage: HTMLElement): void {
   /** 開始玩。給 run 就是接著那一局 */
   function play(level: number, run?: TastingCore, dir: Dir | null = null): void {
     void settle().then(() => {
+      el.sheet.hidden = true;
       book = { ...newLedger(), level };
       if (run) {
         pilot = null;
@@ -698,17 +699,17 @@ export function startTasting(stage: HTMLElement): void {
     paused = false;
     el.pause.hidden = true;
   }
-  /** 舞台捲走一半就停，方向鍵也還給網頁 */
+  /** 舞台捲走四分之一就停，方向鍵也還給網頁 */
   let onStage = true;
   function listen(): void {
     // 從收據點「剛剛怎麼了」的時候，重播也要按得掉
     keys.enabled = onStage && ('reel' in stage.dataset || (mode !== 'slip' && mode !== 'brief' && mode !== 'done'));
   }
   new IntersectionObserver(([entry]) => {
-    onStage = entry.intersectionRatio >= 0.55;
+    onStage = entry.intersectionRatio >= 0.75;
     if (!onStage) pause();
     listen();
-  }, { threshold: [0.55] }).observe(stage);
+  }, { threshold: [0.75] }).observe(stage);
 
   el.see.onclick = flip;
   el.what.textContent = W.WHAT;

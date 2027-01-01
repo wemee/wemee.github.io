@@ -54,7 +54,8 @@ export function rowsOf(book: Ledger, record: { value: number | null; isNew: bool
     { kind: 'line' },
     ...(book.deals ? [{ kind: 'note', name: PAPER.deal, count: `${book.deals} ${PAPER.times}` } satisfies Row] : []),
     { kind: 'note', name: PAPER.reach, count: `${floorOf(book.level)} ${whenOf(book.level)}` },
-    ...(who ? [{ kind: 'note', name: PAPER.nemesis, count: `${NAME[who.clerk]} ${who.times} ${PAPER.times}` } satisfies Row] : []),
+    // 每個人都只攔到一次，就沒有「最常」這回事
+    ...(who ? [{ kind: 'note', name: who.times > 1 ? PAPER.nemesis : PAPER.latest, count: who.times > 1 ? `${NAME[who.clerk]} ${who.times} ${PAPER.times}` : NAME[who.clerk] } satisfies Row] : []),
     { kind: 'big', name: PAPER.saved, money: String(book.score) },
     { kind: 'note', name: record.isNew ? PAPER.fresh : PAPER.best, count: record.isNew ? '' : String(record.value ?? book.score) },
   ];

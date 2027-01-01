@@ -176,6 +176,8 @@ describe('收據', () => {
   it('一樣多次就算最後攔到你的那個', () => {
     const book = { ...newLedger(), bought: ['jerky', 'mochi', 'milk'] as ClerkId[] };
     expect(nemesis(book)!.clerk).toBe('milk');
+    const row = rowsOf(book, { value: 0, isNew: true }).find((r) => r.count === '鮮乳哥')!;
+    expect(row.name).toBe('最後攔到你');
   });
 });
 

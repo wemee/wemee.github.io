@@ -93,6 +93,7 @@ body.ta {
 .ta-tricks [data-trick='lure'] { --c: #1f5be0; --t: #fff; rotate: 3deg; }
 .ta-tricks [data-fresh] { animation: ta-stick .45s cubic-bezier(.2, 1.9, .4, 1); }
 .ta-tricks p { height: 36px; margin-top: 5px; font-size: 14px; line-height: 18px; text-wrap: balance; }
+.ta-stage:not([data-dark]) .ta-tricks p:not(:empty) { width: fit-content; height: auto; padding: 1px 7px 3px; border-radius: 7px 9px 6px 8px; background: #fff; }
 .ta-stage[data-dark] .ta-tricks { color: #fff; }
 .ta-stage[data-dark] .ta-tricks button:not([data-got]) { border-color: #fff; color: #fff; }
 .ta-stage[data-dark] .ta-tricks [data-next] { background: #fff3; }
@@ -214,7 +215,7 @@ body.ta {
 .chart text { fill: var(--ink); font-size: 15px; }
 .chart .you { stroke: var(--red); stroke-width: 3; }
 .chart .you circle { fill: var(--red); stroke: #fff; }
-.chart .you text { fill: var(--red); stroke: none; font-size: 19px; }
+.chart .you text { fill: var(--red); stroke: #fffdf6; stroke-width: 6px; paint-order: stroke; font-size: 19px; }
 .ta-office .one { display: flex; justify-content: space-between; margin-top: -4px; color: #fff; font-size: 15px; }
 .ta-office .one b { font-weight: 400; }
 .ta-office .tip { padding: 9px 14px 11px; border-radius: 6px 8px 5px 9px; background: #ffe9a3; font-size: 18px; text-align: center; rotate: -.6deg; text-wrap: balance; }

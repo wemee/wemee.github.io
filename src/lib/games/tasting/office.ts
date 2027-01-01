@@ -75,10 +75,7 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     click('day', (_, i) => void go(i));
     click('card', (b) => deal(b.dataset.card as ClerkId, 1));
     click('open', () => start());
-    click('leave', () => {
-      sheet.hidden = true;
-      hooks.leave();
-    });
+    click('leave', hooks.leave);
     click('level', () => void hooks.perform(async () => {
       level = (level + 1) % 3;
       await hooks.stageAt(level, orders);
@@ -179,9 +176,9 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
 
   function tip(rate: number, rank: number, all: readonly { rate: number }[]): string {
     const count = (o: Order) => CLERKS.filter((id) => orders[id] === o).length;
-    if (rank === 1) return TIP.best;
     if (count('chase') >= 3 && queued) return TIP.queue;
     if (count('shy') >= 2 && rate >= 50) return TIP.close;
+    if (rank === 1) return TIP.best;
     const good = all.filter((x) => x.rate > 70).length;
     return good && good * 10 < all.length ? TIP.few(good, all.length) : '';
   }
@@ -229,10 +226,7 @@ export function createOffice(sheet: HTMLElement, el: Hud['el'], view: View, hook
     click('change', () => brief());
     click('next', () => void go(index + 1));
     click('open', () => start());
-    click('leave', () => {
-      sheet.hidden = true;
-      hooks.leave();
-    });
+    click('leave', hooks.leave);
     sheet.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true });
   }
 
