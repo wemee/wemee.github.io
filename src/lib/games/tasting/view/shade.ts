@@ -91,7 +91,10 @@ void main() {
   vec4 w = m * vec4(p, 1.);
   vAo = 1.; vEdge = 0.;
   #ifdef BAKED
-  vAo = texelFetch(uAo, ivec2(gl_VertexID % 512, gl_VertexID / 512), 0).r; vEdge = part;
+  vEdge = part;
+  #ifndef BELOW
+  vAo = texelFetch(uAo, ivec2(gl_VertexID % 512, gl_VertexID / 512), 0).r;
+  #endif
   #endif
   #ifdef HEAP
   vAo = smoothstep(.1, .62, w.y); // 陷在櫃子裡的那一截暗下去
@@ -347,9 +350,9 @@ export function createStage(renderer: WebGLRenderer, atlas: Texture, faces: Text
     uMen: { value: Array.from({ length: 5 }, () => new Vector4(0, 0, 1, 0)) }, uSize: { value: new Vector4(19, 21, 9, 0) }, uMirror: { value: 0 }, uUnder: { value: null }, uRes: { value: new Vector2(1, 1) },
   };
 
-  /** 搪膠。rig＝會動的人，baked＝不會動的整片場景，heap＝櫥櫃裡的食物，cloth＝布條，loose＝其他；flip＝地板底下的倒影 */
-  const toy = (kind: 'rig' | 'baked' | 'heap' | 'cloth' | 'loose', extra: Uniforms = {}, flip = false, more: ShaderMaterialParameters = {}) => new ShaderMaterial({
-    vertexShader: TOY_VERTEX, fragmentShader: TOY_FRAGMENT, defines: kind === 'loose' ? {} : { [kind.toUpperCase()]: 1 },
+  /** 搪膠。rig＝會動的人，baked＝不會動的整片場景，below＝它的倒影，heap＝櫥櫃裡的食物，cloth＝布條，loose＝其他；flip＝地板底下的倒影 */
+  const toy = (kind: 'rig' | 'baked' | 'below' | 'heap' | 'cloth' | 'loose', extra: Uniforms = {}, flip = false, more: ShaderMaterialParameters = {}) => new ShaderMaterial({
+    vertexShader: TOY_VERTEX, fragmentShader: TOY_FRAGMENT, defines: kind === 'loose' ? {} : { [kind.toUpperCase()]: 1, ...(kind === 'below' ? { BAKED: 1 } : {}) },
     uniforms: { ...u, uAo: aoUniform, uFlip: { value: flip ? -1 : 1 }, ...extra }, ...(flip ? { side: BackSide } : {}), ...more,
   });
   /** 貼紙似的一圈白邊，寬度固定幾個 px：再擠的畫面也認得出客人。深度往後推一截，只描外輪廓、不描衣服上的細節 */

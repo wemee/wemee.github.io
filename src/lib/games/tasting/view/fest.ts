@@ -5,7 +5,7 @@ import { lin } from './light';
 import type { Shape } from './mall';
 import { BANNERS, STRIP, type Tile } from './paint';
 import type { Stage } from './shade';
-import { Mold, at, ball, lathe, roundBox, tube, v3, warp, type Skin } from './shapes';
+import { Mold, at, ball, box, lathe, tube, v3, warp, type Skin } from './shapes';
 
 const GOLD: Skin = { color: '#ffc21a', gloss: 0.95, sss: 0.3 };
 
@@ -43,9 +43,9 @@ export function dressUp(solid: Mold, shape: Shape, w: number, h: number): Mold {
 /** 還沒上漆的素體公仔，一隻一色，不會和主角搶 */
 function blank(): BufferGeometry {
   const d = new Mold(), skin: Skin = { color: '#ffffff', gloss: 0.8, sss: 0.7 };
-  d.add(ball(0.42, 0.4, 0.4, 14, 10), skin, at(0, 1.17, 0)); d.add(lathe([[0.2, 0.02], [0.285, 0.42], [0.275, 0.56], [0.2, 0.76], [0, 0.86]], 12), skin);
-  for (const s of [-1, 1]) { d.add(tube([v3(s * 0.23, 0.74, 0.02), v3(s * 0.33, 0.52, 0.08), v3(s * 0.31, 0.38, 0.2)], 0.075, 6), skin); d.add(ball(0.04, 0.055, 0.02, 6, 5), { color: '#3a1b2c', gloss: 0.9 }, at(s * 0.15, 1.14, 0.385)); }
-  d.add(roundBox(0.34, 0.4, 0.2, 0.03, 1), { color: '#ffd9a0', gloss: 0.4, sss: 0.3 }, at(0.34, 0.22, 0.26, 0, 20)); return d.build();
+  d.add(ball(0.42, 0.4, 0.4, 12, 8), skin, at(0, 1.17, 0)); d.add(lathe([[0.2, 0.02], [0.285, 0.42], [0.275, 0.56], [0.2, 0.76], [0, 0.86]], 9), skin);
+  for (const s of [-1, 1]) { d.add(tube([v3(s * 0.23, 0.74, 0.02), v3(s * 0.33, 0.52, 0.08), v3(s * 0.31, 0.38, 0.2)], 0.075, 4), skin); d.add(ball(0.04, 0.055, 0.02, 5, 3), { color: '#3a1b2c', gloss: 0.9 }, at(s * 0.15, 1.14, 0.385)); }
+  d.add(box(0.34, 0.4, 0.2), { color: '#ffd9a0', gloss: 0.4, sss: 0.3 }, at(0.34, 0.22, 0.26, 0, 20)); return d.build();
 }
 const N = 32, PAINT = ['#ffcf2e', '#fff4e2', '#ff8fb5', '#ff6a4a', '#ffe27a', '#ff9ed0'], BEAMS = ['#ffe9a0', '#ff7ab8', '#ffd24a', '#8ff0ff'];
 /** 人潮的路線：從外面湧進來、往電梯口擠；另一條剛買完往外走 */

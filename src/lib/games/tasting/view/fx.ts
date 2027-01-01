@@ -7,7 +7,7 @@ import type { ClerkId, GameEvent, Spot } from '../types';
 import { carton, daifuku, jerkySlab, orangeWhole, plate, put } from './goods';
 import { PRICE, TAGS, type Tile } from './paint';
 import type { Stage } from './shade';
-import { Mold, at, atDetail, ball, disc, roundBox, tube, v3, type Geo, type Skin } from './shapes';
+import { Mold, at, atDetail, ball, box as brick, roundBox, tube, v3, type Geo, type Skin } from './shapes';
 
 const DOTS = 150, CHIPS = 190, RAIN = 120;
 const TAU = Math.PI * 2, UP = new Vector3(0, 1, 0), gone = new Matrix4().makeScale(0, 0, 0);
@@ -48,8 +48,8 @@ function parcel(who: ClerkId): BufferGeometry {
 }
 
 export function createFx(stage: Stage, world: World, calm: boolean) {
-  const dotShape = new Mold(); dotShape.add(ball(1, 1, 1, 7, 5), { color: '#ffffff', gloss: 0.5, sss: 0.7, glow: 0.3 });
-  const chipShape = new Mold(); chipShape.add(roundBox(0.34, 0.03, 0.2, 0.01, 1), { color: '#ffffff', gloss: 0.9, sss: 0.4, glow: 0.3 });
+  const dotShape = new Mold(); dotShape.add(ball(1, 1, 1, 6, 4), { color: '#ffffff', gloss: 0.5, sss: 0.7, glow: 0.3 });
+  const chipShape = new Mold(); chipShape.add(brick(0.34, 0.03, 0.2), { color: '#ffffff', gloss: 0.9, sss: 0.4, glow: 0.3 });
   const material = stage.toy('loose'), make = (shape: Mold, n: number) => { const m = new InstancedMesh(shape.build(), material, n); m.frustumCulled = false; m.renderOrder = 6.8; for (let i = 0; i < n; i++) { m.setMatrixAt(i, gone); m.setColorAt(i, new Color(1, 1, 1)); } world.add(m); return m; };
   const dots = make(dotShape, DOTS), chips = make(chipShape, CHIPS), rain = make(chipShape, RAIN);
   const bit = () => ({ p: new Vector3(0, -9, 0), v: new Vector3(), s: new Vector3(), a: 0, w: 0, life: 0, age: 1, fall: 9, flat: false });
@@ -116,7 +116,7 @@ export function createFx(stage: Stage, world: World, calm: boolean) {
     clear() { for (const [list, mesh] of [[dotBits, dots], [chipBits, chips]] as const) { list.forEach((b, i) => { b.age = b.life; mesh.setMatrixAt(i, gone); }); mesh.instanceMatrix.needsUpdate = true; } for (const l of label) { l.age = 9; l.m.visible = false; } box.visible = false; shock.age = 9; wave.w = 0; fx.parcel.t = -1; },
     update(dt: number, time: number, tilt: number, quiet: number) {
       let a = false, b = false; for (let i = 0; i < DOTS; i++) a = move(dotBits[i], i, dots, dt) || a; for (let i = 0; i < CHIPS; i++) b = move(chipBits[i], i, chips, dt) || b;
-      if (a) dots.instanceMatrix.needsUpdate = true; if (b) chips.instanceMatrix.needsUpdate = true;
+      dots.visible = a; chips.visible = b; if (a) dots.instanceMatrix.needsUpdate = true; if (b) chips.instanceMatrix.needsUpdate = true;
       shock.age += dt; const t = Math.min(1, shock.age / shock.life); wave.z = shock.far * (1 - (1 - t) ** 1.7); wave.w = shock.high * (1 - t) ** 1.4;
       rain.visible = fx.rain && quiet < 0.4;
       if (rain.visible) {

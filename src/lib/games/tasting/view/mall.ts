@@ -7,7 +7,7 @@ import { dressUp } from './fest';
 import { halfTexture } from './light';
 import { ARROW, SIGN_FONT } from './paint';
 import { AREA } from './shade';
-import { Mold, at, ball, lathe, letter, lid, outlines, roundBox, skirt, tube, v3, warp, type Skin } from './shapes';
+import { Mold, at, ball, lathe, letter, lid, box, outlines, roundBox, skirt, tube, v3, warp, type Skin } from './shapes';
 import { DESK_WORDS, LIFT_WORDS, STALL_WORDS } from './words';
 
 export type Shape = 'wide' | 'tall';
@@ -43,10 +43,10 @@ const lampAt = (floor: Floor, x: number, y: number, night: boolean) => {
 export interface Dish { kind: Heap; m: Matrix4; color: string; lit: number }
 /** 會把地板染色的燈：一塊矩形 */
 interface Lamp { x: number; z: number; w: number; h: number; color: string; k: number }
-/** solid 的前 mirror 個索引才需要倒影；cloth 是週年慶的布條 */
-export interface Mall { solid: Mold; glass: Mold; cloth: Mold | null; dishes: Dish[]; lamps: Lamp[]; mirror: number }
+/** below 是倒影用的另一份，只留看得到的那幾面；cloth 是週年慶的布條 */
+export interface Mall { solid: Mold; glass: Mold; cloth: Mold | null; dishes: Dish[]; lamps: Lamp[]; below: Mold }
 
-function cabinets(solid: Mold, glass: Mold, dishes: Dish[], lamps: Lamp[], floor: Floor, night: boolean) {
+function cabinets(solid: Mold, below: Mold, glass: Mold, dishes: Dish[], lamps: Lamp[], floor: Floor, night: boolean) {
   const w = floor.rows[0].length, h = floor.rows.length, GAP = 0.13, MID = new Color(), dim = (hex: string, k: number) => (k >= 1 ? hex : `#${MID.setStyle(hex).multiplyScalar(k).getHexString()}`);
   const wall = (x: number, y: number) => tileAt(floor, x, y) === '#' && !isDesk(floor, x, y), desk = (x: number, y: number) => isDesk(floor, x, y);
   const near = (v: number, top: number) => Math.min(top - 1, Math.max(0, Math.round(v)));
@@ -63,9 +63,11 @@ function cabinets(solid: Mold, glass: Mold, dishes: Dish[], lamps: Lamp[], floor
   const zone = (x: number, y: number) => ZONE[idAt(x, y)], lit = (x: number, y: number) => lampAt(floor, near(x, w), near(y, h), night);
   for (const loops of outlines(wall, w, h, GAP, 0.3, 0.13)) {
     for (const loop of loops) {
-      skirt(solid, loop, [[0.07, 0], [0, 0.07], [0, 0.4], [0.006, 0.425]], (_, x, y) => ({ color: night ? dim(zone(x, y).body, 0.5) : zone(x, y).body, gloss: 0.72, sss: 0.45 }));
+      const body = (_: number, x: number, y: number): Skin => ({ color: night ? dim(zone(x, y).body, 0.5) : zone(x, y).body, gloss: 0.72, sss: 0.45 });
       // 白天是奶油色的圓邊，打烊後這一圈就是燈條
-      skirt(solid, loop, [[0.006, 0.425], [-0.022, 0.475], [0, 0.505], [0.045, 0.518], [0.08, 0.505], [0.095, 0.3]], (_, x, y) => (night ? { color: dim(zone(x, y).bulb, lit(x, y)), gloss: 0.8, sss: 0.4, glow: 1 } : { color: CREAM, gloss: 0.8, sss: 0.4, glow: 0.35 }), 1);
+      const strip = (_: number, x: number, y: number): Skin => (night ? { color: dim(zone(x, y).bulb, lit(x, y)), gloss: 0.8, sss: 0.4, glow: 1 } : { color: CREAM, gloss: 0.8, sss: 0.4, glow: 0.35 });
+      skirt(solid, loop, [[0.07, 0], [0, 0.07], [0, 0.4], [0.006, 0.425]], body); skirt(below, loop, [[0, 0], [0, 0.42]], body);
+      skirt(solid, loop, [[0.006, 0.425], [-0.022, 0.475], [0, 0.505], [0.045, 0.518], [0.08, 0.505], [0.095, 0.3]], strip, 1); skirt(below, loop, [[0, 0.42], [0, 0.515], [0.08, 0.515]], strip, 1);
       skirt(glass, loop, [[0.045, 0.51], [0.045, 0.82], [0.06, 0.88], [0.1, 0.92], [0.155, 0.935]], (_, x, y) => ({ color: dim(zone(x, y).bulb, lit(x, y)) }));
     }
     lid(glass, loops, 0.155, 0.935, { color: CREAM });
@@ -75,7 +77,7 @@ function cabinets(solid: Mold, glass: Mold, dishes: Dish[], lamps: Lamp[], floor
   for (const loops of outlines(desk, w, h, GAP, 0.3, 0.13)) {
     for (const loop of loops) {
       skirt(solid, loop, [[0.06, 0], [0, 0.07], [0, 0.46]], (_, x) => (night ? { color: Math.floor(x * 3 + 90) % 2 ? '#0b6e5a' : '#17a583', gloss: 0.8, sss: 0.35, glow: 0.35 } : { color: Math.floor(x * 3 + 90) % 2 ? '#5b36c4' : CREAM, gloss: 0.7, sss: 0.35 }));
-      skirt(solid, loop, [[0, 0.46], [-0.055, 0.52], [-0.03, 0.56], [0.03, 0.575]], () => (night ? { color: MINT, gloss: 0.9, glow: 1 } : top), 1);
+      for (const [mold, line] of [[solid, [[0, 0.46], [-0.055, 0.52], [-0.03, 0.56], [0.03, 0.575]]], [below, [[0, 0.3], [0, 0.575]]]] as const) skirt(mold, loop, line, () => (night ? { color: MINT, gloss: 0.9, glow: 1 } : top), 1);
     }
     lid(solid, loops, 0.03, 0.575, top);
   }
@@ -103,18 +105,18 @@ function cabinets(solid: Mold, glass: Mold, dishes: Dish[], lamps: Lamp[], floor
 
 /* ---------- 走道外面：一桌點心 ---------- */
 
-const word = (mold: Mold, text: string, places: Spot[], size: number, skin: Skin, tilt = 14) => [...text].forEach((ch, i) => {
-  const p = places[i]; mold.add(letter(ch, SIGN_FONT, 0.24, 0.036, 46), skin, at(p.x, 0.5 * size * Math.sin((tilt * Math.PI) / 180), p.y, tilt, 0, 0, size), 2);
+const word = (mold: Mold, text: string, places: Spot[], size: number, skin: Skin, cells: number, tilt = 14) => [...text].forEach((ch, i) => {
+  const p = places[i]; mold.add(letter(ch, SIGN_FONT, 0.24, 0.036, cells), skin, at(p.x, 0.5 * size * Math.sin((tilt * Math.PI) / 180), p.y, tilt, 0, 0, size), 2);
 });
 
-function elevator(mold: Mold, x: number, z: number, side: number, night: boolean) {
+function elevator(mold: Mold, x: number, z: number, side: number, night: boolean, named: boolean) {
   mold.add({ pos: [x - 0.42, 0.012, z - 0.42, x + 0.42, 0.012, z - 0.42, x - 0.42, 0.012, z + 0.42, x + 0.42, 0.012, z + 0.42], nor: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], uv: side < 0 ? [0, 0, 1, 0, 0, 1, 1, 1] : [1, 0, 0, 0, 1, 1, 0, 1], idx: [0, 2, 1, 1, 2, 3] }, { color: '#ffffff', gloss: 0.5, glow: 0.5, tile: ARROW }, at(-side * 0.5));
   const wall: Skin = { color: night ? '#0d6f66' : '#11a08f', gloss: 0.8, sss: 0.4 }, cx = x + side * 1.62;
   for (const s of [-1, 1]) mold.add(roundBox(2.1, 1.5, 0.2, 0.09), wall, at(cx, 0.75, z + s * 0.76));
   mold.add(roundBox(0.2, 1.5, 1.6, 0.09), wall, at(cx + side * 1, 0.75, z));
   mold.add(roundBox(2.24, 0.24, 1.84, 0.11), { color: night ? '#ffe2a8' : CREAM, gloss: 0.85, sss: 0.4, glow: night ? 0.5 : 0 }, at(cx, 1.58, z));
   mold.add(roundBox(0.1, 1.24, 1.3, 0.04), { color: '#ffe9b0', gloss: 0.4, glow: 1 }, at(cx + side * 0.86, 0.66, z));
-  [...LIFT_WORDS].forEach((ch, i) => mold.add(letter(ch, SIGN_FONT, 0.16, 0.036, 36), { color: '#0c8a7c', gloss: 0.85, sss: 0.5 }, at(cx - 0.48 + i * 0.96, 1.69, z + 0.02, 0, 0, 0, 0.96), 2));
+  if (named) [...LIFT_WORDS].forEach((ch, i) => mold.add(letter(ch, SIGN_FONT, 0.16, 0.036, 32), { color: '#0c8a7c', gloss: 0.85, sss: 0.5 }, at(cx - 0.48 + i * 0.96, 1.69, z + 0.02, 0, 0, 0, 0.96), 2));
 }
 
 /** 小配角：散在外面，讓大點心有比例 */
@@ -147,17 +149,18 @@ function bunting(mold: Mold, a: Vector3, b: Vector3, n: number) {
 }
 
 export function buildMall(floor: Floor, scene: Scene, shape: Shape): Mall {
-  const solid = new Mold(), glass = new Mold(), dishes: Dish[] = [], lamps: Lamp[] = [], w = floor.rows[0].length, h = floor.rows.length, night = scene === 'closing';
-  cabinets(solid, glass, dishes, lamps, floor, night);
+  const solid = new Mold(), below = new Mold(), glass = new Mold(), dishes: Dish[] = [], lamps: Lamp[] = [], w = floor.rows[0].length, h = floor.rows.length, night = scene === 'closing';
+  cabinets(solid, below, glass, dishes, lamps, floor, night);
 
   const rows = floor.rows.map((r, y) => ({ r, y })), lift = rows.find(({ r }) => r[0] === 'T')?.y;
   if (lift !== undefined) for (const s of [-1, 1]) {
-    const x = s < 0 ? -0.5 : w - 0.5; elevator(solid, x, lift, s, night);
+    const x = s < 0 ? -0.5 : w - 0.5; elevator(solid, x, lift, s, night, shape === 'wide'); // 直的畫面切在門口，字畫了也看不到
     lamps.push({ x: x + s * 0.9, z: lift, w: 1.6, h: 1.1, color: '#ffc878', k: night ? 2.2 : 0.6 });
+    if (night) below.add(box(2.1, 1.6, 1.7), { color: '#ffe2a8', gloss: 0.8, glow: 0.35 }, at(x + s * 1.62, 0.85, lift));
   }
   // 服務台的字躺在檯面上；門是一條可以掀的板子
   const inside = rows.filter(({ r }) => r.includes('H')).at(-1);
-  if (inside) { const mid = (inside.r.indexOf('H') + inside.r.lastIndexOf('H')) / 2; [...DESK_WORDS].forEach((ch, i) => solid.add(letter(ch, SIGN_FONT, 0.17, 0.036, 42), night ? { color: '#f2fff9', gloss: 0.9, sss: 0.5, glow: 1 } : { color: '#5b36c4', gloss: 0.85, sss: 0.5, glow: 0.9 }, at(mid + (i - 1) * 1.34, 0.575, inside.y + 1.02, 5, 0, 0, 1.2), 2)); }
+  if (inside) { const mid = (inside.r.indexOf('H') + inside.r.lastIndexOf('H')) / 2; [...DESK_WORDS].forEach((ch, i) => solid.add(letter(ch, SIGN_FONT, 0.17, 0.036, 32), night ? { color: '#f2fff9', gloss: 0.9, sss: 0.5, glow: 1 } : { color: '#5b36c4', gloss: 0.85, sss: 0.5, glow: 0.9 }, at(mid + (i - 1) * 1.34, 0.575, inside.y + 1.02, 5, 0, 0, 1.2), 2)); }
   for (const { r, y } of rows) for (let x = 0; x < w; x++) if (r[x] === '-') solid.add(roundBox(1.3, 0.12, 0.2, 0.06), { color: night ? MINT : '#ffcf3a', gloss: 0.9, glow: night ? 0.6 : 0 }, at(x, 0.42, y));
 
   const s = floor.stalls, id = (left: boolean, top: boolean) => IDS.find((k) => s[k].x < w / 2 === left && s[k].y < h / 2 === top);
@@ -172,11 +175,11 @@ export function buildMall(floor: Floor, scene: Scene, shape: Shape): Mall {
       : shape === 'wide'
       ? [0, 1].map((i) => ({ x: edge + side * 2.5, y: (top ? 1.9 : h - 8.3) + i * 3.25 }))
       : [0, 1].map((i) => ({ x: (left ? 1.5 : w - 5.75) + i * 3.25, y: top ? -2.75 : h + 1.5 }));
-    word(solid, STALL_WORDS[k], places, shape === 'wide' && scene === 'sale' ? 2.7 : 3.15, skin);
+    word(solid, STALL_WORDS[k], places, shape === 'wide' && scene === 'sale' ? 2.7 : 3.15, skin, shape === 'wide' ? 46 : 38);
+    if (night) word(below, STALL_WORDS[k], places, 3.15, skin, 26); // 白天的倒影只是淡淡一層，映櫥櫃就夠了
     if (night) for (const p of places) lamps.push({ x: p.x, z: p.y, w: 2.5, h: 2.5, color: ZONE[k].bulb, k: 0.85 });
     big.push([k, shape === 'wide' ? at(edge + side * (top ? 5.4 : 4.9), 0, top ? -1.7 : h + 0.1, 0, left ? 12 : -12, 0, 1.05) : at(left ? 2.7 : w - 3.9, 0, top ? -7.5 : h + 6.9, 0, left ? 8 : -8, 0, 1.22)]);
   }
-  const mirror = solid.idx.length;
   if (scene !== 'sale') for (const [k, m] of big) giants(solid, k, m);
   crumbs(solid, scene === 'sale' ? [] : shape === 'wide'
     ? [[-3.4, 7.6, 'mochi'], [-6.4, 5.6, 'mochi'], [-5.4, 9.4, 'orange'], [-7.6, 12.6, 'orange'], [-6, 14.6, 'orange'], [w + 2.6, 7.4, 'jerky'], [w + 5.4, 5, 'jerky'], [w + 4.8, 9.8, 'milk'], [w + 5.6, 11, 'milk'], [w + 6.6, 14.4, 'milk'], [-8.6, 2, 'mochi'], [w + 8, 1.6, 'jerky'], [4, -3, 'mochi'], [9, -3.4, 'orange'], [14, -3, 'jerky'], [5, h + 2.6, 'orange'], [12, h + 2.4, 'milk']]
@@ -186,7 +189,7 @@ export function buildMall(floor: Floor, scene: Scene, shape: Shape): Mall {
     for (const z of [-0.66, h - 0.3]) for (let i = 0; i < 3; i++) bunting(solid, v3(-0.6 + (i * w) / 3, 1.05, z), v3(-0.6 + ((i + 1) * w) / 3, 1.05, z), 6);
     for (const [x, z] of shape === 'wide' ? [[-8.9, 7.6], [w + 8, 7.4]] : [[0.2, -11.6], [w - 1.2, -11.4], [9, h + 8.4]]) balloons(solid, x, z, Math.round(x * 3 + z));
   }
-  return { solid, glass, cloth, dishes, lamps, mirror };
+  return { solid, below, glass, cloth, dishes, lamps };
 }
 
 /** 一盞一盞燈暈開成一張俯視的光色圖（涵蓋整個 AREA）：近的清楚、遠的一大片 */

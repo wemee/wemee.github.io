@@ -83,5 +83,5 @@ export async function mountStand(host: HTMLElement) {
     ms.sort((a, b) => a - b); const r = view.renderer.info.render;
     return { avg: +(ms.reduce((a, b) => a + b) / n).toFixed(2), p95: +ms[Math.floor(n * 0.95)].toFixed(2), calls: r.calls, triangles: r.triangles, programs: view.renderer.info.programs?.length, tier: view.tier };
   };
-  Object.assign(window, { __work: { view, look, core, bench, advance, step, frame: () => now } });
+  Object.assign(window, { __work: { view, look, core, bench, advance, step, frame: () => now, /** 硬塞一張畫面（試特賣、表情這些等不到的時刻） */ swap: (f: PlayFrame) => { now = before = f; } } });
 }

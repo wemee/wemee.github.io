@@ -10,7 +10,7 @@ import { createFest } from './fest';
 import { createFx, type Fx } from './fx';
 import { BITE, bite, couponShape, heapShape, specialShape, type Heap } from './goods';
 import { LIGHT, lin } from './light';
-import { buildMall, spillMap, zoneAt, type Shape } from './mall';
+import { buildMall, spillMap, tileAt, zoneAt, type Shape } from './mall';
 import { FACE, paintAtlas, paintFaces, signFont } from './paint';
 import { Person, type Crew, type Halt } from './people';
 import { createStage, type Stage } from './shade';
@@ -65,7 +65,7 @@ export function createView(host: HTMLElement): TastingView {
     const add = (m: Mesh, order: number, to = world) => { m.frustumCulled = false; m.renderOrder = order; to.add(m); return m; };
     const ground = add(new Mesh(new PlaneGeometry(220, 200).rotateX(-Math.PI / 2), stage.floor), 9); ground.position.set(9, 0, 10); // 地板最後畫，被擋住的就不用算
     const empty = new Mesh().geometry;
-    solid = add(new Mesh(empty, stage.toy('baked')), 1); mirrored = add(new Mesh(empty, stage.toy('baked', {}, true)), 0, under); glass = add(new Mesh(empty, stage.glass), 6);
+    solid = add(new Mesh(empty, stage.toy('baked')), 1); mirrored = add(new Mesh(empty, stage.toy('below', {}, true)), 0, under); glass = add(new Mesh(empty, stage.glass), 6);
     heapSkin = stage.toy('heap'); looseSkin = stage.toy('loose'); looseShade = stage.depth();
     biteShapes = BITE.map((id) => atDetail(0.7, () => bite(id))); couponGeo = couponShape(); specials = [0, 1, 2, 3].map((k) => atDetail(0.8, () => specialShape(k)));
     special = add(new Mesh(specials[0], looseSkin), 2); specialShade = add(new Mesh(specials[0], looseShade), 0, shadows); special.visible = specialShade.visible = false;
@@ -85,10 +85,9 @@ export function createView(host: HTMLElement): TastingView {
     stage.setMood(sceneNow); fx.clear();
     const l = LIGHT[sceneNow]; lin(l.sky).toArray(rgb); SKY.fromArray(rgb); RIM.copy(lin(l.vignette)).multiplyScalar(0.5).addScalar(0.42);
 
-    const mall = buildMall(floor, sceneNow, shape), body = mall.solid.build(), below = body.clone();
-    for (const k of Object.keys(body.attributes)) below.setAttribute(k, body.getAttribute(k)); below.setIndex(body.index); below.setDrawRange(0, mall.mirror);
+    const mall = buildMall(floor, sceneNow, shape), body = mall.solid.build();
     // 濕地板上的光會往下拖長，照實的鏡像反而看不見
-    solid.geometry = body; mirrored.geometry = below; (mirrored.material as ShaderMaterial).uniforms.uFlip.value = night ? -2.7 : -1; glass.geometry = mall.glass.build();
+    solid.geometry = body; mirrored.geometry = mall.below.build(); (mirrored.material as ShaderMaterial).uniforms.uFlip.value = night ? -2.7 : -1; glass.geometry = mall.glass.build();
     for (const kind of new Set(mall.dishes.map((d) => d.kind))) {
       const list = mall.dishes.filter((d) => d.kind === kind); let g = shelf.get(kind); if (!g) shelf.set(kind, (g = { rough: atDetail(0.6, () => heapShape(kind)), fine: null }));
       const mesh = new InstancedMesh(g.rough, heapSkin, list.length); mesh.frustumCulled = false; mesh.renderOrder = 2; world.add(mesh); heaps.push({ kind, mesh });
@@ -106,7 +105,7 @@ export function createView(host: HTMLElement): TastingView {
       const mesh = new InstancedMesh(g, looseSkin, Math.max(1, n[k])), shade = new InstancedMesh(g, looseShade, Math.max(1, n[k])); shade.instanceMatrix = mesh.instanceMatrix; mesh.frustumCulled = shade.frustumCulled = false; mesh.renderOrder = 2;
       if (!n[k]) mesh.setMatrixAt(0, gone); world.add(mesh); shadows.add(shade); return { mesh, shade, dirty: true };
     });
-    fx.rain = sceneNow === 'sale'; for (const p of Object.values(crew)) p.cut(); hadSpecial = false; haltT = -1; cheer = shake = 0;
+    fx.rain = sceneNow === 'sale'; for (const p of Object.values(crew)) p.cut(); hadSpecial = false; for (const g of going) g.at = -1; haltT = -1; cheer = shake = 0;
     sight.clear(); stale = true; fit();
   }
 
@@ -181,15 +180,22 @@ export function createView(host: HTMLElement): TastingView {
   const spots = Array.from({ length: 5 }, () => ({ x: 0, y: 0 })), torches: Torch[] = CLERKS.map(() => ({ x: 0, y: 0, z: 0, yaw: 0, on: false })), guest = { x: 0, z: 0 }, none: Halt = { t: -1, toward: 0, mine: false }, halt: Halt = { t: -1, toward: 0, mine: true }, away: Halt = { t: -1, toward: 0, mine: false };
   const between = (a: Spot, b: Spot, t: number, out: Spot) => { if (Math.hypot(a.x - b.x, a.y - b.y) > 1.5) t = 1; out.x = lerp(a.x, b.x, t); out.y = lerp(a.y, b.y, t); return out; };
 
-  function food(now: Frame) {
+  const going = Array.from({ length: 4 }, () => ({ at: -1, t: 0 })), SWELL = new Vector3(); let nextGoing = 0;
+  function food(now: Frame, dt: number) {
     const w = floorNow!.rows[0].length;
     for (let i = 0; i < slotTray.length; i++) {
       const k = slotTray[i], v = now.food[i]; if (k < 0 || (shown[i] === v && v !== 2)) continue;
       const x = i % w, y = (i / w) | 0, t = trays[k]; t.dirty = true; shown[i] = v;
-      if (!v) { t.mesh.setMatrixAt(slotAt[i], gone); continue; }
+      if (!v) { t.mesh.setMatrixAt(slotAt[i], gone); if (k < 4 && Math.hypot(x - spots[0].x, y - spots[0].y) < 1.2) { const g = going[nextGoing++ % going.length]; if (g.at >= 0) trays[slotTray[g.at]].mesh.setMatrixAt(slotAt[g.at], gone); g.at = i; g.t = 0; } continue; }
       if (v === 2) place.compose(tmp.set(x, 0.52 + (still ? 0 : Math.sin(time * 2.6 + y) * 0.05), y), turn.setFromAxisAngle(UP, Math.sin(still ? 0.3 : time * 1.7 + x) * 0.75), one);
       else place.compose(tmp.set(x, 0.01, y), turn.setFromAxisAngle(UP, ((x * 5 + y * 11) % 7) * 0.22 - 0.6), one);
       t.mesh.setMatrixAt(slotAt[i], place);
+    }
+    // 被吃掉的那一份：先彈起來，再飛進嘴裡
+    for (const g of going) {
+      if (g.at < 0) continue; g.t += dt / 0.17; const x = g.at % w, y = (g.at / w) | 0, t = trays[slotTray[g.at]], k = Math.min(1, g.t), f = k * k, me = crew.shopper; t.dirty = true;
+      if (k >= 1 || now.food[g.at]) { if (!now.food[g.at]) t.mesh.setMatrixAt(slotAt[g.at], gone); g.at = -1; continue; }
+      place.compose(tmp.set(lerp(x, me.x, f), 0.01 + Math.sin(k * Math.PI * 0.6) * 1.15, lerp(y, me.z + 0.5, f)), turn.setFromAxisAngle(UP, k * 4), SWELL.setScalar(1 + Math.sin(k * Math.PI) * 0.55 - f * 0.5)); t.mesh.setMatrixAt(slotAt[g.at], place);
     }
     for (const t of trays) if (t.dirty) { t.mesh.instanceMatrix.needsUpdate = true; t.dirty = false; }
   }
@@ -197,12 +203,13 @@ export function createView(host: HTMLElement): TastingView {
   function spread(now: Frame, dt: number) {
     const k = dt > 0 ? 1 - Math.exp(-8 * dt) : 0;
     for (let i = 0; i < now.clerks.length; i++) {
-      let push = 0; const a = spots[i + 1];
+      let push = 0, crowd = 0; const a = spots[i + 1];
       for (let j = 0; j < now.clerks.length; j++) {
         if (i === j) continue; const b = spots[j + 1], dx = a.x - b.x, dz = Math.abs(a.y - b.y); if (dz > 0.75 || Math.abs(dx) > 0.66) continue;
-        push += (Math.abs(dx) > 0.02 ? Math.sign(dx) : i > j ? 1 : -1) * (0.66 - Math.abs(dx)) * 0.5 * (1 - dz / 0.75);
+        const k = (1 - Math.abs(dx) / 0.66) * (1 - dz / 0.75); push += (Math.abs(dx) > 0.02 ? Math.sign(dx) : i > j ? 1 : -1) * k; crowd += k;
       }
-      const p = crew[now.clerks[i].id]; p.nudgeX += (Math.max(-0.3, Math.min(0.3, push)) - p.nudgeX) * k;
+      // 三個以上擠一起，左右排不下，就再分前後兩排
+      const p = crew[now.clerks[i].id]; p.nudgeX += (Math.max(-0.6, Math.min(0.6, push * 0.31)) - p.nudgeX) * k; p.nudgeZ += ((i % 2 ? 0.26 : -0.26) * Math.min(1, Math.max(0, crowd - 1)) - p.nudgeZ) * k;
     }
   }
 
@@ -222,10 +229,12 @@ export function createView(host: HTMLElement): TastingView {
     const by = stopped ? now.clerks.findIndex((c) => c.id === now.caughtBy) : -1, me = spots[0];
     if (by >= 0) {
       // 兩個人疊在同一格：各退半步面對面，才看得到東西怎麼塞過來
-      const side = spots[by + 1].x - me.x < -0.05 || (Math.abs(spots[by + 1].x - me.x) <= 0.05 && me.x > w / 2) ? -1 : 1, k = ramp(0, 0.14, haltT), gap = spots[by + 1].x - me.x;
-      crew.shopper.nudgeX = -side * 0.3 * k; crew[now.caughtBy!].nudgeX = (side * 0.62 - gap) * k; crew[now.caughtBy!].nudgeZ = (me.y - spots[by + 1].y) * k;
-      halt.t = away.t = haltT; halt.toward = -side * 1.15; away.toward = side * 1.2;
-    } else { crew.shopper.nudgeX *= Math.exp(-10 * dt); for (const id of CLERKS) crew[id].nudgeZ *= Math.exp(-10 * dt); }
+      const c = crew[now.caughtBy!], k = ramp(0, 0.14, haltT), dx = spots[by + 1].x - me.x, dz = spots[by + 1].y - me.y, cx = Math.round(me.x), cy = Math.round(me.y), open = (s: number) => tileAt(floorNow!, cx + s, cy) !== '#';
+      const first = dx < -0.05 || (Math.abs(dx) <= 0.05 && me.x > w / 2) ? -1 : 1, side = open(first) ? first : open(-first) ? -first : 0; halt.t = away.t = haltT;
+      // 直的走道左右是櫃子：改成店員站後面，從客人頭上遞過來
+      if (side) { crew.shopper.nudgeX = -side * 0.42 * k; c.nudgeX = (side * 0.84 - dx) * k; c.nudgeZ = -dz * k; halt.toward = -side * 1.1; away.toward = side * 1.15; }
+      else { crew.shopper.nudgeZ = 0.4 * k; c.nudgeX = -dx * k; c.nudgeZ = (-1.15 - dz) * k; halt.toward = 0; away.toward = 0.5; }
+    } else { crew.shopper.nudgeX *= Math.exp(-10 * dt); crew.shopper.nudgeZ *= Math.exp(-10 * dt); }
     const drop = haltT < 0 ? 0 : haltT < 0.44 ? 1 : 1 - ramp(0.44, 0.62, haltT); if (last >= 0 && last < 0.62 && haltT >= 0.62) { fx.landed({ x: crew.shopper.x, y: crew.shopper.z }); crew.shopper.pop(-3); }
     crew.shopper.shopper(s, lerp(before.shopper.chew, s.chew, alpha), me.x, me.y, dt, by >= 0 ? away : none, now.phase === 'cleared' ? 'win' : cheer > 0 ? 'shout' : 'calm', drop);
     for (let i = 0; i < now.clerks.length; i++) {
@@ -235,7 +244,7 @@ export function createView(host: HTMLElement): TastingView {
     }
     guest.x = crew.shopper.x; guest.z = crew.shopper.z;
     if (by >= 0) { const f = fx.parcel, c = crew[now.caughtBy!]; f.who = now.caughtBy!; f.t = haltT; f.x = c.x; f.z = c.z; f.X = guest.x; f.Z = guest.z; } else fx.parcel.t = -1;
-    look(at, me, dt); food(now);
+    look(at, me, dt); food(now, dt);
 
     const sp = now.special; special.visible = specialShade.visible = !!sp && !(sp.left < 2 && !still && Math.sin(time * 16) < 0);
     if (sp) {
@@ -297,6 +306,28 @@ export function createView(host: HTMLElement): TastingView {
     if (event.type === 'cleared') fx.cleared(me, floorNow.rows[0].length, floorNow.rows.length);
   }
 
+  const photos = new Map<ClerkId, string>();
+  /** 大頭照：到場外用白天的光拍一張，再像貼紙一樣沿著輪廓留一圈白 */
+  function portrait(id: ClerkId) {
+    const done = photos.get(id); if (done || !built || dead) return done ?? '';
+    const BIG = 960, OUT = 320, FAR = 500, p = crew[id], u = stage.u, keep = { xray: u.uXray.value, direct: u.uDirect.value, haggle: u.uHaggle.value, wave: (u.uWave.value as Vector4).w };
+    p.sit(FAR, { jerky: FACE.shout, mochi: FACE.look, milk: FACE.look, orange: FACE.sorry }[id], { jerky: 0.2, mochi: -0.16, milk: 0.14, orange: -0.18 }[id]); stage.setMood('day'); u.uXray.value = u.uHaggle.value = 0; u.uDirect.value = 1; (u.uWave.value as Vector4).w = 0;
+    const booth = new World(), figure = new Mesh(p.detailed(), p.mesh.material), lens = new PerspectiveCamera(8.3, 1, 1, 40), film = new WebGLRenderTarget(BIG, BIG, { samples: 4 });
+    figure.matrixAutoUpdate = false; figure.matrix.copy(p.mesh.matrix); figure.frustumCulled = false; booth.add(figure); lens.position.set(FAR, 1.5 + 14 * Math.sin(0.3), 14 * Math.cos(0.3)); lens.lookAt(FAR, 1.62, 0);
+    renderer.setClearColor(0xffffff, 0); renderer.setRenderTarget(film); renderer.render(booth, lens); const px = new Uint8Array(BIG * BIG * 4); renderer.readRenderTargetPixels(film, 0, 0, BIG, BIG, px); renderer.setRenderTarget(null); film.dispose();
+    stage.setMood(sceneNow); u.uXray.value = keep.xray; u.uDirect.value = keep.direct; u.uHaggle.value = keep.haggle; (u.uWave.value as Vector4).w = keep.wave;
+
+    const sheet = () => { const c = document.createElement('canvas'); c.width = c.height = BIG; return c.getContext('2d')!; }, shot = sheet(), white = sheet(), flip = new ImageData(BIG, BIG);
+    for (let y = 0; y < BIG; y++) flip.data.set(px.subarray((BIG - 1 - y) * BIG * 4, (BIG - y) * BIG * 4), y * BIG * 4);
+    shot.putImageData(flip, 0, 0);
+    // 胸口收成一道弧，貼紙的白邊才圍得起來
+    shot.globalCompositeOperation = 'destination-in'; shot.beginPath(); shot.ellipse(BIG / 2, BIG * 0.4, BIG * 0.56, BIG * 0.54, 0, 0, Math.PI * 2); shot.rect(0, 0, BIG, BIG * 0.4); shot.fill();
+    for (let i = 0; i < 40; i++) white.drawImage(shot.canvas, Math.cos((i / 40) * Math.PI * 2) * 20, Math.sin((i / 40) * Math.PI * 2) * 20);
+    white.globalCompositeOperation = 'source-in'; white.fillStyle = '#fff'; white.fillRect(0, 0, BIG, BIG); white.globalCompositeOperation = 'source-over'; white.drawImage(shot.canvas, 0, 0);
+    const out = document.createElement('canvas'); out.width = out.height = OUT; const c = out.getContext('2d')!; c.imageSmoothingQuality = 'high'; c.drawImage(white.canvas, 0, 0, OUT, OUT);
+    const url = out.toDataURL('image/png'); photos.set(id, url); return url;
+  }
+
   const view: TastingView = {
     canvas, ready, renderer, auto: true,
     get tier() { return tier; },
@@ -305,7 +336,7 @@ export function createView(host: HTMLElement): TastingView {
     draw, play, project,
     frame(next) { inset = { ...next }; if (!built) return; fit(); eye.set = false; if (shape && shape !== wanted()) construct(); },
     resize,
-    portrait: () => '',
+    portrait,
     destroy() {
       dead = true;
       if (built) {
