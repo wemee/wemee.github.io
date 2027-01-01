@@ -2,12 +2,12 @@
 import { Color, DataTexture, Matrix4, Vector3 } from 'three';
 import { createRng } from '@/lib/kit/rng';
 import type { ClerkId, Floor, Scene, Spot } from '../types';
-import { CREAM, bottle, giants, jerkySlab, mochi, orangeSlice, put, sheet, type Heap } from './goods';
+import { CREAM, bottle, giants, jerkySlab, mochi, orangeSlice, sheet, type Heap } from './goods';
 import { dressUp } from './fest';
 import { halfTexture } from './light';
 import { ARROW, SIGN_FONT } from './paint';
 import { AREA } from './shade';
-import { Mold, at, ball, lathe, letter, lid, box, outlines, roundBox, skirt, tube, v3, warp, type Skin } from './shapes';
+import { Mold, at, ball, letter, lid, box, outlines, roundBox, skirt, tube, v3, warp, type Skin } from './shapes';
 import { DESK_WORDS, LIFT_WORDS, STALL_WORDS } from './words';
 
 export type Shape = 'wide' | 'tall';

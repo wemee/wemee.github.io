@@ -3,14 +3,14 @@
  * 全部預先配好，播的時候只填數字；時間一律跟著畫面的 dt 走，慢動作與停格才對得上。
  */
 import { Color, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry, type Scene as World, type Vector4 } from 'three';
-import type { ClerkId, GameEvent, Spot } from '../types';
+import type { ClerkId, Spot } from '../types';
 import { carton, daifuku, jerkySlab, orangeWhole, plate, put } from './goods';
 import { PRICE, TAGS, type Tile } from './paint';
 import type { Stage } from './shade';
-import { Mold, at, atDetail, ball, box as brick, roundBox, tube, v3, type Geo, type Skin } from './shapes';
+import { Mold, at, atDetail, ball, box as brick, roundBox, type Geo, type Skin } from './shapes';
 
 const DOTS = 150, CHIPS = 190, RAIN = 120;
-const TAU = Math.PI * 2, UP = new Vector3(0, 1, 0), gone = new Matrix4().makeScale(0, 0, 0);
+const TAU = Math.PI * 2, gone = new Matrix4().makeScale(0, 0, 0);
 /** 每家的碎屑長得不一樣：肉絲與芝麻、糯米粉、奶滴、果汁與果肉 */
 const CRUMB: Record<ClerkId, { colors: string[]; size: [number, number, number]; n: number; up: number; out: number; fall: number }> = {
   jerky: { colors: ['#b5311a', '#fff0c8', '#e0531f', '#fff0c8'], size: [0.13, 0.05, 0.05], n: 7, up: 2.6, out: 1.5, fall: 10 },

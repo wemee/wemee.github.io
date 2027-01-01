@@ -40,7 +40,7 @@ function figure(who: Who): BufferGeometry {
 
   if (who === 'shopper') {
     // 棒球帽＋連帽衣的帽子垂在背後：帽舌就是他要去的方向，從背後看也是一個人，不是一顆球
-    mold.add(mane((x, y, z) => Math.max(step(-0.12, 0.05, -z - 0.12 + y * 0.1) * step(-0.75, -0.5, y), step(0.24, 0.36, y)), 0.07), strand, at(), HEAD);
+    mold.add(mane((_x, y, z) => Math.max(step(-0.12, 0.05, -z - 0.12 + y * 0.1) * step(-0.75, -0.5, y), step(0.24, 0.36, y)), 0.07), strand, at(), HEAD);
     const cap: Skin = { color: '#ffe208', gloss: 0.62, sss: 0.55 };
     mold.add(shell(0.16, (_x, y, z) => step(0.2, 0.25, y - z * 0.1)), cap, at(), HEAD);
     for (let i = 0; i < 3; i++) mold.add(tube(Array.from({ length: 11 }, (_, k) => { const t = -1.15 + (k / 10) * 2.3, r = (i * Math.PI) / 3; return v3(Math.sin(t) * Math.cos(r) * 0.512, Math.cos(t) * 0.467, Math.sin(t) * Math.sin(r) * 0.478); }), 0.011, 5), { color: '#f2b400', gloss: 0.6 }, at(), HEAD);
