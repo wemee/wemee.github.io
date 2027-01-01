@@ -177,7 +177,7 @@ describe('四條口令', () => {
 
 /** 測試要擺情境，直接伸手進去改活的狀態 */
 const inside = (core: TastingCore) => core as unknown as {
-  live: PlayFrame & { clerks: { id: ClerkId; room: string; mood: string; cell: number; go: number; dir: Dir; out: Dir; x: number; y: number; wait: number }[] };
+  live: Omit<PlayFrame, 'clerks'> & { clerks: { id: ClerkId; order: Order; room: string; mood: string; cell: number; go: number; dir: Dir; out: Dir; x: number; y: number; wait: number }[] };
   mates: Mate[]; idle: boolean; shift: number; shiftLeft: number; specialLeft: number;
 };
 const begin = (config: TastingConfig = {}) => {
